@@ -11,7 +11,7 @@
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
 //!                                    --every 10 --ko 0 --kappa1 0
-//!                                    --gauge specified|puncture|puncture-ch --out DIR
+//!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc] --out DIR
 //! ```
 //!
 //! Run files: format 2 (`numerical_relativity::runfile`), one HDF5 output per run.
@@ -25,7 +25,7 @@ const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 };
 
 fn usage() -> ExitCode {
-    eprintln!("usage: nr-run run [--out DIR] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--out DIR]");
+    eprintln!("usage: nr-run run [--out DIR] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc] [--out DIR]");
     ExitCode::from(2)
 }
 
@@ -135,6 +135,7 @@ fn testbed(args: &[String]) -> ExitCode {
     };
     let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
     let mut gauge = TestbedGauge::Specified;
+    let mut scheme = numerical_relativity::z4c::Scheme::Z4c;
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
         let Some(v) = it.next() else { return usage() };
@@ -145,6 +146,12 @@ fn testbed(args: &[String]) -> ExitCode {
             "--ko" => v.parse().map(|x| eps_ko = x).is_ok(),
             "--kappa1" => v.parse().map(|x| kappa1 = x).is_ok(),
             "--gauge" => TestbedGauge::parse(v).map(|g| gauge = g).is_some(),
+            "--scheme" => match v.as_str() {
+                "z4c" => { scheme = numerical_relativity::z4c::Scheme::Z4c; true }
+                "ccz4" => { scheme = numerical_relativity::z4c::Scheme::Ccz4; true }
+                "z4cc" => { scheme = numerical_relativity::z4c::Scheme::Z4cc; true }
+                _ => false,
+            },
             "--out" => {
                 out = PathBuf::from(v);
                 true
@@ -161,8 +168,14 @@ fn testbed(args: &[String]) -> ExitCode {
     }
     let mut status = ExitCode::SUCCESS;
     for rho in rhos {
-        let name = format!("{}_{}_rho{rho}", test.name(), gauge.name());
-        let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge };
+        // the scheme appears in the name only when it is not the default, so Z4c names are unchanged
+        let sname = match scheme {
+            numerical_relativity::z4c::Scheme::Z4c => String::new(),
+            numerical_relativity::z4c::Scheme::Ccz4 => "_ccz4".into(),
+            numerical_relativity::z4c::Scheme::Z4cc => "_z4cc".into(),
+        };
+        let name = format!("{}_{}{sname}_rho{rho}", test.name(), gauge.name());
+        let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge, scheme };
         let partial = out.join(format!("{name}.csv.partial"));
         let mut f = match std::fs::File::create(&partial) {
             Ok(f) => std::io::BufWriter::new(f),
@@ -190,7 +203,7 @@ fn testbed(args: &[String]) -> ExitCode {
         println!("== {name}: {end} in {secs:.0} s");
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
-            "nr-run {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
+            "nr-run {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {scheme:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
             env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
         );
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);
