@@ -2,3 +2,4 @@
 /target-gpu
 /target*/
 /benchmarks/results/**/checkpoints/
+*.csv.partial
