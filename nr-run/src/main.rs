@@ -11,7 +11,7 @@
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
 //!                                    --every 10 --ko 0 --kappa1 0
-//!                                    --gauge specified|puncture|puncture-a2 --out DIR
+//!                                    --gauge specified|puncture|puncture-ch --out DIR
 //! ```
 //!
 //! Run files: format 2 (`numerical_relativity::runfile`), one HDF5 output per run.
@@ -25,7 +25,7 @@ const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 };
 
 fn usage() -> ExitCode {
-    eprintln!("usage: nr-run run [--out DIR] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-a2] [--out DIR]");
+    eprintln!("usage: nr-run run [--out DIR] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--out DIR]");
     ExitCode::from(2)
 }
 
