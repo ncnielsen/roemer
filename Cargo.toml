@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = [
+    "tensor-core",
+    "solver",
+    "gpu",
+    "legacy",
+    "nr-run",
+]
+# Everything but `legacy` builds on stable Rust. Nightly + Enzyme is needed for the
+# tensor crate's `autodiff` feature and for `legacy` (ADM evolution, Newton solver):
+#   RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor --features autodiff -p legacy
+default-members = [
+    "tensor-core",
+    "solver",
+    "gpu",
+    "nr-run",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["Niels Christian Nielsen"]
+repository = "https://github.com/ncnielsen/tensor"
+homepage = "https://numericalsolution.com"
+readme = "README.md"
+rust-version = "1.88"
+keywords = ["numerical-relativity", "general-relativity", "einstein", "gpu", "simulation"]
+categories = ["science", "simulation", "mathematics"]
+
+[profile.release]
+lto = "fat"
+
+[profile.dev]
+lto = "fat"
