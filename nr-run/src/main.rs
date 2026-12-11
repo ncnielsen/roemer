@@ -14,7 +14,7 @@
 //!                                    --gauge specified|puncture --out DIR
 //! ```
 //!
-//! It reads no run files of its own yet.
+//! Run files: format 2 (`numerical_relativity::runfile`), one HDF5 output per run.
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -60,9 +60,21 @@ fn main() -> ExitCode {
     if files.is_empty() {
         return usage();
     }
+    let _ = &files;
     // parse everything first: a bad file is found before hours of computing (review C5)
+    let mut specs2: Vec<(PathBuf, String, numerical_relativity::runfile::RunFile)> = Vec::new();
     let mut bad = Vec::new();
     for f in &files {
+        // format 2 (any evolution) is read by the package
+        if let Ok(text) = std::fs::read_to_string(f) {
+            if numerical_relativity::runfile::is_format_2(&text) {
+                match numerical_relativity::runfile::parse(&text) {
+                    Ok(rf) => specs2.push((f.clone(), text, rf)),
+                    Err(e) => bad.push(format!("{}: {e}", f.display())),
+                }
+                continue;
+            }
+        }
         match read(f) {
             Ok(()) => {}
             Err(e) => bad.push(e),
@@ -73,6 +85,13 @@ fn main() -> ExitCode {
     }
     match cmd.as_str() {
         "check" => {
+            for (f, _, rf) in &specs2 {
+                println!("{}: format 2: {}", name_of(f), numerical_relativity::runner::describe(rf));
+                if let Err(e) = numerical_relativity::runner::validate(rf).and_then(|_| numerical_relativity::runner::build(rf).map(|_| ())) {
+                    bad.push(format!("{}: {e}", name_of(f)));
+                    eprintln!("{}", bad.last().unwrap());
+                }
+            }
             if bad.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "convert" => {
@@ -83,7 +102,16 @@ fn main() -> ExitCode {
                 eprintln!("nothing run: fix the files above first");
                 return ExitCode::FAILURE;
             }
-            let failed: Vec<String> = Vec::new();
+            let mut failed = Vec::new();
+            for (f, text, rf) in &specs2 {
+                let name = name_of(f);
+                let version = env!("CARGO_PKG_VERSION");
+                let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text.as_str())];
+                if let Err(e) = numerical_relativity::runner::run(rf, &name, &out, &attrs, |l| println!("{l}")) {
+                    println!("== {name} failed: {e}");
+                    failed.push(name);
+                }
+            }
             if failed.is_empty() {
                 ExitCode::SUCCESS
             } else {
