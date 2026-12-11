@@ -17,3 +17,4 @@ name = "nr-run"
 path = "src/main.rs"
 
 [dependencies]
+numerical-relativity = { path = "../solver", version = "0.1.0" }
