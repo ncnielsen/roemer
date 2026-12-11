@@ -5,7 +5,7 @@ formulation, evolved on one GPU (and beyond its memory), with every GPU result c
 bit for bit against the CPU code.
 
 - **Website:** <https://numericalsolution.com>
-  - capabilities, an honest comparison with established codes, and the roadmap.
+  - capabilities, an honest comparison with established codes, the roadmap, the programme, and the studies.
 - **Licence:** MIT OR Apache-2.0, at your option.
 
 > Status: being prepared for its first release (0.1) on crates.io. The API, run-file
