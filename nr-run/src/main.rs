@@ -7,8 +7,8 @@
 //! nr-run check FILE...               parse every file and report its grid;
 //!                                    exits non-zero on any problem
 //! nr-run testbed TEST [options]      a standard "Apples with Apples" testbed: TEST is
-//!                                    robust-stability, linear-wave, gauge-wave-0.01 or
-//!                                    gauge-wave-0.1; options --rho 1,2,4 --t-end 1000
+//!                                    robust-stability, linear-wave, gauge-wave-A or
+//!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...); options --rho 1,2,4 --t-end 1000
 //!                                    --every 10 --ko 0 --kappa1 0
 //!                                    --gauge specified|puncture --out DIR
 //! ```
@@ -101,7 +101,7 @@ fn testbed(args: &[String]) -> ExitCode {
     use numerical_relativity::testbeds::{run, Testbed, TestbedGauge, TestbedRow, TestbedRun};
     use std::io::Write;
     let Some(test) = args.first().and_then(|a| Testbed::parse(a)) else {
-        eprintln!("unknown testbed; use robust-stability, linear-wave, gauge-wave-0.01 or gauge-wave-0.1");
+        eprintln!("unknown testbed; use robust-stability, linear-wave, gauge-wave-A or shifted-gauge-wave-A (e.g. 0.01)");
         return usage();
     };
     let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
