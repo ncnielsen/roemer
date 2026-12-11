@@ -137,6 +137,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       data, punctures refused on grid points, observers constraints/adm/horizon/track/psi4, one HDF5 file
       (rewritten every 5 min and at the end). Horizon searches that cannot fit are refused by `check`.
       Format-1 output byte-identical.
+- [ ] 6x-d. The study's runner has fixed measurements,
+      linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
+      release code.
 - [ ] 6x. Keeps format 1 files working.
 
 ## 6. Releases
