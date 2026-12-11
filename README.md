@@ -91,9 +91,6 @@ RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor
 | `nr-run` (`nr-run/`) | The command-line program |
 | `legacy` | Earlier ADM evolution and Newton solver (nightly; not published) |
 
-Analysis tools (Python, standard library only) are in `simulation/tools/`; results and
-their write-ups are in `simulation/results/`.
-
 ## Citing
 
 See `CITATION.cff`. A DOI will be added with the first release.
