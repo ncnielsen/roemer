@@ -416,6 +416,31 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       matter; gauge; observers: constraints, ADM, Ψ₄ spheres, horizons; checkpoints), with the pump as one
       initial-data/source kind provided by the study crate. Keeps format 1 files working.
 
+## Version plan — PRELIMINARY (user request 12 Dec 2026)
+Every open item packaged into a release, each paired with studies that substantiate it. Preliminary: content and
+order stay open until a version is released; revise freely as results come in. The website roadmap shows the same
+plan (`data/versions.json` in the website repository is the source; keep both in step). Unassigned: 3z-c (nice to
+have), 6x-d (deferred).
+
+- **0.5 Black holes on the GPU** — items 6d. Mesh refinement on the GPU, boxes that follow the black holes, every run file on the GPU, the common-horizon search, the run farm nr-farm.
+  Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
+- **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
+  Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
+- **0.7 Precise initial data** — items 2l, 7d, 3w-b, 7c. Spectral-accuracy binary initial data with momenta and spins, a general elliptic solver (extended conformal thin sandwich) also on the GPU, absorbing constraint-preserving outer boundaries.
+  Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
+- **0.8 Adaptive refinement and tools** — items 3d, 7f, 7h, 7i, 3y-5, 3y-6. Refinement by an error criterion and by tags set by users and matter models, 3D output for ParaView and VisIt, a Python interface, duplicate-run verification across machines.
+  Studies: Scalar-field collapse through the critical threshold (scaling and echoing).
+- **0.9 Neutron-star mergers** — items 5d, 5e, 5f, 5g, 5l. Higher-order fluid numerics, piecewise-polytropic and tabulated equations of state, fluids on refined grids, binary neutron-star initial data from standard solvers, tracer particles.
+  Studies: Binary neutron-star merger: remnant, delayed or prompt collapse, ejected mass.
+- **0.10 Magnetic fields and neutrinos** — items 5c, 5h. Ideal general-relativistic magnetohydrodynamics with its standard tests; neutrino leakage, then two-moment transport.
+  Studies: A magnetised merger remnant and its outflows; neutrino-driven winds and the composition of the ejecta.
+- **0.11 Fundamental fields and beyond general relativity** — items 5i, 5j, 5k, 7g. Complex scalar and massive vector fields as built-in matter, scalar–Gauss–Bonnet type gravity, expanding cosmological backgrounds.
+  Studies: Boson-star stability and collisions; superradiance around spinning black holes; scalarised black holes; inhomogeneous cosmology.
+- **0.12 Waveforms at null infinity** — items 2m, 2n, 2o, 7j. Cauchy-characteristic extraction and matching, black-hole excision, hyperboloidal slices with moving excision.
+  Studies: Gravitational-wave memory; long ringdowns and tails measured at null infinity.
+- **1.0 Scale and new methods** — items 4a, 4b, 4c, 7e, 7a, 7b. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
+  Studies: Long, high-accuracy binary waveforms for many orbits; a parameter survey run across volunteer machines.
+
 ## 6. Releases
 - [x] 6a. **Released 12 Dec 2026, 02:41: 0.2.0 on crates.io (five crates), tag v0.2.0.** Scope decided by the user 11 Dec: CCZ4/Z4cc IN 0.2; the HIP (AMD) backend OUT of 0.2 (until it has run on
       hardware); fluids in 0.3. Their code already in the crates goes behind non-default features for 0.2 and is
@@ -463,6 +488,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 22:43: preliminary version plan 0.5–1.0 with paired studies (user request), also on the website roadmap.
 - 12 Dec 2026, 20:46: 7j hyperboloidal evolution added (user, from the first literature digest).
 - 12 Dec 2026, 20:19: roadmap extended (user): excision, characteristic matching, complex scalar and vector fields, modified gravity, tracers, and section 7 (DG, generalized harmonic, boundaries, elliptic solver, task-based parallelism, refinement criteria, cosmology, 3D output, Python).
 - 12 Dec 2026, 19:31: roadmap extended (user): several box chains, waveforms, horizon spin, spectral binary data, CCE, fluid numerics, EOS, fluids with refinement, BNS data import, neutrino transport; 3b, 3c ticked.
