@@ -96,6 +96,8 @@ points = 49              # per side; n ≡ 1 (mod 4) when levels > 1
 levels = 3               # nested boxes, spacing halved each
 centre = [0.0, 0.0, 0.0] # all levels are centred here
 boundary = "radiative"   # or "periodic" (one level only)
+follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
+follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
 
 [initial_data]
 kind = "punctures"       # "flat" or "punctures"
@@ -116,6 +118,7 @@ initial_lapse = "pre-collapsed"    # or "one"
 t_end = 40.0
 courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1
+device = "cpu"           # or "gpu": the same results bit for bit, through nr-run
 
 [[observe]]
 kind = "horizon"
@@ -131,6 +134,18 @@ r0 = 0.55                # start radius / 1.3
 | `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6) | t, M_irr, mean_radius, residual |
 | `track` | — | t, x, y, z of each puncture (moved along −β) |
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
+
+A `horizon` observer without `puncture` in a run with two or more punctures searches for the **common
+horizon**: from the last surface found (also across a resume) or from ellipsoids along the punctures' axis.
+Times before it forms give NaN; a surface whose expansion is far from zero anywhere is rejected, not reported.
+
+**Moving boxes.** With `follow`, the refined boxes move in whole cells of their parent to stay centred on the
+puncture (as tracked by `track`); `nr-run check` and the run stop with an error, not a crash, if a moved box
+would leave its parent.
+
+**GPU.** `device = "gpu"` runs flat, puncture and TOV runs (refined or not) on the graphics card, CUDA or HIP.
+Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
+on the processor.
 
 `levels` and `observe.level` count from 1 (the coarsest). `nr-run check` refuses a file whose
 horizon search cannot fit its level, or a puncture on a grid point.

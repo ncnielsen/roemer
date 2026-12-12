@@ -6,7 +6,40 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+Black holes on the GPU: mesh refinement in GPU kernels, boxes that follow the black holes, every run file on the
+GPU, and a horizon finder that catches the common horizon as soon as it forms. The run farm `nr-farm` joins the
+published crates.
+
 ### Added
+- Mesh refinement on the GPU (CUDA and HIP): `numerical_relativity_gpu::refine::GpuRefined`, every level on the
+  card, band fill, restriction and Berger–Oliger RK4 in kernels, equal to `Refined` bit for bit, also after moves
+  and resumes (tests GR1–GR3); 40–50 times faster than eight processor threads on an RTX 4090 (example
+  `refined_speed`).
+- Run files: `[evolution] device = "gpu"` for every package kind (flat, punctures, TOV), refined or not, with
+  all observers and checkpoints bit for bit.
+- Run files: `[grid] follow = k` or `"mean"` and `follow_from`: refined boxes follow a puncture or the punctures'
+  mean; `Refined::try_follow` reports a box that would leave its parent as an error.
+- Common horizons: `horizon::find_common_horizon` (ellipsoid starts along the punctures' axis), warm starts from
+  the last surface, kept in checkpoints; the run-file `horizon` observer without `puncture` searches for the
+  common horizon. Found up to the critical separation of Brill–Lindquist data, and from t = 6 at every output in
+  the head-on collision.
+- Example `h5dump`: prints an HDF5 output as CSV.
+- Neutron stars: rest mass of TOV stars (`Tov::rest_mass`), example `tov_sequence` (equilibrium sequence,
+  maximum mass, the stable partner of an unstable star).
+
+### Changed
+- The horizon finder gives up on a search that stalls and rejects a surface whose expansion is far from zero
+  anywhere (max |Θ| > 1), instead of reporting a spurious surface. Checkpoint format NRCKPT03 (adds the horizon
+  surface); NRCKPT02 files still resume.
+- The fluid's primitive recovery caps the momentum at |S| < τ + D and recovers cold matter near the atmosphere
+  (density up to 10⁶ × the atmosphere) without failing; on the processor and the GPU alike. Found by the
+  migration of an unstable star, where the surface failed at t = 52.
+- GPU fluid errors name the first failing point with its conserved variables.
+
+### Tested (GPU)
+- The survey of 12 December 2026: 32 models from consumer to data-centre cards, every GPU test bit for bit
+  (`benchmarks/results/gpu_devices/runpod_survey_20261212.md`).
+
 - `nr-farm` published: a run farm that sends independent runs (code by commit from a git repository) to the
   machines that are free over SSH and brings the results back; Linux and Windows workers, CPU lists and low
   priority for shared machines, dependencies, priorities, cancel, retry and checkpoint migration. Guide chapter
