@@ -23,7 +23,9 @@ The migration releases at most M_unstable − M_stable = 0.023 as kinetic and th
 1. *Equilibrium sequence* — done (above), agreeing with the literature (maximum mass 1.637).
 2. *Migration:* the unstable star, disturbed only by truncation error, on a box large enough for the expanded
    star; the central density against time, its oscillation about the stable star's 1.347·10⁻³ and the
-   damping by shock heating at the surface; three resolutions.
+   damping by shock heating at the surface; three resolutions. *First run done 12 Dec: the star migrates and
+   oscillates (period ≈ 190), but the box of half-width 12 lost 27% of the rest mass; rerun at half-width 24
+   under way ([results](results/README.md)).*
 3. *Collapse:* the same star with its pressure lowered by a fraction of a percent: lapse collapse, the
    apparent horizon's appearance and mass, the fraction of the rest mass outside it; needs a horizon observer
    for star runs and a pressure perturbation in run files.

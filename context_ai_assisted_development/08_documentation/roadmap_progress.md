@@ -408,6 +408,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       moved level stays inside its parent (an error, not a panic); on the GPU a move goes through the processor objects.
       GR3: a puncture off the box centre, the finest box moves on the first step; horizon, track and constraints equal
       to the processor's bit for bit; M_irr 0.9995. Example h5dump (print an HDF5 output as CSV).*
+      *(E) done 12 Dec: `horizon::find_common_horizon` (ellipsoid starts along the punctures' axis, warm start
+      from the last surface, kept in checkpoints NRCKPT03), stall abort, rejection of surfaces with max |Θ| > 1.0.
+      Validated against an independent solver on Brill–Lindquist data (separations 0.5/0.7/0.76). Head-on on the GPU
+      (`benchmarks/runs/black_holes/head_on_gpu.toml`, 2463 s): common horizon from t = 6.0 (M_irr 0.9557) at every
+      output to t = 20, no failed searches, no spurious surfaces; M_irr 0.9987 from t ≈ 12.*
 - [x] ~~6x-d~~ REJECTED by the user 12 Dec 2026 (less than nice to have). Was: 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
@@ -488,6 +493,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 22:55: 0.5 (E) done: the head-on on the GPU finds the common horizon from t = 6.0 at every output. Study 2 migration run 1: migrates and oscillates, but 27% of the rest mass lost through the box edge; half-width-24 run started.
 - 12 Dec 2026, 22:47: 3z-c (Windows data-centre test) and 6x-d (pumping study as a run-file kind) rejected by the user.
 - 12 Dec 2026, 22:43: preliminary version plan 0.5–1.0 with paired studies (user request), also on the website roadmap.
 - 12 Dec 2026, 20:46: 7j hyperboloidal evolution added (user, from the first literature digest).
