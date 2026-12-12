@@ -250,7 +250,7 @@ steps 0–4 in `02_design/cloud_gpu_tests.md`. `gpu/test_on_cuda.sh` added (chec
       from "expected" to "tested".
 - [x] 3z-b. *Done 12 Dec (RunPod MI300X, ROCm 6.4): 15/15 tests incl. the fluid GF1/GF2 and the run-file test GF3, bit for bit;
       Z4c rhs 6.3 ns per point. Log: benchmarks/results/gpu_devices/mi300x_20261212.txt.* AMD Instinct (MI250/MI300) with the HIP backend, after the RX 9070 XT test (3x-c): GP tests and speed.
-- [ ] 3z-c. *Nice to have (user decision 12 Dec): parked — Azure's automatic GPU quota was rejected and the support
+- [x] ~~3z-c~~ REJECTED by the user 12 Dec 2026 (less than nice to have). Was: 3z-c. *Nice to have (user decision 12 Dec): parked — Azure's automatic GPU quota was rejected and the support
       ticket could not be created for the new subscription; Windows is covered by the RTX 4090, the data-centre cards by
       Linux; users of the crates can report Windows Server results.* NVIDIA data-centre card under Windows Server (e.g. Azure's NC A100 v4 / NCads H100 v5 families offer
       Windows images with the data-centre driver; check availability per card and region when renting), with
@@ -408,7 +408,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       moved level stays inside its parent (an error, not a panic); on the GPU a move goes through the processor objects.
       GR3: a puncture off the box centre, the finest box moves on the first step; horizon, track and constraints equal
       to the processor's bit for bit; M_irr 0.9995. Example h5dump (print an HDF5 output as CSV).*
-- [ ] 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
+- [x] ~~6x-d~~ REJECTED by the user 12 Dec 2026 (less than nice to have). Was: 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
 - [x] 6x. (closed 12 Dec: superseded by format 2, 6x-b/6x-c) `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
@@ -419,8 +419,8 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 ## Version plan — PRELIMINARY (user request 12 Dec 2026)
 Every open item packaged into a release, each paired with studies that substantiate it. Preliminary: content and
 order stay open until a version is released; revise freely as results come in. The website roadmap shows the same
-plan (`data/versions.json` in the website repository is the source; keep both in step). Unassigned: 3z-c (nice to
-have), 6x-d (deferred).
+plan (`data/versions.json` in the website repository is the source; keep both in step). 3z-c and 6x-d were rejected by the user
+(12 Dec), so every open item is assigned.
 
 - **0.5 Black holes on the GPU** — items 6d. Mesh refinement on the GPU, boxes that follow the black holes, every run file on the GPU, the common-horizon search, the run farm nr-farm.
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
@@ -488,6 +488,7 @@ have), 6x-d (deferred).
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 22:47: 3z-c (Windows data-centre test) and 6x-d (pumping study as a run-file kind) rejected by the user.
 - 12 Dec 2026, 22:43: preliminary version plan 0.5–1.0 with paired studies (user request), also on the website roadmap.
 - 12 Dec 2026, 20:46: 7j hyperboloidal evolution added (user, from the first literature digest).
 - 12 Dec 2026, 20:19: roadmap extended (user): excision, characteristic matching, complex scalar and vector fields, modified gravity, tracers, and section 7 (DG, generalized harmonic, boundaries, elliptic solver, task-based parallelism, refinement criteria, cosmology, 3D output, Python).
