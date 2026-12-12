@@ -485,6 +485,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 12 Dec 2026, 23:48: 0.5 ready to publish: changelog and guide done; tests: workspace 181 passed / 0 failed (13 ignored), GPU crate on the RTX 4090 19 passed / 0 failed (1 ignored). Waiting for the user's go.
 - 12 Dec 2026, 22:55: 0.5 (E) done: the head-on on the GPU finds the common horizon from t = 6.0 at every output. Study 2 migration run 1: migrates and oscillates, but 27% of the rest mass lost through the box edge; half-width-24 run started.
 - 12 Dec 2026, 22:47: 3z-c (Windows data-centre test) and 6x-d rejected by the user.
 - 12 Dec 2026, 22:43: preliminary version plan 0.5–1.0 with paired studies (user request), also on the website roadmap.
