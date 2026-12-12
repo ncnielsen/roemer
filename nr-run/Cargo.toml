@@ -21,4 +21,5 @@ numerical-relativity = { path = "../solver", version = "0.2.2" }
 
 [features]
 # fluids (TOV stars in run files) until release 0.3
+# Former gate of the fluid code (until 0.3); kept so that old build commands still work.
 unstable-fluids = ["numerical-relativity/unstable-fluids"]
