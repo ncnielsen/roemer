@@ -65,7 +65,9 @@ for _ in 0..320 {
 ```
 
 A pulse crossing a refinement interface agrees with a uniform fine grid, converging at 4th
-order. Refinement runs on the CPU for now; the GPU version is next on the roadmap.
+order. Refinement also runs on the GPU (`device = "gpu"` in run files, or
+`numerical_relativity_gpu::refine::GpuRefined` in code), equal to the processor bit for bit and 40–50 times
+faster than eight processor threads on an RTX 4090.
 
 ## Apparent horizons
 
@@ -83,7 +85,11 @@ puncture away from the search centre. For two Brill–Lindquist holes it finds t
 agrees with an independent axisymmetric solver (`benchmarks/tools/bl_common_horizon.py`) to 10⁻⁴ in
 shape. Note the units when comparing with the literature: a common horizon exists for equal bare
 masses m only below a separation of 1.532 m, that is 0.766 for a total mass of 1. Near that separation
-the common horizon is deeply waisted, and the finder does not yet find it there.
+the common horizon is deeply waisted; `horizon::find_common_horizon` starts from ellipsoids along the
+punctures' axis and finds it up to 0.76 (validated against the independent solver at 0.5, 0.7 and 0.76).
+In an evolution the run-file observer warm-starts each search from the last surface: in the head-on
+collision on the GPU (`benchmarks/runs/black_holes/head_on_gpu.toml`) the common horizon is found from
+t = 6.0 (M_irr 0.956) at every output to t = 20, settling at 0.9987.
 
 ## Examples
 
