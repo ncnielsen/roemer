@@ -352,6 +352,23 @@ impl Fluid3d {
         self.u.iter().map(|u| u[0]).sum::<f64>() * self.h.powi(3)
     }
 
+    /// Rest mass at coordinate radius above `r` (about the grid centre), e.g. outside a horizon.
+    pub fn rest_mass_outside(&self, r: f64) -> f64 {
+        let c = (self.n - 1) as f64 / 2.0;
+        let mut m = 0.0;
+        for ix in 0..self.n {
+            for iy in 0..self.n {
+                for iz in 0..self.n {
+                    let (x, y, z) = ((ix as f64 - c) * self.h, (iy as f64 - c) * self.h, (iz as f64 - c) * self.h);
+                    if x * x + y * y + z * z > r * r {
+                        m += self.u[self.idx(ix, iy, iz)][0];
+                    }
+                }
+            }
+        }
+        m * self.h.powi(3)
+    }
+
     /// Central rest-mass density (the grid point nearest the origin).
     pub fn central_density(&self) -> f64 {
         let c = (self.n - 1) / 2;
