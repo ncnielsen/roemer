@@ -1,0 +1,427 @@
+//! Mesh refinement with several boxes per level on the GPU (roadmap 2i): [`GpuRefinedTree`] evolves a
+//! `numerical_relativity::refinement_tree::RefinedTree` on the graphics card, equal to the processor bit for
+//! bit, with the kernels of [`crate::refine`].
+//!
+//! Every box is a [`GpuZ4c`] on one stream sharing the compiled Z4c kernels; the steps are those of
+//! `RefinedTree::step` (Berger–Oliger RK4, each box's band filled from its parent at every stage, children
+//! restricted into their parent after its step), in the same order. Moving and merging boxes go through the
+//! processor objects: download, `RefinedTree::follow`, upload (a changed layout rebuilds the boxes).
+
+use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
+use crate::refine::REFINE_SRC;
+use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
+use numerical_relativity::refinement::RESTRICT_MARGIN;
+use numerical_relativity::refinement_tree::RefinedTree;
+use numerical_relativity::runner::RefinedStepper;
+use numerical_relativity::sphere::axis_stencil;
+use numerical_relativity::z4c::Z4cParams;
+
+const BAND: usize = 3;
+
+fn err(e: device::DriverError) -> String {
+    format!("{e:?}")
+}
+
+/// One box on the GPU with its work buffers.
+struct GBox {
+    z: GpuZ4c,
+    y0: CudaSlice<f64>,
+    acc: CudaSlice<f64>,
+    /// This box's state before and after its step (for its children's time interpolation).
+    old: CudaSlice<f64>,
+    new: CudaSlice<f64>,
+    /// The parent's state at the previous parent time (sized as the parent), and whether there is one.
+    older: Option<CudaSlice<f64>>,
+    has_older: bool,
+    /// Interpolation stencils of the band in the parent (base and weights per axis).
+    stencil: Option<(CudaSlice<i32>, CudaSlice<f64>)>,
+    origin: [f64; 3],
+    parent: usize,
+}
+
+/// A refinement tree on the GPU.
+pub struct GpuRefinedTree {
+    levels: Vec<Vec<GBox>>,
+    pub t: f64,
+    f_set: CudaFunction,
+    f_acc: CudaFunction,
+    f_fill: CudaFunction,
+    f_restrict: CudaFunction,
+}
+
+impl GpuRefinedTree {
+    /// The tree `r` (fields, time, layout, time history) on the GPU.
+    pub fn new(r: &RefinedTree) -> Result<Self, String> {
+        let g0 = &r.levels[0][0].grid;
+        let mut z0 = GpuZ4c::new(g0.n(), g0.h(), g0.raw().len() / g0.n().pow(3), g0.raw())?;
+        z0.set_radpower(g0.radpower())?;
+        let k = z0.gpu.load(REFINE_SRC, &["rf_set", "rf_acc_add", "rf_fill_band", "rf_restrict"])?;
+        let b0 = Self::gbox(z0, None, [0.0; 3], 0)?;
+        let mut me = Self { levels: vec![vec![b0]], t: 0.0, f_set: k[0].clone(), f_acc: k[1].clone(), f_fill: k[2].clone(), f_restrict: k[3].clone() };
+        me.upload_from(r)?;
+        Ok(me)
+    }
+
+    fn gbox(z: GpuZ4c, parent_size: Option<usize>, origin: [f64; 3], parent: usize) -> Result<GBox, String> {
+        let s = z.gpu.stream.clone();
+        let size = z.nf * z.n * z.n * z.n;
+        Ok(GBox {
+            y0: s.alloc_zeros::<f64>(size).map_err(err)?,
+            acc: s.alloc_zeros::<f64>(size).map_err(err)?,
+            old: s.alloc_zeros::<f64>(size).map_err(err)?,
+            new: s.alloc_zeros::<f64>(size).map_err(err)?,
+            older: match parent_size {
+                Some(p) => Some(s.alloc_zeros::<f64>(p).map_err(err)?),
+                None => None,
+            },
+            has_older: false,
+            stencil: None,
+            origin,
+            parent,
+            z,
+        })
+    }
+
+    /// Replace the GPU state by `r`'s: fields, time, time history and layout (boxes created or dropped when
+    /// it changed); the band stencils are recomputed.
+    pub fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
+        // rebuild the levels ≥ 1 whose layout changed
+        for l in 1..r.levels.len() {
+            let same = self.levels.get(l).is_some_and(|lv| {
+                lv.len() == r.levels[l].len() && lv.iter().zip(&r.levels[l]).all(|(b, n)| b.z.n == n.grid.n() && b.parent == n.parent)
+            });
+            if !same {
+                let mut boxes = Vec::new();
+                for node in &r.levels[l] {
+                    let g = &node.grid;
+                    let z = self.levels[0][0].z.sibling(g.n(), g.h(), g.raw(), Storage::Rk4)?;
+                    let p = &r.levels[l - 1][node.parent].grid;
+                    boxes.push(Self::gbox(z, Some(p.raw().len()), node.origin, node.parent)?);
+                }
+                if l < self.levels.len() {
+                    self.levels[l] = boxes;
+                } else {
+                    self.levels.push(boxes);
+                }
+            }
+        }
+        self.levels.truncate(r.levels.len());
+        let s = self.levels[0][0].z.gpu.stream.clone();
+        for (l, level) in r.levels.iter().enumerate() {
+            for (i, node) in level.iter().enumerate() {
+                let b = &mut self.levels[l][i];
+                assert_eq!((b.z.n, b.z.h), (node.grid.n(), node.grid.h()));
+                b.z.upload_state(node.grid.raw())?;
+                b.origin = node.origin;
+                b.parent = node.parent;
+                b.has_older = false;
+                if let Some(o) = r.older(l, i) {
+                    let nf = b.z.nf;
+                    s.memcpy_htod(&to_field_major(o, nf), b.older.as_mut().unwrap()).map_err(err)?;
+                    b.has_older = true;
+                }
+            }
+        }
+        self.t = r.t;
+        for l in 1..self.levels.len() {
+            for i in 0..self.levels[l].len() {
+                let (n, h, origin, parent) = {
+                    let b = &self.levels[l][i];
+                    (b.z.n, b.z.h, b.origin, b.parent)
+                };
+                let (pn, ph, po) = {
+                    let p = &self.levels[l - 1][parent];
+                    (p.z.n, p.z.h, p.origin)
+                };
+                let off: [f64; 3] = std::array::from_fn(|a| origin[a] - po[a]);
+                let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * h;
+                let mut base = vec![0i32; 3 * n];
+                let mut wt = vec![0.0f64; 3 * n * 4];
+                for a in 0..3 {
+                    for k in 0..n {
+                        let x = coord(k) + off[a];
+                        if let Some((bs, w)) = axis_stencil(x, pn, ph) {
+                            base[a * n + k] = bs as i32;
+                            wt[(a * n + k) * 4..(a * n + k) * 4 + 4].copy_from_slice(&w);
+                        } else if k < BAND || k >= n - BAND {
+                            return Err(format!("level {l} box {i}: band point outside its parent"));
+                        }
+                    }
+                }
+                self.levels[l][i].stencil = Some((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?));
+            }
+        }
+        Ok(())
+    }
+
+    /// Copy the GPU state into `r` (fields, time, time history); `r` must have the same layout.
+    pub fn download_into(&self, r: &mut RefinedTree) -> Result<(), String> {
+        let s = &self.levels[0][0].z.gpu.stream;
+        for (l, level) in self.levels.iter().enumerate() {
+            for (i, b) in level.iter().enumerate() {
+                b.z.download_state(r.levels[l][i].grid.raw_mut())?;
+                let v = if b.has_older {
+                    let v = s.clone_dtoh(b.older.as_ref().unwrap()).map_err(err)?;
+                    Some(to_point_major(&v, self.levels[l - 1][b.parent].z.nf))
+                } else {
+                    None
+                };
+                r.set_older(l, i, v);
+            }
+        }
+        r.t = self.t;
+        Ok(())
+    }
+
+    fn len(b: &GBox) -> usize {
+        b.z.nf * b.z.n * b.z.n * b.z.n
+    }
+
+    /// u = y0 + c·r (`set`), acc += c·r (`acc_add`), u = y0 + c·acc (`finish`)
+    fn set(&mut self, l: usize, i: usize, c: f64) -> Result<(), String> {
+        let b = &mut self.levels[l][i];
+        let len = Self::len(b) as i64;
+        let mut k = b.z.gpu.stream.launch_builder(&self.f_set);
+        k.arg(&mut b.z.u).arg(&b.y0).arg(&b.z.r).arg(&c).arg(&len);
+        unsafe { k.launch(blocks(len as usize)) }.map(|_| ()).map_err(err)
+    }
+    fn acc_add(&mut self, l: usize, i: usize, c: f64) -> Result<(), String> {
+        let b = &mut self.levels[l][i];
+        let len = Self::len(b) as i64;
+        let mut k = b.z.gpu.stream.launch_builder(&self.f_acc);
+        k.arg(&mut b.acc).arg(&b.z.r).arg(&c).arg(&len);
+        unsafe { k.launch(blocks(len as usize)) }.map(|_| ()).map_err(err)
+    }
+    fn finish(&mut self, l: usize, i: usize, c: f64) -> Result<(), String> {
+        let b = &mut self.levels[l][i];
+        let len = Self::len(b) as i64;
+        let mut k = b.z.gpu.stream.launch_builder(&self.f_set);
+        k.arg(&mut b.z.u).arg(&b.y0).arg(&b.acc).arg(&c).arg(&len);
+        unsafe { k.launch(blocks(len as usize)) }.map(|_| ()).map_err(err)
+    }
+
+    /// `Refined::fill_band` of box (l, i) from its parent's old/new (and older) states at fraction s.
+    fn fill(&mut self, l: usize, i: usize, s: f64) -> Result<(), String> {
+        let (lo, hi) = self.levels.split_at_mut(l);
+        let c = &mut hi[0][i];
+        let p = &lo[l - 1][c.parent];
+        let has = c.has_older;
+        let (w_older, w_old, w_new) = if has { (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)) } else { (0.0, 1.0 - s, s) };
+        let (nc, nf, band, np, has_i) = (c.z.n as i32, c.z.nf as i32, BAND as i32, p.z.n as i32, has as i32);
+        let (base, wt) = c.stencil.as_ref().unwrap();
+        let older = c.older.as_ref().unwrap();
+        let mut k = c.z.gpu.stream.launch_builder(&self.f_fill);
+        k.arg(&mut c.z.u).arg(&nc).arg(&nf).arg(&band).arg(&p.old).arg(&p.new).arg(older).arg(&has_i).arg(&np);
+        k.arg(&w_older).arg(&w_old).arg(&w_new).arg(base).arg(wt);
+        unsafe { k.launch(blocks(c.z.nf * c.z.n * c.z.n * c.z.n)) }.map(|_| ()).map_err(err)
+    }
+
+    fn rhs(&mut self, l: usize, i: usize, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
+        if l == 0 {
+            self.levels[0][0].z.rhs(params, eps_ko)
+        } else {
+            self.levels[l][i].z.rhs_interior(params, eps_ko)
+        }
+    }
+
+    /// `RefinedTree::rk4_box`: one RK4 step of box (l, i), its band refilled at every stage when l > 0.
+    fn rk4_box(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, s0: f64, ds: f64) -> Result<(), String> {
+        let s = self.levels[l][i].z.gpu.stream.clone();
+        {
+            let b = &mut self.levels[l][i];
+            s.memcpy_dtod(&b.z.u, &mut b.y0).map_err(err)?;
+        }
+        let fill = |me: &mut Self, frac: f64| if l > 0 { me.fill(l, i, s0 + frac * ds).map_err(|e| format!("fill: {e}")) } else { Ok(()) };
+        self.rhs(l, i, params, eps_ko).map_err(|e| format!("rhs: {e}"))?;
+        {
+            let b = &mut self.levels[l][i];
+            s.memcpy_dtod(&b.z.r, &mut b.acc).map_err(|e| format!("r → acc: {e:?}"))?;
+        }
+        self.set(l, i, 0.5 * dt).map_err(|e| format!("set: {e}"))?;
+        fill(self, 0.5)?;
+        self.rhs(l, i, params, eps_ko)?;
+        self.acc_add(l, i, 2.0).map_err(|e| format!("acc: {e}"))?;
+        self.set(l, i, 0.5 * dt)?;
+        fill(self, 0.5)?;
+        self.rhs(l, i, params, eps_ko)?;
+        self.acc_add(l, i, 2.0)?;
+        self.set(l, i, dt)?;
+        fill(self, 1.0)?;
+        self.rhs(l, i, params, eps_ko)?;
+        self.acc_add(l, i, 1.0)?;
+        self.finish(l, i, dt / 6.0)?;
+        fill(self, 1.0)
+    }
+
+    /// `RefinedTree::advance`: box (l, i) and its subtree by dt.
+    fn advance(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, s0: f64, ds: f64) -> Result<(), String> {
+        let s = self.levels[l][i].z.gpu.stream.clone();
+        {
+            let b = &mut self.levels[l][i];
+            s.memcpy_dtod(&b.z.u, &mut b.old).map_err(err)?;
+        }
+        self.rk4_box(l, i, dt, params, eps_ko, s0, ds).map_err(|e| format!("rk4 of box ({l}, {i}): {e}"))?;
+        let kids: Vec<usize> = match self.levels.get(l + 1) {
+            Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
+            None => Vec::new(),
+        };
+        if kids.is_empty() {
+            return Ok(());
+        }
+        {
+            let b = &mut self.levels[l][i];
+            s.memcpy_dtod(&b.z.u, &mut b.new).map_err(err)?;
+        }
+        for c in kids {
+            for half in 0..2 {
+                self.advance(l + 1, c, 0.5 * dt, params, eps_ko, 0.5 * half as f64, 0.5)?;
+            }
+            let (lo, hi) = self.levels.split_at_mut(l + 1);
+            let (p, ch) = (&lo[l][i], &mut hi[0][c]);
+            s.memcpy_dtod(&p.old, ch.older.as_mut().unwrap()).map_err(|e| format!("older of box ({}, {c}): {e:?}", l + 1))?;
+            ch.has_older = true;
+            self.restrict(l, i, c).map_err(|e| format!("restrict ({}, {c}) into ({l}, {i}): {e}", l + 1))?;
+        }
+        Ok(())
+    }
+
+    /// `Refined::restrict` of box (l + 1, c) into its parent (l, i).
+    fn restrict(&mut self, l: usize, i: usize, c: usize) -> Result<(), String> {
+        let (lo_l, hi_l) = self.levels.split_at_mut(l + 1);
+        let (p, ch) = (&mut lo_l[l][i], &hi_l[0][c]);
+        let (np, nc) = (p.z.n, ch.z.n);
+        let off: [i32; 3] = std::array::from_fn(|a| {
+            let d = ch.origin[a] - p.origin[a];
+            (((np - 1) / 2) as i64 + (d / p.z.h).round() as i64 - ((nc - 1) / 4) as i64) as i32
+        });
+        let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
+        // a box no wider than its margins has no interior to restrict (as on the processor)
+        if nc <= 2 * lo {
+            return Ok(());
+        }
+        let m = (nc - 2 * lo).div_ceil(2);
+        let (npi, nci, nf, loi) = (np as i32, nc as i32, p.z.nf as i32, lo as i32);
+        let mut k = p.z.gpu.stream.launch_builder(&self.f_restrict);
+        k.arg(&mut p.z.u).arg(&ch.z.u).arg(&npi).arg(&nci).arg(&nf).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&loi);
+        unsafe { k.launch(blocks(m * m * m * p.z.nf)) }.map(|_| ()).map_err(err)
+    }
+
+    /// One step of the coarsest level by dt, as `RefinedTree::step`.
+    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
+        self.advance(0, 0, dt, params, eps_ko, 0.0, 0.0)?;
+        self.t += dt;
+        Ok(())
+    }
+}
+
+impl RefinedStepper for GpuRefinedTree {
+    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
+        GpuRefinedTree::step(self, dt, params, eps_ko)
+    }
+    fn download_into(&mut self, r: &mut RefinedTree) -> Result<(), String> {
+        GpuRefinedTree::download_into(self, r)
+    }
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> Result<(), String> {
+        for (i, b) in self.levels[l].iter().enumerate() {
+            b.z.download_state(r.levels[l][i].grid.raw_mut())?;
+        }
+        Ok(())
+    }
+    fn download_shift(&mut self, r: &mut RefinedTree) -> Result<(), String> {
+        use numerical_relativity::z4c::Z_BETA;
+        for (l, level) in self.levels.iter().enumerate() {
+            for (i, b) in level.iter().enumerate() {
+                let z = &b.z;
+                let npts = z.n * z.n * z.n;
+                let v = z.gpu.stream.clone_dtoh(&z.u.slice(Z_BETA * npts..(Z_BETA + 3) * npts)).map_err(err)?;
+                let st = z.nf;
+                let raw = r.levels[l][i].grid.raw_mut();
+                for p in 0..npts {
+                    for k in 0..3 {
+                        raw[p * st + Z_BETA + k] = v[k * npts + p];
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
+        GpuRefinedTree::upload_from(self, r)
+    }
+}
+
+/// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs, with
+/// one box per level or chains of boxes). Pass it as `RunOptions::refined_gpu`.
+pub fn tree_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
+    Ok(Box::new(GpuRefinedTree::new(r)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gpu_available;
+    use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+
+    fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
+        let r2a = (x[0] + 4.8) * (x[0] + 4.8) + x[1] * x[1] + x[2] * x[2];
+        let r2b = (x[0] - 4.8) * (x[0] - 4.8) + x[1] * x[1] + 0.5 * x[2] * x[2];
+        let a = 1.0 + 0.05 * (-r2a).exp() + 0.03 * (-r2b).exp();
+        ([1.0 + 0.01 * (-r2a).exp(), 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], a, [0.02 * (-r2b).exp(), 0.0, 0.0])
+    }
+
+    /// GR4: two chains of boxes (one per "puncture") with an asymmetric pulse; the points approach, the
+    /// boxes follow and merge (level 1 first, then level 2) through the processor objects, with steps in
+    /// between. Every box equals the processor tree's bit for bit throughout.
+    #[test]
+    fn gpu_tree_matches_cpu() {
+        if !gpu_available() {
+            println!("GR4 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams::default();
+        let p = [[-4.8, 0.0, 0.0], [4.8, 0.0, 0.0]];
+        let make = || {
+            let mut layout = RefinedTree::puncture_layout(29, 17, 0.8, 3, 1, [0.0; 3], &p);
+            for (g, _) in layout[2].iter_mut() {
+                *g = Z4cGrid::new(9, 0.2, Z4cBoundary::Sommerfeld);
+            }
+            let mut t = RefinedTree::new(layout).unwrap();
+            t.levels[0][0].grid.set_radpower(Some(1.0));
+            t.fill_from_adm(pulse);
+            t
+        };
+        let mut cpu = make();
+        let mut mirror = make();
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        let mut x = 4.8;
+        let mut merges = 0;
+        for step in 0..48 {
+            cpu.step(0.2, &params, 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            x -= 0.1;
+            let pts = [[-x, 0.0, 0.0], [x, 0.0, 0.0]];
+            if cpu.needs_follow(1, &pts) {
+                let before = cpu.levels.iter().map(|l| l.len()).sum::<usize>();
+                cpu.follow(1, &pts).unwrap();
+                gpu.download_into(&mut mirror).unwrap();
+                mirror.follow(1, &pts).unwrap();
+                gpu.upload_from(&mirror).unwrap();
+                merges += before - cpu.levels.iter().map(|l| l.len()).sum::<usize>();
+            }
+            gpu.download_into(&mut mirror).unwrap();
+            let (mut diff, mut total) = (0usize, 0usize);
+            for (a, b) in cpu.levels.iter().flatten().zip(mirror.levels.iter().flatten()) {
+                assert_eq!(a.origin, b.origin, "step {step}: box positions differ");
+                for (u, v) in a.grid.raw().iter().zip(b.grid.raw()) {
+                    total += 1;
+                    if u.to_bits() != v.to_bits() {
+                        diff += 1;
+                    }
+                }
+            }
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        assert_eq!(merges, 2, "both levels merged");
+        println!("GR4: two chains, followed and merged on the GPU: 0 values differ over 48 steps");
+    }
+}

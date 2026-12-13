@@ -253,6 +253,10 @@ impl GpuRefined {
             (((np - 1) / 2) as i64 + (d / p.h).round() as i64 - ((nc - 1) / 4) as i64) as i32
         });
         let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
+        // a box no wider than its margins has no interior to restrict (as on the processor)
+        if nc <= 2 * lo {
+            return Ok(());
+        }
         let m = (nc - 2 * lo).div_ceil(2);
         let (npi, nci, nf, loi) = (np as i32, nc as i32, p.nf as i32, lo as i32);
         let mut b = p.gpu.stream.launch_builder(&self.f_restrict);
@@ -284,9 +288,15 @@ fn chain_of(r: &RefinedTree) -> Result<Refined, String> {
     Ok(c)
 }
 
-/// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs).
-/// Pass it as `RunOptions::refined_gpu`. One box per level for now (the chain).
+/// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs): the
+/// tree stepper [`crate::refine_tree::GpuRefinedTree`], for one box per level and for chains of boxes alike.
+/// Pass it as `RunOptions::refined_gpu`.
 pub fn refined_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
+    crate::refine_tree::tree_stepper(r)
+}
+
+/// [`GpuRefined`] as a runner stepper for a tree with one box per level (kept for comparison).
+pub fn chain_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
     Ok(Box::new(GpuRefined::new(&chain_of(r)?)?))
 }
 
