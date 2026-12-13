@@ -7,7 +7,7 @@ website's [Verification](https://numericalsolution.com/verification.html) page.
 Running the tests yourself:
 
 ```sh
-cargo test --release                       # the whole suite; GPU tests run where a CUDA device is found
+cargo test --release                       # the whole suite; GPU tests run where a CUDA or HIP device is found
 cargo test --release -p numerical-relativity z4c_grid   # one module
 cargo test --release -- --ignored          # also the longer tests
 ```

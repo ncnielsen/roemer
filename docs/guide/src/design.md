@@ -46,28 +46,30 @@ the error by the predicted factor.
 ## Numerical methods
 
 - **Formulation:** Z4c (conformal variables χ, γ̃_ij, K̂, Ã_ij, Θ, Γ̃ⁱ), with constraint damping
-  κ₁. The lapse is 1+log or harmonic; the shift is the Gamma driver, or frozen. All have
+  κ₁. The lapse is 1+log or harmonic; the shift is the Gamma driver, harmonic, or frozen. All have
   advection terms, as the moving-puncture method needs.
 - **Space:** uniform Cartesian grids with 4th-order centred differences:
   - upwinded advection;
   - 6th-order Kreiss–Oliger dissipation;
-  - fixed mesh refinement as nested boxes (Berger–Oliger, on `main`).
+  - fixed mesh refinement as nested boxes (Berger–Oliger), boxes that follow the black holes, on the
+    processor and the GPU.
 - **Time:** the method of lines with classical RK4, or the low-storage 5-stage 4th-order scheme
   of Carpenter and Kennedy, which halves the memory.
 - **Boundaries:** periodic, or a Sommerfeld radiative condition with the NewRad correction.
-- **Matter:** coupled through its stress-energy (the `Matter` trait); Maxwell is built in.
+- **Matter:** coupled through its stress-energy (the `Matter` trait); built in: Maxwell, a scalar field and a relativistic perfect fluid.
 - **Measurements:**
   - Ψ₄ on spheres (Gauss–Legendre quadrature), radiated energy and angular momentum in the time
     domain and by fixed-frequency integration;
   - ADM and Komar integrals;
   - the Hamiltonian and momentum constraints;
-  - apparent horizons (on `main`).
+  - apparent horizons, including the common horizon of two black holes.
 
 ## Architecture
 
 ```
 nr-run                         the program: run files, testbeds
-numerical-relativity-gpu       CUDA backend (kernels compiled at run time), out-of-core
+numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), out-of-core
+nr-farm                        runs many run files across machines (a coordinator and workers over SSH)
 numerical-relativity           grids, Z4c, matter, initial data, measurements, Simulation
 numerical-relativity-tensor    tensor algebra and curvature (independent)
 studies/<name>                 studies, each its own crate on top of the package

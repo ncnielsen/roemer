@@ -1,7 +1,8 @@
 # Black holes and mesh refinement
 
-> **Not yet in a release.** These features are on the main branch; their status is on the
-> [Roadmap](https://numericalsolution.com/roadmap.html). The interfaces may still change.
+> Punctures, horizons and mesh refinement are released since 0.2; refinement on the GPU, boxes that follow
+> the black holes and the common horizon since 0.5. What comes next is on the
+> [Roadmap](https://numericalsolution.com/roadmap.html).
 
 ## Initial data: punctures
 
@@ -105,6 +106,6 @@ cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60
   radiated energy. Result (separation 2, n = 65, 4 levels, to t = 60): the common horizon appears at
   t ≈ 6 and settles to an irreducible mass of 0.9987 by t ≈ 15, against 1 − E_rad = 0.9991; Ψ₄₂₀ peaks about
   10M after the start at the extraction radius 10; radiated energy 9.1 × 10⁻⁴ M at that radius (not
-  extrapolated), within the published range for equal-mass head-on collisions from rest. After t ≈ 20 the
+  extrapolated, so not directly comparable with published values at infinity). After t ≈ 20 the
   horizon mass drifts down slowly (0.5% by t = 60), as for a single black hole on this grid; the outer
   boundary is the suspected cause.
