@@ -244,6 +244,7 @@ dependencies = [
  "numerical-relativity-gpu",
  "numerical-relativity-pump",
  "rayon",
+ "toml",
 ]
 
 [[package]]
