@@ -585,4 +585,49 @@ mod tests {
         t.step(0.2, &params, 0.1);
         assert!(t.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())));
     }
+
+    /// A lapse pulse through two fine boxes (one per "puncture", at x = ±2) inside one coarse box: both agree
+    /// with a uniform grid of the fine spacing, and the difference converges as everything is refined.
+    #[test]
+    #[ignore = "about a minute; run with --ignored"]
+    fn two_boxes_converge_to_a_uniform_grid() {
+        let params = Z4cParams::default();
+        let run = |n: usize, h0: f64| {
+            let nf = (2.0 / (0.5 * h0)).round() as usize + 1;
+            let layout = vec![
+                vec![(Z4cGrid::new(n, h0, Z4cBoundary::Sommerfeld), [0.0; 3])],
+                vec![(Z4cGrid::new(nf, 0.5 * h0, Z4cBoundary::Sommerfeld), [-2.0, 0.0, 0.0]), (Z4cGrid::new(nf, 0.5 * h0, Z4cBoundary::Sommerfeld), [2.0, 0.0, 0.0])],
+            ];
+            let mut t = RefinedTree::new(layout).unwrap();
+            t.fill_from_adm(pulse);
+            let mut u = Z4cGrid::new(2 * n - 1, h0 / 2.0, Z4cBoundary::Sommerfeld);
+            u.fill_from_adm(pulse);
+            let dt = 0.25 * h0;
+            for _ in 0..(2.0 / dt).round() as usize {
+                t.step(dt, &params, 0.1);
+                for _ in 0..2 {
+                    u.step_rk4(0.5 * dt, &params, 0.1);
+                }
+            }
+            let mut d = 0.0f64;
+            for b in &t.levels[1] {
+                let f = &b.grid;
+                let nf = f.n();
+                let c = (u.n() - 1) as i64 / 2;
+                let shift = (b.origin[0] / f.h()).round() as i64;
+                for i in 3..nf - 3 {
+                    for j in 3..nf - 3 {
+                        for k in 3..nf - 3 {
+                            let o = |q: usize, s: i64| (c + s + q as i64 - (nf as i64 - 1) / 2) as usize;
+                            d = d.max((f.get(i, j, k, Z_ALPHA) - u.get(o(i, shift), o(j, 0), o(k, 0), Z_ALPHA)).abs());
+                        }
+                    }
+                }
+            }
+            d
+        };
+        let (d1, d2) = (run(21, 0.5), run(41, 0.25));
+        println!("two boxes vs uniform: max diff {d1:.2e} → {d2:.2e} (order {:.2})", (d1 / d2).log2());
+        assert!(d2 < 0.25 * d1 && d2 < 1e-4, "{d1:e} → {d2:e}");
+    }
 }

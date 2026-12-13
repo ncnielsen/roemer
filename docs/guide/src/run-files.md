@@ -98,6 +98,9 @@ centre = [0.0, 0.0, 0.0] # all levels are centred here
 boundary = "radiative"   # or "periodic" (one level only)
 follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
 follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
+# or, for several black holes: one chain of boxes per puncture (instead of follow)
+# chains_from = 2        # levels from this one on hold one box per puncture, each following it
+# chain_points = 33      # points per side of those boxes (default: points)
 
 [initial_data]
 kind = "punctures"       # "flat" or "punctures"
@@ -142,6 +145,13 @@ Times before it forms give NaN; a surface whose expansion is far from zero anywh
 **Moving boxes.** With `follow`, the refined boxes move in whole cells of their parent to stay centred on the
 puncture (as tracked by `track`); `nr-run check` and the run stop with an error, not a crash, if a moved box
 would leave its parent.
+
+**Chains of boxes.** With `chains_from = k`, the levels from k on (k = 1 is the first refined level) hold one
+box per puncture, centred on it and following it; the coarser levels stay single boxes centred on `centre`. When
+two boxes of a level would overlap, as the black holes approach, they are merged into one box covering both (the
+log says when), and their finer boxes merge in turn once they meet. A `horizon` observer with `puncture` searches
+in that puncture's box; without `puncture`, the common horizon is searched in a box holding every puncture, i.e.
+once the boxes have merged.
 
 **GPU.** `device = "gpu"` runs flat, puncture and TOV runs (refined or not) on the graphics card, CUDA or HIP.
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
