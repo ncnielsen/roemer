@@ -104,7 +104,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # chain_points = 33      # points per side of those boxes (default: points)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures" or "tov" (a neutron star, below)
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star) or "xcts" (thin-sandwich data), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -162,6 +162,33 @@ velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotr
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 ```
 
+**Extended conformal thin-sandwich data** (`kind = "xcts"`, on a branch for 0.8): the constraints together with
+the lapse and shift of a quasi-equilibrium slice (maximal slicing), for black holes as punctures with Bowen–York
+momenta and spins, or for a star as the matter source. See [Initial data](initial-data.md).
+
+```toml
+[initial_data]
+kind = "xcts"
+omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r far away (corotation)
+lapse_at_puncture = 0.0  # α at the punctures, 0 to 1 (0: α vanishes there)
+tolerance = 1e-10        # Newton: largest update
+initial_gauge = "xcts"   # lapse and shift from the solve; "standard": [gauge] initial_lapse and zero shift
+[[initial_data.black_hole]]          # as [[initial_data.puncture]]; works with follow and chains_from
+mass = 0.5
+position = [3.0, 0.03, 0.03]
+momentum = [0.0, 0.1, 0.0]
+spin = [0.0, 0.0, 0.0]
+# or, instead of black holes, a TOV star at the centre (one level; evolved as with kind = "tov"):
+# [initial_data.star]
+# k = 100.0
+# gamma = 2.0
+# rho_c = 1.28e-3
+# rho_atm = 1e-10
+```
+
+With refinement, every level is solved in turn, with boundary values from its parent. `nr-run check` describes
+the data and solves them.
+
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
 `"z4cc"`, as in the [benchmarks](benchmarks.md).
 
@@ -180,7 +207,7 @@ log says when), and their finer boxes merge in turn once they meet. A `horizon` 
 in that puncture's box; without `puncture`, the common horizon is searched in a box holding every puncture, i.e.
 once the boxes have merged.
 
-**GPU.** `device = "gpu"` runs flat, puncture and TOV runs (refined or not) on the graphics card, CUDA or HIP.
+**GPU.** `device = "gpu"` runs flat, puncture, TOV and XCTS runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
 on the processor.
 

@@ -422,6 +422,16 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 7c. Constraint-preserving, absorbing outer boundary conditions (Z4c and generalized harmonic).
 - [ ] 7d. A general elliptic solver for initial data (extended conformal thin sandwich): spinning black holes,
       boson stars, superposed objects, beyond the special cases.
+      *Done 14 Dec on branch worktree-agent-a975a0d52e97b9ca7 (for 0.8): module `xcts`. XCTS equations for ψ, αψ, β with free
+      γ̄_ij (flat or curved), ∂_tγ̄_ij, K, ∂_tK and matter (trait `XctsMatter`, `TovMatter`); 4th-order FD; Newton with the
+      exact Jacobian (dual numbers) and BiCGSTAB + multigrid V-cycle; far-field boundary values coupled into the Jacobian;
+      refinement level by level with boundary values from the parent. Black holes as punctures (analytic ψ and αψ parts,
+      Bowen–York part of Ā for P and S; Hannam et al. 2003's conflict relaxed that way; excision rejected: Cartesian
+      4th-order stencils on a sphere). Tests: Schwarzschild isotropic order 5.4 (ψ 4.6e-6 at h = 0.125); Kerr–Schild
+      (curved γ̄, K ≠ 0, β ≠ 0) orders 4.3/4.6/4.2 for ψ/α/β; TOV star ψ, α order 3.1 (6e-7 at h = 0.25, surface kink);
+      spinning puncture and corotating binary: J and P fluxes = input to 6 digits, H and M orders 4.0–4.2, u = Bowen–York
+      to 1e-14. Run files `kind = "xcts"` (black holes or a star). Open: black holes with matter, boson stars,
+      superposed Kerr–Schild free data in run files, GPU run of an XCTS file.*
 - [ ] 7e. Task-based parallelism for many nodes (asynchronous, with load balancing), building on 4a/4b.
 - [ ] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
 - [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
@@ -662,6 +672,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 14 Dec 2026, 00:16: 7d done on a branch: XCTS initial data (module xcts, kind = "xcts"): Newton–Krylov with multigrid, punctures with Bowen–York momenta and spins, TOV matter; Kerr–Schild free data reproduced at 4th order, TOV at 3rd, constraints at 4th.
 - 13 Dec 2026, 23:30: PyPI: numerical-relativity 0.8.0a1 published (pre-approved by the user): Linux x86_64 wheel (abi3, Python ≥ 3.9) and source package, built from main (core 0.6.0 + 0.7 work), 7 Python tests on the final wheel. The user swaps the account-wide token for a project-scoped one.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
 - 13 Dec 2026, 22:54: 7i layer 1 done on a branch: Python module numerical_relativity (PyO3 + maturin; check, run, load, waves, version, plugins), tests and guide chapter; not published.
