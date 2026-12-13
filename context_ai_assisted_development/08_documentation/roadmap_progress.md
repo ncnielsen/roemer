@@ -213,6 +213,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       out to null infinity.
 - [ ] 2g. Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
       ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
+      *First binary 13 Dec (benchmarks/results/black_holes/binary_r1.md): R1 Bowen–York data, chains of boxes, GPU,
+      1 h 55 min: ~1.5 orbits, common horizon at t = 150, remnant χ = 0.6875 (reference 0.6865), M_H = 0.9649
+      (0.9516), E_rad 3.44% extrapolated; balance M_H + E_rad = 0.999. Left: waveform against a catalogue, a
+      resolution series, the individual horizons one level coarser.*
 - [x] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF. *Closed 12 Dec: chapter "Black holes and
       mesh refinement"; run files with `kind = "punctures"` and the observers horizon, track, psi4; website. Boxes that
       follow the punctures in run files belong to 2g/3c.*
@@ -516,6 +520,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 11:34: FIRST BINARY: R1 through merger on the GPU (chains of boxes); remnant spin 0.6875 vs 0.6865 reference, mass 1.4% high; E_rad 3.4%.
 - 13 Dec 2026, 09:09: 7k DONE: study tags and a filterable studies overview.
 - 13 Dec 2026, 09:08: 2k spin: quasi-local J on horizons; Bowen–York exact to 2.5e-6, spinning BH on the GPU keeps J = 0.2000 ± 0.0002.
 - 13 Dec 2026, 08:55: 2j DONE: waveforms (modes, extrapolation, strain); head-on extrapolated E_rad 5.6–5.9e-4 (literature 5.56e-4 from a larger separation).
