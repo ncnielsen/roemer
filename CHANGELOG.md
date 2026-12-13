@@ -37,6 +37,10 @@ All notable changes are recorded here. The format follows
   integration, radiated energy and angular momentum from the modes; `nr-run waves FILE.h5 --mass M`. The
   head-on collision extrapolates to E_rad = 5.6–5.9·10⁻⁴ M.
 - `nr-run check` estimates the GPU memory of refined runs better.
+- Time per phase in format-2 refinement runs (evolution, downloads, each observer kind, Ψ₄ flux, checkpoints,
+  output, tracking and moving boxes): in the log at the end and as the output attribute `timing`.
+- `benchmarks/tools/compare_catalogue.py`: a binary's (2,2) strain against a catalogue waveform (peak amplitude,
+  frequencies, mismatch after aligning time and phase).
 - Horizon spin: `horizon::horizon_spin` (quasi-local angular momentum, Christodoulou mass, dimensionless spin);
   the `horizon` observer adds the columns J_x, J_y, J_z, M_H and chi.
 
