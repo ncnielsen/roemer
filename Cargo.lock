@@ -243,6 +243,7 @@ dependencies = [
  "numerical-relativity",
  "numerical-relativity-gpu",
  "numerical-relativity-pump",
+ "rayon",
 ]
 
 [[package]]

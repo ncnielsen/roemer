@@ -31,6 +31,13 @@ A plugin implements one trait, `numerical_relativity::plugin::StudyPlugin`:
 | `check(name, text)` | parse and check the file: a one-line description, or what is wrong |
 | `run(name, text, out, log)` | run the file, write the results into the folder `out`, report progress through `log` |
 | `convert(text)` | optional: the file rewritten in the plugin's current format, for `nr-run convert` |
+| `evolves_on_gpu(text)` | optional: whether the run evolves on the GPU, so `nr-run` prepares the next file meanwhile |
+| `prepare(name, text, out)` | optional: the run's initial data, computed ahead on another thread (or `None`: nothing to prepare now) |
+| `run_prepared(name, text, out, prepared, log)` | optional: `run` with those data; by default it ignores them and calls `run` |
+
+The last three let `nr-run` solve the next file's initial data on the processor while the GPU evolves the current
+one ([GPU: several runs in a row](gpu.md#several-runs-in-a-row-initial-data-prepared-ahead)). `prepare` must compute
+exactly what `run` would compute itself, so the results do not change; the pumping study prepares its CTT solve.
 
 `nr-run` reads and checks every file before it runs any of them, so a mistake in the tenth file is found before
 hours of computing on the first nine. Format-2 files are always read by the package itself.
@@ -106,9 +113,9 @@ Both run with `cargo test --workspace`. A new plugin in the repository adds its 
 
 ## The pumping study as an example
 
-`studies/spacetime-pumping/src/plugin.rs` is a complete plugin in about fifty lines: it claims the study's run
+`studies/spacetime-pumping/src/plugin.rs` is a complete plugin in about eighty lines: it claims the study's run
 files (format 1 and the older `key = value` form), checks that the light pulses fit the box, runs the nonlinear
-code and its linear partner, and converts format 0 to format 1. Its results are byte for byte those of the
+code and its linear partner, prepares its CTT initial data ahead, and converts format 0 to format 1. Its results are byte for byte those of the
 program before plugins existed.
 
 ## Not yet

@@ -67,3 +67,50 @@ fn nr_run_checks_converts_and_runs_through_the_plugin() {
     }
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// Roadmap 3w-a: `nr-run run` prepares the next file's initial data while the current one evolves. Forced with
+/// `--prepare-ahead always` (the laptop has no GPU; `auto` overlaps only beside GPU runs), three small files give
+/// the same bytes as one after another, and the plugin prepares data only for a run that would solve them.
+#[test]
+fn preparing_ahead_gives_the_same_bytes() {
+    let d = temp("ahead");
+    let files: Vec<PathBuf> = ["0.01", "0.02", "0.015"]
+        .iter()
+        .enumerate()
+        .map(|(k, a)| {
+            let f = d.join(format!("p{k}.run"));
+            std::fs::write(&f, SMALL.replace("amplitude = 0.01", &format!("amplitude = {a}"))).unwrap();
+            f
+        })
+        .collect();
+    let run = |mode: &str, out: &PathBuf| {
+        let mut args = vec!["run".to_string(), "--prepare-ahead".into(), mode.into(), "--out".into(), out.to_str().unwrap().into()];
+        args.extend(files.iter().map(|f| f.to_str().unwrap().to_string()));
+        let code = nr_run::main_with(args, &[&Pump]);
+        assert_eq!(format!("{code:?}"), format!("{:?}", std::process::ExitCode::SUCCESS), "{mode}");
+    };
+    let (seq, ahead) = (d.join("seq"), d.join("ahead"));
+    // one thread: with several, parallel sums may change the last digit of a CPU measurement
+    let one = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    one.install(|| {
+        run("never", &seq);
+        run("always", &ahead);
+    });
+    for k in 0..3 {
+        for f in [format!("p{k}.csv"), format!("lin_p{k}.csv"), format!("p{k}.run")] {
+            let (a, b) = (std::fs::read(seq.join(&f)).unwrap(), std::fs::read(ahead.join(&f)).unwrap());
+            assert!(!a.is_empty() && a == b, "{f} differs when the initial data are prepared ahead");
+        }
+    }
+    let (a, b) = (std::fs::read(seq.join("ffi_summary.csv")).unwrap(), std::fs::read(ahead.join("ffi_summary.csv")).unwrap());
+    assert!(!a.is_empty() && a == b, "ffi_summary.csv differs");
+    // summary.csv: the same except the wall-clock seconds in its last column
+    let strip = |p: PathBuf| -> Vec<String> { std::fs::read_to_string(p).unwrap().lines().map(|l| l.rsplit_once(',').unwrap().0.to_string()).collect() };
+    assert_eq!(strip(seq.join("summary.csv")), strip(ahead.join("summary.csv")));
+    // the plugin prepares only what a run would solve: nothing for a finished run, data for a new one
+    let text = std::fs::read_to_string(&files[0]).unwrap();
+    assert!(Pump.prepare("p0", &text, &seq).is_none(), "finished run: nothing to prepare");
+    assert!(Pump.prepare("p0", &text, &d.join("fresh")).is_some_and(|r| r.is_ok()));
+    assert!(Pump.prepare("p0", &SMALL.replace("codes = nonlinear, linear", "codes = linear"), &d.join("fresh")).is_none(), "linear only: no CTT data");
+    let _ = std::fs::remove_dir_all(&d);
+}
