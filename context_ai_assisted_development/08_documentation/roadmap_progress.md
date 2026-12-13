@@ -509,7 +509,9 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       *Timer done 13 Dec: `runner::PhaseTimes` (download, evolution, observers per kind, Ψ₄ flux, checkpoints, output,
       tracking and moving boxes), logged at the end and stored as the output attribute `timing`; refinement runs only
       (the fluid runner not yet). Profile: next, on a binary run on the 4090.*
-- [ ] 3v-b. Multigrid for the Poisson solve (initial data: CTT, Bowen–York): multigrid-preconditioned CG next to plain
+- [ ] 3v-b. *Done 13 Dec on branch perf/multigrid-3v-b (MG-preconditioned CG: 13–15 iterations against 163–512 for CG,
+      4.7× faster at n = 129; pump bytes unchanged); merged after the 0.6 release (it changes the Poisson API).*
+      Multigrid for the Poisson solve (initial data: CTT, Bowen–York): multigrid-preconditioned CG next to plain
       CG, converging to the same tolerance; the frozen pumping study keeps plain CG (format-1 results unchanged).
 - [ ] 3v-c. If 3v-a shows launch gaps: CUDA/HIP graphs or one launch per level for the refinement boxes (same
       arithmetic, bit for bit).
