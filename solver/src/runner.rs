@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width), `centre` (grid centre) | t, H_rms, M_rms |
 //! | `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
-//! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6); without `puncture`: the common horizon, searched once the punctures are within `max_separation` (3 total masses) | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
+//! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6); without `puncture`: the common horizon, searched once the punctures are within `max_separation` (3 total masses), and after a failed search only once their separation is below `retry_shrink` (0.9) times that of the failed search | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::waveforms`], each sphere on the finest level that holds it) |
@@ -332,8 +332,10 @@ impl CkRead<'_> {
         Ok(self.take(n)?.to_vec())
     }
 }
-const CK_MAGIC: &[u8; 8] = b"NRCKPT04";
-/// Earlier formats, still read: 03 (one box per level), 02 (also without the horizon surfaces).
+const CK_MAGIC: &[u8; 8] = b"NRCKPT05";
+/// Earlier formats, still read: 04 (without the common-horizon search state), 03 (also one box per level), 02
+/// (also without the horizon surfaces).
+const CK_MAGIC_04: &[u8; 8] = b"NRCKPT04";
 const CK_MAGIC_03: &[u8; 8] = b"NRCKPT03";
 const CK_MAGIC_02: &[u8; 8] = b"NRCKPT02";
 
@@ -346,6 +348,41 @@ struct RunState {
     flux_states: Vec<Option<(Vec<f64>, f64)>>,
     /// Per observer: the last common horizon found (its Y_lm coefficients), the next search's start.
     horizon_coefs: Vec<Option<Vec<f64>>>,
+    /// Per observer: when the common-horizon search runs again.
+    common_search: Vec<CommonSearch>,
+}
+
+/// When a common-horizon observer searches (roadmap 3v-f). A search that finds nothing tries five starting
+/// surfaces and costs as much as tens of successful ones, and before the common horizon forms every search
+/// fails. So after a failed search the next one waits until the punctures have come closer: their separation
+/// below `retry_shrink` (observer key, default 0.9) times the separation at the failed search. Once a common
+/// horizon has been found, every output searches again (from the last surface), as before.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum CommonSearch {
+    /// No search has failed yet: search (once the punctures are within `max_separation`).
+    Open,
+    /// The last search failed: search again once the separation is below this.
+    Below(f64),
+    /// A common horizon has been found: search at every output.
+    Found,
+}
+
+impl CommonSearch {
+    /// Whether to search at puncture separation `sep`.
+    fn due(self, sep: f64) -> bool {
+        match self {
+            CommonSearch::Below(s) => sep < s,
+            CommonSearch::Open | CommonSearch::Found => true,
+        }
+    }
+
+    /// The state after a search at separation `sep` that found a horizon or not.
+    fn after(self, found: bool, sep: f64, retry_shrink: f64) -> Self {
+        match (found, self) {
+            (true, _) | (false, CommonSearch::Found) => CommonSearch::Found,
+            (false, _) => CommonSearch::Below(retry_shrink * sep),
+        }
+    }
 }
 
 fn save_checkpoint(path: &Path, identity: &str, r: &RefinedTree, st: &RunState, out: &RunOutput) -> Result<(), String> {
@@ -399,6 +436,16 @@ fn save_checkpoint(path: &Path, identity: &str, r: &RefinedTree, st: &RunState, 
             None => c.u64(0),
         }
     }
+    for cs in &st.common_search {
+        match cs {
+            CommonSearch::Open => c.u64(0),
+            CommonSearch::Below(s) => {
+                c.u64(1);
+                c.f64s(&[*s]);
+            }
+            CommonSearch::Found => c.u64(2),
+        }
+    }
     c.bytes(&out.to_bytes()?);
     let tmp = path.with_extension("ckpt.tmp");
     std::fs::write(&tmp, &c.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
@@ -412,7 +459,8 @@ fn load_checkpoint(path: &Path, identity: &str, r: &mut RefinedTree, n_obs: usiz
     let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
     let mut c = CkRead(&bytes, 0);
     let magic = c.take(8)?.to_vec();
-    let (v4, v3) = (magic == CK_MAGIC, magic == CK_MAGIC_03);
+    let (v5, v3) = (magic == CK_MAGIC, magic == CK_MAGIC_03);
+    let v4 = v5 || magic == CK_MAGIC_04;
     if !v4 && !v3 && magic != CK_MAGIC_02 {
         return Err(format!("{}: not a format-2 checkpoint", path.display()));
     }
@@ -475,8 +523,18 @@ fn load_checkpoint(path: &Path, identity: &str, r: &mut RefinedTree, n_obs: usiz
             *h = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
         }
     }
+    let mut common_search = vec![CommonSearch::Open; n_obs];
+    if v5 {
+        for cs in common_search.iter_mut() {
+            *cs = match c.u64()? {
+                0 => CommonSearch::Open,
+                1 => CommonSearch::Below(c.f64s()?[0]),
+                _ => CommonSearch::Found,
+            };
+        }
+    }
     let out = RunOutput::from_bytes(c.bytes()?)?;
-    Ok(Some((RunState { step, tracked, guesses, next, flux_states, horizon_coefs }, out)))
+    Ok(Some((RunState { step, tracked, guesses, next, flux_states, horizon_coefs, common_search }, out)))
 }
 
 /// Wall-clock time per phase of a run (roadmap 3v-a): reported in the log at the end and stored in the output as
@@ -571,6 +629,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     let fine = r.levels.len() - 1;
     let mut guesses: Vec<f64> = rf.observe.iter().map(|o| key_f64(o, "r0", 1.0)).collect();
     let mut horizon_coefs: Vec<Option<Vec<f64>>> = vec![None; rf.observe.len()];
+    let mut common_search = vec![CommonSearch::Open; rf.observe.len()];
     let mut fluxes: Vec<Option<(crate::sphere::SphereQuadrature, crate::psi4::Psi4Flux, f64)>> = rf
         .observe
         .iter()
@@ -591,6 +650,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         tracked = st.tracked;
         guesses = st.guesses;
         horizon_coefs = st.horizon_coefs;
+        common_search = st.common_search;
         next = st.next;
         for (f, saved_f) in fluxes.iter_mut().zip(st.flux_states) {
             if let (Some(f), Some((v, e))) = (f.as_mut(), saved_f) {
@@ -641,6 +701,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 tracked: tracked.clone(),
                 guesses: guesses.clone(),
                 horizon_coefs: horizon_coefs.clone(),
+                common_search: common_search.clone(),
                 next: next.clone(),
                 flux_states: fluxes.iter().map(|f| f.as_ref().map(|f| (f.1.checkpoint_state(), f.2))).collect(),
             };
@@ -704,7 +765,8 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     let sep = tracked.iter().flat_map(|a| tracked.iter().map(move |b| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt())).fold(0.0f64, f64::max);
                     let near = sep <= key_f64(o, "max_separation", 3.0 * total_mass);
                     let common = !o.keys.contains_key("puncture") && tracked.len() >= 2;
-                    if common && !near {
+                    // ... and after a failed search only once they have come closer (CommonSearch)
+                    if common && !(near && common_search[i].due(sep)) {
                         let mut row = vec![f64::NAN; 17];
                         row[0] = t;
                         out.push(&names[i], &row);
@@ -721,6 +783,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     };
                     if common {
                         horizon_coefs[i] = found.as_ref().map(|h| h.coefficients.clone());
+                        common_search[i] = common_search[i].after(found.is_some(), sep, key_f64(o, "retry_shrink", 0.9));
                     }
                     match found {
                         Some(h) => {
@@ -1034,8 +1097,8 @@ t_end = 1.0
     }
 
     /// A run file with one chain of boxes per puncture (`chains_from`): the layout as asked, the punctures
-    /// tracked through their boxes, and a stop and resume (checkpoint format 04, the box layout included)
-    /// equal to the straight run bit for bit.
+    /// tracked through their boxes, and a stop and resume (checkpoint format 05, the box layout and the
+    /// common-horizon search state included) equal to the straight run bit for bit.
     #[test]
     fn chains_of_boxes_from_a_run_file() {
         let text = r#"
@@ -1066,6 +1129,12 @@ kind = "constraints"
 every = 0.4
 level = 1
 r_out = 6.0
+[[observe]]
+kind = "horizon"
+every = 0.2
+level = 1
+l_max = 4
+max_separation = 5.0
 "#;
         let rf = crate::runfile::parse(text).unwrap();
         let t = build(&rf).unwrap();
@@ -1080,7 +1149,10 @@ r_out = 6.0
         // the punctures move toward each other (the gauge); the boxes stay as laid out over this short run
         let tr = oa.series("track").unwrap();
         assert!(tr.rows.last().unwrap()[1] > -1.95 && tr.rows.last().unwrap()[4] < 1.95);
-        for name in ["track", "constraints"] {
+        // no common horizon this far apart: the search at t = 0 fails, and the next waits for the punctures to
+        // come 10% closer (CommonSearch), also across the resume
+        assert!(oa.series("horizon").unwrap().rows.iter().all(|r| r[1].is_nan()));
+        for name in ["track", "constraints", "horizon"] {
             let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
             assert_eq!(sa.rows.len(), sb.rows.len());
             for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
@@ -1090,6 +1162,21 @@ r_out = 6.0
         // chains and follow exclude each other; chains need punctures
         assert!(crate::runfile::parse(&text.replace("chain_points = 17", "chain_points = 17\nfollow = 1")).unwrap_err().contains("leave out follow"));
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// After a failed common-horizon search the next waits for the punctures to come closer; once a horizon has
+    /// been found, every output searches.
+    #[test]
+    fn common_horizon_search_after_a_failure() {
+        let s = CommonSearch::Open;
+        assert!(s.due(2.9));
+        let s = s.after(false, 2.9, 0.9);
+        assert_eq!(s, CommonSearch::Below(2.9 * 0.9));
+        assert!(!s.due(2.7) && s.due(2.6));
+        let s = s.after(true, 1.2, 0.9);
+        assert_eq!(s, CommonSearch::Found);
+        assert_eq!(s.after(false, 0.1, 0.9), CommonSearch::Found);
+        assert!(s.due(0.1));
     }
 
     /// Stop halfway with a checkpoint, resume: the output equals the straight run's bit for bit,

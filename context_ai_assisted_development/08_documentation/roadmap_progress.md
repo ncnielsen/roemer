@@ -581,6 +581,24 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       path (rare; a device merge would need a new box buffer and a three-source fill: not worth it yet). Runner via
       the new `RefinedStepper::follow`. GPU tests GR5 (wandering chains, every move on the device, no whole-state
       transfer) and GR6 (GR4 through `follow`: one download/upload per merging follow) to be run on the GPU.*
+      *Done 13 Dec on branch worktree-agent-adaa434555ecee7bd (for 0.7). Profile (laptop, test `horizon_observer_timing`, R1-like cases at
+      h = 1/16 and 1/32): the search is the cost, not the AKV. Boosted Bowen–York puncture: flow 2.7 / 2.0 s, spin
+      0.01 s, AKV and multipoles 0.04 s (the 3-Ricci was already only at the interpolation stencils, 64 points per
+      node, not on the level); common horizon (Brill–Lindquist, separation 0.7, l_max 8) from ellipsoids 22 s; a
+      failing common search (separation 2) 94 s. Inside the search the grid values were recomputed at every
+      evaluation of Θ, and the surface's Y_lm (25 shape evaluations per node for ∂F, ∂∂F) recomputed their
+      normalisations. Now `horizon::GridSampler` computes γ, K, ∂γ (and 3-Ricci) once per grid point and search,
+      `real_ylm_all` runs one recurrence per m with tabulated normalisations, the nodes are evaluated in parallel.
+      Same arithmetic in the same order: every reported number of the four cases (coefficients, area, M_irr, residual,
+      spin, AKV, multipoles) is identical bit for bit (one thread, since the Bowen–York solve's parallel dot
+      products are not reproducible between runs); a test requires the batched Y_lm to equal the old ones bit for
+      bit. Processor time (one thread, laptop loaded by other jobs): 8.7 → 1.35 s, 6.2 → 1.05 s, 80 → 9.2 s,
+      342 → 56 s (6–9×), AKV 0.15 → 0.03 s; the nodes also run in parallel (its wall-clock gain not measured: the
+      laptop was loaded by other jobs). A failed common search is retried only once the separation has fallen below `retry_shrink` (default
+      0.9) times that of the failure; once found, every output as before (checkpoint format 05 keeps the state). In
+      R1 (track data in benchmarks/results/black_holes/binary_r1.h5) this skips 2 of the 7 failing searches before the common horizon at
+      t = 162 and delays nothing (the plunge shrinks the separation by more than 10% per output). No `akv_every`
+      key: the AKV is 1–3% of a search, not worth a key.*
 - [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
       same operations in the same order), for memory-bound data-centre cards.
 - Not planned unless a profile asks for it: shared-memory stencil tiling (a separate kernel variant), reordered
@@ -666,6 +684,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
 - 13 Dec 2026, 22:54: 7i layer 1 done on a branch: Python module numerical_relativity (PyO3 + maturin; check, run, load, waves, version, plugins), tests and guide chapter; not published.
 - 13 Dec 2026, 21:24: 7i scope decided by the user: Python layer 1 for 0.8, PyPI name numerical-relativity.
+- 13 Dec 2026, 22:50: 3v-f done: horizon search 6–9× cheaper in processor time with every reported number bit for bit (grid values cached per search, batched Y_lm, parallel nodes); failed common searches retried after the separation shrinks 10% (`retry_shrink`). The AKV was never the cost (1–3%).
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
 - 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.
 - 13 Dec 2026, 17:00: 2g: R1 at 1.2x (H100) merges at the same time as the coarse run (Ψ₄ peak at r = 40 at t = 155 vs 154; Brügmann et al.: 204): not resolution; test with 1.5x wider finest boxes (binary_r1_wide) on a third H100; 0.6 on hold until understood. Fixed: nr-run waves with uneven sample times.

@@ -31,6 +31,16 @@ All notable changes are recorded here. The format follows
   faster at n = 129 on the laptop (the gain grows with n).
 
 ### Changed
+- The horizon finder and diagnostics are 6–9 times cheaper in processor time, with the same results bit for bit
+  (roadmap 3v-f): the grid values they interpolate (γ, K, ∂γ and the 3-Ricci tensor) are computed once per grid
+  point and search instead of at every evaluation of the expansion, the real Y_lm of the surface are computed in one
+  recurrence per m with tabulated normalisations, and the quadrature nodes are evaluated in parallel. A profile
+  showed the search, not the approximate Killing vector, as the cost (AKV and multipoles: 1–3% of a search). A test
+  requires the batched harmonics to equal the old ones bit for bit; all reported horizon numbers of Bowen–York and
+  Brill–Lindquist (common horizon) cases are identical to before.
+- A `horizon` observer for a common horizon searches, after a search that found nothing, only once the punctures'
+  separation has fallen below `retry_shrink` (new key, default 0.9) times that of the failed search; once found,
+  at every output as before. Checkpoints are format 05 (they keep this state); 04 is still read.
 - API: `poisson::solve_dirichlet`, `poisson::solve_free_space`, `initial_data::solve_time_symmetric` and
   `initial_data::solve_with_momentum` take a `PoissonMethod` as their last argument.
 - Bowen–York puncture data (format-2 run files) are solved with multigrid-preconditioned CG instead of plain CG.
