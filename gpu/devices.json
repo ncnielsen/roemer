@@ -42,7 +42,8 @@
    "backend": "CUDA",
    "os": "Linux, Windows 11",
    "status": "tested",
-   "note": "11 Dec 2026; the study's production machine"
+   "note": "11 Dec 2026; the study's production machine",
+   "z4c_ns": 13.3
   },
   {
    "category": "consumer",
