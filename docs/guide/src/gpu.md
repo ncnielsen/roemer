@@ -30,6 +30,9 @@ million points. Speed is set by the PCIe link. On PCIe Gen 3 the transfers reach
 
 ## Choosing
 
+In format 2 run files the GPU is one key, `[evolution] device = "gpu"` (see [Run files](run-files.md#format-2)).
+
+
 | Grid | Use |
 |---|---|
 | Fits the GPU with RK4 | `gpu = true` |
