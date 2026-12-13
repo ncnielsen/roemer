@@ -1,0 +1,57 @@
+# An equal-mass black-hole binary from Bowen–York data (roadmap 2g): the "R1" configuration of Brügmann et al. 2008
+# (Phys. Rev. D 77, 024027, Sec. VI.A, checked 13 Dec 2026): mass parameters m = 0.483 at ±3.257 (here on the
+# x axis), momenta ∓0.133 perpendicular (here ±0.133 along y); M1 = M2 = 0.505, E_ADM = 0.996; about 1.8 orbits,
+# merger at roughly 160 M. One chain of boxes per black hole (roadmap 2i), horizons with spin (2k), Ψ₄ modes at three
+# radii (2j), on the GPU. Observers as learned from binary_p13808: the individual horizons on level 6 (they outgrow
+# the finest box), constraints in a shell outside the black holes.
+# Test (13 Dec 2026): the same run with the finest boxes about 1.5 times wider (69 points: half-width 1.06 at the
+# finest level, against 0.69), to see whether the early merger of binary_r1 and binary_r1m (Ψ₄ peak at r = 40 at
+# t ≈ 155 against 204 in Brügmann et al. 2008) comes from horizons that outgrow the finest boxes.
+format = 2
+[grid]
+spacing = 2.0
+points = 81
+levels = 7
+chains_from = 4
+chain_points = 69
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.483
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.133, 0.0]
+[[initial_data.puncture]]
+mass = 0.483
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.133, 0.0]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 250.0
+device = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+puncture = 1
+level = 6
+r0 = 0.3
+[[observe]]
+kind = "horizon"
+every = 2.0
+level = 5
+r0 = 1.0
+l_max = 8
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [30.0, 40.0, 50.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 10.0
+level = 4
+r_in = 5.0
+r_out = 8.0
