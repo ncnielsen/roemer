@@ -13,6 +13,16 @@ Nothing yet.
 Orbiting black-hole binaries: one chain of refinement boxes per black hole, followed and merged on the GPU; every Ψ₄ mode with extrapolation to infinity and the strain; horizon spin with an approximate Killing vector and horizon multipoles. The R1 binary of Brügmann et al. 2008 runs through merger and ringdown at three resolutions and leaves a black hole of mass 0.9515 and spin 0.6875 (catalogue: 0.9516 and 0.6864). Fixed: Bowen–York initial data on refinement boxes depended on the box sizes. Also study plugins (the spacetime-pumping study is now an optional plugin of `nr-run`), the next run's initial data prepared while the GPU evolves, a time-per-phase report, and a policy for run-file formats.
 
 ### Added
+- Spectral-accuracy Bowen–York puncture data (`two_punctures::TwoPunctures`, roadmap 2l): the puncture
+  equation for one or two punctures with any momenta and spins, solved once on all of space to round-off by the
+  method of Ansorg, Brügmann & Tichy (2004): compactified prolate spheroidal coordinates, Chebyshev × Chebyshev ×
+  Fourier collocation, Newton with preconditioned BiCGStab; then evaluated at any point, so every box of every
+  refinement level gets the same data. Exponential convergence (R1 binary: 1e-10 at the default 40 × 40 × 16);
+  ADM mass and puncture masses (R1: 0.9957033, 0.505085; the ADM mass also checked against the volume integral
+  of the source). Run files: `solver = "spectral"` under `[initial_data]` with optional `n_a`, `n_b`, `n_phi`
+  (4–64); the default stays `"finite-difference"`, so existing runs, results and checkpoints are unchanged.
+  `InitialDataSpec::Punctures` gains a second field, the `PunctureSolver` (breaking for code that matches it;
+  its `Debug` form, the checkpoint identity, is unchanged for the default solver).
 - `nr-run run` with several files prepares the next file's initial data on the processor while the GPU evolves
   the current one (one file ahead; roadmap 3w-a): for the pumping study the 30–60-minute CTT solve no longer
   leaves the GPU idle. Results are unchanged (a test requires the same bytes as one file after another);
