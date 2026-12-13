@@ -40,3 +40,25 @@ In the spacetime-pumping study's format 1, the `[run]` section chooses:
 | Larger than the GPU | `gpu = true`, `integrator = "lsrk"`, `out_of_core = "auto"` |
 
 `nr-run check` prints the grid size, so you can estimate the memory before running.
+
+## Several runs in a row: initial data prepared ahead
+
+A run's initial data are solved on the processor before it evolves. For the spacetime-pumping study that is a
+constraint solve (CTT) that takes 30–60 minutes on large grids, during which the GPU would sit idle. When
+`nr-run run` is given several files, it therefore solves the **next** file's initial data on the processor while
+the GPU evolves the current one:
+
+```sh
+nr-run run --out results a.toml b.toml c.toml     # b's initial data are solved while a evolves, and so on
+```
+
+- One file ahead only: memory for one extra state (the next run's grid) on the host.
+- The results are the same as running the files one after another, bit for bit with one processor thread (with
+  several, parallel sums can differ in the last digit from run to run anyway). The preparing thread uses as many
+  threads as the run would.
+- Only beside a run on the GPU; runs on the processor keep the plain order. `--prepare-ahead always` overlaps also
+  beside processor runs (tests use it), `--prepare-ahead never` turns it off; the default is `auto`.
+- A run that resumes from its checkpoint, or is already finished, needs no initial data and gets none prepared.
+  An error while preparing a file is reported as that file's failure when its turn comes; the current run goes on.
+- Today this applies to plugin run files (the pumping study); format-2 runs solve their (much cheaper) puncture
+  data themselves. Plugins opt in through `prepare` and `run_prepared` ([Study plugins](plugins.md)).

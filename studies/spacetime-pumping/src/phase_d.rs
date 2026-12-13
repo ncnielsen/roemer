@@ -25,7 +25,7 @@
 //! and has no checkpoint left is skipped, so a stopped scan restarts with the
 //! same command.
 
-use crate::phase_c::{run, run_linear, PhaseCConfig, PhaseCResult};
+use crate::phase_c::{run_linear, run_until_prepared, InitialData, PhaseCConfig, PhaseCResult};
 use crate::pump::{Focus, Polarisation};
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -363,7 +363,21 @@ pub fn write_outputs(dir: &Path, name: &str, cfg: &PhaseCConfig, r: &PhaseCResul
 /// Run the codes of `spec` under `name` (the linear run is `lin_<name>`),
 /// resumable through checkpoints in `<dir>/checkpoints/`, and write the
 /// outputs to `dir`. The run file itself is copied to `<dir>/<name>.run`.
-pub fn run_spec(spec: &RunSpec, dir: &Path, name: &str, mut log: impl FnMut(&str)) -> std::io::Result<()> {
+pub fn run_spec(spec: &RunSpec, dir: &Path, name: &str, log: impl FnMut(&str)) -> std::io::Result<()> {
+    run_spec_prepared(spec, dir, name, None, log)
+}
+
+/// Whether [`run_spec`] would solve the nonlinear run's initial data now: the nonlinear code is on, its output
+/// is not written and it has no checkpoint to resume from. Then [`InitialData::solve`] can be done ahead.
+pub fn needs_initial_data(spec: &RunSpec, dir: &Path, name: &str) -> bool {
+    let ckpt = dir.join("checkpoints").join(format!("{name}.ckpt"));
+    let mut prev = ckpt.clone().into_os_string();
+    prev.push(".prev");
+    spec.nonlinear && !dir.join(format!("{name}.csv")).exists() && !ckpt.exists() && !Path::new(&prev).exists()
+}
+
+/// [`run_spec`] with the nonlinear run's initial data solved ahead (roadmap 3w-a; the results are the same).
+pub fn run_spec_prepared(spec: &RunSpec, dir: &Path, name: &str, mut prepared: Option<InitialData>, mut log: impl FnMut(&str)) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let jobs: Vec<(String, bool)> = [(spec.nonlinear, false), (spec.linear, true)]
         .iter()
@@ -386,7 +400,7 @@ pub fn run_spec(spec: &RunSpec, dir: &Path, name: &str, mut log: impl FnMut(&str
         cfg.checkpoint = Some(ckpt.clone());
         let start = std::time::Instant::now();
         log(&format!("== {job}: n = {}, h = {:.4}, {}", cfg.n(), cfg.spacing(), if linear { "linear code" } else if cfg.gpu { "nonlinear, GPU" } else { "nonlinear, CPU" }));
-        let r = if linear { run_linear(&cfg, |l| log(&format!("   [{job}] {l}"))) } else { run(&cfg, |l| log(&format!("   [{job}] {l}"))) };
+        let r = if linear { run_linear(&cfg, |l| log(&format!("   [{job}] {l}"))) } else { run_until_prepared(&cfg, |l| log(&format!("   [{job}] {l}")), None, prepared.take()).expect("run halted") };
         let secs = start.elapsed().as_secs_f64();
         write_outputs(dir, &job, &cfg, &r, secs, |l| log(&format!("   [{job}] {l}")))?;
         write_atomic(&dir.join(format!("{job}.provenance.txt")), provenance(spec).as_bytes())?;

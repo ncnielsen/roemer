@@ -442,15 +442,36 @@ pub fn run(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
 /// [`run`], resuming from `cfg.checkpoint` if that file exists. With
 /// `halt_at = Some(k)` the run writes a checkpoint after step k and returns
 /// None (for tests of the resume path).
-pub fn run_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Option<PhaseCResult> {
+pub fn run_until(cfg: &PhaseCConfig, log: impl FnMut(&str), halt_at: Option<usize>) -> Option<PhaseCResult> {
+    run_until_prepared(cfg, log, halt_at, None)
+}
+
+/// The nonlinear run's initial data, [`initial_grid`] computed ahead (roadmap 3w-a): the grid, the CTT mass
+/// and the number of CTT iterations.
+pub struct InitialData(pub (Z4cGrid, f64, usize));
+
+impl InitialData {
+    /// Solve the initial data of `cfg` (the CTT solve, on the processor).
+    pub fn solve(cfg: &PhaseCConfig) -> Self {
+        Self(initial_grid(cfg))
+    }
+}
+
+/// [`run_until`] with initial data solved ahead ([`InitialData::solve`] of the same configuration), so the CTT
+/// solve is not repeated; they are ignored when the run resumes from a checkpoint (as the solve is then).
+pub fn run_until_prepared(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>, prepared: Option<InitialData>) -> Option<PhaseCResult> {
     use numerical_relativity::simulation::{CheckpointConfig, CpuZ4c, Integrator, Simulation};
     use numerical_relativity_gpu::evolvers::{GpuZ4cEvolver, OutOfCoreZ4cEvolver};
     // On a resume the initial data come from the checkpoint: skip the CTT solve.
     let resuming = cfg.checkpoint.as_ref().is_some_and(|p| p.exists() || checkpoint_prev(p).exists());
     let (g, mut initial_mass, mut ctt_iterations) = if resuming {
+        drop(prepared);
         let mut g = Z4cGrid::new_with_maxwell(cfg.n(), cfg.spacing(), Z4cBoundary::Sommerfeld);
         g.set_radpower(cfg.radpower);
         (g, 0.0, 0)
+    } else if let Some(InitialData(d)) = prepared {
+        log("initial data solved ahead, while the previous run evolved");
+        d
     } else {
         initial_grid(cfg)
     };

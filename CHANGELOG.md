@@ -7,6 +7,11 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `nr-run run` with several files prepares the next file's initial data on the processor while the GPU evolves
+  the current one (one file ahead; roadmap 3w-a): for the pumping study the 30–60-minute CTT solve no longer
+  leaves the GPU idle. Results are unchanged (a test requires the same bytes as one file after another);
+  `--prepare-ahead auto|always|never` (default `auto`: only beside GPU runs). Study plugins opt in with the new,
+  optional `StudyPlugin` methods `evolves_on_gpu`, `prepare` and `run_prepared`.
 - Study plugins (`numerical_relativity::plugin::StudyPlugin`): a study's crate adds its own run files, runner and
   conversion to `nr-run`. `nr-run` is also a library (`nr_run::main_with(args, plugins)`), so a program with one's
   own study is a few lines; `nr-run plugins` lists those built in. The spacetime-pumping study is the first plugin
