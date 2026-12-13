@@ -1,0 +1,236 @@
+# Reference values of the release integration test (roadmap 6r, user decision 13 Dec 2026).
+#
+# Before every release, nr-run/tests/release_regression.rs runs each case's run file end to end on the GPU (initial
+# data, evolution, moving and merging refinement boxes, horizon finder, wave extraction) into a fresh folder,
+# measures the quantities below from the HDF5 output, and compares them with `reference` within `tolerance`
+# (relative unless `tolerance_kind = "absolute"`). Run it with benchmarks/regression/run.sh on the RTX 4090.
+#
+# Per quantity: `measure` and its keys define it (see `measure()` in the test):
+#   mean_after    mean of the finite values of `series`.`column` at t >= t_min
+#   first_finite  first t at which `series`.`column` is finite (a horizon found)
+#   last_finite   last finite value of `series`.`column`
+#   value_at      `series`.`column` at the sample nearest `t`
+#   end_time      the last sample time of `series` (where the run stopped)
+#   peak_time     time of the maximum of |`column` + i `column_im`|: vertex of the parabola through the largest
+#                 sample and its two neighbours
+#   waves_extrapolated_energy / _jz   E_rad / J_z,rad extrapolated to infinity, exactly as
+#                 `nr-run waves FILE --mass M --order K` computes them (nr_run::analyse_waves)
+# `reference = "to be recorded"`: no current reference yet; `proposed` is the value of an older output, shown in
+# the table but not compared. After an intended change (or to fill these in), record on the GPU with
+# NR_REGRESSION_RECORD=1, check the new values, then run once more without recording: that second run measures
+# the run-to-run variation the tolerances must cover.
+#
+# Tolerances. The GPU evolution is deterministic (bit for bit equal to the processor, independent of the thread
+# count); the horizon finder, the AKV, the mode decomposition, the fluid sums and the waves analysis run serially on
+# the processor. Parallel sums whose order depends on the thread count enter only where initial data are solved
+# by conjugate gradients (poisson.rs, Bowen-York data: case r1), converged to 1e-13; Brill-Lindquist and TOV data
+# are analytic or an ODE. So:
+#   relative 1e-6  for the star and head-on cases (no thread-dependent sum anywhere: the same bits are expected;
+#                  1e-6 is the margin for a different GPU model or compiler);
+#   relative 1e-5  for r1 (the CG solve's thread-dependent last digits grow through 250 M of evolution and a merger;
+#                  1e-5 is still 10x below the smallest resolution difference of the R1 series, e.g. chi 0.68744 /
+#                  0.68759 / 0.68751, and 60x below the Bowen-York box error fixed on 13 Dec (6e-4 in chi));
+#   absolute 1e-6  for times read off the output samples (horizon first found, end of a run): a shift by one
+#                  output interval is a change of behaviour and must be looked at.
+# If the confirmation run after recording shows larger run-to-run differences, widen the tolerance here and say why.
+
+# ---------------------------------------------------------------------------------------------------------------
+# Case 1: the R1 binary (Bruegmann et al. 2008) at the coarse resolution M/32, through merger and ringdown on the
+# GPU: Bowen-York data, chains of boxes moving and merging, individual and common horizons with AKV spin, Psi4
+# modes at r = 30, 40, 50. About 2 h on an RTX 4090. Series: horizon_2 = the horizon around puncture 1 (observer 2),
+# horizon_3 = the common horizon (observer 3), waves (observer 4). M = M1 + M2 = 1.01.
+# References from benchmarks/results/black_holes/binary_r1.h5 (13 Dec 2026, after the Bowen-York fix; the values
+# of benchmarks/results/black_holes/binary_r1.md).
+[[case]]
+name = "r1"
+run_file = "benchmarks/runs/black_holes/binary_r1.toml"
+gpu = true
+end = "completed"
+
+[[case.quantity]]
+name = "chi"
+measure = "mean_after"
+series = "horizon_3"
+column = "chi"
+t_min = 220.0
+reference = 0.6874401711304287
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "M_H"
+measure = "mean_after"
+series = "horizon_3"
+column = "M_H"
+t_min = 220.0
+reference = 0.9600855824168251
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "J_akv"
+measure = "mean_after"
+series = "horizon_3"
+column = "J_akv"
+t_min = 220.0
+reference = 0.6336587576842889
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "psi4_22_peak_r40"
+measure = "peak_time"
+series = "waves"
+column = "r40_l2m2_re"
+column_im = "r40_l2m2_im"
+reference = 213.60045353588455
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "E_rad"
+measure = "waves_extrapolated_energy"
+mass = 1.01
+order = 1
+reference = 0.03414488968168362
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "J_z_rad"
+measure = "waves_extrapolated_jz"
+mass = 1.01
+order = 1
+reference = 0.2459439818380506
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "common_horizon_from"
+measure = "first_finite"
+series = "horizon_3"
+column = "M_irr"
+reference = 162.0
+tolerance = 1e-6
+tolerance_kind = "absolute"
+
+# ---------------------------------------------------------------------------------------------------------------
+# Case 2: collapse of the unstable neutron star (K = 100, Gamma = 2, rho_c = 7.993e-3) with an inward velocity kick
+# -0.01 r/R, spacing 0.25, half-width 12, on the GPU (study 2, studies/unstable-star-collapse): TOV data, the fluid
+# coupled to Z4c, the horizon finder with the rest mass outside. About 15 min on an RTX 4090. The run stops at
+# t = 62 with a non-finite state inside the black hole (no excision yet, roadmap 2n): expected, `end = "non-finite"`.
+# Proposed values from studies/unstable-star-collapse/results/collapse_tests/collapse_vm001_h025_box12.h5 (13 Dec
+# 2026, 04:39, release 0.4.0 code). The star's code path (TOV data, fluid, GPU star stepper, find_horizon) has not
+# changed since, so these are expected to hold, but other changes may alter last digits: to be recorded on the GPU.
+[[case]]
+name = "star"
+run_file = "studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml"
+gpu = true
+end = "non-finite"
+
+[[case.quantity]]
+name = "horizon_from"
+measure = "first_finite"
+series = "horizon"
+column = "M_irr"
+reference = "to be recorded"
+proposed = 55.0
+tolerance = 1e-6
+tolerance_kind = "absolute"
+
+# the last output before the run stops (t = 62 is computed from a state with the first non-finite values)
+[[case.quantity]]
+name = "M_irr_t61"
+measure = "value_at"
+series = "horizon"
+column = "M_irr"
+t = 61.0
+reference = "to be recorded"
+proposed = 1.456052647123848
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "rest_mass_outside_t61"
+measure = "value_at"
+series = "horizon"
+column = "rest_mass_outside"
+t = 61.0
+reference = "to be recorded"
+proposed = 0.001333486198530228
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "rho_c_t20"
+measure = "value_at"
+series = "fluid"
+column = "rho_c"
+t = 20.0
+reference = "to be recorded"
+proposed = 0.008638785961983465
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "rho_c_t40"
+measure = "value_at"
+series = "fluid"
+column = "rho_c"
+t = 40.0
+reference = "to be recorded"
+proposed = 0.011507236764566706
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "rho_c_t50"
+measure = "value_at"
+series = "fluid"
+column = "rho_c"
+t = 50.0
+reference = "to be recorded"
+proposed = 0.013923649247600124
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "run_ends_at"
+measure = "end_time"
+series = "fluid"
+reference = "to be recorded"
+proposed = 62.0
+tolerance = 1e-6
+tolerance_kind = "absolute"
+
+# ---------------------------------------------------------------------------------------------------------------
+# Case 3: head-on collision of two equal Brill-Lindquist black holes (total mass 1, separation 2) on the GPU:
+# 4 levels of 65^3, the common-horizon search, Psi4 at r = 10 (observer psi4: E_rad is the energy flux integrated
+# every step). About 30-40 min on an RTX 4090. Proposed values from benchmarks/results/black_holes/head_on_gpu.h5
+# (12 Dec 2026, 22:55, release 0.4.0 code). Brill-Lindquist data were not affected by the Bowen-York fix of 13 Dec,
+# but the refinement hierarchy (RefinedTree, release 0.6, meant to be bit for bit) and the horizon observer have
+# changed since, so last digits may differ: to be recorded on the GPU.
+[[case]]
+name = "headon"
+run_file = "benchmarks/runs/black_holes/head_on_gpu.toml"
+gpu = true
+end = "completed"
+
+[[case.quantity]]
+name = "common_horizon_from"
+measure = "first_finite"
+series = "horizon"
+column = "M_irr"
+reference = "to be recorded"
+proposed = 6.0
+tolerance = 1e-6
+tolerance_kind = "absolute"
+
+[[case.quantity]]
+name = "M_irr_final"
+measure = "value_at"
+series = "horizon"
+column = "M_irr"
+t = 20.0
+reference = "to be recorded"
+proposed = 0.9986623999035723
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "E_rad_r10"
+measure = "value_at"
+series = "psi4"
+column = "E_rad"
+t = 20.0
+reference = "to be recorded"
+proposed = 0.00015941247821533528
+tolerance = 1e-6

@@ -53,6 +53,15 @@ All notable changes are recorded here. The format follows
   the whole state (28% of a binary run's time); now only the rare follows in which boxes merge do. Results are
   unchanged, bit for bit (GPU tests GR5, GR6). `RefinedStepper` gains `follow` (by default through the
   processor) and the runner uses it.
+- A release integration test (roadmap 6r): `nr-run/tests/release_regression.rs` runs three real simulations end to
+  end on the GPU — the R1 binary, the collapse of an unstable neutron star, the head-on collision of two black holes,
+  each at coarse resolution, about 3 hours on an RTX 4090 — and compares horizon masses and spins, merger and
+  collapse times, densities and radiated energy and angular momentum with the reference values in
+  `benchmarks/regression/reference.toml` (each tolerance with its reason). `#[ignore]`d, so `cargo test` skips it;
+  `benchmarks/regression/run.sh` runs it and keeps the log; `NR_REGRESSION_RECORD=1` records new references,
+  `NR_REGRESSION_CASES` picks cases. Run before every release.
+- `nr_run::analyse_waves` (the numbers of `nr-run waves`, whose output is unchanged) and `nr_run::run_format_2` (one
+  format-2 run as `nr-run run` does it) for programs and tests.
 
 ## [0.6.0] — 2026-12-13
 
