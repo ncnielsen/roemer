@@ -49,6 +49,10 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
   frequencies, mismatch after aligning time and phase).
 - Horizon spin: `horizon::horizon_spin` (quasi-local angular momentum, Christodoulou mass, dimensionless spin);
   the `horizon` observer adds the columns J_x, J_y, J_z, M_H and chi.
+- Multigrid for the Poisson solver (`multigrid`, `poisson::PoissonMethod`): conjugate gradients preconditioned
+  with one V-cycle of the 2nd-order Laplacian (red–black Gauss–Seidel, trilinear transfers, any grid size). It
+  stops at the same relative residual as plain CG: 13–15 iterations instead of 160–510 for n = 33–129, 4–5 times
+  faster at n = 129 on the laptop (the gain grows with n).
 
 ### Fixed
 - Bowen–York data on refined grids (black holes with momenta or spins): every refinement box solved the puncture
@@ -63,6 +67,11 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
   interval are unchanged.
 
 ### Changed
+- Bowen–York puncture data (format-2 run files) are solved with multigrid-preconditioned CG instead of plain CG.
+  The solution changes only at the solver tolerance (about 1e-13 relative); format-2 results change at that level.
+  The spacetime-pumping study (format 1) keeps plain CG, byte for byte.
+- API: `poisson::solve_dirichlet`, `poisson::solve_free_space`, `initial_data::solve_time_symmetric` and
+  `initial_data::solve_with_momentum` take a `PoissonMethod` as their last argument.
 - `nr-run` reads the spacetime-pumping study's run files (format 1) only with the cargo feature `pump`
   (`cargo install nr-run --features pump`), so the general tool installs without the study's crate. Format-2
   run files are unaffected; a format-1 file without the feature is refused with this hint. The guide's first

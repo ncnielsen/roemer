@@ -13,6 +13,7 @@
 
 use crate::pump::PumpProtocol;
 use numerical_relativity::initial_data::solve_with_momentum;
+use numerical_relativity::poisson::PoissonMethod;
 use numerical_relativity::psi4::{ffi_flux, Psi4Flux};
 use numerical_relativity::sphere::SphereQuadrature;
 use numerical_relativity::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
@@ -163,7 +164,8 @@ pub fn initial_grid(cfg: &PhaseCConfig) -> (Z4cGrid, f64, usize) {
         let p = idx(x);
         (e[p], b[p])
     };
-    let d = solve_with_momentum(n, h, em, 1e-12, 100);
+    // Plain CG: the study's results are frozen (format 1).
+    let d = solve_with_momentum(n, h, em, 1e-12, 100, PoissonMethod::ConjugateGradient);
     let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
     g.set_radpower(cfg.radpower);
     g.fill_from_adm(|x| {
