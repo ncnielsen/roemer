@@ -197,7 +197,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       *Done 13 Dec: the fall is the finite-radius effect (radii 10–30 lie on a 1/R line; dissipation 5× lower
       changes nothing); extrapolated E_rad 5.86/5.58·10⁻⁴ (order 1/2) against 5.56·10⁻⁴ in Sperhake et al. 2011
       from a larger separation. The comparison with a catalogue waveform moves to the binary (2g).*
-- [ ] 2k. Horizon diagnostics: spin (quasi-local angular momentum with an approximate Killing vector), the horizon's
+- [x] 2k. *Done 13 Dec for 0.6 (balance from the R1 series: mass 0.1%, angular momentum 2.8% over; see 2g).* Horizon diagnostics: spin (quasi-local angular momentum with an approximate Killing vector), the horizon's
       mass and spin multipoles, the final black hole's mass and spin against the radiated energy and momentum.
       *Spin done 13 Dec: `horizon::horizon_spin` (J with the coordinate rotation vectors about the horizon's centre,
       Christodoulou mass, χ), horizon observer columns J_x, J_y, J_z, M_H, chi. Bowen–York S = 0.2: J_z = 0.2000285
@@ -220,7 +220,8 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       punctures (needed with formulations that do not tolerate the puncture).
 - [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
       out to null infinity.
-- [ ] 2g. Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
+- [x] 2g. *Done 13 Dec for 0.6: the R1 series at three resolutions (benchmarks/results/black_holes/binary_r1.md; Study 3):
+      M_H/M 0.9515 vs 0.9516 SXS, χ 0.6875 vs 0.6864, converging; merger time offset → 2g-b.* Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
       ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
       *First binary 13 Dec (benchmarks/results/black_holes/binary_p13808.md, renamed from binary_r1): Bowen–York data meant as R1, chains of boxes, GPU,
       1 h 55 min: ~1.5 orbits, common horizon at t = 150, remnant χ = 0.6875 (reference 0.6865), M_H = 0.9649
@@ -478,7 +479,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       release that introduces N; run-file copies in results never rewritten.
       *Done 13 Dec: policy in the guide (run-file reference, "Format versions"), format 1 marked frozen, test `every_repository_run_file_parses` (every format-2 file under benchmarks/runs and
       studies). Open until format 3: the upgrade-step mechanism itself (nothing to upgrade yet).*
-- [~] 6x-g. Study plugins (user decision 13 Dec 2026, option 1 of three: compiled-in plugins; rejected: loading
+- [x] 6x-g. Study plugins (user decision 13 Dec 2026, option 1 of three: compiled-in plugins; rejected: loading
       shared libraries at run time (no stable Rust ABI, unsafe), separate `nr-run-<kind>` programs (whole runs
       only)). Step 2:
       plugins also provide format-2 kinds (initial data, sources, observers).
@@ -591,6 +592,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
 - 13 Dec 2026, 21:24: 7i scope decided by the user: Python layer 1 for 0.8, PyPI name numerical-relativity.
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
 - 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.

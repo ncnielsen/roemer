@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.6.0] — 2026-12-13
+
+Orbiting black-hole binaries: one chain of refinement boxes per black hole, followed and merged on the GPU; every Ψ₄ mode with extrapolation to infinity and the strain; horizon spin with an approximate Killing vector and horizon multipoles. The R1 binary of Brügmann et al. 2008 runs through merger and ringdown at three resolutions and leaves a black hole of mass 0.9515 and spin 0.6875 (catalogue: 0.9516 and 0.6864). Fixed: Bowen–York initial data on refinement boxes depended on the box sizes. Also study plugins, the next run's initial data prepared while the GPU evolves, a time-per-phase report, and a policy for run-file formats.
+
 ### Added
 - Horizon spin with an approximate Killing vector and horizon multipoles (`horizon::horizon_akv`): the AKV
   minimises the Killing norm over divergence-free fields φ = ε·Dζ (Cook & Whiting 2007), the surface's 2D
