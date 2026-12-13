@@ -40,6 +40,7 @@
 //! gamma = 2.0
 //! rho_c = 1.28e-3
 //! rho_atm = 1e-10          # the atmosphere's density
+//! pressure_factor = 1.0    # the initial pressure times this (e.g. 0.995: a perturbation that starts a collapse)
 //! [evolution]
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 //! device = "cpu"           # "gpu": evolve on the graphics card (through nr-run), bit for bit
@@ -90,7 +91,7 @@ pub enum InitialDataSpec {
     Flat,
     Punctures(Vec<PunctureSpec>),
     /// A polytropic TOV star (p = K ρ^Γ) at the centre, evolved as a Γ-law perfect fluid.
-    Tov { k: f64, gamma: f64, rho_c: f64, rho_atm: f64 },
+    Tov { k: f64, gamma: f64, rho_c: f64, rho_atm: f64, pressure_factor: f64 },
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
 }
@@ -274,14 +275,18 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             InitialDataSpec::Punctures(ps)
         }
         "tov" => {
-            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "rho_atm"])?;
+            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "rho_atm", "pressure_factor"])?;
             let t = InitialDataSpec::Tov {
                 k: num(id, "initial_data", "k", Some(100.0))?,
                 gamma: num(id, "initial_data", "gamma", Some(2.0))?,
                 rho_c: num(id, "initial_data", "rho_c", None)?,
                 rho_atm: num(id, "initial_data", "rho_atm", Some(1e-10))?,
+                pressure_factor: num(id, "initial_data", "pressure_factor", Some(1.0))?,
             };
-            if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm } = t {
+            if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor } = t {
+                if !(pressure_factor > 0.5 && pressure_factor < 1.5) {
+                    return Err(format!("[initial_data] tov: pressure_factor = {pressure_factor}: use a value near 1 (0.5 to 1.5)"));
+                }
                 if !(k > 0.0 && gamma > 1.0 && rho_c > 0.0 && rho_atm > 0.0 && rho_atm < rho_c) {
                     return Err(format!("[initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {k}, gamma = {gamma}, rho_c = {rho_c}, rho_atm = {rho_atm})"));
                 }

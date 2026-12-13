@@ -1,0 +1,27 @@
+# Collapse test pf099_h0125: the unstable star with its pressure times 0.99, spacing 0.125, half-width 6, on the GPU;
+# the horizon search from t = 0.
+format = 2
+[grid]
+spacing = 0.125
+points = 97
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+pressure_factor = 0.99
+[evolution]
+t_end = 80.0
+device = "gpu"
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 1.0
+r0 = 0.5
+[[observe]]
+kind = "constraints"
+every = 5.0
+r_out = 5.0

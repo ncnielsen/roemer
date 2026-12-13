@@ -685,6 +685,10 @@ every = 0.5
 kind = "constraints"
 every = 0.5
 r_out = 6.0
+[[observe]]
+kind = "horizon"
+every = 0.5
+r0 = 0.5
 "#;
         let base = std::env::temp_dir().join(format!("nr_star_{}", std::process::id()));
         for cowling in [false, true] {
@@ -700,7 +704,11 @@ r_out = 6.0
             assert_eq!(fa.columns, ["t", "rho_c", "rho_max", "rest_mass", "alpha_c"]);
             let (rho0, rho1) = (fa.rows[0][1], fa.rows.last().unwrap()[1]);
             assert!((rho1 / rho0 - 1.0).abs() < 0.01, "cowling {cowling}: central density {rho0} -> {rho1}");
-            for name in ["fluid", "constraints"] {
+            // a stable star has no apparent horizon
+            let ha = oa.series("horizon").unwrap();
+            assert_eq!(ha.columns, ["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"]);
+            assert!(ha.rows.iter().all(|r| r[1].is_nan()));
+            for name in ["fluid", "constraints", "horizon"] {
                 let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
                 assert_eq!(sa.rows.len(), sb.rows.len());
                 for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
@@ -711,6 +719,10 @@ r_out = 6.0
         }
         // refinement with a star is refused, and cowling needs a fluid
         assert!(crate::runfile::parse(&text.replace("points = 41", "points = 41\nlevels = 2")).unwrap_err().contains("one level"));
+        // a pressure perturbation: near 1 only
+        assert!(crate::runfile::parse(&text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\npressure_factor = 2.0")).unwrap_err().contains("pressure_factor"));
+        let rf = crate::runfile::parse(&text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\npressure_factor = 0.99")).unwrap();
+        assert!(matches!(rf.initial_data, InitialDataSpec::Tov { pressure_factor, .. } if pressure_factor == 0.99));
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -794,10 +806,10 @@ const CK_FLUID_MAGIC: &[u8; 8] = b"NRCKFL01";
 fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     use crate::fluid::GammaLaw;
     use crate::fluid3d::{Fluid3d, FluidZ4c, Tov};
-    let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm } = rf.initial_data else { unreachable!() };
+    let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor } = rf.initial_data else { unreachable!() };
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid)", o.kind));
+        if !["constraints", "adm", "fluid", "horizon"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon)", o.kind));
         }
     }
     let g = &rf.grid;
@@ -815,7 +827,15 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::z4c_grid::Z4cBoundary::Sommerfeld);
     grid.set_radpower(Some(1.0));
     grid.fill_from_adm(|x| tov.at(x).0);
-    let fluid = Fluid3d::new(GammaLaw { gamma }, &grid, rho_atm, |x| tov.at(x).1);
+    // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
+    // leaves the data untouched
+    let fluid = Fluid3d::new(GammaLaw { gamma }, &grid, rho_atm, |x| {
+        let mut q = tov.at(x).1;
+        if pressure_factor != 1.0 {
+            q[4] *= pressure_factor;
+        }
+        q
+    });
     let mut fz = FluidZ4c { grid, fluid, params: rf.gauge.params, eps_ko: rf.evolution.dissipation };
     let c = (g.points - 1) / 2;
     let mut out = RunOutput::new();
@@ -833,6 +853,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         let cols: &[&str] = match o.kind.as_str() {
             "constraints" => &["t", "H_rms", "M_rms"],
             "adm" => &["t", "M_ADM", "J_z"],
+            "horizon" => &["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"],
             _ => &["t", "rho_c", "rho_max", "rest_mass", "alpha_c"],
         };
         out.declare(n, cols);
@@ -840,6 +861,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     let dt = rf.evolution.courant * g.spacing;
     let steps = (rf.evolution.t_end / dt).round() as usize;
     let mut next: Vec<f64> = vec![0.0; rf.observe.len()];
+    let mut star_horizon_r: Vec<f64> = vec![0.0; rf.observe.len()];
     let mut first = 0usize;
     if let Ok(bytes) = std::fs::read(&ck_path) {
         let mut cr = CkRead(&bytes, 0);
@@ -861,6 +883,10 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         fz.fluid.q = q.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
         next = cr.f64s()?;
         out = RunOutput::from_bytes(cr.bytes()?)?;
+        // the horizon searches' last radii (added in 0.5; older checkpoints end before them)
+        if cr.1 < cr.0.len() {
+            star_horizon_r = cr.f64s()?;
+        }
         log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
     }
     // on the GPU, the processor objects are brought up to date only when an observer or a checkpoint
@@ -896,6 +922,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             ck.f64s(&fz.fluid.q.iter().flatten().copied().collect::<Vec<_>>());
             ck.f64s(&next);
             ck.bytes(&out.to_bytes()?);
+            ck.f64s(&star_horizon_r);
             let tmp = ck_path.with_extension("ckpt.tmp");
             std::fs::write(&tmp, &ck.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
             std::fs::rename(&tmp, &ck_path).map_err(|e| format!("{}: {e}", ck_path.display()))?;
@@ -920,6 +947,19 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
                 "adm" => {
                     let (rad, nt) = (key_f64(o, "radius", 0.8 * hw), key_usize(o, "n_theta", 16));
                     vec![t, fz.grid.adm_mass(rad, nt), fz.grid.adm_angular_momentum_z(rad, nt)]
+                }
+                "horizon" => {
+                    // an apparent horizon about the centre (a collapse): searched from the last one found, else
+                    // from r0; with the rest mass outside the mean radius
+                    let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
+                    let r0 = if star_horizon_r[i] > 0.0 { star_horizon_r[i] } else { key_f64(o, "r0", 1.0) };
+                    match find_horizon(&fz.grid, [0.0; 3], r0, &hs) {
+                        Some(h) => {
+                            star_horizon_r[i] = h.mean_radius;
+                            vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, fz.fluid.rest_mass_outside(h.mean_radius)]
+                        }
+                        None => vec![t, f64::NAN, f64::NAN, f64::NAN, f64::NAN],
+                    }
                 }
                 _ => {
                     let rho_max = fz.fluid.q.iter().fold(0.0f64, |m, q| m.max(q[0]));
