@@ -112,3 +112,26 @@ The threshold lies between 0.003 and 0.006 at this resolution; below it the trun
 wins and the star migrates. The final horizon mass is 0.6% above the star's gravitational mass 1.4476 (1.8% in
 the half-width-6 box), consistent with nearly the whole star falling in. Each run ends a few units after the
 horizon forms, when the state inside the black hole becomes NaN (lapse ≈ 0.23 there, inside the horizon).
+
+## Migration, spacing 0.25, box half-width 24 (`runs/migration_h025_box24.toml`, 193³, RTX 4090, 23432 s)
+
+Output: `migration_h025_box24.h5`, the fluid series also as `migration_h025_box24_fluid.csv`.
+
+| t | ρ_c | rest mass on the grid | central lapse |
+|---|---|---|---|
+| 0 | 7.993·10⁻³ | 1.5354 | 0.273 |
+| 50 | 5.093·10⁻³ | 1.5349 | 0.383 |
+| 100 | 4.25·10⁻⁴ | 1.5046 | 0.791 |
+| 500 | 8.59·10⁻⁴ | 1.4245 | 0.811 |
+| 1000 | 7.64·10⁻⁴ | 1.3681 | 0.907 |
+
+- The star migrates as in the smaller box: ρ_c falls to 3.1·10⁻⁴ at t = 127, then oscillates; maxima at
+  t = 233, 400, 534, 668, 797, 926 (2.60, 1.57, 1.35, 1.25, 1.18, 1.15 ·10⁻³), so the period settles at about
+  130 and the amplitude decays slowly (shock heating at the surface).
+- 11% of the rest mass leaves through the boundary at r = 24 (27% at r = 12), mostly in bursts after the
+  maxima (5% between t = 300 and 400): outer layers thrown out by the oscillation. Whether that matter is
+  unbound is not measured yet (needs u_t in the fluid observer).
+- The remaining rest mass 1.368 belongs on the stable branch to ρ_c ≈ 1.02·10⁻³; the mean of ρ_c after t = 800
+  is 0.89·10⁻³, still below it while the oscillation is large and asymmetric.
+- A resolution study in a box this large needs fluids with mesh refinement (roadmap 5f): spacing 0.125 would
+  need 385³ points, beyond one GPU.
