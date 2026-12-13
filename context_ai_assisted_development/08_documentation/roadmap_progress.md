@@ -256,7 +256,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 ## 3w. Keep the GPU busy between runs (user request 11 Dec 2026)
 Observed 11 Dec: each new production point first solves its initial data (CTT, 8 iterations on 339³ points) on the
 processor, 30–60 min with the GPU idle, before 1.5–2 h of GPU evolution: a real loss over a 14-day series.
-- [ ] 3w-a. Overlap (first): solve the next point's initial data on the processor while the GPU evolves the current
+- [x] 3w-a. *Done 13 Dec: `nr-run run` with several plugin files prepares the next file's CTT data on a separate
+      thread (rayon pool as large as the caller's) while the current one evolves on the GPU; one file ahead;
+      `--prepare-ahead auto|always|never`; optional `StudyPlugin::{evolves_on_gpu, prepare, run_prepared}`.
+      Resumed or finished runs get nothing prepared; a failed preparation fails that file at its turn. Format-2 runs not overlapped (cheap puncture
+      data). Overlap (first): solve the next point's initial data on the processor while the GPU evolves the current
       one; a queue that prepares one point ahead (memory for one extra state). Results bit for bit as before.
 - [ ] 3w-b. The initial-data solve on the GPU (CTT kernels), minutes instead of an hour; verified against the CPU
       solve as the evolution is.
@@ -530,6 +534,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 13:31: 3w-a done: nr-run prepares the next run's initial data on the processor while the GPU evolves the current one (one ahead; same bytes as sequential, tested).
 - 13 Dec 2026, 13:09: 6x-g step 1: study plugins.
 - 13 Dec 2026, 12:27: 6x-f: format 1 frozen; policy for future run-file formats (upgrade steps, repository converted first, results never rewritten); test that every repository run file parses.
 - 13 Dec 2026, 11:34: FIRST BINARY: R1 through merger on the GPU (chains of boxes); remnant spin 0.6875 vs 0.6865 reference, mass 1.4% high; E_rad 3.4%.

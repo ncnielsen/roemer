@@ -34,4 +34,23 @@ pub trait StudyPlugin: Sync {
     fn convert(&self, _text: &str) -> Option<Result<String, String>> {
         None
     }
+    /// Whether the run evolves on the GPU, so that `nr-run` prepares the next file's initial data (with
+    /// [`prepare`](Self::prepare)) on the processor meanwhile (roadmap 3w-a). Default: no.
+    fn evolves_on_gpu(&self, _text: &str) -> bool {
+        false
+    }
+    /// The run's initial data, computed ahead (on another thread, while the previous run evolves): `None` if the
+    /// plugin prepares nothing or the run does not need it now (finished, or resuming from a checkpoint). The result
+    /// is handed to [`run_prepared`](Self::run_prepared) when the file's turn comes; it must be exactly what
+    /// [`run`](Self::run) would compute itself, so results stay bit for bit the same. Default: `None`.
+    fn prepare(&self, _name: &str, _text: &str, _out: &Path) -> Option<Result<Prepared, String>> {
+        None
+    }
+    /// [`run`](Self::run) with initial data from [`prepare`](Self::prepare). Default: ignores them and runs.
+    fn run_prepared(&self, name: &str, text: &str, out: &Path, _prepared: Prepared, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+        self.run(name, text, out, log)
+    }
 }
+
+/// Initial data a plugin prepared ahead ([`StudyPlugin::prepare`]); only the plugin itself knows the type.
+pub type Prepared = Box<dyn std::any::Any + Send>;
