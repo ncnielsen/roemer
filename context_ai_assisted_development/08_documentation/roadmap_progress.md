@@ -398,6 +398,23 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       fallback where shocks form; long, accurate waveforms.
 - [ ] 7b. Generalized harmonic formulation as an option next to Z4c and CCZ4.
 - [ ] 7c. Constraint-preserving, absorbing outer boundary conditions (Z4c and generalized harmonic).
+      *In progress 13 Dec (branch, Z4c part; not done): the conditions of Ruiz, Hilditch & Bernuzzi 2011 in the 3D
+      form of Hilditch et al. 2013 (eqs. transcribed from the arXiv LaTeX source) for K̂, Ã_ij, Θ, Γ̃ⁱ, as an
+      experimental option `[grid] boundary = "constraint-preserving"` (processor only; the GPU refuses it, no CUDA
+      port while it is not better). Discretisation: the cube two cells inside the edge is the boundary (radial
+      normal; faces, edges, corners alike; bulk α, β, χ, γ̃; reach-2 KO), the two outer layers 4th-degree
+      extrapolated ghosts. Checked: consistent with an outgoing Teukolsky wave (|CP − exact ∂_tÃ| / |∂_tÃ| =
+      1.7% / 0.76% / 0.29% at n = 32 / 48 / 64); flat space exact; radiative default bit for bit (full suite).
+      Not achieved: on the cube it absorbs worse than the radiative (NewRad 1) condition. Teukolsky wave
+      A = 1e-6, box [−4, 4]³, puncture gauge, H_rms(r ≤ 2.5)/A, radiative vs constraint-preserving: n = 32,
+      t = 5.2 / 6.2: 0.23 / 0.28 vs 0.96 / 1.31; n = 48, t = 5.1 / 6.1 / 7.2 / 8.2: 0.12 / 0.17 / 0.17 / 0.09 vs
+      0.25 / 0.28 / 0.33 / 0.36 (radiative itself converges poorly, 0.28 → 0.17: the violation 7c should remove).
+      Grid-scale noise (1e-10) on flat space grows at the corners of the boundary cube (γ̃ 3e-5 at t = 20;
+      radiative stays ~1e-9). Variants tried, all worse or unstable: one-sided stencils on the whole band, the face
+      normal (Teukolsky 0.60 vs radial 1.31 at t = 6.2, still above radiative), radiative edges/corners, radiative
+      metric fields at the boundary (stable but 0.4·A of Θ generated), radiative ghosts. Schwarzschild long-term
+      run not attempted. Next: a spherical outer boundary as in the paper, or a summation-by-parts/penalty
+      treatment of the cube's edges and corners; the generalized-harmonic part waits for 7b.*
 - [ ] 7d. A general elliptic solver for initial data (extended conformal thin sandwich): spinning black holes,
       boson stars, superposed objects, beyond the special cases.
 - [ ] 7e. Task-based parallelism for many nodes (asynchronous, with load balancing), building on 4a/4b.
@@ -588,6 +605,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 23:18: 7c (branch, not done): constraint-preserving Z4c outer boundary implemented as an experimental, processor-only option and checked for consistency, but on cubic grids it leaves 2–4× more constraint violation than the radiative boundary (numbers in 7c); radiative default unchanged; GPU refuses it.
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
 - 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.
 - 13 Dec 2026, 17:00: 2g: R1 at 1.2x (H100) merges at the same time as the coarse run (Ψ₄ peak at r = 40 at t = 155 vs 154; Brügmann et al.: 204): not resolution; test with 1.5x wider finest boxes (binary_r1_wide) on a third H100; 0.6 on hold until understood. Fixed: nr-run waves with uneven sample times.

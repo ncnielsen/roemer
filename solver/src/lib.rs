@@ -41,6 +41,8 @@
 
 
 pub mod boundary;
+/// Constraint-preserving, radiation-controlling outer boundary conditions for Z4c (roadmap 7c).
+pub mod cpbc;
 pub mod flux;
 /// Relativistic perfect fluid, 1D special relativity: the Riemann-problem tests of the numerics.
 pub mod fluid;

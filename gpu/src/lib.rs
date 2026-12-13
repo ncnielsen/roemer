@@ -378,6 +378,20 @@ mod tests {
         (h, phi, pi)
     }
 
+    /// Roadmap 7c: the constraint-preserving outer boundary is processor-only so far; every way onto the GPU
+    /// refuses such a grid (the check runs before any device is touched, so it also runs without a GPU).
+    #[test]
+    fn gpu_refuses_the_constraint_preserving_boundary() {
+        use numerical_relativity::cpbc::OuterBoundary;
+        use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+        let mut g = Z4cGrid::new(13, 0.5, Z4cBoundary::Sommerfeld);
+        assert!(refuse_constraint_preserving(&g).is_ok());
+        g.set_outer_boundary(OuterBoundary::ConstraintPreserving);
+        assert!(refuse_constraint_preserving(&g).unwrap_err().contains("processor only"));
+        let params = numerical_relativity::z4c::Z4cParams::default();
+        assert!(verify_matter(&numerical_relativity::matter::Maxwell, &g, &params, 0.1).is_err());
+    }
+
     /// GP1: the GPU wave evolution equals the CPU reference to round-off.
     #[test]
     fn gpu_wave_matches_cpu() {
@@ -485,10 +499,20 @@ pub trait GpuMatter: numerical_relativity::matter::Matter {
     fn cuda_source(&self) -> String;
 }
 
+/// The GPU kernels have the radiative outer boundary only: a host grid with the constraint-preserving
+/// condition (roadmap 7c, processor only so far) is refused rather than run with another boundary.
+pub fn refuse_constraint_preserving(grid: &numerical_relativity::z4c_grid::Z4cGrid) -> Result<(), String> {
+    if grid.outer_boundary() == numerical_relativity::cpbc::OuterBoundary::ConstraintPreserving {
+        return Err("the constraint-preserving outer boundary runs on the processor only so far; the GPU has the radiative boundary".into());
+    }
+    Ok(())
+}
+
 /// Check a matter model's CUDA against its Rust implementation: the full right-hand side
 /// of `grid` (Z4c plus this matter, interior and boundary) on the CPU and on the GPU.
 /// Returns (largest |difference|, largest |value|); run it in your tests.
 pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::z4c_grid::Z4cGrid, params: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(f64, f64), String> {
+    refuse_constraint_preserving(grid)?;
     let cpu = grid.rhs(params, eps_ko);
     let mut g = GpuZ4c::with_matter(grid.n(), grid.h(), grid.raw(), Storage::Rk4, matter)?;
     g.set_radpower(grid.radpower())?;
@@ -1615,6 +1639,7 @@ pub mod evolvers {
         /// From the host grid (initial data, matter, NewRad power). Maxwell or vacuum use the
         /// built-in kernels; other matter needs `matter` with its CUDA source.
         pub fn new(host: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64, matter: Option<&dyn GpuMatter>) -> Result<Self> {
+            crate::refuse_constraint_preserving(&host).map_err(be)?;
             let (n, h) = (host.n(), host.h());
             let nf = host.raw().len() / (n * n * n);
             let storage = if integrator == Integrator::LowStorageRk4 { Storage::LowStorage } else { Storage::Rk4 };
@@ -1683,6 +1708,7 @@ pub mod evolvers {
     impl OutOfCoreZ4cEvolver {
         /// `slab`: x-planes per slab (0: largest that fits an 18 GB budget). Low-storage RK only.
         pub fn new(host: Z4cGrid, params: Z4cParams, eps_ko: f64, slab: usize, matter: Option<&dyn GpuMatter>) -> Result<Self> {
+            crate::refuse_constraint_preserving(&host).map_err(be)?;
             let (n, h) = (host.n(), host.h());
             let nf = host.raw().len() / (n * n * n);
             let slab = if slab > 0 { slab } else { (4..=n).take_while(|&s| OutOfCoreZ4c::gpu_bytes(n, nf, s) <= 18_000_000_000).last().unwrap_or(4) };

@@ -7,6 +7,15 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Experimental constraint-preserving outer boundary for Z4c (roadmap 7c, processor only): `[grid] boundary =
+  "constraint-preserving"`, `Z4cGrid::set_outer_boundary`, module `cpbc`. The conditions of Ruiz, Hilditch &
+  Bernuzzi (2011) in the 3D form of Hilditch et al. (2013) for K̂, Ã_ij, Θ, Γ̃ⁱ (absorbing for the constraints,
+  Ψ₀ = 0, radiative gauge) on the cube two cells inside the edge, ghost points extrapolated outside. Consistent
+  (an outgoing Teukolsky wave satisfies them to 1.7% → 0.76% → 0.29% at 32/48/64 points), but on the cube not yet
+  better than the radiative boundary (2–4× more Hamiltonian-constraint violation inside after a Teukolsky wave
+  leaves; noise grows at the boundary's corners), so not for production. The GPU refuses it with an error; run
+  files with `device = "gpu"` and this boundary are refused. The radiative default is unchanged bit for bit, and
+  a radiative run file's checkpoint identity is unchanged.
 - Horizon spin with an approximate Killing vector and horizon multipoles (`horizon::horizon_akv`): the AKV
   minimises the Killing norm over divergence-free fields φ = ε·Dζ (Cook & Whiting 2007), the surface's 2D
   curvature by the Gauss equation from the interpolated 3-metric, 3-Ricci and the analytic surface; the mass and

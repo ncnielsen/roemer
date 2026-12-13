@@ -55,6 +55,7 @@ impl GpuRefined {
     /// The hierarchy `r` (its levels' fields, time, origins and time history) on the GPU.
     pub fn new(r: &Refined) -> Result<Self, String> {
         let g0 = &r.levels[0];
+        crate::refuse_constraint_preserving(g0)?;
         let mut l0 = GpuZ4c::new(g0.n(), g0.h(), g0.raw().len() / g0.n().pow(3), g0.raw())?;
         l0.set_radpower(g0.radpower())?;
         let mut levels = vec![l0];

@@ -76,7 +76,7 @@ spacing = 0.5            # coarsest spacing
 points = 49              # per side; n ≡ 1 (mod 4) when levels > 1
 levels = 3               # nested boxes, spacing halved each
 centre = [0.0, 0.0, 0.0] # all levels are centred here
-boundary = "radiative"   # or "periodic" (one level only)
+boundary = "radiative"   # or "periodic" (one level only), or "constraint-preserving" (experimental, below)
 follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
 follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
@@ -137,6 +137,17 @@ velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotr
 [evolution]
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 ```
+
+**Outer boundary.** `boundary = "radiative"` (the default) applies the Sommerfeld condition with the NewRad
+correction to every field in the coarsest box's 3-cell band. `boundary = "constraint-preserving"` (roadmap 7c,
+**experimental**) applies instead the constraint-preserving, radiation-controlling conditions of Ruiz, Hilditch &
+Bernuzzi (2011) in the form of Hilditch et al. (2013) to K̂, Ã_ij, Θ and Γ̃ⁱ (absorbing for Θ and the momentum
+constraint, Ψ₀ = 0 for the incoming radiation, radiative gauge conditions), with α, β, χ, γ̃ following their
+bulk equations, on the cube two cells inside the edge (faces, edges and corners alike, with the radial normal);
+the two outer layers are extrapolated ghost points. It needs the Z4c scheme, a 1+log or harmonic lapse and the
+Gamma-driver shift, and runs on the processor only (`device = "gpu"` is refused). On our cubic grids it does not
+yet do better than the radiative condition (see the design chapter): use it for studies of the boundary, not for
+production.
 
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
 `"z4cc"`, as in the [benchmarks](benchmarks.md).
