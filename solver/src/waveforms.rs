@@ -1,0 +1,222 @@
+//! Waveforms (roadmap 2j): the (l, m) modes of Ψ₄ on extraction spheres, their extrapolation to infinity,
+//! the strain, and the radiated energy and momentum from the modes.
+//!
+//! **Modes.** ψ_lm(t, r) = ∮ Ψ₄ conj(₋₂Y_lm) dΩ ([`crate::psi4::psi4_mode`]), recorded by the run-file
+//! observer `waves` at several coordinate radii.
+//!
+//! **Extrapolation.** At each radius the areal radius R = r (1 + M/2r)² (isotropic coordinates far out, as
+//! puncture runs are), the tortoise coordinate r* = R + 2M ln(R/2M − 1) and the retarded time u = t − r*; the
+//! quantity R ψ_lm, interpolated to common values of u, is fitted at every u by a polynomial in 1/R of the
+//! chosen order across the radii (least squares); its constant term is the value at null infinity (as in
+//! Boyle & Mroué, Phys. Rev. D 80, 124045, 2009).
+//!
+//! **Strain.** h = h₊ − i h× = ∬ Ψ₄ dt dt, by fixed-frequency integration ([`crate::psi4::ffi_integrals`]):
+//! frequencies below a cut-off ω₀ are not amplified, so slow offsets do not grow into drifts.
+
+use crate::psi4::{ffi_integrals, psi4_mode};
+use crate::sphere::SphereQuadrature;
+
+/// The modes (l, m), 2 ≤ l ≤ `l_max`, −l ≤ m ≤ l, in that order.
+pub fn mode_list(l_max: i64) -> Vec<(i64, i64)> {
+    (2..=l_max).flat_map(|l| (-l..=l).map(move |m| (l, m))).collect()
+}
+
+/// Every mode of [`mode_list`] of Ψ₄ sampled at the nodes of `sphere`.
+pub fn modes(sphere: &SphereQuadrature, psi4: &[[f64; 2]], l_max: i64) -> Vec<[f64; 2]> {
+    mode_list(l_max).into_iter().map(|(l, m)| psi4_mode(sphere, psi4, l, m)).collect()
+}
+
+/// Areal radius of an isotropic coordinate radius `r` around mass `m`: R = r (1 + m/2r)².
+pub fn areal_radius(r: f64, m: f64) -> f64 {
+    let q = 1.0 + m / (2.0 * r);
+    r * q * q
+}
+
+/// Tortoise coordinate r* = R + 2m ln(R/2m − 1) of an areal radius R > 2m.
+pub fn tortoise(areal: f64, m: f64) -> f64 {
+    if m == 0.0 {
+        areal
+    } else {
+        areal + 2.0 * m * (areal / (2.0 * m) - 1.0).ln()
+    }
+}
+
+/// A complex series sampled at `times`, evaluated at `t` by 4-point Lagrange interpolation (None outside).
+fn sample(times: &[f64], v: &[[f64; 2]], t: f64) -> Option<[f64; 2]> {
+    if times.len() < 4 || t < times[0] || t > *times.last().unwrap() {
+        return None;
+    }
+    let j = times.partition_point(|&x| x <= t).clamp(2, times.len() - 2) - 2;
+    let mut out = [0.0; 2];
+    for a in 0..4 {
+        let mut w = 1.0;
+        for b in 0..4 {
+            if a != b {
+                w *= (t - times[j + b]) / (times[j + a] - times[j + b]);
+            }
+        }
+        out[0] += w * v[j + a][0];
+        out[1] += w * v[j + a][1];
+    }
+    Some(out)
+}
+
+/// Extrapolate one mode to null infinity. `radii` are the extraction spheres' coordinate radii, `series[k]`
+/// the mode's values at radius k at `times` (the same for every radius), `mass` the total mass (for R and
+/// r*), `order` the polynomial order in 1/R (1 or 2 usually; at most radii − 1). Returns the retarded times
+/// u (every sample of the outermost radius whose u every radius covers) and R ψ at infinity there.
+pub fn extrapolate(radii: &[f64], times: &[f64], series: &[Vec<[f64; 2]>], mass: f64, order: usize) -> (Vec<f64>, Vec<[f64; 2]>) {
+    assert!(radii.len() == series.len() && order < radii.len(), "need more radii than the order");
+    let areal: Vec<f64> = radii.iter().map(|&r| areal_radius(r, mass)).collect();
+    let rstar: Vec<f64> = areal.iter().map(|&r| tortoise(r, mass)).collect();
+    // u at each radius: t − r*; R ψ as the quantity to fit
+    let us: Vec<Vec<f64>> = rstar.iter().map(|rs| times.iter().map(|t| t - rs).collect()).collect();
+    let rpsi: Vec<Vec<[f64; 2]>> = series.iter().zip(&areal).map(|(s, r)| s.iter().map(|v| [r * v[0], r * v[1]]).collect()).collect();
+    let outer = radii.iter().enumerate().fold(0, |b, (k, r)| if *r > radii[b] { k } else { b });
+    let (mut u_out, mut v_out) = (Vec::new(), Vec::new());
+    for &u in &us[outer] {
+        let vals: Option<Vec<[f64; 2]>> = (0..radii.len()).map(|k| sample(&us[k], &rpsi[k], u)).collect();
+        let Some(vals) = vals else { continue };
+        // least squares in x = 1/R: Σ_k (Σ_j a_j x_k^j − y_k)² → normal equations (order + 1)²
+        let n = order + 1;
+        let mut ata = vec![0.0; n * n];
+        let mut aty = [vec![0.0; n], vec![0.0; n]];
+        for (k, y) in vals.iter().enumerate() {
+            let x = 1.0 / areal[k];
+            let pw: Vec<f64> = (0..n).map(|j| x.powi(j as i32)).collect();
+            for a in 0..n {
+                for b in 0..n {
+                    ata[a * n + b] += pw[a] * pw[b];
+                }
+                aty[0][a] += pw[a] * y[0];
+                aty[1][a] += pw[a] * y[1];
+            }
+        }
+        let sol = [solve(&ata, &aty[0], n), solve(&ata, &aty[1], n)];
+        u_out.push(u);
+        v_out.push([sol[0][0], sol[1][0]]);
+    }
+    (u_out, v_out)
+}
+
+/// Solve the small dense system `a x = b` (n × n) by Gaussian elimination with partial pivoting.
+fn solve(a: &[f64], b: &[f64], n: usize) -> Vec<f64> {
+    let mut m: Vec<Vec<f64>> = (0..n).map(|i| (0..n).map(|j| a[i * n + j]).chain(std::iter::once(b[i])).collect()).collect();
+    for c in 0..n {
+        let p = (c..n).max_by(|&i, &j| m[i][c].abs().total_cmp(&m[j][c].abs())).unwrap();
+        m.swap(c, p);
+        for i in c + 1..n {
+            let f = m[i][c] / m[c][c];
+            for j in c..=n {
+                m[i][j] -= f * m[c][j];
+            }
+        }
+    }
+    let mut x = vec![0.0; n];
+    for i in (0..n).rev() {
+        x[i] = (m[i][n] - (i + 1..n).map(|j| m[i][j] * x[j]).sum::<f64>()) / m[i][i];
+    }
+    x
+}
+
+/// The strain h = h₊ − i h× of a Ψ₄ mode sampled every `dt` (twice integrated by fixed-frequency
+/// integration with cut-off `omega0`; a quarter of the mode's initial frequency is the usual choice, e.g.
+/// m Ω_orbit / 4).
+pub fn strain(psi4: &[[f64; 2]], dt: f64, omega0: f64) -> Vec<[f64; 2]> {
+    ffi_integrals(psi4, dt, omega0).1
+}
+
+/// Radiated energy and z-angular momentum from Ψ₄ modes `modes[t][mode]` ([`mode_list`] order, R ψ at a
+/// radius or extrapolated) sampled every `dt`, the time integrals by fixed-frequency integration (cut-off
+/// `omega0`): dE/dt = (1/16π) Σ |∫ψ_lm|², dJ_z/dt = (1/16π) Σ m Im(conj(∫ψ_lm) ∬ψ_lm), the sign convention
+/// of [`crate::psi4::Psi4Flux`]. Returns (E, J_z).
+pub fn radiated(modes: &[Vec<[f64; 2]>], l_max: i64, dt: f64, omega0: f64) -> (f64, f64) {
+    let list = mode_list(l_max);
+    let (mut e, mut j) = (0.0, 0.0);
+    for (k, &(_, m)) in list.iter().enumerate() {
+        let s: Vec<[f64; 2]> = modes.iter().map(|row| row[k]).collect();
+        let (i1, i2) = ffi_integrals(&s, dt, omega0);
+        for (a, b) in i1.iter().zip(&i2) {
+            e += (a[0] * a[0] + a[1] * a[1]) * dt;
+            // Im(conj(∫ψ) · ∬ψ) = a_re b_im − a_im b_re
+            j += m as f64 * (a[0] * b[1] - a[1] * b[0]) * dt;
+        }
+    }
+    let c = 1.0 / (16.0 * std::f64::consts::PI);
+    (c * e, c * j)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::psi4::spin_weighted_ylm;
+
+    /// A field made of known modes is decomposed back into them.
+    #[test]
+    fn modes_of_a_known_field() {
+        let sphere = SphereQuadrature::new(10.0, 12);
+        let coef = |l: i64, m: i64| [0.1 * l as f64 + 0.01 * m as f64, 0.02 * m as f64 - 0.05];
+        let psi: Vec<[f64; 2]> = sphere
+            .nodes
+            .iter()
+            .map(|q| {
+                let mut v = [0.0; 2];
+                for (l, m) in mode_list(4) {
+                    let (c, y) = (coef(l, m), spin_weighted_ylm(-2, l, m, q.theta, q.phi));
+                    v[0] += c[0] * y[0] - c[1] * y[1];
+                    v[1] += c[0] * y[1] + c[1] * y[0];
+                }
+                v
+            })
+            .collect();
+        let got = modes(&sphere, &psi, 4);
+        for ((l, m), g) in mode_list(4).into_iter().zip(got) {
+            let c = coef(l, m);
+            assert!((g[0] - c[0]).abs() < 1e-12 && (g[1] - c[1]).abs() < 1e-12, "({l}, {m}): {g:?} vs {c:?}");
+        }
+    }
+
+    /// An outgoing wave R ψ = f(u)(1 + a/R + b/R²) at four radii extrapolates to f(u); order 2 removes the
+    /// 1/R² term too.
+    #[test]
+    fn extrapolation_recovers_the_wave_at_infinity() {
+        let (mass, dt) = (1.0, 0.1);
+        let f = |u: f64| [(0.3 * u).sin() * (-(u - 40.0) * (u - 40.0) / 400.0).exp(), (0.3 * u).cos() * (-(u - 40.0) * (u - 40.0) / 400.0).exp()];
+        let radii = [40.0, 50.0, 60.0, 80.0];
+        let times: Vec<f64> = (0..2000).map(|k| k as f64 * dt).collect();
+        let series: Vec<Vec<[f64; 2]>> = radii
+            .iter()
+            .map(|&r| {
+                let ra = areal_radius(r, mass);
+                let rs = tortoise(ra, mass);
+                times
+                    .iter()
+                    .map(|t| {
+                        let v = f(t - rs);
+                        let k = (1.0 + 3.0 / ra + 20.0 / (ra * ra)) / ra;
+                        [k * v[0], k * v[1]]
+                    })
+                    .collect()
+            })
+            .collect();
+        for (order, tol) in [(1, 1e-2), (2, 2e-5)] {
+            let (u, v) = extrapolate(&radii, &times, &series, mass, order);
+            assert!(u.len() > 1000);
+            let err = u.iter().zip(&v).map(|(u, v)| ((v[0] - f(*u)[0]).abs()).max((v[1] - f(*u)[1]).abs())).fold(0.0, f64::max);
+            assert!(err < tol, "order {order}: error {err:e}");
+        }
+    }
+
+    /// The strain of ψ = e^{iωt} (a whole number of periods) is −e^{iωt}/ω².
+    #[test]
+    fn strain_of_a_sinusoid() {
+        let (n, dt) = (256, 0.1);
+        let w = 2.0 * std::f64::consts::PI * 8.0 / (n as f64 * dt);
+        let psi: Vec<[f64; 2]> = (0..n).map(|k| [(w * k as f64 * dt).cos(), (w * k as f64 * dt).sin()]).collect();
+        let h = strain(&psi, dt, 0.1 * w);
+        for (k, v) in h.iter().enumerate() {
+            let e = [-(w * k as f64 * dt).cos() / (w * w), -(w * k as f64 * dt).sin() / (w * w)];
+            assert!((v[0] - e[0]).abs() < 1e-10 && (v[1] - e[1]).abs() < 1e-10);
+        }
+    }
+}

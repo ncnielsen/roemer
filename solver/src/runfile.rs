@@ -30,7 +30,7 @@
 //! courant = 0.25
 //! dissipation = 0.1
 //! [[observe]]
-//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "fluid"
+//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid"
 //! every = 1.0
 //! ```
 //!
@@ -141,7 +141,7 @@ pub struct RunFile {
     pub observe: Vec<ObserveSpec>,
 }
 
-pub const OBSERVER_KINDS: [&str; 6] = ["constraints", "adm", "horizon", "track", "psi4", "fluid"];
+pub const OBSERVER_KINDS: [&str; 7] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid"];
 
 fn table<'a>(root: &'a toml::Table, name: &str) -> Result<&'a toml::Table, String> {
     match root.get(name) {

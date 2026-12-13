@@ -6,6 +6,10 @@
 //!                                    from their checkpoint (DIR/checkpoints/)
 //! nr-run check FILE...               parse every file and report its grid;
 //!                                    exits non-zero on any problem
+//! nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
+//!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
+//!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
+//!                                    and R h_lm at infinity
 //! nr-run testbed TEST [options]      a standard "Apples with Apples" testbed: TEST is
 //!                                    robust-stability, linear-wave, gauge-wave-A or
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
@@ -45,6 +49,15 @@ fn main() -> ExitCode {
     let Some(cmd) = args.first() else { return usage() };
     if cmd == "testbed" {
         return testbed(&args[1..]);
+    }
+    if cmd == "waves" {
+        return match waves(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("nr-run waves: {e}");
+                ExitCode::FAILURE
+            }
+        };
     }
     let mut out = PathBuf::from("results");
     let mut files = Vec::new();
@@ -212,4 +225,104 @@ fn testbed(args: &[String]) -> ExitCode {
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);
     }
     status
+}
+
+/// `nr-run waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::waveforms`).
+fn waves(args: &[String]) -> Result<(), String> {
+    use numerical_relativity::waveforms::{extrapolate, mode_list, radiated, strain};
+    let mut file = None;
+    let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
+        match a.as_str() {
+            "--mass" => mass = Some(val()?.parse::<f64>().map_err(|e| e.to_string())?),
+            "--series" => series = val()?,
+            "--order" => order = val()?.parse().map_err(|e: std::num::ParseIntError| e.to_string())?,
+            "--omega0" => omega0 = Some(val()?.parse::<f64>().map_err(|e| e.to_string())?),
+            "--out" => out = Some(val()?),
+            f if file.is_none() => file = Some(f.to_string()),
+            f => return Err(format!("unexpected argument {f}")),
+        }
+    }
+    let file = file.ok_or("usage: nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]")?;
+    let mass = mass.ok_or("--mass M (the total mass, for the areal radius and the retarded time) is required")?;
+    let o = numerical_relativity::output::RunOutput::read(Path::new(&file))?;
+    let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
+    // columns r<R>_l<l>m<m>_re / _im: the radii and l_max
+    let mut radii: Vec<f64> = Vec::new();
+    let mut l_max = 2i64;
+    for c in &s.columns[1..] {
+        let (rad, rest) = c[1..].split_once("_l").ok_or(format!("column {c}"))?;
+        let rad: f64 = rad.parse().map_err(|_| format!("column {c}"))?;
+        if !radii.contains(&rad) {
+            radii.push(rad);
+        }
+        let l: i64 = rest.split('m').next().unwrap().parse().map_err(|_| format!("column {c}"))?;
+        l_max = l_max.max(l);
+    }
+    let modes = mode_list(l_max);
+    let times: Vec<f64> = s.rows.iter().map(|r| r[0]).collect();
+    if times.len() < 8 {
+        return Err("too few samples".into());
+    }
+    let dt = times[1] - times[0];
+    // per radius and mode: the series (column 1 + 2 (k_r · modes + k_m))
+    let col = |kr: usize, km: usize| 1 + 2 * (kr * modes.len() + km);
+    let at = |kr: usize, km: usize| -> Vec<[f64; 2]> { s.rows.iter().map(|r| [r[col(kr, km)], r[col(kr, km) + 1]]).collect() };
+    // ω₀: a quarter of the (2,2) mode's frequency at the outermost radius, unless given
+    let k22 = modes.iter().position(|&(l, m)| l == 2 && m == 2).unwrap();
+    let outer = radii.iter().enumerate().fold(0, |b, (k, r)| if *r > radii[b] { k } else { b });
+    let w0 = omega0.unwrap_or_else(|| {
+        let v = at(outer, k22);
+        let phase: Vec<f64> = v.iter().map(|c| c[1].atan2(c[0])).collect();
+        let mut turns = 0.0;
+        for k in 1..phase.len() {
+            let mut d = phase[k] - phase[k - 1];
+            d -= (d / (2.0 * std::f64::consts::PI)).round() * 2.0 * std::f64::consts::PI;
+            turns += d.abs();
+        }
+        (0.25 * turns / (times.last().unwrap() - times[0])).max(0.01)
+    });
+    println!("{file}: series {series}, radii {radii:?}, l ≤ {l_max}, {} samples every {dt}, mass {mass}, ω₀ = {w0:.4}", times.len());
+    for (kr, &rad) in radii.iter().enumerate() {
+        let ra = numerical_relativity::waveforms::areal_radius(rad, mass);
+        let rows: Vec<Vec<[f64; 2]>> = (0..times.len()).map(|t| (0..modes.len()).map(|km| { let v = s.rows[t][col(kr, km)..col(kr, km) + 2].to_vec(); [ra * v[0], ra * v[1]] }).collect()).collect();
+        let (e, j) = radiated(&rows, l_max, dt, w0);
+        println!("  r = {rad}: E_rad = {e:.6e}, J_z,rad = {j:.6e}");
+    }
+    if radii.len() <= order {
+        println!("  (extrapolation needs more than {order} radii)");
+        return Ok(());
+    }
+    let mut ext: Vec<Vec<[f64; 2]>> = Vec::new();
+    let mut u = Vec::new();
+    for km in 0..modes.len() {
+        let per_r: Vec<Vec<[f64; 2]>> = (0..radii.len()).map(|kr| at(kr, km)).collect();
+        let (uu, v) = extrapolate(&radii, &times, &per_r, mass, order);
+        u = uu;
+        ext.push(v);
+    }
+    let rows: Vec<Vec<[f64; 2]>> = (0..u.len()).map(|t| ext.iter().map(|m| m[t]).collect()).collect();
+    let (e, j) = radiated(&rows, l_max, dt, w0);
+    println!("  extrapolated (order {order}): E_rad = {e:.6e}, J_z,rad = {j:.6e}");
+    if let Some(path) = out {
+        let strains: Vec<Vec<[f64; 2]>> = ext.iter().map(|m| strain(m, dt, w0)).collect();
+        let mut text = String::from("u");
+        for (l, m) in &modes {
+            text += &format!(",rpsi4_l{l}m{m}_re,rpsi4_l{l}m{m}_im,rh_l{l}m{m}_re,rh_l{l}m{m}_im");
+        }
+        text.push('\n');
+        for t in 0..u.len() {
+            text += &format!("{}", u[t]);
+            for km in 0..modes.len() {
+                let (p, h) = (ext[km][t], strains[km][t]);
+                text += &format!(",{:e},{:e},{:e},{:e}", p[0], p[1], h[0], h[1]);
+            }
+            text.push('\n');
+        }
+        std::fs::write(&path, text).map_err(|e| format!("{path}: {e}"))?;
+        println!("  wrote {path}");
+    }
+    Ok(())
 }
