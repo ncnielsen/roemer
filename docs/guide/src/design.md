@@ -72,7 +72,7 @@ numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at ru
 nr-farm                        runs many run files across machines (a coordinator and workers over SSH)
 numerical-relativity           grids, Z4c, matter, initial data, measurements, Simulation
 numerical-relativity-tensor    tensor algebra and curvature (independent)
-studies/<name>                 studies, each its own crate on top of the package
+studies/<name>                 studies, each its own crate on top of the software
 ```
 
 A simulation is an **Evolver** (a system on a backend: CPU or GPU, in-core or out-of-core,
@@ -89,6 +89,6 @@ make it resumable. See [Using the library](library.md).
 - **Test first:** a feature is done when its test passes, including the measured convergence
   order.
 - **Precision at small amplitudes:** store deviations from flat space where possible.
-- **Studies never change the package:** package changes pass the full test suite and a
+- **Studies never change the software:** changes to the software pass the full test suite and a
   bit-for-bit regression check.
 - **Openness:** dual-licensed MIT OR Apache-2.0, developed in the open.
