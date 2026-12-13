@@ -3,22 +3,7 @@
 // processor's bit for bit.
 // States are field-major (field f of point p at f·npts + p), points p = (ix·n + iy)·n + iz.
 
-// out = y0 + c·k (an RK4 stage: `y + c * k`)
-extern "C" __global__ void rf_set(double* __restrict__ out, const double* __restrict__ y0, const double* __restrict__ k,
-                                  double c, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= len) return;
-    out[i] = y0[i] + c * k[i];
-}
-
-// acc = acc + c·k (the sum k1 + 2k2 + 2k3 + k4, built left to right)
-extern "C" __global__ void rf_acc_add(double* __restrict__ acc, const double* __restrict__ k, double c, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= len) return;
-    acc[i] = acc[i] + c * k[i];
-}
-
-// acc = k1 + 2·k2 is built as acc = k1 (a copy), then rf_acc_add; k4 is added with c = 1.0 (1.0·k = k exactly).
+// The RK4 stages of every level are the fused Z4c kernels (z4c_rk4_interior, z4c_rk4_band in z4c.cu).
 
 // The 4×4×4 Lagrange sum of sphere::interpolate: sum over a of wx[a]·(sum over b of wy[b]·(sum over c of
 // wz[c]·state)), each sum from +0.0.

@@ -829,7 +829,7 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
     }
 }
 
-// ---- RK4 helpers (same operations as Z4cGrid::step_rk4) ----
+// ---- update helpers (the linear code's RK4 as linear_step_rk4, the low-storage update) ----
 // out = y + c·k
 extern "C" __global__ void axpy_to(const double* __restrict__ y, const double* __restrict__ k,
                                    double* __restrict__ out, double c, long len) {
@@ -1020,20 +1020,21 @@ extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int*
 // rhs as z4c_rhs_interior / z4c_rhs_band; with NewRad the band point needs the
 // interior rhs at its clamped neighbour, which is recomputed here (du no longer
 // holds it). Reads u only, writes du only.
-// The full rhs (interior or boundary band) at global point (ix, iy, iz); u holds the
-// x-planes [x0, x0 + nxl); w is the global NewRad weight array (index gp).
-// Inlined: on AMD (hipRTC) a separate call with the per-point arrays overflowed the default stack and
-// corrupted the stage without an error (found on an RX 9070 XT, 12 Dec 2026); NVRTC inlines it anyway.
-__device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
-                               int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
-                               double eps_ko, double kappa1, double kappa2, double eta,
-                               int evolve_lapse, int harmonic, int evolve_shift, int newrad, double* rv) {
+// The index of the interior point a band point takes its NewRad correction from (boundary::clamp).
+__device__ __forceinline__ int clamp_band(int i, int n, int band) {
+    int hi = n - band - 1;
+    return i < band ? band : (i > hi ? hi : i);
+}
+
+// The rhs at band point (ix, iy, iz): Sommerfeld, or NewRad with ri the interior rhs (nf values) at the
+// clamped neighbour, as z4c_rhs_band. u holds the x-planes [x0, x0 + nxl); w is the global NewRad weight
+// array (index gp).
+__device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
+                                               int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
+                                               int newrad, const double* ri, double* rv) {
     long npl = (long)nxl * n * n;
     long pl = ((long)(ix - x0) * n + iy) * n + iz;
-    bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
-    if (!edge) {
-        z4c_rhs_point(u, ix, iy, iz, n, x0, nxl, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
-    } else if (!newrad) {
+    if (!newrad) {
         double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
         double rr = sqrt(x * x + y * y + z * z);
         double nx = x / rr, ny = y / rr, nz = z / rr;
@@ -1046,21 +1047,37 @@ __device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, int
             double radial = nx * g[0] + ny * g[1] + nz * g[2];
             rv[f] = -speed * (radial + (u[fo + pl] - asym) / rr);
         }
-    } else {
-        int hi = n - band - 1;
-        int jx = ix < band ? band : (ix > hi ? hi : ix);
-        int jy = iy < band ? band : (iy > hi ? hi : iy);
-        int jz = iz < band ? band : (iz > hi ? hi : iz);
-        double ri[NF_MAX];
-        z4c_rhs_point(u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
-        for (int f = 0; f < nf; f++) {
-            double asym, speed;
-            radiative(f, &asym, &speed);
-            long fo = (long)f * npl;
-            double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, x0, h, asym, speed);
-            rv[f] = somm_newrad(u, fo, ix, iy, iz, n, x0, h, asym, speed) + k * w[gp];
-        }
+        return;
     }
+    int jx = clamp_band(ix, n, band), jy = clamp_band(iy, n, band), jz = clamp_band(iz, n, band);
+    for (int f = 0; f < nf; f++) {
+        double asym, speed;
+        radiative(f, &asym, &speed);
+        long fo = (long)f * npl;
+        double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, x0, h, asym, speed);
+        rv[f] = somm_newrad(u, fo, ix, iy, iz, n, x0, h, asym, speed) + k * w[gp];
+    }
+}
+
+// The full rhs (interior or boundary band) at global point (ix, iy, iz); u holds the
+// x-planes [x0, x0 + nxl); w is the global NewRad weight array (index gp).
+// Inlined: on AMD (hipRTC) a separate call with the per-point arrays overflowed the default stack and
+// corrupted the stage without an error (found on an RX 9070 XT, 12 Dec 2026); NVRTC inlines it anyway.
+__device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
+                               int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
+                               double eps_ko, double kappa1, double kappa2, double eta,
+                               int evolve_lapse, int harmonic, int evolve_shift, int newrad, double* rv) {
+    bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
+    if (!edge) {
+        z4c_rhs_point(u, ix, iy, iz, n, x0, nxl, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+        return;
+    }
+    double ri[NF_MAX];
+    if (newrad) {
+        int jx = clamp_band(ix, n, band), jy = clamp_band(iy, n, band), jz = clamp_band(iz, n, band);
+        z4c_rhs_point(u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
+    }
+    band_rhs_point(u, x0, nxl, w, ix, iy, iz, gp, n, band, nf, h, newrad, ri, rv);
 }
 
 extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* __restrict__ du,
@@ -1078,6 +1095,101 @@ extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* 
         long q = (long)f * npts + p;
         du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
     }
+}
+
+// ---- classical RK4 with the stage update fused into the right-hand side (roadmap 3v-d) ----
+// Z4cGrid::step_rk4 is k1 = rhs(y); y2 = y + (dt/2)k1; k2 = rhs(y2); y3 = y + (dt/2)k2; k3 = rhs(y3);
+// y4 = y + dt·k3; k4 = rhs(y4); y ← y + (dt/6)(k1 + 2k2 + 2k3 + k4), the sum built left to right in acc.
+// A fused stage reads the stage state x (neighbours included) and the step's start state y (x itself in the
+// first stage), and with k = rhs(x) at a point writes that point's values at once (k is never stored):
+//   RK_FIRST:  acc = k;                    out = y + c_out·k
+//   RK_MIDDLE: acc = acc + c_acc·k;        out = y + c_out·k
+//   RK_LAST:   a = acc + c_acc·k (c_acc = 1, exact); out = y + c_out·a   (acc not needed any more)
+// These are the operations of the separate axpy_to/axpy_inplace launches, in the same order, so the values
+// are the same bit for bit. out is never x or y (the host swaps buffers between stages).
+#define RK_FIRST 0
+#define RK_MIDDLE 1
+#define RK_LAST 2
+__device__ __forceinline__ void rk4_update(int stage, long q, double k, const double* __restrict__ y,
+                                           double* __restrict__ out, double* __restrict__ acc, double c_out, double c_acc) {
+    if (stage == RK_FIRST) {
+        acc[q] = k;
+        out[q] = y[q] + c_out * k;
+    } else if (stage == RK_MIDDLE) {
+        acc[q] = acc[q] + c_acc * k;
+        out[q] = y[q] + c_out * k;
+    } else {
+        double a = acc[q] + c_acc * k;
+        out[q] = y[q] + c_out * a;
+    }
+}
+
+// The NewRad band needs the interior rhs at each band point's clamped neighbour, a point on a face of the
+// interior cube [band, n − band)³. The fused interior kernel keeps the rhs there (and only there) in `face`:
+// face 2a + s holds the points with index band (s = 0) or n − band − 1 (s = 1) along axis a, m² of them
+// (m = n − 2·band), indexed by the other two indices minus band, in axis order; field f of entry e at
+// f·6m² + e. An edge or corner point is kept on each of its faces.
+__device__ __forceinline__ long face_entry(int a, int s, const int* j, int band, int m) {
+    int b0 = a == 0 ? 1 : 0, b1 = a == 2 ? 1 : 2;
+    return ((long)(2 * a + s) * m + (j[b0] - band)) * m + (j[b1] - band);
+}
+
+// Interior points: the rhs of z4c_rhs_interior, then the stage update; with keep_faces the rhs on the faces
+// of the interior cube also goes to `face` (for z4c_rk4_band with NewRad).
+extern "C" __global__ void z4c_rk4_interior(const double* __restrict__ x, const double* __restrict__ y,
+                                            double* __restrict__ out, double* __restrict__ acc,
+                                            double* __restrict__ face, int keep_faces,
+                                            int n, int band, int nf, double h, double eps_ko,
+                                            double kappa1, double kappa2, double eta,
+                                            int evolve_lapse, int harmonic, int evolve_shift,
+                                            int stage, double c_out, double c_acc) {
+    int m = n - 2 * band;
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)m * m * m) return;
+    int iz = band + t % m, iy = band + (t / m) % m, ix = band + t / ((long)m * m);
+    long npts = (long)n * n * n;
+    long p = ((long)ix * n + iy) * n + iz;
+    double rv[NF_MAX];
+    z4c_rhs_point(x, ix, iy, iz, n, 0, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
+    if (!keep_faces) return;
+    const int j[3] = {ix, iy, iz};
+    long fs = 6L * m * m;
+    for (int a = 0; a < 3; a++)
+        for (int s = 0; s < 2; s++)
+            if (j[a] == (s == 0 ? band : n - band - 1)) {
+                long e = face_entry(a, s, j, band, m);
+                for (int f = 0; f < nf; f++) face[(long)f * fs + e] = rv[f];
+            }
+}
+
+// Band points: the rhs of z4c_rhs_band (NewRad: the interior rhs at the clamped neighbour from `face`,
+// written by z4c_rk4_interior of the same stage), then the stage update.
+extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const double* __restrict__ y,
+                                        double* __restrict__ out, double* __restrict__ acc,
+                                        const double* __restrict__ face, const double* __restrict__ w,
+                                        int n, int band, int nf, double h, int newrad,
+                                        int stage, double c_out, double c_acc) {
+    long npts = (long)n * n * n;
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= npts) return;
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
+    if (!edge) return;
+    double ri[NF_MAX];
+    if (newrad) {
+        int m = n - 2 * band;
+        const int i[3] = {ix, iy, iz};
+        const int j[3] = {clamp_band(ix, n, band), clamp_band(iy, n, band), clamp_band(iz, n, band)};
+        // an axis along which the point lies outside the interior: its neighbour is on that face
+        int a = i[0] != j[0] ? 0 : (i[1] != j[1] ? 1 : 2);
+        long e = face_entry(a, i[a] < band ? 0 : 1, j, band, m);
+        long fs = 6L * m * m;
+        for (int f = 0; f < nf; f++) ri[f] = face[(long)f * fs + e];
+    }
+    double rv[NF_MAX];
+    band_rhs_point(x, 0, n, w, ix, iy, iz, p, n, band, nf, h, newrad, ri, rv);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
 }
 
 // ---- out-of-core (slab) versions ----
