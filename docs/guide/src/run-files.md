@@ -180,7 +180,7 @@ once the boxes have merged.
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
 on the processor.
 
-**Waveforms.** `nr-run waves FILE.h5 --mass M [--order 2] [--omega0 W] [--out FILE.csv]` analyses a `waves`
+**Waveforms.** `nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]` analyses a `waves`
 series: the radiated energy and angular momentum at each radius, the modes extrapolated to infinity in retarded
 time (a fit in 1/R of the given order across the radii; use radii spread over a factor of two or more), and with
 `--out` a CSV of R ψ_lm and the strain R h_lm at infinity. The cut-off ω₀ of the fixed-frequency integration should
