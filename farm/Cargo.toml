@@ -19,3 +19,5 @@ path = "src/main.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
+# pure Rust (no C library), as in the solver: reading HDF5 outputs to compare duplicates (roadmap 3y-5)
+hdf5-pure = "=0.48.0"

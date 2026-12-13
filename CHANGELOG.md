@@ -7,6 +7,16 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `nr-farm`: verification by duplicates on different machines (roadmap 3y-5). `verify = true` in a job, or
+  `nr-farm verify NAME [MINUTES] [--from-checkpoint]`, runs the job a second time on another worker
+  (`NAME.verify`) and compares the HDF5 series and CSV files value by value; `status`, `jobs/NAME/verify.txt`
+  and `verify-summary.txt` give the verdict (identical, round-off, differs, inconclusive) with the first
+  differing row and the largest difference per series. Same platform: bit for bit or "differs"; different
+  platforms (`platform` per worker, default linux/windows): differences up to `verify_tolerance` (default 1e-9
+  of a column's largest magnitude) are round-off, not an error. A duplicate can be a segment: its first
+  `verify_minutes`, or continuing from a copy of the running job's checkpoint (the copied rows are skipped).
+  `nr-farm compare NAME | DIR DIR` compares again or by hand. New dependency: `hdf5-pure` (pure Rust, as in the
+  solver).
 - Horizon spin with an approximate Killing vector and horizon multipoles (`horizon::horizon_akv`): the AKV
   minimises the Killing norm over divergence-free fields φ = ε·Dζ (Cook & Whiting 2007), the surface's 2D
   curvature by the Gauss equation from the interpolated 3-metric, 3-Ricci and the analytic surface; the mass and
