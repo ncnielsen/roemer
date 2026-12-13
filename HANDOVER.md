@@ -30,6 +30,14 @@ State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user
 
 ## Releases
 
+**Release checklist addition (user decision 13 Dec 2026, roadmap 6r):** before publishing any release, run the
+integration test on the RTX 4090 (`benchmarks/regression/run.sh`, about 3 h: R1 binary, star collapse, head-on) and
+put its table (from the log in `benchmarks/regression/logs/`) into the release notes. Any deviation goes back to the
+user unless it is an intended change; then record the new references (`NR_REGRESSION_RECORD=1`), check them, run once
+more without recording, and say in the release notes what changed and why. The star and head-on references are still
+to be recorded on the GPU (first run: `NR_REGRESSION_CASES=star,headon NR_REGRESSION_RECORD=1 benchmarks/regression/run.sh`,
+compare with the `proposed` values from the older outputs, then rerun without recording).
+
 **0.6.0 published 13 Dec, 22:00** (six crates, tag v0.6.0, guide-release moved to it, website deployed with Study 3). 0.7 in
 progress: done on branches, to merge first: feat/spectral-id-2l (2l), perf/multigrid-3v-b (3v-b), perf/gpu-follow-3v-e
 (3v-e, GPU tests passed on the 4090); helpers were working on 3v-f, 7c (0.7) and 7h, 3y-5, 7i (0.8) in worktrees under
