@@ -48,6 +48,12 @@ pub struct RefinedTree {
     pub t: f64,
 }
 
+/// The mean of the punctures inside box `n`, if any.
+fn mean_inside(n: &Node, punctures: &[[f64; 3]]) -> Option<[f64; 3]> {
+    let inside: Vec<[f64; 3]> = punctures.iter().copied().filter(|p| n.contains(*p)).collect();
+    (!inside.is_empty()).then(|| std::array::from_fn(|a| inside.iter().map(|p| p[a]).sum::<f64>() / inside.len() as f64))
+}
+
 fn half_width(g: &Z4cGrid) -> f64 {
     (g.n() - 1) as f64 / 2.0 * g.h()
 }
@@ -250,15 +256,79 @@ impl RefinedTree {
     /// each by whole cells of its parent, coarsest level first; boxes that would overlap are merged. Returns
     /// whether anything changed, or an error when a box would leave its parent.
     pub fn follow(&mut self, from: usize, punctures: &[[f64; 3]]) -> Result<bool, String> {
+        self.follow_with(from, |n| mean_inside(n, punctures))
+    }
+
+    /// Move every box of levels `from`.. toward one `target` (the chain behaviour of [`Refined::follow`]:
+    /// `[grid] follow` in run files).
+    pub fn follow_target(&mut self, from: usize, target: [f64; 3]) -> Result<bool, String> {
+        self.follow_with(from, |_| Some(target))
+    }
+
+    /// Whether [`RefinedTree::follow`] would move anything.
+    pub fn needs_follow(&self, from: usize, punctures: &[[f64; 3]]) -> bool {
+        self.needs_follow_with(from, |n| mean_inside(n, punctures))
+    }
+
+    /// Whether [`RefinedTree::follow_target`] would move anything.
+    pub fn needs_follow_target(&self, from: usize, target: [f64; 3]) -> bool {
+        self.needs_follow_with(from, |_| Some(target))
+    }
+
+    fn needs_follow_with(&self, from: usize, target_of: impl Fn(&Node) -> Option<[f64; 3]>) -> bool {
+        (from.max(1)..self.levels.len()).any(|l| {
+            let hp = self.levels[l - 1][0].grid.h();
+            self.levels[l].iter().any(|n| target_of(n).is_some_and(|t| (0..3).any(|a| ((t[a] - n.origin[a]) / hp).round() as i64 != 0)))
+        })
+    }
+
+    /// Whether every level holds one box (a [`Refined`] chain).
+    pub fn is_chain(&self) -> bool {
+        self.levels.iter().all(|l| l.len() == 1)
+    }
+
+    /// Box (l, i)'s time history: its parent's state at the previous parent time.
+    pub fn older(&self, l: usize, i: usize) -> Option<&[f64]> {
+        self.levels[l][i].older.as_deref()
+    }
+
+    pub fn set_older(&mut self, l: usize, i: usize, v: Option<Vec<f64>>) {
+        self.levels[l][i].older = v;
+    }
+
+    /// Make the boxes of levels ≥ 1 match `layout` (per level: points per side, centre, parent), keeping the
+    /// boxes that already match and creating the others empty (for restoring a checkpoint whose boxes moved
+    /// or merged; the caller fills the fields).
+    pub fn set_layout(&mut self, layout: &[Vec<(usize, [f64; 3], usize)>]) -> Result<(), String> {
+        if layout.len() != self.levels.len() || layout[0].len() != 1 {
+            return Err("checkpoint: the levels differ from the run file".into());
+        }
+        for l in 1..self.levels.len() {
+            let h = self.levels[l][0].grid.h();
+            let mut nodes = Vec::new();
+            for &(n, origin, parent) in &layout[l] {
+                let keep = self.levels[l].iter().position(|nd| nd.grid.n() == n && nd.origin == origin);
+                let grid = match keep {
+                    Some(k) => self.levels[l][k].grid.clone(),
+                    None => {
+                        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+                        g.set_prescribed_boundary(true);
+                        g
+                    }
+                };
+                nodes.push(Node { grid, origin, parent, older: None });
+            }
+            self.levels[l] = nodes;
+        }
+        Ok(())
+    }
+
+    fn follow_with(&mut self, from: usize, target_of: impl Fn(&Node) -> Option<[f64; 3]>) -> Result<bool, String> {
         let mut changed = false;
         for l in from.max(1)..self.levels.len() {
             let hp = self.levels[l - 1][0].grid.h();
             for i in 0..self.levels[l].len() {
-                let inside: Vec<[f64; 3]> = punctures.iter().copied().filter(|p| self.levels[l][i].contains(*p)).collect();
-                if inside.is_empty() {
-                    continue;
-                }
-                let target: [f64; 3] = std::array::from_fn(|a| inside.iter().map(|p| p[a]).sum::<f64>() / inside.len() as f64);
+                let Some(target) = target_of(&self.levels[l][i]) else { continue };
                 let o = self.levels[l][i].origin;
                 let cells: [i64; 3] = std::array::from_fn(|a| ((target[a] - o[a]) / hp).round() as i64);
                 if cells != [0; 3] {
@@ -437,9 +507,19 @@ mod tests {
             r.step(0.1, &params, 0.1);
             t.step(0.1, &params, 0.1);
         }
+        // following one target (run files' `[grid] follow`) moves both the same way
+        let target = [0.3, -0.2, 0.1];
+        r.try_follow(1, target).unwrap();
+        assert!(t.needs_follow_target(1, target));
+        t.follow_target(1, target).unwrap();
+        for _ in 0..2 {
+            r.step(0.1, &params, 0.1);
+            t.step(0.1, &params, 0.1);
+        }
         for l in 0..3 {
             let (a, b) = (r.levels[l].raw(), t.levels[l][0].grid.raw());
             assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()), "level {l} differs");
+            assert_eq!(r.origin(l), t.levels[l][0].origin);
         }
     }
 
