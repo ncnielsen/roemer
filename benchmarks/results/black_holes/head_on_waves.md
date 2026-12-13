@@ -25,12 +25,26 @@ for energies; kept as a warning.
   | extrapolated, order 1 / order 2 | 5.13·10⁻⁴ / 6.04·10⁻⁴ |
 
 - **The energy falls with the radius**, and the amplitude R ψ₂₀ with it (peak 0.026 at r = 10, 0.022 at
-  r = 18): not physics, but numerical loss of the wave on the coarse outer levels (spacing 0.5 at r = 10–18,
-  about 34 points per wavelength of the ringdown, Kreiss–Oliger dissipation 0.1). The extrapolations inherit
-  this trend, so their values, although they bracket the energy reported in the literature for this case
-  (about 5.5·10⁻⁴, to be checked against the source), are not yet a result.
-- **Next:** a resolution study of the extraction (finer outer levels or the spheres on finer levels, less
-  dissipation), then the comparison with the literature and with a catalogue waveform for the binary (2g).
+  r = 18). First suspected numerical loss; the two runs below show it is the finite-radius effect instead.
 
 Outputs: `head_on_waves.h5`, `head_on_waves_big.h5`; `head_on_waves_big_o1.csv` / `_o2.csv` (u, R ψ_lm and
 R h_lm at infinity, every mode).
+
+## Dissipation and far radii (13 Dec)
+
+- **Kreiss–Oliger 0.02 instead of 0.1** (`head_on_waves_big_ko002.toml`): E_rad at r = 10, 14, 18 = 1.069, 0.899,
+  0.744 ·10⁻³, the same to 0.1%. Dissipation is not the cause.
+- **Radii 10 to 30** (`head_on_waves_far.toml`: 6 levels of 73³, outer boundary at 72, to t = 100, 15 min):
+
+  | r | 10 | 15 | 20 | 25 | 30 | extrapolated, order 1 | order 2 | order 3 |
+  |---|---|---|---|---|---|---|---|---|
+  | E_rad (10⁻⁴) | 10.67 | 8.72 | 7.85 | 7.35 | 7.02 | 5.86 | 5.58 | 9.52 |
+
+  The energy falls smoothly as 1/R (a straight line in 1/R between r = 10 and 30 through about 5.0–5.3·10⁻⁴):
+  the finite-radius effect that extrapolation removes. Orders 1 and 2 agree to 5%; order 3 fits the noise of
+  five close radii. J_z,rad stays at 10⁻⁹–10⁻⁷ (zero by symmetry).
+- **Literature:** Sperhake, Cardoso, Ott, Schnetter, Witek 2011 (arXiv:1105.5391, Table I) report
+  E_rad = 5.56·10⁻⁴ M for the equal-mass head-on collision from rest, from a coordinate separation of 17.5 M.
+  Ours, 5.6–5.9·10⁻⁴ from a separation of 2, is close, but the starts differ (a close start includes spurious
+  initial radiation and less infall), so this is a plausibility check, not a validation. A run from a large
+  separation (needs the chains of boxes of 2i on a larger grid) would make it one.

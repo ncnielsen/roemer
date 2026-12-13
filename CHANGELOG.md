@@ -12,6 +12,11 @@ All notable changes are recorded here. The format follows
   `chain_points`; two boxes that would overlap are merged into one. Bit for bit on the GPU (test GR4), and a
   single box per level steps exactly as before. Checkpoint format 04 (stores the box layout; 03 and 02 still
   resume).
+- Waveforms (`waveforms`): every Ψ₄ mode (l ≤ l_max) at several radii (run-file observer `waves`, each sphere
+  on the finest level that holds it), extrapolation to infinity in retarded time, the strain by fixed-frequency
+  integration, radiated energy and angular momentum from the modes; `nr-run waves FILE.h5 --mass M`. The
+  head-on collision extrapolates to E_rad = 5.6–5.9·10⁻⁴ M.
+- `nr-run check` estimates the GPU memory of refined runs better.
 
 ### Changed
 - `nr-run` reads the spacetime-pumping study's run files (format 1) only with the cargo feature `pump`

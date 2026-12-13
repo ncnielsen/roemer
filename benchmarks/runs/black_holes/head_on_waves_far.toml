@@ -1,0 +1,30 @@
+# The head-on collision with Ψ₄ modes at five radii, 10 to 30 (roadmap 2j): 6 levels of 73³, outer boundary at
+# 72, finest spacing 0.0625, to t = 100. Tests whether the fall of the energy with radius in head_on_waves_big
+# (radii 10-18) is the finite-radius effect that extrapolation removes.
+format = 2
+[grid]
+spacing = 2.0
+points = 73
+levels = 6
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.03125, 0.03125, 1.03125]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.03125, 0.03125, -0.96875]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 100.0
+device = "gpu"
+[[observe]]
+kind = "waves"
+every = 0.25
+radii = [10.0, 15.0, 20.0, 25.0, 30.0]
+l_max = 4
+[[observe]]
+kind = "psi4"
+every = 0.25
+radius = 30.0

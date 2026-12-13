@@ -1,0 +1,9 @@
+== gauge-wave-0.1_specified_rho1: crashed (non-finite state) at t = 36 in 8 s
+== gauge-wave-0.1_specified_rho2: completed to t = 40 in 35 s
+== gauge-wave-0.1_specified_rho4: completed to t = 40 in 134 s
+== gauge-wave-0.1_specified_rho8: crashed (non-finite state) at t = 32 in 556 s
+== gauge-wave-0.1_specified_rho1: crashed (non-finite state) at t = 27 in 7 s
+== gauge-wave-0.1_specified_rho2: crashed (non-finite state) at t = 33 in 29 s
+== gauge-wave-0.1_specified_rho4: crashed (non-finite state) at t = 28 in 174 s
+== gauge-wave-0.1_specified_rho8: crashed (non-finite state) at t = 24 in 402 s
+gauge-wave growth-rate scan finished
