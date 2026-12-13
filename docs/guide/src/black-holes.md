@@ -37,6 +37,44 @@ g.fill_from_adm(data.adm(InitialLapse::PreCollapsed));
 - **Checks:** for these data the Hamiltonian and momentum constraints converge at 4th order
   away from the punctures, and the Komar angular momentum equals S.
 
+### Spectral puncture data (`two_punctures`)
+
+> On the 0.7 branch; not yet released.
+
+`numerical_relativity::two_punctures::TwoPunctures` solves the same puncture equation for one or
+two Bowen–York punctures (any masses, momenta and spins) once, on all of space, to round-off,
+independently of the evolution grid. It follows Ansorg, Brügmann & Tichy 2004 (the "TwoPunctures"
+method):
+- **Coordinates:** prolate spheroidal coordinates about the punctures' axis, compactified so that
+  A ∈ [0, 1] (A = 1 is infinity) and B ∈ [−1, 1], with the angle φ about the axis. The punctures are
+  the points (A, B) = (0, ∓1), where the solution is smooth.
+- **Method:** Chebyshev collocation in A and B, Fourier in φ; Newton's method, each step solved by
+  BiCGStab preconditioned mode by mode in φ.
+- **Accuracy:** exponential convergence. For the R1 binary (m = 0.483 at ±3.257, momenta ±0.133) u
+  agrees with a 48 × 48 × 16 solution to 1e-10 at the default 40 × 40 × 16 (about 2 s on 8 threads).
+  ADM mass 0.9957033068 (the 1/r coefficient at infinity; the volume integral of the source gives the
+  same to 1e-12), puncture masses 0.505085 (Brügmann et al. 2008 quote 0.996 and 0.505). Against the
+  finite-difference solver the difference is that solver's error and falls with its grid.
+- **Evaluation:** u, ψ and the ADM data at any point (`adm(lapse)`), so every box of every refinement
+  level gets the same solution. Brill–Lindquist data give u = 0 exactly.
+
+```rust
+use numerical_relativity::punctures::{BowenYork, InitialLapse};
+use numerical_relativity::two_punctures::{SpectralResolution, TwoPunctures};
+
+let p = [
+    BowenYork { mass: 0.483, position: [3.257, 0.0, 0.0], momentum: [0.0, 0.133, 0.0], spin: [0.0; 3] },
+    BowenYork { mass: 0.483, position: [-3.257, 0.0, 0.0], momentum: [0.0, -0.133, 0.0], spin: [0.0; 3] },
+];
+let data = TwoPunctures::solve(&p, SpectralResolution::default())?;
+println!("M_ADM = {}", data.adm_mass());
+tree.fill_from_adm(data.adm(InitialLapse::PreCollapsed)); // any grid or RefinedTree
+```
+
+In run files, `solver = "spectral"` under `[initial_data]` (with `kind = "punctures"`) selects it;
+the optional keys `n_a`, `n_b`, `n_phi` set the resolution (4–64 each; the preconditioner needs
+8 (n_a n_b)² (n_phi/2 + 1) bytes, 180 MB at the default). The default stays `"finite-difference"`.
+
 ## Evolution: the moving-puncture gauge
 
 The default `Z4cParams` are the moving-puncture gauge:

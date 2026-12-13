@@ -14,6 +14,8 @@
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
 //! kind = "punctures"       # "flat", "punctures", "tov", or a kind a study provides (its keys kept as a table)
+//! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
+//! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
 //! mass = 0.5
 //! position = [0.0, 0.0, 1.0]
@@ -92,15 +94,49 @@ pub struct PunctureSpec {
     pub spin: [f64; 3],
 }
 
-/// The `[initial_data]` section.
-#[derive(Clone, Debug, PartialEq)]
+/// How Bowen–York puncture data (any momentum or spin) are solved; Brill–Lindquist data need no solve.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PunctureSolver {
+    /// 4th-order finite differences on every box of every level ([`crate::punctures::BowenYorkData`]).
+    #[default]
+    FiniteDifference,
+    /// Once, spectrally, on all of space, to round-off ([`crate::two_punctures::TwoPunctures`]), then
+    /// evaluated on every box.
+    Spectral(crate::two_punctures::SpectralResolution),
+}
+
+/// The `[initial_data]` section. Its `Debug` form is part of a run's checkpoint identity
+/// (`format!("{rf:?}")` in [`crate::runner`]), so it is written by hand: the default solver prints
+/// as before 2l (`Punctures([..])`) and checkpoints of existing runs stay valid.
+#[derive(Clone, PartialEq)]
 pub enum InitialDataSpec {
     Flat,
-    Punctures(Vec<PunctureSpec>),
+    /// The punctures and, for Bowen–York data, how the puncture equation is solved.
+    Punctures(Vec<PunctureSpec>, PunctureSolver),
     /// A polytropic TOV star (p = K ρ^Γ) at the centre, evolved as a Γ-law perfect fluid.
     Tov { k: f64, gamma: f64, rho_c: f64, rho_atm: f64, pressure_factor: f64, velocity: f64 },
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
+}
+
+impl std::fmt::Debug for InitialDataSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Flat => write!(f, "Flat"),
+            Self::Punctures(ps, PunctureSolver::FiniteDifference) => f.debug_tuple("Punctures").field(ps).finish(),
+            Self::Punctures(ps, s) => f.debug_tuple("Punctures").field(ps).field(s).finish(),
+            Self::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } => f
+                .debug_struct("Tov")
+                .field("k", k)
+                .field("gamma", gamma)
+                .field("rho_c", rho_c)
+                .field("rho_atm", rho_atm)
+                .field("pressure_factor", pressure_factor)
+                .field("velocity", velocity)
+                .finish(),
+            Self::Other { kind, table } => f.debug_struct("Other").field("kind", kind).field("table", table).finish(),
+        }
+    }
 }
 
 /// The `[gauge]` section.
@@ -281,7 +317,26 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             InitialDataSpec::Flat
         }
         "punctures" => {
-            check_keys(id, "initial_data", &["kind", "puncture"])?;
+            check_keys(id, "initial_data", &["kind", "puncture", "solver", "n_a", "n_b", "n_phi"])?;
+            let solver = match text(id, "initial_data", "solver", "finite-difference")? {
+                "finite-difference" => {
+                    if let Some(k) = ["n_a", "n_b", "n_phi"].iter().find(|k| id.contains_key(**k)) {
+                        return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only"));
+                    }
+                    PunctureSolver::FiniteDifference
+                }
+                "spectral" => {
+                    let d = crate::two_punctures::SpectralResolution::default();
+                    let r = crate::two_punctures::SpectralResolution {
+                        n_a: int(id, "initial_data", "n_a", Some(d.n_a))?,
+                        n_b: int(id, "initial_data", "n_b", Some(d.n_b))?,
+                        n_phi: int(id, "initial_data", "n_phi", Some(d.n_phi))?,
+                    };
+                    r.check().map_err(|e| format!("[initial_data] {e}"))?;
+                    PunctureSolver::Spectral(r)
+                }
+                other => return Err(format!("[initial_data] solver = \"{other}\": use \"finite-difference\" or \"spectral\"")),
+            };
             let list = match id.get("puncture") {
                 Some(toml::Value::Array(a)) if !a.is_empty() => a,
                 _ => return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into()),
@@ -297,7 +352,10 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 }
                 ps.push(PunctureSpec { mass: m, position: vec3(t, &sec, "position")?, momentum: vec3(t, &sec, "momentum")?, spin: vec3(t, &sec, "spin")? });
             }
-            InitialDataSpec::Punctures(ps)
+            if matches!(solver, PunctureSolver::Spectral(_)) && ps.len() > 2 {
+                return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()));
+            }
+            InitialDataSpec::Punctures(ps, solver)
         }
         "tov" => {
             check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "rho_atm", "pressure_factor", "velocity"])?;
@@ -400,7 +458,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     };
     if let Some(f) = grid.follow {
         let n = match &initial_data {
-            InitialDataSpec::Punctures(p) => p.len(),
+            InitialDataSpec::Punctures(p, _) => p.len(),
             _ => return Err("[grid] follow needs initial_data kind = \"punctures\"".into()),
         };
         if let Follow::Puncture(k) = f {
@@ -487,7 +545,8 @@ radius = 10.0
         assert_eq!(r.grid.levels, 3);
         assert!(!r.grid.periodic);
         match &r.initial_data {
-            InitialDataSpec::Punctures(p) => {
+            InitialDataSpec::Punctures(p, solver) => {
+                assert_eq!(*solver, PunctureSolver::FiniteDifference);
                 assert_eq!(p.len(), 2);
                 assert_eq!(p[1].position, [0.0, 0.0, -1.0]);
                 assert_eq!(p[0].momentum, [0.0; 3]);
@@ -511,6 +570,27 @@ radius = 10.0
         assert!(bad("mass = 0.5", "mass = -0.5").contains("[initial_data.puncture 1] mass"));
         assert!(bad("[gauge]", "[gauge]\nlapse = \"maximal\"").contains("[gauge] lapse"));
         assert!(parse("format = 1").unwrap_err().contains("format 2"));
+        assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"multigrid\"").contains("[initial_data] solver"));
+        assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nn_a = 30").contains("spectral\" only"));
+        assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"spectral\"\nn_b = 2").contains("n_b = 2"));
+    }
+
+    /// `solver = "spectral"` with its resolution keys (defaults where omitted); the default solver keeps
+    /// the checkpoint identity of runs from before 2l.
+    #[test]
+    fn spectral_puncture_solver() {
+        let fd = parse(EXAMPLE).unwrap();
+        let id = format!("{:?}", fd.initial_data);
+        assert!(id.starts_with("Punctures([PunctureSpec {") && id.ends_with("}])"), "{id}");
+        let r = parse(&EXAMPLE.replacen("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"spectral\"\nn_a = 30\nn_phi = 12", 1)).unwrap();
+        assert!(format!("{:?}", r.initial_data).ends_with("}], Spectral(SpectralResolution { n_a: 30, n_b: 40, n_phi: 12 }))"));
+        let d = crate::two_punctures::SpectralResolution::default();
+        match r.initial_data {
+            InitialDataSpec::Punctures(_, PunctureSolver::Spectral(res)) => {
+                assert_eq!(res, crate::two_punctures::SpectralResolution { n_a: 30, n_b: d.n_b, n_phi: 12 });
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     /// A kind the package does not know is kept for a study's crate to interpret.
