@@ -468,6 +468,24 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 
 - [x] 6x. Keeps format 1 files working.
 
+## 3v. Performance (user decision 13 Dec 2026)
+Optimisations must not hurt readability or the clean architecture; results stay bit for bit between GPU and processor
+(no fast-math, no fused multiply-add, no lower precision). Measured first: the Z4c kernel follows FP64 throughput
+(GP4: H200 4.2, A100 8.8, B300 16.0, RTX 3090 30.8 ns per point), so consumer cards gain only from fewer operations.
+- [ ] 3v-a. A per-phase timer in the runner (evolution, observers, checkpoints, output) and a profile of a binary run
+      on the RTX 4090 (Nsight Systems): where the time goes, launch gaps between small kernels.
+      *Timer done 13 Dec: `runner::PhaseTimes` (download, evolution, observers per kind, Ψ₄ flux, checkpoints, output,
+      tracking and moving boxes), logged at the end and stored as the output attribute `timing`; refinement runs only
+      (the fluid runner not yet). Profile: next, on a binary run on the 4090.*
+- [ ] 3v-b. Multigrid for the Poisson solve (initial data: CTT, Bowen–York): multigrid-preconditioned CG next to plain
+      CG, converging to the same tolerance.
+- [ ] 3v-c. If 3v-a shows launch gaps: CUDA/HIP graphs or one launch per level for the refinement boxes (same
+      arithmetic, bit for bit).
+- [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
+      same operations in the same order), for memory-bound data-centre cards.
+- Not planned unless a profile asks for it: shared-memory stencil tiling (a separate kernel variant), reordered
+  arithmetic in the right-hand side (changes rounding against earlier versions: a deliberate decision first).
+
 ## Version plan — PRELIMINARY (user request 12 Dec 2026)
 Every open item packaged into a release, each paired with studies that substantiate it. Preliminary: content and
 order stay open until a version is released; revise freely as results come in. The website roadmap shows the same
@@ -476,9 +494,9 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 
 - **0.5 Black holes on the GPU** — items 6d. Mesh refinement on the GPU, boxes that follow the black holes, every run file on the GPU, the common-horizon search, the run farm nr-farm.
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
-- **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 7k, 7l. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
+- **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 3v-a, 6x-f, 6x-g, 7k, 7l. Released only after the R1 series at all three resolutions (user decision 13 Dec: convergence, not two points). One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
-- **0.7 Precise initial data** — items 2l, 7d, 3w-b, 7c. Spectral-accuracy binary initial data with momenta and spins, a general elliptic solver (extended conformal thin sandwich) also on the GPU, absorbing constraint-preserving outer boundaries.
+- **0.7 Precise initial data** — items 2l, 7d, 3w-b, 7c, 3v-b, 3v-c, 3v-d. Spectral-accuracy binary initial data with momenta and spins, a general elliptic solver (extended conformal thin sandwich) also on the GPU, absorbing constraint-preserving outer boundaries.
   Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
 - **0.8 Adaptive refinement and tools** — items 3d, 7f, 7h, 7i, 3y-5, 3y-6. Refinement by an error criterion and by tags set by users and matter models, 3D output for ParaView and VisIt, a Python interface, duplicate-run verification across machines.
   Studies: Scalar-field collapse through the critical threshold (scaling and echoing).

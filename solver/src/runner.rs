@@ -442,6 +442,33 @@ fn load_checkpoint(path: &Path, identity: &str, r: &mut RefinedTree, n_obs: usiz
     Ok(Some((RunState { step, tracked, guesses, next, flux_states, horizon_coefs }, out)))
 }
 
+/// Wall-clock time per phase of a run (roadmap 3v-a): reported in the log at the end and stored in the output as
+/// the attribute `timing`, so that where the time goes is known before anything is optimised. On the GPU the
+/// steps are asynchronous: their time is counted where the processor waits for them (a download or the next
+/// launch), mostly under "evolution" and "download". (The fluid runner is not timed yet.)
+#[derive(Default)]
+struct PhaseTimes(Vec<(String, f64)>);
+
+impl PhaseTimes {
+    /// Add the time since `since` to `phase`.
+    fn add(&mut self, phase: &str, since: std::time::Instant) {
+        let dt = since.elapsed().as_secs_f64();
+        match self.0.iter_mut().find(|(p, _)| p == phase) {
+            Some(e) => e.1 += dt,
+            None => self.0.push((phase.to_string(), dt)),
+        }
+    }
+
+    /// One entry per phase, largest first, with its share of `total` seconds.
+    fn report(&self, total: f64) -> String {
+        let mut v = self.0.clone();
+        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let counted: f64 = v.iter().map(|e| e.1).sum();
+        v.push(("other".into(), (total - counted).max(0.0)));
+        v.iter().map(|(p, t)| format!("{p}: {t:.1} s ({:.1}%)", 100.0 * t / total.max(1e-9))).collect::<Vec<_>>().join("; ")
+    }
+}
+
 /// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> Result<(), String> {
     run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)
@@ -550,6 +577,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     let start = std::time::Instant::now();
     let mut last_write = std::time::Instant::now();
     let mut last_ck = std::time::Instant::now();
+    let mut times = PhaseTimes::default();
     for s in first..=steps {
         let t = s as f64 * dt;
         // checkpoint at the start of a step (before its observations), so a resume repeats nothing
@@ -559,6 +587,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         if let Some(g) = gpu.as_mut() {
             let obs_due = rf.observe.iter().enumerate().any(|(i, _)| t + 1e-9 >= next[i]);
             fresh = s == first || ck_due || obs_due || s == steps;
+            let t0 = std::time::Instant::now();
             if s > first {
                 if fresh {
                     g.download_into(&mut r)?;
@@ -566,8 +595,10 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     g.download_level(0, &mut r)?;
                 }
             }
+            times.add("download", t0);
         }
         if ck_due {
+            let t0 = std::time::Instant::now();
             let st = RunState {
                 step: s,
                 tracked: tracked.clone(),
@@ -579,23 +610,29 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             save_checkpoint(&ck_path, &identity, &r, &st, &out)?;
             out.write(&path)?;
             last_ck = std::time::Instant::now();
+            times.add("checkpoints", t0);
             if stop_now {
                 log(&format!("== {name}: stopped at step {s} with a checkpoint"));
                 return Ok(());
             }
         }
         // Ψ₄ is accumulated every step for the energy integral
+        let t0 = std::time::Instant::now();
         for f in fluxes.iter_mut().flatten() {
             let c = &r.levels[0][0].grid;
             let psi4 = crate::psi4::sample_psi4(&c.weyl_fields(), c.n(), c.h(), &f.0);
             let (de, _) = f.1.add(&psi4, dt);
             f.2 += de * dt;
         }
+        if fluxes.iter().any(|f| f.is_some()) {
+            times.add("psi4 flux", t0);
+        }
         for (i, o) in rf.observe.iter().enumerate() {
             if t + 1e-9 < next[i] {
                 continue;
             }
             next[i] += o.every;
+            let t0 = std::time::Instant::now();
             let row: Vec<f64> = match o.kind.as_str() {
                 "constraints" => {
                     let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
@@ -688,6 +725,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 _ => unreachable!(),
             };
             out.push(&names[i], &row);
+            times.add(&format!("observer {}", o.kind), t0);
         }
         if s % 10 == 0 {
             log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
@@ -699,10 +737,13 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             return Err(format!("non-finite state at t = {t}"));
         }
         if last_write.elapsed().as_secs() > 300 {
+            let t0 = std::time::Instant::now();
             out.write(&path)?;
             last_write = std::time::Instant::now();
+            times.add("output", t0);
         }
         if s < steps {
+            let t0 = std::time::Instant::now();
             match gpu.as_mut() {
                 Some(g) => {
                     g.step(dt, &rf.gauge.params, rf.evolution.dissipation)?;
@@ -712,6 +753,8 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 }
                 None => r.step(dt, &rf.gauge.params, rf.evolution.dissipation),
             }
+            times.add("evolution", t0);
+            let t0 = std::time::Instant::now();
             for p in tracked.iter_mut() {
                 *p = r.track(*p, dt);
             }
@@ -751,8 +794,12 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     }
                 }
             }
+            times.add("tracking and moving boxes", t0);
         }
     }
+    let timing = times.report(start.elapsed().as_secs_f64());
+    log(&format!("{name}: time per phase: {timing}"));
+    out.set_attr("timing", &timing);
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
     out.write(&path)?;
     // the results are on disk: the checkpoint is no longer needed
