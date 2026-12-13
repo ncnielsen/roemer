@@ -947,6 +947,29 @@ impl Z4cGrid {
         (g, k, dg)
     }
 
+    /// Second derivatives ∂_a∂_b γ_ij of the physical metric γ = γ̃/χ (4th-order differences of γ̃ and χ,
+    /// combined by the product rule) at an interior grid point of a cubic grid, indexed [a][b][ij]; for the
+    /// 3-Ricci tensor on horizons ([`crate::horizon::horizon_akv`]).
+    pub fn adm_second_derivatives(&self, ix: usize, iy: usize, iz: usize) -> [[[f64; 6]; 3]; 3] {
+        let chi = self.get(ix, iy, iz, Z_CHI);
+        let dchi: [f64; 3] = std::array::from_fn(|a| self.d1(ix, iy, iz, a, Z_CHI));
+        let mut out = [[[0.0; 6]; 3]; 3];
+        for a in 0..3 {
+            for b in a..3 {
+                let ddchi = self.d2(ix, iy, iz, a, b, Z_CHI);
+                for c in 0..6 {
+                    let gt = self.get(ix, iy, iz, Z_GT + c);
+                    let (da, db) = (self.d1(ix, iy, iz, a, Z_GT + c), self.d1(ix, iy, iz, b, Z_GT + c));
+                    let v = self.d2(ix, iy, iz, a, b, Z_GT + c) / chi - (da * dchi[b] + db * dchi[a]) / (chi * chi) - gt * ddchi / (chi * chi)
+                        + 2.0 * gt * dchi[a] * dchi[b] / (chi * chi * chi);
+                    out[a][b][c] = v;
+                    out[b][a][c] = v;
+                }
+            }
+        }
+        out
+    }
+
     fn adm_point(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], [f64; 6], f64, f64) {
         let u = &self.data[self.base(ix, iy, iz)..self.base(ix, iy, iz) + F];
         let chi = u[Z_CHI];

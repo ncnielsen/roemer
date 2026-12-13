@@ -208,6 +208,14 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       → 0.2000025 (49 → 97 points). Spinning black hole on the GPU (benchmarks/runs/black_holes/spinning_bh.toml,
       223 s): J_z = 0.2000 ± 0.0002 to t = 30 while the coordinate radius grows 0.50 → 1.25; χ = 0.194. Left: an
       approximate Killing vector (for distorted horizons), multipoles, the balance against the radiation (with 2g).*
+      *AKV and multipoles done 13 Dec: `horizon::horizon_akv` (Cook–Whiting eigenproblem in real Y_lm, l = 1..l_max; the
+      surface's 2D curvature by the Gauss equation from interpolated γ, ∂γ, 3-Ricci and the analytic embedding, no
+      differences of interpolated data; nearly degenerate l = 1 modes combined along J), mass and spin multipoles of
+      Ashtekar et al. 2004; observer columns J_akv, lambda_akv, M_2..M_4, J_2..J_4. Schwarzschild: λ ≤ 7e-5, ∮R dA =
+      8π to 2e-5, M_4 1.8e-2 → 1.1e-3 (4th order). Bowen–York S = 0.2: J_akv = 0.2000025 (= coordinate J_z).
+      Kerr–Schild a = 0.6 on the grid: J = 0.6000004, M_2 −0.3151008 (exact horizon value −0.3150998; the field
+      multipole −Ma² = −0.36 is a different quantity), J_3 −0.132313 (−0.132306), orders 2.2–4.1; in sheared coordinates
+      the coordinate J tips (J_x = −0.09) while J_akv = 0.600004. Left: the balance against the radiation (with 2g).*
 - [ ] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
       independent of the evolution grid).
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
@@ -557,6 +565,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 14:05: 2k AKV and multipoles: horizon_akv (Gauss-equation curvature), observer columns; Kerr–Schild J = Ma to 4e-7, exact horizon M_2/J_3; sheared coordinates keep J_akv while the coordinate J tips.
 - 13 Dec 2026, 13:28: 2g: R1 checked against Brügmann et al. 2008 (m 0.483, p 0.133); the first binary had other momenta (renamed binary_p13808); the resolution series restarted with the true R1.
 - 13 Dec 2026, 13:09: 6x-g step 1: study plugins (StudyPlugin, nr-run as a library, the pump as the first plugin, feature-build test).
 - 13 Dec 2026, 12:27: 6x-f: format 1 frozen; policy for future run-file formats (upgrade steps, repository converted first, results never rewritten); test that every repository run file parses.

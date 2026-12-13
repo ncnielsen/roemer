@@ -7,6 +7,13 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Horizon spin with an approximate Killing vector and horizon multipoles (`horizon::horizon_akv`): the AKV
+  minimises the Killing norm over divergence-free fields φ = ε·Dζ (Cook & Whiting 2007), the surface's 2D
+  curvature by the Gauss equation from the interpolated 3-metric, 3-Ricci and the analytic surface; the mass and
+  spin multipoles of Ashtekar et al. (2004). The `horizon` observer gains the columns J_akv, lambda_akv, M_2, M_3,
+  M_4, J_2, J_3, J_4 after the existing ones. Tests: Schwarzschild (λ → 0 for the three rotations), Bowen–York
+  (J = S), Kerr–Schild data (J = Ma, the exact Kerr horizon multipoles at 4th order), and Kerr in sheared
+  coordinates, where the coordinate J tips over and the AKV's J stays Ma to 1e-5.
 - Study plugins (`numerical_relativity::plugin::StudyPlugin`): a study's crate adds its own run files, runner and
   conversion to `nr-run`. `nr-run` is also a library (`nr_run::main_with(args, plugins)`), so a program with one's
   own study is a few lines; `nr-run plugins` lists those built in. The spacetime-pumping study is the first plugin
