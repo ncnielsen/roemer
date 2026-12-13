@@ -97,7 +97,7 @@ impl Refined {
 
     /// Fill level `l`'s boundary band from its parent at time fraction `s` ∈ [0, 1] of the
     /// parent step: parent state = quadratic (or linear) interpolation of `older`, `old`, `new`.
-    fn fill_band(child: &mut Z4cGrid, parent_n: usize, parent_h: f64, offset: [f64; 3], old: &[f64], new: &[f64], older: Option<&[f64]>, s: f64) {
+    pub(crate) fn fill_band(child: &mut Z4cGrid, parent_n: usize, parent_h: f64, offset: [f64; 3], old: &[f64], new: &[f64], older: Option<&[f64]>, s: f64) {
         let (n, h, st) = (child.n(), child.h(), child.raw().len() / (child.n() * child.n() * child.n()));
         let band = 3usize;
         // weights at s for nodes −1, 0, 1 (in units of the parent step): quadratic or linear
@@ -130,7 +130,7 @@ impl Refined {
     }
 
     /// Copy the child's values to the coincident parent points inside the child's interior.
-    fn restrict(parent: &mut Z4cGrid, child: &Z4cGrid, offset: [f64; 3]) {
+    pub(crate) fn restrict(parent: &mut Z4cGrid, child: &Z4cGrid, offset: [f64; 3]) {
         let (nc, np) = (child.n(), parent.n());
         let st = child.raw().len() / (nc * nc * nc);
         // parent index of child index 0 (child index even), per axis

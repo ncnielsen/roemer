@@ -179,6 +179,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       by 0.5 mid-run agrees with a uniform fine grid, 6.9e-4 → 1.1e-5 (order 5.9).*
 - [ ] 2i. Several independently moving box chains (one per black hole, merged into one when they overlap), on the
       processor and the GPU: the refinement a binary needs.
+      *Core done 13 Dec: `refinement_tree::RefinedTree`, a tree of boxes (several per level, each with one parent),
+      Berger–Oliger RK4 as `Refined` (a one-box-per-level tree equals it bit for bit, test), `puncture_layout`
+      (trunk + one chain per puncture), `follow` (each box toward the punctures it contains), merging of
+      overlapping boxes into a covering cube (values kept where covered, children re-parented). Next: runner and
+      run-file keys, checkpoints, the GPU version, a convergence test against a uniform grid.*
 - [ ] 2j. Waveforms: all Ψ₄ (l, m) modes, extraction at several radii and extrapolation to infinity, the strain h from
       Ψ₄ (fixed-frequency integration); comparison with a catalogue waveform.
 - [ ] 2k. Horizon diagnostics: spin (quasi-local angular momentum with an approximate Killing vector), the horizon's
@@ -504,6 +509,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 07:06: 2i core: RefinedTree (several boxes per level, following, merging); equals Refined bit for bit for one box per level.
 - 13 Dec 2026, 07:00: 7l done: the pumping study is an optional nr-run feature; first-run chapter rewritten (TOV star).
 - 13 Dec 2026, 06:46: 7l added (user): the pumping study as an optional feature of nr-run; placed in 0.6.
 - 13 Dec 2026, 06:11: 7k added (user): tags on studies, filterable overview; placed in 0.6 (preliminary).

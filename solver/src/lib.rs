@@ -57,6 +57,7 @@ pub mod psi4;
 pub mod punctures;
 pub mod radiation;
 pub mod refinement;
+pub mod refinement_tree;
 pub mod runfile;
 pub mod runner;
 pub mod simulation;
