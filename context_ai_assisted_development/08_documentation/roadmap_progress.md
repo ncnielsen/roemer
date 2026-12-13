@@ -249,6 +249,9 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       to 0.1–1.5%. Check gauge, dissipation, extraction and the definition of the merger time; the wide-box run to
       t = 300 (box-size independence after the fix, full ringdown). Defaults: t_end ≥ 300 for binaries; box sizes that
       hold the growing horizons, in the guide.
+      *13 Dec, night: binary_r1_wide (chain_points 69 on every chain level) stopped at t = 65: a level-6 box would leave
+      its level-5 parent while following (chain_points is the same on every chain level, so wider fine boxes need the
+      parent chain wider still). Redo with chains_from one level later or a per-level chain size.*
 - [x] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF. *Closed 12 Dec: chapter "Black holes and
       mesh refinement"; run files with `kind = "punctures"` and the observers horizon, track, psi4; website. Boxes that
       follow the punctures in run files belong to 2g/3c.*
