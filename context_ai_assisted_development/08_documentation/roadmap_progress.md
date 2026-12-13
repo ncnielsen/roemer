@@ -466,6 +466,16 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *Done 13 Dec: policy in the guide (run-file reference, "Format versions"), format 1 marked frozen (guide,
       pump crate), test `every_repository_run_file_parses` (every format-2 file under benchmarks/runs and
       studies). Open until format 3: the upgrade-step mechanism itself (nothing to upgrade yet).*
+- [~] 6x-g. Study plugins (user decision 13 Dec 2026, option 1 of three: compiled-in plugins; rejected: loading
+      shared libraries at run time (no stable Rust ABI, unsafe), separate `nr-run-<kind>` programs (whole runs
+      only)). Step 1: the trait `numerical_relativity::plugin::StudyPlugin` (claims/check/run/convert), nr-run as
+      a library (`main_with(args, plugins)`, `builtin_plugins()` from cargo features), the pumping study as the
+      first plugin (`numerical_relativity_pump::plugin::Pump`); tests: the pump crate's tests/plugin.rs (through
+      nr-run's library: claims, every repository run file checks, convert, format 0 and its conversion run to the
+      same bytes) and nr-run's tests/plugin_features.rs (builds nr-run with every plugin feature listed in
+      `[package.metadata.nr-run] plugins`). Step 2 (only with the user's go, after the pumping production; = 6x-d):
+      plugins also provide format-2 kinds (initial data, sources, observers).
+      *Step 1 done 13 Dec: a pump run equals the 0.5.0 program's byte for byte (one thread).*
 - [x] 6x. (closed 12 Dec: superseded by format 2, 6x-b/6x-c) `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
       general run file (grid or refinement levels, initial data: analytic, Brill–Lindquist, Bowen–York,
       matter; gauge; observers: constraints, ADM, Ψ₄ spheres, horizons; checkpoints), with the pump as one
@@ -543,6 +553,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 13:09: 6x-g step 1: study plugins (StudyPlugin, nr-run as a library, the pump as the first plugin, feature-build test).
 - 13 Dec 2026, 12:27: 6x-f: format 1 frozen; policy for future run-file formats (upgrade steps, repository converted first, results never rewritten); test that every repository run file parses.
 - 13 Dec 2026, 11:34: FIRST BINARY: R1 through merger on the GPU (chains of boxes); remnant spin 0.6875 vs 0.6865 reference, mass 1.4% high; E_rad 3.4%.
 - 13 Dec 2026, 09:09: 7k DONE: study tags and a filterable studies overview.

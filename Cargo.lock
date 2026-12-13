@@ -269,6 +269,7 @@ dependencies = [
 name = "numerical-relativity-pump"
 version = "0.5.0"
 dependencies = [
+ "nr-run",
  "numerical-relativity",
  "numerical-relativity-gpu",
  "rayon",

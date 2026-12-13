@@ -92,3 +92,7 @@ results are on disk; then a kill at any moment loses nothing.
 `psi4::sample_psi4` gives Ψ₄ on a sphere; `psi4::Psi4Flux` and `psi4::ffi_flux` give the
 radiated energy and angular momentum. The full API is on
 [docs.rs](https://docs.rs/numerical-relativity).
+
+## Study plugins
+
+A study with its own run files plugs into `nr-run` as a plugin: see [Extending the package](plugins.md).

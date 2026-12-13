@@ -51,6 +51,7 @@ pub mod initial_data;
 pub mod linear;
 pub mod matter;
 pub mod output;
+pub mod plugin;
 pub mod maxwell;
 pub mod poisson;
 pub mod psi4;
