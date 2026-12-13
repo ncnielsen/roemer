@@ -17,6 +17,8 @@
 //!   env = ["RAYON_NUM_THREADS=8"]  # optional
 //!   windows = false         # a Windows worker (PowerShell over SSH); then `affinity` instead of `cpus`:
 //!   affinity = "0xFF000000" # CPU mask; with `nice` set the job runs at Idle priority
+//!   platform = "linux"      # optional: default "windows" for a Windows worker, else "linux"; workers
+//!                           # on one platform must give identical results bit for bit
 //!   ```
 //! - `jobs/<name>/job.toml`, its `inputs/`, its `state.toml`, and after collection `result/`.
 //!
@@ -30,6 +32,9 @@
 //! inputs = []             # files copied into the job folder ($JOB) on the worker
 //! priority = 0            # higher first (default 0); ties in the order added
 //! after = ["other-job"]   # start only when these jobs are done
+//! verify = true           # optional: run it a second time on another worker and compare (below)
+//! verify_minutes = 30     # optional: the second run only for 30 minutes (a segment)
+//! verify_tolerance = 1e-9 # optional: round-off allowed between platforms (relative to a column's largest value)
 //! ```
 //! The command runs in the code tree (or in `$JOB` without code); `$JOB` is the job folder on the
 //! worker, and everything in it comes back. Builds share one `CARGO_TARGET_DIR` per worker. On a
@@ -41,7 +46,20 @@
 //! Commands: `add JOB.toml`, `status`, `dispatch`, `collect`, `run [SECONDS]` (dispatch + collect
 //! in a loop until no job is queued or running), `cancel NAME` (a queued job; a running one is
 //! stopped on its worker), `retry NAME` (a failed or cancelled job back into the queue), `migrate NAME`
-//! (a running job to another worker, resuming from its checkpoints).
+//! (a running job to another worker, resuming from its checkpoints), `verify NAME [MINUTES]
+//! [--from-checkpoint]` (a duplicate of a job on another worker), `compare NAME` (compare a job with its
+//! duplicate again), `compare DIR DIR` (two result folders).
+//!
+//! **Verification by duplicates** (roadmap 3y-5, module `verify`): a job with `verify = true` (or `nr-farm verify
+//! NAME`) gets a twin `NAME.verify` that runs the same command on a different worker. When both have finished,
+//! their outputs are compared value by value: HDF5 series and CSV files, not the checkpoints. The verdict
+//! (identical, round-off, differs, inconclusive) is in `status`, in `jobs/NAME/verify.txt` (with the first
+//! differing row and the largest difference per series) and in `verify-summary.txt`. A twin with a time limit
+//! is a segment: it is stopped after MINUTES and the rows both runs have are compared. `--from-checkpoint` starts
+//! the twin from a copy of the running job's folder (its latest checkpoint), so a long run is checked piecewise:
+//! the rows that came with the copy are skipped.
+
+mod verify;
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -63,6 +81,14 @@ struct Worker {
     #[serde(default)]
     windows: bool,
     affinity: Option<String>,
+    /// Workers on one platform give identical results; between platforms the maths library can differ.
+    platform: Option<String>,
+}
+
+impl Worker {
+    fn platform(&self) -> String {
+        self.platform.clone().unwrap_or_else(|| if self.windows { "windows" } else { "linux" }.into())
+    }
 }
 
 fn one() -> usize {
@@ -90,6 +116,21 @@ struct Job {
     priority: i64,
     #[serde(default)]
     after: Vec<String>,
+    /// Run a duplicate on another worker and compare the results (roadmap 3y-5).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    verify: bool,
+    /// The duplicate only for this long (a segment).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    verify_minutes: Option<f64>,
+    /// Between platforms: differences up to this, relative to a column's largest magnitude, are round-off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    verify_tolerance: Option<f64>,
+    /// Set on a duplicate: the job it checks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    twin_of: Option<String>,
+    /// Set on a duplicate segment: its command is stopped after this many minutes (exit "segment").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stop_after_minutes: Option<f64>,
 }
 
 fn head() -> String {
@@ -232,14 +273,28 @@ fn send_tar(w: &Worker, tar: &[u8], dest: &str) -> Result<(), String> {
 
 /// Fetch the worker's folder `src` (relative to its home) as a tar stream and unpack it in `dest`.
 fn fetch_dir(w: &Worker, src: &str, dest: &Path) -> Result<(), String> {
+    fetch(w, src, dest, false)
+}
+
+/// Fetch the folder of a job that is still running (for a duplicate that starts from its checkpoint): without
+/// its logs, unfinished files and exit marks; a file that changes while it is read is no error (checkpoints and
+/// outputs are replaced by renaming, so their copies are whole).
+fn fetch_snapshot(w: &Worker, src: &str, dest: &Path) -> Result<(), String> {
+    fetch(w, src, dest, true)
+}
+
+fn fetch(w: &Worker, src: &str, dest: &Path, snapshot: bool) -> Result<(), String> {
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
+    let skip = if snapshot { "--exclude=*.log --exclude=*.err --exclude=*.tmp --exclude=exit --exclude=segment-end " } else { "" };
     let tar = match &w.ssh {
-        Some(alias) if w.windows => Command::new("ssh").args(["-o", "BatchMode=yes", alias, &format!("tar -c -C \"{}\" .", win_path(src))]).output(),
-        Some(alias) => Command::new("ssh").args(["-o", "BatchMode=yes", alias, &format!("tar -c -C {src} .")]).output(),
-        None => Command::new("bash").args(["-c", &format!("cd ~ && tar -c -C {src} .")]).output(),
+        Some(alias) if w.windows => Command::new("ssh").args(["-o", "BatchMode=yes", alias, &format!("tar -c {skip}-C \"{}\" .", win_path(src))]).output(),
+        Some(alias) => Command::new("ssh").args(["-o", "BatchMode=yes", alias, &format!("tar -c {skip}-C {src} .")]).output(),
+        None => Command::new("bash").args(["-c", &format!("cd ~ && tar -c {skip}-C {src} .")]).output(),
     }
     .map_err(|e| e.to_string())?;
-    if !tar.status.success() {
+    // GNU tar exits 1 when a file changed while it was read
+    let changed = snapshot && !w.windows && tar.status.code() == Some(1);
+    if !tar.status.success() && !changed {
         return Err(format!("{}: {}", w.name, String::from_utf8_lossy(&tar.stderr).trim()));
     }
     let mut un = Command::new("tar").args(["-x", "-C"]).arg(dest).stdin(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
@@ -293,6 +348,54 @@ fn add(dir: &Path, spec: &Path) -> Result<(), String> {
     let seq = jobs(dir).iter().map(|(_, _, s)| s.seq).max().map_or(0, |m| m + 1);
     write_toml(&jd.join("state.toml"), &State { status: "queued".into(), seq, ..Default::default() })?;
     println!("queued {} (commit {}, requires {})", job.name, &job.commit[..job.commit.len().min(10)], job.requires);
+    if job.verify {
+        add_twin(dir, &job, job.verify_minutes, None)?;
+    }
+    Ok(())
+}
+
+/// The name of a job's duplicate.
+fn twin_name(name: &str) -> String {
+    format!("{name}.verify")
+}
+
+/// Queue the duplicate of `job` (roadmap 3y-5): the same code, command and inputs, on another worker; with
+/// `minutes`, stopped after that long (a segment). With `seed` (the running job's worker), it starts from a copy
+/// of the job's folder, i.e. from its latest checkpoint, and the rows of that copy are skipped in the comparison.
+fn add_twin(dir: &Path, job: &Job, minutes: Option<f64>, seed: Option<&Worker>) -> Result<(), String> {
+    let name = twin_name(&job.name);
+    let td = dir.join("jobs").join(&name);
+    if td.exists() {
+        return Err(format!("{} already has a duplicate ({name}); `nr-farm retry {name}` runs it again", job.name));
+    }
+    let twin = Job { name: name.clone(), verify: false, verify_minutes: None, twin_of: Some(job.name.clone()), stop_after_minutes: minutes, ..job.clone() };
+    std::fs::create_dir_all(td.join("inputs")).map_err(|e| e.to_string())?;
+    let inputs = dir.join("jobs").join(&job.name).join("inputs");
+    for e in std::fs::read_dir(&inputs).map_err(|e| format!("{}: {e}", inputs.display()))?.flatten() {
+        std::fs::copy(e.path(), td.join("inputs").join(e.file_name())).map_err(|e| e.to_string())?;
+    }
+    if let Some(w) = seed {
+        let moved = td.join("moved");
+        fetch_snapshot(w, &format!("{}/jobs/{}", w.dir, job.name), &moved)?;
+        // the rows each series already has in the copy: computed by the job, not by its duplicate
+        let mut seeded = std::collections::BTreeMap::new();
+        for (rel, p) in verify::output_files(&moved) {
+            for (series, t) in verify::read_tables(&p)? {
+                seeded.insert(format!("{rel} {series}").trim_end().to_string(), t.rows.len());
+            }
+        }
+        write_toml(&td.join("seeded.toml"), &seeded)?;
+    }
+    write_toml(&td.join("job.toml"), &twin)?;
+    let seq = jobs(dir).iter().map(|(_, _, s)| s.seq).max().map_or(0, |m| m + 1);
+    write_toml(&td.join("state.toml"), &State { status: "queued".into(), seq, ..Default::default() })?;
+    let how = match (minutes, seed) {
+        (Some(m), Some(_)) => format!(", {m} minutes from the latest checkpoint"),
+        (Some(m), None) => format!(", the first {m} minutes"),
+        (None, Some(_)) => ", from the latest checkpoint to the end".into(),
+        (None, None) => String::new(),
+    };
+    println!("queued {name} (a duplicate of {} on another worker{how})", job.name);
     Ok(())
 }
 
@@ -349,13 +452,23 @@ fn start(w: &Worker, jd: &Path, job: &Job) -> Result<(), String> {
     let workdir = if job.commit == "none" { "\"$JOB\"".to_string() } else { format!("\"$HOME/{}/src/{}\"", w.dir, job.commit) };
     let env: String = w.env.iter().map(|e| format!("export {e}\n")).collect();
     let build = if job.build.is_empty() || job.commit == "none" { "true".to_string() } else { job.build.clone() };
+    let command = match job.stop_after_minutes {
+        None => format!("{prefix}bash \"$JOB/cmd.sh\" > \"$JOB/run.log\" 2>&1\necho $? > \"$JOB/exit\"\n"),
+        // a segment: after the time limit the command and everything it started are stopped (inside this process
+        // group, so cancel and migrate still reach them) and the exit is "segment"
+        Some(m) => format!(
+            "{prefix}bash \"$JOB/cmd.sh\" > \"$JOB/run.log\" 2>&1 &\nc=$!\ntree() {{ for k in $(pgrep -P $1); do tree $k; done; echo $1; }}\n( sleep {secs}; touch \"$JOB/segment-end\"; kill -TERM $(tree $c) 2> /dev/null ) &\ntimer=$!\nwait $c\nrc=$?\nkill $timer 2> /dev/null\nif [ -f \"$JOB/segment-end\" ]; then echo segment; else echo $rc; fi > \"$JOB/exit\"\n",
+            secs = (m * 60.0).round().max(1.0) as u64
+        ),
+    };
     // the job's own scripts, written on the worker: run.sh (build, then the command under the
     // worker's etiquette) and cmd.sh (the command as given), so nothing needs nested quoting
     let script = format!(
-        "set -e\ncd ~\nmkdir -p {jdir}/out\ncat > {jdir}/cmd.sh <<'NR_FARM_CMD'\n{cmd}\nNR_FARM_CMD\ncat > {jdir}/run.sh <<NR_FARM_RUN\n#!/bin/bash\nexport JOB=\"\\$HOME/{jdir}\"\nexport CARGO_TARGET_DIR=\"\\$HOME/{wdir}/target\"\n{env}cd {workdir}\n( {build} ) > \"\\$JOB/build.log\" 2>&1 || {{ echo build-failed > \"\\$JOB/exit\"; exit 0; }}\n{prefix}bash \"\\$JOB/cmd.sh\" > \"\\$JOB/run.log\" 2>&1\necho \\$? > \"\\$JOB/exit\"\nNR_FARM_RUN\nrm -f {jdir}/exit\nnohup setsid bash {jdir}/run.sh > /dev/null 2>&1 < /dev/null &\necho started\n",
+        "set -e\ncd ~\nmkdir -p {jdir}/out\ncat > {jdir}/cmd.sh <<'NR_FARM_CMD'\n{cmd}\nNR_FARM_CMD\ncat > {jdir}/run.sh <<NR_FARM_RUN\n#!/bin/bash\nexport JOB=\"\\$HOME/{jdir}\"\nexport CARGO_TARGET_DIR=\"\\$HOME/{wdir}/target\"\n{env}cd {workdir}\n( {build} ) > \"\\$JOB/build.log\" 2>&1 || {{ echo build-failed > \"\\$JOB/exit\"; exit 0; }}\n{command}NR_FARM_RUN\nrm -f {jdir}/exit {jdir}/segment-end\nnohup setsid bash {jdir}/run.sh > /dev/null 2>&1 < /dev/null &\necho started\n",
         cmd = job.command,
         wdir = w.dir,
         workdir = workdir.replace('$', "\\$"),
+        command = command.replace('$', "\\$"),
     );
     on(w, &script, None)?;
     Ok(())
@@ -376,7 +489,7 @@ fn start_windows(w: &Worker, job: &Job, jdir: &str) -> Result<(), String> {
     let idle = w.nice.is_some();
     let mask = w.affinity.clone().unwrap_or_default();
     let polite = format!(
-        "function Run-Polite($file, $log) {{\n  $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',$file -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')\n  $null = $p.Handle  # without this the exit code is lost\n  {prio}\n  {aff}\n  $p.WaitForExit()\n  return $p.ExitCode\n}}\n",
+        "function Run-Polite($file, $log, $limit = 0) {{\n  $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',$file -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')\n  $null = $p.Handle  # without this the exit code is lost\n  {prio}\n  {aff}\n  if ($limit -gt 0 -and -not $p.WaitForExit($limit)) {{ taskkill /F /T /PID $p.Id | Out-Null; $p.WaitForExit(); return 'segment' }}\n  $p.WaitForExit()\n  return $p.ExitCode\n}}\n",
         prio = if idle { "try { $p.PriorityClass = 'Idle' } catch {}" } else { "" },
         aff = if mask.is_empty() { String::new() } else { format!("try {{ $p.ProcessorAffinity = [IntPtr][int64]{mask} }} catch {{}}") },
     );
@@ -402,7 +515,7 @@ Add-Type -Namespace NrFarm -Name Power -MemberDefinition '[DllImport("kernel32.d
 [NrFarm.Power]::SetThreadExecutionState([uint32]"0x80000001") | Out-Null
 {polite}$b = Run-Polite (Join-Path $env:JOB 'build.ps1') (Join-Path $env:JOB 'build.log')
 if ($b -ne 0) {{ 'build-failed' | Set-Content (Join-Path $env:JOB 'exit'); exit }}
-$r = Run-Polite (Join-Path $env:JOB 'cmd.ps1') (Join-Path $env:JOB 'run.log')
+$r = Run-Polite (Join-Path $env:JOB 'cmd.ps1') (Join-Path $env:JOB 'run.log') {limit}
 "$r" | Set-Content (Join-Path $env:JOB 'exit')
 '@
 $cl = 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $j 'run.ps1') + '"'
@@ -412,13 +525,32 @@ if ($res.ReturnValue -ne 0) {{ throw "WMI start failed: $($res.ReturnValue)" }}
 "#,
         cmd = job.command,
         wdir = w.dir,
+        // a segment: the time limit in milliseconds
+        limit = job.stop_after_minutes.map_or(0, |m| (m * 60_000.0).round().max(1.0) as u64),
     );
     on(w, &script, None)?;
     Ok(())
 }
 
+/// The job a job is compared with (roadmap 3y-5): the original of a duplicate, or the duplicate of a job.
+fn partner(all: &[(PathBuf, Job, State)], job: &Job) -> Option<String> {
+    job.twin_of.clone().or_else(|| {
+        let t = twin_name(&job.name);
+        all.iter().any(|(_, j, _)| j.name == t).then_some(t)
+    })
+}
+
+/// Whether worker `w` can take `job` at all: the kind, not the worker the job left (migration), not the worker of
+/// the job it is compared with.
+fn fits(w: &Worker, job: &Job, st: &State, partner_worker: Option<&String>) -> bool {
+    w.kinds.contains(&job.requires) && Some(&w.name) != st.avoid.as_ref() && Some(&w.name) != partner_worker
+}
+
 fn dispatch(dir: &Path, workers: &[Worker]) -> Result<usize, String> {
     let all = jobs(dir);
+    // where each job runs or ran, so that a job and its duplicate never share a worker
+    let mut placed: std::collections::HashMap<String, String> = all.iter().filter_map(|(_, j, s)| s.worker.clone().map(|w| (j.name.clone(), w))).collect();
+    let partners: std::collections::HashMap<String, String> = all.iter().filter_map(|(_, j, _)| partner(&all, j).map(|p| (j.name.clone(), p))).collect();
     let mut busy: std::collections::HashMap<String, usize> = Default::default();
     for (_, _, s) in &all {
         if s.status == "running" {
@@ -434,7 +566,8 @@ fn dispatch(dir: &Path, workers: &[Worker]) -> Result<usize, String> {
         if !job.after.iter().all(|a| done.contains(a)) {
             continue;
         }
-        let Some(w) = workers.iter().find(|w| w.kinds.contains(&job.requires) && busy.get(&w.name).copied().unwrap_or(0) < w.slots && Some(&w.name) != st.avoid.as_ref()) else {
+        let partner_worker = partners.get(&job.name).and_then(|p| placed.get(p)).cloned();
+        let Some(w) = workers.iter().find(|w| fits(w, &job, &st, partner_worker.as_ref()) && busy.get(&w.name).copied().unwrap_or(0) < w.slots) else {
             continue;
         };
         match start(w, &jd, &job) {
@@ -445,6 +578,7 @@ fn dispatch(dir: &Path, workers: &[Worker]) -> Result<usize, String> {
                 write_toml(&jd.join("state.toml"), &st)?;
                 let _ = std::fs::remove_dir_all(jd.join("moved"));
                 *busy.entry(w.name.clone()).or_default() += 1;
+                placed.insert(job.name.clone(), w.name.clone());
                 started += 1;
                 println!("{} → {}", job.name, w.name);
             }
@@ -475,14 +609,108 @@ fn collect(dir: &Path, workers: &[Worker]) -> Result<usize, String> {
             continue;
         }
         fetch_dir(w, &jdir, &jd.join("result"))?;
-        st.status = if exit == "0" { "done" } else { "failed" }.into();
+        // a duplicate segment stopped at its time limit has done what it should
+        st.status = if exit == "0" || exit == "segment" { "done" } else { "failed" }.into();
         st.exit = Some(exit);
         st.finished = Some(now());
         write_toml(&jd.join("state.toml"), &st)?;
         println!("{}: {} on {} (exit {})", job.name, st.status, w.name, st.exit.as_deref().unwrap_or(""));
         n += 1;
     }
+    compare_ready(dir, workers);
     Ok(n)
+}
+
+/// Compare every job whose duplicate and itself have finished and that has no report yet.
+fn compare_ready(dir: &Path, workers: &[Worker]) {
+    let all = jobs(dir);
+    let finished = |name: &str| all.iter().any(|(_, j, s)| j.name == name && (s.status == "done" || s.status == "failed"));
+    for (_, j, _) in &all {
+        let Some(orig) = &j.twin_of else { continue };
+        if finished(&j.name) && finished(orig) && !dir.join("jobs").join(orig).join("verify.txt").exists()
+            && let Err(e) = compare_pair(dir, workers, orig)
+        {
+            eprintln!("{orig}: comparison with {}: {e}", j.name);
+        }
+    }
+}
+
+/// Compare a job with its duplicate (roadmap 3y-5): `jobs/NAME/verify.txt` (the verdict, then one line per
+/// series) and the farm's `verify-summary.txt` (one line per verified job).
+fn compare_pair(dir: &Path, workers: &[Worker], name: &str) -> Result<verify::Verdict, String> {
+    use verify::Verdict;
+    let (jd, job, st) = find_job(dir, name)?;
+    let (td, _, ts) = find_job(dir, &twin_name(name)).map_err(|_| format!("{name} has no duplicate (nr-farm verify {name})"))?;
+    for (n, s) in [(name.to_string(), &st), (twin_name(name), &ts)] {
+        if s.status != "done" && s.status != "failed" {
+            return Err(format!("{n} is {}", s.status));
+        }
+    }
+    let worker = |s: &State| s.worker.clone().unwrap_or_default();
+    let platform = |s: &State| workers.iter().find(|w| Some(&w.name) == s.worker.as_ref()).map_or("unknown".to_string(), Worker::platform);
+    let (pa, pb) = (platform(&st), platform(&ts));
+    let segment = ts.exit.as_deref() == Some("segment");
+    let tol = job.verify_tolerance.unwrap_or(verify::DEFAULT_TOLERANCE);
+    let opts = verify::Options { segment, same_platform: pa == pb, tolerance: tol, seeded: read_toml(&td.join("seeded.toml")).unwrap_or_default() };
+    let mut report = verify::compare_dirs(&jd.join("result"), &td.join("result"), &opts);
+    if !segment && st.exit != ts.exit {
+        report.problems.push(format!("exit {} vs {}", st.exit.as_deref().unwrap_or("?"), ts.exit.as_deref().unwrap_or("?")));
+    }
+    let verdict = report.verdict(&opts);
+    let why = match verdict {
+        Verdict::Identical if opts.same_platform => "bit for bit, as on one platform they must be".to_string(),
+        Verdict::Identical => "bit for bit, even between platforms".to_string(),
+        Verdict::RoundOff => format!("the platforms differ ({pa}, {pb}) and every difference is within {tol:e} of its column's largest value: round-off from the maths library, not an error of the run"),
+        Verdict::Differs if opts.same_platform => "on one platform the results must be identical bit for bit".to_string(),
+        Verdict::Differs => format!("beyond the round-off allowed between platforms ({tol:e} of a column's largest value), or in structure"),
+        Verdict::Inconclusive => "nothing compared (no output rows yet: a segment stopped before its first output?)".to_string(),
+    };
+    let kind = match (segment, opts.seeded.is_empty()) {
+        (true, true) => ", a segment from the start",
+        (true, false) => ", a segment from the job's checkpoint",
+        (false, false) => ", from the job's checkpoint to the end",
+        (false, true) => "",
+    };
+    let mut text = format!(
+        "verdict: {} ({why})\njob:       {name} on {} ({pa}), exit {}\nduplicate: {} on {} ({pb}), exit {}{kind}\n",
+        verdict.word(),
+        worker(&st),
+        st.exit.as_deref().unwrap_or("?"),
+        twin_name(name),
+        worker(&ts),
+        ts.exit.as_deref().unwrap_or("?"),
+    );
+    for l in report.lines() {
+        text += &format!("{l}\n");
+    }
+    std::fs::write(jd.join("verify.txt"), &text).map_err(|e| e.to_string())?;
+    // the farm's summary: the first line of every report
+    let mut summary = String::new();
+    for (d, j, _) in jobs(dir) {
+        if let Ok(t) = std::fs::read_to_string(d.join("verify.txt")) {
+            summary += &format!("{}: {}\n", j.name, t.lines().next().unwrap_or(""));
+        }
+    }
+    std::fs::write(dir.join("verify-summary.txt"), summary).map_err(|e| e.to_string())?;
+    println!("{name}: {} ({} vs {}); report in {}", verdict.word(), worker(&st), worker(&ts), jd.join("verify.txt").display());
+    Ok(verdict)
+}
+
+/// `nr-farm verify NAME [MINUTES] [--from-checkpoint]`: a duplicate for a job that has none.
+fn verify_job(dir: &Path, workers: &[Worker], name: &str, minutes: Option<f64>, from_checkpoint: bool) -> Result<(), String> {
+    let (_, job, st) = find_job(dir, name)?;
+    if job.twin_of.is_some() {
+        return Err(format!("{name} is itself a duplicate"));
+    }
+    let seed = if from_checkpoint {
+        if st.status != "running" {
+            return Err(format!("{name} is {}: --from-checkpoint needs a running job", st.status));
+        }
+        Some(workers.iter().find(|w| Some(&w.name) == st.worker.as_ref()).ok_or("unknown worker")?)
+    } else {
+        None
+    };
+    add_twin(dir, &job, minutes, seed)
 }
 
 fn find_job(dir: &Path, name: &str) -> Result<(PathBuf, Job, State), String> {
@@ -540,14 +768,18 @@ fn migrate(dir: &Path, workers: &[Worker], name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Put a failed or cancelled job back into the queue.
+/// Put a failed or cancelled job back into the queue (a duplicate also when it is done: to check again).
 fn retry(dir: &Path, name: &str) -> Result<(), String> {
-    let (jd, _, mut st) = find_job(dir, name)?;
-    if st.status != "failed" && st.status != "cancelled" {
+    let (jd, job, mut st) = find_job(dir, name)?;
+    if st.status != "failed" && st.status != "cancelled" && !(st.status == "done" && job.twin_of.is_some()) {
         return Err(format!("{name} is {}", st.status));
     }
     st = State { status: "queued".into(), seq: st.seq, ..Default::default() };
     let _ = std::fs::remove_dir_all(jd.join("result"));
+    // a comparison with this job is out of date
+    let _ = std::fs::remove_file(dir.join("jobs").join(job.twin_of.as_deref().unwrap_or(name)).join("verify.txt"));
+    // a duplicate that started from a checkpoint now runs from the start
+    let _ = std::fs::remove_file(jd.join("seeded.toml"));
     write_toml(&jd.join("state.toml"), &st)?;
     println!("{name} queued again");
     Ok(())
@@ -558,8 +790,15 @@ fn status(dir: &Path) {
     if all.is_empty() {
         println!("no jobs in {}", dir.display());
     }
-    for (_, j, s) in all {
-        println!("{:<28} {:<9} {:<5} {:<12} {} {}", j.name, s.status, j.requires, s.worker.unwrap_or_default(), s.started.unwrap_or_default(), s.exit.map(|e| format!("exit {e}")).unwrap_or_default());
+    let twins: std::collections::HashSet<String> = all.iter().filter_map(|(_, j, _)| j.twin_of.clone()).collect();
+    for (d, j, s) in all {
+        // the verdict of a comparison with its duplicate (roadmap 3y-5)
+        let verdict = match std::fs::read_to_string(d.join("verify.txt")) {
+            Ok(t) => format!("  verify: {}", t.lines().next().unwrap_or("").trim_start_matches("verdict: ").split(' ').next().unwrap_or("")),
+            Err(_) if twins.contains(&j.name) => "  verify: pending".to_string(),
+            Err(_) => String::new(),
+        };
+        println!("{:<28} {:<9} {:<5} {:<12} {} {}{verdict}", j.name, s.status, j.requires, s.worker.unwrap_or_default(), s.started.unwrap_or_default(), s.exit.map(|e| format!("exit {e}")).unwrap_or_default());
     }
 }
 
@@ -578,6 +817,20 @@ fn main() -> ExitCode {
         Some("cancel") if args.len() == 2 => workers().and_then(|w| cancel(&dir, &w, &args[1])),
         Some("retry") if args.len() == 2 => retry(&dir, &args[1]),
         Some("migrate") if args.len() == 2 => workers().and_then(|w| migrate(&dir, &w, &args[1])),
+        Some("verify") if args.len() >= 2 => {
+            let from_checkpoint = args.iter().any(|a| a == "--from-checkpoint");
+            let minutes = args[2..].iter().find(|a| *a != "--from-checkpoint").map(|m| m.parse::<f64>().map_err(|_| format!("minutes: {m}"))).transpose();
+            minutes.and_then(|m| workers().and_then(|w| verify_job(&dir, &w, &args[1], m, from_checkpoint)))
+        }
+        Some("compare") if args.len() == 2 => workers().and_then(|w| compare_pair(&dir, &w, &args[1]).map(|_| ())),
+        Some("compare") if args.len() == 3 => {
+            // two result folders, strictly (bit for bit)
+            let opts = verify::Options::default();
+            let r = verify::compare_dirs(Path::new(&args[1]), Path::new(&args[2]), &opts);
+            println!("verdict: {}", r.verdict(&opts).word());
+            r.lines().iter().for_each(|l| println!("{l}"));
+            Ok(())
+        }
         Some("run") => workers().and_then(|w| {
             let every = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(60u64);
             loop {
@@ -588,11 +841,18 @@ fn main() -> ExitCode {
                 let running = all.iter().any(|(_, _, s)| s.status == "running");
                 // queued jobs that can still start (their prerequisites are done or may yet be)
                 let blocked = |j: &Job| j.after.iter().any(|a| !done.contains(a) && !all.iter().any(|(_, k, s)| &k.name == a && (s.status == "queued" || s.status == "running")));
-                let startable = all.iter().any(|(_, j, s)| s.status == "queued" && !blocked(j));
+                // a worker that can take it, apart from being busy (a duplicate needs a second worker)
+                let placeable = |j: &Job, s: &State| {
+                    let pw = partner(&all, j).and_then(|p| all.iter().find(|(_, k, _)| k.name == p).and_then(|(_, _, ps)| ps.worker.clone()));
+                    w.iter().any(|x| fits(x, j, s, pw.as_ref()))
+                };
+                let startable = all.iter().any(|(_, j, s)| s.status == "queued" && !blocked(j) && placeable(j, s));
                 if !running && !startable {
                     for (_, j, s) in &all {
-                        if s.status == "queued" {
+                        if s.status == "queued" && !j.after.iter().all(|a| done.contains(a)) {
                             println!("{}: waits for a job that will not finish ({:?})", j.name, j.after);
+                        } else if s.status == "queued" {
+                            println!("{}: no worker can take it (requires {}; a duplicate needs a worker other than its job's)", j.name, j.requires);
                         }
                     }
                     return Ok(());
@@ -600,7 +860,7 @@ fn main() -> ExitCode {
                 std::thread::sleep(std::time::Duration::from_secs(every));
             }
         }),
-        _ => Err("usage: nr-farm add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME | migrate NAME  (state in $NR_FARM_DIR, default ~/.nr-farm)".into()),
+        _ => Err("usage: nr-farm add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] | compare NAME | compare DIR DIR  (state in $NR_FARM_DIR, default ~/.nr-farm)".into()),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,

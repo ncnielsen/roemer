@@ -7,6 +7,16 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `nr-farm`: verification by duplicates on different machines (roadmap 3y-5). `verify = true` in a job, or
+  `nr-farm verify NAME [MINUTES] [--from-checkpoint]`, runs the job a second time on another worker
+  (`NAME.verify`) and compares the HDF5 series and CSV files value by value; `status`, `jobs/NAME/verify.txt`
+  and `verify-summary.txt` give the verdict (identical, round-off, differs, inconclusive) with the first
+  differing row and the largest difference per series. Same platform: bit for bit or "differs"; different
+  platforms (`platform` per worker, default linux/windows): differences up to `verify_tolerance` (default 1e-9
+  of a column's largest magnitude) are round-off, not an error. A duplicate can be a segment: its first
+  `verify_minutes`, or continuing from a copy of the running job's checkpoint (the copied rows are skipped).
+  `nr-farm compare NAME | DIR DIR` compares again or by hand. New dependency: `hdf5-pure` (pure Rust, as in the
+  solver).
 - `nr-run run` with several files prepares the next file's initial data on the processor while the GPU evolves
   the current one (one file ahead; roadmap 3w-a): for the pumping study the 30–60-minute CTT solve no longer
   leaves the GPU idle. Results are unchanged (a test requires the same bytes as one file after another);
