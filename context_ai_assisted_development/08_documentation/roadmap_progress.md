@@ -199,6 +199,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       from a larger separation. The comparison with a catalogue waveform moves to the binary (2g).*
 - [ ] 2k. Horizon diagnostics: spin (quasi-local angular momentum with an approximate Killing vector), the horizon's
       mass and spin multipoles, the final black hole's mass and spin against the radiated energy and momentum.
+      *Spin done 13 Dec: `horizon::horizon_spin` (J with the coordinate rotation vectors about the horizon's centre,
+      Christodoulou mass, χ), horizon observer columns J_x, J_y, J_z, M_H, chi. Bowen–York S = 0.2: J_z = 0.2000285
+      → 0.2000025 (49 → 97 points). Spinning black hole on the GPU (benchmarks/runs/black_holes/spinning_bh.toml,
+      223 s): J_z = 0.2000 ± 0.0002 to t = 30 while the coordinate radius grows 0.50 → 1.25; χ = 0.194. Left: an
+      approximate Killing vector (for distorted horizons), multipoles, the balance against the radiation (with 2g).*
 - [ ] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
       independent of the evolution grid).
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
@@ -509,6 +514,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 09:08: 2k spin: quasi-local J on horizons; Bowen–York exact to 2.5e-6, spinning BH on the GPU keeps J = 0.2000 ± 0.0002.
 - 13 Dec 2026, 08:55: 2j DONE: waveforms (modes, extrapolation, strain); head-on extrapolated E_rad 5.6–5.9e-4 (literature 5.56e-4 from a larger separation).
 - 13 Dec 2026, 08:17: 2j code and head-on test: modes and symmetry right; energy lost with radius on coarse levels (to study).
 - 13 Dec 2026, 07:43: 2i DONE: chains of boxes per black hole (CPU, GPU, run files, checkpoints, convergence order 3.2, guide).
