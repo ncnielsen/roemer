@@ -1,7 +1,8 @@
-//! Poisson solver ∇²φ = f on the uniform grid (conjugate gradients).
+//! Poisson solver ∇²φ = f on the uniform grid (conjugate gradients, plain or
+//! multigrid-preconditioned).
 //!
-//! Used for initial data: the linear-gravity starting data of M3, and later
-//! the constraint equations of M7.
+//! Used for initial data: the linear-gravity starting data of M3, the constraint
+//! equations of M7 and the Bowen–York punctures.
 //!
 //! The Laplacian is the same 4th-order 5-point-per-axis stencil the evolution
 //! uses, so the solution is consistent with the evolved equations to round-off.
@@ -14,9 +15,28 @@
 //! ```
 //! so the error from truncating the domain falls like 1/r³ at the boundary.
 //! Coordinates are grid-centred ([`crate::boundary::coord`]).
+//!
+//! The linear system is solved by conjugate gradients (CG), either plain or
+//! preconditioned with one multigrid V-cycle ([`PoissonMethod`]). Both stop at the
+//! same relative residual of the 4th-order system, so they agree to the tolerance;
+//! the preconditioned one needs a few iterations where plain CG needs hundreds.
 
 use crate::boundary::coord;
+use crate::multigrid::VCycle;
 use rayon::prelude::*;
+
+/// How [`solve_dirichlet`] solves its linear system. Both methods stop at the same
+/// relative residual, so their solutions differ only at the level of the tolerance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PoissonMethod {
+    /// Plain conjugate gradients. Data recorded with it (run-file
+    /// format 1) uses this, so its results stay byte-identical.
+    ConjugateGradient,
+    /// Conjugate gradients preconditioned with one multigrid V-cycle of the
+    /// 2nd-order Laplacian ([`crate::multigrid`]); far fewer iterations. The default.
+    #[default]
+    Multigrid,
+}
 
 /// Width of the Dirichlet layer (reach of the 4th-order stencil).
 const DIRICHLET: usize = 2;
@@ -68,8 +88,29 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
     a.par_iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
+/// The multigrid cube of the unknowns and the inner Dirichlet layer: grid indices
+/// `[1, n−1)` per axis, i.e. n − 3 intervals, the outer nodes being boundary.
+fn to_multigrid(r: &[f64], n: usize) -> Vec<f64> {
+    let m = n - 2;
+    (0..m * m * m).into_par_iter().map(|q| r[idx(n, q / (m * m) + 1, (q / m) % m + 1, q % m + 1)]).collect()
+}
+
+/// Inverse of [`to_multigrid`]: zero outside the cube.
+fn from_multigrid(e: &[f64], n: usize) -> Vec<f64> {
+    let m = n - 2;
+    let mut out = vec![0.0; n * n * n];
+    out.par_chunks_mut(n * n).enumerate().skip(1).take(m).for_each(|(ix, slab)| {
+        for iy in 1..n - 1 {
+            for iz in 1..n - 1 {
+                slab[iy * n + iz] = e[((ix - 1) * m + iy - 1) * m + iz - 1];
+            }
+        }
+    });
+    out
+}
+
 /// Solve ∇²φ = f with Dirichlet values `boundary(x)` on the two outermost
-/// layers, to relative residual `tol` (or `max_iter` iterations).
+/// layers, to relative residual `tol` (or `max_iter` iterations), by `method`.
 ///
 /// `f` is given on all n³ points (values outside the unknowns are ignored).
 pub fn solve_dirichlet(
@@ -79,6 +120,7 @@ pub fn solve_dirichlet(
     boundary: impl Fn([f64; 3]) -> f64,
     tol: f64,
     max_iter: usize,
+    method: PoissonMethod,
 ) -> PoissonSolution {
     assert_eq!(f.len(), n * n * n);
     assert!(n > 2 * DIRICHLET, "grid too small");
@@ -108,20 +150,34 @@ pub fn solve_dirichlet(
 
     let apply = |u: &[f64]| -> Vec<f64> { laplacian(u, n, h).into_iter().map(|v| -v).collect() };
 
+    // Preconditioner z = M r: one V-cycle for the 2nd-order operator on the
+    // unknowns (zero Dirichlet values on layer 1); none for plain CG (z = r).
+    let vcycle = match method {
+        PoissonMethod::ConjugateGradient => None,
+        PoissonMethod::Multigrid => Some(VCycle::new(n - 3, h)),
+    };
+    let precondition = |r: &[f64]| vcycle.as_ref().map(|v| from_multigrid(&v.apply(&to_multigrid(r, n)), n));
+
     let mut u = vec![0.0; f.len()];
     let mut r = b.clone();
-    let mut p = r.clone();
+    let z = precondition(&r);
+    let mut p = z.clone().unwrap_or_else(|| r.clone());
     let mut rr = dot(&r, &r);
+    let mut rz = z.as_ref().map_or(rr, |z| dot(&r, z));
     let mut iterations = 0;
     while iterations < max_iter && rr.sqrt() / fnorm > tol {
         let ap = apply(&p);
-        let alpha = rr / dot(&p, &ap);
+        let alpha = rz / dot(&p, &ap);
         u.par_iter_mut().zip(&p).for_each(|(u, p)| *u += alpha * p);
         r.par_iter_mut().zip(&ap).for_each(|(r, ap)| *r -= alpha * ap);
-        let rr_new = dot(&r, &r);
-        let beta = rr_new / rr;
-        p.par_iter_mut().zip(&r).for_each(|(p, r)| *p = r + beta * *p);
-        rr = rr_new;
+        rr = dot(&r, &r);
+        let z = precondition(&r);
+        let z: &[f64] = z.as_deref().unwrap_or(&r);
+        // Plain CG: r·z = r·r, reuse it (keeps the arithmetic of the original CG).
+        let rz_new = if vcycle.is_some() { dot(&r, z) } else { rr };
+        let beta = rz_new / rz;
+        p.par_iter_mut().zip(z).for_each(|(p, z)| *p = z + beta * *p);
+        rz = rz_new;
         iterations += 1;
     }
 
@@ -131,7 +187,7 @@ pub fn solve_dirichlet(
 
 /// Solve ∇²φ = f for a source of (effectively) compact support, with
 /// boundary values from the monopole + dipole free-space expansion.
-pub fn solve_free_space(f: &[f64], n: usize, h: f64, tol: f64, max_iter: usize) -> PoissonSolution {
+pub fn solve_free_space(f: &[f64], n: usize, h: f64, tol: f64, max_iter: usize, method: PoissonMethod) -> PoissonSolution {
     let h3 = h * h * h;
     let mut m = 0.0;
     let mut d = [0.0; 3];
@@ -158,6 +214,7 @@ pub fn solve_free_space(f: &[f64], n: usize, h: f64, tol: f64, max_iter: usize) 
         },
         tol,
         max_iter,
+        method,
     )
 }
 
@@ -190,7 +247,7 @@ mod tests {
                 }
             }
         }
-        let sol = solve_dirichlet(&f, n, h, exact, 1e-12, 5000);
+        let sol = solve_dirichlet(&f, n, h, exact, 1e-12, 5000, PoissonMethod::ConjugateGradient);
         assert!(sol.relative_residual < 1e-12, "CG did not converge: {:e}", sol.relative_residual);
         let mut err: f64 = 0.0;
         for ix in 0..n {
@@ -240,7 +297,7 @@ mod tests {
                 }
             }
         }
-        let sol = solve_free_space(&f, n, h, 1e-12, 5000);
+        let sol = solve_free_space(&f, n, h, 1e-12, 5000, PoissonMethod::ConjugateGradient);
         // erf(x) = (2/√π) ∫₀ˣ e^{−t²} dt by composite Simpson (≈1e-15 for x ≤ 6);
         // erf(x) = 1 to double precision for x > 6.
         let erf = |x: f64| {
@@ -269,5 +326,90 @@ mod tests {
         }
         println!("free-space Gaussian n={n}: max error {err:.2e} ({} iterations)", sol.iterations);
         err
+    }
+
+    /// Grid spacing and the source/exact solution of a manufactured problem on
+    /// all n³ points.
+    fn manufactured(n: usize, half: f64, exact: impl Fn([f64; 3]) -> f64, lap: impl Fn([f64; 3]) -> f64) -> (f64, Vec<f64>, Vec<f64>) {
+        let h = 2.0 * half / (n - 1) as f64;
+        let points = |g: &dyn Fn([f64; 3]) -> f64| -> Vec<f64> {
+            (0..n * n * n).map(|p| g([coord(p / (n * n), n, h), coord((p / n) % n, n, h), coord(p % n, n, h)])).collect()
+        };
+        (h, points(&lap), points(&exact))
+    }
+
+    fn max_diff(a: &[f64], b: &[f64]) -> f64 {
+        a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
+    }
+
+    /// Multigrid-preconditioned CG against plain CG on the Gaussian of
+    /// [`gaussian_case`], at odd/even and non-power-of-two sizes: the same residual,
+    /// the same solution to the tolerance, far fewer iterations.
+    /// Measured (tol 1e-12; CG → MG-PCG iterations, max |φ_MG − φ_CG|):
+    /// n = 33: 163 → 14, 1.5e-13; 49: 249 → 14, 7.6e-14; 65: 335 → 14, 7.8e-14;
+    /// 97: 512 → 13, 5.3e-14 (|φ| ≤ 1).
+    #[test]
+    fn multigrid_matches_cg_on_gaussian() {
+        let (s, c) = (0.8, [0.3, -0.2, 0.1]);
+        let r2 = move |x: [f64; 3]| (x[0] - c[0]).powi(2) + (x[1] - c[1]).powi(2) + (x[2] - c[2]).powi(2);
+        let exact = move |x: [f64; 3]| (-r2(x) / (s * s)).exp();
+        let lap = move |x: [f64; 3]| (4.0 * r2(x) / s.powi(4) - 6.0 / (s * s)) * (-r2(x) / (s * s)).exp();
+        let tol = 1e-12;
+        for n in [33, 49, 65, 97] {
+            let (h, f, phi_exact) = manufactured(n, 5.0, exact, lap);
+            let cg = solve_dirichlet(&f, n, h, exact, tol, 5000, PoissonMethod::ConjugateGradient);
+            let mg = solve_dirichlet(&f, n, h, exact, tol, 5000, PoissonMethod::Multigrid);
+            let diff = max_diff(&cg.phi, &mg.phi);
+            let err = max_diff(&mg.phi, &phi_exact);
+            println!(
+                "Gaussian n={n}: CG {} it (res {:.1e}), MG-PCG {} it (res {:.1e}), |MG−CG| {diff:.1e}, |MG−exact| {err:.1e}",
+                cg.iterations, cg.relative_residual, mg.iterations, mg.relative_residual
+            );
+            assert!(cg.relative_residual <= tol && mg.relative_residual <= tol);
+            assert!(diff < 1e-11, "n={n}: difference {diff:e}");
+            assert!(mg.iterations <= 20 && 5 * mg.iterations < cg.iterations, "n={n}: {} vs {}", mg.iterations, cg.iterations);
+        }
+    }
+
+    /// A polynomial of degree ≤ 5 in each coordinate, which the 4th-order stencil
+    /// differentiates exactly: the discrete solution is the polynomial itself, so
+    /// both methods must reproduce it to the solver tolerance.
+    #[test]
+    fn multigrid_reproduces_polynomial_exactly() {
+        let exact = |x: [f64; 3]| x[0].powi(4) * x[1] + x[1].powi(3) * x[2] * x[2] - x[0] * x[2].powi(5) + 1.0;
+        let lap = |x: [f64; 3]| {
+            12.0 * x[0] * x[0] * x[1] + 6.0 * x[1] * x[2] * x[2] + 2.0 * x[1].powi(3) - 20.0 * x[0] * x[2].powi(3)
+        };
+        for n in [33, 49] {
+            let (h, f, phi_exact) = manufactured(n, 1.0, exact, lap);
+            for method in [PoissonMethod::ConjugateGradient, PoissonMethod::Multigrid] {
+                let sol = solve_dirichlet(&f, n, h, exact, 1e-13, 5000, method);
+                let err = max_diff(&sol.phi, &phi_exact);
+                println!("polynomial n={n} {method:?}: {} it, max error {err:.1e}", sol.iterations);
+                assert!(sol.relative_residual <= 1e-13);
+                assert!(err < 1e-12, "n={n} {method:?}: error {err:e}");
+            }
+        }
+    }
+
+    /// Wall time of both methods on a free-space Gaussian charge (tol 1e-13), n = 129
+    /// or `POISSON_N`. Ignored (slow): `cargo test --release -p numerical-relativity
+    /// poisson::tests::timing -- --ignored --nocapture`. Measured on the laptop (4 cores,
+    /// 8 threads), n = 129: CG 451 iterations, 6.1 s; MG-PCG 15 iterations, 1.3 s;
+    /// max |φ_MG − φ_CG| = 2.0e-13.
+    #[test]
+    #[ignore]
+    fn timing_cg_vs_multigrid() {
+        let n: usize = std::env::var("POISSON_N").map_or(129, |s| s.parse().unwrap());
+        let (half, s) = (6.0, 0.7);
+        let (h, f, _) = manufactured(n, half, |_| 0.0, |x| 4.0 * PI * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / (s * s)).exp());
+        let mut phis = Vec::new();
+        for method in [PoissonMethod::ConjugateGradient, PoissonMethod::Multigrid] {
+            let t = std::time::Instant::now();
+            let sol = solve_free_space(&f, n, h, 1e-13, 20_000, method);
+            println!("n={n} {method:?}: {} iterations, residual {:.1e}, {:.2} s", sol.iterations, sol.relative_residual, t.elapsed().as_secs_f64());
+            phis.push(sol.phi);
+        }
+        println!("max |φ_MG − φ_CG| = {:.1e}", max_diff(&phis[0], &phis[1]));
     }
 }

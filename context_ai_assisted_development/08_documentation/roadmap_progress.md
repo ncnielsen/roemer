@@ -501,7 +501,13 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       the GPU machine (needs the full package, sudo), so launch gaps are not measured yet.*
 - [ ] 3v-b. *Done 13 Dec on branch perf/multigrid-3v-b; merged after the 0.6 release (it changes the Poisson API).*
       Multigrid for the Poisson solve (initial data: CTT, Bowen–York): multigrid-preconditioned CG next to plain
-      CG, converging to the same tolerance.
+      (the fluid runner not yet). Profile: next, on a binary run on the 4090.*
+- [x] 3v-b. Multigrid for the Poisson solve (initial data: CTT, Bowen–York): multigrid-preconditioned CG next to plain
+      CG, converging to the same tolerance. *Done 13 Dec: `solver/src/multigrid.rs` (one symmetric V-cycle of the 2nd-order Laplacian as the preconditioner
+      of CG on the 4th-order one: red–black Gauss–Seidel, trilinear transfers, coarsening ⌈N/2⌉ so any n works) and
+      `poisson::PoissonMethod` {ConjugateGradient, Multigrid (default)}. Gaussian, tol 1e-12: CG 163/249/335/512 → MG-PCG 14/14/14/13
+      iterations at n = 33/49/65/97, |φ_MG − φ_CG| ≤ 1.5e-13; a degree-5 polynomial is reproduced to 1.5e-13;
+      n = 129 free space, tol 1e-13: CG 451 it 6.1 s, MG-PCG 15 it 1.3 s (laptop, 8 threads).
 - [ ] 3v-c. If 3v-a shows launch gaps: CUDA/HIP graphs or one launch per level for the refinement boxes (same
       arithmetic, bit for bit).
 - [ ] 3v-e. *Done 13 Dec on branch perf/gpu-follow-3v-e; GPU tests on the 4090 pass bit for bit (GR5: 35 moves on the
@@ -600,6 +606,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 13 Dec 2026, 16:30: 3v-a first measurement: moving boxes cost 28% of a binary run on the GPU (full download and upload per move); new item 3v-e.
 - 13 Dec 2026, 16:16: RTX 4090 speed measured next to production (GPU mostly idle): GP4 13.3 ns per point (three runs, ±2%), GP2 0.31 ns; R1 coarse done (remnant chi 0.6914, peak |h22| within 0.1% of SXS); R1 /1.2 and /1.5 on rented H100s (the 4090's memory is taken by production).
 - 13 Dec 2026, 14:05: 2k AKV and multipoles: horizon_akv (Gauss-equation curvature), observer columns; Kerr–Schild J = Ma to 4e-7, exact horizon M_2/J_3; sheared coordinates keep J_akv while the coordinate J tips.
+- 13 Dec 2026, 14:48: 3v-b: multigrid-preconditioned CG for the Poisson solve; 13–15 iterations instead of 160–510, n = 129 4.7× faster.
 - 13 Dec 2026, 13:51: GPU survey: B300, MI350X, RTX PRO 4500 Blackwell bit for bit (33 models); Vera Rubin not rentable by the hour.
 - 13 Dec 2026, 13:31: 3w-a done: nr-run prepares the next run's initial data on the processor while the GPU evolves the current one (one ahead; same bytes as sequential, tested).
 - 13 Dec 2026, 13:28: 2g: R1 checked against Brügmann et al. 2008 (m 0.483, p 0.133); the first binary had other momenta (renamed binary_p13808); the resolution series restarted with the true R1.

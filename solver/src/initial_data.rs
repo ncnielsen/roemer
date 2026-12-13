@@ -19,7 +19,7 @@
 //! ψ ≈ 1 + M/2r.
 
 use crate::boundary::coord;
-use crate::poisson::solve_free_space;
+use crate::poisson::{solve_free_space, PoissonMethod};
 use std::f64::consts::PI;
 
 /// Result of the time-symmetric Hamiltonian-constraint solve.
@@ -36,15 +36,15 @@ pub struct TimeSymmetricData {
 }
 
 /// Solve ∇²ψ = −2π ψ⁻³ ρ̄ for a conformal energy density `rho_bar` on the
-/// n³ grid (grid-centred coordinates, spacing h).
-pub fn solve_time_symmetric(rho_bar: &[f64], n: usize, h: f64, tol: f64, max_iter: usize) -> TimeSymmetricData {
+/// n³ grid (grid-centred coordinates, spacing h). `method` solves each linear step.
+pub fn solve_time_symmetric(rho_bar: &[f64], n: usize, h: f64, tol: f64, max_iter: usize, method: PoissonMethod) -> TimeSymmetricData {
     assert_eq!(rho_bar.len(), n * n * n);
     let mut psi = vec![1.0; rho_bar.len()];
     let mut iterations = 0;
     let mut change = f64::INFINITY;
     while iterations < max_iter && change > tol {
         let f: Vec<f64> = rho_bar.iter().zip(&psi).map(|(r, p)| -2.0 * PI * r / (p * p * p)).collect();
-        let sol = solve_free_space(&f, n, h, 1e-13, 20_000);
+        let sol = solve_free_space(&f, n, h, 1e-13, 20_000, method);
         let new: Vec<f64> = sol.phi.iter().map(|u| 1.0 + u).collect();
         change = new.iter().zip(&psi).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
         psi = new;
@@ -113,13 +113,15 @@ pub struct MomentumData {
 /// ```
 /// solved as W = V − ¼∇U with ∇²V^i = 8πS̄^i and ∇²U = ∂_iV^i. Then the
 /// Hamiltonian constraint ∇²ψ = −2πψ⁻³ρ̄ − ⅛ψ⁻⁷ Ā_ij Ā^ij is solved by
-/// fixed-point iteration.
+/// fixed-point iteration. `method` solves the linear Poisson problems; the
+/// results recorded with it pass [`PoissonMethod::ConjugateGradient`] (its frozen results).
 pub fn solve_with_momentum(
     n: usize,
     h: f64,
     em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]),
     tol: f64,
     max_iter: usize,
+    method: PoissonMethod,
 ) -> MomentumData {
     let npts = n * n * n;
     let mut rho_bar = vec![0.0; npts];
@@ -141,7 +143,7 @@ pub fn solve_with_momentum(
     let v: Vec<Vec<f64>> = (0..3)
         .map(|i| {
             let f: Vec<f64> = s_bar[i].iter().map(|s| 8.0 * PI * s).collect();
-            solve_free_space(&f, n, h, 1e-13, 20_000).phi
+            solve_free_space(&f, n, h, 1e-13, 20_000, method).phi
         })
         .collect();
     // ∇²U = ∂_iV^i
@@ -153,7 +155,7 @@ pub fn solve_with_momentum(
             }
         }
     }
-    let u = solve_free_space(&div_v, n, h, 1e-13, 20_000).phi;
+    let u = solve_free_space(&div_v, n, h, 1e-13, 20_000, method).phi;
     // W = V − ¼∇U
     let mut w = [vec![0.0; npts], vec![0.0; npts], vec![0.0; npts]];
     for ix in 0..n {
@@ -195,7 +197,7 @@ pub fn solve_with_momentum(
     let mut change = f64::INFINITY;
     while iterations < max_iter && change > tol {
         let f: Vec<f64> = (0..npts).map(|p| -2.0 * PI * rho_bar[p] / psi[p].powi(3) - a2[p] / (8.0 * psi[p].powi(7))).collect();
-        let sol = solve_free_space(&f, n, h, 1e-13, 20_000);
+        let sol = solve_free_space(&f, n, h, 1e-13, 20_000, method);
         let new: Vec<f64> = sol.phi.iter().map(|u| 1.0 + u).collect();
         change = new.iter().zip(&psi).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
         psi = new;
@@ -229,7 +231,7 @@ mod tests {
         let h = 2.0 * half / (n - 1) as f64;
         let em = pulse(amp, s);
         let rho_bar = conformal_energy_density(n, h, em);
-        let data = solve_time_symmetric(&rho_bar, n, h, 1e-13, 100);
+        let data = solve_time_symmetric(&rho_bar, n, h, 1e-13, 100, PoissonMethod::default());
         let psi = data.psi.clone();
         let idx = |x: [f64; 3]| {
             let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
@@ -288,7 +290,7 @@ mod tests {
         let h = 2.0 * half / (n - 1) as f64;
         for amp in [0.3, 0.01] {
             let rho_bar = conformal_energy_density(n, h, pulse(amp, s));
-            let data = solve_time_symmetric(&rho_bar, n, h, 1e-13, 100);
+            let data = solve_time_symmetric(&rho_bar, n, h, 1e-13, 100, PoissonMethod::default());
             let m = data.adm_mass;
             let int_rho: f64 = rho_bar.iter().sum::<f64>() * h * h * h;
             // ψ on the x-axis at r = 5
@@ -324,7 +326,7 @@ mod tests {
         let check = |n: usize| {
             let h = 2.0 * half / (n - 1) as f64;
             let em = moving_pulse(amp, s);
-            let d = solve_with_momentum(n, h, em, 1e-13, 100);
+            let d = solve_with_momentum(n, h, em, 1e-13, 100, PoissonMethod::default());
             // Momentum residual (flat, conformal)
             let (mut mom, mut cnt) = (0.0, 0usize);
             let comp = |c: usize| -> Vec<f64> { d.a_bar.iter().map(|a| a[c]).collect() };
@@ -402,7 +404,7 @@ mod tests {
         let rel = |amp: f64| {
             let em = pulse(amp, s);
             let rho_bar = conformal_energy_density(n, h, em);
-            let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100);
+            let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100, PoissonMethod::default());
             let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
             lin.fill(|x| {
                 let (e, _) = em(x);
@@ -497,7 +499,7 @@ mod tests {
         let steps = (t_end / dt).round() as usize;
         // nonlinear
         let rho_bar = conformal_energy_density(n, h, em);
-        let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100);
+        let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100, PoissonMethod::default());
         let psi = data.psi.clone();
         let idx = move |x: [f64; 3]| {
             let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
