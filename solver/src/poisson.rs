@@ -90,13 +90,13 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
 
 /// The multigrid cube of the unknowns and the inner Dirichlet layer: grid indices
 /// `[1, n−1)` per axis, i.e. n − 3 intervals, the outer nodes being boundary.
-fn to_multigrid(r: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn to_multigrid(r: &[f64], n: usize) -> Vec<f64> {
     let m = n - 2;
     (0..m * m * m).into_par_iter().map(|q| r[idx(n, q / (m * m) + 1, (q / m) % m + 1, q % m + 1)]).collect()
 }
 
 /// Inverse of [`to_multigrid`]: zero outside the cube.
-fn from_multigrid(e: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn from_multigrid(e: &[f64], n: usize) -> Vec<f64> {
     let m = n - 2;
     let mut out = vec![0.0; n * n * n];
     out.par_chunks_mut(n * n).enumerate().skip(1).take(m).for_each(|(ix, slab)| {
