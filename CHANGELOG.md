@@ -6,9 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-13
+
 Black holes on the GPU: mesh refinement in GPU kernels, boxes that follow the black holes, every run file on the
-GPU, and a horizon finder that catches the common horizon as soon as it forms. The run farm `nr-farm` joins the
-published crates.
+GPU, and a horizon finder that catches the common horizon as soon as it forms. Star runs can be perturbed and
+searched for a horizon, so a neutron star's collapse to a black hole runs from a run file. The run farm
+`nr-farm` joins the published crates.
 
 ### Added
 - Mesh refinement on the GPU (CUDA and HIP): `numerical_relativity_gpu::refine::GpuRefined`, every level on the
