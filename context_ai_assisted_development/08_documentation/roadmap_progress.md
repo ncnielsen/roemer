@@ -554,6 +554,17 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       transfer) and GR6 (GR4 through `follow`: one download/upload per merging follow) to be run on the GPU.*
 - [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
       same operations in the same order), for memory-bound data-centre cards.
+      *Done (GPU tests pending) 14 Dec on a branch: kernels `z4c_rk4_interior` and `z4c_rk4_band` (gpu/src/z4c.cu)
+      compute k = rhs(x) at a point and write acc and the next stage y0 + c·k there (the last stage
+      y0 + (dt/6)(acc + k)), the operations of the former axpy kernels in the same order; `GpuZ4c::rk4_stage`
+      reads u and writes r, then swaps them (the first stage keeps the start state as y0 by a swap, no copy), so
+      no launch writes a buffer it reads. The NewRad band gets the interior rhs at its clamped neighbour from a
+      face buffer (nf × 6m²) written by the interior kernel, no recomputation. Used by `step_rk4` and by every
+      level/box of `GpuRefined` and `GpuRefinedTree` (interior only below level 0); `rf_set`/`rf_acc_add` removed,
+      the box shift builds into r and swaps. Memory passes per step 31 → 17 arrays. LSRK already fused (its band
+      code now shares `band_rhs_point`). Tests to run on the GPU: GP14 (fused vs the former path kept in the
+      tests, every value bitwise; vs the processor; vacuum Sommerfeld/NewRad, CCZ4, Einstein–Maxwell), GP4 (RK4
+      step before/after at n = 149), GP3, GP6, GP9, GP10, GR1–GR6 unchanged.*
 - Not planned unless a profile asks for it: shared-memory stencil tiling (a separate kernel variant), reordered
   arithmetic in the right-hand side (changes rounding against earlier versions: a deliberate decision first).
 
@@ -633,6 +644,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 14 Dec 2026, 00:22: 3v-d done on a branch (GPU tests pending): RK4 stages fused into the Z4c right-hand-side kernels (uniform and refinement steppers), 31 → 17 memory passes per step, bitwise by construction; GP14 and GP4 timing to run on the GPU.
 - 13 Dec 2026, 23:30: PyPI: numerical-relativity 0.8.0a1 published (pre-approved by the user): Linux x86_64 wheel (abi3, Python ≥ 3.9) and source package, built from main (core 0.6.0 + 0.7 work), 7 Python tests on the final wheel. The user swaps the account-wide token for a project-scoped one.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
 - 13 Dec 2026, 22:54: 7i layer 1 done on a branch: Python module numerical_relativity (PyO3 + maturin; check, run, load, waves, version, plugins), tests and guide chapter; not published.

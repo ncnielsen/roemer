@@ -27,11 +27,9 @@ fn err(e: device::DriverError) -> String {
     format!("{e:?}")
 }
 
-/// One box on the GPU with its work buffers.
+/// One box on the GPU with its work buffers (those of the RK4 step are the box's own, `GpuZ4c::rk4_stage`).
 struct GBox {
     z: GpuZ4c,
-    y0: CudaSlice<f64>,
-    acc: CudaSlice<f64>,
     /// This box's state before and after its step (for its children's time interpolation).
     old: CudaSlice<f64>,
     new: CudaSlice<f64>,
@@ -48,8 +46,6 @@ struct GBox {
 pub struct GpuRefinedTree {
     levels: Vec<Vec<GBox>>,
     pub t: f64,
-    f_set: CudaFunction,
-    f_acc: CudaFunction,
     f_fill: CudaFunction,
     f_restrict: CudaFunction,
     f_shift: CudaFunction,
@@ -63,16 +59,14 @@ impl GpuRefinedTree {
         let g0 = &r.levels[0][0].grid;
         let mut z0 = GpuZ4c::new(g0.n(), g0.h(), g0.raw().len() / g0.n().pow(3), g0.raw())?;
         z0.set_radpower(g0.radpower())?;
-        let k = z0.gpu.load(REFINE_SRC, &["rf_set", "rf_acc_add", "rf_fill_band", "rf_restrict", "rf_shift"])?;
+        let k = z0.gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict", "rf_shift"])?;
         let b0 = Self::gbox(z0, None, [0.0; 3], 0)?;
         let mut me = Self {
             levels: vec![vec![b0]],
             t: 0.0,
-            f_set: k[0].clone(),
-            f_acc: k[1].clone(),
-            f_fill: k[2].clone(),
-            f_restrict: k[3].clone(),
-            f_shift: k[4].clone(),
+            f_fill: k[0].clone(),
+            f_restrict: k[1].clone(),
+            f_shift: k[2].clone(),
             transfers: std::cell::Cell::new((0, 0)),
         };
         me.upload_from(r)?;
@@ -83,8 +77,6 @@ impl GpuRefinedTree {
         let s = z.gpu.stream.clone();
         let size = z.nf * z.n * z.n * z.n;
         Ok(GBox {
-            y0: s.alloc_zeros::<f64>(size).map_err(err)?,
-            acc: s.alloc_zeros::<f64>(size).map_err(err)?,
             old: s.alloc_zeros::<f64>(size).map_err(err)?,
             new: s.alloc_zeros::<f64>(size).map_err(err)?,
             older: match parent_size {
@@ -226,11 +218,12 @@ impl GpuRefinedTree {
         let cells: [i32; 3] = sh.cells.map(|v| v as i32);
         let len = Self::len(b);
         let (base, wt) = b.stencil.as_ref().unwrap();
-        // the moved state is built in y0 (a work buffer of the RK step, free between steps), then copied back
+        // the moved state is built in r (a work buffer of the RK step, free between steps), which then
+        // becomes the state
         let mut k = s.launch_builder(&self.f_shift);
-        k.arg(&mut b.y0).arg(&b.z.u).arg(&p.z.u).arg(&nc).arg(&nf).arg(&np).arg(&cells[0]).arg(&cells[1]).arg(&cells[2]).arg(base).arg(wt);
+        k.arg(&mut b.z.r).arg(&b.z.u).arg(&p.z.u).arg(&nc).arg(&nf).arg(&np).arg(&cells[0]).arg(&cells[1]).arg(&cells[2]).arg(base).arg(wt);
         unsafe { k.launch(blocks(len)) }.map_err(err)?;
-        s.memcpy_dtod(&b.y0, &mut b.z.u).map_err(err)?;
+        std::mem::swap(&mut b.z.u, &mut b.z.r);
         let kids: Vec<usize> = match self.levels.get(l + 1) {
             Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
             None => Vec::new(),
@@ -267,29 +260,6 @@ impl GpuRefinedTree {
         b.z.nf * b.z.n * b.z.n * b.z.n
     }
 
-    /// u = y0 + c·r (`set`), acc += c·r (`acc_add`), u = y0 + c·acc (`finish`)
-    fn set(&mut self, l: usize, i: usize, c: f64) -> Result<(), String> {
-        let b = &mut self.levels[l][i];
-        let len = Self::len(b) as i64;
-        let mut k = b.z.gpu.stream.launch_builder(&self.f_set);
-        k.arg(&mut b.z.u).arg(&b.y0).arg(&b.z.r).arg(&c).arg(&len);
-        unsafe { k.launch(blocks(len as usize)) }.map(|_| ()).map_err(err)
-    }
-    fn acc_add(&mut self, l: usize, i: usize, c: f64) -> Result<(), String> {
-        let b = &mut self.levels[l][i];
-        let len = Self::len(b) as i64;
-        let mut k = b.z.gpu.stream.launch_builder(&self.f_acc);
-        k.arg(&mut b.acc).arg(&b.z.r).arg(&c).arg(&len);
-        unsafe { k.launch(blocks(len as usize)) }.map(|_| ()).map_err(err)
-    }
-    fn finish(&mut self, l: usize, i: usize, c: f64) -> Result<(), String> {
-        let b = &mut self.levels[l][i];
-        let len = Self::len(b) as i64;
-        let mut k = b.z.gpu.stream.launch_builder(&self.f_set);
-        k.arg(&mut b.z.u).arg(&b.y0).arg(&b.acc).arg(&c).arg(&len);
-        unsafe { k.launch(blocks(len as usize)) }.map(|_| ()).map_err(err)
-    }
-
     /// `Refined::fill_band` of box (l, i) from its parent's old/new (and older) states at fraction s.
     fn fill(&mut self, l: usize, i: usize, s: f64) -> Result<(), String> {
         let (lo, hi) = self.levels.split_at_mut(l);
@@ -306,40 +276,21 @@ impl GpuRefinedTree {
         unsafe { k.launch(blocks(c.z.nf * c.z.n * c.z.n * c.z.n)) }.map(|_| ()).map_err(err)
     }
 
-    fn rhs(&mut self, l: usize, i: usize, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
-        if l == 0 {
-            self.levels[0][0].z.rhs(params, eps_ko)
-        } else {
-            self.levels[l][i].z.rhs_interior(params, eps_ko)
-        }
-    }
-
     /// `RefinedTree::rk4_box`: one RK4 step of box (l, i), its band refilled at every stage when l > 0.
+    /// The stages are fused (`GpuZ4c::rk4_stage`): the root with its outer boundary band, finer boxes on
+    /// the interior only, their band then filled.
     fn rk4_box(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, s0: f64, ds: f64) -> Result<(), String> {
-        let s = self.levels[l][i].z.gpu.stream.clone();
-        {
-            let b = &mut self.levels[l][i];
-            s.memcpy_dtod(&b.z.u, &mut b.y0).map_err(err)?;
-        }
+        use crate::RkStage::{First, Last, Middle};
+        let with_band = l == 0;
         let fill = |me: &mut Self, frac: f64| if l > 0 { me.fill(l, i, s0 + frac * ds).map_err(|e| format!("fill: {e}")) } else { Ok(()) };
-        self.rhs(l, i, params, eps_ko).map_err(|e| format!("rhs: {e}"))?;
-        {
-            let b = &mut self.levels[l][i];
-            s.memcpy_dtod(&b.z.r, &mut b.acc).map_err(|e| format!("r → acc: {e:?}"))?;
-        }
-        self.set(l, i, 0.5 * dt).map_err(|e| format!("set: {e}"))?;
+        let stage = |me: &mut Self, st, c_out, c_acc| me.levels[l][i].z.rk4_stage(st, c_out, c_acc, with_band, params, eps_ko).map_err(|e| format!("stage: {e}"));
+        stage(self, First, 0.5 * dt, 0.0)?;
         fill(self, 0.5)?;
-        self.rhs(l, i, params, eps_ko)?;
-        self.acc_add(l, i, 2.0).map_err(|e| format!("acc: {e}"))?;
-        self.set(l, i, 0.5 * dt)?;
+        stage(self, Middle, 0.5 * dt, 2.0)?;
         fill(self, 0.5)?;
-        self.rhs(l, i, params, eps_ko)?;
-        self.acc_add(l, i, 2.0)?;
-        self.set(l, i, dt)?;
+        stage(self, Middle, dt, 2.0)?;
         fill(self, 1.0)?;
-        self.rhs(l, i, params, eps_ko)?;
-        self.acc_add(l, i, 1.0)?;
-        self.finish(l, i, dt / 6.0)?;
+        stage(self, Last, dt / 6.0, 1.0)?;
         fill(self, 1.0)
     }
 
