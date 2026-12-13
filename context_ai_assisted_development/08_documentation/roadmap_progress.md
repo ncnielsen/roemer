@@ -495,7 +495,8 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       CG, converging to the same tolerance.
 - [ ] 3v-c. If 3v-a shows launch gaps: CUDA/HIP graphs or one launch per level for the refinement boxes (same
       arithmetic, bit for bit).
-- [ ] 3v-e. Moving boxes on the GPU (from 3v-a: 28% of a binary run is spent moving boxes through the processor):
+- [ ] 3v-e. *Done 13 Dec on branch perf/gpu-follow-3v-e; GPU tests on the 4090 pass bit for bit (GR5: 35 moves on the
+      device, no transfers; GR6 with 2 merges through the processor; GR1-GR4 unchanged); merged after 0.6.* Moving boxes on the GPU (from 3v-a: 28% of a binary run is spent moving boxes through the processor):
       shift a box's data on the device by whole parent cells and fill only the new layers from the parent, merge
       chains on the device; bit for bit as now (the same values end up in the same places). Candidate for 0.7.
 - [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
