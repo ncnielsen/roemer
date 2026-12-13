@@ -422,6 +422,9 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *User decision 13 Dec: for 0.8 layer 1 only (run and check run files, results as NumPy arrays, waveform analysis);
       simulations built in Python (layer 2) later. PyPI name `numerical-relativity` (import numerical_relativity as nr),
       PyO3 + maturin; publishing on PyPI needs the user's go.*
+      *13 Dec, ~22:30: the user pre-approved the first PyPI upload, `numerical-relativity` 0.8.0a1 (source package and a Linux
+      x86_64 wheel), on condition that the Python tests pass and the description says it is an early alpha. Afterwards
+      the user replaces the account-wide token in ~/.pypirc with a project-scoped one.*
 - [ ] 7j. Hyperboloidal evolution (from the literature watch, adopted by the user 12 Dec; arXiv 2612.09955, 2612.12985):
       slices that reach future null infinity, so waveforms need neither extrapolation nor a characteristic code; with
       moving excision on hyperboloidal slices for long field evolutions around black holes. An alternative route to
