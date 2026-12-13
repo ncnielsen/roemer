@@ -66,6 +66,13 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
 
 - API: `poisson::solve_dirichlet`, `poisson::solve_free_space`, `initial_data::solve_time_symmetric` and
   `initial_data::solve_with_momentum` take a `PoissonMethod` as their last argument.
+- Moving boxes on the GPU (roadmap 3v-e): when a refinement box shifts to follow its puncture,
+  `GpuRefinedTree::follow` moves its data on the device (new kernel `rf_shift`: kept points copied, the new layers
+  interpolated from the parent exactly as `RefinedTree::shift_box`), and the processor tree gets only the new box
+  layout (`RefinedTree::plan_follow`, `RefinedTree::move_layout`). Before, every move downloaded and uploaded
+  the whole state (28% of a binary run's time); now only the rare follows in which boxes merge do. Results are
+  unchanged, bit for bit (GPU tests GR5, GR6). `RefinedStepper` gains `follow` (by default through the
+  processor) and the runner uses it.
 
 ## [0.5.0] — 2026-12-13
 

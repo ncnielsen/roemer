@@ -1,5 +1,6 @@
-// Fixed and moving mesh refinement on the GPU (release 0.5): the operations of
-// solver::refinement::Refined, line by line, so that every level equals the processor's bit for bit.
+// Fixed and moving mesh refinement on the GPU (release 0.5; rf_shift 0.7): the operations of
+// solver::refinement::Refined and refinement_tree::RefinedTree, line by line, so that every level equals the
+// processor's bit for bit.
 // States are field-major (field f of point p at f·npts + p), points p = (ix·n + iy)·n + iz.
 
 // out = y0 + c·k (an RK4 stage: `y + c * k`)
@@ -79,4 +80,27 @@ extern "C" __global__ void rf_restrict(double* __restrict__ parent, const double
     long pc = ((long)cx * nc + cy) * nc + cz;
     long pp = ((long)(offx + cx / 2) * np + offy + cy / 2) * np + offz + cz / 2;
     parent[(long)f * np * np * np + pp] = child[(long)f * nc * nc * nc + pc];
+}
+
+// RefinedTree::shift_box: the box has moved by (cx, cy, cz) cells of its parent, 2·c of its own. A point whose
+// old index (i + 2·c per axis) lies in the box takes the old value there; every other point (a newly covered
+// layer) is interpolated from the parent's current state with the box's stencils at its new position
+// (base/wt as in rf_fill_band, rf_interp as sphere::interpolate). `out` and `old` are different buffers.
+extern "C" __global__ void rf_shift(double* __restrict__ out, const double* __restrict__ old,
+                                    const double* __restrict__ parent, int nc, int nf, int np, int cx, int cy,
+                                    int cz, const int* __restrict__ base, const double* __restrict__ wt) {
+    long npc = (long)nc * nc * nc;
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= npc * nf) return;
+    int f = t / npc;
+    long p = t % npc;
+    int iz = p % nc, iy = (p / nc) % nc, ix = p / ((long)nc * nc);
+    int sx = ix + 2 * cx, sy = iy + 2 * cy, sz = iz + 2 * cz;
+    if (sx >= 0 && sx < nc && sy >= 0 && sy < nc && sz >= 0 && sz < nc) {
+        out[(long)f * npc + p] = old[(long)f * npc + ((long)sx * nc + sy) * nc + sz];
+        return;
+    }
+    long fo = (long)f * np * np * np;
+    out[(long)f * npc + p] = rf_interp(parent, fo, np, base[ix], wt + (long)ix * 4, base[nc + iy], wt + (long)(nc + iy) * 4,
+                                       base[2 * nc + iz], wt + (long)(2 * nc + iz) * 4);
 }

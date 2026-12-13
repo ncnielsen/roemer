@@ -517,6 +517,13 @@ Optimisations must not hurt readability or the clean architecture; results stay 
 - [ ] 3v-f. Cheaper horizon diagnostics (from 3v-a: the horizon observer took 28–46% of the R1 runs): the 3-Ricci for the
       AKV only near the surface instead of on the whole level, AKV and multipoles at a lower cadence than M_irr, no
       repeated searches once a horizon is lost. Same values where computed.
+      *Done (GPU tests pending) 13 Dec on a branch: `GpuRefinedTree::follow` shifts boxes on the device (kernel
+      `rf_shift` in gpu/src/refine.cu: kept points copied, new layers by `rf_interp` with the stencils of the new
+      position, as `RefinedTree::shift_box`); the processor tree gets the layout only (`plan_follow`,
+      `move_layout`; CPU test `planned_moves_equal_follow`). Follows with merges keep the download/follow/upload
+      path (rare; a device merge would need a new box buffer and a three-source fill: not worth it yet). Runner via
+      the new `RefinedStepper::follow`. GPU tests GR5 (wandering chains, every move on the device, no whole-state
+      transfer) and GR6 (GR4 through `follow`: one download/upload per merging follow) to be run on the GPU.*
 - [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
       same operations in the same order), for memory-bound data-centre cards.
 - Not planned unless a profile asks for it: shared-memory stencil tiling (a separate kernel variant), reordered
@@ -603,6 +610,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
 - 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.
 - 13 Dec 2026, 17:00: 2g: R1 at 1.2x (H100) merges at the same time as the coarse run (Ψ₄ peak at r = 40 at t = 155 vs 154; Brügmann et al.: 204): not resolution; test with 1.5x wider finest boxes (binary_r1_wide) on a third H100; 0.6 on hold until understood. Fixed: nr-run waves with uneven sample times.
+- 13 Dec 2026, 16:59: 3v-e done (GPU tests pending): boxes shift on the GPU (`GpuRefinedTree::follow`, kernel `rf_shift`), only merging follows still download/upload; GR5, GR6 written; CPU suite passes.
 - 13 Dec 2026, 16:30: 3v-a first measurement: moving boxes cost 28% of a binary run on the GPU (full download and upload per move); new item 3v-e.
 - 13 Dec 2026, 16:16: RTX 4090 speed measured next to production (GPU mostly idle): GP4 13.3 ns per point (three runs, ±2%), GP2 0.31 ns; R1 coarse done (remnant chi 0.6914, peak |h22| within 0.1% of SXS); R1 /1.2 and /1.5 on rented H100s (the 4090's memory is taken by production).
 - 13 Dec 2026, 14:05: 2k AKV and multipoles: horizon_akv (Gauss-equation curvature), observer columns; Kerr–Schild J = Ma to 4e-7, exact horizon M_2/J_3; sheared coordinates keep J_akv while the coordinate J tips.
