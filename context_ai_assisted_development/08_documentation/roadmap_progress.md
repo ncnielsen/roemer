@@ -189,6 +189,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       3.2). Guide: run-file keys and black-holes chapter. Done 13 Dec.*
 - [ ] 2j. Waveforms: all Ψ₄ (l, m) modes, extraction at several radii and extrapolation to infinity, the strain h from
       Ψ₄ (fixed-frequency integration); comparison with a catalogue waveform.
+      *Code done 13 Dec: `waveforms` (modes, areal radius, tortoise r*, extrapolation in retarded time by least
+      squares in 1/R, strain by FFI, E and J_z from modes; tests), `waves` observer (radii, l_max; each sphere on
+      the finest level holding it), `nr-run waves FILE.h5 --mass M`. Head-on (benchmarks/results/black_holes/
+      head_on_waves.md): symmetry exact, but E_rad falls with radius (1.07 → 0.74 ·10⁻³ from r = 10 to 18):
+      numerical loss on the coarse outer levels; extraction resolution study next.*
 - [ ] 2k. Horizon diagnostics: spin (quasi-local angular momentum with an approximate Killing vector), the horizon's
       mass and spin multipoles, the final black hole's mass and spin against the radiated energy and momentum.
 - [ ] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
@@ -501,6 +506,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 08:17: 2j code and head-on test: modes and symmetry right; energy lost with radius on coarse levels (to study).
 - 13 Dec 2026, 07:43: 2i DONE: chains of boxes per black hole (CPU, GPU, run files, checkpoints, convergence order 3.2, guide).
 - 13 Dec 2026, 07:38: 2i on the GPU: GpuRefinedTree, GR4 bit for bit with following and merging; nr-run uses it.
 - 13 Dec 2026, 07:06: 2i core: RefinedTree (several boxes per level, following, merging); equals Refined bit for bit for one box per level.
