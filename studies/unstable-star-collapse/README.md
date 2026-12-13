@@ -29,6 +29,10 @@ The migration releases at most M_unstable − M_stable = 0.023 as kinetic and th
 3. *Collapse:* the same star with its pressure lowered by a fraction of a percent: lapse collapse, the
    apparent horizon's appearance and mass, the fraction of the rest mass outside it; needs a horizon observer
    for star runs and a pressure perturbation in run files.
+   *Run-file keys and the observer done 13 Dec (`pressure_factor`, `velocity`, horizon observer with the rest mass
+   outside). A pressure cut of up to 5% still migrates; an inward velocity of 0.05·r/R collapses: horizon at
+   t = 41, M_irr 1.4735 (star 1.4476), rest mass outside 10⁻⁴ by t = 53 ([results](results/README.md)). Open:
+   why the star leaves outward at t ≈ 20–25 almost regardless of the perturbation.*
 4. *Comparison and convergence* with the published results; guide section and website page.
 
 **Runs** in `runs/`, results in `results/`.

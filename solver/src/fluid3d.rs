@@ -31,6 +31,11 @@ struct Metric {
 
 const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 
+/// Below this lapse a failed primitive recovery is replaced by the cold recovery instead of stopping the run:
+/// only the interior of a black hole formed by collapse gets there (at an apparent horizon the lapse of
+/// 1+log slicing is about 0.3).
+pub const COLLAPSED_LAPSE: f64 = 0.2;
+
 /// Primitive variables (ρ, v^1, v^2, v^3, p) and conserved (D, S_1, S_2, S_3, τ).
 pub type Prim5 = [f64; 5];
 pub type Cons5 = [f64; 5];
@@ -166,7 +171,9 @@ impl Fluid3d {
             // a thin surface layer (up to 10⁶ ρ_atm) can be left by truncation error with less energy
             // than its motion needs (negative internal energy): no pressure fits. Cold recovery: the
             // atmosphere's specific internal energy, density and velocity from D and S
-            Err(_) if d < 1e6 * self.rho_atm => {
+            // the same inside a collapse, where the lapse has fallen below COLLAPSED_LAPSE (deep inside the
+            // apparent horizon: what happens there cannot reach the outside)
+            Err(_) if d < 1e6 * self.rho_atm || m.alpha < COLLAPSED_LAPSE => {
                 let p = (self.eos.gamma - 1.0) * d * 1e-6;
                 let e = tau + d + p;
                 let v = (smag / e).min(1.0 - 1e-10);

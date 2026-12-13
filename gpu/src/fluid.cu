@@ -10,6 +10,7 @@
 
 // Every device function is inlined: on AMD a separate call with these per-point arrays can overflow the
 // default stack without an error (found on an RX 9070 XT for the Z4c low-storage stage, 12 Dec 2026).
+#define COLLAPSED_LAPSE 0.2 // fluid3d::COLLAPSED_LAPSE
 #define MSZ 53
 #define MG 0      // γ_ij (6)
 #define MGI 6     // γ^ij (6)
@@ -134,8 +135,8 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
     double rho, v, p;
     if (fl_eos_to_prim(gamma, d, smag, tau, guess[4], &rho, &v, &p) != 0) {
         if (d < 1e4 * rho_atm) { fl_atm(gamma, rho_atm, q); return 0; }
-        if (d < 1e6 * rho_atm) {
-            // cold recovery of a surface cell (as Fluid3d::to_prim)
+        if (d < 1e6 * rho_atm || m[MAL] < COLLAPSED_LAPSE) {
+            // cold recovery of a surface cell or inside a collapse (as Fluid3d::to_prim)
             p = (gamma - 1.0) * d * 1e-6;
             double e0 = tau + d + p;
             v = fmin(smag / e0, 1.0 - 1e-10);

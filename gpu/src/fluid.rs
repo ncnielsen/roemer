@@ -149,8 +149,8 @@ impl FluidCore {
             let m = self.gpu.stream.clone_dtoh(&self.met.slice(MSZ * p..MSZ * p + MSZ)).map_err(err)?;
             let sg = m[12];
             return Err(format!(
-                "{what}: con2prim failed inside the matter, first at ({:.3}, {:.3}, {:.3}): D = {:.4e}, S = ({:.3e}, {:.3e}, {:.3e}), tau = {:.4e} (undensitized by sqrt(gamma) = {sg:.4})",
-                c(ix), c(iy), c(iz), u[0] / sg, u[1] / sg, u[2] / sg, u[3] / sg, u[4] / sg
+                "{what}: con2prim failed inside the matter, first at ({:.3}, {:.3}, {:.3}): D = {:.4e}, S = ({:.3e}, {:.3e}, {:.3e}), tau = {:.4e} (undensitized by sqrt(gamma) = {sg:.4}), lapse {:.4}",
+                c(ix), c(iy), c(iz), u[0] / sg, u[1] / sg, u[2] / sg, u[3] / sg, u[4] / sg, m[19]
             ));
         }
         Ok(())
