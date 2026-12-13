@@ -408,7 +408,16 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 7e. Task-based parallelism for many nodes (asynchronous, with load balancing), building on 4a/4b.
 - [ ] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
 - [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
-- [ ] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
+- [x] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
+      *Done 13 Dec (branch, for 0.8): observer `kind = "fields"` (keys fields, levels, stride, precision) writes
+      XDMF 2 + HDF5 (hdf5-pure, no new dependency): `<name>_<series>.xmf`, a temporal collection rebuilt atomically at
+      every output from two series in `<name>.h5` (so checkpoints carry it), and one HDF5 file per output time, each
+      refinement box a 3DCoRectMesh block in global coordinates (z slowest). Derived: H, |M|, ψ, K, |Ψ₄|; star runs
+      rho, press, vel. `nr-run check` gives MB per output and the total. Tests: the XDMF parsed as XML, data read back
+      with the crate equal the grid bit for bit, χ equals the Brill–Lindquist formula at the XDMF coordinates; stop
+      and resume give byte-identical files (black holes with chains, and a star). Also opened with h5py (HDF5 2.0.0):
+      all checks pass. ParaView/VisIt themselves not installed here, so not yet opened in them. GPU path by reading:
+      observer steps already download the whole state (`fresh`).*
 - [ ] 7i. A Python interface: set up, run and analyse from Python and notebooks.
 - [ ] 7j. Hyperboloidal evolution (from the literature watch, adopted by the user 12 Dec; arXiv 2612.09955, 2612.12985):
       slices that reach future null infinity, so waveforms need neither extrapolation nor a characteristic code; with
@@ -613,6 +622,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 21:27: 7h done on a branch: `fields` observer, XDMF + HDF5 3D output for ParaView/VisIt (every refinement box a block, resumable byte for byte, disk estimate in `nr-run check`); checked with h5py.
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
 - 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.
 - 13 Dec 2026, 17:00: 2g: R1 at 1.2x (H100) merges at the same time as the coarse run (Ψ₄ peak at r = 40 at t = 155 vs 154; Brügmann et al.: 204): not resolution; test with 1.5x wider finest boxes (binary_r1_wide) on a third H100; 0.6 on hold until understood. Fixed: nr-run waves with uneven sample times.

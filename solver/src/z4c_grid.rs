@@ -193,13 +193,47 @@ impl Z4cGrid {
         PeriodicConstraints { hamiltonian_linf: hl, hamiltonian_l2: (h2 / c).sqrt(), momentum_linf: ml, momentum_l2: (m2 / c).sqrt() }
     }
 
+    /// The Hamiltonian constraint H and |M| = (γ^ij M_i M_j)^½ at every point (x-major order, as the grid's
+    /// points), with the matter source from outside the grid if given (as [`Self::constraints_in_shell_with`]).
+    /// NaN within 4 points of a face of a radiative grid, where the stencils would leave the grid; a periodic
+    /// grid has values everywhere. For 3D output (`fields` observer).
+    pub fn constraint_fields(&self, source: Option<&ExternalSource<'_>>) -> (Vec<f64>, Vec<f64>) {
+        let [nx, ny, nz] = self.dims;
+        let ranges = match self.boundary {
+            Z4cBoundary::Periodic => [0..nx, 0..ny, 0..nz],
+            Z4cBoundary::Sommerfeld => [4..nx - 4, 4..ny - 4, 4..nz - 4],
+        };
+        let mut order = Vec::new();
+        for ix in ranges[0].clone() {
+            for iy in ranges[1].clone() {
+                for iz in ranges[2].clone() {
+                    order.push((ix * ny + iy) * nz + iz);
+                }
+            }
+        }
+        let (mut ham, mut mom) = (vec![f64::NAN; nx * ny * nz], vec![f64::NAN; nx * ny * nz]);
+        let mut k = 0;
+        self.constraint_sweep(ranges, source, |_| true, |_, h, _, mm, _| {
+            ham[order[k]] = h;
+            mom[order[k]] = mm.sqrt();
+            k += 1;
+        });
+        (ham, mom)
+    }
+
+    /// The indices along each axis where [`Self::weyl_fields`] computes E_ij and B_ij (zero elsewhere).
+    pub fn weyl_range(&self) -> std::ops::Range<usize> {
+        let inner = self.interior();
+        inner.start + 2..inner.end - 2
+    }
+
     /// H and M_i at every point of `ranges` whose coordinates pass `keep`, in index order:
     /// `visit(x, H, M_i, γ^ij M_i M_j, √γ)`. Neighbours wrap on a periodic grid.
     fn constraint_sweep(
         &self,
         ranges: [std::ops::Range<usize>; 3],
         source: Option<&ExternalSource<'_>>,
-        keep: impl Fn([f64; 3]) -> bool,
+        keep: impl Fn([f64; 3]) -> bool + Sync,
         mut visit: impl FnMut([f64; 3], f64, [f64; 3], f64, f64),
     ) {
         let h = self.h;
@@ -253,151 +287,167 @@ impl Z4cGrid {
             }
         };
         let sym = |i: usize, j: usize| [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j];
-        for ix in ranges[0].clone() {
-            for iy in ranges[1].clone() {
-                for iz in ranges[2].clone() {
-                    let x = [self.coord(ix), self.coord(iy), self.coord(iz)];
-                    if !keep(x) {
-                        continue;
+        // every point on its own (in parallel, slab by slab), then visited in index order: the same values and the
+        // same order of summation as a plain loop
+        let point = |ix: usize, iy: usize, iz: usize| -> Option<([f64; 3], f64, [f64; 3], f64, f64)> {
+            let x = [self.coord(ix), self.coord(iy), self.coord(iz)];
+            if !keep(x) {
+                return None;
+            }
+            let (g, gi, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
+            let gl = |i: usize, j: usize| g[sym(i, j)];
+            let gu = |i: usize, j: usize| gi[sym(i, j)];
+            let kl = |i: usize, j: usize| k[sym(i, j)];
+            let mut dg = [[0.0; 6]; 3];
+            let mut dk = [[0.0; 6]; 3];
+            let mut ddg = [[[0.0; 6]; 3]; 3];
+            for a in 0..3 {
+                for c in 0..6 {
+                    dg[a][c] = d1(ix, iy, iz, a, c);
+                    dk[a][c] = d1(ix, iy, iz, a, 6 + c);
+                    for b in a..3 {
+                        let v = d2(ix, iy, iz, a, b, c);
+                        ddg[a][b][c] = v;
+                        ddg[b][a][c] = v;
                     }
-                    let (g, gi, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
-                    let gl = |i: usize, j: usize| g[sym(i, j)];
-                    let gu = |i: usize, j: usize| gi[sym(i, j)];
-                    let kl = |i: usize, j: usize| k[sym(i, j)];
-                    let mut dg = [[0.0; 6]; 3];
-                    let mut dk = [[0.0; 6]; 3];
-                    let mut ddg = [[[0.0; 6]; 3]; 3];
-                    for a in 0..3 {
-                        for c in 0..6 {
-                            dg[a][c] = d1(ix, iy, iz, a, c);
-                            dk[a][c] = d1(ix, iy, iz, a, 6 + c);
-                            for b in a..3 {
-                                let v = d2(ix, iy, iz, a, b, c);
-                                ddg[a][b][c] = v;
-                                ddg[b][a][c] = v;
-                            }
+                }
+            }
+            // Γ_kij (lowered), Γ^k_ij, ∂_l Γ^k_ij
+            let mut gl3 = [[[0.0; 3]; 3]; 3];
+            let mut dgl3 = [[[[0.0; 3]; 3]; 3]; 3];
+            for kk in 0..3 {
+                for i in 0..3 {
+                    for j in 0..3 {
+                        gl3[kk][i][j] = 0.5 * (dg[i][sym(kk, j)] + dg[j][sym(kk, i)] - dg[kk][sym(i, j)]);
+                        for l in 0..3 {
+                            dgl3[l][kk][i][j] = 0.5 * (ddg[l][i][sym(kk, j)] + ddg[l][j][sym(kk, i)] - ddg[l][kk][sym(i, j)]);
                         }
                     }
-                    // Γ_kij (lowered), Γ^k_ij, ∂_l Γ^k_ij
-                    let mut gl3 = [[[0.0; 3]; 3]; 3];
-                    let mut dgl3 = [[[[0.0; 3]; 3]; 3]; 3];
-                    for kk in 0..3 {
-                        for i in 0..3 {
-                            for j in 0..3 {
-                                gl3[kk][i][j] = 0.5 * (dg[i][sym(kk, j)] + dg[j][sym(kk, i)] - dg[kk][sym(i, j)]);
-                                for l in 0..3 {
-                                    dgl3[l][kk][i][j] = 0.5 * (ddg[l][i][sym(kk, j)] + ddg[l][j][sym(kk, i)] - ddg[l][kk][sym(i, j)]);
-                                }
-                            }
-                        }
-                    }
-                    let mut gam = [[[0.0; 3]; 3]; 3];
-                    let mut dgam = [[[[0.0; 3]; 3]; 3]; 3];
-                    for kk in 0..3 {
-                        for i in 0..3 {
-                            for j in 0..3 {
-                                let mut v = 0.0;
-                                for m in 0..3 {
-                                    v += gu(kk, m) * gl3[m][i][j];
-                                }
-                                gam[kk][i][j] = v;
-                                for l in 0..3 {
-                                    let mut w = 0.0;
-                                    for m in 0..3 {
-                                        // ∂_l γ^km = −γ^ka γ^mb ∂_l γ_ab
-                                        let mut dgu = 0.0;
-                                        for a in 0..3 {
-                                            for b in 0..3 {
-                                                dgu -= gu(kk, a) * gu(m, b) * dg[l][sym(a, b)];
-                                            }
-                                        }
-                                        w += dgu * gl3[m][i][j] + gu(kk, m) * dgl3[l][m][i][j];
-                                    }
-                                    dgam[l][kk][i][j] = w;
-                                }
-                            }
-                        }
-                    }
-                    // R_ij = ∂_k Γ^k_ij − ∂_j Γ^k_ik + Γ^k_kl Γ^l_ij − Γ^k_jl Γ^l_ik
-                    let mut rs = 0.0;
-                    for i in 0..3 {
-                        for j in 0..3 {
-                            let mut r = 0.0;
-                            for kk in 0..3 {
-                                r += dgam[kk][kk][i][j] - dgam[j][kk][i][kk];
-                                for l in 0..3 {
-                                    r += gam[kk][kk][l] * gam[l][i][j] - gam[kk][j][l] * gam[l][i][kk];
-                                }
-                            }
-                            rs += gu(i, j) * r;
-                        }
-                    }
-                    let mut kk2 = 0.0;
-                    for i in 0..3 {
-                        for j in 0..3 {
-                            for a in 0..3 {
-                                for b in 0..3 {
-                                    kk2 += gu(i, a) * gu(j, b) * kl(i, j) * kl(a, b);
-                                }
-                            }
-                        }
-                    }
-                    let (rho, s_i) = match (source, self.matter.as_deref()) {
-                        (Some(f), _) => f(ix, iy, iz, sqrtg),
-                        (None, Some(m)) => {
-                            let b = self.base(ix, iy, iz);
-                            let u = &self.data[b..b + F];
-                            let p = crate::matter::MatterPoint {
-                                fields: &self.data[b + F..b + self.stride],
-                                gamma: g,
-                                alpha: u[Z_ALPHA],
-                                beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
-                                ktr,
-                                x,
-                            };
-                            let se = m.stress_energy(&p);
-                            (se.rho, se.s_i)
-                        }
-                        (None, None) => (0.0, [0.0; 3]),
-                    };
-                    let ham = rs + ktr * ktr - kk2 - 16.0 * std::f64::consts::PI * rho;
-                    // M_i = γ^jk (∂_k K_ji − Γ^m_kj K_mi − Γ^m_ki K_jm) − ∂_i K − 8π S_i
-                    let mut mom = [0.0; 3];
-                    for i in 0..3 {
+                }
+            }
+            let mut gam = [[[0.0; 3]; 3]; 3];
+            let mut dgam = [[[[0.0; 3]; 3]; 3]; 3];
+            for kk in 0..3 {
+                for i in 0..3 {
+                    for j in 0..3 {
                         let mut v = 0.0;
-                        for j in 0..3 {
-                            for kk in 0..3 {
-                                let mut t = dk[kk][sym(j, i)];
-                                for m in 0..3 {
-                                    t -= gam[m][kk][j] * kl(m, i) + gam[m][kk][i] * kl(j, m);
-                                }
-                                v += gu(j, kk) * t;
-                            }
+                        for m in 0..3 {
+                            v += gu(kk, m) * gl3[m][i][j];
                         }
-                        // ∂_i K = ∂_i γ^jk K_jk + γ^jk ∂_i K_jk
-                        let mut dtr = 0.0;
-                        for j in 0..3 {
-                            for kk in 0..3 {
+                        gam[kk][i][j] = v;
+                        for l in 0..3 {
+                            let mut w = 0.0;
+                            for m in 0..3 {
+                                // ∂_l γ^km = −γ^ka γ^mb ∂_l γ_ab
                                 let mut dgu = 0.0;
                                 for a in 0..3 {
                                     for b in 0..3 {
-                                        dgu -= gu(j, a) * gu(kk, b) * dg[i][sym(a, b)];
+                                        dgu -= gu(kk, a) * gu(m, b) * dg[l][sym(a, b)];
                                     }
                                 }
-                                dtr += dgu * kl(j, kk) + gu(j, kk) * dk[i][sym(j, kk)];
+                                w += dgu * gl3[m][i][j] + gu(kk, m) * dgl3[l][m][i][j];
+                            }
+                            dgam[l][kk][i][j] = w;
+                        }
+                    }
+                }
+            }
+            // R_ij = ∂_k Γ^k_ij − ∂_j Γ^k_ik + Γ^k_kl Γ^l_ij − Γ^k_jl Γ^l_ik
+            let mut rs = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    let mut r = 0.0;
+                    for kk in 0..3 {
+                        r += dgam[kk][kk][i][j] - dgam[j][kk][i][kk];
+                        for l in 0..3 {
+                            r += gam[kk][kk][l] * gam[l][i][j] - gam[kk][j][l] * gam[l][i][kk];
+                        }
+                    }
+                    rs += gu(i, j) * r;
+                }
+            }
+            let mut kk2 = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    for a in 0..3 {
+                        for b in 0..3 {
+                            kk2 += gu(i, a) * gu(j, b) * kl(i, j) * kl(a, b);
+                        }
+                    }
+                }
+            }
+            let (rho, s_i) = match (source, self.matter.as_deref()) {
+                (Some(f), _) => f(ix, iy, iz, sqrtg),
+                (None, Some(m)) => {
+                    let b = self.base(ix, iy, iz);
+                    let u = &self.data[b..b + F];
+                    let p = crate::matter::MatterPoint {
+                        fields: &self.data[b + F..b + self.stride],
+                        gamma: g,
+                        alpha: u[Z_ALPHA],
+                        beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
+                        ktr,
+                        x,
+                    };
+                    let se = m.stress_energy(&p);
+                    (se.rho, se.s_i)
+                }
+                (None, None) => (0.0, [0.0; 3]),
+            };
+            let ham = rs + ktr * ktr - kk2 - 16.0 * std::f64::consts::PI * rho;
+            // M_i = γ^jk (∂_k K_ji − Γ^m_kj K_mi − Γ^m_ki K_jm) − ∂_i K − 8π S_i
+            let mut mom = [0.0; 3];
+            for i in 0..3 {
+                let mut v = 0.0;
+                for j in 0..3 {
+                    for kk in 0..3 {
+                        let mut t = dk[kk][sym(j, i)];
+                        for m in 0..3 {
+                            t -= gam[m][kk][j] * kl(m, i) + gam[m][kk][i] * kl(j, m);
+                        }
+                        v += gu(j, kk) * t;
+                    }
+                }
+                // ∂_i K = ∂_i γ^jk K_jk + γ^jk ∂_i K_jk
+                let mut dtr = 0.0;
+                for j in 0..3 {
+                    for kk in 0..3 {
+                        let mut dgu = 0.0;
+                        for a in 0..3 {
+                            for b in 0..3 {
+                                dgu -= gu(j, a) * gu(kk, b) * dg[i][sym(a, b)];
                             }
                         }
-                        mom[i] = v - dtr - 8.0 * std::f64::consts::PI * s_i[i];
+                        dtr += dgu * kl(j, kk) + gu(j, kk) * dk[i][sym(j, kk)];
                     }
-                    let mut mm = 0.0;
-                    for i in 0..3 {
-                        for j in 0..3 {
-                            mm += gu(i, j) * mom[i] * mom[j];
+                }
+                mom[i] = v - dtr - 8.0 * std::f64::consts::PI * s_i[i];
+            }
+            let mut mm = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    mm += gu(i, j) * mom[i] * mom[j];
+                }
+            }
+            let _ = gl;
+            Some((x, ham, mom, mm, sqrtg))
+        };
+        let xs: Vec<usize> = ranges[0].clone().collect();
+        for batch in xs.chunks(16) {
+            let rows: Vec<Vec<_>> = batch
+                .par_iter()
+                .map(|&ix| {
+                    let mut row = Vec::new();
+                    for iy in ranges[1].clone() {
+                        for iz in ranges[2].clone() {
+                            row.extend(point(ix, iy, iz));
                         }
                     }
-                    let _ = gl;
-                    visit(x, ham, mom, mm, sqrtg);
-                }
+                    row
+                })
+                .collect();
+            for (x, ham, mom, mm, sqrtg) in rows.into_iter().flatten() {
+                visit(x, ham, mom, mm, sqrtg);
             }
         }
     }
