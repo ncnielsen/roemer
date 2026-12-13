@@ -16,13 +16,14 @@ level 5 on, on the RTX 4090 next to the production runs: 6918 s.
 
 | | this run | equal-mass non-spinning reference |
 |---|---|---|
-| dimensionless spin χ | 0.6875 (±0.0001 over t = 170–250) | 0.6865 (Scheel et al. 2009, as remembered) |
-| Christodoulou mass M_H | 0.9649 | 0.9516 (same source) |
+| dimensionless spin χ | 0.6875 (±0.0001 over t = 170–250) | 0.68646 ± 0.00004 (Scheel et al. 2009, arXiv:0810.1767) |
+| Christodoulou mass M_H | 0.9649; per initial horizon masses (2 × 0.5028): 0.9596 | final/initial mass 0.95162 ± 0.00002 (same source) |
 | irreducible mass | 0.8964 | |
 | J_z | 0.6401 | |
 
-The spin agrees to 0.15%; the mass is 1.4% high (resolution: the finest spacing M/32 is coarse for this; to be
-checked with a convergence series).
+The spin agrees to 0.15%; the mass ratio is 0.8% high (resolution: the finest spacing M/32 is coarse for this;
+to be checked with a convergence series). The reference values are confirmed against the paper; R1's initial
+parameters still have to be checked against Brügmann et al. 2008.
 
 ## Radiation (`nr-run waves binary_r1.h5 --mass 1`, Ψ₄ modes l ≤ 4 at r = 30, 40, 50)
 
