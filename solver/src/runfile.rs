@@ -9,6 +9,8 @@
 //! centre = [0.0, 0.0, 0.0]
 //! follow = 1               # optional: levels follow_from.. follow puncture 1 (or "mean": the punctures' mean)
 //! follow_from = 1          # the coarsest level that moves
+//! chains_from = 3          # optional: levels 3.. hold one box per puncture, following it (merged when they meet)
+//! chain_points = 33        # points per side of those boxes (default: points)
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
 //! kind = "punctures"       # "flat", "punctures", "tov", or a kind a study provides (its keys kept as a table)
@@ -66,6 +68,10 @@ pub struct GridSpec {
     /// Refined levels from `follow_from` on move with this target (whole parent cells at a time).
     pub follow: Option<Follow>,
     pub follow_from: usize,
+    /// Levels from this one on hold one box per puncture (of `chain_points` per side), each following its
+    /// puncture, merged when they meet (`refinement_tree`); the coarser levels are single boxes.
+    pub chains_from: Option<usize>,
+    pub chain_points: usize,
 }
 
 /// What moving refinement boxes follow.
@@ -212,7 +218,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     }
     // grid
     let g = table(&root, "grid")?;
-    check_keys(g, "grid", &["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from"])?;
+    check_keys(g, "grid", &["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains_from", "chain_points"])?;
     let follow = match g.get("follow") {
         None => None,
         Some(v) => match (v.as_integer(), v.as_str()) {
@@ -235,7 +241,25 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         periodic,
         follow,
         follow_from: int(g, "grid", "follow_from", Some(1))?,
+        chains_from: match g.get("chains_from") {
+            None => None,
+            Some(_) => Some(int(g, "grid", "chains_from", None)?),
+        },
+        chain_points: 0,
     };
+    let mut grid = grid;
+    grid.chain_points = int(g, "grid", "chain_points", Some(grid.points))?;
+    if let Some(c) = grid.chains_from {
+        if grid.follow.is_some() {
+            return Err("[grid] chains_from: the chains follow their punctures; leave out follow".into());
+        }
+        if c < 1 || c >= grid.levels {
+            return Err(format!("[grid] chains_from = {c}: use 1 ≤ chains_from < levels (levels = {})", grid.levels));
+        }
+        if grid.chain_points < 9 || grid.chain_points % 4 != 1 {
+            return Err(format!("[grid] chain_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points));
+        }
+    }
     if grid.follow.is_some() && (grid.levels < 2 || grid.follow_from < 1 || grid.follow_from >= grid.levels) {
         return Err(format!("[grid] follow needs refined levels and 1 ≤ follow_from < levels (levels = {}, follow_from = {})", grid.levels, grid.follow_from));
     }

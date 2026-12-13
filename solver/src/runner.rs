@@ -18,7 +18,7 @@
 use crate::horizon::{find_horizon, HorizonSettings};
 use crate::output::RunOutput;
 use crate::punctures::{brill_lindquist, psi, BowenYork, BowenYorkData, InitialLapse, Puncture};
-use crate::refinement::Refined;
+use crate::refinement_tree::RefinedTree;
 use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
@@ -30,38 +30,55 @@ fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
     o.keys.get(k).and_then(|v| v.as_integer()).map_or(d, |v| v as usize)
 }
 
-/// Half-width of level `l`.
-fn half_width(r: &Refined, l: usize) -> f64 {
-    (r.levels[l].n() - 1) as f64 / 2.0 * r.levels[l].h()
+/// Half-width of the first box of level `l`.
+fn half_width(r: &RefinedTree, l: usize) -> f64 {
+    r.levels[l][0].half_width()
 }
 
-/// The levels of `rf` with their initial data.
-pub fn build(rf: &RunFile) -> Result<Refined, String> {
+/// The box of level `l` that contains `x`, else the first.
+fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
+    r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
+}
+
+/// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
+/// `chains_from`, single boxes down to that level and one box per puncture below.
+pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
     let g = &rf.grid;
-    let levels: Vec<Z4cGrid> = (0..g.levels)
-        .map(|l| {
-            let h = g.spacing / (1u64 << l) as f64;
-            Z4cGrid::new(g.points, h, if g.periodic { Z4cBoundary::Periodic } else { Z4cBoundary::Sommerfeld })
-        })
-        .collect();
-    let mut r = Refined::new_centred(levels, g.centre);
+    let layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = match g.chains_from {
+        Some(c) => {
+            let ps: Vec<[f64; 3]> = match &rf.initial_data {
+                InitialDataSpec::Punctures(ps) if !ps.is_empty() => ps.iter().map(|p| p.position).collect(),
+                _ => return Err("[grid] chains_from needs punctures".into()),
+            };
+            RefinedTree::puncture_layout(g.points, g.chain_points, g.spacing, g.levels, c, g.centre, &ps)
+        }
+        None => (0..g.levels)
+            .map(|l| {
+                let h = g.spacing / (1u64 << l) as f64;
+                vec![(Z4cGrid::new(g.points, h, if g.periodic { Z4cBoundary::Periodic } else { Z4cBoundary::Sommerfeld }), g.centre)]
+            })
+            .collect(),
+    };
+    let mut r = RefinedTree::new(layout)?;
     if !g.periodic {
-        r.levels[0].set_radpower(Some(1.0));
+        r.levels[0][0].grid.set_radpower(Some(1.0));
     }
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
         InitialDataSpec::Punctures(ps) => {
-            // no puncture on a grid point of any level
+            // no puncture on a grid point of any box
             for (i, p) in ps.iter().enumerate() {
-                for l in 0..r.levels.len() {
-                    let (h, o) = (r.levels[l].h(), r.origin(l));
-                    let on_point = (0..3).all(|a| {
-                        let s = (p.position[a] - o[a]) / h + 0.5 * (r.levels[l].n() - 1) as f64;
-                        (s - s.round()).abs() < 1e-6
-                    });
-                    if on_point {
-                        return Err(format!("puncture {} at {:?} lies on a grid point of level {l}: move it by half a cell", i + 1, p.position));
+                for (l, level) in r.levels.iter().enumerate() {
+                    for node in level {
+                        let (h, o, n) = (node.grid.h(), node.origin, node.grid.n());
+                        let on_point = (0..3).all(|a| {
+                            let s = (p.position[a] - o[a]) / h + 0.5 * (n - 1) as f64;
+                            (s - s.round()).abs() < 1e-6
+                        });
+                        if on_point {
+                            return Err(format!("puncture {} at {:?} lies on a grid point of level {l}: move it by half a cell", i + 1, p.position));
+                        }
                     }
                 }
             }
@@ -70,23 +87,23 @@ pub fn build(rf: &RunFile) -> Result<Refined, String> {
                 let bl: Vec<Puncture> = ps.iter().map(|p| Puncture { mass: p.mass, position: p.position }).collect();
                 r.fill_from_adm(brill_lindquist(bl, lapse));
             } else {
-                // the puncture equation is solved on every level in its own (local) coordinates
-                for l in 0..r.levels.len() {
-                    let o = r.origin(l);
+                // the puncture equation is solved on every box in its own (local) coordinates
+                for node in r.levels.iter_mut().flatten() {
+                    let o = node.origin;
                     let local: Vec<BowenYork> = ps
                         .iter()
                         .map(|p| BowenYork { mass: p.mass, position: [p.position[0] - o[0], p.position[1] - o[1], p.position[2] - o[2]], momentum: p.momentum, spin: p.spin })
                         .collect();
-                    let (n, h) = (r.levels[l].n(), r.levels[l].h());
+                    let (n, h) = (node.grid.n(), node.grid.h());
                     let data = BowenYorkData::solve(local, n, h, 1e-10)?;
-                    r.levels[l].fill_from_adm(data.adm(lapse));
+                    node.grid.fill_from_adm(data.adm(lapse));
                 }
             }
         }
         // the star's spacetime on its one level (the fluid itself is set up by the fluid branch of run_with)
         InitialDataSpec::Tov { k, gamma, rho_c, .. } => {
             let tov = crate::fluid3d::Tov::solve(*k, *gamma, *rho_c);
-            r.levels[0].fill_from_adm(|x| tov.at(x).0);
+            r.levels[0][0].grid.fill_from_adm(|x| tov.at(x).0);
         }
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
     }
@@ -108,13 +125,17 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
         }
         let l = key_usize(o, "level", g.levels).clamp(1, g.levels) - 1;
         let h = g.spacing / (1u64 << l) as f64;
-        let half = (g.points - 1) as f64 / 2.0 * h;
+        let chain = g.chains_from.is_some_and(|c| l >= c);
+        let half = (if chain { g.chain_points } else { g.points } - 1) as f64 / 2.0 * h;
         let centre = match o.keys.get("puncture").and_then(|v| v.as_integer()) {
             Some(k) if k >= 1 && (k as usize) <= punctures.len() => punctures[k as usize - 1],
             Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len())),
+            // a common horizon on a level of chains is searched once the chains have merged
+            None if chain => continue,
             None => g.centre,
         };
-        let off = (0..3).map(|a| (centre[a] - g.centre[a]).abs()).fold(0.0, f64::max);
+        // a chain's box is centred on its puncture to within half a parent cell
+        let off = if chain { h } else { (0..3).map(|a| (centre[a] - g.centre[a]).abs()).fold(0.0, f64::max) };
         let reach = 1.3 * key_f64(o, "r0", 1.0) + off;
         if reach > half - 4.0 * h {
             return Err(format!(
@@ -132,7 +153,14 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
 /// What `nr-run check` reports: levels, points, memory, observers.
 pub fn describe(rf: &RunFile) -> String {
     let g = &rf.grid;
-    let pts = g.points.pow(3) * g.levels;
+    let n_punct = match &rf.initial_data {
+        InitialDataSpec::Punctures(p) => p.len(),
+        _ => 0,
+    };
+    let pts = match g.chains_from {
+        Some(c) => g.points.pow(3) * c + g.chain_points.pow(3) * n_punct * (g.levels - c),
+        None => g.points.pow(3) * g.levels,
+    };
     let mut s = format!(
         "{} level(s) of {}³, spacing {:.4} … {:.4}, half-width {:.3} … {:.3}, {:.3} M points, about {:.2} GB",
         g.levels,
@@ -144,6 +172,9 @@ pub fn describe(rf: &RunFile) -> String {
         pts as f64 / 1e6,
         pts as f64 * 22.0 * 8.0 * 6.0 / 1e9
     );
+    if let Some(c) = g.chains_from {
+        s += &format!("; levels {}.. one box of {}³ per puncture", c + 1, g.chain_points);
+    }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     s
 }
@@ -185,20 +216,20 @@ pub trait StarStepper {
 /// for bit. The runner copies back only what it needs: the shift for puncture tracking at every step,
 /// level 0 at every step when a Ψ₄ flux is accumulated, everything for observers and checkpoints.
 pub trait RefinedStepper {
-    /// One coarse step (finer levels take 2^l steps), as `Refined::step`.
+    /// One coarse step (finer levels take 2^l steps), as `RefinedTree::step`.
     fn step(&mut self, dt: f64, params: &crate::z4c::Z4cParams, eps_ko: f64) -> Result<(), String>;
-    /// Copy the whole state into `r` (fields of every level, time, origins, time history).
-    fn download_into(&mut self, r: &mut crate::refinement::Refined) -> Result<(), String>;
-    /// Copy the fields of level `l` into `r.levels[l]`.
-    fn download_level(&mut self, l: usize, r: &mut crate::refinement::Refined) -> Result<(), String>;
-    /// Copy the shift β^i of every level into `r` (the other fields stay as they are).
-    fn download_shift(&mut self, r: &mut crate::refinement::Refined) -> Result<(), String>;
-    /// Replace the state by `r`'s (after moving levels on the processor).
-    fn upload_from(&mut self, r: &crate::refinement::Refined) -> Result<(), String>;
+    /// Copy the whole state into `r` (fields of every box, time, time history).
+    fn download_into(&mut self, r: &mut RefinedTree) -> Result<(), String>;
+    /// Copy the fields of the boxes of level `l` into `r.levels[l]`.
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> Result<(), String>;
+    /// Copy the shift β^i of every box into `r` (the other fields stay as they are).
+    fn download_shift(&mut self, r: &mut RefinedTree) -> Result<(), String>;
+    /// Replace the state by `r`'s (after moving or merging boxes on the processor).
+    fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String>;
 }
 
 /// Makes a [`RefinedStepper`] from the processor hierarchy (the state to start from).
-pub type RefinedStepperFactory = fn(&crate::refinement::Refined) -> Result<Box<dyn RefinedStepper>, String>;
+pub type RefinedStepperFactory = fn(&RefinedTree) -> Result<Box<dyn RefinedStepper>, String>;
 
 /// Makes a [`StarStepper`] from the processor objects (the state to start from) and the Cowling flag.
 pub type StarStepperFactory = fn(&crate::fluid3d::FluidZ4c, bool) -> Result<Box<dyn StarStepper>, String>;
@@ -240,8 +271,9 @@ impl CkRead<'_> {
         Ok(self.take(n)?.to_vec())
     }
 }
-const CK_MAGIC: &[u8; 8] = b"NRCKPT03";
-/// The previous format (without the horizon surfaces), still read.
+const CK_MAGIC: &[u8; 8] = b"NRCKPT04";
+/// Earlier formats, still read: 03 (one box per level), 02 (also without the horizon surfaces).
+const CK_MAGIC_03: &[u8; 8] = b"NRCKPT03";
 const CK_MAGIC_02: &[u8; 8] = b"NRCKPT02";
 
 /// The mutable state of a run between steps.
@@ -255,24 +287,34 @@ struct RunState {
     horizon_coefs: Vec<Option<Vec<f64>>>,
 }
 
-fn save_checkpoint(path: &Path, identity: &str, r: &Refined, st: &RunState, out: &RunOutput) -> Result<(), String> {
+fn save_checkpoint(path: &Path, identity: &str, r: &RefinedTree, st: &RunState, out: &RunOutput) -> Result<(), String> {
     let mut c = Ck(CK_MAGIC.to_vec());
     c.bytes(identity.as_bytes());
     c.u64(st.step as u64);
-    let (t, origins, older) = r.checkpoint_state();
-    c.f64s(&[t]);
-    c.f64s(&origins.iter().flatten().copied().collect::<Vec<_>>());
-    for o in &older {
-        match o {
-            Some(v) => {
-                c.u64(1);
-                c.f64s(v);
-            }
-            None => c.u64(0),
+    c.f64s(&[r.t]);
+    // the layout: per level the number of boxes, per box its points, centre and parent
+    c.u64(r.levels.len() as u64);
+    for level in &r.levels {
+        c.u64(level.len() as u64);
+        for node in level {
+            c.u64(node.grid.n() as u64);
+            c.f64s(&node.origin);
+            c.u64(node.parent as u64);
         }
     }
-    for g in &r.levels {
-        c.f64s(g.raw());
+    for (l, level) in r.levels.iter().enumerate() {
+        for i in 0..level.len() {
+            match r.older(l, i) {
+                Some(v) => {
+                    c.u64(1);
+                    c.f64s(v);
+                }
+                None => c.u64(0),
+            }
+        }
+    }
+    for node in r.levels.iter().flatten() {
+        c.f64s(node.grid.raw());
     }
     c.f64s(&st.tracked.iter().flatten().copied().collect::<Vec<_>>());
     c.f64s(&st.guesses);
@@ -305,12 +347,12 @@ fn save_checkpoint(path: &Path, identity: &str, r: &Refined, st: &RunState, out:
     std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn load_checkpoint(path: &Path, identity: &str, r: &mut Refined, n_obs: usize) -> Result<Option<(RunState, RunOutput)>, String> {
+fn load_checkpoint(path: &Path, identity: &str, r: &mut RefinedTree, n_obs: usize) -> Result<Option<(RunState, RunOutput)>, String> {
     let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
     let mut c = CkRead(&bytes, 0);
-    let magic = c.take(8)?;
-    let v3 = magic == CK_MAGIC;
-    if !v3 && magic != CK_MAGIC_02 {
+    let magic = c.take(8)?.to_vec();
+    let (v4, v3) = (magic == CK_MAGIC, magic == CK_MAGIC_03);
+    if !v4 && !v3 && magic != CK_MAGIC_02 {
         return Err(format!("{}: not a format-2 checkpoint", path.display()));
     }
     if c.bytes()? != identity.as_bytes() {
@@ -318,20 +360,46 @@ fn load_checkpoint(path: &Path, identity: &str, r: &mut Refined, n_obs: usize) -
     }
     let step = c.u64()? as usize;
     let t = c.f64s()?[0];
-    let o = c.f64s()?;
-    let origins: Vec<[f64; 3]> = o.chunks(3).map(|v| [v[0], v[1], v[2]]).collect();
-    let mut older = Vec::new();
-    for _ in 0..r.levels.len() {
-        older.push(if c.u64()? == 1 { Some(c.f64s()?) } else { None });
+    if v4 {
+        let n_levels = c.u64()? as usize;
+        let mut layout = Vec::new();
+        for _ in 0..n_levels {
+            let k = c.u64()? as usize;
+            let mut boxes = Vec::new();
+            for _ in 0..k {
+                let n = c.u64()? as usize;
+                let o = c.f64s()?;
+                let parent = c.u64()? as usize;
+                boxes.push((n, [o[0], o[1], o[2]], parent));
+            }
+            layout.push(boxes);
+        }
+        r.set_layout(&layout)?;
+        for (l, boxes) in layout.iter().enumerate() {
+            for i in 0..boxes.len() {
+                let v = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
+                r.set_older(l, i, v);
+            }
+        }
+    } else {
+        // one box per level: the origins, then each level's time history
+        let o = c.f64s()?;
+        for (l, v) in o.chunks(3).enumerate() {
+            r.levels.get_mut(l).ok_or("checkpoint: the levels differ from the run file")?[0].origin = [v[0], v[1], v[2]];
+        }
+        for l in 0..r.levels.len() {
+            let v = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
+            r.set_older(l, 0, v);
+        }
     }
-    for g in r.levels.iter_mut() {
+    for node in r.levels.iter_mut().flatten() {
         let v = c.f64s()?;
-        if v.len() != g.raw().len() {
+        if v.len() != node.grid.raw().len() {
             return Err("checkpoint: grid sizes differ".into());
         }
-        g.raw_mut().copy_from_slice(&v);
+        node.grid.raw_mut().copy_from_slice(&v);
     }
-    r.restore_state(t, origins, older);
+    r.t = t;
     let tr = c.f64s()?;
     let tracked = tr.chunks(3).map(|v| [v[0], v[1], v[2]]).collect();
     let guesses = c.f64s()?;
@@ -341,7 +409,7 @@ fn load_checkpoint(path: &Path, identity: &str, r: &mut Refined, n_obs: usize) -
         flux_states.push(if c.u64()? == 1 { Some((c.f64s()?, c.f64s()?[0])) } else { None });
     }
     let mut horizon_coefs = vec![None; n_obs];
-    if v3 {
+    if v3 || v4 {
         for h in horizon_coefs.iter_mut() {
             *h = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
         }
@@ -484,7 +552,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         }
         // Ψ₄ is accumulated every step for the energy integral
         for f in fluxes.iter_mut().flatten() {
-            let c = &r.levels[0];
+            let c = &r.levels[0][0].grid;
             let psi4 = crate::psi4::sample_psi4(&c.weyl_fields(), c.n(), c.h(), &f.0);
             let (de, _) = f.1.add(&psi4, dt);
             f.2 += de * dt;
@@ -498,33 +566,40 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 "constraints" => {
                     let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
                     let hw = half_width(&r, l);
-                    let c = r.levels[l].constraints_in_shell([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw));
+                    let c = r.levels[l][0].grid.constraints_in_shell([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw));
                     vec![t, c.hamiltonian_rms, c.momentum_rms]
                 }
                 "adm" => {
                     let (rad, nt) = (key_f64(o, "radius", 0.8 * half_width(&r, 0)), key_usize(o, "n_theta", 16));
-                    vec![t, r.levels[0].adm_mass(rad, nt), r.levels[0].adm_angular_momentum_z(rad, nt)]
+                    vec![t, r.levels[0][0].grid.adm_mass(rad, nt), r.levels[0][0].grid.adm_angular_momentum_z(rad, nt)]
                 }
                 "horizon" => {
                     let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
-                    let o_l = r.origin(l);
                     let centre = match o.keys.get("puncture").and_then(|v| v.as_integer()) {
                         Some(k) if k >= 1 && (k as usize) <= tracked.len() => tracked[k as usize - 1],
                         _ => rf.grid.centre,
                     };
+                    // the box of this level holding the puncture; for a common horizon the box holding all
+                    // punctures (once the chains have merged), else the one at the centre
+                    let common_box = (tracked.len() >= 2).then(|| r.levels[l].iter().position(|n| tracked.iter().all(|p| n.contains(*p)))).flatten();
+                    let bi = match (o.keys.contains_key("puncture"), common_box) {
+                        (false, Some(b)) => b,
+                        _ => box_at(&r, l, centre),
+                    };
+                    let (o_l, grid_l) = (r.levels[l][bi].origin, &r.levels[l][bi].grid);
                     let local = [centre[0] - o_l[0], centre[1] - o_l[1], centre[2] - o_l[2]];
                     let hs = HorizonSettings { l_max: key_usize(o, "l_max", 6), n_theta: 2 * key_usize(o, "l_max", 6) + 2, tol: 1e-7, ..Default::default() };
                     // the common horizon of several punctures (no `puncture` key): from the last surface
                     // found, else from ellipsoids along the punctures' axis (find_common_horizon)
                     let common = !o.keys.contains_key("puncture") && tracked.len() >= 2;
                     let found = if common {
-                        let warm = horizon_coefs[i].clone().filter(|c| c.len() == (hs.l_max + 1) * (hs.l_max + 1)).and_then(|c| crate::horizon::find_horizon_from(&r.levels[l], local, c, &hs));
+                        let warm = horizon_coefs[i].clone().filter(|c| c.len() == (hs.l_max + 1) * (hs.l_max + 1)).and_then(|c| crate::horizon::find_horizon_from(grid_l, local, c, &hs));
                         warm.or_else(|| {
                             let pl: Vec<[f64; 3]> = tracked.iter().map(|p| [p[0] - o_l[0], p[1] - o_l[1], p[2] - o_l[2]]).collect();
-                            crate::horizon::find_common_horizon(&r.levels[l], local, &pl, total_mass, &hs)
+                            crate::horizon::find_common_horizon(grid_l, local, &pl, total_mass, &hs)
                         })
                     } else {
-                        find_horizon(&r.levels[l], local, guesses[i] * 1.3, &hs)
+                        find_horizon(grid_l, local, guesses[i] * 1.3, &hs)
                     };
                     if common {
                         horizon_coefs[i] = found.as_ref().map(|h| h.coefficients.clone());
@@ -540,7 +615,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 "track" => std::iter::once(t).chain(tracked.iter().flat_map(|p| *p)).collect(),
                 "psi4" => {
                     let f = fluxes[i].as_ref().unwrap();
-                    let c = &r.levels[0];
+                    let c = &r.levels[0][0].grid;
                     let psi4 = crate::psi4::sample_psi4(&c.weyl_fields(), c.n(), c.h(), &f.0);
                     let m = |l: i64, mm: i64| {
                         let v = crate::psi4::psi4_mode(&f.0, &psi4, l, mm);
@@ -555,7 +630,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         if s % 10 == 0 {
             log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
         }
-        let finite = !fresh || r.levels.iter().all(|g| g.raw().iter().all(|v| v.is_finite()));
+        let finite = !fresh || r.levels.iter().flatten().all(|n| n.grid.raw().iter().all(|v| v.is_finite()));
         if !finite {
             out.set_attr("result", &format!("non-finite state at t = {t}"));
             out.write(&path)?;
@@ -578,9 +653,25 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             for p in tracked.iter_mut() {
                 *p = r.track(*p, dt);
             }
-            // moving boxes: the refined levels follow their target (whole parent cells at a time);
-            // on the GPU the move goes through the processor hierarchy
-            if let Some(f) = rf.grid.follow {
+            // moving boxes: the refined levels follow their target, or with chains each box its punctures
+            // (whole parent cells at a time, merged when they meet); on the GPU through the processor objects
+            let t_now = (s + 1) as f64 * dt;
+            if let Some(from) = rf.grid.chains_from {
+                if r.needs_follow(from, &tracked) {
+                    if let Some(g) = gpu.as_mut() {
+                        g.download_into(&mut r)?;
+                    }
+                    let before: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
+                    r.follow(from, &tracked).map_err(|e| format!("t = {t_now}: {e}"))?;
+                    let after: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
+                    if after != before {
+                        log(&format!("{name}: t = {t_now:.3}: boxes merged, now {after:?} per level"));
+                    }
+                    if let Some(g) = gpu.as_mut() {
+                        g.upload_from(&r)?;
+                    }
+                }
+            } else if let Some(f) = rf.grid.follow {
                 let target = match f {
                     crate::runfile::Follow::Puncture(k) => tracked[k - 1],
                     crate::runfile::Follow::Mean => {
@@ -588,12 +679,11 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                         std::array::from_fn(|a| tracked.iter().map(|p| p[a]).sum::<f64>() / k)
                     }
                 };
-                if r.needs_follow(rf.grid.follow_from, target) {
+                if r.needs_follow_target(rf.grid.follow_from, target) {
                     if let Some(g) = gpu.as_mut() {
                         g.download_into(&mut r)?;
                     }
-                    let t_now = (s + 1) as f64 * dt;
-                    r.try_follow(rf.grid.follow_from, target).map_err(|e| format!("t = {t_now}: {e}"))?;
+                    r.follow_target(rf.grid.follow_from, target).map_err(|e| format!("t = {t_now}: {e}"))?;
                     if let Some(g) = gpu.as_mut() {
                         g.upload_from(&r)?;
                     }
@@ -723,6 +813,65 @@ r0 = 0.5
         assert!(crate::runfile::parse(&text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\npressure_factor = 2.0")).unwrap_err().contains("pressure_factor"));
         let rf = crate::runfile::parse(&text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\npressure_factor = 0.99")).unwrap();
         assert!(matches!(rf.initial_data, InitialDataSpec::Tov { pressure_factor, .. } if pressure_factor == 0.99));
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// A run file with one chain of boxes per puncture (`chains_from`): the layout as asked, the punctures
+    /// tracked through their boxes, and a stop and resume (checkpoint format 04, the box layout included)
+    /// equal to the straight run bit for bit.
+    #[test]
+    fn chains_of_boxes_from_a_run_file() {
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 29
+levels = 3
+chains_from = 2
+chain_points = 17
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-1.95, 0.05, 0.05]
+[[initial_data.puncture]]
+mass = 0.5
+position = [1.95, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 0.8
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.4
+level = 1
+r_out = 6.0
+"#;
+        let rf = crate::runfile::parse(text).unwrap();
+        let t = build(&rf).unwrap();
+        assert_eq!(t.levels.iter().map(|l| l.len()).collect::<Vec<_>>(), [1, 1, 2]);
+        assert!(describe(&rf).contains("one box of 17³ per puncture"));
+        let base = std::env::temp_dir().join(format!("nr_chains_{}", std::process::id()));
+        let (a, b) = (base.join("straight"), base.join("resumed"));
+        run(&rf, "bbh", &a, &[], |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+        run(&rf, "bbh", &b, &[], |_| {}).unwrap();
+        let (oa, ob) = (RunOutput::read(&a.join("bbh.h5")).unwrap(), RunOutput::read(&b.join("bbh.h5")).unwrap());
+        // the punctures move toward each other (the gauge); the boxes stay as laid out over this short run
+        let tr = oa.series("track").unwrap();
+        assert!(tr.rows.last().unwrap()[1] > -1.95 && tr.rows.last().unwrap()[4] < 1.95);
+        for name in ["track", "constraints"] {
+            let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
+            assert_eq!(sa.rows.len(), sb.rows.len());
+            for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+                assert!(ra.iter().zip(rb).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: {ra:?} vs {rb:?}");
+            }
+        }
+        // chains and follow exclude each other; chains need punctures
+        assert!(crate::runfile::parse(&text.replace("chain_points = 17", "chain_points = 17\nfollow = 1")).unwrap_err().contains("leave out follow"));
         std::fs::remove_dir_all(&base).ok();
     }
 
