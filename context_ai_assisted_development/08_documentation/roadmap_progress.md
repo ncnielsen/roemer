@@ -381,7 +381,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       shared with production) against 431 / 128 ms on the laptop's 8 threads: about 40×.*
       *(2) done 12 Dec: MI300X (rented) passes GF1–GF3 bit for bit. (5) done 12 Dec (user: in 0.4): `[evolution] device = "gpu"`
       for stars; nr-run supplies the stepper; GF3 run-file output equal to the processor's, also resumed (RTX 4090, MI300X).*
-- [ ] 6d. 0.5.0 "black holes on the GPU", scope decided by the user 12 Dec: (A) mesh refinement on the GPU (3b):
+- [x] 6d. 0.5.0 "black holes on the GPU" (released 13 Dec 2026), scope decided by the user 12 Dec: (A) mesh refinement on the GPU (3b):
       prolongation/restriction, buffer zones, per-level time stepping in kernels, bit for bit against the processor;
       (B) boxes that follow the punctures in run files (3c); (C) `device = "gpu"` for every run kind (black holes,
       benchmarks), not only stars; (E) the horizon finder near the critical separation (common horizon found as soon
@@ -485,6 +485,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 06:06: RELEASE 0.5.0 published (user's go): six crates incl. nr-farm; tests 181 + 19 GPU passed; tag v0.5.0. Next: 0.6 (orbiting binaries).
 - 13 Dec 2026, 05:26: study 2 migration in the half-width-24 box: migrates, period ≈ 130, 11% of the rest mass leaves the box; resolution study deferred to fluids with refinement (5f).
 - 13 Dec 2026, 04:39: study 2 collapse threshold (half-width 12, h = 0.25): inward kick 0.003 migrates, 0.006 collapses (horizon t = 70, M_irr 1.4557, 0.6% above M).
 - 13 Dec 2026, 03:55: study 2: the outward push was the outer boundary of the small box (half-width 12: an inward kick of 0.01 collapses, horizon at t = 55); pressure cuts at fixed metric migrate (compact star, ε ≈ 0.8); TOV data fixed at the centre; star constraints include the fluid.
