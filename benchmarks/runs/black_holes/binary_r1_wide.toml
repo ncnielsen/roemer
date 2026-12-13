@@ -5,8 +5,9 @@
 # radii (2j), on the GPU. Observers as learned from binary_p13808: the individual horizons on level 6 (they outgrow
 # the finest box), constraints in a shell outside the black holes.
 # Test (13 Dec 2026): the same run with the finest boxes about 1.5 times wider (69 points: half-width 1.06 at the
-# finest level, against 0.69), to see whether the early merger of binary_r1 and binary_r1m (Ψ₄ peak at r = 40 at
-# t ≈ 155 against 204 in Brügmann et al. 2008) comes from horizons that outgrow the finest boxes.
+# finest level, against 0.69). First used to find the early merger of the first R1 runs (it came from the initial
+# data, solved per box with the wrong boundary values; fixed). With the fix: a check that the result no longer
+# depends on the box size, and to t = 300 for the full ringdown.
 format = 2
 [grid]
 spacing = 2.0
@@ -27,7 +28,7 @@ momentum = [0.0, -0.133, 0.0]
 [gauge]
 initial_lapse = "pre-collapsed"
 [evolution]
-t_end = 250.0
+t_end = 300.0
 device = "gpu"
 [[observe]]
 kind = "track"
