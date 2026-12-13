@@ -1,0 +1,153 @@
+"""Tests of the Python interface (roadmap 7i). Run with pytest after `maturin develop` or installing the wheel;
+the waves test needs the repository (benchmarks/results/black_holes/binary_r1m.h5) and the `nr-run` binary
+(target/release/nr-run, or NR_RUN=path) for the comparison."""
+
+import logging
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import numerical_relativity as nr
+
+REPO = Path(__file__).resolve().parents[2]
+
+STAR = """format = 2
+[grid]
+spacing = 1.0
+points = 21
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 2.0
+[[observe]]
+kind = "fluid"
+every = 0.5
+[[observe]]
+kind = "constraints"
+every = 1.0
+r_out = 8.0
+"""
+
+
+def test_version_and_plugins():
+    assert re.fullmatch(r"\d+\.\d+\.\d+.*", nr.version())
+    assert nr.__version__ == nr.version()
+    assert isinstance(nr.plugins(), list)
+    assert isinstance(nr.gpu_available(), bool)
+
+
+def test_check_good_and_bad(tmp_path):
+    f = tmp_path / "star.toml"
+    f.write_text(STAR)
+    for arg in (f, str(f), STAR):
+        d = nr.check(arg)
+        assert d.startswith("format 2: 1 level(s) of 21³"), d
+    with pytest.raises(ValueError, match="points"):
+        nr.check(STAR.replace("points = 21", 'points = "many"'))
+    with pytest.raises(ValueError, match="not a format-2 run file"):
+        nr.check("a = 1")
+    with pytest.raises(FileNotFoundError):
+        nr.check(str(tmp_path / "missing.toml"))
+
+
+def test_run_and_load(tmp_path, caplog):
+    f = tmp_path / "star.toml"
+    f.write_text(STAR)
+    lines = []
+    h5 = nr.run(f, out=tmp_path / "results", progress=lines.append)
+    assert h5 == tmp_path / "results" / "star.h5" and h5.exists()
+    assert any("completed" in l for l in lines), lines
+    res = nr.load(h5)
+    assert set(res.series) == {"fluid", "constraints"}
+    fl = res.series["fluid"]
+    assert list(fl) == ["t", "rho_c", "rho_max", "rest_mass", "alpha_c"]
+    assert isinstance(fl["t"], np.ndarray) and fl["t"].dtype == np.float64
+    np.testing.assert_allclose(fl["t"], [0.0, 0.5, 1.0, 1.5, 2.0], atol=0.3)
+    assert abs(fl["rho_c"][0] - 1.28e-3) < 1e-4
+    assert res.attrs["run_file"] == STAR and res.attrs["version"] == nr.version()
+    assert res["fluid"] is fl
+    assert "fluid: 5 samples" in repr(res)
+    # running again: the run is complete, its output is rewritten from the same run file; logging by default
+    with caplog.at_level(logging.INFO, logger="numerical_relativity"):
+        nr.run(f, out=tmp_path / "again")
+    assert any("completed" in r.getMessage() for r in caplog.records)
+    np.testing.assert_array_equal(nr.load(tmp_path / "again" / "star.h5").series["fluid"]["rho_c"], fl["rho_c"])
+
+
+def test_run_errors(tmp_path):
+    f = tmp_path / "bad.toml"
+    f.write_text(STAR.replace("points = 21", 'points = "many"'))
+    with pytest.raises(ValueError, match="points"):
+        nr.run(f, out=tmp_path)
+    f.write_text(STAR.replace('kind = "tov"', 'kind = "nothing"'))
+    with pytest.raises(RuntimeError, match="nothing"):
+        nr.run(f, out=tmp_path)
+    g = tmp_path / "star.toml"
+    g.write_text(STAR)
+    with pytest.raises(ValueError, match="device"):
+        nr.run(g, out=tmp_path, device="tpu")
+    if not nr.gpu_available():
+        with pytest.raises(ValueError, match="no GPU"):
+            nr.run(g, out=tmp_path, device="gpu")
+        # a run file asking for the GPU falls back to the processor
+        g.write_text(STAR.replace("t_end = 2.0", 't_end = 1.0\ndevice = "gpu"'))
+        lines = []
+        nr.run(g, out=tmp_path / "fallback", progress=lines.append)
+        assert "none is present" in lines[0]
+
+
+def test_progress_exception_stops_the_run(tmp_path):
+    f = tmp_path / "star.toml"
+    f.write_text(STAR)
+
+    def stop(line):
+        raise KeyError("stop here")
+
+    with pytest.raises(KeyError, match="stop here"):
+        nr.run(f, out=tmp_path, progress=stop)
+
+
+BINARY = REPO / "benchmarks" / "results" / "black_holes" / "binary_r1m.h5"
+
+
+@pytest.mark.skipif(not BINARY.exists(), reason="needs the repository's benchmark results")
+def test_waves_equal_nr_run(tmp_path):
+    w = nr.waves(BINARY, mass=1.01, order=1)
+    assert list(w.radii) == [30.0, 40.0, 50.0] and w.l_max == 4 and w.resampled
+    assert len(w.modes) == 21 and w.modes[0] == (2, -2)
+    assert w.psi4[(2, 2)].dtype == np.complex128 and len(w.psi4[(2, 2)]) == len(w.u)
+    assert w.strain[(2, 2)].shape == w.u.shape
+    exe = os.environ.get("NR_RUN", str(REPO / "target" / "release" / "nr-run"))
+    if not Path(exe).exists():
+        pytest.skip("no nr-run binary to compare with")
+    csv = tmp_path / "w.csv"
+    out = subprocess.run([exe, "waves", str(BINARY), "--mass", "1.01", "--order", "1", "--out", str(csv)], capture_output=True, text=True, check=True).stdout
+    # the printed numbers (7 significant digits) are those of the Python result
+    per_r = re.findall(r"r = (\S+): E_rad = (\S+), J_z,rad = (\S+)", out)
+    assert len(per_r) == 3
+    for k, (r, e, j) in enumerate(per_r):
+        assert float(r) == w.radii[k]
+        assert float(e) == float(f"{w.e_rad[k]:.6e}")
+        assert float(j) == float(f"{w.j_z[k]:.6e}")
+    e, j = re.search(r"extrapolated \(order 1\): E_rad = (\S+), J_z,rad = (\S+)", out).groups()
+    assert float(e) == float(f"{w.e_rad_inf:.6e}") and float(j) == float(f"{w.j_z_inf:.6e}")
+    # the CSV has every value in full precision: identical to the arrays
+    data = np.loadtxt(csv, delimiter=",", skiprows=1)
+    np.testing.assert_array_equal(data[:, 0], w.u)
+    for k, lm in enumerate(w.modes):
+        np.testing.assert_array_equal(data[:, 1 + 4 * k] + 1j * data[:, 2 + 4 * k], w.psi4[lm])
+        np.testing.assert_array_equal(data[:, 3 + 4 * k] + 1j * data[:, 4 + 4 * k], w.strain[lm])
+
+
+def test_waves_errors():
+    if not BINARY.exists():
+        pytest.skip("needs the repository's benchmark results")
+    with pytest.raises(ValueError, match="no series"):
+        nr.waves(BINARY, mass=1.0, series="nothing")
+    w = nr.waves(BINARY, mass=1.01, order=3)
+    assert w.e_rad_inf is None and w.u is None and len(w.e_rad) == 3

@@ -184,6 +184,131 @@ pub fn radiated(modes: &[Vec<[f64; 2]>], l_max: i64, dt: f64, omega0: f64) -> (f
     (c * e, c * j)
 }
 
+/// The modes of a `waves` series extrapolated to null infinity (see [`analyse`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Extrapolated {
+    /// The polynomial order in 1/R.
+    pub order: usize,
+    /// Radiated energy and z-angular momentum from the extrapolated modes.
+    pub e_rad: f64,
+    pub j_z: f64,
+    /// The retarded times u.
+    pub u: Vec<f64>,
+    /// R ψ_lm at infinity, `psi4[mode][sample]`, [`mode_list`] order.
+    pub psi4: Vec<Vec<[f64; 2]>>,
+    /// R h_lm at infinity (the strain, h₊ − i h×), `strain[mode][sample]`.
+    pub strain: Vec<Vec<[f64; 2]>>,
+}
+
+/// Everything `nr-run waves` (and the Python `waves`) computes from a `waves` observer's series.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WaveAnalysis {
+    /// The extraction spheres' coordinate radii, in the order of the columns.
+    pub radii: Vec<f64>,
+    pub l_max: i64,
+    /// [`mode_list`]`(l_max)`.
+    pub modes: Vec<(i64, i64)>,
+    /// True when the sample times were uneven and were resampled ([`resample_even`]).
+    pub resampled: bool,
+    /// The (even) sample times and their spacing.
+    pub times: Vec<f64>,
+    pub dt: f64,
+    /// The cut-off of the fixed-frequency integration (given, or a quarter of the (2,2) mode's mean frequency at
+    /// the outermost radius, at least 0.01).
+    pub omega0: f64,
+    /// Radiated energy and J_z at each radius (the modes scaled by the areal radius), in the order of `radii`.
+    pub e_rad: Vec<f64>,
+    pub j_z: Vec<f64>,
+    /// None when there are not more radii than `order`.
+    pub extrapolated: Option<Extrapolated>,
+}
+
+/// Analyse a `waves` observer's series (columns `t`, then `r<R>_l<l>m<m>_re/_im`): radiated energy and J_z per
+/// radius, the modes extrapolated to infinity at polynomial order `order`, their strain and radiated energy and
+/// J_z. `mass` is the total mass (areal radius, retarded time); `omega0` the fixed-frequency cut-off (None: a
+/// quarter of the (2,2) mode's mean frequency at the outermost radius).
+pub fn analyse(s: &crate::output::Series, mass: f64, order: usize, omega0: Option<f64>) -> Result<WaveAnalysis, String> {
+    // columns r<R>_l<l>m<m>_re / _im: the radii and l_max
+    let mut radii: Vec<f64> = Vec::new();
+    let mut l_max = 2i64;
+    for c in s.columns.iter().skip(1) {
+        let (rad, rest) = c.get(1..).and_then(|c| c.split_once("_l")).ok_or(format!("column {c}"))?;
+        let rad: f64 = rad.parse().map_err(|_| format!("column {c}"))?;
+        if !radii.contains(&rad) {
+            radii.push(rad);
+        }
+        let l: i64 = rest.split('m').next().unwrap().parse().map_err(|_| format!("column {c}"))?;
+        l_max = l_max.max(l);
+    }
+    if radii.is_empty() {
+        return Err("no mode columns (r<R>_l<l>m<m>_re/_im): not a waves series".into());
+    }
+    let modes = mode_list(l_max);
+    if s.columns.len() != 1 + 2 * radii.len() * modes.len() {
+        return Err(format!("{} columns for {} radii and l ≤ {l_max}", s.columns.len(), radii.len()));
+    }
+    // the observers sample at the first step at or after each output time: uneven when the step does not divide
+    // the interval; the time integrals need even samples
+    let samples = resample_even(&s.rows);
+    let resampled = samples != s.rows;
+    let times: Vec<f64> = samples.iter().map(|r| r[0]).collect();
+    if times.len() < 8 {
+        return Err("too few samples".into());
+    }
+    let dt = times[1] - times[0];
+    // per radius and mode: the series (column 1 + 2 (k_r · modes + k_m))
+    let col = |kr: usize, km: usize| 1 + 2 * (kr * modes.len() + km);
+    let at = |kr: usize, km: usize| -> Vec<[f64; 2]> { samples.iter().map(|r| [r[col(kr, km)], r[col(kr, km) + 1]]).collect() };
+    // ω₀: a quarter of the (2,2) mode's frequency at the outermost radius, unless given
+    let k22 = modes.iter().position(|&(l, m)| l == 2 && m == 2).unwrap();
+    let outer = radii.iter().enumerate().fold(0, |b, (k, r)| if *r > radii[b] { k } else { b });
+    let w0 = omega0.unwrap_or_else(|| {
+        let v = at(outer, k22);
+        let phase: Vec<f64> = v.iter().map(|c| c[1].atan2(c[0])).collect();
+        let mut turns = 0.0;
+        for k in 1..phase.len() {
+            let mut d = phase[k] - phase[k - 1];
+            d -= (d / (2.0 * std::f64::consts::PI)).round() * 2.0 * std::f64::consts::PI;
+            turns += d.abs();
+        }
+        (0.25 * turns / (times.last().unwrap() - times[0])).max(0.01)
+    });
+    let (mut e_rad, mut j_z) = (Vec::new(), Vec::new());
+    for (kr, &rad) in radii.iter().enumerate() {
+        let ra = areal_radius(rad, mass);
+        let rows: Vec<Vec<[f64; 2]>> = (0..times.len())
+            .map(|t| {
+                (0..modes.len())
+                    .map(|km| {
+                        let v = &samples[t][col(kr, km)..col(kr, km) + 2];
+                        [ra * v[0], ra * v[1]]
+                    })
+                    .collect()
+            })
+            .collect();
+        let (e, j) = radiated(&rows, l_max, dt, w0);
+        e_rad.push(e);
+        j_z.push(j);
+    }
+    let extrapolated = if radii.len() <= order {
+        None
+    } else {
+        let mut ext: Vec<Vec<[f64; 2]>> = Vec::new();
+        let mut u = Vec::new();
+        for km in 0..modes.len() {
+            let per_r: Vec<Vec<[f64; 2]>> = (0..radii.len()).map(|kr| at(kr, km)).collect();
+            let (uu, v) = extrapolate(&radii, &times, &per_r, mass, order);
+            u = uu;
+            ext.push(v);
+        }
+        let rows: Vec<Vec<[f64; 2]>> = (0..u.len()).map(|t| ext.iter().map(|m| m[t]).collect()).collect();
+        let (e, j) = radiated(&rows, l_max, dt, w0);
+        let strain: Vec<Vec<[f64; 2]>> = ext.iter().map(|m| strain(m, dt, w0)).collect();
+        Some(Extrapolated { order, e_rad: e, j_z: j, u, psi4: ext, strain })
+    };
+    Ok(WaveAnalysis { radii, l_max, modes, resampled, times, dt, omega0: w0, e_rad, j_z, extrapolated })
+}
+
 #[cfg(test)]
 mod tests {
     /// Uneven samples of a smooth signal, resampled evenly, reproduce it to the interpolation error; even samples

@@ -32,7 +32,7 @@ pub use numerical_relativity::plugin::{Prepared, StudyPlugin};
 use std::path::{Path, PathBuf};
 
 /// The git commit this binary was built from (build.rs), for the outputs' provenance.
-const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
+pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
     Some(c) => c,
     None => "unknown",
 };
@@ -66,6 +66,16 @@ enum Ahead {
 fn prepare_ahead(p: &dyn StudyPlugin, name: &str, text: &str, out: &Path, threads: usize) -> Option<Result<Prepared, String>> {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok()?;
     pool.install(|| p.prepare(name, text, out))
+}
+
+/// Run one parsed format-2 run file as `nr-run run` does: `out/<name>.h5` with the provenance attributes (format,
+/// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `device = "gpu"`),
+/// resumable from `out/checkpoints/`. Progress lines go to `log`.
+pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String> {
+    let version = env!("CARGO_PKG_VERSION");
+    let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
+    let opts = numerical_relativity::runner::RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), refined_gpu: Some(numerical_relativity_gpu::refined_stepper), ..Default::default() };
+    numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
 /// The plugins `nr-run` itself is built with: one per enabled cargo feature.
@@ -209,10 +219,7 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
             let mut failed = Vec::new();
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
-                let version = env!("CARGO_PKG_VERSION");
-                let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text.as_str())];
-                let opts = numerical_relativity::runner::RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), refined_gpu: Some(numerical_relativity_gpu::refined_stepper), ..Default::default() };
-                if let Err(e) = numerical_relativity::runner::run_with(rf, &name, &out, &attrs, &opts, |l| println!("{l}")) {
+                if let Err(e) = run_format_2(rf, text, &name, &out, |l| println!("{l}")) {
                     println!("== {name} failed: {e}");
                     failed.push(name);
                 }
@@ -356,9 +363,8 @@ fn testbed(args: &[String]) -> ExitCode {
     status
 }
 
-/// `nr-run waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::waveforms`).
+/// `nr-run waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::waveforms::analyse`).
 fn waves(args: &[String]) -> Result<(), String> {
-    use numerical_relativity::waveforms::{extrapolate, mode_list, radiated, strain};
     let mut file = None;
     let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
     let mut it = args.iter();
@@ -378,80 +384,36 @@ fn waves(args: &[String]) -> Result<(), String> {
     let mass = mass.ok_or("--mass M (the total mass, for the areal radius and the retarded time) is required")?;
     let o = numerical_relativity::output::RunOutput::read(Path::new(&file))?;
     let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
-    // columns r<R>_l<l>m<m>_re / _im: the radii and l_max
-    let mut radii: Vec<f64> = Vec::new();
-    let mut l_max = 2i64;
-    for c in &s.columns[1..] {
-        let (rad, rest) = c[1..].split_once("_l").ok_or(format!("column {c}"))?;
-        let rad: f64 = rad.parse().map_err(|_| format!("column {c}"))?;
-        if !radii.contains(&rad) {
-            radii.push(rad);
-        }
-        let l: i64 = rest.split('m').next().unwrap().parse().map_err(|_| format!("column {c}"))?;
-        l_max = l_max.max(l);
-    }
-    let modes = mode_list(l_max);
-    // the observers sample at the first step at or after each output time: uneven when the step does not divide
-    // the interval; the time integrals need even samples
-    let samples = numerical_relativity::waveforms::resample_even(&s.rows);
-    if samples != s.rows {
+    let w = numerical_relativity::waveforms::analyse(s, mass, order, omega0)?;
+    if w.resampled {
         println!("{file}: uneven sample times, resampled to an even grid (4-point Lagrange)");
     }
-    let times: Vec<f64> = samples.iter().map(|r| r[0]).collect();
-    if times.len() < 8 {
-        return Err("too few samples".into());
+    println!(
+        "{file}: series {series}, radii {:?}, l ≤ {}, {} samples every {}, mass {mass}, ω₀ = {:.4}",
+        w.radii,
+        w.l_max,
+        w.times.len(),
+        w.dt,
+        w.omega0
+    );
+    for (k, rad) in w.radii.iter().enumerate() {
+        println!("  r = {rad}: E_rad = {:.6e}, J_z,rad = {:.6e}", w.e_rad[k], w.j_z[k]);
     }
-    let dt = times[1] - times[0];
-    // per radius and mode: the series (column 1 + 2 (k_r · modes + k_m))
-    let col = |kr: usize, km: usize| 1 + 2 * (kr * modes.len() + km);
-    let at = |kr: usize, km: usize| -> Vec<[f64; 2]> { samples.iter().map(|r| [r[col(kr, km)], r[col(kr, km) + 1]]).collect() };
-    // ω₀: a quarter of the (2,2) mode's frequency at the outermost radius, unless given
-    let k22 = modes.iter().position(|&(l, m)| l == 2 && m == 2).unwrap();
-    let outer = radii.iter().enumerate().fold(0, |b, (k, r)| if *r > radii[b] { k } else { b });
-    let w0 = omega0.unwrap_or_else(|| {
-        let v = at(outer, k22);
-        let phase: Vec<f64> = v.iter().map(|c| c[1].atan2(c[0])).collect();
-        let mut turns = 0.0;
-        for k in 1..phase.len() {
-            let mut d = phase[k] - phase[k - 1];
-            d -= (d / (2.0 * std::f64::consts::PI)).round() * 2.0 * std::f64::consts::PI;
-            turns += d.abs();
-        }
-        (0.25 * turns / (times.last().unwrap() - times[0])).max(0.01)
-    });
-    println!("{file}: series {series}, radii {radii:?}, l ≤ {l_max}, {} samples every {dt}, mass {mass}, ω₀ = {w0:.4}", times.len());
-    for (kr, &rad) in radii.iter().enumerate() {
-        let ra = numerical_relativity::waveforms::areal_radius(rad, mass);
-        let rows: Vec<Vec<[f64; 2]>> = (0..times.len()).map(|t| (0..modes.len()).map(|km| { let v = samples[t][col(kr, km)..col(kr, km) + 2].to_vec(); [ra * v[0], ra * v[1]] }).collect()).collect();
-        let (e, j) = radiated(&rows, l_max, dt, w0);
-        println!("  r = {rad}: E_rad = {e:.6e}, J_z,rad = {j:.6e}");
-    }
-    if radii.len() <= order {
+    let Some(x) = &w.extrapolated else {
         println!("  (extrapolation needs more than {order} radii)");
         return Ok(());
-    }
-    let mut ext: Vec<Vec<[f64; 2]>> = Vec::new();
-    let mut u = Vec::new();
-    for km in 0..modes.len() {
-        let per_r: Vec<Vec<[f64; 2]>> = (0..radii.len()).map(|kr| at(kr, km)).collect();
-        let (uu, v) = extrapolate(&radii, &times, &per_r, mass, order);
-        u = uu;
-        ext.push(v);
-    }
-    let rows: Vec<Vec<[f64; 2]>> = (0..u.len()).map(|t| ext.iter().map(|m| m[t]).collect()).collect();
-    let (e, j) = radiated(&rows, l_max, dt, w0);
-    println!("  extrapolated (order {order}): E_rad = {e:.6e}, J_z,rad = {j:.6e}");
+    };
+    println!("  extrapolated (order {order}): E_rad = {:.6e}, J_z,rad = {:.6e}", x.e_rad, x.j_z);
     if let Some(path) = out {
-        let strains: Vec<Vec<[f64; 2]>> = ext.iter().map(|m| strain(m, dt, w0)).collect();
         let mut text = String::from("u");
-        for (l, m) in &modes {
+        for (l, m) in &w.modes {
             text += &format!(",rpsi4_l{l}m{m}_re,rpsi4_l{l}m{m}_im,rh_l{l}m{m}_re,rh_l{l}m{m}_im");
         }
         text.push('\n');
-        for t in 0..u.len() {
-            text += &format!("{}", u[t]);
-            for km in 0..modes.len() {
-                let (p, h) = (ext[km][t], strains[km][t]);
+        for t in 0..x.u.len() {
+            text += &format!("{}", x.u[t]);
+            for km in 0..w.modes.len() {
+                let (p, h) = (x.psi4[km][t], x.strain[km][t]);
                 text += &format!(",{:e},{:e},{:e},{:e}", p[0], p[1], h[0], h[1]);
             }
             text.push('\n');

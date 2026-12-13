@@ -7,6 +7,7 @@
 - [Run-file reference](run-files.md)
 - [Output reference](outputs.md)
 - [Using the library](library.md)
+- [Python](python.md)
 - [Your own matter](matter.md)
 - [Extending the software: study plugins](plugins.md)
 - [GPU and out-of-core](gpu.md)
