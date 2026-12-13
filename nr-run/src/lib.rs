@@ -388,14 +388,20 @@ fn waves(args: &[String]) -> Result<(), String> {
         l_max = l_max.max(l);
     }
     let modes = mode_list(l_max);
-    let times: Vec<f64> = s.rows.iter().map(|r| r[0]).collect();
+    // the observers sample at the first step at or after each output time: uneven when the step does not divide
+    // the interval; the time integrals need even samples
+    let samples = numerical_relativity::waveforms::resample_even(&s.rows);
+    if samples != s.rows {
+        println!("{file}: uneven sample times, resampled to an even grid (4-point Lagrange)");
+    }
+    let times: Vec<f64> = samples.iter().map(|r| r[0]).collect();
     if times.len() < 8 {
         return Err("too few samples".into());
     }
     let dt = times[1] - times[0];
     // per radius and mode: the series (column 1 + 2 (k_r · modes + k_m))
     let col = |kr: usize, km: usize| 1 + 2 * (kr * modes.len() + km);
-    let at = |kr: usize, km: usize| -> Vec<[f64; 2]> { s.rows.iter().map(|r| [r[col(kr, km)], r[col(kr, km) + 1]]).collect() };
+    let at = |kr: usize, km: usize| -> Vec<[f64; 2]> { samples.iter().map(|r| [r[col(kr, km)], r[col(kr, km) + 1]]).collect() };
     // ω₀: a quarter of the (2,2) mode's frequency at the outermost radius, unless given
     let k22 = modes.iter().position(|&(l, m)| l == 2 && m == 2).unwrap();
     let outer = radii.iter().enumerate().fold(0, |b, (k, r)| if *r > radii[b] { k } else { b });
@@ -413,7 +419,7 @@ fn waves(args: &[String]) -> Result<(), String> {
     println!("{file}: series {series}, radii {radii:?}, l ≤ {l_max}, {} samples every {dt}, mass {mass}, ω₀ = {w0:.4}", times.len());
     for (kr, &rad) in radii.iter().enumerate() {
         let ra = numerical_relativity::waveforms::areal_radius(rad, mass);
-        let rows: Vec<Vec<[f64; 2]>> = (0..times.len()).map(|t| (0..modes.len()).map(|km| { let v = s.rows[t][col(kr, km)..col(kr, km) + 2].to_vec(); [ra * v[0], ra * v[1]] }).collect()).collect();
+        let rows: Vec<Vec<[f64; 2]>> = (0..times.len()).map(|t| (0..modes.len()).map(|km| { let v = samples[t][col(kr, km)..col(kr, km) + 2].to_vec(); [ra * v[0], ra * v[1]] }).collect()).collect();
         let (e, j) = radiated(&rows, l_max, dt, w0);
         println!("  r = {rad}: E_rad = {e:.6e}, J_z,rad = {j:.6e}");
     }
