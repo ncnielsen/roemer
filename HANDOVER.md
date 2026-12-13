@@ -37,7 +37,7 @@ inward velocity kick (threshold between 0.003 and 0.006; horizon mass 0.6% above
 fixed metric migrate (compact star). Next: the collapse at spacing 0.125 (193³, box 12), comparison with the
 literature; the migration's resolution study needs fluids with refinement (5f).
 
-**GPU survey:** 32 models tested, all bit for bit (`benchmarks/results/gpu_devices/`, website device table from
+**GPU survey:** 29 models tested, all bit for bit (`benchmarks/results/gpu_devices/`, website device table from
 `gpu/devices.json`). Untested: RTX A6000, RTX PRO 5000 Blackwell, GeForce 3080 Ti / 3090 Ti / 4070 Ti / 4080, B300.
 RunPod (`runpod` plugin) has no pods running; about $7 left.
 
