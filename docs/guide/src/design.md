@@ -56,6 +56,10 @@ the error by the predicted factor.
 - **Time:** the method of lines with classical RK4, or the low-storage 5-stage 4th-order scheme
   of Carpenter and Kennedy, which halves the memory.
 - **Boundaries:** periodic, or a Sommerfeld radiative condition with the NewRad correction.
+- **Initial data:** the elliptic equations (Bowen–York punctures, conformally flat matter data) are
+  solved with the same 4th-order Laplacian by conjugate gradients preconditioned with one multigrid
+  V-cycle of the 2nd-order Laplacian, which works on any grid size; it stops at the same residual as
+  plain conjugate gradients, in a few iterations instead of hundreds (`poisson::PoissonMethod`).
 - **Matter:** coupled through its stress-energy (the `Matter` trait); built in: Maxwell, a scalar field and a relativistic perfect fluid.
 - **Measurements:**
   - Ψ₄ on spheres (Gauss–Legendre quadrature), radiated energy and angular momentum in the time

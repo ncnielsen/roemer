@@ -592,7 +592,8 @@ pub fn set_consistent_gravity_data(grid: &mut LinearGrid, t: f64, source: Gravit
         if f.iter().all(|v| *v == 0.0) {
             continue;
         }
-        let sol = crate::poisson::solve_free_space(&f, n, h, 1e-12, 10_000);
+        // Plain CG: the spacetime-pumping study (format 1) uses these data and must not change.
+        let sol = crate::poisson::solve_free_space(&f, n, h, 1e-12, 10_000, crate::poisson::PoissonMethod::ConjugateGradient);
         worst = worst.max(sol.relative_residual);
         for p in 0..npts {
             grid.data[p * LIN_FIELDS + OFF_H + comp] = -16.0 * PI * sol.phi[p];

@@ -145,7 +145,7 @@ impl BowenYorkData {
         let mut u = vec![0.0; npts];
         for it in 1..=200 {
             let f: Vec<f64> = (0..npts).map(|p| -b[p] * (1.0 + (1.0 + u[p]) / inv_a[p]).powi(-7)).collect();
-            let next = crate::poisson::solve_free_space(&f, n, h, 1e-13, 20_000).phi;
+            let next = crate::poisson::solve_free_space(&f, n, h, 1e-13, 20_000, crate::poisson::PoissonMethod::Multigrid).phi;
             let change = next.iter().zip(&u).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             u = next;
             if !change.is_finite() {
