@@ -1,0 +1,34 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "numerical-relativity"
+description = "Numerical relativity from Python: run files, results as NumPy arrays, waveform analysis (Z4c, mesh refinement, fluids, CPU and GPU)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT OR Apache-2.0"
+authors = [{ name = "Niels Christian Nielsen" }]
+keywords = ["numerical-relativity", "general-relativity", "einstein", "gravitational-waves", "gpu"]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Operating System :: POSIX :: Linux",
+]
+dependencies = ["numpy>=1.21"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+plot = ["matplotlib"]
+test = ["pytest"]
+
+[project.urls]
+Homepage = "https://numericalsolution.com"
+Repository = "https://github.com/ncnielsen/tensor"
+
+[tool.maturin]
+# the Rust extension is numerical_relativity._core; the pure-Python layer is in python/numerical_relativity
+python-source = "python"
+module-name = "numerical_relativity._core"
+manifest-path = "Cargo.toml"

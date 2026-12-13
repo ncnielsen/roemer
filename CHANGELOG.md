@@ -7,6 +7,14 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- A Python interface (roadmap 7i, layer 1): the module `numerical_relativity` (PyPI name `numerical-relativity`,
+  not yet published; PyO3 + maturin, crate `python/`, one abi3 wheel for Python ≥ 3.9). `nr.check` and `nr.run`
+  for format-2 run files (GPU when the file asks for it and one is present; the run releases the GIL, progress
+  through `logging` or a callback, Ctrl-C stops at the next progress line), `nr.load` (series as NumPy arrays,
+  attributes), `nr.waves` (the analysis of `nr-run waves`, the same numbers: energy and J_z per radius and
+  extrapolated, modes and strain at infinity as complex arrays), `nr.version`, `nr.plugins`. Guide chapter
+  "Python". In Rust: `waveforms::analyse` (what `nr-run waves` computes, now shared; its output is unchanged),
+  `RunOutput::attrs` and `all_series`, `nr_run::run_format_2` and `nr_run::GIT_COMMIT`.
 - Horizon spin with an approximate Killing vector and horizon multipoles (`horizon::horizon_akv`): the AKV
   minimises the Killing norm over divergence-free fields φ = ε·Dζ (Cook & Whiting 2007), the surface's 2D
   curvature by the Gauss equation from the interpolated 3-metric, 3-Ricci and the analytic surface; the mass and
