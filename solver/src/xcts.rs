@@ -45,10 +45,10 @@
 //! default and makes α vanish there like a pre-collapsed lapse). The extrinsic curvature carries the
 //! analytic Bowen–York part of each hole, Ā^ij = Σ_a Ā^ij_BY,a + (L̄β − ū)^ij/(2ᾱ): the Bowen–York part is
 //! trace-free and divergence-free in the flat conformal metric, so it carries the holes' momenta P and
-//! spins S exactly and drops out of the shift equation. This is the relaxation of the pure puncture
-//! thin-sandwich problem that Hannam, Evans, Cook & Baumgarte (2003, gr-qc/0306028) found necessary: with
-//! the weight 1/(2ᾱ) ∝ ψ⁷/η singular at a puncture, quasi-equilibrium slices with an everywhere positive
-//! lapse cannot be had from the shift alone. Punctures need a flat conformal metric. With K = 0,
+//! spins S exactly and drops out of the shift equation. This is a relaxation of the pure puncture
+//! thin-sandwich problem, which Hannam, Evans, Cook & Baumgarte (Phys. Rev. D 68, 064003, 2003) showed to
+//! need one: with the weight 1/(2ᾱ) ∝ ψ⁷/η singular at a puncture, quasi-equilibrium slices that avoid the
+//! singularities and are connected by an everywhere positive lapse cannot be had. Punctures need a flat conformal metric. With K = 0,
 //! ū = 0 and no matter near the holes (the run-file data), β = Ω × r solves the shift equation exactly and
 //! ψ is the Bowen–York puncture solution of [`crate::punctures`]; the lapse is the XCTS (maximal-slicing,
 //! ∂_tK = 0) lapse.

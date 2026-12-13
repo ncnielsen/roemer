@@ -219,6 +219,16 @@ fn spinning_puncture() {
     println!("spinning puncture: orders H {oh:.2}, M {om:.2}");
     assert!(oh > 3.0 && om > 3.0, "orders {oh:.2}, {om:.2}");
     assert!((komar / spin - 1.0).abs() < 2e-3, "Komar J = {komar}");
+    // a lapse of 0.5 at the puncture: α → 0.5 there, ψ unchanged (the shift part of Ā vanishes)
+    let (n, h) = (49, 2.0 * half / 48.0);
+    let pos = staggered([0.0; 3], h);
+    let bh = BowenYork { mass: 1.0, position: pos, momentum: [0.0; 3], spin: [0.0, 0.0, spin] };
+    let a = solve(&XctsProblem { black_holes: vec![bh], ..Default::default() }, &XctsGrid::new(n, h, [0.0; 3]), &XctsOptions::default()).unwrap();
+    let b = solve(&XctsProblem { black_holes: vec![bh], lapse_at_puncture: 0.5, ..Default::default() }, &XctsGrid::new(n, h, [0.0; 3]), &XctsOptions::default()).unwrap();
+    let du = (0..n * n * n).map(|p| (a.fields[p] - b.fields[p]).abs()).fold(0.0, f64::max);
+    let at = b.at([pos[0] + 1e-6, pos[1], pos[2]]).unwrap().lapse;
+    println!("lapse_at_puncture 0.5: α at the puncture {at:.6}, |Δu| {du:.1e}");
+    assert!((at - 0.5).abs() < 1e-5 && du < 1e-12, "{at} {du:e}");
 }
 
 /// A binary: two punctures (m = 0.5 each) with opposite momenta and one spin, in a frame corotating with
