@@ -576,6 +576,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 17:00: 2g: R1 at 1.2x (H100) merges at the same time as the coarse run (Ψ₄ peak at r = 40 at t = 155 vs 154; Brügmann et al.: 204): not resolution; test with 1.5x wider finest boxes (binary_r1_wide) on a third H100; 0.6 on hold until understood. Fixed: nr-run waves with uneven sample times.
 - 13 Dec 2026, 16:30: 3v-a first measurement: moving boxes cost 28% of a binary run on the GPU (full download and upload per move); new item 3v-e.
 - 13 Dec 2026, 16:16: RTX 4090 speed measured next to production (GPU mostly idle): GP4 13.3 ns per point (three runs, ±2%), GP2 0.31 ns; R1 coarse done (remnant chi 0.6914, peak |h22| within 0.1% of SXS); R1 /1.2 and /1.5 on rented H100s (the 4090's memory is taken by production).
 - 13 Dec 2026, 14:05: 2k AKV and multipoles: horizon_akv (Gauss-equation curvature), observer columns; Kerr–Schild J = Ma to 4e-7, exact horizon M_2/J_3; sheared coordinates keep J_akv while the coordinate J tips.
