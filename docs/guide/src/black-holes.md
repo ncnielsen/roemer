@@ -15,7 +15,10 @@ moving-puncture method:
 - **Bowen–York** (`BowenYorkData::solve`): black holes with momentum P and spin S. The
   extrinsic curvature is the Bowen–York solution. The conformal factor is ψ = 1 + Σ m/(2r) + u,
   with u from the puncture equation, solved by fixed-point iteration of the 4th-order Poisson
-  solver.
+  solver. On refined grids (run files) the coarsest box is solved with far-field boundary values and every finer
+  box with boundary values interpolated from its parent's solution (`BowenYorkData::solve_with_boundary`), so the
+  data do not depend on the boxes' sizes. (Before 0.6 every box used the far-field values of its own source,
+  which changed the data near a black hole with the box size; see the CHANGELOG.)
 
 ```rust
 use numerical_relativity::punctures::{BowenYork, BowenYorkData, InitialLapse, staggered};
