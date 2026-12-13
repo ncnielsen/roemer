@@ -17,6 +17,8 @@ All notable changes are recorded here. The format follows
   integration, radiated energy and angular momentum from the modes; `nr-run waves FILE.h5 --mass M`. The
   head-on collision extrapolates to E_rad = 5.6–5.9·10⁻⁴ M.
 - `nr-run check` estimates the GPU memory of refined runs better.
+- Horizon spin: `horizon::horizon_spin` (quasi-local angular momentum, Christodoulou mass, dimensionless spin);
+  the `horizon` observer adds the columns J_x, J_y, J_z, M_H and chi.
 
 ### Changed
 - `nr-run` reads the spacetime-pumping study's run files (format 1) only with the cargo feature `pump`
