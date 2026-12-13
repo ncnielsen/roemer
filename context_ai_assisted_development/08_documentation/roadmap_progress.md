@@ -497,6 +497,13 @@ Optimisations must not hurt readability or the clean architecture; results stay 
 - [ ] 3v-e. Moving boxes on the GPU (from 3v-a: 28% of a binary run is spent moving boxes through the processor):
       shift a box's data on the device by whole parent cells and fill only the new layers from the parent, merge
       chains on the device; bit for bit as now (the same values end up in the same places). Candidate for 0.7.
+      *Done (GPU tests pending) 13 Dec on a branch: `GpuRefinedTree::follow` shifts boxes on the device (kernel
+      `rf_shift` in gpu/src/refine.cu: kept points copied, new layers by `rf_interp` with the stencils of the new
+      position, as `RefinedTree::shift_box`); the processor tree gets the layout only (`plan_follow`,
+      `move_layout`; CPU test `planned_moves_equal_follow`). Follows with merges keep the download/follow/upload
+      path (rare; a device merge would need a new box buffer and a three-source fill: not worth it yet). Runner via
+      the new `RefinedStepper::follow`. GPU tests GR5 (wandering chains, every move on the device, no whole-state
+      transfer) and GR6 (GR4 through `follow`: one download/upload per merging follow) to be run on the GPU.*
 - [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
       same operations in the same order), for memory-bound data-centre cards.
 - Not planned unless a profile asks for it: shared-memory stencil tiling (a separate kernel variant), reordered
@@ -574,6 +581,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 16:59: 3v-e done (GPU tests pending): boxes shift on the GPU (`GpuRefinedTree::follow`, kernel `rf_shift`), only merging follows still download/upload; GR5, GR6 written; CPU suite passes.
 - 13 Dec 2026, 16:30: 3v-a first measurement: moving boxes cost 28% of a binary run on the GPU (full download and upload per move); new item 3v-e.
 - 13 Dec 2026, 16:16: RTX 4090 speed measured next to production (GPU mostly idle): GP4 13.3 ns per point (three runs, ±2%), GP2 0.31 ns; R1 coarse done (remnant chi 0.6914, peak |h22| within 0.1% of SXS); R1 /1.2 and /1.5 on rented H100s (the 4090's memory is taken by production).
 - 13 Dec 2026, 14:05: 2k AKV and multipoles: horizon_akv (Gauss-equation curvature), observer columns; Kerr–Schild J = Ma to 4e-7, exact horizon M_2/J_3; sheared coordinates keep J_akv while the coordinate J tips.

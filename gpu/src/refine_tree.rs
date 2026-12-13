@@ -4,14 +4,19 @@
 //!
 //! Every box is a [`GpuZ4c`] on one stream sharing the compiled Z4c kernels; the steps are those of
 //! `RefinedTree::step` (Berger–Oliger RK4, each box's band filled from its parent at every stage, children
-//! restricted into their parent after its step), in the same order. Moving and merging boxes go through the
-//! processor objects: download, `RefinedTree::follow`, upload (a changed layout rebuilds the boxes).
+//! restricted into their parent after its step), in the same order.
+//!
+//! Moving boxes ([`GpuRefinedTree::follow`], roadmap 3v-e): a box that shifts by whole parent cells is moved
+//! on the GPU (kernel `rf_shift`: kept points copied, the new layers interpolated from the parent as
+//! `RefinedTree::shift_box` does), and the processor tree gets only the new layout (`RefinedTree::move_layout`).
+//! A follow in which boxes merge (rare: once per level when the black holes approach) still goes through
+//! the processor objects: download, `RefinedTree::follow`, upload (the changed layout rebuilds the boxes).
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::refine::REFINE_SRC;
 use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
 use numerical_relativity::refinement::RESTRICT_MARGIN;
-use numerical_relativity::refinement_tree::RefinedTree;
+use numerical_relativity::refinement_tree::{FollowTarget, RefinedTree, Shift};
 use numerical_relativity::runner::RefinedStepper;
 use numerical_relativity::sphere::axis_stencil;
 use numerical_relativity::z4c::Z4cParams;
@@ -47,6 +52,9 @@ pub struct GpuRefinedTree {
     f_acc: CudaFunction,
     f_fill: CudaFunction,
     f_restrict: CudaFunction,
+    f_shift: CudaFunction,
+    /// Whole-state transfers so far: (downloads, uploads), for tests and profiles.
+    transfers: std::cell::Cell<(usize, usize)>,
 }
 
 impl GpuRefinedTree {
@@ -55,9 +63,18 @@ impl GpuRefinedTree {
         let g0 = &r.levels[0][0].grid;
         let mut z0 = GpuZ4c::new(g0.n(), g0.h(), g0.raw().len() / g0.n().pow(3), g0.raw())?;
         z0.set_radpower(g0.radpower())?;
-        let k = z0.gpu.load(REFINE_SRC, &["rf_set", "rf_acc_add", "rf_fill_band", "rf_restrict"])?;
+        let k = z0.gpu.load(REFINE_SRC, &["rf_set", "rf_acc_add", "rf_fill_band", "rf_restrict", "rf_shift"])?;
         let b0 = Self::gbox(z0, None, [0.0; 3], 0)?;
-        let mut me = Self { levels: vec![vec![b0]], t: 0.0, f_set: k[0].clone(), f_acc: k[1].clone(), f_fill: k[2].clone(), f_restrict: k[3].clone() };
+        let mut me = Self {
+            levels: vec![vec![b0]],
+            t: 0.0,
+            f_set: k[0].clone(),
+            f_acc: k[1].clone(),
+            f_fill: k[2].clone(),
+            f_restrict: k[3].clone(),
+            f_shift: k[4].clone(),
+            transfers: std::cell::Cell::new((0, 0)),
+        };
         me.upload_from(r)?;
         Ok(me)
     }
@@ -125,37 +142,110 @@ impl GpuRefinedTree {
         self.t = r.t;
         for l in 1..self.levels.len() {
             for i in 0..self.levels[l].len() {
-                let (n, h, origin, parent) = {
-                    let b = &self.levels[l][i];
-                    (b.z.n, b.z.h, b.origin, b.parent)
-                };
-                let (pn, ph, po) = {
-                    let p = &self.levels[l - 1][parent];
-                    (p.z.n, p.z.h, p.origin)
-                };
-                let off: [f64; 3] = std::array::from_fn(|a| origin[a] - po[a]);
-                let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * h;
-                let mut base = vec![0i32; 3 * n];
-                let mut wt = vec![0.0f64; 3 * n * 4];
-                for a in 0..3 {
-                    for k in 0..n {
-                        let x = coord(k) + off[a];
-                        if let Some((bs, w)) = axis_stencil(x, pn, ph) {
-                            base[a * n + k] = bs as i32;
-                            wt[(a * n + k) * 4..(a * n + k) * 4 + 4].copy_from_slice(&w);
-                        } else if k < BAND || k >= n - BAND {
-                            return Err(format!("level {l} box {i}: band point outside its parent"));
-                        }
-                    }
-                }
-                self.levels[l][i].stencil = Some((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?));
+                self.set_stencil(l, i, false)?;
             }
+        }
+        let (d, u) = self.transfers.get();
+        self.transfers.set((d, u + 1));
+        Ok(())
+    }
+
+    /// Compute box (l, i)'s interpolation stencils in its parent (per axis and index: `sphere::axis_stencil`
+    /// of the point's offset from the parent's centre, as `Refined::fill_band` and `RefinedTree::shift_box`
+    /// compute it) and upload them. Every band point must have one; with `all`, every point.
+    fn set_stencil(&mut self, l: usize, i: usize, all: bool) -> Result<(), String> {
+        let (n, h, origin, parent) = {
+            let b = &self.levels[l][i];
+            (b.z.n, b.z.h, b.origin, b.parent)
+        };
+        let (pn, ph, po) = {
+            let p = &self.levels[l - 1][parent];
+            (p.z.n, p.z.h, p.origin)
+        };
+        let off: [f64; 3] = std::array::from_fn(|a| origin[a] - po[a]);
+        let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * h;
+        let mut base = vec![0i32; 3 * n];
+        let mut wt = vec![0.0f64; 3 * n * 4];
+        for a in 0..3 {
+            for k in 0..n {
+                let x = coord(k) + off[a];
+                if let Some((bs, w)) = axis_stencil(x, pn, ph) {
+                    base[a * n + k] = bs as i32;
+                    wt[(a * n + k) * 4..(a * n + k) * 4 + 4].copy_from_slice(&w);
+                } else if all || k < BAND || k >= n - BAND {
+                    return Err(format!("level {l} box {i}: point outside its parent"));
+                }
+            }
+        }
+        let s = self.levels[l][i].z.gpu.stream.clone();
+        self.levels[l][i].stencil = Some((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?));
+        Ok(())
+    }
+
+    /// Whole-state transfers between processor and GPU so far: (downloads with
+    /// [`GpuRefinedTree::download_into`], uploads with [`GpuRefinedTree::upload_from`], the first in `new`).
+    pub fn full_transfers(&self) -> (usize, usize) {
+        self.transfers.get()
+    }
+
+    /// Move the boxes of levels `from`.. toward `target` as `r.follow_to(from, target)` does, equal to it bit
+    /// for bit. When boxes only shift (the common case), the data moves on the GPU ([`Self::shift_box`]) and
+    /// `r` gets the new layout only (its fields are left stale; download before reading them). When boxes
+    /// merge, everything goes through `r`: download, follow, upload. Returns whether anything moved.
+    pub fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
+        let Some(shifts) = r.plan_follow(from, target) else {
+            self.download_into(r)?;
+            let changed = r.follow_to(from, target)?;
+            self.upload_from(r)?;
+            return Ok(changed);
+        };
+        r.move_layout(&shifts)?;
+        for (b, node) in self.levels.iter_mut().flatten().zip(r.levels.iter().flatten()) {
+            b.origin = node.origin;
+        }
+        for sh in &shifts {
+            self.shift_box(sh)?;
+        }
+        Ok(!shifts.is_empty())
+    }
+
+    /// `RefinedTree::shift_box` on the GPU: box (l, i), whose centre has already moved by `cells` parent
+    /// cells, keeps the values of the points it still covers (now 2·cells of its own cells lower) and fills
+    /// the others from its parent's current state; its new stencils serve the interpolation here and the
+    /// band from now on. Its children's time history is reset and their stencils recomputed (their offset
+    /// from it changed). Shifts run in `plan_follow`'s order, so a parent has moved before its children
+    /// interpolate from it, as on the processor.
+    fn shift_box(&mut self, sh: &Shift) -> Result<(), String> {
+        let (l, i) = (sh.level, sh.index);
+        self.set_stencil(l, i, true)?;
+        let (lo, hi) = self.levels.split_at_mut(l);
+        let b = &mut hi[0][i];
+        let p = &lo[l - 1][b.parent];
+        let s = b.z.gpu.stream.clone();
+        let (nc, nf, np) = (b.z.n as i32, b.z.nf as i32, p.z.n as i32);
+        let cells: [i32; 3] = sh.cells.map(|v| v as i32);
+        let len = Self::len(b);
+        let (base, wt) = b.stencil.as_ref().unwrap();
+        // the moved state is built in y0 (a work buffer of the RK step, free between steps), then copied back
+        let mut k = s.launch_builder(&self.f_shift);
+        k.arg(&mut b.y0).arg(&b.z.u).arg(&p.z.u).arg(&nc).arg(&nf).arg(&np).arg(&cells[0]).arg(&cells[1]).arg(&cells[2]).arg(base).arg(wt);
+        unsafe { k.launch(blocks(len)) }.map_err(err)?;
+        s.memcpy_dtod(&b.y0, &mut b.z.u).map_err(err)?;
+        let kids: Vec<usize> = match self.levels.get(l + 1) {
+            Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
+            None => Vec::new(),
+        };
+        for c in kids {
+            self.levels[l + 1][c].has_older = false;
+            self.set_stencil(l + 1, c, false)?;
         }
         Ok(())
     }
 
     /// Copy the GPU state into `r` (fields, time, time history); `r` must have the same layout.
     pub fn download_into(&self, r: &mut RefinedTree) -> Result<(), String> {
+        let (d, u) = self.transfers.get();
+        self.transfers.set((d + 1, u));
         let s = &self.levels[0][0].z.gpu.stream;
         for (l, level) in self.levels.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
@@ -348,6 +438,9 @@ impl RefinedStepper for GpuRefinedTree {
     fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
         GpuRefinedTree::upload_from(self, r)
     }
+    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
+        GpuRefinedTree::follow(self, r, from, target)
+    }
 }
 
 /// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs, with
@@ -423,5 +516,127 @@ mod tests {
         }
         assert_eq!(merges, 2, "both levels merged");
         println!("GR4: two chains, followed and merged on the GPU: 0 values differ over 48 steps");
+    }
+
+    /// Two chains of boxes as in GR4, on the processor and on the GPU.
+    fn two_chains() -> RefinedTree {
+        let p = [[-4.8, 0.0, 0.0], [4.8, 0.0, 0.0]];
+        let mut layout = RefinedTree::puncture_layout(29, 17, 0.8, 3, 1, [0.0; 3], &p);
+        for (g, _) in layout[2].iter_mut() {
+            *g = Z4cGrid::new(9, 0.2, Z4cBoundary::Sommerfeld);
+        }
+        let mut t = RefinedTree::new(layout).unwrap();
+        t.levels[0][0].grid.set_radpower(Some(1.0));
+        t.fill_from_adm(pulse);
+        t
+    }
+
+    /// The number of values of `a` and `b` (every box, and every time history) whose bits differ; panics when
+    /// the layouts differ.
+    fn differing(a: &RefinedTree, b: &RefinedTree) -> (usize, usize) {
+        let (mut diff, mut total) = (0usize, 0usize);
+        let mut count = |u: &[f64], v: &[f64]| {
+            assert_eq!(u.len(), v.len());
+            total += u.len();
+            diff += u.iter().zip(v).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+        };
+        for l in 0..a.levels.len() {
+            assert_eq!(a.levels[l].len(), b.levels[l].len(), "level {l}: box counts differ");
+            for i in 0..a.levels[l].len() {
+                let (x, y) = (&a.levels[l][i], &b.levels[l][i]);
+                assert_eq!((x.origin, x.parent), (y.origin, y.parent), "box ({l}, {i}): positions differ");
+                count(x.grid.raw(), y.grid.raw());
+                assert_eq!(a.older(l, i).is_some(), b.older(l, i).is_some(), "box ({l}, {i}): time history");
+                if let (Some(u), Some(v)) = (a.older(l, i), b.older(l, i)) {
+                    count(u, v);
+                }
+            }
+        }
+        (diff, total)
+    }
+
+    /// GR5: two chains whose "punctures" wander in all three directions (up to two cells per move, diagonal
+    /// moves, no merge): every move runs on the GPU (`GpuRefinedTree::follow`, kernel `rf_shift`) with no whole-state
+    /// transfer, and every box and time history equals the processor tree's bit for bit after every step.
+    #[test]
+    fn gpu_follow_moves_boxes_on_the_device() {
+        if !gpu_available() {
+            println!("GR5 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams::default();
+        let mut cpu = two_chains();
+        let mut mirror = two_chains();
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        let (mut moves, mut transfers) = (0, 0);
+        for step in 0..40 {
+            cpu.step(0.2, &params, 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            // each point stays 4.0 or more from the plane x = 0 (no merge) and moves up to 0.5 per step
+            let t = (step + 1) as f64;
+            let a = [-4.4 - 0.4 * (0.3 * t).sin(), 1.6 * (0.3 * t).sin(), 0.8 * (0.25 * t).sin()];
+            let pts = [a, [-a[0], -a[1], -a[2]]];
+            let target = FollowTarget::Punctures(&pts);
+            assert!(cpu.plan_follow(1, target).is_some(), "step {step}: boxes would merge");
+            if cpu.needs_follow_to(1, target) {
+                cpu.follow(1, &pts).unwrap();
+                let before = gpu.full_transfers();
+                assert!(gpu.follow(&mut mirror, 1, target).unwrap());
+                let after = gpu.full_transfers();
+                transfers += after.0 + after.1 - before.0 - before.1;
+                moves += 1;
+            }
+            gpu.download_into(&mut mirror).unwrap();
+            let (diff, total) = differing(&cpu, &mirror);
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        assert!(moves >= 10, "only {moves} follows");
+        assert_eq!(transfers, 0, "moving boxes on the GPU needs no whole-state transfer");
+        println!("GR5: {moves} follows on the GPU without transfers: 0 values differ over 40 steps");
+    }
+
+    /// GR6: GR4 through `GpuRefinedTree::follow`: the boxes shift on the GPU and the two follows that merge
+    /// boxes (level 1, then level 2) go through the processor; a whole-state download and upload only for
+    /// those, and every value equals the processor tree's bit for bit throughout.
+    #[test]
+    fn gpu_follow_with_merges_matches_cpu() {
+        if !gpu_available() {
+            println!("GR6 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams::default();
+        let mut cpu = two_chains();
+        let mut mirror = two_chains();
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        let mut x = 4.8;
+        let (mut on_device, mut through_processor, mut merges, mut transfers) = (0, 0, 0, (0, 0));
+        for step in 0..48 {
+            cpu.step(0.2, &params, 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            x -= 0.1;
+            let pts = [[-x, 0.0, 0.0], [x, 0.0, 0.0]];
+            let target = FollowTarget::Punctures(&pts);
+            if cpu.needs_follow_to(1, target) {
+                let boxes = |t: &RefinedTree| t.levels.iter().map(|l| l.len()).sum::<usize>();
+                let before = boxes(&cpu);
+                match cpu.plan_follow(1, target) {
+                    Some(_) => on_device += 1,
+                    None => through_processor += 1,
+                }
+                cpu.follow(1, &pts).unwrap();
+                let t0 = gpu.full_transfers();
+                gpu.follow(&mut mirror, 1, target).unwrap();
+                let t1 = gpu.full_transfers();
+                transfers = (transfers.0 + t1.0 - t0.0, transfers.1 + t1.1 - t0.1);
+                merges += before - boxes(&cpu);
+            }
+            gpu.download_into(&mut mirror).unwrap();
+            let (diff, total) = differing(&cpu, &mirror);
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        assert_eq!(merges, 2, "both levels merged");
+        assert!(on_device >= 10, "only {on_device} follows on the GPU");
+        assert_eq!(transfers, (through_processor, through_processor), "one download and upload per merging follow");
+        println!("GR6: {on_device} follows on the GPU, {through_processor} with merges through the processor: 0 values differ over 48 steps");
     }
 }

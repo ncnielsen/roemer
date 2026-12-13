@@ -39,6 +39,13 @@ All notable changes are recorded here. The format follows
   the `horizon` observer adds the columns J_x, J_y, J_z, M_H and chi.
 
 ### Changed
+- Moving boxes on the GPU (roadmap 3v-e): when a refinement box shifts to follow its puncture,
+  `GpuRefinedTree::follow` moves its data on the device (new kernel `rf_shift`: kept points copied, the new layers
+  interpolated from the parent exactly as `RefinedTree::shift_box`), and the processor tree gets only the new box
+  layout (`RefinedTree::plan_follow`, `RefinedTree::move_layout`). Before, every move downloaded and uploaded
+  the whole state (28% of a binary run's time); now only the rare follows in which boxes merge do. Results are
+  unchanged, bit for bit (GPU tests GR5, GR6). `RefinedStepper` gains `follow` (by default through the
+  processor) and the runner uses it.
 
 ## [0.5.0] — 2026-12-13
 

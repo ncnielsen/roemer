@@ -12,7 +12,12 @@
 //! cube covering both, filled from the old boxes where they cover it and from the parent elsewhere; their
 //! children move to the merged box (and merge in turn when they would overlap).
 //!
-//! Not yet: on the GPU; boxes that are not cubes.
+//! Following can also be split for a device that holds the fields (roadmap 3v-e): [`RefinedTree::plan_follow`]
+//! lists the moves when no boxes would merge, [`RefinedTree::move_layout`] applies them to the layout only, and
+//! the device moves the data itself (as [`RefinedTree::follow`] would: kept values copied, new layers from the
+//! parent).
+//!
+//! Not yet: boxes that are not cubes.
 
 use crate::refinement::Refined;
 use crate::sphere::interpolate;
@@ -42,6 +47,32 @@ impl Node {
     }
 }
 
+/// What the boxes follow: each box the punctures inside it ([`RefinedTree::follow`]), or every box one point
+/// ([`RefinedTree::follow_target`]).
+#[derive(Clone, Copy, Debug)]
+pub enum FollowTarget<'a> {
+    Punctures(&'a [[f64; 3]]),
+    Point([f64; 3]),
+}
+
+impl FollowTarget<'_> {
+    /// The point box `n` moves toward, if any.
+    fn of(&self, n: &Node) -> Option<[f64; 3]> {
+        match self {
+            FollowTarget::Punctures(p) => mean_inside(n, p),
+            FollowTarget::Point(t) => Some(*t),
+        }
+    }
+}
+
+/// One move of [`RefinedTree::follow`]: box `index` of `level` by `cells` of its parent's spacing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shift {
+    pub level: usize,
+    pub index: usize,
+    pub cells: [i64; 3],
+}
+
 /// A tree of refined boxes; `levels[0]` holds exactly one box.
 pub struct RefinedTree {
     pub levels: Vec<Vec<Node>>,
@@ -66,8 +97,17 @@ fn fits(hc: f64, d: [f64; 3], hp_half: f64, hp: f64) -> bool {
 
 /// Whether two boxes (closed cubes) overlap.
 fn overlap(a: &Node, b: &Node) -> bool {
-    let (ha, hb) = (a.half_width(), b.half_width());
-    (0..3).all(|k| (a.origin[k] - b.origin[k]).abs() <= ha + hb + 1e-12)
+    cubes_overlap(a.origin, a.half_width(), b.origin, b.half_width())
+}
+
+/// Whether the closed cubes with centres `a`, `b` and half-widths `ha`, `hb` overlap.
+fn cubes_overlap(a: [f64; 3], ha: f64, b: [f64; 3], hb: f64) -> bool {
+    (0..3).all(|k| (a[k] - b[k]).abs() <= ha + hb + 1e-12)
+}
+
+/// The whole parent cells (spacing `hp`) from `origin` toward `target`.
+fn cells_toward(origin: [f64; 3], target: [f64; 3], hp: f64) -> [i64; 3] {
+    std::array::from_fn(|a| ((target[a] - origin[a]) / hp).round() as i64)
 }
 
 type ParentData<'a> = (&'a [f64], &'a [f64], Option<&'a [f64]>, f64, f64, usize, f64);
@@ -256,30 +296,74 @@ impl RefinedTree {
     /// each by whole cells of its parent, coarsest level first; boxes that would overlap are merged. Returns
     /// whether anything changed, or an error when a box would leave its parent.
     pub fn follow(&mut self, from: usize, punctures: &[[f64; 3]]) -> Result<bool, String> {
-        self.follow_with(from, |n| mean_inside(n, punctures))
+        self.follow_to(from, FollowTarget::Punctures(punctures))
     }
 
     /// Move every box of levels `from`.. toward one `target` (the chain behaviour of [`Refined::follow`]:
     /// `[grid] follow` in run files).
     pub fn follow_target(&mut self, from: usize, target: [f64; 3]) -> Result<bool, String> {
-        self.follow_with(from, |_| Some(target))
+        self.follow_to(from, FollowTarget::Point(target))
     }
 
     /// Whether [`RefinedTree::follow`] would move anything.
     pub fn needs_follow(&self, from: usize, punctures: &[[f64; 3]]) -> bool {
-        self.needs_follow_with(from, |n| mean_inside(n, punctures))
+        self.needs_follow_to(from, FollowTarget::Punctures(punctures))
     }
 
     /// Whether [`RefinedTree::follow_target`] would move anything.
     pub fn needs_follow_target(&self, from: usize, target: [f64; 3]) -> bool {
-        self.needs_follow_with(from, |_| Some(target))
+        self.needs_follow_to(from, FollowTarget::Point(target))
     }
 
-    fn needs_follow_with(&self, from: usize, target_of: impl Fn(&Node) -> Option<[f64; 3]>) -> bool {
+    /// Whether [`RefinedTree::follow_to`] would move anything.
+    pub fn needs_follow_to(&self, from: usize, target: FollowTarget) -> bool {
         (from.max(1)..self.levels.len()).any(|l| {
             let hp = self.levels[l - 1][0].grid.h();
-            self.levels[l].iter().any(|n| target_of(n).is_some_and(|t| (0..3).any(|a| ((t[a] - n.origin[a]) / hp).round() as i64 != 0)))
+            self.levels[l].iter().any(|n| target.of(n).is_some_and(|t| cells_toward(n.origin, t, hp) != [0; 3]))
         })
+    }
+
+    /// The moves [`RefinedTree::follow_to`] would make, in its order (coarsest level first, then by index),
+    /// when it would only shift boxes; `None` when boxes would merge. Reads the layout only, not the fields.
+    pub fn plan_follow(&self, from: usize, target: FollowTarget) -> Option<Vec<Shift>> {
+        let mut shifts = Vec::new();
+        for l in from.max(1)..self.levels.len() {
+            let level = &self.levels[l];
+            let mut origins: Vec<[f64; 3]> = level.iter().map(|n| n.origin).collect();
+            for (i, n) in level.iter().enumerate() {
+                let hp = self.levels[l - 1][0].grid.h();
+                let Some(t) = target.of(n) else { continue };
+                let cells = cells_toward(n.origin, t, hp);
+                if cells != [0; 3] {
+                    origins[i] = self.moved_origin(l, i, cells);
+                    shifts.push(Shift { level: l, index: i, cells });
+                }
+            }
+            for a in 0..level.len() {
+                for b in a + 1..level.len() {
+                    if cubes_overlap(origins[a], level[a].half_width(), origins[b], level[b].half_width()) {
+                        return None;
+                    }
+                }
+            }
+        }
+        Some(shifts)
+    }
+
+    /// Apply `shifts` (from [`RefinedTree::plan_follow`]) to the layout only: centres and time history end as
+    /// [`RefinedTree::follow_to`] leaves them, with the same checks; the fields are not touched (the device that
+    /// holds them moves the data).
+    pub fn move_layout(&mut self, shifts: &[Shift]) -> Result<(), String> {
+        for s in shifts {
+            self.move_box(s.level, s.index, s.cells)?;
+        }
+        self.check_fits()
+    }
+
+    /// Move the boxes of levels `from`.. toward `target`: [`RefinedTree::follow`] or
+    /// [`RefinedTree::follow_target`].
+    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
+        self.follow_with(from, |n| target.of(n))
     }
 
     /// Whether every level holds one box (a [`Refined`] chain).
@@ -329,8 +413,7 @@ impl RefinedTree {
             let hp = self.levels[l - 1][0].grid.h();
             for i in 0..self.levels[l].len() {
                 let Some(target) = target_of(&self.levels[l][i]) else { continue };
-                let o = self.levels[l][i].origin;
-                let cells: [i64; 3] = std::array::from_fn(|a| ((target[a] - o[a]) / hp).round() as i64);
+                let cells = cells_toward(self.levels[l][i].origin, target, hp);
                 if cells != [0; 3] {
                     self.shift_box(l, i, cells)?;
                     changed = true;
@@ -339,7 +422,13 @@ impl RefinedTree {
             changed |= self.merge_overlaps(l)?;
             // a moved or merged parent: its children must still fit (they move with the next level)
         }
-        // the finest levels' fits are checked when they move; check the rest now
+        self.check_fits()?;
+        Ok(changed)
+    }
+
+    /// Every box of levels ≥ 1 still fits its parent (the finest levels are checked when they move; this
+    /// checks the rest after a follow).
+    fn check_fits(&self) -> Result<(), String> {
         for l in 1..self.levels.len() {
             for i in 0..self.levels[l].len() {
                 let p = &self.levels[l - 1][self.levels[l][i].parent];
@@ -348,26 +437,45 @@ impl RefinedTree {
                 }
             }
         }
-        Ok(changed)
+        Ok(())
+    }
+
+    /// Box (l, i)'s centre moved by `cells` of its parent's spacing.
+    fn moved_origin(&self, l: usize, i: usize, cells: [i64; 3]) -> [f64; 3] {
+        let hp = self.levels[l - 1][self.levels[l][i].parent].grid.h();
+        std::array::from_fn(|a| self.levels[l][i].origin[a] + cells[a] as f64 * hp)
+    }
+
+    /// Move box (l, i)'s centre by `cells` of its parent's spacing, checking that it still fits its parent,
+    /// and reset its children's time history; the fields are not touched. Returns the new offset from the
+    /// parent's centre.
+    fn move_box(&mut self, l: usize, i: usize, cells: [i64; 3]) -> Result<[f64; 3], String> {
+        let p = self.levels[l][i].parent;
+        let (hp, hp_half) = (self.levels[l - 1][p].grid.h(), self.levels[l - 1][p].half_width());
+        let new_origin = self.moved_origin(l, i, cells);
+        let d: [f64; 3] = std::array::from_fn(|a| new_origin[a] - self.levels[l - 1][p].origin[a]);
+        if !fits(self.levels[l][i].half_width(), d, hp_half, hp) {
+            return Err(format!("a box of level {l} would leave its parent following the punctures: enlarge level {}", l - 1));
+        }
+        self.levels[l][i].origin = new_origin;
+        for c in self.children(l, i) {
+            self.levels[l + 1][c].older = None;
+        }
+        Ok(d)
     }
 
     /// Move box (l, i) by `cells` of its parent's spacing: still-covered points keep their values, the newly
     /// covered ones are filled from the parent; its children's time history is reset.
     fn shift_box(&mut self, l: usize, i: usize, cells: [i64; 3]) -> Result<(), String> {
+        let d = self.move_box(l, i, cells)?;
         let p = self.levels[l][i].parent;
-        let (hp, hp_half, pn) = (self.levels[l - 1][p].grid.h(), self.levels[l - 1][p].half_width(), self.levels[l - 1][p].grid.n());
-        let new_origin: [f64; 3] = std::array::from_fn(|a| self.levels[l][i].origin[a] + cells[a] as f64 * hp);
-        let d: [f64; 3] = std::array::from_fn(|a| new_origin[a] - self.levels[l - 1][p].origin[a]);
-        if !fits(self.levels[l][i].half_width(), d, hp_half, hp) {
-            return Err(format!("a box of level {l} would leave its parent following the punctures: enlarge level {}", l - 1));
-        }
+        let (hp, pn) = (self.levels[l - 1][p].grid.h(), self.levels[l - 1][p].grid.n());
         let parent = self.levels[l - 1][p].grid.raw().to_vec();
         let node = &mut self.levels[l][i];
         let old = node.grid.raw().to_vec();
         let n = node.grid.n();
         let st = old.len() / n.pow(3);
         let hc = node.grid.h();
-        node.origin = new_origin;
         let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * hc;
         for ix in 0..n {
             for iy in 0..n {
@@ -385,9 +493,6 @@ impl RefinedTree {
                     }
                 }
             }
-        }
-        for c in self.children(l, i) {
-            self.levels[l + 1][c].older = None;
         }
         Ok(())
     }
@@ -584,6 +689,59 @@ mod tests {
         // and the merged tree still steps
         t.step(0.2, &params, 0.1);
         assert!(t.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())));
+    }
+
+    /// `plan_follow` + `move_layout` (the split a GPU uses: layout here, data on the device) leave the layout
+    /// and time history exactly as `follow` does while boxes only shift, and `plan_follow` declines exactly
+    /// when `follow` merges boxes.
+    #[test]
+    fn planned_moves_equal_follow() {
+        let params = Z4cParams::default();
+        let p = [[-4.8, 0.0, 0.0], [4.8, 0.0, 0.0]];
+        let make = || {
+            let mut layout = RefinedTree::puncture_layout(29, 17, 0.8, 3, 1, [0.0; 3], &p);
+            for (g, _) in layout[2].iter_mut() {
+                *g = Z4cGrid::new(9, 0.2, Z4cBoundary::Sommerfeld);
+            }
+            let mut t = RefinedTree::new(layout).unwrap();
+            t.fill_from_adm(pulse);
+            t
+        };
+        let (mut full, mut split) = (make(), make());
+        let (mut x, mut moved, mut merged) = (4.8, 0, 0);
+        while x > 0.35 {
+            full.step(0.2, &params, 0.1);
+            split.step(0.2, &params, 0.1);
+            x -= 0.1;
+            let pts = [[-x, 0.0, 0.0], [x, 0.0, 0.0]];
+            let target = FollowTarget::Punctures(&pts);
+            let before = full.levels.iter().map(|l| l.len()).sum::<usize>();
+            let plan = split.plan_follow(1, target);
+            assert_eq!(full.follow(1, &pts).unwrap(), split.needs_follow_to(1, target));
+            match &plan {
+                Some(shifts) => {
+                    split.move_layout(shifts).unwrap();
+                    moved += shifts.len();
+                }
+                None => {
+                    split.follow(1, &pts).unwrap();
+                    merged += 1;
+                }
+            }
+            assert_eq!(plan.is_none(), full.levels.iter().map(|l| l.len()).sum::<usize>() < before, "x = {x}: plan and merge disagree");
+            for (a, b) in full.levels.iter().flatten().zip(split.levels.iter().flatten()) {
+                assert_eq!((a.origin, a.parent, a.grid.n(), a.older.is_some()), (b.origin, b.parent, b.grid.n(), b.older.is_some()), "x = {x}");
+            }
+        }
+        assert!(moved > 10 && merged == 2, "{moved} moves, {merged} merges");
+        // one target (`[grid] follow`): the same plan as follow_target
+        let target = [0.4, -0.2, 0.0];
+        let shifts = split.plan_follow(1, FollowTarget::Point(target)).unwrap();
+        full.follow_target(1, target).unwrap();
+        split.move_layout(&shifts).unwrap();
+        for (a, b) in full.levels.iter().flatten().zip(split.levels.iter().flatten()) {
+            assert_eq!(a.origin, b.origin);
+        }
     }
 
     /// A lapse pulse through two fine boxes (one per "puncture", at x = ±2) inside one coarse box: both agree
