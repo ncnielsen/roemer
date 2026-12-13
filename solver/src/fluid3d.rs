@@ -456,13 +456,14 @@ impl Tov {
         };
         let dr = 1e-4;
         let rhs = |r: f64, y: [f64; 5]| -> [f64; 5] {
-            // y = (m, p, ν, ln r̄, rest mass)
+            // y = (m, p, ν, ln(r̄/r), rest mass); ln(r̄/r) rather than ln r̄, whose derivative 1/r is singular at
+            // the centre (its first RK4 steps were off by 10⁻³, which put a kink into ψ⁴ at the central point)
             let (m, p) = (y[0], y[1].max(0.0));
             let e = eos_e(p, k, gamma);
             let dm = 4.0 * std::f64::consts::PI * r * r * e;
             let dnu = (m + 4.0 * std::f64::consts::PI * r * r * r * p) / (r * (r - 2.0 * m));
             let dp = -(e + p) * dnu;
-            let dln = 1.0 / (r * (1.0 - 2.0 * m / r).sqrt());
+            let dln = (1.0 / (1.0 - 2.0 * m / r).sqrt() - 1.0) / r;
             // rest mass: ∫ 4π r² ρ / √(1 − 2m/r) dr (each component integrates independently)
             let dm0 = 4.0 * std::f64::consts::PI * r * r * (p / k).powf(1.0 / gamma) / (1.0 - 2.0 * m / r).sqrt();
             [dm, dp, dnu, dln, dm0]
@@ -476,7 +477,7 @@ impl Tov {
         // start a little off the centre with the series m ≈ 4π e_c r³/3
         let r0 = dr;
         let e_c = eos_e(p_c, k, gamma);
-        let mut y = [4.0 / 3.0 * std::f64::consts::PI * e_c * r0 * r0 * r0, p_c, 0.0, r0.ln(), 4.0 / 3.0 * std::f64::consts::PI * rho_c * r0 * r0 * r0];
+        let mut y = [4.0 / 3.0 * std::f64::consts::PI * e_c * r0 * r0 * r0, p_c, 0.0, 0.0, 4.0 / 3.0 * std::f64::consts::PI * rho_c * r0 * r0 * r0];
         let mut r = r0;
         let (mut rs, mut rbs, mut nus, mut ps) = (vec![0.0], vec![0.0], vec![0.0], vec![p_c]);
         while y[1] > 1e-14 * p_c {
@@ -501,9 +502,9 @@ impl Tov {
         let (mass, radius) = (y[0], r);
         // match: outside, r̄ = (r − M + √(r² − 2Mr))/2 and e^{2ν} = 1 − 2M/r
         let rbar_s = 0.5 * (radius - mass + (radius * radius - 2.0 * mass * radius).sqrt());
-        let shift_ln = rbar_s.ln() - y[3];
+        let shift_ln = (rbar_s / radius).ln() - y[3];
         let shift_nu = 0.5 * (1.0 - 2.0 * mass / radius).ln() - y[2];
-        let rbar: Vec<f64> = rbs.iter().enumerate().map(|(i, l)| if i == 0 { 0.0 } else { (l + shift_ln).exp() }).collect();
+        let rbar: Vec<f64> = rbs.iter().zip(&rs).map(|(l, r)| r * (l + shift_ln).exp()).collect();
         let nu: Vec<f64> = nus.iter().map(|v| v + shift_nu).collect();
         Self { k, gamma, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s, rest_mass: y[4] }
     }

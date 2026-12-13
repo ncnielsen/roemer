@@ -41,6 +41,9 @@ published crates.
   run.
 - Star runs: the `constraints` observer includes the fluid as the source (before, it reported the vacuum
   constraints, i.e. the matter itself inside the star).
+- TOV initial data: the isotropic radius is integrated as ln(r̄/r), which is regular at the centre. Before, the
+  first steps of ln r̄ were off by 10⁻³ and left a kink in ψ⁴ at the central grid point (the Hamiltonian
+  constraint there did not converge); global quantities (mass, radii, rest mass) are unchanged to the digits shown.
 - GPU fluid errors name the first failing point with its conserved variables and lapse.
 
 ### Tested (GPU)
