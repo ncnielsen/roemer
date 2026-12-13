@@ -18,6 +18,8 @@
 
 use crate::sphere::{axis_stencil, gauss_legendre, ylm};
 use crate::z4c_grid::Z4cGrid;
+use rayon::prelude::*;
+use std::collections::{HashMap, HashSet};
 
 /// A horizon found by [`find_horizon`].
 #[derive(Clone, Debug)]
@@ -64,54 +66,245 @@ fn real_ylm(l: usize, m: i64, theta: f64, phi: f64) -> f64 {
     }
 }
 
-fn shape(coef: &[f64], l_max: usize, theta: f64, phi: f64) -> f64 {
-    let mut v = 0.0;
-    let mut i = 0;
-    for l in 0..=l_max {
-        for m in -(l as i64)..=(l as i64) {
-            v += coef[i] * real_ylm(l, m, theta, phi);
-            i += 1;
+/// The normalisation N_l^m = √((2l+1)/(4π) · (l−m)!/(l+m)!) of `sphere::ylm`, computed as it does there.
+fn ylm_norm(l: usize, am: usize) -> f64 {
+    let mut ratio = 1.0;
+    for k in (l - am + 1)..=(l + am) {
+        ratio /= k as f64;
+    }
+    ((2 * l + 1) as f64 / (4.0 * std::f64::consts::PI) * ratio).sqrt()
+}
+
+/// [`ylm_norm`] for l ≤ `NORM_TABLE_L` (at l (l + 1)/2 + m), computed once: the surface is evaluated millions of
+/// times per search, and these divisions were a good part of it.
+const NORM_TABLE_L: usize = 32;
+fn ylm_norm_table() -> &'static [f64] {
+    static TABLE: std::sync::OnceLock<Vec<f64>> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| (0..=NORM_TABLE_L).flat_map(|l| (0..=l).map(move |am| ylm_norm(l, am))).collect())
+}
+
+/// All real harmonics [`real_ylm`] with l ≤ `l_max` at one point, in (l, m) order, m = −l..l. Bit for bit the
+/// values of [`real_ylm`] (the same normalisation, the same Legendre recurrence and the same products, see
+/// `sphere::ylm`), but each recurrence is run once per m instead of once per (l, m).
+fn real_ylm_all(l_max: usize, theta: f64, phi: f64) -> Vec<f64> {
+    let norms = (l_max <= NORM_TABLE_L).then(ylm_norm_table);
+    let x = theta.cos();
+    let s = (1.0 - x * x).max(0.0).sqrt();
+    let mut out = vec![0.0; (l_max + 1) * (l_max + 1)];
+    let mut pmm = 1.0;
+    let mut fact = 1.0;
+    for am in 0..=l_max {
+        if am > 0 {
+            // P_m^m = (−1)^m (2m−1)!! (1−x²)^{m/2}, one more factor per m
+            pmm *= -fact * s;
+            fact += 2.0;
         }
+        let (sn, cs) = (am as f64 * phi).sin_cos();
+        let (mut p0, mut p1) = (pmm, x * (2 * am + 1) as f64 * pmm);
+        for l in am..=l_max {
+            let plm = match l - am {
+                0 => pmm,
+                1 => p1,
+                _ => {
+                    let pll = (x * (2 * l - 1) as f64 * p1 - (l + am - 1) as f64 * p0) / (l - am) as f64;
+                    p0 = p1;
+                    p1 = pll;
+                    pll
+                }
+            };
+            let norm = norms.map_or_else(|| ylm_norm(l, am), |t| t[l * (l + 1) / 2 + am]);
+            let p = norm * plm;
+            // (l, m) sits at l² + l + m
+            if am == 0 {
+                out[l * l + l] = p * cs;
+            } else {
+                out[l * l + l + am] = std::f64::consts::SQRT_2 * (p * cs);
+                out[l * l + l - am] = std::f64::consts::SQRT_2 * (p * sn);
+            }
+        }
+    }
+    out
+}
+
+/// Σ coef_i Y_i with the harmonics `y` of [`real_ylm_all`] (summed in (l, m) order).
+fn shape_from(coef: &[f64], y: &[f64]) -> f64 {
+    let mut v = 0.0;
+    for (c, yi) in coef.iter().zip(y) {
+        v += c * yi;
     }
     v
 }
 
-/// γ_ij, K_ij, ∂_kγ_ij interpolated to `p`.
-fn fields_at(g: &Z4cGrid, p: [f64; 3]) -> Option<([f64; 6], [f64; 6], [[f64; 6]; 3])> {
-    let (n, h) = (g.n(), g.h());
-    let (bx, wx) = axis_stencil(p[0], n, h)?;
-    let (by, wy) = axis_stencil(p[1], n, h)?;
-    let (bz, wz) = axis_stencil(p[2], n, h)?;
-    // the derivative stencils need two more points on each side
-    if bx < 2 || by < 2 || bz < 2 || bx + 6 > n || by + 6 > n || bz + 6 > n {
-        return None;
+fn shape(coef: &[f64], l_max: usize, theta: f64, phi: f64) -> f64 {
+    shape_from(coef, &real_ylm_all(l_max, theta, phi))
+}
+
+/// γ_ij, K_ij and ∂_kγ_ij at one grid point, as [`Z4cGrid::adm_with_derivatives`] returns them.
+type AdmPoint = ([f64; 6], [f64; 6], [[f64; 6]; 3]);
+
+/// The grid values the horizon finder and diagnostics interpolate (γ_ij, K_ij, ∂_kγ_ij and, for the AKV, the
+/// 3-Ricci tensor R_ij), each computed once per grid point and kept for one search or diagnostic (roadmap 3v-f).
+/// A search evaluates the expansion at the same few thousand grid points near the surface hundreds of times;
+/// computing them again each time was most of the finder's cost. The cached values are those the grid gives,
+/// and they are interpolated in the same order as before, so every result is the same bit for bit.
+///
+/// Use: [`prepare`](Self::prepare) the points about to be interpolated (computes the missing grid values in
+/// parallel), then interpolate with [`fields_at`](Self::fields_at) / [`fields_with_ricci_at`](Self::fields_with_ricci_at)
+/// (read only, so from several threads). A point that was not prepared is computed on the spot (same values).
+struct GridSampler<'a> {
+    g: &'a Z4cGrid,
+    adm: HashMap<usize, AdmPoint>,
+    ricci: HashMap<usize, [f64; 6]>,
+    /// Interpolation stencils (by their first point) whose 4³ points are in `adm`, resp. also in `ricci`.
+    done: HashSet<usize>,
+    done_ricci: HashSet<usize>,
+}
+
+impl<'a> GridSampler<'a> {
+    fn new(g: &'a Z4cGrid) -> Self {
+        Self { g, adm: HashMap::new(), ricci: HashMap::new(), done: HashSet::new(), done_ricci: HashSet::new() }
     }
-    let (mut gm, mut km, mut dgm) = ([0.0; 6], [0.0; 6], [[0.0; 6]; 3]);
-    for a in 0..4 {
-        for b in 0..4 {
-            for c in 0..4 {
-                let w = wx[a] * wy[b] * wz[c];
-                let (gg, kk, dd) = g.adm_with_derivatives(bx + a, by + b, bz + c);
-                for q in 0..6 {
-                    gm[q] += w * gg[q];
-                    km[q] += w * kk[q];
-                    for k in 0..3 {
-                        dgm[k][q] += w * dd[k][q];
+
+    fn index(&self, ix: usize, iy: usize, iz: usize) -> usize {
+        (ix * self.g.n() + iy) * self.g.n() + iz
+    }
+
+    /// The first point and weights of the 4×4×4 Lagrange stencil at `p`; None if it (with the two extra points
+    /// on each side the derivative stencils need) leaves the grid.
+    fn stencil(&self, p: [f64; 3]) -> Option<([usize; 3], [[f64; 4]; 3])> {
+        let (n, h) = (self.g.n(), self.g.h());
+        let (bx, wx) = axis_stencil(p[0], n, h)?;
+        let (by, wy) = axis_stencil(p[1], n, h)?;
+        let (bz, wz) = axis_stencil(p[2], n, h)?;
+        if bx < 2 || by < 2 || bz < 2 || bx + 6 > n || by + 6 > n || bz + 6 > n {
+            return None;
+        }
+        Some(([bx, by, bz], [wx, wy, wz]))
+    }
+
+    /// Compute (in parallel) the grid values the interpolation at `points` needs and that are not kept yet;
+    /// with `ricci` also the 3-Ricci tensor there.
+    fn prepare(&mut self, points: &[[f64; 3]], ricci: bool) {
+        let mut bases: Vec<[usize; 3]> = points.iter().filter_map(|&p| self.stencil(p)).map(|(b, _)| b).collect();
+        bases.sort_unstable();
+        bases.dedup();
+        let mut todo = Vec::new();
+        for b in bases {
+            let key = self.index(b[0], b[1], b[2]);
+            let done = if ricci { &mut self.done_ricci } else { &mut self.done };
+            if !done.insert(key) {
+                continue;
+            }
+            for a in 0..4 {
+                for bb in 0..4 {
+                    for c in 0..4 {
+                        let q = [b[0] + a, b[1] + bb, b[2] + c];
+                        let k = self.index(q[0], q[1], q[2]);
+                        if !(if ricci { self.ricci.contains_key(&k) } else { self.adm.contains_key(&k) }) {
+                            todo.push((k, q));
+                        }
                     }
                 }
             }
         }
+        todo.sort_unstable_by_key(|t| t.0);
+        todo.dedup_by_key(|t| t.0);
+        let g = self.g;
+        if ricci {
+            let vals: Vec<(usize, AdmPoint, [f64; 6])> = todo
+                .par_iter()
+                .map(|&(k, [x, y, z])| {
+                    let adm = g.adm_with_derivatives(x, y, z);
+                    (k, adm, ricci3(&adm.0, &adm.2, &g.adm_second_derivatives(x, y, z)))
+                })
+                .collect();
+            for (k, adm, r) in vals {
+                self.adm.insert(k, adm);
+                self.ricci.insert(k, r);
+            }
+        } else {
+            let vals: Vec<(usize, AdmPoint)> = todo.par_iter().map(|&(k, [x, y, z])| (k, g.adm_with_derivatives(x, y, z))).collect();
+            self.adm.extend(vals);
+        }
     }
-    Some((gm, km, dgm))
+
+    fn adm_point(&self, x: usize, y: usize, z: usize) -> AdmPoint {
+        self.adm.get(&self.index(x, y, z)).copied().unwrap_or_else(|| self.g.adm_with_derivatives(x, y, z))
+    }
+
+    /// γ_ij, K_ij, ∂_kγ_ij interpolated to `p` (4th-order Lagrange interpolation of the grid values, the
+    /// derivatives by 4th-order differences at the grid points); None if the stencil leaves the grid.
+    fn fields_at(&self, p: [f64; 3]) -> Option<AdmPoint> {
+        let ([bx, by, bz], [wx, wy, wz]) = self.stencil(p)?;
+        let (mut gm, mut km, mut dgm) = ([0.0; 6], [0.0; 6], [[0.0; 6]; 3]);
+        for a in 0..4 {
+            for b in 0..4 {
+                for c in 0..4 {
+                    let w = wx[a] * wy[b] * wz[c];
+                    let (gg, kk, dd) = self.adm_point(bx + a, by + b, bz + c);
+                    for q in 0..6 {
+                        gm[q] += w * gg[q];
+                        km[q] += w * kk[q];
+                        for k in 0..3 {
+                            dgm[k][q] += w * dd[k][q];
+                        }
+                    }
+                }
+            }
+        }
+        Some((gm, km, dgm))
+    }
+
+    /// As [`fields_at`](Self::fields_at), and the 3-Ricci tensor R_ij interpolated likewise.
+    fn fields_with_ricci_at(&self, p: [f64; 3]) -> Option<([f64; 6], [f64; 6], [[f64; 6]; 3], [f64; 6])> {
+        let ([bx, by, bz], [wx, wy, wz]) = self.stencil(p)?;
+        let (mut gm, mut km, mut dgm, mut ric) = ([0.0; 6], [0.0; 6], [[0.0; 6]; 3], [0.0; 6]);
+        for a in 0..4 {
+            for b in 0..4 {
+                for c in 0..4 {
+                    let w = wx[a] * wy[b] * wz[c];
+                    let (x, y, z) = (bx + a, by + b, bz + c);
+                    let (gg, kk, dd) = self.adm_point(x, y, z);
+                    let rr = self.ricci.get(&self.index(x, y, z)).copied().unwrap_or_else(|| ricci3(&gg, &dd, &self.g.adm_second_derivatives(x, y, z)));
+                    for q in 0..6 {
+                        gm[q] += w * gg[q];
+                        km[q] += w * kk[q];
+                        ric[q] += w * rr[q];
+                        for k in 0..3 {
+                            dgm[k][q] += w * dd[k][q];
+                        }
+                    }
+                }
+            }
+        }
+        Some((gm, km, dgm, ric))
+    }
 }
 
 const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 
-/// The expansion Θ at the surface point in direction (θ, φ).
-fn expansion(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, theta: f64, phi: f64) -> Option<f64> {
-    let r = shape(coef, l_max, theta, phi);
+/// A quadrature node of the finder: θ, φ, the weight, and the real harmonics up to the surface's l_max there.
+struct Node {
+    theta: f64,
+    phi: f64,
+    weight: f64,
+    ylm: Vec<f64>,
+}
+
+fn finder_nodes(n_theta: usize, l_max: usize) -> Vec<Node> {
+    quadrature_nodes(n_theta).into_iter().map(|(theta, phi, weight)| Node { theta, phi, weight, ylm: real_ylm_all(l_max, theta, phi) }).collect()
+}
+
+/// The surface point in direction (θ, φ) (`y` the harmonics there) and its radius.
+fn surface_point(centre: [f64; 3], coef: &[f64], theta: f64, phi: f64, y: &[f64]) -> ([f64; 3], f64) {
+    let r = shape_from(coef, y);
     let nv = [theta.sin() * phi.cos(), theta.sin() * phi.sin(), theta.cos()];
-    let x = [centre[0] + r * nv[0], centre[1] + r * nv[1], centre[2] + r * nv[2]];
+    ([centre[0] + r * nv[0], centre[1] + r * nv[1], centre[2] + r * nv[2]], r)
+}
+
+/// The expansion Θ at the surface point in direction (θ, φ), `y` the harmonics there.
+fn expansion(sampler: &GridSampler, centre: [f64; 3], coef: &[f64], l_max: usize, theta: f64, phi: f64, y: &[f64]) -> Option<f64> {
+    let (x, r) = surface_point(centre, coef, theta, phi, y);
     let fval = |y: [f64; 3]| {
         let d = [y[0] - centre[0], y[1] - centre[1], y[2] - centre[2]];
         let rr = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
@@ -129,8 +322,9 @@ fn expansion(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, theta: f
     let mut ddf = [[0.0; 3]; 3];
     let f0 = fval(x);
     for i in 0..3 {
-        df[i] = (fval(off(i, del)) - fval(off(i, -del))) / (2.0 * del);
-        ddf[i][i] = (fval(off(i, del)) - 2.0 * f0 + fval(off(i, -del))) / (del * del);
+        let (fp, fm) = (fval(off(i, del)), fval(off(i, -del)));
+        df[i] = (fp - fm) / (2.0 * del);
+        ddf[i][i] = (fp - 2.0 * f0 + fm) / (del * del);
         for j in 0..i {
             let pp = |si: f64, sj: f64| {
                 let mut y = x;
@@ -143,7 +337,7 @@ fn expansion(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, theta: f
             ddf[j][i] = v;
         }
     }
-    let (gm, km, dgm) = fields_at(g, x)?;
+    let (gm, km, dgm) = sampler.fields_at(x)?;
     let gi = crate::z4c::inverse(&gm);
     let gu = |i: usize, j: usize| gi[SYM[i][j]];
     // Γ^k_ij ∂_k F = γ^kl Γ_lij ∂_k F, Γ_lij = ½(∂_i γ_lj + ∂_j γ_li − ∂_l γ_ij)
@@ -181,7 +375,7 @@ fn expansion(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, theta: f
 }
 
 /// Area of the surface: ∮ √det q dθ dφ, q_ab = γ_ij e_a^i e_b^j, e_a = ∂x/∂(θ, φ).
-fn area(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, n_theta: usize) -> Option<(f64, f64)> {
+fn area(sampler: &mut GridSampler, centre: [f64; 3], coef: &[f64], l_max: usize, n_theta: usize) -> Option<(f64, f64)> {
     let (mu, w) = gauss_legendre(n_theta);
     let n_phi = 2 * n_theta;
     let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
@@ -189,16 +383,19 @@ fn area(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, n_theta: usiz
         let r = shape(coef, l_max, th, ph);
         [centre[0] + r * th.sin() * ph.cos(), centre[1] + r * th.sin() * ph.sin(), centre[2] + r * th.cos()]
     };
+    let xs: Vec<[f64; 3]> = mu.iter().flat_map(|&ct| (0..n_phi).map(move |j| pos(ct.acos(), j as f64 * dphi))).collect();
+    sampler.prepare(&xs, false);
     let (mut a, mut rsum, mut wsum) = (0.0, 0.0, 0.0);
     let d = 1e-5;
     for (k, &ct) in mu.iter().enumerate() {
         let th = ct.acos();
         for j in 0..n_phi {
             let ph = j as f64 * dphi;
-            let x = pos(th, ph);
-            let (gm, _, _) = fields_at(g, x)?;
-            let et: [f64; 3] = std::array::from_fn(|i| (pos(th + d, ph)[i] - pos(th - d, ph)[i]) / (2.0 * d));
-            let ep: [f64; 3] = std::array::from_fn(|i| (pos(th, ph + d)[i] - pos(th, ph - d)[i]) / (2.0 * d));
+            let x = xs[k * n_phi + j];
+            let (gm, _, _) = sampler.fields_at(x)?;
+            let (tp, tm, pp, pm) = (pos(th + d, ph), pos(th - d, ph), pos(th, ph + d), pos(th, ph - d));
+            let et: [f64; 3] = std::array::from_fn(|i| (tp[i] - tm[i]) / (2.0 * d));
+            let ep: [f64; 3] = std::array::from_fn(|i| (pp[i] - pm[i]) / (2.0 * d));
             let q = |u: &[f64; 3], v: &[f64; 3]| {
                 let mut s = 0.0;
                 for i in 0..3 {
@@ -248,17 +445,21 @@ pub fn horizon_spin(g: &Z4cGrid, h: &Horizon, n_theta: usize) -> Option<HorizonS
         let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
         r - shape(coef, l_max, (d[2] / r).clamp(-1.0, 1.0).acos(), d[1].atan2(d[0]))
     };
+    let mut sampler = GridSampler::new(g);
+    let xs: Vec<[f64; 3]> = mu.iter().flat_map(|&ct| (0..n_phi).map(move |j| pos(ct.acos(), j as f64 * dphi))).collect();
+    sampler.prepare(&xs, false);
     let mut j = [0.0f64; 3];
     let d = 1e-5;
     for (k, &ct) in mu.iter().enumerate() {
         let th = ct.acos();
         for jj in 0..n_phi {
             let ph = jj as f64 * dphi;
-            let x = pos(th, ph);
-            let (gm, km, _) = fields_at(g, x)?;
+            let x = xs[k * n_phi + jj];
+            let (gm, km, _) = sampler.fields_at(x)?;
             let gi = crate::z4c::inverse(&gm);
-            let et: [f64; 3] = std::array::from_fn(|i| (pos(th + d, ph)[i] - pos(th - d, ph)[i]) / (2.0 * d));
-            let ep: [f64; 3] = std::array::from_fn(|i| (pos(th, ph + d)[i] - pos(th, ph - d)[i]) / (2.0 * d));
+            let (tp, tm, pp, pm) = (pos(th + d, ph), pos(th - d, ph), pos(th, ph + d), pos(th, ph - d));
+            let et: [f64; 3] = std::array::from_fn(|i| (tp[i] - tm[i]) / (2.0 * d));
+            let ep: [f64; 3] = std::array::from_fn(|i| (pp[i] - pm[i]) / (2.0 * d));
             let q = |u: &[f64; 3], v: &[f64; 3]| (0..3).map(|a| (0..3).map(|b| gm[SYM[a][b]] * u[a] * v[b]).sum::<f64>()).sum::<f64>();
             let da = (q(&et, &et) * q(&ep, &ep) - q(&et, &ep).powi(2)).sqrt() / th.sin() * w[k] * dphi;
             // unit normal s^a = γ^ab ∂_b F / |∂F|
@@ -373,37 +574,6 @@ fn ricci3(gm: &[f64; 6], dg: &[[f64; 6]; 3], ddg: &[[[f64; 6]; 3]; 3]) -> [f64; 
     ric
 }
 
-/// γ_ij, K_ij, ∂_kγ_ij and the 3-Ricci tensor R_ij interpolated to `p` (4th-order Lagrange interpolation of
-/// grid values, the derivatives by 4th-order differences at the grid points).
-fn fields_with_ricci_at(g: &Z4cGrid, p: [f64; 3]) -> Option<([f64; 6], [f64; 6], [[f64; 6]; 3], [f64; 6])> {
-    let (n, h) = (g.n(), g.h());
-    let (bx, wx) = axis_stencil(p[0], n, h)?;
-    let (by, wy) = axis_stencil(p[1], n, h)?;
-    let (bz, wz) = axis_stencil(p[2], n, h)?;
-    if bx < 2 || by < 2 || bz < 2 || bx + 6 > n || by + 6 > n || bz + 6 > n {
-        return None;
-    }
-    let (mut gm, mut km, mut dgm, mut ric) = ([0.0; 6], [0.0; 6], [[0.0; 6]; 3], [0.0; 6]);
-    for a in 0..4 {
-        for b in 0..4 {
-            for c in 0..4 {
-                let w = wx[a] * wy[b] * wz[c];
-                let (gg, kk, dd) = g.adm_with_derivatives(bx + a, by + b, bz + c);
-                let rr = ricci3(&gg, &dd, &g.adm_second_derivatives(bx + a, by + b, bz + c));
-                for q in 0..6 {
-                    gm[q] += w * gg[q];
-                    km[q] += w * kk[q];
-                    ric[q] += w * rr[q];
-                    for k in 0..3 {
-                        dgm[k][q] += w * dd[k][q];
-                    }
-                }
-            }
-        }
-    }
-    Some((gm, km, dgm, ric))
-}
-
 /// The intrinsic and extrinsic geometry of a horizon surface at one quadrature node.
 struct SurfaceNode {
     /// Area weight dA (√q dθ dφ times the quadrature weight).
@@ -439,7 +609,8 @@ fn surface_nodes(g: &Z4cGrid, h: &Horizon, n_theta: usize) -> Option<Vec<Surface
     let (mu, w) = gauss_legendre(n_theta);
     let n_phi = 2 * n_theta;
     let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
-    let mut nodes = Vec::with_capacity(n_theta * n_phi);
+    // the embedding at every node first, then the grid values near the surface at once (GridSampler)
+    let mut embedding = Vec::with_capacity(n_theta * n_phi);
     for (kk, &ct) in mu.iter().enumerate() {
         let th = ct.acos();
         let (st, ctt) = (th.sin(), th.cos());
@@ -469,67 +640,74 @@ fn surface_nodes(g: &Z4cGrid, h: &Horizon, n_theta: usize) -> Option<Vec<Surface
             ];
             let rel: [f64; 3] = std::array::from_fn(|i| r * n[i]);
             let x: [f64; 3] = std::array::from_fn(|i| centre[i] + rel[i]);
-            let (gm, km, dgm, ric) = fields_with_ricci_at(g, x)?;
-            let gi = crate::z4c::inverse(&gm);
-            let gu = |i: usize, j: usize| gi[SYM[i][j]];
-            let dot = |u: &[f64; 3], v: &[f64; 3]| (0..3).map(|a| (0..3).map(|b| gm[SYM[a][b]] * u[a] * v[b]).sum::<f64>()).sum::<f64>();
-            let e = [e_t, e_p];
-            let q = [dot(&e_t, &e_t), dot(&e_t, &e_p), dot(&e_p, &e_p)];
-            let det = q[0] * q[2] - q[1] * q[1];
-            let sqrt_q = det.sqrt();
-            let q_inv = [q[2] / det, -q[1] / det, q[0] / det];
-            // ³Γ^j_kl
-            let mut g3 = [[[0.0; 3]; 3]; 3];
-            for j in 0..3 {
-                for k in 0..3 {
-                    for l in 0..3 {
-                        g3[j][k][l] = (0..3).map(|m| gu(j, m) * 0.5 * (dgm[k][SYM[m][l]] + dgm[l][SYM[m][k]] - dgm[m][SYM[k][l]])).sum();
-                    }
+            embedding.push((kk, th, st, ph, [e_t, e_p], de, rel, x));
+        }
+    }
+    let mut sampler = GridSampler::new(g);
+    sampler.prepare(&embedding.iter().map(|e| e.7).collect::<Vec<_>>(), true);
+    let mut nodes = Vec::with_capacity(n_theta * n_phi);
+    for (kk, th, st, ph, e, de, rel, x) in embedding {
+        let [e_t, e_p] = e;
+        let (gm, km, dgm, ric) = sampler.fields_with_ricci_at(x)?;
+        let gi = crate::z4c::inverse(&gm);
+        let gu = |i: usize, j: usize| gi[SYM[i][j]];
+        let dot = |u: &[f64; 3], v: &[f64; 3]| (0..3).map(|a| (0..3).map(|b| gm[SYM[a][b]] * u[a] * v[b]).sum::<f64>()).sum::<f64>();
+        let e = [e_t, e_p];
+        let q = [dot(&e_t, &e_t), dot(&e_t, &e_p), dot(&e_p, &e_p)];
+        let det = q[0] * q[2] - q[1] * q[1];
+        let sqrt_q = det.sqrt();
+        let q_inv = [q[2] / det, -q[1] / det, q[0] / det];
+        // ³Γ^j_kl
+        let mut g3 = [[[0.0; 3]; 3]; 3];
+        for j in 0..3 {
+            for k in 0..3 {
+                for l in 0..3 {
+                    g3[j][k][l] = (0..3).map(|m| gu(j, m) * 0.5 * (dgm[k][SYM[m][l]] + dgm[l][SYM[m][k]] - dgm[m][SYM[k][l]])).sum();
                 }
             }
-            let ab = [(0, 0), (0, 1), (1, 1)];
-            let v: [[f64; 3]; 3] = std::array::from_fn(|p| {
-                let (a, b) = ab[p];
-                std::array::from_fn(|j| de[p][j] + (0..3).map(|k| (0..3).map(|l| g3[j][k][l] * e[a][k] * e[b][l]).sum::<f64>()).sum::<f64>())
-            });
-            // normal covector ∝ e_θ × e_φ (outward for a star-shaped surface)
-            let sl = [e_t[1] * e_p[2] - e_t[2] * e_p[1], e_t[2] * e_p[0] - e_t[0] * e_p[2], e_t[0] * e_p[1] - e_t[1] * e_p[0]];
-            let su: [f64; 3] = std::array::from_fn(|a| (0..3).map(|b| gu(a, b) * sl[b]).sum::<f64>());
-            let norm = (0..3).map(|a| su[a] * sl[a]).sum::<f64>().sqrt();
-            let s_up = su.map(|v| v / norm);
-            let s_dn = sl.map(|v| v / norm);
-            let gl: [[f64; 3]; 2] = std::array::from_fn(|c| std::array::from_fn(|p| dot(&e[c], &v[p])));
-            let gamma: [[f64; 3]; 2] = [
-                std::array::from_fn(|p| q_inv[0] * gl[0][p] + q_inv[1] * gl[1][p]),
-                std::array::from_fn(|p| q_inv[1] * gl[0][p] + q_inv[2] * gl[1][p]),
-            ];
-            let kab: [f64; 3] = std::array::from_fn(|p| (0..3).map(|j| s_dn[j] * v[p][j]).sum::<f64>());
-            let k2 = q_inv[0] * kab[0] + 2.0 * q_inv[1] * kab[1] + q_inv[2] * kab[2];
-            // k_AB k^AB with k^A_B = q^AC k_CB
-            let m00 = q_inv[0] * kab[0] + q_inv[1] * kab[1];
-            let m01 = q_inv[0] * kab[1] + q_inv[1] * kab[2];
-            let m10 = q_inv[1] * kab[0] + q_inv[2] * kab[1];
-            let m11 = q_inv[1] * kab[1] + q_inv[2] * kab[2];
-            let kk2 = m00 * m00 + 2.0 * m01 * m10 + m11 * m11;
-            let r3: f64 = (0..3).map(|a| (0..3).map(|b| gu(a, b) * ric[SYM[a][b]]).sum::<f64>()).sum();
-            let rss: f64 = (0..3).map(|a| (0..3).map(|b| ric[SYM[a][b]] * s_up[a] * s_up[b]).sum::<f64>()).sum();
-            let k_trace: f64 = (0..3).map(|a| (0..3).map(|b| gu(a, b) * km[SYM[a][b]]).sum::<f64>()).sum();
-            nodes.push(SurfaceNode {
-                da: sqrt_q / st * w[kk] * dphi,
-                sqrt_q,
-                q_inv,
-                gamma,
-                ricci_scalar: r3 - 2.0 * rss + k2 * k2 - kk2,
-                e,
-                s_up,
-                gm,
-                k: km,
-                k_trace,
-                rel,
-                theta: th,
-                phi: ph,
-            });
         }
+        let ab = [(0, 0), (0, 1), (1, 1)];
+        let v: [[f64; 3]; 3] = std::array::from_fn(|p| {
+            let (a, b) = ab[p];
+            std::array::from_fn(|j| de[p][j] + (0..3).map(|k| (0..3).map(|l| g3[j][k][l] * e[a][k] * e[b][l]).sum::<f64>()).sum::<f64>())
+        });
+        // normal covector ∝ e_θ × e_φ (outward for a star-shaped surface)
+        let sl = [e_t[1] * e_p[2] - e_t[2] * e_p[1], e_t[2] * e_p[0] - e_t[0] * e_p[2], e_t[0] * e_p[1] - e_t[1] * e_p[0]];
+        let su: [f64; 3] = std::array::from_fn(|a| (0..3).map(|b| gu(a, b) * sl[b]).sum::<f64>());
+        let norm = (0..3).map(|a| su[a] * sl[a]).sum::<f64>().sqrt();
+        let s_up = su.map(|v| v / norm);
+        let s_dn = sl.map(|v| v / norm);
+        let gl: [[f64; 3]; 2] = std::array::from_fn(|c| std::array::from_fn(|p| dot(&e[c], &v[p])));
+        let gamma: [[f64; 3]; 2] = [
+            std::array::from_fn(|p| q_inv[0] * gl[0][p] + q_inv[1] * gl[1][p]),
+            std::array::from_fn(|p| q_inv[1] * gl[0][p] + q_inv[2] * gl[1][p]),
+        ];
+        let kab: [f64; 3] = std::array::from_fn(|p| (0..3).map(|j| s_dn[j] * v[p][j]).sum::<f64>());
+        let k2 = q_inv[0] * kab[0] + 2.0 * q_inv[1] * kab[1] + q_inv[2] * kab[2];
+        // k_AB k^AB with k^A_B = q^AC k_CB
+        let m00 = q_inv[0] * kab[0] + q_inv[1] * kab[1];
+        let m01 = q_inv[0] * kab[1] + q_inv[1] * kab[2];
+        let m10 = q_inv[1] * kab[0] + q_inv[2] * kab[1];
+        let m11 = q_inv[1] * kab[1] + q_inv[2] * kab[2];
+        let kk2 = m00 * m00 + 2.0 * m01 * m10 + m11 * m11;
+        let r3: f64 = (0..3).map(|a| (0..3).map(|b| gu(a, b) * ric[SYM[a][b]]).sum::<f64>()).sum();
+        let rss: f64 = (0..3).map(|a| (0..3).map(|b| ric[SYM[a][b]] * s_up[a] * s_up[b]).sum::<f64>()).sum();
+        let k_trace: f64 = (0..3).map(|a| (0..3).map(|b| gu(a, b) * km[SYM[a][b]]).sum::<f64>()).sum();
+        nodes.push(SurfaceNode {
+            da: sqrt_q / st * w[kk] * dphi,
+            sqrt_q,
+            q_inv,
+            gamma,
+            ricci_scalar: r3 - 2.0 * rss + k2 * k2 - kk2,
+            e,
+            s_up,
+            gm,
+            k: km,
+            k_trace,
+            rel,
+            theta: th,
+            phi: ph,
+        });
     }
     Some(nodes)
 }
@@ -846,16 +1024,15 @@ pub fn horizon_akv(g: &Z4cGrid, h: &Horizon, n_theta: usize, l_akv: usize, n_max
 }
 
 /// The projections of Θ on the real harmonics up to l_max (and the largest |Θ| at the nodes) for
-/// the surface `coef`; None if the surface leaves the grid.
-fn projections(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, nodes: &[(f64, f64, f64)]) -> Option<(Vec<f64>, f64)> {
-    let vals: Vec<f64> = nodes.iter().map(|&(th, ph, _)| expansion(g, centre, coef, l_max, th, ph)).collect::<Option<_>>()?;
+/// the surface `coef`; None if the surface leaves the grid. The nodes are evaluated in parallel (each on its
+/// own, so the values do not depend on the number of threads).
+fn projections(sampler: &mut GridSampler, centre: [f64; 3], coef: &[f64], l_max: usize, nodes: &[Node]) -> Option<(Vec<f64>, f64)> {
+    let xs: Vec<[f64; 3]> = nodes.iter().map(|nd| surface_point(centre, coef, nd.theta, nd.phi, &nd.ylm).0).collect();
+    sampler.prepare(&xs, false);
+    let sampler = &*sampler;
+    let vals: Vec<f64> = nodes.par_iter().map(|nd| expansion(sampler, centre, coef, l_max, nd.theta, nd.phi, &nd.ylm)).collect::<Option<_>>()?;
     let max = vals.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-    let mut projs = Vec::with_capacity(coef.len());
-    for l in 0..=l_max {
-        for m in -(l as i64)..=(l as i64) {
-            projs.push(nodes.iter().zip(&vals).map(|(&(th, ph, wt), v)| wt * v * real_ylm(l, m, th, ph)).sum::<f64>());
-        }
-    }
+    let projs = (0..coef.len()).map(|i| nodes.iter().zip(&vals).map(|(nd, v)| nd.weight * v * nd.ylm[i]).sum::<f64>()).collect();
     Some((projs, max))
 }
 
@@ -891,10 +1068,10 @@ fn solve_dense(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
 /// comes from finite differences, the step is halved until the residual falls. Converges where the
 /// flow cannot, e.g. for the strongly non-spherical common horizon of two close holes, provided the
 /// start `coef` is near the horizon (a sphere about its size is enough there).
-fn newton_horizon(g: &Z4cGrid, centre: [f64; 3], mut coef: Vec<f64>, s: &HorizonSettings, nodes: &[(f64, f64, f64)]) -> Option<(Vec<f64>, f64, usize)> {
+fn newton_horizon(sampler: &mut GridSampler, centre: [f64; 3], mut coef: Vec<f64>, s: &HorizonSettings, nodes: &[Node]) -> Option<(Vec<f64>, f64, usize)> {
     let norm = |p: &[f64]| p.iter().map(|v| v * v).sum::<f64>().sqrt() / (4.0 * std::f64::consts::PI).sqrt();
     let debug = std::env::var_os("NR_HORIZON_DEBUG").is_some();
-    let (mut p, mut max) = projections(g, centre, &coef, s.l_max, nodes)?;
+    let (mut p, mut max) = projections(sampler, centre, &coef, s.l_max, nodes)?;
     let first = norm(&p);
     for it in 1..=40 {
         let res = norm(&p);
@@ -916,7 +1093,7 @@ fn newton_horizon(g: &Z4cGrid, centre: [f64; 3], mut coef: Vec<f64>, s: &Horizon
         for i in 0..nc {
             let mut c2 = coef.clone();
             c2[i] += del;
-            let (p2, _) = projections(g, centre, &c2, s.l_max, nodes)?;
+            let (p2, _) = projections(sampler, centre, &c2, s.l_max, nodes)?;
             for k in 0..nc {
                 jac[k][i] = (p2[k] - p[k]) / del;
             }
@@ -926,7 +1103,7 @@ fn newton_horizon(g: &Z4cGrid, centre: [f64; 3], mut coef: Vec<f64>, s: &Horizon
         loop {
             let trial: Vec<f64> = coef.iter().zip(&step).map(|(c, d)| c + lambda * d).collect();
             if trial[0] > 0.0 {
-                if let Some((pt, mt)) = projections(g, centre, &trial, s.l_max, nodes) {
+                if let Some((pt, mt)) = projections(sampler, centre, &trial, s.l_max, nodes) {
                     if norm(&pt) < res {
                         coef = trial;
                         p = pt;
@@ -948,18 +1125,16 @@ fn newton_horizon(g: &Z4cGrid, centre: [f64; 3], mut coef: Vec<f64>, s: &Horizon
 /// `r0` outside it: first the flow, and if the flow does not converge, Newton's method from the
 /// same sphere. Returns None if the surface leaves the grid or neither converges.
 pub fn find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Option<Horizon> {
-    if let Some(h) = find_horizon_flow(g, centre, r0, s) {
+    let mut sampler = GridSampler::new(g);
+    let nodes = finder_nodes(s.n_theta, s.l_max);
+    if let Some(h) = find_horizon_flow(&mut sampler, centre, r0, s, &nodes) {
         return Some(h);
     }
     let nc = (s.l_max + 1) * (s.l_max + 1);
-    let (mu, w) = gauss_legendre(s.n_theta);
-    let n_phi = 2 * s.n_theta;
-    let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
-    let nodes: Vec<(f64, f64, f64)> = mu.iter().zip(&w).flat_map(|(&ct, &wk)| (0..n_phi).map(move |j| (ct.acos(), j as f64 * dphi, wk * dphi))).collect();
     let mut coef = vec![0.0; nc];
     coef[0] = r0 * (4.0 * std::f64::consts::PI).sqrt();
-    let (coef, max_theta, iterations) = newton_horizon(g, centre, coef, s, &nodes)?;
-    let (a, mean_radius) = area(g, centre, &coef, s.l_max, s.n_theta)?;
+    let (coef, max_theta, iterations) = newton_horizon(&mut sampler, centre, coef, s, &nodes)?;
+    let (a, mean_radius) = area(&mut sampler, centre, &coef, s.l_max, s.n_theta)?;
     Some(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion: max_theta, iterations })
 }
 
@@ -1000,14 +1175,17 @@ pub fn ellipsoid_coefficients(axis: [f64; 3], a: f64, b: f64, l_max: usize, n_th
 /// Newton's method from the surface `coef` (real Y_lm coefficients up to `s.l_max`), without the flow
 /// stage of [`find_horizon`].
 pub fn find_horizon_from(g: &Z4cGrid, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings) -> Option<Horizon> {
-    let nodes = quadrature_nodes(s.n_theta);
-    let (coef, max_theta, iterations) = newton_horizon(g, centre, coef, s, &nodes)?;
+    find_horizon_from_with(&mut GridSampler::new(g), centre, coef, s, &finder_nodes(s.n_theta, s.l_max))
+}
+
+fn find_horizon_from_with(sampler: &mut GridSampler, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings, nodes: &[Node]) -> Option<Horizon> {
+    let (coef, max_theta, iterations) = newton_horizon(sampler, centre, coef, s, nodes)?;
     // the resolved residual can converge on a surface the expansion does not vanish on (under-resolved,
     // e.g. a pinched surface on a coarse grid): that is no horizon
     if max_theta > MAX_EXPANSION {
         return None;
     }
-    let (a, mean_radius) = area(g, centre, &coef, s.l_max, s.n_theta)?;
+    let (a, mean_radius) = area(sampler, centre, &coef, s.l_max, s.n_theta)?;
     Some(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion: max_theta, iterations })
 }
 
@@ -1034,9 +1212,11 @@ pub fn find_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]]
     let ext = rel.iter().map(|p| (p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2]).abs()).fold(0.0, f64::max);
     // initial-data sizes first (a quarter of the mass beyond the punctures), then the larger coordinate
     // sizes of an evolution in the moving-puncture gauge (horizon radius ≈ M)
+    let mut sampler = GridSampler::new(g);
+    let nodes = finder_nodes(s.n_theta, s.l_max);
     for (da, b) in [(0.25, 0.25), (0.35, 0.4), (0.2, 0.15), (0.7, 0.8), (1.0, 1.1)] {
         let coef = ellipsoid_coefficients(axis, ext + da * mass, b * mass, s.l_max, s.n_theta);
-        if let Some(h) = find_horizon_from(g, centre, coef, s) {
+        if let Some(h) = find_horizon_from_with(&mut sampler, centre, coef, s, &nodes) {
             return Some(h);
         }
     }
@@ -1044,37 +1224,24 @@ pub fn find_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]]
 }
 
 /// The flow stage of [`find_horizon`].
-fn find_horizon_flow(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Option<Horizon> {
+fn find_horizon_flow(sampler: &mut GridSampler, centre: [f64; 3], r0: f64, s: &HorizonSettings, nodes: &[Node]) -> Option<Horizon> {
     assert!(s.n_theta > s.l_max);
     let nc = (s.l_max + 1) * (s.l_max + 1);
     let mut coef = vec![0.0; nc];
     coef[0] = r0 * (4.0 * std::f64::consts::PI).sqrt(); // Y_00 = 1/√(4π)
-    let (mu, w) = gauss_legendre(s.n_theta);
-    let n_phi = 2 * s.n_theta;
-    let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
-    let nodes: Vec<(f64, f64, f64)> = mu.iter().zip(&w).flat_map(|(&ct, &wk)| (0..n_phi).map(move |j| (ct.acos(), j as f64 * dphi, wk * dphi))).collect();
-    let mut max_theta = f64::INFINITY;
     for it in 1..=s.max_iter {
-        let vals: Option<Vec<f64>> = nodes.iter().map(|&(th, ph, _)| expansion(g, centre, &coef, s.l_max, th, ph)).collect();
-        let Some(vals) = vals else {
+        let Some((projs, max_theta)) = projections(sampler, centre, &coef, s.l_max, nodes) else {
             if std::env::var_os("NR_HORIZON_DEBUG").is_some() { eprintln!("horizon it {it}: surface left the grid"); }
             return None;
         };
-        max_theta = vals.iter().fold(0.0f64, |m, v| m.max(v.abs()));
         let rbar = coef[0] / (4.0 * std::f64::consts::PI).sqrt();
         // the part of Θ the surface can represent: its projection on the harmonics up to l_max
-        let mut projs = Vec::with_capacity(nc);
-        for l in 0..=s.l_max {
-            for m in -(l as i64)..=(l as i64) {
-                projs.push(nodes.iter().zip(&vals).map(|(&(th, ph, wt), v)| wt * v * real_ylm(l, m, th, ph)).sum::<f64>());
-            }
-        }
         let resolved = projs.iter().map(|p| p * p).sum::<f64>().sqrt() / (4.0 * std::f64::consts::PI).sqrt();
         if std::env::var_os("NR_HORIZON_DEBUG").is_some() && (it < 10 || it % 100 == 0) {
             eprintln!("horizon it {it}: mean r {rbar:.6}, resolved Θ {resolved:.3e}, max |Θ| {max_theta:.3e}");
         }
         if resolved < s.tol {
-            let (a, mean_radius) = area(g, centre, &coef, s.l_max, s.n_theta)?;
+            let (a, mean_radius) = area(sampler, centre, &coef, s.l_max, s.n_theta)?;
             return Some(Horizon {
                 centre,
                 l_max: s.l_max,
@@ -1097,7 +1264,6 @@ fn find_horizon_flow(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings
             return None;
         }
     }
-    let _ = max_theta;
     None
 }
 
@@ -1152,7 +1318,7 @@ mod tests {
             for (&ct, &wk) in mu.iter().zip(&w) {
                 for jph in 0..24 {
                     let ph = jph as f64 * std::f64::consts::PI / 12.0;
-                    if let Some(v) = expansion(&g, [off, off, off], &coef, 0, ct.acos(), ph) {
+                    if let Some(v) = expansion(&GridSampler::new(&g), [off, off, off], &coef, 0, ct.acos(), ph, &real_ylm_all(0, ct.acos(), ph)) {
                         sum += wk * v;
                         wsum += wk;
                         minmax = (minmax.0.min(v), minmax.1.max(v));
@@ -1187,6 +1353,104 @@ mod tests {
     }
 
 
+
+    /// Timing of the horizon observer's parts (roadmap 3v-f) at the resolutions of the R1 runs' finest levels,
+    /// and every reported number written to `NR_HORIZON_TIMING_OUT` (if set) for bit-for-bit comparisons.
+    #[test]
+    #[ignore = "timing, a few minutes"]
+    fn horizon_observer_timing() {
+        use crate::punctures::{BowenYork, BowenYorkData, InitialLapse};
+        use std::fmt::Write;
+        let mut dump = String::new();
+        // wall-clock time, and the processor time of the whole process (Linux; the work, whatever the load)
+        let cpu = || -> f64 {
+            let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
+            let f: Vec<&str> = stat.rsplit(')').next().unwrap_or("").split_whitespace().collect();
+            f.get(11..13).map_or(f64::NAN, |v| v.iter().map(|x| x.parse::<f64>().unwrap_or(f64::NAN)).sum::<f64>() / 100.0)
+        };
+        let c0 = std::cell::Cell::new(cpu());
+        let time = |label: &str, t0: std::time::Instant| {
+            let c = cpu();
+            println!("{label:<52} {:8.3} s wall, {:8.2} s processor", t0.elapsed().as_secs_f64(), c - c0.get());
+        };
+        let start = |c0: &std::cell::Cell<f64>| {
+            c0.set(cpu());
+            std::time::Instant::now()
+        };
+        // one boosted Bowen–York puncture as in R1 (m = 0.483, P = 0.133), boxes of 45 and 89 points
+        for (n, h) in [(45, 1.0 / 16.0), (89, 1.0 / 32.0)] {
+            let pos = [0.31 * h, 0.27 * h, 0.23 * h];
+            let data = BowenYorkData::solve(vec![BowenYork { mass: 0.483, position: pos, momentum: [0.0, 0.133, 0.0], spin: [0.0; 3] }], n, h, 1e-12).unwrap();
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(data.adm(InitialLapse::PreCollapsed));
+            let hs = HorizonSettings { l_max: 6, n_theta: 14, tol: 1e-7, ..Default::default() };
+            let t0 = start(&c0);
+            let hz = find_horizon(&g, pos, 0.3 * 1.3, &hs).expect("horizon");
+            time(&format!("h = 1/{}: find_horizon ({} iterations)", (1.0 / h) as i32, hz.iterations), t0);
+            let t0 = start(&c0);
+            let sp = horizon_spin(&g, &hz, hs.n_theta).unwrap();
+            time("  horizon_spin", t0);
+            let t0 = start(&c0);
+            let _ = surface_nodes(&g, &hz, hs.n_theta).unwrap();
+            time("  surface_nodes (part of horizon_akv)", t0);
+            let t0 = start(&c0);
+            let ak = horizon_akv(&g, &hz, hs.n_theta, hs.l_max, 4).unwrap();
+            time("  horizon_akv", t0);
+            writeln!(dump, "single h {h}: {:?} {:?} {:?} {:?} {:?}", hz.coefficients, hz.area, hz.mean_radius, hz.max_expansion, hz.iterations).unwrap();
+            writeln!(dump, "  spin {:?} {:?} {:?}", sp.angular_momentum, sp.mass, sp.chi).unwrap();
+            writeln!(dump, "  akv {:?} {:?} {:?} {:?} {:?}", ak.lambda, ak.angular_momentum, ak.axis, ak.mass_multipoles, ak.spin_multipoles).unwrap();
+        }
+        // a common horizon (two Brill–Lindquist holes of mass ½ at separation 0.7, l_max = 8) and a failing search
+        // (separation 2: within the observer's max_separation of 3 total masses, no common horizon yet)
+        let h = 1.0 / 32.0;
+        let off = 0.5 * h;
+        for (half_sep, n) in [(0.35, 97), (1.0, 129)] {
+            let p = [[off, off, half_sep + off], [off, off, -half_sep + off]];
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(brill_lindquist(p.iter().map(|&position| Puncture { mass: 0.5, position }).collect(), InitialLapse::PreCollapsed));
+            let hs = HorizonSettings { l_max: 8, n_theta: 18, tol: 1e-7, ..Default::default() };
+            let t0 = start(&c0);
+            let hz = find_common_horizon(&g, [off, off, off], &p, 1.0, &hs);
+            time(&format!("common, separation {}: find_common_horizon ({})", 2.0 * half_sep, if hz.is_some() { "found" } else { "none" }), t0);
+            if let Some(hz) = hz {
+                let t0 = start(&c0);
+                let warm = find_horizon_from(&g, [off, off, off], hz.coefficients.clone(), &hs).unwrap();
+                time("  find_horizon_from the last surface", t0);
+                let t0 = start(&c0);
+                let sp = horizon_spin(&g, &hz, hs.n_theta).unwrap();
+                time("  horizon_spin", t0);
+                let t0 = start(&c0);
+                let _ = surface_nodes(&g, &hz, hs.n_theta).unwrap();
+                time("  surface_nodes (part of horizon_akv)", t0);
+                let t0 = start(&c0);
+                let ak = horizon_akv(&g, &hz, hs.n_theta, hs.l_max, 4).unwrap();
+                time("  horizon_akv", t0);
+                writeln!(dump, "common: {:?} {:?} {:?} {:?} {:?}", hz.coefficients, hz.area, hz.mean_radius, hz.max_expansion, hz.iterations).unwrap();
+                writeln!(dump, "  warm {:?} {:?}", warm.coefficients, warm.area).unwrap();
+                writeln!(dump, "  spin {:?} {:?} {:?}", sp.angular_momentum, sp.mass, sp.chi).unwrap();
+                writeln!(dump, "  akv {:?} {:?} {:?} {:?} {:?}", ak.lambda, ak.angular_momentum, ak.axis, ak.mass_multipoles, ak.spin_multipoles).unwrap();
+            }
+        }
+        if let Some(path) = std::env::var_os("NR_HORIZON_TIMING_OUT") {
+            std::fs::write(path, dump).unwrap();
+        }
+    }
+
+    /// [`real_ylm_all`] gives the values of [`real_ylm`] bit for bit (the finder's results depend on it).
+    #[test]
+    fn all_real_harmonics_at_once_are_bit_identical() {
+        for k in 0..200 {
+            let (th, ph) = (0.0157 * k as f64, -3.1 + 0.0311 * k as f64);
+            let all = real_ylm_all(10, th, ph);
+            let mut i = 0;
+            for l in 0..=10usize {
+                for m in -(l as i64)..=(l as i64) {
+                    assert_eq!(all[i].to_bits(), real_ylm(l, m, th, ph).to_bits(), "l {l} m {m} θ {th} φ {ph}");
+                    i += 1;
+                }
+            }
+        }
+    }
 
     /// The analytic derivatives of the real harmonics agree with central differences of [`real_ylm`].
     #[test]
