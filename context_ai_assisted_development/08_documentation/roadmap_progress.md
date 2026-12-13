@@ -364,6 +364,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       black holes / neutron stars / fields; matter and methods used; status; hardware), shown on its card, and the
       studies overview can be filtered by them. The tags live in the website's data (one entry per study), so the
       overview cards are generated rather than written by hand.
+- [ ] 7l. The pumping study optional in nr-run (user decision 13 Dec 2026): `nr-run` reads format-1 (pumping) run
+      files only with a cargo feature `pump`, off by default, so the general tool installs without the study's
+      crate; format-2 files unaffected. `numerical-relativity-pump` stays published for reproducing the study
+      (`cargo install nr-run --features pump`); guide and READMEs say so.
 
 ## 6. A general run-file format
 - [~] 6x-a. HDF5 run output (`output::RunOutput`, `hdf5-pure` 0.48.0 pinned): series per observer, attributes,
@@ -433,7 +437,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 
 - **0.5 Black holes on the GPU** — items 6d. Mesh refinement on the GPU, boxes that follow the black holes, every run file on the GPU, the common-horizon search, the run farm nr-farm.
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
-- **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 7k. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
+- **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 7k, 7l. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
 - **0.7 Precise initial data** — items 2l, 7d, 3w-b, 7c. Spectral-accuracy binary initial data with momenta and spins, a general elliptic solver (extended conformal thin sandwich) also on the GPU, absorbing constraint-preserving outer boundaries.
   Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
@@ -497,6 +501,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 06:46: 7l added (user): the pumping study as an optional feature of nr-run; placed in 0.6.
 - 13 Dec 2026, 06:11: 7k added (user): tags on studies, filterable overview; placed in 0.6 (preliminary).
 - 13 Dec 2026, 06:06: RELEASE 0.5.0 published (user's go): six crates incl. nr-farm; tests 181 + 19 GPU passed; tag v0.5.0. Next: 0.6 (orbiting binaries).
 - 13 Dec 2026, 05:26: study 2 migration in the half-width-24 box: migrates, period ≈ 130, 11% of the rest mass leaves the box; resolution study deferred to fluids with refinement (5f).
