@@ -56,7 +56,7 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
     let layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = match g.chains_from {
         Some(c) => {
             let ps: Vec<[f64; 3]> = match &rf.initial_data {
-                InitialDataSpec::Punctures(ps) if !ps.is_empty() => ps.iter().map(|p| p.position).collect(),
+                InitialDataSpec::Punctures(ps, _) if !ps.is_empty() => ps.iter().map(|p| p.position).collect(),
                 _ => return Err("[grid] chains_from needs punctures".into()),
             };
             RefinedTree::puncture_layout(g.points, g.chain_points, g.spacing, g.levels, c, g.centre, &ps)
@@ -75,7 +75,7 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
-        InitialDataSpec::Punctures(ps) => {
+        InitialDataSpec::Punctures(ps, solver) => {
             // no puncture on a grid point of any box
             for (i, p) in ps.iter().enumerate() {
                 for (l, level) in r.levels.iter().enumerate() {
@@ -95,6 +95,11 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
             if !bowen_york {
                 let bl: Vec<Puncture> = ps.iter().map(|p| Puncture { mass: p.mass, position: p.position }).collect();
                 r.fill_from_adm(brill_lindquist(bl, lapse));
+            } else if let crate::runfile::PunctureSolver::Spectral(res) = solver {
+                // solved once on all of space, then evaluated on every box (global coordinates)
+                let all: Vec<BowenYork> = ps.iter().map(|p| BowenYork { mass: p.mass, position: p.position, momentum: p.momentum, spin: p.spin }).collect();
+                let data = crate::two_punctures::TwoPunctures::solve(&all, *res)?;
+                r.fill_from_adm(data.adm(lapse));
             } else {
                 // the puncture equation is solved on every box in its own (local) coordinates
                 for node in r.levels.iter_mut().flatten() {
@@ -125,7 +130,7 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
 pub fn validate(rf: &RunFile) -> Result<(), String> {
     let g = &rf.grid;
     let punctures: Vec<[f64; 3]> = match &rf.initial_data {
-        InitialDataSpec::Punctures(ps) => ps.iter().map(|p| p.position).collect(),
+        InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
         _ => Vec::new(),
     };
     // extraction spheres must lie inside the coarsest level with the interpolation's margin
@@ -177,7 +182,7 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
 pub fn describe(rf: &RunFile) -> String {
     let g = &rf.grid;
     let n_punct = match &rf.initial_data {
-        InitialDataSpec::Punctures(p) => p.len(),
+        InitialDataSpec::Punctures(p, _) => p.len(),
         _ => 0,
     };
     let pts = match g.chains_from {
@@ -489,12 +494,12 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     let identity = format!("{rf:?}");
     let mut r = build(rf)?;
     let punctures: Vec<[f64; 3]> = match &rf.initial_data {
-        InitialDataSpec::Punctures(ps) => ps.iter().map(|p| p.position).collect(),
+        InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
         _ => Vec::new(),
     };
     let mut tracked = punctures.clone();
     let total_mass: f64 = match &rf.initial_data {
-        InitialDataSpec::Punctures(ps) => ps.iter().map(|p| p.mass).sum(),
+        InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.mass).sum(),
         _ => 0.0,
     };
     let mut out = RunOutput::new();
@@ -1063,6 +1068,25 @@ radius = 3.5
         let text = "format = 2\n[grid]\nspacing = 0.4\npoints = 25\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\n[evolution]\nt_end = 1.0\n";
         let err = build(&crate::runfile::parse(text).unwrap()).err().unwrap();
         assert!(err.contains("lies on a grid point"), "{err}");
+    }
+
+    /// `solver = "spectral"`: Bowen–York data solved once and evaluated on every level agree with the
+    /// finite-difference solve on each box to that solver's error, and stay finite everywhere.
+    #[test]
+    fn spectral_puncture_data_on_every_level() {
+        let text = |solver: &str| {
+            format!("format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n{solver}\n[[initial_data.puncture]]\nmass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[evolution]\nt_end = 1.0\n")
+        };
+        let fd = build(&crate::runfile::parse(&text("")).unwrap()).unwrap();
+        let sp = build(&crate::runfile::parse(&text("solver = \"spectral\"\nn_a = 24\nn_b = 24\nn_phi = 8")).unwrap()).unwrap();
+        let st = fd.levels[0][0].grid.raw().len() / 25usize.pow(3);
+        for (l, (a, b)) in fd.levels.iter().zip(&sp.levels).enumerate() {
+            let (ra, rb) = (a[0].grid.raw(), b[0].grid.raw());
+            assert!(rb.iter().all(|v| v.is_finite()));
+            let d = ra.chunks(st).zip(rb.chunks(st)).map(|(x, y)| (x[crate::z4c::Z_CHI] - y[crate::z4c::Z_CHI]).abs()).fold(0.0, f64::max);
+            println!("level {l}: max |χ_FD − χ_spectral| = {d:.2e}");
+            assert!(d > 0.0 && d < 5e-3, "level {l}: {d:e}");
+        }
     }
 }
 

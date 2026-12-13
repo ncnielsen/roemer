@@ -216,8 +216,19 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       Kerr–Schild a = 0.6 on the grid: J = 0.6000004, M_2 −0.3151008 (exact horizon value −0.3150998; the field
       multipole −Ma² = −0.36 is a different quantity), J_3 −0.132313 (−0.132306), orders 2.2–4.1; in sheared coordinates
       the coordinate J tips (J_x = −0.09) while J_akv = 0.600004. Left: the balance against the radiation (with 2g).*
-- [ ] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
-      independent of the evolution grid).
+- [x] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
+      independent of the evolution grid). *Done 13 Dec on branch (for 0.7), `numerical_relativity::two_punctures`:
+      Ansorg–Brügmann–Tichy coordinates (A = tanh(X/2), B = tan(R/2 − π/4), x + iρ = b cosh(X + iR); map and
+      operator derived and tested, W Δ against an analytic Laplacian converging exponentially), Chebyshev–Gauss in
+      A (u = (A − 1)U) and B, Fourier in φ; Newton (3 steps) with BiCGStab (2–3 iterations) preconditioned by a
+      blocked LU per Fourier mode. R1 (m 0.483 at ±3.257, P ±0.133): max |u − u_48| at 7 points 5.1e-4, 3.5e-6,
+      1.4e-7, 3.5e-9, 8.6e-11 at n = 8, 16, 24, 32, 40 (48 vs 52: 1e-12); M_ADM = 0.9957033068 (the 1/r
+      coefficient's spread over directions 1e-14; the volume integral (1/2π)∫⅛ÂÂψ⁻⁷ d³x gives the same to 1e-12),
+      puncture masses 0.505085 (Brügmann et al. 2008: 0.996, 0.505).
+      Spin 0.2: 1.9e-7, 1.2e-9, 1.4e-11 at n = 12, 20, 28. Against the finite-difference solver (binary with spins
+      and momenta, half width 8): 2.3e-3 (n = 33) → 3.8e-4 (n = 65), its own error. BL limit u = 0 exactly. Run
+      files: `solver = "spectral"` with `n_a`, `n_b`, `n_phi` (default 40, 40, 16, at most 64; about 2 s); default
+      stays finite-difference, and its checkpoint identity is unchanged.*
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
 - [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
       punctures (needed with formulations that do not tolerate the puncture).
@@ -592,6 +603,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 16:41: 2l spectral puncture data (two_punctures, branch for 0.7): R1 u to 1e-10 at 40×40×16, exponential convergence, M_ADM 0.9957033 (= volume integral to 1e-12), puncture masses 0.505085; run-file solver = "spectral".
 - 13 Dec 2026, 14:05: 2k AKV and multipoles: horizon_akv (Gauss-equation curvature), observer columns; Kerr–Schild J = Ma to 4e-7, exact horizon M_2/J_3; sheared coordinates keep J_akv while the coordinate J tips.
 - 13 Dec 2026, 13:51: GPU survey: B300, MI350X, RTX PRO 4500 Blackwell bit for bit (33 models); Vera Rubin not rentable by the hour.
 - 13 Dec 2026, 13:31: 3w-a done: nr-run prepares the next run's initial data on the processor while the GPU evolves the current one (one ahead; same bytes as sequential, tested).
