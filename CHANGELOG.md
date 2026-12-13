@@ -39,6 +39,12 @@ All notable changes are recorded here. The format follows
   the `horizon` observer adds the columns J_x, J_y, J_z, M_H and chi.
 
 ### Fixed
+- Bowen–York data on refined grids (black holes with momenta or spins): every refinement box solved the puncture
+  equation with the far-field expansion of only its own source as boundary values, so near a black hole the data
+  depended on the box sizes (6·10⁻⁴ in χ between two box sizes in the new test), enough to change a binary's merger
+  time by tens of M. Now the coarsest box is solved as before and every finer box with boundary values from its
+  parent's solution (`BowenYorkData::solve_with_boundary`, `u_at`); the same test gives 7·10⁻⁶. Brill–Lindquist
+  data (no momenta, no spins) were not affected.
 - `nr-run waves` with uneven sample times (when the time step does not divide the observer's interval) took
   the first interval as the step for every sample, overestimating the radiated energy; the samples are now
   resampled onto an even grid first (`waveforms::resample_even`, 4-point Lagrange). Runs whose step divides the
