@@ -30,6 +30,15 @@ State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user
 
 ## Releases
 
+**0.6.0 published 13 Dec, 22:00** (six crates, tag v0.6.0, guide-release moved to it, website deployed with Study 3). 0.7 in
+progress: done on branches, to merge first: feat/spectral-id-2l (2l), perf/multigrid-3v-b (3v-b), perf/gpu-follow-3v-e
+(3v-e, GPU tests passed on the 4090); helpers were working on 3v-f, 7c (0.7) and 7h, 3y-5, 7i (0.8) in worktrees under
+.claude/worktrees/. Open 0.7 item 2g-b (R1 merger 10 M later than the paper; wide-box run to t = 300 on the 4090).
+PyPI: ~/.pypirc holds an account-wide token for the first upload of `numerical-relativity` (ask the user first; then
+the user swaps it for a project-scoped token).
+
+(Older notes:)
+
 0.5.0 published 13 Dec (six crates incl. nr-farm). **0.6 in progress on main** (preliminary scope: 2g, 2i, 2j, 2k,
 3w-a, 7k, 7l). Done for 0.6: 2i (chains of refinement boxes per black hole, CPU+GPU, `[grid] chains_from`), 2j
 (waveforms: `waves` observer, extrapolation, strain, `nr-run waves`), 2k spin part (`horizon_spin`, horizon columns
