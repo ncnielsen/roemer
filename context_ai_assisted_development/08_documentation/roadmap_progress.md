@@ -173,7 +173,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       cubics), `follow` moves a level and its finer ones toward a point keeping them nested, `track`
       advances a puncture along −β. Concentric results unchanged (1.59e-4 → 6.52e-6 again); a fine box moved
       by 0.5 mid-run agrees with a uniform fine grid, 6.9e-4 → 1.1e-5 (order 5.9).*
-- [ ] 2i. Several independently moving box chains (one per black hole, merged into one when they overlap), on the
+- [x] 2i. Several independently moving box chains (one per black hole, merged into one when they overlap), on the
       processor and the GPU: the refinement a binary needs.
       *Core done 13 Dec: `refinement_tree::RefinedTree`, a tree of boxes (several per level, each with one parent),
       Berger–Oliger RK4 as `Refined` (a one-box-per-level tree equals it bit for bit, test), `puncture_layout`
@@ -185,7 +185,8 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       box layout (02/03 still read); `GpuRefinedTree` (gpu/src/refine_tree.rs) is nr-run's GPU stepper. GR4: two
       chains followed and merged on the GPU, 0 values differ over 48 steps; GR1–GR3 still bit for bit. Fixed on the
       way: restriction of a box no wider than its margins crashed the GPU launch (the processor restricts nothing
-      there). Left: a convergence test against a uniform grid, guide.*
+      there). Convergence: a pulse through two fine boxes against a uniform fine grid, 9.2e-5 → 9.8e-6 (order
+      3.2). Guide: run-file keys and black-holes chapter. Done 13 Dec.*
 - [ ] 2j. Waveforms: all Ψ₄ (l, m) modes, extraction at several radii and extrapolation to infinity, the strain h from
       Ψ₄ (fixed-frequency integration); comparison with a catalogue waveform.
 - [ ] 2k. Horizon diagnostics: spin (quasi-local angular momentum with an approximate Killing vector), the horizon's
@@ -500,6 +501,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 07:43: 2i DONE: chains of boxes per black hole (CPU, GPU, run files, checkpoints, convergence order 3.2, guide).
 - 13 Dec 2026, 07:38: 2i on the GPU: GpuRefinedTree, GR4 bit for bit with following and merging; nr-run uses it.
 - 13 Dec 2026, 07:06: 2i core: RefinedTree (several boxes per level, following, merging); equals Refined bit for bit for one box per level.
 - 13 Dec 2026, 06:11: 7k added (user): tags on studies, filterable overview; placed in 0.6 (preliminary).
