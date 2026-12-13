@@ -1,6 +1,6 @@
 # Handover
 
-State of 12 December 2026, evening, written by Claude Opus 5.5 for whichever session or account continues.
+State of 13 December 2026, morning, written by Claude Opus 5.5 for whichever session or account continues.
 Where this file and the code disagree, the code wins; say so to the user. The previous handover (the
 spacetime-pumping study, 10 Dec) is `context_ai_assisted_development/08_documentation/handover_2026-12-10.md`.
 
@@ -27,26 +27,16 @@ spacetime-pumping study, 10 Dec) is `context_ai_assisted_development/08_document
 
 ## Where things stand
 
-**Releases on crates.io:** 0.4.0 (five crates: numerical-relativity, -tensor, -gpu, -pump, nr-run). 0.2.1/0.2.2
-were small fixes from release branches.
+**Releases on crates.io:** 0.5.0 (13 Dec; six crates: numerical-relativity, -tensor, -gpu, -pump, nr-run, nr-farm).
+Next: 0.6 (orbiting binaries; see the preliminary version plan in the roadmap file, which pairs each version
+with studies).
 
-**0.5 ("black holes on the GPU"), on main, not released** — roadmap item 6d:
-- done: mesh refinement on the GPU (`gpu/src/refine.{rs,cu}`, tests GR1–GR3, 40–50× the processor), boxes that
-  follow punctures in run files (`[grid] follow`), `device = "gpu"` for every run kind, the common-horizon search
-  (`horizon::find_common_horizon`: ellipsoid starts, warm start, stall detection, rejection above max |Θ| = 1.0),
-  `nr-farm` made publishable (README, guide chapter, general VPN scripts).
-- left: changelog entry for 0.5, full test suite, then ask the user to publish (publish with nr-farm now: no
-  `--exclude nr-farm`).
-
-**Study 2, collapse and migration of an unstable neutron star** (`studies/unstable-star-collapse/`, README with
-plan): phase 1 (TOV sequence) done; phase 2 (migration) ran to t = 1000 on the GPU machine, output in
-`~/runs/migration/migration_h025.h5` there, **not yet analysed** (expect ρ_c oscillating about the stable
-partner's 1.347e-3, cf. Font et al. 2002). Phase 3 (collapse) needs a pressure perturbation in run files and a
-horizon observer for star runs. Fixes found by this study: momentum cap and cold recovery for surface cells.
-
-**Head-on collision on the GPU** (`benchmarks/runs/black_holes/head_on_gpu.toml`): third run with the horizon
-fixes finds the common horizon at t = 6.0 (M_irr 0.9557), as the earlier processor run; output on the GPU machine
-`~/runs/head_on_gpu3/`, check its end and copy it to `benchmarks/results/black_holes/`.
+**Study 2, collapse and migration of an unstable neutron star** (`studies/unstable-star-collapse/`, results in
+`results/README.md`, website pages studies/unstable-star-collapse/ with Overview, Results, Log): migration done in
+boxes of half-width 12 and 24 (period ≈ 130, 11% of the matter leaves the larger box); collapse triggered by an
+inward velocity kick (threshold between 0.003 and 0.006; horizon mass 0.6% above the star's). Pressure cuts at
+fixed metric migrate (compact star). Next: the collapse at spacing 0.125 (193³, box 12), comparison with the
+literature; the migration's resolution study needs fluids with refinement (5f).
 
 **GPU survey:** 32 models tested, all bit for bit (`benchmarks/results/gpu_devices/`, website device table from
 `gpu/devices.json`). Untested: RTX A6000, RTX PRO 5000 Blackwell, GeForce 3080 Ti / 3090 Ti / 4070 Ti / 4080, B300.
