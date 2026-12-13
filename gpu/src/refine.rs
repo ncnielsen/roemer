@@ -15,6 +15,7 @@
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
 use numerical_relativity::refinement::{Refined, RESTRICT_MARGIN};
+use numerical_relativity::refinement_tree::RefinedTree;
 use numerical_relativity::runner::RefinedStepper;
 use numerical_relativity::sphere::axis_stencil;
 use numerical_relativity::z4c::Z4cParams;
@@ -272,29 +273,55 @@ impl GpuRefined {
     }
 }
 
+/// A tree with one box per level as the `Refined` chain it is (fields cloned).
+fn chain_of(r: &RefinedTree) -> Result<Refined, String> {
+    if !r.is_chain() {
+        return Err("[grid] chains_from (several boxes per level) does not run on the GPU yet: use device = \"cpu\"".into());
+    }
+    let mut c = Refined::new(r.levels.iter().map(|l| l[0].grid.clone()).collect());
+    let older = (0..r.levels.len()).map(|l| r.older(l, 0).map(|v| v.to_vec())).collect();
+    c.restore_state(r.t, r.levels.iter().map(|l| l[0].origin).collect(), older);
+    Ok(c)
+}
+
 /// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs).
-/// Pass it as `RunOptions::refined_gpu`.
-pub fn refined_stepper(r: &Refined) -> Result<Box<dyn RefinedStepper>, String> {
-    Ok(Box::new(GpuRefined::new(r)?))
+/// Pass it as `RunOptions::refined_gpu`. One box per level for now (the chain).
+pub fn refined_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
+    Ok(Box::new(GpuRefined::new(&chain_of(r)?)?))
 }
 
 impl RefinedStepper for GpuRefined {
     fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
         GpuRefined::step(self, dt, params, eps_ko)
     }
-    fn download_into(&mut self, r: &mut Refined) -> Result<(), String> {
-        GpuRefined::download_into(self, r)
+    fn download_into(&mut self, r: &mut RefinedTree) -> Result<(), String> {
+        for (l, z) in self.levels.iter().enumerate() {
+            z.download_state(r.levels[l][0].grid.raw_mut())?;
+            r.levels[l][0].origin = self.origins[l];
+        }
+        let s = self.levels[0].gpu.stream.clone();
+        for l in 1..self.levels.len() {
+            let v = if self.has_older[l] {
+                let v = s.clone_dtoh(self.older[l].as_ref().unwrap()).map_err(err)?;
+                Some(to_point_major(&v, self.levels[l - 1].nf))
+            } else {
+                None
+            };
+            r.set_older(l, 0, v);
+        }
+        r.t = self.t;
+        Ok(())
     }
-    fn download_level(&mut self, l: usize, r: &mut Refined) -> Result<(), String> {
-        self.levels[l].download_state(r.levels[l].raw_mut())
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> Result<(), String> {
+        self.levels[l].download_state(r.levels[l][0].grid.raw_mut())
     }
-    fn download_shift(&mut self, r: &mut Refined) -> Result<(), String> {
+    fn download_shift(&mut self, r: &mut RefinedTree) -> Result<(), String> {
         use numerical_relativity::z4c::Z_BETA;
-        for (z, g) in self.levels.iter().zip(r.levels.iter_mut()) {
+        for (z, lev) in self.levels.iter().zip(r.levels.iter_mut()) {
             let npts = z.n * z.n * z.n;
             let v = z.gpu.stream.clone_dtoh(&z.u.slice(Z_BETA * npts..(Z_BETA + 3) * npts)).map_err(err)?;
             let st = z.nf;
-            let raw = g.raw_mut();
+            let raw = lev[0].grid.raw_mut();
             for p in 0..npts {
                 for i in 0..3 {
                     raw[p * st + Z_BETA + i] = v[i * npts + p];
@@ -303,8 +330,8 @@ impl RefinedStepper for GpuRefined {
         }
         Ok(())
     }
-    fn upload_from(&mut self, r: &Refined) -> Result<(), String> {
-        GpuRefined::upload_from(self, r)
+    fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
+        GpuRefined::upload_from(self, &chain_of(r)?)
     }
 }
 
