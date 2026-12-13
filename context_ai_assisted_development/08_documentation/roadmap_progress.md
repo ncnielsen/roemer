@@ -420,6 +420,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       fallback where shocks form; long, accurate waveforms.
 - [ ] 7b. Generalized harmonic formulation as an option next to Z4c and CCZ4.
 - [ ] 7c. Constraint-preserving, absorbing outer boundary conditions (Z4c and generalized harmonic).
+      *14 Dec: first attempt (Hilditch et al. 2013 conditions on the cubic boundary, radial normal, extrapolated ghosts) on
+      branch exp/cpbc-7c: consistent (1.7%/0.76%/0.29% against the exact ∂ₜÃ), but 2–4× more constraint violation than
+      NewRad after a Teukolsky wave leaves the box, and growing noise at the cube's corners; not merged. Next try:
+      summation-by-parts operators with penalty (SAT) terms on the cube, with 7b (user: out of 0.7, to 1.0).*
 - [ ] 7d. A general elliptic solver for initial data (extended conformal thin sandwich): spinning black holes,
       boson stars, superposed objects, beyond the special cases.
 - [ ] 7e. Task-based parallelism for many nodes (asynchronous, with load balancing), building on 4a/4b.
@@ -614,7 +618,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
 - **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 3v-a, 6x-f, 6x-g, 7k, 7l. Released only after the R1 series at all three resolutions (user decision 13 Dec: convergence, not two points). Publishing pre-approved by the user (13 Dec, evening) once the R1 series is analysed, all tests pass (laptop and the 4090) and the docs are updated; any failed check or unexpected convergence goes back to the user first. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
-- **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e (done on branches), 3v-f, 3v-d, 7c, 2g-b (user decision 13 Dec, evening), 6r (release integration test, user decision 13 Dec). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages, absorbing constraint-preserving outer boundaries; the merger-time offset of R1 against Brügmann et al. understood.
+- **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e (done on branches), 3v-f, 3v-d, 2g-b, 6r (user decision 13 Dec, evening), 6r (release integration test, user decision 13 Dec). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages; the merger-time offset of R1 against Brügmann et al. understood. (7c taken out by the user 14 Dec: the first attempt left more constraint violation than the radiative boundary on the cube; branch exp/cpbc-7c; retried later with summation-by-parts and penalty terms, with 7b.)
   Study (user decision 13 Dec): recoil kicks of unequal-mass and spinning binaries; the magnetic-field and high-energy head-on studies move to 0.8.
   GPU budget (user, 13 Dec): about $25 in total for the kick study, any GPU type: coarse runs on the RTX 4090 next to
   production, finer runs rented by cost per run (hourly price × GP4 ns per point, e.g. community RTX 4090 $0.34/h ×
@@ -630,7 +634,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Boson-star stability and collisions; superradiance around spinning black holes; scalarised black holes; inhomogeneous cosmology.
 - **0.12 Waveforms at null infinity** — items 2m, 2n, 2o, 7j. Cauchy-characteristic extraction and matching, black-hole excision, hyperboloidal slices with moving excision.
   Studies: Gravitational-wave memory; long ringdowns and tails measured at null infinity.
-- **1.0 Scale and new methods** — items 4a, 4b, 4c, 7e, 7a, 7b. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
+- **1.0 Scale and new methods** — items 4a, 4b, 4c, 7e, 7a, 7b, 7c. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
   Studies: Long, high-accuracy binary waveforms for many orbits; a parameter survey run across volunteer machines.
 
 ## 6. Releases
@@ -696,6 +700,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 00:40: 7c out of 0.7 (user): the constraint-preserving boundary on the cube is worse than NewRad so far; branch exp/cpbc-7c, retry with SBP-SAT (with 7b, 1.0).
 - 13 Dec 2026, 23:30: PyPI: numerical-relativity 0.8.0a1 published (pre-approved by the user): Linux x86_64 wheel (abi3, Python ≥ 3.9) and source package, built from main (core 0.6.0 + 0.7 work), 7 Python tests on the final wheel. The user swaps the account-wide token for a project-scoped one.
 - 13 Dec 2026, 22:31: 6r done (references to record on the GPU): release integration test (R1 binary, star collapse, head-on on the GPU against benchmarks/regression/reference.toml); R1 references from binary_r1.h5; star and head-on to be recorded on the 4090.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
