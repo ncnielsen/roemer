@@ -69,7 +69,7 @@ def test_run_and_load(tmp_path, caplog):
     assert isinstance(fl["t"], np.ndarray) and fl["t"].dtype == np.float64
     np.testing.assert_allclose(fl["t"], [0.0, 0.5, 1.0, 1.5, 2.0], atol=0.3)
     assert abs(fl["rho_c"][0] - 1.28e-3) < 1e-4
-    assert res.attrs["run_file"] == STAR and res.attrs["version"] == nr.version()
+    assert res.attrs["run_file"] == STAR and re.fullmatch(r"\d+\.\d+\.\d+.*", res.attrs["version"])  # the core's version, not the Python package's
     assert res["fluid"] is fl
     assert "fluid: 5 samples" in repr(res)
     # running again: the run is complete, its output is rewritten from the same run file; logging by default

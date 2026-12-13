@@ -1,7 +1,7 @@
 [package]
 name = "numerical-relativity-python"
 description = "Python interface (PyO3) to the numerical-relativity software: run files, results as NumPy arrays, waveform analysis"
-version.workspace = true
+version = "0.8.0-alpha.1"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true

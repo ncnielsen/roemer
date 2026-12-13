@@ -11,6 +11,7 @@ license = "MIT OR Apache-2.0"
 authors = [{ name = "Niels Christian Nielsen" }]
 keywords = ["numerical-relativity", "general-relativity", "einstein", "gravitational-waves", "gpu"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
     "Programming Language :: Rust",
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Physics",
