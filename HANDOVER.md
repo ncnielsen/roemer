@@ -35,7 +35,10 @@ State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user
 (waveforms: `waves` observer, extrapolation, strain, `nr-run waves`), 2k spin part (`horizon_spin`, horizon columns
 J_x..chi), 7k (study tags), 7l. The CHANGELOG's "Unreleased"
 section lists everything. Before releasing 0.6: finish 2g (below), update the website's `data/capabilities.json`,
-run all tests (workspace on the laptop, GPU crate on iconia), then ask the user.
+run all tests (workspace on the laptop, GPU crate on iconia), then ask the user. **At every release** (since 13 Dec):
+the website's guide is built from branch `guide-release` (worktree `../tensor-guide`): merge any fixes on it into
+main, then `git branch -f guide-release vX.Y.Z`; set the version's status in the website's `data/versions.json`
+("Released …", the next one "In progress"); deploy refuses a guide branch older than the latest tag.
 
 ## Where things stand
 
