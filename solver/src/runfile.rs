@@ -13,7 +13,7 @@
 //! chain_points = 33        # points per side of those boxes (default: points)
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
-//! kind = "punctures"       # "flat", "punctures", "tov", or a kind a study provides (its keys kept as a table)
+//! kind = "punctures"       # "flat", "punctures", "tov", "xcts", or a kind a study provides (its keys kept as a table)
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
@@ -49,6 +49,24 @@
 //! [evolution]
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 //! device = "cpu"           # "gpu": evolve on the graphics card (through nr-run), bit for bit
+//! ```
+//!
+//! Initial data from the extended conformal thin-sandwich equations (black holes as punctures, or a star):
+//! ```toml
+//! [initial_data]
+//! kind = "xcts"
+//! omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r far away (corotation)
+//! lapse_at_puncture = 0.0  # α at the punctures, 0 to 1
+//! tolerance = 1e-10        # Newton: largest update
+//! initial_gauge = "xcts"   # lapse and shift from the solve; "standard": [gauge] initial_lapse, zero shift
+//! [[initial_data.black_hole]]
+//! mass = 0.5
+//! position = [3.0, 0.0, 0.0]
+//! momentum = [0.0, 0.1, 0.0]
+//! spin = [0.0, 0.0, 0.0]
+//! # or, instead of black holes, a TOV star as the matter source (one level):
+//! # [initial_data.star]
+//! # k = 100.0, gamma = 2.0, rho_c = 1.28e-3, rho_atm = 1e-10
 //! ```
 //!
 //! Format 1 files are not read.
@@ -105,6 +123,32 @@ pub enum PunctureSolver {
     Spectral(crate::two_punctures::SpectralResolution),
 }
 
+/// A TOV star as the matter of `kind = "xcts"` (polytrope p = K ρ^Γ, at the centre).
+#[derive(Clone, Debug, PartialEq)]
+pub struct XctsStarSpec {
+    pub k: f64,
+    pub gamma: f64,
+    pub rho_c: f64,
+    pub rho_atm: f64,
+}
+
+/// `kind = "xcts"`: initial data from the extended conformal thin-sandwich equations ([`crate::xcts`]) with
+/// a flat conformal metric, K = 0, ∂_tK = 0, ∂_tγ̄_ij = 0, for black holes (punctures with Bowen–York momenta
+/// and spins) or a star.
+#[derive(Clone, Debug, PartialEq)]
+pub struct XctsSpec {
+    pub black_holes: Vec<PunctureSpec>,
+    pub star: Option<XctsStarSpec>,
+    /// Angular velocity of the frame: β → Ω × r far away.
+    pub omega: [f64; 3],
+    /// α at the punctures (0 to 1).
+    pub lapse_at_puncture: f64,
+    /// Newton tolerance (largest update).
+    pub tolerance: f64,
+    /// The initial lapse and shift: from the solve (true), or `[gauge] initial_lapse` and zero shift (false).
+    pub solved_gauge: bool,
+}
+
 /// The `[initial_data]` section. Its `Debug` form is part of a run's checkpoint identity
 /// (`format!("{rf:?}")` in [`crate::runner`]), so it is written by hand: the default solver prints
 /// as before 2l (`Punctures([..])`) and checkpoints of existing runs stay valid.
@@ -115,8 +159,35 @@ pub enum InitialDataSpec {
     Punctures(Vec<PunctureSpec>, PunctureSolver),
     /// A polytropic TOV star (p = K ρ^Γ) at the centre, evolved as a Γ-law perfect fluid.
     Tov { k: f64, gamma: f64, rho_c: f64, rho_atm: f64, pressure_factor: f64, velocity: f64 },
+    /// Extended conformal thin-sandwich data for black holes or a star.
+    Xcts(XctsSpec),
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
+}
+
+impl InitialDataSpec {
+    /// The positions of the punctures (black holes of `punctures` or `xcts`), in order; none for other kinds.
+    pub fn puncture_positions(&self) -> Vec<[f64; 3]> {
+        match self {
+            Self::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
+            Self::Xcts(x) => x.black_holes.iter().map(|p| p.position).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The sum of the punctures' (bare) masses; zero for other kinds.
+    pub fn puncture_mass(&self) -> f64 {
+        match self {
+            Self::Punctures(ps, _) => ps.iter().map(|p| p.mass).sum(),
+            Self::Xcts(x) => x.black_holes.iter().map(|p| p.mass).sum(),
+            _ => 0.0,
+        }
+    }
+
+    /// A star whose fluid is evolved (`tov`, or `xcts` with a star).
+    pub fn is_star(&self) -> bool {
+        matches!(self, Self::Tov { .. }) || matches!(self, Self::Xcts(x) if x.star.is_some())
+    }
 }
 
 impl std::fmt::Debug for InitialDataSpec {
@@ -134,6 +205,7 @@ impl std::fmt::Debug for InitialDataSpec {
                 .field("pressure_factor", pressure_factor)
                 .field("velocity", velocity)
                 .finish(),
+            Self::Xcts(x) => f.debug_tuple("Xcts").field(x).finish(),
             Self::Other { kind, table } => f.debug_struct("Other").field("kind", kind).field("table", table).finish(),
         }
     }
@@ -239,6 +311,22 @@ fn vec3(t: &toml::Table, section: &str, key: &str) -> Result<[f64; 3], String> {
     }
 }
 
+/// The `[[initial_data.<name>]]` entries: mass, position, momentum, spin.
+fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, String> {
+    let mut ps = Vec::new();
+    for (i, p) in list.iter().enumerate() {
+        let sec = format!("initial_data.{name} {}", i + 1);
+        let t = p.as_table().ok_or(format!("[{sec}] must be a table"))?;
+        check_keys(t, &sec, &["mass", "position", "momentum", "spin"])?;
+        let m = num(t, &sec, "mass", None)?;
+        if m <= 0.0 {
+            return Err(format!("[{sec}] mass must be positive"));
+        }
+        ps.push(PunctureSpec { mass: m, position: vec3(t, &sec, "position")?, momentum: vec3(t, &sec, "momentum")?, spin: vec3(t, &sec, "spin")? });
+    }
+    Ok(ps)
+}
+
 /// Parse a format-2 run file.
 pub fn parse(text_in: &str) -> Result<RunFile, String> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
@@ -341,17 +429,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 Some(toml::Value::Array(a)) if !a.is_empty() => a,
                 _ => return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into()),
             };
-            let mut ps = Vec::new();
-            for (i, p) in list.iter().enumerate() {
-                let sec = format!("initial_data.puncture {}", i + 1);
-                let t = p.as_table().ok_or(format!("[{sec}] must be a table"))?;
-                check_keys(t, &sec, &["mass", "position", "momentum", "spin"])?;
-                let m = num(t, &sec, "mass", None)?;
-                if m <= 0.0 {
-                    return Err(format!("[{sec}] mass must be positive"));
-                }
-                ps.push(PunctureSpec { mass: m, position: vec3(t, &sec, "position")?, momentum: vec3(t, &sec, "momentum")?, spin: vec3(t, &sec, "spin")? });
-            }
+            let ps = puncture_list(list, "puncture")?;
             if matches!(solver, PunctureSolver::Spectral(_)) && ps.len() > 2 {
                 return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()));
             }
@@ -379,6 +457,50 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 }
             }
             t
+        }
+        "xcts" => {
+            check_keys(id, "initial_data", &["kind", "black_hole", "star", "omega", "lapse_at_puncture", "tolerance", "initial_gauge"])?;
+            let black_holes = match id.get("black_hole") {
+                None => Vec::new(),
+                Some(toml::Value::Array(a)) => puncture_list(a, "black_hole")?,
+                Some(_) => return Err("[initial_data] black_hole must be [[initial_data.black_hole]] tables".into()),
+            };
+            let star = match id.get("star") {
+                None => None,
+                Some(toml::Value::Table(t)) => {
+                    check_keys(t, "initial_data.star", &["k", "gamma", "rho_c", "rho_atm"])?;
+                    let st = XctsStarSpec {
+                        k: num(t, "initial_data.star", "k", Some(100.0))?,
+                        gamma: num(t, "initial_data.star", "gamma", Some(2.0))?,
+                        rho_c: num(t, "initial_data.star", "rho_c", None)?,
+                        rho_atm: num(t, "initial_data.star", "rho_atm", Some(1e-10))?,
+                    };
+                    if !(st.k > 0.0 && st.gamma > 1.0 && st.rho_c > 0.0 && st.rho_atm > 0.0 && st.rho_atm < st.rho_c) {
+                        return Err(format!("[initial_data.star] need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {}, gamma = {}, rho_c = {}, rho_atm = {})", st.k, st.gamma, st.rho_c, st.rho_atm));
+                    }
+                    Some(st)
+                }
+                Some(_) => return Err("[initial_data.star] must be a table".into()),
+            };
+            match (black_holes.is_empty(), star.is_some()) {
+                (true, false) => return Err("[initial_data] kind = \"xcts\" needs [[initial_data.black_hole]] entries or an [initial_data.star]".into()),
+                (false, true) => return Err("[initial_data] kind = \"xcts\": black holes and a star together are not available yet".into()),
+                _ => {}
+            }
+            let lapse_at_puncture = num(id, "initial_data", "lapse_at_puncture", Some(0.0))?;
+            if !(0.0..=1.0).contains(&lapse_at_puncture) {
+                return Err(format!("[initial_data] lapse_at_puncture = {lapse_at_puncture}: use 0 to 1"));
+            }
+            let tolerance = num(id, "initial_data", "tolerance", Some(1e-10))?;
+            if !(tolerance > 0.0 && tolerance < 1e-3) {
+                return Err(format!("[initial_data] tolerance = {tolerance}: use 0 < tolerance < 1e-3"));
+            }
+            let solved_gauge = match text(id, "initial_data", "initial_gauge", "xcts")? {
+                "xcts" => true,
+                "standard" => false,
+                g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"xcts\" (lapse and shift from the solve) or \"standard\" ([gauge] initial_lapse, zero shift)")),
+            };
+            InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge })
         }
         "" => return Err("[initial_data] kind is required".into()),
         other => {
@@ -459,7 +581,8 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     if let Some(f) = grid.follow {
         let n = match &initial_data {
             InitialDataSpec::Punctures(p, _) => p.len(),
-            _ => return Err("[grid] follow needs initial_data kind = \"punctures\"".into()),
+            InitialDataSpec::Xcts(x) if !x.black_holes.is_empty() => x.black_holes.len(),
+            _ => return Err("[grid] follow needs initial_data kind = \"punctures\" (or \"xcts\" with black holes)".into()),
         };
         if let Follow::Puncture(k) = f {
             if k > n {
@@ -470,10 +593,10 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     if evolution.device == "gpu" && matches!(initial_data, InitialDataSpec::Other { .. }) {
         return Err("[evolution] device = \"gpu\" is available for the package's kinds (flat, punctures, tov), not for a study's".into());
     }
-    if cowling && !matches!(initial_data, InitialDataSpec::Tov { .. }) {
-        return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\") only".into());
+    if cowling && !initial_data.is_star() {
+        return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\", or \"xcts\" with a star) only".into());
     }
-    if let InitialDataSpec::Tov { .. } = initial_data {
+    if initial_data.is_star() {
         if grid.levels != 1 {
             return Err(format!("[grid] levels = {}: a star runs on one level (refinement with fluids is planned)", grid.levels));
         }
