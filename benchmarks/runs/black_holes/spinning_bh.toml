@@ -1,0 +1,30 @@
+# A single spinning black hole (Bowen–York, mass parameter 1, spin S = 0.2 about z) evolved on the GPU with the
+# moving-puncture gauge: the horizon's quasi-local angular momentum (roadmap 2k) should stay at S, and the
+# Christodoulou mass at its initial value, while the gauge settles.
+format = 2
+[grid]
+spacing = 0.5
+points = 65
+levels = 4
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.03125, 0.03125, 0.03125]
+spin = [0.0, 0.0, 0.2]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 30.0
+device = "gpu"
+[[observe]]
+kind = "horizon"
+every = 1.0
+r0 = 0.8
+l_max = 6
+[[observe]]
+kind = "constraints"
+every = 5.0
+level = 2
+r_in = 1.5
+r_out = 3.0
