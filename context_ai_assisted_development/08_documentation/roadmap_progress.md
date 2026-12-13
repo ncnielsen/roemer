@@ -234,6 +234,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       E_ADM = 0.996, ~1.8 orbits, merger ≈ 160 M); the first run had m = 0.4824, p = 0.13808 (4% more momentum), so it is
       renamed binary_p13808. The series on the 4090 restarted with the true R1: binary_r1 (coarse), binary_r1m, binary_r1f
       (spacings /1.2, /1.5); the aborted runs with the old values are kept on iconia as *_p13808_aborted.*
+- [ ] 2g-b. The merger time of R1 against Brügmann et al. 2008: after the initial-data fix the Ψ₄ (2,2) peak at r = 40
+      comes at t = 214.0 (coarse) and 213.3 (/1.2) against 203.9 ± 0.2 in the paper; final spin, mass and E_rad agree
+      to 0.1–1.5%. Check gauge, dissipation, extraction and the definition of the merger time; the wide-box run to
+      t = 300 (box-size independence after the fix, full ringdown). Defaults: t_end ≥ 300 for binaries; box sizes that
+      hold the growing horizons, in the guide.
 - [x] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF. *Closed 12 Dec: chapter "Black holes and
       mesh refinement"; run files with `kind = "punctures"` and the observers horizon, track, psi4; website. Boxes that
       follow the punctures in run files belong to 2g/3c.*
@@ -524,6 +529,9 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       device, no transfers; GR6 with 2 merges through the processor; GR1-GR4 unchanged); merged after 0.6.* Moving boxes on the GPU (from 3v-a: 28% of a binary run is spent moving boxes through the processor):
       shift a box's data on the device by whole parent cells and fill only the new layers from the parent, merge
       chains on the device; bit for bit as now (the same values end up in the same places). Candidate for 0.7.
+- [ ] 3v-f. Cheaper horizon diagnostics (from 3v-a: the horizon observer took 28–46% of the R1 runs): the 3-Ricci for the
+      AKV only near the surface instead of on the whole level, AKV and multipoles at a lower cadence than M_irr, no
+      repeated searches once a horizon is lost. Same values where computed.
 - [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
       same operations in the same order), for memory-bound data-centre cards.
 - Not planned unless a profile asks for it: shared-memory stencil tiling (a separate kernel variant), reordered
@@ -539,9 +547,9 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
 - **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 3v-a, 6x-f, 6x-g, 7k, 7l. Released only after the R1 series at all three resolutions (user decision 13 Dec: convergence, not two points). Publishing pre-approved by the user (13 Dec, evening) once the R1 series is analysed, all tests pass (laptop and the 4090) and the docs are updated; any failed check or unexpected convergence goes back to the user first. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
-- **0.7 Precise initial data** — items 2l, 7d, 3w-b, 7c, 3v-b, 3v-c, 3v-d, 3v-e. Spectral-accuracy binary initial data with momenta and spins, a general elliptic solver (extended conformal thin sandwich) also on the GPU, absorbing constraint-preserving outer boundaries.
+- **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e (done on branches), 3v-f, 3v-d, 7c, 2g-b (user decision 13 Dec, evening). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages, absorbing constraint-preserving outer boundaries; the merger-time offset of R1 against Brügmann et al. understood.
   Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
-- **0.8 Adaptive refinement and tools** — items 3d, 7f, 7h, 7i, 3y-5, 3y-6. Refinement by an error criterion and by tags set by users and matter models, 3D output for ParaView and VisIt, a Python interface, duplicate-run verification across machines.
+- **0.8 Adaptive refinement and tools** — items 3d, 7f, 7h, 7i, 3y-5, 3y-6, 7d, 3w-b, 3v-c (7d, 3w-b, 3v-c moved from 0.7, user decision 13 Dec). Refinement by an error criterion and by tags set by users and matter models, 3D output for ParaView and VisIt, a Python interface, duplicate-run verification across machines.
   Studies: Scalar-field collapse through the critical threshold (scaling and echoing).
 - **0.9 Neutron-star mergers** — items 5d, 5e, 5f, 5g, 5l. Higher-order fluid numerics, piecewise-polytropic and tabulated equations of state, fluids on refined grids, binary neutron-star initial data from standard solvers, tracer particles.
   Studies: Binary neutron-star merger: remnant, delayed or prompt collapse, ejected mass.
@@ -601,6 +609,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
 - 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.
 - 13 Dec 2026, 17:00: 2g: R1 at 1.2x (H100) merges at the same time as the coarse run (Ψ₄ peak at r = 40 at t = 155 vs 154; Brügmann et al.: 204): not resolution; test with 1.5x wider finest boxes (binary_r1_wide) on a third H100; 0.6 on hold until understood. Fixed: nr-run waves with uneven sample times.
 - 13 Dec 2026, 16:30: 3v-a first measurement: moving boxes cost 28% of a binary run on the GPU (full download and upload per move); new item 3v-e.
