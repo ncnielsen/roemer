@@ -84,7 +84,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # chain_points = 33      # points per side of those boxes (default: points)
 
 [initial_data]
-kind = "punctures"       # "flat" or "punctures"
+kind = "punctures"       # "flat", "punctures" or "tov" (a neutron star, below)
 [[initial_data.puncture]]
 mass = 0.5
 position = [0.0625, 0.0625, 1.0]   # not on a grid point of any level
@@ -115,10 +115,31 @@ r0 = 0.55                # start radius / 1.3
 |---|---|---|
 | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms |
 | `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
-| `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6) | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum), M_H (Christodoulou mass), chi (dimensionless spin) |
+| `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6) | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum), M_H (Christodoulou mass), chi (dimensionless spin); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
 | `track` | — | t, x, y, z of each puncture (moved along −β) |
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
+| `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c |
+
+**A neutron star** (`kind = "tov"`, one level): a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
+fluid; see [Neutron stars](fluids.md).
+
+```toml
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 1.28e-3
+rho_atm = 1e-10          # the atmosphere's density
+pressure_factor = 1.0    # the initial pressure times this (e.g. 0.995: a perturbation that starts a collapse)
+velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
+
+[evolution]
+cowling = false          # true: the spacetime stays fixed, only the fluid evolves
+```
+
+**Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
+`"z4cc"`, as in the [benchmarks](benchmarks.md).
 
 A `horizon` observer without `puncture` in a run with two or more punctures searches for the **common
 horizon**: from the last surface found (also across a resume) or from ellipsoids along the punctures' axis.
@@ -159,8 +180,6 @@ It is rewritten every five minutes and at the end.
 folder, with the previous one kept. Running the same command again resumes from it, and the result
 equals an uninterrupted run bit for bit. A checkpoint written by a different run file is refused.
 
-For now format 2 runs on the CPU.
-
 ## Format versions
 
 Every run file states its format (`format = 2`), and a reader refuses formats it does not know. The policy for
@@ -169,7 +188,8 @@ changes:
 - **Old files keep working.** When a new format N appears, each release ships an upgrade step from N − 1 to N.
   An older file is upgraded in memory when it is read, step by step, so a file written for any earlier format
   still runs; only the newest format has a runner.
-- **`nr-run convert`** writes the upgraded file next to the old one, so it can be edited in the new format.
+- **`nr-run convert`** writes the upgraded file next to the old one, so it can be edited in the new format
+ .
 - **The repository moves first.** A release that introduces format N converts the repository's own run files,
   and a test checks that every run file in the repository parses with the current reader.
 - **Results are not rewritten.** The copy of a run file stored with its results records what actually ran and
