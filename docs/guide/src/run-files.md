@@ -1,6 +1,6 @@
 # Run-file reference
 
-> **Two formats.** Format 2 describes any evolution the package can do (grids and refinement
+> **Two formats.** Format 2 describes any evolution the software can do (grids and refinement
 > levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 2](#format-2)
 > below. Format 1, described first, is the spacetime-pumping study's format: `nr-run` reads it when built with
 > the `pump` feature (`cargo install nr-run --features pump`). Format 1 is **frozen**: it keeps working for
