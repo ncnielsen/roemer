@@ -62,6 +62,16 @@ impl RunOutput {
         self.attrs.get(key).map(|s| s.as_str())
     }
 
+    /// Every attribute (key, value), sorted by key.
+    pub fn attrs(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.attrs.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+    }
+
+    /// Every series (name, series), sorted by name.
+    pub fn all_series(&self) -> impl Iterator<Item = (&str, &Series)> {
+        self.series.iter().map(|(k, v)| (k.as_str(), v))
+    }
+
     /// The HDF5 file image.
     pub fn to_bytes(&self) -> Result<Vec<u8>, String> {
         use hdf5_pure::{AttrValue, FileBuilder};
