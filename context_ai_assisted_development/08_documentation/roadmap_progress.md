@@ -477,8 +477,12 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       *Timer done 13 Dec: `runner::PhaseTimes` (download, evolution, observers per kind, Ψ₄ flux, checkpoints, output,
       tracking and moving boxes), logged at the end and stored as the output attribute `timing`; refinement runs only
       (the fluid runner not yet). Profile: next, on a binary run on the 4090.*
-- [ ] 3v-b. Multigrid for the Poisson solve (initial data: CTT, Bowen–York): multigrid-preconditioned CG next to plain
-      CG, converging to the same tolerance.
+- [x] 3v-b. Multigrid for the Poisson solve (initial data: CTT, Bowen–York): multigrid-preconditioned CG next to plain
+      CG, converging to the same tolerance. *Done 13 Dec: `solver/src/multigrid.rs` (one symmetric V-cycle of the 2nd-order Laplacian as the preconditioner
+      of CG on the 4th-order one: red–black Gauss–Seidel, trilinear transfers, coarsening ⌈N/2⌉ so any n works) and
+      `poisson::PoissonMethod` {ConjugateGradient, Multigrid (default)}. Gaussian, tol 1e-12: CG 163/249/335/512 → MG-PCG 14/14/14/13
+      iterations at n = 33/49/65/97, |φ_MG − φ_CG| ≤ 1.5e-13; a degree-5 polynomial is reproduced to 1.5e-13;
+      n = 129 free space, tol 1e-13: CG 451 it 6.1 s, MG-PCG 15 it 1.3 s (laptop, 8 threads).
 - [ ] 3v-c. If 3v-a shows launch gaps: CUDA/HIP graphs or one launch per level for the refinement boxes (same
       arithmetic, bit for bit).
 - [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
@@ -558,6 +562,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 14:48: 3v-b: multigrid-preconditioned CG for the Poisson solve; 13–15 iterations instead of 160–510, n = 129 4.7× faster.
 - 13 Dec 2026, 13:51: GPU survey: B300, MI350X, RTX PRO 4500 Blackwell bit for bit (33 models); Vera Rubin not rentable by the hour.
 - 13 Dec 2026, 13:31: 3w-a done: nr-run prepares the next run's initial data on the processor while the GPU evolves the current one (one ahead; same bytes as sequential, tested).
 - 13 Dec 2026, 13:28: 2g: R1 checked against Brügmann et al. 2008 (m 0.483, p 0.133); the first binary had other momenta (renamed binary_p13808); the resolution series restarted with the true R1.

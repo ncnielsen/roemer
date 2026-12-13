@@ -1954,7 +1954,7 @@ mod tests {
         };
         let run = |n: usize| {
             let h = 2.0 * half / (n - 1) as f64;
-            let d = solve_with_momentum(n, h, em, 1e-13, 100);
+            let d = solve_with_momentum(n, h, em, 1e-13, 100, crate::poisson::PoissonMethod::default());
             let idx = |x: [f64; 3]| {
                 let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
                 (i(x[0]) * n + i(x[1])) * n + i(x[2])

@@ -53,6 +53,7 @@ pub mod matter;
 pub mod output;
 pub mod plugin;
 pub mod maxwell;
+pub mod multigrid;
 pub mod poisson;
 pub mod psi4;
 pub mod punctures;
