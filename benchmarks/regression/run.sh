@@ -11,10 +11,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p benchmarks/regression/logs
-log="benchmarks/regression/logs/$(date +%Y%m%d_%H%M%S)_$(git rev-parse --short HEAD).log"
+# outside a git checkout (e.g. a copy on a GPU machine) the commit is "unknown"
+commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+log="benchmarks/regression/logs/$(date +%Y%m%d_%H%M%S)_$commit.log"
 {
     echo "# release integration test, $(date '+%Y-%m-%d %H:%M:%S %Z'), $(hostname -s)"
-    echo "# git $(git rev-parse HEAD)$(git diff --quiet HEAD -- . || echo ' (with uncommitted changes)')"
+    if git rev-parse HEAD >/dev/null 2>&1; then
+        echo "# git $(git rev-parse HEAD)$(git diff --quiet HEAD -- . || echo ' (with uncommitted changes)')"
+    else
+        echo "# git: not a git checkout"
+    fi
     echo "# cases: ${NR_REGRESSION_CASES:-all}; record: ${NR_REGRESSION_RECORD:-0}"
     nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null | sed 's/^/# GPU: /' || true
 } > "$log"
