@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
 ## [0.5.0] — 2026-12-13
 
 Black holes on the GPU: mesh refinement in GPU kernels, boxes that follow the black holes, every run file on the

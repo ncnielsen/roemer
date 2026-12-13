@@ -14,15 +14,17 @@
 //!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc] --out DIR
 //! ```
 //!
-//! Run files: format 2 (`numerical_relativity::runfile`), one HDF5 output per run.
+//! Run files: format 2 (any evolution the package can do, `numerical_relativity::runfile`), one HDF5
+//! output per run.
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
 
-/// The git commit this binary was built from, for the outputs' provenance.
+/// The git commit this binary was built from (build.rs), for the outputs' provenance.
 const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
     Some(c) => c,
     None => "unknown",
 };
+
+use std::process::ExitCode;
 
 fn usage() -> ExitCode {
     eprintln!("usage: nr-run run [--out DIR] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc] [--out DIR]");
