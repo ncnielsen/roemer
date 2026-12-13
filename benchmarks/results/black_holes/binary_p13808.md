@@ -1,6 +1,12 @@
-# The R1 binary: an equal-mass black-hole binary through merger and ringdown (roadmap 2g, 13 Dec 2026)
+# The first binary: an equal-mass black-hole binary through merger and ringdown (roadmap 2g, 13 Dec 2026)
 
-Run file `runs/black_holes/binary_r1.toml`: Bowen–York punctures with quasi-circular momenta (mass parameters
+> **Not R1.** This run was meant as the R1 configuration of Brügmann et al. 2008, with its parameters as
+> remembered. Checked against the paper the same day (Sec. VI.A): R1 has mass parameters 0.483 and momenta 0.133;
+> this run had 0.4824 and 0.13808, about 4% more momentum (initial J 0.899 against 0.866), hence fewer orbits
+> (about 1.5 against 1.8). It stays as the first binary through merger; the corrected R1 is `binary_r1.toml`
+> (files renamed from binary_r1.* to binary_p13808.*).
+
+Run file `runs/black_holes/binary_p13808.toml`: Bowen–York punctures with quasi-circular momenta (mass parameters
 0.4824 at x = ±3.257, momenta ±0.13808; the "R1" configuration of Brügmann et al. 2008 as remembered, to be checked
 against the paper), 7 levels (outer boundary 80, finest spacing 1/32), one chain of 45³ boxes per black hole from
 level 5 on, on the RTX 4090 next to the production runs: 6918 s.
@@ -25,7 +31,7 @@ The spin agrees to 0.15%; the mass ratio is 0.8% high (resolution: the finest sp
 to be checked with a convergence series). The reference values are confirmed against the paper; R1's initial
 parameters still have to be checked against Brügmann et al. 2008.
 
-## Radiation (`nr-run waves binary_r1.h5 --mass 1`, Ψ₄ modes l ≤ 4 at r = 30, 40, 50)
+## Radiation (`nr-run waves binary_p13808.h5 --mass 1`, Ψ₄ modes l ≤ 4 at r = 30, 40, 50)
 
 | r | E_rad | J_z,rad |
 |---|---|---|
@@ -36,7 +42,7 @@ parameters still have to be checked against Brügmann et al. 2008.
 
 **Balance:** M_H + E_rad = 0.965 + 0.034 = 0.999 against the initial total mass ≈ 1. J_final + J_rad = 0.640 + 0.243
 = 0.883 against the initial 2 × 3.257 × 0.13808 = 0.899 (1.8% short; finite radii and resolution).
-Waveforms at infinity: `binary_r1_waves.csv` (u, R ψ_lm and R h_lm for every mode).
+Waveforms at infinity: `binary_p13808_waves.csv` (u, R ψ_lm and R h_lm for every mode).
 
 ## Lessons for the next run
 

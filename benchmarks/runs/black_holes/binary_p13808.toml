@@ -1,0 +1,52 @@
+# The first binary run (13 Dec 2026, roadmap 2g), kept as the record of what ran: Bowen–York punctures with mass
+# parameters 0.4824 at x = ±3.257 and momenta ±0.13808 along y. Meant as the "R1" configuration of Brügmann et al.
+# 2008, but R1 has m = 0.483 and p = 0.133 (checked against the paper, Sec. VI.A): these momenta are 4% larger.
+# The corrected R1 is binary_r1.toml.
+# One chain of boxes per black hole from level 4 on (roadmap 2i), merged when they meet; horizons with spin
+# (2k), Ψ₄ modes at three radii (2j), on the GPU.
+format = 2
+[grid]
+spacing = 2.0
+points = 81
+levels = 7
+chains_from = 4
+chain_points = 45
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.4824
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.13808, 0.0]
+[[initial_data.puncture]]
+mass = 0.4824
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.13808, 0.0]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 250.0
+device = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+puncture = 1
+r0 = 0.3
+[[observe]]
+kind = "horizon"
+every = 2.0
+level = 5
+r0 = 1.0
+l_max = 8
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [30.0, 40.0, 50.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 10.0
+level = 4
+r_out = 8.0

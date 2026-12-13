@@ -213,10 +213,14 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       out to null infinity.
 - [ ] 2g. Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
       ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
-      *First binary 13 Dec (benchmarks/results/black_holes/binary_r1.md): R1 Bowen–York data, chains of boxes, GPU,
+      *First binary 13 Dec (benchmarks/results/black_holes/binary_p13808.md, renamed from binary_r1): Bowen–York data meant as R1, chains of boxes, GPU,
       1 h 55 min: ~1.5 orbits, common horizon at t = 150, remnant χ = 0.6875 (reference 0.6865), M_H = 0.9649
       (0.9516), E_rad 3.44% extrapolated; balance M_H + E_rad = 0.999. Left: waveform against a catalogue, a
       resolution series, the individual horizons one level coarser.*
+      *13 Dec: R1 checked against Brügmann et al. 2008 Sec. VI.A: m = 0.483, ±3.257, p = 0.133 (M_i = 0.505,
+      E_ADM = 0.996, ~1.8 orbits, merger ≈ 160 M); the first run had m = 0.4824, p = 0.13808 (4% more momentum), so it is
+      renamed binary_p13808. The series on the 4090 restarted with the true R1: binary_r1 (coarse), binary_r1m, binary_r1f
+      (spacings /1.2, /1.5); the aborted runs with the old values are kept on iconia as *_p13808_aborted.*
 - [x] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF. *Closed 12 Dec: chapter "Black holes and
       mesh refinement"; run files with `kind = "punctures"` and the observers horizon, track, psi4; website. Boxes that
       follow the punctures in run files belong to 2g/3c.*
@@ -530,6 +534,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 13:45: 2g: R1 checked against Brügmann et al. 2008 (m 0.483, p 0.133); the first binary had other momenta (renamed binary_p13808); the resolution series restarted with the true R1.
 - 13 Dec 2026, 13:09: 6x-g step 1: study plugins.
 - 13 Dec 2026, 12:27: 6x-f: format 1 frozen; policy for future run-file formats (upgrade steps, repository converted first, results never rewritten); test that every repository run file parses.
 - 13 Dec 2026, 11:34: FIRST BINARY: R1 through merger on the GPU (chains of boxes); remnant spin 0.6875 vs 0.6865 reference, mass 1.4% high; E_rad 3.4%.

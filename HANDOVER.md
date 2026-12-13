@@ -42,7 +42,7 @@ main, then `git branch -f guide-release vX.Y.Z`; set the version's status in the
 
 ## Where things stand
 
-**2g, the binary** (`benchmarks/results/black_holes/binary_r1.md`): the first equal-mass binary merged on the GPU
+**2g, the binary** (`benchmarks/results/black_holes/binary_p13808.md`, not R1 after all: see 2g): the first equal-mass binary merged on the GPU
 (R1 Bowen–York data, chains of boxes, 1 h 55 min): remnant χ = 0.6875 (Scheel et al. 2009: 0.68646), mass 0.8%
 high, E_rad 3.4%, mass balance 0.999. Left: a resolution series; the (2,2) waveform against a catalogue waveform;
 check R1's parameters against Brügmann et al. 2008; in the next run search the individual horizons one level
