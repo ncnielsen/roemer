@@ -524,8 +524,9 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
 - **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e (done on branches), 3v-f, 3v-d, 7c, 2g-b (user decision 13 Dec, evening). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages, absorbing constraint-preserving outer boundaries; the merger-time offset of R1 against Brügmann et al. understood.
   Study (user decision 13 Dec): recoil kicks of unequal-mass and spinning binaries; the magnetic-field and high-energy head-on studies move to 0.8.
-  GPU budget (user, 13 Dec): about $25 for the kick study: coarse runs on the RTX 4090 next to production, finer runs on
-  community-cloud RTX 4090s ($0.34/h); the user is asked before each batch with its price.
+  GPU budget (user, 13 Dec): about $25 in total for the kick study, any GPU type: coarse runs on the RTX 4090 next to
+  production, finer runs rented by cost per run (hourly price × GP4 ns per point, e.g. community RTX 4090 $0.34/h ×
+  13.3 ns); the user is asked before each batch with its price.
   Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
 - **0.8 Adaptive refinement and tools** — items 3d, 7f, 7h, 7i, 3y-5, 3y-6, 7d, 3w-b, 3v-c (7d, 3w-b, 3v-c moved from 0.7, user decision 13 Dec). Refinement by an error criterion and by tags set by users and matter models, 3D output for ParaView and VisIt, a Python interface, duplicate-run verification across machines.
   Studies: Scalar-field collapse through the critical threshold (scaling and echoing).
