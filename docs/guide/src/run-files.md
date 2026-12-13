@@ -117,6 +117,7 @@ r0 = 0.55                # start radius / 1.3
 | `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6) | t, M_irr, mean_radius, residual |
 | `track` | — | t, x, y, z of each puncture (moved along −β) |
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
+| `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
 
 A `horizon` observer without `puncture` in a run with two or more punctures searches for the **common
 horizon**: from the last surface found (also across a resume) or from ellipsoids along the punctures' axis.
@@ -136,6 +137,13 @@ once the boxes have merged.
 **GPU.** `device = "gpu"` runs flat, puncture and TOV runs (refined or not) on the graphics card, CUDA or HIP.
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
 on the processor.
+
+**Waveforms.** `nr-run waves FILE.h5 --mass M [--order 2] [--omega0 W] [--out FILE.csv]` analyses a `waves`
+series: the radiated energy and angular momentum at each radius, the modes extrapolated to infinity in retarded
+time (a fit in 1/R of the given order across the radii; use radii spread over a factor of two or more), and with
+`--out` a CSV of R ψ_lm and the strain R h_lm at infinity. The cut-off ω₀ of the fixed-frequency integration should
+be below the signal's lowest frequency (default: a quarter of the (2,2) mode's mean frequency; for a head-on
+collision, where only m = 0 radiates, give it).
 
 `levels` and `observe.level` count from 1 (the coarsest). `nr-run check` refuses a file whose
 horizon search cannot fit its level, or a puncture on a grid point.
