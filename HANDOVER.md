@@ -34,8 +34,8 @@ State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user
 progress: done on branches, to merge first: feat/spectral-id-2l (2l), perf/multigrid-3v-b (3v-b), perf/gpu-follow-3v-e
 (3v-e, GPU tests passed on the 4090); helpers were working on 3v-f, 7c (0.7) and 7h, 3y-5, 7i (0.8) in worktrees under
 .claude/worktrees/. Open 0.7 item 2g-b (R1 merger 10 M later than the paper; wide-box run to t = 300 on the 4090).
-PyPI: `numerical-relativity` 0.8.0a1 published 13 Dec, 23:45. The user still has to replace the account-wide token in
-~/.pypirc with a project-scoped one and delete the account-wide token on PyPI (remind them).
+PyPI: `numerical-relativity` 0.8.0a1 published 13 Dec, 23:45. ~/.pypirc holds the only PyPI key, scoped to the
+project (the account-wide one is deleted, 13 Dec, 23:35); uploads still need the user's go.
 
 (Older notes:)
 
