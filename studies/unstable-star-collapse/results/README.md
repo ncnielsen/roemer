@@ -56,3 +56,24 @@ some systematic outward push in our setup is much larger than truncation error. 
 constraint violation at the star's surface (H_rms 0.025 at t = 0), the gauge's initial adjustment (1+log and the
 Gamma-driver starting from the TOV lapse and zero shift), the atmosphere. To be investigated before the
 comparison with published collapse times.
+
+### Diagnostics of the outward push (13 Dec; `runs/diag_*.toml`, outputs on the GPU machine)
+
+The unperturbed star (diag_ref) with one ingredient changed at a time: the shift frozen, no constraint damping
+(κ₁ = 0), no Kreiss–Oliger dissipation. All four leave the equilibrium outward at the same time (ρ_c 7.64·10⁻³ at
+t = 20, about 4.2·10⁻³ at t = 30): the gauge's shift, the damping and the dissipation are not the cause.
+
+The constraint observer of star runs reported the *vacuum* constraints, i.e. the matter itself inside the star
+(H_rms 0.47 in the core at every resolution). It now takes the fluid as the source (E = (τ + D)/√γ, S_i/√γ). The
+initial data then satisfy the Hamiltonian constraint to
+
+| shell | h = 0.25 | 0.125 | 0.0625 |
+|---|---|---|---|
+| r < 1 | 7.9·10⁻⁴ | 3.7·10⁻⁴ | 5.0·10⁻⁴ |
+| 1–3 | 7.2·10⁻⁵ | 4.8·10⁻⁶ | 3.1·10⁻⁷ |
+| 3–4 | 6.1·10⁻⁶ | 2.8·10⁻⁷ | 2.1·10⁻⁸ |
+| 4–4.6 (surface 4.27) | 1.2·10⁻⁴ | 4.2·10⁻⁵ | 1.5·10⁻⁵ |
+
+4th-order convergence between the core and the surface, lower order at the surface (a kink in the density), and
+a core mismatch of about 5·10⁻⁴ that does not converge (0.07% of 16πE there): a small error in the initial data
+near the centre, to be found, but far smaller than the 5% pressure cuts that made no difference. Still open.

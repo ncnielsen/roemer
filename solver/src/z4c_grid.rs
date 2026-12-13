@@ -25,6 +25,9 @@ pub struct PeriodicConstraints {
     pub momentum_l2: f64,
 }
 
+/// A matter source from outside the grid for the constraints: `(ix, iy, iz, √γ) → (E, S_i)`.
+pub type ExternalSource<'a> = dyn Fn(usize, usize, usize, f64) -> (f64, [f64; 3]) + Sync + 'a;
+
 /// Constraint violation inside a sphere ([`Z4cGrid::constraints`]).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ConstraintReport {
@@ -138,7 +141,7 @@ impl Z4cGrid {
     pub fn constraints(&self, radius: f64) -> ConstraintReport {
         let (n, h) = (self.cube(), self.h);
         let (mut h2, mut m2, mut phim, mut count) = (0.0, 0.0, 0.0, 0usize);
-        self.constraint_sweep([4..n - 4, 4..n - 4, 4..n - 4], |x| x[0] * x[0] + x[1] * x[1] + x[2] * x[2] <= radius * radius, |x, ham, mom, mm, sqrtg| {
+        self.constraint_sweep([4..n - 4, 4..n - 4, 4..n - 4], None, |x| x[0] * x[0] + x[1] * x[1] + x[2] * x[2] <= radius * radius, |x, ham, mom, mm, sqrtg| {
             h2 += ham * ham;
             m2 += mm;
             phim += sqrtg * (-x[1] * mom[0] + x[0] * mom[1]) * h * h * h / (8.0 * std::f64::consts::PI);
@@ -151,9 +154,15 @@ impl Z4cGrid {
     /// [`Self::constraints`] restricted to the shell `r_in` < |x − centre| ≤ `r_out`, e.g. around
     /// a black-hole puncture, where H is infinite by construction.
     pub fn constraints_in_shell(&self, centre: [f64; 3], r_in: f64, r_out: f64) -> ConstraintReport {
+        self.constraints_in_shell_with(centre, r_in, r_out, None)
+    }
+
+    /// [`Self::constraints_in_shell`] with the matter source given from outside the grid (e.g. a fluid
+    /// evolved next to it): `source(ix, iy, iz, √γ)` returns the energy density E and momentum density S_i.
+    pub fn constraints_in_shell_with(&self, centre: [f64; 3], r_in: f64, r_out: f64, source: Option<&ExternalSource<'_>>) -> ConstraintReport {
         let n = self.cube();
         let (mut h2, mut m2, mut count) = (0.0, 0.0, 0usize);
-        self.constraint_sweep([4..n - 4, 4..n - 4, 4..n - 4], |x| {
+        self.constraint_sweep([4..n - 4, 4..n - 4, 4..n - 4], source, |x| {
             let r2 = (x[0] - centre[0]).powi(2) + (x[1] - centre[1]).powi(2) + (x[2] - centre[2]).powi(2);
             r2 > r_in * r_in && r2 <= r_out * r_out
         }, |_, ham, _, mm, _| {
@@ -173,7 +182,7 @@ impl Z4cGrid {
         assert_eq!(self.boundary, Z4cBoundary::Periodic, "periodic_constraints needs a periodic grid");
         let [nx, ny, nz] = self.dims;
         let (mut hl, mut h2, mut ml, mut m2, mut count) = (0.0f64, 0.0, 0.0f64, 0.0, 0usize);
-        self.constraint_sweep([0..nx, 0..ny, 0..nz], |_| true, |_, ham, _, mm, _| {
+        self.constraint_sweep([0..nx, 0..ny, 0..nz], None, |_| true, |_, ham, _, mm, _| {
             hl = hl.max(ham.abs());
             h2 += ham * ham;
             ml = ml.max(mm.sqrt());
@@ -189,6 +198,7 @@ impl Z4cGrid {
     fn constraint_sweep(
         &self,
         ranges: [std::ops::Range<usize>; 3],
+        source: Option<&ExternalSource<'_>>,
         keep: impl Fn([f64; 3]) -> bool,
         mut visit: impl FnMut([f64; 3], f64, [f64; 3], f64, f64),
     ) {
@@ -332,8 +342,9 @@ impl Z4cGrid {
                             }
                         }
                     }
-                    let (rho, s_i) = match self.matter.as_deref() {
-                        Some(m) => {
+                    let (rho, s_i) = match (source, self.matter.as_deref()) {
+                        (Some(f), _) => f(ix, iy, iz, sqrtg),
+                        (None, Some(m)) => {
                             let b = self.base(ix, iy, iz);
                             let u = &self.data[b..b + F];
                             let p = crate::matter::MatterPoint {
@@ -347,7 +358,7 @@ impl Z4cGrid {
                             let se = m.stress_energy(&p);
                             (se.rho, se.s_i)
                         }
-                        None => (0.0, [0.0; 3]),
+                        (None, None) => (0.0, [0.0; 3]),
                     };
                     let ham = rs + ktr * ktr - kk2 - 16.0 * std::f64::consts::PI * rho;
                     // M_i = γ^jk (∂_k K_ji − Γ^m_kj K_mi − Γ^m_ki K_jm) − ∂_i K − 8π S_i
