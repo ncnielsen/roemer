@@ -3,7 +3,8 @@
 > **Two formats.** Format 2 describes any evolution the package can do (grids and refinement
 > levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 2](#format-2)
 > below. Format 1, described first, is the spacetime-pumping study's format: `nr-run` reads it when built with
-> the `pump` feature (`cargo install nr-run --features pump`).
+> the `pump` feature (`cargo install nr-run --features pump`). Format 1 is **frozen**: it keeps working for
+> reproducing the study, but gets no new features; new runs use format 2. See [Format versions](#format-versions).
 
 A run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
 times are in the same unit L (for example, L = 1 m). Defaults are the baseline protocol of
@@ -179,3 +180,21 @@ folder, with the previous one kept. Running the same command again resumes from 
 equals an uninterrupted run bit for bit. A checkpoint written by a different run file is refused.
 
 For now format 2 runs on the CPU.
+
+## Format versions
+
+Every run file states its format (`format = 2`), and a reader refuses formats it does not know. The policy for
+changes:
+
+- **Old files keep working.** When a new format N appears, each release ships an upgrade step from N − 1 to N.
+  An older file is upgraded in memory when it is read, step by step, so a file written for any earlier format
+  still runs; only the newest format has a runner.
+- **`nr-run convert`** writes the upgraded file next to the old one, so it can be edited in the new format.
+- **The repository moves first.** A release that introduces format N converts the repository's own run files,
+  and a test checks that every run file in the repository parses with the current reader.
+- **Results are not rewritten.** The copy of a run file stored with its results records what actually ran and
+  stays in the format it was run with.
+- **Format 1 is frozen.** The spacetime-pumping study's format is kept as it is, read by the study's crate
+  (`nr-run --features pump`), for reproducing the published results. Whether to move the study to format 2 is
+  decided after its production runs end.
+

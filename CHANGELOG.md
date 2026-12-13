@@ -7,6 +7,9 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Run-file format policy (guide, "Format versions"): format 1 (the spacetime-pumping study) is frozen, kept for
+  reproducing the study; future formats upgrade older files in memory, step by step; a test checks that every
+  run file in the repository parses.
 - Several refinement boxes per level (`refinement_tree::RefinedTree`, on the GPU `GpuRefinedTree`): in run files
   `[grid] chains_from = k` (levels k.. hold one box per puncture, each following its puncture) and
   `chain_points`; two boxes that would overlap are merged into one. Bit for bit on the GPU (test GR4), and a

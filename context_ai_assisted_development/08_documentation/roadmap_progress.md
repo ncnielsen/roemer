@@ -458,6 +458,14 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [x] ~~6x-d~~ REJECTED by the user 12 Dec 2026 (less than nice to have). Was: 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
+- [~] 6x-f. Run-file format policy (user decision 13 Dec 2026, distribution plan D10). Format 1 frozen (kept for
+      reproducing the pumping study, no new features; its decommissioning, 6x-d, decided after the pumping
+      production ends). Future formats: one runner for the newest format; per bump an upgrade step N−1→N applied
+      in memory on read; `nr-run convert` writes the upgraded file; the repository's run files converted in the
+      release that introduces N; run-file copies in results never rewritten.
+      *Done 13 Dec: policy in the guide (run-file reference, "Format versions"), format 1 marked frozen (guide,
+      pump crate), test `every_repository_run_file_parses` (every format-2 file under benchmarks/runs and
+      studies). Open until format 3: the upgrade-step mechanism itself (nothing to upgrade yet).*
 - [x] 6x. (closed 12 Dec: superseded by format 2, 6x-b/6x-c) `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
       general run file (grid or refinement levels, initial data: analytic, Brill–Lindquist, Bowen–York,
       matter; gauge; observers: constraints, ADM, Ψ₄ spheres, horizons; checkpoints), with the pump as one
@@ -535,6 +543,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 12:27: 6x-f: format 1 frozen; policy for future run-file formats (upgrade steps, repository converted first, results never rewritten); test that every repository run file parses.
 - 13 Dec 2026, 11:34: FIRST BINARY: R1 through merger on the GPU (chains of boxes); remnant spin 0.6875 vs 0.6865 reference, mass 1.4% high; E_rad 3.4%.
 - 13 Dec 2026, 09:09: 7k DONE: study tags and a filterable studies overview.
 - 13 Dec 2026, 09:08: 2k spin: quasi-local J on horizons; Bowen–York exact to 2.5e-6, spinning BH on the GPU keeps J = 0.2000 ± 0.0002.

@@ -1,5 +1,8 @@
 //! Run files in TOML (format 1), and the older `key = value` files (format 0).
 //!
+//! **Frozen** (user decision 13 Dec 2026): format 1 keeps working unchanged for reproducing the
+//! spacetime-pumping study, but gets no new features; new runs use format 2 (`numerical_relativity::runfile`).
+//!
 //! ```toml
 //! format = 1
 //!
