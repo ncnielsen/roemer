@@ -260,7 +260,11 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 ## 3w. Keep the GPU busy between runs (user request 11 Dec 2026)
 Observed 11 Dec: each new production point first solves its initial data (CTT, 8 iterations on 339³ points) on the
 processor, 30–60 min with the GPU idle, before 1.5–2 h of GPU evolution: a real loss over a 14-day series.
-- [ ] 3w-a. Overlap (first): solve the next point's initial data on the processor while the GPU evolves the current
+- [x] 3w-a. *Done 13 Dec: `nr-run run` with several plugin files prepares the next file's CTT data on a separate
+      thread (rayon pool as large as the caller's) while the current one evolves on the GPU; one file ahead;
+      `--prepare-ahead auto|always|never`; optional `StudyPlugin::{evolves_on_gpu, prepare, run_prepared}`.
+      Resumed or finished runs get nothing prepared; a failed preparation fails that file at its turn. Format-2 runs not overlapped (cheap puncture
+      data). Overlap (first): solve the next point's initial data on the processor while the GPU evolves the current
       one; a queue that prepares one point ahead (memory for one extra state). Results bit for bit as before.
 - [ ] 3w-b. The initial-data solve on the GPU (CTT kernels), minutes instead of an hour; verified against the CPU
       solve as the evolution is.
@@ -537,6 +541,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
 - 13 Dec 2026, 13:51: GPU survey: B300, MI350X, RTX PRO 4500 Blackwell bit for bit (33 models); Vera Rubin not rentable by the hour.
+- 13 Dec 2026, 13:31: 3w-a done: nr-run prepares the next run's initial data on the processor while the GPU evolves the current one (one ahead; same bytes as sequential, tested).
 - 13 Dec 2026, 13:28: 2g: R1 checked against Brügmann et al. 2008 (m 0.483, p 0.133); the first binary had other momenta (renamed binary_p13808); the resolution series restarted with the true R1.
 - 13 Dec 2026, 13:09: 6x-g step 1: study plugins.
 - 13 Dec 2026, 12:27: 6x-f: format 1 frozen; policy for future run-file formats (upgrade steps, repository converted first, results never rewritten); test that every repository run file parses.

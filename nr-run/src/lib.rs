@@ -1,9 +1,12 @@
 //! `nr-run`: run, check and convert numerical-relativity run files.
 //!
 //! ```text
-//! nr-run run [--out DIR] FILE...     run each file (nonlinear and/or linear code); resumable:
+//! nr-run run [--out DIR] [--prepare-ahead auto|always|never] FILE...
+//!                                    run each file (nonlinear and/or linear code); resumable:
 //!                                    finished runs are skipped, interrupted ones continue
-//!                                    from their checkpoint (DIR/checkpoints/)
+//!                                    from their checkpoint (DIR/checkpoints/); while a plugin
+//!                                    run evolves on the GPU, the next file's initial data are
+//!                                    solved on the processor (auto; always: also beside CPU runs)
 //! nr-run check FILE...               parse every file and report grid, train and box;
 //!                                    exits non-zero on any problem
 //! nr-run convert FILE...             write FILE.toml next to each run file a plugin converts
@@ -24,7 +27,7 @@
 //! output per run. Other run files are read by study plugins (`numerical_relativity::plugin::StudyPlugin`),
 //! compiled in: `nr-run` has each of the repository's plugins behind a cargo feature, and any program can call
 //! [`main_with`] with its own list.
-pub use numerical_relativity::plugin::StudyPlugin;
+pub use numerical_relativity::plugin::{Prepared, StudyPlugin};
 use std::path::{Path, PathBuf};
 
 /// The git commit this binary was built from (build.rs), for the outputs' provenance.
@@ -36,12 +39,32 @@ const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: nr-run run [--out DIR] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run plugins | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc] [--out DIR]");
+    eprintln!("usage: nr-run run [--out DIR] [--prepare-ahead auto|always|never] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run plugins | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc] [--out DIR]");
     ExitCode::from(2)
 }
 
 fn name_of(path: &Path) -> String {
     path.file_stem().and_then(|s| s.to_str()).unwrap_or("run").to_string()
+}
+
+/// When `nr-run run` prepares the next plugin file's initial data while the current file evolves
+/// (`--prepare-ahead`, roadmap 3w-a).
+#[derive(Clone, Copy)]
+enum Ahead {
+    /// While the current run evolves on the GPU (the plugin's `evolves_on_gpu`): the default.
+    Auto,
+    /// Always, also beside a run on the processor (for tests; results are the same, only the timing differs).
+    Always,
+    /// Never: one file after another, as before 0.6.
+    Never,
+}
+
+/// A plugin's `prepare` on its own thread, in a rayon pool as large as the caller's, so the parallel sums are split
+/// as in the run that would otherwise solve the data itself (the same results; with one thread, bit for bit).
+/// A pool that cannot be built means no preparation: the run then solves its data itself.
+fn prepare_ahead(p: &dyn StudyPlugin, name: &str, text: &str, out: &Path, threads: usize) -> Option<Result<Prepared, String>> {
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok()?;
+    pool.install(|| p.prepare(name, text, out))
 }
 
 /// The plugins `nr-run` itself is built with: one per enabled cargo feature.
@@ -77,6 +100,7 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
     }
     let mut out = PathBuf::from("results");
     let mut files = Vec::new();
+    let mut ahead = Ahead::Auto;
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
         if a == "--out" {
@@ -84,6 +108,13 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
                 Some(d) => out = PathBuf::from(d),
                 None => return usage(),
             }
+        } else if a == "--prepare-ahead" {
+            ahead = match it.next().map(String::as_str) {
+                Some("auto") => Ahead::Auto,
+                Some("always") => Ahead::Always,
+                Some("never") => Ahead::Never,
+                _ => return usage(),
+            };
         } else {
             files.push(PathBuf::from(a));
         }
@@ -183,21 +214,46 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
                     failed.push(name);
                 }
             }
-            for (f, text, p) in &specs {
-                let name = name_of(f);
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| p.run(&name, text, &out, &mut |l| println!("{l}"))));
-                match r {
-                    Ok(Ok(())) => {}
-                    Ok(Err(e)) => {
-                        println!("== {name} failed: {e}");
-                        failed.push(name);
+            // plugin run files; while one evolves on the GPU, the next one's initial data are prepared on the
+            // processor (roadmap 3w-a): one file ahead, so at most one extra state in memory
+            let threads = rayon::current_num_threads();
+            std::thread::scope(|scope| {
+                let mut pending: Option<(usize, std::thread::ScopedJoinHandle<'_, Option<Result<Prepared, String>>>)> = None;
+                for (i, (f, text, p)) in specs.iter().enumerate() {
+                    let name = name_of(f);
+                    let ready = match pending.take() {
+                        Some((k, h)) if k == i => Some(h.join()),
+                        _ => None,
+                    };
+                    let overlap = match ahead {
+                        Ahead::Auto => p.evolves_on_gpu(text),
+                        Ahead::Always => true,
+                        Ahead::Never => false,
+                    };
+                    if let (true, Some((f2, text2, p2))) = (overlap, specs.get(i + 1)) {
+                        let (name2, out) = (name_of(f2), &out);
+                        println!("== {name2}: preparing its initial data while {name} evolves");
+                        pending = Some((i + 1, scope.spawn(move || prepare_ahead(*p2, &name2, text2, out, threads))));
                     }
-                    Err(_) => {
-                        println!("== {name} failed (panic); continuing with the next file");
-                        failed.push(name);
+                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match ready {
+                        None | Some(Ok(None)) => p.run(&name, text, &out, &mut |l| println!("{l}")),
+                        Some(Ok(Some(Ok(d)))) => p.run_prepared(&name, text, &out, d, &mut |l| println!("{l}")),
+                        Some(Ok(Some(Err(e)))) => Err(format!("preparing its initial data: {e}")),
+                        Some(Err(_)) => Err("preparing its initial data: panic".to_string()),
+                    }));
+                    match r {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => {
+                            println!("== {name} failed: {e}");
+                            failed.push(name);
+                        }
+                        Err(_) => {
+                            println!("== {name} failed (panic); continuing with the next file");
+                            failed.push(name);
+                        }
                     }
                 }
-            }
+            });
             if failed.is_empty() {
                 ExitCode::SUCCESS
             } else {
