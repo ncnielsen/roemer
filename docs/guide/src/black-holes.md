@@ -1,7 +1,8 @@
 # Black holes and mesh refinement
 
-> **Not yet in a release.** These features are on the main branch; their status is on the
-> [Roadmap](https://numericalsolution.com/roadmap.html). The interfaces may still change.
+> Punctures, horizons and mesh refinement are released since 0.2; refinement on the GPU, boxes that follow
+> the black holes and the common horizon since 0.5. What comes next is on the
+> [Roadmap](https://numericalsolution.com/roadmap.html).
 
 ## Initial data: punctures
 

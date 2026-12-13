@@ -25,7 +25,7 @@ cargo install nr-farm
 ```toml
 [[worker]]
 name = "gpu-box"
-ssh = "gpu"                 # an SSH alias from ~/.ssh/config; omit for the coordinator itself
+ssh = "gpu-box"             # an SSH alias from ~/.ssh/config; omit for the coordinator itself
 kinds = ["cuda", "cpu"]     # what it can run: cpu, cuda, hip
 dir = "nr-farm"             # working folder, relative to the worker's home
 slots = 2                   # jobs at a time
