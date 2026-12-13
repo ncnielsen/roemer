@@ -98,3 +98,17 @@ near the centre, to be found, but far smaller than the 5% pressure cuts that mad
 **Next for the collapse:** velocity kicks of 10⁻³ to 10⁻² in the half-width-12 box (the threshold between
 collapse and migration), then spacing 0.125 (193³) for convergence, and the comparison with published
 collapse times and horizon masses.
+
+### Collapse threshold, half-width 12, spacing 0.25 (13 Dec; `collapse_tests/collapse_*_box12.h5`)
+
+| inward velocity a (v = a·r/R) | outcome | horizon appears | M_irr at the end | rest mass outside |
+|---|---|---|---|---|
+| 0.001 | migrates | — | — | — |
+| 0.003 | migrates (ρ_c up to 8.06·10⁻³ at t = 20, then down) | — | — | — |
+| 0.006 | collapses | t = 70 | 1.4557 (t = 76) | 1.8·10⁻³ |
+| 0.010 | collapses | t = 55 | 1.4565 (t = 62) | 4.1·10⁻⁴ |
+
+The threshold lies between 0.003 and 0.006 at this resolution; below it the truncation error's outward push
+wins and the star migrates. The final horizon mass is 0.6% above the star's gravitational mass 1.4476 (1.8% in
+the half-width-6 box), consistent with nearly the whole star falling in. Each run ends a few units after the
+horizon forms, when the state inside the black hole becomes NaN (lapse ≈ 0.23 there, inside the horizon).
