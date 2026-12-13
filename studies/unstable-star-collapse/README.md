@@ -32,7 +32,9 @@ The migration releases at most M_unstable − M_stable = 0.023 as kinetic and th
    *Run-file keys and the observer done 13 Dec (`pressure_factor`, `velocity`, horizon observer with the rest mass
    outside). A pressure cut of up to 5% still migrates; an inward velocity of 0.05·r/R collapses: horizon at
    t = 41, M_irr 1.4735 (star 1.4476), rest mass outside 10⁻⁴ by t = 53 ([results](results/README.md)). Open:
-   why the star leaves outward at t ≈ 20–25 almost regardless of the perturbation.*
+   why the star leaves outward at t ≈ 20–25 almost regardless of the perturbation.* *Resolved 13 Dec: the outer
+   boundary of the half-width-6 box; in a half-width-12 box an inward kick of 0.01 collapses (horizon t = 55).
+   A pressure cut at fixed metric migrates for this compact star (it also removes gravitating energy).*
 4. *Comparison and convergence* with the published results; guide section and website page.
 
 **Runs** in `runs/`, results in `results/`.
