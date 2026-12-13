@@ -77,3 +77,24 @@ initial data then satisfy the Hamiltonian constraint to
 4th-order convergence between the core and the surface, lower order at the surface (a kink in the density), and
 a core mismatch of about 5·10⁻⁴ that does not converge (0.07% of 16πE there): a small error in the initial data
 near the centre, to be found, but far smaller than the 5% pressure cuts that made no difference. Still open.
+
+### Resolved: the outer boundary, and what a pressure cut does (13 Dec)
+
+- **The small box pushed the star outward.** The constraint violation first appears next to the outer
+  boundary (r = 4.6–5.5 at t = 1, H_rms 2.5·10⁻³), then reaches the surface and the core. In a box of
+  half-width 12 the same inward kick of 0.01·r/R that reversed in the half-width-6 box **collapses**:
+  ρ_c rises steadily (8.64·10⁻³ at t = 20, 1.39·10⁻² at t = 50), the central lapse falls to 0.04, and an
+  apparent horizon appears at t = 55 (M_irr 1.26, then 1.36 at t = 56); the run ends at t = 62 inside the black
+  hole (`collapse_vm001_h025_box12`). The half-width-6 runs above are therefore dominated by their boundary.
+- **A pressure cut at fixed metric is not a collapse trigger for this star.** Pressure × 0.999 and × 0.99 in
+  the half-width-12 box still migrate, only later (ρ_c below 7·10⁻³ at t ≈ 40). The star is so compact that its
+  internal energy is about 80% of the rest mass at the centre (ε = Kρ/(Γ − 1) = 0.8): lowering p at fixed
+  metric also removes gravitating energy (and violates the Hamiltonian constraint by 16π δE), which here
+  outweighs the lost pressure support. A clean pressure perturbation would need the constraints re-solved; the
+  radial velocity is the clean trigger, as in the literature.
+- **Initial data fixed on the way:** the TOV isotropic radius is now integrated as ln(r̄/r), removing a kink of
+  0.3% in ψ⁴ at the central point; the core constraint now converges at 4th order (2.1·10⁻⁴ → 1.4·10⁻⁵).
+
+**Next for the collapse:** velocity kicks of 10⁻³ to 10⁻² in the half-width-12 box (the threshold between
+collapse and migration), then spacing 0.125 (193³) for convergence, and the comparison with published
+collapse times and horizon masses.
