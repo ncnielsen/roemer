@@ -27,9 +27,10 @@ The migration releases at most M_unstable − M_stable = 0.023 as kinetic and th
    oscillates (period ≈ 190), but the box of half-width 12 lost 27% of the rest mass; rerun at half-width 24
    done 13 Dec: 11% lost, oscillation period ≈ 130 ([results](results/README.md)). The resolution study needs
    fluids with mesh refinement (5f).*
-3. *Collapse:* the same star with its pressure lowered by a fraction of a percent: lapse collapse, the
-   apparent horizon's appearance and mass, the fraction of the rest mass outside it; needs a horizon observer
-   for star runs and a pressure perturbation in run files.
+3. *Collapse:* the same star given a small inward radial velocity (a kick `velocity` = a·r/R, a < 0; the
+   threshold lies between 0.003 and 0.006 at the resolution used so far; a pressure cut instead makes this star migrate, see below): lapse
+   collapse, the apparent horizon's appearance and mass, the fraction of the rest mass outside it; needs a
+   horizon observer for star runs and a perturbation in run files.
    *Run-file keys and the observer done 13 Dec (`pressure_factor`, `velocity`, horizon observer with the rest mass
    outside). A pressure cut of up to 5% still migrates; an inward velocity of 0.05·r/R collapses: horizon at
    t = 41, M_irr 1.4735 (star 1.4476), rest mass outside 10⁻⁴ by t = 53 ([results](results/README.md)). Open:
