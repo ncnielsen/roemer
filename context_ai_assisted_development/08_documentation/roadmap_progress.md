@@ -425,7 +425,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 
 - **0.5 Black holes on the GPU** — items 6d. Mesh refinement on the GPU, boxes that follow the black holes, every run file on the GPU, the common-horizon search, the run farm nr-farm.
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
-- **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 7k. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
+- **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 7k, 7l. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
 - **0.7 Precise initial data** — items 2l, 7d, 3w-b, 7c. Spectral-accuracy binary initial data with momenta and spins, a general elliptic solver (extended conformal thin sandwich) also on the GPU, absorbing constraint-preserving outer boundaries.
   Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
