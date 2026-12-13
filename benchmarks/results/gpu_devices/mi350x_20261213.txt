@@ -1,0 +1,25 @@
+# gpu/test_on_amd.sh on a rented AMD Instinct MI350X (CDNA4, gfx950; RunPod, Secure Cloud, $5.49/h), 13 Dec 2026,
+# repository main as of 13:22 (the plugin commit's parent); image rocm/dev-ubuntu-24.04:latest (Ubuntu 24.04.5),
+# host AMD EPYC 9755, kernel 6.12. The host did not support commands inside the pod, so the test ran as the
+# container's start command and this record is taken from the pod's log stream (build lines omitted; the lines of
+# GR1-GR4 and GP9a/GP12 fell in a stretch the log API did not return, but they are among the 20 passed).
+GP1 GPU vs CPU wave, n = 40, 40 RK4 steps: max |Δ| = 0.00e0 (scale 8.18)
+GP2 GPU wave, n = 256 (16 M points): 4.18 ms per RK4 step, 0.06 ns per point per RHS
+GF1 Cowling, n = 25, 6 TVD RK3 steps: u 0 of 78125 values differ (max |Δ| 0.0e0), q 0 differ (max 0.0e0)
+GF2 fluid + Z4c, n = 25, 4 steps: fluid u 0 differ, q 0; Z4c 0 of 343750 differ
+GF3 coupled and Cowling run files: GPU equals the processor, resumed GPU equal
+GP10 LSRK, 3 steps: 0 values differ; low-storage vs RK4 mode: image, Weyl and spheres equal
+GP8 rhs and RK4 (None / Some(4.0)): 0 values differ; Z4c image 881 of 433026 within 9.9e-16, Weyl 2516 within 1.2e-14 (tolerances; as on every card)
+GP11 linear out-of-core, slabs 4/5/7/27: state, image, Weyl 0 differ
+GR3 run file with boxes following the punctures: horizon, track, constraints equal to the processor
+GR2 puncture run file: constraints, horizon, track, adm equal to the processor, resumed GPU equal
+GP5 Einstein–Maxwell + band (radpower None / Some(4.0)), n = 25: 0 of 437500 values differ
+GP6 RK4, Einstein–Maxwell + NewRad, n = 25, 10 steps: 0 of 437500 values differ
+GP7 Weyl fields, n = 25: 0 of 187500 values differ; sphere R = 2, 128 nodes: 0 interpolated values differ
+GP9b |LSRK − RK4| at t = 1.2: 6.65e-4, 5.10e-5, 3.48e-6 (ratios 13.0, 14.7)
+GP9c Weyl in the work array: 0 of 187500 values differ; sphere samples equal: true
+GP10 out-of-core, slabs 5/7/25, 4 steps: 0 of 437500 values differ; Weyl 0 differ
+GP13a/b/c user matter (scalar field; with CCZ4): GPU equals CPU, in-core equals out-of-core
+GP3 Z4c rhs, n = 25, all 8 cases: 0 values differ
+GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 14.6 ms per rhs, 5.0 ns per point
+test result: ok. 20 passed; 0 failed; 1 ignored; finished in 307.65s

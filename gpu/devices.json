@@ -177,6 +177,17 @@
   {
    "category": "workstation",
    "vendor": "NVIDIA",
+   "devices": "RTX PRO 4500 Blackwell",
+   "arch": "Blackwell (sm_120)",
+   "backend": "CUDA",
+   "os": "Linux",
+   "status": "tested",
+   "note": "13 Dec 2026, rented (RunPod)",
+   "z4c_ns": 20.7
+  },
+  {
+   "category": "workstation",
+   "vendor": "NVIDIA",
    "devices": "RTX PRO 6000 Blackwell",
    "arch": "Blackwell (sm_120)",
    "backend": "CUDA",
@@ -350,6 +361,17 @@
   },
   {
    "category": "datacentre",
+   "vendor": "NVIDIA",
+   "devices": "B300",
+   "arch": "Blackwell Ultra (sm_103)",
+   "backend": "CUDA",
+   "os": "Linux",
+   "status": "tested",
+   "note": "13 Dec 2026, rented (RunPod); slow in double precision (Blackwell Ultra cuts FP64)",
+   "z4c_ns": 16.0
+  },
+  {
+   "category": "datacentre",
    "vendor": "AMD",
    "devices": "Instinct MI300X",
    "arch": "CDNA3 (gfx942)",
@@ -358,6 +380,17 @@
    "status": "tested",
    "note": "12 Dec 2026, rented (RunPod)",
    "z4c_ns": 6.3
+  },
+  {
+   "category": "datacentre",
+   "vendor": "AMD",
+   "devices": "Instinct MI350X",
+   "arch": "CDNA4 (gfx950)",
+   "backend": "HIP (ROCm)",
+   "os": "Linux",
+   "status": "tested",
+   "note": "13 Dec 2026, rented (RunPod)",
+   "z4c_ns": 5.0
   },
   {
    "category": "datacentre",
@@ -373,17 +406,17 @@
   {
    "category": "datacentre",
    "vendor": "NVIDIA",
-   "devices": "B300, GB200; data-centre cards under Windows Server",
+   "devices": "GB200, GB300; data-centre cards under Windows Server",
    "arch": "Blackwell",
    "backend": "CUDA",
    "os": "Linux, Windows",
    "status": "expected",
-   "note": "Same architecture as the tested B200; Windows Server reports welcome"
+   "note": "Same architectures as the tested B200 and B300; Windows Server reports welcome"
   },
   {
    "category": "datacentre",
    "vendor": "AMD",
-   "devices": "Instinct MI200, MI325, MI350",
+   "devices": "Instinct MI200, MI325, MI355X",
    "arch": "CDNA2, CDNA3, CDNA4",
    "backend": "HIP (ROCm)",
    "os": "Linux",

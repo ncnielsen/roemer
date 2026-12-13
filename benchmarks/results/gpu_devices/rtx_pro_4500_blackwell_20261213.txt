@@ -1,0 +1,9 @@
+# gpu/test_on_cuda.sh with NR_NVRTC_FROM_PYPI=1 (NVRTC 12.4.127) on a rented NVIDIA RTX PRO 4500 Blackwell (compute
+# capability 12.0, 32 GB; RunPod, Secure Cloud, $0.72/h), 13 Dec 2026, commit 558e1f5; image
+# runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04, driver 595.112.13. NVRTC 12.4 does not know sm_120: the
+# kernels are compiled for sm_90 and translated by the driver (as on the other Blackwell workstation cards).
+# 20 tests, every one bit for bit (GP8's two transcendental comparisons within their tolerance, as on every card),
+# including GR1 (refined, moving, resumed: 0 of 1609674 values differ) and GR4 (two chains followed and merged: 0 differ).
+GP2 GPU wave, n = 256 (16 M points): 29.99 ms per RK4 step, 0.45 ns per point per RHS
+GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 60.5 ms per rhs, 20.7 ns per point
+test result: ok. 20 passed; 0 failed; 1 ignored; finished in 1568.86s (cargo test exit status 0 after 1632 s)

@@ -45,3 +45,16 @@ Cost of the survey: about $10 (RunPod balance 18.45 → 8.89 including the last 
 13 December 2026: the RTX A6000 (community cloud had no capacity; secure cloud at $0.69/h, $0.27 in all), with the
 new test GR4 (two chains of refinement boxes, followed and merged): 20 tests, bit for bit. Still out of stock on
 RunPod that day: RTX PRO 5000 Blackwell, RTX 3090 Ti, RTX 4080, RTX 3080 Ti, RTX 4070 Ti; the B300 could not be created.
+
+13 December 2026, afternoon (commit 558e1f5, 20 tests incl. GR1-GR4; three pods in parallel, $3.88 in all):
+| Card | Arch | Result | GP2 ns | GP4 ns | Test time |
+|---|---|---|---|---|---|
+| B300 SXM6 | Blackwell Ultra (10.3), secure cloud $9.29/h | 20/20, bit for bit (NVRTC 12.4: sm_90, translated) | 0.27 | 16.0 | 860 s |
+| AMD Instinct MI350X | CDNA4 (gfx950), ROCm image rocm/dev-ubuntu-24.04, $5.49/h | 20/20, bit for bit | 0.06 | 5.0 | 348 s |
+| RTX PRO 4500 Blackwell | Blackwell (12.0), $0.72/h | 20/20, bit for bit (NVRTC 12.4: sm_90, translated) | 0.45 | 20.7 | 1632 s |
+
+The B300 is 4.7 times slower than the B200 in GP4: Blackwell Ultra has far less double-precision throughput, which
+the Z4c kernel needs. The MI350X host did not support commands inside the pod; the test ran as the container's start
+command and its record was taken from the log stream. Still out of stock on RunPod: RTX PRO 5000 Blackwell, RTX 3090
+Ti, RTX 4080, RTX 3080 Ti, RTX 4070 Ti. Vera Rubin: not offered by the hour anywhere (reserved contracts only).
+
