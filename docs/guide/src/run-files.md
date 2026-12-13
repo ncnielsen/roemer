@@ -120,6 +120,7 @@ r0 = 0.55                # start radius / 1.3
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c |
+| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single") | 3D data for ParaView and VisIt: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files and how to open them: [Output reference](outputs.md#3d-output-for-paraview-and-visit-format-2-the-fields-observer); `nr-run check` reports the disk space |
 
 **A neutron star** (`kind = "tov"`, one level): a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
 fluid; see [Neutron stars](fluids.md).
@@ -173,6 +174,8 @@ horizon search cannot fit its level, or a puncture on a grid point.
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
 - one group per observer, with one dataset per column.
+
+A `fields` observer also writes 3D files beside it (an XDMF file and one HDF5 file per output time).
 
 It is rewritten every five minutes and at the end.
 

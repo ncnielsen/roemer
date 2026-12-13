@@ -7,6 +7,16 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- 3D output for ParaView and VisIt (roadmap 7h): the observer `kind = "fields"` in format-2 run files writes chosen
+  fields (`fields`, default alpha, chi, K, H, and rho for stars; also psi, Khat, Theta, beta, Gamma, the conformal
+  metric and curvature components, the momentum constraint M, |Ψ₄|, press, vel) of chosen `levels`, thinned by
+  `stride`, in double or single `precision`, as XDMF + HDF5: one `<name>_<series>.xmf` (a temporal collection)
+  and one HDF5 file per output time, each refinement box a uniform block (3DCoRectMesh, ORIGIN_DXDYDZ), so nested,
+  moving and merging boxes appear exactly. Written with the pure-Rust HDF5 crate (no new dependency), atomically;
+  resumable (a stop and resume writes the same files byte for byte, tested); `nr-run check` reports the disk
+  space per output and in total. Works for black-hole and star runs, on the processor and on the GPU (the state
+  is copied back at observer steps, as for every observer). Tests read the XDMF as XML and the data back with
+  the crate and compare them with the grid; the files were also opened with h5py.
 - Horizon spin with an approximate Killing vector and horizon multipoles (`horizon::horizon_akv`): the AKV
   minimises the Killing norm over divergence-free fields φ = ε·Dζ (Cook & Whiting 2007), the surface's 2D
   curvature by the Gauss equation from the interpolated 3-metric, 3-Ricci and the analytic surface; the mass and
