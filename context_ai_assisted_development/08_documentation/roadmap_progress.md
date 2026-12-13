@@ -433,6 +433,12 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *13 Dec, ~22:30: the user pre-approved the first PyPI upload, `numerical-relativity` 0.8.0a1 (source package and a Linux
       x86_64 wheel), on condition that the Python tests pass and the description says it is an early alpha. Afterwards
       the user replaces the account-wide token in ~/.pypirc with a project-scoped one.*
+      *Done (layer 1), 13 Dec, on a branch: crate `python/` (workspace member, publish = false, cdylib `_core`, PyO3
+      0.30.1 + numpy 0.30, abi3 ≥ 3.9; pyproject.toml for maturin, pure-Python layer `numerical_relativity`):
+      `nr.check`, `nr.run` (GIL released, progress via logging or a callback, GPU file falls back to the processor
+      without a GPU), `nr.load` (NumPy), `nr.waves` (via the new shared `waveforms::analyse`; `nr-run waves` output
+      byte-identical before/after), `nr.version`, `nr.plugins`. Workspace tests pass (222). Tests: 2 Rust, 7 pytest (a TOV run, binary_r1m
+      waves equal to `nr-run waves`, CSV values bit for bit). Guide chapter "Python". Not published on PyPI.*
 - [ ] 7j. Hyperboloidal evolution (from the literature watch, adopted by the user 12 Dec; arXiv 2612.09955, 2612.12985):
       slices that reach future null infinity, so waveforms need neither extrapolation nor a characteristic code; with
       moving excision on hyperboloidal slices for long field evolutions around black holes. An alternative route to
@@ -657,6 +663,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
+- 13 Dec 2026, 22:54: 7i layer 1 done on a branch: Python module numerical_relativity (PyO3 + maturin; check, run, load, waves, version, plugins), tests and guide chapter; not published.
 - 13 Dec 2026, 21:24: 7i scope decided by the user: Python layer 1 for 0.8, PyPI name numerical-relativity.
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
 - 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.

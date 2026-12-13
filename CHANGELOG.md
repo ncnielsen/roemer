@@ -6,12 +6,6 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-Nothing yet.
-
-## [0.6.0] — 2026-12-13
-
-Orbiting black-hole binaries: one chain of refinement boxes per black hole, followed and merged on the GPU; every Ψ₄ mode with extrapolation to infinity and the strain; horizon spin with an approximate Killing vector and horizon multipoles. The R1 binary of Brügmann et al. 2008 runs through merger and ringdown at three resolutions and leaves a black hole of mass 0.9515 and spin 0.6875 (catalogue: 0.9516 and 0.6864). Fixed: Bowen–York initial data on refinement boxes depended on the box sizes. Also study plugins (the spacetime-pumping study is now an optional plugin of `nr-run`), the next run's initial data prepared while the GPU evolves, a time-per-phase report, and a policy for run-file formats.
-
 ### Added
 - Spectral-accuracy Bowen–York puncture data (`two_punctures::TwoPunctures`, roadmap 2l): the puncture
   equation for one or two punctures with any momenta and spins, solved once on all of space to round-off by the
@@ -23,6 +17,38 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
   (4–64); the default stays `"finite-difference"`, so existing runs, results and checkpoints are unchanged.
   `InitialDataSpec::Punctures` gains a second field, the `PunctureSolver` (breaking for code that matches it;
   its `Debug` form, the checkpoint identity, is unchanged for the default solver).
+- A Python interface (roadmap 7i, layer 1): the module `numerical_relativity` (PyPI name `numerical-relativity`,
+  not yet published; PyO3 + maturin, crate `python/`, one abi3 wheel for Python ≥ 3.9). `nr.check` and `nr.run`
+  for format-2 run files (GPU when the file asks for it and one is present; the run releases the GIL, progress
+  through `logging` or a callback, Ctrl-C stops at the next progress line), `nr.load` (series as NumPy arrays,
+  attributes), `nr.waves` (the analysis of `nr-run waves`, the same numbers: energy and J_z per radius and
+  extrapolated, modes and strain at infinity as complex arrays), `nr.version`, `nr.plugins`. Guide chapter
+  "Python". In Rust: `waveforms::analyse` (what `nr-run waves` computes, now shared; its output is unchanged),
+  `RunOutput::attrs` and `all_series`, `nr_run::run_format_2` and `nr_run::GIT_COMMIT`.
+- Multigrid for the Poisson solver (`multigrid`, `poisson::PoissonMethod`): conjugate gradients preconditioned
+  with one V-cycle of the 2nd-order Laplacian (red–black Gauss–Seidel, trilinear transfers, any grid size). It
+  stops at the same relative residual as plain CG: 13–15 iterations instead of 160–510 for n = 33–129, 4–5 times
+  faster at n = 129 on the laptop (the gain grows with n).
+
+### Changed
+- API: `poisson::solve_dirichlet`, `poisson::solve_free_space`, `initial_data::solve_time_symmetric` and
+  `initial_data::solve_with_momentum` take a `PoissonMethod` as their last argument.
+- Bowen–York puncture data (format-2 run files) are solved with multigrid-preconditioned CG instead of plain CG.
+  The solution changes only at the solver tolerance (about 1e-13 relative); format-2 results change at that level.
+  The spacetime-pumping study (format 1) keeps plain CG, byte for byte.
+- Moving boxes on the GPU (roadmap 3v-e): when a refinement box shifts to follow its puncture,
+  `GpuRefinedTree::follow` moves its data on the device (new kernel `rf_shift`: kept points copied, the new layers
+  interpolated from the parent exactly as `RefinedTree::shift_box`), and the processor tree gets only the new box
+  layout (`RefinedTree::plan_follow`, `RefinedTree::move_layout`). Before, every move downloaded and uploaded
+  the whole state (28% of a binary run's time); now only the rare follows in which boxes merge do. Results are
+  unchanged, bit for bit (GPU tests GR5, GR6). `RefinedStepper` gains `follow` (by default through the
+  processor) and the runner uses it.
+
+## [0.6.0] — 2026-12-13
+
+Orbiting black-hole binaries: one chain of refinement boxes per black hole, followed and merged on the GPU; every Ψ₄ mode with extrapolation to infinity and the strain; horizon spin with an approximate Killing vector and horizon multipoles. The R1 binary of Brügmann et al. 2008 runs through merger and ringdown at three resolutions and leaves a black hole of mass 0.9515 and spin 0.6875 (catalogue: 0.9516 and 0.6864). Fixed: Bowen–York initial data on refinement boxes depended on the box sizes. Also study plugins (the spacetime-pumping study is now an optional plugin of `nr-run`), the next run's initial data prepared while the GPU evolves, a time-per-phase report, and a policy for run-file formats.
+
+### Added
 - `nr-run run` with several files prepares the next file's initial data on the processor while the GPU evolves
   the current one (one file ahead; roadmap 3w-a): for the pumping study the 30–60-minute CTT solve no longer
   leaves the GPU idle. Results are unchanged (a test requires the same bytes as one file after another);
@@ -59,10 +85,6 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
   frequencies, mismatch after aligning time and phase).
 - Horizon spin: `horizon::horizon_spin` (quasi-local angular momentum, Christodoulou mass, dimensionless spin);
   the `horizon` observer adds the columns J_x, J_y, J_z, M_H and chi.
-- Multigrid for the Poisson solver (`multigrid`, `poisson::PoissonMethod`): conjugate gradients preconditioned
-  with one V-cycle of the 2nd-order Laplacian (red–black Gauss–Seidel, trilinear transfers, any grid size). It
-  stops at the same relative residual as plain CG: 13–15 iterations instead of 160–510 for n = 33–129, 4–5 times
-  faster at n = 129 on the laptop (the gain grows with n).
 
 ### Fixed
 - Bowen–York data on refined grids (black holes with momenta or spins): every refinement box solved the puncture
@@ -77,22 +99,10 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
   interval are unchanged.
 
 ### Changed
-- Bowen–York puncture data (format-2 run files) are solved with multigrid-preconditioned CG instead of plain CG.
-  The solution changes only at the solver tolerance (about 1e-13 relative); format-2 results change at that level.
-  The spacetime-pumping study (format 1) keeps plain CG, byte for byte.
-- API: `poisson::solve_dirichlet`, `poisson::solve_free_space`, `initial_data::solve_time_symmetric` and
-  `initial_data::solve_with_momentum` take a `PoissonMethod` as their last argument.
 - `nr-run` reads the spacetime-pumping study's run files (format 1) only with the cargo feature `pump`
   (`cargo install nr-run --features pump`), so the general tool installs without the study's crate. Format-2
   run files are unaffected; a format-1 file without the feature is refused with this hint. The guide's first
   run is now a neutron star in a format-2 run file.
-- Moving boxes on the GPU (roadmap 3v-e): when a refinement box shifts to follow its puncture,
-  `GpuRefinedTree::follow` moves its data on the device (new kernel `rf_shift`: kept points copied, the new layers
-  interpolated from the parent exactly as `RefinedTree::shift_box`), and the processor tree gets only the new box
-  layout (`RefinedTree::plan_follow`, `RefinedTree::move_layout`). Before, every move downloaded and uploaded
-  the whole state (28% of a binary run's time); now only the rare follows in which boxes merge do. Results are
-  unchanged, bit for bit (GPU tests GR5, GR6). `RefinedStepper` gains `follow` (by default through the
-  processor) and the runner uses it.
 
 ## [0.5.0] — 2026-12-13
 
