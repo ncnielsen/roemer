@@ -1,6 +1,6 @@
 [package]
 name = "numerical-relativity"
-description = "Numerical relativity: Z4c and Maxwell evolution on 3D grids, linear gravity, constraint-solving initial data, gravitational-wave and angular-momentum measurements"
+description = "Numerical relativity: black holes, neutron stars and gravitational waves; Z4c/CCZ4 with matter and Maxwell, mesh refinement, apparent horizons, relativistic fluids, TOML run files"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

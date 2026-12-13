@@ -1,6 +1,6 @@
 [package]
 name = "numerical-relativity-gpu"
-description = "CUDA backend for the numerical-relativity solver: in-core, low-storage and out-of-core evolution, bit for bit equal to the CPU code"
+description = "GPU backend (CUDA and HIP) for the numerical-relativity solver: Z4c, mesh refinement and fluids on NVIDIA and AMD cards, also out-of-core, bit for bit equal to the CPU code"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

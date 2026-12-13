@@ -1,7 +1,8 @@
 # numerical-relativity
 
-Open-source numerical relativity in Rust with GPU support. This repository holds the package's
-crates, its benchmarks, and the studies done with it.
+Open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
+gravitational waves, on the processor or on NVIDIA and AMD graphics cards, every GPU result verified to the
+last bit. This repository holds the package's crates, its benchmarks, and the studies done with it.
 
 Everything about the package is documented once, on the website, and this file links to it:
 
