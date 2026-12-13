@@ -497,6 +497,9 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       Validated against an independent solver on Brill–Lindquist data (separations 0.5/0.7/0.76). Head-on on the GPU
       (`benchmarks/runs/black_holes/head_on_gpu.toml`, 2463 s): common horizon from t = 6.0 (M_irr 0.9557) at every
       output to t = 20, no failed searches, no spurious surfaces; M_irr 0.9987 from t ≈ 12.*
+- [x] 6e. **Released 13 Dec 2026, 22:00: 0.6.0 on crates.io (six crates), tag v0.6.0; 220 tests on the laptop, the GPU suite
+      20/20 on an H100.** "Orbiting binaries": 2g, 2i, 2j, 2k, 3w-a, 3v-a, 6x-f, 6x-g, 7k, 7l and the Bowen–York box fix;
+      publishing pre-approved by the user. Study 3 on the website.
 - [x] ~~6x-d~~ REJECTED by the user 12 Dec 2026 (less than nice to have). Was: 6x-d. The pumping study as a format-2 kind: deferred. The study's runner has fixed measurements,
       linear partner and CSV output; format 1 keeps working for it. Revisit when the study moves to the
       release code.
