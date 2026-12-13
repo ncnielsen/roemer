@@ -1,5 +1,5 @@
 {
- "_about": "Single source for the table of supported GPUs (rendered on the website's Package page, one table per category). status: tested = all GPU tests pass on this device, every result equal to the processor's bit for bit; expected = same backend and architecture as tested cards, not run; no = not supported, with the reason. z4c_ns: GP4, the Z4c right-hand side at n = 149, ns per grid point (lower is faster). Update 'tested' rows only from an actual run of the GPU tests.",
+ "_about": "Single source for the table of supported GPUs (rendered on the website's Supported GPUs page, one table per category). status: tested = all GPU tests pass on this device, every result equal to the processor's bit for bit; expected = same backend and architecture as tested cards, not run; no = not supported, with the reason. z4c_ns: GP4, the Z4c right-hand side at n = 149, ns per grid point (lower is faster). Update 'tested' rows only from an actual run of the GPU tests.",
  "devices": [
   {
    "category": "consumer",
