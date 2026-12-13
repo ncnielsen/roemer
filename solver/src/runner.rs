@@ -19,7 +19,7 @@
 use crate::horizon::{find_horizon, HorizonSettings};
 use crate::output::RunOutput;
 use crate::punctures::{brill_lindquist, psi, BowenYork, BowenYorkData, InitialLapse, Puncture};
-use crate::refinement_tree::RefinedTree;
+use crate::refinement_tree::{FollowTarget, RefinedTree};
 use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
@@ -272,6 +272,16 @@ pub trait RefinedStepper {
     fn download_shift(&mut self, r: &mut RefinedTree) -> Result<(), String>;
     /// Replace the state by `r`'s (after moving or merging boxes on the processor).
     fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String>;
+    /// Move the boxes of levels `from`.. toward `target` as `r.follow_to(from, target)` would, keeping `r`'s
+    /// layout (centres, parents, time history) in step; `r`'s fields may be left stale (the runner downloads
+    /// before it reads them). Returns whether anything moved. This default goes through the processor:
+    /// download everything, follow there, upload everything.
+    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
+        self.download_into(r)?;
+        let changed = r.follow_to(from, target)?;
+        self.upload_from(r)?;
+        Ok(changed)
+    }
 }
 
 /// Makes a [`RefinedStepper`] from the processor hierarchy (the state to start from).
@@ -793,38 +803,35 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 *p = r.track(*p, dt);
             }
             // moving boxes: the refined levels follow their target, or with chains each box its punctures
-            // (whole parent cells at a time, merged when they meet); on the GPU through the processor objects
+            // (whole parent cells at a time, merged when they meet); on the GPU the stepper moves its data
+            // (`RefinedStepper::follow`) and `r` keeps only the layout current: its fields are downloaded
+            // before the next use (`fresh` above), the shift for tracking after every step
             let t_now = (s + 1) as f64 * dt;
-            if let Some(from) = rf.grid.chains_from {
-                if r.needs_follow(from, &tracked) {
-                    if let Some(g) = gpu.as_mut() {
-                        g.download_into(&mut r)?;
-                    }
-                    let before: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
-                    r.follow(from, &tracked).map_err(|e| format!("t = {t_now}: {e}"))?;
-                    let after: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
-                    if after != before {
-                        log(&format!("{name}: t = {t_now:.3}: boxes merged, now {after:?} per level"));
-                    }
-                    if let Some(g) = gpu.as_mut() {
-                        g.upload_from(&r)?;
-                    }
-                }
+            let follow = if let Some(from) = rf.grid.chains_from {
+                Some((from, FollowTarget::Punctures(&tracked)))
             } else if let Some(f) = rf.grid.follow {
-                let target = match f {
+                let point = match f {
                     crate::runfile::Follow::Puncture(k) => tracked[k - 1],
                     crate::runfile::Follow::Mean => {
                         let k = tracked.len() as f64;
                         std::array::from_fn(|a| tracked.iter().map(|p| p[a]).sum::<f64>() / k)
                     }
                 };
-                if r.needs_follow_target(rf.grid.follow_from, target) {
-                    if let Some(g) = gpu.as_mut() {
-                        g.download_into(&mut r)?;
+                Some((rf.grid.follow_from, FollowTarget::Point(point)))
+            } else {
+                None
+            };
+            if let Some((from, target)) = follow {
+                if r.needs_follow_to(from, target) {
+                    let before: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
+                    match gpu.as_mut() {
+                        Some(g) => g.follow(&mut r, from, target),
+                        None => r.follow_to(from, target),
                     }
-                    r.follow_target(rf.grid.follow_from, target).map_err(|e| format!("t = {t_now}: {e}"))?;
-                    if let Some(g) = gpu.as_mut() {
-                        g.upload_from(&r)?;
+                    .map_err(|e| format!("t = {t_now}: {e}"))?;
+                    let after: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
+                    if after != before {
+                        log(&format!("{name}: t = {t_now:.3}: boxes merged, now {after:?} per level"));
                     }
                 }
             }

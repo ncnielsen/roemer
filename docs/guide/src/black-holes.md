@@ -77,7 +77,9 @@ For several black holes, `numerical_relativity::refinement_tree::RefinedTree` ho
 `RefinedTree::puncture_layout` builds single boxes down to a chosen level and one chain of boxes per puncture
 below it; `follow` moves each box toward the punctures it contains and merges boxes that would overlap. Stepping
 is the same Berger–Oliger scheme (a tree with one box per level steps to the same bits as `Refined`), and the
-GPU version `numerical_relativity_gpu::GpuRefinedTree` equals it bit for bit, merges included. A pulse through
+GPU version `numerical_relativity_gpu::GpuRefinedTree` equals it bit for bit, merges included. On the GPU a box
+that shifts is moved in GPU memory, with only the new layer filled from its parent; only the rare moves in which
+boxes merge copy the state to the processor and back. A pulse through
 two fine boxes converges to a uniform fine grid at third order.
 
 ## Apparent horizons
