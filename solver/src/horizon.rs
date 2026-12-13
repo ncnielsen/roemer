@@ -293,6 +293,558 @@ pub fn horizon_spin(g: &Z4cGrid, h: &Horizon, n_theta: usize) -> Option<HorizonS
     Some(HorizonSpin { angular_momentum: j, mass, chi: jj / (mass * mass) })
 }
 
+// ---------------------------------------------------------------------------
+// Approximate Killing vector, spin and multipoles (roadmap 2k)
+// ---------------------------------------------------------------------------
+
+/// Real Y_lm (as [`real_ylm`]) for all l ≤ `l_max` in (l, m) order, each with its derivatives
+/// [Y, ∂_θY, ∂_φY, ∂_θ²Y, ∂_θ∂_φY, ∂_φ²Y], analytic: ∂_θ from (1−x²) dP_l^m/dx = (l+m) P_{l−1}^m − l x P_l^m,
+/// ∂_θ² from the Legendre equation, ∂_φ from the cos/sin factors. Valid off the poles (sin θ ≠ 0).
+fn real_ylm_derivs(l_max: usize, theta: f64, phi: f64) -> Vec<[f64; 6]> {
+    let (x, s) = (theta.cos(), theta.sin());
+    let pbar = |l: usize, m: usize| ylm(l, m as i64, theta, 0.0)[0];
+    let mut out = Vec::with_capacity((l_max + 1) * (l_max + 1));
+    for l in 0..=l_max {
+        for m in -(l as i64)..=(l as i64) {
+            let am = m.unsigned_abs() as usize;
+            let p = pbar(l, am);
+            let dp = if l == 0 {
+                0.0
+            } else {
+                let pm1 = if l > am { pbar(l - 1, am) } else { 0.0 };
+                let c = ((2 * l + 1) as f64 * (l - am) as f64 * (l + am) as f64 / (2 * l - 1) as f64).sqrt();
+                -(c * pm1 - l as f64 * x * p) / s
+            };
+            let d2p = -x / s * dp - ((l * (l + 1)) as f64 - (am * am) as f64 / (s * s)) * p;
+            let mf = am as f64;
+            let (sn, cs) = (mf * phi).sin_cos();
+            let r2 = std::f64::consts::SQRT_2;
+            let (f, fp, fpp) = match m.cmp(&0) {
+                std::cmp::Ordering::Equal => (1.0, 0.0, 0.0),
+                std::cmp::Ordering::Greater => (r2 * cs, -r2 * mf * sn, -mf * mf * r2 * cs),
+                std::cmp::Ordering::Less => (r2 * sn, r2 * mf * cs, -mf * mf * r2 * sn),
+            };
+            out.push([p * f, dp * f, p * fp, d2p * f, dp * fp, p * fpp]);
+        }
+    }
+    out
+}
+
+/// The 3-Ricci tensor R_ij of γ from γ, ∂γ, ∂∂γ (indexed as [`Z4cGrid::adm_second_derivatives`]):
+/// R_ij = ∂_kΓ^k_ij − ∂_jΓ^k_ki + Γ^k_kl Γ^l_ij − Γ^k_jl Γ^l_ki.
+fn ricci3(gm: &[f64; 6], dg: &[[f64; 6]; 3], ddg: &[[[f64; 6]; 3]; 3]) -> [f64; 6] {
+    let gi = crate::z4c::inverse(gm);
+    let gu = |i: usize, j: usize| gi[SYM[i][j]];
+    // Γ_lij (first index lowered) and its derivatives ∂_mΓ_lij
+    let gl = |l: usize, i: usize, j: usize| 0.5 * (dg[j][SYM[l][i]] + dg[i][SYM[l][j]] - dg[l][SYM[i][j]]);
+    let dgl = |m: usize, l: usize, i: usize, j: usize| 0.5 * (ddg[m][j][SYM[l][i]] + ddg[m][i][SYM[l][j]] - ddg[m][l][SYM[i][j]]);
+    let mut gam = [[[0.0; 3]; 3]; 3]; // Γ^k_ij
+    for k in 0..3 {
+        for i in 0..3 {
+            for j in 0..3 {
+                gam[k][i][j] = (0..3).map(|l| gu(k, l) * gl(l, i, j)).sum();
+            }
+        }
+    }
+    // ∂_m Γ^k_ij = γ^kl ∂_mΓ_lij − γ^ka ∂_mγ_ab Γ^b_ij
+    let dgam = |m: usize, k: usize, i: usize, j: usize| -> f64 {
+        let mut v = 0.0;
+        for l in 0..3 {
+            v += gu(k, l) * dgl(m, l, i, j);
+            for b in 0..3 {
+                v -= gu(k, l) * dg[m][SYM[l][b]] * gam[b][i][j];
+            }
+        }
+        v
+    };
+    let mut ric = [0.0; 6];
+    for i in 0..3 {
+        for j in i..3 {
+            let mut v = 0.0;
+            for k in 0..3 {
+                v += dgam(k, k, i, j) - dgam(j, k, k, i);
+                for l in 0..3 {
+                    v += gam[k][k][l] * gam[l][i][j] - gam[k][j][l] * gam[l][k][i];
+                }
+            }
+            ric[SYM[i][j]] = v;
+        }
+    }
+    ric
+}
+
+/// γ_ij, K_ij, ∂_kγ_ij and the 3-Ricci tensor R_ij interpolated to `p` (4th-order Lagrange interpolation of
+/// grid values, the derivatives by 4th-order differences at the grid points).
+fn fields_with_ricci_at(g: &Z4cGrid, p: [f64; 3]) -> Option<([f64; 6], [f64; 6], [[f64; 6]; 3], [f64; 6])> {
+    let (n, h) = (g.n(), g.h());
+    let (bx, wx) = axis_stencil(p[0], n, h)?;
+    let (by, wy) = axis_stencil(p[1], n, h)?;
+    let (bz, wz) = axis_stencil(p[2], n, h)?;
+    if bx < 2 || by < 2 || bz < 2 || bx + 6 > n || by + 6 > n || bz + 6 > n {
+        return None;
+    }
+    let (mut gm, mut km, mut dgm, mut ric) = ([0.0; 6], [0.0; 6], [[0.0; 6]; 3], [0.0; 6]);
+    for a in 0..4 {
+        for b in 0..4 {
+            for c in 0..4 {
+                let w = wx[a] * wy[b] * wz[c];
+                let (gg, kk, dd) = g.adm_with_derivatives(bx + a, by + b, bz + c);
+                let rr = ricci3(&gg, &dd, &g.adm_second_derivatives(bx + a, by + b, bz + c));
+                for q in 0..6 {
+                    gm[q] += w * gg[q];
+                    km[q] += w * kk[q];
+                    ric[q] += w * rr[q];
+                    for k in 0..3 {
+                        dgm[k][q] += w * dd[k][q];
+                    }
+                }
+            }
+        }
+    }
+    Some((gm, km, dgm, ric))
+}
+
+/// The intrinsic and extrinsic geometry of a horizon surface at one quadrature node.
+struct SurfaceNode {
+    /// Area weight dA (√q dθ dφ times the quadrature weight).
+    da: f64,
+    sqrt_q: f64,
+    /// Inverse 2-metric q^AB, A, B ∈ (θ, φ): [q^θθ, q^θφ, q^φφ].
+    q_inv: [f64; 3],
+    /// Christoffel symbols of q: Γ^C_AB as [C][θθ, θφ, φφ].
+    gamma: [[f64; 3]; 2],
+    /// Scalar curvature of q (twice the Gauss curvature).
+    ricci_scalar: f64,
+    /// Tangent vectors e_θ, e_φ (coordinate components).
+    e: [[f64; 3]; 2],
+    /// Outward unit normal s^i.
+    s_up: [f64; 3],
+    /// The 3-metric γ_ij and the extrinsic curvature K_ij of the slice, and K's trace.
+    gm: [f64; 6],
+    k: [f64; 6],
+    k_trace: f64,
+    /// Position relative to the horizon's centre.
+    rel: [f64; 3],
+    theta: f64,
+    phi: f64,
+}
+
+/// The surface geometry at the Gauss–Legendre × uniform nodes. The 2-metric q_AB = γ_ij e_A^i e_B^j and its
+/// Christoffel symbols Γ_C,AB = γ_ij e_C^i (∂_A e_B^j + ³Γ^j_kl e_A^k e_B^l) use the analytic embedding (e_A,
+/// ∂_A e_B from the Y_lm shape) and the interpolated γ, ∂γ; the scalar curvature comes from the Gauss
+/// equation R = ³R − 2 ³R_ij s^i s^j + k² − k_AB k^AB with k_AB = s_j (∂_A e_B^j + ³Γ^j_kl e_A^k e_B^l): no
+/// differences of interpolated data are taken.
+fn surface_nodes(g: &Z4cGrid, h: &Horizon, n_theta: usize) -> Option<Vec<SurfaceNode>> {
+    let (centre, coef, l_max) = (h.centre, &h.coefficients, h.l_max);
+    let (mu, w) = gauss_legendre(n_theta);
+    let n_phi = 2 * n_theta;
+    let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
+    let mut nodes = Vec::with_capacity(n_theta * n_phi);
+    for (kk, &ct) in mu.iter().enumerate() {
+        let th = ct.acos();
+        let (st, ctt) = (th.sin(), th.cos());
+        for jj in 0..n_phi {
+            let ph = jj as f64 * dphi;
+            let (sp, cp) = ph.sin_cos();
+            let y = real_ylm_derivs(l_max, th, ph);
+            let mut rd = [0.0; 6];
+            for (c, yy) in coef.iter().zip(&y) {
+                for q in 0..6 {
+                    rd[q] += c * yy[q];
+                }
+            }
+            let [r, r_t, r_p, r_tt, r_tp, r_pp] = rd;
+            let n = [st * cp, st * sp, ctt];
+            let n_t = [ctt * cp, ctt * sp, -st];
+            let n_p = [-st * sp, st * cp, 0.0];
+            let n_tp = [-ctt * sp, ctt * cp, 0.0];
+            let n_pp = [-st * cp, -st * sp, 0.0];
+            let e_t: [f64; 3] = std::array::from_fn(|i| r_t * n[i] + r * n_t[i]);
+            let e_p: [f64; 3] = std::array::from_fn(|i| r_p * n[i] + r * n_p[i]);
+            // ∂_A e_B: [θθ, θφ, φφ]
+            let de: [[f64; 3]; 3] = [
+                std::array::from_fn(|i| r_tt * n[i] + 2.0 * r_t * n_t[i] - r * n[i]),
+                std::array::from_fn(|i| r_tp * n[i] + r_t * n_p[i] + r_p * n_t[i] + r * n_tp[i]),
+                std::array::from_fn(|i| r_pp * n[i] + 2.0 * r_p * n_p[i] + r * n_pp[i]),
+            ];
+            let rel: [f64; 3] = std::array::from_fn(|i| r * n[i]);
+            let x: [f64; 3] = std::array::from_fn(|i| centre[i] + rel[i]);
+            let (gm, km, dgm, ric) = fields_with_ricci_at(g, x)?;
+            let gi = crate::z4c::inverse(&gm);
+            let gu = |i: usize, j: usize| gi[SYM[i][j]];
+            let dot = |u: &[f64; 3], v: &[f64; 3]| (0..3).map(|a| (0..3).map(|b| gm[SYM[a][b]] * u[a] * v[b]).sum::<f64>()).sum::<f64>();
+            let e = [e_t, e_p];
+            let q = [dot(&e_t, &e_t), dot(&e_t, &e_p), dot(&e_p, &e_p)];
+            let det = q[0] * q[2] - q[1] * q[1];
+            let sqrt_q = det.sqrt();
+            let q_inv = [q[2] / det, -q[1] / det, q[0] / det];
+            // ³Γ^j_kl
+            let mut g3 = [[[0.0; 3]; 3]; 3];
+            for j in 0..3 {
+                for k in 0..3 {
+                    for l in 0..3 {
+                        g3[j][k][l] = (0..3).map(|m| gu(j, m) * 0.5 * (dgm[k][SYM[m][l]] + dgm[l][SYM[m][k]] - dgm[m][SYM[k][l]])).sum();
+                    }
+                }
+            }
+            let ab = [(0, 0), (0, 1), (1, 1)];
+            let v: [[f64; 3]; 3] = std::array::from_fn(|p| {
+                let (a, b) = ab[p];
+                std::array::from_fn(|j| de[p][j] + (0..3).map(|k| (0..3).map(|l| g3[j][k][l] * e[a][k] * e[b][l]).sum::<f64>()).sum::<f64>())
+            });
+            // normal covector ∝ e_θ × e_φ (outward for a star-shaped surface)
+            let sl = [e_t[1] * e_p[2] - e_t[2] * e_p[1], e_t[2] * e_p[0] - e_t[0] * e_p[2], e_t[0] * e_p[1] - e_t[1] * e_p[0]];
+            let su: [f64; 3] = std::array::from_fn(|a| (0..3).map(|b| gu(a, b) * sl[b]).sum::<f64>());
+            let norm = (0..3).map(|a| su[a] * sl[a]).sum::<f64>().sqrt();
+            let s_up = su.map(|v| v / norm);
+            let s_dn = sl.map(|v| v / norm);
+            let gl: [[f64; 3]; 2] = std::array::from_fn(|c| std::array::from_fn(|p| dot(&e[c], &v[p])));
+            let gamma: [[f64; 3]; 2] = [
+                std::array::from_fn(|p| q_inv[0] * gl[0][p] + q_inv[1] * gl[1][p]),
+                std::array::from_fn(|p| q_inv[1] * gl[0][p] + q_inv[2] * gl[1][p]),
+            ];
+            let kab: [f64; 3] = std::array::from_fn(|p| (0..3).map(|j| s_dn[j] * v[p][j]).sum::<f64>());
+            let k2 = q_inv[0] * kab[0] + 2.0 * q_inv[1] * kab[1] + q_inv[2] * kab[2];
+            // k_AB k^AB with k^A_B = q^AC k_CB
+            let m00 = q_inv[0] * kab[0] + q_inv[1] * kab[1];
+            let m01 = q_inv[0] * kab[1] + q_inv[1] * kab[2];
+            let m10 = q_inv[1] * kab[0] + q_inv[2] * kab[1];
+            let m11 = q_inv[1] * kab[1] + q_inv[2] * kab[2];
+            let kk2 = m00 * m00 + 2.0 * m01 * m10 + m11 * m11;
+            let r3: f64 = (0..3).map(|a| (0..3).map(|b| gu(a, b) * ric[SYM[a][b]]).sum::<f64>()).sum();
+            let rss: f64 = (0..3).map(|a| (0..3).map(|b| ric[SYM[a][b]] * s_up[a] * s_up[b]).sum::<f64>()).sum();
+            let k_trace: f64 = (0..3).map(|a| (0..3).map(|b| gu(a, b) * km[SYM[a][b]]).sum::<f64>()).sum();
+            nodes.push(SurfaceNode {
+                da: sqrt_q / st * w[kk] * dphi,
+                sqrt_q,
+                q_inv,
+                gamma,
+                ricci_scalar: r3 - 2.0 * rss + k2 * k2 - kk2,
+                e,
+                s_up,
+                gm,
+                k: km,
+                k_trace,
+                rel,
+                theta: th,
+                phi: ph,
+            });
+        }
+    }
+    Some(nodes)
+}
+
+/// Symmetric eigenproblem by cyclic Jacobi rotations: eigenvalues and eigenvectors (columns of the result).
+fn jacobi_eigen(mut a: Vec<Vec<f64>>) -> (Vec<f64>, Vec<Vec<f64>>) {
+    let n = a.len();
+    let mut v = vec![vec![0.0; n]; n];
+    for (i, row) in v.iter_mut().enumerate() {
+        row[i] = 1.0;
+    }
+    for _sweep in 0..100 {
+        let off: f64 = (0..n).flat_map(|i| (0..n).filter(move |&j| j != i).map(move |j| (i, j))).map(|(i, j)| a[i][j] * a[i][j]).sum();
+        let scale: f64 = (0..n).map(|i| a[i][i] * a[i][i]).sum::<f64>().max(1e-300);
+        if off <= 1e-30 * scale {
+            break;
+        }
+        for p in 0..n {
+            for q in p + 1..n {
+                if a[p][q].abs() < 1e-300 {
+                    continue;
+                }
+                let theta = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+                let t = theta.signum() / (theta.abs() + (theta * theta + 1.0).sqrt());
+                let t = if theta == 0.0 { 1.0 } else { t };
+                let c = 1.0 / (t * t + 1.0).sqrt();
+                let s = t * c;
+                for k in 0..n {
+                    let (akp, akq) = (a[k][p], a[k][q]);
+                    a[k][p] = c * akp - s * akq;
+                    a[k][q] = s * akp + c * akq;
+                }
+                for k in 0..n {
+                    let (apk, aqk) = (a[p][k], a[q][k]);
+                    a[p][k] = c * apk - s * aqk;
+                    a[q][k] = s * apk + c * aqk;
+                }
+                for row in v.iter_mut() {
+                    let (vkp, vkq) = (row[p], row[q]);
+                    row[p] = c * vkp - s * vkq;
+                    row[q] = s * vkp + c * vkq;
+                }
+            }
+        }
+    }
+    ((0..n).map(|i| a[i][i]).collect(), v)
+}
+
+/// Generalised symmetric eigenproblem A c = λ B c (B positive definite) by Cholesky reduction; eigenpairs
+/// sorted by |λ|. None if B is not positive definite.
+fn generalised_eigen(a: &[Vec<f64>], b: &[Vec<f64>]) -> Option<Vec<(f64, Vec<f64>)>> {
+    let n = a.len();
+    let mut l = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        for j in 0..=i {
+            let s: f64 = b[i][j] - (0..j).map(|k| l[i][k] * l[j][k]).sum::<f64>();
+            if i == j {
+                if s <= 0.0 {
+                    return None;
+                }
+                l[i][i] = s.sqrt();
+            } else {
+                l[i][j] = s / l[j][j];
+            }
+        }
+    }
+    // C = L⁻¹ A L⁻ᵀ: first Y = L⁻¹ A (forward substitution on each column), then C = L⁻¹ Yᵀ
+    let fwd = |col: &[f64]| -> Vec<f64> {
+        let mut x = vec![0.0; n];
+        for i in 0..n {
+            x[i] = (col[i] - (0..i).map(|k| l[i][k] * x[k]).sum::<f64>()) / l[i][i];
+        }
+        x
+    };
+    let y: Vec<Vec<f64>> = (0..n).map(|j| fwd(&(0..n).map(|i| a[i][j]).collect::<Vec<_>>())).collect(); // y[j] = column j of L⁻¹A
+    // (L⁻¹A)ᵀ rows are y[j]; C = L⁻¹ (L⁻¹A)ᵀ, column i of (L⁻¹A)ᵀ is the row i of L⁻¹A = (y[j][i])_j
+    let cols: Vec<Vec<f64>> = (0..n).map(|i| fwd(&(0..n).map(|j| y[j][i]).collect::<Vec<_>>())).collect();
+    let mut c = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            c[j][i] = cols[i][j];
+        }
+    }
+    for i in 0..n {
+        for j in i + 1..n {
+            let m = 0.5 * (c[i][j] + c[j][i]);
+            c[i][j] = m;
+            c[j][i] = m;
+        }
+    }
+    let (vals, vecs) = jacobi_eigen(c);
+    let mut pairs: Vec<(f64, Vec<f64>)> = (0..n)
+        .map(|k| {
+            // c = L⁻ᵀ y: back substitution
+            let yk: Vec<f64> = (0..n).map(|i| vecs[i][k]).collect();
+            let mut x = vec![0.0; n];
+            for i in (0..n).rev() {
+                x[i] = (yk[i] - (i + 1..n).map(|m| l[m][i] * x[m]).sum::<f64>()) / l[i][i];
+            }
+            (vals[k], x)
+        })
+        .collect();
+    pairs.sort_by(|p, q| p.0.abs().total_cmp(&q.0.abs()));
+    Some(pairs)
+}
+
+/// Legendre polynomial P_n(x) and its derivative P_n'(x).
+fn legendre_and_derivative(n: usize, x: f64) -> (f64, f64) {
+    let (mut p0, mut p1) = (1.0, x);
+    let (mut d0, mut d1) = (0.0, 1.0);
+    if n == 0 {
+        return (1.0, 0.0);
+    }
+    for k in 2..=n {
+        let kf = k as f64;
+        let p2 = ((2.0 * kf - 1.0) * x * p1 - (kf - 1.0) * p0) / kf;
+        // P_k' = P_{k−2}' + (2k − 1) P_{k−1}
+        let d2 = d0 + (2.0 * kf - 1.0) * p1;
+        p0 = p1;
+        p1 = p2;
+        d0 = d1;
+        d1 = d2;
+    }
+    (p1, d1)
+}
+
+/// Eigenvalues (times R²) closer than this to the smallest are treated as degenerate by [`horizon_akv`]. Their
+/// numerical error is ~1e-4 at the tested resolutions; the l = 1 splitting is 0.027 for Kerr with a = 0.6 M and
+/// of order 1e-4 for χ = 0.19 (Bowen–York, S = 0.2).
+pub const AKV_DEGENERACY: f64 = 0.01;
+
+/// Spin and multipoles of a horizon from its approximate Killing vector (roadmap 2k).
+#[derive(Clone, Debug)]
+pub struct HorizonAkv {
+    /// Eigenvalues scaled by R_areal² (dimensionless): the AKV's (its Rayleigh quotient c·Ac / c·Bc), then the
+    /// second and third smallest |λ|. 0 for an exact Killing vector (all three l = 1 modes of a round sphere), 4
+    /// for the first non-Killing mode of a round sphere; Kerr with a = 0.6 M has 0 and 0.0273 (twice).
+    pub lambda: [f64; 3],
+    /// J = (1/8π) ∮ K_ij φ^i s^j dA with the AKV φ (tangent to the surface, so the trace term drops out).
+    pub angular_momentum: f64,
+    /// Unit coordinate vector of the AKV's rotation axis, ∮ (x − c) × φ dA normalised (flat cross product),
+    /// oriented so that the coordinate angular momentum of [`horizon_spin`] has a non-negative component on it.
+    pub axis: [f64; 3],
+    /// Areal radius R = √(A/4π).
+    pub areal_radius: f64,
+    /// Christodoulou mass M_H² = M_irr² + J²/(4 M_irr²) with the AKV's J.
+    pub mass: f64,
+    /// Mass multipoles M_n = (M_H Rⁿ / 8π) ∮ ²R P_n(ζ̃) dA, n = 0..=n_max (M_0 = M_H; M_1 = 0 in the
+    /// centre-of-mass sense of the invariant coordinate).
+    pub mass_multipoles: Vec<f64>,
+    /// Spin multipoles J_n = (Rⁿ⁻¹ / 8π) ∮ P_n'(ζ̃) K_ij φ^i s^j dA, n = 0..=n_max (J_0 = 0, J_1 = J).
+    pub spin_multipoles: Vec<f64>,
+}
+
+/// The approximate Killing vector (AKV) of horizon `h` on grid `g`, its angular momentum and the horizon's
+/// mass and spin multipoles.
+///
+/// The AKV is divergence-free, φ^A = ε^AB D_B ζ, with ζ = Σ c_i Y_i (real Y_lm, 1 ≤ l ≤ `l_akv`, in the surface's
+/// angles about its centre). Minimising the Killing norm ∮ D_(A φ_B) D^(A φ^B) dA = ½ ∮ ((Δζ)² − R |Dζ|²) dA
+/// (2D Bochner identity, R_AB = (R/2) q_AB) at fixed ∮ |Dζ|² dA gives A c = λ B c with
+/// A_ij = ∮ (Δζ_i Δζ_j − R Dζ_i·Dζ_j) dA, B_ij = ∮ Dζ_i·Dζ_j dA (Dreyer, Krishnan, Shoemaker & Schnetter,
+/// PRD 67, 024018, 2003; Cook & Whiting, PRD 76, 041501, 2007; Lovelace et al., PRD 78, 084017, 2008). The
+/// eigenvector of smallest |λ| is the AKV (with nearly degenerate eigenvalues, see [`AKV_DEGENERACY`], the
+/// combination of those modes with the largest J); ζ is scaled to ∮ (ζ − ζ̄)² dA = (4π/3) R⁶, which gives the
+/// orbits of an exact Killing vector the period 2π (ζ = R² cos θ on a round sphere, φ = ∂_φ). With the
+/// invariant coordinate ζ̃ = (ζ − ζ̄)/R² the multipoles are those of Ashtekar, Engle, Pawlowski & Van Den
+/// Broeck (CQG 21, 2549, 2004) in the 3+1 form of Schnetter, Krishnan & Beyer (PRD 74, 024028, 2006):
+/// M_n = (M_H Rⁿ/8π) ∮ ²R P_n(ζ̃) dA, J_n = (Rⁿ⁻¹/8π) ∮ P_n'(ζ̃) K_ij φ^i s^j dA; for Kerr M_n + i J_n = M (ia)ⁿ.
+///
+/// The surface geometry is described at [`surface_nodes`]: analytic embedding, interpolated γ, ∂γ, K and
+/// 3-Ricci (4th-order differences at grid points), the 2D curvature by the Gauss equation. Integrals use the
+/// finder's quadrature with `n_theta` Gauss–Legendre nodes in θ (2·n_theta in φ), which avoids the poles;
+/// `n_theta` should exceed `l_akv` + `h.l_max`. `n_max` is the highest multipole. Accuracy: see the tests
+/// (Schwarzschild, Bowen–York, Kerr–Schild with and without distorted coordinates). None if the surface leaves
+/// the grid or the eigenproblem fails.
+pub fn horizon_akv(g: &Z4cGrid, h: &Horizon, n_theta: usize, l_akv: usize, n_max: usize) -> Option<HorizonAkv> {
+    assert!(l_akv >= 1);
+    let nodes = surface_nodes(g, h, n_theta)?;
+    let nb = (l_akv + 1) * (l_akv + 1) - 1;
+    let mut am = vec![vec![0.0; nb]; nb];
+    let mut bm = vec![vec![0.0; nb]; nb];
+    let mut basis: Vec<Vec<[f64; 4]>> = Vec::with_capacity(nodes.len()); // per node: (∂_θζ_i, ∂_φζ_i, Δζ_i, ζ_i)
+    for nd in &nodes {
+        let y = real_ylm_derivs(l_akv, nd.theta, nd.phi);
+        let qi = nd.q_inv;
+        let b: Vec<[f64; 4]> = y[1..]
+            .iter()
+            .map(|d| {
+                let [y0, yt, yp, ytt, ytp, ypp] = *d;
+                let second = [ytt, ytp, ypp];
+                // Δf = q^AB (∂_A∂_B f − Γ^C_AB ∂_C f)
+                let cov: [f64; 3] = std::array::from_fn(|p| second[p] - nd.gamma[0][p] * yt - nd.gamma[1][p] * yp);
+                [yt, yp, qi[0] * cov[0] + 2.0 * qi[1] * cov[1] + qi[2] * cov[2], y0]
+            })
+            .collect();
+        for i in 0..nb {
+            for j in i..nb {
+                let gij = qi[0] * b[i][0] * b[j][0] + qi[1] * (b[i][0] * b[j][1] + b[i][1] * b[j][0]) + qi[2] * b[i][1] * b[j][1];
+                am[i][j] += nd.da * (b[i][2] * b[j][2] - nd.ricci_scalar * gij);
+                bm[i][j] += nd.da * gij;
+            }
+        }
+        basis.push(b);
+    }
+    for i in 0..nb {
+        for j in 0..i {
+            am[i][j] = am[j][i];
+            bm[i][j] = bm[j][i];
+        }
+    }
+    let pairs = generalised_eigen(&am, &bm)?;
+    let area: f64 = nodes.iter().map(|n| n.da).sum();
+    let rr = (area / (4.0 * std::f64::consts::PI)).sqrt();
+    let r2 = rr * rr;
+    // ζ = Σ c_i Y_i and its derivatives at the nodes: (∂_θζ, ∂_φζ, ζ) (the l = 0 part is fixed by subtracting the mean)
+    let zeta_at = |c: &[f64]| -> Vec<[f64; 3]> { basis.iter().map(|b| b.iter().zip(c).fold([0.0; 3], |acc, (bi, ci)| [acc[0] + ci * bi[0], acc[1] + ci * bi[1], acc[2] + ci * bi[3]])).collect() };
+    let centred_inner = |za: &[[f64; 3]], zb: &[[f64; 3]]| -> f64 {
+        let ma = nodes.iter().zip(za).map(|(n, z)| n.da * z[2]).sum::<f64>() / area;
+        let mb = nodes.iter().zip(zb).map(|(n, z)| n.da * z[2]).sum::<f64>() / area;
+        nodes.iter().zip(za).zip(zb).map(|((n, x), y)| n.da * (x[2] - ma) * (y[2] - mb)).sum()
+    };
+    // ∮ K_ij φ^i s^j dA for φ^A = ε^AB D_B ζ (φ^θ = ∂_φζ/√q, φ^φ = −∂_θζ/√q)
+    let flux = |z: &[[f64; 3]]| -> f64 {
+        nodes
+            .iter()
+            .zip(z)
+            .map(|(nd, zz)| {
+                let phi: [f64; 3] = std::array::from_fn(|i| (zz[1] * nd.e[0][i] - zz[0] * nd.e[1][i]) / nd.sqrt_q);
+                nd.da * (0..3).map(|a| (0..3).map(|b| nd.k[SYM[a][b]] * phi[a] * nd.s_up[b]).sum::<f64>()).sum::<f64>()
+            })
+            .sum()
+    };
+    // The AKV: the eigenvector of smallest |λ|. Eigenvalues within AKV_DEGENERACY of it (nearly round horizons,
+    // whose three rotations are all nearly Killing) cannot be told apart numerically; then the AKV is the
+    // combination of those modes (orthonormalised in ∮ (ζ − ζ̄)² dA) along which J is largest, the rotation
+    // about the spin axis.
+    let cluster: Vec<usize> = (0..pairs.len().min(3)).filter(|&k| ((pairs[k].0 - pairs[0].0) * r2).abs() < AKV_DEGENERACY).collect();
+    let mut c = pairs[0].1.clone();
+    if cluster.len() > 1 {
+        let mut ortho: Vec<Vec<f64>> = Vec::new();
+        for &k in &cluster {
+            let mut v = pairs[k].1.clone();
+            for u in &ortho {
+                let p = centred_inner(&zeta_at(&v), &zeta_at(u));
+                v.iter_mut().zip(u).for_each(|(vi, ui)| *vi -= p * ui);
+            }
+            let nn = centred_inner(&zeta_at(&v), &zeta_at(&v)).sqrt();
+            ortho.push(v.iter().map(|x| x / nn).collect());
+        }
+        let js: Vec<f64> = ortho.iter().map(|u| flux(&zeta_at(u))).collect();
+        if js.iter().any(|j| *j != 0.0) {
+            c = (0..nb).map(|i| ortho.iter().zip(&js).map(|(u, j)| j * u[i]).sum()).collect();
+        }
+    }
+    let quad = |m: &[Vec<f64>]| -> f64 { (0..nb).map(|i| (0..nb).map(|j| c[i] * m[i][j] * c[j]).sum::<f64>()).sum() };
+    let lambda_akv = quad(&am) / quad(&bm) * r2;
+    let z = zeta_at(&c);
+    let zbar = nodes.iter().zip(&z).map(|(n, zz)| n.da * zz[2]).sum::<f64>() / area;
+    let var: f64 = nodes.iter().zip(&z).map(|(n, zz)| n.da * (zz[2] - zbar).powi(2)).sum();
+    let mut scale = (4.0 * std::f64::consts::PI / 3.0 * rr.powi(6) / var).sqrt();
+    // per node: K_ij φ^i s^j, φ^i, and the coordinate spin for the orientation
+    let akv_terms = |scale: f64| -> (Vec<f64>, [f64; 3]) {
+        let mut ks = Vec::with_capacity(nodes.len());
+        let mut axis = [0.0; 3];
+        for (nd, zz) in nodes.iter().zip(&z) {
+            // φ^θ = ∂_φζ/√q, φ^φ = −∂_θζ/√q
+            let (pt, pp) = (scale * zz[1] / nd.sqrt_q, -scale * zz[0] / nd.sqrt_q);
+            let phi: [f64; 3] = std::array::from_fn(|i| pt * nd.e[0][i] + pp * nd.e[1][i]);
+            let v: f64 = (0..3).map(|a| (0..3).map(|b| nd.k[SYM[a][b]] * phi[a] * nd.s_up[b]).sum::<f64>()).sum();
+            ks.push(v);
+            let x = nd.rel;
+            let cr = [x[1] * phi[2] - x[2] * phi[1], x[2] * phi[0] - x[0] * phi[2], x[0] * phi[1] - x[1] * phi[0]];
+            for i in 0..3 {
+                axis[i] += nd.da * cr[i];
+            }
+        }
+        (ks, axis)
+    };
+    let (mut ks, mut axis) = akv_terms(scale);
+    // the coordinate angular momentum (as horizon_spin) for the orientation
+    let mut jc = [0.0; 3];
+    for nd in &nodes {
+        let x = nd.rel;
+        let phis = [[0.0, -x[2], x[1]], [x[2], 0.0, -x[0]], [-x[1], x[0], 0.0]];
+        for (i, phi) in phis.iter().enumerate() {
+            jc[i] += nd.da * (0..3).map(|a| (0..3).map(|b| (nd.k[SYM[a][b]] - nd.k_trace * nd.gm[SYM[a][b]]) * phi[a] * nd.s_up[b]).sum::<f64>()).sum::<f64>();
+        }
+    }
+    if (0..3).map(|i| axis[i] * jc[i]).sum::<f64>() < 0.0 {
+        scale = -scale;
+        (ks, axis) = akv_terms(scale);
+    }
+    let an = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).sqrt();
+    let axis = axis.map(|v| v / an);
+    let j = nodes.iter().zip(&ks).map(|(n, v)| n.da * v).sum::<f64>() / (8.0 * std::f64::consts::PI);
+    let mi = rr / 2.0;
+    let mass = (mi * mi + j * j / (4.0 * mi * mi)).sqrt();
+    let mut mass_multipoles = vec![0.0; n_max + 1];
+    let mut spin_multipoles = vec![0.0; n_max + 1];
+    for ((nd, zz), v) in nodes.iter().zip(&z).zip(&ks) {
+        let zt = scale * (zz[2] - zbar) / (rr * rr);
+        for n in 0..=n_max {
+            let (p, dp) = legendre_and_derivative(n, zt);
+            mass_multipoles[n] += nd.da * nd.ricci_scalar * p;
+            spin_multipoles[n] += nd.da * dp * v;
+        }
+    }
+    for n in 0..=n_max {
+        mass_multipoles[n] *= mass * rr.powi(n as i32) / (8.0 * std::f64::consts::PI);
+        spin_multipoles[n] *= rr.powi(n as i32 - 1) / (8.0 * std::f64::consts::PI);
+    }
+    let lambda = [lambda_akv, pairs.get(1).map_or(f64::NAN, |p| p.0 * r2), pairs.get(2).map_or(f64::NAN, |p| p.0 * r2)];
+    Some(HorizonAkv { lambda, angular_momentum: j, axis, areal_radius: rr, mass, mass_multipoles, spin_multipoles })
+}
+
 /// The projections of Θ on the real harmonics up to l_max (and the largest |Θ| at the nodes) for
 /// the surface `coef`; None if the surface leaves the grid.
 fn projections(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, nodes: &[(f64, f64, f64)]) -> Option<(Vec<f64>, f64)> {
@@ -636,6 +1188,201 @@ mod tests {
 
 
 
+    /// The analytic derivatives of the real harmonics agree with central differences of [`real_ylm`].
+    #[test]
+    fn real_harmonic_derivatives() {
+        let (th, ph, d) = (0.7, 1.9, 1e-4);
+        let y = real_ylm_derivs(6, th, ph);
+        let mut i = 0;
+        for l in 0..=6usize {
+            for m in -(l as i64)..=(l as i64) {
+                let f = |t: f64, p: f64| real_ylm(l, m, t, p);
+                let fd = [
+                    f(th, ph),
+                    (f(th + d, ph) - f(th - d, ph)) / (2.0 * d),
+                    (f(th, ph + d) - f(th, ph - d)) / (2.0 * d),
+                    (f(th + d, ph) - 2.0 * f(th, ph) + f(th - d, ph)) / (d * d),
+                    (f(th + d, ph + d) - f(th + d, ph - d) - f(th - d, ph + d) + f(th - d, ph - d)) / (4.0 * d * d),
+                    (f(th, ph + d) - 2.0 * f(th, ph) + f(th, ph - d)) / (d * d),
+                ];
+                for q in 0..6 {
+                    assert!((y[i][q] - fd[q]).abs() < 1e-6 * (1.0 + fd[q].abs()), "l {l} m {m} q {q}: {} vs {}", y[i][q], fd[q]);
+                }
+                i += 1;
+            }
+        }
+    }
+
+    /// Kerr in Kerr–Schild coordinates (mass `m`, spin `a` M along z, centred at `c`), seen in coordinates x'
+    /// with x − c = A (x' − c): γ'_ij = A^k_i A^l_j γ_kl, K'_ij likewise. K_ij = (D_iβ_j + D_jβ_i)/2α of the
+    /// stationary metric, its derivatives by 4th-order differences of the analytic functions (step 10⁻³).
+    /// Lapse 1 and shift 0 are stored (the horizon diagnostics do not use them).
+    fn kerr_schild(m: f64, a: f64, c: [f64; 3], amap: [[f64; 3]; 3]) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync {
+        // γ_ij and β_i (lower) in the original coordinates, relative to the hole
+        let ks = move |x: [f64; 3]| -> ([f64; 6], [f64; 3], f64) {
+            let rho2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+            let b = rho2 - a * a;
+            let r2 = 0.5 * b + (0.25 * b * b + a * a * x[2] * x[2]).sqrt();
+            let r = r2.sqrt();
+            let hh = m * r * r2 / (r2 * r2 + a * a * x[2] * x[2]);
+            let l = [(r * x[0] + a * x[1]) / (r2 + a * a), (r * x[1] - a * x[0]) / (r2 + a * a), x[2] / r];
+            let gm: [f64; 6] = std::array::from_fn(|q| {
+                let (i, j) = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)][q];
+                (if i == j { 1.0 } else { 0.0 }) + 2.0 * hh * l[i] * l[j]
+            });
+            (gm, l.map(|v| 2.0 * hh * v), 1.0 / (1.0 + 2.0 * hh).sqrt())
+        };
+        move |xp: [f64; 3]| {
+            let rel: [f64; 3] = std::array::from_fn(|i| xp[i] - c[i]);
+            let x: [f64; 3] = std::array::from_fn(|i| (0..3).map(|k| amap[i][k] * rel[k]).sum());
+            let (gm, beta, alpha) = ks(x);
+            let d = 1e-3;
+            let mut dg = [[0.0; 6]; 3];
+            let mut db = [[0.0; 3]; 3];
+            for k in 0..3 {
+                let sh = |s: f64| {
+                    let mut y = x;
+                    y[k] += s;
+                    ks(y)
+                };
+                let (p1, m1, p2, m2) = (sh(d), sh(-d), sh(2.0 * d), sh(-2.0 * d));
+                for q in 0..6 {
+                    dg[k][q] = (8.0 * (p1.0[q] - m1.0[q]) - (p2.0[q] - m2.0[q])) / (12.0 * d);
+                }
+                for q in 0..3 {
+                    db[k][q] = (8.0 * (p1.1[q] - m1.1[q]) - (p2.1[q] - m2.1[q])) / (12.0 * d);
+                }
+            }
+            let gi = crate::z4c::inverse(&gm);
+            let bu: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| gi[SYM[i][j]] * beta[j]).sum());
+            let k: [f64; 6] = std::array::from_fn(|q| {
+                let (i, j) = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)][q];
+                let gb: f64 = (0..3).map(|l| bu[l] * 0.5 * (dg[j][SYM[l][i]] + dg[i][SYM[l][j]] - dg[l][SYM[i][j]])).sum();
+                (db[i][j] + db[j][i] - 2.0 * gb) / (2.0 * alpha)
+            });
+            let tr = |t: &[f64; 6]| -> [f64; 6] {
+                std::array::from_fn(|q| {
+                    let (i, j) = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)][q];
+                    (0..3).map(|kk| (0..3).map(|ll| amap[kk][i] * amap[ll][j] * t[SYM[kk][ll]]).sum::<f64>()).sum()
+                })
+            };
+            (tr(&gm), tr(&k), 1.0, [0.0; 3])
+        }
+    }
+
+    /// The horizon of [`kerr_schild`] data by Newton's method from the exact surface's Y_lm projection (an
+    /// ellipsoid of revolution with semi-axes r₊ along the spin and √(r₊² + a²) across, mapped by A⁻¹).
+    fn kerr_horizon(g: &Z4cGrid, c: [f64; 3], m: f64, a: f64, amap: [[f64; 3]; 3], hs: &HorizonSettings) -> Horizon {
+        let rp = m + (m * m - a * a).sqrt();
+        // radius of the mapped ellipsoid in direction n: x = A ρ n lies on the ellipsoid
+        let nodes = quadrature_nodes(hs.n_theta);
+        let mut coef = vec![0.0; (hs.l_max + 1) * (hs.l_max + 1)];
+        for &(th, ph, w) in &nodes {
+            let n = [th.sin() * ph.cos(), th.sin() * ph.sin(), th.cos()];
+            let x: [f64; 3] = std::array::from_fn(|i| (0..3).map(|k| amap[i][k] * n[k]).sum());
+            let r = 1.0 / ((x[0] * x[0] + x[1] * x[1]) / (rp * rp + a * a) + x[2] * x[2] / (rp * rp)).sqrt();
+            let mut i = 0;
+            for l in 0..=hs.l_max {
+                for mm in -(l as i64)..=(l as i64) {
+                    coef[i] += w * r * real_ylm(l, mm, th, ph);
+                    i += 1;
+                }
+            }
+        }
+        find_horizon_from(g, c, coef, hs).expect("Kerr horizon")
+    }
+
+    /// The exact horizon multipoles of Kerr (mass m, spin a) with the definitions of [`HorizonAkv`], by 1D
+    /// quadrature on the horizon (ζ̃ = cos θ in Boyer–Lindquist θ, dA = R² dζ̃ dφ, ²R = 2(r₊² + a²)(r₊² − 3a²ζ̃²)/ρ⁶,
+    /// J_n through Im Ψ₂ = −m (3r₊²aζ̃ − a³ζ̃³)/ρ⁶ integrated by parts). These are not the field multipoles
+    /// M(ia)ⁿ: for a = 0.6 M, M_2 = −0.3151 against −Ma² = −0.36 (Ashtekar et al. 2004 compare the two).
+    fn kerr_horizon_multipoles(m: f64, a: f64, n_max: usize) -> (Vec<f64>, Vec<f64>) {
+        let rp = m + (m * m - a * a).sqrt();
+        let r2 = rp * rp + a * a;
+        let rr = r2.sqrt();
+        let (x, w) = gauss_legendre(200);
+        let (mut mm, mut jj) = (vec![0.0; n_max + 1], vec![0.0; n_max + 1]);
+        for (&z, &wk) in x.iter().zip(&w) {
+            let rho2 = rp * rp + a * a * z * z;
+            let ricci = 2.0 * r2 * (rp * rp - 3.0 * a * a * z * z) / rho2.powi(3);
+            let im_psi2 = -m * (3.0 * rp * rp * a * z - a.powi(3) * z.powi(3)) / rho2.powi(3);
+            for n in 0..=n_max {
+                let (p, _) = legendre_and_derivative(n, z);
+                // dA = R² dζ̃ dφ; J_n = −(Rⁿ⁺¹/4π) ∮ Im Ψ₂ P_n dA (equal to the K_ij φ^i s^j form, J_1 = J)
+                mm[n] += wk * 2.0 * std::f64::consts::PI * r2 * m * rr.powi(n as i32) / (8.0 * std::f64::consts::PI) * ricci * p;
+                jj[n] -= wk * 2.0 * std::f64::consts::PI * r2 * rr.powi(n as i32 + 1) / (4.0 * std::f64::consts::PI) * im_psi2 * p;
+            }
+        }
+        (mm, jj)
+    }
+
+    /// Kerr (M = 1, a = 0.6) in Kerr–Schild coordinates set analytically on the grid: the AKV gives J = Ma and
+    /// the horizon multipoles M_2, J_3, M_4 of the exact Kerr horizon (not the field multipoles −Ma², −Ma³),
+    /// converging at about 4th order in the grid spacing.
+    #[test]
+    fn kerr_akv_spin_and_multipoles() {
+        let (m, a) = (1.0, 0.6);
+        let (me, je) = kerr_horizon_multipoles(m, a, 4);
+        assert!((me[0] - 1.0).abs() < 1e-12 && (je[1] - m * a).abs() < 1e-12);
+        let run = |n: usize| {
+            let half = 2.8;
+            let h = 2.0 * half / (n - 1) as f64;
+            let c = [0.31 * h, 0.27 * h, 0.23 * h];
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(kerr_schild(m, a, c, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]));
+            let hs = HorizonSettings { l_max: 8, n_theta: 18, tol: 1e-6, ..Default::default() };
+            let hz = kerr_horizon(&g, c, m, a, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], &hs);
+            (horizon_spin(&g, &hz, 18).unwrap(), horizon_akv(&g, &hz, 18, 8, 4).unwrap())
+        };
+        let (sa, aa) = run(53);
+        let (sb, ab) = run(79);
+        let err = |x: &HorizonAkv| [x.angular_momentum - m * a, x.mass_multipoles[2] - me[2], x.spin_multipoles[3] - je[3], x.mass_multipoles[4] - me[4]];
+        let (ea, eb) = (err(&aa), err(&ab));
+        let order: Vec<f64> = ea.iter().zip(&eb).map(|(x, y)| (x.abs() / y.abs()).ln() / 1.5f64.ln()).collect();
+        println!("Kerr a = 0.6, h = 0.108 → 0.072: J_akv {:.7} → {:.7} (J_z coordinate {:.7}), lambda {:?} → {:?}", aa.angular_momentum, ab.angular_momentum, sb.angular_momentum[2], aa.lambda, ab.lambda);
+        println!("  M_2 {:.7} → {:.7} (exact {:.7}), J_3 {:.7} → {:.7} ({:.7}), M_4 {:.6} → {:.6} ({:.6}); errors {ea:?} → {eb:?}, orders {order:.2?}",
+            aa.mass_multipoles[2], ab.mass_multipoles[2], me[2], aa.spin_multipoles[3], ab.spin_multipoles[3], je[3], aa.mass_multipoles[4], ab.mass_multipoles[4], me[4]);
+        let _ = sa;
+        assert!(eb[0].abs() < 2e-6 && eb[1].abs() < 1e-5 && eb[2].abs() < 2e-5 && eb[3].abs() < 2e-4, "errors {eb:?}");
+        for k in 0..4 {
+            assert!(eb[k].abs() < ea[k].abs(), "error {k} grows: {ea:?} → {eb:?}");
+        }
+        assert!((ab.angular_momentum - sb.angular_momentum[2]).abs() < 1e-6);
+        assert!(ab.lambda[0].abs() < 1e-5 && ab.lambda[1] > 0.02, "lambda {:?}", ab.lambda);
+        assert!(ab.axis[2] > 0.999999);
+        for n in [1, 3] {
+            assert!(ab.mass_multipoles[n].abs() < 1e-5 && ab.spin_multipoles[n + 1].abs() < 1e-5);
+        }
+    }
+
+    /// The same Kerr hole in sheared and stretched coordinates (x − c = A (x' − c), A = [[1, 0, 0.3], [0, 1, 0],
+    /// [0, 0, 1.2]]): the coordinate rotation vectors are no longer Killing and the coordinate angular momentum
+    /// tips over (J_x ≈ −0.09), while the AKV keeps J = Ma, λ ≈ 0 and the multipoles of the plain case (with the
+    /// basis and surface at l = 10; at l = 6 the error in J is 8e-5, at l = 10 below 1e-5).
+    #[test]
+    fn kerr_akv_in_distorted_coordinates() {
+        let (m, a) = (1.0, 0.6);
+        let (me, je) = kerr_horizon_multipoles(m, a, 4);
+        let amap = [[1.0, 0.0, 0.3], [0.0, 1.0, 0.0], [0.0, 0.0, 1.2]];
+        let n = 53;
+        let h = 5.6 / (n - 1) as f64;
+        let c = [0.31 * h, 0.27 * h, 0.23 * h];
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(kerr_schild(m, a, c, amap));
+        let hs = HorizonSettings { l_max: 10, n_theta: 22, tol: 1e-6, ..Default::default() };
+        let hz = kerr_horizon(&g, c, m, a, amap, &hs);
+        let sp = horizon_spin(&g, &hz, 22).unwrap();
+        let ak = horizon_akv(&g, &hz, 22, 10, 4).unwrap();
+        let jc = sp.angular_momentum;
+        let jc_norm = (jc[0] * jc[0] + jc[1] * jc[1] + jc[2] * jc[2]).sqrt();
+        println!("sheared Kerr: J_coord {jc:?} (|J| {jc_norm:.5}), J_akv {:.7}, lambda {:?}, M_2 {:.7} ({:.7}), J_3 {:.7} ({:.7}), M_4 {:.6} ({:.6})",
+            ak.angular_momentum, ak.lambda, ak.mass_multipoles[2], me[2], ak.spin_multipoles[3], je[3], ak.mass_multipoles[4], me[4]);
+        assert!(jc[0].abs() > 0.05 && (jc_norm - m * a).abs() > 5e-3, "the coordinate J should be off here: {jc:?}");
+        assert!((ak.angular_momentum - m * a).abs() < 1e-5, "J_akv {}", ak.angular_momentum);
+        assert!(ak.lambda[0].abs() < 1e-4, "lambda {:?}", ak.lambda);
+        assert!((ak.mass_multipoles[2] - me[2]).abs() < 2e-5 && (ak.spin_multipoles[3] - je[3]).abs() < 5e-5 && (ak.mass_multipoles[4] - me[4]).abs() < 1e-3);
+    }
+
     #[test]
     fn schwarzschild_horizon_mass() {
         let run = |n: usize| {
@@ -654,6 +1401,37 @@ mod tests {
         assert!((b.mean_radius - 0.5).abs() < 2e-3, "radius {}", b.mean_radius);
     }
 
+    /// The AKVs of Schwarzschild (one Brill–Lindquist puncture, m = 1, off the grid points): the three l = 1
+    /// modes are Killing (λ → 0), ∮ ²R dA = 8π (Gauss–Bonnet, M_0 = M_H = 1), and the higher multipoles and the
+    /// spin vanish, all converging with resolution.
+    #[test]
+    fn schwarzschild_akv_and_multipoles() {
+        let run = |n: usize| {
+            let half = 2.0;
+            let h = 2.0 * half / (n - 1) as f64;
+            let c = [0.3 * h, 0.2 * h, 0.1 * h];
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: c }], InitialLapse::One));
+            let hz = find_horizon(&g, c, 1.0, &HorizonSettings { l_max: 4, n_theta: 8, tol: 1e-7, ..Default::default() }).expect("horizon");
+            let ak = horizon_akv(&g, &hz, 12, 4, 4).unwrap();
+            let gb: f64 = surface_nodes(&g, &hz, 12).unwrap().iter().map(|n| n.da * n.ricci_scalar).sum::<f64>() / (8.0 * std::f64::consts::PI);
+            (ak, gb)
+        };
+        let (a, ga) = run(41);
+        let (b, gb) = run(81);
+        println!("Schwarzschild AKV: lambda {:?} → {:?}; ∮R dA/8π {ga:.7} → {gb:.7}; J {:.2e} → {:.2e}\n  M_n {:?} → {:?}\n  J_n {:?} → {:?}",
+            a.lambda, b.lambda, a.angular_momentum, b.angular_momentum, a.mass_multipoles, b.mass_multipoles, a.spin_multipoles, b.spin_multipoles);
+        let worst = |x: &HorizonAkv| x.lambda.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        assert!(worst(&b) < 1e-4 && worst(&b) < worst(&a), "lambda {:?}", b.lambda);
+        assert!((gb - 1.0).abs() < 1e-4 && (gb - 1.0).abs() < (ga - 1.0).abs());
+        assert!((b.mass_multipoles[0] - 1.0).abs() < 1e-3);
+        // the higher multipoles vanish at 4th order (M_4: 1.8e-2 → 1.1e-3)
+        for n in 1..=4 {
+            assert!(b.mass_multipoles[n].abs() < 2e-3 && b.mass_multipoles[n].abs() < a.mass_multipoles[n].abs(), "M_{n} = {}", b.mass_multipoles[n]);
+            assert!(b.spin_multipoles[n].abs() < 1e-10, "J_{n} = {}", b.spin_multipoles[n]);
+        }
+    }
+
     /// The spin of the horizon of a spinning Bowen–York puncture (S = 0.2 about z, mass parameter 1) equals the
     /// spin put in, converging with resolution; the Christodoulou mass exceeds the irreducible one.
     #[test]
@@ -669,11 +1447,23 @@ mod tests {
             let hs = HorizonSettings { l_max: 6, n_theta: 14, tol: 1e-7, ..Default::default() };
             let hz = find_horizon(&g, pos, 0.8, &hs).expect("horizon");
             let sp = horizon_spin(&g, &hz, 16).unwrap();
-            (sp, hz.irreducible_mass)
+            let ak = horizon_akv(&g, &hz, 16, 6, 4).unwrap();
+            (sp, hz.irreducible_mass, ak)
         };
-        let (a, _) = run(49);
-        let (b, mi) = run(97);
+        let (a, _, aa) = run(49);
+        let (b, mi, ab) = run(97);
         println!("Bowen–York S = 0.2: J = {:?} → {:?}; M_irr {mi:.5}, M_H {:.5}, chi {:.4}", a.angular_momentum, b.angular_momentum, b.mass, b.chi);
+        println!("  AKV: J {:.7} → {:.7}, lambda {:?} → {:?}, axis {:?}", aa.angular_momentum, ab.angular_momentum, aa.lambda, ab.lambda, ab.axis);
+        println!("  M_n {:?} → {:?}\n  J_n {:?} → {:?}", aa.mass_multipoles, ab.mass_multipoles, aa.spin_multipoles, ab.spin_multipoles);
+        // the AKV's J equals the spin put in and the coordinate J_z (axisymmetric data in adapted coordinates)
+        assert!((ab.angular_momentum - 0.2).abs() < 2e-5, "J_akv = {}", ab.angular_momentum);
+        assert!((ab.angular_momentum - b.angular_momentum[2]).abs() < 2e-5);
+        assert!((ab.angular_momentum - 0.2).abs() < (aa.angular_momentum - 0.2).abs().max(1e-6));
+        assert!(ab.axis[2] > 0.9999, "axis {:?}", ab.axis);
+        // χ = 0.19: the three l = 1 eigenvalues are all ~1e-4, within their numerical error (AKV_DEGENERACY)
+        assert!(ab.lambda.iter().all(|l| l.abs() < 1e-3), "lambda {:?}", ab.lambda);
+        assert!((ab.spin_multipoles[1] - ab.angular_momentum).abs() < 1e-12);
+        assert!((ab.mass_multipoles[0] - ab.mass).abs() < 1e-3);
         assert!((b.angular_momentum[2] - 0.2).abs() < (a.angular_momentum[2] - 0.2).abs().max(1e-4));
         assert!((b.angular_momentum[2] - 0.2).abs() < 2e-3, "J_z = {}", b.angular_momentum[2]);
         assert!(b.angular_momentum[0].abs() < 1e-3 && b.angular_momentum[1].abs() < 1e-3);

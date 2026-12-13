@@ -204,6 +204,14 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       → 0.2000025 (49 → 97 points). Spinning black hole on the GPU (benchmarks/runs/black_holes/spinning_bh.toml,
       223 s): J_z = 0.2000 ± 0.0002 to t = 30 while the coordinate radius grows 0.50 → 1.25; χ = 0.194. Left: an
       approximate Killing vector (for distorted horizons), multipoles, the balance against the radiation (with 2g).*
+      *AKV and multipoles done 13 Dec: `horizon::horizon_akv` (Cook–Whiting eigenproblem in real Y_lm, l = 1..l_max; the
+      surface's 2D curvature by the Gauss equation from interpolated γ, ∂γ, 3-Ricci and the analytic embedding, no
+      differences of interpolated data; nearly degenerate l = 1 modes combined along J), mass and spin multipoles of
+      Ashtekar et al. 2004; observer columns J_akv, lambda_akv, M_2..M_4, J_2..J_4. Schwarzschild: λ ≤ 7e-5, ∮R dA =
+      8π to 2e-5, M_4 1.8e-2 → 1.1e-3 (4th order). Bowen–York S = 0.2: J_akv = 0.2000025 (= coordinate J_z).
+      Kerr–Schild a = 0.6 on the grid: J = 0.6000004, M_2 −0.3151008 (exact horizon value −0.3150998; the field
+      multipole −Ma² = −0.36 is a different quantity), J_3 −0.132313 (−0.132306), orders 2.2–4.1; in sheared coordinates
+      the coordinate J tips (J_x = −0.09) while J_akv = 0.600004. Left: the balance against the radiation (with 2g).*
 - [ ] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
       independent of the evolution grid).
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
@@ -558,6 +566,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 14:05: 2k AKV and multipoles: horizon_akv (Gauss-equation curvature), observer columns; Kerr–Schild J = Ma to 4e-7, exact horizon M_2/J_3; sheared coordinates keep J_akv while the coordinate J tips.
 - 13 Dec 2026, 13:51: GPU survey: B300, MI350X, RTX PRO 4500 Blackwell bit for bit (33 models); Vera Rubin not rentable by the hour.
 - 13 Dec 2026, 13:31: 3w-a done: nr-run prepares the next run's initial data on the processor while the GPU evolves the current one (one ahead; same bytes as sequential, tested).
 - 13 Dec 2026, 13:28: 2g: R1 checked against Brügmann et al. 2008 (m 0.483, p 0.133); the first binary had other momenta (renamed binary_p13808); the resolution series restarted with the true R1.
@@ -611,11 +620,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 12 Dec 2026, 01:07: 0.3 item 3: shock tube confirmed against an exact Riemann solver (v* = 0.71399).
 - 12 Dec 2026, 01:06: 0.3 scope decided (user): fluids on the CPU on uniform grids, HIP if tested; fluid GPU port in 0.4.
 - 12 Dec 2026, 01:00: benchmark matrix with the paper's settings complete (Z4c, CCZ4; ρ = 1, 2, 4; ρ = 4 via nr-farm on the
-  GPU machine's CPU): all gauge waves pass with 4th-order convergence (weak ones over all 1000 crossings; strong ones
-  with a slowly converging late-time part, the growing gauge mode); damped Z4c passes the strong gauge wave too (the
-  paper: crashes); expanding Gowdy fails at t = 20 (literature: ~30 for all schemes). 1e, 1f, 1g ticked: 1f resolved
-  as weak dissipation (constraint growth gone with σ = 1) plus a slicing effect (uniform lapse collapse with small
-  constraints under 1+log, consistent with Cao & Hilditch's "no blow-up").
+- 11 Dec 2026: log started; specification of the AwA tests checked against the 2004 paper.
 - 11 Dec 2026, 23:49: 3w planned (user): overlap the initial-data solve with the GPU evolution, then CTT on the GPU.
 - 11 Dec 2026, 23:17: coupled TOV at h = 0.25: drift 3.2% → 1.8% (order ≈ 0.8, surface-limited).
 - 11 Dec 2026, 23:15: 3y-4 done: nr-farm migrate (checkpoint migration, tested); cancel stops the whole process group. Publication dry run of all release crates passes.
@@ -643,9 +648,6 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 11 Dec 2026, 15:59: AMD GPUs (3x) added to the roadmap; device table `gpu/devices.json` on the Package page.
 - 11 Dec 2026, 15:28: 1f: driver coefficient 1 does not cure the lapse collapse; κ₁ = 0 runs queued.
 - 11 Dec 2026, 15:04: iconia stopped (15:00, late) and powered off after copying the results. GPU checks of main on
-  the free card: 13 pass, 1 ignored; GP3 bitwise for harmonic lapse and shift, Gamma driver coefficient 1, χ below
-  the floor (items 2b, 1b+); GP13 built-in scalar field GPU = CPU, in-core = out-of-core (5a). Resolution series
-  analysed (study results README).
 - 11 Dec 2026, 13:41: driver option corrected to coefficient 1 (Cao & Hilditch); 1f scans requeued.
 - 11 Dec 2026, 13:32: 1f: the puncture-gauge failure is a uniform lapse collapse (1+log).
 - 11 Dec 2026, 13:28: 5b-1 (relativistic fluid, 1D, flat). GPU checks prepared for tonight (GP3).
@@ -666,4 +668,11 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 11 Dec 2026, 05:16: 2a (Brill–Lindquist part) done; step-1 matrix running in the background.
 - 11 Dec 2026, 05:10: 1b done (testbed runner, nr-run testbed, puncture-gauge option).
 - 11 Dec 2026, 04:54: 1a done (rectangular periodic boxes, whole-box constraint monitor).
-- 11 Dec 2026: log started; specification of the AwA tests checked against the 2004 paper.
+  with a slowly converging late-time part, the growing gauge mode); damped Z4c passes the strong gauge wave too (the
+  the free card: 13 pass, 1 ignored; GP3 bitwise for harmonic lapse and shift, Gamma driver coefficient 1, χ below
+  the floor (items 2b, 1b+); GP13 built-in scalar field GPU = CPU, in-core = out-of-core (5a). Resolution series
+  paper: crashes); expanding Gowdy fails at t = 20 (literature: ~30 for all schemes). 1e, 1f, 1g ticked: 1f resolved
+  constraints under 1+log, consistent with Cao & Hilditch's "no blow-up").
+  as weak dissipation (constraint growth gone with σ = 1) plus a slicing effect (uniform lapse collapse with small
+  analysed (study results README).
+  GPU machine's CPU): all gauge waves pass with 4th-order convergence (weak ones over all 1000 crossings; strong ones
