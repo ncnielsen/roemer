@@ -210,6 +210,17 @@
   {
    "category": "workstation",
    "vendor": "NVIDIA",
+   "devices": "RTX A6000",
+   "arch": "Ampere (sm_86)",
+   "backend": "CUDA",
+   "os": "Linux",
+   "status": "tested",
+   "note": "13 Dec 2026, rented (RunPod)",
+   "z4c_ns": 30.3
+  },
+  {
+   "category": "workstation",
+   "vendor": "NVIDIA",
    "devices": "Other RTX A, Ada and PRO cards; Quadro",
    "arch": "Maxwell to Blackwell",
    "backend": "CUDA",

@@ -218,6 +218,81 @@ fn area(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, n_theta: usiz
     Some((a, rsum / wsum))
 }
 
+/// Angular momentum and mass of a horizon (roadmap 2k).
+#[derive(Clone, Copy, Debug)]
+pub struct HorizonSpin {
+    /// Quasi-local angular momentum J_i = (1/8π) ∮ (K_ab − K γ_ab) φ_i^a s^b dA with the coordinate rotation
+    /// vectors φ_i about the horizon's centre (exact for axisymmetric horizons in adapted coordinates, a good
+    /// approximation for nearly round ones; for Bowen–York data it returns the spin put in).
+    pub angular_momentum: [f64; 3],
+    /// Christodoulou mass M² = M_irr² + J²/(4 M_irr²).
+    pub mass: f64,
+    /// Dimensionless spin |J| / M².
+    pub chi: f64,
+}
+
+/// The spin of horizon `h` on grid `g` (the grid's local coordinates, as [`find_horizon`]), with `n_theta`
+/// Gauss–Legendre nodes in θ (twice as many in φ); None if the surface leaves the grid.
+pub fn horizon_spin(g: &Z4cGrid, h: &Horizon, n_theta: usize) -> Option<HorizonSpin> {
+    let (centre, coef, l_max) = (h.centre, &h.coefficients, h.l_max);
+    let (mu, w) = gauss_legendre(n_theta);
+    let n_phi = 2 * n_theta;
+    let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
+    let pos = |th: f64, ph: f64| {
+        let r = shape(coef, l_max, th, ph);
+        [centre[0] + r * th.sin() * ph.cos(), centre[1] + r * th.sin() * ph.sin(), centre[2] + r * th.cos()]
+    };
+    // F(x) = |x − c| − r(θ, φ): its gradient is normal to the surface F = 0
+    let f = |x: [f64; 3]| {
+        let d = [x[0] - centre[0], x[1] - centre[1], x[2] - centre[2]];
+        let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        r - shape(coef, l_max, (d[2] / r).clamp(-1.0, 1.0).acos(), d[1].atan2(d[0]))
+    };
+    let mut j = [0.0f64; 3];
+    let d = 1e-5;
+    for (k, &ct) in mu.iter().enumerate() {
+        let th = ct.acos();
+        for jj in 0..n_phi {
+            let ph = jj as f64 * dphi;
+            let x = pos(th, ph);
+            let (gm, km, _) = fields_at(g, x)?;
+            let gi = crate::z4c::inverse(&gm);
+            let et: [f64; 3] = std::array::from_fn(|i| (pos(th + d, ph)[i] - pos(th - d, ph)[i]) / (2.0 * d));
+            let ep: [f64; 3] = std::array::from_fn(|i| (pos(th, ph + d)[i] - pos(th, ph - d)[i]) / (2.0 * d));
+            let q = |u: &[f64; 3], v: &[f64; 3]| (0..3).map(|a| (0..3).map(|b| gm[SYM[a][b]] * u[a] * v[b]).sum::<f64>()).sum::<f64>();
+            let da = (q(&et, &et) * q(&ep, &ep) - q(&et, &ep).powi(2)).sqrt() / th.sin() * w[k] * dphi;
+            // unit normal s^a = γ^ab ∂_b F / |∂F|
+            let df: [f64; 3] = std::array::from_fn(|i| {
+                let (mut xp, mut xm) = (x, x);
+                xp[i] += d;
+                xm[i] -= d;
+                (f(xp) - f(xm)) / (2.0 * d)
+            });
+            let su: [f64; 3] = std::array::from_fn(|a| (0..3).map(|b| gi[SYM[a][b]] * df[b]).sum::<f64>());
+            let norm = (0..3).map(|a| su[a] * df[a]).sum::<f64>().sqrt();
+            let s_up: [f64; 3] = std::array::from_fn(|a| su[a] / norm);
+            let trk: f64 = (0..3).map(|a| (0..3).map(|b| gi[SYM[a][b]] * km[SYM[a][b]]).sum::<f64>()).sum();
+            let rel = [x[0] - centre[0], x[1] - centre[1], x[2] - centre[2]];
+            // φ_x = (0, −z, y), φ_y = (z, 0, −x), φ_z = (−y, x, 0)
+            let phis = [[0.0, -rel[2], rel[1]], [rel[2], 0.0, -rel[0]], [-rel[1], rel[0], 0.0]];
+            for (i, phi) in phis.iter().enumerate() {
+                let mut v = 0.0;
+                for a in 0..3 {
+                    for b in 0..3 {
+                        v += (km[SYM[a][b]] - trk * gm[SYM[a][b]]) * phi[a] * s_up[b];
+                    }
+                }
+                j[i] += v * da;
+            }
+        }
+    }
+    let j = j.map(|v| v / (8.0 * std::f64::consts::PI));
+    let jj = (j[0] * j[0] + j[1] * j[1] + j[2] * j[2]).sqrt();
+    let mi = h.irreducible_mass;
+    let mass = (mi * mi + jj * jj / (4.0 * mi * mi)).sqrt();
+    Some(HorizonSpin { angular_momentum: j, mass, chi: jj / (mass * mass) })
+}
+
 /// The projections of Θ on the real harmonics up to l_max (and the largest |Θ| at the nodes) for
 /// the surface `coef`; None if the surface leaves the grid.
 fn projections(g: &Z4cGrid, centre: [f64; 3], coef: &[f64], l_max: usize, nodes: &[(f64, f64, f64)]) -> Option<(Vec<f64>, f64)> {
@@ -577,5 +652,31 @@ mod tests {
         assert!((b.irreducible_mass - 1.0).abs() < 1e-3, "M_irr {}", b.irreducible_mass);
         assert!((b.irreducible_mass - 1.0).abs() < (a.irreducible_mass - 1.0).abs());
         assert!((b.mean_radius - 0.5).abs() < 2e-3, "radius {}", b.mean_radius);
+    }
+
+    /// The spin of the horizon of a spinning Bowen–York puncture (S = 0.2 about z, mass parameter 1) equals the
+    /// spin put in, converging with resolution; the Christodoulou mass exceeds the irreducible one.
+    #[test]
+    fn horizon_spin_of_a_bowen_york_puncture() {
+        use crate::punctures::{BowenYork, BowenYorkData, InitialLapse};
+        let run = |n: usize| {
+            let half = 3.0;
+            let h = 2.0 * half / (n - 1) as f64;
+            let pos = [0.31 * h, 0.27 * h, 0.23 * h];
+            let data = BowenYorkData::solve(vec![BowenYork { mass: 1.0, position: pos, momentum: [0.0; 3], spin: [0.0, 0.0, 0.2] }], n, h, 1e-12).unwrap();
+            let mut g = Z4cGrid::new(n, h, crate::z4c_grid::Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(data.adm(InitialLapse::PreCollapsed));
+            let hs = HorizonSettings { l_max: 6, n_theta: 14, tol: 1e-7, ..Default::default() };
+            let hz = find_horizon(&g, pos, 0.8, &hs).expect("horizon");
+            let sp = horizon_spin(&g, &hz, 16).unwrap();
+            (sp, hz.irreducible_mass)
+        };
+        let (a, _) = run(49);
+        let (b, mi) = run(97);
+        println!("Bowen–York S = 0.2: J = {:?} → {:?}; M_irr {mi:.5}, M_H {:.5}, chi {:.4}", a.angular_momentum, b.angular_momentum, b.mass, b.chi);
+        assert!((b.angular_momentum[2] - 0.2).abs() < (a.angular_momentum[2] - 0.2).abs().max(1e-4));
+        assert!((b.angular_momentum[2] - 0.2).abs() < 2e-3, "J_z = {}", b.angular_momentum[2]);
+        assert!(b.angular_momentum[0].abs() < 1e-3 && b.angular_momentum[1].abs() < 1e-3);
+        assert!(b.mass > mi);
     }
 }
