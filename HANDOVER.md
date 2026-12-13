@@ -1,52 +1,78 @@
 # Handover
 
-State of 13 December 2026, morning, written by Claude Opus 5.5 for whichever session or account continues.
-Where this file and the code disagree, the code wins; say so to the user. The previous handover (the
-spacetime-pumping study, 10 Dec) is `context_ai_assisted_development/08_documentation/handover_2026-12-10.md`.
+State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user switches to a second Claude account
+(same laptop). Where this file and the code disagree, the code wins; say so to the user. Earlier handovers:
+`context_ai_assisted_development/08_documentation/handover_2026-12-10.md` (the spacetime-pumping study).
 
 ## Start here
 
-1. Read the memory index (`~/.claude/projects/-home-ncn-git-tensor/memory/MEMORY.md`, loaded automatically in
-   this project directory): machines, the user's decisions, strategy, saved study ideas. Private machine details
-   live only there, never in this public repository.
-2. Read `context_ai_assisted_development/08_documentation/roadmap_progress.md`: the rules at the top, every item,
-   and the dated log at the bottom (newest first). The "roadmap loop" prompt continues from the first open item.
-3. Check `context_ai_assisted_development/09_literature/`: if a digest is newer than the last entry of
-   `triage.md`, triage it (adopt / watch / skip) and present the adopt proposals to the user.
+1. Read the memory index (`~/.claude/projects/-home-ncn-git-tensor/memory/MEMORY.md`, loaded automatically in this
+   project directory): machines, the user's decisions, strategy, study ideas, website structure. Private machine
+   details live only there, never in this public repository. (If the new account uses its own config directory,
+   the memory is not there: copy or link `~/.claude/projects/-home-ncn-git-tensor/`.)
+2. Read `context_ai_assisted_development/08_documentation/roadmap_progress.md`: rules at the top, every item, the
+   preliminary version plan (section "Version plan"), and the dated log at the bottom (newest first). The "roadmap
+   loop" prompt continues from the first open item of the current version.
+3. Literature watch: `context_ai_assisted_development/09_literature/` (weekly digest from the user's crontab,
+   Mondays 07:13); triage new digests (adopt / watch / skip) and propose adopt items to the user.
 
 ## Working rules (the user's)
 
 - After each step: tick it, log line, commit and push **both** repositories (this one and the website,
-  `/home/ncn/git/NumericalSolutionWWW`, deployed only with `./deploy.sh`; never edit inside `<!-- gen:… -->`).
-- Ask before publishing to crates.io; ask before renting cloud GPUs (state card and price); ask before posting
-  publicly under the user's name.
-- Bit-for-bit: GPU results must equal the processor's (fmad off, same operation order, device functions
-  inlined: AMD overflows its stack otherwise). New GPU code comes with a test comparing every value.
-- Public texts never name other codes as targets ("parity" is pursued through individual roadmap items).
+  `/home/ncn/git/NumericalSolutionWWW`, deployed only with `./deploy.sh`, which runs a link check; never edit inside
+  `<!-- gen:… -->`, change the data or `build/build.py` instead).
+- Ask before publishing to crates.io, before renting cloud GPUs (state card and price), before posting publicly
+  under the user's name, before changing the user's stated principles or texts about them.
+- GPU results must equal the processor's bit for bit; new GPU code comes with a test comparing every value.
+- Public texts never name other codes as targets (parity is pursued through individual roadmap items).
+- Never stop or touch production (pumping study, phase D) on iconia; stop only your own processes, by PID.
 - Keep status messages short; the user often reads on a phone.
+
+## Releases
+
+0.5.0 published 13 Dec (six crates incl. nr-farm). **0.6 in progress on main** (preliminary scope: 2g, 2i, 2j, 2k,
+3w-a, 7k, 7l). Done for 0.6: 2i (chains of refinement boxes per black hole, CPU+GPU, `[grid] chains_from`), 2j
+(waveforms: `waves` observer, extrapolation, strain, `nr-run waves`), 2k spin part (`horizon_spin`, horizon columns
+J_x..chi), 7k (study tags), 7l (pump crate optional in nr-run: `--features pump`). The CHANGELOG's "Unreleased"
+section lists everything. Before releasing 0.6: finish 2g (below), update the website's `data/capabilities.json`,
+run all tests (workspace on the laptop, GPU crate on iconia), then ask the user.
 
 ## Where things stand
 
-**Releases on crates.io:** 0.5.0 (13 Dec; six crates: numerical-relativity, -tensor, -gpu, -pump, nr-run, nr-farm).
-Next: 0.6 (orbiting binaries; see the preliminary version plan in the roadmap file, which pairs each version
-with studies).
+**2g, the binary** (`benchmarks/results/black_holes/binary_r1.md`): the first equal-mass binary merged on the GPU
+(R1 Bowen–York data, chains of boxes, 1 h 55 min): remnant χ = 0.6875 (Scheel et al. 2009: 0.68646), mass 0.8%
+high, E_rad 3.4%, mass balance 0.999. Left: a resolution series; the (2,2) waveform against a catalogue waveform;
+check R1's parameters against Brügmann et al. 2008; in the next run search the individual horizons one level
+coarser (`level = 6`, they outgrow the finest box) and put the constraint observer in a shell outside the holes.
 
-**Study 2, collapse and migration of an unstable neutron star** (`studies/unstable-star-collapse/`, results in
-`results/README.md`, website pages studies/unstable-star-collapse/ with Overview, Results, Log): migration done in
-boxes of half-width 12 and 24 (period ≈ 130, 11% of the matter leaves the larger box); collapse triggered by an
-inward velocity kick (threshold between 0.003 and 0.006; horizon mass 0.6% above the star's). Pressure cuts at
-fixed metric migrate (compact star). Next: the collapse at spacing 0.125 (193³, box 12), comparison with the
-literature; the migration's resolution study needs fluids with refinement (5f).
+**2k, rest:** approximate Killing vector for distorted horizons, multipoles, balance against the radiation.
 
-**GPU survey:** 30 models tested, all bit for bit (`benchmarks/results/gpu_devices/`, website device table from
-`gpu/devices.json`). Untested: RTX PRO 5000 Blackwell, GeForce 3080 Ti / 3090 Ti / 4070 Ti / 4080, B300.
-RunPod (`runpod` plugin) has no pods running; about $7 left.
+**3w-a:** overlap the next point's initial-data solve with the current GPU evolution (pumping-study queue).
 
-**Community:** GitHub Discussions on the repository (categories, 5 opening posts), giscus comments on the website,
-Community page. Outreach to the wider community only after several studies across categories (memory).
+**Study 2, unstable neutron star** (`studies/unstable-star-collapse/`, website studies/unstable-star-collapse/):
+migration (period ≈ 130) and collapse (kick threshold 0.003–0.006, horizon mass 0.6% above the star's) done at one
+resolution. The finer collapse run (193³, `runs/collapse_vm001_h0125_box12.toml`) and the RTX 4090 speed
+measurement (GP4) are **queued on iconia** behind production: waiter process 83184 there waits for production's
+GPU queue (PID 11289) to end, then for no nr-run, then runs GP4 (log `~/runs/gp4_rtx4090.log`) and the collapse run
+(`~/runs/collapse_vm001_h0125_box12/`). When they finish: put the 4090's ns per point into `gpu/devices.json`, add
+the collapse convergence to the study.
 
-**Roadmap:** extended today with every gap to the established codes and to recent papers (2i–2o, 5c–5l, 7a–7j);
-the weekly literature watch runs from the user's crontab (Mondays 07:13).
+**GPU survey:** 30 models tested bit for bit (RTX A6000 added 13 Dec; $0.27 on RunPod). Still untested and out of
+stock on RunPod today: RTX PRO 5000 Blackwell, 3090 Ti, 4080, 3080 Ti, 4070 Ti; the B300 could not be created all
+day (community cloud, approved at $6.94/h; the retry job was stopped at the switch). RunPod: no pods, balance $7.15.
 
-**Production (spacetime-pumping study, phase D)** runs on the GPU machine from the frozen tag
-`phase-d-production`; never sync main into it (main goes to `git/tensor-main` there).
+**Website (restructured 13 Dec, all user-approved):** menu "Software" (was Package) with six tabs: Overview, Get
+started, Features (`data/capabilities.json`), Comparison (`data/comparison.json`), Supported GPUs
+(`gpu/devices.json`), Releases and citing. Studies overview generated from `data/studies.json` with a faceted tag
+filter (any within a group, all across groups). Stylesheet links carry a content fingerprint (cache busting).
+Privacy policy and terms cover only the websites (the user's Google-sign-in app is personal: no mention). About:
+Claude's share updated (390 of 438 commits); "Digital sovereignty" reworded by the user's choice (free software
+wherever we can, proprietary services named).
+
+**Production (pumping study, phase D)** runs on iconia from the frozen tag `phase-d-production` (GPU queue PID 11289,
+CPU queue PID 18997); never sync main into it (main goes to `git/tensor-main` there).
+
+## Open questions for the user
+
+None pending. Possible next proposals: the 2g resolution series (two more runs, a few hours each on the 4090 next
+to production), then release 0.6.
