@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width), `centre` (grid centre) | t, H_rms, M_rms |
 //! | `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
-//! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6) | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi |
+//! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6); without `puncture`: the common horizon, searched once the punctures are within `max_separation` (3 total masses) | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::waveforms`], each sphere on the finest level that holds it) |
@@ -625,7 +625,15 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     let hs = HorizonSettings { l_max: key_usize(o, "l_max", 6), n_theta: 2 * key_usize(o, "l_max", 6) + 2, tol: 1e-7, ..Default::default() };
                     // the common horizon of several punctures (no `puncture` key): from the last surface
                     // found, else from ellipsoids along the punctures' axis (find_common_horizon)
+                    // ... and only once the punctures are within `max_separation` (default 3 total masses) of each
+                    // other: a common horizon forms well inside that, and a failing search is expensive
+                    let sep = tracked.iter().flat_map(|a| tracked.iter().map(move |b| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt())).fold(0.0f64, f64::max);
+                    let near = sep <= key_f64(o, "max_separation", 3.0 * total_mass);
                     let common = !o.keys.contains_key("puncture") && tracked.len() >= 2;
+                    if common && !near {
+                        out.push(&names[i], &[t, f64::NAN, f64::NAN, f64::NAN, f64::NAN, f64::NAN, f64::NAN, f64::NAN, f64::NAN]);
+                        continue;
+                    }
                     let found = if common {
                         let warm = horizon_coefs[i].clone().filter(|c| c.len() == (hs.l_max + 1) * (hs.l_max + 1)).and_then(|c| crate::horizon::find_horizon_from(grid_l, local, c, &hs));
                         warm.or_else(|| {
