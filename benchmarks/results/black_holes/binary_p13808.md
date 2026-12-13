@@ -4,14 +4,14 @@
 > puncture equation with far-field boundary values of its own source, so the data near the black holes depended
 > on the box sizes. These numbers are not final.
 
-> **Not R1.** This run was meant as the R1 configuration of Brügmann et al. 2008, with its parameters as
-> remembered. Checked against the paper the same day (Sec. VI.A): R1 has mass parameters 0.483 and momenta 0.133;
+> **Not R1.** This run was meant as the R1 configuration of Brügmann et al. 2008, but Claude took its parameters
+> from memory instead of the paper, and they were wrong. Checked against the paper the same day (Sec. VI.A): R1 has mass parameters 0.483 and momenta 0.133;
 > this run had 0.4824 and 0.13808, about 4% more momentum (initial J 0.899 against 0.866), hence fewer orbits
 > (about 1.5 against 1.8). It stays as the first binary through merger; the corrected R1 is `binary_r1.toml`
 > (files renamed from binary_r1.* to binary_p13808.*).
 
 Run file `runs/black_holes/binary_p13808.toml`: Bowen–York punctures with quasi-circular momenta (mass parameters
-0.4824 at x = ±3.257, momenta ±0.13808; the "R1" configuration of Brügmann et al. 2008 as remembered, to be checked
+0.4824 at x = ±3.257, momenta ±0.13808; meant as the "R1" configuration of Brügmann et al. 2008 (parameters taken from memory, wrong), to be checked
 against the paper), 7 levels (outer boundary 80, finest spacing 1/32), one chain of 45³ boxes per black hole from
 level 5 on, on the RTX 4090 next to the production runs: 6918 s.
 
