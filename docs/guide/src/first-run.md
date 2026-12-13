@@ -59,7 +59,7 @@ resumed run gives the same result as an uninterrupted one, to the last bit.
 
 `results/first.h5` is one HDF5 file: a group per observer with one dataset per column, and the run
 file, the program version and the git commit as attributes. Read it with any HDF5 tool, or print it
-as CSV with the package's example:
+as CSV with the software's example:
 
 ```sh
 cargo run --release -p numerical-relativity --example h5dump -- results/first.h5 fluid

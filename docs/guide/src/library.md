@@ -94,4 +94,4 @@ radiated energy and angular momentum. The full API is on
 
 ## Study plugins
 
-A study with its own run files plugs into `nr-run` as a plugin: see [Extending the package](plugins.md).
+A study with its own run files plugs into `nr-run` as a plugin: see [Extending the software](plugins.md).

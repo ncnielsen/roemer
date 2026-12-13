@@ -1,6 +1,6 @@
 # Run-file reference
 
-> **Two formats.** Format 2 describes any evolution the package can do (grids and refinement
+> **Two formats.** Format 2 describes any evolution the software can do (grids and refinement
 > levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 2](#format-2)
 > below. Format 1 is **frozen**: it keeps working for
 > reproducing the study, but gets no new features; new runs use format 2. See [Format versions](#format-versions).

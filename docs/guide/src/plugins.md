@@ -1,13 +1,13 @@
-# Extending the package: study plugins
+# Extending the software: study plugins
 
-The package is built to be extended without changing it. Two extension points cover most needs:
+The software is built to be extended without changing it. Two extension points cover most needs:
 
 - **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
   ([Your own matter](matter.md)).
 - **Your own study** plugs into the `nr-run` program as a *study plugin*: its own run-file format, its own runner
   and measurements, its own conversion of old files. This chapter describes plugins.
 
-A plugin lives in the study's own crate. The package never depends on it, and the general `nr-run` installs
+A plugin lives in the study's own crate. The software never depends on it, and the general `nr-run` installs
 without it; a program that needs the study is built with it.
 
 ## When to write a plugin
@@ -40,7 +40,7 @@ one ([GPU: several runs in a row](gpu.md#several-runs-in-a-row-initial-data-prep
 exactly what `run` would compute itself, so the results do not change.
 
 `nr-run` reads and checks every file before it runs any of them, so a mistake in the tenth file is found before
-hours of computing on the first nine. Format-2 files are always read by the package itself.
+hours of computing on the first nine. Format-2 files are always read by the software itself.
 
 ## Writing one
 
@@ -93,12 +93,12 @@ nr-run plugins                           # lists the plugins built in
 Plugins are compiled into the program, not loaded from shared libraries at run time. Rust has no stable binary
 interface, so a separately compiled plugin would have to match the program's compiler and every dependency
 exactly, and loading it would need unsafe code. Compiled in, a plugin is checked by the compiler against the
-package it is built with, costs nothing at run time, and keeps the guarantees of the rest of the code: GPU
+version of the software it is built with, costs nothing at run time, and keeps the guarantees of the rest of the code: GPU
 support and results that are identical bit for bit.
 
 ## Keeping plugins working
 
-A plugin that is off by default is not compiled by a default build, so a change in the package could break it
+A plugin that is off by default is not compiled by a default build, so a change in the software could break it
 unnoticed. Two tests prevent that for the repository's plugins:
 
 - `nr-run`'s test `plugin_features` builds `nr-run` with every plugin feature listed in its `Cargo.toml`
