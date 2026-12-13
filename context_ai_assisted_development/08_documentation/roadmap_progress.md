@@ -485,6 +485,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 04:39: study 2 collapse threshold (half-width 12, h = 0.25): inward kick 0.003 migrates, 0.006 collapses (horizon t = 70, M_irr 1.4557, 0.6% above M).
 - 13 Dec 2026, 03:55: study 2: the outward push was the outer boundary of the small box (half-width 12: an inward kick of 0.01 collapses, horizon at t = 55); pressure cuts at fixed metric migrate (compact star, ε ≈ 0.8); TOV data fixed at the centre; star constraints include the fluid.
 - 13 Dec 2026, 02:33: study 2 collapse: run-file keys pressure_factor and velocity, horizon observer for star runs, COLLAPSED_LAPSE (cold recovery where α < 0.2); an inward kick 0.05 collapses (horizon t = 41, M_irr 1.4735); open question: a systematic outward push at t ≈ 20–25.
 - 12 Dec 2026, 23:48: 0.5 ready to publish: changelog and guide done; tests: workspace 181 passed / 0 failed (13 ignored), GPU crate on the RTX 4090 19 passed / 0 failed (1 ignored). Waiting for the user's go.
