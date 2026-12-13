@@ -85,6 +85,10 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 
 [initial_data]
 kind = "punctures"       # "flat", "punctures" or "tov" (a neutron star, below)
+solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
+# n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
+# n_b = 40
+# n_phi = 16
 [[initial_data.puncture]]
 mass = 0.5
 position = [0.0625, 0.0625, 1.0]   # not on a grid point of any level

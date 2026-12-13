@@ -65,5 +65,6 @@ pub mod runner;
 pub mod simulation;
 pub mod sphere;
 pub mod testbeds;
+pub mod two_punctures;
 pub mod z4c;
 pub mod z4c_grid;
