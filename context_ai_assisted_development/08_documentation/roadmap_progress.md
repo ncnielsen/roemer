@@ -671,7 +671,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
-- 14 Dec 2026, 00:40: 7c out of 0.7 (user): the constraint-preserving boundary on the cube is worse than NewRad so far; branch exp/cpbc-7c, retry with SBP-SAT (with 7b, 1.0).
+- 14 Dec 2026, 00:55: 7c out of 0.7 (user): the constraint-preserving boundary on the cube is worse than NewRad so far; branch exp/cpbc-7c, retry with SBP-SAT (with 7b, 1.0).
 - 13 Dec 2026, 23:30: PyPI: numerical-relativity 0.8.0a1 published (pre-approved by the user): Linux x86_64 wheel (abi3, Python ≥ 3.9) and source package, built from main (core 0.6.0 + 0.7 work), 7 Python tests on the final wheel. The user swaps the account-wide token for a project-scoped one.
 - 13 Dec 2026, 22:31: 6r done (references to record on the GPU): release integration test (R1 binary, star collapse, head-on on the GPU against benchmarks/regression/reference.toml); R1 references from binary_r1.h5; star and head-on to be recorded on the 4090.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
