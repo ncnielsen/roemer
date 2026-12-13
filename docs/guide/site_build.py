@@ -84,7 +84,7 @@ def main():
         h = re.sub(r"<title>.*?</title>", f"<title>{html.escape(page_title)} — numerical-relativity user guide — Numerical Solution</title>", head)
         h = re.sub(r'<meta name="description" content="[^"]*">',
                    f'<meta name="description" content="numerical-relativity user guide: {html.escape(plain(title))}.">', h)
-        prev = f'<a class="prev" href="{chs[i-1][1]}"><small>&larr; Previous</small>{chs[i-1][0]}</a>' if i > 0 else '<a class="prev" href="../software.html"><small>&larr; Previous</small>The package</a>'
+        prev = f'<a class="prev" href="{chs[i-1][1]}"><small>&larr; Previous</small>{chs[i-1][0]}</a>' if i > 0 else '<a class="prev" href="../releases.html"><small>&larr; Previous</small>Releases and citing</a>'
         nxt = f'<a class="next" href="{chs[i+1][1]}"><small>Next &rarr;</small>{chs[i+1][0]}</a>' if i + 1 < len(chs) else '<a class="next" href="../verification.html"><small>Next &rarr;</small>Verification</a>'
         page = f"""{h}<main>
 <section class="page-head">
