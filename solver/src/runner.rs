@@ -10,7 +10,7 @@
 //! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6) | t, M_irr, mean_radius, residual |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
-//! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::waveforms`]) |
+//! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::waveforms`], each sphere on the finest level that holds it) |
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
 //! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies
@@ -193,7 +193,8 @@ pub fn describe(rf: &RunFile) -> String {
         (g.points - 1) as f64 / 2.0 * g.spacing,
         (g.points - 1) as f64 / 2.0 * g.spacing / (1u64 << (g.levels - 1)) as f64,
         pts as f64 / 1e6,
-        pts as f64 * 22.0 * 8.0 * 6.0 / 1e9
+        // about nine copies of the 22 fields per point (state, RK4 stages, the parent states for the bands)
+        pts as f64 * 22.0 * 8.0 * 9.0 / 1e9
     );
     if let Some(c) = g.chains_from {
         s += &format!("; levels {}.. one box of {}³ per puncture", c + 1, g.chain_points);
@@ -649,12 +650,15 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 "waves" => {
                     let l_max = key_usize(o, "l_max", 4);
                     let nt = key_usize(o, "n_theta", 2 * l_max + 4);
-                    let c = &r.levels[0][0].grid;
-                    let w = c.weyl_fields();
+                    // each sphere on the finest level whose first box holds it (with the interpolation's margin)
+                    let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
                     let mut row = vec![t];
                     for rad in wave_radii(o, &r) {
+                        let l = (0..r.levels.len()).rev().find(|&l| rad < half_width(&r, l) - 3.0 * r.levels[l][0].grid.h() && r.levels[l][0].origin == r.levels[0][0].origin).unwrap_or(0);
+                        let c = &r.levels[l][0].grid;
+                        let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
                         let sphere = crate::sphere::SphereQuadrature::new(rad, nt);
-                        let psi4 = crate::psi4::sample_psi4(&w, c.n(), c.h(), &sphere);
+                        let psi4 = crate::psi4::sample_psi4(w, c.n(), c.h(), &sphere);
                         for v in crate::waveforms::modes(&sphere, &psi4, l_max as i64) {
                             row.extend(v);
                         }
