@@ -806,7 +806,7 @@ const CK_FLUID_MAGIC: &[u8; 8] = b"NRCKFL01";
 fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     use crate::fluid::GammaLaw;
     use crate::fluid3d::{Fluid3d, FluidZ4c, Tov};
-    let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor } = rf.initial_data else { unreachable!() };
+    let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } = rf.initial_data else { unreachable!() };
     for o in &rf.observe {
         if !["constraints", "adm", "fluid", "horizon"].contains(&o.kind.as_str()) {
             return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon)", o.kind));
@@ -833,6 +833,15 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         let mut q = tov.at(x).1;
         if pressure_factor != 1.0 {
             q[4] *= pressure_factor;
+        }
+        // a radial velocity a·r/R inside the star: v^i = a x^i / R
+        if velocity != 0.0 && q[0] > rho_atm {
+            let rb = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+            if rb < tov.radius_isotropic {
+                for d in 0..3 {
+                    q[1 + d] = velocity * x[d] / tov.radius_isotropic;
+                }
+            }
         }
         q
     });

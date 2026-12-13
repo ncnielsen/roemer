@@ -24,6 +24,8 @@ published crates.
   common horizon. Found up to the critical separation of Brill–Lindquist data, and from t = 6 at every output in
   the head-on collision.
 - Example `h5dump`: prints an HDF5 output as CSV.
+- Star runs: `[initial_data] pressure_factor` and `velocity` (perturbations that start a collapse or a migration),
+  and the `horizon` observer (with the rest mass outside the horizon).
 - Neutron stars: rest mass of TOV stars (`Tov::rest_mass`), example `tov_sequence` (equilibrium sequence,
   maximum mass, the stable partner of an unstable star).
 
@@ -34,7 +36,9 @@ published crates.
 - The fluid's primitive recovery caps the momentum at |S| < τ + D and recovers cold matter near the atmosphere
   (density up to 10⁶ × the atmosphere) without failing; on the processor and the GPU alike. Found by the
   migration of an unstable star, where the surface failed at t = 52.
-- GPU fluid errors name the first failing point with its conserved variables.
+- Inside a collapse (lapse below 0.2) a failed primitive recovery takes the cold recovery instead of stopping the
+  run.
+- GPU fluid errors name the first failing point with its conserved variables and lapse.
 
 ### Tested (GPU)
 - The survey of 12 December 2026: 32 models from consumer to data-centre cards, every GPU test bit for bit

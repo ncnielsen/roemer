@@ -493,6 +493,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 02:33: study 2 collapse: run-file keys pressure_factor and velocity, horizon observer for star runs, COLLAPSED_LAPSE (cold recovery where α < 0.2); an inward kick 0.05 collapses (horizon t = 41, M_irr 1.4735); open question: a systematic outward push at t ≈ 20–25.
 - 12 Dec 2026, 23:48: 0.5 ready to publish: changelog and guide done; tests: workspace 181 passed / 0 failed (13 ignored), GPU crate on the RTX 4090 19 passed / 0 failed (1 ignored). Waiting for the user's go.
 - 12 Dec 2026, 22:55: 0.5 (E) done: the head-on on the GPU finds the common horizon from t = 6.0 at every output. Study 2 migration run 1: migrates and oscillates, but 27% of the rest mass lost through the box edge; half-width-24 run started.
 - 12 Dec 2026, 22:47: 3z-c (Windows data-centre test) and 6x-d (pumping study as a run-file kind) rejected by the user.

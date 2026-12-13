@@ -23,3 +23,36 @@ Output: `migration_h025.h5` (series `fluid` every 1, `constraints` every 10), th
   stable partner of the *full* mass (1.347·10⁻³) is therefore not tested by this run.
 - **Next:** the same run in a box of half-width 24 (`runs/migration_h025_box24.toml`, 193³ points, started
   12 Dec 22:59), then the resolution study.
+
+## Collapse tests, half-width 6, to t = 80 (`runs/collapse_*.toml`, 13 Dec; outputs in `collapse_tests/`)
+
+How to push the unstable star into collapse instead of migration:
+
+| run | perturbation | spacing | outcome |
+|---|---|---|---|
+| pf099_h025_cpu | pressure × 0.99 | 0.25 | migrates (ρ_c 1.11·10⁻³ at t = 60) |
+| pf098_h025 | pressure × 0.98 | 0.25 | migrates |
+| pf095_h025 | pressure × 0.95 | 0.25 | migrates |
+| pf099_h0125 | pressure × 0.99 | 0.125 | migrates |
+| vp001_h025 | velocity +0.01·r/R (outward) | 0.25 | migrates |
+| vm001_h025 | velocity −0.01·r/R (inward) | 0.25 | compressed to ρ_c 8.50·10⁻³ at t = 20, then migrates |
+| vm005_h025 | velocity −0.05·r/R (inward) | 0.25 | **collapses** |
+
+**The collapse (vm005).** The central lapse falls from 0.27 to 0.04 by t = 45; an apparent horizon appears at
+t = 41 (M_irr 1.262, mean coordinate radius 0.66) and grows to M_irr 1.4735 by t = 53, 1.8% above the star's
+gravitational mass 1.4476 on this coarse grid; the rest mass outside the horizon falls from 0.36 (t = 41) to
+1.0·10⁻⁴ (t = 53), so practically the whole star falls in. The run stops at t = 54.3, when the state inside the
+black hole (lapse 0.21, r = 0.75, inside the horizon at 1.10) becomes NaN: evolving long after the collapse
+needs a treatment of the interior (roadmap 2n, excision) or a finer grid.
+
+Two fixes came out of this: in a region where the lapse is below 0.2 (`fluid3d::COLLAPSED_LAPSE`, only inside a
+collapse) a failed primitive recovery takes the cold recovery instead of stopping the run, on the processor and
+the GPU alike; and the GPU's error message gives the lapse at the failing point.
+
+**Open question.** The star leaves its equilibrium outward at t ≈ 20–25 in every run except the strongest inward
+kick, almost independent of the perturbation (pressure lowered by up to 5%) and of the resolution (0.25 and
+0.125). In the literature a pressure perturbation of about 10⁻⁶ decides between migration and collapse, so
+some systematic outward push in our setup is much larger than truncation error. Candidates: the initial data's
+constraint violation at the star's surface (H_rms 0.025 at t = 0), the gauge's initial adjustment (1+log and the
+Gamma-driver starting from the TOV lapse and zero shift), the atmosphere. To be investigated before the
+comparison with published collapse times.
