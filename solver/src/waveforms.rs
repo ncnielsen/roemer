@@ -61,6 +61,44 @@ fn sample(times: &[f64], v: &[[f64; 2]], t: f64) -> Option<[f64; 2]> {
     Some(out)
 }
 
+/// Samples `rows` (each row: t, then values) taken at uneven times, resampled onto an even grid from the first to
+/// the last time with the same number of samples, by 4-point Lagrange interpolation (exact for cubics). The
+/// observers sample at the first step at or after each output time, so when the time step does not divide the
+/// output interval the times are uneven; the fixed-frequency integration ([`radiated`], [`strain`]) needs even
+/// samples. Rows that are already even are returned unchanged.
+pub fn resample_even(rows: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let n = rows.len();
+    if n < 4 {
+        return rows.to_vec();
+    }
+    let t: Vec<f64> = rows.iter().map(|r| r[0]).collect();
+    let dt = (t[n - 1] - t[0]) / (n - 1) as f64;
+    if t.windows(2).all(|w| ((w[1] - w[0]) - dt).abs() <= 1e-9 * dt) {
+        return rows.to_vec();
+    }
+    let mut j = 0;
+    (0..n)
+        .map(|k| {
+            let tk = t[0] + k as f64 * dt;
+            while j + 2 < n - 1 && t[j + 2] <= tk {
+                j += 1;
+            }
+            // the four samples j-1..j+2 around tk, clamped to the ends
+            let a = j.saturating_sub(1).min(n - 4);
+            let idx = [a, a + 1, a + 2, a + 3];
+            let w: Vec<f64> = idx
+                .iter()
+                .map(|&p| idx.iter().filter(|&&q| q != p).map(|&q| (tk - t[q]) / (t[p] - t[q])).product())
+                .collect();
+            let mut out = vec![tk];
+            for c in 1..rows[0].len() {
+                out.push(idx.iter().zip(&w).map(|(&p, wp)| wp * rows[p][c]).sum());
+            }
+            out
+        })
+        .collect()
+}
+
 /// Extrapolate one mode to null infinity. `radii` are the extraction spheres' coordinate radii, `series[k]`
 /// the mode's values at radius k at `times` (the same for every radius), `mass` the total mass (for R and
 /// r*), `order` the polynomial order in 1/R (1 or 2 usually; at most radii − 1). Returns the retarded times
@@ -148,6 +186,25 @@ pub fn radiated(modes: &[Vec<[f64; 2]>], l_max: i64, dt: f64, omega0: f64) -> (f
 
 #[cfg(test)]
 mod tests {
+    /// Uneven samples of a smooth signal, resampled evenly, reproduce it to the interpolation error; even samples
+    /// come back unchanged.
+    #[test]
+    fn resample_even_samples() {
+        let f = |t: f64| (0.1 * t).sin() + 0.5 * (0.05 * t).cos();
+        let times: Vec<f64> = (0..200).map(|k| { let base = k as f64 * 1.0; base + if k % 3 == 1 { 0.25 } else { 0.0 } }).collect();
+        let mut times = times;
+        let last = *times.last().unwrap();
+        times[199] = last.round();
+        let rows: Vec<Vec<f64>> = times.iter().map(|&t| vec![t, f(t)]).collect();
+        let out = super::resample_even(&rows);
+        let dt = out[1][0] - out[0][0];
+        assert!(out.windows(2).all(|w| ((w[1][0] - w[0][0]) - dt).abs() < 1e-12));
+        let err = out.iter().map(|r| (r[1] - f(r[0])).abs()).fold(0.0, f64::max);
+        assert!(err < 2e-5, "interpolation error {err}");
+        let even: Vec<Vec<f64>> = (0..20).map(|k| vec![k as f64 * 0.5, f(k as f64 * 0.5)]).collect();
+        assert_eq!(super::resample_even(&even), even);
+    }
+
     use super::*;
     use crate::psi4::spin_weighted_ylm;
 

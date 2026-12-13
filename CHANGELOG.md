@@ -44,6 +44,12 @@ All notable changes are recorded here. The format follows
 - Horizon spin: `horizon::horizon_spin` (quasi-local angular momentum, Christodoulou mass, dimensionless spin);
   the `horizon` observer adds the columns J_x, J_y, J_z, M_H and chi.
 
+### Fixed
+- `nr-run waves` with uneven sample times (when the time step does not divide the observer's interval) took
+  the first interval as the step for every sample, overestimating the radiated energy; the samples are now
+  resampled onto an even grid first (`waveforms::resample_even`, 4-point Lagrange). Runs whose step divides the
+  interval are unchanged.
+
 ### Changed
 - `nr-run` reads the spacetime-pumping study's run files (format 1) only with the cargo feature `pump`
   (`cargo install nr-run --features pump`), so the general tool installs without the study's crate. Format-2
