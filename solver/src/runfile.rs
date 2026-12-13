@@ -525,4 +525,45 @@ radius = 10.0
             other => panic!("{other:?}"),
         }
     }
+
+    /// Format policy (roadmap 6x-f): every format-2 run file in the repository parses with the current reader,
+    /// so a format change cannot silently break the repository's own runs. Skipped outside the repository
+    /// (e.g. in the crate published on crates.io).
+    #[test]
+    fn every_repository_run_file_parses() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let dirs = ["benchmarks/runs", "studies"];
+        if !dirs.iter().all(|d| root.join(d).is_dir()) {
+            return;
+        }
+        fn walk(d: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    if !p.ends_with("results") {
+                        walk(&p, out);
+                    }
+                } else if p.extension().is_some_and(|x| x == "toml") {
+                    out.push(p);
+                }
+            }
+        }
+        let mut files = Vec::new();
+        for d in dirs {
+            walk(&root.join(d), &mut files);
+        }
+        let mut n = 0;
+        let mut bad = Vec::new();
+        for f in &files {
+            let text = std::fs::read_to_string(f).unwrap();
+            if is_format_2(&text) {
+                n += 1;
+                if let Err(e) = parse(&text) {
+                    bad.push(format!("{}: {e}", f.display()));
+                }
+            }
+        }
+        assert!(n > 0, "no format-2 run files found");
+        assert!(bad.is_empty(), "run files that no longer parse:\n{}", bad.join("\n"));
+    }
 }
