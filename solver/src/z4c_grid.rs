@@ -6,7 +6,8 @@
 //! periodic (for the standard test problems) or a 3-cell Sommerfeld band
 //! (χ, γ̃ → flat values, α → 1 at speed √2, everything else → 0).
 
-use crate::boundary::{coord, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
+use crate::boundary::{coord, in_band, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
+pub use crate::cpbc::OuterBoundary;
 use crate::z4c::{
     advect_upwind4, from_adm, inverse, sym6, z4c_rhs, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
     Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
@@ -77,12 +78,14 @@ pub struct Z4cGrid {
     /// the fluid module (`fluid3d`). None: no extra source (the code path is the one
     /// without it).
     source: Option<std::sync::Arc<Vec<Z4cMatter>>>,
+    /// The condition of the outer band ([`OuterBoundary`]; radiative unless set).
+    outer: OuterBoundary,
 }
 
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None, outer: OuterBoundary::Radiative }
     }
 
     /// A periodic box of `dims` = (nx, ny, nz) points with spacing `h`, for problems that vary
@@ -92,7 +95,7 @@ impl Z4cGrid {
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
         assert!(dims.iter().all(|&d| d >= 1));
         let npts = dims[0] * dims[1] * dims[2];
-        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None, outer: OuterBoundary::Radiative }
     }
 
     /// Points along x, y and z.
@@ -118,7 +121,7 @@ impl Z4cGrid {
         let nm = matter.field_names().len();
         assert!(nm <= crate::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::matter::MAX_MATTER_FIELDS);
         let stride = F + nm;
-        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
+        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None, outer: OuterBoundary::Radiative }
     }
 
     /// The matter model, if any.
@@ -408,6 +411,19 @@ impl Z4cGrid {
     pub fn set_prescribed_boundary(&mut self, on: bool) {
         assert_eq!(self.boundary, Z4cBoundary::Sommerfeld, "only a Sommerfeld grid has a band to prescribe");
         self.prescribed = on;
+    }
+
+    /// The condition of the outer boundary band: radiative (the default) or the
+    /// constraint-preserving conditions of [`crate::cpbc`] (roadmap 7c). Only for a grid with a
+    /// band (not periodic); a grid whose band is prescribed ignores it.
+    pub fn set_outer_boundary(&mut self, outer: OuterBoundary) {
+        assert!(outer == OuterBoundary::Radiative || self.boundary == Z4cBoundary::Sommerfeld, "a periodic grid has no outer boundary");
+        self.outer = outer;
+    }
+
+    /// The condition of the outer boundary band.
+    pub fn outer_boundary(&self) -> OuterBoundary {
+        self.outer
     }
 
     /// The NewRad power of the outer boundary (None: plain Sommerfeld).
@@ -742,8 +758,111 @@ impl Z4cGrid {
                 Some(p) => sommerfeld_rhs_newrad(&self.data, &mut rhs, n, self.h, st, BAND, &fields, p),
                 None => sommerfeld_rhs(&self.data, &mut rhs, n, self.h, st, BAND, &fields),
             }
+            if self.outer == OuterBoundary::ConstraintPreserving {
+                self.cp_band(params, eps_ko, &mut rhs);
+            }
         }
         rhs
+    }
+
+    /// The constraint-preserving outer boundary ([`crate::cpbc`]): the boundary surface is the innermost
+    /// layer of the band (two cells inside the grid's edge), where every stencil of the bulk derivatives
+    /// still fits (centred, no one-sided differences); its K̂, Ã, Θ, Γ̃ follow the conditions, its α, β, χ,
+    /// γ̃ the bulk equations, plus a reach-2 Kreiss–Oliger term. The two outer layers are ghost points, as in Hilditch
+    /// et al. 2013: their right-hand side is the 4th-degree Lagrange extrapolation of the right-hand side
+    /// along the axis from the surface and the next four layers inside (axis by axis, x then y then z, so
+    /// edges and corners are filled from already-filled faces), so the ghost values stay the extrapolation
+    /// of the evolved values (with a relaxation towards it over one cell-crossing time). Matter fields keep
+    /// their radiative condition. Experimental: see the status in [`crate::cpbc`].
+    fn cp_band(&self, params: &Z4cParams, eps_ko: f64, rhs: &mut [f64]) {
+        if let Some(why) = crate::cpbc::unsupported(params) {
+            panic!("{why}");
+        }
+        let n = self.cube();
+        let st = self.stride;
+        let h = self.h;
+        let val = |ix: usize, iy: usize, iz: usize, f: usize| self.data[((ix * n + iy) * n + iz) * st + f];
+        let dep = |i: usize| i.min(n - 1 - i);
+        // 1. the surface: points of the cube [2, n−3]³ on its faces
+        rhs.par_chunks_mut(n * n * st).enumerate().for_each(|(ix, slab)| {
+            if dep(ix) < 2 {
+                return;
+            }
+            for iy in 2..n - 2 {
+                for iz in 2..n - 2 {
+                    if dep(ix).min(dep(iy)).min(dep(iz)) != 2 {
+                        continue;
+                    }
+                    let b = self.base(ix, iy, iz);
+                    let mut u = [0.0; F];
+                    u.copy_from_slice(&self.data[b..b + F]);
+                    let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
+                    let (d, dat, adv) = crate::cpbc::band_derivs(&val, [ix, iy, iz], n, h, beta);
+                    let mut matter = Z4cMatter::default();
+                    if let Some(m) = self.matter.as_deref() {
+                        let chi = u[Z_CHI];
+                        let mut gamma = [0.0; 6];
+                        for c in 0..6 {
+                            gamma[c] = u[Z_GT + c] / chi;
+                        }
+                        let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
+                        let p = crate::matter::MatterPoint { fields: &self.data[b + F..b + st], gamma, alpha: u[Z_ALPHA], beta, ktr, x: [self.coord(ix), self.coord(iy), self.coord(iz)] };
+                        matter = m.stress_energy(&p);
+                    }
+                    if let Some(src) = self.source.as_deref() {
+                        let e = &src[(ix * n + iy) * n + iz];
+                        matter.rho += e.rho;
+                        matter.s += e.s;
+                        for i in 0..3 {
+                            matter.s_i[i] += e.s_i[i];
+                        }
+                        for c in 0..6 {
+                            matter.s_ij[c] += e.s_ij[c];
+                        }
+                    }
+                    let bulk = z4c_rhs(&u, &d, &adv, &matter, params);
+                    let x = [self.coord(ix), self.coord(iy), self.coord(iz)];
+                    let mut r = crate::cpbc::cp_rhs(&u, &d, &dat, &adv, &bulk, x, params);
+                    if eps_ko != 0.0 {
+                        // 4th-order-accurate Kreiss–Oliger dissipation (reach 2, the widest that fits):
+                        // −σ h³ (D₊D₋)² / 16 = −σ/(16 h) × stencil sum
+                        let scale = -eps_ko / (16.0 * h);
+                        let sa = [n * n * st, n * st, st];
+                        for (f, rv) in r.iter_mut().enumerate() {
+                            let mut sum = 0.0;
+                            for a in sa {
+                                let v = |k: isize| self.data[(b as isize + k * a as isize) as usize + f];
+                                sum += v(2) - 4.0 * v(1) + 6.0 * v(0) - 4.0 * v(-1) + v(-2);
+                            }
+                            *rv += scale * sum;
+                        }
+                    }
+                    let o = (iy * n + iz) * st;
+                    slab[o..o + F].copy_from_slice(&r);
+                }
+            }
+        });
+        // 2. ghosts: extrapolate the right-hand side, axis by axis, and relax any difference between the
+        //    ghost values and the extrapolation of the evolved values (rounding, initial data) over one
+        //    cell-crossing time h
+        crate::cpbc::extrapolate_ghosts(rhs, n, st, F);
+        let mut ext = self.data.clone();
+        crate::cpbc::extrapolate_ghosts(&mut ext, n, st, F);
+        let rate = 1.0 / h;
+        rhs.par_chunks_mut(n * n * st).enumerate().for_each(|(ix, slab)| {
+            for iy in 0..n {
+                for iz in 0..n {
+                    if dep(ix).min(dep(iy)).min(dep(iz)) >= 2 {
+                        continue;
+                    }
+                    let b = self.base(ix, iy, iz);
+                    let o = (iy * n + iz) * st;
+                    for f in 0..F {
+                        slab[o + f] += rate * (ext[b + f] - self.data[b + f]);
+                    }
+                }
+            }
+        });
     }
 
     /// Electric and magnetic Weyl parts E_ij, B_ij ([`crate::psi4::weyl_eb`],
@@ -2011,6 +2130,131 @@ mod tests {
             (b1 / b2).log2()
         );
         assert!((e1 / e2).log2() > 2.5 && (b1 / b2).log2() > 2.5, "Maxwell constraints not converging");
+    }
+
+
+
+
+
+    /// Roadmap 7c: flat space is an exact stationary solution with the constraint-preserving boundary (the
+    /// conditions, the ghost extrapolation and its relaxation all give exactly 0).
+    #[test]
+    fn cpbc_flat_space_is_stationary() {
+        let mut g = Z4cGrid::new(15, 0.5, Z4cBoundary::Sommerfeld);
+        g.set_outer_boundary(OuterBoundary::ConstraintPreserving);
+        g.fill_from_adm(flat);
+        let r = g.rhs(&Z4cParams::default(), 0.1);
+        assert!(r.iter().all(|v| *v == 0.0), "largest |rhs| {:e}", r.iter().fold(0.0f64, |m, v| m.max(v.abs())));
+    }
+
+    /// Roadmap 7c: the constraint-preserving conditions are consistent: for an outgoing Teukolsky wave
+    /// (t = 3, when the ingoing part is negligible at the boundary) the boundary right-hand side of Ã_ij
+    /// at the surface points (faces, edges, corners) equals the exact ∂_tÃ_ij up to a difference that
+    /// shrinks with resolution, and those of K̂, Θ (exactly 0 here) and Γ̃ stay at truncation level.
+    /// Measured: relative difference 1.7% (n = 32) → 0.76% (n = 48) → 0.29% (n = 64) on the faces.
+    #[test]
+    fn cpbc_conditions_hold_for_an_outgoing_wave() {
+        let (amp, t0, half) = (1e-6, 3.0, 4.0);
+        let measure = |n: usize| {
+            let h = 2.0 * half / (n - 1) as f64;
+            let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            z.fill_from_adm(move |x| {
+                let hij = teukolsky_h(amp, t0, x, 0);
+                let hd = teukolsky_h(amp, t0, x, 1);
+                ([1.0 + hij[0], hij[1], hij[2], 1.0 + hij[3], hij[4], 1.0 + hij[5]], hd.map(|v| -0.5 * v), 1.0, [0.0; 3])
+            });
+            let params = Z4cParams::default();
+            let val = |ix: usize, iy: usize, iz: usize, f: usize| z.data[z.base(ix, iy, iz) + f];
+            let dep = |i: usize| i.min(n - 1 - i);
+            let (mut scale, mut diff, mut gauge) = (0.0f64, 0.0f64, 0.0f64);
+            for ix in 2..n - 2 {
+                for iy in 2..n - 2 {
+                    for iz in 2..n - 2 {
+                        if dep(ix).min(dep(iy)).min(dep(iz)) != 2 {
+                            continue;
+                        }
+                        let b = z.base(ix, iy, iz);
+                        let mut u = [0.0; F];
+                        u.copy_from_slice(&z.data[b..b + F]);
+                        let (d, dat, adv) = crate::cpbc::band_derivs(&val, [ix, iy, iz], n, h, [0.0; 3]);
+                        let bulk = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &params);
+                        let x = z.point(ix, iy, iz);
+                        let r = crate::cpbc::cp_rhs(&u, &d, &dat, &adv, &bulk, x, &params);
+                        // exact ∂_tÃ_ij = ∂_tK_ij to linear order (α = 1, χ = 1, K = 0), by a centred difference in t
+                        let k = |t: f64| teukolsky_h(amp, t, x, 1).map(|v| -0.5 * v);
+                        let (kp, km) = (k(t0 + 1e-4), k(t0 - 1e-4));
+                        for c in 0..6 {
+                            let exact = (kp[c] - km[c]) / 2e-4;
+                            scale = scale.max(exact.abs());
+                            diff = diff.max((r[Z_AT + c] - exact).abs());
+                        }
+                        gauge = gauge.max(r[Z_KHAT].abs()).max(r[Z_THETA].abs());
+                        for i in 0..3 {
+                            gauge = gauge.max(r[Z_GAM + i].abs());
+                        }
+                    }
+                }
+            }
+            (diff / scale, gauge / scale)
+        };
+        let ((d1, g1), (d2, g2)) = (measure(32), measure(48));
+        println!("7c consistency: |CP − exact| / |∂_tÃ| = {d1:.2e} (n = 32) → {d2:.2e} (n = 48); K̂, Θ, Γ̃ rhs {g1:.2e} → {g2:.2e}");
+        assert!(d1 < 0.03 && d2 < 0.6 * d1, "conditions not consistent with the outgoing wave: {d1:.2e} → {d2:.2e}");
+        assert!(g1 < 0.03 && g2 < 0.6 * g1, "gauge and Θ conditions: {g1:.2e} → {g2:.2e}");
+    }
+
+    /// Roadmap 7c, measurement (not a pass/fail test; ~10 minutes): a linear Teukolsky wave (A = 10⁻⁶, puncture
+    /// gauge) leaves the box [−4, 4]³; the Hamiltonian constraint (RMS over r ≤ 2.5, in units of A) and the
+    /// metric error against the exact wave in r ≤ 2, radiative (NewRad, power 1) against constraint-preserving.
+    /// `N` sets the points per side (default 32; even, so no point lies on the origin).
+    #[test]
+    #[ignore]
+    fn cpbc_teukolsky_wave_leaving_the_box() {
+        let n: usize = std::env::var("N").ok().and_then(|v| v.parse().ok()).unwrap_or(32);
+        let (amp, half, t_end) = (1e-6, 4.0, 10.0);
+        let data = move |t: f64| {
+            move |x: [f64; 3]| {
+                let hij = teukolsky_h(amp, t, x, 0);
+                let hd = teukolsky_h(amp, t, x, 1);
+                ([1.0 + hij[0], hij[1], hij[2], 1.0 + hij[3], hij[4], 1.0 + hij[5]], hd.map(|v| -0.5 * v), 1.0, [0.0; 3])
+            }
+        };
+        for outer in [OuterBoundary::Radiative, OuterBoundary::ConstraintPreserving] {
+            let h = 2.0 * half / (n - 1) as f64;
+            let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            z.set_radpower(Some(1.0));
+            z.set_outer_boundary(outer);
+            z.fill_from_adm(data(0.0));
+            let params = Z4cParams::default();
+            let dt = 0.25 * h;
+            let steps = (t_end / dt).round() as usize;
+            let every = (1.0 / dt).round() as usize;
+            for s in 0..=steps {
+                if s % every == 0 {
+                    let c = z.constraints(2.5);
+                    let exact = data(s as f64 * dt);
+                    let mut e: f64 = 0.0;
+                    for ix in 0..n {
+                        for iy in 0..n {
+                            for iz in 0..n {
+                                let x = z.point(ix, iy, iz);
+                                if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] <= 4.0 {
+                                    let (ge, _, _, _) = exact(x);
+                                    let chi = z.get(ix, iy, iz, Z_CHI);
+                                    for c in 0..6 {
+                                        e = e.max((z.get(ix, iy, iz, Z_GT + c) / chi - ge[c]).abs());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    println!("{} n {n} t {:.2}: H_rms(r ≤ 2.5)/A {:.3e}, M_rms/A {:.3e}, metric error (r ≤ 2)/A {:.3e}", outer.name(), s as f64 * dt, c.hamiltonian_rms / amp, c.momentum_rms / amp, e / amp);
+                }
+                if s < steps {
+                    z.step_rk4(dt, &params, 0.1);
+                }
+            }
+        }
     }
 
     #[test]

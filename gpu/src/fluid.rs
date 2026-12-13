@@ -253,6 +253,7 @@ pub struct GpuFluidZ4c {
 impl GpuFluidZ4c {
     pub fn new(fz: &FluidZ4c) -> Result<Self, String> {
         let grid = &fz.grid;
+        crate::refuse_constraint_preserving(grid)?;
         let (n, nf) = (grid.n(), Z4C_FIELDS + SOURCE_FIELDS);
         let npts = n * n * n;
         let mut pm = vec![0.0; nf * npts];

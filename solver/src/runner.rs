@@ -71,6 +71,8 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
     let mut r = RefinedTree::new(layout)?;
     if !g.periodic {
         r.levels[0][0].grid.set_radpower(Some(1.0));
+        // only the coarsest box has the outer boundary; finer boxes' bands are filled from their parents
+        r.levels[0][0].grid.set_outer_boundary(g.outer);
     }
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
@@ -848,6 +850,19 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
 mod tests {
     use super::*;
 
+    /// `[grid] boundary = "constraint-preserving"` (roadmap 7c) reaches the coarsest box only; the finer boxes'
+    /// bands stay filled from their parents, and the default stays radiative.
+    #[test]
+    fn constraint_preserving_boundary_on_the_coarsest_box() {
+        use crate::cpbc::OuterBoundary;
+        let text = |b: &str| format!("format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 2\n{b}\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 0.4\n");
+        let r = build(&crate::runfile::parse(&text("boundary = \"constraint-preserving\"")).unwrap()).unwrap();
+        assert_eq!(r.levels[0][0].grid.outer_boundary(), OuterBoundary::ConstraintPreserving);
+        assert_eq!(r.levels[1][0].grid.outer_boundary(), OuterBoundary::Radiative);
+        let r = build(&crate::runfile::parse(&text("")).unwrap()).unwrap();
+        assert_eq!(r.levels[0][0].grid.outer_boundary(), OuterBoundary::Radiative);
+    }
+
     /// A small single-black-hole run file runs end to end and writes every observer.
     #[test]
     fn runs_a_small_puncture_file() {
@@ -1180,6 +1195,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     let identity = format!("{rf:?}");
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::z4c_grid::Z4cBoundary::Sommerfeld);
     grid.set_radpower(Some(1.0));
+    grid.set_outer_boundary(g.outer);
     grid.fill_from_adm(|x| tov.at(x).0);
     // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
     // leaves the data untouched

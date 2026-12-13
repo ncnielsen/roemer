@@ -7,6 +7,15 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Experimental constraint-preserving outer boundary for Z4c (roadmap 7c, processor only): `[grid] boundary =
+  "constraint-preserving"`, `Z4cGrid::set_outer_boundary`, module `cpbc`. The conditions of Ruiz, Hilditch &
+  Bernuzzi (2011) in the 3D form of Hilditch et al. (2013) for K̂, Ã_ij, Θ, Γ̃ⁱ (absorbing for the constraints,
+  Ψ₀ = 0, radiative gauge) on the cube two cells inside the edge, ghost points extrapolated outside. Consistent
+  (an outgoing Teukolsky wave satisfies them to 1.7% → 0.76% → 0.29% at 32/48/64 points), but on the cube not yet
+  better than the radiative boundary (2–4× more Hamiltonian-constraint violation inside after a Teukolsky wave
+  leaves; noise grows at the boundary's corners), so not for production. The GPU refuses it with an error; run
+  files with `device = "gpu"` and this boundary are refused. The radiative default is unchanged bit for bit, and
+  a radiative run file's checkpoint identity is unchanged.
 - `nr-run run` with several files prepares the next file's initial data on the processor while the GPU evolves
   the current one (one file ahead; roadmap 3w-a): for the pumping study the 30–60-minute CTT solve no longer
   leaves the GPU idle. Results are unchanged (a test requires the same bytes as one file after another);

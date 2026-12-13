@@ -55,7 +55,16 @@ the error by the predicted factor.
     processor and the GPU.
 - **Time:** the method of lines with classical RK4, or the low-storage 5-stage 4th-order scheme
   of Carpenter and Kennedy, which halves the memory.
-- **Boundaries:** periodic, or a Sommerfeld radiative condition with the NewRad correction.
+- **Boundaries:** periodic, or a Sommerfeld radiative condition with the NewRad correction (the default).
+  Experimental (processor only): the constraint-preserving, radiation-controlling conditions of Ruiz, Hilditch
+  & Bernuzzi (PRD 83, 024025, 2011) as written for 3D by Hilditch et al. (PRD 88, 084057, 2013): K̂, Ã_ij, Θ,
+  Γ̃ⁱ follow the conditions on the cube two cells inside the grid's edge (radial normal; faces, edges and
+  corners alike; α, β, χ, γ̃ by their bulk equations; a reach-2 Kreiss–Oliger term), the two outer layers are
+  ghost points extrapolated at 4th degree. The conditions are consistent (an outgoing Teukolsky wave satisfies
+  them to 1.7% / 0.76% / 0.29% at 32 / 48 / 64 points), but on the cube they do not yet beat the radiative
+  condition: a linear Teukolsky wave leaving the box leaves 2–4× more Hamiltonian-constraint violation inside,
+  and grid-scale noise grows at the corners of the boundary cube. The paper's own 3D runs used a spherical
+  outer boundary.
 - **Matter:** coupled through its stress-energy (the `Matter` trait); built in: Maxwell, a scalar field and a relativistic perfect fluid.
 - **Measurements:**
   - Ψ₄ on spheres (Gauss–Legendre quadrature), radiated energy and angular momentum in the time

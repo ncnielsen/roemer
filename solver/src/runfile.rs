@@ -11,7 +11,7 @@
 //! follow_from = 1          # the coarsest level that moves
 //! chains_from = 3          # optional: levels 3.. hold one box per puncture, following it (merged when they meet)
 //! chain_points = 33        # points per side of those boxes (default: points)
-//! boundary = "radiative"   # or "periodic"
+//! boundary = "radiative"   # or "periodic", or "constraint-preserving" (experimental; Z4c, CPU only; roadmap 7c)
 //! [initial_data]
 //! kind = "punctures"       # "flat", "punctures", "tov", or a kind a study provides (its keys kept as a table)
 //! [[initial_data.puncture]]
@@ -58,7 +58,7 @@ use std::collections::BTreeMap;
 pub const FORMAT: i64 = 2;
 
 /// The `[grid]` section.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct GridSpec {
     pub spacing: f64,
     pub points: usize,
@@ -72,6 +72,29 @@ pub struct GridSpec {
     /// puncture, merged when they meet (`refinement_tree`); the coarser levels are single boxes.
     pub chains_from: Option<usize>,
     pub chain_points: usize,
+    /// The outer boundary's condition when not periodic: radiative (default) or constraint-preserving.
+    pub outer: crate::cpbc::OuterBoundary,
+}
+
+/// As derived, but `outer` appears only when it is not the default, so that the text of a radiative
+/// run file (the checkpoints' identity) is the same as before the constraint-preserving boundary existed.
+impl std::fmt::Debug for GridSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("GridSpec");
+        d.field("spacing", &self.spacing)
+            .field("points", &self.points)
+            .field("levels", &self.levels)
+            .field("centre", &self.centre)
+            .field("periodic", &self.periodic)
+            .field("follow", &self.follow)
+            .field("follow_from", &self.follow_from)
+            .field("chains_from", &self.chains_from)
+            .field("chain_points", &self.chain_points);
+        if self.outer != crate::cpbc::OuterBoundary::Radiative {
+            d.field("outer", &self.outer);
+        }
+        d.finish()
+    }
 }
 
 /// What moving refinement boxes follow.
@@ -228,10 +251,11 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         },
     };
     let boundary = text(g, "grid", "boundary", "radiative")?;
-    let periodic = match boundary {
-        "radiative" => false,
-        "periodic" => true,
-        b => return Err(format!("[grid] boundary: '{b}' (radiative or periodic)")),
+    let (periodic, outer) = match boundary {
+        "radiative" => (false, crate::cpbc::OuterBoundary::Radiative),
+        "constraint-preserving" => (false, crate::cpbc::OuterBoundary::ConstraintPreserving),
+        "periodic" => (true, crate::cpbc::OuterBoundary::Radiative),
+        b => return Err(format!("[grid] boundary: '{b}' (radiative, constraint-preserving or periodic)")),
     };
     let grid = GridSpec {
         spacing: num(g, "grid", "spacing", None)?,
@@ -246,6 +270,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             Some(_) => Some(int(g, "grid", "chains_from", None)?),
         },
         chain_points: 0,
+        outer,
     };
     let mut grid = grid;
     grid.chain_points = int(g, "grid", "chain_points", Some(grid.points))?;
@@ -412,6 +437,14 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     if evolution.device == "gpu" && matches!(initial_data, InitialDataSpec::Other { .. }) {
         return Err("[evolution] device = \"gpu\" is available for the package's kinds (flat, punctures, tov), not for a study's".into());
     }
+    if grid.outer == crate::cpbc::OuterBoundary::ConstraintPreserving {
+        if evolution.device == "gpu" {
+            return Err("[grid] boundary = \"constraint-preserving\" runs on the processor only so far (device = \"cpu\"); the GPU has the radiative boundary".into());
+        }
+        if let Some(why) = crate::cpbc::unsupported(&gauge.params) {
+            return Err(format!("[grid] boundary = \"constraint-preserving\": {why}"));
+        }
+    }
     if cowling && !matches!(initial_data, InitialDataSpec::Tov { .. }) {
         return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\") only".into());
     }
@@ -511,6 +544,26 @@ radius = 10.0
         assert!(bad("mass = 0.5", "mass = -0.5").contains("[initial_data.puncture 1] mass"));
         assert!(bad("[gauge]", "[gauge]\nlapse = \"maximal\"").contains("[gauge] lapse"));
         assert!(parse("format = 1").unwrap_err().contains("format 2"));
+        assert!(bad("[grid]", "[grid]\nboundary = \"absorbing\"").contains("[grid] boundary"));
+    }
+
+    /// `[grid] boundary = "constraint-preserving"` (roadmap 7c): parsed, refused on the GPU and with gauges it is
+    /// not derived for; a radiative file's text (the checkpoint identity) does not mention it.
+    #[test]
+    fn constraint_preserving_boundary_key() {
+        use crate::cpbc::OuterBoundary;
+        let cp = EXAMPLE.replacen("[grid]", "[grid]\nboundary = \"constraint-preserving\"", 1);
+        let r = parse(&cp).unwrap();
+        assert_eq!(r.grid.outer, OuterBoundary::ConstraintPreserving);
+        assert!(!r.grid.periodic);
+        assert!(format!("{r:?}").contains("outer: ConstraintPreserving"));
+        let rad = parse(EXAMPLE).unwrap();
+        assert_eq!(rad.grid.outer, OuterBoundary::Radiative);
+        assert!(!format!("{rad:?}").contains("outer"));
+        let gpu = cp.replacen("t_end = 60.0", "t_end = 60.0\ndevice = \"gpu\"", 1);
+        assert!(parse(&gpu).unwrap_err().contains("processor only"));
+        let frozen = cp.replacen("[gauge]", "[gauge]\nshift = \"frozen\"", 1);
+        assert!(parse(&frozen).unwrap_err().contains("Gamma-driver"));
     }
 
     /// A kind the package does not know is kept for a study's crate to interpret.
