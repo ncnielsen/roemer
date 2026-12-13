@@ -950,7 +950,14 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             let hw = half;
             let row: Vec<f64> = match o.kind.as_str() {
                 "constraints" => {
-                    let cs = fz.grid.constraints_in_shell([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw));
+                    // with the fluid's E = (τ + D)/√γ and S_i/√γ as the source (the vacuum constraints would
+                    // report the matter itself inside the star)
+                    let (n, u) = (fz.grid.n(), &fz.fluid.u);
+                    let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
+                        let w = u[(ix * n + iy) * n + iz];
+                        ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
+                    };
+                    let cs = fz.grid.constraints_in_shell_with([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw), Some(&src));
                     vec![t, cs.hamiltonian_rms, cs.momentum_rms]
                 }
                 "adm" => {

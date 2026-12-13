@@ -23,7 +23,8 @@ published crates.
   the last surface, kept in checkpoints; the run-file `horizon` observer without `puncture` searches for the
   common horizon. Found up to the critical separation of Brill–Lindquist data, and from t = 6 at every output in
   the head-on collision.
-- Example `h5dump`: prints an HDF5 output as CSV.
+- Example `h5dump`: prints an HDF5 output as CSV (every series, also numbered ones).
+- `Z4cGrid::constraints_in_shell_with`: the constraints with a matter source from outside the grid.
 - Star runs: `[initial_data] pressure_factor` and `velocity` (perturbations that start a collapse or a migration),
   and the `horizon` observer (with the rest mass outside the horizon).
 - Neutron stars: rest mass of TOV stars (`Tov::rest_mass`), example `tov_sequence` (equilibrium sequence,
@@ -38,6 +39,8 @@ published crates.
   migration of an unstable star, where the surface failed at t = 52.
 - Inside a collapse (lapse below 0.2) a failed primitive recovery takes the cold recovery instead of stopping the
   run.
+- Star runs: the `constraints` observer includes the fluid as the source (before, it reported the vacuum
+  constraints, i.e. the matter itself inside the star).
 - GPU fluid errors name the first failing point with its conserved variables and lapse.
 
 ### Tested (GPU)
