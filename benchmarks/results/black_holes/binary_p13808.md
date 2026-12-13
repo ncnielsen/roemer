@@ -1,5 +1,9 @@
 # The first binary: an equal-mass black-hole binary through merger and ringdown (roadmap 2g, 13 Dec 2026)
 
+> **Also affected by an initial-data error** (found 13 Dec, evening, fixed in 0.6): every refinement box solved the
+> puncture equation with far-field boundary values of its own source, so the data near the black holes depended
+> on the box sizes. These numbers are not final.
+
 > **Not R1.** This run was meant as the R1 configuration of Brügmann et al. 2008, with its parameters as
 > remembered. Checked against the paper the same day (Sec. VI.A): R1 has mass parameters 0.483 and momenta 0.133;
 > this run had 0.4824 and 0.13808, about 4% more momentum (initial J 0.899 against 0.866), hence fewer orbits

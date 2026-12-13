@@ -1,5 +1,9 @@
 # The R1 binary through merger and ringdown: coarse resolution (roadmap 2g, 13 Dec 2026)
 
+> **Superseded:** this run used the faulty initial data on refined boxes (each box solved with far-field boundary
+> values of its own source; fixed 13 Dec, evening). The corrected series replaces it; the old files are kept on the
+> GPU machine as binary_r1_before_byfix.
+
 Run file `runs/black_holes/binary_r1.toml`: the R1 configuration of Brügmann et al. 2008 (Phys. Rev. D 77, 024027,
 Sec. VI.A, checked against the paper): Bowen–York punctures m = 0.483 at x = ±3.257, momenta ±0.133 along y
 (M₁ = M₂ = 0.505, E_ADM = 0.996). 7 levels, outer boundary 80, finest spacing M/32 (h = 1/32), one chain of 45³
