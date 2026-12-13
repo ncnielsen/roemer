@@ -38,4 +38,5 @@ The migration releases at most M_unstable − M_stable = 0.023 as kinetic and th
    A pressure cut at fixed metric migrates for this compact star (it also removes gravitating energy).*
 4. *Comparison and convergence* with the published results; guide section and website page.
 
-**Runs** in `runs/`, results in `results/`.
+**Runs** in `runs/`, results in `results/`, figures from `tools/figures.py`. Published on the website:
+https://numericalsolution.com/studies/unstable-star-collapse/ (overview, results, progress).
