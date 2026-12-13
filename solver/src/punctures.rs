@@ -122,6 +122,15 @@ pub struct BowenYorkData {
 
 impl BowenYorkData {
     pub fn solve(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64) -> Result<Self, String> {
+        Self::solve_with_boundary(punctures, n, h, tol, None)
+    }
+
+    /// As [`solve`](Self::solve), but with u on the grid's two outermost layers taken from `boundary` (in this
+    /// grid's coordinates) instead of the far-field expansion of the grid's own source. A refinement box must be
+    /// solved this way, with u from its parent's solution: the far-field expansion of only the source inside a
+    /// small box around one black hole misses the rest of the solution (the other black hole, the source outside
+    /// the box) and gives initial data that depend on the box's size.
+    pub fn solve_with_boundary(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64, boundary: Option<&(dyn Fn([f64; 3]) -> f64 + Sync)>) -> Result<Self, String> {
         use crate::boundary::coord;
         let npts = n * n * n;
         let mut inv_a = vec![0.0; npts];
@@ -145,7 +154,10 @@ impl BowenYorkData {
         let mut u = vec![0.0; npts];
         for it in 1..=200 {
             let f: Vec<f64> = (0..npts).map(|p| -b[p] * (1.0 + (1.0 + u[p]) / inv_a[p]).powi(-7)).collect();
-            let next = crate::poisson::solve_free_space(&f, n, h, 1e-13, 20_000).phi;
+            let next = match boundary {
+                None => crate::poisson::solve_free_space(&f, n, h, 1e-13, 20_000).phi,
+                Some(b) => crate::poisson::solve_dirichlet(&f, n, h, b, 1e-13, 20_000).phi,
+            };
             let change = next.iter().zip(&u).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             u = next;
             if !change.is_finite() {
@@ -156,6 +168,34 @@ impl BowenYorkData {
             }
         }
         Err("Bowen–York solve: no convergence in 200 iterations".into())
+    }
+
+    /// u at any point `x` of the grid (its own coordinates) by 4-point Lagrange interpolation in each direction
+    /// (exact for cubics); None if the stencil would leave the grid.
+    pub fn u_at(&self, x: [f64; 3]) -> Option<f64> {
+        let (n, h) = (self.n, self.h);
+        let mut base = [0usize; 3];
+        let mut w = [[0.0f64; 4]; 3];
+        for a in 0..3 {
+            let s = x[a] / h + (n - 1) as f64 / 2.0;
+            let i0 = s.floor() as i64 - 1;
+            if i0 < 0 || i0 + 3 > n as i64 - 1 {
+                return None;
+            }
+            base[a] = i0 as usize;
+            for k in 0..4 {
+                w[a][k] = (0..4).filter(|&m| m != k).map(|m| (s - (i0 + m as i64) as f64) / (k as f64 - m as f64)).product();
+            }
+        }
+        let mut v = 0.0;
+        for i in 0..4 {
+            for j in 0..4 {
+                for k in 0..4 {
+                    v += w[0][i] * w[1][j] * w[2][k] * self.u[((base[0] + i) * n + base[1] + j) * n + base[2] + k];
+                }
+            }
+        }
+        Some(v)
     }
 
     /// ψ at grid point (ix, iy, iz).

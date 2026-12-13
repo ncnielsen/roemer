@@ -96,16 +96,38 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
                 let bl: Vec<Puncture> = ps.iter().map(|p| Puncture { mass: p.mass, position: p.position }).collect();
                 r.fill_from_adm(brill_lindquist(bl, lapse));
             } else {
-                // the puncture equation is solved on every box in its own (local) coordinates
-                for node in r.levels.iter_mut().flatten() {
-                    let o = node.origin;
-                    let local: Vec<BowenYork> = ps
-                        .iter()
-                        .map(|p| BowenYork { mass: p.mass, position: [p.position[0] - o[0], p.position[1] - o[1], p.position[2] - o[2]], momentum: p.momentum, spin: p.spin })
-                        .collect();
-                    let (n, h) = (node.grid.n(), node.grid.h());
-                    let data = BowenYorkData::solve(local, n, h, 1e-10)?;
-                    node.grid.fill_from_adm(data.adm(lapse));
+                // the puncture equation, level by level: the coarsest box with the far-field boundary values, every
+                // finer box with u on its boundary layers interpolated from its parent's solution (so the data do
+                // not depend on the boxes' sizes), each in its own (local) coordinates
+                let mut solved: Vec<Vec<BowenYorkData>> = Vec::new();
+                let mut solved_origins: Vec<Vec<[f64; 3]>> = Vec::new();
+                for l in 0..r.levels.len() {
+                    let mut this_level = Vec::new();
+                    for node in r.levels[l].iter_mut() {
+                        let o = node.origin;
+                        let local: Vec<BowenYork> = ps
+                            .iter()
+                            .map(|p| BowenYork { mass: p.mass, position: [p.position[0] - o[0], p.position[1] - o[1], p.position[2] - o[2]], momentum: p.momentum, spin: p.spin })
+                            .collect();
+                        let (n, h) = (node.grid.n(), node.grid.h());
+                        let data = if l == 0 {
+                            BowenYorkData::solve(local, n, h, 1e-10)?
+                        } else {
+                            let parent = &solved[l - 1][node.parent];
+                            let po = solved_origins[l - 1][node.parent];
+                            let from_parent = move |x: [f64; 3]| {
+                                parent.u_at([x[0] + o[0] - po[0], x[1] + o[1] - po[1], x[2] + o[2] - po[2]]).unwrap_or(f64::NAN)
+                            };
+                            BowenYorkData::solve_with_boundary(local, n, h, 1e-10, Some(&from_parent))?
+                        };
+                        if data.u.iter().any(|v| !v.is_finite()) {
+                            return Err(format!("Bowen–York data on level {}: a box's boundary lies outside its parent", l + 1));
+                        }
+                        node.grid.fill_from_adm(data.adm(lapse));
+                        this_level.push(data);
+                    }
+                    solved_origins.push(r.levels[l].iter().map(|nd| nd.origin).collect());
+                    solved.push(this_level);
                 }
             }
         }
@@ -935,6 +957,68 @@ r0 = 0.5
         let rf = crate::runfile::parse(&text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\npressure_factor = 0.99")).unwrap();
         assert!(matches!(rf.initial_data, InitialDataSpec::Tov { pressure_factor, .. } if pressure_factor == 0.99));
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// Bowen–York data on refined boxes do not depend on the boxes' sizes: every box is solved with boundary
+    /// values from its parent (before 0.6 each box used the far-field expansion of its own source, and the
+    /// data near a moving black hole changed with the box size, enough to change the merger time).
+    #[test]
+    fn bowen_york_data_do_not_depend_on_the_box_size() {
+        let text = |chain_points: usize| {
+            format!(
+                r#"
+format = 2
+[grid]
+spacing = 0.5
+points = 41
+levels = 4
+chains_from = 2
+chain_points = {chain_points}
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.483
+position = [1.53, 0.03, 0.03]
+momentum = [0.0, 0.133, 0.0]
+[[initial_data.puncture]]
+mass = 0.483
+position = [-1.53, 0.03, 0.03]
+momentum = [0.0, -0.133, 0.0]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 1.0
+"#
+            )
+        };
+        // χ on the finest level around puncture 1, by global coordinates
+        let sample = |chain_points: usize| -> Vec<([i64; 3], f64)> {
+            let rf = crate::runfile::parse(&text(chain_points)).unwrap();
+            let t = build(&rf).unwrap();
+            let l = t.levels.len() - 1;
+            let b = box_at(&t, l, [1.53, 0.03, 0.03]);
+            let node = &t.levels[l][b];
+            let (n, h) = (node.grid.n(), node.grid.h());
+            let c = (n - 1) / 2;
+            let mut out = Vec::new();
+            for i in c - 4..=c + 4 {
+                for j in c - 4..=c + 4 {
+                    for k in c - 4..=c + 4 {
+                        let x = [node.origin[0] + crate::boundary::coord(i, n, h), node.origin[1] + crate::boundary::coord(j, n, h), node.origin[2] + crate::boundary::coord(k, n, h)];
+                        out.push((x.map(|v| (v / h).round() as i64), node.grid.get(i, j, k, 0)));
+                    }
+                }
+            }
+            out
+        };
+        let (small, large) = (sample(17), sample(33));
+        let mut worst = 0.0f64;
+        for (key, v) in &small {
+            let w = large.iter().find(|(k2, _)| k2 == key).expect("the same grid points").1;
+            worst = worst.max((v - w).abs());
+        }
+        println!("Bowen–York χ near a puncture, boxes of 17 and 33 points: max difference {worst:.2e}");
+        assert!(worst < 2e-4, "the data depend on the box size: {worst:.2e}");
     }
 
     /// A run file with one chain of boxes per puncture (`chains_from`): the layout as asked, the punctures
