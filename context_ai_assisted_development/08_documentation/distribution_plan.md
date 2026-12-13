@@ -21,6 +21,7 @@ Fill these in as the user decides; each one unblocks the steps that name it.
 | D7 | Citation: Zenodo DOI per release | open | | |
 | D8 | Keep the autodiff (Enzyme) path, isolate it, or drop it | **decided** | Publish `numerical-relativity-tensor` in the first release: finite-difference or analytic derivatives by default (stable), Enzyme as an optional `autodiff` feature (nightly) | 10 Dec 2026 |
 | D10 | Run-file formats: decommission format 1, and how future formats change | **decided** (user, 13 Dec) | Format 1 **frozen**: unchanged, read only with `nr-run`, no new features. Policy for future formats: one runner for the newest format, an upgrade step N−1→N per format bump applied in memory on read, `nr-run convert` writes upgraded files, the repository's own run files converted in the release that introduces N (test: every repository run file parses), run-file copies in results never rewritten. Roadmap 6x-f; guide, run-file reference, "Format versions" | 13 Dec 2026 |
+| D12 | Python interface | **decided** (user, 13 Dec) | PyPI package `numerical-relativity` (import `numerical_relativity as nr`), PyO3 + maturin wheels; 0.8: layer 1 (run files, results as NumPy, waveform analysis); layer 2 (simulations from Python) later. Roadmap 7i | 13 Dec 2026 |
 | D9 | Retire the legacy ADM evolution and Newton code, or keep them behind a feature | done (isolated) | Moved to an unpublished workspace crate `legacy` (publish = false), with the Z4c-vs-ADM cross-check and the benchmark. `solver` no longer depends on `tensor-core` | 10 Dec 2026 |
 
 ---
