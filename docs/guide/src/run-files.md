@@ -1,9 +1,9 @@
 # Run-file reference
 
 > **Two formats.** Format 2 describes any evolution the package can do (grids and refinement
-> levels, black holes, observers, one HDF5 output file). It is on the main branch, not yet in a
-> release; see [Format 2](#format-2-in-development) below. Format 1, described first, is the
-> spacetime-pumping study's format and is what version 0.1 runs.
+> levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 2](#format-2)
+> below. Format 1, described first, is the spacetime-pumping study's format: `nr-run` reads it when built with
+> the `pump` feature (`cargo install nr-run --features pump`).
 
 A run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
 times are in the same unit L (for example, L = 1 m). Defaults are the baseline protocol of
@@ -85,7 +85,7 @@ nr-run convert old.run      # writes old.toml
 
 The conversion is lossless: both files give the same configuration.
 
-## Format 2 (in development)
+## Format 2
 
 ```toml
 format = 2

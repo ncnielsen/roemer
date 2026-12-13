@@ -1,35 +1,37 @@
 # Your first run
 
-This runs the light-pump experiment at a coarse resolution on the CPU, a few minutes on a
-laptop.
+This evolves a neutron star, a relativistic fluid coupled to Einstein's equations, at a coarse
+resolution on the CPU: about two and a half minutes on a laptop with 8 threads.
 
 ## 1. Write a run file
 
 Save as `first.toml`:
 
 ```toml
-format = 1
-
-[pump]
-amplitude = 0.042426     # field amplitude of each light pulse (sets the strength ε)
-cycles = 1               # turns of the rotating pattern
+format = 2
 
 [grid]
-h = 0.4                  # grid spacing
-half = 8.0               # the box is [-half, half]³
-t_end = 6.0
+spacing = 0.5            # grid spacing (units G = c = M☉ = 1)
+points = 41              # per side: the box is [-10, 10]³
 
-[observe]
-radii = [5.0, 6.0]       # gravitational-wave extraction spheres
-adm_radius = 6.5
-inner_radii = [1.0, 2.0]
+[initial_data]
+kind = "tov"             # an equilibrium star, polytrope p = K ρ^Γ (K = 100, Γ = 2 by default)
+rho_c = 1.28e-3          # its central density: mass 1.40
 
-[run]
-codes = ["nonlinear", "linear"]
+[evolution]
+t_end = 50.0
+
+[[observe]]
+kind = "fluid"           # central density, rest mass, central lapse
+every = 1.0
+
+[[observe]]
+kind = "constraints"     # how well Einstein's constraints hold
+every = 5.0
+r_out = 8.0
 ```
 
-Every key you leave out keeps its default (see the [run-file reference](run-files.md)).
-Only `amplitude` is required.
+Every key you leave out keeps its default (see the [run-file reference](run-files.md#format-2)).
 
 ## 2. Check it
 
@@ -37,9 +39,8 @@ Only `amplitude` is required.
 nr-run check first.toml
 ```
 
-This parses the file and prints the grid (n points per side, the actual spacing), the
-pump and the box. It exits non-zero if anything is wrong, such as a pulse train that does
-not fit the box.
+This parses the file and prints the grid, its memory and the observers. It exits non-zero if anything
+is wrong, such as a box too small for the star.
 
 ## 3. Run it
 
@@ -47,37 +48,53 @@ not fit the box.
 nr-run run --out results first.toml
 ```
 
-`nr-run` first solves Einstein's constraints for the light's fields (the initial data),
-then evolves the full nonlinear equations, then the linear partner. Progress lines report
-the step, the time, the ADM mass and angular momentum, the constraint variable Θ and the
-smallest lapse.
+`nr-run` builds the star's initial data, then evolves the fluid and the Z4c equations together.
+Progress lines report the time and the wall-clock time.
 
-**Stopping and resuming:** stop with Ctrl-C at any time. Running the same command again
-continues from the last checkpoint (written every 15 minutes by default), and finished runs
-are skipped.
+**Stopping and resuming:** stop with Ctrl-C at any time. Running the same command again continues
+from the last checkpoint (written every 15 minutes by default), and finished runs are skipped. A
+resumed run gives the same result as an uninterrupted one, to the last bit.
 
 ## 4. The results
 
-In `results/`:
+`results/first.h5` is one HDF5 file: a group per observer with one dataset per column, and the run
+file, the program version and the git commit as attributes. Read it with any HDF5 tool, or print it
+as CSV with the package's example:
 
-| File | Contents |
-|---|---|
-| `first.csv` | The nonlinear run's time series |
-| `lin_first.csv` | The linear partner's time series |
-| `summary.csv` | One line per run and extraction radius: radiated energy and angular momentum |
-| `ffi_summary.csv` | The same by fixed-frequency integration, per cut-off frequency |
-| `first.run` | The run file, as read (every value explicit) |
-| `first.provenance.txt` | The program version, the git commit it was built from, the run file |
+```sh
+cargo run --release -p numerical-relativity --example h5dump -- results/first.h5 fluid
+```
 
-The columns are explained in the [output reference](outputs.md).
+```text
+# fluid: t, rho_c, rho_max, rest_mass, alpha_c
+0.000000e0, 1.280000e-3, 1.280000e-3, 1.506135e0, 6.698612e-1
+...
+5.000000e1, 1.106951e-3, 1.106951e-3, 1.506017e0, 6.632788e-1
+```
+
+The rest mass is conserved to 10⁻⁴. The central density drifts down by 13% over this run: at a
+spacing of 0.5 the star's radius spans only 16 grid points, and the truncation error is large. Halve the
+spacing (`spacing = 0.25`, `points = 81`, eight times the points and twice the steps) to see how much of
+the drift is numerical; [Fluids](fluids.md) shows the converged oscillation frequencies against the
+published ones. The columns are explained in the [output reference](outputs.md).
 
 ## 5. On a GPU
 
-Add to `[run]`:
+Add to `[evolution]`:
 
 ```toml
-gpu = true
-integrator = "lsrk"      # low-storage RK: half the memory
+device = "gpu"
 ```
 
-For grids larger than the GPU's memory, also add `out_of_core = "auto"`.
+The results are the same to the last bit, about 40 times faster than eight processor threads on an
+RTX 4090. The same key runs black holes with mesh refinement on the GPU (see
+[Black holes and mesh refinement](black-holes.md)).
+
+## The pumping study's run files
+
+Run files with `format = 1` belong to the [spacetime-pumping study](reproducing.md). `nr-run` reads them
+when built with the `pump` feature:
+
+```sh
+cargo install nr-run --features pump
+```

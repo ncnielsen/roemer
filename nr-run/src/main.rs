@@ -15,14 +15,28 @@
 //!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc] --out DIR
 //! ```
 //!
-//! Run files: TOML (format 1, see `numerical_relativity_pump::runfile`) or the older
-//! `key = value` form. Results (`DIR`, default `results`): `<name>.csv` (time series),
-//! `lin_<name>.csv` (linear partner), `summary.csv`, `ffi_summary.csv`, a copy of the run
-//! file and `<name>.provenance.txt` (version, git commit, run file).
+//! Run files: format 2 (any evolution the package can do, `numerical_relativity::runfile`), one HDF5
+//! output per run. With the cargo feature `pump`, also the spacetime-pumping study's format 1 (see
+//! `numerical_relativity_pump::runfile`) and its older `key = value` form: results `<name>.csv` (time
+//! series), `lin_<name>.csv` (linear partner), `summary.csv`, `ffi_summary.csv`, a copy of the run file and
+//! `<name>.provenance.txt` (version, git commit, run file).
+#[cfg(feature = "pump")]
 use numerical_relativity_pump::phase_d::{run_spec, RunSpec};
+#[cfg(feature = "pump")]
 use numerical_relativity_pump::pump::Focus;
+#[cfg(feature = "pump")]
 use numerical_relativity_pump::runfile::{parse_any, to_toml};
 use std::path::{Path, PathBuf};
+
+/// The git commit this binary was built from (build.rs), for the outputs' provenance.
+const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
+    Some(c) => c,
+    None => "unknown",
+};
+
+/// Without the `pump` feature a format-1 run file is refused with a hint.
+#[cfg(not(feature = "pump"))]
+enum RunSpec {}
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
@@ -30,9 +44,19 @@ fn usage() -> ExitCode {
     ExitCode::from(2)
 }
 
+#[cfg(feature = "pump")]
 fn read(path: &Path) -> Result<RunSpec, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     parse_any(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+#[cfg(not(feature = "pump"))]
+fn read(path: &Path) -> Result<RunSpec, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Err(format!(
+        "{}: not a format-2 run file (`format = 2`). Run files of the spacetime-pumping study (format 1) need nr-run built with the `pump` feature: cargo install nr-run --features pump",
+        path.display()
+    ))
 }
 
 fn name_of(path: &Path) -> String {
@@ -94,6 +118,7 @@ fn main() -> ExitCode {
                     eprintln!("{}", bad.last().unwrap());
                 }
             }
+            #[cfg(feature = "pump")]
             for (f, s) in &specs {
                 let (c, p) = (&s.cfg, &s.cfg.protocol);
                 let ext = p.extent();
@@ -110,6 +135,7 @@ fn main() -> ExitCode {
             if bad.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "convert" => {
+            #[cfg(feature = "pump")]
             for (f, s) in &specs {
                 let target = f.with_extension("toml");
                 if let Err(e) = std::fs::write(&target, to_toml(s)) {
@@ -130,13 +156,14 @@ fn main() -> ExitCode {
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
                 let version = env!("CARGO_PKG_VERSION");
-                let attrs = [("format", "2"), ("version", version), ("git_commit", numerical_relativity_pump::GIT_COMMIT), ("run_file", text.as_str())];
+                let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text.as_str())];
                 let opts = numerical_relativity::runner::RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), refined_gpu: Some(numerical_relativity_gpu::refined_stepper), ..Default::default() };
                 if let Err(e) = numerical_relativity::runner::run_with(rf, &name, &out, &attrs, &opts, |l| println!("{l}")) {
                     println!("== {name} failed: {e}");
                     failed.push(name);
                 }
             }
+            #[cfg(feature = "pump")]
             for (f, s) in &specs {
                 let name = name_of(f);
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_spec(s, &out, &name, |l| println!("{l}"))));
@@ -244,7 +271,7 @@ fn testbed(args: &[String]) -> ExitCode {
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
             "nr-run {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {scheme:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
-            env!("CARGO_PKG_VERSION"), numerical_relativity_pump::GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
+            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
         );
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);
     }

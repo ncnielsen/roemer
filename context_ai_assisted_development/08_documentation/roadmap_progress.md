@@ -364,10 +364,13 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       black holes / neutron stars / fields; matter and methods used; status; hardware), shown on its card, and the
       studies overview can be filtered by them. The tags live in the website's data (one entry per study), so the
       overview cards are generated rather than written by hand.
-- [ ] 7l. The pumping study optional in nr-run (user decision 13 Dec 2026): `nr-run` reads format-1 (pumping) run
+- [x] 7l. The pumping study optional in nr-run (user decision 13 Dec 2026): `nr-run` reads format-1 (pumping) run
       files only with a cargo feature `pump`, off by default, so the general tool installs without the study's
       crate; format-2 files unaffected. `numerical-relativity-pump` stays published for reproducing the study
       (`cargo install nr-run --features pump`); guide and READMEs say so.
+      *Done 13 Dec: feature `pump` (off by default), nr-run's own build script for the git commit, a format-1 file
+      without the feature is refused with the hint; the guide's first run is now a neutron star (format 2, 2.4 min
+      on the laptop); format 2 no longer marked "in development".*
 
 ## 6. A general run-file format
 - [~] 6x-a. HDF5 run output (`output::RunOutput`, `hdf5-pure` 0.48.0 pinned): series per observer, attributes,
@@ -501,6 +504,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 07:00: 7l done: the pumping study is an optional nr-run feature; first-run chapter rewritten (TOV star).
 - 13 Dec 2026, 06:46: 7l added (user): the pumping study as an optional feature of nr-run; placed in 0.6.
 - 13 Dec 2026, 06:11: 7k added (user): tags on studies, filterable overview; placed in 0.6 (preliminary).
 - 13 Dec 2026, 06:06: RELEASE 0.5.0 published (user's go): six crates incl. nr-farm; tests 181 + 19 GPU passed; tag v0.5.0. Next: 0.6 (orbiting binaries).

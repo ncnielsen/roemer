@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `nr-run` reads the spacetime-pumping study's run files (format 1) only with the cargo feature `pump`
+  (`cargo install nr-run --features pump`), so the general tool installs without the study's crate. Format-2
+  run files are unaffected; a format-1 file without the feature is refused with this hint. The guide's first
+  run is now a neutron star in a format-2 run file.
+
 ## [0.5.0] — 2026-12-13
 
 Black holes on the GPU: mesh refinement in GPU kernels, boxes that follow the black holes, every run file on the

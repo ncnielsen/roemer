@@ -7,7 +7,8 @@ cargo install nr-run
 ```
 
 You need [Rust](https://rustup.rs) (stable, 1.88 or newer). `nr-run` runs on the CPU
-anywhere. For the GPU see below.
+anywhere. For the GPU see below. To run the spacetime-pumping study's run files (format 1) as well:
+`cargo install nr-run --features pump`.
 
 ## The libraries
 
