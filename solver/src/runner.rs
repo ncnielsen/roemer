@@ -10,6 +10,7 @@
 //! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6) | t, M_irr, mean_radius, residual |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
+//! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::waveforms`]) |
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
 //! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies
@@ -33,6 +34,14 @@ fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
 /// Half-width of the first box of level `l`.
 fn half_width(r: &RefinedTree, l: usize) -> f64 {
     r.levels[l][0].half_width()
+}
+
+/// The extraction radii of a `waves` observer: `radii`, else 0.8 × the coarsest half-width.
+fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
+    match o.keys.get("radii").and_then(|v| v.as_array()) {
+        Some(a) => a.iter().filter_map(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).collect(),
+        None => vec![0.8 * half_width(r, 0)],
+    }
 }
 
 /// The box of level `l` that contains `x`, else the first.
@@ -119,6 +128,20 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
         InitialDataSpec::Punctures(ps) => ps.iter().map(|p| p.position).collect(),
         _ => Vec::new(),
     };
+    // extraction spheres must lie inside the coarsest level with the interpolation's margin
+    let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
+    for (i, o) in rf.observe.iter().enumerate() {
+        if o.kind == "waves" {
+            if let Some(a) = o.keys.get("radii").and_then(|v| v.as_array()) {
+                for v in a {
+                    let rad = v.as_float().or(v.as_integer().map(|x| x as f64)).unwrap_or(-1.0);
+                    if !(rad > 0.0 && rad < half0 - 3.0 * g.spacing) {
+                        return Err(format!("[[observe {}]] waves: radius {rad} must lie inside the coarsest level (half-width {half0}) by three cells", i + 1));
+                    }
+                }
+            }
+        }
+    }
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind != "horizon" {
             continue;
@@ -464,6 +487,16 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             "horizon" => vec!["t".into(), "M_irr".into(), "mean_radius".into(), "residual".into()],
             "track" => std::iter::once("t".to_string()).chain((1..=tracked.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
             "psi4" => vec!["t".into(), "abs_psi4_20".into(), "abs_psi4_22".into(), "E_rad".into()],
+            "waves" => {
+                let mut c = vec!["t".to_string()];
+                for rad in wave_radii(o, &r) {
+                    for (l, m) in crate::waveforms::mode_list(key_usize(o, "l_max", 4) as i64) {
+                        c.push(format!("r{rad}_l{l}m{m}_re"));
+                        c.push(format!("r{rad}_l{l}m{m}_im"));
+                    }
+                }
+                c
+            }
             k => return Err(format!("observer {k}")),
         };
         let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
@@ -613,6 +646,21 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     }
                 }
                 "track" => std::iter::once(t).chain(tracked.iter().flat_map(|p| *p)).collect(),
+                "waves" => {
+                    let l_max = key_usize(o, "l_max", 4);
+                    let nt = key_usize(o, "n_theta", 2 * l_max + 4);
+                    let c = &r.levels[0][0].grid;
+                    let w = c.weyl_fields();
+                    let mut row = vec![t];
+                    for rad in wave_radii(o, &r) {
+                        let sphere = crate::sphere::SphereQuadrature::new(rad, nt);
+                        let psi4 = crate::psi4::sample_psi4(&w, c.n(), c.h(), &sphere);
+                        for v in crate::waveforms::modes(&sphere, &psi4, l_max as i64) {
+                            row.extend(v);
+                        }
+                    }
+                    row
+                }
                 "psi4" => {
                     let f = fluxes[i].as_ref().unwrap();
                     let c = &r.levels[0][0].grid;
