@@ -1,0 +1,58 @@
+# An equal-mass black-hole binary from Bowen–York data with quasi-circular momenta (roadmap 2g): the "R1"
+# configuration of Brügmann et al. 2008 (Phys. Rev. D 77, 024027; parameters to be checked against the paper):
+# mass parameters 0.4824 at x = ±3.257, momenta ±0.13808 along y; about 1.75 orbits, merger near t ≈ 160 M.
+# One chain of boxes per black hole from level 4 on (roadmap 2i), merged when they meet; horizons with spin
+# (2k), Ψ₄ modes at three radii (2j), on the GPU.
+# Resolution series of the R1 binary (roadmap 2g): the run of binary_r1.toml with every spacing divided by 1.2
+# (coarsest spacing 5/3, finest 5/3/64), the same outer boundary (80) and levels; chain boxes of 57 points
+# (half-width at the finest level 0.729; binary_r1: 0.688; the box sizes cannot match exactly with
+# points = 1 mod 4). Observers as learned from binary_r1: individual horizons searched on level 6 (they outgrow the
+# finest box), constraints in a shell outside the black holes.
+format = 2
+[grid]
+spacing = 1.6666666666666667
+points = 97
+levels = 7
+chains_from = 4
+chain_points = 57
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.4824
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.13808, 0.0]
+[[initial_data.puncture]]
+mass = 0.4824
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.13808, 0.0]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 250.0
+device = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+puncture = 1
+level = 6
+r0 = 0.3
+[[observe]]
+kind = "horizon"
+every = 2.0
+level = 5
+r0 = 1.0
+l_max = 8
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [30.0, 40.0, 50.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 10.0
+level = 4
+r_in = 5.0
+r_out = 8.0
