@@ -1,0 +1,3 @@
+== gauge-wave-0.1_specified_ccz4_rho1: crashed (non-finite state) at t = 120 in 53 s
+== gauge-wave-0.1_specified_ccz4_rho2: crashed (non-finite state) at t = 310 in 380 s
+CCZ4 gauge-wave runs finished

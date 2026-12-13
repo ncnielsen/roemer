@@ -1,0 +1,11 @@
+== gauge-wave-0.1_specified_rho4: crashed (non-finite state) at t = 30 in 195 s
+== robust-stability_specified_rho4: completed to t = 1000 in 3629 s
+== gauge-wave-0.01_specified_rho4: crashed (non-finite state) at t = 510 in 3686 s
+== robust-stability_specified_rho4: completed to t = 1000 in 4272 s
+== gauge-wave-0.1_specified_rho4: crashed (non-finite state) at t = 50 in 392 s
+== linear-wave_specified_rho4: completed to t = 1000 in 6908 s
+== robust-stability_puncture_rho4: completed to t = 1000 in 5609 s
+Terminated
+== linear-wave_specified_rho4: completed to t = 1000 in 9105 s
+== gauge-wave-0.01_specified_rho4: completed to t = 1000 in 9079 s
+== linear-wave_puncture_rho4: completed to t = 1000 in 11625 s

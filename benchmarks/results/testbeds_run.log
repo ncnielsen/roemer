@@ -1,0 +1,100 @@
+skip spec robust-stability rho4 (done)
+skip spec linear-wave rho4 (done)
+skip spec gauge-wave-0.01 rho4 (done)
+skip spec gauge-wave-0.1 rho4 (done)
+skip spec_damped robust-stability rho4 (done)
+skip spec_damped linear-wave rho4 (done)
+skip spec_damped gauge-wave-0.01 rho4 (done)
+skip spec_damped gauge-wave-0.1 rho4 (done)
+skip puncture robust-stability rho4 (done)
+skip puncture linear-wave rho4 (done)
+== robust-stability_specified_rho2: completed to t = 1000 in 1239 s
+== linear-wave_specified_rho2: completed to t = 1000 in 2527 s
+== gauge-wave-0.01_specified_rho2: crashed (non-finite state) at t = 410 in 951 s
+== gauge-wave-0.1_specified_rho2: crashed (non-finite state) at t = 40 in 89 s
+== robust-stability_specified_rho2: completed to t = 1000 in 1223 s
+== linear-wave_specified_rho2: completed to t = 1000 in 1876 s
+== gauge-wave-0.01_specified_rho2: completed to t = 1000 in 1915 s
+== gauge-wave-0.1_puncture_rho4: completed to t = 1000 in 9864 s
+== gauge-wave-0.01_puncture_rho4: completed to t = 1000 in 9887 s
+== gauge-wave-0.1_specified_rho2: crashed (non-finite state) at t = 120 in 218 s
+== robust-stability_puncture_rho2: completed to t = 1000 in 1145 s
+== linear-wave_puncture_rho2: completed to t = 1000 in 2637 s
+== gauge-wave-0.01_puncture_rho2: completed to t = 1000 in 2660 s
+== robust-stability_specified_rho1: completed to t = 1000 in 270 s
+== gauge-wave-0.01_specified_rho1: crashed (non-finite state) at t = 460 in 215 s
+== gauge-wave-0.1_specified_rho1: crashed (non-finite state) at t = 30 in 26 s
+== linear-wave_specified_rho1: completed to t = 1000 in 495 s
+== robust-stability_specified_rho1: completed to t = 1000 in 315 s
+== gauge-wave-0.1_puncture_rho2: completed to t = 1000 in 2777 s
+== gauge-wave-0.1_specified_rho1: crashed (non-finite state) at t = 40 in 18 s
+== linear-wave_specified_rho1: completed to t = 1000 in 624 s
+== gauge-wave-0.01_specified_rho1: completed to t = 1000 in 592 s
+== robust-stability_puncture_rho1: completed to t = 1000 in 292 s
+== linear-wave_puncture_rho1: completed to t = 1000 in 564 s
+== gauge-wave-0.01_puncture_rho1: completed to t = 1000 in 519 s
+== gauge-wave-0.1_puncture_rho1: completed to t = 1000 in 449 s
+unknown testbed; use robust-stability, linear-wave, gauge-wave-A, shifted-gauge-wave-A (e.g. 0.01), gowdy-expanding or gowdy-collapsing
+usage: nr-run run [--out DIR] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture] [--out DIR]
+all testbeds finished
+skip spec robust-stability rho4 (done)
+skip spec linear-wave rho4 (done)
+skip spec gauge-wave-0.01 rho4 (done)
+skip spec gauge-wave-0.1 rho4 (done)
+== gowdy-expanding_specified_rho4: crashed (non-finite state) at t = 10 in 72 s
+== shifted-gauge-wave-0.1_specified_rho4: crashed (non-finite state) at t = 50 in 548 s
+skip spec_damped robust-stability rho4 (done)
+skip spec_damped linear-wave rho4 (done)
+skip spec_damped gauge-wave-0.01 rho4 (done)
+skip spec_damped gauge-wave-0.1 rho4 (done)
+== shifted-gauge-wave-0.01_specified_rho4: crashed (non-finite state) at t = 570 in 6059 s
+== shifted-gauge-wave-0.1_specified_rho4: crashed (non-finite state) at t = 70 in 749 s
+== gowdy-expanding_specified_rho4: crashed (non-finite state) at t = 10 in 111 s
+== gowdy-collapsing_specified_rho4: completed to t = 1000 in 9385 s
+skip puncture robust-stability rho4 (done)
+skip puncture linear-wave rho4 (done)
+skip puncture gauge-wave-0.01 rho4 (done)
+skip puncture gauge-wave-0.1 rho4 (done)
+skip spec robust-stability rho2 (done)
+skip spec linear-wave rho2 (done)
+skip spec gauge-wave-0.01 rho2 (done)
+skip spec gauge-wave-0.1 rho2 (done)
+== shifted-gauge-wave-0.01_specified_rho2: crashed (non-finite state) at t = 470 in 1741 s
+== shifted-gauge-wave-0.1_specified_rho2: crashed (non-finite state) at t = 30 in 70 s
+== gowdy-expanding_specified_rho2: crashed (non-finite state) at t = 20 in 58 s
+== shifted-gauge-wave-0.01_specified_rho4: completed to t = 1000 in 12562 s
+skip spec_damped robust-stability rho2 (done)
+skip spec_damped linear-wave rho2 (done)
+skip spec_damped gauge-wave-0.01 rho2 (done)
+skip spec_damped gauge-wave-0.1 rho2 (done)
+== gowdy-collapsing_specified_rho2: completed to t = 1000 in 1935 s
+== shifted-gauge-wave-0.1_specified_rho2: crashed (non-finite state) at t = 40 in 135 s
+== gowdy-expanding_specified_rho2: crashed (non-finite state) at t = 20 in 44 s
+== gowdy-collapsing_specified_rho2: completed to t = 1000 in 2656 s
+skip puncture robust-stability rho2 (done)
+skip puncture linear-wave rho2 (done)
+skip puncture gauge-wave-0.01 rho2 (done)
+skip puncture gauge-wave-0.1 rho2 (done)
+skip spec robust-stability rho1 (done)
+skip spec linear-wave rho1 (done)
+skip spec gauge-wave-0.01 rho1 (done)
+skip spec gauge-wave-0.1 rho1 (done)
+== shifted-gauge-wave-0.01_specified_rho1: crashed (non-finite state) at t = 340 in 149 s
+== shifted-gauge-wave-0.1_specified_rho1: crashed (non-finite state) at t = 30 in 13 s
+== gowdy-expanding_specified_rho1: crashed (non-finite state) at t = 20 in 7 s
+== shifted-gauge-wave-0.01_specified_rho2: completed to t = 1000 in 3161 s
+skip spec_damped robust-stability rho1 (done)
+skip spec_damped linear-wave rho1 (done)
+skip spec_damped gauge-wave-0.01 rho1 (done)
+skip spec_damped gauge-wave-0.1 rho1 (done)
+== gowdy-collapsing_specified_rho1: completed to t = 1000 in 352 s
+== shifted-gauge-wave-0.1_specified_rho1: crashed (non-finite state) at t = 30 in 16 s
+== gowdy-expanding_specified_rho1: crashed (non-finite state) at t = 20 in 9 s
+== shifted-gauge-wave-0.01_specified_rho1: completed to t = 1000 in 530 s
+skip puncture robust-stability rho1 (done)
+skip puncture linear-wave rho1 (done)
+skip puncture gauge-wave-0.01 rho1 (done)
+skip puncture gauge-wave-0.1 rho1 (done)
+== gowdy-collapsing_specified_rho1: completed to t = 1000 in 365 s
+== gowdy-collapsing_specified_rho4: completed to t = 1000 in 10251 s
+all testbeds finished
