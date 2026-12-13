@@ -212,7 +212,8 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       Kerr–Schild a = 0.6 on the grid: J = 0.6000004, M_2 −0.3151008 (exact horizon value −0.3150998; the field
       multipole −Ma² = −0.36 is a different quantity), J_3 −0.132313 (−0.132306), orders 2.2–4.1; in sheared coordinates
       the coordinate J tips (J_x = −0.09) while J_akv = 0.600004. Left: the balance against the radiation (with 2g).*
-- [ ] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
+- [ ] 2l. *Done 13 Dec on branch feat/spectral-id-2l (TwoPunctures method, exponential convergence to 1e-12; R1 M_ADM 0.99570
+      against 0.996 in the paper); merged after the 0.6 release.* Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
       independent of the evolution grid).
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
 - [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
