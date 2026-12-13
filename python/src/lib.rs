@@ -82,7 +82,18 @@ fn plugins() -> Vec<(String, String)> {
 /// True when a GPU (CUDA, or HIP in a HIP build) can be opened.
 #[pyfunction]
 fn gpu_available() -> bool {
-    numerical_relativity_gpu::gpu_available()
+    gpu_present()
+}
+
+/// Whether a GPU can be opened, without printing the CUDA loader's panic message when the driver is missing.
+fn gpu_present() -> bool {
+    // Without the NVIDIA driver the CUDA loader panics (caught inside); that is the expected answer "no", so its
+    // message is not printed. The panic hook is process-wide: it is swapped only for the duration of this check.
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let ok = numerical_relativity_gpu::gpu_available();
+    std::panic::set_hook(hook);
+    ok
 }
 
 /// Check a run file's text; `name` is used in plugin messages. Raises ValueError with the message.
@@ -106,7 +117,7 @@ fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<
         )));
     }
     let mut rf: RunFile = parse(&text).and_then(|rf| validate(&rf).map(|_| rf)).map_err(|e| PyValueError::new_err(format!("{name}: {e}")))?;
-    let used = resolve_device(&rf.evolution.device, device.as_deref(), numerical_relativity_gpu::gpu_available).map_err(PyValueError::new_err)?;
+    let used = resolve_device(&rf.evolution.device, device.as_deref(), gpu_present).map_err(PyValueError::new_err)?;
     let note = device_note(&name, &rf.evolution.device, &used);
     rf.evolution.device = used;
     let mut failure: Option<PyErr> = None;
