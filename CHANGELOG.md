@@ -63,7 +63,7 @@ searched for a horizon, so a neutron star's collapse to a black hole runs from a
 - GPU fluid errors name the first failing point with its conserved variables and lapse.
 
 ### Tested (GPU)
-- The survey of 12 December 2026: 32 models from consumer to data-centre cards, every GPU test bit for bit
+- The survey of 12 December 2026: 29 models from consumer to data-centre cards, every GPU test bit for bit
   (`benchmarks/results/gpu_devices/runpod_survey_20261212.md`).
 
 - `nr-farm` published: a run farm that sends independent runs (code by commit from a git repository) to the
