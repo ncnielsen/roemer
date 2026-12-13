@@ -180,6 +180,12 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       (trunk + one chain per puncture), `follow` (each box toward the punctures it contains), merging of
       overlapping boxes into a covering cube (values kept where covered, children re-parented). Next: runner and
       run-file keys, checkpoints, the GPU version, a convergence test against a uniform grid.*
+      *Runner, run files and GPU done 13 Dec: the runner works on the tree (one box per level is the old chain, bit
+      for bit; `[grid] chains_from`, `chain_points`: one box per puncture below); checkpoint format 04 with the
+      box layout (02/03 still read); `GpuRefinedTree` (gpu/src/refine_tree.rs) is nr-run's GPU stepper. GR4: two
+      chains followed and merged on the GPU, 0 values differ over 48 steps; GR1–GR3 still bit for bit. Fixed on the
+      way: restriction of a box no wider than its margins crashed the GPU launch (the processor restricts nothing
+      there). Left: a convergence test against a uniform grid, guide.*
 - [ ] 2j. Waveforms: all Ψ₄ (l, m) modes, extraction at several radii and extrapolation to infinity, the strain h from
       Ψ₄ (fixed-frequency integration); comparison with a catalogue waveform.
 - [ ] 2k. Horizon diagnostics: spin (quasi-local angular momentum with an approximate Killing vector), the horizon's
@@ -494,6 +500,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 07:38: 2i on the GPU: GpuRefinedTree, GR4 bit for bit with following and merging; nr-run uses it.
 - 13 Dec 2026, 07:06: 2i core: RefinedTree (several boxes per level, following, merging); equals Refined bit for bit for one box per level.
 - 13 Dec 2026, 06:11: 7k added (user): tags on studies, filterable overview; placed in 0.6 (preliminary).
 - 13 Dec 2026, 06:06: RELEASE 0.5.0 published (user's go): six crates incl. nr-farm; tests 181 + 19 GPU passed; tag v0.5.0. Next: 0.6 (orbiting binaries).

@@ -6,6 +6,13 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Several refinement boxes per level (`refinement_tree::RefinedTree`, on the GPU `GpuRefinedTree`): in run files
+  `[grid] chains_from = k` (levels k.. hold one box per puncture, each following its puncture) and
+  `chain_points`; two boxes that would overlap are merged into one. Bit for bit on the GPU (test GR4), and a
+  single box per level steps exactly as before. Checkpoint format 04 (stores the box layout; 03 and 02 still
+  resume).
+
 ### Changed
 
 ## [0.5.0] — 2026-12-13

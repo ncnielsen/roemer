@@ -34,7 +34,9 @@ pub mod device;
 mod hip;
 pub mod fluid;
 pub mod refine;
+pub mod refine_tree;
 pub use refine::{refined_stepper, GpuRefined};
+pub use refine_tree::{tree_stepper, GpuRefinedTree};
 pub use fluid::{star_stepper, GpuFluid, GpuFluidZ4c};
 
 use device::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
