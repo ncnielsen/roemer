@@ -601,7 +601,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
-- 13 Dec 2026, 18:10: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.
+- 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.
 - 13 Dec 2026, 17:00: 2g: R1 at 1.2x (H100) merges at the same time as the coarse run (Ψ₄ peak at r = 40 at t = 155 vs 154; Brügmann et al.: 204): not resolution; test with 1.5x wider finest boxes (binary_r1_wide) on a third H100; 0.6 on hold until understood. Fixed: nr-run waves with uneven sample times.
 - 13 Dec 2026, 16:30: 3v-a first measurement: moving boxes cost 28% of a binary run on the GPU (full download and upload per move); new item 3v-e.
 - 13 Dec 2026, 16:16: RTX 4090 speed measured next to production (GPU mostly idle): GP4 13.3 ns per point (three runs, ±2%), GP2 0.31 ns; R1 coarse done (remnant chi 0.6914, peak |h22| within 0.1% of SXS); R1 /1.2 and /1.5 on rented H100s (the 4090's memory is taken by production).
