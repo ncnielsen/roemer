@@ -484,12 +484,19 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       on the RTX 4090 (Nsight Systems): where the time goes, launch gaps between small kernels.
       *Timer done 13 Dec: `runner::PhaseTimes` (download, evolution, observers per kind, Ψ₄ flux, checkpoints, output,
       tracking and moving boxes), logged at the end and stored as the output attribute `timing`; refinement runs only
-      (the fluid runner not yet). Profile: next, on a binary run on the 4090.*
+      (the fluid runner not yet).*
+      *First measurement 13 Dec (R1 to t = 30 on the 4090 next to production): evolution 56.6%, tracking and moving
+      boxes 28.1% (every box move downloads the whole state to the processor and uploads it again), downloads for
+      observers 7.7%, horizon 4.4%, constraints 1.5%, waves 1.3%. Nsight Systems: its report importer is missing on
+      the GPU machine (needs the full package, sudo), so launch gaps are not measured yet.*
 - [ ] 3v-b. *Done 13 Dec on branch perf/multigrid-3v-b; merged after the 0.6 release (it changes the Poisson API).*
       Multigrid for the Poisson solve (initial data: CTT, Bowen–York): multigrid-preconditioned CG next to plain
       CG, converging to the same tolerance.
 - [ ] 3v-c. If 3v-a shows launch gaps: CUDA/HIP graphs or one launch per level for the refinement boxes (same
       arithmetic, bit for bit).
+- [ ] 3v-e. Moving boxes on the GPU (from 3v-a: 28% of a binary run is spent moving boxes through the processor):
+      shift a box's data on the device by whole parent cells and fill only the new layers from the parent, merge
+      chains on the device; bit for bit as now (the same values end up in the same places). Candidate for 0.7.
 - [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
       same operations in the same order), for memory-bound data-centre cards.
 - Not planned unless a profile asks for it: shared-memory stencil tiling (a separate kernel variant), reordered
@@ -505,7 +512,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
 - **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 3v-a, 6x-f, 6x-g, 7k, 7l. Released only after the R1 series at all three resolutions (user decision 13 Dec: convergence, not two points). One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
-- **0.7 Precise initial data** — items 2l, 7d, 3w-b, 7c, 3v-b, 3v-c, 3v-d. Spectral-accuracy binary initial data with momenta and spins, a general elliptic solver (extended conformal thin sandwich) also on the GPU, absorbing constraint-preserving outer boundaries.
+- **0.7 Precise initial data** — items 2l, 7d, 3w-b, 7c, 3v-b, 3v-c, 3v-d, 3v-e. Spectral-accuracy binary initial data with momenta and spins, a general elliptic solver (extended conformal thin sandwich) also on the GPU, absorbing constraint-preserving outer boundaries.
   Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
 - **0.8 Adaptive refinement and tools** — items 3d, 7f, 7h, 7i, 3y-5, 3y-6. Refinement by an error criterion and by tags set by users and matter models, 3D output for ParaView and VisIt, a Python interface, duplicate-run verification across machines.
   Studies: Scalar-field collapse through the critical threshold (scaling and echoing).
@@ -567,6 +574,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 16:40: 3v-a first measurement: moving boxes cost 28% of a binary run on the GPU (full download and upload per move); new item 3v-e.
 - 13 Dec 2026, 16:16: RTX 4090 speed measured next to production (GPU mostly idle): GP4 13.3 ns per point (three runs, ±2%), GP2 0.31 ns; R1 coarse done (remnant chi 0.6914, peak |h22| within 0.1% of SXS); R1 /1.2 and /1.5 on rented H100s (the 4090's memory is taken by production).
 - 13 Dec 2026, 14:05: 2k AKV and multipoles: horizon_akv (Gauss-equation curvature), observer columns; Kerr–Schild J = Ma to 4e-7, exact horizon M_2/J_3; sheared coordinates keep J_akv while the coordinate J tips.
 - 13 Dec 2026, 13:51: GPU survey: B300, MI350X, RTX PRO 4500 Blackwell bit for bit (33 models); Vera Rubin not rentable by the hour.
