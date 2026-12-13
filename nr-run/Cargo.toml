@@ -26,6 +26,10 @@ numerical-relativity-gpu = { path = "../gpu", version = "0.6.0" }
 # the pool for preparing the next run's initial data ahead (3w-a), as large as the caller's
 rayon = "1"
 
+[dev-dependencies]
+# the release integration test's reference file (tests/release_regression.rs)
+toml = "0.8"
+
 [package.metadata.nr-run]
 # Every study-plugin feature below; the test tests/plugin_features.rs builds nr-run with each of them, so a plugin
 # that is off by default cannot silently stop compiling (roadmap 6x-g). Add new plugins here and in builtin_plugins().

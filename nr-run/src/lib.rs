@@ -206,10 +206,7 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
             let mut failed = Vec::new();
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
-                let version = env!("CARGO_PKG_VERSION");
-                let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text.as_str())];
-                let opts = numerical_relativity::runner::RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), refined_gpu: Some(numerical_relativity_gpu::refined_stepper), ..Default::default() };
-                if let Err(e) = numerical_relativity::runner::run_with(rf, &name, &out, &attrs, &opts, |l| println!("{l}")) {
+                if let Err(e) = run_format_2(rf, text, &name, &out, |l| println!("{l}")) {
                     println!("== {name} failed: {e}");
                     failed.push(name);
                 }
@@ -263,6 +260,16 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
         }
         _ => usage(),
     }
+}
+
+/// One format-2 run as `nr-run run` does it: `rf` parsed from `text`, written to `out/<name>.h5` (with the
+/// version, git commit and run file as attributes), on the GPU when the file says so (the GPU steppers for stars
+/// and refined hierarchies are supplied); resumes from a checkpoint in `out/checkpoints/` as the command does.
+pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String> {
+    let version = env!("CARGO_PKG_VERSION");
+    let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
+    let opts = numerical_relativity::runner::RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), refined_gpu: Some(numerical_relativity_gpu::refined_stepper), ..Default::default() };
+    numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
 /// `nr-run testbed`: run one testbed at each ρ (one after another) and write
@@ -355,7 +362,7 @@ fn testbed(args: &[String]) -> ExitCode {
 
 /// `nr-run waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::waveforms`).
 fn waves(args: &[String]) -> Result<(), String> {
-    use numerical_relativity::waveforms::{extrapolate, mode_list, radiated, strain};
+    use numerical_relativity::waveforms::{mode_list, strain};
     let mut file = None;
     let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
     let mut it = args.iter();
@@ -374,7 +381,64 @@ fn waves(args: &[String]) -> Result<(), String> {
     let file = file.ok_or("usage: nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]")?;
     let mass = mass.ok_or("--mass M (the total mass, for the areal radius and the retarded time) is required")?;
     let o = numerical_relativity::output::RunOutput::read(Path::new(&file))?;
-    let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
+    let a = analyse_waves(&o, &file, &series, mass, order, omega0, &mut |l| println!("{l}"))?;
+    if let (Some(path), Some(x)) = (out, a.extrapolated.as_ref()) {
+        let modes = mode_list(a.l_max);
+        let strains: Vec<Vec<[f64; 2]>> = x.modes.iter().map(|m| strain(m, a.dt, a.omega0)).collect();
+        let mut text = String::from("u");
+        for (l, m) in &modes {
+            text += &format!(",rpsi4_l{l}m{m}_re,rpsi4_l{l}m{m}_im,rh_l{l}m{m}_re,rh_l{l}m{m}_im");
+        }
+        text.push('\n');
+        for t in 0..x.u.len() {
+            text += &format!("{}", x.u[t]);
+            for km in 0..modes.len() {
+                let (p, h) = (x.modes[km][t], strains[km][t]);
+                text += &format!(",{:e},{:e},{:e},{:e}", p[0], p[1], h[0], h[1]);
+            }
+            text.push('\n');
+        }
+        std::fs::write(&path, text).map_err(|e| format!("{path}: {e}"))?;
+        println!("  wrote {path}");
+    }
+    Ok(())
+}
+
+/// The numbers of `nr-run waves` ([`analyse_waves`]).
+#[derive(Clone, Debug)]
+pub struct WavesAnalysis {
+    /// The extraction radii (coordinate), in the order of the series' columns.
+    pub radii: Vec<f64>,
+    /// The largest l of the modes (they are in `waveforms::mode_list(l_max)` order).
+    pub l_max: i64,
+    /// The (even) sample interval after resampling.
+    pub dt: f64,
+    /// The fixed-frequency integration's cut-off ω₀ (given, or a quarter of the (2,2) frequency at the outer radius).
+    pub omega0: f64,
+    /// Radiated energy and J_z per radius (R ψ with the areal radius R), as `radii`.
+    pub per_radius: Vec<(f64, f64)>,
+    /// Extrapolated to infinity, when there are more radii than the order.
+    pub extrapolated: Option<WavesExtrapolated>,
+}
+
+/// The waves at infinity of [`WavesAnalysis`].
+#[derive(Clone, Debug)]
+pub struct WavesExtrapolated {
+    pub order: usize,
+    pub energy: f64,
+    pub jz: f64,
+    /// Retarded times.
+    pub u: Vec<f64>,
+    /// R ψ_lm at infinity per mode (`mode_list` order), at `u`.
+    pub modes: Vec<Vec<[f64; 2]>>,
+}
+
+/// The analysis of `nr-run waves FILE --mass M [--series S] [--order K] [--omega0 W]` on an output already read:
+/// radiated energy and J_z per radius and extrapolated to infinity. `file` names the output in messages; `log`
+/// receives the lines the command prints (the same text, in the same order).
+pub fn analyse_waves(o: &numerical_relativity::output::RunOutput, file: &str, series: &str, mass: f64, order: usize, omega0: Option<f64>, log: &mut dyn FnMut(&str)) -> Result<WavesAnalysis, String> {
+    use numerical_relativity::waveforms::{extrapolate, mode_list, radiated};
+    let s = o.series(series).ok_or(format!("{file}: no series '{series}'"))?;
     // columns r<R>_l<l>m<m>_re / _im: the radii and l_max
     let mut radii: Vec<f64> = Vec::new();
     let mut l_max = 2i64;
@@ -392,7 +456,7 @@ fn waves(args: &[String]) -> Result<(), String> {
     // the interval; the time integrals need even samples
     let samples = numerical_relativity::waveforms::resample_even(&s.rows);
     if samples != s.rows {
-        println!("{file}: uneven sample times, resampled to an even grid (4-point Lagrange)");
+        log(&format!("{file}: uneven sample times, resampled to an even grid (4-point Lagrange)"));
     }
     let times: Vec<f64> = samples.iter().map(|r| r[0]).collect();
     if times.len() < 8 {
@@ -416,16 +480,19 @@ fn waves(args: &[String]) -> Result<(), String> {
         }
         (0.25 * turns / (times.last().unwrap() - times[0])).max(0.01)
     });
-    println!("{file}: series {series}, radii {radii:?}, l ≤ {l_max}, {} samples every {dt}, mass {mass}, ω₀ = {w0:.4}", times.len());
+    log(&format!("{file}: series {series}, radii {radii:?}, l ≤ {l_max}, {} samples every {dt}, mass {mass}, ω₀ = {w0:.4}", times.len()));
+    let mut per_radius = Vec::new();
     for (kr, &rad) in radii.iter().enumerate() {
         let ra = numerical_relativity::waveforms::areal_radius(rad, mass);
         let rows: Vec<Vec<[f64; 2]>> = (0..times.len()).map(|t| (0..modes.len()).map(|km| { let v = samples[t][col(kr, km)..col(kr, km) + 2].to_vec(); [ra * v[0], ra * v[1]] }).collect()).collect();
         let (e, j) = radiated(&rows, l_max, dt, w0);
-        println!("  r = {rad}: E_rad = {e:.6e}, J_z,rad = {j:.6e}");
+        log(&format!("  r = {rad}: E_rad = {e:.6e}, J_z,rad = {j:.6e}"));
+        per_radius.push((e, j));
     }
+    let mut a = WavesAnalysis { radii: radii.clone(), l_max, dt, omega0: w0, per_radius, extrapolated: None };
     if radii.len() <= order {
-        println!("  (extrapolation needs more than {order} radii)");
-        return Ok(());
+        log(&format!("  (extrapolation needs more than {order} radii)"));
+        return Ok(a);
     }
     let mut ext: Vec<Vec<[f64; 2]>> = Vec::new();
     let mut u = Vec::new();
@@ -437,24 +504,7 @@ fn waves(args: &[String]) -> Result<(), String> {
     }
     let rows: Vec<Vec<[f64; 2]>> = (0..u.len()).map(|t| ext.iter().map(|m| m[t]).collect()).collect();
     let (e, j) = radiated(&rows, l_max, dt, w0);
-    println!("  extrapolated (order {order}): E_rad = {e:.6e}, J_z,rad = {j:.6e}");
-    if let Some(path) = out {
-        let strains: Vec<Vec<[f64; 2]>> = ext.iter().map(|m| strain(m, dt, w0)).collect();
-        let mut text = String::from("u");
-        for (l, m) in &modes {
-            text += &format!(",rpsi4_l{l}m{m}_re,rpsi4_l{l}m{m}_im,rh_l{l}m{m}_re,rh_l{l}m{m}_im");
-        }
-        text.push('\n');
-        for t in 0..u.len() {
-            text += &format!("{}", u[t]);
-            for km in 0..modes.len() {
-                let (p, h) = (ext[km][t], strains[km][t]);
-                text += &format!(",{:e},{:e},{:e},{:e}", p[0], p[1], h[0], h[1]);
-            }
-            text.push('\n');
-        }
-        std::fs::write(&path, text).map_err(|e| format!("{path}: {e}"))?;
-        println!("  wrote {path}");
-    }
-    Ok(())
+    log(&format!("  extrapolated (order {order}): E_rad = {e:.6e}, J_z,rad = {j:.6e}"));
+    a.extrapolated = Some(WavesExtrapolated { order, energy: e, jz: j, u, modes: ext });
+    Ok(a)
 }

@@ -526,7 +526,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
 - **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 3v-a, 6x-f, 6x-g, 7k, 7l. Released only after the R1 series at all three resolutions (user decision 13 Dec: convergence, not two points). Publishing pre-approved by the user (13 Dec, evening) once the R1 series is analysed, all tests pass (laptop and the 4090) and the docs are updated; any failed check or unexpected convergence goes back to the user first. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
-- **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e (done on branches), 3v-f, 3v-d, 7c, 2g-b (user decision 13 Dec, evening). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages, absorbing constraint-preserving outer boundaries; the merger-time offset of R1 against Brügmann et al. understood.
+- **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e (done on branches), 3v-f, 3v-d, 7c, 2g-b (user decision 13 Dec, evening), 6r (release integration test, user decision 13 Dec). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages, absorbing constraint-preserving outer boundaries; the merger-time offset of R1 against Brügmann et al. understood.
   Study (user decision 13 Dec): recoil kicks of unequal-mass and spinning binaries; the magnetic-field and high-energy head-on studies move to 0.8.
   GPU budget (user, 13 Dec): about $25 in total for the kick study, any GPU type: coarse runs on the RTX 4090 next to
   production, finer runs rented by cost per run (hourly price × GP4 ns per point, e.g. community RTX 4090 $0.34/h ×
@@ -591,7 +591,24 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       *CCZ4 cross-check done 12 Dec: F = 1.439 kHz (Z4c 1.457, reference 1.458, 3D codes 1.440 ± 0.050), H1 3.608 (Z4c 3.598);
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
+- [ ] 6r. Release integration test (user decision 13 Dec 2026): before every release, a few real simulations end to
+      end — run file, initial data, evolution on the GPU, refinement boxes moving and merging, horizon finder, wave
+      extraction, analysis — compared with stored reference values within tight tolerances, to catch regressions the
+      unit tests cannot see. One case per study at coarse resolution, under about 3 h on an RTX 4090: the R1 binary
+      (binary_r1.toml, ~2 h), the unstable star's collapse (collapse_vm001_h025_box12.toml, ~15 min), the head-on
+      collision on the GPU (head_on_gpu.toml, ~30–40 min). Part of the release checklist (HANDOVER.md, "Releases").
+      *Done 13 Dec (references to record on the GPU): `nr-run/tests/release_regression.rs` (`#[ignore]`d; table of
+      quantity, reference, value, difference, tolerance; NR_REGRESSION_RECORD=1 records, NR_REGRESSION_CASES picks,
+      NR_REGRESSION_OUTPUTS measures existing outputs), `benchmarks/regression/reference.toml` (definitions,
+      tolerances with reasons: 1e-5 relative for R1, whose Bowen–York data come from a CG solve with parallel sums;
+      1e-6 for the star and head-on; the exact output sample for times), `benchmarks/regression/run.sh` (keeps the
+      log), guide section in validation.md. `nr-run waves` factored into `nr_run::analyse_waves` (output unchanged).
+      R1 references recorded from binary_r1.h5 (current code; they reproduce χ 0.68744, M_H 0.96009, J_akv 0.63366,
+      peak 213.60, E_rad 3.414489e-2, J_z 0.2459440, common horizon 162.0); star and head-on "to be recorded" on the
+      4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
+      (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 13 Dec 2026, 22:31: 6r done (references to record on the GPU): release integration test (R1 binary, star collapse, head-on on the GPU against benchmarks/regression/reference.toml); R1 references from binary_r1.h5; star and head-on to be recorded on the 4090.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
 - 13 Dec 2026, 21:24: 7i scope decided by the user: Python layer 1 for 0.8, PyPI name numerical-relativity.
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
