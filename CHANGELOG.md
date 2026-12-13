@@ -7,6 +7,10 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Study plugins (`numerical_relativity::plugin::StudyPlugin`): a study's crate adds its own run files, runner and
+  conversion to `nr-run`. `nr-run` is also a library (`nr_run::main_with(args, plugins)`), so a program with one's
+  own study is a few lines; `nr-run plugins` lists those built in. A test builds `nr-run` with every plugin feature, so a plugin that is off
+  by default cannot stop compiling unnoticed.
 - Run-file format policy (guide, "Format versions"): format 1 is frozen, kept for
   reproducing the study; future formats upgrade older files in memory, step by step; a test checks that every
   run file in the repository parses.

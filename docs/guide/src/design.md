@@ -67,12 +67,12 @@ the error by the predicted factor.
 ## Architecture
 
 ```
-nr-run                         the program: run files, testbeds
+nr-run                         the program (and its library, main_with): run files, testbeds, study plugins
 numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), out-of-core
 nr-farm                        runs many run files across machines (a coordinator and workers over SSH)
 numerical-relativity           grids, Z4c, matter, initial data, measurements, Simulation
 numerical-relativity-tensor    tensor algebra and curvature (independent)
-studies/<name>                 studies, each its own crate on top of the package
+studies/<name>                 studies, each its own crate on top of the package (a StudyPlugin if it has its own run files)
 ```
 
 A simulation is an **Evolver** (a system on a backend: CPU or GPU, in-core or out-of-core,

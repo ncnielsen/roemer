@@ -451,6 +451,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       release that introduces N; run-file copies in results never rewritten.
       *Done 13 Dec: policy in the guide (run-file reference, "Format versions"), format 1 marked frozen, test `every_repository_run_file_parses` (every format-2 file under benchmarks/runs and
       studies). Open until format 3: the upgrade-step mechanism itself (nothing to upgrade yet).*
+- [~] 6x-g. Study plugins (user decision 13 Dec 2026, option 1 of three: compiled-in plugins; rejected: loading
+      shared libraries at run time (no stable Rust ABI, unsafe), separate `nr-run-<kind>` programs (whole runs
+      only)). Step 2:
+      plugins also provide format-2 kinds (initial data, sources, observers).
+
 - [x] 6x. Keeps format 1 files working.
 
 ## Version plan — PRELIMINARY (user request 12 Dec 2026)
@@ -525,6 +530,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 13:09: 6x-g step 1: study plugins.
 - 13 Dec 2026, 12:27: 6x-f: format 1 frozen; policy for future run-file formats (upgrade steps, repository converted first, results never rewritten); test that every repository run file parses.
 - 13 Dec 2026, 11:34: FIRST BINARY: R1 through merger on the GPU (chains of boxes); remnant spin 0.6875 vs 0.6865 reference, mass 1.4% high; E_rad 3.4%.
 - 13 Dec 2026, 09:09: 7k DONE: study tags and a filterable studies overview.

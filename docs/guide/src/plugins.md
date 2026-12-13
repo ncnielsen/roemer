@@ -1,0 +1,108 @@
+# Extending the package: study plugins
+
+The package is built to be extended without changing it. Two extension points cover most needs:
+
+- **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
+  ([Your own matter](matter.md)).
+- **Your own study** plugs into the `nr-run` program as a *study plugin*: its own run-file format, its own runner
+  and measurements, its own conversion of old files. This chapter describes plugins.
+
+A plugin lives in the study's own crate. The package never depends on it, and the general `nr-run` installs
+without it; a program that needs the study is built with it.
+
+## When to write a plugin
+
+| Your runs need | Use |
+|---|---|
+| Grids, black holes, stars, the built-in observers | a format-2 run file; no plugin |
+| A new kind of matter | the `Matter` trait, from a format-2 run or from code |
+| Their own run files, runner or measurements, run by `nr-run` like any other file | a study plugin |
+| Full control in your own program | the library directly ([Using the library](library.md)) |
+
+## The interface
+
+A plugin implements one trait, `numerical_relativity::plugin::StudyPlugin`:
+
+| Method | What it does |
+|---|---|
+| `name()` | a short name, the same as the cargo feature that enables it |
+| `about()` | one line for `nr-run plugins` |
+| `claims(text)` | whether the plugin reads a run file with this text; asked only for files that are not format 2, and the first plugin that claims a file handles it |
+| `check(name, text)` | parse and check the file: a one-line description, or what is wrong |
+| `run(name, text, out, log)` | run the file, write the results into the folder `out`, report progress through `log` |
+| `convert(text)` | optional: the file rewritten in the plugin's current format, for `nr-run convert` |
+
+`nr-run` reads and checks every file before it runs any of them, so a mistake in the tenth file is found before
+hours of computing on the first nine. Format-2 files are always read by the package itself.
+
+## Writing one
+
+```rust,ignore
+use numerical_relativity::plugin::StudyPlugin;
+use std::path::Path;
+
+pub struct Plugin;
+
+impl StudyPlugin for Plugin {
+    fn name(&self) -> &'static str { "my-study" }
+    fn about(&self) -> &'static str { "my study: its run files (format my-1)" }
+    fn claims(&self, text: &str) -> bool { text.contains("format = \"my-1\"") }
+    fn check(&self, _name: &str, text: &str) -> Result<String, String> {
+        let spec = my_study::parse(text)?;           // your parser
+        Ok(format!("{} points, to t = {}", spec.points, spec.t_end))
+    }
+    fn run(&self, name: &str, text: &str, out: &Path, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+        let spec = my_study::parse(text)?;
+        my_study::run(&spec, out, name, |line| log(line)) // your runner, built on the library
+    }
+}
+```
+
+Your runner is built on the library like any other program: the evolvers, matter, observers, checkpoints and the
+GPU backend are all available, and the GPU results stay equal to the processor's bit for bit.
+
+## Building a program with plugins
+
+`nr-run` is also a library. A program with your plugin is one function:
+
+```rust,ignore
+// src/main.rs
+fn main() -> std::process::ExitCode {
+    nr_run::main_with(std::env::args().skip(1).collect(), &[&my_study::Plugin])
+}
+```
+
+It behaves exactly like `nr-run` (`run`, `check`, `convert`, `testbed`, `waves`, `plugins`), with your run files
+added. Several plugins can be listed together.
+
+The repository's own studies are built into `nr-run` behind cargo features instead:
+
+```sh
+nr-run plugins                           # lists the plugins built in
+```
+
+## Why compiled in
+
+Plugins are compiled into the program, not loaded from shared libraries at run time. Rust has no stable binary
+interface, so a separately compiled plugin would have to match the program's compiler and every dependency
+exactly, and loading it would need unsafe code. Compiled in, a plugin is checked by the compiler against the
+package it is built with, costs nothing at run time, and keeps the guarantees of the rest of the code: GPU
+support and results that are identical bit for bit.
+
+## Keeping plugins working
+
+A plugin that is off by default is not compiled by a default build, so a change in the package could break it
+unnoticed. Two tests prevent that for the repository's plugins:
+
+- `nr-run`'s test `plugin_features` builds `nr-run` with every plugin feature listed in its `Cargo.toml`
+  (`[package.metadata.nr-run] plugins`), and checks that each is registered.
+- Each plugin's crate tests the plugin through `nr-run`'s library: which files it claims, that every run file of
+  the study checks, and that its runs work.
+
+Both run with `cargo test --workspace`. A new plugin in the repository adds its feature to `nr-run/Cargo.toml`
+(the feature, the `plugins` list) and one line in `builtin_plugins()`, and brings a test of its own.
+
+## Not yet
+
+Today a plugin handles whole run files. Plugins that add pieces to format-2 run files instead (an initial-data
+kind, a source, an observer) are a possible later step on the [roadmap](https://numericalsolution.com/roadmap.html).
