@@ -279,6 +279,8 @@ steps 0–4 in `02_design/cloud_gpu_tests.md`. `gpu/test_on_cuda.sh` added (chec
       from "expected" to "tested".
 - [x] 3z-b. *Done 12 Dec (RunPod MI300X, ROCm 6.4): 15/15 tests incl. the fluid GF1/GF2 and the run-file test GF3, bit for bit;
       Z4c rhs 6.3 ns per point. Log: benchmarks/results/gpu_devices/mi300x_20261212.txt.* AMD Instinct (MI250/MI300) with the HIP backend, after the RX 9070 XT test (3x-c): GP tests and speed.
+      *13 Dec: B300 (16.0 ns: Blackwell Ultra's weak FP64), MI350X (CDNA4, 5.0 ns) and RTX PRO 4500 Blackwell (20.7 ns), 20/20
+      each, bit for bit; three pods in parallel, $3.88; 33 models tested (benchmarks/results/gpu_devices/).*
 - [x] ~~3z-c~~ REJECTED by the user 12 Dec 2026 (less than nice to have). Was: 3z-c. *Nice to have (user decision 12 Dec): parked — Azure's automatic GPU quota was rejected and the support
       ticket could not be created for the new subscription; Windows is covered by the RTX 4090, the data-centre cards by
       Linux; users of the crates can report Windows Server results.* NVIDIA data-centre card under Windows Server (e.g. Azure's NC A100 v4 / NCads H100 v5 families offer
@@ -534,6 +536,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 13 Dec 2026, 14:20: GPU survey: B300, MI350X, RTX PRO 4500 Blackwell bit for bit (33 models); Vera Rubin not rentable by the hour.
 - 13 Dec 2026, 13:28: 2g: R1 checked against Brügmann et al. 2008 (m 0.483, p 0.133); the first binary had other momenta (renamed binary_p13808); the resolution series restarted with the true R1.
 - 13 Dec 2026, 13:09: 6x-g step 1: study plugins.
 - 13 Dec 2026, 12:27: 6x-f: format 1 frozen; policy for future run-file formats (upgrade steps, repository converted first, results never rewritten); test that every repository run file parses.

@@ -1,0 +1,27 @@
+# gpu/test_on_cuda.sh with NR_NVRTC_FROM_PYPI=1 (NVRTC 12.4.127) on a rented NVIDIA B300 SXM6 (Blackwell Ultra,
+# compute capability 10.3, 275 GB; RunPod, Secure Cloud, $9.29/h), 13 Dec 2026, commit 558e1f5; image
+# runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04 (Ubuntu 22.04.5), driver 595.112.07, host 128 threads.
+# NVRTC 12.4 does not know sm_103: the kernels are compiled for sm_90 and translated by the driver (as on the B200).
+# 20 tests, every one bit for bit (GP8's two transcendental comparisons within their tolerance, as on every card).
+GP1 GPU vs CPU wave, n = 40, 40 RK4 steps: max |Δ| = 0.00e0 (scale 8.18)
+GP2 GPU wave, n = 256 (16 M points): 18.37 ms per RK4 step, 0.27 ns per point per RHS
+GP3 Z4c rhs, n = 25, all 8 cases: 0 values differ
+GP4 GPU Z4c rhs, n = 149 (2.92 M interior points): 46.8 ms per rhs, 16.0 ns per point
+GP5 Einstein–Maxwell + band (radpower None / Some(4.0)), n = 25: 0 of 437500 values differ
+GP6 RK4, Einstein–Maxwell + NewRad, n = 25, 10 steps: 0 of 437500 values differ
+GP7 Weyl fields, n = 25: 0 of 187500 values differ; sphere R = 2, 128 nodes: 0 interpolated values differ
+GP8 rhs and RK4 (None / Some(4.0)): 0 values differ; Z4c image 881 of 433026 within 9.9e-16, Weyl 2516 within 1.2e-14
+GP9a LSRK GPU vs CPU reference, 6 steps: max |Δ| = 0.00e0; GP9b ratios 13.0, 14.7; GP9c 0 differ
+GP10 LSRK and out-of-core (slabs 4/5/7/25): 0 values differ; Weyl 0 differ
+GP11 linear out-of-core, slabs 4/5/7/27: state, image, Weyl 0 differ
+GP13a/b/c user matter (scalar field; with CCZ4): GPU equals CPU, in-core equals out-of-core
+GF1 Cowling, n = 25, 6 TVD RK3 steps: u 0 of 78125 values differ, q 0 differ
+GF2 fluid + Z4c, n = 25, 4 steps: fluid u 0 differ, q 0; Z4c 0 of 343750 differ
+GF3 coupled and Cowling run files: GPU equals the processor, resumed GPU equal
+GR1 refined, 3 levels (n = 29), 9 coarse steps, boxes moved 3 times, resumed once: 0 of 1609674 values differ
+GR2 puncture run file: constraints, horizon, track, adm, psi4 equal to the processor, resumed GPU equal
+GR3 run file with boxes following the punctures: horizon, track, constraints equal to the processor
+GR4 two chains, followed and merged on the GPU: 0 values differ over 48 steps
+test result: ok. 20 passed; 0 failed; 1 ignored; finished in 821.03s
+# Speed: GP4 16.0 ns per point against 3.4 on the B200 and 4.2 on the H200: the B300 has far less double-precision
+# throughput than the B200 (NVIDIA cut FP64 in Blackwell Ultra), and the Z4c kernel needs it.
