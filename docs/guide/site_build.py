@@ -5,7 +5,11 @@ mdBook turns the Markdown into HTML (`mdbook build`); this script takes each cha
 from book/ and wraps it in the website's template, taken from the site's software.html at
 build time, so the guide always looks like the rest of the site.
 
-    mdbook build && python3 -I site_build.py book ~/git/NumericalSolutionWWW
+    mdbook build && python3 -I site_build.py book ~/git/NumericalSolutionWWW [GUIDE_DIR]
+
+GUIDE_DIR (default: this folder) is the guide whose src/SUMMARY.md gives the chapters and whose
+workspace version is shown; the website builds the guide of the latest release from a worktree of the
+branch `guide-release` (see the website's deploy.sh), so the guide describes what `cargo install` gives.
 
 Writes <website>/docs/*.html (the folder is replaced). Standard library only.
 """
@@ -18,10 +22,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def chapters():
+def chapters(guide):
     """(title, html file) in reading order, from src/SUMMARY.md."""
     out = []
-    for line in open(os.path.join(HERE, "src", "SUMMARY.md"), encoding="utf-8"):
+    for line in open(os.path.join(guide, "src", "SUMMARY.md"), encoding="utf-8"):
         m = re.search(r"\[([^\]]+)\]\(([^)]+)\.md\)", line)
         if m:
             name = "index" if m.group(2) == "introduction" else m.group(2)
@@ -57,6 +61,9 @@ def body_of(book, src_name):
 
 def main():
     book, site = sys.argv[1], sys.argv[2]
+    guide = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else HERE
+    cargo = open(os.path.join(guide, "..", "..", "Cargo.toml"), encoding="utf-8").read()
+    version = re.search(r'\[workspace\.package\][^\[]*?version = "([^"]+)"', cargo, re.S).group(1)
     tpl = open(os.path.join(site, "software.html"), encoding="utf-8").read()
     head = tpl[: tpl.index("<main>")]
     foot = tpl[tpl.index("</main>") + len("</main>") :]
@@ -65,7 +72,7 @@ def main():
     head = head.replace('<a href="docs/index.html">Docs</a>', '<a href="docs/index.html" aria-current="page">Docs</a>')
     head, foot = up_one(head), up_one(foot)
 
-    chs = chapters()
+    chs = chapters(guide)
     out_dir = os.path.join(site, "docs")
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(out_dir)
@@ -79,7 +86,7 @@ def main():
         )
         here = "".join(f'<li><a href="#{a}">{plain(t)}</a></li>' for a, t in sections)
         here_block = f'<strong class="toc-sub">On this page</strong><ol>{here}</ol>' if here else ""
-        kicker = "User guide" if i == 0 else f"User guide, chapter {i} of {len(chs) - 1}"
+        kicker = (f"User guide for version {version}" if i == 0 else f"User guide for {version}, chapter {i} of {len(chs) - 1}")
         page_title = "User guide" if i == 0 else title
         h = re.sub(r"<title>.*?</title>", f"<title>{html.escape(page_title)} — numerical-relativity user guide — Numerical Solution</title>", head)
         h = re.sub(r'<meta name="description" content="[^"]*">',
