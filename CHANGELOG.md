@@ -72,6 +72,12 @@ All notable changes are recorded here. The format follows
   this way. The NewRad band takes the interior right-hand side it needs from a small buffer on the faces of
   the interior (6 n² points). The refinement kernels `rf_set` and `rf_acc_add` are gone.
 
+### Fixed
+- Merged refinement boxes are now large enough for their boxes at any orientation about the new centre. A box
+  merged while the black holes were on a diagonal was too small a quarter orbit later, when the same separation lay
+  along an axis, and a run stopped with "a box … would leave its parent" (R1 with wider boxes, at t = 65). Runs whose
+  boxes merge off an axis now get a somewhat larger merged box, so their results change slightly.
+
 ## [0.6.0] — 2026-12-13
 
 Orbiting black-hole binaries: one chain of refinement boxes per black hole, followed and merged on the GPU; every Ψ₄ mode with extrapolation to infinity and the strain; horizon spin with an approximate Killing vector and horizon multipoles. The R1 binary of Brügmann et al. 2008 runs through merger and ringdown at three resolutions and leaves a black hole of mass 0.9515 and spin 0.6875 (catalogue: 0.9516 and 0.6864). Fixed: Bowen–York initial data on refinement boxes depended on the box sizes. Also study plugins, the next run's initial data prepared while the GPU evolves, a time-per-phase report, and a policy for run-file formats.

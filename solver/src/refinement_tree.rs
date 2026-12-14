@@ -530,7 +530,15 @@ impl RefinedTree {
         );
         // centre on the parent's grid, half-width a multiple of 2 hc (n ≡ 1 mod 4) covering both
         let origin: [f64; 3] = std::array::from_fn(|k| pnode.origin[k] + ((0.5 * (lo[k] + hi[k]) - pnode.origin[k]) / hp).round() * hp);
-        let need = (0..3).map(|k| (hi[k] - origin[k]).max(origin[k] - lo[k])).fold(0.0f64, f64::max);
+        // large enough for both boxes at any orientation about the new centre: the boxes merge while their
+        // black holes orbit, and a cube that only just covers them on a diagonal is too small a quarter orbit
+        // later, when the same separation lies along an axis (R1 with wide boxes, 14 Dec 2026)
+        let reach = |n: &Node| {
+            let d = (0..3).map(|k| (n.origin[k] - origin[k]).powi(2)).sum::<f64>().sqrt();
+            d + n.half_width()
+        };
+        let cover = (0..3).map(|k| (hi[k] - origin[k]).max(origin[k] - lo[k])).fold(0.0f64, f64::max);
+        let need = cover.max(reach(na)).max(reach(nb));
         let half = (need / (2.0 * hc) - 1e-9).ceil() * 2.0 * hc;
         let n = (2.0 * half / hc).round() as usize + 1;
         let d: [f64; 3] = std::array::from_fn(|k| origin[k] - pnode.origin[k]);
@@ -626,6 +634,36 @@ mod tests {
             assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()), "level {l} differs");
             assert_eq!(r.origin(l), t.levels[l][0].origin);
         }
+    }
+
+    /// Boxes that merge while their points orbit: the level-1 boxes meet with the points on a diagonal, and the
+    /// merged box must still hold the finest boxes a quarter orbit later, when the same separation lies along
+    /// an axis (a cube that only just covered the two boxes on the diagonal did not: R1 with wide boxes stopped
+    /// at t = 65, 14 Dec 2026).
+    #[test]
+    fn merged_boxes_still_fit_after_the_points_rotate() {
+        let r = 4.4;
+        // level 0: half-width 16; levels 1 and 2 per point: half-widths 3.2 and 0.8
+        let mut layout = RefinedTree::puncture_layout(41, 17, 0.8, 3, 1, [0.0; 3], &[[r, 0.0, 0.0], [-r, 0.0, 0.0]]);
+        for (g, _) in layout[2].iter_mut() {
+            *g = Z4cGrid::new(9, 0.2, Z4cBoundary::Sommerfeld);
+        }
+        let mut t = RefinedTree::new(layout).unwrap();
+        let mut merged_at = None;
+        for deg in 1..=135 {
+            let a = (deg as f64).to_radians();
+            let pts = [[r * a.cos(), r * a.sin(), 0.0], [-r * a.cos(), -r * a.sin(), 0.0]];
+            t.follow(1, &pts).unwrap_or_else(|e| panic!("at {deg}°: {e}"));
+            if t.levels[1].len() == 1 && merged_at.is_none() {
+                merged_at = Some(deg);
+            }
+            for (l, level) in t.levels.iter().enumerate().skip(1) {
+                assert!(pts.iter().all(|p| level.iter().any(|n| n.contains(*p))), "level {l} lost a point at {deg}°");
+            }
+        }
+        let m = merged_at.expect("the level-1 boxes merge");
+        assert!((30..=50).contains(&m), "they meet well before the axis (at {m}°)");
+        assert_eq!(t.levels[2].len(), 2, "the finest boxes stay apart");
     }
 
     /// Two chains, one per "puncture": the boxes are placed and nested as asked, both evolve a pulse
