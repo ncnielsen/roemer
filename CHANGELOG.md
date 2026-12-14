@@ -7,6 +7,18 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Binary-neutron-star initial data imported from LORENE (roadmap 5g): `[initial_data] kind = "lorene"` with
+  `file` (the evaluated values), `rho_atm` and `initial_gauge` (`"lorene"`: the data set's lapse and shift;
+  `"standard"`). The data are evaluated by LORENE itself at the run's own grid points, no interpolation:
+  `nr-run lorene-points FILE.toml` writes the points, the small C++ program `tools/lorene-export` (built against
+  LORENE; the software does not depend on it) evaluates a `Bin_NS` data set there, and the run reads and converts
+  the values (module `lorene`: units with LORENE's own constants, the shift's sign, κ → K; the Z4c variables and
+  the fluid's primitives; a check that every grid point was evaluated). The log and the output report the baryon
+  mass and the ADM mass on the grid next to the data set's (`lorene::adm_mass_conformally_flat`). The equation of
+  state is the data set's single polytrope, evolved as a Γ-law gas; one grid level, as for every star so far. On
+  the 0.9 benchmark G2_I14vs14_D4R33_45km: baryon mass within 6e-5 of 3.25001, ADM mass 2.9988 ± 0.0005 (extrapolated in
+  radius) against 2.99844, the constraints converging inside the stars to a floor set by the data outside them. Guide:
+  "Binary neutron stars: importing LORENE data".
 - Adaptive mesh refinement (roadmap 3d) with tags set by users and matter models (7f):
   `RefinedTree::regrid` (module `refinement_tree::adaptive`) rebuilds the boxes of the finer levels from an error
   indicator, the undivided centred first or second difference of χ or the lapse (`Criterion`), and from tags of
