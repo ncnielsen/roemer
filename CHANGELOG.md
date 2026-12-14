@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.8.0] — 2026-12-15
+## [0.8.0] — 2026-12-14
 
 ### Added
 - Adaptive mesh refinement (roadmap 3d) with tags set by users and matter models (7f):
