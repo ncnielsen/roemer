@@ -274,8 +274,9 @@ pub const Z_ALPHA: usize = 18;
 pub const Z_BETA: usize = 19;
 
 /// The formulation of the Einstein equations (roadmap 1g; design note `02_design/ccz4_option.md`).
-/// All three evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ, Γ̂, α, β) and agree wherever the Z4
-/// constraints Θ = 0, Γ̂ = Γ̃ hold; they differ in the constraint terms they keep.
+/// Z4c, CCZ4 and Z4cc evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ, Γ̂, α, β) and agree wherever the Z4
+/// constraints Θ = 0, Γ̂ = Γ̃ hold; they differ in the constraint terms they keep. BSSN (roadmap 2g-b) keeps the
+/// same 22 fields with Θ held at 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Scheme {
     /// Z4c (Bernuzzi & Hilditch 2010; Hilditch et al. 2013), [`z4c_rhs`]. The default.
@@ -286,6 +287,10 @@ pub enum Scheme {
     Ccz4,
     /// Z4cc (Daverio, Dirian & Mitsou 2018): Z4c variables with the covariant terms, (s, c) = (1, 1).
     Z4cc,
+    /// BSSN (BSSNOK) with the conformal factor χ, the moving-puncture form of Brügmann et al. 2008 (Phys. Rev. D
+    /// 77, 024027, Sec. II.B–C, "BAMχ"; roadmap 2g-b), [`z4c_rhs`]: Θ ≡ 0 is not evolved (K̂ = K), there is no
+    /// constraint damping, and wherever Γ̃^i appears undifferentiated the one computed from γ̃ is used.
+    Bssn,
 }
 
 /// Parameters of the Z4c system and gauge.
@@ -310,7 +315,7 @@ pub struct Z4cParams {
     /// Gamma driver with the coefficient 1 instead of ¾: ∂_t β^i = Γ̃^i − ηβ^i (in the notation of
     /// Cao & Hilditch 2012, ∂_t β^i = μ_S α² Γ̃^i − ηβ^i with μ_S = 1/α²).
     pub driver_unit: bool,
-    /// The formulation: Z4c (default), CCZ4 or Z4cc.
+    /// The formulation: Z4c (default), CCZ4, Z4cc or BSSN.
     pub scheme: Scheme,
 }
 
@@ -365,10 +370,22 @@ pub struct Z4cDerivs {
 /// ```
 /// plus advection on every field. Γ̃^i_d = γ̃^jk Γ̃^i_jk; R_ij from
 /// [`ricci_conformal`] with the evolved Γ̃^i; R = χ γ̃^ij R_ij.
+///
+/// With `scheme = Scheme::Bssn` the same function gives BSSN in the χ form of Brügmann et al. 2008 (Phys. Rev. D
+/// 77, 024027, Eqs. 14–20 and 24, "BAMχ"): Θ is taken as 0 and not evolved (∂_t Θ = 0, so K̂ = K), κ₁ = κ₂ = 0,
+/// and, as the paper says, "wherever Γ̃^i appears undifferentiated, we explicitly use Γ̃^i = −∂_j γ̃^ij instead of
+/// the evolved variable": the Ricci tensor's term Γ̃^k Γ̃_(ij)k takes Γ̃^k_d (Eq. 19; the term γ̃_k(i ∂_j) Γ̃^k keeps
+/// the evolved one). The Γ̃^i equation above with Θ = κ₁ = 0 is the paper's Eq. 17 (6Ã^ij ∂_jφ = −(3/2)Ã^ij ∂_jχ/χ;
+/// its shift terms already take Γ̃^i_d). So BSSN differs from Z4c by (a) no Θ: K = K̂ in every equation and no
+/// ∂_jΘ in the Γ̃^i equation, (b) no damping terms, (c) Γ̃^k_d for Γ̃^k in R_ij, which enters ∂_t Ã_ij; the
+/// `bssn_differs_from_z4c_only_in_theta_damping_and_ricci` test checks exactly that. Γ̃^i_d is γ̃^jk Γ̃^i_jk,
+/// which is −∂_j γ̃^ij when det γ̃ = 1.
 pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
-    if p.scheme != Scheme::Z4c {
+    if p.scheme == Scheme::Ccz4 || p.scheme == Scheme::Z4cc {
         return z4_sc_rhs(u, d, adv, m, p);
     }
+    // BSSN: Θ = 0, κ₁ = 0 and Γ̃_d in the Ricci tensor; for Z4c these are the stored values, so Z4c is unchanged
+    let bssn = p.scheme == Scheme::Bssn;
     use std::f64::consts::PI;
     // the floor matters only next to a black-hole puncture, where χ = ψ⁻⁴ → 0 (and a
     // finite-difference undershoot could make it negative); above it nothing changes
@@ -377,7 +394,8 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     let mut at = [0.0; 6];
     gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);
     at.copy_from_slice(&u[Z_AT..Z_AT + 6]);
-    let (khat, theta, alpha) = (u[Z_KHAT], u[Z_THETA], u[Z_ALPHA]);
+    let (khat, theta, alpha) = (u[Z_KHAT], if bssn { 0.0 } else { u[Z_THETA] }, u[Z_ALPHA]);
+    let (kappa1, dtheta) = if bssn { (0.0, [0.0; 3]) } else { (p.kappa1, d.dtheta) };
     let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
     let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
     let ktr = khat + 2.0 * theta;
@@ -438,7 +456,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     }
     let aa: f64 = (0..3).map(|i| (0..3).map(|j| a(i, j) * a_up[i][j]).sum::<f64>()).sum();
     // Ricci
-    let ric = ricci_conformal(chi, &dchi, &d.ddchi, &gt, &d.dgt, &d.ddgt, &gam, &d.dgam);
+    let ric = ricci_conformal(chi, &dchi, &d.ddchi, &gt, &d.dgt, &d.ddgt, if bssn { &gam_d } else { &gam }, &d.dgam);
     let rscalar: f64 = chi * (0..3).map(|i| (0..3).map(|j| ginv(i, j) * ric[sym6(i, j)]).sum::<f64>()).sum::<f64>();
     let div_beta = d.dbeta[0][0] + d.dbeta[1][1] + d.dbeta[2][2];
 
@@ -458,14 +476,16 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         r[Z_AT + c] = chi * (x[c] - g(i, j) * x_tr / 3.0) + alpha * (ktr * a(i, j) - 2.0 * aak) + lie_a
             - 2.0 / 3.0 * a(i, j) * div_beta;
     }
-    r[Z_KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + p.kappa1 * (1.0 - p.kappa2) * alpha * theta
+    r[Z_KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - p.kappa2) * alpha * theta
         + 4.0 * PI * alpha * (m.s + m.rho);
-    r[Z_THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * p.kappa1 * (2.0 + p.kappa2) * theta - 16.0 * PI * m.rho);
+    if !bssn {
+        r[Z_THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * kappa1 * (2.0 + p.kappa2) * theta - 16.0 * PI * m.rho);
+    }
     for i in 0..3 {
         let mut v = 0.0;
         for j in 0..3 {
             v -= 2.0 * a_up[i][j] * d.dalpha[j];
-            v += 2.0 * alpha * (-1.5 * a_up[i][j] * dchi[j] / chi - ginv(i, j) * (2.0 * d.dkhat[j] + d.dtheta[j]) / 3.0
+            v += 2.0 * alpha * (-1.5 * a_up[i][j] * dchi[j] / chi - ginv(i, j) * (2.0 * d.dkhat[j] + dtheta[j]) / 3.0
                 - 8.0 * PI * ginv(i, j) * m.s_i[j]);
             for k in 0..3 {
                 v += 2.0 * alpha * cu[i][j][k] * a_up[j][k];
@@ -474,7 +494,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         }
         v += 2.0 / 3.0 * gam_d[i] * div_beta;
         v -= (0..3).map(|k| gam_d[k] * d.dbeta[k][i]).sum::<f64>();
-        v -= 2.0 * alpha * p.kappa1 * (gam[i] - gam_d[i]);
+        v -= 2.0 * alpha * kappa1 * (gam[i] - gam_d[i]);
         r[Z_GAM + i] = v;
     }
     if p.evolve_lapse {
@@ -501,7 +521,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         }
     }
     for f in 0..Z4C_FIELDS {
-        let frozen = (f == Z_ALPHA && !p.evolve_lapse) || (f >= Z_BETA && !p.evolve_shift);
+        let frozen = (f == Z_ALPHA && !p.evolve_lapse) || (f >= Z_BETA && !p.evolve_shift) || (f == Z_THETA && bssn);
         if !frozen {
             r[f] += adv[f];
         }
@@ -525,6 +545,7 @@ pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], 
         Scheme::Ccz4 => (0.0, 1.0),
         Scheme::Z4cc => (1.0, 1.0),
         Scheme::Z4c => (1.0, 0.0),
+        Scheme::Bssn => panic!("z4_sc_rhs: BSSN is z4c_rhs"),
     };
     z4_sc_rhs_with(u, d, adv, m, p, s, c)
 }
@@ -744,12 +765,9 @@ mod tests {
         u
     }
 
-    /// At a point where the Z4 constraints hold (Θ = 0, Γ̂^i = γ̃^jk Γ̃^i_jk), CCZ4, Z4cc and the
-    /// paper's Z4c (the general (s, c) right-hand side) all equal our Z4c right-hand side: every
-    /// geometric term, including the independently written Ricci tensor, agrees. Derivatives are
-    /// central differences of a smooth field, so identities such as ∂ det γ̃ = 0 hold to ~1e-8.
-    #[test]
-    fn schemes_agree_where_the_z4_constraints_hold() {
+    /// The fields of [`generic_fields`] at a point x0 with their derivatives (central differences of the smooth
+    /// fields) and Γ̂^i = γ̃^jk Γ̃^i_jk set (with its gradient from the same formula at neighbouring points).
+    fn generic_point() -> ([f64; Z4C_FIELDS], Z4cDerivs) {
         let x0 = [0.3, -0.2, 0.5];
         let (h1, h2) = (1e-4, 1e-3);
         let at = |dx: [f64; 3]| generic_fields([x0[0] + dx[0], x0[1] + dx[1], x0[2] + dx[2]]);
@@ -813,6 +831,16 @@ mod tests {
                 d.dgam[k][i] = (gp[i] - gm[i]) / (2.0 * h2);
             }
         }
+        (u, d)
+    }
+
+    /// At a point where the Z4 constraints hold (Θ = 0, Γ̂^i = γ̃^jk Γ̃^i_jk), CCZ4, Z4cc and the
+    /// paper's Z4c (the general (s, c) right-hand side) all equal our Z4c right-hand side: every
+    /// geometric term, including the independently written Ricci tensor, agrees. Derivatives are
+    /// central differences of a smooth field, so identities such as ∂ det γ̃ = 0 hold to ~1e-8.
+    #[test]
+    fn schemes_agree_where_the_z4_constraints_hold() {
+        let (u, d) = generic_point();
         let adv = [0.0; Z4C_FIELDS];
         let vacuum = Z4cMatter::default();
         let fluid = Z4cMatter { rho: 0.03, s_i: [0.004, -0.002, 0.001], s_ij: [0.01, 0.001, -0.002, 0.012, 0.0005, 0.009], s: 0.031 };
@@ -839,6 +867,81 @@ mod tests {
             v[Z_GAM] += 0.01;
             let (z, cc) = (z4c_rhs(&v, &d, &adv, &m, &base), z4c_rhs(&v, &d, &adv, &m, &Z4cParams { scheme: Scheme::Ccz4, ..base }));
             assert!(z.iter().zip(&cc).any(|(a, b)| (a - b).abs() > 1e-6), "CCZ4 terms inactive");
+        }
+    }
+
+    /// BSSN against Z4c, term by term (roadmap 2g-b). At a generic point with Θ ≠ 0, ∂Θ ≠ 0, Γ̂ ≠ Γ̃_d, κ ≠ 0,
+    /// advection and matter, BSSN equals Z4c evaluated with Θ = 0, ∂Θ = 0 and κ₁ = κ₂ = 0 bit for bit in every
+    /// field but two: Θ (BSSN: ∂_t Θ = 0; Z4c: ½α(R − Ã_ijÃ^ij + ⅔K² − 16πρ), the Hamiltonian constraint) and
+    /// Ã_ij, where the difference is χα[(Γ̃^k_d − Γ̃^k) Γ̃_(ij)k]^TF, the one Ricci term in which BSSN takes the
+    /// Γ̃^k computed from γ̃ (Brügmann et al. 2008, Sec. II.B). Where moreover Γ̂ = Γ̃_d, the two agree (but Θ).
+    #[test]
+    fn bssn_differs_from_z4c_only_in_theta_damping_and_ricci() {
+        let (u0, d0) = generic_point();
+        let mut u = u0;
+        u[Z_THETA] = 0.04;
+        u[Z_GAM] += 0.02;
+        u[Z_GAM + 1] -= 0.01;
+        u[Z_GAM + 2] += 0.015;
+        let mut d = d0;
+        d.dtheta = [0.01, -0.02, 0.005];
+        let adv: [f64; Z4C_FIELDS] = std::array::from_fn(|f| 1e-3 * (f as f64 + 1.0).sin());
+        let fluid = Z4cMatter { rho: 0.03, s_i: [0.004, -0.002, 0.001], s_ij: [0.01, 0.001, -0.002, 0.012, 0.0005, 0.009], s: 0.031 };
+        // Γ̃^i_d and Γ̃_kij (first index lowered) at the point
+        let mut gt = [0.0; 6];
+        gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);
+        let gi = inverse(&gt);
+        let dg = |k: usize, i: usize, j: usize| d.dgt[k][sym6(i, j)];
+        let cl = |k: usize, i: usize, j: usize| 0.5 * (dg(i, k, j) + dg(j, k, i) - dg(k, i, j));
+        let gd: [f64; 3] = std::array::from_fn(|i| {
+            let mut v = 0.0;
+            for j in 0..3 {
+                for k in 0..3 {
+                    for l in 0..3 {
+                        v += gi[sym6(j, k)] * gi[sym6(i, l)] * cl(l, j, k);
+                    }
+                }
+            }
+            v
+        });
+        let (chi, alpha) = (u[Z_CHI], u[Z_ALPHA]);
+        for base in [
+            Z4cParams { kappa1: 0.3, kappa2: 0.1, ..Z4cParams::default() },
+            Z4cParams { harmonic: true, harmonic_shift: true, kappa1: 0.02, ..Z4cParams::default() },
+            Z4cParams { driver_unit: true, evolve_lapse: false, ..Z4cParams::default() },
+        ] {
+            let b = z4c_rhs(&u, &d, &adv, &fluid, &Z4cParams { scheme: Scheme::Bssn, ..base });
+            let (mut uz, mut dz) = (u, d);
+            uz[Z_THETA] = 0.0;
+            dz.dtheta = [0.0; 3];
+            let z = z4c_rhs(&uz, &dz, &adv, &fluid, &Z4cParams { kappa1: 0.0, kappa2: 0.0, ..base });
+            for f in (0..Z4C_FIELDS).filter(|f| !(Z_AT..Z_AT + 6).contains(f) && *f != Z_THETA) {
+                assert_eq!(b[f].to_bits(), z[f].to_bits(), "field {f}: BSSN {} Z4c {}", b[f], z[f]);
+            }
+            assert_eq!(b[Z_THETA], 0.0, "BSSN evolves no Θ");
+            assert!(z[Z_THETA].abs() > 1e-3, "Z4c's Θ̇ = αH/2 at a point off the constraints: {}", z[Z_THETA]);
+            // the Ricci term: ΔR_ij = (Γ̃^k_d − Γ̃^k) Γ̃_(ij)k, ΔÃ_ij = χα(ΔR_ij − ⅓γ̃_ij γ̃^kl ΔR_kl)
+            let dr: [f64; 6] = std::array::from_fn(|c| {
+                let (i, j) = SYM6[c];
+                (0..3).map(|k| (gd[k] - u[Z_GAM + k]) * 0.5 * (cl(i, j, k) + cl(j, i, k))).sum()
+            });
+            let tr: f64 = (0..3).map(|k| (0..3).map(|l| gi[sym6(k, l)] * dr[sym6(k, l)]).sum::<f64>()).sum();
+            for c in 0..6 {
+                let want = chi * alpha * (dr[c] - gt[c] * tr / 3.0);
+                let got = b[Z_AT + c] - z[Z_AT + c];
+                println!("Ã[{c}]: BSSN − Z4c = {got:+.6e}, χα[(Γ̃_d − Γ̃)Γ̃_(ij)k]^TF = {want:+.6e}");
+                assert!(want.abs() > 1e-6 && (got - want).abs() < 1e-12, "Ã[{c}]: {got:e} vs {want:e}");
+            }
+            // with Γ̂ = Γ̃_d the Ricci tensors agree as well
+            let (mut ub, mut uz2) = (u, uz);
+            ub[Z_GAM..Z_GAM + 3].copy_from_slice(&gd);
+            uz2[Z_GAM..Z_GAM + 3].copy_from_slice(&gd);
+            let b = z4c_rhs(&ub, &d, &adv, &fluid, &Z4cParams { scheme: Scheme::Bssn, ..base });
+            let z = z4c_rhs(&uz2, &dz, &adv, &fluid, &Z4cParams { kappa1: 0.0, kappa2: 0.0, ..base });
+            let scale = z.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+            for f in (0..Z4C_FIELDS).filter(|f| *f != Z_THETA) {
+                assert!((b[f] - z[f]).abs() < 1e-13 * scale, "Γ̂ = Γ̃_d, field {f}: {} vs {}", b[f], z[f]);
+            }
         }
     }
 
@@ -1106,6 +1209,10 @@ mod tests {
     /// - K̂̇ + 2Θ̇ equals K̇ = γ^ij K̇_ij − K^ij γ̇_ij;
     /// - Θ̇ = ½ α H with H = R + K² − K_ij K^ij;
     /// - Γ̃̇^i = −∂_j(γ̃̇^ij) + 2α γ̃^ij M_j, M_j = D_k K^k_j − ∂_j K.
+    ///
+    /// BSSN (`Scheme::Bssn`, roadmap 2g-b) is checked at the same instant against the same ADM rates: χ̇, γ̃̇_ij,
+    /// Ã̇_ij and Γ̃̇^i as above, K̇ = γ^ij K̇_ij − K^ij γ̇_ij − αH (the Hamiltonian constraint substituted, as in the
+    /// BSSN equation for K) and Θ̇ = 0.
     #[test]
     fn z4c_rhs_consistent_with_adm() {
         let e = 1e-3;
@@ -1268,16 +1375,19 @@ mod tests {
         }
         let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
+        let rb = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &Z4cParams { scheme: Scheme::Bssn, ..params });
 
         let (chidot, gtdot, ktrdot, atdot) = z4c_from_adm_rates(x);
         let close = |a: f64, b: f64, what: &str| {
             println!("{what}: Z4c {a:+.9}  ADM {b:+.9}");
             assert!((a - b).abs() < 1e-6 * (1.0 + b.abs()), "{what}");
         };
-        close(rz[Z_CHI], chidot, "χ̇");
-        for c in 0..6 {
-            close(rz[Z_GT + c], gtdot[c], "γ̃̇");
-            close(rz[Z_AT + c], atdot[c], "Ã̇");
+        for r in [&rz, &rb] {
+            close(r[Z_CHI], chidot, "χ̇");
+            for c in 0..6 {
+                close(r[Z_GT + c], gtdot[c], "γ̃̇");
+                close(r[Z_AT + c], atdot[c], "Ã̇");
+            }
         }
         close(rz[Z_KHAT] + 2.0 * rz[Z_THETA], ktrdot, "K̂̇ + 2Θ̇");
 
@@ -1306,6 +1416,8 @@ mod tests {
             .sum();
         let alpha = gauge(x).0;
         close(rz[Z_THETA], 0.5 * alpha * (rs + ktr * ktr - kk), "Θ̇ = αH/2");
+        close(rb[Z_KHAT], ktrdot - alpha * (rs + ktr * ktr - kk), "BSSN: K̇ = (ADM K̇) − αH");
+        assert_eq!(rb[Z_THETA], 0.0, "BSSN: Θ̇");
 
         // Γ̃̇^i = −∂_j(γ̃̇^ij) + 2α γ̃^ij M_j
         let gt_up_dot = |y: [f64; 3]| -> Vec<f64> {
@@ -1343,6 +1455,7 @@ mod tests {
             let div: f64 = (0..3).map(|j| dgud[j][sym6(i, j)]).sum();
             let expected = -div + 2.0 * alpha * (0..3).map(|j| gti[sym6(i, j)] * mom[j]).sum::<f64>();
             close(rz[Z_GAM + i], expected, "Γ̃̇");
+            close(rb[Z_GAM + i], expected, "BSSN: Γ̃̇");
         }
     }
 }

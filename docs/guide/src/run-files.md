@@ -202,8 +202,11 @@ spin = [0.0, 0.0, 0.0]
 With refinement, every level is solved in turn, with boundary values from its parent. `nr-run check` describes
 the data and solves them.
 
-**Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
-`"z4cc"`, as in the [benchmarks](benchmarks.md).
+**Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"`,
+`"z4cc"` or `"bssn"`, as in the [benchmarks](benchmarks.md). BSSN is there to compare with published runs that
+used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no constraint damping, which is why a run file
+with `scheme = "bssn"` can't also set `kappa1` or `kappa2`: you'd get an error rather than a setting that silently
+does nothing.
 
 The notes below explain the behaviours that don't fit in a table.
 

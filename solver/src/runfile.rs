@@ -664,13 +664,21 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         "z4c" => crate::z4c::Scheme::Z4c,
         "ccz4" => crate::z4c::Scheme::Ccz4,
         "z4cc" => crate::z4c::Scheme::Z4cc,
-        v => return Err(format!("[gauge] scheme: '{v}' (z4c, ccz4, z4cc)")),
+        "bssn" => crate::z4c::Scheme::Bssn,
+        v => return Err(format!("[gauge] scheme: '{v}' (z4c, ccz4, z4cc, bssn)")),
     };
+    let bssn = scheme == crate::z4c::Scheme::Bssn;
+    if bssn {
+        // BSSN has no Θ and so no constraint damping: a κ would be silently ignored
+        if let Some(k) = ["kappa1", "kappa2"].into_iter().find(|k| ga.contains_key(*k)) {
+            return Err(format!("[gauge] {k}: BSSN (scheme = \"bssn\") has no constraint damping"));
+        }
+    }
     let d = crate::z4c::Z4cParams::default();
     let gauge = GaugeSpec {
         params: crate::z4c::Z4cParams {
-            kappa1: num(ga, "gauge", "kappa1", Some(d.kappa1))?,
-            kappa2: num(ga, "gauge", "kappa2", Some(d.kappa2))?,
+            kappa1: if bssn { 0.0 } else { num(ga, "gauge", "kappa1", Some(d.kappa1))? },
+            kappa2: if bssn { 0.0 } else { num(ga, "gauge", "kappa2", Some(d.kappa2))? },
             eta: num(ga, "gauge", "eta", Some(d.eta))?,
             evolve_lapse,
             harmonic,

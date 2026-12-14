@@ -1631,6 +1631,98 @@ radius = 3.5
         std::fs::remove_dir_all(&base).ok();
     }
 
+    /// BSSN from a run file (`[gauge] scheme = "bssn"`, roadmap 2g-b): the scheme is read, κ₁ = κ₂ = 0 and a κ key is
+    /// refused; on a binary with chains of boxes Θ stays exactly 0 on every box (BSSN does not evolve it) while the
+    /// other fields move away from the Z4c evolution of the same data.
+    #[test]
+    fn bssn_from_a_run_file() {
+        let text = "format = 2\n[grid]\nspacing = 0.8\npoints = 29\nlevels = 3\nchains_from = 2\nchain_points = 17\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-1.95, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [1.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\n[gauge]\ninitial_lapse = \"pre-collapsed\"\nscheme = \"bssn\"\neta = 2.0\n[evolution]\nt_end = 1.0\n";
+        let rf = crate::runfile::parse(text).unwrap();
+        let p = rf.gauge.params;
+        assert!(p.scheme == crate::z4c::Scheme::Bssn && p.kappa1 == 0.0 && p.kappa2 == 0.0 && p.eta == 2.0);
+        for k in ["kappa1 = 0.02", "kappa2 = 0.0"] {
+            let e = crate::runfile::parse(&text.replace("eta = 2.0", k)).unwrap_err();
+            assert!(e.contains("no constraint damping"), "{e}");
+        }
+        assert!(crate::runfile::parse(&text.replace("\"bssn\"", "\"bsn\"")).unwrap_err().contains("(z4c, ccz4, z4cc, bssn)"));
+        let z4c = crate::runfile::parse(&text.replace("scheme = \"bssn\"\n", "")).unwrap();
+        let (mut tb, mut tz) = (build(&rf).unwrap(), build(&z4c).unwrap());
+        let dt = rf.evolution.courant * rf.grid.spacing;
+        for _ in 0..4 {
+            tb.step(dt, &rf.gauge.params, rf.evolution.dissipation);
+            tz.step(dt, &z4c.gauge.params, z4c.evolution.dissipation);
+        }
+        let (mut theta_b, mut theta_z, mut at_diff) = (0.0f64, 0.0f64, 0.0f64);
+        for (lb, lz) in tb.levels.iter().zip(&tz.levels) {
+            for (nb, nz) in lb.iter().zip(lz) {
+                let (rb, rz) = (nb.grid.raw(), nz.grid.raw());
+                for (pb, pz) in rb.chunks(crate::z4c::Z4C_FIELDS).zip(rz.chunks(crate::z4c::Z4C_FIELDS)) {
+                    theta_b = theta_b.max(pb[crate::z4c::Z_THETA].abs());
+                    theta_z = theta_z.max(pz[crate::z4c::Z_THETA].abs());
+                    at_diff = at_diff.max((pb[crate::z4c::Z_AT] - pz[crate::z4c::Z_AT]).abs());
+                }
+            }
+        }
+        println!("after 4 coarse steps: max |Θ| BSSN {theta_b:e}, Z4c {theta_z:.2e}; max |ΔÃ_xx| {at_diff:.2e}");
+        assert_eq!(theta_b, 0.0, "BSSN must keep Θ = 0");
+        assert!(theta_z > 1e-8 && at_diff > 1e-8, "the schemes should differ");
+    }
+
+    /// A single black hole (m = 1) with BSSN and the moving-puncture gauge to t = 60 M on five levels (finest M/10), as
+    /// the B-form test of roadmap 2g-b ran Z4c: it settles to the trumpet with M_irr ≈ 1 (1.0017 at t = 60). Without
+    /// Θ and damping the constraints in the shell are higher than with Z4c and creep up slowly (H_rms 4.0e-3 at
+    /// t = 20, 7.6e-3 at t = 60, 9.0e-3 at t = 75, about linearly; Z4c with κ₁ = 0.02: 7.7e-4 at t = 60), without
+    /// exponential growth (run 14 Dec 2026).
+    #[test]
+    #[ignore = "about 15 minutes with 6 threads; run with --ignored"]
+    fn a_single_puncture_with_bssn() {
+        let text = r#"
+format = 2
+[grid]
+spacing = 1.6
+points = 25
+levels = 5
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.05, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+scheme = "bssn"
+[evolution]
+t_end = 60.0
+[[observe]]
+kind = "constraints"
+every = 5.0
+level = 3
+r_in = 2.0
+r_out = 4.0
+[[observe]]
+kind = "horizon"
+every = 10.0
+puncture = 1
+level = 3
+r0 = 0.9
+"#;
+        let dir = std::env::temp_dir().join(format!("nr_bssn_bh_{}", std::process::id()));
+        run(&crate::runfile::parse(text).unwrap(), "bh", &dir, &[], |_| {}).unwrap();
+        let o = RunOutput::read(&dir.join("bh.h5")).unwrap();
+        let c = o.series("constraints").unwrap().rows.clone();
+        let h = o.series("horizon").unwrap().rows.clone();
+        for r in &h {
+            println!("t = {:5.1}  M_irr = {:.5}  mean radius {:.4}", r[0], r[1], r[2]);
+        }
+        for r in &c {
+            println!("t = {:5.1}  H_rms = {:.3e}  M_rms = {:.3e}", r[0], r[1], r[2]);
+        }
+        let m_end = h.last().unwrap()[1];
+        assert!((m_end - 1.0).abs() < 0.01, "M_irr at the end {m_end}");
+        let h_at = |t: f64| c.iter().find(|r| (r[0] - t).abs() < 1e-9).unwrap()[1];
+        assert!(h_at(60.0) < 2.5 * h_at(20.0) && h_at(60.0) < 2e-2, "the constraints grow: {} → {}", h_at(20.0), h_at(60.0));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn refuses_a_horizon_search_that_does_not_fit() {
         let text = "format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.05, 0.05, 0.05]\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"horizon\"\npuncture = 1\nr0 = 0.7\n";

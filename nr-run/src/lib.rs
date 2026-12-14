@@ -20,7 +20,7 @@
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
 //!                                    --every 10 --ko 0 --kappa1 0
-//!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc] --out DIR
+//!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc|bssn] --out DIR
 //! ```
 //!
 //! Run files: format 2 (any evolution the package can do, `numerical_relativity::runfile`), one HDF5
@@ -39,7 +39,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: nr-run run [--out DIR] [--prepare-ahead auto|always|never] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run plugins | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc] [--out DIR]");
+    eprintln!("usage: nr-run run [--out DIR] [--prepare-ahead auto|always|never] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run plugins | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR]");
     ExitCode::from(2)
 }
 
@@ -299,6 +299,7 @@ fn testbed(args: &[String]) -> ExitCode {
                 "z4c" => { scheme = numerical_relativity::z4c::Scheme::Z4c; true }
                 "ccz4" => { scheme = numerical_relativity::z4c::Scheme::Ccz4; true }
                 "z4cc" => { scheme = numerical_relativity::z4c::Scheme::Z4cc; true }
+                "bssn" => { scheme = numerical_relativity::z4c::Scheme::Bssn; true }
                 _ => false,
             },
             "--out" => {
@@ -322,6 +323,7 @@ fn testbed(args: &[String]) -> ExitCode {
             numerical_relativity::z4c::Scheme::Z4c => String::new(),
             numerical_relativity::z4c::Scheme::Ccz4 => "_ccz4".into(),
             numerical_relativity::z4c::Scheme::Z4cc => "_z4cc".into(),
+            numerical_relativity::z4c::Scheme::Bssn => "_bssn".into(),
         };
         let name = format!("{}_{}{sname}_rho{rho}", test.name(), gauge.name());
         let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge, scheme };

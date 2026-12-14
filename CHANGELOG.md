@@ -6,6 +6,20 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- BSSN as a fourth formulation (roadmap 2g-b), for comparison with published runs: `Scheme::Bssn`, run files
+  `[gauge] scheme = "bssn"`, testbeds `--scheme bssn`. It is the moving-puncture BSSN with the conformal factor
+  χ of Brügmann et al. 2008 (Phys. Rev. D 77, 024027, Sec. II.B–C, their "BAMχ"): Θ is not evolved (it stays 0, so
+  the 22 fields, kernels, output and checkpoints are unchanged), there is no constraint damping (a run file with
+  `scheme = "bssn"` refuses `kappa1` and `kappa2`), and, as in their code, Γ̃ⁱ computed from γ̃ is used wherever it
+  appears undifferentiated. Against Z4c it differs in three places only: no Θ (K = K̂ throughout, no ∂Θ in the Γ̃ⁱ
+  equation), no damping terms, and Γ̃ⁱ_d in the Ricci tensor's Γ̃ᵏΓ̃_(ij)k term; a unit test checks exactly that,
+  and another checks the BSSN right-hand side against the ADM equations. On the GPU (in-core RK4 and LSRK,
+  out-of-core, refinement trees) with the same operations in the same order, checked by GP19 and GR10. The
+  algebraic constraints det γ̃ = 1 and Ã trace-free are not imposed, as in our Z4c. Run file
+  `studies/orbiting-binary/runs/binary_r1_bssn.toml` (R1 the paper's way, η = 2). Existing runs are unchanged bit for
+  bit.
+
 ## [0.8.0] — 2026-12-14
 
 ### Added

@@ -302,7 +302,7 @@ pub struct TestbedRun {
     /// Z4c constraint damping κ₁.
     pub kappa1: f64,
     pub gauge: TestbedGauge,
-    /// The formulation (Z4c by default; CCZ4 and Z4cc, roadmap 1g).
+    /// The formulation (Z4c by default; CCZ4 and Z4cc, roadmap 1g; BSSN, roadmap 2g-b).
     pub scheme: crate::z4c::Scheme,
 }
 
@@ -403,6 +403,12 @@ fn step_prescribed_lapse(g: &mut Z4cGrid, test: Testbed, t: f64, dt: f64, params
 /// crashes".
 pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), f64> {
     let mut g = initial_grid(r.test, r.rho);
+    if r.scheme == crate::z4c::Scheme::Bssn {
+        // BSSN has no Θ: the robust-stability noise on it would sit unevolved in K = K̂ + 2Θ of the monitor
+        for v in g.raw_mut().iter_mut().skip(crate::z4c::Z_THETA).step_by(Z4C_FIELDS) {
+            *v = 0.0;
+        }
+    }
     let params = crate::z4c::Z4cParams { scheme: r.scheme, ..r.test.params(r.kappa1, r.gauge) };
     let dx = 1.0 / (50 * r.rho) as f64;
     let dt = r.test.courant() * dx;
@@ -445,30 +451,32 @@ mod tests {
     }
 
     /// Short runs: the gauge wave converges to the exact solution at 4th order; the linear
-    /// wave converges until its error reaches round-off.
+    /// wave converges until its error reaches round-off. For Z4c and for BSSN (roadmap 2g-b).
     #[test]
     fn short_runs_converge() {
-        let err = |test: Testbed, rho: usize| {
-            let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified, scheme: crate::z4c::Scheme::Z4c };
-            let mut last = None;
-            run(&r, |row| last = Some(*row)).unwrap();
-            last.unwrap().error
-        };
-        let gw = Testbed::GaugeWave { amplitude: 0.1 };
-        let (e1, e2) = (err(gw, 1), err(gw, 2));
-        let order = (e1 / e2).log2();
-        let sgw = Testbed::ShiftedGaugeWave { amplitude: 0.1 };
-        let (s1, s2) = (err(sgw, 1), err(sgw, 2));
-        let sorder = (s1 / s2).log2();
-        println!("shifted gauge wave A = 0.1, T = 1: {s1:.2e} → {s2:.2e} (order {sorder:.2})");
-        assert!(sorder > 3.5 && s2 < 1e-4, "shifted gauge wave order {sorder:.2}, error {s2:e}");
-        let (l1, l2) = (err(Testbed::LinearWave, 1), err(Testbed::LinearWave, 2));
-        let lorder = (l1 / l2).log2();
-        println!("gauge wave A = 0.1, T = 1: {e1:.2e} → {e2:.2e} (order {order:.2}); linear wave: {l1:.2e} → {l2:.2e} (order {lorder:.2})");
-        assert!(order > 3.5, "gauge wave order {order:.2}");
-        // A = 1e-8: by ρ = 2 the error (1e-14) is tens of rounding units of γ_zz ≈ 1, so
-        // round-off flattens the order; the truncation part alone is 4th order.
-        assert!(lorder > 2.8 && l2 < 2e-14, "linear wave order {lorder:.2}, error {l2:e}");
+        for scheme in [crate::z4c::Scheme::Z4c, crate::z4c::Scheme::Bssn] {
+            let err = |test: Testbed, rho: usize| {
+                let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified, scheme };
+                let mut last = None;
+                run(&r, |row| last = Some(*row)).unwrap();
+                last.unwrap().error
+            };
+            let gw = Testbed::GaugeWave { amplitude: 0.1 };
+            let (e1, e2) = (err(gw, 1), err(gw, 2));
+            let order = (e1 / e2).log2();
+            let sgw = Testbed::ShiftedGaugeWave { amplitude: 0.1 };
+            let (s1, s2) = (err(sgw, 1), err(sgw, 2));
+            let sorder = (s1 / s2).log2();
+            println!("{scheme:?}: shifted gauge wave A = 0.1, T = 1: {s1:.2e} → {s2:.2e} (order {sorder:.2})");
+            assert!(sorder > 3.5 && s2 < 1e-4, "{scheme:?}: shifted gauge wave order {sorder:.2}, error {s2:e}");
+            let (l1, l2) = (err(Testbed::LinearWave, 1), err(Testbed::LinearWave, 2));
+            let lorder = (l1 / l2).log2();
+            println!("{scheme:?}: gauge wave A = 0.1, T = 1: {e1:.2e} → {e2:.2e} (order {order:.2}); linear wave: {l1:.2e} → {l2:.2e} (order {lorder:.2})");
+            assert!(order > 3.5, "{scheme:?}: gauge wave order {order:.2}");
+            // A = 1e-8: by ρ = 2 the error (1e-14) is tens of rounding units of γ_zz ≈ 1, so
+            // round-off flattens the order; the truncation part alone is 4th order.
+            assert!(lorder > 2.8 && l2 < 2e-14, "{scheme:?}: linear wave order {lorder:.2}, error {l2:e}");
+        }
     }
 
     /// The Bessel functions: known values, the 20th zero quoted by the paper, J₀′ = −J₁ across the
