@@ -256,6 +256,14 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       *13 Dec, night: binary_r1_wide (chain_points 69 on every chain level) stopped at t = 65: a level-6 box would leave
       its level-5 parent while following (chain_points is the same on every chain level, so wider fine boxes need the
       parent chain wider still). Redo with chains_from one level later or a per-level chain size.*
+      *14 Dec (for 0.8.1, user decision): BSSN as a fourth scheme on branch worktree-agent-af515f34b81581f47,
+      `[gauge] scheme = "bssn"`: the paper's BAMχ system (Sec. II.B–C; Θ ≡ 0, no damping, Γ̃ⁱ_d where Γ̃ⁱ is
+      undifferentiated), the same 22 fields; differs from Z4c only in Θ, the damping terms and one Ricci term (unit
+      test); ADM identity test; GPU kernels bit for bit (GP19, GR10, to run on the 4090); existing runs unchanged bit
+      for bit. Testbeds: short runs 4th order; gauge waves fail early (known for BSSN); robust stability grows
+      linearly from the noise's algebraic-constraint violation (gone when det γ̃ = 1, tr Ã = 0 are imposed on the
+      noise). Single puncture to t = 80: stable, M_irr 1.0017, H_rms 10× Z4c's and creeping up linearly. Next:
+      `binary_r1_bssn.toml` (η = 2) on the 4090; the algebraic constraints are not imposed (the paper does).*
 - [x] 2g-c. The R1 waveform against the catalogue (user decision 14 Dec, for 0.7): the (2,2) strain against
       SXS:BBH:1132 (peak amplitude and time, frequencies, mismatch; `benchmarks/tools/compare_catalogue.py`), with a
       convergence plot over the three resolutions, published on the study page.
@@ -745,6 +753,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, helper session: 2g-b: BSSN (the paper's BAMχ formulation) as `scheme = "bssn"`, for 0.8.1 (user decision), on a helper branch; CPU suite passes, GPU tests GP19 and GR10 to run on the 4090, then `binary_r1_bssn.toml` there. Single puncture with BSSN stable to t = 80 (M_irr 1.0017; constraints 10× Z4c's, slowly rising).
 - 14 Dec 2026, 20:30: gauge option GPU tests GP18 and GR9 pass bit for bit on the RTX 4090. R1 in the paper's gauge (B form, lapse with full K = K̂ + 2Θ) fails at t = 2 (non-finite state): in Z4c the full-K slicing is unstable from the start with puncture data (the single puncture showed slower growth). So within our formulation every candidate for R1's 7 M is tested: resolution, boxes, κ₁, initial data, shift form (identical by construction), slicing (unusable with Z4c). What remains is BSSN against Z4c itself; our waveform matches the SXS catalogue to 8.5e-4.
 - 14 Dec 2026, 18:45: user decision: 3y-6 (one run across devices) moves to 1.0 with 4a; 0.8 aimed at 17–18 Dec.
 - 14 Dec 2026, 18:30: 2g-b: the paper's gauge as options on branch feat/gauge-bform-2gb. Finding: with puncture data (Γ̃ = β = B = 0 at the start) the B-form Gamma-driver with full advection equals our integrated driver to rounding (Q = ¾B − ¾Γ̃ + ηβ is conserved; shown to 4e-14), so the shift form cannot explain R1's 7 M. The lapse with full K (K̂ + 2Θ) does differ, but grows the constraints in Z4c from t ≈ 40 on a single puncture. R1 with the paper's gauge running on the 4090 (after GPU tests GP18, GR9). Helper merging the four 0.8 branches.
