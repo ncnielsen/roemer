@@ -7,6 +7,18 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Tracer particles (roadmap 5l): module `tracers` and the observer `kind = "tracers"` for star runs, on one level
+  and on refined levels. Massless tracers move with the fluid's coordinate velocity αv^i − β^i, the fluid and the
+  metric interpolated trilinearly on the finest box whose active cells hold the stencil, stepped by Heun's method
+  on the evolution's own states every `integrate_every` coarse steps (default 1). Placement by rest mass (`count`,
+  stratified and deterministic, each tracer standing for M/count), on a lattice (`points`, `box_min`, `box_max`,
+  optionally only where ρ > `rho_min`) or at given `positions`. Output in the run's HDF5 file: a series per tracer
+  (t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status) and a summary series (moving, left,
+  excised, unbound, unbound_mass). Unbound by the Bernoulli criterion −h u_t > 1 (default) or the geodesic −u_t > 1
+  (`unbound = "geodesic"`), after Foucart et al. 2021 (Phys. Rev. D 104, 123010). Tracers leaving the grid or
+  entering the excised region of a black hole are flagged and stop. The tracers' state is in the checkpoints
+  (stop and resume bit for bit); on the GPU the state is copied back at the tracer steps, so the histories equal the
+  processor's bit for bit. Runs without tracers are unchanged bit for bit.
 - Fluids with mesh refinement (roadmap 5f, for the neutron-star mergers of 0.9): stars evolve on every box of the
   refinement tree, coupled to Z4c (or on a fixed spacetime) with Berger–Oliger sub-cycling, the third-order
   Runge–Kutta scheme of the one-level star on every box. On refined grids the fluid lives on the cells of each box
