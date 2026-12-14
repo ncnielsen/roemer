@@ -102,7 +102,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures", "tov" (a neutron star) or "xcts" (thin-sandwich data), below
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several) or "xcts" (thin-sandwich data), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -141,10 +141,10 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms |
 | `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
 | `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off) | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
-| `track` | — | t, x, y, z of each puncture (moved along −β) |
+| `track` | — | t, x, y, z of each puncture (moved along −β); in a run of stars on refined levels, of each star (its centre of rest mass) |
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
-| `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c |
+| `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `nr-run check` reports the disk space |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
@@ -165,6 +165,34 @@ cowling = false          # true: the spacetime stays fixed, only the fluid evolv
 fluid_excision_lapse = 0.2   # inside a black hole formed by collapse: the fluid is held at the atmosphere
                              # where the lapse is below this, inside the apparent horizon; 0 turns it off
 ```
+
+**Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
+`kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
+star; several are superposed). Both work with `follow` (a star's number, or `"mean"`) and `chains_from` (one chain
+of boxes per star, following its centre of rest mass, merged when they meet). [Neutron stars](fluids.md#stars-on-refined-grids)
+explains how the fluid is kept conserved across the levels.
+
+```toml
+[initial_data]
+kind = "stars"
+gamma = 2.0              # shared by all stars
+rho_atm = 1e-10
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [-10.0, 0.0, 0.0]
+velocity = [0.0, 0.1, 0.0]   # below 0.9 in magnitude
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [10.0, 0.0, 0.0]
+velocity = [0.0, -0.1, 0.0]
+```
+
+Every star must lie inside level 0 with a margin of 0.2 of its radius, and the stars must not touch. The observers
+are `constraints`, `adm`, `fluid`, `horizon` (about its `centre`, default the grid centre), `track` and `fields`.
+`nr-run check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
+`adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
 
 **When a star collapses.** Once a `horizon` observer has found an apparent horizon, the fluid inside it is held at
 the atmosphere wherever the lapse is below `fluid_excision_lapse` (default 0.2), and wherever its primitive

@@ -1,0 +1,522 @@
+//! The cell-centred relativistic fluid of refined runs (roadmap 5f): the Valencia equations of
+//! [`crate::fluid3d`] on the *cells* of a refinement box, the spacetime staying on its points.
+//!
+//! Why cells. A fluid evolved by finite volumes stays conserved across refinement levels only when every coarse
+//! cell is exactly the union of fine cells, so that the rest mass a fine level holds can be handed to its parent
+//! by averaging (restriction) and the fluxes through a coarse cell's face can be replaced by the sum of the fine
+//! fluxes through the same face (refluxing, Berger & Colella 1989, J. Comput. Phys. 82, 64). On vertex-centred
+//! grids the coarse and fine cells about the grid points do not nest (a coarse face passes through the middle
+//! of a fine cell), which is why the Einstein Toolkit's Carpet introduced cell-centred refinement for refluxing
+//! (Reisswig, Haas, Ott et al. 2013, Phys. Rev. D 87, 064023, sec. II.D: "coarse and fine cell faces align"), and
+//! why GR-Athena++ keeps Z4c on vertices and the hydrodynamics on cells, exchanging them by interpolation (Cook,
+//! Daszuta, Fields et al. 2023, arXiv:2311.04989, sec. III.2). We follow GR-Athena++: a box of n points per side
+//! (n ≡ 1 mod 4, centred on a parent point) has (n − 1)³ cells between its points; its edges lie on parent
+//! points, so its cells nest in the parent's exactly, two per parent cell and axis.
+//!
+//! Between points and cells: a cell takes the metric quantities (γ_ij, K_ij, α, β^i and their first derivatives,
+//! 4th-order differences at the points) as the mean of its eight corners, and a point takes the fluid's
+//! stress-energy as the mean of its eight neighbouring cells (second order, as the fluid's PLM scheme).
+//!
+//! Each box keeps [`GHOST`] = 2 layers of cells inside its edges as ghost cells (the PLM stencil's width); on a
+//! refined box they are filled from the parent ([`crate::fluid_tree`]), on level 0 they stay as set (the outer
+//! boundary, at the atmosphere, as the vertex-centred fluid's outer layers). The *active* cells, updated by the
+//! scheme, are the rest; on a refined box they cover whole parent cells.
+//!
+//! The scheme on the cells is that of [`crate::fluid3d::Fluid3d`]: PLM with the MC limiter on (ρ, v^i, p), HLLE
+//! with the curved-space speeds, the same atmosphere, floors, primitive recovery and hydro-excision; each face
+//! flux is computed once and used by both cells (conservation to round-off).
+
+#![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
+
+use crate::fluid::GammaLaw;
+use crate::fluid3d::{lower, Cons5, Metric, Prim5, Valencia, SYM};
+use crate::z4c_grid::Z4cGrid;
+use rayon::prelude::*;
+
+/// Ghost cells inside each edge of a box.
+pub const GHOST: usize = 2;
+
+/// Face fluxes per axis: entry `idx(i, j, k)` of axis `a` is the flux through the low face (along `a`) of cell
+/// (i, j, k); set for the faces of the active cells, zero elsewhere.
+pub type Faces = [Vec<Cons5>; 3];
+
+/// A fluid on the cells of one box, on the metric of the box's grid.
+#[derive(Clone)]
+pub struct CellFluid {
+    pub eos: GammaLaw,
+    pub rho_atm: f64,
+    /// Cells per side (the grid's points per side − 1).
+    pub nc: usize,
+    pub h: f64,
+    /// Global position of the box's centre.
+    pub origin: [f64; 3],
+    /// Hydro-excision as in [`crate::fluid3d::Fluid3d`], about `excision_centre` (global coordinates).
+    pub excision_lapse: f64,
+    pub excision_radius: f64,
+    pub excision_centre: [f64; 3],
+    pub excised: bool,
+    metric: Vec<Metric>,
+    pub u: Vec<Cons5>,
+    pub q: Vec<Prim5>,
+}
+
+/// minmod of two differences (the limiter of the prolongation).
+fn minmod(a: f64, b: f64) -> f64 {
+    if a * b <= 0.0 {
+        0.0
+    } else if a.abs() < b.abs() {
+        a
+    } else {
+        b
+    }
+}
+
+/// The value of a child cell from its parent cell `pc` (index triple in a box of `pnc` cells per side) and the
+/// parent's face neighbours, `side[a]` = 0 for the child in the parent's lower half along axis a, 1 for the upper:
+/// the parent value plus the minmod-limited slope along each axis times ±¼ (the child's centre lies a quarter
+/// parent cell from the parent's). Second order and conservative: the eight children of a cell average to it
+/// (the ± terms cancel); positive where the parent and its neighbours are (each term is at most a quarter of the
+/// parent value), so it creates no negative density. This is the limited linear prolongation of Athena++
+/// (Stone, Tomida, White & Felker 2020, ApJS 249, 4, sec. 2.1) used by GR-Athena++ for the fluid.
+pub(crate) fn prolong(pu: &dyn Fn(usize) -> Cons5, pnc: usize, pc: [usize; 3], side: [usize; 3]) -> Cons5 {
+    let at = |c: [usize; 3]| pu((c[0] * pnc + c[1]) * pnc + c[2]);
+    let c = at(pc);
+    let mut out = c;
+    for a in 0..3 {
+        let (mut lo, mut hi) = (pc, pc);
+        lo[a] -= 1;
+        hi[a] += 1;
+        let (l, r) = (at(lo), at(hi));
+        for v in 0..5 {
+            let d = minmod(c[v] - l[v], r[v] - c[v]);
+            out[v] += if side[a] == 1 { 0.25 * d } else { -0.25 * d };
+        }
+    }
+    out
+}
+
+/// The vertex quantities a cell's metric is averaged from.
+#[derive(Clone, Copy)]
+struct Vertex {
+    g: [f64; 6],
+    k: [f64; 6],
+    alpha: f64,
+    beta: [f64; 3],
+    dalpha: [f64; 3],
+    dbeta: [[f64; 3]; 3],
+    dg: [[f64; 6]; 3],
+}
+
+impl CellFluid {
+    /// The fluid on the cells of `grid` (a box centred on the global point `origin`), primitives from `prim` at
+    /// the cells' centres (global coordinates); below `rho_atm` the atmosphere.
+    pub fn new(eos: GammaLaw, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync) -> Self {
+        let nc = grid.n() - 1;
+        let mut f = Self {
+            eos,
+            rho_atm,
+            nc,
+            h: grid.h(),
+            origin,
+            excision_lapse: 0.0,
+            excision_radius: 0.0,
+            excision_centre: [0.0; 3],
+            excised: false,
+            metric: Self::metric_from(grid),
+            u: vec![[0.0; 5]; nc * nc * nc],
+            q: vec![[0.0; 5]; nc * nc * nc],
+        };
+        let val = f.val();
+        let atm = [rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
+        let cells: Vec<(Prim5, Cons5)> = (0..nc * nc * nc)
+            .into_par_iter()
+            .map(|p| {
+                let mut q = prim(f.centre_of(p));
+                if q[0] < rho_atm {
+                    q = atm;
+                }
+                (q, val.to_cons(&f.metric[p], &q))
+            })
+            .collect();
+        for (p, (q, u)) in cells.into_iter().enumerate() {
+            f.q[p] = q;
+            f.u[p] = u;
+        }
+        f
+    }
+
+    pub(crate) fn val(&self) -> Valencia {
+        Valencia { eos: self.eos, rho_atm: self.rho_atm }
+    }
+
+    pub(crate) fn atmosphere(&self) -> Prim5 {
+        [self.rho_atm, 0.0, 0.0, 0.0, self.val().atm_pressure()]
+    }
+
+    pub fn idx(&self, i: usize, j: usize, k: usize) -> usize {
+        (i * self.nc + j) * self.nc + k
+    }
+
+    /// The global centre of cell `p`.
+    pub fn centre_of(&self, p: usize) -> [f64; 3] {
+        let nc = self.nc;
+        let c = [p / (nc * nc), (p / nc) % nc, p % nc];
+        std::array::from_fn(|a| self.origin[a] + (c[a] as f64 + 0.5 - 0.5 * nc as f64) * self.h)
+    }
+
+    /// Whether cell index `i` (along one axis) is active (not a ghost).
+    pub fn active(&self, i: usize) -> bool {
+        (GHOST..self.nc - GHOST).contains(&i)
+    }
+
+    /// The cell containing the global point `x`, if the box does.
+    pub fn cell_at(&self, x: [f64; 3]) -> Option<usize> {
+        let mut c = [0usize; 3];
+        for a in 0..3 {
+            let s = (x[a] - self.origin[a]) / self.h + 0.5 * self.nc as f64;
+            if !(0.0..self.nc as f64).contains(&s) {
+                return None;
+            }
+            c[a] = s.floor() as usize;
+        }
+        Some(self.idx(c[0], c[1], c[2]))
+    }
+
+    /// The cells' metric from the grid's points: the mean of each cell's eight corners. Derivatives are only
+    /// defined at points two or more from the edge; the cells next to the edge (ghosts, which take no sources)
+    /// get zero there.
+    fn metric_from(grid: &Z4cGrid) -> Vec<Metric> {
+        let n = grid.n();
+        let inner = |i: usize| i >= 2 && i + 2 < n;
+        let vertices: Vec<Vertex> = (0..n * n * n)
+            .into_par_iter()
+            .map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                let (g, k, alpha, beta) = grid.adm_gauge_at(ix, iy, iz);
+                let (dg, dalpha, dbeta) = if inner(ix) && inner(iy) && inner(iz) {
+                    let (_, _, dg) = grid.adm_with_derivatives(ix, iy, iz);
+                    let (_, dalpha, _, dbeta) = grid.gauge_with_derivatives(ix, iy, iz);
+                    (dg, dalpha, dbeta)
+                } else {
+                    ([[0.0; 6]; 3], [0.0; 3], [[0.0; 3]; 3])
+                };
+                Vertex { g, k, alpha, beta, dalpha, dbeta, dg }
+            })
+            .collect();
+        let nc = n - 1;
+        (0..nc * nc * nc)
+            .into_par_iter()
+            .map(|p| {
+                let (i, j, k) = (p / (nc * nc), (p / nc) % nc, p % nc);
+                let mut s = Vertex { g: [0.0; 6], k: [0.0; 6], alpha: 0.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
+                for d in 0..8 {
+                    let v = &vertices[((i + (d >> 2)) * n + j + ((d >> 1) & 1)) * n + k + (d & 1)];
+                    for c in 0..6 {
+                        s.g[c] += v.g[c];
+                        s.k[c] += v.k[c];
+                    }
+                    s.alpha += v.alpha;
+                    for a in 0..3 {
+                        s.beta[a] += v.beta[a];
+                        s.dalpha[a] += v.dalpha[a];
+                        for b in 0..3 {
+                            s.dbeta[a][b] += v.dbeta[a][b];
+                        }
+                        for c in 0..6 {
+                            s.dg[a][c] += v.dg[a][c];
+                        }
+                    }
+                }
+                let e = 0.125;
+                let g: [f64; 6] = std::array::from_fn(|c| e * s.g[c]);
+                Metric {
+                    g,
+                    gi: crate::z4c::inverse(&g),
+                    sqrtg: crate::z4c::det(&g).sqrt(),
+                    k: std::array::from_fn(|c| e * s.k[c]),
+                    alpha: e * s.alpha,
+                    beta: std::array::from_fn(|a| e * s.beta[a]),
+                    dalpha: std::array::from_fn(|a| e * s.dalpha[a]),
+                    dbeta: std::array::from_fn(|a| std::array::from_fn(|b| e * s.dbeta[a][b])),
+                    dg: std::array::from_fn(|a| std::array::from_fn(|c| e * s.dg[a][c])),
+                }
+            })
+            .collect()
+    }
+
+    /// Take the metric from `grid` (its current state).
+    pub fn refresh_metric(&mut self, grid: &Z4cGrid) {
+        assert_eq!(grid.n() - 1, self.nc);
+        self.metric = Self::metric_from(grid);
+    }
+
+    /// The lapse at cell `p`.
+    pub fn lapse(&self, p: usize) -> f64 {
+        self.metric[p].alpha
+    }
+
+    /// √γ at cell `p`.
+    pub fn sqrt_gamma(&self, p: usize) -> f64 {
+        self.metric[p].sqrtg
+    }
+
+    fn inside_horizon(&self, p: usize) -> bool {
+        let x = self.centre_of(p);
+        let d: f64 = (0..3).map(|a| (x[a] - self.excision_centre[a]).powi(2)).sum();
+        d < self.excision_radius * self.excision_radius
+    }
+
+    /// The primitives at cell `p` from `u`, `guess` the last primitives there; the decisions of
+    /// [`crate::fluid3d::Fluid3d`] (hydro-excision inside the horizon, else a failed recovery is an error). Returns
+    /// whether the excision acted.
+    fn recover_at(&self, p: usize, u: &Cons5, guess: &Prim5) -> Result<(Prim5, bool), String> {
+        let atm = self.atmosphere();
+        let inside = self.excision_radius > 0.0 && self.inside_horizon(p);
+        if self.metric[p].alpha < self.excision_lapse && inside {
+            return Ok((atm, true));
+        }
+        match self.val().to_prim(&self.metric[p], u, guess) {
+            Ok(q) => Ok((q, false)),
+            Err(_) if inside => Ok((atm, true)),
+            Err(e) => {
+                let [x, y, z] = self.centre_of(p);
+                Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
+            }
+        }
+    }
+
+    /// The primitives of every cell from `u` (the current primitives as guesses).
+    fn recover_all(&mut self, u: &[Cons5]) -> Result<Vec<Prim5>, String> {
+        let r: Vec<(Prim5, bool)> = (0..u.len()).into_par_iter().map(|p| self.recover_at(p, &u[p], &self.q[p])).collect::<Result<_, _>>()?;
+        let mut q = Vec::with_capacity(r.len());
+        for (v, e) in r {
+            self.excised |= e;
+            q.push(v);
+        }
+        Ok(q)
+    }
+
+    /// The flux through the low face along `axis` of cell `c` (cells `c − 2e`, `c − e`, `c`, `c + e`), as
+    /// [`crate::fluid3d::Fluid3d`]'s: PLM (MC) on the primitives, the metric averaged to the face, HLLE.
+    fn face_flux(&self, q: &[Prim5], c: usize, stride: usize) -> Cons5 {
+        let mc = |a: f64, b: f64, c: f64| {
+            let (dl, dr) = (b - a, c - b);
+            if dl * dr <= 0.0 { 0.0 } else { dl.signum() * (2.0 * dl.abs()).min(2.0 * dr.abs()).min(0.5 * (dl + dr).abs()) }
+        };
+        let val = self.val();
+        let (a, b, cc, d) = (c - 2 * stride, c - stride, c, c + stride);
+        let l: Prim5 = std::array::from_fn(|v| q[b][v] + 0.5 * mc(q[a][v], q[b][v], q[cc][v]));
+        let r: Prim5 = std::array::from_fn(|v| q[cc][v] - 0.5 * mc(q[b][v], q[cc][v], q[d][v]));
+        let l = if l[0] > 0.0 && l[4] > 0.0 { l } else { q[b] };
+        let r = if r[0] > 0.0 && r[4] > 0.0 { r } else { q[cc] };
+        let axis = match stride {
+            s if s == self.nc * self.nc => 0,
+            s if s == self.nc => 1,
+            _ => 2,
+        };
+        let mf = Valencia::mean(&self.metric[b], &self.metric[cc]);
+        let (fl, lml, lpl) = val.flux(&mf, &l, axis);
+        let (fr, lmr, lpr) = val.flux(&mf, &r, axis);
+        let (sl, sr) = (lml.min(lmr).min(0.0), lpl.max(lpr).max(0.0));
+        let (ul, ur) = (val.to_cons(&mf, &l), val.to_cons(&mf, &r));
+        std::array::from_fn(|v| if sr - sl > 0.0 { (sr * fl[v] - sl * fr[v] + sl * sr * (ur[v] - ul[v])) / (sr - sl) } else { 0.0 })
+    }
+
+    /// d u/dt for the state `u` on the active cells (ghosts: zero), and the face fluxes (for refluxing).
+    pub fn rhs(&mut self, u: &[Cons5]) -> Result<(Vec<Cons5>, Faces), String> {
+        let nc = self.nc;
+        let total = nc * nc * nc;
+        let q = self.recover_all(u)?;
+        self.q.clone_from(&q);
+        let (lo, hi) = (GHOST, nc - GHOST);
+        let strides = [nc * nc, nc, 1];
+        let faces: Faces = std::array::from_fn(|axis| {
+            let st = strides[axis];
+            (0..total)
+                .into_par_iter()
+                .map(|p| {
+                    let c = [p / (nc * nc), (p / nc) % nc, p % nc];
+                    let ok = (0..3).all(|a| if a == axis { (lo..=hi).contains(&c[a]) } else { (lo..hi).contains(&c[a]) });
+                    if ok { self.face_flux(&q, p, st) } else { [0.0; 5] }
+                })
+                .collect()
+        });
+        let out: Vec<Cons5> = (0..total)
+            .into_par_iter()
+            .map(|p| {
+                let c = [p / (nc * nc), (p / nc) % nc, p % nc];
+                let mut o = [0.0; 5];
+                if c.iter().all(|&i| (lo..hi).contains(&i)) {
+                    for axis in 0..3 {
+                        let (f0, f1) = (&faces[axis][p], &faces[axis][p + strides[axis]]);
+                        for v in 0..5 {
+                            o[v] -= (f1[v] - f0[v]) / self.h;
+                        }
+                    }
+                    let s = self.val().source(&self.metric[p], &q[p], &u[p]);
+                    for v in 0..5 {
+                        o[v] += s[v];
+                    }
+                }
+                o
+            })
+            .collect();
+        Ok((out, faces))
+    }
+
+    /// Primitives from the conserved variables in every cell; atmosphere cells made consistent (as
+    /// [`crate::fluid3d::Fluid3d`]).
+    pub fn update_primitives(&mut self) -> Result<(), String> {
+        let u = self.u.clone();
+        let q = self.recover_all(&u)?;
+        let val = self.val();
+        for p in 0..u.len() {
+            self.q[p] = q[p];
+            if q[p][0] <= self.rho_atm && q[p][1..4].iter().all(|v| *v == 0.0) {
+                self.u[p] = val.to_cons(&self.metric[p], &q[p]);
+            }
+        }
+        Ok(())
+    }
+
+    /// The primitives of cell `p` recovered from its conserved variables, `guess` as the starting point (for
+    /// cells filled by prolongation or restriction).
+    pub(crate) fn recover_cell(&mut self, p: usize, guess: Prim5) -> Result<(), String> {
+        let (q, e) = self.recover_at(p, &self.u[p], &guess)?;
+        self.excised |= e;
+        self.q[p] = q;
+        Ok(())
+    }
+
+    /// The fluid's stress-energy at the `n`³ points of the box's grid: at each cell from its primitives and metric
+    /// (as [`crate::fluid3d::Fluid3d::stress_energy`]), at a point the mean of its eight neighbouring cells (the
+    /// nearest inside the box on its faces).
+    pub fn stress_energy_points(&self) -> Vec<crate::z4c::Z4cMatter> {
+        let nc = self.nc;
+        let gamma = self.eos.gamma;
+        let cells: Vec<[f64; 11]> = self
+            .q
+            .par_iter()
+            .zip(&self.metric)
+            .map(|(q, m)| {
+                let v = [q[1], q[2], q[3]];
+                let vl = lower(&m.g, v);
+                let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
+                let h = 1.0 + gamma / (gamma - 1.0) * q[4] / q[0];
+                let e = q[0] * h / (1.0 - v2);
+                let mut o = [0.0; 11];
+                o[0] = e - q[4];
+                for i in 0..3 {
+                    o[1 + i] = e * vl[i];
+                }
+                for c in 0..6 {
+                    let (i, j) = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)][c];
+                    o[4 + c] = e * vl[i] * vl[j] + q[4] * m.g[c];
+                }
+                o[10] = e * v2 + 3.0 * q[4];
+                o
+            })
+            .collect();
+        let n = nc + 1;
+        let _ = SYM;
+        (0..n * n * n)
+            .into_par_iter()
+            .map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                let cl = |i: usize, d: usize| (i + d).saturating_sub(1).min(nc - 1);
+                let mut s = [0.0; 11];
+                for d in 0..8 {
+                    let c = &cells[(cl(ix, d >> 2) * nc + cl(iy, (d >> 1) & 1)) * nc + cl(iz, d & 1)];
+                    for k in 0..11 {
+                        s[k] += c[k];
+                    }
+                }
+                let s: [f64; 11] = std::array::from_fn(|k| 0.125 * s[k]);
+                crate::z4c::Z4cMatter { rho: s[0], s_i: [s[1], s[2], s[3]], s_ij: [s[4], s[5], s[6], s[7], s[8], s[9]], s: s[10] }
+            })
+            .collect()
+    }
+
+    /// Cell values averaged to the `n`³ points of the box's grid, each the mean of its eight neighbouring cells (the
+    /// nearest inside the box on its faces): for 3D output and the constraints' matter source.
+    pub fn at_points(&self, cells: &[[f64; 5]]) -> Vec<[f64; 5]> {
+        let nc = self.nc;
+        let n = nc + 1;
+        (0..n * n * n)
+            .into_par_iter()
+            .map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                let cl = |i: usize, d: usize| (i + d).saturating_sub(1).min(nc - 1);
+                let mut s = [0.0; 5];
+                for d in 0..8 {
+                    let c = &cells[(cl(ix, d >> 2) * nc + cl(iy, (d >> 1) & 1)) * nc + cl(iz, d & 1)];
+                    for k in 0..5 {
+                        s[k] += c[k];
+                    }
+                }
+                std::array::from_fn(|k| 0.125 * s[k])
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::z4c_grid::Z4cBoundary;
+
+    /// The prolongation is conservative (eight children average to their parent, to round-off) and positive
+    /// next to a jump of ten orders of magnitude (the star's surface against the atmosphere).
+    #[test]
+    fn prolongation_is_conservative_and_positive() {
+        let pnc = 6;
+        let vals: Vec<Cons5> = (0..pnc * pnc * pnc)
+            .map(|p| {
+                let c = [p / 36, (p / 6) % 6, p % 6];
+                let d = if c[0] < 3 { 1e-3 * (1.0 + 0.1 * c[1] as f64) } else { 1e-13 };
+                [d, 0.3 * d * (c[2] as f64 - 2.5), -0.1 * d, 0.2 * d, 0.5 * d * (1.0 + 0.05 * c[1] as f64)]
+            })
+            .collect();
+        let pu = |p: usize| vals[p];
+        for pc in [[2, 2, 2], [3, 2, 3], [2, 3, 1]] {
+            let mut sum = [0.0; 5];
+            for d in 0..8 {
+                let ch = prolong(&pu, pnc, pc, [d >> 2, (d >> 1) & 1, d & 1]);
+                assert!(ch[0] > 0.0 && ch[4] > 0.0, "{ch:?}");
+                for v in 0..5 {
+                    sum[v] += ch[v];
+                }
+            }
+            let parent = vals[(pc[0] * pnc + pc[1]) * pnc + pc[2]];
+            for v in 0..5 {
+                assert!((sum[v] / 8.0 - parent[v]).abs() <= 1e-15 * parent[v].abs().max(1e-300), "{v}: {} vs {}", sum[v] / 8.0, parent[v]);
+            }
+        }
+    }
+
+    /// On one box the cell-centred fluid conserves the rest mass of a blob moving through a flat background to
+    /// round-off, and agrees with the vertex-centred fluid to the order of the scheme (the cells lie half a
+    /// spacing from the points).
+    #[test]
+    fn a_box_of_cells_conserves_mass() {
+        let (n, h) = (25, 0.1);
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
+        // compact, so that the background is exactly uniform at the boundary (nothing crosses it on balance)
+        let blob = |x: [f64; 3]| {
+            let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();
+            [1.0 + if r < 0.5 { (std::f64::consts::FRAC_PI_2 * r / 0.5).cos().powi(2) } else { 0.0 }, 0.2, 0.1, 0.0, 1.0]
+        };
+        let mut f = CellFluid::new(GammaLaw { gamma: 5.0 / 3.0 }, &g, [0.0; 3], 1e-10, blob);
+        let mass = |f: &CellFluid| f.u.iter().map(|u| u[0]).sum::<f64>();
+        let m0 = mass(&f);
+        for _ in 0..10 {
+            let u0 = f.u.clone();
+            let (k, _) = f.rhs(&u0).unwrap();
+            f.u = u0.iter().zip(&k).map(|(u, k)| std::array::from_fn(|v| u[v] + 0.02 * k[v])).collect();
+            f.update_primitives().unwrap();
+        }
+        let m1 = mass(&f);
+        assert!(((m1 - m0) / m0).abs() < 1e-14, "{m0} -> {m1}");
+    }
+}

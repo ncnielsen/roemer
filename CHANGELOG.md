@@ -7,6 +7,25 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Fluids with mesh refinement (roadmap 5f, for the neutron-star mergers of 0.9): stars evolve on every box of the
+  refinement tree, coupled to Z4c (or on a fixed spacetime) with Berger–Oliger sub-cycling, the third-order
+  Runge–Kutta scheme of the one-level star on every box. On refined grids the fluid lives on the cells of each box
+  (module `fluid_cells`, `CellFluid`), the spacetime on its points, as in GR-Athena++: cells nest exactly into their
+  parent's, a cell's metric is the mean of its corners, a point's matter source the mean of its cells. Module
+  `fluid_tree` (`FluidTree`): ghost cells filled from the parent at every stage (linear in time, then the
+  conservative, minmod-limited linear prolongation of Athena++, which keeps densities positive), restriction by
+  volume averaging, and refluxing (Berger & Colella 1989): flux registers of the Runge–Kutta weighted face fluxes on
+  both sides of every coarse–fine face, the coarse cells corrected after the fine steps, so D, S_i and τ are
+  conserved across levels to round-off (2e-14 against 1.8e-5 without, in flat space). Boxes follow stars (their
+  centres of rest mass, `FluidTree::centre_of_mass`) and merge; the fluid of a moved or merged box keeps its cells
+  and prolongs the new ones, conserving the rest mass. Atmosphere, floors and hydro-excision as on one level. Run
+  files: a `tov` star with `[grid] levels > 1`, and `kind = "stars"` with `[[initial_data.star]]` entries (k,
+  rho_c, position, velocity: Lorentz-boosted TOV stars, module `fluid_tree::stars`; several are superposed),
+  with `follow` (a star) or `chains_from` (one chain of boxes per star); the `track` observer gives the stars'
+  centres. Checkpoints (`NRCKFT01`) make refined fluid runs resumable bit for bit; `nr-run check` describes them and
+  adds the fluid's memory. On the processor only so far (`device = "gpu"` is refused with a message); adaptive
+  refinement with fluids and XCTS stars on refined levels are not available yet. One-level star runs and vacuum
+  runs are unchanged bit for bit; `fields_output::BoxView::fluid` now takes the primitives at the points.
 - Adaptive mesh refinement (roadmap 3d) with tags set by users and matter models (7f):
   `RefinedTree::regrid` (module `refinement_tree::adaptive`) rebuilds the boxes of the finer levels from an error
   indicator, the undivided centred first or second difference of χ or the lapse (`Criterion`), and from tags of

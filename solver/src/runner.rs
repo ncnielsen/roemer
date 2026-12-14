@@ -25,6 +25,8 @@ use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 
+mod refined_fluid;
+
 fn key_f64(o: &ObserveSpec, k: &str, d: f64) -> f64 {
     o.keys.get(k).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).unwrap_or(d)
 }
@@ -50,6 +52,17 @@ fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
     r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
 }
 
+/// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`.
+pub fn refined_fluid_run(rf: &RunFile) -> bool {
+    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1)
+}
+
+/// The boxes of a refined fluid run (`refined_fluid_run`) with the stars' spacetime and fluid on every box.
+pub fn build_fluid_tree(rf: &RunFile) -> Result<crate::fluid_tree::FluidTree, String> {
+    refined_fluid::check_stars(rf)?;
+    refined_fluid::build_fluid_tree(rf)
+}
+
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
 /// `chains_from`, single boxes down to that level and one box per puncture below.
 pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
@@ -60,6 +73,9 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
 /// regridded on the initial data (up to four passes, until the layout settles) and the data are then set up
 /// again on the final boxes.
 pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> Result<RefinedTree, String> {
+    if refined_fluid_run(rf) {
+        refined_fluid::check_stars(rf)?;
+    }
     let mut r = layout(rf)?;
     fill_initial(rf, &mut r)?;
     if let Some(a) = &rf.grid.adaptive {
@@ -103,9 +119,10 @@ fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
     let g = &rf.grid;
     let layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = match g.chains_from {
         Some(c) => {
-            let ps = rf.initial_data.puncture_positions();
+            // one chain per puncture, or per star
+            let ps = rf.initial_data.follow_positions();
             if ps.is_empty() {
-                return Err("[grid] chains_from needs punctures".into());
+                return Err("[grid] chains_from needs punctures or stars".into());
             }
             RefinedTree::puncture_layout(g.points, g.chain_points, g.spacing, g.levels, c, g.centre, &ps)
         }
@@ -187,9 +204,19 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
             }
         }
         // the star's spacetime on its one level (the fluid itself is set up by the fluid branch of run_with)
-        InitialDataSpec::Tov { k, gamma, rho_c, .. } => {
+        InitialDataSpec::Tov { k, gamma, rho_c, .. } if r.levels.len() == 1 => {
             let tov = crate::fluid3d::Tov::solve(*k, *gamma, *rho_c);
             r.levels[0][0].grid.fill_from_adm(|x| tov.at(x).0);
+        }
+        // stars on refined levels: every box (global coordinates)
+        InitialDataSpec::Tov { k, gamma, rho_c, .. } => {
+            let tov = crate::fluid3d::Tov::solve(*k, *gamma, *rho_c);
+            r.fill_from_adm(|x| tov.at(x).0);
+        }
+        InitialDataSpec::Stars { gamma, stars, .. } => {
+            let ms: Vec<crate::fluid_tree::stars::MovingStar> =
+                stars.iter().map(|s| crate::fluid_tree::stars::MovingStar { tov: crate::fluid3d::Tov::solve(s.k, *gamma, s.rho_c), position: s.position, velocity: s.velocity }).collect();
+            r.fill_from_adm(|x| crate::fluid_tree::stars::superposed(&ms, x).0);
         }
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
     }
@@ -334,7 +361,7 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
 /// What `nr-run check` reports: levels, points, memory, observers.
 pub fn describe(rf: &RunFile) -> String {
     let g = &rf.grid;
-    let n_punct = rf.initial_data.puncture_positions().len();
+    let n_punct = rf.initial_data.follow_positions().len();
     let pts = match g.chains_from {
         Some(c) => g.points.pow(3) * c + g.chain_points.pow(3) * n_punct * (g.levels - c),
         None => g.points.pow(3) * g.levels,
@@ -352,7 +379,16 @@ pub fn describe(rf: &RunFile) -> String {
         pts as f64 * 22.0 * 8.0 * 9.0 / 1e9
     );
     if let Some(c) = g.chains_from {
-        s += &format!("; levels {}.. one box of {}³ per puncture", c + 1, g.chain_points);
+        s += &format!("; levels {}.. one box of {}³ per {}", c + 1, g.chain_points, if rf.initial_data.is_star() { "star" } else { "puncture" });
+    }
+    if refined_fluid_run(rf) {
+        // the fluid on the cells of every box: conserved and primitive variables, the cells' metric, Runge–Kutta
+        // states, face fluxes and flux registers (refined_fluid::FLUID_DOUBLES_PER_CELL doubles per cell)
+        s += &format!(
+            "; fluid on every box (cell-centred, refluxing at the level interfaces{}): about {:.2} GB more",
+            if rf.evolution.cowling { ", Cowling" } else { ", coupled to Z4c" },
+            pts as f64 * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9
+        );
     }
     if let Some(a) = &g.adaptive {
         let st = &a.settings;
@@ -783,6 +819,11 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 /// checkpoint of the same run file exists, and removes it when the run is complete.
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     if rf.initial_data.is_star() {
+        // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred
+        // fluid on every box (roadmap 5f)
+        if refined_fluid_run(rf) {
+            return refined_fluid::run_refined_fluid(rf, name, out_dir, attrs, opts, log);
+        }
         return run_fluid(rf, name, out_dir, attrs, opts, log);
     }
     validate(rf)?;
@@ -1345,8 +1386,8 @@ fields = ["rho", "press", "vel", "alpha", "H"]
             assert_eq!(h5.dataset("level1_box1/vel").unwrap().shape().unwrap(), [41, 41, 41, 3]);
             assert_eq!(rho[(20 * 41 + 20) * 41 + 20], fa.rows.last().unwrap()[1]);
         }
-        // refinement with a star is refused, and cowling needs a fluid
-        assert!(crate::runfile::parse(&text.replace("points = 41", "points = 41\nlevels = 2")).unwrap_err().contains("one level"));
+        // a star on refined levels runs the cell-centred fluid on every box (roadmap 5f: refined_fluid's tests)
+        assert!(refined_fluid_run(&crate::runfile::parse(&text.replace("points = 41", "points = 41\nlevels = 2")).unwrap()));
         // a pressure perturbation: near 1 only
         assert!(crate::runfile::parse(&text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\npressure_factor = 2.0")).unwrap_err().contains("pressure_factor"));
         let rf = crate::runfile::parse(&text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\npressure_factor = 0.99")).unwrap();
@@ -1964,7 +2005,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
                         let w = u[(ix * n + iy) * n + iz];
                         ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
                     };
-                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid), source: Some(&src) };
+                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src) };
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &[view])?;
                     continue;
                 }
