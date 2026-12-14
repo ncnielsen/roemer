@@ -1,16 +1,22 @@
 # Installation
 
+There are two ways in: the `nr-run` program, if you want to run simulations from run files, and the
+libraries, if you want to call the software from your own Rust code. If you're not sure, start with the program.
+Neither needs a GPU or anything beyond stable Rust; the GPU and nightly parts below are optional.
+
 ## The program
 
 ```sh
 cargo install nr-run
 ```
 
-You need [Rust](https://rustup.rs) (stable, 1.88 or newer). `nr-run` runs on the CPU
-anywhere. For the GPU see below. To run the spacetime-pumping study's run files (format 1) as well:
-`cargo install nr-run --features pump`.
+You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `nr-run` runs on the CPU anywhere; for the
+GPU, see below. If you also want to run the spacetime-pumping study's run files (format 1), install it with
+the `pump` feature: `cargo install nr-run --features pump`.
 
 ## The libraries
+
+To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
@@ -19,6 +25,8 @@ numerical-relativity-gpu = "0.5"     # optional: GPU backend (CUDA and HIP)
 ```
 
 ## GPU requirements
+
+You don't need a graphics card, but if you want to use one, here's what it takes:
 
 - **NVIDIA:** a GPU with double precision, the NVIDIA driver, and the **NVRTC** library (part
   of the CUDA toolkit, or the `cuda-nvrtc` package).
@@ -33,8 +41,8 @@ numerical-relativity-gpu = "0.5"     # optional: GPU backend (CUDA and HIP)
 
 ## Nightly parts (optional)
 
-Everything builds on stable Rust. Two things need nightly Rust with
-[Enzyme](https://enzyme.mit.edu) (automatic differentiation):
+Everything builds on stable Rust, so you can skip this section unless you need one of the two things that
+require nightly Rust with [Enzyme](https://enzyme.mit.edu) (automatic differentiation):
 
 - the `autodiff` feature of `numerical-relativity-tensor` (exact metric derivatives
   instead of 4th-order finite differences);
@@ -45,6 +53,8 @@ RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor
 ```
 
 ## From source
+
+If you'd rather build from the repository, to run the tests or work on the code itself:
 
 ```sh
 git clone https://github.com/ncnielsen/tensor

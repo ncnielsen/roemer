@@ -1,6 +1,7 @@
 # Extending the software: study plugins
 
-The software is built to be extended without changing it. Two extension points cover most needs:
+Sooner or later a study outgrows what a run file can say. When that happens, you shouldn't have to fork the
+software to carry on: it's built to be extended without changing it. Two extension points cover most needs:
 
 - **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
   ([Your own matter](matter.md)).
@@ -8,9 +9,12 @@ The software is built to be extended without changing it. Two extension points c
   and measurements, its own conversion of old files. This chapter describes plugins.
 
 A plugin lives in the study's own crate. The software never depends on it, and the general `nr-run` installs
-without it; a program that needs the study is built with it. The spacetime-pumping study is the first plugin.
+without it; a program that needs the study is built with it. The spacetime-pumping study is the first plugin,
+and it's used as the example throughout.
 
 ## When to write a plugin
+
+Before you write one, check whether you need to. Often you don't:
 
 | Your runs need | Use |
 |---|---|
@@ -21,7 +25,7 @@ without it; a program that needs the study is built with it. The spacetime-pumpi
 
 ## The interface
 
-A plugin implements one trait, `numerical_relativity::plugin::StudyPlugin`:
+The whole interface is one trait. A plugin implements `numerical_relativity::plugin::StudyPlugin`:
 
 | Method | What it does |
 |---|---|
@@ -35,14 +39,19 @@ A plugin implements one trait, `numerical_relativity::plugin::StudyPlugin`:
 | `prepare(name, text, out)` | optional: the run's initial data, computed ahead on another thread (or `None`: nothing to prepare now) |
 | `run_prepared(name, text, out, prepared, log)` | optional: `run` with those data; by default it ignores them and calls `run` |
 
-The last three let `nr-run` solve the next file's initial data on the processor while the GPU evolves the current
-one ([GPU: several runs in a row](gpu.md#several-runs-in-a-row-initial-data-prepared-ahead)). `prepare` must compute
+Only the first five are required. The last three are there for speed: they let `nr-run` solve the next
+file's initial data on the processor while the GPU evolves the current one
+([GPU: several runs in a row](gpu.md#several-runs-in-a-row-initial-data-prepared-ahead)). `prepare` must compute
 exactly what `run` would compute itself, so the results do not change; the pumping study prepares its CTT solve.
 
-`nr-run` reads and checks every file before it runs any of them, so a mistake in the tenth file is found before
-hours of computing on the first nine. Format-2 files are always read by the software itself.
+You get one thing for free: `nr-run` reads and checks every file before it runs any of them, so a mistake in the
+tenth file is found before hours of computing on the first nine. Format-2 files are always read by the software
+itself.
 
 ## Writing one
+
+Here's the skeleton of a plugin. Most of the work is in your own parser and runner; the plugin just connects
+them to `nr-run`:
 
 ```rust,ignore
 use numerical_relativity::plugin::StudyPlugin;
@@ -70,7 +79,8 @@ GPU backend are all available, and the GPU results stay equal to the processor's
 
 ## Building a program with plugins
 
-`nr-run` is also a library. A program with your plugin is one function:
+To use your plugin, you build your own copy of `nr-run` with it. That's easier than it sounds, because
+`nr-run` is also a library, and a program with your plugin is one function:
 
 ```rust,ignore
 // src/main.rs
@@ -91,16 +101,16 @@ nr-run plugins                           # lists the plugins built in
 
 ## Why compiled in
 
-Plugins are compiled into the program, not loaded from shared libraries at run time. Rust has no stable binary
-interface, so a separately compiled plugin would have to match the program's compiler and every dependency
+You might wonder why plugins are compiled into the program rather than loaded from shared libraries at run
+time. The reason is that Rust has no stable binary interface, so a separately compiled plugin would have to match the program's compiler and every dependency
 exactly, and loading it would need unsafe code. Compiled in, a plugin is checked by the compiler against the
 version of the software it is built with, costs nothing at run time, and keeps the guarantees of the rest of the code: GPU
 support and results that are identical bit for bit.
 
 ## Keeping plugins working
 
-A plugin that is off by default is not compiled by a default build, so a change in the software could break it
-unnoticed. Two tests prevent that for the repository's plugins:
+There's a catch with compiled-in plugins: one that is off by default is not compiled by a default build, so a
+change in the software could break it unnoticed. Two tests prevent that for the repository's plugins:
 
 - `nr-run`'s test `plugin_features` builds `nr-run` with every plugin feature listed in its `Cargo.toml`
   (`[package.metadata.nr-run] plugins`), and checks that each is registered.
@@ -108,17 +118,17 @@ unnoticed. Two tests prevent that for the repository's plugins:
   the study checks, and that its runs work. The pumping study's test also runs a file and its converted form and
   requires the same bytes.
 
-Both run with `cargo test --workspace`. A new plugin in the repository adds its feature to `nr-run/Cargo.toml`
+Both run with `cargo test --workspace`. If you're adding a new plugin to the repository, it adds its feature to `nr-run/Cargo.toml`
 (the feature, the `plugins` list) and one line in `builtin_plugins()`, and brings a test of its own.
 
 ## The pumping study as an example
 
-`studies/spacetime-pumping/src/plugin.rs` is a complete plugin in about eighty lines: it claims the study's run
+If you'd like to see a real one, `studies/spacetime-pumping/src/plugin.rs` is a complete plugin in about eighty lines: it claims the study's run
 files (format 1 and the older `key = value` form), checks that the light pulses fit the box, runs the nonlinear
 code and its linear partner, prepares its CTT initial data ahead, and converts format 0 to format 1. Its results are byte for byte those of the
 program before plugins existed.
 
 ## Not yet
 
-Today a plugin handles whole run files. Plugins that add pieces to format-2 run files instead (an initial-data
+One limit to be aware of: today a plugin handles whole run files. Plugins that add pieces to format-2 run files instead (an initial-data
 kind, a source, an observer) are a possible later step on the [roadmap](https://numericalsolution.com/roadmap.html).

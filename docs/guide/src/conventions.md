@@ -1,5 +1,8 @@
 # Units, conventions and names
 
+This is the page to keep open when you read output or write code: what the units are, which variables are
+evolved and what they're called, and how the grid is laid out.
+
 ## Units
 
 - **G = c = 1, with a free length unit L.** All lengths and times are in units of L. For
@@ -11,7 +14,7 @@
 ## The 3+1 split and Z4c
 
 The 3+1 split uses lapse α, shift β^i, spatial metric γ_ij and extrinsic curvature K_ij.
-The evolved Z4c variables are:
+From these, the software evolves the Z4c variables:
 - χ = (det γ)^(−1/3);
 - γ̃_ij = χ γ_ij;
 - K̂ = K − 2Θ;
@@ -20,16 +23,15 @@ The evolved Z4c variables are:
 - Γ̃^i;
 - α and β^i.
 
-Matter fields follow them at every grid point.
+Any matter fields follow them at every grid point.
 
 ## Names, and their Einstein Toolkit counterparts
 
-Checked against the thorns' `interface.ccl` files (McLachlan `ML_BSSN` and `ML_CCZ4`,
-`ADMBase`, `TmunuBase`).
-
 Every quantity has a symbol (as in the equations) and a name in the code: a field index
 constant in `numerical_relativity::z4c` for evolved variables, otherwise the function or struct
-field that provides it.
+field that provides it. If you're used to the Einstein Toolkit's names, the last column gives them; they
+were checked against the thorns' `interface.ccl` files (McLachlan `ML_BSSN` and `ML_CCZ4`,
+`ADMBase`, `TmunuBase`).
 
 | Symbol | In the code | Meaning | Einstein Toolkit |
 |---|---|---|---|
@@ -47,6 +49,8 @@ field that provides it.
 | Ψ₄ | `psi4::sample_psi4` | Weyl scalar on a sphere | `Psi4r`, `Psi4i` (WeylScal4) |
 
 ## Grid
+
+Finally, the layout of the grid itself:
 
 - **Cell-centred cubic grid:** n points per side (n odd), coordinates
   x_i = (i − (n − 1)/2)·h.
