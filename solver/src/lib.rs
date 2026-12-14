@@ -1,3 +1,4 @@
+#![doc(html_logo_url = "https://numericalsolution.com/img/nr/nr-mark.svg", html_favicon_url = "https://numericalsolution.com/img/nr/nr-mark.ico")]
 //! # numerical-relativity
 //!
 //! Numerical relativity in Rust: the Einstein equations in the Z4c formulation (1+log
