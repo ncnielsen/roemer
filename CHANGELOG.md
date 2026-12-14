@@ -31,6 +31,10 @@ All notable changes are recorded here. The format follows
   faster at n = 129 on the laptop (the gain grows with n).
 
 ### Changed
+- Dot products of the Poisson solver are summed in a fixed order (`poisson::dot`: 65 536 partial sums over
+  strided points, then added in order), so a solve gives the same bits on any number of threads and the GPU can
+  follow the same order (roadmap 3w-b). Before, rayon's sum rounded differently from run to run with several
+  threads; results change only in the last bits, within the solver's tolerance.
 - The horizon finder and diagnostics are 6–9 times cheaper in processor time, with the same results bit for bit
   (roadmap 3v-f): the grid values they interpolate (γ, K, ∂γ and the 3-Ricci tensor) are computed once per grid
   point and search instead of at every evaluation of the expansion, the real Y_lm of the surface are computed in one

@@ -7,6 +7,7 @@
 //! - Evolvers for `numerical_relativity::simulation::Simulation`: [`evolvers`].
 //! - Your own matter on the GPU: implement [`GpuMatter`] (CUDA C device functions) and
 //!   check it against the Rust implementation with [`verify_matter`].
+//! - The initial-data (CTT) solve with its Poisson iterations on the GPU: [`poisson`].
 //!
 //! Kernels are compiled at run time by NVRTC, and the CUDA driver is loaded at run time,
 //! so the crate builds without CUDA; running needs an NVIDIA driver and the NVRTC library.
@@ -33,6 +34,7 @@ pub mod device;
 #[cfg(feature = "hip")]
 mod hip;
 pub mod fluid;
+pub mod poisson;
 pub mod refine;
 pub mod refine_tree;
 pub use refine::{refined_stepper, GpuRefined};
