@@ -143,7 +143,7 @@ measure = "value_at"
 series = "horizon"
 column = "M_irr"
 t = 61.0
-reference = "to be recorded"
+reference = 1.4560538965574876
 proposed = 1.456052647123848
 tolerance = 1e-6
 
@@ -153,7 +153,7 @@ measure = "value_at"
 series = "horizon"
 column = "rest_mass_outside"
 t = 61.0
-reference = "to be recorded"
+reference = 0.001333944804500443
 proposed = 0.001333486198530228
 tolerance = 1e-6
 
@@ -191,7 +191,7 @@ tolerance = 1e-6
 name = "run_ends_at"
 measure = "end_time"
 series = "fluid"
-reference = "to be recorded"
+reference = 80.0
 proposed = 80.0
 tolerance = 1e-6
 tolerance_kind = "absolute"
