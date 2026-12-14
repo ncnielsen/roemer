@@ -783,6 +783,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 22:24: user pre-approved release 0.9 (crates.io and PyPI), to be published once its integration test (and the benchmark study's GPU checks) pass.
 - 14 Dec 2026, 22:05: out-of-core design accepted by the user: RAM tier first, NVMe tier designed in and decided after measuring write volume.
 - 14 Dec 2026, 21:58: user: the 0.10 frontier study, run on one RTX 4090, is to be announced as such (news, forum, study page): commodity hardware.
 - 14 Dec 2026, 21:57: 0.10 study chosen by the user: Wen et al. 2026 (arXiv 2605.30548), model 0000. Added to 0.10: a FUKA importer and out-of-core evolution for refinement trees, so the study runs on hardware anyone can buy (an RTX 4090 and 128 GB of RAM; about 10–16 days at 223 m, estimate).
