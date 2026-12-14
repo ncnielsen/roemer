@@ -460,7 +460,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       pow differs between CPU and GPU), table written by `eos_set`; the .cu compiled as C++ (-ffp-contract=off)
       equals the Rust bit for bit (2 × 1089 values); GF7 (values, and a SLy star Cowling + Z4c) to run on the RTX
       4090. Run files: `eos`, `gamma_th` for tov, stars, the XCTS star; `nr-run check` describes the EOS. Open: GF7
-      on the card; (merged 14 Dec with 5f's GPU port, whose GF6–GF10 came first: 5e's GF7 renumbered GF12, and GF13
+      on the card; (merged 14 Dec with 5f's GPU port, whose GF6–GF10 came first, and 5d's GF11–GF12: 5e's GF7 renumbered GF13, and GF14
       added, a SLy star on refined levels on the GPU); the LORENE import (5g) to read the EOS parameters.*
 - [ ] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
       *14 Dec 2026 (branch on the 0.8 integration branch b853985, processor only): the fluid on every box of the
@@ -495,7 +495,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       piecewise-polytropic and tabulated data sets (with 5e), refined grids (with 5f).
       Merged 14 Dec with 5f (+ GPU), 5e, 5l: the data's polytrope through `Eos::GammaLaw` (values off the stated
       polytrope refused); refined grids with fixed boxes (`lorene-points` adds the cell centres; spacetime at the
-      points, fluid at the cells), CPU and GPU (GR14 bit for bit, emulated). Open: follow/chains_from and `track`
+      points, fluid at the cells), CPU and GPU (GR15 bit for bit, emulated). Open: follow/chains_from and `track`
       with imported data (the stars' positions are needed before the evaluation).
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
 - [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,

@@ -92,7 +92,7 @@ fn gpu_refined_tov_matches_cpu() {
     }
 }
 
-/// GF13: a SLy star (roadmap 5e: piecewise polytrope with the SLy crust, thermal part Γ_th = 1.75, ρ_c = 1.45e-3)
+/// GF14: a SLy star (roadmap 5e: piecewise polytrope with the SLy crust, thermal part Γ_th = 1.75, ρ_c = 1.45e-3)
 /// on two levels centred on it (h = 0.7, 0.35), coupled to Z4c and Cowling: every value equals the processor's after
 /// every coarse step, so the refined fluid's module evaluates the hybrid equation of state (its table written by
 /// `eos_set`), not the Γ-law.
@@ -100,7 +100,7 @@ fn gpu_refined_tov_matches_cpu() {
 fn gpu_refined_sly_star_matches_cpu() {
     use numerical_relativity::eos::{Eos, Hybrid, PiecewisePolytrope};
     if !gpu_available() {
-        println!("GF13 skipped: no GPU device");
+        println!("GF14 skipped: no GPU device");
         return;
     }
     let cold = PiecewisePolytrope::builtin("sly").unwrap();
@@ -119,7 +119,7 @@ fn gpu_refined_sly_star_matches_cpu() {
             total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
         }
         println!(
-            "GF13 SLy star on 2 levels, {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, rest mass {:.6}",
+            "GF14 SLy star on 2 levels, {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, rest mass {:.6}",
             if cowling { "Cowling" } else { "coupled to Z4c" },
             cpu.density_at([0.0; 3]),
             cpu.rest_mass()
@@ -382,7 +382,7 @@ count = 10
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// GR14: imported LORENE data on refined levels on the GPU (roadmaps 5g + 5f): a synthetic data set in
+    /// GR15: imported LORENE data on refined levels on the GPU (roadmaps 5g + 5f): a synthetic data set in
     /// lorene-export's format (a TOV star, K = 100, Γ = 2, with a made-up shift, extrinsic curvature and velocity)
     /// evaluated at the points and cell centres `nr-run lorene-points` writes for two fixed levels, coupled to Z4c,
     /// with tracers: the GPU run, straight and stopped and resumed, writes the processor's series bit for bit.
@@ -390,7 +390,7 @@ count = 10
     fn gpu_refined_lorene_run_file_matches_cpu() {
         use numerical_relativity::lorene::{points_of, write_points, RawValues};
         if !gpu_available() {
-            println!("GR14 skipped: no GPU device");
+            println!("GR15 skipped: no GPU device");
             return;
         }
         let base = std::env::temp_dir().join(format!("nr_gpu_refined_lorene_{}", std::process::id()));
@@ -431,7 +431,7 @@ count = 8
         let o = compare_runs(&text, &base.join("run"), &["fluid", "constraints"], &[], Some(2));
         let fl = o.series("fluid").unwrap();
         println!(
-            "GR14 LORENE import (synthetic) on 2 levels, coupled, 8 tracers: GPU and resumed GPU equal the processor; rest mass {:.6} → {:.6}",
+            "GR15 LORENE import (synthetic) on 2 levels, coupled, 8 tracers: GPU and resumed GPU equal the processor; rest mass {:.6} → {:.6}",
             fl.rows[0][3],
             fl.rows.last().unwrap()[3]
         );

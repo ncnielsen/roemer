@@ -86,7 +86,7 @@ What the software checks for you:
 | Primitive recovery with SLy and the thermal part | 128 states from the crust to the core, cold to hot, up to v = 0.95: within 3 × 10⁻¹² |
 | Shock tube with Γ_th = 1.75 (a cold part far below the pressures) | the solution of an ideal gas with Γ = 1.75, clearly apart from the Γ = 5/3 one |
 | A SLy star (1.40 M_☉) on two refined levels, spacetime fixed, to t = 2 | central density within 5.3 × 10⁻⁴, rest mass to 5 × 10⁻⁷ |
-| GPU | the EOS device functions give the processor's values bit for bit (checked by compiling them as C++ without fused multiply–adds, and on the card: GF12); a SLy star on one level (GF12) and on refined levels (GF13) evolves on the card as on the processor, bit for bit |
+| GPU | the EOS device functions give the processor's values bit for bit (checked by compiling them as C++ without fused multiply–adds, and on the card: GF13); a SLy star on one level (GF13) and on refined levels (GF14) evolves on the card as on the processor, bit for bit |
 
 One detail matters for the GPU: the powers ρ^Γ are computed by a small power function written with additions,
 multiplications and divisions only (`eos::pow`), the same on the processor and the card, because the library
@@ -344,8 +344,8 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GF9 | the excision acting on two levels |
 | GF10 | the refined collapse, past the horizon's formation (a long test) |
 | GR11 | run files on the GPU, straight and stopped and resumed: a following star, and two stars with chains, both with tracers |
-| GF13 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
-| GR14 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
+| GF14 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
+| GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
 
 ## Tracer particles
 

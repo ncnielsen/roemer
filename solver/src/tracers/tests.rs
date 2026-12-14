@@ -383,7 +383,11 @@ fn specific_energy_follows_the_equation_of_state() {
         let hot = specific_energy(&h, rho, 2.0 * pc);
         assert!((hot - (ec + pc / (0.75 * rho))).abs() <= 1e-14 * hot, "{rho}: {hot}");
     }
-    let (pc, ec, _) = cold.cold(1e-14);
-    let h_inf = 1.0 + ec + pc / 1e-14;
-    assert!((h_inf - 1.0).abs() < 1e-9, "cold enthalpy at low density {h_inf}");
+    // the cold enthalpy falls to 1 as ρ → 0 (as ρ^(Γ₀−1), Γ₀ ≈ 1.58 for SLy's outer crust): no constant left over
+    let h_cold = |rho: f64| {
+        let (pc, ec, _) = cold.cold(rho);
+        1.0 + ec + pc / rho
+    };
+    let (a, b) = (h_cold(1e-14) - 1.0, h_cold(1e-20) - 1.0);
+    assert!(a > 0.0 && b > 0.0 && b < 1e-8 && b < 1e-3 * a, "cold enthalpy at low density: 1 + {a:e}, 1 + {b:e}");
 }

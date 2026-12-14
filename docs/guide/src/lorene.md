@@ -221,8 +221,8 @@ after t = 1.5.
   the stars (`follow`, `chains_from`), adaptive refinement and the `track` observer need the stars' positions
   before the evaluation and are not available with imported data yet. A synthetic data set (a TOV star in
   lorene-export's format) runs on two levels on the processor and, bit for bit the same, on the GPU (tests
-  `lorene::tests::a_refined_run_from_imported_data` and GR14).
+  `lorene::tests::a_refined_run_from_imported_data` and GR15).
 - Piecewise-polytropic and tabulated equations of state (5d, 5e), and FUKA data sets.
-- `device = "gpu"`: refined runs from imported data are checked against the processor bit for bit (GR14, run
+- `device = "gpu"`: refined runs from imported data are checked against the processor bit for bit (GR15, run
   without a card through the GPU crate's `emulate` feature); one-level runs set up the same objects as on the
   processor and haven't been tried on a card with imported data yet.
