@@ -275,6 +275,7 @@ dependencies = [
 name = "nr-farm"
 version = "0.7.0"
 dependencies = [
+ "hdf5-pure",
  "serde",
  "toml",
 ]

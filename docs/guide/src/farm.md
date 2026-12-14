@@ -80,6 +80,73 @@ nr-farm migrate NAME        # a running job to another worker, resuming from its
 Results arrive in `~/.nr-farm/jobs/<name>/result/`. Since every `nr-run` run file checkpoints, a job that
 was stopped (or moved with `migrate`) continues where it was, so you can take a machine back at any time.
 
+## Checking results on a second machine
+
+*Since release 0.8.* A run can be done twice, on two different workers, and the two results compared value by
+value. On one platform the software's results are identical bit for bit (the GPU equals the processor, a resumed
+run equals a straight one), so a duplicate that differs points at a faulty machine, a broken installation or a
+bug. Between operating systems the maths library can differ in the last bits (the initial data of one run
+file on Linux and on Windows differ there), and the comparison says so instead of calling it an error.
+
+```toml
+name = "bbh-d10"
+command = "./target/release/nr-run run --out $JOB/out runs/bbh_d10.toml"
+verify = true               # run a duplicate, bbh-d10.verify, on another worker
+verify_minutes = 60         # optional: the duplicate only for its first hour (a segment)
+verify_tolerance = 1e-9     # optional: the round-off allowed between platforms (the default)
+```
+
+```sh
+nr-farm verify NAME [MINUTES]          # a duplicate for a job added without `verify`
+nr-farm verify NAME [MINUTES] --from-checkpoint   # from the running job's latest checkpoint
+nr-farm compare NAME                   # compare again (after a retry, or by hand)
+nr-farm compare DIR DIR                # any two result folders, bit for bit
+```
+
+The duplicate `NAME.verify` is an ordinary job: it never runs on the worker of its job, and it appears in
+`status`, can be cancelled and retried (`nr-farm retry NAME.verify` checks again, also after it is done). When
+both have finished, `nr-farm` compares them and writes the verdict into `status` (`verify: identical`), into
+`jobs/NAME/verify.txt` and into `verify-summary.txt` (one line per job):
+
+```text
+verdict: differs (on one platform the results must be identical bit for bit)
+job:       bbh-d10 on gpu-box (linux), exit 0
+duplicate: bbh-d10.verify on laptop (linux), exit 0
+out/bbh_d10.h5 constraints: 412 rows identical
+out/bbh_d10.h5 track: 412 rows, differing values: 3; first at row 380 (t = 189.5), column x1: 1.2345e0 vs
+  1.2346e0; max |diff| 1e-4, relative to the column 2.9e-5 at row 412 (t = 205.5), column y2
+```
+
+**What is compared.** Every HDF5 output (`*.h5`: each series, column by column) and every CSV file (`*.csv`, and
+the `*.csv.partial` of a testbed that has not finished) in the two job folders, row by row; not the checkpoints,
+not the logs, not the HDF5 attributes (they hold the timing). CSV columns with wall-clock times (`seconds`,
+`*wall*`, `*elapsed*`) are skipped. Rows are counted from 1, without the CSV header.
+
+**The verdicts.**
+
+| Verdict | Meaning |
+|---|---|
+| identical | every compared value equal bit for bit |
+| round-off | the workers are on different platforms and every difference is at most `verify_tolerance` (default 10⁻⁹) times the largest magnitude in its column: the maths library, not the run |
+| differs | any difference on one platform; between platforms a larger one; or a missing file or series, other columns, another number of rows, another exit code |
+| inconclusive | nothing to compare yet (a segment stopped before its first output) |
+
+The platform of a worker is `"windows"` for a Windows worker and `"linux"` otherwise; set `platform = "..."` in
+`workers.toml` for anything else (a Mac). The tolerance is relative to the column, not to each value, so that
+values crossing zero (a constraint, a coordinate) do not make it meaningless; 10⁻⁹ leaves seven orders of
+magnitude for the growth of a last-bit difference in the initial data and is far below any discretisation
+error of a run. A long or chaotic evolution (a merger, a collapse) may amplify round-off beyond it: then compare
+on one platform, or raise `verify_tolerance` for that job and say so.
+
+**Segments.** A full duplicate doubles the cost. With `verify_minutes` the duplicate is stopped after that long
+(its exit shows `segment`) and the rows both runs have are compared. `--from-checkpoint` copies the running job's
+folder, with its latest checkpoint, to another worker, and the duplicate continues from there: the rows that came
+with the copy are skipped, so several such checks verify a long run piece by piece. The checkpoints themselves are
+not compared: they are written by wall-clock time (every 15 minutes), so two machines write them at different
+steps; the output series, which both runs write at the same simulation times, are compared instead. A format-2 run
+writes its HDF5 file every 5 minutes and at each checkpoint, so a segment should be longer than that (shorter ones
+come out inconclusive).
+
 ## A private network
 
 The workers only need to be reachable by SSH. That's easy on one home network; for machines in different

@@ -389,7 +389,22 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       now does the same, before it could leave the program running), fetches its folder with the checkpoints, and
       queues it to start on a different worker, where the folder goes back before the command runs. Tested: a
       resumable counting job moved after 15 of 40 steps resumed at 15 on the other worker and finished.*
-- [ ] 3y-5. Verification by duplicate segments on different machines.
+- [x] 3y-5. Verification by duplicate segments on different machines.
+      *Done 13 Dec for 0.8, merged 14 Dec (no GPU tests): `verify = true` per job or `nr-farm verify NAME [MINUTES] [--from-checkpoint]`
+      queues a duplicate `NAME.verify` that never runs on its job's worker; when both have finished the HDF5 series
+      and CSV files are compared value by value (module `farm/src/verify.rs`, `hdf5-pure` as in the solver; not the
+      checkpoints, which are written by wall-clock time and so at different steps on two machines; wall-clock CSV
+      columns skipped). Verdict in `status`, `jobs/NAME/verify.txt` (first differing row and column, largest
+      difference per series) and `verify-summary.txt`: identical; round-off (workers on different platforms,
+      `platform` per worker, default linux/windows, every difference ≤ `verify_tolerance`, default 1e-9 of the
+      column's largest magnitude); differs (any difference on one platform, or beyond the tolerance, or in
+      structure or exit code); inconclusive (nothing compared). Segments: `verify_minutes` stops the duplicate
+      (exit `segment`) and the common rows are compared; `--from-checkpoint` copies the running job's folder (its
+      latest checkpoint) to the duplicate's worker and skips the copied rows, so a long run is verified piecewise.
+      Tests (two local workers): a real `nr-run` run file twice gives identical; a perturbed HDF5 value gives
+      differs at row 2, column x1; the same value 4e-16 off between platforms gives round-off; a segment; a
+      duplicate from the checkpoint. Open: not tried on the real machines (no remote contact from this session);
+      a format-1 run writes its CSV only at the end, so its segments are inconclusive.*
 - [ ] 3y-6. Tier 2: one run across devices in one machine / LAN (with 4a).
 
 ## 4. Several GPUs — later
@@ -755,6 +770,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 16:50: merged into one branch for 0.8 (on top of 0.7.0): 3w-b (CTT solve on the GPU; the fixed-order Poisson dot product changes Bowen–York data, so the release test's R1 case, in the last bits; star and head-on untouched), 3d + 7f (adaptive refinement, tags), 7d (XCTS initial data, `kind = "xcts"`), 3y-5 (nr-farm verification by duplicates).
 - 14 Dec 2026, 17:40: RELEASE 0.7.0 published (approved by the user): six crates on crates.io, tag v0.7.0, guide-release moved to it, website deployed (release notes, news, version plan: 0.8 in progress). Integration test on the RTX 4090 before release: 17/17 within tolerance (log benchmarks/regression/logs/release_0.7.0.log).
 - 14 Dec 2026, 16:10: numericalrelativity.com and numerical-relativity.com (with www) serve the website: Route 53 zones, the user's name servers at namecheap, a new certificate for all eight names on the CloudFront distribution (same content as .com and .dk). All eight addresses answer 200 over HTTPS (.dk checked through public DNS; this laptop's resolver still caches one.com's old address).
 - 14 Dec 2026, 15:10: 2g-c done (Ψ₄ converges to SXS:BBH:1132, mismatch 8.5e-4 at the finest resolution), on the Study 3 page with the 2g-b findings (merger 7 M later than the paper; resolution, boxes, κ₁ and initial data excluded; gauge form next, for 0.8). User: release 0.7 tonight; final integration test running.
@@ -786,6 +802,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 13 Dec 2026, 21:27: 7h done on a branch: `fields` observer, XDMF + HDF5 3D output for ParaView/VisIt (every refinement box a block, resumable byte for byte, disk estimate in `nr-run check`); checked with h5py.
 - 13 Dec 2026, 21:24: 7i scope decided by the user: Python layer 1 for 0.8, PyPI name numerical-relativity.
 - 13 Dec 2026, 22:50: 3v-f done: horizon search 6–9× cheaper in processor time with every reported number bit for bit (grid values cached per search, batched Y_lm, parallel nodes); failed common searches retried after the separation shrinks 10% (`retry_shrink`). The AKV was never the cost (1–3%).
+- 13 Dec 2026, 21:34: 3y-5 done (branch, for 0.8): nr-farm verification by duplicates on two workers (verify = true, nr-farm verify/compare), HDF5 and CSV compared value by value, verdicts identical / round-off / differs / inconclusive, segments from the start or from the running job's checkpoint.
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
 - 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.
 - 13 Dec 2026, 17:00: 2g: R1 at 1.2x (H100) merges at the same time as the coarse run (Ψ₄ peak at r = 40 at t = 155 vs 154; Brügmann et al.: 204): not resolution; test with 1.5x wider finest boxes (binary_r1_wide) on a third H100; 0.6 on hold until understood. Fixed: nr-run waves with uneven sample times.
