@@ -85,7 +85,15 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
     FluidTree::new(r, GammaLaw { gamma }, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
 }
 
-fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, tracked: &[[f64; 3]], next: &[f64], horizon_r: &[f64], out: &RunOutput) -> Result<(), String> {
+/// The run's own state besides the tree: the stars' positions, the observers' next times, the horizons' radii.
+struct RunVars<'a> {
+    tracked: &'a [[f64; 3]],
+    next: &'a [f64],
+    horizon_r: &'a [f64],
+}
+
+fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, out: &RunOutput) -> Result<(), String> {
+    let RunVars { tracked, next, horizon_r } = v;
     let mut c = Ck(CK_TREE_FLUID_MAGIC.to_vec());
     c.bytes(identity.as_bytes());
     c.u64(step as u64);
@@ -301,7 +309,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
         let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
         if ck_due {
-            save(&ck_path, &identity, s, &ft, &tracked, &next, &horizon_r, &out)?;
+            save(&ck_path, &identity, s, &ft, RunVars { tracked: &tracked, next: &next, horizon_r: &horizon_r }, &out)?;
             out.write(&path)?;
             last_ck = std::time::Instant::now();
             if stop_now {
