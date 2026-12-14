@@ -453,6 +453,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       fraction), with the primitive recovery they need.
 - [ ] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
 - [ ] 5g. Binary neutron-star initial data: import of standard solver outputs (e.g. FUKA, LORENE).
+      LORENE done (14 Dec 2026, for 0.9): `kind = "lorene"`, `nr-run lorene-points`, `tools/lorene-export` (C++, built
+      against LORENE; LORENE builds here without root from the Einstein Toolkit's snapshot, see the guide). Benchmark
+      G2_I14vs14_D4R33_45km imported and checked (masses, constraints, a short evolution). Open: FUKA (optional),
+      piecewise-polytropic and tabulated data sets (with 5e), refined grids (with 5f).
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
 - [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
       as built-in matter models on the processor and the GPU.
