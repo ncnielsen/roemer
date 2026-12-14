@@ -24,7 +24,7 @@ You can vary the setup with these options:
 - `--gauge puncture` replaces the specified gauge with 1+log slicing and the Gamma driver;
   `--gauge puncture-ch` uses the driver coefficient 1, as Cao & Hilditch (Phys. Rev. D 85, 124032,
   2012) ran Z4c.
-- `--scheme z4c|ccz4|z4cc` chooses the formulation (default Z4c; see below).
+- `--scheme z4c|ccz4|z4cc|bssn` chooses the formulation (default Z4c; see below).
 - `--ko` sets the Kreiss–Oliger dissipation σ, normalised as σ/(64 dx) times the 7-point stencil
   (sixth difference), the normalisation of Daverio et al.; stable for 0 ≤ σ ≤ 2/C with Courant factor C.
 - `--kappa1` sets the constraint damping κ₁.
@@ -53,6 +53,32 @@ Z4cc (Daverio et al.) instead of Z4c. All three evolve the same variables, so in
 GPU layout are the same; what differs is the constraint terms they keep. Where the Z4 constraints hold (Θ = 0, Γ̂ = Γ̃) they give the Z4c right-hand side to
 round-off, and they damp Θ and Z at the rates of the damped Z4 equations (both are tests in the
 repository). Damping follows Alic et al.: −κ₁(2 + κ₂)Θ in the Θ equation.
+
+## BSSN
+
+There's a fourth formulation, BSSN (`--scheme bssn`, run files `[gauge] scheme = "bssn"`), mainly so that you can
+compare with published runs that used it. It is the moving-puncture BSSN in its χ form, as Brügmann et al. 2008
+(Phys. Rev. D 77, 024027, Sec. II) wrote it down: the same variables with Θ held at zero, no constraint damping,
+and Γ̃ⁱ computed from the conformal metric wherever it appears undifferentiated. Compared with Z4c, that leaves
+three differences: no Θ, no damping terms, and the computed Γ̃ⁱ in one term of the Ricci tensor. A test in the
+repository checks that these are the only ones. So `--kappa1` does nothing with BSSN.
+
+How does it do on the testbeds? In the specified gauge without dissipation, the short runs converge at 4th order
+like Z4c (gauge waves with A = 0.1 to T = 1: order 3.99). The linear wave stays at the level of Z4c's to T = 1000.
+The gauge waves fail sooner than with Z4c: A = 0.01 becomes non-finite at t = 50 (ρ = 2) and A = 0.1 at t = 20,
+which is the trouble BSSN is known to have with this test. Dissipation helps less than it does for Z4c: with σ = 1 (the paper
+settings above, but BSSN has no κ) the A = 0.01 wave at ρ = 1 runs to T = 1000, yet its error passes 1% by t ≈ 400,
+and the A = 0.1 wave becomes non-finite at t = 210. The linear wave runs to T = 1000 at ρ = 1 and 2 like Z4c's;
+its error there is a few times larger (7.9·10⁻¹⁰ against 1.1·10⁻¹⁰ at ρ = 1), growing faster than linearly in time,
+so at late times it no longer converges with resolution, as Z4c's doesn't either at this amplitude.
+
+Robust stability needs a word. The Hamiltonian constraint grows linearly with BSSN, at the same rate at every
+resolution (‖H‖∞ from 3·10⁻⁶ to 2.6·10⁻³ by T = 1000 at ρ = 2; 3.3·10⁻³ at ρ = 1), while Z4c stays near 10⁻⁷. It
+isn't an exponential instability, and it comes from the test's noise, not from the evolution: the random noise
+breaks the algebraic constraints det γ̃ = 1 and Ã trace-free, and in BSSN such a violation doesn't propagate
+away. A constant trace of Ã makes det γ̃ drift linearly, and the constraint monitor sees that drift. Make the noisy
+data satisfy the two algebraic constraints once at t = 0 and the growth is gone (‖H‖∞ stays at 5·10⁻⁶ to t = 200
+at ρ = 1). Brügmann et al. impose these constraints at every step; we don't, in BSSN as in Z4c.
 
 Back to the testbeds: each run writes `<test>_<gauge>_rho<ρ>.csv` with columns
 `t, H_linf, H_l2, M_linf, M_l2, error, alpha_min, alpha_max`, and a `.provenance.txt` file with

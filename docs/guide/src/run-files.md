@@ -163,8 +163,11 @@ bit for bit as before. The log says when it first acts ("fluid held at the atmos
 apparent horizon (r < …; …), from t = …"), and the output keeps that line as the attribute `fluid_excision`. Without
 a `horizon` observer it never acts. [Neutron stars](fluids.md) explains the choice.
 
-**Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
-`"z4cc"`, as in the [benchmarks](benchmarks.md).
+**Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"`,
+`"z4cc"` or `"bssn"`, as in the [benchmarks](benchmarks.md). BSSN is there to compare with published runs that
+used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no constraint damping, which is why a run file
+with `scheme = "bssn"` can't also set `kappa1` or `kappa2`: you'd get an error rather than a setting that silently
+does nothing.
 
 The notes below explain the behaviours that don't fit in a table.
 

@@ -54,7 +54,7 @@ the error by the predicted factor.
 In brief, these are the methods the evolution is built from:
 
 - **Formulation:** Z4c (conformal variables χ, γ̃_ij, K̂, Ã_ij, Θ, Γ̃ⁱ), with constraint damping
-  κ₁. The lapse is 1+log or harmonic; the shift is the Gamma driver, harmonic, or frozen. All have
+  κ₁. CCZ4, Z4cc and BSSN (in its χ form, with Θ held at zero) are options on the same variables. The lapse is 1+log or harmonic; the shift is the Gamma driver, harmonic, or frozen. All have
   advection terms, as the moving-puncture method needs.
 - **Space:** uniform Cartesian grids with 4th-order centred differences:
   - upwinded advection;

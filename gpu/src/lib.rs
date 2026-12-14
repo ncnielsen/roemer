@@ -134,12 +134,13 @@ impl Gpu {
     }
 }
 
-/// The formulation in the kernels' flag word (`harmonic + 2 × scheme`): 0 Z4c, 1 CCZ4, 2 Z4cc.
+/// The formulation in the kernels' flag word (`harmonic + 2 × scheme`): 0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN.
 fn scheme_code(p: &numerical_relativity::z4c::Z4cParams) -> i32 {
     match p.scheme {
         numerical_relativity::z4c::Scheme::Z4c => 0,
         numerical_relativity::z4c::Scheme::Ccz4 => 1,
         numerical_relativity::z4c::Scheme::Z4cc => 2,
+        numerical_relativity::z4c::Scheme::Bssn => 3,
     }
 }
 
@@ -2475,6 +2476,90 @@ mod z4c_tests {
                 assert_eq!(nd, 0, "{name}: the fused step differs from the unfused one");
                 assert!(dc < 1e-12, "{name}: GPU and processor differ by {dc:.2e}");
             }
+        }
+    }
+
+    /// GP19 (roadmap 2g-b): BSSN (`Scheme::Bssn`) on the GPU equals the processor bit for bit: (a) the whole
+    /// right-hand side, interior and band, every value, for the moving-puncture gauge (Sommerfeld and NewRad),
+    /// harmonic lapse and shift, the driver with coefficient 1, a frozen lapse, χ below the floor at some points,
+    /// and Einstein–Maxwell; (b) four fused RK4 steps; (c) four LSRK steps in-core and out-of-core, against each
+    /// other and the processor's 2N update. The test state has Θ ≠ 0 and κ₁ ≠ 0 in the parameters, which BSSN must
+    /// ignore on both sides alike.
+    #[test]
+    fn gpu_bssn_matches_cpu() {
+        if !gpu_available() {
+            println!("GP19 skipped: no GPU device");
+            return;
+        }
+        let bssn = Z4cParams { scheme: numerical_relativity::z4c::Scheme::Bssn, ..Z4cParams::default() };
+        let (n, h) = (25, 0.3);
+        let floor = || {
+            let mut g = test_grid(n, h);
+            for p in (0..n * n * n).step_by(97) {
+                g.raw_mut()[p * Z4C_FIELDS + numerical_relativity::z4c::Z_CHI] = 1e-9;
+            }
+            g
+        };
+        let cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); 7] = [
+            ("1+log, Gamma driver, Sommerfeld", test_grid(n, h), bssn, 0.1, None),
+            ("1+log, Gamma driver, η = 1.3, NewRad", test_grid(n, h), Z4cParams { eta: 1.3, kappa1: 0.5, kappa2: 0.2, ..bssn }, 0.05, Some(4.0)),
+            ("harmonic lapse and shift, NewRad", test_grid(n, h), Z4cParams { harmonic: true, harmonic_shift: true, ..bssn }, 0.1, Some(2.0)),
+            ("driver coefficient 1", test_grid(n, h), Z4cParams { driver_unit: true, ..bssn }, 0.1, None),
+            ("frozen lapse, no dissipation", test_grid(n, h), Z4cParams { evolve_lapse: false, ..bssn }, 0.0, None),
+            ("χ below the floor at some points", floor(), bssn, 0.1, Some(1.0)),
+            ("Einstein–Maxwell, NewRad", em_grid(n, h), bssn, 0.05, Some(1.0)),
+        ];
+        let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+        for (name, mut g, p, eps, rp) in cases {
+            g.set_radpower(rp);
+            let nf = g.raw().len() / (n * n * n);
+            // (a) the whole right-hand side
+            let mut gz = GpuZ4c::new(n, h, nf, g.raw()).unwrap();
+            gz.set_radpower(rp).unwrap();
+            gz.rhs(&p, eps).unwrap();
+            let gpu = gz.download_rhs().unwrap();
+            let cpu = g.rhs(&p, eps);
+            let nd = count(&cpu, &gpu);
+            println!("GP19a BSSN, {name}: right-hand side, {nd} of {} values differ (nf = {nf})", cpu.len());
+            assert_eq!(nd, 0, "{name}: right-hand side");
+            // (b) fused RK4
+            let (dt, steps) = (0.25 * h, 4);
+            let mut c = g.clone();
+            let mut a = vec![0.0; g.raw().len()];
+            for step in 1..=steps {
+                c.step_rk4(dt, &p, eps);
+                gz.step_rk4(dt, &p, eps).unwrap();
+                gz.download_state(&mut a).unwrap();
+                let nd = count(c.raw(), &a);
+                println!("GP19b BSSN, {name}, RK4 step {step}: {nd} of {} values differ", a.len());
+                assert_eq!(nd, 0, "{name}: RK4 step {step}");
+            }
+            // (c) LSRK in-core, out-of-core and on the processor
+            let mut lz = GpuZ4c::with_storage(n, h, nf, g.raw(), Storage::LowStorage).unwrap();
+            lz.set_radpower(rp).unwrap();
+            let mut oc = OutOfCoreZ4c::new(n, h, nf, g.raw(), 6).unwrap();
+            oc.set_radpower(rp).unwrap();
+            let mut c = g.clone();
+            let mut du = vec![0.0; c.raw().len()];
+            for _ in 0..steps {
+                lz.step_lsrk(dt, &p, eps).unwrap();
+                oc.step_lsrk(dt, &p, eps).unwrap();
+                for (aa, bb) in LSRK_A.iter().zip(LSRK_B.iter()) {
+                    let r = c.rhs(&p, eps);
+                    for (dv, k) in du.iter_mut().zip(&r) {
+                        *dv = if *aa == 0.0 { dt * k } else { aa * *dv + dt * k };
+                    }
+                    for (u, dv) in c.raw_mut().iter_mut().zip(&du) {
+                        *u += bb * dv;
+                    }
+                }
+            }
+            let (mut x, mut y) = (vec![0.0; a.len()], vec![0.0; a.len()]);
+            lz.download_state(&mut x).unwrap();
+            oc.download_state(&mut y).unwrap();
+            let (n_io, n_cpu) = (count(&x, &y), count(&x, c.raw()));
+            println!("GP19c BSSN, {name}, {steps} LSRK steps: in-core vs out-of-core {n_io}, vs processor {n_cpu} of {} values differ", x.len());
+            assert!(n_io == 0 && n_cpu == 0, "{name}: LSRK");
         }
     }
 
