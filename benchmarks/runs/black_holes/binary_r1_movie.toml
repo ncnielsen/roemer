@@ -1,0 +1,60 @@
+# The animation of the R1 black-hole binary for Study 3 (user decision 14 Dec 2026: visualisations of study results,
+# roadmap 7h in 0.7): binary_r1.toml unchanged (the coarse R1 run on the GPU: Brügmann et al. 2008, Sec. VI.A,
+# about 1.8 orbits, merger at roughly 160 M) plus a `fields` observer that writes the orbital plane z = 0 every
+# 1 M: χ and α for the black holes, Re and Im Ψ₄ for the waves, every box of every level (the coarsest reaches
+# r = 80, so the waves are seen out to r ≈ 60 and beyond), in single precision. About 0.6 MB per output, 0.15 GB in
+# all (`nr-run check`). Render with benchmarks/tools/render_fields.py binary_r1_movie_fields.xmf.
+format = 2
+[grid]
+spacing = 2.0
+points = 81
+levels = 7
+chains_from = 4
+chain_points = 45
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.483
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.133, 0.0]
+[[initial_data.puncture]]
+mass = 0.483
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.133, 0.0]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 250.0
+device = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+puncture = 1
+level = 6
+r0 = 0.3
+[[observe]]
+kind = "horizon"
+every = 2.0
+level = 5
+r0 = 1.0
+l_max = 8
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [30.0, 40.0, 50.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 10.0
+level = 4
+r_in = 5.0
+r_out = 8.0
+[[observe]]
+kind = "fields"
+every = 1.0
+fields = ["chi", "alpha", "psi4_re", "psi4_im"]
+plane = "xy"
+precision = "single"
