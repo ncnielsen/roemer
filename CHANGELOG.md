@@ -22,6 +22,22 @@ All notable changes are recorded here. The format follows
   processor (`RefinedStepper::regrid`: download, regrid, upload when the boxes changed), so results stay equal
   to the processor's bit for bit; stepping stays on the GPU. `GridSpec`'s `Debug` form (the checkpoint identity)
   is unchanged for runs without `adaptive`, so existing checkpoints stay valid.
+- Initial data in the extended conformal thin-sandwich formulation (`xcts`, roadmap 7d): the coupled nonlinear
+  equations for the conformal factor, the lapse (as αψ) and the shift, for given free data: the conformal metric
+  (flat or curved), its time derivative, K and ∂_tK, and matter through the trait `XctsMatter` (ρ, S, S_i;
+  `TovMatter` for a TOV star). 4th-order finite differences; Newton–Raphson with the exact Jacobian
+  (dual numbers, matrix-free), each step solved by BiCGSTAB preconditioned with the Poisson solver's multigrid
+  V-cycle. Far-field boundary values (monopole and dipole for ψ and αψ, Kelvin's solution for β, β → Ω × r)
+  coupled into the Jacobian; refinement boxes are solved level by level with boundary values from their parent.
+  Black holes are punctures: analytic singular parts of ψ and αψ (lapse at the punctures `lapse_at_puncture`, 0
+  to 1), with momenta and spins in an analytic Bowen–York part of the extrinsic curvature. Tests: Schwarzschild
+  in isotropic and in Kerr–Schild coordinates reproduced at 4th order (Kerr–Schild: curved conformal metric, K
+  and shift non-zero, orders 4.2–4.6); a TOV star's ψ and α reproduced (order 3.1, the density's surface kink);
+  a spinning puncture and a corotating binary with their momenta and angular momenta, constraints at 4th order.
+  Run files: `kind = "xcts"` with `[[initial_data.black_hole]]` entries or an `[initial_data.star]`, and `omega`,
+  `lapse_at_puncture`, `tolerance`, `initial_gauge`; `nr-run check` describes it. Existing kinds are unchanged.
+  Guide chapter "Initial data". `InitialDataSpec` gains the variant `Xcts` (breaking for exhaustive matches) and
+  the methods `puncture_positions`, `puncture_mass`, `is_star`.
 
 ### Changed
 - Dot products of the Poisson solver are summed in a fixed order (`poisson::dot`: 65 536 partial sums over
