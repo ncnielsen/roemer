@@ -4,10 +4,16 @@
 > the black holes and the common horizon since 0.5. What comes next is on the
 > [Roadmap](https://numericalsolution.com/roadmap.html).
 
+A black-hole simulation has four parts, and this chapter takes them in order: initial data that put the
+black holes on the grid, an evolution with a gauge that copes with them, mesh refinement so the grid is fine
+near the holes and coarse far away, and a horizon finder that tells you where the black holes are and how
+massive they are. Each section shows the library calls; in a run file the same things are a few keys (see
+[Format 2](run-files.md#format-2)).
+
 ## Initial data: punctures
 
-`numerical_relativity::punctures` provides conformally flat black-hole data for the
-moving-puncture method:
+Black holes start out as punctures. `numerical_relativity::punctures` provides conformally flat black-hole
+data for the moving-puncture method, in two kinds:
 
 - **Brill–Lindquist** (`brill_lindquist`): black holes at rest, γ_ij = ψ⁴δ_ij with
   ψ = 1 + Σ mₐ/(2rₐ) and K_ij = 0. These data satisfy both constraints exactly away from the
@@ -15,10 +21,12 @@ moving-puncture method:
 - **Bowen–York** (`BowenYorkData::solve`): black holes with momentum P and spin S. The
   extrinsic curvature is the Bowen–York solution. The conformal factor is ψ = 1 + Σ m/(2r) + u,
   with u from the puncture equation, solved by fixed-point iteration of the 4th-order Poisson
-  solver. On refined grids (run files) the coarsest box is solved with far-field boundary values and every finer
-  box with boundary values interpolated from its parent's solution (`BowenYorkData::solve_with_boundary`), so the
-  data do not depend on the boxes' sizes. (Before 0.6 every box used the far-field values of its own source,
-  which changed the data near a black hole with the box size; see the CHANGELOG.)
+  solver. On refined grids (run files), the coarsest box is solved with far-field boundary values and every
+  finer box with boundary values interpolated from its parent's solution (`BowenYorkData::solve_with_boundary`),
+  so the data do not depend on the boxes' sizes. (Before 0.6 every box used the far-field values of its own
+  source, which changed the data near a black hole with the box size; see the CHANGELOG.)
+
+Here's a single spinning black hole, solved and loaded onto a grid:
 
 ```rust
 use numerical_relativity::punctures::{BowenYork, BowenYorkData, InitialLapse, staggered};
@@ -31,6 +39,8 @@ let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
 g.fill_from_adm(data.adm(InitialLapse::PreCollapsed));
 ```
 
+A few things are worth knowing when you set up your own:
+
 - **Positions:** keep punctures off grid points. `staggered` moves a position half a cell off
   the grid.
 - **Lapse:** the pre-collapsed lapse α = ψ⁻² spares the gauge the initial collapse.
@@ -39,17 +49,19 @@ g.fill_from_adm(data.adm(InitialLapse::PreCollapsed));
 
 ## Evolution: the moving-puncture gauge
 
-The default `Z4cParams` are the moving-puncture gauge:
+You don't need to configure anything special to evolve black holes: the default `Z4cParams` are the
+moving-puncture gauge:
 - 1+log slicing, ∂ₜα = −2αK̂ + βⁱ∂ᵢα;
 - the Gamma driver, ∂ₜβⁱ = ¾Γ̃ⁱ − ηβⁱ + βʲ∂ⱼβⁱ, with η = 2;
 - constraint damping κ₁ = 0.02.
 
-The conformal factor χ = ψ⁻⁴ vanishes at a puncture. The right-hand side uses
+The conformal factor χ = ψ⁻⁴ vanishes at a puncture, so the right-hand side uses
 max(χ, `CHI_FLOOR` = 10⁻⁶), which leaves everything above that unchanged.
 
 ## Mesh refinement
 
-`numerical_relativity::refinement::Refined` evolves nested boxes:
+Nested boxes let the grid be fine near the black holes and coarse far away.
+`numerical_relativity::refinement::Refined` evolves them:
 - **Geometry:** concentric cubes, each with half its parent's spacing and n ≡ 1 (mod 4) points.
   The coarsest level has the outer radiative boundary.
 - **Time stepping (Berger–Oliger):** a level takes two steps per parent step.
@@ -68,20 +80,22 @@ for _ in 0..320 {
 }
 ```
 
-A pulse crossing a refinement interface agrees with a uniform fine grid, converging at 4th
-order. Refinement also runs on the GPU (`device = "gpu"` in run files, or
+How well does it work? A pulse crossing a refinement interface agrees with a uniform fine grid, converging
+at 4th order. Refinement also runs on the GPU (`device = "gpu"` in run files, or
 `numerical_relativity_gpu::refine::GpuRefined` in code), equal to the processor bit for bit and 40–50 times
 faster than eight processor threads on an RTX 4090.
 
-For several black holes, `numerical_relativity::refinement_tree::RefinedTree` holds several boxes per level:
+For several black holes, you'll want boxes around each one, and that's what
+`numerical_relativity::refinement_tree::RefinedTree` does: it holds several boxes per level.
 `RefinedTree::puncture_layout` builds single boxes down to a chosen level and one chain of boxes per puncture
-below it; `follow` moves each box toward the punctures it contains and merges boxes that would overlap. Stepping
-is the same Berger–Oliger scheme (a tree with one box per level steps to the same bits as `Refined`), and the
+below it, and `follow` moves each box toward the punctures it contains and merges boxes that would overlap.
+Stepping is the same Berger–Oliger scheme (a tree with one box per level steps to the same bits as `Refined`), and the
 GPU version `numerical_relativity_gpu::GpuRefinedTree` equals it bit for bit, merges included. A pulse through
 two fine boxes converges to a uniform fine grid at third order.
 
 ## Apparent horizons
 
+The apparent horizon is how you know a black hole is there, and how big it is.
 `numerical_relativity::horizon::find_horizon(grid, centre, r0, settings)` finds the outermost
 surface of zero expansion around `centre`. Start it outside the horizon, with radius `r0`.
 - **Method:** the surface is star-shaped and expanded in spherical harmonics up to `l_max`; a
@@ -94,15 +108,21 @@ surface of zero expansion around `centre`. Start it outside the horizon, with ra
 For Schwarzschild data it recovers the mass to 3 × 10⁻⁵, converging at 4th order, also with the
 puncture away from the search centre. For two Brill–Lindquist holes it finds the common horizon and
 agrees with an independent axisymmetric solver (`benchmarks/tools/bl_common_horizon.py`) to 10⁻⁴ in
-shape. Note the units when comparing with the literature: a common horizon exists for equal bare
+shape.
+
+Mind the units if you compare with the literature: a common horizon exists for equal bare
 masses m only below a separation of 1.532 m, that is 0.766 for a total mass of 1. Near that separation
-the common horizon is deeply waisted; `horizon::find_common_horizon` starts from ellipsoids along the
-punctures' axis and finds it up to 0.76 (validated against the independent solver at 0.5, 0.7 and 0.76).
-In an evolution the run-file observer warm-starts each search from the last surface: in the head-on
-collision on the GPU (`benchmarks/runs/black_holes/head_on_gpu.toml`) the common horizon is found from
-t = 6.0 (M_irr 0.956) at every output to t = 20, settling at 0.9987.
+the common horizon is deeply waisted. `horizon::find_common_horizon` starts
+from ellipsoids along the punctures' axis and finds it up to 0.76 (validated against the independent solver
+at 0.5, 0.7 and 0.76).
+
+In an evolution, the run-file observer warm-starts each search from the last surface. In the head-on
+collision on the GPU (`benchmarks/runs/black_holes/head_on_gpu.toml`), for example, the common horizon is
+found from t = 6.0 (M_irr 0.956) at every output to t = 20, settling at 0.9987.
 
 ## Examples
+
+Two examples put all of this together:
 
 ```sh
 cargo run --release -p numerical-relativity --example schwarzschild_refined -- 49 0.5 3 40 2
@@ -113,9 +133,11 @@ cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60
   the horizon, and the horizon mass and radius.
 - `head_on` collides two equal black holes from rest. It tracks the punctures along −β, looks for the
   individual and common horizons (each on the finest level that holds it), and extracts Ψ₄ and the
-  radiated energy. Result (separation 2, n = 65, 4 levels, to t = 60): the common horizon appears at
-  t ≈ 6 and settles to an irreducible mass of 0.9987 by t ≈ 15, against 1 − E_rad = 0.9991; Ψ₄₂₀ peaks about
-  10M after the start at the extraction radius 10; radiated energy 9.1 × 10⁻⁴ M at that radius (not
-  extrapolated, so not directly comparable with published values at infinity). After t ≈ 20 the
-  horizon mass drifts down slowly (0.5% by t = 60), as for a single black hole on this grid; the outer
-  boundary is the suspected cause.
+  radiated energy.
+
+Here's what `head_on` gives with separation 2, n = 65, 4 levels, to t = 60. The common horizon appears at
+t ≈ 6 and settles to an irreducible mass of 0.9987 by t ≈ 15, against 1 − E_rad = 0.9991. Ψ₄₂₀ peaks about
+10M after the start at the extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radius (not
+extrapolated, so not directly comparable with published values at infinity). One thing to be aware of: after
+t ≈ 20 the horizon mass drifts down slowly (0.5% by t = 60), as for a single black hole on this grid; the
+outer boundary is the suspected cause.

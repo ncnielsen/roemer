@@ -1,8 +1,12 @@
 # Output reference
 
+These are the files a run writes to its output folder: the time series of what was
+measured, the summaries of radiated energy and angular momentum, and a record of exactly what ran. This
+chapter says what each file and column means, so you can turn the numbers into results.
+
 ## The time series: `<name>.csv` and `lin_<name>.csv`
 
-One row per sample (every `sample_every` steps). The linear partner's file has the same
+There's one row per sample (every `sample_every` steps). The linear partner's file has the same
 columns; for it, the geometry is the Z4c image of the linearised metric.
 
 | Column | Meaning |
@@ -21,12 +25,12 @@ columns; for it, the geometry is the Z4c image of the linearised metric.
 | `SK_r<r>` | (`komar`) Komar storage, J_K − L_z |
 | `SV_r<r>` | (`komar`) Killing-defect storage: free of constraint violation by construction |
 
-The identity J_K = L_z + S_V + (constraint residual) links the last three: S_K − S_V is
+The last three are linked by the identity J_K = L_z + S_V + (constraint residual), so S_K − S_V is
 the constraint residual plus quadrature effects.
 
 ## `summary.csv`
 
-One line per run and extraction radius:
+This is the short version of a run: one line per run and extraction radius.
 
 ```
 name, n, h, amplitude, M_ctt, radius, E_rad, J_rad, E_caps, J_caps, seconds
@@ -39,8 +43,8 @@ name, n, h, amplitude, M_ctt, radius, E_rad, J_rad, E_caps, J_caps, seconds
 
 ## `ffi_summary.csv`
 
-The radiated energy and angular momentum from fixed-frequency integration of the stored Ψ₄
-series. It is more robust against slow drifts than the time-domain sums. One line per run,
+This file gives the radiated energy and angular momentum from fixed-frequency integration of the stored Ψ₄
+series, which is more robust against slow drifts than the time-domain sums. It has one line per run,
 cut-off frequency ω₀ and radius:
 
 ```
@@ -49,8 +53,11 @@ name, omega0, radius, E_ffi, J_ffi, E_caps_ffi, J_caps_ffi
 
 ## `<name>.run` and `<name>.provenance.txt`
 
+These two files let you tell, long afterwards, exactly what produced a result.
+
 - `<name>.run` is the run file as read, with every value explicit.
 - `<name>.provenance.txt` records the program version, the git commit it was built from
   (`-modified` if the source had uncommitted changes) and the run file.
 
-Every file is written atomically: it is complete or absent, never half-written.
+Every file is written atomically: it is complete or absent, never half-written, so a run that's interrupted
+never leaves you a truncated file.
