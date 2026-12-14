@@ -640,7 +640,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   production, finer runs rented by cost per run (hourly price × GP4 ns per point, e.g. community RTX 4090 $0.34/h ×
   13.3 ns); the user is asked before each batch with its price.
   Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
-- **0.8 Adaptive refinement and tools** — items 3d, 7f, 7i, 3y-5, 3y-6, 7d, 3w-b, 3v-c (7d, 3w-b, 3v-c moved from 0.7, user decision 13 Dec; 7h moved to 0.7, 14 Dec). Refinement by an error criterion and by tags set by users and matter models, a Python interface, duplicate-run verification across machines.
+- **0.8 Adaptive refinement and tools** — items 3d, 7f, 7i, 3y-5, 7d, 3w-b, 3v-c (7d, 3w-b, 3v-c moved from 0.7, user decision 13 Dec; 3y-6 moved to 1.0 with 4a, 14 Dec; 7h moved to 0.7, 14 Dec). Refinement by an error criterion and by tags set by users and matter models, a Python interface, duplicate-run verification across machines.
   Studies: Scalar-field collapse through the critical threshold (scaling and echoing).
 - **0.9 Neutron-star mergers** — items 5d, 5e, 5f, 5g, 5l. Higher-order fluid numerics, piecewise-polytropic and tabulated equations of state, fluids on refined grids, binary neutron-star initial data from standard solvers, tracer particles.
   Studies: Binary neutron-star merger: remnant, delayed or prompt collapse, ejected mass.
@@ -650,7 +650,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Boson-star stability and collisions; superradiance around spinning black holes; scalarised black holes; inhomogeneous cosmology.
 - **0.12 Waveforms at null infinity** — items 2m, 2n, 2o, 7j. Cauchy-characteristic extraction and matching, black-hole excision, hyperboloidal slices with moving excision.
   Studies: Gravitational-wave memory; long ringdowns and tails measured at null infinity.
-- **1.0 Scale and new methods** — items 4a, 4b, 4c, 7e, 7a, 7b, 7c. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
+- **1.0 Scale and new methods** — items 4a, 4b, 4c, 3y-6, 7e, 7a, 7b, 7c. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
   Studies: Long, high-accuracy binary waveforms for many orbits; a parameter survey run across volunteer machines.
 
 ## 6. Releases
@@ -716,6 +716,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 18:45: user decision: 3y-6 (one run across devices) moves to 1.0 with 4a; 0.8 aimed at 17–18 Dec.
 - 14 Dec 2026, 18:30: 2g-b: the paper's gauge as options on branch feat/gauge-bform-2gb. Finding: with puncture data (Γ̃ = β = B = 0 at the start) the B-form Gamma-driver with full advection equals our integrated driver to rounding (Q = ¾B − ¾Γ̃ + ηβ is conserved; shown to 4e-14), so the shift form cannot explain R1's 7 M. The lapse with full K (K̂ + 2Θ) does differ, but grows the constraints in Z4c from t ≈ 40 on a single puncture. R1 with the paper's gauge running on the 4090 (after GPU tests GP18, GR9). Helper merging the four 0.8 branches.
 - 14 Dec 2026, 17:40: RELEASE 0.7.0 published (approved by the user): six crates on crates.io, tag v0.7.0, guide-release moved to it, website deployed (release notes, news, version plan: 0.8 in progress). Integration test on the RTX 4090 before release: 17/17 within tolerance (log benchmarks/regression/logs/release_0.7.0.log).
 - 14 Dec 2026, 16:10: numericalrelativity.com and numerical-relativity.com (with www) serve the website: Route 53 zones, the user's name servers at namecheap, a new certificate for all eight names on the CloudFront distribution (same content as .com and .dk). All eight addresses answer 200 over HTTPS (.dk checked through public DNS; this laptop's resolver still caches one.com's old address).
