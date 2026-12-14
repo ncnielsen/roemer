@@ -61,9 +61,11 @@ paragraph, the AI-assistance paragraph, the links; plus one image: the 3D wave s
 
 ---
 
-## 3. This Week in Rust (submission for "Project/Tooling Updates")
+## 3. This Week in Rust
 
-numerical-relativity: Einstein's equations on one GPU, bit for bit with the CPU — https://numericalsolution.com
+No submission: since issue 664 (rust-lang/this-week-in-rust issue 8575) the Project/Tooling Updates section takes
+links only from r/rust, at the editors' discretion. The r/rust post is the route. Read r/rust's community
+guidelines before posting (AI-written posts may be restricted: put the opening and closing in your own words).
 
 ---
 
@@ -72,5 +74,4 @@ numerical-relativity: Einstein's equations on one GPU, bit for bit with the CPU 
 - Names no other codes (our rule).
 - States the AI assistance plainly (authorship rule: Claude's role stated in full, not downplayed).
 - Every number is from the website or the repository; check the "33 card models" and "0.01%" at posting time.
-- Post on users.rust-lang.org first; r/rust the same or next day; TWIR via its GitHub repository (a pull request
-  adding one line) — I can prepare that pull request for you to open, or you open it yourself.
+- Post on users.rust-lang.org first; r/rust the same or next day (which also puts it in front of This Week in Rust's editors).
