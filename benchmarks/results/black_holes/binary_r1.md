@@ -50,3 +50,55 @@ black-hole mass M = M₁ + M₂ = 1.010. In those units our peak is at 213.2 / 1
 two set-ups: their BSSN (χ) with the Gamma-driver in its B form with advection ("000"), η = 2/M, against our Z4c
 (κ₁ = 0.02) with the integrated Gamma-driver; in moving-puncture gauges the coordinate time of the merger depends on
 such choices by a few M. Open: runs with κ₁ = 0 and with the paper's form of the shift condition.
+
+## The waveform against the catalogue (2g-c, 14 Dec 2026)
+
+The (2,2) mode of the three runs (`binary_r1*_waves.csv`: extrapolated to infinity from r = 30, 40, 50 at order 2;
+strain by fixed-frequency integration, ω₀ ≈ 0.067) against SXS:BBH:1132 (equal mass, no spins; catalogue v3.0,
+Lev4, extrapolated N = 2; reference mass ratio 1.000, spins < 2·10⁻⁷, eccentricity 2.7·10⁻⁵, 53.4 orbits, remnant
+0.95161 M, χ = 0.68643). Units: M = M₁ + M₂ = 1.010 (our individual horizon masses at t = 10–100 are 0.5048, 0.5050,
+0.5050 coarse to fine). Each quantity is aligned at its own peak; the mismatch (flat noise) is minimised over a time
+shift (±5 M) and a phase, over [−150, +30] M about the peak (our records end 26 M after the Ψ₄ peak, so the window
+is cut there). The catalogue's Ψ₄ is d²h/dt² of its strain. Tools: `benchmarks/tools/compare_catalogue.py`,
+`benchmarks/tools/plot_r1_vs_catalogue.py`; numbers in `r1_vs_sxs1132.csv`.
+
+| | M/32 | M/38 | M/48 | SXS:BBH:1132 |
+|---|---|---|---|---|
+| mismatch Ψ₄ (2,2) | 3.5e-3 | 1.7e-3 | 8.5e-4 | |
+| peak \|r M Ψ₄\| | 0.0671 | 0.0724 | 0.0736 | 0.0732 |
+| Ψ₄ peak at u / M | 164.7 | 165.0 | 164.8 | |
+| Ψ₄ ringdown ω (10–26 M after the peak) | 0.549 | 0.547 | 0.550 | 0.551 |
+| Ψ₄ ringdown damping rate (same window) | 0.077 | 0.077 | 0.079 | 0.081 |
+| peak \|r h₂₂\| / M | 0.3875 | 0.3882 | 0.3943 | 0.3934 |
+| strain frequency at its peak | 0.335 | 0.337 | 0.340 | 0.360 |
+| h peak before the Ψ₄ peak (M) | 11.4 | 12.0 | 10.9 | 9.2 |
+| mismatch strain | 1.7e-2 | 1.7e-2 | 1.7e-2 | |
+
+![The finest run against SXS:BBH:1132](r1_vs_sxs1132.png)
+
+![Convergence over the three resolutions](r1_vs_sxs1132_convergence.png)
+
+**Ψ₄ converges to the catalogue.** The mismatch halves with each refinement (3.5e-3 → 1.7e-3 → 8.5e-4), close to
+Δx⁴, i.e. a waveform error falling as Δx²; the peak amplitude goes from 8% low to 0.5% high; the merger time (Ψ₄
+peak at u = 164.8 ± 0.2 M) does not move with resolution. The ringdown frequency agrees with SXS to 0.1–0.6% and the
+damping rate to 1.5–5% at every resolution (a 16 M fit window: rough). The phase against SXS stays within 0.1 rad over
+the last 100 M at the two finer resolutions (0.16 rad coarse); a common bump of ~0.05 rad 60 M before the peak, the same at all three resolutions, is a difference
+of the binaries (Bowen–York data with its eccentricity and junk, against SXS's quasi-circular inspiral), not of
+resolution.
+
+**The strain does not converge, and should not be read as a test of the evolution.** Its mismatch is 1.7e-2 at all
+three resolutions and its frequency at the peak 6% low: our strain is the double time integral of about 225 M of Ψ₄ that
+starts with junk radiation and stops 26 M after the peak, while Ψ₄ is still at 20% of its maximum. The integration's
+end effects show in the figure (|h| oscillating after +15 M) and shift the strain peak by ~2 M against Ψ₄; with
+other cut-offs (ω₀ = 0.04–0.08) or a tapered start and a fitted ringdown tail the peak |h| moves by 1–2%. The
+agreement of the finest peak |h| with SXS to 0.2% is therefore partly luck. A clean strain needs longer runs (the
+wide-box run to t = 300) or Ψ₄ extrapolated from closer radii. These numbers replace the strain mismatch row of the
+first table (2.3–2.5e-2 over [−150, 80] M with the peak taken at a sample).
+
+Limits: about 1.8 orbits before the merger, so the comparison covers the late inspiral, merger and ringdown only;
+extrapolation from three radii at r ≤ 50 and our Ψ₄ noisy at the 10⁻³ level where it is small (the early
+inspiral); the time shift and phase are free (the catalogue's start is unrelated to ours).
+
+Data: SXS:BBH:1132 v3.0, doi:10.26138/SXS:BBH:1132v3.0, downloaded with the `sxs` Python package (2026.0.8),
+licensed CC BY 4.0; the catalogue: M. A. Scheel et al., "The SXS Collaboration's third catalog of binary black hole
+simulations", Class. Quantum Grav. 42, 195017 (2025), arXiv:2505.13378. The catalogue data is not stored in this repository.
