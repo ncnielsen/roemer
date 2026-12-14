@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-15
+
 ### Added
 - Adaptive mesh refinement (roadmap 3d) with tags set by users and matter models (7f):
   `RefinedTree::regrid` (module `refinement_tree::adaptive`) rebuilds the boxes of the finer levels from an error
@@ -50,6 +52,10 @@ All notable changes are recorded here. The format follows
   solver).
 
 ### Changed
+- The Python interface (`pip install numerical-relativity`) leaves its alpha: version 0.8.0 on PyPI, with the
+  crates of the same version.
+- The licence files name the copyright holder, Numerical Solution ApS (CVR 42108642), Denmark; the author is
+  Niels Christian Nielsen.
 - Dot products of the Poisson solver are summed in a fixed order (`poisson::dot`: 65 536 partial sums over
   strided points, then added in order), so a solve gives the same bits on any number of threads and the GPU can
   follow the same order (roadmap 3w-b). Before, rayon's sum rounded differently from run to run with several
