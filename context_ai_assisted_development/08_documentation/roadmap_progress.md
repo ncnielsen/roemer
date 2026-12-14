@@ -685,6 +685,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 09:00: user decision D16: after each reproduction, offer the results to the paper's authors freely (no strings, no credit taken), with a way to rerun them on their own hardware; messages drafted by Claude, approved and sent by the user.
 - 14 Dec 2026, 08:40: user decisions: 2g-c (R1 waveform against SXS:BBH:1132 with a convergence plot) joins 0.7; D15: no artificial release rhythm, credibility from reproduced studies (frontier papers above all). Found and fixed: a merged refinement box was sized for the moment of merging only and became too small a quarter orbit later (the wide-box R1 stop at t = 65); merged boxes now cover their boxes at any orientation (test merged_boxes_still_fit_after_the_points_rotate).
 - 14 Dec 2026, 06:10: 3w-b done on branch feat/gpu-ctt-3w-b: the CTT initial-data solve's CG on the GPU, bit for bit (GP15–GP18 on the RTX 4090: 0 values differ; the CPU dot product now sums in a fixed order); n = 129: 146 s → 8 s, 18× (beside production). Kept on the branch for 0.8, merged after the 0.7 release.
 - 14 Dec 2026, 04:10: ticked the 0.7 items already merged into main (2l, 3v-a, 3v-b, 3v-e, 3v-f, 6r with its references); 0.7 now waits only for 2g-b (the wide-box R1 run on iconia's 4090).
