@@ -28,7 +28,7 @@
 
 #![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
 
-use crate::fluid::GammaLaw;
+use crate::eos::Eos;
 use crate::fluid3d::{lower, Cons5, Metric, Prim5, Valencia, SYM};
 use crate::z4c_grid::Z4cGrid;
 use rayon::prelude::*;
@@ -43,7 +43,7 @@ pub type Faces = [Vec<Cons5>; 3];
 /// A fluid on the cells of one box, on the metric of the box's grid.
 #[derive(Clone)]
 pub struct CellFluid {
-    pub eos: GammaLaw,
+    pub eos: Eos,
     pub rho_atm: f64,
     /// Cells per side (the grid's points per side − 1).
     pub nc: usize,
@@ -110,7 +110,8 @@ struct Vertex {
 impl CellFluid {
     /// The fluid on the cells of `grid` (a box centred on the global point `origin`), primitives from `prim` at
     /// the cells' centres (global coordinates); below `rho_atm` the atmosphere.
-    pub fn new(eos: GammaLaw, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync) -> Self {
+    pub fn new(eos: impl Into<Eos>, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync) -> Self {
+        let eos = eos.into();
         let nc = grid.n() - 1;
         let mut f = Self {
             eos,
@@ -145,8 +146,8 @@ impl CellFluid {
         f
     }
 
-    pub(crate) fn val(&self) -> Valencia {
-        Valencia { eos: self.eos, rho_atm: self.rho_atm }
+    pub(crate) fn val(&self) -> Valencia<'_> {
+        Valencia { eos: &self.eos, rho_atm: self.rho_atm }
     }
 
     pub(crate) fn atmosphere(&self) -> Prim5 {
@@ -369,7 +370,7 @@ impl CellFluid {
     pub fn update_primitives(&mut self) -> Result<(), String> {
         let u = self.u.clone();
         let q = self.recover_all(&u)?;
-        let val = self.val();
+        let val = Valencia { eos: &self.eos, rho_atm: self.rho_atm };
         for p in 0..u.len() {
             self.q[p] = q[p];
             if q[p][0] <= self.rho_atm && q[p][1..4].iter().all(|v| *v == 0.0) {
@@ -393,7 +394,7 @@ impl CellFluid {
     /// nearest inside the box on its faces).
     pub fn stress_energy_points(&self) -> Vec<crate::z4c::Z4cMatter> {
         let nc = self.nc;
-        let gamma = self.eos.gamma;
+        let eos = self.eos;
         let cells: Vec<[f64; 11]> = self
             .q
             .par_iter()
@@ -402,7 +403,7 @@ impl CellFluid {
                 let v = [q[1], q[2], q[3]];
                 let vl = lower(&m.g, v);
                 let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
-                let h = 1.0 + gamma / (gamma - 1.0) * q[4] / q[0];
+                let h = eos.enthalpy(q[0], q[4]);
                 let e = q[0] * h / (1.0 - v2);
                 let mut o = [0.0; 11];
                 o[0] = e - q[4];
@@ -507,7 +508,7 @@ mod tests {
             let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();
             [1.0 + if r < 0.5 { (std::f64::consts::FRAC_PI_2 * r / 0.5).cos().powi(2) } else { 0.0 }, 0.2, 0.1, 0.0, 1.0]
         };
-        let mut f = CellFluid::new(GammaLaw { gamma: 5.0 / 3.0 }, &g, [0.0; 3], 1e-10, blob);
+        let mut f = CellFluid::new(crate::fluid::GammaLaw { gamma: 5.0 / 3.0 }, &g, [0.0; 3], 1e-10, blob);
         let mass = |f: &CellFluid| f.u.iter().map(|u| u[0]).sum::<f64>();
         let m0 = mass(&f);
         for _ in 0..10 {

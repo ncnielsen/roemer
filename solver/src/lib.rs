@@ -43,6 +43,8 @@
 
 
 pub mod boundary;
+/// Equations of state: the Γ-law ideal gas and piecewise polytropes with a thermal part (roadmap 5e).
+pub mod eos;
 /// 3D output for ParaView and VisIt (XDMF + HDF5): the `fields` observer.
 pub mod fields_output;
 pub mod flux;

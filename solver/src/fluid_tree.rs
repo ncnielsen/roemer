@@ -41,7 +41,7 @@
 
 #![allow(clippy::needless_range_loop)] // index loops over the five conserved variables and the stages
 
-use crate::fluid::GammaLaw;
+use crate::eos::Eos;
 use crate::fluid3d::{Cons5, Prim5};
 use crate::fluid_cells::{prolong, CellFluid, Faces, GHOST};
 use crate::refinement::Refined;
@@ -112,7 +112,8 @@ impl FluidTree {
     /// The fluid on every box of `tree` (whose spacetime is set), primitives from `prim` (global coordinates) at
     /// the cells' centres; the coarse cells under finer boxes then take their children's mean, so that the levels
     /// agree from the start.
-    pub fn new(tree: RefinedTree, eos: GammaLaw, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
+    pub fn new(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
+        let eos = eos.into();
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::new(eos, &nd.grid, nd.origin, rho_atm, &prim)).collect()).collect();
         let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new() };
         ft.reset_registers();

@@ -9,8 +9,10 @@
 //! Coupling to the Einstein equations (sources from the metric, the stress-energy for Z4c) is the
 //! next step.
 
-/// Equation of state p = (Γ − 1) ρ₀ ε.
-#[derive(Clone, Copy, Debug)]
+use crate::eos::Eos;
+
+/// Equation of state p = (Γ − 1) ρ₀ ε (the other equations of state: [`crate::eos`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GammaLaw {
     pub gamma: f64,
 }
@@ -32,60 +34,24 @@ pub struct Cons {
 }
 
 impl GammaLaw {
-    fn h(&self, q: &Prim) -> f64 {
-        1.0 + self.gamma / (self.gamma - 1.0) * q.p / q.rho
-    }
-
     /// Conserved from primitive variables.
     pub fn to_cons(&self, q: &Prim) -> Cons {
-        let w2 = 1.0 / (1.0 - q.v * q.v);
-        let rhw2 = q.rho * self.h(q) * w2;
-        Cons { d: q.rho * w2.sqrt(), s: rhw2 * q.v, tau: rhw2 - q.p - q.rho * w2.sqrt() }
+        Eos::GammaLaw(*self).to_cons(q)
     }
 
     /// Flux of the conserved variables.
     pub fn flux(&self, q: &Prim) -> Cons {
-        let u = self.to_cons(q);
-        Cons { d: u.d * q.v, s: u.s * q.v + q.p, tau: (u.tau + q.p) * q.v }
+        Eos::GammaLaw(*self).flux(q)
     }
 
     /// Largest left- and right-going characteristic speeds (λ₋, λ₊).
     pub fn speeds(&self, q: &Prim) -> (f64, f64) {
-        let cs2 = (self.gamma * q.p / (q.rho * self.h(q))).min(1.0);
-        let v = q.v;
-        let den = 1.0 - v * v * cs2;
-        // λ± = (v ± c_s)/(1 ± v c_s), written over the common denominator 1 − v²c_s²
-        let root = cs2.sqrt() * (1.0 - v * v);
-        ((v * (1.0 - cs2) - root) / den, (v * (1.0 - cs2) + root) / den)
+        Eos::GammaLaw(*self).speeds(q)
     }
 
     /// Primitive from conserved variables: Newton–Raphson on the pressure, starting from `p_guess`.
     pub fn to_prim(&self, u: &Cons, p_guess: f64) -> Result<Prim, String> {
-        let mut p = p_guess.max(1e-15);
-        for _ in 0..100 {
-            let e = u.tau + u.d + p;
-            let v = u.s / e;
-            if v.abs() >= 1.0 {
-                p *= 2.0;
-                continue;
-            }
-            let w = 1.0 / (1.0 - v * v).sqrt();
-            let rho = u.d / w;
-            let eps = (u.tau + u.d * (1.0 - w) + p * (1.0 - w * w)) / (u.d * w);
-            let f = (self.gamma - 1.0) * rho * eps - p;
-            // derivative by the standard closed form: df/dp = v² c_s² − 1
-            let h = 1.0 + eps + p / rho;
-            let cs2 = self.gamma * p / (rho * h);
-            let df = v * v * cs2 - 1.0;
-            let dp = -f / df;
-            p = (p + dp).max(1e-16);
-            if dp.abs() <= 1e-14 * p {
-                let e = u.tau + u.d + p;
-                let v = u.s / e;
-                return Ok(Prim { rho: u.d * (1.0 - v * v).sqrt(), v, p });
-            }
-        }
-        Err(format!("con2prim did not converge: {u:?}"))
+        Eos::GammaLaw(*self).to_prim(u, p_guess)
     }
 }
 
@@ -101,7 +67,7 @@ fn mc(a: f64, b: f64, c: f64) -> f64 {
 }
 
 /// HLLE flux between the left and right states.
-fn hlle(eos: &GammaLaw, l: &Prim, r: &Prim) -> Cons {
+fn hlle(eos: &Eos, l: &Prim, r: &Prim) -> Cons {
     let (lm_l, lp_l) = eos.speeds(l);
     let (lm_r, lp_r) = eos.speeds(r);
     let (sl, sr) = (lm_l.min(lm_r).min(0.0), lp_l.max(lp_r).max(0.0));
@@ -114,7 +80,7 @@ fn hlle(eos: &GammaLaw, l: &Prim, r: &Prim) -> Cons {
 /// A 1D grid of cells (centres x_i = x0 + (i + ½)dx), periodic or with outflow ends.
 #[derive(Clone, Debug)]
 pub struct Fluid1d {
-    pub eos: GammaLaw,
+    pub eos: Eos,
     pub dx: f64,
     pub periodic: bool,
     pub u: Vec<Cons>,
@@ -123,7 +89,8 @@ pub struct Fluid1d {
 }
 
 impl Fluid1d {
-    pub fn new(eos: GammaLaw, dx: f64, periodic: bool, prims: Vec<Prim>) -> Self {
+    pub fn new(eos: impl Into<Eos>, dx: f64, periodic: bool, prims: Vec<Prim>) -> Self {
+        let eos = eos.into();
         let u = prims.iter().map(|q| eos.to_cons(q)).collect();
         Self { eos, dx, periodic, u, q: prims }
     }
@@ -272,5 +239,53 @@ mod tests {
         // speed 0.8283727, p* = 1.447686; the peak velocity overshoots the plateau slightly at this
         // resolution, and the thin dense shell is smeared
         assert!((vmax - 0.7139903).abs() < 0.01, "shell velocity {vmax}");
+    }
+
+    /// The thermal part of the piecewise-polytropic EOS in a shock (roadmap 5e). (a) A one-piece polytrope with
+    /// Γ_th = Γ is the ideal gas (p_cold + (Γ − 1)ρ(ε − ε_cold) = (Γ − 1)ρε while the thermal part is positive, here
+    /// with K = 10⁻⁸ below every pressure of the problem): Martí & Müller's problem 1 with
+    /// it agrees with the Γ-law run to round-off. (b) With a cold part far below the pressures (K = 10⁻⁹, Γ = 2) the
+    /// shock is carried by the thermal part with Γ_th = 1.75: the solution is that of an ideal gas with Γ = 1.75 (its
+    /// shell velocity, exact 0.7094848 from benchmarks/tools/srhd_riemann_exact.py with G = 1.75, against 0.7139903
+    /// for 5/3), clearly apart from the 5/3 run, and D and τ are conserved to round-off.
+    #[test]
+    fn shock_tube_with_the_thermal_part() {
+        use crate::eos::{Eos, Hybrid, PiecewisePolytrope};
+        let n = 400;
+        let dx = 1.0 / n as f64;
+        let prims = || (0..n).map(|i| if (i as f64 + 0.5) * dx < 0.5 { Prim { rho: 10.0, v: 0.0, p: 13.33 } } else { Prim { rho: 1.0, v: 0.0, p: 1e-6 } }).collect::<Vec<_>>();
+        let run = |eos: Eos| {
+            let mut f = Fluid1d::new(eos, dx, false, prims());
+            let before = f.totals();
+            let dt = 0.25 * dx;
+            for _ in 0..(0.4 / dt) as usize {
+                f.step(dt).unwrap();
+            }
+            (f, before)
+        };
+        let g = 5.0 / 3.0;
+        let (ideal, _) = run(Eos::GammaLaw(GammaLaw { gamma: g }));
+        let one = Eos::Hybrid(Hybrid { cold: PiecewisePolytrope::new(1e-8, &[g], &[]).unwrap(), gamma_th: g });
+        let (hyb, _) = run(one);
+        let d = ideal.q.iter().zip(&hyb.q).map(|(a, b)| ((a.rho - b.rho) / a.rho).abs().max((a.v - b.v).abs()).max(((a.p - b.p) / a.p).abs())).fold(0.0, f64::max);
+        println!("shock tube, one-piece polytrope with Gamma_th = Gamma = 5/3 against the ideal gas: largest relative difference {d:.2e}");
+        assert!(d < 1e-8, "{d}");
+        let cold = Eos::Hybrid(Hybrid { cold: PiecewisePolytrope::new(1e-9, &[2.0], &[]).unwrap(), gamma_th: 1.75 });
+        let (f, before) = run(cold);
+        let after = f.totals();
+        assert!((after.d / before.d - 1.0).abs() < 1e-12 && (after.tau / before.tau - 1.0).abs() < 1e-12, "{before:?} → {after:?}");
+        assert!(f.q.iter().all(|q| q.rho > 0.0 && q.p > 0.0 && q.v.abs() < 1.0));
+        let vmax = |f: &Fluid1d| f.q.iter().map(|q| q.v).fold(f64::NEG_INFINITY, f64::max);
+        let l1 = |a: &Fluid1d, b: &Fluid1d| a.q.iter().zip(&b.q).map(|(x, y)| (x.rho - y.rho).abs()).sum::<f64>() * dx;
+        let (ideal175, _) = run(Eos::GammaLaw(GammaLaw { gamma: 1.75 }));
+        let (d175, d53) = (l1(&f, &ideal175), l1(&f, &ideal));
+        println!(
+            "shock tube with the thermal part Gamma_th = 1.75 (cold K = 1e-9, Gamma = 2): flow velocity behind the shock {:.4} (ideal gas 1.75 on this grid: {:.4}, exact 0.7095; ideal gas 5/3: {:.4}, exact 0.7140); L1 density difference to the ideal gas 1.75 {d175:.2e}, to 5/3 {d53:.2e}",
+            vmax(&f),
+            vmax(&ideal175),
+            vmax(&ideal)
+        );
+        assert!((vmax(&f) - 0.7094848).abs() < 0.01, "shell velocity {}", vmax(&f));
+        assert!((vmax(&f) - vmax(&ideal175)).abs() < 1e-3 && d175 < 0.05 * d53, "{d175} vs {d53}");
     }
 }

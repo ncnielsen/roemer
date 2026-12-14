@@ -65,7 +65,8 @@ __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0
 
 fn kernel_source() -> String {
     format!(
-        "#define F_CHI {Z_CHI}\n#define F_GT {Z_GT}\n#define F_KHAT {Z_KHAT}\n#define F_AT {Z_AT}\n#define F_THETA {Z_THETA}\n#define F_ALPHA {Z_ALPHA}\n#define F_BETA {Z_BETA}\n{FLUID_SRC}"
+        "#define F_CHI {Z_CHI}\n#define F_GT {Z_GT}\n#define F_KHAT {Z_KHAT}\n#define F_AT {Z_AT}\n#define F_THETA {Z_THETA}\n#define F_ALPHA {Z_ALPHA}\n#define F_BETA {Z_BETA}\n{}\n{FLUID_SRC}",
+        crate::eos::EOS_SRC
     )
 }
 
@@ -101,15 +102,17 @@ struct FluidCore {
 
 impl FluidCore {
     fn new(gpu: Gpu, f: &Fluid3d) -> Result<Self, String> {
-        let names = ["fluid_metric", "fluid_to_prim", "fluid_rhs", "fluid_stress", "fluid_update_prim", "fluid_lin"];
+        let names = ["fluid_metric", "fluid_to_prim", "fluid_rhs", "fluid_stress", "fluid_update_prim", "fluid_lin", "eos_set"];
         let k = gpu.load(&kernel_source(), &names)?;
+        // the equation of state's table (a Γ-law needs none: it is the table's default)
+        crate::eos::set_eos(&gpu, &k[6], &f.eos)?;
         let npts = f.n * f.n * f.n;
         let flat = |v: &[[f64; 5]]| v.iter().flatten().copied().collect::<Vec<f64>>();
         let s = &gpu.stream;
         Ok(Self {
             n: f.n,
             h: f.h,
-            gamma: f.eos.gamma,
+            gamma: f.eos.gamma_arg(),
             rho_atm: f.rho_atm,
             excision_lapse: f.excision_lapse,
             excision_radius: f.excision_radius,
