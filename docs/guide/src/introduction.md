@@ -1,5 +1,7 @@
 # Introduction
 
+<p align="center"><img src="https://numericalsolution.com/img/nr/nr-logo-light.svg" alt="numerical-relativity" width="300"></p>
+
 Welcome. This guide is for anyone who wants to simulate spacetime with **numerical-relativity**: black holes
 that orbit and merge, neutron stars that oscillate or collapse, and the gravitational waves they send out. The
 software is open source, written in Rust, and runs on the processor or on an ordinary graphics card, with the
