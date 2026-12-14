@@ -34,7 +34,6 @@ use crate::fluid::{kernel_source, SourceFields, SOURCE_FIELDS};
 use crate::refine::REFINE_SRC;
 use crate::refine_tree::{band_stencil, fill_band, restrict_into};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
-use numerical_relativity::fluid_cells::GHOST;
 use numerical_relativity::fluid_tree::{cell_offset, FluidTree};
 use numerical_relativity::runner::RefinedFluidStepper;
 use numerical_relativity::z4c::{Z4cParams, Z4C_FIELDS};
@@ -80,6 +79,8 @@ struct FBox {
     /// boxes: `FluidTree`'s `cell_offset` and `covered`).
     off: [usize; 3],
     m: usize,
+    /// Ghost cells inside each edge (`CellFluid::ghost`).
+    ghost: usize,
     space: Option<Space>,
     u: CudaSlice<f64>,
     q: CudaSlice<f64>,
@@ -155,6 +156,8 @@ pub struct GpuFluidTree {
     rho_atm: f64,
     excision: (f64, f64, [f64; 3]),
     excised: bool,
+    /// The scheme at the faces (`Reconstruction::code`, `Riemann::code`, positivity 0/1), shared by every box.
+    scheme: (i32, i32, i32),
     /// Whole-state transfers so far: (downloads, uploads), for tests.
     transfers: std::cell::Cell<(usize, usize)>,
 }
@@ -295,6 +298,7 @@ impl GpuFluidTree {
             rho_atm: f0.rho_atm,
             excision: (f0.excision_lapse, f0.excision_radius, f0.excision_centre),
             excised: false,
+            scheme: (f0.scheme.reconstruction.code(), f0.scheme.riemann.code(), f0.scheme.positivity as i32),
             transfers: std::cell::Cell::new((0, 0)),
         };
         let root = me.alloc_box(ft, 0, 0, root_space)?;
@@ -337,6 +341,7 @@ impl GpuFluidTree {
             parent: nd.parent,
             off: [0; 3],
             m: 0,
+            ghost: ft.fluids[l][i].ghost(),
             space,
             u: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
             q: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
@@ -382,7 +387,7 @@ impl GpuFluidTree {
                 let nd = &ft.tree.levels[l][i];
                 let fl = &ft.fluids[l][i];
                 assert_eq!(fl.nc, self.boxes[l][i].nc, "box ({l}, {i}): the fluid's cells differ from the grid's");
-                let (off, m) = if l > 0 { (cell_offset(&ft.fluids[l - 1][nd.parent], fl), (fl.nc - 2 * GHOST) / 2) } else { ([0; 3], 0) };
+                let (off, m) = if l > 0 { (cell_offset(&ft.fluids[l - 1][nd.parent], fl), (fl.nc - 2 * fl.ghost()) / 2) } else { ([0; 3], 0) };
                 let stencil = if l > 0 && !self.cowling {
                     let p = &self.boxes[l - 1][nd.parent];
                     Some(band_stencil(&s, nd.grid.n(), nd.grid.h(), nd.origin, p.n, p.h, p.origin, false).map_err(|e| format!("level {l} box {i}: {e}"))?)
@@ -394,6 +399,7 @@ impl GpuFluidTree {
                 b.parent = nd.parent;
                 b.off = off;
                 b.m = m;
+                b.ghost = fl.ghost();
                 s.memcpy_htod(&flat(&fl.u), &mut b.u).map_err(err)?;
                 s.memcpy_htod(&flat(&fl.q), &mut b.q).map_err(err)?;
                 b.own_on = false;
@@ -545,12 +551,14 @@ impl GpuFluidTree {
     /// The stage rates of box (l, i), as `FluidTree`'s `rates`: unless Cowling the cells' metric from the current
     /// spacetime; the primitives (into q), the face fluxes (into the shared `faces`), the fluid's rates (into the
     /// shared `k`); unless Cowling the stress-energy into the source fields and Z4c's right-hand side (into z.r; on
-    /// refined boxes the interior only: their band is filled from the parent after the stage).
-    fn rates(&mut self, l: usize, i: usize) -> Result<(), String> {
+    /// refined boxes the interior only: their band is filled from the parent after the stage). `dt` the box's step
+    /// (the positivity limiter's Δt/h).
+    fn rates(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
         let s = self.stream();
         let (k, w) = (&self.k, &mut self.w);
         let b = &mut self.boxes[l][i];
         let (nc, cells, h, gamma) = (b.nc as i32, b.cells(), b.h, self.gamma);
+        let (ghost, (rec, riemann, pp), lambda) = (b.ghost as i32, self.scheme, dt / b.h);
         if let Some(sp) = &b.space {
             cell_metric(&s, k, &mut w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
         }
@@ -559,10 +567,10 @@ impl GpuFluidTree {
         kb.arg(&b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(&mut w.flag);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.faces);
-        kb.arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc).arg(&gamma);
+        kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&riemann).arg(&pp).arg(&lambda);
         unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.rhs);
-        kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&w.faces).arg(&mut w.k).arg(&nc).arg(&h).arg(&gamma);
+        kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&w.faces).arg(&mut w.k).arg(&nc).arg(&h).arg(&gamma).arg(&ghost);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         if let Some(sp) = b.space.as_mut() {
             let mut kb = s.launch_builder(&k.stress_cells);
@@ -593,12 +601,12 @@ impl GpuFluidTree {
             fill_band(f_fill, &mut cs.z, ps.old.as_ref().unwrap(), ps.new.as_ref().unwrap(), older, p.n, cs.stencil.as_ref().unwrap(), sp)?;
         }
         let (w_old, w_new) = (1.0 - sp, sp);
-        let (nc, pnc) = (c.nc as i32, p.nc as i32);
+        let (nc, pnc, ghost) = (c.nc as i32, p.nc as i32, c.ghost as i32);
         let off = c.off.map(|v| v as i32);
         let cells = c.cells();
         let mut kb = s.launch_builder(&self.k.ghosts);
         kb.arg(&mut c.u).arg(&nc).arg(p.u_old.as_ref().unwrap()).arg(p.u_new.as_ref().unwrap()).arg(&pnc);
-        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new);
+        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost);
         unsafe { kb.launch(blocks(cells)) }.map(|_| ()).map_err(err)
     }
 
@@ -622,7 +630,7 @@ impl GpuFluidTree {
         // (a, b, c) of u ← a·u0 + b·u_stage + c·dt·rate, and the parent-step fraction of the stage's end
         let stages = [(1.0, 0.0, dt, 1.0), (0.75, 0.25, 0.25 * dt, 0.5), (1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0 * dt, 1.0)];
         for (stage, &(a, bw, c, frac)) in stages.iter().enumerate() {
-            self.rates(l, i)?;
+            self.rates(l, i, dt)?;
             let (k, w) = (&self.k, &self.w);
             let b = &mut self.boxes[l][i];
             let rlen = 15 * b.cells() as i64;
@@ -729,16 +737,16 @@ impl GpuFluidTree {
                 cs.has_older = true;
                 restrict_into(f_restrict, &mut ps.z, p.origin, &cs.z, ch.origin)?;
             }
-            let (pnc, cnc, m) = (p.nc as i32, ch.nc as i32, ch.m as i32);
+            let (pnc, cnc, m, ghost) = (p.nc as i32, ch.nc as i32, ch.m as i32, ch.ghost as i32);
             let off = ch.off.map(|v| v as i32);
             let mut kb = s.launch_builder(&self.k.restrict);
-            kb.arg(&mut p.u).arg(&ch.u).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m);
+            kb.arg(&mut p.u).arg(&ch.u).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost);
             unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
             if self.reflux {
                 let hp = p.h;
                 let mut kb = s.launch_builder(&self.k.reflux);
                 kb.arg(&mut p.u).arg(p.own.as_ref().unwrap()).arg(ch.up.as_ref().unwrap()).arg(&pnc).arg(&cnc);
-                kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp);
+                kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost);
                 unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
             }
             ch.up_on = false;

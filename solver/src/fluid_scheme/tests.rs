@@ -1,0 +1,479 @@
+//! Tests of the higher-order fluid numerics: relativistic shock tubes against the exact Riemann solution, the order
+//! of convergence on a smooth problem, and the pieces (reconstructions, HLLC, the positivity limiter) on their own.
+//! The shock tubes and the smooth problem run in one dimension with [`Valencia::face_flux`] (the function the 3D
+//! fluids call at every face) on flat space; the 3D tests (stars, one level and refined) are in [`crate::fluid3d`]
+//! and [`crate::fluid_tree`].
+
+use super::*;
+use crate::fluid::GammaLaw;
+
+const FLAT_G: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0];
+
+/// Flat space as a face or cell metric.
+pub(crate) fn flat() -> Metric {
+    Metric { g: FLAT_G, gi: FLAT_G, sqrtg: 1.0, k: [0.0; 6], alpha: 1.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] }
+}
+
+/// A line of cells along x on flat space, evolved by TVD RK3 with the face fluxes of `scheme`: periodic, or
+/// outflow (the edge cells copied outward).
+struct Line {
+    val: Valencia,
+    scheme: FluidScheme,
+    h: f64,
+    periodic: bool,
+    u: Vec<Cons5>,
+    q: Vec<Prim5>,
+}
+
+impl Line {
+    fn new(gamma: f64, scheme: FluidScheme, n: usize, x0: f64, x1: f64, periodic: bool, prim: impl Fn(f64) -> Prim5) -> Self {
+        let val = Valencia { eos: GammaLaw { gamma }, rho_atm: 1e-12 };
+        let h = (x1 - x0) / n as f64;
+        let q: Vec<Prim5> = (0..n).map(|i| prim(x0 + (i as f64 + 0.5) * h)).collect();
+        let u = q.iter().map(|q| val.to_cons(&flat(), q)).collect();
+        Self { val, scheme, h, periodic, u, q }
+    }
+
+    fn cell(&self, i: isize) -> usize {
+        let n = self.u.len() as isize;
+        (if self.periodic { i.rem_euclid(n) } else { i.clamp(0, n - 1) }) as usize
+    }
+
+    fn rhs(&mut self, u: &[Cons5], dt: f64) -> Vec<Cons5> {
+        let m = flat();
+        let n = u.len();
+        let q: Vec<Prim5> = (0..n).map(|i| self.val.to_prim(&m, &u[i], &self.q[i]).unwrap()).collect();
+        self.q.clone_from(&q);
+        let faces: Vec<Cons5> = (0..=n as isize)
+            .map(|f| {
+                let idx: [usize; 6] = std::array::from_fn(|k| self.cell(f - 3 + k as isize));
+                let s: [Prim5; 6] = std::array::from_fn(|k| q[idx[k]]);
+                self.val.face_flux(&self.scheme, &m, &m, &s, &u[idx[2]], &u[idx[3]], 0, dt / self.h)
+            })
+            .collect();
+        (0..n).map(|i| std::array::from_fn(|v| -(faces[i + 1][v] - faces[i][v]) / self.h)).collect()
+    }
+
+    fn step(&mut self, dt: f64) {
+        let comb = |a: f64, x: &[Cons5], b: f64, y: &[Cons5], c: f64, k: &[Cons5]| -> Vec<Cons5> {
+            x.iter().zip(y).zip(k).map(|((x, y), k)| std::array::from_fn(|v| a * x[v] + b * y[v] + c * k[v])).collect()
+        };
+        let u0 = self.u.clone();
+        let k = self.rhs(&u0, dt);
+        let u1 = comb(1.0, &u0, 0.0, &u0, dt, &k);
+        let k = self.rhs(&u1, dt);
+        let u2 = comb(0.75, &u0, 0.25, &u1, 0.25 * dt, &k);
+        let k = self.rhs(&u2, dt);
+        self.u = comb(1.0 / 3.0, &u0, 2.0 / 3.0, &u2, 2.0 / 3.0 * dt, &k);
+        let m = flat();
+        self.q = (0..self.u.len()).map(|i| self.val.to_prim(&m, &self.u[i], &self.q[i]).unwrap()).collect();
+    }
+
+    /// Evolve to `t_end` with Δt = `cfl`·h (the last step shortened).
+    fn run(&mut self, t_end: f64, cfl: f64) {
+        let mut t = 0.0;
+        while t < t_end - 1e-12 {
+            let dt = (cfl * self.h).min(t_end - t);
+            self.step(dt);
+            t += dt;
+        }
+    }
+}
+
+/// A state of the one-dimensional Riemann problem: density, normal velocity, pressure.
+#[derive(Clone, Copy, Debug)]
+struct St {
+    rho: f64,
+    v: f64,
+    p: f64,
+}
+
+/// The exact solution of the relativistic Riemann problem without tangential velocity for a Γ-law gas, after
+/// Martí & Müller 1994 (J. Fluid Mech. 258, 317) in the form of Pons, Martí & Müller 2000 (J. Fluid Mech. 422, 125,
+/// arXiv:astro-ph/0005038; §3 rarefactions, eq. 3.10 with v_t = 0 integrated along the isentrope; §4 shocks, the
+/// Taub adiabat eq. 4.16, the mass flux eq. 4.17, the shock speed eq. 4.14 and the post-shock velocity eq. 4.12;
+/// §5 the pressure of the intermediate states from v_L*(p) = v_R*(p)).
+struct Exact {
+    g: f64,
+    l: St,
+    r: St,
+    p: f64,
+    v: f64,
+    rho_l: f64,
+    rho_r: f64,
+    /// The shock speeds (NaN for a rarefaction).
+    vs_l: f64,
+    vs_r: f64,
+}
+
+impl Exact {
+    fn enthalpy(g: f64, rho: f64, p: f64) -> f64 {
+        1.0 + g / (g - 1.0) * p / rho
+    }
+
+    fn sound(g: f64, rho: f64, p: f64) -> f64 {
+        (g * p / (rho * Self::enthalpy(g, rho, p))).sqrt()
+    }
+
+    /// ∫ dp/(ρ h c_s) from `pa` to `pb` along the isentrope through `a` (Simpson in ln p).
+    fn rarefaction_integral(g: f64, a: St, pb: f64) -> f64 {
+        let n = 2000;
+        let (s0, s1) = (a.p.ln(), pb.ln());
+        let ds = (s1 - s0) / n as f64;
+        let f = |s: f64| {
+            let p = s.exp();
+            let rho = a.rho * (p / a.p).powf(1.0 / g);
+            p / (rho * Self::enthalpy(g, rho, p) * Self::sound(g, rho, p))
+        };
+        let mut sum = f(s0) + f(s1);
+        for k in 1..n {
+            sum += if k % 2 == 1 { 4.0 } else { 2.0 } * f(s0 + k as f64 * ds);
+        }
+        sum * ds / 3.0
+    }
+
+    /// Velocity and density behind the wave from state `a` (ahead) to pressure `pb`; `sign` −1 for the left wave,
+    /// +1 for the right; and the shock speed (NaN for a rarefaction).
+    fn behind(g: f64, a: St, pb: f64, sign: f64) -> (f64, f64, f64) {
+        if pb <= a.p {
+            let w = a.v.atanh() + sign * Self::rarefaction_integral(g, a, pb);
+            (w.tanh(), a.rho * (pb / a.p).powf(1.0 / g), f64::NAN)
+        } else {
+            let ha = Self::enthalpy(g, a.rho, a.p);
+            let x = (g - 1.0) * (a.p - pb) / (g * pb);
+            let (qa, qb, qc) = (1.0 + x, -x, ha * (a.p - pb) / a.rho - ha * ha);
+            let hb = (-qb + (qb * qb - 4.0 * qa * qc).sqrt()) / (2.0 * qa);
+            let rho_b = g * pb / ((g - 1.0) * (hb - 1.0));
+            let j2 = -(a.p - pb) / (ha / a.rho - hb / rho_b);
+            let j = sign * j2.sqrt();
+            let wa = 1.0 / (1.0 - a.v * a.v).sqrt();
+            let r2w2 = a.rho * a.rho * wa * wa;
+            let vs = (r2w2 * a.v + sign * j.abs() * (j2 + r2w2 * (1.0 - a.v * a.v)).sqrt()) / (r2w2 + j2);
+            let ws = 1.0 / (1.0 - vs * vs).sqrt();
+            let vb = (ha * wa * a.v + ws * (pb - a.p) / j) / (ha * wa + (pb - a.p) * (ws * a.v / j + 1.0 / (a.rho * wa)));
+            (vb, rho_b, vs)
+        }
+    }
+
+    fn new(g: f64, l: St, r: St) -> Self {
+        // v_L*(p) − v_R*(p) falls with p: bisection in ln p
+        let (mut lo, mut hi) = ((l.p.min(r.p) * 1e-6).ln(), (l.p.max(r.p) * 1e6).ln());
+        for _ in 0..200 {
+            let mid = 0.5 * (lo + hi);
+            let p = mid.exp();
+            if Self::behind(g, l, p, -1.0).0 > Self::behind(g, r, p, 1.0).0 {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        let p = (0.5 * (lo + hi)).exp();
+        let (vl, rho_l, vs_l) = Self::behind(g, l, p, -1.0);
+        let (vr, rho_r, vs_r) = Self::behind(g, r, p, 1.0);
+        Self { g, l, r, p, v: 0.5 * (vl + vr), rho_l, rho_r, vs_l, vs_r }
+    }
+
+    /// The characteristic speed (v ± c_s)/(1 ± v c_s) of a state.
+    fn lambda(g: f64, s: St, sign: f64) -> f64 {
+        let c = Self::sound(g, s.rho, s.p);
+        (s.v + sign * c) / (1.0 + sign * s.v * c)
+    }
+
+    /// The density at ξ = x/t.
+    fn rho(&self, xi: f64) -> f64 {
+        let g = self.g;
+        let (a, sign, rho_star, vs) = if xi < self.v { (self.l, -1.0, self.rho_l, self.vs_l) } else { (self.r, 1.0, self.rho_r, self.vs_r) };
+        let star = St { rho: rho_star, v: self.v, p: self.p };
+        // ahead of the wave (−: left of it on the left side)
+        let ahead = |x: f64| sign * x > sign * 0.0;
+        if !vs.is_nan() {
+            return if ahead(xi - vs) { a.rho } else { rho_star };
+        }
+        let (head, tail) = (Self::lambda(g, a, sign), Self::lambda(g, star, sign));
+        if ahead(xi - head) {
+            return a.rho;
+        }
+        if !ahead(xi - tail) {
+            return rho_star;
+        }
+        // in the fan: the pressure whose characteristic speed is ξ (between p* and the pressure ahead)
+        let (mut lo, mut hi) = (self.p.ln(), a.p.ln());
+        for _ in 0..80 {
+            let mid = 0.5 * (lo + hi);
+            let (v, rho, _) = Self::behind(g, a, mid.exp(), sign);
+            let lam = Self::lambda(g, St { rho, v, p: mid.exp() }, sign);
+            // at p* the speed is the tail's, at the pressure ahead the head's
+            if sign * (lam - xi) > 0.0 {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        Self::behind(g, a, (0.5 * (lo + hi)).exp(), sign).1
+    }
+}
+
+/// The test problems: Mignone & Bodo 2005 (MNRAS 364, 126), sec. 4.2–4.5, on x ∈ [0, 1] with the jump at 0.5, to
+/// t = 0.4. Their problems 3 and 4 are the blast waves of Martí & Müller (Living Rev. Relativ. 6, 7, 2003, sec. 6.2,
+/// problems 1 and 2), the right pressure of problem 3 set to 2/3·10⁻⁶ as theirs.
+fn problems() -> Vec<(&'static str, f64, St, St)> {
+    vec![
+        ("MB1: two shocks, Γ = 4/3", 4.0 / 3.0, St { rho: 1.0, v: 0.9, p: 1.0 }, St { rho: 1.0, v: 0.0, p: 10.0 }),
+        ("MB2: two rarefactions, Γ = 5/3", 5.0 / 3.0, St { rho: 1.0, v: -0.6, p: 10.0 }, St { rho: 10.0, v: 0.5, p: 20.0 }),
+        ("MM1: blast wave 1, Γ = 5/3", 5.0 / 3.0, St { rho: 10.0, v: 0.0, p: 40.0 / 3.0 }, St { rho: 1.0, v: 0.0, p: 2.0 / 3.0 * 1e-6 }),
+        ("MM2: blast wave 2, Γ = 5/3", 5.0 / 3.0, St { rho: 1.0, v: 0.0, p: 1000.0 }, St { rho: 1.0, v: 0.0, p: 0.01 }),
+    ]
+}
+
+fn all_schemes() -> Vec<FluidScheme> {
+    let mut out = Vec::new();
+    for rec in [Reconstruction::Mc, Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
+        for riemann in [Riemann::Hlle, Riemann::Hllc] {
+            out.push(FluidScheme { reconstruction: rec, riemann, positivity: false });
+        }
+    }
+    out
+}
+
+fn label(s: &FluidScheme) -> String {
+    format!("{}+{}{}", s.reconstruction.name(), s.riemann.name(), if s.positivity { "+pp" } else { "" })
+}
+
+/// L1 error of the density against the exact solution (Σ |ρ_i − ρ(x_i)| Δx) of a shock tube on `n` cells.
+fn shock_tube_error(scheme: FluidScheme, g: f64, l: St, r: St, n: usize, cfl: f64) -> f64 {
+    let ex = Exact::new(g, l, r);
+    let mut line = Line::new(g, scheme, n, 0.0, 1.0, false, |x| {
+        let s = if x < 0.5 { l } else { r };
+        [s.rho, s.v, 0.0, 0.0, s.p]
+    });
+    let t = 0.4;
+    line.run(t, cfl);
+    let h = line.h;
+    line.q.iter().enumerate().map(|(i, q)| (q[0] - ex.rho(((i as f64 + 0.5) * h - 0.5) / t)).abs() * h).sum()
+}
+
+/// The exact solver: across each shock the Rankine–Hugoniot conditions hold (the flux minus V_s times the
+/// conserved variables is the same on both sides, Pons et al. eqs. 4.1–4.2), the intermediate states share p* and
+/// v*, and the blast waves reach the largest Lorentz factors Mignone & Bodo quote (sec. 4.4–4.5: "γ_max ∼ 1.4"
+/// and "∼ 3.7").
+#[test]
+fn the_exact_riemann_solver_is_consistent() {
+    let val = |g: f64| Valencia { eos: GammaLaw { gamma: g }, rho_atm: 1e-12 };
+    for (name, g, l, r) in problems() {
+        let e = Exact::new(g, l, r);
+        let (vl, _, _) = Exact::behind(g, l, e.p, -1.0);
+        let (vr, _, _) = Exact::behind(g, r, e.p, 1.0);
+        println!("{name}: p* = {:.5}, v* = {:.5} (W* = {:.3}), ρ_L* = {:.5}, ρ_R* = {:.5}; shock speeds {:.4}, {:.4}", e.p, e.v, 1.0 / (1.0 - e.v * e.v).sqrt(), e.rho_l, e.rho_r, e.vs_l, e.vs_r);
+        assert!((vl - vr).abs() < 1e-10, "{name}: {vl} vs {vr}");
+        let m = flat();
+        for (a, rho_b, vs) in [(l, e.rho_l, e.vs_l), (r, e.rho_r, e.vs_r)] {
+            if vs.is_nan() {
+                continue;
+            }
+            let (qa, qb) = ([a.rho, a.v, 0.0, 0.0, a.p], [rho_b, e.v, 0.0, 0.0, e.p]);
+            let (fa, fb) = (val(g).flux(&m, &qa, 0).0, val(g).flux(&m, &qb, 0).0);
+            let (ua, ub) = (val(g).to_cons(&m, &qa), val(g).to_cons(&m, &qb));
+            for v in 0..5 {
+                let (ja, jb) = (fa[v] - vs * ua[v], fb[v] - vs * ub[v]);
+                assert!((ja - jb).abs() < 1e-8 * (1.0 + ja.abs()), "{name}, component {v}: {ja} vs {jb}");
+            }
+        }
+    }
+    let p = problems();
+    let w = |k: usize| {
+        let e = Exact::new(p[k].1, p[k].2, p[k].3);
+        1.0 / (1.0 - e.v * e.v).sqrt()
+    };
+    assert!((w(2) - 1.4).abs() < 0.05 && (w(3) - 3.7).abs() < 0.2, "{} {}", w(2), w(3));
+}
+
+/// Every reconstruction with HLLE and HLLC on the four shock tubes (400 cells, Δt = 0.2 Δx): the L1 error of the
+/// density against the exact solution. Each converges to the solution (error below a few per cent of the density
+/// scale), stays positive, and HLLC resolves the contact of MB2 better than HLLE for every reconstruction; the
+/// fifth-order reconstructions beat MC on the smooth rarefactions of MB2.
+#[test]
+fn shock_tubes_against_the_exact_solution() {
+    let n = 400;
+    let mut table = Vec::new();
+    for (name, g, l, r) in problems() {
+        let mut row = Vec::new();
+        for s in all_schemes() {
+            let e = shock_tube_error(s, g, l, r, n, 0.2);
+            row.push(e);
+        }
+        println!("{name}, {n} cells, L1(ρ): {}", all_schemes().iter().zip(&row).map(|(s, e)| format!("{} {e:.4}", label(s))).collect::<Vec<_>>().join(", "));
+        table.push(row);
+    }
+    // limits: well below the jumps' sizes (ρ ranges 1–10)
+    for (row, (name, ..)) in table.iter().zip(problems()) {
+        for (e, s) in row.iter().zip(all_schemes()) {
+            assert!(e.is_finite() && *e < 0.15, "{name} {}: {e}", label(&s));
+        }
+    }
+    let mb2 = &table[1];
+    for k in 0..4 {
+        assert!(mb2[2 * k + 1] < mb2[2 * k], "MB2: HLLC {} against HLLE {} with {}", mb2[2 * k + 1], mb2[2 * k], label(&all_schemes()[2 * k]));
+    }
+    for k in [1, 3] {
+        assert!(mb2[2 * k] < mb2[0], "MB2: {} {} against MC {}", label(&all_schemes()[2 * k]), mb2[2 * k], mb2[0]);
+    }
+}
+
+/// The blast waves with the positivity limiter on: the same errors to within a few per cent (the limiter acts only
+/// where a half-update of D would fall below 10⁻¹³ of its cell), every density positive.
+#[test]
+fn blast_waves_with_the_positivity_limiter() {
+    let p = problems();
+    for k in [2, 3] {
+        let (name, g, l, r) = p[k];
+        for rec in [Reconstruction::Mc, Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
+            let off = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: false };
+            let on = FluidScheme { positivity: true, ..off };
+            let (e0, e1) = (shock_tube_error(off, g, l, r, 400, 0.2), shock_tube_error(on, g, l, r, 400, 0.2));
+            println!("{name}, {}: L1(ρ) {e0:.4} without the limiter, {e1:.4} with", label(&on));
+            assert!(e1 < 1.1 * e0 + 1e-3, "{e0} → {e1}");
+        }
+    }
+}
+
+/// The order of convergence on a smooth problem: a density wave ρ = 1 + 0.2 sin 2πx advected with v = 0.5 at
+/// uniform pressure (Γ = 5/3, periodic, one period, t = 2), Δt ∝ Δx^{5/3} so that the time error of RK3 falls as
+/// Δx⁵. The L1 error of the density at N = 32 … 256 cells and the orders between them: 5 for WENO-Z and MP5, 2 for
+/// MC and PPM (both clip smooth extrema to first order, as Del Zanna et al. 2007 note for PPM), PPM with half MC's
+/// error.
+#[test]
+fn convergence_on_a_smooth_wave() {
+    let (g, t_end) = (5.0 / 3.0, 2.0);
+    let wave = |x: f64| [1.0 + 0.2 * (2.0 * std::f64::consts::PI * x).sin(), 0.5, 0.0, 0.0, 1.0];
+    for rec in [Reconstruction::Mc, Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
+        let s = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: false };
+        let mut errs = Vec::new();
+        for n in [32usize, 64, 128, 256] {
+            let mut line = Line::new(g, s, n, 0.0, 1.0, true, wave);
+            let h = line.h;
+            let cfl = 0.4 * (h / (1.0 / 32.0)).powf(2.0 / 3.0);
+            line.run(t_end, cfl);
+            let e: f64 = line.q.iter().enumerate().map(|(i, q)| (q[0] - wave((i as f64 + 0.5) * h)[0]).abs() * h).sum();
+            errs.push(e);
+        }
+        let orders: Vec<f64> = errs.windows(2).map(|w| (w[0] / w[1]).log2()).collect();
+        println!("smooth wave, {}: L1(ρ) {} at N = 32, 64, 128, 256; orders {}", rec.name(), errs.iter().map(|e| format!("{e:.3e}")).collect::<Vec<_>>().join(", "), orders.iter().map(|o| format!("{o:.2}")).collect::<Vec<_>>().join(", "));
+        let last = orders[orders.len() - 1];
+        match rec {
+            Reconstruction::WenoZ | Reconstruction::Mp5 => assert!(last > 4.5, "{}: order {last}", rec.name()),
+            Reconstruction::Ppm => assert!(last > 1.8, "ppm: order {last}"),
+            Reconstruction::Mc => assert!(last > 1.5, "mc: order {last}"),
+        }
+    }
+}
+
+/// WENO-Z and MP5 are exact for polynomials up to degree 4 on smooth data (the fifth-order interface value of the
+/// cell averages); every reconstruction is exact for a constant and keeps a jump monotone.
+#[test]
+fn reconstructions_on_polynomials_and_jumps() {
+    // cell averages of x⁴ on cells [i − ½, i + ½], i = −2..2: (i + ½)⁵/5 − (i − ½)⁵/5; the face value at x = ½ is 1/16
+    let avg = |i: f64| ((i + 0.5).powi(5) - (i - 0.5).powi(5)) / 5.0;
+    let f = [avg(-2.0), avg(-1.0), avg(0.0), avg(1.0), avg(2.0)];
+    let lin = |i: f64| 1.0 + 0.5 * i;
+    let fl = [lin(-2.0), lin(-1.0), lin(0.0), lin(1.0), lin(2.0)];
+    assert!((weno_z(fl) - 1.25).abs() < 1e-14, "{}", weno_z(fl));
+    assert!((mp5(fl) - 1.25).abs() < 1e-14, "{}", mp5(fl));
+    // the unlimited fifth-order value of x⁴ (WENO-Z weights near the ideal ones on this smooth, monotone-free data)
+    let v = (2.0 * f[0] - 13.0 * f[1] + 47.0 * f[2] + 27.0 * f[3] - 3.0 * f[4]) / 60.0;
+    assert!((v - 1.0 / 16.0).abs() < 1e-14, "{v}");
+    for c in [weno_z([3.0; 5]), mp5([3.0; 5]), ppm([3.0; 5], 1.0).0, ppm([3.0; 5], 1.0).1] {
+        assert!((c - 3.0).abs() < 1e-15, "{c}");
+    }
+    // a jump: the face values stay within the neighbouring values
+    let jump = [1.0, 1.0, 1.0, 10.0, 10.0];
+    for (name, v) in [("wenoz", weno_z(jump)), ("mp5", mp5(jump)), ("ppm", ppm(jump, 1.0).1)] {
+        assert!((1.0..=10.0).contains(&v), "{name}: {v}");
+    }
+    let jump = [1.0, 1.0, 10.0, 10.0, 10.0];
+    for (name, v) in [("wenoz", weno_z(jump)), ("mp5", mp5(jump)), ("ppm", ppm(jump, 1.0).0)] {
+        assert!((1.0..=10.0).contains(&v), "{name}: {v}");
+    }
+}
+
+/// HLLC and HLLE agree for supersonic flow (one-sided fluxes), HLLC keeps a stationary contact exactly (zero mass
+/// flux, the pressure flux p), and on a curved face metric with lapse and shift HLLC's flux of a uniform state equals
+/// the Valencia flux.
+#[test]
+fn hllc_contacts_and_curved_faces() {
+    let val = Valencia { eos: GammaLaw { gamma: 5.0 / 3.0 }, rho_atm: 1e-12 };
+    let m = flat();
+    // stationary contact
+    let (l, r) = ([1.0, 0.0, 0.0, 0.0, 1.0], [10.0, 0.0, 0.0, 0.0, 1.0]);
+    let fc = val.hllc(&m, &l, &r, 0);
+    let fe = val.hlle(&m, &l, &r, 0);
+    println!("stationary contact: HLLC flux {fc:?}, HLLE {fe:?}");
+    assert!(fc[0].abs() < 1e-15 && (fc[1] - 1.0).abs() < 1e-14 && fc[4].abs() < 1e-15);
+    assert!(fe[0].abs() > 0.1, "HLLE smears the contact: {fe:?}");
+    // supersonic: both upwind
+    let (l, r) = ([1.0, 0.9, 0.0, 0.0, 0.01], [2.0, 0.8, 0.1, 0.0, 0.02]);
+    assert_eq!(val.hllc(&m, &l, &r, 0), val.flux(&m, &l, 0).0);
+    // a curved face: uniform state, any axis, the Valencia flux (to round-off)
+    let g = [1.2, 0.1, -0.05, 1.1, 0.02, 0.9];
+    let gi = crate::z4c::inverse(&g);
+    let mc = Metric { g, gi, sqrtg: crate::z4c::det(&g).sqrt(), k: [0.0; 6], alpha: 0.8, beta: [0.1, -0.2, 0.05], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
+    let s = [1.0, 0.2, -0.1, 0.3, 0.5];
+    for a in 0..3 {
+        let f = val.hllc(&mc, &s, &s, a);
+        let want = val.flux(&mc, &s, a).0;
+        for v in 0..5 {
+            assert!((f[v] - want[v]).abs() < 1e-13 * (1.0 + want[v].abs()), "axis {a}, {v}: {f:?} vs {want:?}");
+        }
+    }
+}
+
+/// The positivity limiter: a dense cell next to a near-empty one with a fast outflow, where the high-order flux would
+/// empty the near-empty cell's neighbour; with the limiter both half-updates stay at or above 10⁻¹³ of their cell,
+/// and where they already do the flux is unchanged.
+#[test]
+fn the_positivity_limiter_keeps_half_updates_positive() {
+    let val = Valencia { eos: GammaLaw { gamma: 2.0 }, rho_atm: 1e-12 };
+    let m = flat();
+    let (qb, qc) = ([1e-10, 0.0, 0.0, 0.0, 1e-16], [1e-3, -0.5, 0.0, 0.0, 1e-4]);
+    let (ub, uc) = (val.to_cons(&m, &qb), val.to_cons(&m, &qc));
+    // a high-order flux that takes mass out of cell b (to the right) faster than it holds
+    let f = [1e-6, 0.0, 0.0, 0.0, 1e-6];
+    let lambda = 0.25;
+    let g = val.limit_positivity(&m, &qb, &qc, &ub, &uc, 0, lambda, f);
+    let (hb, hc) = (ub[0] - 2.0 * lambda * g[0], uc[0] + 2.0 * lambda * g[0]);
+    println!("limited flux {:.3e} (was {:.3e}): half-updates {hb:.3e}, {hc:.3e}", g[0], f[0]);
+    // at or above 10⁻¹³ D_b, to the round-off of the fluxes that cancel there (|2λF| ~ 10⁻⁷ D_c here)
+    let roundoff = 1e-15 * 2.0 * lambda * (f[0].abs() + uc[0]);
+    assert!(hb >= 1e-13 * ub[0] - roundoff && hc > 0.0, "{hb} {roundoff}");
+    // a harmless flux is not touched
+    let f = [1e-12, 0.0, 0.0, 0.0, 1e-12];
+    assert_eq!(val.limit_positivity(&m, &qb, &qc, &ub, &uc, 0, lambda, f), f);
+}
+
+/// Where the limiter acts: a slab moving at 0.9 into a near-empty atmosphere (ρ 10⁻¹⁰ against 1) with a large
+/// step, Δt = 0.6 Δx, so that a half-update of the slab's leading cell by its high-order flux would be negative
+/// (2 · 0.6 · 0.9 > 1). With the limiter (WENO-Z, HLLC) D stays positive after every step, and the run differs from
+/// the one without: the limiter acted.
+#[test]
+fn the_positivity_limiter_acts_at_a_vacuum_edge() {
+    let g = 5.0 / 3.0;
+    let slab = |x: f64| if x < 0.5 { [1.0, 0.9, 0.0, 0.0, 1.0] } else { [1e-10, 0.0, 0.0, 0.0, 1e-16] };
+    let run = |pp: bool| {
+        let s = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: pp };
+        let mut line = Line::new(g, s, 200, 0.0, 1.0, false, slab);
+        let mut dmin = f64::INFINITY;
+        for _ in 0..10 {
+            line.step(0.6 * line.h);
+            dmin = dmin.min(line.u.iter().map(|u| u[0]).fold(f64::INFINITY, f64::min));
+        }
+        (line.u, dmin)
+    };
+    let (with, dmin) = run(true);
+    println!("vacuum edge with the limiter: smallest D after a step {dmin:.3e}");
+    assert!(dmin > 0.0);
+    let without = std::panic::catch_unwind(|| run(false));
+    match &without {
+        Ok((u, d)) => println!("without the limiter: smallest D {d:.3e}, {} of {} cells differ", u.iter().zip(&with).filter(|(a, b)| a != b).count(), u.len()),
+        Err(_) => println!("without the limiter the run fails"),
+    }
+    assert!(without.map_or(true, |(u, _)| u != with), "the limiter never acted");
+}

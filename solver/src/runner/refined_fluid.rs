@@ -123,7 +123,7 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
             d.check_covers(crate::lorene::cell_centres(node.grid.n() - 1, node.grid.h(), node.origin))
                 .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's nr-run lorene-points)"))?;
         }
-        return FluidTree::new(r, eos, rho_atm, |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling);
+        return FluidTree::with_scheme(r, eos, rho_atm, |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme);
     }
     r.fill_from_adm(|x| superposed(&stars, x).0);
     let radius = stars[0].tov.radius_isotropic;
@@ -143,7 +143,7 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
         }
         q
     };
-    FluidTree::new(r, eos, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
+    FluidTree::with_scheme(r, eos, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme)
 }
 
 /// The run's own state besides the tree: the stars' positions, the observers' next times, the horizons' radii,

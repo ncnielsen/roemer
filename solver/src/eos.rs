@@ -482,6 +482,11 @@ impl Eos {
     /// iterate, as before 0.9).
     pub fn to_prim(&self, u: &crate::fluid::Cons, p_guess: f64) -> Result<crate::fluid::Prim, String> {
         let mut p = p_guess.max(1e-15);
+        // the last Newton correction relative to p (roadmap 5d): near W ~ 4 the round-off of f can keep it above the
+        // tolerance for ever (Martí & Müller's blast wave 2); after the iterations a correction of at most 1e-10 p is
+        // accepted. For both equations of state: a recovery that converged before stops at the same iteration with
+        // the same result (bit for bit), only one that failed after 100 iterations can now succeed.
+        let mut last = f64::INFINITY;
         for _ in 0..100 {
             let e = u.tau + u.d + p;
             let v = u.s / e;
@@ -501,6 +506,12 @@ impl Eos {
                 let v = u.s / e;
                 return Ok(crate::fluid::Prim { rho: u.d * (1.0 - v * v).sqrt(), v, p });
             }
+            last = dp.abs() / p;
+        }
+        if last <= 1e-10 {
+            let e = u.tau + u.d + p;
+            let v = u.s / e;
+            return Ok(crate::fluid::Prim { rho: u.d * (1.0 - v * v).sqrt(), v, p });
         }
         Err(format!("con2prim did not converge: {u:?}"))
     }

@@ -444,6 +444,21 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       release 0.3. Tests: shock tubes, TOV in Cowling, TOV with full GR.*
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
 - [ ] 5d. Higher-order fluid numerics: PPM and WENO reconstruction, the HLLC Riemann solver, positivity preservation.
+      *14 Dec 2026 (helper, branch on ca8a403 = 0.8 + 5f + its GPU port): run-file options under `[evolution]`,
+      the old MC–HLLE scheme the default (existing runs and checkpoints unchanged bit for bit: TOV coupled and Cowling,
+      refined TOV following, two stars with chains, against a base build). `fluid_reconstruction` = mc | wenoz (WENO-Z,
+      Borges et al. 2008, p = 1, ε = 1e-40, as Mignone et al. 2010) | ppm (CW84 per Mignone, Plewa & Bodo 2005 app. B,
+      per-cell 1D flattening, no steepening) | mp5 (Suresh & Huynh 1997, α = 4); `fluid_riemann` = hlle | hllc (Mignone &
+      Bodo 2005 in the face's Eulerian frame, Kiuchi et al. 2022); `fluid_positivity` (Hu, Adams & Shu 2013 as in
+      WhiskyTHC, Radice et al. 2014, 1D form, θ to keep half-updates ≥ 1e-13 D). One shared face function
+      (`fluid_scheme`) for vertex and cell fluids; refined boxes keep 4 ghost layers for the 6-cell stencil (refluxing
+      exact, 5e-15). GPU: same operations in `fluid.cu`/`fluid_cells.cu`, GF11/GF12 bit for bit in emulation. Results:
+      smooth wave order 5.00 (WENO-Z, MP5), 2.0 (MC), 2.3 (PPM); shock tubes MB1–2, MM1–2 against an exact solver
+      (Pons et al. 2000): HLLC beats HLLE on contacts, WENO-Z/MP5 beat MC except at colliding shocks; TOV Cowling to
+      t = 5, h = 0.5: ρ_c drift MC 1.5e-3, WENO-Z 3.1e-4, MP5 3.2e-4, PPM 4.7e-3; two levels 8.1e-4 → 2.7e-4.
+      Also fixed: con2prim accepts a 1e-10 correction after 100 iterations (MM2 at W ≈ 4 never met 1e-14).
+      Open: characteristic-variable reconstruction (WhiskyTHC), PPM's multidimensional flattening and contact
+      steepening, higher-order prolongation for the ghost cells, GF11/GF12 on the RTX 4090.*
 - [ ] 5e. Equations of state: piecewise polytropes and tabulated nuclear equations of state (temperature, electron
       fraction), with the primitive recovery they need.
       *14 Dec 2026 (helper, branch on feat/refined-fluid-5f b7621bc): piecewise polytropes with a thermal part, for
@@ -834,6 +849,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 23:05: 5d (helper, branch on ca8a403): higher-order fluid numerics as run-file options (WENO-Z, PPM, MP5; HLLC; positivity limiter), one level and refined (4 ghost layers, refluxing exact), processor and GPU (GF11, GF12 bit for bit in emulation); WENO-Z/MP5 fifth order on a smooth wave, TOV ρ_c drift 5× below MC; default runs unchanged bit for bit. GF11/GF12 to run on the RTX 4090.
 - 14 Dec 2026, 22:17: 5f on the GPU (helper, branch on b7621bc): refined fluid runs (`device = "gpu"`) evolve on the card, every step on the device, centres of rest mass and box moves through the processor; checked without a card by the new `emulate` feature (kernels as C++, -ffp-contract=off): GF6–GF10 and GR11 equal the processor bit for bit, FMA and reversed-sum controls fail. CPU suite 463 passed. GF6–GF10 (GF10 ignored: --include-ignored) and GR11 to run on the RTX 4090.
 - 14 Dec 2026, 21:14: 5e on the processor and the GPU source (helper, branch on b7621bc): piecewise polytropes (Read et al. 2009 fits, SLy crust) with a thermal part Γ_th; SLy M_max and R_1.4 within 0.05 % of Read et al.'s fit; arithmetic-only pow so the GPU gives the same bits (checked as C++ against the Rust); runs without `eos` unchanged bit for bit. GF7 to run on the RTX 4090.
 - 14 Dec 2026, 21:09: 5l on the processor (helper, branch on b7621bc): tracer particles (`kind = "tracers"`), Heun on the evolution's states with trilinear interpolation on the finest box; histories of position, ρ, ε, v, −u_t, −h u_t, unbound (Bernoulli default, geodesic optional; Foucart et al. 2021) and status. Uniform flow exact, rotation second order, static star within its own surface velocities, boosted star followed to 0.7%, stop/resume bit for bit. GPU equality by construction (state copied back at tracer steps); GF3 extended, to run on the 4090.

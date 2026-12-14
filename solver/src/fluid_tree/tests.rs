@@ -149,7 +149,7 @@ fn a_shock_tube_crosses_a_refined_box() {
     // along the row of cells just above the axis
     let row = |f: &CellFluid| -> Vec<(f64, f64)> {
         let j = f.nc / 2;
-        (GHOST..f.nc - GHOST).map(|i| { let q = f.idx(i, j, j); (f.centre_of(q)[0], f.q[q][0]) }).collect()
+        (f.ghost()..f.nc - f.ghost()).map(|i| { let q = f.idx(i, j, j); (f.centre_of(q)[0], f.q[q][0]) }).collect()
     };
     let fine_row = row(&r.fluids[1][0]);
     let err = |pts: &[(f64, f64)], from: f64, to: f64| {
@@ -182,8 +182,12 @@ fn a_shock_tube_crosses_a_refined_box() {
 /// |ρ_c(t)/ρ_c(0) − 1| (ρ_c in the cell above the centre, sampled every coarse step) and the rest mass at the start
 /// and the end.
 fn tov_drift(boxes: &[Vec<(usize, f64, [f64; 3])>], t_end: f64) -> (f64, f64, f64) {
+    tov_drift_with(boxes, t_end, crate::fluid_scheme::FluidScheme::default())
+}
+
+fn tov_drift_with(boxes: &[Vec<(usize, f64, [f64; 3])>], t_end: f64, scheme: crate::fluid_scheme::FluidScheme) -> (f64, f64, f64) {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
-    let mut f = FluidTree::new(tree(boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+    let mut f = FluidTree::with_scheme(tree(boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true, scheme).unwrap();
     let (rho0, m0) = (f.density_at([0.0; 3]), f.rest_mass());
     let dt = 0.25 * boxes[0][0].1;
     let mut dev = 0.0f64;
@@ -291,4 +295,78 @@ fn a_boosted_star_is_followed_by_its_box() {
         assert!((m1 / m0 - 1.0).abs() < 1e-3, "rest mass {m0} → {m1}");
         assert!(rho_dev < 0.05, "{rho_dev}");
     }
+}
+
+/// The higher-order schemes (roadmap 5d) on refined boxes: the TOV star (Cowling) on two levels (h = 0.5, 0.25 at the
+/// centre) to t = 5 for MC–HLLE (the default) and WENO-Z, PPM, MP5 with HLLC and the positivity limiter (4 ghost
+/// layers): the central density drift and the rest mass (conserved by the refluxing to 10⁻³ as the atmosphere
+/// allows). About four minutes with 4 threads.
+#[test]
+#[ignore = "about four minutes; run with --ignored"]
+fn a_tov_star_on_refined_levels_with_the_higher_order_schemes() {
+    use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    let o = [0.0; 3];
+    let boxes = vec![vec![(41, 0.5, o)], vec![(41, 0.25, o)]];
+    let mut devs = Vec::new();
+    for (rec, riemann, pp) in [(Reconstruction::Mc, Riemann::Hlle, false), (Reconstruction::WenoZ, Riemann::Hllc, true), (Reconstruction::Ppm, Riemann::Hllc, true), (Reconstruction::Mp5, Riemann::Hllc, true)] {
+        let (d, m0, m1) = tov_drift_with(&boxes, 5.0, FluidScheme { reconstruction: rec, riemann, positivity: pp });
+        println!("TOV Cowling, two levels h = 0.5, 0.25, to t = 5, {}+{}{}: max |ρ_c/ρ_c(0) − 1| = {d:.3e}, rest mass {m0:.6} → {m1:.6} ({:.1e})", rec.name(), riemann.name(), if pp { "+pp" } else { "" }, m1 / m0 - 1.0);
+        assert!(d < 0.05 && (m1 / m0 - 1.0).abs() < 1e-3);
+        devs.push(d);
+    }
+    assert!(devs[1] < devs[0] && devs[3] < devs[0], "{devs:?}");
+}
+
+/// Refluxing stays exact with the 4 ghost layers of the higher-order schemes: on flat space a blob crossing a fine
+/// box's interface conserves D, S_i and τ on the composite grid to round-off, for each reconstruction with HLLC and
+/// the positivity limiter.
+#[test]
+fn refluxing_is_exact_with_the_higher_order_schemes() {
+    use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    let boxes = vec![vec![(25, 0.1, [0.0; 3])], vec![(25, 0.05, [0.2, 0.0, 0.0])]];
+    for rec in [Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
+        let scheme = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: true };
+        let mut f = FluidTree::with_scheme(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true, scheme).unwrap();
+        assert_eq!(f.fluids[1][0].ghost(), 4);
+        let a = totals(&f);
+        for _ in 0..12 {
+            f.step(0.025).unwrap();
+        }
+        let d = drift(&a, &totals(&f));
+        println!("refluxing with {}+hllc+pp, 4 ghost layers: relative change of D, S_i, τ: {}", rec.name(), sci(&d));
+        assert!(d.iter().all(|x| *x < 1e-13), "{d:?}");
+    }
+}
+
+/// A boosted TOV star (v = 0.2 along x, coupled to Z4c, frozen gauge as in test 4) with WENO-Z, HLLC and the
+/// positivity limiter, its finer box following it: it moves at v, the rest mass is conserved and the star stays
+/// intact, as with the default scheme. About three minutes with 4 threads.
+#[test]
+#[ignore = "about three minutes; run with --ignored"]
+fn a_boosted_star_with_the_higher_order_schemes() {
+    use super::stars::MovingStar;
+    use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    let v = 0.2;
+    let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.0; 3], velocity: [v, 0.0, 0.0] };
+    let boxes = vec![vec![(49, 0.5, [0.0; 3])], vec![(41, 0.25, [0.0; 3])]];
+    let t_end = 5.0;
+    let params = Z4cParams { evolve_lapse: false, evolve_shift: false, ..Default::default() };
+    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+    let mut f = FluidTree::with_scheme(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| star.at(x).1, params, 0.1, false, scheme).unwrap();
+    let (m0, rho0) = (f.rest_mass(), f.max_density());
+    let dt = 0.125;
+    let mut centre = [0.0; 3];
+    let (mut moves, mut rho_dev) = (0, 0.0f64);
+    for _ in 1..=(t_end / dt) as usize {
+        f.step(dt).unwrap();
+        centre = f.centre_of_mass(centre, 8.0, 1.28e-6).unwrap();
+        let before = f.tree.levels[1][0].origin;
+        f.follow_to(1, FollowTarget::Point(centre)).unwrap();
+        moves += (f.tree.levels[1][0].origin != before) as usize;
+        rho_dev = rho_dev.max((f.max_density() / rho0 - 1.0).abs());
+    }
+    let m1 = f.rest_mass();
+    println!("boosted star, wenoz+hllc+pp, frozen gauge, to t = {t_end}: centre x = {:.4} (v t = {:.4}), {moves} box moves; rest mass {m0:.6} → {m1:.6} ({:.1e}); max |ρ_max/ρ_max(0) − 1| = {rho_dev:.3e}", centre[0], v * t_end, m1 / m0 - 1.0);
+    assert!((centre[0] / (v * t_end) - 1.0).abs() < 0.1, "centre {centre:?}");
+    assert!(moves >= 1 && (m1 / m0 - 1.0).abs() < 1e-3 && rho_dev < 0.05);
 }
