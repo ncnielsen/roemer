@@ -17,7 +17,8 @@ All notable changes are recorded here. The format follows
   right-hand side is `z4c::z4c_rhs_driver_b`. On the GPU (in-core RK4 and LSRK, out-of-core, refinement trees),
   checked by GP18 and GR9. Vacuum runs only (refused with fluids and matter). For puncture data the "000" B form
   equals the integrated driver to rounding (¾Bⁱ − ¾Γ̃ⁱ + ηβⁱ is advected, and starts at zero), which the tests
-  show; the full-K lapse does change the evolution. Run file `benchmarks/runs/black_holes/binary_r1_bform.toml`.
+  show; the full-K lapse does change the evolution, and for a single puncture on five levels its constraints grow
+  from about 40 M (not with K̂). Run file `benchmarks/runs/black_holes/binary_r1_bform.toml`.
   Existing runs are unchanged bit for bit, and their checkpoints stay valid (the `Debug` form of `Z4cParams`
   prints the new fields only when they are on).
 - Spectral-accuracy Bowen–York puncture data (`two_punctures::TwoPunctures`, roadmap 2l): the puncture

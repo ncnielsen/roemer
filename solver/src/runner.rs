@@ -1449,12 +1449,14 @@ r_out = 6.0
         std::fs::remove_dir_all(&base).ok();
     }
 
-    /// A single black hole (m = 1) in the gauge of Brügmann et al. 2008 (Gamma driver in B form, full-K lapse)
-    /// to t = 60 M on five levels: it settles to the trumpet with M_irr ≈ 1 and the constraints in a shell
-    /// outside the horizon stay bounded, as with the integrated driver (whose numbers are printed beside).
+    /// A single black hole (m = 1) with the Gamma driver in B form to t = 60 M on five levels: it settles to the
+    /// trumpet with M_irr ≈ 1 and the constraints in a shell outside the horizon stay bounded. With the full-K
+    /// lapse as well (`lapse_k = "full"`) the same run's constraints grow from t ≈ 40 (H_rms 1.5e-3 at t = 20,
+    /// 1.4e-2 at t = 60, doubling about every 5 M; with K̂ 7.7e-4 at t = 60): a property of the full-K lapse with
+    /// Z4c found on 14 Dec 2026 (roadmap 2g-b), not of the B form, which for these data is the integrated driver.
     #[test]
-    #[ignore = "about 4 minutes with 6 threads; run with --ignored"]
-    fn a_single_puncture_in_the_b_form_gauge() {
+    #[ignore = "about 15 minutes with 6 threads; run with --ignored"]
+    fn a_single_puncture_with_the_b_form_driver() {
         let text = r#"
 format = 2
 [grid]
@@ -1469,7 +1471,6 @@ position = [0.05, 0.05, 0.05]
 [gauge]
 initial_lapse = "pre-collapsed"
 shift = "gamma-driver-b"
-lapse_k = "full"
 [evolution]
 t_end = 60.0
 [[observe]]
@@ -1482,32 +1483,25 @@ r_out = 4.0
 kind = "horizon"
 every = 10.0
 puncture = 1
-level = 4
+level = 3
 r0 = 0.9
 "#;
-        let base = std::env::temp_dir().join(format!("nr_bform_bh_{}", std::process::id()));
-        let mut results = Vec::new();
-        for (name, t) in [("B form, full K", text.to_string()), ("integrated, K̂", text.replace("shift = \"gamma-driver-b\"\nlapse_k = \"full\"\n", ""))] {
-            let rf = crate::runfile::parse(&t).unwrap();
-            let dir = base.join(name.replace([' ', ',', '̂'], "_"));
-            run(&rf, "bh", &dir, &[], |_| {}).unwrap();
-            let o = RunOutput::read(&dir.join("bh.h5")).unwrap();
-            let c = o.series("constraints").unwrap().rows.clone();
-            let h = o.series("horizon").unwrap().rows.clone();
-            for r in &h {
-                println!("{name}: t = {:5.1}  M_irr = {:.5}  mean radius {:.4}", r[0], r[1], r[2]);
-            }
-            for r in &c {
-                println!("{name}: t = {:5.1}  H_rms = {:.3e}  M_rms = {:.3e}", r[0], r[1], r[2]);
-            }
-            results.push((c, h));
+        let dir = std::env::temp_dir().join(format!("nr_bform_bh_{}", std::process::id()));
+        run(&crate::runfile::parse(text).unwrap(), "bh", &dir, &[], |_| {}).unwrap();
+        let o = RunOutput::read(&dir.join("bh.h5")).unwrap();
+        let c = o.series("constraints").unwrap().rows.clone();
+        let h = o.series("horizon").unwrap().rows.clone();
+        for r in &h {
+            println!("t = {:5.1}  M_irr = {:.5}  mean radius {:.4}", r[0], r[1], r[2]);
         }
-        let (c, h) = &results[0];
+        for r in &c {
+            println!("t = {:5.1}  H_rms = {:.3e}  M_rms = {:.3e}", r[0], r[1], r[2]);
+        }
         let m_end = h.last().unwrap()[1];
-        assert!((m_end - 1.0).abs() < 0.02, "M_irr at the end {m_end}");
+        assert!((m_end - 1.0).abs() < 0.01, "M_irr at the end {m_end}");
         let h_at = |t: f64| c.iter().find(|r| (r[0] - t).abs() < 1e-9).unwrap()[1];
-        assert!(h_at(60.0) < 2.0 * h_at(20.0), "the constraints grow: {} → {}", h_at(20.0), h_at(60.0));
-        std::fs::remove_dir_all(&base).ok();
+        assert!(h_at(60.0) < 1.5 * h_at(20.0), "the constraints grow: {} → {}", h_at(20.0), h_at(60.0));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
