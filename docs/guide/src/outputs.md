@@ -62,10 +62,11 @@ These two files let you tell, long afterwards, exactly what produced a result.
 Every file is written atomically: it is complete or absent, never half-written, so a run that's interrupted
 never leaves you a truncated file.
 
-## 3D output for ParaView and VisIt (format 2: the `fields` observer)
+## 3D output and films: the `fields` observer
 
-A `fields` observer in a [format-2 run file](run-files.md#format-2) writes the fields on the whole grid, every
-refinement box, at regular times:
+Numbers tell you what happened; pictures let you see it. A `fields` observer in a
+[format-2 run file](run-files.md#format-2) writes chosen fields on the grid, every refinement box, at regular
+times, in a form ParaView and VisIt open directly (XDMF + HDF5). Here is one with every key:
 
 ```toml
 [[observe]]
@@ -75,51 +76,81 @@ fields = ["alpha", "chi", "K", "H"]   # the default (a star run adds "rho")
 levels = "all"                         # or a list, e.g. [1, 4] (1 = the coarsest)
 stride = 1                             # every stride-th point along each axis (2: one eighth of the data)
 precision = "double"                   # or "single": half the disk space
+plane = "xy"                           # optional: only the plane z = [grid] centre ("xz", "yz" likewise)
+plane_at = 0.0                         # optional, with plane: where the plane lies on its axis
 ```
 
-**Fields.** `alpha` (lapse), `chi` (conformal factor χ), `psi` (ψ = χ^(−1/4), for punctures ≈ 1 + m/2r), `K`
-(trace of the extrinsic curvature, K̂ + 2Θ), `Khat`, `Theta`, `beta` (shift, a vector), `Gamma` (Γ̃^i, a vector),
-`gt_xx` … `gt_zz` (conformal metric), `At_xx` … `At_zz` (trace-free conformal curvature), `H` (Hamiltonian
-constraint), `M` (|M| = (γ^ij M_i M_j)^½, the momentum constraint), `abs_psi4` (|Ψ₄|, with the tetrad of the
-`psi4` observer centred on `[grid] centre`; meaningful in the wave zone), and in star runs `rho`, `press`
-(pressure) and `vel` (v^i, a vector). `H` and `M` are NaN within four points of a box's faces and `abs_psi4`
-within five, where their stencils would leave the box. The derived fields cost one constraint evaluation
-(H, M) or one Weyl evaluation (|Ψ₄|) per box and output, on the processor; on the GPU the state is copied back
-for every observer step anyway.
+**Fields.** You can choose from:
+
+- `alpha` (the lapse), `chi` (the conformal factor χ), `psi` (ψ = χ^(−1/4), for punctures about 1 + m/2r);
+- `K` (the trace of the extrinsic curvature, K̂ + 2Θ), `Khat`, `Theta`, `beta` (the shift, a vector), `Gamma`
+  (Γ̃^i, a vector), `gt_xx` … `gt_zz` (the conformal metric), `At_xx` … `At_zz` (the trace-free conformal
+  curvature);
+- `H` (the Hamiltonian constraint) and `M` (|M| = (γ^ij M_i M_j)^½, the momentum constraint);
+- `psi4_re`, `psi4_im` and `abs_psi4`: the Weyl scalar Ψ₄, computed at each point exactly as the `waves`
+  observer computes it (the same Weyl parts and the same tetrad, centred on `[grid] centre`), so at a grid
+  point the field equals, to the last bit, what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
+  just a curvature component;
+- in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector).
+
+`H` and `M` are NaN within four points of a box's faces, and the Ψ₄ fields within five, where their stencils
+would leave the box. The derived fields are computed on the processor when they are written; on the GPU the
+state is copied back for every observer step anyway, so they work the same there.
+
+**A plane instead of the volume.** With `plane`, only one layer of points is written from each box the plane
+cuts: the layer nearest the plane, whose true coordinate is recorded. That makes the files small enough to
+write often, which is what a film needs: for the R1 binary, the orbital plane of every box of all seven
+levels is about 0.6 MB per output in single precision, against gigabytes for the volume.
+
+**Levels.** Every box of every chosen level is written as a block of its own, and nothing is resampled, so
+what you see is exactly what the simulation held. The levels overlap: the coarse ones reach far out, where the
+waves travel, and the fine ones hold the black holes. To make one picture, paint the levels from coarsest to
+finest, so each point shows the finest level that has it; `benchmarks/tools/render_fields.py` does exactly
+that (and in ParaView you can show one level at a time, or put the finer blocks on top).
 
 **Files.** For a run `<name>` and the observer's series `fields` (or `fields_<k>` when a file has several):
 
 ```text
 <name>_fields.xmf            the XDMF file: every output so far, a temporal collection
 <name>_fields/000000.h5      one HDF5 file per output time (000001.h5, …)
-    /level<L>_box<B>/<field>   [nz][ny][nx] (vectors [nz][ny][nx][3]), float64 or float32
+    /level<L>_box<B>/<field>   [nz][ny][nx] (vectors [nz][ny][nx][3]), float64 or float32; on a plane one of
+                               the three sizes is 1
 ```
 
-Each refinement box is a block of its own: a uniform grid (XDMF `3DCoRectMesh`, geometry `ORIGIN_DXDYDZ` in the
-global coordinates), so nested levels and boxes that move or merge (`follow`, `chains_from`) are shown exactly
-as they were; each output time is a spatial collection of its blocks. Coarser levels overlap finer ones; to see
-only the finest data, show the blocks of one level, or use a threshold on the block name. The run's main file
-`<name>.h5` records the outputs too: series `fields` (t, blocks) and `fields_blocks` (output, level, box, origin
-x0/y0/z0, spacing dx, points nx/ny/nz).
+Each block is a uniform grid (XDMF `3DCoRectMesh`, geometry `ORIGIN_DXDYDZ` in the global coordinates), so
+nested levels and boxes that move or merge (`follow`, `chains_from`) appear exactly as they were. The run's main
+file `<name>.h5` records the outputs too: series `fields` (t, blocks) and `fields_blocks` (output, level, box,
+origin x0/y0/z0, spacing dx, points nx/ny/nz).
 
 **Opening the files.**
-- *ParaView:* File → Open → `<name>_fields.xmf`, choose the reader "XDMF Reader" (or "Xdmf3 Reader S"), Apply.
-  The time steps appear in the animation toolbar; each box is a block (Multiblock Inspector, or the filter
-  "Extract Block" for one level). A slice or contour of `alpha` or `chi` shows the black holes; `H` on a log
-  scale shows where the constraints are violated.
-- *VisIt:* Open → `<name>_fields.xmf` (the Xdmf reader is chosen by the extension); the blocks appear as domains
-  of one mesh, the times as a time series.
+- *ParaView:* File → Open → `<name>_fields.xmf`, choose "XDMF Reader" (or "Xdmf3 Reader S"), Apply. The times
+  appear in the animation toolbar and each box is a block (Multiblock Inspector, or "Extract Block" for one
+  level). A slice or contour of `alpha` or `chi` shows the black holes; `H` on a log scale shows where the
+  constraints are violated.
+- *VisIt:* Open → `<name>_fields.xmf`; the blocks appear as domains of one mesh, the times as a time series.
 - *Python:* the HDF5 files open with h5py (`h5py.File("<name>_fields/000000.h5")["level1_box1/alpha"][...]`,
   indexed `[iz, iy, ix]`); the XDMF file is plain XML.
 
-**Disk space.** `nr-run check` reports, per `fields` observer, the size of one output and of all of them (for
-the boxes as laid out at the start: with `chains_from`, boxes that merge later make it smaller). Per box it is
-(points per side / stride)³ × values per point × 8 bytes (4 for single); for example 5 levels of 129³ with the
-four default fields are 340 MB per output. Thin with `stride`, `levels`, fewer `fields` or `precision =
-"single"`.
+**A film.** For plane output, the script `benchmarks/tools/render_fields.py` makes a looping film and a still:
 
-**Resume.** The XDMF file is written again (atomically) at every output from the series in `<name>.h5`, which the
-checkpoints hold; every HDF5 file is written once, atomically. A resumed run continues the same collection, and a
-run stopped and resumed writes the same files, byte for byte, as one that ran straight through. A run started
-afresh in the same folder overwrites the files it writes again; files of a longer earlier run beyond the new last
-output stay on disk but are not listed in the XDMF file.
+```text
+python3 benchmarks/tools/render_fields.py results/binary_r1_movie_fields.xmf --movie r1.mp4 --still r1.png --at 150
+```
+
+By default it shows two panels: χ near the black holes, and r Re Ψ₄ over the whole plane (multiplied by the
+radius so the waves keep their brightness as they spread out), with the time in M. It writes MP4 when ffmpeg is
+installed, and otherwise an animated GIF or WebP. `--help` lists the choices (other fields, sizes, colour scale).
+It needs numpy, h5py and matplotlib. The run file `benchmarks/runs/black_holes/binary_r1_movie.toml` is the R1
+binary with such an observer.
+
+**Disk space.** `nr-run check` tells you the size of one output and of all of them (for the boxes as laid out
+at the start; with `chains_from`, boxes that merge later make it smaller). Per box it is (points per side /
+stride)³ values per field, or (points per side / stride)² on a plane, at 8 bytes each (4 in single
+precision). For example, 5 levels of 129³ with the four default fields are 340 MB per output. If that's too
+much, thin with `plane`, `stride`, `levels`, fewer `fields` or `precision = "single"`.
+
+**Stopping and resuming.** The XDMF file is written again (atomically) at every output from the series in
+`<name>.h5`, which the checkpoints hold, and every HDF5 file is written once, atomically. So a resumed run
+carries on with the same collection, and a run stopped and resumed writes the same files, byte for byte, as one
+that ran straight through. A run started afresh in the same folder overwrites the files it writes again; files
+of a longer earlier run beyond the new last output stay on disk but aren't listed in the XDMF file.
