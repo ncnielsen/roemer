@@ -653,4 +653,48 @@ mod tests {
         assert_eq!(transfers, (through_processor, through_processor), "one download and upload per merging follow");
         println!("GR6: {on_device} follows on the GPU, {through_processor} with merges through the processor: 0 values differ over 48 steps");
     }
+
+    /// GR10 (roadmap 2g-b): GR6 with BSSN (`Scheme::Bssn`, the moving-puncture gauge): the boxes follow on the
+    /// GPU, merge through the processor, and every value equals the processor tree's bit for bit after every step.
+    #[test]
+    fn gpu_tree_bssn_matches_cpu() {
+        if !gpu_available() {
+            println!("GR10 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams { scheme: numerical_relativity::z4c::Scheme::Bssn, ..Z4cParams::default() };
+        let mut cpu = two_chains();
+        let mut mirror = two_chains();
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        let mut x = 4.8;
+        let (mut on_device, mut through_processor, mut merges, mut transfers) = (0, 0, 0, (0, 0));
+        for step in 0..48 {
+            cpu.step(0.2, &params, 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            x -= 0.1;
+            let pts = [[-x, 0.0, 0.0], [x, 0.0, 0.0]];
+            let target = FollowTarget::Punctures(&pts);
+            if cpu.needs_follow_to(1, target) {
+                let boxes = |t: &RefinedTree| t.levels.iter().map(|l| l.len()).sum::<usize>();
+                let before = boxes(&cpu);
+                match cpu.plan_follow(1, target) {
+                    Some(_) => on_device += 1,
+                    None => through_processor += 1,
+                }
+                cpu.follow(1, &pts).unwrap();
+                let t0 = gpu.full_transfers();
+                gpu.follow(&mut mirror, 1, target).unwrap();
+                let t1 = gpu.full_transfers();
+                transfers = (transfers.0 + t1.0 - t0.0, transfers.1 + t1.1 - t0.1);
+                merges += before - boxes(&cpu);
+            }
+            gpu.download_into(&mut mirror).unwrap();
+            let (diff, total) = differing(&cpu, &mirror);
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        assert_eq!(merges, 2, "both levels merged");
+        assert!(on_device >= 10, "only {on_device} follows on the GPU");
+        assert_eq!(transfers, (through_processor, through_processor), "one download and upload per merging follow");
+        println!("GR10: {on_device} follows on the GPU, {through_processor} with merges through the processor: 0 values differ over 48 steps");
+    }
 }

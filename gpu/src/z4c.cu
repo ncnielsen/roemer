@@ -365,15 +365,20 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
 __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m,
                         double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic,
                         int evolve_shift, double* r) {
-    // the flag word `harmonic` carries the scheme as harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc)
+    // the flag word `harmonic` carries the scheme as harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN)
     int scheme = harmonic >> 1;
     harmonic &= 1;
     if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
     if (scheme == 2) { z4_sc_rhs(u, d, adv, m, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
+    // BSSN (Scheme::Bssn): Θ = 0, κ₁ = 0 and Γ̃_d in the Ricci tensor; Z4c takes the stored values, unchanged
+    bool bssn = scheme == 3;
     double chi = fmax(u[CHI], CHI_FLOOR);  // = numerical_relativity::z4c::CHI_FLOOR
     double gt[6], at[6];
     for (int c = 0; c < 6; c++) { gt[c] = u[GT + c]; at[c] = u[AT + c]; }
-    double khat = u[KHAT], theta = u[THETA], alpha = u[ALPHA];
+    double khat = u[KHAT], theta = bssn ? 0.0 : u[THETA], alpha = u[ALPHA];
+    if (bssn) kappa1 = 0.0;
+    double dtheta[3];
+    for (int k = 0; k < 3; k++) dtheta[k] = bssn ? 0.0 : d.dtheta[k];
     double gam[3] = {u[GAM], u[GAM + 1], u[GAM + 2]};
     double beta[3] = {u[BETA], u[BETA + 1], u[BETA + 2]};
     double ktr = khat + 2.0 * theta;
@@ -454,7 +459,7 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
         aa += t;
     }
     double ric[6];
-    ricci_conformal(chi, dchi, d.ddchi, gt, d.dgt, d.ddgt, gam, d.dgam, ric);
+    ricci_conformal(chi, dchi, d.ddchi, gt, d.dgt, d.ddgt, bssn ? gam_d : gam, d.dgam, ric);
     double rscalar;
     {
         double s = -0.0;
@@ -490,12 +495,12 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
     }
     r[KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - kappa2) * alpha * theta
             + 4.0 * PI_D * alpha * (m.s + m.rho);
-    r[THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * kappa1 * (2.0 + kappa2) * theta - 16.0 * PI_D * m.rho);
+    if (!bssn) r[THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * kappa1 * (2.0 + kappa2) * theta - 16.0 * PI_D * m.rho);
     for (int i = 0; i < 3; i++) {
         double v = 0.0;
         for (int j = 0; j < 3; j++) {
             v -= 2.0 * a_up[i][j] * d.dalpha[j];
-            v += 2.0 * alpha * (-1.5 * a_up[i][j] * dchi[j] / chi - GI(i, j) * (2.0 * d.dkhat[j] + d.dtheta[j]) / 3.0
+            v += 2.0 * alpha * (-1.5 * a_up[i][j] * dchi[j] / chi - GI(i, j) * (2.0 * d.dkhat[j] + dtheta[j]) / 3.0
                                 - 8.0 * PI_D * GI(i, j) * m.s_i[j]);
             for (int k = 0; k < 3; k++) {
                 v += 2.0 * alpha * cu[i][j][k] * a_up[j][k];
@@ -528,6 +533,7 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
     }
     for (int f = 0; f < NZ4C; f++) {
         bool frozen = (f == ALPHA && !evolve_lapse) || (f >= BETA && !evolve_shift);
+        if (bssn && f == THETA) frozen = true;
         if (!frozen) r[f] += adv[f];
     }
 #undef G
