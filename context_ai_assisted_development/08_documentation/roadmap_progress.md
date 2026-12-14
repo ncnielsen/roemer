@@ -461,6 +461,17 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       forms its horizon at t = 26 and runs on with the excision (M_irr 1.487 at t = 45). Single-level stars and vacuum runs unchanged bit
       for bit (TOV, Cowling, collapse, R1 coarse, head-on). Open: GPU port, adaptive refinement with fluids, XCTS
       stars on refined levels, proper BNS data (5g).*
+      *GPU port, 14 Dec 2026 (helper, branch on b7621bc): `device = "gpu"` runs refined fluid runs on the card
+      (`GpuFluidTree`, `fluid_cells.cu` on top of `fluid.cu`'s device functions; the boxes' Z4c as siblings with the
+      source fields, band filling and restriction shared with `GpuRefinedTree`). Per step all on the device (RK3
+      stages, cells' metric, band and ghosts, flux registers, restriction, refluxing), each sum in the processor's
+      order (the processor's sums on this path were already sequential: nothing changed there). Through the
+      processor: centres of rest mass (D, ρ downloaded per step when tracked), box moves/merges and fluid rebuilds,
+      observers and checkpoints. Checked without a card: new feature `emulate` of the GPU crate runs the GPU code
+      with the kernels compiled as C++ (`g++ -O2 -ffp-contract=off`): GF6–GF9 and GR11 0 values differ, GF10
+      (collapse past the horizon, to t = 30) equal series; the existing GF1, GF2, GF4 also pass emulated; controls:
+      FMA contraction on, or the restriction / reflux sums in reverse order, make the tests fail at step 0.
+      `nr-run check` gives the GPU memory (2.8 kB per point coupled). To run on the RTX 4090: GF6–GF10, GR11.*
 - [ ] 5g. Binary neutron-star initial data: import of standard solver outputs (e.g. FUKA, LORENE).
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
 - [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
@@ -784,6 +795,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 22:17: 5f on the GPU (helper, branch on b7621bc): refined fluid runs (`device = "gpu"`) evolve on the card, every step on the device, centres of rest mass and box moves through the processor; checked without a card by the new `emulate` feature (kernels as C++, -ffp-contract=off): GF6–GF10 and GR11 equal the processor bit for bit, FMA and reversed-sum controls fail. CPU suite 463 passed. GF6–GF10 (GF10 ignored: --include-ignored) and GR11 to run on the RTX 4090.
 - 14 Dec 2026, 20:30: 5f on the processor (helper, branch on b853985): fluids on refined grids, cell-centred with refluxing; rest mass, momentum and energy conserved across levels to round-off (2e-14, 1.8e-5 without refluxing); static TOV on refined levels as good as one level at the finest spacing, second-order convergence; boosted star followed by its box; two stars with chains from run files (`kind = "stars"`); existing runs unchanged bit for bit. GPU port, adaptive refinement with fluids and BNS data open.
 - 14 Dec 2026, 16:50: merged into one branch for 0.8 (on top of 0.7.0): 3w-b (CTT solve on the GPU; the fixed-order Poisson dot product changes Bowen–York data, so the release test's R1 case, in the last bits; star and head-on untouched), 3d + 7f (adaptive refinement, tags), 7d (XCTS initial data, `kind = "xcts"`), 3y-5 (nr-farm verification by duplicates).
 - 14 Dec 2026, 17:40: RELEASE 0.7.0 published (approved by the user): six crates on crates.io, tag v0.7.0, guide-release moved to it, website deployed (release notes, news, version plan: 0.8 in progress). Integration test on the RTX 4090 before release: 17/17 within tolerance (log benchmarks/regression/logs/release_0.7.0.log).

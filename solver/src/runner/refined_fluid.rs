@@ -60,6 +60,18 @@ pub(super) fn check_stars(rf: &RunFile) -> Result<(), String> {
 /// and flux registers).
 pub(super) const FLUID_DOUBLES_PER_CELL: f64 = 10.0 + 54.0 + 25.0 + 15.0 + 30.0;
 
+/// The GPU memory of a refined fluid run (`numerical_relativity_gpu::GpuFluidTree`) in doubles: per point of its
+/// boxes, and per point of the largest box (work arrays shared by all boxes). The spacetime (unless Cowling): the
+/// Z4c fields with the fluid's 11 stress-energy fields (33) as the state, its right-hand side, two Runge–Kutta
+/// states, the state before and after the step (boxes with children) and the parent's earlier state (refined
+/// boxes): 7 × 33, and the NewRad weights. The fluid per cell: conserved and primitive variables (10), the
+/// cells' metric (53), two Runge–Kutta states (10), the state before and after the step (10), two flux registers
+/// (30). Shared: the vertex quantities (46), the cells' stress-energy (11), the face fluxes (15) and the rates (5).
+pub(super) fn gpu_doubles(cowling: bool) -> (f64, f64) {
+    let space = if cowling { 0.0 } else { 7.0 * 33.0 + 1.0 };
+    (space + 10.0 + 53.0 + 10.0 + 10.0 + 30.0, 46.0 + 11.0 + 15.0 + 5.0)
+}
+
 /// Build the tree of `rf` with the stars' spacetime and fluid.
 pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
     let (gamma, rho_atm, stars, pressure_factor, velocity) = stars_of(rf);
@@ -206,10 +218,6 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     }
     validate(rf)?;
     check_stars(rf)?;
-    if rf.evolution.device == "gpu" {
-        return Err("[evolution] device = \"gpu\": stars on refined levels run on the processor so far (the GPU port is planned); use device = \"cpu\"".into());
-    }
-    let _ = opts.star_gpu;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
     let path = out_dir.join(format!("{name}.h5"));
     let ck_dir = out_dir.join("checkpoints");
@@ -301,13 +309,34 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     };
     let (mut r_exc, c_exc) = excision(&horizon_r);
     ft.set_excision(excision_lapse, r_exc, c_exc);
+    // on the GPU, the processor objects are brought up to date only when an observer or a checkpoint needs them
+    // (or at the end), and D and ρ after every step when the stars are tracked; the steps are the same, so the
+    // output is the same bit for bit
+    let mut gpu = match rf.evolution.device.as_str() {
+        "gpu" => {
+            let make = opts.refined_fluid_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper for stars on refined levels (use nr-run)")?;
+            log(&format!("{name}: evolving the stars on the GPU"));
+            Some(make(&ft)?)
+        }
+        _ => None,
+    };
     let follow_from = rf.grid.chains_from.or(rf.grid.follow.map(|_| rf.grid.follow_from));
+    // the stars' centres are needed by the boxes following them and by the `track` observer
+    let tracking = follow_from.is_some() || rf.observe.iter().any(|o| o.kind == "track");
     let start = std::time::Instant::now();
     let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
     for s in first..=steps {
         let t = s as f64 * dt;
         let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
         let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
+        let mut fresh = true;
+        if let Some(g) = gpu.as_mut() {
+            let obs_due = rf.observe.iter().enumerate().any(|(i, _)| t + 1e-9 >= next[i]);
+            fresh = s == first || ck_due || obs_due || s == steps;
+            if fresh && s > first {
+                g.download_into(&mut ft)?;
+            }
+        }
         if ck_due {
             save(&ck_path, &identity, s, &ft, RunVars { tracked: &tracked, next: &next, horizon_r: &horizon_r }, &out)?;
             out.write(&path)?;
@@ -405,11 +434,15 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         if r_new != r_exc {
             r_exc = r_new;
             ft.set_excision(excision_lapse, r_exc, c_new);
+            if let Some(g) = gpu.as_mut() {
+                g.set_excision(excision_lapse, r_exc, c_new);
+            }
         }
         if s % 10 == 0 {
             log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
         }
-        let finite = ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())) && ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()));
+        let finite = !fresh
+            || ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())) && ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()));
         if !finite {
             out.set_attr("result", &format!("non-finite state at t = {t}"));
             out.write(&path)?;
@@ -420,22 +453,32 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             last_write = std::time::Instant::now();
         }
         if s < steps {
-            if let Err(e) = ft.step(dt) {
+            let r = match gpu.as_mut() {
+                Some(g) => g.step(dt),
+                None => ft.step(dt),
+            };
+            if let Err(e) = r {
                 out.set_attr("result", &format!("failed at t = {t}: {e}"));
                 out.write(&path)?;
                 return Err(format!("t = {t}: {e}"));
             }
-            if out.attr("fluid_excision").is_none() && ft.excised() {
+            if out.attr("fluid_excision").is_none() && gpu.as_ref().map_or(ft.excised(), |g| g.excised()) {
                 let note = format!("fluid held at the atmosphere where α < {excision_lapse} inside the apparent horizon (r < {r_exc:.3}; there also where its recovery fails), from t = {t}");
                 log(&format!("{name}: {note}"));
                 out.set_attr("fluid_excision", &note);
             }
             // the stars' centres of rest mass (the matter above 10⁻³ of each star's central density within its
             // radius of the last centre), and the boxes following them
-            for (p, st) in tracked.iter_mut().zip(&stars) {
-                let rho_min = (1e-3 * st.tov.at([0.0; 3]).1[0]).max(100.0 * rho_atm);
-                if let Some(c) = ft.centre_of_mass(*p, st.tov.radius_isotropic, rho_min) {
-                    *p = c;
+            // (on the GPU only when they are needed: no D and ρ are downloaded otherwise)
+            if let (Some(g), true) = (gpu.as_mut(), tracking) {
+                g.download_density(&mut ft)?;
+            }
+            if gpu.is_none() || tracking {
+                for (p, st) in tracked.iter_mut().zip(&stars) {
+                    let rho_min = (1e-3 * st.tov.at([0.0; 3]).1[0]).max(100.0 * rho_atm);
+                    if let Some(c) = ft.centre_of_mass(*p, st.tov.radius_isotropic, rho_min) {
+                        *p = c;
+                    }
                 }
             }
             let t_now = (s + 1) as f64 * dt;
@@ -449,7 +492,11 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     }
                 };
                 let before: Vec<usize> = ft.tree.levels.iter().map(|l| l.len()).collect();
-                ft.follow_to(from, target).map_err(|e| format!("t = {t_now}: {e}"))?;
+                match gpu.as_mut() {
+                    Some(g) => g.follow(&mut ft, from, target),
+                    None => ft.follow_to(from, target),
+                }
+                .map_err(|e| format!("t = {t_now}: {e}"))?;
                 let after: Vec<usize> = ft.tree.levels.iter().map(|l| l.len()).collect();
                 if after != before {
                     log(&format!("{name}: t = {t_now:.3}: boxes merged, now {after:?} per level"));

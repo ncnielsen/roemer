@@ -73,7 +73,7 @@ fn prepare_ahead(p: &dyn StudyPlugin, name: &str, text: &str, out: &Path, thread
 pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String> {
     let version = env!("CARGO_PKG_VERSION");
     let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
-    let opts = numerical_relativity::runner::RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), refined_gpu: Some(numerical_relativity_gpu::refined_stepper), ..Default::default() };
+    let opts = numerical_relativity::runner::RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), refined_gpu: Some(numerical_relativity_gpu::refined_stepper), refined_fluid_gpu: Some(numerical_relativity_gpu::fluid_tree_stepper), ..Default::default() };
     numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
