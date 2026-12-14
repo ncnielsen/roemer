@@ -80,6 +80,10 @@ struct FluidCore {
     h: f64,
     gamma: f64,
     rho_atm: f64,
+    excision_lapse: f64,
+    excision_radius: f64,
+    /// Whether the excision has acted (the flag's second value, read with the first).
+    excised: bool,
     u: CudaSlice<f64>,
     q: CudaSlice<f64>,
     met: CudaSlice<f64>,
@@ -107,13 +111,17 @@ impl FluidCore {
             h: f.h,
             gamma: f.eos.gamma,
             rho_atm: f.rho_atm,
+            excision_lapse: f.excision_lapse,
+            excision_radius: f.excision_radius,
+            excised: f.excised,
             u: s.clone_htod(&flat(&f.u)).map_err(err)?,
             q: s.clone_htod(&flat(&f.q)).map_err(err)?,
             met: s.alloc_zeros::<f64>(MSZ * npts).map_err(err)?,
             k: s.alloc_zeros::<f64>(5 * npts).map_err(err)?,
             u0: s.alloc_zeros::<f64>(5 * npts).map_err(err)?,
             u1: s.alloc_zeros::<f64>(5 * npts).map_err(err)?,
-            flag: s.alloc_zeros::<i32>(1).map_err(err)?,
+            // [first failing point + 1, excision acted]
+            flag: s.alloc_zeros::<i32>(2).map_err(err)?,
             f_metric: k[0].clone(),
             f_to_prim: k[1].clone(),
             f_rhs: k[2].clone(),
@@ -138,6 +146,7 @@ impl FluidCore {
 
     fn check_flag(&mut self, what: &str) -> Result<(), String> {
         let f = self.gpu.stream.clone_dtoh(&self.flag).map_err(err)?;
+        self.excised |= f[1] != 0;
         if f[0] != 0 {
             self.gpu.stream.memset_zeros(&mut self.flag).map_err(err)?;
             // the first failing point: its position and conserved variables (densitized), and √γ
@@ -160,7 +169,7 @@ impl FluidCore {
     fn rhs(&mut self) -> Result<(), String> {
         let (n, cfg) = (self.n as i32, blocks(self.npts()));
         let mut b = self.gpu.stream.launch_builder(&self.f_to_prim);
-        b.arg(&self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.gamma).arg(&self.rho_atm).arg(&mut self.flag);
+        b.arg(&self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
         unsafe { b.launch(cfg) }.map_err(err)?;
         self.check_flag("fluid right-hand side")?;
         let mut b = self.gpu.stream.launch_builder(&self.f_rhs);
@@ -179,7 +188,7 @@ impl FluidCore {
     fn update_primitives(&mut self) -> Result<(), String> {
         let (n, cfg) = (self.n as i32, blocks(self.npts()));
         let mut b = self.gpu.stream.launch_builder(&self.f_update);
-        b.arg(&mut self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.gamma).arg(&self.rho_atm).arg(&mut self.flag);
+        b.arg(&mut self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
         unsafe { b.launch(cfg) }.map_err(err)?;
         self.check_flag("primitive update")
     }
@@ -335,7 +344,14 @@ impl StarStepper for GpuFluid {
     }
     fn download_into(&mut self, fz: &mut FluidZ4c) -> Result<(), String> {
         (fz.fluid.u, fz.fluid.q) = self.download()?;
+        fz.fluid.excised = self.core.excised;
         Ok(())
+    }
+    fn excised(&self) -> bool {
+        self.core.excised
+    }
+    fn set_excision_radius(&mut self, r: f64) {
+        self.core.excision_radius = r;
     }
 }
 
@@ -348,7 +364,14 @@ impl StarStepper for GpuFluidZ4c {
         fz.grid.raw_mut().copy_from_slice(&self.download_z4c()?);
         // the fluid's metric follows the grid, as after a processor step
         fz.fluid.refresh_metric(&fz.grid);
+        fz.fluid.excised = self.core.excised;
         Ok(())
+    }
+    fn excised(&self) -> bool {
+        self.core.excised
+    }
+    fn set_excision_radius(&mut self, r: f64) {
+        self.core.excision_radius = r;
     }
 }
 
@@ -419,6 +442,62 @@ mod tests {
         let mz = fz.grid.raw().iter().zip(&z).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
         println!("GF2 fluid + Z4c, n = {n}, {steps} steps: fluid u {du} differ (max {mu:.1e}), q {dq} (max {mq:.1e}); Z4c {dz} of {} differ (max {mz:.1e})", z.len());
         assert_eq!((du, dq, dz), (0, 0, 0));
+    }
+    /// GF4: hydro-excision (the fluid held at the atmosphere where the lapse is low inside a radius), GPU against
+    /// the processor bit for bit, coupled to Z4c and on a fixed spacetime: the unstable star (central lapse 0.27)
+    /// with the excision lapse 0.6, first with no radius (nothing excised), then the radius 0.8 set during the
+    /// run, so that it acts; both report that it acted.
+    #[test]
+    fn gpu_fluid_excision_matches_cpu() {
+        if !gpu_available() {
+            println!("GF4 skipped: no GPU device");
+            return;
+        }
+        let (n, h, steps) = (25, 0.5, 6);
+        let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+        let make = || {
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(|x| tov.at(x).0);
+            let mut f = Fluid3d::new(GammaLaw { gamma: 2.0 }, &g, 1e-10, |x| tov.at(x).1);
+            f.excision_lapse = 0.6;
+            (g, f)
+        };
+        let dt = 0.25 * h;
+        // coupled to Z4c
+        let (g, f) = make();
+        let mut fz = FluidZ4c { grid: g, fluid: f, params: Z4cParams::default(), eps_ko: 0.1 };
+        let mut gz = GpuFluidZ4c::new(&fz).unwrap();
+        for s in 0..steps {
+            if s == 2 {
+                fz.fluid.excision_radius = 0.8;
+                StarStepper::set_excision_radius(&mut gz, 0.8);
+            }
+            fz.step(dt).unwrap();
+            gz.step(dt).unwrap();
+            assert_eq!(fz.fluid.excised, StarStepper::excised(&gz), "step {s}");
+        }
+        assert!(fz.fluid.excised);
+        let (u, q) = gz.download_fluid().unwrap();
+        let (du, mu) = count_diff(&fz.fluid.u, &u);
+        let (dq, mq) = count_diff(&fz.fluid.q, &q);
+        let z = gz.download_z4c().unwrap();
+        let dz = fz.grid.raw().iter().zip(&z).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+        let held = fz.fluid.q.iter().filter(|q| q[0] == 1e-10).count();
+        println!("GF4 excision, fluid + Z4c, n = {n}, {steps} steps: fluid u {du} differ (max {mu:.1e}), q {dq} (max {mq:.1e}); Z4c {dz} of {} differ; {held} points at the atmosphere", z.len());
+        assert_eq!((du, dq, dz), (0, 0, 0));
+        // on a fixed spacetime
+        let (g, mut f) = make();
+        f.excision_radius = 0.8;
+        let mut gf = GpuFluid::new(&f, &g).unwrap();
+        for _ in 0..steps {
+            f.step(dt).unwrap();
+            gf.step(dt).unwrap();
+        }
+        assert!(f.excised && StarStepper::excised(&gf));
+        let (u, q) = gf.download().unwrap();
+        let (du, dq) = (count_diff(&f.u, &u).0, count_diff(&f.q, &q).0);
+        println!("GF4 excision, Cowling: fluid u {du} differ, q {dq} differ");
+        assert_eq!((du, dq), (0, 0));
     }
 }
 
