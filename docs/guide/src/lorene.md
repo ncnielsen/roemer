@@ -169,4 +169,47 @@ For the Γ = 2 data sets κ = 0.0332 gives K = 123.6, the value the papers that 
 
 ## How well it works
 
-RESULTS
+We imported the benchmark on grids of spacing 1, 0.75 and 0.5 (61³, 81³ and 121³ points, half-width 30) and on a
+larger grid of spacing 1 (101³, half-width 50). The test `lorene::tests::lorene_benchmark_on_grids` (ignored in the
+suite, as it needs the evaluated files) reproduces the numbers:
+`NR_LORENE_RUNS=bns_h1.0.toml,bns_h0.75.toml,… cargo test --release -p numerical-relativity lorene_benchmark -- --ignored --nocapture`.
+
+**Masses.** The baryon mass ∫D d³x on the grid is 3.25017, 3.24982 and 3.24995 at the three spacings, against
+the data set's 3.25001: within 6 × 10⁻⁵, the truncation error of the stars' surfaces. The ADM mass from the
+conformal factor doesn't depend on the spacing (2.99450 at r = 27 on all three grids) but on the radius, because
+the orbit's extrinsic curvature outside the sphere is left out: on the large grid it is 2.99381, 2.99554,
+2.99657, 2.99716 and 2.99753 at r = 25, 30, 35, 40 and 45. Fitted with M − a/r^p, that gives 2.9988 ± 0.0005
+(p between 2 and 3), against the data set's 2.99844. The `adm` observer's surface integral of the metric reads
+3.56 at r = 27 and 3.31 at r = 45: at these radii it isn't a measure of the mass.
+
+**Constraints.** With the fluid as the source, the Hamiltonian constraint inside the stars (within 0.7 radii of
+their centres) is 1.14 × 10⁻⁵, 3.9 × 10⁻⁶ and 1.4 × 10⁻⁶ at spacings 1, 0.75 and 0.5, converging at order 3.7
+and then 2.5; for scale, 16πρ at the centres is 0.048. Outside the stars it stays at 7.6 × 10⁻⁷ at every spacing
+(the momentum constraint at 7.3 × 10⁻⁷): that is the accuracy of the data set itself, which our finite
+differences already resolve. Over the whole grid the root mean square, 2.1 × 10⁻⁵, 1.4 × 10⁻⁵ and
+7.7 × 10⁻⁶, converges at about first order, dominated by the stars' surfaces, where the density's slope jumps.
+
+**Conversions.** The pressure from the density and specific energy, (Γ − 1)ρε, agrees with Kρ^Γ to 2 × 10⁻⁶ of
+the central pressure after the conversion, and LORENE's κ = 0.0332278 gives K = 123.641.
+
+**A short evolution.** Z4c and the fluid coupled, 1+log lapse and Gamma-driver shift (η = 0.3) from the data
+set's lapse and shift, spacing 1 (about nine points across a star's radius), on the processor. On the small grid
+(half-width 30, the stars reaching 24.4) to t = 200, about 0.3 of an orbit: the stars stay intact and orbit, the
+central lapse stays at 0.81–0.82, the largest density falls from 9.55 × 10⁻⁴ by 3% by t = 60 and settles at
+7.9 × 10⁻⁴ after t ≈ 100, the Hamiltonian constraint rises from 2.1 × 10⁻⁵ to 8.7 × 10⁻⁵ and falls back to
+3.1 × 10⁻⁵, and the rest mass falls by 5.2% (3.2502 to 3.0797). On the large grid (half-width 50) to t = 60 the
+largest density stays within 1.5% and the constraint at 8 × 10⁻⁶; the rest mass falls by the same 1.2% by t = 60
+as on the small grid, so the loss is not matter leaving through the outer boundary but the stars' surfaces at
+this coarse spacing (and the atmosphere's resets around them). These runs show the import works end to end; a
+merger needs the finer grids that refinement with fluids (5f) will bring.
+
+**Atmosphere.** Use `rho_atm = 1e-10` or more (the default). The recovery of the primitive variables in the
+moving stars' surface layer is tolerant up to 10⁶ ρ_atm; with `rho_atm = 1e-11` a surface cell at D ≈ 10⁻⁵ failed
+after t = 1.5.
+
+## What is not there yet
+
+- Refined grids: the import fills every box of a refined layout already, but stars still run on one level until
+  fluids on refined grids (5f) arrive.
+- Piecewise-polytropic and tabulated equations of state (5d, 5e), and FUKA data sets.
+- `device = "gpu"` sets up the same objects and should work, but hasn't been tried with imported data yet.
