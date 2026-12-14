@@ -17,7 +17,13 @@
 //! the device moves the data itself (as [`RefinedTree::follow`] would: kept values copied, new layers from the
 //! parent).
 //!
+//! Adaptive refinement (roadmap 3d, 7f): [`RefinedTree::regrid`] rebuilds the boxes of the finer levels from an
+//! error indicator and from tags set by users and matter models; see [`adaptive`].
+//!
 //! Not yet: boxes that are not cubes.
+
+pub mod adaptive;
+pub use adaptive::{Criterion, PunctureTags, RefinementTagger, RegridReport, RegridSettings};
 
 use crate::refinement::Refined;
 use crate::sphere::interpolate;
