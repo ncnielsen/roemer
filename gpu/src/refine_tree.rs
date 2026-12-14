@@ -590,4 +590,51 @@ mod tests {
         assert_eq!(transfers, (through_processor, through_processor), "one download and upload per merging follow");
         println!("GR6: {on_device} follows on the GPU, {through_processor} with merges through the processor: 0 values differ over 48 steps");
     }
+
+    /// GR9 (roadmap 2g-b): GR6 with the gauge of Brügmann et al. 2008, the Gamma driver in B form (B^i carried
+    /// on every box, 25 fields) and the full-K lapse: the boxes follow on the GPU, merge through the processor
+    /// (the merged boxes carry B^i too), and every value, B^i included, equals the processor tree's bit for bit
+    /// after every step. The pulse has β ≠ 0 and Γ̃ ≠ 0, so B^i moves.
+    #[test]
+    fn gpu_tree_b_form_driver_matches_cpu() {
+        if !gpu_available() {
+            println!("GR9 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams { driver_b: true, lapse_full_k: true, ..Z4cParams::default() };
+        let make = || {
+            let mut t = two_chains();
+            t.add_driver_b();
+            t
+        };
+        let mut cpu = make();
+        let mut mirror = make();
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        let mut x = 4.8;
+        let (mut on_device, mut merges) = (0, 0);
+        for step in 0..48 {
+            cpu.step(0.2, &params, 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            x -= 0.1;
+            let pts = [[-x, 0.0, 0.0], [x, 0.0, 0.0]];
+            let target = FollowTarget::Punctures(&pts);
+            if cpu.needs_follow_to(1, target) {
+                let boxes = |t: &RefinedTree| t.levels.iter().map(|l| l.len()).sum::<usize>();
+                let before = boxes(&cpu);
+                if cpu.plan_follow(1, target).is_some() {
+                    on_device += 1;
+                }
+                cpu.follow(1, &pts).unwrap();
+                gpu.follow(&mut mirror, 1, target).unwrap();
+                merges += before - boxes(&cpu);
+            }
+            gpu.download_into(&mut mirror).unwrap();
+            assert!(mirror.levels.iter().flatten().all(|nd| nd.grid.has_driver_b()));
+            let (diff, total) = differing(&cpu, &mirror);
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        let b_max = cpu.levels[0][0].grid.raw().chunks_exact(25).map(|p| p[22].abs().max(p[23].abs()).max(p[24].abs())).fold(0.0, f64::max);
+        assert!(merges == 2 && on_device >= 10 && b_max > 1e-6, "merges {merges}, follows on the GPU {on_device}, max |B| {b_max:e}");
+        println!("GR9: B form and full-K lapse, {on_device} follows on the GPU and 2 merges: 0 values differ over 48 steps (max |B| {b_max:.2e})");
+    }
 }

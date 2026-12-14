@@ -272,6 +272,9 @@ pub const Z_THETA: usize = 14;
 pub const Z_GAM: usize = 15;
 pub const Z_ALPHA: usize = 18;
 pub const Z_BETA: usize = 19;
+/// Offset of the Gamma driver's B^i ([`Z4cParams::driver_b`]): the three fields that follow the 22 Z4c fields
+/// on a grid that carries them ([`crate::z4c_grid::Z4cGrid::add_driver_b`]).
+pub const Z_DRIVER_B: usize = Z4C_FIELDS;
 
 /// The formulation of the Einstein equations (roadmap 1g; design note `02_design/ccz4_option.md`).
 /// All three evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ, Γ̂, α, β) and agree wherever the Z4
@@ -289,7 +292,7 @@ pub enum Scheme {
 }
 
 /// Parameters of the Z4c system and gauge.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Z4cParams {
     /// Constraint damping κ₁ (≥ 0).
     pub kappa1: f64,
@@ -310,13 +313,54 @@ pub struct Z4cParams {
     /// Gamma driver with the coefficient 1 instead of ¾: ∂_t β^i = Γ̃^i − ηβ^i (in the notation of
     /// Cao & Hilditch 2012, ∂_t β^i = μ_S α² Γ̃^i − ηβ^i with μ_S = 1/α²).
     pub driver_unit: bool,
+    /// With `evolve_shift`: the Gamma driver in its original "B form" (Alcubierre et al. 2003, Phys. Rev. D 67,
+    /// 084023), with the auxiliary field B^i evolved alongside, in the "000" variant of Brügmann et al. 2008
+    /// (Phys. Rev. D 77, 024027, Eq. 27 and Sec. II.D: every ∂_t of the gauge equations replaced by
+    /// ∂_0 = ∂_t − β^j∂_j; the variants are compared by van Meter, Baker, Koppitz & Choi 2006, Phys. Rev. D 73,
+    /// 124011):
+    /// ```text
+    ///   ∂_0 β^i = ¾ B^i,    ∂_0 B^i = ∂_0 Γ̃^i − η B^i,
+    /// ```
+    /// where ∂_0 Γ̃^i is the right-hand side of Γ̃^i without its advection term. B^i is not one of the 22 fields:
+    /// a grid carries it as three more fields ([`Z_DRIVER_B`]) only when this is on, and the right-hand side
+    /// is [`z4c_rhs_driver_b`]. With "000", Q^i = ¾B^i − ¾Γ̃^i + ηβ^i obeys ∂_0 Q^i = 0 (and so does the
+    /// discretisation, whose advection, dissipation, boundary and time steps are linear and the same for the three
+    /// fields): when Q starts at zero this is the integrated driver ∂_0 β^i = ¾Γ̃^i − ηβ^i to rounding. Puncture
+    /// data (Γ̃ = 0, β = 0) with B = 0 are such a start; the B form differs only from other starts.
+    pub driver_b: bool,
+    /// The 1+log (or harmonic) slicing with the full trace K = K̂ + 2Θ instead of K̂: ∂_0 α = −2αK, as in BSSN
+    /// (Brügmann et al. 2008, Eq. 25). Off (the default): ∂_0 α = −2αK̂, the usual Z4c choice.
+    pub lapse_full_k: bool,
     /// The formulation: Z4c (default), CCZ4 or Z4cc.
     pub scheme: Scheme,
 }
 
 impl Default for Z4cParams {
     fn default() -> Self {
-        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
+        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c }
+    }
+}
+
+/// Written by hand: `driver_b` and `lapse_full_k` print only when on, so that the `Debug` form of the
+/// parameters of every earlier run (part of a run's checkpoint identity) is unchanged.
+impl std::fmt::Debug for Z4cParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("Z4cParams");
+        d.field("kappa1", &self.kappa1)
+            .field("kappa2", &self.kappa2)
+            .field("eta", &self.eta)
+            .field("evolve_lapse", &self.evolve_lapse)
+            .field("harmonic", &self.harmonic)
+            .field("evolve_shift", &self.evolve_shift)
+            .field("harmonic_shift", &self.harmonic_shift)
+            .field("driver_unit", &self.driver_unit);
+        if self.driver_b {
+            d.field("driver_b", &self.driver_b);
+        }
+        if self.lapse_full_k {
+            d.field("lapse_full_k", &self.lapse_full_k);
+        }
+        d.field("scheme", &self.scheme).finish()
     }
 }
 
@@ -366,8 +410,39 @@ pub struct Z4cDerivs {
 /// plus advection on every field. Γ̃^i_d = γ̃^jk Γ̃^i_jk; R_ij from
 /// [`ricci_conformal`] with the evolved Γ̃^i; R = χ γ̃^ij R_ij.
 pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
+    assert!(!p.driver_b, "the Gamma driver in B form needs B^i: use z4c_rhs_driver_b");
+    rhs_any(u, d, adv, m, p, None).0
+}
+
+/// As [`z4c_rhs`] (any [`Scheme`]) with the Gamma driver in B form ([`Z4cParams::driver_b`]): `b` = B^i,
+/// `adv_b` = β^k ∂_k B^i. Returns the right-hand sides of the 22 fields and of B^i:
+/// ```text
+///   ∂_t β^i = ¾ B^i + β^k∂_kβ^i,    ∂_t B^i = (∂_t Γ̃^i − β^k∂_kΓ̃^i) − η B^i + β^k∂_kB^i,
+/// ```
+/// where ∂_t Γ̃^i − β^k∂_kΓ̃^i is the Γ̃^i right-hand side before its advection is added (in that order of
+/// operations, which the GPU kernel repeats). Without `p.evolve_shift`, β and B stay frozen.
+pub fn z4c_rhs_driver_b(
+    u: &[f64; Z4C_FIELDS],
+    b: &[f64; 3],
+    d: &Z4cDerivs,
+    adv: &[f64; Z4C_FIELDS],
+    adv_b: &[f64; 3],
+    m: &Z4cMatter,
+    p: &Z4cParams,
+) -> ([f64; Z4C_FIELDS], [f64; 3]) {
+    assert!(p.driver_b, "z4c_rhs_driver_b needs Z4cParams::driver_b");
+    rhs_any(u, d, adv, m, p, Some((b, adv_b)))
+}
+
+/// The right-hand side of either scheme; `drv` = (B^i, β^k∂_kB^i) with the B form.
+fn rhs_any(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, drv: Option<(&[f64; 3], &[f64; 3])>) -> ([f64; Z4C_FIELDS], [f64; 3]) {
     if p.scheme != Scheme::Z4c {
-        return z4_sc_rhs(u, d, adv, m, p);
+        let (s, c) = match p.scheme {
+            Scheme::Ccz4 => (0.0, 1.0),
+            Scheme::Z4cc => (1.0, 1.0),
+            Scheme::Z4c => (1.0, 0.0),
+        };
+        return z4_sc_rhs_with(u, d, adv, m, p, s, c, drv);
     }
     use std::f64::consts::PI;
     // the floor matters only next to a black-hole puncture, where χ = ψ⁻⁴ → 0 (and a
@@ -379,7 +454,6 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     at.copy_from_slice(&u[Z_AT..Z_AT + 6]);
     let (khat, theta, alpha) = (u[Z_KHAT], u[Z_THETA], u[Z_ALPHA]);
     let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
-    let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
     let ktr = khat + 2.0 * theta;
     let gi = inverse(&gt);
     // Full 3×3 copies (see ricci_conformal).
@@ -477,9 +551,33 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         v -= 2.0 * alpha * p.kappa1 * (gam[i] - gam_d[i]);
         r[Z_GAM + i] = v;
     }
+    let rb = gauge_and_advection(&mut r, u, d, adv, p, chi, &gim, drv);
+    (r, rb)
+}
+
+/// The gauge equations and the advection terms, shared by both schemes (gam = the evolved Γ̃^i or Γ̂^i, `gim`
+/// = γ̃^ij as a full 3×3 matrix). Returns the right-hand side of B^i with the B form (else zeros).
+#[allow(clippy::too_many_arguments)]
+fn gauge_and_advection(
+    r: &mut [f64; Z4C_FIELDS],
+    u: &[f64; Z4C_FIELDS],
+    d: &Z4cDerivs,
+    adv: &[f64; Z4C_FIELDS],
+    p: &Z4cParams,
+    chi: f64,
+    gim: &[f64; 9],
+    drv: Option<(&[f64; 3], &[f64; 3])>,
+) -> [f64; 3] {
+    let ginv = |i: usize, j: usize| gim[3 * i + j];
+    let (khat, theta, alpha) = (u[Z_KHAT], u[Z_THETA], u[Z_ALPHA]);
+    let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
+    let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
     if p.evolve_lapse {
-        r[Z_ALPHA] = if p.harmonic { -alpha * alpha * khat } else { -2.0 * alpha * khat };
+        // the slicing's K: K̂ (Z4c's usual choice), or the full trace K = K̂ + 2Θ (BSSN-like, lapse_full_k)
+        let k = if p.lapse_full_k { khat + 2.0 * theta } else { khat };
+        r[Z_ALPHA] = if p.harmonic { -alpha * alpha * k } else { -2.0 * alpha * k };
     }
+    let mut rb = [0.0; 3];
     if p.evolve_shift && p.harmonic_shift {
         // harmonic shift: ∂_t β^i = β^j∂_jβ^i − α γ^ij ∂_jα + α² Γ^i, with γ^ij = χγ̃^ij and
         // Γ^i = γ^jk Γ^i_jk = χΓ̃^i + ½γ̃^ij ∂_jχ (advection added below); same order as z4c.cu
@@ -490,6 +588,14 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
                 gc += ginv(i, j) * d.dchi[j];
             }
             r[Z_BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * gam[i] + 0.5 * gc);
+        }
+    } else if p.evolve_shift && p.driver_b {
+        // the B form, "000" (Brügmann et al. 2008, Eq. 27 with ∂_t → ∂_0): ∂_0 β^i = ¾B^i,
+        // ∂_0 B^i = ∂_0 Γ̃^i − ηB^i, with ∂_0 Γ̃^i = r[Z_GAM + i] before the advection below
+        let (b, _) = drv.expect("the B form needs B^i");
+        for i in 0..3 {
+            r[Z_BETA + i] = 0.75 * b[i];
+            rb[i] = r[Z_GAM + i] - p.eta * b[i];
         }
     } else if p.evolve_shift && p.driver_unit {
         for i in 0..3 {
@@ -506,7 +612,13 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
             r[f] += adv[f];
         }
     }
-    r
+    if p.evolve_shift && p.driver_b {
+        let (_, adv_b) = drv.expect("the B form needs B^i");
+        for i in 0..3 {
+            rb[i] += adv_b[i];
+        }
+    }
+    rb
 }
 
 /// The CCZ4 / Z4cc right-hand side at one point (roadmap 1g), from the (s, c) system of Daverio,
@@ -521,16 +633,26 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
 /// With Θ = 0 and Γ̂ = Γ̃ (the Z4 constraints) it equals [`z4c_rhs`] for every scheme; the unit test
 /// `schemes_agree_where_the_z4_constraints_hold` checks that at a generic point.
 pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
+    assert!(!p.driver_b, "the Gamma driver in B form needs B^i: use z4c_rhs_driver_b");
     let (s, c) = match p.scheme {
         Scheme::Ccz4 => (0.0, 1.0),
         Scheme::Z4cc => (1.0, 1.0),
         Scheme::Z4c => (1.0, 0.0),
     };
-    z4_sc_rhs_with(u, d, adv, m, p, s, c)
+    z4_sc_rhs_with(u, d, adv, m, p, s, c, None).0
 }
 
-#[allow(clippy::needless_range_loop)]
-fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, s: f64, c: f64) -> [f64; Z4C_FIELDS] {
+#[allow(clippy::needless_range_loop, clippy::too_many_arguments)]
+fn z4_sc_rhs_with(
+    u: &[f64; Z4C_FIELDS],
+    d: &Z4cDerivs,
+    adv: &[f64; Z4C_FIELDS],
+    m: &Z4cMatter,
+    p: &Z4cParams,
+    s: f64,
+    c: f64,
+    drv: Option<(&[f64; 3], &[f64; 3])>,
+) -> ([f64; Z4C_FIELDS], [f64; 3]) {
     use std::f64::consts::PI;
     let chi = u[Z_CHI].max(CHI_FLOOR);
     let mut gt = [0.0; 6];
@@ -539,7 +661,6 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
     at.copy_from_slice(&u[Z_AT..Z_AT + 6]);
     let (khat, theta, alpha) = (u[Z_KHAT], u[Z_THETA], u[Z_ALPHA]);
     let ghat = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
-    let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
     // the paper's K and its gradient
     let kd = khat + 2.0 * (1.0 - s) * theta;
     let dkd: [f64; 3] = std::array::from_fn(|j| d.dkhat[j] + 2.0 * (1.0 - s) * d.dtheta[j]);
@@ -685,35 +806,9 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
         v += 2.0 / 3.0 * ghat_c[i] * div_beta;
         r[Z_GAM + i] = v;
     }
-    // gauge: as in z4c_rhs (the slicing uses K − 2(1 − s)Θ = K̂ in both cases)
-    if p.evolve_lapse {
-        r[Z_ALPHA] = if p.harmonic { -alpha * alpha * khat } else { -2.0 * alpha * khat };
-    }
-    if p.evolve_shift && p.harmonic_shift {
-        for i in 0..3 {
-            let (mut ga, mut gc) = (0.0, 0.0);
-            for j in 0..3 {
-                ga += ginv(i, j) * dal[j];
-                gc += ginv(i, j) * dchi[j];
-            }
-            r[Z_BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * ghat[i] + 0.5 * gc);
-        }
-    } else if p.evolve_shift && p.driver_unit {
-        for i in 0..3 {
-            r[Z_BETA + i] = ghat[i] - p.eta * beta[i];
-        }
-    } else if p.evolve_shift {
-        for i in 0..3 {
-            r[Z_BETA + i] = 0.75 * ghat[i] - p.eta * beta[i];
-        }
-    }
-    for f in 0..Z4C_FIELDS {
-        let frozen = (f == Z_ALPHA && !p.evolve_lapse) || (f >= Z_BETA && !p.evolve_shift);
-        if !frozen {
-            r[f] += adv[f];
-        }
-    }
-    r
+    // gauge: as in z4c_rhs (the slicing uses K − 2(1 − s)Θ = K̂ in both cases, or K with lapse_full_k)
+    let rb = gauge_and_advection(&mut r, u, d, adv, p, chi, &gim, drv);
+    (r, rb)
 }
 
 #[cfg(test)]
@@ -830,7 +925,7 @@ mod tests {
                 println!("{name} vs Z4c where the Z4 constraints hold (ρ = {}): max |Δ| = {diff:.2e} (scale {scale:.2e})", m.rho);
                 assert!(diff < 1e-6 * scale, "{name}: {diff:e} (scale {scale:e}); field-wise {:?}", r.iter().zip(&reference).map(|(a, b)| a - b).collect::<Vec<_>>());
             }
-            let r = z4_sc_rhs_with(&u, &d, &adv, &m, &base, 1.0, 0.0);
+            let r = z4_sc_rhs_with(&u, &d, &adv, &m, &base, 1.0, 0.0, None).0;
             let diff = r.iter().zip(&reference).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             assert!(diff < 1e-6 * scale, "(s, c) = (1, 0): {diff:e}");
             // away from the constraints the schemes must differ (the constraint terms are active)
@@ -840,6 +935,108 @@ mod tests {
             let (z, cc) = (z4c_rhs(&v, &d, &adv, &m, &base), z4c_rhs(&v, &d, &adv, &m, &Z4cParams { scheme: Scheme::Ccz4, ..base }));
             assert!(z.iter().zip(&cc).any(|(a, b)| (a - b).abs() > 1e-6), "CCZ4 terms inactive");
         }
+    }
+
+    /// The Gamma driver in B form (`driver_b`) and the full-K lapse (`lapse_full_k`) at a generic point, for every
+    /// scheme. The B form changes only β's right-hand side and adds B's: the other 21 values are the integrated
+    /// driver's bit for bit; with B = Γ̃ − (4/3)ηβ (the value for which the two drivers coincide, see
+    /// z4c_grid's `b_form_driver_equals_the_integrated_driver`) ¾B = ¾Γ̃ − ηβ up to rounding; and
+    /// ∂_t B^i = ∂_0 Γ̃^i − ηB^i + β·∂B^i with ∂_0 Γ̃^i = (Γ̃ rhs) − β·∂Γ̃^i. The full-K lapse is
+    /// −2α(K̂ + 2Θ) + β·∂α (−α²(K̂ + 2Θ) + β·∂α harmonic). The `Debug` form of the default parameters (part of
+    /// every run's checkpoint identity) is that of the release before these options.
+    #[test]
+    fn gamma_driver_b_form_and_full_k_lapse_at_a_point() {
+        let mut u = generic_fields([0.3, -0.2, 0.5]);
+        u[Z_THETA] = 0.04;
+        u[Z_GAM..Z_GAM + 3].copy_from_slice(&[0.02, -0.03, 0.015]);
+        // arbitrary (not consistent) derivatives and advection terms: the identities are algebraic
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut rnd = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            0.1 * ((seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5)
+        };
+        let mut d = Z4cDerivs::default();
+        for k in 0..3 {
+            d.dchi[k] = rnd();
+            d.dkhat[k] = rnd();
+            d.dtheta[k] = rnd();
+            d.dalpha[k] = rnd();
+            for i in 0..3 {
+                d.dgam[k][i] = rnd();
+                d.dbeta[k][i] = rnd();
+            }
+            for c in 0..6 {
+                d.dgt[k][c] = rnd();
+            }
+        }
+        for kl in 0..9 {
+            let (k, l) = (kl / 3, kl % 3);
+            if l < k {
+                continue;
+            }
+            let v = rnd();
+            d.ddchi[k * 3 + l] = v;
+            d.ddchi[l * 3 + k] = v;
+            let v = rnd();
+            d.ddalpha[k * 3 + l] = v;
+            d.ddalpha[l * 3 + k] = v;
+            for c in 0..6 {
+                let v = rnd();
+                d.ddgt[k * 3 + l][c] = v;
+                d.ddgt[l * 3 + k][c] = v;
+            }
+            for i in 0..3 {
+                let v = rnd();
+                d.ddbeta[k * 3 + l][i] = v;
+                d.ddbeta[l * 3 + k][i] = v;
+            }
+        }
+        let adv: [f64; Z4C_FIELDS] = std::array::from_fn(|_| rnd());
+        let adv_b = [rnd(), rnd(), rnd()];
+        let m = Z4cMatter::default();
+        for scheme in [Scheme::Z4c, Scheme::Ccz4, Scheme::Z4cc] {
+            let p = Z4cParams { scheme, eta: 1.7, ..Z4cParams::default() };
+            let b: [f64; 3] = std::array::from_fn(|i| u[Z_GAM + i] - 4.0 / 3.0 * p.eta * u[Z_BETA + i]);
+            let r = z4c_rhs(&u, &d, &adv, &m, &p);
+            let (rf, rb) = z4c_rhs_driver_b(&u, &b, &d, &adv, &adv_b, &m, &Z4cParams { driver_b: true, ..p });
+            for f in 0..Z4C_FIELDS {
+                if (Z_BETA..Z_BETA + 3).contains(&f) {
+                    assert!((rf[f] - r[f]).abs() < 1e-15, "{scheme:?}: β rhs {} vs {}", rf[f], r[f]);
+                } else {
+                    assert_eq!(rf[f].to_bits(), r[f].to_bits(), "{scheme:?}: field {f}");
+                }
+            }
+            // ∂_0 Γ̃ from the advection-free right-hand side
+            let no_adv = z4c_rhs(&u, &d, &[0.0; Z4C_FIELDS], &m, &p);
+            for i in 0..3 {
+                let expect = no_adv[Z_GAM + i] - p.eta * b[i] + adv_b[i];
+                assert!((rb[i] - expect).abs() < 1e-15, "{scheme:?}: B rhs {} vs {expect}", rb[i]);
+                assert_eq!(rf[Z_BETA + i].to_bits(), (0.75 * b[i] + adv[Z_BETA + i]).to_bits());
+            }
+            // frozen shift: β and B do not move
+            let frozen = Z4cParams { driver_b: true, evolve_shift: false, ..p };
+            let (rf0, rb0) = z4c_rhs_driver_b(&u, &b, &d, &adv, &adv_b, &m, &frozen);
+            assert!(rb0 == [0.0; 3] && rf0[Z_BETA..Z_BETA + 3] == [0.0; 3]);
+            // the full-K lapse
+            let k = u[Z_KHAT] + 2.0 * u[Z_THETA];
+            for harmonic in [false, true] {
+                let q = Z4cParams { harmonic, lapse_full_k: true, ..p };
+                let rk = z4c_rhs(&u, &d, &adv, &m, &q);
+                let a = u[Z_ALPHA];
+                let expect = if harmonic { -a * a * k } else { -2.0 * a * k } + adv[Z_ALPHA];
+                assert_eq!(rk[Z_ALPHA].to_bits(), expect.to_bits(), "{scheme:?}, harmonic {harmonic}");
+                let r0 = z4c_rhs(&u, &d, &adv, &m, &Z4cParams { harmonic, ..p });
+                assert!(rk.iter().zip(&r0).enumerate().all(|(f, (x, y))| f == Z_ALPHA || x.to_bits() == y.to_bits()));
+                assert!((rk[Z_ALPHA] - r0[Z_ALPHA]).abs() > 1e-3, "Θ ≠ 0: the two lapses differ");
+            }
+        }
+        assert_eq!(
+            format!("{:?}", Z4cParams::default()),
+            "Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: Z4c }"
+        );
+        assert!(format!("{:?}", Z4cParams { driver_b: true, lapse_full_k: true, ..Z4cParams::default() }).contains("driver_b: true, lapse_full_k: true, scheme: Z4c"));
     }
 
     /// Constraint damping against the damped Z4 equations (Gundlach et al. 2005): flat space at rest
@@ -1266,7 +1463,7 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
 
         let (chidot, gtdot, ktrdot, atdot) = z4c_from_adm_rates(x);

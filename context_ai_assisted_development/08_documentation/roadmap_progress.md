@@ -256,6 +256,13 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       *13 Dec, night: binary_r1_wide (chain_points 69 on every chain level) stopped at t = 65: a level-6 box would leave
       its level-5 parent while following (chain_points is the same on every chain level, so wider fine boxes need the
       parent chain wider still). Redo with chains_from one level later or a per-level chain size.*
+      *14 Dec: the paper's gauge as an option (branch worktree-agent-ac655388a03e7596d): `shift = "gamma-driver-b"`
+      (Eq. 27, "000": ∂₀βⁱ = ¾Bⁱ, ∂₀Bⁱ = ∂₀Γ̃ⁱ − ηBⁱ) and `lapse_k = "full"` (Eq. 25 with K = K̂ + 2Θ), CPU and
+      GPU (GP18, GR9 to run on the 4090). Finding: with "000", ¾Bⁱ − ¾Γ̃ⁱ + ηβⁱ is advected unchanged, also by the
+      discretisation, and puncture data start with it zero, so the B form equals our integrated driver to rounding
+      (test: 4e-14 after 40 steps of a puncture). Any change in R1 must come from the full-K lapse (it moves the
+      punctures of a short test binary by 7e-4 against 5e-3 of motion). Run file binary_r1_bform.toml (B form,
+      η = 2 as BAMχ2, full K) for the 4090.*
 - [ ] 2g-c. The R1 waveform against the catalogue (user decision 14 Dec, for 0.7): the (2,2) strain against
       SXS:BBH:1132 (peak amplitude and time, frequencies, mismatch; `benchmarks/tools/compare_catalogue.py`), with a
       convergence plot over the three resolutions, published on the study page.
@@ -742,6 +749,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 13:55: 2g-b: the paper's gauge added as an option (B-form Gamma driver "000", full-K 1+log lapse), CPU and GPU, on branch worktree-agent-ac655388a03e7596d. For puncture data the "000" B form is our integrated driver to rounding (shown analytically and in tests), so only the full-K lapse can move R1's Ψ₄ peak; binary_r1_bform.toml ready for the 4090, with GPU tests GP18 and GR9 to run first. Existing runs bit for bit unchanged (parent vs new, and a parent checkpoint resumed by the new build).
 - 14 Dec 2026, 13:05: 2g-b: κ₁ = 0 leaves the Ψ₄ peak at r = 40 at 213.6 (κ₁ = 0.02: 213.6): constraint damping excluded. Next: R1 with spectral initial data (as the paper), queued on the 4090 after the star reference recording.
 - 14 Dec 2026, 12:20: fluid excision merged (GPU GF1–GF4 bit for bit on the RTX 4090). Study 2 at h = 0.125 (193³) now completes to t = 80: horizon from t = 51 (h = 0.25: 55), M_irr 1.4505 at t = 58 (h = 0.25: 1.4565 at t = 62; star's gravitational mass 1.4476, so 0.2% above it against 0.6%), then drifting down to 1.4437 by t = 80 (−0.5%; the area cannot shrink, so a numerical error of the shrinking coordinate horizon). Collapse time and late horizon need a third resolution.
 - 14 Dec 2026, 11:50: user decisions: movie improvements (smoother waves, no junk radiation, web size), a description of what each visualization shows, and 3D visualizations (7h-b): a height surface now, a volume rendering after 0.7.

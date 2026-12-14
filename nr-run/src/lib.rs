@@ -20,7 +20,7 @@
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
 //!                                    --every 10 --ko 0 --kappa1 0
-//!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc] --out DIR
+//!                                    --gauge specified|puncture|puncture-ch|puncture-b [--scheme z4c|ccz4|z4cc] --out DIR
 //! ```
 //!
 //! Run files: format 2 (any evolution the package can do, `numerical_relativity::runfile`), one HDF5
@@ -40,7 +40,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: nr-run run [--out DIR] [--prepare-ahead auto|always|never] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run plugins | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc] [--out DIR]");
+    eprintln!("usage: nr-run run [--out DIR] [--prepare-ahead auto|always|never] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run plugins | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch|puncture-b] [--scheme z4c|ccz4|z4cc] [--out DIR]");
     ExitCode::from(2)
 }
 

@@ -170,18 +170,19 @@ impl Testbed {
     pub fn params(&self, kappa1: f64, gauge: TestbedGauge) -> Z4cParams {
         match gauge {
             TestbedGauge::Specified if matches!(self, Testbed::ShiftedGaugeWave { .. }) => {
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c }
             }
             TestbedGauge::Specified if *self == Testbed::GowdyExpanding => {
                 // lapse prescribed by the runner (frozen in the equations)
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c }
             }
             TestbedGauge::Specified => {
                 let harmonic = !matches!(self, Testbed::LinearWave);
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c }
             }
-            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c },
-            TestbedGauge::PunctureCh => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: true, scheme: crate::z4c::Scheme::Z4c },
+            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c },
+            TestbedGauge::PunctureCh => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: true, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c },
+            TestbedGauge::PunctureB => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, driver_b: true, lapse_full_k: true, scheme: crate::z4c::Scheme::Z4c },
         }
     }
 
@@ -241,6 +242,9 @@ pub enum TestbedGauge {
     Puncture,
     /// As `Puncture`, with the Gamma driver's coefficient 1 instead of ¾ (as Cao & Hilditch 2012 ran Z4c).
     PunctureCh,
+    /// The gauge of Brügmann et al. 2008 (Eqs. 25–27, "000"): 1+log slicing with the full K = K̂ + 2Θ and the
+    /// Gamma driver in B form, ∂_0 β^i = ¾B^i, ∂_0 B^i = ∂_0 Γ̃^i − ηB^i, η = 2 (B^i starts at zero).
+    PunctureB,
 }
 
 impl TestbedGauge {
@@ -249,6 +253,7 @@ impl TestbedGauge {
             "specified" => Some(Self::Specified),
             "puncture" => Some(Self::Puncture),
             "puncture-ch" => Some(Self::PunctureCh),
+            "puncture-b" => Some(Self::PunctureB),
             _ => None,
         }
     }
@@ -257,6 +262,7 @@ impl TestbedGauge {
             Self::Specified => "specified",
             Self::Puncture => "puncture",
             Self::PunctureCh => "puncture-ch",
+            Self::PunctureB => "puncture-b",
         }
     }
 }
@@ -404,6 +410,9 @@ fn step_prescribed_lapse(g: &mut Z4cGrid, test: Testbed, t: f64, dt: f64, params
 pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), f64> {
     let mut g = initial_grid(r.test, r.rho);
     let params = crate::z4c::Z4cParams { scheme: r.scheme, ..r.test.params(r.kappa1, r.gauge) };
+    if params.driver_b {
+        g.add_driver_b();
+    }
     let dx = 1.0 / (50 * r.rho) as f64;
     let dt = r.test.courant() * dx;
     let steps_per_out = (r.every / dt).round() as usize;
@@ -523,5 +532,65 @@ mod tests {
         for t in [Testbed::RobustStability, Testbed::LinearWave, Testbed::GaugeWave { amplitude: 0.01 }, Testbed::GaugeWave { amplitude: 0.1 }, Testbed::ShiftedGaugeWave { amplitude: 0.1 }, Testbed::GowdyExpanding, Testbed::GowdyCollapsing] {
             assert_eq!(Testbed::parse(&t.name()), Some(t));
         }
+    }
+
+    /// The gauge of Brügmann et al. 2008 (`--gauge puncture-b`: full-K 1+log slicing, Gamma driver in B form) on
+    /// two testbeds. Robust stability over 60 crossing times (ρ = 1, 2): the constraint noise decays and γ_xx
+    /// drifts at most linearly, as with the integrated driver. A gauge wave (A = 0.1) evolved in this gauge, which makes β and B^i nonzero, converges
+    /// at 4th order (self-convergence over ρ = 1, 2, 4 at T = 1, in γ̃_xx, β^x and B^x).
+    #[test]
+    fn b_form_gauge_on_the_testbeds() {
+        let mut finals = Vec::new();
+        for gauge in [TestbedGauge::Puncture, TestbedGauge::PunctureB] {
+            for rho in [1, 2] {
+                let r = TestbedRun { test: Testbed::RobustStability, rho, t_end: 60.0, every: 10.0, eps_ko: 0.02, kappa1: 0.02, gauge, scheme: crate::z4c::Scheme::Z4c };
+                let mut rows = Vec::new();
+                run(&r, |row| rows.push(*row)).unwrap();
+                let (first, last) = (rows[0], *rows.last().unwrap());
+                let peak = rows.iter().map(|r| r.hamiltonian_linf).fold(0.0, f64::max);
+                println!("robust stability, {} ρ = {rho}: H_linf {:.2e} → {:.2e} (peak {peak:.2e}), max|γ_xx − 1| {:.2e} → {:.2e}",
+                    gauge.name(), first.hamiltonian_linf, last.hamiltonian_linf, first.error, last.error);
+                // the constraint noise decays; γ_xx drifts linearly (a zero-speed gauge mode of the puncture gauge,
+                // the same with either driver), not exponentially
+                let mid = rows[rows.len() / 2];
+                assert!(peak <= first.hamiltonian_linf && last.hamiltonian_linf < 0.1 * first.hamiltonian_linf, "{}: H grows", gauge.name());
+                assert!(last.error < 2.5 * mid.error, "{}: γ_xx − 1 grows faster than linearly: {:e} → {:e}", gauge.name(), mid.error, last.error);
+                finals.push(last.error);
+            }
+        }
+        // the B form drifts as the integrated driver does
+        for rho in 0..2 {
+            assert!(finals[2 + rho] < 3.0 * finals[rho], "ρ = {}: {:e} vs {:e}", rho + 1, finals[2 + rho], finals[rho]);
+        }
+        let test = Testbed::GaugeWave { amplitude: 0.1 };
+        let p = test.params(0.0, TestbedGauge::PunctureB);
+        assert!(p.driver_b && p.lapse_full_k);
+        let state = |rho: usize| {
+            let mut g = initial_grid(test, rho);
+            g.add_driver_b();
+            let dx = 1.0 / (50 * rho) as f64;
+            let dt = 0.25 * dx;
+            for _ in 0..(1.0 / dt).round() as usize {
+                g.step_rk4(dt, &p, 0.0);
+            }
+            g
+        };
+        let (g1, g2, g4) = (state(1), state(2), state(4));
+        let mut moved = 0.0f64;
+        for (name, f) in [("γ̃_xx", Z_GT), ("β^x", Z_BETA), ("B^x", crate::z4c::Z_DRIVER_B)] {
+            let (mut e12, mut e24) = (0.0f64, 0.0f64);
+            for i in 0..50 {
+                let (a, b, c) = (g1.get(i, 0, 0, f), g2.get(2 * i, 0, 0, f), g4.get(4 * i, 0, 0, f));
+                e12 = e12.max((a - b).abs());
+                e24 = e24.max((b - c).abs());
+                if f == Z_BETA {
+                    moved = moved.max(c.abs());
+                }
+            }
+            let order = (e12 / e24).log2();
+            println!("gauge wave A = 0.1 in the B-form gauge, T = 1: {name}: |u₁ − u₂| {e12:.2e}, |u₂ − u₄| {e24:.2e}, order {order:.2}");
+            assert!(order > 3.6, "{name}: order {order:.2}");
+        }
+        assert!(moved > 1e-3, "the shift should move ({moved:e})");
     }
 }

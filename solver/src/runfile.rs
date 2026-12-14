@@ -23,7 +23,8 @@
 //! spin = [0.0, 0.0, 0.0]
 //! [gauge]
 //! lapse = "1+log"          # "1+log", "harmonic", "frozen"
-//! shift = "gamma-driver"   # "gamma-driver", "harmonic", "frozen"
+//! shift = "gamma-driver"   # "gamma-driver", "gamma-driver-b" (B form, with B^i evolved), "harmonic", "frozen"
+//! lapse_k = "k-hat"        # the K of the slicing: "k-hat" (K̂, Z4c's usual) or "full" (K = K̂ + 2Θ, as BSSN)
 //! eta = 2.0
 //! kappa1 = 0.02
 //! initial_lapse = "pre-collapsed"   # or "one"
@@ -418,7 +419,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         Some(_) => return Err("[gauge] must be a table".into()),
         None => &empty,
     };
-    check_keys(ga, "gauge", &["lapse", "shift", "eta", "kappa1", "kappa2", "initial_lapse", "scheme"])?;
+    check_keys(ga, "gauge", &["lapse", "shift", "eta", "kappa1", "kappa2", "initial_lapse", "scheme", "lapse_k"])?;
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let shift = text(ga, "gauge", "shift", "gamma-driver")?;
     let (evolve_lapse, harmonic) = match lapse {
@@ -427,12 +428,21 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         "frozen" => (false, false),
         l => return Err(format!("[gauge] lapse: '{l}' (1+log, harmonic, frozen)")),
     };
-    let (evolve_shift, harmonic_shift) = match shift {
-        "gamma-driver" => (true, false),
-        "harmonic" => (true, true),
-        "frozen" => (false, false),
-        s => return Err(format!("[gauge] shift: '{s}' (gamma-driver, harmonic, frozen)")),
+    let (evolve_shift, harmonic_shift, driver_b) = match shift {
+        "gamma-driver" => (true, false, false),
+        "gamma-driver-b" => (true, false, true),
+        "harmonic" => (true, true, false),
+        "frozen" => (false, false, false),
+        s => return Err(format!("[gauge] shift: '{s}' (gamma-driver, gamma-driver-b, harmonic, frozen)")),
     };
+    let lapse_full_k = match text(ga, "gauge", "lapse_k", "k-hat")? {
+        "k-hat" => false,
+        "full" => true,
+        v => return Err(format!("[gauge] lapse_k: '{v}' (k-hat, full)")),
+    };
+    if lapse_full_k && !evolve_lapse {
+        return Err("[gauge] lapse_k = \"full\" needs an evolved lapse (1+log or harmonic)".into());
+    }
     let pre = match text(ga, "gauge", "initial_lapse", "one")? {
         "one" => false,
         "pre-collapsed" => true,
@@ -455,6 +465,8 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             evolve_shift,
             harmonic_shift,
             driver_unit: false,
+            driver_b,
+            lapse_full_k,
             scheme,
         },
         pre_collapsed_lapse: pre,
@@ -508,6 +520,9 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         if !(0.0..1.0).contains(&a) {
             return Err(format!("[evolution] fluid_excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)"));
         }
+    }
+    if gauge.params.driver_b && matches!(initial_data, InitialDataSpec::Tov { .. } | InitialDataSpec::Other { .. }) {
+        return Err("[gauge] shift = \"gamma-driver-b\" is available for vacuum runs (initial_data kind = \"flat\" or \"punctures\")".into());
     }
     if let InitialDataSpec::Tov { .. } = initial_data {
         if grid.levels != 1 {

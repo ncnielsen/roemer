@@ -1,0 +1,58 @@
+# R1 (as binary_r1.toml) in the gauge of Brügmann et al. 2008 (Phys. Rev. D 77, 024027, Eqs. 25–27; roadmap 2g-b,
+# 14 Dec 2026): the 1+log slicing with the full trace K = K̂ + 2Θ, (∂t − β^i∂i)α = −2αK (Eq. 25), and the Gamma
+# driver in B form with the "000" choice (Eq. 27 with ∂t → ∂0 = ∂t − β^i∂i everywhere, Sec. II.D):
+# ∂0 β^i = ¾B^i, ∂0 B^i = ∂0 Γ̃^i − ηB^i, η = 2 as in their BAMχ2 runs. Purpose: run R1 the paper's way, to see
+# whether the gauge explains part of the ~7 M between our Ψ₄ (2,2) peak at r = 40 and their t_max = 203.9 M.
+# Expectation: for puncture data (Γ̃ = β = B = 0 at t = 0) the "000" B form equals our integrated driver to
+# rounding, so a change would come from the full-K lapse. Everything else is binary_r1.toml unchanged.
+format = 2
+[grid]
+spacing = 2.0
+points = 81
+levels = 7
+chains_from = 4
+chain_points = 45
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.483
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.133, 0.0]
+[[initial_data.puncture]]
+mass = 0.483
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.133, 0.0]
+[gauge]
+initial_lapse = "pre-collapsed"
+shift = "gamma-driver-b"
+eta = 2.0
+lapse_k = "full"
+[evolution]
+t_end = 250.0
+device = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+puncture = 1
+level = 6
+r0 = 0.3
+[[observe]]
+kind = "horizon"
+every = 2.0
+level = 5
+r0 = 1.0
+l_max = 8
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [30.0, 40.0, 50.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 10.0
+level = 4
+r_in = 5.0
+r_out = 8.0

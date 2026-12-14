@@ -124,7 +124,8 @@ spin = [0.0, 0.0, 0.0]
 
 [gauge]
 lapse = "1+log"          # "1+log", "harmonic", "frozen"
-shift = "gamma-driver"   # "gamma-driver", "harmonic", "frozen"
+shift = "gamma-driver"   # "gamma-driver", "gamma-driver-b", "harmonic", "frozen"
+lapse_k = "k-hat"        # or "full": the slicing with K = K̂ + 2Θ instead of K̂
 eta = 2.0
 kappa1 = 0.02
 initial_lapse = "pre-collapsed"    # or "one"
@@ -186,6 +187,11 @@ a `horizon` observer it never acts. [Neutron stars](fluids.md) explains the choi
 
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
 `"z4cc"`, as in the [benchmarks](benchmarks.md).
+
+**The gauge of a published binary.** `shift = "gamma-driver-b"` evolves the Gamma driver in its B form, with an
+extra field Bⁱ (∂₀βⁱ = ¾Bⁱ, ∂₀Bⁱ = ∂₀Γ̃ⁱ − ηBⁱ, where ∂₀ = ∂ₜ − βʲ∂ⱼ), and `lapse_k = "full"` slices with the
+full trace K = K̂ + 2Θ instead of K̂, as BSSN does. Together they're the gauge of Brügmann et al. (2008). The B
+form is for vacuum runs only. [Black holes](black-holes.md) explains when it actually changes the result.
 
 The notes below explain the behaviours that don't fit in a table.
 
