@@ -180,11 +180,13 @@ These are the checks (`fluid_tree` and `runner::refined_fluid` tests):
 | The same on a fixed curved spacetime | rest mass conserved to 4 × 10⁻¹⁴ with refluxing, 7 × 10⁻⁶ without |
 | Three levels of boxes following a blob | D, S_i and τ conserved to 4 × 10⁻¹⁵ through six moves of the finest box |
 | Shock tube running into a refined box | in the box closer to the fine 1D solution than one coarse level (mean error 0.073 against 0.111), shock one fine cell ahead of the fine 1D solution, upstream the refined run differs from one level by 1.4 × 10⁻³ against that run's own error 0.15 (no reflections) |
-| Static TOV star on two and three levels | see below |
-| Boosted star followed by its box | see below |
+| Static TOV star on two and three levels, spacetime fixed, to t = 10 | central density within 0.17% (two levels, h = 0.5 and 0.25; three levels, h = 1 to 0.25: 0.17%), as on one level at h = 0.25 (0.17%); refining both levels to 0.25 and 0.125 gives 0.046%, second order |
+| Boosted star (v = 0.2) coupled to Z4c, its box following | with lapse and shift held at the boosted star's it moves 0.988 against v t = 1.0 by t = 5; the box follows; the largest density stays within 0.07%, the rest mass within 0.1% |
 | Stop and resume of a refined, coupled star | bit for bit |
 
-STATIC_AND_BOOSTED
+With the usual moving-puncture gauge the boosted star moves more slowly in the coordinates (0.41 by t = 5): the
+Gamma driver's damping removes the shift that comes with the boost, and the coordinate speed depends on the shift.
+That's the gauge, not the star, and the box follows it all the same.
 
 A star on refined levels in a run file is a `tov` star with `levels > 1`:
 

@@ -360,7 +360,7 @@ impl Valencia {
         (self.eos.gamma - 1.0) * self.rho_atm * 1e-6
     }
 
-    pub(crate) fn to_cons(&self, m: &Metric, q: &Prim5) -> Cons5 {
+    pub(crate) fn to_cons(self, m: &Metric, q: &Prim5) -> Cons5 {
         let v = [q[1], q[2], q[3]];
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
@@ -373,7 +373,7 @@ impl Valencia {
 
     /// Primitives from conserved variables (undensitized and reduced to the 1D problem: the
     /// magnitude of S fixes |v|, its direction v_i). Below the floor: atmosphere.
-    pub(crate) fn to_prim(&self, m: &Metric, u: &Cons5, guess: &Prim5) -> Result<Prim5, String> {
+    pub(crate) fn to_prim(self, m: &Metric, u: &Cons5, guess: &Prim5) -> Result<Prim5, String> {
         let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
         // cells near the floor are atmosphere (a factor 100 of margin keeps the recovery away from

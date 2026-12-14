@@ -39,6 +39,8 @@
 //! prolongation or restriction recover their primitives with the same rules. The atmosphere resets change the rest
 //! mass by atmosphere amounts, as on one level.
 
+#![allow(clippy::needless_range_loop)] // index loops over the five conserved variables and the stages
+
 use crate::fluid::GammaLaw;
 use crate::fluid3d::{Cons5, Prim5};
 use crate::fluid_cells::{prolong, CellFluid, Faces, GHOST};
