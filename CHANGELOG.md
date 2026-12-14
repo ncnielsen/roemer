@@ -90,6 +90,20 @@ All notable changes are recorded here. The format follows
   the interior (6 n² points). The refinement kernels `rf_set` and `rf_acc_add` are gone.
 
 ### Fixed
+- A star that collapses to a black hole no longer stops a few M after the horizon forms (study 2: h = 0.25 at
+  t = 54–62, h = 0.125 at t = 58.5 with "con2prim failed … D = NaN"). The fluid went bad first, not the spacetime:
+  next to the puncture the metric changes by a factor of 10–40 between neighbouring points, a fluid state that is
+  slower than light at its point became faster than light in the metric averaged to a face, and the face flux was
+  NaN. Hydro-excision, as in AthenaK (Fields et al. 2025, lapse below 0.2) and Thierfelder et al. 2011 (well inside
+  the apparent horizon, the same star): once a `horizon` observer has found an apparent horizon, the fluid inside it
+  where the lapse is below `[evolution] fluid_excision_lapse` (new key, default 0.2, 0 turns it off), or whose
+  primitive recovery fails (reset to the atmosphere as in GR-Athena++), is held at the atmosphere, on the processor
+  and the GPU alike (GPU test GF4). Processor reproduction (`collapse_vm005_h025`, 49³): identical bit for bit up to
+  the first horizon at t = 41, then completes to t = 80 instead of stopping at t = 54.3. The log and the output
+  attribute `fluid_excision` say when it first acts. Runs in which no horizon is found are unchanged bit for bit,
+  and checkpoints stay valid (the key enters the checkpoint identity only when given). `Fluid3d` gains `excision_lapse`, `excision_radius`
+  and `excised`; `StarStepper` gains `excised` and `set_excision_radius`. The release integration test's star case
+  now expects the run to complete; its values after t = 55 are to be recorded again.
 - Merged refinement boxes are now large enough for their boxes at any orientation about the new centre. A box
   merged while the black holes were on a diagonal was too small a quarter orbit later, when the same separation lay
   along an axis, and a run stopped with "a box … would leave its parent" (R1 with wider boxes, at t = 65). Runs whose

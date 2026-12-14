@@ -113,6 +113,39 @@ wins and the star migrates. The final horizon mass is 0.6% above the star's grav
 the half-width-6 box), consistent with nearly the whole star falling in. Each run ends a few units after the
 horizon forms, when the state inside the black hole becomes NaN (lapse ≈ 0.23 there, inside the horizon).
 
+### Why the runs stopped inside the black hole, and the fix (14 Dec)
+
+The h = 0.125 run (`collapse_vm001_h0125_box12`, 193³) stopped the same way at t = 58.5 ("con2prim failed … D =
+NaN … lapse NaN"). Reproduced on the processor with `collapse_vm005_h025` (49³, bit for bit the GPU's numbers),
+which stops at t = 54.3125. Diagnosis, step by step from t = 54: the **fluid** goes bad first, not the spacetime.
+No field is large (lapse 0.040 at the centre, χ 8·10⁻⁴, K 0.10); then, within one step, the face fluxes next to
+the centre become NaN. Next to the puncture the metric changes steeply from point to point (√γ 17 300 at the
+centre against 450 at the neighbour), and a low-density state (ρ 4·10⁻⁸) that is slower than light at its own
+point has v² = 9.1 in the metric averaged to the face, so W² < 0 there. The NaN fluxes then reach the conserved
+variables and, through the source, the spacetime.
+
+Fix (the standard hydro-excision; `[evolution] fluid_excision_lapse`, default 0.2): once the horizon observer
+has found an apparent horizon, the fluid inside it is held at the atmosphere where the lapse is below 0.2
+(AthenaK, Fields et al. 2025; Thierfelder et al. 2011 for this same star: "a small region well inside the apparent
+horizon") and where its recovery fails (GR-Athena++). A lapse criterion alone would act far too early: the
+central lapse of `collapse_vm001_h025_box12` falls below 0.2 at t ≈ 37, the horizon appears at t = 55.
+
+`collapse_vm005_h025` on the processor (half-width 6, h = 0.25, before → after):
+
+| | before | after |
+|---|---|---|
+| horizon first found | t = 41, M_irr 1.262019 | the same, bit for bit |
+| every series up to t = 41 | | identical, bit for bit (the excision acts from t = 41) |
+| M_irr at t = 52 | 1.473579 | 1.473663 |
+| rest mass outside the horizon, t = 52 | 1.9405·10⁻⁴ | 1.9436·10⁻⁴ |
+| end | NaN at t = 54.3125 | completed to t = 80 |
+| M_irr at t = 60 / 80 | — | 1.473295 / 1.491185 |
+
+After the collapse the whole star is inside (rest mass outside 7·10⁻⁷ from t = 60, the atmosphere); the central
+lapse stays near 0.03–0.04. The horizon's M_irr is flat to 10⁻⁴ until t ≈ 64 and then drifts up by 1.2% by t = 80
+while its coordinate radius shrinks to 0.96 (four grid points) and the finder's residual grows from 0.0035 to
+0.0096: an under-resolved horizon at h = 0.25, to be checked at h = 0.125 on the GPU.
+
 ## Migration, spacing 0.25, box half-width 24 (`runs/migration_h025_box24.toml`, 193³, RTX 4090, 23432 s)
 
 Output: `migration_h025_box24.h5`, the fluid series also as `migration_h025_box24_fluid.csv`.
