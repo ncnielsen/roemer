@@ -72,6 +72,8 @@ pub mod runner;
 pub mod simulation;
 pub mod sphere;
 pub mod testbeds;
+/// Tracer particles carried by the fluid, with their histories (the `tracers` observer).
+pub mod tracers;
 pub mod two_punctures;
 /// Initial data in the extended conformal thin-sandwich formulation: Newton–Krylov on the coupled system, punctures, matter.
 pub mod xcts;

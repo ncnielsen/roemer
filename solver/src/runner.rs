@@ -324,6 +324,14 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
         }
     }
     for (i, o) in rf.observe.iter().enumerate() {
+        if o.kind == "tracers" {
+            if !star {
+                return Err(format!("[[observe {}]] tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)", i + 1));
+            }
+            crate::tracers::TracerSpec::parse(o).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+        }
+    }
+    for (i, o) in rf.observe.iter().enumerate() {
         if o.kind != "horizon" {
             continue;
         }
@@ -921,6 +929,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 }
                 c
             }
+            "tracers" => return Err("observer tracers: tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)".into()),
             k => return Err(format!("observer {k}")),
         };
         let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
@@ -1847,8 +1856,8 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         _ => unreachable!(),
     };
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid", "horizon", "fields"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields)", o.kind));
+        if !["constraints", "adm", "fluid", "horizon", "fields", "tracers"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields, tracers)", o.kind));
         }
     }
     validate(rf)?;
@@ -1927,8 +1936,10 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     for f in fobs.iter().flatten() {
         f.declare(&mut out);
     }
+    // tracers (roadmap 5l): their series are declared when they are placed, at the first step
+    let mut tobs = crate::tracers::observers(&rf.observe, &names, rf.evolution.courant * g.spacing)?;
     for (o, n) in rf.observe.iter().zip(&names) {
-        if o.kind == "fields" {
+        if o.kind == "fields" || o.kind == "tracers" {
             continue;
         }
         let cols: &[&str] = match o.kind.as_str() {
@@ -1968,6 +1979,9 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         if cr.1 < cr.0.len() {
             star_horizon_r = cr.f64s()?;
         }
+        for tb in tobs.iter_mut().flatten() {
+            tb.restore(&cr.f64s()?)?;
+        }
         log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
     }
     // on the GPU, the processor objects are brought up to date only when an observer or a checkpoint
@@ -1995,7 +2009,9 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
         let mut fresh = true;
         if let Some(g) = gpu.as_mut() {
-            let obs_due = rf.observe.iter().enumerate().any(|(i, _)| t + 1e-9 >= next[i]);
+            // tracers read the state at every one of their steps (copied back here as for any observer, so that
+            // their histories equal the processor run's bit for bit)
+            let obs_due = rf.observe.iter().enumerate().any(|(i, _)| t + 1e-9 >= next[i]) || tobs.iter().flatten().any(|tb| tb.is_step(s));
             fresh = s == first || ck_due || obs_due || s == steps;
             if fresh && s > first {
                 g.download_into(&mut fz)?;
@@ -2011,6 +2027,9 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             ck.f64s(&next);
             ck.bytes(&out.to_bytes()?);
             ck.f64s(&star_horizon_r);
+            for tb in tobs.iter().flatten() {
+                ck.f64s(&tb.to_f64s());
+            }
             let tmp = ck_path.with_extension("ckpt.tmp");
             std::fs::write(&tmp, &ck.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
             std::fs::rename(&tmp, &ck_path).map_err(|e| format!("{}: {e}", ck_path.display()))?;
@@ -2022,6 +2041,11 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             }
         }
         for (i, o) in rf.observe.iter().enumerate() {
+            if let Some(tb) = tobs[i].as_mut() {
+                let field = crate::tracers::PointFluid { grid: &fz.grid, fluid: &fz.fluid };
+                tb.at_step(&field, s, t, &mut next[i], o.every, &mut out)?;
+                continue;
+            }
             if t + 1e-9 < next[i] {
                 continue;
             }

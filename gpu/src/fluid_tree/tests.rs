@@ -244,6 +244,14 @@ mod run_file_tests {
                 let (sc, sg) = (c.series(s).unwrap(), g.series(s).unwrap());
                 assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: {} differs from the processor", d.display());
             }
+            // every tracer series (roadmap 5l: per tracer and the summaries) too
+            let tc: Vec<&str> = c.all_series().map(|(n, _)| n).filter(|n| n.starts_with("tracers")).collect();
+            let tg: Vec<&str> = g.all_series().map(|(n, _)| n).filter(|n| n.starts_with("tracers")).collect();
+            assert_eq!(tc, tg, "tracer series: {} has others than the processor", d.display());
+            for s in tc {
+                assert!(!c.series(s).unwrap().rows.is_empty(), "{s}: no rows");
+                assert_eq!(bits(&c.series(s).unwrap().rows), bits(&g.series(s).unwrap().rows), "{s}: {} differs from the processor", d.display());
+            }
             assert_eq!(c.attr("result"), g.attr("result"));
             assert_eq!(c.attr("fluid_excision"), g.attr("fluid_excision"));
             for f in files {
@@ -256,7 +264,8 @@ mod run_file_tests {
     /// GR11: refined fluid runs from run files with `device = "gpu"` write the same output as on the processor, bit
     /// for bit, also when stopped and resumed from a checkpoint on the GPU: a TOV star on two levels coupled to Z4c
     /// with the finer box following it (series and 3D output files), and two boosted stars with one chain of boxes
-    /// each, Cowling, tracked.
+    /// each, Cowling, tracked. Both with tracers (roadmap 5l: integrated on the processor from the state copied back
+    /// at their steps, every coarse step and every third), every tracer series compared.
     #[test]
     fn gpu_refined_star_run_file_matches_cpu() {
         if !gpu_available() {
@@ -287,11 +296,20 @@ r_out = 4.0
 kind = "fields"
 every = 0.75
 fields = ["rho", "alpha", "H"]
+[[observe]]
+kind = "tracers"
+every = 0.25
+count = 12
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 8
+integrate_every = 3
 "#;
         let files = ["star_fields.xmf", "star_fields/000000.h5", "star_fields/000001.h5", "star_fields/000002.h5"];
         let o = compare_runs(follow, &base.join("follow"), &["fluid", "constraints"], &files, Some(3));
         let fl = o.series("fluid").unwrap();
-        println!("GR11 refined star (2 levels, coupled, following): GPU and resumed GPU equal the processor; ρ_c {:.6e} → {:.6e}", fl.rows[0][1], fl.rows.last().unwrap()[1]);
+        println!("GR11 refined star (2 levels, coupled, following, 20 tracers): GPU and resumed GPU equal the processor; ρ_c {:.6e} → {:.6e}", fl.rows[0][1], fl.rows.last().unwrap()[1]);
         let two = r#"
 format = 2
 [grid]
@@ -319,9 +337,13 @@ every = 0.5
 [[observe]]
 kind = "track"
 every = 0.5
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 10
 "#;
         let o = compare_runs(two, &base.join("two"), &["fluid", "track"], &[], Some(2));
-        println!("GR11 two stars with chains (Cowling, tracked): GPU and resumed GPU equal the processor; tracked at t = 1: {:?}", o.series("track").unwrap().rows.last().unwrap());
+        println!("GR11 two stars with chains (Cowling, tracked, 10 tracers): GPU and resumed GPU equal the processor; tracked at t = 1: {:?}", o.series("track").unwrap().rows.last().unwrap());
         let _ = std::fs::remove_dir_all(&base);
     }
 

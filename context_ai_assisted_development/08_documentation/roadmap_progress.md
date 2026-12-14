@@ -480,6 +480,21 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 5k. Modified gravity: scalar–Gauss–Bonnet type theories in a well-posed formulation, for tests of general
       relativity with mergers.
 - [ ] 5l. Tracer particles advected with the fluid (ejecta, mixing), their histories as output.
+      *14 Dec 2026 (helper, branch on feat/refined-fluid-5f b7621bc): module `tracers`, observer `kind = "tracers"` for
+      one-level and refined star runs. dx/dt = αv^i − β^i (Valencia v^i), trilinear interpolation (fluid from cells
+      or points, α, β, γ_ij from the points) on the finest box whose active cells hold the stencil (the fluid is PLM,
+      so higher order gains nothing and overshoots at the surface). Heun (RK2) on the evolution's own states every
+      `integrate_every` coarse steps: no stored fields, no access to the RK stages. Placement by rest mass
+      (stratified, deterministic), lattice (optionally ρ > rho_min) or explicit positions. Per-tracer series (t, x,
+      y, z, ρ, ε, v^i, −u_t, −h u_t, unbound, status) and a summary (moving, left, excised, unbound, unbound mass).
+      Unbound: Bernoulli −h u_t > 1 (default) or geodesic −u_t > 1 (Foucart et al. 2021, PRD 104, 123010, sec. II).
+      Leaving the grid / entering the excised region: status 1 / 2, stopped. GPU: integrated on the processor from
+      the state copied back at tracer steps, so histories equal the processor's bit for bit (added to GF3, compiled,
+      not yet run on the card). Results: uniform flow exact to 6e-16; rotation second order (ratios 4.00); static
+      TOV drift 9.6e-4 by t = 2, within the star's own surface velocities (1.1e-3); boosted star: tracers' mean moves
+      0.344 against the centre of rest mass 0.342; stop/resume bit for bit (one level and refined). Open: run GF3 on
+      the 4090; the refined fluid's GPU port must copy the state back at tracer steps; with tabulated EOS (5e) ε and
+      h_∞ come from the table.*
 
 ## 7. Methods and infrastructure — later (gaps found 12 Dec 2026)
 - [ ] 7a. Discontinuous Galerkin discretisation (exponential convergence for smooth fields) with a finite-volume
@@ -796,6 +811,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
 - 14 Dec 2026, 22:17: 5f on the GPU (helper, branch on b7621bc): refined fluid runs (`device = "gpu"`) evolve on the card, every step on the device, centres of rest mass and box moves through the processor; checked without a card by the new `emulate` feature (kernels as C++, -ffp-contract=off): GF6–GF10 and GR11 equal the processor bit for bit, FMA and reversed-sum controls fail. CPU suite 463 passed. GF6–GF10 (GF10 ignored: --include-ignored) and GR11 to run on the RTX 4090.
+- 14 Dec 2026, 21:09: 5l on the processor (helper, branch on b7621bc): tracer particles (`kind = "tracers"`), Heun on the evolution's states with trilinear interpolation on the finest box; histories of position, ρ, ε, v, −u_t, −h u_t, unbound (Bernoulli default, geodesic optional; Foucart et al. 2021) and status. Uniform flow exact, rotation second order, static star within its own surface velocities, boosted star followed to 0.7%, stop/resume bit for bit. GPU equality by construction (state copied back at tracer steps); GF3 extended, to run on the 4090.
 - 14 Dec 2026, 20:30: 5f on the processor (helper, branch on b853985): fluids on refined grids, cell-centred with refluxing; rest mass, momentum and energy conserved across levels to round-off (2e-14, 1.8e-5 without refluxing); static TOV on refined levels as good as one level at the finest spacing, second-order convergence; boosted star followed by its box; two stars with chains from run files (`kind = "stars"`); existing runs unchanged bit for bit. GPU port, adaptive refinement with fluids and BNS data open.
 - 14 Dec 2026, 16:50: merged into one branch for 0.8 (on top of 0.7.0): 3w-b (CTT solve on the GPU; the fixed-order Poisson dot product changes Bowen–York data, so the release test's R1 case, in the last bits; star and head-on untouched), 3d + 7f (adaptive refinement, tags), 7d (XCTS initial data, `kind = "xcts"`), 3y-5 (nr-farm verification by duplicates).
 - 14 Dec 2026, 17:40: RELEASE 0.7.0 published (approved by the user): six crates on crates.io, tag v0.7.0, guide-release moved to it, website deployed (release notes, news, version plan: 0.8 in progress). Integration test on the RTX 4090 before release: 17/17 within tolerance (log benchmarks/regression/logs/release_0.7.0.log).
