@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-14
+## [0.7.0] — 2026-12-14
 
 Precise initial data, speed and pictures: spectral-accuracy binary initial data, multigrid for the initial-data
 solves, refinement boxes moved on the GPU, horizon diagnostics 6–9 times cheaper, fused RK4 stages on the GPU, 3D and
