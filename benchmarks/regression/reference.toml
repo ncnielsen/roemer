@@ -43,6 +43,9 @@
 # of benchmarks/results/black_holes/binary_r1.md).
 [[case]]
 name = "r1"
+# References re-recorded 14 Dec 2026 on the RTX 4090 after the merge-sizing fix (merged boxes now cover their boxes
+# at any orientation, so R1's merged boxes are larger): the six values moved by 1e-5 to 8e-5 relative, about a hundred
+# times less than R1's resolution error; common_horizon_from unchanged. Star and head-on were unchanged bit for bit.
 run_file = "benchmarks/runs/black_holes/binary_r1.toml"
 gpu = true
 end = "completed"
@@ -53,7 +56,7 @@ measure = "mean_after"
 series = "horizon_3"
 column = "chi"
 t_min = 220.0
-reference = 0.6874401711304287
+reference = 0.6874133340811318
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -62,7 +65,7 @@ measure = "mean_after"
 series = "horizon_3"
 column = "M_H"
 t_min = 220.0
-reference = 0.9600855824168251
+reference = 0.9600769549741964
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -71,7 +74,7 @@ measure = "mean_after"
 series = "horizon_3"
 column = "J_akv"
 t_min = 220.0
-reference = 0.6336587576842889
+reference = 0.6336226303194444
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -80,7 +83,7 @@ measure = "peak_time"
 series = "waves"
 column = "r40_l2m2_re"
 column_im = "r40_l2m2_im"
-reference = 213.60045353588455
+reference = 213.606560435966
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -88,7 +91,7 @@ name = "E_rad"
 measure = "waves_extrapolated_energy"
 mass = 1.01
 order = 1
-reference = 0.03414488968168362
+reference = 0.034142124654481264
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -96,7 +99,7 @@ name = "J_z_rad"
 measure = "waves_extrapolated_jz"
 mass = 1.01
 order = 1
-reference = 0.2459439818380506
+reference = 0.24592936249516212
 tolerance = 1e-5
 
 [[case.quantity]]
