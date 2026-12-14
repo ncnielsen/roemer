@@ -1,0 +1,695 @@
+//! 3D output for visualisation (roadmap 7h): the `fields` observer of format-2 run files, written as XDMF + HDF5,
+//! which ParaView and VisIt open directly.
+//!
+//! For a run `<name>` and an observer series `<series>` (`fields`, or `fields_<k>` when there are several):
+//!
+//! ```text
+//! <name>_<series>.xmf            one XDMF file (XML) describing every output so far (a temporal collection)
+//! <name>_<series>/000000.h5      one HDF5 file per output time (the heavy data), numbered from 0
+//!   /level<L>_box<B>/<field>     a 3-D dataset [nz][ny][nx] (a vector: [nz][ny][nx][3]), float64 or float32
+//! ```
+//!
+//! Each refinement box is its own uniform block (`3DCoRectMesh`, geometry `ORIGIN_DXDYDZ` in global coordinates),
+//! so nested levels and moving or merging boxes are represented exactly; each output time is a spatial collection
+//! of those blocks inside the temporal collection. The data are stored with z the slowest index, as XDMF expects,
+//! so the axes appear as x, y, z in the viewers.
+//!
+//! Every file is written atomically (temporary file, then rename). The XDMF file is rebuilt at every output from
+//! two series in the run's main output (`<series>`: t, blocks; `<series>_blocks`: one row per block), which are
+//! checkpointed with the rest of it: a resumed run continues the same collection, and a stop and resume writes the
+//! same files, byte for byte, as a straight run.
+use crate::fluid3d::Fluid3d;
+use crate::output::RunOutput;
+use crate::runfile::ObserveSpec;
+use crate::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+use crate::z4c_grid::{ExternalSource, Z4cGrid};
+use std::path::{Path, PathBuf};
+
+/// The fields the observer can write: name, components (1 or 3), and whether it needs the fluid.
+pub const FIELDS: [(&str, usize, bool); 26] = [
+    ("alpha", 1, false),
+    ("chi", 1, false),
+    ("psi", 1, false),
+    ("K", 1, false),
+    ("Khat", 1, false),
+    ("Theta", 1, false),
+    ("beta", 3, false),
+    ("Gamma", 3, false),
+    ("gt_xx", 1, false),
+    ("gt_xy", 1, false),
+    ("gt_xz", 1, false),
+    ("gt_yy", 1, false),
+    ("gt_yz", 1, false),
+    ("gt_zz", 1, false),
+    ("At_xx", 1, false),
+    ("At_xy", 1, false),
+    ("At_xz", 1, false),
+    ("At_yy", 1, false),
+    ("At_yz", 1, false),
+    ("At_zz", 1, false),
+    ("H", 1, false),
+    ("M", 1, false),
+    ("abs_psi4", 1, false),
+    ("rho", 1, true),
+    ("press", 1, true),
+    ("vel", 3, true),
+];
+
+fn field_info(name: &str) -> Option<(usize, bool)> {
+    FIELDS.iter().find(|f| f.0 == name).map(|f| (f.1, f.2))
+}
+
+/// The columns of the `<series>_blocks` series.
+pub const BLOCK_COLUMNS: [&str; 10] = ["output", "level", "box", "x0", "y0", "z0", "dx", "nx", "ny", "nz"];
+
+/// The keys of one `fields` observer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FieldsSpec {
+    pub fields: Vec<String>,
+    /// The levels to write (0-based), coarsest first.
+    pub levels: Vec<usize>,
+    /// Every `stride`-th point along each axis (1: all).
+    pub stride: usize,
+    /// 4 (float32) or 8 (float64) bytes per value.
+    pub bytes: usize,
+}
+
+impl FieldsSpec {
+    /// Parse the observer's keys for a run of `n_levels` levels (`star`: a fluid run, which adds `rho` to the
+    /// default fields and allows the fluid's).
+    pub fn parse(o: &ObserveSpec, n_levels: usize, star: bool) -> Result<Self, String> {
+        for k in o.keys.keys() {
+            if !["fields", "levels", "stride", "precision"].contains(&k.as_str()) {
+                return Err(format!("fields observer: unknown key '{k}' (fields, levels, stride, precision)"));
+            }
+        }
+        let fields: Vec<String> = match o.keys.get("fields") {
+            None => {
+                let mut f = vec!["alpha", "chi", "K", "H"];
+                if star {
+                    f.push("rho");
+                }
+                f.into_iter().map(String::from).collect()
+            }
+            Some(toml::Value::Array(a)) => a.iter().map(|v| v.as_str().map(String::from).ok_or("fields observer: fields must be a list of names")).collect::<Result<_, _>>()?,
+            Some(_) => return Err("fields observer: fields must be a list of names, e.g. [\"alpha\", \"chi\"]".into()),
+        };
+        if fields.is_empty() {
+            return Err("fields observer: the list of fields is empty".into());
+        }
+        for (i, f) in fields.iter().enumerate() {
+            match field_info(f) {
+                None => return Err(format!("fields observer: unknown field '{f}' (one of {})", FIELDS.iter().map(|f| f.0).collect::<Vec<_>>().join(", "))),
+                Some((_, true)) if !star => return Err(format!("fields observer: '{f}' needs a fluid (initial_data kind = \"tov\")")),
+                _ => {}
+            }
+            if fields[..i].contains(f) {
+                return Err(format!("fields observer: '{f}' is listed twice"));
+            }
+        }
+        let levels = match o.keys.get("levels") {
+            None => (0..n_levels).collect(),
+            Some(toml::Value::String(s)) if s == "all" => (0..n_levels).collect(),
+            Some(toml::Value::Array(a)) => {
+                let mut v = Vec::new();
+                for x in a {
+                    match x.as_integer() {
+                        Some(l) if l >= 1 && (l as usize) <= n_levels => v.push(l as usize - 1),
+                        _ => return Err(format!("fields observer: levels must be \"all\" or a list of levels 1 to {n_levels}")),
+                    }
+                }
+                v.sort();
+                v.dedup();
+                if v.is_empty() {
+                    return Err("fields observer: the list of levels is empty".into());
+                }
+                v
+            }
+            Some(_) => return Err(format!("fields observer: levels must be \"all\" or a list of levels 1 to {n_levels}")),
+        };
+        let stride = match o.keys.get("stride") {
+            None => 1,
+            Some(v) => match v.as_integer() {
+                Some(s) if s >= 1 => s as usize,
+                _ => return Err("fields observer: stride must be a positive integer".into()),
+            },
+        };
+        let bytes = match o.keys.get("precision").map(|v| v.as_str()) {
+            None | Some(Some("double")) => 8,
+            Some(Some("single")) => 4,
+            _ => return Err("fields observer: precision must be \"double\" or \"single\"".into()),
+        };
+        Ok(Self { fields, levels, stride, bytes })
+    }
+
+    /// Values per point (vectors count three).
+    pub fn components(&self) -> usize {
+        self.fields.iter().map(|f| field_info(f).map_or(1, |i| i.0)).sum()
+    }
+
+    /// Points kept along an axis of `n` points.
+    pub fn kept(&self, n: usize) -> usize {
+        (n - 1) / self.stride + 1
+    }
+}
+
+/// One box to write: its level and index (0-based), grid, global centre, and the fluid on it (star runs) with the
+/// matter source for the constraints.
+pub struct BoxView<'a> {
+    pub level: usize,
+    pub index: usize,
+    pub grid: &'a Z4cGrid,
+    pub origin: [f64; 3],
+    pub fluid: Option<&'a Fluid3d>,
+    pub source: Option<&'a ExternalSource<'a>>,
+}
+
+/// One block's data: per field its values, z slowest ([nz][ny][nx], a vector's three components innermost).
+struct Block {
+    level: usize,
+    index: usize,
+    x0: [f64; 3],
+    dx: f64,
+    dims: [usize; 3],
+    data: Vec<(String, Vec<f64>)>,
+}
+
+/// The `fields` observer: writes one HDF5 file per output and keeps the XDMF file up to date.
+#[derive(Clone, Debug)]
+pub struct FieldsObserver {
+    pub spec: FieldsSpec,
+    /// The series name in the run's output (`fields`, `fields_3`, …).
+    pub series: String,
+    /// `<name>_<series>`: the XDMF file's stem and the folder of the HDF5 files.
+    pub stem: String,
+    pub out_dir: PathBuf,
+    /// Where Ψ₄'s tetrad is centred (the grid's centre).
+    pub centre: [f64; 3],
+}
+
+impl FieldsObserver {
+    pub fn new(o: &ObserveSpec, series: &str, run_name: &str, out_dir: &Path, n_levels: usize, star: bool, centre: [f64; 3]) -> Result<Self, String> {
+        Ok(Self { spec: FieldsSpec::parse(o, n_levels, star)?, series: series.to_string(), stem: format!("{run_name}_{series}"), out_dir: out_dir.to_path_buf(), centre })
+    }
+
+    /// Declare the two series that describe the outputs.
+    pub fn declare(&self, out: &mut RunOutput) {
+        out.declare(&self.series, &["t", "blocks"]);
+        out.declare(&self.blocks_series(), &BLOCK_COLUMNS);
+    }
+
+    fn blocks_series(&self) -> String {
+        format!("{}_blocks", self.series)
+    }
+
+    /// The XDMF file.
+    pub fn xdmf_path(&self) -> PathBuf {
+        self.out_dir.join(format!("{}.xmf", self.stem))
+    }
+
+    /// The HDF5 file of output `k`, relative to the output folder.
+    pub fn h5_name(&self, k: usize) -> String {
+        format!("{}/{k:06}.h5", self.stem)
+    }
+
+    /// Write output at time `t` from `boxes` (those of the chosen levels are kept), record it in `out` and
+    /// rewrite the XDMF file.
+    pub fn observe(&self, out: &mut RunOutput, t: f64, boxes: &[BoxView]) -> Result<(), String> {
+        let k = out.series(&self.series).map_or(0, |s| s.rows.len());
+        let blocks: Vec<Block> = boxes.iter().filter(|b| self.spec.levels.contains(&b.level)).map(|b| self.sample(b)).collect();
+        let dir = self.out_dir.join(&self.stem);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        write_atomic(&self.out_dir.join(self.h5_name(k)), &self.h5_bytes(t, &blocks)?)?;
+        out.push(&self.series, &[t, blocks.len() as f64]);
+        for b in &blocks {
+            out.push(&self.blocks_series(), &[k as f64, (b.level + 1) as f64, (b.index + 1) as f64, b.x0[0], b.x0[1], b.x0[2], b.dx, b.dims[0] as f64, b.dims[1] as f64, b.dims[2] as f64]);
+        }
+        write_atomic(&self.xdmf_path(), self.xdmf(out).as_bytes())
+    }
+
+    /// The values of the chosen fields on box `b`, every `stride`-th point, z slowest.
+    fn sample(&self, b: &BoxView) -> Block {
+        let g = b.grid;
+        let [nx, ny, nz] = g.dims();
+        let s = self.spec.stride;
+        let dims = [self.spec.kept(nx), self.spec.kept(ny), self.spec.kept(nz)];
+        let x0 = [b.origin[0] + g.coord(0), b.origin[1] + g.coord(0), b.origin[2] + g.coord(0)];
+        let constraints = self.spec.fields.iter().any(|f| f == "H" || f == "M").then(|| g.constraint_fields(b.source));
+        let psi4 = self.spec.fields.iter().any(|f| f == "abs_psi4").then(|| {
+            let w = g.weyl_fields();
+            let ok = g.weyl_range();
+            let mut v = vec![f64::NAN; nx * ny * nz];
+            for ix in ok.clone() {
+                for iy in ok.clone() {
+                    for iz in ok.clone() {
+                        let p = (ix * ny + iy) * nz + iz;
+                        let e: [f64; 6] = std::array::from_fn(|c| w[12 * p + c]);
+                        let bb: [f64; 6] = std::array::from_fn(|c| w[12 * p + 6 + c]);
+                        let x = [b.origin[0] + g.coord(ix) - self.centre[0], b.origin[1] + g.coord(iy) - self.centre[1], b.origin[2] + g.coord(iz) - self.centre[2]];
+                        let q = crate::psi4::psi4_from_eb(&e, &bb, x);
+                        v[p] = (q[0] * q[0] + q[1] * q[1]).sqrt();
+                    }
+                }
+            }
+            v
+        });
+        let mut data = Vec::new();
+        for f in &self.spec.fields {
+            let (nc, _) = field_info(f).unwrap();
+            let mut v = Vec::with_capacity(dims[0] * dims[1] * dims[2] * nc);
+            for k in 0..dims[2] {
+                for j in 0..dims[1] {
+                    for i in 0..dims[0] {
+                        let (ix, iy, iz) = (i * s, j * s, k * s);
+                        let p = (ix * ny + iy) * nz + iz;
+                        let get = |c: usize| g.get(ix, iy, iz, c);
+                        let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl.q[p][c]);
+                        match f.as_str() {
+                            "alpha" => v.push(get(Z_ALPHA)),
+                            "chi" => v.push(get(Z_CHI)),
+                            "psi" => v.push(get(Z_CHI).powf(-0.25)),
+                            "K" => v.push(get(Z_KHAT) + 2.0 * get(Z_THETA)),
+                            "Khat" => v.push(get(Z_KHAT)),
+                            "Theta" => v.push(get(Z_THETA)),
+                            "beta" => v.extend((0..3).map(|c| get(Z_BETA + c))),
+                            "Gamma" => v.extend((0..3).map(|c| get(Z_GAM + c))),
+                            "H" => v.push(constraints.as_ref().unwrap().0[p]),
+                            "M" => v.push(constraints.as_ref().unwrap().1[p]),
+                            "abs_psi4" => v.push(psi4.as_ref().unwrap()[p]),
+                            "rho" => v.push(fluid(0)),
+                            "press" => v.push(fluid(4)),
+                            "vel" => v.extend((1..4).map(fluid)),
+                            other => {
+                                let c = ["xx", "xy", "xz", "yy", "yz", "zz"].iter().position(|s| other.ends_with(s)).unwrap();
+                                v.push(get(if other.starts_with("gt") { Z_GT } else { Z_AT } + c));
+                            }
+                        }
+                    }
+                }
+            }
+            data.push((f.clone(), v));
+        }
+        Block { level: b.level, index: b.index, x0, dx: g.h() * s as f64, dims, data }
+    }
+
+    fn h5_bytes(&self, t: f64, blocks: &[Block]) -> Result<Vec<u8>, String> {
+        use hdf5_pure::{AttrValue, FileBuilder};
+        let mut fb = FileBuilder::new();
+        fb.set_attr("time", AttrValue::F64(t));
+        for b in blocks {
+            let mut g = fb.create_group(&block_name(b.level, b.index));
+            g.set_attr("origin_xyz", AttrValue::F64Array(b.x0.to_vec()));
+            g.set_attr("spacing", AttrValue::F64(b.dx));
+            for (name, v) in &b.data {
+                let nc = field_info(name).unwrap().0;
+                let mut shape = vec![b.dims[2] as u64, b.dims[1] as u64, b.dims[0] as u64];
+                if nc > 1 {
+                    shape.push(nc as u64);
+                }
+                let d = g.create_dataset(name);
+                if self.spec.bytes == 4 {
+                    let w: Vec<f32> = v.iter().map(|x| *x as f32).collect();
+                    d.with_f32_data(&w).with_shape(&shape);
+                } else {
+                    d.with_f64_data(v).with_shape(&shape);
+                }
+            }
+            fb.add_group(g.finish());
+        }
+        fb.finish().map_err(|e| format!("HDF5: {e}"))
+    }
+
+    /// The XDMF document for every output recorded in `out`.
+    pub fn xdmf(&self, out: &RunOutput) -> String {
+        let empty = crate::output::Series::default();
+        let times = out.series(&self.series).unwrap_or(&empty);
+        let blocks = out.series(&self.blocks_series()).unwrap_or(&empty);
+        let prec = self.spec.bytes;
+        let mut x = String::from("<?xml version=\"1.0\" ?>\n<!DOCTYPE Xdmf SYSTEM \"Xdmf.dtd\" []>\n<Xdmf Version=\"2.0\">\n <Domain>\n");
+        x += &format!("  <Grid Name=\"{}\" GridType=\"Collection\" CollectionType=\"Temporal\">\n", self.stem);
+        for (k, row) in times.rows.iter().enumerate() {
+            x += &format!("   <Grid Name=\"output{k:06}\" GridType=\"Collection\" CollectionType=\"Spatial\">\n    <Time Value=\"{:?}\" />\n", row[0]);
+            let file = self.h5_name(k);
+            for b in blocks.rows.iter().filter(|b| b[0] as usize == k) {
+                let name = block_name(b[1] as usize - 1, b[2] as usize - 1);
+                let dims = format!("{} {} {}", b[9] as usize, b[8] as usize, b[7] as usize);
+                x += &format!("    <Grid Name=\"{name}\" GridType=\"Uniform\">\n");
+                x += &format!("     <Topology TopologyType=\"3DCoRectMesh\" Dimensions=\"{dims}\" />\n");
+                x += "     <Geometry GeometryType=\"ORIGIN_DXDYDZ\">\n";
+                x += &format!("      <DataItem Name=\"Origin\" Dimensions=\"3\" NumberType=\"Float\" Precision=\"8\" Format=\"XML\">{:?} {:?} {:?}</DataItem>\n", b[5], b[4], b[3]);
+                x += &format!("      <DataItem Name=\"Spacing\" Dimensions=\"3\" NumberType=\"Float\" Precision=\"8\" Format=\"XML\">{:?} {:?} {:?}</DataItem>\n", b[6], b[6], b[6]);
+                x += "     </Geometry>\n";
+                for f in &self.spec.fields {
+                    let nc = field_info(f).unwrap().0;
+                    let (kind, d) = if nc == 1 { ("Scalar", dims.clone()) } else { ("Vector", format!("{dims} {nc}")) };
+                    x += &format!("     <Attribute Name=\"{f}\" AttributeType=\"{kind}\" Center=\"Node\">\n");
+                    x += &format!("      <DataItem Dimensions=\"{d}\" NumberType=\"Float\" Precision=\"{prec}\" Format=\"HDF\">{file}:/{name}/{f}</DataItem>\n");
+                    x += "     </Attribute>\n";
+                }
+                x += "    </Grid>\n";
+            }
+            x += "   </Grid>\n";
+        }
+        x += "  </Grid>\n </Domain>\n</Xdmf>\n";
+        x
+    }
+}
+
+/// The group of a block: `level<L>_box<B>`, counted from 1.
+pub fn block_name(level: usize, index: usize) -> String {
+    format!("level{}_box{}", level + 1, index + 1)
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    std::fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Bytes per output of a `fields` observer and the number of outputs, for `nr-run check`: `boxes` lists the
+/// points per side of every box of every level (0-based level, points).
+pub fn disk_estimate(spec: &FieldsSpec, boxes: &[(usize, usize)], every: f64, t_end: f64) -> (f64, usize) {
+    let per_value = spec.bytes as f64 * spec.components() as f64;
+    let bytes: f64 = boxes.iter().filter(|(l, _)| spec.levels.contains(l)).map(|(_, n)| (spec.kept(*n) as f64).powi(3) * per_value).sum();
+    let outputs = if every > 0.0 { (t_end / every + 1e-9).floor() as usize + 1 } else { 1 };
+    (bytes, outputs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::runner::{build, describe, run, run_with, validate, RunOptions};
+
+    /// A minimal XML reader for the tests (elements, attributes, text; no entities): enough to check the XDMF
+    /// files without a new dependency.
+    #[derive(Debug)]
+    struct El {
+        name: String,
+        attrs: Vec<(String, String)>,
+        text: String,
+        children: Vec<El>,
+    }
+
+    impl El {
+        fn attr(&self, k: &str) -> &str {
+            self.attrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str()).unwrap_or_else(|| panic!("<{}> has no {k}", self.name))
+        }
+        fn all(&self, name: &str) -> Vec<&El> {
+            self.children.iter().filter(|c| c.name == name).collect()
+        }
+        fn one(&self, name: &str) -> &El {
+            let v = self.all(name);
+            assert_eq!(v.len(), 1, "<{}> should hold one <{name}>", self.name);
+            v[0]
+        }
+    }
+
+    fn parse_xml(s: &str) -> El {
+        let mut stack = vec![El { name: "#doc".into(), attrs: vec![], text: String::new(), children: vec![] }];
+        let mut rest = s;
+        while let Some(lt) = rest.find('<') {
+            stack.last_mut().unwrap().text += rest[..lt].trim();
+            rest = &rest[lt..];
+            let gt = rest.find('>').expect("unclosed tag");
+            let tag = &rest[1..gt];
+            rest = &rest[gt + 1..];
+            if tag.starts_with('?') || tag.starts_with('!') {
+                continue;
+            }
+            if let Some(name) = tag.strip_prefix('/') {
+                let el = stack.pop().unwrap();
+                assert_eq!(el.name, name.trim(), "mismatched closing tag");
+                stack.last_mut().unwrap().children.push(el);
+                continue;
+            }
+            let self_closing = tag.ends_with('/');
+            let tag = tag.trim_end_matches('/').trim();
+            let (name, mut a) = tag.split_once(char::is_whitespace).unwrap_or((tag, ""));
+            let mut attrs = Vec::new();
+            while let Some(eq) = a.find('=') {
+                let key = a[..eq].trim().to_string();
+                let v = a[eq + 1..].trim_start();
+                assert!(v.starts_with('"'), "unquoted attribute {key}");
+                let end = v[1..].find('"').unwrap() + 1;
+                attrs.push((key, v[1..end].to_string()));
+                a = &v[end + 1..];
+            }
+            let el = El { name: name.to_string(), attrs, text: String::new(), children: vec![] };
+            if self_closing {
+                stack.last_mut().unwrap().children.push(el);
+            } else {
+                stack.push(el);
+            }
+        }
+        assert_eq!(stack.len(), 1, "unclosed elements");
+        stack.pop().unwrap()
+    }
+
+    fn nums(s: &str) -> Vec<f64> {
+        s.split_whitespace().map(|v| v.parse().unwrap()).collect()
+    }
+
+    /// Read one block attribute's data through the XDMF reference (`file:/group/dataset`), with its shape.
+    fn read_item(dir: &Path, item: &El) -> (Vec<u64>, Vec<f64>) {
+        let (file, path) = item.text.split_once(':').unwrap();
+        let f = hdf5_pure::File::open(dir.join(file)).unwrap();
+        let d = f.dataset(path.trim_start_matches('/')).unwrap();
+        let v = match item.attr("Precision") {
+            "8" => d.read_f64().unwrap(),
+            "4" => d.read_f32().unwrap().into_iter().map(|x| x as f64).collect(),
+            p => panic!("precision {p}"),
+        };
+        (d.shape().unwrap(), v)
+    }
+
+    const BINARY: &str = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 29
+levels = 3
+chains_from = 2
+chain_points = 17
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-1.95, 0.35, -0.15]
+[[initial_data.puncture]]
+mass = 0.4
+position = [1.95, -0.25, 0.45]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 0.4
+[[observe]]
+kind = "fields"
+every = 0.2
+fields = ["alpha", "chi", "psi", "K", "beta", "H", "M", "gt_xy", "abs_psi4"]
+[[observe]]
+kind = "fields"
+every = 0.4
+levels = [1, 3]
+stride = 2
+precision = "single"
+"#;
+
+    /// The XDMF file parses as XML and describes every output and box; the HDF5 data it points to, read back with
+    /// the crate, equal the grid's values (bit for bit at t = 0, against the initial data built again), the geometry
+    /// puts every point where it is (χ against the Brill–Lindquist formula at the XDMF coordinates), and the
+    /// thinned, single-precision observer holds the chosen levels only.
+    #[test]
+    fn xdmf_and_hdf5_describe_the_grid() {
+        let rf = crate::runfile::parse(BINARY).unwrap();
+        validate(&rf).unwrap();
+        assert!(describe(&rf).contains("3D output (observer 1)"), "{}", describe(&rf));
+        let dir = std::env::temp_dir().join(format!("nr_fields_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        run(&rf, "bbh", &dir, &[], |_| {}).unwrap();
+        let tree = build(&rf).unwrap();
+        let doc = parse_xml(&std::fs::read_to_string(dir.join("bbh_fields_1.xmf")).unwrap());
+        let temporal = doc.one("Xdmf").one("Domain").one("Grid");
+        assert_eq!((temporal.attr("GridType"), temporal.attr("CollectionType")), ("Collection", "Temporal"));
+        let outputs = temporal.all("Grid");
+        assert_eq!(outputs.len(), 3);
+        let bl = |x: [f64; 3]| {
+            let psi = 1.0 + 0.5 / (2.0 * ((x[0] + 1.95).powi(2) + (x[1] - 0.35).powi(2) + (x[2] + 0.15).powi(2)).sqrt()) + 0.4 / (2.0 * ((x[0] - 1.95).powi(2) + (x[1] + 0.25).powi(2) + (x[2] - 0.45).powi(2)).sqrt());
+            psi.powi(-4)
+        };
+        let mut worst_chi = 0.0f64;
+        for (k, out) in outputs.iter().enumerate() {
+            assert_eq!(out.attr("CollectionType"), "Spatial");
+            assert_eq!(nums(out.one("Time").attr("Value"))[0], k as f64 * 0.2);
+            let blocks = out.all("Grid");
+            assert_eq!(blocks.len(), 4, "levels 1 and 2 one box each, level 3 one per puncture");
+            for b in blocks {
+                let name = b.attr("Name");
+                let (l, i) = name.trim_start_matches("level").split_once("_box").unwrap();
+                let (l, i): (usize, usize) = (l.parse::<usize>().unwrap() - 1, i.parse::<usize>().unwrap() - 1);
+                let node = &tree.levels[l][i];
+                let n = node.grid.n();
+                let topo = b.one("Topology");
+                assert_eq!(topo.attr("TopologyType"), "3DCoRectMesh");
+                assert_eq!(nums(topo.attr("Dimensions")), [n as f64; 3]);
+                let (cons, weyl) = if k == 0 { (node.grid.constraint_fields(None), node.grid.weyl_fields()) } else { Default::default() };
+                let geo = b.one("Geometry");
+                assert_eq!(geo.attr("GeometryType"), "ORIGIN_DXDYDZ");
+                let items = geo.all("DataItem");
+                let (ozyx, dzyx) = (nums(&items[0].text), nums(&items[1].text));
+                assert_eq!(dzyx, [node.grid.h(); 3]);
+                for attr in b.all("Attribute") {
+                    let f = attr.attr("Name");
+                    let item = attr.one("DataItem");
+                    assert_eq!(item.attr("Format"), "HDF");
+                    let (shape, v) = read_item(&dir, item);
+                    let nc = if f == "beta" { 3 } else { 1 };
+                    assert_eq!(shape, if nc == 3 { vec![n as u64, n as u64, n as u64, 3] } else { vec![n as u64; 3] });
+                    assert_eq!(nums(item.attr("Dimensions")).len(), shape.len());
+                    // z slowest: v[((iz·ny + iy)·nx + ix)·nc + c]
+                    for iz in 0..n {
+                        for iy in 0..n {
+                            for ix in 0..n {
+                                let at = |c: usize| v[((iz * n + iy) * n + ix) * nc + c];
+                                let x = [ozyx[2] + ix as f64 * dzyx[2], ozyx[1] + iy as f64 * dzyx[1], ozyx[0] + iz as f64 * dzyx[0]];
+                                if f == "chi" {
+                                    worst_chi = worst_chi.max((at(0) - bl(x)).abs());
+                                }
+                                if k > 0 {
+                                    continue;
+                                }
+                                let p = (ix * n + iy) * n + iz;
+                                let g = |c: usize| node.grid.get(ix, iy, iz, c);
+                                let want = match f {
+                                    "alpha" => g(Z_ALPHA),
+                                    "chi" => g(Z_CHI),
+                                    "psi" => g(Z_CHI).powf(-0.25),
+                                    "K" => g(Z_KHAT) + 2.0 * g(Z_THETA),
+                                    "gt_xy" => g(Z_GT + 1),
+                                    "H" => cons.0[p],
+                                    "M" => cons.1[p],
+                                    "abs_psi4" => {
+                                        let ok = node.grid.weyl_range();
+                                        if [ix, iy, iz].iter().all(|i| ok.contains(i)) {
+                                            let e: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + c]);
+                                            let bw: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + 6 + c]);
+                                            let xl = [node.origin[0] + node.grid.coord(ix), node.origin[1] + node.grid.coord(iy), node.origin[2] + node.grid.coord(iz)];
+                                            let q = crate::psi4::psi4_from_eb(&e, &bw, xl);
+                                            (q[0] * q[0] + q[1] * q[1]).sqrt()
+                                        } else {
+                                            f64::NAN
+                                        }
+                                    }
+                                    "beta" => {
+                                        for c in 0..3 {
+                                            assert_eq!(at(c).to_bits(), g(Z_BETA + c).to_bits());
+                                        }
+                                        continue;
+                                    }
+                                    other => panic!("field {other}"),
+                                };
+                                assert_eq!(at(0).to_bits(), want.to_bits(), "{name} {f} at {ix} {iy} {iz}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // χ is the evolved field, so after t = 0 it moves a little away from the initial data; at t = 0 it is the
+        // formula at the coordinates the XDMF file gives (any mix-up of axes or origin would show at order 1)
+        println!("χ against Brill–Lindquist at the XDMF coordinates: max difference {worst_chi:.2e}");
+        assert!(worst_chi < 0.05);
+        let doc0 = parse_xml(&std::fs::read_to_string(dir.join("bbh_fields_1.xmf")).unwrap());
+        let first = doc0.one("Xdmf").one("Domain").one("Grid").all("Grid")[0];
+        for b in first.all("Grid") {
+            let geo = b.one("Geometry").all("DataItem");
+            let (o, d) = (nums(&geo[0].text), nums(&geo[1].text));
+            let n = nums(b.one("Topology").attr("Dimensions"))[0] as usize;
+            let chi = b.all("Attribute").into_iter().find(|a| a.attr("Name") == "chi").unwrap();
+            let (_, v) = read_item(&dir, chi.one("DataItem"));
+            for iz in 0..n {
+                for iy in 0..n {
+                    for ix in 0..n {
+                        let x = [o[2] + ix as f64 * d[2], o[1] + iy as f64 * d[1], o[0] + iz as f64 * d[0]];
+                        let want = bl(x);
+                        assert!((v[(iz * n + iy) * n + ix] - want).abs() < 1e-12 * want.abs().max(1.0), "{} at {x:?}", b.attr("Name"));
+                    }
+                }
+            }
+        }
+        // the second observer: levels 1 and 3, every second point, float32, outputs at t = 0 and 0.4
+        let doc2 = parse_xml(&std::fs::read_to_string(dir.join("bbh_fields_2.xmf")).unwrap());
+        let outs = doc2.one("Xdmf").one("Domain").one("Grid").all("Grid");
+        assert_eq!(outs.len(), 2);
+        let names: Vec<&str> = outs[0].all("Grid").iter().map(|b| b.attr("Name")).collect();
+        assert_eq!(names, ["level1_box1", "level3_box1", "level3_box2"]);
+        let fields: Vec<&str> = outs[0].all("Grid")[0].all("Attribute").iter().map(|a| a.attr("Name")).collect();
+        assert_eq!(fields, ["alpha", "chi", "K", "H"]);
+        let b0 = outs[0].all("Grid")[0];
+        assert_eq!(nums(b0.one("Topology").attr("Dimensions")), [15.0; 3]);
+        assert_eq!(nums(&b0.one("Geometry").all("DataItem")[1].text), [1.6; 3]);
+        let alpha = b0.all("Attribute")[0].one("DataItem");
+        assert_eq!(alpha.attr("Precision"), "4");
+        let (_, v) = read_item(&dir, alpha);
+        let g = &tree.levels[0][0].grid;
+        for (iz, iy, ix) in [(0, 0, 0), (3, 7, 11), (14, 14, 14)] {
+            assert_eq!(v[(iz * 15 + iy) * 15 + ix], g.get(2 * ix, 2 * iy, 2 * iz, Z_ALPHA) as f32 as f64);
+        }
+        // the main output describes the same outputs
+        let o = RunOutput::read(&dir.join("bbh.h5")).unwrap();
+        assert_eq!(o.series("fields_1").unwrap().rows.len(), 3);
+        assert_eq!(o.series("fields_1_blocks").unwrap().rows.len(), 12);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Stop with a checkpoint, resume: every 3D file (XDMF and HDF5) equals the straight run's byte for byte.
+    #[test]
+    fn stop_and_resume_writes_the_same_files() {
+        let text = BINARY.replace("t_end = 0.4", "t_end = 0.8");
+        let rf = crate::runfile::parse(&text).unwrap();
+        let base = std::env::temp_dir().join(format!("nr_fields_resume_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (a, b) = (base.join("straight"), base.join("resumed"));
+        run(&rf, "bbh", &a, &[], |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+        // the collection so far lists the outputs before the stop
+        let partial = std::fs::read_to_string(b.join("bbh_fields_1.xmf")).unwrap();
+        assert_eq!(parse_xml(&partial).one("Xdmf").one("Domain").one("Grid").all("Grid").len(), 3);
+        run(&rf, "bbh", &b, &[], |_| {}).unwrap();
+        let mut files = Vec::new();
+        for stem in ["bbh_fields_1", "bbh_fields_2"] {
+            files.push(format!("{stem}.xmf"));
+            for e in std::fs::read_dir(a.join(stem)).unwrap().flatten() {
+                files.push(format!("{stem}/{}", e.file_name().to_string_lossy()));
+            }
+        }
+        assert_eq!(files.len(), 2 + 5 + 3);
+        for f in &files {
+            assert_eq!(std::fs::read(a.join(f)).unwrap(), std::fs::read(b.join(f)).unwrap(), "{f} differs after a resume");
+        }
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn refuses_bad_keys() {
+        let err = |extra: &str| validate(&crate::runfile::parse(&BINARY.replace("stride = 2", &format!("stride = 2\n{extra}"))).unwrap()).unwrap_err();
+        assert!(err("fields = [\"alpha\", \"lapse\"]").contains("unknown field 'lapse'"));
+        assert!(err("fields = [\"rho\"]").contains("needs a fluid"));
+        assert!(validate(&crate::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = [4]")).unwrap()).unwrap_err().contains("levels 1 to 3"));
+        assert!(validate(&crate::runfile::parse(&BINARY.replace("stride = 2", "stride = 0")).unwrap()).unwrap_err().contains("stride"));
+        assert!(err("colour = 1").contains("unknown key 'colour'"));
+        let rf = crate::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = \"all\"")).unwrap();
+        assert!(validate(&rf).is_ok());
+    }
+
+    /// The disk estimate: points kept per box, components, bytes and outputs.
+    #[test]
+    fn disk_estimate_counts_points_fields_and_outputs() {
+        let o = ObserveSpec { kind: "fields".into(), every: 0.5, keys: [("fields".to_string(), toml::Value::Array(vec!["alpha".into(), "beta".into()])), ("stride".to_string(), toml::Value::Integer(2))].into_iter().collect() };
+        let spec = FieldsSpec::parse(&o, 2, false).unwrap();
+        let (bytes, n) = disk_estimate(&spec, &[(0, 33), (1, 33), (1, 17)], 0.5, 10.0);
+        assert_eq!(n, 21);
+        assert_eq!(bytes, 8.0 * 4.0 * (17f64.powi(3) * 2.0 + 9f64.powi(3)));
+    }
+}
