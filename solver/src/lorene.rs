@@ -464,7 +464,7 @@ impl LoreneData {
     /// or another equation of state than its header states.
     pub fn eos(&self) -> Result<crate::eos::Eos, String> {
         let m = self.polytrope_mismatch();
-        if !(m <= 1e-4) {
+        if m.is_nan() || m > 1e-4 {
             return Err(format!(
                 "LORENE data '{}': the pressure (Γ − 1)ρε departs from the stated polytrope (Γ = {}, K = {:.6}) by {m:.2e} of the central pressure: not a cold single polytrope",
                 self.info.data_file, self.info.gamma, self.info.k
