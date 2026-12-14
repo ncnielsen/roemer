@@ -167,12 +167,12 @@ int main() {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// GF12 (values): the EOS device functions on the GPU give the processor's values bit for bit (SLy with a thermal
+    /// GF13 (values): the EOS device functions on the GPU give the processor's values bit for bit (SLy with a thermal
     /// part, and the Γ-law).
     #[test]
     fn gpu_eos_values_match_cpu() {
         if !gpu_available() {
-            println!("GF12 (values) skipped: no GPU device");
+            println!("GF13 (values) skipped: no GPU device");
             return;
         }
         let src = format!(
@@ -201,12 +201,12 @@ int main() {
                     }
                 }
             }
-            println!("GF12 (values) {name}: {} values of the EOS on the GPU, {differ} differ from the processor", 11 * xs.len());
+            println!("GF13 (values) {name}: {} values of the EOS on the GPU, {differ} differ from the processor", 11 * xs.len());
             assert_eq!(differ, 0);
         }
     }
 
-    /// GF12: a SLy star (Γ_th = 1.75, ρ_c = 1.45e-3, about 1.4 M_sun) on one level, the fluid on a fixed spacetime and
+    /// GF13: a SLy star (Γ_th = 1.75, ρ_c = 1.45e-3, about 1.4 M_sun) on one level, the fluid on a fixed spacetime and
     /// coupled to Z4c: the GPU's fluid and spacetime equal the processor's bit for bit.
     #[test]
     fn gpu_piecewise_star_matches_cpu() {
@@ -215,7 +215,7 @@ int main() {
         use numerical_relativity::z4c::Z4cParams;
         use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
         if !gpu_available() {
-            println!("GF12 skipped: no GPU device");
+            println!("GF13 skipped: no GPU device");
             return;
         }
         let e = eoses()[0].1;
@@ -238,7 +238,7 @@ int main() {
         }
         let (u, q) = gf.download().unwrap();
         let (du, dq) = (diff(&f.u, &u), diff(&f.q, &q));
-        println!("GF12 SLy star, Cowling, n = {n}, {steps} steps: u {du} of {} differ, q {dq} differ; rho_c {:.6e}", 5 * u.len(), f.central_density());
+        println!("GF13 SLy star, Cowling, n = {n}, {steps} steps: u {du} of {} differ, q {dq} differ; rho_c {:.6e}", 5 * u.len(), f.central_density());
         assert_eq!((du, dq), (0, 0));
         let (g, f) = star();
         let mut fz = FluidZ4c { grid: g, fluid: f, params: Z4cParams::default(), eps_ko: 0.1 };
@@ -251,7 +251,7 @@ int main() {
         let z = gz.download_z4c().unwrap();
         let dz = fz.grid.raw().iter().zip(&z).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
         let (du, dq) = (diff(&fz.fluid.u, &u), diff(&fz.fluid.q, &q));
-        println!("GF12 SLy star, coupled to Z4c, n = {n}, {steps} steps: fluid u {du} differ, q {dq} differ; Z4c {dz} of {} differ", z.len());
+        println!("GF13 SLy star, coupled to Z4c, n = {n}, {steps} steps: fluid u {du} differ, q {dq} differ; Z4c {dz} of {} differ", z.len());
         assert_eq!((du, dq, dz), (0, 0, 0));
     }
 }

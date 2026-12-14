@@ -53,7 +53,7 @@ All notable changes are recorded here. The format follows
   equilibrium. On the GPU the fluid kernels evaluate the same EOS with the same operations (`gpu/src/eos.cu`; the
   powers ρ^Γ by `eos::pow`, written with arithmetic only, since the library pow functions of the processor and the
   GPU differ in the last bits); the device functions compiled as C++ with `-ffp-contract=off` equal the Rust bit for
-  bit, and tests GF12 (the EOS values, and a SLy star on one level) and GF13 (a SLy star on refined levels: the
+  bit, and tests GF13 (the EOS values, and a SLy star on one level) and GF14 (a SLy star on refined levels: the
   refined fluid's GPU module writes the EOS table too) compare the card with the processor. Runs without `eos` are unchanged bit for
   bit (Γ-law, polytropic TOV, collapse, refined stars).
 - Fluids with mesh refinement (roadmap 5f, for the neutron-star mergers of 0.9): stars evolve on every box of the
@@ -86,7 +86,7 @@ All notable changes are recorded here. The format follows
   state is the data set's single polytrope, evolved as a Γ-law gas (`eos::Eos::GammaLaw` with the data's Γ;
   `LoreneData::eos` refuses values off the stated polytrope). On one grid level, and on refined grids with fixed
   boxes (the cell-centred fluid of 5f: `nr-run lorene-points` then also writes every box's cell centres, where the
-  fluid's primitives are taken; values without them are refused), on the processor and the GPU (test GR14 compares
+  fluid's primitives are taken; values without them are refused), on the processor and the GPU (test GR15 compares
   a synthetic data set on two levels, with tracers, bit for bit, also stopped and resumed); boxes that follow the
   stars are not available with imported data yet. `lorene::RawValues::synthetic_tov` writes a synthetic data set
   (a TOV star in lorene-export's format) for tests. On
