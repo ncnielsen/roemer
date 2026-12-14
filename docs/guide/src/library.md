@@ -1,7 +1,9 @@
 # Using the library
 
-A simulation is an **evolver** (a system on a backend), advanced in time, with **observers**
-measuring it.
+`nr-run` covers a lot, but sometimes you'll want more control: your own initial data, your own
+measurements, or a simulation embedded in a larger program. For that, you use the software as a Rust
+library. The idea is simple: a simulation is an **evolver** (a system on a backend), advanced in time, with
+**observers** measuring it. Here's a complete program that sets one up and runs it:
 
 ```rust
 use numerical_relativity::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
@@ -40,24 +42,28 @@ fn main() -> Result<(), numerical_relativity::simulation::Error> {
 | `evolvers::GpuLinearEvolver` | gpu | Linear code on the GPU |
 | `evolvers::OutOfCoreLinearEvolver` | gpu | Linear code out-of-core |
 
-Observers always see the geometry as a `Z4cGrid` view; for the linear code that is its Z4c
-image.
+Whichever evolver you pick, observers always see the geometry as a `Z4cGrid` view; for the linear code
+that is its Z4c image.
 
 ## Observers
 
-Implement `simulation::Observer`:
+An observer is how you measure something during a run. To write your own, implement
+`simulation::Observer`:
 
 - **`observe`** is called every step with a `View`: the grid, the electromagnetic field,
   t, dt, and whether the full state is current (`sample_step`). It also gets a function
   that returns Ψ₄ on any sphere listed by `spheres()`. On the GPU, Ψ₄ is sampled on the card.
 - **`checkpoint_state`** and **`restore`** make your observer resumable.
 
-Built in:
+Two are built in:
 
 - `ConstraintNorms`: the Hamiltonian and momentum constraints.
 - The study's recorder, in the pump crate.
 
 ## Checkpoints
+
+Long runs get interrupted, so it's worth turning checkpoints on. A checkpoint lets a run resume where it
+stopped:
 
 ```rust
 use numerical_relativity::simulation::CheckpointConfig;
@@ -73,12 +79,12 @@ numerical_relativity::simulation::remove_checkpoint(std::path::Path::new("run.ck
 ```
 
 A checkpoint is written atomically, and the previous one is kept as `.prev`. A state that
-has blown up (NaN or infinity) is never written. Remove the checkpoint only after your
-results are on disk; then a kill at any moment loses nothing.
+has blown up (NaN or infinity) is never written. The one thing to get right is the order: remove the
+checkpoint only after your results are on disk. Then a kill at any moment loses nothing.
 
 ## Measurements on a grid
 
-`Z4cGrid` methods:
+When you write an observer, you'll often want these ready-made measurements. They're `Z4cGrid` methods:
 
 | Method | Measures |
 |---|---|
@@ -95,4 +101,5 @@ radiated energy and angular momentum. The full API is on
 
 ## Study plugins
 
-A study with its own run files plugs into `nr-run` as a plugin: see [Extending the software](plugins.md).
+If your study has grown its own run files, you can plug it into `nr-run` as a plugin rather than writing a
+separate program: see [Extending the software](plugins.md).

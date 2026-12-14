@@ -1,5 +1,9 @@
 # Design
 
+You don't need this chapter to run simulations, but if you want to know how the software is built and why
+it's built that way, read on. It covers the mathematics at its core, the numerical methods, how the crates
+fit together, and the rules the code is held to.
+
 ## Why tensors
 
 > "I admire the elegance of your method of computation; it must be nice to ride through these
@@ -12,7 +16,8 @@ holds in one coordinate system holds in all of them. For most problems this is a
 For Einstein's equations it is a necessity, because the geometry itself changes as the
 simulation runs, and no single fixed coordinate system can describe it.
 
-The crate `numerical-relativity-tensor` provides tensors of general rank, together with the
+That's why the software starts from tensors. The crate `numerical-relativity-tensor` provides tensors of
+general rank, together with the
 operations of differential geometry:
 - the metric and its inverse;
 - raising and lowering indices, and contraction;
@@ -23,15 +28,16 @@ It is tested against exact solutions such as the Schwarzschild black hole.
 
 ## Derivatives
 
-Every simulation is built on derivatives, and two different tools are used, each where it
-belongs.
+Every simulation is built on derivatives, and the software uses two different tools for them, each where
+it belongs.
 
 **Automatic differentiation for formulas.** When a quantity is given by an exact formula, the
 tensor crate can differentiate it automatically. Any expression is broken into basic operations
 whose derivatives are known exactly, and the chain rule combines them. There is no approximation
 error, only floating-point rounding.
 
-The project began with its own automatic adjoint differentiation library, which recorded
+This went through one change of approach. The project began with its own automatic adjoint differentiation
+library, which recorded
 expressions at run time. It now uses [Enzyme](https://enzyme.mit.edu), which differentiates
 compiled code inside the LLVM compiler: ordinary Rust functions on plain 64-bit numbers become
 differentiable at full compiled speed, with no wrapper types and no run-time bookkeeping.
@@ -44,6 +50,8 @@ stencils. Automated convergence tests check their accuracy: halving the grid spa
 the error by the predicted factor.
 
 ## Numerical methods
+
+In brief, these are the methods the evolution is built from:
 
 - **Formulation:** Z4c (conformal variables χ, γ̃_ij, K̂, Ã_ij, Θ, Γ̃ⁱ), with constraint damping
   κ₁. The lapse is 1+log or harmonic; the shift is the Gamma driver, harmonic, or frozen. All have
@@ -66,6 +74,8 @@ the error by the predicted factor.
 
 ## Architecture
 
+The software is split into these crates:
+
 ```
 nr-run                         the program (and its library, main_with): run files, testbeds, study plugins
 numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), out-of-core
@@ -75,11 +85,13 @@ numerical-relativity-tensor    tensor algebra and curvature (independent)
 studies/<name>                 studies, each its own crate on top of the software (a StudyPlugin if it has its own run files)
 ```
 
-A simulation is an **Evolver** (a system on a backend: CPU or GPU, in-core or out-of-core,
+Inside, the central idea is that a simulation is an **Evolver** (a system on a backend: CPU or GPU, in-core or out-of-core,
 Z4c or the linear code) advanced in time, with **Observers** measuring it and checkpoints that
 make it resumable. See [Using the library](library.md).
 
 ## Engineering rules
+
+These are the rules the code is held to. They explain a lot of the choices you'll see in it:
 
 - **Language:** Rust and plain 64-bit arithmetic throughout.
 - **Hot loops:** no memory allocation per grid point. Flat arrays and per-thread scratch buffers,

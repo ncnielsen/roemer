@@ -1,14 +1,18 @@
 # Running on several machines
 
-*Since release 0.5.* `nr-farm` sends independent runs, such as the points of a parameter scan or the
-resolutions of a convergence test, to the machines that are free, and brings the results back. It runs
-on your own machine (the coordinator) and reaches the others over SSH.
+*Since release 0.5.* A parameter scan or a convergence test is often many independent runs, and if you have
+more than one computer, there's no reason to run them one after another on a single machine. `nr-farm` sends
+such runs, the points of a parameter scan or the resolutions of a convergence test, to the machines that are
+free, and brings the results back. It runs on your own machine (the coordinator) and reaches the others over
+SSH.
 
 ```sh
 cargo install nr-farm
 ```
 
 ## How it works
+
+Three ideas keep it simple and the results trustworthy:
 
 - **Push model.** The coordinator does everything over SSH with keys: it copies the code, starts the
   build and the run, checks on it and copies the results back. Workers hold no keys and never connect to
@@ -20,7 +24,7 @@ cargo install nr-farm
 
 ## The machines
 
-`~/.nr-farm/workers.toml` (or `$NR_FARM_DIR/workers.toml`) lists the workers:
+You tell the coordinator about your machines once. `~/.nr-farm/workers.toml` (or `$NR_FARM_DIR/workers.toml`) lists the workers:
 
 ```toml
 [[worker]]
@@ -43,11 +47,13 @@ affinity = "0xFF000000"     # CPU mask; with `nice` set the job runs at Idle pri
 nice = 10
 ```
 
-A machine that is also used for other things (a gaming PC, a laptop) can give the farm a few cores at
-low priority. On Windows, the machine does not go to sleep while a job runs; nothing in its power settings
-changes.
+The machines don't have to be dedicated. One that's also used for other things (a gaming PC, a laptop) can
+give the farm a few cores at low priority. On Windows, the machine does not go to sleep while a job runs, and
+nothing in its power settings changes.
 
 ## A job
+
+Each job is a small TOML file: what to build, what to run, and what it needs.
 
 ```toml
 name = "tov-z4c-h0.25"
@@ -60,6 +66,8 @@ priority = 0                # higher first
 after = []                  # jobs that must be done first
 ```
 
+Then you add it and let the farm work through the queue:
+
 ```sh
 nr-farm add job.toml        # in the repository of the code
 nr-farm run 120             # dispatch and collect every 120 s until nothing is queued or running
@@ -70,11 +78,12 @@ nr-farm migrate NAME        # a running job to another worker, resuming from its
 ```
 
 Results arrive in `~/.nr-farm/jobs/<name>/result/`. Since every `nr-run` run file checkpoints, a job that
-was stopped (or moved with `migrate`) continues where it was.
+was stopped (or moved with `migrate`) continues where it was, so you can take a machine back at any time.
 
 ## A private network
 
-The workers only need to be reachable by SSH. For machines in different places, `farm/vpn/` in the
+The workers only need to be reachable by SSH. That's easy on one home network; for machines in different
+places, `farm/vpn/` in the
 repository sets up a self-hosted WireGuard network (Headscale) with SSH keys only:
 
 - `setup_server.sh` on the machine that coordinates the network: it needs one TCP port reachable from
@@ -82,7 +91,7 @@ repository sets up a self-hosted WireGuard network (Headscale) with SSH keys onl
   certificate (`NR_VPN_NAME`, `NR_VPN_CONTACT`).
 - `join.sh` on every other machine, with a one-time key from the server (`NR_VPN_SERVER`).
 
-Test from outside before relying on it, for instance from a phone hotspot:
-`curl -m 10 https://<server>:3478/key` must answer "capability version must be set". Some home routers
-accept a port range but forward nothing; one port is enough, and the network then relays the traffic
-through the server.
+Do test it from outside before relying on it, for instance from a phone hotspot:
+`curl -m 10 https://<server>:3478/key` must answer "capability version must be set". This matters because
+some home routers accept a port range but forward nothing. One port is enough, and the network then relays
+the traffic through the server.

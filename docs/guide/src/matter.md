@@ -1,13 +1,19 @@
 # Your own matter
 
-Gravity sees matter only through its stress-energy in the 3+1 split: ρ, S_i, S_ij and
-S. A matter model provides that, plus its own evolution equations on the curved slice.
+If you want to put a kind of matter into spacetime that the software doesn't have yet, you can write it
+yourself. Gravity sees matter only through its stress-energy in
+the 3+1 split: ρ, S_i, S_ij and S. So a matter model provides that, plus its own evolution equations on the
+curved slice.
 
 A massless scalar field is built in: `numerical_relativity::matter::ScalarField` (CPU) with
 its CUDA in `numerical_relativity_gpu::SCALAR_FIELD_CUDA` (GPU, bit for bit). The rest of this
-chapter shows how to write your own model.
+chapter shows how to write your own model, first for the processor and then for the graphics card, using
+that scalar field as the running example.
 
 ## On the CPU: the `Matter` trait
+
+On the processor, a matter model is a Rust type that implements `Matter`. You name it, name its fields, and
+write two functions: its stress-energy at a point, and the right-hand side of its evolution equations.
 
 ```rust
 use numerical_relativity::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
@@ -28,26 +34,27 @@ impl Matter for ScalarField {
 }
 ```
 
-Then:
+Then hand it to the grid:
 
 ```rust
 let grid = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(ScalarField));
 ```
 
 The matter fields are stored after the 22 Z4c fields at every point. Only first
-derivatives are provided, so write second-order equations in first-order form.
+derivatives are provided, so you'll need to write second-order equations in first-order form.
 `radiative(f)` sets a field's outer-boundary data (asymptotic value and speed; by default
 it falls off to 0 at the speed of light).
 
-A complete, tested example is in the repository:
+You don't have to start from a blank page: a complete, tested example is in the repository:
 [`solver/tests/user_matter_scalar_field.rs`](https://github.com/ncnielsen/tensor/blob/main/solver/tests/user_matter_scalar_field.rs).
 At weak amplitude the scalar field reproduces the exact spherical wave
 φ = [F(t − r) − F(t + r)]/r, converging at 4th order.
 
 ## On the GPU: `GpuMatter`
 
-The GPU kernels are compiled at run time, and your matter's CUDA C is compiled in with them.
-Implement `GpuMatter` by returning device functions with these exact signatures:
+To run your matter on a graphics card as well, you write the same physics once more in CUDA C. The GPU
+kernels are compiled at run time, and your matter's CUDA C is compiled in with them. Implement `GpuMatter`
+by returning device functions with these exact signatures:
 
 ```c
 __device__ void matter_stress_energy(const MatterPoint* p, Matter* out);
@@ -73,10 +80,10 @@ let (max_diff, scale) = verify_matter(&ScalarField, &grid, &params, eps_ko)?;
 assert!(max_diff <= 1e-12 * scale);
 ```
 
-Kernels are compiled without fused multiply-add. If your CUDA performs the same operations
+Kernels are compiled without fused multiply-add. That means if your CUDA performs the same operations
 in the same order as your Rust, CPU and GPU agree bit for bit, as they do for the built-in
-Maxwell and for the repository's scalar-field test (GPU test GP13). Write the physics in
+Maxwell and for the repository's scalar-field test (GPU test GP13). So write the physics in
 both languages, and let `verify_matter` keep them in step.
 
-A model without `GpuMatter` runs on the CPU. A GPU evolver refuses it when the simulation
-is built, never mid-run.
+The GPU part is optional: a model without `GpuMatter` runs on the CPU. A GPU evolver refuses it when the
+simulation is built, never mid-run, so you won't lose a run to it.
