@@ -1,14 +1,16 @@
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/nr-logo-dark.svg"><img src="docs/logo/nr-logo-light.svg" alt="numerical-relativity" width="320"></picture></p>
+
 # numerical-relativity
 
 Open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
 gravitational waves, on the processor or on NVIDIA and AMD graphics cards, every GPU result verified to the
-last bit. This repository holds the package's crates, its benchmarks, and the studies done with it.
+last bit. This repository holds the software's crates, its benchmarks, and the studies done with it.
 
-Everything about the package is documented once, on the website, and this file links to it:
+Everything about the software is documented once, on the website, and this file links to it:
 
 | What | Where |
 |---|---|
-| Features, status, comparison with other codes, the crates, how to cite, releases | [Package](https://numericalsolution.com/software.html) |
+| Features, status, comparison with other codes, the crates, how to cite, releases | [Software](https://numericalsolution.com/software.html) |
 | Installation, first run, run files, outputs, the library, your own matter, GPU, design | [Docs](https://numericalsolution.com/docs/index.html) (source: `docs/guide/`) |
 | Tests, CPU = GPU bit for bit, standard benchmarks, known failures | [Verification](https://numericalsolution.com/verification.html) |
 | Studies done with the package | [Studies](https://numericalsolution.com/studies.html) |
