@@ -443,6 +443,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       binary_r1_movie.toml (R1's orbital plane every 1 M, 0.15 GB) for the Study 3 animation, to run on the GPU.*
       *Website (user, 14 Dec): good visualizations also go into an Examples section on the Home page, each with a link
       to its study.*
+- [ ] 7h-b. 3D visualizations (user decision 14 Dec 2026): (1) for 0.7, the R1 orbital plane as a rotating height
+      surface (r Re Ψ₄ as height, the horizons as spheres; captioned as an illustration: the height is the signal, not
+      a shape of space), benchmarks/tools/render_surface.py; (2) after 0.7, a volume rendering of Ψ₄ in 3D with the
+      horizon surfaces (a run writing the whole volume, ~10 GB single precision; PyVista/VTK off screen), the showpiece
+      for Home and Study 3. Every picture on the site gets a description of what it shows (user, 14 Dec).
 - [ ] 7i. A Python interface: set up, run and analyse from Python and notebooks.
       *User decision 13 Dec: for 0.8 layer 1 only (run and check run files, results as NumPy arrays, waveform analysis);
       simulations built in Python (layer 2) later. PyPI name `numerical-relativity` (import numerical_relativity as nr),
@@ -700,6 +705,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 11:50: user decisions: movie improvements (smoother waves, no junk radiation, web size), a description of what each visualization shows, and 3D visualizations (7h-b): a height surface now, a volume rendering after 0.7.
 - 14 Dec 2026, 11:15: 2g-b: the wide-box run (fixed merge sizing) puts the Ψ₄ peak at r = 40 at t = 213.2, as at every resolution (213.1–213.6): box size and resolution are excluded. Read in the paper: 203.9 ± 0.2 M is the peak of |rΨ₄| at r = 40M in units of M = M₁ + M₂ = 1.010; ours is 211.1 M, so the gap is about 7 M. Remaining suspects: formulation (Z4c κ₁ against BSSN) and the shift condition's form (integrated against B with advection). Wide-box pod deleted at t = 250 (enough for the peak).
 - 14 Dec 2026, 08:45: production GPU queue paused at 07:51. The queued Study 2 run at h = 0.125 (193³) then ran and failed at t = 58.5, a few M after the horizon forms: NaN at the centre inside the horizon (con2prim). The h = 0.25 run survives; a helper is adding the standard treatment of the fluid deep inside the horizon. Release integration test running on the 4090.
 - 14 Dec 2026, 09:40: user decision: 7h (3D output) moves into 0.7 for visualizations of study results; first an animation of R1 in the orbital plane (χ, α, Re Ψ₄); Ψ₄ added as a field and a render script (benchmarks/tools/render_fields.py), on a helper branch.
