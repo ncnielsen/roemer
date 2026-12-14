@@ -603,6 +603,14 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 
 - **0.5 Black holes on the GPU** — items 6d. Mesh refinement on the GPU, boxes that follow the black holes, every run file on the GPU, the common-horizon search, the run farm nr-farm.
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
+  *Study 2, 14 Dec: collapse runs no longer stop inside the black hole (h = 0.25 at t = 54–62, h = 0.125 at 58.5).
+  Diagnosis: the fluid failed first (a state subluminal at its point was superluminal in the face-averaged metric
+  next to the puncture, NaN fluxes), the spacetime was smooth. Fix: hydro-excision, `[evolution]
+  fluid_excision_lapse` (default 0.2): inside the apparent horizon found by the horizon observer, the fluid where
+  α < 0.2 or whose recovery fails is held at the atmosphere (AthenaK; Thierfelder et al. 2011; GR-Athena++), CPU and
+  GPU bit for bit (GF4 to run on the 4090). collapse_vm005_h025 on the processor: identical to t = 41 (first horizon),
+  then completes to t = 80 instead of stopping at 54.3. To do on the 4090: GF4, rerun collapse_vm001_h0125_box12,
+  record the star case of the release test after t = 55.*
 - **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 3v-a, 6x-f, 6x-g, 7k, 7l. Released only after the R1 series at all three resolutions (user decision 13 Dec: convergence, not two points). Publishing pre-approved by the user (13 Dec, evening) once the R1 series is analysed, all tests pass (laptop and the 4090) and the docs are updated; any failed check or unexpected convergence goes back to the user first. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
 - **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e, 3v-f, 3v-d, 2g-b, 2g-c, 7h (user decision 13 Dec, evening; 2g-c and 7h 14 Dec), 6r (release integration test, user decision 13 Dec). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages; the merger-time offset of R1 against Brügmann et al. understood. (7c taken out by the user 14 Dec: the first attempt left more constraint violation than the radiative boundary on the cube; branch exp/cpbc-7c; retried later with summation-by-parts and penalty terms, with 7b.)
@@ -687,6 +695,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 10:18: study 2 collapse runs continue past horizon formation: hydro-excision inside the apparent horizon (`fluid_excision_lapse`, default 0.2; held at the atmosphere where α < 0.2 or the recovery fails), after finding the fluid fails first (superluminal face states next to the puncture). collapse_vm005_h025 (CPU): bit for bit to t = 41, then completes to t = 80 (was NaN at 54.3). GPU test GF4 and the h = 0.125 rerun to do on the 4090.
 - 14 Dec 2026, 09:40: user decision: 7h (3D output) moves into 0.7 for visualizations of study results; first an animation of R1 in the orbital plane (χ, α, Re Ψ₄); Ψ₄ added as a field and a render script (benchmarks/tools/render_fields.py), on a helper branch.
 - 14 Dec 2026, 09:00: user decision D16: after each reproduction, offer the results to the paper's authors freely (no strings, no credit taken), with a way to rerun them on their own hardware; messages drafted by Claude, approved and sent by the user.
 - 14 Dec 2026, 08:40: user decisions: 2g-c (R1 waveform against SXS:BBH:1132 with a convergence plot) joins 0.7; D15: no artificial release rhythm, credibility from reproduced studies (frontier papers above all). Found and fixed: a merged refinement box was sized for the moment of merging only and became too small a quarter orbit later (the wide-box R1 stop at t = 65); merged boxes now cover their boxes at any orientation (test merged_boxes_still_fit_after_the_points_rotate).

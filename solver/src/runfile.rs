@@ -49,6 +49,7 @@
 //! [evolution]
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 //! device = "cpu"           # "gpu": evolve on the graphics card (through nr-run), bit for bit
+//! fluid_excision_lapse = 0.2   # inside an apparent horizon, the fluid where α < this is held at the atmosphere
 //! ```
 //!
 //! Format 1 files are not read.
@@ -146,8 +147,9 @@ pub struct GaugeSpec {
     pub pre_collapsed_lapse: bool,
 }
 
-/// The `[evolution]` section.
-#[derive(Clone, Debug, PartialEq)]
+/// The `[evolution]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by
+/// hand: `fluid_excision_lapse` prints only when given, and checkpoints of earlier runs stay valid.
+#[derive(Clone, PartialEq)]
 pub struct EvolutionSpec {
     pub t_end: f64,
     pub courant: f64,
@@ -157,6 +159,21 @@ pub struct EvolutionSpec {
     /// "cpu" (default) or "gpu", through a program that supplies the GPU steppers (`nr-run`; see
     /// [`crate::runner::RunOptions`]).
     pub device: String,
+    /// Fluids only: where the lapse is below this, the fluid is held at the atmosphere (inside a black hole
+    /// formed by collapse; [`crate::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
+    /// [`crate::fluid3d::DEFAULT_EXCISION_LAPSE`]; 0 turns it off.
+    pub fluid_excision_lapse: Option<f64>,
+}
+
+impl std::fmt::Debug for EvolutionSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("EvolutionSpec");
+        d.field("t_end", &self.t_end).field("courant", &self.courant).field("dissipation", &self.dissipation).field("cowling", &self.cowling).field("device", &self.device);
+        if let Some(a) = self.fluid_excision_lapse {
+            d.field("fluid_excision_lapse", &a);
+        }
+        d.finish()
+    }
 }
 
 /// One `[[observe]]` entry: its kind, output interval and kind-specific keys.
@@ -437,7 +454,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     };
     // evolution
     let ev = table(&root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse"])?;
     let device = match ev.get("device") {
         None => "cpu".to_string(),
         Some(v) => match v.as_str() {
@@ -455,6 +472,10 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         cowling,
         device,
+        fluid_excision_lapse: match ev.get("fluid_excision_lapse") {
+            None => None,
+            Some(_) => Some(num(ev, "evolution", "fluid_excision_lapse", None)?),
+        },
     };
     if let Some(f) = grid.follow {
         let n = match &initial_data {
@@ -472,6 +493,14 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     }
     if cowling && !matches!(initial_data, InitialDataSpec::Tov { .. }) {
         return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\") only".into());
+    }
+    if let Some(a) = evolution.fluid_excision_lapse {
+        if !matches!(initial_data, InitialDataSpec::Tov { .. }) {
+            return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\") only".into());
+        }
+        if !(0.0..1.0).contains(&a) {
+            return Err(format!("[evolution] fluid_excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)"));
+        }
     }
     if let InitialDataSpec::Tov { .. } = initial_data {
         if grid.levels != 1 {
@@ -591,6 +620,23 @@ radius = 10.0
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    /// `[evolution] fluid_excision_lapse`: absent by default (the runner uses fluid3d::DEFAULT_EXCISION_LAPSE) and
+    /// then not part of the checkpoint identity, so checkpoints of earlier runs stay valid; for fluids only, in
+    /// [0, 1).
+    #[test]
+    fn fluid_excision_lapse() {
+        let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
+        let r = parse(star).unwrap();
+        assert_eq!(r.evolution.fluid_excision_lapse, None);
+        assert_eq!(format!("{:?}", r.evolution), "EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: \"cpu\" }");
+        let r = parse(&format!("{star}fluid_excision_lapse = 0.1\n")).unwrap();
+        assert_eq!(r.evolution.fluid_excision_lapse, Some(0.1));
+        assert!(format!("{:?}", r.evolution).ends_with("fluid_excision_lapse: 0.1 }"));
+        assert_eq!(parse(&format!("{star}fluid_excision_lapse = 0\n")).unwrap().evolution.fluid_excision_lapse, Some(0.0));
+        assert!(parse(&format!("{star}fluid_excision_lapse = 1.5\n")).unwrap_err().contains("fluid_excision_lapse = 1.5"));
+        assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\nfluid_excision_lapse = 0.2", 1)).unwrap_err().contains("applies to fluids"));
     }
 
     /// A kind the package does not know is kept for a study's crate to interpret.

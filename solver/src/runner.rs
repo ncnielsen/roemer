@@ -261,6 +261,10 @@ pub trait StarStepper {
     /// Copy the current state into the processor objects (grid and fluid), for observers and
     /// checkpoints.
     fn download_into(&mut self, fz: &mut crate::fluid3d::FluidZ4c) -> Result<(), String>;
+    /// Whether the fluid's excision has acted since the stepper was made, as `Fluid3d::excised`.
+    fn excised(&self) -> bool;
+    /// Set the radius of the excised region, as `Fluid3d::excision_radius`.
+    fn set_excision_radius(&mut self, r: f64);
 }
 
 /// A refined hierarchy evolved elsewhere than in the processor objects (on the GPU), equal to them bit
@@ -980,6 +984,59 @@ radius = 3.5
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// A collapse continues past the formation of the black hole (14 Dec 2026): the unstable star with an inward
+    /// kick 0.05·r/R at h = 0.25 (study 2's collapse_vm005_h025 on the processor) used to stop at t = 54.3 with
+    /// NaN fluxes next to the puncture. With the hydro-excision (default fluid_excision_lapse = 0.2, inside the
+    /// apparent horizon) it runs on; the horizon first found at t = 41 is the one from before (the excision acts
+    /// only after it), and the black hole's mass settles. About 20 minutes with 6 threads.
+    #[test]
+    #[ignore = "about 20 minutes; run with --ignored"]
+    fn a_collapse_continues_past_horizon_formation() {
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.25
+points = 49
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+velocity = -0.05
+[evolution]
+t_end = 60.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 1.0
+r0 = 0.5
+"#;
+        let rf = crate::runfile::parse(text).unwrap();
+        let dir = std::env::temp_dir().join(format!("nr_collapse_{}", std::process::id()));
+        let mut log = Vec::new();
+        run(&rf, "collapse", &dir, &[], |l| log.push(l.to_string())).unwrap();
+        let o = RunOutput::read(&dir.join("collapse.h5")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(o.attr("result"), Some("completed to t = 60"));
+        let note = o.attr("fluid_excision").expect("the excision acted");
+        println!("{note}");
+        assert!(note.starts_with("fluid held at the atmosphere where α < 0.2 inside the apparent horizon") && note.ends_with("from t = 41"), "{note}");
+        assert!(log.iter().any(|l| l.ends_with(note)));
+        let hz = &o.series("horizon").unwrap().rows;
+        let first = hz.iter().find(|r| r[1].is_finite()).unwrap();
+        let last = hz.last().unwrap();
+        println!("horizon first at t = {} (M_irr {}), at t = {}: M_irr {}, rest mass outside {:e}", first[0], first[1], last[0], last[1], last[4]);
+        // the first horizon as before the excision existed (the same run without it, 14 Dec 2026: t = 41,
+        // M_irr 1.262019; it then stopped at t = 54.3125)
+        assert_eq!(first[0], 41.0);
+        assert!((first[1] - 1.262019).abs() < 2e-6, "{}", first[1]);
+        assert!(last[1].is_finite() && (last[1] - 1.4735).abs() < 0.01, "M_irr at t = 60: {}", last[1]);
+        assert!(last[4] < 1e-4, "rest mass outside the horizon {}", last[4]);
+    }
+
     /// A TOV star from a run file (0.3 item 4), coupled and Cowling: the fluid observer, its
     /// equilibrium over a short run, and a stop-and-resume equal to the straight run bit for bit.
     #[test]
@@ -1326,6 +1383,10 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         q
     });
     let mut fz = FluidZ4c { grid, fluid, params: rf.gauge.params, eps_ko: rf.evolution.dissipation };
+    // hydro-excision inside a black hole formed by collapse (fluid3d::DEFAULT_EXCISION_LAPSE): where the lapse is
+    // below the threshold inside the apparent horizon, once a horizon observer has found one
+    let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
+    fz.fluid.excision_lapse = excision_lapse;
     let c = (g.points - 1) / 2;
     let mut out = RunOutput::new();
     for (k, v) in attrs {
@@ -1388,6 +1449,13 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         }
         _ => None,
     };
+    // the excised region: inside the largest of the horizons last found (restored on a resume); none when the
+    // excision is turned off
+    let horizon_radius = |r: &[f64]| if excision_lapse > 0.0 { r.iter().fold(0.0f64, |m, &x| m.max(x)) } else { 0.0 };
+    fz.fluid.excision_radius = horizon_radius(&star_horizon_r);
+    if let Some(g) = gpu.as_mut() {
+        g.set_excision_radius(fz.fluid.excision_radius);
+    }
     let start = std::time::Instant::now();
     let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
     for s in first..=steps {
@@ -1464,6 +1532,14 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             };
             out.push(&names[i], &row);
         }
+        // a horizon found (or grown) moves the edge of the excised region
+        let r_exc = horizon_radius(&star_horizon_r);
+        if r_exc != fz.fluid.excision_radius {
+            fz.fluid.excision_radius = r_exc;
+            if let Some(g) = gpu.as_mut() {
+                g.set_excision_radius(r_exc);
+            }
+        }
         if s % 10 == 0 {
             log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
         }
@@ -1487,6 +1563,13 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
                 out.set_attr("result", &format!("failed at t = {t}: {e}"));
                 out.write(&path)?;
                 return Err(format!("t = {t}: {e}"));
+            }
+            // the first step in which the excision acted: logged once, and kept as an attribute (which also
+            // travels in the checkpoint, so a resumed run does not report it again)
+            if out.attr("fluid_excision").is_none() && gpu.as_ref().map_or(fz.fluid.excised, |g| g.excised()) {
+                let note = format!("fluid held at the atmosphere where α < {excision_lapse} inside the apparent horizon (r < {:.3}; there also where its recovery fails), from t = {t}", fz.fluid.excision_radius);
+                log(&format!("{name}: {note}"));
+                out.set_attr("fluid_excision", &note);
             }
         }
     }

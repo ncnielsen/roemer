@@ -30,6 +30,8 @@ The numerical choices are these:
 - **Primitive variables** are recovered from the conserved ones by Newton's method on the pressure.
 - **Atmosphere:** outside the star a floor density `rho_atm`; cells within a factor 100 of it are reset
   to a cold atmosphere at rest.
+- **Inside a black hole:** once an apparent horizon has been found, the fluid inside it where the lapse is below
+  0.2, or where the recovery fails, is held at the atmosphere (see below).
 - **Coupling:** the fluid's stress-energy (ρ, S_i, S_ij) is the source of Z4c (`Z4cGrid::set_source`);
   fluid and spacetime advance together with one Runge–Kutta step (`fluid3d::FluidZ4c`). With
   `cowling = true` the spacetime stays fixed.
@@ -109,6 +111,32 @@ grid.
 
 The convergence is about first order. That's not a flaw peculiar to this software: the star's surface, where
 the density drops to the atmosphere, limits it, as in every finite-volume code.
+
+## When the star collapses to a black hole
+
+An unstable star pushed inward collapses: the lapse falls towards zero at the centre, an apparent horizon
+appears, and the matter disappears into it. The moving-puncture gauge handles the spacetime on its own, but the
+fluid needs help. Right next to the centre of the young black hole the metric changes by a factor of ten or more
+from one grid point to the next, and a fluid state that is fine at its own point moves faster than light when
+the scheme puts it on the face between two points. Those fluxes are not numbers, and the run used to stop a few
+M after the horizon formed. That's where the problem starts: the spacetime itself was still well behaved (lapse
+about 0.04 at the centre, no large fields).
+
+The software uses the standard remedy, called hydro-excision. Once a `horizon` observer has found an apparent
+horizon, the fluid inside it wherever the lapse is below `fluid_excision_lapse` (under `[evolution]`, default
+0.2) is held at the atmosphere: there it neither moves nor acts as a source for the spacetime. Inside the
+horizon, a point whose primitive variables can't be recovered (matter rushing into the emptied core) is reset
+to the atmosphere too, instead of stopping the run, as GR-Athena++ does (Daszuta & Cook 2024,
+arXiv:2406.05126). The threshold
+0.2 is the one AthenaK uses for neutron-star mergers, also with Z4c (Fields et al. 2025,
+arXiv:2409.10384). Thierfelder et al. (2011, Phys. Rev. D 83, 064022) collapsed this very star with and without
+setting the matter to the atmosphere well inside the horizon and saw no difference. The horizon is needed as
+well as the lapse because, in a collapse, the lapse at the centre falls below 0.2 long before any horizon exists
+(at t ≈ 37 against 55 in the collapse run of Study 2, `collapse_vm001_h025_box12`), and the star must not be touched then.
+
+So nothing outside the horizon changes, and a run in which no horizon is found is the same bit for bit as
+without it. The log and the output's attribute `fluid_excision` say when it first acted. The rest mass inside
+the horizon is removed from the grid, which is what happens anyway as the matter falls in.
 
 ## On the GPU
 

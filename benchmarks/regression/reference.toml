@@ -111,16 +111,17 @@ tolerance_kind = "absolute"
 # ---------------------------------------------------------------------------------------------------------------
 # Case 2: collapse of the unstable neutron star (K = 100, Gamma = 2, rho_c = 7.993e-3) with an inward velocity kick
 # -0.01 r/R, spacing 0.25, half-width 12, on the GPU (study 2, studies/unstable-star-collapse): TOV data, the fluid
-# coupled to Z4c, the horizon finder with the rest mass outside. About 15 min on an RTX 4090. The run stops at
-# t = 62 with a non-finite state inside the black hole (no excision yet, roadmap 2n): expected, `end = "non-finite"`.
-# Proposed values from studies/unstable-star-collapse/results/collapse_tests/collapse_vm001_h025_box12.h5 (13 Dec
-# 2026, 04:39, release 0.4.0 code). The star's code path (TOV data, fluid, GPU star stepper, find_horizon) has not
-# changed since, so these are expected to hold, but other changes may alter last digits: to be recorded on the GPU.
+# coupled to Z4c, the horizon finder with the rest mass outside. About 15 min on an RTX 4090 (longer since the run
+# goes on to t = 80). Until 14 Dec 2026 the run stopped at t = 62 with a non-finite state inside the black hole;
+# since then the fluid is held at the atmosphere where alpha < 0.2 inside the apparent horizon (hydro-excision,
+# `[evolution] fluid_excision_lapse`), from the horizon's first output at t = 55, and the run completes. Proposed
+# values from studies/unstable-star-collapse/results/collapse_tests/collapse_vm001_h025_box12.h5 (13 Dec 2026,
+# 04:39, release 0.4.0 code). The values up to t = 55 come before the excision acts and are unchanged by it; those
+# after it (t = 61) are to be recorded again on the GPU with the excision.
 [[case]]
 name = "star"
 run_file = "studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml"
 gpu = true
-end = "non-finite"
 
 [[case.quantity]]
 name = "horizon_from"
@@ -132,14 +133,14 @@ proposed = 55.0
 tolerance = 1e-6
 tolerance_kind = "absolute"
 
-# the last output before the run stops (t = 62 is computed from a state with the first non-finite values)
+# after the excision has acted (from t = 55): the old values (without excision) are shown, not compared
 [[case.quantity]]
 name = "M_irr_t61"
 measure = "value_at"
 series = "horizon"
 column = "M_irr"
 t = 61.0
-reference = 1.456052647123848
+reference = "to be recorded"
 proposed = 1.456052647123848
 tolerance = 1e-6
 
@@ -149,7 +150,7 @@ measure = "value_at"
 series = "horizon"
 column = "rest_mass_outside"
 t = 61.0
-reference = 0.001333486198530228
+reference = "to be recorded"
 proposed = 0.001333486198530228
 tolerance = 1e-6
 
@@ -187,8 +188,8 @@ tolerance = 1e-6
 name = "run_ends_at"
 measure = "end_time"
 series = "fluid"
-reference = 62.0
-proposed = 62.0
+reference = "to be recorded"
+proposed = 80.0
 tolerance = 1e-6
 tolerance_kind = "absolute"
 

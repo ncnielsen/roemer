@@ -36,6 +36,24 @@ const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 /// 1+log slicing is about 0.3).
 pub const COLLAPSED_LAPSE: f64 = 0.2;
 
+/// The default of [`Fluid3d::excision_lapse`] in run files (`[evolution] fluid_excision_lapse`): hydro-excision
+/// inside a black hole formed by collapse. Why: next to the puncture the metric changes by a factor of 10–40
+/// between neighbouring points (√γ 450 against 17 000 in the h = 0.25 collapse at t = 54), and a primitive state
+/// that is subluminal at its point becomes superluminal in the metric averaged to a face (v² = 9), so the face
+/// flux is NaN and the run stops; the spacetime itself is still smooth there (lapse 0.04 at the centre).
+/// What: where the lapse is below 0.2 the fluid is held at the atmosphere, as AthenaK does for neutron-star
+/// mergers with Z4c (Fields et al. 2025, ApJS 276, 35, arXiv:2409.10384, sec. IV.7: "flooring
+/// all fluid variables inside the region α < 0.20"). In a collapse the central lapse falls below 0.2 long before
+/// an apparent horizon exists (t ≈ 37 against 55), so the runner also restricts it to the inside of the apparent
+/// horizon found by the horizon observer ([`Fluid3d::excision_radius`]): the hydro-excision of Thierfelder,
+/// Bernuzzi, Hilditch, Brügmann & Rezzolla 2011 (Phys. Rev. D 83, 064022, sec. II), who collapsed this same
+/// unstable star and set the matter to the atmosphere "in a small region well inside the apparent horizon",
+/// finding no difference outside it. Inside the horizon a failed recovery is also reset to the atmosphere, as
+/// GR-Athena++ does everywhere (Daszuta & Cook 2024, arXiv:2406.05126, its atmosphere treatment): with the
+/// excision acting from the horizon's first output (t = 41, h = 0.25), matter flowing into the excised core
+/// failed to recover at t = 51.4 between the core and the horizon (D = 1.1e-4, lapse above 0.2).
+pub const DEFAULT_EXCISION_LAPSE: f64 = 0.2;
+
 /// Primitive variables (ρ, v^1, v^2, v^3, p) and conserved (D, S_1, S_2, S_3, τ).
 pub type Prim5 = [f64; 5];
 pub type Cons5 = [f64; 5];
@@ -46,6 +64,19 @@ pub struct Fluid3d {
     pub n: usize,
     pub h: f64,
     pub rho_atm: f64,
+    /// Hydro-excision: where the lapse is below this *and* the point lies within `excision_radius` of the
+    /// grid centre, the fluid is held at the atmosphere (the recovery gives the atmosphere whatever the
+    /// conserved variables, so the fluid there neither moves nor sources the spacetime); within the radius a
+    /// failed recovery also gives the atmosphere instead of an error. 0 (the default of [`Fluid3d::new`]) turns
+    /// it off; run files default to [`DEFAULT_EXCISION_LAPSE`].
+    pub excision_lapse: f64,
+    /// The radius of the excised region about the grid centre: the run-file runner sets it to the mean
+    /// coordinate radius of the apparent horizon once one has been found, so that only the inside of a black
+    /// hole is touched. 0 (the default): nothing is excised.
+    pub excision_radius: f64,
+    /// Whether the excision has acted (some point was held at the atmosphere or repaired) since this fluid
+    /// was made.
+    pub excised: bool,
     metric: Vec<Metric>,
     pub u: Vec<Cons5>,
     pub q: Vec<Prim5>,
@@ -61,7 +92,7 @@ impl Fluid3d {
     pub fn new(eos: GammaLaw, grid: &Z4cGrid, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
         let (n, h) = (grid.n(), grid.h());
         let metric = Self::metric_from(grid);
-        let mut f = Self { eos, n, h, rho_atm, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
+        let mut f = Self { eos, n, h, rho_atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
         for ix in 0..n {
             for iy in 0..n {
                 for iz in 0..n {
@@ -262,6 +293,43 @@ impl Fluid3d {
         out
     }
 
+    /// The coordinates of point `p` (as the GPU's `fl_inside` computes them).
+    fn coords(&self, p: usize) -> [f64; 3] {
+        let n = self.n;
+        let c = (n - 1) as f64 / 2.0;
+        [((p / (n * n)) as f64 - c) * self.h, (((p / n) % n) as f64 - c) * self.h, ((p % n) as f64 - c) * self.h]
+    }
+
+    /// Whether point `p` lies within `excision_radius` of the grid centre (inside the apparent horizon).
+    fn inside_horizon(&self, p: usize) -> bool {
+        let [x, y, z] = self.coords(p);
+        x * x + y * y + z * z < self.excision_radius * self.excision_radius
+    }
+
+    /// The primitives at point `p` from `u`, the last primitives there as the guess. Hydro-excision inside the
+    /// apparent horizon (`excision_radius`): the atmosphere where the lapse is below `excision_lapse`, and also
+    /// where the recovery fails; elsewhere a failed recovery is an error, with the point and its lapse. The GPU's
+    /// `fluid_to_prim` and `fluid_update_prim` make the same decisions.
+    fn recover(&mut self, p: usize, u: &Cons5) -> Result<Prim5, String> {
+        let atm = [self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()];
+        let inside = self.inside_horizon(p);
+        if self.metric[p].alpha < self.excision_lapse && inside {
+            self.excised = true;
+            return Ok(atm);
+        }
+        match self.to_prim(&self.metric[p], u, &self.q[p]) {
+            Ok(q) => Ok(q),
+            Err(_) if inside => {
+                self.excised = true;
+                Ok(atm)
+            }
+            Err(e) => {
+                let [x, y, z] = self.coords(p);
+                Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
+            }
+        }
+    }
+
     fn idx(&self, ix: usize, iy: usize, iz: usize) -> usize {
         (ix * self.n + iy) * self.n + iz
     }
@@ -272,7 +340,7 @@ impl Fluid3d {
         let total = n * n * n;
         let mut q = self.q.clone();
         for p in 0..total {
-            q[p] = self.to_prim(&self.metric[p], &u[p], &self.q[p])?;
+            q[p] = self.recover(p, &u[p])?;
         }
         self.q.clone_from(&q);
         let mc = |a: f64, b: f64, c: f64| {
@@ -345,7 +413,8 @@ impl Fluid3d {
     /// Primitives from the conserved variables; atmosphere cells made consistent.
     fn update_primitives(&mut self) -> Result<(), String> {
         for p in 0..self.u.len() {
-            self.q[p] = self.to_prim(&self.metric[p], &self.u[p], &self.q[p])?;
+            let u = self.u[p];
+            self.q[p] = self.recover(p, &u)?;
             // keep atmosphere cells consistent
             if self.q[p][0] <= self.rho_atm && self.q[p][1..4].iter().all(|v| *v == 0.0) {
                 self.u[p] = self.to_cons(&self.metric[p], &self.q[p]);
@@ -604,6 +673,90 @@ mod tests {
         assert!(maxdev < 0.05, "central density drifts by {maxdev}");
         assert!(maxda < 0.05, "central lapse drifts by {maxda}");
         assert!((m1 / m0 - 1.0).abs() < 1e-3, "rest mass {m0} → {m1}");
+    }
+
+    /// The unstable star U0 (ρ_c = 7.993e-3, central lapse 0.27) coupled to Z4c on a coarse grid, with the given
+    /// excision lapse and radius.
+    fn unstable_star(excision_lapse: f64, excision_radius: f64) -> FluidZ4c {
+        let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+        let (n, h) = (25, 0.5);
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| tov.at(x).0);
+        let mut fluid = Fluid3d::new(GammaLaw { gamma: 2.0 }, &g, 1e-10, |x| tov.at(x).1);
+        fluid.excision_lapse = excision_lapse;
+        fluid.excision_radius = excision_radius;
+        FluidZ4c { grid: g, fluid, params: crate::z4c::Z4cParams::default(), eps_ko: 0.1 }
+    }
+
+    /// Hydro-excision that never acts changes nothing, to the last bit: the star with a lapse everywhere above
+    /// the threshold evolves exactly as with the excision off, and does not report it.
+    #[test]
+    fn excision_that_never_acts_changes_nothing() {
+        let (mut a, mut b) = (unstable_star(0.0, 0.0), unstable_star(DEFAULT_EXCISION_LAPSE, 100.0));
+        for _ in 0..4 {
+            a.step(0.125).unwrap();
+            b.step(0.125).unwrap();
+        }
+        let bits = |f: &FluidZ4c| f.fluid.u.iter().chain(&f.fluid.q).flatten().chain(f.grid.raw()).map(|v| v.to_bits()).collect::<Vec<_>>();
+        assert!(!b.fluid.excised, "the lapse stays above 0.2 here");
+        assert!(bits(&a) == bits(&b), "the excision changed a run in which it never acts");
+    }
+
+    /// Where the lapse is below the excision lapse within the excision radius the fluid is held at the
+    /// atmosphere at rest (primitive and conserved variables), and the fluid reports that the excision acted;
+    /// outside the radius it is not touched. Here the threshold 0.6 is put far above the star's central lapse
+    /// (0.27) so that it acts at once, within a radius 0.8 (smaller than the region where the lapse is below 0.6).
+    #[test]
+    fn excision_holds_the_fluid_at_the_atmosphere_where_the_lapse_is_low() {
+        let mut fz = unstable_star(0.6, 0.8);
+        for _ in 0..4 {
+            fz.step(0.125).unwrap();
+        }
+        assert!(fz.fluid.excised);
+        let n = fz.grid.n();
+        let atm = [1e-10, 0.0, 0.0, 0.0, fz.fluid.atm_pressure()];
+        let (mut inside, mut low_lapse_outside) = (0, 0);
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let p = fz.fluid.idx(ix, iy, iz);
+                    let x = fz.grid.point(ix, iy, iz);
+                    let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+                    if fz.fluid.metric[p].alpha < 0.6 && r < 0.8 {
+                        inside += 1;
+                        assert_eq!(fz.fluid.q[p], atm, "at ({ix}, {iy}, {iz})");
+                        assert!(fz.fluid.u[p][0] < 1e-8 && fz.fluid.u[p][1..4].iter().all(|s| *s == 0.0));
+                    } else if fz.fluid.metric[p].alpha < 0.6 {
+                        low_lapse_outside += 1;
+                        assert!(fz.fluid.q[p][0] > 1e-6, "matter outside the radius was held at the atmosphere at ({ix}, {iy}, {iz})");
+                    }
+                }
+            }
+        }
+        println!("excision at alpha < 0.6, r < 0.8: {inside} points held at the atmosphere; {low_lapse_outside} points with alpha < 0.6 outside r = 0.8 not held");
+        assert!(inside > 0 && low_lapse_outside > 0);
+    }
+
+    /// Inside the excision radius a failed recovery is repaired to the atmosphere (here a NaN state at the centre,
+    /// with the lapse above the excision lapse); outside it a failed recovery stays an error, which names the point.
+    #[test]
+    fn excision_repairs_failed_recoveries_inside_the_horizon_only() {
+        let nan_at = |fz: &mut FluidZ4c, i: usize| {
+            let n = fz.grid.n();
+            let c = (n - 1) / 2;
+            let p = fz.fluid.idx(c + i, c, c);
+            fz.fluid.u[p] = [f64::NAN; 5];
+        };
+        let mut fz = unstable_star(0.1, 0.8);
+        nan_at(&mut fz, 0);
+        fz.step(0.125).unwrap();
+        assert!(fz.fluid.excised);
+        assert!(fz.fluid.u.iter().chain(&fz.fluid.q).flatten().all(|v| v.is_finite()));
+        let mut fz = unstable_star(0.1, 0.8);
+        nan_at(&mut fz, 2);
+        let e = fz.step(0.125).unwrap_err();
+        println!("{e}");
+        assert!(e.contains("at (1.000, 0.000, 0.000), lapse"), "{e}");
     }
 
     /// On flat space a 3D shock tube along x agrees with the 1D solver.
