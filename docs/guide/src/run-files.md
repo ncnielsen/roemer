@@ -154,6 +154,7 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c |
+| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `nr-run check` reports the disk space |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
 fluid; [Neutron stars](fluids.md) covers it in depth. These are its keys:
@@ -215,6 +216,8 @@ whose horizon search cannot fit its level, or a puncture on a grid point.
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
 - one group per observer, with one dataset per column.
+
+A `fields` observer also writes 3D files beside it (an XDMF file and one HDF5 file per output time).
 
 It is rewritten every five minutes and at the end.
 

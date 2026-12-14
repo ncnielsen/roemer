@@ -29,6 +29,23 @@ All notable changes are recorded here. The format follows
   with one V-cycle of the 2nd-order Laplacian (red–black Gauss–Seidel, trilinear transfers, any grid size). It
   stops at the same relative residual as plain CG: 13–15 iterations instead of 160–510 for n = 33–129, 4–5 times
   faster at n = 129 on the laptop (the gain grows with n).
+- 3D output for ParaView and VisIt (roadmap 7h): the observer `kind = "fields"` in format-2 run files writes chosen
+  fields (`fields`, default alpha, chi, K, H, and rho for stars; also psi, Khat, Theta, beta, Gamma, the conformal
+  metric and curvature components, the momentum constraint M, |Ψ₄|, press, vel) of chosen `levels`, thinned by
+  `stride`, in double or single `precision`, as XDMF + HDF5: one `<name>_<series>.xmf` (a temporal collection)
+  and one HDF5 file per output time, each refinement box a uniform block (3DCoRectMesh, ORIGIN_DXDYDZ), so nested,
+  moving and merging boxes appear exactly. Written with the pure-Rust HDF5 crate (no new dependency), atomically;
+  resumable (a stop and resume writes the same files byte for byte, tested); `nr-run check` reports the disk
+  space per output and in total. Works for black-hole and star runs, on the processor and on the GPU (the state
+  is copied back at observer steps, as for every observer). Tests read the XDMF as XML and the data back with
+  the crate and compare them with the grid; the files were also opened with h5py.
+  Also Ψ₄ as a field (`psi4_re`, `psi4_im`: the Weyl parts and tetrad of the wave extraction, equal to it bit for
+  bit at grid points, tested on a Teukolsky wave), output restricted to a plane (`plane = "xy"`, `"xz"` or `"yz"`,
+  `plane_at`: one layer of points from every box the plane cuts, small enough to write often), the script
+  `benchmarks/tools/render_fields.py` (a film and a still of a plane: χ near the black holes and r Re Ψ₄ farther
+  out, levels painted coarsest to finest; MP4 through ffmpeg, else GIF or WebP) and the run file
+  `benchmarks/runs/black_holes/binary_r1_movie.toml` (the R1 binary's orbital plane every 1 M, about 0.15 GB).
+  `Z4cGrid::weyl_at`: the Weyl parts at one point, equal to `weyl_fields` there bit for bit.
 
 ### Changed
 - The horizon finder and diagnostics are 6–9 times cheaper in processor time, with the same results bit for bit
