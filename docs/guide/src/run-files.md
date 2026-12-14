@@ -1,13 +1,16 @@
 # Run-file reference
 
+This is the chapter you'll keep coming back to. A run file is a short TOML file that tells `nr-run` what to
+set up, how to evolve it and what to measure. This chapter lists the keys it can contain, with their defaults.
+
 > **Two formats.** Format 2 describes any evolution the software can do (grids and refinement
 > levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 2](#format-2)
-> below. Format 1 is **frozen**: it keeps working for
-> reproducing the study, but gets no new features; new runs use format 2. See [Format versions](#format-versions).
+> below. If you're starting something new, that's the one you want. Format 1 is **frozen**: it keeps working for reproducing the
+> study, but gets no new features; new runs use format 2. See [Format versions](#format-versions).
 
-A run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
-times are in the same unit L (for example, L = 1 m). Defaults are the baseline protocol of
-the study.
+A format 1 run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
+times are in the same unit L (for example, L = 1 m). The defaults are the baseline protocol of
+the study, so a file only needs to say what differs from it.
 
 ## `[grid]`
 
@@ -56,9 +59,9 @@ All radii must lie at least 1 inside the box.
 
 ## Older run files
 
-Files in the older `key = value` form (format 0) are read as before, with the same keys
+If you have files in the older `key = value` form (format 0), they're read as before, with the same keys
 unsectioned (`evolve_lapse`, `harmonic` and `evolve_shift` instead of `lapse`/`shift`).
-Convert them with:
+You can convert them with:
 
 ```sh
 nr-run convert old.run      # writes old.toml
@@ -67,6 +70,9 @@ nr-run convert old.run      # writes old.toml
 The conversion is lossless: both files give the same configuration.
 
 ## Format 2
+
+Format 2 is the general format, and the one to use for anything new. Here's a complete example, a single
+black hole on three nested levels with a horizon finder, with the main options noted in comments:
 
 ```toml
 format = 2
@@ -111,6 +117,9 @@ puncture = 1             # search around puncture 1 (tracked); or omit for the g
 r0 = 0.55                # start radius / 1.3
 ```
 
+Observers are how you say what to measure. Each `[[observe]]` block picks a `kind` and how often to record
+it (`every`); the table lists each kind's own keys with their defaults, and the columns it writes.
+
 | Observer | Keys (defaults) | Columns |
 |---|---|---|
 | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms |
@@ -121,8 +130,8 @@ r0 = 0.55                # start radius / 1.3
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c |
 
-**A neutron star** (`kind = "tov"`, one level): a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
-fluid; see [Neutron stars](fluids.md).
+**A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
+fluid; [Neutron stars](fluids.md) covers it in depth. These are its keys:
 
 ```toml
 [initial_data]
@@ -141,34 +150,38 @@ cowling = false          # true: the spacetime stays fixed, only the fluid evolv
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
 `"z4cc"`, as in the [benchmarks](benchmarks.md).
 
-A `horizon` observer without `puncture` in a run with two or more punctures searches for the **common
-horizon**: from the last surface found (also across a resume) or from ellipsoids along the punctures' axis.
-Times before it forms give NaN; a surface whose expansion is far from zero anywhere is rejected, not reported.
+The notes below explain the behaviours that don't fit in a table.
+
+**The common horizon.** In a run with two or more punctures, a `horizon` observer without `puncture` searches
+for the **common horizon**: from the last surface found (also across a resume) or from ellipsoids along the
+punctures' axis. Times before it forms give NaN, and a surface whose expansion is far from zero anywhere is
+rejected, not reported.
 
 **Moving boxes.** With `follow`, the refined boxes move in whole cells of their parent to stay centred on the
-puncture (as tracked by `track`); `nr-run check` and the run stop with an error, not a crash, if a moved box
-would leave its parent.
+puncture (as tracked by `track`). If a moved box would leave its parent, `nr-run check` and the run stop with
+an error, not a crash.
 
-**Chains of boxes.** With `chains_from = k`, the levels from k on (k = 1 is the first refined level) hold one
-box per puncture, centred on it and following it; the coarser levels stay single boxes centred on `centre`. When
-two boxes of a level would overlap, as the black holes approach, they are merged into one box covering both (the
-log says when), and their finer boxes merge in turn once they meet. A `horizon` observer with `puncture` searches
-in that puncture's box; without `puncture`, the common horizon is searched in a box holding every puncture, i.e.
-once the boxes have merged.
+**Chains of boxes.** For several black holes, `chains_from = k` gives each puncture its own boxes: the levels
+from k on (k = 1 is the first refined level) hold one box per puncture, centred on it and following it, while
+the coarser levels stay single boxes centred on `centre`. As the black holes approach, two boxes of a level
+that would overlap are merged into one box covering both (the log says when), and their finer boxes merge in
+turn once they meet. A `horizon` observer with `puncture` searches in that puncture's box; without `puncture`,
+the common horizon is searched in a box holding every puncture, i.e. once the boxes have merged.
 
 **GPU.** `device = "gpu"` runs flat, puncture and TOV runs (refined or not) on the graphics card, CUDA or HIP.
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
 on the processor.
 
-**Waveforms.** `nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]` analyses a `waves`
-series: the radiated energy and angular momentum at each radius, the modes extrapolated to infinity in retarded
+**Waveforms.** Once a run has recorded a `waves` series, you can analyse it with
+`nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]`. It gives you
+the radiated energy and angular momentum at each radius, the modes extrapolated to infinity in retarded
 time (a fit in 1/R of the given order across the radii; use radii spread over a factor of two or more), and with
 `--out` a CSV of R ψ_lm and the strain R h_lm at infinity. The cut-off ω₀ of the fixed-frequency integration should
 be below the signal's lowest frequency (default: a quarter of the (2,2) mode's mean frequency; for a head-on
 collision, where only m = 0 radiates, give it).
 
-`levels` and `observe.level` count from 1 (the coarsest). `nr-run check` refuses a file whose
-horizon search cannot fit its level, or a puncture on a grid point.
+**Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `nr-run check` refuses a file
+whose horizon search cannot fit its level, or a puncture on a grid point.
 
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
@@ -182,8 +195,9 @@ equals an uninterrupted run bit for bit. A checkpoint written by a different run
 
 ## Format versions
 
-Every run file states its format (`format = 2`), and a reader refuses formats it does not know. The policy for
-changes:
+The run-file format will change as the software grows, and you'll want your old files to keep working when it
+does. Every run file states its format (`format = 2`), and a reader refuses formats it does not know. The
+policy for changes:
 
 - **Old files keep working.** When a new format N appears, each release ships an upgrade step from N − 1 to N.
   An older file is upgraded in memory when it is read, step by step, so a file written for any earlier format
