@@ -804,6 +804,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 02:20: user decision: after the 0.8 release, move Study 3 from benchmarks/ (runs/black_holes, results/black_holes) to studies/orbiting-binary/ (README, runs, results) like Studies 1 and 2, updating every reference (integration test, guide, scripts, website links).
 - 15 Dec 2026, 01:50: user pre-approved the whole 0.8 release (crates.io and PyPI 0.8.0), to be published once the integration test passes.
 - 15 Dec 2026, 01:30: 0.8 merged into main (integrate-0.8: 3w-b, 3d, 7f, 7d, 3y-5): CPU suite 281 passed; GPU suite on the RTX 4090 29/29 plus the pump GPU tests, bit for bit where required.
 - 15 Dec 2026, 00:10: user decisions: the 0.9 benchmark is candidate A, the Γ = 2 equal-mass binary 1.515 + 1.515 M☉ from the public LORENE file G2_I14vs14_D4R33_45km (Cook et al. 2023 GR-Athena++; Bernuzzi et al. 2014 and Doulis et al. 2022 BAM; CoRe BAM:0027), fits the RTX 4090 at all three resolutions, no rental; candidate B (SLy + Γ_th 1.75, CoRe BAM:0097/0100) later. The pump waits entirely until parity: the production CPU queue too is paused at its next checkpoint (r2c_eps2e-3; its rest resumes later).
