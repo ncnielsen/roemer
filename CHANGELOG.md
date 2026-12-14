@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.8.0] — 2026-12-15
+## [0.8.0] — 2026-12-14
 
 Adaptive refinement and general initial data: mesh refinement that follows an error criterion and tags set by users
 and matter models, initial data in the extended conformal thin-sandwich formulation for black holes and stars, the
