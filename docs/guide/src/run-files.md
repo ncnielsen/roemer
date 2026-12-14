@@ -166,6 +166,7 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
+| `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
 | `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `nr-run check` reports the disk space |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
@@ -211,7 +212,8 @@ velocity = [0.0, -0.1, 0.0]
 ```
 
 Every star must lie inside level 0 with a margin of 0.2 of its radius, and the stars must not touch. The observers
-are `constraints`, `adm`, `fluid`, `horizon` (about its `centre`, default the grid centre), `track` and `fields`.
+are `constraints`, `adm`, `fluid`, `horizon` (about its `centre`, default the grid centre), `track`, `fields` and
+`tracers`.
 `nr-run check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
 `adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
 

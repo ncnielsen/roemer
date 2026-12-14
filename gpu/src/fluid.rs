@@ -508,7 +508,9 @@ mod run_file_tests {
     use numerical_relativity::runner::{run_with, RunOptions};
 
     /// GF3: a star run file with `device = "gpu"` writes the same series as on the processor, bit for
-    /// bit, coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU.
+    /// bit, coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU. With tracers
+    /// (roadmap 5l): integrated on the processor from the state copied back at their steps, so their histories
+    /// are the same bit for bit too, every step and every third.
     #[test]
     fn gpu_star_run_file_matches_cpu() {
         if !gpu_available() {
@@ -532,6 +534,15 @@ every = 0.5
 kind = "constraints"
 every = 1.0
 r_out = 6.0
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 12
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 12
+integrate_every = 3
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_star_{}", std::process::id()));
         for cowling in [false, true] {
@@ -547,7 +558,9 @@ r_out = 6.0
             run_with(&gpu_rf, "star", &dr, &[], &opts, |_| {}).unwrap();
             let read = |d: &std::path::Path| RunOutput::read(&d.join("star.h5")).unwrap();
             let (c, g, r) = (read(&dc), read(&dg), read(&dr));
-            for s in ["fluid", "constraints"] {
+            let tracer_series: Vec<String> = c.all_series().map(|(n, _)| n.to_string()).filter(|n| n.starts_with("tracers_")).collect();
+            assert_eq!(tracer_series.len(), 2 + 2 * 12);
+            for s in ["fluid", "constraints"].into_iter().chain(tracer_series.iter().map(|n| n.as_str())) {
                 let (sc, sg, sr) = (c.series(s).unwrap(), g.series(s).unwrap(), r.series(s).unwrap());
                 let bits = |x: &Vec<Vec<f64>>| x.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
                 println!("GF3 {} {s}: {} rows; GPU {} the processor, resumed GPU {}", if cowling { "Cowling" } else { "coupled" }, sc.rows.len(),

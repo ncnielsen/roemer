@@ -289,6 +289,80 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GF10 | the refined collapse, past the horizon's formation (a long test) |
 | GR11 | run files on the GPU, straight and stopped and resumed: a following star, and two stars with chains |
 
+## Tracer particles
+
+*Since release 0.9 (roadmap 5l).*
+
+The fluid is a field: it tells you how much matter is where, but not where a given piece of matter came from or
+where it goes. Tracers answer that. They are massless markers carried along by the fluid, and each one keeps a
+history: its position, the density and specific internal energy ε of the matter around it (ε is the temperature
+proxy of a Γ-law gas), its velocity, and whether that matter is unbound. That is what ejecta studies need (how
+much matter leaves, how fast, how hot it was on the way out) and what shows mixing in a merger.
+
+A tracer moves with the fluid's coordinate velocity, dx^i/dt = α v^i − β^i, with v^i the Eulerian velocity of
+the equations above (the same combination that carries the rest mass through a cell face). The fluid, the lapse,
+the shift and the metric are interpolated to the tracer **trilinearly** from the eight nearest values: cell
+centres on refined grids, points on one level, always on the finest box whose active cells hold all eight.
+Why not 4th order? The fluid itself is only piecewise linear with a limiter, and first order at the surface of a
+star and at shocks, so a higher-order interpolant gains nothing there and overshoots: a negative density, or a
+velocity in the atmosphere that isn't there. A trilinear value always lies between its eight neighbours.
+
+Tracers step with **Heun's method** (second-order Runge–Kutta) on the states the evolution produces at its own
+coarse steps: k₁ = V(tₙ, xₙ), a trial position xₙ + Δ k₁, k₂ = V(tₙ₊₁, trial), then xₙ₊₁ = xₙ + Δ (k₁ + k₂)/2.
+Each step needs only the state at its own time, so nothing is stored between steps and nothing reaches into the
+Runge–Kutta stages of the evolution: the tracers sit entirely outside it and never change it. By default they
+step with every coarse step; `integrate_every = k` makes it every k-th step, and the error then grows as k²
+(the tests below measure exactly 4 per doubling).
+
+**Unbound matter.** Both usual criteria are computed from u_t = W(−α + β^i v_i), following the review of Foucart
+et al. 2021 (Phys. Rev. D 104, 123010, arXiv:2109.00565, sec. II): the *geodesic* criterion −u_t > 1 (matter
+coasting on geodesics of a stationary spacetime; right for cold ejecta) and the *Bernoulli* criterion
+−h u_t > 1, with h = 1 + ε + p/ρ the specific enthalpy (h u_t is constant along the streamlines of a steady flow,
+so heat can still turn into motion). For the software's Γ-law gas the enthalpy far away is 1. Bernoulli is the
+default, being the most widely used; it tends to count somewhat too much matter as unbound, and the geodesic
+criterion too little, which is why every tracer's history carries both values and you can choose afterwards.
+Both assume the spacetime is nearly stationary, so read them well away from a merger's remnant and after the
+first violent phase.
+
+**Placing them.** Give one of three:
+- `count = N`: N tracers placed by rest mass among the cells denser than `rho_min` (default 100 ρ_atm), each
+  standing for the same rest mass M/N. The k-th lands where the running total of mass passes (k + ½) M/N, at a
+  position inside its cell from a fixed sequence, so the same file always gives the same tracers;
+- `points` with `box_min` and `box_max`: a lattice (ends included), only where ρ > `rho_min` if you give it;
+- `positions = [[x, y, z], …]`: exactly where you want them.
+
+Placing by mass follows where the matter is, which is right for mixing and for the bulk of the ejecta; Bovard &
+Rezzolla (2017, Class. Quantum Grav. 34, 215005) found that for the thin unbound tail a placement uniform in
+density does better, which a lattice restricted by `rho_min` comes close to.
+
+**Leaving.** A tracer that would step outside the grid gets `status` 1, one that enters the excised region inside
+a black hole `status` 2 (also when the region grows over it); either stops there, and its last state is repeated
+in later rows.
+
+**On the GPU.** The tracers are integrated on the processor by the same code from the state at their steps: a
+GPU run copies the state back at those steps, as it does for any observer. The GPU evolution equals the processor's
+bit for bit, so the tracer histories do too, for the same run file, on one level and on refined levels (tests GF3
+and GR11). With every step that is one copy per step; a
+larger `integrate_every` makes the copies rarer at the cost of the accuracy above.
+
+These are the checks (`tracers` tests):
+
+| Test | Result |
+|---|---|
+| A uniformly moving fluid with a lapse and shift | position exact to 6 × 10⁻¹⁶ after t = 5; a tracer reaching the edge stops with status 1 |
+| Rigid rotation, one revolution (circular streamlines) | error 8.3 × 10⁻², 2.1 × 10⁻², 5.2 × 10⁻³, 1.3 × 10⁻³ for 50 … 400 steps: ratios 4.00, second order |
+| A flow changing in time, dx/dt = cos t | error falls by 4.0 per halving of the step |
+| An expanding shell: −u_t and −h u_t | exact; v = 0.5 cold is unbound by both criteria, v = 0.2 with h = 1.13 by Bernoulli only, v = 0.2 cold by neither |
+| Entering the excised region | stops with status 2, also when the region grows over a tracer at rest |
+| Static TOV star, one level, 20 tracers by mass, to t = 2 | largest displacement 9.6 × 10⁻⁴, all near the surface, each within what the star's own numerical velocities (up to 1.1 × 10⁻³) carry it; coupled to Z4c the same to 3 × 10⁻⁸; all bound |
+| Boosted star (v = 0.2), two levels, coupled, 40 tracers by mass, to t = 4 | the tracers' mean moves 0.344, the star's centre of rest mass 0.342 (0.7%) |
+| Stop and resume, one level and refined | every tracer's history bit for bit |
+| Processor against GPU, every step and every third | compared bit for bit by the GPU test GF3 (it needs a graphics card, so it runs on the GPU machine) |
+
+The static star is a fair picture of what tracers can tell you: they stay put exactly as well as the star does.
+The velocities they pick up are the star's own truncation error at its surface, and they shrink as the grid is
+refined.
+
 ## On the GPU
 
 A long oscillation run is where a graphics card pays off.
