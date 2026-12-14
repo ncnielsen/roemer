@@ -102,3 +102,19 @@ inspiral); the time shift and phase are free (the catalogue's start is unrelated
 Data: SXS:BBH:1132 v3.0, doi:10.26138/SXS:BBH:1132v3.0, downloaded with the `sxs` Python package (2026.0.8),
 licensed CC BY 4.0; the catalogue: M. A. Scheel et al., "The SXS Collaboration's third catalog of binary black hole
 simulations", Class. Quantum Grav. 42, 195017 (2025), arXiv:2505.13378. The catalogue data is not stored in this repository.
+
+## BSSN, the paper's formulation (2g-b, 14 Dec 2026)
+
+R1 evolved with BSSN as in Brügmann et al. 2008 (`scheme = "bssn"`, η = 2; `runs/binary_r1_bssn.toml`,
+`runs/binary_r1f_bssn.toml`), on the RTX 4090:
+
+| Run | Ψ₄ (2,2) peak at r = 30 | at r = 40 | common horizon from |
+|---|---|---|---|
+| Z4c, coarse / 1.5× | 202.5 / 202.6 | 213.6 / 213.6 | 162 / 162 |
+| BSSN, coarse | 199.8 | 210.3 | 158 |
+| BSSN, 1.5× | 201.7 | 212.2 | 160 |
+
+BSSN at coarse resolution merges 3.3 M earlier than Z4c, but at 1.5× resolution only 1.4 M earlier: it converges
+towards Z4c's merger time. The formulation therefore does not explain the ~7 M to the paper's 203.9 M (≈ 206 code
+units); neither do resolution, box size, constraint damping, the initial data, the form of the shift condition or the
+initial lapse (the paper's α = ψ₀⁻² with ψ₀ = ψ_BL + u, as ours). Open.
