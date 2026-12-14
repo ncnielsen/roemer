@@ -7,6 +7,24 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Stars on refined grids on the GPU (roadmap 5f, for 0.9): `[evolution] device = "gpu"` with a refined fluid run
+  (`tov` with `levels > 1`, or `kind = "stars"`; chains, `follow`, Cowling or coupled to Z4c) evolves on the card
+  through `nr-run`, its output and checkpoints equal to the processor's bit for bit, also when stopped and resumed
+  on the GPU (`numerical-relativity-gpu`: `GpuFluidTree`, `fluid_tree_stepper`; kernels in `fluid_cells.cu`, which
+  use `fluid.cu`'s device functions unchanged; the solver: `runner::RefinedFluidStepper`,
+  `RunOptions::refined_fluid_gpu`). Every step runs on the card: the boxes' third-order Runge–Kutta stages with the
+  Z4c right-hand side and the fluid's stress-energy, the cells' metric from the corners, boundary points and ghost
+  cells from the parent at every stage, the flux registers, restriction of spacetime and fluid, and refluxing, each
+  sum in the processor's order. The stars' centres of rest mass are summed on the processor from each cell's D and ρ
+  (downloaded after every step when the stars are tracked); moving and merging boxes and rebuilding their fluids go
+  through the processor objects. `nr-run check` gives the run's GPU memory (about 2.8 kB per point coupled, 0.9 kB
+  Cowling). Tests GF6 (static star on three levels), GF7 (a boosted star followed, its box moving), GF8 (refluxing,
+  with the conserved totals), GF9 (excision), GF10 (the refined collapse past horizon formation, ignored by default:
+  several minutes) and GR11 (run files, straight and resumed) compare every value with the processor.
+  Feature `emulate` of the GPU crate (development only): the GPU code on the processor, the kernels compiled as C++
+  with `-ffp-contract=off`, so the GPU tests can check kernels on a machine without a card. The refined-tree helpers
+  for band stencils, band filling and restriction are shared functions now (`GpuRefinedTree` unchanged in its
+  operations).
 - Fluids with mesh refinement (roadmap 5f, for the neutron-star mergers of 0.9): stars evolve on every box of the
   refinement tree, coupled to Z4c (or on a fixed spacetime) with Berger–Oliger sub-cycling, the third-order
   Runge–Kutta scheme of the one-level star on every box. On refined grids the fluid lives on the cells of each box
@@ -23,7 +41,7 @@ All notable changes are recorded here. The format follows
   rho_c, position, velocity: Lorentz-boosted TOV stars, module `fluid_tree::stars`; several are superposed),
   with `follow` (a star) or `chains_from` (one chain of boxes per star); the `track` observer gives the stars'
   centres. Checkpoints (`NRCKFT01`) make refined fluid runs resumable bit for bit; `nr-run check` describes them and
-  adds the fluid's memory. On the processor only so far (`device = "gpu"` is refused with a message); adaptive
+  adds the fluid's memory. On the GPU too (see the entry above); adaptive
   refinement with fluids and XCTS stars on refined levels are not available yet. One-level star runs and vacuum
   runs are unchanged bit for bit; `fields_output::BoxView::fluid` now takes the primitives at the points.
 - The initial-data (CTT) solve on the GPU (roadmap 3w-b): a spacetime-pumping run that evolves on the GPU now

@@ -1,7 +1,7 @@
 # Neutron stars: the perfect fluid
 
 *Since release 0.3 on the processor; on the GPU (NVIDIA and AMD) from 0.4, equal to the processor bit for bit. On
-refined grids, with boxes that follow the stars, from 0.9 (on the processor so far).*
+refined grids, with boxes that follow the stars, from 0.9, on the processor and the GPU.*
 
 Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
 models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
@@ -140,7 +140,7 @@ the horizon is removed from the grid, which is what happens anyway as the matter
 
 ## Stars on refined grids
 
-*Since release 0.9 (roadmap 5f), on the processor.*
+*Since release 0.9 (roadmap 5f), on the processor and the GPU.*
 
 A star wants fine cells where its matter is and coarse ones far away, where only the spacetime's waves travel.
 Two stars of a merger want that twice, and the fine cells have to move with them. So the fluid runs on every box of
@@ -246,8 +246,48 @@ superposed (the metrics' deviations from flat space added), which is only approx
 at the order of one star's field at the other, and the stars are not on a quasi-equilibrium orbit. That's fine for
 trying out the machinery; proper binary neutron-star initial data are the next step of release 0.9.
 
-What isn't there yet: refined fluids on the GPU (a run with `device = "gpu"` says so), adaptive refinement with
-fluids, and XCTS stars on more than one level.
+What isn't there yet: adaptive refinement with fluids, and XCTS stars on more than one level.
+
+### Refined stars on the GPU
+
+`device = "gpu"` under `[evolution]` runs stars on refined grids on the graphics card too, through `nr-run`, and
+the output and checkpoints are those of a processor run, bit for bit. Everything a step does happens on the card:
+every box's Runge–Kutta stages, its boundary points and ghost cells from its parent, the flux registers, the
+restriction and the refluxing. Each sum is done in the processor's order (the eight children of a cell, the four
+fine faces of a coarse face, the stages and fine steps of a register), so no value depends on how the card
+schedules its threads.
+
+Three things go through the processor. After every coarse step the card hands back each cell's D and ρ, and the
+processor finds the stars' centres of rest mass, in its own fixed order; that's two numbers per cell, only when
+the stars are tracked. When a box has to move, the whole state comes back, the processor moves the boxes and
+rebuilds their fluids as above, and the result goes back up; that happens when a star has moved half a parent cell,
+not every step. And observers and checkpoints read a copy of the state, as for every other GPU run.
+
+In code, `numerical_relativity_gpu::GpuFluidTree` does the same for a `FluidTree` you've set up yourself:
+
+```rust
+use numerical_relativity_gpu::GpuFluidTree;
+let mut g = GpuFluidTree::new(&ft)?;      // ft: a FluidTree as on the processor
+for _ in 0..steps { g.step(dt)?; }
+g.download_into(&mut ft)?;               // every box's spacetime, time history and fluid
+```
+
+`nr-run check` gives the card's memory for such a run. Per point of the boxes it's about 2.8 kB coupled to Z4c
+(the spacetime with the fluid's stress-energy, its Runge–Kutta states and the parent's states for the boundary
+points, then the fluid on the cells with its metric, states and flux registers) and 0.9 kB with the spacetime
+fixed. On a 24 GB card that's around 8 million points coupled, for example two stars with chains of 97³ boxes on
+three levels below a 129³ root.
+
+These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
+
+| Test | What it covers |
+|---|---|
+| GF6 | a static star on three levels, coupled to Z4c and with the spacetime fixed |
+| GF7 | a boosted star whose finest box follows it and moves |
+| GF8 | a blob crossing a box edge, with and without refluxing (the conserved totals too) |
+| GF9 | the excision acting on two levels |
+| GF10 | the refined collapse, past the horizon's formation (a long test) |
+| GR11 | run files on the GPU, straight and stopped and resumed: a following star, and two stars with chains |
 
 ## On the GPU
 

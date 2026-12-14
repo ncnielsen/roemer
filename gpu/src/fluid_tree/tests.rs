@@ -1,0 +1,370 @@
+use super::*;
+use crate::gpu_available;
+use numerical_relativity::fluid::GammaLaw;
+use numerical_relativity::fluid3d::{Prim5, Tov};
+use numerical_relativity::fluid_tree::stars::MovingStar;
+use numerical_relativity::refinement_tree::{FollowTarget, RefinedTree};
+use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+
+type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
+const FLAT: Adm = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
+
+/// A tree of boxes (per level: points, spacing, centre), its spacetime from `adm` (as the processor's tests).
+fn tree(boxes: &[Vec<(usize, f64, [f64; 3])>], adm: impl Fn([f64; 3]) -> Adm + Sync) -> RefinedTree {
+    let mut t = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
+    t.fill_from_adm(adm);
+    t
+}
+
+/// The number of values of `a` and `b` whose bits differ (every box's spacetime, time history, conserved and
+/// primitive variables), the number compared and the largest difference; panics when the layouts or times differ.
+fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
+    assert_eq!(a.tree.t.to_bits(), b.tree.t.to_bits(), "times differ");
+    let (mut diff, mut total, mut max) = (0usize, 0usize, 0.0f64);
+    let mut count = |u: &[f64], v: &[f64]| {
+        assert_eq!(u.len(), v.len());
+        total += u.len();
+        for (x, y) in u.iter().zip(v) {
+            if x.to_bits() != y.to_bits() {
+                diff += 1;
+                max = max.max((x - y).abs());
+            }
+        }
+    };
+    for l in 0..a.tree.levels.len() {
+        assert_eq!(a.tree.levels[l].len(), b.tree.levels[l].len(), "level {l}: box counts differ");
+        for i in 0..a.tree.levels[l].len() {
+            let (x, y) = (&a.tree.levels[l][i], &b.tree.levels[l][i]);
+            assert_eq!((x.origin, x.parent), (y.origin, y.parent), "box ({l}, {i}): positions differ");
+            count(x.grid.raw(), y.grid.raw());
+            assert_eq!(a.tree.older(l, i).is_some(), b.tree.older(l, i).is_some(), "box ({l}, {i}): time history");
+            if let (Some(u), Some(v)) = (a.tree.older(l, i), b.tree.older(l, i)) {
+                count(u, v);
+            }
+            let (f, g) = (&a.fluids[l][i], &b.fluids[l][i]);
+            count(&flat(&f.u), &flat(&g.u));
+            count(&flat(&f.q), &flat(&g.q));
+        }
+    }
+    (diff, total, max)
+}
+
+/// Download the GPU state into `mirror` and assert that every value equals the processor's.
+fn assert_equal(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
+    gpu.download_into(mirror).unwrap();
+    let (diff, total, max) = differing(cpu, mirror);
+    assert_eq!(diff, 0, "{what}: {diff} of {total} values differ (max |Δ| {max:.1e})");
+    total
+}
+
+fn totals(f: &FluidTree) -> [f64; 5] {
+    std::array::from_fn(|v| f.total(v))
+}
+
+/// GF6: a static TOV star (K = 100, Γ = 2, ρ_c = 1.28e-3) on three levels centred on it (h = 1, 0.5, 0.25), coupled
+/// to Z4c and on its fixed spacetime (Cowling): after every coarse step every value of every box (spacetime, time
+/// history, conserved and primitive variables) equals the processor's bit for bit.
+#[test]
+fn gpu_refined_tov_matches_cpu() {
+    if !gpu_available() {
+        println!("GF6 skipped: no GPU device");
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
+    for cowling in [false, true] {
+        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+        let (mut cpu, mut mirror) = (make(), make());
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.25).unwrap();
+            gpu.step(0.25).unwrap();
+            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        println!(
+            "GF6 static TOV on 3 levels, {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, rest mass {:.6}",
+            if cowling { "Cowling" } else { "coupled to Z4c" },
+            cpu.density_at([0.0; 3]),
+            cpu.rest_mass()
+        );
+    }
+}
+
+/// GF7: a boosted star (v = 0.2 along x, starting 0.3 from the boxes' centre) coupled to Z4c, the finer boxes
+/// following its centre of rest mass (summed on the processor from the GPU's D and ρ, `download_density`): the
+/// centres equal the processor's bit for bit, the finest box moves (through the processor: download, follow and
+/// rebuild, upload), and after every coarse step every value of every box equals the processor's.
+#[test]
+fn gpu_refined_star_follows_and_matches_cpu() {
+    if !gpu_available() {
+        println!("GF7 skipped: no GPU device");
+        return;
+    }
+    let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.3, 0.0, 0.0], velocity: [0.2, 0.0, 0.0] };
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(17, 0.25, o)]];
+    let make = || FluidTree::new(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| star.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut centre = star.position;
+    let (mut moves, mut total) = (0, 0);
+    for step in 0..6 {
+        cpu.step(0.25).unwrap();
+        gpu.step(0.25).unwrap();
+        let c = cpu.centre_of_mass(centre, 8.0, 1.28e-6).unwrap();
+        gpu.download_density(&mut mirror).unwrap();
+        let g = mirror.centre_of_mass(centre, 8.0, 1.28e-6).unwrap();
+        assert_eq!(c.map(f64::to_bits), g.map(f64::to_bits), "step {step}: centres of rest mass differ");
+        centre = c;
+        let before = cpu.tree.levels[2][0].origin;
+        cpu.follow_to(1, FollowTarget::Point(centre)).unwrap();
+        RefinedFluidStepper::follow(&mut gpu, &mut mirror, 1, FollowTarget::Point(centre)).unwrap();
+        moves += (cpu.tree.levels[2][0].origin != before) as usize;
+        total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    println!("GF7 boosted star followed on the GPU: {moves} move(s) of the finest box (now at {:?}), centre {centre:.4?}; 0 of {total} values differ over 6 coarse steps", cpu.tree.levels[2][0].origin);
+    assert!(moves >= 1, "the finest box did not move");
+}
+
+/// A blob of matter (radius 0.3) on a uniform background, everything moving with `v` (the processor's refluxing test).
+fn blob(centre: [f64; 3], v: [f64; 3]) -> impl Fn([f64; 3]) -> Prim5 + Sync {
+    move |x: [f64; 3]| {
+        let r: f64 = (0..3).map(|a| (x[a] - centre[a]).powi(2)).sum::<f64>().sqrt();
+        let bump = if r < 0.3 { 2.0 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 };
+        [1.0 + bump, v[0], v[1], v[2], 1.0]
+    }
+}
+
+/// GF8: refluxing on the GPU: a blob crossing the edge of a refined box in flat space (the processor's refluxing
+/// test). With refluxing the conserved totals (D, S_i, τ over the composite grid) equal the processor's bit for bit
+/// and stay what they were to round-off; without, they equal the processor's leaking ones; every value of every box
+/// equals the processor's after every step, both ways.
+#[test]
+fn gpu_refluxing_matches_cpu() {
+    if !gpu_available() {
+        println!("GF8 skipped: no GPU device");
+        return;
+    }
+    let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
+    for reflux in [true, false] {
+        let make = || {
+            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+            f.reflux = reflux;
+            f
+        };
+        let (mut cpu, mut mirror) = (make(), make());
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let t0 = totals(&cpu);
+        for step in 0..16 {
+            cpu.step(0.025).unwrap();
+            gpu.step(0.025).unwrap();
+            assert_equal(&format!("reflux {reflux}, step {step}"), &cpu, &gpu, &mut mirror);
+            assert_eq!(totals(&cpu).map(f64::to_bits), totals(&mirror).map(f64::to_bits), "reflux {reflux}, step {step}: totals differ");
+        }
+        let t1 = totals(&mirror);
+        let drift: [f64; 5] = std::array::from_fn(|v| ((t1[v] - t0[v]) / t0[v].abs().max(1e-3 * t0[0].abs())).abs());
+        println!("GF8 blob across a box edge, refluxing {}: 16 steps, every value equal; relative change of (D, S_x, S_y, S_z, τ) {}", if reflux { "on" } else { "off" }, drift.map(|d| format!("{d:.2e}")).join(", "));
+        assert!(mirror.fluids[1][0].q.iter().any(|q| q[0] > 1.5), "the blob has entered the box");
+        if reflux {
+            for v in [0, 1, 2, 4] {
+                assert!(drift[v] < 1e-13, "component {v}: {:e}", drift[v]);
+            }
+        }
+    }
+}
+
+/// GF9: hydro-excision on refined levels: the unstable star (ρ_c = 7.993e-3, central lapse 0.27) on two levels coupled
+/// to Z4c, the excision lapse 0.6, its radius 0 at first (nothing excised), then 0.8 from the third step on (it acts):
+/// both report that it acted at the same step, and every value equals the processor's after every step.
+#[test]
+fn gpu_refined_excision_matches_cpu() {
+    if !gpu_available() {
+        println!("GF9 skipped: no GPU device");
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
+    let make = || {
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        f.set_excision(0.6, 0.0, o);
+        f
+    };
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut total = 0;
+    for step in 0..5 {
+        if step == 2 {
+            cpu.set_excision(0.6, 0.8, o);
+            gpu.set_excision(0.6, 0.8, o);
+        }
+        cpu.step(0.125).unwrap();
+        gpu.step(0.125).unwrap();
+        assert_eq!(cpu.excised(), gpu.excised(), "step {step}: the excision flags differ");
+        total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    assert!(cpu.excised());
+    let held: usize = cpu.fluids.iter().flatten().map(|f| f.q.iter().filter(|q| q[0] == 1e-10).count()).sum();
+    println!("GF9 excision on 2 levels, coupled: 0 of {total} values differ over 5 coarse steps; {held} cells at the atmosphere");
+}
+
+mod run_file_tests {
+    use crate::gpu_available;
+    use numerical_relativity::output::RunOutput;
+    use numerical_relativity::runner::{run_with, RunOptions};
+    use std::path::Path;
+
+    fn bits(x: &[Vec<f64>]) -> Vec<u64> {
+        x.iter().flatten().map(|v| v.to_bits()).collect()
+    }
+
+    /// Run `text` on the processor and on the GPU into `base`/cpu and `base`/gpu, and (with `stop`) on the GPU
+    /// stopped after `stop` steps and resumed into `base`/resumed; assert that every series of `series` and every
+    /// file of `files` is the same bit for bit.
+    fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
+        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
+        let gpu_rf = numerical_relativity::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
+        let opts = RunOptions { refined_fluid_gpu: Some(crate::fluid_tree_stepper), ..Default::default() };
+        let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resumed"));
+        run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
+        run_with(&gpu_rf, "star", &dg, &[], &opts, |_| {}).unwrap();
+        let mut dirs = vec![&dg];
+        if let Some(k) = stop {
+            run_with(&gpu_rf, "star", &dr, &[], &RunOptions { stop_after_steps: Some(k), checkpoint_minutes: 1e9, ..opts.clone() }, |_| {}).unwrap();
+            assert!(dr.join("checkpoints/star.ckpt").exists());
+            run_with(&gpu_rf, "star", &dr, &[], &opts, |_| {}).unwrap();
+            dirs.push(&dr);
+        }
+        let c = RunOutput::read(&dc.join("star.h5")).unwrap();
+        for d in dirs {
+            let g = RunOutput::read(&d.join("star.h5")).unwrap();
+            for s in series {
+                let (sc, sg) = (c.series(s).unwrap(), g.series(s).unwrap());
+                assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: {} differs from the processor", d.display());
+            }
+            assert_eq!(c.attr("result"), g.attr("result"));
+            assert_eq!(c.attr("fluid_excision"), g.attr("fluid_excision"));
+            for f in files {
+                assert_eq!(std::fs::read(dc.join(f)).unwrap(), std::fs::read(d.join(f)).unwrap(), "{f}: {} differs from the processor", d.display());
+            }
+        }
+        c
+    }
+
+    /// GR11: refined fluid runs from run files with `device = "gpu"` write the same output as on the processor, bit
+    /// for bit, also when stopped and resumed from a checkpoint on the GPU: a TOV star on two levels coupled to Z4c
+    /// with the finer box following it (series and 3D output files), and two boosted stars with one chain of boxes
+    /// each, Cowling, tracked.
+    #[test]
+    fn gpu_refined_star_run_file_matches_cpu() {
+        if !gpu_available() {
+            println!("GR11 skipped: no GPU device");
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("nr_gpu_refined_star_{}", std::process::id()));
+        let follow = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 25
+levels = 2
+follow = 1
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.5
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 4.0
+[[observe]]
+kind = "fields"
+every = 0.75
+fields = ["rho", "alpha", "H"]
+"#;
+        let files = ["star_fields.xmf", "star_fields/000000.h5", "star_fields/000001.h5", "star_fields/000002.h5"];
+        let o = compare_runs(follow, &base.join("follow"), &["fluid", "constraints"], &files, Some(3));
+        let fl = o.series("fluid").unwrap();
+        println!("GR11 refined star (2 levels, coupled, following): GPU and resumed GPU equal the processor; ρ_c {:.6e} → {:.6e}", fl.rows[0][1], fl.rows.last().unwrap()[1]);
+        let two = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 41
+levels = 2
+chains_from = 1
+chain_points = 21
+[initial_data]
+kind = "stars"
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [-10.0, 0.0, 0.0]
+velocity = [0.0, 0.05, 0.0]
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [10.0, 0.0, 0.0]
+velocity = [0.0, -0.05, 0.0]
+[evolution]
+t_end = 1.0
+cowling = true
+[[observe]]
+kind = "fluid"
+every = 0.5
+[[observe]]
+kind = "track"
+every = 0.5
+"#;
+        let o = compare_runs(two, &base.join("two"), &["fluid", "track"], &[], Some(2));
+        println!("GR11 two stars with chains (Cowling, tracked): GPU and resumed GPU equal the processor; tracked at t = 1: {:?}", o.series("track").unwrap().rows.last().unwrap());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// GF10: a refined collapse to a black hole on the GPU (the processor's test 6, to t = 30: the horizon forms at
+    /// t = 26, then the hydro-excision acts inside it): the fluid and horizon series and the excision note equal the
+    /// processor's bit for bit. Several minutes for the processor's run.
+    #[test]
+    #[ignore = "several minutes (the processor's run); run with --include-ignored"]
+    fn gpu_refined_collapse_matches_cpu() {
+        if !gpu_available() {
+            println!("GF10 skipped: no GPU device");
+            return;
+        }
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.5
+points = 25
+levels = 3
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+velocity = -0.15
+[evolution]
+t_end = 30.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 1.0
+r0 = 0.5
+level = 2
+"#;
+        let base = std::env::temp_dir().join(format!("nr_gpu_refined_collapse_{}", std::process::id()));
+        let o = compare_runs(text, &base, &["fluid", "horizon"], &[], None);
+        let _ = std::fs::remove_dir_all(&base);
+        let hz = &o.series("horizon").unwrap().rows;
+        let first = hz.iter().find(|r| r[1].is_finite()).expect("a horizon forms");
+        let note = o.attr("fluid_excision").expect("the excision acted");
+        println!("GF10 refined collapse on the GPU equal to the processor: horizon first at t = {} (M_irr {:.5}); {note}", first[0], first[1]);
+    }
+}

@@ -163,23 +163,8 @@ impl GpuRefinedTree {
             let p = &self.levels[l - 1][parent];
             (p.z.n, p.z.h, p.origin)
         };
-        let off: [f64; 3] = std::array::from_fn(|a| origin[a] - po[a]);
-        let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * h;
-        let mut base = vec![0i32; 3 * n];
-        let mut wt = vec![0.0f64; 3 * n * 4];
-        for a in 0..3 {
-            for k in 0..n {
-                let x = coord(k) + off[a];
-                if let Some((bs, w)) = axis_stencil(x, pn, ph) {
-                    base[a * n + k] = bs as i32;
-                    wt[(a * n + k) * 4..(a * n + k) * 4 + 4].copy_from_slice(&w);
-                } else if all || k < BAND || k >= n - BAND {
-                    return Err(format!("level {l} box {i}: point outside its parent"));
-                }
-            }
-        }
-        let s = self.levels[l][i].z.gpu.stream.clone();
-        self.levels[l][i].stencil = Some((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?));
+        let st = band_stencil(&self.levels[l][i].z.gpu.stream, n, h, origin, pn, ph, po, all).map_err(|e| format!("level {l} box {i}: {e}"))?;
+        self.levels[l][i].stencil = Some(st);
         Ok(())
     }
 
@@ -274,15 +259,8 @@ impl GpuRefinedTree {
         let (lo, hi) = self.levels.split_at_mut(l);
         let c = &mut hi[0][i];
         let p = &lo[l - 1][c.parent];
-        let has = c.has_older;
-        let (w_older, w_old, w_new) = if has { (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)) } else { (0.0, 1.0 - s, s) };
-        let (nc, nf, band, np, has_i) = (c.z.n as i32, c.z.nf as i32, BAND as i32, p.z.n as i32, has as i32);
-        let (base, wt) = c.stencil.as_ref().unwrap();
-        let older = c.older.as_ref().unwrap();
-        let mut k = c.z.gpu.stream.launch_builder(&self.f_fill);
-        k.arg(&mut c.z.u).arg(&nc).arg(&nf).arg(&band).arg(&p.old).arg(&p.new).arg(older).arg(&has_i).arg(&np);
-        k.arg(&w_older).arg(&w_old).arg(&w_new).arg(base).arg(wt);
-        unsafe { k.launch(blocks(c.z.nf * c.z.n * c.z.n * c.z.n)) }.map(|_| ()).map_err(err)
+        let older = (c.older.as_ref().unwrap(), c.has_older);
+        fill_band(&self.f_fill, &mut c.z, &p.old, &p.new, older, p.z.n, c.stencil.as_ref().unwrap(), s)
     }
 
     /// `RefinedTree::rk4_box`: one RK4 step of box (l, i), its band refilled at every stage when l > 0.
@@ -339,21 +317,7 @@ impl GpuRefinedTree {
     fn restrict(&mut self, l: usize, i: usize, c: usize) -> Result<(), String> {
         let (lo_l, hi_l) = self.levels.split_at_mut(l + 1);
         let (p, ch) = (&mut lo_l[l][i], &hi_l[0][c]);
-        let (np, nc) = (p.z.n, ch.z.n);
-        let off: [i32; 3] = std::array::from_fn(|a| {
-            let d = ch.origin[a] - p.origin[a];
-            (((np - 1) / 2) as i64 + (d / p.z.h).round() as i64 - ((nc - 1) / 4) as i64) as i32
-        });
-        let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
-        // a box no wider than its margins has no interior to restrict (as on the processor)
-        if nc <= 2 * lo {
-            return Ok(());
-        }
-        let m = (nc - 2 * lo).div_ceil(2);
-        let (npi, nci, nf, loi) = (np as i32, nc as i32, p.z.nf as i32, lo as i32);
-        let mut k = p.z.gpu.stream.launch_builder(&self.f_restrict);
-        k.arg(&mut p.z.u).arg(&ch.z.u).arg(&npi).arg(&nci).arg(&nf).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&loi);
-        unsafe { k.launch(blocks(m * m * m * p.z.nf)) }.map(|_| ()).map_err(err)
+        restrict_into(&self.f_restrict, &mut p.z, p.origin, &ch.z, ch.origin)
     }
 
     /// One step of the coarsest level by dt, as `RefinedTree::step`.
@@ -362,6 +326,65 @@ impl GpuRefinedTree {
         self.t += dt;
         Ok(())
     }
+}
+
+/// Box (n points, spacing h, centre `origin`)'s interpolation stencils in its parent (pn points, spacing ph,
+/// centre `porigin`), uploaded: per axis and index the base and weights of `sphere::axis_stencil` at the point's
+/// offset from the parent's centre, as `Refined::fill_band` and `RefinedTree::shift_box` compute them. Every band
+/// point must have one; with `all`, every point.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn band_stencil(s: &std::sync::Arc<device::CudaStream>, n: usize, h: f64, origin: [f64; 3], pn: usize, ph: f64, porigin: [f64; 3], all: bool) -> Result<(CudaSlice<i32>, CudaSlice<f64>), String> {
+    let off: [f64; 3] = std::array::from_fn(|a| origin[a] - porigin[a]);
+    let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * h;
+    let mut base = vec![0i32; 3 * n];
+    let mut wt = vec![0.0f64; 3 * n * 4];
+    for a in 0..3 {
+        for k in 0..n {
+            let x = coord(k) + off[a];
+            if let Some((bs, w)) = axis_stencil(x, pn, ph) {
+                base[a * n + k] = bs as i32;
+                wt[(a * n + k) * 4..(a * n + k) * 4 + 4].copy_from_slice(&w);
+            } else if all || k < BAND || k >= n - BAND {
+                return Err("point outside its parent".into());
+            }
+        }
+    }
+    Ok((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?))
+}
+
+/// `Refined::fill_band` (kernel `rf_fill_band`): the band of `child` from its parent's states before and after
+/// its step (`old`, `new`; `older`: the step before, and whether there is one), np points per side, at parent-step
+/// fraction s, with the child's stencils.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn fill_band(f: &CudaFunction, child: &mut GpuZ4c, old: &CudaSlice<f64>, new: &CudaSlice<f64>, older: (&CudaSlice<f64>, bool), np: usize, stencil: &(CudaSlice<i32>, CudaSlice<f64>), s: f64) -> Result<(), String> {
+    let (older, has) = older;
+    let (w_older, w_old, w_new) = if has { (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)) } else { (0.0, 1.0 - s, s) };
+    let (nc, nf, band, np, has_i) = (child.n as i32, child.nf as i32, BAND as i32, np as i32, has as i32);
+    let (base, wt) = stencil;
+    let mut k = child.gpu.stream.launch_builder(f);
+    k.arg(&mut child.u).arg(&nc).arg(&nf).arg(&band).arg(old).arg(new).arg(older).arg(&has_i).arg(&np);
+    k.arg(&w_older).arg(&w_old).arg(&w_new).arg(base).arg(wt);
+    unsafe { k.launch(blocks(child.nf * child.n * child.n * child.n)) }.map(|_| ()).map_err(err)
+}
+
+/// `Refined::restrict` (kernel `rf_restrict`): the child's values at the parent's points inside the child's
+/// interior copied into the parent (centres `porigin`, `corigin`).
+pub(crate) fn restrict_into(f: &CudaFunction, p: &mut GpuZ4c, porigin: [f64; 3], ch: &GpuZ4c, corigin: [f64; 3]) -> Result<(), String> {
+    let (np, nc) = (p.n, ch.n);
+    let off: [i32; 3] = std::array::from_fn(|a| {
+        let d = corigin[a] - porigin[a];
+        (((np - 1) / 2) as i64 + (d / p.h).round() as i64 - ((nc - 1) / 4) as i64) as i32
+    });
+    let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
+    // a box no wider than its margins has no interior to restrict (as on the processor)
+    if nc <= 2 * lo {
+        return Ok(());
+    }
+    let m = (nc - 2 * lo).div_ceil(2);
+    let (npi, nci, nf, loi) = (np as i32, nc as i32, p.nf as i32, lo as i32);
+    let mut k = p.gpu.stream.launch_builder(f);
+    k.arg(&mut p.u).arg(&ch.u).arg(&npi).arg(&nci).arg(&nf).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&loi);
+    unsafe { k.launch(blocks(m * m * m * p.nf)) }.map(|_| ()).map_err(err)
 }
 
 impl RefinedStepper for GpuRefinedTree {

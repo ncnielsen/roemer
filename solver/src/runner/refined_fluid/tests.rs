@@ -41,6 +41,10 @@ fn two_stars_with_chains_from_a_run_file() {
     let d = describe(&rf);
     println!("{d}");
     assert!(d.contains("levels 2.. one box of 21³ per star") && d.contains("fluid on every box (cell-centred, refluxing at the level interfaces, Cowling)"), "{d}");
+    // on the GPU, `check` also gives the card's memory
+    let g = describe(&crate::runfile::parse(&TWO_STARS.replace("cowling = true", "cowling = true\ndevice = \"gpu\"")).unwrap());
+    println!("{g}");
+    assert!(!d.contains("on the GPU") && g.contains("on the GPU about 0.12 GB of its memory"), "{g}");
     let ft = build_fluid_tree(&rf).unwrap();
     assert_eq!(ft.tree.levels.iter().map(|l| l.len()).collect::<Vec<_>>(), [1, 2]);
     assert_eq!(ft.tree.levels[1][0].origin, [-10.0, 0.0, 0.0]);

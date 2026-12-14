@@ -63,7 +63,7 @@ __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0
     }
 }
 
-fn kernel_source() -> String {
+pub(crate) fn kernel_source() -> String {
     format!(
         "#define F_CHI {Z_CHI}\n#define F_GT {Z_GT}\n#define F_KHAT {Z_KHAT}\n#define F_AT {Z_AT}\n#define F_THETA {Z_THETA}\n#define F_ALPHA {Z_ALPHA}\n#define F_BETA {Z_BETA}\n{FLUID_SRC}"
     )

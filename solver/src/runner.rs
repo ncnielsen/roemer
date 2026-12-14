@@ -389,6 +389,11 @@ pub fn describe(rf: &RunFile) -> String {
             if rf.evolution.cowling { ", Cowling" } else { ", coupled to Z4c" },
             pts as f64 * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9
         );
+        if rf.evolution.device == "gpu" {
+            let (per_point, shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
+            let largest = g.points.max(if g.chains_from.is_some() { g.chain_points } else { 0 }).pow(3);
+            s += &format!("; on the GPU about {:.2} GB of its memory", (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9);
+        }
     }
     if let Some(a) = &g.adaptive {
         let st = &a.settings;
@@ -461,6 +466,9 @@ pub struct RunOptions {
     /// black holes), supplied by a program that links the GPU crate (`nr-run`:
     /// `numerical_relativity_gpu::refined_stepper`).
     pub refined_gpu: Option<RefinedStepperFactory>,
+    /// The GPU stepper for stars on refined levels (`[evolution] device = "gpu"` with a refined fluid run, roadmap
+    /// 5f), supplied by a program that links the GPU crate (`nr-run`: `numerical_relativity_gpu::fluid_tree_stepper`).
+    pub refined_fluid_gpu: Option<RefinedFluidStepperFactory>,
     /// Tags for adaptive refinement (`[grid] adaptive = true`) set by a study or a matter model (roadmap
     /// 7f), added to the criterion's and the punctures'.
     pub tagger: Option<SharedTagger>,
@@ -468,7 +476,7 @@ pub struct RunOptions {
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, tagger: None }
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, refined_fluid_gpu: None, tagger: None }
     }
 }
 
@@ -538,6 +546,43 @@ pub type RefinedStepperFactory = fn(&RefinedTree) -> Result<Box<dyn RefinedStepp
 
 /// Makes a [`StarStepper`] from the processor objects (the state to start from) and the Cowling flag.
 pub type StarStepperFactory = fn(&crate::fluid3d::FluidZ4c, bool) -> Result<Box<dyn StarStepper>, String>;
+
+/// Stars on refined levels (a [`crate::fluid_tree::FluidTree`], roadmap 5f) evolved elsewhere than in the processor
+/// objects (on the GPU), equal to them bit for bit. The runner copies back what it needs: every cell's D and ρ
+/// after every step when the stars are tracked (their centres of rest mass are summed on the processor, in its
+/// order), everything for observers and checkpoints; box moves go through the processor objects.
+pub trait RefinedFluidStepper {
+    /// One coarse step (finer levels take 2^l steps), as `FluidTree::step`.
+    fn step(&mut self, dt: f64) -> Result<(), String>;
+    /// Copy the whole state into `ft` (every box's spacetime, time history, conserved and primitive variables, the
+    /// time); its layout must be the stepper's.
+    fn download_into(&mut self, ft: &mut crate::fluid_tree::FluidTree) -> Result<(), String>;
+    /// Copy only D and ρ of every cell (`u[·][0]`, `q[·][0]`) into `ft`, for `FluidTree::centre_of_mass`; the
+    /// other values of `ft` are left as they were (stale until the next [`Self::download_into`]).
+    fn download_density(&mut self, ft: &mut crate::fluid_tree::FluidTree) -> Result<(), String>;
+    /// Replace the state by `ft`'s (layout included, after boxes moved or merged on the processor).
+    fn upload_from(&mut self, ft: &crate::fluid_tree::FluidTree) -> Result<(), String>;
+    /// Move the boxes of levels `from`.. toward `target` as `ft.follow_to(from, target)` would and keep `ft`'s
+    /// layout in step. Returns whether anything moved. This default goes through the processor: when boxes move,
+    /// download everything, follow and rebuild the fluids there, upload everything.
+    fn follow(&mut self, ft: &mut crate::fluid_tree::FluidTree, from: usize, target: FollowTarget) -> Result<bool, String> {
+        if !ft.tree.needs_follow_to(from, target) {
+            return Ok(false);
+        }
+        self.download_into(ft)?;
+        let changed = ft.follow_to(from, target)?;
+        self.upload_from(ft)?;
+        Ok(changed)
+    }
+    /// Whether the fluid's excision has acted on any box since the stepper was made, as `FluidTree::excised`.
+    fn excised(&self) -> bool;
+    /// Set the hydro-excision of every box, as `FluidTree::set_excision`.
+    fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]);
+}
+
+/// Makes a [`RefinedFluidStepper`] from the processor objects (the state to start from; its Cowling and refluxing
+/// flags, gauge parameters and dissipation are the run's).
+pub type RefinedFluidStepperFactory = fn(&crate::fluid_tree::FluidTree) -> Result<Box<dyn RefinedFluidStepper>, String>;
 
 /// A little-endian byte stream for checkpoints.
 struct Ck(Vec<u8>);

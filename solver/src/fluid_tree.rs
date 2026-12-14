@@ -83,7 +83,7 @@ struct Parent<'a> {
 }
 
 /// The parent cell index of box `c`'s cell 0 (per axis), `c` lying in `p` with edges on `p`'s points.
-fn cell_offset(p: &CellFluid, c: &CellFluid) -> [usize; 3] {
+pub fn cell_offset(p: &CellFluid, c: &CellFluid) -> [usize; 3] {
     std::array::from_fn(|a| {
         let lo_c = c.origin[a] - 0.5 * c.nc as f64 * c.h;
         let lo_p = p.origin[a] - 0.5 * p.nc as f64 * p.h;
