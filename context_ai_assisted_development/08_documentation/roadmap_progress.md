@@ -647,9 +647,9 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - **0.8 Adaptive refinement and tools** — items 3d, 7f, 7i, 3y-5, 7d, 3w-b, 3v-c (7d, 3w-b, 3v-c moved from 0.7, user decision 13 Dec; 3y-6 moved to 1.0 with 4a, 14 Dec; 7h moved to 0.7, 14 Dec). Refinement by an error criterion and by tags set by users and matter models, a Python interface, duplicate-run verification across machines.
 - **0.8.1 BSSN** — 2g-b: BSSN as a fourth scheme (CPU and GPU bit for bit), R1 in the paper's own formulation (user decision 14 Dec: 0.8 goes out without it).
   Studies: Scalar-field collapse through the critical threshold (scaling and echoing).
-- **0.9 Neutron-star mergers** — items 5d, 5e, 5f, 5g, 5l. Higher-order fluid numerics, piecewise-polytropic and tabulated equations of state, fluids on refined grids, binary neutron-star initial data from standard solvers, tracer particles.
+- **0.9 Neutron-star mergers** — items 5d, 5e, 5f, 5g, 5l. Higher-order fluid numerics, piecewise-polytropic and tabulated equations of state, fluids on refined grids, binary neutron-star initial data from standard solvers, tracer particles. (user decisions 14 Dec: imported initial data; piecewise polytropes + thermal part, tabulated EOS to 0.10; order 5f, 5d, 5e, 5g, 5l, then a benchmark merger study.)
   Studies: Binary neutron-star merger: remnant, delayed or prompt collapse, ejected mass.
-- **0.10 Magnetic fields and neutrinos** — items 5c, 5h. Ideal general-relativistic magnetohydrodynamics with its standard tests; neutrino leakage, then two-moment transport.
+- **0.10 Magnetic fields and neutrinos** — items 5c, 5h, tabulated equations of state (from 5e, user 14 Dec). Ideal general-relativistic magnetohydrodynamics with its standard tests; neutrino leakage, then two-moment transport.
   Studies: A magnetised merger remnant and its outflows; neutrino-driven winds and the composition of the ejecta.
 - **0.11 Fundamental fields and beyond general relativity** — items 5i, 5j, 5k, 7g. Complex scalar and massive vector fields as built-in matter, scalar–Gauss–Bonnet type gravity, expanding cosmological backgrounds.
   Studies: Boson-star stability and collisions; superradiance around spinning black holes; scalarised black holes; inhomogeneous cosmology.
@@ -721,6 +721,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 23:00: 0.9 planned with the user (neutron-star mergers; order 5f, 5d, 5e, 5g, 5l, then the benchmark study). Decisions: binary-neutron-star initial data imported (LORENE/FUKA), not our own XCTS; piecewise polytropes with a thermal part in 0.9, tabulated equations of state with neutrinos in 0.10; benchmark paper to be chosen by the user from candidates checked in the sources.
 - 14 Dec 2026, 22:30: user decision: BSSN goes into 0.8.1; 0.8 is released without it (aimed at 15–16 Dec).
 - 14 Dec 2026, 21:30: 3v-c closed without change: GPU busy 90% on average (median 100%) during an R1 evolution; the rest is downloads and observers, not launch gaps.
 - 14 Dec 2026, 20:45: user decision: implement BSSN as a fourth scheme (`scheme = "bssn"`, CPU and GPU bit for bit) to validate R1 against the paper's own formulation (2g-b); in 0.8. On a helper.
