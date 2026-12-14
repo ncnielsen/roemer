@@ -57,6 +57,8 @@ pub mod fluid_tree;
 pub mod horizon;
 pub mod initial_data;
 pub mod linear;
+/// Binary-neutron-star initial data imported from LORENE (evaluated by the external tool `lorene-export`).
+pub mod lorene;
 pub mod matter;
 pub mod output;
 pub mod plugin;

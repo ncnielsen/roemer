@@ -382,6 +382,62 @@ count = 10
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// GR14: imported LORENE data on refined levels on the GPU (roadmaps 5g + 5f): a synthetic data set in
+    /// lorene-export's format (a TOV star, K = 100, Γ = 2, with a made-up shift, extrinsic curvature and velocity)
+    /// evaluated at the points and cell centres `nr-run lorene-points` writes for two fixed levels, coupled to Z4c,
+    /// with tracers: the GPU run, straight and stopped and resumed, writes the processor's series bit for bit.
+    #[test]
+    fn gpu_refined_lorene_run_file_matches_cpu() {
+        use numerical_relativity::lorene::{points_of, write_points, RawValues};
+        if !gpu_available() {
+            println!("GR14 skipped: no GPU device");
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("nr_gpu_refined_lorene_{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let values = base.join("values.bin");
+        let text = format!(
+            r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 25
+levels = 2
+[initial_data]
+kind = "lorene"
+file = "{}"
+[evolution]
+t_end = 1.0
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 4.0
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 8
+"#,
+            values.display()
+        );
+        let rf = numerical_relativity::runfile::parse(&text).unwrap();
+        let pts = points_of(&rf).unwrap();
+        let pp = base.join("points.bin");
+        write_points(&pp, &pts).unwrap();
+        let tov = numerical_relativity::fluid3d::Tov::solve(100.0, 2.0, 1.28e-3);
+        RawValues::synthetic_tov(&pp, &tov).unwrap().write(&values).unwrap();
+        let o = compare_runs(&text, &base.join("run"), &["fluid", "constraints"], &[], Some(2));
+        let fl = o.series("fluid").unwrap();
+        println!(
+            "GR14 LORENE import (synthetic) on 2 levels, coupled, 8 tracers: GPU and resumed GPU equal the processor; rest mass {:.6} → {:.6}",
+            fl.rows[0][3],
+            fl.rows.last().unwrap()[3]
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// GF10: a refined collapse to a black hole on the GPU (the processor's test 6, to t = 30: the horizon forms at
     /// t = 26, then the hydro-excision acts inside it): the fluid and horizon series and the excision note equal the
     /// processor's bit for bit. Several minutes for the processor's run.

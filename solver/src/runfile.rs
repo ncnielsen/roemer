@@ -24,7 +24,7 @@
 //! puncture_points = 17     # each puncture also tags a box of this many points around it (default: chain_points with chains_from, else 0)
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
-//! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", or a kind a study provides (its keys kept as a table)
+//! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", or a kind a study provides (its keys kept as a table)
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
@@ -105,6 +105,17 @@
 //! # [initial_data.star]
 //! # k = 100.0, gamma = 2.0, rho_c = 1.28e-3, rho_atm = 1e-10
 //! ```
+//!
+//! A binary neutron star imported from LORENE (roadmap 5g; one level, or refined with fixed boxes; see
+//! [`crate::lorene`] for the three steps):
+//! ```toml
+//! [initial_data]
+//! kind = "lorene"
+//! file = "bns_45km.values"  # written by lorene-export at the points of `nr-run lorene-points` (relative to where nr-run runs)
+//! rho_atm = 1e-10           # the atmosphere's density
+//! initial_gauge = "lorene"  # lapse and shift from the data set; "standard": [gauge] initial_lapse, zero shift
+//! ```
+//! The equation of state is the data set's polytrope (Γ and K from the file), evolved as a Γ-law gas.
 //!
 //! Format 1 files are not read.
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
@@ -324,6 +335,16 @@ pub struct StarSpec {
     pub velocity: [f64; 3],
 }
 
+/// `kind = "lorene"`: a binary neutron star imported from LORENE ([`crate::lorene`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LoreneSpec {
+    /// The values file of `lorene-export`.
+    pub file: String,
+    pub rho_atm: f64,
+    /// The initial lapse and shift: from the data set (true), or `[gauge] initial_lapse` and zero shift (false).
+    pub gauge_from_data: bool,
+}
+
 /// The `[initial_data]` section. Its `Debug` form is part of a run's checkpoint identity
 /// (`format!("{rf:?}")` in [`crate::runner`]), so it is written by hand: the default solver prints
 /// as before 2l (`Punctures([..])`) and checkpoints of existing runs stay valid.
@@ -339,6 +360,8 @@ pub enum InitialDataSpec {
     /// One or more TOV stars, each at a position and moving (boosted), superposed; evolved as a Γ-law fluid on
     /// every level ([`crate::fluid_tree`]).
     Stars { gamma: f64, rho_atm: f64, stars: Vec<StarSpec>, eos: Option<EosSpec> },
+    /// A binary neutron star imported from LORENE.
+    Lorene(LoreneSpec),
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
 }
@@ -364,7 +387,7 @@ impl InitialDataSpec {
 
     /// A star whose fluid is evolved (`tov`, `stars`, or `xcts` with a star).
     pub fn is_star(&self) -> bool {
-        matches!(self, Self::Tov { .. } | Self::Stars { .. }) || matches!(self, Self::Xcts(x) if x.star.is_some())
+        matches!(self, Self::Tov { .. } | Self::Stars { .. } | Self::Lorene(_)) || matches!(self, Self::Xcts(x) if x.star.is_some())
     }
 
     /// The stars' initial positions (`tov`: the origin; `stars`: each star's), none for other kinds.
@@ -406,6 +429,7 @@ impl std::fmt::Debug for InitialDataSpec {
                 }
                 d.finish()
             }
+            Self::Lorene(x) => f.debug_tuple("Lorene").field(x).finish(),
             Self::Other { kind, table } => f.debug_struct("Other").field("kind", kind).field("table", table).finish(),
         }
     }
@@ -814,6 +838,23 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             };
             InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge })
         }
+        "lorene" => {
+            check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge"])?;
+            let file = text(id, "initial_data", "file", "")?;
+            if file.is_empty() {
+                return Err("[initial_data] kind = \"lorene\" needs file = \"…\" (the values of lorene-export)".into());
+            }
+            let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
+            if rho_atm <= 0.0 {
+                return Err(format!("[initial_data] rho_atm = {rho_atm}: use a positive density"));
+            }
+            let gauge_from_data = match text(id, "initial_data", "initial_gauge", "lorene")? {
+                "lorene" => true,
+                "standard" => false,
+                g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"lorene\" (lapse and shift from the data set) or \"standard\" ([gauge] initial_lapse, zero shift)")),
+            };
+            InitialDataSpec::Lorene(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data })
+        }
         "" => return Err("[initial_data] kind is required".into()),
         other => {
             let mut t = id.clone();
@@ -920,11 +961,11 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         return Err("[evolution] device = \"gpu\" is available for the package's kinds (flat, punctures, tov), not for a study's".into());
     }
     if cowling && !initial_data.is_star() {
-        return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\", or \"xcts\" with a star) only".into());
+        return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\" or \"lorene\", or \"xcts\" with a star) only".into());
     }
     if let Some(a) = evolution.fluid_excision_lapse {
         if !initial_data.is_star() {
-            return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\", or \"xcts\" with a star) only".into());
+            return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\" or \"lorene\", or \"xcts\" with a star) only".into());
         }
         if !(0.0..1.0).contains(&a) {
             return Err(format!("[evolution] fluid_excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)"));
@@ -1111,6 +1152,21 @@ radius = 10.0
         assert!(matches!(x.initial_data.fluid_eos(), Some(crate::eos::Eos::Hybrid(_))));
         let plain = parse(&xcts.replace("eos = \"sly\"\n", "")).unwrap();
         assert!(format!("{:?}", plain.initial_data).contains("star: Some(XctsStarSpec { k: 100.0, gamma: 2.0, rho_c: 0.00145, rho_atm: 1e-10 })"), "{:?}", plain.initial_data);
+    }
+
+    /// `kind = "lorene"`: its keys, defaults and refusals.
+    #[test]
+    fn lorene_initial_data() {
+        let base = "format = 2\n[grid]\nspacing = 1.0\npoints = 61\n[evolution]\nt_end = 1.0\n[initial_data]\nkind = \"lorene\"\n";
+        let rf = parse(&format!("{base}file = \"bns.values\"\n")).unwrap();
+        assert_eq!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { file: "bns.values".into(), rho_atm: 1e-10, gauge_from_data: true }));
+        assert!(rf.initial_data.is_star());
+        let rf = parse(&format!("{base}file = \"b\"\nrho_atm = 1e-9\ninitial_gauge = \"standard\"\n")).unwrap();
+        assert!(matches!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { rho_atm: 1e-9, gauge_from_data: false, .. })));
+        assert!(parse(base).unwrap_err().contains("needs file"));
+        assert!(parse(&format!("{base}file = \"b\"\ninitial_gauge = \"xcts\"\n")).unwrap_err().contains("initial_gauge"));
+        assert!(parse(&format!("{base}file = \"b\"\nk = 100.0\n")).unwrap_err().contains("unknown key 'k'"));
+        assert!(parse(&base.replace("t_end = 1.0", "t_end = 1.0\ncowling = true").replace("kind = \"lorene\"\n", "kind = \"lorene\"\nfile = \"b\"\n")).is_ok());
     }
 
     /// A kind the package does not know is kept for a study's crate to interpret.

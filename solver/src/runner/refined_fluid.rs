@@ -1,5 +1,5 @@
-//! The refined fluid branch of [`super::run_with`] (roadmap 5f): stars (`kind = "tov"` with `[grid] levels > 1`, or
-//! `kind = "stars"`) evolved with the cell-centred fluid on every box of the refinement tree ([`FluidTree`]), coupled
+//! The refined fluid branch of [`super::run_with`] (roadmap 5f): stars (`kind = "tov"` or `"lorene"` with `[grid]
+//! levels > 1`, or `kind = "stars"`) evolved with the cell-centred fluid on every box of the refinement tree ([`FluidTree`]), coupled
 //! to Z4c or on the fixed spacetime (`[evolution] cowling = true`). The boxes are those of [`super::layout`]: nested
 //! boxes about `[grid] centre`, moved toward a star with `follow`, or one chain per star with `chains_from`; the
 //! stars are tracked by their centres of rest mass ([`FluidTree::centre_of_mass`]) and the boxes follow them after
@@ -20,11 +20,23 @@ use crate::fluid_tree::FluidTree;
 
 const CK_TREE_FLUID_MAGIC: &[u8; 8] = b"NRCKFT01";
 
-/// The fluid's equation of state, the atmosphere's density, the stars of `rf` and, for `kind = "tov"`, its pressure
-/// factor and radial velocity.
-fn stars_of(rf: &RunFile) -> (Eos, f64, Vec<MovingStar>, f64, f64) {
-    let eos = rf.initial_data.fluid_eos().expect("a star");
+/// The imported data of a `kind = "lorene"` run (roadmap 5g), read once; None for other kinds.
+fn lorene_of(rf: &RunFile) -> Result<Option<crate::lorene::LoreneData>, String> {
     match &rf.initial_data {
+        InitialDataSpec::Lorene(spec) => Ok(Some(crate::lorene::LoreneData::read(Path::new(&spec.file))?)),
+        _ => Ok(None),
+    }
+}
+
+/// The fluid's equation of state, the atmosphere's density, the stars of `rf` and, for `kind = "tov"`, its pressure
+/// factor and radial velocity. Imported LORENE data (`lorene`, read by [`lorene_of`]): the data set's polytrope as a
+/// Γ-law gas, no TOV stars (the data set holds them).
+fn stars_of(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<(Eos, f64, Vec<MovingStar>, f64, f64), String> {
+    if let (InitialDataSpec::Lorene(spec), Some(d)) = (&rf.initial_data, lorene) {
+        return Ok((d.eos()?, spec.rho_atm, Vec::new(), 1.0, 0.0));
+    }
+    let eos = rf.initial_data.fluid_eos().expect("a star");
+    Ok(match &rf.initial_data {
         InitialDataSpec::Tov { k, rho_c, rho_atm, pressure_factor, velocity, .. } => {
             (eos, *rho_atm, vec![MovingStar { tov: Tov::solve_eos(&eos, *k, *rho_c), position: [0.0; 3], velocity: [0.0; 3] }], *pressure_factor, *velocity)
         }
@@ -35,13 +47,25 @@ fn stars_of(rf: &RunFile) -> (Eos, f64, Vec<MovingStar>, f64, f64) {
             1.0,
             0.0,
         ),
-        _ => unreachable!("a refined fluid run needs kind = \"tov\" or \"stars\""),
-    }
+        _ => unreachable!("a refined fluid run needs kind = \"tov\", \"stars\" or \"lorene\""),
+    })
 }
 
 /// Checks of a refined fluid run that need the stars: each inside level 0 with a margin, none touching another.
+/// Imported LORENE data on refined levels: fixed boxes about `[grid] centre` (the stars' positions are known only
+/// from the values, which are evaluated at the boxes' points: boxes that follow them, and the `track` observer,
+/// are not available); the half-width is checked when the data are read.
 pub(super) fn check_stars(rf: &RunFile) -> Result<(), String> {
-    let (_, _, stars, _, _) = stars_of(rf);
+    if matches!(rf.initial_data, InitialDataSpec::Lorene(_)) {
+        if rf.grid.follow.is_some() || rf.grid.chains_from.is_some() || rf.grid.adaptive.is_some() {
+            return Err("[grid] follow, chains_from and adaptive refinement are not available with kind = \"lorene\" yet: use fixed boxes about [grid] centre".into());
+        }
+        if let Some(i) = rf.observe.iter().position(|o| o.kind == "track") {
+            return Err(format!("[[observe {}]] track: not available with kind = \"lorene\" yet", i + 1));
+        }
+        return Ok(());
+    }
+    let (_, _, stars, _, _) = stars_of(rf, None)?;
     let hw = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
     for (i, s) in stars.iter().enumerate() {
         let r = s.tov.radius_isotropic;
@@ -78,8 +102,29 @@ pub(super) fn gpu_doubles(cowling: bool) -> (f64, f64) {
 
 /// Build the tree of `rf` with the stars' spacetime and fluid.
 pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
-    let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf);
+    build_fluid_tree_with(rf, lorene_of(rf)?.as_ref())
+}
+
+/// [`build_fluid_tree`] with the imported data already read ([`lorene_of`]). LORENE data: the spacetime at every
+/// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`nr-run
+/// lorene-points` writes both for refined runs), no interpolation.
+fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<FluidTree, String> {
+    let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf, lorene)?;
     let mut r = layout(rf)?;
+    if let (InitialDataSpec::Lorene(spec), Some(d)) = (&rf.initial_data, lorene) {
+        let hw = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
+        let off = rf.grid.centre.iter().fold(0.0f64, |m, c| m.max(c.abs()));
+        if hw - off < d.half_width_needed() {
+            return Err(format!("[grid] level 0 (half-width {hw:.2} about {:?}) does not hold the two stars with a margin: use a half-width of at least {:.2} about the origin", rf.grid.centre, d.half_width_needed()));
+        }
+        let lapse = if rf.gauge.pre_collapsed_lapse { crate::punctures::InitialLapse::PreCollapsed } else { crate::punctures::InitialLapse::One };
+        for node in r.levels.iter_mut().flatten() {
+            fill_lorene(&mut node.grid, node.origin, d, spec, lapse)?;
+            d.check_covers(crate::lorene::cell_centres(node.grid.n() - 1, node.grid.h(), node.origin))
+                .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's nr-run lorene-points)"))?;
+        }
+        return FluidTree::new(r, eos, rho_atm, |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling);
+    }
     r.fill_from_adm(|x| superposed(&stars, x).0);
     let radius = stars[0].tov.radius_isotropic;
     let prim = |x: [f64; 3]| {
@@ -236,12 +281,9 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
     let identity = format!("{rf:?}");
-    let (_, _, stars, _, _) = stars_of(rf);
-    let rho_atm = match &rf.initial_data {
-        InitialDataSpec::Tov { rho_atm, .. } | InitialDataSpec::Stars { rho_atm, .. } => *rho_atm,
-        _ => unreachable!(),
-    };
-    let mut ft = build_fluid_tree(rf)?;
+    let lorene = lorene_of(rf)?;
+    let (_, rho_atm, stars, _, _) = stars_of(rf, lorene.as_ref())?;
+    let mut ft = build_fluid_tree_with(rf, lorene.as_ref())?;
     let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
     let centre = rf.grid.centre;
     // the excised region: about the centre of the horizon observer (its `centre` key, else the grid centre)
@@ -256,10 +298,29 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
-    let desc: Vec<String> = stars
+    let mut desc: Vec<String> = stars
         .iter()
         .map(|s| format!("TOV {}, rho_c: M = {:.6}, R = {:.4} (areal) at {:?} moving with {:?}", s.tov.describe_eos(), s.tov.mass, s.tov.radius, s.position, s.velocity))
         .collect();
+    if let Some(d) = &lorene {
+        // the imported stars on the grid against the data set's own masses (roadmap 5g), as on one level: the
+        // conformally flat ADM mass on level 0
+        let g0 = &ft.tree.levels[0][0].grid;
+        // (0.9 of the half-width as on one level, but at least four points inside: the derivatives of ψ are not
+        // taken at the outer two)
+        let half0 = (g0.n() - 1) as f64 / 2.0 * g0.h();
+        let r_m = (0.9 * half0).min(half0 - 4.0 * g0.h());
+        let m_adm = crate::lorene::adm_mass_conformally_flat(g0, r_m, 24);
+        let note = format!(
+            "{}; on this grid: baryon mass {:.5} (data set {:.5}), ADM mass {m_adm:.5} (conformally flat, level 0, r = {r_m:.2}; data set {:.5})",
+            d.describe(),
+            ft.rest_mass(),
+            d.info.baryon_masses[0] + d.info.baryon_masses[1],
+            d.info.adm_mass
+        );
+        log(&format!("{name}: {note}"));
+        desc.push(note);
+    }
     out.set_attr(
         "star",
         &format!("{}; {} levels, cell-centred fluid with refluxing; {}", desc.join("; "), rf.grid.levels, if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }),
