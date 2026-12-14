@@ -38,6 +38,8 @@ more without recording, and say in the release notes what changed and why. The s
 to be recorded on the GPU (first run: `NR_REGRESSION_CASES=star,headon NR_REGRESSION_RECORD=1 benchmarks/regression/run.sh`,
 compare with the `proposed` values from the older outputs, then rerun without recording).
 
+**0.8.0 published 15 Dec, 04:00** (six crates, PyPI 0.8.0, tag v0.8.0, guide at v0.8.0, integration test 17/17). 0.8.1 = BSSN (branch feat/bssn-081); 0.9 in progress (5f, 5g on helpers; benchmark A, LORENE G2_I14vs14_D4R33_45km). Study 3 to move to studies/orbiting-binary/.
+
 **0.7.0 published 14 Dec, 17:40** (six crates, tag v0.7.0, guide-release at v0.7.0, integration test 17/17 on the RTX 4090, log in benchmarks/regression/logs/). 0.8 in progress; branches to merge for 0.8: feat/adaptive-3d (3d+7f), feat/gpu-ctt-3w-b, feat/xcts-7d, feat/fields-output-7h (merged into 0.7 already), feat/farm-verify-3y-5, the B-form gauge helper (2g-b). Production GPU queue paused since 14 Dec 07:51 (decision D14, parity first); eight OOM-failed points rerun when it resumes.
 
 **0.6.0 published 13 Dec, 22:00** (six crates, tag v0.6.0, guide-release moved to it, website deployed with Study 3). 0.7 in

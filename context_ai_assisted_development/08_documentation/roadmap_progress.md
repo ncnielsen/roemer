@@ -775,6 +775,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 04:00: RELEASE 0.8.0 published (pre-approved): six crates on crates.io, numerical-relativity 0.8.0 on PyPI (wheel + sdist, 7 Python tests passed), tag v0.8.0, guide-release at v0.8.0, website deployed. Integration test 17/17 (log benchmarks/regression/logs/release_0.8.0.log).
 - 15 Dec 2026, 02:20: user decision: after the 0.8 release, move Study 3 from benchmarks/ (runs/black_holes, results/black_holes) to studies/orbiting-binary/ (README, runs, results) like Studies 1 and 2, updating every reference (integration test, guide, scripts, website links).
 - 15 Dec 2026, 01:50: user pre-approved the whole 0.8 release (crates.io and PyPI 0.8.0), to be published once the integration test passes.
 - 15 Dec 2026, 00:10: user decisions: the 0.9 benchmark is candidate A, the Γ = 2 equal-mass binary 1.515 + 1.515 M☉ from the public LORENE file G2_I14vs14_D4R33_45km (Cook et al. 2023 GR-Athena++; Bernuzzi et al. 2014 and Doulis et al. 2022 BAM; CoRe BAM:0027), fits the RTX 4090 at all three resolutions, no rental; candidate B (SLy + Γ_th 1.75, CoRe BAM:0097/0100) later.
