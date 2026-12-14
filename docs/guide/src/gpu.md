@@ -51,13 +51,38 @@ In the spacetime-pumping study's format 1, the `[run]` section chooses:
 If you're not sure which row you're in, `nr-run check` prints the grid size, so you can estimate the memory
 before running.
 
+## Initial data on the GPU
+
+Before a run of the spacetime-pumping study evolves, it solves its initial data: a constraint solve (CTT)
+made of a dozen Poisson problems, each taking hundreds of conjugate-gradient iterations over the whole
+grid. On the processor that takes 30–60 minutes on production grids. When the run evolves on the GPU
+(`gpu = true`), it now solves its initial data there too, and that takes minutes instead.
+
+You don't need to change anything in your run files, and the results don't change either: the GPU solve
+gives the same numbers as the processor's, bit for bit. The card does the iterations with the same
+operations in the same order, and the dot products are added up in one fixed order that both follow. The
+setting up around the iterations (sources, boundary values, the extrinsic curvature) stays on the processor,
+in the same code as before.
+
+A few things worth knowing:
+
+- The log says `initial data solved on the GPU` when it happened there.
+- If you'd rather keep the GPU out of it, set the environment variable `NR_CTT_ON_CPU` (any value) and the
+  run solves its initial data on the processor, as before:
+  ```sh
+  NR_CTT_ON_CPU=1 nr-run run --out results a.toml
+  ```
+- If the GPU solve fails, for example because the card is short of memory (it needs 32 bytes per grid point,
+  about 1.3 GB for 339³), the run says so in its log and solves on the processor instead, with the same result.
+- The solve uses plain conjugate gradients, the method the pumping study has always used; the
+  multigrid-preconditioned method of the solver library runs on the processor only.
+
 ## Several runs in a row: initial data prepared ahead
 
-If you queue up several runs, there's a way to keep the graphics card from waiting. A run's initial data are
-solved on the processor before it evolves. For the spacetime-pumping study that is a constraint solve (CTT)
-that takes 30–60 minutes on large grids, during which the GPU would sit idle. When `nr-run run` is given
-several files, it therefore solves the **next** file's initial data on the processor while
-the GPU evolves the current one:
+If you queue up several runs, there's a way to keep the graphics card from waiting even for those minutes.
+When `nr-run run` is given several files, it solves the **next** file's initial data on the processor while
+the GPU evolves the current one (the card is busy, so these stay on the processor; the first file, with
+nothing to overlap, solves its own on the GPU as above):
 
 ```sh
 nr-run run --out results a.toml b.toml c.toml     # b's initial data are solved while a evolves, and so on

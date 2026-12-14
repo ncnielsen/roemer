@@ -123,6 +123,22 @@ pub fn solve_with_momentum(
     max_iter: usize,
     method: PoissonMethod,
 ) -> MomentumData {
+    let poisson = |f: &[f64]| Ok::<_, std::convert::Infallible>(solve_free_space(f, n, h, 1e-13, 20_000, method).phi);
+    solve_with_momentum_using(n, h, em, tol, max_iter, poisson).unwrap_or_else(|e| match e {})
+}
+
+/// [`solve_with_momentum`] with the free-space Poisson solves (∇²φ = f, f on all n³ points, φ
+/// returned) done by `poisson`, for example on the GPU (crate `numerical-relativity-gpu`,
+/// roadmap 3w-b). Everything else is computed here, on the processor; the first error of
+/// `poisson` is returned.
+pub fn solve_with_momentum_using<E>(
+    n: usize,
+    h: f64,
+    em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]),
+    tol: f64,
+    max_iter: usize,
+    mut poisson: impl FnMut(&[f64]) -> Result<Vec<f64>, E>,
+) -> Result<MomentumData, E> {
     let npts = n * n * n;
     let mut rho_bar = vec![0.0; npts];
     let mut s_bar = [vec![0.0; npts], vec![0.0; npts], vec![0.0; npts]];
@@ -143,9 +159,9 @@ pub fn solve_with_momentum(
     let v: Vec<Vec<f64>> = (0..3)
         .map(|i| {
             let f: Vec<f64> = s_bar[i].iter().map(|s| 8.0 * PI * s).collect();
-            solve_free_space(&f, n, h, 1e-13, 20_000, method).phi
+            poisson(&f)
         })
-        .collect();
+        .collect::<Result<_, E>>()?;
     // ∇²U = ∂_iV^i
     let mut div_v = vec![0.0; npts];
     for ix in 0..n {
@@ -155,7 +171,7 @@ pub fn solve_with_momentum(
             }
         }
     }
-    let u = solve_free_space(&div_v, n, h, 1e-13, 20_000, method).phi;
+    let u = poisson(&div_v)?;
     // W = V − ¼∇U
     let mut w = [vec![0.0; npts], vec![0.0; npts], vec![0.0; npts]];
     for ix in 0..n {
@@ -197,15 +213,15 @@ pub fn solve_with_momentum(
     let mut change = f64::INFINITY;
     while iterations < max_iter && change > tol {
         let f: Vec<f64> = (0..npts).map(|p| -2.0 * PI * rho_bar[p] / psi[p].powi(3) - a2[p] / (8.0 * psi[p].powi(7))).collect();
-        let sol = solve_free_space(&f, n, h, 1e-13, 20_000, method);
-        let new: Vec<f64> = sol.phi.iter().map(|u| 1.0 + u).collect();
+        let phi = poisson(&f)?;
+        let new: Vec<f64> = phi.iter().map(|u| 1.0 + u).collect();
         change = new.iter().zip(&psi).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
         psi = new;
         iterations += 1;
     }
     // M = −(1/2π)∮∂_rψ = −(1/2π)∫∇²ψ
     let adm_mass = (0..npts).map(|p| 2.0 * PI * rho_bar[p] / psi[p].powi(3) + a2[p] / (8.0 * psi[p].powi(7))).sum::<f64>() * h * h * h / (2.0 * PI);
-    MomentumData { psi, a_bar, adm_mass, iterations }
+    Ok(MomentumData { psi, a_bar, adm_mass, iterations })
 }
 
 #[cfg(test)]

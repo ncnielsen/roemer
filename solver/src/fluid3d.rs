@@ -578,6 +578,14 @@ impl Tov {
         Self { k, gamma, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s, rest_mass: y[4] }
     }
 
+    /// Tags for adaptive refinement (roadmap 7f): a matter model asks for finer boxes over its surface, the
+    /// points within `width` of the isotropic radius (where the density falls to the atmosphere and the
+    /// fluid's error is largest). The star is centred on the origin.
+    pub fn surface_tags(&self, width: f64) -> impl crate::refinement_tree::RefinementTagger + use<> {
+        let radius = self.radius_isotropic;
+        move |_level: usize, x: [f64; 3], _h: f64| ((x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt() - radius).abs() <= width
+    }
+
     /// ADM data (γ_ij, K_ij = 0, α, β = 0) and the primitives at isotropic position x.
     pub fn at(&self, x: [f64; 3]) -> (([f64; 6], [f64; 6], f64, [f64; 3]), Prim5) {
         let rb = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();

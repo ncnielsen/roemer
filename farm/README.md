@@ -14,12 +14,17 @@ lives in a git repository works.
   runs (for machines that are also used for other things), several jobs per worker.
 - **Dependencies between jobs, priorities, cancel and retry**, and moving a job with its checkpoint to
   another machine.
+- **Verification by duplicates:** `verify = true` in a job (or `nr-farm verify NAME`) runs it a second time on
+  another worker and compares the outputs value by value (HDF5 series, CSV files): identical, round-off
+  (different platforms, within a tolerance), differs (with the first differing row and the largest difference),
+  or inconclusive. A duplicate can be a segment: the first minutes, or from the running job's checkpoint.
 
 ```sh
 cargo install nr-farm
 nr-farm add job.toml      # inside the git repository of the code the job runs
 nr-farm run 120           # dispatch and collect every 120 s until all jobs are done
-nr-farm status
+nr-farm status            # with the verdict of each verified job
+nr-farm verify NAME 60    # a one-hour duplicate of a job on another worker
 ```
 
 The machines (`~/.nr-farm/workers.toml`) and the job format are described at the top of `src/main.rs`

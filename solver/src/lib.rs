@@ -18,7 +18,8 @@
 //!   [`sphere`]); ADM mass and angular momentum, Komar angular momentum and quasi-local
 //!   storage, and the Hamiltonian and momentum constraints (methods of [`z4c_grid::Z4cGrid`]).
 //! - **Initial data:** [`initial_data`]: the conformal constraint solve for given
-//!   electromagnetic fields.
+//!   electromagnetic fields; [`punctures`] and [`two_punctures`]: black holes; [`xcts`]: the extended
+//!   conformal thin-sandwich equations for general free data, punctures and matter.
 //!
 //! Units: G = c = 1 (Gaussian electromagnetic units).
 //!
@@ -70,5 +71,7 @@ pub mod simulation;
 pub mod sphere;
 pub mod testbeds;
 pub mod two_punctures;
+/// Initial data in the extended conformal thin-sandwich formulation: Newton–Krylov on the coupled system, punctures, matter.
+pub mod xcts;
 pub mod z4c;
 pub mod z4c_grid;
