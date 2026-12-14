@@ -812,6 +812,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 22:27: 5l done on branch feat/tracers-5l (tracers: trilinear, Heun on the evolution's states, Foucart et al. 2021 Bernoulli/geodesic unbound criteria; rotation test order 2.00; GF3 extended). Merge note: the refined-fluid GPU path must copy the state back at tracer steps.
 - 14 Dec 2026, 22:24: user pre-approved release 0.9 (crates.io and PyPI), to be published once its integration test (and the benchmark study's GPU checks) pass.
 - 14 Dec 2026, 22:05: out-of-core design accepted by the user: RAM tier first, NVMe tier designed in and decided after measuring write volume.
 - 14 Dec 2026, 21:58: user: the 0.10 frontier study, run on one RTX 4090, is to be announced as such (news, forum, study page): commodity hardware.
