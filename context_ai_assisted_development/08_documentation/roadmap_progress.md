@@ -446,6 +446,21 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 5d. Higher-order fluid numerics: PPM and WENO reconstruction, the HLLC Riemann solver, positivity preservation.
 - [ ] 5e. Equations of state: piecewise polytropes and tabulated nuclear equations of state (temperature, electron
       fraction), with the primitive recovery they need.
+      *14 Dec 2026 (helper, branch on feat/refined-fluid-5f b7621bc): piecewise polytropes with a thermal part, for
+      0.9 (user decision 14 Dec: tabulated nuclear EOS moved to 0.10 with neutrinos). Module `eos`: cold
+      p = K_i ρ^Γ_i, ε continuous (Read, Lackey, Owen & Friedman 2009, PRD 79, 124032, sec. III, eqs. 5–11; read
+      from arXiv:0812.2163), p_th = (Γ_th − 1)ρ(ε − ε_cold), Γ_th = 1.75 default. Built in: their Table III fits
+      sly, apr4, fps, wff1, eng, mpa1, ms1, ms1b, h4, alf2 with the Table II SLy crust, and gamma2. One enum
+      `Eos` (Γ-law | hybrid) for TOV, con2prim (f' = v²c_s² − 1 exact for any EOS), fluxes/speeds, stress-energy,
+      atmosphere; the Γ-law case keeps the old expressions (runs unchanged bit for bit: TOV, collapse, refined star
+      run files compared with the base build). Results: SLy M_max 2.0484 (fit 2.0494, −0.05 %), R_1.4 11.705 km
+      (fit 11.711, −0.05 %); APR4 −0.05 % both; cold EOS continuous to 7e-13; con2prim SLy+thermal 128 states to
+      2.7e-12; shock tube Γ_th = 1.75 matches the ideal gas 1.75; SLy star on two refined levels, Cowling, t = 2:
+      ρ_c within 5.3e-4, rest mass 4.9e-7. GPU: `gpu/src/eos.cu`, the powers by an arithmetic-only pow (library
+      pow differs between CPU and GPU), table written by `eos_set`; the .cu compiled as C++ (-ffp-contract=off)
+      equals the Rust bit for bit (2 × 1089 values); GF7 (values, and a SLy star Cowling + Z4c) to run on the RTX
+      4090. Run files: `eos`, `gamma_th` for tov, stars, the XCTS star; `nr-run check` describes the EOS. Open: GF7
+      on the card; the LORENE import (5g) to read the EOS parameters.*
 - [ ] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
       *14 Dec 2026 (branch on the 0.8 integration branch b853985, processor only): the fluid on every box of the
       refinement tree, coupled to Z4c with Berger–Oliger sub-cycling (TVD RK3 on every box, as the one-level star).
@@ -784,6 +799,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 21:14: 5e on the processor and the GPU source (helper, branch on b7621bc): piecewise polytropes (Read et al. 2009 fits, SLy crust) with a thermal part Γ_th; SLy M_max and R_1.4 within 0.05 % of Read et al.'s fit; arithmetic-only pow so the GPU gives the same bits (checked as C++ against the Rust); runs without `eos` unchanged bit for bit. GF7 to run on the RTX 4090.
 - 14 Dec 2026, 20:30: 5f on the processor (helper, branch on b853985): fluids on refined grids, cell-centred with refluxing; rest mass, momentum and energy conserved across levels to round-off (2e-14, 1.8e-5 without refluxing); static TOV on refined levels as good as one level at the finest spacing, second-order convergence; boosted star followed by its box; two stars with chains from run files (`kind = "stars"`); existing runs unchanged bit for bit. GPU port, adaptive refinement with fluids and BNS data open.
 - 14 Dec 2026, 16:50: merged into one branch for 0.8 (on top of 0.7.0): 3w-b (CTT solve on the GPU; the fixed-order Poisson dot product changes Bowen–York data, so the release test's R1 case, in the last bits; star and head-on untouched), 3d + 7f (adaptive refinement, tags), 7d (XCTS initial data, `kind = "xcts"`), 3y-5 (nr-farm verification by duplicates).
 - 14 Dec 2026, 17:40: RELEASE 0.7.0 published (approved by the user): six crates on crates.io, tag v0.7.0, guide-release moved to it, website deployed (release notes, news, version plan: 0.8 in progress). Integration test on the RTX 4090 before release: 17/17 within tolerance (log benchmarks/regression/logs/release_0.7.0.log).

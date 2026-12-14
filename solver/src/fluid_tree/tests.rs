@@ -1,4 +1,5 @@
 use super::*;
+use crate::fluid::GammaLaw;
 use crate::fluid3d::Tov;
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 
@@ -214,6 +215,31 @@ fn a_tov_star_on_refined_levels_stays_in_equilibrium() {
     for (d, m0, m1) in [one, two, three, fine] {
         assert!(d < 0.05 && (m1 / m0 - 1.0).abs() < 1e-3);
     }
+}
+
+/// A SLy star (piecewise polytrope of Read et al. 2009 with the SLy crust, thermal part Γ_th = 1.75; ρ_c = 1.45e-3,
+/// about 1.4 M_sun, areal radius 11.7 km) on two fixed levels (h = 0.5, 0.25 at the centre), Cowling, to t = 2: it
+/// stays in equilibrium (central density within a per cent, rest mass to 10⁻⁶) on this short, coarse run.
+#[test]
+fn a_sly_star_on_refined_levels_stays_in_equilibrium() {
+    use crate::eos::{Eos, Hybrid, PiecewisePolytrope};
+    let cold = PiecewisePolytrope::builtin("sly").unwrap();
+    let tov = Tov::solve_cold(&cold, 1.45e-3);
+    let eos = Eos::Hybrid(Hybrid { cold, gamma_th: 1.75 });
+    let o = [0.0; 3];
+    let boxes = [vec![(41, 0.5, o)], vec![(41, 0.25, o)]];
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+    let (rho0, m0) = (f.density_at([0.0; 3]), f.rest_mass());
+    let (t_end, dt) = (2.0, 0.125);
+    let mut dev = 0.0f64;
+    for _ in 0..(t_end / dt) as usize {
+        f.step(dt).unwrap();
+        dev = dev.max((f.density_at([0.0; 3]) / rho0 - 1.0).abs());
+    }
+    let m1 = f.rest_mass();
+    println!("SLy star (M = {:.4}, R = {:.3} km, isotropic radius {:.3}), two levels, Cowling, to t = {t_end}: max |rho_c/rho_c(0) - 1| = {dev:.3e}, rest mass {m0:.6} -> {m1:.6} ({:.1e})", tov.mass, tov.radius * crate::eos::LENGTH_UNIT_CGS / 1e5, tov.radius_isotropic, m1 / m0 - 1.0);
+    assert!(dev < 0.01, "{dev}");
+    assert!((m1 / m0 - 1.0).abs() < 1e-6, "rest mass {m0} -> {m1}");
 }
 
 /// Test 4: a boosted TOV star (v = 0.2 along x, coupled to Z4c) with the finer box following its centre of rest

@@ -23,7 +23,8 @@ the extrinsic curvature) follow from ∇_μT^{μν} = 0.
 
 The numerical choices are these:
 
-- **Equation of state:** a Γ-law gas, p = (Γ − 1)ρε; stars start on the polytrope p = Kρ^Γ.
+- **Equation of state:** a Γ-law gas, p = (Γ − 1)ρε, with stars that start on the polytrope p = Kρ^Γ; or, since
+  release 0.9, a piecewise polytrope with a thermal part (next section).
 - **Shock capturing:** second-order PLM reconstruction of (ρ, v^i, p) with the MC limiter, the HLLE
   approximate Riemann solver with the characteristic speeds on the curved slice, third-order TVD
   Runge–Kutta in time.
@@ -35,6 +36,61 @@ The numerical choices are these:
 - **Coupling:** the fluid's stress-energy (ρ, S_i, S_ij) is the source of Z4c (`Z4cGrid::set_source`);
   fluid and spacetime advance together with one Runge–Kutta step (`fluid3d::FluidZ4c`). With
   `cowling = true` the spacetime stays fixed.
+
+## Equations of state
+
+*Since release 0.9.*
+
+A single polytrope is a fine test star, but real neutron-star matter is stiffer in some density ranges than in
+others. The standard way to capture that in merger simulations is a **piecewise polytrope** (Read, Lackey, Owen &
+Friedman 2009, Phys. Rev. D 79, 124032): on each density interval ρ_{i−1} ≤ ρ ≤ ρ_i the cold pressure is
+p = K_i ρ^Γ_i, the K_i chosen so that the pressure is continuous, and the specific internal energy follows from
+the first law at zero temperature,
+
+ε_cold(ρ) = a_i + K_i ρ^(Γ_i − 1) / (Γ_i − 1),
+
+with the constants a_i making ε continuous too (a_0 = 0, so that ε vanishes at low density). Their fits of
+nuclear-physics equations of state use the SLy crust in four pieces (their Table II) and three pieces in the core,
+divided at 10^14.7 and 10^15 g/cm³, with the pressure p₁ at the first division and the three indices as the
+parameters (their Table III). Shocks heat the matter, so a thermal part is added on top of the cold curve:
+
+p(ρ, ε) = p_cold(ρ) + (Γ_th − 1) ρ (ε − ε_cold(ρ)),
+
+as in the CoRe database's piecewise-polytropic runs (Bernuzzi & Dietrich 2016 used Γ_th = 1.75, the default
+here). The thermal energy is never allowed below zero, so the pressure never drops under the cold curve.
+
+Built in are the fits `sly`, `apr4`, `fps`, `wff1`, `eng`, `mpa1`, `ms1`, `ms1b`, `h4` and `alf2` of Read et al.,
+each with the SLy crust, and `gamma2`, the single polytrope K = 100, Γ = 2 of the test stars (now with a thermal
+part). You can also give the pieces yourself, in units G = c = M_☉ = 1, where a density of 1 is 6.176 × 10¹⁷ g/cm³:
+
+```toml
+[initial_data]
+kind = "tov"
+rho_c = 1.45e-3          # about 1.4 solar masses with SLy
+eos = "sly"              # or eos = { k0 = 100.0, gammas = [2.0, 3.0], densities = [1e-3] }
+gamma_th = 1.75
+```
+
+Leave `eos` out (or write `eos = "polytrope"`) and you get the single polytrope with `k` and `gamma`, evolved as a
+Γ-law gas exactly as before: such runs give the same numbers, bit for bit, as in release 0.8. The same keys work
+for `kind = "stars"` (in `[initial_data]`, shared by all stars) and for the XCTS star (in `[initial_data.star]`).
+`nr-run check` lists the pieces.
+
+What the software checks for you:
+
+| Test | Result |
+|---|---|
+| Cold EOS across the dividing densities (all built-in tables) | p and ε continuous to 10⁻¹² |
+| SLy against Read et al., Table III | maximum mass 2.0484 M_☉ against 2.0494 for their fit (−0.05%); radius of a 1.4 M_☉ star 11.705 km against 11.711 km (−0.05%); APR4 likewise −0.05% in both |
+| Units | p(10^14.7 g/cm³) of SLy = 10^34.384 dyne/cm², their p₁ |
+| Primitive recovery with SLy and the thermal part | 128 states from the crust to the core, cold to hot, up to v = 0.95: within 3 × 10⁻¹² |
+| Shock tube with Γ_th = 1.75 (a cold part far below the pressures) | the solution of an ideal gas with Γ = 1.75, clearly apart from the Γ = 5/3 one |
+| A SLy star (1.40 M_☉) on two refined levels, spacetime fixed, to t = 2 | central density within 5.3 × 10⁻⁴, rest mass to 5 × 10⁻⁷ |
+| GPU | the EOS device functions give the processor's values bit for bit (checked by compiling them as C++ without fused multiply–adds, and on the card) |
+
+One detail matters for the GPU: the powers ρ^Γ are computed by a small power function written with additions,
+multiplications and divisions only (`eos::pow`), the same on the processor and the card, because the library
+`pow` functions of the two differ in the last bits. It is accurate to about 10⁻¹⁴.
 
 ## A star in a run file
 

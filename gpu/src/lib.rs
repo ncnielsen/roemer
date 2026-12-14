@@ -31,6 +31,7 @@
 //! grid — and classical RK4. [`cpu_wave_rk4`] is the CPU reference.
 
 pub mod device;
+pub mod eos;
 #[cfg(feature = "hip")]
 mod hip;
 pub mod fluid;

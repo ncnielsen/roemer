@@ -204,18 +204,19 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
             }
         }
         // the star's spacetime on its one level (the fluid itself is set up by the fluid branch of run_with)
-        InitialDataSpec::Tov { k, gamma, rho_c, .. } if r.levels.len() == 1 => {
-            let tov = crate::fluid3d::Tov::solve(*k, *gamma, *rho_c);
+        InitialDataSpec::Tov { k, gamma, rho_c, eos, .. } if r.levels.len() == 1 => {
+            let tov = crate::fluid3d::Tov::solve_eos(&crate::runfile::star_eos(*gamma, eos), *k, *rho_c);
             r.levels[0][0].grid.fill_from_adm(|x| tov.at(x).0);
         }
         // stars on refined levels: every box (global coordinates)
-        InitialDataSpec::Tov { k, gamma, rho_c, .. } => {
-            let tov = crate::fluid3d::Tov::solve(*k, *gamma, *rho_c);
+        InitialDataSpec::Tov { k, gamma, rho_c, eos, .. } => {
+            let tov = crate::fluid3d::Tov::solve_eos(&crate::runfile::star_eos(*gamma, eos), *k, *rho_c);
             r.fill_from_adm(|x| tov.at(x).0);
         }
-        InitialDataSpec::Stars { gamma, stars, .. } => {
+        InitialDataSpec::Stars { gamma, stars, eos, .. } => {
+            let eos = crate::runfile::star_eos(*gamma, eos);
             let ms: Vec<crate::fluid_tree::stars::MovingStar> =
-                stars.iter().map(|s| crate::fluid_tree::stars::MovingStar { tov: crate::fluid3d::Tov::solve(s.k, *gamma, s.rho_c), position: s.position, velocity: s.velocity }).collect();
+                stars.iter().map(|s| crate::fluid_tree::stars::MovingStar { tov: crate::fluid3d::Tov::solve_eos(&eos, s.k, s.rho_c), position: s.position, velocity: s.velocity }).collect();
             r.fill_from_adm(|x| crate::fluid_tree::stars::superposed(&ms, x).0);
         }
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
@@ -255,7 +256,7 @@ fn xcts_options(spec: &crate::runfile::XctsSpec) -> crate::xcts::XctsOptions {
 /// The TOV solution of `kind = "xcts"` with a star.
 fn xcts_star_tov(spec: &crate::runfile::XctsSpec) -> crate::fluid3d::Tov {
     let st = spec.star.as_ref().expect("a star");
-    crate::fluid3d::Tov::solve(st.k, st.gamma, st.rho_c)
+    crate::fluid3d::Tov::solve_eos(&crate::runfile::star_eos(st.gamma, &st.eos), st.k, st.rho_c)
 }
 
 /// The XCTS solve for a star (its TOV profile as the matter source) on one grid with far-field boundary values.
@@ -402,6 +403,9 @@ pub fn describe(rf: &RunFile) -> String {
             if a.puncture_points > 0 { format!(", {}³ around each puncture", a.puncture_points) } else { String::new() }
         );
     }
+    if let Some(eos) = rf.initial_data.fluid_eos() {
+        s += &format!("; equation of state: {}", eos.describe());
+    }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
     let boxes: Vec<(usize, usize)> = (0..g.levels)
@@ -427,7 +431,8 @@ pub fn describe(rf: &RunFile) -> String {
     }
     if let InitialDataSpec::Xcts(x) = &rf.initial_data {
         let objects = match &x.star {
-            Some(st) => format!("a TOV star (K = {}, Gamma = {}, rho_c = {}) as the matter source", st.k, st.gamma, st.rho_c),
+            Some(st) if st.eos.is_none() => format!("a TOV star (K = {}, Gamma = {}, rho_c = {}) as the matter source", st.k, st.gamma, st.rho_c),
+            Some(st) => format!("a TOV star (rho_c = {}, its equation of state below) as the matter source", st.rho_c),
             None => format!(
                 "{} black hole(s) as punctures with Bowen–York momenta and spins, lapse {} at the punctures",
                 x.black_holes.len(),
@@ -1791,16 +1796,16 @@ const CK_FLUID_MAGIC: &[u8; 8] = b"NRCKFL01";
 /// fluid's conserved and primitive variables (the primitives seed the next recovery, so a resumed
 /// run equals an uninterrupted one bit for bit) and the output so far.
 fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
-    use crate::fluid::GammaLaw;
     use crate::fluid3d::{Fluid3d, FluidZ4c, Tov};
-    let (k, gamma, rho_c, rho_atm, pressure_factor, velocity, xcts) = match &rf.initial_data {
-        InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } => (*k, *gamma, *rho_c, *rho_atm, *pressure_factor, *velocity, None),
+    let (k, rho_c, rho_atm, pressure_factor, velocity, xcts) = match &rf.initial_data {
+        InitialDataSpec::Tov { k, rho_c, rho_atm, pressure_factor, velocity, .. } => (*k, *rho_c, *rho_atm, *pressure_factor, *velocity, None),
         InitialDataSpec::Xcts(x) => {
             let st = x.star.as_ref().expect("a star");
-            (st.k, st.gamma, st.rho_c, st.rho_atm, 1.0, 0.0, Some(x))
+            (st.k, st.rho_c, st.rho_atm, 1.0, 0.0, Some(x))
         }
         _ => unreachable!(),
     };
+    let eos = rf.initial_data.fluid_eos().expect("a star");
     for o in &rf.observe {
         if !["constraints", "adm", "fluid", "horizon", "fields"].contains(&o.kind.as_str()) {
             return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields)", o.kind));
@@ -1808,7 +1813,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     }
     validate(rf)?;
     let g = &rf.grid;
-    let tov = Tov::solve(k, gamma, rho_c);
+    let tov = Tov::solve_eos(&eos, k, rho_c);
     let half = (g.points - 1) as f64 / 2.0 * g.spacing;
     if half < 1.2 * tov.radius_isotropic {
         return Err(format!("[grid] half-width {half:.2} does not hold the star (isotropic radius {:.2}) with a margin: use at least {:.2}", tov.radius_isotropic, 1.2 * tov.radius_isotropic));
@@ -1831,7 +1836,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     }
     // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
     // leaves the data untouched
-    let fluid = Fluid3d::new(GammaLaw { gamma }, &grid, rho_atm, |x| {
+    let fluid = Fluid3d::new(eos, &grid, rho_atm, |x| {
         let mut q = tov.at(x).1;
         if pressure_factor != 1.0 {
             q[4] *= pressure_factor;
@@ -1860,7 +1865,8 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     out.set_attr(
         "star",
         &format!(
-            "TOV K = {k}, Gamma = {gamma}, rho_c = {rho_c}: M = {:.6}, R = {:.4} (areal), {}{}",
+            "TOV {}, rho_c = {rho_c}: M = {:.6}, R = {:.4} (areal), {}{}",
+            tov.describe_eos(),
             tov.mass,
             tov.radius,
             if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" },

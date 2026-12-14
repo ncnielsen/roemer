@@ -12,7 +12,7 @@
 
 #![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
 
-use crate::fluid::GammaLaw;
+use crate::eos::Eos;
 use crate::z4c_grid::Z4cGrid;
 
 /// The metric at one point, fixed in time (Cowling).
@@ -60,7 +60,7 @@ pub type Cons5 = [f64; 5];
 
 /// A fluid on the points of a cubic grid, on the fixed metric of that grid.
 pub struct Fluid3d {
-    pub eos: GammaLaw,
+    pub eos: Eos,
     pub n: usize,
     pub h: f64,
     pub rho_atm: f64,
@@ -89,7 +89,8 @@ pub(crate) fn lower(g: &[f64; 6], v: [f64; 3]) -> [f64; 3] {
 impl Fluid3d {
     /// The fluid on the metric of `grid` (interior points; the outer 3 layers are left at the
     /// atmosphere), with primitives from `prim(x)`.
-    pub fn new(eos: GammaLaw, grid: &Z4cGrid, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
+    pub fn new(eos: impl Into<Eos>, grid: &Z4cGrid, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
+        let eos = eos.into();
         let (n, h) = (grid.n(), grid.h());
         let metric = Self::metric_from(grid);
         let mut f = Self { eos, n, h, rho_atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
@@ -145,7 +146,7 @@ impl Fluid3d {
                 let v = [q[1], q[2], q[3]];
                 let vl = lower(&m.g, v);
                 let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
-                let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
+                let h = self.eos.enthalpy(q[0], q[4]);
                 let e = q[0] * h / (1.0 - v2);
                 let s_ij: [f64; 6] = std::array::from_fn(|c| {
                     let (i, j) = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)][c];
@@ -157,8 +158,8 @@ impl Fluid3d {
     }
 
     /// The pointwise physics (equation of state and atmosphere) shared with the cell-centred fluid.
-    fn val(&self) -> Valencia {
-        Valencia { eos: self.eos, rho_atm: self.rho_atm }
+    fn val(&self) -> Valencia<'_> {
+        Valencia { eos: &self.eos, rho_atm: self.rho_atm }
     }
 
     fn atm_pressure(&self) -> f64 {
@@ -344,20 +345,21 @@ impl Fluid3d {
     }
 }
 
-/// The pointwise Valencia physics of a Γ-law fluid with an atmosphere: conserved ↔ primitive variables, fluxes
+/// The pointwise Valencia physics of a fluid (its equation of state, [`Eos`], by reference: a piecewise polytrope's
+/// table is a few hundred bytes) with an atmosphere: conserved ↔ primitive variables, fluxes
 /// with their characteristic speeds, geometric sources. Shared by the vertex-centred [`Fluid3d`] and the
 /// cell-centred fluid of refined runs ([`crate::fluid_cells`]), so both make the same decisions.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Valencia {
-    pub(crate) eos: GammaLaw,
+pub(crate) struct Valencia<'a> {
+    pub(crate) eos: &'a Eos,
     pub(crate) rho_atm: f64,
 }
 
-impl Valencia {
+impl Valencia<'_> {
     pub(crate) fn atm_pressure(&self) -> f64 {
-        // a cold atmosphere: the polytropic pressure of the floor density with K = 100 would be
-        // arbitrary; use a tiny fixed specific internal energy instead
-        (self.eos.gamma - 1.0) * self.rho_atm * 1e-6
+        // a cold atmosphere: for the Γ-law the polytropic pressure of the floor density with K = 100 would be
+        // arbitrary, so a tiny fixed specific internal energy; a piecewise polytrope's cold pressure
+        self.eos.atm_pressure(self.rho_atm)
     }
 
     pub(crate) fn to_cons(self, m: &Metric, q: &Prim5) -> Cons5 {
@@ -365,7 +367,7 @@ impl Valencia {
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
         let w2 = 1.0 / (1.0 - v2);
-        let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
+        let h = self.eos.enthalpy(q[0], q[4]);
         let rhw2 = q[0] * h * w2;
         let d = q[0] * w2.sqrt();
         [m.sqrtg * d, m.sqrtg * rhw2 * vl[0], m.sqrtg * rhw2 * vl[1], m.sqrtg * rhw2 * vl[2], m.sqrtg * (rhw2 - q[4] - d)]
@@ -403,7 +405,7 @@ impl Valencia {
             // the same inside a collapse, where the lapse has fallen below COLLAPSED_LAPSE (deep inside the
             // apparent horizon: what happens there cannot reach the outside)
             Err(_) if d < 1e6 * self.rho_atm || m.alpha < COLLAPSED_LAPSE => {
-                let p = (self.eos.gamma - 1.0) * d * 1e-6;
+                let p = self.eos.cold_recovery_pressure(d);
                 let e = tau + d + p;
                 let v = (smag / e).min(1.0 - 1e-10);
                 crate::fluid::Prim { rho: d * (1.0 - v * v).sqrt(), v, p }
@@ -445,8 +447,8 @@ impl Valencia {
         // characteristic speeds (Font et al.)
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum::<f64>().min(1.0 - 1e-15);
-        let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
-        let c2 = (self.eos.gamma * q[4] / (q[0] * h)).min(1.0);
+        let h = self.eos.enthalpy(q[0], q[4]);
+        let c2 = self.eos.cs2(q[0], q[4], h).min(1.0);
         let gaa = m.gi[SYM[a][a]];
         let root = (c2 * (1.0 - v2) * (gaa * (1.0 - v2 * c2) - v[a] * v[a] * (1.0 - c2))).max(0.0).sqrt();
         let den = 1.0 - v2 * c2;
@@ -461,7 +463,7 @@ impl Valencia {
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
         let w2 = 1.0 / (1.0 - v2);
-        let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
+        let h = self.eos.enthalpy(q[0], q[4]);
         let rhw2 = q[0] * h * w2;
         let sup = |j: usize, k: usize| rhw2 * v[j] * v[k] + q[4] * m.gi[SYM[j][k]];
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
@@ -540,10 +542,14 @@ impl FluidZ4c {
     }
 }
 
-/// A TOV star with a polytropic equation of state p = K ρ^Γ, in isotropic coordinates.
+/// A TOV star in isotropic coordinates, with a polytropic equation of state p = K ρ^Γ or a cold piecewise
+/// polytrope ([`crate::eos::PiecewisePolytrope`]).
 pub struct Tov {
+    /// The single polytrope's K and Γ (for a piecewise polytrope: its first piece's).
     pub k: f64,
     pub gamma: f64,
+    /// The cold piecewise polytrope, if the star has one ([`Tov::solve_cold`]).
+    pub cold: Option<crate::eos::PiecewisePolytrope>,
     /// Areal radius, mass, potential ν (α = e^ν), pressure; on a fine radial grid to the surface.
     r: Vec<f64>,
     rbar: Vec<f64>,
@@ -560,33 +566,65 @@ impl Tov {
     /// Integrate the TOV equations from the centre with density `rho_c` (RK4 in areal radius),
     /// then the isotropic radius r̄: d ln r̄ / dr = 1/(r √(1 − 2m/r)), matched to Schwarzschild outside.
     pub fn solve(k: f64, gamma: f64, rho_c: f64) -> Self {
-        let eps_of = |p: f64| {
+        fn eos_e(p: f64, k: f64, gamma: f64) -> f64 {
             let rho = (p / k).powf(1.0 / gamma);
             rho + p / (gamma - 1.0) // total energy density e = ρ(1 + ε)
-        };
+        }
+        let p_c = k * rho_c.powf(gamma);
+        Self::integrate(k, gamma, None, rho_c, p_c, |p| eos_e(p, k, gamma), |p| (p / k).powf(1.0 / gamma))
+    }
+
+    /// The star of a cold piecewise polytrope with central density `rho_c` (G = c = M_sun = 1).
+    pub fn solve_cold(cold: &crate::eos::PiecewisePolytrope, rho_c: f64) -> Self {
+        let p_c = cold.pressure(rho_c);
+        Self::integrate(cold.k[0], cold.gamma[0], Some(*cold), rho_c, p_c, |p| cold.energy_density_of_p(p), |p| cold.rho_of_p(p))
+    }
+
+    /// The star of the equation of state `eos` (its cold part for a [`crate::eos::Eos::Hybrid`], the polytrope
+    /// p = K ρ^Γ with the given `k` for the Γ-law) with central density `rho_c`.
+    pub fn solve_eos(eos: &crate::eos::Eos, k: f64, rho_c: f64) -> Self {
+        match eos {
+            crate::eos::Eos::GammaLaw(g) => Self::solve(k, g.gamma, rho_c),
+            crate::eos::Eos::Hybrid(h) => Self::solve_cold(&h.cold, rho_c),
+        }
+    }
+
+    /// The total energy density ρ(1 + ε) at rest-mass density ρ and pressure p of the star (the matter of an XCTS
+    /// solve).
+    pub fn energy_density(&self, rho0: f64, p: f64) -> f64 {
+        match &self.cold {
+            None => rho0 + p / (self.gamma - 1.0),
+            Some(c) => rho0 * (1.0 + c.cold(rho0).1),
+        }
+    }
+
+    /// The equation of state in words.
+    pub fn describe_eos(&self) -> String {
+        match &self.cold {
+            None => format!("K = {}, Gamma = {}", self.k, self.gamma),
+            Some(c) => format!("piecewise polytrope ({} pieces)", c.n),
+        }
+    }
+
+    /// The TOV integration with the total energy density e(p) and the rest-mass density ρ(p) of the cold EOS.
+    fn integrate(k: f64, gamma: f64, cold: Option<crate::eos::PiecewisePolytrope>, rho_c: f64, p_c: f64, eos_e: impl Fn(f64) -> f64, rho_of: impl Fn(f64) -> f64) -> Self {
         let dr = 1e-4;
         let rhs = |r: f64, y: [f64; 5]| -> [f64; 5] {
             // y = (m, p, ν, ln(r̄/r), rest mass); ln(r̄/r) rather than ln r̄, whose derivative 1/r is singular at
             // the centre (its first RK4 steps were off by 10⁻³, which put a kink into ψ⁴ at the central point)
             let (m, p) = (y[0], y[1].max(0.0));
-            let e = eos_e(p, k, gamma);
+            let e = eos_e(p);
             let dm = 4.0 * std::f64::consts::PI * r * r * e;
             let dnu = (m + 4.0 * std::f64::consts::PI * r * r * r * p) / (r * (r - 2.0 * m));
             let dp = -(e + p) * dnu;
             let dln = (1.0 / (1.0 - 2.0 * m / r).sqrt() - 1.0) / r;
             // rest mass: ∫ 4π r² ρ / √(1 − 2m/r) dr (each component integrates independently)
-            let dm0 = 4.0 * std::f64::consts::PI * r * r * (p / k).powf(1.0 / gamma) / (1.0 - 2.0 * m / r).sqrt();
+            let dm0 = 4.0 * std::f64::consts::PI * r * r * rho_of(p) / (1.0 - 2.0 * m / r).sqrt();
             [dm, dp, dnu, dln, dm0]
         };
-        fn eos_e(p: f64, k: f64, gamma: f64) -> f64 {
-            let rho = (p / k).powf(1.0 / gamma);
-            rho + p / (gamma - 1.0)
-        }
-        let _ = eps_of;
-        let p_c = k * rho_c.powf(gamma);
         // start a little off the centre with the series m ≈ 4π e_c r³/3
         let r0 = dr;
-        let e_c = eos_e(p_c, k, gamma);
+        let e_c = eos_e(p_c);
         let mut y = [4.0 / 3.0 * std::f64::consts::PI * e_c * r0 * r0 * r0, p_c, 0.0, 0.0, 4.0 / 3.0 * std::f64::consts::PI * rho_c * r0 * r0 * r0];
         let mut r = r0;
         let (mut rs, mut rbs, mut nus, mut ps) = (vec![0.0], vec![0.0], vec![0.0], vec![p_c]);
@@ -616,7 +654,7 @@ impl Tov {
         let shift_nu = 0.5 * (1.0 - 2.0 * mass / radius).ln() - y[2];
         let rbar: Vec<f64> = rbs.iter().zip(&rs).map(|(l, r)| r * (l + shift_ln).exp()).collect();
         let nu: Vec<f64> = nus.iter().map(|v| v + shift_nu).collect();
-        Self { k, gamma, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s, rest_mass: y[4] }
+        Self { k, gamma, cold, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s, rest_mass: y[4] }
     }
 
     /// Tags for adaptive refinement (roadmap 7f): a matter model asks for finer boxes over its surface, the
@@ -643,7 +681,10 @@ impl Tov {
             (lerp(&self.r), lerp(&self.nu), lerp(&self.p).max(0.0))
         };
         let psi4 = if rb > 0.0 { (r / rb).powi(2) } else { (self.r[1] / self.rbar[1]).powi(2) };
-        let rho = (p / self.k).powf(1.0 / self.gamma);
+        let rho = match &self.cold {
+            None => (p / self.k).powf(1.0 / self.gamma),
+            Some(c) => c.rho_of_p(p),
+        };
         (([psi4, 0.0, 0.0, psi4, 0.0, psi4], [0.0; 6], nu.exp(), [0.0; 3]), [rho, 0.0, 0.0, 0.0, p])
     }
 }
@@ -651,6 +692,7 @@ impl Tov {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fluid::GammaLaw;
     use crate::z4c_grid::Z4cBoundary;
 
     /// The classic test star (K = 100, Γ = 2, ρ_c = 1.28e-3): gravitational mass ≈ 1.400 and areal
@@ -661,6 +703,51 @@ mod tests {
         println!("TOV: M = {:.4}, R = {:.4} (areal), {:.4} (isotropic)", t.mass, t.radius, t.radius_isotropic);
         assert!((t.mass - 1.400).abs() < 0.005, "M = {}", t.mass);
         assert!((t.radius - 9.59).abs() < 0.05, "R = {}", t.radius);
+    }
+
+    /// The SLy star sequence against Read, Lackey, Owen & Friedman 2009 (PRD 79, 124032, Table III): the maximum mass
+    /// and the areal radius of a 1.4 M_sun star of their four-parameter fit (SLy crust of their Table II, log p₁ =
+    /// 34.384, Γ = 3.005, 2.988, 2.851). The table lists the tabulated SLy's M_max = 2.049 M_sun and R_1.4 = 11.736 km
+    /// and the fit's differences, +0.02 % and −0.21 %: the fit's own values are 2.0494 M_sun and 11.711 km, which the
+    /// TOV solve with our units (G = c = M_sun = 1) must give. The same for AP4 (APR4): 2.213 − 1.08 % and
+    /// 11.428 km − 0.90 %.
+    #[test]
+    fn sly_mass_and_radius_match_read_et_al() {
+        use crate::eos::{PiecewisePolytrope, READ_FITS, LENGTH_UNIT_CGS};
+        for name in ["sly", "apr4"] {
+            let eos = PiecewisePolytrope::builtin(name).unwrap();
+            let f = READ_FITS.iter().find(|f| f.name == name).unwrap();
+            let [m_tab, m_pc, r_tab, r_pc] = [f.m_max, f.m_max_fit_pc, f.r14_km, f.r14_fit_pc];
+            let (m_fit, r_fit) = (m_tab * (1.0 + m_pc / 100.0), r_tab * (1.0 + r_pc / 100.0));
+            let mass = |rc: f64| Tov::solve_cold(&eos, rc).mass;
+            // the maximum mass: golden-section search in ln ρ_c
+            let (mut a, mut b) = ((1e-3f64).ln(), (1e-2f64).ln());
+            let g = 0.5 * (5f64.sqrt() - 1.0);
+            for _ in 0..30 {
+                let (c, d) = (b - g * (b - a), a + g * (b - a));
+                if mass(c.exp()) > mass(d.exp()) { b = d } else { a = c }
+            }
+            let rc_max = (0.5 * (a + b)).exp();
+            let m_max = mass(rc_max);
+            // the 1.4 M_sun star: bisection on the stable branch
+            let (mut lo, mut hi) = (1e-4f64, rc_max);
+            for _ in 0..40 {
+                let mid = (lo * hi).sqrt();
+                if mass(mid) < 1.4 { lo = mid } else { hi = mid }
+            }
+            let t = Tov::solve_cold(&eos, (lo * hi).sqrt());
+            let r_km = t.radius * LENGTH_UNIT_CGS / 1e5;
+            println!(
+                "{name}: M_max = {m_max:.4} M_sun at rho_c = {rc_max:.4e} ({:.3e} g/cm^3), Read et al. fit {m_fit:.4} ({:+.2} %); R(1.4) = {r_km:.3} km (M = {:.4}, rho_c = {:.4e}), fit {r_fit:.3} km ({:+.2} %)",
+                rc_max * crate::eos::DENSITY_UNIT_CGS,
+                100.0 * (m_max / m_fit - 1.0),
+                t.mass,
+                (lo * hi).sqrt(),
+                100.0 * (r_km / r_fit - 1.0)
+            );
+            assert!((m_max / m_fit - 1.0).abs() < 0.002, "{name}: M_max {m_max} vs {m_fit}");
+            assert!((r_km / r_fit - 1.0).abs() < 0.002, "{name}: R_1.4 {r_km} vs {r_fit}");
+        }
     }
 
     /// The star on its own fixed spacetime (Cowling): it stays in equilibrium (central density within a
