@@ -2484,7 +2484,7 @@ mod z4c_tests {
     /// harmonic lapse and shift, the driver with coefficient 1, a frozen lapse, χ below the floor at some points,
     /// and Einstein–Maxwell; (b) four fused RK4 steps; (c) four LSRK steps in-core and out-of-core, against each
     /// other and the processor's 2N update. The test state has Θ ≠ 0 and κ₁ ≠ 0 in the parameters, which BSSN must
-    /// ignore on both sides alike.
+    /// ignore on both sides alike. NaNs (only in the blown-up χ-floor state) compare equal whatever their bits.
     #[test]
     fn gpu_bssn_matches_cpu() {
         if !gpu_available() {
@@ -2509,7 +2509,11 @@ mod z4c_tests {
             ("χ below the floor at some points", floor(), bssn, 0.1, Some(1.0)),
             ("Einstein–Maxwell, NewRad", em_grid(n, h), bssn, 0.05, Some(1.0)),
         ];
-        let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+        // every value bit for bit, except that two NaNs count as equal: IEEE 754 leaves the sign and payload of a NaN
+        // unspecified, and the processor's default NaN (sign bit set on x86-64) is not the GPU's. Only the χ-floor
+        // state meets NaNs: χ = 1e-9 at single points makes it blow up within three RK4 steps (χ ≈ −3e45 after two,
+        // ±inf and about 48 000 NaNs after three, on the processor), so there "same bits" means "same NaN positions".
+        let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits() && !(x.is_nan() && y.is_nan())).count();
         for (name, mut g, p, eps, rp) in cases {
             g.set_radpower(rp);
             let nf = g.raw().len() / (n * n * n);
@@ -2531,7 +2535,14 @@ mod z4c_tests {
                 gz.step_rk4(dt, &p, eps).unwrap();
                 gz.download_state(&mut a).unwrap();
                 let nd = count(c.raw(), &a);
-                println!("GP19b BSSN, {name}, RK4 step {step}: {nd} of {} values differ", a.len());
+                let nans = a.iter().filter(|v| v.is_nan()).count();
+                println!("GP19b BSSN, {name}, RK4 step {step}: {nd} of {} values differ ({nans} NaN on the GPU)", a.len());
+                if nd != 0 {
+                    // the first values that differ: index, field, processor and GPU bits
+                    for (i, (x, y)) in c.raw().iter().zip(&a).enumerate().filter(|(_, (x, y))| x.to_bits() != y.to_bits() && !(x.is_nan() && y.is_nan())).take(8) {
+                        println!("  value {i} (field {}): processor {x:e} ({:#018x}), GPU {y:e} ({:#018x})", i % nf, x.to_bits(), y.to_bits());
+                    }
+                }
                 assert_eq!(nd, 0, "{name}: RK4 step {step}");
             }
             // (c) LSRK in-core, out-of-core and on the processor
