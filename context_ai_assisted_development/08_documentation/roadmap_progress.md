@@ -775,6 +775,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 01:50: user pre-approved the whole 0.8 release (crates.io and PyPI 0.8.0), to be published once the integration test passes.
 - 15 Dec 2026, 00:10: user decisions: the 0.9 benchmark is candidate A, the Γ = 2 equal-mass binary 1.515 + 1.515 M☉ from the public LORENE file G2_I14vs14_D4R33_45km (Cook et al. 2023 GR-Athena++; Bernuzzi et al. 2014 and Doulis et al. 2022 BAM; CoRe BAM:0027), fits the RTX 4090 at all three resolutions, no rental; candidate B (SLy + Γ_th 1.75, CoRe BAM:0097/0100) later.
 - 14 Dec 2026, 23:40: 0.9 started (user): 5f (fluids on refined grids) on a helper, based on the 0.8 merge branch; after 5f, 5d, 5e, 5g and 5l in parallel (about 8–9 days of development), then the benchmark study. iconia's CPU may be used for long suites (user).
 - 14 Dec 2026, 23:00: 0.9 planned with the user (neutron-star mergers; order 5f, 5d, 5e, 5g, 5l, then the benchmark study). Decisions: binary-neutron-star initial data imported (LORENE/FUKA), not our own XCTS; piecewise polytropes with a thermal part in 0.9, tabulated equations of state with neutrinos in 0.10; benchmark paper to be chosen by the user from candidates checked in the sources.
