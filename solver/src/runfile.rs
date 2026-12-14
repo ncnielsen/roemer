@@ -68,6 +68,9 @@
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 //! device = "cpu"           # "gpu": evolve on the graphics card (through nr-run), bit for bit
 //! fluid_excision_lapse = 0.2   # inside an apparent horizon, the fluid where α < this is held at the atmosphere
+//! fluid_reconstruction = "mc"  # "mc" (default), "wenoz", "ppm" or "mp5" (crate::fluid_scheme)
+//! fluid_riemann = "hlle"       # "hlle" (default) or "hllc"
+//! fluid_positivity = false     # true: the positivity-preserving flux limiter for the rest-mass density
 //! ```
 //!
 //! Stars on refined levels (a `tov` star with `levels > 1`, or several moving stars; [`crate::fluid_tree`]):
@@ -331,6 +334,9 @@ pub struct EvolutionSpec {
     /// formed by collapse; [`crate::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
     /// [`crate::fluid3d::DEFAULT_EXCISION_LAPSE`]; 0 turns it off.
     pub fluid_excision_lapse: Option<f64>,
+    /// Fluids only: the reconstruction, Riemann solver and positivity limiter (`fluid_reconstruction`,
+    /// `fluid_riemann`, `fluid_positivity`; [`crate::fluid_scheme`]). The default is the scheme of earlier releases.
+    pub fluid_scheme: crate::fluid_scheme::FluidScheme,
 }
 
 impl std::fmt::Debug for EvolutionSpec {
@@ -339,6 +345,10 @@ impl std::fmt::Debug for EvolutionSpec {
         d.field("t_end", &self.t_end).field("courant", &self.courant).field("dissipation", &self.dissipation).field("cowling", &self.cowling).field("device", &self.device);
         if let Some(a) = self.fluid_excision_lapse {
             d.field("fluid_excision_lapse", &a);
+        }
+        // printed only when not the default, so that checkpoints of earlier runs stay valid
+        if !self.fluid_scheme.is_default() {
+            d.field("fluid_scheme", &self.fluid_scheme);
         }
         d.finish()
     }
@@ -761,7 +771,24 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     };
     // evolution
     let ev = table(&root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse", "fluid_reconstruction", "fluid_riemann", "fluid_positivity"])?;
+    let fluid_scheme = {
+        use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+        let reconstruction = match ev.get("fluid_reconstruction") {
+            None => Reconstruction::default(),
+            Some(v) => v.as_str().and_then(Reconstruction::parse).ok_or("[evolution] fluid_reconstruction: \"mc\", \"wenoz\", \"ppm\" or \"mp5\"")?,
+        };
+        let riemann = match ev.get("fluid_riemann") {
+            None => Riemann::default(),
+            Some(v) => v.as_str().and_then(Riemann::parse).ok_or("[evolution] fluid_riemann: \"hlle\" or \"hllc\"")?,
+        };
+        let positivity = match ev.get("fluid_positivity") {
+            None => false,
+            Some(v) => v.as_bool().ok_or("[evolution] fluid_positivity: true or false")?,
+        };
+        FluidScheme { reconstruction, riemann, positivity }
+    };
+    let scheme_given = ["fluid_reconstruction", "fluid_riemann", "fluid_positivity"].iter().any(|k| ev.contains_key(*k));
     let device = match ev.get("device") {
         None => "cpu".to_string(),
         Some(v) => match v.as_str() {
@@ -783,7 +810,11 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             None => None,
             Some(_) => Some(num(ev, "evolution", "fluid_excision_lapse", None)?),
         },
+        fluid_scheme,
     };
+    if scheme_given && !initial_data.is_star() {
+        return Err("[evolution] fluid_reconstruction, fluid_riemann and fluid_positivity apply to fluids (initial_data kind = \"tov\", \"stars\", or \"xcts\" with a star) only".into());
+    }
     if let Some(f) = grid.follow {
         let n = match &initial_data {
             InitialDataSpec::Punctures(p, _) => p.len(),
@@ -958,6 +989,31 @@ radius = 10.0
         assert_eq!(parse(&format!("{star}fluid_excision_lapse = 0\n")).unwrap().evolution.fluid_excision_lapse, Some(0.0));
         assert!(parse(&format!("{star}fluid_excision_lapse = 1.5\n")).unwrap_err().contains("fluid_excision_lapse = 1.5"));
         assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\nfluid_excision_lapse = 0.2", 1)).unwrap_err().contains("applies to fluids"));
+    }
+
+    /// `[evolution] fluid_reconstruction`, `fluid_riemann`, `fluid_positivity` (roadmap 5d): the default scheme when
+    /// absent (and then not in the checkpoint identity, so earlier runs' checkpoints stay valid); the names parsed,
+    /// others rejected; fluids only.
+    #[test]
+    fn fluid_scheme_keys() {
+        use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+        let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
+        let r = parse(star).unwrap();
+        assert!(r.evolution.fluid_scheme.is_default());
+        assert!(!format!("{:?}", r.evolution).contains("fluid_scheme"));
+        let r = parse(&format!("{star}fluid_reconstruction = \"wenoz\"\nfluid_riemann = \"hllc\"\nfluid_positivity = true\n")).unwrap();
+        assert_eq!(r.evolution.fluid_scheme, FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true });
+        assert!(format!("{:?}", r.evolution).contains("fluid_scheme: FluidScheme { reconstruction: WenoZ, riemann: Hllc, positivity: true }"));
+        for (k, rec) in [("mc", Reconstruction::Mc), ("ppm", Reconstruction::Ppm), ("mp5", Reconstruction::Mp5)] {
+            assert_eq!(parse(&format!("{star}fluid_reconstruction = \"{k}\"\n")).unwrap().evolution.fluid_scheme.reconstruction, rec);
+        }
+        // naming the default explicitly is the default (the same checkpoint identity)
+        let r = parse(&format!("{star}fluid_reconstruction = \"mc\"\nfluid_riemann = \"hlle\"\nfluid_positivity = false\n")).unwrap();
+        assert!(!format!("{:?}", r.evolution).contains("fluid_scheme"));
+        assert!(parse(&format!("{star}fluid_reconstruction = \"weno7\"\n")).unwrap_err().contains("fluid_reconstruction"));
+        assert!(parse(&format!("{star}fluid_riemann = \"roe\"\n")).unwrap_err().contains("fluid_riemann"));
+        assert!(parse(&format!("{star}fluid_positivity = 1\n")).unwrap_err().contains("fluid_positivity"));
+        assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\nfluid_riemann = \"hllc\"", 1)).unwrap_err().contains("apply to fluids"));
     }
 
     /// A kind the package does not know is kept for a study's crate to interpret.

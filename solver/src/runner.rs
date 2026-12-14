@@ -1897,6 +1897,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     // below the threshold inside the apparent horizon, once a horizon observer has found one
     let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
     fz.fluid.excision_lapse = excision_lapse;
+    fz.fluid.scheme = rf.evolution.fluid_scheme;
     let c = (g.points - 1) / 2;
     let mut out = RunOutput::new();
     for (k, v) in attrs {

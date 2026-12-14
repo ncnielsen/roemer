@@ -368,3 +368,61 @@ level = 2
         println!("GF10 refined collapse on the GPU equal to the processor: horizon first at t = {} (M_irr {:.5}); {note}", first[0], first[1]);
     }
 }
+
+/// GF12: every fluid scheme on refined boxes (the higher-order reconstructions with their 4 ghost layers): a static
+/// TOV star on three levels (h = 1, 0.5, 0.25), on its fixed spacetime (Cowling) for every combination of
+/// reconstruction, Riemann solver and positivity limiter, coupled to Z4c for one per reconstruction; and a boosted
+/// star whose finest box follows it (the rebuild of a box's fluid with 4 ghost layers) with WENO-Z, HLLC and the
+/// limiter. After every coarse step every value of every box equals the processor's bit for bit.
+#[test]
+fn gpu_refined_schemes_match_cpu() {
+    if !gpu_available() {
+        println!("GF12 skipped: no GPU device");
+        return;
+    }
+    use crate::fluid::scheme_tests::{every_scheme, label};
+    use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
+    for scheme in every_scheme() {
+        let coupled = scheme.riemann == Riemann::Hllc && scheme.positivity;
+        for cowling in if coupled { vec![true, false] } else { vec![true] } {
+            let make = || FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling, scheme).unwrap();
+            let (mut cpu, mut mirror) = (make(), make());
+            let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+            let mut total = 0;
+            for step in 0..2 {
+                cpu.step(0.25).unwrap();
+                gpu.step(0.25).unwrap();
+                total = assert_equal(&format!("{} step {step}", label(&scheme)), &cpu, &gpu, &mut mirror);
+            }
+            println!("GF12 {} static TOV on 3 levels, {}, 2 coarse steps: 0 of {total} values differ; ρ_c {:.6e}", label(&scheme), if cowling { "Cowling" } else { "coupled" }, cpu.density_at(o));
+        }
+    }
+    // the boosted star, its finest box following it
+    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+    let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.3, 0.0, 0.0], velocity: [0.2, 0.0, 0.0] };
+    let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(21, 0.25, o)]];
+    let make = || FluidTree::with_scheme(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| star.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut centre = star.position;
+    let (mut moves, mut total) = (0, 0);
+    for step in 0..6 {
+        cpu.step(0.25).unwrap();
+        gpu.step(0.25).unwrap();
+        let c = cpu.centre_of_mass(centre, 8.0, 1.28e-6).unwrap();
+        gpu.download_density(&mut mirror).unwrap();
+        let g = mirror.centre_of_mass(centre, 8.0, 1.28e-6).unwrap();
+        assert_eq!(c.map(f64::to_bits), g.map(f64::to_bits), "step {step}: centres of rest mass differ");
+        centre = c;
+        let before = cpu.tree.levels[2][0].origin;
+        cpu.follow_to(1, FollowTarget::Point(centre)).unwrap();
+        RefinedFluidStepper::follow(&mut gpu, &mut mirror, 1, FollowTarget::Point(centre)).unwrap();
+        moves += (cpu.tree.levels[2][0].origin != before) as usize;
+        total = assert_equal(&format!("boosted, step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    println!("GF12 {} boosted star followed: {moves} move(s) of the finest box, 0 of {total} values differ over 6 coarse steps", label(&scheme));
+    assert!(moves >= 1, "the finest box did not move");
+}

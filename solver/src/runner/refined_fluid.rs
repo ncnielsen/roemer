@@ -94,7 +94,7 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
         }
         q
     };
-    FluidTree::new(r, GammaLaw { gamma }, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
+    FluidTree::with_scheme(r, GammaLaw { gamma }, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme)
 }
 
 /// The run's own state besides the tree: the stars' positions, the observers' next times, the horizons' radii.

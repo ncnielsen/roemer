@@ -164,7 +164,16 @@ velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotr
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 fluid_excision_lapse = 0.2   # inside a black hole formed by collapse: the fluid is held at the atmosphere
                              # where the lapse is below this, inside the apparent horizon; 0 turns it off
+fluid_reconstruction = "mc"  # "mc" (default), "wenoz", "ppm" or "mp5"
+fluid_riemann = "hlle"       # "hlle" (default) or "hllc"
+fluid_positivity = false     # true: the positivity-preserving flux limiter for the rest-mass density
 ```
+
+The last three keys (since release 0.9) choose the fluid's numerics at the cell faces, on one level and on refined
+grids, on the processor and the GPU alike. Without them you get the scheme of earlier releases, the same bit for bit,
+and a run file that names the defaults explicitly counts as the same run, so its checkpoints stay valid. On refined
+grids the three higher-order reconstructions keep four ghost layers in each box instead of two. [Neutron
+stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you.
 
 **Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
 `kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV

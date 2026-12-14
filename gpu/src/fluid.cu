@@ -78,6 +78,7 @@ __device__ __forceinline__ double fl_atm_pressure(double gamma, double rho_atm) 
 // GammaLaw::to_prim (solver::fluid): Newton–Raphson on the pressure. Returns 0 on success.
 __device__ __forceinline__ int fl_eos_to_prim(double gamma, double d, double s, double tau, double p_guess, double* rho, double* vv, double* pp) {
     double p = fmax(p_guess, 1e-15);
+    double last = 1e300; // the last correction relative to p (GammaLaw::to_prim's `last`, there infinity: only compared)
     for (int it = 0; it < 100; it++) {
         double e = tau + d + p;
         double v = s / e;
@@ -102,6 +103,15 @@ __device__ __forceinline__ int fl_eos_to_prim(double gamma, double d, double s, 
             *pp = p;
             return 0;
         }
+        last = fabs(dp) / p;
+    }
+    if (last <= 1e-10) {
+        double e2 = tau + d + p;
+        double v2 = s / e2;
+        *rho = d * sqrt(1.0 - v2 * v2);
+        *vv = v2;
+        *pp = p;
+        return 0;
     }
     return 1;
 }
@@ -246,6 +256,263 @@ __device__ __forceinline__ double fl_mc(double a, double b, double c) {
     return sgn * fmin(fmin(2.0 * fabs(dl), 2.0 * fabs(dr)), 0.5 * fabs(dl + dr));
 }
 
+// ---- the face numerics of solver::fluid_scheme (reconstruction, Riemann solver, positivity limiter) ----
+
+#define REC_MC 0    // Reconstruction::code
+#define REC_WENOZ 1
+#define REC_PPM 2
+#define REC_MP5 3
+#define RS_HLLE 0   // Riemann::code
+#define RS_HLLC 1
+
+__device__ __forceinline__ double fl_minmod(double a, double b) {
+    if (a > 0.0 && b > 0.0) return fmin(a, b);
+    if (a < 0.0 && b < 0.0) return fmax(a, b);
+    return 0.0;
+}
+
+__device__ __forceinline__ double fl_minmod4(double a, double b, double c, double d) {
+    if (a > 0.0 && b > 0.0 && c > 0.0 && d > 0.0) return fmin(fmin(fmin(a, b), c), d);
+    if (a < 0.0 && b < 0.0 && c < 0.0 && d < 0.0) return fmax(fmax(fmax(a, b), c), d);
+    return 0.0;
+}
+
+// fluid_scheme::weno_z: the value at the right face of the middle cell
+__device__ __forceinline__ double fl_weno_z(double fm2, double fm1, double f0, double fp1, double fp2) {
+    double p0 = (2.0 * fm2 - 7.0 * fm1 + 11.0 * f0) / 6.0;
+    double p1 = (-fm1 + 5.0 * f0 + 2.0 * fp1) / 6.0;
+    double p2 = (2.0 * f0 + 5.0 * fp1 - fp2) / 6.0;
+    double t0 = fm2 - 2.0 * fm1 + f0, s0 = fm2 - 4.0 * fm1 + 3.0 * f0;
+    double t1 = fm1 - 2.0 * f0 + fp1, s1 = fm1 - fp1;
+    double t2 = f0 - 2.0 * fp1 + fp2, s2 = 3.0 * f0 - 4.0 * fp1 + fp2;
+    double b0 = 13.0 / 12.0 * (t0 * t0) + 0.25 * (s0 * s0);
+    double b1 = 13.0 / 12.0 * (t1 * t1) + 0.25 * (s1 * s1);
+    double b2 = 13.0 / 12.0 * (t2 * t2) + 0.25 * (s2 * s2);
+    double tau = fabs(b0 - b2);
+    double eps = 1e-40;
+    double a0 = 0.1 * (1.0 + tau / (b0 + eps));
+    double a1 = 0.6 * (1.0 + tau / (b1 + eps));
+    double a2 = 0.3 * (1.0 + tau / (b2 + eps));
+    return (a0 * p0 + a1 * p1 + a2 * p2) / (a0 + a1 + a2);
+}
+
+// fluid_scheme::mp5
+__device__ __forceinline__ double fl_mp5(double fm2, double fm1, double f0, double fp1, double fp2) {
+    double alpha = 4.0;
+    double v = (2.0 * fm2 - 13.0 * fm1 + 47.0 * f0 + 27.0 * fp1 - 3.0 * fp2) / 60.0;
+    double f_mp = f0 + fl_minmod(fp1 - f0, alpha * (f0 - fm1));
+    if ((v - f0) * (v - f_mp) < 0.0) return v;
+    double dm1 = fm2 - 2.0 * fm1 + f0;
+    double d0 = fm1 - 2.0 * f0 + fp1;
+    double d1 = f0 - 2.0 * fp1 + fp2;
+    double dp = fl_minmod4(4.0 * d0 - d1, 4.0 * d1 - d0, d0, d1);
+    double dm = fl_minmod4(4.0 * d0 - dm1, 4.0 * dm1 - d0, d0, dm1);
+    double f_ul = f0 + alpha * (f0 - fm1);
+    double f_md = 0.5 * (f0 + fp1) - 0.5 * dp;
+    double f_lc = f0 + 0.5 * (f0 - fm1) + 4.0 / 3.0 * dm;
+    double f_min = fmax(fmin(fmin(f0, fp1), f_md), fmin(fmin(f0, f_ul), f_lc));
+    double f_max = fmin(fmax(fmax(f0, fp1), f_md), fmax(fmax(f0, f_ul), f_lc));
+    return v + fl_minmod(f_min - v, f_max - v);
+}
+
+// fluid_scheme::ppm_flattening: χ of the middle cell from the pressures p[0..5], its and the next normal velocity
+__device__ __forceinline__ double fl_ppm_flattening(double p0, double p1, double p2, double p3, double p4, double v0, double vp1) {
+    double w = fabs(p4 - p0);
+    double dp = fabs(p3 - p1);
+    double beta = w > 0.0 ? dp / w : 0.0;
+    double chi_min = fmax(fmin((0.85 - beta) / (0.85 - 0.75), 1.0), 0.0);
+    if (vp1 < v0) {
+        double z = dp / fmin(p1, p3);
+        return fmax(chi_min, fmin(fmax((0.75 - z) / (0.75 - 0.25), 0.0), 1.0));
+    }
+    return 1.0;
+}
+
+// fluid_scheme::ppm: the left (qm) and right (qp) face values of the middle cell
+__device__ __forceinline__ void fl_ppm(double fm2, double fm1, double f0, double fp1, double fp2, double chi, double* qm_out, double* qp_out) {
+    double dm1 = fl_mc(fm2, fm1, f0);
+    double d0 = fl_mc(fm1, f0, fp1);
+    double d1 = fl_mc(f0, fp1, fp2);
+    double qm = 0.5 * (fm1 + f0) - (d0 - dm1) / 6.0;
+    double qp = 0.5 * (f0 + fp1) - (d1 - d0) / 6.0;
+    qm = chi * qm + (1.0 - chi) * f0;
+    qp = chi * qp + (1.0 - chi) * f0;
+    if ((qp - f0) * (f0 - qm) <= 0.0) {
+        *qm_out = f0;
+        *qp_out = f0;
+        return;
+    }
+    double dq = qp - qm;
+    double m6 = dq * (f0 - 0.5 * (qp + qm));
+    double d2 = dq * dq / 6.0;
+    if (m6 > d2) {
+        qm = 3.0 * f0 - 2.0 * qp;
+    } else if (m6 < -d2) {
+        qp = 3.0 * f0 - 2.0 * qm;
+    }
+    *qm_out = qm;
+    *qp_out = qp;
+}
+
+// fluid_scheme::reconstruct: the left and right states at the face between cells s[2] and s[3] (s: six cells'
+// primitives, 5 each; MC reads s[1..5] only)
+__device__ __forceinline__ void fl_reconstruct(int rec, const double* const* s, int ax, double* l, double* r) {
+    if (rec == REC_MC) {
+        for (int v = 0; v < 5; v++) l[v] = s[2][v] + 0.5 * fl_mc(s[1][v], s[2][v], s[3][v]);
+        for (int v = 0; v < 5; v++) r[v] = s[3][v] - 0.5 * fl_mc(s[2][v], s[3][v], s[4][v]);
+    } else if (rec == REC_WENOZ) {
+        for (int v = 0; v < 5; v++) {
+            l[v] = fl_weno_z(s[0][v], s[1][v], s[2][v], s[3][v], s[4][v]);
+            r[v] = fl_weno_z(s[5][v], s[4][v], s[3][v], s[2][v], s[1][v]);
+        }
+    } else if (rec == REC_MP5) {
+        for (int v = 0; v < 5; v++) {
+            l[v] = fl_mp5(s[0][v], s[1][v], s[2][v], s[3][v], s[4][v]);
+            r[v] = fl_mp5(s[5][v], s[4][v], s[3][v], s[2][v], s[1][v]);
+        }
+    } else {
+        int a = 1 + ax;
+        double chi_l = fl_ppm_flattening(s[0][4], s[1][4], s[2][4], s[3][4], s[4][4], s[2][a], s[3][a]);
+        double chi_r = fl_ppm_flattening(s[1][4], s[2][4], s[3][4], s[4][4], s[5][4], s[3][a], s[4][a]);
+        for (int v = 0; v < 5; v++) {
+            double qm, qp;
+            fl_ppm(s[0][v], s[1][v], s[2][v], s[3][v], s[4][v], chi_l, &qm, &qp);
+            l[v] = qp;
+            fl_ppm(s[1][v], s[2][v], s[3][v], s[4][v], s[5][v], chi_r, &qm, &qp);
+            r[v] = qm;
+        }
+    }
+}
+
+// fluid_scheme::subluminal: v_i v^i < 1 in the metric m
+__device__ __forceinline__ bool fl_subluminal(const double* m, const double* q) {
+    double v[3] = {q[1], q[2], q[3]};
+    double vl[3];
+    fl_lower(m + MG, v, vl);
+    double v2 = 0.0;
+    for (int i = 0; i < 3; i++) v2 += v[i] * vl[i];
+    return v2 < 1.0;
+}
+
+// Valencia::hlle
+__device__ __forceinline__ void fl_hlle(double gamma, const double* m, const double* l, const double* r, int ax, double* out) {
+    double fl[5], fr[5], lml, lpl, lmr, lpr;
+    fl_flux(gamma, m, l, ax, fl, &lml, &lpl);
+    fl_flux(gamma, m, r, ax, fr, &lmr, &lpr);
+    double sl = fmin(fmin(lml, lmr), 0.0), sr = fmax(fmax(lpl, lpr), 0.0);
+    double ul[5], ur[5];
+    fl_to_cons(gamma, m, l, ul);
+    fl_to_cons(gamma, m, r, ur);
+    for (int v = 0; v < 5; v++) out[v] = sr - sl > 0.0 ? (sr * fl[v] - sl * fr[v] + sl * sr * (ur[v] - ul[v])) / (sr - sl) : 0.0;
+}
+
+// Valencia::hllc_side: (D, S_j, E) and their normal fluxes in the face's Eulerian frame, v_n, S_n
+__device__ __forceinline__ void fl_hllc_side(double gamma, const double* m, const double* q, int ax, double sqa, double* uu, double* g, double* vn_out, double* sn_out) {
+    double u[5];
+    fl_to_cons(gamma, m, q, u);
+    double d = u[0] / m[MSQ];
+    double s[3] = {u[1] / m[MSQ], u[2] / m[MSQ], u[3] / m[MSQ]};
+    double e = u[4] / m[MSQ] + d;
+    double vn = q[1 + ax] / sqa;
+    double sn = 0.0;
+    for (int j = 0; j < 3; j++) sn += m[MGI + SYMF[ax][j]] * s[j];
+    sn /= sqa;
+    g[0] = d * vn; g[1] = s[0] * vn; g[2] = s[1] * vn; g[3] = s[2] * vn; g[4] = sn;
+    g[1 + ax] += q[4] / sqa;
+    uu[0] = d; uu[1] = s[0]; uu[2] = s[1]; uu[3] = s[2]; uu[4] = e;
+    *vn_out = vn;
+    *sn_out = sn;
+}
+
+// Valencia::hllc: the relativistic HLLC flux of Mignone & Bodo 2005 in the face's Eulerian frame
+__device__ __forceinline__ void fl_hllc(double gamma, const double* m, const double* l, const double* r, int ax, double* out) {
+    double fl[5], fr[5], lml, lpl, lmr, lpr;
+    fl_flux(gamma, m, l, ax, fl, &lml, &lpl);
+    fl_flux(gamma, m, r, ax, fr, &lmr, &lpr);
+    double sl = fmin(lml, lmr), sr = fmax(lpl, lpr);
+    if (sl >= 0.0) { for (int v = 0; v < 5; v++) out[v] = fl[v]; return; }
+    if (sr <= 0.0) { for (int v = 0; v < 5; v++) out[v] = fr[v]; return; }
+    double sqa = sqrt(m[MGI + SYMF[ax][ax]]);
+    double an = m[MAL] * sqa;
+    double vface = m[MBE + ax] / an;
+    double lam_l = (sl + m[MBE + ax]) / an;
+    double lam_r = (sr + m[MBE + ax]) / an;
+    double ul[5], gl[5], ur[5], gr[5], vnl, snl, vnr, snr;
+    fl_hllc_side(gamma, m, l, ax, sqa, ul, gl, &vnl, &snl);
+    fl_hllc_side(gamma, m, r, ax, sqa, ur, gr, &vnr, &snr);
+    double pl = l[4], pr = r[4];
+    double fml = snl * vnl + pl, fmr = snr * vnr + pr;
+    double dl = lam_r - lam_l;
+    double e_hll = (lam_r * ur[4] - lam_l * ul[4] + gl[4] - gr[4]) / dl;
+    double m_hll = (lam_r * snr - lam_l * snl + fml - fmr) / dl;
+    double fe_hll = (lam_r * gl[4] - lam_l * gr[4] + lam_r * lam_l * (ur[4] - ul[4])) / dl;
+    double fm_hll = (lam_r * fml - lam_l * fmr + lam_r * lam_l * (snr - snl)) / dl;
+    double b = e_hll + fm_hll;
+    double disc = b * b - 4.0 * fe_hll * m_hll;
+    double lc = 2.0 * m_hll / (b + sqrt(fmax(disc, 0.0)));
+    double ps = -lc * fe_hll + fm_hll;
+    bool left = vface <= lc;
+    double lam = left ? lam_l : lam_r, vn = left ? vnl : vnr, p = left ? pl : pr;
+    const double* u = left ? ul : ur;
+    const double* g = left ? gl : gr;
+    double den = lam - lc;
+    double w = lam - vn;
+    double us[5];
+    us[0] = u[0] * w / den;
+    for (int j = 0; j < 3; j++) {
+        double t = u[1 + j] * w;
+        if (j == ax) t += (ps - p) / sqa;
+        us[1 + j] = t / den;
+    }
+    us[4] = (u[4] * w + ps * lc - p * vn) / den;
+    double gs[5];
+    for (int k = 0; k < 5; k++) gs[k] = g[k] + lam * (us[k] - u[k]) - vface * us[k];
+    double c = m[MSQ] * an;
+    for (int k = 0; k < 4; k++) out[k] = c * gs[k];
+    out[4] = c * (gs[4] - gs[0]);
+}
+
+// Valencia::limit_positivity: f blended with the Lax–Friedrichs flux of the cell values so that both cells'
+// half-updates of D by 2λ stay at or above 1e-13 of their D
+__device__ __forceinline__ double fl_theta(double lo, double hi, double eps) {
+    if (hi >= eps) return 1.0;
+    if (lo < eps) return 0.0;
+    return (lo - eps) / (lo - hi);
+}
+
+__device__ __forceinline__ void fl_positivity(double gamma, const double* m, const double* qb, const double* qc, const double* ub, const double* uc,
+                                              int ax, double lambda, double* f) {
+    double fb[5], fc[5], lmb, lpb, lmc, lpc;
+    fl_flux(gamma, m, qb, ax, fb, &lmb, &lpb);
+    fl_flux(gamma, m, qc, ax, fc, &lmc, &lpc);
+    double amax = fmax(fmax(fmax(fabs(lmb), fabs(lpb)), fabs(lmc)), fabs(lpc));
+    double flf[5];
+    for (int v = 0; v < 5; v++) flf[v] = 0.5 * (fb[v] + fc[v] - amax * (uc[v] - ub[v]));
+    double lam2 = 2.0 * lambda;
+    double tb = fl_theta(ub[0] - lam2 * flf[0], ub[0] - lam2 * f[0], 1e-13 * ub[0]);
+    double tc = fl_theta(uc[0] + lam2 * flf[0], uc[0] + lam2 * f[0], 1e-13 * uc[0]);
+    double th = fmin(tb, tc);
+    if (th < 1.0) {
+        for (int v = 0; v < 5; v++) f[v] = th * f[v] + (1.0 - th) * flf[v];
+    }
+}
+
+// Valencia::face_flux: the flux through the face between cells s[2] and s[3] (their metric mb, mc and conserved
+// variables ub, uc) along ax by the scheme (rec, riemann, positivity pp), λ = Δt/Δx
+__device__ __forceinline__ void fl_face_flux(double gamma, int rec, int riemann, int pp, const double* mb, const double* mcell, const double* const* s,
+                                             const double* ub, const double* uc, int ax, double lambda, double* out) {
+    double l[5], r[5];
+    fl_reconstruct(rec, s, ax, l, r);
+    double mf[MSZ];
+    fl_mean(mb, mcell, mf);
+    bool lin = rec == REC_MC;
+    if (!(l[0] > 0.0 && l[4] > 0.0 && (lin || fl_subluminal(mf, l)))) for (int v = 0; v < 5; v++) l[v] = s[2][v];
+    if (!(r[0] > 0.0 && r[4] > 0.0 && (lin || fl_subluminal(mf, r)))) for (int v = 0; v < 5; v++) r[v] = s[3][v];
+    if (riemann == RS_HLLC) fl_hllc(gamma, mf, l, r, ax, out);
+    else fl_hlle(gamma, mf, l, r, ax, out);
+    if (pp) fl_positivity(gamma, mf, s[2], s[3], ub, uc, ax, lambda, out);
+}
+
 // ---- kernels ----
 
 // The metric quantities at every point from the Z4c state zu (nz fields, field-major); flat in the
@@ -303,9 +570,10 @@ extern "C" __global__ void fluid_to_prim(const double* __restrict__ u, double* _
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
 }
 
-// k = du/dt from the primitives q (Fluid3d::rhs after the recovery): interior points 3 .. n − 3
+// k = du/dt from the primitives q (Fluid3d::rhs after the recovery): interior points 3 .. n − 3; the faces by the
+// scheme (rec, riemann, pp: Reconstruction::code, Riemann::code, positivity), λ = Δt/h
 extern "C" __global__ void fluid_rhs(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met,
-                                     double* __restrict__ k, int n, double h, double gamma) {
+                                     double* __restrict__ k, int n, double h, double gamma, int rec, int riemann, int pp, double lambda) {
     long npts = (long)n * n * n;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
@@ -318,24 +586,15 @@ extern "C" __global__ void fluid_rhs(const double* __restrict__ u, const double*
             double face[2][5];
             for (int fi = 0; fi < 2; fi++) {
                 int off = fi;
-                long pa = p + (off - 2) * st[ax], pb = p + (off - 1) * st[ax], pc = p + off * st[ax], pd = p + (off + 1) * st[ax];
-                const double *qa = q + pa * 5, *qb = q + pb * 5, *qc = q + pc * 5, *qd = q + pd * 5;
-                double l[5], r[5];
-                for (int v = 0; v < 5; v++) l[v] = qb[v] + 0.5 * fl_mc(qa[v], qb[v], qc[v]);
-                for (int v = 0; v < 5; v++) r[v] = qc[v] - 0.5 * fl_mc(qb[v], qc[v], qd[v]);
-                if (!(l[0] > 0.0 && l[4] > 0.0)) for (int v = 0; v < 5; v++) l[v] = qb[v];
-                if (!(r[0] > 0.0 && r[4] > 0.0)) for (int v = 0; v < 5; v++) r[v] = qc[v];
-                double mf[MSZ];
-                fl_mean(met + pb * MSZ, met + pc * MSZ, mf);
-                double fl[5], fr[5], lml, lpl, lmr, lpr;
-                fl_flux(gamma, mf, l, ax, fl, &lml, &lpl);
-                fl_flux(gamma, mf, r, ax, fr, &lmr, &lpr);
-                double sl = fmin(fmin(lml, lmr), 0.0), sr = fmax(fmax(lpl, lpr), 0.0);
-                double ul[5], ur[5];
-                fl_to_cons(gamma, mf, l, ul);
-                fl_to_cons(gamma, mf, r, ur);
-                for (int v = 0; v < 5; v++)
-                    face[fi][v] = sr - sl > 0.0 ? (sr * fl[v] - sl * fr[v] + sl * sr * (ur[v] - ul[v])) / (sr - sl) : 0.0;
+                // cells off − 3 .. off + 2 about the face (MC: off − 2 .. off + 1, the outer two repeated)
+                long idx[6];
+                for (int kk = 0; kk < 6; kk++) {
+                    int c = rec == REC_MC ? (kk < 1 ? 1 : (kk > 4 ? 4 : kk)) : kk;
+                    idx[kk] = p + (long)(off - 3 + c) * st[ax];
+                }
+                const double* s[6];
+                for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
+                fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, face[fi]);
             }
             for (int v = 0; v < 5; v++) out[v] -= (face[1][v] - face[0][v]) / h;
         }

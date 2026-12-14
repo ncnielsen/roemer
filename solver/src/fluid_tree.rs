@@ -5,7 +5,8 @@
 //! the TVD Runge–Kutta scheme of order 3 that [`crate::fluid3d::FluidZ4c`] uses on one level; a box of level l + 1
 //! takes two steps per step of its parent (Berger & Oliger 1984, J. Comput. Phys. 53, 484). At every stage its
 //! boundary band of points is filled from the parent as in [`RefinedTree`] (4th-order Lagrange in space, quadratic
-//! in time), and its ghost cells ([`GHOST`] layers inside its edges) from the parent's cells: linear in time
+//! in time), and its ghost cells ([`crate::fluid_cells::GHOST`] layers inside its edges, 4 with the higher-order
+//! schemes of [`crate::fluid_scheme`]) from the parent's cells: linear in time
 //! between the parent's states before and after its step, then the limited linear, conservative prolongation of
 //! [`crate::fluid_cells`] in space (time interpolation as in Berger & Colella 1989, J. Comput. Phys. 82, 64,
 //! sec. 3). With `[evolution] cowling = true` the spacetime stays as set and only the fluid steps.
@@ -43,7 +44,8 @@
 
 use crate::fluid::GammaLaw;
 use crate::fluid3d::{Cons5, Prim5};
-use crate::fluid_cells::{prolong, CellFluid, Faces, GHOST};
+use crate::fluid_cells::{prolong, CellFluid, Faces};
+use crate::fluid_scheme::FluidScheme;
 use crate::refinement::Refined;
 use crate::refinement_tree::{FollowTarget, RefinedTree};
 use crate::z4c::Z4cParams;
@@ -113,7 +115,22 @@ impl FluidTree {
     /// the cells' centres; the coarse cells under finer boxes then take their children's mean, so that the levels
     /// agree from the start.
     pub fn new(tree: RefinedTree, eos: GammaLaw, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
-        let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::new(eos, &nd.grid, nd.origin, rho_atm, &prim)).collect()).collect();
+        Self::with_scheme(tree, eos, rho_atm, prim, params, eps_ko, cowling, FluidScheme::default())
+    }
+
+    /// As [`FluidTree::new`], every box's fluid with the numerical scheme `scheme` (and its ghost layers).
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_scheme(tree: RefinedTree, eos: GammaLaw, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
+        let g = scheme.ghost();
+        for (l, lv) in tree.levels.iter().enumerate() {
+            for nd in lv {
+                let nc = nd.grid.n() - 1;
+                if l > 0 && nc <= 2 * g {
+                    return Err(format!("a level-{l} box of {} points is too small for the {} ghost cells of the {} reconstruction", nd.grid.n(), g, scheme.reconstruction.name()));
+                }
+            }
+        }
+        let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_scheme(eos, &nd.grid, nd.origin, rho_atm, &prim, scheme)).collect()).collect();
         let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new() };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
@@ -153,10 +170,12 @@ impl FluidTree {
         }
     }
 
-    /// The parent cells box (l, c)'s active cells cover, per axis: `off + 1 .. off + 1 + m`.
+    /// The parent cells box (l, c)'s active cells cover, per axis: `base + 1 .. base + 1 + m`, returned as (base, m):
+    /// base = off + g/2 − 1 with `off` the parent cell of the box's cell 0 and g its ghost layers (g/2 parent cells).
     fn covered(&self, l: usize, c: usize) -> ([usize; 3], usize) {
         let (p, ch) = (&self.fluids[l - 1][self.tree.levels[l][c].parent], &self.fluids[l][c]);
-        (cell_offset(p, ch), (ch.nc - 2 * GHOST) / 2)
+        let g = ch.ghost();
+        (cell_offset(p, ch).map(|o| o + g / 2 - 1), (ch.nc - 2 * g) / 2)
     }
 
     /// One step of the coarsest level by `dt` (level l takes 2^l steps).
@@ -243,6 +262,7 @@ impl FluidTree {
             x.iter().zip(y).zip(k).map(|((x, y), k)| std::array::from_fn(|v| a * x[v] + b * y[v] + c * k[v])).collect()
         };
         let z0 = if cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
+        self.fluids[l][i].stage_dt = dt;
         let u0 = self.fluids[l][i].u.clone();
         let weights = [dt / 6.0, dt / 6.0, 2.0 / 3.0 * dt];
         let (mut z1, mut u1) = (Vec::new(), Vec::new());
@@ -338,12 +358,13 @@ impl FluidTree {
         let p = self.tree.levels[l][c].parent;
         let (lo, hi) = self.fluids.split_at_mut(l);
         let (pf, cf) = (&mut lo[l - 1][p], &hi[0][c]);
+        let g = cf.ghost();
         for i in 0..m {
             for j in 0..m {
                 for k in 0..m {
                     let mut s = [0.0; 5];
                     for d in 0..8 {
-                        let q = cf.idx(GHOST + 2 * i + (d >> 2), GHOST + 2 * j + ((d >> 1) & 1), GHOST + 2 * k + (d & 1));
+                        let q = cf.idx(g + 2 * i + (d >> 2), g + 2 * j + ((d >> 1) & 1), g + 2 * k + (d & 1));
                         for v in 0..5 {
                             s[v] += cf.u[q][v];
                         }
@@ -363,7 +384,7 @@ impl FluidTree {
         let p = self.tree.levels[l][c].parent;
         let (Some(fine), Some(coarse)) = (self.up[l][c].take(), self.own[l - 1][p].as_ref()) else { return };
         let cf = &self.fluids[l][c];
-        let (nf, pnc, hp) = (cf.nc, self.fluids[l - 1][p].nc, self.fluids[l - 1][p].h);
+        let (nf, pnc, hp, g) = (cf.nc, self.fluids[l - 1][p].nc, self.fluids[l - 1][p].h, cf.ghost());
         let fidx = |c: [usize; 3]| (c[0] * nf + c[1]) * nf + c[2];
         let pidx = |c: [usize; 3]| (c[0] * pnc + c[1]) * pnc + c[2];
         let mut corrections: Vec<(usize, Cons5)> = Vec::new();
@@ -371,7 +392,7 @@ impl FluidTree {
             let (b, d) = ((a + 1) % 3, (a + 2) % 3);
             for side in 0..2 {
                 // the coarse face: the low face of the cell inside (low side) or of the cell outside (high side)
-                let (pa_face, pa_out, fa) = if side == 0 { (off[a] + 1, off[a], GHOST) } else { (off[a] + 1 + m, off[a] + 1 + m, nf - GHOST) };
+                let (pa_face, pa_out, fa) = if side == 0 { (off[a] + 1, off[a], g) } else { (off[a] + 1 + m, off[a] + 1 + m, nf - g) };
                 for i in 0..m {
                     for j in 0..m {
                         let mut pc = [0usize; 3];
@@ -383,8 +404,8 @@ impl FluidTree {
                         for e in 0..4 {
                             let mut fc = [0usize; 3];
                             fc[a] = fa;
-                            fc[b] = GHOST + 2 * i + (e >> 1);
-                            fc[d] = GHOST + 2 * j + (e & 1);
+                            fc[b] = g + 2 * i + (e >> 1);
+                            fc[d] = g + 2 * j + (e & 1);
                             let f = fine[a][fidx(fc)];
                             for v in 0..5 {
                                 s[v] += f[v];
@@ -538,7 +559,7 @@ impl FluidTree {
     /// same level whose active cells held them, else the prolongation of the new parent.
     pub fn rebuild(&mut self, old: Vec<Vec<CellFluid>>) -> Result<(), String> {
         let template = &old[0][0];
-        let (eos, rho_atm) = (template.eos, template.rho_atm);
+        let (eos, rho_atm, scheme) = (template.eos, template.rho_atm, template.scheme);
         let (ex_l, ex_r, ex_c) = (template.excision_lapse, template.excision_radius, template.excision_centre);
         let mut fluids: Vec<Vec<CellFluid>> = vec![old[0].clone()];
         for l in 1..self.tree.levels.len() {
@@ -554,7 +575,7 @@ impl FluidTree {
                     continue;
                 }
                 let atm = |_: [f64; 3]| [rho_atm, 0.0, 0.0, 0.0, 0.0];
-                let mut f = CellFluid::new(eos, &nd.grid, nd.origin, rho_atm, atm);
+                let mut f = CellFluid::with_scheme(eos, &nd.grid, nd.origin, rho_atm, atm, scheme);
                 f.excision_lapse = ex_l;
                 f.excision_radius = ex_r;
                 f.excision_centre = ex_c;
