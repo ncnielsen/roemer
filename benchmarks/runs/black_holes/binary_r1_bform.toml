@@ -4,7 +4,9 @@
 # ∂0 β^i = ¾B^i, ∂0 B^i = ∂0 Γ̃^i − ηB^i, η = 2 as in their BAMχ2 runs. Purpose: run R1 the paper's way, to see
 # whether the gauge explains part of the ~7 M between our Ψ₄ (2,2) peak at r = 40 and their t_max = 203.9 M.
 # Expectation: for puncture data (Γ̃ = β = B = 0 at t = 0) the "000" B form equals our integrated driver to
-# rounding, so a change would come from the full-K lapse. Everything else is binary_r1.toml unchanged.
+# rounding, so a change would come from the full-K lapse. Caution: for a single puncture (5 levels, finest M/10)
+# the full-K lapse makes the constraints grow from t ≈ 40 M (×20 by 60 M against K̂, with κ₁ = 0.02 or 0); watch
+# the constraints observer. Everything else is binary_r1.toml unchanged.
 format = 2
 [grid]
 spacing = 2.0

@@ -118,7 +118,9 @@ There's one thing worth knowing before you expect a different answer from the B 
 quantity ¾Bⁱ − ¾Γ̃ⁱ + ηβⁱ is simply carried along the shift, so if it starts at zero the B form *is* the usual
 driver ∂₀βⁱ = ¾Γ̃ⁱ − ηβⁱ. Puncture data start with Γ̃ⁱ = 0, βⁱ = 0 and Bⁱ = 0, so for them the two drivers give
 the same evolution, to rounding error (the tests check this). The full-K lapse is a real change: Θ grows from
-zero during the run, and K̂ and K then differ.
+zero during the run, and K̂ and K then differ. Be careful with it, though. For a single black hole on five levels
+(finest spacing M/10), the constraints outside the horizon start to grow after about 40 M with the full K, and by
+60 M they're twenty times larger than with K̂, whether or not κ₁ damps them. Z4c's usual K̂ doesn't show this.
 
 The software only accepts `gamma-driver-b` for vacuum runs (`flat` and `punctures`), and `lapse_k = "full"`
 needs an evolved lapse. `benchmarks/runs/black_holes/binary_r1_bform.toml` is the R1 binary in this gauge.
