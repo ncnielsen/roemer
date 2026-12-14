@@ -30,6 +30,8 @@ State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user
 
 ## Releases
 
+**Website at every release (14 Dec 2026, after the milestone table was forgotten twice):** data/versions.json (status), data/news.json, data/capabilities.json ("since" and "now"), **data/roadmap.json (the milestone table: a "Release x.y" row, and the statuses of the milestones the release completes)**, build/facts.py (statistics), then deploy and check releases.html, roadmap.html and software.html.
+
 **Release checklist addition (user decision 13 Dec 2026, roadmap 6r):** before publishing any release, run the
 integration test on the RTX 4090 (`benchmarks/regression/run.sh`, about 3 h: R1 binary, star collapse, head-on) and
 put its table (from the log in `benchmarks/regression/logs/`) into the release notes. Any deviation goes back to the
