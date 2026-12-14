@@ -24,7 +24,7 @@
 //! puncture_points = 17     # each puncture also tags a box of this many points around it (default: chain_points with chains_from, else 0)
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
-//! kind = "punctures"       # "flat", "punctures", "tov", "xcts", or a kind a study provides (its keys kept as a table)
+//! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", or a kind a study provides (its keys kept as a table)
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
@@ -68,6 +68,22 @@
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 //! device = "cpu"           # "gpu": evolve on the graphics card (through nr-run), bit for bit
 //! fluid_excision_lapse = 0.2   # inside an apparent horizon, the fluid where α < this is held at the atmosphere
+//! ```
+//!
+//! Stars on refined levels (a `tov` star with `levels > 1`, or several moving stars; [`crate::fluid_tree`]):
+//! ```toml
+//! [grid]
+//! levels = 3
+//! chains_from = 1          # one chain of boxes per star, following its centre of rest mass (or follow = 1)
+//! [initial_data]
+//! kind = "stars"
+//! gamma = 2.0              # shared by all stars
+//! rho_atm = 1e-10
+//! [[initial_data.star]]
+//! k = 100.0
+//! rho_c = 1.28e-3
+//! position = [-10.0, 0.0, 0.0]
+//! velocity = [0.0, 0.1, 0.0]   # a Lorentz-boosted star; several are superposed
 //! ```
 //!
 //! Initial data from the extended conformal thin-sandwich equations (black holes as punctures, or a star):
@@ -201,6 +217,16 @@ pub struct XctsSpec {
     pub solved_gauge: bool,
 }
 
+/// One star of `kind = "stars"`: a polytrope p = K ρ^Γ (Γ shared by all stars) with central density `rho_c`, at
+/// `position`, moving with `velocity` (a Lorentz-boosted TOV star, [`crate::fluid_tree::stars`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct StarSpec {
+    pub k: f64,
+    pub rho_c: f64,
+    pub position: [f64; 3],
+    pub velocity: [f64; 3],
+}
+
 /// The `[initial_data]` section. Its `Debug` form is part of a run's checkpoint identity
 /// (`format!("{rf:?}")` in [`crate::runner`]), so it is written by hand: the default solver prints
 /// as before 2l (`Punctures([..])`) and checkpoints of existing runs stay valid.
@@ -213,6 +239,9 @@ pub enum InitialDataSpec {
     Tov { k: f64, gamma: f64, rho_c: f64, rho_atm: f64, pressure_factor: f64, velocity: f64 },
     /// Extended conformal thin-sandwich data for black holes or a star.
     Xcts(XctsSpec),
+    /// One or more TOV stars, each at a position and moving (boosted), superposed; evolved as a Γ-law fluid on
+    /// every level ([`crate::fluid_tree`]).
+    Stars { gamma: f64, rho_atm: f64, stars: Vec<StarSpec> },
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
 }
@@ -236,9 +265,24 @@ impl InitialDataSpec {
         }
     }
 
-    /// A star whose fluid is evolved (`tov`, or `xcts` with a star).
+    /// A star whose fluid is evolved (`tov`, `stars`, or `xcts` with a star).
     pub fn is_star(&self) -> bool {
-        matches!(self, Self::Tov { .. }) || matches!(self, Self::Xcts(x) if x.star.is_some())
+        matches!(self, Self::Tov { .. } | Self::Stars { .. }) || matches!(self, Self::Xcts(x) if x.star.is_some())
+    }
+
+    /// The stars' initial positions (`tov`: the origin; `stars`: each star's), none for other kinds.
+    pub fn star_positions(&self) -> Vec<[f64; 3]> {
+        match self {
+            Self::Tov { .. } => vec![[0.0; 3]],
+            Self::Stars { stars, .. } => stars.iter().map(|s| s.position).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// What refinement boxes follow (`[grid] follow`, `chains_from`): the punctures, else the stars.
+    pub fn follow_positions(&self) -> Vec<[f64; 3]> {
+        let p = self.puncture_positions();
+        if p.is_empty() { self.star_positions() } else { p }
     }
 }
 
@@ -258,6 +302,7 @@ impl std::fmt::Debug for InitialDataSpec {
                 .field("velocity", velocity)
                 .finish(),
             Self::Xcts(x) => f.debug_tuple("Xcts").field(x).finish(),
+            Self::Stars { gamma, rho_atm, stars } => f.debug_struct("Stars").field("gamma", gamma).field("rho_atm", rho_atm).field("stars", stars).finish(),
             Self::Other { kind, table } => f.debug_struct("Other").field("kind", kind).field("table", table).finish(),
         }
     }
@@ -582,6 +627,39 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             }
             t
         }
+        "stars" => {
+            check_keys(id, "initial_data", &["kind", "gamma", "rho_atm", "star"])?;
+            let gamma = num(id, "initial_data", "gamma", Some(2.0))?;
+            let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
+            let list = match id.get("star") {
+                Some(toml::Value::Array(a)) if !a.is_empty() => a,
+                _ => return Err("[initial_data] kind = \"stars\" needs at least one [[initial_data.star]]".into()),
+            };
+            let mut stars = Vec::new();
+            for (i, v) in list.iter().enumerate() {
+                let sec = format!("initial_data.star {}", i + 1);
+                let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
+                check_keys(t, &sec, &["k", "rho_c", "position", "velocity"])?;
+                let st = StarSpec {
+                    k: num(t, &sec, "k", Some(100.0))?,
+                    rho_c: num(t, &sec, "rho_c", None)?,
+                    position: if t.contains_key("position") { vec3(t, &sec, "position")? } else { [0.0; 3] },
+                    velocity: if t.contains_key("velocity") { vec3(t, &sec, "velocity")? } else { [0.0; 3] },
+                };
+                if !(st.k > 0.0 && st.rho_c > rho_atm) {
+                    return Err(format!("[[{sec}]] need k > 0 and rho_c > rho_atm (got k = {}, rho_c = {})", st.k, st.rho_c));
+                }
+                let v2: f64 = st.velocity.iter().map(|v| v * v).sum();
+                if v2 >= 0.81 {
+                    return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity));
+                }
+                stars.push(st);
+            }
+            if !(gamma > 1.0 && rho_atm > 0.0) {
+                return Err(format!("[initial_data] stars: need gamma > 1 and rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})"));
+            }
+            InitialDataSpec::Stars { gamma, rho_atm, stars }
+        }
         "xcts" => {
             check_keys(id, "initial_data", &["kind", "black_hole", "star", "omega", "lapse_at_puncture", "tolerance", "initial_gauge"])?;
             let black_holes = match id.get("black_hole") {
@@ -710,11 +788,13 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         let n = match &initial_data {
             InitialDataSpec::Punctures(p, _) => p.len(),
             InitialDataSpec::Xcts(x) if !x.black_holes.is_empty() => x.black_holes.len(),
-            _ => return Err("[grid] follow needs initial_data kind = \"punctures\" (or \"xcts\" with black holes)".into()),
+            InitialDataSpec::Tov { .. } | InitialDataSpec::Stars { .. } => initial_data.star_positions().len(),
+            _ => return Err("[grid] follow needs initial_data kind = \"punctures\" (or \"xcts\" with black holes) or stars (\"tov\", \"stars\")".into()),
         };
         if let Follow::Puncture(k) = f {
             if k > n {
-                return Err(format!("[grid] follow = {k}, but there are {n} punctures"));
+                let what = if initial_data.is_star() { "stars" } else { "punctures" };
+                return Err(format!("[grid] follow = {k}, but there are {n} {what}"));
             }
         }
     }
@@ -740,9 +820,12 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             return Err(format!("[evolution] fluid_excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)"));
         }
     }
-    if initial_data.is_star() {
-        if grid.levels != 1 {
-            return Err(format!("[grid] levels = {}: a star runs on one level (refinement with fluids is planned)", grid.levels));
+    if initial_data.is_star() && grid.levels != 1 {
+        if matches!(initial_data, InitialDataSpec::Xcts(_)) {
+            return Err(format!("[grid] levels = {}: an XCTS star runs on one level (its solve is on one grid); kind = \"tov\" or \"stars\" run on refined levels", grid.levels));
+        }
+        if grid.adaptive.is_some() {
+            return Err("[grid] adaptive: adaptive refinement with fluids is planned; use fixed or moving boxes (follow, chains_from)".into());
         }
     }
     if !(evolution.courant > 0.0 && evolution.courant <= 0.5) {

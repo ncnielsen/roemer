@@ -1,0 +1,460 @@
+//! The refined fluid branch of [`super::run_with`] (roadmap 5f): stars (`kind = "tov"` with `[grid] levels > 1`, or
+//! `kind = "stars"`) evolved with the cell-centred fluid on every box of the refinement tree ([`FluidTree`]), coupled
+//! to Z4c or on the fixed spacetime (`[evolution] cowling = true`). The boxes are those of [`super::layout`]: nested
+//! boxes about `[grid] centre`, moved toward a star with `follow`, or one chain per star with `chains_from`; the
+//! stars are tracked by their centres of rest mass ([`FluidTree::centre_of_mass`]) and the boxes follow them after
+//! every coarse step, merging when they meet. Observers: `constraints`, `adm`, `fluid` (t, ρ at the grid centre,
+//! ρ_max, rest mass, α at the centre), `horizon` (about `centre`, default the grid centre; with the rest mass
+//! outside it), `track` (each star's centre) and `fields` (every box; the fluid averaged to the points).
+//! Checkpoints hold the layout, every box's spacetime and time history, every box's conserved and primitive
+//! variables, the stars' positions and the output, so that a resumed run equals an uninterrupted one bit for bit.
+
+use super::*;
+use crate::fluid::GammaLaw;
+use crate::fluid3d::Tov;
+use crate::fluid_cells::CellFluid;
+use crate::fluid_tree::stars::{superposed, MovingStar};
+use crate::fluid_tree::FluidTree;
+
+const CK_TREE_FLUID_MAGIC: &[u8; 8] = b"NRCKFT01";
+
+/// The stars of `rf` and, for `kind = "tov"`, its pressure factor and radial velocity.
+fn stars_of(rf: &RunFile) -> (f64, f64, Vec<MovingStar>, f64, f64) {
+    match &rf.initial_data {
+        InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } => {
+            (*gamma, *rho_atm, vec![MovingStar { tov: Tov::solve(*k, *gamma, *rho_c), position: [0.0; 3], velocity: [0.0; 3] }], *pressure_factor, *velocity)
+        }
+        InitialDataSpec::Stars { gamma, rho_atm, stars } => (
+            *gamma,
+            *rho_atm,
+            stars.iter().map(|s| MovingStar { tov: Tov::solve(s.k, *gamma, s.rho_c), position: s.position, velocity: s.velocity }).collect(),
+            1.0,
+            0.0,
+        ),
+        _ => unreachable!("a refined fluid run needs kind = \"tov\" or \"stars\""),
+    }
+}
+
+/// Checks of a refined fluid run that need the stars: each inside level 0 with a margin, none touching another.
+pub(super) fn check_stars(rf: &RunFile) -> Result<(), String> {
+    let (_, _, stars, _, _) = stars_of(rf);
+    let hw = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
+    for (i, s) in stars.iter().enumerate() {
+        let r = s.tov.radius_isotropic;
+        let off = (0..3).map(|a| (s.position[a] - rf.grid.centre[a]).abs()).fold(0.0f64, f64::max);
+        if off + 1.2 * r > hw {
+            return Err(format!("star {} (isotropic radius {r:.2} at {:?}) does not fit level 0 (half-width {hw:.2}) with a margin of 0.2 radii", i + 1, s.position));
+        }
+        for (j, o) in stars.iter().enumerate().skip(i + 1) {
+            let d = (0..3).map(|a| (s.position[a] - o.position[a]).powi(2)).sum::<f64>().sqrt();
+            if d <= r + o.tov.radius_isotropic {
+                return Err(format!("stars {} and {} overlap (centres {d:.2} apart, radii {r:.2} and {:.2})", i + 1, j + 1, o.tov.radius_isotropic));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The memory of a refined fluid run per point of its boxes, in doubles: the spacetime's (as for vacuum runs) and
+/// the fluid's (conserved and primitive variables, metric of the cells, Runge–Kutta states and rates, face fluxes
+/// and flux registers).
+pub(super) const FLUID_DOUBLES_PER_CELL: f64 = 10.0 + 54.0 + 25.0 + 15.0 + 30.0;
+
+/// Build the tree of `rf` with the stars' spacetime and fluid.
+pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
+    let (gamma, rho_atm, stars, pressure_factor, velocity) = stars_of(rf);
+    let mut r = layout(rf)?;
+    r.fill_from_adm(|x| superposed(&stars, x).0);
+    let radius = stars[0].tov.radius_isotropic;
+    let prim = |x: [f64; 3]| {
+        let mut q = superposed(&stars, x).1;
+        // `kind = "tov"`: a pressure perturbation and a radial velocity a·r/R, as on one level
+        if pressure_factor != 1.0 {
+            q[4] *= pressure_factor;
+        }
+        if velocity != 0.0 && q[0] > rho_atm {
+            let rb = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+            if rb < radius {
+                for d in 0..3 {
+                    q[1 + d] = velocity * x[d] / radius;
+                }
+            }
+        }
+        q
+    };
+    FluidTree::new(r, GammaLaw { gamma }, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
+}
+
+fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, tracked: &[[f64; 3]], next: &[f64], horizon_r: &[f64], out: &RunOutput) -> Result<(), String> {
+    let mut c = Ck(CK_TREE_FLUID_MAGIC.to_vec());
+    c.bytes(identity.as_bytes());
+    c.u64(step as u64);
+    c.f64s(&[ft.tree.t]);
+    c.u64(ft.tree.levels.len() as u64);
+    for (l, level) in ft.tree.levels.iter().enumerate() {
+        c.u64(level.len() as u64);
+        for (i, nd) in level.iter().enumerate() {
+            c.u64(nd.grid.n() as u64);
+            c.f64s(&nd.origin);
+            c.u64(nd.parent as u64);
+            c.f64s(nd.grid.raw());
+            match ft.tree.older(l, i) {
+                Some(o) => {
+                    c.u64(1);
+                    c.f64s(o);
+                }
+                None => c.u64(0),
+            }
+            let f = &ft.fluids[l][i];
+            c.f64s(&f.u.iter().flatten().copied().collect::<Vec<_>>());
+            c.f64s(&f.q.iter().flatten().copied().collect::<Vec<_>>());
+        }
+    }
+    c.f64s(&tracked.iter().flatten().copied().collect::<Vec<_>>());
+    c.f64s(next);
+    c.f64s(horizon_r);
+    c.bytes(&out.to_bytes()?);
+    let tmp = path.with_extension("ckpt.tmp");
+    std::fs::write(&tmp, &c.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+type Restored = (usize, Vec<[f64; 3]>, Vec<f64>, Vec<f64>, RunOutput);
+
+fn load(path: &Path, identity: &str, ft: &mut FluidTree) -> Result<Option<Restored>, String> {
+    let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
+    let mut c = CkRead(&bytes, 0);
+    if c.take(8)? != CK_TREE_FLUID_MAGIC {
+        return Err(format!("{}: not a checkpoint of a refined fluid run", path.display()));
+    }
+    if c.bytes()? != identity.as_bytes() {
+        return Err(format!("{}: written by a different run file; remove it to start again", path.display()));
+    }
+    let step = c.u64()? as usize;
+    let t = c.f64s()?[0];
+    let n_levels = c.u64()? as usize;
+    let mut layout = Vec::new();
+    let mut data = Vec::new();
+    for _ in 0..n_levels {
+        let nb = c.u64()? as usize;
+        let mut lv = Vec::new();
+        let mut dv = Vec::new();
+        for _ in 0..nb {
+            let n = c.u64()? as usize;
+            let o = c.f64s()?;
+            let parent = c.u64()? as usize;
+            let raw = c.f64s()?;
+            let older = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
+            let (u, q) = (c.f64s()?, c.f64s()?);
+            lv.push((n, [o[0], o[1], o[2]], parent));
+            dv.push((raw, older, u, q));
+        }
+        layout.push(lv);
+        data.push(dv);
+    }
+    ft.tree.set_layout(&layout)?;
+    ft.tree.t = t;
+    let template = ft.fluids[0][0].clone();
+    let mut fluids = Vec::new();
+    for (l, dv) in data.into_iter().enumerate() {
+        let mut lv = Vec::new();
+        for (i, (raw, older, u, q)) in dv.into_iter().enumerate() {
+            let nd = &mut ft.tree.levels[l][i];
+            if raw.len() != nd.grid.raw().len() {
+                return Err("checkpoint: box sizes differ".into());
+            }
+            nd.grid.raw_mut().copy_from_slice(&raw);
+            let atm = template.atmosphere();
+            let mut f = CellFluid::new(template.eos, &nd.grid, nd.origin, template.rho_atm, |_| atm);
+            f.excision_lapse = template.excision_lapse;
+            f.excision_centre = template.excision_centre;
+            f.u = u.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
+            f.q = q.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
+            ft.tree.set_older(l, i, older);
+            lv.push(f);
+        }
+        fluids.push(lv);
+    }
+    ft.fluids = fluids;
+    let tr = c.f64s()?;
+    let tracked = tr.chunks(3).map(|v| [v[0], v[1], v[2]]).collect();
+    let next = c.f64s()?;
+    let horizon_r = c.f64s()?;
+    let out = RunOutput::from_bytes(c.bytes()?)?;
+    Ok(Some((step, tracked, next, horizon_r, out)))
+}
+
+/// The matter source of the constraints at the points of box (l, i): E = (τ + D)/√γ and S_i/√γ from the cells'
+/// conserved variables averaged to the points.
+fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
+    f.at_points(&f.u)
+}
+
+pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
+    for o in &rf.observe {
+        if !["constraints", "adm", "fluid", "horizon", "fields", "track"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track)", o.kind));
+        }
+    }
+    validate(rf)?;
+    check_stars(rf)?;
+    if rf.evolution.device == "gpu" {
+        return Err("[evolution] device = \"gpu\": stars on refined levels run on the processor so far (the GPU port is planned); use device = \"cpu\"".into());
+    }
+    let _ = opts.star_gpu;
+    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    let path = out_dir.join(format!("{name}.h5"));
+    let ck_dir = out_dir.join("checkpoints");
+    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
+    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let identity = format!("{rf:?}");
+    let (_, _, stars, _, _) = stars_of(rf);
+    let rho_atm = match &rf.initial_data {
+        InitialDataSpec::Tov { rho_atm, .. } | InitialDataSpec::Stars { rho_atm, .. } => *rho_atm,
+        _ => unreachable!(),
+    };
+    let mut ft = build_fluid_tree(rf)?;
+    let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
+    let centre = rf.grid.centre;
+    // the excised region: about the centre of the horizon observer (its `centre` key, else the grid centre)
+    let horizon_centre = |o: &ObserveSpec| -> [f64; 3] {
+        o.keys.get("centre").and_then(|v| v.as_array()).and_then(|a| {
+            let v: Vec<f64> = a.iter().filter_map(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).collect();
+            (v.len() == 3).then(|| [v[0], v[1], v[2]])
+        })
+        .unwrap_or(centre)
+    };
+    let mut out = RunOutput::new();
+    for (k, v) in attrs {
+        out.set_attr(k, v);
+    }
+    let desc: Vec<String> = stars
+        .iter()
+        .map(|s| format!("TOV K = {}, Gamma = {}, rho_c: M = {:.6}, R = {:.4} (areal) at {:?} moving with {:?}", s.tov.k, s.tov.gamma, s.tov.mass, s.tov.radius, s.position, s.velocity))
+        .collect();
+    out.set_attr(
+        "star",
+        &format!("{}; {} levels, cell-centred fluid with refluxing; {}", desc.join("; "), rf.grid.levels, if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }),
+    );
+    let names: Vec<String> = rf
+        .observe
+        .iter()
+        .enumerate()
+        .map(|(i, o)| if rf.observe.iter().filter(|p| p.kind == o.kind).count() > 1 { format!("{}_{}", o.kind, i + 1) } else { o.kind.clone() })
+        .collect();
+    let fobs: Vec<Option<crate::fields_output::FieldsObserver>> = rf
+        .observe
+        .iter()
+        .zip(&names)
+        .map(|(o, n)| (o.kind == "fields").then(|| crate::fields_output::FieldsObserver::new(o, n, name, out_dir, rf.grid.levels, true, centre)).transpose())
+        .collect::<Result<_, _>>()?;
+    for f in fobs.iter().flatten() {
+        f.declare(&mut out);
+    }
+    for (o, n) in rf.observe.iter().zip(&names) {
+        let cols: Vec<String> = match o.kind.as_str() {
+            "fields" => continue,
+            "constraints" => vec!["t".into(), "H_rms".into(), "M_rms".into()],
+            "adm" => vec!["t".into(), "M_ADM".into(), "J_z".into()],
+            "horizon" => ["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"].map(String::from).to_vec(),
+            "track" => std::iter::once("t".to_string()).chain((1..=stars.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
+            _ => ["t", "rho_c", "rho_max", "rest_mass", "alpha_c"].map(String::from).to_vec(),
+        };
+        let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
+        out.declare(n, &refs);
+    }
+    let dt = rf.evolution.courant * rf.grid.spacing;
+    let steps = (rf.evolution.t_end / dt).round() as usize;
+    let mut next: Vec<f64> = vec![0.0; rf.observe.len()];
+    let mut horizon_r: Vec<f64> = vec![0.0; rf.observe.len()];
+    let mut tracked: Vec<[f64; 3]> = stars.iter().map(|s| s.position).collect();
+    let mut first = 0usize;
+    ft.set_excision(excision_lapse, 0.0, centre);
+    if let Some((step, tr, nx, hr, saved)) = load(&ck_path, &identity, &mut ft)? {
+        first = step;
+        tracked = tr;
+        next = nx;
+        horizon_r = hr;
+        out = saved;
+        log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
+    }
+    // the excised region: inside the largest of the horizons last found, about its observer's centre
+    let excision = |hr: &[f64]| -> (f64, [f64; 3]) {
+        if excision_lapse <= 0.0 {
+            return (0.0, centre);
+        }
+        let mut best = (0.0f64, centre);
+        for (i, o) in rf.observe.iter().enumerate() {
+            if o.kind == "horizon" && hr[i] > best.0 {
+                best = (hr[i], horizon_centre(o));
+            }
+        }
+        best
+    };
+    let (mut r_exc, c_exc) = excision(&horizon_r);
+    ft.set_excision(excision_lapse, r_exc, c_exc);
+    let follow_from = rf.grid.chains_from.or(rf.grid.follow.map(|_| rf.grid.follow_from));
+    let start = std::time::Instant::now();
+    let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
+    for s in first..=steps {
+        let t = s as f64 * dt;
+        let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
+        let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
+        if ck_due {
+            save(&ck_path, &identity, s, &ft, &tracked, &next, &horizon_r, &out)?;
+            out.write(&path)?;
+            last_ck = std::time::Instant::now();
+            if stop_now {
+                log(&format!("== {name}: stopped at step {s} with a checkpoint"));
+                return Ok(());
+            }
+        }
+        for (i, o) in rf.observe.iter().enumerate() {
+            if t + 1e-9 < next[i] {
+                continue;
+            }
+            next[i] += o.every;
+            let row: Vec<f64> = match o.kind.as_str() {
+                "constraints" => {
+                    let l = key_usize(o, "level", ft.tree.levels.len()).clamp(1, ft.tree.levels.len()) - 1;
+                    let bi = box_at(&ft.tree, l, centre);
+                    let nd = &ft.tree.levels[l][bi];
+                    let src_pts = point_source(&ft.fluids[l][bi]);
+                    let n = nd.grid.n();
+                    let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
+                        let w = src_pts[(ix * n + iy) * n + iz];
+                        ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
+                    };
+                    let local: [f64; 3] = std::array::from_fn(|a| centre[a] - nd.origin[a]);
+                    let hw = nd.half_width();
+                    let cs = nd.grid.constraints_in_shell_with(local, key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw), Some(&src));
+                    vec![t, cs.hamiltonian_rms, cs.momentum_rms]
+                }
+                "adm" => {
+                    let g0 = &ft.tree.levels[0][0];
+                    let (rad, nt) = (key_f64(o, "radius", 0.8 * g0.half_width()), key_usize(o, "n_theta", 16));
+                    vec![t, g0.grid.adm_mass(rad, nt), g0.grid.adm_angular_momentum_z(rad, nt)]
+                }
+                "fields" => {
+                    let mut prims = Vec::new();
+                    let mut srcs = Vec::new();
+                    for (l, lv) in ft.fluids.iter().enumerate() {
+                        for (b, f) in lv.iter().enumerate() {
+                            prims.push((l, b, f.at_points(&f.q)));
+                            srcs.push(point_source(f));
+                        }
+                    }
+                    let closures: Vec<Box<crate::z4c_grid::ExternalSource>> = srcs
+                        .iter()
+                        .zip(&prims)
+                        .map(|(sp, (l, b, _))| {
+                            let n = ft.tree.levels[*l][*b].grid.n();
+                            Box::new(move |ix: usize, iy: usize, iz: usize, sg: f64| {
+                                let w = sp[(ix * n + iy) * n + iz];
+                                ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
+                            }) as Box<crate::z4c_grid::ExternalSource>
+                        })
+                        .collect();
+                    let views: Vec<crate::fields_output::BoxView> = prims
+                        .iter()
+                        .zip(&closures)
+                        .map(|((l, b, q), src)| {
+                            let nd = &ft.tree.levels[*l][*b];
+                            crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src) }
+                        })
+                        .collect();
+                    fobs[i].as_ref().unwrap().observe(&mut out, t, &views)?;
+                    continue;
+                }
+                "horizon" => {
+                    let hc = horizon_centre(o);
+                    let (l, bi) = match o.keys.get("level").and_then(|v| v.as_integer()) {
+                        Some(k) => {
+                            let l = (k as usize).clamp(1, ft.tree.levels.len()) - 1;
+                            (l, box_at(&ft.tree, l, hc))
+                        }
+                        None => ft.finest_at(hc),
+                    };
+                    let nd = &ft.tree.levels[l][bi];
+                    let local: [f64; 3] = std::array::from_fn(|a| hc[a] - nd.origin[a]);
+                    let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
+                    let r0 = if horizon_r[i] > 0.0 { horizon_r[i] } else { key_f64(o, "r0", 1.0) };
+                    match find_horizon(&nd.grid, local, r0, &hs) {
+                        Some(h) => {
+                            horizon_r[i] = h.mean_radius;
+                            vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, ft.rest_mass_outside(hc, h.mean_radius)]
+                        }
+                        None => vec![t, f64::NAN, f64::NAN, f64::NAN, f64::NAN],
+                    }
+                }
+                "track" => std::iter::once(t).chain(tracked.iter().flatten().copied()).collect(),
+                _ => vec![t, ft.density_at(centre), ft.max_density(), ft.rest_mass(), ft.lapse_at(centre)],
+            };
+            out.push(&names[i], &row);
+        }
+        // a horizon found (or grown) moves the edge of the excised region
+        let (r_new, c_new) = excision(&horizon_r);
+        if r_new != r_exc {
+            r_exc = r_new;
+            ft.set_excision(excision_lapse, r_exc, c_new);
+        }
+        if s % 10 == 0 {
+            log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
+        }
+        let finite = ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())) && ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()));
+        if !finite {
+            out.set_attr("result", &format!("non-finite state at t = {t}"));
+            out.write(&path)?;
+            return Err(format!("non-finite state at t = {t}"));
+        }
+        if last_write.elapsed().as_secs() > 300 {
+            out.write(&path)?;
+            last_write = std::time::Instant::now();
+        }
+        if s < steps {
+            if let Err(e) = ft.step(dt) {
+                out.set_attr("result", &format!("failed at t = {t}: {e}"));
+                out.write(&path)?;
+                return Err(format!("t = {t}: {e}"));
+            }
+            if out.attr("fluid_excision").is_none() && ft.excised() {
+                let note = format!("fluid held at the atmosphere where α < {excision_lapse} inside the apparent horizon (r < {r_exc:.3}; there also where its recovery fails), from t = {t}");
+                log(&format!("{name}: {note}"));
+                out.set_attr("fluid_excision", &note);
+            }
+            // the stars' centres of rest mass (the matter above 10⁻³ of each star's central density within its
+            // radius of the last centre), and the boxes following them
+            for (p, st) in tracked.iter_mut().zip(&stars) {
+                let rho_min = (1e-3 * st.tov.at([0.0; 3]).1[0]).max(100.0 * rho_atm);
+                if let Some(c) = ft.centre_of_mass(*p, st.tov.radius_isotropic, rho_min) {
+                    *p = c;
+                }
+            }
+            let t_now = (s + 1) as f64 * dt;
+            if let Some(from) = follow_from {
+                let target = match (rf.grid.chains_from, rf.grid.follow) {
+                    (Some(_), _) => FollowTarget::Punctures(&tracked),
+                    (None, Some(crate::runfile::Follow::Puncture(k))) => FollowTarget::Point(tracked[k - 1]),
+                    _ => {
+                        let k = tracked.len() as f64;
+                        FollowTarget::Point(std::array::from_fn(|a| tracked.iter().map(|p| p[a]).sum::<f64>() / k))
+                    }
+                };
+                let before: Vec<usize> = ft.tree.levels.iter().map(|l| l.len()).collect();
+                ft.follow_to(from, target).map_err(|e| format!("t = {t_now}: {e}"))?;
+                let after: Vec<usize> = ft.tree.levels.iter().map(|l| l.len()).collect();
+                if after != before {
+                    log(&format!("{name}: t = {t_now:.3}: boxes merged, now {after:?} per level"));
+                }
+            }
+        }
+    }
+    out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
+    out.write(&path)?;
+    let _ = std::fs::remove_file(&ck_path);
+    log(&format!("== {name}: completed in {:.0} s, {}", start.elapsed().as_secs_f64(), path.display()));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

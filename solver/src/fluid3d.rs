@@ -17,19 +17,19 @@ use crate::z4c_grid::Z4cGrid;
 
 /// The metric at one point, fixed in time (Cowling).
 #[derive(Clone, Copy, Debug)]
-struct Metric {
-    g: [f64; 6],
-    gi: [f64; 6],
-    sqrtg: f64,
-    k: [f64; 6],
-    alpha: f64,
-    beta: [f64; 3],
-    dalpha: [f64; 3],
-    dbeta: [[f64; 3]; 3],
-    dg: [[f64; 6]; 3],
+pub(crate) struct Metric {
+    pub(crate) g: [f64; 6],
+    pub(crate) gi: [f64; 6],
+    pub(crate) sqrtg: f64,
+    pub(crate) k: [f64; 6],
+    pub(crate) alpha: f64,
+    pub(crate) beta: [f64; 3],
+    pub(crate) dalpha: [f64; 3],
+    pub(crate) dbeta: [[f64; 3]; 3],
+    pub(crate) dg: [[f64; 6]; 3],
 }
 
-const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
+pub(crate) const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 
 /// Below this lapse a failed primitive recovery is replaced by the cold recovery instead of stopping the run:
 /// only the interior of a black hole formed by collapse gets there (at an apparent horizon the lapse of
@@ -82,7 +82,7 @@ pub struct Fluid3d {
     pub q: Vec<Prim5>,
 }
 
-fn lower(g: &[f64; 6], v: [f64; 3]) -> [f64; 3] {
+pub(crate) fn lower(g: &[f64; 6], v: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|i| (0..3).map(|j| g[SYM[i][j]] * v[j]).sum())
 }
 
@@ -156,141 +156,33 @@ impl Fluid3d {
             .collect()
     }
 
+    /// The pointwise physics (equation of state and atmosphere) shared with the cell-centred fluid.
+    fn val(&self) -> Valencia {
+        Valencia { eos: self.eos, rho_atm: self.rho_atm }
+    }
+
     fn atm_pressure(&self) -> f64 {
-        // a cold atmosphere: the polytropic pressure of the floor density with K = 100 would be
-        // arbitrary; use a tiny fixed specific internal energy instead
-        (self.eos.gamma - 1.0) * self.rho_atm * 1e-6
+        self.val().atm_pressure()
     }
 
     fn to_cons(&self, m: &Metric, q: &Prim5) -> Cons5 {
-        let v = [q[1], q[2], q[3]];
-        let vl = lower(&m.g, v);
-        let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
-        let w2 = 1.0 / (1.0 - v2);
-        let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
-        let rhw2 = q[0] * h * w2;
-        let d = q[0] * w2.sqrt();
-        [m.sqrtg * d, m.sqrtg * rhw2 * vl[0], m.sqrtg * rhw2 * vl[1], m.sqrtg * rhw2 * vl[2], m.sqrtg * (rhw2 - q[4] - d)]
+        self.val().to_cons(m, q)
     }
 
-    /// Primitives from conserved variables (undensitized and reduced to the 1D problem: the
-    /// magnitude of S fixes |v|, its direction v_i). Below the floor: atmosphere.
     fn to_prim(&self, m: &Metric, u: &Cons5, guess: &Prim5) -> Result<Prim5, String> {
-        let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
-        let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
-        // cells near the floor are atmosphere (a factor 100 of margin keeps the recovery away from
-        // the round-off regime τ ≪ D)
-        if d <= 100.0 * self.rho_atm || tau <= 0.0 {
-            return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]);
-        }
-        let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());
-        let smag = (0..3).map(|i| s[i] * su[i]).sum::<f64>().sqrt();
-        // a state whose momentum exceeds its energy (|S| ≥ τ + D: faster than light, from truncation
-        // error at a violent surface) has no primitives: cap |S| just below the limit, keeping its direction
-        let lim = (1.0 - 1e-10) * (tau + d);
-        let (smag, su) = if smag > lim {
-            let f = lim / smag;
-            (lim, [su[0] * f, su[1] * f, su[2] * f])
-        } else {
-            (smag, su)
-        };
-        let q1 = match self.eos.to_prim(&crate::fluid::Cons { d, s: smag, tau }, guess[4]) {
-            Ok(q) => q,
-            // at low density (the star's surface layer) a failed recovery is reset to atmosphere;
-            // inside the matter it is an error
-            Err(_) if d < 1e4 * self.rho_atm => return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]),
-            // a thin surface layer (up to 10⁶ ρ_atm) can be left by truncation error with less energy
-            // than its motion needs (negative internal energy): no pressure fits. Cold recovery: the
-            // atmosphere's specific internal energy, density and velocity from D and S
-            // the same inside a collapse, where the lapse has fallen below COLLAPSED_LAPSE (deep inside the
-            // apparent horizon: what happens there cannot reach the outside)
-            Err(_) if d < 1e6 * self.rho_atm || m.alpha < COLLAPSED_LAPSE => {
-                let p = (self.eos.gamma - 1.0) * d * 1e-6;
-                let e = tau + d + p;
-                let v = (smag / e).min(1.0 - 1e-10);
-                crate::fluid::Prim { rho: d * (1.0 - v * v).sqrt(), v, p }
-            }
-            Err(e) => return Err(format!("con2prim at D = {d:e}: {e}")),
-        };
-        if q1.rho < self.rho_atm {
-            return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]);
-        }
-        // v^i = S^i / (τ + D + p)
-        let e = tau + d + q1.p;
-        Ok([q1.rho, su[0] / e, su[1] / e, su[2] / e, q1.p])
+        self.val().to_prim(m, u, guess)
     }
 
     fn mean(a: &Metric, b: &Metric) -> Metric {
-        let av = |x: f64, y: f64| 0.5 * (x + y);
-        let g: [f64; 6] = std::array::from_fn(|c| av(a.g[c], b.g[c]));
-        Metric {
-            g,
-            gi: crate::z4c::inverse(&g),
-            sqrtg: crate::z4c::det(&g).sqrt(),
-            k: std::array::from_fn(|c| av(a.k[c], b.k[c])),
-            alpha: av(a.alpha, b.alpha),
-            beta: std::array::from_fn(|i| av(a.beta[i], b.beta[i])),
-            dalpha: [0.0; 3],
-            dbeta: [[0.0; 3]; 3],
-            dg: [[0.0; 6]; 3],
-        }
+        Valencia::mean(a, b)
     }
 
-    /// Flux of the conserved variables through a face normal to axis `a`, and the speeds.
     fn flux(&self, m: &Metric, q: &Prim5, a: usize) -> (Cons5, f64, f64) {
-        let u = self.to_cons(m, q);
-        let v = [q[1], q[2], q[3]];
-        let vt = m.alpha * v[a] - m.beta[a];
-        let mut f = [u[0] * vt, u[1] * vt, u[2] * vt, u[3] * vt, u[4] * vt];
-        f[1 + a] += m.sqrtg * m.alpha * q[4];
-        f[4] += m.sqrtg * m.alpha * q[4] * v[a];
-        // characteristic speeds (Font et al.)
-        let vl = lower(&m.g, v);
-        let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum::<f64>().min(1.0 - 1e-15);
-        let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
-        let c2 = (self.eos.gamma * q[4] / (q[0] * h)).min(1.0);
-        let gaa = m.gi[SYM[a][a]];
-        let root = (c2 * (1.0 - v2) * (gaa * (1.0 - v2 * c2) - v[a] * v[a] * (1.0 - c2))).max(0.0).sqrt();
-        let den = 1.0 - v2 * c2;
-        let lm = m.alpha / den * (v[a] * (1.0 - c2) - root) - m.beta[a];
-        let lp = m.alpha / den * (v[a] * (1.0 - c2) + root) - m.beta[a];
-        (f, lm, lp)
+        self.val().flux(m, q, a)
     }
 
-    /// Geometric source terms at a point.
     fn source(&self, m: &Metric, q: &Prim5, u: &Cons5) -> Cons5 {
-        let v = [q[1], q[2], q[3]];
-        let vl = lower(&m.g, v);
-        let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
-        let w2 = 1.0 / (1.0 - v2);
-        let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
-        let rhw2 = q[0] * h * w2;
-        let sup = |j: usize, k: usize| rhw2 * v[j] * v[k] + q[4] * m.gi[SYM[j][k]];
-        let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
-        let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
-        let mut out = [0.0; 5];
-        for i in 0..3 {
-            let mut v = -(tau + d) * m.dalpha[i];
-            for k in 0..3 {
-                v += s[k] * m.dbeta[i][k];
-            }
-            for j in 0..3 {
-                for k in 0..3 {
-                    v += 0.5 * m.alpha * sup(j, k) * m.dg[i][SYM[j][k]];
-                }
-            }
-            out[1 + i] = m.sqrtg * v;
-        }
-        let mut st = 0.0;
-        for j in 0..3 {
-            for k in 0..3 {
-                st += m.alpha * sup(j, k) * m.k[SYM[j][k]];
-            }
-            let sj: f64 = (0..3).map(|k| m.gi[SYM[j][k]] * s[k]).sum();
-            st -= sj * m.dalpha[j];
-        }
-        out[4] = m.sqrtg * st;
-        out
+        self.val().source(m, q, u)
     }
 
     /// The coordinates of point `p` (as the GPU's `fl_inside` computes them).
@@ -450,6 +342,155 @@ impl Fluid3d {
         let c = (self.n - 1) / 2;
         self.q[self.idx(c, c, c)][0]
     }
+}
+
+/// The pointwise Valencia physics of a Γ-law fluid with an atmosphere: conserved ↔ primitive variables, fluxes
+/// with their characteristic speeds, geometric sources. Shared by the vertex-centred [`Fluid3d`] and the
+/// cell-centred fluid of refined runs ([`crate::fluid_cells`]), so both make the same decisions.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Valencia {
+    pub(crate) eos: GammaLaw,
+    pub(crate) rho_atm: f64,
+}
+
+impl Valencia {
+    pub(crate) fn atm_pressure(&self) -> f64 {
+        // a cold atmosphere: the polytropic pressure of the floor density with K = 100 would be
+        // arbitrary; use a tiny fixed specific internal energy instead
+        (self.eos.gamma - 1.0) * self.rho_atm * 1e-6
+    }
+
+    pub(crate) fn to_cons(&self, m: &Metric, q: &Prim5) -> Cons5 {
+        let v = [q[1], q[2], q[3]];
+        let vl = lower(&m.g, v);
+        let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
+        let w2 = 1.0 / (1.0 - v2);
+        let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
+        let rhw2 = q[0] * h * w2;
+        let d = q[0] * w2.sqrt();
+        [m.sqrtg * d, m.sqrtg * rhw2 * vl[0], m.sqrtg * rhw2 * vl[1], m.sqrtg * rhw2 * vl[2], m.sqrtg * (rhw2 - q[4] - d)]
+    }
+
+    /// Primitives from conserved variables (undensitized and reduced to the 1D problem: the
+    /// magnitude of S fixes |v|, its direction v_i). Below the floor: atmosphere.
+    pub(crate) fn to_prim(&self, m: &Metric, u: &Cons5, guess: &Prim5) -> Result<Prim5, String> {
+        let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
+        let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
+        // cells near the floor are atmosphere (a factor 100 of margin keeps the recovery away from
+        // the round-off regime τ ≪ D)
+        if d <= 100.0 * self.rho_atm || tau <= 0.0 {
+            return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]);
+        }
+        let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());
+        let smag = (0..3).map(|i| s[i] * su[i]).sum::<f64>().sqrt();
+        // a state whose momentum exceeds its energy (|S| ≥ τ + D: faster than light, from truncation
+        // error at a violent surface) has no primitives: cap |S| just below the limit, keeping its direction
+        let lim = (1.0 - 1e-10) * (tau + d);
+        let (smag, su) = if smag > lim {
+            let f = lim / smag;
+            (lim, [su[0] * f, su[1] * f, su[2] * f])
+        } else {
+            (smag, su)
+        };
+        let q1 = match self.eos.to_prim(&crate::fluid::Cons { d, s: smag, tau }, guess[4]) {
+            Ok(q) => q,
+            // at low density (the star's surface layer) a failed recovery is reset to atmosphere;
+            // inside the matter it is an error
+            Err(_) if d < 1e4 * self.rho_atm => return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]),
+            // a thin surface layer (up to 10⁶ ρ_atm) can be left by truncation error with less energy
+            // than its motion needs (negative internal energy): no pressure fits. Cold recovery: the
+            // atmosphere's specific internal energy, density and velocity from D and S
+            // the same inside a collapse, where the lapse has fallen below COLLAPSED_LAPSE (deep inside the
+            // apparent horizon: what happens there cannot reach the outside)
+            Err(_) if d < 1e6 * self.rho_atm || m.alpha < COLLAPSED_LAPSE => {
+                let p = (self.eos.gamma - 1.0) * d * 1e-6;
+                let e = tau + d + p;
+                let v = (smag / e).min(1.0 - 1e-10);
+                crate::fluid::Prim { rho: d * (1.0 - v * v).sqrt(), v, p }
+            }
+            Err(e) => return Err(format!("con2prim at D = {d:e}: {e}")),
+        };
+        if q1.rho < self.rho_atm {
+            return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]);
+        }
+        // v^i = S^i / (τ + D + p)
+        let e = tau + d + q1.p;
+        Ok([q1.rho, su[0] / e, su[1] / e, su[2] / e, q1.p])
+    }
+
+    pub(crate) fn mean(a: &Metric, b: &Metric) -> Metric {
+        let av = |x: f64, y: f64| 0.5 * (x + y);
+        let g: [f64; 6] = std::array::from_fn(|c| av(a.g[c], b.g[c]));
+        Metric {
+            g,
+            gi: crate::z4c::inverse(&g),
+            sqrtg: crate::z4c::det(&g).sqrt(),
+            k: std::array::from_fn(|c| av(a.k[c], b.k[c])),
+            alpha: av(a.alpha, b.alpha),
+            beta: std::array::from_fn(|i| av(a.beta[i], b.beta[i])),
+            dalpha: [0.0; 3],
+            dbeta: [[0.0; 3]; 3],
+            dg: [[0.0; 6]; 3],
+        }
+    }
+
+    /// Flux of the conserved variables through a face normal to axis `a`, and the speeds.
+    pub(crate) fn flux(&self, m: &Metric, q: &Prim5, a: usize) -> (Cons5, f64, f64) {
+        let u = self.to_cons(m, q);
+        let v = [q[1], q[2], q[3]];
+        let vt = m.alpha * v[a] - m.beta[a];
+        let mut f = [u[0] * vt, u[1] * vt, u[2] * vt, u[3] * vt, u[4] * vt];
+        f[1 + a] += m.sqrtg * m.alpha * q[4];
+        f[4] += m.sqrtg * m.alpha * q[4] * v[a];
+        // characteristic speeds (Font et al.)
+        let vl = lower(&m.g, v);
+        let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum::<f64>().min(1.0 - 1e-15);
+        let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
+        let c2 = (self.eos.gamma * q[4] / (q[0] * h)).min(1.0);
+        let gaa = m.gi[SYM[a][a]];
+        let root = (c2 * (1.0 - v2) * (gaa * (1.0 - v2 * c2) - v[a] * v[a] * (1.0 - c2))).max(0.0).sqrt();
+        let den = 1.0 - v2 * c2;
+        let lm = m.alpha / den * (v[a] * (1.0 - c2) - root) - m.beta[a];
+        let lp = m.alpha / den * (v[a] * (1.0 - c2) + root) - m.beta[a];
+        (f, lm, lp)
+    }
+
+    /// Geometric source terms at a point.
+    pub(crate) fn source(&self, m: &Metric, q: &Prim5, u: &Cons5) -> Cons5 {
+        let v = [q[1], q[2], q[3]];
+        let vl = lower(&m.g, v);
+        let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
+        let w2 = 1.0 / (1.0 - v2);
+        let h = 1.0 + self.eos.gamma / (self.eos.gamma - 1.0) * q[4] / q[0];
+        let rhw2 = q[0] * h * w2;
+        let sup = |j: usize, k: usize| rhw2 * v[j] * v[k] + q[4] * m.gi[SYM[j][k]];
+        let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
+        let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
+        let mut out = [0.0; 5];
+        for i in 0..3 {
+            let mut v = -(tau + d) * m.dalpha[i];
+            for k in 0..3 {
+                v += s[k] * m.dbeta[i][k];
+            }
+            for j in 0..3 {
+                for k in 0..3 {
+                    v += 0.5 * m.alpha * sup(j, k) * m.dg[i][SYM[j][k]];
+                }
+            }
+            out[1 + i] = m.sqrtg * v;
+        }
+        let mut st = 0.0;
+        for j in 0..3 {
+            for k in 0..3 {
+                st += m.alpha * sup(j, k) * m.k[SYM[j][k]];
+            }
+            let sj: f64 = (0..3).map(|k| m.gi[SYM[j][k]] * s[k]).sum();
+            st -= sj * m.dalpha[j];
+        }
+        out[4] = m.sqrtg * st;
+        out
+    }
+
 }
 
 /// The fluid and Z4c evolved together (roadmap 5b-2): at every stage the fluid takes the metric

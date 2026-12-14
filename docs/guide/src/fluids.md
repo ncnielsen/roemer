@@ -1,7 +1,7 @@
 # Neutron stars: the perfect fluid
 
-*Since release 0.3 on the processor; on the GPU (NVIDIA and AMD) from 0.4, equal to the processor bit for bit. One grid
-level; mesh refinement with fluids later.*
+*Since release 0.3 on the processor; on the GPU (NVIDIA and AMD) from 0.4, equal to the processor bit for bit. On
+refined grids, with boxes that follow the stars, from 0.9 (on the processor so far).*
 
 Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
 models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
@@ -137,6 +137,114 @@ well as the lapse because, in a collapse, the lapse at the centre falls below 0.
 So nothing outside the horizon changes, and a run in which no horizon is found is the same bit for bit as
 without it. The log and the output's attribute `fluid_excision` say when it first acted. The rest mass inside
 the horizon is removed from the grid, which is what happens anyway as the matter falls in.
+
+## Stars on refined grids
+
+*Since release 0.9 (roadmap 5f), on the processor.*
+
+A star wants fine cells where its matter is and coarse ones far away, where only the spacetime's waves travel.
+Two stars of a merger want that twice, and the fine cells have to move with them. So the fluid runs on every box of
+the refinement tree, the same boxes the black holes use: nested boxes about the centre, boxes that `follow` a star,
+or one chain of boxes per star (`chains_from`) that merge when the stars meet.
+
+On refined grids the fluid lives on the **cells** of each box, between its grid points, while the spacetime stays
+on the points. That is how GR-Athena++ does it (Cook et al. 2023, arXiv:2311.04989): the box edges lie on points of
+the parent box, so every parent cell is exactly eight cells of its child, and that is what conservation across
+levels needs. A cell takes its metric as the mean of its eight corners; a point takes the fluid's stress-energy as
+the mean of its eight neighbouring cells. Each box keeps two layers of ghost cells inside its edges.
+
+Stepping is Berger–Oliger, as for black holes: a box takes two steps for each step of its parent, the spacetime and
+the fluid together with the third-order Runge–Kutta scheme of the one-level star. At every stage the box's boundary
+points come from its parent (as for black holes) and its ghost cells from the parent's cells, interpolated linearly
+in time and then with a limited linear slope in space (the prolongation of Athena++, Stone et al. 2020). That
+prolongation is conservative, the eight children averaging to their parent, and it can't make a density negative.
+After the two fine steps the parent cells under the box take the mean of their children (restriction).
+
+The one thing a finite-volume code must add on refined grids is **refluxing** (Berger & Colella 1989). The coarse
+cell just outside a fine box was updated with the coarse flux through their common face; the fine cells on the other
+side saw four fine fluxes over two fine steps, and the two differ. Left alone, rest mass, momentum and energy would
+leak at every interface, a little every step. Both sides therefore keep flux registers, the Runge–Kutta weighted sum
+of each face's fluxes over a step, and after the fine steps the coarse cell is corrected by the difference. The
+Einstein Toolkit does the same for its hydrodynamics on Carpet (Reisswig et al. 2013).
+
+When boxes move or merge, a cell that was inside a box of the same level keeps its values and a new cell is
+prolonged from its parent, so the rest mass doesn't change. The stars are tracked by their centres of rest mass,
+and the boxes follow them after every coarse step. The atmosphere, the floors and the excision inside a black hole
+are those of the one-level star, on every box.
+
+These are the checks (`fluid_tree` and `runner::refined_fluid` tests):
+
+| Test | Result |
+|---|---|
+| A blob crossing a box edge, flat space | D, S_i and τ conserved to 2 × 10⁻¹⁴; without refluxing the rest mass changes by 1.8 × 10⁻⁵ |
+| The same on a fixed curved spacetime | rest mass conserved to 4 × 10⁻¹⁴ with refluxing, 7 × 10⁻⁶ without |
+| Three levels of boxes following a blob | D, S_i and τ conserved to 4 × 10⁻¹⁵ through six moves of the finest box |
+| Shock tube running into a refined box | in the box closer to the fine 1D solution than one coarse level (mean error 0.073 against 0.111), shock one fine cell ahead of the fine 1D solution, upstream the refined run differs from one level by 1.4 × 10⁻³ against that run's own error 0.15 (no reflections) |
+| Static TOV star on two and three levels | see below |
+| Boosted star followed by its box | see below |
+| Stop and resume of a refined, coupled star | bit for bit |
+
+STATIC_AND_BOOSTED
+
+A star on refined levels in a run file is a `tov` star with `levels > 1`:
+
+```toml
+format = 2
+[grid]
+spacing = 1.0
+points = 25            # level 0 must hold 1.2 times the star's isotropic radius
+levels = 3             # boxes of half the spacing each, about the star
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 500.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+```
+
+Two stars, each with its own chain of boxes, are `kind = "stars"`:
+
+```toml
+format = 2
+[grid]
+spacing = 1.0
+points = 65
+levels = 3
+chains_from = 1        # levels 1.. hold one box per star, following it; boxes merge when they meet
+chain_points = 33
+[initial_data]
+kind = "stars"
+gamma = 2.0
+rho_atm = 1e-10
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [-10.0, 0.0, 0.0]
+velocity = [0.0, 0.1, 0.0]
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [10.0, 0.0, 0.0]
+velocity = [0.0, -0.1, 0.0]
+[evolution]
+t_end = 300.0
+[[observe]]
+kind = "track"         # each star's centre of rest mass
+every = 1.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+```
+
+Each star is the TOV star Lorentz-boosted to its `velocity`, an exact solution on its own. Two of them are
+superposed (the metrics' deviations from flat space added), which is only approximate: the constraints are violated
+at the order of one star's field at the other, and the stars are not on a quasi-equilibrium orbit. That's fine for
+trying out the machinery; proper binary neutron-star initial data are the next step of release 0.9.
+
+What isn't there yet: refined fluids on the GPU (a run with `device = "gpu"` says so), adaptive refinement with
+fluids, and XCTS stars on more than one level.
 
 ## On the GPU
 
