@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-12-14
+
+BSSN as a fourth formulation, for comparisons with published runs that used it: the moving-puncture BSSN with the
+conformal factor χ of Brügmann et al. 2008, on the processor and the GPU with the same results bit for bit. With it
+the R1 binary merges 3.3 M earlier than in Z4c, about half-way to the paper's time.
+
 ### Added
 - BSSN as a fourth formulation (roadmap 2g-b), for comparison with published runs: `Scheme::Bssn`, run files
   `[gauge] scheme = "bssn"`, testbeds `--scheme bssn`. It is the moving-puncture BSSN with the conformal factor
