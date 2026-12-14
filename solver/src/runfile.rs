@@ -32,8 +32,14 @@
 //! courant = 0.25
 //! dissipation = 0.1
 //! [[observe]]
-//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid"
+//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields"
 //! every = 1.0
+//! [[observe]]
+//! kind = "fields"          # 3D output for ParaView/VisIt (XDMF + HDF5), crate::fields_output
+//! every = 5.0
+//! fields = ["alpha", "chi", "K", "H"]
+//! levels = "all"           # or a list, e.g. [1, 3]
+//! stride = 1               # every stride-th point
 //! ```
 //!
 //! A neutron star (one level, radiative boundary):
@@ -177,7 +183,7 @@ pub struct RunFile {
     pub observe: Vec<ObserveSpec>,
 }
 
-pub const OBSERVER_KINDS: [&str; 7] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid"];
+pub const OBSERVER_KINDS: [&str; 8] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields"];
 
 fn table<'a>(root: &'a toml::Table, name: &str) -> Result<&'a toml::Table, String> {
     match root.get(name) {

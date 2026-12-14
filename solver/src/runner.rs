@@ -11,6 +11,7 @@
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::waveforms`], each sphere on the finest level that holds it) |
+//! | `fields` | `fields` (alpha, chi, K, H; + rho for stars), `levels` ("all"), `stride` (1), `precision` ("double") | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
 //! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies
@@ -169,6 +170,12 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
             }
         }
     }
+    let star = matches!(rf.initial_data, InitialDataSpec::Tov { .. });
+    for (i, o) in rf.observe.iter().enumerate() {
+        if o.kind == "fields" {
+            crate::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+        }
+    }
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind != "horizon" {
             continue;
@@ -227,6 +234,28 @@ pub fn describe(rf: &RunFile) -> String {
         s += &format!("; levels {}.. one box of {}³ per puncture", c + 1, g.chain_points);
     }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
+    // the disk space of 3D output (boxes as laid out at the start)
+    let boxes: Vec<(usize, usize)> = (0..g.levels)
+        .flat_map(|l| match g.chains_from {
+            Some(c) if l >= c => vec![(l, g.chain_points); n_punct.max(1)],
+            _ => vec![(l, g.points)],
+        })
+        .collect();
+    let star = matches!(rf.initial_data, InitialDataSpec::Tov { .. });
+    for (i, o) in rf.observe.iter().enumerate() {
+        if o.kind != "fields" {
+            continue;
+        }
+        if let Ok(spec) = crate::fields_output::FieldsSpec::parse(o, g.levels, star) {
+            let (bytes, n) = crate::fields_output::disk_estimate(&spec, &boxes, o.every, rf.evolution.t_end);
+            s += &format!(
+                "; 3D output (observer {}): about {:.1} MB per output × {n} outputs = {:.2} GB",
+                i + 1,
+                bytes / 1e6,
+                bytes * n as f64 / 1e9
+            );
+        }
+    }
     s
 }
 
@@ -605,7 +634,17 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         .enumerate()
         .map(|(i, o)| if rf.observe.iter().filter(|p| p.kind == o.kind).count() > 1 { format!("{}_{}", o.kind, i + 1) } else { o.kind.clone() })
         .collect();
+    // 3D output (`fields`): one HDF5 file per output and an XDMF file, described by two series in `out`
+    let fobs: Vec<Option<crate::fields_output::FieldsObserver>> = rf
+        .observe
+        .iter()
+        .zip(&names)
+        .map(|(o, n)| (o.kind == "fields").then(|| crate::fields_output::FieldsObserver::new(o, n, name, out_dir, r.levels.len(), false, rf.grid.centre)).transpose())
+        .collect::<Result<_, _>>()?;
     for (o, n) in rf.observe.iter().zip(&names) {
+        if o.kind == "fields" {
+            continue;
+        }
         let cols: Vec<String> = match o.kind.as_str() {
             "constraints" => vec!["t".into(), "H_rms".into(), "M_rms".into()],
             "adm" => vec!["t".into(), "M_ADM".into(), "J_z".into()],
@@ -626,6 +665,9 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         };
         let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
         out.declare(n, &refs);
+    }
+    for f in fobs.iter().flatten() {
+        f.declare(&mut out);
     }
     // per-observer state
     let fine = r.levels.len() - 1;
@@ -814,6 +856,18 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     }
                 }
                 "track" => std::iter::once(t).chain(tracked.iter().flat_map(|p| *p)).collect(),
+                "fields" => {
+                    // every box of every level (the observer keeps the levels it was asked for)
+                    let views: Vec<crate::fields_output::BoxView> = r
+                        .levels
+                        .iter()
+                        .enumerate()
+                        .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None }))
+                        .collect();
+                    fobs[i].as_ref().unwrap().observe(&mut out, t, &views)?;
+                    times.add("observer fields", t0);
+                    continue;
+                }
                 "waves" => {
                     let l_max = key_usize(o, "l_max", 4);
                     let nt = key_usize(o, "n_theta", 2 * l_max + 4);
@@ -1005,6 +1059,10 @@ r_out = 6.0
 kind = "horizon"
 every = 0.5
 r0 = 0.5
+[[observe]]
+kind = "fields"
+every = 0.75
+fields = ["rho", "press", "vel", "alpha", "H"]
 "#;
         let base = std::env::temp_dir().join(format!("nr_star_{}", std::process::id()));
         for cowling in [false, true] {
@@ -1032,6 +1090,14 @@ r0 = 0.5
                 }
             }
             assert!(oa.attr("star").unwrap().contains(if cowling { "Cowling" } else { "Z4c" }));
+            // 3D output (t = 0, 0.75, 1.5): the same files after a stop and resume; ρ at the centre as observed
+            for f in ["star_fields.xmf", "star_fields/000000.h5", "star_fields/000001.h5", "star_fields/000002.h5"] {
+                assert_eq!(std::fs::read(a.join(f)).unwrap(), std::fs::read(b.join(f)).unwrap(), "{f}");
+            }
+            let h5 = hdf5_pure::File::open(a.join("star_fields/000002.h5")).unwrap();
+            let rho = h5.dataset("level1_box1/rho").unwrap().read_f64().unwrap();
+            assert_eq!(h5.dataset("level1_box1/vel").unwrap().shape().unwrap(), [41, 41, 41, 3]);
+            assert_eq!(rho[(20 * 41 + 20) * 41 + 20], fa.rows.last().unwrap()[1]);
         }
         // refinement with a star is refused, and cowling needs a fluid
         assert!(crate::runfile::parse(&text.replace("points = 41", "points = 41\nlevels = 2")).unwrap_err().contains("one level"));
@@ -1288,10 +1354,11 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     use crate::fluid3d::{Fluid3d, FluidZ4c, Tov};
     let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } = rf.initial_data else { unreachable!() };
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid", "horizon"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon)", o.kind));
+        if !["constraints", "adm", "fluid", "horizon", "fields"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields)", o.kind));
         }
     }
+    validate(rf)?;
     let g = &rf.grid;
     let tov = Tov::solve(k, gamma, rho_c);
     let half = (g.points - 1) as f64 / 2.0 * g.spacing;
@@ -1338,7 +1405,19 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         .enumerate()
         .map(|(i, o)| if rf.observe.iter().filter(|p| p.kind == o.kind).count() > 1 { format!("{}_{}", o.kind, i + 1) } else { o.kind.clone() })
         .collect();
+    let fobs: Vec<Option<crate::fields_output::FieldsObserver>> = rf
+        .observe
+        .iter()
+        .zip(&names)
+        .map(|(o, n)| (o.kind == "fields").then(|| crate::fields_output::FieldsObserver::new(o, n, name, out_dir, 1, true, [0.0; 3])).transpose())
+        .collect::<Result<_, _>>()?;
+    for f in fobs.iter().flatten() {
+        f.declare(&mut out);
+    }
     for (o, n) in rf.observe.iter().zip(&names) {
+        if o.kind == "fields" {
+            continue;
+        }
         let cols: &[&str] = match o.kind.as_str() {
             "constraints" => &["t", "H_rms", "M_rms"],
             "adm" => &["t", "M_ADM", "J_z"],
@@ -1443,6 +1522,17 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
                 "adm" => {
                     let (rad, nt) = (key_f64(o, "radius", 0.8 * hw), key_usize(o, "n_theta", 16));
                     vec![t, fz.grid.adm_mass(rad, nt), fz.grid.adm_angular_momentum_z(rad, nt)]
+                }
+                "fields" => {
+                    // the fluid's E = (τ + D)/√γ and S_i/√γ as the constraints' source, as for `constraints`
+                    let (n, u) = (fz.grid.n(), &fz.fluid.u);
+                    let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
+                        let w = u[(ix * n + iy) * n + iz];
+                        ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
+                    };
+                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid), source: Some(&src) };
+                    fobs[i].as_ref().unwrap().observe(&mut out, t, &[view])?;
+                    continue;
                 }
                 "horizon" => {
                     // an apparent horizon about the centre (a collapse): searched from the last one found, else
