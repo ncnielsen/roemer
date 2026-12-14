@@ -5,7 +5,9 @@
 //! stars are tracked by their centres of rest mass ([`FluidTree::centre_of_mass`]) and the boxes follow them after
 //! every coarse step, merging when they meet. Observers: `constraints`, `adm`, `fluid` (t, ρ at the grid centre,
 //! ρ_max, rest mass, α at the centre), `horizon` (about `centre`, default the grid centre; with the rest mass
-//! outside it), `track` (each star's centre) and `fields` (every box; the fluid averaged to the points).
+//! outside it), `track` (each star's centre), `fields` (every box; the fluid averaged to the points) and `tracers`
+//! ([`crate::tracers`]: integrated on the processor from the state at their steps; a GPU port copies the state
+//! back at those steps, see [`crate::tracers::TracerObserver::is_step`]).
 //! Checkpoints hold the layout, every box's spacetime and time history, every box's conserved and primitive
 //! variables, the stars' positions and the output, so that a resumed run equals an uninterrupted one bit for bit.
 
@@ -85,15 +87,17 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
     FluidTree::new(r, GammaLaw { gamma }, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
 }
 
-/// The run's own state besides the tree: the stars' positions, the observers' next times, the horizons' radii.
+/// The run's own state besides the tree: the stars' positions, the observers' next times, the horizons' radii,
+/// the tracers.
 struct RunVars<'a> {
     tracked: &'a [[f64; 3]],
     next: &'a [f64],
     horizon_r: &'a [f64],
+    tracers: &'a [Option<crate::tracers::TracerObserver>],
 }
 
 fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, out: &RunOutput) -> Result<(), String> {
-    let RunVars { tracked, next, horizon_r } = v;
+    let RunVars { tracked, next, horizon_r, tracers } = v;
     let mut c = Ck(CK_TREE_FLUID_MAGIC.to_vec());
     c.bytes(identity.as_bytes());
     c.u64(step as u64);
@@ -122,6 +126,9 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
     c.f64s(next);
     c.f64s(horizon_r);
     c.bytes(&out.to_bytes()?);
+    for tb in tracers.iter().flatten() {
+        c.f64s(&tb.to_f64s());
+    }
     let tmp = path.with_extension("ckpt.tmp");
     std::fs::write(&tmp, &c.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
     std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
@@ -129,7 +136,7 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
 
 type Restored = (usize, Vec<[f64; 3]>, Vec<f64>, Vec<f64>, RunOutput);
 
-fn load(path: &Path, identity: &str, ft: &mut FluidTree) -> Result<Option<Restored>, String> {
+fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<crate::tracers::TracerObserver>]) -> Result<Option<Restored>, String> {
     let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
     let mut c = CkRead(&bytes, 0);
     if c.take(8)? != CK_TREE_FLUID_MAGIC {
@@ -189,6 +196,9 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree) -> Result<Option<Restor
     let next = c.f64s()?;
     let horizon_r = c.f64s()?;
     let out = RunOutput::from_bytes(c.bytes()?)?;
+    for tb in tracers.iter_mut().flatten() {
+        tb.restore(&c.f64s()?)?;
+    }
     Ok(Some((step, tracked, next, horizon_r, out)))
 }
 
@@ -200,8 +210,8 @@ fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
 
 pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid", "horizon", "fields", "track"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track)", o.kind));
+        if !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers)", o.kind));
         }
     }
     validate(rf)?;
@@ -259,9 +269,11 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     for f in fobs.iter().flatten() {
         f.declare(&mut out);
     }
+    // tracers (roadmap 5l): their series are declared when they are placed, at the first step
+    let mut tobs = crate::tracers::observers(&rf.observe, &names, rf.evolution.courant * rf.grid.spacing)?;
     for (o, n) in rf.observe.iter().zip(&names) {
         let cols: Vec<String> = match o.kind.as_str() {
-            "fields" => continue,
+            "fields" | "tracers" => continue,
             "constraints" => vec!["t".into(), "H_rms".into(), "M_rms".into()],
             "adm" => vec!["t".into(), "M_ADM".into(), "J_z".into()],
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"].map(String::from).to_vec(),
@@ -278,7 +290,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let mut tracked: Vec<[f64; 3]> = stars.iter().map(|s| s.position).collect();
     let mut first = 0usize;
     ft.set_excision(excision_lapse, 0.0, centre);
-    if let Some((step, tr, nx, hr, saved)) = load(&ck_path, &identity, &mut ft)? {
+    if let Some((step, tr, nx, hr, saved)) = load(&ck_path, &identity, &mut ft, &mut tobs)? {
         first = step;
         tracked = tr;
         next = nx;
@@ -309,7 +321,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
         let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
         if ck_due {
-            save(&ck_path, &identity, s, &ft, RunVars { tracked: &tracked, next: &next, horizon_r: &horizon_r }, &out)?;
+            save(&ck_path, &identity, s, &ft, RunVars { tracked: &tracked, next: &next, horizon_r: &horizon_r, tracers: &tobs }, &out)?;
             out.write(&path)?;
             last_ck = std::time::Instant::now();
             if stop_now {
@@ -318,6 +330,10 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
         }
         for (i, o) in rf.observe.iter().enumerate() {
+            if let Some(tb) = tobs[i].as_mut() {
+                tb.at_step(&ft, s, t, &mut next[i], o.every, &mut out)?;
+                continue;
+            }
             if t + 1e-9 < next[i] {
                 continue;
             }
