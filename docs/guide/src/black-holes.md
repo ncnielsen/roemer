@@ -112,10 +112,11 @@ The gauge is the same moving-puncture gauge as above. Brügmann et al. imposed d
 every step; we don't, in BSSN as in Z4c.
 
 What should you expect? A single black hole (m = 1, five levels, finest spacing M/10) settles to the trumpet as
-with Z4c, with M_irr = 1.0017 at t = 60. The constraints in a shell just outside the horizon are about ten times
-Z4c's (H_rms 7.6·10⁻³ at t = 60, against 7.7·10⁻⁴), and they creep up slowly, about linearly, rather than staying
-flat: without Θ there is nothing to carry constraint violations away or damp them. The puncture also drifts a
-little, by 0.08 M over 75 M (less than a cell of the finest grid). `benchmarks/runs/black_holes/binary_r1_bssn.toml`
+with Z4c, with M_irr = 1.0017 at t = 60 (Z4c: 0.9954). The constraints in a shell just outside the horizon are
+about ten times Z4c's (H_rms 7.6·10⁻³ at t = 60, against 7.7·10⁻⁴), and they creep up slowly, about linearly,
+rather than staying flat: without Θ there is nothing to carry constraint violations away or damp them. The
+puncture, placed half a cell off the grid's centre, drifts along the diagonal in both formulations, by 0.08 M over 75 M with
+BSSN and 0.04 M with Z4c (less than a cell of the finest grid). `benchmarks/runs/black_holes/binary_r1_bssn.toml`
 runs the R1 binary of that paper this way.
 
 ## Mesh refinement
