@@ -21,7 +21,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import compare_catalogue as cc
 
-HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "results", "black_holes")
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "studies", "orbiting-binary", "results")
 RUNS = [("binary_r1", "M/32", 32), ("binary_r1m", "M/38", 38), ("binary_r1f", "M/48", 48)]
 BLUES = ["#84b9f3", "#2370cd", "#0e3d7e"]  # ordinal ramp, coarse to fine (validated)
 REF, INK, MUTED = "#4a4a4a", "#1f1f1f", "#6b6b6b"
