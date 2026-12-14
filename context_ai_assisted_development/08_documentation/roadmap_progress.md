@@ -566,8 +566,12 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       `poisson::PoissonMethod` {ConjugateGradient, Multigrid (default)}. Gaussian, tol 1e-12: CG 163/249/335/512 → MG-PCG 14/14/14/13
       iterations at n = 33/49/65/97, |φ_MG − φ_CG| ≤ 1.5e-13; a degree-5 polynomial is reproduced to 1.5e-13;
       n = 129 free space, tol 1e-13: CG 451 it 6.1 s, MG-PCG 15 it 1.3 s (laptop, 8 threads).
-- [ ] 3v-c. If 3v-a shows launch gaps: CUDA/HIP graphs or one launch per level for the refinement boxes (same
+- [x] 3v-c. If 3v-a shows launch gaps: CUDA/HIP graphs or one launch per level for the refinement boxes (same
       arithmetic, bit for bit).
+      *Closed 14 Dec without change (measured, user agreed little to gain): a short R1 run on the RTX 4090 (7 levels of 81³,
+      boxes of 45³ per puncture) keeps the GPU at a median 100% and a mean 90% busy during evolution, and the dips match the
+      phase timer's state downloads (7.7%) and wave observer (3.1%), which are processor work, not launch gaps. CUDA/HIP
+      graphs could gain at most a few per cent here.*
 - [x] 3v-e. *Done 13 Dec, merged into main (branch perf/gpu-follow-3v-e); GPU tests on the 4090 pass bit for bit (GR5: 35 moves on the
       device, no transfers; GR6 with 2 merges through the processor; GR1-GR4 unchanged); merged after 0.6.* Moving boxes on the GPU (from 3v-a: 28% of a binary run is spent moving boxes through the processor):
       shift a box's data on the device by whole parent cells and fill only the new layers from the parent, merge
@@ -716,6 +720,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 21:30: 3v-c closed without change: GPU busy 90% on average (median 100%) during an R1 evolution; the rest is downloads and observers, not launch gaps.
 - 14 Dec 2026, 20:45: user decision: implement BSSN as a fourth scheme (`scheme = "bssn"`, CPU and GPU bit for bit) to validate R1 against the paper's own formulation (2g-b); in 0.8. On a helper.
 - 14 Dec 2026, 20:30: gauge option GPU tests GP18 and GR9 pass bit for bit on the RTX 4090. R1 in the paper's gauge (B form, lapse with full K = K̂ + 2Θ) fails at t = 2 (non-finite state): in Z4c the full-K slicing is unstable from the start with puncture data (the single puncture showed slower growth). So within our formulation every candidate for R1's 7 M is tested: resolution, boxes, κ₁, initial data, shift form (identical by construction), slicing (unusable with Z4c). What remains is BSSN against Z4c itself; our waveform matches the SXS catalogue to 8.5e-4.
 - 14 Dec 2026, 18:45: user decision: 3y-6 (one run across devices) moves to 1.0 with 4a; 0.8 aimed at 17–18 Dec.
