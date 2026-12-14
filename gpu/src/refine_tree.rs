@@ -11,6 +11,10 @@
 //! `RefinedTree::shift_box` does), and the processor tree gets only the new layout (`RefinedTree::move_layout`).
 //! A follow in which boxes merge (rare: once per level when the black holes approach) still goes through
 //! the processor objects: download, `RefinedTree::follow`, upload (the changed layout rebuilds the boxes).
+//!
+//! Adaptive refinement (roadmap 3d) regrids through the processor as well (`RefinedStepper::regrid`'s default:
+//! download, `RefinedTree::regrid`, upload when the layout changed), so the GPU equals the processor bit for
+//! bit; stepping stays on the GPU.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::refine::REFINE_SRC;
@@ -105,7 +109,12 @@ impl GpuRefinedTree {
         // rebuild the levels ≥ 1 whose layout changed
         for l in 1..r.levels.len() {
             let same = self.levels.get(l).is_some_and(|lv| {
-                lv.len() == r.levels[l].len() && lv.iter().zip(&r.levels[l]).all(|(b, n)| b.z.n == n.grid.n() && b.parent == n.parent)
+                lv.len() == r.levels[l].len()
+                    && lv.iter().zip(&r.levels[l]).all(|(b, n)| {
+                        // the time-history buffer is sized as the parent, which a regrid may have resized
+                        let parent_len = r.levels[l - 1][n.parent].grid.raw().len();
+                        b.z.n == n.grid.n() && b.parent == n.parent && b.older.as_ref().is_some_and(|o| o.len() == parent_len)
+                    })
             });
             if !same {
                 let mut boxes = Vec::new();
@@ -593,6 +602,60 @@ mod tests {
         assert!(moves >= 10, "only {moves} follows");
         assert_eq!(transfers, 0, "moving boxes on the GPU needs no whole-state transfer");
         println!("GR5: {moves} follows on the GPU without transfers: 0 values differ over 40 steps");
+    }
+
+    /// GR7: adaptive refinement (3d) on the GPU: a pulse whose tags (a user tagger, 7f) move across the grid
+    /// and the χ/lapse criterion; every few steps the GPU state is regridded through the processor
+    /// (`RefinedStepper::regrid`: download, `RefinedTree::regrid`, upload), boxes appear, move, split and merge,
+    /// and every box and time history equals the processor tree's bit for bit after every step.
+    #[test]
+    fn gpu_adaptive_regrid_matches_cpu() {
+        use numerical_relativity::refinement_tree::{Criterion, RegridSettings};
+        if !gpu_available() {
+            println!("GR7 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams::default();
+        let make = || {
+            let layout = vec![
+                vec![(Z4cGrid::new(33, 0.8, Z4cBoundary::Sommerfeld), [0.0; 3])],
+                vec![(Z4cGrid::new(17, 0.4, Z4cBoundary::Sommerfeld), [0.0; 3])],
+                vec![(Z4cGrid::new(17, 0.2, Z4cBoundary::Sommerfeld), [0.0; 3])],
+            ];
+            let mut t = RefinedTree::new(layout).unwrap();
+            t.levels[0][0].grid.set_radpower(Some(1.0));
+            t.fill_from_adm(pulse);
+            t
+        };
+        let s = RegridSettings { from: 1, criterion: Criterion::LapseGradient, threshold: 0.004, buffer: 1, ..Default::default() };
+        // two tagged points that approach each other along x
+        let pts = |step: usize| {
+            let x = 4.0 - 0.15 * step as f64;
+            [[-x, 0.3, 0.1], [x, -0.2, 0.0]]
+        };
+        let tag = |p: [[f64; 3]; 2]| move |_l: usize, x: [f64; 3], _h: f64| p.iter().any(|q| (0..3).all(|a| (x[a] - q[a]).abs() < 0.7));
+        let mut cpu = make();
+        let mut mirror = make();
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        let (mut regrids, mut changed, mut layouts) = (0, 0, std::collections::BTreeSet::new());
+        for step in 0..32 {
+            cpu.step(0.2, &params, 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            if step % 2 == 1 {
+                let tagger = tag(pts(step));
+                let a = cpu.regrid(&s, Some(&tagger)).unwrap();
+                let b = RefinedStepper::regrid(&mut gpu, &mut mirror, &mut |r: &mut RefinedTree| r.regrid(&s, Some(&tagger))).unwrap();
+                assert_eq!(a, b, "step {step}: the regrids differ");
+                regrids += 1;
+                changed += a.changed as usize;
+                layouts.insert(a.boxes.clone());
+            }
+            gpu.download_into(&mut mirror).unwrap();
+            let (diff, total) = differing(&cpu, &mirror);
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        assert!(changed >= 5, "only {changed} of {regrids} regrids changed the boxes");
+        println!("GR7: {regrids} regrids ({changed} changed the boxes; layouts {layouts:?}): 0 values differ over 32 steps");
     }
 
     /// GR6: GR4 through `GpuRefinedTree::follow`: the boxes shift on the GPU and the two follows that merge

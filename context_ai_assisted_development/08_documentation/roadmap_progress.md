@@ -271,7 +271,23 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [x] 3b. *Done 12 Dec for 0.5 (GpuRefined, bit for bit, 40–50×; out-of-core for refined levels not done: levels in GPU memory).* GPU and out-of-core for refined grids: prolongation/restriction kernels, levels resident on
       the card; bit-for-bit equal to the CPU refinement (as for the uniform grid).
 - [x] 3c. *Done (format 2 since 0.2; boxes that follow punctures added 12 Dec for 0.5).* Refinement in nr-run run files; Ψ₄ extraction on a coarse level.
-- [ ] 3d. Adaptive refinement: regrid by a truncation-error or curvature criterion, box clustering.
+- [x] 3d. Adaptive refinement: regrid by a truncation-error or curvature criterion, box clustering.
+      *Done 14 Dec on branch (worktree agent-a93eb48e4833bad6c) for 0.8, with 7f: `RefinedTree::regrid`
+      (`refinement_tree::adaptive`). Indicator: undivided centred first or second differences of χ or α on level
+      l − 1 (h|∂u|, h²|∂²u|; one threshold nests the levels; a Richardson estimate would cost an extra step per level).
+      Clustering: Berger–Rigoutsos (holes, inflections, bisection), buffer, cubes centred on parent points (boxes stay
+      cubes), min/max size, max boxes per level, overlaps merged; levels built finest first and widened for nesting
+      (4 parent cells), clipped into the fixed levels; new boxes copy old values where covered, else 4th-order
+      Lagrange from the parent; a regrid that changes nothing touches nothing. Run files: `[grid] adaptive = true`,
+      `regrid_every`, `criterion`, `threshold`, `regrid_from`, `buffer`, `min_box`, `max_box`, `max_boxes`,
+      `efficiency`, `puncture_points` (with `chains_from` the chains are the initial layout). GPU: regrid through the
+      processor (download, regrid, upload if changed; stepping on the GPU), GR7 (tree, 32 steps, regrids every 2) and
+      GR8 (run file) written, to run on the 4090; `upload_from` now also rebuilds a box whose parent changed size.
+      Tests: clustering; user tags → nested, aligned boxes, old values kept bit for bit; a moving exact solution (flat
+      metric in distorted coordinates carried by a constant shift): adaptive error 2.86e-3 → 2.55e-4 (order 3.49) with
+      9261 fine points, fixed box over the whole path 2.82e-3 → 2.42e-4 (order 3.54) with 24389; Brill–Lindquist
+      binary: one finest box per hole at d = 3, 2, merged at d = 0.4; adaptive binary run file, stop/resume bit for
+      bit across two layout-changing regrids. Open: regrid on the device; non-cubic boxes; per-level regrid cadence.*
 
 ## 3x. AMD GPUs (HIP) — in progress (user decision 11 Dec: added next to CUDA, not replacing it)
 - [x] 3x-a. Device layer in the GPU crate (allocate, copy, compile, launch, synchronise); CUDA behind it,
@@ -423,7 +439,11 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 7d. A general elliptic solver for initial data (extended conformal thin sandwich): spinning black holes,
       boson stars, superposed objects, beyond the special cases.
 - [ ] 7e. Task-based parallelism for many nodes (asynchronous, with load balancing), building on 4a/4b.
-- [ ] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
+- [x] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
+      *Done 14 Dec with 3d: trait `RefinementTagger` (any closure `|level, x, h| -> bool`), `PunctureTags` (a cube of
+      `puncture_points` around each puncture: the chains' boxes again, regridded), `Tov::surface_tags` (a star's
+      surface, test: 2552 tags at R = 8.125, all covered), `RunOptions::tagger` for a study's own tags in run-file
+      runs. Fluids on refined grids in run files are not part of this item (fluid runs have one level).*
 - [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
 - [ ] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
 - [ ] 7i. A Python interface: set up, run and analyse from Python and notebooks.
@@ -662,6 +682,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
 ## Log
+- 14 Dec 2026, 01:25: 3d + 7f done on a branch: adaptive refinement (χ/α difference criterion, Berger–Rigoutsos, nesting, user and matter tags, `[grid] adaptive`), moving exact solution order 3.49 at 38% of the fixed box's points; GPU tests GR7, GR8 to run on the 4090.
 - 13 Dec 2026, 23:30: PyPI: numerical-relativity 0.8.0a1 published (pre-approved by the user): Linux x86_64 wheel (abi3, Python ≥ 3.9) and source package, built from main (core 0.6.0 + 0.7 work), 7 Python tests on the final wheel. The user swaps the account-wide token for a project-scoped one.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
 - 13 Dec 2026, 22:54: 7i layer 1 done on a branch: Python module numerical_relativity (PyO3 + maturin; check, run, load, waves, version, plugins), tests and guide chapter; not published.
