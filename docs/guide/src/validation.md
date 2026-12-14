@@ -27,7 +27,7 @@ show in a whole run. One case per study, at coarse resolution, about 3 hours on 
 
 | case | run file | quantities |
 |---|---|---|
-| `r1` | `benchmarks/runs/black_holes/binary_r1.toml` (orbiting binary, ~2 h) | final χ, M_H and J_akv of the common horizon (mean over t ≥ 220), time of the peak of \|Ψ₄ (2,2)\| at r = 40, E_rad and J_z,rad extrapolated to infinity (as `nr-run waves --mass 1.01 --order 1`), time the common horizon is first found |
+| `r1` | `studies/orbiting-binary/runs/binary_r1.toml` (orbiting binary, ~2 h) | final χ, M_H and J_akv of the common horizon (mean over t ≥ 220), time of the peak of \|Ψ₄ (2,2)\| at r = 40, E_rad and J_z,rad extrapolated to infinity (as `nr-run waves --mass 1.01 --order 1`), time the common horizon is first found |
 | `star` | `studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml` (collapsing neutron star, ~15 min) | horizon formation time, horizon mass and rest mass outside at t = 61, central density at t = 20, 40, 50, the time the run stops (inside the black hole, expected) |
 | `headon` | `benchmarks/runs/black_holes/head_on_gpu.toml` (head-on collision, ~30–40 min) | time the common horizon is first found, final irreducible mass, radiated energy at r = 10 |
 

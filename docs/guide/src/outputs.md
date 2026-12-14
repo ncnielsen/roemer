@@ -140,7 +140,7 @@ python3 benchmarks/tools/render_fields.py results/binary_r1_movie_fields.xmf --m
 By default it shows two panels: χ near the black holes, and r Re Ψ₄ over the whole plane (multiplied by the
 radius so the waves keep their brightness as they spread out), with the time in M. It writes MP4 when ffmpeg is
 installed, and otherwise an animated GIF or WebP. `--help` lists the choices (other fields, sizes, colour scale).
-It needs numpy, h5py and matplotlib. The run file `benchmarks/runs/black_holes/binary_r1_movie.toml` is the R1
+It needs numpy, h5py and matplotlib. The run file `studies/orbiting-binary/runs/binary_r1_movie.toml` is the R1
 binary with such an observer.
 
 **Disk space.** `nr-run check` tells you the size of one output and of all of them (for the boxes as laid out

@@ -130,7 +130,7 @@ difference that resolution, box size, constraint damping and the initial data do
   `plane_at`: one layer of points from every box the plane cuts, small enough to write often), the script
   `benchmarks/tools/render_fields.py` (a film and a still of a plane: χ near the black holes and r Re Ψ₄ farther
   out, levels painted coarsest to finest; MP4 through ffmpeg, else GIF or WebP) and the run file
-  `benchmarks/runs/black_holes/binary_r1_movie.toml` (the R1 binary's orbital plane every 1 M, about 0.15 GB).
+  `studies/orbiting-binary/runs/binary_r1_movie.toml` (the R1 binary's orbital plane every 1 M, about 0.15 GB).
   `Z4cGrid::weyl_at`: the Weyl parts at one point, equal to `weyl_fields` there bit for bit.
 
 ### Changed

@@ -1,5 +1,5 @@
 """Tests of the Python interface (roadmap 7i). Run with pytest after `maturin develop` or installing the wheel;
-the waves test needs the repository (benchmarks/results/black_holes/binary_r1m.h5) and the `nr-run` binary
+the waves test needs the repository (studies/orbiting-binary/results/binary_r1m.h5) and the `nr-run` binary
 (target/release/nr-run, or NR_RUN=path) for the comparison."""
 
 import logging

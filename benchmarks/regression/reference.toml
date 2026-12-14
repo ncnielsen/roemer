@@ -39,14 +39,14 @@
 # GPU: Bowen-York data, chains of boxes moving and merging, individual and common horizons with AKV spin, Psi4
 # modes at r = 30, 40, 50. About 2 h on an RTX 4090. Series: horizon_2 = the horizon around puncture 1 (observer 2),
 # horizon_3 = the common horizon (observer 3), waves (observer 4). M = M1 + M2 = 1.01.
-# References from benchmarks/results/black_holes/binary_r1.h5 (13 Dec 2026, after the Bowen-York fix; the values
-# of benchmarks/results/black_holes/binary_r1.md).
+# References from studies/orbiting-binary/results/binary_r1.h5 (13 Dec 2026, after the Bowen-York fix; the values
+# of studies/orbiting-binary/results/README.md).
 [[case]]
 name = "r1"
 # References re-recorded 14 Dec 2026 on the RTX 4090 after the merge-sizing fix (merged boxes now cover their boxes
 # at any orientation, so R1's merged boxes are larger): the six values moved by 1e-5 to 8e-5 relative, about a hundred
 # times less than R1's resolution error; common_horizon_from unchanged. Star and head-on were unchanged bit for bit.
-run_file = "benchmarks/runs/black_holes/binary_r1.toml"
+run_file = "studies/orbiting-binary/runs/binary_r1.toml"
 gpu = true
 end = "completed"
 
