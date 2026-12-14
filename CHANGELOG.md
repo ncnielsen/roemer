@@ -47,6 +47,16 @@ All notable changes are recorded here. The format follows
   `lapse_at_puncture`, `tolerance`, `initial_gauge`; `nr-run check` describes it. Existing kinds are unchanged.
   Guide chapter "Initial data". `InitialDataSpec` gains the variant `Xcts` (breaking for exhaustive matches) and
   the methods `puncture_positions`, `puncture_mass`, `is_star`.
+- `nr-farm`: verification by duplicates on different machines (roadmap 3y-5). `verify = true` in a job, or
+  `nr-farm verify NAME [MINUTES] [--from-checkpoint]`, runs the job a second time on another worker
+  (`NAME.verify`) and compares the HDF5 series and CSV files value by value; `status`, `jobs/NAME/verify.txt`
+  and `verify-summary.txt` give the verdict (identical, round-off, differs, inconclusive) with the first
+  differing row and the largest difference per series. Same platform: bit for bit or "differs"; different
+  platforms (`platform` per worker, default linux/windows): differences up to `verify_tolerance` (default 1e-9
+  of a column's largest magnitude) are round-off, not an error. A duplicate can be a segment: its first
+  `verify_minutes`, or continuing from a copy of the running job's checkpoint (the copied rows are skipped).
+  `nr-farm compare NAME | DIR DIR` compares again or by hand. New dependency: `hdf5-pure` (pure Rust, as in the
+  solver).
 
 ### Changed
 - Dot products of the Poisson solver are summed in a fixed order (`poisson::dot`: 65 536 partial sums over
