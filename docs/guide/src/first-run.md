@@ -1,11 +1,14 @@
 # Your first run
 
-This evolves a neutron star, a relativistic fluid coupled to Einstein's equations, at a coarse
-resolution on the CPU: about two and a half minutes on a laptop with 8 threads.
+The quickest way to get a feel for the software is to run something real. Here you'll evolve a neutron
+star, a relativistic fluid coupled to Einstein's equations, at a coarse resolution on the CPU. It takes
+about two and a half minutes on a laptop with 8 threads, and by the end you'll have written a run file,
+run it, and read the results.
 
 ## 1. Write a run file
 
-Save as `first.toml`:
+A run file says what to set up, how long to evolve it and what to measure along the way. Save this as
+`first.toml`:
 
 ```toml
 format = 2
@@ -31,9 +34,11 @@ every = 5.0
 r_out = 8.0
 ```
 
-Every key you leave out keeps its default (see the [run-file reference](run-files.md#format-2)).
+Any key you leave out keeps its default (see the [run-file reference](run-files.md#format-2)).
 
 ## 2. Check it
+
+Before you spend time on a run, it's worth letting `nr-run` look over the file:
 
 ```sh
 nr-run check first.toml
@@ -48,18 +53,18 @@ is wrong, such as a box too small for the star.
 nr-run run --out results first.toml
 ```
 
-`nr-run` builds the star's initial data, then evolves the fluid and the Z4c equations together.
-Progress lines report the time and the wall-clock time.
+`nr-run` builds the star's initial data, then evolves the fluid and the Z4c equations together. As it
+goes, progress lines report the time and the wall-clock time.
 
-**Stopping and resuming:** stop with Ctrl-C at any time. Running the same command again continues
-from the last checkpoint (written every 15 minutes by default), and finished runs are skipped. A
-resumed run gives the same result as an uninterrupted one, to the last bit.
+**Stopping and resuming:** you can stop with Ctrl-C at any time. Running the same command again
+continues from the last checkpoint (written every 15 minutes by default), and finished runs are skipped.
+A resumed run gives the same result as an uninterrupted one, to the last bit.
 
 ## 4. The results
 
-`results/first.h5` is one HDF5 file: a group per observer with one dataset per column, and the run
-file, the program version and the git commit as attributes. Read it with any HDF5 tool, or print it
-as CSV with the software's example:
+Everything ends up in `results/first.h5`, a single HDF5 file: a group per observer with one dataset per
+column, and the run file, the program version and the git commit as attributes. You can read it with any
+HDF5 tool, or print it as CSV with the software's example:
 
 ```sh
 cargo run --release -p numerical-relativity --example h5dump -- results/first.h5 fluid
@@ -72,20 +77,21 @@ cargo run --release -p numerical-relativity --example h5dump -- results/first.h5
 5.000000e1, 1.106951e-3, 1.106951e-3, 1.506017e0, 6.632788e-1
 ```
 
-The rest mass is conserved to 10⁻⁴. The central density drifts down by 13% over this run: at a
-spacing of 0.5 the star's radius spans only 16 grid points, and the truncation error is large. Halve the
-spacing (`spacing = 0.25`, `points = 81`, eight times the points and twice the steps) to see how much of
-the drift is numerical; [Fluids](fluids.md) shows the converged oscillation frequencies against the
-published ones. The columns are explained in the [output reference](outputs.md).
+The rest mass is conserved to 10⁻⁴. The central density, on the other hand, drifts down by 13% over
+this run, and it's worth knowing why: at a spacing of 0.5 the star's radius spans only 16 grid points, and
+the truncation error is large. Halve the spacing (`spacing = 0.25`, `points = 81`, eight times the points
+and twice the steps) to see how much of the drift is numerical. [Fluids](fluids.md) shows the converged
+oscillation frequencies against the published ones, and the columns are explained in the
+[output reference](outputs.md).
 
 ## 5. On a GPU
 
-Add to `[evolution]`:
+If you have a suitable graphics card, add one line to `[evolution]`:
 
 ```toml
 device = "gpu"
 ```
 
-The results are the same to the last bit, about 40 times faster than eight processor threads on an
-RTX 4090. The same key runs black holes with mesh refinement on the GPU (see
+The results are the same to the last bit, and the run is about 40 times faster than eight processor
+threads on an RTX 4090. The same key runs black holes with mesh refinement on the GPU (see
 [Black holes and mesh refinement](black-holes.md)).
