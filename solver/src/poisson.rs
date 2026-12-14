@@ -20,6 +20,10 @@
 //! preconditioned with one multigrid V-cycle ([`PoissonMethod`]). Both stop at the
 //! same relative residual of the 4th-order system, so they agree to the tolerance;
 //! the preconditioned one needs a few iterations where plain CG needs hundreds.
+//!
+//! Dot products are summed in a fixed order ([`dot`]), so a solve gives the same bits on any
+//! number of threads, and the GPU's plain CG (crate `numerical-relativity-gpu`, roadmap 3w-b)
+//! gives the same bits as this one.
 
 use crate::boundary::coord;
 use crate::multigrid::VCycle;
@@ -58,7 +62,7 @@ fn idx(n: usize, ix: usize, iy: usize, iz: usize) -> usize {
 
 /// 4th-order Laplacian of `u` at every unknown point (zero elsewhere).
 fn laplacian(u: &[f64], n: usize, h: f64) -> Vec<f64> {
-    let c = 1.0 / (12.0 * h * h);
+    let c = laplacian_scale(h);
     let r = DIRICHLET..n - DIRICHLET;
     let mut out = vec![0.0; u.len()];
     out.par_chunks_mut(n * n).enumerate().for_each(|(ix, slab)| {
@@ -84,19 +88,48 @@ fn is_unknown(n: usize, ix: usize, iy: usize, iz: usize) -> bool {
     r.contains(&ix) && r.contains(&iy) && r.contains(&iz)
 }
 
-fn dot(a: &[f64], b: &[f64]) -> f64 {
-    a.par_iter().zip(b).map(|(x, y)| x * y).sum()
+/// Number of partial sums of [`dot`]: the fixed reduction order shared with the GPU solve.
+pub const DOT_PARTIALS: usize = 1 << 16;
+
+/// Dot product a·b in a fixed order, the same on every machine and thread count (rayon's own
+/// `sum` splits the work where threads happen to steal it, so its rounding varies from run to
+/// run). Partial sum k adds the products of the points k, k + K, k + 2K, … in that order, from
+/// +0.0, with K = [`DOT_PARTIALS`]; [`sum_partials`] adds the K partial sums in order. The GPU
+/// solve (crate `numerical-relativity-gpu`) computes the same partial sums, one thread each, and
+/// adds them on the host with [`sum_partials`], so both agree bit for bit.
+pub fn dot(a: &[f64], b: &[f64]) -> f64 {
+    assert_eq!(a.len(), b.len());
+    const BLOCK: usize = 1024;
+    let len = a.len();
+    let mut partial = vec![0.0; DOT_PARTIALS];
+    partial.par_chunks_mut(BLOCK).enumerate().for_each(|(c, out)| {
+        // Points c·BLOCK + j·K + t for t in 0..BLOCK: row j of this block's partial sums.
+        let mut start = c * BLOCK;
+        while start < len {
+            let end = (start + BLOCK).min(len);
+            for ((s, x), y) in out.iter_mut().zip(&a[start..end]).zip(&b[start..end]) {
+                *s += x * y;
+            }
+            start += DOT_PARTIALS;
+        }
+    });
+    sum_partials(&partial)
+}
+
+/// The sum of the partial sums of [`dot`], in order from +0.0.
+pub fn sum_partials(partial: &[f64]) -> f64 {
+    partial.iter().fold(0.0, |s, v| s + v)
 }
 
 /// The multigrid cube of the unknowns and the inner Dirichlet layer: grid indices
 /// `[1, n−1)` per axis, i.e. n − 3 intervals, the outer nodes being boundary.
-fn to_multigrid(r: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn to_multigrid(r: &[f64], n: usize) -> Vec<f64> {
     let m = n - 2;
     (0..m * m * m).into_par_iter().map(|q| r[idx(n, q / (m * m) + 1, (q / m) % m + 1, q % m + 1)]).collect()
 }
 
 /// Inverse of [`to_multigrid`]: zero outside the cube.
-fn from_multigrid(e: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn from_multigrid(e: &[f64], n: usize) -> Vec<f64> {
     let m = n - 2;
     let mut out = vec![0.0; n * n * n];
     out.par_chunks_mut(n * n).enumerate().skip(1).take(m).for_each(|(ix, slab)| {
@@ -107,6 +140,64 @@ fn from_multigrid(e: &[f64], n: usize) -> Vec<f64> {
         }
     });
     out
+}
+
+/// The linear system of a Dirichlet problem ∇²φ = f: φ = φ_b + u, where φ_b carries the
+/// boundary values (zero inside) and u vanishes on the boundary, so that A u = b with
+/// A = −∇² (symmetric positive definite on the unknowns) and b = −(f − ∇²φ_b) on the unknowns.
+///
+/// The processor's [`solve_dirichlet`] and the GPU solve share this set-up and [`Self::solution`],
+/// so that only the conjugate-gradient iteration differs in where it runs.
+#[derive(Debug, Clone)]
+pub struct DirichletSystem {
+    pub n: usize,
+    pub h: f64,
+    /// The boundary values on the two outermost layers, zero on the unknowns.
+    pub phi_b: Vec<f64>,
+    /// The right-hand side b, zero outside the unknowns.
+    pub b: Vec<f64>,
+    /// ‖b‖₂ (at least 1e-300): the scale of the relative residual.
+    pub bnorm: f64,
+}
+
+impl DirichletSystem {
+    /// The system for source `f` (on all n³ points; values outside the unknowns are ignored) and
+    /// Dirichlet values `boundary(x)` on the two outermost layers.
+    pub fn new(f: &[f64], n: usize, h: f64, boundary: impl Fn([f64; 3]) -> f64) -> Self {
+        assert_eq!(f.len(), n * n * n);
+        assert!(n > 2 * DIRICHLET, "grid too small");
+        let mut phi_b = vec![0.0; f.len()];
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    if !is_unknown(n, ix, iy, iz) {
+                        phi_b[idx(n, ix, iy, iz)] = boundary([coord(ix, n, h), coord(iy, n, h), coord(iz, n, h)]);
+                    }
+                }
+            }
+        }
+        let lap_b = laplacian(&phi_b, n, h);
+        let mask: Vec<f64> = (0..f.len())
+            .map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                if is_unknown(n, ix, iy, iz) { 1.0 } else { 0.0 }
+            })
+            .collect();
+        let b: Vec<f64> = (0..f.len()).map(|p| -(f[p] - lap_b[p]) * mask[p]).collect();
+        let bnorm = dot(&b, &b).sqrt().max(1e-300);
+        Self { n, h, phi_b, b, bnorm }
+    }
+
+    /// The solution φ = φ_b + u from the solved u, with the iteration count and the final r·r.
+    pub fn solution(&self, u: &[f64], iterations: usize, rr: f64) -> PoissonSolution {
+        let phi: Vec<f64> = self.phi_b.iter().zip(u).map(|(a, b)| a + b).collect();
+        PoissonSolution { phi, iterations, relative_residual: rr.sqrt() / self.bnorm }
+    }
+}
+
+/// The coefficient 1/(12h²) of the 4th-order Laplacian ([`laplacian`]).
+pub fn laplacian_scale(h: f64) -> f64 {
+    1.0 / (12.0 * h * h)
 }
 
 /// Solve ∇²φ = f with Dirichlet values `boundary(x)` on the two outermost
@@ -122,31 +213,9 @@ pub fn solve_dirichlet(
     max_iter: usize,
     method: PoissonMethod,
 ) -> PoissonSolution {
-    assert_eq!(f.len(), n * n * n);
-    assert!(n > 2 * DIRICHLET, "grid too small");
-
-    // φ = φ_b + u, where φ_b carries the boundary values (zero inside) and u
-    // vanishes on the boundary. Then ∇²u = f − ∇²φ_b on the unknowns.
-    let mut phi_b = vec![0.0; f.len()];
-    for ix in 0..n {
-        for iy in 0..n {
-            for iz in 0..n {
-                if !is_unknown(n, ix, iy, iz) {
-                    phi_b[idx(n, ix, iy, iz)] = boundary([coord(ix, n, h), coord(iy, n, h), coord(iz, n, h)]);
-                }
-            }
-        }
-    }
-    let lap_b = laplacian(&phi_b, n, h);
-    let mask: Vec<f64> = (0..f.len())
-        .map(|p| {
-            let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
-            if is_unknown(n, ix, iy, iz) { 1.0 } else { 0.0 }
-        })
-        .collect();
-    // Solve A u = b with A = −∇² (SPD on the unknowns), b = −(f − ∇²φ_b).
-    let b: Vec<f64> = (0..f.len()).map(|p| -(f[p] - lap_b[p]) * mask[p]).collect();
-    let fnorm = dot(&b, &b).sqrt().max(1e-300);
+    let system = DirichletSystem::new(f, n, h, boundary);
+    let b = &system.b;
+    let fnorm = system.bnorm;
 
     let apply = |u: &[f64]| -> Vec<f64> { laplacian(u, n, h).into_iter().map(|v| -v).collect() };
 
@@ -158,6 +227,8 @@ pub fn solve_dirichlet(
     };
     let precondition = |r: &[f64]| vcycle.as_ref().map(|v| from_multigrid(&v.apply(&to_multigrid(r, n)), n));
 
+    // Plain CG here is mirrored step by step by the GPU solve (crate `numerical-relativity-gpu`,
+    // `poisson.cu`): change both together.
     let mut u = vec![0.0; f.len()];
     let mut r = b.clone();
     let z = precondition(&r);
@@ -180,14 +251,12 @@ pub fn solve_dirichlet(
         rz = rz_new;
         iterations += 1;
     }
-
-    let phi: Vec<f64> = phi_b.iter().zip(&u).map(|(a, b)| a + b).collect();
-    PoissonSolution { phi, iterations, relative_residual: rr.sqrt() / fnorm }
+    system.solution(&u, iterations, rr)
 }
 
-/// Solve ∇²φ = f for a source of (effectively) compact support, with
-/// boundary values from the monopole + dipole free-space expansion.
-pub fn solve_free_space(f: &[f64], n: usize, h: f64, tol: f64, max_iter: usize, method: PoissonMethod) -> PoissonSolution {
+/// Dirichlet values for a source of (effectively) compact support: the monopole + dipole
+/// free-space expansion −(1/4π)[M/r + D·x/r³], M = ∫f, D = ∫f x.
+pub fn free_space_boundary(f: &[f64], n: usize, h: f64) -> impl Fn([f64; 3]) -> f64 {
     let h3 = h * h * h;
     let mut m = 0.0;
     let mut d = [0.0; 3];
@@ -204,24 +273,36 @@ pub fn solve_free_space(f: &[f64], n: usize, h: f64, tol: f64, max_iter: usize, 
         }
     }
     let four_pi = 4.0 * std::f64::consts::PI;
-    solve_dirichlet(
-        f,
-        n,
-        h,
-        |x| {
-            let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
-            -(m / r + (d[0] * x[0] + d[1] * x[1] + d[2] * x[2]) / (r * r * r)) / four_pi
-        },
-        tol,
-        max_iter,
-        method,
-    )
+    move |x: [f64; 3]| {
+        let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+        -(m / r + (d[0] * x[0] + d[1] * x[1] + d[2] * x[2]) / (r * r * r)) / four_pi
+    }
+}
+
+/// Solve ∇²φ = f for a source of (effectively) compact support, with
+/// boundary values from the monopole + dipole free-space expansion ([`free_space_boundary`]).
+pub fn solve_free_space(f: &[f64], n: usize, h: f64, tol: f64, max_iter: usize, method: PoissonMethod) -> PoissonSolution {
+    solve_dirichlet(f, n, h, free_space_boundary(f, n, h), tol, max_iter, method)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::f64::consts::PI;
+
+    /// [`dot`] follows its documented order exactly (partial sums over the points k, k + K, …,
+    /// then the partial sums in order), whatever the thread count; the GPU solve relies on it.
+    #[test]
+    fn dot_has_the_documented_order() {
+        let len = 3 * DOT_PARTIALS + 12_345;
+        let a: Vec<f64> = (0..len).map(|i| ((i as f64) * 0.37).sin() * 1e3).collect();
+        let b: Vec<f64> = (0..len).map(|i| ((i as f64) * 0.11).cos() + 1e-9 * i as f64).collect();
+        let partial: Vec<f64> = (0..DOT_PARTIALS).map(|k| (k..len).step_by(DOT_PARTIALS).fold(0.0, |s, i| s + a[i] * b[i])).collect();
+        let expected = sum_partials(&partial);
+        assert_eq!(dot(&a, &b).to_bits(), expected.to_bits());
+        let one_thread = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(|| dot(&a, &b));
+        assert_eq!(one_thread.to_bits(), expected.to_bits());
+    }
 
     /// Manufactured solution: φ_exact = e^{−|x−c|²/s²}, f = ∇²φ_exact, with
     /// exact Dirichlet values. Returns the max error of the solve.

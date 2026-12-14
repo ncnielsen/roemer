@@ -85,6 +85,12 @@ In run files, `solver = "spectral"` under `[initial_data]` (with `kind = "punctu
 the optional keys `n_a`, `n_b`, `n_phi` set the resolution (4–64 each; the preconditioner needs
 8 (n_a n_b)² (n_phi/2 + 1) bytes, 180 MB at the default). The default stays `"finite-difference"`.
 
+### Thin-sandwich data (`xcts`)
+
+`numerical_relativity::xcts` (since release 0.8) solves the extended conformal thin-sandwich equations for the
+same punctures, or for general free data and matter. It returns the lapse and shift of a quasi-equilibrium
+slice together with the constraint-satisfying data. See [Initial data](initial-data.md).
+
 ## Evolution: the moving-puncture gauge
 
 You don't need to configure anything special to evolve black holes: the default `Z4cParams` are the
@@ -132,6 +138,37 @@ GPU version `numerical_relativity_gpu::GpuRefinedTree` equals it bit for bit, me
 that shifts is moved in GPU memory, with only the new layer filled from its parent; only the rare moves in which
 boxes merge copy the state to the processor and back. A pulse through
 two fine boxes converges to a uniform fine grid at third order.
+
+**Adaptive refinement.** `RefinedTree::regrid` rebuilds the boxes of the finer levels from an error indicator and
+from tags (`[grid] adaptive = true` in run files, see "Run files"):
+- **Indicator:** the undivided centred difference of χ or the lapse (first, h|∂u|, or second, h²|∂²u|, the
+  largest over the axes) on every box of level l − 1; a point above `threshold` needs level l. χ marks black holes
+  whatever the slicing; undivided differences scale with the spacing, so one threshold nests the levels. A
+  Richardson estimate would cost an extra step per level; the differences need only the current fields.
+- **Tags from users and matter models:** anything implementing `refinement_tree::RefinementTagger` (a closure
+  `|level, x, h| -> bool` does) adds tags: `PunctureTags` a cube around each puncture, `Tov::surface_tags` a star's
+  surface; run files take a program's tagger through `RunOptions::tagger`.
+- **Clustering:** Berger–Rigoutsos (cut at holes in the tag signatures, then at inflections, then in the middle)
+  into rectangles with at least `efficiency` of their points tagged, grown by `buffer` cells and made into cubes
+  (the boxes are cubes) centred on parent points, at least `min_box` points per side; overlapping cubes merge, and
+  at most `max_boxes` per level.
+- **Nesting and filling:** levels are built finest first and widened until every finer box, with the four parent
+  cells of the interpolation stencils, lies in one box; new boxes copy the old boxes' values where they overlap and
+  are interpolated from their parent elsewhere (as when boxes move or merge).
+
+```rust,ignore
+use numerical_relativity::refinement_tree::{Criterion, RegridSettings};
+
+let s = RegridSettings { criterion: Criterion::ChiGradient, threshold: 0.05, ..Default::default() };
+let star = |_level: usize, x: [f64; 3], _h: f64| x[0].hypot(x[1]).hypot(x[2]) < 2.0; // a user's tags
+tree.regrid(&s, Some(&star))?; // every few coarse steps
+```
+
+A flat metric in distorted coordinates carried across the grid by a constant shift (an exact solution that moves)
+is followed by the regridded boxes with the error of a fixed box covering its whole path (converging at order 3.5
+like it, with 38% of its fine points); two Brill–Lindquist
+black holes get one box each on the finest level, merged into one as they approach. On the GPU the regrid goes
+through the processor (the state is copied there and back), so the results equal the processor's bit for bit.
 
 ## Apparent horizons
 

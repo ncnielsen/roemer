@@ -6,6 +6,61 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Adaptive mesh refinement (roadmap 3d) with tags set by users and matter models (7f):
+  `RefinedTree::regrid` (module `refinement_tree::adaptive`) rebuilds the boxes of the finer levels from an error
+  indicator, the undivided centred first or second difference of χ or the lapse (`Criterion`), and from tags of
+  any `RefinementTagger` (a closure `|level, x, h| -> bool`; `PunctureTags` around each puncture,
+  `fluid3d::Tov::surface_tags` around a star's surface). Tags are clustered by Berger–Rigoutsos, grown by a buffer,
+  made into cubes centred on parent points, merged where they overlap, limited in number and size, and nested
+  with the interpolation's margin; new boxes copy the old boxes' values where they overlap and are interpolated
+  from their parents elsewhere. Run files: `[grid] adaptive = true` with `regrid_every`, `criterion`,
+  `threshold`, `regrid_from`, `buffer`, `min_box`, `max_box`, `max_boxes`, `efficiency`, `puncture_points`; it
+  combines with `chains_from` (the chains are the initial layout, the punctures' tags keep their boxes) and
+  excludes `follow`; `RunOptions::tagger` adds a program's tags. Checkpoints store the layout (format 05, as
+  before), so a resumed adaptive run equals a straight one bit for bit. On the GPU the regrid goes through the
+  processor (`RefinedStepper::regrid`: download, regrid, upload when the boxes changed), so results stay equal
+  to the processor's bit for bit; stepping stays on the GPU. `GridSpec`'s `Debug` form (the checkpoint identity)
+  is unchanged for runs without `adaptive`, so existing checkpoints stay valid.
+- Initial data in the extended conformal thin-sandwich formulation (`xcts`, roadmap 7d): the coupled nonlinear
+  equations for the conformal factor, the lapse (as αψ) and the shift, for given free data: the conformal metric
+  (flat or curved), its time derivative, K and ∂_tK, and matter through the trait `XctsMatter` (ρ, S, S_i;
+  `TovMatter` for a TOV star). 4th-order finite differences; Newton–Raphson with the exact Jacobian
+  (dual numbers, matrix-free), each step solved by BiCGSTAB preconditioned with the Poisson solver's multigrid
+  V-cycle. Far-field boundary values (monopole and dipole for ψ and αψ, Kelvin's solution for β, β → Ω × r)
+  coupled into the Jacobian; refinement boxes are solved level by level with boundary values from their parent.
+  Black holes are punctures: analytic singular parts of ψ and αψ (lapse at the punctures `lapse_at_puncture`, 0
+  to 1), with momenta and spins in an analytic Bowen–York part of the extrinsic curvature. Tests: Schwarzschild
+  in isotropic and in Kerr–Schild coordinates reproduced at 4th order (Kerr–Schild: curved conformal metric, K
+  and shift non-zero, orders 4.2–4.6); a TOV star's ψ and α reproduced (order 3.1, the density's surface kink);
+  a spinning puncture and a corotating binary with their momenta and angular momenta, constraints at 4th order.
+  Run files: `kind = "xcts"` with `[[initial_data.black_hole]]` entries or an `[initial_data.star]`, and `omega`,
+  `lapse_at_puncture`, `tolerance`, `initial_gauge`; `nr-run check` describes it. Existing kinds are unchanged.
+  Guide chapter "Initial data". `InitialDataSpec` gains the variant `Xcts` (breaking for exhaustive matches) and
+  the methods `puncture_positions`, `puncture_mass`, `is_star`.
+- `nr-farm`: verification by duplicates on different machines (roadmap 3y-5). `verify = true` in a job, or
+  `nr-farm verify NAME [MINUTES] [--from-checkpoint]`, runs the job a second time on another worker
+  (`NAME.verify`) and compares the HDF5 series and CSV files value by value; `status`, `jobs/NAME/verify.txt`
+  and `verify-summary.txt` give the verdict (identical, round-off, differs, inconclusive) with the first
+  differing row and the largest difference per series. Same platform: bit for bit or "differs"; different
+  platforms (`platform` per worker, default linux/windows): differences up to `verify_tolerance` (default 1e-9
+  of a column's largest magnitude) are round-off, not an error. A duplicate can be a segment: its first
+  `verify_minutes`, or continuing from a copy of the running job's checkpoint (the copied rows are skipped).
+  `nr-farm compare NAME | DIR DIR` compares again or by hand. New dependency: `hdf5-pure` (pure Rust, as in the
+  solver).
+
+### Changed
+- Dot products of the Poisson solver are summed in a fixed order (`poisson::dot`: 65 536 partial sums over
+  strided points, then added in order), so a solve gives the same bits on any number of threads and the GPU can
+  follow the same order (roadmap 3w-b). Before, rayon's sum rounded differently from run to run with several
+  threads; results change only in the last bits, within the solver's tolerance. This holds for both methods
+  (plain and multigrid-preconditioned CG), so Bowen–York and CTT data change in their last bits: of the release
+  integration test's cases, R1 (Bowen–York data) is affected, star (TOV) and head-on (Brill–Lindquist) are not.
+- API: `runfile::GridSpec` gains the field `adaptive` and `runner::RunOptions` the field `tagger` (breaking for
+  code that builds them field by field; `..Default::default()` keeps working for `RunOptions`).
+- `GpuRefinedTree::upload_from` also rebuilds a box whose parent changed size (its time-history buffer is sized
+  as the parent); before, a layout change that resized only a parent could have reused a buffer of the old size.
+
 ## [0.7.0] — 2026-12-14
 
 Precise initial data, speed and pictures: spectral-accuracy binary initial data, multigrid for the initial-data

@@ -11,9 +11,20 @@
 //! follow_from = 1          # the coarsest level that moves
 //! chains_from = 3          # optional: levels 3.. hold one box per puncture, following it (merged when they meet)
 //! chain_points = 33        # points per side of those boxes (default: points)
+//! adaptive = true          # optional: rebuild the boxes of levels regrid_from.. from an error criterion and tags
+//! regrid_every = 4         # coarse steps between regrids
+//! criterion = "chi_gradient"   # "chi_gradient", "lapse_gradient", "chi_second", "lapse_second", "none"
+//! threshold = 0.02         # undivided difference above which a point is tagged for the next finer level
+//! regrid_from = 1          # the coarsest level rebuilt (default: chains_from, else 1)
+//! buffer = 2               # parent cells added around every cluster of tags
+//! min_box = 9              # fewest points per side of a box (≡ 1 mod 4)
+//! max_box = 0              # most points per side of a cluster before it is cut (0: no limit)
+//! max_boxes = 8            # most boxes per level
+//! efficiency = 0.7         # Berger–Rigoutsos: least fraction of tagged cells in a box
+//! puncture_points = 17     # each puncture also tags a box of this many points around it (default: chain_points with chains_from, else 0)
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
-//! kind = "punctures"       # "flat", "punctures", "tov", or a kind a study provides (its keys kept as a table)
+//! kind = "punctures"       # "flat", "punctures", "tov", "xcts", or a kind a study provides (its keys kept as a table)
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
@@ -59,6 +70,24 @@
 //! fluid_excision_lapse = 0.2   # inside an apparent horizon, the fluid where α < this is held at the atmosphere
 //! ```
 //!
+//! Initial data from the extended conformal thin-sandwich equations (black holes as punctures, or a star):
+//! ```toml
+//! [initial_data]
+//! kind = "xcts"
+//! omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r far away (corotation)
+//! lapse_at_puncture = 0.0  # α at the punctures, 0 to 1
+//! tolerance = 1e-10        # Newton: largest update
+//! initial_gauge = "xcts"   # lapse and shift from the solve; "standard": [gauge] initial_lapse, zero shift
+//! [[initial_data.black_hole]]
+//! mass = 0.5
+//! position = [3.0, 0.0, 0.0]
+//! momentum = [0.0, 0.1, 0.0]
+//! spin = [0.0, 0.0, 0.0]
+//! # or, instead of black holes, a TOV star as the matter source (one level):
+//! # [initial_data.star]
+//! # k = 100.0, gamma = 2.0, rho_c = 1.28e-3, rho_atm = 1e-10
+//! ```
+//!
 //! Format 1 files are not read.
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
 //! of their parent at a time).
@@ -67,8 +96,9 @@ use std::collections::BTreeMap;
 
 pub const FORMAT: i64 = 2;
 
-/// The `[grid]` section.
-#[derive(Clone, Debug, PartialEq)]
+/// The `[grid]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by hand:
+/// without `adaptive` it prints as before 3d.
+#[derive(Clone, PartialEq)]
 pub struct GridSpec {
     pub spacing: f64,
     pub points: usize,
@@ -82,6 +112,38 @@ pub struct GridSpec {
     /// puncture, merged when they meet (`refinement_tree`); the coarser levels are single boxes.
     pub chains_from: Option<usize>,
     pub chain_points: usize,
+    /// Adaptive refinement (`adaptive = true`): the boxes of the finer levels are rebuilt from an error
+    /// criterion and tags ([`crate::refinement_tree::adaptive`]).
+    pub adaptive: Option<AdaptiveSpec>,
+}
+
+impl std::fmt::Debug for GridSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("GridSpec");
+        d.field("spacing", &self.spacing)
+            .field("points", &self.points)
+            .field("levels", &self.levels)
+            .field("centre", &self.centre)
+            .field("periodic", &self.periodic)
+            .field("follow", &self.follow)
+            .field("follow_from", &self.follow_from)
+            .field("chains_from", &self.chains_from)
+            .field("chain_points", &self.chain_points);
+        if let Some(a) = &self.adaptive {
+            d.field("adaptive", a);
+        }
+        d.finish()
+    }
+}
+
+/// `[grid] adaptive = true`: every `regrid_every` coarse steps the boxes of levels `settings.from`.. are
+/// rebuilt ([`crate::refinement_tree::RefinedTree::regrid`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AdaptiveSpec {
+    pub regrid_every: usize,
+    pub settings: crate::refinement_tree::RegridSettings,
+    /// Each puncture tags a box of this many points per side around it on every level rebuilt (0: none).
+    pub puncture_points: usize,
 }
 
 /// What moving refinement boxes follow.
@@ -113,6 +175,32 @@ pub enum PunctureSolver {
     Spectral(crate::two_punctures::SpectralResolution),
 }
 
+/// A TOV star as the matter of `kind = "xcts"` (polytrope p = K ρ^Γ, at the centre).
+#[derive(Clone, Debug, PartialEq)]
+pub struct XctsStarSpec {
+    pub k: f64,
+    pub gamma: f64,
+    pub rho_c: f64,
+    pub rho_atm: f64,
+}
+
+/// `kind = "xcts"`: initial data from the extended conformal thin-sandwich equations ([`crate::xcts`]) with
+/// a flat conformal metric, K = 0, ∂_tK = 0, ∂_tγ̄_ij = 0, for black holes (punctures with Bowen–York momenta
+/// and spins) or a star.
+#[derive(Clone, Debug, PartialEq)]
+pub struct XctsSpec {
+    pub black_holes: Vec<PunctureSpec>,
+    pub star: Option<XctsStarSpec>,
+    /// Angular velocity of the frame: β → Ω × r far away.
+    pub omega: [f64; 3],
+    /// α at the punctures (0 to 1).
+    pub lapse_at_puncture: f64,
+    /// Newton tolerance (largest update).
+    pub tolerance: f64,
+    /// The initial lapse and shift: from the solve (true), or `[gauge] initial_lapse` and zero shift (false).
+    pub solved_gauge: bool,
+}
+
 /// The `[initial_data]` section. Its `Debug` form is part of a run's checkpoint identity
 /// (`format!("{rf:?}")` in [`crate::runner`]), so it is written by hand: the default solver prints
 /// as before 2l (`Punctures([..])`) and checkpoints of existing runs stay valid.
@@ -123,8 +211,35 @@ pub enum InitialDataSpec {
     Punctures(Vec<PunctureSpec>, PunctureSolver),
     /// A polytropic TOV star (p = K ρ^Γ) at the centre, evolved as a Γ-law perfect fluid.
     Tov { k: f64, gamma: f64, rho_c: f64, rho_atm: f64, pressure_factor: f64, velocity: f64 },
+    /// Extended conformal thin-sandwich data for black holes or a star.
+    Xcts(XctsSpec),
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
+}
+
+impl InitialDataSpec {
+    /// The positions of the punctures (black holes of `punctures` or `xcts`), in order; none for other kinds.
+    pub fn puncture_positions(&self) -> Vec<[f64; 3]> {
+        match self {
+            Self::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
+            Self::Xcts(x) => x.black_holes.iter().map(|p| p.position).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The sum of the punctures' (bare) masses; zero for other kinds.
+    pub fn puncture_mass(&self) -> f64 {
+        match self {
+            Self::Punctures(ps, _) => ps.iter().map(|p| p.mass).sum(),
+            Self::Xcts(x) => x.black_holes.iter().map(|p| p.mass).sum(),
+            _ => 0.0,
+        }
+    }
+
+    /// A star whose fluid is evolved (`tov`, or `xcts` with a star).
+    pub fn is_star(&self) -> bool {
+        matches!(self, Self::Tov { .. }) || matches!(self, Self::Xcts(x) if x.star.is_some())
+    }
 }
 
 impl std::fmt::Debug for InitialDataSpec {
@@ -142,6 +257,7 @@ impl std::fmt::Debug for InitialDataSpec {
                 .field("pressure_factor", pressure_factor)
                 .field("velocity", velocity)
                 .finish(),
+            Self::Xcts(x) => f.debug_tuple("Xcts").field(x).finish(),
             Self::Other { kind, table } => f.debug_struct("Other").field("kind", kind).field("table", table).finish(),
         }
     }
@@ -263,6 +379,22 @@ fn vec3(t: &toml::Table, section: &str, key: &str) -> Result<[f64; 3], String> {
     }
 }
 
+/// The `[[initial_data.<name>]]` entries: mass, position, momentum, spin.
+fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, String> {
+    let mut ps = Vec::new();
+    for (i, p) in list.iter().enumerate() {
+        let sec = format!("initial_data.{name} {}", i + 1);
+        let t = p.as_table().ok_or(format!("[{sec}] must be a table"))?;
+        check_keys(t, &sec, &["mass", "position", "momentum", "spin"])?;
+        let m = num(t, &sec, "mass", None)?;
+        if m <= 0.0 {
+            return Err(format!("[{sec}] mass must be positive"));
+        }
+        ps.push(PunctureSpec { mass: m, position: vec3(t, &sec, "position")?, momentum: vec3(t, &sec, "momentum")?, spin: vec3(t, &sec, "spin")? });
+    }
+    Ok(ps)
+}
+
 /// Parse a format-2 run file.
 pub fn parse(text_in: &str) -> Result<RunFile, String> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
@@ -278,7 +410,10 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     }
     // grid
     let g = table(&root, "grid")?;
-    check_keys(g, "grid", &["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains_from", "chain_points"])?;
+    const ADAPTIVE_KEYS: [&str; 10] = ["regrid_every", "criterion", "threshold", "regrid_from", "buffer", "min_box", "max_box", "max_boxes", "efficiency", "puncture_points"];
+    let mut grid_keys = vec!["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains_from", "chain_points", "adaptive"];
+    grid_keys.extend(ADAPTIVE_KEYS);
+    check_keys(g, "grid", &grid_keys)?;
     let follow = match g.get("follow") {
         None => None,
         Some(v) => match (v.as_integer(), v.as_str()) {
@@ -306,6 +441,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             Some(_) => Some(int(g, "grid", "chains_from", None)?),
         },
         chain_points: 0,
+        adaptive: None,
     };
     let mut grid = grid;
     grid.chain_points = int(g, "grid", "chain_points", Some(grid.points))?;
@@ -319,6 +455,58 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         if grid.chain_points < 9 || grid.chain_points % 4 != 1 {
             return Err(format!("[grid] chain_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points));
         }
+    }
+    let adaptive = match g.get("adaptive") {
+        None => false,
+        Some(v) => v.as_bool().ok_or("[grid] adaptive: true or false")?,
+    };
+    if !adaptive {
+        if let Some(k) = ADAPTIVE_KEYS.iter().find(|k| g.contains_key(**k)) {
+            return Err(format!("[grid] {k} applies to adaptive = true only"));
+        }
+    } else {
+        if grid.levels < 2 {
+            return Err("[grid] adaptive needs levels ≥ 2".into());
+        }
+        if grid.follow.is_some() {
+            return Err("[grid] adaptive: the boxes are rebuilt around what is tagged; leave out follow".into());
+        }
+        let from = int(g, "grid", "regrid_from", Some(grid.chains_from.unwrap_or(1)))?;
+        if from < 1 || from >= grid.levels {
+            return Err(format!("[grid] regrid_from = {from}: use 1 ≤ regrid_from < levels (levels = {})", grid.levels));
+        }
+        let criterion = crate::refinement_tree::Criterion::parse(text(g, "grid", "criterion", "chi_gradient")?).map_err(|e| format!("[grid] {e}"))?;
+        let settings = crate::refinement_tree::RegridSettings {
+            from,
+            criterion,
+            threshold: num(g, "grid", "threshold", Some(0.02))?,
+            buffer: int(g, "grid", "buffer", Some(2))?,
+            min_box: int(g, "grid", "min_box", Some(9))?,
+            max_box: int(g, "grid", "max_box", Some(0))?,
+            max_boxes: int(g, "grid", "max_boxes", Some(8))?,
+            efficiency: num(g, "grid", "efficiency", Some(0.7))?,
+        };
+        let spec = AdaptiveSpec {
+            regrid_every: int(g, "grid", "regrid_every", Some(4))?,
+            settings,
+            puncture_points: int(g, "grid", "puncture_points", Some(if grid.chains_from.is_some() { grid.chain_points } else { 0 }))?,
+        };
+        let s = &spec.settings;
+        if spec.regrid_every == 0 || s.max_boxes == 0 {
+            return Err("[grid] regrid_every and max_boxes must be at least 1".into());
+        }
+        if s.threshold <= 0.0 || !(s.efficiency > 0.0 && s.efficiency <= 1.0) {
+            return Err("[grid] adaptive needs threshold > 0 and 0 < efficiency ≤ 1".into());
+        }
+        for (k, v) in [("min_box", s.min_box), ("puncture_points", spec.puncture_points)] {
+            if (k == "min_box" || v > 0) && (v < 9 || v % 4 != 1) {
+                return Err(format!("[grid] {k} = {v}: use at least 9 and ≡ 1 (mod 4)"));
+            }
+        }
+        if s.max_box > 0 && s.max_box < s.min_box {
+            return Err(format!("[grid] max_box = {} is below min_box = {}", s.max_box, s.min_box));
+        }
+        grid.adaptive = Some(spec);
     }
     if grid.follow.is_some() && (grid.levels < 2 || grid.follow_from < 1 || grid.follow_from >= grid.levels) {
         return Err(format!("[grid] follow needs refined levels and 1 ≤ follow_from < levels (levels = {}, follow_from = {})", grid.levels, grid.follow_from));
@@ -365,17 +553,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 Some(toml::Value::Array(a)) if !a.is_empty() => a,
                 _ => return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into()),
             };
-            let mut ps = Vec::new();
-            for (i, p) in list.iter().enumerate() {
-                let sec = format!("initial_data.puncture {}", i + 1);
-                let t = p.as_table().ok_or(format!("[{sec}] must be a table"))?;
-                check_keys(t, &sec, &["mass", "position", "momentum", "spin"])?;
-                let m = num(t, &sec, "mass", None)?;
-                if m <= 0.0 {
-                    return Err(format!("[{sec}] mass must be positive"));
-                }
-                ps.push(PunctureSpec { mass: m, position: vec3(t, &sec, "position")?, momentum: vec3(t, &sec, "momentum")?, spin: vec3(t, &sec, "spin")? });
-            }
+            let ps = puncture_list(list, "puncture")?;
             if matches!(solver, PunctureSolver::Spectral(_)) && ps.len() > 2 {
                 return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()));
             }
@@ -403,6 +581,50 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 }
             }
             t
+        }
+        "xcts" => {
+            check_keys(id, "initial_data", &["kind", "black_hole", "star", "omega", "lapse_at_puncture", "tolerance", "initial_gauge"])?;
+            let black_holes = match id.get("black_hole") {
+                None => Vec::new(),
+                Some(toml::Value::Array(a)) => puncture_list(a, "black_hole")?,
+                Some(_) => return Err("[initial_data] black_hole must be [[initial_data.black_hole]] tables".into()),
+            };
+            let star = match id.get("star") {
+                None => None,
+                Some(toml::Value::Table(t)) => {
+                    check_keys(t, "initial_data.star", &["k", "gamma", "rho_c", "rho_atm"])?;
+                    let st = XctsStarSpec {
+                        k: num(t, "initial_data.star", "k", Some(100.0))?,
+                        gamma: num(t, "initial_data.star", "gamma", Some(2.0))?,
+                        rho_c: num(t, "initial_data.star", "rho_c", None)?,
+                        rho_atm: num(t, "initial_data.star", "rho_atm", Some(1e-10))?,
+                    };
+                    if !(st.k > 0.0 && st.gamma > 1.0 && st.rho_c > 0.0 && st.rho_atm > 0.0 && st.rho_atm < st.rho_c) {
+                        return Err(format!("[initial_data.star] need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {}, gamma = {}, rho_c = {}, rho_atm = {})", st.k, st.gamma, st.rho_c, st.rho_atm));
+                    }
+                    Some(st)
+                }
+                Some(_) => return Err("[initial_data.star] must be a table".into()),
+            };
+            match (black_holes.is_empty(), star.is_some()) {
+                (true, false) => return Err("[initial_data] kind = \"xcts\" needs [[initial_data.black_hole]] entries or an [initial_data.star]".into()),
+                (false, true) => return Err("[initial_data] kind = \"xcts\": black holes and a star together are not available yet".into()),
+                _ => {}
+            }
+            let lapse_at_puncture = num(id, "initial_data", "lapse_at_puncture", Some(0.0))?;
+            if !(0.0..=1.0).contains(&lapse_at_puncture) {
+                return Err(format!("[initial_data] lapse_at_puncture = {lapse_at_puncture}: use 0 to 1"));
+            }
+            let tolerance = num(id, "initial_data", "tolerance", Some(1e-10))?;
+            if !(tolerance > 0.0 && tolerance < 1e-3) {
+                return Err(format!("[initial_data] tolerance = {tolerance}: use 0 < tolerance < 1e-3"));
+            }
+            let solved_gauge = match text(id, "initial_data", "initial_gauge", "xcts")? {
+                "xcts" => true,
+                "standard" => false,
+                g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"xcts\" (lapse and shift from the solve) or \"standard\" ([gauge] initial_lapse, zero shift)")),
+            };
+            InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge })
         }
         "" => return Err("[initial_data] kind is required".into()),
         other => {
@@ -487,7 +709,8 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     if let Some(f) = grid.follow {
         let n = match &initial_data {
             InitialDataSpec::Punctures(p, _) => p.len(),
-            _ => return Err("[grid] follow needs initial_data kind = \"punctures\"".into()),
+            InitialDataSpec::Xcts(x) if !x.black_holes.is_empty() => x.black_holes.len(),
+            _ => return Err("[grid] follow needs initial_data kind = \"punctures\" (or \"xcts\" with black holes)".into()),
         };
         if let Follow::Puncture(k) = f {
             if k > n {
@@ -495,21 +718,29 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             }
         }
     }
+    if let Some(a) = &grid.adaptive {
+        if a.puncture_points > 0 && initial_data.puncture_positions().is_empty() {
+            return Err("[grid] puncture_points needs punctures (initial_data kind = \"punctures\", or \"xcts\" with black holes)".into());
+        }
+        if a.settings.criterion == crate::refinement_tree::Criterion::None && a.puncture_points == 0 {
+            return Err("[grid] adaptive with criterion = \"none\" needs puncture_points (or nothing would be tagged)".into());
+        }
+    }
     if evolution.device == "gpu" && matches!(initial_data, InitialDataSpec::Other { .. }) {
         return Err("[evolution] device = \"gpu\" is available for the package's kinds (flat, punctures, tov), not for a study's".into());
     }
-    if cowling && !matches!(initial_data, InitialDataSpec::Tov { .. }) {
-        return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\") only".into());
+    if cowling && !initial_data.is_star() {
+        return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\", or \"xcts\" with a star) only".into());
     }
     if let Some(a) = evolution.fluid_excision_lapse {
-        if !matches!(initial_data, InitialDataSpec::Tov { .. }) {
-            return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\") only".into());
+        if !initial_data.is_star() {
+            return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\", or \"xcts\" with a star) only".into());
         }
         if !(0.0..1.0).contains(&a) {
             return Err(format!("[evolution] fluid_excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)"));
         }
     }
-    if let InitialDataSpec::Tov { .. } = initial_data {
+    if initial_data.is_star() {
         if grid.levels != 1 {
             return Err(format!("[grid] levels = {}: a star runs on one level (refinement with fluids is planned)", grid.levels));
         }

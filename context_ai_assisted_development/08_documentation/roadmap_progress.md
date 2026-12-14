@@ -273,7 +273,24 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [x] 3b. *Done 12 Dec for 0.5 (GpuRefined, bit for bit, 40–50×; out-of-core for refined levels not done: levels in GPU memory).* GPU and out-of-core for refined grids: prolongation/restriction kernels, levels resident on
       the card; bit-for-bit equal to the CPU refinement (as for the uniform grid).
 - [x] 3c. *Done (format 2 since 0.2; boxes that follow punctures added 12 Dec for 0.5).* Refinement in nr-run run files; Ψ₄ extraction on a coarse level.
-- [ ] 3d. Adaptive refinement: regrid by a truncation-error or curvature criterion, box clustering.
+- [x] 3d. Adaptive refinement: regrid by a truncation-error or curvature criterion, box clustering.
+      *Done 14 Dec for 0.8, with 7f; merged 14 Dec (GR7, GR8 and the GPU suite 24/24 passed on the RTX 4090; GR7: 16
+      regrids, 0 values differ; GR8 run file bit for bit): `RefinedTree::regrid`
+      (`refinement_tree::adaptive`). Indicator: undivided centred first or second differences of χ or α on level
+      l − 1 (h|∂u|, h²|∂²u|; one threshold nests the levels; a Richardson estimate would cost an extra step per level).
+      Clustering: Berger–Rigoutsos (holes, inflections, bisection), buffer, cubes centred on parent points (boxes stay
+      cubes), min/max size, max boxes per level, overlaps merged; levels built finest first and widened for nesting
+      (4 parent cells), clipped into the fixed levels; new boxes copy old values where covered, else 4th-order
+      Lagrange from the parent; a regrid that changes nothing touches nothing. Run files: `[grid] adaptive = true`,
+      `regrid_every`, `criterion`, `threshold`, `regrid_from`, `buffer`, `min_box`, `max_box`, `max_boxes`,
+      `efficiency`, `puncture_points` (with `chains_from` the chains are the initial layout). GPU: regrid through the
+      processor (download, regrid, upload if changed; stepping on the GPU), GR7 (tree, 32 steps, regrids every 2) and
+      GR8 (run file), passed on the 4090; `upload_from` now also rebuilds a box whose parent changed size.
+      Tests: clustering; user tags → nested, aligned boxes, old values kept bit for bit; a moving exact solution (flat
+      metric in distorted coordinates carried by a constant shift): adaptive error 2.86e-3 → 2.55e-4 (order 3.49) with
+      9261 fine points, fixed box over the whole path 2.82e-3 → 2.42e-4 (order 3.54) with 24389; Brill–Lindquist
+      binary: one finest box per hole at d = 3, 2, merged at d = 0.4; adaptive binary run file, stop/resume bit for
+      bit across two layout-changing regrids. Open: regrid on the device; non-cubic boxes; per-level regrid cadence.*
 
 ## 3x. AMD GPUs (HIP) — in progress (user decision 11 Dec: added next to CUDA, not replacing it)
 - [x] 3x-a. Device layer in the GPU crate (allocate, copy, compile, launch, synchronise); CUDA behind it,
@@ -303,8 +320,16 @@ processor, 30–60 min with the GPU idle, before 1.5–2 h of GPU evolution: a r
       Resumed or finished runs get nothing prepared; a failed preparation fails that file at its turn. Format-2 runs not overlapped (cheap puncture
       data). Overlap (first): solve the next point's initial data on the processor while the GPU evolves the current
       one; a queue that prepares one point ahead (memory for one extra state). Results bit for bit as before.
-- [ ] 3w-b. The initial-data solve on the GPU (CTT kernels), minutes instead of an hour; verified against the CPU
-      solve as the evolution is.
+- [x] 3w-b. *Done 14 Dec, merged 14 Dec (GP15–GP18 passed on the RTX 4090: 0 values differ; n = 129: 146 s → 8 s): the conjugate-gradient iterations of the CTT's Poisson
+      solves (≈ 98% of its time, measured at n = 97) run on the GPU (`gpu/src/poisson.rs`, `poisson.cu`); set-up and
+      finishing stay the processor's code. Dot products now summed in a fixed order on the processor too
+      (`poisson::dot`, 65 536 strided partial sums added in order; the GPU downloads its partial sums and adds them
+      with the same function), so GPU = processor bit for bit; CPU suite passes. Kernels checked on the processor:
+      `poisson.cu` compiled as C++ with -ffp-contract=off, driven by the GPU host loop: n = 33, 49, 65 all values
+      identical to the Rust solve (with contraction on: 86 645 of 117 649 differ). A run with `gpu = true` solves its
+      CTT on the GPU (`NR_CTT_ON_CPU` forces the processor; falls back on failure); prepared-ahead data stay on the
+      processor. Tests GP15–GP17 (gpu crate), GP18.* The initial-data solve on the GPU (CTT
+      kernels), minutes instead of an hour; verified against the CPU solve as the evolution is.
 Both in the code on `main`; the running production series stays on its frozen code.
 
 ## 3z. Data-centre GPUs, rented (user request 11 Dec 2026)
@@ -364,7 +389,22 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       now does the same, before it could leave the program running), fetches its folder with the checkpoints, and
       queues it to start on a different worker, where the folder goes back before the command runs. Tested: a
       resumable counting job moved after 15 of 40 steps resumed at 15 on the other worker and finished.*
-- [ ] 3y-5. Verification by duplicate segments on different machines.
+- [x] 3y-5. Verification by duplicate segments on different machines.
+      *Done 13 Dec for 0.8, merged 14 Dec (no GPU tests): `verify = true` per job or `nr-farm verify NAME [MINUTES] [--from-checkpoint]`
+      queues a duplicate `NAME.verify` that never runs on its job's worker; when both have finished the HDF5 series
+      and CSV files are compared value by value (module `farm/src/verify.rs`, `hdf5-pure` as in the solver; not the
+      checkpoints, which are written by wall-clock time and so at different steps on two machines; wall-clock CSV
+      columns skipped). Verdict in `status`, `jobs/NAME/verify.txt` (first differing row and column, largest
+      difference per series) and `verify-summary.txt`: identical; round-off (workers on different platforms,
+      `platform` per worker, default linux/windows, every difference ≤ `verify_tolerance`, default 1e-9 of the
+      column's largest magnitude); differs (any difference on one platform, or beyond the tolerance, or in
+      structure or exit code); inconclusive (nothing compared). Segments: `verify_minutes` stops the duplicate
+      (exit `segment`) and the common rows are compared; `--from-checkpoint` copies the running job's folder (its
+      latest checkpoint) to the duplicate's worker and skips the copied rows, so a long run is verified piecewise.
+      Tests (two local workers): a real `nr-run` run file twice gives identical; a perturbed HDF5 value gives
+      differs at row 2, column x1; the same value 4e-16 off between platforms gives round-off; a segment; a
+      duplicate from the checkpoint. Open: not tried on the real machines (no remote contact from this session);
+      a format-1 run writes its CSV only at the end, so its segments are inconclusive.*
 - [ ] 3y-6. Tier 2: one run across devices in one machine / LAN (with 4a).
 
 ## 4. Several GPUs — later
@@ -425,10 +465,24 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       branch exp/cpbc-7c: consistent (1.7%/0.76%/0.29% against the exact ∂ₜÃ), but 2–4× more constraint violation than
       NewRad after a Teukolsky wave leaves the box, and growing noise at the cube's corners; not merged. Next try:
       summation-by-parts operators with penalty (SAT) terms on the cube, with 7b (user: out of 0.7, to 1.0).*
-- [ ] 7d. A general elliptic solver for initial data (extended conformal thin sandwich): spinning black holes,
+- [x] 7d. A general elliptic solver for initial data (extended conformal thin sandwich): spinning black holes,
       boson stars, superposed objects, beyond the special cases.
+      *Done 14 Dec for 0.8, merged 14 Dec (no GPU tests: initial data on the processor): module `xcts`. XCTS equations for ψ, αψ, β with free
+      γ̄_ij (flat or curved), ∂_tγ̄_ij, K, ∂_tK and matter (trait `XctsMatter`, `TovMatter`); 4th-order FD; Newton with the
+      exact Jacobian (dual numbers) and BiCGSTAB + multigrid V-cycle; far-field boundary values coupled into the Jacobian;
+      refinement level by level with boundary values from the parent. Black holes as punctures (analytic ψ and αψ parts,
+      Bowen–York part of Ā for P and S; Hannam et al. 2003's conflict relaxed that way; excision rejected: Cartesian
+      4th-order stencils on a sphere). Tests: Schwarzschild isotropic order 5.4 (ψ 4.6e-6 at h = 0.125); Kerr–Schild
+      (curved γ̄, K ≠ 0, β ≠ 0) orders 4.3/4.6/4.2 for ψ/α/β; TOV star ψ, α order 3.1 (6e-7 at h = 0.25, surface kink);
+      spinning puncture and corotating binary: J and P fluxes = input to 6 digits, H and M orders 4.0–4.2, u = Bowen–York
+      to 1e-14. Run files `kind = "xcts"` (black holes or a star). Open: black holes with matter, boson stars,
+      superposed Kerr–Schild free data in run files, GPU run of an XCTS file.*
 - [ ] 7e. Task-based parallelism for many nodes (asynchronous, with load balancing), building on 4a/4b.
-- [ ] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
+- [x] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
+      *Done 14 Dec with 3d, merged 14 Dec (GPU tests with 3d: GR7, GR8, suite 24/24 on the RTX 4090): trait `RefinementTagger` (any closure `|level, x, h| -> bool`), `PunctureTags` (a cube of
+      `puncture_points` around each puncture: the chains' boxes again, regridded), `Tov::surface_tags` (a star's
+      surface, test: 2552 tags at R = 8.125, all covered), `RunOptions::tagger` for a study's own tags in run-file
+      runs. Fluids on refined grids in run files are not part of this item (fluid runs have one level).*
 - [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
 - [x] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
       *Done 13 Dec (branch); moved into 0.7 by user decision 14 Dec 2026 (visualisations of study results). Observer `kind = "fields"` (keys fields, levels, stride, precision) writes
@@ -730,6 +784,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 14 Dec 2026, 20:30: gauge option GPU tests GP18 and GR9 pass bit for bit on the RTX 4090. R1 in the paper's gauge (B form, lapse with full K = K̂ + 2Θ) fails at t = 2 (non-finite state): in Z4c the full-K slicing is unstable from the start with puncture data (the single puncture showed slower growth). So within our formulation every candidate for R1's 7 M is tested: resolution, boxes, κ₁, initial data, shift form (identical by construction), slicing (unusable with Z4c). What remains is BSSN against Z4c itself; our waveform matches the SXS catalogue to 8.5e-4.
 - 14 Dec 2026, 18:45: user decision: 3y-6 (one run across devices) moves to 1.0 with 4a; 0.8 aimed at 17–18 Dec.
 - 14 Dec 2026, 18:30: 2g-b: the paper's gauge as options on branch feat/gauge-bform-2gb. Finding: with puncture data (Γ̃ = β = B = 0 at the start) the B-form Gamma-driver with full advection equals our integrated driver to rounding (Q = ¾B − ¾Γ̃ + ηβ is conserved; shown to 4e-14), so the shift form cannot explain R1's 7 M. The lapse with full K (K̂ + 2Θ) does differ, but grows the constraints in Z4c from t ≈ 40 on a single puncture. R1 with the paper's gauge running on the 4090 (after GPU tests GP18, GR9). Helper merging the four 0.8 branches.
+- 14 Dec 2026, 16:50: merged into one branch for 0.8 (on top of 0.7.0): 3w-b (CTT solve on the GPU; the fixed-order Poisson dot product changes Bowen–York data, so the release test's R1 case, in the last bits; star and head-on untouched), 3d + 7f (adaptive refinement, tags), 7d (XCTS initial data, `kind = "xcts"`), 3y-5 (nr-farm verification by duplicates).
 - 14 Dec 2026, 17:40: RELEASE 0.7.0 published (approved by the user): six crates on crates.io, tag v0.7.0, guide-release moved to it, website deployed (release notes, news, version plan: 0.8 in progress). Integration test on the RTX 4090 before release: 17/17 within tolerance (log benchmarks/regression/logs/release_0.7.0.log).
 - 14 Dec 2026, 16:10: numericalrelativity.com and numerical-relativity.com (with www) serve the website: Route 53 zones, the user's name servers at namecheap, a new certificate for all eight names on the CloudFront distribution (same content as .com and .dk). All eight addresses answer 200 over HTTPS (.dk checked through public DNS; this laptop's resolver still caches one.com's old address).
 - 14 Dec 2026, 15:10: 2g-c done (Ψ₄ converges to SXS:BBH:1132, mismatch 8.5e-4 at the finest resolution), on the Study 3 page with the 2g-b findings (merger 7 M later than the paper; resolution, boxes, κ₁ and initial data excluded; gauge form next, for 0.8). User: release 0.7 tonight; final integration test running.
@@ -745,12 +800,15 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 14 Dec 2026, 09:00: user decision D16: after each reproduction, offer the results to the paper's authors freely (no strings, no credit taken), with a way to rerun them on their own hardware; messages drafted by Claude, approved and sent by the user.
 - 14 Dec 2026, 08:40: user decisions: 2g-c (R1 waveform against SXS:BBH:1132 with a convergence plot) joins 0.7; D15: no artificial release rhythm, credibility from reproduced studies (frontier papers above all). Found and fixed: a merged refinement box was sized for the moment of merging only and became too small a quarter orbit later (the wide-box R1 stop at t = 65); merged boxes now cover their boxes at any orientation (test merged_boxes_still_fit_after_the_points_rotate).
 - 14 Dec 2026, 06:10: 3w-b done on branch feat/gpu-ctt-3w-b: the CTT initial-data solve's CG on the GPU, bit for bit (GP15–GP18 on the RTX 4090: 0 values differ; the CPU dot product now sums in a fixed order); n = 129: 146 s → 8 s, 18× (beside production). Kept on the branch for 0.8, merged after the 0.7 release.
+- 14 Dec 2026, 05:25: 3w-b done on a branch (GPU tests pending): CTT Poisson iterations on the GPU, bit for bit the processor's (fixed-order dot products on both); C++ check of the kernels identical at n = 33–65; GP15–GP18 to run on the RTX 4090.
 - 14 Dec 2026, 04:10: ticked the 0.7 items already merged into main (2l, 3v-a, 3v-b, 3v-e, 3v-f, 6r with its references); 0.7 now waits only for 2g-b (the wide-box R1 run on iconia's 4090).
 - 14 Dec 2026, 03:55: RunPod community RTX 4090: six attempts on at least three distinct hosts (drivers 580.173/580.196) all fail cuInit with error 999 (CUDA_ERROR_UNKNOWN), also with NVIDIA's own CUDA 12.8 image and PyTorch, so a host problem, not ours; retries stopped. 2g-b's wide-box run waits for iconia's 4090 after production.
 - 14 Dec 2026, 03:05: 3d + 7f (adaptive refinement, user and matter tags) done on branch feat/adaptive-3d; GPU suite 24/24 on the RTX 4090 (GR7: 16 regrids, 0 values differ; GR8 run file bit for bit); kept on the branch for 0.8. Wide-box R1 run (2g-b): three community RTX 4090 hosts broken (two CUDA_ERROR_UNKNOWN at start, one never started), $0.27 in all; waiting for a community host or iconia's 4090.
 - 14 Dec 2026, 02:45: 3v-d merged: GPU suite 23/23 on the RTX 4090, fused = unfused = processor bit for bit; RK4 step 195 → 185 ms at n = 149 (1.05×, the 4090 is FP64-bound; bandwidth-bound cards should gain more).
+- 14 Dec 2026, 01:25: 3d + 7f done on a branch: adaptive refinement (χ/α difference criterion, Berger–Rigoutsos, nesting, user and matter tags, `[grid] adaptive`), moving exact solution order 3.49 at 38% of the fixed box's points; GPU tests GR7, GR8 to run on the 4090.
 - 14 Dec 2026, 00:55: 7c out of 0.7 (user): the constraint-preserving boundary on the cube is worse than NewRad so far; branch exp/cpbc-7c, retry with SBP-SAT (with 7b, 1.0).
 - 14 Dec 2026, 00:22: 3v-d done on a branch (GPU tests pending): RK4 stages fused into the Z4c right-hand-side kernels (uniform and refinement steppers), 31 → 17 memory passes per step, bitwise by construction; GP14 and GP4 timing to run on the GPU.
+- 14 Dec 2026, 00:16: 7d done on a branch: XCTS initial data (module xcts, kind = "xcts"): Newton–Krylov with multigrid, punctures with Bowen–York momenta and spins, TOV matter; Kerr–Schild free data reproduced at 4th order, TOV at 3rd, constraints at 4th.
 - 13 Dec 2026, 23:30: PyPI: numerical-relativity 0.8.0a1 published (pre-approved by the user): Linux x86_64 wheel (abi3, Python ≥ 3.9) and source package, built from main (core 0.6.0 + 0.7 work), 7 Python tests on the final wheel. The user swaps the account-wide token for a project-scoped one.
 - 13 Dec 2026, 22:31: 6r done (references to record on the GPU): release integration test (R1 binary, star collapse, head-on on the GPU against benchmarks/regression/reference.toml); R1 references from binary_r1.h5; star and head-on to be recorded on the 4090.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
@@ -758,6 +816,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 13 Dec 2026, 21:27: 7h done on a branch: `fields` observer, XDMF + HDF5 3D output for ParaView/VisIt (every refinement box a block, resumable byte for byte, disk estimate in `nr-run check`); checked with h5py.
 - 13 Dec 2026, 21:24: 7i scope decided by the user: Python layer 1 for 0.8, PyPI name numerical-relativity.
 - 13 Dec 2026, 22:50: 3v-f done: horizon search 6–9× cheaper in processor time with every reported number bit for bit (grid values cached per search, batched Y_lm, parallel nodes); failed common searches retried after the separation shrinks 10% (`retry_shrink`). The AKV was never the cost (1–3%).
+- 13 Dec 2026, 21:34: 3y-5 done (branch, for 0.8): nr-farm verification by duplicates on two workers (verify = true, nr-farm verify/compare), HDF5 and CSV compared value by value, verdicts identical / round-off / differs / inconclusive, segments from the start or from the running job's checkpoint.
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.
 - 13 Dec 2026, 18:41: BUG FIXED: Bowen–York data on refined boxes were solved per box with far-field boundary values of the box's own source (box-size dependence 6e-4 in χ; the early R1 merger); now nested, boundary values from the parent (7e-6). The R1 series is redone: coarse on the 4090, /1.2 and /1.5 on H100s.
 - 13 Dec 2026, 17:00: 2g: R1 at 1.2x (H100) merges at the same time as the coarse run (Ψ₄ peak at r = 40 at t = 155 vs 154; Brügmann et al.: 204): not resolution; test with 1.5x wider finest boxes (binary_r1_wide) on a third H100; 0.6 on hold until understood. Fixed: nr-run waves with uneven sample times.

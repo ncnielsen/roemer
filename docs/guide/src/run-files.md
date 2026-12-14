@@ -88,9 +88,21 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
 # chains_from = 2        # levels from this one on hold one box per puncture, each following it
 # chain_points = 33      # points per side of those boxes (default: points)
+# or adaptive refinement: the boxes of the finer levels rebuilt from an error criterion and tags
+# adaptive = true
+# regrid_every = 4       # coarse steps between regrids
+# criterion = "chi_gradient"   # "chi_gradient", "lapse_gradient", "chi_second", "lapse_second" or "none"
+# threshold = 0.02       # a point whose undivided difference exceeds this needs the next finer level
+# regrid_from = 1        # the coarsest level rebuilt (default: chains_from, else 1)
+# buffer = 2             # parent cells added around every cluster of tagged points
+# min_box = 9            # fewest points per side of a box (≡ 1 mod 4)
+# max_box = 0            # most points per side of a cluster before it is cut (0: no limit)
+# max_boxes = 8          # most boxes per level
+# efficiency = 0.7       # least fraction of tagged points in a box (Berger–Rigoutsos)
+# puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures" or "tov" (a neutron star, below)
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star) or "xcts" (thin-sandwich data), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -163,6 +175,33 @@ bit for bit as before. The log says when it first acts ("fluid held at the atmos
 apparent horizon (r < …; …), from t = …"), and the output keeps that line as the attribute `fluid_excision`. Without
 a `horizon` observer it never acts. [Neutron stars](fluids.md) explains the choice.
 
+**Extended conformal thin-sandwich data** (`kind = "xcts"`, since release 0.8): the constraints together with
+the lapse and shift of a quasi-equilibrium slice (maximal slicing), for black holes as punctures with Bowen–York
+momenta and spins, or for a star as the matter source. See [Initial data](initial-data.md).
+
+```toml
+[initial_data]
+kind = "xcts"
+omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r far away (corotation)
+lapse_at_puncture = 0.0  # α at the punctures, 0 to 1 (0: α vanishes there)
+tolerance = 1e-10        # Newton: largest update
+initial_gauge = "xcts"   # lapse and shift from the solve; "standard": [gauge] initial_lapse and zero shift
+[[initial_data.black_hole]]          # as [[initial_data.puncture]]; works with follow and chains_from
+mass = 0.5
+position = [3.0, 0.03, 0.03]
+momentum = [0.0, 0.1, 0.0]
+spin = [0.0, 0.0, 0.0]
+# or, instead of black holes, a TOV star at the centre (one level; evolved as with kind = "tov"):
+# [initial_data.star]
+# k = 100.0
+# gamma = 2.0
+# rho_c = 1.28e-3
+# rho_atm = 1e-10
+```
+
+With refinement, every level is solved in turn, with boundary values from its parent. `nr-run check` describes
+the data and solves them.
+
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
 `"z4cc"`, as in the [benchmarks](benchmarks.md).
 
@@ -188,7 +227,24 @@ that would overlap are merged into one box covering both (the log says when), an
 turn once they meet. A `horizon` observer with `puncture` searches in that puncture's box; without `puncture`,
 the common horizon is searched in a box holding every puncture, i.e. once the boxes have merged.
 
-**GPU.** `device = "gpu"` runs flat, puncture and TOV runs (refined or not) on the graphics card, CUDA or HIP.
+**Adaptive refinement.** With `adaptive = true`, the boxes of the levels from `regrid_from` on are rebuilt every
+`regrid_every` coarse steps (and on the initial data, which are then set up again on the final boxes). A point of
+level l − 1 is *tagged*, i.e. level l must cover it, when the criterion exceeds `threshold`: the undivided centred
+difference of χ or the lapse, |u(i+1) − u(i−1)|/2 (`*_gradient`) or |u(i+1) − 2u(i) + u(i−1)| (`*_second`), the
+largest over the three axes. Because the differences are undivided they shrink with the spacing, so one threshold
+gives nested regions. Each puncture also tags a cube of `puncture_points` around it, and a program can add its own
+tags (`RunOptions::tagger` in Rust). The tags are clustered into boxes (Berger–Rigoutsos), grown by `buffer` cells,
+made into cubes with their centres on parent points, merged where they overlap and kept within `max_boxes`; every
+box lies inside its parent with the four parent cells the interpolation needs. New boxes take the old boxes'
+values where these cover them and are interpolated from their parent elsewhere; a regrid that changes nothing
+changes nothing. With `chains_from`, the chains are the initial layout and the levels from `chains_from` on are
+rebuilt (`criterion = "none"` with `puncture_points` then gives the chains' boxes again, regridded instead of
+moved); without it, a binary gets boxes around both black holes from the χ criterion alone, merged when they meet.
+`adaptive` excludes `follow`. Checkpoints store the layout, so a resumed run equals a straight one bit for bit.
+On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
+when the boxes changed); stepping stays on the GPU and the results equal the processor's bit for bit.
+
+**GPU.** `device = "gpu"` runs flat, puncture, TOV and XCTS runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
 on the processor.
 
