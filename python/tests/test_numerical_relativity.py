@@ -112,10 +112,10 @@ def test_progress_exception_stops_the_run(tmp_path):
         nr.run(f, out=tmp_path, progress=stop)
 
 
-BINARY = REPO / "benchmarks" / "results" / "black_holes" / "binary_r1m.h5"
+BINARY = REPO / "studies" / "orbiting-binary" / "results" / "binary_r1m.h5"
 
 
-@pytest.mark.skipif(not BINARY.exists(), reason="needs the repository's benchmark results")
+@pytest.mark.skipif(not BINARY.exists(), reason="needs the repository's Study 3 results")
 def test_waves_equal_nr_run(tmp_path):
     w = nr.waves(BINARY, mass=1.01, order=1)
     assert list(w.radii) == [30.0, 40.0, 50.0] and w.l_max == 4 and w.resampled
@@ -146,7 +146,7 @@ def test_waves_equal_nr_run(tmp_path):
 
 def test_waves_errors():
     if not BINARY.exists():
-        pytest.skip("needs the repository's benchmark results")
+        pytest.skip("needs the repository's Study 3 results")
     with pytest.raises(ValueError, match="no series"):
         nr.waves(BINARY, mass=1.0, series="nothing")
     w = nr.waves(BINARY, mass=1.01, order=3)
