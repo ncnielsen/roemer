@@ -252,9 +252,12 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       *13 Dec, night: binary_r1_wide (chain_points 69 on every chain level) stopped at t = 65: a level-6 box would leave
       its level-5 parent while following (chain_points is the same on every chain level, so wider fine boxes need the
       parent chain wider still). Redo with chains_from one level later or a per-level chain size.*
-- [ ] 2g-c. The R1 waveform against the catalogue (user decision 14 Dec, for 0.7): the (2,2) strain against
+- [x] 2g-c. The R1 waveform against the catalogue (user decision 14 Dec, for 0.7): the (2,2) strain against
       SXS:BBH:1132 (peak amplitude and time, frequencies, mismatch; `benchmarks/tools/compare_catalogue.py`), with a
       convergence plot over the three resolutions, published on the study page.
+      *Done 14 Dec: Ψ₄ (2,2) mismatch with SXS:BBH:1132 3.5e-3, 1.7e-3, 8.5e-4 (coarse, 1.2×, 1.5×), halving with each
+      refinement; peak amplitude 0.5%, ringdown ω 0.1%; phase within 0.1 rad over the last 100 M. Strain mismatch ~2%,
+      limited by the short record. Figures and table on the Study 3 results page; benchmarks/results/black_holes/binary_r1.md.*
 - [x] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF. *Closed 12 Dec: chapter "Black holes and
       mesh refinement"; run files with `kind = "punctures"` and the observers horizon, track, psi4; website. Boxes that
       follow the punctures in run files belong to 2g/3c.*
@@ -713,6 +716,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 15:10: 2g-c done (Ψ₄ converges to SXS:BBH:1132, mismatch 8.5e-4 at the finest resolution), on the Study 3 page with the 2g-b findings (merger 7 M later than the paper; resolution, boxes, κ₁ and initial data excluded; gauge form next, for 0.8). User: release 0.7 tonight; final integration test running.
 - 14 Dec 2026, 14:20: 2g-b: spectral initial data leave R1's Ψ₄ peak at r = 40 at 213.3 (finite-difference 213.6): initial data excluded too (with resolution, box size and κ₁). User: no 0.7 release tonight; next the paper's gauge (Gamma-driver B form with advection, lapse with full K) as options, on a helper. New domains numericalrelativity.com and numerical-relativity.com: Route 53 zones, records and a certificate for all eight names requested; waiting for the name servers at the registrar.
 - 14 Dec 2026, 13:05: 2g-b: κ₁ = 0 leaves the Ψ₄ peak at r = 40 at 213.6 (κ₁ = 0.02: 213.6): constraint damping excluded. Next: R1 with spectral initial data (as the paper), queued on the 4090 after the star reference recording.
 - 14 Dec 2026, 12:20: fluid excision merged (GPU GF1–GF4 bit for bit on the RTX 4090). Study 2 at h = 0.125 (193³) now completes to t = 80: horizon from t = 51 (h = 0.25: 55), M_irr 1.4505 at t = 58 (h = 0.25: 1.4565 at t = 62; star's gravitational mass 1.4476, so 0.2% above it against 0.6%), then drifting down to 1.4437 by t = 80 (−0.5%; the area cannot shrink, so a numerical error of the shrinking coordinate horizon). Collapse time and late horizon need a third resolution.
