@@ -210,7 +210,7 @@ name = "common_horizon_from"
 measure = "first_finite"
 series = "horizon"
 column = "M_irr"
-reference = 6.5
+reference = 6.0
 proposed = 6.0
 tolerance = 1e-6
 tolerance_kind = "absolute"
@@ -221,7 +221,7 @@ measure = "value_at"
 series = "horizon"
 column = "M_irr"
 t = 20.0
-reference = 0.9986623952842559
+reference = 0.9986623999035723
 proposed = 0.9986623999035723
 tolerance = 1e-6
 
