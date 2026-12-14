@@ -10,7 +10,8 @@ All notable changes are recorded here. The format follows
 
 BSSN as a fourth formulation, for comparisons with published runs that used it: the moving-puncture BSSN with the
 conformal factor χ of Brügmann et al. 2008, on the processor and the GPU with the same results bit for bit. With it
-the R1 binary merges 3.3 M earlier than in Z4c, about half-way to the paper's time.
+the R1 binary's Ψ₄ peak at r = 40 comes at t = 210.3 (coarse) and 212.2 (1.5× resolution), converging towards
+Z4c's 213.6: the formulation does not explain the ~7 M to the paper (roadmap 2g-b stays open).
 
 ### Added
 - BSSN as a fourth formulation (roadmap 2g-b), for comparison with published runs: `Scheme::Bssn`, run files
