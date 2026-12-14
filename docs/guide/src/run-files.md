@@ -123,7 +123,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several) or "xcts" (thin-sandwich data), below
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data) or "lorene" (imported), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -259,6 +259,18 @@ spin = [0.0, 0.0, 0.0]
 
 With refinement, every level is solved in turn, with boundary values from its parent. `nr-run check` describes
 the data and solves them.
+
+**Binary neutron stars from LORENE** (`kind = "lorene"`, since release 0.9): a data set of the Meudon group's
+LORENE, evaluated at the run's grid points by the external program `lorene-export` (one level). See
+[Binary neutron stars](lorene.md) for the three steps.
+
+```toml
+[initial_data]
+kind = "lorene"
+file = "bns.values"      # written by lorene-export at the points of `nr-run lorene-points` (relative to where nr-run runs)
+rho_atm = 1e-10          # the atmosphere's density
+initial_gauge = "lorene" # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
+```
 
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
 `"z4cc"`, as in the [benchmarks](benchmarks.md).

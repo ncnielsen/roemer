@@ -18,5 +18,6 @@
 - [Black holes and mesh refinement](black-holes.md)
 - [Initial data: the extended conformal thin sandwich](initial-data.md)
 - [Neutron stars: the perfect fluid](fluids.md)
+- [Binary neutron stars: importing LORENE data](lorene.md)
 - [What the tests guarantee](validation.md)
 - [Reproducing the study](reproducing.md)

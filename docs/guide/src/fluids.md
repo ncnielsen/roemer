@@ -345,6 +345,7 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GF10 | the refined collapse, past the horizon's formation (a long test) |
 | GR11 | run files on the GPU, straight and stopped and resumed: a following star, and two stars with chains, both with tracers |
 | GF13 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
+| GR14 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
 
 ## Tracer particles
 

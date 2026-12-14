@@ -115,7 +115,7 @@ fn regrid_run(a: &crate::runfile::AdaptiveSpec, r: &mut RefinedTree, punctures: 
 }
 
 /// The boxes of `rf` (fields not set).
-fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
+pub(crate) fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
     let g = &rf.grid;
     let layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = match g.chains_from {
         Some(c) => {
@@ -219,9 +219,27 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
                 stars.iter().map(|s| crate::fluid_tree::stars::MovingStar { tov: crate::fluid3d::Tov::solve_eos(&eos, s.k, s.rho_c), position: s.position, velocity: s.velocity }).collect();
             r.fill_from_adm(|x| crate::fluid_tree::stars::superposed(&ms, x).0);
         }
+        // imported data (roadmap 5g): the values at every point of every box (the fluid is set up by run_fluid)
+        InitialDataSpec::Lorene(spec) => {
+            let data = crate::lorene::LoreneData::read(std::path::Path::new(&spec.file))?;
+            for node in r.levels.iter_mut().flatten() {
+                fill_lorene(&mut node.grid, node.origin, &data, spec, lapse)?;
+            }
+        }
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
     }
     let _ = psi;
+    Ok(())
+}
+
+/// The spacetime of imported LORENE data on a box centred at `origin`, after checking that every point was
+/// evaluated: the data set's lapse and shift, or the standard initial gauge (`lapse`, zero shift).
+fn fill_lorene(grid: &mut Z4cGrid, origin: [f64; 3], data: &crate::lorene::LoreneData, spec: &crate::runfile::LoreneSpec, lapse: InitialLapse) -> Result<(), String> {
+    let n = grid.n();
+    let global = |x: [f64; 3]| [x[0] + origin[0], x[1] + origin[1], x[2] + origin[2]];
+    data.check_covers((0..n * n * n).map(|p| global(grid.point(p / (n * n), (p / n) % n, p % n))))?;
+    let adm = data.adm((!spec.gauge_from_data).then_some(lapse));
+    grid.fill_from_adm(|x| adm(global(x)));
     Ok(())
 }
 
@@ -441,6 +459,13 @@ pub fn describe(rf: &RunFile) -> String {
                 bytes * n as f64 / 1e9
             );
         }
+    }
+    if let InitialDataSpec::Lorene(spec) = &rf.initial_data {
+        let gauge = if spec.gauge_from_data { "lapse and shift from the data set" } else { "standard initial gauge ([gauge] initial_lapse, zero shift)" };
+        s += &match crate::lorene::LoreneData::read(std::path::Path::new(&spec.file)) {
+            Ok(d) => format!("; initial data: {}; ideal gas with that Γ in the evolution, ρ_max = {:.4e}, atmosphere {:e}; {gauge}", d.describe(), d.rho_max(), spec.rho_atm),
+            Err(e) => format!("; initial data: imported from LORENE ({e})"),
+        };
     }
     if let InitialDataSpec::Xcts(x) = &rf.initial_data {
         let objects = match &x.star {
@@ -1857,9 +1882,20 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             let st = x.star.as_ref().expect("a star");
             (st.k, st.rho_c, st.rho_atm, 1.0, 0.0, Some(x))
         }
+        // imported data (roadmap 5g): the data set's two stars replace the TOV star below (K and ρ_c set from the
+        // data set once it is read: the TOV star of the same polytrope and the largest density, unused)
+        InitialDataSpec::Lorene(spec) => (0.0, 0.0, spec.rho_atm, 1.0, 0.0, None),
         _ => unreachable!(),
     };
-    let eos = rf.initial_data.fluid_eos().expect("a star");
+    let lorene = match &rf.initial_data {
+        InitialDataSpec::Lorene(spec) => Some((spec, crate::lorene::LoreneData::read(Path::new(&spec.file))?)),
+        _ => None,
+    };
+    // the equation of state: the run file's, or for imported data the data set's polytrope (a Γ-law gas)
+    let (eos, k, rho_c) = match &lorene {
+        Some((_, d)) => (d.eos()?, d.info.k, d.rho_max()),
+        None => (rf.initial_data.fluid_eos().expect("a star"), k, rho_c),
+    };
     for o in &rf.observe {
         if !["constraints", "adm", "fluid", "horizon", "fields", "tracers"].contains(&o.kind.as_str()) {
             return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields, tracers)", o.kind));
@@ -1869,7 +1905,11 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     let g = &rf.grid;
     let tov = Tov::solve_eos(&eos, k, rho_c);
     let half = (g.points - 1) as f64 / 2.0 * g.spacing;
-    if half < 1.2 * tov.radius_isotropic {
+    if let Some((_, d)) = &lorene {
+        if half < d.half_width_needed() {
+            return Err(format!("[grid] half-width {half:.2} does not hold the two stars with a margin: use at least {:.2}", d.half_width_needed()));
+        }
+    } else if half < 1.2 * tov.radius_isotropic {
         return Err(format!("[grid] half-width {half:.2} does not hold the star (isotropic radius {:.2}) with a margin: use at least {:.2}", tov.radius_isotropic, 1.2 * tov.radius_isotropic));
     }
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
@@ -1881,6 +1921,11 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::z4c_grid::Z4cBoundary::Sommerfeld);
     grid.set_radpower(Some(1.0));
     match xcts {
+        None if lorene.is_some() => {
+            let (spec, d) = lorene.as_ref().unwrap();
+            let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
+            fill_lorene(&mut grid, [0.0; 3], d, spec, lapse)?;
+        }
         None => grid.fill_from_adm(|x| tov.at(x).0),
         Some(spec) => {
             let sol = solve_xcts_star(spec, &tov, g.points, g.spacing)?;
@@ -1891,6 +1936,9 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
     // leaves the data untouched
     let fluid = Fluid3d::new(eos, &grid, rho_atm, |x| {
+        if let Some((_, d)) = &lorene {
+            return d.primitive(x);
+        }
         let mut q = tov.at(x).1;
         if pressure_factor != 1.0 {
             q[4] *= pressure_factor;
@@ -1916,16 +1964,33 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
+    let star_note = match &lorene {
+        Some((_, d)) => {
+            // the imported stars on the grid against the data set's own masses (roadmap 5g)
+            let (m_b, r_m) = (fz.fluid.rest_mass(), 0.9 * half);
+            let m_adm = crate::lorene::adm_mass_conformally_flat(&fz.grid, r_m, 24);
+            let note = format!(
+                "{}; on this grid: baryon mass {m_b:.5} (data set {:.5}), ADM mass {m_adm:.5} (conformally flat, r = {r_m:.2}; data set {:.5}); {}",
+                d.describe(),
+                d.info.baryon_masses[0] + d.info.baryon_masses[1],
+                d.info.adm_mass,
+                if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }
+            );
+            log(&format!("{name}: {note}"));
+            Some(note)
+        }
+        None => None,
+    };
     out.set_attr(
         "star",
-        &format!(
+        &star_note.unwrap_or_else(|| format!(
             "TOV {}, rho_c = {rho_c}: M = {:.6}, R = {:.4} (areal), {}{}",
             tov.describe_eos(),
             tov.mass,
             tov.radius,
             if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" },
             if xcts.is_some() { ", spacetime from an XCTS solve" } else { "" }
-        ),
+        )),
     );
     let names: Vec<String> = rf
         .observe

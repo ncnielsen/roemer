@@ -75,6 +75,24 @@ All notable changes are recorded here. The format follows
   adds the fluid's memory. On the GPU too (see the entry above); adaptive
   refinement with fluids and XCTS stars on refined levels are not available yet. One-level star runs and vacuum
   runs are unchanged bit for bit; `fields_output::BoxView::fluid` now takes the primitives at the points.
+- Binary-neutron-star initial data imported from LORENE (roadmap 5g): `[initial_data] kind = "lorene"` with
+  `file` (the evaluated values), `rho_atm` and `initial_gauge` (`"lorene"`: the data set's lapse and shift;
+  `"standard"`). The data are evaluated by LORENE itself at the run's own grid points, no interpolation:
+  `nr-run lorene-points FILE.toml` writes the points, the small C++ program `tools/lorene-export` (built against
+  LORENE; the software does not depend on it) evaluates a `Bin_NS` data set there, and the run reads and converts
+  the values (module `lorene`: units with LORENE's own constants, the shift's sign, κ → K; the Z4c variables and
+  the fluid's primitives; a check that every grid point was evaluated). The log and the output report the baryon
+  mass and the ADM mass on the grid next to the data set's (`lorene::adm_mass_conformally_flat`). The equation of
+  state is the data set's single polytrope, evolved as a Γ-law gas (`eos::Eos::GammaLaw` with the data's Γ;
+  `LoreneData::eos` refuses values off the stated polytrope). On one grid level, and on refined grids with fixed
+  boxes (the cell-centred fluid of 5f: `nr-run lorene-points` then also writes every box's cell centres, where the
+  fluid's primitives are taken; values without them are refused), on the processor and the GPU (test GR14 compares
+  a synthetic data set on two levels, with tracers, bit for bit, also stopped and resumed); boxes that follow the
+  stars are not available with imported data yet. `lorene::RawValues::synthetic_tov` writes a synthetic data set
+  (a TOV star in lorene-export's format) for tests. On
+  the 0.9 benchmark G2_I14vs14_D4R33_45km: baryon mass within 6e-5 of 3.25001, ADM mass 2.9988 ± 0.0005 (extrapolated in
+  radius) against 2.99844, the constraints converging inside the stars to a floor set by the data outside them. Guide:
+  "Binary neutron stars: importing LORENE data".
 - The initial-data (CTT) solve on the GPU (roadmap 3w-b): a spacetime-pumping run that evolves on the GPU now
   also solves its initial data there, minutes instead of 30–60 minutes on production grids, with the same result
   bit for bit. The conjugate-gradient iterations of its Poisson solves run on the card (`numerical-relativity-gpu`:
