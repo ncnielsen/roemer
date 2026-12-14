@@ -57,6 +57,7 @@
 //!
 //! [`XctsMatter`] supplies ρ, S and S_i at each point, optionally scaled by a power of ψ (the conformal
 //! rescaling ρ = ψ⁻ᵖρ̂ that some matter models use). [`TovMatter`] is a TOV star.
+#![allow(clippy::needless_range_loop)] // tensor-index loops read as the equations do
 
 use crate::boundary::coord;
 use crate::multigrid::VCycle;
