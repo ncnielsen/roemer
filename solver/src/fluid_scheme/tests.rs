@@ -5,7 +5,13 @@
 //! and [`crate::fluid_tree`].
 
 use super::*;
+use crate::eos::Eos;
 use crate::fluid::GammaLaw;
+
+/// The Γ-law gas as the fluids' equation of state (roadmap 5e).
+fn gas(gamma: f64) -> Eos {
+    Eos::GammaLaw(GammaLaw { gamma })
+}
 
 const FLAT_G: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0];
 
@@ -17,7 +23,7 @@ pub(crate) fn flat() -> Metric {
 /// A line of cells along x on flat space, evolved by TVD RK3 with the face fluxes of `scheme`: periodic, or
 /// outflow (the edge cells copied outward).
 struct Line {
-    val: Valencia,
+    eos: Eos,
     scheme: FluidScheme,
     h: f64,
     periodic: bool,
@@ -27,11 +33,16 @@ struct Line {
 
 impl Line {
     fn new(gamma: f64, scheme: FluidScheme, n: usize, x0: f64, x1: f64, periodic: bool, prim: impl Fn(f64) -> Prim5) -> Self {
-        let val = Valencia { eos: GammaLaw { gamma }, rho_atm: 1e-12 };
+        let eos = gas(gamma);
+        let val = Valencia { eos: &eos, rho_atm: 1e-12 };
         let h = (x1 - x0) / n as f64;
         let q: Vec<Prim5> = (0..n).map(|i| prim(x0 + (i as f64 + 0.5) * h)).collect();
         let u = q.iter().map(|q| val.to_cons(&flat(), q)).collect();
-        Self { val, scheme, h, periodic, u, q }
+        Self { eos, scheme, h, periodic, u, q }
+    }
+
+    fn val(&self) -> Valencia<'_> {
+        Valencia { eos: &self.eos, rho_atm: 1e-12 }
     }
 
     fn cell(&self, i: isize) -> usize {
@@ -42,13 +53,13 @@ impl Line {
     fn rhs(&mut self, u: &[Cons5], dt: f64) -> Vec<Cons5> {
         let m = flat();
         let n = u.len();
-        let q: Vec<Prim5> = (0..n).map(|i| self.val.to_prim(&m, &u[i], &self.q[i]).unwrap()).collect();
+        let q: Vec<Prim5> = (0..n).map(|i| self.val().to_prim(&m, &u[i], &self.q[i]).unwrap()).collect();
         self.q.clone_from(&q);
         let faces: Vec<Cons5> = (0..=n as isize)
             .map(|f| {
                 let idx: [usize; 6] = std::array::from_fn(|k| self.cell(f - 3 + k as isize));
                 let s: [Prim5; 6] = std::array::from_fn(|k| q[idx[k]]);
-                self.val.face_flux(&self.scheme, &m, &m, &s, &u[idx[2]], &u[idx[3]], 0, dt / self.h)
+                self.val().face_flux(&self.scheme, &m, &m, &s, &u[idx[2]], &u[idx[3]], 0, dt / self.h)
             })
             .collect();
         (0..n).map(|i| std::array::from_fn(|v| -(faces[i + 1][v] - faces[i][v]) / self.h)).collect()
@@ -66,7 +77,7 @@ impl Line {
         let k = self.rhs(&u2, dt);
         self.u = comb(1.0 / 3.0, &u0, 2.0 / 3.0, &u2, 2.0 / 3.0 * dt, &k);
         let m = flat();
-        self.q = (0..self.u.len()).map(|i| self.val.to_prim(&m, &self.u[i], &self.q[i]).unwrap()).collect();
+        self.q = (0..self.u.len()).map(|i| self.val().to_prim(&m, &self.u[i], &self.q[i]).unwrap()).collect();
     }
 
     /// Evolve to `t_end` with Δt = `cfl`·h (the last step shortened).
@@ -258,7 +269,6 @@ fn shock_tube_error(scheme: FluidScheme, g: f64, l: St, r: St, n: usize, cfl: f6
 /// and "∼ 3.7").
 #[test]
 fn the_exact_riemann_solver_is_consistent() {
-    let val = |g: f64| Valencia { eos: GammaLaw { gamma: g }, rho_atm: 1e-12 };
     for (name, g, l, r) in problems() {
         let e = Exact::new(g, l, r);
         let (vl, _, _) = Exact::behind(g, l, e.p, -1.0);
@@ -271,8 +281,8 @@ fn the_exact_riemann_solver_is_consistent() {
                 continue;
             }
             let (qa, qb) = ([a.rho, a.v, 0.0, 0.0, a.p], [rho_b, e.v, 0.0, 0.0, e.p]);
-            let (fa, fb) = (val(g).flux(&m, &qa, 0).0, val(g).flux(&m, &qb, 0).0);
-            let (ua, ub) = (val(g).to_cons(&m, &qa), val(g).to_cons(&m, &qb));
+            let (fa, fb) = (Valencia { eos: &gas(g), rho_atm: 1e-12 }.flux(&m, &qa, 0).0, Valencia { eos: &gas(g), rho_atm: 1e-12 }.flux(&m, &qb, 0).0);
+            let (ua, ub) = (Valencia { eos: &gas(g), rho_atm: 1e-12 }.to_cons(&m, &qa), Valencia { eos: &gas(g), rho_atm: 1e-12 }.to_cons(&m, &qb));
             for v in 0..5 {
                 let (ja, jb) = (fa[v] - vs * ua[v], fb[v] - vs * ub[v]);
                 assert!((ja - jb).abs() < 1e-8 * (1.0 + ja.abs()), "{name}, component {v}: {ja} vs {jb}");
@@ -400,7 +410,8 @@ fn reconstructions_on_polynomials_and_jumps() {
 /// the Valencia flux.
 #[test]
 fn hllc_contacts_and_curved_faces() {
-    let val = Valencia { eos: GammaLaw { gamma: 5.0 / 3.0 }, rho_atm: 1e-12 };
+    let eos = gas(5.0 / 3.0);
+    let val = Valencia { eos: &eos, rho_atm: 1e-12 };
     let m = flat();
     // stationary contact
     let (l, r) = ([1.0, 0.0, 0.0, 0.0, 1.0], [10.0, 0.0, 0.0, 0.0, 1.0]);
@@ -431,7 +442,8 @@ fn hllc_contacts_and_curved_faces() {
 /// and where they already do the flux is unchanged.
 #[test]
 fn the_positivity_limiter_keeps_half_updates_positive() {
-    let val = Valencia { eos: GammaLaw { gamma: 2.0 }, rho_atm: 1e-12 };
+    let eos = gas(2.0);
+    let val = Valencia { eos: &eos, rho_atm: 1e-12 };
     let m = flat();
     let (qb, qc) = ([1e-10, 0.0, 0.0, 0.0, 1e-16], [1e-3, -0.5, 0.0, 0.0, 1e-4]);
     let (ub, uc) = (val.to_cons(&m, &qb), val.to_cons(&m, &qc));
