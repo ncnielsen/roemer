@@ -29,3 +29,24 @@ needs runs to t ≈ 300 (the waveform extrapolated from r = 50 ends ~25 M after 
 under way on the 4090.
 
 Files: `binary_r1*.h5` (all series), `binary_r1*_waves.csv` (u, R ψ_lm and R h_lm at infinity).
+
+## The merger time against the paper (2g-b, 14 Dec 2026)
+
+The time of the maximum of |r Ψ₄| (2,2) at r = 40, in code units (parabola through the three samples around the peak):
+
+| Run | r = 30 | r = 40 | r = 50 | common horizon from |
+|---|---|---|---|---|
+| coarse | 202.5 | 213.6 | 223.7 | 162 |
+| 1.2× | 202.0 | 213.1 | 224.4 | 162 |
+| 1.5× | 202.6 | 213.6 | 223.9 | 162 |
+| wider boxes (binary_r1_wide, finest boxes 1.5× wider, outer boundary 96; to t = 250) | 203.0 | 213.2 | 223.2 | 162 |
+
+Neither resolution nor the size of the refinement boxes moves the peak: it is at 213.2–213.6 in every run.
+
+Brügmann et al. 2008 (PRD 77, 024027, Sec. VI.B, read in the paper 14 Dec 2026): "the time of the maximum amplitude
+in rΨ4 (extracted at 40M) … tmax = 203.9 ± 0.2M for the fourth-order accurate results", in units of the total
+black-hole mass M = M₁ + M₂ = 1.010. In those units our peak is at 213.2 / 1.010 = 211.1 M (extraction at
+40.4 code units would move it by under 1 M), so the difference is about 7 M, not 10. Remaining differences between the
+two set-ups: their BSSN (χ) with the Gamma-driver in its B form with advection ("000"), η = 2/M, against our Z4c
+(κ₁ = 0.02) with the integrated Gamma-driver; in moving-puncture gauges the coordinate time of the merger depends on
+such choices by a few M. Open: runs with κ₁ = 0 and with the paper's form of the shift condition.
