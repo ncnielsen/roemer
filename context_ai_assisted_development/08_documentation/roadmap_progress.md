@@ -303,8 +303,16 @@ processor, 30–60 min with the GPU idle, before 1.5–2 h of GPU evolution: a r
       Resumed or finished runs get nothing prepared; a failed preparation fails that file at its turn. Format-2 runs not overlapped (cheap puncture
       data). Overlap (first): solve the next point's initial data on the processor while the GPU evolves the current
       one; a queue that prepares one point ahead (memory for one extra state). Results bit for bit as before.
-- [ ] 3w-b. The initial-data solve on the GPU (CTT kernels), minutes instead of an hour; verified against the CPU
-      solve as the evolution is.
+- [x] 3w-b. *Done 14 Dec, merged 14 Dec (GP15–GP18 passed on the RTX 4090: 0 values differ; n = 129: 146 s → 8 s): the conjugate-gradient iterations of the CTT's Poisson
+      solves (≈ 98% of its time, measured at n = 97) run on the GPU (`gpu/src/poisson.rs`, `poisson.cu`); set-up and
+      finishing stay the processor's code. Dot products now summed in a fixed order on the processor too
+      (`poisson::dot`, 65 536 strided partial sums added in order; the GPU downloads its partial sums and adds them
+      with the same function), so GPU = processor bit for bit; CPU suite passes. Kernels checked on the processor:
+      `poisson.cu` compiled as C++ with -ffp-contract=off, driven by the GPU host loop: n = 33, 49, 65 all values
+      identical to the Rust solve (with contraction on: 86 645 of 117 649 differ). A run with `gpu = true` solves its
+      CTT on the GPU (`NR_CTT_ON_CPU` forces the processor; falls back on failure); prepared-ahead data stay on the
+      processor. Tests GP15–GP17 (gpu crate), GP18.* The initial-data solve on the GPU (CTT
+      kernels), minutes instead of an hour; verified against the CPU solve as the evolution is.
 Both in the code on `main`; the running production series stays on its frozen code.
 
 ## 3z. Data-centre GPUs, rented (user request 11 Dec 2026)
@@ -731,6 +739,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 14 Dec 2026, 09:00: user decision D16: after each reproduction, offer the results to the paper's authors freely (no strings, no credit taken), with a way to rerun them on their own hardware; messages drafted by Claude, approved and sent by the user.
 - 14 Dec 2026, 08:40: user decisions: 2g-c (R1 waveform against SXS:BBH:1132 with a convergence plot) joins 0.7; D15: no artificial release rhythm, credibility from reproduced studies (frontier papers above all). Found and fixed: a merged refinement box was sized for the moment of merging only and became too small a quarter orbit later (the wide-box R1 stop at t = 65); merged boxes now cover their boxes at any orientation (test merged_boxes_still_fit_after_the_points_rotate).
 - 14 Dec 2026, 06:10: 3w-b done on branch feat/gpu-ctt-3w-b: the CTT initial-data solve's CG on the GPU, bit for bit (GP15–GP18 on the RTX 4090: 0 values differ; the CPU dot product now sums in a fixed order); n = 129: 146 s → 8 s, 18× (beside production). Kept on the branch for 0.8, merged after the 0.7 release.
+- 14 Dec 2026, 05:25: 3w-b done on a branch (GPU tests pending): CTT Poisson iterations on the GPU, bit for bit the processor's (fixed-order dot products on both); C++ check of the kernels identical at n = 33–65; GP15–GP18 to run on the RTX 4090.
 - 14 Dec 2026, 04:10: ticked the 0.7 items already merged into main (2l, 3v-a, 3v-b, 3v-e, 3v-f, 6r with its references); 0.7 now waits only for 2g-b (the wide-box R1 run on iconia's 4090).
 - 14 Dec 2026, 03:55: RunPod community RTX 4090: six attempts on at least three distinct hosts (drivers 580.173/580.196) all fail cuInit with error 999 (CUDA_ERROR_UNKNOWN), also with NVIDIA's own CUDA 12.8 image and PyTorch, so a host problem, not ours; retries stopped. 2g-b's wide-box run waits for iconia's 4090 after production.
 - 14 Dec 2026, 03:05: 3d + 7f (adaptive refinement, user and matter tags) done on branch feat/adaptive-3d; GPU suite 24/24 on the RTX 4090 (GR7: 16 regrids, 0 values differ; GR8 run file bit for bit); kept on the branch for 0.8. Wide-box R1 run (2g-b): three community RTX 4090 hosts broken (two CUDA_ERROR_UNKNOWN at start, one never started), $0.27 in all; waiting for a community host or iconia's 4090.
