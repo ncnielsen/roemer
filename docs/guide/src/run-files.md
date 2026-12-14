@@ -170,7 +170,18 @@ velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotr
 
 [evolution]
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
+fluid_excision_lapse = 0.2   # inside a black hole formed by collapse: the fluid is held at the atmosphere
+                             # where the lapse is below this, inside the apparent horizon; 0 turns it off
 ```
+
+**When a star collapses.** Once a `horizon` observer has found an apparent horizon, the fluid inside it is held at
+the atmosphere wherever the lapse is below `fluid_excision_lapse` (default 0.2), and wherever its primitive
+variables can't be recovered. Without this, the fluid near
+the centre of the young black hole sooner or later produces a state faster than light and the run stops a few M
+after the horizon forms. Nothing outside the horizon is touched, and a run in which no horizon appears is the same
+bit for bit as before. The log says when it first acts ("fluid held at the atmosphere where α < 0.2 inside the
+apparent horizon (r < …; …), from t = …"), and the output keeps that line as the attribute `fluid_excision`. Without
+a `horizon` observer it never acts. [Neutron stars](fluids.md) explains the choice.
 
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
 `"z4cc"`, as in the [benchmarks](benchmarks.md).

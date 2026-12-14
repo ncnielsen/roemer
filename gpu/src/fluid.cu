@@ -151,6 +151,28 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
     return 0;
 }
 
+// Fluid3d::inside_horizon: point p within excision_radius of the grid centre (the same operations as
+// Fluid3d::coords, so the same decision)
+__device__ __forceinline__ bool fl_inside(long p, int n, double h, double excision_radius) {
+    double c = (double)(n - 1) / 2.0;
+    double x = ((double)(p / ((long)n * n)) - c) * h, y = ((double)((p / n) % n) - c) * h, z = ((double)(p % n) - c) * h;
+    return x * x + y * y + z * z < excision_radius * excision_radius;
+}
+
+// Fluid3d::recover: hydro-excision inside the apparent horizon (the atmosphere where the lapse is below
+// excision_lapse, and where the recovery fails), else to_prim. Returns 0, 1 for a failed recovery in the matter
+// outside it, 2 when the excision acted (q is the atmosphere).
+__device__ __forceinline__ int fl_recover(double gamma, double rho_atm, double excision_lapse, double excision_radius, long p, int n,
+                                          double h, const double* m, const double* u, const double* guess, double* q) {
+    bool inside = fl_inside(p, n, h, excision_radius);
+    if (m[MAL] < excision_lapse && inside) { fl_atm(gamma, rho_atm, q); return 2; }
+    if (fl_to_prim(gamma, rho_atm, m, u, guess, q) != 0) {
+        if (inside) { fl_atm(gamma, rho_atm, q); return 2; }
+        return 1;
+    }
+    return 0;
+}
+
 // Fluid3d::mean: the metric of a face (only γ, γ^-1, √γ, K, α, β are used by the flux)
 __device__ __forceinline__ void fl_mean(const double* a, const double* b, double* o) {
     for (int c = 0; c < 6; c++) o[MG + c] = 0.5 * (a[MG + c] + b[MG + c]);
@@ -263,18 +285,21 @@ extern "C" __global__ void fluid_metric(const double* __restrict__ zu, double* _
     m[MSQ] = sqrt(fl_det(m + MG));
 }
 
-// q = to_prim(u) at every point, the old q as the guess; err = 1 on a failed recovery in the matter
+// q = to_prim(u) at every point, the old q as the guess (the atmosphere where excised); err[0] = the first
+// point + 1 of a failed recovery in the matter, err[1] = 1 once the excision has acted (Fluid3d::excised)
 extern "C" __global__ void fluid_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met,
-                                         int n, double gamma, double rho_atm, int* err) {
+                                         int n, double h, double gamma, double rho_atm, double excision_lapse, double excision_radius, int* err) {
     long npts = (long)n * n * n;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    if (fl_to_prim(gamma, rho_atm, met + p * MSZ, u + p * 5, guess, out) != 0) {
+    int r = fl_recover(gamma, rho_atm, excision_lapse, excision_radius, p, n, h, met + p * MSZ, u + p * 5, guess, out);
+    if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
         return;
     }
+    if (r == 2) err[1] = 1;
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
 }
 
@@ -345,17 +370,20 @@ extern "C" __global__ void fluid_stress(const double* __restrict__ q, const doub
 
 // Fluid3d::update_primitives: q from u at every point; atmosphere cells made consistent
 extern "C" __global__ void fluid_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met,
-                                             int n, double gamma, double rho_atm, int* err) {
+                                             int n, double h, double gamma, double rho_atm, double excision_lapse, double excision_radius,
+                                             int* err) {
     long npts = (long)n * n * n;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     const double* m = met + p * MSZ;
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    if (fl_to_prim(gamma, rho_atm, m, u + p * 5, guess, out) != 0) {
+    int r = fl_recover(gamma, rho_atm, excision_lapse, excision_radius, p, n, h, m, u + p * 5, guess, out);
+    if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
         return;
     }
+    if (r == 2) err[1] = 1;
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
     if (out[0] <= rho_atm && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) fl_to_cons(gamma, m, out, u + p * 5);
 }
