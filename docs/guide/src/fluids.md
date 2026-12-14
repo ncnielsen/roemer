@@ -183,6 +183,7 @@ These are the checks (`fluid_tree` and `runner::refined_fluid` tests):
 | Static TOV star on two and three levels, spacetime fixed, to t = 10 | central density within 0.17% (two levels, h = 0.5 and 0.25; three levels, h = 1 to 0.25: 0.17%), as on one level at h = 0.25 (0.17%); refining both levels to 0.25 and 0.125 gives 0.046%, second order |
 | Boosted star (v = 0.2) coupled to Z4c, its box following | with lapse and shift held at the boosted star's it moves 0.988 against v t = 1.0 by t = 5; the box follows; the largest density stays within 0.07%, the rest mass within 0.1% |
 | Stop and resume of a refined, coupled star | bit for bit |
+| Collapse of the unstable star on three levels (h = 0.5 to 0.125, inward kick 0.15) | horizon at t = 26, excision acts inside it, the run goes on; M_irr settles at 1.487 by t = 45, 0.1% of the rest mass left outside |
 
 With the usual moving-puncture gauge the boosted star moves more slowly in the coordinates (0.41 by t = 5): the
 Gamma driver's damping removes the shift that comes with the boost, and the coordinate speed depends on the shift.

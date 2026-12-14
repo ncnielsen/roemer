@@ -457,7 +457,8 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       Results: D, S_i, τ conserved to 2e-14 across levels (1.8e-5 without refluxing), 4e-15 through box moves;
       shock tube into a box closer to the fine 1D solution than one level (0.073 vs 0.111); static TOV on 2/3 levels
       0.17% to t = 10 (one level at the finest spacing 0.17%), second-order convergence; boosted star followed (0.988
-      vs vt = 1 in frozen gauge); refined stop/resume bit for bit. Single-level stars and vacuum runs unchanged bit
+      vs vt = 1 in frozen gauge); refined stop/resume bit for bit; refined collapse (3 levels to h = 0.125, kick 0.15)
+      forms its horizon at t = 26 and runs on with the excision (M_irr 1.487 at t = 45). Single-level stars and vacuum runs unchanged bit
       for bit (TOV, Cowling, collapse, R1 coarse, head-on). Open: GPU port, adaptive refinement with fluids, XCTS
       stars on refined levels, proper BNS data (5g).*
 - [ ] 5g. Binary neutron-star initial data: import of standard solver outputs (e.g. FUKA, LORENE).
