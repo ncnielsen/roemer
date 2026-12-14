@@ -63,6 +63,14 @@ All notable changes are recorded here. The format follows
   `NR_REGRESSION_CASES` picks cases. Run before every release.
 - `nr_run::analyse_waves` (the numbers of `nr-run waves`, whose output is unchanged) and `nr_run::run_format_2` (one
   format-2 run as `nr-run run` does it) for programs and tests.
+- Fused RK4 stages on the GPU (roadmap 3v-d): each classical RK4 stage computes the Z4c right-hand side at a
+  point and writes that point's next stage and running sum at once (kernels `z4c_rk4_interior`,
+  `z4c_rk4_band`), instead of storing the right-hand side and updating in separate kernels. A step moves about
+  17 instead of 31 arrays of the state through memory; the arithmetic is the same operations in the same order,
+  so results are unchanged, bit for bit (GPU test GP14 against the former path and the processor; GR1–GR6).
+  Uniform grids and every level and box of the refinement steppers; the low-storage integrator already worked
+  this way. The NewRad band takes the interior right-hand side it needs from a small buffer on the faces of
+  the interior (6 n² points). The refinement kernels `rf_set` and `rf_acc_add` are gone.
 
 ## [0.6.0] — 2026-12-13
 
