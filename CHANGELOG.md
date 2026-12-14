@@ -7,6 +7,24 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Higher-order fluid numerics (roadmap 5d, for 0.9), chosen under `[evolution]`: `fluid_reconstruction = "mc"`
+  (default), `"wenoz"` (fifth-order WENO-Z, Borges et al. 2008), `"ppm"` (Colella & Woodward 1984 as in Mignone,
+  Plewa & Bodo 2005, flattening without contact steepening) or `"mp5"` (Suresh & Huynh 1997); `fluid_riemann =
+  "hlle"` (default) or `"hllc"` (Mignone & Bodo 2005, solved in the face's Eulerian frame as Kiuchi et al. 2022 do);
+  `fluid_positivity = true` (the limiter of Hu, Adams & Shu 2013 in WhiskyTHC's form, Radice et al. 2014: each
+  face's flux blended with Lax–Friedrichs so that D stays positive). One level and refined grids (four ghost layers
+  for the higher-order reconstructions, refluxing exact), processor and GPU (`fluid.cu`, `fluid_cells.cu`), every
+  option equal on both bit for bit. Without the keys, runs and checkpoints are unchanged bit for bit (module
+  `fluid_scheme`; `Fluid3d::scheme`, `CellFluid::with_scheme`, `FluidTree::with_scheme`). Tests: shock tubes (Mignone
+  & Bodo 1–2, Martí & Müller blast waves 1–2) for every reconstruction with HLLE and HLLC against an exact Riemann
+  solver (Pons, Martí & Müller 2000); fifth order for WENO-Z and MP5 on a smooth wave; TOV stars on one level and two
+  (central-density drift 5× smaller than MC with WENO-Z and MP5); a boosted star; refluxing with four ghost layers;
+  GPU tests GF11 (one level, all 16 combinations, and the limiter acting) and GF12 (refined, all combinations, a
+  boosted star followed). Also: the primitive recovery accepts a Newton correction of at most 10⁻¹⁰ p after
+  its 100 iterations, where round-off at W ≈ 4 (blast wave 2) kept it above the 10⁻¹⁴ test and stopped the run;
+  recoveries that converged before are untouched (processor and GPU). With 5e's equations of state the fallback sits
+  in `Eos::to_prim` (and `eos_to_prim` of `eos.cu`) and applies to the Γ-law and to the piecewise polytrope alike
+  (whose own test is 10⁻¹²: the same acceptance after the iterations, a recovery that converged is unchanged).
 - Stars on refined grids on the GPU (roadmap 5f, for 0.9): `[evolution] device = "gpu"` with a refined fluid run
   (`tov` with `levels > 1`, or `kind = "stars"`; chains, `follow`, Cowling or coupled to Z4c) evolves on the card
   through `nr-run`, its output and checkpoints equal to the processor's bit for bit, also when stopped and resumed
