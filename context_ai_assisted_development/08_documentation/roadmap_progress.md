@@ -804,6 +804,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 04:00: RELEASE 0.8.0 published (pre-approved): six crates on crates.io, numerical-relativity 0.8.0 on PyPI (wheel + sdist, 7 Python tests passed), tag v0.8.0, guide-release at v0.8.0, website deployed. Integration test 17/17 (log benchmarks/regression/logs/release_0.8.0.log).
 - 15 Dec 2026, 02:20: user decision: after the 0.8 release, move Study 3 from benchmarks/ (runs/black_holes, results/black_holes) to studies/orbiting-binary/ (README, runs, results) like Studies 1 and 2, updating every reference (integration test, guide, scripts, website links).
 - 15 Dec 2026, 01:50: user pre-approved the whole 0.8 release (crates.io and PyPI 0.8.0), to be published once the integration test passes.
 - 15 Dec 2026, 01:30: 0.8 merged into main (integrate-0.8: 3w-b, 3d, 7f, 7d, 3y-5): CPU suite 281 passed; GPU suite on the RTX 4090 29/29 plus the pump GPU tests, bit for bit where required.
