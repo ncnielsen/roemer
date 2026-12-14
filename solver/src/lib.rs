@@ -41,6 +41,8 @@
 
 
 pub mod boundary;
+/// 3D output for ParaView and VisIt (XDMF + HDF5): the `fields` observer.
+pub mod fields_output;
 pub mod flux;
 /// Relativistic perfect fluid, 1D special relativity: the Riemann-problem tests of the numerics.
 pub mod fluid;

@@ -427,7 +427,20 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 7e. Task-based parallelism for many nodes (asynchronous, with load balancing), building on 4a/4b.
 - [ ] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
 - [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
-- [ ] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
+- [x] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
+      *Done 13 Dec (branch); moved into 0.7 by user decision 14 Dec 2026 (visualisations of study results). Observer `kind = "fields"` (keys fields, levels, stride, precision) writes
+      XDMF 2 + HDF5 (hdf5-pure, no new dependency): `<name>_<series>.xmf`, a temporal collection rebuilt atomically at
+      every output from two series in `<name>.h5` (so checkpoints carry it), and one HDF5 file per output time, each
+      refinement box a 3DCoRectMesh block in global coordinates (z slowest). Derived: H, |M|, ψ, K, |Ψ₄|; star runs
+      rho, press, vel. `nr-run check` gives MB per output and the total. Tests: the XDMF parsed as XML, data read back
+      with the crate equal the grid bit for bit, χ equals the Brill–Lindquist formula at the XDMF coordinates; stop
+      and resume give byte-identical files (black holes with chains, and a star). Also opened with h5py (HDF5 2.0.0):
+      all checks pass. ParaView/VisIt themselves not installed here, so not yet opened in them. GPU path by reading:
+      observer steps already download the whole state (`fresh`).*
+      *14 Dec, merged into the 0.7 work: Ψ₄ as a field (`psi4_re`, `psi4_im`; bit for bit equal to the wave extraction at
+      grid points, Teukolsky test), plane output (`plane`, `plane_at`: one layer per box, every level), the script
+      benchmarks/tools/render_fields.py (film + still, levels painted coarsest to finest, r Re Ψ₄) and the run file
+      binary_r1_movie.toml (R1's orbital plane every 1 M, 0.15 GB) for the Study 3 animation, to run on the GPU.*
       *Website (user, 14 Dec): good visualizations also go into an Examples section on the Home page, each with a link
       to its study.*
 - [ ] 7i. A Python interface: set up, run and analyse from Python and notebooks.
@@ -611,7 +624,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   production, finer runs rented by cost per run (hourly price × GP4 ns per point, e.g. community RTX 4090 $0.34/h ×
   13.3 ns); the user is asked before each batch with its price.
   Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
-- **0.8 Adaptive refinement and tools** — items 3d, 7f, 7i, 3y-5, 3y-6, 7d, 3w-b, 3v-c (7d, 3w-b, 3v-c moved from 0.7, user decision 13 Dec). Refinement by an error criterion and by tags set by users and matter models, 3D output for ParaView and VisIt, a Python interface, duplicate-run verification across machines.
+- **0.8 Adaptive refinement and tools** — items 3d, 7f, 7i, 3y-5, 3y-6, 7d, 3w-b, 3v-c (7d, 3w-b, 3v-c moved from 0.7, user decision 13 Dec; 7h moved to 0.7, 14 Dec). Refinement by an error criterion and by tags set by users and matter models, a Python interface, duplicate-run verification across machines.
   Studies: Scalar-field collapse through the critical threshold (scaling and echoing).
 - **0.9 Neutron-star mergers** — items 5d, 5e, 5f, 5g, 5l. Higher-order fluid numerics, piecewise-polytropic and tabulated equations of state, fluids on refined grids, binary neutron-star initial data from standard solvers, tracer particles.
   Studies: Binary neutron-star merger: remnant, delayed or prompt collapse, ejected mass.
@@ -689,6 +702,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 ## Log
 - 14 Dec 2026, 08:45: production GPU queue paused at 07:51. The queued Study 2 run at h = 0.125 (193³) then ran and failed at t = 58.5, a few M after the horizon forms: NaN at the centre inside the horizon (con2prim). The h = 0.25 run survives; a helper is adding the standard treatment of the fluid deep inside the horizon. Release integration test running on the 4090.
 - 14 Dec 2026, 09:40: user decision: 7h (3D output) moves into 0.7 for visualizations of study results; first an animation of R1 in the orbital plane (χ, α, Re Ψ₄); Ψ₄ added as a field and a render script (benchmarks/tools/render_fields.py), on a helper branch.
+- 14 Dec 2026, 10:30: 7h merged into main for 0.7: Ψ₄ as a field, orbital-plane output, render script, binary_r1_movie.toml (CPU suite 248 passed on the branch).
 - 14 Dec 2026, 09:00: user decision D16: after each reproduction, offer the results to the paper's authors freely (no strings, no credit taken), with a way to rerun them on their own hardware; messages drafted by Claude, approved and sent by the user.
 - 14 Dec 2026, 08:40: user decisions: 2g-c (R1 waveform against SXS:BBH:1132 with a convergence plot) joins 0.7; D15: no artificial release rhythm, credibility from reproduced studies (frontier papers above all). Found and fixed: a merged refinement box was sized for the moment of merging only and became too small a quarter orbit later (the wide-box R1 stop at t = 65); merged boxes now cover their boxes at any orientation (test merged_boxes_still_fit_after_the_points_rotate).
 - 14 Dec 2026, 06:10: 3w-b done on branch feat/gpu-ctt-3w-b: the CTT initial-data solve's CG on the GPU, bit for bit (GP15–GP18 on the RTX 4090: 0 values differ; the CPU dot product now sums in a fixed order); n = 129: 146 s → 8 s, 18× (beside production). Kept on the branch for 0.8, merged after the 0.7 release.
@@ -702,6 +716,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 13 Dec 2026, 22:31: 6r done (references to record on the GPU): release integration test (R1 binary, star collapse, head-on on the GPU against benchmarks/regression/reference.toml); R1 references from binary_r1.h5; star and head-on to be recorded on the 4090.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.
 - 13 Dec 2026, 22:54: 7i layer 1 done on a branch: Python module numerical_relativity (PyO3 + maturin; check, run, load, waves, version, plugins), tests and guide chapter; not published.
+- 13 Dec 2026, 21:27: 7h done on a branch: `fields` observer, XDMF + HDF5 3D output for ParaView/VisIt (every refinement box a block, resumable byte for byte, disk estimate in `nr-run check`); checked with h5py.
 - 13 Dec 2026, 21:24: 7i scope decided by the user: Python layer 1 for 0.8, PyPI name numerical-relativity.
 - 13 Dec 2026, 22:50: 3v-f done: horizon search 6–9× cheaper in processor time with every reported number bit for bit (grid values cached per search, batched Y_lm, parallel nodes); failed common searches retried after the separation shrinks 10% (`retry_shrink`). The AKV was never the cost (1–3%).
 - 13 Dec 2026, 20:50: 0.7 scope decided by the user: precise initial data and speed (2l, 3v-b, 3v-e done on branches; 3v-f, 3v-d, 7c, 2g-b); 7d, 3w-b, 3v-c to 0.8. New items 3v-f, 2g-b.

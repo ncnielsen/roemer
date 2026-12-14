@@ -193,13 +193,47 @@ impl Z4cGrid {
         PeriodicConstraints { hamiltonian_linf: hl, hamiltonian_l2: (h2 / c).sqrt(), momentum_linf: ml, momentum_l2: (m2 / c).sqrt() }
     }
 
+    /// The Hamiltonian constraint H and |M| = (γ^ij M_i M_j)^½ at every point (x-major order, as the grid's
+    /// points), with the matter source from outside the grid if given (as [`Self::constraints_in_shell_with`]).
+    /// NaN within 4 points of a face of a radiative grid, where the stencils would leave the grid; a periodic
+    /// grid has values everywhere. For 3D output (`fields` observer).
+    pub fn constraint_fields(&self, source: Option<&ExternalSource<'_>>) -> (Vec<f64>, Vec<f64>) {
+        let [nx, ny, nz] = self.dims;
+        let ranges = match self.boundary {
+            Z4cBoundary::Periodic => [0..nx, 0..ny, 0..nz],
+            Z4cBoundary::Sommerfeld => [4..nx - 4, 4..ny - 4, 4..nz - 4],
+        };
+        let mut order = Vec::new();
+        for ix in ranges[0].clone() {
+            for iy in ranges[1].clone() {
+                for iz in ranges[2].clone() {
+                    order.push((ix * ny + iy) * nz + iz);
+                }
+            }
+        }
+        let (mut ham, mut mom) = (vec![f64::NAN; nx * ny * nz], vec![f64::NAN; nx * ny * nz]);
+        let mut k = 0;
+        self.constraint_sweep(ranges, source, |_| true, |_, h, _, mm, _| {
+            ham[order[k]] = h;
+            mom[order[k]] = mm.sqrt();
+            k += 1;
+        });
+        (ham, mom)
+    }
+
+    /// The indices along each axis where [`Self::weyl_fields`] computes E_ij and B_ij (zero elsewhere).
+    pub fn weyl_range(&self) -> std::ops::Range<usize> {
+        let inner = self.interior();
+        inner.start + 2..inner.end - 2
+    }
+
     /// H and M_i at every point of `ranges` whose coordinates pass `keep`, in index order:
     /// `visit(x, H, M_i, γ^ij M_i M_j, √γ)`. Neighbours wrap on a periodic grid.
     fn constraint_sweep(
         &self,
         ranges: [std::ops::Range<usize>; 3],
         source: Option<&ExternalSource<'_>>,
-        keep: impl Fn([f64; 3]) -> bool,
+        keep: impl Fn([f64; 3]) -> bool + Sync,
         mut visit: impl FnMut([f64; 3], f64, [f64; 3], f64, f64),
     ) {
         let h = self.h;
@@ -253,151 +287,167 @@ impl Z4cGrid {
             }
         };
         let sym = |i: usize, j: usize| [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j];
-        for ix in ranges[0].clone() {
-            for iy in ranges[1].clone() {
-                for iz in ranges[2].clone() {
-                    let x = [self.coord(ix), self.coord(iy), self.coord(iz)];
-                    if !keep(x) {
-                        continue;
+        // every point on its own (in parallel, slab by slab), then visited in index order: the same values and the
+        // same order of summation as a plain loop
+        let point = |ix: usize, iy: usize, iz: usize| -> Option<([f64; 3], f64, [f64; 3], f64, f64)> {
+            let x = [self.coord(ix), self.coord(iy), self.coord(iz)];
+            if !keep(x) {
+                return None;
+            }
+            let (g, gi, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
+            let gl = |i: usize, j: usize| g[sym(i, j)];
+            let gu = |i: usize, j: usize| gi[sym(i, j)];
+            let kl = |i: usize, j: usize| k[sym(i, j)];
+            let mut dg = [[0.0; 6]; 3];
+            let mut dk = [[0.0; 6]; 3];
+            let mut ddg = [[[0.0; 6]; 3]; 3];
+            for a in 0..3 {
+                for c in 0..6 {
+                    dg[a][c] = d1(ix, iy, iz, a, c);
+                    dk[a][c] = d1(ix, iy, iz, a, 6 + c);
+                    for b in a..3 {
+                        let v = d2(ix, iy, iz, a, b, c);
+                        ddg[a][b][c] = v;
+                        ddg[b][a][c] = v;
                     }
-                    let (g, gi, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
-                    let gl = |i: usize, j: usize| g[sym(i, j)];
-                    let gu = |i: usize, j: usize| gi[sym(i, j)];
-                    let kl = |i: usize, j: usize| k[sym(i, j)];
-                    let mut dg = [[0.0; 6]; 3];
-                    let mut dk = [[0.0; 6]; 3];
-                    let mut ddg = [[[0.0; 6]; 3]; 3];
-                    for a in 0..3 {
-                        for c in 0..6 {
-                            dg[a][c] = d1(ix, iy, iz, a, c);
-                            dk[a][c] = d1(ix, iy, iz, a, 6 + c);
-                            for b in a..3 {
-                                let v = d2(ix, iy, iz, a, b, c);
-                                ddg[a][b][c] = v;
-                                ddg[b][a][c] = v;
-                            }
+                }
+            }
+            // Γ_kij (lowered), Γ^k_ij, ∂_l Γ^k_ij
+            let mut gl3 = [[[0.0; 3]; 3]; 3];
+            let mut dgl3 = [[[[0.0; 3]; 3]; 3]; 3];
+            for kk in 0..3 {
+                for i in 0..3 {
+                    for j in 0..3 {
+                        gl3[kk][i][j] = 0.5 * (dg[i][sym(kk, j)] + dg[j][sym(kk, i)] - dg[kk][sym(i, j)]);
+                        for l in 0..3 {
+                            dgl3[l][kk][i][j] = 0.5 * (ddg[l][i][sym(kk, j)] + ddg[l][j][sym(kk, i)] - ddg[l][kk][sym(i, j)]);
                         }
                     }
-                    // Γ_kij (lowered), Γ^k_ij, ∂_l Γ^k_ij
-                    let mut gl3 = [[[0.0; 3]; 3]; 3];
-                    let mut dgl3 = [[[[0.0; 3]; 3]; 3]; 3];
-                    for kk in 0..3 {
-                        for i in 0..3 {
-                            for j in 0..3 {
-                                gl3[kk][i][j] = 0.5 * (dg[i][sym(kk, j)] + dg[j][sym(kk, i)] - dg[kk][sym(i, j)]);
-                                for l in 0..3 {
-                                    dgl3[l][kk][i][j] = 0.5 * (ddg[l][i][sym(kk, j)] + ddg[l][j][sym(kk, i)] - ddg[l][kk][sym(i, j)]);
-                                }
-                            }
-                        }
-                    }
-                    let mut gam = [[[0.0; 3]; 3]; 3];
-                    let mut dgam = [[[[0.0; 3]; 3]; 3]; 3];
-                    for kk in 0..3 {
-                        for i in 0..3 {
-                            for j in 0..3 {
-                                let mut v = 0.0;
-                                for m in 0..3 {
-                                    v += gu(kk, m) * gl3[m][i][j];
-                                }
-                                gam[kk][i][j] = v;
-                                for l in 0..3 {
-                                    let mut w = 0.0;
-                                    for m in 0..3 {
-                                        // ∂_l γ^km = −γ^ka γ^mb ∂_l γ_ab
-                                        let mut dgu = 0.0;
-                                        for a in 0..3 {
-                                            for b in 0..3 {
-                                                dgu -= gu(kk, a) * gu(m, b) * dg[l][sym(a, b)];
-                                            }
-                                        }
-                                        w += dgu * gl3[m][i][j] + gu(kk, m) * dgl3[l][m][i][j];
-                                    }
-                                    dgam[l][kk][i][j] = w;
-                                }
-                            }
-                        }
-                    }
-                    // R_ij = ∂_k Γ^k_ij − ∂_j Γ^k_ik + Γ^k_kl Γ^l_ij − Γ^k_jl Γ^l_ik
-                    let mut rs = 0.0;
-                    for i in 0..3 {
-                        for j in 0..3 {
-                            let mut r = 0.0;
-                            for kk in 0..3 {
-                                r += dgam[kk][kk][i][j] - dgam[j][kk][i][kk];
-                                for l in 0..3 {
-                                    r += gam[kk][kk][l] * gam[l][i][j] - gam[kk][j][l] * gam[l][i][kk];
-                                }
-                            }
-                            rs += gu(i, j) * r;
-                        }
-                    }
-                    let mut kk2 = 0.0;
-                    for i in 0..3 {
-                        for j in 0..3 {
-                            for a in 0..3 {
-                                for b in 0..3 {
-                                    kk2 += gu(i, a) * gu(j, b) * kl(i, j) * kl(a, b);
-                                }
-                            }
-                        }
-                    }
-                    let (rho, s_i) = match (source, self.matter.as_deref()) {
-                        (Some(f), _) => f(ix, iy, iz, sqrtg),
-                        (None, Some(m)) => {
-                            let b = self.base(ix, iy, iz);
-                            let u = &self.data[b..b + F];
-                            let p = crate::matter::MatterPoint {
-                                fields: &self.data[b + F..b + self.stride],
-                                gamma: g,
-                                alpha: u[Z_ALPHA],
-                                beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
-                                ktr,
-                                x,
-                            };
-                            let se = m.stress_energy(&p);
-                            (se.rho, se.s_i)
-                        }
-                        (None, None) => (0.0, [0.0; 3]),
-                    };
-                    let ham = rs + ktr * ktr - kk2 - 16.0 * std::f64::consts::PI * rho;
-                    // M_i = γ^jk (∂_k K_ji − Γ^m_kj K_mi − Γ^m_ki K_jm) − ∂_i K − 8π S_i
-                    let mut mom = [0.0; 3];
-                    for i in 0..3 {
+                }
+            }
+            let mut gam = [[[0.0; 3]; 3]; 3];
+            let mut dgam = [[[[0.0; 3]; 3]; 3]; 3];
+            for kk in 0..3 {
+                for i in 0..3 {
+                    for j in 0..3 {
                         let mut v = 0.0;
-                        for j in 0..3 {
-                            for kk in 0..3 {
-                                let mut t = dk[kk][sym(j, i)];
-                                for m in 0..3 {
-                                    t -= gam[m][kk][j] * kl(m, i) + gam[m][kk][i] * kl(j, m);
-                                }
-                                v += gu(j, kk) * t;
-                            }
+                        for m in 0..3 {
+                            v += gu(kk, m) * gl3[m][i][j];
                         }
-                        // ∂_i K = ∂_i γ^jk K_jk + γ^jk ∂_i K_jk
-                        let mut dtr = 0.0;
-                        for j in 0..3 {
-                            for kk in 0..3 {
+                        gam[kk][i][j] = v;
+                        for l in 0..3 {
+                            let mut w = 0.0;
+                            for m in 0..3 {
+                                // ∂_l γ^km = −γ^ka γ^mb ∂_l γ_ab
                                 let mut dgu = 0.0;
                                 for a in 0..3 {
                                     for b in 0..3 {
-                                        dgu -= gu(j, a) * gu(kk, b) * dg[i][sym(a, b)];
+                                        dgu -= gu(kk, a) * gu(m, b) * dg[l][sym(a, b)];
                                     }
                                 }
-                                dtr += dgu * kl(j, kk) + gu(j, kk) * dk[i][sym(j, kk)];
+                                w += dgu * gl3[m][i][j] + gu(kk, m) * dgl3[l][m][i][j];
+                            }
+                            dgam[l][kk][i][j] = w;
+                        }
+                    }
+                }
+            }
+            // R_ij = ∂_k Γ^k_ij − ∂_j Γ^k_ik + Γ^k_kl Γ^l_ij − Γ^k_jl Γ^l_ik
+            let mut rs = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    let mut r = 0.0;
+                    for kk in 0..3 {
+                        r += dgam[kk][kk][i][j] - dgam[j][kk][i][kk];
+                        for l in 0..3 {
+                            r += gam[kk][kk][l] * gam[l][i][j] - gam[kk][j][l] * gam[l][i][kk];
+                        }
+                    }
+                    rs += gu(i, j) * r;
+                }
+            }
+            let mut kk2 = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    for a in 0..3 {
+                        for b in 0..3 {
+                            kk2 += gu(i, a) * gu(j, b) * kl(i, j) * kl(a, b);
+                        }
+                    }
+                }
+            }
+            let (rho, s_i) = match (source, self.matter.as_deref()) {
+                (Some(f), _) => f(ix, iy, iz, sqrtg),
+                (None, Some(m)) => {
+                    let b = self.base(ix, iy, iz);
+                    let u = &self.data[b..b + F];
+                    let p = crate::matter::MatterPoint {
+                        fields: &self.data[b + F..b + self.stride],
+                        gamma: g,
+                        alpha: u[Z_ALPHA],
+                        beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
+                        ktr,
+                        x,
+                    };
+                    let se = m.stress_energy(&p);
+                    (se.rho, se.s_i)
+                }
+                (None, None) => (0.0, [0.0; 3]),
+            };
+            let ham = rs + ktr * ktr - kk2 - 16.0 * std::f64::consts::PI * rho;
+            // M_i = γ^jk (∂_k K_ji − Γ^m_kj K_mi − Γ^m_ki K_jm) − ∂_i K − 8π S_i
+            let mut mom = [0.0; 3];
+            for i in 0..3 {
+                let mut v = 0.0;
+                for j in 0..3 {
+                    for kk in 0..3 {
+                        let mut t = dk[kk][sym(j, i)];
+                        for m in 0..3 {
+                            t -= gam[m][kk][j] * kl(m, i) + gam[m][kk][i] * kl(j, m);
+                        }
+                        v += gu(j, kk) * t;
+                    }
+                }
+                // ∂_i K = ∂_i γ^jk K_jk + γ^jk ∂_i K_jk
+                let mut dtr = 0.0;
+                for j in 0..3 {
+                    for kk in 0..3 {
+                        let mut dgu = 0.0;
+                        for a in 0..3 {
+                            for b in 0..3 {
+                                dgu -= gu(j, a) * gu(kk, b) * dg[i][sym(a, b)];
                             }
                         }
-                        mom[i] = v - dtr - 8.0 * std::f64::consts::PI * s_i[i];
+                        dtr += dgu * kl(j, kk) + gu(j, kk) * dk[i][sym(j, kk)];
                     }
-                    let mut mm = 0.0;
-                    for i in 0..3 {
-                        for j in 0..3 {
-                            mm += gu(i, j) * mom[i] * mom[j];
+                }
+                mom[i] = v - dtr - 8.0 * std::f64::consts::PI * s_i[i];
+            }
+            let mut mm = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    mm += gu(i, j) * mom[i] * mom[j];
+                }
+            }
+            let _ = gl;
+            Some((x, ham, mom, mm, sqrtg))
+        };
+        let xs: Vec<usize> = ranges[0].clone().collect();
+        for batch in xs.chunks(16) {
+            let rows: Vec<Vec<_>> = batch
+                .par_iter()
+                .map(|&ix| {
+                    let mut row = Vec::new();
+                    for iy in ranges[1].clone() {
+                        for iz in ranges[2].clone() {
+                            row.extend(point(ix, iy, iz));
                         }
                     }
-                    let _ = gl;
-                    visit(x, ham, mom, mm, sqrtg);
-                }
+                    row
+                })
+                .collect();
+            for (x, ham, mom, mm, sqrtg) in rows.into_iter().flatten() {
+                visit(x, ham, mom, mm, sqrtg);
             }
         }
     }
@@ -752,18 +802,8 @@ impl Z4cGrid {
     /// edge, where ∂K would need points outside it.
     pub fn weyl_fields(&self) -> Vec<f64> {
         let n = self.cube();
-        let h = self.h;
         // physical K_ij everywhere
-        let kphys: Vec<[f64; 6]> = (0..n * n * n)
-            .into_par_iter()
-            .map(|p| {
-                let b = p * self.stride;
-                let u = &self.data[b..b + F];
-                let chi = u[Z_CHI];
-                let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
-                std::array::from_fn(|c| u[Z_AT + c] / chi + u[Z_GT + c] / chi * ktr / 3.0)
-            })
-            .collect();
+        let kphys: Vec<[f64; 6]> = (0..n * n * n).into_par_iter().map(|p| self.k_physical(p * self.stride)).collect();
         let inner = self.interior();
         let (lo, hi) = (inner.start + 2, inner.end - 2);
         let mut out = vec![0.0; n * n * n * 12];
@@ -773,49 +813,7 @@ impl Z4cGrid {
             }
             for iy in lo..hi {
                 for iz in lo..hi {
-                    let b = self.base(ix, iy, iz);
-                    let u = &self.data[b..b + F];
-                    let chi = u[Z_CHI];
-                    let gt: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c]);
-                    let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
-                    let mut dchi = [0.0; 3];
-                    let mut ddchi = [0.0; 9];
-                    let mut dgt = [[0.0; 6]; 3];
-                    let mut ddgt = [[0.0; 6]; 9];
-                    let mut dgam = [[0.0; 3]; 3];
-                    let mut dk = [[0.0; 6]; 3];
-                    for k in 0..3 {
-                        dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
-                        for c in 0..6 {
-                            dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
-                        }
-                        for i in 0..3 {
-                            dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
-                        }
-                        for l in 0..3 {
-                            ddchi[k * 3 + l] = self.d2(ix, iy, iz, k, l, Z_CHI);
-                            for c in 0..6 {
-                                ddgt[k * 3 + l][c] = self.d2(ix, iy, iz, k, l, Z_GT + c);
-                            }
-                        }
-                        let kat = |s: isize| {
-                            let (x, y, z) = self.shifted(ix, iy, iz, k, s);
-                            kphys[(x * n + y) * n + z]
-                        };
-                        let (m2, m1, p1, p2) = (kat(-2), kat(-1), kat(1), kat(2));
-                        for c in 0..6 {
-                            dk[k][c] = (-p2[c] + 8.0 * p1[c] - 8.0 * m1[c] + m2[c]) / (12.0 * h);
-                        }
-                    }
-                    let ricci = crate::z4c::ricci_conformal(chi, &dchi, &ddchi, &gt, &dgt, &ddgt, &gam, &dgam);
-                    let gamma: [f64; 6] = std::array::from_fn(|c| gt[c] / chi);
-                    let mut dgamma = [[0.0; 6]; 3];
-                    for k in 0..3 {
-                        for c in 0..6 {
-                            dgamma[k][c] = dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi);
-                        }
-                    }
-                    let (e, bw) = crate::psi4::weyl_eb(&gamma, &dgamma, &ricci, &kphys[(ix * n + iy) * n + iz], &dk);
+                    let (e, bw) = self.weyl_point(ix, iy, iz, |x, y, z| kphys[(x * n + y) * n + z]);
                     let o = (iy * n + iz) * 12;
                     slab[o..o + 6].copy_from_slice(&e);
                     slab[o + 6..o + 12].copy_from_slice(&bw);
@@ -823,6 +821,68 @@ impl Z4cGrid {
             }
         });
         out
+    }
+
+    /// E_ij and B_ij at one point of [`Self::weyl_range`] (in each direction), the same values, bit for bit, as
+    /// [`Self::weyl_fields`] there, without computing the whole box: for output on a plane or a thinned grid.
+    pub fn weyl_at(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6]) {
+        self.weyl_point(ix, iy, iz, |x, y, z| self.k_physical(self.base(x, y, z)))
+    }
+
+    /// The physical extrinsic curvature K_ij = Ã_ij/χ + γ̃_ij K/(3χ) of the point whose data start at `b`.
+    fn k_physical(&self, b: usize) -> [f64; 6] {
+        let u = &self.data[b..b + F];
+        let chi = u[Z_CHI];
+        let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
+        std::array::from_fn(|c| u[Z_AT + c] / chi + u[Z_GT + c] / chi * ktr / 3.0)
+    }
+
+    /// E_ij, B_ij at (ix, iy, iz), with K_ij of any point from `kphys(x, y, z)`.
+    fn weyl_point(&self, ix: usize, iy: usize, iz: usize, kphys: impl Fn(usize, usize, usize) -> [f64; 6]) -> ([f64; 6], [f64; 6]) {
+        let h = self.h;
+        let b = self.base(ix, iy, iz);
+        let u = &self.data[b..b + F];
+        let chi = u[Z_CHI];
+        let gt: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c]);
+        let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
+        let mut dchi = [0.0; 3];
+        let mut ddchi = [0.0; 9];
+        let mut dgt = [[0.0; 6]; 3];
+        let mut ddgt = [[0.0; 6]; 9];
+        let mut dgam = [[0.0; 3]; 3];
+        let mut dk = [[0.0; 6]; 3];
+        for k in 0..3 {
+            dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
+            for c in 0..6 {
+                dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
+            }
+            for i in 0..3 {
+                dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
+            }
+            for l in 0..3 {
+                ddchi[k * 3 + l] = self.d2(ix, iy, iz, k, l, Z_CHI);
+                for c in 0..6 {
+                    ddgt[k * 3 + l][c] = self.d2(ix, iy, iz, k, l, Z_GT + c);
+                }
+            }
+            let kat = |s: isize| {
+                let (x, y, z) = self.shifted(ix, iy, iz, k, s);
+                kphys(x, y, z)
+            };
+            let (m2, m1, p1, p2) = (kat(-2), kat(-1), kat(1), kat(2));
+            for c in 0..6 {
+                dk[k][c] = (-p2[c] + 8.0 * p1[c] - 8.0 * m1[c] + m2[c]) / (12.0 * h);
+            }
+        }
+        let ricci = crate::z4c::ricci_conformal(chi, &dchi, &ddchi, &gt, &dgt, &ddgt, &gam, &dgam);
+        let gamma: [f64; 6] = std::array::from_fn(|c| gt[c] / chi);
+        let mut dgamma = [[0.0; 6]; 3];
+        for k in 0..3 {
+            for c in 0..6 {
+                dgamma[k][c] = dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi);
+            }
+        }
+        crate::psi4::weyl_eb(&gamma, &dgamma, &ricci, &kphys(ix, iy, iz), &dk)
     }
 
     /// ADM mass from the surface integral on a coordinate sphere of radius
@@ -1898,6 +1958,64 @@ mod tests {
         println!("D3 Ψ₄ of the Teukolsky wave (R = 2, t = 1.5): outgoing check |Ψ₄|/2|E m̄m̄| = {outgoing:.5}; relative error {e1:.2e} → {e2:.2e}, order {order:.2}");
         assert!((outgoing - 1.0).abs() < 1e-2, "outgoing wave must have |Ψ₄| = 2|E m̄m̄|: {outgoing}");
         assert!(order > 3.5, "order {order:.2}");
+    }
+
+    /// Ψ₄ as a field of the 3D output (`psi4_re`, `psi4_im`; [`crate::fields_output::psi4_at`]) is the Ψ₄ of the
+    /// wave extraction: on an evolved Teukolsky wave, `weyl_at` equals `weyl_fields` at every point bit for bit,
+    /// and at the grid points of a shell 1 ≤ r ≤ 3 the field equals `sample_psi4` (the `waves` observer's
+    /// interpolation, exact at grid points when h is a power of two) bit for bit, and the analytic Ψ₄ to the
+    /// truncation error.
+    #[test]
+    fn psi4_field_equals_the_wave_extraction() {
+        use crate::psi4::{psi4_from_eb, sample_psi4};
+        use crate::sphere::{SphereNode, SphereQuadrature};
+        let (amp, n, h, dt, steps) = (1e-8, 32, 0.25, 0.0625, 8);
+        let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        z.fill_from_adm(|x: [f64; 3]| {
+            let hij = teukolsky_h(amp, 0.0, x, 0);
+            let hd = teukolsky_h(amp, 0.0, x, 1);
+            ([1.0 + hij[0], hij[1], hij[2], 1.0 + hij[3], hij[4], 1.0 + hij[5]], hd.map(|v| -0.5 * v), 1.0, [0.0; 3])
+        });
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        for _ in 0..steps {
+            z.step_rk4(dt, &params, 0.0);
+        }
+        let t = steps as f64 * dt;
+        let w = z.weyl_fields();
+        let ok = z.weyl_range();
+        let mut points = Vec::new();
+        for ix in ok.clone() {
+            for iy in ok.clone() {
+                for iz in ok.clone() {
+                    let p = (ix * n + iy) * n + iz;
+                    let (e, b) = z.weyl_at(ix, iy, iz);
+                    for c in 0..6 {
+                        assert_eq!(e[c].to_bits(), w[12 * p + c].to_bits(), "E at {ix} {iy} {iz}");
+                        assert_eq!(b[c].to_bits(), w[12 * p + 6 + c].to_bits(), "B at {ix} {iy} {iz}");
+                    }
+                    let x = [z.coord(ix), z.coord(iy), z.coord(iz)];
+                    let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+                    if (1.0..=3.0).contains(&r) {
+                        points.push(([ix, iy, iz], x));
+                    }
+                }
+            }
+        }
+        let nodes = points.iter().map(|(_, x)| SphereNode { theta: 0.0, phi: 0.0, x: *x, weight: 0.0 }).collect();
+        let shell = SphereQuadrature { radius: 2.0, n_theta: 0, n_phi: 0, nodes };
+        let extracted = sample_psi4(&w, n, h, &shell);
+        let (mut worst, mut scale) = (0.0f64, 0.0f64);
+        for ((p, x), want) in points.iter().zip(&extracted) {
+            let got = crate::fields_output::psi4_at(&z, *p, [0.0; 3]);
+            assert_eq!([got[0].to_bits(), got[1].to_bits()], [want[0].to_bits(), want[1].to_bits()], "Ψ₄ at {x:?}");
+            let (e, b) = teukolsky_eb(amp, t, *x);
+            let exact = psi4_from_eb(&e, &b, *x);
+            worst = worst.max((got[0] - exact[0]).hypot(got[1] - exact[1]));
+            scale = scale.max(exact[0].hypot(exact[1]));
+        }
+        println!("Ψ₄ field = wave extraction bit for bit at {} grid points (1 ≤ r ≤ 3, t = {t}); against the analytic Teukolsky Ψ₄: {:.2e} of its maximum", points.len(), worst / scale);
+        assert!(points.len() > 1000);
+        assert!(worst / scale < 0.05, "Ψ₄ field against the analytic wave: {}", worst / scale);
     }
 
     /// Coupling wiring: a uniform static E field (B = 0) on flat data is a
