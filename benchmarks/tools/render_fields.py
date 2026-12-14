@@ -198,9 +198,9 @@ def main():
     p.add_argument("--mask", type=float, default=8.0)
     p.add_argument("--vmax", type=float, help="colour scale of r Psi4 (default: from the data; 0.035 for --web)")
     p.add_argument("--blend", type=float, default=4.0, help="points over which a finer level fades in")
-    p.add_argument("--smooth", type=float, help="Gaussian width (M) applied to r Psi4 for display (default 0; 0.8 for --web)")
+    p.add_argument("--smooth", type=float, help="Gaussian width (M) on r Psi4, display only (default 0; 0.8 for --web)")
     p.add_argument("--light", action="store_true", help="--web on a white background")
-    p.add_argument("--pixels", type=int, help="pixels across a panel (default 480; 800 for --web)")
+    p.add_argument("--pixels", type=int, help="pixels across a panel (default 480; 900 for --web)")
     p.add_argument("--fps", type=int, default=20)
     p.add_argument("--every", type=int, default=1)
     a = p.parse_args()
@@ -341,7 +341,7 @@ def web(a, outputs, image, scale, nearest):
     print(f"poster: {poster} ({os.path.getsize(poster) / 1e3:.0f} kB)")
     try:
         from PIL import Image
-        Image.open(poster).convert("RGB").save(a.web + "_poster.webp", quality=82, method=6)
+        Image.open(poster).convert("RGB").save(a.web + "_poster.webp", quality=90, method=6)
         print(f"poster: {a.web}_poster.webp ({os.path.getsize(a.web + '_poster.webp') / 1e3:.0f} kB)")
     except ImportError:
         pass
