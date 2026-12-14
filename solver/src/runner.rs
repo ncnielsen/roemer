@@ -11,7 +11,7 @@
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::waveforms`], each sphere on the finest level that holds it) |
-//! | `fields` | `fields` (alpha, chi, K, H; + rho for stars), `levels` ("all"), `stride` (1), `precision` ("double") | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
+//! | `fields` | `fields` (alpha, chi, K, H; + rho for stars), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
 //! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies

@@ -40,6 +40,7 @@
 //! fields = ["alpha", "chi", "K", "H"]
 //! levels = "all"           # or a list, e.g. [1, 3]
 //! stride = 1               # every stride-th point
+//! plane = "xy"             # optional: only the plane z = [grid] centre (or plane_at)
 //! ```
 //!
 //! A neutron star (one level, radiative boundary):

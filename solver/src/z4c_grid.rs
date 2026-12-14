@@ -802,18 +802,8 @@ impl Z4cGrid {
     /// edge, where ∂K would need points outside it.
     pub fn weyl_fields(&self) -> Vec<f64> {
         let n = self.cube();
-        let h = self.h;
         // physical K_ij everywhere
-        let kphys: Vec<[f64; 6]> = (0..n * n * n)
-            .into_par_iter()
-            .map(|p| {
-                let b = p * self.stride;
-                let u = &self.data[b..b + F];
-                let chi = u[Z_CHI];
-                let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
-                std::array::from_fn(|c| u[Z_AT + c] / chi + u[Z_GT + c] / chi * ktr / 3.0)
-            })
-            .collect();
+        let kphys: Vec<[f64; 6]> = (0..n * n * n).into_par_iter().map(|p| self.k_physical(p * self.stride)).collect();
         let inner = self.interior();
         let (lo, hi) = (inner.start + 2, inner.end - 2);
         let mut out = vec![0.0; n * n * n * 12];
@@ -823,49 +813,7 @@ impl Z4cGrid {
             }
             for iy in lo..hi {
                 for iz in lo..hi {
-                    let b = self.base(ix, iy, iz);
-                    let u = &self.data[b..b + F];
-                    let chi = u[Z_CHI];
-                    let gt: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c]);
-                    let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
-                    let mut dchi = [0.0; 3];
-                    let mut ddchi = [0.0; 9];
-                    let mut dgt = [[0.0; 6]; 3];
-                    let mut ddgt = [[0.0; 6]; 9];
-                    let mut dgam = [[0.0; 3]; 3];
-                    let mut dk = [[0.0; 6]; 3];
-                    for k in 0..3 {
-                        dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
-                        for c in 0..6 {
-                            dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
-                        }
-                        for i in 0..3 {
-                            dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
-                        }
-                        for l in 0..3 {
-                            ddchi[k * 3 + l] = self.d2(ix, iy, iz, k, l, Z_CHI);
-                            for c in 0..6 {
-                                ddgt[k * 3 + l][c] = self.d2(ix, iy, iz, k, l, Z_GT + c);
-                            }
-                        }
-                        let kat = |s: isize| {
-                            let (x, y, z) = self.shifted(ix, iy, iz, k, s);
-                            kphys[(x * n + y) * n + z]
-                        };
-                        let (m2, m1, p1, p2) = (kat(-2), kat(-1), kat(1), kat(2));
-                        for c in 0..6 {
-                            dk[k][c] = (-p2[c] + 8.0 * p1[c] - 8.0 * m1[c] + m2[c]) / (12.0 * h);
-                        }
-                    }
-                    let ricci = crate::z4c::ricci_conformal(chi, &dchi, &ddchi, &gt, &dgt, &ddgt, &gam, &dgam);
-                    let gamma: [f64; 6] = std::array::from_fn(|c| gt[c] / chi);
-                    let mut dgamma = [[0.0; 6]; 3];
-                    for k in 0..3 {
-                        for c in 0..6 {
-                            dgamma[k][c] = dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi);
-                        }
-                    }
-                    let (e, bw) = crate::psi4::weyl_eb(&gamma, &dgamma, &ricci, &kphys[(ix * n + iy) * n + iz], &dk);
+                    let (e, bw) = self.weyl_point(ix, iy, iz, |x, y, z| kphys[(x * n + y) * n + z]);
                     let o = (iy * n + iz) * 12;
                     slab[o..o + 6].copy_from_slice(&e);
                     slab[o + 6..o + 12].copy_from_slice(&bw);
@@ -873,6 +821,68 @@ impl Z4cGrid {
             }
         });
         out
+    }
+
+    /// E_ij and B_ij at one point of [`Self::weyl_range`] (in each direction), the same values, bit for bit, as
+    /// [`Self::weyl_fields`] there, without computing the whole box: for output on a plane or a thinned grid.
+    pub fn weyl_at(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6]) {
+        self.weyl_point(ix, iy, iz, |x, y, z| self.k_physical(self.base(x, y, z)))
+    }
+
+    /// The physical extrinsic curvature K_ij = Ã_ij/χ + γ̃_ij K/(3χ) of the point whose data start at `b`.
+    fn k_physical(&self, b: usize) -> [f64; 6] {
+        let u = &self.data[b..b + F];
+        let chi = u[Z_CHI];
+        let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
+        std::array::from_fn(|c| u[Z_AT + c] / chi + u[Z_GT + c] / chi * ktr / 3.0)
+    }
+
+    /// E_ij, B_ij at (ix, iy, iz), with K_ij of any point from `kphys(x, y, z)`.
+    fn weyl_point(&self, ix: usize, iy: usize, iz: usize, kphys: impl Fn(usize, usize, usize) -> [f64; 6]) -> ([f64; 6], [f64; 6]) {
+        let h = self.h;
+        let b = self.base(ix, iy, iz);
+        let u = &self.data[b..b + F];
+        let chi = u[Z_CHI];
+        let gt: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c]);
+        let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
+        let mut dchi = [0.0; 3];
+        let mut ddchi = [0.0; 9];
+        let mut dgt = [[0.0; 6]; 3];
+        let mut ddgt = [[0.0; 6]; 9];
+        let mut dgam = [[0.0; 3]; 3];
+        let mut dk = [[0.0; 6]; 3];
+        for k in 0..3 {
+            dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
+            for c in 0..6 {
+                dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
+            }
+            for i in 0..3 {
+                dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
+            }
+            for l in 0..3 {
+                ddchi[k * 3 + l] = self.d2(ix, iy, iz, k, l, Z_CHI);
+                for c in 0..6 {
+                    ddgt[k * 3 + l][c] = self.d2(ix, iy, iz, k, l, Z_GT + c);
+                }
+            }
+            let kat = |s: isize| {
+                let (x, y, z) = self.shifted(ix, iy, iz, k, s);
+                kphys(x, y, z)
+            };
+            let (m2, m1, p1, p2) = (kat(-2), kat(-1), kat(1), kat(2));
+            for c in 0..6 {
+                dk[k][c] = (-p2[c] + 8.0 * p1[c] - 8.0 * m1[c] + m2[c]) / (12.0 * h);
+            }
+        }
+        let ricci = crate::z4c::ricci_conformal(chi, &dchi, &ddchi, &gt, &dgt, &ddgt, &gam, &dgam);
+        let gamma: [f64; 6] = std::array::from_fn(|c| gt[c] / chi);
+        let mut dgamma = [[0.0; 6]; 3];
+        for k in 0..3 {
+            for c in 0..6 {
+                dgamma[k][c] = dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi);
+            }
+        }
+        crate::psi4::weyl_eb(&gamma, &dgamma, &ricci, &kphys(ix, iy, iz), &dk)
     }
 
     /// ADM mass from the surface integral on a coordinate sphere of radius
@@ -1949,6 +1959,64 @@ mod tests {
         println!("D3 Ψ₄ of the Teukolsky wave (R = 2, t = 1.5): outgoing check |Ψ₄|/2|E m̄m̄| = {outgoing:.5}; relative error {e1:.2e} → {e2:.2e}, order {order:.2}");
         assert!((outgoing - 1.0).abs() < 1e-2, "outgoing wave must have |Ψ₄| = 2|E m̄m̄|: {outgoing}");
         assert!(order > 3.5, "order {order:.2}");
+    }
+
+    /// Ψ₄ as a field of the 3D output (`psi4_re`, `psi4_im`; [`crate::fields_output::psi4_at`]) is the Ψ₄ of the
+    /// wave extraction: on an evolved Teukolsky wave, `weyl_at` equals `weyl_fields` at every point bit for bit,
+    /// and at the grid points of a shell 1 ≤ r ≤ 3 the field equals `sample_psi4` (the `waves` observer's
+    /// interpolation, exact at grid points when h is a power of two) bit for bit, and the analytic Ψ₄ to the
+    /// truncation error.
+    #[test]
+    fn psi4_field_equals_the_wave_extraction() {
+        use crate::psi4::{psi4_from_eb, sample_psi4};
+        use crate::sphere::{SphereNode, SphereQuadrature};
+        let (amp, n, h, dt, steps) = (1e-8, 32, 0.25, 0.0625, 8);
+        let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        z.fill_from_adm(|x: [f64; 3]| {
+            let hij = teukolsky_h(amp, 0.0, x, 0);
+            let hd = teukolsky_h(amp, 0.0, x, 1);
+            ([1.0 + hij[0], hij[1], hij[2], 1.0 + hij[3], hij[4], 1.0 + hij[5]], hd.map(|v| -0.5 * v), 1.0, [0.0; 3])
+        });
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        for _ in 0..steps {
+            z.step_rk4(dt, &params, 0.0);
+        }
+        let t = steps as f64 * dt;
+        let w = z.weyl_fields();
+        let ok = z.weyl_range();
+        let mut points = Vec::new();
+        for ix in ok.clone() {
+            for iy in ok.clone() {
+                for iz in ok.clone() {
+                    let p = (ix * n + iy) * n + iz;
+                    let (e, b) = z.weyl_at(ix, iy, iz);
+                    for c in 0..6 {
+                        assert_eq!(e[c].to_bits(), w[12 * p + c].to_bits(), "E at {ix} {iy} {iz}");
+                        assert_eq!(b[c].to_bits(), w[12 * p + 6 + c].to_bits(), "B at {ix} {iy} {iz}");
+                    }
+                    let x = [z.coord(ix), z.coord(iy), z.coord(iz)];
+                    let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+                    if (1.0..=3.0).contains(&r) {
+                        points.push(([ix, iy, iz], x));
+                    }
+                }
+            }
+        }
+        let nodes = points.iter().map(|(_, x)| SphereNode { theta: 0.0, phi: 0.0, x: *x, weight: 0.0 }).collect();
+        let shell = SphereQuadrature { radius: 2.0, n_theta: 0, n_phi: 0, nodes };
+        let extracted = sample_psi4(&w, n, h, &shell);
+        let (mut worst, mut scale) = (0.0f64, 0.0f64);
+        for ((p, x), want) in points.iter().zip(&extracted) {
+            let got = crate::fields_output::psi4_at(&z, *p, [0.0; 3]);
+            assert_eq!([got[0].to_bits(), got[1].to_bits()], [want[0].to_bits(), want[1].to_bits()], "Ψ₄ at {x:?}");
+            let (e, b) = teukolsky_eb(amp, t, *x);
+            let exact = psi4_from_eb(&e, &b, *x);
+            worst = worst.max((got[0] - exact[0]).hypot(got[1] - exact[1]));
+            scale = scale.max(exact[0].hypot(exact[1]));
+        }
+        println!("Ψ₄ field = wave extraction bit for bit at {} grid points (1 ≤ r ≤ 3, t = {t}); against the analytic Teukolsky Ψ₄: {:.2e} of its maximum", points.len(), worst / scale);
+        assert!(points.len() > 1000);
+        assert!(worst / scale < 0.05, "Ψ₄ field against the analytic wave: {}", worst / scale);
     }
 
     /// Coupling wiring: a uniform static E field (B = 0) on flat data is a

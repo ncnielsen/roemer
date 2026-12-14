@@ -26,7 +26,7 @@ use crate::z4c_grid::{ExternalSource, Z4cGrid};
 use std::path::{Path, PathBuf};
 
 /// The fields the observer can write: name, components (1 or 3), and whether it needs the fluid.
-pub const FIELDS: [(&str, usize, bool); 26] = [
+pub const FIELDS: [(&str, usize, bool); 28] = [
     ("alpha", 1, false),
     ("chi", 1, false),
     ("psi", 1, false),
@@ -50,6 +50,8 @@ pub const FIELDS: [(&str, usize, bool); 26] = [
     ("H", 1, false),
     ("M", 1, false),
     ("abs_psi4", 1, false),
+    ("psi4_re", 1, false),
+    ("psi4_im", 1, false),
     ("rho", 1, true),
     ("press", 1, true),
     ("vel", 3, true),
@@ -72,6 +74,9 @@ pub struct FieldsSpec {
     pub stride: usize,
     /// 4 (float32) or 8 (float64) bytes per value.
     pub bytes: usize,
+    /// Output on a plane only: the axis normal to it (0 = x, 1 = y, 2 = z; `plane = "yz"`, `"xz"`, `"xy"`) and,
+    /// from `plane_at`, its coordinate on that axis (`None`: the grid's centre).
+    pub plane: Option<(usize, Option<f64>)>,
 }
 
 impl FieldsSpec {
@@ -79,8 +84,8 @@ impl FieldsSpec {
     /// default fields and allows the fluid's).
     pub fn parse(o: &ObserveSpec, n_levels: usize, star: bool) -> Result<Self, String> {
         for k in o.keys.keys() {
-            if !["fields", "levels", "stride", "precision"].contains(&k.as_str()) {
-                return Err(format!("fields observer: unknown key '{k}' (fields, levels, stride, precision)"));
+            if !["fields", "levels", "stride", "precision", "plane", "plane_at"].contains(&k.as_str()) {
+                return Err(format!("fields observer: unknown key '{k}' (fields, levels, stride, precision, plane, plane_at)"));
             }
         }
         let fields: Vec<String> = match o.keys.get("fields") {
@@ -139,7 +144,22 @@ impl FieldsSpec {
             Some(Some("single")) => 4,
             _ => return Err("fields observer: precision must be \"double\" or \"single\"".into()),
         };
-        Ok(Self { fields, levels, stride, bytes })
+        let normal = match o.keys.get("plane").map(|v| v.as_str()) {
+            None => None,
+            Some(Some("yz")) => Some(0),
+            Some(Some("xz")) => Some(1),
+            Some(Some("xy")) => Some(2),
+            _ => return Err("fields observer: plane must be \"xy\", \"xz\" or \"yz\"".into()),
+        };
+        let at = match o.keys.get("plane_at") {
+            None => None,
+            Some(v) => match v.as_float().or_else(|| v.as_integer().map(|i| i as f64)) {
+                Some(a) if normal.is_some() => Some(a),
+                Some(_) => return Err("fields observer: plane_at needs plane".into()),
+                None => return Err("fields observer: plane_at must be a number".into()),
+            },
+        };
+        Ok(Self { fields, levels, stride, bytes, plane: normal.map(|a| (a, at)) })
     }
 
     /// Values per point (vectors count three).
@@ -150,6 +170,11 @@ impl FieldsSpec {
     /// Points kept along an axis of `n` points.
     pub fn kept(&self, n: usize) -> usize {
         (n - 1) / self.stride + 1
+    }
+
+    /// Points kept on a cubic box of `n` points per side: the plane's or the volume's.
+    pub fn kept_points(&self, n: usize) -> usize {
+        self.kept(n).pow(if self.plane.is_some() { 2 } else { 3 })
     }
 }
 
@@ -216,7 +241,7 @@ impl FieldsObserver {
     /// rewrite the XDMF file.
     pub fn observe(&self, out: &mut RunOutput, t: f64, boxes: &[BoxView]) -> Result<(), String> {
         let k = out.series(&self.series).map_or(0, |s| s.rows.len());
-        let blocks: Vec<Block> = boxes.iter().filter(|b| self.spec.levels.contains(&b.level)).map(|b| self.sample(b)).collect();
+        let blocks: Vec<Block> = boxes.iter().filter(|b| self.spec.levels.contains(&b.level)).filter_map(|b| self.sample(b)).collect();
         let dir = self.out_dir.join(&self.stem);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         write_atomic(&self.out_dir.join(self.h5_name(k)), &self.h5_bytes(t, &blocks)?)?;
@@ -227,69 +252,77 @@ impl FieldsObserver {
         write_atomic(&self.xdmf_path(), self.xdmf(out).as_bytes())
     }
 
-    /// The values of the chosen fields on box `b`, every `stride`-th point, z slowest.
-    fn sample(&self, b: &BoxView) -> Block {
+    /// The values of the chosen fields on box `b`, every `stride`-th point, z slowest; with a plane, on the layer
+    /// of points nearest to it (`None` if the plane misses the box by more than half a cell).
+    fn sample(&self, b: &BoxView) -> Option<Block> {
         let g = b.grid;
         let [nx, ny, nz] = g.dims();
         let s = self.spec.stride;
-        let dims = [self.spec.kept(nx), self.spec.kept(ny), self.spec.kept(nz)];
-        let x0 = [b.origin[0] + g.coord(0), b.origin[1] + g.coord(0), b.origin[2] + g.coord(0)];
-        let constraints = self.spec.fields.iter().any(|f| f == "H" || f == "M").then(|| g.constraint_fields(b.source));
-        let psi4 = self.spec.fields.iter().any(|f| f == "abs_psi4").then(|| {
-            let w = g.weyl_fields();
-            let ok = g.weyl_range();
-            let mut v = vec![f64::NAN; nx * ny * nz];
-            for ix in ok.clone() {
-                for iy in ok.clone() {
-                    for iz in ok.clone() {
-                        let p = (ix * ny + iy) * nz + iz;
-                        let e: [f64; 6] = std::array::from_fn(|c| w[12 * p + c]);
-                        let bb: [f64; 6] = std::array::from_fn(|c| w[12 * p + 6 + c]);
-                        let x = [b.origin[0] + g.coord(ix) - self.centre[0], b.origin[1] + g.coord(iy) - self.centre[1], b.origin[2] + g.coord(iz) - self.centre[2]];
-                        let q = crate::psi4::psi4_from_eb(&e, &bb, x);
-                        v[p] = (q[0] * q[0] + q[1] * q[1]).sqrt();
-                    }
-                }
+        // the indices kept along each axis
+        let mut idx: [Vec<usize>; 3] = [(0..nx).step_by(s).collect(), (0..ny).step_by(s).collect(), (0..nz).step_by(s).collect()];
+        if let Some((a, at)) = self.spec.plane {
+            let at = at.unwrap_or(self.centre[a]);
+            let k = ((at - b.origin[a] - g.coord(0)) / g.h()).round();
+            if k < 0.0 || k > ([nx, ny, nz][a] - 1) as f64 {
+                return None;
             }
-            v
+            idx[a] = vec![k as usize];
+        }
+        let x0: [f64; 3] = std::array::from_fn(|a| b.origin[a] + g.coord(idx[a][0]));
+        let dims = [idx[0].len(), idx[1].len(), idx[2].len()];
+        // the points in output order (z slowest, x fastest)
+        let mut pts: Vec<[usize; 3]> = Vec::with_capacity(dims[0] * dims[1] * dims[2]);
+        for &iz in &idx[2] {
+            for &iy in &idx[1] {
+                pts.extend(idx[0].iter().map(|&ix| [ix, iy, iz]));
+            }
+        }
+        let at = |p: &[usize; 3]| (p[0] * ny + p[1]) * nz + p[2];
+        let constraints = self.spec.fields.iter().any(|f| f == "H" || f == "M").then(|| g.constraint_fields(b.source));
+        let psi4: Option<Vec<[f64; 2]>> = self.spec.fields.iter().any(|f| f.contains("psi4")).then(|| {
+            use rayon::prelude::*;
+            let ok = g.weyl_range();
+            let rel: [f64; 3] = std::array::from_fn(|a| b.origin[a] - self.centre[a]);
+            pts.par_iter().map(|p| if p.iter().all(|i| ok.contains(i)) { psi4_at(g, *p, rel) } else { [f64::NAN; 2] }).collect()
         });
         let mut data = Vec::new();
         for f in &self.spec.fields {
             let (nc, _) = field_info(f).unwrap();
-            let mut v = Vec::with_capacity(dims[0] * dims[1] * dims[2] * nc);
-            for k in 0..dims[2] {
-                for j in 0..dims[1] {
-                    for i in 0..dims[0] {
-                        let (ix, iy, iz) = (i * s, j * s, k * s);
-                        let p = (ix * ny + iy) * nz + iz;
-                        let get = |c: usize| g.get(ix, iy, iz, c);
-                        let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl.q[p][c]);
-                        match f.as_str() {
-                            "alpha" => v.push(get(Z_ALPHA)),
-                            "chi" => v.push(get(Z_CHI)),
-                            "psi" => v.push(get(Z_CHI).powf(-0.25)),
-                            "K" => v.push(get(Z_KHAT) + 2.0 * get(Z_THETA)),
-                            "Khat" => v.push(get(Z_KHAT)),
-                            "Theta" => v.push(get(Z_THETA)),
-                            "beta" => v.extend((0..3).map(|c| get(Z_BETA + c))),
-                            "Gamma" => v.extend((0..3).map(|c| get(Z_GAM + c))),
-                            "H" => v.push(constraints.as_ref().unwrap().0[p]),
-                            "M" => v.push(constraints.as_ref().unwrap().1[p]),
-                            "abs_psi4" => v.push(psi4.as_ref().unwrap()[p]),
-                            "rho" => v.push(fluid(0)),
-                            "press" => v.push(fluid(4)),
-                            "vel" => v.extend((1..4).map(fluid)),
-                            other => {
-                                let c = ["xx", "xy", "xz", "yy", "yz", "zz"].iter().position(|s| other.ends_with(s)).unwrap();
-                                v.push(get(if other.starts_with("gt") { Z_GT } else { Z_AT } + c));
-                            }
-                        }
+            let mut v = Vec::with_capacity(pts.len() * nc);
+            for (q, pt) in pts.iter().enumerate() {
+                let [ix, iy, iz] = *pt;
+                let p = at(pt);
+                let get = |c: usize| g.get(ix, iy, iz, c);
+                let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl.q[p][c]);
+                match f.as_str() {
+                    "alpha" => v.push(get(Z_ALPHA)),
+                    "chi" => v.push(get(Z_CHI)),
+                    "psi" => v.push(get(Z_CHI).powf(-0.25)),
+                    "K" => v.push(get(Z_KHAT) + 2.0 * get(Z_THETA)),
+                    "Khat" => v.push(get(Z_KHAT)),
+                    "Theta" => v.push(get(Z_THETA)),
+                    "beta" => v.extend((0..3).map(|c| get(Z_BETA + c))),
+                    "Gamma" => v.extend((0..3).map(|c| get(Z_GAM + c))),
+                    "H" => v.push(constraints.as_ref().unwrap().0[p]),
+                    "M" => v.push(constraints.as_ref().unwrap().1[p]),
+                    "abs_psi4" => {
+                        let w = psi4.as_ref().unwrap()[q];
+                        v.push((w[0] * w[0] + w[1] * w[1]).sqrt())
+                    }
+                    "psi4_re" => v.push(psi4.as_ref().unwrap()[q][0]),
+                    "psi4_im" => v.push(psi4.as_ref().unwrap()[q][1]),
+                    "rho" => v.push(fluid(0)),
+                    "press" => v.push(fluid(4)),
+                    "vel" => v.extend((1..4).map(fluid)),
+                    other => {
+                        let c = ["xx", "xy", "xz", "yy", "yz", "zz"].iter().position(|s| other.ends_with(s)).unwrap();
+                        v.push(get(if other.starts_with("gt") { Z_GT } else { Z_AT } + c));
                     }
                 }
             }
             data.push((f.clone(), v));
         }
-        Block { level: b.level, index: b.index, x0, dx: g.h() * s as f64, dims, data }
+        Some(Block { level: b.level, index: b.index, x0, dx: g.h() * s as f64, dims, data })
     }
 
     fn h5_bytes(&self, t: f64, blocks: &[Block]) -> Result<Vec<u8>, String> {
@@ -355,6 +388,15 @@ impl FieldsObserver {
     }
 }
 
+/// Ψ₄ (Re, Im) at grid point `p` of `g`, a point of [`Z4cGrid::weyl_range`] in each direction: the Weyl parts
+/// there ([`Z4cGrid::weyl_at`], equal to [`Z4cGrid::weyl_fields`]) contracted with the tetrad of the wave
+/// extraction ([`crate::psi4::psi4_from_eb`]), centred on the point `−rel` of the grid's own coordinates (`rel`: the
+/// grid's origin minus the extraction centre; zero for the box the `waves` observer uses, so the two agree bit for bit).
+pub fn psi4_at(g: &Z4cGrid, p: [usize; 3], rel: [f64; 3]) -> [f64; 2] {
+    let (e, b) = g.weyl_at(p[0], p[1], p[2]);
+    crate::psi4::psi4_from_eb(&e, &b, std::array::from_fn(|a| rel[a] + g.coord(p[a])))
+}
+
 /// The group of a block: `level<L>_box<B>`, counted from 1.
 pub fn block_name(level: usize, index: usize) -> String {
     format!("level{}_box{}", level + 1, index + 1)
@@ -372,7 +414,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// points per side of every box of every level (0-based level, points).
 pub fn disk_estimate(spec: &FieldsSpec, boxes: &[(usize, usize)], every: f64, t_end: f64) -> (f64, usize) {
     let per_value = spec.bytes as f64 * spec.components() as f64;
-    let bytes: f64 = boxes.iter().filter(|(l, _)| spec.levels.contains(l)).map(|(_, n)| (spec.kept(*n) as f64).powi(3) * per_value).sum();
+    let bytes: f64 = boxes.iter().filter(|(l, _)| spec.levels.contains(l)).map(|(_, n)| spec.kept_points(*n) as f64 * per_value).sum();
     let outputs = if every > 0.0 { (t_end / every + 1e-9).floor() as usize + 1 } else { 1 };
     (bytes, outputs)
 }
@@ -671,6 +713,78 @@ precision = "single"
         std::fs::remove_dir_all(&base).ok();
     }
 
+    /// Output on the plane z = 0 of every level: each box the plane cuts is one layer of points (XDMF dimensions
+    /// 1 × n × n, the layer's z in the geometry), the boxes it misses are left out, and the values read back equal
+    /// the grid's layer bit for bit at t = 0, Ψ₄ (`psi4_re`, `psi4_im`) included: against `weyl_fields` and the
+    /// extraction's tetrad, the `waves` observer's path, and NaN where its stencil would leave the box.
+    #[test]
+    fn plane_output_reads_back() {
+        let text = format!("{BINARY}[[observe]]\nkind = \"fields\"\nevery = 0.2\nfields = [\"alpha\", \"chi\", \"psi4_re\", \"psi4_im\"]\nplane = \"xy\"\n");
+        let rf = crate::runfile::parse(&text).unwrap();
+        validate(&rf).unwrap();
+        let dir = std::env::temp_dir().join(format!("nr_fields_plane_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        run(&rf, "bbh", &dir, &[], |_| {}).unwrap();
+        let tree = build(&rf).unwrap();
+        let doc = parse_xml(&std::fs::read_to_string(dir.join("bbh_fields_3.xmf")).unwrap());
+        let outputs = doc.one("Xdmf").one("Domain").one("Grid").all("Grid");
+        assert_eq!(outputs.len(), 3);
+        let mut finite_psi4 = 0;
+        // at t = 0: every box whose z range holds the plane (to half a cell)
+        let blocks = outputs[0].all("Grid");
+        let want: Vec<String> = (0..3)
+            .flat_map(|l| (0..tree.levels[l].len()).map(move |b| (l, b)))
+            .filter(|&(l, b)| {
+                let node = &tree.levels[l][b];
+                let k = ((0.0 - node.origin[2] - node.grid.coord(0)) / node.grid.h()).round();
+                k >= 0.0 && k <= (node.grid.n() - 1) as f64
+            })
+            .map(|(l, b)| block_name(l, b))
+            .collect();
+        assert_eq!(blocks.iter().map(|b| b.attr("Name").to_string()).collect::<Vec<_>>(), want);
+        for b in blocks {
+            let (l, i) = b.attr("Name").trim_start_matches("level").split_once("_box").unwrap();
+            let node = &tree.levels[l.parse::<usize>().unwrap() - 1][i.parse::<usize>().unwrap() - 1];
+            let (g, n) = (&node.grid, node.grid.n());
+            assert_eq!(nums(b.one("Topology").attr("Dimensions")), [1.0, n as f64, n as f64]);
+            let o = nums(&b.one("Geometry").all("DataItem")[0].text);
+            let kz = ((o[0] - node.origin[2] - g.coord(0)) / g.h()).round() as usize;
+            assert_eq!(o[0], node.origin[2] + g.coord(kz));
+            assert!(o[0].abs() <= 0.5 * g.h() + 1e-12, "the layer at z = {} for a spacing {}", o[0], g.h());
+            let weyl = g.weyl_fields();
+            let ok = g.weyl_range();
+            for attr in b.all("Attribute") {
+                let f = attr.attr("Name");
+                let (shape, v) = read_item(&dir, attr.one("DataItem"));
+                assert_eq!(shape, [1, n as u64, n as u64]);
+                for iy in 0..n {
+                    for ix in 0..n {
+                        let got = v[iy * n + ix];
+                        let p = (ix * n + iy) * n + kz;
+                        let want = match f {
+                            "alpha" => g.get(ix, iy, kz, Z_ALPHA),
+                            "chi" => g.get(ix, iy, kz, Z_CHI),
+                            _ if [ix, iy, kz].iter().all(|i| ok.contains(i)) => {
+                                let e: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + c]);
+                                let bw: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + 6 + c]);
+                                let x = [node.origin[0] + g.coord(ix), node.origin[1] + g.coord(iy), node.origin[2] + g.coord(kz)];
+                                finite_psi4 += 1;
+                                crate::psi4::psi4_from_eb(&e, &bw, x)[if f == "psi4_re" { 0 } else { 1 }]
+                            }
+                            _ => f64::NAN,
+                        };
+                        assert_eq!(got.to_bits(), want.to_bits(), "{} {f} at {ix} {iy}", b.attr("Name"));
+                    }
+                }
+            }
+        }
+        assert!(finite_psi4 > 1000);
+        // the main output records one layer per block
+        let o = RunOutput::read(&dir.join("bbh.h5")).unwrap();
+        assert!(o.series("fields_3_blocks").unwrap().rows.iter().all(|r| r[9] == 1.0));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn refuses_bad_keys() {
         let err = |extra: &str| validate(&crate::runfile::parse(&BINARY.replace("stride = 2", &format!("stride = 2\n{extra}"))).unwrap()).unwrap_err();
@@ -679,6 +793,9 @@ precision = "single"
         assert!(validate(&crate::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = [4]")).unwrap()).unwrap_err().contains("levels 1 to 3"));
         assert!(validate(&crate::runfile::parse(&BINARY.replace("stride = 2", "stride = 0")).unwrap()).unwrap_err().contains("stride"));
         assert!(err("colour = 1").contains("unknown key 'colour'"));
+        assert!(err("plane = \"z\"").contains("plane must be"));
+        assert!(err("plane_at = 1.0").contains("plane_at needs plane"));
+        assert!(validate(&crate::runfile::parse(&BINARY.replace("stride = 2", "stride = 2\nplane = \"xz\"\nplane_at = 0.5")).unwrap()).is_ok());
         let rf = crate::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = \"all\"")).unwrap();
         assert!(validate(&rf).is_ok());
     }
@@ -691,5 +808,9 @@ precision = "single"
         let (bytes, n) = disk_estimate(&spec, &[(0, 33), (1, 33), (1, 17)], 0.5, 10.0);
         assert_eq!(n, 21);
         assert_eq!(bytes, 8.0 * 4.0 * (17f64.powi(3) * 2.0 + 9f64.powi(3)));
+        let mut plane = o.clone();
+        plane.keys.insert("plane".into(), "xy".into());
+        let (bytes, _) = disk_estimate(&FieldsSpec::parse(&plane, 2, false).unwrap(), &[(0, 33), (1, 33), (1, 17)], 0.5, 10.0);
+        assert_eq!(bytes, 8.0 * 4.0 * (17f64.powi(2) * 2.0 + 9f64.powi(2)));
     }
 }
