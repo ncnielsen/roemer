@@ -21,8 +21,9 @@ the merger are only a little stronger. Inside r = --mask
 the surface is flat (Psi4 there is not radiation); between --mask and --mask + 4 the height is brought in from
 zero by a smooth step, a window, not data. The black holes are dark spheres at the puncture positions ('track')
 with the mean coordinate radius of their apparent horizons (about 0.45 M: small dots at this scale); from the
-first common horizon on (t = 162 for R1), one sphere with its radius. The run finds the horizon of puncture 1 only (the binary is equal-mass and
-symmetric), so both holes are drawn with that radius. The camera turns slowly (--spin degrees over the film).
+first common horizon on (t = 162 for R1), one sphere with its radius. The run finds the horizon of puncture 1
+only (the binary is equal-mass and symmetric), so both holes are drawn with that radius (see --closeup for which
+horizons are used). The camera turns slowly (--spin degrees over the film).
 
 The honest caveat: the height is the wave signal r Re Psi4 (one polarisation, in the simulation's coordinates),
 not a shape of space. Space is not a rubber sheet with this shape; the surface is a graph of a number.
@@ -30,6 +31,22 @@ not a shape of space. Space is not a rubber sheet with this shape; the surface i
 The junk radiation of the initial data has left r < 60 by t = 70-80; the film starts at t = 90 (late inspiral)
 and runs through the merger (t = 160) and the ringdown to the end of the run. It fades in and out over half a second, so
 that it loops.
+
+--closeup: the black holes close up instead (an illustration), t = 0-200, the disc r <= 6:
+    python3 benchmarks/tools/render_surface.py RUN_fields.xmf RUN.h5 OUT --closeup [--field alpha] [--height 2.5]
+        [--trail 30] [--at 161]
+The surface is the lapse alpha (or --field chi, the conformal factor) of the finest levels in the plane, drawn as
+depth: z = -height (1 - alpha), coloured by alpha, with faint level lines alpha = 0.1, 0.2, ... 0.8 to help the
+eye read the depth. Two wells orbit, deepen and merge into one. This is the lapse drawn as depth, a gauge
+quantity of the simulation (how fast proper time runs at each point of the grid; near zero at the punctures): an
+illustration, NOT an embedding diagram of space. In the first few M the lapse changes quickly from its
+pre-collapsed initial value (a gauge adjustment). The horizons are glossy dark spheres at the puncture positions,
+with their mean coordinate radii; each sphere rests in its well (its centre is the lowest height at which it does
+not cut the surface: a placement for the eye, the horizons lie in the plane z = 0). Radii: horizon_2 (puncture 1)
+for both holes of the equal-mass pair, using only the horizons found with residual < 0.02; after the last of those
+(t = 160, radius 0.29 M; at 162-168 the finder loses the shrinking individual horizon, residual 0.03-1.8 and one
+NaN) the radius is held until the common horizon appears (t = 162, radius 0.70 M, growing to 0.84 M by t = 176).
+The fading lines are the puncture tracks of the last --trail M, draped on the surface.
 
 Needs numpy, h5py, pyvista (offscreen VTK), matplotlib (colour maps), Pillow and ffmpeg.
 """
@@ -121,18 +138,19 @@ def smooth(img, s, sigma):
 
 
 def holes(h5):
-    """Functions t -> [(x, y, radius)]: the punctures with their horizon radii, or the common horizon."""
+    """t -> [(x, y, radius)]: the punctures with their horizon radii, or the common horizon; the track."""
     with h5py.File(h5, "r") as f:
         tr = {k: f["track"][k][:] for k in ("t", "x1", "y1", "x2", "y2")}
-        hz = {k: (f[k]["t"][:], f[k]["mean_radius"][:]) for k in f if k.startswith("horizon")}
+        hz = {k: (f[k]["t"][:], f[k]["mean_radius"][:], f[k]["residual"][:]) for k in f if k.startswith("horizon")}
     # the individual horizon: the series that starts first; the common one: the series that starts later
-    first = {k: t[np.isfinite(r)][0] for k, (t, r) in hz.items()}
+    first = {k: t[np.isfinite(r)][0] for k, (t, r, _) in hz.items()}
     ind, com = min(first, key=first.get), max(first, key=first.get)
     t_common = first[com]
 
     def series(k, t, upto=np.inf):
-        tt, rr = hz[k]
-        ok = np.isfinite(rr) & (tt < upto)
+        """Radius at t from the horizons found with residual < 0.02 (past the last one: held)."""
+        tt, rr, res = hz[k]
+        ok = np.isfinite(rr) & (res < 0.02) & (tt < upto)
         return float(np.interp(t, tt[ok], rr[ok]))
 
     def at(t):
@@ -143,7 +161,85 @@ def holes(h5):
         r = series(ind, t, t_common)
         return [(np.interp(t, tr["t"], tr["x" + i]), np.interp(t, tr["t"], tr["y" + i]), r) for i in "12"]
 
-    return at, t_common
+    return at, tr
+
+
+def polar(extent, n):
+    """A polar mesh of the disc of radius extent: x, y, r (n/2 radii x n angles)."""
+    r, th = np.meshgrid(np.linspace(0, extent, n // 2), np.linspace(0, 2 * np.pi, 4 * (n // 4) + 1))
+    return r * np.cos(th), r * np.sin(th), r
+
+
+def to_mesh(img, s, px, py):
+    """Bilinear interpolation of img (on the square s x s) to the points (px, py)."""
+    return map_coordinates(img, [(py - s[0]) / (s[1] - s[0]), (px - s[0]) / (s[1] - s[0])], order=1)
+
+
+def surface_mesh(px, py, z, value):
+    grid = pv.StructuredGrid(px, py, z)
+    grid["v"] = value.ravel(order="F")
+    return grid.extract_surface(algorithm="dataset_surface").clean().compute_normals()
+
+
+def sphere(pl, x, y, z, r):
+    pl.add_mesh(pv.Sphere(radius=r, center=(x, y, z), theta_resolution=48, phi_resolution=48), color="#101118",
+                smooth_shading=True, ambient=0.0, diffuse=0.5, specular=1.0, specular_power=30)
+
+
+def waves(a, outputs, hole_at, _):
+    """The wave surface: draw(pl, k) and the camera (distance, focus height)."""
+    s = np.linspace(-a.extent - 1, a.extent + 1, a.points)  # the square sampled, a little beyond the disc
+    R = np.hypot(*np.meshgrid(s, s))
+    px, py, r = polar(a.extent, a.points)
+    q = np.clip((r - a.mask) / 4.0, 0, 1)
+    window = q * q * (3 - 2 * q)  # 0 inside the mask, 1 from mask + 4 on
+
+    def draw(pl, k):
+        w = composite(outputs[k][1], "psi4_re", s) * R
+        w = np.where(R < a.mask, np.nan, w)
+        w = smooth(w, s, a.smooth) if a.smooth else w
+        w = to_mesh(np.nan_to_num(w), s, px, py) * window
+        pl.add_mesh(surface_mesh(px, py, w * a.height / a.vmax, w), scalars="v", cmap=a.cmap,
+                    clim=(-a.vmax, a.vmax), smooth_shading=True, show_scalar_bar=False, ambient=0.3, diffuse=0.7,
+                    specular=0.15, specular_power=15)
+        for x, y, rh in hole_at(outputs[k][0]):
+            sphere(pl, x, y, 0.0, rh)
+
+    return draw, 2.85 * a.extent, -0.13 * a.extent
+
+
+def closeup(a, outputs, hole_at, track):
+    """The close-up: the lapse (or chi) as depth, the horizons in the wells, fading trails of the punctures."""
+    s = np.linspace(-a.extent - 0.5, a.extent + 0.5, a.points)
+    px, py, _ = polar(a.extent, a.points)
+    cmap = CLOSEUP_CMAP if a.cmap == "closeup" else a.cmap
+
+    def draw(pl, k):
+        t = outputs[k][0]
+        f = composite(outputs[k][1], a.field, s)
+        depth = -a.height * (1 - f)  # the depth drawn: -height (1 - alpha)
+        mesh = surface_mesh(px, py, to_mesh(depth, s, px, py), to_mesh(f, s, px, py))
+        pl.add_mesh(mesh.contour(np.arange(0.1, 0.85, 0.1), scalars="v").translate((0, 0, 0.02)),
+                    color="#e8ecf4", opacity=0.3,
+                    line_width=1.0, lighting=False)  # level lines of the field, to read the depth
+        pl.add_mesh(mesh, scalars="v",
+                    cmap=cmap, clim=(0, 0.9), smooth_shading=True, show_scalar_bar=False, ambient=0.25,
+                    diffuse=0.75, specular=0.1, specular_power=20)
+        for x, y, rh in hole_at(t):
+            # the sphere rests in its well: the lowest centre height at which it does not cut the surface
+            d, th = np.meshgrid(np.linspace(0, rh, 12), np.linspace(0, 2 * np.pi, 24))
+            under = to_mesh(depth, s, x + d * np.cos(th), y + d * np.sin(th)) + np.sqrt(rh * rh - d * d)
+            sphere(pl, x, y, float(under.max()), rh)
+        m = (track["t"] <= t) & (track["t"] >= t - a.trail)
+        if a.trail > 0 and m.sum() >= 2:
+            for i in "12":
+                x, y = track["x" + i][m], track["y" + i][m]
+                pts = np.c_[x, y, to_mesh(depth, s, x, y) + 0.04]
+                line = pv.lines_from_points(pts)
+                line["age"] = 1 - (t - track["t"][m]) / a.trail
+                pl.add_mesh(line, color="#ffe2a8", opacity=line["age"] ** 1.5, line_width=2.5, lighting=False)
+
+    return draw, 2.8 * a.extent, -0.3 * a.height
 
 
 def main():
@@ -151,69 +247,56 @@ def main():
     p.add_argument("xdmf")
     p.add_argument("h5")
     p.add_argument("out")
-    p.add_argument("--start", type=float, default=90.0)
-    p.add_argument("--end", type=float, default=np.inf)
-    p.add_argument("--at", type=float, default=195.0, help="time of the poster")
-    p.add_argument("--extent", type=float, default=60.0, help="radius of the disc shown (M)")
+    p.add_argument("--closeup", action="store_true", help="the black holes close up, the lapse as depth")
+    p.add_argument("--start", type=float, help="first time (default 90; close-up 0)")
+    p.add_argument("--end", type=float, help="last time (default: the end of the run; close-up 200)")
+    p.add_argument("--at", type=float, help="time of the poster (default 195; close-up 161)")
+    p.add_argument("--extent", type=float, help="radius of the disc shown (M; default 60, close-up 6)")
     p.add_argument("--mask", type=float, default=8.0)
     p.add_argument("--vmax", type=float, default=0.035)
-    p.add_argument("--height", type=float, default=3.5, help="height (M) drawn for r Re Psi4 = vmax")
+    p.add_argument("--height", type=float, help="height (M) drawn for r Re Psi4 = vmax (default 3.5); close-up: "
+                   "depth drawn for alpha = 0 (default 2.5)")
+    p.add_argument("--field", default="alpha", help="close-up: the field drawn as depth (alpha or chi)")
+    p.add_argument("--trail", type=float, default=30.0, help="close-up: length of the puncture trails (M)")
     p.add_argument("--smooth", type=float, default=1.0)
-    p.add_argument("--points", type=int, default=481, help="points across the sampled square")
+    p.add_argument("--points", type=int, help="points across the sampled square (default 481; close-up 241)")
     p.add_argument("--width", type=int, default=960)
-    p.add_argument("--fps", type=int, default=18)
-    p.add_argument("--spin", type=float, default=50.0, help="degrees the camera turns over the film")
-    p.add_argument("--cmap", default="RdBu_r")
-    p.add_argument("--elevation", type=float, default=34.0, help="camera angle above the plane (degrees)")
+    p.add_argument("--fps", type=int, help="frames per second (default 18; close-up 20)")
+    p.add_argument("--spin", type=float, help="degrees the camera turns over the film (default 50; close-up 60)")
+    p.add_argument("--cmap", help="colour map (default RdBu_r; close-up 'closeup', pale wells to dark slate)")
+    p.add_argument("--elevation", type=float, help="camera angle above the plane (degrees; default 34; close-up 30)")
     p.add_argument("--poster-only", action="store_true")
     a = p.parse_args()
+    defaults = dict(start=0.0, end=200.0, at=161.0, extent=6.0, height=2.5, points=241, fps=20, spin=60.0,
+                    cmap="closeup", elevation=32.0) if a.closeup else \
+        dict(start=90.0, end=np.inf, at=195.0, extent=60.0, height=3.5, points=481, fps=18, spin=50.0,
+             cmap="RdBu_r", elevation=34.0)
+    for k, v in defaults.items():
+        if getattr(a, k) is None:
+            setattr(a, k, v)
 
     outputs = [(t, b) for t, b in read_xdmf(a.xdmf) if a.start - 1e-9 <= t <= a.end + 1e-9]
     times = np.array([t for t, _ in outputs])
-    hole_at, _ = holes(a.h5)
-    s = np.linspace(-a.extent - 1, a.extent + 1, a.points)  # the square sampled, a little beyond the disc
-    X, Y = np.meshgrid(s, s)
-    R = np.hypot(X, Y)
-    # the surface: a polar mesh (smooth rim), its values interpolated bilinearly from the square
-    r, th = np.meshgrid(np.linspace(0, a.extent, a.points // 2), np.linspace(0, 2 * np.pi, 4 * (a.points // 4) + 1))
-    px, py = r * np.cos(th), r * np.sin(th)
-    ij = [(py - s[0]) / (s[1] - s[0]), (px - s[0]) / (s[1] - s[0])]
-    q = np.clip((r - a.mask) / 4.0, 0, 1)
-    window = q * q * (3 - 2 * q)  # 0 inside the mask, 1 from mask + 4 on
-    cmap = matplotlib.colormaps[a.cmap]
-
-    def surface(k):
-        w = composite(outputs[k][1], "psi4_re", s) * R
-        w = np.where(R < a.mask, np.nan, w)
-        w = smooth(w, s, a.smooth) if a.smooth else w
-        w = map_coordinates(np.nan_to_num(w), ij, order=1) * window
-        grid = pv.StructuredGrid(px, py, w * a.height / a.vmax)
-        grid["w"] = w.ravel(order="F")
-        return grid.extract_surface(algorithm="dataset_surface").clean().compute_normals()
+    hole_at, track = holes(a.h5)
+    draw, dist, focus = (closeup if a.closeup else waves)(a, outputs, hole_at, track)
 
     width, height = a.width, int(a.width * 9 / 16) // 2 * 2
     pl = pv.Plotter(off_screen=True, window_size=(width, height))
     pl.set_background(BG)
     pl.enable_anti_aliasing("ssaa")
-    elev, dist = np.radians(a.elevation), 2.85 * a.extent
-
-    def camera(t):
-        phi = np.radians(-90 + a.spin * (t - times[0]) / max(1.0, times[-1] - times[0]))
-        pos = (dist * np.cos(elev) * np.cos(phi), dist * np.cos(elev) * np.sin(phi), dist * np.sin(elev))
-        pl.camera_position = [pos, (0, 0, -0.13 * a.extent), (0, 0, 1)]
-        pl.camera.view_angle = 30
+    elev = np.radians(a.elevation)
 
     def frame(k):
         pl.clear_actors()
         t = times[k]
-        pl.add_mesh(surface(k), scalars="w", cmap=cmap, clim=(-a.vmax, a.vmax), smooth_shading=True,
-                    show_scalar_bar=False, ambient=0.3, diffuse=0.7, specular=0.15, specular_power=15)
-        for x, y, r in hole_at(t):
-            pl.add_mesh(pv.Sphere(radius=r, center=(x, y, 0.0), theta_resolution=32, phi_resolution=32),
-                        color="#050507", specular=0.6, specular_power=40, smooth_shading=True)
+        draw(pl, k)
         pl.add_text(f"t = {t:.0f} M", position=(int(0.025 * width), int(0.92 * height)), font_size=11,
                     color="#c8ccd4")
-        camera(t)
+        phi = np.radians(-90 + a.spin * (t - times[0]) / max(1.0, times[-1] - times[0]))
+        lift = focus if a.closeup else 0.0  # the close-up camera looks along the elevation at the focus
+        pos = (dist * np.cos(elev) * np.cos(phi), dist * np.cos(elev) * np.sin(phi), dist * np.sin(elev) + lift)
+        pl.camera_position = [pos, (0, 0, focus), (0, 0, 1)]
+        pl.camera.view_angle = 30
         return pl.screenshot(return_img=True)
 
     from PIL import Image
@@ -248,6 +331,8 @@ def main():
             print(f"movie: {a.out}{ext} ({os.path.getsize(a.out + ext) / 1e6:.1f} MB, {n} frames)")
 
 
+CLOSEUP_CMAP = matplotlib.colors.LinearSegmentedColormap.from_list(
+    "closeup", ["#f4e7c8", "#c58a5e", "#4a5a86", "#1c2438"])  # alpha = 0 (pale) to 0.9 (dark slate)
 BG_RGB = np.array([int(BG[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
 
 if __name__ == "__main__":
