@@ -92,7 +92,7 @@ For a run with a `waves` observer, for example the binary in the repository's be
 infinity is
 
 ```python
-w = nr.waves("benchmarks/results/black_holes/binary_r1m.h5", mass=1.01, order=1)
+w = nr.waves("studies/orbiting-binary/results/binary_r1m.h5", mass=1.01, order=1)
 print(w.e_rad, w.e_rad_inf)               # per radius, and extrapolated
 h22 = w.strain[(2, 2)]
 plt.plot(w.u, h22.real, label="Re R h₂₂")

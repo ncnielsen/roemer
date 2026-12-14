@@ -4,7 +4,7 @@
     python3 -I benchmarks/tools/plot_r1_vs_catalogue.py SXS1132_H22.txt [--mass 1.010] [--out DIR]
 
 SXS1132_H22.txt: t, Re h22, Im h22 of SXS:BBH:1132 (see compare_catalogue.py; not in the repository, CC BY 4.0).
-Reads benchmarks/results/black_holes/binary_r1{,m,f}_waves.csv; writes to DIR (default that directory)
+Reads studies/orbiting-binary/results/binary_r1{,m,f}_waves.csv; writes to DIR (default that directory)
 r1_vs_sxs1132.png (the finest run against SXS), r1_vs_sxs1132_convergence.png (the three resolutions) and
 r1_vs_sxs1132.csv (the numbers of compare_catalogue.py per resolution).
 """

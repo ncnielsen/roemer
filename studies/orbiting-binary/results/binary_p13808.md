@@ -10,7 +10,7 @@
 > (about 1.5 against 1.8). It stays as the first binary through merger; the corrected R1 is `binary_r1.toml`
 > (files renamed from binary_r1.* to binary_p13808.*).
 
-Run file `runs/black_holes/binary_p13808.toml`: Bowen–York punctures with quasi-circular momenta (mass parameters
+Run file `studies/orbiting-binary/runs/binary_p13808.toml`: Bowen–York punctures with quasi-circular momenta (mass parameters
 0.4824 at x = ±3.257, momenta ±0.13808; meant as the "R1" configuration of Brügmann et al. 2008 (parameters taken from memory, wrong), to be checked
 against the paper), 7 levels (outer boundary 80, finest spacing 1/32), one chain of 45³ boxes per black hole from
 level 5 on, on the RTX 4090 next to the production runs: 6918 s.

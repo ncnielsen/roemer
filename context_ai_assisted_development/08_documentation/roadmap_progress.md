@@ -233,10 +233,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       punctures (needed with formulations that do not tolerate the puncture).
 - [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
       out to null infinity.
-- [x] 2g. *Done 13 Dec for 0.6: the R1 series at three resolutions (benchmarks/results/black_holes/binary_r1.md; Study 3):
+- [x] 2g. *Done 13 Dec for 0.6: the R1 series at three resolutions (studies/orbiting-binary/results/README.md; Study 3):
       M_H/M 0.9515 vs 0.9516 SXS, χ 0.6875 vs 0.6864, converging; merger time offset → 2g-b.* Equal-mass binary from Bowen–York data (quasi-circular momenta): a few orbits, merger,
       ringdown; Ψ₄ (2,2) mode compared with a published waveform (needs 3b for affordable runs).
-      *First binary 13 Dec (benchmarks/results/black_holes/binary_p13808.md, renamed from binary_r1): Bowen–York data meant as R1, chains of boxes, GPU,
+      *First binary 13 Dec (studies/orbiting-binary/results/binary_p13808.md, renamed from binary_r1): Bowen–York data meant as R1, chains of boxes, GPU,
       1 h 55 min: ~1.5 orbits, common horizon at t = 150, remnant χ = 0.6875 (reference 0.6865), M_H = 0.9649
       (0.9516), E_rad 3.44% extrapolated; balance M_H + E_rad = 0.999. Left: waveform against a catalogue, a
       resolution series, the individual horizons one level coarser.*
@@ -257,7 +257,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       convergence plot over the three resolutions, published on the study page.
       *Done 14 Dec: Ψ₄ (2,2) mismatch with SXS:BBH:1132 3.5e-3, 1.7e-3, 8.5e-4 (coarse, 1.2×, 1.5×), halving with each
       refinement; peak amplitude 0.5%, ringdown ω 0.1%; phase within 0.1 rad over the last 100 M. Strain mismatch ~2%,
-      limited by the short record. Figures and table on the Study 3 results page; benchmarks/results/black_holes/binary_r1.md.*
+      limited by the short record. Figures and table on the Study 3 results page; studies/orbiting-binary/results/README.md.*
 - [x] 2h. Guide chapter "Black holes", nr-run run-file support, website, plan PDF. *Closed 12 Dec: chapter "Black holes and
       mesh refinement"; run files with `kind = "punctures"` and the observers horizon, track, psi4; website. Boxes that
       follow the punctures in run files belong to 2g/3c.*
@@ -655,7 +655,7 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       342 → 56 s (6–9×), AKV 0.15 → 0.03 s; the nodes also run in parallel (its wall-clock gain not measured: the
       laptop was loaded by other jobs). A failed common search is retried only once the separation has fallen below `retry_shrink` (default
       0.9) times that of the failure; once found, every output as before (checkpoint format 05 keeps the state). In
-      R1 (track data in benchmarks/results/black_holes/binary_r1.h5) this skips 2 of the 7 failing searches before the common horizon at
+      R1 (track data in studies/orbiting-binary/results/binary_r1.h5) this skips 2 of the 7 failing searches before the common horizon at
       t = 162 and delays nothing (the plunge shrinks the separation by more than 10% per output). No `akv_every`
       key: the AKV is 1–3% of a search, not worth a key.*
 - [x] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
@@ -775,6 +775,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 20:02: Study 3 moved from benchmarks/ to studies/orbiting-binary/ (runs/, results/, README.md), as Studies 1 and 2; every reference updated (integration test, guide, scripts, Python test); studies/README.md lists all three studies with their purpose. Branches still adding R1 run files under benchmarks/runs/black_holes (gauge-bform, BSSN) move them on merge.
 - 14 Dec 2026, 19:46: RELEASE 0.8.0 published (pre-approved): six crates on crates.io, numerical-relativity 0.8.0 on PyPI (wheel + sdist, 7 Python tests passed), tag v0.8.0, guide-release at v0.8.0, website deployed. Integration test 17/17 (log benchmarks/regression/logs/release_0.8.0.log).
 - 14 Dec 2026, 18:31: user decision: after the 0.8 release, move Study 3 from benchmarks/ (runs/black_holes, results/black_holes) to studies/orbiting-binary/ (README, runs, results) like Studies 1 and 2, updating every reference (integration test, guide, scripts, website links).
 - 14 Dec 2026, 18:17: user pre-approved the whole 0.8 release (crates.io and PyPI 0.8.0), to be published once the integration test passes.

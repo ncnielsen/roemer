@@ -1,18 +1,20 @@
 # Studies
 
-A study is a scientific question answered with the numerical-relativity package: its own
-code (usually a crate that depends on the package), run files, results, analysis tools and
-documents, kept apart from the package and from other studies.
+A study is a scientific question answered with the numerical-relativity software: its own
+code (usually a crate that depends on the software), run files, results, analysis tools and
+documents, kept apart from the software and from other studies.
 
 | Study | Folder | Question | Status |
 |---|---|---|---|
+| 2. Unstable neutron star | [`unstable-star-collapse/`](unstable-star-collapse/) | How does an unstable star migrate or collapse to a black hole? (benchmark) | Under way |
+| 3. Orbiting black-hole binary | [`orbiting-binary/`](orbiting-binary/) | Does the software reproduce an equal-mass binary's merger, remnant and waveform? (benchmark) | Under way |
 
 ## Layout of a study
 
 ```
 studies/<name>/
   README.md        the question, where everything is, how to reproduce
-  Cargo.toml src/ examples/   the study's crate (depends on the package crates)
+  Cargo.toml src/ examples/   the study's crate, if it needs its own code (depends on the software's crates)
   runs/            run files and queue scripts
   results/         data and write-ups (README.md per phase)
   tools/           analysis scripts
@@ -24,8 +26,8 @@ studies/<name>/
 1. Create `studies/<name>/` with the layout above; add the crate to the workspace members in the
    top-level `Cargo.toml` (it depends on `numerical-relativity` by path and version).
 2. Put user-facing material on the website under Studies (`studies.html`), with its own tab strip.
-3. A study never changes the package's behaviour: package changes go through the package's tests
+3. A study never changes the software's behaviour: software changes go through the software's tests
    and the bit-for-bit regression gate.
 
-Package-level benchmarks (standard testbeds, black-hole tests) are not studies: see
+Software-level benchmarks (standard testbeds, black-hole tests) are not studies: see
 [`../benchmarks/`](../benchmarks/).
