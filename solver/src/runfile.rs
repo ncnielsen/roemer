@@ -64,6 +64,8 @@
 //! rho_atm = 1e-10          # the atmosphere's density
 //! pressure_factor = 1.0    # the initial pressure times this (e.g. 0.995: a perturbation that starts a collapse)
 //! velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
+//! # or, instead of k and gamma, a piecewise polytrope with a thermal part ([`crate::eos`]; also for "stars" and the
+//! # XCTS star): eos = "sly" (built-in fits of Read et al. 2009) or eos = { k0, gammas, densities }; gamma_th = 1.75
 //! [evolution]
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 //! device = "cpu"           # "gpu": evolve on the graphics card (through nr-run), bit for bit
@@ -191,13 +193,108 @@ pub enum PunctureSolver {
     Spectral(crate::two_punctures::SpectralResolution),
 }
 
-/// A TOV star as the matter of `kind = "xcts"` (polytrope p = K ρ^Γ, at the centre).
-#[derive(Clone, Debug, PartialEq)]
+/// A TOV star as the matter of `kind = "xcts"` (polytrope p = K ρ^Γ, or the equation of state `eos`, at the centre).
+/// Its `Debug` form is part of a run's checkpoint identity, so it is written by hand: without `eos` it prints as
+/// before 0.9.
+#[derive(Clone, PartialEq)]
 pub struct XctsStarSpec {
     pub k: f64,
     pub gamma: f64,
     pub rho_c: f64,
     pub rho_atm: f64,
+    pub eos: Option<EosSpec>,
+}
+
+impl std::fmt::Debug for XctsStarSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("XctsStarSpec");
+        d.field("k", &self.k).field("gamma", &self.gamma).field("rho_c", &self.rho_c).field("rho_atm", &self.rho_atm);
+        if let Some(e) = &self.eos {
+            d.field("eos", e);
+        }
+        d.finish()
+    }
+}
+
+/// A star's equation of state other than the single polytrope (roadmap 5e): `eos = "sly"` (a built-in table,
+/// [`crate::eos::builtin_names`]) or `eos = { k0 = …, gammas = […], densities = […] }` (explicit pieces, G = c = M_sun
+/// = 1), with the thermal index `gamma_th` (default 1.75). Left out (or `eos = "polytrope"`): the polytrope
+/// p = K ρ^Γ evolved as a Γ-law ideal gas, as before 0.9.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EosSpec {
+    /// A built-in name, or empty for explicit pieces.
+    pub name: String,
+    pub k0: f64,
+    pub gammas: Vec<f64>,
+    pub densities: Vec<f64>,
+    pub gamma_th: f64,
+}
+
+impl EosSpec {
+    /// The fluid's equation of state.
+    pub fn build(&self) -> Result<crate::eos::Eos, String> {
+        let cold = if self.name.is_empty() { crate::eos::PiecewisePolytrope::new(self.k0, &self.gammas, &self.densities)? } else { crate::eos::PiecewisePolytrope::builtin(&self.name)? };
+        Ok(crate::eos::Eos::Hybrid(crate::eos::Hybrid { cold, gamma_th: self.gamma_th }))
+    }
+}
+
+/// The fluid's equation of state: the Γ-law of `gamma` without `eos`, else the piecewise polytrope with its thermal
+/// part (validated when the run file was read).
+pub fn star_eos(gamma: f64, eos: &Option<EosSpec>) -> crate::eos::Eos {
+    match eos {
+        None => crate::eos::Eos::GammaLaw(crate::fluid::GammaLaw { gamma }),
+        Some(e) => e.build().expect("an equation of state checked when the run file was read"),
+    }
+}
+
+impl InitialDataSpec {
+    /// The fluid's equation of state of a star (`tov`, `stars`, `xcts` with a star); None for other kinds.
+    pub fn fluid_eos(&self) -> Option<crate::eos::Eos> {
+        match self {
+            Self::Tov { gamma, eos, .. } | Self::Stars { gamma, eos, .. } => Some(star_eos(*gamma, eos)),
+            Self::Xcts(x) => x.star.as_ref().map(|s| star_eos(s.gamma, &s.eos)),
+            _ => None,
+        }
+    }
+}
+
+/// The equation of state of a star section: `eos` and `gamma_th` (None: the polytrope of `k`, `gamma`).
+fn eos_spec(t: &toml::Table, sec: &str) -> Result<Option<EosSpec>, String> {
+    let mut spec = match t.get("eos") {
+        None => None,
+        Some(toml::Value::String(s)) if s == "polytrope" => None,
+        Some(toml::Value::String(s)) => Some(EosSpec { name: s.clone(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0 }),
+        Some(toml::Value::Table(p)) => {
+            check_keys(p, &format!("{sec}.eos"), &["k0", "gammas", "densities"])?;
+            let list = |key: &str| -> Result<Vec<f64>, String> {
+                match p.get(key) {
+                    None if key == "densities" => Ok(Vec::new()),
+                    Some(toml::Value::Array(a)) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).ok_or(format!("[{sec}] eos.{key} must be numbers"))).collect(),
+                    _ => Err(format!("[{sec}] eos.{key} must be a list of numbers")),
+                }
+            };
+            Some(EosSpec { name: String::new(), k0: num(p, &format!("{sec}.eos"), "k0", None)?, gammas: list("gammas")?, densities: list("densities")?, gamma_th: 0.0 })
+        }
+        Some(_) => return Err(format!("[{sec}] eos must be a name (\"sly\", …, \"polytrope\") or a table of pieces {{ k0, gammas, densities }}")),
+    };
+    match &mut spec {
+        None => {
+            if t.contains_key("gamma_th") {
+                return Err(format!("[{sec}] gamma_th applies to a piecewise-polytropic eos only (the polytrope is evolved as an ideal gas with its own gamma)"));
+            }
+        }
+        Some(e) => {
+            if let Some(k) = ["k", "gamma"].iter().find(|k| t.contains_key(**k)) {
+                return Err(format!("[{sec}] {k} describes the single polytrope: leave it out with eos = {}", if e.name.is_empty() { "{ … }".to_string() } else { format!("\"{}\"", e.name) }));
+            }
+            e.gamma_th = num(t, sec, "gamma_th", Some(1.75))?;
+            if !(e.gamma_th > 1.0 && e.gamma_th < 3.0) {
+                return Err(format!("[{sec}] gamma_th = {}: use 1 < gamma_th < 3", e.gamma_th));
+            }
+            e.build().map_err(|m| format!("[{sec}] eos: {m}"))?;
+        }
+    }
+    Ok(spec)
 }
 
 /// `kind = "xcts"`: initial data from the extended conformal thin-sandwich equations ([`crate::xcts`]) with
@@ -236,12 +333,12 @@ pub enum InitialDataSpec {
     /// The punctures and, for Bowen–York data, how the puncture equation is solved.
     Punctures(Vec<PunctureSpec>, PunctureSolver),
     /// A polytropic TOV star (p = K ρ^Γ) at the centre, evolved as a Γ-law perfect fluid.
-    Tov { k: f64, gamma: f64, rho_c: f64, rho_atm: f64, pressure_factor: f64, velocity: f64 },
+    Tov { k: f64, gamma: f64, rho_c: f64, rho_atm: f64, pressure_factor: f64, velocity: f64, eos: Option<EosSpec> },
     /// Extended conformal thin-sandwich data for black holes or a star.
     Xcts(XctsSpec),
     /// One or more TOV stars, each at a position and moving (boosted), superposed; evolved as a Γ-law fluid on
     /// every level ([`crate::fluid_tree`]).
-    Stars { gamma: f64, rho_atm: f64, stars: Vec<StarSpec> },
+    Stars { gamma: f64, rho_atm: f64, stars: Vec<StarSpec>, eos: Option<EosSpec> },
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
 }
@@ -292,17 +389,23 @@ impl std::fmt::Debug for InitialDataSpec {
             Self::Flat => write!(f, "Flat"),
             Self::Punctures(ps, PunctureSolver::FiniteDifference) => f.debug_tuple("Punctures").field(ps).finish(),
             Self::Punctures(ps, s) => f.debug_tuple("Punctures").field(ps).field(s).finish(),
-            Self::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } => f
-                .debug_struct("Tov")
-                .field("k", k)
-                .field("gamma", gamma)
-                .field("rho_c", rho_c)
-                .field("rho_atm", rho_atm)
-                .field("pressure_factor", pressure_factor)
-                .field("velocity", velocity)
-                .finish(),
+            Self::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, eos } => {
+                let mut d = f.debug_struct("Tov");
+                d.field("k", k).field("gamma", gamma).field("rho_c", rho_c).field("rho_atm", rho_atm).field("pressure_factor", pressure_factor).field("velocity", velocity);
+                if let Some(e) = eos {
+                    d.field("eos", e);
+                }
+                d.finish()
+            }
             Self::Xcts(x) => f.debug_tuple("Xcts").field(x).finish(),
-            Self::Stars { gamma, rho_atm, stars } => f.debug_struct("Stars").field("gamma", gamma).field("rho_atm", rho_atm).field("stars", stars).finish(),
+            Self::Stars { gamma, rho_atm, stars, eos } => {
+                let mut d = f.debug_struct("Stars");
+                d.field("gamma", gamma).field("rho_atm", rho_atm).field("stars", stars);
+                if let Some(e) = eos {
+                    d.field("eos", e);
+                }
+                d.finish()
+            }
             Self::Other { kind, table } => f.debug_struct("Other").field("kind", kind).field("table", table).finish(),
         }
     }
@@ -605,7 +708,8 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             InitialDataSpec::Punctures(ps, solver)
         }
         "tov" => {
-            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "rho_atm", "pressure_factor", "velocity"])?;
+            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "rho_atm", "pressure_factor", "velocity", "eos", "gamma_th"])?;
+            let eos = eos_spec(id, "initial_data")?;
             let t = InitialDataSpec::Tov {
                 k: num(id, "initial_data", "k", Some(100.0))?,
                 gamma: num(id, "initial_data", "gamma", Some(2.0))?,
@@ -613,8 +717,9 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 rho_atm: num(id, "initial_data", "rho_atm", Some(1e-10))?,
                 pressure_factor: num(id, "initial_data", "pressure_factor", Some(1.0))?,
                 velocity: num(id, "initial_data", "velocity", Some(0.0))?,
+                eos,
             };
-            if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } = t {
+            if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, .. } = t {
                 if velocity.abs() >= 0.5 {
                     return Err(format!("[initial_data] tov: velocity = {velocity}: use |velocity| < 0.5"));
                 }
@@ -628,7 +733,8 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             t
         }
         "stars" => {
-            check_keys(id, "initial_data", &["kind", "gamma", "rho_atm", "star"])?;
+            check_keys(id, "initial_data", &["kind", "gamma", "rho_atm", "star", "eos", "gamma_th"])?;
+            let eos = eos_spec(id, "initial_data")?;
             let gamma = num(id, "initial_data", "gamma", Some(2.0))?;
             let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
             let list = match id.get("star") {
@@ -640,6 +746,9 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 let sec = format!("initial_data.star {}", i + 1);
                 let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
                 check_keys(t, &sec, &["k", "rho_c", "position", "velocity"])?;
+                if eos.is_some() && t.contains_key("k") {
+                    return Err(format!("[[{sec}]] k describes the single polytrope: leave it out with [initial_data] eos"));
+                }
                 let st = StarSpec {
                     k: num(t, &sec, "k", Some(100.0))?,
                     rho_c: num(t, &sec, "rho_c", None)?,
@@ -658,7 +767,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             if !(gamma > 1.0 && rho_atm > 0.0) {
                 return Err(format!("[initial_data] stars: need gamma > 1 and rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})"));
             }
-            InitialDataSpec::Stars { gamma, rho_atm, stars }
+            InitialDataSpec::Stars { gamma, rho_atm, stars, eos }
         }
         "xcts" => {
             check_keys(id, "initial_data", &["kind", "black_hole", "star", "omega", "lapse_at_puncture", "tolerance", "initial_gauge"])?;
@@ -670,8 +779,9 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             let star = match id.get("star") {
                 None => None,
                 Some(toml::Value::Table(t)) => {
-                    check_keys(t, "initial_data.star", &["k", "gamma", "rho_c", "rho_atm"])?;
+                    check_keys(t, "initial_data.star", &["k", "gamma", "rho_c", "rho_atm", "eos", "gamma_th"])?;
                     let st = XctsStarSpec {
+                        eos: eos_spec(t, "initial_data.star")?,
                         k: num(t, "initial_data.star", "k", Some(100.0))?,
                         gamma: num(t, "initial_data.star", "gamma", Some(2.0))?,
                         rho_c: num(t, "initial_data.star", "rho_c", None)?,
@@ -958,6 +1068,49 @@ radius = 10.0
         assert_eq!(parse(&format!("{star}fluid_excision_lapse = 0\n")).unwrap().evolution.fluid_excision_lapse, Some(0.0));
         assert!(parse(&format!("{star}fluid_excision_lapse = 1.5\n")).unwrap_err().contains("fluid_excision_lapse = 1.5"));
         assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\nfluid_excision_lapse = 0.2", 1)).unwrap_err().contains("applies to fluids"));
+    }
+
+    /// The equation of state of stars (roadmap 5e): absent, the polytrope as before 0.9 (and the checkpoint identity
+    /// unchanged); `eos = "sly"` with `gamma_th`, or explicit pieces, for `tov`, `stars` and the XCTS star; k and
+    /// gamma are refused alongside, and gamma_th without a piecewise eos.
+    #[test]
+    fn star_equation_of_state() {
+        let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
+        let r = parse(star).unwrap();
+        assert_eq!(format!("{:?}", r.initial_data), "Tov { k: 100.0, gamma: 2.0, rho_c: 0.00128, rho_atm: 1e-10, pressure_factor: 1.0, velocity: 0.0 }");
+        assert_eq!(r.initial_data.fluid_eos(), Some(crate::eos::Eos::GammaLaw(crate::fluid::GammaLaw { gamma: 2.0 })));
+        assert_eq!(parse(&star.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\neos = \"polytrope\"")).unwrap().initial_data, r.initial_data);
+        let sly = parse(&star.replace("rho_c = 1.28e-3", "rho_c = 1.45e-3\neos = \"sly\"\ngamma_th = 1.8")).unwrap();
+        match &sly.initial_data {
+            InitialDataSpec::Tov { eos: Some(e), .. } => assert_eq!((e.name.as_str(), e.gamma_th), ("sly", 1.8)),
+            other => panic!("{other:?}"),
+        }
+        assert!(format!("{:?}", sly.initial_data).contains("eos: EosSpec { name: \"sly\""));
+        let d = crate::runner::describe(&sly);
+        assert!(d.contains("equation of state: piecewise polytrope with 7 piece(s)") && d.contains("Gamma_th = 1.8"), "{d}");
+        let pieces = parse(&star.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\neos = { k0 = 100.0, gammas = [2.0, 2.5], densities = [1e-3] }")).unwrap();
+        match pieces.initial_data.fluid_eos() {
+            Some(crate::eos::Eos::Hybrid(h)) => assert_eq!((h.cold.n, h.gamma_th, h.cold.k[0]), (2, 1.75, 100.0)),
+            other => panic!("{other:?}"),
+        }
+        for (bad, msg) in [
+            ("eos = \"sly\"\nk = 100.0", "k describes the single polytrope"),
+            ("eos = \"nonesuch\"", "unknown equation of state 'nonesuch'"),
+            ("gamma_th = 1.75", "gamma_th applies to a piecewise-polytropic eos only"),
+            ("eos = \"sly\"\ngamma_th = 0.9", "gamma_th = 0.9"),
+            ("eos = { k0 = 100.0, gammas = [2.0, 2.5], densities = [] }", "one dividing density fewer"),
+        ] {
+            let e = parse(&star.replace("rho_c = 1.28e-3", &format!("rho_c = 1.28e-3\n{bad}"))).unwrap_err();
+            assert!(e.contains(msg), "{bad}: {e}");
+        }
+        let stars = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"stars\"\neos = \"apr4\"\n[[initial_data.star]]\nrho_c = 1.4e-3\n[evolution]\nt_end = 1.0\n";
+        assert!(matches!(parse(stars).unwrap().initial_data.fluid_eos(), Some(crate::eos::Eos::Hybrid(_))));
+        assert!(parse(&stars.replace("rho_c = 1.4e-3", "rho_c = 1.4e-3\nk = 100.0")).unwrap_err().contains("k describes the single polytrope"));
+        let xcts = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"xcts\"\n[initial_data.star]\nrho_c = 1.45e-3\neos = \"sly\"\n[evolution]\nt_end = 1.0\n";
+        let x = parse(xcts).unwrap();
+        assert!(matches!(x.initial_data.fluid_eos(), Some(crate::eos::Eos::Hybrid(_))));
+        let plain = parse(&xcts.replace("eos = \"sly\"\n", "")).unwrap();
+        assert!(format!("{:?}", plain.initial_data).contains("star: Some(XctsStarSpec { k: 100.0, gamma: 2.0, rho_c: 0.00145, rho_atm: 1e-10 })"), "{:?}", plain.initial_data);
     }
 
     /// A kind the package does not know is kept for a study's crate to interpret.

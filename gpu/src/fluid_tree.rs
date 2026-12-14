@@ -239,8 +239,15 @@ impl GpuFluidTree {
             "fc_restrict",
             "fc_reflux",
             "fc_density",
+            "eos_set",
         ];
         let f = gpu.load(&format!("{}\n{FLUID_CELLS_SRC}", kernel_source()), &names)?;
+        // the equation of state's table (roadmap 5e): fluid_cells.cu calls fluid.cu's helpers, which call eos.cu's
+        // functions; without the table this module would evaluate the Γ-law
+        if ft.fluids.iter().flatten().any(|c| c.eos != f0.eos) {
+            return Err("the boxes' fluids have different equations of state".into());
+        }
+        crate::eos::set_eos(&gpu, &f[14], &f0.eos)?;
         let band = if ft.cowling {
             None
         } else {
@@ -284,7 +291,7 @@ impl GpuFluidTree {
             eps_ko: ft.eps_ko,
             cowling: ft.cowling,
             reflux: ft.reflux,
-            gamma: f0.eos.gamma,
+            gamma: f0.eos.gamma_arg(),
             rho_atm: f0.rho_atm,
             excision: (f0.excision_lapse, f0.excision_radius, f0.excision_centre),
             excised: false,

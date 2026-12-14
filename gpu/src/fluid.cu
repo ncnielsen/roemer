@@ -49,8 +49,9 @@ __device__ __forceinline__ void fl_lower(const double* g, const double* v, doubl
     }
 }
 
+// The equation of state: eos.cu (prepended by the host), with `gamma` the Γ-law's index
 __device__ __forceinline__ double fl_enthalpy(double gamma, const double* q) {
-    return 1.0 + gamma / (gamma - 1.0) * q[4] / q[0];
+    return eos_enthalpy(gamma, q[0], q[4]);
 }
 
 __device__ __forceinline__ void fl_to_cons(double gamma, const double* m, const double* q, double* u) {
@@ -72,38 +73,12 @@ __device__ __forceinline__ void fl_to_cons(double gamma, const double* m, const 
 }
 
 __device__ __forceinline__ double fl_atm_pressure(double gamma, double rho_atm) {
-    return (gamma - 1.0) * rho_atm * 1e-6;
+    return eos_atm_pressure(gamma, rho_atm);
 }
 
-// GammaLaw::to_prim (solver::fluid): Newton–Raphson on the pressure. Returns 0 on success.
+// Eos::to_prim (solver::eos): Newton–Raphson on the pressure. Returns 0 on success.
 __device__ __forceinline__ int fl_eos_to_prim(double gamma, double d, double s, double tau, double p_guess, double* rho, double* vv, double* pp) {
-    double p = fmax(p_guess, 1e-15);
-    for (int it = 0; it < 100; it++) {
-        double e = tau + d + p;
-        double v = s / e;
-        if (fabs(v) >= 1.0) {
-            p *= 2.0;
-            continue;
-        }
-        double w = 1.0 / sqrt(1.0 - v * v);
-        double r = d / w;
-        double eps = (tau + d * (1.0 - w) + p * (1.0 - w * w)) / (d * w);
-        double f = (gamma - 1.0) * r * eps - p;
-        double h = 1.0 + eps + p / r;
-        double cs2 = gamma * p / (r * h);
-        double df = v * v * cs2 - 1.0;
-        double dp = -f / df;
-        p = fmax(p + dp, 1e-16);
-        if (fabs(dp) <= 1e-14 * p) {
-            double e2 = tau + d + p;
-            double v2 = s / e2;
-            *rho = d * sqrt(1.0 - v2 * v2);
-            *vv = v2;
-            *pp = p;
-            return 0;
-        }
-    }
-    return 1;
+    return eos_to_prim(gamma, d, s, tau, p_guess, rho, vv, pp);
 }
 
 __device__ __forceinline__ void fl_atm(double gamma, double rho_atm, double* q) {
@@ -137,7 +112,7 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
         if (d < 1e4 * rho_atm) { fl_atm(gamma, rho_atm, q); return 0; }
         if (d < 1e6 * rho_atm || m[MAL] < COLLAPSED_LAPSE) {
             // cold recovery of a surface cell or inside a collapse (as Fluid3d::to_prim)
-            p = (gamma - 1.0) * d * 1e-6;
+            p = eos_cold_recovery_pressure(gamma, d);
             double e0 = tau + d + p;
             v = fmin(smag / e0, 1.0 - 1e-10);
             rho = d * sqrt(1.0 - v * v);
@@ -198,7 +173,7 @@ __device__ __forceinline__ void fl_flux(double gamma, const double* m, const dou
     for (int i = 0; i < 3; i++) v2 += v[i] * vl[i];
     v2 = fmin(v2, 1.0 - 1e-15);
     double h = fl_enthalpy(gamma, q);
-    double c2 = fmin(gamma * q[4] / (q[0] * h), 1.0);
+    double c2 = fmin(eos_cs2(gamma, q[0], q[4], h), 1.0);
     double gaa = m[MGI + SYMF[ax][ax]];
     double root = sqrt(fmax(c2 * (1.0 - v2) * (gaa * (1.0 - v2 * c2) - v[ax] * v[ax] * (1.0 - c2)), 0.0));
     double den = 1.0 - v2 * c2;

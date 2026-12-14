@@ -232,7 +232,7 @@ extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const d
     fl_lower(m + MG, v, vl);
     double v2 = -0.0;
     for (int i = 0; i < 3; i++) v2 += v[i] * vl[i];
-    double hh = 1.0 + gamma / (gamma - 1.0) * qq[4] / qq[0];
+    double hh = eos_enthalpy(gamma, qq[0], qq[4]);
     double e = qq[0] * hh / (1.0 - v2);
     const int ci[6] = {0, 0, 0, 1, 1, 2}, cj[6] = {0, 1, 2, 1, 2, 2};
     double* o = cs + p * 11;

@@ -35,8 +35,12 @@
 //! Darbha & Kasen 2021 (Phys. Rev. D 104, 123010, arXiv:2109.00565, sec. II.A–B): the *geodesic* criterion
 //! −u_t > 1 (eq. 1: matter on geodesics of a stationary, asymptotically flat spacetime, cold ejecta) and the
 //! *Bernoulli* criterion −h u_t > h_∞ (eqs. 2–3, h = 1 + ε + p/ρ: h u_t is constant along the streamlines of a
-//! steady flow, so thermal energy can still turn into motion). With the software's Γ-law gas h_∞ = 1 (h → 1 as
-//! the matter expands and cools). The Bernoulli criterion is the default (`unbound = "bernoulli"`, "probably the
+//! steady flow, so thermal energy can still turn into motion). h_∞ is the enthalpy of the cold matter at low
+//! density (ibid.: below 1 for nuclear tables with a binding energy). With the software's equations of state
+//! ([`crate::eos::Eos`]) h_∞ = 1: the Γ-law gas has h → 1 as the matter expands and cools, and the hybrid piecewise
+//! polytrope's cold part has ε_cold → a_0 = 0 and p_cold/ρ → 0 as ρ → 0 (its first piece's constant is 0 by
+//! construction), so the same threshold −h u_t > 1 holds for both; ε is the equation of state's at the state's
+//! (ρ, p), the thermal part included. The Bernoulli criterion is the default (`unbound = "bernoulli"`, "probably the
 //! most broadly used criterion in current simulations", ibid.); it tends to overestimate the unbound mass and the
 //! geodesic one to underestimate it, so both values are written for every tracer.
 //!
@@ -44,7 +48,7 @@
 //! flagged `status` = 1, one entering the excised region of a black hole (hydro-excision: inside the apparent
 //! horizon where α < `fluid_excision_lapse`) `status` = 2; either stops there, its last state repeated.
 
-use crate::fluid::GammaLaw;
+use crate::eos::Eos;
 use crate::fluid3d::{lower, Fluid3d};
 use crate::fluid_cells::GHOST;
 use crate::fluid_tree::FluidTree;
@@ -99,9 +103,10 @@ impl Sample {
     }
 }
 
-/// The specific internal energy of the equation of state at (ρ, p).
-pub fn specific_energy(eos: &GammaLaw, rho: f64, p: f64) -> f64 {
-    p / ((eos.gamma - 1.0) * rho)
+/// The specific internal energy of the fluid's equation of state at (ρ, p) ([`Eos::eps`]; for the Γ-law
+/// p/((Γ − 1)ρ) as before, bit for bit).
+pub fn specific_energy(eos: &Eos, rho: f64, p: f64) -> f64 {
+    eos.eps(rho, p)
 }
 
 /// What a tracer finds at a place.
@@ -168,7 +173,7 @@ fn metric_at(grid: &Z4cGrid, ix: usize, iy: usize, iz: usize) -> [f64; 10] {
     m
 }
 
-fn sample_from(eos: &GammaLaw, q: [f64; 5], m: [f64; 10]) -> Sample {
+fn sample_from(eos: &Eos, q: [f64; 5], m: [f64; 10]) -> Sample {
     Sample {
         rho: q[0],
         eps: specific_energy(eos, q[0], q[4]),

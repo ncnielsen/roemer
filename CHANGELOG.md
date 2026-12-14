@@ -37,6 +37,25 @@ All notable changes are recorded here. The format follows
   entering the excised region of a black hole are flagged and stop. The tracers' state is in the checkpoints
   (stop and resume bit for bit); on the GPU the state is copied back at the tracer steps, so the histories equal the
   processor's bit for bit (one level: GF3; refined levels: GR11, with tracers in both of its runs). Runs without tracers are unchanged bit for bit.
+- Equations of state (roadmap 5e, for the neutron-star mergers of 0.9): piecewise polytropes with a thermal Γ-law
+  part, module `eos`. The cold pressure p = K_i ρ^Γ_i on density intervals with ε continuous (Read, Lackey, Owen &
+  Friedman 2009), plus p_th = (Γ_th − 1) ρ (ε − ε_cold) (default Γ_th = 1.75, as in the CoRe database's runs).
+  Built in: the Read et al. Table III fits `sly`, `apr4`, `fps`, `wff1`, `eng`, `mpa1`, `ms1`, `ms1b`, `h4`, `alf2`
+  with the SLy crust of their Table II, and `gamma2` (K = 100, Γ = 2); or explicit pieces in G = c = M_sun = 1. One
+  abstraction, `eos::Eos` (the Γ-law ideal gas or the hybrid), serves the TOV solver (`Tov::solve_cold`,
+  `Tov::solve_eos`), the primitive recovery (residual and its derivative v² c_s² − 1 for any EOS), the fluxes and
+  characteristic speeds, the stress-energy and the atmosphere; `Fluid1d`, `Fluid3d`, `CellFluid` and `FluidTree`
+  take any `impl Into<Eos>` (a `GammaLaw` still works). Run files: `eos = "sly"` (or `{ k0, gammas, densities }`)
+  and `gamma_th` for `kind = "tov"`, `"stars"` and the XCTS star; `nr-run check` describes the EOS. Checked: SLy's
+  maximum mass 2.0484 M_sun and R(1.4 M_sun) = 11.705 km against 2.0494 and 11.711 km for the fit in Read et al.
+  (−0.05% each; APR4 likewise), the cold EOS continuous across pieces to 10⁻¹², the primitive recovery with SLy and
+  the thermal part from crust to core (to 3e-12), a shock tube with Γ_th = 1.75, a SLy star on refined levels in
+  equilibrium. On the GPU the fluid kernels evaluate the same EOS with the same operations (`gpu/src/eos.cu`; the
+  powers ρ^Γ by `eos::pow`, written with arithmetic only, since the library pow functions of the processor and the
+  GPU differ in the last bits); the device functions compiled as C++ with `-ffp-contract=off` equal the Rust bit for
+  bit, and tests GF12 (the EOS values, and a SLy star on one level) and GF13 (a SLy star on refined levels: the
+  refined fluid's GPU module writes the EOS table too) compare the card with the processor. Runs without `eos` are unchanged bit for
+  bit (Γ-law, polytropic TOV, collapse, refined stars).
 - Fluids with mesh refinement (roadmap 5f, for the neutron-star mergers of 0.9): stars evolve on every box of the
   refinement tree, coupled to Z4c (or on a fixed spacetime) with Berger–Oliger sub-cycling, the third-order
   Runge–Kutta scheme of the one-level star on every box. On refined grids the fluid lives on the cells of each box

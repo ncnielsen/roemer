@@ -12,7 +12,7 @@
 //! variables, the stars' positions and the output, so that a resumed run equals an uninterrupted one bit for bit.
 
 use super::*;
-use crate::fluid::GammaLaw;
+use crate::eos::Eos;
 use crate::fluid3d::Tov;
 use crate::fluid_cells::CellFluid;
 use crate::fluid_tree::stars::{superposed, MovingStar};
@@ -20,16 +20,18 @@ use crate::fluid_tree::FluidTree;
 
 const CK_TREE_FLUID_MAGIC: &[u8; 8] = b"NRCKFT01";
 
-/// The stars of `rf` and, for `kind = "tov"`, its pressure factor and radial velocity.
-fn stars_of(rf: &RunFile) -> (f64, f64, Vec<MovingStar>, f64, f64) {
+/// The fluid's equation of state, the atmosphere's density, the stars of `rf` and, for `kind = "tov"`, its pressure
+/// factor and radial velocity.
+fn stars_of(rf: &RunFile) -> (Eos, f64, Vec<MovingStar>, f64, f64) {
+    let eos = rf.initial_data.fluid_eos().expect("a star");
     match &rf.initial_data {
-        InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } => {
-            (*gamma, *rho_atm, vec![MovingStar { tov: Tov::solve(*k, *gamma, *rho_c), position: [0.0; 3], velocity: [0.0; 3] }], *pressure_factor, *velocity)
+        InitialDataSpec::Tov { k, rho_c, rho_atm, pressure_factor, velocity, .. } => {
+            (eos, *rho_atm, vec![MovingStar { tov: Tov::solve_eos(&eos, *k, *rho_c), position: [0.0; 3], velocity: [0.0; 3] }], *pressure_factor, *velocity)
         }
-        InitialDataSpec::Stars { gamma, rho_atm, stars } => (
-            *gamma,
+        InitialDataSpec::Stars { rho_atm, stars, .. } => (
+            eos,
             *rho_atm,
-            stars.iter().map(|s| MovingStar { tov: Tov::solve(s.k, *gamma, s.rho_c), position: s.position, velocity: s.velocity }).collect(),
+            stars.iter().map(|s| MovingStar { tov: Tov::solve_eos(&eos, s.k, s.rho_c), position: s.position, velocity: s.velocity }).collect(),
             1.0,
             0.0,
         ),
@@ -76,7 +78,7 @@ pub(super) fn gpu_doubles(cowling: bool) -> (f64, f64) {
 
 /// Build the tree of `rf` with the stars' spacetime and fluid.
 pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
-    let (gamma, rho_atm, stars, pressure_factor, velocity) = stars_of(rf);
+    let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf);
     let mut r = layout(rf)?;
     r.fill_from_adm(|x| superposed(&stars, x).0);
     let radius = stars[0].tov.radius_isotropic;
@@ -96,7 +98,7 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
         }
         q
     };
-    FluidTree::new(r, GammaLaw { gamma }, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
+    FluidTree::new(r, eos, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
 }
 
 /// The run's own state besides the tree: the stars' positions, the observers' next times, the horizons' radii,
@@ -256,7 +258,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     }
     let desc: Vec<String> = stars
         .iter()
-        .map(|s| format!("TOV K = {}, Gamma = {}, rho_c: M = {:.6}, R = {:.4} (areal) at {:?} moving with {:?}", s.tov.k, s.tov.gamma, s.tov.mass, s.tov.radius, s.position, s.velocity))
+        .map(|s| format!("TOV {}, rho_c: M = {:.6}, R = {:.4} (areal) at {:?} moving with {:?}", s.tov.describe_eos(), s.tov.mass, s.tov.radius, s.position, s.velocity))
         .collect();
     out.set_attr(
         "star",
