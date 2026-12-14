@@ -437,6 +437,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       and resume give byte-identical files (black holes with chains, and a star). Also opened with h5py (HDF5 2.0.0):
       all checks pass. ParaView/VisIt themselves not installed here, so not yet opened in them. GPU path by reading:
       observer steps already download the whole state (`fresh`).*
+      *14 Dec, merged into the 0.7 work: Ψ₄ as a field (`psi4_re`, `psi4_im`; bit for bit equal to the wave extraction at
+      grid points, Teukolsky test), plane output (`plane`, `plane_at`: one layer per box, every level), the script
+      benchmarks/tools/render_fields.py (film + still, levels painted coarsest to finest, r Re Ψ₄) and the run file
+      binary_r1_movie.toml (R1's orbital plane every 1 M, 0.15 GB) for the Study 3 animation, to run on the GPU.*
 - [ ] 7i. A Python interface: set up, run and analyse from Python and notebooks.
       *User decision 13 Dec: for 0.8 layer 1 only (run and check run files, results as NumPy arrays, waveform analysis);
       simulations built in Python (layer 2) later. PyPI name `numerical-relativity` (import numerical_relativity as nr),
