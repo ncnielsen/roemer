@@ -428,6 +428,8 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
 - [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
 - [ ] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
+      *Website (user, 14 Dec): good visualizations also go into an Examples section on the Home page, each with a link
+      to its study.*
 - [ ] 7i. A Python interface: set up, run and analyse from Python and notebooks.
       *User decision 13 Dec: for 0.8 layer 1 only (run and check run files, results as NumPy arrays, waveform analysis);
       simulations built in Python (layer 2) later. PyPI name `numerical-relativity` (import numerical_relativity as nr),
