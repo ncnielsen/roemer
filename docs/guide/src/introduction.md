@@ -1,13 +1,23 @@
 # Introduction
 
-This guide shows how to use **numerical-relativity**, open-source numerical-relativity
-software in Rust with GPU support: installing it, running it, reading its outputs, using it as a
-library, adding your own matter, and how it is built inside.
+Welcome. This guide is for anyone who wants to simulate spacetime with **numerical-relativity**: black holes
+that orbit and merge, neutron stars that oscillate or collapse, and the gravitational waves they send out. The
+software is open source, written in Rust, and runs on the processor or on an ordinary graphics card, with the
+same results to the last bit.
 
-What the software can and cannot do, its status, the crates and how it compares with the
-established codes are described once, on the [Software](https://numericalsolution.com/software.html)
-page; how it is checked is on [Verification](https://numericalsolution.com/verification.html), and what comes next on the
+You don't need to know Rust to use it. A simulation is a short text file that says what to set up, how long to
+run and what to measure. One command runs it and writes everything into a single file that Python, or any tool
+that reads HDF5, can open.
+
+**Where to begin.** Install it ([Installation](installation.md)), then follow [Your first run](first-run.md): a
+neutron star on a laptop in a few minutes. After that, the [run-file reference](run-files.md) is the chapter
+you'll come back to most. If you want to go further (use the software as a library in your own program, add your
+own kind of matter, run on a graphics card or on several machines), the later chapters show how, and the last
+ones explain how it is built inside.
+
+**Elsewhere.** What the software can and can't do yet is on the
+[Software](https://numericalsolution.com/software.html) pages, how we check it on
+[Verification](https://numericalsolution.com/verification.html), and what comes next on the
 [Roadmap](https://numericalsolution.com/roadmap.html). The API reference is on
-[docs.rs](https://docs.rs/numerical-relativity).
-
-Start with [Installation](installation.md) and [Your first run](first-run.md).
+[docs.rs](https://docs.rs/numerical-relativity). Questions, ideas and reports of anything that doesn't work are
+welcome in the [forum](https://github.com/ncnielsen/tensor/discussions).
