@@ -549,7 +549,7 @@ Optimisations must not hurt readability or the clean architecture; results stay 
 - [ ] 3v-f. Cheaper horizon diagnostics (from 3v-a: the horizon observer took 28–46% of the R1 runs): the 3-Ricci for the
       AKV only near the surface instead of on the whole level, AKV and multipoles at a lower cadence than M_irr, no
       repeated searches once a horizon is lost. Same values where computed.
-      *Done (GPU tests pending) 13 Dec on a branch: `GpuRefinedTree::follow` shifts boxes on the device (kernel
+      *Done, GPU tests passed on the RTX 4090 14 Dec (GP14 bit for bit, 23/23; RK4 step 1.05× faster there, FP64-bound) 13 Dec on a branch: `GpuRefinedTree::follow` shifts boxes on the device (kernel
       `rf_shift` in gpu/src/refine.cu: kept points copied, new layers by `rf_interp` with the stencils of the new
       position, as `RefinedTree::shift_box`); the processor tree gets the layout only (`plan_follow`,
       `move_layout`; CPU test `planned_moves_equal_follow`). Follows with merges keep the download/follow/upload
@@ -574,8 +574,19 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       R1 (track data in benchmarks/results/black_holes/binary_r1.h5) this skips 2 of the 7 failing searches before the common horizon at
       t = 162 and delays nothing (the plunge shrinks the separation by more than 10% per output). No `akv_every`
       key: the AKV is 1–3% of a search, not worth a key.*
-- [ ] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
+- [x] 3v-d. RK stages fused into the end of the right-hand-side kernel (one or two fewer memory passes per stage;
       same operations in the same order), for memory-bound data-centre cards.
+      *Done 14 Dec, merged after the GPU tests on the RTX 4090 (23/23; GP14 fused = unfused = processor bit for bit; RK4 step 195 → 185 ms at n = 149, 1.05×, the 4090 being FP64-bound): kernels `z4c_rk4_interior` and `z4c_rk4_band` (gpu/src/z4c.cu)
+      compute k = rhs(x) at a point and write acc and the next stage y0 + c·k there (the last stage
+      y0 + (dt/6)(acc + k)), the operations of the former axpy kernels in the same order; `GpuZ4c::rk4_stage`
+      reads u and writes r, then swaps them (the first stage keeps the start state as y0 by a swap, no copy), so
+      no launch writes a buffer it reads. The NewRad band gets the interior rhs at its clamped neighbour from a
+      face buffer (nf × 6m²) written by the interior kernel, no recomputation. Used by `step_rk4` and by every
+      level/box of `GpuRefined` and `GpuRefinedTree` (interior only below level 0); `rf_set`/`rf_acc_add` removed,
+      the box shift builds into r and swaps. Memory passes per step 31 → 17 arrays. LSRK already fused (its band
+      code now shares `band_rhs_point`). Tests to run on the GPU: GP14 (fused vs the former path kept in the
+      tests, every value bitwise; vs the processor; vacuum Sommerfeld/NewRad, CCZ4, Einstein–Maxwell), GP4 (RK4
+      step before/after at n = 149), GP3, GP6, GP9, GP10, GR1–GR6 unchanged.*
 - Not planned unless a profile asks for it: shared-memory stencil tiling (a separate kernel variant), reordered
   arithmetic in the right-hand side (changes rounding against earlier versions: a deliberate decision first).
 
@@ -589,7 +600,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
 - **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 3v-a, 6x-f, 6x-g, 7k, 7l. Released only after the R1 series at all three resolutions (user decision 13 Dec: convergence, not two points). Publishing pre-approved by the user (13 Dec, evening) once the R1 series is analysed, all tests pass (laptop and the 4090) and the docs are updated; any failed check or unexpected convergence goes back to the user first. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
-- **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e (done on branches), 3v-f, 3v-d, 2g-b, 6r (user decision 13 Dec, evening), 6r (release integration test, user decision 13 Dec). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages; the merger-time offset of R1 against Brügmann et al. understood. (7c taken out by the user 14 Dec: the first attempt left more constraint violation than the radiative boundary on the cube; branch exp/cpbc-7c; retried later with summation-by-parts and penalty terms, with 7b.)
+- **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e (done on branches), 3v-f, 3v-d, 2g-b (user decision 13 Dec, evening), 6r (release integration test, user decision 13 Dec). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages; the merger-time offset of R1 against Brügmann et al. understood. (7c taken out by the user 14 Dec: the first attempt left more constraint violation than the radiative boundary on the cube; branch exp/cpbc-7c; retried later with summation-by-parts and penalty terms, with 7b.)
   Study (user decision 13 Dec): recoil kicks of unequal-mass and spinning binaries; the magnetic-field and high-energy head-on studies move to 0.8.
   GPU budget (user, 13 Dec): about $25 in total for the kick study, any GPU type: coarse runs on the RTX 4090 next to
   production, finer runs rented by cost per run (hourly price × GP4 ns per point, e.g. community RTX 4090 $0.34/h ×
@@ -671,7 +682,9 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 02:45: 3v-d merged: GPU suite 23/23 on the RTX 4090, fused = unfused = processor bit for bit; RK4 step 195 → 185 ms at n = 149 (1.05×, the 4090 is FP64-bound; bandwidth-bound cards should gain more).
 - 14 Dec 2026, 00:55: 7c out of 0.7 (user): the constraint-preserving boundary on the cube is worse than NewRad so far; branch exp/cpbc-7c, retry with SBP-SAT (with 7b, 1.0).
+- 14 Dec 2026, 00:22: 3v-d done on a branch (GPU tests pending): RK4 stages fused into the Z4c right-hand-side kernels (uniform and refinement steppers), 31 → 17 memory passes per step, bitwise by construction; GP14 and GP4 timing to run on the GPU.
 - 13 Dec 2026, 23:30: PyPI: numerical-relativity 0.8.0a1 published (pre-approved by the user): Linux x86_64 wheel (abi3, Python ≥ 3.9) and source package, built from main (core 0.6.0 + 0.7 work), 7 Python tests on the final wheel. The user swaps the account-wide token for a project-scoped one.
 - 13 Dec 2026, 22:31: 6r done (references to record on the GPU): release integration test (R1 binary, star collapse, head-on on the GPU against benchmarks/regression/reference.toml); R1 references from binary_r1.h5; star and head-on to be recorded on the 4090.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.

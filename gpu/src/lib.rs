@@ -143,6 +143,18 @@ fn scheme_code(p: &numerical_relativity::z4c::Z4cParams) -> i32 {
     }
 }
 
+/// The gauge flags of the Z4c kernels: (evolve_lapse, harmonic + 2 × scheme, shift mode).
+fn gauge_flags(p: &numerical_relativity::z4c::Z4cParams) -> [i32; 3] {
+    let shift = p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 };
+    [p.evolve_lapse as i32, p.harmonic as i32 + 2 * scheme_code(p), shift]
+}
+
+/// One thread per interior point of an n³ grid (the band excluded), 128 per block.
+fn interior_blocks(n: usize) -> LaunchConfig {
+    let m = n - 2 * BAND;
+    LaunchConfig { grid_dim: ((m * m * m).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }
+}
+
 fn blocks(len: usize) -> LaunchConfig {
     let threads = 256u32;
     LaunchConfig { grid_dim: (len.div_ceil(threads as usize) as u32, 1, 1), block_dim: (threads, 1, 1), shared_mem_bytes: 0 }
@@ -551,10 +563,15 @@ pub struct GpuZ4c {
     axpy_to: CudaFunction,
     axpy_inplace: CudaFunction,
     pub u: CudaSlice<f64>,
+    /// The right-hand side of `rhs`; in an RK4 step the buffer the fused stages write (then swapped with `u`).
     pub r: CudaSlice<f64>,
-    /// RK4 work arrays (allocated on the first step).
-    stage: Option<CudaSlice<f64>>,
+    /// RK4 work arrays (allocated on the first step): the state at the start of the step, the sum
+    /// k1 + 2k2 + 2k3 + k4, and the interior right-hand side on the faces of the interior cube (NewRad band).
+    y0: Option<CudaSlice<f64>>,
     acc: Option<CudaSlice<f64>>,
+    face: Option<CudaSlice<f64>>,
+    rk4_interior_fn: CudaFunction,
+    rk4_band_fn: CudaFunction,
     kphys_fn: CudaFunction,
     weyl_fn: CudaFunction,
     sample_fn: CudaFunction,
@@ -570,11 +587,22 @@ pub struct GpuZ4c {
     spheres: Vec<(CudaSlice<i32>, CudaSlice<f64>, CudaSlice<f64>, usize)>,
 }
 
+/// Which update a fused RK4 stage ([`GpuZ4c::rk4_stage`]) makes with the right-hand side k of its state:
+/// the first stage starts the sum (acc = k), the middle ones add to it (acc += c_acc·k), and all three
+/// write the next stage y0 + c_out·k; the last writes the new state y0 + c_out·(acc + c_acc·k).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RkStage {
+    First = 0,
+    Middle = 1,
+    Last = 2,
+}
+
 /// How much GPU memory a [`GpuZ4c`] uses besides the state (nf fields).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Storage {
-    /// Classical RK4 (`step_rk4`, bitwise as the CPU): rhs, stage and
-    /// accumulator arrays, plus 18 fields of Weyl scratch: 4 nf + 18.
+    /// Classical RK4 (`step_rk4`, bitwise as the CPU): stage, start-of-step and
+    /// accumulator arrays, plus 18 fields of Weyl scratch: 4 nf + 18 (and nf
+    /// fields on the 6 faces of the interior with NewRad).
     Rk4,
     /// Low-storage RK (`step_lsrk`): one work array, which also holds the
     /// Weyl scratch between steps: 2 nf (nf ≥ 18).
@@ -665,7 +693,7 @@ impl GpuZ4c {
 
     fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String) -> Result<Self, String> {
         let gpu = Gpu::new()?;
-        let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage"])?;
+        let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage", "z4c_rk4_interior", "z4c_rk4_band"])?;
         Self::build(gpu, f, n, h, nf, point_major, storage)
     }
 
@@ -681,6 +709,8 @@ impl GpuZ4c {
             self.weyl_fn.clone(),
             self.sample_fn.clone(),
             self.lsrk_fn.clone(),
+            self.rk4_interior_fn.clone(),
+            self.rk4_band_fn.clone(),
         ];
         Self::build(Gpu { ctx: self.gpu.ctx.clone(), stream: self.gpu.stream.clone() }, f, n, h, self.nf, point_major, storage)
     }
@@ -709,8 +739,11 @@ impl GpuZ4c {
             w,
             u,
             r,
-            stage: None,
+            y0: None,
             acc: None,
+            face: None,
+            rk4_interior_fn: f[8].clone(),
+            rk4_band_fn: f[9].clone(),
             kphys_fn: f[4].clone(),
             weyl_fn: f[5].clone(),
             sample_fn: f[6].clone(),
@@ -752,17 +785,11 @@ impl GpuZ4c {
 
     /// The full right-hand side r = rhs(u): interior, then the boundary band.
     pub fn rhs(&mut self, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
-        self.rhs_of(false, p, eps_ko)
-    }
-
-    /// r = rhs(u), or rhs(stage) if `from_stage`.
-    fn rhs_of(&mut self, from_stage: bool, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
-        self.rhs_interior_of(from_stage, p, eps_ko)?;
+        self.rhs_interior(p, eps_ko)?;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let newrad = self.radpower.is_some() as i32;
-        let src = if from_stage { self.stage.as_ref().unwrap() } else { &self.u };
         let mut b = self.gpu.stream.launch_builder(&self.band_fn);
-        b.arg(src);
+        b.arg(&self.u);
         b.arg(&mut self.r);
         b.arg(&self.w);
         b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&newrad);
@@ -771,54 +798,79 @@ impl GpuZ4c {
 
     /// r = rhs(u) at interior points (band points are left as they are).
     pub fn rhs_interior(&mut self, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
-        self.rhs_interior_of(false, p, eps_ko)
-    }
-
-    fn rhs_interior_of(&mut self, from_stage: bool, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
-        let m = self.n - 2 * BAND;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32 + 2 * scheme_code(p), p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
-        let src = if from_stage { self.stage.as_ref().unwrap() } else { &self.u };
+        let flags = gauge_flags(p);
         let mut b = self.gpu.stream.launch_builder(&self.rhs_fn);
-        b.arg(src);
+        b.arg(&self.u);
         b.arg(&mut self.r);
         b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
         b.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
         b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
-        let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
-        unsafe { b.launch(cfg) }.map(|_| ()).map_err(|e| format!("{e:?}"))
+        unsafe { b.launch(interior_blocks(self.n)) }.map(|_| ()).map_err(|e| format!("{e:?}"))
     }
 
-    /// One classical RK4 step, in the operations and order of
-    /// `Z4cGrid::step_rk4`: acc = k₁; stage = y + (dt/2)k₁; acc += 2k₂;
-    /// stage = y + (dt/2)k₂; acc += 2k₃; stage = y + dt·k₃; acc += k₄;
-    /// y += (dt/6)·acc.
+    /// One classical RK4 step with the values of `Z4cGrid::step_rk4`, bit for bit: four fused stages
+    /// (`rk4_stage`), each computing the right-hand side k of its state and, at the same point,
+    /// the next stage y + c·k and the sum acc = k₁ + 2k₂ + 2k₃ + k₄ (built left to right); the last
+    /// stage writes the new state y + (dt/6)·acc.
     pub fn step_rk4(&mut self, dt: f64, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
-        let len = self.n * self.n * self.n * self.nf;
+        use RkStage::{First, Last, Middle};
+        self.rk4_stage(First, 0.5 * dt, 0.0, true, p, eps_ko)?;
+        self.rk4_stage(Middle, 0.5 * dt, 2.0, true, p, eps_ko)?;
+        self.rk4_stage(Middle, dt, 2.0, true, p, eps_ko)?;
+        self.rk4_stage(Last, dt / 6.0, 1.0, true, p, eps_ko)
+    }
+
+    /// One fused RK4 stage (kernels `z4c_rk4_interior` and `z4c_rk4_band`, roadmap 3v-d): with k = rhs(u)
+    /// at each point, writes r = y0 + c_out·k and the sum acc as `stage` says ([`RkStage`]; the first
+    /// stage reads u as y0), then swaps u and r, so that u holds the next stage (after the last, the new
+    /// state). The right-hand side is never stored, which saves the memory passes of separate update
+    /// kernels. The first stage keeps the step's start state as y0 by swapping buffers, not copying.
+    /// `with_band`: the boundary band too (a uniform grid, refinement level 0); otherwise the interior
+    /// only (a refined box, whose band the caller fills from its parent after the stage).
+    pub(crate) fn rk4_stage(&mut self, stage: RkStage, c_out: f64, c_acc: f64, with_band: bool, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        if self.storage != Storage::Rk4 {
+            return Err("step_rk4 needs Storage::Rk4".into());
+        }
         let e = |e: device::DriverError| format!("{e:?}");
-        if self.stage.is_none() {
-            self.stage = Some(self.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
-            self.acc = Some(self.gpu.stream.alloc_zeros::<f64>(len).map_err(e)?);
+        let npts = self.n * self.n * self.n;
+        let m = self.n - 2 * BAND;
+        if self.y0.is_none() {
+            self.y0 = Some(self.gpu.stream.alloc_zeros::<f64>(self.nf * npts).map_err(e)?);
+            self.acc = Some(self.gpu.stream.alloc_zeros::<f64>(self.nf * npts).map_err(e)?);
         }
-        let l = len as i64;
-        let cfg = blocks(len);
-        // k1
-        self.rhs_of(false, p, eps_ko)?;
-        self.gpu.stream.memcpy_dtod(&self.r, self.acc.as_mut().unwrap()).map_err(e)?;
-        for (c_stage, c_acc) in [(0.5 * dt, 2.0), (0.5 * dt, 2.0), (dt, 1.0)] {
-            // stage = y + c_stage·k (k = r from the previous rhs)
-            let mut b = self.gpu.stream.launch_builder(&self.axpy_to);
-            b.arg(&self.u).arg(&self.r).arg(self.stage.as_mut().unwrap()).arg(&c_stage).arg(&l);
-            unsafe { b.launch(cfg) }.map_err(e)?;
-            self.rhs_of(true, p, eps_ko)?;
-            let mut b = self.gpu.stream.launch_builder(&self.axpy_inplace);
-            b.arg(self.acc.as_mut().unwrap()).arg(&self.r).arg(&c_acc).arg(&l);
-            unsafe { b.launch(cfg) }.map_err(e)?;
+        // the interior rhs on the faces of the interior cube is kept for the NewRad band only
+        let keep_faces = with_band && self.radpower.is_some();
+        let face_len = if keep_faces { self.nf * 6 * m * m } else { 1 };
+        if !matches!(&self.face, Some(f) if f.len() >= face_len) {
+            self.face = Some(self.gpu.stream.alloc_zeros::<f64>(face_len).map_err(e)?);
         }
-        let c = dt / 6.0;
-        let mut b = self.gpu.stream.launch_builder(&self.axpy_inplace);
-        b.arg(&mut self.u).arg(self.acc.as_ref().unwrap()).arg(&c).arg(&l);
-        unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
+        let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
+        let flags = gauge_flags(p);
+        let (st, kf, newrad) = (stage as i32, keep_faces as i32, self.radpower.is_some() as i32);
+        let y0 = if stage == RkStage::First { &self.u } else { self.y0.as_ref().unwrap() };
+        {
+            let mut b = self.gpu.stream.launch_builder(&self.rk4_interior_fn);
+            b.arg(&self.u).arg(y0).arg(&mut self.r).arg(self.acc.as_mut().unwrap()).arg(self.face.as_mut().unwrap()).arg(&kf);
+            b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
+            b.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+            b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
+            b.arg(&st).arg(&c_out).arg(&c_acc);
+            unsafe { b.launch(interior_blocks(self.n)) }.map_err(e)?;
+        }
+        if with_band {
+            let mut b = self.gpu.stream.launch_builder(&self.rk4_band_fn);
+            b.arg(&self.u).arg(y0).arg(&mut self.r).arg(self.acc.as_mut().unwrap()).arg(self.face.as_ref().unwrap()).arg(&self.w);
+            b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&newrad);
+            b.arg(&st).arg(&c_out).arg(&c_acc);
+            unsafe { b.launch(blocks(npts)) }.map_err(e)?;
+        }
+        if stage == RkStage::First {
+            // u (the step's start state) becomes y0; the buffer that was y0 is free
+            std::mem::swap(&mut self.u, self.y0.as_mut().unwrap());
+        }
+        std::mem::swap(&mut self.u, &mut self.r);
+        Ok(())
     }
 
     /// Replace the evolved fields by point-major data (e.g. from a checkpoint).
@@ -2356,7 +2408,78 @@ mod z4c_tests {
         assert!(dd < 1e-11 * sc.max(1.0));
     }
 
-    /// GP4: speed of the Z4c right-hand side on the fine grid (n = 149).
+    /// The RK4 step before 0.7 (roadmap 3v-d): the right-hand side into r (`GpuZ4c::rhs`), then the
+    /// stage updates as separate kernels (`axpy_to`, `axpy_inplace`), in `Z4cGrid::step_rk4`'s order. The
+    /// reference of the fused step (GP14, every value) and the "before" of its timing (GP4).
+    fn unfused_step_rk4(gz: &mut GpuZ4c, stage: &mut CudaSlice<f64>, acc: &mut CudaSlice<f64>, dt: f64, p: &Z4cParams, eps_ko: f64) {
+        let len = gz.u.len();
+        let (l, cfg) = (len as i64, blocks(len));
+        let s = gz.gpu.stream.clone();
+        gz.rhs(p, eps_ko).unwrap();
+        s.memcpy_dtod(&gz.r, acc).unwrap();
+        for (c_stage, c_acc) in [(0.5 * dt, 2.0), (0.5 * dt, 2.0), (dt, 1.0)] {
+            let mut b = s.launch_builder(&gz.axpy_to);
+            b.arg(&gz.u).arg(&gz.r).arg(&mut *stage).arg(&c_stage).arg(&l);
+            unsafe { b.launch(cfg) }.unwrap();
+            // r = rhs(stage): the stage takes u's place for the call
+            std::mem::swap(&mut gz.u, stage);
+            gz.rhs(p, eps_ko).unwrap();
+            std::mem::swap(&mut gz.u, stage);
+            let mut b = s.launch_builder(&gz.axpy_inplace);
+            b.arg(&mut *acc).arg(&gz.r).arg(&c_acc).arg(&l);
+            unsafe { b.launch(cfg) }.unwrap();
+        }
+        let c = dt / 6.0;
+        let mut b = s.launch_builder(&gz.axpy_inplace);
+        b.arg(&mut gz.u).arg(&*acc).arg(&c).arg(&l);
+        unsafe { b.launch(cfg) }.unwrap();
+    }
+
+    /// GP14 (roadmap 3v-d): the fused RK4 step (`GpuZ4c::step_rk4`) equals the unfused one of earlier
+    /// versions at every value, bit for bit, and the processor's `Z4cGrid::step_rk4`: vacuum with the plain
+    /// Sommerfeld band, vacuum with NewRad, CCZ4 with NewRad, Einstein–Maxwell with NewRad.
+    #[test]
+    fn gpu_fused_rk4_matches_unfused_and_cpu() {
+        if !gpu_available() {
+            println!("GP14 skipped: no GPU device");
+            return;
+        }
+        let (n, h) = (25, 0.3);
+        let ccz4 = Z4cParams { scheme: numerical_relativity::z4c::Scheme::Ccz4, kappa1: 0.5, kappa2: 0.2, ..Z4cParams::default() };
+        let cases: [(&str, Z4cGrid, Z4cParams); 4] = [
+            ("vacuum, Sommerfeld", test_grid(n, h), Z4cParams::default()),
+            ("vacuum, NewRad", { let mut g = test_grid(n, h); g.set_radpower(Some(4.0)); g }, Z4cParams::default()),
+            ("CCZ4, NewRad", { let mut g = test_grid(n, h); g.set_radpower(Some(2.0)); g }, ccz4),
+            ("Einstein–Maxwell, NewRad", em_grid(n, h), Z4cParams::default()),
+        ];
+        let (dt, eps, steps) = (0.25 * h, 0.05, 4);
+        for (name, mut g, p) in cases {
+            let nf = g.raw().len() / (n * n * n);
+            let mut fused = GpuZ4c::new(n, h, nf, g.raw()).unwrap();
+            let mut unfused = GpuZ4c::new(n, h, nf, g.raw()).unwrap();
+            fused.set_radpower(g.radpower()).unwrap();
+            unfused.set_radpower(g.radpower()).unwrap();
+            let s = unfused.gpu.stream.clone();
+            let (mut stage, mut acc) = (s.alloc_zeros::<f64>(unfused.u.len()).unwrap(), s.alloc_zeros::<f64>(unfused.u.len()).unwrap());
+            let (mut a, mut b) = (vec![0.0; g.raw().len()], vec![0.0; g.raw().len()]);
+            for step in 1..=steps {
+                g.step_rk4(dt, &p, eps);
+                fused.step_rk4(dt, &p, eps).unwrap();
+                unfused_step_rk4(&mut unfused, &mut stage, &mut acc, dt, &p, eps);
+                fused.download_state(&mut a).unwrap();
+                unfused.download_state(&mut b).unwrap();
+                let nd = a.iter().zip(&b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+                let nc = a.iter().zip(g.raw()).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+                let (dc, sc) = max_diff(g.raw(), &a);
+                println!("GP14 {name}, step {step}: fused vs unfused {nd} of {} values differ; vs processor {nc} differ (max |Δ| {dc:.1e}, scale {sc:.1e})", a.len());
+                assert_eq!(nd, 0, "{name}: the fused step differs from the unfused one");
+                assert!(dc < 1e-12, "{name}: GPU and processor differ by {dc:.2e}");
+            }
+        }
+    }
+
+    /// GP4: speed of the Z4c right-hand side on the fine grid (n = 149), and of a full RK4 step
+    /// (NewRad band) before and after fusing the stage updates into the right-hand side (roadmap 3v-d).
     #[test]
     fn gpu_z4c_rhs_throughput() {
         if !gpu_available() {
@@ -2365,19 +2488,55 @@ mod z4c_tests {
         }
         let (n, h) = (149, 0.1486);
         let g = test_grid(n, h);
-        let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
         let p = Z4cParams::default();
-        gz.rhs_interior(&p, 0.1).unwrap();
-        gz.synchronize().unwrap();
-        let reps = 10;
-        let t = std::time::Instant::now();
-        for _ in 0..reps {
-            gz.rhs_interior(&p, 0.1).unwrap();
-        }
-        gz.synchronize().unwrap();
-        let s = t.elapsed().as_secs_f64() / reps as f64;
         let pts = (n - 2 * BAND).pow(3);
-        println!("GP4 GPU Z4c rhs, n = {n} ({:.2} M interior points): {:.1} ms per rhs, {:.1} ns per point", pts as f64 / 1e6, 1e3 * s, 1e9 * s / pts as f64);
+        let s_unfused = {
+            let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
+            gz.rhs_interior(&p, 0.1).unwrap();
+            gz.synchronize().unwrap();
+            let reps = 10;
+            let t = std::time::Instant::now();
+            for _ in 0..reps {
+                gz.rhs_interior(&p, 0.1).unwrap();
+            }
+            gz.synchronize().unwrap();
+            let s = t.elapsed().as_secs_f64() / reps as f64;
+            println!("GP4 GPU Z4c rhs, n = {n} ({:.2} M interior points): {:.1} ms per rhs, {:.1} ns per point", pts as f64 / 1e6, 1e3 * s, 1e9 * s / pts as f64);
+            gz.set_radpower(Some(4.0)).unwrap();
+            let st = gz.gpu.stream.clone();
+            let (mut stage, mut acc) = (st.alloc_zeros::<f64>(gz.u.len()).unwrap(), st.alloc_zeros::<f64>(gz.u.len()).unwrap());
+            unfused_step_rk4(&mut gz, &mut stage, &mut acc, 0.01, &p, 0.1);
+            gz.synchronize().unwrap();
+            let reps = 5;
+            let t = std::time::Instant::now();
+            for _ in 0..reps {
+                unfused_step_rk4(&mut gz, &mut stage, &mut acc, 0.01, &p, 0.1);
+            }
+            gz.synchronize().unwrap();
+            t.elapsed().as_secs_f64() / reps as f64
+        };
+        let s_fused = {
+            let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
+            gz.set_radpower(Some(4.0)).unwrap();
+            gz.step_rk4(0.01, &p, 0.1).unwrap();
+            gz.synchronize().unwrap();
+            let reps = 5;
+            let t = std::time::Instant::now();
+            for _ in 0..reps {
+                gz.step_rk4(0.01, &p, 0.1).unwrap();
+            }
+            gz.synchronize().unwrap();
+            t.elapsed().as_secs_f64() / reps as f64
+        };
+        let npts = (n * n * n) as f64;
+        println!(
+            "GP4 RK4 step, n = {n}, NewRad: unfused {:.1} ms ({:.1} ns per point), fused {:.1} ms ({:.1} ns per point): {:.2}× faster",
+            1e3 * s_unfused,
+            1e9 * s_unfused / npts,
+            1e3 * s_fused,
+            1e9 * s_fused / npts,
+            s_unfused / s_fused
+        );
     }
 }
 

@@ -10,6 +10,10 @@ spheres are computed on the card every step.
 - **Low-storage RK** (`integrator = "lsrk"`): the 5-stage 4th-order scheme of Carpenter and
   Kennedy, using half the memory.
 
+Each RK stage computes the right-hand side at a point and updates that point's stage state at
+once, in one pass through memory, with the same operations in the same order as the processor,
+so the results stay equal to the processor's bit for bit.
+
 On an RTX 4090 (24 GB) that is up to about 38 million points (a 335³ grid) with the
 low-storage integrator.
 
