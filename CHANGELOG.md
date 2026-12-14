@@ -39,7 +39,8 @@ All notable changes are recorded here. The format follows
   requires the batched harmonics to equal the old ones bit for bit; all reported horizon numbers of Bowen–York and
   Brill–Lindquist (common horizon) cases are identical to before.
 - A `horizon` observer for a common horizon searches, after a search that found nothing, only once the punctures'
-  separation has fallen below `retry_shrink` (new key, default 0.9) times that of the failed search; once found,
+  separation has fallen below `retry_shrink` (new optional key, e.g. 0.9; off by default, because skipping searches
+  can find the first common horizon one output later) times that of the failed search; once found,
   at every output as before. Checkpoints are format 05 (they keep this state); 04 is still read.
 - API: `poisson::solve_dirichlet`, `poisson::solve_free_space`, `initial_data::solve_time_symmetric` and
   `initial_data::solve_with_momentum` take a `PoissonMethod` as their last argument.

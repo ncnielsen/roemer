@@ -355,8 +355,10 @@ struct RunState {
 /// When a common-horizon observer searches (roadmap 3v-f). A search that finds nothing tries five starting
 /// surfaces and costs as much as tens of successful ones, and before the common horizon forms every search
 /// fails. So after a failed search the next one waits until the punctures have come closer: their separation
-/// below `retry_shrink` (observer key, default 0.9) times the separation at the failed search. Once a common
-/// horizon has been found, every output searches again (from the last surface), as before.
+/// below `retry_shrink` times the separation at the failed search (observer key, off by default: every output
+/// searches, so the first common horizon is found as early as possible; 0.9 skipped the search that would have found
+/// the head-on collision's horizon at t = 6.0). Once a common horizon has been found, every output searches again
+/// (from the last surface), as before.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum CommonSearch {
     /// No search has failed yet: search (once the punctures are within `max_separation`).
@@ -783,7 +785,13 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     };
                     if common {
                         horizon_coefs[i] = found.as_ref().map(|h| h.coefficients.clone());
-                        common_search[i] = common_search[i].after(found.is_some(), sep, key_f64(o, "retry_shrink", 0.9));
+                        // without `retry_shrink` every output searches (no search is skipped, so the first common horizon is found
+                        // as early as before); with it, failed searches are retried only once the punctures came closer
+                        common_search[i] = match o.keys.get("retry_shrink").and_then(|v| v.as_float().or(v.as_integer().map(|k| k as f64))) {
+                            Some(shrink) => common_search[i].after(found.is_some(), sep, shrink),
+                            None if found.is_some() => CommonSearch::Found,
+                            None => common_search[i],
+                        };
                     }
                     match found {
                         Some(h) => {
