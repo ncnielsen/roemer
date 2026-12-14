@@ -669,7 +669,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   production, finer runs rented by cost per run (hourly price × GP4 ns per point, e.g. community RTX 4090 $0.34/h ×
   13.3 ns); the user is asked before each batch with its price.
   Studies: Unequal-mass and spinning binaries and their recoil kicks; a spinning black hole in a uniform magnetic field; high-energy head-on collisions.
-- **0.8 Adaptive refinement and tools** — items 3d, 7f, 7i, 3y-5, 7d, 3w-b, 3v-c (7d, 3w-b, 3v-c moved from 0.7, user decision 13 Dec; 3y-6 moved to 1.0 with 4a, 14 Dec; 7h moved to 0.7, 14 Dec). Refinement by an error criterion and by tags set by users and matter models, a Python interface, duplicate-run verification across machines.
+- **0.8 Adaptive refinement and tools** — items 3d, 7f, 7i, 3y-5, 7d, 3w-b, 3v-c, 2g-b (BSSN as a scheme, 14 Dec) (7d, 3w-b, 3v-c moved from 0.7, user decision 13 Dec; 3y-6 moved to 1.0 with 4a, 14 Dec; 7h moved to 0.7, 14 Dec). Refinement by an error criterion and by tags set by users and matter models, a Python interface, duplicate-run verification across machines.
   Studies: Scalar-field collapse through the critical threshold (scaling and echoing).
 - **0.9 Neutron-star mergers** — items 5d, 5e, 5f, 5g, 5l. Higher-order fluid numerics, piecewise-polytropic and tabulated equations of state, fluids on refined grids, binary neutron-star initial data from standard solvers, tracer particles.
   Studies: Binary neutron-star merger: remnant, delayed or prompt collapse, ejected mass.
@@ -745,6 +745,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 20:45: user decision: implement BSSN as a fourth scheme (`scheme = "bssn"`, CPU and GPU bit for bit) to validate R1 against the paper's own formulation (2g-b); in 0.8. On a helper.
 - 14 Dec 2026, 20:30: gauge option GPU tests GP18 and GR9 pass bit for bit on the RTX 4090. R1 in the paper's gauge (B form, lapse with full K = K̂ + 2Θ) fails at t = 2 (non-finite state): in Z4c the full-K slicing is unstable from the start with puncture data (the single puncture showed slower growth). So within our formulation every candidate for R1's 7 M is tested: resolution, boxes, κ₁, initial data, shift form (identical by construction), slicing (unusable with Z4c). What remains is BSSN against Z4c itself; our waveform matches the SXS catalogue to 8.5e-4.
 - 14 Dec 2026, 18:45: user decision: 3y-6 (one run across devices) moves to 1.0 with 4a; 0.8 aimed at 17–18 Dec.
 - 14 Dec 2026, 18:30: 2g-b: the paper's gauge as options on branch feat/gauge-bform-2gb. Finding: with puncture data (Γ̃ = β = B = 0 at the start) the B-form Gamma-driver with full advection equals our integrated driver to rounding (Q = ¾B − ¾Γ̃ + ηβ is conserved; shown to 4e-14), so the shift form cannot explain R1's 7 M. The lapse with full K (K̂ + 2Θ) does differ, but grows the constraints in Z4c from t ≈ 40 on a single puncture. R1 with the paper's gauge running on the 4090 (after GPU tests GP18, GR9). Helper merging the four 0.8 branches.
