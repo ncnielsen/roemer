@@ -7,8 +7,8 @@ authors:
 repository-code: "https://github.com/ncnielsen/tensor"
 url: "https://numericalsolution.com"
 license: "MIT OR Apache-2.0"
-version: "0.7.0"
-date-released: "2026-12-14"
+version: "0.8.0"
+date-released: "2026-12-15"
 keywords:
   - numerical relativity
   - general relativity

@@ -1,8 +1,8 @@
 # numerical-relativity (Python)
 
-> **Early alpha (0.8.0a1).** A first release of the Python interface: run and check run files, read their results as
-> NumPy arrays, and analyse gravitational waveforms. Building simulations from Python comes later. Wheels for
-> Linux x86_64 only for now (other platforms: build from source with maturin). The interface may still change.
+> **Version 0.8.0, the first regular release** of the Python interface (layer 1): run and check run files, read their
+> results as NumPy arrays, and analyse gravitational waveforms. Building simulations from Python comes later. Wheels for
+> Linux x86_64; on other platforms pip builds it from source (needs Rust).
 
 The Python interface to the numerical-relativity software (<https://numericalsolution.com>): check and run
 format-2 run files, read their results as NumPy arrays, and analyse gravitational waveforms.
