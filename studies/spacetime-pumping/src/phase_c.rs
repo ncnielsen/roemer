@@ -12,7 +12,7 @@
 //!   the Z4 constraint variable Θ as a constraint monitor.
 
 use crate::pump::PumpProtocol;
-use numerical_relativity::initial_data::solve_with_momentum;
+use numerical_relativity::initial_data::{solve_with_momentum, MomentumData};
 use numerical_relativity::poisson::PoissonMethod;
 use numerical_relativity::psi4::{ffi_flux, Psi4Flux};
 use numerical_relativity::sphere::SphereQuadrature;
@@ -151,8 +151,37 @@ pub struct PhaseCResult {
     pub steps: usize,
 }
 
-/// Constraint-satisfying Einstein–Maxwell grid for the protocol's train at t = 0.
+/// Constraint-satisfying Einstein–Maxwell grid for the protocol's train at t = 0, solved on the
+/// processor: the grid, the CTT mass and the number of CTT iterations.
 pub fn initial_grid(cfg: &PhaseCConfig) -> (Z4cGrid, f64, usize) {
+    // Plain CG: the study's results are frozen (format 1).
+    let solve = |n, h, em: &dyn Fn([f64; 3]) -> ([f64; 3], [f64; 3])| {
+        Ok::<_, std::convert::Infallible>(solve_with_momentum(n, h, em, CTT_TOL, CTT_MAX_ITER, PoissonMethod::ConjugateGradient))
+    };
+    initial_grid_with(cfg, solve).unwrap_or_else(|e| match e {})
+}
+
+/// [`initial_grid`] with the Poisson iterations of the CTT solve on the GPU (roadmap 3w-b): the same
+/// bits, in minutes instead of an hour on production grids.
+pub fn initial_grid_gpu(cfg: &PhaseCConfig) -> Result<(Z4cGrid, f64, usize), String> {
+    initial_grid_with(cfg, |n, h, em| numerical_relativity_gpu::poisson::solve_with_momentum(n, h, em, CTT_TOL, CTT_MAX_ITER))
+}
+
+/// Whether a run solves its initial data on the GPU: when it evolves there, unless the environment
+/// variable `NR_CTT_ON_CPU` is set (the results are the same either way).
+pub fn ctt_on_gpu(cfg: &PhaseCConfig) -> bool {
+    cfg.gpu && std::env::var_os("NR_CTT_ON_CPU").is_none()
+}
+
+/// Fixed-point tolerance and iteration limit of the study's CTT solve.
+const CTT_TOL: f64 = 1e-12;
+const CTT_MAX_ITER: usize = 100;
+
+/// The grid of [`initial_grid`] from the CTT data that `solve(n, h, em)` returns.
+fn initial_grid_with<E>(
+    cfg: &PhaseCConfig,
+    solve: impl FnOnce(usize, f64, &dyn Fn([f64; 3]) -> ([f64; 3], [f64; 3])) -> Result<MomentumData, E>,
+) -> Result<(Z4cGrid, f64, usize), E> {
     let n = cfg.n();
     let h = cfg.spacing();
     let (e, b) = cfg.protocol.fields(n, h);
@@ -164,8 +193,7 @@ pub fn initial_grid(cfg: &PhaseCConfig) -> (Z4cGrid, f64, usize) {
         let p = idx(x);
         (e[p], b[p])
     };
-    // Plain CG: the study's results are frozen (format 1).
-    let d = solve_with_momentum(n, h, em, 1e-12, 100, PoissonMethod::ConjugateGradient);
+    let d = solve(n, h, &em)?;
     let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
     g.set_radpower(cfg.radpower);
     g.fill_from_adm(|x| {
@@ -180,7 +208,7 @@ pub fn initial_grid(cfg: &PhaseCConfig) -> (Z4cGrid, f64, usize) {
         let p6 = d.psi[p].powi(6);
         (e[p].map(|v| v / p6), b[p].map(|v| v / p6))
     });
-    (g, d.adm_mass, d.iterations)
+    Ok((g, d.adm_mass, d.iterations))
 }
 
 
@@ -453,7 +481,8 @@ pub fn run_until(cfg: &PhaseCConfig, log: impl FnMut(&str), halt_at: Option<usiz
 pub struct InitialData(pub (Z4cGrid, f64, usize));
 
 impl InitialData {
-    /// Solve the initial data of `cfg` (the CTT solve, on the processor).
+    /// Solve the initial data of `cfg` (the CTT solve, on the processor: ahead of a run the GPU is
+    /// busy evolving the previous one).
     pub fn solve(cfg: &PhaseCConfig) -> Self {
         Self(initial_grid(cfg))
     }
@@ -474,6 +503,17 @@ pub fn run_until_prepared(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at
     } else if let Some(InitialData(d)) = prepared {
         log("initial data solved ahead, while the previous run evolved");
         d
+    } else if ctt_on_gpu(cfg) {
+        match initial_grid_gpu(cfg) {
+            Ok(d) => {
+                log("initial data solved on the GPU");
+                d
+            }
+            Err(e) => {
+                log(&format!("initial data on the GPU failed ({e}); solving them on the processor (same result)"));
+                initial_grid(cfg)
+            }
+        }
     } else {
         initial_grid(cfg)
     };
@@ -694,6 +734,26 @@ mod tests {
             println!("checkpoint resume ({}): {} samples, all values and FFI results bitwise identical", if linear { "linear" } else { "nonlinear" }, straight.samples.len());
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// GP18: the pump's initial grid with the CTT solve on the GPU ([`initial_grid_gpu`], what a GPU run
+    /// uses) equals the processor's ([`initial_grid`]) bit for bit: every field of every point, the CTT
+    /// mass and the iteration count (baseline train, n = 51).
+    #[test]
+    fn gpu_initial_grid_matches_cpu() {
+        if !numerical_relativity_gpu::gpu_available() {
+            println!("GP18 skipped: no GPU device");
+            return;
+        }
+        let mut cfg = PhaseCConfig::baseline(0.05);
+        cfg.h = 0.4;
+        cfg.half = 10.0;
+        let (g_cpu, m_cpu, it_cpu) = initial_grid(&cfg);
+        let (g_gpu, m_gpu, it_gpu) = initial_grid_gpu(&cfg).expect("CTT solve on the GPU");
+        let differ = g_cpu.raw().iter().zip(g_gpu.raw()).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+        println!("GP18 pump initial grid, n = {}: GPU vs CPU CTT {it_gpu} vs {it_cpu} iterations, M = {m_gpu:.12e} vs {m_cpu:.12e}; {differ} of {} values differ", cfg.n(), g_cpu.raw().len());
+        assert_eq!((it_gpu, m_gpu.to_bits()), (it_cpu, m_cpu.to_bits()));
+        assert_eq!(differ, 0, "the initial grids differ");
     }
 
     /// Out-of-core GPU runs (iconia; skipped without CUDA), one CPU thread so all

@@ -29,8 +29,21 @@ All notable changes are recorded here. The format follows
   with one V-cycle of the 2nd-order Laplacian (red–black Gauss–Seidel, trilinear transfers, any grid size). It
   stops at the same relative residual as plain CG: 13–15 iterations instead of 160–510 for n = 33–129, 4–5 times
   faster at n = 129 on the laptop (the gain grows with n).
+- The initial-data (CTT) solve on the GPU (roadmap 3w-b): a spacetime-pumping run that evolves on the GPU now
+  also solves its initial data there, minutes instead of 30–60 minutes on production grids, with the same result
+  bit for bit. The conjugate-gradient iterations of its Poisson solves run on the card (`numerical-relativity-gpu`:
+  module `poisson`, `GpuPoisson`, `poisson::solve_with_momentum`; kernels in `poisson.cu`); the set-up around
+  them stays the processor's code (`poisson::DirichletSystem`, `free_space_boundary`,
+  `initial_data::solve_with_momentum_using`). `NR_CTT_ON_CPU` keeps the solve on the processor; if the GPU solve
+  fails the run falls back to the processor. Initial data prepared ahead (3w-a) stay on the processor. Tests GP15
+  (Poisson), GP16 and GP17 (CTT, n = 65 and 129) and GP18 (the pump's initial grid) compare every value with the
+  processor's. Run files, checkpoints and output formats are unchanged.
 
 ### Changed
+- Dot products of the Poisson solver are summed in a fixed order (`poisson::dot`: 65 536 partial sums over
+  strided points, then added in order), so a solve gives the same bits on any number of threads and the GPU can
+  follow the same order (roadmap 3w-b). Before, rayon's sum rounded differently from run to run with several
+  threads; results change only in the last bits, within the solver's tolerance.
 - The horizon finder and diagnostics are 6–9 times cheaper in processor time, with the same results bit for bit
   (roadmap 3v-f): the grid values they interpolate (γ, K, ∂γ and the 3-Ricci tensor) are computed once per grid
   point and search instead of at every evaluation of the expansion, the real Y_lm of the surface are computed in one
