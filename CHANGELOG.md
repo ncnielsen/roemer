@@ -6,6 +6,16 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
+Precise initial data, speed and pictures: spectral-accuracy binary initial data, multigrid for the initial-data
+solves, refinement boxes moved on the GPU, horizon diagnostics 6–9 times cheaper, fused RK4 stages on the GPU, 3D and
+orbital-plane output with Ψ₄ as a field and scripts for films, and an integration test run before every release. Two
+bugs found by the studies are fixed: merged refinement boxes that became too small as a binary rotated, and collapse
+runs that stopped soon after the black hole formed. The R1 binary's waveform converges to the SXS catalogue's
+(Ψ₄ (2,2) mismatch 8.5·10⁻⁴ at the finest resolution); its merger comes 7 M later than in Brügmann et al. 2008, a
+difference that resolution, box size, constraint damping and the initial data do not explain (roadmap 2g-b).
+
 ### Added
 - Spectral-accuracy Bowen–York puncture data (`two_punctures::TwoPunctures`, roadmap 2l): the puncture
   equation for one or two punctures with any momenta and spins, solved once on all of space to round-off by the
