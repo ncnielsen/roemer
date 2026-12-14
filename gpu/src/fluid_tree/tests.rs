@@ -92,6 +92,41 @@ fn gpu_refined_tov_matches_cpu() {
     }
 }
 
+/// GF13: a SLy star (roadmap 5e: piecewise polytrope with the SLy crust, thermal part Γ_th = 1.75, ρ_c = 1.45e-3)
+/// on two levels centred on it (h = 0.7, 0.35), coupled to Z4c and Cowling: every value equals the processor's after
+/// every coarse step, so the refined fluid's module evaluates the hybrid equation of state (its table written by
+/// `eos_set`), not the Γ-law.
+#[test]
+fn gpu_refined_sly_star_matches_cpu() {
+    use numerical_relativity::eos::{Eos, Hybrid, PiecewisePolytrope};
+    if !gpu_available() {
+        println!("GF13 skipped: no GPU device");
+        return;
+    }
+    let cold = PiecewisePolytrope::builtin("sly").unwrap();
+    let tov = Tov::solve_cold(&cold, 1.45e-3);
+    let eos = Eos::Hybrid(Hybrid { cold, gamma_th: 1.75 });
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 0.7, o)], vec![(25, 0.35, o)]];
+    for cowling in [false, true] {
+        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+        let (mut cpu, mut mirror) = (make(), make());
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.175).unwrap();
+            gpu.step(0.175).unwrap();
+            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        println!(
+            "GF13 SLy star on 2 levels, {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, rest mass {:.6}",
+            if cowling { "Cowling" } else { "coupled to Z4c" },
+            cpu.density_at([0.0; 3]),
+            cpu.rest_mass()
+        );
+    }
+}
+
 /// GF7: a boosted star (v = 0.2 along x, starting 0.3 from the boxes' centre) coupled to Z4c, the finer boxes
 /// following its centre of rest mass (summed on the processor from the GPU's D and ρ, `download_density`): the
 /// centres equal the processor's bit for bit, the finest box moves (through the processor: download, follow and

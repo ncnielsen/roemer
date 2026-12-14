@@ -363,3 +363,27 @@ count = 40
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// ε follows the fluid's equation of state (roadmap 5e): the Γ-law's p/((Γ − 1)ρ) bit for bit, the hybrid's cold part
+/// plus the thermal one; and h_∞ = 1 for the hybrid too: the cold enthalpy 1 + ε_cold + p_cold/ρ tends to 1 as
+/// ρ → 0 (a_0 = 0), so the Bernoulli threshold −h u_t > 1 is the same for both.
+#[test]
+fn specific_energy_follows_the_equation_of_state() {
+    use crate::eos::{Eos, Hybrid, PiecewisePolytrope};
+    use crate::fluid::GammaLaw;
+    let g = Eos::GammaLaw(GammaLaw { gamma: 2.0 });
+    for (rho, p) in [(1.28e-3, 1.6e-4), (3e-7, 1e-12)] {
+        assert_eq!(specific_energy(&g, rho, p).to_bits(), (p / ((2.0 - 1.0) * rho)).to_bits());
+    }
+    let cold = PiecewisePolytrope::builtin("sly").unwrap();
+    let h = Eos::Hybrid(Hybrid { cold, gamma_th: 1.75 });
+    for rho in [1e-12, 1e-8, 1e-4, 1.45e-3] {
+        let (pc, ec, _) = cold.cold(rho);
+        assert_eq!(specific_energy(&h, rho, pc), ec);
+        let hot = specific_energy(&h, rho, 2.0 * pc);
+        assert!((hot - (ec + pc / (0.75 * rho))).abs() <= 1e-14 * hot, "{rho}: {hot}");
+    }
+    let (pc, ec, _) = cold.cold(1e-14);
+    let h_inf = 1.0 + ec + pc / 1e-14;
+    assert!((h_inf - 1.0).abs() < 1e-9, "cold enthalpy at low density {h_inf}");
+}

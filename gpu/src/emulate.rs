@@ -79,7 +79,8 @@ const PRELUDE: &str = r#"
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
-using std::sqrt; using std::fabs; using std::fmin; using std::fmax; using std::exp; using std::log; using std::pow;
+#include <cstring>
+using std::sqrt; using std::fabs; using std::fmin; using std::fmax; using std::exp; using std::log; using std::pow; using std::round;
 struct nr_dim3 { unsigned x, y, z; };
 static thread_local nr_dim3 blockIdx, threadIdx, blockDim, gridDim;
 #define __global__
@@ -88,6 +89,8 @@ static thread_local nr_dim3 blockIdx, threadIdx, blockDim, gridDim;
 #define __constant__
 #define __forceinline__ inline
 static inline int atomicCAS(int* a, int compare, int val) { return __sync_val_compare_and_swap(a, compare, val); }
+static inline long long __double_as_longlong(double x) { long long i; std::memcpy(&i, &x, 8); return i; }
+static inline double __longlong_as_double(long long i) { double x; std::memcpy(&x, &i, 8); return x; }
 static int nr_threads() { const char* s = std::getenv("NR_EMULATE_THREADS"); int n = s ? std::atoi(s) : 4; return n > 0 ? n : 1; }
 "#;
 
@@ -197,8 +200,16 @@ pub fn compile(_ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec
         std::fs::rename(&tmp, &lib).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&cpp);
     }
-    // the library stays loaded for the life of the process, as a GPU module does
-    let l: &'static libloading::Library = Box::leak(Box::new(unsafe { libloading::Library::new(&lib) }.map_err(|e| format!("{}: {e}", lib.display()))?));
+    // every load is a module of its own, as on a GPU: its `__device__` variables (the equation of state's table,
+    // eos.cu) are its own, so the library is loaded from a copy of its own (the loader would share one file's
+    // globals between loads), the copy removed once loaded; it stays loaded for the life of the process, as a GPU
+    // module does
+    static LOADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let copy = stem.with_extension(format!("{}_{}.load.so", std::process::id(), LOADS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    std::fs::copy(&lib, &copy).map_err(|e| format!("{}: {e}", copy.display()))?;
+    let loaded = unsafe { libloading::Library::new(&copy) }.map_err(|e| format!("{}: {e}", copy.display()));
+    let _ = std::fs::remove_file(&copy);
+    let l: &'static libloading::Library = Box::leak(Box::new(loaded?));
     names
         .iter()
         .map(|n| {

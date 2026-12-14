@@ -149,7 +149,8 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `nr-run check` reports the disk space |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
-fluid; [Neutron stars](fluids.md) covers it in depth. These are its keys:
+fluid, or a star of a piecewise-polytropic equation of state with a thermal part (since release 0.9);
+[Neutron stars](fluids.md) covers it in depth. These are its keys:
 
 ```toml
 [initial_data]
@@ -160,6 +161,11 @@ rho_c = 1.28e-3
 rho_atm = 1e-10          # the atmosphere's density
 pressure_factor = 1.0    # the initial pressure times this (e.g. 0.995: a perturbation that starts a collapse)
 velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
+# or, instead of k and gamma, an equation of state (Read et al. 2009 fits with the SLy crust; G = c = M_sun = 1):
+# eos = "sly"            # "sly", "apr4", "fps", "wff1", "eng", "mpa1", "ms1", "ms1b", "h4", "alf2", "gamma2",
+#                        # "polytrope" (the default: k and gamma), or pieces:
+#                        # eos = { k0 = 100.0, gammas = [2.0, 3.0], densities = [1e-3] }
+# gamma_th = 1.75        # the thermal part p_th = (gamma_th − 1) ρ (ε − ε_cold)
 
 [evolution]
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
@@ -176,7 +182,7 @@ explains how the fluid is kept conserved across the levels.
 ```toml
 [initial_data]
 kind = "stars"
-gamma = 2.0              # shared by all stars
+gamma = 2.0              # shared by all stars (or eos = "sly" and gamma_th, and no k in the stars)
 rho_atm = 1e-10
 [[initial_data.star]]
 k = 100.0
@@ -227,6 +233,7 @@ spin = [0.0, 0.0, 0.0]
 # gamma = 2.0
 # rho_c = 1.28e-3
 # rho_atm = 1e-10
+# (or eos = "sly" and gamma_th instead of k and gamma, as for kind = "tov")
 ```
 
 With refinement, every level is solved in turn, with boundary values from its parent. `nr-run check` describes
