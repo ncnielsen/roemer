@@ -17,23 +17,26 @@
 //! 4th-order differences at the points) as the mean of its eight corners, and a point takes the fluid's
 //! stress-energy as the mean of its eight neighbouring cells (second order, as the fluid's PLM scheme).
 //!
-//! Each box keeps [`GHOST`] = 2 layers of cells inside its edges as ghost cells (the PLM stencil's width); on a
+//! Each box keeps [`GHOST`] = 2 layers of cells inside its edges as ghost cells (the PLM stencil's width; 4 with the
+//! higher-order reconstructions of [`crate::fluid_scheme`], whose stencil is 3 wide: [`FluidScheme::ghost`]); on a
 //! refined box they are filled from the parent ([`crate::fluid_tree`]), on level 0 they stay as set (the outer
 //! boundary, at the atmosphere, as the vertex-centred fluid's outer layers). The *active* cells, updated by the
 //! scheme, are the rest; on a refined box they cover whole parent cells.
 //!
-//! The scheme on the cells is that of [`crate::fluid3d::Fluid3d`]: PLM with the MC limiter on (ρ, v^i, p), HLLE
-//! with the curved-space speeds, the same atmosphere, floors, primitive recovery and hydro-excision; each face
+//! The scheme on the cells is that of [`crate::fluid3d::Fluid3d`]: by default PLM with the MC limiter on (ρ, v^i, p),
+//! HLLE with the curved-space speeds (or the higher-order choices of [`crate::fluid_scheme`]), the same atmosphere, floors, primitive recovery and hydro-excision; each face
 //! flux is computed once and used by both cells (conservation to round-off).
 
 #![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
 
 use crate::fluid::GammaLaw;
 use crate::fluid3d::{lower, Cons5, Metric, Prim5, Valencia, SYM};
+use crate::fluid_scheme::{FluidScheme, Reconstruction};
 use crate::z4c_grid::Z4cGrid;
 use rayon::prelude::*;
 
-/// Ghost cells inside each edge of a box.
+/// Ghost cells inside each edge of a box with the default scheme (MC; the higher-order reconstructions of
+/// [`crate::fluid_scheme`] take 4: [`FluidScheme::ghost`]).
 pub const GHOST: usize = 2;
 
 /// Face fluxes per axis: entry `idx(i, j, k)` of axis `a` is the flux through the low face (along `a`) of cell
@@ -55,6 +58,10 @@ pub struct CellFluid {
     pub excision_radius: f64,
     pub excision_centre: [f64; 3],
     pub excised: bool,
+    /// The numerics at the faces ([`crate::fluid_scheme`]); fixes the ghost layers ([`CellFluid::ghost`]).
+    pub scheme: FluidScheme,
+    /// Δt of the current Runge–Kutta step (the positivity limiter's Δt/Δx), set by the tree's steps.
+    pub(crate) stage_dt: f64,
     metric: Vec<Metric>,
     pub u: Vec<Cons5>,
     pub q: Vec<Prim5>,
@@ -111,7 +118,13 @@ impl CellFluid {
     /// The fluid on the cells of `grid` (a box centred on the global point `origin`), primitives from `prim` at
     /// the cells' centres (global coordinates); below `rho_atm` the atmosphere.
     pub fn new(eos: GammaLaw, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync) -> Self {
+        Self::with_scheme(eos, grid, origin, rho_atm, prim, FluidScheme::default())
+    }
+
+    /// As [`CellFluid::new`], with the numerical scheme `scheme`.
+    pub fn with_scheme(eos: GammaLaw, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, scheme: FluidScheme) -> Self {
         let nc = grid.n() - 1;
+        assert!(nc > 2 * scheme.ghost(), "a box of {} points is too small for {} ghost cells", nc + 1, scheme.ghost());
         let mut f = Self {
             eos,
             rho_atm,
@@ -122,6 +135,8 @@ impl CellFluid {
             excision_radius: 0.0,
             excision_centre: [0.0; 3],
             excised: false,
+            scheme,
+            stage_dt: 0.0,
             metric: Self::metric_from(grid),
             u: vec![[0.0; 5]; nc * nc * nc],
             q: vec![[0.0; 5]; nc * nc * nc],
@@ -164,9 +179,14 @@ impl CellFluid {
         std::array::from_fn(|a| self.origin[a] + (c[a] as f64 + 0.5 - 0.5 * nc as f64) * self.h)
     }
 
+    /// Ghost cells inside each edge: [`GHOST`] = 2 with MC, 4 with the higher-order reconstructions.
+    pub fn ghost(&self) -> usize {
+        self.scheme.ghost()
+    }
+
     /// Whether cell index `i` (along one axis) is active (not a ghost).
     pub fn active(&self, i: usize) -> bool {
-        (GHOST..self.nc - GHOST).contains(&i)
+        (self.ghost()..self.nc - self.ghost()).contains(&i)
     }
 
     /// The cell containing the global point `x`, if the box does.
@@ -296,30 +316,23 @@ impl CellFluid {
         Ok(q)
     }
 
-    /// The flux through the low face along `axis` of cell `c` (cells `c − 2e`, `c − e`, `c`, `c + e`), as
-    /// [`crate::fluid3d::Fluid3d`]'s: PLM (MC) on the primitives, the metric averaged to the face, HLLE.
-    fn face_flux(&self, q: &[Prim5], c: usize, stride: usize) -> Cons5 {
-        let mc = |a: f64, b: f64, c: f64| {
-            let (dl, dr) = (b - a, c - b);
-            if dl * dr <= 0.0 { 0.0 } else { dl.signum() * (2.0 * dl.abs()).min(2.0 * dr.abs()).min(0.5 * (dl + dr).abs()) }
-        };
-        let val = self.val();
-        let (a, b, cc, d) = (c - 2 * stride, c - stride, c, c + stride);
-        let l: Prim5 = std::array::from_fn(|v| q[b][v] + 0.5 * mc(q[a][v], q[b][v], q[cc][v]));
-        let r: Prim5 = std::array::from_fn(|v| q[cc][v] - 0.5 * mc(q[b][v], q[cc][v], q[d][v]));
-        let l = if l[0] > 0.0 && l[4] > 0.0 { l } else { q[b] };
-        let r = if r[0] > 0.0 && r[4] > 0.0 { r } else { q[cc] };
+    /// The flux through the low face along `axis` of cell `c` (cells `c − 3e` .. `c + 2e`; MC: `c − 2e` .. `c + e`), as
+    /// [`crate::fluid3d::Fluid3d`]'s: the scheme's reconstruction of the primitives, the metric averaged to the
+    /// face, its Riemann solver and positivity limiter ([`Valencia::face_flux`]).
+    fn face_flux(&self, q: &[Prim5], u: &[Cons5], c: usize, stride: usize) -> Cons5 {
+        let lin = self.scheme.reconstruction == Reconstruction::Mc;
+        let idx: [usize; 6] = std::array::from_fn(|k| {
+            let k = if lin { k.clamp(1, 4) } else { k };
+            c + k * stride - 3 * stride
+        });
+        let st: [Prim5; 6] = std::array::from_fn(|k| q[idx[k]]);
         let axis = match stride {
             s if s == self.nc * self.nc => 0,
             s if s == self.nc => 1,
             _ => 2,
         };
-        let mf = Valencia::mean(&self.metric[b], &self.metric[cc]);
-        let (fl, lml, lpl) = val.flux(&mf, &l, axis);
-        let (fr, lmr, lpr) = val.flux(&mf, &r, axis);
-        let (sl, sr) = (lml.min(lmr).min(0.0), lpl.max(lpr).max(0.0));
-        let (ul, ur) = (val.to_cons(&mf, &l), val.to_cons(&mf, &r));
-        std::array::from_fn(|v| if sr - sl > 0.0 { (sr * fl[v] - sl * fr[v] + sl * sr * (ur[v] - ul[v])) / (sr - sl) } else { 0.0 })
+        let (b, cc) = (idx[2], idx[3]);
+        self.val().face_flux(&self.scheme, &self.metric[b], &self.metric[cc], &st, &u[b], &u[cc], axis, self.stage_dt / self.h)
     }
 
     /// d u/dt for the state `u` on the active cells (ghosts: zero), and the face fluxes (for refluxing).
@@ -328,7 +341,7 @@ impl CellFluid {
         let total = nc * nc * nc;
         let q = self.recover_all(u)?;
         self.q.clone_from(&q);
-        let (lo, hi) = (GHOST, nc - GHOST);
+        let (lo, hi) = (self.ghost(), nc - self.ghost());
         let strides = [nc * nc, nc, 1];
         let faces: Faces = std::array::from_fn(|axis| {
             let st = strides[axis];
@@ -337,7 +350,7 @@ impl CellFluid {
                 .map(|p| {
                     let c = [p / (nc * nc), (p / nc) % nc, p % nc];
                     let ok = (0..3).all(|a| if a == axis { (lo..=hi).contains(&c[a]) } else { (lo..hi).contains(&c[a]) });
-                    if ok { self.face_flux(&q, p, st) } else { [0.0; 5] }
+                    if ok { self.face_flux(&q, u, p, st) } else { [0.0; 5] }
                 })
                 .collect()
         });

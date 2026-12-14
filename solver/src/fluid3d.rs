@@ -6,13 +6,15 @@
 //! F^a = (D, S_j, τ)(αv^a − β^a) + √γ α p (0, δ^a_j, v^a); sources
 //! S_{S_i} = √γ [−(τ + D)/√γ ∂_iα + (S_k/√γ) ∂_iβ^k + ½ α S^{jk} ∂_iγ_jk],
 //! S_τ = √γ [α S^{jk} K_jk − (S^j/√γ) ∂_jα], with S^{jk} = ρhW² v^j v^k + p γ^{jk}.
-//! Numerics as in [`crate::fluid`]: PLM reconstruction with the MC limiter of (ρ, v^i, p) along each
-//! axis, the metric averaged to the faces, HLLE with the curved-space characteristic speeds, TVD RK3.
+//! Numerics as in [`crate::fluid`]: by default PLM reconstruction with the MC limiter of (ρ, v^i, p) along each
+//! axis, the metric averaged to the faces, HLLE with the curved-space characteristic speeds, TVD RK3; WENO-Z, PPM,
+//! MP5, HLLC and a positivity limiter as options ([`Fluid3d::scheme`], [`crate::fluid_scheme`]).
 //! Outside the star an atmosphere: ρ ≥ ρ_atm, and cells at the floor are at rest.
 
 #![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
 
 use crate::fluid::GammaLaw;
+use crate::fluid_scheme::FluidScheme;
 use crate::z4c_grid::Z4cGrid;
 
 /// The metric at one point, fixed in time (Cowling).
@@ -77,6 +79,11 @@ pub struct Fluid3d {
     /// Whether the excision has acted (some point was held at the atmosphere or repaired) since this fluid
     /// was made.
     pub excised: bool,
+    /// The numerics at the faces: reconstruction, Riemann solver, positivity limiter ([`crate::fluid_scheme`]);
+    /// the default is the MC–HLLE scheme of the releases before 0.9.
+    pub scheme: FluidScheme,
+    /// Δt of the current Runge–Kutta step (the positivity limiter's Δt/Δx), set by the steps.
+    pub(crate) stage_dt: f64,
     metric: Vec<Metric>,
     pub u: Vec<Cons5>,
     pub q: Vec<Prim5>,
@@ -92,7 +99,7 @@ impl Fluid3d {
     pub fn new(eos: GammaLaw, grid: &Z4cGrid, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
         let (n, h) = (grid.n(), grid.h());
         let metric = Self::metric_from(grid);
-        let mut f = Self { eos, n, h, rho_atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
+        let mut f = Self { eos, n, h, rho_atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, scheme: FluidScheme::default(), stage_dt: 0.0, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
         for ix in 0..n {
             for iy in 0..n {
                 for iz in 0..n {
@@ -173,14 +180,6 @@ impl Fluid3d {
         self.val().to_prim(m, u, guess)
     }
 
-    fn mean(a: &Metric, b: &Metric) -> Metric {
-        Valencia::mean(a, b)
-    }
-
-    fn flux(&self, m: &Metric, q: &Prim5, a: usize) -> (Cons5, f64, f64) {
-        self.val().flux(m, q, a)
-    }
-
     fn source(&self, m: &Metric, q: &Prim5, u: &Cons5) -> Cons5 {
         self.val().source(m, q, u)
     }
@@ -235,12 +234,12 @@ impl Fluid3d {
             q[p] = self.recover(p, &u[p])?;
         }
         self.q.clone_from(&q);
-        let mc = |a: f64, b: f64, c: f64| {
-            let (dl, dr) = (b - a, c - b);
-            if dl * dr <= 0.0 { 0.0 } else { dl.signum() * (2.0 * dl.abs()).min(2.0 * dr.abs()).min(0.5 * (dl + dr).abs()) }
-        };
         let mut out = vec![[0.0; 5]; total];
         let (lo, hi) = (3, n - 3);
+        let val = self.val();
+        let scheme = self.scheme;
+        let lin = scheme.reconstruction == crate::fluid_scheme::Reconstruction::Mc;
+        let lambda = self.stage_dt / self.h;
         for axis in 0..3 {
             let step = |ix: usize, iy: usize, iz: usize, k: isize| -> usize {
                 let mut c = [ix as isize, iy as isize, iz as isize];
@@ -251,20 +250,17 @@ impl Fluid3d {
                 for iy in lo..hi {
                     for iz in lo..hi {
                         let p = self.idx(ix, iy, iz);
-                        // fluxes through the faces at −½ and +½ along `axis`
+                        // fluxes through the faces at −½ and +½ along `axis`: cells off − 3 .. off + 2 about the face
+                        // (MC: off − 2 .. off + 1)
                         let mut face = [[0.0; 5]; 2];
                         for (fi, off) in [(0usize, 0isize), (1, 1)] {
-                            let (a, b, c, d) = (step(ix, iy, iz, off - 2), step(ix, iy, iz, off - 1), step(ix, iy, iz, off), step(ix, iy, iz, off + 1));
-                            let l: Prim5 = std::array::from_fn(|v| q[b][v] + 0.5 * mc(q[a][v], q[b][v], q[c][v]));
-                            let r: Prim5 = std::array::from_fn(|v| q[c][v] - 0.5 * mc(q[b][v], q[c][v], q[d][v]));
-                            let l = if l[0] > 0.0 && l[4] > 0.0 { l } else { q[b] };
-                            let r = if r[0] > 0.0 && r[4] > 0.0 { r } else { q[c] };
-                            let mf = Self::mean(&self.metric[b], &self.metric[c]);
-                            let (fl, lml, lpl) = self.flux(&mf, &l, axis);
-                            let (fr, lmr, lpr) = self.flux(&mf, &r, axis);
-                            let (sl, sr) = (lml.min(lmr).min(0.0), lpl.max(lpr).max(0.0));
-                            let (ul, ur) = (self.to_cons(&mf, &l), self.to_cons(&mf, &r));
-                            face[fi] = std::array::from_fn(|v| if sr - sl > 0.0 { (sr * fl[v] - sl * fr[v] + sl * sr * (ur[v] - ul[v])) / (sr - sl) } else { 0.0 });
+                            let idx: [usize; 6] = std::array::from_fn(|k| {
+                                let k = if lin { (k as isize).clamp(1, 4) } else { k as isize };
+                                step(ix, iy, iz, off - 3 + k)
+                            });
+                            let st: [Prim5; 6] = std::array::from_fn(|k| q[idx[k]]);
+                            let (b, c) = (idx[2], idx[3]);
+                            face[fi] = val.face_flux(&scheme, &self.metric[b], &self.metric[c], &st, &u[b], &u[c], axis, lambda);
                         }
                         for v in 0..5 {
                             out[p][v] -= (face[1][v] - face[0][v]) / self.h;
@@ -289,6 +285,7 @@ impl Fluid3d {
 
     /// One TVD RK3 step.
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
+        self.stage_dt = dt;
         let lin = |a: &[Cons5], ca: f64, b: &[Cons5], cb: f64, k: &[Cons5], ck: f64| -> Vec<Cons5> {
             a.iter().zip(b).zip(k).map(|((a, b), k)| std::array::from_fn(|v| ca * a[v] + cb * b[v] + ck * k[v])).collect()
         };
@@ -515,6 +512,7 @@ impl FluidZ4c {
 
     /// One TVD RK3 step of both.
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
+        self.fluid.stage_dt = dt;
         let (z0, u0) = (self.grid.raw().to_vec(), self.fluid.u.clone());
         let comb = |a: f64, x: &[f64], b: f64, y: &[f64], c: f64, k: &[f64], out: &mut [f64]| {
             for i in 0..out.len() {
@@ -806,6 +804,52 @@ mod tests {
         let e = fz.step(0.125).unwrap_err();
         println!("{e}");
         assert!(e.contains("at (1.000, 0.000, 0.000), lapse"), "{e}");
+    }
+
+    /// The higher-order schemes (roadmap 5d) on the standard star, one level, Cowling (n = 41, h = 0.5, to t = 5):
+    /// the largest |ρ_c(t)/ρ_c(0) − 1| and the rest mass, against the default MC–HLLE at the same resolution; with
+    /// the positivity limiter D stays positive at every point and step (the star's surface and the atmosphere). The
+    /// numbers are in the guide (fluids.md). About four minutes in release.
+    #[test]
+    #[ignore = "about four minutes; run with --ignored"]
+    fn tov_star_with_the_higher_order_schemes() {
+        use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+        let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+        let (n, h, t_end) = (41, 0.5, 5.0);
+        let run = |scheme: FluidScheme| {
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(|x| tov.at(x).0);
+            let mut f = Fluid3d::new(GammaLaw { gamma: 2.0 }, &g, 1e-10, |x| tov.at(x).1);
+            f.scheme = scheme;
+            let (rho0, m0) = (f.central_density(), f.rest_mass());
+            let dt = 0.25 * h;
+            let (mut dev, mut dmin) = (0.0f64, f64::INFINITY);
+            for _ in 0..(t_end / dt).round() as usize {
+                f.step(dt).unwrap();
+                dev = dev.max((f.central_density() / rho0 - 1.0).abs());
+                dmin = dmin.min(f.u.iter().map(|u| u[0]).fold(f64::INFINITY, f64::min));
+            }
+            (dev, m0, f.rest_mass(), dmin)
+        };
+        let mut results = Vec::new();
+        for (rec, riemann, pp) in [
+            (Reconstruction::Mc, Riemann::Hlle, false),
+            (Reconstruction::Mc, Riemann::Hllc, true),
+            (Reconstruction::WenoZ, Riemann::Hllc, true),
+            (Reconstruction::Ppm, Riemann::Hllc, true),
+            (Reconstruction::Mp5, Riemann::Hllc, true),
+        ] {
+            let scheme = FluidScheme { reconstruction: rec, riemann, positivity: pp };
+            let (dev, m0, m1, dmin) = run(scheme);
+            println!("TOV Cowling, one level n = {n}, h = {h}, to t = {t_end}, {}+{}{}: max |ρ_c/ρ_c(0) − 1| = {dev:.3e}, rest mass {m0:.6} → {m1:.6} ({:.1e}), min D {dmin:.3e}", rec.name(), riemann.name(), if pp { "+pp" } else { "" }, m1 / m0 - 1.0);
+            assert!(dev < 0.05 && (m1 / m0 - 1.0).abs() < 1e-3, "{dev} {m0} {m1}");
+            if pp {
+                assert!(dmin > 0.0, "D reached {dmin}");
+            }
+            results.push(dev);
+        }
+        // WENO-Z and MP5 keep the centre closer to equilibrium than MC at the same spacing
+        assert!(results[2] < results[0] && results[4] < results[0], "{results:?}");
     }
 
     /// On flat space a 3D shock tube along x agrees with the 1D solver.

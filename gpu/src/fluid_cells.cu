@@ -9,7 +9,7 @@
 // the low face of cell p along a); the Z4c state field-major over the n³ points, as in z4c.cu.
 // The fluid's parameters, shared by every box: FP_GAMMA.. below.
 
-#define GHOST 2   // fluid_cells::GHOST
+// the ghost layers g (CellFluid::ghost: 2 with MC, 4 with the higher-order reconstructions) are a kernel parameter
 #define VSZ 46    // vertex quantities per point
 #define VG 0      // γ_ij (6)
 #define VK 6      // K_ij (6)
@@ -152,16 +152,18 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
 }
 
 // CellFluid::face_flux for every face of the active cells (CellFluid::rhs's `faces`): thread t = axis·ncells + p
-// computes the flux through the low face of cell p along the axis (PLM with the MC limiter, the metric averaged
-// to the face, HLLE), zero for the other faces.
-extern "C" __global__ void fc_faces(const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ faces, int nc, double gamma) {
+// computes the flux through the low face of cell p along the axis (the scheme's reconstruction from cells p − 3e ..
+// p + 2e, MC p − 2e .. p + e; the metric averaged to the face; its Riemann solver and positivity limiter:
+// fl_face_flux), zero for the other faces; `ghost` the box's ghost layers, λ = Δt/h
+extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ faces,
+                                    int nc, double gamma, int ghost, int rec, int riemann, int pp, double lambda) {
     long ncells = (long)nc * nc * nc;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 3 * ncells) return;
     int ax = t / ncells;
     long p = t % ncells;
     int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
-    int lo = GHOST, hi = nc - GHOST;
+    int lo = ghost, hi = nc - ghost;
     bool ok = true;
     for (int a = 0; a < 3; a++) ok = ok && (a == ax ? (c[a] >= lo && c[a] <= hi) : (c[a] >= lo && c[a] < hi));
     double* out = faces + t * 5;
@@ -170,34 +172,25 @@ extern "C" __global__ void fc_faces(const double* __restrict__ q, const double* 
         return;
     }
     long st[3] = {(long)nc * nc, (long)nc, 1};
-    long pa = p - 2 * st[ax], pb = p - st[ax], pc = p, pd = p + st[ax];
-    const double *qa = q + pa * 5, *qb = q + pb * 5, *qc = q + pc * 5, *qd = q + pd * 5;
-    double l[5], r[5];
-    for (int v = 0; v < 5; v++) l[v] = qb[v] + 0.5 * fl_mc(qa[v], qb[v], qc[v]);
-    for (int v = 0; v < 5; v++) r[v] = qc[v] - 0.5 * fl_mc(qb[v], qc[v], qd[v]);
-    if (!(l[0] > 0.0 && l[4] > 0.0)) for (int v = 0; v < 5; v++) l[v] = qb[v];
-    if (!(r[0] > 0.0 && r[4] > 0.0)) for (int v = 0; v < 5; v++) r[v] = qc[v];
-    double mf[MSZ];
-    fl_mean(met + pb * MSZ, met + pc * MSZ, mf);
-    double fl[5], fr[5], lml, lpl, lmr, lpr;
-    fl_flux(gamma, mf, l, ax, fl, &lml, &lpl);
-    fl_flux(gamma, mf, r, ax, fr, &lmr, &lpr);
-    double sl = fmin(fmin(lml, lmr), 0.0), sr = fmax(fmax(lpl, lpr), 0.0);
-    double ul[5], ur[5];
-    fl_to_cons(gamma, mf, l, ul);
-    fl_to_cons(gamma, mf, r, ur);
-    for (int v = 0; v < 5; v++) out[v] = sr - sl > 0.0 ? (sr * fl[v] - sl * fr[v] + sl * sr * (ur[v] - ul[v])) / (sr - sl) : 0.0;
+    long idx[6];
+    for (int kk = 0; kk < 6; kk++) {
+        int k = rec == REC_MC ? (kk < 1 ? 1 : (kk > 4 ? 4 : kk)) : kk;
+        idx[kk] = p + (long)(k - 3) * st[ax];
+    }
+    const double* s[6];
+    for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
+    fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out);
 }
 
 // CellFluid::rhs after the faces: d u/dt on the active cells (the flux differences, then the sources), zero on
 // the ghost cells
 extern "C" __global__ void fc_rhs(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met,
-                                  const double* __restrict__ faces, double* __restrict__ k, int nc, double h, double gamma) {
+                                  const double* __restrict__ faces, double* __restrict__ k, int nc, double h, double gamma, int ghost) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
-    int lo = GHOST, hi = nc - GHOST;
+    int lo = ghost, hi = nc - ghost;
     double o[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
     if (c[0] >= lo && c[0] < hi && c[1] >= lo && c[1] < hi && c[2] >= lo && c[2] < hi) {
         long st[3] = {(long)nc * nc, (long)nc, 1};
@@ -266,13 +259,13 @@ extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, doubl
 // (w_old, w_new), by the limited linear prolongation of fluid_cells::prolong (the parent cell's value plus
 // ±¼ of the minmod slope along each axis). The parent cell of child cell c is off + c/2 per axis.
 extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const double* __restrict__ u_old, const double* __restrict__ u_new,
-                                     int pnc, int offx, int offy, int offz, double w_old, double w_new) {
+                                     int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
     bool active = true;
-    for (int a = 0; a < 3; a++) active = active && c[a] >= GHOST && c[a] < nc - GHOST;
+    for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
     if (active) return;
     int off[3] = {offx, offy, offz};
     int pc[3];
@@ -299,47 +292,49 @@ extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const doubl
     for (int v = 0; v < 5; v++) u[p * 5 + v] = out[v];
 }
 
-// FluidTree::restrict: the m³ parent cells under a child's active cells (parent index off + 1 + i per axis) take
-// the mean of their eight children (summed from +0.0 in the order d = 0..7, times 0.125)
-extern "C" __global__ void fc_restrict(double* __restrict__ pu, const double* __restrict__ cu, int pnc, int cnc, int offx, int offy, int offz, int m) {
+// FluidTree::restrict: the m³ parent cells under a child's active cells (parent index off + g/2 + i per axis, g the
+// child's ghost layers) take the mean of their eight children (summed from +0.0 in the order d = 0..7, times 0.125)
+extern "C" __global__ void fc_restrict(double* __restrict__ pu, const double* __restrict__ cu, int pnc, int cnc, int offx, int offy, int offz, int m, int ghost) {
     long cnt = (long)m * m * m;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= cnt) return;
     int i = t / ((long)m * m), j = (t / m) % m, k = t % m;
     double s[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
     for (int d = 0; d < 8; d++) {
-        long q = ((long)(GHOST + 2 * i + (d >> 2)) * cnc + GHOST + 2 * j + ((d >> 1) & 1)) * cnc + GHOST + 2 * k + (d & 1);
+        long q = ((long)(ghost + 2 * i + (d >> 2)) * cnc + ghost + 2 * j + ((d >> 1) & 1)) * cnc + ghost + 2 * k + (d & 1);
         for (int v = 0; v < 5; v++) s[v] += cu[q * 5 + v];
     }
-    long pi = ((long)(offx + 1 + i) * pnc + offy + 1 + j) * pnc + offz + 1 + k;
+    int b = ghost / 2;
+    long pi = ((long)(offx + b + i) * pnc + offy + b + j) * pnc + offz + b + k;
     for (int v = 0; v < 5; v++) pu[pi * 5 + v] = 0.125 * s[v];
 }
 
-// FluidTree::reflux_into_parent: the parent cell outside each coarse face of the child's active region is
+// FluidTree::reflux_into_parent (off: the parent cell of the child's cell 0, g/2 parent cells under its ghosts): the parent cell outside each coarse face of the child's active region is
 // corrected by sign·(Φ_coarse − ¼ Σ Φ_fine)/H (the four fine faces summed from +0.0 in the order (0,0), (0,1),
 // (1,0), (1,1)). Thread t = ((a·2 + side)·m + i)·m + j; every thread corrects a different parent cell.
 extern "C" __global__ void fc_reflux(double* __restrict__ pu, const double* __restrict__ coarse, const double* __restrict__ fine,
-                                     int pnc, int cnc, int offx, int offy, int offz, int m, double hp) {
+                                     int pnc, int cnc, int offx, int offy, int offz, int m, double hp, int ghost) {
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 6L * m * m) return;
     int a = t / (2L * m * m), side = (t / ((long)m * m)) % 2, i = (t / m) % m, j = t % m;
     int b = (a + 1) % 3, d = (a + 2) % 3;
     int off[3] = {offx, offy, offz};
     long pncells = (long)pnc * pnc * pnc, cncells = (long)cnc * cnc * cnc;
-    int pa_face = side == 0 ? off[a] + 1 : off[a] + 1 + m;
-    int pa_out = side == 0 ? off[a] : off[a] + 1 + m;
-    int fa = side == 0 ? GHOST : cnc - GHOST;
+    int gb = ghost / 2; // parent cells under the ghost layers
+    int pa_face = side == 0 ? off[a] + gb : off[a] + gb + m;
+    int pa_out = side == 0 ? off[a] + gb - 1 : off[a] + gb + m;
+    int fa = side == 0 ? ghost : cnc - ghost;
     int pc[3];
     pc[a] = pa_face;
-    pc[b] = off[b] + 1 + i;
-    pc[d] = off[d] + 1 + j;
+    pc[b] = off[b] + gb + i;
+    pc[d] = off[d] + gb + j;
     const double* phi_c = coarse + ((long)a * pncells + ((long)pc[0] * pnc + pc[1]) * pnc + pc[2]) * 5;
     double s[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
     for (int e = 0; e < 4; e++) {
         int fc[3];
         fc[a] = fa;
-        fc[b] = GHOST + 2 * i + (e >> 1);
-        fc[d] = GHOST + 2 * j + (e & 1);
+        fc[b] = ghost + 2 * i + (e >> 1);
+        fc[d] = ghost + 2 * j + (e & 1);
         const double* f = fine + ((long)a * cncells + ((long)fc[0] * cnc + fc[1]) * cnc + fc[2]) * 5;
         for (int v = 0; v < 5; v++) s[v] += f[v];
     }

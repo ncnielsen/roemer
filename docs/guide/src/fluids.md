@@ -24,9 +24,10 @@ the extrinsic curvature) follow from ∇_μT^{μν} = 0.
 The numerical choices are these:
 
 - **Equation of state:** a Γ-law gas, p = (Γ − 1)ρε; stars start on the polytrope p = Kρ^Γ.
-- **Shock capturing:** second-order PLM reconstruction of (ρ, v^i, p) with the MC limiter, the HLLE
+- **Shock capturing:** by default second-order PLM reconstruction of (ρ, v^i, p) with the MC limiter, the HLLE
   approximate Riemann solver with the characteristic speeds on the curved slice, third-order TVD
-  Runge–Kutta in time.
+  Runge–Kutta in time. Since 0.9 you can choose fifth-order WENO-Z or MP5, or PPM, the HLLC solver and a
+  positivity-preserving limiter instead (see [Higher-order numerics](#higher-order-numerics)).
 - **Primitive variables** are recovered from the conserved ones by Newton's method on the pressure.
 - **Atmosphere:** outside the star a floor density `rho_atm`; cells within a factor 100 of it are reset
   to a cold atmosphere at rest.
@@ -35,6 +36,84 @@ The numerical choices are these:
 - **Coupling:** the fluid's stress-energy (ρ, S_i, S_ij) is the source of Z4c (`Z4cGrid::set_source`);
   fluid and spacetime advance together with one Runge–Kutta step (`fluid3d::FluidZ4c`). With
   `cowling = true` the spacetime stays fixed.
+
+## Higher-order numerics
+
+*Since release 0.9 (roadmap 5d), on the processor and the GPU, on one level and on refined grids.*
+
+The default scheme is robust and simple, and it is second order at best: the MC limiter flattens every smooth
+maximum, and HLLE smears contact discontinuities, where the density jumps but the pressure doesn't. A neutron-star
+merger has plenty of both, so the software offers the schemes the merger codes use, chosen in the run file:
+
+```toml
+[evolution]
+fluid_reconstruction = "wenoz"   # "mc" (default), "wenoz", "ppm" or "mp5"
+fluid_riemann = "hllc"           # "hlle" (default) or "hllc"
+fluid_positivity = true          # the positivity-preserving limiter (default false)
+```
+
+Leave the keys out and you get the scheme of earlier releases, operation for operation, so existing runs and their
+checkpoints are unchanged.
+
+**Reconstruction.** Each scheme builds the left and right states at a face from three cells on each side,
+component by component on (ρ, v^i, p):
+
+- `wenoz`: fifth-order WENO-Z (Borges, Carmona, Costa & Don 2008), as written out by Mignone, Tzeferacos & Bodo 2010:
+  three third-order candidates, weighted by how smooth each is against the smoothness of the whole stencil.
+- `mp5`: the fifth-order monotonicity-preserving scheme of Suresh & Huynh 1997 (again in Mignone et al.'s form), the
+  reconstruction of WhiskyTHC. It takes the unlimited fifth-order value where the data are smooth and limits it only
+  where it would create a new extremum.
+- `ppm`: the piecewise parabolic method of Colella & Woodward 1984, as Mignone, Plewa & Bodo 2005 give it for
+  relativistic flows: fourth-order face values, flattening at strong shocks (Miller & Colella's constants), then the
+  monotonicity constraints. We simplify it the way Athena++ and others do in several dimensions: no contact
+  steepening, and each cell's flattening comes from its own row along the axis, so the stencil stays three cells.
+
+A face state with a negative density or pressure, or (for these three) faster than light, falls back to the cell's
+own value, as before.
+
+**HLLC.** The HLLC solver of Mignone & Bodo 2005 adds the contact wave to HLLE's two outer waves, so a contact stays
+a few cells wide instead of spreading. Their solver is for special relativity; on the curved slice the software
+solves it, as Kiuchi et al. 2022 and White, Stone & Gammie 2016 do, in the frame of the Eulerian observer with the
+face's unit normal, where the equations are those of special relativity and the face moves with the interface
+velocity β^a/(α√γ^aa). The flux is then turned back into coordinates. A stationary contact keeps exactly zero mass
+flux, and for a uniform state the flux is the Valencia flux to round-off.
+
+**Positivity.** At a star's surface the density drops by ten orders of magnitude within a cell or two, and a
+high-order flux can take more mass out of a cell than it holds. The limiter of Hu, Adams & Shu 2013, in the form
+WhiskyTHC uses for general relativity (Radice, Rezzolla & Galeazzi 2014), blends each face's flux with the
+first-order Lax–Friedrichs flux just enough that both neighbouring cells keep a positive D after the step (at least
+10⁻¹³ of what they hold). Away from the surface it does nothing, and every Runge–Kutta stage is a convex combination
+of such steps, so D stays positive without the atmosphere floor having to act.
+
+**On refined grids** the higher-order schemes need three cells on each side of a face, so their boxes keep four
+layers of ghost cells instead of two (a box's active cells must start on a parent cell's edge, two fine cells to a
+parent cell). The active part of each box is therefore a little smaller for the same box; everything else,
+refluxing included, works as before, and D, S_i and τ stay conserved across the levels to round-off.
+
+These are the checks (`fluid_scheme` tests; the shock tubes run in one dimension through the same face function as
+the 3D fluids, against the exact solution of Martí & Müller in the form of Pons, Martí & Müller 2000):
+
+| Test | Result |
+|---|---|
+| Exact Riemann solver | Rankine–Hugoniot conditions to 10⁻⁸; largest Lorentz factors 1.43 and 3.59 in the two blast waves (Mignone & Bodo quote about 1.4 and 3.7) |
+| Smooth density wave, v = 0.5, N = 32 … 256, L1 error of ρ | WENO-Z 5.9 × 10⁻⁶ → 1.8 × 10⁻¹⁰, order 5.00; MP5 the same; PPM 3.2 × 10⁻³ → 3.8 × 10⁻⁵, order 2.3; MC 4.0 × 10⁻³ → 8.2 × 10⁻⁵, order 2.0 |
+| Two rarefactions (Mignone & Bodo problem 2), 400 cells, L1(ρ) | HLLE / HLLC: MC 0.0252 / 0.0213, WENO-Z 0.0165 / 0.0144, PPM 0.0199 / 0.0191, MP5 0.0190 / 0.0174 |
+| Two shocks (problem 1) | MC 0.0325 / 0.0270, WENO-Z 0.0351 / 0.0348, PPM 0.0243 / 0.0224, MP5 0.0387 / 0.0401 |
+| Blast wave 1 (Martí & Müller problem 1) | MC 0.0324 / 0.0322, WENO-Z 0.0214 / 0.0215, PPM 0.0251 / 0.0250, MP5 0.0170 / 0.0172 |
+| Blast wave 2 (Martí & Müller problem 2, a thin shell at W ≈ 3.6) | MC 0.1216 / 0.1216, WENO-Z 0.0946 / 0.0946, PPM 0.1010 / 0.1011, MP5 0.0947 / 0.0945 |
+| Positivity limiter | the blast waves unchanged by it to 0.3%; a slab running into the atmosphere at 0.9 with Δt = 0.6 Δx keeps D positive, and the limiter visibly acts |
+| TOV star, spacetime fixed, one level (h = 0.5), to t = 5: largest change of ρ_c | MC–HLLE 1.5 × 10⁻³; with HLLC and the limiter: MC 2.4 × 10⁻³, WENO-Z 3.1 × 10⁻⁴, PPM 4.7 × 10⁻³, MP5 3.2 × 10⁻⁴; rest mass to 4 × 10⁻⁵ or better, D never below the atmosphere |
+| The same on two levels (h = 0.5, 0.25) | MC–HLLE 8.1 × 10⁻⁴; WENO-Z and MP5 2.7 × 10⁻⁴, PPM 1.5 × 10⁻³ (HLLC and the limiter) |
+| Boosted star (v = 0.2, coupled, frozen gauge), WENO-Z, HLLC and the limiter, box following, to t = 5 | centre at x = 0.990 (vt = 1), rest mass to 2.5 × 10⁻⁵, largest density within 0.07% |
+| Refluxing with four ghost layers | D, S_i and τ conserved across a box edge to 5 × 10⁻¹⁵ (WENO-Z, PPM, MP5) |
+
+What to take from it. The fifth-order schemes earn their keep where the flow is smooth: on the wave they are five
+orders of magnitude more accurate than MC at 256 cells, and a star's centre stays five times closer to equilibrium
+at the same spacing. HLLC sharpens contacts (the rarefaction problem, where the contact is the only jump), and costs
+little elsewhere. At strong shocks the differences are small, and MC can even be a little better than WENO-Z or MP5
+next to two colliding shocks. PPM, as Colella and Woodward built it, flattens every smooth extremum, the centre of a
+star included, so it is no better than MC there; it does well at shocks and contacts. For a merger, WENO-Z or MP5
+with HLLC and the positivity limiter is the combination closest to what WhiskyTHC and GR-Athena++ run.
 
 ## A star in a run file
 
@@ -151,7 +230,8 @@ On refined grids the fluid lives on the **cells** of each box, between its grid 
 on the points. That is how GR-Athena++ does it (Cook et al. 2023, arXiv:2311.04989): the box edges lie on points of
 the parent box, so every parent cell is exactly eight cells of its child, and that is what conservation across
 levels needs. A cell takes its metric as the mean of its eight corners; a point takes the fluid's stress-energy as
-the mean of its eight neighbouring cells. Each box keeps two layers of ghost cells inside its edges.
+the mean of its eight neighbouring cells. Each box keeps two layers of ghost cells inside its edges (four with the
+higher-order reconstructions).
 
 Stepping is Berger–Oliger, as for black holes: a box takes two steps for each step of its parent, the spacetime and
 the fluid together with the third-order Runge–Kutta scheme of the one-level star. At every stage the box's boundary
@@ -288,6 +368,11 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GF9 | the excision acting on two levels |
 | GF10 | the refined collapse, past the horizon's formation (a long test) |
 | GR11 | run files on the GPU, straight and stopped and resumed: a following star, and two stars with chains |
+| GF12 | every higher-order scheme (16 combinations) on three levels with the spacetime fixed, one per reconstruction coupled to Z4c, and a boosted star followed with WENO-Z, HLLC and the limiter |
+
+On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
+reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a
+card, `cargo test --release -p numerical-relativity-gpu --features emulate -- schemes_match` runs both.
 
 ## On the GPU
 
