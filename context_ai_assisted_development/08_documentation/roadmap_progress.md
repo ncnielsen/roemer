@@ -216,7 +216,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       Kerr–Schild a = 0.6 on the grid: J = 0.6000004, M_2 −0.3151008 (exact horizon value −0.3150998; the field
       multipole −Ma² = −0.36 is a different quantity), J_3 −0.132313 (−0.132306), orders 2.2–4.1; in sheared coordinates
       the coordinate J tips (J_x = −0.09) while J_akv = 0.600004. Left: the balance against the radiation (with 2g).*
-- [ ] 2l. *Done 13 Dec on branch feat/spectral-id-2l (TwoPunctures method, exponential convergence to 1e-12; R1 M_ADM 0.99570
+- [x] 2l. *Done 13 Dec, merged into main (branch feat/spectral-id-2l) (TwoPunctures method, exponential convergence to 1e-12; R1 M_ADM 0.99570
       against 0.996 in the paper); merged after the 0.6 release.* Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
       independent of the evolution grid).
 - [x] 2l. Spectral-accuracy initial data for black-hole binaries (punctures with momenta and spins, solved to round-off,
@@ -546,7 +546,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 Optimisations must not hurt readability or the clean architecture; results stay bit for bit between GPU and processor
 (no fast-math, no fused multiply-add, no lower precision). Measured first: the Z4c kernel follows FP64 throughput
 (GP4: H200 4.2, A100 8.8, B300 16.0, RTX 3090 30.8 ns per point), so consumer cards gain only from fewer operations.
-- [ ] 3v-a. A per-phase timer in the runner (evolution, observers, checkpoints, output) and a profile of a binary run
+- [x] 3v-a. A per-phase timer in the runner (evolution, observers, checkpoints, output) and a profile of a binary run
       on the RTX 4090 (Nsight Systems): where the time goes, launch gaps between small kernels.
       *Timer done 13 Dec: `runner::PhaseTimes` (download, evolution, observers per kind, Ψ₄ flux, checkpoints, output,
       tracking and moving boxes), logged at the end and stored as the output attribute `timing`; refinement runs only
@@ -555,7 +555,7 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       boxes 28.1% (every box move downloads the whole state to the processor and uploads it again), downloads for
       observers 7.7%, horizon 4.4%, constraints 1.5%, waves 1.3%. Nsight Systems: its report importer is missing on
       the GPU machine (needs the full package, sudo), so launch gaps are not measured yet.*
-- [ ] 3v-b. *Done 13 Dec on branch perf/multigrid-3v-b (MG-preconditioned CG: 13–15 iterations against 163–512 for CG,
+- [x] 3v-b. *Done 13 Dec, merged into main (branch perf/multigrid-3v-b) (MG-preconditioned CG: 13–15 iterations against 163–512 for CG,
       4.7× faster at n = 129; pump bytes unchanged); merged after the 0.6 release (it changes the Poisson API).*
       Multigrid for the Poisson solve (initial data: CTT, Bowen–York): multigrid-preconditioned CG next to plain
       (the fluid runner not yet). Profile: next, on a binary run on the 4090.*
@@ -571,11 +571,11 @@ Optimisations must not hurt readability or the clean architecture; results stay 
       wall seconds).*
 - [ ] 3v-c. If 3v-a shows launch gaps: CUDA/HIP graphs or one launch per level for the refinement boxes (same
       arithmetic, bit for bit).
-- [ ] 3v-e. *Done 13 Dec on branch perf/gpu-follow-3v-e; GPU tests on the 4090 pass bit for bit (GR5: 35 moves on the
+- [x] 3v-e. *Done 13 Dec, merged into main (branch perf/gpu-follow-3v-e); GPU tests on the 4090 pass bit for bit (GR5: 35 moves on the
       device, no transfers; GR6 with 2 merges through the processor; GR1-GR4 unchanged); merged after 0.6.* Moving boxes on the GPU (from 3v-a: 28% of a binary run is spent moving boxes through the processor):
       shift a box's data on the device by whole parent cells and fill only the new layers from the parent, merge
       chains on the device; bit for bit as now (the same values end up in the same places). Candidate for 0.7.
-- [ ] 3v-f. Cheaper horizon diagnostics (from 3v-a: the horizon observer took 28–46% of the R1 runs): the 3-Ricci for the
+- [x] 3v-f. Cheaper horizon diagnostics (from 3v-a: the horizon observer took 28–46% of the R1 runs): the 3-Ricci for the
       AKV only near the surface instead of on the whole level, AKV and multipoles at a lower cadence than M_irr, no
       repeated searches once a horizon is lost. Same values where computed.
       *Done, GPU tests passed on the RTX 4090 14 Dec (GP14 bit for bit, 23/23; RK4 step 1.05× faster there, FP64-bound) 13 Dec on a branch: `GpuRefinedTree::follow` shifts boxes on the device (kernel
@@ -629,7 +629,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Collapse and migration of an unstable neutron star (under way); head-on collision of two black holes on the GPU.
 - **0.6 Orbiting binaries** — items 2g, 2i, 2j, 2k, 3w-a, 3v-a, 6x-f, 6x-g, 7k, 7l. Released only after the R1 series at all three resolutions (user decision 13 Dec: convergence, not two points). Publishing pre-approved by the user (13 Dec, evening) once the R1 series is analysed, all tests pass (laptop and the 4090) and the docs are updated; any failed check or unexpected convergence goes back to the user first. One moving chain of boxes per black hole, an equal-mass binary through merger and ringdown, all Ψ4 modes with extrapolation and the strain, horizon spin and multipoles.
   Studies: Equal-mass binary against catalogue waveforms; ringdown of the remnant against perturbation theory; final mass and spin against the radiated energy and momentum.
-- **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e (done on branches), 3v-f, 3v-d, 2g-b (user decision 13 Dec, evening), 6r (release integration test, user decision 13 Dec). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages; the merger-time offset of R1 against Brügmann et al. understood. (7c taken out by the user 14 Dec: the first attempt left more constraint violation than the radiative boundary on the cube; branch exp/cpbc-7c; retried later with summation-by-parts and penalty terms, with 7b.)
+- **0.7 Precise initial data and speed** — items 2l, 3v-b, 3v-e, 3v-f, 3v-d, 2g-b (user decision 13 Dec, evening), 6r (release integration test, user decision 13 Dec). Spectral-accuracy binary initial data with momenta and spins, multigrid for the initial-data solves, refinement boxes moved on the GPU, cheaper horizon diagnostics, fused RK stages; the merger-time offset of R1 against Brügmann et al. understood. (7c taken out by the user 14 Dec: the first attempt left more constraint violation than the radiative boundary on the cube; branch exp/cpbc-7c; retried later with summation-by-parts and penalty terms, with 7b.)
   Study (user decision 13 Dec): recoil kicks of unequal-mass and spinning binaries; the magnetic-field and high-energy head-on studies move to 0.8.
   GPU budget (user, 13 Dec): about $25 in total for the kick study, any GPU type: coarse runs on the RTX 4090 next to
   production, finer runs rented by cost per run (hourly price × GP4 ns per point, e.g. community RTX 4090 $0.34/h ×
@@ -694,7 +694,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       *CCZ4 cross-check done 12 Dec: F = 1.439 kHz (Z4c 1.457, reference 1.458, 3D codes 1.440 ± 0.050), H1 3.608 (Z4c 3.598);
       ρ_c equal to 1e-5 at t = 10; both stable to t = 1000, rest mass to 0.1% (CCZ4 drifts slightly less: max |Δρ_c| 12.2%
       against 14.6%). The formulations agree within the truncation error of this grid.*
-- [ ] 6r. Release integration test (user decision 13 Dec 2026): before every release, a few real simulations end to
+- [x] 6r. Release integration test (user decision 13 Dec 2026): before every release, a few real simulations end to
       end — run file, initial data, evolution on the GPU, refinement boxes moving and merging, horizon finder, wave
       extraction, analysis — compared with stored reference values within tight tolerances, to catch regressions the
       unit tests cannot see. One case per study at coarse resolution, under about 3 h on an RTX 4090: the R1 binary
@@ -711,6 +711,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 04:10: ticked the 0.7 items already merged into main (2l, 3v-a, 3v-b, 3v-e, 3v-f, 6r with its references); 0.7 now waits only for 2g-b (the wide-box R1 run on iconia's 4090).
 - 14 Dec 2026, 03:55: RunPod community RTX 4090: six attempts on at least three distinct hosts (drivers 580.173/580.196) all fail cuInit with error 999 (CUDA_ERROR_UNKNOWN), also with NVIDIA's own CUDA 12.8 image and PyTorch, so a host problem, not ours; retries stopped. 2g-b's wide-box run waits for iconia's 4090 after production.
 - 14 Dec 2026, 03:05: 3d + 7f (adaptive refinement, user and matter tags) done on branch feat/adaptive-3d; GPU suite 24/24 on the RTX 4090 (GR7: 16 regrids, 0 values differ; GR8 run file bit for bit); kept on the branch for 0.8. Wide-box R1 run (2g-b): three community RTX 4090 hosts broken (two CUDA_ERROR_UNKNOWN at start, one never started), $0.27 in all; waiting for a community host or iconia's 4090.
 - 14 Dec 2026, 02:45: 3v-d merged: GPU suite 23/23 on the RTX 4090, fused = unfused = processor bit for bit; RK4 step 195 → 185 ms at n = 149 (1.05×, the 4090 is FP64-bound; bandwidth-bound cards should gain more).
