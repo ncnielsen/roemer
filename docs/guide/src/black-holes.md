@@ -85,6 +85,12 @@ In run files, `solver = "spectral"` under `[initial_data]` (with `kind = "punctu
 the optional keys `n_a`, `n_b`, `n_phi` set the resolution (4–64 each; the preconditioner needs
 8 (n_a n_b)² (n_phi/2 + 1) bytes, 180 MB at the default). The default stays `"finite-difference"`.
 
+### Thin-sandwich data (`xcts`)
+
+`numerical_relativity::xcts` (since release 0.8) solves the extended conformal thin-sandwich equations for the
+same punctures, or for general free data and matter. It returns the lapse and shift of a quasi-equilibrium
+slice together with the constraint-satisfying data. See [Initial data](initial-data.md).
+
 ## Evolution: the moving-puncture gauge
 
 You don't need to configure anything special to evolve black holes: the default `Z4cParams` are the

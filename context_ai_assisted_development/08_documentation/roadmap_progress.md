@@ -455,8 +455,18 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       branch exp/cpbc-7c: consistent (1.7%/0.76%/0.29% against the exact ∂ₜÃ), but 2–4× more constraint violation than
       NewRad after a Teukolsky wave leaves the box, and growing noise at the cube's corners; not merged. Next try:
       summation-by-parts operators with penalty (SAT) terms on the cube, with 7b (user: out of 0.7, to 1.0).*
-- [ ] 7d. A general elliptic solver for initial data (extended conformal thin sandwich): spinning black holes,
+- [x] 7d. A general elliptic solver for initial data (extended conformal thin sandwich): spinning black holes,
       boson stars, superposed objects, beyond the special cases.
+      *Done 14 Dec for 0.8, merged 14 Dec (no GPU tests: initial data on the processor): module `xcts`. XCTS equations for ψ, αψ, β with free
+      γ̄_ij (flat or curved), ∂_tγ̄_ij, K, ∂_tK and matter (trait `XctsMatter`, `TovMatter`); 4th-order FD; Newton with the
+      exact Jacobian (dual numbers) and BiCGSTAB + multigrid V-cycle; far-field boundary values coupled into the Jacobian;
+      refinement level by level with boundary values from the parent. Black holes as punctures (analytic ψ and αψ parts,
+      Bowen–York part of Ā for P and S; Hannam et al. 2003's conflict relaxed that way; excision rejected: Cartesian
+      4th-order stencils on a sphere). Tests: Schwarzschild isotropic order 5.4 (ψ 4.6e-6 at h = 0.125); Kerr–Schild
+      (curved γ̄, K ≠ 0, β ≠ 0) orders 4.3/4.6/4.2 for ψ/α/β; TOV star ψ, α order 3.1 (6e-7 at h = 0.25, surface kink);
+      spinning puncture and corotating binary: J and P fluxes = input to 6 digits, H and M orders 4.0–4.2, u = Bowen–York
+      to 1e-14. Run files `kind = "xcts"` (black holes or a star). Open: black holes with matter, boson stars,
+      superposed Kerr–Schild free data in run files, GPU run of an XCTS file.*
 - [ ] 7e. Task-based parallelism for many nodes (asynchronous, with load balancing), building on 4a/4b.
 - [x] 7f. Refinement criteria set by users and matter models (tagging), with adaptive refinement (3d).
       *Done 14 Dec with 3d, merged 14 Dec (GPU tests with 3d: GR7, GR8, suite 24/24 on the RTX 4090): trait `RefinementTagger` (any closure `|level, x, h| -> bool`), `PunctureTags` (a cube of
@@ -798,6 +808,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 14 Dec 2026, 01:25: 3d + 7f done on a branch: adaptive refinement (χ/α difference criterion, Berger–Rigoutsos, nesting, user and matter tags, `[grid] adaptive`), moving exact solution order 3.49 at 38% of the fixed box's points; GPU tests GR7, GR8 to run on the 4090.
 - 14 Dec 2026, 00:55: 7c out of 0.7 (user): the constraint-preserving boundary on the cube is worse than NewRad so far; branch exp/cpbc-7c, retry with SBP-SAT (with 7b, 1.0).
 - 14 Dec 2026, 00:22: 3v-d done on a branch (GPU tests pending): RK4 stages fused into the Z4c right-hand-side kernels (uniform and refinement steppers), 31 → 17 memory passes per step, bitwise by construction; GP14 and GP4 timing to run on the GPU.
+- 14 Dec 2026, 00:16: 7d done on a branch: XCTS initial data (module xcts, kind = "xcts"): Newton–Krylov with multigrid, punctures with Bowen–York momenta and spins, TOV matter; Kerr–Schild free data reproduced at 4th order, TOV at 3rd, constraints at 4th.
 - 13 Dec 2026, 23:30: PyPI: numerical-relativity 0.8.0a1 published (pre-approved by the user): Linux x86_64 wheel (abi3, Python ≥ 3.9) and source package, built from main (core 0.6.0 + 0.7 work), 7 Python tests on the final wheel. The user swaps the account-wide token for a project-scoped one.
 - 13 Dec 2026, 22:31: 6r done (references to record on the GPU): release integration test (R1 binary, star collapse, head-on on the GPU against benchmarks/regression/reference.toml); R1 references from binary_r1.h5; star and head-on to be recorded on the 4090.
 - 13 Dec 2026, 21:59: RELEASE 0.6.0 published (pre-approved by the user): orbiting binaries; R1 at three resolutions agrees with the catalogue (M 0.9515 vs 0.9516, χ 0.6875 vs 0.6864); Bowen–York box fix; GPU suite 20/20 on an H100; Study 3 online.

@@ -78,12 +78,9 @@ pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> Result
     Ok(r)
 }
 
-/// The punctures' initial positions (none for other data).
+/// The punctures' initial positions (`kind = "punctures"` or `"xcts"` black holes; none for other data).
 fn initial_punctures(rf: &RunFile) -> Vec<[f64; 3]> {
-    match &rf.initial_data {
-        InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
-        _ => Vec::new(),
-    }
+    rf.initial_data.puncture_positions()
 }
 
 /// One regrid of an adaptive run: the criterion, the punctures' tags (`puncture_points`) at `punctures`, and
@@ -106,10 +103,10 @@ fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
     let g = &rf.grid;
     let layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = match g.chains_from {
         Some(c) => {
-            let ps: Vec<[f64; 3]> = match &rf.initial_data {
-                InitialDataSpec::Punctures(ps, _) if !ps.is_empty() => ps.iter().map(|p| p.position).collect(),
-                _ => return Err("[grid] chains_from needs punctures".into()),
-            };
+            let ps = rf.initial_data.puncture_positions();
+            if ps.is_empty() {
+                return Err("[grid] chains_from needs punctures".into());
+            }
             RefinedTree::puncture_layout(g.points, g.chain_points, g.spacing, g.levels, c, g.centre, &ps)
         }
         None => (0..g.levels)
@@ -132,21 +129,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
         InitialDataSpec::Punctures(ps, solver) => {
-            // no puncture on a grid point of any box
-            for (i, p) in ps.iter().enumerate() {
-                for (l, level) in r.levels.iter().enumerate() {
-                    for node in level {
-                        let (h, o, n) = (node.grid.h(), node.origin, node.grid.n());
-                        let on_point = (0..3).all(|a| {
-                            let s = (p.position[a] - o[a]) / h + 0.5 * (n - 1) as f64;
-                            (s - s.round()).abs() < 1e-6
-                        });
-                        if on_point {
-                            return Err(format!("puncture {} at {:?} lies on a grid point of level {l}: move it by half a cell", i + 1, p.position));
-                        }
-                    }
-                }
-            }
+            punctures_off_grid(r, &rf.initial_data.puncture_positions())?;
             let bowen_york = ps.iter().any(|p| p.momentum != [0.0; 3] || p.spin != [0.0; 3]);
             if !bowen_york {
                 let bl: Vec<Puncture> = ps.iter().map(|p| Puncture { mass: p.mass, position: p.position }).collect();
@@ -192,6 +175,17 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
                 }
             }
         }
+        InitialDataSpec::Xcts(spec) => {
+            if spec.star.is_some() {
+                // a star's spacetime: solved by the fluid branch of run_with, on its one level
+                let tov = xcts_star_tov(spec);
+                let sol = solve_xcts_star(spec, &tov, rf.grid.points, rf.grid.spacing)?;
+                r.levels[0][0].grid.fill_from_adm(sol.adm(xcts_gauge(spec, lapse)));
+            } else {
+                punctures_off_grid(r, &rf.initial_data.puncture_positions())?;
+                build_xcts_black_holes(r, spec, lapse)?;
+            }
+        }
         // the star's spacetime on its one level (the fluid itself is set up by the fluid branch of run_with)
         InitialDataSpec::Tov { k, gamma, rho_c, .. } => {
             let tov = crate::fluid3d::Tov::solve(*k, *gamma, *rho_c);
@@ -203,14 +197,85 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
     Ok(())
 }
 
+/// No puncture on a grid point of any box.
+fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]]) -> Result<(), String> {
+    for (i, p) in positions.iter().enumerate() {
+        for (l, level) in r.levels.iter().enumerate() {
+            for node in level {
+                let (h, o, n) = (node.grid.h(), node.origin, node.grid.n());
+                let on_point = (0..3).all(|a| {
+                    let s = (p[a] - o[a]) / h + 0.5 * (n - 1) as f64;
+                    (s - s.round()).abs() < 1e-6
+                });
+                if on_point {
+                    return Err(format!("puncture {} at {:?} lies on a grid point of level {l}: move it by half a cell", i + 1, p));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The initial lapse and shift of `kind = "xcts"`: the solve's (None), or the standard ones.
+fn xcts_gauge(spec: &crate::runfile::XctsSpec, lapse: InitialLapse) -> Option<InitialLapse> {
+    (!spec.solved_gauge).then_some(lapse)
+}
+
+fn xcts_options(spec: &crate::runfile::XctsSpec) -> crate::xcts::XctsOptions {
+    crate::xcts::XctsOptions { tolerance: spec.tolerance, ..Default::default() }
+}
+
+/// The TOV solution of `kind = "xcts"` with a star.
+fn xcts_star_tov(spec: &crate::runfile::XctsSpec) -> crate::fluid3d::Tov {
+    let st = spec.star.as_ref().expect("a star");
+    crate::fluid3d::Tov::solve(st.k, st.gamma, st.rho_c)
+}
+
+/// The XCTS solve for a star (its TOV profile as the matter source) on one grid with far-field boundary values.
+fn solve_xcts_star(spec: &crate::runfile::XctsSpec, tov: &crate::fluid3d::Tov, n: usize, h: f64) -> Result<crate::xcts::XctsSolution, String> {
+    let matter = crate::xcts::TovMatter(tov);
+    let problem = crate::xcts::XctsProblem { matter: Some(&matter), omega: spec.omega, ..Default::default() };
+    crate::xcts::solve(&problem, &crate::xcts::XctsGrid::new(n, h, [0.0; 3]), &xcts_options(spec))
+}
+
+/// XCTS black holes, level by level: the coarsest box with far-field boundary values, every finer box with
+/// the regular parts on its boundary layers (and as its first guess) interpolated from its parent's solution,
+/// as the Bowen–York solve does.
+fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::runfile::XctsSpec, lapse: InitialLapse) -> Result<(), String> {
+    use crate::xcts::{solve, XctsGrid, XctsProblem, XctsSolution};
+    let problem = XctsProblem {
+        black_holes: spec.black_holes.iter().map(|p| BowenYork { mass: p.mass, position: p.position, momentum: p.momentum, spin: p.spin }).collect(),
+        lapse_at_puncture: spec.lapse_at_puncture,
+        omega: spec.omega,
+        ..Default::default()
+    };
+    let opts = xcts_options(spec);
+    let mut parents: Vec<XctsSolution> = Vec::new();
+    for l in 0..r.levels.len() {
+        let mut this_level = Vec::new();
+        for node in r.levels[l].iter_mut() {
+            let (n, h, o) = (node.grid.n(), node.grid.h(), node.origin);
+            let sol = if l == 0 {
+                solve(&problem, &XctsGrid::new(n, h, o), &opts)?
+            } else {
+                let parent = &parents[node.parent];
+                let from_parent = |x: [f64; 3]| parent.regular_at(x);
+                let grid = XctsGrid { n, h, origin: o, boundary: Some(&from_parent), fixed: None, initial: Some(&from_parent) };
+                solve(&problem, &grid, &opts).map_err(|e| format!("level {}: {e}", l + 1))?
+            };
+            node.grid.fill_from_adm(sol.adm(xcts_gauge(spec, lapse)));
+            this_level.push(sol);
+        }
+        parents = this_level;
+    }
+    Ok(())
+}
+
 /// Checks that need the levels' geometry: every horizon search must start inside its level, with
 /// the four cells of margin the finder's stencils need (the start is 1.3 × r0 about its centre).
 pub fn validate(rf: &RunFile) -> Result<(), String> {
     let g = &rf.grid;
-    let punctures: Vec<[f64; 3]> = match &rf.initial_data {
-        InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
-        _ => Vec::new(),
-    };
+    let punctures = rf.initial_data.puncture_positions();
     // extraction spheres must lie inside the coarsest level with the interpolation's margin
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
     for (i, o) in rf.observe.iter().enumerate() {
@@ -225,7 +290,7 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
             }
         }
     }
-    let star = matches!(rf.initial_data, InitialDataSpec::Tov { .. });
+    let star = rf.initial_data.is_star();
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind == "fields" {
             crate::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
@@ -269,10 +334,7 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
 /// What `nr-run check` reports: levels, points, memory, observers.
 pub fn describe(rf: &RunFile) -> String {
     let g = &rf.grid;
-    let n_punct = match &rf.initial_data {
-        InitialDataSpec::Punctures(p, _) => p.len(),
-        _ => 0,
-    };
+    let n_punct = rf.initial_data.puncture_positions().len();
     let pts = match g.chains_from {
         Some(c) => g.points.pow(3) * c + g.chain_points.pow(3) * n_punct * (g.levels - c),
         None => g.points.pow(3) * g.levels,
@@ -312,7 +374,7 @@ pub fn describe(rf: &RunFile) -> String {
             _ => vec![(l, g.points)],
         })
         .collect();
-    let star = matches!(rf.initial_data, InitialDataSpec::Tov { .. });
+    let star = rf.initial_data.is_star();
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind != "fields" {
             continue;
@@ -326,6 +388,23 @@ pub fn describe(rf: &RunFile) -> String {
                 bytes * n as f64 / 1e9
             );
         }
+    }
+    if let InitialDataSpec::Xcts(x) = &rf.initial_data {
+        let objects = match &x.star {
+            Some(st) => format!("a TOV star (K = {}, Gamma = {}, rho_c = {}) as the matter source", st.k, st.gamma, st.rho_c),
+            None => format!(
+                "{} black hole(s) as punctures with Bowen–York momenta and spins, lapse {} at the punctures",
+                x.black_holes.len(),
+                x.lapse_at_puncture
+            ),
+        };
+        s += &format!(
+            "; initial data: extended conformal thin sandwich (flat conformal metric, K = 0, maximal slicing), {objects}, Ω = {:?}; Newton–Krylov (BiCGSTAB + multigrid) to {:e}{}; initial lapse and shift {}",
+            x.omega,
+            x.tolerance,
+            if x.star.is_none() && g.levels > 1 { ", level by level with boundary values from the parent" } else { "" },
+            if x.solved_gauge { "from the solve" } else { "standard ([gauge] initial_lapse, zero shift)" }
+        );
     }
     s
 }
@@ -703,7 +782,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 /// Run `rf`, writing `out_dir/<name>.h5`; resumes from `out_dir/checkpoints/<name>.ckpt` if a
 /// checkpoint of the same run file exists, and removes it when the run is complete.
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
-    if let InitialDataSpec::Tov { .. } = rf.initial_data {
+    if rf.initial_data.is_star() {
         return run_fluid(rf, name, out_dir, attrs, opts, log);
     }
     validate(rf)?;
@@ -715,15 +794,9 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     let identity = format!("{rf:?}");
     let tagger: Option<&dyn RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
     let mut r = build_with(rf, tagger)?;
-    let punctures: Vec<[f64; 3]> = match &rf.initial_data {
-        InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
-        _ => Vec::new(),
-    };
+    let punctures = rf.initial_data.puncture_positions();
     let mut tracked = punctures.clone();
-    let total_mass: f64 = match &rf.initial_data {
-        InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.mass).sum(),
-        _ => 0.0,
-    };
+    let total_mass = rf.initial_data.puncture_mass();
     let mut out = RunOutput::new();
     for (k, v) in attrs {
         out.set_attr(k, v);
@@ -1590,6 +1663,83 @@ radius = 3.5
             assert!(d > 0.0 && d < 5e-3, "level {l}: {d:e}");
         }
     }
+
+    /// `kind = "xcts"` with black holes on refined levels: with K = 0 and no matter the conformal factor is
+    /// the Bowen–York puncture solution, so χ and the extrinsic curvature on every level equal those of
+    /// `kind = "punctures"` up to the far-field boundary sums of the coarsest level (the XCTS solve sums the
+    /// sources' moments over the unknowns only); the lapse is the XCTS one (positive, below one), the shift
+    /// Ω × r; with `initial_gauge = "standard"` the gauge is the usual one. `nr-run check` describes the data.
+    #[test]
+    fn xcts_black_holes_on_every_level() {
+        use crate::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI};
+        let body = "[[initial_data.black_hole]]\nmass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.black_hole]]\nmass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[evolution]\nt_end = 1.0\n";
+        let text = |kind: &str, extra: &str| format!("format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"{kind}\"\n{extra}\n{}", body.replace("black_hole", if kind == "xcts" { "black_hole" } else { "puncture" }));
+        let rf = crate::runfile::parse(&text("xcts", "omega = [0.0, 0.0, 0.02]")).unwrap();
+        assert!(describe(&rf).contains("extended conformal thin sandwich") && describe(&rf).contains("2 black hole(s)"), "{}", describe(&rf));
+        assert_eq!(rf.initial_data.puncture_positions().len(), 2);
+        let xc = build(&rf).unwrap();
+        let by = build(&crate::runfile::parse(&text("punctures", "")).unwrap()).unwrap();
+        let st = xc.levels[0][0].grid.raw().len() / 25usize.pow(3);
+        for (l, (a, b)) in xc.levels.iter().zip(&by.levels).enumerate() {
+            let (ra, rb) = (a[0].grid.raw(), b[0].grid.raw());
+            assert!(ra.iter().all(|v| v.is_finite()));
+            let dchi = ra.chunks(st).zip(rb.chunks(st)).map(|(x, y)| (x[Z_CHI] - y[Z_CHI]).abs()).fold(0.0, f64::max);
+            let dat = ra.chunks(st).zip(rb.chunks(st)).map(|(x, y)| (0..6).map(|c| (x[Z_AT + c] - y[Z_AT + c]).abs()).fold(0.0, f64::max)).fold(0.0, f64::max);
+            let (amin, amax) = ra.chunks(st).fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x[Z_ALPHA]), hi.max(x[Z_ALPHA])));
+            let n = a[0].grid.n();
+            let dshift = ra
+                .chunks(st)
+                .enumerate()
+                .map(|(p, x)| {
+                    let h = a[0].grid.h();
+                    let (gx, gy) = (a[0].origin[0] + crate::boundary::coord(p / (n * n), n, h), a[0].origin[1] + crate::boundary::coord((p / n) % n, n, h));
+                    (x[Z_BETA] + 0.02 * gy).abs().max((x[Z_BETA + 1] - 0.02 * gx).abs()).max(x[Z_BETA + 2].abs())
+                })
+                .fold(0.0, f64::max);
+            println!("XCTS level {l}: |χ − χ_BY| {dchi:.1e}, |Ã − Ã_BY| {dat:.1e}, α in [{amin:.3}, {amax:.3}], |β − Ω×r| {dshift:.1e}");
+            assert!(dchi < 2e-4 && dat < 1e-4, "level {l}: {dchi:e} {dat:e}");
+            assert!(amin > 0.0 && amax < 1.0 && dshift < 1e-12, "level {l}: α {amin} … {amax}, shift {dshift:e}");
+        }
+        // the standard gauge: pre-collapsed lapse, zero shift
+        let std = build(&crate::runfile::parse(&text("xcts", "initial_gauge = \"standard\"").replace("[evolution]", "[gauge]\ninitial_lapse = \"pre-collapsed\"\n[evolution]")).unwrap()).unwrap();
+        let r = std.levels[1][0].grid.raw();
+        assert!(r.chunks(st).all(|x| (x[Z_ALPHA] - x[Z_CHI].sqrt()).abs() < 1e-14 && x[Z_BETA..Z_BETA + 3].iter().all(|b| *b == 0.0)));
+        // errors
+        let bad = |from: &str, to: &str| crate::runfile::parse(&text("xcts", "").replacen(from, to, 1)).unwrap_err();
+        assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\nlapse_at_puncture = 2.0").contains("lapse_at_puncture"));
+        assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\ninitial_gauge = \"zero\"").contains("initial_gauge"));
+        assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\n[initial_data.star]\nrho_c = 1e-3").contains("together"));
+        assert!(bad("mass = 0.5", "mass = 0.0").contains("[initial_data.black_hole 1] mass"));
+        assert!(crate::runfile::parse(&text("xcts", "").replace("[[initial_data.black_hole]]", "[[initial_data.hole]]")).unwrap_err().contains("unknown key 'hole'"));
+    }
+
+    /// `kind = "xcts"` with a star: the spacetime solved with the TOV star as matter equals the TOV solution
+    /// to truncation error, and the star evolves like the `tov` one.
+    #[test]
+    fn a_star_from_xcts() {
+        let xcts = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"xcts\"\n[initial_data.star]\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\nr_out = 6.0\n";
+        let tov = xcts.replace("kind = \"xcts\"\n[initial_data.star]", "kind = \"tov\"");
+        let (rx, rt) = (crate::runfile::parse(xcts).unwrap(), crate::runfile::parse(&tov).unwrap());
+        assert!(rx.initial_data.is_star() && describe(&rx).contains("TOV star"));
+        let (bx, bt) = (build(&rx).unwrap(), build(&rt).unwrap());
+        let st = bx.levels[0][0].grid.raw().len() / 41usize.pow(3);
+        let (ax, at) = (bx.levels[0][0].grid.raw(), bt.levels[0][0].grid.raw());
+        let d = |f: usize| ax.chunks(st).zip(at.chunks(st)).map(|(x, y)| (x[f] - y[f]).abs()).fold(0.0, f64::max);
+        let (dchi, dalpha) = (d(crate::z4c::Z_CHI), d(crate::z4c::Z_ALPHA));
+        println!("XCTS star against TOV (h = 0.5): |χ| {dchi:.1e}, |α| {dalpha:.1e}");
+        assert!(dchi < 1e-4 && dalpha < 1e-4, "{dchi:e} {dalpha:e}");
+        let base = std::env::temp_dir().join(format!("nr_xcts_star_{}", std::process::id()));
+        run(&rx, "star", &base, &[], |_| {}).unwrap();
+        let o = RunOutput::read(&base.join("star.h5")).unwrap();
+        let f = o.series("fluid").unwrap();
+        let (rho0, rho1) = (f.rows[0][1], f.rows.last().unwrap()[1]);
+        assert!((rho1 / rho0 - 1.0).abs() < 0.01, "central density {rho0} -> {rho1}");
+        assert!(o.attr("star").unwrap().contains("XCTS"));
+        std::fs::remove_dir_all(&base).ok();
+        // cowling is allowed with a star, refinement is not
+        assert!(crate::runfile::parse(&xcts.replace("t_end = 1.0", "t_end = 1.0\ncowling = true")).is_ok());
+        assert!(crate::runfile::parse(&xcts.replace("points = 41", "points = 41\nlevels = 2")).unwrap_err().contains("one level"));
+    }
 }
 
 const CK_FLUID_MAGIC: &[u8; 8] = b"NRCKFL01";
@@ -1602,7 +1752,14 @@ const CK_FLUID_MAGIC: &[u8; 8] = b"NRCKFL01";
 fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     use crate::fluid::GammaLaw;
     use crate::fluid3d::{Fluid3d, FluidZ4c, Tov};
-    let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } = rf.initial_data else { unreachable!() };
+    let (k, gamma, rho_c, rho_atm, pressure_factor, velocity, xcts) = match &rf.initial_data {
+        InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } => (*k, *gamma, *rho_c, *rho_atm, *pressure_factor, *velocity, None),
+        InitialDataSpec::Xcts(x) => {
+            let st = x.star.as_ref().expect("a star");
+            (st.k, st.gamma, st.rho_c, st.rho_atm, 1.0, 0.0, Some(x))
+        }
+        _ => unreachable!(),
+    };
     for o in &rf.observe {
         if !["constraints", "adm", "fluid", "horizon", "fields"].contains(&o.kind.as_str()) {
             return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields)", o.kind));
@@ -1623,7 +1780,14 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     let identity = format!("{rf:?}");
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::z4c_grid::Z4cBoundary::Sommerfeld);
     grid.set_radpower(Some(1.0));
-    grid.fill_from_adm(|x| tov.at(x).0);
+    match xcts {
+        None => grid.fill_from_adm(|x| tov.at(x).0),
+        Some(spec) => {
+            let sol = solve_xcts_star(spec, &tov, g.points, g.spacing)?;
+            let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
+            grid.fill_from_adm(sol.adm(xcts_gauge(spec, lapse)));
+        }
+    }
     // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
     // leaves the data untouched
     let fluid = Fluid3d::new(GammaLaw { gamma }, &grid, rho_atm, |x| {
@@ -1652,7 +1816,16 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
-    out.set_attr("star", &format!("TOV K = {k}, Gamma = {gamma}, rho_c = {rho_c}: M = {:.6}, R = {:.4} (areal), {}", tov.mass, tov.radius, if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }));
+    out.set_attr(
+        "star",
+        &format!(
+            "TOV K = {k}, Gamma = {gamma}, rho_c = {rho_c}: M = {:.6}, R = {:.4} (areal), {}{}",
+            tov.mass,
+            tov.radius,
+            if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" },
+            if xcts.is_some() { ", spacetime from an XCTS solve" } else { "" }
+        ),
+    );
     let names: Vec<String> = rf
         .observe
         .iter()

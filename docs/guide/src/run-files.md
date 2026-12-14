@@ -123,7 +123,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures" or "tov" (a neutron star, below)
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star) or "xcts" (thin-sandwich data), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -196,6 +196,33 @@ bit for bit as before. The log says when it first acts ("fluid held at the atmos
 apparent horizon (r < …; …), from t = …"), and the output keeps that line as the attribute `fluid_excision`. Without
 a `horizon` observer it never acts. [Neutron stars](fluids.md) explains the choice.
 
+**Extended conformal thin-sandwich data** (`kind = "xcts"`, since release 0.8): the constraints together with
+the lapse and shift of a quasi-equilibrium slice (maximal slicing), for black holes as punctures with Bowen–York
+momenta and spins, or for a star as the matter source. See [Initial data](initial-data.md).
+
+```toml
+[initial_data]
+kind = "xcts"
+omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r far away (corotation)
+lapse_at_puncture = 0.0  # α at the punctures, 0 to 1 (0: α vanishes there)
+tolerance = 1e-10        # Newton: largest update
+initial_gauge = "xcts"   # lapse and shift from the solve; "standard": [gauge] initial_lapse and zero shift
+[[initial_data.black_hole]]          # as [[initial_data.puncture]]; works with follow and chains_from
+mass = 0.5
+position = [3.0, 0.03, 0.03]
+momentum = [0.0, 0.1, 0.0]
+spin = [0.0, 0.0, 0.0]
+# or, instead of black holes, a TOV star at the centre (one level; evolved as with kind = "tov"):
+# [initial_data.star]
+# k = 100.0
+# gamma = 2.0
+# rho_c = 1.28e-3
+# rho_atm = 1e-10
+```
+
+With refinement, every level is solved in turn, with boundary values from its parent. `nr-run check` describes
+the data and solves them.
+
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"` or
 `"z4cc"`, as in the [benchmarks](benchmarks.md).
 
@@ -238,7 +265,7 @@ moved); without it, a binary gets boxes around both black holes from the χ crit
 On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
 when the boxes changed); stepping stays on the GPU and the results equal the processor's bit for bit.
 
-**GPU.** `device = "gpu"` runs flat, puncture and TOV runs (refined or not) on the graphics card, CUDA or HIP.
+**GPU.** `device = "gpu"` runs flat, puncture, TOV and XCTS runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
 on the processor.
 
