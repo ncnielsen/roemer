@@ -682,6 +682,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 03:55: RunPod community RTX 4090: six attempts on at least three distinct hosts (drivers 580.173/580.196) all fail cuInit with error 999 (CUDA_ERROR_UNKNOWN), also with NVIDIA's own CUDA 12.8 image and PyTorch, so a host problem, not ours; retries stopped. 2g-b's wide-box run waits for iconia's 4090 after production.
 - 14 Dec 2026, 03:05: 3d + 7f (adaptive refinement, user and matter tags) done on branch feat/adaptive-3d; GPU suite 24/24 on the RTX 4090 (GR7: 16 regrids, 0 values differ; GR8 run file bit for bit); kept on the branch for 0.8. Wide-box R1 run (2g-b): three community RTX 4090 hosts broken (two CUDA_ERROR_UNKNOWN at start, one never started), $0.27 in all; waiting for a community host or iconia's 4090.
 - 14 Dec 2026, 02:45: 3v-d merged: GPU suite 23/23 on the RTX 4090, fused = unfused = processor bit for bit; RK4 step 195 → 185 ms at n = 149 (1.05×, the 4090 is FP64-bound; bandwidth-bound cards should gain more).
 - 14 Dec 2026, 00:55: 7c out of 0.7 (user): the constraint-preserving boundary on the cube is worse than NewRad so far; branch exp/cpbc-7c, retry with SBP-SAT (with 7b, 1.0).
