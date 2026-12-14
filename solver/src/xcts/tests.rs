@@ -14,7 +14,7 @@ fn errors(sol: &XctsSolution, unknown: impl Fn([f64; 3]) -> bool, exact: impl Fn
         let (ix, iy, iz) = split(n, p);
         let r = DIRICHLET..n - DIRICHLET;
         let xg = [coord(ix, n, sol.h), coord(iy, n, sol.h), coord(iz, n, sol.h)];
-        if !(r.contains(&ix) && r.contains(&iy) && r.contains(&iz)) || !unknown(xg) {
+        if !(r.contains(&ix) && r.contains(&iy) && r.contains(&iz) && unknown(xg)) {
             continue;
         }
         let pt = sol.at_index(p);

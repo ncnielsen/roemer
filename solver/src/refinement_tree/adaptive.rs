@@ -35,10 +35,15 @@
 //! A box that is unchanged keeps its fields and time history; a box whose parent changed starts again with
 //! linear time interpolation (as after a merge). A level whose criterion and taggers tag nothing keeps its boxes
 //! (each level always holds at least one box). A regrid that changes nothing leaves the tree untouched.
+#![allow(clippy::needless_range_loop)] // index loops over axes and levels read as the formulas do
 
 use super::{Node, RefinedTree};
 use crate::z4c::{Z_ALPHA, Z_CHI};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+
+/// What [`RefinedTree::plan_regrid`] returns: per level from `from` on, the cubes in the parent's lattice with
+/// their parent's index; and how many boxes were clipped.
+pub type RegridPlan = (Vec<Vec<(Cube, usize)>>, usize);
 
 /// The error indicator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,7 +189,7 @@ fn split(tags: Vec<[i64; 3]>, eff: f64, minw: i64, maxw: i64, out: &mut Vec<Rect
         return;
     }
     // a cut after position `c` (relative) of axis `a` is allowed when both sides keep min_width points
-    let allowed = |a: usize, c: i64| c + 1 >= minw && size[a] - c - 1 >= minw;
+    let allowed = |a: usize, c: i64| c + 1 >= minw && size[a] - c > minw;
     let sig: Vec<Vec<i64>> = (0..3)
         .map(|a| {
             let mut s = vec![0i64; size[a] as usize];
@@ -391,19 +396,19 @@ impl RefinedTree {
                         for k in 0..n {
                             let gi = [ci[0] + i as i64 - half, ci[1] + j as i64 - half, ci[2] + k as i64 - half];
                             let mut tag = false;
-                            if let Some((f, second)) = field {
-                                if (1..n - 1).contains(&i) && (1..n - 1).contains(&j) && (1..n - 1).contains(&k) {
-                                    let u = at(i, j, k, f);
-                                    let d = |p: f64, m: f64| if second { (p - 2.0 * u + m).abs() } else { 0.5 * (p - m).abs() };
-                                    let e = d(at(i + 1, j, k, f), at(i - 1, j, k, f)).max(d(at(i, j + 1, k, f), at(i, j - 1, k, f))).max(d(at(i, j, k + 1, f), at(i, j, k - 1, f)));
-                                    tag = e > s.threshold;
-                                }
+                            if let Some((f, second)) = field
+                                && (1..n - 1).contains(&i)
+                                && (1..n - 1).contains(&j)
+                                && (1..n - 1).contains(&k)
+                            {
+                                let u = at(i, j, k, f);
+                                let d = |p: f64, m: f64| if second { (p - 2.0 * u + m).abs() } else { 0.5 * (p - m).abs() };
+                                let e = d(at(i + 1, j, k, f), at(i - 1, j, k, f)).max(d(at(i, j + 1, k, f), at(i, j - 1, k, f))).max(d(at(i, j, k + 1, f), at(i, j, k - 1, f)));
+                                tag = e > s.threshold;
                             }
-                            if !tag {
-                                if let Some(t) = tagger {
-                                    let x = [c0[0] + gi[0] as f64 * h, c0[1] + gi[1] as f64 * h, c0[2] + gi[2] as f64 * h];
-                                    tag = t.tag(l - 1, x, h);
-                                }
+                            if !tag && let Some(t) = tagger {
+                                let x = [c0[0] + gi[0] as f64 * h, c0[1] + gi[1] as f64 * h, c0[2] + gi[2] as f64 * h];
+                                tag = t.tag(l - 1, x, h);
                             }
                             if tag {
                                 v.push(gi);
@@ -420,7 +425,7 @@ impl RefinedTree {
 
     /// The boxes [`RefinedTree::regrid`] would make (per level from `s.from` on: cube in the parent's lattice and
     /// the parent's index), and how many were clipped. Reads the fields (for the indicator) but changes nothing.
-    pub fn plan_regrid(&self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<(Vec<Vec<(Cube, usize)>>, usize), String> {
+    pub fn plan_regrid(&self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridPlan, String> {
         let n_levels = self.levels.len();
         if s.from < 1 || s.from >= n_levels {
             return Err(format!("regrid: from = {} needs 1 ≤ from < levels ({n_levels})", s.from));

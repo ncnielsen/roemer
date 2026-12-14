@@ -1142,22 +1142,23 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             times.add("tracking and moving boxes", t0);
             // adaptive refinement: every regrid_every coarse steps the finer boxes are rebuilt from the
             // criterion and the tags (on the GPU through the processor: download, regrid, upload if changed)
-            if let Some(a) = &rf.grid.adaptive {
-                if (s + 1) % a.regrid_every == 0 {
-                    let t0 = std::time::Instant::now();
-                    let before: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
-                    let mut regrid = |r: &mut RefinedTree| regrid_run(a, r, &tracked, tagger);
-                    let report = match gpu.as_mut() {
-                        Some(g) => g.regrid(&mut r, &mut regrid),
-                        None => regrid(&mut r),
-                    }
-                    .map_err(|e| format!("t = {t_now}: {e}"))?;
-                    if report.changed {
-                        let what = if report.boxes != before { "boxes per level now" } else { "boxes moved or resized," };
-                        log(&format!("{name}: t = {t_now:.3}: regridded, {what} {:?}{}", report.boxes, if report.clipped > 0 { format!(" ({} clipped to fit the fixed levels)", report.clipped) } else { String::new() }));
-                    }
-                    times.add("regridding", t0);
+            if let Some(a) = &rf.grid.adaptive
+                && (s + 1) % a.regrid_every == 0
+            {
+                let t0 = std::time::Instant::now();
+                let before: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
+                let mut regrid = |r: &mut RefinedTree| regrid_run(a, r, &tracked, tagger);
+                let report = match gpu.as_mut() {
+                    Some(g) => g.regrid(&mut r, &mut regrid),
+                    None => regrid(&mut r),
                 }
+                .map_err(|e| format!("t = {t_now}: {e}"))?;
+                if report.changed {
+                    let what = if report.boxes != before { "boxes per level now" } else { "boxes moved or resized," };
+                    log(&format!("{name}: t = {t_now:.3}: regridded, {what} {:?}{}", report.boxes, if report.clipped > 0 { format!(" ({} clipped to fit the fixed levels)", report.clipped) } else { String::new() }));
+                }
+                times.add("regridding", t0);
+                times.add("regridding", t0);
             }
         }
     }
