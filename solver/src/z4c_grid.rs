@@ -8,8 +8,8 @@
 
 use crate::boundary::{coord, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use crate::z4c::{
-    advect_upwind4, from_adm, inverse, sym6, z4c_rhs, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
-    Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
+    advect_upwind4, from_adm, inverse, sym6, z4c_rhs, z4c_rhs_driver_b, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA,
+    Z_AT, Z_BETA, Z_CHI, Z_DRIVER_B, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
 };
 use rayon::prelude::*;
 
@@ -77,12 +77,15 @@ pub struct Z4cGrid {
     /// the fluid module (`fluid3d`). None: no extra source (the code path is the one
     /// without it).
     source: Option<std::sync::Arc<Vec<Z4cMatter>>>,
+    /// The Gamma driver's B^i follows the 22 Z4c fields at every point ([`crate::z4c::Z_DRIVER_B`], 25 fields
+    /// per point), for the B form of the driver ([`Z4cParams::driver_b`]); see [`Self::add_driver_b`].
+    driver_b: bool,
 }
 
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None, driver_b: false }
     }
 
     /// A periodic box of `dims` = (nx, ny, nz) points with spacing `h`, for problems that vary
@@ -92,7 +95,7 @@ impl Z4cGrid {
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
         assert!(dims.iter().all(|&d| d >= 1));
         let npts = dims[0] * dims[1] * dims[2];
-        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None, driver_b: false }
     }
 
     /// Points along x, y and z.
@@ -118,12 +121,35 @@ impl Z4cGrid {
         let nm = matter.field_names().len();
         assert!(nm <= crate::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::matter::MAX_MATTER_FIELDS);
         let stride = F + nm;
-        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
+        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None, driver_b: false }
     }
 
     /// The matter model, if any.
     pub fn matter(&self) -> Option<&dyn crate::matter::Matter> {
         self.matter.as_deref()
+    }
+
+    /// Carry the Gamma driver's B^i (three more fields per point, at [`crate::z4c::Z_DRIVER_B`]), for the B form
+    /// of the driver ([`Z4cParams::driver_b`]); the 22 fields are kept and B^i starts at zero. Nothing changes
+    /// if the grid carries B^i already. Vacuum grids only (with matter, its fields follow the 22).
+    pub fn add_driver_b(&mut self) {
+        if self.driver_b {
+            return;
+        }
+        assert!(self.matter.is_none(), "the Gamma driver in B form is available for vacuum grids (no matter fields)");
+        let npts = self.data.len() / F;
+        let mut data = vec![0.0; npts * (F + 3)];
+        for (new, old) in data.chunks_exact_mut(F + 3).zip(self.data.chunks_exact(F)) {
+            new[..F].copy_from_slice(old);
+        }
+        self.data = data;
+        self.stride = F + 3;
+        self.driver_b = true;
+    }
+
+    /// Whether the grid carries B^i ([`Self::add_driver_b`]).
+    pub fn has_driver_b(&self) -> bool {
+        self.driver_b
     }
 
     /// Use the NewRad-corrected Sommerfeld condition
@@ -670,6 +696,7 @@ impl Z4cGrid {
         let [_, ny, nz] = self.dims;
         let ranges = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
         let st = self.stride;
+        assert_eq!(params.driver_b, self.driver_b, "the Gamma driver in B form needs a grid that carries B^i (Z4cGrid::add_driver_b), and only it");
         let mut rhs = vec![0.0; self.data.len()];
         rhs.par_chunks_mut(ny * nz * st).enumerate().for_each(|(ix, slab)| {
             if !ranges[0].contains(&ix) {
@@ -758,8 +785,22 @@ impl Z4cGrid {
                             matter.s_ij[c] += e.s_ij[c];
                         }
                     }
-                    let r = z4c_rhs(&u, &d, &adv, &matter, params);
-                    row[..F].copy_from_slice(&r);
+                    if self.driver_b {
+                        // B^i and its advection (the same stencil and sum as for the 22 fields)
+                        let bv = [self.data[b + Z_DRIVER_B], self.data[b + Z_DRIVER_B + 1], self.data[b + Z_DRIVER_B + 2]];
+                        let mut adv_b = [0.0; 3];
+                        if beta.iter().any(|v| *v != 0.0) {
+                            for (i, a) in adv_b.iter_mut().enumerate() {
+                                *a = (0..3).map(|k| advect_upwind4(|s| self.at(ix, iy, iz, k, s, Z_DRIVER_B + i), beta[k], self.h)).sum();
+                            }
+                        }
+                        let (r, rb) = z4c_rhs_driver_b(&u, &bv, &d, &adv, &adv_b, &matter, params);
+                        row[..F].copy_from_slice(&r);
+                        row[Z_DRIVER_B..Z_DRIVER_B + 3].copy_from_slice(&rb);
+                    } else {
+                        let r = z4c_rhs(&u, &d, &adv, &matter, params);
+                        row[..F].copy_from_slice(&r);
+                    }
                     if eps_ko != 0.0 {
                         // σ h⁵ (D₊D₋)³ / 64 = σ/(64 h) × stencil sum.
                         let scale = eps_ko / (64.0 * self.h);
@@ -779,6 +820,7 @@ impl Z4cGrid {
             let fields: Vec<RadiativeField> = (0..st)
                 .map(|f| {
                     let (flat, speed) = if f >= F {
+                        // B^i of the B-form driver: like β^i, zero far out at speed 1
                         self.matter.as_ref().map_or((0.0, 1.0), |m| m.radiative(f - F))
                     } else {
                         let flat = if f == Z_CHI || f == Z_ALPHA { 1.0 } else if (Z_GT..Z_GT + 6).contains(&f) && [0, 3, 5].contains(&(f - Z_GT)) { 1.0 } else { 0.0 };
@@ -1255,7 +1297,7 @@ mod tests {
         let h = 1.0 / n as f64;
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
         g.fill_from_adm(gauge_wave(amp, 0.0));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
         let dt = 0.25 * h;
         let steps = (t_end / dt).round() as usize;
         for _ in 0..steps {
@@ -1290,7 +1332,7 @@ mod tests {
     #[test]
     fn channel_box_equals_cube_bit_for_bit() {
         let (n, h) = (12, 1.0 / 12.0);
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
         let mut cube = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
         let mut chan = Z4cGrid::new_box([n, 3, 3], h);
         cube.fill_from_adm(gauge_wave(0.1, 0.0));
@@ -1388,7 +1430,7 @@ mod tests {
             *v += 1e-10 * r;
         }
         let dev = |g: &Z4cGrid| g.raw().iter().zip(&flat_vals).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
-        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
         let dt = 0.25 * h;
         let per = (1.0 / dt).round() as usize;
         let mut d1 = 0.0;
@@ -1423,7 +1465,7 @@ mod tests {
         let h = 1.0 / n as f64;
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
         g.fill_from_adm(linear_wave(amp, 0.0));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
         let dt = 0.25 * h;
         let steps = (1.0 / dt).round() as usize;
         for _ in 0..steps {
@@ -1523,7 +1565,7 @@ mod tests {
             let h = 2.0 * half / (n - 1) as f64;
             let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             z.fill_from_adm(data(0.0));
-            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
             let dt = 0.25 * h;
             let steps = (t_end / dt).round() as usize;
             for _ in 0..steps {
@@ -1934,7 +1976,7 @@ mod tests {
             let h = 2.0 * half / (n - 1) as f64;
             let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             z.fill_from_adm(data(0.0));
-            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
             let dt = 0.25 * h;
             let steps = (t_end / dt).round() as usize;
             for _ in 0..steps {
@@ -1976,7 +2018,7 @@ mod tests {
             let hd = teukolsky_h(amp, 0.0, x, 1);
             ([1.0 + hij[0], hij[1], hij[2], 1.0 + hij[3], hij[4], 1.0 + hij[5]], hd.map(|v| -0.5 * v), 1.0, [0.0; 3])
         });
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
         for _ in 0..steps {
             z.step_rk4(dt, &params, 0.0);
         }
@@ -2028,7 +2070,7 @@ mod tests {
         let mut g = Z4cGrid::new_with_maxwell(9, 0.25, Z4cBoundary::Periodic);
         g.fill_from_adm(flat);
         g.fill_em(|_| (ev, [0.0; 3]));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
         let r = g.rhs(&params, 0.0);
         let p = g.base(4, 4, 4);
         let e2: f64 = ev.iter().map(|v| v * v).sum();
@@ -2057,7 +2099,7 @@ mod tests {
                 let c = (2.0 * PI * x[0]).cos();
                 ([0.0, 0.0, amp * c], [0.0, -amp * c, 0.0])
             });
-            let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+            let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
             let dt = 0.25 * h;
             let steps = (1.0 / dt).round() as usize;
             for _ in 0..steps {
@@ -2146,7 +2188,7 @@ mod tests {
             *v += 1e-10 * r;
         }
         let groups = [("chi", 0, 1), ("gt", 1, 7), ("khat", 7, 8), ("at", 8, 14), ("theta", 14, 15), ("gam", 15, 18), ("alpha", 18, 19)];
-        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, driver_b: false, lapse_full_k: false, scheme: crate::z4c::Scheme::Z4c };
         let dt = 0.25 * h;
         let per = (1.0 / dt).round() as usize;
         for c in 0..=20 {
@@ -2158,5 +2200,88 @@ mod tests {
             println!("{line}");
             for _ in 0..per { g.step_rk4(dt, &params, 0.1); }
         }
+    }
+
+    /// The Gamma driver in B form ("000", Brügmann et al. 2008, Eq. 27) against the integrated driver
+    /// ∂_0 β^i = ¾Γ̃^i − ηβ^i. With Q^i = ¾B^i − ¾Γ̃^i + ηβ^i the B form gives ∂_0 Q^i = 0, and so does the
+    /// discretisation: advection, Kreiss–Oliger, the Sommerfeld/NewRad band and RK4 are all linear in the
+    /// fields and the same for B, Γ̃ and β. So when B starts at Γ̃ − (4/3)ηβ the two drivers are one scheme and
+    /// agree to rounding, which is the case for puncture data (Γ̃ = 0 for a conformally flat metric, β = 0,
+    /// B = 0). With another start (here B = 0 while β ≠ 0) they differ at the level of the shift itself.
+    #[test]
+    fn b_form_driver_equals_the_integrated_driver() {
+        use crate::punctures::{brill_lindquist, InitialLapse, Puncture};
+        let (n, h) = (29, 0.3);
+        let dt = 0.25 * h;
+        let integrated = Z4cParams::default();
+        let bform = Z4cParams { driver_b: true, ..integrated };
+        let eta = integrated.eta;
+        // a puncture (m = 1), and a pulse in γ̃, α and β (Γ̃ ≠ 0, β ≠ 0)
+        let wavy = |x: [f64; 3]| {
+            let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+            let e = 0.05 * (-0.5 * r2).exp();
+            ([1.0 + e, 0.3 * e, 0.0, 1.0 - 0.5 * e, 0.0, 1.0], [0.1 * e, 0.0, 0.05 * e, 0.0, 0.0, -0.1 * e], 1.0 - e, [e * x[1], -0.5 * e, 0.2 * e * x[2]])
+        };
+        for (name, puncture) in [("puncture", true), ("pulse with shift", false)] {
+            let mut a = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            if puncture {
+                a.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: [0.11, 0.07, 0.05] }], InitialLapse::PreCollapsed));
+            } else {
+                a.fill_from_adm(wavy);
+            }
+            a.set_radpower(Some(1.0));
+            // B = Γ̃ − (4/3)ηβ (b), and B = 0 (c)
+            let mut b = a.clone();
+            b.add_driver_b();
+            assert_eq!(b.raw().len(), n * n * n * (F + 3));
+            for p in 0..n * n * n {
+                let q = p * (F + 3);
+                for i in 0..3 {
+                    let v = b.raw()[q + Z_GAM + i] - 4.0 / 3.0 * eta * b.raw()[q + Z_BETA + i];
+                    b.raw_mut()[q + Z_DRIVER_B + i] = v;
+                }
+            }
+            let mut c = a.clone();
+            c.add_driver_b();
+            for _ in 0..40 {
+                a.step_rk4(dt, &integrated, 0.1);
+                b.step_rk4(dt, &bform, 0.1);
+                c.step_rk4(dt, &bform, 0.1);
+            }
+            let diff = |g: &Z4cGrid, f: usize| (0..n * n * n).map(|p| (g.raw()[p * (F + 3) + f] - a.raw()[p * F + f]).abs()).fold(0.0, f64::max);
+            let scale = |f: usize| (0..n * n * n).map(|p| a.raw()[p * F + f].abs()).fold(0.0, f64::max);
+            let rel = |g: &Z4cGrid| (0..F).map(|f| diff(g, f) / scale(f).max(1e-3)).fold(0.0, f64::max);
+            let beta_scale = (0..3).map(|i| scale(Z_BETA + i)).fold(0.0, f64::max);
+            let (db, dc) = (rel(&b), (0..3).map(|i| diff(&c, Z_BETA + i)).fold(0.0, f64::max) / beta_scale);
+            println!("{name}: B form with B(0) = Γ̃ − (4/3)ηβ vs integrated driver, 40 steps: max relative |Δ| = {db:.2e}; with B(0) = 0: |Δβ|/max|β| = {dc:.2e}");
+            assert!(b.raw().iter().all(|v| v.is_finite()));
+            assert!(db < 1e-10, "{name}: the B form left the integrated driver: {db:e}");
+            if puncture {
+                // B(0) = 0 is the consistent start (Γ̃(0) = 0 up to the rounding of χγ_ij = δ_ij): c is b
+                let dcb = (0..n * n * n * (F + 3)).map(|q| (b.raw()[q] - c.raw()[q]).abs()).fold(0.0, f64::max);
+                println!("{name}: B(0) = 0 vs B(0) = Γ̃(0) (rounding level): max |Δ| = {dcb:.2e}");
+                assert!(rel(&c) < 1e-10, "{name}: B(0) = 0: {}", rel(&c));
+            } else {
+                assert!(dc > 1e-3, "{name}: B(0) = 0 should give another shift ({dc:e})");
+            }
+        }
+    }
+
+    /// The grid's B^i: it starts at zero, the 22 fields are kept, and it radiates like β in the band.
+    #[test]
+    fn add_driver_b_keeps_the_fields() {
+        let mut g = Z4cGrid::new(11, 0.3, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(flat);
+        let before = g.raw().to_vec();
+        g.add_driver_b();
+        g.add_driver_b();
+        assert!(g.has_driver_b());
+        for p in 0..11 * 11 * 11 {
+            assert_eq!(&g.raw()[p * (F + 3)..p * (F + 3) + F], &before[p * F..(p + 1) * F]);
+            assert_eq!(&g.raw()[p * (F + 3) + F..(p + 1) * (F + 3)], &[0.0; 3]);
+        }
+        // flat space with B = 0 stays flat
+        let p = Z4cParams { driver_b: true, lapse_full_k: true, ..Z4cParams::default() };
+        assert!(g.rhs(&p, 0.1).iter().all(|v| *v == 0.0));
     }
 }

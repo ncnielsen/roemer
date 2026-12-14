@@ -158,7 +158,11 @@ struct Matter { double rho, s_i[3], s_ij[6], s; };
 // ---- CCZ4 / Z4cc right-hand side (solver::z4c::z4_sc_rhs_with), line by line; Rust `.sum()` starts
 // at -0.0, an explicit `let mut x = 0.0` at +0.0, as in the rest of this file. With matter.
 __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m, double s, double c,
-                          double k1, double k2, double eta, int evolve_lapse, int harmonic, int evolve_shift, double* r) {
+                          double k1, double k2, double eta, int evolve_lapse, int harmonic, int evolve_shift, double* r,
+                          const double* bdrv, const double* adv_b, double* rb) {
+    // harmonic = harmonic slicing + 8 × lapse_full_k (Z4cParams::lapse_full_k)
+    int full_k = harmonic >> 3;
+    harmonic &= 1;
     double chi = fmax(u[CHI], CHI_FLOOR);
     double gt[6], at[6];
     for (int q = 0; q < 6; q++) { gt[q] = u[GT + q]; at[q] = u[AT + q]; }
@@ -334,7 +338,10 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
         v += 2.0 / 3.0 * ghat_c[i] * div_beta;
         r[GAM + i] = v;
     }
-    if (evolve_lapse) r[ALPHA] = harmonic ? -alpha * alpha * khat : -2.0 * alpha * khat;
+    if (evolve_lapse) {
+        double kl = full_k ? khat + 2.0 * theta : khat;
+        r[ALPHA] = harmonic ? -alpha * alpha * kl : -2.0 * alpha * kl;
+    }
     if (evolve_shift == 2) {
         for (int i = 0; i < 3; i++) {
             double ga = 0.0, gc = 0.0;
@@ -343,6 +350,12 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
                 gc += GI(i, j) * dchi[j];
             }
             r[BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * ghat[i] + 0.5 * gc);
+        }
+    } else if (evolve_shift == 4) {
+        // Gamma driver in B form, "000" (Z4cParams::driver_b; solver::z4c::gauge_and_advection)
+        for (int i = 0; i < 3; i++) {
+            r[BETA + i] = 0.75 * bdrv[i];
+            rb[i] = r[GAM + i] - eta * bdrv[i];
         }
     } else if (evolve_shift == 3) {
         for (int i = 0; i < 3; i++) r[BETA + i] = ghat[i] - eta * beta[i];
@@ -353,6 +366,8 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
         bool frozen = (f == ALPHA && !evolve_lapse) || (f >= BETA && !evolve_shift);
         if (!frozen) r[f] += adv[f];
     }
+    if (evolve_shift == 4)
+        for (int i = 0; i < 3; i++) rb[i] += adv_b[i];
 #undef G
 #undef GI
 #undef A
@@ -362,14 +377,17 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
 #undef DDAL
 }
 
+// evolve_shift: 0 frozen, 1 Gamma driver, 2 harmonic shift, 3 Gamma driver with coefficient 1, 4 Gamma driver
+// in B form (then bdrv = B^i, adv_b = β^k∂_kB^i and rb receives ∂_t B^i; otherwise they are not used)
 __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m,
                         double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic,
-                        int evolve_shift, double* r) {
-    // the flag word `harmonic` carries the scheme as harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc)
-    int scheme = harmonic >> 1;
+                        int evolve_shift, double* r, const double* bdrv, const double* adv_b, double* rb) {
+    // the flag word `harmonic` carries harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc) + 8 × lapse_full_k
+    int scheme = (harmonic >> 1) & 3;
+    int full_k = harmonic >> 3;
     harmonic &= 1;
-    if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
-    if (scheme == 2) { z4_sc_rhs(u, d, adv, m, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
+    if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic + 8 * full_k, evolve_shift, r, bdrv, adv_b, rb); return; }
+    if (scheme == 2) { z4_sc_rhs(u, d, adv, m, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic + 8 * full_k, evolve_shift, r, bdrv, adv_b, rb); return; }
     double chi = fmax(u[CHI], CHI_FLOOR);  // = numerical_relativity::z4c::CHI_FLOOR
     double gt[6], at[6];
     for (int c = 0; c < 6; c++) { gt[c] = u[GT + c]; at[c] = u[AT + c]; }
@@ -509,7 +527,11 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
         v -= 2.0 * alpha * kappa1 * (gam[i] - gam_d[i]);
         r[GAM + i] = v;
     }
-    if (evolve_lapse) r[ALPHA] = harmonic ? -alpha * alpha * khat : -2.0 * alpha * khat;
+    if (evolve_lapse) {
+        // the slicing's K: K̂, or K = K̂ + 2Θ with Z4cParams::lapse_full_k
+        double kl = full_k ? khat + 2.0 * theta : khat;
+        r[ALPHA] = harmonic ? -alpha * alpha * kl : -2.0 * alpha * kl;
+    }
     if (evolve_shift == 2) {
         // harmonic shift (numerical_relativity::z4c, Z4cParams::harmonic_shift); same order as Rust
         for (int i = 0; i < 3; i++) {
@@ -519,6 +541,13 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
                 gc += GI(i, j) * d.dchi[j];
             }
             r[BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * gam[i] + 0.5 * gc);
+        }
+    } else if (evolve_shift == 4) {
+        // Gamma driver in B form, "000" (Brügmann et al. 2008, Eq. 27 with ∂_t → ∂_0; Z4cParams::driver_b):
+        // ∂_0 β^i = ¾B^i, ∂_0 B^i = ∂_0 Γ̃^i − ηB^i, ∂_0 Γ̃^i being r[GAM + i] before its advection
+        for (int i = 0; i < 3; i++) {
+            r[BETA + i] = 0.75 * bdrv[i];
+            rb[i] = r[GAM + i] - eta * bdrv[i];
         }
     } else if (evolve_shift == 3) {
         // Gamma driver with the coefficient 1 (Z4cParams::driver_unit)
@@ -530,6 +559,8 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
         bool frozen = (f == ALPHA && !evolve_lapse) || (f >= BETA && !evolve_shift);
         if (!frozen) r[f] += adv[f];
     }
+    if (evolve_shift == 4)
+        for (int i = 0; i < 3; i++) rb[i] += adv_b[i];
 #undef G
 #undef GI
 #undef A
@@ -679,12 +710,24 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
             for (int k = 0; k < 3; k++) s += advect_upwind4(u, Q(f), S[k], beta[k], h);
             adv[f] = s;
         }
+    // the B-form Gamma driver: B^i follows the 22 fields (then there is no matter)
+    int bform = evolve_shift == 4;
+    double bv[3] = {0.0, 0.0, 0.0}, adv_b[3] = {0.0, 0.0, 0.0}, rb[3] = {0.0, 0.0, 0.0};
+    if (bform) {
+        for (int i = 0; i < 3; i++) bv[i] = u[Q(NZ4C + i)];
+        if (beta[0] != 0.0 || beta[1] != 0.0 || beta[2] != 0.0)
+            for (int i = 0; i < 3; i++) {
+                double s = -0.0;
+                for (int k = 0; k < 3; k++) s += advect_upwind4(u, Q(NZ4C + i), S[k], beta[k], h);
+                adv_b[i] = s;
+            }
+    }
     Matter mt;
     mt.rho = 0.0; mt.s = 0.0;
     for (int i = 0; i < 3; i++) mt.s_i[i] = 0.0;
     for (int c = 0; c < 6; c++) mt.s_ij[c] = 0.0;
     double m_out[MATTER_NF_ARR];
-    if (nf > NZ4C) {
+    if (nf > NZ4C && !bform) {
         // physical metric and its derivatives from the conformal variables
         double chi = uu[CHI];
         MatterPoint mp;
@@ -712,10 +755,10 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
         matter_rhs(&mp, &md, m_out);
     }
     double out[NZ4C];
-    z4c_rhs(uu, d, adv, mt, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, out);
+    z4c_rhs(uu, d, adv, mt, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, out, bv, adv_b, rb);
     double scale = eps_ko / (64.0 * h);
     for (int f = 0; f < nf; f++) {
-        double rv = f < NZ4C ? out[f] : m_out[f - NZ4C];
+        double rv = f < NZ4C ? out[f] : (bform ? rb[f - NZ4C] : m_out[f - NZ4C]);
         if (eps_ko != 0.0) {
             double s = 0.0;
             long q = Q(f);
@@ -763,8 +806,10 @@ __device__ double d1_axis(const double* u, long q0, long s, int i, int n, double
 #undef UA
 }
 
-// the radiative data of field f in Z4cGrid::rhs
-__device__ __forceinline__ void radiative(int f, double* asym, double* speed) {
+// the radiative data of field f in Z4cGrid::rhs; has_b: fields NZ4C.. are the B-form driver's B^i
+// (like β^i: zero far out, speed 1), otherwise matter
+__device__ __forceinline__ void radiative(int f, int has_b, double* asym, double* speed) {
+    if (f >= NZ4C && has_b) { *asym = 0.0; *speed = 1.0; return; }
     if (f >= NZ4C) { matter_radiative(f - NZ4C, asym, speed); return; }
     bool flat = f == CHI || f == ALPHA || f == GT + 0 || f == GT + 3 || f == GT + 5;
     *asym = flat ? 1.0 : 0.0;
@@ -790,10 +835,12 @@ __device__ double somm_newrad(const double* u, long fo, int ix, int iy, int iz, 
     return -speed * ((x * g[0] + y * g[1] + z * g[2]) / r + (uv - asym) / r);
 }
 
-// band points; newrad != 0 adds w[p]·(interior rhs − Sommerfeld) from the
-// nearest interior point (needs the interior rhs in r already).
+// band points; newrad & 1 adds w[p]·(interior rhs − Sommerfeld) from the
+// nearest interior point (needs the interior rhs in r already); newrad & 2: the grid carries B^i.
 extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __restrict__ r, const double* __restrict__ w,
                                         int n, int band, int nf, double h, int newrad) {
+    int has_b = newrad >> 1;
+    newrad &= 1;
     long npts = (long)n * n * n;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
@@ -806,7 +853,7 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
         double nx = x / rr, ny = y / rr, nz = z / rr;
         for (int f = 0; f < nf; f++) {
             double asym, speed;
-            radiative(f, &asym, &speed);
+            radiative(f, has_b, &asym, &speed);
             long fo = (long)f * npts;
             double g[3];
             grad_axis(u, fo, ix, iy, iz, n, 0, h, g);
@@ -822,7 +869,7 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
     long pj = ((long)jx * n + jy) * n + jz;
     for (int f = 0; f < nf; f++) {
         double asym, speed;
-        radiative(f, &asym, &speed);
+        radiative(f, has_b, &asym, &speed);
         long fo = (long)f * npts;
         double k = r[fo + pj] - somm_newrad(u, fo, jx, jy, jz, n, 0, h, asym, speed);
         r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, 0, h, asym, speed) + k * w[p];
@@ -1032,6 +1079,9 @@ __device__ __forceinline__ int clamp_band(int i, int n, int band) {
 __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
                                                int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
                                                int newrad, const double* ri, double* rv) {
+    // newrad: bit 0 NewRad, bit 1 the grid carries B^i (as in z4c_rhs_band)
+    int has_b = newrad >> 1;
+    newrad &= 1;
     long npl = (long)nxl * n * n;
     long pl = ((long)(ix - x0) * n + iy) * n + iz;
     if (!newrad) {
@@ -1040,7 +1090,7 @@ __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, int
         double nx = x / rr, ny = y / rr, nz = z / rr;
         for (int f = 0; f < nf; f++) {
             double asym, speed;
-            radiative(f, &asym, &speed);
+            radiative(f, has_b, &asym, &speed);
             long fo = (long)f * npl;
             double g[3];
             grad_axis(u, fo, ix, iy, iz, n, x0, h, g);
@@ -1052,7 +1102,7 @@ __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, int
     int jx = clamp_band(ix, n, band), jy = clamp_band(iy, n, band), jz = clamp_band(iz, n, band);
     for (int f = 0; f < nf; f++) {
         double asym, speed;
-        radiative(f, &asym, &speed);
+        radiative(f, has_b, &asym, &speed);
         long fo = (long)f * npl;
         double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, x0, h, asym, speed);
         rv[f] = somm_newrad(u, fo, ix, iy, iz, n, x0, h, asym, speed) + k * w[gp];
@@ -1073,7 +1123,7 @@ __device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, int
         return;
     }
     double ri[NF_MAX];
-    if (newrad) {
+    if (newrad & 1) {
         int jx = clamp_band(ix, n, band), jy = clamp_band(iy, n, band), jz = clamp_band(iz, n, band);
         z4c_rhs_point(u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
     }
@@ -1177,7 +1227,7 @@ extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const doub
     bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
     if (!edge) return;
     double ri[NF_MAX];
-    if (newrad) {
+    if (newrad & 1) {
         int m = n - 2 * band;
         const int i[3] = {ix, iy, iz};
         const int j[3] = {clamp_band(ix, n, band), clamp_band(iy, n, band), clamp_band(iz, n, band)};

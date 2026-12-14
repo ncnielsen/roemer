@@ -7,6 +7,19 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- The gauge of Brügmann et al. 2008 as an option (roadmap 2g-b): the Gamma driver in B form,
+  ∂₀βⁱ = ¾Bⁱ, ∂₀Bⁱ = ∂₀Γ̃ⁱ − ηBⁱ with ∂₀ = ∂ₜ − βʲ∂ⱼ on every gauge equation (their "000" choice, Eq. 27;
+  Alcubierre et al. 2003), and the 1+log or harmonic slicing with the full trace K = K̂ + 2Θ instead of K̂
+  (BSSN-like, Eq. 25). `Z4cParams::driver_b` and `lapse_full_k`; run files: `shift = "gamma-driver-b"` and
+  `lapse_k = "full"` under `[gauge]`; testbeds: `--gauge puncture-b`. Bⁱ is carried only when the option is
+  on (`Z4cGrid::add_driver_b`, `RefinedTree::add_driver_b`: 25 fields per point, offset `z4c::Z_DRIVER_B`),
+  radiative like β at the boundary, refined, dissipated and checkpointed like the other fields; the pointwise
+  right-hand side is `z4c::z4c_rhs_driver_b`. On the GPU (in-core RK4 and LSRK, out-of-core, refinement trees),
+  checked by GP18 and GR9. Vacuum runs only (refused with fluids and matter). For puncture data the "000" B form
+  equals the integrated driver to rounding (¾Bⁱ − ¾Γ̃ⁱ + ηβⁱ is advected, and starts at zero), which the tests
+  show; the full-K lapse does change the evolution. Run file `benchmarks/runs/black_holes/binary_r1_bform.toml`.
+  Existing runs are unchanged bit for bit, and their checkpoints stay valid (the `Debug` form of `Z4cParams`
+  prints the new fields only when they are on).
 - Spectral-accuracy Bowen–York puncture data (`two_punctures::TwoPunctures`, roadmap 2l): the puncture
   equation for one or two punctures with any momenta and spins, solved once on all of space to round-off by the
   method of Ansorg, Brügmann & Tichy (2004): compactified prolate spheroidal coordinates, Chebyshev × Chebyshev ×

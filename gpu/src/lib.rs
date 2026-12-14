@@ -143,10 +143,33 @@ fn scheme_code(p: &numerical_relativity::z4c::Z4cParams) -> i32 {
     }
 }
 
-/// The gauge flags of the Z4c kernels: (evolve_lapse, harmonic + 2 × scheme, shift mode).
+/// The gauge flags of the Z4c kernels: (evolve_lapse, harmonic + 2 × scheme + 8 × lapse_full_k, shift mode:
+/// 0 frozen, 1 Gamma driver, 2 harmonic, 3 driver with coefficient 1, 4 driver in B form). The order of the
+/// shift choices is that of `numerical_relativity::z4c` (harmonic, then B form, then coefficient 1).
 fn gauge_flags(p: &numerical_relativity::z4c::Z4cParams) -> [i32; 3] {
-    let shift = p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 };
-    [p.evolve_lapse as i32, p.harmonic as i32 + 2 * scheme_code(p), shift]
+    let shift = p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_b { 4 } else if p.driver_unit { 3 } else { 1 };
+    [p.evolve_lapse as i32, p.harmonic as i32 + 2 * scheme_code(p) + 8 * p.lapse_full_k as i32, shift]
+}
+
+/// The B form of the Gamma driver needs a state that carries B^i (25 fields, vacuum), and such a state needs it
+/// (the kernels read fields 22.. as B^i only with the B form, as matter otherwise).
+fn check_driver_b(has_b: bool, p: &numerical_relativity::z4c::Z4cParams) -> Result<(), String> {
+    if p.driver_b && !p.evolve_shift {
+        return Err("the Gamma driver in B form needs an evolved shift (evolve_shift)".into());
+    }
+    if p.driver_b && p.harmonic_shift {
+        return Err("the Gamma driver in B form and the harmonic shift exclude each other".into());
+    }
+    match (has_b, p.driver_b) {
+        (false, true) => Err("the Gamma driver in B form needs a grid that carries B^i (Z4cGrid::add_driver_b)".into()),
+        (true, false) => Err("this grid carries B^i: evolve it with the Gamma driver in B form (Z4cParams::driver_b)".into()),
+        _ => Ok(()),
+    }
+}
+
+/// The band kernels' word: bit 0 NewRad, bit 1 the state carries B^i.
+fn band_word(newrad: bool, has_b: bool) -> i32 {
+    newrad as i32 | (has_b as i32) << 1
 }
 
 /// One thread per interior point of an n³ grid (the band excluded), 128 per block.
@@ -556,6 +579,8 @@ pub struct GpuZ4c {
     n: usize,
     h: f64,
     nf: usize,
+    /// The state carries the B-form Gamma driver's B^i after the 22 fields (nf = 25, vacuum).
+    has_b: bool,
     band_fn: CudaFunction,
     /// NewRad weights (r_int/r)^power at band points (None: plain Sommerfeld).
     radpower: Option<f64>,
@@ -677,12 +702,15 @@ impl GpuZ4c {
         Self::with_storage(n, h, nf, point_major, Storage::Rk4)
     }
 
-    /// As [`Self::new`], choosing the memory layout (vacuum, nf = 22, or Maxwell, nf = 28).
+    /// As [`Self::new`], choosing the memory layout (vacuum, nf = 22; vacuum with the B-form Gamma driver's
+    /// B^i, nf = 25, `Z4cGrid::add_driver_b`; or Maxwell, nf = 28).
     pub fn with_storage(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
-        if nf != solver_fields::Z4C && nf != solver_fields::Z4C + 6 {
+        if nf != solver_fields::Z4C && nf != solver_fields::Z4C + 3 && nf != solver_fields::Z4C + 6 {
             return Err(format!("{nf} fields per point: use GpuZ4c::with_matter for matter other than Maxwell"));
         }
-        Self::with_source(n, h, nf, point_major, storage, default_z4c_source())
+        let mut z = Self::with_source(n, h, nf, point_major, storage, default_z4c_source())?;
+        z.has_b = nf == solver_fields::Z4C + 3;
+        Ok(z)
     }
 
     /// Z4c coupled to a user matter model: its CUDA functions are compiled into the kernels.
@@ -712,7 +740,9 @@ impl GpuZ4c {
             self.rk4_interior_fn.clone(),
             self.rk4_band_fn.clone(),
         ];
-        Self::build(Gpu { ctx: self.gpu.ctx.clone(), stream: self.gpu.stream.clone() }, f, n, h, self.nf, point_major, storage)
+        let mut z = Self::build(Gpu { ctx: self.gpu.ctx.clone(), stream: self.gpu.stream.clone() }, f, n, h, self.nf, point_major, storage)?;
+        z.has_b = self.has_b;
+        Ok(z)
     }
 
     fn build(gpu: Gpu, f: Vec<CudaFunction>, n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
@@ -735,6 +765,7 @@ impl GpuZ4c {
             n,
             h,
             nf,
+            has_b: false,
             radpower: None,
             w,
             u,
@@ -787,7 +818,7 @@ impl GpuZ4c {
     pub fn rhs(&mut self, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.rhs_interior(p, eps_ko)?;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
-        let newrad = self.radpower.is_some() as i32;
+        let newrad = band_word(self.radpower.is_some(), self.has_b);
         let mut b = self.gpu.stream.launch_builder(&self.band_fn);
         b.arg(&self.u);
         b.arg(&mut self.r);
@@ -798,6 +829,7 @@ impl GpuZ4c {
 
     /// r = rhs(u) at interior points (band points are left as they are).
     pub fn rhs_interior(&mut self, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        check_driver_b(self.has_b, p)?;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = gauge_flags(p);
         let mut b = self.gpu.stream.launch_builder(&self.rhs_fn);
@@ -845,9 +877,10 @@ impl GpuZ4c {
         if !matches!(&self.face, Some(f) if f.len() >= face_len) {
             self.face = Some(self.gpu.stream.alloc_zeros::<f64>(face_len).map_err(e)?);
         }
+        check_driver_b(self.has_b, p)?;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = gauge_flags(p);
-        let (st, kf, newrad) = (stage as i32, keep_faces as i32, self.radpower.is_some() as i32);
+        let (st, kf, newrad) = (stage as i32, keep_faces as i32, band_word(self.radpower.is_some(), self.has_b));
         let y0 = if stage == RkStage::First { &self.u } else { self.y0.as_ref().unwrap() };
         {
             let mut b = self.gpu.stream.launch_builder(&self.rk4_interior_fn);
@@ -985,8 +1018,9 @@ impl GpuZ4c {
         let e = |e: device::DriverError| format!("{e:?}");
         let npts = self.n * self.n * self.n;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32 + 2 * scheme_code(p), p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
-        let newrad = self.radpower.is_some() as i32;
+        check_driver_b(self.has_b, p)?;
+        let flags = gauge_flags(p);
+        let newrad = band_word(self.radpower.is_some(), self.has_b);
         let l = (self.nf * npts) as i64;
         for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
             let du = self.du.as_mut().unwrap();
@@ -1078,6 +1112,8 @@ pub struct OutOfCoreZ4c {
     n: usize,
     h: f64,
     nf: usize,
+    /// The state carries the B-form Gamma driver's B^i (nf = 25 with the built-in kernels).
+    has_b: bool,
     slab: usize,
     stage_fn: CudaFunction,
     update_fn: CudaFunction,
@@ -1180,6 +1216,7 @@ impl OutOfCoreZ4c {
             n,
             h,
             nf,
+            has_b: matter_src.is_none() && nf == solver_fields::Z4C + 3,
             slab,
             radpower: None,
             w,
@@ -1267,8 +1304,9 @@ impl OutOfCoreZ4c {
         let e = |e: device::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, self.nf, self.n * self.n);
         let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32 + 2 * scheme_code(p), p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
-        let newrad = self.radpower.is_some() as i32;
+        check_driver_b(self.has_b, p)?;
+        let flags = gauge_flags(p);
+        let newrad = band_word(self.radpower.is_some(), self.has_b);
         let slabs = self.slabs();
         let (up, down, comp) = (self.up.clone(), self.down.clone(), self.gpu.stream.clone());
         for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
@@ -2476,6 +2514,105 @@ mod z4c_tests {
                 assert!(dc < 1e-12, "{name}: GPU and processor differ by {dc:.2e}");
             }
         }
+    }
+
+    /// `test_grid` carrying the B-form Gamma driver's B^i (25 fields per point), B^i perturbed so that every term
+    /// of its equation contributes.
+    fn b_grid(n: usize, h: f64) -> Z4cGrid {
+        let mut g = test_grid(n, h);
+        g.add_driver_b();
+        let st = Z4C_FIELDS + 3;
+        for p in 0..n * n * n {
+            for i in 0..3 {
+                g.raw_mut()[p * st + numerical_relativity::z4c::Z_DRIVER_B + i] = 0.02 * ((p % 89) as f64 * 0.21 + i as f64).cos();
+            }
+        }
+        g
+    }
+
+    /// GP18 (roadmap 2g-b): the Gamma driver in B form (`Z4cParams::driver_b`, 25 fields per point) and the
+    /// full-K lapse (`lapse_full_k`) on the GPU equal the processor bit for bit: (a) the whole right-hand side,
+    /// interior and band, every value, for Z4c, CCZ4 and Z4cc with the plain Sommerfeld band and NewRad (and the
+    /// full-K lapse on 22 fields); (b) four fused RK4 steps; (c) four LSRK steps in-core and out-of-core, against
+    /// each other and the processor's 2N update; (d) a state and parameters that do not match are refused.
+    #[test]
+    fn gpu_b_form_driver_matches_cpu() {
+        if !gpu_available() {
+            println!("GP18 skipped: no GPU device");
+            return;
+        }
+        use numerical_relativity::z4c::Scheme;
+        let (n, h) = (25, 0.3);
+        let bf = Z4cParams { driver_b: true, ..Z4cParams::default() };
+        let cases: [(&str, bool, Z4cParams, f64, Option<f64>); 6] = [
+            ("B form, Sommerfeld", true, bf, 0.1, None),
+            ("B form, full K, NewRad", true, Z4cParams { lapse_full_k: true, ..bf }, 0.05, Some(1.0)),
+            ("B form, CCZ4, full K, NewRad", true, Z4cParams { scheme: Scheme::Ccz4, kappa1: 0.5, kappa2: 0.2, lapse_full_k: true, ..bf }, 0.1, Some(4.0)),
+            ("B form, Z4cc, η = 1.3", true, Z4cParams { scheme: Scheme::Z4cc, eta: 1.3, ..bf }, 0.1, None),
+            ("22 fields, full K, harmonic, NewRad", false, Z4cParams { lapse_full_k: true, harmonic: true, ..Z4cParams::default() }, 0.1, Some(2.0)),
+            ("22 fields, full K, CCZ4", false, Z4cParams { scheme: Scheme::Ccz4, lapse_full_k: true, ..Z4cParams::default() }, 0.1, None),
+        ];
+        let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+        for (name, with_b, p, eps, rp) in cases {
+            let mut g = if with_b { b_grid(n, h) } else { test_grid(n, h) };
+            g.set_radpower(rp);
+            let nf = g.raw().len() / (n * n * n);
+            // (a) the whole right-hand side
+            let mut gz = GpuZ4c::new(n, h, nf, g.raw()).unwrap();
+            gz.set_radpower(rp).unwrap();
+            gz.rhs(&p, eps).unwrap();
+            let gpu = gz.download_rhs().unwrap();
+            let cpu = g.rhs(&p, eps);
+            let nd = count(&cpu, &gpu);
+            println!("GP18a {name}: right-hand side, {nd} of {} values differ (nf = {nf})", cpu.len());
+            assert_eq!(nd, 0, "{name}: right-hand side");
+            // (b) fused RK4
+            let (dt, steps) = (0.25 * h, 4);
+            let mut c = g.clone();
+            let mut a = vec![0.0; g.raw().len()];
+            for step in 1..=steps {
+                c.step_rk4(dt, &p, eps);
+                gz.step_rk4(dt, &p, eps).unwrap();
+                gz.download_state(&mut a).unwrap();
+                let nd = count(c.raw(), &a);
+                println!("GP18b {name}, RK4 step {step}: {nd} of {} values differ", a.len());
+                assert_eq!(nd, 0, "{name}: RK4 step {step}");
+            }
+            // (c) LSRK in-core, out-of-core and on the processor
+            let mut lz = GpuZ4c::with_storage(n, h, nf, g.raw(), Storage::LowStorage).unwrap();
+            lz.set_radpower(rp).unwrap();
+            let mut oc = OutOfCoreZ4c::new(n, h, nf, g.raw(), 6).unwrap();
+            oc.set_radpower(rp).unwrap();
+            let mut c = g.clone();
+            let mut du = vec![0.0; c.raw().len()];
+            for _ in 0..steps {
+                lz.step_lsrk(dt, &p, eps).unwrap();
+                oc.step_lsrk(dt, &p, eps).unwrap();
+                for (aa, bb) in LSRK_A.iter().zip(LSRK_B.iter()) {
+                    let r = c.rhs(&p, eps);
+                    for (dv, k) in du.iter_mut().zip(&r) {
+                        *dv = if *aa == 0.0 { dt * k } else { aa * *dv + dt * k };
+                    }
+                    for (u, dv) in c.raw_mut().iter_mut().zip(&du) {
+                        *u += bb * dv;
+                    }
+                }
+            }
+            let (mut x, mut y) = (vec![0.0; a.len()], vec![0.0; a.len()]);
+            lz.download_state(&mut x).unwrap();
+            oc.download_state(&mut y).unwrap();
+            let (n_io, n_cpu) = (count(&x, &y), count(&x, c.raw()));
+            println!("GP18c {name}, {steps} LSRK steps: in-core vs out-of-core {n_io}, vs processor {n_cpu} of {} values differ", x.len());
+            assert!(n_io == 0 && n_cpu == 0, "{name}: LSRK");
+        }
+        // (d) a state and parameters that do not match
+        let g = b_grid(n, h);
+        let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS + 3, g.raw()).unwrap();
+        assert!(gz.rhs_interior(&Z4cParams::default(), 0.1).unwrap_err().contains("carries B^i"));
+        let g = test_grid(n, h);
+        let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
+        assert!(gz.step_rk4(0.1, &bf, 0.1).unwrap_err().contains("needs a grid that carries B^i"));
+        assert!(gz.rhs_interior(&Z4cParams { evolve_shift: false, ..bf }, 0.1).unwrap_err().contains("evolved shift"));
     }
 
     /// GP4: speed of the Z4c right-hand side on the fine grid (n = 149), and of a full RK4 step

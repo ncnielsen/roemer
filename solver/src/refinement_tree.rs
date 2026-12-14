@@ -192,6 +192,14 @@ impl RefinedTree {
     }
 
     /// Fill every box from ADM data (global coordinates).
+    /// Carry the Gamma driver's B^i on every box ([`Z4cGrid::add_driver_b`]; boxes created later, when boxes
+    /// move, merge or a checkpoint is restored, carry it too).
+    pub fn add_driver_b(&mut self) {
+        for node in self.levels.iter_mut().flatten() {
+            node.grid.add_driver_b();
+        }
+    }
+
     pub fn fill_from_adm(&mut self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync) {
         for node in self.levels.iter_mut().flatten() {
             let o = node.origin;
@@ -396,6 +404,9 @@ impl RefinedTree {
                     Some(k) => self.levels[l][k].grid.clone(),
                     None => {
                         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+                        if self.levels[0][0].grid.has_driver_b() {
+                            g.add_driver_b();
+                        }
                         g.set_prescribed_boundary(true);
                         g
                     }
@@ -546,6 +557,9 @@ impl RefinedTree {
             return Err(format!("level {l}: merged box (half-width {half}) does not fit its parent: enlarge level {}", l - 1));
         }
         let mut g = Z4cGrid::new(n, hc, Z4cBoundary::Sommerfeld);
+        if na.grid.has_driver_b() {
+            g.add_driver_b();
+        }
         g.set_prescribed_boundary(true);
         let parent = pnode.grid.raw().to_vec();
         let pn = pnode.grid.n();

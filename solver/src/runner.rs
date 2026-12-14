@@ -70,6 +70,10 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
             .collect(),
     };
     let mut r = RefinedTree::new(layout)?;
+    if rf.gauge.params.driver_b {
+        // the Gamma driver in B form: B^i on every box, zero at t = 0
+        r.add_driver_b();
+    }
     if !g.periodic {
         r.levels[0][0].grid.set_radpower(Some(1.0));
     }
@@ -227,8 +231,9 @@ pub fn describe(rf: &RunFile) -> String {
         (g.points - 1) as f64 / 2.0 * g.spacing,
         (g.points - 1) as f64 / 2.0 * g.spacing / (1u64 << (g.levels - 1)) as f64,
         pts as f64 / 1e6,
-        // about nine copies of the 22 fields per point (state, RK4 stages, the parent states for the bands)
-        pts as f64 * 22.0 * 8.0 * 9.0 / 1e9
+        // about nine copies of the 22 fields per point (25 with the B-form driver's B^i: state, RK4 stages,
+        // the parent states for the bands)
+        pts as f64 * if rf.gauge.params.driver_b { 25.0 } else { 22.0 } * 8.0 * 9.0 / 1e9
     );
     if let Some(c) = g.chains_from {
         s += &format!("; levels {}.. one box of {}³ per puncture", c + 1, g.chain_points);
@@ -1361,6 +1366,147 @@ radius = 3.5
             }
         }
         assert!(!b.join("checkpoints/bh.ckpt").exists());
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// The Gamma driver in B form and the full-K lapse from a run file (roadmap 2g-b): every box carries B^i, also
+    /// across a checkpoint (stop and resume equal a straight run bit for bit). For puncture data (Γ̃ = β = B = 0
+    /// at t = 0) the B form ("000") is the integrated driver up to rounding (z4c_grid's
+    /// `b_form_driver_equals_the_integrated_driver`), so the punctures move the same; the full-K lapse moves them
+    /// differently. The keys are checked.
+    #[test]
+    fn b_form_gauge_from_a_run_file() {
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 29
+levels = 3
+chains_from = 2
+chain_points = 17
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-1.95, 0.05, 0.05]
+[[initial_data.puncture]]
+mass = 0.5
+position = [1.95, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+shift = "gamma-driver-b"
+[evolution]
+t_end = 1.6
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.4
+level = 1
+r_out = 6.0
+"#;
+        let rf = crate::runfile::parse(text).unwrap();
+        assert!(rf.gauge.params.driver_b && !rf.gauge.params.lapse_full_k);
+        let t = build(&rf).unwrap();
+        assert!(t.levels.iter().flatten().all(|nd| nd.grid.has_driver_b()));
+        let base = std::env::temp_dir().join(format!("nr_bform_{}", std::process::id()));
+        let read = |dir: &Path| RunOutput::read(&dir.join("bbh.h5")).unwrap();
+        let (a, b) = (base.join("straight"), base.join("resumed"));
+        run(&rf, "bbh", &a, &[], |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+        run(&rf, "bbh", &b, &[], |_| {}).unwrap();
+        let (oa, ob) = (read(&a), read(&b));
+        for name in ["track", "constraints"] {
+            let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
+            assert_eq!(sa.rows.len(), sb.rows.len());
+            for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+                assert!(ra.iter().zip(rb).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: {ra:?} vs {rb:?}");
+            }
+        }
+        // the integrated driver, and the B form with the full-K lapse
+        let track = |o: &RunOutput| o.series("track").unwrap().rows.clone();
+        let max_diff = |x: &[Vec<f64>], y: &[Vec<f64>]| x.iter().zip(y).flat_map(|(p, q)| p.iter().zip(q).map(|(u, v)| (u - v).abs())).fold(0.0, f64::max);
+        let integ = crate::runfile::parse(&text.replace("shift = \"gamma-driver-b\"\n", "")).unwrap();
+        run(&integ, "bbh", &base.join("integrated"), &[], |_| {}).unwrap();
+        let full_k = crate::runfile::parse(&text.replace("shift = \"gamma-driver-b\"", "shift = \"gamma-driver-b\"\nlapse_k = \"full\"")).unwrap();
+        assert!(full_k.gauge.params.lapse_full_k);
+        run(&full_k, "bbh", &base.join("full_k"), &[], |_| {}).unwrap();
+        let (tb, ti, tk) = (track(&oa), track(&read(&base.join("integrated"))), track(&read(&base.join("full_k"))));
+        let (d_int, d_k) = (max_diff(&tb, &ti), max_diff(&tb, &tk));
+        let moved = (tb.last().unwrap()[1] - tb[0][1]).abs();
+        println!("B form vs integrated driver: puncture tracks differ by {d_int:.2e}; with the full-K lapse by {d_k:.2e} (puncture 1 moved {moved:.3e})");
+        assert!(moved > 1e-3 && d_int < 1e-12, "B form vs integrated: {d_int:e}");
+        assert!(d_k > 1e3 * d_int.max(1e-15), "the full-K lapse changes nothing: {d_k:e}");
+        // keys
+        let bad = |from: &str, to: &str| crate::runfile::parse(&text.replace(from, to)).unwrap_err();
+        assert!(bad("shift = \"gamma-driver-b\"", "lapse_k = \"trace\"").contains("[gauge] lapse_k: 'trace'"));
+        assert!(bad("shift = \"gamma-driver-b\"", "lapse_k = \"full\"\nlapse = \"frozen\"").contains("needs an evolved lapse"));
+        assert!(bad("shift = \"gamma-driver-b\"", "shift = \"gamma-driver-c\"").contains("gamma-driver-b"));
+        // the memory estimate counts 25 fields per point
+        let pts = (29usize.pow(3) * 2 + 17usize.pow(3) * 2) as f64;
+        assert!(describe(&rf).contains(&format!("about {:.2} GB", pts * 25.0 * 8.0 * 9.0 / 1e9)));
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// A single black hole (m = 1) in the gauge of Brügmann et al. 2008 (Gamma driver in B form, full-K lapse)
+    /// to t = 60 M on five levels: it settles to the trumpet with M_irr ≈ 1 and the constraints in a shell
+    /// outside the horizon stay bounded, as with the integrated driver (whose numbers are printed beside).
+    #[test]
+    #[ignore = "about 4 minutes with 6 threads; run with --ignored"]
+    fn a_single_puncture_in_the_b_form_gauge() {
+        let text = r#"
+format = 2
+[grid]
+spacing = 1.6
+points = 25
+levels = 5
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.05, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+shift = "gamma-driver-b"
+lapse_k = "full"
+[evolution]
+t_end = 60.0
+[[observe]]
+kind = "constraints"
+every = 5.0
+level = 3
+r_in = 2.0
+r_out = 4.0
+[[observe]]
+kind = "horizon"
+every = 10.0
+puncture = 1
+level = 4
+r0 = 0.9
+"#;
+        let base = std::env::temp_dir().join(format!("nr_bform_bh_{}", std::process::id()));
+        let mut results = Vec::new();
+        for (name, t) in [("B form, full K", text.to_string()), ("integrated, K̂", text.replace("shift = \"gamma-driver-b\"\nlapse_k = \"full\"\n", ""))] {
+            let rf = crate::runfile::parse(&t).unwrap();
+            let dir = base.join(name.replace([' ', ',', '̂'], "_"));
+            run(&rf, "bh", &dir, &[], |_| {}).unwrap();
+            let o = RunOutput::read(&dir.join("bh.h5")).unwrap();
+            let c = o.series("constraints").unwrap().rows.clone();
+            let h = o.series("horizon").unwrap().rows.clone();
+            for r in &h {
+                println!("{name}: t = {:5.1}  M_irr = {:.5}  mean radius {:.4}", r[0], r[1], r[2]);
+            }
+            for r in &c {
+                println!("{name}: t = {:5.1}  H_rms = {:.3e}  M_rms = {:.3e}", r[0], r[1], r[2]);
+            }
+            results.push((c, h));
+        }
+        let (c, h) = &results[0];
+        let m_end = h.last().unwrap()[1];
+        assert!((m_end - 1.0).abs() < 0.02, "M_irr at the end {m_end}");
+        let h_at = |t: f64| c.iter().find(|r| (r[0] - t).abs() < 1e-9).unwrap()[1];
+        assert!(h_at(60.0) < 2.0 * h_at(20.0), "the constraints grow: {} → {}", h_at(20.0), h_at(60.0));
         std::fs::remove_dir_all(&base).ok();
     }
 

@@ -23,7 +23,8 @@ nr-run testbed robust-stability --gauge puncture --ko 0.02 --kappa1 0.02 --out r
 You can vary the setup with these options:
 - `--gauge puncture` replaces the specified gauge with 1+log slicing and the Gamma driver;
   `--gauge puncture-ch` uses the driver coefficient 1, as Cao & Hilditch (Phys. Rev. D 85, 124032,
-  2012) ran Z4c.
+  2012) ran Z4c; `--gauge puncture-b` uses the gauge of Brügmann et al. (2008): the slicing with the full K
+  and the Gamma driver in its B form (see [Black holes](black-holes.md)).
 - `--scheme z4c|ccz4|z4cc` chooses the formulation (default Z4c; see below).
 - `--ko` sets the Kreiss–Oliger dissipation σ, normalised as σ/(64 dx) times the 7-point stencil
   (sixth difference), the normalisation of Daverio et al.; stable for 0 ≤ σ ≤ 2/C with Courant factor C.

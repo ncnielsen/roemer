@@ -96,6 +96,33 @@ moving-puncture gauge:
 The conformal factor χ = ψ⁻⁴ vanishes at a puncture, so the right-hand side uses
 max(χ, `CHI_FLOOR` = 10⁻⁶), which leaves everything above that unchanged.
 
+### The gauge of Brügmann et al. (2008)
+
+Published binaries are often run with a slightly different gauge, and if you want to compare with one of them
+you can run it their way. Brügmann et al. (Phys. Rev. D 77, 024027, 2008, Eqs. 25–27) evolve the shift with the
+Gamma driver in its original *B form* (Alcubierre et al. 2003), with an auxiliary field Bⁱ, and slice with the
+full trace K of BSSN. Two keys in `[gauge]` switch this on:
+
+```toml
+[gauge]
+shift = "gamma-driver-b"   # ∂₀βⁱ = ¾Bⁱ, ∂₀Bⁱ = ∂₀Γ̃ⁱ − ηBⁱ
+lapse_k = "full"           # ∂₀α = −2αK with K = K̂ + 2Θ
+```
+
+Here ∂₀ = ∂ₜ − βʲ∂ⱼ: the advection terms are on α, β and B alike, the paper's "000" choice, and ∂₀Γ̃ⁱ is the
+right-hand side of Γ̃ⁱ without its advection term. Bⁱ starts at zero, radiates out through the boundary like β,
+and is refined, dissipated and checkpointed like every other field; the software then carries 25 fields per point
+instead of 22, about 14% more memory. Both options run on the processor and on the graphics card.
+
+There's one thing worth knowing before you expect a different answer from the B form. With the "000" choice the
+quantity ¾Bⁱ − ¾Γ̃ⁱ + ηβⁱ is simply carried along the shift, so if it starts at zero the B form *is* the usual
+driver ∂₀βⁱ = ¾Γ̃ⁱ − ηβⁱ. Puncture data start with Γ̃ⁱ = 0, βⁱ = 0 and Bⁱ = 0, so for them the two drivers give
+the same evolution, to rounding error (the tests check this). The full-K lapse is a real change: Θ grows from
+zero during the run, and K̂ and K then differ.
+
+The software only accepts `gamma-driver-b` for vacuum runs (`flat` and `punctures`), and `lapse_k = "full"`
+needs an evolved lapse. `benchmarks/runs/black_holes/binary_r1_bform.toml` is the R1 binary in this gauge.
+
 ## Mesh refinement
 
 Nested boxes let the grid be fine near the black holes and coarse far away.
