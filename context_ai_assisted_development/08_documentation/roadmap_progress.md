@@ -452,6 +452,19 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 5e. Equations of state: piecewise polytropes and tabulated nuclear equations of state (temperature, electron
       fraction), with the primitive recovery they need.
 - [ ] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
+      *14 Dec 2026 (branch on the 0.8 integration branch b853985, processor only): the fluid on every box of the
+      refinement tree, coupled to Z4c with Berger–Oliger sub-cycling (TVD RK3 on every box, as the one-level star).
+      Cell-centred fluid on refined grids (GR-Athena++'s split: Z4c on points, hydro on cells; cells nest exactly),
+      ghost cells by linear-in-time + minmod-limited conservative prolongation (Athena++), restriction by averaging,
+      refluxing with RK-weighted flux registers (Berger & Colella 1989; Carpet, Reisswig et al. 2013). Boxes follow
+      stars (centres of rest mass), merge; moved boxes keep cells and prolong new ones. Run files: `tov` with
+      levels > 1, `kind = "stars"` (boosted TOV stars, superposed), `follow`/`chains_from` for stars, `track`.
+      Results: D, S_i, τ conserved to 2e-14 across levels (1.8e-5 without refluxing), 4e-15 through box moves;
+      shock tube into a box closer to the fine 1D solution than one level (0.073 vs 0.111); static TOV on 2/3 levels
+      0.17% to t = 10 (one level at the finest spacing 0.17%), second-order convergence; boosted star followed (0.988
+      vs vt = 1 in frozen gauge); refined stop/resume bit for bit. Single-level stars and vacuum runs unchanged bit
+      for bit (TOV, Cowling, collapse, R1 coarse, head-on). Open: GPU port, adaptive refinement with fluids, XCTS
+      stars on refined levels, proper BNS data (5g).*
 - [ ] 5g. Binary neutron-star initial data: import of standard solver outputs (e.g. FUKA, LORENE).
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
 - [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
@@ -799,6 +812,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 14 Dec 2026, 20:30: 5f on the processor (helper, branch on b853985): fluids on refined grids, cell-centred with refluxing; rest mass, momentum and energy conserved across levels to round-off (2e-14, 1.8e-5 without refluxing); static TOV on refined levels as good as one level at the finest spacing, second-order convergence; boosted star followed by its box; two stars with chains from run files (`kind = "stars"`); existing runs unchanged bit for bit. GPU port, adaptive refinement with fluids and BNS data open.
 - 14 Dec 2026, 16:50: merged into one branch for 0.8 (on top of 0.7.0): 3w-b (CTT solve on the GPU; the fixed-order Poisson dot product changes Bowen–York data, so the release test's R1 case, in the last bits; star and head-on untouched), 3d + 7f (adaptive refinement, tags), 7d (XCTS initial data, `kind = "xcts"`), 3y-5 (nr-farm verification by duplicates). CPU suite 281 passed; the GPU suite and the pump's GPU tests to run again on the RTX 4090 for the merged code.
 - 14 Dec 2026, 17:40: RELEASE 0.7.0 published (approved by the user): six crates on crates.io, tag v0.7.0, guide-release moved to it, website deployed (release notes, news, version plan: 0.8 in progress). Integration test on the RTX 4090 before release: 17/17 within tolerance (log benchmarks/regression/logs/release_0.7.0.log).
 - 14 Dec 2026, 16:10: numericalrelativity.com and numerical-relativity.com (with www) serve the website: Route 53 zones, the user's name servers at namecheap, a new certificate for all eight names on the CloudFront distribution (same content as .com and .dk). All eight addresses answer 200 over HTTPS (.dk checked through public DNS; this laptop's resolver still caches one.com's old address).
