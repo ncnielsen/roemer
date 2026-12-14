@@ -1,6 +1,6 @@
 # Draft: Rust community soft launch (stage 2 of the staged plan, D13)
 
-Status: DRAFT for the user's approval. Nothing is posted until the user approves; the user posts under their
+Status: APPROVED by the user 14 Dec 2026; the user posts it under their own name. Nothing is posted until the user approves; the user posts under their
 own name. Venues: users.rust-lang.org (category "announcements"), r/rust, and a one-line submission to This Week in
 Rust. Written 14 Dec 2026, for the state of release 0.8 (0.8.1 if published by then).
 
