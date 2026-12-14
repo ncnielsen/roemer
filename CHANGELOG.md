@@ -7,6 +7,21 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Adaptive mesh refinement (roadmap 3d) with tags set by users and matter models (7f):
+  `RefinedTree::regrid` (module `refinement_tree::adaptive`) rebuilds the boxes of the finer levels from an error
+  indicator, the undivided centred first or second difference of χ or the lapse (`Criterion`), and from tags of
+  any `RefinementTagger` (a closure `|level, x, h| -> bool`; `PunctureTags` around each puncture,
+  `fluid3d::Tov::surface_tags` around a star's surface). Tags are clustered by Berger–Rigoutsos, grown by a buffer,
+  made into cubes centred on parent points, merged where they overlap, limited in number and size, and nested
+  with the interpolation's margin; new boxes copy the old boxes' values where they overlap and are interpolated
+  from their parents elsewhere. Run files: `[grid] adaptive = true` with `regrid_every`, `criterion`,
+  `threshold`, `regrid_from`, `buffer`, `min_box`, `max_box`, `max_boxes`, `efficiency`, `puncture_points`; it
+  combines with `chains_from` (the chains are the initial layout, the punctures' tags keep their boxes) and
+  excludes `follow`; `RunOptions::tagger` adds a program's tags. Checkpoints store the layout (format 05, as
+  before), so a resumed adaptive run equals a straight one bit for bit. On the GPU the regrid goes through the
+  processor (`RefinedStepper::regrid`: download, regrid, upload when the boxes changed), so results stay equal
+  to the processor's bit for bit; stepping stays on the GPU. `GridSpec`'s `Debug` form (the checkpoint identity)
+  is unchanged for runs without `adaptive`, so existing checkpoints stay valid.
 
 ### Changed
 - Dot products of the Poisson solver are summed in a fixed order (`poisson::dot`: 65 536 partial sums over
@@ -15,6 +30,10 @@ All notable changes are recorded here. The format follows
   threads; results change only in the last bits, within the solver's tolerance. This holds for both methods
   (plain and multigrid-preconditioned CG), so Bowen–York and CTT data change in their last bits: of the release
   integration test's cases, R1 (Bowen–York data) is affected, star (TOV) and head-on (Brill–Lindquist) are not.
+- API: `runfile::GridSpec` gains the field `adaptive` and `runner::RunOptions` the field `tagger` (breaking for
+  code that builds them field by field; `..Default::default()` keeps working for `RunOptions`).
+- `GpuRefinedTree::upload_from` also rebuilds a box whose parent changed size (its time-history buffer is sized
+  as the parent); before, a layout change that resized only a parent could have reused a buffer of the old size.
 
 ## [0.7.0] — 2026-12-14
 

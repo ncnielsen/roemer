@@ -20,7 +20,7 @@
 use crate::horizon::{find_horizon, HorizonSettings};
 use crate::output::RunOutput;
 use crate::punctures::{brill_lindquist, psi, BowenYork, BowenYorkData, InitialLapse, Puncture};
-use crate::refinement_tree::{FollowTarget, RefinedTree};
+use crate::refinement_tree::{FollowTarget, PunctureTags, RefinedTree, RefinementTagger};
 use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
@@ -53,6 +53,56 @@ fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
 /// `chains_from`, single boxes down to that level and one box per puncture below.
 pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
+    build_with(rf, None)
+}
+
+/// [`build`], with the tags of `tagger` (users, matter models: roadmap 7f) for an adaptive run: the boxes are
+/// regridded on the initial data (up to four passes, until the layout settles) and the data are then set up
+/// again on the final boxes.
+pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> Result<RefinedTree, String> {
+    let mut r = layout(rf)?;
+    fill_initial(rf, &mut r)?;
+    if let Some(a) = &rf.grid.adaptive {
+        let mut changed = false;
+        for _ in 0..4 {
+            let report = regrid_run(a, &mut r, &initial_punctures(rf), tagger)?;
+            changed |= report.changed;
+            if !report.changed {
+                break;
+            }
+        }
+        if changed {
+            fill_initial(rf, &mut r)?;
+        }
+    }
+    Ok(r)
+}
+
+/// The punctures' initial positions (none for other data).
+fn initial_punctures(rf: &RunFile) -> Vec<[f64; 3]> {
+    match &rf.initial_data {
+        InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// One regrid of an adaptive run: the criterion, the punctures' tags (`puncture_points`) at `punctures`, and
+/// `tagger`'s.
+fn regrid_run(a: &crate::runfile::AdaptiveSpec, r: &mut RefinedTree, punctures: &[[f64; 3]], tagger: Option<&dyn RefinementTagger>) -> Result<crate::refinement_tree::RegridReport, String> {
+    let pt = PunctureTags { positions: punctures.to_vec(), points: a.puncture_points };
+    let mut all: Vec<&dyn RefinementTagger> = Vec::new();
+    if a.puncture_points > 0 {
+        all.push(&pt);
+    }
+    if let Some(t) = tagger {
+        all.push(t);
+    }
+    let any = crate::refinement_tree::adaptive::AnyTagger(all);
+    r.regrid(&a.settings, (!any.0.is_empty()).then_some(&any as &dyn RefinementTagger))
+}
+
+/// The boxes of `rf` (fields not set).
+fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
     let g = &rf.grid;
     let layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = match g.chains_from {
         Some(c) => {
@@ -73,6 +123,11 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
     if !g.periodic {
         r.levels[0][0].grid.set_radpower(Some(1.0));
     }
+    Ok(r)
+}
+
+/// Set the initial data of `rf` on every box of `r`.
+fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
@@ -145,7 +200,7 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
     }
     let _ = psi;
-    Ok(r)
+    Ok(())
 }
 
 /// Checks that need the levels' geometry: every horizon search must start inside its level, with
@@ -182,6 +237,10 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
         }
         let l = key_usize(o, "level", g.levels).clamp(1, g.levels) - 1;
         let h = g.spacing / (1u64 << l) as f64;
+        // the boxes of adaptive levels are only known at run time (a search that does not fit gives NaN rows)
+        if g.adaptive.as_ref().is_some_and(|a| l >= a.settings.from) {
+            continue;
+        }
         let chain = g.chains_from.is_some_and(|c| l >= c);
         let half = (if chain { g.chain_points } else { g.points } - 1) as f64 / 2.0 * h;
         let centre = match o.keys.get("puncture").and_then(|v| v.as_integer()) {
@@ -233,6 +292,18 @@ pub fn describe(rf: &RunFile) -> String {
     if let Some(c) = g.chains_from {
         s += &format!("; levels {}.. one box of {}³ per puncture", c + 1, g.chain_points);
     }
+    if let Some(a) = &g.adaptive {
+        let st = &a.settings;
+        s += &format!(
+            "; adaptive: levels {}.. rebuilt every {} coarse steps ({:?} > {}, up to {} boxes per level{}), so the points above are those of the initial layout",
+            st.from + 1,
+            a.regrid_every,
+            st.criterion,
+            st.threshold,
+            st.max_boxes,
+            if a.puncture_points > 0 { format!(", {}³ around each puncture", a.puncture_points) } else { String::new() }
+        );
+    }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
     let boxes: Vec<(usize, usize)> = (0..g.levels)
@@ -275,11 +346,24 @@ pub struct RunOptions {
     /// black holes), supplied by a program that links the GPU crate (`nr-run`:
     /// `numerical_relativity_gpu::refined_stepper`).
     pub refined_gpu: Option<RefinedStepperFactory>,
+    /// Tags for adaptive refinement (`[grid] adaptive = true`) set by a study or a matter model (roadmap
+    /// 7f), added to the criterion's and the punctures'.
+    pub tagger: Option<SharedTagger>,
 }
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None }
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, tagger: None }
+    }
+}
+
+/// A [`RefinementTagger`] shared with the runner ([`RunOptions::tagger`]).
+#[derive(Clone)]
+pub struct SharedTagger(pub std::sync::Arc<dyn RefinementTagger>);
+
+impl std::fmt::Debug for SharedTagger {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "SharedTagger")
     }
 }
 
@@ -319,6 +403,18 @@ pub trait RefinedStepper {
         let changed = r.follow_to(from, target)?;
         self.upload_from(r)?;
         Ok(changed)
+    }
+    /// Regrid with `regrid` (an adaptive run: [`RefinedTree::regrid`] with the run's tags) as on the processor:
+    /// download everything, regrid `r`, upload when the layout changed. The default goes through the
+    /// processor, so the result equals the processor's bit for bit; it costs a whole-state download every
+    /// regrid and an upload when the boxes change.
+    fn regrid(&mut self, r: &mut RefinedTree, regrid: &mut dyn FnMut(&mut RefinedTree) -> Result<crate::refinement_tree::RegridReport, String>) -> Result<crate::refinement_tree::RegridReport, String> {
+        self.download_into(r)?;
+        let report = regrid(r)?;
+        if report.changed {
+            self.upload_from(r)?;
+        }
+        Ok(report)
     }
 }
 
@@ -617,7 +713,8 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
     let identity = format!("{rf:?}");
-    let mut r = build(rf)?;
+    let tagger: Option<&dyn RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
+    let mut r = build_with(rf, tagger)?;
     let punctures: Vec<[f64; 3]> = match &rf.initial_data {
         InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
         _ => Vec::new(),
@@ -970,6 +1067,25 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 }
             }
             times.add("tracking and moving boxes", t0);
+            // adaptive refinement: every regrid_every coarse steps the finer boxes are rebuilt from the
+            // criterion and the tags (on the GPU through the processor: download, regrid, upload if changed)
+            if let Some(a) = &rf.grid.adaptive {
+                if (s + 1) % a.regrid_every == 0 {
+                    let t0 = std::time::Instant::now();
+                    let before: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
+                    let mut regrid = |r: &mut RefinedTree| regrid_run(a, r, &tracked, tagger);
+                    let report = match gpu.as_mut() {
+                        Some(g) => g.regrid(&mut r, &mut regrid),
+                        None => regrid(&mut r),
+                    }
+                    .map_err(|e| format!("t = {t_now}: {e}"))?;
+                    if report.changed {
+                        let what = if report.boxes != before { "boxes per level now" } else { "boxes moved or resized," };
+                        log(&format!("{name}: t = {t_now:.3}: regridded, {what} {:?}{}", report.boxes, if report.clipped > 0 { format!(" ({} clipped to fit the fixed levels)", report.clipped) } else { String::new() }));
+                    }
+                    times.add("regridding", t0);
+                }
+            }
         }
     }
     let timing = times.report(start.elapsed().as_secs_f64());
@@ -1127,7 +1243,7 @@ fields = ["rho", "press", "vel", "alpha", "H"]
             let rf = crate::runfile::parse(&t).unwrap();
             let (a, b) = (base.join(format!("straight{cowling}")), base.join(format!("resumed{cowling}")));
             run(&rf, "star", &a, &[], |_| {}).unwrap();
-            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), star_gpu: None, refined_gpu: None }, |_| {}).unwrap();
+            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
             assert!(b.join("checkpoints/star.ckpt").exists());
             run(&rf, "star", &b, &[], |_| {}).unwrap();
             let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
@@ -1310,6 +1426,83 @@ max_separation = 5.0
         assert!(s.due(0.1));
     }
 
+    /// A binary with adaptive refinement (3d): the lapse criterion alone puts one box around each black hole on the
+    /// finest level; the run regrids every two steps, and stopping after a regrid and resuming gives the straight
+    /// run's output bit for bit. With the punctures' tags (7f) and no criterion the boxes of `chains_from` come back.
+    #[test]
+    fn adaptive_binary_from_a_run_file() {
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 29
+levels = 3
+adaptive = true
+regrid_every = 2
+criterion = "lapse_gradient"
+threshold = 0.05
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-2.95, 0.05, 0.05]
+[[initial_data.puncture]]
+mass = 0.5
+position = [2.95, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 1.6
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.4
+level = 1
+r_out = 6.0
+"#;
+        let rf = crate::runfile::parse(text).unwrap();
+        assert!(describe(&rf).contains("adaptive: levels 2.. rebuilt every 2 coarse steps"));
+        let t = build(&rf).unwrap();
+        let fine = t.levels.len() - 1;
+        assert_eq!(t.levels[fine].len(), 2, "{:?}", t.levels.iter().map(|l| l.len()).collect::<Vec<_>>());
+        for p in [[-2.95, 0.05, 0.05], [2.95, 0.05, 0.05]] {
+            assert_eq!(t.levels[fine].iter().filter(|nd| nd.contains(p)).count(), 1);
+        }
+        let base = std::env::temp_dir().join(format!("nr_adaptive_{}", std::process::id()));
+        let (a, b) = (base.join("straight"), base.join("resumed"));
+        let mut regrids = 0;
+        run(&rf, "bbh", &a, &[], |m| regrids += m.contains("regridded") as usize).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
+        run(&rf, "bbh", &b, &[], |_| {}).unwrap();
+        let (oa, ob) = (RunOutput::read(&a.join("bbh.h5")).unwrap(), RunOutput::read(&b.join("bbh.h5")).unwrap());
+        for name in ["track", "constraints"] {
+            let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
+            assert_eq!(sa.rows.len(), sb.rows.len());
+            for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+                assert!(ra.iter().zip(rb).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: {ra:?} vs {rb:?}");
+            }
+        }
+        assert!(oa.series("constraints").unwrap().rows.iter().all(|r| r[1].is_finite()));
+        assert!(regrids >= 2, "{regrids} regrids changed the layout");
+        println!("adaptive binary: {regrids} regrids changed the layout; initial finest half-widths {:?}", t.levels[fine].iter().map(|nd| nd.half_width()).collect::<Vec<_>>());
+        // (stopped after step 5, i.e. after the regrids at steps 2 and 4)
+        // the punctures' tags alone reproduce the chains' boxes (9 points, centred within a parent cell)
+        let chains = crate::runfile::parse(&text.replace("criterion = \"lapse_gradient\"\nthreshold = 0.05", "criterion = \"none\"\nchains_from = 2\nchain_points = 9\nbuffer = 0")).unwrap();
+        let t = build(&chains).unwrap();
+        assert_eq!(t.levels.iter().map(|l| l.len()).collect::<Vec<_>>(), [1, 1, 2]);
+        for (nd, p) in t.levels[2].iter().zip([[-2.95, 0.05, 0.05], [2.95, 0.05, 0.05]]) {
+            assert_eq!(nd.grid.n(), 9);
+            assert!((0..3).all(|k| (nd.origin[k] - p[k]).abs() <= 0.4 + 1e-9), "{:?} vs {p:?}", nd.origin);
+        }
+        // the keys check
+        assert!(crate::runfile::parse(&text.replace("adaptive = true", "adaptive = true\nfollow = 1")).unwrap_err().contains("leave out follow"));
+        assert!(crate::runfile::parse(&text.replace("adaptive = true\n", "")).unwrap_err().contains("applies to adaptive = true only"));
+        assert!(crate::runfile::parse(&text.replace("lapse_gradient", "curl")).unwrap_err().contains("criterion"));
+        std::fs::remove_dir_all(&base).ok();
+    }
+
     /// Stop halfway with a checkpoint, resume: the output equals the straight run's bit for bit,
     /// and the checkpoint is removed at the end. A checkpoint of another run file is refused.
     #[test]
@@ -1346,7 +1539,7 @@ radius = 3.5
         let base = std::env::temp_dir().join(format!("nr_resume_{}", std::process::id()));
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(4), star_gpu: None, refined_gpu: None }, |_| {}).unwrap();
+        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(4), ..Default::default() }, |_| {}).unwrap();
         assert!(b.join("checkpoints/bh.ckpt").exists());
         // another run file must not resume from it
         let other = crate::runfile::parse(&text.replace("t_end = 0.8", "t_end = 1.2")).unwrap();

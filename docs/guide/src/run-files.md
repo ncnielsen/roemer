@@ -88,6 +88,18 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
 # chains_from = 2        # levels from this one on hold one box per puncture, each following it
 # chain_points = 33      # points per side of those boxes (default: points)
+# or adaptive refinement: the boxes of the finer levels rebuilt from an error criterion and tags
+# adaptive = true
+# regrid_every = 4       # coarse steps between regrids
+# criterion = "chi_gradient"   # "chi_gradient", "lapse_gradient", "chi_second", "lapse_second" or "none"
+# threshold = 0.02       # a point whose undivided difference exceeds this needs the next finer level
+# regrid_from = 1        # the coarsest level rebuilt (default: chains_from, else 1)
+# buffer = 2             # parent cells added around every cluster of tagged points
+# min_box = 9            # fewest points per side of a box (≡ 1 mod 4)
+# max_box = 0            # most points per side of a cluster before it is cut (0: no limit)
+# max_boxes = 8          # most boxes per level
+# efficiency = 0.7       # least fraction of tagged points in a box (Berger–Rigoutsos)
+# puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
 kind = "punctures"       # "flat", "punctures" or "tov" (a neutron star, below)
@@ -187,6 +199,23 @@ the coarser levels stay single boxes centred on `centre`. As the black holes app
 that would overlap are merged into one box covering both (the log says when), and their finer boxes merge in
 turn once they meet. A `horizon` observer with `puncture` searches in that puncture's box; without `puncture`,
 the common horizon is searched in a box holding every puncture, i.e. once the boxes have merged.
+
+**Adaptive refinement.** With `adaptive = true`, the boxes of the levels from `regrid_from` on are rebuilt every
+`regrid_every` coarse steps (and on the initial data, which are then set up again on the final boxes). A point of
+level l − 1 is *tagged*, i.e. level l must cover it, when the criterion exceeds `threshold`: the undivided centred
+difference of χ or the lapse, |u(i+1) − u(i−1)|/2 (`*_gradient`) or |u(i+1) − 2u(i) + u(i−1)| (`*_second`), the
+largest over the three axes. Because the differences are undivided they shrink with the spacing, so one threshold
+gives nested regions. Each puncture also tags a cube of `puncture_points` around it, and a program can add its own
+tags (`RunOptions::tagger` in Rust). The tags are clustered into boxes (Berger–Rigoutsos), grown by `buffer` cells,
+made into cubes with their centres on parent points, merged where they overlap and kept within `max_boxes`; every
+box lies inside its parent with the four parent cells the interpolation needs. New boxes take the old boxes'
+values where these cover them and are interpolated from their parent elsewhere; a regrid that changes nothing
+changes nothing. With `chains_from`, the chains are the initial layout and the levels from `chains_from` on are
+rebuilt (`criterion = "none"` with `puncture_points` then gives the chains' boxes again, regridded instead of
+moved); without it, a binary gets boxes around both black holes from the χ criterion alone, merged when they meet.
+`adaptive` excludes `follow`. Checkpoints store the layout, so a resumed run equals a straight one bit for bit.
+On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
+when the boxes changed); stepping stays on the GPU and the results equal the processor's bit for bit.
 
 **GPU.** `device = "gpu"` runs flat, puncture and TOV runs (refined or not) on the graphics card, CUDA or HIP.
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
