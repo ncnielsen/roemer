@@ -71,6 +71,11 @@ def main():
     head = re.sub(r' aria-current="page"', "", head)
     head = head.replace('<a href="docs/index.html">Docs</a>', '<a href="docs/index.html" aria-current="page">Docs</a>')
     head, foot = up_one(head), up_one(foot)
+    # the guide is the software's own pages: its mark as the favicon (the site keeps the publisher's)
+    head = re.sub(r'\s*<link rel="(?:icon|apple-touch-icon)"[^>]*>', "", head)
+    head = head.replace("</title>", '</title>\n\t<link rel="icon" href="../img/nr/nr-mark.ico" sizes="any">'
+                        '\n\t<link rel="icon" type="image/svg+xml" href="../img/nr/nr-mark.svg">'
+                        '\n\t<link rel="apple-touch-icon" href="../img/nr/nr-mark-180.png">', 1)
 
     chs = chapters(guide)
     out_dir = os.path.join(site, "docs")
