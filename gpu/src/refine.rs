@@ -556,4 +556,61 @@ r_out = 2.2
         assert!(h.iter().all(|r| (r[1] - 1.0).abs() < 0.05), "horizon around the moved boxes: {h:?}");
         let _ = std::fs::remove_dir_all(&base);
     }
+
+    /// GR8: an adaptive binary from a run file (`[grid] adaptive = true`, roadmap 3d): the GPU regrids through
+    /// the processor and writes the same series as the processor, bit for bit.
+    #[test]
+    fn gpu_adaptive_run_file_matches_cpu() {
+        if !gpu_available() {
+            println!("GR8 skipped: no GPU device");
+            return;
+        }
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 29
+levels = 3
+adaptive = true
+regrid_every = 2
+criterion = "lapse_gradient"
+threshold = 0.05
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-2.95, 0.05, 0.05]
+[[initial_data.puncture]]
+mass = 0.5
+position = [2.95, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 1.6
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.4
+level = 1
+r_out = 6.0
+"#;
+        let base = std::env::temp_dir().join(format!("nr_gpu_adaptive_{}", std::process::id()));
+        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
+        let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 1.6", "t_end = 1.6\ndevice = \"gpu\"")).unwrap();
+        let opts = RunOptions { refined_gpu: Some(crate::refined_stepper), ..Default::default() };
+        let (dc, dg) = (base.join("cpu"), base.join("gpu"));
+        run_with(&cpu_rf, "bbh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
+        run_with(&gpu_rf, "bbh", &dg, &[], &opts, |_| {}).unwrap();
+        let read = |d: &std::path::Path| RunOutput::read(&d.join("bbh.h5")).unwrap();
+        let (c, g) = (read(&dc), read(&dg));
+        let bits = |x: &Vec<Vec<f64>>| x.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
+        for s in ["track", "constraints"] {
+            let (sc, sg) = (c.series(s).unwrap(), g.series(s).unwrap());
+            println!("GR8 {s}: {} rows; GPU {}", sc.rows.len(), if bits(&sc.rows) == bits(&sg.rows) { "equals the processor" } else { "DIFFERS" });
+            assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: GPU run differs from the processor");
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

@@ -11,6 +11,17 @@
 //! follow_from = 1          # the coarsest level that moves
 //! chains_from = 3          # optional: levels 3.. hold one box per puncture, following it (merged when they meet)
 //! chain_points = 33        # points per side of those boxes (default: points)
+//! adaptive = true          # optional: rebuild the boxes of levels regrid_from.. from an error criterion and tags
+//! regrid_every = 4         # coarse steps between regrids
+//! criterion = "chi_gradient"   # "chi_gradient", "lapse_gradient", "chi_second", "lapse_second", "none"
+//! threshold = 0.02         # undivided difference above which a point is tagged for the next finer level
+//! regrid_from = 1          # the coarsest level rebuilt (default: chains_from, else 1)
+//! buffer = 2               # parent cells added around every cluster of tags
+//! min_box = 9              # fewest points per side of a box (≡ 1 mod 4)
+//! max_box = 0              # most points per side of a cluster before it is cut (0: no limit)
+//! max_boxes = 8            # most boxes per level
+//! efficiency = 0.7         # Berger–Rigoutsos: least fraction of tagged cells in a box
+//! puncture_points = 17     # each puncture also tags a box of this many points around it (default: chain_points with chains_from, else 0)
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
 //! kind = "punctures"       # "flat", "punctures", "tov", or a kind a study provides (its keys kept as a table)
@@ -59,8 +70,9 @@ use std::collections::BTreeMap;
 
 pub const FORMAT: i64 = 2;
 
-/// The `[grid]` section.
-#[derive(Clone, Debug, PartialEq)]
+/// The `[grid]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by hand:
+/// without `adaptive` it prints as before 3d.
+#[derive(Clone, PartialEq)]
 pub struct GridSpec {
     pub spacing: f64,
     pub points: usize,
@@ -74,6 +86,38 @@ pub struct GridSpec {
     /// puncture, merged when they meet (`refinement_tree`); the coarser levels are single boxes.
     pub chains_from: Option<usize>,
     pub chain_points: usize,
+    /// Adaptive refinement (`adaptive = true`): the boxes of the finer levels are rebuilt from an error
+    /// criterion and tags ([`crate::refinement_tree::adaptive`]).
+    pub adaptive: Option<AdaptiveSpec>,
+}
+
+impl std::fmt::Debug for GridSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("GridSpec");
+        d.field("spacing", &self.spacing)
+            .field("points", &self.points)
+            .field("levels", &self.levels)
+            .field("centre", &self.centre)
+            .field("periodic", &self.periodic)
+            .field("follow", &self.follow)
+            .field("follow_from", &self.follow_from)
+            .field("chains_from", &self.chains_from)
+            .field("chain_points", &self.chain_points);
+        if let Some(a) = &self.adaptive {
+            d.field("adaptive", a);
+        }
+        d.finish()
+    }
+}
+
+/// `[grid] adaptive = true`: every `regrid_every` coarse steps the boxes of levels `settings.from`.. are
+/// rebuilt ([`crate::refinement_tree::RefinedTree::regrid`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AdaptiveSpec {
+    pub regrid_every: usize,
+    pub settings: crate::refinement_tree::RegridSettings,
+    /// Each puncture tags a box of this many points per side around it on every level rebuilt (0: none).
+    pub puncture_points: usize,
 }
 
 /// What moving refinement boxes follow.
@@ -254,7 +298,10 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     }
     // grid
     let g = table(&root, "grid")?;
-    check_keys(g, "grid", &["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains_from", "chain_points"])?;
+    const ADAPTIVE_KEYS: [&str; 10] = ["regrid_every", "criterion", "threshold", "regrid_from", "buffer", "min_box", "max_box", "max_boxes", "efficiency", "puncture_points"];
+    let mut grid_keys = vec!["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains_from", "chain_points", "adaptive"];
+    grid_keys.extend(ADAPTIVE_KEYS);
+    check_keys(g, "grid", &grid_keys)?;
     let follow = match g.get("follow") {
         None => None,
         Some(v) => match (v.as_integer(), v.as_str()) {
@@ -282,6 +329,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             Some(_) => Some(int(g, "grid", "chains_from", None)?),
         },
         chain_points: 0,
+        adaptive: None,
     };
     let mut grid = grid;
     grid.chain_points = int(g, "grid", "chain_points", Some(grid.points))?;
@@ -295,6 +343,58 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         if grid.chain_points < 9 || grid.chain_points % 4 != 1 {
             return Err(format!("[grid] chain_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points));
         }
+    }
+    let adaptive = match g.get("adaptive") {
+        None => false,
+        Some(v) => v.as_bool().ok_or("[grid] adaptive: true or false")?,
+    };
+    if !adaptive {
+        if let Some(k) = ADAPTIVE_KEYS.iter().find(|k| g.contains_key(**k)) {
+            return Err(format!("[grid] {k} applies to adaptive = true only"));
+        }
+    } else {
+        if grid.levels < 2 {
+            return Err("[grid] adaptive needs levels ≥ 2".into());
+        }
+        if grid.follow.is_some() {
+            return Err("[grid] adaptive: the boxes are rebuilt around what is tagged; leave out follow".into());
+        }
+        let from = int(g, "grid", "regrid_from", Some(grid.chains_from.unwrap_or(1)))?;
+        if from < 1 || from >= grid.levels {
+            return Err(format!("[grid] regrid_from = {from}: use 1 ≤ regrid_from < levels (levels = {})", grid.levels));
+        }
+        let criterion = crate::refinement_tree::Criterion::parse(text(g, "grid", "criterion", "chi_gradient")?).map_err(|e| format!("[grid] {e}"))?;
+        let settings = crate::refinement_tree::RegridSettings {
+            from,
+            criterion,
+            threshold: num(g, "grid", "threshold", Some(0.02))?,
+            buffer: int(g, "grid", "buffer", Some(2))?,
+            min_box: int(g, "grid", "min_box", Some(9))?,
+            max_box: int(g, "grid", "max_box", Some(0))?,
+            max_boxes: int(g, "grid", "max_boxes", Some(8))?,
+            efficiency: num(g, "grid", "efficiency", Some(0.7))?,
+        };
+        let spec = AdaptiveSpec {
+            regrid_every: int(g, "grid", "regrid_every", Some(4))?,
+            settings,
+            puncture_points: int(g, "grid", "puncture_points", Some(if grid.chains_from.is_some() { grid.chain_points } else { 0 }))?,
+        };
+        let s = &spec.settings;
+        if spec.regrid_every == 0 || s.max_boxes == 0 {
+            return Err("[grid] regrid_every and max_boxes must be at least 1".into());
+        }
+        if s.threshold <= 0.0 || !(s.efficiency > 0.0 && s.efficiency <= 1.0) {
+            return Err("[grid] adaptive needs threshold > 0 and 0 < efficiency ≤ 1".into());
+        }
+        for (k, v) in [("min_box", s.min_box), ("puncture_points", spec.puncture_points)] {
+            if (k == "min_box" || v > 0) && (v < 9 || v % 4 != 1) {
+                return Err(format!("[grid] {k} = {v}: use at least 9 and ≡ 1 (mod 4)"));
+            }
+        }
+        if s.max_box > 0 && s.max_box < s.min_box {
+            return Err(format!("[grid] max_box = {} is below min_box = {}", s.max_box, s.min_box));
+        }
+        grid.adaptive = Some(spec);
     }
     if grid.follow.is_some() && (grid.levels < 2 || grid.follow_from < 1 || grid.follow_from >= grid.levels) {
         return Err(format!("[grid] follow needs refined levels and 1 ≤ follow_from < levels (levels = {}, follow_from = {})", grid.levels, grid.follow_from));
@@ -465,6 +565,14 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             if k > n {
                 return Err(format!("[grid] follow = {k}, but there are {n} punctures"));
             }
+        }
+    }
+    if let Some(a) = &grid.adaptive {
+        if a.puncture_points > 0 && !matches!(initial_data, InitialDataSpec::Punctures(..)) {
+            return Err("[grid] puncture_points needs initial_data kind = \"punctures\"".into());
+        }
+        if a.settings.criterion == crate::refinement_tree::Criterion::None && a.puncture_points == 0 {
+            return Err("[grid] adaptive with criterion = \"none\" needs puncture_points (or nothing would be tagged)".into());
         }
     }
     if evolution.device == "gpu" && matches!(initial_data, InitialDataSpec::Other { .. }) {
