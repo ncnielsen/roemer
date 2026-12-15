@@ -11,9 +11,10 @@
 //
 // A tabulated nuclear EOS (EOS_TAB[0] = 2, roadmap 0.10; numerical_relativity::eos::tabulated): EOS_TAB[1] = ln T
 // of the atmosphere, EOS_TAB[2] its Y_e (negative: β-equilibrium); the table itself (Table::data: header, axes,
-// node values, Y_e^β) is a device array whose address the host writes with eos_set_table. The kernels' `gamma`
-// argument then carries the electron fraction of the state a function acts on (the processor's Valencia::ye): a
-// table has no Γ, and so no device function changes its signature.
+// node values, Y_e^β) is a device array whose address the host writes with eos_set_table. A table has no Γ: the
+// functions here that take `gamma` read it as the state's electron fraction (the recovery and the cold recovery,
+// called with the cell's Y_e), and the fluid's states carry Y_e and y = ln T in q[5], q[6] (fluid.cu's
+// fl_enthalpy, fl_cs2 call eos_h_t, eos_cs2_t: ε from (ρ, T, Y_e), no inversion).
 //
 // This file also compiles as C++ (EOS_HOST defined), to check the arithmetic against the Rust on the processor
 // (the test eos_cuda_source_matches_the_rust_on_the_processor, gpu/src/eos.rs).
