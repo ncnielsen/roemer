@@ -812,6 +812,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 16 Dec 2026, 00:53: user decisions on the interface review: A1–A6 before 0.9; B at the start of 0.10; legacy to an archive; the pump's format-0 files converted and the format-0 reader removed.
 - 16 Dec 2026, 00:53: M1 transport done on CPU and GPU (feat/m1 367b22d, on feat/leakage): Minerbo closure, IMEX with R22's implicit 4×4 solve, the asymptotic-preserving HO/LO flux, refluxing; R22's standard tests pass (diffusion first order, equilibration, beam, shadow, Smit sphere, conservation 2e-13); GPU GF24/GF25/GR27 bit for bit emulated. Open: an instability at the coarse–fine interface in the LS220 hot star on two levels from t ≈ 30 (one level stable); M1 on refined grids marked test-only until fixed. Interface review saved (api_review_2026-12-16.md); /tmp cleaned (was full).
 - 16 Dec 2026, 00:38: user: no signpost versions; nr-run and nr-farm are removed from the repository and all their published versions yanked at 0.9.
 - 16 Dec 2026, 00:36: user: yank all old nr-run and nr-farm versions at the 0.9 release (yanking allowed until 1.0); the signpost 0.9.0 versions stay; the nr-run/ and nr-farm folders leave the repository after 0.9.

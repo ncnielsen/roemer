@@ -1,7 +1,7 @@
 # Interface review, 16 Dec 2026 (on release-0.9-rc da50411)
 
 Read-only review by a helper, for the cleanup the user asked for (breaking changes allowed until 1.0).
-Status: proposal; the user decides the scope.
+Status: **decided by the user 16 Dec 00:53**: A1–A6 before 0.9 (after the roemer rename lands on the release candidate); group B at the start of 0.10 in the order given, after the six 0.10 branches are merged; `legacy` moved out of the repository to an archive (B1); the pump's 124 format-0 run files converted once and the format-0 reader removed (C3).
 
 | # | What | Size | When |
 |---|---|---|---|
