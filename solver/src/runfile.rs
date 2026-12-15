@@ -1011,7 +1011,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     let atmosphere = {
         let d = crate::fluid3d::Atmosphere::default();
         let threshold = num(ev, "evolution", "atm_threshold", Some(d.threshold))?;
-        if !(threshold >= 1.0) {
+        if threshold.is_nan() || threshold < 1.0 {
             return Err(format!("[evolution] atm_threshold = {threshold}: use 1 or more (a cell with D at or below threshold × rho_atm is reset)"));
         }
         let density = |key: &str| -> Result<Option<f64>, String> {
@@ -1019,7 +1019,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 None => Ok(None),
                 Some(_) => {
                     let v = num(ev, "evolution", key, None)?;
-                    if !(v > 0.0) {
+                    if v.is_nan() || v <= 0.0 {
                         return Err(format!("[evolution] {key} = {v}: use a positive value"));
                     }
                     Ok(Some(v))
@@ -1027,10 +1027,10 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             }
         };
         let (reset_below, cold_below) = (density("atm_reset_below")?, density("atm_cold_below")?);
-        if let (Some(r), Some(c)) = (reset_below, cold_below) {
-            if r > c {
-                return Err(format!("[evolution] atm_reset_below = {r} is above atm_cold_below = {c}"));
-            }
+        if let (Some(r), Some(c)) = (reset_below, cold_below)
+            && r > c
+        {
+            return Err(format!("[evolution] atm_reset_below = {r} is above atm_cold_below = {c}"));
         }
         let profile = match ev.get("atm_profile") {
             None => None,

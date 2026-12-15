@@ -33,7 +33,9 @@ position = [15.236810, 0.0, 0.0]
 [gauge]
 kappa1 = 0.02           # Z4c's constraint damping as Cook et al. 2023 (κ1 = 0.02, κ2 = 0)
 kappa2 = 0.0
-eta = 0.25              # the Gamma driver's damping: η·Δt ≤ 2 on the coarsest level (Δt = 6 or 8) keeps it stable
+eta = 0.25              # the shift's damping: BAM uses 0.3 for BNS (Thierfelder et al. 2011, eq. 15), GR-Athena++ 2/M
+                        # (Daszuta et al. 2021), both with smaller steps on the outer levels; here η·Δt ≤ 2 on the coarsest
+                        # level (Δt = 6 or 8) keeps the damping stable (Schnetter 2010); see ../README.md
 [evolution]
 t_end = 5000.0          # about 24.6 ms: the collapse at about 19 ms (3860) and a few ms of ring-down
 device = "gpu"

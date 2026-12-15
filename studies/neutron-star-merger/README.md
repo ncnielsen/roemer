@@ -67,11 +67,8 @@ remnant at about 3 kHz), `horizon` (about the centre, from r0 = 2: the collapse 
 (1000 by rest mass, for the ejecta, Bernoulli criterion), `fields` (ρ and α in the orbital plane every 24, for the
 films). The fluid: WENO-Z, HLLC and the positivity limiter, the combination the guide recommends for mergers;
 hydro-excision inside the horizon where α < 0.2. t_end = 5000 (24.6 ms) covers the collapse and a few ms after.
-Z4c with κ₁ = 0.02, κ₂ = 0 (as Cook et al.); 1+log and the Gamma driver with η = 0.25. The damping term −ηβ
-is stiff: with the explicit Runge–Kutta schemes η times the coarsest step must stay below about 2.5, and the
-coarsest steps here are 6 and 8. The first version of these files kept the default η = 2 (η·Δt = 12) and failed
-at the second coarse step, on the processor and on the GPU alike, with NaN far out on level 2; run files with
-η·Δt > 2 are now refused.
+Z4c with κ₁ = 0.02, κ₂ = 0 (as Cook et al.); 1+log lapse and the Gamma-driver shift ∂_t β^i = ¾ Γ̃^i − η β^i
+with η = 0.25 (see "Gauge" below).
 
 **Time estimate.** The 4090 runs Z4c at about 13 ns per point per right-hand side, so a vacuum step (fourth-order
 Runge–Kutta, four right-hand sides) costs about 52 ns per point. With the fluid on the cells, a step costs 1.30
@@ -102,16 +99,41 @@ gauge note below), at 10⁻¹⁰ and at 10⁻¹⁶:
 The stars' rest mass on the grid, 3.24801, is a little below the data set's 3.25001: the coarse cells at the
 stars' surfaces. `nr-run check` gives the same memory as before (the atmosphere's options add no arrays).
 
-**Gauge: η too large for the coarse levels (open).** With the default Gamma-driver damping η = 2 the coarse file
-stops in its second coarse step (t = 6 to 12) with a NaN at a level-1 cell, at every floor, also with the release
-the files came with (checked with a build of ac39dc1). On a three-level copy of the same grid (44 s to the failure)
-it is the spacetime, not the fluid: after the level-0 step √γ is NaN at 16 cells (the metric is no longer positive
-definite) while every evolved value is finite. Everything points to the gauge: the damping term of the shift, ∂_t β^i = ¾ Γ̃^i − η β^i, is integrated by the third-order Runge–Kutta scheme of the
-fluid runs, which is stable for η Δt up to about 2.5 (Schnetter 2010, arXiv:1003.0859, for the same limit);
-the coarse levels take Δt = 6, 3 and 1.5, so η Δt = 12, 6 and 3. With η = 0.2 the
-three-level copy runs to t = 36 and the full coarse file to t = 12 (the table above). The run files still say
-η = 2 (the default): choosing η (a smaller constant, or one that falls with radius, as Schnetter proposes) is left to
-the user.
+**Gauge.** The shift's damping η is the one parameter where we cannot simply copy the papers, because their
+time stepping differs from ours. The damping term −η β^i is stiff, and an explicit Runge–Kutta scheme integrates it
+stably only while η Δt stays below about 2.5 (third order, as the fluid runs use; Schnetter 2010,
+arXiv:1003.0859, works the limit out for the Gamma driver). What the reference codes chose:
+
+- GR-Athena++ (Cook et al. 2023 take their Z4c set-up from Daszuta et al. 2021, arXiv:2101.08289, eq. 22):
+  η = 2/M with M the total ADM mass, here 2/2.998 = 0.67. But Athena++ steps the whole mesh with one global time
+  step (Cook et al. 2023, sec. 6.2: "the global timestep of Athena++"), so its coarse levels never see a large η Δt.
+- BAM (Thierfelder, Bernuzzi & Brügmann 2011, arXiv:1104.4751, eq. 15, the code of Bernuzzi et al. 2014 and of
+  CoRe BAM:0027): η = 0.3 for its neutron-star binaries; BAM takes Berger–Oliger steps only on the inner levels
+  (Bernuzzi et al. 2014, sec. II), so its outer levels too step with smaller Δt than ours.
+
+The software takes Berger–Oliger steps on every level, so the coarsest step here is 6 (coarse and fine files) or 8
+(medium). With the software's default η = 2 that is η Δt = 12 and 16, and the first version of these files failed
+in its second coarse step (t = 6 to 12) with a NaN at a level-1 cell, on the processor and the GPU alike: √γ becomes
+NaN while every evolved value is still finite. We take η = 0.25, close to BAM's 0.3, the same in all three files,
+which gives η Δt = 1.5 on the coarsest level of the coarse and fine files and 2.0 on the medium one (BAM's 0.3
+would give 2.4 there, too close to the limit). A damping that falls off with radius, as Schnetter proposes, would
+allow GR-Athena++'s 2/M near the stars; the software doesn't have it yet. Run files whose η Δt exceeds 2 on the
+coarsest level are now refused when they are read.
+
+With η = 0.25 and the atmosphere above, the coarse file runs stably on the processor (15 Dec 2026, 6 threads,
+t_end = 36, six coarse steps, 384 steps of the finest boxes, 52 minutes; the chains moved with the stars):
+
+| t | 0 | 6 | 12 | 18 | 24 | 30 | 36 |
+|---|---|---|---|---|---|---|---|
+| ρ_max (10⁻⁴) | 9.5466 | 9.5590 | 9.5336 | 9.4997 | 9.4543 | 9.4291 | 9.3939 |
+| rest mass | 3.248013 | 3.248013 | 3.248013 | 3.248013 | 3.248012 | 3.248005 | 3.247980 |
+| star 1's centre (x, y) | (−15.237, 0) | (−15.216, −0.632) | (−15.177, −1.188) | (−15.103, −1.811) | (−14.993, −2.480) | (−14.845, −3.176) | (−14.658, −3.884) |
+| \|ψ₄²²\| at r = 100 (10⁻⁷) | 3.55 | 3.72 | 3.92 | 4.02 | 4.15 | 4.27 | 4.45 |
+
+The stars have gone 14.8° round their orbit by t = 36 (Ω t = 18.8° for the data set's Ω, in coordinates that the
+gauge still settles); ρ_max relaxes by 1.6% as the coarse surface cells settle, the rest mass changes by
+1.0 × 10⁻⁵, the Hamiltonian constraint on the common region is 9.9 × 10⁻⁵ at the start (the observer's next
+output, every 48, lies beyond t = 36), and the lapse at the centre stays at 0.820–0.821.
 
 **Smoke test** (15 Dec 2026, processor, 6 threads). The coarse file with the real data evaluated by
 `lorene-export` (7 766 425 points and cell centres, 8 minutes with six processes; 1.5 GB of values) and t_end = 6,

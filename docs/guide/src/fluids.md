@@ -257,7 +257,8 @@ loss. With MC–HLLE on this coarse grid the loss is the scheme's own, whatever 
 **What it does on a large grid.** The coarse benchmark file of `studies/neutron-star-merger` (seven levels, finest
 spacing 0.375, outer boundary at 1056), on the processor to t = 12, at the old floor and at two new settings, all
 with the fallbacks at the densities above. (These runs used η = 0.2 for the Gamma driver; with the default η = 2 that
-file stops in its second coarse step at any floor, a gauge problem the study's README describes.)
+file stops in its second coarse step at any floor: η times the coarsest step must stay at or below 2, which run
+files are now checked for. The study's README has the details and the choice η = 0.25.)
 
 | | ρ_atm = 10⁻¹⁰ | 10⁻¹⁶, `atm_pressure_floor = 1e-22` | 10⁻¹³ with `atm_profile = { r0 = 60, power = 3 }` |
 |---|---|---|---|
