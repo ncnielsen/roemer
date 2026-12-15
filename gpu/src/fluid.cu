@@ -390,15 +390,15 @@ __device__ __forceinline__ bool fl_subluminal(const double* m, const double* q) 
     return v2 < 1.0;
 }
 
-// Valencia::hlle
-__device__ __forceinline__ void fl_hlle(double gamma, const double* m, const double* l, const double* r, int ax, double* out) {
+// Valencia::hlle (`gright`: the right state's `gamma`, the processor's Valencia::ye_r; for a table its Y_e)
+__device__ __forceinline__ void fl_hlle(double gamma, double gright, const double* m, const double* l, const double* r, int ax, double* out) {
     double fl[5], fr[5], lml, lpl, lmr, lpr;
     fl_flux(gamma, m, l, ax, fl, &lml, &lpl);
-    fl_flux(gamma, m, r, ax, fr, &lmr, &lpr);
+    fl_flux(gright, m, r, ax, fr, &lmr, &lpr);
     double sl = fmin(fmin(lml, lmr), 0.0), sr = fmax(fmax(lpl, lpr), 0.0);
     double ul[5], ur[5];
     fl_to_cons(gamma, m, l, ul);
-    fl_to_cons(gamma, m, r, ur);
+    fl_to_cons(gright, m, r, ur);
     for (int v = 0; v < 5; v++) out[v] = sr - sl > 0.0 ? (sr * fl[v] - sl * fr[v] + sl * sr * (ur[v] - ul[v])) / (sr - sl) : 0.0;
 }
 
@@ -421,10 +421,10 @@ __device__ __forceinline__ void fl_hllc_side(double gamma, const double* m, cons
 }
 
 // Valencia::hllc: the relativistic HLLC flux of Mignone & Bodo 2005 in the face's Eulerian frame
-__device__ __forceinline__ void fl_hllc(double gamma, const double* m, const double* l, const double* r, int ax, double* out) {
+__device__ __forceinline__ void fl_hllc(double gamma, double gright, const double* m, const double* l, const double* r, int ax, double* out) {
     double fl[5], fr[5], lml, lpl, lmr, lpr;
     fl_flux(gamma, m, l, ax, fl, &lml, &lpl);
-    fl_flux(gamma, m, r, ax, fr, &lmr, &lpr);
+    fl_flux(gright, m, r, ax, fr, &lmr, &lpr);
     double sl = fmin(lml, lmr), sr = fmax(lpl, lpr);
     if (sl >= 0.0) { for (int v = 0; v < 5; v++) out[v] = fl[v]; return; }
     if (sr <= 0.0) { for (int v = 0; v < 5; v++) out[v] = fr[v]; return; }
@@ -435,7 +435,7 @@ __device__ __forceinline__ void fl_hllc(double gamma, const double* m, const dou
     double lam_r = (sr + m[MBE + ax]) / an;
     double ul[5], gl[5], ur[5], gr[5], vnl, snl, vnr, snr;
     fl_hllc_side(gamma, m, l, ax, sqa, ul, gl, &vnl, &snl);
-    fl_hllc_side(gamma, m, r, ax, sqa, ur, gr, &vnr, &snr);
+    fl_hllc_side(gright, m, r, ax, sqa, ur, gr, &vnr, &snr);
     double pl = l[4], pr = r[4];
     double fml = snl * vnl + pl, fmr = snr * vnr + pr;
     double dl = lam_r - lam_l;
@@ -476,11 +476,11 @@ __device__ __forceinline__ double fl_theta(double lo, double hi, double eps) {
     return (lo - eps) / (lo - hi);
 }
 
-__device__ __forceinline__ void fl_positivity(double gamma, const double* m, const double* qb, const double* qc, const double* ub, const double* uc,
+__device__ __forceinline__ void fl_positivity(double gamma, double gright, const double* m, const double* qb, const double* qc, const double* ub, const double* uc,
                                               int ax, double lambda, double* f) {
     double fb[5], fc[5], lmb, lpb, lmc, lpc;
     fl_flux(gamma, m, qb, ax, fb, &lmb, &lpb);
-    fl_flux(gamma, m, qc, ax, fc, &lmc, &lpc);
+    fl_flux(gright, m, qc, ax, fc, &lmc, &lpc);
     double amax = fmax(fmax(fmax(fabs(lmb), fabs(lpb)), fabs(lmc)), fabs(lpc));
     double flf[5];
     for (int v = 0; v < 5; v++) flf[v] = 0.5 * (fb[v] + fc[v] - amax * (uc[v] - ub[v]));
@@ -493,20 +493,46 @@ __device__ __forceinline__ void fl_positivity(double gamma, const double* m, con
     }
 }
 
-// Valencia::face_flux: the flux through the face between cells s[2] and s[3] (their metric mb, mc and conserved
-// variables ub, uc) along ax by the scheme (rec, riemann, positivity pp), λ = Δt/Δx
+// Valencia::face_flux_ye: the flux through the face between cells s[2] and s[3] (their metric mb, mc and conserved
+// variables ub, uc) along ax by the scheme (rec, riemann, positivity pp), λ = Δt/Δx. With a table, `ys` the six
+// cells' Y_e (else NULL): Y_e reconstructed in the density's place (fluid_scheme::reconstruct_scalar), each side's
+// state with its own Y_e as `gamma`, and *fy = F_D · Y_e of the upwind side.
 __device__ __forceinline__ void fl_face_flux(double gamma, int rec, int riemann, int pp, const double* mb, const double* mcell, const double* const* s,
-                                             const double* ub, const double* uc, int ax, double lambda, double* out) {
+                                             const double* ys, const double* ub, const double* uc, int ax, double lambda, double* out, double* fy) {
     double l[5], r[5];
     fl_reconstruct(rec, s, ax, l, r);
+    double yl = 0.0, yr = 0.0;
+    if (ys) {
+        double t[6][5];
+        const double* tp[6];
+        for (int k = 0; k < 6; k++) {
+            for (int v = 0; v < 5; v++) t[k][v] = s[k][v];
+            t[k][0] = ys[k];
+            tp[k] = t[k];
+        }
+        double tl[5], tr[5];
+        fl_reconstruct(rec, tp, ax, tl, tr);
+        yl = tl[0];
+        yr = tr[0];
+    }
     double mf[MSZ];
     fl_mean(mb, mcell, mf);
     bool lin = rec == REC_MC;
-    if (!(l[0] > 0.0 && l[4] > 0.0 && (lin || fl_subluminal(mf, l)))) for (int v = 0; v < 5; v++) l[v] = s[2][v];
-    if (!(r[0] > 0.0 && r[4] > 0.0 && (lin || fl_subluminal(mf, r)))) for (int v = 0; v < 5; v++) r[v] = s[3][v];
-    if (riemann == RS_HLLC) fl_hllc(gamma, mf, l, r, ax, out);
-    else fl_hlle(gamma, mf, l, r, ax, out);
-    if (pp) fl_positivity(gamma, mf, s[2], s[3], ub, uc, ax, lambda, out);
+    bool lok = l[0] > 0.0 && l[4] > 0.0 && (lin || fl_subluminal(mf, l));
+    bool rok = r[0] > 0.0 && r[4] > 0.0 && (lin || fl_subluminal(mf, r));
+    if (!lok) for (int v = 0; v < 5; v++) l[v] = s[2][v];
+    if (!rok) for (int v = 0; v < 5; v++) r[v] = s[3][v];
+    double gl = gamma, gright = gamma;
+    if (ys) {
+        if (!lok) yl = ys[2];
+        if (!rok) yr = ys[3];
+        gl = yl;
+        gright = yr;
+    }
+    if (riemann == RS_HLLC) fl_hllc(gl, gright, mf, l, r, ax, out);
+    else fl_hlle(gl, gright, mf, l, r, ax, out);
+    if (pp) fl_positivity(ys ? ys[2] : gamma, ys ? ys[3] : gamma, mf, s[2], s[3], ub, uc, ax, lambda, out);
+    if (ys) *fy = out[0] * (out[0] >= 0.0 ? yl : yr);
 }
 
 // ---- kernels ----
@@ -590,7 +616,7 @@ extern "C" __global__ void fluid_rhs(const double* __restrict__ u, const double*
                 }
                 const double* s[6];
                 for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
-                fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, face[fi]);
+                fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, face[fi], 0);
             }
             for (int v = 0; v < 5; v++) out[v] -= (face[1][v] - face[0][v]) / h;
         }

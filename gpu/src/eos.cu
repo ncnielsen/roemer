@@ -9,6 +9,12 @@
 // additions, multiplications, divisions and bit operations only), as eos::pow: the library pow functions of the
 // processor and the GPU differ in the last bits.
 //
+// A tabulated nuclear EOS (EOS_TAB[0] = 2, roadmap 0.10; numerical_relativity::eos::tabulated): EOS_TAB[1] = ln T
+// of the atmosphere, EOS_TAB[2] its Y_e (negative: β-equilibrium); the table itself (Table::data: header, axes,
+// node values, Y_e^β) is a device array whose address the host writes with eos_set_table. The kernels' `gamma`
+// argument then carries the electron fraction of the state a function acts on (the processor's Valencia::ye): a
+// table has no Γ, and so no device function changes its signature.
+//
 // This file also compiles as C++ (EOS_HOST defined), to check the arithmetic against the Rust on the processor
 // (the test eos_cuda_source_matches_the_rust_on_the_processor, gpu/src/eos.rs).
 
@@ -25,10 +31,17 @@
 #define EOS_DOUBLE(i) __longlong_as_double(i)
 __device__ double EOS_TAB[EOS_TAB_LEN];
 
+__device__ const double* EOS_TB;
+
 // Write the table (one thread).
 extern "C" __global__ void eos_set(const double* __restrict__ tab) {
     if (blockIdx.x == 0 && threadIdx.x == 0)
         for (int i = 0; i < EOS_TAB_LEN; i++) EOS_TAB[i] = tab[i];
+}
+
+// The address of a tabulated EOS's data (one thread).
+extern "C" __global__ void eos_set_table(const double* tb) {
+    if (blockIdx.x == 0 && threadIdx.x == 0) EOS_TB = tb;
 }
 #endif
 
@@ -110,8 +123,229 @@ EOS_FN double eos_hyb_p_cs2h(double rho, double eps, double p_at, double* cs2h) 
     return pc;
 }
 
-// Eos::enthalpy
+// ---- tabulated (eos::tabulated::Table, the same operations) ----
+#define EOS_TB_HEADER 16
+#define EOS_TB_NQ 4
+#define EOS_Q_LNP 0
+#define EOS_Q_LNE 1
+#define EOS_Q_CHI 2
+#define EOS_Q_KAPPA 3
+
+// tabulated::lerp
+EOS_FN double eos_lerp(double a, double b, double f) { return a + f * (b - a); }
+
+// Table::locate: the interval and fraction of v along axis a (0: ln ρ, 1: ln T, 2: Y_e), clamped
+EOS_FN void eos_tb_locate(int a, double v, long* i_out, double* f_out) {
+    int h = a == 0 ? 3 : (a == 1 ? 6 : 9);
+    long n = (long)EOS_TB[a];
+    double v0 = EOS_TB[h], dvi = EOS_TB[h + 1], vl = EOS_TB[h + 2];
+    v = fmin(fmax(v, v0), vl);
+    long i = (long)floor((v - v0) * dvi);
+    if (i < 0) i = 0;
+    if (i > n - 2) i = n - 2;
+    long off = a == 0 ? 0 : (a == 1 ? (long)EOS_TB[0] : (long)EOS_TB[0] + (long)EOS_TB[1]);
+    *i_out = i;
+    *f_out = (v - EOS_TB[EOS_TB_HEADER + off + i]) * dvi;
+}
+
+// Table::node
+EOS_FN double eos_tb_node(int q, long i, long j, long k) {
+    long nr = (long)EOS_TB[0], nt = (long)EOS_TB[1], ny = (long)EOS_TB[2];
+    return EOS_TB[EOS_TB_HEADER + nr + nt + ny + EOS_TB_NQ * (i + nr * (j + nt * k)) + q];
+}
+
+// Table::bxz: quantity q linear in (x, z) at the temperature node j
+EOS_FN double eos_tb_bxz(int q, long i, double fx, long j, long k, double fz) {
+    double a = eos_lerp(eos_tb_node(q, i, j, k), eos_tb_node(q, i + 1, j, k), fx);
+    double b = eos_lerp(eos_tb_node(q, i, j, k + 1), eos_tb_node(q, i + 1, j, k + 1), fx);
+    return eos_lerp(a, b, fz);
+}
+
+// Table::interp
+EOS_FN double eos_tb_interp(int q, double x, double y, double z) {
+    long i, j, k;
+    double fx, fy, fz;
+    eos_tb_locate(0, x, &i, &fx);
+    eos_tb_locate(1, y, &j, &fy);
+    eos_tb_locate(2, z, &k, &fz);
+    return eos_lerp(eos_tb_bxz(q, i, fx, j, k, fz), eos_tb_bxz(q, i, fx, j + 1, k, fz), fy);
+}
+
+// Table::invert: y = ln T where quantity q (at x, z) equals target (bisection over the temperature nodes, then the
+// linear solve)
+EOS_FN double eos_tb_invert(int q, double x, double z, double target) {
+    long i, k;
+    double fx, fz;
+    eos_tb_locate(0, x, &i, &fx);
+    eos_tb_locate(2, z, &k, &fz);
+    long nr = (long)EOS_TB[0], nt = (long)EOS_TB[1];
+    const double* ys = EOS_TB + EOS_TB_HEADER + nr;
+    double b0 = eos_tb_bxz(q, i, fx, 0, k, fz);
+    if (!(target > b0)) return ys[0];
+    double bl = eos_tb_bxz(q, i, fx, nt - 1, k, fz);
+    if (target >= bl) return ys[nt - 1];
+    long lo = 0, hi = nt - 1;
+    double blo = b0, bhi = bl;
+    while (hi - lo > 1) {
+        long mid = (lo + hi) / 2;
+        double bm = eos_tb_bxz(q, i, fx, mid, k, fz);
+        if (bm < target) {
+            lo = mid;
+            blo = bm;
+        } else {
+            hi = mid;
+            bhi = bm;
+        }
+    }
+    double ylo = ys[lo], yhi = ys[hi];
+    return ylo + (target - blo) / (bhi - blo) * (yhi - ylo);
+}
+
+// Table::ln_pos
+EOS_FN double eos_tb_lnpos(double v) { return v > 1e-300 ? eos_ln(v) : -1e300; }
+
+// Table::pressure_at: p at (ρ, y = ln T, Y_e)
+EOS_FN double eos_tb_pressure_at(double rho, double y, double ye) { return eos_exp(eos_tb_interp(EOS_Q_LNP, eos_tb_lnpos(rho), y, ye)); }
+
+// Table::state: ε, χ, κ at (ρ, p, Y_e)
+EOS_FN double eos_tb_state(double rho, double p, double ye, double* chi, double* kappa) {
+    double x = eos_tb_lnpos(rho);
+    double y = eos_tb_invert(EOS_Q_LNP, x, ye, eos_tb_lnpos(p));
+    long i, j, k;
+    double fx, fy, fz;
+    eos_tb_locate(0, x, &i, &fx);
+    eos_tb_locate(1, y, &j, &fy);
+    eos_tb_locate(2, ye, &k, &fz);
+    double lne = eos_lerp(eos_tb_bxz(EOS_Q_LNE, i, fx, j, k, fz), eos_tb_bxz(EOS_Q_LNE, i, fx, j + 1, k, fz), fy);
+    *chi = eos_lerp(eos_tb_bxz(EOS_Q_CHI, i, fx, j, k, fz), eos_tb_bxz(EOS_Q_CHI, i, fx, j + 1, k, fz), fy);
+    *kappa = eos_lerp(eos_tb_bxz(EOS_Q_KAPPA, i, fx, j, k, fz), eos_tb_bxz(EOS_Q_KAPPA, i, fx, j + 1, k, fz), fy);
+    return eos_exp(lne) - EOS_TB[12];
+}
+
+// Table::pressure_of_eps
+EOS_FN double eos_tb_pressure_of_eps(double rho, double eps, double ye) {
+    double x = eos_tb_lnpos(rho);
+    double y = eos_tb_invert(EOS_Q_LNE, x, ye, eos_tb_lnpos(eps + EOS_TB[12]));
+    return eos_exp(eos_tb_interp(EOS_Q_LNP, x, y, ye));
+}
+
+// Table::cold_ye (Y_e^β at density ρ)
+EOS_FN double eos_tb_cold_ye(double rho) {
+    long i;
+    double fx;
+    eos_tb_locate(0, eos_tb_lnpos(rho), &i, &fx);
+    long nr = (long)EOS_TB[0], nt = (long)EOS_TB[1], ny = (long)EOS_TB[2];
+    const double* c = EOS_TB + EOS_TB_HEADER + nr + nt + ny + EOS_TB_NQ * nr * nt * ny;
+    return eos_lerp(c[i], c[i + 1], fx);
+}
+
+// Tabulated::atm_ye
+EOS_FN double eos_atm_ye(double rho_atm) { return EOS_TAB[2] >= 0.0 ? EOS_TAB[2] : eos_tb_cold_ye(rho_atm); }
+
+// Tabulated::clamp_ye
+EOS_FN double eos_clamp_ye(double ye) { return fmin(fmax(ye, EOS_TB[9]), EOS_TB[11]); }
+
+// the residual x − hW of Table::recover
+EOS_FN double eos_tb_resid(double x, double d, double r, double q, double ye) {
+    double rx = r / x;
+    double w = 1.0 / sqrt(1.0 - rx * rx);
+    double rho = d / w;
+    double eps = -1.0 + x * (1.0 - w * w) / w + w * (1.0 + q);
+    double p = eos_tb_pressure_of_eps(rho, eps, ye);
+    return x - (1.0 + eps + p / rho) * w;
+}
+
+// tabulated::brent on eos_tb_resid
+EOS_FN double eos_tb_brent(double a, double b, double fa, double fb, double tol, double d0, double r0, double q0, double ye) {
+    const double EPS = 2.220446049250313e-16;
+    double c = b, fc = fb;
+    double d = b - a, e = b - a;
+    for (int it = 0; it < 100; it++) {
+        if ((fb > 0.0 && fc > 0.0) || (fb < 0.0 && fc < 0.0)) {
+            c = a;
+            fc = fa;
+            d = b - a;
+            e = d;
+        }
+        if (fabs(fc) < fabs(fb)) {
+            a = b;
+            b = c;
+            c = a;
+            fa = fb;
+            fb = fc;
+            fc = fa;
+        }
+        double tol1 = 2.0 * EPS * fabs(b) + 0.5 * tol;
+        double xm = 0.5 * (c - b);
+        if (fabs(xm) <= tol1 || fb == 0.0) return b;
+        if (fabs(e) >= tol1 && fabs(fa) > fabs(fb)) {
+            double s = fb / fa;
+            double p, q;
+            if (a == c) {
+                p = 2.0 * xm * s;
+                q = 1.0 - s;
+            } else {
+                double qq = fa / fc;
+                double r = fb / fc;
+                p = s * (2.0 * xm * qq * (qq - r) - (b - a) * (r - 1.0));
+                q = (qq - 1.0) * (r - 1.0) * (s - 1.0);
+            }
+            if (p > 0.0) q = -q;
+            p = fabs(p);
+            double min1 = 3.0 * xm * q - fabs(tol1 * q);
+            double min2 = fabs(e * q);
+            if (2.0 * p < fmin(min1, min2)) {
+                e = d;
+                d = p / q;
+            } else {
+                d = xm;
+                e = d;
+            }
+        } else {
+            d = xm;
+            e = d;
+        }
+        a = b;
+        fa = fb;
+        if (fabs(d) > tol1) b += d;
+        else b += xm >= 0.0 ? fabs(tol1) : -fabs(tol1);
+        fb = eos_tb_resid(b, d0, r0, q0, ye);
+    }
+    return b;
+}
+
+// Table::recover (Palenzuela et al. 2015): 0 on success
+EOS_FN int eos_tb_to_prim(double d, double s, double tau, double ye, double* rho_out, double* v_out, double* p_out) {
+    double q = tau / d;
+    double r = s / d;
+    double lo = 1.0 + q;
+    double flo = eos_tb_resid(lo, d, r, q, ye);
+    double hi = 2.0 * lo;
+    double fhi = eos_tb_resid(hi, d, r, q, ye);
+    int n = 0;
+    while (!(flo * fhi < 0.0)) {
+        n += 1;
+        if (n > 30 || !(fhi - fhi == 0.0) || !(flo - flo == 0.0)) return 1;
+        hi *= 2.0;
+        fhi = eos_tb_resid(hi, d, r, q, ye);
+    }
+    double x = eos_tb_brent(lo, hi, flo, fhi, 1e-14 * lo, d, r, q, ye);
+    double rx = r / x;
+    double w = 1.0 / sqrt(1.0 - rx * rx);
+    double rho = d / w;
+    double eps = -1.0 + x * (1.0 - w * w) / w + w * (1.0 + q);
+    *p_out = eos_tb_pressure_of_eps(rho, eps, ye);
+    *rho_out = rho;
+    *v_out = rx;
+    return 0;
+}
+
+// Eos::enthalpy (for a table `gamma` is Y_e)
 EOS_FN double eos_enthalpy(double gamma, double rho, double p) {
+    if (EOS_TAB[0] == 2.0) {
+        double chi, kappa;
+        return 1.0 + eos_tb_state(rho, p, gamma, &chi, &kappa) + p / rho;
+    }
     if (EOS_TAB[0] == 0.0) return 1.0 + gamma / (gamma - 1.0) * p / rho;
     return 1.0 + eos_hyb_eps(rho, p) + p / rho;
 }
@@ -119,6 +353,11 @@ EOS_FN double eos_enthalpy(double gamma, double rho, double p) {
 // Eos::cs2 (not capped)
 EOS_FN double eos_cs2(double gamma, double rho, double p, double h) {
     if (EOS_TAB[0] == 0.0) return gamma * p / (rho * h);
+    if (EOS_TAB[0] == 2.0) {
+        double chi, kappa;
+        eos_tb_state(rho, p, gamma, &chi, &kappa);
+        return (chi + p * kappa / (rho * rho)) / h;
+    }
     double cs2h;
     eos_hyb_p_cs2h(rho, eos_hyb_eps(rho, p), p, &cs2h);
     return cs2h / h;
@@ -127,6 +366,7 @@ EOS_FN double eos_cs2(double gamma, double rho, double p, double h) {
 // Eos::atm_pressure
 EOS_FN double eos_atm_pressure(double gamma, double rho_atm) {
     if (EOS_TAB[0] == 0.0) return (gamma - 1.0) * rho_atm * 1e-6;
+    if (EOS_TAB[0] == 2.0) return eos_tb_pressure_at(rho_atm, EOS_TAB[1], eos_atm_ye(rho_atm));
     double ec;
     int i;
     return eos_cold(rho_atm, &ec, &i);
@@ -135,6 +375,7 @@ EOS_FN double eos_atm_pressure(double gamma, double rho_atm) {
 // Eos::cold_recovery_pressure
 EOS_FN double eos_cold_recovery_pressure(double gamma, double d) {
     if (EOS_TAB[0] == 0.0) return (gamma - 1.0) * d * 1e-6;
+    if (EOS_TAB[0] == 2.0) return eos_tb_pressure_at(d, EOS_TAB[1], gamma);
     double ec;
     int i;
     return eos_cold(d, &ec, &i);
@@ -162,6 +403,7 @@ EOS_FN double eos_recovery_tolerance() {
 
 // Eos::to_prim (1D): Newton–Raphson on the pressure. Returns 0 on success.
 EOS_FN int eos_to_prim(double gamma, double d, double s, double tau, double p_guess, double p_min, double* rho, double* vv, double* pp) {
+    if (EOS_TAB[0] == 2.0) return eos_tb_to_prim(d, s, tau, gamma, rho, vv, pp);
     double p = fmax(p_guess, 1e-15);
     double last = 1e300; // the last correction relative to p (Eos::to_prim's `last`, there infinity: only compared)
     for (int it = 0; it < 100; it++) {
