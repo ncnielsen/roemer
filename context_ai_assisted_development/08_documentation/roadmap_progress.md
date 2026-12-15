@@ -508,6 +508,23 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       every value equal. Open: GF16, GF17, GR23 on the RTX 4090; FUKA/LORENE and XCTS data with a table; Ye and T in
       the `fields` output and the tracers; the APR table of the study (SROEOS, to be generated or obtained);
       neutrino sources (leakage, M1) for Ye.*
+      *15 Dec 2026 (0.10, neutrino leakage; helper worktree branch on feat/tabulated-eos 42a6c40, not merged). Read in
+      the sources: Wen et al. 2026 sec. II use THC_M1 (gray, three species) with THC's WeakRates citing Galeazzi et al.
+      2013 and Radice et al. 2016, both after Ruffert, Janka & Schäfer 1996 app. A/B; IllinoisGRMHD's NRPyLeakage
+      (Werneck et al. 2023 sec. II.B, III.B; GRHayL source read) the same rates + bremsstrahlung (Burrows et al.
+      2006) and the optical depths of Neilsen et al. 2014. Done: module `neutrinos` (Ruffert A1–A21, B1–B23 with
+      NRPyLeakage's guards and D = 6; Takahashi Fermi integrals; path-of-least-resistance sweeps, converged at the
+      start over all levels, one per box step, ghost depths from the parent, restriction by means), operator split
+      at each box step (Radice et al. 2016 app. B: τ, D Ye semi-implicit), table composition block (mu_e, mu_p,
+      mu_n, Xn, Xp), `[neutrinos]` keys, `neutrinos` observer (L, N, ⟨E⟩), checkpoints. Results: rates vs Ruffert
+      written out independently 4e-14 (450 states); Fermi integrals within 2.3e-3; uniform sphere depth next to the
+      axes within 0.28 κh (two levels 0.21 κh_coarse), off-axis ≤ 1.44× (city-block); optically thin gas vs
+      one-zone RK4, first order (3.3e-3 in ε at 100 steps); zero rates bit for bit the run without neutrinos;
+      energy/lepton budget vs luminosities 3.3 %/2.6 % (first order); LS220 hot star (1.5 M☉, 10 MeV): L = 1.6e52,
+      1.7e52, 4.9e51 erg/s, two levels within 9 % of one. GPU (emulated): GF22 (4500 values, also as C++), GF23
+      (one level), GR26 (two levels; zero rates), coupled and Cowling, every value equal. Open: GF22, GF23, GR26 on
+      the RTX 4090; absorption/heating (M1), redshifted luminosities, heavy-nuclei scattering; M1 will take the
+      opacities (κ₀, κ₁ per species) and the free emission rates from `neutrinos::cell_rates`.*
 - [x] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
       *14 Dec 2026 (branch on the 0.8 integration branch b853985, processor only): the fluid on every box of the
       refinement tree, coupled to Z4c with Berger–Oliger sub-cycling (TVD RK3 on every box, as the one-level star).

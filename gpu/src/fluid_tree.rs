@@ -108,6 +108,10 @@ struct FBox {
     y_new: Option<CudaSlice<f64>>,
     own_ye: Option<CudaSlice<f64>>,
     up_ye: Option<CudaSlice<f64>>,
+    /// With neutrino leakage: the optical depths (6 per cell) and the second buffer of the sweeps; one-value
+    /// placeholders otherwise.
+    tau: CudaSlice<f64>,
+    tau2: CudaSlice<f64>,
 }
 
 impl FBox {
@@ -135,6 +139,10 @@ struct Kernels {
     restrict: CudaFunction,
     reflux: CudaFunction,
     density: CudaFunction,
+    /// The leakage's `lk_kappa`, `lk_sweep`, `lk_source` (leakage.cu).
+    lk_kappa: CudaFunction,
+    lk_sweep: CudaFunction,
+    lk_source: CudaFunction,
     /// `rf_fill_band` and `rf_restrict` (not in a Cowling run).
     band: Option<(CudaFunction, CudaFunction)>,
 }
@@ -154,6 +162,8 @@ struct Work {
     /// With a table: d(D Y_e)/dt and the D Y_e face fluxes (one-value placeholders otherwise).
     kye: CudaSlice<f64>,
     faces_ye: CudaSlice<f64>,
+    /// With neutrino leakage: the cells' opacities (6 per cell; a placeholder otherwise).
+    kap: CudaSlice<f64>,
 }
 
 /// A refined fluid run on the GPU.
@@ -180,6 +190,8 @@ pub struct GpuFluidTree {
     /// A tabulated EOS: the fluid carries D Y_e; its table on the device (kept alive for the module).
     tab: bool,
     _table: Option<CudaSlice<f64>>,
+    /// Neutrino leakage (`FluidTree::leakage`): the sweeps per box step and the rates' constants on the device.
+    leak: Option<(usize, CudaSlice<f64>)>,
 }
 
 /// The spacetime state with the source fields (zero) after the Z4c fields of every point.
@@ -264,8 +276,11 @@ impl GpuFluidTree {
             "fc_density",
             "eos_set",
             "eos_set_table",
+            "lk_kappa",
+            "lk_sweep",
+            "lk_source",
         ];
-        let f = gpu.load(&format!("{}\n{FLUID_CELLS_SRC}", kernel_source()), &names)?;
+        let f = gpu.load(&format!("{}\n{FLUID_CELLS_SRC}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC), &names)?;
         // the equation of state's table (roadmap 5e): fluid_cells.cu calls fluid.cu's helpers, which call eos.cu's
         // functions; without the table this module would evaluate the Γ-law
         if ft.fluids.iter().flatten().any(|c| c.eos != f0.eos) {
@@ -294,6 +309,9 @@ impl GpuFluidTree {
             restrict: f[11].clone(),
             reflux: f[12].clone(),
             density: f[13].clone(),
+            lk_kappa: f[16].clone(),
+            lk_sweep: f[17].clone(),
+            lk_source: f[18].clone(),
             band,
         };
         let s = gpu.stream.clone();
@@ -307,6 +325,11 @@ impl GpuFluidTree {
             flag: s.alloc_zeros::<i32>(2).map_err(err)?,
             kye: s.alloc_zeros::<f64>(1).map_err(err)?,
             faces_ye: s.alloc_zeros::<f64>(1).map_err(err)?,
+            kap: s.alloc_zeros::<f64>(1).map_err(err)?,
+        };
+        let leak = match &ft.leakage {
+            Some((lk, params)) => Some((lk.sweeps, crate::leakage::upload_params(&gpu, params)?)),
+            None => None,
         };
         let mut me = Self {
             gpu,
@@ -327,6 +350,7 @@ impl GpuFluidTree {
             transfers: std::cell::Cell::new((0, 0)),
             tab: f0.eos.is_tabulated(),
             _table: table,
+            leak,
         };
         let root = me.alloc_box(ft, 0, 0, root_space)?;
         me.boxes.push(vec![root]);
@@ -345,6 +369,7 @@ impl GpuFluidTree {
         let (n, nc) = (nd.grid.n(), nd.grid.n() - 1);
         let cells = nc * nc * nc;
         let yl = if self.tab { cells } else { 1 };
+        let tl = if self.leak.is_some() { 6 * cells } else { 1 };
         let space = if self.cowling {
             None
         } else {
@@ -391,6 +416,8 @@ impl GpuFluidTree {
             y_new: None,
             own_ye: None,
             up_ye: None,
+            tau: s.alloc_zeros::<f64>(tl).map_err(err)?,
+            tau2: s.alloc_zeros::<f64>(tl).map_err(err)?,
         })
     }
 
@@ -444,6 +471,12 @@ impl GpuFluidTree {
                     s.memcpy_htod(&fl.ye, &mut b.ye).map_err(err)?;
                     s.memcpy_htod(&fl.temp, &mut b.lt).map_err(err)?;
                 }
+                if self.leak.is_some() {
+                    if fl.tau.len() != fl.u.len() {
+                        return Err(format!("box ({l}, {i}): the fluid has no optical depths (FluidTree::enable_leakage)"));
+                    }
+                    s.memcpy_htod(&fl.tau.iter().flatten().copied().collect::<Vec<_>>(), &mut b.tau).map_err(err)?;
+                }
                 b.own_on = false;
                 b.up_on = false;
                 max_pts = max_pts.max(b.points());
@@ -470,7 +503,8 @@ impl GpuFluidTree {
         // the shared work arrays, for the largest box
         let w = &mut self.w;
         let yc = if self.tab { max_cells } else { 1 };
-        for (buf, len) in [(&mut w.k, 5 * max_cells), (&mut w.faces, 15 * max_cells), (&mut w.vert, VSZ * max_pts), (&mut w.cs, 11 * max_cells), (&mut w.dens, 2 * max_cells), (&mut w.kye, yc), (&mut w.faces_ye, 3 * yc)] {
+        let kc = if self.leak.is_some() { 6 * max_cells } else { 1 };
+        for (buf, len) in [(&mut w.k, 5 * max_cells), (&mut w.faces, 15 * max_cells), (&mut w.vert, VSZ * max_pts), (&mut w.cs, 11 * max_cells), (&mut w.dens, 2 * max_cells), (&mut w.kye, yc), (&mut w.faces_ye, 3 * yc), (&mut w.kap, kc)] {
             if buf.len() < len {
                 *buf = s.alloc_zeros::<f64>(len).map_err(err)?;
             }
@@ -512,6 +546,9 @@ impl GpuFluidTree {
                     f.dye = s.clone_dtoh(&b.dye).map_err(err)?;
                     f.ye = s.clone_dtoh(&b.ye).map_err(err)?;
                     f.temp = s.clone_dtoh(&b.lt).map_err(err)?;
+                }
+                if self.leak.is_some() {
+                    f.tau = s.clone_dtoh(&b.tau).map_err(err)?.chunks_exact(6).map(|v| std::array::from_fn(|k| v[k])).collect();
                 }
                 f.excised = self.excised;
             }
@@ -767,11 +804,55 @@ impl GpuFluidTree {
         self.check_flag(l, i)
     }
 
+    /// The leakage of box (l, i) at the start of its step of `dt`, as `FluidTree`'s `leak_box`: the ghost cells'
+    /// optical depths from the parent (`fc_ghosts` with six values, the parent's depths as they are), the cells'
+    /// metric from the spacetime (unless Cowling), the sweeps
+    /// (`lk_kappa`, `lk_sweep` into the second buffer, then the buffers swapped), the sources (`lk_source`).
+    fn leak_box(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
+        let Some((sweeps, lp)) = &self.leak else { return Ok(()) };
+        let s = self.stream();
+        if l > 0 {
+            let (lo, hi) = self.boxes.split_at_mut(l);
+            let c = &mut hi[0][i];
+            let p = &lo[l - 1][c.parent];
+            let (nc, pnc, ghost) = (c.nc as i32, p.nc as i32, c.ghost as i32);
+            let off = c.off.map(|v| v as i32);
+            let (w_old, w_new, nv6) = (1.0f64, 0.0f64, 6i32);
+            let cells = c.cells();
+            let mut kb = s.launch_builder(&self.k.ghosts);
+            kb.arg(&mut c.tau).arg(&nc).arg(&p.tau).arg(&p.tau).arg(&pnc);
+            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv6);
+            unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        }
+        let b = &mut self.boxes[l][i];
+        if let Some(sp) = &b.space {
+            cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
+        }
+        let (nc, h, ghost, cells) = (b.nc as i32, b.h, b.ghost as i32, b.cells());
+        for _ in 0..*sweeps {
+            let mut kb = s.launch_builder(&self.k.lk_kappa);
+            kb.arg(&b.q).arg(&b.ye).arg(&b.lt).arg(&b.tau).arg(&mut self.w.kap).arg(&nc).arg(lp);
+            unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+            let mut kb = s.launch_builder(&self.k.lk_sweep);
+            kb.arg(&b.tau).arg(&self.w.kap).arg(&b.met).arg(&mut b.tau2).arg(&nc).arg(&h).arg(&ghost);
+            unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+            std::mem::swap(&mut b.tau, &mut b.tau2);
+        }
+        let [ox, oy, oz] = b.origin;
+        let mut kb = s.launch_builder(&self.k.lk_source);
+        kb.arg(&mut b.u).arg(&mut b.dye).arg(&b.q).arg(&b.ye).arg(&b.lt).arg(&b.tau).arg(&b.met).arg(&nc).arg(&h);
+        kb.arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(lp).arg(&dt).arg(&ghost);
+        unsafe { kb.launch(blocks(cells)) }.map(|_| ()).map_err(err)
+    }
+
     /// Advance box (l, i) and its subtree by `dt`, as `FluidTree`'s `advance`: its step, its children's two
     /// steps each, then per child (in index order) the time history, the restriction of spacetime and fluid,
     /// and the refluxing; then the box's primitives.
     fn advance(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> Result<(), String> {
         let s = self.stream();
+        if self.leak.is_some() {
+            self.leak_box(l, i, dt).map_err(|e| format!("box ({l}, {i}), leakage: {e}"))?;
+        }
         let kids = self.children(l, i);
         let has_kids = !kids.is_empty();
         {
@@ -846,6 +927,12 @@ impl GpuFluidTree {
             if self.tab {
                 let mut kb = s.launch_builder(&self.k.restrict);
                 kb.arg(&mut p.dye).arg(&ch.dye).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv1);
+                unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
+            }
+            if self.leak.is_some() {
+                let nv6 = 6i32;
+                let mut kb = s.launch_builder(&self.k.restrict);
+                kb.arg(&mut p.tau).arg(&ch.tau).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv6);
                 unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
             }
             if self.reflux {

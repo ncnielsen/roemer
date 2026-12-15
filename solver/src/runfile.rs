@@ -537,6 +537,9 @@ pub struct EvolutionSpec {
     /// Fluids only: the atmosphere's treatment (`atm_threshold`, `atm_reset_below`, `atm_cold_below`,
     /// `atm_profile`, `atm_pressure_floor`; [`crate::fluid3d::Atmosphere`]). The default is that of earlier releases.
     pub atmosphere: crate::fluid3d::Atmosphere,
+    /// Fluids with a tabulated EOS: neutrino leakage (`[neutrinos]` with `scheme = "leakage"`;
+    /// [`crate::neutrinos`]); `None`: no neutrinos.
+    pub neutrinos: Option<crate::neutrinos::Leakage>,
 }
 
 impl std::fmt::Debug for EvolutionSpec {
@@ -552,6 +555,9 @@ impl std::fmt::Debug for EvolutionSpec {
         }
         if !self.atmosphere.is_default() {
             d.field("atmosphere", &self.atmosphere);
+        }
+        if let Some(n) = &self.neutrinos {
+            d.field("neutrinos", n);
         }
         d.finish()
     }
@@ -575,7 +581,7 @@ pub struct RunFile {
     pub observe: Vec<ObserveSpec>,
 }
 
-pub const OBSERVER_KINDS: [&str; 9] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers"];
+pub const OBSERVER_KINDS: [&str; 10] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "neutrinos"];
 
 fn table<'a>(root: &'a toml::Table, name: &str) -> Result<&'a toml::Table, String> {
     match root.get(name) {
@@ -737,7 +743,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         None => return Err("format = 2 is missing".into()),
     }
     for k in root.keys() {
-        if !["format", "grid", "initial_data", "gauge", "evolution", "observe", "fluid"].contains(&k.as_str()) {
+        if !["format", "grid", "initial_data", "gauge", "evolution", "observe", "fluid", "neutrinos"].contains(&k.as_str()) {
             return Err(format!("unknown section or key '{k}'"));
         }
     }
@@ -1190,6 +1196,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         },
         fluid_scheme,
         atmosphere,
+        neutrinos: neutrinos_section(&root, &initial_data)?,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
     // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
@@ -1279,7 +1286,72 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         }
         Some(_) => return Err("observe must be [[observe]] tables".into()),
     }
+    if let Some(i) = observe.iter().position(|o| o.kind == "neutrinos")
+        && evolution.neutrinos.is_none()
+    {
+        return Err(format!("[[observe {}]] kind = \"neutrinos\" needs [neutrinos] scheme = \"leakage\"", i + 1));
+    }
     Ok(RunFile { grid, initial_data, gauge, evolution, observe })
+}
+
+/// The `[neutrinos]` section (roadmap 0.10): `scheme = "leakage"` (or `"none"`), and optionally `sweeps` (optical-
+/// depth sweeps per box step, 1), `initial_sweeps` (2048) and `initial_tolerance` (10⁻⁸) for the depths at the
+/// start, `diffusion_factor` (6) and `processes` (a list of "beta", "pair", "plasmon", "bremsstrahlung"; all by
+/// default). Needs a tabulated EOS ([fluid.eos]).
+fn neutrinos_section(root: &toml::Table, initial_data: &InitialDataSpec) -> Result<Option<crate::neutrinos::Leakage>, String> {
+    let Some(n) = root.get("neutrinos") else { return Ok(None) };
+    let n = n.as_table().ok_or("[neutrinos] must be a table")?;
+    check_keys(n, "neutrinos", &["scheme", "sweeps", "initial_sweeps", "initial_tolerance", "diffusion_factor", "processes"])?;
+    match text(n, "neutrinos", "scheme", "")? {
+        "leakage" => {}
+        "none" => {
+            if n.len() > 1 {
+                return Err("[neutrinos] scheme = \"none\" takes no other keys".into());
+            }
+            return Ok(None);
+        }
+        "" => return Err("[neutrinos] scheme is required (\"leakage\" or \"none\")".into()),
+        "m1" => return Err("[neutrinos] scheme = \"m1\": the M1 transport is planned (roadmap 0.10); \"leakage\" is available".into()),
+        k => return Err(format!("[neutrinos] scheme = \"{k}\": \"leakage\" or \"none\"")),
+    }
+    let tabulated = match initial_data {
+        InitialDataSpec::Tov { eos: Some(e), .. } | InitialDataSpec::Stars { eos: Some(e), .. } => e.table.is_some(),
+        _ => false,
+    };
+    if !tabulated {
+        return Err("[neutrinos] leakage needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\" or \"stars\")".into());
+    }
+    let d = crate::neutrinos::Leakage::default();
+    let mut lk = crate::neutrinos::Leakage {
+        sweeps: int(n, "neutrinos", "sweeps", Some(d.sweeps))?,
+        initial_sweeps: int(n, "neutrinos", "initial_sweeps", Some(d.initial_sweeps))?,
+        initial_tolerance: num(n, "neutrinos", "initial_tolerance", Some(d.initial_tolerance))?,
+        diffusion: num(n, "neutrinos", "diffusion_factor", Some(d.diffusion))?,
+        ..d
+    };
+    if lk.sweeps == 0 {
+        return Err("[neutrinos] sweeps must be at least 1".into());
+    }
+    if lk.initial_tolerance.is_nan() || lk.diffusion.is_nan() || lk.initial_tolerance <= 0.0 || lk.diffusion <= 0.0 {
+        return Err("[neutrinos] initial_tolerance and diffusion_factor must be positive".into());
+    }
+    if let Some(v) = n.get("processes") {
+        let a = v.as_array().ok_or("[neutrinos] processes: a list of \"beta\", \"pair\", \"plasmon\", \"bremsstrahlung\"")?;
+        lk.beta = false;
+        lk.pair = false;
+        lk.plasmon = false;
+        lk.bremsstrahlung = false;
+        for p in a {
+            match p.as_str() {
+                Some("beta") => lk.beta = true,
+                Some("pair") => lk.pair = true,
+                Some("plasmon") => lk.plasmon = true,
+                Some("bremsstrahlung") => lk.bremsstrahlung = true,
+                _ => return Err(format!("[neutrinos] processes: '{p}' (one of \"beta\", \"pair\", \"plasmon\", \"bremsstrahlung\")")),
+            }
+        }
+    }
+    Ok(Some(lk))
 }
 
 /// Whether `text` is a format-2 file (so callers can dispatch format 1 to a study's reader).

@@ -74,6 +74,18 @@ pub const H_DZI: usize = 10;
 pub const H_ZL: usize = 11;
 pub const H_SHIFT: usize = 12;
 pub const H_YCOLD: usize = 13;
+/// The offset in [`Table::data`] of the composition block ([`NC`] values per node: μ_e, μ_p, μ_n in MeV, the
+/// free-neutron and free-proton mass fractions X_n, X_p; index NC (i + n_ρ (j + n_T k)) + c), for the neutrino
+/// leakage ([`crate::neutrinos`]).
+pub const H_COMP: usize = 14;
+
+/// Composition values per node: μ_e, μ_p, μ_n (MeV), X_n, X_p.
+pub const NC: usize = 5;
+pub const C_MU_E: usize = 0;
+pub const C_MU_P: usize = 1;
+pub const C_MU_N: usize = 2;
+pub const C_XN: usize = 3;
+pub const C_XP: usize = 4;
 
 /// ln 10 (for the tables' log₁₀).
 const LN10: f64 = std::f64::consts::LN_10;
@@ -141,11 +153,13 @@ impl Table {
                 }
             }
         }
-        Self::assemble(xs, ys, zs, q, mu, shift, t_cold, source)
+        Self::assemble(xs, ys, zs, q, mu, None, shift, t_cold, source)
     }
 
+    /// `comp`: the composition block ([`NC`] per node); `None`: μ_e = μ_ν, μ_p = μ_n = 0, X_n = 1 − Y_e, X_p = Y_e
+    /// (synthetic tables; [`Table::set_composition`] replaces it).
     #[allow(clippy::too_many_arguments)]
-    fn assemble(xs: Vec<f64>, ys: Vec<f64>, zs: Vec<f64>, q: Vec<f64>, mu: Vec<f64>, shift: f64, t_cold: f64, source: &str) -> Result<Self, String> {
+    fn assemble(xs: Vec<f64>, ys: Vec<f64>, zs: Vec<f64>, q: Vec<f64>, mu: Vec<f64>, comp: Option<Vec<f64>>, shift: f64, t_cold: f64, source: &str) -> Result<Self, String> {
         let (nr, nt, ny) = (xs.len(), ys.len(), zs.len());
         if nr < 2 || nt < 2 || ny < 2 {
             return Err(format!("{source}: a table needs at least two nodes per axis (got {nr} x {nt} x {ny})"));
@@ -176,6 +190,20 @@ impl Table {
         data.extend_from_slice(&zs);
         data.extend_from_slice(&q);
         data.extend(std::iter::repeat_n(0.0, nr));
+        data[H_COMP] = data.len() as f64;
+        match comp {
+            Some(c) => data.extend_from_slice(&c),
+            None => {
+                for k in 0..ny {
+                    for j in 0..nt {
+                        for i in 0..nr {
+                            let n = i + nr * (j + nt * k);
+                            data.extend_from_slice(&[mu[n], 0.0, 0.0, 1.0 - zs[k], zs[k]]);
+                        }
+                    }
+                }
+            }
+        }
         let mut t = Self { data, nr, nt, ny, mu, source: source.to_string(), t_cold: tc.exp() };
         t.beta_equilibrium();
         Ok(t)
@@ -220,12 +248,20 @@ impl Table {
             q[NQ * i + Q_KAPPA] = dpderho[i] / DENSITY_UNIT_CGS;
         }
         let mu: Vec<f64> = (0..n).map(|i| mue[i] + mup[i] - mun[i]).collect();
-        Self::assemble(xs, ys, ye, q, mu, shift_cgs / c2, t_cold, &src)
+        // the composition for the neutrino leakage (crate::neutrinos): μ_e, μ_p, μ_n and the free nucleons' mass
+        // fractions
+        let (xn, xp) = (sized("Xn", n)?, sized("Xp", n)?);
+        let mut comp = Vec::with_capacity(NC * n);
+        for i in 0..n {
+            comp.extend_from_slice(&[mue[i], mup[i], mun[i], xn[i], xp[i]]);
+        }
+        Self::assemble(xs, ys, ye, q, mu, Some(comp), shift_cgs / c2, t_cold, &src)
     }
 
     /// Write the table in the stellarcollapse.org layout (cgs, log₁₀; [`Table::read`] reads it back), with the energy
     /// shift `shift_cgs` (erg/g, at least the table's own) and μ_e, μ_p, μ_n chosen so that μ_e + μ_p − μ_n is the
-    /// table's μ_ν (μ_p = μ_n = 0). For tests and for passing synthetic tables to other programs.
+    /// table's μ_ν (μ_p = μ_n = 0), or the composition block's μ_e, μ_p, μ_n and X_n, X_p where
+    /// [`Table::set_composition`] set them. For tests and for passing synthetic tables to other programs.
     pub fn write_stellarcollapse(&self, path: &std::path::Path, shift_cgs: f64) -> Result<(), String> {
         use hdf5_pure::FileBuilder;
         let (nr, nt, ny) = (self.nr, self.nt, self.ny);
@@ -242,7 +278,7 @@ impl Table {
         b.create_dataset("logtemp").with_f64_data(&lt);
         b.create_dataset("ye").with_f64_data(&ye);
         b.create_dataset("energy_shift").with_f64_data(&[shift_cgs]);
-        let mut cols: Vec<Vec<f64>> = (0..7).map(|_| Vec::with_capacity(n)).collect();
+        let mut cols: Vec<Vec<f64>> = (0..9).map(|_| Vec::with_capacity(n)).collect();
         for k in 0..ny {
             for j in 0..nt {
                 for i in 0..nr {
@@ -252,13 +288,16 @@ impl Table {
                     cols[1].push((eps + shift_cgs).log10());
                     cols[2].push(self.node(Q_CHI, i, j, k) * c2);
                     cols[3].push(self.node(Q_KAPPA, i, j, k) * DENSITY_UNIT_CGS);
-                    cols[4].push(self.mu[i + nr * (j + nt * k)]);
-                    cols[5].push(0.0);
-                    cols[6].push(0.0);
+                    let c = self.comp_node(i, j, k);
+                    cols[4].push(c[C_MU_E]);
+                    cols[5].push(c[C_MU_P]);
+                    cols[6].push(c[C_MU_N]);
+                    cols[7].push(c[C_XN]);
+                    cols[8].push(c[C_XP]);
                 }
             }
         }
-        for (name, c) in ["logpress", "logenergy", "dpdrhoe", "dpderho", "mu_e", "mu_p", "mu_n"].iter().zip(&cols) {
+        for (name, c) in ["logpress", "logenergy", "dpdrhoe", "dpderho", "mu_e", "mu_p", "mu_n", "Xn", "Xp"].iter().zip(&cols) {
             b.create_dataset(name).with_f64_data(c).with_shape(&[ny as u64, nt as u64, nr as u64]);
         }
         let bytes = b.finish().map_err(|e| format!("HDF5: {e}"))?;
@@ -278,6 +317,47 @@ impl Table {
             _ => self.nr + self.nt,
         };
         self.data[HEADER + off + i]
+    }
+
+    /// The composition block's values at node (i, j, k).
+    fn comp_node(&self, i: usize, j: usize, k: usize) -> [f64; NC] {
+        let o = self.data[H_COMP] as usize + NC * (i + self.nr * (j + self.nt * k));
+        std::array::from_fn(|c| self.data[o + c])
+    }
+
+    /// Composition value c linear in (x, z) at the temperature node j (`eos_tb_cbxz`).
+    #[inline]
+    fn comp_bxz(&self, c: usize, i: usize, fx: f64, j: usize, k: usize, fz: f64) -> f64 {
+        let o = self.data[H_COMP] as usize;
+        let at = |i: usize, k: usize| self.data[o + NC * (i + self.nr * (j + self.nt * k)) + c];
+        let a = lerp(at(i, k), at(i + 1, k), fx);
+        let b = lerp(at(i, k + 1), at(i + 1, k + 1), fx);
+        lerp(a, b, fz)
+    }
+
+    /// μ_e, μ_p, μ_n (MeV), X_n, X_p at (ρ, y = ln T, Y_e) (`eos_tb_comp`): trilinear in (ln ρ, ln T, Y_e), as the
+    /// other quantities (GRHayL's `NRPyEOS_linterp_one` interpolates the chemical potentials and mass fractions
+    /// linearly too).
+    pub fn composition_at(&self, rho: f64, y: f64, ye: f64) -> [f64; NC] {
+        let (i, fx) = self.locate(0, Self::ln_pos(rho));
+        let (j, fy) = self.locate(1, y);
+        let (k, fz) = self.locate(2, ye);
+        std::array::from_fn(|c| lerp(self.comp_bxz(c, i, fx, j, k, fz), self.comp_bxz(c, i, fx, j + 1, k, fz), fy))
+    }
+
+    /// Replace the composition block by `f(ρ, T, Y_e)` = [μ_e, μ_p, μ_n, X_n, X_p] at every node (synthetic tables
+    /// for the neutrino tests; ρ in code units, T in MeV).
+    pub fn set_composition(&mut self, f: impl Fn(f64, f64, f64) -> [f64; NC]) {
+        let o = self.data[H_COMP] as usize;
+        for k in 0..self.ny {
+            for j in 0..self.nt {
+                for i in 0..self.nr {
+                    let v = f(self.axis(0, i).exp(), self.axis(1, j).exp(), self.axis(2, k));
+                    let n = o + NC * (i + self.nr * (j + self.nt * k));
+                    self.data[n..n + NC].copy_from_slice(&v);
+                }
+            }
+        }
     }
 
     fn cold_ye_node(&self, i: usize) -> f64 {

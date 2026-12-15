@@ -490,6 +490,18 @@ pub fn describe(rf: &RunFile) -> String {
     if let Some(eos) = rf.initial_data.fluid_eos() {
         s += &format!("; equation of state: {}", eos.describe());
     }
+    if let Some(n) = &rf.evolution.neutrinos {
+        let procs: Vec<&str> = [(n.beta, "beta"), (n.pair, "pair"), (n.plasmon, "plasmon"), (n.bremsstrahlung, "bremsstrahlung")].iter().filter(|p| p.0).map(|p| p.1).collect();
+        s += &format!(
+            "; neutrinos: leakage (Ruffert et al. 1996 rates as NRPyLeakage, nu_e, anti-nu_e, nu_x; processes: {}; diffusion factor {}; optical depths by path of least resistance, {} sweep(s) per box step, at the start up to {} to {:e}), operator split; 6 optical depths per cell, about {:.2} GB more",
+            if procs.is_empty() { "none (zero rates)".to_string() } else { procs.join(", ") },
+            n.diffusion,
+            n.sweeps,
+            n.initial_sweeps,
+            n.initial_tolerance,
+            pts as f64 * 12.0 * 8.0 / 1e9
+        );
+    }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
     let boxes: Vec<(usize, usize)> = (0..g.levels)
