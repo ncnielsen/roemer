@@ -1,0 +1,29 @@
+# Film of the migration: migration_h025_box24.toml on the CPU to t = 400 (about three oscillations), plus a
+# `fields` observer writing the plane z = 0 every 2: density, pressure, velocity and the lapse.
+# Render with benchmarks/tools/render_fields.py migration_h025_box24_movie_fields.xmf.
+format = 2
+[grid]
+spacing = 0.25
+points = 193
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+[evolution]
+t_end = 400.0
+device = "cpu"
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "constraints"
+every = 10.0
+r_out = 10.0
+[[observe]]
+kind = "fields"
+every = 2.0
+fields = ["rho", "press", "vel", "alpha", "chi"]
+plane = "xy"
+precision = "single"
