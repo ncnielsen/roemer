@@ -1,12 +1,13 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/nr-logo-dark.svg"><img src="docs/logo/nr-logo-light.svg" alt="numerical-relativity" width="320"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/nr-logo-dark.svg"><img src="docs/logo/nr-logo-light.svg" alt="Roemer (NR)" width="320"></picture></p>
 
-# numerical-relativity
+# Roemer
 
-Open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
+**Roemer** is open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
 gravitational waves, on the processor or on NVIDIA and AMD graphics cards, every GPU result verified to the
-last bit. This repository holds the software's crates, its benchmarks, and the studies done with it.
+last bit. This repository holds its crates (named `numerical-relativity…`), its benchmarks, and the studies done
+with it. The name honours Ole Rømer, who first measured the speed of light (1676).
 
-Everything about the software is documented once, on the website, and this file links to it:
+Everything about Roemer is documented once, on the website, and this file links to it:
 
 | What | Where |
 |---|---|
