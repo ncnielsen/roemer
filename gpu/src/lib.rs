@@ -39,6 +39,7 @@ mod emulate;
 pub mod fluid;
 pub mod fluid_tree;
 pub mod leakage;
+pub mod m1;
 pub mod poisson;
 pub mod refine;
 pub mod refine_tree;
