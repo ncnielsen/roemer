@@ -1020,6 +1020,20 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         },
         fluid_scheme,
     };
+    // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
+    // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
+    // coarsest step must stay below that, or β grows by a large factor every coarse step (a binary-neutron-star
+    // run with η = 2 and a coarsest step of 6 failed at its second step, 15 Dec 2026)
+    let p = &gauge.params;
+    if p.evolve_shift && !p.harmonic_shift && p.eta * evolution.courant * grid.spacing > 2.0 {
+        return Err(format!(
+            "[gauge] eta = {} with a coarsest time step of {} (courant × spacing): η·Δt = {:.2} makes the Gamma driver's damping unstable on the coarsest level; keep η·Δt ≤ 2 (eta ≤ {:.3} here)",
+            p.eta,
+            evolution.courant * grid.spacing,
+            p.eta * evolution.courant * grid.spacing,
+            2.0 / (evolution.courant * grid.spacing)
+        ));
+    }
     if scheme_given && !initial_data.is_star() {
         return Err("[evolution] fluid_reconstruction, fluid_riemann and fluid_positivity apply to fluids (initial_data kind = \"tov\", \"stars\", or \"xcts\" with a star) only".into());
     }
@@ -1265,6 +1279,18 @@ radius = 10.0
         let one = format!("{base}file = \"b\"\n[[initial_data.star_centre]]\nposition = [-15.0, 0.0, 0.0]\n");
         assert!(parse(&one).unwrap_err().contains("two stars"));
         assert!(parse(&two.replacen("position", "centre", 1)).unwrap_err().contains("unknown key 'centre'"));
+    }
+
+    /// The Gamma driver's damping η times the coarsest step must stay at or below 2 (explicit Runge–Kutta on the stiff
+    /// term −η β^i): η = 2 with Δt = 6 is refused, η = 0.3 accepted, and a frozen or harmonic shift is not checked.
+    #[test]
+    fn gamma_driver_damping_must_be_stable_on_the_coarsest_level() {
+        let base = "format = 2\n[grid]\nspacing = 24.0\npoints = 21\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n";
+        let e = parse(base).unwrap_err();
+        assert!(e.contains("η·Δt = 12.00") && e.contains("eta ≤ 0.333"), "{e}");
+        assert!(parse(&format!("{base}[gauge]\neta = 0.3\n")).is_ok());
+        assert!(parse(&format!("{base}[gauge]\nshift = \"frozen\"\n")).is_ok());
+        assert!(parse(&base.replace("spacing = 24.0", "spacing = 4.0")).is_ok());
     }
 
     /// `[evolution] fluid_reconstruction`, `fluid_riemann`, `fluid_positivity` (roadmap 5d): the default scheme when

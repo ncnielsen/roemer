@@ -53,7 +53,7 @@ The time step is dt = h/4.
 | `lapse` | `"1+log"` | `"1+log"`, `"harmonic"` or `"frozen"` |
 | `shift` | `"gamma-driver"` | `"gamma-driver"` or `"frozen"` |
 | `kappa1`, `kappa2` | 0.02, 0.0 | Z4c constraint damping |
-| `eta` | 2.0 | Gamma-driver damping |
+| `eta` | 2.0 | Gamma-driver damping; η times the coarsest time step (courant × spacing) must be at most 2, or the damping itself grows on the coarsest level: large grids need a smaller η (the run file is refused otherwise) |
 
 ## `[observe]`
 
