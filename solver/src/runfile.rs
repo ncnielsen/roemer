@@ -138,6 +138,7 @@
 //! of their parent at a time).
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 pub const FORMAT: i64 = 2;
 
@@ -264,19 +265,53 @@ impl std::fmt::Debug for XctsStarSpec {
 /// [`crate::eos::builtin_names`]) or `eos = { k0 = …, gammas = […], densities = […] }` (explicit pieces, G = c = M_sun
 /// = 1), with the thermal index `gamma_th` (default 1.75). Left out (or `eos = "polytrope"`): the polytrope
 /// p = K ρ^Γ evolved as a Γ-law ideal gas, as before 0.9.
-#[derive(Clone, Debug, PartialEq)]
+///
+/// A tabulated nuclear EOS (roadmap 0.10) is given in its own section, `[fluid.eos]` with `kind = "tabulated"`
+/// ([`TableSpec`]); it is then this spec with the name "tabulated".
+#[derive(Clone, PartialEq)]
 pub struct EosSpec {
-    /// A built-in name, or empty for explicit pieces.
+    /// A built-in name, or empty for explicit pieces, or "tabulated" (then `table` is set).
     pub name: String,
     pub k0: f64,
     pub gammas: Vec<f64>,
     pub densities: Vec<f64>,
     pub gamma_th: f64,
+    pub table: Option<TableSpec>,
+}
+
+/// `[fluid.eos]` with `kind = "tabulated"`: a stellarcollapse.org table ([`crate::eos::tabulated`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TableSpec {
+    /// The HDF5 file (relative to where nr-run runs).
+    pub path: String,
+    /// The temperature of the cold, β-equilibrated slice of the initial data, MeV (default 0.01, as Wen et al. 2026).
+    pub cold_temperature: f64,
+    /// The atmosphere's temperature, MeV (default 0.01).
+    pub atm_temperature: f64,
+    /// The atmosphere's Y_e; None: β-equilibrium of the cold slice at the floor density.
+    pub atm_ye: Option<f64>,
+}
+
+/// The `Debug` form is part of a run's checkpoint identity: without a table it prints as the derived form before
+/// 0.10 did.
+impl std::fmt::Debug for EosSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("EosSpec");
+        d.field("name", &self.name).field("k0", &self.k0).field("gammas", &self.gammas).field("densities", &self.densities).field("gamma_th", &self.gamma_th);
+        if let Some(t) = &self.table {
+            d.field("table", t);
+        }
+        d.finish()
+    }
 }
 
 impl EosSpec {
-    /// The fluid's equation of state.
+    /// The fluid's equation of state (a table is read once per program run and kept).
     pub fn build(&self) -> Result<crate::eos::Eos, String> {
+        if let Some(t) = &self.table {
+            let table = crate::eos::tabulated::load(Path::new(&t.path), t.cold_temperature)?;
+            return Ok(crate::eos::Eos::Tabulated(crate::eos::Tabulated::new(table, t.atm_temperature, t.atm_ye.unwrap_or(-1.0))));
+        }
         let cold = if self.name.is_empty() { crate::eos::PiecewisePolytrope::new(self.k0, &self.gammas, &self.densities)? } else { crate::eos::PiecewisePolytrope::builtin(&self.name)? };
         Ok(crate::eos::Eos::Hybrid(crate::eos::Hybrid { cold, gamma_th: self.gamma_th }))
     }
@@ -307,7 +342,7 @@ fn eos_spec(t: &toml::Table, sec: &str) -> Result<Option<EosSpec>, String> {
     let mut spec = match t.get("eos") {
         None => None,
         Some(toml::Value::String(s)) if s == "polytrope" => None,
-        Some(toml::Value::String(s)) => Some(EosSpec { name: s.clone(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0 }),
+        Some(toml::Value::String(s)) => Some(EosSpec { name: s.clone(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0, table: None }),
         Some(toml::Value::Table(p)) => {
             check_keys(p, &format!("{sec}.eos"), &["k0", "gammas", "densities"])?;
             let list = |key: &str| -> Result<Vec<f64>, String> {
@@ -317,7 +352,7 @@ fn eos_spec(t: &toml::Table, sec: &str) -> Result<Option<EosSpec>, String> {
                     _ => Err(format!("[{sec}] eos.{key} must be a list of numbers")),
                 }
             };
-            Some(EosSpec { name: String::new(), k0: num(p, &format!("{sec}.eos"), "k0", None)?, gammas: list("gammas")?, densities: list("densities")?, gamma_th: 0.0 })
+            Some(EosSpec { name: String::new(), k0: num(p, &format!("{sec}.eos"), "k0", None)?, gammas: list("gammas")?, densities: list("densities")?, gamma_th: 0.0, table: None })
         }
         Some(_) => return Err(format!("[{sec}] eos must be a name (\"sly\", …, \"polytrope\") or a table of pieces {{ k0, gammas, densities }}")),
     };
@@ -618,6 +653,83 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
     Ok(ps)
 }
 
+/// The `[fluid]` section (roadmap 0.10): `[fluid.eos]` with `kind = "tabulated"`, `table` (path), and optionally
+/// `cold_temperature`, `atm_temperature` (MeV) and `atm_ye`; given to the stars of `tov` and `stars` in place of
+/// `k`/`gamma`/`eos` (refused alongside them). The table is read here, so that `nr-run check` finds a wrong file and
+/// densities outside it.
+fn fluid_section(root: &toml::Table, id: &toml::Table, initial_data: InitialDataSpec) -> Result<InitialDataSpec, String> {
+    let Some(fl) = root.get("fluid") else { return Ok(initial_data) };
+    let fl = fl.as_table().ok_or("[fluid] must be a table")?;
+    check_keys(fl, "fluid", &["eos"])?;
+    let Some(e) = fl.get("eos") else { return Ok(initial_data) };
+    let e = e.as_table().ok_or("[fluid.eos] must be a table")?;
+    check_keys(e, "fluid.eos", &["kind", "table", "cold_temperature", "atm_temperature", "atm_ye"])?;
+    match text(e, "fluid.eos", "kind", "")? {
+        "tabulated" => {}
+        "" => return Err("[fluid.eos] kind is required (\"tabulated\")".into()),
+        k => return Err(format!("[fluid.eos] kind = \"{k}\": only \"tabulated\" (the analytic equations of state are given in [initial_data]: gamma, or eos = \"sly\", …)")),
+    }
+    let path = text(e, "fluid.eos", "table", "")?;
+    if path.is_empty() {
+        return Err("[fluid.eos] table = \"path/to/table.h5\" is required (a stellarcollapse.org table)".into());
+    }
+    let spec = TableSpec {
+        path: path.to_string(),
+        cold_temperature: num(e, "fluid.eos", "cold_temperature", Some(0.01))?,
+        atm_temperature: num(e, "fluid.eos", "atm_temperature", Some(0.01))?,
+        atm_ye: match e.get("atm_ye") {
+            None => None,
+            Some(_) => Some(num(e, "fluid.eos", "atm_ye", None)?),
+        },
+    };
+    if !(spec.cold_temperature > 0.0 && spec.atm_temperature > 0.0) {
+        return Err("[fluid.eos] cold_temperature and atm_temperature must be positive (MeV)".into());
+    }
+    let es = EosSpec { name: "tabulated".into(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0, table: Some(spec.clone()) };
+    let eos = es.build().map_err(|m| format!("[fluid.eos] {m}"))?;
+    let crate::eos::Eos::Tabulated(tab) = eos else { unreachable!() };
+    let [(r0, r1), (t0, t1), (y0, y1)] = tab.table.ranges();
+    let u = crate::eos::DENSITY_UNIT_CGS;
+    for (what, t) in [("cold_temperature", spec.cold_temperature), ("atm_temperature", spec.atm_temperature)] {
+        if !(t >= t0 * (1.0 - 1e-12) && t <= t1 * (1.0 + 1e-12)) {
+            return Err(format!("[fluid.eos] {what} = {t} MeV lies outside the table ({t0:.4e} to {t1:.4e} MeV)"));
+        }
+    }
+    if let Some(y) = spec.atm_ye {
+        if !(y >= y0 && y <= y1) {
+            return Err(format!("[fluid.eos] atm_ye = {y} lies outside the table ({y0} to {y1})"));
+        }
+    }
+    if let Some(k) = ["k", "gamma", "eos", "gamma_th"].iter().find(|k| id.contains_key(**k)) {
+        return Err(format!("[initial_data] {k}: the equation of state is the table of [fluid.eos]; leave {k} out"));
+    }
+    let check_rho = |rho_atm: f64, rho_c: &[f64]| -> Result<(), String> {
+        if rho_atm < r0 * (1.0 - 1e-12) {
+            return Err(format!("[initial_data] rho_atm = {rho_atm:e} lies below the table's lowest density {r0:.4e} ({:.4e} g/cm^3)", r0 * u));
+        }
+        if let Some(c) = rho_c.iter().find(|c| **c > r1) {
+            return Err(format!("[initial_data] rho_c = {c:e} lies above the table's highest density {r1:.4e} ({:.4e} g/cm^3)", r1 * u));
+        }
+        Ok(())
+    };
+    match initial_data {
+        InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, .. } => {
+            check_rho(rho_atm, &[rho_c])?;
+            Ok(InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, eos: Some(es) })
+        }
+        InitialDataSpec::Stars { gamma, rho_atm, stars, .. } => {
+            if let Some(toml::Value::Array(a)) = id.get("star") {
+                if a.iter().any(|s| s.as_table().is_some_and(|t| t.contains_key("k"))) {
+                    return Err("[[initial_data.star]] k: the equation of state is the table of [fluid.eos]; leave k out".into());
+                }
+            }
+            check_rho(rho_atm, &stars.iter().map(|s| s.rho_c).collect::<Vec<_>>())?;
+            Ok(InitialDataSpec::Stars { gamma, rho_atm, stars, eos: Some(es) })
+        }
+        _ => Err("[fluid.eos] a tabulated equation of state is available for kind = \"tov\" and \"stars\" (the stars from the table's cold, β-equilibrated slice); imported LORENE data and the XCTS star with a table are not yet".into()),
+    }
+}
+
 /// Parse a format-2 run file.
 pub fn parse(text_in: &str) -> Result<RunFile, String> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
@@ -627,7 +739,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         None => return Err("format = 2 is missing".into()),
     }
     for k in root.keys() {
-        if !["format", "grid", "initial_data", "gauge", "evolution", "observe"].contains(&k.as_str()) {
+        if !["format", "grid", "initial_data", "gauge", "evolution", "observe", "fluid"].contains(&k.as_str()) {
             return Err(format!("unknown section or key '{k}'"));
         }
     }
@@ -940,6 +1052,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             InitialDataSpec::Other { kind: other.to_string(), table: t }
         }
     };
+    let initial_data = fluid_section(&root, id, initial_data)?;
     // gauge
     let empty = toml::Table::new();
     let ga = match root.get("gauge") {

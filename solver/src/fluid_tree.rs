@@ -44,7 +44,7 @@
 
 use crate::eos::Eos;
 use crate::fluid3d::{Atmosphere, Cons5, Prim5};
-use crate::fluid_cells::{prolong, CellFluid, Faces};
+use crate::fluid_cells::{prolong, prolong_scalar, CellFluid, Faces, FacesYe};
 use crate::fluid_scheme::FluidScheme;
 use crate::refinement::Refined;
 use crate::refinement_tree::{FollowTarget, RefinedTree};
@@ -65,6 +65,9 @@ pub struct FluidTree {
     own: Vec<Vec<Option<Faces>>>,
     /// Per box of level ≥ 1: the flux integral over its parent's step (its two steps).
     up: Vec<Vec<Option<Faces>>>,
+    /// The same for the flux of D Y_e (a tabulated EOS).
+    own_ye: Vec<Vec<Option<FacesYe>>>,
+    up_ye: Vec<Vec<Option<FacesYe>>>,
 }
 
 /// What a box needs from its parent while it steps.
@@ -76,6 +79,9 @@ struct Parent<'a> {
     ph: f64,
     u_old: &'a [Cons5],
     u_new: &'a [Cons5],
+    /// D Y_e of the parent before and after its step (empty without a table).
+    dye_old: &'a [f64],
+    dye_new: &'a [f64],
     pnc: usize,
     /// The parent cell index of the child's cell 0, per axis.
     off: [usize; 3],
@@ -95,6 +101,21 @@ pub fn cell_offset(p: &CellFluid, c: &CellFluid) -> [usize; 3] {
 
 fn zero_faces(n: usize) -> Faces {
     std::array::from_fn(|_| vec![[0.0; 5]; n])
+}
+
+fn zero_faces_ye(n: usize) -> FacesYe {
+    std::array::from_fn(|_| vec![0.0; n])
+}
+
+/// acc += c F for the D Y_e fluxes.
+fn accumulate_ye(acc: &mut Option<FacesYe>, f: &FacesYe, c: f64) {
+    if let Some(acc) = acc {
+        for a in 0..3 {
+            for (x, y) in acc[a].iter_mut().zip(&f[a]) {
+                *x += c * y;
+            }
+        }
+    }
 }
 
 /// acc += c F (every face).
@@ -139,7 +160,7 @@ impl FluidTree {
             }
         }
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
-        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new() };
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new() };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
             for c in 0..ft.fluids[l].len() {
@@ -155,6 +176,40 @@ impl FluidTree {
     fn reset_registers(&mut self) {
         self.own = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
         self.up = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
+        self.own_ye = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
+        self.up_ye = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
+    }
+
+    /// Set Y_e of every cell from `ye(x)` (global cell centres; a tabulated EOS), the conserved variables from the
+    /// primitives, then the coarse cells under finer boxes from their children, as at the start: for initial data
+    /// whose Y_e is not the cold slice's β-equilibrium (tests).
+    pub fn set_ye(&mut self, ye: impl Fn([f64; 3]) -> f64) -> Result<(), String> {
+        if !self.has_ye() {
+            return Err("Y_e needs a tabulated equation of state".into());
+        }
+        for f in self.fluids.iter_mut().flatten() {
+            for p in 0..f.u.len() {
+                let rho_atm = f.rho_atm_at(p);
+                if f.q[p][0] > rho_atm {
+                    let y = ye(f.centre_of(p));
+                    f.set_ye(p, y);
+                }
+            }
+        }
+        for l in (1..self.fluids.len()).rev() {
+            for c in 0..self.fluids[l].len() {
+                self.restrict(l, c)?;
+            }
+            for i in 0..self.fluids[l - 1].len() {
+                self.fluids[l - 1][i].update_primitives()?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the fluids carry D Y_e (a tabulated EOS).
+    pub fn has_ye(&self) -> bool {
+        self.fluids[0][0].eos.is_tabulated()
     }
 
     /// Set the hydro-excision of every box (as [`crate::fluid3d::Fluid3d`]'s, about the global `centre`).
@@ -198,21 +253,23 @@ impl FluidTree {
 
     /// The stage rates of box (l, i): the fluid's on its cells (with its face fluxes) and, unless Cowling, Z4c's
     /// with the fluid's stress-energy as the source (as [`crate::fluid3d::FluidZ4c`]).
-    fn rates(&mut self, l: usize, i: usize) -> Result<(Vec<f64>, Vec<Cons5>, Faces), String> {
+    #[allow(clippy::type_complexity)]
+    fn rates(&mut self, l: usize, i: usize) -> Result<(Vec<f64>, Vec<Cons5>, Faces, Vec<f64>, FacesYe), String> {
         let grid = &mut self.tree.levels[l][i].grid;
         let fluid = &mut self.fluids[l][i];
         if !self.cowling {
             fluid.refresh_metric(grid);
         }
         let u = fluid.u.clone();
-        let (kf, faces) = fluid.rhs(&u)?;
+        let dye = fluid.dye.clone();
+        let (kf, ky, faces, faces_ye) = fluid.rhs_ye(&u, &dye)?;
         let kz = if self.cowling {
             Vec::new()
         } else {
             grid.set_source(Some(std::sync::Arc::new(fluid.stress_energy_points())));
             grid.rhs(&self.params, self.eps_ko)
         };
-        Ok((kz, kf, faces))
+        Ok((kz, kf, faces, ky, faces_ye))
     }
 
     /// Fill box (l, i)'s ghost cells from the parent at parent-step fraction `s`.
@@ -231,6 +288,10 @@ impl FluidTree {
                     let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
                     let idx = fluid.idx(i, j, k);
                     fluid.u[idx] = prolong(&pu, p.pnc, pc, side);
+                    if !p.dye_old.is_empty() {
+                        let py = |q: usize| -> f64 { w_old * p.dye_old[q] + w_new * p.dye_new[q] };
+                        fluid.dye[idx] = prolong_scalar(&py, p.pnc, pc, side);
+                    }
                 }
             }
         }
@@ -272,13 +333,19 @@ impl FluidTree {
         let z0 = if cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
         self.fluids[l][i].stage_dt = dt;
         let u0 = self.fluids[l][i].u.clone();
+        let y0 = self.fluids[l][i].dye.clone();
+        let tab = !y0.is_empty();
         let weights = [dt / 6.0, dt / 6.0, 2.0 / 3.0 * dt];
-        let (mut z1, mut u1) = (Vec::new(), Vec::new());
-        let (mut z2, mut u2) = (Vec::new(), Vec::new());
+        let (mut z1, mut u1, mut y1) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut z2, mut u2, mut y2) = (Vec::new(), Vec::new(), Vec::new());
         for stage in 0..3 {
-            let (kz, kf, faces) = self.rates(l, i)?;
+            let (kz, kf, faces, ky, faces_ye) = self.rates(l, i)?;
             accumulate(&mut self.own[l][i], &faces, weights[stage]);
             accumulate(&mut self.up[l][i], &faces, weights[stage]);
+            if tab {
+                accumulate_ye(&mut self.own_ye[l][i], &faces_ye, weights[stage]);
+                accumulate_ye(&mut self.up_ye[l][i], &faces_ye, weights[stage]);
+            }
             let g = &mut self.tree.levels[l][i].grid;
             let f = &mut self.fluids[l][i];
             match stage {
@@ -287,8 +354,12 @@ impl FluidTree {
                         comb(1.0, &z0, 0.0, &z0, dt, &kz, g.raw_mut());
                     }
                     f.u = combf(1.0, &u0, 0.0, &u0, dt, &kf);
+                    if tab {
+                        comb(1.0, &y0, 0.0, &y0, dt, &ky, &mut f.dye);
+                    }
                     fill(self, 1.0)?;
                     u1 = self.fluids[l][i].u.clone();
+                    y1 = self.fluids[l][i].dye.clone();
                     if !cowling {
                         z1 = self.tree.levels[l][i].grid.raw().to_vec();
                     }
@@ -298,8 +369,12 @@ impl FluidTree {
                         comb(0.75, &z0, 0.25, &z1, 0.25 * dt, &kz, g.raw_mut());
                     }
                     f.u = combf(0.75, &u0, 0.25, &u1, 0.25 * dt, &kf);
+                    if tab {
+                        comb(0.75, &y0, 0.25, &y1, 0.25 * dt, &ky, &mut f.dye);
+                    }
                     fill(self, 0.5)?;
                     u2 = self.fluids[l][i].u.clone();
+                    y2 = self.fluids[l][i].dye.clone();
                     if !cowling {
                         z2 = self.tree.levels[l][i].grid.raw().to_vec();
                     }
@@ -309,6 +384,9 @@ impl FluidTree {
                         comb(1.0 / 3.0, &z0, 2.0 / 3.0, &z2, 2.0 / 3.0 * dt, &kz, g.raw_mut());
                     }
                     f.u = combf(1.0 / 3.0, &u0, 2.0 / 3.0, &u2, 2.0 / 3.0 * dt, &kf);
+                    if tab {
+                        comb(1.0 / 3.0, &y0, 2.0 / 3.0, &y2, 2.0 / 3.0 * dt, &ky, &mut f.dye);
+                    }
                     fill(self, 1.0)?;
                 }
             }
@@ -325,23 +403,28 @@ impl FluidTree {
         let kids = self.children(l, i);
         let nc3 = self.fluids[l][i].u.len();
         self.own[l][i] = (self.reflux && !kids.is_empty()).then(|| zero_faces(nc3));
+        let tab = self.has_ye();
+        self.own_ye[l][i] = (tab && self.reflux && !kids.is_empty()).then(|| zero_faces_ye(nc3));
         let z_old = if self.cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
         let u_old = self.fluids[l][i].u.clone();
+        let dye_old = self.fluids[l][i].dye.clone();
         self.rk3_box(l, i, dt, parent)?;
         if kids.is_empty() {
             return Ok(());
         }
         let z_new = if self.cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
         let u_new = self.fluids[l][i].u.clone();
+        let dye_new = self.fluids[l][i].dye.clone();
         let (pn, ph, pnc) = (self.tree.levels[l][i].grid.n(), self.tree.levels[l][i].grid.h(), self.fluids[l][i].nc);
         for &c in &kids {
             let off = cell_offset(&self.fluids[l][i], &self.fluids[l + 1][c]);
             let n3 = self.fluids[l + 1][c].u.len();
             self.up[l + 1][c] = self.reflux.then(|| zero_faces(n3));
+            self.up_ye[l + 1][c] = (tab && self.reflux).then(|| zero_faces_ye(n3));
             let older = self.tree.older(l + 1, c).map(|v| v.to_vec());
             self.tree.set_older(l + 1, c, None);
             for half in 0..2 {
-                let p = Parent { z_old: &z_old, z_new: &z_new, z_older: older.as_deref(), pn, ph, u_old: &u_old, u_new: &u_new, pnc, off, s0: 0.5 * half as f64, ds: 0.5 };
+                let p = Parent { z_old: &z_old, z_new: &z_new, z_older: older.as_deref(), pn, ph, u_old: &u_old, u_new: &u_new, dye_old: &dye_old, dye_new: &dye_new, pnc, off, s0: 0.5 * half as f64, ds: 0.5 };
                 self.advance(l + 1, c, 0.5 * dt, Some(&p))?;
             }
             if !self.cowling {
@@ -355,8 +438,10 @@ impl FluidTree {
                 self.reflux_into_parent(l + 1, c);
             }
             self.up[l + 1][c] = None;
+            self.up_ye[l + 1][c] = None;
         }
         self.own[l][i] = None;
+        self.own_ye[l][i] = None;
         self.fluids[l][i].update_primitives()
     }
 
@@ -379,6 +464,13 @@ impl FluidTree {
                     }
                     let pi = pf.idx(off[0] + 1 + i, off[1] + 1 + j, off[2] + 1 + k);
                     pf.u[pi] = std::array::from_fn(|v| 0.125 * s[v]);
+                    if !cf.dye.is_empty() {
+                        let mut sy = 0.0;
+                        for d in 0..8 {
+                            sy += cf.dye[cf.idx(g + 2 * i + (d >> 2), g + 2 * j + ((d >> 1) & 1), g + 2 * k + (d & 1))];
+                        }
+                        pf.dye[pi] = 0.125 * sy;
+                    }
                 }
             }
         }
@@ -391,6 +483,9 @@ impl FluidTree {
         let (off, m) = self.covered(l, c);
         let p = self.tree.levels[l][c].parent;
         let (Some(fine), Some(coarse)) = (self.up[l][c].take(), self.own[l - 1][p].as_ref()) else { return };
+        let fine_ye = self.up_ye[l][c].take();
+        let coarse_ye = self.own_ye[l - 1][p].as_ref();
+        let mut corrections_ye: Vec<(usize, f64)> = Vec::new();
         let cf = &self.fluids[l][c];
         let (nf, pnc, hp, g) = (cf.nc, self.fluids[l - 1][p].nc, self.fluids[l - 1][p].h, cf.ghost());
         let fidx = |c: [usize; 3]| (c[0] * nf + c[1]) * nf + c[2];
@@ -424,6 +519,17 @@ impl FluidTree {
                         let sign = if side == 0 { 1.0 } else { -1.0 };
                         let delta: Cons5 = std::array::from_fn(|v| sign * (phi_c[v] - 0.25 * s[v]) / hp);
                         corrections.push((pidx(out), delta));
+                        if let (Some(fy), Some(cy)) = (&fine_ye, coarse_ye) {
+                            let mut sy = 0.0;
+                            for e in 0..4 {
+                                let mut fc = [0usize; 3];
+                                fc[a] = fa;
+                                fc[b] = g + 2 * i + (e >> 1);
+                                fc[d] = g + 2 * j + (e & 1);
+                                sy += fy[a][fidx(fc)];
+                            }
+                            corrections_ye.push((pidx(out), sign * (cy[a][pidx(pc)] - 0.25 * sy) / hp));
+                        }
                     }
                 }
             }
@@ -433,6 +539,9 @@ impl FluidTree {
             for v in 0..5 {
                 pf.u[q][v] += d[v];
             }
+        }
+        for (q, d) in corrections_ye {
+            pf.dye[q] += d;
         }
     }
 
@@ -478,6 +587,14 @@ impl FluidTree {
     /// Total rest mass ∫ D d³x over the composite grid.
     pub fn rest_mass(&self) -> f64 {
         self.composite_sum(|f, q, vol| f.u[q][0] * vol)
+    }
+
+    /// ∫ D Y_e d³x over the composite grid (0 without a tabulated EOS).
+    pub fn total_ye(&self) -> f64 {
+        if !self.has_ye() {
+            return 0.0;
+        }
+        self.composite_sum(|f, q, vol| f.dye[q] * vol)
     }
 
     /// Component `v` (0: D, 1–3: S_i, 4: τ) of the conserved variables integrated over the composite grid.
@@ -598,18 +715,26 @@ impl FluidTree {
                         lv.iter().find_map(|o| {
                             let oq = o.cell_at(x)?;
                             let oc = [oq / (o.nc * o.nc), (oq / o.nc) % o.nc, oq % o.nc];
-                            (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq]))
+                            (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq], if o.dye.is_empty() { (0.0, 0.0) } else { (o.dye[oq], o.ye[oq]) }))
                         })
                     });
                     match kept {
-                        Some((u, qv)) => {
+                        Some((u, qv, (dy, y))) => {
                             f.u[q] = u;
                             f.q[q] = qv;
+                            if !f.dye.is_empty() {
+                                f.dye[q] = dy;
+                                f.ye[q] = y;
+                            }
                         }
                         None => {
                             let pc: [usize; 3] = std::array::from_fn(|a| off[a] + c[a] / 2);
                             let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
                             f.u[q] = prolong(&pu, pf.nc, pc, side);
+                            if !f.dye.is_empty() {
+                                let py = |q: usize| pf.dye[q];
+                                f.dye[q] = prolong_scalar(&py, pf.nc, pc, side);
+                            }
                             let guess = pf.q[pf.idx(pc[0], pc[1], pc[2])];
                             f.recover_cell(q, guess)?;
                         }
