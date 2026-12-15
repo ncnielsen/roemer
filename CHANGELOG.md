@@ -7,6 +7,23 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- FUKA initial data (roadmap 0.10, for the frontier study's binary): `[initial_data] kind = "fuka"`, imported as
+  LORENE's are (the same keys: `file`, `rho_atm`, `initial_gauge` = `"fuka"`/`"standard"`,
+  `[[initial_data.star_centre]]`; boxes that follow the stars, tracking and the mass report shared), with the
+  evolution's equation of state given in the run file and checked against the data: `[fluid.eos] kind =
+  "tabulated"` (FUKA with GRHayL and a stellarcollapse table; FUKA's `T_beta` must be the cold slice's), `eos`/
+  `gamma_th` (a piecewise polytrope) or `gamma` (a Γ-law); `eos_tolerance` (default 0.01) bounds the relative
+  difference of FUKA's pressure from the evolution's above 10⁻³ of the largest density; the fluid starts on the
+  evolution's cold (β-equilibrated) pressure, a table's cells on Y_e of its β-equilibrium. `nr-run fuka-points`
+  writes the points (km with the IAU's G M_sun); `tools/fuka-export` (C++, CMake, built against FUKA; written
+  after FUKA's `CFMS_BNS_Exporter::export_pointwise`, not yet compiled: the laptop lacks FUKA's build
+  dependencies) evaluates the data set and writes values format `NRFVAL01` (α, β^i, γ_ij, K_ij, ρ, ε, p, v^i, Y_e
+  from GRHayL's β-equilibrium, FUKA's units and masses, the stars' centres and radii, the binary's ADM mass);
+  `fuka-export --centres ID.info` prints the centres. Module `fuka` (`RawFuka`, `FukaInfo`, `adopt_eos`,
+  `eos_mismatch`), `LoreneData::load`, `lorene::write_points_in`; `LoreneSpec::fuka`, `FukaSpec`. LORENE's runs and
+  checkpoint identities unchanged. Tests with synthetic data in FUKA's units: every field back to round-off; a
+  table binary with chains on two levels, coupled, equal to `kind = "stars"` to 2e-14; mismatched pressure,
+  `T_beta`, units and exporter refused. Guide: "Binary neutron stars: importing FUKA data".
 - Tabulated nuclear equations of state (roadmap 0.10, first item): `[fluid.eos] kind = "tabulated"` with `table`
   (a stellarcollapse.org HDF5 table, O'Connor & Ott 2010; read with the existing pure-Rust HDF5 dependency),
   `cold_temperature`, `atm_temperature` (MeV, default 0.01) and `atm_ye` (default β-equilibrium), for `tov` and
@@ -24,7 +41,7 @@ All notable changes are recorded here. The format follows
   with refluxing). The other equations of state are unchanged bit for bit (`Eos::Tabulated`, `Tabulated`,
   `Table`, `Eos::enthalpy_t`, `CellFluid::dye`/`ye`/`temp`, `FluidTree::set_ye`/`total_ye`,
   `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. Not yet:
-  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output, neutrino sources.
+  LORENE or XCTS data with a table (FUKA's: see the FUKA entry), Y_e and T in the `fields` output, neutrino sources.
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

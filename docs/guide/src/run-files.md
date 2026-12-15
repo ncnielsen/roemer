@@ -125,7 +125,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data) or "lorene" (imported), below
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene" or "fuka" (imported), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -228,8 +228,8 @@ atm_ye = 0.4             # optional: the atmosphere's Y_e (default: β-equilibri
 ```
 
 `nr-run check` reads the table and refuses an atmosphere density below its lowest density, a central density above
-its highest, temperatures outside it, and `k`, `gamma`, `eos` or `gamma_th` alongside. Imported LORENE data and the
-XCTS star cannot take a table yet.
+its highest, temperatures outside it, and `k`, `gamma`, `eos` or `gamma_th` alongside. Imported FUKA data take a
+table too (below); imported LORENE data and the XCTS star cannot yet.
 
 **Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
 `kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
@@ -307,6 +307,30 @@ kind = "lorene"
 file = "bns.values"      # written by lorene-export at the points of `nr-run lorene-points` (relative to where nr-run runs)
 rho_atm = 1e-10          # the atmosphere's density
 initial_gauge = "lorene" # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
+```
+
+**Binary neutron stars from FUKA** (`kind = "fuka"`, in development for 0.10): a data set of FUKA, evaluated at
+the run's points by the external program `fuka-export` (`nr-run fuka-points` writes them). The keys are LORENE's
+(`file`, `rho_atm`, `initial_gauge` = `"fuka"` or `"standard"`, `[[initial_data.star_centre]]`), plus the
+evolution's equation of state, which FUKA's data must match: `[fluid.eos] kind = "tabulated"` (FUKA with a
+stellarcollapse table; `cold_temperature` = FUKA's `T_beta`), or `eos` and `gamma_th` (a piecewise polytrope), or
+`gamma` (a single polytrope as a Γ-law gas). See [Importing FUKA data](fuka.md).
+
+```toml
+[initial_data]
+kind = "fuka"
+file = "bns.values"      # written by fuka-export at the points of `nr-run fuka-points`
+rho_atm = 1e-11
+initial_gauge = "fuka"   # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
+eos_tolerance = 0.01     # refuse data whose pressure differs from the evolution EOS's by more (relative; default 0.01)
+[[initial_data.star_centre]]
+position = [-15.2, 0.0, 0.0]   # as `fuka-export --centres ID.info` prints them
+[[initial_data.star_centre]]
+position = [15.2, 0.0, 0.0]
+[fluid.eos]
+kind = "tabulated"
+table = "APRLDP.h5"
+cold_temperature = 0.01
 ```
 
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"`,
