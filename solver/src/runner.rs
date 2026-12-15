@@ -1977,7 +1977,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     }
     // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
     // leaves the data untouched
-    let fluid = Fluid3d::new(eos, &grid, rho_atm, |x| {
+    let fluid = Fluid3d::with_atmosphere(eos, &grid, rho_atm, rf.evolution.atmosphere, |x| {
         if let Some((_, d)) = &lorene {
             return d.primitive(x);
         }

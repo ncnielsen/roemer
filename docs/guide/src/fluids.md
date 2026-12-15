@@ -31,7 +31,8 @@ The numerical choices are these:
   positivity-preserving limiter instead (see [Higher-order numerics](#higher-order-numerics)).
 - **Primitive variables** are recovered from the conserved ones by Newton's method on the pressure.
 - **Atmosphere:** outside the star a floor density `rho_atm`; cells within a factor 100 of it are reset
-  to a cold atmosphere at rest.
+  to a cold atmosphere at rest (since 0.9 with options for low floors and large grids: see
+  [Atmosphere](#atmosphere)).
 - **Inside a black hole:** once an apparent horizon has been found, the fluid inside it where the lapse is below
   0.2, or where the recovery fails, is held at the atmosphere (see below).
 - **Coupling:** the fluid's stress-energy (ρ, S_i, S_ij) is the source of Z4c (`Z4cGrid::set_source`);
@@ -175,6 +176,101 @@ little elsewhere. At strong shocks the differences are small, and MC can even be
 next to two colliding shocks. PPM, as Colella and Woodward built it, flattens every smooth extremum, the centre of a
 star included, so it is no better than MC there; it does well at shocks and contacts. For a merger, WENO-Z or MP5
 with HLLC and the positivity limiter is the combination closest to what WhiskyTHC and GR-Athena++ run.
+
+## Atmosphere
+
+*The options since release 0.9, on the processor and the GPU, on one level and on refined grids.*
+
+A finite-volume code can't hold true vacuum: the density and pressure would be zero, and the primitive variables
+can't be recovered from zero conserved ones. So outside the stars there's an artificial atmosphere, a floor density
+`rho_atm` with the fluid at rest. A cell whose D falls to within a factor 100 of the floor is reset to that
+atmosphere, and the recovery of the primitive variables has two fallbacks for the low-density cells where Newton's
+method finds no pressure: below 10⁴ `rho_atm` such a cell becomes atmosphere, below 10⁶ `rho_atm` it keeps its D and
+S and takes a cold pressure instead (the "cold recovery"). This is the treatment of BAM (Thierfelder, Bernuzzi &
+Brügmann 2011, arXiv:1104.4751, sec. IV.C, with their threshold of 100), and it is still the default.
+
+**Why the floor matters on a large grid.** The atmosphere carries rest mass. At `rho_atm = 1e-10` the coarse
+binary-neutron-star benchmark, with its outer boundary at about 1050 M☉ (1560 km), holds 0.95 M☉ of atmosphere,
+almost a third of the stars' 3.25, nearly all of it far from the stars, and the fluid observer's rest mass includes
+it. The merger codes use far lower floors: GR-Athena++ takes ρ_atm between 10⁻¹³ and 10⁻¹⁸ of the initial maximum
+density (Cook et al. 2023, arXiv:2311.04989, sec. 3.5; Daszuta & Cook 2024, arXiv:2406.05126, sec. 1.3); AthenaK ran
+this very binary at ρ_atm = 1.28 × 10⁻²¹, about 10⁻¹⁸ of it (Zhu, Fields et al. 2024, arXiv:2409.10384, sec. 6).
+
+**Why a lower floor used to fail.** At `rho_atm = 1e-11` the binary's runs on a coarse grid stopped after a time
+unit or two, at 10⁻¹² and below in their first step. Every failure we found (about 43 000 of them, in runs of the imported binary on one level at h = 1 with floors
+from 10⁻¹⁰ to 10⁻¹⁶, with the default numerics and with WENO-Z, HLLC and the positivity limiter) was the same kind
+of cell: in the stars' surface layer, moving at v ≈ 0.12 to 0.14, with an energy τ smaller than its motion alone
+needs, τ < D(W − 1). Its internal energy would be negative, so no pressure fits. Truncation error does this at a
+cold star's surface, where the internal energy is a few ten-thousandths of the kinetic energy. These cells have the
+star's densities, D from 10⁻⁹ up to 10⁻⁵ (one per cent of the maximum on that coarse grid), not the floor's. The
+fallbacks were tied to the floor, at 10⁴ and 10⁶ `rho_atm`, so a lower floor shrank them below those densities, and
+the first such cell stopped the run. With the higher-order numerics there are far fewer of them (at
+`rho_atm = 1e-11`, 12 in ten time units, against 14 000 in the 2.25 the default numerics lasted), so those runs got
+down to 10⁻¹⁴, but at 10⁻¹⁶ they failed too, in the first step.
+
+**The options.** Under `[evolution]`:
+
+```toml
+[evolution]
+atm_threshold = 100              # D at or below this × rho_atm(x): reset to the atmosphere at rest (default 100)
+atm_reset_below = 1e-6           # a failed recovery with D below this density becomes atmosphere (default 1e4 rho_atm)
+atm_cold_below = 1e-4            # ... below this one takes the cold recovery (default 1e6 rho_atm)
+atm_pressure_floor = 1e-22       # the recovery's lowest pressure (default 1e-16)
+atm_profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
+```
+
+- `atm_reset_below` and `atm_cold_below` give the fallbacks as densities of their own, so they stay where the star's
+  surface needs them whatever the floor. The values above are the ones a run at `rho_atm = 1e-10` had all along.
+- `atm_pressure_floor` is the lowest pressure the recovery's Newton iteration may reach. Its default, 10⁻¹⁶, is the
+  atmosphere's own pressure at `rho_atm = 1e-10` for Γ = 2 (the Γ-law atmosphere is cold, ε = 10⁻⁶), so below that
+  floor a cell near the atmosphere couldn't be recovered at all and was simply reset. Set it to the atmosphere's
+  pressure, (Γ − 1) × 10⁻⁶ × `rho_atm`, and those cells evolve.
+- `atm_profile` lowers the floor with the distance r from the origin (on one level, from the grid's centre):
+  `rho_atm` within `r0`, `rho_atm` (r0/r)^power beyond, as the Einstein Toolkit's GRHydro does with
+  `atmo_falloff_radius` and `atmo_falloff_power`. A power above 3 keeps the atmosphere's mass finite however large
+  the grid; with a power of 3 it grows only with the logarithm of the grid's size.
+- `atm_threshold` is the factor of the reset. GR-Athena++ uses 1, BAM 100.
+
+Leave the keys out and you get the treatment of earlier releases, operation for operation, so existing runs and
+their checkpoints are unchanged. The GPU applies the same rules in the same order (test GF15).
+
+**What it does on one level.** The imported binary (`kind = "lorene"`, 61³ points at h = 1, coupled to Z4c) to
+t = 10, with each floor, the default numerics (MC–HLLE) and WENO-Z with HLLC and the positivity limiter. "Fixed
+fallbacks" means `atm_reset_below = 1e-6` and `atm_cold_below = 1e-4`:
+
+| Floor, numerics | Outcome | Rest mass, change to t = 10 | Hamiltonian constraint at t = 10 |
+|---|---|---|---|
+| 10⁻¹⁰, MC–HLLE | runs | −2.0 × 10⁻³ | 7.37 × 10⁻⁵ |
+| 10⁻¹¹, MC–HLLE | stops at t = 2.25 (a surface cell at D = 1.1 × 10⁻⁵) | | |
+| 10⁻¹² … 10⁻¹⁶, MC–HLLE | stops in the first step | | |
+| 10⁻¹³ and 10⁻¹⁶, MC–HLLE, fixed fallbacks | runs | −2.0 and −1.7 × 10⁻³ | 7.37 and 7.36 × 10⁻⁵ |
+| 10⁻¹⁰, WENO-Z | runs | −9.0 × 10⁻⁵ | 7.31 × 10⁻⁵ |
+| 10⁻¹¹, 10⁻¹², 10⁻¹³, 10⁻¹⁴, WENO-Z | runs | −1.1 × 10⁻⁵, −1.2 × 10⁻⁶, −1.3 × 10⁻⁷, −2.0 × 10⁻⁸ | 7.30 × 10⁻⁵ |
+| 10⁻¹⁶, WENO-Z | stops in the first step | | |
+| 10⁻¹⁶, WENO-Z, fixed fallbacks | runs | −8.7 × 10⁻⁹ | 7.30 × 10⁻⁵ |
+
+The largest density at t = 10 is the same to five digits in every run of one scheme (9.4107 × 10⁻⁴ with MC, 9.5105 ×
+10⁻⁴ with WENO-Z). Two things stand out. With WENO-Z the rest mass the stars lose falls tenfold with every factor
+ten in the floor: at 10⁻¹⁰ it is mostly the reset of the stars' thin outer layer below 100 ρ_atm, not a numerical
+loss. With MC–HLLE on this coarse grid the loss is the scheme's own, whatever the floor.
+
+**What it does on a large grid.** The coarse benchmark file of `studies/neutron-star-merger` (seven levels, finest
+spacing 0.375, outer boundary at 1056), on the processor to t = 12, at the old floor and at two new settings, all
+with the fallbacks at the densities above. (These runs used η = 0.2 for the Gamma driver; with the default η = 2 that
+file stops in its second coarse step at any floor, a gauge problem the study's README describes.)
+
+| | ρ_atm = 10⁻¹⁰ | 10⁻¹⁶, `atm_pressure_floor = 1e-22` | 10⁻¹³ with `atm_profile = { r0 = 60, power = 3 }` |
+|---|---|---|---|
+| atmosphere's rest mass at t = 0 | 0.95167 | about 10⁻⁶ | about 10⁻⁶ |
+| total rest mass at t = 0 (the stars hold 3.24801) | 4.19968 | 3.24801 | 3.24801 |
+| change of the total to t = 12 | −2.6 × 10⁻⁴ | −3.0 × 10⁻⁷ | −7.3 × 10⁻⁷ |
+| ρ_max at t = 12 | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ |
+| Hamiltonian constraint at t = 12 (rms, common region) | 7.75 × 10⁻⁵ | 7.74 × 10⁻⁵ | 7.74 × 10⁻⁵ |
+
+At the old floor the atmosphere held almost a third as much rest mass as the stars; at either new setting it holds
+a millionth of a solar mass, and the stars themselves evolve the same way (ρ_max equal to six digits, the
+constraint to 0.1%). A flat floor of 10⁻¹⁶ is the simpler choice and the one the benchmark files now use; the
+profile is there for when you want a higher floor near the stars and a negligible one far out.
 
 ## A star in a run file
 

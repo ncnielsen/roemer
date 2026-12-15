@@ -30,7 +30,7 @@
 #![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
 
 use crate::eos::Eos;
-use crate::fluid3d::{lower, Cons5, Metric, Prim5, Valencia, SYM};
+use crate::fluid3d::{lower, Atmosphere, Cons5, Metric, Prim5, Valencia, SYM};
 use crate::fluid_scheme::{FluidScheme, Reconstruction};
 use crate::z4c_grid::Z4cGrid;
 use rayon::prelude::*;
@@ -48,6 +48,8 @@ pub type Faces = [Vec<Cons5>; 3];
 pub struct CellFluid {
     pub eos: Eos,
     pub rho_atm: f64,
+    /// The atmosphere's treatment ([`crate::fluid3d::Atmosphere`]; its profile about the global origin).
+    pub atm: Atmosphere,
     /// Cells per side (the grid's points per side − 1).
     pub nc: usize,
     pub h: f64,
@@ -123,12 +125,19 @@ impl CellFluid {
 
     /// As [`CellFluid::new`], with the numerical scheme `scheme`.
     pub fn with_scheme(eos: impl Into<Eos>, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, scheme: FluidScheme) -> Self {
+        Self::with_atmosphere(eos, grid, origin, rho_atm, Atmosphere::default(), prim, scheme)
+    }
+
+    /// As [`CellFluid::with_scheme`], with the atmosphere's treatment `atm` (below the local floor ρ_atm(x): the
+    /// atmosphere).
+    pub fn with_atmosphere(eos: impl Into<Eos>, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5 + Sync, scheme: FluidScheme) -> Self {
         let eos = eos.into();
         let nc = grid.n() - 1;
         assert!(nc > 2 * scheme.ghost(), "a box of {} points is too small for {} ghost cells", nc + 1, scheme.ghost());
         let mut f = Self {
             eos,
             rho_atm,
+            atm,
             nc,
             h: grid.h(),
             origin,
@@ -143,13 +152,13 @@ impl CellFluid {
             q: vec![[0.0; 5]; nc * nc * nc],
         };
         let val = f.val();
-        let atm = [rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
         let cells: Vec<(Prim5, Cons5)> = (0..nc * nc * nc)
             .into_par_iter()
             .map(|p| {
                 let mut q = prim(f.centre_of(p));
-                if q[0] < rho_atm {
-                    q = atm;
+                let a = f.atmosphere_at(p);
+                if q[0] < a[0] {
+                    q = a;
                 }
                 (q, val.to_cons(&f.metric[p], &q))
             })
@@ -162,11 +171,27 @@ impl CellFluid {
     }
 
     pub(crate) fn val(&self) -> Valencia<'_> {
-        Valencia { eos: &self.eos, rho_atm: self.rho_atm }
+        self.atm.valencia(&self.eos, self.rho_atm)
     }
 
     pub(crate) fn atmosphere(&self) -> Prim5 {
         [self.rho_atm, 0.0, 0.0, 0.0, self.val().atm_pressure()]
+    }
+
+    /// The floor density ρ_atm(x) at cell `p`.
+    pub(crate) fn rho_atm_at(&self, p: usize) -> f64 {
+        if self.atm.profile.is_none() { self.rho_atm } else { self.atm.rho_at(self.rho_atm, self.centre_of(p)) }
+    }
+
+    /// The physics at cell `p`, with its local floor.
+    fn val_at(&self, p: usize) -> Valencia<'_> {
+        self.atm.valencia(&self.eos, self.rho_atm_at(p))
+    }
+
+    /// The atmosphere's primitives at cell `p` (the local floor at rest, its pressure).
+    pub(crate) fn atmosphere_at(&self, p: usize) -> Prim5 {
+        let v = self.val_at(p);
+        [v.rho_atm, 0.0, 0.0, 0.0, v.atm_pressure()]
     }
 
     pub fn idx(&self, i: usize, j: usize, k: usize) -> usize {
@@ -291,12 +316,13 @@ impl CellFluid {
     /// [`crate::fluid3d::Fluid3d`] (hydro-excision inside the horizon, else a failed recovery is an error). Returns
     /// whether the excision acted.
     fn recover_at(&self, p: usize, u: &Cons5, guess: &Prim5) -> Result<(Prim5, bool), String> {
-        let atm = self.atmosphere();
+        let val = self.val_at(p);
+        let atm = [val.rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
         let inside = self.excision_radius > 0.0 && self.inside_horizon(p);
         if self.metric[p].alpha < self.excision_lapse && inside {
             return Ok((atm, true));
         }
-        match self.val().to_prim(&self.metric[p], u, guess) {
+        match val.to_prim(&self.metric[p], u, guess) {
             Ok(q) => Ok((q, false)),
             Err(_) if inside => Ok((atm, true)),
             Err(e) => {
@@ -383,10 +409,11 @@ impl CellFluid {
     pub fn update_primitives(&mut self) -> Result<(), String> {
         let u = self.u.clone();
         let q = self.recover_all(&u)?;
-        let val = Valencia { eos: &self.eos, rho_atm: self.rho_atm };
+        let eos = self.eos;
+        let val = self.atm.valencia(&eos, self.rho_atm);
         for p in 0..u.len() {
             self.q[p] = q[p];
-            if q[p][0] <= self.rho_atm && q[p][1..4].iter().all(|v| *v == 0.0) {
+            if q[p][0] <= self.rho_atm_at(p) && q[p][1..4].iter().all(|v| *v == 0.0) {
                 self.u[p] = val.to_cons(&self.metric[p], &q[p]);
             }
         }

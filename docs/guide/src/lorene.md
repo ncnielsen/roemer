@@ -281,9 +281,10 @@ as on the small grid, so the loss is not matter leaving through the outer bounda
 this coarse spacing (and the atmosphere's resets around them). These runs show the import works end to end; a
 merger needs the finer grids that refinement with fluids (5f) will bring.
 
-**Atmosphere.** Use `rho_atm = 1e-10` or more (the default). The recovery of the primitive variables in the
-moving stars' surface layer is tolerant up to 10⁶ ρ_atm; with `rho_atm = 1e-11` a surface cell at D ≈ 10⁻⁵ failed
-after t = 1.5.
+**Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more (the default): the recovery's fallbacks
+for the moving stars' surface layer sit at 10⁴ and 10⁶ ρ_atm, and with `rho_atm = 1e-11` a surface cell at
+D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as densities of their own (`atm_reset_below`,
+`atm_cold_below`; see [Atmosphere](fluids.md#atmosphere)), as the benchmark run files do.
 
 ## What is not there yet
 

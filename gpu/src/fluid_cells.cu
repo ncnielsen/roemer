@@ -23,6 +23,19 @@
 #define FP_EX_LAPSE 2
 #define FP_EX_RADIUS 3
 #define FP_EX_CENTRE 4 // (3)
+#define FP_ATM 7       // the atmosphere's treatment (ATM_LEN values, fluid.cu)
+#define FP_LEN (FP_ATM + ATM_LEN)
+
+// CellFluid::rho_atm_at: the floor at cell p (its centre as CellFluid::centre_of)
+__device__ __forceinline__ double fc_atm_rho(long p, int nc, double h, double ox, double oy, double oz, const double* fp) {
+    const double* atm = fp + FP_ATM;
+    if (atm[ATM_R0] <= 0.0) return fp[FP_RHO_ATM];
+    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    double o[3] = {ox, oy, oz};
+    double x[3];
+    for (int a = 0; a < 3; a++) x[a] = o[a] + ((double)c[a] + 0.5 - 0.5 * (double)nc) * h;
+    return fl_atm_rho(fp[FP_RHO_ATM], atm, x[0], x[1], x[2]);
+}
 
 // CellFluid::metric_from, first half: the vertex quantities at every point of the box (Z4cGrid::adm_gauge_at
 // everywhere; the derivatives of adm_with_derivatives and gauge_with_derivatives at points two or more from the
@@ -93,7 +106,7 @@ extern "C" __global__ void fc_metric(const double* __restrict__ vert, double* __
 // recovery in the matter outside the excised region, 2 when the excision acted (q is the atmosphere).
 __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, double oy, double oz, const double* fp,
                                           const double* m, const double* u, const double* guess, double* q) {
-    double gamma = fp[FP_GAMMA], rho_atm = fp[FP_RHO_ATM], radius = fp[FP_EX_RADIUS];
+    double gamma = fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
     bool inside = false;
     if (radius > 0.0) {
         int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
@@ -107,7 +120,7 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
         inside = d < radius * radius;
     }
     if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); return 2; }
-    if (fl_to_prim(gamma, rho_atm, m, u, guess, q) != 0) {
+    if (fl_to_prim(gamma, rho_atm, fp + FP_ATM, m, u, guess, q) != 0) {
         if (inside) { fl_atm(gamma, rho_atm, q); return 2; }
         return 1;
     }
@@ -148,7 +161,7 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
     }
     if (r == 2) err[1] = 1;
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
-    if (out[0] <= fp[FP_RHO_ATM] && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) fl_to_cons(fp[FP_GAMMA], m, out, u + p * 5);
+    if (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) fl_to_cons(fp[FP_GAMMA], m, out, u + p * 5);
 }
 
 // CellFluid::face_flux for every face of the active cells (CellFluid::rhs's `faces`): thread t = axis·ncells + p
