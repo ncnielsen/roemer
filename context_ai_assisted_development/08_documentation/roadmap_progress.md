@@ -812,6 +812,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 16 Dec 2026, 00:38: user: no signpost versions; nr-run and nr-farm are removed from the repository and all their published versions yanked at 0.9.
 - 16 Dec 2026, 00:36: user: yank all old nr-run and nr-farm versions at the 0.9 release (yanking allowed until 1.0); the signpost 0.9.0 versions stay; the nr-run/ and nr-farm folders leave the repository after 0.9.
 - 16 Dec 2026, 00:33: user: the farm is a subcommand of the one program, `roemer farm …`, not a separate `roemer-farm` command (helper updated).
 - 15 Dec 2026, 23:46: FUKA's Γ = 2 BNS solve on iconia aborted by a signal (prun: proc-aborted-strsignal) at the start of the full-binary stage, after the fixed-orbital-frequency stage had converged (file BNS_TOTAL_FIXED_OMEGA…09); cause not yet known (memory was ample). Restarted with the same config (it resumes from the solved stages), now with its exit code logged (~/fuka/runs/g2/run_solve.sh, first attempt's log solve_try1.log).
