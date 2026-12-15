@@ -43,15 +43,17 @@
 
 use super::{Field3, VMetric};
 use crate::fluid3d::{Cons5, Metric, Prim5, Valencia, SYM};
-use crate::fluid_cells::Faces;
+use crate::fluid_cells::{Faces, FacesYe};
 use crate::fluid_scheme::{mc, mp5, ppm, ppm_flattening, reconstruct, subluminal, weno_z, FluidScheme, Reconstruction};
 use rayon::prelude::*;
 
 /// What a face hands to the electric fields: the HLLE flux, the reconstructed Eulerian velocities on its two sides,
-/// its speeds (c₊, c₋).
+/// its speeds (c₊, c₋); with a tabulated EOS also the flux of D Y_e (F_D times the upwind face value of Y_e, as
+/// [`Valencia::face_flux_ye`]).
 #[derive(Clone, Copy, Default)]
 pub(crate) struct FaceData {
     pub f: Cons5,
+    pub fy: f64,
     pub vl: [f64; 3],
     pub vr: [f64; 3],
     pub cp: f64,
@@ -191,9 +193,12 @@ impl Block<'_> {
     }
 
     /// The face data of every a-face the electric fields and the active cells need: the face index c[a] in lo..=hi,
-    /// the transverse cell indices within `width` of the active cells.
+    /// the transverse cell indices within `width` of the active cells. With a tabulated EOS (`ye`, `lt` the cells'
+    /// Y_e and ln T; empty otherwise) both are reconstructed as the density is and each side's state carries its
+    /// own, as the hydrodynamic [`Valencia::face_flux_ye`] does.
     #[allow(clippy::too_many_arguments)]
-    fn faces_along(&self, val: &Valencia, a: usize, q: &[Prim5], bc: &[Field3], bt: &[Field3], u: &[Cons5], lambda: f64) -> Vec<FaceData> {
+    fn faces_along(&self, val: &Valencia, a: usize, q: &[Prim5], bc: &[Field3], bt: &[Field3], u: &[Cons5], ye: &[f64], lt: &[f64], lambda: f64) -> Vec<FaceData> {
+        let tab = !ye.is_empty();
         let w = self.width();
         let lin = self.scheme.reconstruction == Reconstruction::Mc;
         let rec = self.scheme.reconstruction;
@@ -224,6 +229,17 @@ impl Block<'_> {
                 let rok = r[0] > 0.0 && r[4] > 0.0 && (lin || subluminal(&mf, &r));
                 let l = if lok { l } else { st[2] };
                 let r = if rok { r } else { st[3] };
+                let (v, vc) = if tab {
+                    let ys: [f64; 6] = std::array::from_fn(|k| ye[idx[k]]);
+                    let ts: [f64; 6] = std::array::from_fn(|k| lt[idx[k]]);
+                    let (yl, yr) = crate::fluid_scheme::reconstruct_scalar(rec, &st, &ys, a);
+                    let (tl, tr) = crate::fluid_scheme::reconstruct_scalar(rec, &st, &ts, a);
+                    let (yl, tl) = if lok { (yl, tl) } else { (ys[2], ts[2]) };
+                    let (yr, tr) = if rok { (yr, tr) } else { (ys[3], ts[3]) };
+                    (val.with_state(yl, tl, yr, tr), val.with_state(ys[2], ts[2], ys[3], ts[3]))
+                } else {
+                    (*val, *val)
+                };
                 let bn = bt[self.vidx(c)][a] / mf.sqrtg;
                 let mut fl = [0.0; 3];
                 let mut fr = [0.0; 3];
@@ -237,27 +253,32 @@ impl Block<'_> {
                         fr[t] = if rok { y } else { sb[3][t] };
                     }
                 }
-                let (f, cp, cm) = val.hlle_mhd(&mf, &l, &r, &fl, &fr, a);
-                let f = if self.scheme.positivity { val.limit_positivity_mhd(&mf, &st[2], &st[3], &sb[2], &sb[3], &u[bi], &u[ci], a, lambda, f) } else { f };
-                FaceData { f, vl: [l[1], l[2], l[3]], vr: [r[1], r[2], r[3]], cp, cm }
+                let (f, cp, cm) = v.hlle_mhd(&mf, &l, &r, &fl, &fr, a);
+                let f = if self.scheme.positivity { vc.limit_positivity_mhd(&mf, &st[2], &st[3], &sb[2], &sb[3], &u[bi], &u[ci], a, lambda, f) } else { f };
+                let fy = if tab { f[0] * if f[0] >= 0.0 { v.ye } else { v.ye_r } } else { 0.0 };
+                FaceData { f, fy, vl: [l[1], l[2], l[3]], vr: [r[1], r[2], r[3]], cp, cm }
             })
             .collect()
     }
 
     /// The rates of the conserved variables (active cells), of the magnetic state (active edges and vertices) and
     /// the face fluxes, for the primitives `q`, the cell fields `bc`, the face fields `bt` (from `mag`) and the
-    /// conserved `u`; `lambda` = Δt/Δx of the stage (the positivity limiter's).
-    #[allow(clippy::too_many_arguments)]
-    pub fn rates(&self, val: &Valencia, q: &[Prim5], bc: &[Field3], bt: &[Field3], u: &[Cons5], mag: &[f64], lambda: f64) -> (Vec<Cons5>, Vec<f64>, Faces) {
+    /// conserved `u`; `lambda` = Δt/Δx of the stage (the positivity limiter's). With a tabulated EOS (`ye`, `lt` the
+    /// cells' Y_e and ln T, empty otherwise) also the rate of D Y_e (flux differences, no source) and its face
+    /// fluxes, as the hydrodynamic [`crate::fluid_cells::CellFluid::rhs_ye`].
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    pub fn rates(&self, val: &Valencia, q: &[Prim5], bc: &[Field3], bt: &[Field3], u: &[Cons5], mag: &[f64], ye: &[f64], lt: &[f64], lambda: f64) -> (Vec<Cons5>, Vec<f64>, Faces, Vec<f64>, FacesYe) {
         let nv = self.nverts();
-        let faces: [Vec<FaceData>; 3] = std::array::from_fn(|a| self.faces_along(val, a, q, bc, bt, u, lambda));
+        let tab = !ye.is_empty();
+        let faces: [Vec<FaceData>; 3] = std::array::from_fn(|a| self.faces_along(val, a, q, bc, bt, u, ye, lt, lambda));
         let (lo, hi, h) = (self.lo, self.hi, self.h);
         // the conserved variables' rates, as the hydrodynamic CellFluid::rhs (the same order of operations)
-        let ku: Vec<Cons5> = (0..self.ncells())
+        let kuy: Vec<(Cons5, f64)> = (0..self.ncells())
             .into_par_iter()
             .map(|p| {
                 let c = self.cell_of(p);
                 let mut o = [0.0; 5];
+                let mut oy = 0.0;
                 if (0..3).all(|a| (lo[a]..hi[a]).contains(&c[a])) {
                     for a in 0..3 {
                         let mut e = c;
@@ -266,16 +287,23 @@ impl Block<'_> {
                         for v in 0..5 {
                             o[v] -= (f1[v] - f0[v]) / h;
                         }
+                        if tab {
+                            oy -= (faces[a][self.cidx(e)].fy - faces[a][p].fy) / h;
+                        }
                     }
-                    let s = val.source_mhd(&self.cells[p], &q[p], &bc[p], &u[p]);
+                    let vs = if tab { val.with_state(ye[p], lt[p], ye[p], lt[p]) } else { *val };
+                    let s = vs.source_mhd(&self.cells[p], &q[p], &bc[p], &u[p]);
                     for v in 0..5 {
                         o[v] += s[v];
                     }
                 }
-                o
+                (o, oy)
             })
             .collect();
+        let ku: Vec<Cons5> = kuy.iter().map(|o| o.0).collect();
+        let kye: Vec<f64> = if tab { kuy.iter().map(|o| o.1).collect() } else { Vec::new() };
         let flux_faces: Faces = std::array::from_fn(|a| faces[a].iter().map(|f| f.f).collect());
+        let faces_ye: FacesYe = std::array::from_fn(|a| if tab { faces[a].iter().map(|f| f.fy).collect() } else { Vec::new() });
         // the scalar G = αΦ − β^j A_j at the active vertices
         let active_v = |c: [usize; 3]| (0..3).all(|a| (lo[a]..=hi[a]).contains(&c[a]));
         let pot = |c: [usize; 3], j: usize| {
@@ -431,6 +459,6 @@ impl Block<'_> {
             })
             .collect();
         kmag[3 * nv..].copy_from_slice(&kphi);
-        (ku, kmag, flux_faces)
+        (ku, kmag, flux_faces, kye, faces_ye)
     }
 }

@@ -28,6 +28,43 @@ All notable changes are recorded here. The format follows
   Z4c, PPM), GF20 (a SLy star with b²/2p up to 1, WENO-Z with the positivity limiter, MP5), GR24 (a magnetised
   run file with a moving box, stopped and resumed) equal the processor bit for bit in emulation. Guide: "Magnetic
   fields".
+- Tabulated nuclear equations of state (roadmap 0.10, first item): `[fluid.eos] kind = "tabulated"` with `table`
+  (a stellarcollapse.org HDF5 table, O'Connor & Ott 2010; read with the existing pure-Rust HDF5 dependency),
+  `cold_temperature`, `atm_temperature` (MeV, default 0.01) and `atm_ye` (default β-equilibrium), for `tov` and
+  `stars`; `nr-run check` reads the table and checks densities and temperatures against it. Module
+  `eos::tabulated`: trilinear interpolation in (ln ρ, ln T, Y_e) of ln p, ln(ε + shift), ∂p/∂ρ|_ε, ∂p/∂ε|_ρ; the
+  temperature from ε by an exact inversion of the piecewise-linear interpolant (bisection over the temperature
+  nodes, then a linear solve); the primitive recovery of Palenzuela et al. 2015 (unknown hW, bracketed, Brent's
+  method), as used with tables by IllinoisGRMHD (Werneck et al. 2023) in the code family of the 0.10 reference
+  study (Wen et al. 2026, arXiv:2605.30548); the β-equilibrated cold slice (μ_e + μ_p − μ_n = 0) for TOV initial
+  data. The fluid evolves D Y_e (flux = flux of D × upwind Y_e, Plewa & Müller 1999; reconstructed like ρ; prolonged,
+  restricted and refluxed on refined grids, conserved to round-off) and keeps each cell's temperature. Tabulated runs
+  use the cell-centred fluid (also on one level). GPU: the table's device functions in `eos.cu` (the same
+  operations; Y_e and T carried in the states), D Y_e, Y_e and T in the refined-fluid kernels, bit for bit
+  (emulated: GF16 EOS values, GF17 a table star on two levels coupled and Cowling, GR23 Y_e across a refined box
+  with refluxing). The other equations of state are unchanged bit for bit (`Eos::Tabulated`, `Tabulated`,
+  `Table`, `Eos::enthalpy_t`, `CellFluid::dye`/`ye`/`temp`, `FluidTree::set_ye`/`total_ye`,
+  `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. Not yet:
+  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output, neutrino sources.
+- Magnetic fields with a tabulated EOS (roadmap 0.10): the two 0.10 branches merged. The magnetised recovery takes
+  P(ρ, ε, Y_e) through the table's T(ε) inversion (`Eos::pressure_y`, `Eos::cold_recovery_eps_y`) and gives the
+  cell's T from the root's ε; the magnetised fluxes, speeds, sources and stress-energy use each state's Y_e and T;
+  D Y_e is advected by the magnetised faces (flux of D × upwind Y_e) and refluxed; on the GPU `mhd.cu` likewise
+  (`mh_*` kernels take ye, lt, tab). Tests: the magnetised physics of an ideal-gas table against the Γ-law (3000
+  states: conserved variables, fluxes, sources, recovery to ≤ 1.0 × 10⁻¹⁴, T to 3 × 10⁻¹³; the speeds to the
+  table's interpolation of χ, κ), a magnetised star of that table against the Γ-law star (equal initially to
+  10⁻¹⁵; the evolutions differ by truncation error, see the guide), D Y_e conserved to 3 × 10⁻¹⁴ with the field on
+  refined levels, GF21 (a magnetised table star coupled to Z4c with PPM, a magnetised Y_e blob across a refinement
+  boundary) bit for bit in emulation.
+- IllinoisGRMHD fidelity (roadmap 0.10): A_i and Φ̃ prolonged by IGM's third-order, line-averaged Lagrange
+  operator (cubic Lagrange (−1, 9, 9, −1)/16 along vertex directions, before linear; the line-averaged ±⅛ form along
+  an edge's own axis, which was already third order); level-0 ghost A_i, Φ̃ extrapolated linearly (IGM eqs. 39–40;
+  `[fluid] a_outer = "fixed"` keeps the old held values); after the magnetised recovery IGM's Lorentz factor cap W ≤
+  10 (`w_max`) and pressure limits 0.9 P_cold ≤ p ≤ 100 P_cold (`p_limits`; IGM sec. 3.4), with the conserved
+  variables recomputed for the cells they change. Defaults as IGM; runs without the field are unchanged bit for bit.
+- `[fluid] e_mag`: the initial field's amplitude from a target magnetic energy (code units of M☉c² =
+  1.787 × 10⁵⁴ erg, `mhd::ENERGY_UNIT_ERG`; Wen et al. 2026's 2.5 × 10⁴⁹ erg is 1.399 × 10⁻⁵). The `fields` observer
+  writes `B`, `b2` and `divB` in magnetised runs (`CellFluid::magnetic_cells`).
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

@@ -101,6 +101,18 @@ struct FBox {
     up: Option<CudaSlice<f64>>,
     own_on: bool,
     up_on: bool,
+    /// With a tabulated EOS (roadmap 0.10): D Y_e and Y_e, its Runge–Kutta states, before and after the step, and
+    /// its flux registers ([axis][cell]); one-value placeholders otherwise.
+    dye: CudaSlice<f64>,
+    ye: CudaSlice<f64>,
+    /// y = ln T of every cell (a table).
+    lt: CudaSlice<f64>,
+    y0: CudaSlice<f64>,
+    y1: CudaSlice<f64>,
+    y_old: Option<CudaSlice<f64>>,
+    y_new: Option<CudaSlice<f64>>,
+    own_ye: Option<CudaSlice<f64>>,
+    up_ye: Option<CudaSlice<f64>>,
     /// The magnetic field (roadmap 0.10; magnetised runs only).
     mag: Option<MagBox>,
 }
@@ -161,6 +173,7 @@ struct MhdKernels {
     stress_cells: CudaFunction,
     ghosts: CudaFunction,
     restrict: CudaFunction,
+    extrapolate: CudaFunction,
 }
 
 /// The magnetic work arrays shared by all boxes: the face fields (3 n³), the cell fields (3 per cell), the face
@@ -172,6 +185,10 @@ struct MhdWork {
     g: CudaSlice<f64>,
     kmag: CudaSlice<f64>,
     xi: f64,
+    /// IllinoisGRMHD's limits for the recovery kernels [w_max, p_limits, k_cold] (MhdParams), and the level-0 outer
+    /// boundary of the magnetic state (extrapolated or held).
+    lim: CudaSlice<f64>,
+    outer_extrapolate: bool,
 }
 
 /// Work arrays shared by all boxes (sized for the largest), and the fluid's parameters.
@@ -187,6 +204,9 @@ struct Work {
     /// [first failing cell + 1, excision acted]
     flag: CudaSlice<i32>,
     mhd: Option<MhdWork>,
+    /// With a table: d(D Y_e)/dt and the D Y_e face fluxes (one-value placeholders otherwise).
+    kye: CudaSlice<f64>,
+    faces_ye: CudaSlice<f64>,
 }
 
 /// A refined fluid run on the GPU.
@@ -210,6 +230,9 @@ pub struct GpuFluidTree {
     scheme: (i32, i32, i32),
     /// Whole-state transfers so far: (downloads, uploads), for tests.
     transfers: std::cell::Cell<(usize, usize)>,
+    /// A tabulated EOS: the fluid carries D Y_e; its table on the device (kept alive for the module).
+    tab: bool,
+    _table: Option<CudaSlice<f64>>,
 }
 
 /// The spacetime state with the source fields (zero) after the Z4c fields of every point.
@@ -312,6 +335,7 @@ impl GpuFluidTree {
             "fc_reflux",
             "fc_density",
             "eos_set",
+            "eos_set_table",
         ];
         let mhd_names = [
             "mh_face_fields",
@@ -327,6 +351,7 @@ impl GpuFluidTree {
             "mh_stress_cells",
             "mh_ghosts",
             "mh_restrict",
+            "mh_extrapolate",
         ];
         let magnetised = f0.mhd.is_some();
         let (src, all_names): (String, Vec<&str>) = if magnetised {
@@ -341,6 +366,7 @@ impl GpuFluidTree {
             return Err("the boxes' fluids have different equations of state".into());
         }
         crate::eos::set_eos(&gpu, &f[14], &f0.eos)?;
+        let table = crate::eos::set_table(&gpu, &f[15], &f0.eos)?;
         let band = if ft.cowling {
             None
         } else {
@@ -364,19 +390,20 @@ impl GpuFluidTree {
             density: f[13].clone(),
             band,
             mhd: magnetised.then(|| MhdKernels {
-                face_fields: f[15].clone(),
-                cell_fields: f[16].clone(),
-                vmetric: f[17].clone(),
-                to_prim: f[18].clone(),
-                update: f[19].clone(),
-                faces: f[20].clone(),
-                rhs: f[21].clone(),
-                gauge: f[22].clone(),
-                emf: f[23].clone(),
-                phi: f[24].clone(),
-                stress_cells: f[25].clone(),
-                ghosts: f[26].clone(),
-                restrict: f[27].clone(),
+                face_fields: f[16].clone(),
+                cell_fields: f[17].clone(),
+                vmetric: f[18].clone(),
+                to_prim: f[19].clone(),
+                update: f[20].clone(),
+                faces: f[21].clone(),
+                rhs: f[22].clone(),
+                gauge: f[23].clone(),
+                emf: f[24].clone(),
+                phi: f[25].clone(),
+                stress_cells: f[26].clone(),
+                ghosts: f[27].clone(),
+                restrict: f[28].clone(),
+                extrapolate: f[29].clone(),
             }),
         };
         let s = gpu.stream.clone();
@@ -396,9 +423,13 @@ impl GpuFluidTree {
                     g: s.alloc_zeros::<f64>(1).map_err(err)?,
                     kmag: s.alloc_zeros::<f64>(1).map_err(err)?,
                     xi: m.xi,
+                    lim: s.clone_htod(&[m.w_max, if m.p_limits { 1.0 } else { 0.0 }, m.k_cold]).map_err(err)?,
+                    outer_extrapolate: m.outer_extrapolate,
                 }),
                 None => None,
             },
+            kye: s.alloc_zeros::<f64>(1).map_err(err)?,
+            faces_ye: s.alloc_zeros::<f64>(1).map_err(err)?,
         };
         let mut me = Self {
             gpu,
@@ -417,6 +448,8 @@ impl GpuFluidTree {
             excised: false,
             scheme: (f0.scheme.reconstruction.code(), f0.scheme.riemann.code(), f0.scheme.positivity as i32),
             transfers: std::cell::Cell::new((0, 0)),
+            tab: f0.eos.is_tabulated(),
+            _table: table,
         };
         let root = me.alloc_box(ft, 0, 0, root_space)?;
         me.boxes.push(vec![root]);
@@ -434,6 +467,7 @@ impl GpuFluidTree {
         let nd = &ft.tree.levels[l][i];
         let (n, nc) = (nd.grid.n(), nd.grid.n() - 1);
         let cells = nc * nc * nc;
+        let yl = if self.tab { cells } else { 1 };
         let space = if self.cowling {
             None
         } else {
@@ -484,6 +518,15 @@ impl GpuFluidTree {
             } else {
                 None
             },
+            dye: s.alloc_zeros::<f64>(yl).map_err(err)?,
+            ye: s.alloc_zeros::<f64>(yl).map_err(err)?,
+            lt: s.alloc_zeros::<f64>(yl).map_err(err)?,
+            y0: s.alloc_zeros::<f64>(yl).map_err(err)?,
+            y1: s.alloc_zeros::<f64>(yl).map_err(err)?,
+            y_old: None,
+            y_new: None,
+            own_ye: None,
+            up_ye: None,
         })
     }
 
@@ -535,6 +578,11 @@ impl GpuFluidTree {
                 if let Some(mb) = b.mag.as_mut() {
                     s.memcpy_htod(&fl.mag, &mut mb.mag).map_err(err)?;
                 }
+                if self.tab {
+                    s.memcpy_htod(&fl.dye, &mut b.dye).map_err(err)?;
+                    s.memcpy_htod(&fl.ye, &mut b.ye).map_err(err)?;
+                    s.memcpy_htod(&fl.temp, &mut b.lt).map_err(err)?;
+                }
                 b.own_on = false;
                 b.up_on = false;
                 max_pts = max_pts.max(b.points());
@@ -563,7 +611,16 @@ impl GpuFluidTree {
         }
         // the shared work arrays, for the largest box
         let w = &mut self.w;
-        for (buf, len) in [(&mut w.k, 5 * max_cells), (&mut w.faces, 15 * max_cells), (&mut w.vert, VSZ * max_pts), (&mut w.cs, 11 * max_cells), (&mut w.dens, 2 * max_cells)] {
+        let yc = if self.tab { max_cells } else { 1 };
+        for (buf, len) in [
+            (&mut w.k, 5 * max_cells),
+            (&mut w.faces, 15 * max_cells),
+            (&mut w.vert, VSZ * max_pts),
+            (&mut w.cs, 11 * max_cells),
+            (&mut w.dens, 2 * max_cells),
+            (&mut w.kye, yc),
+            (&mut w.faces_ye, 3 * yc),
+        ] {
             if buf.len() < len {
                 *buf = s.alloc_zeros::<f64>(len).map_err(err)?;
             }
@@ -608,6 +665,11 @@ impl GpuFluidTree {
                 let f = &mut ft.fluids[l][i];
                 f.u = chunk(&s.clone_dtoh(&b.u).map_err(err)?);
                 f.q = chunk(&s.clone_dtoh(&b.q).map_err(err)?);
+                if self.tab {
+                    f.dye = s.clone_dtoh(&b.dye).map_err(err)?;
+                    f.ye = s.clone_dtoh(&b.ye).map_err(err)?;
+                    f.temp = s.clone_dtoh(&b.lt).map_err(err)?;
+                }
                 f.excised = self.excised;
                 if let Some(mb) = &b.mag {
                     // the magnetic state, and on the processor the cells' metric and field of this state (the
@@ -719,18 +781,22 @@ impl GpuFluidTree {
             cell_metric(&s, k, &mut w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
         }
         let [ox, oy, oz] = b.origin;
+        let tab = self.tab as i32;
         let mut kb = s.launch_builder(&k.to_prim);
         kb.arg(&b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(&mut w.flag);
+        kb.arg(&b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.faces);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&riemann).arg(&pp).arg(&lambda);
+        kb.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
         unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.rhs);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&w.faces).arg(&mut w.k).arg(&nc).arg(&h).arg(&gamma).arg(&ghost);
+        kb.arg(&b.ye).arg(&b.lt).arg(&w.faces_ye).arg(&mut w.kye).arg(&tab);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         if let Some(sp) = b.space.as_mut() {
             let mut kb = s.launch_builder(&k.stress_cells);
-            kb.arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc).arg(&gamma);
+            kb.arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc).arg(&gamma).arg(&b.ye).arg(&b.lt).arg(&tab);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             let src = Z4C_FIELDS as i32;
             let mut kb = s.launch_builder(&k.stress_points);
@@ -764,14 +830,18 @@ impl GpuFluidTree {
         }
         fields(&s, mk, b, &mut mw.bt, &mut mw.bc)?;
         let [ox, oy, oz] = b.origin;
+        let tab = self.tab as i32;
         let mut kb = s.launch_builder(&mk.to_prim);
         kb.arg(&b.u).arg(&mut b.q).arg(&b.met).arg(&mw.bc).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(&mut w.flag);
+        kb.arg(&b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab).arg(&mw.lim);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&mk.faces);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mw.bc).arg(&mw.bt).arg(&mut w.faces).arg(&mut mw.fd).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&pp).arg(&lambda);
+        kb.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
         unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&mk.rhs);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mw.bc).arg(&w.faces).arg(&mut w.k).arg(&nc).arg(&h).arg(&gamma).arg(&ghost);
+        kb.arg(&b.ye).arg(&b.lt).arg(&w.faces_ye).arg(&mut w.kye).arg(&tab);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mb = b.mag.as_ref().unwrap();
         let pts = b.points();
@@ -787,7 +857,7 @@ impl GpuFluidTree {
         unsafe { kb.launch(blocks(pts)) }.map_err(err)?;
         if let Some(sp) = b.space.as_mut() {
             let mut kb = s.launch_builder(&mk.stress_cells);
-            kb.arg(&b.q).arg(&b.met).arg(&mw.bc).arg(&mut w.cs).arg(&nc).arg(&gamma);
+            kb.arg(&b.q).arg(&b.met).arg(&mw.bc).arg(&mut w.cs).arg(&nc).arg(&gamma).arg(&b.ye).arg(&b.lt).arg(&tab);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             let src = Z4C_FIELDS as i32;
             let mut kb = s.launch_builder(&k.stress_points);
@@ -817,9 +887,10 @@ impl GpuFluidTree {
         let (nc, pnc, ghost) = (c.nc as i32, p.nc as i32, c.ghost as i32);
         let off = c.off.map(|v| v as i32);
         let cells = c.cells();
+        let nv5 = 5i32;
         let mut kb = s.launch_builder(&self.k.ghosts);
         kb.arg(&mut c.u).arg(&nc).arg(p.u_old.as_ref().unwrap()).arg(p.u_new.as_ref().unwrap()).arg(&pnc);
-        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost);
+        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv5);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let pts = c.points();
         if let (Some(mk), Some(cm), Some(pm)) = (self.k.mhd.as_ref(), c.mag.as_mut(), p.mag.as_ref()) {
@@ -827,6 +898,13 @@ impl GpuFluidTree {
             kb.arg(&mut cm.mag).arg(&nc).arg(pm.m_old.as_ref().unwrap()).arg(pm.m_new.as_ref().unwrap()).arg(&pnc);
             kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost);
             unsafe { kb.launch(blocks(4 * pts)) }.map_err(err)?;
+        }
+        if self.tab {
+            let nv1 = 1i32;
+            let mut kb = s.launch_builder(&self.k.ghosts);
+            kb.arg(&mut c.dye).arg(&nc).arg(p.y_old.as_ref().unwrap()).arg(p.y_new.as_ref().unwrap()).arg(&pnc);
+            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv1);
+            unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         }
         Ok(())
     }
@@ -849,7 +927,11 @@ impl GpuFluidTree {
             if let Some(mb) = b.mag.as_mut() {
                 s.memcpy_dtod(&mb.mag, &mut mb.m0).map_err(err)?;
             }
+            if self.tab {
+                s.memcpy_dtod(&b.dye, &mut b.y0).map_err(err)?;
+            }
         }
+        let tab = self.tab;
         let weights = [dt / 6.0, dt / 6.0, 2.0 / 3.0 * dt];
         // (a, b, c) of u ← a·u0 + b·u_stage + c·dt·rate, and the parent-step fraction of the stage's end
         let stages = [(1.0, 0.0, dt, 1.0), (0.75, 0.25, 0.25 * dt, 0.5), (1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0 * dt, 1.0)];
@@ -863,6 +945,16 @@ impl GpuFluidTree {
                     let mut kb = s.launch_builder(&k.acc);
                     kb.arg(reg.as_mut().unwrap()).arg(&w.faces).arg(&weights[stage]).arg(&rlen);
                     unsafe { kb.launch(blocks(rlen as usize)) }.map_err(err)?;
+                }
+            }
+            if tab {
+                let ylen = 3 * b.cells() as i64;
+                for (reg, on) in [(&mut b.own_ye, b.own_on), (&mut b.up_ye, b.up_on)] {
+                    if on {
+                        let mut kb = s.launch_builder(&k.acc);
+                        kb.arg(reg.as_mut().unwrap()).arg(&w.faces_ye).arg(&weights[stage]).arg(&ylen);
+                        unsafe { kb.launch(blocks(ylen as usize)) }.map_err(err)?;
+                    }
                 }
             }
             if let Some(sp) = b.space.as_mut() {
@@ -879,14 +971,40 @@ impl GpuFluidTree {
                 let y = if stage == 0 { &mb.m0 } else { &mb.m1 };
                 lin(&s, &k.lin, &mut mb.mag, &mb.m0, a, y, bw, &mw.kmag, c, mlen)?;
             }
+            if tab {
+                let yy = if stage == 0 { &b.y0 } else { &b.y1 };
+                let cells = b.cells();
+                lin(&s, &k.lin, &mut b.dye, &b.y0, a, yy, bw, &w.kye, c, cells)?;
+            }
             if l > 0 {
                 self.fill(l, i, s0 + frac * ds, true)?;
+            } else if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
+                // IllinoisGRMHD's outer boundary for A_i and Φ̃ (fluid_tree::extrapolate_mag): layer by layer, +x, +y,
+                // +z, then −x, −y, −z, one launch each (in stream order)
+                if mw.outer_extrapolate {
+                    let b = &mut self.boxes[l][i];
+                    let mb = b.mag.as_mut().unwrap();
+                    let (nc, g) = (b.nc as i32, b.ghost as i32);
+                    let face = 4 * b.n * b.n;
+                    for m in 1..=g {
+                        for side in 0..2i32 {
+                            for ax in 0..3i32 {
+                                let mut kb = s.launch_builder(&mk.extrapolate);
+                                kb.arg(&mut mb.mag).arg(&nc).arg(&g).arg(&m).arg(&side).arg(&ax);
+                                unsafe { kb.launch(blocks(face)) }.map_err(err)?;
+                            }
+                        }
+                    }
+                }
             }
             if stage < 2 {
                 let b = &mut self.boxes[l][i];
                 s.memcpy_dtod(&b.u, &mut b.u1).map_err(err)?;
                 if let Some(mb) = b.mag.as_mut() {
                     s.memcpy_dtod(&mb.mag, &mut mb.m1).map_err(err)?;
+                }
+                if tab {
+                    s.memcpy_dtod(&b.dye, &mut b.y1).map_err(err)?;
                 }
                 if let Some(sp) = b.space.as_mut() {
                     s.memcpy_dtod(&sp.z.u, &mut sp.z1).map_err(err)?;
@@ -910,15 +1028,18 @@ impl GpuFluidTree {
         let (nc, h) = (b.nc as i32, b.h);
         let [ox, oy, oz] = b.origin;
         let cells = b.cells();
+        let tab = self.tab as i32;
         if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_mut()) {
             fields(&s, mk, b, &mut mw.bt, &mut mw.bc)?;
             let mut kb = s.launch_builder(&mk.update);
             kb.arg(&mut b.u).arg(&mut b.q).arg(&b.met).arg(&mw.bc).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&mut self.w.flag);
+            kb.arg(&mut b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab).arg(&mw.lim);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             return self.check_flag(l, i);
         }
         let mut kb = s.launch_builder(&self.k.update);
         kb.arg(&mut b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&mut self.w.flag);
+        kb.arg(&mut b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         self.check_flag(l, i)
     }
@@ -937,6 +1058,10 @@ impl GpuFluidTree {
             if b.own_on {
                 let own = ensure(&s, &mut b.own, 15 * cells)?;
                 s.memset_zeros(own).map_err(err)?;
+                if self.tab {
+                    let own = ensure(&s, &mut b.own_ye, 3 * cells)?;
+                    s.memset_zeros(own).map_err(err)?;
+                }
             }
             if has_kids {
                 if let Some(sp) = b.space.as_mut() {
@@ -947,6 +1072,9 @@ impl GpuFluidTree {
                 if let Some(mb) = b.mag.as_mut() {
                     let len = mb.mag.len();
                     s.memcpy_dtod(&mb.mag, ensure(&s, &mut mb.m_old, len)?).map_err(err)?;
+                }
+                if self.tab {
+                    s.memcpy_dtod(&b.dye, ensure(&s, &mut b.y_old, cells)?).map_err(err)?;
                 }
             }
         }
@@ -966,6 +1094,9 @@ impl GpuFluidTree {
                 let len = mb.mag.len();
                 s.memcpy_dtod(&mb.mag, ensure(&s, &mut mb.m_new, len)?).map_err(err)?;
             }
+            if self.tab {
+                s.memcpy_dtod(&b.dye, ensure(&s, &mut b.y_new, cells)?).map_err(err)?;
+            }
         }
         for c in kids {
             {
@@ -975,6 +1106,10 @@ impl GpuFluidTree {
                     let cells = ch.cells();
                     let up = ensure(&s, &mut ch.up, 15 * cells)?;
                     s.memset_zeros(up).map_err(err)?;
+                    if self.tab {
+                        let up = ensure(&s, &mut ch.up_ye, 3 * cells)?;
+                        s.memset_zeros(up).map_err(err)?;
+                    }
                 }
             }
             for half in 0..2 {
@@ -989,20 +1124,32 @@ impl GpuFluidTree {
             }
             let (pnc, cnc, m, ghost) = (p.nc as i32, ch.nc as i32, ch.m as i32, ch.ghost as i32);
             let off = ch.off.map(|v| v as i32);
+            let (nv5, nv1) = (5i32, 1i32);
             let mut kb = s.launch_builder(&self.k.restrict);
-            kb.arg(&mut p.u).arg(&ch.u).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost);
+            kb.arg(&mut p.u).arg(&ch.u).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv5);
             unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
             if let (Some(mk), Some(pm), Some(cm)) = (self.k.mhd.as_ref(), p.mag.as_mut(), ch.mag.as_ref()) {
                 let mut kb = s.launch_builder(&mk.restrict);
                 kb.arg(&mut pm.mag).arg(&cm.mag).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost);
                 unsafe { kb.launch(blocks((ch.m + 1).pow(3))) }.map_err(err)?;
             }
+            if self.tab {
+                let mut kb = s.launch_builder(&self.k.restrict);
+                kb.arg(&mut p.dye).arg(&ch.dye).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv1);
+                unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
+            }
             if self.reflux {
                 let hp = p.h;
                 let mut kb = s.launch_builder(&self.k.reflux);
                 kb.arg(&mut p.u).arg(p.own.as_ref().unwrap()).arg(ch.up.as_ref().unwrap()).arg(&pnc).arg(&cnc);
-                kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost);
+                kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost).arg(&nv5);
                 unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
+                if self.tab {
+                    let mut kb = s.launch_builder(&self.k.reflux);
+                    kb.arg(&mut p.dye).arg(p.own_ye.as_ref().unwrap()).arg(ch.up_ye.as_ref().unwrap()).arg(&pnc).arg(&cnc);
+                    kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost).arg(&nv1);
+                    unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
+                }
             }
             ch.up_on = false;
         }

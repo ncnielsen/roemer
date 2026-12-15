@@ -24,7 +24,10 @@ magnetic field from its curl". The same choices are made here, each from its sou
 | Wave speeds | v₀² = v_A² + c_s²(1 − v_A²) in the hydrodynamic speeds | Etienne et al. 2015, eqs. 22–24 |
 | Primitive recovery | one-dimensional root in x = hW, Brent's method | Palenzuela et al. 2015, appendix A |
 | Initial field | A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about each star | Wen et al. 2026, eq. 2; Etienne et al. 2015, eqs. B.1–B.2 |
-| Field on refined boxes | A prolonged by any interpolation, restricted as line averages | Etienne et al. 2015, sec. 3.2 |
+| Field on refined boxes | A and Φ̃ prolonged by third-order, line-averaged Lagrange interpolation, restricted as line averages | Etienne et al. 2015, secs. 2 (step iii) and 3.2 |
+| Outer boundary of A, Φ̃ | linear extrapolation on level 0 | Etienne et al. 2015, sec. 3.5, eqs. 39–40 |
+| Limits after the recovery | W ≤ 10; 0.9 P_cold ≤ p, p ≤ 100 P_cold at low density | Etienne et al. 2015, sec. 3.4 |
+| Tabulated EOS | P(ρ, ε, Y_e) in the recovery, T from ε; D Y_e advected with the upwind Y_e | Palenzuela et al. 2015; Werneck et al. 2023 |
 
 The reconstruction is the fluid's own (`[evolution] fluid_reconstruction`; PPM as in the paper, MC by default),
 the time integration the fluid's TVD Runge–Kutta scheme of third order (the paper uses RK4 with Carpet's vertex
@@ -75,21 +78,45 @@ two neighbouring faces on each side.
 Palenzuela et al. 2015 (appendix A) reduce the inversion to one unknown, x = hW, with the order-unity variables
 q = τ/D, r = S²/D², s = B²/D, t = B·S/D^{3/2}: for each x the Lorentz factor, density and specific energy follow in
 closed form, and f(x) = x − (1 + ε + P(ρ, ε)/ρ) W is bracketed by 1 + q − s and 2 + 2q − s (their eq. A8) and solved
-by Brent's method. The equation of state enters only through P(ρ, ε) (`Eos::pressure`): a three-parameter equation
-of state P(ρ, ε, Y_e) is added there, with Y_e = DY_e/D read before the solve, as Palenzuela et al. do. A cell
+by Brent's method. The equation of state enters only through P(ρ, ε) (`Eos::pressure_y`). With a tabulated
+equation of state ([Neutron stars](fluids.md#tabulated-nuclear-equations-of-state)) it is P(ρ, ε, Y_e): Y_e = DY_e/D
+is read before the solve and held fixed, as Palenzuela et al. do, and for each trial x the table's temperature is
+found from ε̂ by its exact inversion, then p(ρ̂, T, Y_e), the same step as the hydrodynamic table recovery; the
+cell's temperature is then T(ρ, ε, Y_e) from the root's ε (from ε, not p: p need not rise with T in a table). The
+cold fallback takes the atmosphere's temperature at the cell's Y_e. The magnetised states carry their Y_e and T
+through the fluxes, speeds and sources as the hydrodynamic ones do, and D Y_e is advected with the flux of D times
+the upwind face value of Y_e, refluxed on refined grids like D. A cell
 without field takes the hydrodynamic recovery, so a run with B = 0 is the hydrodynamic run bit for bit. The
 atmosphere, its threshold, the cap of |S| below τ + D and the fallbacks of the hydrodynamic recovery
 ([Atmosphere](fluids.md#atmosphere)) are kept; a cell reset to the atmosphere keeps its field. The cold fallback is
 IllinoisGRMHD's (Etienne et al. 2015, sec. 3.4: "we set the pressure to P_cold, which guarantees a successful
 inversion"): the energy equation is dropped and x = h_cold(ρ̂)Ŵ is solved from D, S and B alone.
 
+After a magnetised cell's recovery IllinoisGRMHD's limits apply (Etienne et al. 2015, sec. 3.4), each an option of
+`[fluid]` that is on by default: a Lorentz factor above `w_max` = 10 is brought down to it with the direction of v
+kept ("the speed is reduced to IllinoisGRMHD's default Lorentz factor limit, which is set to W = 10"), and the
+pressure is held at or above 0.9 P_cold(ρ), and at or below 100 P_cold(ρ) where ρ < 100 ρ_atm or the lapse is below
+the collapse threshold ("a pressure floor of 0.9 P_cold is imposed … at densities ρ0 < 100 ρatm or deep inside black
+hole horizons, a ceiling on P of 100 P_cold is enforced"; `p_limits`). P_cold is the cold curve: the piecewise
+polytrope's, for the Γ-law the initial data's polytrope K ρ^Γ (`tov`, `stars`; LORENE's data carry no K, so there
+the pressure limits are off); a tabulated EOS has none here. A cell whose primitives the limits changed gets its
+conserved variables recomputed from them at the end of the step (IllinoisGRMHD does so after every substep). Cells
+with B = 0 take the hydrodynamic recovery and its own floors, so a run with B = 0 stays the hydrodynamic one bit for
+bit.
+
 ## Refined boxes
 
 A child box evolves the edges and vertices of its active region, its boundary included, with its own electric
 fields. Its ghost edges and vertices take the parent's values (interpolated in time as the ghost cells) by
-prolongation: along a vertex direction the parent's value or the mean of two, along an edge's own direction linear
-with the central slope, A(pc) ± ⅛(A(pc + 1) − A(pc − 1)). The two child edges along a parent edge average to it, so
-the flux through every parent face is the sum over the child faces tiling it. After the child's two steps the
+IllinoisGRMHD's "third-order, line-averaged Lagrange prolongation" of A_i and √γΦ (Etienne et al. 2015, sec. 2,
+step iii), one axis at a time: along a vertex direction the parent's value where a child vertex is a parent vertex,
+and halfway between two the cubic Lagrange polynomial through the four nearest parent vertices, (−1, 9, 9, −1)/16;
+along an edge's own direction the edge values are line averages, and the two child edges take A(pc) ∓ ⅛(A(pc + 1) −
+A(pc − 1)), the averages over the two halves of the parabola through the three parent averages (exact for
+quadratics). The two child edges along a parent edge average to it, so the flux through every parent face is the sum
+over the child faces tiling it. Before 0.10.x the vertex directions were linear (the mean of two); where the four
+parent vertices would leave the parent box the linear weights are kept. ∇·B̃ = 0 on the child to round-off does not
+depend on these weights (B̃ is the curl of A), and the interface flux is set by the restriction. After the child's two steps the
 parent's edges and vertices under its active region take the child's: A_k the mean of the two child edges along the
 parent edge, Φ̃ by injection. Because the child's boundary edges were moved by the fine electric fields, this
 restriction is the refluxing of the induction equation (the parent's boundary edges get the time integral of the
@@ -98,8 +125,11 @@ interface agrees to round-off (test below). D, S_i and τ are refluxed with Berg
 now with the magnetised fluxes. Boxes that move (`follow`, `chains_from`) keep the magnetic state of the cells they
 held and prolong the rest from the new parent.
 
-On level 0 the ghost layers of A and Φ̃ are held at their initial values, as the fluid's are: the field should vanish
-there (it does for fields inside stars). IllinoisGRMHD instead extrapolates A linearly at the outer boundary.
+On level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active region after every stage, as
+IllinoisGRMHD does (Etienne et al. 2015, sec. 3.5, eqs. 39–40: E_{i+1} = 2E_i − E_{i−1}, the innermost ghost layer
+first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `a_outer = "fixed"` holds them at their initial
+values instead (the behaviour before 0.10.x; the fluid's ghost cells on level 0 are held at the atmosphere either
+way).
 
 ## In a run file
 
@@ -110,6 +140,10 @@ b_max = 1e-4        # the largest |B| = √(B_i B^i) on the grid (code units; 8.
 n_s = 2             # A_phi = A_b varpi^2 max(P - P_cut, 0)^n_s (Wen et al. 2026: 2; IllinoisGRMHD's TOV test: 1)
 p_cut = 0.4         # P_cut as a fraction of each star's central pressure (Wen et al. 2026: 0.4; IGM's test 0.04)
 # xi = 6.0          # the gauge damping (1/length); default 1.5/Δt of the coarsest level (Etienne et al. 2015)
+# e_mag = 1.399e-5  # instead of b_max: the initial magnetic energy, code units of M_sun c² = 1.787e54 erg
+# w_max = 10.0      # IllinoisGRMHD's limits (the defaults): Lorentz factor cap (0: none), pressure limits,
+# p_limits = true   #   and the level-0 ghosts of A, Φ̃ extrapolated linearly ("fixed": held)
+# a_outer = "extrapolate"
 
 [[observe]]
 kind = "magnetic"   # t, E_mag, divB_max, divB_L2, B_max
@@ -118,8 +152,18 @@ every = 1.0
 
 The field is laid out about each star's centre (TOV stars: their positions; LORENE data: the
 `[[initial_data.star_centre]]` entries, which are then required), the potential of the nearest star, P the pressure
-at the edge (the mean of its four cells) and P_cut a fraction of the pressure at the star's centre. Without `a_b` or
-`b_max` the field is zero. `mhd = true` needs stars (`tov`, `stars`, `lorene`) and the HLLE Riemann solver (HLLC
+at the edge (the mean of its four cells) and P_cut a fraction of the pressure at the star's centre. Without `a_b`,
+`b_max` or `e_mag` the field is zero.
+
+`e_mag` sets the amplitude from the initial magnetic energy E_mag = ½∫ W b² √γ d³x over the composite grid (the
+`magnetic` observer's): B is linear in A_b, so E_mag ∝ A_b², and one build with A_b = 1 fixes it. The energy is in
+code units, M☉c² = 1.787 × 10⁵⁴ erg (`mhd::ENERGY_UNIT_ERG`); Wen et al. 2026's 2.5 × 10⁴⁹ erg is
+`e_mag = 1.399e-5`. On a coarse grid the energy is that of the grid's field, which converges to the continuum one
+as the star is resolved.
+
+The `fields` observer writes the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells'
+∇·B̃), averaged to the points as the fluid's fields ([Output reference](outputs.md#3d-output-and-films-the-fields-observer));
+asking for them without `mhd = true` is refused. `mhd = true` needs stars (`tov`, `stars`, `lorene`) and the HLLE Riemann solver (HLLC
 remains for hydrodynamics); it runs on the processor and, with `device = "gpu"`, on the card. A one-level `tov` run with `mhd = true` runs on
 the cell-centred fluid (one box) instead of the vertex-centred one, so its hydrodynamics differs from the one-level
 run without the field at truncation level.
@@ -144,8 +188,11 @@ metric) and 35 shared by all boxes; `nr-run check` adds them to its estimate.
 | GF19 | a magnetised TOV star on two levels coupled to Z4c with PPM (the paper's reconstruction) |
 | GF20 | a SLy star with magnetic pressure up to the gas pressure, WENO-Z with the positivity limiter on two levels, MP5 on one |
 | GR24 | a magnetised run file on two levels, its box following the star, the `magnetic` observer: GPU and GPU stopped and resumed equal the processor |
+| GF21 | the field with a tabulated EOS: a magnetised star of a synthetic table on two levels coupled to Z4c with PPM, and a magnetised blob with its own Y_e crossing a refinement boundary (WENO-Z, positivity, refluxing): every value, D Y_e, Y_e, T, A_i and Φ̃ included |
 
 Without a card: `cargo test --release -p numerical-relativity-gpu --features emulate -- magnetised strongly`.
+The GF18–GF21 and GR24 runs use IllinoisGRMHD's limits and outer boundary (the defaults), so the GPU's versions of
+those are checked as well.
 
 ## Checks
 
@@ -169,5 +216,7 @@ advection speed.
 
 ## Not yet
 
-- A tabulated equation of state (being added separately; the recovery takes it through `Eos::pressure`).
-- The field in the 3D output (`fields` observer).
+- Newman & Hamlin 2014's recovery, the paper's second inversion (used where Palenzuela et al.'s fails); here the cold
+  fallback takes that place.
+- IllinoisGRMHD's time interpolation at refinement boundaries is Carpet's (second order in time); the ghost entries
+  here are linear in time between the parent's states, as the fluid's ghost cells.

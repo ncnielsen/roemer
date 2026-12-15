@@ -25,7 +25,7 @@ use crate::z4c_grid::{ExternalSource, Z4cGrid};
 use std::path::{Path, PathBuf};
 
 /// The fields the observer can write: name, components (1 or 3), and whether it needs the fluid.
-pub const FIELDS: [(&str, usize, bool); 28] = [
+pub const FIELDS: [(&str, usize, bool); 31] = [
     ("alpha", 1, false),
     ("chi", 1, false),
     ("psi", 1, false),
@@ -54,7 +54,15 @@ pub const FIELDS: [(&str, usize, bool); 28] = [
     ("rho", 1, true),
     ("press", 1, true),
     ("vel", 3, true),
+    // the magnetic field (roadmap 0.10; runs with `[fluid] mhd = true`): B^i (Eulerian, code units of
+    // mhd::B_UNIT_GAUSS), the comoving b² = b^μ b_μ (twice the magnetic pressure), the discrete ∇·B̃ of the cells
+    ("B", 3, true),
+    ("b2", 1, true),
+    ("divB", 1, true),
 ];
+
+/// The fields that need the magnetic field (`[fluid] mhd = true`).
+pub const MAGNETIC_FIELDS: [&str; 3] = ["B", "b2", "divB"];
 
 fn field_info(name: &str) -> Option<(usize, bool)> {
     FIELDS.iter().find(|f| f.0 == name).map(|f| (f.1, f.2))
@@ -187,6 +195,9 @@ pub struct BoxView<'a> {
     pub origin: [f64; 3],
     pub fluid: Option<&'a [crate::fluid3d::Prim5]>,
     pub source: Option<&'a ExternalSource<'a>>,
+    /// The magnetic field at the points, (B^x, B^y, B^z, b², ∇·B̃) (magnetised runs: the cells' values averaged to the
+    /// points as the fluid's are).
+    pub magnetic: Option<&'a [[f64; 5]]>,
 }
 
 /// One block's data: per field its values, z slowest ([nz][ny][nx], a vector's three components innermost).
@@ -294,6 +305,7 @@ impl FieldsObserver {
                 let p = at(pt);
                 let get = |c: usize| g.get(ix, iy, iz, c);
                 let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl[p][c]);
+                let mag = |c: usize| b.magnetic.map_or(f64::NAN, |m| m[p][c]);
                 match f.as_str() {
                     "alpha" => v.push(get(Z_ALPHA)),
                     "chi" => v.push(get(Z_CHI)),
@@ -314,6 +326,9 @@ impl FieldsObserver {
                     "rho" => v.push(fluid(0)),
                     "press" => v.push(fluid(4)),
                     "vel" => v.extend((1..4).map(fluid)),
+                    "B" => v.extend((0..3).map(mag)),
+                    "b2" => v.push(mag(3)),
+                    "divB" => v.push(mag(4)),
                     other => {
                         let c = ["xx", "xy", "xz", "yy", "yz", "zz"].iter().position(|s| other.ends_with(s)).unwrap();
                         v.push(get(if other.starts_with("gt") { Z_GT } else { Z_AT } + c));

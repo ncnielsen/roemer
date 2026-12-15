@@ -63,14 +63,51 @@ pub mod block;
 /// field in Heaviside–Lorentz form, magnetic pressure b²/2).
 pub const B_UNIT_GAUSS: f64 = 8.351_966_458e19;
 
+/// One code unit of energy in erg: M_sun c² (G = c = M_sun = 1), 1.787 × 10⁵⁴ erg. Wen et al. 2026's initial magnetic
+/// energy of 2.5 × 10⁴⁹ erg is 1.399 × 10⁻⁵ of it (`[fluid] e_mag = 1.399e-5`).
+pub const ENERGY_UNIT_ERG: f64 = crate::eos::M_SUN_CGS * crate::eos::C_CGS * crate::eos::C_CGS;
+
 /// The field B^i (Eulerian, undensitized, contravariant) at a cell or face.
 pub type Field3 = [f64; 3];
 
 /// The magnetic part of a run: the gauge damping ξ of the generalized Lorenz gauge (Etienne et al. 2015, eq. 17;
-/// 1/length).
+/// 1/length), and IllinoisGRMHD's limits and outer boundary (Etienne et al. 2015, secs. 3.4–3.5), each an option
+/// whose default ([`MhdParams::new`]) is IllinoisGRMHD's:
+/// - `w_max`: after the magnetised recovery a Lorentz factor above it is brought down to it, the direction of v kept
+///   ("if the velocity is found to be superluminal, the speed is reduced to IllinoisGRMHD's default Lorentz factor
+///   limit, which is set to W = 10"); ∞: off;
+/// - `p_limits`: the pressure kept within 0.9 P_cold(ρ) ≤ p, and p ≤ 100 P_cold(ρ) where ρ < 100 ρ_atm or the lapse
+///   is below [`crate::fluid3d::COLLAPSED_LAPSE`] ("a pressure floor of 0.9 P_cold is imposed … at densities
+///   ρ0 < 100 ρ_atm or deep inside black hole horizons, a ceiling on P of 100 P_cold is enforced"). P_cold is the
+///   cold curve: the piecewise polytrope's, for the Γ-law K ρ^Γ with `k_cold` = K (0: none, the limits off); a
+///   tabulated EOS has no such limits here (its cold slice is not a lower bound of a hot table's pressure);
+/// - `outer_extrapolate`: on level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active
+///   region after every stage (their eqs. 39–40: E_{i+1} = 2E_i − E_{i−1}, layer by layer outward, +x, +y, +z, then
+///   −x, −y, −z); false: held at their initial values (the releases before 0.10.x).
+///
+/// The limits act on magnetised cells only (a cell with B = 0 takes the hydrodynamic recovery and its floors, so that
+/// a run with B = 0 stays the hydrodynamic one bit for bit); a cell whose primitives they changed gets its conserved
+/// variables recomputed from them at the end of the step (IllinoisGRMHD recomputes them after every substep).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MhdParams {
     pub xi: f64,
+    pub w_max: f64,
+    pub p_limits: bool,
+    pub k_cold: f64,
+    pub outer_extrapolate: bool,
+}
+
+impl MhdParams {
+    /// ξ with IllinoisGRMHD's limits and outer boundary: W ≤ 10, the pressure limits (with `k_cold` = 0: for a Γ-law
+    /// only once K is set), A_i and Φ̃ extrapolated linearly on level 0.
+    pub fn new(xi: f64) -> Self {
+        Self { xi, w_max: 10.0, p_limits: true, k_cold: 0.0, outer_extrapolate: true }
+    }
+
+    /// ξ without the limits and with the outer ghosts held (the behaviour before 0.10.x).
+    pub fn plain(xi: f64) -> Self {
+        Self { xi, w_max: f64::INFINITY, p_limits: false, k_cold: 0.0, outer_extrapolate: false }
+    }
 }
 
 /// The initial field of `[fluid]` (run-file keys `a_b`, `b_max`, `p_cut`, `n_s`): the toroidal vector potential
@@ -78,11 +115,14 @@ pub struct MhdParams {
 /// (parallel to z), P_cut a fraction of the star's largest pressure. Wen et al. 2026 (arXiv:2605.30548, eq. 2) use
 /// n_s = 2 and P_cut = 0.4 max P; Etienne et al. 2015 (appendix B, eqs. B.1–B.2) n_s = 1, P_cut = 0.04 max P. The
 /// Cartesian components (A = A_φ ∇φ): A_x = −(y − y_c) A_b max(P − P_cut, 0)^{n_s}, A_y = (x − x_c) A_b …, A_z = 0,
-/// Φ̃ = 0. The amplitude is `a_b`, or chosen so that the largest |B| = √(B_i B^i) of the cells is `b_max`.
+/// Φ̃ = 0. The amplitude is `a_b`, or chosen so that the largest |B| = √(B_i B^i) of the cells is `b_max`, or so
+/// that the magnetic energy E_mag = ½ ∫ W b² √γ d³x over the composite grid (Wen et al. 2026, eq. 3) is `e_mag`
+/// (code units, [`ENERGY_UNIT_ERG`]; B is linear in A_b, so E_mag ∝ A_b²).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InitialField {
     pub a_b: Option<f64>,
     pub b_max: Option<f64>,
+    pub e_mag: Option<f64>,
     /// P_cut as a fraction of the star's central (largest) pressure.
     pub p_cut: f64,
     pub n_s: f64,
@@ -94,6 +134,11 @@ pub struct MhdSpec {
     pub field: InitialField,
     /// ξ; None: 1.5/Δt of the coarsest level (Etienne et al. 2015, sec. 2.1).
     pub xi: Option<f64>,
+    /// IllinoisGRMHD's limits and outer boundary ([`MhdParams`]): `w_max` (default 10; 0: off), `p_limits` (default
+    /// true), `a_outer` = "extrapolate" (default) or "fixed".
+    pub w_max: f64,
+    pub p_limits: bool,
+    pub outer_extrapolate: bool,
 }
 
 /// The vertex quantities the staggered field needs (at the points of the box's grid): the 3-metric, √γ, lapse and
@@ -108,22 +153,48 @@ pub struct VMetric {
 
 impl Eos {
     /// The specific internal energy of the cold recovery at density ρ (with [`Eos::cold_recovery_pressure`]): the
-    /// Γ-law's 10⁻⁶, the cold curve's ε for the piecewise polytrope.
+    /// Γ-law's 10⁻⁶, the cold curve's ε for the piecewise polytrope; for a table ε(ρ, T_atm, Y_e) at the
+    /// β-equilibrium Y_e of its cold slice ([`Eos::cold_recovery_eps_y`] takes the cell's).
     #[inline]
     pub fn cold_recovery_eps(&self, rho: f64) -> f64 {
+        let ye = match self {
+            Eos::Tabulated(t) => t.table.cold_ye(rho),
+            _ => 0.0,
+        };
+        self.cold_recovery_eps_y(rho, ye)
+    }
+
+    /// [`Eos::cold_recovery_eps`] at (ρ, Y_e): for a table ε at the atmosphere's temperature, the companion of
+    /// [`Eos::cold_recovery_pressure_y`].
+    #[inline]
+    pub fn cold_recovery_eps_y(&self, rho: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(_) => 1e-6,
             Eos::Hybrid(h) => h.cold.cold(rho).1,
+            Eos::Tabulated(t) => t.table.eps_at(rho, t.y_atm, ye),
         }
     }
 
-    /// The pressure P(ρ, ε) (the recovery's only use of the equation of state; a three-parameter equation of state
-    /// adds Y_e here).
+    /// The pressure P(ρ, ε) (the recovery's only use of the equation of state); for a table at the β-equilibrium
+    /// Y_e of its cold slice ([`Eos::pressure_y`] takes the cell's).
     #[inline]
     pub fn pressure(&self, rho: f64, eps: f64) -> f64 {
+        let ye = match self {
+            Eos::Tabulated(t) => t.table.cold_ye(rho),
+            _ => 0.0,
+        };
+        self.pressure_y(rho, eps, ye)
+    }
+
+    /// P(ρ, ε, Y_e): for a table T from ε by the table's inversion, then p(ρ, T, Y_e)
+    /// ([`crate::eos::tabulated::Table::pressure_of_eps`], the hydrodynamic table recovery's); Y_e unused by the
+    /// others.
+    #[inline]
+    pub fn pressure_y(&self, rho: f64, eps: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => (g.gamma - 1.0) * rho * eps,
             Eos::Hybrid(h) => h.pressure_and_cs2h(rho, eps, 0.0).0,
+            Eos::Tabulated(t) => t.table.pressure_of_eps(rho, eps, ye),
         }
     }
 }
@@ -273,7 +344,7 @@ impl Valencia<'_> {
     pub(crate) fn to_cons_mhd(self, m: &Metric, q: &Prim5, b: &Field3) -> Cons5 {
         let (vl, bl, b2, bv, v2) = invariants(m, q, b);
         let w2 = 1.0 / (1.0 - v2);
-        let h = self.eos.enthalpy(q[0], q[4]);
+        let h = self.eos.enthalpy_t(q[0], q[4], self.ye, self.lt);
         let rhw2 = q[0] * h * w2;
         let d = q[0] * w2.sqrt();
         let em = 0.5 * b2 + 0.5 * (b2 * v2 - bv * bv);
@@ -306,8 +377,8 @@ impl Valencia<'_> {
         f[4] += m.sqrtg * m.alpha * pstar * v[a];
         f[4] -= m.sqrtg * m.alpha * bv * b[a];
         let v2: f64 = v2r.min(1.0 - 1e-15);
-        let h = self.eos.enthalpy(q[0], q[4]);
-        let c2 = self.eos.cs2(q[0], q[4], h).min(1.0);
+        let (h, c2) = self.eos.enthalpy_cs2_t(q[0], q[4], self.ye, self.lt);
+        let c2 = c2.min(1.0);
         // v₀² = v_A² + c_s²(1 − v_A²), v_A² = b²/(ρh + b²)
         let va2 = bsq / (q[0] * h + bsq);
         let c2 = va2 + c2 * (1.0 - va2);
@@ -323,9 +394,9 @@ impl Valencia<'_> {
     /// the face's), and the face's speeds (c₊, c₋) = (max(0, λ₊), −min(0, λ₋)) for the induction equation.
     pub(crate) fn hlle_mhd(&self, m: &Metric, l: &Prim5, r: &Prim5, bl: &Field3, br: &Field3, a: usize) -> (Cons5, f64, f64) {
         let (fl, lml, lpl) = self.flux_mhd(m, l, bl, a);
-        let (fr, lmr, lpr) = self.flux_mhd(m, r, br, a);
+        let (fr, lmr, lpr) = self.right().flux_mhd(m, r, br, a);
         let (sl, sr) = (lml.min(lmr).min(0.0), lpl.max(lpr).max(0.0));
-        let (ul, ur) = (self.to_cons_mhd(m, l, bl), self.to_cons_mhd(m, r, br));
+        let (ul, ur) = (self.to_cons_mhd(m, l, bl), self.right().to_cons_mhd(m, r, br));
         let f = std::array::from_fn(|v| if sr - sl > 0.0 { (sr * fl[v] - sl * fr[v] + sl * sr * (ur[v] - ul[v])) / (sr - sl) } else { 0.0 });
         (f, sr, -sl)
     }
@@ -334,7 +405,7 @@ impl Valencia<'_> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn limit_positivity_mhd(&self, m: &Metric, qb: &Prim5, qc: &Prim5, bb: &Field3, bc: &Field3, ub: &Cons5, uc: &Cons5, a: usize, lambda: f64, f: Cons5) -> Cons5 {
         let (fb, lmb, lpb) = self.flux_mhd(m, qb, bb, a);
-        let (fc, lmc, lpc) = self.flux_mhd(m, qc, bc, a);
+        let (fc, lmc, lpc) = self.right().flux_mhd(m, qc, bc, a);
         let amax = lmb.abs().max(lpb.abs()).max(lmc.abs()).max(lpc.abs());
         let mut flf = [0.0; 5];
         for v in 0..5 {
@@ -381,7 +452,7 @@ impl Valencia<'_> {
     pub(crate) fn source_mhd(&self, m: &Metric, q: &Prim5, b: &Field3, u: &Cons5) -> Cons5 {
         let (_, _, b2, bv, v2) = invariants(m, q, b);
         let w2 = 1.0 / (1.0 - v2);
-        let h = self.eos.enthalpy(q[0], q[4]);
+        let h = self.eos.enthalpy_t(q[0], q[4], self.ye, self.lt);
         let rhw2 = q[0] * h * w2;
         let sup = Self::stress_up(m, q, b, rhw2, w2, b2, bv);
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
@@ -415,7 +486,7 @@ impl Valencia<'_> {
     /// [`crate::fluid_cells::CellFluid::stress_energy_points`] takes it (11 values). With B = 0 its operations.
     pub(crate) fn stress_energy_mhd(&self, m: &Metric, q: &Prim5, b: &Field3) -> [f64; 11] {
         let (vl, bl, b2, bv, v2) = invariants(m, q, b);
-        let h = self.eos.enthalpy(q[0], q[4]);
+        let h = self.eos.enthalpy_t(q[0], q[4], self.ye, self.lt);
         let e = q[0] * h / (1.0 - v2);
         let w2 = 1.0 / (1.0 - v2);
         let w = w2.sqrt();
@@ -442,20 +513,42 @@ impl Valencia<'_> {
 
     /// Primitives from conserved variables with the field `b`: Palenzuela et al. 2015 (module notes), with the
     /// atmosphere, the cap of |S|, the floors and fallbacks of [`Valencia::to_prim`]. B = 0: [`Valencia::to_prim`].
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn to_prim_mhd(self, m: &Metric, u: &Cons5, b: &Field3, guess: &Prim5) -> Result<Prim5, String> {
+        self.to_prim_mhd_t(m, u, b, guess, None).map(|r| r.0)
+    }
+
+    /// [`Valencia::to_prim_mhd`] at the state's Y_e (`self.ye`; a tabulated EOS), with y = ln T of the result: for a
+    /// table T(ρ, ε, Y_e) by the table's inversion from the ε of Palenzuela et al.'s root (as the hydrodynamic table
+    /// recovery takes T from ε, not p: [`crate::eos::tabulated::Table::lt_recovered`]), the atmosphere's T for the
+    /// cold recovery; with B = 0 the hydrodynamic recovery and its T. 0 for the other equations of state. The
+    /// atmosphere's states are returned with the table's y of the atmosphere (the caller replaces them). With `limits`
+    /// IllinoisGRMHD's limits of [`MhdParams`] on a magnetised cell's result ([`Valencia::limit_mhd`]); the last value
+    /// returned is whether they changed it.
+    pub(crate) fn to_prim_mhd_t(self, m: &Metric, u: &Cons5, b: &Field3, guess: &Prim5, limits: Option<&MhdParams>) -> Result<(Prim5, f64, bool), String> {
         let bl = lower(&m.g, *b);
         let mut b2 = 0.0;
         for i in 0..3 {
             b2 += b[i] * bl[i];
         }
+        let tab = match self.eos {
+            Eos::Tabulated(t) => Some(t),
+            _ => None,
+        };
+        let atm_lt = self.eos.atm_lt();
         if b2 == 0.0 {
-            return self.to_prim(m, u, guess);
+            let q = self.to_prim(m, u, guess)?;
+            let lt = match tab {
+                Some(t) if q[0] > 0.0 => t.table.lt_recovered(u[0] / m.sqrtg, u[4] / m.sqrtg, q[0], q[4], self.ye),
+                _ => 0.0,
+            };
+            return Ok((q, lt, false));
         }
         let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
         let atm = [self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()];
         if d <= self.threshold * self.rho_atm || tau <= 0.0 {
-            return Ok(atm);
+            return Ok((atm, atm_lt, false));
         }
         let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());
         let mut s2 = (0..3).map(|i| s[i] * su[i]).sum::<f64>();
@@ -472,22 +565,32 @@ impl Valencia<'_> {
             bs += b[i] * s[i] * scale;
         }
         let eos = *self.eos;
+        let ye = self.ye;
         let p_min = self.p_min;
-        let solved = palenzuela(d, tau, s2, b2, bs, |rho, eps| (eps, eos.pressure(rho, eps)));
-        let (rho, p, x) = match solved {
-            Some((rho, eps, p, x)) if p > 0.0 && (eps >= 0.0 || !matches!(eos, Eos::GammaLaw(_))) => (rho, p.max(p_min), x),
+        // P(ρ̂, ε̂, Y_e): for a table T from ε̂ by its inversion, then p (Palenzuela et al. read Y_e = D Y_e / D
+        // before the solve and hold it fixed)
+        let solved = palenzuela(d, tau, s2, b2, bs, |rho, eps| (eps, eos.pressure_y(rho, eps, ye)));
+        let (rho, p, x, lt) = match solved {
+            Some((rho, eps, p, x)) if p > 0.0 && (eps >= 0.0 || !matches!(eos, Eos::GammaLaw(_))) => {
+                let lt = match tab {
+                    Some(t) => t.table.y_of_eps(rho, eps, ye),
+                    None => 0.0,
+                };
+                (rho, p.max(p_min), x, lt)
+            }
             _ => {
                 if d < self.reset_below {
-                    return Ok(atm);
+                    return Ok((atm, atm_lt, false));
                 }
                 if d < self.cold_below || m.alpha < COLLAPSED_LAPSE {
                     // the cold recovery: the energy equation dropped, the pressure set to the cold one (IllinoisGRMHD:
                     // "we set the pressure to P_cold, which guarantees a successful inversion", Etienne et al. 2015,
                     // sec. 3.4): x = h_cold(ρ̂) Ŵ from D, S and B alone, with the specific energy and pressure the
-                    // hydrodynamic cold recovery takes (the atmosphere's 10⁻⁶ for the Γ-law, the cold curve's)
-                    let cold = |rho: f64, _eps: f64| (eos.cold_recovery_eps(rho), eos.cold_recovery_pressure(rho));
+                    // hydrodynamic cold recovery takes (the atmosphere's 10⁻⁶ for the Γ-law, the cold curve's; for a
+                    // table the atmosphere's temperature at the cell's Y_e)
+                    let cold = |rho: f64, _eps: f64| (eos.cold_recovery_eps_y(rho, ye), eos.cold_recovery_pressure_y(rho, ye));
                     match palenzuela(d, tau, s2, b2, bs, cold) {
-                        Some((rho, _, p, x)) => (rho, p, x),
+                        Some((rho, _, p, x)) => (rho, p, x, atm_lt),
                         None => return Err(format!("con2prim (magnetised, cold) at D = {d:e}")),
                     }
                 } else {
@@ -496,13 +599,59 @@ impl Valencia<'_> {
             }
         };
         if rho < self.rho_atm {
-            return Ok(atm);
+            return Ok((atm, atm_lt, false));
         }
         // v^i = (S^i + (B·S/z) B^i)/(z + B²), z = ρhW² = x D
         let z = x * d;
         let e = z + b2;
         let c = bs / z;
-        Ok([rho, (su[0] + c * b[0]) / e, (su[1] + c * b[1]) / e, (su[2] + c * b[2]) / e, p])
+        let q = [rho, (su[0] + c * b[0]) / e, (su[1] + c * b[1]) / e, (su[2] + c * b[2]) / e, p];
+        Ok(match limits {
+            Some(l) => {
+                let (q, changed) = self.limit_mhd(m, q, l);
+                (q, lt, changed)
+            }
+            None => (q, lt, false),
+        })
+    }
+
+    /// IllinoisGRMHD's limits on recovered primitives ([`MhdParams`]: the Lorentz factor cap, then the pressure
+    /// floor and ceiling about P_cold); returns the primitives and whether they changed.
+    pub(crate) fn limit_mhd(&self, m: &Metric, q: Prim5, l: &MhdParams) -> (Prim5, bool) {
+        let mut q = q;
+        let mut changed = false;
+        let v = [q[1], q[2], q[3]];
+        let vl = lower(&m.g, v);
+        let mut v2 = 0.0;
+        for i in 0..3 {
+            v2 += v[i] * vl[i];
+        }
+        // W > w_max ⇔ v² > 1 − 1/w_max²
+        let v2max = 1.0 - 1.0 / (l.w_max * l.w_max);
+        if v2 > v2max {
+            let f = (v2max / v2).sqrt();
+            for i in 1..4 {
+                q[i] *= f;
+            }
+            changed = true;
+        }
+        if l.p_limits {
+            let pc = match self.eos {
+                Eos::GammaLaw(g) if l.k_cold > 0.0 => l.k_cold * crate::eos::pow(q[0], g.gamma),
+                Eos::Hybrid(h) => h.cold.pressure(q[0]),
+                _ => 0.0,
+            };
+            if pc > 0.0 {
+                if q[4] < 0.9 * pc {
+                    q[4] = 0.9 * pc;
+                    changed = true;
+                } else if (q[0] < 100.0 * self.rho_atm || m.alpha < COLLAPSED_LAPSE) && q[4] > 100.0 * pc {
+                    q[4] = 100.0 * pc;
+                    changed = true;
+                }
+            }
+        }
+        (q, changed)
     }
 }
 

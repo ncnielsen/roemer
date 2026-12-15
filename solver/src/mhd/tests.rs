@@ -241,7 +241,7 @@ impl Domain {
         let (bt, bc) = self.recover(u, mag);
         let val = Atmosphere::default().valencia(&self.eos, 1e-12);
         let q = self.q.clone();
-        let (ku, km, _) = self.block().rates(&val, &q, &bc, &bt, u, mag, dt / self.h);
+        let (ku, km, _, _, _) = self.block().rates(&val, &q, &bc, &bt, u, mag, &[], &[], dt / self.h);
         (ku, km)
     }
 
@@ -382,7 +382,9 @@ fn brio_wu_shock_tube_against_the_exact_solution() {
     let bx = 0.5;
     let run = |n: usize| -> (Vec<(f64, Prim5, Field3)>, f64) {
         let h = 1.0 / n as f64;
-        let prim = |x: [f64; 3]| if x[0] < 0.5 { [1.0, 0.0, 0.0, 0.0, 1.0] } else { [0.125, 0.0, 0.0, 0.0, 0.1] };
+        let prim = |x: [f64; 3]| {
+            if x[0] < 0.5 { [1.0, 0.0, 0.0, 0.0, 1.0] } else { [0.125, 0.0, 0.0, 0.0, 0.1] }
+        };
         // A_z = B^x y − ∫₀ˣ B^y: B̃^x = B^x, B̃^y = B^y
         let pot = |x: [f64; 3]| [0.0, 0.0, bx * x[1] - if x[0] < 0.5 { x[0] } else { 1.0 - x[0] }];
         let mut aoff = [[0.0; 3]; 3];
@@ -484,4 +486,193 @@ fn field_loop_keeps_div_b_at_round_off() {
     // boundary, so only x is compared)
     assert!((cx / w - 0.5).abs() < 2.0 * h, "{}", cx / w);
     let _ = cy;
+}
+
+/// The field loop's magnetic energy against resolution and reconstruction (task of roadmap 0.10; slow, run by hand):
+/// `NR_FIELD_LOOP = "nx reconstruction crossings"` (e.g. "128 mc 1"), the setting of
+/// [`field_loop_keeps_div_b_at_round_off`] on nx × nx/2 cells, the magnetic energy E = ½ ∫ B² d²x relative to the
+/// initial one printed at every quarter crossing (a crossing: t = 2/v^x = 24.49).
+#[test]
+#[ignore]
+fn field_loop_energy_study() {
+    let spec = std::env::var("NR_FIELD_LOOP").unwrap_or_else(|_| "64 mc 1".into());
+    let w: Vec<&str> = spec.split_whitespace().collect();
+    let nx: usize = w[0].parse().unwrap();
+    let rec = crate::fluid_scheme::Reconstruction::parse(w[1]).unwrap();
+    let crossings: f64 = w[2].parse().unwrap();
+    let ny = nx / 2;
+    let h = 2.0 / nx as f64;
+    let s6 = 6f64.sqrt();
+    let v = [0.2 / s6, 0.1 / s6, 0.0];
+    let prim = |_: [f64; 3]| [1.0, v[0], v[1], v[2], 3.0];
+    let (a0, r0) = (1e-3, 0.3);
+    // the loop's centre at the origin, its copies one period away (the potential is periodic only up to them)
+    let pot = |x: [f64; 3]| {
+        let r = (x[0] * x[0] + x[1] * x[1]).sqrt();
+        [0.0, 0.0, if r <= r0 { a0 * (r0 - r) } else { 0.0 }]
+    };
+    let scheme = FluidScheme { reconstruction: rec, ..Default::default() };
+    let mut d = Domain::new([nx, ny, 1], h, [-1.0, -0.5, 0.0], [true; 3], [[0.0; 3]; 3], Eos::GammaLaw(GammaLaw { gamma: 5.0 / 3.0 }), scheme, prim, pot);
+    d.fill();
+    let energy = |d: &Domain| -> f64 {
+        let b = d.fields();
+        let g = d.g;
+        let mut e = 0.0;
+        for i in g..d.dims[0] - g {
+            for j in g..d.dims[1] - g {
+                let p = d.block().cidx([i, j, g]);
+                e += 0.5 * (b[p][0] * b[p][0] + b[p][1] * b[p][1]) * h * h;
+            }
+        }
+        e
+    };
+    let e0 = energy(&d);
+    let crossing = 2.0 / v[0];
+    let quarters = (4.0 * crossings).round() as usize;
+    let start = std::time::Instant::now();
+    for k in 1..=quarters {
+        d.run(0.25 * crossing, 0.4);
+        let (div, bmax) = d.divergence();
+        println!(
+            "field loop {nx}x{ny} {}: {:.2} crossings, E/E0 = {:.4}, sqrt(E/E0) = {:.4}, max|div B| {:.1e} of |B|/h, {:.0} s",
+            rec.name(),
+            0.25 * k as f64,
+            energy(&d) / e0,
+            (energy(&d) / e0).sqrt(),
+            div / (bmax / h),
+            start.elapsed().as_secs_f64()
+        );
+    }
+}
+
+/// The magnetised physics with a table (roadmap 0.10): the ideal gas p = (Γ − 1) ρ ε as a synthetic table
+/// ([`crate::eos::tabulated::ideal_gas`], ε = a T e^{Y_e}: its interpolation exact to round-off) against the Γ-law,
+/// for 3000 random magnetised states (ρ 10⁻⁸ … 10⁻³, ε 10⁻⁴ … 1, Y_e 0.05 … 0.5, b²/ρ 10⁻⁶ … 10, v up to 0.82) in
+/// a curved metric, each state carrying its Y_e and T (from p by the table's inversion): the conserved variables, the
+/// fluxes, the sources and the stress-energy agree to 10⁻¹² relative, and the table's magnetised recovery
+/// (P(ρ, ε, Y_e) through the T inversion, T from the root's ε) returns the Γ-law's primitives to 10⁻¹² and T to
+/// 10⁻¹². Round-off, not bit for bit: the table evaluates p and ε through ln, exp and the T inversion. The
+/// characteristic speeds are the exception: the table's sound speed comes from its interpolated χ and κ, which are
+/// not linear in the table's variables (bounded as the hydrodynamic check bounds c_s²).
+#[test]
+fn the_magnetised_physics_with_an_ideal_gas_table_is_the_gamma_laws() {
+    let (gamma, a) = (5.0 / 3.0, 1e-2);
+    let t: &'static crate::eos::tabulated::Table = Box::leak(Box::new(crate::eos::tabulated::ideal_gas(gamma, a, [61, 41, 13])));
+    let tab = Eos::Tabulated(crate::eos::Tabulated::new(t, 1e-3, 0.1));
+    let gl = Eos::GammaLaw(GammaLaw { gamma });
+    let m = curved();
+    let mut seed = 777u64;
+    let mut rnd = || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let vg = Atmosphere::default().valencia(&gl, 1e-14);
+    let vt0 = Atmosphere::default().valencia(&tab, 1e-14);
+    let rel = |x: f64, y: f64, s: f64| (x - y).abs() / s.max(1e-300);
+    let mut worst = [0.0f64; 6];
+    for _ in 0..3000 {
+        let rho = 10f64.powf(-8.0 + 5.0 * rnd());
+        let eps = 10f64.powf(-4.0 + 4.0 * rnd());
+        let p = (gamma - 1.0) * rho * eps;
+        let ye = 0.05 + 0.45 * rnd();
+        let vmax = 0.98 * rnd();
+        let dir = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5];
+        let n = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
+        let v: [f64; 3] = std::array::from_fn(|i| vmax * dir[i] / n / 1.2);
+        let sigma = 10f64.powf(-6.0 + 7.0 * rnd());
+        let bdir = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5];
+        let bn = (bdir[0] * bdir[0] + bdir[1] * bdir[1] + bdir[2] * bdir[2]).sqrt();
+        let b: Field3 = std::array::from_fn(|i| (sigma * rho).sqrt() * bdir[i] / bn);
+        let q = [rho, v[0], v[1], v[2], p];
+        let lt = tab.lt_of_p(rho, p, ye);
+        let vt = vt0.with_state(ye, lt, ye, lt);
+        let (ug, ut) = (vg.to_cons_mhd(&m, &q, &b), vt.to_cons_mhd(&m, &q, &b));
+        let us = ug.iter().fold(0.0f64, |s, x| s.max(x.abs()));
+        for k in 0..5 {
+            worst[0] = worst[0].max(rel(ug[k], ut[k], us));
+        }
+        for ax in 0..3 {
+            let ((fg, lmg, lpg), (ft, lmt, lpt)) = (vg.flux_mhd(&m, &q, &b, ax), vt.flux_mhd(&m, &q, &b, ax));
+            let fs = fg.iter().fold(0.0f64, |s, x| s.max(x.abs()));
+            for k in 0..5 {
+                worst[1] = worst[1].max(rel(fg[k], ft[k], fs));
+            }
+            worst[5] = worst[5].max(rel(lmg, lmt, 1.0)).max(rel(lpg, lpt, 1.0));
+        }
+        let (sg, st) = (vg.source_mhd(&m, &q, &b, &ug), vt.source_mhd(&m, &q, &b, &ug));
+        let ss = sg.iter().fold(0.0f64, |s, x| s.max(x.abs()));
+        let (eg, et) = (vg.stress_energy_mhd(&m, &q, &b), vt.stress_energy_mhd(&m, &q, &b));
+        let es = eg.iter().fold(0.0f64, |s, x| s.max(x.abs()));
+        for k in 0..5 {
+            worst[2] = worst[2].max(rel(sg[k], st[k], ss));
+        }
+        for k in 0..11 {
+            worst[2] = worst[2].max(rel(eg[k], et[k], es));
+        }
+        // the recovery of the same conserved variables
+        let guess = [rho, 0.0, 0.0, 0.0, p];
+        let rg = vg.to_prim_mhd(&m, &ug, &b, &guess).unwrap();
+        let (rt, lt_r, _) = vt0.with_state(ye, 0.0, ye, 0.0).to_prim_mhd_t(&m, &ug, &b, &guess, None).unwrap();
+        for k in 0..5 {
+            let scale = if k == 0 {
+                rho
+            } else if k == 4 {
+                p * (1.0 + (ug[4] / m.sqrtg) / p)
+            } else {
+                1.0
+            };
+            worst[3] = worst[3].max(rel(rg[k], rt[k], scale));
+        }
+        worst[4] = worst[4].max(rel(lt_r.exp(), lt.exp(), lt.exp() * (1.0 + (ug[4] / m.sqrtg) / p)));
+    }
+    println!(
+        "magnetised physics, ideal-gas table against the Gamma-law, 3000 states: largest relative difference conserved {:.1e}, fluxes {:.1e}, sources and stress-energy {:.1e}, recovered primitives {:.1e} (p relative to tau), T {:.1e}; characteristic speeds {:.1e} (the table's interpolation of chi, kappa)",
+        worst[0], worst[1], worst[2], worst[3], worst[4], worst[5]
+    );
+    assert!(worst[..3].iter().all(|w| *w < 1e-12), "{worst:?}");
+    assert!(worst[3] < 1e-12 && worst[4] < 1e-12, "{worst:?}");
+    // the speeds take c_s² h = χ + p κ/ρ² from the table's χ = (Γ − 1)ε and κ = (Γ − 1)ρ, interpolated linearly in
+    // (ln ρ, ln T, Y_e): exponential there, they err by about (Δ ln T)²/8 (Δ ln T = 0.29 here), as in the
+    // hydrodynamic check of crate::eos::tabulated (c_s² to 3 × 10⁻²)
+    assert!(worst[5] < 3e-2, "{worst:?}");
+}
+
+/// IllinoisGRMHD's limits after the magnetised recovery ([`MhdParams`], Etienne et al. 2015, sec. 3.4): a state
+/// with W = 20 comes back with W = 10 exactly (to round-off) and its direction kept; a pressure below 0.9 P_cold is
+/// raised to it, one above 100 P_cold is lowered to it only at low density; with the defaults off nothing changes.
+#[test]
+fn igm_limits_cap_w_and_bound_the_pressure() {
+    let m = curved();
+    let eos = Eos::GammaLaw(GammaLaw { gamma: 2.0 });
+    let val = Atmosphere::default().valencia(&eos, 1e-10);
+    let l = MhdParams { k_cold: 100.0, ..MhdParams::new(1.0) };
+    let w_of = |q: &Prim5| {
+        let vl = lower(&m.g, [q[1], q[2], q[3]]);
+        1.0 / (1.0 - (q[1] * vl[0] + q[2] * vl[1] + q[3] * vl[2])).sqrt()
+    };
+    // W = 20 along a direction
+    let dir = [0.3, -0.5, 0.2];
+    let dl = lower(&m.g, dir);
+    let n2 = dir[0] * dl[0] + dir[1] * dl[1] + dir[2] * dl[2];
+    let v = (1.0 - 1.0 / 400.0f64).sqrt() / n2.sqrt();
+    let rho = 1e-3;
+    let pc = 100.0 * crate::eos::pow(rho, 2.0);
+    let q = [rho, v * dir[0], v * dir[1], v * dir[2], pc];
+    let (r, ch) = val.limit_mhd(&m, q, &l);
+    println!("W 20 -> {:.15}; v ratios {:?}", w_of(&r), [r[1] / q[1], r[2] / q[2], r[3] / q[3]]);
+    assert!(ch && (w_of(&r) - 10.0).abs() < 1e-11);
+    assert!((r[1] / q[1] - r[2] / q[2]).abs() < 1e-15 && (r[1] / q[1] - r[3] / q[3]).abs() < 1e-15);
+    // the pressure floor, at any density; the ceiling only below 100 ρ_atm
+    let (r, ch) = val.limit_mhd(&m, [rho, 0.0, 0.0, 0.0, 0.5 * pc], &l);
+    assert!(ch && r[4] == 0.9 * pc);
+    let (r, ch) = val.limit_mhd(&m, [rho, 0.0, 0.0, 0.0, 500.0 * pc], &l);
+    assert!(!ch && r[4] == 500.0 * pc);
+    let low = 5e-9;
+    let pl = 100.0 * crate::eos::pow(low, 2.0);
+    let (r, ch) = val.limit_mhd(&m, [low, 0.0, 0.0, 0.0, 500.0 * pl], &l);
+    assert!(ch && r[4] == 100.0 * pl);
+    // off: unchanged
+    assert_eq!(val.limit_mhd(&m, q, &MhdParams::plain(1.0)), (q, false));
+    // without K the Γ-law has no cold curve: only the cap acts
+    assert_eq!(val.limit_mhd(&m, [rho, 0.0, 0.0, 0.0, 0.5 * pc], &MhdParams::new(1.0)), ([rho, 0.0, 0.0, 0.0, 0.5 * pc], false));
 }

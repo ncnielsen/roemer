@@ -510,6 +510,27 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       on the card; (merged 14 Dec with 5f's GPU port, whose GF6–GF10 came first, and 5d's GF11–GF12: 5e's GF7 renumbered GF13, and GF14
       added, a SLy star on refined levels on the GPU); the LORENE import (5g) to read the EOS parameters.*
       *Merged 15 Dec (0.9 release candidate, on main after 0.8.1; piecewise polytropes + Γ_th; tabulated nuclear EOS in 0.10, user decision 14 Dec). On the RTX 4090 (15 Dec, integration branch integrate-0.9): the integrated 0.9 GPU suite 43/43 incl. the slow tests, GR16 and GR17 passed on the card. GF13/GF14 included.*
+      *15 Dec 2026 (0.10, first item; helper worktree branch on release-0.9-rc ce2372a, not merged): the tabulated
+      nuclear EOS. Reference study Wen et al. 2026 (arXiv:2605.30548, read: sec. II.1–II.3): APRLDP table made with
+      SROEOS (Schneider et al. 2017, 2019), Timmes EOS appended at low density (Hayashi et al. 2022's method), ρ
+      113 … 1.05e16 g/cm³ (floor extended to 1e-3), T 7.3e-4 … 251 MeV, Ye 0.005 … 0.655; IllinoisGRMHD with tabulated
+      support (Werneck et al. 2023, arXiv:2208.14487) and con2prim of Palenzuela et al. 2015 and Newman & Hamlin
+      2014; initial data a β-equilibrated slice at T = 0.01 MeV; atmosphere ρ* = 6.17e4 g/cm³ with fall-off,
+      T* = 0.01 MeV; interpolation not stated in the paper (its code family: trilinear in log ρ, log T, Ye). Done:
+      module `eos::tabulated` (stellarcollapse HDF5 layout as GRHayL reads it; trilinear in (ln ρ, ln T, Ye);
+      T from ε by an exact inversion of the piecewise-linear interpolant; Palenzuela recovery, bracketed, Brent;
+      β-equilibrium cold slice from μ_e + μ_p − μ_n), `Eos::Tabulated`, `[fluid.eos] kind = "tabulated"`,
+      evolved D Ye (F_D × upwind Ye, Plewa & Müller 1999) with prolongation, restriction and refluxing; cells
+      keep T (from ε: p is not monotone in T in LS220, 133 204 nodes; ε in 1063, 0.07 %). Tabulated runs use the
+      cell-centred fluid, also on one level. Results: synthetic ideal-gas table interpolation/inversion to
+      round-off, recovery like the Γ-law to 4.4e-10; D Ye on two levels conserved to round-off with refluxing;
+      synthetic-table star two levels Cowling t = 2 ρ_c within 8.1e-4; LS220 (stellarcollapse.org, checksum in
+      the guide): 138 recoveries to 3.2e-12, M = 1.50 M☉ at 8e14 g/cm³ (R 12.6 km), star on two levels Cowling to
+      t = 3 ρ_c within 8.3e-4. GPU (emulated): GF16 EOS values (1056, bit for bit, also as C++), GF17 table star two
+      levels coupled + Cowling, GR23 Ye across a refined box with refluxing (MC/HLLE and WENO-Z/HLLC/positivity),
+      every value equal. Open: GF16, GF17, GR23 on the RTX 4090; FUKA/LORENE and XCTS data with a table; Ye and T in
+      the `fields` output and the tracers; the APR table of the study (SROEOS, to be generated or obtained);
+      neutrino sources (leakage, M1) for Ye.*
 - [x] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
       *14 Dec 2026 (branch on the 0.8 integration branch b853985, processor only): the fluid on every box of the
       refinement tree, coupled to Z4c with Berger–Oliger sub-cycling (TVD RK3 on every box, as the one-level star).
@@ -923,6 +944,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
 - 15 Dec 2026, 12:45: 5c GRMHD (0.10) on a worktree branch: vector potential in the generalized Lorenz gauge on the cell-centred refined fluid (IllinoisGRMHD's method, as Wen et al. 2026), Palenzuela recovery, HLLE; processor and GPU (GF18–GF20, GR24 bit for bit in emulation; RTX 4090 to run). Checks: CPU suite 0 failed (solver lib 218 passed, 21 ignored), GPU crate emulated 51 passed, 2 ignored; hip check, mdbook, clippy no new warnings; runs without [fluid] equal the base build (shortened star and refined cases). Not merged.
+- 15 Dec 2026, 14:57: 0.10 tabulated nuclear EOS done on a helper worktree branch (on release-0.9-rc ce2372a; not merged): `eos::tabulated` (stellarcollapse HDF5, trilinear, exact T(ε) inversion, Palenzuela con2prim, β-equilibrium cold slice), `[fluid.eos] kind = "tabulated"`, evolved D Ye with refluxing, cells keep T; CPU and GPU kernels. CPU suite 405 passed, 0 failed (32 ignored); GPU crate emulated 49 passed (new GF16, GF17, GR23), 2 ignored; hip check, clippy (no new warnings in the touched files), mdbook pass; old equations of state unchanged: four shortened runs (the release test's collapsing star to t = 1, a SLy star one level with WENO-Z/HLLC/positivity, two SLy stars on chains with MP5/HLLC coupled, a Γ = 2 star on two levels) equal the ce2372a build bit for bit; LS220 checked (scratchpad, not in git). Next: GF16, GF17, GR23 on the RTX 4090; FUKA import with a table; the study's APR (SROEOS) table.
 - 15 Dec 2026, 11:02: 0.9 release candidate: feat/bns-benchmark merged onto main (0.8.1 + Study 3 move + BSSN results) on a worktree branch; out-of-core trees not merged (0.10). CHANGELOG: the 0.9 entries under Unreleased, 0.8.1 and older byte-identical to main. CPU suite 353 passed, 0 failed (30 ignored); GPU crate emulated 47 passed (incl. GP19, GR10 BSSN; GF1–GF15, GR11, GR15–GR17), 2 ignored; hip check, nr-run with pump, python check, mdbook pass; clippy no new warnings. Release-test inputs: the star and head-on cases (shortened, CPU) equal main's build bit for bit. Next: the GPU suite and pump GPU tests on the RTX 4090.
 - 15 Dec 2026, 09:28: user decision: release 0.9 with the coarse and medium benchmark resolutions (about 16 Dec); the fine one runs afterwards on the RTX 4090 (fits in-core with the pooled work arrays of feat/out-of-core-trees, ~20.5 GB planned) and is added to Study 4 when done (~20 Dec). Out-of-core trees done on that branch (GR18–GR21 bit for bit in emulation); the host tier writes terabytes per hour when large parts stream, so an NVMe tier only for the coarsest boxes, if ever.
 - 15 Dec 2026, 06:22: user: no rental for the BNS benchmark. 0.9 is released with the coarse and medium resolutions run on the RTX 4090; the fine resolution (30–55 GB) follows on the same card with out-of-core refinement trees in 0.10 (commodity hardware).
