@@ -86,9 +86,12 @@ fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
     r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
 }
 
-/// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`.
+/// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`,
+/// or a star with a tabulated EOS (roadmap 0.10: D Y_e is evolved by the cell-centred fluid only, so a table runs
+/// there on one level too).
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
-    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1)
+    let tabulated = matches!(&rf.initial_data, InitialDataSpec::Tov { eos: Some(e), .. } if e.table.is_some());
+    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || tabulated
 }
 
 /// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `nr-run

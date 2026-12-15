@@ -200,6 +200,11 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
             let f = &ft.fluids[l][i];
             c.f64s(&f.u.iter().flatten().copied().collect::<Vec<_>>());
             c.f64s(&f.q.iter().flatten().copied().collect::<Vec<_>>());
+            if !f.dye.is_empty() {
+                // a tabulated EOS (0.10): D Y_e and Y_e as well (other runs' checkpoints unchanged)
+                c.f64s(&f.dye);
+                c.f64s(&f.ye);
+            }
         }
     }
     c.f64s(&tracked.iter().flatten().copied().collect::<Vec<_>>());
@@ -228,6 +233,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     let step = c.u64()? as usize;
     let t = c.f64s()?[0];
     let n_levels = c.u64()? as usize;
+    let tab = ft.has_ye();
     let mut layout = Vec::new();
     let mut data = Vec::new();
     for _ in 0..n_levels {
@@ -241,8 +247,9 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             let raw = c.f64s()?;
             let older = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
             let (u, q) = (c.f64s()?, c.f64s()?);
+            let ye = if tab { Some((c.f64s()?, c.f64s()?)) } else { None };
             lv.push((n, [o[0], o[1], o[2]], parent));
-            dv.push((raw, older, u, q));
+            dv.push((raw, older, u, q, ye));
         }
         layout.push(lv);
         data.push(dv);
@@ -253,7 +260,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     let mut fluids = Vec::new();
     for (l, dv) in data.into_iter().enumerate() {
         let mut lv = Vec::new();
-        for (i, (raw, older, u, q)) in dv.into_iter().enumerate() {
+        for (i, (raw, older, u, q, ye)) in dv.into_iter().enumerate() {
             let nd = &mut ft.tree.levels[l][i];
             if raw.len() != nd.grid.raw().len() {
                 return Err("checkpoint: box sizes differ".into());
@@ -267,6 +274,10 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             f.excision_centre = template.excision_centre;
             f.u = u.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
             f.q = q.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
+            if let Some((dye, y)) = ye {
+                f.dye = dye;
+                f.ye = y;
+            }
             ft.tree.set_older(l, i, older);
             lv.push(f);
         }
