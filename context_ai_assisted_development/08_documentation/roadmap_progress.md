@@ -486,7 +486,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       4090. Run files: `eos`, `gamma_th` for tov, stars, the XCTS star; `nr-run check` describes the EOS. Open: GF7
       on the card; (merged 14 Dec with 5f's GPU port, whose GF6–GF10 came first, and 5d's GF11–GF12: 5e's GF7 renumbered GF13, and GF14
       added, a SLy star on refined levels on the GPU); the LORENE import (5g) to read the EOS parameters.*
-      *Merged 15 Dec (0.9 release candidate, on main after 0.8.1) (piecewise polytropes + Γ_th; tabulated nuclear EOS in 0.10, user decision 14 Dec). On the RTX 4090 (15 Dec, integration branch integrate-0.9): the integrated 0.9 GPU suite 43/43 incl. the slow tests, GR16 and GR17 passed on the card. GF13/GF14 included.*
+      *Merged 15 Dec (0.9 release candidate, on main after 0.8.1; piecewise polytropes + Γ_th; tabulated nuclear EOS in 0.10, user decision 14 Dec). On the RTX 4090 (15 Dec, integration branch integrate-0.9): the integrated 0.9 GPU suite 43/43 incl. the slow tests, GR16 and GR17 passed on the card. GF13/GF14 included.*
 - [x] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
       *14 Dec 2026 (branch on the 0.8 integration branch b853985, processor only): the fluid on every box of the
       refinement tree, coupled to Z4c with Berger–Oliger sub-cycling (TVD RK3 on every box, as the one-level star).
@@ -531,7 +531,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       `kind = "stars"` to 2e-13 with the chains moving, stop/resume bit for bit; GR16 (emulated) bit for bit.
       The 0.9 benchmark run files in `studies/neutron-star-merger/` (N = 64, 96, 128 equivalents). Open: FUKA,
       piecewise-polytropic and tabulated data sets, adaptive refinement with imported data, the runs on the 4090.
-      *Merged 15 Dec (0.9 release candidate, on main after 0.8.1) (LORENE; FUKA in 0.10 with the frontier study). On the RTX 4090 (15 Dec, integration branch integrate-0.9): the integrated 0.9 GPU suite 43/43 incl. the slow tests, GR16 and GR17 passed on the card. GR15 included.*
+      *Merged 15 Dec (0.9 release candidate, on main after 0.8.1; LORENE; FUKA in 0.10 with the frontier study). On the RTX 4090 (15 Dec, integration branch integrate-0.9): the integrated 0.9 GPU suite 43/43 incl. the slow tests, GR16 and GR17 passed on the card. GR15 included.*
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
 - [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
       as built-in matter models on the processor and the GPU.
@@ -875,6 +875,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 11:02: 0.9 release candidate: feat/bns-benchmark merged onto main (0.8.1 + Study 3 move + BSSN results) on a worktree branch; out-of-core trees not merged (0.10). CHANGELOG: the 0.9 entries under Unreleased, 0.8.1 and older byte-identical to main. CPU suite 353 passed, 0 failed (30 ignored); GPU crate emulated 47 passed (incl. GP19, GR10 BSSN; GF1–GF15, GR11, GR15–GR17), 2 ignored; clippy no new warnings. Release-test inputs: the star and head-on cases (shortened, CPU) equal main's build bit for bit.
 - 15 Dec 2026, 09:28: user decision: release 0.9 with the coarse and medium benchmark resolutions (about 16 Dec); the fine one runs afterwards on the RTX 4090 (fits in-core with the pooled work arrays of feat/out-of-core-trees, ~20.5 GB planned) and is added to Study 4 when done (~20 Dec). Out-of-core trees done on that branch (GR18–GR21 bit for bit in emulation); the host tier writes terabytes per hour when large parts stream, so an NVMe tier only for the coarsest boxes, if ever.
 - 15 Dec 2026, 06:22: user: no rental for the BNS benchmark. 0.9 is released with the coarse and medium resolutions run on the RTX 4090; the fine resolution (30–55 GB) follows on the same card with out-of-core refinement trees in 0.10 (commodity hardware).
 - 15 Dec 2026, 05:49: Study 4's failure at the second coarse step (GPU and processor alike) was the Gamma driver: η = 2 with coarsest Δt = 6 (η·Δt = 12, RK3 limit ≈ 2.5, Schnetter 2010). Papers: GR-Athena++ η = 2/M (Daszuta et al. 2021) with one global time step, BAM η = 0.3 (Thierfelder et al. 2011) with Berger–Oliger only on inner levels; the run files now use η = 0.25 (η·Δt ≤ 2 on every file), and run files with η·Δt > 2 are refused. Coarse file on the CPU to t = 36 (52 min): stable, ρ_max 9.547 → 9.394e-4, rest mass −1.0e-5, stars 14.8° round. Merged the atmosphere helper (0beca38: rho_atm = 1e-16 options). Also fixed: refined fluid checkpoints dropped the higher-order scheme (4 ghost layers) on resume; GR17 (benchmark combination, emulated) bit for bit.
