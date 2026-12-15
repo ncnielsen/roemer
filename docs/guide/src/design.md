@@ -6,10 +6,6 @@ fit together, and the rules the code is held to.
 
 ## Why tensors
 
-> "I admire the elegance of your method of calculation. It must be nice to ride through these
-> fields upon the horse of true mathematics, while the like of us have to make our way laboriously
-> on foot." — Albert Einstein to Tullio Levi-Civita, co-inventor of tensor calculus, Lucerne, 2 August 1917
-
 The laws of physics do not depend on the coordinates used to describe them, so the mathematics
 that expresses them shouldn't either. Tensors have exactly this property: a tensor equation that
 holds in one coordinate system holds in all of them. For most problems this is a convenience.
