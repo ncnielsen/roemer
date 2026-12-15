@@ -812,6 +812,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 21:13: user decision D17: the software's name is Roemer (Rømer), crate names unchanged. Fine run on the H100 slowed after the box merger (11.6 s/M), done ~12:00 16 Dec; automatic stop moved to 16 Dec 20:00 local (cap ~$110).
 - 15 Dec 2026, 20:46: H100 pod: automatic stop moved to 16 Dec 14:00 local (run expected ~07:00; cap now ~$82); iconia pulls the fine run's results (without checkpoints) every 20 min to ~/runs/bns_n128_h100, independent of the laptop; the pod's own RunPod key can't stop it (Unauthorized), so no in-pod watchdog. Neutrino leakage done (feat/leakage 7d0bdd9: Ruffert rates as THC/NRPyLeakage, Neilsen optical depths, GPU GF22/GF23/GR26 bit for bit emulated; in the 4090 test queue). M1 helper started on feat/leakage.
 - 15 Dec 2026, 19:43: fine benchmark run (bns_g2_45km_n128, dissipation 0.5, release-0.9-rc da50411) started on a rented H100 SXM: RunPod pod peavt194v7uuj5 (EUR-NO-2, $4.39/h, stop at 17 Dec 19:16 local, at most $211), 26.8 GB of the card in use; SSH key for rental pods ~/.ssh/runpod_nr (registered with RunPod). Coarse run on the RTX 4090 at t = 600.
 - 15 Dec 2026, 19:26: user: 6x-g step 2 (plugins that add pieces to format-2 run files: an initial-data kind, a source, an observer) goes into 1.0 with the stable interface.
