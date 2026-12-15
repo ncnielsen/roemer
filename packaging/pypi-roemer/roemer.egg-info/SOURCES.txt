@@ -1,7 +1,0 @@
-README.md
-pyproject.toml
-roemer.egg-info/PKG-INFO
-roemer.egg-info/SOURCES.txt
-roemer.egg-info/dependency_links.txt
-roemer.egg-info/requires.txt
-roemer.egg-info/top_level.txt

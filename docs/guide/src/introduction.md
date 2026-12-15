@@ -23,4 +23,4 @@ ones explain how it is built inside.
 [Verification](https://numericalsolution.com/verification.html), and what comes next on the
 [Roadmap](https://numericalsolution.com/roadmap.html). The API reference is on
 [docs.rs](https://docs.rs/numerical-relativity). Questions, ideas and reports of anything that doesn't work are
-welcome in the [forum](https://github.com/ncnielsen/tensor/discussions).
+welcome in the [forum](https://github.com/ncnielsen/roemer/discussions).

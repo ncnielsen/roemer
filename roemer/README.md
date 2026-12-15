@@ -2,7 +2,7 @@
 
 **Roemer** is open-source numerical relativity in Rust: black holes, neutron stars and gravitational waves, on the
 processor or on NVIDIA and AMD graphics cards, every GPU result verified to the last bit. Website and guide:
-<https://numericalsolution.com>; source: <https://github.com/ncnielsen/tensor>.
+<https://numericalsolution.com>; source: <https://github.com/ncnielsen/roemer>.
 
 This crate is a facade under the software's name: it re-exports the core crate
 [`numerical-relativity`](https://crates.io/crates/numerical-relativity) unchanged, with the same version.

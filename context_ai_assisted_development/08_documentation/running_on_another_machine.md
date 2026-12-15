@@ -62,7 +62,7 @@ The repository is private for now, so the other machine needs access: either
 
 ```bash
 mkdir -p ~/git && cd ~/git
-git clone git@github.com:ncnielsen/tensor.git
+git clone git@github.com:ncnielsen/roemer.git
 cd tensor
 rustup override set nightly-enzyme       # this directory uses the copied toolchain
 ```

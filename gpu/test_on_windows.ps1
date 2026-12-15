@@ -1,7 +1,7 @@
 # The GPU test on Windows with an NVIDIA card (CUDA backend): build the GPU crate and run its tests,
 # every result compared with the processor's. One line in PowerShell starts it:
 #
-#   powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/ncnielsen/tensor/main/gpu/test_on_windows.ps1 -OutFile $env:TEMP\nr-test.ps1; & $env:TEMP\nr-test.ps1"
+#   powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/ncnielsen/roemer/main/gpu/test_on_windows.ps1 -OutFile $env:TEMP\nr-test.ps1; & $env:TEMP\nr-test.ps1"
 #
 # It installs what is missing, with winget: the Rust toolchain (rustup) and Microsoft's C++ build
 # tools, which Rust needs on Windows. From NVIDIA it fetches only the run-time compiler library
@@ -68,7 +68,7 @@ try {
     $src = Join-Path $root "tensor-main"
     if (Test-Path $src) { Remove-Item -Recurse -Force $src }
     $zip = Join-Path $root "main.zip"
-    Invoke-WebRequest "https://github.com/ncnielsen/tensor/archive/refs/heads/main.zip" -OutFile $zip
+    Invoke-WebRequest "https://github.com/ncnielsen/roemer/archive/refs/heads/main.zip" -OutFile $zip
     Expand-Archive $zip -DestinationPath $root -Force
     Remove-Item $zip
     Set-Location $src

@@ -26,7 +26,7 @@ test = ["pytest"]
 
 [project.urls]
 Homepage = "https://numericalsolution.com"
-Repository = "https://github.com/ncnielsen/tensor"
+Repository = "https://github.com/ncnielsen/roemer"
 
 [tool.maturin]
 # the Rust extension is numerical_relativity._core; the pure-Python layer is in python/numerical_relativity
