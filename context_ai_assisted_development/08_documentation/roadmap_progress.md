@@ -783,6 +783,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 16 Dec 2026, 00:36: user: yank all old nr-run and nr-farm versions at the 0.9 release (yanking allowed until 1.0); the signpost 0.9.0 versions stay; the nr-run/ and nr-farm folders leave the repository after 0.9.
 - 16 Dec 2026, 00:33: user: the farm is a subcommand of the one program, `roemer farm …`, not a separate `roemer-farm` command (helper updated).
 - 15 Dec 2026, 23:46: FUKA's Γ = 2 BNS solve on iconia aborted by a signal (prun: proc-aborted-strsignal) at the start of the full-binary stage, after the fixed-orbital-frequency stage had converged (file BNS_TOTAL_FIXED_OMEGA…09); cause not yet known (memory was ample). Restarted with the same config (it resumes from the solved stages), now with its exit code logged (~/fuka/runs/g2/run_solve.sh, first attempt's log solve_try1.log).
 - 15 Dec 2026, 22:57: user: a day matters now → medium run on a rented community A100 SXM (RunPod pod x0qqbd8ij6peij, $1.39/h, stop at 16 Dec 14:55 local, at most $22; community H100s sold out; GPU checked: cuInit 0), taken out of the 4090 queue (run file renamed there); iconia pulls its results every 20 min to ~/runs/bns_n96_a100. RunPod spend so far: H100 fine run ~$20 to now (expected ~$110 total), A100 medium expected ~$18. 0.9 now expected 17 Dec.
