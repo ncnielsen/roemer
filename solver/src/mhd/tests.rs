@@ -429,7 +429,8 @@ fn brio_wu_shock_tube_against_the_exact_solution() {
 /// on the periodic [−1, 1] × [−0.5, 0.5], ρ = 1, p = 3, Γ = 5/3, v = (0.2, 0.1, 0)/√6, Courant number 0.4, one
 /// here on 64 × 32 cells to a quarter crossing (t = 0.5/v^x; the full crossing of their test takes four minutes:
 /// it ends with the loop back in place, ∇·B̃ 9 × 10⁻¹⁹ against |B̃| 5 × 10⁻⁴, B^z = 0, 29% of the magnetic
-/// energy left). ∇·B stays at round-off (they: "∂_i B^i = 0 to machine accuracy"), B^z exactly zero ("|b_z|
+/// energy left; 70% at 128 × 64, 86% at 256 × 128, and with PPM 80% and 92% at 64 × 32 and 128 × 64:
+/// [`field_loop_energy_study`] and the guide's table). ∇·B stays at round-off (they: "∂_i B^i = 0 to machine accuracy"), B^z exactly zero ("|b_z|
 /// remains exactly zero"), the loop moves with the flow, its magnetic energy decays by numerical dissipation (they
 /// report |b| down by 6% after two crossings on 256 × 128 cells with HLLD; HLLE, which does not resolve the
 /// Alfvén waves and diffuses with the fast speed, about nine times the advection speed here, on a grid four times

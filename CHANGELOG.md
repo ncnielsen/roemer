@@ -62,6 +62,12 @@ All notable changes are recorded here. The format follows
   `[fluid] a_outer = "fixed"` keeps the old held values); after the magnetised recovery IGM's Lorentz factor cap W ≤
   10 (`w_max`) and pressure limits 0.9 P_cold ≤ p ≤ 100 P_cold (`p_limits`; IGM sec. 3.4), with the conserved
   variables recomputed for the cells they change. Defaults as IGM; runs without the field are unchanged bit for bit.
+- Field-loop fidelity (roadmap 0.10): `mhd::tests::field_loop_energy_study` (ignored; `NR_FIELD_LOOP="nx rec
+  crossings"`) measures the magnetic energy kept after one crossing in Beckwith & Stone 2011's setting: MC 0.291,
+  0.699, 0.857 at 64 × 32, 128 × 64, 256 × 128; PPM 0.800, 0.916; WENO-Z 0.825, 0.885 at 64 × 32, 128 × 64. The loss
+  converges (first order with MC, as for the loop's jump at r = R) towards Beckwith & Stone's 6% in |b| over two
+  crossings (HLLD, 256 × 128); the remaining gap is HLLE's fast-speed diffusion. The electric fields (IGM eq. 33)
+  were checked and left unchanged. Guide table in "Magnetic fields".
 - `[fluid] e_mag`: the initial field's amplitude from a target magnetic energy (code units of M☉c² =
   1.787 × 10⁵⁴ erg, `mhd::ENERGY_UNIT_ERG`; Wen et al. 2026's 2.5 × 10⁴⁹ erg is 1.399 × 10⁻⁵). The `fields` observer
   writes `B`, `b2` and `divB` in magnetised runs (`CellFluid::magnetic_cells`).

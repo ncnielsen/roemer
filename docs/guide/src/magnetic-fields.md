@@ -203,16 +203,53 @@ those are checked as well.
 | `mhd::tests::the_cold_recovery_keeps_d_and_s` | a magnetised surface cell with too little τ: the cold fallback recovers D and S to 10⁻¹⁰ with the cold pressure |
 | `mhd::tests::alfven_wave_converges_at_second_order` | Del Zanna et al. 2007's large-amplitude Alfvén wave: L1(v^z) 3.51e-2, 6.77e-3, 1.44e-3, 3.38e-4 at N = 16 … 128 against their MC2 3.63e-2, 7.14e-3, 1.55e-3, 3.69e-4; order 2.2, 2.1 |
 | `mhd::tests::brio_wu_shock_tube_against_the_exact_solution` | Balsara's test 1 against Giacomazzo & Rezzolla 2006 (Table 7): at the contact p_tot 0.7060 (0.7062), v^x 0.2554 (0.2555), B^y −0.4279 (−0.4285), ρ 0.7078 (0.7092) and 0.2691 (0.2695); L1 falls at first order |
-| `mhd::tests::field_loop_keeps_div_b_at_round_off` | the field loop of Gardiner & Stone 2005 in Beckwith & Stone 2011's relativistic setting: ∇·B̃ 10⁻¹⁸ against B̃ 5 × 10⁻⁴, B^z exactly 0 |
+| `mhd::tests::field_loop_keeps_div_b_at_round_off` | the field loop of Gardiner & Stone 2005 in Beckwith & Stone 2011's relativistic setting: ∇·B̃ 10⁻¹⁸ against B̃ 5 × 10⁻⁴, B^z exactly 0 (the energy against resolution: below) |
 | `fluid_tree::mhd_tests::a_magnetised_blob_crosses_a_refined_box` | a twisted field crossing a refinement boundary: ∇·B̃ ≤ 2.4 × 10⁻¹⁶ |B̃|/h in every cell of both boxes, the interface flux equal on both levels to 1.1 × 10⁻¹⁶, D, S_i, τ conserved to 10⁻¹³ |
 | `fluid_tree::mhd_tests::a_zero_field_is_the_hydrodynamics_bit_for_bit` | a TOV star on two levels coupled to Z4c with the field on and A = 0: every value equal to the hydrodynamic tree |
 | `fluid_tree::mhd_tests::a_magnetised_tov_star_stays_in_equilibrium` | IllinoisGRMHD's magnetised TOV star (b²/2p ≤ 10⁻³) on two levels to t = 5: ρ_c within 1.2 × 10⁻³, E_mag within 2%, ∇·B̃ ≤ 3 × 10⁻¹⁶ |B̃|/h |
 | `runner::…::a_zero_magnetic_field_reproduces_the_refined_run_bit_for_bit` | a refined run file with `mhd = true`, B = 0: its output equals the hydrodynamic run's bit for bit |
 | `runner::…::a_magnetised_star_from_a_run_file` | `b_max`, the `magnetic` observer, a checkpoint and resume equal to the run straight through bit for bit |
+| `mhd::tests::the_magnetised_physics_with_an_ideal_gas_table_is_the_gamma_laws` | 3000 magnetised states with the ideal gas as a table against the Γ-law: conserved variables 3 × 10⁻¹⁵, fluxes 2 × 10⁻¹⁵, sources 2 × 10⁻¹⁵, recovered primitives 1.0 × 10⁻¹⁴, T 3 × 10⁻¹³; the speeds 7 × 10⁻³ (the table's χ, κ interpolation) |
+| `fluid_tree::mhd_tests::a_magnetised_star_from_an_ideal_gas_table_is_the_gamma_law_star` | a magnetised star evolved with the table and with the Γ-law: equal to 4 × 10⁻¹⁵ at the start; after t = 2 in the bulk ρ 2.2 × 10⁻⁴ → 9.6 × 10⁻⁵, p 1.6 × 10⁻³ → 2.6 × 10⁻⁴, E_mag 1.8 × 10⁻⁴ → 3.0 × 10⁻⁵ apart for h halved (truncation error, see below), Y_e 0.1 to 5 × 10⁻¹⁶ |
+| `fluid_tree::mhd_tests::d_ye_with_the_field_is_conserved_on_refined_levels` | a magnetised blob with its own Y_e across a refinement boundary (MC; WENO-Z with positivity): ∫ D Y_e kept to 3 × 10⁻¹⁴, a uniform Y_e uniform to 5 × 10⁻¹⁶, ∇·B̃ ≤ 3 × 10⁻¹⁶ |B̃|/h |
+| `mhd::tests::igm_limits_cap_w_and_bound_the_pressure` | W = 20 brought to 10 (to 10⁻¹³) with the direction kept, 0.9 P_cold floor, 100 P_cold ceiling only at low density |
+| `fluid_tree::mhd_tests::the_magnetic_prolongation_is_third_order_and_the_extrapolation_linear` | the prolongation exact (10⁻¹⁶) for A cubic along vertex directions and quadratic along its own axis; the level-0 extrapolation exact for a linear A |
+| `runner::…::a_magnetic_energy_from_a_run_file_and_the_field_in_3d_output` | `e_mag` = 2.5 × 10⁴⁹ erg: E_mag at t = 0 equal to it to 10⁻¹²; `B`, `b2`, `divB` written by the `fields` observer, ∇·B̃ at round-off; refused without the field |
 
-The field loop loses more magnetic energy than Beckwith & Stone's (they report 6% over two crossings on 256 × 128
-cells with HLLD): HLLE does not resolve the Alfvén waves and diffuses with the fast speed, here about nine times the
-advection speed.
+**Why the table star is not the Γ-law star to round-off.** Pointwise the magnetised physics of the ideal-gas table
+equals the Γ-law's to round-off (above), except the characteristic speeds, whose c_s² the table takes from χ and κ
+interpolated on its own grid (a few 10⁻³ here). The evolution differs more, at the level of the truncation error: a
+table's face states carry their own temperature, reconstructed as the density is (as the hydrodynamic table runs
+do since the tabulated EOS was added), so ε at a face is ε(ρ_f, T_f, Y_e,f), while the Γ-law's is
+p_f/((Γ − 1)ρ_f) from the reconstructed pressure; and the speeds change the HLLE dissipation. The density, pressure
+and E_mag differences fall with the grid spacing; the velocity difference (2 × 10⁻⁴) stays, set by the table's
+resolution.
+
+**The field loop against resolution** (`mhd::tests::field_loop_energy_study`, ignored, run by hand with
+`NR_FIELD_LOOP="nx reconstruction crossings"`): Beckwith & Stone 2011's setting (sec. 4.2: ρ = 1, p = 3, Γ = 5/3,
+v = (0.2, 0.1, 0)/√6, A₀ = 10⁻³, R = 0.3, the periodic [−1, 1] × [−0.5, 0.5]; Courant number 0.4 here), the
+magnetic energy E = ½∫B² d²x after one crossing (t = 2/v^x = 24.5) relative to the initial one, and √(E/E₀), the rms
+field relative to the initial:
+
+| Grid | MC | PPM | WENO-Z |
+|------|----|-----|--------|
+| 64 × 32 | 0.291 (√: 0.540) | 0.800 (0.895) | 0.825 (0.908) |
+| 128 × 64 | 0.699 (0.836) | 0.916 (0.957) | 0.885 (0.941) |
+| 256 × 128 | 0.857 (0.926) | — | — |
+
+∇·B̃ stays below 1.1 × 10⁻¹⁶ |B̃|/h in all of them. Beckwith & Stone report, on 256 × 128 with their second-order
+(piecewise linear) CT scheme and the Gardiner & Stone upwind electric fields, that "|b| decreases from 7.45 × 10⁻³
+to 7.01 × 10⁻³" (6%) after two crossings with HLLD, and 15% with HLLC (their sec. 4.2, text; no HLLE number). The
+loss here converges: with MC it falls from 71% to 30% to 14% as h halves (a factor 2.4, then 2.1: first order, as
+expected for a field that jumps at the loop's edge r = R), with PPM from 20% to 8.4% (a factor 2.4). At 256 × 128
+MC keeps 86% of the energy (rms field −7.4%) after one crossing, PPM keeps 92% already at 128 × 64 (rms −4.3%), so
+the published level (6% in |b| over two crossings with HLLD) is approached at those resolutions; the remaining
+difference is the solver's: HLLE (IllinoisGRMHD's, Etienne et al. 2015, eq. 25) diffuses the field with the fast
+speed (here c_f ≈ 0.77, nine times the advection speed 0.09), HLLD and HLLC with the Alfvén and contact speeds.
+The electric field at the edges is IllinoisGRMHD's eq. 33 (the HLL formula of Del Zanna et al. 2003), which for HLLE
+fluxes carries the same diffusion as the Gardiner & Stone upwinding; no defect was found in it (the 29% of the
+coarse MC run is MC at 64 × 32: a quarter crossing already loses 41% there, 17% at 128 × 64, 9% at 256 × 128). The
+paper's reconstruction, PPM, is the one to use.
 
 ## Not yet
 
