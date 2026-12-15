@@ -812,6 +812,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 23:46: FUKA's Γ = 2 BNS solve on iconia aborted by a signal (prun: proc-aborted-strsignal) at the start of the full-binary stage, after the fixed-orbital-frequency stage had converged (file BNS_TOTAL_FIXED_OMEGA…09); cause not yet known (memory was ample). Restarted with the same config (it resumes from the solved stages), now with its exit code logged (~/fuka/runs/g2/run_solve.sh, first attempt's log solve_try1.log).
 - 15 Dec 2026, 22:57: user: a day matters now → medium run on a rented community A100 SXM (RunPod pod x0qqbd8ij6peij, $1.39/h, stop at 16 Dec 14:55 local, at most $22; community H100s sold out; GPU checked: cuInit 0), taken out of the 4090 queue (run file renamed there); iconia pulls its results every 20 min to ~/runs/bns_n96_a100. RunPod spend so far: H100 fine run ~$20 to now (expected ~$110 total), A100 medium expected ~$18. 0.9 now expected 17 Dec.
 - 15 Dec 2026, 22:47: user: nr-farm becomes roemer-farm in 0.9 as well (added to the rename helper's task); until 1.0 breaking changes are allowed.
 - 15 Dec 2026, 22:45: D19 (user): the program becomes `roemer` in 0.9 (`cargo install roemer`), `nr-run` renamed outright (one-time break); helper started on release-0.9-rc.
