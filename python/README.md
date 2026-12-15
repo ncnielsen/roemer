@@ -1,10 +1,11 @@
-# numerical-relativity (Python)
+# Roemer for Python (`numerical-relativity`)
 
 > **Version 0.8.0, the first regular release** of the Python interface (layer 1): run and check run files, read their
 > results as NumPy arrays, and analyse gravitational waveforms. Building simulations from Python comes later. Wheels for
 > Linux x86_64; on other platforms pip builds it from source (needs Rust).
 
-The Python interface to the numerical-relativity software (<https://numericalsolution.com>): check and run
+The Python interface to **Roemer**, the numerical-relativity software (<https://numericalsolution.com>). Import it as
+`numerical_relativity` or, the same module under its name, `roemer`: check and run
 format-2 run files, read their results as NumPy arrays, and analyse gravitational waveforms.
 
 ```python

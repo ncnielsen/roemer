@@ -15,6 +15,9 @@ version):
 pip install numerical-relativity
 ```
 
+`pip install roemer` installs the same package under the software's name. Either way the module can be imported
+as `numerical_relativity` or as `roemer` (the same module).
+
 Until then, build it from the repository with [maturin](https://www.maturin.rs) (needs Rust, see
 [Installation](installation.md)):
 
