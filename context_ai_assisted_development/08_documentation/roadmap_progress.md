@@ -451,6 +451,24 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       *Design approved 11 Dec (api_design §11): `ConservativeMatter`, PLM+MC and HLLE first, Γ-law/polytrope,
       release 0.3. Tests: shock tubes, TOV in Cowling, TOV with full GR.*
 - [ ] 5c. Magnetohydrodynamics (ideal GRMHD), standard tests.
+      *15 Dec 2026 (helper, worktree branch on the 0.9 release candidate ce2372a): ideal GRMHD on the cell-centred
+      fluid, processor and GPU. Methods those of the frontier paper (Wen et al. 2026, arXiv:2605.30548, sec. II:
+      IllinoisGRMHD, read in its text): constrained transport through the vector potential (user decision 14 Dec:
+      constrained transport) — A_i on the edges, B̃ = curl A on the faces, Φ̃ on the vertices in the generalized
+      Lorenz gauge (Etienne et al. 2012, arXiv:1110.4633; 2015, arXiv:1501.07276, eqs. 14–17, 27–38, Table 1), the
+      2D HLL electric field (their eq. 33), HLLE with IGM's v₀² speeds, Valencia GRMHD fluxes (Antón et al. 2006),
+      Palenzuela et al. 2015's recovery (one of the paper's two; Brent; EOS only through P(ρ, ε), ready for a
+      3-parameter EOS; cold fallback as IGM). Refined boxes: A prolonged linearly (line integrals kept), restricted as
+      line averages = the induction equation's refluxing; ∇·B̃ ≤ 3e-16 |B̃|/h in every cell of every box, interface flux
+      equal on both levels to 1e-16. Results: Alfvén wave (Del Zanna et al. 2007) L1 3.51e-2 … 3.38e-4 at N = 16 …
+      128 against their MC2 3.63e-2 … 3.69e-4, order 2.2/2.1; Brio–Wu against Giacomazzo & Rezzolla 2006's exact
+      states within 0.5%; field loop ∇·B 1e-18, B^z = 0; magnetised TOV (IGM's field, b²/2p 1e-3) on 2 levels to t = 5:
+      ρ_c within 1.2e-3, E_mag within 2%. B = 0 equals the hydrodynamics bit for bit (pointwise, tree, run file);
+      runs without `[fluid]` equal the base build's (star case and a refined case, shortened). Run files `[fluid] mhd,
+      a_b | b_max, n_s, p_cut, xi`, observer `magnetic`. GPU `gpu/src/mhd.cu`: GF18, GF19, GF20, GR24 equal the
+      processor in emulation; not yet run on the RTX 4090. Open: GF18–GR24 on the card; the 3D output of B;
+      IGM's third-order prolongation of A and its outer-boundary extrapolation; the FUKA/LORENE field set-up for the
+      study (A_b from E_mag); tabulated EOS through `Eos::pressure` (other helper).*
 - [x] 5d. Higher-order fluid numerics: PPM and WENO reconstruction, the HLLC Riemann solver, positivity preservation.
       *14 Dec 2026 (helper, branch on ca8a403 = 0.8 + 5f + its GPU port): run-file options under `[evolution]`,
       the old MC–HLLE scheme the default (existing runs and checkpoints unchanged bit for bit: TOV coupled and Cowling,
@@ -875,6 +893,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 12:45: 5c GRMHD (0.10) on a worktree branch: vector potential in the generalized Lorenz gauge on the cell-centred refined fluid (IllinoisGRMHD's method, as Wen et al. 2026), Palenzuela recovery, HLLE; processor and GPU (GF18–GF20, GR24 bit for bit in emulation; RTX 4090 to run). Not merged.
 - 15 Dec 2026, 11:02: 0.9 release candidate: feat/bns-benchmark merged onto main (0.8.1 + Study 3 move + BSSN results) on a worktree branch; out-of-core trees not merged (0.10). CHANGELOG: the 0.9 entries under Unreleased, 0.8.1 and older byte-identical to main. CPU suite 353 passed, 0 failed (30 ignored); GPU crate emulated 47 passed (incl. GP19, GR10 BSSN; GF1–GF15, GR11, GR15–GR17), 2 ignored; clippy no new warnings. Release-test inputs: the star and head-on cases (shortened, CPU) equal main's build bit for bit.
 - 15 Dec 2026, 09:28: user decision: release 0.9 with the coarse and medium benchmark resolutions (about 16 Dec); the fine one runs afterwards on the RTX 4090 (fits in-core with the pooled work arrays of feat/out-of-core-trees, ~20.5 GB planned) and is added to Study 4 when done (~20 Dec). Out-of-core trees done on that branch (GR18–GR21 bit for bit in emulation); the host tier writes terabytes per hour when large parts stream, so an NVMe tier only for the coarsest boxes, if ever.
 - 15 Dec 2026, 06:22: user: no rental for the BNS benchmark. 0.9 is released with the coarse and medium resolutions run on the RTX 4090; the fine resolution (30–55 GB) follows on the same card with out-of-core refinement trees in 0.10 (commodity hardware).

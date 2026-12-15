@@ -468,8 +468,15 @@ pub fn describe(rf: &RunFile) -> String {
             if rf.evolution.cowling { ", Cowling" } else { ", coupled to Z4c" },
             pts as f64 * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9
         );
+        if rf.evolution.mhd.is_some() {
+            s += &format!("; magnetic field about {:.2} GB more", pts as f64 * refined_fluid::MHD_DOUBLES_PER_POINT * 8.0 / 1e9);
+        }
         if rf.evolution.device == "gpu" {
-            let (per_point, shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
+            let (mut per_point, mut shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
+            if rf.evolution.mhd.is_some() {
+                per_point += refined_fluid::MHD_GPU_DOUBLES.0;
+                shared += refined_fluid::MHD_GPU_DOUBLES.1;
+            }
             let largest = g.points.max(if g.chains_from.is_some() { g.chain_points.max(g.common_points) } else { 0 }).pow(3);
             s += &format!("; on the GPU about {:.2} GB of its memory", (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9);
         }

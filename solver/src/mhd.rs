@@ -107,6 +107,16 @@ pub struct VMetric {
 }
 
 impl Eos {
+    /// The specific internal energy of the cold recovery at density ρ (with [`Eos::cold_recovery_pressure`]): the
+    /// Γ-law's 10⁻⁶, the cold curve's ε for the piecewise polytrope.
+    #[inline]
+    pub fn cold_recovery_eps(&self, rho: f64) -> f64 {
+        match self {
+            Eos::GammaLaw(_) => 1e-6,
+            Eos::Hybrid(h) => h.cold.cold(rho).1,
+        }
+    }
+
     /// The pressure P(ρ, ε) (the recovery's only use of the equation of state; a three-parameter equation of state
     /// adds Y_e here).
     #[inline]
@@ -214,15 +224,18 @@ fn palenzuela_state(x: f64, d: f64, q: f64, r: f64, s: f64, t: f64) -> (f64, f64
 }
 
 /// Palenzuela et al. 2015's recovery (appendix A) of x = hW from the undensitized D, τ, S² = S_i S^i, B² and B·S,
-/// with the pressure `p_of(ρ, ε)`; returns (ρ, ε, p, x). None if no root is bracketed or found.
-pub(crate) fn palenzuela(d: f64, tau: f64, s2: f64, b2: f64, bs: f64, p_of: impl Fn(f64, f64) -> f64) -> Option<(f64, f64, f64, f64)> {
+/// with `eos_at(ρ, ε_τ)` = (ε, p): the specific energy and pressure at density ρ when τ gives ε_τ (the recovery:
+/// (ε_τ, P(ρ, ε_τ)); the cold recovery: the cold ε and p at ρ, τ not used); returns (ρ, ε, p, x). None if no root is
+/// bracketed or found.
+pub(crate) fn palenzuela(d: f64, tau: f64, s2: f64, b2: f64, bs: f64, eos_at: impl Fn(f64, f64) -> (f64, f64)) -> Option<(f64, f64, f64, f64)> {
     let q = tau / d;
     let r = s2 / (d * d);
     let s = b2 / d;
     let t = bs / (d * d.sqrt());
     let f = |x: f64| {
-        let (w, rho, eps) = palenzuela_state(x, d, q, r, s, t);
-        x - (1.0 + eps + p_of(rho, eps) / rho) * w
+        let (w, rho, et) = palenzuela_state(x, d, q, r, s, t);
+        let (eps, p) = eos_at(rho, et);
+        x - (1.0 + eps + p / rho) * w
     };
     // the bracket of their eq. A8 (written there with the inequalities reversed): x between 1 + q − s and 2 + 2q − s;
     // the lower end at least the smallest x with Ŵ ≥ 1 that makes sense (x ≥ 1, h ≥ 1)
@@ -249,8 +262,9 @@ pub(crate) fn palenzuela(d: f64, tau: f64, s2: f64, b2: f64, bs: f64, p_of: impl
         return None;
     }
     let x = brent(f, lo, hi, flo, fhi, 1e-14 * hi)?;
-    let (_, rho, eps) = palenzuela_state(x, d, q, r, s, t);
-    Some((rho, eps, p_of(rho, eps), x))
+    let (_, rho, et) = palenzuela_state(x, d, q, r, s, t);
+    let (eps, p) = eos_at(rho, et);
+    Some((rho, eps, p, x))
 }
 
 impl Valencia<'_> {
@@ -459,7 +473,7 @@ impl Valencia<'_> {
         }
         let eos = *self.eos;
         let p_min = self.p_min;
-        let solved = palenzuela(d, tau, s2, b2, bs, |rho, eps| eos.pressure(rho, eps));
+        let solved = palenzuela(d, tau, s2, b2, bs, |rho, eps| (eps, eos.pressure(rho, eps)));
         let (rho, p, x) = match solved {
             Some((rho, eps, p, x)) if p > 0.0 && (eps >= 0.0 || !matches!(eos, Eos::GammaLaw(_))) => (rho, p.max(p_min), x),
             _ => {
@@ -467,9 +481,11 @@ impl Valencia<'_> {
                     return Ok(atm);
                 }
                 if d < self.cold_below || m.alpha < COLLAPSED_LAPSE {
-                    // the cold recovery: the pressure the hydrodynamic one takes (the atmosphere's specific energy, or
-                    // the cold pressure), here at the recovered density
-                    let cold = |rho: f64, _eps: f64| eos.cold_recovery_pressure(rho);
+                    // the cold recovery: the energy equation dropped, the pressure set to the cold one (IllinoisGRMHD:
+                    // "we set the pressure to P_cold, which guarantees a successful inversion", Etienne et al. 2015,
+                    // sec. 3.4): x = h_cold(ρ̂) Ŵ from D, S and B alone, with the specific energy and pressure the
+                    // hydrodynamic cold recovery takes (the atmosphere's 10⁻⁶ for the Γ-law, the cold curve's)
+                    let cold = |rho: f64, _eps: f64| (eos.cold_recovery_eps(rho), eos.cold_recovery_pressure(rho));
                     match palenzuela(d, tau, s2, b2, bs, cold) {
                         Some((rho, _, p, x)) => (rho, p, x),
                         None => return Err(format!("con2prim (magnetised, cold) at D = {d:e}")),

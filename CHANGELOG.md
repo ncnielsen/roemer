@@ -23,8 +23,11 @@ All notable changes are recorded here. The format follows
   their Table 1), Balsara's test 1 against the exact solution of Giacomazzo & Rezzolla 2006 (within 0.5% at the
   contact), the field loop of Gardiner & Stone 2005 (∇·B̃ at 10⁻¹⁸), a twisted field across a refinement boundary
   (interface flux equal to round-off, conservation to 10⁻¹³), a magnetised TOV star, B = 0 against the
-  hydrodynamics bit for bit (pointwise, on a tree, from a run file). Guide: "Magnetic fields". Processor only in
-  this step (`[fluid] mhd = true` with `device = "gpu"` is refused).
+  hydrodynamics bit for bit (pointwise, on a tree, from a run file). On the GPU (`gpu/src/mhd.cu`, every operation
+  as on the processor): GF18 (a twisted field across a refinement boundary), GF19 (a magnetised TOV star coupled to
+  Z4c, PPM), GF20 (a SLy star with b²/2p up to 1, WENO-Z with the positivity limiter, MP5), GR24 (a magnetised
+  run file with a moving box, stopped and resumed) equal the processor bit for bit in emulation. Guide: "Magnetic
+  fields".
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

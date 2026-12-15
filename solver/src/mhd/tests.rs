@@ -108,6 +108,27 @@ fn the_magnetised_recovery_inverts_the_conserved_variables() {
     println!("largest relative error of rho, v: {worst:.2e}");
 }
 
+/// The cold recovery (IllinoisGRMHD's fallback, the pressure set to the cold one): a magnetised surface cell whose
+/// τ is too small for its motion and field (no pressure fits) recovers D and S exactly, with the cold pressure.
+#[test]
+fn the_cold_recovery_keeps_d_and_s() {
+    let m = curved();
+    for eos in eoses() {
+        let val = Atmosphere::default().valencia(&eos, 1e-12);
+        let (rho, v, b) = (2e-8, [0.3, -0.2, 0.1], [3e-4, 1e-4, -2e-4]);
+        let q = [rho, v[0], v[1], v[2], eos.cold_recovery_pressure(rho)];
+        let mut u = val.to_cons_mhd(&m, &q, &b);
+        u[4] *= 0.5; // below what the motion and the field need
+        let r = val.to_prim_mhd(&m, &u, &b, &q).unwrap();
+        let back = val.to_cons_mhd(&m, &r, &b);
+        for k in 0..4 {
+            let scale = if k == 0 { u[0] } else { u[1].abs().max(u[2].abs()).max(u[3].abs()) };
+            assert!(((back[k] - u[k]) / scale).abs() < 1e-10, "{eos:?} {k}: {} vs {}", back[k], u[k]);
+        }
+        assert_eq!(r[4], eos.cold_recovery_pressure(r[0]));
+    }
+}
+
 /// A test domain of `dims` cells (flat space), periodic along the axes marked so (A jumping by `aoff[axis][k]` per
 /// period, for a uniform field), the other ghosts held at their initial values; evolved by TVD RK3 with the
 /// rates of [`Block`].

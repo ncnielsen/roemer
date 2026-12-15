@@ -184,7 +184,7 @@ atm_pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
 atm_profile = { r0 = 60.0, power = 3 }   # a floor falling off beyond r0 (default: none)
 
 [fluid]                  # optional (since 0.10): the magnetic field, ideal GRMHD on the cell-centred fluid
-mhd = true               # turn the field on (needs tov, stars or lorene; fluid_riemann = "hlle"; device = "cpu")
+mhd = true               # turn the field on (needs tov, stars or lorene; fluid_riemann = "hlle")
 b_max = 1e-4             # the initial field's largest |B| (code units, 8.35e19 G each); or a_b = 1e3 directly;
                          # neither: B = 0 (the hydrodynamic run, bit for bit)
 n_s = 2                  # A_phi = A_b varpi^2 max(P - P_cut, 0)^n_s about each star (default 2)
