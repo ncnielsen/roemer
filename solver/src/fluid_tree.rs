@@ -715,16 +715,17 @@ impl FluidTree {
                         lv.iter().find_map(|o| {
                             let oq = o.cell_at(x)?;
                             let oc = [oq / (o.nc * o.nc), (oq / o.nc) % o.nc, oq % o.nc];
-                            (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq], if o.dye.is_empty() { (0.0, 0.0) } else { (o.dye[oq], o.ye[oq]) }))
+                            (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq], if o.dye.is_empty() { (0.0, 0.0, 0.0) } else { (o.dye[oq], o.ye[oq], o.temp[oq]) }))
                         })
                     });
                     match kept {
-                        Some((u, qv, (dy, y))) => {
+                        Some((u, qv, (dy, y, t))) => {
                             f.u[q] = u;
                             f.q[q] = qv;
                             if !f.dye.is_empty() {
                                 f.dye[q] = dy;
                                 f.ye[q] = y;
+                                f.temp[q] = t;
                             }
                         }
                         None => {

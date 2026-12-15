@@ -49,9 +49,17 @@ __device__ __forceinline__ void fl_lower(const double* g, const double* v, doubl
     }
 }
 
-// The equation of state: eos.cu (prepended by the host), with `gamma` the Γ-law's index
+// The equation of state: eos.cu (prepended by the host), with `gamma` the Γ-law's index. A tabulated EOS
+// (EOS_TAB[0] = 2, the cell-centred fluid only) needs each state's Y_e and y = ln T: such states carry them in
+// q[5], q[6] (seven values; Valencia's ye and lt on the processor).
 __device__ __forceinline__ double fl_enthalpy(double gamma, const double* q) {
+    if (EOS_TAB[0] == 2.0) return eos_h_t(q[0], q[4], q[5], q[6]);
     return eos_enthalpy(gamma, q[0], q[4]);
+}
+
+__device__ __forceinline__ double fl_cs2(double gamma, const double* q, double h) {
+    if (EOS_TAB[0] == 2.0) return eos_cs2_t(q[0], q[4], h, q[5], q[6]);
+    return eos_cs2(gamma, q[0], q[4], h);
 }
 
 __device__ __forceinline__ void fl_to_cons(double gamma, const double* m, const double* q, double* u) {
@@ -204,7 +212,7 @@ __device__ __forceinline__ void fl_flux(double gamma, const double* m, const dou
     for (int i = 0; i < 3; i++) v2 += v[i] * vl[i];
     v2 = fmin(v2, 1.0 - 1e-15);
     double h = fl_enthalpy(gamma, q);
-    double c2 = fmin(eos_cs2(gamma, q[0], q[4], h), 1.0);
+    double c2 = fmin(fl_cs2(gamma, q, h), 1.0);
     double gaa = m[MGI + SYMF[ax][ax]];
     double root = sqrt(fmax(c2 * (1.0 - v2) * (gaa * (1.0 - v2 * c2) - v[ax] * v[ax] * (1.0 - c2)), 0.0));
     double den = 1.0 - v2 * c2;
@@ -494,26 +502,31 @@ __device__ __forceinline__ void fl_positivity(double gamma, double gright, const
 }
 
 // Valencia::face_flux_ye: the flux through the face between cells s[2] and s[3] (their metric mb, mc and conserved
-// variables ub, uc) along ax by the scheme (rec, riemann, positivity pp), λ = Δt/Δx. With a table, `ys` the six
-// cells' Y_e (else NULL): Y_e reconstructed in the density's place (fluid_scheme::reconstruct_scalar), each side's
-// state with its own Y_e as `gamma`, and *fy = F_D · Y_e of the upwind side.
+// variables ub, uc) along ax by the scheme (rec, riemann, positivity pp), λ = Δt/Δx. With a table, `ys` and `ts`
+// the six cells' Y_e and ln T (else NULL): both reconstructed in the density's place
+// (fluid_scheme::reconstruct_scalar), each side's state carrying its own (q[5], q[6]), and *fy = F_D · Y_e of the
+// upwind side.
 __device__ __forceinline__ void fl_face_flux(double gamma, int rec, int riemann, int pp, const double* mb, const double* mcell, const double* const* s,
-                                             const double* ys, const double* ub, const double* uc, int ax, double lambda, double* out, double* fy) {
-    double l[5], r[5];
+                                             const double* ys, const double* ts, const double* ub, const double* uc, int ax, double lambda, double* out, double* fy) {
+    double l[7], r[7];
     fl_reconstruct(rec, s, ax, l, r);
-    double yl = 0.0, yr = 0.0;
+    double yl = 0.0, yr = 0.0, tl = 0.0, tr = 0.0;
     if (ys) {
         double t[6][5];
         const double* tp[6];
+        double sl[5], sr[5];
         for (int k = 0; k < 6; k++) {
             for (int v = 0; v < 5; v++) t[k][v] = s[k][v];
             t[k][0] = ys[k];
             tp[k] = t[k];
         }
-        double tl[5], tr[5];
-        fl_reconstruct(rec, tp, ax, tl, tr);
-        yl = tl[0];
-        yr = tr[0];
+        fl_reconstruct(rec, tp, ax, sl, sr);
+        yl = sl[0];
+        yr = sr[0];
+        for (int k = 0; k < 6; k++) t[k][0] = ts[k];
+        fl_reconstruct(rec, tp, ax, sl, sr);
+        tl = sl[0];
+        tr = sr[0];
     }
     double mf[MSZ];
     fl_mean(mb, mcell, mf);
@@ -522,16 +535,25 @@ __device__ __forceinline__ void fl_face_flux(double gamma, int rec, int riemann,
     bool rok = r[0] > 0.0 && r[4] > 0.0 && (lin || fl_subluminal(mf, r));
     if (!lok) for (int v = 0; v < 5; v++) l[v] = s[2][v];
     if (!rok) for (int v = 0; v < 5; v++) r[v] = s[3][v];
-    double gl = gamma, gright = gamma;
     if (ys) {
-        if (!lok) yl = ys[2];
-        if (!rok) yr = ys[3];
-        gl = yl;
-        gright = yr;
+        if (!lok) { yl = ys[2]; tl = ts[2]; }
+        if (!rok) { yr = ys[3]; tr = ts[3]; }
+        l[5] = yl; l[6] = tl;
+        r[5] = yr; r[6] = tr;
     }
-    if (riemann == RS_HLLC) fl_hllc(gl, gright, mf, l, r, ax, out);
-    else fl_hlle(gl, gright, mf, l, r, ax, out);
-    if (pp) fl_positivity(ys ? ys[2] : gamma, ys ? ys[3] : gamma, mf, s[2], s[3], ub, uc, ax, lambda, out);
+    if (riemann == RS_HLLC) fl_hllc(gamma, gamma, mf, l, r, ax, out);
+    else fl_hlle(gamma, gamma, mf, l, r, ax, out);
+    if (pp) {
+        if (ys) {
+            double qb[7], qc[7];
+            for (int v = 0; v < 5; v++) { qb[v] = s[2][v]; qc[v] = s[3][v]; }
+            qb[5] = ys[2]; qb[6] = ts[2];
+            qc[5] = ys[3]; qc[6] = ts[3];
+            fl_positivity(gamma, gamma, mf, qb, qc, ub, uc, ax, lambda, out);
+        } else {
+            fl_positivity(gamma, gamma, mf, s[2], s[3], ub, uc, ax, lambda, out);
+        }
+    }
     if (ys) *fy = out[0] * (out[0] >= 0.0 ? yl : yr);
 }
 
@@ -616,7 +638,7 @@ extern "C" __global__ void fluid_rhs(const double* __restrict__ u, const double*
                 }
                 const double* s[6];
                 for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
-                fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, face[fi], 0);
+                fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, 0, 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, face[fi], 0);
             }
             for (int v = 0; v < 5; v++) out[v] -= (face[1][v] - face[0][v]) / h;
         }

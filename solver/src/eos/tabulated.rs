@@ -221,6 +221,48 @@ impl Table {
         Self::assemble(xs, ys, ye, q, mu, shift_cgs / c2, t_cold, &src)
     }
 
+    /// Write the table in the stellarcollapse.org layout (cgs, log₁₀; [`Table::read`] reads it back), with the energy
+    /// shift `shift_cgs` (erg/g, at least the table's own) and μ_e, μ_p, μ_n chosen so that μ_e + μ_p − μ_n is the
+    /// table's μ_ν (μ_p = μ_n = 0). For tests and for passing synthetic tables to other programs.
+    pub fn write_stellarcollapse(&self, path: &std::path::Path, shift_cgs: f64) -> Result<(), String> {
+        use hdf5_pure::FileBuilder;
+        let (nr, nt, ny) = (self.nr, self.nt, self.ny);
+        let n = nr * nt * ny;
+        let c2 = C_CGS * C_CGS;
+        let mut b = FileBuilder::new();
+        b.create_dataset("pointsrho").with_i32_data(&[nr as i32]);
+        b.create_dataset("pointstemp").with_i32_data(&[nt as i32]);
+        b.create_dataset("pointsye").with_i32_data(&[ny as i32]);
+        let lr: Vec<f64> = (0..nr).map(|i| (self.axis(0, i).exp() * DENSITY_UNIT_CGS).log10()).collect();
+        let lt: Vec<f64> = (0..nt).map(|i| self.axis(1, i).exp().log10()).collect();
+        let ye: Vec<f64> = (0..ny).map(|i| self.axis(2, i)).collect();
+        b.create_dataset("logrho").with_f64_data(&lr);
+        b.create_dataset("logtemp").with_f64_data(&lt);
+        b.create_dataset("ye").with_f64_data(&ye);
+        b.create_dataset("energy_shift").with_f64_data(&[shift_cgs]);
+        let mut cols: Vec<Vec<f64>> = vec![Vec::with_capacity(n); 7];
+        for k in 0..ny {
+            for j in 0..nt {
+                for i in 0..nr {
+                    let p = self.node(Q_LNP, i, j, k).exp() * DENSITY_UNIT_CGS * c2;
+                    let eps = (self.node(Q_LNE, i, j, k).exp() - self.shift()) * c2;
+                    cols[0].push(p.log10());
+                    cols[1].push((eps + shift_cgs).log10());
+                    cols[2].push(self.node(Q_CHI, i, j, k) * c2);
+                    cols[3].push(self.node(Q_KAPPA, i, j, k) * DENSITY_UNIT_CGS);
+                    cols[4].push(self.mu[i + nr * (j + nt * k)]);
+                    cols[5].push(0.0);
+                    cols[6].push(0.0);
+                }
+            }
+        }
+        for (name, c) in ["logpress", "logenergy", "dpdrhoe", "dpderho", "mu_e", "mu_p", "mu_n"].iter().zip(&cols) {
+            b.create_dataset(name).with_f64_data(c).with_shape(&[ny as u64, nt as u64, nr as u64]);
+        }
+        let bytes = b.finish().map_err(|e| format!("HDF5: {e}"))?;
+        std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
     #[inline]
     fn node(&self, q: usize, i: usize, j: usize, k: usize) -> f64 {
         self.data[HEADER + self.nr + self.nt + self.ny + NQ * (i + self.nr * (j + self.nt * k)) + q]
@@ -344,6 +386,24 @@ impl Table {
         let (k, fz) = self.locate(2, ye);
         let at = |q: usize| lerp(self.bxz(q, i, fx, j, k, fz), self.bxz(q, i, fx, j + 1, k, fz), fy);
         (exp(at(Q_LNE)) - self.shift(), at(Q_CHI), at(Q_KAPPA))
+    }
+
+    /// ε, χ and κ at (ρ, y = ln T, Y_e) (`eos_tb_state_t`): no inversion; the fluid's states carry their T.
+    pub fn state_t(&self, rho: f64, y: f64, ye: f64) -> (f64, f64, f64) {
+        let x = Self::ln_pos(rho);
+        let (i, fx) = self.locate(0, x);
+        let (j, fy) = self.locate(1, y);
+        let (k, fz) = self.locate(2, ye);
+        let at = |q: usize| lerp(self.bxz(q, i, fx, j, k, fz), self.bxz(q, i, fx, j + 1, k, fz), fy);
+        (exp(at(Q_LNE)) - self.shift(), at(Q_CHI), at(Q_KAPPA))
+    }
+
+    /// y = ln T of a recovered cell (`eos_tb_lt_recovered`): ε from the undensitized D, τ and the recovered ρ, p
+    /// (τ + D + p = ρhW², W = D/ρ, so h = (τ + D + p) ρ/D² and ε = h − 1 − p/ρ), then T(ρ, ε, Y_e). From ε, not
+    /// from p: p need not increase with T (in parts of the LS220 table it falls), ε does (c_v > 0).
+    pub fn lt_recovered(&self, d: f64, tau: f64, rho: f64, p: f64, ye: f64) -> f64 {
+        let eps = (tau + d + p) * rho / (d * d) - 1.0 - p / rho;
+        self.y_of_eps(rho, eps, ye)
     }
 
     /// p at (ρ, ε, Y_e) (`eos_tb_p_of_eps`).
@@ -726,48 +786,15 @@ mod tests {
     /// units directly (to the round-off of the unit conversions).
     #[test]
     fn stellarcollapse_hdf5_layout_reads_back() {
-        use hdf5_pure::FileBuilder;
         let (g, a) = (5.0 / 3.0, 1e-2);
         let t = ideal_gas(g, a, [9, 7, 5]);
         let (nr, nt, ny) = (t.nr, t.nt, t.ny);
-        let n = nr * nt * ny;
         let c2 = C_CGS * C_CGS;
         let shift_cgs = 2.0e18;
-        let mut b = FileBuilder::new();
-        b.create_dataset("pointsrho").with_i32_data(&[nr as i32]);
-        b.create_dataset("pointstemp").with_i32_data(&[nt as i32]);
-        b.create_dataset("pointsye").with_i32_data(&[ny as i32]);
-        let lr: Vec<f64> = (0..nr).map(|i| (t.axis(0, i).exp() * DENSITY_UNIT_CGS).log10()).collect();
-        let lt: Vec<f64> = (0..nt).map(|i| t.axis(1, i).exp().log10()).collect();
-        let ye: Vec<f64> = (0..ny).map(|i| t.axis(2, i)).collect();
-        b.create_dataset("logrho").with_f64_data(&lr);
-        b.create_dataset("logtemp").with_f64_data(&lt);
-        b.create_dataset("ye").with_f64_data(&ye);
-        b.create_dataset("energy_shift").with_f64_data(&[shift_cgs]);
-        let mut cols: Vec<Vec<f64>> = vec![Vec::with_capacity(n); 7];
-        for k in 0..ny {
-            for j in 0..nt {
-                for i in 0..nr {
-                    let p = t.node(Q_LNP, i, j, k).exp() * DENSITY_UNIT_CGS * c2;
-                    let eps = t.node(Q_LNE, i, j, k).exp() * c2;
-                    cols[0].push(p.log10());
-                    cols[1].push((eps + shift_cgs).log10());
-                    cols[2].push(t.node(Q_CHI, i, j, k) * c2);
-                    cols[3].push(t.node(Q_KAPPA, i, j, k) * DENSITY_UNIT_CGS);
-                    cols[4].push(ye[k] - 0.1);
-                    cols[5].push(0.5);
-                    cols[6].push(0.5);
-                }
-            }
-        }
-        for (name, c) in ["logpress", "logenergy", "dpdrhoe", "dpderho", "mu_e", "mu_p", "mu_n"].iter().zip(&cols) {
-            b.create_dataset(name).with_f64_data(c).with_shape(&[ny as u64, nt as u64, nr as u64]);
-        }
-        let bytes = b.finish().unwrap();
         let dir = std::env::temp_dir().join(format!("nr_eos_table_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("ideal.h5");
-        std::fs::write(&path, bytes).unwrap();
+        t.write_stellarcollapse(&path, shift_cgs).unwrap();
         let r = Table::read(&path, 1e-3).unwrap();
         assert_eq!((r.nr, r.nt, r.ny), (nr, nt, ny));
         // at the nodes (the shifted energy is interpolated in ln(ε + shift): between nodes the two tables differ by
@@ -813,33 +840,87 @@ mod real {
             let rho = rho_cgs / DENSITY_UNIT_CGS;
             println!("cold slice at {rho_cgs:.0e} g/cm^3: Ye = {:.4}, p = {:.4e} dyn/cm^2, eps = {:.4e} erg/g", t.cold_ye(rho), t.cold_pressure(rho) * DENSITY_UNIT_CGS * C_CGS * C_CGS, t.cold_eps(rho) * C_CGS * C_CGS);
         }
+        for (name, q) in [("ln p", Q_LNP), ("ln(eps + shift)", Q_LNE)] {
+            let (mut n, mut worst, mut at) = (0, 0.0f64, (0, 0, 0));
+            for k in 0..t.ny {
+                for i in 0..t.nr {
+                    let mut run = f64::NEG_INFINITY;
+                    for j in 0..t.nt {
+                        let v = t.node(q, i, j, k);
+                        if v < run {
+                            n += 1;
+                            if run - v > worst {
+                                worst = run - v;
+                                at = (i, j, k);
+                            }
+                        }
+                        run = run.max(v);
+                    }
+                }
+            }
+            println!("{name}: {n} nodes below the running maximum in T, largest drop {worst:.3e} at rho {:.3e} g/cm^3, T {:.3e} MeV, Ye {}", t.axis(0, at.0).exp() * DENSITY_UNIT_CGS, t.axis(1, at.1).exp(), t.axis(2, at.2));
+        }
         let eos = Eos::Tabulated(Tabulated::new(t, 0.01, -1.0));
         for rho_c_cgs in [6e14, 8e14, 1e15] {
             let tov = crate::fluid3d::Tov::solve_eos(&eos, 0.0, rho_c_cgs / DENSITY_UNIT_CGS);
             println!("TOV rho_c = {rho_c_cgs:.1e} g/cm^3: M = {:.4} M_sun, R = {:.3} km, baryon mass {:.4}", tov.mass, tov.radius * super::super::LENGTH_UNIT_CGS / 1e5, tov.rest_mass);
         }
         let mut worst = 0.0f64;
-        let mut n = 0;
+        let (mut n, mut skipped) = (0, 0);
         for rho_cgs in [1e9, 1e12, 1e14, 8e14] {
             for temp in [0.05f64, 1.0, 10.0, 50.0] {
                 for ye in [0.05, 0.25, 0.45] {
                     let rho = rho_cgs / DENSITY_UNIT_CGS;
                     let p = t.pressure_at(rho, temp.ln(), ye);
+                    // where the table's ε at T lies below its ε at T_min (a non-monotone ε(T), 0.07 % of LS220's nodes,
+                    // near 10¹⁴ g/cm³ at low Y_e) the inversion gives T_min, as GRHayL's does: not a round trip
+                    let tmin = t.axis(1, 0);
+                    if t.eps_at(rho, temp.ln(), ye) <= t.eps_at(rho, tmin, ye) && temp.ln() > tmin {
+                        skipped += 1;
+                        continue;
+                    }
                     for v in [0.0, 0.3, -0.8] {
                         let q = Prim { rho, v, p };
-                        let h = eos.enthalpy_y(rho, p, ye);
+                        let h = eos.enthalpy_t(rho, p, ye, temp.ln());
                         let w2 = 1.0 / (1.0 - v * v);
                         let d = rho * w2.sqrt();
                         let u = crate::fluid::Cons { d, s: rho * h * w2 * v, tau: rho * h * w2 - p - d };
                         let r = eos.to_prim_with_floor_y(&u, 0.0, 0.0, ye).unwrap();
                         let e = (r.rho / q.rho - 1.0).abs().max((r.p / p - 1.0).abs()).max((r.v - v).abs());
+                        if e > 1e-8 {
+                            println!("rho {rho_cgs:e} T {temp} Ye {ye} v {v}: recovered rho/rho {:e}, p {:e} (want {p:e}), v {}", r.rho / q.rho, r.p, r.v);
+                        }
                         worst = worst.max(e);
                         n += 1;
                     }
                 }
             }
         }
-        println!("{n} recoveries: largest relative error {worst:.2e}");
+        println!("{n} recoveries: largest relative error {worst:.2e} ({skipped} states skipped: eps below eps(T_min))");
         assert!(worst < 1e-8);
+        // a 1.5 M_sun star of the table on two levels (h = 0.6, 0.3), Cowling, to t = 3
+        use crate::fluid_tree::FluidTree;
+        use crate::refinement_tree::RefinedTree;
+        use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+        let tov = crate::fluid3d::Tov::solve_eos(&eos, 0.0, 8e14 / DENSITY_UNIT_CGS);
+        let mut tree = RefinedTree::new(vec![vec![(Z4cGrid::new(41, 0.6, Z4cBoundary::Sommerfeld), [0.0; 3])], vec![(Z4cGrid::new(41, 0.3, Z4cBoundary::Sommerfeld), [0.0; 3])]]).unwrap();
+        tree.fill_from_adm(|x| tov.at(x).0);
+        let mut f = FluidTree::new(tree, eos, 1e-10, |x| tov.at(x).1, crate::z4c::Z4cParams::default(), 0.1, true).unwrap();
+        let (rho0, m0, y0) = (f.density_at([0.0; 3]), f.rest_mass(), f.total_ye());
+        let t1 = std::time::Instant::now();
+        let mut dev = 0.0f64;
+        for _ in 0..20 {
+            f.step(0.15).unwrap();
+            dev = dev.max((f.density_at([0.0; 3]) / rho0 - 1.0).abs());
+        }
+        let (m1, y1) = (f.rest_mass(), f.total_ye());
+        println!(
+            "LS220 star M = {:.4}, two levels, Cowling, to t = 3 ({:.0} s): max |rho_c/rho_c(0) - 1| = {dev:.2e}, rest mass {:.1e}, integral of D Ye {:.1e}",
+            tov.mass,
+            t1.elapsed().as_secs_f64(),
+            m1 / m0 - 1.0,
+            y1 / y0 - 1.0
+        );
+        assert!(dev < 0.02);
     }
 }

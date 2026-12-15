@@ -99,6 +99,76 @@ The primitive recovery stops when Newton's correction to the pressure falls belo
 100 iterations is accepted when its last correction is below 10⁻¹⁰: at Lorentz factors around 4 the rounding of
 the residual can keep it just above the stricter test (see the blast waves under higher-order numerics).
 
+## Tabulated nuclear equations of state
+
+*New in 0.10 (in development).*
+
+Hot, neutron-rich matter after a merger needs more than a cold curve with a thermal part: the pressure and the
+energy depend on the density ρ, the temperature T and the electron fraction Y_e, the number of electrons (and so of
+protons) per baryon. Nuclear physics provides them as tables. The software reads the tables of
+[stellarcollapse.org](https://stellarcollapse.org/equationofstate.html) (O'Connor & Ott 2010, Class. Quantum Grav.
+27, 114103): HDF5 files with log₁₀ ρ (g/cm³), log₁₀ T (MeV) and Y_e on uniform axes, and on the grid of all three
+log₁₀ p, log₁₀(ε + energy_shift), ∂p/∂ρ|_ε, ∂p/∂ε|_ρ and the chemical potentials μ_e, μ_p, μ_n (the layout and units
+as GRHayL's reader, the code family of the 0.10 reference study). The 0.10 frontier study (Wen et al. 2026,
+arXiv:2605.30548) uses the APR equation of state as a table made with SROEOS (Schneider et al. 2017, 2019), extended
+to low densities with the Timmes EOS; any table in this layout can be used.
+
+```toml
+[initial_data]
+kind = "tov"             # or "stars"; no k, gamma or eos with a table
+rho_c = 1.3e-3
+rho_atm = 1e-10          # must lie inside the table (nr-run check says so)
+
+[fluid.eos]
+kind = "tabulated"
+table = "LS220_234r_136t_50y_analmu_20091212_SVNr26.h5"   # relative to where nr-run runs
+cold_temperature = 0.01  # MeV: the stars are the table's cold slice in β-equilibrium (default 0.01, as Wen et al.)
+atm_temperature = 0.01   # MeV: the atmosphere's temperature (default 0.01)
+# atm_ye = 0.4           # the atmosphere's Y_e (default: β-equilibrium of the cold slice at its density)
+```
+
+**What happens with the table.**
+
+- *Interpolation*: trilinear in (ln ρ, ln T, Y_e) of ln p, ln(ε + shift), ∂p/∂ρ|_ε and ∂p/∂ε|_ρ, as GRHayL's and the
+  Einstein Toolkit's readers do. Outside the table the values of its edge are used (ρ, T and Y_e clamped).
+- *Temperature from ε* (every primitive recovery): at fixed ρ and Y_e the interpolant is piecewise linear in ln T,
+  so it is inverted exactly, without a tolerance: bisection over the temperature nodes, then a linear solve in the
+  bracketing interval. An ε below the table's lowest temperature gives that temperature (as GRHayL's reader does).
+  Real tables are not always monotone: in LS220, 1063 of 1.59 million nodes (0.07 %, near 10¹⁴ g/cm³ at low Y_e)
+  have ε below a lower temperature's; there an ε under ε(T_min) gives T_min, and between the nodes the bisection
+  finds one crossing, deterministically. The fluid's cells keep
+  their temperature, so ε and the sound speed of a state come from (ρ, T, Y_e) directly. The temperature is never
+  taken from the pressure during the evolution: in parts of real tables (LS220 near nuclear density at low Y_e) the
+  pressure does not rise with T, so p does not fix T, while ε does.
+- *Primitive recovery*: the one-dimensional scheme of Palenzuela et al. (2015, Phys. Rev. D 92, 044045), the first of
+  the recoveries IllinoisGRMHD uses with tables (Werneck et al. 2023, Phys. Rev. D 107, 044037): the unknown
+  x = hW, from which W, ρ and ε follow, T from ε, p from the table, and the residual x − hW; its root is bracketed
+  (above 1 + τ/D, from 2(1 + τ/D) upward) and found by Brent's method to 10⁻¹⁴. The atmosphere and its fallbacks are
+  those of the other equations of state; the cold recovery takes the atmosphere's temperature.
+- *Y_e* is evolved: the conserved D Y_e is carried with the fluid. Its flux is the flux of D times the upwind face
+  value of Y_e (the consistent advection of a mass fraction, Plewa & Müller 1999), with Y_e reconstructed as the
+  density is; on refined grids it is prolonged, restricted and refluxed like D, so ∫ D Y_e d³x is conserved to
+  round-off. There is no source yet: neutrinos (leakage, then M1) come later in 0.10. The cell's Y_e is
+  D Y_e / D clamped to the table's range; the atmosphere has its own Y_e.
+- *Initial data*: a TOV star of the table's cold slice: at the temperature `cold_temperature` and at every density
+  node the Y_e where μ_ν = μ_e + μ_p − μ_n vanishes (the first sign change along Y_e, solved linearly, as GRHayL's
+  routine; stellarcollapse.org advises μ_e + μ_p − μ_n over the `munu` column), linear in ln ρ between the nodes.
+  Wen et al. start from such a slice at T = 0.01 MeV.
+- *Where it runs*: on the cell-centred fluid ([stars on refined grids](#stars-on-refined-grids)), also with one
+  level, on the processor and the GPU, bit for bit. Not yet: LORENE or FUKA data with a table, the XCTS star with a
+  table, Y_e and T in the `fields` output.
+
+Tables are large (LS220: 242 MB) and are not part of the repository; download one from stellarcollapse.org. For
+example LS220 (`https://stellarcollapse.org/EOS/LS220_234r_136t_50y_analmu_20091212_SVNr26.h5.bz2`, 169 MB
+compressed, SHA-256 of the `.h5` d8c4d4f1315942a663e96fc6452f66d90fc87f283e0ed552c8141d1ddba34c19), the tables'
+licence is CC BY-NC-SA 3.0.
+
+What the software checks for you:
+
+| Test | Result |
+|---|---|
+TABLE_ROWS
+
 ## Higher-order numerics
 
 *Since release 0.9 (roadmap 5d), on the processor and the GPU, on one level and on refined grids.*

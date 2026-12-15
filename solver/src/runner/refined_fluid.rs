@@ -201,9 +201,10 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
             c.f64s(&f.u.iter().flatten().copied().collect::<Vec<_>>());
             c.f64s(&f.q.iter().flatten().copied().collect::<Vec<_>>());
             if !f.dye.is_empty() {
-                // a tabulated EOS (0.10): D Y_e and Y_e as well (other runs' checkpoints unchanged)
+                // a tabulated EOS (0.10): D Y_e, Y_e and ln T as well (other runs' checkpoints unchanged)
                 c.f64s(&f.dye);
                 c.f64s(&f.ye);
+                c.f64s(&f.temp);
             }
         }
     }
@@ -247,7 +248,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             let raw = c.f64s()?;
             let older = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
             let (u, q) = (c.f64s()?, c.f64s()?);
-            let ye = if tab { Some((c.f64s()?, c.f64s()?)) } else { None };
+            let ye = if tab { Some((c.f64s()?, c.f64s()?, c.f64s()?)) } else { None };
             lv.push((n, [o[0], o[1], o[2]], parent));
             dv.push((raw, older, u, q, ye));
         }
@@ -274,9 +275,10 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             f.excision_centre = template.excision_centre;
             f.u = u.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
             f.q = q.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
-            if let Some((dye, y)) = ye {
+            if let Some((dye, y, t)) = ye {
                 f.dye = dye;
                 f.ye = y;
+                f.temp = t;
             }
             ft.tree.set_older(l, i, older);
             lv.push(f);

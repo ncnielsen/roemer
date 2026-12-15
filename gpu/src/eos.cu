@@ -222,6 +222,33 @@ EOS_FN double eos_tb_state(double rho, double p, double ye, double* chi, double*
     return eos_exp(lne) - EOS_TB[12];
 }
 
+// Table::state_t: ε, χ, κ at (ρ, y = ln T, Y_e), no inversion
+EOS_FN double eos_tb_state_t(double rho, double y, double ye, double* chi, double* kappa) {
+    double x = eos_tb_lnpos(rho);
+    long i, j, k;
+    double fx, fy, fz;
+    eos_tb_locate(0, x, &i, &fx);
+    eos_tb_locate(1, y, &j, &fy);
+    eos_tb_locate(2, ye, &k, &fz);
+    double lne = eos_lerp(eos_tb_bxz(EOS_Q_LNE, i, fx, j, k, fz), eos_tb_bxz(EOS_Q_LNE, i, fx, j + 1, k, fz), fy);
+    *chi = eos_lerp(eos_tb_bxz(EOS_Q_CHI, i, fx, j, k, fz), eos_tb_bxz(EOS_Q_CHI, i, fx, j + 1, k, fz), fy);
+    *kappa = eos_lerp(eos_tb_bxz(EOS_Q_KAPPA, i, fx, j, k, fz), eos_tb_bxz(EOS_Q_KAPPA, i, fx, j + 1, k, fz), fy);
+    return eos_exp(lne) - EOS_TB[12];
+}
+
+// Eos::enthalpy_t (a table: ε at (ρ, T, Y_e))
+EOS_FN double eos_h_t(double rho, double p, double ye, double lt) {
+    double chi, kappa;
+    return 1.0 + eos_tb_state_t(rho, lt, ye, &chi, &kappa) + p / rho;
+}
+
+// the c_s² of Eos::enthalpy_cs2_t with enthalpy h (a table)
+EOS_FN double eos_cs2_t(double rho, double p, double h, double ye, double lt) {
+    double chi, kappa;
+    eos_tb_state_t(rho, lt, ye, &chi, &kappa);
+    return (chi + p * kappa / (rho * rho)) / h;
+}
+
 // Table::pressure_of_eps
 EOS_FN double eos_tb_pressure_of_eps(double rho, double eps, double ye) {
     double x = eos_tb_lnpos(rho);
@@ -237,6 +264,17 @@ EOS_FN double eos_tb_cold_ye(double rho) {
     long nr = (long)EOS_TB[0], nt = (long)EOS_TB[1], ny = (long)EOS_TB[2];
     const double* c = EOS_TB + EOS_TB_HEADER + nr + nt + ny + EOS_TB_NQ * nr * nt * ny;
     return eos_lerp(c[i], c[i + 1], fx);
+}
+
+// Table::y_of_eps
+EOS_FN double eos_tb_y_of_eps(double rho, double eps, double ye) {
+    return eos_tb_invert(EOS_Q_LNE, eos_tb_lnpos(rho), ye, eos_tb_lnpos(eps + EOS_TB[12]));
+}
+
+// Table::lt_recovered: y = ln T of a recovered cell from ε = (τ + D + p) ρ/D² − 1 − p/ρ
+EOS_FN double eos_tb_lt_recovered(double d, double tau, double rho, double p, double ye) {
+    double eps = (tau + d + p) * rho / (d * d) - 1.0 - p / rho;
+    return eos_tb_y_of_eps(rho, eps, ye);
 }
 
 // Tabulated::atm_ye
