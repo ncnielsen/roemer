@@ -108,6 +108,13 @@ pub(super) fn gpu_doubles(cowling: bool) -> (f64, f64) {
     (space + 10.0 + 53.0 + 10.0 + 10.0 + 30.0, 46.0 + 11.0 + 15.0 + 5.0)
 }
 
+/// The magnetic field's memory (roadmap 0.10) per point of the boxes, in doubles: on the processor the state
+/// [A | Φ̃] (4), its Runge–Kutta states and rates (about 4 × 4), the points' metric (11), the face and cell fields
+/// (6); on the GPU per point the state, two Runge–Kutta states, before and after the step (20) and the points'
+/// metric (11), shared by all boxes the face and cell fields, face data, gauge scalar and rates (35).
+pub(super) const MHD_DOUBLES_PER_POINT: f64 = 4.0 + 16.0 + 11.0 + 6.0;
+pub(super) const MHD_GPU_DOUBLES: (f64, f64) = (31.0, 35.0);
+
 /// Build the tree of `rf` with the stars' spacetime and fluid.
 pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
     build_fluid_tree_with(rf, lorene_of(rf)?.as_ref())

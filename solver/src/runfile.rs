@@ -80,7 +80,7 @@
 //! atm_cold_below = 1e-4        # ... below this takes the cold recovery (default 1e6 rho_atm)
 //! atm_pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
 //! atm_profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
-//! [fluid]                  # optional: the magnetic field (ideal GRMHD, crate::mhd; tov, stars, lorene; HLLE; cpu)
+//! [fluid]                  # optional: the magnetic field (ideal GRMHD, crate::mhd; tov, stars, lorene; HLLE)
 //! mhd = true
 //! b_max = 1e-4             # the initial field's largest |B| (code units), or a_b; neither: B = 0
 //! n_s = 2                  # A_phi = A_b varpi^2 max(P - P_cut, 0)^n_s about each star
@@ -1116,9 +1116,6 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         if evolution.fluid_scheme.riemann != crate::fluid_scheme::Riemann::Hlle {
             return Err("[fluid] mhd = true takes the HLLE Riemann solver (as IllinoisGRMHD, Etienne et al. 2015, eq. 25): remove [evolution] fluid_riemann = \"hllc\" (HLLC is for hydrodynamics)".into());
         }
-        if evolution.device == "gpu" {
-            return Err("[fluid] mhd = true runs on the processor in this version (device = \"cpu\"); the GPU port of the magnetic field is not done yet".into());
-        }
         if m.xi.is_some_and(|x| x.is_nan() || x < 0.0) {
             return Err("[fluid] xi: the gauge damping (1/length) must be 0 or more".into());
         }
@@ -1444,8 +1441,8 @@ radius = 10.0
     }
 
     /// `[fluid]` (roadmap 0.10): `mhd = true` with its keys parses into the magnetic field's spec (printed in the
-    /// checkpoint identity only when given); wrong values, keys without `mhd = true`, HLLC, the GPU and non-fluid runs
-    /// are refused.
+    /// checkpoint identity only when given, on the processor and the GPU); wrong values, keys without `mhd = true`, HLLC
+    /// and non-fluid runs are refused.
     #[test]
     fn fluid_section_with_the_magnetic_field() {
         let star = "format = 2\n[grid]\nspacing = 1.0\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
@@ -1470,7 +1467,7 @@ radius = 10.0
             assert!(e.contains(msg), "{bad}: {e}");
         }
         assert!(parse(&format!("{star}fluid_riemann = \"hllc\"\n[fluid]\nmhd = true\n")).unwrap_err().contains("HLLE"));
-        assert!(parse(&format!("{star}device = \"gpu\"\n[fluid]\nmhd = true\n")).unwrap_err().contains("GPU"));
+        assert!(parse(&format!("{star}device = \"gpu\"\n[fluid]\nmhd = true\n")).unwrap().evolution.mhd.is_some());
         assert!(parse(&format!("{EXAMPLE}\n[fluid]\nmhd = true\n")).unwrap_err().contains("needs stars"));
     }
 
