@@ -1,7 +1,7 @@
 # Neutron stars: the perfect fluid
 
-*Since release 0.3 on the processor; on the GPU (NVIDIA and AMD) from 0.4, equal to the processor bit for bit. One grid
-level; mesh refinement with fluids later.*
+*Since release 0.3 on the processor; on the GPU (NVIDIA and AMD) from 0.4, equal to the processor bit for bit. On
+refined grids, with boxes that follow the stars, from 0.9, on the processor and the GPU.*
 
 Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
 models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
@@ -23,18 +23,255 @@ the extrinsic curvature) follow from ∇_μT^{μν} = 0.
 
 The numerical choices are these:
 
-- **Equation of state:** a Γ-law gas, p = (Γ − 1)ρε; stars start on the polytrope p = Kρ^Γ.
-- **Shock capturing:** second-order PLM reconstruction of (ρ, v^i, p) with the MC limiter, the HLLE
+- **Equation of state:** a Γ-law gas, p = (Γ − 1)ρε, with stars that start on the polytrope p = Kρ^Γ; or, since
+  release 0.9, a piecewise polytrope with a thermal part (next section).
+- **Shock capturing:** by default second-order PLM reconstruction of (ρ, v^i, p) with the MC limiter, the HLLE
   approximate Riemann solver with the characteristic speeds on the curved slice, third-order TVD
-  Runge–Kutta in time.
+  Runge–Kutta in time. Since 0.9 you can choose fifth-order WENO-Z or MP5, or PPM, the HLLC solver and a
+  positivity-preserving limiter instead (see [Higher-order numerics](#higher-order-numerics)).
 - **Primitive variables** are recovered from the conserved ones by Newton's method on the pressure.
 - **Atmosphere:** outside the star a floor density `rho_atm`; cells within a factor 100 of it are reset
-  to a cold atmosphere at rest.
+  to a cold atmosphere at rest (since 0.9 with options for low floors and large grids: see
+  [Atmosphere](#atmosphere)).
 - **Inside a black hole:** once an apparent horizon has been found, the fluid inside it where the lapse is below
   0.2, or where the recovery fails, is held at the atmosphere (see below).
 - **Coupling:** the fluid's stress-energy (ρ, S_i, S_ij) is the source of Z4c (`Z4cGrid::set_source`);
   fluid and spacetime advance together with one Runge–Kutta step (`fluid3d::FluidZ4c`). With
   `cowling = true` the spacetime stays fixed.
+
+## Equations of state
+
+*Since release 0.9.*
+
+A single polytrope is a fine test star, but real neutron-star matter is stiffer in some density ranges than in
+others. The standard way to capture that in merger simulations is a **piecewise polytrope** (Read, Lackey, Owen &
+Friedman 2009, Phys. Rev. D 79, 124032): on each density interval ρ_{i−1} ≤ ρ ≤ ρ_i the cold pressure is
+p = K_i ρ^Γ_i, the K_i chosen so that the pressure is continuous, and the specific internal energy follows from
+the first law at zero temperature,
+
+ε_cold(ρ) = a_i + K_i ρ^(Γ_i − 1) / (Γ_i − 1),
+
+with the constants a_i making ε continuous too (a_0 = 0, so that ε vanishes at low density). Their fits of
+nuclear-physics equations of state use the SLy crust in four pieces (their Table II) and three pieces in the core,
+divided at 10^14.7 and 10^15 g/cm³, with the pressure p₁ at the first division and the three indices as the
+parameters (their Table III). Shocks heat the matter, so a thermal part is added on top of the cold curve:
+
+p(ρ, ε) = p_cold(ρ) + (Γ_th − 1) ρ (ε − ε_cold(ρ)),
+
+as in the CoRe database's piecewise-polytropic runs (Bernuzzi & Dietrich 2016 used Γ_th = 1.75, the default
+here). The thermal energy is never allowed below zero, so the pressure never drops under the cold curve.
+
+Built in are the fits `sly`, `apr4`, `fps`, `wff1`, `eng`, `mpa1`, `ms1`, `ms1b`, `h4` and `alf2` of Read et al.,
+each with the SLy crust, and `gamma2`, the single polytrope K = 100, Γ = 2 of the test stars (now with a thermal
+part). You can also give the pieces yourself, in units G = c = M_☉ = 1, where a density of 1 is 6.176 × 10¹⁷ g/cm³:
+
+```toml
+[initial_data]
+kind = "tov"
+rho_c = 1.45e-3          # about 1.4 solar masses with SLy
+eos = "sly"              # or eos = { k0 = 100.0, gammas = [2.0, 3.0], densities = [1e-3] }
+gamma_th = 1.75
+```
+
+Leave `eos` out (or write `eos = "polytrope"`) and you get the single polytrope with `k` and `gamma`, evolved as a
+Γ-law gas exactly as before: such runs give the same numbers, bit for bit, as in release 0.8. The same keys work
+for `kind = "stars"` (in `[initial_data]`, shared by all stars) and for the XCTS star (in `[initial_data.star]`).
+`nr-run check` lists the pieces.
+
+What the software checks for you:
+
+| Test | Result |
+|---|---|
+| Cold EOS across the dividing densities (all built-in tables) | p and ε continuous to 10⁻¹² |
+| SLy against Read et al., Table III | maximum mass 2.0484 M_☉ against 2.0494 for their fit (−0.05%); radius of a 1.4 M_☉ star 11.705 km against 11.711 km (−0.05%); APR4 likewise −0.05% in both |
+| Units | p(10^14.7 g/cm³) of SLy = 10^34.384 dyne/cm², their p₁ |
+| Primitive recovery with SLy and the thermal part | 128 states from the crust to the core, cold to hot, up to v = 0.95: within 3 × 10⁻¹² |
+| Shock tube with Γ_th = 1.75 (a cold part far below the pressures) | the solution of an ideal gas with Γ = 1.75, clearly apart from the Γ = 5/3 one |
+| A SLy star (1.40 M_☉) on two refined levels, spacetime fixed, to t = 2 | central density within 5.3 × 10⁻⁴, rest mass to 5 × 10⁻⁷ |
+| GPU | the EOS device functions give the processor's values bit for bit (checked by compiling them as C++ without fused multiply–adds, and on the card: GF13); a SLy star on one level (GF13) and on refined levels (GF14) evolves on the card as on the processor, bit for bit |
+
+One detail matters for the GPU: the powers ρ^Γ are computed by a small power function written with additions,
+multiplications and divisions only (`eos::pow`), the same on the processor and the card, because the library
+`pow` functions of the two differ in the last bits. It is accurate to about 10⁻¹⁴.
+
+The primitive recovery stops when Newton's correction to the pressure falls below 10⁻¹⁴ of it (the Γ-law) or 10⁻¹²
+(the piecewise polytrope, whose powers carry a little more rounding). For either, a recovery still above that after
+100 iterations is accepted when its last correction is below 10⁻¹⁰: at Lorentz factors around 4 the rounding of
+the residual can keep it just above the stricter test (see the blast waves under higher-order numerics).
+
+## Higher-order numerics
+
+*Since release 0.9 (roadmap 5d), on the processor and the GPU, on one level and on refined grids.*
+
+The default scheme is robust and simple, and it is second order at best: the MC limiter flattens every smooth
+maximum, and HLLE smears contact discontinuities, where the density jumps but the pressure doesn't. A neutron-star
+merger has plenty of both, so the software offers the schemes the merger codes use, chosen in the run file:
+
+```toml
+[evolution]
+fluid_reconstruction = "wenoz"   # "mc" (default), "wenoz", "ppm" or "mp5"
+fluid_riemann = "hllc"           # "hlle" (default) or "hllc"
+fluid_positivity = true          # the positivity-preserving limiter (default false)
+```
+
+Leave the keys out and you get the scheme of earlier releases, operation for operation, so existing runs and their
+checkpoints are unchanged.
+
+**Reconstruction.** Each scheme builds the left and right states at a face from three cells on each side,
+component by component on (ρ, v^i, p):
+
+- `wenoz`: fifth-order WENO-Z (Borges, Carmona, Costa & Don 2008), as written out by Mignone, Tzeferacos & Bodo 2010:
+  three third-order candidates, weighted by how smooth each is against the smoothness of the whole stencil.
+- `mp5`: the fifth-order monotonicity-preserving scheme of Suresh & Huynh 1997 (again in Mignone et al.'s form), the
+  reconstruction of WhiskyTHC. It takes the unlimited fifth-order value where the data are smooth and limits it only
+  where it would create a new extremum.
+- `ppm`: the piecewise parabolic method of Colella & Woodward 1984, as Mignone, Plewa & Bodo 2005 give it for
+  relativistic flows: fourth-order face values, flattening at strong shocks (Miller & Colella's constants), then the
+  monotonicity constraints. We simplify it the way Athena++ and others do in several dimensions: no contact
+  steepening, and each cell's flattening comes from its own row along the axis, so the stencil stays three cells.
+
+A face state with a negative density or pressure, or (for these three) faster than light, falls back to the cell's
+own value, as before.
+
+**HLLC.** The HLLC solver of Mignone & Bodo 2005 adds the contact wave to HLLE's two outer waves, so a contact stays
+a few cells wide instead of spreading. Their solver is for special relativity; on the curved slice the software
+solves it, as Kiuchi et al. 2022 and White, Stone & Gammie 2016 do, in the frame of the Eulerian observer with the
+face's unit normal, where the equations are those of special relativity and the face moves with the interface
+velocity β^a/(α√γ^aa). The flux is then turned back into coordinates. A stationary contact keeps exactly zero mass
+flux, and for a uniform state the flux is the Valencia flux to round-off.
+
+**Positivity.** At a star's surface the density drops by ten orders of magnitude within a cell or two, and a
+high-order flux can take more mass out of a cell than it holds. The limiter of Hu, Adams & Shu 2013, in the form
+WhiskyTHC uses for general relativity (Radice, Rezzolla & Galeazzi 2014), blends each face's flux with the
+first-order Lax–Friedrichs flux just enough that both neighbouring cells keep a positive D after the step (at least
+10⁻¹³ of what they hold). Away from the surface it does nothing, and every Runge–Kutta stage is a convex combination
+of such steps, so D stays positive without the atmosphere floor having to act.
+
+**On refined grids** the higher-order schemes need three cells on each side of a face, so their boxes keep four
+layers of ghost cells instead of two (a box's active cells must start on a parent cell's edge, two fine cells to a
+parent cell). The active part of each box is therefore a little smaller for the same box; everything else,
+refluxing included, works as before, and D, S_i and τ stay conserved across the levels to round-off.
+
+These are the checks (`fluid_scheme` tests; the shock tubes run in one dimension through the same face function as
+the 3D fluids, against the exact solution of Martí & Müller in the form of Pons, Martí & Müller 2000):
+
+| Test | Result |
+|---|---|
+| Exact Riemann solver | Rankine–Hugoniot conditions to 10⁻⁸; largest Lorentz factors 1.43 and 3.59 in the two blast waves (Mignone & Bodo quote about 1.4 and 3.7) |
+| Smooth density wave, v = 0.5, N = 32 … 256, L1 error of ρ | WENO-Z 5.9 × 10⁻⁶ → 1.8 × 10⁻¹⁰, order 5.00; MP5 the same; PPM 3.2 × 10⁻³ → 3.8 × 10⁻⁵, order 2.3; MC 4.0 × 10⁻³ → 8.2 × 10⁻⁵, order 2.0 |
+| Two rarefactions (Mignone & Bodo problem 2), 400 cells, L1(ρ) | HLLE / HLLC: MC 0.0252 / 0.0213, WENO-Z 0.0165 / 0.0144, PPM 0.0199 / 0.0191, MP5 0.0190 / 0.0174 |
+| Two shocks (problem 1) | MC 0.0325 / 0.0270, WENO-Z 0.0351 / 0.0348, PPM 0.0243 / 0.0224, MP5 0.0387 / 0.0401 |
+| Blast wave 1 (Martí & Müller problem 1) | MC 0.0324 / 0.0322, WENO-Z 0.0214 / 0.0215, PPM 0.0251 / 0.0250, MP5 0.0170 / 0.0172 |
+| Blast wave 2 (Martí & Müller problem 2, a thin shell at W ≈ 3.6) | MC 0.1216 / 0.1216, WENO-Z 0.0946 / 0.0946, PPM 0.1010 / 0.1011, MP5 0.0947 / 0.0945 |
+| Positivity limiter | the blast waves unchanged by it to 0.3%; a slab running into the atmosphere at 0.9 with Δt = 0.6 Δx keeps D positive, and the limiter visibly acts |
+| TOV star, spacetime fixed, one level (h = 0.5), to t = 5: largest change of ρ_c | MC–HLLE 1.5 × 10⁻³; with HLLC and the limiter: MC 2.4 × 10⁻³, WENO-Z 3.1 × 10⁻⁴, PPM 4.7 × 10⁻³, MP5 3.2 × 10⁻⁴; rest mass to 4 × 10⁻⁵ or better, D never below the atmosphere |
+| The same on two levels (h = 0.5, 0.25) | MC–HLLE 8.1 × 10⁻⁴; WENO-Z and MP5 2.7 × 10⁻⁴, PPM 1.5 × 10⁻³ (HLLC and the limiter) |
+| Boosted star (v = 0.2, coupled, frozen gauge), WENO-Z, HLLC and the limiter, box following, to t = 5 | centre at x = 0.990 (vt = 1), rest mass to 2.5 × 10⁻⁵, largest density within 0.07% |
+| Refluxing with four ghost layers | D, S_i and τ conserved across a box edge to 5 × 10⁻¹⁵ (WENO-Z, PPM, MP5) |
+
+What to take from it. The fifth-order schemes earn their keep where the flow is smooth: on the wave they are five
+orders of magnitude more accurate than MC at 256 cells, and a star's centre stays five times closer to equilibrium
+at the same spacing. HLLC sharpens contacts (the rarefaction problem, where the contact is the only jump), and costs
+little elsewhere. At strong shocks the differences are small, and MC can even be a little better than WENO-Z or MP5
+next to two colliding shocks. PPM, as Colella and Woodward built it, flattens every smooth extremum, the centre of a
+star included, so it is no better than MC there; it does well at shocks and contacts. For a merger, WENO-Z or MP5
+with HLLC and the positivity limiter is the combination closest to what WhiskyTHC and GR-Athena++ run.
+
+## Atmosphere
+
+*The options since release 0.9, on the processor and the GPU, on one level and on refined grids.*
+
+A finite-volume code can't hold true vacuum: the density and pressure would be zero, and the primitive variables
+can't be recovered from zero conserved ones. So outside the stars there's an artificial atmosphere, a floor density
+`rho_atm` with the fluid at rest. A cell whose D falls to within a factor 100 of the floor is reset to that
+atmosphere, and the recovery of the primitive variables has two fallbacks for the low-density cells where Newton's
+method finds no pressure: below 10⁴ `rho_atm` such a cell becomes atmosphere, below 10⁶ `rho_atm` it keeps its D and
+S and takes a cold pressure instead (the "cold recovery"). This is the treatment of BAM (Thierfelder, Bernuzzi &
+Brügmann 2011, arXiv:1104.4751, sec. IV.C, with their threshold of 100), and it is still the default.
+
+**Why the floor matters on a large grid.** The atmosphere carries rest mass. At `rho_atm = 1e-10` the coarse
+binary-neutron-star benchmark, with its outer boundary at about 1050 M☉ (1560 km), holds 0.95 M☉ of atmosphere,
+almost a third of the stars' 3.25, nearly all of it far from the stars, and the fluid observer's rest mass includes
+it. The merger codes use far lower floors: GR-Athena++ takes ρ_atm between 10⁻¹³ and 10⁻¹⁸ of the initial maximum
+density (Cook et al. 2023, arXiv:2311.04989, sec. 3.5; Daszuta & Cook 2024, arXiv:2406.05126, sec. 1.3); AthenaK ran
+this very binary at ρ_atm = 1.28 × 10⁻²¹, about 10⁻¹⁸ of it (Zhu, Fields et al. 2024, arXiv:2409.10384, sec. 6).
+
+**Why a lower floor used to fail.** At `rho_atm = 1e-11` the binary's runs on a coarse grid stopped after a time
+unit or two, at 10⁻¹² and below in their first step. Every failure we found (about 43 000 of them, in runs of the imported binary on one level at h = 1 with floors
+from 10⁻¹⁰ to 10⁻¹⁶, with the default numerics and with WENO-Z, HLLC and the positivity limiter) was the same kind
+of cell: in the stars' surface layer, moving at v ≈ 0.12 to 0.14, with an energy τ smaller than its motion alone
+needs, τ < D(W − 1). Its internal energy would be negative, so no pressure fits. Truncation error does this at a
+cold star's surface, where the internal energy is a few ten-thousandths of the kinetic energy. These cells have the
+star's densities, D from 10⁻⁹ up to 10⁻⁵ (one per cent of the maximum on that coarse grid), not the floor's. The
+fallbacks were tied to the floor, at 10⁴ and 10⁶ `rho_atm`, so a lower floor shrank them below those densities, and
+the first such cell stopped the run. With the higher-order numerics there are far fewer of them (at
+`rho_atm = 1e-11`, 12 in ten time units, against 14 000 in the 2.25 the default numerics lasted), so those runs got
+down to 10⁻¹⁴, but at 10⁻¹⁶ they failed too, in the first step.
+
+**The options.** Under `[evolution]`:
+
+```toml
+[evolution]
+atm_threshold = 100              # D at or below this × rho_atm(x): reset to the atmosphere at rest (default 100)
+atm_reset_below = 1e-6           # a failed recovery with D below this density becomes atmosphere (default 1e4 rho_atm)
+atm_cold_below = 1e-4            # ... below this one takes the cold recovery (default 1e6 rho_atm)
+atm_pressure_floor = 1e-22       # the recovery's lowest pressure (default 1e-16)
+atm_profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
+```
+
+- `atm_reset_below` and `atm_cold_below` give the fallbacks as densities of their own, so they stay where the star's
+  surface needs them whatever the floor. The values above are the ones a run at `rho_atm = 1e-10` had all along.
+- `atm_pressure_floor` is the lowest pressure the recovery's Newton iteration may reach. Its default, 10⁻¹⁶, is the
+  atmosphere's own pressure at `rho_atm = 1e-10` for Γ = 2 (the Γ-law atmosphere is cold, ε = 10⁻⁶), so below that
+  floor a cell near the atmosphere couldn't be recovered at all and was simply reset. Set it to the atmosphere's
+  pressure, (Γ − 1) × 10⁻⁶ × `rho_atm`, and those cells evolve.
+- `atm_profile` lowers the floor with the distance r from the origin (on one level, from the grid's centre):
+  `rho_atm` within `r0`, `rho_atm` (r0/r)^power beyond, as the Einstein Toolkit's GRHydro does with
+  `atmo_falloff_radius` and `atmo_falloff_power`. A power above 3 keeps the atmosphere's mass finite however large
+  the grid; with a power of 3 it grows only with the logarithm of the grid's size.
+- `atm_threshold` is the factor of the reset. GR-Athena++ uses 1, BAM 100.
+
+Leave the keys out and you get the treatment of earlier releases, operation for operation, so existing runs and
+their checkpoints are unchanged. The GPU applies the same rules in the same order (test GF15).
+
+**What it does on one level.** The imported binary (`kind = "lorene"`, 61³ points at h = 1, coupled to Z4c) to
+t = 10, with each floor, the default numerics (MC–HLLE) and WENO-Z with HLLC and the positivity limiter. "Fixed
+fallbacks" means `atm_reset_below = 1e-6` and `atm_cold_below = 1e-4`:
+
+| Floor, numerics | Outcome | Rest mass, change to t = 10 | Hamiltonian constraint at t = 10 |
+|---|---|---|---|
+| 10⁻¹⁰, MC–HLLE | runs | −2.0 × 10⁻³ | 7.37 × 10⁻⁵ |
+| 10⁻¹¹, MC–HLLE | stops at t = 2.25 (a surface cell at D = 1.1 × 10⁻⁵) | | |
+| 10⁻¹² … 10⁻¹⁶, MC–HLLE | stops in the first step | | |
+| 10⁻¹³ and 10⁻¹⁶, MC–HLLE, fixed fallbacks | runs | −2.0 and −1.7 × 10⁻³ | 7.37 and 7.36 × 10⁻⁵ |
+| 10⁻¹⁰, WENO-Z | runs | −9.0 × 10⁻⁵ | 7.31 × 10⁻⁵ |
+| 10⁻¹¹, 10⁻¹², 10⁻¹³, 10⁻¹⁴, WENO-Z | runs | −1.1 × 10⁻⁵, −1.2 × 10⁻⁶, −1.3 × 10⁻⁷, −2.0 × 10⁻⁸ | 7.30 × 10⁻⁵ |
+| 10⁻¹⁶, WENO-Z | stops in the first step | | |
+| 10⁻¹⁶, WENO-Z, fixed fallbacks | runs | −8.7 × 10⁻⁹ | 7.30 × 10⁻⁵ |
+
+The largest density at t = 10 is the same to five digits in every run of one scheme (9.4107 × 10⁻⁴ with MC, 9.5105 ×
+10⁻⁴ with WENO-Z). Two things stand out. With WENO-Z the rest mass the stars lose falls tenfold with every factor
+ten in the floor: at 10⁻¹⁰ it is mostly the reset of the stars' thin outer layer below 100 ρ_atm, not a numerical
+loss. With MC–HLLE on this coarse grid the loss is the scheme's own, whatever the floor.
+
+**What it does on a large grid.** The coarse benchmark file of `studies/neutron-star-merger` (seven levels, finest
+spacing 0.375, outer boundary at 1056), on the processor to t = 12, at the old floor and at two new settings, all
+with the fallbacks at the densities above. (These runs used η = 0.2 for the Gamma driver; with the default η = 2 that
+file stops in its second coarse step at any floor: η times the coarsest step must stay at or below 2, which run
+files are now checked for. The study's README has the details and the choice η = 0.25.)
+
+| | ρ_atm = 10⁻¹⁰ | 10⁻¹⁶, `atm_pressure_floor = 1e-22` | 10⁻¹³ with `atm_profile = { r0 = 60, power = 3 }` |
+|---|---|---|---|
+| atmosphere's rest mass at t = 0 | 0.95167 | about 10⁻⁶ | about 10⁻⁶ |
+| total rest mass at t = 0 (the stars hold 3.24801) | 4.19968 | 3.24801 | 3.24801 |
+| change of the total to t = 12 | −2.6 × 10⁻⁴ | −3.0 × 10⁻⁷ | −7.3 × 10⁻⁷ |
+| ρ_max at t = 12 | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ |
+| Hamiltonian constraint at t = 12 (rms, common region) | 7.75 × 10⁻⁵ | 7.74 × 10⁻⁵ | 7.74 × 10⁻⁵ |
+
+At the old floor the atmosphere held almost a third as much rest mass as the stars; at either new setting it holds
+a millionth of a solar mass, and the stars themselves evolve the same way (ρ_max equal to six digits, the
+constraint to 0.1%). A flat floor of 10⁻¹⁶ is the simpler choice and the one the benchmark files now use; the
+profile is there for when you want a higher floor near the stars and a negligible one far out.
 
 ## A star in a run file
 
@@ -137,6 +374,249 @@ well as the lapse because, in a collapse, the lapse at the centre falls below 0.
 So nothing outside the horizon changes, and a run in which no horizon is found is the same bit for bit as
 without it. The log and the output's attribute `fluid_excision` say when it first acted. The rest mass inside
 the horizon is removed from the grid, which is what happens anyway as the matter falls in.
+
+## Stars on refined grids
+
+*Since release 0.9 (roadmap 5f), on the processor and the GPU.*
+
+A star wants fine cells where its matter is and coarse ones far away, where only the spacetime's waves travel.
+Two stars of a merger want that twice, and the fine cells have to move with them. So the fluid runs on every box of
+the refinement tree, the same boxes the black holes use: nested boxes about the centre, boxes that `follow` a star,
+or one chain of boxes per star (`chains_from`) that merge when the stars meet.
+
+On refined grids the fluid lives on the **cells** of each box, between its grid points, while the spacetime stays
+on the points. That is how GR-Athena++ does it (Cook et al. 2023, arXiv:2311.04989): the box edges lie on points of
+the parent box, so every parent cell is exactly eight cells of its child, and that is what conservation across
+levels needs. A cell takes its metric as the mean of its eight corners; a point takes the fluid's stress-energy as
+the mean of its eight neighbouring cells. Each box keeps two layers of ghost cells inside its edges (four with the
+higher-order reconstructions).
+
+Stepping is Berger–Oliger, as for black holes: a box takes two steps for each step of its parent, the spacetime and
+the fluid together with the third-order Runge–Kutta scheme of the one-level star. At every stage the box's boundary
+points come from its parent (as for black holes) and its ghost cells from the parent's cells, interpolated linearly
+in time and then with a limited linear slope in space (the prolongation of Athena++, Stone et al. 2020). That
+prolongation is conservative, the eight children averaging to their parent, and it can't make a density negative.
+After the two fine steps the parent cells under the box take the mean of their children (restriction).
+
+The one thing a finite-volume code must add on refined grids is **refluxing** (Berger & Colella 1989). The coarse
+cell just outside a fine box was updated with the coarse flux through their common face; the fine cells on the other
+side saw four fine fluxes over two fine steps, and the two differ. Left alone, rest mass, momentum and energy would
+leak at every interface, a little every step. Both sides therefore keep flux registers, the Runge–Kutta weighted sum
+of each face's fluxes over a step, and after the fine steps the coarse cell is corrected by the difference. The
+Einstein Toolkit does the same for its hydrodynamics on Carpet (Reisswig et al. 2013).
+
+When boxes move or merge, a cell that was inside a box of the same level keeps its values and a new cell is
+prolonged from its parent, so the rest mass doesn't change. The stars are tracked by their centres of rest mass,
+and the boxes follow them after every coarse step. The atmosphere, the floors and the excision inside a black hole
+are those of the one-level star, on every box.
+
+These are the checks (`fluid_tree` and `runner::refined_fluid` tests):
+
+| Test | Result |
+|---|---|
+| A blob crossing a box edge, flat space | D, S_i and τ conserved to 2 × 10⁻¹⁴; without refluxing the rest mass changes by 1.8 × 10⁻⁵ |
+| The same on a fixed curved spacetime | rest mass conserved to 4 × 10⁻¹⁴ with refluxing, 7 × 10⁻⁶ without |
+| Three levels of boxes following a blob | D, S_i and τ conserved to 4 × 10⁻¹⁵ through six moves of the finest box |
+| Shock tube running into a refined box | in the box closer to the fine 1D solution than one coarse level (mean error 0.073 against 0.111), shock one fine cell ahead of the fine 1D solution, upstream the refined run differs from one level by 1.4 × 10⁻³ against that run's own error 0.15 (no reflections) |
+| Static TOV star on two and three levels, spacetime fixed, to t = 10 | central density within 0.17% (two levels, h = 0.5 and 0.25; three levels, h = 1 to 0.25: 0.17%), as on one level at h = 0.25 (0.17%); refining both levels to 0.25 and 0.125 gives 0.046%, second order |
+| Boosted star (v = 0.2) coupled to Z4c, its box following | with lapse and shift held at the boosted star's it moves 0.988 against v t = 1.0 by t = 5; the box follows; the largest density stays within 0.07%, the rest mass within 0.1% |
+| Stop and resume of a refined, coupled star | bit for bit |
+| Collapse of the unstable star on three levels (h = 0.5 to 0.125, inward kick 0.15) | horizon at t = 26, excision acts inside it, the run goes on; M_irr settles at 1.487 by t = 45, 0.1% of the rest mass left outside |
+
+With the usual moving-puncture gauge the boosted star moves more slowly in the coordinates (0.41 by t = 5): the
+Gamma driver's damping removes the shift that comes with the boost, and the coordinate speed depends on the shift.
+That's the gauge, not the star, and the box follows it all the same.
+
+A star on refined levels in a run file is a `tov` star with `levels > 1`:
+
+```toml
+format = 2
+[grid]
+spacing = 1.0
+points = 25            # level 0 must hold 1.2 times the star's isotropic radius
+levels = 3             # boxes of half the spacing each, about the star
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 500.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+```
+
+Two stars, each with its own chain of boxes, are `kind = "stars"`:
+
+```toml
+format = 2
+[grid]
+spacing = 1.0
+points = 65
+levels = 3
+chains_from = 1        # levels 1.. hold one box per star, following it; boxes merge when they meet
+chain_points = 33
+[initial_data]
+kind = "stars"
+gamma = 2.0
+rho_atm = 1e-10
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [-10.0, 0.0, 0.0]
+velocity = [0.0, 0.1, 0.0]
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [10.0, 0.0, 0.0]
+velocity = [0.0, -0.1, 0.0]
+[evolution]
+t_end = 300.0
+[[observe]]
+kind = "track"         # each star's centre of rest mass
+every = 1.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+```
+
+Each star is the TOV star Lorentz-boosted to its `velocity`, an exact solution on its own. Two of them are
+superposed (the metrics' deviations from flat space added), which is only approximate: the constraints are violated
+at the order of one star's field at the other, and the stars are not on a quasi-equilibrium orbit. That's fine for
+trying out the machinery. For a real merger, start from a quasi-equilibrium binary imported from LORENE: the
+chains then follow those stars in just the same way (see [Binary neutron stars](lorene.md)).
+
+Two keys help with a merger. The chains have to sit inside the last single box above them, and that box is also
+where they merge once the stars come close; `common_points` (under `[grid]`, with `chains_from` of 2 or more) gives
+that common region its own size, so the coarser boxes can stay small. And the `waves` observer works for stars as
+it does for black holes: Ψ₄'s modes on spheres about the grid centre, each taken on the finest box that holds the
+sphere. The spheres should lie well outside the matter, where only the thin atmosphere is left.
+
+What isn't there yet: adaptive refinement with fluids, and XCTS stars on more than one level.
+
+### Refined stars on the GPU
+
+`device = "gpu"` under `[evolution]` runs stars on refined grids on the graphics card too, through `nr-run`, and
+the output and checkpoints are those of a processor run, bit for bit. Everything a step does happens on the card:
+every box's Runge–Kutta stages, its boundary points and ghost cells from its parent, the flux registers, the
+restriction and the refluxing. Each sum is done in the processor's order (the eight children of a cell, the four
+fine faces of a coarse face, the stages and fine steps of a register), so no value depends on how the card
+schedules its threads.
+
+Three things go through the processor. After every coarse step the card hands back each cell's D and ρ, and the
+processor finds the stars' centres of rest mass, in its own fixed order; that's two numbers per cell, only when
+the stars are tracked. When a box has to move, the whole state comes back, the processor moves the boxes and
+rebuilds their fluids as above, and the result goes back up; that happens when a star has moved half a parent cell,
+not every step. And observers and checkpoints read a copy of the state, as for every other GPU run.
+
+In code, `numerical_relativity_gpu::GpuFluidTree` does the same for a `FluidTree` you've set up yourself:
+
+```rust
+use numerical_relativity_gpu::GpuFluidTree;
+let mut g = GpuFluidTree::new(&ft)?;      // ft: a FluidTree as on the processor
+for _ in 0..steps { g.step(dt)?; }
+g.download_into(&mut ft)?;               // every box's spacetime, time history and fluid
+```
+
+`nr-run check` gives the card's memory for such a run. Per point of the boxes it's about 2.8 kB coupled to Z4c
+(the spacetime with the fluid's stress-energy, its Runge–Kutta states and the parent's states for the boundary
+points, then the fluid on the cells with its metric, states and flux registers) and 0.9 kB with the spacetime
+fixed. On a 24 GB card that's around 8 million points coupled, for example two stars with chains of 97³ boxes on
+three levels below a 129³ root.
+
+These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
+
+| Test | What it covers |
+|---|---|
+| GF6 | a static star on three levels, coupled to Z4c and with the spacetime fixed |
+| GF7 | a boosted star whose finest box follows it and moves |
+| GF8 | a blob crossing a box edge, with and without refluxing (the conserved totals too) |
+| GF9 | the excision acting on two levels |
+| GF10 | the refined collapse, past the horizon's formation (a long test) |
+| GR11 | run files on the GPU, straight and stopped and resumed: a following star, and two stars with chains, both with tracers |
+| GF12 | every higher-order scheme (16 combinations) on three levels with the spacetime fixed, one per reconstruction coupled to Z4c, and a boosted star followed with WENO-Z, HLLC and the limiter |
+| GF14 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
+| GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
+
+On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
+reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a
+card, `cargo test --release -p numerical-relativity-gpu --features emulate -- schemes_match` runs both.
+
+## Tracer particles
+
+*Since release 0.9 (roadmap 5l).*
+
+The fluid is a field: it tells you how much matter is where, but not where a given piece of matter came from or
+where it goes. Tracers answer that. They are massless markers carried along by the fluid, and each one keeps a
+history: its position, the density and specific internal energy ε of the matter around it (ε, from the run's equation
+of state, is the temperature proxy), its velocity, and whether that matter is unbound. That is what ejecta studies need (how
+much matter leaves, how fast, how hot it was on the way out) and what shows mixing in a merger.
+
+A tracer moves with the fluid's coordinate velocity, dx^i/dt = α v^i − β^i, with v^i the Eulerian velocity of
+the equations above (the same combination that carries the rest mass through a cell face). The fluid, the lapse,
+the shift and the metric are interpolated to the tracer **trilinearly** from the eight nearest values: cell
+centres on refined grids, points on one level, always on the finest box whose active cells hold all eight.
+Why not 4th order? The fluid itself is only piecewise linear with a limiter, and first order at the surface of a
+star and at shocks, so a higher-order interpolant gains nothing there and overshoots: a negative density, or a
+velocity in the atmosphere that isn't there. A trilinear value always lies between its eight neighbours.
+
+Tracers step with **Heun's method** (second-order Runge–Kutta) on the states the evolution produces at its own
+coarse steps: k₁ = V(tₙ, xₙ), a trial position xₙ + Δ k₁, k₂ = V(tₙ₊₁, trial), then xₙ₊₁ = xₙ + Δ (k₁ + k₂)/2.
+Each step needs only the state at its own time, so nothing is stored between steps and nothing reaches into the
+Runge–Kutta stages of the evolution: the tracers sit entirely outside it and never change it. By default they
+step with every coarse step; `integrate_every = k` makes it every k-th step, and the error then grows as k²
+(the tests below measure exactly 4 per doubling).
+
+**Unbound matter.** Both usual criteria are computed from u_t = W(−α + β^i v_i), following the review of Foucart
+et al. 2021 (Phys. Rev. D 104, 123010, arXiv:2109.00565, sec. II): the *geodesic* criterion −u_t > 1 (matter
+coasting on geodesics of a stationary spacetime; right for cold ejecta) and the *Bernoulli* criterion
+−h u_t > 1, with h = 1 + ε + p/ρ the specific enthalpy (h u_t is constant along the streamlines of a steady flow,
+so heat can still turn into motion). The threshold is the enthalpy of cold matter far away, h_∞; for both of the software's
+equations of state it is 1: the Γ-law gas has h → 1 as it expands and cools, and the piecewise polytrope's cold
+part has ε → 0 and p/ρ → 0 at low density (nuclear tables with a binding energy, not available here, would give
+slightly less than 1). With a piecewise polytrope ε includes the thermal part. Bernoulli is the
+default, being the most widely used; it tends to count somewhat too much matter as unbound, and the geodesic
+criterion too little, which is why every tracer's history carries both values and you can choose afterwards.
+Both assume the spacetime is nearly stationary, so read them well away from a merger's remnant and after the
+first violent phase.
+
+**Placing them.** Give one of three:
+- `count = N`: N tracers placed by rest mass among the cells denser than `rho_min` (default 100 ρ_atm), each
+  standing for the same rest mass M/N. The k-th lands where the running total of mass passes (k + ½) M/N, at a
+  position inside its cell from a fixed sequence, so the same file always gives the same tracers;
+- `points` with `box_min` and `box_max`: a lattice (ends included), only where ρ > `rho_min` if you give it;
+- `positions = [[x, y, z], …]`: exactly where you want them.
+
+Placing by mass follows where the matter is, which is right for mixing and for the bulk of the ejecta; Bovard &
+Rezzolla (2017, Class. Quantum Grav. 34, 215005) found that for the thin unbound tail a placement uniform in
+density does better, which a lattice restricted by `rho_min` comes close to.
+
+**Leaving.** A tracer that would step outside the grid gets `status` 1, one that enters the excised region inside
+a black hole `status` 2 (also when the region grows over it); either stops there, and its last state is repeated
+in later rows.
+
+**On the GPU.** The tracers are integrated on the processor by the same code from the state at their steps: a
+GPU run copies the state back at those steps, as it does for any observer. The GPU evolution equals the processor's
+bit for bit, so the tracer histories do too, for the same run file, on one level and on refined levels (tests GF3
+and GR11). With every step that is one copy per step; a
+larger `integrate_every` makes the copies rarer at the cost of the accuracy above.
+
+These are the checks (`tracers` tests):
+
+| Test | Result |
+|---|---|
+| A uniformly moving fluid with a lapse and shift | position exact to 6 × 10⁻¹⁶ after t = 5; a tracer reaching the edge stops with status 1 |
+| Rigid rotation, one revolution (circular streamlines) | error 8.3 × 10⁻², 2.1 × 10⁻², 5.2 × 10⁻³, 1.3 × 10⁻³ for 50 … 400 steps: ratios 4.00, second order |
+| A flow changing in time, dx/dt = cos t | error falls by 4.0 per halving of the step |
+| An expanding shell: −u_t and −h u_t | exact; v = 0.5 cold is unbound by both criteria, v = 0.2 with h = 1.13 by Bernoulli only, v = 0.2 cold by neither |
+| Entering the excised region | stops with status 2, also when the region grows over a tracer at rest |
+| Static TOV star, one level, 20 tracers by mass, to t = 2 | largest displacement 9.6 × 10⁻⁴, all near the surface, each within what the star's own numerical velocities (up to 1.1 × 10⁻³) carry it; coupled to Z4c the same to 3 × 10⁻⁸; all bound |
+| Boosted star (v = 0.2), two levels, coupled, 40 tracers by mass, to t = 4 | the tracers' mean moves 0.344, the star's centre of rest mass 0.342 (0.7%) |
+| Stop and resume, one level and refined | every tracer's history bit for bit |
+| Processor against GPU, every step and every third | compared bit for bit by the GPU test GF3 (it needs a graphics card, so it runs on the GPU machine) |
+
+The static star is a fair picture of what tracers can tell you: they stay put exactly as well as the star does.
+The velocities they pick up are the star's own truncation error at its surface, and they shrink as the grid is
+refined.
 
 ## On the GPU
 

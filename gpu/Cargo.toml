@@ -21,3 +21,5 @@ libloading = { version = "0.8", optional = true }
 [features]
 # AMD GPUs through HIP (ROCm) instead of CUDA: `--features hip` (roadmap 3x)
 hip = ["dep:libloading"]
+# the kernels compiled as C++ and run on the processor, to check them without a GPU (development only)
+emulate = ["dep:libloading"]

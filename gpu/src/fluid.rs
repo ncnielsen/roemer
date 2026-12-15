@@ -63,9 +63,10 @@ __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0
     }
 }
 
-fn kernel_source() -> String {
+pub(crate) fn kernel_source() -> String {
     format!(
-        "#define F_CHI {Z_CHI}\n#define F_GT {Z_GT}\n#define F_KHAT {Z_KHAT}\n#define F_AT {Z_AT}\n#define F_THETA {Z_THETA}\n#define F_ALPHA {Z_ALPHA}\n#define F_BETA {Z_BETA}\n{FLUID_SRC}"
+        "#define F_CHI {Z_CHI}\n#define F_GT {Z_GT}\n#define F_KHAT {Z_KHAT}\n#define F_AT {Z_AT}\n#define F_THETA {Z_THETA}\n#define F_ALPHA {Z_ALPHA}\n#define F_BETA {Z_BETA}\n{}\n{FLUID_SRC}",
+        crate::eos::EOS_SRC
     )
 }
 
@@ -80,10 +81,16 @@ struct FluidCore {
     h: f64,
     gamma: f64,
     rho_atm: f64,
+    /// The atmosphere's treatment (`Atmosphere::gpu_params`, fluid.cu's ATM_ values).
+    atm: CudaSlice<f64>,
     excision_lapse: f64,
     excision_radius: f64,
     /// Whether the excision has acted (the flag's second value, read with the first).
     excised: bool,
+    /// The scheme at the faces: `Reconstruction::code`, `Riemann::code`, the positivity limiter (0/1).
+    rec: i32,
+    riemann: i32,
+    pp: i32,
     u: CudaSlice<f64>,
     q: CudaSlice<f64>,
     met: CudaSlice<f64>,
@@ -101,19 +108,25 @@ struct FluidCore {
 
 impl FluidCore {
     fn new(gpu: Gpu, f: &Fluid3d) -> Result<Self, String> {
-        let names = ["fluid_metric", "fluid_to_prim", "fluid_rhs", "fluid_stress", "fluid_update_prim", "fluid_lin"];
+        let names = ["fluid_metric", "fluid_to_prim", "fluid_rhs", "fluid_stress", "fluid_update_prim", "fluid_lin", "eos_set"];
         let k = gpu.load(&kernel_source(), &names)?;
+        // the equation of state's table (a Γ-law needs none: it is the table's default)
+        crate::eos::set_eos(&gpu, &k[6], &f.eos)?;
         let npts = f.n * f.n * f.n;
         let flat = |v: &[[f64; 5]]| v.iter().flatten().copied().collect::<Vec<f64>>();
         let s = &gpu.stream;
         Ok(Self {
             n: f.n,
             h: f.h,
-            gamma: f.eos.gamma,
+            gamma: f.eos.gamma_arg(),
             rho_atm: f.rho_atm,
+            atm: s.clone_htod(&f.atm.gpu_params()).map_err(err)?,
             excision_lapse: f.excision_lapse,
             excision_radius: f.excision_radius,
             excised: f.excised,
+            rec: f.scheme.reconstruction.code(),
+            riemann: f.scheme.riemann.code(),
+            pp: f.scheme.positivity as i32,
             u: s.clone_htod(&flat(&f.u)).map_err(err)?,
             q: s.clone_htod(&flat(&f.q)).map_err(err)?,
             met: s.alloc_zeros::<f64>(MSZ * npts).map_err(err)?,
@@ -165,15 +178,17 @@ impl FluidCore {
         Ok(())
     }
 
-    /// q = to_prim(u), then k = rhs (Fluid3d::rhs of the current u).
-    fn rhs(&mut self) -> Result<(), String> {
+    /// q = to_prim(u), then k = rhs (Fluid3d::rhs of the current u), `dt` the step's (the positivity limiter's
+    /// Δt/h, as Fluid3d's `stage_dt / h`).
+    fn rhs(&mut self, dt: f64) -> Result<(), String> {
+        let lambda = dt / self.h;
         let (n, cfg) = (self.n as i32, blocks(self.npts()));
         let mut b = self.gpu.stream.launch_builder(&self.f_to_prim);
-        b.arg(&self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
+        b.arg(&self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
         unsafe { b.launch(cfg) }.map_err(err)?;
         self.check_flag("fluid right-hand side")?;
         let mut b = self.gpu.stream.launch_builder(&self.f_rhs);
-        b.arg(&self.u).arg(&self.q).arg(&self.met).arg(&mut self.k).arg(&n).arg(&self.h).arg(&self.gamma);
+        b.arg(&self.u).arg(&self.q).arg(&self.met).arg(&mut self.k).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rec).arg(&self.riemann).arg(&self.pp).arg(&lambda);
         unsafe { b.launch(cfg) }.map(|_| ()).map_err(err)
     }
 
@@ -188,7 +203,7 @@ impl FluidCore {
     fn update_primitives(&mut self) -> Result<(), String> {
         let (n, cfg) = (self.n as i32, blocks(self.npts()));
         let mut b = self.gpu.stream.launch_builder(&self.f_update);
-        b.arg(&mut self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
+        b.arg(&mut self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
         unsafe { b.launch(cfg) }.map_err(err)?;
         self.check_flag("primitive update")
     }
@@ -231,13 +246,13 @@ impl GpuFluid {
         let c = &mut self.core;
         let len = 5 * c.npts();
         c.gpu.stream.memcpy_dtod(&c.u, &mut c.u0).map_err(err)?;
-        c.rhs()?;
+        c.rhs(dt)?;
         lin(&c.gpu, &c.f_lin, &mut c.u, &c.u0, 1.0, &c.u0, 0.0, &c.k, dt, len)?;
         c.gpu.stream.memcpy_dtod(&c.u, &mut c.u1).map_err(err)?;
-        c.rhs()?;
+        c.rhs(dt)?;
         lin(&c.gpu, &c.f_lin, &mut c.u, &c.u0, 0.75, &c.u1, 0.25, &c.k, 0.25 * dt, len)?;
         c.gpu.stream.memcpy_dtod(&c.u, &mut c.u1).map_err(err)?;
-        c.rhs()?;
+        c.rhs(dt)?;
         lin(&c.gpu, &c.f_lin, &mut c.u, &c.u0, 1.0 / 3.0, &c.u1, 2.0 / 3.0, &c.k, 2.0 / 3.0 * dt, len)?;
         c.update_primitives()
     }
@@ -280,9 +295,9 @@ impl GpuFluidZ4c {
 
     /// The right-hand sides of both at the current stage (FluidZ4c::rates): the metric of the
     /// Z4c state, the fluid's, its stress-energy into the source fields, then Z4c's (into z.r).
-    fn rates(&mut self) -> Result<(), String> {
+    fn rates(&mut self, dt: f64) -> Result<(), String> {
         self.core.metric(&self.z.u)?;
-        self.core.rhs()?;
+        self.core.rhs(dt)?;
         self.core.stress_into(&mut self.z.u, Z4C_FIELDS)?;
         self.z.rhs(&self.params, self.eps_ko)
     }
@@ -294,19 +309,19 @@ impl GpuFluidZ4c {
         let s = self.z.gpu.stream.clone();
         s.memcpy_dtod(&self.z.u, &mut self.z0).map_err(err)?;
         s.memcpy_dtod(&self.core.u, &mut self.core.u0).map_err(err)?;
-        self.rates()?;
+        self.rates(dt)?;
         let (g, fl) = (&self.core.gpu, self.core.f_lin.clone());
         lin(g, &fl, &mut self.z.u, &self.z0, 1.0, &self.z0, 0.0, &self.z.r, dt, zlen)?;
         lin(g, &fl, &mut self.core.u, &self.core.u0, 1.0, &self.core.u0, 0.0, &self.core.k, dt, flen)?;
         s.memcpy_dtod(&self.z.u, &mut self.z1).map_err(err)?;
         s.memcpy_dtod(&self.core.u, &mut self.core.u1).map_err(err)?;
-        self.rates()?;
+        self.rates(dt)?;
         let g = &self.core.gpu;
         lin(g, &fl, &mut self.z.u, &self.z0, 0.75, &self.z1, 0.25, &self.z.r, 0.25 * dt, zlen)?;
         lin(g, &fl, &mut self.core.u, &self.core.u0, 0.75, &self.core.u1, 0.25, &self.core.k, 0.25 * dt, flen)?;
         s.memcpy_dtod(&self.z.u, &mut self.z1).map_err(err)?;
         s.memcpy_dtod(&self.core.u, &mut self.core.u1).map_err(err)?;
-        self.rates()?;
+        self.rates(dt)?;
         let g = &self.core.gpu;
         lin(g, &fl, &mut self.z.u, &self.z0, 1.0 / 3.0, &self.z1, 2.0 / 3.0, &self.z.r, 2.0 / 3.0 * dt, zlen)?;
         lin(g, &fl, &mut self.core.u, &self.core.u0, 1.0 / 3.0, &self.core.u1, 2.0 / 3.0, &self.core.k, 2.0 / 3.0 * dt, flen)?;
@@ -502,13 +517,124 @@ mod tests {
 }
 
 #[cfg(test)]
+pub(crate) mod scheme_tests {
+    use super::*;
+    use crate::gpu_available;
+    use numerical_relativity::fluid::GammaLaw;
+    use numerical_relativity::fluid3d::Tov;
+    use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    use numerical_relativity::z4c_grid::Z4cBoundary;
+
+    fn count_diff(a: &[[f64; 5]], b: &[[f64; 5]]) -> usize {
+        a.iter().flatten().zip(b.iter().flatten()).filter(|(x, y)| x.to_bits() != y.to_bits()).count()
+    }
+
+    /// Every combination of reconstruction, Riemann solver and positivity limiter.
+    pub(crate) fn every_scheme() -> Vec<FluidScheme> {
+        let mut out = Vec::new();
+        for reconstruction in [Reconstruction::Mc, Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
+            for riemann in [Riemann::Hlle, Riemann::Hllc] {
+                for positivity in [false, true] {
+                    out.push(FluidScheme { reconstruction, riemann, positivity });
+                }
+            }
+        }
+        out
+    }
+
+    pub(crate) fn label(s: &FluidScheme) -> String {
+        format!("{}+{}{}", s.reconstruction.name(), s.riemann.name(), if s.positivity { "+pp" } else { "" })
+    }
+
+    /// GF11: every fluid scheme (4 reconstructions × HLLE/HLLC × positivity limiter off/on) on one level, the
+    /// standard star (its surface and atmosphere on the grid): on its fixed spacetime (Cowling) and, for one scheme
+    /// per reconstruction, coupled to Z4c, the GPU's fluid (and spacetime) after the steps equal the processor's bit
+    /// for bit.
+    #[test]
+    fn gpu_fluid_schemes_match_cpu() {
+        if !gpu_available() {
+            println!("GF11 skipped: no GPU device");
+            return;
+        }
+        let (n, h, steps) = (25, 0.8, 4);
+        let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+        let make = |scheme: FluidScheme| {
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(|x| tov.at(x).0);
+            let mut f = Fluid3d::new(GammaLaw { gamma: 2.0 }, &g, 1e-10, |x| tov.at(x).1);
+            f.scheme = scheme;
+            (g, f)
+        };
+        let dt = 0.25 * h;
+        for scheme in every_scheme() {
+            let (g, mut f) = make(scheme);
+            let mut gf = GpuFluid::new(&f, &g).unwrap();
+            for _ in 0..steps {
+                f.step(dt).unwrap();
+                gf.step(dt).unwrap();
+            }
+            let (u, q) = gf.download().unwrap();
+            let (du, dq) = (count_diff(&f.u, &u), count_diff(&f.q, &q));
+            println!("GF11 {} Cowling, {steps} steps: u {du} of {} values differ, q {dq}; ρ_c {:.6e}", label(&scheme), 5 * u.len(), f.central_density());
+            assert_eq!((du, dq), (0, 0), "{}", label(&scheme));
+            // coupled to Z4c: one scheme per reconstruction (HLLC with the limiter, the most code)
+            if scheme.riemann == Riemann::Hllc && scheme.positivity {
+                let (g, f) = make(scheme);
+                let mut fz = FluidZ4c { grid: g, fluid: f, params: Z4cParams::default(), eps_ko: 0.1 };
+                let mut gz = GpuFluidZ4c::new(&fz).unwrap();
+                for _ in 0..steps {
+                    fz.step(dt).unwrap();
+                    gz.step(dt).unwrap();
+                }
+                let (u, q) = gz.download_fluid().unwrap();
+                let z = gz.download_z4c().unwrap();
+                let dz = fz.grid.raw().iter().zip(&z).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+                let (du, dq) = (count_diff(&fz.fluid.u, &u), count_diff(&fz.fluid.q, &q));
+                println!("GF11 {} coupled to Z4c, {steps} steps: fluid u {du} differ, q {dq}; Z4c {dz} of {} differ", label(&scheme), z.len());
+                assert_eq!((du, dq, dz), (0, 0, 0), "{}", label(&scheme));
+            }
+        }
+        // where the limiter acts: a slab moving at 0.9 along x into a near-empty atmosphere on flat space, with
+        // Δt = 0.6 h (a half-update of the leading cells by the high-order flux would be negative); the processor's
+        // run differs from the one without the limiter, and the GPU's equals it
+        let flat = |_: [f64; 3]| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
+        let slab = |x: [f64; 3]| if x[0] < 0.0 { [1.0, 0.9, 0.0, 0.0, 1.0] } else { [1e-10, 0.0, 0.0, 0.0, 1e-16] };
+        for reconstruction in [Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
+            let run_cpu = |pp: bool| {
+                let mut g = Z4cGrid::new(n, 0.1, Z4cBoundary::Sommerfeld);
+                g.fill_from_adm(flat);
+                let mut f = Fluid3d::new(GammaLaw { gamma: 5.0 / 3.0 }, &g, 1e-12, slab);
+                f.scheme = FluidScheme { reconstruction, riemann: Riemann::Hllc, positivity: pp };
+                (g, f)
+            };
+            let (g, mut f) = run_cpu(true);
+            let (_, mut f0) = run_cpu(false);
+            let mut gf = GpuFluid::new(&f, &g).unwrap();
+            for _ in 0..2 {
+                f.step(0.06).unwrap();
+                f0.step(0.06).unwrap();
+                gf.step(0.06).unwrap();
+            }
+            let (u, q) = gf.download().unwrap();
+            let (du, dq) = (count_diff(&f.u, &u), count_diff(&f.q, &q));
+            let acted = count_diff(&f.u, &f0.u);
+            println!("GF11 {}+hllc+pp slab into the atmosphere: the limiter changes {acted} values; GPU u {du} differ, q {dq}", reconstruction.name());
+            assert!(acted > 0, "the limiter did not act");
+            assert_eq!((du, dq), (0, 0));
+        }
+    }
+}
+
+#[cfg(test)]
 mod run_file_tests {
     use crate::gpu_available;
     use numerical_relativity::output::RunOutput;
     use numerical_relativity::runner::{run_with, RunOptions};
 
     /// GF3: a star run file with `device = "gpu"` writes the same series as on the processor, bit for
-    /// bit, coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU.
+    /// bit, coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU. With tracers
+    /// (roadmap 5l): integrated on the processor from the state copied back at their steps, so their histories
+    /// are the same bit for bit too, every step and every third.
     #[test]
     fn gpu_star_run_file_matches_cpu() {
         if !gpu_available() {
@@ -532,6 +658,15 @@ every = 0.5
 kind = "constraints"
 every = 1.0
 r_out = 6.0
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 12
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 12
+integrate_every = 3
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_star_{}", std::process::id()));
         for cowling in [false, true] {
@@ -547,7 +682,9 @@ r_out = 6.0
             run_with(&gpu_rf, "star", &dr, &[], &opts, |_| {}).unwrap();
             let read = |d: &std::path::Path| RunOutput::read(&d.join("star.h5")).unwrap();
             let (c, g, r) = (read(&dc), read(&dg), read(&dr));
-            for s in ["fluid", "constraints"] {
+            let tracer_series: Vec<String> = c.all_series().map(|(n, _)| n.to_string()).filter(|n| n.starts_with("tracers_")).collect();
+            assert_eq!(tracer_series.len(), 2 + 2 * 12);
+            for s in ["fluid", "constraints"].into_iter().chain(tracer_series.iter().map(|n| n.as_str())) {
                 let (sc, sg, sr) = (c.series(s).unwrap(), g.series(s).unwrap(), r.series(s).unwrap());
                 let bits = |x: &Vec<Vec<f64>>| x.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
                 println!("GF3 {} {s}: {} rows; GPU {} the processor, resumed GPU {}", if cowling { "Cowling" } else { "coupled" }, sc.rows.len(),

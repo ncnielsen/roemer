@@ -6,6 +6,156 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
+  it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
+  `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as
+  densities of their own instead of 10⁴ and 10⁶ ρ_atm), `atm_pressure_floor` (the recovery's lowest pressure, 10⁻¹⁶
+  before), and `atm_profile = { r0, power }` (ρ_atm (r₀/r)ⁿ beyond r₀, the fall-off of the Einstein Toolkit's
+  GRHydro). Why: every failed recovery at low floors (about 43 000 in runs of the imported binary at h = 1, floors
+  10⁻¹⁰ to 10⁻¹⁶) was a star-surface cell with τ < D(W − 1), no pressure fitting, at the star's densities (D up to
+  10⁻⁵); the fallbacks were tied to the floor, so below ρ_atm ≈ 10⁻¹¹ the runs stopped in their first steps. With
+  the fallbacks at fixed densities, floors of 10⁻¹³ and 10⁻¹⁶ run, and the coarse benchmark's atmosphere (0.95 M☉ at
+  10⁻¹⁰, outer boundary 1050 M☉) becomes negligible. Processor and GPU (`fluid.cu`, `fluid_cells.cu`, `eos.cu`'s
+  `eos_to_prim` with the pressure floor as an argument), equal bit for bit; without the keys runs and checkpoints
+  are unchanged bit for bit (`fluid3d::Atmosphere`, `Fluid3d::with_atmosphere`, `CellFluid::with_atmosphere`,
+  `FluidTree::with_atmosphere`, `Eos::to_prim_with_floor`). Tests: the profile and defaults, the recovery's
+  decisions, a low-floor star on one level, the run-file keys, GPU test GF15 (a boosted star on three levels and on
+  one, every option set). The three benchmark run files (`studies/neutron-star-merger/runs/bns_g2_45km_*.toml`) now
+  use ρ_atm = 10⁻¹⁶ with the fallbacks at the densities of the 10⁻¹⁰ runs; guide: "Atmosphere" in the fluids chapter.
+- Higher-order fluid numerics (roadmap 5d, for 0.9), chosen under `[evolution]`: `fluid_reconstruction = "mc"`
+  (default), `"wenoz"` (fifth-order WENO-Z, Borges et al. 2008), `"ppm"` (Colella & Woodward 1984 as in Mignone,
+  Plewa & Bodo 2005, flattening without contact steepening) or `"mp5"` (Suresh & Huynh 1997); `fluid_riemann =
+  "hlle"` (default) or `"hllc"` (Mignone & Bodo 2005, solved in the face's Eulerian frame as Kiuchi et al. 2022 do);
+  `fluid_positivity = true` (the limiter of Hu, Adams & Shu 2013 in WhiskyTHC's form, Radice et al. 2014: each
+  face's flux blended with Lax–Friedrichs so that D stays positive). One level and refined grids (four ghost layers
+  for the higher-order reconstructions, refluxing exact), processor and GPU (`fluid.cu`, `fluid_cells.cu`), every
+  option equal on both bit for bit. Without the keys, runs and checkpoints are unchanged bit for bit (module
+  `fluid_scheme`; `Fluid3d::scheme`, `CellFluid::with_scheme`, `FluidTree::with_scheme`). Tests: shock tubes (Mignone
+  & Bodo 1–2, Martí & Müller blast waves 1–2) for every reconstruction with HLLE and HLLC against an exact Riemann
+  solver (Pons, Martí & Müller 2000); fifth order for WENO-Z and MP5 on a smooth wave; TOV stars on one level and two
+  (central-density drift 5× smaller than MC with WENO-Z and MP5); a boosted star; refluxing with four ghost layers;
+  GPU tests GF11 (one level, all 16 combinations, and the limiter acting) and GF12 (refined, all combinations, a
+  boosted star followed). Also: the primitive recovery accepts a Newton correction of at most 10⁻¹⁰ p after
+  its 100 iterations, where round-off at W ≈ 4 (blast wave 2) kept it above the 10⁻¹⁴ test and stopped the run;
+  recoveries that converged before are untouched (processor and GPU). With 5e's equations of state the fallback sits
+  in `Eos::to_prim` (and `eos_to_prim` of `eos.cu`) and applies to the Γ-law and to the piecewise polytrope alike
+  (whose own test is 10⁻¹²: the same acceptance after the iterations, a recovery that converged is unchanged).
+- Stars on refined grids on the GPU (roadmap 5f, for 0.9): `[evolution] device = "gpu"` with a refined fluid run
+  (`tov` with `levels > 1`, or `kind = "stars"`; chains, `follow`, Cowling or coupled to Z4c) evolves on the card
+  through `nr-run`, its output and checkpoints equal to the processor's bit for bit, also when stopped and resumed
+  on the GPU (`numerical-relativity-gpu`: `GpuFluidTree`, `fluid_tree_stepper`; kernels in `fluid_cells.cu`, which
+  use `fluid.cu`'s device functions unchanged; the solver: `runner::RefinedFluidStepper`,
+  `RunOptions::refined_fluid_gpu`). Every step runs on the card: the boxes' third-order Runge–Kutta stages with the
+  Z4c right-hand side and the fluid's stress-energy, the cells' metric from the corners, boundary points and ghost
+  cells from the parent at every stage, the flux registers, restriction of spacetime and fluid, and refluxing, each
+  sum in the processor's order. The stars' centres of rest mass are summed on the processor from each cell's D and ρ
+  (downloaded after every step when the stars are tracked); moving and merging boxes and rebuilding their fluids go
+  through the processor objects. `nr-run check` gives the run's GPU memory (about 2.8 kB per point coupled, 0.9 kB
+  Cowling). Tests GF6 (static star on three levels), GF7 (a boosted star followed, its box moving), GF8 (refluxing,
+  with the conserved totals), GF9 (excision), GF10 (the refined collapse past horizon formation, ignored by default:
+  several minutes) and GR11 (run files, straight and resumed) compare every value with the processor.
+  Feature `emulate` of the GPU crate (development only): the GPU code on the processor, the kernels compiled as C++
+  with `-ffp-contract=off`, so the GPU tests can check kernels on a machine without a card. The refined-tree helpers
+  for band stencils, band filling and restriction are shared functions now (`GpuRefinedTree` unchanged in its
+  operations).
+- Tracer particles (roadmap 5l): module `tracers` and the observer `kind = "tracers"` for star runs, on one level
+  and on refined levels. Massless tracers move with the fluid's coordinate velocity αv^i − β^i, the fluid and the
+  metric interpolated trilinearly on the finest box whose active cells hold the stencil, stepped by Heun's method
+  on the evolution's own states every `integrate_every` coarse steps (default 1). Placement by rest mass (`count`,
+  stratified and deterministic, each tracer standing for M/count), on a lattice (`points`, `box_min`, `box_max`,
+  optionally only where ρ > `rho_min`) or at given `positions`. Output in the run's HDF5 file: a series per tracer
+  (t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status) and a summary series (moving, left,
+  excised, unbound, unbound_mass). Unbound by the Bernoulli criterion −h u_t > 1 (default) or the geodesic −u_t > 1
+  (`unbound = "geodesic"`), after Foucart et al. 2021 (Phys. Rev. D 104, 123010). Tracers leaving the grid or
+  entering the excised region of a black hole are flagged and stop. The tracers' state is in the checkpoints
+  (stop and resume bit for bit); on the GPU the state is copied back at the tracer steps, so the histories equal the
+  processor's bit for bit (one level: GF3; refined levels: GR11, with tracers in both of its runs). Runs without tracers are unchanged bit for bit.
+- Equations of state (roadmap 5e, for the neutron-star mergers of 0.9): piecewise polytropes with a thermal Γ-law
+  part, module `eos`. The cold pressure p = K_i ρ^Γ_i on density intervals with ε continuous (Read, Lackey, Owen &
+  Friedman 2009), plus p_th = (Γ_th − 1) ρ (ε − ε_cold) (default Γ_th = 1.75, as in the CoRe database's runs).
+  Built in: the Read et al. Table III fits `sly`, `apr4`, `fps`, `wff1`, `eng`, `mpa1`, `ms1`, `ms1b`, `h4`, `alf2`
+  with the SLy crust of their Table II, and `gamma2` (K = 100, Γ = 2); or explicit pieces in G = c = M_sun = 1. One
+  abstraction, `eos::Eos` (the Γ-law ideal gas or the hybrid), serves the TOV solver (`Tov::solve_cold`,
+  `Tov::solve_eos`), the primitive recovery (residual and its derivative v² c_s² − 1 for any EOS), the fluxes and
+  characteristic speeds, the stress-energy and the atmosphere; `Fluid1d`, `Fluid3d`, `CellFluid` and `FluidTree`
+  take any `impl Into<Eos>` (a `GammaLaw` still works). Run files: `eos = "sly"` (or `{ k0, gammas, densities }`)
+  and `gamma_th` for `kind = "tov"`, `"stars"` and the XCTS star; `nr-run check` describes the EOS. Checked: SLy's
+  maximum mass 2.0484 M_sun and R(1.4 M_sun) = 11.705 km against 2.0494 and 11.711 km for the fit in Read et al.
+  (−0.05% each; APR4 likewise), the cold EOS continuous across pieces to 10⁻¹², the primitive recovery with SLy and
+  the thermal part from crust to core (to 3e-12), a shock tube with Γ_th = 1.75, a SLy star on refined levels in
+  equilibrium. On the GPU the fluid kernels evaluate the same EOS with the same operations (`gpu/src/eos.cu`; the
+  powers ρ^Γ by `eos::pow`, written with arithmetic only, since the library pow functions of the processor and the
+  GPU differ in the last bits); the device functions compiled as C++ with `-ffp-contract=off` equal the Rust bit for
+  bit, and tests GF13 (the EOS values, and a SLy star on one level) and GF14 (a SLy star on refined levels: the
+  refined fluid's GPU module writes the EOS table too) compare the card with the processor. Runs without `eos` are unchanged bit for
+  bit (Γ-law, polytropic TOV, collapse, refined stars).
+- Fluids with mesh refinement (roadmap 5f, for the neutron-star mergers of 0.9): stars evolve on every box of the
+  refinement tree, coupled to Z4c (or on a fixed spacetime) with Berger–Oliger sub-cycling, the third-order
+  Runge–Kutta scheme of the one-level star on every box. On refined grids the fluid lives on the cells of each box
+  (module `fluid_cells`, `CellFluid`), the spacetime on its points, as in GR-Athena++: cells nest exactly into their
+  parent's, a cell's metric is the mean of its corners, a point's matter source the mean of its cells. Module
+  `fluid_tree` (`FluidTree`): ghost cells filled from the parent at every stage (linear in time, then the
+  conservative, minmod-limited linear prolongation of Athena++, which keeps densities positive), restriction by
+  volume averaging, and refluxing (Berger & Colella 1989): flux registers of the Runge–Kutta weighted face fluxes on
+  both sides of every coarse–fine face, the coarse cells corrected after the fine steps, so D, S_i and τ are
+  conserved across levels to round-off (2e-14 against 1.8e-5 without, in flat space). Boxes follow stars (their
+  centres of rest mass, `FluidTree::centre_of_mass`) and merge; the fluid of a moved or merged box keeps its cells
+  and prolongs the new ones, conserving the rest mass. Atmosphere, floors and hydro-excision as on one level. Run
+  files: a `tov` star with `[grid] levels > 1`, and `kind = "stars"` with `[[initial_data.star]]` entries (k,
+  rho_c, position, velocity: Lorentz-boosted TOV stars, module `fluid_tree::stars`; several are superposed),
+  with `follow` (a star) or `chains_from` (one chain of boxes per star); the `track` observer gives the stars'
+  centres. Checkpoints (`NRCKFT01`) make refined fluid runs resumable bit for bit; `nr-run check` describes them and
+  adds the fluid's memory. On the GPU too (see the entry above); adaptive
+  refinement with fluids and XCTS stars on refined levels are not available yet. One-level star runs and vacuum
+  runs are unchanged bit for bit; `fields_output::BoxView::fluid` now takes the primitives at the points.
+- Binary-neutron-star initial data imported from LORENE (roadmap 5g): `[initial_data] kind = "lorene"` with
+  `file` (the evaluated values), `rho_atm` and `initial_gauge` (`"lorene"`: the data set's lapse and shift;
+  `"standard"`). The data are evaluated by LORENE itself at the run's own grid points, no interpolation:
+  `nr-run lorene-points FILE.toml` writes the points, the small C++ program `tools/lorene-export` (built against
+  LORENE; the software does not depend on it) evaluates a `Bin_NS` data set there, and the run reads and converts
+  the values (module `lorene`: units with LORENE's own constants, the shift's sign, κ → K; the Z4c variables and
+  the fluid's primitives; a check that every grid point was evaluated). The log and the output report the baryon
+  mass and the ADM mass on the grid next to the data set's (`lorene::adm_mass_conformally_flat`). The equation of
+  state is the data set's single polytrope, evolved as a Γ-law gas (`eos::Eos::GammaLaw` with the data's Γ;
+  `LoreneData::eos` refuses values off the stated polytrope). On one grid level, and on refined grids with fixed
+  boxes (the cell-centred fluid of 5f: `nr-run lorene-points` then also writes every box's cell centres, where the
+  fluid's primitives are taken; values without them are refused), on the processor and the GPU (test GR15 compares
+  a synthetic data set on two levels, with tracers, bit for bit, also stopped and resumed); boxes that follow the
+  stars: see the next entry. `lorene::RawValues::synthetic_tov` writes a synthetic data set
+  (a TOV star in lorene-export's format) for tests. On
+  the 0.9 benchmark G2_I14vs14_D4R33_45km: baryon mass within 6e-5 of 3.25001, ADM mass 2.9988 ± 0.0005 (extrapolated in
+  radius) against 2.99844, the constraints converging inside the stars to a floor set by the data outside them. Guide:
+  "Binary neutron stars: importing LORENE data".
+- Imported binary-neutron-star data with boxes that follow the stars (roadmaps 5g + 5f, for 0.9): `kind = "lorene"`
+  now works with `chains_from`, `follow` and the `track` observer. The boxes are laid out before LORENE evaluates
+  the data, so the stars' centres come from the run file, `[[initial_data.star_centre]] position = [...]` (two of
+  them), which `lorene-export --centres RESU.d` prints from the data set (the centres of LORENE's stellar
+  mappings, where the densities peak). `nr-run lorene-points` lays the chains out about them; `lorene-export`
+  writes the centres into the values file (format `NRLVAL02`; `NRLVAL01` files are still read) and the run refuses
+  run-file centres more than a cell of the finest level from the data's (`LoreneData::stars_at`; without centres
+  in the file, the largest density evaluated near each); then the stars are tracked by their centres of rest mass
+  and the boxes follow and merge as for `kind = "stars"` (`fluid_tree::stars::TrackedStar`). Adaptive refinement
+  stays unavailable with imported data. Also: `[grid] common_points`, the size of the last single box above the
+  chains (the common region where they merge), so that the coarser boxes can stay small; the `waves` observer on
+  refined fluid runs (Ψ₄'s modes, as for black holes); `lorene::RawValues::synthetic_binary` (two boosted TOV stars
+  in lorene-export's format). Tests: `lorene::tests::boxes_follow_imported_stars` (a synthetic binary with one chain
+  per star, coupled, equal to `kind = "stars"` to 2 × 10⁻¹³, the chains moving with the stars, stop and resume bit
+  for bit), `runner::tests::a_common_region_of_its_own_size`, GPU test GR16 (the same binary with Ψ₄ and tracers,
+  bit for bit with the processor, also stopped and resumed; emulated). The 0.9 benchmark's run files:
+  `studies/neutron-star-merger/` (Study 4: G2_I14vs14_D4R33_45km at finest spacings 0.375, 0.25, 0.1875, as Cook et
+  al. 2023's N = 64, 96, 128).
+- Run files whose Gamma-driver damping is unstable on the coarsest level are refused: `[gauge] eta` times the
+  coarsest time step (courant × spacing) must be at most 2 (the stiff term −η β^i with explicit Runge–Kutta; Study
+  4's first run files, η = 2 with Δt = 6, failed at their second step with NaN far out). GPU test GR17: the
+  benchmark's combination on a small layout (a common region of its own size above chains, WENO-Z, HLLC and the
+  limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
+
+### Fixed
+- Refined fluid runs with a higher-order reconstruction (WENO-Z, PPM, MP5: four ghost layers) resumed from a
+  checkpoint rebuilt their boxes' fluids with two ghost layers, so the resumed run counted other cells as active and
+  differed from the run straight through (`runner::refined_fluid`'s checkpoint reader now keeps the run's scheme).
+
 ## [0.8.1] — 2026-12-15
 
 BSSN as a fourth formulation, for comparisons with published runs that used it: the moving-puncture BSSN with the

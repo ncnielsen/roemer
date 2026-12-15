@@ -154,3 +154,42 @@ much, thin with `plane`, `stride`, `levels`, fewer `fields` or `precision = "sin
 carries on with the same collection, and a run stopped and resumed writes the same files, byte for byte, as one
 that ran straight through. A run started afresh in the same folder overwrites the files it writes again; files
 of a longer earlier run beyond the new last output stay on disk but aren't listed in the XDMF file.
+
+## Tracer histories: the `tracers` observer
+
+A `tracers` observer in a star run ([Neutron stars](fluids.md#tracer-particles) explains what tracers are and
+how they move) writes into the run's own `<name>.h5`, like the other observers: one series for the whole group
+and one per tracer, each a row per output.
+
+```toml
+[[observe]]
+kind = "tracers"
+every = 1.0              # output interval
+count = 1000             # placed by rest mass (or points + box_min + box_max, or positions)
+rho_min = 1e-8           # optional: only matter denser than this (default 100 × rho_atm)
+integrate_every = 1      # coarse steps per tracer step
+unbound = "bernoulli"    # or "geodesic"
+```
+
+For an observer whose series is `tracers` (or `tracers_<k>` when a file has several):
+
+| Series | Columns |
+|---|---|
+| `tracers` | t; how many tracers are `moving`, have `left` the grid, are `excised`; how many moving ones are `unbound`; `unbound_mass`, that count times the rest mass each tracer stands for (when placed by mass; NaN otherwise) |
+| `tracers_0001`, `tracers_0002`, … | t; position x, y, z; `rho` (rest-mass density) and `eps` (specific internal energy, the temperature proxy) of the matter there; `vx`, `vy`, `vz` (the Eulerian velocity v^i); `minus_u_t` (−u_t) and `bernoulli` (−h u_t); `unbound` (1 or 0, by the observer's criterion); `status` (0 moving, 1 left the grid, 2 entered the excised region) |
+
+Each tracer's quantities are interpolated to its position (trilinearly, on the finest box there). A tracer that
+has stopped repeats its last state, so all series have the same rows. The root attribute `tracers_tracers` says
+how they were placed (and, by mass, the rest mass of each), how often they step and which criterion counts as
+unbound.
+
+In Python:
+
+```python
+import h5py
+f = h5py.File("star.h5")
+t, x, unbound = (f["tracers_0007"][c][...] for c in ("t", "x", "unbound"))
+```
+
+The tracers' state travels in the checkpoints, so a resumed run writes the same histories, bit for bit, as one
+that ran straight through, and a GPU run the same as the processor's.

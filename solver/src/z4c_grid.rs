@@ -983,6 +983,14 @@ impl Z4cGrid {
         (alpha, dalpha, beta, dbeta)
     }
 
+    /// Physical γ_ij, K_ij, lapse and shift at any grid point (no derivatives, so also on the outer layers):
+    /// for the cell-centred fluid of refined runs, whose metric is averaged from the cell's corners.
+    pub fn adm_gauge_at(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
+        let (g, _, k, _, _) = self.adm_point(ix, iy, iz);
+        let beta = [self.get(ix, iy, iz, Z_BETA), self.get(ix, iy, iz, Z_BETA + 1), self.get(ix, iy, iz, Z_BETA + 2)];
+        (g, k, self.get(ix, iy, iz, Z_ALPHA), beta)
+    }
+
     /// Set (or clear) the stress-energy added from outside, one value per point (see the field
     /// `source`).
     pub fn set_source(&mut self, source: Option<std::sync::Arc<Vec<Z4cMatter>>>) {

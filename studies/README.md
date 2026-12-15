@@ -8,6 +8,7 @@ documents, kept apart from the software and from other studies.
 |---|---|---|---|
 | 2. Unstable neutron star | [`unstable-star-collapse/`](unstable-star-collapse/) | How does an unstable star migrate or collapse to a black hole? (benchmark) | Under way |
 | 3. Orbiting black-hole binary | [`orbiting-binary/`](orbiting-binary/) | Does the software reproduce an equal-mass binary's merger, remnant and waveform? (benchmark) | Under way |
+| 4. Binary neutron-star merger | [`neutron-star-merger/`](neutron-star-merger/) | Does the software reproduce what established codes find for a standard equal-mass binary: merger time, waveform, the remnant's collapse? (benchmark) | Under way |
 
 ## Layout of a study
 

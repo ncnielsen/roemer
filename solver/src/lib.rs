@@ -43,6 +43,8 @@
 
 
 pub mod boundary;
+/// Equations of state: the Γ-law ideal gas and piecewise polytropes with a thermal part (roadmap 5e).
+pub mod eos;
 /// 3D output for ParaView and VisIt (XDMF + HDF5): the `fields` observer.
 pub mod fields_output;
 pub mod flux;
@@ -50,9 +52,14 @@ pub mod flux;
 pub mod fluid;
 /// Relativistic perfect fluid on a curved slice (Valencia formulation), coupled to Z4c; TOV stars.
 pub mod fluid3d;
+pub mod fluid_cells;
+pub mod fluid_scheme;
+pub mod fluid_tree;
 pub mod horizon;
 pub mod initial_data;
 pub mod linear;
+/// Binary-neutron-star initial data imported from LORENE (evaluated by the external tool `lorene-export`).
+pub mod lorene;
 pub mod matter;
 pub mod output;
 pub mod plugin;
@@ -70,6 +77,8 @@ pub mod runner;
 pub mod simulation;
 pub mod sphere;
 pub mod testbeds;
+/// Tracer particles carried by the fluid, with their histories (the `tracers` observer).
+pub mod tracers;
 pub mod two_punctures;
 /// Initial data in the extended conformal thin-sandwich formulation: Newton–Krylov on the coupled system, punctures, matter.
 pub mod xcts;
