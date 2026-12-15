@@ -80,12 +80,35 @@ with the merged box from 7.6 ms on, gives the hours in the table. It leaves out 
 back from the card at each output, the stars' D and ρ after every coarse step) and checkpoints, and assumes the
 processor's ratio holds on the card, so read it as an estimate, to be replaced by the first run's own timing.
 
-**Atmosphere.** `rho_atm = 1e-10`, the value the guide recommends for imported data. Over the whole grid that is
-a rest mass of about 0.94 (coarse and fine) or 0.86 (medium) in the atmosphere, nearly all of it far out; the
-`fluid` observer's rest mass includes it (4.1997 at the start of the coarse run, of which 3.2500 the stars), so
-read the stars' rest mass as the difference from the start. A thinner atmosphere (Cook et al. use 10⁻¹³ to 10⁻¹⁸
-of the largest density) would be closer to the papers; whether the primitive recovery holds the stars' surfaces
-with 10⁻¹² is open (with 10⁻¹¹ a surface cell failed on one level at h = 1, before 5d's limiter).
+**Atmosphere.** `rho_atm = 1e-16`, about 10⁻¹³ of the largest density, the top of the range Cook et al. use
+(10⁻¹³ to 10⁻¹⁸ of it), with the primitive recovery's fallbacks set apart from the floor at the densities the
+earlier 10⁻¹⁰ setting gave them (`atm_reset_below = 1e-6`, `atm_cold_below = 1e-4`) and the recovery's lowest
+pressure lowered to the atmosphere's own (`atm_pressure_floor = 1e-22`); the guide's fluids chapter, "Atmosphere",
+explains why lower floors stopped the runs before and what each key does. Before (15 Dec, at 10⁻¹⁰) the atmosphere
+held 0.95 of rest mass on the coarse grid (0.86 medium), nearly a third of the stars' 3.25 and nearly all of it far
+out; now it holds about 10⁻⁶. Measured on the coarse file (processor, 6 threads, t_end = 12, with η = 0.2: see the
+gauge note below), at 10⁻¹⁰ and at 10⁻¹⁶:
+
+| | ρ_atm = 10⁻¹⁰ (before) | ρ_atm = 10⁻¹⁶ (now) |
+|---|---|---|
+| rest mass on the grid at t = 0 (stars + atmosphere) | 4.19968 (3.24801 + 0.95167) | 3.24801 (3.24801 + about 10⁻⁶) |
+| rest mass change to t = 12 | −2.6 × 10⁻⁴ | −3.0 × 10⁻⁷ |
+| ρ_max at t = 0, 6, 12 | 9.5466, 9.5581, 9.5367 × 10⁻⁴ | the same to eight digits |
+| Hamiltonian constraint (rms, common region) at t = 0, 6, 12 | 9.89, 8.43, 7.75 × 10⁻⁵ | 9.89, 8.43, 7.74 × 10⁻⁵ |
+
+The stars' rest mass on the grid, 3.24801, is a little below the data set's 3.25001: the coarse cells at the
+stars' surfaces. `nr-run check` gives the same memory as before (the atmosphere's options add no arrays).
+
+**Gauge: η too large for the coarse levels (open).** With the default Gamma-driver damping η = 2 the coarse file
+stops in its second coarse step (t = 6 to 12) with a NaN at a level-1 cell, at every floor, also with the release
+the files came with (checked with a build of ac39dc1). On a three-level copy of the same grid (44 s to the failure)
+it is the spacetime, not the fluid: after the level-0 step √γ is NaN at 16 cells (the metric is no longer positive
+definite) while every evolved value is finite. Everything points to the gauge: the damping term of the shift, ∂_t β^i = ¾ Γ̃^i − η β^i, is integrated by the third-order Runge–Kutta scheme of the
+fluid runs, which is stable for η Δt up to about 2.5 (Schnetter 2010, arXiv:1003.0859, for the same limit);
+the coarse levels take Δt = 6, 3 and 1.5, so η Δt = 12, 6 and 3. With η = 0.2 the
+three-level copy runs to t = 36 and the full coarse file to t = 12 (the table above). The run files still say
+η = 2 (the default): choosing η (a smaller constant, or one that falls with radius, as Schnetter proposes) is left to
+the user.
 
 **Smoke test** (15 Dec 2026, processor, 6 threads). The coarse file with the real data evaluated by
 `lorene-export` (7 766 425 points and cell centres, 8 minutes with six processes; 1.5 GB of values) and t_end = 6,

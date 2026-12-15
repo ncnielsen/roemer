@@ -77,20 +77,42 @@ __device__ __forceinline__ double fl_atm_pressure(double gamma, double rho_atm) 
 }
 
 // Eos::to_prim (solver::eos): Newton–Raphson on the pressure. Returns 0 on success.
-__device__ __forceinline__ int fl_eos_to_prim(double gamma, double d, double s, double tau, double p_guess, double* rho, double* vv, double* pp) {
-    return eos_to_prim(gamma, d, s, tau, p_guess, rho, vv, pp);
+__device__ __forceinline__ int fl_eos_to_prim(double gamma, double d, double s, double tau, double p_guess, double p_min, double* rho, double* vv, double* pp) {
+    return eos_to_prim(gamma, d, s, tau, p_guess, p_min, rho, vv, pp);
 }
 
 __device__ __forceinline__ void fl_atm(double gamma, double rho_atm, double* q) {
     q[0] = rho_atm; q[1] = 0.0; q[2] = 0.0; q[3] = 0.0; q[4] = fl_atm_pressure(gamma, rho_atm);
 }
 
-// Fluid3d::to_prim. Returns 0, or 1 for a failed recovery inside the matter (an error on the CPU).
-__device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const double* m, const double* u, const double* guess, double* q) {
+// The atmosphere's treatment (fluid3d::Atmosphere), 5 values: the threshold, the fallbacks' densities
+// reset_below and cold_below (≤ 0: not given, 10⁴ and 10⁶ ρ_atm(x)), the profile's r0 (≤ 0: none) and power, the
+// recovery's lowest pressure (≤ 0: not given, 10⁻¹⁶)
+#define ATM_THR 0
+#define ATM_RESET 1
+#define ATM_COLD 2
+#define ATM_R0 3
+#define ATM_POWER 4
+#define ATM_PFLOOR 5
+#define ATM_LEN 6
+
+// Atmosphere::rho_at: the floor at the point (x, y, z)
+__device__ __forceinline__ double fl_atm_rho(double rho_atm, const double* atm, double x, double y, double z) {
+    if (atm[ATM_R0] <= 0.0) return rho_atm;
+    double r = sqrt(x * x + y * y + z * z);
+    if (r <= atm[ATM_R0]) return rho_atm;
+    return rho_atm * eos_pow(atm[ATM_R0] / r, atm[ATM_POWER]);
+}
+
+// Fluid3d::to_prim (Valencia::to_prim) with the local floor rho_atm and the treatment atm. Returns 0, or 1 for a
+// failed recovery inside the matter (an error on the CPU).
+__device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* guess, double* q) {
+    double reset_below = atm[ATM_RESET] > 0.0 ? atm[ATM_RESET] : 1e4 * rho_atm;
+    double cold_below = atm[ATM_COLD] > 0.0 ? atm[ATM_COLD] : 1e6 * rho_atm;
     double sg = m[MSQ];
     double s[3] = {u[1] / sg, u[2] / sg, u[3] / sg};
     double d = u[0] / sg, tau = u[4] / sg;
-    if (d <= 100.0 * rho_atm || tau <= 0.0) { fl_atm(gamma, rho_atm, q); return 0; }
+    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { fl_atm(gamma, rho_atm, q); return 0; }
     double su[3];
     for (int i = 0; i < 3; i++) {
         double a = -0.0;
@@ -108,9 +130,9 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
         for (int i = 0; i < 3; i++) su[i] = su[i] * f;
     }
     double rho, v, p;
-    if (fl_eos_to_prim(gamma, d, smag, tau, guess[4], &rho, &v, &p) != 0) {
-        if (d < 1e4 * rho_atm) { fl_atm(gamma, rho_atm, q); return 0; }
-        if (d < 1e6 * rho_atm || m[MAL] < COLLAPSED_LAPSE) {
+    if (fl_eos_to_prim(gamma, d, smag, tau, guess[4], atm[ATM_PFLOOR] > 0.0 ? atm[ATM_PFLOOR] : 1e-16, &rho, &v, &p) != 0) {
+        if (d < reset_below) { fl_atm(gamma, rho_atm, q); return 0; }
+        if (d < cold_below || m[MAL] < COLLAPSED_LAPSE) {
             // cold recovery of a surface cell or inside a collapse (as Fluid3d::to_prim)
             p = eos_cold_recovery_pressure(gamma, d);
             double e0 = tau + d + p;
@@ -134,14 +156,23 @@ __device__ __forceinline__ bool fl_inside(long p, int n, double h, double excisi
     return x * x + y * y + z * z < excision_radius * excision_radius;
 }
 
+// Fluid3d::rho_atm_at: the floor at point p (its coordinates as Fluid3d::coords)
+__device__ __forceinline__ double fl_point_atm_rho(long p, int n, double h, double rho_atm, const double* atm) {
+    if (atm[ATM_R0] <= 0.0) return rho_atm;
+    double c = (double)(n - 1) / 2.0;
+    double x = ((double)(p / ((long)n * n)) - c) * h, y = ((double)((p / n) % n) - c) * h, z = ((double)(p % n) - c) * h;
+    return fl_atm_rho(rho_atm, atm, x, y, z);
+}
+
 // Fluid3d::recover: hydro-excision inside the apparent horizon (the atmosphere where the lapse is below
 // excision_lapse, and where the recovery fails), else to_prim. Returns 0, 1 for a failed recovery in the matter
 // outside it, 2 when the excision acted (q is the atmosphere).
-__device__ __forceinline__ int fl_recover(double gamma, double rho_atm, double excision_lapse, double excision_radius, long p, int n,
+__device__ __forceinline__ int fl_recover(double gamma, double rho_atm0, const double* atm, double excision_lapse, double excision_radius, long p, int n,
                                           double h, const double* m, const double* u, const double* guess, double* q) {
+    double rho_atm = fl_point_atm_rho(p, n, h, rho_atm0, atm);
     bool inside = fl_inside(p, n, h, excision_radius);
     if (m[MAL] < excision_lapse && inside) { fl_atm(gamma, rho_atm, q); return 2; }
-    if (fl_to_prim(gamma, rho_atm, m, u, guess, q) != 0) {
+    if (fl_to_prim(gamma, rho_atm, atm, m, u, guess, q) != 0) {
         if (inside) { fl_atm(gamma, rho_atm, q); return 2; }
         return 1;
     }
@@ -520,13 +551,13 @@ extern "C" __global__ void fluid_metric(const double* __restrict__ zu, double* _
 // q = to_prim(u) at every point, the old q as the guess (the atmosphere where excised); err[0] = the first
 // point + 1 of a failed recovery in the matter, err[1] = 1 once the excision has acted (Fluid3d::excised)
 extern "C" __global__ void fluid_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met,
-                                         int n, double h, double gamma, double rho_atm, double excision_lapse, double excision_radius, int* err) {
+                                         int n, double h, double gamma, double rho_atm, const double* __restrict__ atm, double excision_lapse, double excision_radius, int* err) {
     long npts = (long)n * n * n;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = fl_recover(gamma, rho_atm, excision_lapse, excision_radius, p, n, h, met + p * MSZ, u + p * 5, guess, out);
+    int r = fl_recover(gamma, rho_atm, atm, excision_lapse, excision_radius, p, n, h, met + p * MSZ, u + p * 5, guess, out);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
         return;
@@ -594,22 +625,22 @@ extern "C" __global__ void fluid_stress(const double* __restrict__ q, const doub
 
 // Fluid3d::update_primitives: q from u at every point; atmosphere cells made consistent
 extern "C" __global__ void fluid_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met,
-                                             int n, double h, double gamma, double rho_atm, double excision_lapse, double excision_radius,
-                                             int* err) {
+                                             int n, double h, double gamma, double rho_atm, const double* __restrict__ atm, double excision_lapse,
+                                             double excision_radius, int* err) {
     long npts = (long)n * n * n;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     const double* m = met + p * MSZ;
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = fl_recover(gamma, rho_atm, excision_lapse, excision_radius, p, n, h, m, u + p * 5, guess, out);
+    int r = fl_recover(gamma, rho_atm, atm, excision_lapse, excision_radius, p, n, h, m, u + p * 5, guess, out);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
         return;
     }
     if (r == 2) err[1] = 1;
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
-    if (out[0] <= rho_atm && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) fl_to_cons(gamma, m, out, u + p * 5);
+    if (out[0] <= fl_point_atm_rho(p, n, h, rho_atm, atm) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) fl_to_cons(gamma, m, out, u + p * 5);
 }
 
 // out = a·x + b·y + c·k (the TVD RK3 combinations of Fluid3d::step and FluidZ4c::step)

@@ -135,7 +135,7 @@ struct Work {
     vert: CudaSlice<f64>,
     cs: CudaSlice<f64>,
     dens: CudaSlice<f64>,
-    /// fluid_cells.cu's FP_ values: Γ, ρ_atm, excision lapse, radius and centre.
+    /// fluid_cells.cu's FP_ values: Γ, ρ_atm, excision lapse, radius and centre, the atmosphere's treatment.
     fp: CudaSlice<f64>,
     /// [first failing cell + 1, excision acted]
     flag: CudaSlice<i32>,
@@ -154,6 +154,8 @@ pub struct GpuFluidTree {
     reflux: bool,
     gamma: f64,
     rho_atm: f64,
+    /// The atmosphere's treatment (`Atmosphere::gpu_params`; fluid_cells.cu's FP_ATM..).
+    atm: [f64; 6],
     excision: (f64, f64, [f64; 3]),
     excised: bool,
     /// The scheme at the faces (`Reconstruction::code`, `Riemann::code`, positivity 0/1), shared by every box.
@@ -281,7 +283,7 @@ impl GpuFluidTree {
             vert: s.alloc_zeros::<f64>(1).map_err(err)?,
             cs: s.alloc_zeros::<f64>(1).map_err(err)?,
             dens: s.alloc_zeros::<f64>(1).map_err(err)?,
-            fp: s.alloc_zeros::<f64>(7).map_err(err)?,
+            fp: s.alloc_zeros::<f64>(13).map_err(err)?,
             flag: s.alloc_zeros::<i32>(2).map_err(err)?,
         };
         let mut me = Self {
@@ -296,6 +298,7 @@ impl GpuFluidTree {
             reflux: ft.reflux,
             gamma: f0.eos.gamma_arg(),
             rho_atm: f0.rho_atm,
+            atm: f0.atm.gpu_params(),
             excision: (f0.excision_lapse, f0.excision_radius, f0.excision_centre),
             excised: false,
             scheme: (f0.scheme.reconstruction.code(), f0.scheme.riemann.code(), f0.scheme.positivity as i32),
@@ -503,7 +506,8 @@ impl GpuFluidTree {
     /// The hydro-excision of every box, as `FluidTree::set_excision`.
     pub fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) {
         self.excision = (lapse, radius, centre);
-        let fp = [self.gamma, self.rho_atm, lapse, radius, centre[0], centre[1], centre[2]];
+        let a = self.atm;
+        let fp = [self.gamma, self.rho_atm, lapse, radius, centre[0], centre[1], centre[2], a[0], a[1], a[2], a[3], a[4], a[5]];
         self.gpu.stream.memcpy_htod(&fp, &mut self.w.fp).expect("upload of the fluid's parameters");
     }
 

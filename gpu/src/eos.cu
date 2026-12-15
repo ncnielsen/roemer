@@ -161,7 +161,7 @@ EOS_FN double eos_recovery_tolerance() {
 }
 
 // Eos::to_prim (1D): Newton–Raphson on the pressure. Returns 0 on success.
-EOS_FN int eos_to_prim(double gamma, double d, double s, double tau, double p_guess, double* rho, double* vv, double* pp) {
+EOS_FN int eos_to_prim(double gamma, double d, double s, double tau, double p_guess, double p_min, double* rho, double* vv, double* pp) {
     double p = fmax(p_guess, 1e-15);
     double last = 1e300; // the last correction relative to p (Eos::to_prim's `last`, there infinity: only compared)
     for (int it = 0; it < 100; it++) {
@@ -178,7 +178,7 @@ EOS_FN int eos_to_prim(double gamma, double d, double s, double tau, double p_gu
         double df;
         double f = eos_residual(gamma, r, eps, p, h, v, &df);
         double dp = -f / df;
-        p = fmax(p + dp, 1e-16);
+        p = fmax(p + dp, p_min);
         if (fabs(dp) <= eos_recovery_tolerance() * p) {
             double e2 = tau + d + p;
             double v2 = s / e2;
