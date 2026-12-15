@@ -86,9 +86,11 @@ fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
     r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
 }
 
-/// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`.
+/// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`,
+/// or a magnetised star (`[fluid] mhd = true`, roadmap 0.10: the field lives on the cell-centred fluid's boxes, one
+/// level included).
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
-    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1)
+    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || rf.evolution.mhd.is_some()
 }
 
 /// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `nr-run
@@ -486,6 +488,19 @@ pub fn describe(rf: &RunFile) -> String {
     }
     if let Some(eos) = rf.initial_data.fluid_eos() {
         s += &format!("; equation of state: {}", eos.describe());
+    }
+    if let Some(m) = &rf.evolution.mhd {
+        let f = &m.field;
+        let amp = match (f.a_b, f.b_max) {
+            (Some(a), _) => format!("A_b = {a:e}"),
+            (None, Some(b)) => format!("A_b such that max |B| = {b:e} ({:.3e} G)", b * crate::mhd::B_UNIT_GAUSS),
+            _ => "B = 0".into(),
+        };
+        let xi = m.xi.unwrap_or(1.5 / (rf.evolution.courant * g.spacing));
+        s += &format!(
+            "; magnetic field (ideal GRMHD, vector potential on staggered edges, generalized Lorenz gauge xi = {xi:.4}, HLLE): A_phi = A_b varpi^2 max(P - P_cut, 0)^{} about each star, P_cut = {} of the central pressure, {amp}",
+            f.n_s, f.p_cut
+        );
     }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)

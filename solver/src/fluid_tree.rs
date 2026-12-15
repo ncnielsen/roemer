@@ -76,6 +76,9 @@ struct Parent<'a> {
     ph: f64,
     u_old: &'a [Cons5],
     u_new: &'a [Cons5],
+    /// The parent's magnetic state before and after its step (empty without a field).
+    m_old: &'a [f64],
+    m_new: &'a [f64],
     pnc: usize,
     /// The parent cell index of the child's cell 0, per axis.
     off: [usize; 3],
@@ -91,6 +94,54 @@ pub fn cell_offset(p: &CellFluid, c: &CellFluid) -> [usize; 3] {
         let lo_p = p.origin[a] - 0.5 * p.nc as f64 * p.h;
         ((lo_c - lo_p) / p.h).round() as usize
     })
+}
+
+/// Whether entry `c` of the vertex lattice holds component `k` of the magnetic state (0–2: A_k, 3: Φ̃) in a box of
+/// `nc` cells per side, and whether it is active (updated by the box: [`crate::mhd::block`]) with `g` ghost layers.
+fn mag_entry(nc: usize, g: usize, c: [usize; 3], k: usize) -> (bool, bool) {
+    let exists = (0..3).all(|a| if a == k { c[a] < nc } else { c[a] <= nc });
+    let active = (0..3).all(|a| if a == k { (g..nc - g).contains(&c[a]) } else { (g..=nc - g).contains(&c[a]) });
+    (exists, active)
+}
+
+/// The value of component `k` of the magnetic state at entry `c` of a child box from its parent's (`pm` the
+/// parent's component by vertex-lattice index, `pn` its vertices per side, `off` the parent vertex of the child's
+/// vertex 0). Along an axis where the entry sits on vertices: the parent's value where a child vertex is a parent
+/// vertex, the mean of the two neighbours where it lies between them; along A_k's own axis (cell centres): linear
+/// with the central slope, A(pc) ± ⅛ (A(pc + 1) − A(pc − 1)) (second order; the two child edges along a parent edge
+/// average to it, so the line integral of A along a parent edge, and with it the flux of B̃ through every parent
+/// face the child's faces tile, is kept). Any interpolation of A keeps ∇·B̃ = 0 on the child (Etienne et al. 2015,
+/// sec. 3.2); IllinoisGRMHD uses Carpet's third-order Lagrange prolongation of A_i and Φ̃ (their sec. 3, step iii).
+fn prolong_mag(pm: &[f64], pn: usize, off: [usize; 3], c: [usize; 3], k: usize) -> f64 {
+    let mut w: [[(usize, f64); 3]; 3] = [[(0, 0.0); 3]; 3];
+    let mut len = [0usize; 3];
+    for a in 0..3 {
+        let base = off[a] + c[a] / 2;
+        if a == k {
+            let sgn = if c[a] % 2 == 1 { 0.125 } else { -0.125 };
+            w[a] = [(base, 1.0), (base + 1, sgn), (base - 1, -sgn)];
+            len[a] = 3;
+        } else if c[a].is_multiple_of(2) {
+            w[a][0] = (base, 1.0);
+            len[a] = 1;
+        } else {
+            w[a][0] = (base, 0.5);
+            w[a][1] = (base + 1, 0.5);
+            len[a] = 2;
+        }
+    }
+    let mut s = 0.0;
+    for x in 0..len[0] {
+        for y in 0..len[1] {
+            for z in 0..len[2] {
+                let (i, wi) = w[0][x];
+                let (j, wj) = w[1][y];
+                let (l, wl) = w[2][z];
+                s += wi * wj * wl * pm[(i * pn + j) * pn + l];
+            }
+        }
+    }
+    s
 }
 
 fn zero_faces(n: usize) -> Faces {
@@ -198,21 +249,28 @@ impl FluidTree {
 
     /// The stage rates of box (l, i): the fluid's on its cells (with its face fluxes) and, unless Cowling, Z4c's
     /// with the fluid's stress-energy as the source (as [`crate::fluid3d::FluidZ4c`]).
-    fn rates(&mut self, l: usize, i: usize) -> Result<(Vec<f64>, Vec<Cons5>, Faces), String> {
+    #[allow(clippy::type_complexity)] // (Z4c's rates, the fluid's, the magnetic state's, the face fluxes)
+    fn rates(&mut self, l: usize, i: usize) -> Result<(Vec<f64>, Vec<Cons5>, Vec<f64>, Faces), String> {
         let grid = &mut self.tree.levels[l][i].grid;
         let fluid = &mut self.fluids[l][i];
         if !self.cowling {
             fluid.refresh_metric(grid);
         }
         let u = fluid.u.clone();
-        let (kf, faces) = fluid.rhs(&u)?;
+        let (kf, km, faces) = if fluid.mhd.is_some() {
+            let m = fluid.mag.clone();
+            fluid.rhs_mhd(&u, &m)?
+        } else {
+            let (kf, faces) = fluid.rhs(&u)?;
+            (kf, Vec::new(), faces)
+        };
         let kz = if self.cowling {
             Vec::new()
         } else {
             grid.set_source(Some(std::sync::Arc::new(fluid.stress_energy_points())));
             grid.rhs(&self.params, self.eps_ko)
         };
-        Ok((kz, kf, faces))
+        Ok((kz, kf, km, faces))
     }
 
     /// Fill box (l, i)'s ghost cells from the parent at parent-step fraction `s`.
@@ -231,6 +289,21 @@ impl FluidTree {
                     let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
                     let idx = fluid.idx(i, j, k);
                     fluid.u[idx] = prolong(&pu, p.pnc, pc, side);
+                }
+            }
+        }
+        if fluid.mhd.is_some() {
+            let (n, pn) = (nc + 1, p.pnc + 1);
+            let (nv, pnv) = (n * n * n, pn * pn * pn);
+            let g = fluid.ghost();
+            let pm: Vec<f64> = p.m_old.iter().zip(p.m_new).map(|(a, b)| w_old * a + w_new * b).collect();
+            for k in 0..4 {
+                for q in 0..nv {
+                    let c = [q / (n * n), (q / n) % n, q % n];
+                    let (exists, active) = mag_entry(nc, g, c, k);
+                    if exists && !active {
+                        fluid.mag[k * nv + q] = prolong_mag(&pm[k * pnv..(k + 1) * pnv], pn, p.off, c, k);
+                    }
                 }
             }
         }
@@ -272,11 +345,15 @@ impl FluidTree {
         let z0 = if cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
         self.fluids[l][i].stage_dt = dt;
         let u0 = self.fluids[l][i].u.clone();
+        let m0 = self.fluids[l][i].mag.clone();
+        let combm = |a: f64, x: &[f64], b: f64, y: &[f64], c: f64, k: &[f64]| -> Vec<f64> { x.iter().zip(y).zip(k).map(|((x, y), k)| a * x + b * y + c * k).collect() };
+        let mut m1 = Vec::new();
         let weights = [dt / 6.0, dt / 6.0, 2.0 / 3.0 * dt];
         let (mut z1, mut u1) = (Vec::new(), Vec::new());
         let (mut z2, mut u2) = (Vec::new(), Vec::new());
+        let mut m2 = Vec::new();
         for stage in 0..3 {
-            let (kz, kf, faces) = self.rates(l, i)?;
+            let (kz, kf, km, faces) = self.rates(l, i)?;
             accumulate(&mut self.own[l][i], &faces, weights[stage]);
             accumulate(&mut self.up[l][i], &faces, weights[stage]);
             let g = &mut self.tree.levels[l][i].grid;
@@ -287,8 +364,12 @@ impl FluidTree {
                         comb(1.0, &z0, 0.0, &z0, dt, &kz, g.raw_mut());
                     }
                     f.u = combf(1.0, &u0, 0.0, &u0, dt, &kf);
+                    if f.mhd.is_some() {
+                        f.mag = combm(1.0, &m0, 0.0, &m0, dt, &km);
+                    }
                     fill(self, 1.0)?;
                     u1 = self.fluids[l][i].u.clone();
+                    m1 = self.fluids[l][i].mag.clone();
                     if !cowling {
                         z1 = self.tree.levels[l][i].grid.raw().to_vec();
                     }
@@ -298,8 +379,12 @@ impl FluidTree {
                         comb(0.75, &z0, 0.25, &z1, 0.25 * dt, &kz, g.raw_mut());
                     }
                     f.u = combf(0.75, &u0, 0.25, &u1, 0.25 * dt, &kf);
+                    if f.mhd.is_some() {
+                        f.mag = combm(0.75, &m0, 0.25, &m1, 0.25 * dt, &km);
+                    }
                     fill(self, 0.5)?;
                     u2 = self.fluids[l][i].u.clone();
+                    m2 = self.fluids[l][i].mag.clone();
                     if !cowling {
                         z2 = self.tree.levels[l][i].grid.raw().to_vec();
                     }
@@ -309,6 +394,9 @@ impl FluidTree {
                         comb(1.0 / 3.0, &z0, 2.0 / 3.0, &z2, 2.0 / 3.0 * dt, &kz, g.raw_mut());
                     }
                     f.u = combf(1.0 / 3.0, &u0, 2.0 / 3.0, &u2, 2.0 / 3.0 * dt, &kf);
+                    if f.mhd.is_some() {
+                        f.mag = combm(1.0 / 3.0, &m0, 2.0 / 3.0, &m2, 2.0 / 3.0 * dt, &km);
+                    }
                     fill(self, 1.0)?;
                 }
             }
@@ -327,12 +415,14 @@ impl FluidTree {
         self.own[l][i] = (self.reflux && !kids.is_empty()).then(|| zero_faces(nc3));
         let z_old = if self.cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
         let u_old = self.fluids[l][i].u.clone();
+        let m_old = self.fluids[l][i].mag.clone();
         self.rk3_box(l, i, dt, parent)?;
         if kids.is_empty() {
             return Ok(());
         }
         let z_new = if self.cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
         let u_new = self.fluids[l][i].u.clone();
+        let m_new = self.fluids[l][i].mag.clone();
         let (pn, ph, pnc) = (self.tree.levels[l][i].grid.n(), self.tree.levels[l][i].grid.h(), self.fluids[l][i].nc);
         for &c in &kids {
             let off = cell_offset(&self.fluids[l][i], &self.fluids[l + 1][c]);
@@ -341,7 +431,7 @@ impl FluidTree {
             let older = self.tree.older(l + 1, c).map(|v| v.to_vec());
             self.tree.set_older(l + 1, c, None);
             for half in 0..2 {
-                let p = Parent { z_old: &z_old, z_new: &z_new, z_older: older.as_deref(), pn, ph, u_old: &u_old, u_new: &u_new, pnc, off, s0: 0.5 * half as f64, ds: 0.5 };
+                let p = Parent { z_old: &z_old, z_new: &z_new, z_older: older.as_deref(), pn, ph, u_old: &u_old, u_new: &u_new, m_old: &m_old, m_new: &m_new, pnc, off, s0: 0.5 * half as f64, ds: 0.5 };
                 self.advance(l + 1, c, 0.5 * dt, Some(&p))?;
             }
             if !self.cowling {
@@ -379,6 +469,36 @@ impl FluidTree {
                     }
                     let pi = pf.idx(off[0] + 1 + i, off[1] + 1 + j, off[2] + 1 + k);
                     pf.u[pi] = std::array::from_fn(|v| 0.125 * s[v]);
+                }
+            }
+        }
+        if cf.mhd.is_some() {
+            // the magnetic state on the parent's edges and vertices the child's active region covers (its boundary
+            // included): Φ̃ by injection (a parent vertex is a child vertex), A_k by the mean of the two child edges
+            // along the parent edge (the line integral of A, so that the flux of B̃ through a parent face is the sum
+            // over the child faces tiling it, Stokes). The child evolved its boundary edges with its own electric
+            // fields, so this restriction is the refluxing of the induction equation: the parent's boundary edges
+            // take the time integral of the fine electric fields, as the corrected EMFs of constrained-transport
+            // refinement do (Balsara 2001, J. Comput. Phys. 174, 614; for the vector potential Etienne et al. 2012).
+            let (n, pn) = (cf.nc + 1, pf.nc + 1);
+            let (nv, pnv) = (n * n * n, pn * pn * pn);
+            let cv = |c: [usize; 3]| (c[0] * n + c[1]) * n + c[2];
+            let pv = |c: [usize; 3]| (c[0] * pn + c[1]) * pn + c[2];
+            for i in 0..=m {
+                for j in 0..=m {
+                    for k in 0..=m {
+                        let ci = [g + 2 * i, g + 2 * j, g + 2 * k];
+                        let pc = [off[0] + 1 + i, off[1] + 1 + j, off[2] + 1 + k];
+                        pf.mag[3 * pnv + pv(pc)] = cf.mag[3 * nv + cv(ci)];
+                        for a in 0..3 {
+                            if [i, j, k][a] == m {
+                                continue;
+                            }
+                            let mut c2 = ci;
+                            c2[a] += 1;
+                            pf.mag[a * pnv + pv(pc)] = 0.5 * (cf.mag[a * nv + cv(ci)] + cf.mag[a * nv + cv(c2)]);
+                        }
+                    }
                 }
             }
         }
@@ -557,6 +677,65 @@ impl FluidTree {
         Ok(changed)
     }
 
+    /// Turn the magnetic field on in every box (roadmap 0.10, [`crate::mhd`]): the vector potential `pot(x, p)` (x
+    /// global, p the pressure at the edge, [`CellFluid::enable_mhd`]) at every box's edges, Φ̃ = 0, the conserved variables recomputed with the field; then, finest
+    /// level first, the parents take their children's values where these cover them (as [`FluidTree::new`] does).
+    pub fn enable_mhd(&mut self, params: crate::mhd::MhdParams, pot: impl Fn([f64; 3], f64) -> [f64; 3] + Sync) -> Result<(), String> {
+        for l in 0..self.fluids.len() {
+            for i in 0..self.fluids[l].len() {
+                let grid = &self.tree.levels[l][i].grid;
+                self.fluids[l][i].enable_mhd(params, grid, &pot);
+            }
+        }
+        for l in (1..self.fluids.len()).rev() {
+            for c in 0..self.fluids[l].len() {
+                self.restrict(l, c)?;
+            }
+            for i in 0..self.fluids[l - 1].len() {
+                self.fluids[l - 1][i].update_primitives()?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the fluid carries a magnetic field.
+    pub fn mhd(&self) -> bool {
+        self.fluids[0][0].mhd.is_some()
+    }
+
+    /// The magnetic diagnostics over the composite grid: (E_mag = ½ ∫ W b² √γ d³x, max |∇·B̃|, its L2 norm
+    /// √(Σ (∇·B̃)² h³), max |B| = √(B_i B^i)) — the active cells of every box not covered by a finer one (level 0
+    /// without its ghost layers).
+    pub fn magnetic_diagnostics(&self) -> (f64, f64, f64, f64) {
+        let (mut e, mut dmax, mut d2, mut bmax) = (0.0, 0.0f64, 0.0, 0.0f64);
+        for l in 0..self.fluids.len() {
+            for i in 0..self.fluids[l].len() {
+                let f = &self.fluids[l][i];
+                if f.mhd.is_none() {
+                    continue;
+                }
+                let bt = f.face_fields();
+                let vol = f.h * f.h * f.h;
+                let nc = f.nc;
+                let cover: Vec<([usize; 3], usize)> = self.children(l, i).iter().map(|&c| self.covered(l + 1, c)).collect();
+                for q in 0..f.u.len() {
+                    let c = [q / (nc * nc), (q / nc) % nc, q % nc];
+                    if !(0..3).all(|a| f.active(c[a])) || cover.iter().any(|(off, m)| (0..3).all(|a| c[a] > off[a] && c[a] <= off[a] + m)) {
+                        continue;
+                    }
+                    e += f.magnetic_energy_density(q) * vol;
+                    let d = f.divergence(&bt, c);
+                    dmax = dmax.max(d.abs());
+                    d2 += d * d * vol;
+                    let b = f.bc[q];
+                    let bl = crate::fluid3d::lower(&f.metric_at(q).g, b);
+                    bmax = bmax.max((b[0] * bl[0] + b[1] * bl[1] + b[2] * bl[2]).sqrt());
+                }
+            }
+        }
+        (e, dmax, d2.sqrt(), bmax)
+    }
+
     /// The fluids' state with their boxes' positions, before the boxes change.
     pub fn snapshot(&self) -> Vec<Vec<CellFluid>> {
         self.fluids.clone()
@@ -591,6 +770,37 @@ impl FluidTree {
                 let off = cell_offset(pf, &f);
                 let pu = |q: usize| pf.u[q];
                 let nc = f.nc;
+                // the magnetic state first (the recovery of the prolonged cells needs their field): an entry held
+                // actively by an old box of this level keeps its value, the others are prolonged from the new parent
+                if let Some(params) = template.mhd {
+                    f.enable_mhd(params, &nd.grid, |_, _| [0.0; 3]);
+                    let (n, pn) = (nc + 1, pf.nc + 1);
+                    let (nv, pnv) = (n * n * n, pn * pn * pn);
+                    let g = f.ghost();
+                    for k in 0..4 {
+                        let half: [f64; 3] = std::array::from_fn(|a| if a == k { 1.0 } else { 0.0 });
+                        for q in 0..nv {
+                            let c = [q / (n * n), (q / n) % n, q % n];
+                            if !mag_entry(nc, g, c, k).0 {
+                                continue;
+                            }
+                            let x = f.vertex_at(c, half);
+                            let kept = old.get(l).and_then(|lv| {
+                                lv.iter().find_map(|o| {
+                                    let oc: [f64; 3] = std::array::from_fn(|a| (x[a] - o.origin[a]) / o.h + 0.5 * o.nc as f64 - 0.5 * half[a]);
+                                    let oi: [usize; 3] = std::array::from_fn(|a| oc[a].round().max(0.0) as usize);
+                                    let on = (0..3).all(|a| (oc[a] - oi[a] as f64).abs() < 1e-6 && oc[a] >= -1e-6);
+                                    (on && mag_entry(o.nc, o.ghost(), oi, k).1).then(|| {
+                                        let m = o.nc + 1;
+                                        o.mag[k * m * m * m + (oi[0] * m + oi[1]) * m + oi[2]]
+                                    })
+                                })
+                            });
+                            f.mag[k * nv + q] = kept.unwrap_or_else(|| prolong_mag(&pf.mag[k * pnv..(k + 1) * pnv], pn, off, c, k));
+                        }
+                    }
+                    f.refresh_fields();
+                }
                 for q in 0..f.u.len() {
                     let c = [q / (nc * nc), (q / nc) % nc, q % nc];
                     let x = f.centre_of(q);
@@ -629,3 +839,6 @@ pub mod stars;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod mhd_tests;

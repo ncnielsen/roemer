@@ -184,3 +184,82 @@ level = 2
     assert!(last[1].is_finite() && last[1] > 1.3 && last[1] < 1.6, "M_irr at the end: {}", last[1]);
     assert!(last[4] < 3e-3, "rest mass outside the horizon {}", last[4]);
 }
+
+/// A refined star (two levels, coupled to Z4c, the finer box following it): the run file of test 5.
+const REFINED_STAR: &str = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 25
+levels = 2
+follow = 1
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.5
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 4.0
+"#;
+
+fn same_series(a: &RunOutput, b: &RunOutput, names: &[&str]) {
+    for name in names {
+        let (sa, sb) = (a.series(name).unwrap(), b.series(name).unwrap());
+        assert_eq!(sa.rows.len(), sb.rows.len(), "{name}");
+        for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+            assert!(ra.iter().zip(rb).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: {ra:?} vs {rb:?}");
+        }
+    }
+}
+
+/// Roadmap 0.10: a refined run with the magnetic field turned on and B = 0 (`[fluid] mhd = true` without an
+/// amplitude) gives the output of the hydrodynamic run bit for bit (the field's code paths reduce to the
+/// hydrodynamic operations: the run of test 5, coupled to Z4c, its box following the star).
+#[test]
+fn a_zero_magnetic_field_reproduces_the_refined_run_bit_for_bit() {
+    let base = std::env::temp_dir().join(format!("nr_mhd_zero_{}", std::process::id()));
+    let hydro = crate::runfile::parse(REFINED_STAR).unwrap();
+    let mhd = crate::runfile::parse(&format!("{REFINED_STAR}[fluid]\nmhd = true\n[[observe]]\nkind = \"magnetic\"\nevery = 0.5\n")).unwrap();
+    assert!(describe(&mhd).contains("magnetic field (ideal GRMHD"), "{}", describe(&mhd));
+    run(&hydro, "star", &base.join("hydro"), &[], |_| {}).unwrap();
+    run(&mhd, "star", &base.join("mhd"), &[], |_| {}).unwrap();
+    let (oa, ob) = (RunOutput::read(&base.join("hydro/star.h5")).unwrap(), RunOutput::read(&base.join("mhd/star.h5")).unwrap());
+    same_series(&oa, &ob, &["fluid", "constraints"]);
+    let m = ob.series("magnetic").unwrap();
+    assert_eq!(m.columns, ["t", "E_mag", "divB_max", "divB_L2", "B_max"]);
+    assert!(m.rows.iter().all(|r| r[1] == 0.0 && r[2] == 0.0 && r[4] == 0.0));
+    std::fs::remove_dir_all(&base).ok();
+}
+
+/// Roadmap 0.10: a magnetised star from a run file (the poloidal field of IllinoisGRMHD's tests, n_s = 1, P_cut 4%,
+/// max |B| = 10⁻⁴ ≈ 8 × 10¹⁵ G, on the refined star of test 5): the `magnetic` observer's ∇·B stays at round-off
+/// against |B|/h, the magnetic energy changes little in this short run, and a run stopped with a checkpoint and
+/// resumed equals the run straight through bit for bit (the magnetic state is in the checkpoint).
+#[test]
+fn a_magnetised_star_from_a_run_file() {
+    let text = format!("{REFINED_STAR}[fluid]\nmhd = true\nb_max = 1e-4\nn_s = 1\np_cut = 0.04\n[[observe]]\nkind = \"magnetic\"\nevery = 0.25\n");
+    let rf = crate::runfile::parse(&text).unwrap();
+    println!("{}", describe(&rf));
+    let base = std::env::temp_dir().join(format!("nr_mhd_star_{}", std::process::id()));
+    let (a, b) = (base.join("straight"), base.join("resumed"));
+    run(&rf, "star", &a, &[], |_| {}).unwrap();
+    run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+    run(&rf, "star", &b, &[], |_| {}).unwrap();
+    let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
+    same_series(&oa, &ob, &["fluid", "constraints", "magnetic"]);
+    let m = &oa.series("magnetic").unwrap().rows;
+    for r in m {
+        println!("t = {}: E_mag {:.6e}, max|div B| {:.2e}, L2 {:.2e}, max|B| {:.4e}", r[0], r[1], r[2], r[3], r[4]);
+    }
+    let (first, last) = (&m[0], m.last().unwrap());
+    assert!((first[4] / 1e-4 - 1.0).abs() < 1e-12, "{}", first[4]);
+    // the finest spacing is 0.5: |B̃|/h ≈ 2 × 10⁻⁴
+    assert!(m.iter().all(|r| r[2] < 1e-15), "div B");
+    assert!((last[1] / first[1] - 1.0).abs() < 0.05, "E_mag {} → {}", first[1], last[1]);
+    std::fs::remove_dir_all(&base).ok();
+}

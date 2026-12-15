@@ -289,7 +289,7 @@ pub(crate) fn reconstruct(rec: Reconstruction, s: &[Prim5; 6], axis: usize) -> (
 }
 
 /// Whether the primitive state is slower than light in the metric `m` (v_i v^i < 1).
-fn subluminal(m: &Metric, q: &Prim5) -> bool {
+pub(crate) fn subluminal(m: &Metric, q: &Prim5) -> bool {
     let v = [q[1], q[2], q[3]];
     let vl = lower(&m.g, v);
     let mut v2 = 0.0;
