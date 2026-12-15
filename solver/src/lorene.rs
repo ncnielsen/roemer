@@ -91,10 +91,14 @@ pub struct LoreneInfo {
     pub centres: Option<[[f64; 3]; 2]>,
     /// The LORENE file that was evaluated.
     pub data_file: String,
+    /// Data imported from FUKA (`kind = "fuka"`, [`crate::fuka`]): what FUKA states besides; None for LORENE's.
+    pub fuka: Option<crate::fuka::FukaInfo>,
 }
 
 /// One point's data, converted: γ_ij, K_ij (xx, xy, xz, yy, yz, zz), the lapse and shift, the rest-mass density,
-/// the specific internal energy and the Eulerian velocity v^i.
+/// the specific internal energy, the Eulerian velocity v^i, the pressure the fluid starts with (LORENE: (Γ − 1)ρε
+/// of its polytrope; FUKA: the evolution EOS's cold pressure at ρ once [`LoreneData::load`] has checked the data
+/// against it) and Y_e (FUKA with a stellarcollapse table through GRHayL; NaN otherwise).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sample {
     pub g: [f64; 6],
@@ -104,12 +108,14 @@ pub struct Sample {
     pub rho: f64,
     pub eps: f64,
     pub v: [f64; 3],
+    pub p: f64,
+    pub ye: f64,
 }
 
 /// The evaluated data set at the points of `nr-run lorene-points`, converted to the software's units.
 pub struct LoreneData {
     pub info: LoreneInfo,
-    samples: Vec<Sample>,
+    pub(crate) samples: Vec<Sample>,
     index: HashMap<[i64; 3], usize>,
 }
 
@@ -127,7 +133,7 @@ const VALUES_MAGIC_01: &[u8; 8] = b"NRLVAL01";
 const N_ARRAYS: usize = 24;
 
 /// A point's key in the lookup: its coordinates in units of 1e-6 (grid points lie far further apart).
-fn key(x: [f64; 3]) -> [i64; 3] {
+pub(crate) fn key(x: [f64; 3]) -> [i64; 3] {
     x.map(|c| (c * 1e6).round() as i64)
 }
 
@@ -181,9 +187,14 @@ pub fn cell_centres(nc: usize, h: f64, origin: [f64; 3]) -> impl Iterator<Item =
     })
 }
 
-/// Write `points` (the software's units) for `lorene-export`: in km, with the unit used.
+/// Write `points` (the software's units) for `lorene-export`: in km, with the unit used (LORENE's constants).
 pub fn write_points(path: &Path, points: &[[f64; 3]]) -> Result<(), String> {
-    let km = units::length_km();
+    write_points_in(path, points, units::length_km())
+}
+
+/// Write `points` in km with `km` km to the software's unit of length (`fuka-export` takes the IAU's G M_sun of
+/// [`crate::eos`], the tables' units: [`crate::fuka::km_per_unit`]).
+pub fn write_points_in(path: &Path, points: &[[f64; 3]], km: f64) -> Result<(), String> {
     let mut b = Vec::with_capacity(24 + 24 * points.len());
     b.extend_from_slice(POINTS_MAGIC);
     b.extend_from_slice(&km.to_le_bytes());
@@ -310,7 +321,7 @@ impl RawValues {
 
 /// A points file of [`write_points`], read as lorene-export reads it: the unit of length in km, the number of
 /// points, the coordinates in km.
-fn read_points(points: &Path) -> Result<(f64, usize, Vec<f64>), String> {
+pub(crate) fn read_points(points: &Path) -> Result<(f64, usize, Vec<f64>), String> {
     let bytes = std::fs::read(points).map_err(|e| format!("{}: {e}", points.display()))?;
     if bytes.len() < 24 || &bytes[..8] != POINTS_MAGIC {
         return Err(format!("{}: not a points file of nr-run lorene-points", points.display()));
@@ -325,23 +336,23 @@ fn read_points(points: &Path) -> Result<(f64, usize, Vec<f64>), String> {
 }
 
 /// Little-endian reads from a byte slice.
-struct Cursor<'a> {
-    bytes: &'a [u8],
-    at: usize,
+pub(crate) struct Cursor<'a> {
+    pub(crate) bytes: &'a [u8],
+    pub(crate) at: usize,
 }
 
 impl<'a> Cursor<'a> {
-    fn take(&mut self, k: usize) -> Option<&'a [u8]> {
+    pub(crate) fn take(&mut self, k: usize) -> Option<&'a [u8]> {
         let s = self.bytes.get(self.at..self.at.checked_add(k)?)?;
         self.at += k;
         Some(s)
     }
 
-    fn u64(&mut self) -> Option<u64> {
+    pub(crate) fn u64(&mut self) -> Option<u64> {
         Some(u64::from_le_bytes(self.take(8)?.try_into().ok()?))
     }
 
-    fn f64(&mut self) -> Option<f64> {
+    pub(crate) fn f64(&mut self) -> Option<f64> {
         Some(f64::from_le_bytes(self.take(8)?.try_into().ok()?))
     }
 }
@@ -420,9 +431,46 @@ impl RawValues {
 }
 
 impl LoreneData {
-    /// Read a values file of `lorene-export` and convert it to G = c = M_sun = 1.
+    /// Read a values file of `lorene-export` (or of `fuka-export`: [`crate::fuka`]) and convert it to
+    /// G = c = M_sun = 1.
     pub fn read(path: &Path) -> Result<Self, String> {
+        if crate::fuka::is_fuka_values(path) {
+            return crate::fuka::RawFuka::read(path)?.to_data().map_err(|e| format!("{}: {e}", path.display()));
+        }
         Self::from_raw(RawValues::read(path)?).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// The data of a `kind = "lorene"` or `"fuka"` run and the fluid's equation of state: LORENE's polytrope as a
+    /// Γ-law gas ([`Self::eos`]); for FUKA the run file's, the data checked against it and the pressures taken
+    /// from it ([`crate::fuka::adopt_eos`]). The values file must be of the run file's kind.
+    pub fn load(spec: &crate::runfile::LoreneSpec) -> Result<(Self, crate::eos::Eos), String> {
+        let mut d = Self::read(Path::new(&spec.file))?;
+        match (&spec.fuka, d.info.fuka.is_some()) {
+            (None, false) => {
+                let eos = d.eos()?;
+                Ok((d, eos))
+            }
+            (Some(f), true) => {
+                let eos = crate::fuka::adopt_eos(&mut d, f).map_err(|e| format!("{}: {e}", spec.file))?;
+                Ok((d, eos))
+            }
+            (None, true) => Err(format!("{}: values of fuka-export, but kind = \"lorene\": use kind = \"fuka\"", spec.file)),
+            (Some(_), false) => Err(format!("{}: values of lorene-export, but kind = \"fuka\": use kind = \"lorene\"", spec.file)),
+        }
+    }
+
+    /// Data from converted samples at their points (the software's units), each point once.
+    pub(crate) fn from_parts(info: LoreneInfo, points: &[[f64; 3]], samples: Vec<Sample>) -> Result<Self, String> {
+        let mut index = HashMap::with_capacity(points.len());
+        for (p, &x) in points.iter().enumerate() {
+            if index.insert(key(x), p).is_some() {
+                return Err(format!("the point {x:?} appears twice"));
+            }
+        }
+        if samples.iter().any(|s| !(s.alpha.is_finite() && s.g.iter().chain(&s.k).chain(&s.beta).chain(&s.v).all(|v| v.is_finite()) && s.rho.is_finite() && s.eps.is_finite() && s.p.is_finite())) {
+            return Err("non-finite values".into());
+        }
+        Ok(Self { info, samples, index })
     }
 
     /// Convert raw values (LORENE's units) to the software's.
@@ -459,6 +507,7 @@ impl LoreneData {
             radii: [[s[11] / km, s[12] / km, s[13] / km, s[14] / km], [s[15] / km, s[16] / km, s[17] / km, s[18] / km]],
             centres: raw.centres.map(|c| [[c[0] / km, c[1] / km, c[2] / km], [c[3] / km, c[4] / km, c[5] / km]]),
             data_file: raw.data_file.clone(),
+            fuka: None,
         };
         let a = &raw.arrays;
         let n = a[0].len();
@@ -478,6 +527,8 @@ impl LoreneData {
                 rho: a[19][p] / rho_unit,
                 eps: a[20][p],
                 v: [a[21][p], a[22][p], a[23][p]],
+                p: (gamma1 - 1.0) * (a[19][p] / rho_unit) * a[20][p],
+                ye: f64::NAN,
             });
         }
         if samples.iter().any(|s| !(s.alpha.is_finite() && s.g.iter().chain(&s.k).chain(&s.beta).chain(&s.v).all(|v| v.is_finite()) && s.rho.is_finite() && s.eps.is_finite())) {
@@ -512,7 +563,7 @@ impl LoreneData {
         match first {
             None => Ok(()),
             Some(x) => Err(format!(
-                "the LORENE values do not cover this grid ({missing} points missing, e.g. {x:?}): the grid changed since they were evaluated; run nr-run lorene-points and lorene-export again"
+                "the imported values do not cover this grid ({missing} points missing, e.g. {x:?}): the grid changed since they were evaluated; run nr-run lorene-points (fuka-points) and lorene-export (fuka-export) again"
             )),
         }
     }
@@ -553,12 +604,12 @@ impl LoreneData {
         Ok(crate::eos::Eos::GammaLaw(crate::fluid::GammaLaw { gamma: self.info.gamma }))
     }
 
-    /// The fluid's primitives (ρ, v^i, p) at grid point `x`, with p = (Γ − 1) ρ ε (the ideal gas the fluid
-    /// evolves with; on the polytrope it equals K ρ^Γ).
+    /// The fluid's primitives (ρ, v^i, p) at grid point `x`: LORENE's with p = (Γ − 1) ρ ε (the ideal gas the
+    /// fluid evolves with; on the polytrope it equals K ρ^Γ); FUKA's with the evolution EOS's cold pressure
+    /// ([`Self::load`]).
     pub fn primitive(&self, x: [f64; 3]) -> Prim5 {
-        let s = self.sample(x).unwrap_or_else(|| panic!("LORENE data: no value at {x:?}"));
-        let p = (self.info.gamma - 1.0) * s.rho * s.eps;
-        [s.rho, s.v[0], s.v[1], s.v[2], p]
+        let s = self.sample(x).unwrap_or_else(|| panic!("imported data: no value at {x:?}"));
+        [s.rho, s.v[0], s.v[1], s.v[2], s.p]
     }
 
     /// The largest |p − K ρ^Γ| / (K ρ_max^Γ) over the points: how well the density and the specific energy agree
@@ -612,8 +663,9 @@ impl LoreneData {
             let d = dist(c, centre);
             if rho_c <= 0.0 || d > tolerance {
                 return Err(format!(
-                    "[[initial_data.star_centre]] {} at {c:?} is {d:.4} from {what}, {centre:?}: more than a cell of the finest level ({tolerance:.4}); take the centres from lorene-export --centres",
-                    i + 1
+                    "[[initial_data.star_centre]] {} at {c:?} is {d:.4} from {what}, {centre:?}: more than a cell of the finest level ({tolerance:.4}); take the centres from {}-export --centres",
+                    i + 1,
+                    if self.info.fuka.is_some() { "fuka" } else { "lorene" }
                 ));
             }
             if let Some(k) = k {
@@ -625,6 +677,13 @@ impl LoreneData {
             out.push(crate::fluid_tree::stars::TrackedStar { position: c, radius, rho_c });
         }
         Ok(out)
+    }
+
+    /// p / ρ^Γ at the largest density: the K of a polytrope through the stars' centres (for FUKA's data, which
+    /// state no K; the unused TOV star of a one-level run).
+    pub fn central_k(&self, gamma: f64) -> f64 {
+        let s = self.samples.iter().fold(None::<&Sample>, |m, s| if m.is_none_or(|m| s.rho > m.rho) { Some(s) } else { m });
+        s.map_or(0.0, |s| s.p / s.rho.powf(gamma))
     }
 
     /// The largest rest-mass density.
@@ -644,6 +703,9 @@ impl LoreneData {
 
     /// One line for `nr-run check` and the output's attributes.
     pub fn describe(&self) -> String {
+        if self.info.fuka.is_some() {
+            return crate::fuka::describe(self);
+        }
         let i = &self.info;
         format!(
             "LORENE binary neutron star from '{}': polytrope Γ = {}, K = {:.4} ({}), separation {:.3} ({:.2} km){}, Ω = {:.6} ({:.1} rad/s), baryon masses {} + {}, M_ADM = {}, J = {}, {} points",

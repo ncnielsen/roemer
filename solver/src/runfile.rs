@@ -133,6 +133,20 @@
 //! ```
 //! The equation of state is the data set's polytrope (Γ and K from the file), evolved as a Γ-law gas.
 //!
+//! A binary neutron star imported from FUKA (roadmap 0.10; see [`crate::fuka`]): the same keys with `kind =
+//! "fuka"`, `initial_gauge = "fuka"`, the values of `fuka-export` at the points of `nr-run fuka-points`, and the
+//! evolution's equation of state, which the data must match (`eos_tolerance`, default 0.01, on the pressure):
+//! ```toml
+//! [initial_data]
+//! kind = "fuka"
+//! file = "bns.values"
+//! eos_tolerance = 0.01
+//! [fluid.eos]               # FUKA with a stellarcollapse table; or eos = "…" / gamma_th, or gamma, in [initial_data]
+//! kind = "tabulated"
+//! table = "APRLDP.h5"
+//! cold_temperature = 0.01   # FUKA's T_beta
+//! ```
+//!
 //! Format 1 files are not read.
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
 //! of their parent at a time).
@@ -403,10 +417,11 @@ pub struct StarSpec {
     pub velocity: [f64; 3],
 }
 
-/// `kind = "lorene"`: a binary neutron star imported from LORENE ([`crate::lorene`]).
-#[derive(Clone, Debug, PartialEq)]
+/// `kind = "lorene"`: a binary neutron star imported from LORENE ([`crate::lorene`]); `kind = "fuka"`: one
+/// imported from FUKA ([`crate::fuka`]), the same three steps with FUKA's exporter, `fuka` set.
+#[derive(Clone, PartialEq)]
 pub struct LoreneSpec {
-    /// The values file of `lorene-export`.
+    /// The values file of `lorene-export` (or `fuka-export`).
     pub file: String,
     pub rho_atm: f64,
     /// The initial lapse and shift: from the data set (true), or `[gauge] initial_lapse` and zero shift (false).
@@ -414,6 +429,48 @@ pub struct LoreneSpec {
     /// The stars' centres (`[[initial_data.star_centre]] position`), needed before the values are evaluated by
     /// boxes that follow the stars and by the `track` observer; empty when not given.
     pub star_centres: Vec<[f64; 3]>,
+    /// `kind = "fuka"`: the evolution's equation of state and how closely the data must agree with it; None for
+    /// LORENE (whose polytrope comes from the data set).
+    pub fuka: Option<FukaSpec>,
+}
+
+impl LoreneSpec {
+    /// The run file's kind: "lorene" or "fuka".
+    pub fn kind(&self) -> &'static str {
+        if self.fuka.is_some() { "fuka" } else { "lorene" }
+    }
+
+    /// The command that prints the stars' centres, for messages.
+    pub fn centres_command(&self) -> &'static str {
+        if self.fuka.is_some() { "fuka-export --centres ID.info" } else { "lorene-export --centres RESU.d" }
+    }
+}
+
+/// The `Debug` form is part of a run's checkpoint identity: a LORENE spec prints as the derived form before FUKA's
+/// import (0.10) did.
+impl std::fmt::Debug for LoreneSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("LoreneSpec");
+        d.field("file", &self.file).field("rho_atm", &self.rho_atm).field("gauge_from_data", &self.gauge_from_data).field("star_centres", &self.star_centres);
+        if let Some(x) = &self.fuka {
+            d.field("fuka", x);
+        }
+        d.finish()
+    }
+}
+
+/// `kind = "fuka"` (roadmap 0.10): the fluid's equation of state, which FUKA's data must agree with. FUKA states
+/// its own (a polytrope, a cold 1D table, or a stellarcollapse table through GRHayL) only by name; the run file
+/// gives the evolution's: `[fluid.eos] kind = "tabulated"` (`table` set), a piecewise polytrope (`eos`, `gamma_th`
+/// in `[initial_data]`), or a single polytrope evolved as the Γ-law gas of `gamma`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FukaSpec {
+    /// The table or the piecewise polytrope; None: the Γ-law of `gamma`.
+    pub eos: Option<EosSpec>,
+    pub gamma: f64,
+    /// The largest relative difference between the data's pressure and the evolution EOS's (cold, β-equilibrated)
+    /// pressure at the data's density allowed (over the points above 10⁻³ of the largest density).
+    pub eos_tolerance: f64,
 }
 
 /// The `[initial_data]` section. Its `Debug` form is part of a run's checkpoint identity
@@ -724,7 +781,13 @@ fn fluid_section(root: &toml::Table, id: &toml::Table, initial_data: InitialData
             check_rho(rho_atm, &stars.iter().map(|s| s.rho_c).collect::<Vec<_>>())?;
             Ok(InitialDataSpec::Stars { gamma, rho_atm, stars, eos: Some(es) })
         }
-        _ => Err("[fluid.eos] a tabulated equation of state is available for kind = \"tov\" and \"stars\" (the stars from the table's cold, β-equilibrated slice); imported LORENE data and the XCTS star with a table are not yet".into()),
+        InitialDataSpec::Lorene(mut spec) if spec.fuka.is_some() => {
+            check_rho(spec.rho_atm, &[])?;
+            let f = spec.fuka.as_mut().unwrap();
+            f.eos = Some(es);
+            Ok(InitialDataSpec::Lorene(spec))
+        }
+        _ => Err("[fluid.eos] a tabulated equation of state is available for kind = \"tov\", \"stars\" (the stars from the table's cold, β-equilibrated slice) and \"fuka\" (imported data); imported LORENE data and the XCTS star with a table are not yet".into()),
     }
 }
 
@@ -1010,20 +1073,25 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             };
             InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge })
         }
-        "lorene" => {
-            check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge", "star_centre"])?;
+        kind @ ("lorene" | "fuka") => {
+            let fuka = kind == "fuka";
+            if fuka {
+                check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge", "star_centre", "eos", "gamma", "gamma_th", "eos_tolerance"])?;
+            } else {
+                check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge", "star_centre"])?;
+            }
             let file = text(id, "initial_data", "file", "")?;
             if file.is_empty() {
-                return Err("[initial_data] kind = \"lorene\" needs file = \"…\" (the values of lorene-export)".into());
+                return Err(format!("[initial_data] kind = \"{kind}\" needs file = \"…\" (the values of {kind}-export)"));
             }
             let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
             if rho_atm <= 0.0 {
                 return Err(format!("[initial_data] rho_atm = {rho_atm}: use a positive density"));
             }
-            let gauge_from_data = match text(id, "initial_data", "initial_gauge", "lorene")? {
-                "lorene" => true,
+            let gauge_from_data = match text(id, "initial_data", "initial_gauge", kind)? {
+                g if g == kind => true,
                 "standard" => false,
-                g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"lorene\" (lapse and shift from the data set) or \"standard\" ([gauge] initial_lapse, zero shift)")),
+                g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"{kind}\" (lapse and shift from the data set) or \"standard\" ([gauge] initial_lapse, zero shift)")),
             };
             let mut star_centres = Vec::new();
             match id.get("star_centre") {
@@ -1039,9 +1107,25 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 Some(_) => return Err("[initial_data] star_centre must be [[initial_data.star_centre]] tables".into()),
             }
             if !(star_centres.is_empty() || star_centres.len() == 2) {
-                return Err(format!("[[initial_data.star_centre]]: {} given; a LORENE binary has two stars", star_centres.len()));
+                return Err(format!("[[initial_data.star_centre]]: {} given; a {} binary has two stars", star_centres.len(), if fuka { "FUKA" } else { "LORENE" }));
             }
-            InitialDataSpec::Lorene(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data, star_centres })
+            let fuka = if fuka {
+                // the evolution's equation of state: a piecewise polytrope here (`eos`), a table in [fluid.eos] (set
+                // by fluid_section), or the Γ-law of `gamma`
+                let eos = eos_spec(id, "initial_data")?;
+                let gamma = num(id, "initial_data", "gamma", Some(0.0))?;
+                if eos.is_none() && gamma != 0.0 && !(gamma > 1.0 && gamma < 3.0) {
+                    return Err(format!("[initial_data] gamma = {gamma}: use 1 < gamma < 3"));
+                }
+                let eos_tolerance = num(id, "initial_data", "eos_tolerance", Some(0.01))?;
+                if !(eos_tolerance > 0.0 && eos_tolerance < 1.0) {
+                    return Err(format!("[initial_data] eos_tolerance = {eos_tolerance}: use 0 < eos_tolerance < 1 (a relative difference of the pressures)"));
+                }
+                Some(FukaSpec { eos, gamma, eos_tolerance })
+            } else {
+                None
+            };
+            InitialDataSpec::Lorene(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data, star_centres, fuka })
         }
         "" => return Err("[initial_data] kind is required".into()),
         other => {
@@ -1051,6 +1135,12 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         }
     };
     let initial_data = fluid_section(&root, id, initial_data)?;
+    if let InitialDataSpec::Lorene(LoreneSpec { fuka: Some(f), .. }) = &initial_data
+        && f.eos.is_none()
+        && f.gamma == 0.0
+    {
+        return Err("[initial_data] kind = \"fuka\" needs the evolution's equation of state, which FUKA's must match: [fluid.eos] kind = \"tabulated\" (a stellarcollapse table, as FUKA's grhayl_eos_tabulated), eos = \"…\" or { k0, gammas, densities } (a piecewise polytrope, as FUKA's Cold_PWPoly), or gamma (a single polytrope as a Γ-law gas)".into());
+    }
     // gauge
     let empty = toml::Table::new();
     let ga = match root.get("gauge") {
@@ -1217,7 +1307,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             InitialDataSpec::Xcts(x) if !x.black_holes.is_empty() => x.black_holes.len(),
             InitialDataSpec::Tov { .. } | InitialDataSpec::Stars { .. } => initial_data.star_positions().len(),
             InitialDataSpec::Lorene(x) if !x.star_centres.is_empty() => x.star_centres.len(),
-            InitialDataSpec::Lorene(_) => return Err("[grid] follow with kind = \"lorene\" needs the stars' centres: two [[initial_data.star_centre]] entries (lorene-export --centres RESU.d prints them)".into()),
+            InitialDataSpec::Lorene(x) => return Err(format!("[grid] follow with kind = \"{}\" needs the stars' centres: two [[initial_data.star_centre]] entries ({} prints them)", x.kind(), x.centres_command())),
             _ => return Err("[grid] follow needs initial_data kind = \"punctures\" (or \"xcts\" with black holes) or stars (\"tov\", \"stars\", \"lorene\")".into()),
         };
         if let Follow::Puncture(k) = f {
@@ -1437,7 +1527,7 @@ radius = 10.0
     fn lorene_initial_data() {
         let base = "format = 2\n[grid]\nspacing = 1.0\npoints = 61\n[evolution]\nt_end = 1.0\n[initial_data]\nkind = \"lorene\"\n";
         let rf = parse(&format!("{base}file = \"bns.values\"\n")).unwrap();
-        assert_eq!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { file: "bns.values".into(), rho_atm: 1e-10, gauge_from_data: true, star_centres: Vec::new() }));
+        assert_eq!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { file: "bns.values".into(), rho_atm: 1e-10, gauge_from_data: true, star_centres: Vec::new(), fuka: None }));
         assert!(rf.initial_data.is_star());
         let rf = parse(&format!("{base}file = \"b\"\nrho_atm = 1e-9\ninitial_gauge = \"standard\"\n")).unwrap();
         assert!(matches!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { rho_atm: 1e-9, gauge_from_data: false, .. })));

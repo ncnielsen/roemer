@@ -90,7 +90,8 @@ fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
 /// or a star with a tabulated EOS (roadmap 0.10: D Y_e is evolved by the cell-centred fluid only, so a table runs
 /// there on one level too).
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
-    let tabulated = matches!(&rf.initial_data, InitialDataSpec::Tov { eos: Some(e), .. } if e.table.is_some());
+    let tabulated = matches!(&rf.initial_data, InitialDataSpec::Tov { eos: Some(e), .. } if e.table.is_some())
+        || matches!(&rf.initial_data, InitialDataSpec::Lorene(crate::runfile::LoreneSpec { fuka: Some(crate::runfile::FukaSpec { eos: Some(e), .. }), .. }) if e.table.is_some());
     matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || tabulated
 }
 
@@ -515,9 +516,10 @@ pub fn describe(rf: &RunFile) -> String {
     }
     if let InitialDataSpec::Lorene(spec) = &rf.initial_data {
         let gauge = if spec.gauge_from_data { "lapse and shift from the data set" } else { "standard initial gauge ([gauge] initial_lapse, zero shift)" };
-        s += &match crate::lorene::LoreneData::read(std::path::Path::new(&spec.file)) {
-            Ok(d) => format!("; initial data: {}; ideal gas with that Γ in the evolution, ρ_max = {:.4e}, atmosphere {:e}; {gauge}", d.describe(), d.rho_max(), spec.rho_atm),
-            Err(e) => format!("; initial data: imported from LORENE ({e})"),
+        s += &match crate::lorene::LoreneData::load(spec) {
+            Ok((d, _)) if spec.fuka.is_some() => format!("; initial data: {}; ρ_max = {:.4e}, atmosphere {:e}; {gauge}", d.describe(), d.rho_max(), spec.rho_atm),
+            Ok((d, _)) => format!("; initial data: {}; ideal gas with that Γ in the evolution, ρ_max = {:.4e}, atmosphere {:e}; {gauge}", d.describe(), d.rho_max(), spec.rho_atm),
+            Err(e) => format!("; initial data: imported from {} ({e})", if spec.fuka.is_some() { "FUKA" } else { "LORENE" }),
         };
     }
     if let InitialDataSpec::Xcts(x) = &rf.initial_data {
@@ -2025,14 +2027,18 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         InitialDataSpec::Lorene(spec) => (0.0, 0.0, spec.rho_atm, 1.0, 0.0, None),
         _ => unreachable!(),
     };
-    let lorene = match &rf.initial_data {
-        InitialDataSpec::Lorene(spec) => Some((spec, crate::lorene::LoreneData::read(Path::new(&spec.file))?)),
-        _ => None,
+    let (lorene, imported_eos) = match &rf.initial_data {
+        InitialDataSpec::Lorene(spec) => {
+            let (d, eos) = crate::lorene::LoreneData::load(spec)?;
+            (Some((spec, d)), Some(eos))
+        }
+        _ => (None, None),
     };
-    // the equation of state: the run file's, or for imported data the data set's polytrope (a Γ-law gas)
-    let (eos, k, rho_c) = match &lorene {
-        Some((_, d)) => (d.eos()?, d.info.k, d.rho_max()),
-        None => (rf.initial_data.fluid_eos().expect("a star"), k, rho_c),
+    // the equation of state: the run file's, or for imported data LORENE's polytrope (a Γ-law gas) or the run
+    // file's for FUKA's (checked against the data)
+    let (eos, k, rho_c) = match (&lorene, imported_eos) {
+        (Some((_, d)), Some(eos)) => (eos, if d.info.k.is_finite() { d.info.k } else { d.central_k(eos.gamma_arg()) }, d.rho_max()),
+        _ => (rf.initial_data.fluid_eos().expect("a star"), k, rho_c),
     };
     for o in &rf.observe {
         if !["constraints", "adm", "fluid", "horizon", "fields", "tracers"].contains(&o.kind.as_str()) {

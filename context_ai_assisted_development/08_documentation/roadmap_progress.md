@@ -553,6 +553,17 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       The 0.9 benchmark run files in `studies/neutron-star-merger/` (N = 64, 96, 128 equivalents). Open: FUKA,
       piecewise-polytropic and tabulated data sets, adaptive refinement with imported data, the runs on the 4090.
       *Merged 15 Dec (0.9 release candidate, on main after 0.8.1; LORENE; FUKA in 0.10 with the frontier study). On the RTX 4090 (15 Dec, integration branch integrate-0.9): the integrated 0.9 GPU suite 43/43 incl. the slow tests, GR16 and GR17 passed on the card. GR15 included.*
+      *15 Dec 2026 (0.10, FUKA importer; helper worktree branch on feat/tabulated-eos 42a6c40, not merged):
+      `kind = "fuka"` on LORENE's import path (`LoreneSpec::fuka`, module `fuka`, values format NRFVAL01,
+      `nr-run fuka-points`, `tools/fuka-export` after FUKA's `CFMS_BNS_Exporter::export_pointwise`, FUKA commit
+      34513e8 of 18 Apr 2026, bitbucket.org/fukaws/fuka). FUKA exports α, β^i (usual sign), γ_ij = ψ⁴δ_ij,
+      K_ij = ψ⁴Ã_ij, ρ, ε, p, v^i in Cactus units, no Y_e/T; fuka-export adds Y_e from GRHayL's β-equilibrium at
+      T_beta. The evolution's EOS from the run file (table / piecewise polytrope / Γ-law), checked against the data
+      (`eos_tolerance`), the fluid started on its cold β-equilibrated pressure. Synthetic tests: fields to
+      round-off, table binary with chains equal to `kind = "stars"` to 2e-14. Not done: fuka-export not compiled
+      (FUKA's build dependencies missing on the laptop: Boost, MPI, ScaLAPACK, FFTW/GSL headers; sudo needed), so no
+      real FUKA data set, no t = 0 constraints / masses against FUKA, no evolution from FUKA data yet. Open: the
+      study's APRLDP data set and table (authors or SROEOS).*
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
 - [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
       as built-in matter models on the processor and the GPU.
@@ -896,6 +907,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 16:45: 0.10 FUKA importer on a helper worktree branch (on feat/tabulated-eos 42a6c40; not merged): `kind = "fuka"`, `nr-run fuka-points`, `tools/fuka-export` (written, not compiled: FUKA needs Boost, MPI, ScaLAPACK, FFTW and GSL dev packages, sudo), values NRFVAL01 with Y_e; EOS from the run file checked against the data. Synthetic tests pass (table binary on chains equal to `kind = "stars"` to 2e-14); CPU suite 366 passed, 0 failed (31 ignored); clippy no new warnings; mdbook pass; no GPU code changed. Next: install the packages, build FUKA and GRHayL, make a low-resolution BNS, check constraints/masses/short evolution; the study's APRLDP table.
 - 15 Dec 2026, 14:57: 0.10 tabulated nuclear EOS done on a helper worktree branch (on release-0.9-rc ce2372a; not merged): `eos::tabulated` (stellarcollapse HDF5, trilinear, exact T(ε) inversion, Palenzuela con2prim, β-equilibrium cold slice), `[fluid.eos] kind = "tabulated"`, evolved D Ye with refluxing, cells keep T; CPU and GPU kernels. CPU suite 405 passed, 0 failed (32 ignored); GPU crate emulated 49 passed (new GF16, GF17, GR23), 2 ignored; hip check, clippy (no new warnings in the touched files), mdbook pass; old equations of state unchanged: four shortened runs (the release test's collapsing star to t = 1, a SLy star one level with WENO-Z/HLLC/positivity, two SLy stars on chains with MP5/HLLC coupled, a Γ = 2 star on two levels) equal the ce2372a build bit for bit; LS220 checked (scratchpad, not in git). Next: GF16, GF17, GR23 on the RTX 4090; FUKA import with a table; the study's APR (SROEOS) table.
 - 15 Dec 2026, 11:02: 0.9 release candidate: feat/bns-benchmark merged onto main (0.8.1 + Study 3 move + BSSN results) on a worktree branch; out-of-core trees not merged (0.10). CHANGELOG: the 0.9 entries under Unreleased, 0.8.1 and older byte-identical to main. CPU suite 353 passed, 0 failed (30 ignored); GPU crate emulated 47 passed (incl. GP19, GR10 BSSN; GF1–GF15, GR11, GR15–GR17), 2 ignored; clippy no new warnings. Release-test inputs: the star and head-on cases (shortened, CPU) equal main's build bit for bit.
 - 15 Dec 2026, 09:28: user decision: release 0.9 with the coarse and medium benchmark resolutions (about 16 Dec); the fine one runs afterwards on the RTX 4090 (fits in-core with the pooled work arrays of feat/out-of-core-trees, ~20.5 GB planned) and is added to Study 4 when done (~20 Dec). Out-of-core trees done on that branch (GR18–GR21 bit for bit in emulation); the host tier writes terabytes per hour when large parts stream, so an NVMe tier only for the coarsest boxes, if ever.

@@ -294,7 +294,8 @@ D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as dens
   says so). Adaptive refinement isn't available with imported data. A synthetic data set (a TOV star in
   lorene-export's format) runs on two fixed levels on the processor and, bit for bit the same, on the GPU (tests
   `lorene::tests::a_refined_run_from_imported_data` and GR15); a synthetic binary with chains likewise (GR16).
-- Piecewise-polytropic and tabulated equations of state (5d, 5e), and FUKA data sets.
+- Piecewise-polytropic and tabulated equations of state (5d, 5e) for LORENE's data. FUKA's data, with any of
+  them, are imported since 0.10: see [Importing FUKA data](fuka.md).
 - `device = "gpu"`: refined runs from imported data are checked against the processor bit for bit (GR15, run
   without a card through the GPU crate's `emulate` feature); one-level runs set up the same objects as on the
   processor and haven't been tried on a card with imported data yet.
