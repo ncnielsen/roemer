@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.8.1] — 2026-12-14
+## [0.8.1] — 2026-12-15
 
 BSSN as a fourth formulation, for comparisons with published runs that used it: the moving-puncture BSSN with the
 conformal factor χ of Brügmann et al. 2008, on the processor and the GPU with the same results bit for bit. With it

@@ -783,6 +783,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 01:43: RELEASE 0.8.1 published (pre-approved): six crates, PyPI 0.8.1 (7 Python tests on the wheel), tag v0.8.1, guide at v0.8.1, website (version plan, milestones, capabilities, news). Integration test 17/17. The changelog heading was written on the 14th; the release went out after midnight, so it is dated 15 Dec in the repository (the published crates' copy says the 14th).
 - 14 Dec 2026, 23:40: 2g-b: BSSN at 1.5× resolution puts R1's Ψ₄ peak at r = 40 at t = 212.2 (coarse 210.3), common horizon from 160 (158): BSSN converges towards Z4c (213.1–213.6 at every resolution). So the formulation does not explain the ~7 M to the paper either; the coarse BSSN run was simply less accurate. Checked: the paper's pre-collapsed lapse is α = ψ₀⁻² with ψ₀ = ψ_BL + u (its Eqs. 4, 8), the same as ours (the full ψ).
 - 14 Dec 2026, 22:27: 5l done on branch feat/tracers-5l (tracers: trilinear, Heun on the evolution's states, Foucart et al. 2021 Bernoulli/geodesic unbound criteria; rotation test order 2.00; GF3 extended). Merge note: the refined-fluid GPU path must copy the state back at tracer steps.
 - 14 Dec 2026, 22:24: user pre-approved release 0.9 (crates.io and PyPI), to be published once its integration test (and the benchmark study's GPU checks) pass.
