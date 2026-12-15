@@ -25,6 +25,10 @@ All notable changes are recorded here. The format follows
   followed coupled, a static star in Cowling), GR20 (GR17's benchmark combination from a run file with every box in
   host memory, stopped and resumed), GR21 (a binary with chains from a run file, mixed plan, stopped and resumed),
   each comparing every value with in-core and the processor; GR22 measures the traffic (ignored by default).
+  The `emulate` feature now models what made GR18 and GR19 fail on the RTX 4090 at first: copies to and from pinned
+  host memory are asynchronous (a download reaches host memory only at a synchronize), and the pool's buffers come
+  filled with NaN. The fix: the host synchronizes the stream before it reads or writes a box's host copy and before
+  host copies are freed.
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as
