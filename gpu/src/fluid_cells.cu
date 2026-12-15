@@ -319,7 +319,8 @@ extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, doubl
 // FluidTree::fill_ghosts: every ghost cell of a refined box from its parent's cells at the time weights
 // (w_old, w_new), by the limited linear prolongation of fluid_cells::prolong (the parent cell's value plus
 // ±¼ of the minmod slope along each axis). The parent cell of child cell c is off + c/2 per axis. nv values per
-// cell: 5 (u), or 1 (D Y_e: fluid_cells::prolong_scalar, the same operations on one component).
+// cell: 5 (u), 1 (D Y_e: fluid_cells::prolong_scalar, the same operations on one component) or 6 (the optical
+// depths of the neutrino leakage, with w_old = 1, w_new = 0: the parent's values as they are).
 extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const double* __restrict__ u_old, const double* __restrict__ u_new,
                                      int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv) {
     long ncells = (long)nc * nc * nc;
@@ -333,7 +334,7 @@ extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const doubl
     int pc[3];
     for (int a = 0; a < 3; a++) pc[a] = off[a] + c[a] / 2;
 #define PIDX(x) ((((long)(x)[0] * pnc + (x)[1]) * pnc + (x)[2]) * nv)
-    double cv[5], out[5];
+    double cv[6], out[6];
     long ic = PIDX(pc);
     for (int v = 0; v < nv; v++) cv[v] = w_old * u_old[ic + v] + w_new * u_new[ic + v];
     for (int v = 0; v < nv; v++) out[v] = cv[v];
@@ -356,13 +357,13 @@ extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const doubl
 
 // FluidTree::restrict: the m³ parent cells under a child's active cells (parent index off + g/2 + i per axis, g the
 // child's ghost layers) take the mean of their eight children (summed from +0.0 in the order d = 0..7, times 0.125)
-// (nv values per cell: 5, or 1 for D Y_e)
+// (nv values per cell: 5, 1 for D Y_e, 6 for the optical depths)
 extern "C" __global__ void fc_restrict(double* __restrict__ pu, const double* __restrict__ cu, int pnc, int cnc, int offx, int offy, int offz, int m, int ghost, int nv) {
     long cnt = (long)m * m * m;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= cnt) return;
     int i = t / ((long)m * m), j = (t / m) % m, k = t % m;
-    double s[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
+    double s[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     for (int d = 0; d < 8; d++) {
         long q = ((long)(ghost + 2 * i + (d >> 2)) * cnc + ghost + 2 * j + ((d >> 1) & 1)) * cnc + ghost + 2 * k + (d & 1);
         for (int v = 0; v < nv; v++) s[v] += cu[q * nv + v];

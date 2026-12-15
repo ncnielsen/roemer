@@ -24,7 +24,26 @@ All notable changes are recorded here. The format follows
   with refluxing). The other equations of state are unchanged bit for bit (`Eos::Tabulated`, `Tabulated`,
   `Table`, `Eos::enthalpy_t`, `CellFluid::dye`/`ye`/`temp`, `FluidTree::set_ye`/`total_ye`,
   `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. Not yet:
-  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output, neutrino sources.
+  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output.
+- Neutrino leakage (roadmap 0.10, the source layer of the M1 transport to come): `[neutrinos] scheme = "leakage"`
+  (keys `sweeps`, `initial_sweeps`, `initial_tolerance`, `diffusion_factor`, `processes`) with a tabulated EOS, and
+  the `neutrinos` observer (L, N and mean energy of ν_e, ν̄_e, ν_x). Module `neutrinos`: the scheme of the 0.10
+  reference study's code family (THC's rates after Galeazzi et al. 2013 and Radice et al. 2016; IllinoisGRMHD's
+  NRPyLeakage, Werneck et al. 2023): Ruffert, Janka & Schäfer 1996 (A&A 311, 532) appendices A and B for the
+  opacities and the β-process, pair-annihilation and plasmon-decay rates with their blocking factors, bremsstrahlung
+  after Burrows et al. 2006 as NRPyLeakage, Fermi integrals of Takahashi et al. 1978, effective rates with
+  t_diff = 6 τ²/(cκ), optical depths by the path of least resistance of Neilsen et al. 2014 (face neighbours,
+  Jacobi sweeps; converged over all levels at the start, one sweep per box step; ghost cells from the parent,
+  restriction by means). Coupling operator split at the start of each box step as THC (Radice et al. 2016, app. B):
+  τ and D Y_e semi-implicit, S_i explicit; refluxing untouched; the leaked neutrinos are not in the stress-energy.
+  The table's composition block (`mu_e`, `mu_p`, `mu_n`, `Xn`, `Xp`, interpolated trilinearly:
+  `Table::composition_at`, `Table::set_composition`). Checkpoints carry the optical depths; without the section runs
+  and checkpoints are unchanged. GPU: `leakage.cu` (the same operations; exponentials by `eos_exp`, the constants
+  from the host), the composition in `eos.cu`, bit for bit (emulated: GF22 device functions, GF23 one level, GR26
+  refined, coupled and Cowling). Tests: rates against Ruffert et al. written out independently (4 × 10⁻¹⁴), Fermi
+  integrals against quadrature, a uniform sphere's optical depth, NRPyLeakage's optically thin gas against the
+  one-zone equations, zero rates bit for bit, the energy and lepton budget against the luminosities, a run file
+  stopped and resumed, LS220 (ignored test). Guide: new page "Neutrinos: leakage".
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

@@ -117,6 +117,14 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
 /// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`nr-run
 /// lorene-points` writes both for refined runs), no interpolation.
 fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<FluidTree, String> {
+    let mut ft = build_fluid_tree_without_neutrinos(rf, lorene)?;
+    if let Some(lk) = rf.evolution.neutrinos {
+        ft.enable_leakage(lk)?;
+    }
+    Ok(ft)
+}
+
+fn build_fluid_tree_without_neutrinos(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<FluidTree, String> {
     let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf, lorene)?;
     let mut r = layout(rf)?;
     if let (InitialDataSpec::Lorene(spec), Some(d)) = (&rf.initial_data, lorene) {
@@ -206,6 +214,10 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
                 c.f64s(&f.ye);
                 c.f64s(&f.temp);
             }
+            if !f.tau.is_empty() {
+                // neutrino leakage: the optical depths
+                c.f64s(&f.tau.iter().flatten().copied().collect::<Vec<_>>());
+            }
         }
     }
     c.f64s(&tracked.iter().flatten().copied().collect::<Vec<_>>());
@@ -235,6 +247,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     let t = c.f64s()?[0];
     let n_levels = c.u64()? as usize;
     let tab = ft.has_ye();
+    let leak = ft.leakage.is_some();
     let mut layout = Vec::new();
     let mut data = Vec::new();
     for _ in 0..n_levels {
@@ -249,8 +262,9 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             let older = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
             let (u, q) = (c.f64s()?, c.f64s()?);
             let ye = if tab { Some((c.f64s()?, c.f64s()?, c.f64s()?)) } else { None };
+            let tau = if leak { Some(c.f64s()?) } else { None };
             lv.push((n, [o[0], o[1], o[2]], parent));
-            dv.push((raw, older, u, q, ye));
+            dv.push((raw, older, u, q, ye, tau));
         }
         layout.push(lv);
         data.push(dv);
@@ -261,7 +275,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     let mut fluids = Vec::new();
     for (l, dv) in data.into_iter().enumerate() {
         let mut lv = Vec::new();
-        for (i, (raw, older, u, q, ye)) in dv.into_iter().enumerate() {
+        for (i, (raw, older, u, q, ye, tau)) in dv.into_iter().enumerate() {
             let nd = &mut ft.tree.levels[l][i];
             if raw.len() != nd.grid.raw().len() {
                 return Err("checkpoint: box sizes differ".into());
@@ -279,6 +293,9 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
                 f.dye = dye;
                 f.ye = y;
                 f.temp = t;
+            }
+            if let Some(tau) = tau {
+                f.tau = tau.chunks(6).map(|v| std::array::from_fn(|k| v[k])).collect();
             }
             ft.tree.set_older(l, i, older);
             lv.push(f);
@@ -305,8 +322,8 @@ fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
 
 pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves)", o.kind));
+        if !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves", "neutrinos"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves, neutrinos)", o.kind));
         }
     }
     validate(rf)?;
@@ -320,7 +337,14 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let lorene = lorene_of(rf)?;
     let (_, rho_atm, stars, _, _) = stars_of(rf, lorene.as_ref())?;
     let followed = tracked_stars(rf, lorene.as_ref(), &stars)?;
-    let mut ft = build_fluid_tree_with(rf, lorene.as_ref())?;
+    let mut ft = build_fluid_tree_without_neutrinos(rf, lorene.as_ref())?;
+    let mut leak_note = None;
+    if let Some(lk) = rf.evolution.neutrinos {
+        let (its, change) = ft.enable_leakage(lk)?;
+        let note = format!("neutrino leakage (crate::neutrinos): initial optical depths after {its} sweeps, relative change {change:.1e}");
+        log(&format!("{name}: {note}"));
+        leak_note = Some(note);
+    }
     let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
     let centre = rf.grid.centre;
     // the excised region: about the centre of the horizon observer (its `centre` key, else the grid centre)
@@ -334,6 +358,9 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let mut out = RunOutput::new();
     for (k, v) in attrs {
         out.set_attr(k, v);
+    }
+    if let Some(n) = &leak_note {
+        out.set_attr("neutrinos", n);
     }
     let mut desc: Vec<String> = stars
         .iter()
@@ -387,6 +414,8 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"].map(String::from).to_vec(),
             "waves" => waves_columns(o, &ft.tree),
             "track" => std::iter::once("t".to_string()).chain((1..=followed.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
+            // luminosities (erg/s), number rates (1/s), mean energies (MeV); nux: the four heavy species together
+            "neutrinos" => ["t", "L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"].map(String::from).to_vec(),
             _ => ["t", "rho_c", "rho_max", "rest_mass", "alpha_c"].map(String::from).to_vec(),
         };
         let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
@@ -543,6 +572,11 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     }
                 }
                 "track" => std::iter::once(t).chain(tracked.iter().flatten().copied()).collect(),
+                "neutrinos" => {
+                    let l = ft.luminosities(gpu.is_some());
+                    let e = |k: usize| if l[3 + k] > 0.0 { l[k] / l[3 + k] / crate::neutrinos::MEV_ERG } else { 0.0 };
+                    vec![t, l[0], l[1], l[2], l[3], l[4], l[5], e(0), e(1), e(2)]
+                }
                 "waves" => waves_row(o, &ft.tree, t),
                 _ => vec![t, ft.density_at(centre), ft.max_density(), ft.rest_mass(), ft.lapse_at(centre)],
             };
