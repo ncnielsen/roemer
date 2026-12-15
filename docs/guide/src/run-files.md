@@ -342,6 +342,44 @@ It is rewritten every five minutes and at the end.
 folder, with the previous one kept. Running the same command again resumes from it, and the result
 equals an uninterrupted run bit for bit. A checkpoint written by a different run file is refused.
 
+### Branching from a checkpoint
+
+To try other numerics on a run that has already got somewhere (say, more dissipation from just before the merger),
+you don't have to start again from t = 0. Start a new run file from the old run's checkpoint:
+
+```sh
+cp results/checkpoints/bns.ckpt bns_t1650.ckpt        # keep a copy: the run overwrites its checkpoint
+nr-run run --out branches --from bns_t1650.ckpt bns_ko02.toml
+```
+
+The branch starts from the checkpoint's state at its time and evolves with the numerics of its own run file. It is
+available for stars on refined levels (refined fluid runs, processor and GPU alike).
+
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `courant`, `t_end`, `device`, the
+  `fluid_*` and `atm_*` keys, and the gauge's parameters (`lapse`, `shift`, `eta`, `kappa1`, `kappa2`). Observers
+  may differ too.
+- **What must be the same:** everything that defines the state and its layout. That is `[grid]`, `[initial_data]`,
+  the formulation (`[gauge] scheme`) and `cowling`. The reconstruction may change between `wenoz`, `ppm` and
+  `mp5`, but not to or from `mc`, because that changes the fluid's ghost cells. A branch that breaks one of these
+  rules is refused, and the message names what differs.
+- **Output:** a fresh `<name>.h5` that starts at the checkpoint's time. Its root attributes record where it came
+  from: `branch_from` (the checkpoint), `branch_time`, `branch_step`, `branch_original_run_file` (the original's
+  run file, or its identity if it was not run by nr-run), `branch_original_version` and `branch_original_git_commit`,
+  and `branch_observers_continued`.
+- **Observers:** an observer that is unchanged and at the same position in the list continues where it was. It keeps
+  its next output time, its horizon radius and, if the time step is also unchanged, its tracers. Any other observer
+  starts fresh at the checkpoint's time: its outputs fall on the multiples of its `every`, and new tracers are
+  placed at the branch's first tracer step.
+- **With an unchanged time step,** steps are counted as in the original run. A branch with an identical run file
+  writes the original's rows from the checkpoint's time on, bit for bit.
+- **With another Courant factor,** steps are counted from the checkpoint's time (stored as `branch_t0`). The first
+  step interpolates the refinement boundaries linearly in time, as after a regrid, because the parents' earlier
+  states lie one old step back.
+
+A branch is checkpointed like any run: run the same command again and it resumes from its own checkpoint, ignoring
+`--from`. A run keeps only its latest checkpoint and the one before it (`.prev`). To branch from several times, copy
+the checkpoint while the original runs.
+
 ## Format versions
 
 The run-file format will change as the software grows, and you'll want your old files to keep working when it

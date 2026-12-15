@@ -437,12 +437,14 @@ pub struct TracerObserver {
     pub mass_per_tracer: f64,
     /// The evolution's (coarse) time step.
     pub dt: f64,
+    /// Whether the tracers have been placed (at the first tracer step; restored from a checkpoint).
+    pub placed: bool,
 }
 
 impl TracerObserver {
     /// The observer `o`, its series named `name`, on an evolution with (coarse) time step `dt`.
     pub fn new(o: &ObserveSpec, name: &str, dt: f64) -> Result<Self, String> {
-        Ok(Self { name: name.to_string(), spec: TracerSpec::parse(o)?, tracers: Vec::new(), mass_per_tracer: f64::NAN, dt })
+        Ok(Self { name: name.to_string(), spec: TracerSpec::parse(o)?, tracers: Vec::new(), mass_per_tracer: f64::NAN, dt, placed: false })
     }
 
     /// Whether coarse step `s` is a tracer step.
@@ -520,10 +522,8 @@ impl TracerObserver {
                 _ => return Err(format!("[{}] tracers: tracer {} at {x:?} is not on the grid", self.name, k + 1)),
             }
         }
-        out.declare(&self.name, &SUMMARY);
-        for k in 0..self.tracers.len() {
-            out.declare(&self.series_name(k), &COLUMNS);
-        }
+        self.placed = true;
+        self.declare(out);
         let how = match &self.spec.placement {
             Placement::Mass { .. } => format!("placed by rest mass, {m:.6e} each"),
             Placement::Lattice { .. } => "on a lattice".to_string(),
@@ -542,6 +542,15 @@ impl TracerObserver {
             ),
         );
         Ok(())
+    }
+
+    /// Declare the observer's series in `out` (done when placed; for a run branched from a checkpoint with the
+    /// tracers restored, into its fresh output).
+    pub fn declare(&self, out: &mut RunOutput) {
+        out.declare(&self.name, &SUMMARY);
+        for k in 0..self.tracers.len() {
+            out.declare(&self.series_name(k), &COLUMNS);
+        }
     }
 
     /// One Heun step of length `dt` on the field at the new time.
@@ -604,13 +613,14 @@ impl TracerObserver {
         out.push(&self.name, &[t, counts[0] as f64, counts[1] as f64, counts[2] as f64, counts[3] as f64, counts[3] as f64 * self.mass_per_tracer]);
     }
 
-    /// The observer's work at coarse step `s` (time `t`): place the tracers at the first step, advance them at
+    /// The observer's work at coarse step `s` (time `t`): place the tracers at the first tracer step (step 0, or
+    /// the first of a run branched from a checkpoint with new tracers), advance them at
     /// every tracer step, and write them when their output (`next`, every `every`) is due.
     pub fn at_step(&mut self, field: &dyn FluidField, s: usize, t: f64, next: &mut f64, every: f64, out: &mut RunOutput) -> Result<(), String> {
         if !self.is_step(s) {
             return Ok(());
         }
-        if s == 0 {
+        if !self.placed {
             self.place(field, out)?;
         } else {
             self.advance(field, self.spec.integrate_every as f64 * self.dt);
@@ -648,6 +658,7 @@ impl TracerObserver {
             return Err("checkpoint: tracer state has the wrong length".into());
         }
         self.mass_per_tracer = v[0];
+        self.placed = true;
         self.tracers = v[2..]
             .chunks(PER)
             .map(|c| Tracer {

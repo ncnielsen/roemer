@@ -7,6 +7,18 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Branching a run from a checkpoint with changed numerics: `nr-run run --from CHECKPOINT FILE.toml`
+  (`RunOptions::branch_from`; refined fluid runs, processor and GPU). The grid, initial data, formulation, `cowling`
+  and the fluid's ghost cells must match the checkpoint's run file. The numerics may differ: dissipation, courant,
+  t_end, device, `fluid_*`, `atm_*`, the gauge's parameters and the observers. The comparison reads the identity the
+  checkpoint already holds, so checkpoints of 0.9 runs can be branched from. The branch writes a fresh output from
+  the checkpoint's time. Its root attributes record where it came from: `branch_from`, `branch_time`,
+  `branch_original_run_file` and others. Unchanged observers continue; new ones start at the branch time. With an
+  identical run file the branch equals the straight run bit for bit; with another Courant factor, steps count from
+  the branch time. Why: the experiments on the benchmark's post-merger growth (dissipation, Courant, gauge) can then
+  start at t ≈ 1650 instead of 0. Tests: the identity check, a CPU branch (identical, changed dissipation and
+  Courant with a stop and resume, grid refused), and an emulated GPU branch from a processor checkpoint and from a
+  GPU checkpoint. Guide: "Branching from a checkpoint" in the run-file reference.
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as
