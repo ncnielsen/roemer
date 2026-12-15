@@ -1,0 +1,551 @@
+//! Tests of the M1 transport's core (R22 = Radice et al. 2022, arXiv:2111.14858, sec. 4): the closure's limits, the
+//! source Jacobian, equilibration, the diffusion limit (static and moving), the optically thin beam through a
+//! velocity jump, the shadow of an absorbing cylinder, the homogeneous sphere, and transport without matter.
+
+use super::*;
+
+/// Flat space.
+pub(crate) fn flat_metric() -> Metric {
+    let g = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0];
+    Metric { g, gi: g, sqrtg: 1.0, k: [0.0; 6], alpha: 1.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] }
+}
+
+/// A box of cells in flat space, centred on the origin, with the fluid's velocity `vel(x)`.
+struct Slab {
+    dims: [usize; 3],
+    h: f64,
+    metric: Vec<Metric>,
+    vel: Vec<[f64; 3]>,
+    rad: Vec<Rad>,
+    chi: Vec<[f64; NS]>,
+}
+
+impl Slab {
+    fn new(dims: [usize; 3], h: f64, vel: impl Fn([f64; 3]) -> [f64; 3]) -> Self {
+        let n = dims[0] * dims[1] * dims[2];
+        let mut s = Self { dims, h, metric: vec![flat_metric(); n], vel: vec![[0.0; 3]; n], rad: vec![[0.0; NR]; n], chi: vec![[1.0 / 3.0; NS]; n] };
+        for p in 0..n {
+            s.vel[p] = vel(s.x(p));
+        }
+        s
+    }
+    fn len(&self) -> usize {
+        self.dims[0] * self.dims[1] * self.dims[2]
+    }
+    fn coords(&self, p: usize) -> [usize; 3] {
+        [p / (self.dims[1] * self.dims[2]), (p / self.dims[2]) % self.dims[1], p % self.dims[2]]
+    }
+    /// The centre of cell `p`.
+    fn x(&self, p: usize) -> [f64; 3] {
+        let c = self.coords(p);
+        std::array::from_fn(|a| (c[a] as f64 + 0.5 - 0.5 * self.dims[a] as f64) * self.h)
+    }
+    fn cells(&self) -> Cells<'_> {
+        Cells { dims: self.dims, h: self.h, ghost: 2, metric: &self.metric, vel: &self.vel }
+    }
+    /// `steps` steps of `dt`, coefficients `coef(x)` (fixed), ghosts by `fill` (outflow when None).
+    fn run(&mut self, prm: &[f64], coef: &(dyn Fn([f64; 3]) -> Coef + Sync), dt: f64, steps: usize, fill: Option<&dyn Fn(&Cells, &mut [Rad], [f64; 3], usize)>) -> usize {
+        let xs: Vec<[f64; 3]> = (0..self.len()).map(|p| self.x(p)).collect();
+        let co: Vec<Coef> = xs.iter().map(|x| coef(*x)).collect();
+        let mut fallbacks = 0;
+        for _ in 0..steps {
+            let (mut rad, mut chi) = (std::mem::take(&mut self.rad), std::mem::take(&mut self.chi));
+            let g = self.cells();
+            let mut f = |u: &mut [Rad], _frac: f64| {
+                outflow(&g, u);
+                if let Some(fl) = fill {
+                    for p in 0..u.len() {
+                        if !g.active(p) {
+                            fl(&g, u, xs[p], p);
+                        }
+                    }
+                }
+            };
+            let r = step(prm, &g, &mut rad, &mut chi, &|p, _, _, _| co[p], None, dt, &mut f);
+            fallbacks += r.fallbacks;
+            self.rad = rad;
+            self.chi = chi;
+        }
+        fallbacks
+    }
+    /// E of species 0 along the x axis (the active cells of the middle row).
+    fn profile(&self) -> Vec<(f64, f64)> {
+        let [nx, ny, nz] = self.dims;
+        (2..nx - 2).map(|i| (i * ny + ny / 2) * nz + nz / 2).map(|p| (self.x(p)[0], self.rad[p][1])).collect()
+    }
+}
+
+/// Only species 0 interacts: η, κ_a, κ_s (and the same for the number).
+fn coef1(eta: f64, ka: f64, ks: f64) -> Coef {
+    let mut c = [0.0; NCOEF];
+    c[K_ETA] = eta;
+    c[K_KA] = ka;
+    c[K_KS] = ks;
+    c[K_ETA0] = eta;
+    c[K_KA0] = ka;
+    c
+}
+
+/// The closure's limits: radiation at rest and isotropic (F = 0) has χ = 1/3; free streaming (|F| = E) χ = 1;
+/// trapped radiation in a moving fluid (J = B, H = 0: E = (4W² − 1)B/3, F_i = (4/3)BW²v_i) has ξ = 0 although
+/// |F|/E = 4Wv²... ≠ 0 (why R22 computes ξ from the fluid frame), and a beam streaming through a moving fluid χ = 1.
+#[test]
+fn closure_limits() {
+    let m = flat_metric();
+    let rest = frame(&m, [0.0; 3]);
+    let iso = closure(1.0, &[0.0; 3], &rest, &m, false);
+    assert!((iso.chi - 1.0 / 3.0).abs() < 1e-15 && (iso.j - 1.0).abs() < 1e-15, "{iso:?}");
+    let beam = closure(1.0, &[0.0, 1.0, 0.0], &rest, &m, false);
+    assert!((beam.chi - 1.0).abs() < 1e-12, "{beam:?}");
+    // P^yy = E for the beam
+    assert!((beam.p[3] - 1.0).abs() < 1e-12);
+    let mv = frame(&m, [0.6, 0.0, 0.0]);
+    let w2 = mv.w * mv.w;
+    let trapped = closure((4.0 * w2 - 1.0) / 3.0, &[4.0 / 3.0 * w2 * 0.6, 0.0, 0.0], &mv, &m, false);
+    assert!((trapped.chi - 1.0 / 3.0).abs() < 1e-10 && (trapped.j - 1.0).abs() < 1e-12, "{trapped:?}");
+    // a beam along y seen from a fluid moving along x: still free streaming in the fluid frame
+    let b2 = closure(1.0, &[0.0, 1.0, 0.0], &mv, &m, false);
+    assert!((b2.chi - 1.0).abs() < 1e-10, "{b2:?}");
+    // in between: |F|/E = 0.5 at rest gives ξ = 0.5, χ = 1/3 + 0.25 (6 − 1 + 1.5)/15
+    let mid = closure(1.0, &[0.5, 0.0, 0.0], &rest, &m, false);
+    assert!((mid.chi - (1.0 / 3.0 + 0.25 * 6.5 / 15.0)).abs() < 1e-12, "{mid:?}");
+    // a moving fluid and partly free radiation: the root satisfies ξ_c(ξ) = ξ
+    let x = closure(1.0, &[0.3, 0.4, -0.2], &frame(&m, [0.3, -0.2, 0.1]), &m, false);
+    let xi = ((x.chi - 1.0 / 3.0) * 15.0).max(0.0); // not inverted; check self-consistency instead
+    let _ = xi;
+    let h2 = x.h[0] * x.h[0] + x.h[1] * x.h[1] + x.h[2] * x.h[2] - x.hn * x.hn;
+    let z = h2.sqrt() / x.j;
+    assert!((dthin_of(z) - x.dthin).abs() < 1e-12, "ξ = {z}, d_thin {} vs {}", dthin_of(z), x.dthin);
+    println!("closure: at rest chi = {:.6} (F = 0), {:.6} (|F| = E), {:.6} (|F|/E = 0.5); trapped radiation moving with v = 0.6: chi = {:.3e} + 1/3", iso.chi, beam.chi, mid.chi, trapped.chi - 1.0 / 3.0);
+}
+
+/// The source Jacobian of R22 eqs. 33–48 against centred differences of the sources with d_thin held fixed.
+#[test]
+fn jacobian_matches_differences() {
+    let m = flat_metric();
+    let mut worst = 0.0f64;
+    for (v, x, dthin) in [([0.0, 0.0, 0.0], [1.0, 0.2, -0.1, 0.3], 0.3), ([0.3, -0.2, 0.1], [1.0, 0.3, 0.4, -0.2], 0.6), ([0.5, 0.0, 0.0], [2.0, 0.5, 0.0, 0.1], 0.0), ([0.1, 0.2, 0.3], [1.0, -0.5, 0.2, 0.6], 1.0)] {
+        let fr = frame(&m, v);
+        let (eta, ka, ks) = (0.7, 1.3, 2.1);
+        let s = |x: [f64; 4]| {
+            let f = [x[1], x[2], x[3]];
+            let (thin, thick, fv) = limits(x[0], &f, &fr, &m.gi);
+            let p: [f64; 6] = std::array::from_fn(|c| dthin * thin[c] + (1.0 - dthin) * thick[c]);
+            let (j, h, hn, _) = fluid_frame(x[0], &f, fv, &fr, &m, &p);
+            sources(x[0], fv, &Moments { j, h, hn, ..Default::default() }, &fr, 1.0, eta, ka, ks)
+        };
+        let jm = jacobian(x[0], &[x[1], x[2], x[3]], &fr, &m, dthin, 1.0, ka, ks);
+        for l in 0..4 {
+            let e = 1e-6;
+            let (mut a, mut b) = (x, x);
+            a[l] += e;
+            b[l] -= e;
+            let (sa, sb) = (s(a), s(b));
+            for k in 0..4 {
+                let fd = (sa[k] - sb[k]) / (2.0 * e);
+                worst = worst.max((fd - jm[k][l]).abs());
+                assert!((fd - jm[k][l]).abs() < 1e-6 * (1.0 + fd.abs()), "v {v:?}, x {x:?}, d_thin {dthin}: dS{k}/dU{l} = {} (R22) vs {fd} (differences)", jm[k][l]);
+            }
+        }
+    }
+    println!("source Jacobian (R22 eqs. 33-48) against centred differences: largest difference {worst:.1e}");
+}
+
+/// Equilibration in a homogeneous medium (one cell, no transport): at rest E → B with the backward-Euler factor
+/// of the implicit step, E_{n+1} = (E_n + Δt κ_a B)/(1 + Δt κ_a), to round-off, close to B + (E₀ − B)e^{−κ_a t}; in
+/// a moving fluid (v = 0.6) to the trapped state J = B, H = 0 (E = (4W² − 1)B/3, F_x = (4/3)BW²v).
+#[test]
+fn homogeneous_medium_equilibrates() {
+    let prm = plain_params(ClosureKind::Minerbo);
+    let (ka, b, dt) = (2.0, 1.0, 0.1);
+    let mut s = Slab::new([5, 5, 5], 0.1, |_| [0.0; 3]);
+    let mut e = 0.0;
+    let mut worst = 0.0f64;
+    for n in 1..=50 {
+        s.run(&prm, &|_| coef1(ka * b, ka, 0.5), dt, 1, None);
+        e = (e + dt * ka * b) / (1.0 + dt * ka);
+        let got = s.rad[62][1];
+        worst = worst.max((got - e).abs());
+        let exact = b * (1.0 - (-ka * n as f64 * dt).exp());
+        assert!((got - exact).abs() < 0.04, "step {n}: {got} vs {exact}");
+    }
+    assert!(worst < 1e-14, "{worst}");
+    assert!(s.rad[62][2].abs() < 1e-15 && s.rad[62][0] > 0.99);
+    // moving: the nonlinear sources bring (E, F) to the trapped state of the moving fluid
+    let v = 0.6;
+    let mut s = Slab::new([5, 5, 5], 0.1, |_| [v, 0.0, 0.0]);
+    // a homogeneous medium: every ghost cell the copy of the one active cell (the outflow boundary would zero the
+    // flux pointing into the box)
+    let copy = |_: &Cells, u: &mut [Rad], _: [f64; 3], p: usize| u[p] = u[62];
+    let fb = s.run(&prm, &|_| coef1(ka * b, ka, 5.0), dt, 200, Some(&copy));
+    let w2 = 1.0 / (1.0 - v * v);
+    let (ee, fe) = ((4.0 * w2 - 1.0) / 3.0 * b, 4.0 / 3.0 * b * w2 * v);
+    let (eg, fg) = (s.rad[62][1], s.rad[62][2]);
+    println!("equilibration: at rest E equals the backward-Euler sequence to {worst:.1e}; moving (v = 0.6): E = {eg:.12} (trapped {ee:.12}), F_x = {fg:.12} ({fe:.12}), {fb} fallbacks");
+    assert!((eg - ee).abs() < 1e-9 && (fg - fe).abs() < 1e-9);
+}
+
+/// The diffusion limit (R22 sec. 4.2 with a Gaussian): a pulse E = e^{−9x²} in a purely scattering medium at rest,
+/// κ_s = 10³, CFL 0.625, to t = 10, at Δx = 0.04 and 0.02 (κ_s Δx = 40, 20): the diffusion equation
+/// ∂_t E = ∂²_x E/(3κ_s) gives E = (σ₀²/σ²)^½ e^{−x²/2σ²}, σ² = σ₀² + 2t/(3κ_s), σ₀² = 1/18. R22 find first-order
+/// convergence (the limiter switches to the low-order flux at the extremum, where A = 1/(κΔx) leaves a numerical
+/// diffusion c/(2κ) comparable with the physical 1/(3κ) in a region that shrinks with Δx).
+#[test]
+fn diffusion_limit() {
+    let prm = plain_params(ClosureKind::Minerbo);
+    let ks = 1e3;
+    let t = 10.0;
+    let s2: f64 = 1.0 / 18.0 + 2.0 * t / (3.0 * ks);
+    let exact = |x: f64| ((1.0 / 18.0) / s2).sqrt() * (-x * x / (2.0 * s2)).exp();
+    let mut errs = Vec::new();
+    for (h, n) in [(0.04, 104), (0.02, 204)] {
+        let mut s = Slab::new([n, 5, 5], h, |_| [0.0; 3]);
+        for p in 0..s.len() {
+            let x = s.x(p)[0];
+            s.rad[p][1] = (-9.0 * x * x).exp();
+            s.rad[p][0] = s.rad[p][1];
+        }
+        let dt = 0.625 * h;
+        let fb = s.run(&prm, &|_| coef1(0.0, 0.0, ks), dt, (t / dt).round() as usize, None);
+        let (mut l1, mut n1, mut worst) = (0.0, 0.0, 0.0f64);
+        for (x, e) in s.profile() {
+            l1 += (e - exact(x)).abs();
+            n1 += exact(x);
+            worst = worst.max((e - exact(x)).abs());
+        }
+        let peak = s.profile().iter().map(|p| p.1).fold(0.0, f64::max);
+        println!("diffusion limit (kappa_s dx = {:.0}, t = 10): peak {peak:.5} (diffusion equation {:.5}, no diffusion 1), relative L1 error {:.2e}, largest error {worst:.2e}, {fb} fallbacks", ks * h, exact(0.0), l1 / n1);
+        errs.push(l1 / n1);
+    }
+    let order = (errs[0] / errs[1]).log2();
+    println!("diffusion limit: convergence order {order:.2} (R22: first order)");
+    assert!(errs[1] < 0.012 && order > 0.8);
+}
+
+/// The diffusion limit in a moving medium (R22 sec. 4.3): a trapped Gaussian (J = 3E/(4W² − 1), F = (4/3)JW²v)
+/// in a scattering medium (κ_s = 10³) moving with v = 0.5, Δx = 0.02, CFL 0.625, to t = 1: the pulse moves with the
+/// fluid (its centre of energy at 0.5) and spreads as the diffusion equation in the fluid's frame says.
+#[test]
+fn diffusion_in_a_moving_medium() {
+    let prm = plain_params(ClosureKind::Minerbo);
+    let (v, ks, h) = (0.5, 1e3, 0.02);
+    let mut s = Slab::new([254, 5, 5], h, |_| [v, 0.0, 0.0]);
+    let w2 = 1.0 / (1.0 - v * v);
+    let shift = 0.25 * 254.0 * h - 1.0; // the box spans [-2.54, 2.54]; put the pulse at x = 0 near the left
+    let _ = shift;
+    for p in 0..s.len() {
+        let x = s.x(p)[0] + 1.0;
+        let e = (-9.0 * x * x).exp();
+        let j = 3.0 * e / (4.0 * w2 - 1.0);
+        s.rad[p][1] = e;
+        s.rad[p][2] = 4.0 / 3.0 * j * w2 * v;
+        s.rad[p][0] = j * w2.sqrt();
+    }
+    let centre = |s: &Slab| {
+        let pr = s.profile();
+        pr.iter().map(|(x, e)| (x + 1.0) * e).sum::<f64>() / pr.iter().map(|(_, e)| e).sum::<f64>()
+    };
+    let total = |s: &Slab| s.profile().iter().map(|(_, e)| e * h).sum::<f64>();
+    let (c0, e0) = (centre(&s), total(&s));
+    let (dt, t) = (0.625 * h, 1.0);
+    let fb = s.run(&prm, &|_| coef1(0.0, 0.0, ks), dt, (t / dt).round() as usize, None);
+    let (c1, e1) = (centre(&s), total(&s));
+    let peak = s.profile().iter().map(|p| p.1).fold(0.0, f64::max);
+    println!("diffusion in a moving medium (v = 0.5, kappa_s dx = 20, t = 1): centre of energy moved {:.4} (fluid: 0.5), energy {e0:.5} -> {e1:.5}, peak {peak:.4}, {fb} fallbacks", c1 - c0);
+    assert!(((c1 - c0) - 0.5).abs() < 0.02);
+}
+
+/// Optically thin advection through a velocity jump (R22 sec. 4.1): E = H(x + ½), F^x = E, a transparent fluid
+/// moving with v = 0.87 for x < 0 and −0.87 for x > 0 (relative Lorentz factor 7), Δx = 0.01, CFL 0.5, to t = 1: the
+/// front reaches x = 0.5 without oscillations.
+#[test]
+fn thin_beam_through_a_velocity_jump() {
+    let prm = plain_params(ClosureKind::Minerbo);
+    let h = 0.01;
+    let mut s = Slab::new([204, 5, 5], h, |x| [if x[0] < 0.0 { 0.87 } else { -0.87 }, 0.0, 0.0]);
+    for p in 0..s.len() {
+        if s.x(p)[0] < -0.5 {
+            s.rad[p][1] = 1.0;
+            s.rad[p][2] = 1.0;
+        }
+    }
+    let beam = |_: &Cells, u: &mut [Rad], x: [f64; 3], p: usize| {
+        if x[0] < -1.0 {
+            u[p][1] = 1.0;
+            u[p][2] = 1.0;
+        }
+    };
+    let fb = s.run(&prm, &|_| [0.0; NCOEF], 0.5 * h, 200, Some(&beam));
+    let pr = s.profile();
+    let (lo, hi) = pr.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.1), b.max(p.1)));
+    let front = pr.windows(2).find(|w| w[0].1 >= 0.5 && w[1].1 < 0.5).map(|w| w[0].0 + (w[0].1 - 0.5) / (w[0].1 - w[1].1) * (w[1].0 - w[0].0)).unwrap();
+    let behind = pr.iter().filter(|p| p.0 < 0.3).map(|p| (p.1 - 1.0).abs()).fold(0.0, f64::max);
+    println!("thin beam through the velocity jump (+-0.87 c): front (E = 0.5) at x = {front:.4} (exact 0.5), E in [{lo:.2e}, {hi:.6}], |E - 1| behind the front {behind:.1e}, {fb} fallbacks");
+    assert!((front - 0.5).abs() < 0.02 && lo >= 0.0 && hi <= 1.0 + 1e-9 && behind < 1e-3);
+}
+
+/// The shadow test (R22 sec. 4.4): a beam (E = F^x = 1) enters from the left and meets a cylinder (radius 1, axis z)
+/// with κ_a = 1, no emission, no scattering; Δx = 0.1, CFL 0.4, to t = 6 (steady): behind the cylinder at x = 2 the
+/// energy is e^{−2√(1−y²)} for |y| < 1 (the straight rays' attenuation), 1 outside.
+#[test]
+fn shadow_of_an_absorbing_cylinder() {
+    let prm = plain_params(ClosureKind::Minerbo);
+    let h = 0.1;
+    let mut s = Slab::new([54, 44, 5], h, |_| [0.0; 3]);
+    let beam = |_: &Cells, u: &mut [Rad], x: [f64; 3], p: usize| {
+        if x[0] < -2.5 {
+            u[p][1] = 1.0;
+            u[p][2] = 1.0;
+        }
+    };
+    s.run(&prm, &|x| if x[0] * x[0] + x[1] * x[1] < 1.0 { coef1(0.0, 1.0, 0.0) } else { [0.0; NCOEF] }, 0.4 * h, 150, Some(&beam));
+    let [nx, ny, nz] = s.dims;
+    let i = (0..nx).find(|&i| s.x((i * ny) * nz)[0] > 2.0).unwrap();
+    let mut rows = Vec::new();
+    for j in 2..ny - 2 {
+        let p = (i * ny + j) * nz + nz / 2;
+        let y: f64 = s.x(p)[1];
+        let exact = if y.abs() < 1.0 { (-2.0 * (1.0 - y * y).sqrt()).exp() } else { 1.0 };
+        rows.push((y, s.rad[p][1], exact));
+    }
+    let centre = rows.iter().min_by(|a, b| a.0.abs().partial_cmp(&b.0.abs()).unwrap()).unwrap();
+    let outside = rows.iter().filter(|r| r.0.abs() > 1.6).map(|r| (r.1 - 1.0).abs()).fold(0.0, f64::max);
+    let line: Vec<String> = rows.iter().step_by(4).map(|r| format!("y {:+.2}: {:.3} ({:.3})", r.0, r.1, r.2)).collect();
+    println!("shadow test at x = {:.2}: {}", s.x((i * ny) * nz)[0], line.join(", "));
+    println!("shadow test: E behind the centre {:.3} (straight rays {:.3}), |E - 1| beside the shadow {outside:.1e}", centre.1, centre.2);
+    assert!(centre.1 < 0.3 && outside < 0.05);
+}
+
+/// The homogeneous sphere (R22 sec. 4.5; Smit et al. 1997): radius 1, η = κ_a = 10 (B = 1), no scattering, in 3D on
+/// a box of Δx = 0.1, CFL 0.3 (R22's; 0.4 is unstable in 3D), to t = 4 (steady): E(r) against the exact solution of the transport equation,
+/// E/B = ½ ∫ (1 − e^{−κ_a s(r, μ)}) dμ, s the length of the ray through the sphere behind the point.
+#[test]
+fn homogeneous_sphere() {
+    let prm = plain_params(ClosureKind::Minerbo);
+    let h = 0.1;
+    let mut s = Slab::new([44, 44, 44], h, |_| [0.0; 3]);
+    let k = 10.0;
+    s.run(&prm, &|x| if x[0] * x[0] + x[1] * x[1] + x[2] * x[2] < 1.0 { coef1(k, k, 0.0) } else { [0.0; NCOEF] }, 0.3 * h, 134, None);
+    let exact = |r: f64| {
+        let n = 20000;
+        let mut sum = 0.0;
+        for i in 0..n {
+            let mu = -1.0 + (i as f64 + 0.5) * 2.0 / n as f64;
+            let d = 1.0 - r * r * (1.0 - mu * mu);
+            let len = if r < 1.0 {
+                r * mu + d.sqrt()
+            } else if d > 0.0 && mu > 0.0 {
+                2.0 * d.sqrt()
+            } else {
+                0.0
+            };
+            sum += 1.0 - (-k * len).exp();
+        }
+        0.5 * sum * 2.0 / n as f64
+    };
+    // shell averages
+    let mut bins = vec![(0.0, 0.0); 22];
+    for p in 0..s.len() {
+        if !s.cells().active(p) {
+            continue;
+        }
+        let x = s.x(p);
+        let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+        let b = (r / h).floor() as usize;
+        if b < bins.len() {
+            bins[b].0 += s.rad[p][1];
+            bins[b].1 += 1.0;
+        }
+    }
+    let mut line = Vec::new();
+    let mut worst_out = 0.0f64;
+    for (b, (sum, n)) in bins.iter().enumerate() {
+        if *n == 0.0 {
+            continue;
+        }
+        let r = (b as f64 + 0.5) * h;
+        let (e, ex) = (sum / n, exact(r));
+        if b % 3 == 0 {
+            line.push(format!("r {r:.2}: {e:.4} ({ex:.4})"));
+        }
+        if (1.2..=2.0).contains(&r) {
+            worst_out = worst_out.max((e / ex - 1.0).abs());
+        }
+    }
+    println!("homogeneous sphere, E (exact): {}", line.join(", "));
+    println!("homogeneous sphere: largest relative deviation for 1.2 <= r <= 2: {worst_out:.3}");
+    let c = s.rad[(22 * 44 + 22) * 44 + 22][1];
+    assert!((c - exact(0.05)).abs() < 0.01, "centre {c}");
+    assert!(worst_out < 0.3);
+}
+
+/// Transport without matter: zero coefficients take the passive path (no Newton), a beam in vacuum moves at the
+/// speed of light, and the radiation's integral changes only by what crosses the boundary (here nothing).
+#[test]
+fn transport_without_matter() {
+    let prm = plain_params(ClosureKind::Minerbo);
+    let h = 0.02;
+    let mut s = Slab::new([104, 5, 5], h, |_| [0.0; 3]);
+    for p in 0..s.len() {
+        let x = s.x(p)[0] + 0.5;
+        let e = (-100.0 * x * x).exp();
+        s.rad[p][1] = e;
+        s.rad[p][2] = e;
+        s.rad[p][0] = e;
+    }
+    let tot = |s: &Slab| s.profile().iter().map(|p| p.1).sum::<f64>();
+    let cen = |s: &Slab| s.profile().iter().map(|p| p.0 * p.1).sum::<f64>() / tot(s);
+    let (t0, c0) = (tot(&s), cen(&s));
+    let fb = s.run(&prm, &|_| [0.0; NCOEF], 0.5 * h, 50, None);
+    let (t1, c1) = (tot(&s), cen(&s));
+    println!("beam in vacuum: centre moved {:.5} in t = 0.5 (c = 1), integral {t0:.15} -> {t1:.15}", c1 - c0);
+    assert_eq!(fb, 0);
+    assert!(((c1 - c0) - 0.5).abs() < 0.01);
+    // the Gaussian's tail (e^{-29} at the left edge) leaves through the boundary
+    assert!(((t1 - t0) / t0).abs() < 1e-10);
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------
+// On the boxes of a FluidTree: the coupling to the fluid, refined grids
+// ---------------------------------------------------------------------------------------------------------------
+
+use crate::fluid3d::Prim5;
+use crate::fluid_tree::FluidTree;
+use crate::neutrinos::tests::{flat_tree, leak_eos, leak_table, pressure};
+use crate::z4c::Z4cParams;
+
+/// Hot matter filling a flat box (ρ = 10⁻⁴, about 6 × 10¹³ g/cm³; T = 5 MeV with a hot spot of 10 MeV about the
+/// origin; Y_e in β-equilibrium of the composition), on one level (h = 0.1) or two (a box of h = 0.05 at
+/// (0.2, 0, 0)); no surface, so the fluid alone is conservative (no atmosphere resets).
+fn hot_box(levels: usize, cowling: bool, m1: Option<M1>) -> FluidTree {
+    let prim = |x: [f64; 3]| -> Prim5 {
+        let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+        let t = 5.0 + 5.0 * (-r2 / 0.09).exp();
+        [1e-4, 0.0, 0.0, 0.0, pressure(1e-4, t)]
+    };
+    let boxes = if levels == 1 { vec![vec![(33, 0.1, [0.0; 3])]] } else { vec![vec![(33, 0.1, [0.0; 3])], vec![(25, 0.05, [0.2, 0.0, 0.0])]] };
+    let mut ft = FluidTree::new(flat_tree(&boxes), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, cowling).unwrap();
+    ft.set_ye_with(|_, rho, lt| crate::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+    let _ = leak_table();
+    if let Some(m) = m1 {
+        ft.enable_m1(m).unwrap();
+    }
+    ft
+}
+
+/// Conservation to round-off (flat space, Cowling, two levels with refluxing): the energy τ + Σ E, the momentum
+/// S_i + Σ F_i and the lepton number D Y_e + N_νe − N_ν̄e of matter and radiation together, summed over the composite
+/// grid, plus what the radiation carried out through the outer boundary ([`FluidTree::m1_left`]), stay constant to
+/// round-off while the hot matter fills itself with neutrinos (6 coarse steps), from zero radiation and from
+/// radiation in equilibrium. The matter's own flow is switched off here (`radiation_only`): the neutrinos' exchange
+/// changes the matter in the outermost active cells against its fixed ghost cells, and the fluid's flux through the
+/// outer boundary that follows is not counted by the budget; with the flow on, that is shown for the record. The
+/// bound, 10⁻¹² of the totals, is the round-off of the sums themselves (some 4 × 10⁴ cells, ~10⁻¹⁸ per sum here).
+#[test]
+fn coupling_conserves_energy_momentum_and_lepton_number() {
+    for (initial, frozen) in [(Initial::Zero, true), (Initial::Equilibrium, true), (Initial::Zero, false)] {
+        let mut ft = hot_box(2, true, Some(M1 { initial, ..Default::default() }));
+        ft.radiation_only = frozen;
+        let c0 = ft.conserved_with_radiation();
+        for _ in 0..6 {
+            ft.step(0.025).unwrap();
+        }
+        let c1 = ft.conserved_with_radiation();
+        let d: [f64; 5] = std::array::from_fn(|k| c1[k] + ft.m1_left[k] - c0[k]);
+        let rel = |k: usize, scale: f64| d[k].abs() / scale;
+        let e1 = ft.radiation_total(1) + ft.radiation_total(6) + ft.radiation_total(11);
+        println!(
+            "coupling on two levels ({initial:?} radiation at the start, the matter's flow {}), 6 coarse steps: radiation energy {e1:.6e}, left through the boundary {:.3e}; changes of the totals relative to the energy and lepton number: energy {:.1e}, momentum {:.1e} {:.1e} {:.1e}, lepton number {:.1e} (the energy's change {:.1e} of the radiation's energy); {} fallbacks",
+            if frozen { "off" } else { "on" },
+            ft.m1_left[0],
+            rel(0, c0[0]),
+            rel(1, c0[0]),
+            rel(2, c0[0]),
+            rel(3, c0[0]),
+            rel(4, c0[4]),
+            d[0].abs() / e1,
+            ft.m1_fallbacks
+        );
+        assert!(e1 > 1e-6 * c0[0], "the matter emitted {e1:e}");
+        if frozen {
+            assert!(rel(0, c0[0]) < 1e-12 && rel(4, c0[4]) < 1e-12);
+            for k in 1..4 {
+                assert!(rel(k, c0[0]) < 1e-12);
+            }
+        }
+    }
+}
+
+/// Zero rates: with M1 switched on but every process off (no emission, no absorption; scattering on an empty
+/// radiation field does nothing), matter coupled to Z4c on two levels evolves exactly as without neutrinos, every
+/// value bit for bit (the radiation's machinery, ghosts, restriction, refluxing and stress-energy leave the fluid and
+/// the spacetime alone).
+#[test]
+fn m1_with_zero_rates_gives_the_run_without_neutrinos() {
+    let off = M1 { rates: crate::neutrinos::Leakage { beta: false, pair: false, plasmon: false, bremsstrahlung: false, ..Default::default() }, ..Default::default() };
+    let (mut a, mut b) = (hot_box(2, false, Some(off)), hot_box(2, false, None));
+    for _ in 0..3 {
+        a.step(0.025).unwrap();
+        b.step(0.025).unwrap();
+    }
+    let (mut diff, mut total) = (0, 0);
+    for (fa, fb) in a.fluids.iter().flatten().zip(b.fluids.iter().flatten()) {
+        for (x, y) in fa.u.iter().flatten().chain(&fa.dye).chain(&fa.temp).zip(fb.u.iter().flatten().chain(&fb.dye).chain(&fb.temp)) {
+            total += 1;
+            diff += (x.to_bits() != y.to_bits()) as usize;
+        }
+    }
+    for (ga, gb) in a.tree.levels.iter().flatten().zip(b.tree.levels.iter().flatten()) {
+        for (x, y) in ga.grid.raw().iter().zip(gb.grid.raw()) {
+            total += 1;
+            diff += (x.to_bits() != y.to_bits()) as usize;
+        }
+    }
+    let rad = a.radiation_total(1).abs() + a.radiation_total(0).abs();
+    println!("M1 with zero rates, coupled to Z4c on two levels, 3 coarse steps: {diff} of {total} values differ from the run without neutrinos; radiation {rad:e}");
+    assert_eq!(diff, 0);
+    assert_eq!(rad, 0.0);
+}
+
+/// Transport across a refined box's edge (no matter: atmosphere, so no coefficients): a pulse of mostly streaming
+/// radiation (|F| = 0.9 E) crosses the edge of a box of half the spacing; with refluxing the radiation's energy,
+/// momentum and number over the composite grid stay constant to round-off, without it they do not. (Few steps: the
+/// scheme's stencil, two cells per substep, carries the Gaussian's far tail to the outer boundary at the 10⁻⁸
+/// level after some eight steps.)
+#[test]
+fn transport_across_a_refined_box_conserves_with_refluxing() {
+    let mut out = Vec::new();
+    for reflux in [true, false] {
+        let mut ft = FluidTree::new(flat_tree(&[vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.4, 0.0, 0.0])]]), leak_eos(), 1e-10, |_| [1e-11, 0.0, 0.0, 0.0, 0.0], Z4cParams::default(), 0.1, true).unwrap();
+        ft.reflux = reflux;
+        ft.enable_m1(M1::default()).unwrap();
+        for f in ft.fluids.iter_mut().flatten() {
+            for q in 0..f.u.len() {
+                let x = f.centre_of(q);
+                let r2 = (x[0] + 0.1) * (x[0] + 0.1) + x[1] * x[1] + x[2] * x[2];
+                let e = (-r2 / 0.02).exp();
+                f.rad[q][1] = e;
+                f.rad[q][2] = 0.9 * e;
+                f.rad[q][0] = e;
+            }
+        }
+        for l in (1..ft.fluids.len()).rev() {
+            let _ = l;
+        }
+        let e0 = ft.radiation_total(1);
+        let (p0, n0) = (ft.radiation_total(2), ft.radiation_total(0));
+        for _ in 0..5 {
+            ft.step(0.025).unwrap();
+        }
+        let (e1, p1, n1) = (ft.radiation_total(1), ft.radiation_total(2), ft.radiation_total(0));
+        out.push(((e1 / e0 - 1.0).abs(), (p1 / p0 - 1.0).abs(), (n1 / n0 - 1.0).abs()));
+        println!("a radiation pulse through a refined box's edge, 5 coarse steps, refluxing {reflux}: relative change of E {:.1e}, F_x {:.1e}, N {:.1e}", out.last().unwrap().0, out.last().unwrap().1, out.last().unwrap().2);
+    }
+    assert!(out[0].0 < 1e-13 && out[0].1 < 1e-13 && out[0].2 < 1e-13);
+    assert!(out[1].0 > 1e-8);
+}
+
+
+
+

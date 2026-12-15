@@ -537,9 +537,9 @@ pub struct EvolutionSpec {
     /// Fluids only: the atmosphere's treatment (`atm_threshold`, `atm_reset_below`, `atm_cold_below`,
     /// `atm_profile`, `atm_pressure_floor`; [`crate::fluid3d::Atmosphere`]). The default is that of earlier releases.
     pub atmosphere: crate::fluid3d::Atmosphere,
-    /// Fluids with a tabulated EOS: neutrino leakage (`[neutrinos]` with `scheme = "leakage"`;
-    /// [`crate::neutrinos`]); `None`: no neutrinos.
-    pub neutrinos: Option<crate::neutrinos::Leakage>,
+    /// Fluids with a tabulated EOS: neutrino leakage or M1 transport (`[neutrinos]` with `scheme = "leakage"` or
+    /// `"m1"`; [`crate::neutrinos`], [`crate::m1`]); `None`: no neutrinos.
+    pub neutrinos: Option<NeutrinoSpec>,
 }
 
 impl std::fmt::Debug for EvolutionSpec {
@@ -1289,45 +1289,73 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     if let Some(i) = observe.iter().position(|o| o.kind == "neutrinos")
         && evolution.neutrinos.is_none()
     {
-        return Err(format!("[[observe {}]] kind = \"neutrinos\" needs [neutrinos] scheme = \"leakage\"", i + 1));
+        return Err(format!("[[observe {}]] kind = \"neutrinos\" needs [neutrinos] scheme = \"leakage\" or \"m1\"", i + 1));
     }
     Ok(RunFile { grid, initial_data, gauge, evolution, observe })
 }
 
-/// The `[neutrinos]` section (roadmap 0.10): `scheme = "leakage"` (or `"none"`), and optionally `sweeps` (optical-
-/// depth sweeps per box step, 1), `initial_sweeps` (2048) and `initial_tolerance` (10⁻⁸) for the depths at the
-/// start, `diffusion_factor` (6) and `processes` (a list of "beta", "pair", "plasmon", "bremsstrahlung"; all by
-/// default). Needs a tabulated EOS ([fluid.eos]).
-fn neutrinos_section(root: &toml::Table, initial_data: &InitialDataSpec) -> Result<Option<crate::neutrinos::Leakage>, String> {
+/// The neutrino scheme of a run (`[neutrinos]`, roadmap 0.10).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NeutrinoSpec {
+    /// Leakage ([`crate::neutrinos`]).
+    Leakage(crate::neutrinos::Leakage),
+    /// Two-moment transport ([`crate::m1`]).
+    M1(crate::m1::M1),
+}
+
+impl NeutrinoSpec {
+    /// The rates' processes (both schemes use the leakage's rates).
+    pub fn rates(&self) -> &crate::neutrinos::Leakage {
+        match self {
+            Self::Leakage(l) => l,
+            Self::M1(m) => &m.rates,
+        }
+    }
+}
+
+/// The `[neutrinos]` section (roadmap 0.10): `scheme = "leakage"`, `"m1"` (or `"none"`), and optionally
+/// `processes` (a list of "beta", "pair", "plasmon", "bremsstrahlung"; all by default); for leakage `sweeps`
+/// (optical-depth sweeps per box step, 1), `initial_sweeps` (2048) and `initial_tolerance` (10⁻⁸) for the depths at
+/// the start, `diffusion_factor` (6); for M1 `closure` ("minerbo" or "eddington"), `opacity_correction` (true),
+/// `correction_max` (100), `tolerance` (10⁻¹⁰) and `iterations` (30) of the implicit sources' Newton solve, `initial`
+/// ("zero" or "equilibrium"). Needs a tabulated EOS ([fluid.eos]).
+fn neutrinos_section(root: &toml::Table, initial_data: &InitialDataSpec) -> Result<Option<NeutrinoSpec>, String> {
     let Some(n) = root.get("neutrinos") else { return Ok(None) };
     let n = n.as_table().ok_or("[neutrinos] must be a table")?;
-    check_keys(n, "neutrinos", &["scheme", "sweeps", "initial_sweeps", "initial_tolerance", "diffusion_factor", "processes"])?;
-    match text(n, "neutrinos", "scheme", "")? {
-        "leakage" => {}
+    let scheme = match text(n, "neutrinos", "scheme", "")? {
         "none" => {
             if n.len() > 1 {
                 return Err("[neutrinos] scheme = \"none\" takes no other keys".into());
             }
             return Ok(None);
         }
-        "" => return Err("[neutrinos] scheme is required (\"leakage\" or \"none\")".into()),
-        "m1" => return Err("[neutrinos] scheme = \"m1\": the M1 transport is planned (roadmap 0.10); \"leakage\" is available".into()),
-        k => return Err(format!("[neutrinos] scheme = \"{k}\": \"leakage\" or \"none\"")),
+        "" => return Err("[neutrinos] scheme is required (\"leakage\", \"m1\" or \"none\")".into()),
+        k @ ("leakage" | "m1") => k,
+        k => return Err(format!("[neutrinos] scheme = \"{k}\": \"leakage\", \"m1\" or \"none\"")),
+    };
+    if scheme == "leakage" {
+        check_keys(n, "neutrinos", &["scheme", "sweeps", "initial_sweeps", "initial_tolerance", "diffusion_factor", "processes"])?;
+    } else {
+        check_keys(n, "neutrinos", &["scheme", "processes", "closure", "opacity_correction", "correction_max", "tolerance", "iterations", "initial"])?;
     }
     let tabulated = match initial_data {
         InitialDataSpec::Tov { eos: Some(e), .. } | InitialDataSpec::Stars { eos: Some(e), .. } => e.table.is_some(),
         _ => false,
     };
     if !tabulated {
-        return Err("[neutrinos] leakage needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\" or \"stars\")".into());
+        return Err(format!("[neutrinos] {scheme} needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\" or \"stars\")"));
     }
     let d = crate::neutrinos::Leakage::default();
-    let mut lk = crate::neutrinos::Leakage {
-        sweeps: int(n, "neutrinos", "sweeps", Some(d.sweeps))?,
-        initial_sweeps: int(n, "neutrinos", "initial_sweeps", Some(d.initial_sweeps))?,
-        initial_tolerance: num(n, "neutrinos", "initial_tolerance", Some(d.initial_tolerance))?,
-        diffusion: num(n, "neutrinos", "diffusion_factor", Some(d.diffusion))?,
-        ..d
+    let mut lk = if scheme == "leakage" {
+        crate::neutrinos::Leakage {
+            sweeps: int(n, "neutrinos", "sweeps", Some(d.sweeps))?,
+            initial_sweeps: int(n, "neutrinos", "initial_sweeps", Some(d.initial_sweeps))?,
+            initial_tolerance: num(n, "neutrinos", "initial_tolerance", Some(d.initial_tolerance))?,
+            diffusion: num(n, "neutrinos", "diffusion_factor", Some(d.diffusion))?,
+            ..d
+        }
+    } else {
+        d
     };
     if lk.sweeps == 0 {
         return Err("[neutrinos] sweeps must be at least 1".into());
@@ -1351,7 +1379,41 @@ fn neutrinos_section(root: &toml::Table, initial_data: &InitialDataSpec) -> Resu
             }
         }
     }
-    Ok(Some(lk))
+    if scheme == "leakage" {
+        return Ok(Some(NeutrinoSpec::Leakage(lk)));
+    }
+    let dm = crate::m1::M1::default();
+    let closure = match text(n, "neutrinos", "closure", "minerbo")? {
+        "minerbo" => crate::m1::ClosureKind::Minerbo,
+        "eddington" => crate::m1::ClosureKind::Eddington,
+        k => return Err(format!("[neutrinos] closure = \"{k}\": \"minerbo\" or \"eddington\"")),
+    };
+    let initial = match text(n, "neutrinos", "initial", "zero")? {
+        "zero" => crate::m1::Initial::Zero,
+        "equilibrium" => crate::m1::Initial::Equilibrium,
+        k => return Err(format!("[neutrinos] initial = \"{k}\": \"zero\" or \"equilibrium\"")),
+    };
+    let opacity_correction = match n.get("opacity_correction") {
+        None => dm.opacity_correction,
+        Some(toml::Value::Boolean(b)) => *b,
+        Some(_) => return Err("[neutrinos] opacity_correction must be true or false".into()),
+    };
+    let m = crate::m1::M1 {
+        rates: lk,
+        closure,
+        opacity_correction,
+        correction_max: num(n, "neutrinos", "correction_max", Some(dm.correction_max))?,
+        tolerance: num(n, "neutrinos", "tolerance", Some(dm.tolerance))?,
+        iterations: int(n, "neutrinos", "iterations", Some(dm.iterations))?,
+        initial,
+    };
+    if !(m.correction_max >= 1.0) {
+        return Err("[neutrinos] correction_max must be at least 1".into());
+    }
+    if !(m.tolerance > 0.0 && m.tolerance < 1e-2) || m.iterations == 0 {
+        return Err("[neutrinos] tolerance must lie in (0, 0.01) and iterations be at least 1".into());
+    }
+    Ok(Some(NeutrinoSpec::M1(m)))
 }
 
 /// Whether `text` is a format-2 file (so callers can dispatch format 1 to a study's reader).

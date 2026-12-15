@@ -11,7 +11,8 @@
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::waveforms`], each sphere on the finest level that holds it) |
-//! | `fields` | `fields` (alpha, chi, K, H; + rho for stars), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
+//! | `neutrinos` (stars with `[neutrinos]`) | leakage: —; M1: `radii` ([0.8 × the coarsest half-width]), `n_theta` (16) | leakage: t, L_nue, L_anue, L_nux (erg/s, emitted by the matter), N_nue, N_anue, N_nux (1/s), E_nue, E_anue, E_nux (mean energies, MeV); M1: t, then per radius r the same nine as `r<r>_L_nue` … (through the sphere) |
+//! | `fields` | `fields` (alpha, chi, K, H; + rho for stars; + nu_E, nu_flux_factor with M1), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
 //! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies
@@ -40,7 +41,7 @@ fn half_width(r: &RefinedTree, l: usize) -> f64 {
 }
 
 /// The extraction radii of a `waves` observer: `radii`, else 0.8 × the coarsest half-width.
-fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
+pub(crate) fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
     match o.keys.get("radii").and_then(|v| v.as_array()) {
         Some(a) => a.iter().filter_map(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).collect(),
         None => vec![0.8 * half_width(r, 0)],
@@ -490,17 +491,33 @@ pub fn describe(rf: &RunFile) -> String {
     if let Some(eos) = rf.initial_data.fluid_eos() {
         s += &format!("; equation of state: {}", eos.describe());
     }
-    if let Some(n) = &rf.evolution.neutrinos {
+    if let Some(spec) = &rf.evolution.neutrinos {
+        let n = spec.rates();
         let procs: Vec<&str> = [(n.beta, "beta"), (n.pair, "pair"), (n.plasmon, "plasmon"), (n.bremsstrahlung, "bremsstrahlung")].iter().filter(|p| p.0).map(|p| p.1).collect();
-        s += &format!(
-            "; neutrinos: leakage (Ruffert et al. 1996 rates as NRPyLeakage, nu_e, anti-nu_e, nu_x; processes: {}; diffusion factor {}; optical depths by path of least resistance, {} sweep(s) per box step, at the start up to {} to {:e}), operator split; 6 optical depths per cell, about {:.2} GB more",
-            if procs.is_empty() { "none (zero rates)".to_string() } else { procs.join(", ") },
-            n.diffusion,
-            n.sweeps,
-            n.initial_sweeps,
-            n.initial_tolerance,
-            pts as f64 * 12.0 * 8.0 / 1e9
-        );
+        let procs = if procs.is_empty() { "none (zero rates)".to_string() } else { procs.join(", ") };
+        match spec {
+            crate::runfile::NeutrinoSpec::Leakage(n) => {
+                s += &format!(
+                    "; neutrinos: leakage (Ruffert et al. 1996 rates as NRPyLeakage, nu_e, anti-nu_e, nu_x; processes: {procs}; diffusion factor {}; optical depths by path of least resistance, {} sweep(s) per box step, at the start up to {} to {:e}), operator split; 6 optical depths per cell, about {:.2} GB more",
+                    n.diffusion,
+                    n.sweeps,
+                    n.initial_sweeps,
+                    n.initial_tolerance,
+                    pts as f64 * 12.0 * 8.0 / 1e9
+                );
+            }
+            crate::runfile::NeutrinoSpec::M1(m) => {
+                s += &format!(
+                    "; neutrinos: M1 transport after THC_M1 (Radice et al. 2022; gray, nu_e, anti-nu_e, nu_x with N, E, F_i; {} closure; opacities from the leakage's Ruffert et al. rates, processes: {procs}; Kirchhoff's law{}; implicit sources by Newton to {:e} in {} iterations; radiation {} at the start), operator split; 18 values per cell (and 15 more in the step's work), about {:.2} GB more",
+                    if m.closure == crate::m1::ClosureKind::Minerbo { "Minerbo" } else { "Eddington" },
+                    if m.opacity_correction { format!(", opacities corrected by (mean energy / equilibrium's)^2 within a factor {}", m.correction_max) } else { String::new() },
+                    m.tolerance,
+                    m.iterations,
+                    if m.initial == crate::m1::Initial::Zero { "zero" } else { "in equilibrium with the matter" },
+                    pts as f64 * 33.0 * 8.0 / 1e9
+                );
+            }
+        }
     }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
@@ -1217,7 +1234,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                         .levels
                         .iter()
                         .enumerate()
-                        .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None }))
+                        .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None, rad: None }))
                         .collect();
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &views)?;
                     times.add("observer fields", t0);
@@ -2296,7 +2313,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
                         let w = u[(ix * n + iy) * n + iz];
                         ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
                     };
-                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src) };
+                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src), rad: None };
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &[view])?;
                     continue;
                 }

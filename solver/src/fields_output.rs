@@ -25,7 +25,7 @@ use crate::z4c_grid::{ExternalSource, Z4cGrid};
 use std::path::{Path, PathBuf};
 
 /// The fields the observer can write: name, components (1 or 3), and whether it needs the fluid.
-pub const FIELDS: [(&str, usize, bool); 28] = [
+pub const FIELDS: [(&str, usize, bool); 30] = [
     ("alpha", 1, false),
     ("chi", 1, false),
     ("psi", 1, false),
@@ -54,6 +54,9 @@ pub const FIELDS: [(&str, usize, bool); 28] = [
     ("rho", 1, true),
     ("press", 1, true),
     ("vel", 3, true),
+    // the M1 neutrinos (roadmap 0.10): E of ν_e, ν̄_e, ν_x (code units) and their flux factors |F|/E
+    ("nu_E", 3, true),
+    ("nu_flux_factor", 3, true),
 ];
 
 fn field_info(name: &str) -> Option<(usize, bool)> {
@@ -187,6 +190,8 @@ pub struct BoxView<'a> {
     pub origin: [f64; 3],
     pub fluid: Option<&'a [crate::fluid3d::Prim5]>,
     pub source: Option<&'a ExternalSource<'a>>,
+    /// The M1 radiation at the points ([`crate::fluid_cells::CellFluid::rad_points`]: E per species, then |F|/E).
+    pub rad: Option<&'a [[f64; 6]]>,
 }
 
 /// One block's data: per field its values, z slowest ([nz][ny][nx], a vector's three components innermost).
@@ -294,6 +299,7 @@ impl FieldsObserver {
                 let p = at(pt);
                 let get = |c: usize| g.get(ix, iy, iz, c);
                 let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl[p][c]);
+                let rad = |c: usize| b.rad.map_or(f64::NAN, |r| r[p][c]);
                 match f.as_str() {
                     "alpha" => v.push(get(Z_ALPHA)),
                     "chi" => v.push(get(Z_CHI)),
@@ -314,6 +320,8 @@ impl FieldsObserver {
                     "rho" => v.push(fluid(0)),
                     "press" => v.push(fluid(4)),
                     "vel" => v.extend((1..4).map(fluid)),
+                    "nu_E" => v.extend((0..3).map(rad)),
+                    "nu_flux_factor" => v.extend((3..6).map(rad)),
                     other => {
                         let c = ["xx", "xy", "xz", "yy", "yz", "zz"].iter().position(|s| other.ends_with(s)).unwrap();
                         v.push(get(if other.starts_with("gt") { Z_GT } else { Z_AT } + c));

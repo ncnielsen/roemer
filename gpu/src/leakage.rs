@@ -40,10 +40,10 @@ pub(crate) mod tests {
     }
 
     /// The evaluation of one state: in = (ρ, y = ln T, Y_e, τ[6], opacities only), out = κ[6], R_free[3], Q_free[3],
-    /// R_eff[3], Q_eff[3], R, Q, and the composition [5].
+    /// R_eff[3], Q_eff[3], R, Q, κ_a[6], κ_s[6] and the composition [5].
     const EVAL_SRC: &str = r#"
 #define LEVAL_IN 10
-#define LEVAL_OUT 25
+#define LEVAL_OUT 37
 EOS_FN void lk_eval_one(const double* lp, const double* in, double* out) {
     double comp[5];
     eos_tb_comp(in[0], in[1], in[2], comp);
@@ -69,13 +69,17 @@ EOS_FN void lk_eval_one(const double* lp, const double* in, double* out) {
         v
     }
 
-    fn eval_rust(p: &[f64; NP], x: &[f64; 10]) -> [f64; 25] {
+    const NOUT: usize = 37;
+
+    fn eval_rust(p: &[f64; NP], x: &[f64; 10]) -> [f64; NOUT] {
         let t = leak_table();
         let comp = t.composition_at(x[0], x[1], x[2]);
         let tau: [f64; 6] = std::array::from_fn(|j| x[3 + j]);
         let r = cell_rates(p, x[0], x[1], x[2], &comp, &tau, x[9] != 0.0);
-        let mut o = [0.0; 25];
+        let mut o = [0.0; NOUT];
         o[..6].copy_from_slice(&r.kappa);
+        o[20..26].copy_from_slice(&r.kappa_a);
+        o[26..32].copy_from_slice(&r.kappa_s);
         if x[9] == 0.0 {
             o[6..9].copy_from_slice(&r.r_free);
             o[9..12].copy_from_slice(&r.q_free);
@@ -84,7 +88,7 @@ EOS_FN void lk_eval_one(const double* lp, const double* in, double* out) {
             o[18] = r.r_src;
             o[19] = r.q_src;
         }
-        o[20..25].copy_from_slice(&comp);
+        o[32..37].copy_from_slice(&comp);
         o
     }
 
@@ -175,7 +179,7 @@ int main() {
             }
         }
         println!("GF22 (C++): {total} values of the leakage's device functions compiled as C++ (-ffp-contract=off), {differ} differ from the Rust");
-        assert_eq!(total, 25 * xs.len());
+        assert_eq!(total, NOUT * xs.len());
         assert_eq!(differ, 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -202,7 +206,7 @@ int main() {
         let xs = inputs();
         let flat: Vec<f64> = xs.iter().flatten().copied().collect();
         let din = gpu.stream.clone_htod(&flat).unwrap();
-        let mut dout = gpu.stream.alloc_zeros::<f64>(25 * xs.len()).unwrap();
+        let mut dout = gpu.stream.alloc_zeros::<f64>(NOUT * xs.len()).unwrap();
         let n = xs.len() as i32;
         let mut b = gpu.stream.launch_builder(&k[2]);
         b.arg(&lp).arg(&din).arg(&mut dout).arg(&n);
@@ -211,14 +215,14 @@ int main() {
         let mut differ = 0;
         for (i, x) in xs.iter().enumerate() {
             let want = eval_rust(&p, x);
-            for j in 0..25 {
-                if want[j].to_bits() != out[25 * i + j].to_bits() {
+            for j in 0..NOUT {
+                if want[j].to_bits() != out[NOUT * i + j].to_bits() {
                     differ += 1;
-                    println!("input {x:?}, value {j}: CPU {:e}, GPU {:e}", want[j], out[25 * i + j]);
+                    println!("input {x:?}, value {j}: CPU {:e}, GPU {:e}", want[j], out[NOUT * i + j]);
                 }
             }
         }
-        println!("GF22: {} values of the leakage on the GPU ({}), {differ} differ from the processor", 25 * xs.len(), crate::device::BACKEND);
+        println!("GF22: {} values of the leakage on the GPU ({}), {differ} differ from the processor", NOUT * xs.len(), crate::device::BACKEND);
         assert_eq!(differ, 0);
     }
 }
