@@ -417,7 +417,11 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         "gpu" => {
             let make = opts.refined_fluid_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper for stars on refined levels (use nr-run)")?;
             log(&format!("{name}: evolving the stars on the GPU"));
-            Some(make(&ft)?)
+            let g = make(&ft, &rf.evolution.gpu_memory)?;
+            if let Some(m) = g.memory_report() {
+                log(&format!("{name}: {m}"));
+            }
+            Some(g)
         }
         _ => None,
     };
@@ -609,6 +613,9 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 }
             }
         }
+    }
+    if let Some(m) = gpu.as_ref().and_then(|g| g.memory_report()) {
+        log(&format!("{name}: {m}"));
     }
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
     out.write(&path)?;

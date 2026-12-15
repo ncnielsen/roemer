@@ -7,6 +7,24 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Out-of-core refinement trees on the GPU (roadmap 0.10): `[evolution] out_of_core = "auto"` now also works for runs
+  with refined boxes (vacuum trees with chains of boxes, merges and moving boxes; stars on refined grids, coupled or
+  Cowling, with refluxing), so a tree larger than the card runs with its coarse boxes in pinned host memory. A plan
+  (module `residency`) keeps the boxes that step most often on the card, the finest level first, while its estimate
+  fits the budget: the card's free memory less 1 GB, or `gpu_memory_budget_gb`. A box in host memory is copied onto
+  the card for its step, for each step of its children (its states before and after its step for their boundaries)
+  and for the restriction and refluxing into it; only what changed goes back. The Runge–Kutta work arrays and the
+  states boxes keep for their children come from one pool shared by all boxes, which alone takes the fine
+  binary-neutron-star layout (n = 128) from about 27 GB in-core to about 20.5 GB, so it fits a 24 GB card with every
+  box on it. Same kernels in the same order: the results equal in-core and the processor's bit for bit; checkpoints
+  are unchanged, so a run resumes with or without the key. `nr-run check` reports the plan (which levels stay on
+  the card, the card's and the pinned host memory), the run's log repeats it with the bytes streamed and written to
+  host memory (`numerical_relativity_gpu::TierStats`, for judging a third tier on NVMe disks). The host tier sits
+  behind one type (`tiers::Home`) so that such a tier can be added. Tests: the planner and the run-file keys; GPU
+  tests GR18 (GR6's chains with merges, in-core, every box streamed and a mixed plan, a resume), GR19 (a boosted star
+  followed coupled, a static star in Cowling), GR20 (GR17's benchmark combination from a run file with every box in
+  host memory, stopped and resumed), GR21 (a binary with chains from a run file, mixed plan, stopped and resumed),
+  each comparing every value with in-core and the processor; GR22 measures the traffic (ignored by default).
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

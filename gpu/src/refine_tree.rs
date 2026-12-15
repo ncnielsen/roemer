@@ -15,15 +15,23 @@
 //! Adaptive refinement (roadmap 3d) regrids through the processor as well (`RefinedStepper::regrid`'s default:
 //! download, `RefinedTree::regrid`, upload when the layout changed), so the GPU equals the processor bit for
 //! bit; stepping stays on the GPU.
+//!
+//! Out-of-core ([`crate::tiers`], roadmap 0.10): with `[evolution] out_of_core = "auto"` a tree larger than the card's
+//! memory keeps its coarse boxes in pinned host memory and streams them onto the card for their steps, for their
+//! children's band filling and for the restriction into them; the Runge–Kutta work arrays are shared by all boxes.
+//! The kernels and their order are those of the in-core tree, so the results are the same bit for bit.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::refine::REFINE_SRC;
-use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
+use crate::tiers::{self, Access, Kind, Slot, TierStats, Tiers};
+use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
 use numerical_relativity::refinement::RESTRICT_MARGIN;
 use numerical_relativity::refinement_tree::{FollowTarget, RefinedTree, Shift};
+use numerical_relativity::residency::{self, BoxBytes, GpuMemory};
 use numerical_relativity::runner::RefinedStepper;
 use numerical_relativity::sphere::axis_stencil;
 use numerical_relativity::z4c::Z4cParams;
+use Access::{Read, ReadWrite, Write};
 
 const BAND: usize = 3;
 
@@ -31,7 +39,16 @@ fn err(e: device::DriverError) -> String {
     format!("{e:?}")
 }
 
-/// One box on the GPU with its work buffers (those of the RK4 step are the box's own, `GpuZ4c::rk4_stage`).
+/// The slots of a box (`GBox::field`): its state, its parent's earlier state (refined boxes), and its states before
+/// and after its step (read by its children's bands).
+const U: usize = 0;
+const OLDER: usize = 1;
+const OLD: usize = 2;
+const NEW: usize = 3;
+const SLOTS: usize = 4;
+
+/// One box on the GPU with its work buffers (those of the RK4 step are the box's own, `GpuZ4c::rk4_stage`; out of
+/// core they are lent from the pool for the step).
 struct GBox {
     z: GpuZ4c,
     /// This box's state before and after its step (for its children's time interpolation).
@@ -44,6 +61,23 @@ struct GBox {
     stencil: Option<(CudaSlice<i32>, CudaSlice<f64>)>,
     origin: [f64; 3],
     parent: usize,
+    /// Where the buffers U, OLDER, OLD, NEW are (in-core: on the card for good).
+    slots: [Slot; SLOTS],
+    /// Out of core: whether the box stays on the card.
+    resident: bool,
+}
+
+impl GBox {
+    /// Slot k's field and state.
+    fn field(&mut self, k: usize) -> (&mut CudaSlice<f64>, &mut Slot) {
+        let f = match k {
+            U => &mut self.z.u,
+            OLDER => self.older.as_mut().expect("a refined box"),
+            OLD => &mut self.old,
+            _ => &mut self.new,
+        };
+        (f, &mut self.slots[k])
+    }
 }
 
 /// A refinement tree on the GPU.
@@ -55,16 +89,25 @@ pub struct GpuRefinedTree {
     f_shift: CudaFunction,
     /// Whole-state transfers so far: (downloads, uploads), for tests and profiles.
     transfers: std::cell::Cell<(usize, usize)>,
+    /// The tiers when the tree is out of core.
+    tiers: Option<Tiers>,
 }
 
 impl GpuRefinedTree {
-    /// The tree `r` (fields, time, layout, time history) on the GPU.
+    /// The tree `r` (fields, time, layout, time history) on the GPU, in-core.
     pub fn new(r: &RefinedTree) -> Result<Self, String> {
+        Self::with_memory(r, GpuMemory::default())
+    }
+
+    /// The tree `r` on the GPU, out of core when `mem` asks for it and the tree does not fit the budget.
+    pub fn with_memory(r: &RefinedTree, mem: GpuMemory) -> Result<Self, String> {
         let g0 = &r.levels[0][0].grid;
         let mut z0 = GpuZ4c::new(g0.n(), g0.h(), g0.raw().len() / g0.n().pow(3), g0.raw())?;
         z0.set_radpower(g0.radpower())?;
         let k = z0.gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict", "rf_shift"])?;
-        let b0 = Self::gbox(z0, None, [0.0; 3], 0)?;
+        let gpu = Gpu { ctx: z0.gpu.ctx.clone(), stream: z0.gpu.stream.clone() };
+        let tiers = tiers::decide(&gpu, &mem, &Self::bytes(r, z0.nf, g0.radpower().is_some()), 0)?;
+        let b0 = Self::gbox(z0, None, [0.0; 3], 0, tiers.is_some())?;
         let mut me = Self {
             levels: vec![vec![b0]],
             t: 0.0,
@@ -72,27 +115,182 @@ impl GpuRefinedTree {
             f_restrict: k[1].clone(),
             f_shift: k[2].clone(),
             transfers: std::cell::Cell::new((0, 0)),
+            tiers,
         };
+        me.adopt(0, 0)?;
         me.upload_from(r)?;
         Ok(me)
     }
 
-    fn gbox(z: GpuZ4c, parent_size: Option<usize>, origin: [f64; 3], parent: usize) -> Result<GBox, String> {
+    /// The bytes of `r`'s boxes on the card (`residency::z4c_box`), nf fields per point.
+    pub(crate) fn bytes(r: &RefinedTree, nf: usize, newrad: bool) -> Vec<Vec<BoxBytes>> {
+        (0..r.levels.len())
+            .map(|l| {
+                (0..r.levels[l].len())
+                    .map(|i| {
+                        let nd = &r.levels[l][i];
+                        let parent = (l > 0).then(|| r.levels[l - 1][nd.parent].grid.n());
+                        let kids = r.levels.get(l + 1).is_some_and(|next| next.iter().any(|c| c.parent == i));
+                        residency::z4c_box(nd.grid.n(), nf, parent, kids, l == 0 && newrad)
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// A box around `z`; `small` (out of core): its window and time history only placeholders of one value, lent or
+    /// brought when used.
+    fn gbox(z: GpuZ4c, parent_size: Option<usize>, origin: [f64; 3], parent: usize, small: bool) -> Result<GBox, String> {
         let s = z.gpu.stream.clone();
         let size = z.nf * z.n * z.n * z.n;
+        let len = |n: usize| if small { 1 } else { n };
         Ok(GBox {
-            old: s.alloc_zeros::<f64>(size).map_err(err)?,
-            new: s.alloc_zeros::<f64>(size).map_err(err)?,
+            old: s.alloc_zeros::<f64>(len(size)).map_err(err)?,
+            new: s.alloc_zeros::<f64>(len(size)).map_err(err)?,
             older: match parent_size {
-                Some(p) => Some(s.alloc_zeros::<f64>(p).map_err(err)?),
+                Some(p) => Some(s.alloc_zeros::<f64>(len(p)).map_err(err)?),
                 None => None,
             },
             has_older: false,
             stencil: None,
             origin,
             parent,
+            slots: [Slot::on_card(size, Kind::Persistent), Slot::on_card(parent_size.unwrap_or(0), Kind::Persistent), Slot::on_card(size, Kind::Window), Slot::on_card(size, Kind::Window)],
+            resident: true,
             z,
         })
+    }
+
+    /// Out of core: a box just made hands its buffers to the pool's accounting; its work array goes back to the pool
+    /// (lent again for its steps), and the slots made as placeholders are marked off the card.
+    fn adopt(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let b = &mut self.levels[l][i];
+        t.adopt(b.z.r.len());
+        t.take_back(&mut b.z.r)?;
+        for k in 0..SLOTS {
+            if b.slots[k].len == 0 {
+                continue;
+            }
+            let (f, s) = b.field(k);
+            t.adopt(f.len());
+            if f.len() != s.len {
+                s.on_device = false;
+                s.forget();
+            } else {
+                // the state goes back to the pool too: the plan brings it back for a box on the card, and the upload
+                // that follows writes it (so the boxes made in a row never hold the card at once)
+                t.discard(f, s, false)?;
+            }
+        }
+        t.trim(8 * b.slots[U].len as u64);
+        Ok(())
+    }
+
+    /// Out of core: bring the slots of box (l, i) onto the card for the accesses listed.
+    fn bring(&mut self, l: usize, i: usize, list: &[(usize, Access)]) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let b = &mut self.levels[l][i];
+        for &(k, a) in list {
+            let (f, s) = b.field(k);
+            t.bring(f, s, a)?;
+        }
+        Ok(())
+    }
+
+    /// Out of core: after an operation, a box off the card gives its slots back (changed values to the host).
+    fn release(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let b = &mut self.levels[l][i];
+        let resident = b.resident;
+        for k in 0..SLOTS {
+            if b.slots[k].len > 0 {
+                let (f, s) = b.field(k);
+                t.park(f, s, resident)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Out of core: the end of the life of slots `ks` of box (l, i) (a window closes, a time history is dropped).
+    fn discard(&mut self, l: usize, i: usize, ks: &[usize]) -> Result<(), String> {
+        let b = &mut self.levels[l][i];
+        let Some(t) = self.tiers.as_mut() else {
+            for &k in ks {
+                b.slots[k].forget();
+            }
+            return Ok(());
+        };
+        let resident = b.resident;
+        for &k in ks {
+            if b.slots[k].len > 0 {
+                let (f, s) = b.field(k);
+                t.discard(f, s, resident)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Out of core: the RK4 work arrays of box (l, i) lent from the pool for its step (`take_back`: returned).
+    fn lend_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let z = &mut self.levels[l][i].z;
+        let len = z.nf * z.n * z.n * z.n;
+        // as `GpuZ4c::rk4_stage` sizes them: the root (with its band) keeps the faces of the interior for NewRad
+        let m = z.n - 2 * BAND;
+        let face = if l == 0 && z.radpower.is_some() { z.nf * 6 * m * m } else { 1 };
+        t.lend(&mut z.r, len)?;
+        t.lend_into(&mut z.y0, len)?;
+        t.lend_into(&mut z.acc, len)?;
+        t.lend_into(&mut z.face, face)
+    }
+
+    fn take_back_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let z = &mut self.levels[l][i].z;
+        t.take_back(&mut z.r)?;
+        t.take_back_opt(&mut z.y0);
+        t.take_back_opt(&mut z.acc);
+        t.take_back_opt(&mut z.face);
+        Ok(())
+    }
+
+    /// Out of core: the plan for the current layout; boxes that change tier give their buffers back or take new
+    /// ones (their values are replaced by the upload that follows).
+    fn apply_plan(&mut self, r: &RefinedTree) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let bytes = Self::bytes(r, self.levels[0][0].z.nf, self.levels[0][0].z.radpower.is_some());
+        let plan = residency::plan(&bytes, 0, t.plan.budget);
+        t.replan(plan, tiers::fixed_bytes(&bytes, 0));
+        for l in 0..self.levels.len() {
+            for i in 0..self.levels[l].len() {
+                let resident = t.resident(l, i);
+                let b = &mut self.levels[l][i];
+                b.resident = resident;
+                for k in [U, OLDER] {
+                    if b.slots[k].len == 0 {
+                        continue;
+                    }
+                    let (f, s) = b.field(k);
+                    t.discard(f, s, resident)?;
+                    if resident {
+                        t.bring(f, s, Write)?;
+                        s.forget();
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// What the tiers did so far (None in-core).
+    pub fn tier_stats(&self) -> Option<TierStats> {
+        self.tiers.as_ref().map(|t| t.stats)
+    }
+
+    /// The out-of-core plan (None in-core).
+    pub fn plan(&self) -> Option<&residency::Plan> {
+        self.tiers.as_ref().map(|t| &t.plan)
     }
 
     /// Replace the GPU state by `r`'s: fields, time, time history and layout (boxes created or dropped when
@@ -105,40 +303,85 @@ impl GpuRefinedTree {
                     && lv.iter().zip(&r.levels[l]).all(|(b, n)| {
                         // the time-history buffer is sized as the parent, which a regrid may have resized
                         let parent_len = r.levels[l - 1][n.parent].grid.raw().len();
-                        b.z.n == n.grid.n() && b.parent == n.parent && b.older.as_ref().is_some_and(|o| o.len() == parent_len)
+                        b.z.n == n.grid.n() && b.parent == n.parent && b.slots[OLDER].len == parent_len
                     })
             });
             if !same {
+                if let (Some(t), Some(lv)) = (self.tiers.as_mut(), self.levels.get_mut(l)) {
+                    // the old boxes' buffers back to the pool's accounting before they are dropped
+                    for b in lv.iter_mut() {
+                        for k in 0..SLOTS {
+                            let (f, s) = b.field(k);
+                            t.discard(f, s, false)?;
+                        }
+                    }
+                }
+                // the old boxes go before the new ones are made, so that both are never on the card at once
+                if l < self.levels.len() {
+                    self.levels[l].clear();
+                }
                 let mut boxes = Vec::new();
+                let small = self.tiers.is_some();
                 for node in &r.levels[l] {
                     let g = &node.grid;
-                    let z = self.levels[0][0].z.sibling(g.n(), g.h(), g.raw(), Storage::Rk4)?;
+                    let z = match self.tiers.as_mut() {
+                        Some(t) => {
+                            // out of core: room for the new state first; the RK4 work arrays are lent for each step
+                            t.trim(8 * g.raw().len() as u64);
+                            let mut z = self.levels[0][0].z.sibling(g.n(), g.h(), g.raw(), Storage::StateOnly)?;
+                            z.storage = Storage::Rk4;
+                            z
+                        }
+                        None => self.levels[0][0].z.sibling(g.n(), g.h(), g.raw(), Storage::Rk4)?,
+                    };
                     let p = &r.levels[l - 1][node.parent].grid;
-                    boxes.push(Self::gbox(z, Some(p.raw().len()), node.origin, node.parent)?);
+                    boxes.push(Self::gbox(z, Some(p.raw().len()), node.origin, node.parent, small)?);
                 }
                 if l < self.levels.len() {
                     self.levels[l] = boxes;
                 } else {
                     self.levels.push(boxes);
                 }
+                for i in 0..self.levels[l].len() {
+                    self.adopt(l, i)?;
+                }
+            }
+        }
+        if let Some(t) = self.tiers.as_mut() {
+            for lv in self.levels.iter_mut().skip(r.levels.len()) {
+                for b in lv.iter_mut() {
+                    for k in 0..SLOTS {
+                        let (f, s) = b.field(k);
+                        t.discard(f, s, false)?;
+                    }
+                }
             }
         }
         self.levels.truncate(r.levels.len());
-        let s = self.levels[0][0].z.gpu.stream.clone();
+        self.apply_plan(r)?;
+        let gpu = Gpu { ctx: self.levels[0][0].z.gpu.ctx.clone(), stream: self.levels[0][0].z.gpu.stream.clone() };
+        let mut uploaded = 0;
         for (l, level) in r.levels.iter().enumerate() {
             for (i, node) in level.iter().enumerate() {
                 let b = &mut self.levels[l][i];
                 assert_eq!((b.z.n, b.z.h), (node.grid.n(), node.grid.h()));
-                b.z.upload_state(node.grid.raw())?;
+                let nf = b.z.nf;
+                let (f, s) = b.field(U);
+                uploaded += s.write(&gpu, f, &to_field_major(node.grid.raw(), nf))?;
                 b.origin = node.origin;
                 b.parent = node.parent;
                 b.has_older = false;
                 if let Some(o) = r.older(l, i) {
-                    let nf = b.z.nf;
-                    s.memcpy_htod(&to_field_major(o, nf), b.older.as_mut().unwrap()).map_err(err)?;
+                    let (f, s) = b.field(OLDER);
+                    uploaded += s.write(&gpu, f, &to_field_major(o, nf))?;
                     b.has_older = true;
+                } else if l > 0 {
+                    b.slots[OLDER].forget();
                 }
             }
+        }
+        if let Some(t) = self.tiers.as_mut() {
+            t.stats.uploaded += uploaded;
         }
         self.t = r.t;
         for l in 1..self.levels.len() {
@@ -204,45 +447,71 @@ impl GpuRefinedTree {
     fn shift_box(&mut self, sh: &Shift) -> Result<(), String> {
         let (l, i) = (sh.level, sh.index);
         self.set_stencil(l, i, true)?;
-        let (lo, hi) = self.levels.split_at_mut(l);
-        let b = &mut hi[0][i];
-        let p = &lo[l - 1][b.parent];
-        let s = b.z.gpu.stream.clone();
-        let (nc, nf, np) = (b.z.n as i32, b.z.nf as i32, p.z.n as i32);
-        let cells: [i32; 3] = sh.cells.map(|v| v as i32);
-        let len = Self::len(b);
-        let (base, wt) = b.stencil.as_ref().unwrap();
-        // the moved state is built in r (a work buffer of the RK step, free between steps), which then
-        // becomes the state
-        let mut k = s.launch_builder(&self.f_shift);
-        k.arg(&mut b.z.r).arg(&b.z.u).arg(&p.z.u).arg(&nc).arg(&nf).arg(&np).arg(&cells[0]).arg(&cells[1]).arg(&cells[2]).arg(base).arg(wt);
-        unsafe { k.launch(blocks(len)) }.map_err(err)?;
-        std::mem::swap(&mut b.z.u, &mut b.z.r);
+        let pi = self.levels[l][i].parent;
+        self.bring(l, i, &[(U, ReadWrite)])?;
+        self.bring(l - 1, pi, &[(U, Read)])?;
+        if let Some(t) = self.tiers.as_mut() {
+            let z = &mut self.levels[l][i].z;
+            let len = z.nf * z.n * z.n * z.n;
+            t.lend(&mut z.r, len)?;
+        }
+        {
+            let (lo, hi) = self.levels.split_at_mut(l);
+            let b = &mut hi[0][i];
+            let p = &lo[l - 1][b.parent];
+            let s = b.z.gpu.stream.clone();
+            let (nc, nf, np) = (b.z.n as i32, b.z.nf as i32, p.z.n as i32);
+            let cells: [i32; 3] = sh.cells.map(|v| v as i32);
+            let len = Self::len(b);
+            let (base, wt) = b.stencil.as_ref().unwrap();
+            // the moved state is built in r (a work buffer of the RK step, free between steps), which then
+            // becomes the state
+            let mut k = s.launch_builder(&self.f_shift);
+            k.arg(&mut b.z.r).arg(&b.z.u).arg(&p.z.u).arg(&nc).arg(&nf).arg(&np).arg(&cells[0]).arg(&cells[1]).arg(&cells[2]).arg(base).arg(wt);
+            unsafe { k.launch(blocks(len)) }.map_err(err)?;
+            std::mem::swap(&mut b.z.u, &mut b.z.r);
+        }
+        if let Some(t) = self.tiers.as_mut() {
+            t.take_back(&mut self.levels[l][i].z.r)?;
+        }
+        self.release(l - 1, pi)?;
+        self.release(l, i)?;
         let kids: Vec<usize> = match self.levels.get(l + 1) {
             Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
             None => Vec::new(),
         };
         for c in kids {
             self.levels[l + 1][c].has_older = false;
+            self.discard(l + 1, c, &[OLDER])?;
             self.set_stencil(l + 1, c, false)?;
         }
         Ok(())
+    }
+
+    /// Slot k's values of box (l, i), field-major, from the card or the host tier.
+    fn read_slot(&self, l: usize, i: usize, k: usize) -> Result<Vec<f64>, String> {
+        let b = &self.levels[l][i];
+        let f = match k {
+            U => &b.z.u,
+            OLDER => b.older.as_ref().unwrap(),
+            OLD => &b.old,
+            _ => &b.new,
+        };
+        b.slots[k].read(&b.z.gpu, f)
     }
 
     /// Copy the GPU state into `r` (fields, time, time history); `r` must have the same layout.
     pub fn download_into(&self, r: &mut RefinedTree) -> Result<(), String> {
         let (d, u) = self.transfers.get();
         self.transfers.set((d + 1, u));
-        let s = &self.levels[0][0].z.gpu.stream;
         for (l, level) in self.levels.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
-                b.z.download_state(r.levels[l][i].grid.raw_mut())?;
-                let v = if b.has_older {
-                    let v = s.clone_dtoh(b.older.as_ref().unwrap()).map_err(err)?;
-                    Some(to_point_major(&v, self.levels[l - 1][b.parent].z.nf))
+                if b.slots[U].on_device {
+                    b.z.download_state(r.levels[l][i].grid.raw_mut())?;
                 } else {
-                    None
-                };
+                    r.levels[l][i].grid.raw_mut().copy_from_slice(&to_point_major(&self.read_slot(l, i, U)?, b.z.nf));
+                }
+                let v = if b.has_older { Some(to_point_major(&self.read_slot(l, i, OLDER)?, self.levels[l - 1][b.parent].z.nf)) } else { None };
                 r.set_older(l, i, v);
             }
         }
@@ -266,6 +535,7 @@ impl GpuRefinedTree {
     /// `RefinedTree::rk4_box`: one RK4 step of box (l, i), its band refilled at every stage when l > 0.
     /// The stages are fused (`GpuZ4c::rk4_stage`): the root with its outer boundary band, finer boxes on
     /// the interior only, their band then filled.
+    #[allow(clippy::too_many_arguments)]
     fn rk4_box(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, s0: f64, ds: f64) -> Result<(), String> {
         use crate::RkStage::{First, Last, Middle};
         let with_band = l == 0;
@@ -281,34 +551,67 @@ impl GpuRefinedTree {
         fill(self, 1.0)
     }
 
-    /// `RefinedTree::advance`: box (l, i) and its subtree by dt.
+    /// `RefinedTree::advance`: box (l, i) and its subtree by dt. Out of core, each part brings what it uses
+    /// onto the card and gives it back after: the box's step (its state, time history and, with children, its
+    /// states before and after the step; its parent's states for the band), then per child its two steps and the
+    /// restriction into the box.
+    #[allow(clippy::too_many_arguments)]
     fn advance(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, s0: f64, ds: f64) -> Result<(), String> {
         let s = self.levels[l][i].z.gpu.stream.clone();
-        {
-            let b = &mut self.levels[l][i];
-            s.memcpy_dtod(&b.z.u, &mut b.old).map_err(err)?;
-        }
-        self.rk4_box(l, i, dt, params, eps_ko, s0, ds).map_err(|e| format!("rk4 of box ({l}, {i}): {e}"))?;
         let kids: Vec<usize> = match self.levels.get(l + 1) {
             Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
             None => Vec::new(),
         };
-        if kids.is_empty() {
-            return Ok(());
+        let has_kids = !kids.is_empty();
+        // in-core every box keeps its state before the step; out of core only boxes with children (no one else reads it)
+        let keep_old = self.tiers.is_none() || has_kids;
+        let mut own = vec![(U, ReadWrite)];
+        if self.levels[l][i].has_older {
+            own.push((OLDER, Read));
         }
-        {
+        if has_kids {
+            own.extend([(OLD, Write), (NEW, Write)]);
+        }
+        self.bring(l, i, &own)?;
+        let pi = self.levels[l][i].parent;
+        if l > 0 {
+            self.bring(l - 1, pi, &[(OLD, Read), (NEW, Read)])?;
+        }
+        self.lend_scratch(l, i)?;
+        if keep_old {
+            let b = &mut self.levels[l][i];
+            s.memcpy_dtod(&b.z.u, &mut b.old).map_err(err)?;
+        }
+        self.rk4_box(l, i, dt, params, eps_ko, s0, ds).map_err(|e| format!("rk4 of box ({l}, {i}): {e}"))?;
+        if has_kids {
             let b = &mut self.levels[l][i];
             s.memcpy_dtod(&b.z.u, &mut b.new).map_err(err)?;
+        }
+        self.take_back_scratch(l, i)?;
+        if l > 0 {
+            self.release(l - 1, pi)?;
+        }
+        self.release(l, i)?;
+        if !has_kids {
+            return Ok(());
         }
         for c in kids {
             for half in 0..2 {
                 self.advance(l + 1, c, 0.5 * dt, params, eps_ko, 0.5 * half as f64, 0.5)?;
             }
+            self.bring(l, i, &[(OLD, Read), (U, ReadWrite)])?;
+            self.bring(l + 1, c, &[(OLDER, Write), (U, Read)])?;
             let (lo, hi) = self.levels.split_at_mut(l + 1);
             let (p, ch) = (&lo[l][i], &mut hi[0][c]);
             s.memcpy_dtod(&p.old, ch.older.as_mut().unwrap()).map_err(|e| format!("older of box ({}, {c}): {e:?}", l + 1))?;
             ch.has_older = true;
             self.restrict(l, i, c).map_err(|e| format!("restrict ({}, {c}) into ({l}, {i}): {e}", l + 1))?;
+            self.release(l + 1, c)?;
+            self.release(l, i)?;
+        }
+        // the window closes: the states before and after the step are not read again
+        if self.tiers.is_some() {
+            self.discard(l, i, &[OLD, NEW])?;
         }
         Ok(())
     }
@@ -396,7 +699,11 @@ impl RefinedStepper for GpuRefinedTree {
     }
     fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> Result<(), String> {
         for (i, b) in self.levels[l].iter().enumerate() {
-            b.z.download_state(r.levels[l][i].grid.raw_mut())?;
+            if b.slots[U].on_device {
+                b.z.download_state(r.levels[l][i].grid.raw_mut())?;
+            } else {
+                r.levels[l][i].grid.raw_mut().copy_from_slice(&to_point_major(&self.read_slot(l, i, U)?, b.z.nf));
+            }
         }
         Ok(())
     }
@@ -406,7 +713,7 @@ impl RefinedStepper for GpuRefinedTree {
             for (i, b) in level.iter().enumerate() {
                 let z = &b.z;
                 let npts = z.n * z.n * z.n;
-                let v = z.gpu.stream.clone_dtoh(&z.u.slice(Z_BETA * npts..(Z_BETA + 3) * npts)).map_err(err)?;
+                let v = b.slots[U].read_range(&z.gpu, &z.u, Z_BETA * npts..(Z_BETA + 3) * npts)?;
                 let st = z.nf;
                 let raw = r.levels[l][i].grid.raw_mut();
                 for p in 0..npts {
@@ -424,12 +731,28 @@ impl RefinedStepper for GpuRefinedTree {
     fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
         GpuRefinedTree::follow(self, r, from, target)
     }
+    fn memory_report(&self) -> Option<String> {
+        self.tiers.as_ref().map(|t| tier_report(&t.plan, &t.stats))
+    }
+}
+
+/// The plan and what the tiers did, for the run's log.
+pub(crate) fn tier_report(plan: &residency::Plan, st: &TierStats) -> String {
+    format!(
+        "{}; streamed {:.2} GB onto the card and {:.2} GB back, {:.2} GB written to host memory in all; the pool's peak {:.2} GB of {:.2} GB",
+        plan.describe(),
+        st.to_device as f64 / 1e9,
+        st.to_host as f64 / 1e9,
+        st.host_writes() as f64 / 1e9,
+        st.peak as f64 / 1e9,
+        st.limit as f64 / 1e9
+    )
 }
 
 /// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs, with
-/// one box per level or chains of boxes). Pass it as `RunOptions::refined_gpu`.
-pub fn tree_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
-    Ok(Box::new(GpuRefinedTree::new(r)?))
+/// one box per level or chains of boxes), out of core when `mem` asks for it. Pass it as `RunOptions::refined_gpu`.
+pub fn tree_stepper(r: &RefinedTree, mem: &GpuMemory) -> Result<Box<dyn RefinedStepper>, String> {
+    Ok(Box::new(GpuRefinedTree::with_memory(r, *mem)?))
 }
 
 #[cfg(test)]
@@ -437,6 +760,7 @@ mod tests {
     use super::*;
     use crate::gpu_available;
     use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+    use numerical_relativity::residency::GpuMemory;
 
     fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
         let r2a = (x[0] + 4.8) * (x[0] + 4.8) + x[1] * x[1] + x[2] * x[2];
@@ -675,5 +999,87 @@ mod tests {
         assert!(on_device >= 10, "only {on_device} follows on the GPU");
         assert_eq!(transfers, (through_processor, through_processor), "one download and upload per merging follow");
         println!("GR6: {on_device} follows on the GPU, {through_processor} with merges through the processor: 0 values differ over 48 steps");
+    }
+    /// Budgets for GR18 from the first layout: the least (every box in host memory, streamed through the card for
+    /// each use) and one halfway to the need with every box on the card (the coarse boxes on the host, the finest on
+    /// the card). After the merges the layouts are larger than either budget, and every box streams.
+    fn test_budgets(t: &RefinedTree) -> (u64, u64) {
+        let bytes = GpuRefinedTree::bytes(t, t.levels[0][0].grid.raw().len() / t.levels[0][0].grid.n().pow(3), true);
+        let least = residency::least_budget(&bytes, 0);
+        let full = residency::plan(&bytes, 0, u64::MAX).device_bytes;
+        (least, least + (full - least) / 2)
+    }
+
+    /// GR18: out-of-core vacuum tree (roadmap 0.10): GR6's two chains (boxes following on the device, two merges
+    /// through the processor) evolved in-core and out of core with two forced budgets, the least (every box in host
+    /// memory, streamed through the card for each use) and one halfway (the finest boxes on the card, the coarse ones
+    /// on the host); every box and time history of all three equals the processor tree's bit for bit after every step,
+    /// the pool stays within its limit, and a resume from the downloaded state (as from a checkpoint) continues equal.
+    #[test]
+    fn gpu_out_of_core_tree_matches_in_core_and_cpu() {
+        if !gpu_available() {
+            println!("GR18 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams::default();
+        let mut cpu = two_chains();
+        let (least, half) = test_budgets(&cpu);
+        let mem = |b: u64| GpuMemory { out_of_core: true, budget: Some(b) };
+        let mut mirrors = [two_chains(), two_chains(), two_chains()];
+        let mut gpus = [GpuRefinedTree::new(&mirrors[0]).unwrap(), GpuRefinedTree::with_memory(&mirrors[1], mem(least)).unwrap(), GpuRefinedTree::with_memory(&mirrors[2], mem(half)).unwrap()];
+        assert!(gpus[0].plan().is_none());
+        let on_card = |g: &GpuRefinedTree| g.plan().unwrap().resident.iter().flatten().filter(|&&r| r).count();
+        assert_eq!(on_card(&gpus[1]), 0, "least budget: every box in host memory");
+        let boxes = |t: &RefinedTree| t.levels.iter().map(|l| l.len()).sum::<usize>();
+        assert!(on_card(&gpus[2]) > 0 && on_card(&gpus[2]) < boxes(&cpu), "halfway: some boxes on the card: {:?}", gpus[2].plan().unwrap().resident);
+        println!("GR18 plans: least {:.2} MB: {}; halfway {:.2} MB: {}", least as f64 / 1e6, gpus[1].plan().unwrap().describe(), half as f64 / 1e6, gpus[2].plan().unwrap().describe());
+        let mut x = 4.8;
+        let (mut merges, mut total) = (0, 0);
+        let mut before_merge = Vec::new();
+        for step in 0..48 {
+            cpu.step(0.2, &params, 0.1);
+            for g in gpus.iter_mut() {
+                g.step(0.2, &params, 0.1).unwrap();
+            }
+            x -= 0.1;
+            let pts = [[-x, 0.0, 0.0], [x, 0.0, 0.0]];
+            let target = FollowTarget::Punctures(&pts);
+            if cpu.needs_follow_to(1, target) {
+                let before = boxes(&cpu);
+                if cpu.plan_follow(1, target).is_none() && merges == 0 {
+                    before_merge = gpus[1..].iter().map(|g| g.tier_stats().unwrap()).collect();
+                }
+                cpu.follow(1, &pts).unwrap();
+                for (g, m) in gpus.iter_mut().zip(mirrors.iter_mut()) {
+                    g.follow(m, 1, target).unwrap();
+                }
+                merges += before - boxes(&cpu);
+            }
+            if step == 30 {
+                // stop and resume: a new GPU tree from the downloaded state, as a run resumed from its checkpoint
+                for (k, (g, m)) in gpus.iter_mut().zip(mirrors.iter_mut()).enumerate().skip(1) {
+                    g.download_into(m).unwrap();
+                    *g = GpuRefinedTree::with_memory(m, mem(if k == 1 { least } else { half })).unwrap();
+                }
+            }
+            for (k, (g, m)) in gpus.iter().zip(mirrors.iter_mut()).enumerate() {
+                g.download_into(m).unwrap();
+                let (diff, n) = differing(&cpu, m);
+                assert_eq!(diff, 0, "step {step}, GPU tree {k}: {diff} of {n} values differ");
+                total += n;
+            }
+        }
+        assert_eq!(merges, 2, "both levels merged");
+        for (k, st) in before_merge.iter().enumerate() {
+            // up to the first merge the layout is the one the budgets were made for: the pool kept to its limit
+            println!("GR18 {} budget, before the first merge: {st:?}", ["least", "halfway"][k]);
+            assert_eq!(st.over, 0, "the pool stayed within its limit");
+            assert!(st.peak <= st.limit, "peak {} above the limit {}", st.peak, st.limit);
+            assert!(st.to_device > 0 && st.to_host > 0, "boxes were streamed");
+        }
+        for (k, g) in gpus.iter().enumerate().skip(1) {
+            println!("GR18 {} budget, at the end (merged boxes stream past the budget): {}", ["least", "halfway"][k - 1], g.memory_report().unwrap());
+        }
+        println!("GR18 out-of-core tree (least and halfway budgets), in-core and processor: 0 of {total} values differ over 48 steps with 2 merges and a resume");
     }
 }

@@ -41,10 +41,12 @@ pub mod fluid_tree;
 pub mod poisson;
 pub mod refine;
 pub mod refine_tree;
+pub mod tiers;
 pub use refine::{refined_stepper, GpuRefined};
 pub use refine_tree::{tree_stepper, GpuRefinedTree};
 pub use fluid::{star_stepper, GpuFluid, GpuFluidZ4c};
 pub use fluid_tree::{fluid_tree_stepper, GpuFluidTree};
+pub use tiers::TierStats;
 
 use device::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
 use std::sync::Arc;

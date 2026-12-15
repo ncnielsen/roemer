@@ -127,6 +127,8 @@ t_end = 40.0
 courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1
 device = "cpu"           # or "gpu": the same results bit for bit, through nr-run
+# out_of_core = "auto"   # GPU: a refinement tree too large for the card keeps its coarse boxes in host memory
+# gpu_memory_budget_gb = 12   # ... planning for this much of the card instead of its free memory
 
 [[observe]]
 kind = "horizon"
@@ -314,7 +316,9 @@ when the boxes changed); stepping stays on the GPU and the results equal the pro
 
 **GPU.** `device = "gpu"` runs flat, puncture, TOV and XCTS runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
-on the processor.
+on the processor. `out_of_core = "auto"` lets a refinement tree that is larger than the card keep its coarse boxes
+in host memory, with the same results; `gpu_memory_budget_gb` sets the card's memory to plan for (see
+[GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)).
 
 **Waveforms.** Once a run has recorded a `waves` series, you can analyse it with
 `nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]`. It gives you

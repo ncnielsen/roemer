@@ -45,6 +45,12 @@ fn two_stars_with_chains_from_a_run_file() {
     let g = describe(&crate::runfile::parse(&TWO_STARS.replace("cowling = true", "cowling = true\ndevice = \"gpu\"")).unwrap());
     println!("{g}");
     assert!(!d.contains("on the GPU") && g.contains("on the GPU about 0.12 GB of its memory"), "{g}");
+    // out of core (roadmap 0.10): `check` gives the plan, here for a budget too small even for streaming every box
+    let o = describe(&crate::runfile::parse(&TWO_STARS.replace("cowling = true", "cowling = true\ndevice = \"gpu\"\nout_of_core = \"auto\"\ngpu_memory_budget_gb = 0.06")).unwrap());
+    println!("{o}");
+    assert!(o.contains("out-of-core: levels 1–2 in host memory") && o.contains("more than the budget") && o.contains("planned for the run file's budget"), "{o}");
+    let fits = describe(&crate::runfile::parse(&TWO_STARS.replace("cowling = true", "cowling = true\ndevice = \"gpu\"\nout_of_core = \"auto\"")).unwrap());
+    assert!(fits.contains("out-of-core: the tree fits") && fits.contains("it evolves in-core"), "{fits}");
     let ft = build_fluid_tree(&rf).unwrap();
     assert_eq!(ft.tree.levels.iter().map(|l| l.len()).collect::<Vec<_>>(), [1, 2]);
     assert_eq!(ft.tree.levels[1][0].origin, [-10.0, 0.0, 0.0]);
