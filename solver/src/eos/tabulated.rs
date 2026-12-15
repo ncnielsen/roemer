@@ -790,3 +790,56 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 }
+
+/// With a real table: `NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p numerical-relativity --lib
+/// real_table -- --ignored --nocapture`. Reads it, prints its ranges and the cold slice, solves a TOV star and
+/// recovers hot, moving states.
+#[cfg(test)]
+mod real {
+    use super::*;
+    use crate::eos::{Eos, Tabulated};
+    use crate::fluid::Prim;
+
+    #[test]
+    #[ignore = "needs a stellarcollapse.org table: NR_EOS_TABLE=path"]
+    fn real_table() {
+        let Ok(path) = std::env::var("NR_EOS_TABLE") else { return };
+        let t0 = std::time::Instant::now();
+        let t = load(std::path::Path::new(&path), 0.01).unwrap();
+        println!("{t:?} read in {:.1} s", t0.elapsed().as_secs_f64());
+        let [(r0, r1), (tt0, tt1), (y0, y1)] = t.ranges();
+        println!("rho {:.3e} .. {:.3e} g/cm^3, T {tt0:.3e} .. {tt1:.3e} MeV, Ye {y0} .. {y1}", r0 * DENSITY_UNIT_CGS, r1 * DENSITY_UNIT_CGS);
+        for rho_cgs in [1e8, 1e11, 1e13, 1e14, 5e14, 1e15] {
+            let rho = rho_cgs / DENSITY_UNIT_CGS;
+            println!("cold slice at {rho_cgs:.0e} g/cm^3: Ye = {:.4}, p = {:.4e} dyn/cm^2, eps = {:.4e} erg/g", t.cold_ye(rho), t.cold_pressure(rho) * DENSITY_UNIT_CGS * C_CGS * C_CGS, t.cold_eps(rho) * C_CGS * C_CGS);
+        }
+        let eos = Eos::Tabulated(Tabulated::new(t, 0.01, -1.0));
+        for rho_c_cgs in [6e14, 8e14, 1e15] {
+            let tov = crate::fluid3d::Tov::solve_eos(&eos, 0.0, rho_c_cgs / DENSITY_UNIT_CGS);
+            println!("TOV rho_c = {rho_c_cgs:.1e} g/cm^3: M = {:.4} M_sun, R = {:.3} km, baryon mass {:.4}", tov.mass, tov.radius * super::super::LENGTH_UNIT_CGS / 1e5, tov.rest_mass);
+        }
+        let mut worst = 0.0f64;
+        let mut n = 0;
+        for rho_cgs in [1e9, 1e12, 1e14, 8e14] {
+            for temp in [0.05f64, 1.0, 10.0, 50.0] {
+                for ye in [0.05, 0.25, 0.45] {
+                    let rho = rho_cgs / DENSITY_UNIT_CGS;
+                    let p = t.pressure_at(rho, temp.ln(), ye);
+                    for v in [0.0, 0.3, -0.8] {
+                        let q = Prim { rho, v, p };
+                        let h = eos.enthalpy_y(rho, p, ye);
+                        let w2 = 1.0 / (1.0 - v * v);
+                        let d = rho * w2.sqrt();
+                        let u = crate::fluid::Cons { d, s: rho * h * w2 * v, tau: rho * h * w2 - p - d };
+                        let r = eos.to_prim_with_floor_y(&u, 0.0, 0.0, ye).unwrap();
+                        let e = (r.rho / q.rho - 1.0).abs().max((r.p / p - 1.0).abs()).max((r.v - v).abs());
+                        worst = worst.max(e);
+                        n += 1;
+                    }
+                }
+            }
+        }
+        println!("{n} recoveries: largest relative error {worst:.2e}");
+        assert!(worst < 1e-8);
+    }
+}
