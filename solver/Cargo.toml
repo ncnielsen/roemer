@@ -1,6 +1,6 @@
 [package]
 name = "numerical-relativity"
-description = "Numerical relativity: black holes, neutron stars and gravitational waves; Z4c/CCZ4 with matter and Maxwell, mesh refinement, apparent horizons, relativistic fluids, TOML run files"
+description = "Roemer: numerical relativity in Rust: black holes, neutron stars and gravitational waves; Z4c/CCZ4 with matter and Maxwell, mesh refinement, apparent horizons, relativistic fluids, TOML run files"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
