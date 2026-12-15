@@ -50,8 +50,13 @@ fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
             count(&f.temp, &g.temp);
             // neutrino leakage: the optical depths (empty otherwise)
             count(&f.tau.iter().flatten().copied().collect::<Vec<_>>(), &g.tau.iter().flatten().copied().collect::<Vec<_>>());
+            // M1: the radiation and χ (empty otherwise)
+            count(&f.rad.iter().flatten().copied().collect::<Vec<_>>(), &g.rad.iter().flatten().copied().collect::<Vec<_>>());
+            count(&f.chi.iter().flatten().copied().collect::<Vec<_>>(), &g.chi.iter().flatten().copied().collect::<Vec<_>>());
         }
     }
+    count(&a.m1_left, &b.m1_left);
+    assert_eq!(a.m1_fallbacks, b.m1_fallbacks, "M1 fallbacks");
     (diff, total, max)
 }
 
@@ -966,5 +971,128 @@ fn gpu_leakage_refined_matches_cpu() {
     }
     let (diff, total, _) = differing(&m1, &m2);
     println!("GR26 zero rates on the GPU: {diff} of {total} values differ from the run without neutrinos");
+    assert_eq!(diff, 0);
+}
+
+/// The hot star of `hot_leaking_star` with the M1 transport instead of leakage (radiation `initial`).
+fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, m1: numerical_relativity::m1::M1) -> FluidTree {
+    let eos = crate::leakage::tests::leak_eos();
+    let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    let mut f = FluidTree::new(
+        tree(boxes, |x| tov.at(x).0),
+        eos,
+        1e-10,
+        |x| {
+            let mut q = tov.at(x).1;
+            q[4] *= 1.1;
+            q
+        },
+        Z4cParams::default(),
+        0.1,
+        cowling,
+    )
+    .unwrap();
+    f.set_ye_with(|_, rho, lt| numerical_relativity::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+    f.enable_m1(m1).unwrap();
+    f
+}
+
+/// GF25 (roadmap 0.10): the M1 transport on one level: the hot star on one box (h = 0.7), coupled to Z4c (the
+/// radiation's stress-energy in the source) and Cowling, from radiation in equilibrium (Minerbo) and from none
+/// (Eddington): after every step every value (spacetime, fluid, D Y_e, Y_e, T, the 15 radiation values and 3 χ of
+/// every cell, the boundary's budget, the count of fallbacks) equals the processor's bit for bit; the luminosities
+/// through a sphere computed from the downloaded state equal the processor's.
+#[test]
+fn gpu_m1_one_level_matches_cpu() {
+    if !gpu_available() {
+        println!("GF25 skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::m1::{ClosureKind, Initial, M1};
+    let boxes = vec![vec![(25, 0.7, [0.0; 3])]];
+    for (cowling, m1) in [(false, M1 { initial: Initial::Equilibrium, ..Default::default() }), (true, M1 { closure: ClosureKind::Eddington, ..Default::default() })] {
+        let (mut cpu, mut mirror) = (hot_m1_star(&boxes, cowling, m1), hot_m1_star(&boxes, cowling, m1));
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.175).unwrap();
+            gpu.step(0.175).unwrap();
+            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        let (a, b) = (cpu.m1_luminosities([0.0; 3], 6.0, 12, false), mirror.m1_luminosities([0.0; 3], 6.0, 12, true));
+        assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()), "luminosities {a:?} vs {b:?}");
+        println!(
+            "GF25 hot star with M1, one level, {}, {:?} closure, {:?} radiation at the start, 3 steps: 0 of {total} values differ (radiation, chi, budget included); through r = 6: L_nue, L_anue, L_nux = {:.4e}, {:.4e}, {:.4e} erg/s; {} fallbacks",
+            if cowling { "Cowling" } else { "coupled to Z4c" },
+            m1.closure,
+            m1.initial,
+            a[0],
+            a[1],
+            a[2],
+            cpu.m1_fallbacks
+        );
+    }
+}
+
+/// GR27 (roadmap 0.10): the M1 transport on refined levels: the hot star on two levels (h = 0.7, 0.35; the fine
+/// box's ghost cells from the parent's radiation in time and space, the limits, the restriction of radiation and
+/// χ, the refluxing of the radiation's fluxes), coupled to Z4c and Cowling: every value equals the processor's after
+/// every coarse step; with all processes off (zero rates) the GPU run equals the GPU run without neutrinos.
+#[test]
+fn gpu_m1_refined_matches_cpu() {
+    if !gpu_available() {
+        println!("GR27 skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::m1::{Initial, M1};
+    let boxes = vec![vec![(25, 0.7, [0.0; 3])], vec![(25, 0.35, [0.0; 3])]];
+    for (cowling, initial) in [(false, Initial::Zero), (true, Initial::Equilibrium)] {
+        let m1 = M1 { initial, ..Default::default() };
+        let (mut cpu, mut mirror) = (hot_m1_star(&boxes, cowling, m1), hot_m1_star(&boxes, cowling, m1));
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.175).unwrap();
+            gpu.step(0.175).unwrap();
+            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        let c = cpu.conserved_with_radiation();
+        println!(
+            "GR27 hot star with M1 on 2 levels, {}, {initial:?} radiation at the start, 3 coarse steps: 0 of {total} values differ; radiation energy {:.4e} (fluid tau {:.4e}), left through the boundary {:.3e}",
+            if cowling { "Cowling" } else { "coupled to Z4c" },
+            cpu.radiation_total(1) + cpu.radiation_total(6) + cpu.radiation_total(11),
+            c[0],
+            cpu.m1_left[0]
+        );
+    }
+    // zero rates: M1 on with every process off equals the GPU run without neutrinos
+    let off = M1 { rates: numerical_relativity::neutrinos::Leakage { beta: false, pair: false, plasmon: false, bremsstrahlung: false, ..Default::default() }, ..Default::default() };
+    let with = hot_m1_star(&boxes, false, off);
+    let mut without = hot_m1_star(&boxes, false, off);
+    without.m1 = None;
+    for f in without.fluids.iter_mut().flatten() {
+        f.rad.clear();
+        f.chi.clear();
+    }
+    let (mut g1, mut g2) = (GpuFluidTree::new(&with).unwrap(), GpuFluidTree::new(&without).unwrap());
+    let (mut m1a, mut m2) = (hot_m1_star(&boxes, false, off), hot_m1_star(&boxes, false, off));
+    for _ in 0..3 {
+        g1.step(0.175).unwrap();
+        g2.step(0.175).unwrap();
+    }
+    g1.download_into(&mut m1a).unwrap();
+    m2.m1 = None;
+    for f in m2.fluids.iter_mut().flatten() {
+        f.rad.clear();
+        f.chi.clear();
+    }
+    g2.download_into(&mut m2).unwrap();
+    for f in m1a.fluids.iter_mut().flatten() {
+        f.rad.clear();
+        f.chi.clear();
+    }
+    m1a.m1_left = [0.0; 5];
+    let (diff, total, _) = differing(&m1a, &m2);
+    println!("GR27 zero rates on the GPU: {diff} of {total} values differ from the run without neutrinos");
     assert_eq!(diff, 0);
 }
