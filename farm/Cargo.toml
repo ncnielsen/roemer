@@ -1,6 +1,6 @@
 [package]
 name = "nr-farm"
-description = "A run farm: hands independent runs (code from a git repository) to the machines that are free, over SSH, and brings the results back; Linux and Windows workers, checkpoint migration"
+description = "A run farm (part of Roemer): hands independent runs (code from a git repository) to the machines that are free, over SSH, and brings the results back; Linux and Windows workers, checkpoint migration"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,7 +8,7 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme = "README.md"
-keywords = ["simulation", "batch", "ssh", "cluster", "relativity"]
+keywords = ["roemer", "simulation", "batch", "ssh", "relativity"]
 categories = ["command-line-utilities", "science"]
 rust-version.workspace = true
 

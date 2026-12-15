@@ -1,8 +1,9 @@
 # Introduction
 
-<p align="center"><img src="https://numericalsolution.com/img/nr/nr-logo-light.svg" alt="numerical-relativity" width="300"></p>
+<p align="center"><img src="https://numericalsolution.com/img/nr/nr-logo-light.svg" alt="Roemer (NR)" width="300"></p>
 
-Welcome. This guide is for anyone who wants to simulate spacetime with **numerical-relativity**: black holes
+Welcome. This guide is for anyone who wants to simulate spacetime with **Roemer**, the numerical-relativity
+software whose crates are named `numerical-relativity`: black holes
 that orbit and merge, neutron stars that oscillate or collapse, and the gravitational waves they send out. The
 software is open source, written in Rust, and runs on the processor or on an ordinary graphics card, with the
 same results to the last bit.
@@ -22,4 +23,4 @@ ones explain how it is built inside.
 [Verification](https://numericalsolution.com/verification.html), and what comes next on the
 [Roadmap](https://numericalsolution.com/roadmap.html). The API reference is on
 [docs.rs](https://docs.rs/numerical-relativity). Questions, ideas and reports of anything that doesn't work are
-welcome in the [forum](https://github.com/ncnielsen/tensor/discussions).
+welcome in the [forum](https://github.com/ncnielsen/roemer/discussions).

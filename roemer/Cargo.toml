@@ -1,0 +1,16 @@
+[package]
+name = "roemer"
+description = "Roemer: open-source numerical relativity in Rust (black holes, neutron stars, gravitational waves on CPU and NVIDIA/AMD GPUs). This crate re-exports `numerical-relativity`, Roemer's core."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[dependencies]
+numerical-relativity = { path = "../solver", version = "0.8.2" }

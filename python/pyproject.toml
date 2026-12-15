@@ -4,12 +4,12 @@ build-backend = "maturin"
 
 [project]
 name = "numerical-relativity"
-description = "Numerical relativity from Python: run files, results as NumPy arrays, waveform analysis (Z4c, mesh refinement, fluids, CPU and GPU)"
+description = "Roemer from Python: numerical relativity, run files, results as NumPy arrays, waveform analysis (Z4c, mesh refinement, fluids, CPU and GPU)"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT OR Apache-2.0"
 authors = [{ name = "Niels Christian Nielsen" }]
-keywords = ["numerical-relativity", "general-relativity", "einstein", "gravitational-waves", "gpu"]
+keywords = ["roemer", "numerical-relativity", "general-relativity", "einstein", "gravitational-waves", "gpu"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Programming Language :: Rust",
@@ -26,10 +26,12 @@ test = ["pytest"]
 
 [project.urls]
 Homepage = "https://numericalsolution.com"
-Repository = "https://github.com/ncnielsen/tensor"
+Repository = "https://github.com/ncnielsen/roemer"
 
 [tool.maturin]
 # the Rust extension is numerical_relativity._core; the pure-Python layer is in python/numerical_relativity
 python-source = "python"
 module-name = "numerical_relativity._core"
+# `import roemer` as well (D18): a second top-level package that re-exports numerical_relativity
+python-packages = ["roemer"]
 manifest-path = "Cargo.toml"
