@@ -49,7 +49,24 @@ In the spacetime-pumping study's format 1, the `[run]` section chooses:
 | Larger than the GPU | `gpu = true`, `integrator = "lsrk"`, `out_of_core = "auto"` |
 
 If you're not sure which row you're in, `nr-run check` prints the grid size, so you can estimate the memory
-before running.
+before running. For stars on refined grids with `device = "gpu"` it also prints the card's memory the run needs
+(see [Refined stars on the GPU](fluids.md#refined-stars-on-the-gpu)).
+
+## Checking kernels without a card
+
+The GPU crate has a feature for its developers, `emulate`, that runs the GPU code on the processor: the kernels are
+compiled as C++ by the system's `g++`, with `-ffp-contract=off` so that no multiply and add are fused into one
+rounding (what `fmad = false` does for NVRTC), and the rest of the crate is the code that runs on a card. The GPU
+tests then run on any machine:
+
+```sh
+cargo test --release -p numerical-relativity-gpu --features emulate
+```
+
+That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, bit for bit.
+It doesn't check the device compilers themselves, or races that only real parallel threads show, so the tests on a
+card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
+the tests then fail at the first step.
 
 ## Initial data on the GPU
 

@@ -1,0 +1,162 @@
+# Study 4: a binary neutron-star merger
+
+**Question.** Two neutron stars of equal mass orbit each other about three times, merge, form a hot, massive
+remnant that collapses to a black hole, and throw out a little matter. Does the software reproduce what the
+established codes find for this standard binary: the inspiral and the merger time, the waveform, the remnant's
+collapse and the black hole, the conservation of rest mass? Purpose: a **benchmark** (it validates the software's
+fluids, refinement and imported initial data against published work, release 0.9).
+
+**The configuration.** The LORENE binary `G2_I14vs14_D4R33_45km` (Meudon group, https://lorene.obspm.fr): two
+irrotational stars, a Γ = 2 polytrope with K = 123.6 (G = c = M☉ = 1), gravitational mass 1.515 each in isolation,
+baryonic 1.625 each, 45 km apart; M_ADM = 2.998, J = 8.835. It merges after about three orbits (7.5–7.8 ms) and the
+remnant collapses at about 19 ms. Published evolutions to compare with:
+
+- Cook et al. 2023 (GR-Athena++, arXiv:2311.04989, sec. 6.1): 7 levels of refinement, outer boundary at 2268 km
+  with bitant symmetry, the finest level a static box of ±37 km over both stars, finest spacing 554, 369 and 277 m
+  (N = 64, 96, 128), WENO-Z; merger at about 7.5–7.8 ms, collapse at about 19 ms for N = 64.
+- Bernuzzi et al. 2014 (BAM, arXiv:1311.4443): Ψ₄ extracted at r = 400.
+- Doulis et al. 2022 (BAM, arXiv:2202.08839): BAM:27, 7 levels, the finest at 0.312.
+- The CoRe database, BAM:0027.
+
+**Status.** Run files ready (15 Dec 2026), not yet run: they need the RTX 4090. The import and the boxes that follow
+the stars are checked on the processor and, emulated, on the GPU (guide: "Binary neutron stars"); a one-step smoke
+test of the coarse file with the real data ran on the processor (below).
+
+## Layout
+
+| Folder | What |
+|---|---|
+| `runs/` | `bns_g2_45km_n64.toml` (coarse, finest spacing 0.375 = 554 m), `bns_g2_45km_n96.toml` (medium, 0.25 = 369 m), `bns_g2_45km_n128.toml` (fine, 0.1875 = 277 m) |
+| `data/` | the values `lorene-export` writes for each run file (not in the repository: about 2 GB each; made as below) |
+| `results/` | to come: the runs' HDF5 files, waveforms, the comparison with the papers |
+
+## The grids
+
+Our grids differ from Cook et al.'s in two ways. The software has **no bitant symmetry**, so the whole space is
+evolved, which doubles the points of every box against a code that keeps z > 0 only. And instead of one static
+finest box over both stars, each star has its **own chain** of finest boxes that follows it, inside a common
+region one level coarser that holds both chains and in which they merge into one box when the stars meet. The
+finest boxes cover a star (coordinate radius about 9.2, 13.5 km) with a margin of about one unit.
+
+| | coarse (N = 64) | medium (N = 96) | fine (N = 128) |
+|---|---|---|---|
+| finest spacing | 0.375 (554 m) | 0.25 (369 m) | 0.1875 (277 m) |
+| levels | 7 | 8 | 8 |
+| coarsest spacing, points | 24, 89³ | 32, 65³ | 24, 89³ |
+| outer boundary | 1056 (1559 km) | 1024 (1512 km) | 1056 (1559 km) |
+| common region | 81³, half-width 30 | 113³, half-width 28 | 145³, half-width 27 |
+| chain box per star | 57³, half-width 10.5 | 81³, half-width 10 | 109³, half-width 10.1 |
+| points at the start | 4.43 M | 4.15 M | 9.87 M |
+| GPU memory at the start (`nr-run check`) | 12.7 GB | 12.4 GB | 29.1 GB |
+| after the chains merge (estimate: one box of 113³, 161³, 217³) | about 16.1 GB | about 22.6 GB | about 55 GB |
+| finest-level steps to t = 5000 | 53 333 | 80 000 | 106 667 |
+| GPU time (estimate, see below) | about 2 h | about 6 h | about 20 h (on a card with the memory) |
+
+The outer boundary sits at about 1040 (1530 km), against Cook et al.'s 2268 km; the coarse levels are kept small so
+that the medium run fits the RTX 4090's 24 GiB (25.8 GB) after the merger, when the two chains become one box of
+about 161³ covering the remnant. The coarse and medium files fit (the medium one with about 3 GB to spare after
+the merger); the fine file needs about 30 GB at the start and about 55 GB after the merger: a 48 GB card would
+carry it to the merger, an 80 GB card (A100, H100) through the collapse. The memory figures count the arrays the GPU
+code allocates (`nr-run check`: about 2.8 kB per point); the merged box's size follows from the merging rule
+(a cube that holds both chains at any orientation about its centre).
+
+**Observers.** `track` (the stars' centres), `fluid` (rest mass, ρ_max, the lapse at the centre), `constraints`
+(on the common region), `waves` (Ψ₄'s modes up to l = 4 at r = 100, 200, 300 and 400, the last as Bernuzzi et al.
+2014; on the coarse levels, about 12–24 per cell at r = 400, enough for the inspiral, marginal for the ringing
+remnant at about 3 kHz), `horizon` (about the centre, from r0 = 2: the collapse at about 19 ms ≈ 3860), `tracers`
+(1000 by rest mass, for the ejecta, Bernoulli criterion), `fields` (ρ and α in the orbital plane every 24, for the
+films). The fluid: WENO-Z, HLLC and the positivity limiter, the combination the guide recommends for mergers;
+hydro-excision inside the horizon where α < 0.2. t_end = 5000 (24.6 ms) covers the collapse and a few ms after.
+Z4c with κ₁ = 0.02, κ₂ = 0 (as Cook et al.); 1+log lapse and the Gamma-driver shift ∂_t β^i = ¾ Γ̃^i − η β^i
+with η = 0.25 (see "Gauge" below).
+
+**Time estimate.** The 4090 runs Z4c at about 13 ns per point per right-hand side, so a vacuum step (fourth-order
+Runge–Kutta, four right-hand sides) costs about 52 ns per point. With the fluid on the cells, a step costs 1.30
+times a vacuum step on the processor (measured 15 Dec on two levels of 65³, a TOV star with WENO-Z, HLLC and the
+limiter coupled to Z4c against flat space, 12 coarse steps: 139–140 s against 105–110 s with 6 threads; the
+fluid's third-order Runge–Kutta has three stages). Taking the same ratio on the card, about 68 ns per point per
+step, and counting every level's points times its steps (Berger–Oliger: each level twice as many as its parent),
+with the merged box from 7.6 ms on, gives the hours in the table. It leaves out the observers (the state comes
+back from the card at each output, the stars' D and ρ after every coarse step) and checkpoints, and assumes the
+processor's ratio holds on the card, so read it as an estimate, to be replaced by the first run's own timing.
+
+**Atmosphere.** `rho_atm = 1e-16`, about 10⁻¹³ of the largest density, the top of the range Cook et al. use
+(10⁻¹³ to 10⁻¹⁸ of it), with the primitive recovery's fallbacks set apart from the floor at the densities the
+earlier 10⁻¹⁰ setting gave them (`atm_reset_below = 1e-6`, `atm_cold_below = 1e-4`) and the recovery's lowest
+pressure lowered to the atmosphere's own (`atm_pressure_floor = 1e-22`); the guide's fluids chapter, "Atmosphere",
+explains why lower floors stopped the runs before and what each key does. Before (15 Dec, at 10⁻¹⁰) the atmosphere
+held 0.95 of rest mass on the coarse grid (0.86 medium), nearly a third of the stars' 3.25 and nearly all of it far
+out; now it holds about 10⁻⁶. Measured on the coarse file (processor, 6 threads, t_end = 12, with η = 0.2: see the
+gauge note below), at 10⁻¹⁰ and at 10⁻¹⁶:
+
+| | ρ_atm = 10⁻¹⁰ (before) | ρ_atm = 10⁻¹⁶ (now) |
+|---|---|---|
+| rest mass on the grid at t = 0 (stars + atmosphere) | 4.19968 (3.24801 + 0.95167) | 3.24801 (3.24801 + about 10⁻⁶) |
+| rest mass change to t = 12 | −2.6 × 10⁻⁴ | −3.0 × 10⁻⁷ |
+| ρ_max at t = 0, 6, 12 | 9.5466, 9.5581, 9.5367 × 10⁻⁴ | the same to eight digits |
+| Hamiltonian constraint (rms, common region) at t = 0, 6, 12 | 9.89, 8.43, 7.75 × 10⁻⁵ | 9.89, 8.43, 7.74 × 10⁻⁵ |
+
+The stars' rest mass on the grid, 3.24801, is a little below the data set's 3.25001: the coarse cells at the
+stars' surfaces. `nr-run check` gives the same memory as before (the atmosphere's options add no arrays).
+
+**Gauge.** The shift's damping η is the one parameter where we cannot simply copy the papers, because their
+time stepping differs from ours. The damping term −η β^i is stiff, and an explicit Runge–Kutta scheme integrates it
+stably only while η Δt stays below about 2.5 (third order, as the fluid runs use; Schnetter 2010,
+arXiv:1003.0859, works the limit out for the Gamma driver). What the reference codes chose:
+
+- GR-Athena++ (Cook et al. 2023 take their Z4c set-up from Daszuta et al. 2021, arXiv:2101.08289, eq. 22):
+  η = 2/M with M the total ADM mass, here 2/2.998 = 0.67. But Athena++ steps the whole mesh with one global time
+  step (Cook et al. 2023, sec. 6.2: "the global timestep of Athena++"), so its coarse levels never see a large η Δt.
+- BAM (Thierfelder, Bernuzzi & Brügmann 2011, arXiv:1104.4751, eq. 15, the code of Bernuzzi et al. 2014 and of
+  CoRe BAM:0027): η = 0.3 for its neutron-star binaries; BAM takes Berger–Oliger steps only on the inner levels
+  (Bernuzzi et al. 2014, sec. II), so its outer levels too step with smaller Δt than ours.
+
+The software takes Berger–Oliger steps on every level, so the coarsest step here is 6 (coarse and fine files) or 8
+(medium). With the software's default η = 2 that is η Δt = 12 and 16, and the first version of these files failed
+in its second coarse step (t = 6 to 12) with a NaN at a level-1 cell, on the processor and the GPU alike: √γ becomes
+NaN while every evolved value is still finite. We take η = 0.25, close to BAM's 0.3, the same in all three files,
+which gives η Δt = 1.5 on the coarsest level of the coarse and fine files and 2.0 on the medium one (BAM's 0.3
+would give 2.4 there, too close to the limit). A damping that falls off with radius, as Schnetter proposes, would
+allow GR-Athena++'s 2/M near the stars; the software doesn't have it yet. Run files whose η Δt exceeds 2 on the
+coarsest level are now refused when they are read.
+
+With η = 0.25 and the atmosphere above, the coarse file runs stably on the processor (15 Dec 2026, 6 threads,
+t_end = 36, six coarse steps, 384 steps of the finest boxes, 52 minutes; the chains moved with the stars):
+
+| t | 0 | 6 | 12 | 18 | 24 | 30 | 36 |
+|---|---|---|---|---|---|---|---|
+| ρ_max (10⁻⁴) | 9.5466 | 9.5590 | 9.5336 | 9.4997 | 9.4543 | 9.4291 | 9.3939 |
+| rest mass | 3.248013 | 3.248013 | 3.248013 | 3.248013 | 3.248012 | 3.248005 | 3.247980 |
+| star 1's centre (x, y) | (−15.237, 0) | (−15.216, −0.632) | (−15.177, −1.188) | (−15.103, −1.811) | (−14.993, −2.480) | (−14.845, −3.176) | (−14.658, −3.884) |
+| \|ψ₄²²\| at r = 100 (10⁻⁷) | 3.55 | 3.72 | 3.92 | 4.02 | 4.15 | 4.27 | 4.45 |
+
+The stars have gone 14.8° round their orbit by t = 36 (Ω t = 18.8° for the data set's Ω, in coordinates that the
+gauge still settles); ρ_max relaxes by 1.6% as the coarse surface cells settle, the rest mass changes by
+1.0 × 10⁻⁵, the Hamiltonian constraint on the common region is 9.9 × 10⁻⁵ at the start (the observer's next
+output, every 48, lies beyond t = 36), and the lapse at the centre stays at 0.820–0.821.
+
+**Smoke test** (15 Dec 2026, processor, 6 threads). The coarse file with the real data evaluated by
+`lorene-export` (7 766 425 points and cell centres, 8 minutes with six processes; 1.5 GB of values) and t_end = 6,
+one coarse step (64 steps of the finest boxes), in 514 s: the stars' centres agree with the data set's
+(±15.23681), the baryon mass on the grid is the data set's 3.25001 plus the atmosphere, the ADM mass from the
+conformal factor at r = 950 is 2.99844 (data set 2.99844); after the step the stars have moved to (∓15.217, ∓0.434)
+along their orbit, ρ_max 9.5466 × 10⁻⁴ → 9.5518 × 10⁻⁴, the Hamiltonian constraint on the common region 9.9 × 10⁻⁵
+at the start, every observer writing (Ψ₄'s (2,2) mode at r = 100: |ψ₄| = 3.5 × 10⁻⁷, 1000 tracers placed, all
+bound, no horizon).
+
+## How to run one
+
+From the repository's root, with LORENE and `lorene-export` built (guide, "Binary neutron stars"):
+
+```sh
+curl -O ftp://octane.obspm.fr/BinaryNS/GR/Polytrope/gamma2/Irrotation/EqualMass/equal_14vs14/G2_I14vs14_D4R33_45km.tar.gz
+tar xzf G2_I14vs14_D4R33_45km.tar.gz                     # resu.d
+mkdir -p studies/neutron-star-merger/data
+nr-run lorene-points studies/neutron-star-merger/runs/bns_g2_45km_n64.toml
+lorene-export -j 6 resu.d studies/neutron-star-merger/data/bns_g2_45km_n64.points studies/neutron-star-merger/data/bns_g2_45km_n64.values
+nr-run check studies/neutron-star-merger/runs/bns_g2_45km_n64.toml
+nr-run run studies/neutron-star-merger/runs/bns_g2_45km_n64.toml
+```
+
+The coarse file has 7.8 million points and cell centres to evaluate, about 8 minutes with six processes; the
+medium 7.2 million, the fine 17.2 million.

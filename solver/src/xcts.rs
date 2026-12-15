@@ -182,7 +182,7 @@ impl XctsMatter for TovMatter<'_> {
     fn sources(&self, x: [f64; 3]) -> [f64; 5] {
         let q = self.0.at(x).1;
         let (rho0, p) = (q[0], q[4]);
-        [rho0 + p / (self.0.gamma - 1.0), 3.0 * p, 0.0, 0.0, 0.0]
+        [self.0.energy_density(rho0, p), 3.0 * p, 0.0, 0.0, 0.0]
     }
 }
 

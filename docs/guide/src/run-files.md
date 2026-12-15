@@ -53,7 +53,7 @@ The time step is dt = h/4.
 | `lapse` | `"1+log"` | `"1+log"`, `"harmonic"` or `"frozen"` |
 | `shift` | `"gamma-driver"` | `"gamma-driver"` or `"frozen"` |
 | `kappa1`, `kappa2` | 0.02, 0.0 | Z4c constraint damping |
-| `eta` | 2.0 | Gamma-driver damping |
+| `eta` | 2.0 | Gamma-driver damping; η times the coarsest time step (courant × spacing) must be at most 2, or the damping itself grows on the coarsest level: large grids need a smaller η (the run file is refused otherwise) |
 
 ## `[observe]`
 
@@ -109,6 +109,8 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
 # chains_from = 2        # levels from this one on hold one box per puncture, each following it
 # chain_points = 33      # points per side of those boxes (default: points)
+# common_points = 81     # optional, with chains_from ≥ 2: points per side of the last single box above the chains,
+#                        # the common region that holds them and where they merge (default: points)
 # or adaptive refinement: the boxes of the finer levels rebuilt from an error criterion and tags
 # adaptive = true
 # regrid_every = 4       # coarse steps between regrids
@@ -123,7 +125,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures", "tov" (a neutron star) or "xcts" (thin-sandwich data), below
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data) or "lorene" (imported), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -162,14 +164,16 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms |
 | `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
 | `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off) | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
-| `track` | — | t, x, y, z of each puncture (moved along −β) |
+| `track` | — | t, x, y, z of each puncture (moved along −β); in a run of stars on refined levels, of each star (its centre of rest mass) |
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
-| `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c |
+| `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
+| `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
 | `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `nr-run check` reports the disk space |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
-fluid; [Neutron stars](fluids.md) covers it in depth. These are its keys:
+fluid, or a star of a piecewise-polytropic equation of state with a thermal part (since release 0.9);
+[Neutron stars](fluids.md) covers it in depth. These are its keys:
 
 ```toml
 [initial_data]
@@ -180,12 +184,63 @@ rho_c = 1.28e-3
 rho_atm = 1e-10          # the atmosphere's density
 pressure_factor = 1.0    # the initial pressure times this (e.g. 0.995: a perturbation that starts a collapse)
 velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
+# or, instead of k and gamma, an equation of state (Read et al. 2009 fits with the SLy crust; G = c = M_sun = 1):
+# eos = "sly"            # "sly", "apr4", "fps", "wff1", "eng", "mpa1", "ms1", "ms1b", "h4", "alf2", "gamma2",
+#                        # "polytrope" (the default: k and gamma), or pieces:
+#                        # eos = { k0 = 100.0, gammas = [2.0, 3.0], densities = [1e-3] }
+# gamma_th = 1.75        # the thermal part p_th = (gamma_th − 1) ρ (ε − ε_cold)
 
 [evolution]
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 fluid_excision_lapse = 0.2   # inside a black hole formed by collapse: the fluid is held at the atmosphere
                              # where the lapse is below this, inside the apparent horizon; 0 turns it off
+fluid_reconstruction = "mc"  # "mc" (default), "wenoz", "ppm" or "mp5"
+fluid_riemann = "hlle"       # "hlle" (default) or "hllc"
+fluid_positivity = false     # true: the positivity-preserving flux limiter for the rest-mass density
+atm_threshold = 100          # the atmosphere (since 0.9): D at or below this × rho_atm is reset
+atm_reset_below = 1e-6       # failed recoveries below this density become atmosphere (default 1e4 rho_atm)
+atm_cold_below = 1e-4        # ... below this one take the cold recovery (default 1e6 rho_atm)
+atm_pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
+atm_profile = { r0 = 60.0, power = 3 }   # a floor falling off beyond r0 (default: none)
 ```
+
+The three `fluid_` keys after `fluid_excision_lapse` (since release 0.9) choose the fluid's numerics at the cell
+faces, on one level and on refined grids, on the processor and the GPU alike. Without them you get the scheme of earlier releases, the same bit for bit,
+and a run file that names the defaults explicitly counts as the same run, so its checkpoints stay valid. On refined
+grids the three higher-order reconstructions keep four ghost layers in each box instead of two. [Neutron
+stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you. The `atm_` keys (also since 0.9, also
+optional, also the same bit for bit without them) set how the atmosphere is held: needed for floors below about
+10⁻¹¹ and for large grids, where the atmosphere would otherwise carry a noticeable rest mass. [Atmosphere](fluids.md#atmosphere)
+explains them.
+
+**Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
+`kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
+star; several are superposed). Both work with `follow` (a star's number, or `"mean"`) and `chains_from` (one chain
+of boxes per star, following its centre of rest mass, merged when they meet). [Neutron stars](fluids.md#stars-on-refined-grids)
+explains how the fluid is kept conserved across the levels.
+
+```toml
+[initial_data]
+kind = "stars"
+gamma = 2.0              # shared by all stars (or eos = "sly" and gamma_th, and no k in the stars)
+rho_atm = 1e-10
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [-10.0, 0.0, 0.0]
+velocity = [0.0, 0.1, 0.0]   # below 0.9 in magnitude
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [10.0, 0.0, 0.0]
+velocity = [0.0, -0.1, 0.0]
+```
+
+Every star must lie inside level 0 with a margin of 0.2 of its radius, and the stars must not touch. The observers
+are `constraints`, `adm`, `fluid`, `horizon` (about its `centre`, default the grid centre), `track`, `fields` and
+`tracers`.
+`nr-run check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
+`adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
 
 **When a star collapses.** Once a `horizon` observer has found an apparent horizon, the fluid inside it is held at
 the atmosphere wherever the lapse is below `fluid_excision_lapse` (default 0.2), and wherever its primitive
@@ -218,10 +273,23 @@ spin = [0.0, 0.0, 0.0]
 # gamma = 2.0
 # rho_c = 1.28e-3
 # rho_atm = 1e-10
+# (or eos = "sly" and gamma_th instead of k and gamma, as for kind = "tov")
 ```
 
 With refinement, every level is solved in turn, with boundary values from its parent. `nr-run check` describes
 the data and solves them.
+
+**Binary neutron stars from LORENE** (`kind = "lorene"`, since release 0.9): a data set of the Meudon group's
+LORENE, evaluated at the run's grid points by the external program `lorene-export` (one level). See
+[Binary neutron stars](lorene.md) for the three steps.
+
+```toml
+[initial_data]
+kind = "lorene"
+file = "bns.values"      # written by lorene-export at the points of `nr-run lorene-points` (relative to where nr-run runs)
+rho_atm = 1e-10          # the atmosphere's density
+initial_gauge = "lorene" # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
+```
 
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"`,
 `"z4cc"` or `"bssn"`, as in the [benchmarks](benchmarks.md). BSSN is there to compare with published runs that

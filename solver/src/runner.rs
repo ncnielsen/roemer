@@ -25,6 +25,8 @@ use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 
+mod refined_fluid;
+
 fn key_f64(o: &ObserveSpec, k: &str, d: f64) -> f64 {
     o.keys.get(k).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).unwrap_or(d)
 }
@@ -45,9 +47,60 @@ fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
     }
 }
 
+/// The columns of a `waves` observer: t, then the real and imaginary parts of Ψ₄'s modes (l, m) up to `l_max` at
+/// each radius.
+fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
+    let mut c = vec!["t".to_string()];
+    for rad in wave_radii(o, r) {
+        for (l, m) in crate::waveforms::mode_list(key_usize(o, "l_max", 4) as i64) {
+            c.push(format!("r{rad}_l{l}m{m}_re"));
+            c.push(format!("r{rad}_l{l}m{m}_im"));
+        }
+    }
+    c
+}
+
+/// A row of a `waves` observer at time `t`: each sphere on the finest level whose first box holds it (centred like
+/// level 0, with the interpolation's margin). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
+/// outside the matter (the atmosphere's contribution is negligible).
+fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
+    let l_max = key_usize(o, "l_max", 4);
+    let nt = key_usize(o, "n_theta", 2 * l_max + 4);
+    let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
+    let mut row = vec![t];
+    for rad in wave_radii(o, r) {
+        let l = (0..r.levels.len()).rev().find(|&l| rad < half_width(r, l) - 3.0 * r.levels[l][0].grid.h() && r.levels[l][0].origin == r.levels[0][0].origin).unwrap_or(0);
+        let c = &r.levels[l][0].grid;
+        let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
+        let sphere = crate::sphere::SphereQuadrature::new(rad, nt);
+        let psi4 = crate::psi4::sample_psi4(w, c.n(), c.h(), &sphere);
+        for v in crate::waveforms::modes(&sphere, &psi4, l_max as i64) {
+            row.extend(v);
+        }
+    }
+    row
+}
+
 /// The box of level `l` that contains `x`, else the first.
 fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
     r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
+}
+
+/// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`.
+pub fn refined_fluid_run(rf: &RunFile) -> bool {
+    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1)
+}
+
+/// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `nr-run
+/// lorene-points`, before the boxes' points are written.
+pub(crate) fn check_refined_stars(rf: &RunFile) -> Result<(), String> {
+    refined_fluid::check_stars(rf)
+}
+
+/// The boxes of a refined fluid run (`refined_fluid_run`) with the stars' spacetime and fluid on every box.
+pub fn build_fluid_tree(rf: &RunFile) -> Result<crate::fluid_tree::FluidTree, String> {
+    refined_fluid::check_stars(rf)?;
+    refined_fluid::build_fluid_tree(rf)
 }
 
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
@@ -60,6 +113,9 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
 /// regridded on the initial data (up to four passes, until the layout settles) and the data are then set up
 /// again on the final boxes.
 pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> Result<RefinedTree, String> {
+    if refined_fluid_run(rf) {
+        refined_fluid::check_stars(rf)?;
+    }
     let mut r = layout(rf)?;
     fill_initial(rf, &mut r)?;
     if let Some(a) = &rf.grid.adaptive {
@@ -99,15 +155,22 @@ fn regrid_run(a: &crate::runfile::AdaptiveSpec, r: &mut RefinedTree, punctures: 
 }
 
 /// The boxes of `rf` (fields not set).
-fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
+pub(crate) fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
     let g = &rf.grid;
     let layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = match g.chains_from {
         Some(c) => {
-            let ps = rf.initial_data.puncture_positions();
+            // one chain per puncture, or per star
+            let ps = rf.initial_data.follow_positions();
             if ps.is_empty() {
-                return Err("[grid] chains_from needs punctures".into());
+                return Err("[grid] chains_from needs punctures or stars".into());
             }
-            RefinedTree::puncture_layout(g.points, g.chain_points, g.spacing, g.levels, c, g.centre, &ps)
+            let mut l = RefinedTree::puncture_layout(g.points, g.chain_points, g.spacing, g.levels, c, g.centre, &ps);
+            // the common region: the last single box, of its own size
+            if g.common_points != g.points {
+                let h = g.spacing / (1u64 << (c - 1)) as f64;
+                l[c - 1][0].0 = Z4cGrid::new(g.common_points, h, Z4cBoundary::Sommerfeld);
+            }
+            l
         }
         None => (0..g.levels)
             .map(|l| {
@@ -187,13 +250,42 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
             }
         }
         // the star's spacetime on its one level (the fluid itself is set up by the fluid branch of run_with)
-        InitialDataSpec::Tov { k, gamma, rho_c, .. } => {
-            let tov = crate::fluid3d::Tov::solve(*k, *gamma, *rho_c);
+        InitialDataSpec::Tov { k, gamma, rho_c, eos, .. } if r.levels.len() == 1 => {
+            let tov = crate::fluid3d::Tov::solve_eos(&crate::runfile::star_eos(*gamma, eos), *k, *rho_c);
             r.levels[0][0].grid.fill_from_adm(|x| tov.at(x).0);
+        }
+        // stars on refined levels: every box (global coordinates)
+        InitialDataSpec::Tov { k, gamma, rho_c, eos, .. } => {
+            let tov = crate::fluid3d::Tov::solve_eos(&crate::runfile::star_eos(*gamma, eos), *k, *rho_c);
+            r.fill_from_adm(|x| tov.at(x).0);
+        }
+        InitialDataSpec::Stars { gamma, stars, eos, .. } => {
+            let eos = crate::runfile::star_eos(*gamma, eos);
+            let ms: Vec<crate::fluid_tree::stars::MovingStar> =
+                stars.iter().map(|s| crate::fluid_tree::stars::MovingStar { tov: crate::fluid3d::Tov::solve_eos(&eos, s.k, s.rho_c), position: s.position, velocity: s.velocity }).collect();
+            r.fill_from_adm(|x| crate::fluid_tree::stars::superposed(&ms, x).0);
+        }
+        // imported data (roadmap 5g): the values at every point of every box (the fluid is set up by run_fluid)
+        InitialDataSpec::Lorene(spec) => {
+            let data = crate::lorene::LoreneData::read(std::path::Path::new(&spec.file))?;
+            for node in r.levels.iter_mut().flatten() {
+                fill_lorene(&mut node.grid, node.origin, &data, spec, lapse)?;
+            }
         }
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
     }
     let _ = psi;
+    Ok(())
+}
+
+/// The spacetime of imported LORENE data on a box centred at `origin`, after checking that every point was
+/// evaluated: the data set's lapse and shift, or the standard initial gauge (`lapse`, zero shift).
+fn fill_lorene(grid: &mut Z4cGrid, origin: [f64; 3], data: &crate::lorene::LoreneData, spec: &crate::runfile::LoreneSpec, lapse: InitialLapse) -> Result<(), String> {
+    let n = grid.n();
+    let global = |x: [f64; 3]| [x[0] + origin[0], x[1] + origin[1], x[2] + origin[2]];
+    data.check_covers((0..n * n * n).map(|p| global(grid.point(p / (n * n), (p / n) % n, p % n))))?;
+    let adm = data.adm((!spec.gauge_from_data).then_some(lapse));
+    grid.fill_from_adm(|x| adm(global(x)));
     Ok(())
 }
 
@@ -228,7 +320,7 @@ fn xcts_options(spec: &crate::runfile::XctsSpec) -> crate::xcts::XctsOptions {
 /// The TOV solution of `kind = "xcts"` with a star.
 fn xcts_star_tov(spec: &crate::runfile::XctsSpec) -> crate::fluid3d::Tov {
     let st = spec.star.as_ref().expect("a star");
-    crate::fluid3d::Tov::solve(st.k, st.gamma, st.rho_c)
+    crate::fluid3d::Tov::solve_eos(&crate::runfile::star_eos(st.gamma, &st.eos), st.k, st.rho_c)
 }
 
 /// The XCTS solve for a star (its TOV profile as the matter source) on one grid with far-field boundary values.
@@ -297,6 +389,14 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
         }
     }
     for (i, o) in rf.observe.iter().enumerate() {
+        if o.kind == "tracers" {
+            if !star {
+                return Err(format!("[[observe {}]] tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)", i + 1));
+            }
+            crate::tracers::TracerSpec::parse(o).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+        }
+    }
+    for (i, o) in rf.observe.iter().enumerate() {
         if o.kind != "horizon" {
             continue;
         }
@@ -307,7 +407,7 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
             continue;
         }
         let chain = g.chains_from.is_some_and(|c| l >= c);
-        let half = (if chain { g.chain_points } else { g.points } - 1) as f64 / 2.0 * h;
+        let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
         let centre = match o.keys.get("puncture").and_then(|v| v.as_integer()) {
             Some(k) if k >= 1 && (k as usize) <= punctures.len() => punctures[k as usize - 1],
             Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len())),
@@ -334,9 +434,9 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
 /// What `nr-run check` reports: levels, points, memory, observers.
 pub fn describe(rf: &RunFile) -> String {
     let g = &rf.grid;
-    let n_punct = rf.initial_data.puncture_positions().len();
+    let n_punct = rf.initial_data.follow_positions().len();
     let pts = match g.chains_from {
-        Some(c) => g.points.pow(3) * c + g.chain_points.pow(3) * n_punct * (g.levels - c),
+        Some(c) => g.points.pow(3) * (c - 1) + g.common_points.pow(3) + g.chain_points.pow(3) * n_punct * (g.levels - c),
         None => g.points.pow(3) * g.levels,
     };
     let mut s = format!(
@@ -352,7 +452,25 @@ pub fn describe(rf: &RunFile) -> String {
         pts as f64 * 22.0 * 8.0 * 9.0 / 1e9
     );
     if let Some(c) = g.chains_from {
-        s += &format!("; levels {}.. one box of {}³ per puncture", c + 1, g.chain_points);
+        if g.common_points != g.points {
+            let h = g.spacing / (1u64 << (c - 1)) as f64;
+            s += &format!("; level {c} (the common region) {}³, half-width {:.3}", g.common_points, (g.common_points - 1) as f64 / 2.0 * h);
+        }
+        s += &format!("; levels {}.. one box of {}³ per {}", c + 1, g.chain_points, if rf.initial_data.is_star() { "star" } else { "puncture" });
+    }
+    if refined_fluid_run(rf) {
+        // the fluid on the cells of every box: conserved and primitive variables, the cells' metric, Runge–Kutta
+        // states, face fluxes and flux registers (refined_fluid::FLUID_DOUBLES_PER_CELL doubles per cell)
+        s += &format!(
+            "; fluid on every box (cell-centred, refluxing at the level interfaces{}): about {:.2} GB more",
+            if rf.evolution.cowling { ", Cowling" } else { ", coupled to Z4c" },
+            pts as f64 * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9
+        );
+        if rf.evolution.device == "gpu" {
+            let (per_point, shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
+            let largest = g.points.max(if g.chains_from.is_some() { g.chain_points.max(g.common_points) } else { 0 }).pow(3);
+            s += &format!("; on the GPU about {:.2} GB of its memory", (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9);
+        }
     }
     if let Some(a) = &g.adaptive {
         let st = &a.settings;
@@ -366,12 +484,15 @@ pub fn describe(rf: &RunFile) -> String {
             if a.puncture_points > 0 { format!(", {}³ around each puncture", a.puncture_points) } else { String::new() }
         );
     }
+    if let Some(eos) = rf.initial_data.fluid_eos() {
+        s += &format!("; equation of state: {}", eos.describe());
+    }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
     let boxes: Vec<(usize, usize)> = (0..g.levels)
         .flat_map(|l| match g.chains_from {
             Some(c) if l >= c => vec![(l, g.chain_points); n_punct.max(1)],
-            _ => vec![(l, g.points)],
+            _ => vec![(l, g.points_of_level(l))],
         })
         .collect();
     let star = rf.initial_data.is_star();
@@ -389,9 +510,17 @@ pub fn describe(rf: &RunFile) -> String {
             );
         }
     }
+    if let InitialDataSpec::Lorene(spec) = &rf.initial_data {
+        let gauge = if spec.gauge_from_data { "lapse and shift from the data set" } else { "standard initial gauge ([gauge] initial_lapse, zero shift)" };
+        s += &match crate::lorene::LoreneData::read(std::path::Path::new(&spec.file)) {
+            Ok(d) => format!("; initial data: {}; ideal gas with that Γ in the evolution, ρ_max = {:.4e}, atmosphere {:e}; {gauge}", d.describe(), d.rho_max(), spec.rho_atm),
+            Err(e) => format!("; initial data: imported from LORENE ({e})"),
+        };
+    }
     if let InitialDataSpec::Xcts(x) = &rf.initial_data {
         let objects = match &x.star {
-            Some(st) => format!("a TOV star (K = {}, Gamma = {}, rho_c = {}) as the matter source", st.k, st.gamma, st.rho_c),
+            Some(st) if st.eos.is_none() => format!("a TOV star (K = {}, Gamma = {}, rho_c = {}) as the matter source", st.k, st.gamma, st.rho_c),
+            Some(st) => format!("a TOV star (rho_c = {}, its equation of state below) as the matter source", st.rho_c),
             None => format!(
                 "{} black hole(s) as punctures with Bowen–York momenta and spins, lapse {} at the punctures",
                 x.black_holes.len(),
@@ -425,6 +554,9 @@ pub struct RunOptions {
     /// black holes), supplied by a program that links the GPU crate (`nr-run`:
     /// `numerical_relativity_gpu::refined_stepper`).
     pub refined_gpu: Option<RefinedStepperFactory>,
+    /// The GPU stepper for stars on refined levels (`[evolution] device = "gpu"` with a refined fluid run, roadmap
+    /// 5f), supplied by a program that links the GPU crate (`nr-run`: `numerical_relativity_gpu::fluid_tree_stepper`).
+    pub refined_fluid_gpu: Option<RefinedFluidStepperFactory>,
     /// Tags for adaptive refinement (`[grid] adaptive = true`) set by a study or a matter model (roadmap
     /// 7f), added to the criterion's and the punctures'.
     pub tagger: Option<SharedTagger>,
@@ -432,7 +564,7 @@ pub struct RunOptions {
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, tagger: None }
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, refined_fluid_gpu: None, tagger: None }
     }
 }
 
@@ -502,6 +634,43 @@ pub type RefinedStepperFactory = fn(&RefinedTree) -> Result<Box<dyn RefinedStepp
 
 /// Makes a [`StarStepper`] from the processor objects (the state to start from) and the Cowling flag.
 pub type StarStepperFactory = fn(&crate::fluid3d::FluidZ4c, bool) -> Result<Box<dyn StarStepper>, String>;
+
+/// Stars on refined levels (a [`crate::fluid_tree::FluidTree`], roadmap 5f) evolved elsewhere than in the processor
+/// objects (on the GPU), equal to them bit for bit. The runner copies back what it needs: every cell's D and ρ
+/// after every step when the stars are tracked (their centres of rest mass are summed on the processor, in its
+/// order), everything for observers and checkpoints; box moves go through the processor objects.
+pub trait RefinedFluidStepper {
+    /// One coarse step (finer levels take 2^l steps), as `FluidTree::step`.
+    fn step(&mut self, dt: f64) -> Result<(), String>;
+    /// Copy the whole state into `ft` (every box's spacetime, time history, conserved and primitive variables, the
+    /// time); its layout must be the stepper's.
+    fn download_into(&mut self, ft: &mut crate::fluid_tree::FluidTree) -> Result<(), String>;
+    /// Copy only D and ρ of every cell (`u[·][0]`, `q[·][0]`) into `ft`, for `FluidTree::centre_of_mass`; the
+    /// other values of `ft` are left as they were (stale until the next [`Self::download_into`]).
+    fn download_density(&mut self, ft: &mut crate::fluid_tree::FluidTree) -> Result<(), String>;
+    /// Replace the state by `ft`'s (layout included, after boxes moved or merged on the processor).
+    fn upload_from(&mut self, ft: &crate::fluid_tree::FluidTree) -> Result<(), String>;
+    /// Move the boxes of levels `from`.. toward `target` as `ft.follow_to(from, target)` would and keep `ft`'s
+    /// layout in step. Returns whether anything moved. This default goes through the processor: when boxes move,
+    /// download everything, follow and rebuild the fluids there, upload everything.
+    fn follow(&mut self, ft: &mut crate::fluid_tree::FluidTree, from: usize, target: FollowTarget) -> Result<bool, String> {
+        if !ft.tree.needs_follow_to(from, target) {
+            return Ok(false);
+        }
+        self.download_into(ft)?;
+        let changed = ft.follow_to(from, target)?;
+        self.upload_from(ft)?;
+        Ok(changed)
+    }
+    /// Whether the fluid's excision has acted on any box since the stepper was made, as `FluidTree::excised`.
+    fn excised(&self) -> bool;
+    /// Set the hydro-excision of every box, as `FluidTree::set_excision`.
+    fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]);
+}
+
+/// Makes a [`RefinedFluidStepper`] from the processor objects (the state to start from; its Cowling and refluxing
+/// flags, gauge parameters and dissipation are the run's).
+pub type RefinedFluidStepperFactory = fn(&crate::fluid_tree::FluidTree) -> Result<Box<dyn RefinedFluidStepper>, String>;
 
 /// A little-endian byte stream for checkpoints.
 struct Ck(Vec<u8>);
@@ -783,6 +952,11 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 /// checkpoint of the same run file exists, and removes it when the run is complete.
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     if rf.initial_data.is_star() {
+        // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred
+        // fluid on every box (roadmap 5f)
+        if refined_fluid_run(rf) {
+            return refined_fluid::run_refined_fluid(rf, name, out_dir, attrs, opts, log);
+        }
         return run_fluid(rf, name, out_dir, attrs, opts, log);
     }
     validate(rf)?;
@@ -825,16 +999,8 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "J_x", "J_y", "J_z", "M_H", "chi", "J_akv", "lambda_akv", "M_2", "M_3", "M_4", "J_2", "J_3", "J_4"].map(String::from).to_vec(),
             "track" => std::iter::once("t".to_string()).chain((1..=tracked.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
             "psi4" => vec!["t".into(), "abs_psi4_20".into(), "abs_psi4_22".into(), "E_rad".into()],
-            "waves" => {
-                let mut c = vec!["t".to_string()];
-                for rad in wave_radii(o, &r) {
-                    for (l, m) in crate::waveforms::mode_list(key_usize(o, "l_max", 4) as i64) {
-                        c.push(format!("r{rad}_l{l}m{m}_re"));
-                        c.push(format!("r{rad}_l{l}m{m}_im"));
-                    }
-                }
-                c
-            }
+            "waves" => waves_columns(o, &r),
+            "tracers" => return Err("observer tracers: tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)".into()),
             k => return Err(format!("observer {k}")),
         };
         let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
@@ -1042,24 +1208,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     times.add("observer fields", t0);
                     continue;
                 }
-                "waves" => {
-                    let l_max = key_usize(o, "l_max", 4);
-                    let nt = key_usize(o, "n_theta", 2 * l_max + 4);
-                    // each sphere on the finest level whose first box holds it (with the interpolation's margin)
-                    let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
-                    let mut row = vec![t];
-                    for rad in wave_radii(o, &r) {
-                        let l = (0..r.levels.len()).rev().find(|&l| rad < half_width(&r, l) - 3.0 * r.levels[l][0].grid.h() && r.levels[l][0].origin == r.levels[0][0].origin).unwrap_or(0);
-                        let c = &r.levels[l][0].grid;
-                        let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
-                        let sphere = crate::sphere::SphereQuadrature::new(rad, nt);
-                        let psi4 = crate::psi4::sample_psi4(w, c.n(), c.h(), &sphere);
-                        for v in crate::waveforms::modes(&sphere, &psi4, l_max as i64) {
-                            row.extend(v);
-                        }
-                    }
-                    row
-                }
+                "waves" => waves_row(o, &r, t),
                 "psi4" => {
                     let f = fluxes[i].as_ref().unwrap();
                     let c = &r.levels[0][0].grid;
@@ -1346,8 +1495,8 @@ fields = ["rho", "press", "vel", "alpha", "H"]
             assert_eq!(h5.dataset("level1_box1/vel").unwrap().shape().unwrap(), [41, 41, 41, 3]);
             assert_eq!(rho[(20 * 41 + 20) * 41 + 20], fa.rows.last().unwrap()[1]);
         }
-        // refinement with a star is refused, and cowling needs a fluid
-        assert!(crate::runfile::parse(&text.replace("points = 41", "points = 41\nlevels = 2")).unwrap_err().contains("one level"));
+        // a star on refined levels runs the cell-centred fluid on every box (roadmap 5f: refined_fluid's tests)
+        assert!(refined_fluid_run(&crate::runfile::parse(&text.replace("points = 41", "points = 41\nlevels = 2")).unwrap()));
         // a pressure perturbation: near 1 only
         assert!(crate::runfile::parse(&text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\npressure_factor = 2.0")).unwrap_err().contains("pressure_factor"));
         let rf = crate::runfile::parse(&text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\npressure_factor = 0.99")).unwrap();
@@ -1415,6 +1564,24 @@ t_end = 1.0
         }
         println!("Bowen–York χ near a puncture, boxes of 17 and 33 points: max difference {worst:.2e}");
         assert!(worst < 2e-4, "the data depend on the box size: {worst:.2e}");
+    }
+
+    /// `[grid] common_points`: the last single box above the chains (the common region) has its own size, the
+    /// coarser single boxes `points`; `check` counts it; refused without chains_from ≥ 2 and when not ≡ 1 (mod 4);
+    /// absent, the run file's identity (its `Debug` form, in checkpoints) is as before.
+    #[test]
+    fn a_common_region_of_its_own_size() {
+        let text = "format = 2\n[grid]\nspacing = 2.0\npoints = 25\nlevels = 4\nchains_from = 3\nchain_points = 13\ncommon_points = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [3.0, 0.0, 0.0]\n[evolution]\nt_end = 1.0\n";
+        let rf = crate::runfile::parse(text).unwrap();
+        let r = layout(&rf).unwrap();
+        assert_eq!(r.levels.iter().map(|l| l.iter().map(|nd| nd.grid.n()).collect::<Vec<_>>()).collect::<Vec<_>>(), [vec![25], vec![25], vec![33], vec![13, 13]]);
+        assert_eq!((rf.grid.points_of_level(1), rf.grid.points_of_level(2)), (25, 33));
+        let d = describe(&rf);
+        assert!(d.contains("level 3 (the common region) 33³, half-width 8.000") && d.contains(&format!("{:.3} M points", (2 * 25usize.pow(3) + 33usize.pow(3) + 2 * 13usize.pow(3)) as f64 / 1e6)), "{d}");
+        assert!(format!("{rf:?}").contains("common_points: 33"));
+        assert!(!format!("{:?}", crate::runfile::parse(&text.replace("common_points = 33\n", "")).unwrap()).contains("common_points"));
+        assert!(crate::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("≡ 1 (mod 4)"));
+        assert!(crate::runfile::parse(&text.replace("chains_from = 3", "chains_from = 1")).unwrap_err().contains("chains_from ≥ 2"));
     }
 
     /// A run file with one chain of boxes per puncture (`chains_from`): the layout as asked, the punctures
@@ -1843,26 +2010,41 @@ const CK_FLUID_MAGIC: &[u8; 8] = b"NRCKFL01";
 /// fluid's conserved and primitive variables (the primitives seed the next recovery, so a resumed
 /// run equals an uninterrupted one bit for bit) and the output so far.
 fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
-    use crate::fluid::GammaLaw;
     use crate::fluid3d::{Fluid3d, FluidZ4c, Tov};
-    let (k, gamma, rho_c, rho_atm, pressure_factor, velocity, xcts) = match &rf.initial_data {
-        InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity } => (*k, *gamma, *rho_c, *rho_atm, *pressure_factor, *velocity, None),
+    let (k, rho_c, rho_atm, pressure_factor, velocity, xcts) = match &rf.initial_data {
+        InitialDataSpec::Tov { k, rho_c, rho_atm, pressure_factor, velocity, .. } => (*k, *rho_c, *rho_atm, *pressure_factor, *velocity, None),
         InitialDataSpec::Xcts(x) => {
             let st = x.star.as_ref().expect("a star");
-            (st.k, st.gamma, st.rho_c, st.rho_atm, 1.0, 0.0, Some(x))
+            (st.k, st.rho_c, st.rho_atm, 1.0, 0.0, Some(x))
         }
+        // imported data (roadmap 5g): the data set's two stars replace the TOV star below (K and ρ_c set from the
+        // data set once it is read: the TOV star of the same polytrope and the largest density, unused)
+        InitialDataSpec::Lorene(spec) => (0.0, 0.0, spec.rho_atm, 1.0, 0.0, None),
         _ => unreachable!(),
     };
+    let lorene = match &rf.initial_data {
+        InitialDataSpec::Lorene(spec) => Some((spec, crate::lorene::LoreneData::read(Path::new(&spec.file))?)),
+        _ => None,
+    };
+    // the equation of state: the run file's, or for imported data the data set's polytrope (a Γ-law gas)
+    let (eos, k, rho_c) = match &lorene {
+        Some((_, d)) => (d.eos()?, d.info.k, d.rho_max()),
+        None => (rf.initial_data.fluid_eos().expect("a star"), k, rho_c),
+    };
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid", "horizon", "fields"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields)", o.kind));
+        if !["constraints", "adm", "fluid", "horizon", "fields", "tracers"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields, tracers)", o.kind));
         }
     }
     validate(rf)?;
     let g = &rf.grid;
-    let tov = Tov::solve(k, gamma, rho_c);
+    let tov = Tov::solve_eos(&eos, k, rho_c);
     let half = (g.points - 1) as f64 / 2.0 * g.spacing;
-    if half < 1.2 * tov.radius_isotropic {
+    if let Some((_, d)) = &lorene {
+        if half < d.half_width_needed() {
+            return Err(format!("[grid] half-width {half:.2} does not hold the two stars with a margin: use at least {:.2}", d.half_width_needed()));
+        }
+    } else if half < 1.2 * tov.radius_isotropic {
         return Err(format!("[grid] half-width {half:.2} does not hold the star (isotropic radius {:.2}) with a margin: use at least {:.2}", tov.radius_isotropic, 1.2 * tov.radius_isotropic));
     }
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
@@ -1874,6 +2056,11 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::z4c_grid::Z4cBoundary::Sommerfeld);
     grid.set_radpower(Some(1.0));
     match xcts {
+        None if lorene.is_some() => {
+            let (spec, d) = lorene.as_ref().unwrap();
+            let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
+            fill_lorene(&mut grid, [0.0; 3], d, spec, lapse)?;
+        }
         None => grid.fill_from_adm(|x| tov.at(x).0),
         Some(spec) => {
             let sol = solve_xcts_star(spec, &tov, g.points, g.spacing)?;
@@ -1883,7 +2070,10 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     }
     // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
     // leaves the data untouched
-    let fluid = Fluid3d::new(GammaLaw { gamma }, &grid, rho_atm, |x| {
+    let fluid = Fluid3d::with_atmosphere(eos, &grid, rho_atm, rf.evolution.atmosphere, |x| {
+        if let Some((_, d)) = &lorene {
+            return d.primitive(x);
+        }
         let mut q = tov.at(x).1;
         if pressure_factor != 1.0 {
             q[4] *= pressure_factor;
@@ -1904,20 +2094,39 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     // below the threshold inside the apparent horizon, once a horizon observer has found one
     let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
     fz.fluid.excision_lapse = excision_lapse;
+    fz.fluid.scheme = rf.evolution.fluid_scheme;
     let c = (g.points - 1) / 2;
     let mut out = RunOutput::new();
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
+    let star_note = match &lorene {
+        Some((_, d)) => {
+            // the imported stars on the grid against the data set's own masses (roadmap 5g)
+            let (m_b, r_m) = (fz.fluid.rest_mass(), 0.9 * half);
+            let m_adm = crate::lorene::adm_mass_conformally_flat(&fz.grid, r_m, 24);
+            let note = format!(
+                "{}; on this grid: baryon mass {m_b:.5} (data set {:.5}), ADM mass {m_adm:.5} (conformally flat, r = {r_m:.2}; data set {:.5}); {}",
+                d.describe(),
+                d.info.baryon_masses[0] + d.info.baryon_masses[1],
+                d.info.adm_mass,
+                if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }
+            );
+            log(&format!("{name}: {note}"));
+            Some(note)
+        }
+        None => None,
+    };
     out.set_attr(
         "star",
-        &format!(
-            "TOV K = {k}, Gamma = {gamma}, rho_c = {rho_c}: M = {:.6}, R = {:.4} (areal), {}{}",
+        &star_note.unwrap_or_else(|| format!(
+            "TOV {}, rho_c = {rho_c}: M = {:.6}, R = {:.4} (areal), {}{}",
+            tov.describe_eos(),
             tov.mass,
             tov.radius,
             if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" },
             if xcts.is_some() { ", spacetime from an XCTS solve" } else { "" }
-        ),
+        )),
     );
     let names: Vec<String> = rf
         .observe
@@ -1934,8 +2143,10 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     for f in fobs.iter().flatten() {
         f.declare(&mut out);
     }
+    // tracers (roadmap 5l): their series are declared when they are placed, at the first step
+    let mut tobs = crate::tracers::observers(&rf.observe, &names, rf.evolution.courant * g.spacing)?;
     for (o, n) in rf.observe.iter().zip(&names) {
-        if o.kind == "fields" {
+        if o.kind == "fields" || o.kind == "tracers" {
             continue;
         }
         let cols: &[&str] = match o.kind.as_str() {
@@ -1975,6 +2186,9 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         if cr.1 < cr.0.len() {
             star_horizon_r = cr.f64s()?;
         }
+        for tb in tobs.iter_mut().flatten() {
+            tb.restore(&cr.f64s()?)?;
+        }
         log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
     }
     // on the GPU, the processor objects are brought up to date only when an observer or a checkpoint
@@ -2002,7 +2216,9 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
         let mut fresh = true;
         if let Some(g) = gpu.as_mut() {
-            let obs_due = rf.observe.iter().enumerate().any(|(i, _)| t + 1e-9 >= next[i]);
+            // tracers read the state at every one of their steps (copied back here as for any observer, so that
+            // their histories equal the processor run's bit for bit)
+            let obs_due = rf.observe.iter().enumerate().any(|(i, _)| t + 1e-9 >= next[i]) || tobs.iter().flatten().any(|tb| tb.is_step(s));
             fresh = s == first || ck_due || obs_due || s == steps;
             if fresh && s > first {
                 g.download_into(&mut fz)?;
@@ -2018,6 +2234,9 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             ck.f64s(&next);
             ck.bytes(&out.to_bytes()?);
             ck.f64s(&star_horizon_r);
+            for tb in tobs.iter().flatten() {
+                ck.f64s(&tb.to_f64s());
+            }
             let tmp = ck_path.with_extension("ckpt.tmp");
             std::fs::write(&tmp, &ck.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
             std::fs::rename(&tmp, &ck_path).map_err(|e| format!("{}: {e}", ck_path.display()))?;
@@ -2029,6 +2248,11 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             }
         }
         for (i, o) in rf.observe.iter().enumerate() {
+            if let Some(tb) = tobs[i].as_mut() {
+                let field = crate::tracers::PointFluid { grid: &fz.grid, fluid: &fz.fluid };
+                tb.at_step(&field, s, t, &mut next[i], o.every, &mut out)?;
+                continue;
+            }
             if t + 1e-9 < next[i] {
                 continue;
             }
@@ -2057,7 +2281,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
                         let w = u[(ix * n + iy) * n + iz];
                         ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
                     };
-                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid), source: Some(&src) };
+                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src) };
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &[view])?;
                     continue;
                 }
