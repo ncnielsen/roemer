@@ -438,6 +438,75 @@ count = 8
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// GR16: imported data with boxes that follow the stars on the GPU (roadmaps 5g + 5f): a synthetic binary in
+    /// lorene-export's format (two TOV stars, K = 100, Γ = 2, at x = ∓9 moving with v_y = ±0.3, boosted and
+    /// superposed), one chain of boxes per star about the run file's `[[initial_data.star_centre]]`, coupled to
+    /// Z4c, tracked (the chains move a cell with the stars by t = 3), with Ψ₄'s modes and tracers: the GPU run,
+    /// straight and stopped and resumed, writes the processor's series bit for bit.
+    #[test]
+    fn gpu_lorene_chains_follow_and_match_cpu() {
+        use numerical_relativity::fluid_tree::stars::MovingStar;
+        use numerical_relativity::lorene::{points_of, write_points, RawValues};
+        if !gpu_available() {
+            println!("GR16 skipped: no GPU device");
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("nr_gpu_lorene_chains_{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let values = base.join("values.bin");
+        let text = format!(
+            r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 41
+levels = 2
+chains_from = 1
+chain_points = 21
+[initial_data]
+kind = "lorene"
+file = "{}"
+[[initial_data.star_centre]]
+position = [-9.0, 0.0, 0.0]
+[[initial_data.star_centre]]
+position = [9.0, 0.0, 0.0]
+[evolution]
+t_end = 3.0
+[[observe]]
+kind = "fluid"
+every = 0.5
+[[observe]]
+kind = "track"
+every = 0.5
+[[observe]]
+kind = "constraints"
+every = 1.0
+r_out = 4.0
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [15.0]
+l_max = 2
+[[observe]]
+kind = "tracers"
+every = 1.0
+count = 8
+"#,
+            values.display()
+        );
+        let rf = numerical_relativity::runfile::parse(&text).unwrap();
+        let pp = base.join("points.bin");
+        write_points(&pp, &points_of(&rf).unwrap()).unwrap();
+        let tov = || numerical_relativity::fluid3d::Tov::solve(100.0, 2.0, 1.28e-3);
+        let stars = [MovingStar { tov: tov(), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.3, 0.0] }, MovingStar { tov: tov(), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
+        RawValues::synthetic_binary(&pp, &stars).unwrap().write(&values).unwrap();
+        let o = compare_runs(&text, &base.join("run"), &["fluid", "track", "constraints", "waves"], &[], Some(5));
+        let tr = o.series("track").unwrap().rows.last().unwrap().clone();
+        println!("GR16 LORENE import (synthetic binary), chains following, coupled, waves, 8 tracers: GPU and resumed GPU equal the processor; tracked at t = 3: {tr:?}");
+        assert!(tr[2] > 0.5 && tr[5] < -0.5, "the stars moved by more than half a coarse cell: {tr:?}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// GF10: a refined collapse to a black hole on the GPU (the processor's test 6, to t = 30: the horizon forms at
     /// t = 26, then the hydro-excision acts inside it): the fluid and horizon series and the excision note equal the
     /// processor's bit for bit. Several minutes for the processor's run.

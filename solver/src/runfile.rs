@@ -11,6 +11,8 @@
 //! follow_from = 1          # the coarsest level that moves
 //! chains_from = 3          # optional: levels 3.. hold one box per puncture, following it (merged when they meet)
 //! chain_points = 33        # points per side of those boxes (default: points)
+//! common_points = 81       # optional, with chains_from ≥ 2: points per side of the last single box (level chains_from), the
+//!                          # common region that holds the chains and where they merge (default: points)
 //! adaptive = true          # optional: rebuild the boxes of levels regrid_from.. from an error criterion and tags
 //! regrid_every = 4         # coarse steps between regrids
 //! criterion = "chi_gradient"   # "chi_gradient", "lapse_gradient", "chi_second", "lapse_second", "none"
@@ -109,14 +111,20 @@
 //! # k = 100.0, gamma = 2.0, rho_c = 1.28e-3, rho_atm = 1e-10
 //! ```
 //!
-//! A binary neutron star imported from LORENE (roadmap 5g; one level, or refined with fixed boxes; see
-//! [`crate::lorene`] for the three steps):
+//! A binary neutron star imported from LORENE (roadmap 5g; one level, or refined with fixed boxes or boxes that
+//! follow the stars; see [`crate::lorene`] for the three steps):
 //! ```toml
 //! [initial_data]
 //! kind = "lorene"
 //! file = "bns_45km.values"  # written by lorene-export at the points of `nr-run lorene-points` (relative to where nr-run runs)
 //! rho_atm = 1e-10           # the atmosphere's density
 //! initial_gauge = "lorene"  # lapse and shift from the data set; "standard": [gauge] initial_lapse, zero shift
+//! # the stars' centres, for boxes that follow them (chains_from, follow) and the track observer: as
+//! # `lorene-export --centres RESU.d` prints them; checked against the data set's when the run starts
+//! [[initial_data.star_centre]]
+//! position = [-15.23681, 0.0, 0.0]
+//! [[initial_data.star_centre]]
+//! position = [15.23681, 0.0, 0.0]
 //! ```
 //! The equation of state is the data set's polytrope (Γ and K from the file), evolved as a Γ-law gas.
 //!
@@ -144,9 +152,22 @@ pub struct GridSpec {
     /// puncture, merged when they meet (`refinement_tree`); the coarser levels are single boxes.
     pub chains_from: Option<usize>,
     pub chain_points: usize,
+    /// With `chains_from`: the points per side of the last single box (level `chains_from − 1`, counted from 0),
+    /// the common region that holds the chains and in which they merge; the coarser single boxes have `points`.
+    pub common_points: usize,
     /// Adaptive refinement (`adaptive = true`): the boxes of the finer levels are rebuilt from an error
     /// criterion and tags ([`crate::refinement_tree::adaptive`]).
     pub adaptive: Option<AdaptiveSpec>,
+}
+
+impl GridSpec {
+    /// The points per side of the single box of level `l` (counted from 0; not a level of chains).
+    pub fn points_of_level(&self, l: usize) -> usize {
+        match self.chains_from {
+            Some(c) if l + 1 == c => self.common_points,
+            _ => self.points,
+        }
+    }
 }
 
 impl std::fmt::Debug for GridSpec {
@@ -161,6 +182,10 @@ impl std::fmt::Debug for GridSpec {
             .field("follow_from", &self.follow_from)
             .field("chains_from", &self.chains_from)
             .field("chain_points", &self.chain_points);
+        // (only when it differs from `points`: the checkpoints of earlier runs stay valid)
+        if self.common_points != self.points {
+            d.field("common_points", &self.common_points);
+        }
         if let Some(a) = &self.adaptive {
             d.field("adaptive", a);
         }
@@ -346,6 +371,9 @@ pub struct LoreneSpec {
     pub rho_atm: f64,
     /// The initial lapse and shift: from the data set (true), or `[gauge] initial_lapse` and zero shift (false).
     pub gauge_from_data: bool,
+    /// The stars' centres (`[[initial_data.star_centre]] position`), needed before the values are evaluated by
+    /// boxes that follow the stars and by the `track` observer; empty when not given.
+    pub star_centres: Vec<[f64; 3]>,
 }
 
 /// The `[initial_data]` section. Its `Debug` form is part of a run's checkpoint identity
@@ -393,11 +421,13 @@ impl InitialDataSpec {
         matches!(self, Self::Tov { .. } | Self::Stars { .. } | Self::Lorene(_)) || matches!(self, Self::Xcts(x) if x.star.is_some())
     }
 
-    /// The stars' initial positions (`tov`: the origin; `stars`: each star's), none for other kinds.
+    /// The stars' initial positions (`tov`: the origin; `stars`: each star's; `lorene`: the centres given in the
+    /// run file), none for other kinds.
     pub fn star_positions(&self) -> Vec<[f64; 3]> {
         match self {
             Self::Tov { .. } => vec![[0.0; 3]],
             Self::Stars { stars, .. } => stars.iter().map(|s| s.position).collect(),
+            Self::Lorene(x) => x.star_centres.clone(),
             _ => Vec::new(),
         }
     }
@@ -593,7 +623,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     // grid
     let g = table(&root, "grid")?;
     const ADAPTIVE_KEYS: [&str; 10] = ["regrid_every", "criterion", "threshold", "regrid_from", "buffer", "min_box", "max_box", "max_boxes", "efficiency", "puncture_points"];
-    let mut grid_keys = vec!["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains_from", "chain_points", "adaptive"];
+    let mut grid_keys = vec!["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains_from", "chain_points", "common_points", "adaptive"];
     grid_keys.extend(ADAPTIVE_KEYS);
     check_keys(g, "grid", &grid_keys)?;
     let follow = match g.get("follow") {
@@ -623,10 +653,21 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             Some(_) => Some(int(g, "grid", "chains_from", None)?),
         },
         chain_points: 0,
+        common_points: 0,
         adaptive: None,
     };
     let mut grid = grid;
     grid.chain_points = int(g, "grid", "chain_points", Some(grid.points))?;
+    grid.common_points = int(g, "grid", "common_points", Some(grid.points))?;
+    if g.contains_key("common_points") {
+        match grid.chains_from {
+            Some(c) if c >= 2 => {}
+            _ => return Err("[grid] common_points applies to chains_from ≥ 2 (the last single box above the chains; with chains_from = 1 that is level 1: use points)".into()),
+        }
+        if grid.common_points < 9 || grid.common_points % 4 != 1 {
+            return Err(format!("[grid] common_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.common_points));
+        }
+    }
     if let Some(c) = grid.chains_from {
         if grid.follow.is_some() {
             return Err("[grid] chains_from: the chains follow their punctures; leave out follow".into());
@@ -849,7 +890,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge })
         }
         "lorene" => {
-            check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge"])?;
+            check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge", "star_centre"])?;
             let file = text(id, "initial_data", "file", "")?;
             if file.is_empty() {
                 return Err("[initial_data] kind = \"lorene\" needs file = \"…\" (the values of lorene-export)".into());
@@ -863,7 +904,23 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 "standard" => false,
                 g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"lorene\" (lapse and shift from the data set) or \"standard\" ([gauge] initial_lapse, zero shift)")),
             };
-            InitialDataSpec::Lorene(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data })
+            let mut star_centres = Vec::new();
+            match id.get("star_centre") {
+                None => {}
+                Some(toml::Value::Array(a)) => {
+                    for (i, v) in a.iter().enumerate() {
+                        let sec = format!("initial_data.star_centre {}", i + 1);
+                        let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
+                        check_keys(t, &sec, &["position"])?;
+                        star_centres.push(vec3(t, &sec, "position")?);
+                    }
+                }
+                Some(_) => return Err("[initial_data] star_centre must be [[initial_data.star_centre]] tables".into()),
+            }
+            if !(star_centres.is_empty() || star_centres.len() == 2) {
+                return Err(format!("[[initial_data.star_centre]]: {} given; a LORENE binary has two stars", star_centres.len()));
+            }
+            InitialDataSpec::Lorene(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data, star_centres })
         }
         "" => return Err("[initial_data] kind is required".into()),
         other => {
@@ -971,7 +1028,9 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             InitialDataSpec::Punctures(p, _) => p.len(),
             InitialDataSpec::Xcts(x) if !x.black_holes.is_empty() => x.black_holes.len(),
             InitialDataSpec::Tov { .. } | InitialDataSpec::Stars { .. } => initial_data.star_positions().len(),
-            _ => return Err("[grid] follow needs initial_data kind = \"punctures\" (or \"xcts\" with black holes) or stars (\"tov\", \"stars\")".into()),
+            InitialDataSpec::Lorene(x) if !x.star_centres.is_empty() => x.star_centres.len(),
+            InitialDataSpec::Lorene(_) => return Err("[grid] follow with kind = \"lorene\" needs the stars' centres: two [[initial_data.star_centre]] entries (lorene-export --centres RESU.d prints them)".into()),
+            _ => return Err("[grid] follow needs initial_data kind = \"punctures\" (or \"xcts\" with black holes) or stars (\"tov\", \"stars\", \"lorene\")".into()),
         };
         if let Follow::Puncture(k) = f {
             if k > n {
@@ -1190,7 +1249,7 @@ radius = 10.0
     fn lorene_initial_data() {
         let base = "format = 2\n[grid]\nspacing = 1.0\npoints = 61\n[evolution]\nt_end = 1.0\n[initial_data]\nkind = \"lorene\"\n";
         let rf = parse(&format!("{base}file = \"bns.values\"\n")).unwrap();
-        assert_eq!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { file: "bns.values".into(), rho_atm: 1e-10, gauge_from_data: true }));
+        assert_eq!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { file: "bns.values".into(), rho_atm: 1e-10, gauge_from_data: true, star_centres: Vec::new() }));
         assert!(rf.initial_data.is_star());
         let rf = parse(&format!("{base}file = \"b\"\nrho_atm = 1e-9\ninitial_gauge = \"standard\"\n")).unwrap();
         assert!(matches!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { rho_atm: 1e-9, gauge_from_data: false, .. })));
@@ -1198,6 +1257,14 @@ radius = 10.0
         assert!(parse(&format!("{base}file = \"b\"\ninitial_gauge = \"xcts\"\n")).unwrap_err().contains("initial_gauge"));
         assert!(parse(&format!("{base}file = \"b\"\nk = 100.0\n")).unwrap_err().contains("unknown key 'k'"));
         assert!(parse(&base.replace("t_end = 1.0", "t_end = 1.0\ncowling = true").replace("kind = \"lorene\"\n", "kind = \"lorene\"\nfile = \"b\"\n")).is_ok());
+        // the stars' centres: two, each a position; they are the stars' positions for the layout
+        let two = format!("{base}file = \"b\"\n[[initial_data.star_centre]]\nposition = [-15.0, 0.0, 0.0]\n[[initial_data.star_centre]]\nposition = [15.0, 0.5, 0.0]\n");
+        let rf = parse(&two).unwrap();
+        assert_eq!(rf.initial_data.star_positions(), vec![[-15.0, 0.0, 0.0], [15.0, 0.5, 0.0]]);
+        assert_eq!(rf.initial_data.follow_positions().len(), 2);
+        let one = format!("{base}file = \"b\"\n[[initial_data.star_centre]]\nposition = [-15.0, 0.0, 0.0]\n");
+        assert!(parse(&one).unwrap_err().contains("two stars"));
+        assert!(parse(&two.replacen("position", "centre", 1)).unwrap_err().contains("unknown key 'centre'"));
     }
 
     /// `[evolution] fluid_reconstruction`, `fluid_riemann`, `fluid_positivity` (roadmap 5d): the default scheme when

@@ -88,6 +88,8 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
 # chains_from = 2        # levels from this one on hold one box per puncture, each following it
 # chain_points = 33      # points per side of those boxes (default: points)
+# common_points = 81     # optional, with chains_from ≥ 2: points per side of the last single box above the chains,
+#                        # the common region that holds them and where they merge (default: points)
 # or adaptive refinement: the boxes of the finer levels rebuilt from an error criterion and tags
 # adaptive = true
 # regrid_every = 4       # coarse steps between regrids

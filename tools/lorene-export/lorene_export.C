@@ -1,6 +1,12 @@
 // lorene-export: evaluate a LORENE binary-neutron-star data set (Bin_NS) at the grid points of a run file.
 //
 //   lorene-export [-j N] RESU.d POINTS.bin VALUES.bin
+//   lorene-export --centres RESU.d
+//
+// The second form prints the stars' centres (LORENE's centres of the stars' mappings, where their densities
+// peak) in the software's units, as [[initial_data.star_centre]] entries for a run file whose boxes follow the
+// stars (`chains_from`, `follow`, the `track` observer): the boxes are laid out about them before the values
+// are evaluated.
 //
 // POINTS.bin is written by `nr-run lorene-points FILE.toml`; VALUES.bin is read by `[initial_data]
 // kind = "lorene"`. The values are written as LORENE returns them (km, c, c/km, kg/m^3), together with the
@@ -8,14 +14,16 @@
 //
 // File formats (little-endian):
 //   POINTS.bin: "NRLPTS01", f64 length unit in km (the software's), u64 n, then n × (x, y, z) in km.
-//   VALUES.bin: "NRLVAL01", u64 n, 4 × f64 (G [SI], c [m/s], M_sun [kg], rho_nuc [kg/m^3] as in LORENE's
+//   VALUES.bin: "NRLVAL02", u64 n, 4 × f64 (G [SI], c [m/s], M_sun [kg], rho_nuc [kg/m^3] as in LORENE's
 //               unites.h), 19 × f64 (gamma_poly1, kappa_poly1, gamma_poly2, kappa_poly2, omega [rad/s],
 //               dist [km], dist_mass [km], mass1_b, mass2_b, mass_adm [M_sun], angu_mom [G M_sun^2/c],
 //               rad1_x_comp, rad1_y, rad1_z, rad1_x_opp, rad2_x_comp, rad2_y, rad2_z, rad2_x_opp [km]),
+//               6 × f64 (the centres x, y, z of star 1 and of star 2 [km]),
 //               eos_name1[100], eos_name2[100], u64 length + the data file's name, then 24 arrays of n f64:
 //               x, y, z [km], N, beta^x, beta^y, beta^z [c; LORENE's sign: minus the usual shift],
 //               g_xx, g_xy, g_xz, g_yy, g_yz, g_zz, K_xx, K_xy, K_xz, K_yy, K_yz, K_zz [c/km],
 //               nbar [kg/m^3], ener_spec [c^2], U^x, U^y, U^z [c].
+//               (Version NRLVAL01, without the centres, is still read.)
 //
 // With -j N the points are split among N processes (each reads the data set itself); LORENE is not used
 // from several threads.
@@ -35,6 +43,10 @@
 
 #include "bin_ns.h"
 #include "unites.h"
+#include "binaire.h"
+#include "eos.h"
+#include "map.h"
+#include "grilles.h"
 
 static void die(const std::string& m) {
     fprintf(stderr, "lorene-export: %s\n", m.c_str());
@@ -57,6 +69,33 @@ static std::vector<const double*> arrays(const Bin_NS& b) {
 
 static const int NARR = 24;
 
+// The centres of the two stars [km] in LORENE's (absolute) Cartesian frame, the frame of Bin_NS's points: the
+// origins of the stars' mappings, which LORENE keeps at the stars' density maxima (Binaire::separation() is their
+// distance, Bin_NS's `dist`). The data set is read as Bin_NS reads it; nothing is evaluated.
+static void centres(const std::string& data, double c[6]) {
+    using namespace Unites;
+    FILE* fich = fopen(data.c_str(), "r");
+    if (!fich) die(data + ": cannot open");
+    int mer;
+    if (fread(&mer, sizeof(int), 1, fich) != 1) die(data + ": truncated");
+    Mg3d mg1(fich);
+    Map_et mp1(mg1, fich);
+    Eos* peos1 = Eos::eos_from_file(fich);
+    Mg3d mg2(fich);
+    Map_et mp2(mg2, fich);
+    Eos* peos2 = Eos::eos_from_file(fich);
+    Binaire star(mp1, *peos1, mp2, *peos2, fich);
+    fclose(fich);
+    for (int i = 1; i <= 2; i++) {
+        const Map& mp = star(i).get_mp();
+        c[3 * (i - 1)] = mp.get_ori_x() / km;
+        c[3 * (i - 1) + 1] = mp.get_ori_y() / km;
+        c[3 * (i - 1) + 2] = mp.get_ori_z() / km;
+    }
+    delete peos1;
+    delete peos2;
+}
+
 int main(int argc, char** argv) {
     int jobs = 1;
     std::vector<std::string> args;
@@ -67,8 +106,21 @@ int main(int argc, char** argv) {
             args.push_back(argv[i]);
         }
     }
+    if (args.size() == 2 && args[0] == "--centres") {
+        using namespace Unites;
+        double c[6];
+        centres(args[1], c);
+        // the software's unit of length, G M_sun / c^2, with LORENE's constants
+        const double unit_km = g_si * msol_si / (c_si * c_si) / 1e3;
+        printf("# the stars' centres in %s (LORENE's star 1 and star 2; unit of length %.9f km)\n", args[1].c_str(), unit_km);
+        for (int i = 0; i < 2; i++) {
+            printf("[[initial_data.star_centre]]\nposition = [%.6f, %.6f, %.6f]   # (%.4f, %.4f, %.4f) km\n", c[3 * i] / unit_km,
+                   c[3 * i + 1] / unit_km, c[3 * i + 2] / unit_km, c[3 * i], c[3 * i + 1], c[3 * i + 2]);
+        }
+        return 0;
+    }
     if (args.size() != 3 || jobs < 1) {
-        fprintf(stderr, "usage: lorene-export [-j N] RESU.d POINTS.bin VALUES.bin\n");
+        fprintf(stderr, "usage: lorene-export [-j N] RESU.d POINTS.bin VALUES.bin | lorene-export --centres RESU.d\n");
         return 2;
     }
     const std::string data = args[0], points = args[1], values = args[2];
@@ -126,7 +178,7 @@ int main(int argc, char** argv) {
     // assemble
     FILE* f = fopen(values.c_str(), "wb");
     if (!f) die(values + ": cannot write");
-    put(f, "NRLVAL01", 8);
+    put(f, "NRLVAL02", 8);
     put(f, &n, 8);
     using namespace Unites;
     const double consts[4] = {g_si, c_si, msol_si, rhonuc_si};
@@ -135,6 +187,9 @@ int main(int argc, char** argv) {
                              b.mass1_b, b.mass2_b, b.mass_adm, b.angu_mom, b.rad1_x_comp, b.rad1_y, b.rad1_z, b.rad1_x_opp,
                              b.rad2_x_comp, b.rad2_y, b.rad2_z, b.rad2_x_opp};
     put(f, scal, sizeof scal);
+    double cen[6];
+    centres(data, cen);
+    put(f, cen, sizeof cen);
     put(f, b.eos_name1, 100);
     put(f, b.eos_name2, 100);
     uint64_t len = data.size();

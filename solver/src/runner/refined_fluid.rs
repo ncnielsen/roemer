@@ -5,9 +5,11 @@
 //! stars are tracked by their centres of rest mass ([`FluidTree::centre_of_mass`]) and the boxes follow them after
 //! every coarse step, merging when they meet. Observers: `constraints`, `adm`, `fluid` (t, ρ at the grid centre,
 //! ρ_max, rest mass, α at the centre), `horizon` (about `centre`, default the grid centre; with the rest mass
-//! outside it), `track` (each star's centre), `fields` (every box; the fluid averaged to the points) and `tracers`
+//! outside it), `track` (each star's centre), `fields` (every box; the fluid averaged to the points), `waves`
+//! (Ψ₄'s modes on spheres about the grid centre, as for vacuum runs) and `tracers`
 //! ([`crate::tracers`]: integrated on the processor from the state at their steps; on the GPU the state is
 //! copied back at those steps, see [`crate::tracers::TracerObserver::is_step`]).
+//! Imported LORENE data (`kind = "lorene"`) are tracked from the centres of `[[initial_data.star_centre]]`.
 //! Checkpoints hold the layout, every box's spacetime and time history, every box's conserved and primitive
 //! variables, the stars' positions and the output, so that a resumed run equals an uninterrupted one bit for bit.
 
@@ -15,7 +17,7 @@ use super::*;
 use crate::eos::Eos;
 use crate::fluid3d::Tov;
 use crate::fluid_cells::CellFluid;
-use crate::fluid_tree::stars::{superposed, MovingStar};
+use crate::fluid_tree::stars::{superposed, MovingStar, TrackedStar};
 use crate::fluid_tree::FluidTree;
 
 const CK_TREE_FLUID_MAGIC: &[u8; 8] = b"NRCKFT01";
@@ -52,16 +54,22 @@ fn stars_of(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<
 }
 
 /// Checks of a refined fluid run that need the stars: each inside level 0 with a margin, none touching another.
-/// Imported LORENE data on refined levels: fixed boxes about `[grid] centre` (the stars' positions are known only
-/// from the values, which are evaluated at the boxes' points: boxes that follow them, and the `track` observer,
-/// are not available); the half-width is checked when the data are read.
+/// Imported LORENE data on refined levels: the boxes are laid out before the values are evaluated at their points,
+/// so boxes that follow the stars (`follow`, `chains_from`) and the `track` observer need the stars' centres in the
+/// run file (`[[initial_data.star_centre]]`, checked against the data when they are read); adaptive refinement is
+/// not available (its boxes depend on the data); the half-width is checked when the data are read.
 pub(super) fn check_stars(rf: &RunFile) -> Result<(), String> {
-    if matches!(rf.initial_data, InitialDataSpec::Lorene(_)) {
-        if rf.grid.follow.is_some() || rf.grid.chains_from.is_some() || rf.grid.adaptive.is_some() {
-            return Err("[grid] follow, chains_from and adaptive refinement are not available with kind = \"lorene\" yet: use fixed boxes about [grid] centre".into());
+    if let InitialDataSpec::Lorene(spec) = &rf.initial_data {
+        if rf.grid.adaptive.is_some() {
+            return Err("[grid] adaptive refinement is not available with kind = \"lorene\": its boxes would need values where none were evaluated; use fixed boxes or boxes that follow the stars (chains_from, follow)".into());
         }
-        if let Some(i) = rf.observe.iter().position(|o| o.kind == "track") {
-            return Err(format!("[[observe {}]] track: not available with kind = \"lorene\" yet", i + 1));
+        if spec.star_centres.is_empty() {
+            if rf.grid.follow.is_some() || rf.grid.chains_from.is_some() {
+                return Err("[grid] follow and chains_from with kind = \"lorene\" need the stars' centres to lay out the boxes: add two [[initial_data.star_centre]] entries (lorene-export --centres RESU.d prints them)".into());
+            }
+            if let Some(i) = rf.observe.iter().position(|o| o.kind == "track") {
+                return Err(format!("[[observe {}]] track with kind = \"lorene\" needs the stars' centres: add two [[initial_data.star_centre]] entries (lorene-export --centres RESU.d prints them)", i + 1));
+            }
         }
         return Ok(());
     }
@@ -117,6 +125,7 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
         if hw - off < d.half_width_needed() {
             return Err(format!("[grid] level 0 (half-width {hw:.2} about {:?}) does not hold the two stars with a margin: use a half-width of at least {:.2} about the origin", rf.grid.centre, d.half_width_needed()));
         }
+        tracked_stars(rf, Some(d), &[])?;
         let lapse = if rf.gauge.pre_collapsed_lapse { crate::punctures::InitialLapse::PreCollapsed } else { crate::punctures::InitialLapse::One };
         for node in r.levels.iter_mut().flatten() {
             fill_lorene(&mut node.grid, node.origin, d, spec, lapse)?;
@@ -144,6 +153,18 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
         q
     };
     FluidTree::with_scheme(r, eos, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme)
+}
+
+/// The stars the run tracks: the TOV stars of `kind = "tov"` and `"stars"`; for imported data the centres of the
+/// run file (none when not given), checked against the data set to a cell of the finest level.
+fn tracked_stars(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>, stars: &[MovingStar]) -> Result<Vec<TrackedStar>, String> {
+    match (&rf.initial_data, lorene) {
+        (InitialDataSpec::Lorene(spec), Some(d)) => {
+            let finest = rf.grid.spacing / (1u64 << (rf.grid.levels - 1)) as f64;
+            d.stars_at(&spec.star_centres, finest).map_err(|e| format!("{}: {e}", spec.file))
+        }
+        _ => Ok(stars.iter().map(|s| s.tracked()).collect()),
+    }
 }
 
 /// The run's own state besides the tree: the stars' positions, the observers' next times, the horizons' radii,
@@ -269,8 +290,8 @@ fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
 
 pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers)", o.kind));
+        if !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves)", o.kind));
         }
     }
     validate(rf)?;
@@ -283,6 +304,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let identity = format!("{rf:?}");
     let lorene = lorene_of(rf)?;
     let (_, rho_atm, stars, _, _) = stars_of(rf, lorene.as_ref())?;
+    let followed = tracked_stars(rf, lorene.as_ref(), &stars)?;
     let mut ft = build_fluid_tree_with(rf, lorene.as_ref())?;
     let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
     let centre = rf.grid.centre;
@@ -348,7 +370,8 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             "constraints" => vec!["t".into(), "H_rms".into(), "M_rms".into()],
             "adm" => vec!["t".into(), "M_ADM".into(), "J_z".into()],
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"].map(String::from).to_vec(),
-            "track" => std::iter::once("t".to_string()).chain((1..=stars.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
+            "waves" => waves_columns(o, &ft.tree),
+            "track" => std::iter::once("t".to_string()).chain((1..=followed.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
             _ => ["t", "rho_c", "rho_max", "rest_mass", "alpha_c"].map(String::from).to_vec(),
         };
         let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
@@ -358,7 +381,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let steps = (rf.evolution.t_end / dt).round() as usize;
     let mut next: Vec<f64> = vec![0.0; rf.observe.len()];
     let mut horizon_r: Vec<f64> = vec![0.0; rf.observe.len()];
-    let mut tracked: Vec<[f64; 3]> = stars.iter().map(|s| s.position).collect();
+    let mut tracked: Vec<[f64; 3]> = followed.iter().map(|s| s.position).collect();
     let mut first = 0usize;
     ft.set_excision(excision_lapse, 0.0, centre);
     if let Some((step, tr, nx, hr, saved)) = load(&ck_path, &identity, &mut ft, &mut tobs)? {
@@ -505,6 +528,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     }
                 }
                 "track" => std::iter::once(t).chain(tracked.iter().flatten().copied()).collect(),
+                "waves" => waves_row(o, &ft.tree, t),
                 _ => vec![t, ft.density_at(centre), ft.max_density(), ft.rest_mass(), ft.lapse_at(centre)],
             };
             out.push(&names[i], &row);
@@ -554,9 +578,9 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 g.download_density(&mut ft)?;
             }
             if gpu.is_none() || tracking {
-                for (p, st) in tracked.iter_mut().zip(&stars) {
-                    let rho_min = (1e-3 * st.tov.at([0.0; 3]).1[0]).max(100.0 * rho_atm);
-                    if let Some(c) = ft.centre_of_mass(*p, st.tov.radius_isotropic, rho_min) {
+                for (p, st) in tracked.iter_mut().zip(&followed) {
+                    let rho_min = (1e-3 * st.rho_c).max(100.0 * rho_atm);
+                    if let Some(c) = ft.centre_of_mass(*p, st.radius, rho_min) {
                         *p = c;
                     }
                 }

@@ -27,6 +27,23 @@ pub struct MovingStar {
     pub velocity: [f64; 3],
 }
 
+/// A star a refined fluid run tracks by its centre of rest mass (boxes that follow it, the `track` observer): its
+/// initial centre, the radius within which the centre of rest mass is taken, its central density (matter above
+/// 10⁻³ of it counts).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TrackedStar {
+    pub position: [f64; 3],
+    pub radius: f64,
+    pub rho_c: f64,
+}
+
+impl MovingStar {
+    /// The star as a run tracks it.
+    pub fn tracked(&self) -> TrackedStar {
+        TrackedStar { position: self.position, radius: self.tov.radius_isotropic, rho_c: self.tov.at([0.0; 3]).1[0] }
+    }
+}
+
 type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 const DELTA: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0];
 const PAIRS: [(usize, usize); 6] = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];

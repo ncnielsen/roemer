@@ -86,6 +86,9 @@ pub struct LoreneInfo {
     pub angular_momentum: f64,
     /// Coordinate radii of each star: towards the companion, along y, along z, away from the companion.
     pub radii: [[f64; 4]; 2],
+    /// The stars' centres (LORENE's centres of the stars' mappings, where their densities peak), when the values
+    /// file states them (lorene-export since the boxes can follow the stars: format `NRLVAL02`).
+    pub centres: Option<[[f64; 3]; 2]>,
     /// The LORENE file that was evaluated.
     pub data_file: String,
 }
@@ -117,7 +120,9 @@ impl std::fmt::Debug for LoreneData {
 }
 
 const POINTS_MAGIC: &[u8; 8] = b"NRLPTS01";
-const VALUES_MAGIC: &[u8; 8] = b"NRLVAL01";
+const VALUES_MAGIC: &[u8; 8] = b"NRLVAL02";
+/// The values files before the stars' centres were in the header (still read).
+const VALUES_MAGIC_01: &[u8; 8] = b"NRLVAL01";
 /// The arrays of a values file, in order.
 const N_ARRAYS: usize = 24;
 
@@ -130,7 +135,13 @@ fn key(x: [f64; 3]) -> [i64; 3] {
 /// lives on the cells of refined boxes ([`crate::runner::refined_fluid_run`]: `[grid] levels > 1`) also the
 /// centres of every box's cells (ghost cells included), where the fluid's primitives are taken
 /// ([`crate::fluid_cells::CellFluid::new`]). One-level runs: the points only, as before.
+///
+/// Boxes that follow the stars (`chains_from`, `follow`) are laid out about the centres of the run file's
+/// `[[initial_data.star_centre]]` entries, as `kind = "stars"` lays them out about its stars.
 pub fn points_of(rf: &crate::runfile::RunFile) -> Result<Vec<[f64; 3]>, String> {
+    if crate::runner::refined_fluid_run(rf) {
+        crate::runner::check_refined_stars(rf)?;
+    }
     let r = crate::runner::layout(rf)?;
     let mut seen = std::collections::HashSet::new();
     let mut pts = Vec::new();
@@ -193,6 +204,8 @@ pub struct RawValues {
     /// mass2_b, mass_adm [M_sun], angu_mom [G M_sun²/c], rad1_x_comp, rad1_y, rad1_z, rad1_x_opp, rad2_x_comp,
     /// rad2_y, rad2_z, rad2_x_opp [km].
     pub scalars: [f64; 19],
+    /// The centres x, y, z of star 1 and of star 2 [km]; None in files of format `NRLVAL01`.
+    pub centres: Option<[f64; 6]>,
     pub eos_names: [String; 2],
     pub data_file: String,
     /// The 24 arrays: x, y, z [km], N, β^x, β^y, β^z (LORENE's sign), g_ij, K_ij [c/km], nbar [kg/m³],
@@ -206,18 +219,10 @@ impl RawValues {
     /// polytrope) at the origin, in LORENE's units and conventions (km, c/km, kg/m³, the shift's opposite sign, κ),
     /// with a made-up shift β = (0.01y, −0.02x, 0.003), extrinsic curvature K_ij = (1, …, 6) × 10⁻³ (1 + 0.01x) and
     /// velocity (0.1, −0.05, 0) inside the star, so that every conversion is exercised. The header: one star at the
-    /// centre (zero separation, the isotropic radius in every direction), half the rest mass for each of the two.
+    /// centre (zero separation, the isotropic radius in every direction, both centres at the origin), half the
+    /// rest mass for each of the two.
     pub fn synthetic_tov(points: &Path, tov: &crate::fluid3d::Tov) -> Result<Self, String> {
-        let bytes = std::fs::read(points).map_err(|e| format!("{}: {e}", points.display()))?;
-        if bytes.len() < 24 || &bytes[..8] != POINTS_MAGIC {
-            return Err(format!("{}: not a points file of nr-run lorene-points", points.display()));
-        }
-        let km = f64::from_le_bytes(bytes[8..16].try_into().unwrap());
-        let n = u64::from_le_bytes(bytes[16..24].try_into().unwrap()) as usize;
-        let xyz: Vec<f64> = bytes[24..].chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
-        if xyz.len() != 3 * n {
-            return Err(format!("{}: {} coordinates for {n} points", points.display(), xyz.len()));
-        }
+        let (km, n, xyz) = read_points(points)?;
         // LORENE's polytropic constant: κ = K ρ_nuc^(Γ−1)
         let rho_nuc = units::RHONUC_SI / units::density_si();
         let kappa = tov.k * rho_nuc.powf(tov.gamma - 1.0);
@@ -248,11 +253,75 @@ impl RawValues {
         Ok(RawValues {
             constants: [units::G_SI, units::C_SI, units::MSOL_SI, units::RHONUC_SI],
             scalars: [tov.gamma, kappa, tov.gamma, kappa, 1000.0, 0.0, 0.0, 0.5 * tov.rest_mass, 0.5 * tov.rest_mass, tov.mass, 0.0, r, r, r, r, r, r, r, r],
+            centres: Some([0.0; 6]),
             eos_names: ["Polytropic EOS".into(), "Polytropic EOS".into()],
             data_file: "synthetic-tov".into(),
             arrays,
         })
     }
+}
+
+impl RawValues {
+    /// A synthetic binary in lorene-export's format, for tests of boxes that follow imported stars: what
+    /// lorene-export would write at the points of the file `points` for two TOV stars of one polytrope, each at its
+    /// position and moving with its velocity ([`crate::fluid_tree::stars::superposed`]: boosted and superposed, as
+    /// `kind = "stars"` sets them up), in LORENE's units and conventions. The header: the stars' separation,
+    /// isotropic radii, rest masses and centres (format `NRLVAL02`), Ω = 0, J = 0, the ADM mass the sum of the
+    /// stars' masses.
+    pub fn synthetic_binary(points: &Path, stars: &[crate::fluid_tree::stars::MovingStar]) -> Result<Self, String> {
+        if stars.len() != 2 || stars[0].tov.k != stars[1].tov.k || stars[0].tov.gamma != stars[1].tov.gamma {
+            return Err("a synthetic binary: two TOV stars of one polytrope".into());
+        }
+        let (km, n, xyz) = read_points(points)?;
+        let (gamma, k) = (stars[0].tov.gamma, stars[0].tov.k);
+        let kappa = k * (units::RHONUC_SI / units::density_si()).powf(gamma - 1.0);
+        let mut arrays: Vec<Vec<f64>> = (0..N_ARRAYS).map(|_| Vec::with_capacity(n)).collect();
+        for p in 0..n {
+            let xk = [xyz[3 * p], xyz[3 * p + 1], xyz[3 * p + 2]];
+            let ((g, kij, alpha, beta), q) = crate::fluid_tree::stars::superposed(stars, xk.map(|v| v / km));
+            let eps = if q[0] > 0.0 { q[4] / ((gamma - 1.0) * q[0]) } else { 0.0 };
+            let row: Vec<f64> = xk
+                .iter()
+                .copied()
+                .chain([alpha])
+                .chain(beta.map(|b| -b))
+                .chain(g)
+                .chain(kij.map(|k| k / km))
+                .chain([q[0] * units::density_si(), eps])
+                .chain([q[1], q[2], q[3]])
+                .collect();
+            for (a, val) in arrays.iter_mut().zip(row) {
+                a.push(val);
+            }
+        }
+        let (a, b) = (stars[0].position, stars[1].position);
+        let d = (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt() * km;
+        let (r1, r2) = (stars[0].tov.radius_isotropic * km, stars[1].tov.radius_isotropic * km);
+        Ok(RawValues {
+            constants: [units::G_SI, units::C_SI, units::MSOL_SI, units::RHONUC_SI],
+            scalars: [gamma, kappa, gamma, kappa, 0.0, d, d, stars[0].tov.rest_mass, stars[1].tov.rest_mass, stars[0].tov.mass + stars[1].tov.mass, 0.0, r1, r1, r1, r1, r2, r2, r2, r2],
+            centres: Some([a[0] * km, a[1] * km, a[2] * km, b[0] * km, b[1] * km, b[2] * km]),
+            eos_names: ["Polytropic EOS".into(), "Polytropic EOS".into()],
+            data_file: "synthetic-binary".into(),
+            arrays,
+        })
+    }
+}
+
+/// A points file of [`write_points`], read as lorene-export reads it: the unit of length in km, the number of
+/// points, the coordinates in km.
+fn read_points(points: &Path) -> Result<(f64, usize, Vec<f64>), String> {
+    let bytes = std::fs::read(points).map_err(|e| format!("{}: {e}", points.display()))?;
+    if bytes.len() < 24 || &bytes[..8] != POINTS_MAGIC {
+        return Err(format!("{}: not a points file of nr-run lorene-points", points.display()));
+    }
+    let km = f64::from_le_bytes(bytes[8..16].try_into().unwrap());
+    let n = u64::from_le_bytes(bytes[16..24].try_into().unwrap()) as usize;
+    let xyz: Vec<f64> = bytes[24..].chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
+    if xyz.len() != 3 * n {
+        return Err(format!("{}: {} coordinates for {n} points", points.display(), xyz.len()));
+    }
+    Ok((km, n, xyz))
 }
 
 /// Little-endian reads from a byte slice.
@@ -282,9 +351,9 @@ impl RawValues {
     pub fn write(&self, path: &Path) -> Result<(), String> {
         let n = self.arrays[0].len();
         let mut b = Vec::new();
-        b.extend_from_slice(VALUES_MAGIC);
+        b.extend_from_slice(if self.centres.is_some() { VALUES_MAGIC } else { VALUES_MAGIC_01 });
         b.extend_from_slice(&(n as u64).to_le_bytes());
-        for v in self.constants.iter().chain(&self.scalars) {
+        for v in self.constants.iter().chain(&self.scalars).chain(self.centres.iter().flatten()) {
             b.extend_from_slice(&v.to_le_bytes());
         }
         for name in &self.eos_names {
@@ -308,7 +377,8 @@ impl RawValues {
         let bytes = std::fs::read(path).map_err(|e| format!("{}: {e} (make it with nr-run lorene-points and lorene-export: see the guide)", path.display()))?;
         let bad = format!("{}: truncated or not a values file of lorene-export", path.display());
         let mut c = Cursor { bytes: &bytes, at: 0 };
-        if c.take(8).ok_or_else(|| bad.clone())? != VALUES_MAGIC {
+        let magic = c.take(8).ok_or_else(|| bad.clone())?;
+        if magic != VALUES_MAGIC && magic != VALUES_MAGIC_01 {
             return Err(bad);
         }
         let n = c.u64().ok_or_else(|| bad.clone())? as usize;
@@ -320,6 +390,15 @@ impl RawValues {
         for v in scalars.iter_mut() {
             *v = c.f64().ok_or_else(|| bad.clone())?;
         }
+        let centres = if magic == VALUES_MAGIC {
+            let mut x = [0.0; 6];
+            for v in x.iter_mut() {
+                *v = c.f64().ok_or_else(|| bad.clone())?;
+            }
+            Some(x)
+        } else {
+            None
+        };
         let mut name = || -> Option<String> {
             let s = c.take(100)?;
             let end = s.iter().position(|&b| b == 0).unwrap_or(100);
@@ -336,7 +415,7 @@ impl RawValues {
         if c.at != bytes.len() {
             return Err(format!("{}: {} bytes after the data", path.display(), bytes.len() - c.at));
         }
-        Ok(Self { constants, scalars, eos_names, data_file, arrays })
+        Ok(Self { constants, scalars, centres, eos_names, data_file, arrays })
     }
 }
 
@@ -378,6 +457,7 @@ impl LoreneData {
             adm_mass: s[9],
             angular_momentum: s[10],
             radii: [[s[11] / km, s[12] / km, s[13] / km, s[14] / km], [s[15] / km, s[16] / km, s[17] / km, s[18] / km]],
+            centres: raw.centres.map(|c| [[c[0] / km, c[1] / km, c[2] / km], [c[3] / km, c[4] / km, c[5] / km]]),
             data_file: raw.data_file.clone(),
         };
         let a = &raw.arrays;
@@ -490,6 +570,63 @@ impl LoreneData {
         self.samples.iter().fold(0.0f64, |m, s| m.max(((gm - 1.0) * s.rho * s.eps - k * s.rho.powf(gm)).abs() / scale))
     }
 
+    /// The stars a run tracks (boxes that follow them, the `track` observer), at the centres `given` in the run
+    /// file (`[[initial_data.star_centre]]`, in that order), checked against the data set: each must lie within
+    /// `tolerance` (a cell of the finest level) of one of the data set's centres (the header's, from lorene-export;
+    /// for values files without them, the largest density evaluated within the star's radius), the two of
+    /// different stars. Each star's radius is its largest coordinate radius in the data set, its central density
+    /// the largest evaluated within that radius.
+    pub fn stars_at(&self, given: &[[f64; 3]], tolerance: f64) -> Result<Vec<crate::fluid_tree::stars::TrackedStar>, String> {
+        let dist = |a: [f64; 3], b: [f64; 3]| (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt();
+        let r_max = |k: usize| self.info.radii[k].iter().fold(0.0f64, |m, &v| m.max(v));
+        // the samples' positions from their keys
+        let positions: Vec<[f64; 3]> = {
+            let mut x = vec![[0.0; 3]; self.samples.len()];
+            for (k, &p) in &self.index {
+                x[p] = k.map(|v| v as f64 * 1e-6);
+            }
+            x
+        };
+        let mut used = Vec::new();
+        let mut out = Vec::new();
+        for (i, &c) in given.iter().enumerate() {
+            let (k, radius) = match self.info.centres {
+                Some(cs) => {
+                    let k = if dist(c, cs[0]) <= dist(c, cs[1]) { 0 } else { 1 };
+                    (Some(k), r_max(k))
+                }
+                None => (None, r_max(0).max(r_max(1))),
+            };
+            // the largest density within the radius
+            let (mut rho_c, mut at) = (0.0f64, c);
+            for (s, &x) in self.samples.iter().zip(&positions) {
+                if s.rho > rho_c && dist(x, c) < radius {
+                    rho_c = s.rho;
+                    at = x;
+                }
+            }
+            let (centre, what) = match (k, self.info.centres) {
+                (Some(k), Some(cs)) => (cs[k], format!("the data set's centre of star {}", k + 1)),
+                _ => (at, "the largest density evaluated near it".to_string()),
+            };
+            let d = dist(c, centre);
+            if rho_c <= 0.0 || d > tolerance {
+                return Err(format!(
+                    "[[initial_data.star_centre]] {} at {c:?} is {d:.4} from {what}, {centre:?}: more than a cell of the finest level ({tolerance:.4}); take the centres from lorene-export --centres",
+                    i + 1
+                ));
+            }
+            if let Some(k) = k {
+                if used.contains(&k) {
+                    return Err(format!("[[initial_data.star_centre]] {}: the same star as an earlier entry", i + 1));
+                }
+                used.push(k);
+            }
+            out.push(crate::fluid_tree::stars::TrackedStar { position: c, radius, rho_c });
+        }
+        Ok(out)
+    }
+
     /// The largest rest-mass density.
     pub fn rho_max(&self) -> f64 {
         self.samples.iter().fold(0.0f64, |m, s| m.max(s.rho))
@@ -509,13 +646,17 @@ impl LoreneData {
     pub fn describe(&self) -> String {
         let i = &self.info;
         format!(
-            "LORENE binary neutron star from '{}': polytrope Γ = {}, K = {:.4} ({}), separation {:.3} ({:.2} km), Ω = {:.6} ({:.1} rad/s), baryon masses {} + {}, M_ADM = {}, J = {}, {} points",
+            "LORENE binary neutron star from '{}': polytrope Γ = {}, K = {:.4} ({}), separation {:.3} ({:.2} km){}, Ω = {:.6} ({:.1} rad/s), baryon masses {} + {}, M_ADM = {}, J = {}, {} points",
             i.data_file,
             i.gamma,
             i.k,
             i.eos_names[0],
             i.separation,
             i.separation * units::length_km(),
+            match i.centres {
+                Some(c) => format!(", centres ({:.5}, {:.5}, {:.5}) and ({:.5}, {:.5}, {:.5})", c[0][0], c[0][1], c[0][2], c[1][0], c[1][1], c[1][2]),
+                None => String::new(),
+            },
             i.omega,
             i.omega / units::time_s(),
             i.baryon_masses[0],
@@ -746,10 +887,11 @@ mod tests {
         crate::runner::build(&rf).unwrap();
         // refusals: a level 0 too small for the stars, boxes that follow them
         assert!(crate::runner::build_fluid_tree(&crate::runfile::parse(&text(17, "")).unwrap()).err().unwrap().contains("does not hold the two stars"));
-        let follow = crate::runfile::parse(&text(25, "follow = 1\n"));
-        if let Ok(rf) = follow {
-            assert!(crate::runner::build_fluid_tree(&rf).err().unwrap().contains("not available with kind = \"lorene\""));
-        }
+        // (boxes that follow the stars need their centres: [[initial_data.star_centre]])
+        assert!(crate::runfile::parse(&text(25, "follow = 1\n")).unwrap_err().contains("star_centre"));
+        let chains = crate::runfile::parse(&text(25, "chains_from = 1\nchain_points = 13\n")).unwrap();
+        assert!(crate::runner::build_fluid_tree(&chains).err().unwrap().contains("star_centre"));
+        assert!(points_of(&chains).unwrap_err().contains("star_centre"));
         // a coupled run to t = 1: the rest mass kept, the star intact, the tracers carried
         crate::runner::run(&rf, "imported", &dir, &[], |_| {}).unwrap();
         let out = crate::output::RunOutput::read(&dir.join("imported.h5")).unwrap();
@@ -762,6 +904,91 @@ mod tests {
         assert!((m1 / m0 - 1.0).abs() < 1e-3, "rest mass {m0} -> {m1}");
         assert!((rows.last().unwrap()[1] / rows[0][1] - 1.0).abs() < 0.02, "central density {rows:?}");
         assert!(out.series("tracers").is_some() && out.series("tracers_0006").is_some());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Two stars of imported data with boxes that follow them (roadmaps 5g + 5f): a synthetic binary in
+    /// lorene-export's format (two TOV stars, K = 100, Γ = 2, ρ_c = 1.28 × 10⁻³, at x = ∓9 moving with v_y = ±0.3,
+    /// boosted and superposed), one chain of boxes per star from level 1 about the run file's
+    /// `[[initial_data.star_centre]]`, coupled to Z4c, tracked, with Ψ₄'s modes. `points_of` lays the chains out
+    /// about the centres and writes their points and cell centres; the centres are checked against the data's (a
+    /// cell of the finest level: 0.4 off passes, 0.6 is refused); the run equals `kind = "stars"` with the same two
+    /// stars (whose set-up is the same superposition, without the round trip through LORENE's units) to round-off;
+    /// the stars move by more than half a coarse cell, so the boxes move a cell with them; and a run stopped with a checkpoint
+    /// and resumed equals the run straight through, bit for bit.
+    #[test]
+    fn boxes_follow_imported_stars() {
+        use crate::fluid_tree::stars::MovingStar;
+        let dir = std::env::temp_dir().join(format!("nr-lorene-follow-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let values = dir.join("values.bin");
+        let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+        let stars = [MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.3, 0.0] }, MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
+        let grid = "format = 2\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\nchains_from = 1\nchain_points = 21\n";
+        let rest = "[evolution]\nt_end = 4.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"track\"\nevery = 0.5\n[[observe]]\nkind = \"waves\"\nevery = 1.0\nradii = [15.0]\nl_max = 2\n";
+        let lorene = |c1: f64| {
+            format!(
+                "{grid}[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[[initial_data.star_centre]]\nposition = [{c1}, 0.0, 0.0]\n[[initial_data.star_centre]]\nposition = [9.0, 0.0, 0.0]\n{rest}",
+                values.display()
+            )
+        };
+        let rf = crate::runfile::parse(&lorene(-9.0)).unwrap();
+        // the chains about the centres: level 0 (41³), then one box per star (21³), and their cells
+        let pts = points_of(&rf).unwrap();
+        let r = crate::runner::layout(&rf).unwrap();
+        assert_eq!(r.levels[1].iter().map(|nd| nd.origin).collect::<Vec<_>>(), [[-9.0, 0.0, 0.0], [9.0, 0.0, 0.0]]);
+        let pp = dir.join("points.bin");
+        write_points(&pp, &pts).unwrap();
+        RawValues::synthetic_binary(&pp, &stars).unwrap().write(&values).unwrap();
+        let d = LoreneData::read(&values).unwrap();
+        assert!(d.describe().contains("centres (-9.00000, 0.00000, 0.00000) and (9.00000, 0.00000, 0.00000)"), "{}", d.describe());
+        // the run file's centres against the data's: within a cell of the finest level (0.5)
+        let ok = d.stars_at(&[[-9.4, 0.0, 0.0], [9.0, 0.0, 0.0]], 0.5).unwrap();
+        assert!((ok[0].radius - tov.radius_isotropic).abs() < 1e-12 && (ok[1].rho_c / 1.28e-3 - 1.0).abs() < 1e-12, "{ok:?}");
+        let far = crate::runfile::parse(&lorene(-9.6)).unwrap();
+        let e = crate::runner::build_fluid_tree(&far).err().unwrap();
+        assert!(e.contains("more than a cell"), "{e}");
+        assert!(d.stars_at(&[[9.0, 0.0, 0.0], [9.2, 0.0, 0.0]], 0.5).unwrap_err().contains("same star"));
+        // the same stars as kind = "stars"
+        let st = format!(
+            "{grid}[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n{rest}"
+        );
+        let (a, b, c) = (dir.join("imported"), dir.join("stars"), dir.join("resumed"));
+        crate::runner::run(&rf, "bns", &a, &[], |_| {}).unwrap();
+        crate::runner::run(&crate::runfile::parse(&st).unwrap(), "bns", &b, &[], |_| {}).unwrap();
+        let opts = crate::runner::RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() };
+        crate::runner::run_with(&rf, "bns", &c, &[], &opts, |_| {}).unwrap();
+        assert!(c.join("checkpoints/bns.ckpt").exists());
+        crate::runner::run(&rf, "bns", &c, &[], |_| {}).unwrap();
+        let read = |p: &Path| crate::output::RunOutput::read(&p.join("bns.h5")).unwrap();
+        let (oa, ob, oc) = (read(&a), read(&b), read(&c));
+        let mut worst = 0.0f64;
+        for name in ["fluid", "track", "waves"] {
+            let (sa, sb, sc) = (oa.series(name).unwrap(), ob.series(name).unwrap(), oc.series(name).unwrap());
+            assert_eq!(sa.columns, sb.columns);
+            assert_eq!(sa.rows.len(), sb.rows.len());
+            for (ra, rc) in sa.rows.iter().zip(&sc.rows) {
+                assert!(ra.iter().zip(rc).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}, resumed: {ra:?} vs {rc:?}");
+            }
+            // the waves' modes are small (round-off of the superposition's constraints): compared on their scale
+            let scale = sa.rows.iter().flatten().skip(1).fold(0.0f64, |m, v| m.max(v.abs())).max(1e-300);
+            for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+                for (x, y) in ra.iter().zip(rb) {
+                    worst = worst.max(if name == "waves" { (x - y).abs() / scale } else { (x - y).abs() / y.abs().max(1e-3) });
+                }
+            }
+        }
+        let tr = oa.series("track").unwrap();
+        assert_eq!(tr.columns, ["t", "x1", "y1", "z1", "x2", "y2", "z2"]);
+        let last = tr.rows.last().unwrap();
+        let fl = oa.series("fluid").unwrap();
+        let (m0, m1) = (fl.rows[0][3], fl.rows.last().unwrap()[3]);
+        println!("imported binary, chains following: tracked at t = 4: {last:?}; rest mass {m0:.6} -> {m1:.6}; largest difference from kind = \"stars\" {worst:.2e}; resumed bit for bit");
+        assert!(worst < 1e-9, "imported and kind = \"stars\" differ by {worst:e}");
+        // each star moved by more than half a coarse cell along y (so its chain moved a cell with it: boxes move
+        // by whole parent cells, the nearest to the centre), not along x
+        assert!(last[2] > 0.6 && last[5] < -0.6 && (last[1] + 9.0).abs() < 0.2 && (last[4] - 9.0).abs() < 0.2, "{last:?}");
+        assert!((m1 / m0 - 1.0).abs() < 1e-3, "rest mass {m0} -> {m1}");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -791,6 +1018,7 @@ mod tests {
         let mk = |constants: [f64; 4], k2: f64| RawValues {
             constants,
             scalars: [2.0, 0.03, 2.0, k2, 0.0, 45.0, 45.0, 1.6, 1.6, 3.0, 8.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0],
+            centres: None,
             eos_names: ["a".into(), "b".into()],
             data_file: "x".into(),
             arrays: (0..N_ARRAYS).map(|a| (0..n).map(|p| if a == 0 { p as f64 } else { 1.0 }).collect()).collect(),
