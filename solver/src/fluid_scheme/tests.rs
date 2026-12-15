@@ -34,7 +34,7 @@ struct Line {
 impl Line {
     fn new(gamma: f64, scheme: FluidScheme, n: usize, x0: f64, x1: f64, periodic: bool, prim: impl Fn(f64) -> Prim5) -> Self {
         let eos = gas(gamma);
-        let val = Valencia { eos: &eos, rho_atm: 1e-12 };
+        let val = Valencia::new(&eos, 1e-12);
         let h = (x1 - x0) / n as f64;
         let q: Vec<Prim5> = (0..n).map(|i| prim(x0 + (i as f64 + 0.5) * h)).collect();
         let u = q.iter().map(|q| val.to_cons(&flat(), q)).collect();
@@ -42,7 +42,7 @@ impl Line {
     }
 
     fn val(&self) -> Valencia<'_> {
-        Valencia { eos: &self.eos, rho_atm: 1e-12 }
+        Valencia::new(&self.eos, 1e-12)
     }
 
     fn cell(&self, i: isize) -> usize {
@@ -281,8 +281,8 @@ fn the_exact_riemann_solver_is_consistent() {
                 continue;
             }
             let (qa, qb) = ([a.rho, a.v, 0.0, 0.0, a.p], [rho_b, e.v, 0.0, 0.0, e.p]);
-            let (fa, fb) = (Valencia { eos: &gas(g), rho_atm: 1e-12 }.flux(&m, &qa, 0).0, Valencia { eos: &gas(g), rho_atm: 1e-12 }.flux(&m, &qb, 0).0);
-            let (ua, ub) = (Valencia { eos: &gas(g), rho_atm: 1e-12 }.to_cons(&m, &qa), Valencia { eos: &gas(g), rho_atm: 1e-12 }.to_cons(&m, &qb));
+            let (fa, fb) = (Valencia::new(&gas(g), 1e-12).flux(&m, &qa, 0).0, Valencia::new(&gas(g), 1e-12).flux(&m, &qb, 0).0);
+            let (ua, ub) = (Valencia::new(&gas(g), 1e-12).to_cons(&m, &qa), Valencia::new(&gas(g), 1e-12).to_cons(&m, &qb));
             for v in 0..5 {
                 let (ja, jb) = (fa[v] - vs * ua[v], fb[v] - vs * ub[v]);
                 assert!((ja - jb).abs() < 1e-8 * (1.0 + ja.abs()), "{name}, component {v}: {ja} vs {jb}");
@@ -411,7 +411,7 @@ fn reconstructions_on_polynomials_and_jumps() {
 #[test]
 fn hllc_contacts_and_curved_faces() {
     let eos = gas(5.0 / 3.0);
-    let val = Valencia { eos: &eos, rho_atm: 1e-12 };
+    let val = Valencia::new(&eos, 1e-12);
     let m = flat();
     // stationary contact
     let (l, r) = ([1.0, 0.0, 0.0, 0.0, 1.0], [10.0, 0.0, 0.0, 0.0, 1.0]);
@@ -443,7 +443,7 @@ fn hllc_contacts_and_curved_faces() {
 #[test]
 fn the_positivity_limiter_keeps_half_updates_positive() {
     let eos = gas(2.0);
-    let val = Valencia { eos: &eos, rho_atm: 1e-12 };
+    let val = Valencia::new(&eos, 1e-12);
     let m = flat();
     let (qb, qc) = ([1e-10, 0.0, 0.0, 0.0, 1e-16], [1e-3, -0.5, 0.0, 0.0, 1e-4]);
     let (ub, uc) = (val.to_cons(&m, &qb), val.to_cons(&m, &qc));

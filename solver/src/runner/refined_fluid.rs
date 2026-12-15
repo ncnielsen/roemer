@@ -132,7 +132,7 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
             d.check_covers(crate::lorene::cell_centres(node.grid.n() - 1, node.grid.h(), node.origin))
                 .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's nr-run lorene-points)"))?;
         }
-        return FluidTree::with_scheme(r, eos, rho_atm, |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme);
+        return FluidTree::with_atmosphere(r, eos, rho_atm, rf.evolution.atmosphere, |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme);
     }
     r.fill_from_adm(|x| superposed(&stars, x).0);
     let radius = stars[0].tov.radius_isotropic;
@@ -152,7 +152,7 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
         }
         q
     };
-    FluidTree::with_scheme(r, eos, rho_atm, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme)
+    FluidTree::with_atmosphere(r, eos, rho_atm, rf.evolution.atmosphere, prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme)
 }
 
 /// The stars the run tracks: the TOV stars of `kind = "tov"` and `"stars"`; for imported data the centres of the
@@ -260,9 +260,9 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             }
             nd.grid.raw_mut().copy_from_slice(&raw);
             let atm = template.atmosphere();
-            // (with the run's scheme: its ghost cells, 4 with the higher-order reconstructions, decide which cells
-            // are active)
-            let mut f = CellFluid::with_scheme(template.eos, &nd.grid, nd.origin, template.rho_atm, |_| atm, template.scheme);
+            // (with the run's scheme and atmosphere: its ghost cells, 4 with the higher-order reconstructions, decide
+            // which cells are active)
+            let mut f = CellFluid::with_atmosphere(template.eos, &nd.grid, nd.origin, template.rho_atm, template.atm, |_| atm, template.scheme);
             f.excision_lapse = template.excision_lapse;
             f.excision_centre = template.excision_centre;
             f.u = u.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();

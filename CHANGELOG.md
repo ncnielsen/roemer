@@ -7,6 +7,22 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
+  it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
+  `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as
+  densities of their own instead of 10⁴ and 10⁶ ρ_atm), `atm_pressure_floor` (the recovery's lowest pressure, 10⁻¹⁶
+  before), and `atm_profile = { r0, power }` (ρ_atm (r₀/r)ⁿ beyond r₀, the fall-off of the Einstein Toolkit's
+  GRHydro). Why: every failed recovery at low floors (about 43 000 in runs of the imported binary at h = 1, floors
+  10⁻¹⁰ to 10⁻¹⁶) was a star-surface cell with τ < D(W − 1), no pressure fitting, at the star's densities (D up to
+  10⁻⁵); the fallbacks were tied to the floor, so below ρ_atm ≈ 10⁻¹¹ the runs stopped in their first steps. With
+  the fallbacks at fixed densities, floors of 10⁻¹³ and 10⁻¹⁶ run, and the coarse benchmark's atmosphere (0.95 M☉ at
+  10⁻¹⁰, outer boundary 1050 M☉) becomes negligible. Processor and GPU (`fluid.cu`, `fluid_cells.cu`, `eos.cu`'s
+  `eos_to_prim` with the pressure floor as an argument), equal bit for bit; without the keys runs and checkpoints
+  are unchanged bit for bit (`fluid3d::Atmosphere`, `Fluid3d::with_atmosphere`, `CellFluid::with_atmosphere`,
+  `FluidTree::with_atmosphere`, `Eos::to_prim_with_floor`). Tests: the profile and defaults, the recovery's
+  decisions, a low-floor star on one level, the run-file keys, GPU test GF15 (a boosted star on three levels and on
+  one, every option set). The three benchmark run files (`studies/neutron-star-merger/runs/bns_g2_45km_*.toml`) now
+  use ρ_atm = 10⁻¹⁶ with the fallbacks at the densities of the 10⁻¹⁰ runs; guide: "Atmosphere" in the fluids chapter.
 - Higher-order fluid numerics (roadmap 5d, for 0.9), chosen under `[evolution]`: `fluid_reconstruction = "mc"`
   (default), `"wenoz"` (fifth-order WENO-Z, Borges et al. 2008), `"ppm"` (Colella & Woodward 1984 as in Mignone,
   Plewa & Bodo 2005, flattening without contact steepening) or `"mp5"` (Suresh & Huynh 1997); `fluid_riemann =

@@ -481,6 +481,12 @@ impl Eos {
     /// derivative of the residual is v² c_s² − 1 (exact for any EOS; for the Γ-law written with c_s² = Γp/(ρh) at the
     /// iterate, as before 0.9).
     pub fn to_prim(&self, u: &crate::fluid::Cons, p_guess: f64) -> Result<crate::fluid::Prim, String> {
+        self.to_prim_with_floor(u, p_guess, 1e-16)
+    }
+
+    /// [`Eos::to_prim`] with the iteration's lowest pressure `p_min` (there 10⁻¹⁶; the run-file key
+    /// `atm_pressure_floor`, [`crate::fluid3d::Atmosphere::pressure_floor`]).
+    pub fn to_prim_with_floor(&self, u: &crate::fluid::Cons, p_guess: f64, p_min: f64) -> Result<crate::fluid::Prim, String> {
         let mut p = p_guess.max(1e-15);
         // the last Newton correction relative to p (roadmap 5d): near W ~ 4 the round-off of f can keep it above the
         // tolerance for ever (Martí & Müller's blast wave 2); after the iterations a correction of at most 1e-10 p is
@@ -500,7 +506,7 @@ impl Eos {
             let h = 1.0 + eps + p / rho;
             let (f, df) = self.residual(rho, eps, p, h, v);
             let dp = -f / df;
-            p = (p + dp).max(1e-16);
+            p = (p + dp).max(p_min);
             if dp.abs() <= self.recovery_tolerance() * p {
                 let e = u.tau + u.d + p;
                 let v = u.s / e;

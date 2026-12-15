@@ -38,6 +38,79 @@ pub(crate) const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 /// 1+log slicing is about 0.3).
 pub const COLLAPSED_LAPSE: f64 = 0.2;
 
+/// How the atmosphere is held (run-file keys `atm_threshold`, `atm_reset_below`, `atm_cold_below`, `atm_profile`,
+/// `atm_pressure_floor` in `[evolution]`). The default is the treatment of the releases before 0.9, operation for operation.
+///
+/// Why the options: the recovery's two fallbacks were tied to the floor, at 10⁴ and 10⁶ ρ_atm. The cells that need
+/// them are those of a star's surface layer whose energy τ is smaller than their motion needs, τ < D(W − 1) with
+/// W from |S|/(τ + D) (truncation error where the internal energy is a tiny part of the kinetic one): no pressure
+/// fits. Their density is the star's, not the floor's: D up to 10⁻⁵ (1% of ρ_max) for the imported binary on a
+/// coarse grid (h = 1). Lowering ρ_atm from 10⁻¹⁰ to 10⁻¹² shrinks the fallbacks' band below those densities, and
+/// the run stops in its first step. With `atm_reset_below` and `atm_cold_below` the band is given as densities of
+/// its own, independent of the floor.
+///
+/// What the established codes do (and what is taken from them): BAM resets a point to the atmosphere at rest, with
+/// the cold equation of state, where ρ < f_thr ρ_atm, f_thr = 100 (Thierfelder, Bernuzzi & Brügmann 2011,
+/// arXiv:1104.4751, sec. IV.C: the default threshold here); GR-Athena++ does the same with f_thr = 1 and
+/// ρ_atm = 10⁻¹³ … 10⁻¹⁸ of the initial ρ_max, and also resets a cell whose recovery fails (Cook et al. 2023,
+/// arXiv:2311.04989, sec. 3.5, eqs. 27–28; Daszuta & Cook 2024, arXiv:2406.05126, sec. 1.3). The radially
+/// decreasing floor is the Einstein Toolkit's GRHydro `atmo_falloff_radius` and `atmo_falloff_power`: ρ_atm(r) =
+/// ρ_atm (r₀/max(r, r₀))ⁿ, so that the far atmosphere of a large grid carries a negligible rest mass.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Atmosphere {
+    /// A cell whose D (undensitized) is at or below `threshold` ρ_atm(x) is reset to the atmosphere at rest
+    /// (default 100).
+    pub threshold: f64,
+    /// A failed recovery with D below this density gives the atmosphere (default: 10⁴ ρ_atm(x)).
+    pub reset_below: Option<f64>,
+    /// A failed recovery with D below this density (and above `reset_below`) gives the cold recovery: D and S
+    /// kept, the atmosphere's specific internal energy (Γ-law) or the cold pressure at ρ = D (default:
+    /// 10⁶ ρ_atm(x)).
+    pub cold_below: Option<f64>,
+    /// The radial profile (r₀, n): ρ_atm(x) = ρ_atm (r₀/max(r, r₀))ⁿ, r the coordinate distance from the origin
+    /// (on one level, from the grid's centre). None: the same floor everywhere.
+    pub profile: Option<(f64, f64)>,
+    /// The recovery's lowest pressure (the Newton iteration's floor; default 10⁻¹⁶, above the atmosphere's own
+    /// pressure for floors below 10⁻¹⁰, so that cells near such a floor cannot be recovered and are reset).
+    pub pressure_floor: Option<f64>,
+}
+
+impl Default for Atmosphere {
+    fn default() -> Self {
+        Self { threshold: 100.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None }
+    }
+}
+
+impl Atmosphere {
+    /// Whether this is the default (the treatment before 0.9).
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The floor density at the point `x`, for the floor `rho_atm` (the GPU's `fl_atm_rho`, the same operations).
+    pub fn rho_at(&self, rho_atm: f64, x: [f64; 3]) -> f64 {
+        match self.profile {
+            None => rho_atm,
+            Some((r0, power)) => {
+                let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+                if r <= r0 { rho_atm } else { rho_atm * crate::eos::pow(r0 / r, power) }
+            }
+        }
+    }
+
+    /// The six values of the GPU's `ATM_` parameters (gpu/src/fluid.cu): the threshold, the fallbacks' densities
+    /// (−1: not given), the profile's r₀ (0: none) and power, the pressure floor (−1: not given).
+    pub fn gpu_params(&self) -> [f64; 6] {
+        let (r0, power) = self.profile.unwrap_or((0.0, 0.0));
+        [self.threshold, self.reset_below.unwrap_or(-1.0), self.cold_below.unwrap_or(-1.0), r0, power, self.pressure_floor.unwrap_or(-1.0)]
+    }
+
+    /// The pointwise physics with the floor `rho` (the local ρ_atm(x)) and this treatment.
+    pub(crate) fn valencia<'a>(&self, eos: &'a Eos, rho: f64) -> Valencia<'a> {
+        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16) }
+    }
+}
+
 /// The default of [`Fluid3d::excision_lapse`] in run files (`[evolution] fluid_excision_lapse`): hydro-excision
 /// inside a black hole formed by collapse. Why: next to the puncture the metric changes by a factor of 10–40
 /// between neighbouring points (√γ 450 against 17 000 in the h = 0.25 collapse at t = 54), and a primitive state
@@ -66,6 +139,8 @@ pub struct Fluid3d {
     pub n: usize,
     pub h: f64,
     pub rho_atm: f64,
+    /// The atmosphere's treatment ([`Atmosphere`]; the default is that of the releases before 0.9).
+    pub atm: Atmosphere,
     /// Hydro-excision: where the lapse is below this *and* the point lies within `excision_radius` of the
     /// grid centre, the fluid is held at the atmosphere (the recovery gives the atmosphere whatever the
     /// conserved variables, so the fluid there neither moves nor sources the spacetime); within the radius a
@@ -97,17 +172,23 @@ impl Fluid3d {
     /// The fluid on the metric of `grid` (interior points; the outer 3 layers are left at the
     /// atmosphere), with primitives from `prim(x)`.
     pub fn new(eos: impl Into<Eos>, grid: &Z4cGrid, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
+        Self::with_atmosphere(eos, grid, rho_atm, Atmosphere::default(), prim)
+    }
+
+    /// As [`Fluid3d::new`], with the atmosphere's treatment `atm` (below the local floor ρ_atm(x): the atmosphere).
+    pub fn with_atmosphere(eos: impl Into<Eos>, grid: &Z4cGrid, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
         let eos = eos.into();
         let (n, h) = (grid.n(), grid.h());
         let metric = Self::metric_from(grid);
-        let mut f = Self { eos, n, h, rho_atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, scheme: FluidScheme::default(), stage_dt: 0.0, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
+        let mut f = Self { eos, n, h, rho_atm, atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, scheme: FluidScheme::default(), stage_dt: 0.0, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
         for ix in 0..n {
             for iy in 0..n {
                 for iz in 0..n {
                     let p = (ix * n + iy) * n + iz;
                     let mut q = prim(grid.point(ix, iy, iz));
-                    if q[0] < rho_atm {
-                        q = [rho_atm, 0.0, 0.0, 0.0, f.atm_pressure()];
+                    let rho = f.rho_atm_at(p);
+                    if q[0] < rho {
+                        q = f.atm_at(p);
                     }
                     f.q[p] = q;
                     f.u[p] = f.to_cons(&f.metric[p], &q);
@@ -166,19 +247,27 @@ impl Fluid3d {
 
     /// The pointwise physics (equation of state and atmosphere) shared with the cell-centred fluid.
     fn val(&self) -> Valencia<'_> {
-        Valencia { eos: &self.eos, rho_atm: self.rho_atm }
+        self.atm.valencia(&self.eos, self.rho_atm)
     }
 
+    #[cfg(test)]
     fn atm_pressure(&self) -> f64 {
         self.val().atm_pressure()
     }
 
-    fn to_cons(&self, m: &Metric, q: &Prim5) -> Cons5 {
-        self.val().to_cons(m, q)
+    /// The floor density ρ_atm(x) at point `p`.
+    fn rho_atm_at(&self, p: usize) -> f64 {
+        if self.atm.profile.is_none() { self.rho_atm } else { self.atm.rho_at(self.rho_atm, self.coords(p)) }
     }
 
-    fn to_prim(&self, m: &Metric, u: &Cons5, guess: &Prim5) -> Result<Prim5, String> {
-        self.val().to_prim(m, u, guess)
+    /// The atmosphere's primitives at point `p` (the local floor, at rest, its pressure).
+    fn atm_at(&self, p: usize) -> Prim5 {
+        let v = self.atm.valencia(&self.eos, self.rho_atm_at(p));
+        [v.rho_atm, 0.0, 0.0, 0.0, v.atm_pressure()]
+    }
+
+    fn to_cons(&self, m: &Metric, q: &Prim5) -> Cons5 {
+        self.val().to_cons(m, q)
     }
 
     fn source(&self, m: &Metric, q: &Prim5, u: &Cons5) -> Cons5 {
@@ -203,13 +292,14 @@ impl Fluid3d {
     /// where the recovery fails; elsewhere a failed recovery is an error, with the point and its lapse. The GPU's
     /// `fluid_to_prim` and `fluid_update_prim` make the same decisions.
     fn recover(&mut self, p: usize, u: &Cons5) -> Result<Prim5, String> {
-        let atm = [self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()];
+        let val = self.atm.valencia(&self.eos, self.rho_atm_at(p));
+        let atm = [val.rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
         let inside = self.inside_horizon(p);
         if self.metric[p].alpha < self.excision_lapse && inside {
             self.excised = true;
             return Ok(atm);
         }
-        match self.to_prim(&self.metric[p], u, &self.q[p]) {
+        match val.to_prim(&self.metric[p], u, &self.q[p]) {
             Ok(q) => Ok(q),
             Err(_) if inside => {
                 self.excised = true;
@@ -306,7 +396,7 @@ impl Fluid3d {
             let u = self.u[p];
             self.q[p] = self.recover(p, &u)?;
             // keep atmosphere cells consistent
-            if self.q[p][0] <= self.rho_atm && self.q[p][1..4].iter().all(|v| *v == 0.0) {
+            if self.q[p][0] <= self.rho_atm_at(p) && self.q[p][1..4].iter().all(|v| *v == 0.0) {
                 self.u[p] = self.to_cons(&self.metric[p], &self.q[p]);
             }
         }
@@ -349,10 +439,23 @@ impl Fluid3d {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Valencia<'a> {
     pub(crate) eos: &'a Eos,
+    /// The floor density (at the point: ρ_atm(x)).
     pub(crate) rho_atm: f64,
+    /// [`Atmosphere`]'s threshold and the fallbacks' densities.
+    pub(crate) threshold: f64,
+    pub(crate) reset_below: f64,
+    pub(crate) cold_below: f64,
+    /// The recovery's lowest pressure.
+    pub(crate) p_min: f64,
 }
 
-impl Valencia<'_> {
+impl<'a> Valencia<'a> {
+    /// The physics with the floor `rho_atm` and the default treatment of the atmosphere.
+    #[cfg(test)]
+    pub(crate) fn new(eos: &'a Eos, rho_atm: f64) -> Self {
+        Atmosphere::default().valencia(eos, rho_atm)
+    }
+
     pub(crate) fn atm_pressure(&self) -> f64 {
         // a cold atmosphere: for the Γ-law the polytropic pressure of the floor density with K = 100 would be
         // arbitrary, so a tiny fixed specific internal energy; a piecewise polytrope's cold pressure
@@ -377,7 +480,7 @@ impl Valencia<'_> {
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
         // cells near the floor are atmosphere (a factor 100 of margin keeps the recovery away from
         // the round-off regime τ ≪ D)
-        if d <= 100.0 * self.rho_atm || tau <= 0.0 {
+        if d <= self.threshold * self.rho_atm || tau <= 0.0 {
             return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]);
         }
         let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());
@@ -391,17 +494,17 @@ impl Valencia<'_> {
         } else {
             (smag, su)
         };
-        let q1 = match self.eos.to_prim(&crate::fluid::Cons { d, s: smag, tau }, guess[4]) {
+        let q1 = match self.eos.to_prim_with_floor(&crate::fluid::Cons { d, s: smag, tau }, guess[4], self.p_min) {
             Ok(q) => q,
             // at low density (the star's surface layer) a failed recovery is reset to atmosphere;
             // inside the matter it is an error
-            Err(_) if d < 1e4 * self.rho_atm => return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]),
+            Err(_) if d < self.reset_below => return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]),
             // a thin surface layer (up to 10⁶ ρ_atm) can be left by truncation error with less energy
             // than its motion needs (negative internal energy): no pressure fits. Cold recovery: the
             // atmosphere's specific internal energy, density and velocity from D and S
             // the same inside a collapse, where the lapse has fallen below COLLAPSED_LAPSE (deep inside the
             // apparent horizon: what happens there cannot reach the outside)
-            Err(_) if d < 1e6 * self.rho_atm || m.alpha < COLLAPSED_LAPSE => {
+            Err(_) if d < self.cold_below || m.alpha < COLLAPSED_LAPSE => {
                 let p = self.eos.cold_recovery_pressure(d);
                 let e = tau + d + p;
                 let v = (smag / e).min(1.0 - 1e-10);
@@ -963,5 +1066,99 @@ mod tests {
         }
         println!("3D vs 1D shock tube: max relative density difference {diff:.2e}");
         assert!(diff < 1e-6, "{diff}");
+    }
+
+    /// The atmosphere's profile (GRHydro's fall-off): the floor itself within r₀, (r₀/r)ⁿ of it outside, about the
+    /// origin; no profile: the floor everywhere. The default treatment is that of the releases before 0.9: the
+    /// threshold 100 and the fallbacks at 10⁴ and 10⁶ ρ_atm.
+    #[test]
+    fn atmosphere_profile_and_defaults() {
+        let a = Atmosphere { profile: Some((10.0, 3.0)), ..Atmosphere::default() };
+        assert_eq!(a.rho_at(1e-12, [3.0, -4.0, 5.0]), 1e-12);
+        assert_eq!(a.rho_at(1e-12, [0.0, 0.0, 10.0]), 1e-12);
+        for (x, want) in [([20.0, 0.0, 0.0], 1e-12 / 8.0), ([0.0, -30.0, 40.0], 1e-12 / 125.0), ([1000.0, 0.0, 0.0], 1e-18)] {
+            let got = a.rho_at(1e-12, x);
+            assert!((got / want - 1.0).abs() < 1e-13, "{x:?}: {got:e} against {want:e}");
+        }
+        assert_eq!(Atmosphere::default().rho_at(1e-12, [1000.0, 0.0, 0.0]), 1e-12);
+        let eos = Eos::from(GammaLaw { gamma: 2.0 });
+        let v = Valencia::new(&eos, 1e-10);
+        assert_eq!((v.threshold, v.reset_below, v.cold_below), (100.0, 1e4 * 1e-10, 1e6 * 1e-10));
+        assert!(Atmosphere::default().is_default() && !a.is_default());
+        assert_eq!(a.gpu_params(), [100.0, -1.0, -1.0, 10.0, 3.0, -1.0]);
+    }
+
+    /// The recovery's decisions with the atmosphere's options, on flat space: D at or below threshold × ρ_atm gives
+    /// the atmosphere at rest; a state whose energy is below what its motion needs (τ < D(W − 1), no pressure fits:
+    /// the star-surface cells of the low-floor runs) gives the atmosphere below `reset_below`, the cold recovery
+    /// (D and S kept) below `cold_below`, and an error above; a regular state recovers in every case. The pressure
+    /// floor lets a cold cell just above the threshold be recovered.
+    #[test]
+    fn recovery_resets_and_falls_back_by_the_given_densities() {
+        let eos = Eos::from(GammaLaw { gamma: 2.0 });
+        let flat = Metric { g: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], gi: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], sqrtg: 1.0, k: [0.0; 6], alpha: 1.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
+        let atm = Atmosphere { threshold: 1.0, reset_below: Some(1e-8), cold_below: Some(1e-5), profile: None, pressure_floor: Some(1e-24) };
+        let v = atm.valencia(&eos, 1e-14);
+        let floor = [1e-14, 0.0, 0.0, 0.0, v.atm_pressure()];
+        let guess = [1e-3, 0.0, 0.0, 0.0, 1e-4];
+        // the threshold: D = 1e-14 is reset, D = 2e-14 at rest with some energy is kept (its pressure, 2e-20, below
+        // the default pressure floor of the recovery: with that floor the same cell cannot be recovered and is reset)
+        assert_eq!(v.to_prim(&flat, &[1e-14, 0.0, 0.0, 0.0, 1e-20], &guess).unwrap(), floor);
+        let kept = v.to_prim(&flat, &[2e-14, 0.0, 0.0, 0.0, 2e-20], &guess).unwrap();
+        assert!((kept[0] / 2e-14 - 1.0).abs() < 1e-12 && (kept[4] / 2e-20 - 1.0).abs() < 1e-10, "{kept:?}");
+        let no_floor = Atmosphere { pressure_floor: None, ..atm }.valencia(&eos, 1e-14);
+        assert_eq!(no_floor.to_prim(&flat, &[2e-14, 0.0, 0.0, 0.0, 2e-20], &guess).unwrap(), floor);
+        // with the default threshold (100) the same cell is atmosphere
+        assert_eq!(Valencia::new(&eos, 1e-14).to_prim(&flat, &[2e-14, 0.0, 0.0, 0.0, 2e-20], &guess).unwrap()[1..4], [0.0; 3]);
+        // no pressure fits: v = 0.14 needs τ ≥ D(W − 1) ≈ 0.0099 D; this τ is 0.0095 D
+        let bad = |d: f64| [d, 0.14 * 1.0095 * d, 0.0, 0.0, 0.0095 * d];
+        assert_eq!(v.to_prim(&flat, &bad(1e-9), &guess).unwrap(), floor);
+        let cold = v.to_prim(&flat, &bad(1e-6), &guess).unwrap();
+        let w = 1.0 / (1.0 - (cold[1] * cold[1])).sqrt();
+        assert!(cold[1] > 0.13 && cold[1] < 0.15 && (cold[0] * w / 1e-6 - 1.0).abs() < 1e-12, "cold recovery {cold:?}");
+        assert!(v.to_prim(&flat, &bad(1e-4), &guess).is_err());
+        // the defaults at this floor would stop the run there (10⁶ ρ_atm = 1e-8 < 1e-6): the failure of the low floors
+        assert!(Valencia::new(&eos, 1e-14).to_prim(&flat, &bad(1e-6), &guess).is_err());
+        // a regular state (ρ = 1e-6, v = 0.1, p = Kρ²) recovers with either treatment
+        let q = [1e-6, 0.1, 0.0, 0.0, 100.0 * 1e-12];
+        let u = v.to_cons(&flat, &q);
+        for val in [v, Valencia::new(&eos, 1e-14)] {
+            let r = val.to_prim(&flat, &u, &guess).unwrap();
+            assert!((r[0] / q[0] - 1.0).abs() < 1e-10 && (r[1] - 0.1).abs() < 1e-12, "{r:?}");
+        }
+    }
+
+    /// The low floor on one level: the standard star (K = 100, Γ = 2, ρ_c = 1.28e-3) boosted to v = 0.2 on a
+    /// coarse grid, WENO-Z, HLLC and the positivity limiter, coupled to Z4c, with ρ_atm = 10⁻¹⁴ (10⁻¹¹ ρ_c) and the
+    /// fallbacks at fixed densities runs, and the atmosphere with the profile holds less rest mass than the flat one.
+    #[test]
+    fn low_floor_runs_with_the_fallback_densities() {
+        use crate::fluid_scheme::{Reconstruction, Riemann};
+        let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+        let (n, h) = (33, 0.5);
+        let boost = |x: [f64; 3]| {
+            let mut q = tov.at(x).1;
+            if q[0] > 0.0 {
+                q[1] = 0.2;
+            }
+            q
+        };
+        let run = |atm: Atmosphere| {
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(|x| tov.at(x).0);
+            let mut f = Fluid3d::with_atmosphere(GammaLaw { gamma: 2.0 }, &g, 1e-14, atm, boost);
+            f.scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+            let mut fz = FluidZ4c { grid: g, fluid: f, params: crate::z4c::Z4cParams::default(), eps_ko: 0.1 };
+            let m0 = fz.fluid.rest_mass();
+            for _ in 0..8 {
+                fz.step(0.25 * h)?;
+            }
+            Ok::<_, String>((m0, fz.fluid.rest_mass()))
+        };
+        let atm = Atmosphere { reset_below: Some(1e-7), cold_below: Some(1e-5), ..Atmosphere::default() };
+        let (m0, m1) = run(atm).unwrap();
+        let (p0, p1) = run(Atmosphere { profile: Some((5.0, 3.0)), ..atm }).unwrap();
+        println!("low floor 1e-14, one level: rest mass {m0:.10} → {m1:.10}; with the profile {p0:.10} → {p1:.10}");
+        assert!((m1 / m0 - 1.0).abs() < 1e-3 && p0 < m0);
     }
 }

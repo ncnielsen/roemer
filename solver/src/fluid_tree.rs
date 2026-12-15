@@ -43,7 +43,7 @@
 #![allow(clippy::needless_range_loop)] // index loops over the five conserved variables and the stages
 
 use crate::eos::Eos;
-use crate::fluid3d::{Cons5, Prim5};
+use crate::fluid3d::{Atmosphere, Cons5, Prim5};
 use crate::fluid_cells::{prolong, CellFluid, Faces};
 use crate::fluid_scheme::FluidScheme;
 use crate::refinement::Refined;
@@ -121,6 +121,13 @@ impl FluidTree {
     /// As [`FluidTree::new`], every box's fluid with the numerical scheme `scheme` (and its ghost layers).
     #[allow(clippy::too_many_arguments)]
     pub fn with_scheme(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
+        Self::with_atmosphere(tree, eos, rho_atm, Atmosphere::default(), prim, params, eps_ko, cowling, scheme)
+    }
+
+    /// As [`FluidTree::with_scheme`], every box's fluid with the atmosphere's treatment `atm`
+    /// ([`crate::fluid3d::Atmosphere`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_atmosphere(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
         let eos = eos.into();
         let g = scheme.ghost();
         for (l, lv) in tree.levels.iter().enumerate() {
@@ -131,7 +138,7 @@ impl FluidTree {
                 }
             }
         }
-        let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_scheme(eos, &nd.grid, nd.origin, rho_atm, &prim, scheme)).collect()).collect();
+        let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
         let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new() };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
@@ -560,7 +567,7 @@ impl FluidTree {
     /// same level whose active cells held them, else the prolongation of the new parent.
     pub fn rebuild(&mut self, old: Vec<Vec<CellFluid>>) -> Result<(), String> {
         let template = &old[0][0];
-        let (eos, rho_atm, scheme) = (template.eos, template.rho_atm, template.scheme);
+        let (eos, rho_atm, atm, scheme) = (template.eos, template.rho_atm, template.atm, template.scheme);
         let (ex_l, ex_r, ex_c) = (template.excision_lapse, template.excision_radius, template.excision_centre);
         let mut fluids: Vec<Vec<CellFluid>> = vec![old[0].clone()];
         for l in 1..self.tree.levels.len() {
@@ -575,8 +582,8 @@ impl FluidTree {
                     level.push(f);
                     continue;
                 }
-                let atm = |_: [f64; 3]| [rho_atm, 0.0, 0.0, 0.0, 0.0];
-                let mut f = CellFluid::with_scheme(eos, &nd.grid, nd.origin, rho_atm, atm, scheme);
+                let fill = |_: [f64; 3]| [rho_atm, 0.0, 0.0, 0.0, 0.0];
+                let mut f = CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, fill, scheme);
                 f.excision_lapse = ex_l;
                 f.excision_radius = ex_r;
                 f.excision_centre = ex_c;
