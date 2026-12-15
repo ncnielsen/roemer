@@ -23,7 +23,7 @@ chain_points = 57
 [initial_data]
 kind = "lorene"
 file = "studies/neutron-star-merger/data/bns_g2_45km_n64.values"
-rho_atm = 1e-10
+rho_atm = 1e-16         # about 1e-13 of rho_max: GR-Athena++ uses 1e-13 to 1e-18 of it (Cook et al. 2023, sec. 3.5)
 initial_gauge = "lorene"
 # lorene-export --centres resu.d (LORENE's star 1 and star 2: ∓22.5 km on the x axis)
 [[initial_data.star_centre]]
@@ -40,6 +40,13 @@ fluid_reconstruction = "wenoz"   # the combination the guide recommends for merg
 fluid_riemann = "hllc"
 fluid_positivity = true
 fluid_excision_lapse = 0.2       # the fluid held at the atmosphere inside the horizon where α < 0.2
+# the atmosphere (guide, fluids: Atmosphere): the recovery's fallbacks at the densities the 1e-10 runs had (atmosphere
+# below 1e-6, cold recovery below 1e-4), set apart from the floor, which would otherwise take them below the stars'
+# surface layer; the recovery's lowest pressure the atmosphere's own, (Γ − 1) 1e-6 rho_atm; the reset threshold
+# stays BAM's 100 (Thierfelder, Bernuzzi & Brügmann 2011, sec. IV.C)
+atm_reset_below = 1e-6
+atm_cold_below = 1e-4
+atm_pressure_floor = 1e-22
 [[observe]]
 kind = "track"
 every = 6

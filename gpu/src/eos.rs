@@ -42,7 +42,7 @@ EOS_FN void eos_eval_one(double gamma, const double* in, double* out) {
     out[5] = eos_ln(rho);
     out[6] = eos_exp(-p / rho);
     double r = 0.0, v = 0.0, pp = 0.0;
-    int st = eos_to_prim(gamma, in[2], in[3], in[4], in[5], &r, &v, &pp);
+    int st = eos_to_prim(gamma, in[2], in[3], in[4], in[5], 1e-16, &r, &v, &pp);
     out[7] = r; out[8] = v; out[9] = pp; out[10] = (double)st;
 }
 "#;

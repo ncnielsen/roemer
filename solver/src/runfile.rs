@@ -75,6 +75,11 @@
 //! fluid_reconstruction = "mc"  # "mc" (default), "wenoz", "ppm" or "mp5" (crate::fluid_scheme)
 //! fluid_riemann = "hlle"       # "hlle" (default) or "hllc"
 //! fluid_positivity = false     # true: the positivity-preserving flux limiter for the rest-mass density
+//! atm_threshold = 100          # D at or below this × rho_atm(x) is reset to the atmosphere ([`crate::fluid3d::Atmosphere`])
+//! atm_reset_below = 1e-6       # a failed recovery with D below this becomes atmosphere (default 1e4 rho_atm)
+//! atm_cold_below = 1e-4        # ... below this takes the cold recovery (default 1e6 rho_atm)
+//! atm_pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
+//! atm_profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
 //! ```
 //!
 //! Stars on refined levels (a `tov` star with `levels > 1`, or several moving stars; [`crate::fluid_tree`]):
@@ -494,6 +499,9 @@ pub struct EvolutionSpec {
     /// Fluids only: the reconstruction, Riemann solver and positivity limiter (`fluid_reconstruction`,
     /// `fluid_riemann`, `fluid_positivity`; [`crate::fluid_scheme`]). The default is the scheme of earlier releases.
     pub fluid_scheme: crate::fluid_scheme::FluidScheme,
+    /// Fluids only: the atmosphere's treatment (`atm_threshold`, `atm_reset_below`, `atm_cold_below`,
+    /// `atm_profile`, `atm_pressure_floor`; [`crate::fluid3d::Atmosphere`]). The default is that of earlier releases.
+    pub atmosphere: crate::fluid3d::Atmosphere,
 }
 
 impl std::fmt::Debug for EvolutionSpec {
@@ -506,6 +514,9 @@ impl std::fmt::Debug for EvolutionSpec {
         // printed only when not the default, so that checkpoints of earlier runs stay valid
         if !self.fluid_scheme.is_default() {
             d.field("fluid_scheme", &self.fluid_scheme);
+        }
+        if !self.atmosphere.is_default() {
+            d.field("atmosphere", &self.atmosphere);
         }
         d.finish()
     }
@@ -979,7 +990,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     };
     // evolution
     let ev = table(&root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse", "fluid_reconstruction", "fluid_riemann", "fluid_positivity"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse", "fluid_reconstruction", "fluid_riemann", "fluid_positivity", "atm_threshold", "atm_reset_below", "atm_cold_below", "atm_profile", "atm_pressure_floor"])?;
     let fluid_scheme = {
         use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
         let reconstruction = match ev.get("fluid_reconstruction") {
@@ -997,6 +1008,46 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         FluidScheme { reconstruction, riemann, positivity }
     };
     let scheme_given = ["fluid_reconstruction", "fluid_riemann", "fluid_positivity"].iter().any(|k| ev.contains_key(*k));
+    let atmosphere = {
+        let d = crate::fluid3d::Atmosphere::default();
+        let threshold = num(ev, "evolution", "atm_threshold", Some(d.threshold))?;
+        if !(threshold >= 1.0) {
+            return Err(format!("[evolution] atm_threshold = {threshold}: use 1 or more (a cell with D at or below threshold × rho_atm is reset)"));
+        }
+        let density = |key: &str| -> Result<Option<f64>, String> {
+            match ev.get(key) {
+                None => Ok(None),
+                Some(_) => {
+                    let v = num(ev, "evolution", key, None)?;
+                    if !(v > 0.0) {
+                        return Err(format!("[evolution] {key} = {v}: use a positive value"));
+                    }
+                    Ok(Some(v))
+                }
+            }
+        };
+        let (reset_below, cold_below) = (density("atm_reset_below")?, density("atm_cold_below")?);
+        if let (Some(r), Some(c)) = (reset_below, cold_below) {
+            if r > c {
+                return Err(format!("[evolution] atm_reset_below = {r} is above atm_cold_below = {c}"));
+            }
+        }
+        let profile = match ev.get("atm_profile") {
+            None => None,
+            Some(v) => {
+                let t = v.as_table().ok_or("[evolution] atm_profile: a table { r0 = …, power = … }")?;
+                check_keys(t, "evolution.atm_profile", &["r0", "power"])?;
+                let (r0, power) = (num(t, "evolution.atm_profile", "r0", None)?, num(t, "evolution.atm_profile", "power", None)?);
+                if !(r0 > 0.0 && power >= 0.0) {
+                    return Err(format!("[evolution] atm_profile: need r0 > 0 and power ≥ 0 (got r0 = {r0}, power = {power})"));
+                }
+                Some((r0, power))
+            }
+        };
+        let pressure_floor = density("atm_pressure_floor")?;
+        crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor }
+    };
+    let atm_given = ["atm_threshold", "atm_reset_below", "atm_cold_below", "atm_profile", "atm_pressure_floor"].iter().any(|k| ev.contains_key(*k));
     let device = match ev.get("device") {
         None => "cpu".to_string(),
         Some(v) => match v.as_str() {
@@ -1019,7 +1070,11 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             Some(_) => Some(num(ev, "evolution", "fluid_excision_lapse", None)?),
         },
         fluid_scheme,
+        atmosphere,
     };
+    if atm_given && !initial_data.is_star() {
+        return Err("[evolution] atm_threshold, atm_reset_below, atm_cold_below, atm_profile and atm_pressure_floor apply to fluids only".into());
+    }
     if scheme_given && !initial_data.is_star() {
         return Err("[evolution] fluid_reconstruction, fluid_riemann and fluid_positivity apply to fluids (initial_data kind = \"tov\", \"stars\", or \"xcts\" with a star) only".into());
     }
@@ -1290,6 +1345,36 @@ radius = 10.0
         assert!(parse(&format!("{star}fluid_riemann = \"roe\"\n")).unwrap_err().contains("fluid_riemann"));
         assert!(parse(&format!("{star}fluid_positivity = 1\n")).unwrap_err().contains("fluid_positivity"));
         assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\nfluid_riemann = \"hllc\"", 1)).unwrap_err().contains("apply to fluids"));
+    }
+
+    /// `[evolution] atm_threshold`, `atm_reset_below`, `atm_cold_below`, `atm_profile`, `atm_pressure_floor`: the
+    /// default treatment when absent (and then not in the checkpoint identity); the values parsed, bad ones refused;
+    /// fluids only.
+    #[test]
+    fn atmosphere_keys() {
+        use crate::fluid3d::Atmosphere;
+        let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
+        let r = parse(star).unwrap();
+        assert!(r.evolution.atmosphere.is_default() && !format!("{:?}", r.evolution).contains("atmosphere"));
+        // naming the default threshold is the default
+        assert!(!format!("{:?}", parse(&format!("{star}atm_threshold = 100\n")).unwrap().evolution).contains("atmosphere"));
+        let r = parse(&format!("{star}atm_threshold = 1\natm_reset_below = 1e-6\natm_cold_below = 1e-4\natm_profile = {{ r0 = 60.0, power = 3 }}\natm_pressure_floor = 1e-22\n")).unwrap();
+        let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22) };
+        assert_eq!(r.evolution.atmosphere, want);
+        assert!(format!("{:?}", r.evolution).contains("atmosphere: Atmosphere { threshold: 1.0"));
+        for (bad, msg) in [
+            ("atm_threshold = 0.5", "atm_threshold = 0.5"),
+            ("atm_reset_below = 0", "atm_reset_below = 0"),
+            ("atm_reset_below = 1e-4\natm_cold_below = 1e-6", "is above atm_cold_below"),
+            ("atm_profile = { r0 = 60.0 }", "power is required"),
+            ("atm_profile = { r0 = -1.0, power = 3 }", "need r0 > 0"),
+            ("atm_profile = { r0 = 1.0, power = 3, centre = 0 }", "unknown key 'centre'"),
+            ("atm_pressure_floor = -1e-20", "atm_pressure_floor"),
+        ] {
+            let e = parse(&format!("{star}{bad}\n")).unwrap_err();
+            assert!(e.contains(msg), "{bad}: {e}");
+        }
+        assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\natm_threshold = 1", 1)).unwrap_err().contains("apply to fluids"));
     }
 
     /// A kind the package does not know is kept for a study's crate to interpret.

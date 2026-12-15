@@ -81,6 +81,8 @@ struct FluidCore {
     h: f64,
     gamma: f64,
     rho_atm: f64,
+    /// The atmosphere's treatment (`Atmosphere::gpu_params`, fluid.cu's ATM_ values).
+    atm: CudaSlice<f64>,
     excision_lapse: f64,
     excision_radius: f64,
     /// Whether the excision has acted (the flag's second value, read with the first).
@@ -118,6 +120,7 @@ impl FluidCore {
             h: f.h,
             gamma: f.eos.gamma_arg(),
             rho_atm: f.rho_atm,
+            atm: s.clone_htod(&f.atm.gpu_params()).map_err(err)?,
             excision_lapse: f.excision_lapse,
             excision_radius: f.excision_radius,
             excised: f.excised,
@@ -181,7 +184,7 @@ impl FluidCore {
         let lambda = dt / self.h;
         let (n, cfg) = (self.n as i32, blocks(self.npts()));
         let mut b = self.gpu.stream.launch_builder(&self.f_to_prim);
-        b.arg(&self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
+        b.arg(&self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
         unsafe { b.launch(cfg) }.map_err(err)?;
         self.check_flag("fluid right-hand side")?;
         let mut b = self.gpu.stream.launch_builder(&self.f_rhs);
@@ -200,7 +203,7 @@ impl FluidCore {
     fn update_primitives(&mut self) -> Result<(), String> {
         let (n, cfg) = (self.n as i32, blocks(self.npts()));
         let mut b = self.gpu.stream.launch_builder(&self.f_update);
-        b.arg(&mut self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
+        b.arg(&mut self.u).arg(&mut self.q).arg(&self.met).arg(&n).arg(&self.h).arg(&self.gamma).arg(&self.rho_atm).arg(&self.atm).arg(&self.excision_lapse).arg(&self.excision_radius).arg(&mut self.flag);
         unsafe { b.launch(cfg) }.map_err(err)?;
         self.check_flag("primitive update")
     }

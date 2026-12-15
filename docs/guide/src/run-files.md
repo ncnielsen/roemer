@@ -197,13 +197,21 @@ fluid_excision_lapse = 0.2   # inside a black hole formed by collapse: the fluid
 fluid_reconstruction = "mc"  # "mc" (default), "wenoz", "ppm" or "mp5"
 fluid_riemann = "hlle"       # "hlle" (default) or "hllc"
 fluid_positivity = false     # true: the positivity-preserving flux limiter for the rest-mass density
+atm_threshold = 100          # the atmosphere (since 0.9): D at or below this × rho_atm is reset
+atm_reset_below = 1e-6       # failed recoveries below this density become atmosphere (default 1e4 rho_atm)
+atm_cold_below = 1e-4        # ... below this one take the cold recovery (default 1e6 rho_atm)
+atm_pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
+atm_profile = { r0 = 60.0, power = 3 }   # a floor falling off beyond r0 (default: none)
 ```
 
-The last three keys (since release 0.9) choose the fluid's numerics at the cell faces, on one level and on refined
-grids, on the processor and the GPU alike. Without them you get the scheme of earlier releases, the same bit for bit,
+The three `fluid_` keys after `fluid_excision_lapse` (since release 0.9) choose the fluid's numerics at the cell
+faces, on one level and on refined grids, on the processor and the GPU alike. Without them you get the scheme of earlier releases, the same bit for bit,
 and a run file that names the defaults explicitly counts as the same run, so its checkpoints stay valid. On refined
 grids the three higher-order reconstructions keep four ghost layers in each box instead of two. [Neutron
-stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you.
+stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you. The `atm_` keys (also since 0.9, also
+optional, also the same bit for bit without them) set how the atmosphere is held: needed for floors below about
+10⁻¹¹ and for large grids, where the atmosphere would otherwise carry a noticeable rest mass. [Atmosphere](fluids.md#atmosphere)
+explains them.
 
 **Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
 `kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV

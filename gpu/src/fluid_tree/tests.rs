@@ -127,6 +127,70 @@ fn gpu_refined_sly_star_matches_cpu() {
     }
 }
 
+/// GF15: the atmosphere's options ([`numerical_relativity::fluid3d::Atmosphere`]: the threshold, the fallbacks'
+/// densities and the radial profile) with a low floor (ρ_atm = 10⁻¹⁴, about 10⁻¹¹ ρ_c), WENO-Z, HLLC and the
+/// positivity limiter: a boosted star (v = 0.2) on three levels coupled to Z4c, and the same star on one level
+/// (the vertex-centred fluid, coupled). After every step every value equals the processor's bit for bit; the
+/// profile lowers the far floor and acts (the processor's run without it differs).
+#[test]
+fn gpu_atmosphere_options_match_cpu() {
+    use numerical_relativity::fluid3d::{Atmosphere, FluidZ4c};
+    use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    if !gpu_available() {
+        println!("GF15 skipped: no GPU device");
+        return;
+    }
+    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+    let atm = Atmosphere { threshold: 1.0, reset_below: Some(1e-7), cold_below: Some(1e-5), profile: Some((4.0, 3.0)), pressure_floor: Some(1e-20) };
+    let rho_atm = 1e-14;
+    let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.3, 0.0, 0.0], velocity: [0.2, 0.0, 0.0] };
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
+    let make = |a: Atmosphere| FluidTree::with_atmosphere(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, rho_atm, a, |x| star.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+    // the same without the profile (the default treatment fails at this floor: the processor's test
+    // low_floor_needs_the_fallback_densities)
+    let flat_floor = Atmosphere { profile: None, ..atm };
+    let (mut cpu, mut mirror, mut plain) = (make(atm), make(atm), make(flat_floor));
+    // the profile: the corner cell of level 0 (r ≈ 16.3) holds a floor (4/r)³ ρ_atm
+    let corner = cpu.fluids[0][0].q[0][0];
+    assert!(corner < 0.02 * rho_atm && corner > 0.0, "the far floor is {corner:e}");
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut total = 0;
+    for step in 0..3 {
+        cpu.step(0.25).unwrap();
+        plain.step(0.25).unwrap();
+        gpu.step(0.25).unwrap();
+        total = assert_equal(&format!("refined, step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    let (acted, _, _) = differing(&cpu, &plain);
+    println!("GF15 boosted star on 3 levels, ρ_atm 1e-14 with a profile, threshold 1, fallbacks at 1e-7 and 1e-5, pressure floor 1e-20: 0 of {total} values differ over 3 coarse steps; the profile changes {acted} values; far floor {corner:.3e}");
+    assert!(acted > 0, "the profile did not act");
+    // one level, the vertex-centred fluid coupled to Z4c
+    let (n, h) = (33, 0.5);
+    let one = |a: Atmosphere| {
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| star.at(x).0);
+        let mut f = numerical_relativity::fluid3d::Fluid3d::with_atmosphere(GammaLaw { gamma: 2.0 }, &g, rho_atm, a, |x| star.at(x).1);
+        f.scheme = scheme;
+        FluidZ4c { grid: g, fluid: f, params: Z4cParams::default(), eps_ko: 0.1 }
+    };
+    let (mut fz, mut fz0) = (one(atm), one(flat_floor));
+    let mut gz = crate::fluid::GpuFluidZ4c::new(&fz).unwrap();
+    let bits = |a: &[[f64; 5]], b: &[[f64; 5]]| a.iter().flatten().zip(b.iter().flatten()).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+    for step in 0..4 {
+        fz.step(0.25 * h).unwrap();
+        fz0.step(0.25 * h).unwrap();
+        gz.step(0.25 * h).unwrap();
+        let (u, q) = gz.download_fluid().unwrap();
+        let z = gz.download_z4c().unwrap();
+        let dz = fz.grid.raw().iter().zip(&z).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+        assert_eq!((bits(&fz.fluid.u, &u), bits(&fz.fluid.q, &q), dz), (0, 0, 0), "one level, step {step}");
+    }
+    let acted = bits(&fz.fluid.u, &fz0.fluid.u);
+    println!("GF15 the same star on one level (33 points, h = 0.5), coupled: 0 values differ over 4 steps; the profile changes {acted} values");
+    assert!(acted > 0, "the profile did not act on one level");
+}
+
 /// GF7: a boosted star (v = 0.2 along x, starting 0.3 from the boxes' centre) coupled to Z4c, the finer boxes
 /// following its centre of rest mass (summed on the processor from the GPU's D and ρ, `download_density`): the
 /// centres equal the processor's bit for bit, the finest box moves (through the processor: download, follow and
