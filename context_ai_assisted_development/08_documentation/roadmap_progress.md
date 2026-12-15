@@ -487,6 +487,27 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       on the card; (merged 14 Dec with 5f's GPU port, whose GF6–GF10 came first, and 5d's GF11–GF12: 5e's GF7 renumbered GF13, and GF14
       added, a SLy star on refined levels on the GPU); the LORENE import (5g) to read the EOS parameters.*
       *Merged 15 Dec (0.9 release candidate, on main after 0.8.1; piecewise polytropes + Γ_th; tabulated nuclear EOS in 0.10, user decision 14 Dec). On the RTX 4090 (15 Dec, integration branch integrate-0.9): the integrated 0.9 GPU suite 43/43 incl. the slow tests, GR16 and GR17 passed on the card. GF13/GF14 included.*
+      *15 Dec 2026 (0.10, first item; helper worktree branch on release-0.9-rc ce2372a, not merged): the tabulated
+      nuclear EOS. Reference study Wen et al. 2026 (arXiv:2605.30548, read: sec. II.1–II.3): APRLDP table made with
+      SROEOS (Schneider et al. 2017, 2019), Timmes EOS appended at low density (Hayashi et al. 2022's method), ρ
+      113 … 1.05e16 g/cm³ (floor extended to 1e-3), T 7.3e-4 … 251 MeV, Ye 0.005 … 0.655; IllinoisGRMHD with tabulated
+      support (Werneck et al. 2023, arXiv:2208.14487) and con2prim of Palenzuela et al. 2015 and Newman & Hamlin
+      2014; initial data a β-equilibrated slice at T = 0.01 MeV; atmosphere ρ* = 6.17e4 g/cm³ with fall-off,
+      T* = 0.01 MeV; interpolation not stated in the paper (its code family: trilinear in log ρ, log T, Ye). Done:
+      module `eos::tabulated` (stellarcollapse HDF5 layout as GRHayL reads it; trilinear in (ln ρ, ln T, Ye);
+      T from ε by an exact inversion of the piecewise-linear interpolant; Palenzuela recovery, bracketed, Brent;
+      β-equilibrium cold slice from μ_e + μ_p − μ_n), `Eos::Tabulated`, `[fluid.eos] kind = "tabulated"`,
+      evolved D Ye (F_D × upwind Ye, Plewa & Müller 1999) with prolongation, restriction and refluxing; cells
+      keep T (from ε: p is not monotone in T in LS220, 133 204 nodes; ε in 1063, 0.07 %). Tabulated runs use the
+      cell-centred fluid, also on one level. Results: synthetic ideal-gas table interpolation/inversion to
+      round-off, recovery like the Γ-law to 4.4e-10; D Ye on two levels conserved to round-off with refluxing;
+      synthetic-table star two levels Cowling t = 2 ρ_c within 8.1e-4; LS220 (stellarcollapse.org, checksum in
+      the guide): 138 recoveries to 3.2e-12, M = 1.50 M☉ at 8e14 g/cm³ (R 12.6 km), star on two levels Cowling to
+      t = 3 ρ_c within 8.3e-4. GPU (emulated): GF16 EOS values (1056, bit for bit, also as C++), GF17 table star two
+      levels coupled + Cowling, GR23 Ye across a refined box with refluxing (MC/HLLE and WENO-Z/HLLC/positivity),
+      every value equal. Open: GF16, GF17, GR23 on the RTX 4090; FUKA/LORENE and XCTS data with a table; Ye and T in
+      the `fields` output and the tracers; the APR table of the study (SROEOS, to be generated or obtained);
+      neutrino sources (leakage, M1) for Ye.*
 - [x] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
       *14 Dec 2026 (branch on the 0.8 integration branch b853985, processor only): the fluid on every box of the
       refinement tree, coupled to Z4c with Berger–Oliger sub-cycling (TVD RK3 on every box, as the one-level star).

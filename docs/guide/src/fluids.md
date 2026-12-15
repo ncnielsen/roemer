@@ -167,7 +167,15 @@ What the software checks for you:
 
 | Test | Result |
 |---|---|
-TABLE_ROWS
+| Interpolation and inversion, synthetic ideal-gas table (p = (Γ − 1)ρε, ε = a T e^{Y_e}: ln p and ln ε linear in the table's variables) | p, ε, T(p), T(ε) to round-off (at most 8 × 10⁻¹⁵) over 150 states across the table |
+| Its recovery against the Γ-law's (Newton on p) | 192 states up to v = 0.99: within 4.4 × 10⁻¹⁰ |
+| β-equilibrium of a model with a known Y_e(ρ) | exact at the density nodes (2 × 10⁻¹⁶) |
+| The stellarcollapse.org layout written and read back | equal at the nodes to the unit conversions' round-off (2 × 10⁻¹²) |
+| Y_e across the edge of a refined box (two levels, flat space) | ∫ D Y_e d³x conserved to 2.5 × 10⁻¹⁴ with refluxing (D, S_i, τ to 6 × 10⁻¹⁴), 8 × 10⁻⁵ without; a uniform Y_e stays uniform to 5 × 10⁻¹⁶ |
+| A star of a synthetic table (cold polytrope K = 100, Γ = 2 with a thermal part) on two levels, spacetime fixed, to t = 2 | M = 1.400, central density within 8.1 × 10⁻⁴, rest mass and ∫ D Y_e to 4 × 10⁻⁶ |
+| A star through a run file (`[fluid.eos]`, one level) | the keys checked (table read, ranges, refusals); h = 0.8, central density within 0.9 % to t = 2 |
+| LS220 (stellarcollapse.org; `NR_EOS_TABLE=… cargo test … real_table -- --ignored`) | read in 0.2 s; TOV M = 1.50 M_☉, R = 12.6 km at 8 × 10¹⁴ g/cm³; 138 recoveries (ρ 10⁹ … 8 × 10¹⁴ g/cm³, T 0.05 … 50 MeV, Y_e 0.05 … 0.45, v up to 0.8) within 3.2 × 10⁻¹²; a 1.50 M_☉ star on two levels, spacetime fixed, to t = 3: central density within 8.3 × 10⁻⁴ |
+| GPU (emulated; on the card still to run) | the table's device functions give the processor's values bit for bit, also compiled as C++ (GF16, 1056 values); a table star on two levels, coupled and Cowling (GF17), and Y_e across a refined box with refluxing (GR23), every value equal, D Y_e, Y_e and T included |
 
 ## Higher-order numerics
 
