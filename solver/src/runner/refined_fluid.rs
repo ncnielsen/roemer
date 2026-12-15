@@ -126,8 +126,8 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
 fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<FluidTree, String> {
     let Some(spec) = rf.evolution.mhd else { return build_hydro_tree(rf, lorene) };
     // the magnetic field (roadmap 0.10): A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about each star's centre (the nearest
-    // one), P the pressure at the edge, P_cut a fraction of the star's central pressure; with b_max the amplitude
-    // follows from a first build with A_b = 1 (B is linear in A_b)
+    // one), P the pressure at the edge, P_cut a fraction of the star's central pressure; with b_max or e_mag the
+    // amplitude follows from a first build with A_b = 1 (B is linear in A_b, E_mag quadratic)
     let (_, _, stars, _, _) = stars_of(rf, lorene)?;
     let centres: Vec<[f64; 3]> = match (&rf.initial_data, lorene) {
         (InitialDataSpec::Lorene(l), _) => {
@@ -139,7 +139,20 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
         _ => stars.iter().map(|s| s.position).collect(),
     };
     let dt0 = rf.evolution.courant * rf.grid.spacing;
-    let params = crate::mhd::MhdParams { xi: spec.xi.unwrap_or(1.5 / dt0) };
+    // IllinoisGRMHD's limits ([`crate::mhd::MhdParams`]): the cold curve of a Γ-law is the polytrope of the initial
+    // data (K of the star, the first star's for `stars`); LORENE's Γ-law data carry none (the pressure limits off)
+    let k_cold = match &rf.initial_data {
+        InitialDataSpec::Tov { k, eos: None, .. } => *k,
+        InitialDataSpec::Stars { stars, eos: None, .. } => stars.first().map_or(0.0, |s| s.k),
+        _ => 0.0,
+    };
+    let params = crate::mhd::MhdParams {
+        xi: spec.xi.unwrap_or(1.5 / dt0),
+        w_max: if spec.w_max > 0.0 { spec.w_max } else { f64::INFINITY },
+        p_limits: spec.p_limits,
+        k_cold,
+        outer_extrapolate: spec.outer_extrapolate,
+    };
     let field = spec.field;
     let magnetise = |ft: &mut FluidTree, a_b: f64| -> Result<(), String> {
         let pc: Vec<f64> = centres
@@ -164,9 +177,9 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
         };
         ft.enable_mhd(params, pot)
     };
-    let a_b = match (field.a_b, field.b_max) {
-        (Some(a), _) => a,
-        (None, Some(b)) => {
+    let a_b = match (field.a_b, field.b_max, field.e_mag) {
+        (Some(a), _, _) => a,
+        (None, Some(b), _) => {
             let mut trial = build_hydro_tree(rf, lorene)?;
             magnetise(&mut trial, 1.0)?;
             let bmax = trial.magnetic_diagnostics().3;
@@ -175,7 +188,17 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
             }
             b / bmax
         }
-        (None, None) => 0.0,
+        (None, None, Some(e)) => {
+            // E_mag ∝ A_b² (B linear in A_b, the fluid's primitives unchanged by the field)
+            let mut trial = build_hydro_tree(rf, lorene)?;
+            magnetise(&mut trial, 1.0)?;
+            let e1 = trial.magnetic_diagnostics().0;
+            if e1 <= 0.0 {
+                return Err("[fluid] e_mag: the field of A_b = 1 vanishes (no pressure above P_cut on the grid)".into());
+            }
+            (e / e1).sqrt()
+        }
+        (None, None, None) => 0.0,
     };
     let mut ft = build_hydro_tree(rf, lorene)?;
     magnetise(&mut ft, a_b)?;
@@ -270,6 +293,12 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
             if f.mhd.is_some() {
                 c.f64s(&f.mag);
             }
+            if !f.dye.is_empty() {
+                // a tabulated EOS (0.10): D Y_e, Y_e and ln T as well (other runs' checkpoints unchanged)
+                c.f64s(&f.dye);
+                c.f64s(&f.ye);
+                c.f64s(&f.temp);
+            }
         }
     }
     c.f64s(&tracked.iter().flatten().copied().collect::<Vec<_>>());
@@ -298,6 +327,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     let step = c.u64()? as usize;
     let t = c.f64s()?[0];
     let n_levels = c.u64()? as usize;
+    let tab = ft.has_ye();
     let mut layout = Vec::new();
     let mut data = Vec::new();
     for _ in 0..n_levels {
@@ -312,8 +342,9 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             let older = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
             let (u, q) = (c.f64s()?, c.f64s()?);
             let mag = if ft.mhd() { c.f64s()? } else { Vec::new() };
+            let ye = if tab { Some((c.f64s()?, c.f64s()?, c.f64s()?)) } else { None };
             lv.push((n, [o[0], o[1], o[2]], parent));
-            dv.push((raw, older, u, q, mag));
+            dv.push((raw, older, u, q, mag, ye));
         }
         layout.push(lv);
         data.push(dv);
@@ -324,7 +355,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     let mut fluids = Vec::new();
     for (l, dv) in data.into_iter().enumerate() {
         let mut lv = Vec::new();
-        for (i, (raw, older, u, q, mag)) in dv.into_iter().enumerate() {
+        for (i, (raw, older, u, q, mag, ye)) in dv.into_iter().enumerate() {
             let nd = &mut ft.tree.levels[l][i];
             if raw.len() != nd.grid.raw().len() {
                 return Err("checkpoint: box sizes differ".into());
@@ -346,6 +377,11 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             }
             f.u = u.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
             f.q = q.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
+            if let Some((dye, y, t)) = ye {
+                f.dye = dye;
+                f.ye = y;
+                f.temp = t;
+            }
             ft.tree.set_older(l, i, older);
             lv.push(f);
         }
@@ -563,10 +599,12 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 "fields" => {
                     let mut prims = Vec::new();
                     let mut srcs = Vec::new();
+                    let mut mags = Vec::new();
                     for (l, lv) in ft.fluids.iter().enumerate() {
                         for (b, f) in lv.iter().enumerate() {
                             prims.push((l, b, f.at_points(&f.q)));
                             srcs.push(point_source(f));
+                            mags.push(f.mhd.is_some().then(|| f.at_points(&f.magnetic_cells())));
                         }
                     }
                     let closures: Vec<Box<crate::z4c_grid::ExternalSource>> = srcs
@@ -583,9 +621,10 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     let views: Vec<crate::fields_output::BoxView> = prims
                         .iter()
                         .zip(&closures)
-                        .map(|((l, b, q), src)| {
+                        .zip(&mags)
+                        .map(|(((l, b, q), src), m)| {
                             let nd = &ft.tree.levels[*l][*b];
-                            crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src) }
+                            crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src), magnetic: m.as_deref() }
                         })
                         .collect();
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &views)?;

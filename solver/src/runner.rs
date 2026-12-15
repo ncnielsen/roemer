@@ -87,10 +87,12 @@ fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
 }
 
 /// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`,
-/// or a magnetised star (`[fluid] mhd = true`, roadmap 0.10: the field lives on the cell-centred fluid's boxes, one
-/// level included).
+/// a magnetised star (`[fluid] mhd = true`, roadmap 0.10: the field lives on the cell-centred fluid's boxes, one
+/// level included), or a star with a tabulated EOS (roadmap 0.10: D Y_e is evolved by the cell-centred fluid only, so
+/// a table runs there on one level too).
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
-    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || rf.evolution.mhd.is_some()
+    let tabulated = matches!(&rf.initial_data, InitialDataSpec::Tov { eos: Some(e), .. } if e.table.is_some());
+    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || rf.evolution.mhd.is_some() || tabulated
 }
 
 /// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `nr-run
@@ -387,7 +389,12 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
     let star = rf.initial_data.is_star();
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind == "fields" {
-            crate::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+            let spec = crate::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+            if rf.evolution.mhd.is_none() {
+                if let Some(f) = spec.fields.iter().find(|f| crate::fields_output::MAGNETIC_FIELDS.contains(&f.as_str())) {
+                    return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1));
+                }
+            }
         }
     }
     for (i, o) in rf.observe.iter().enumerate() {
@@ -1224,7 +1231,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                         .levels
                         .iter()
                         .enumerate()
-                        .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None }))
+                        .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None, magnetic: None }))
                         .collect();
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &views)?;
                     times.add("observer fields", t0);
@@ -2303,7 +2310,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
                         let w = u[(ix * n + iy) * n + iz];
                         ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
                     };
-                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src) };
+                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src), magnetic: None };
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &[view])?;
                     continue;
                 }

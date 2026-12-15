@@ -5,6 +5,10 @@
 // result equals the processor's bit for bit. Compiled after fluid.cu and fluid_cells.cu, whose device functions and
 // layouts it uses. Same rules: Rust `.sum()` starts at -0.0, `let mut x = 0.0` at +0.0, no contraction (fmad off).
 //
+// A tabulated EOS (EOS_TAB[0] = 2, roadmap 0.10) enters as in fluid_cells.cu: the recovery's `gamma` is the cell's
+// Y_e, the states carry Y_e and y = ln T in q[5], q[6] (fl_enthalpy, fl_cs2), D Y_e is advected with the upwind
+// face value of Y_e (fl_face_flux), and every kernel that touches it takes (ye, lt, tab).
+//
 // Layouts (a box of nc cells, n = nc + 1 points per side, nv = n³): the magnetic state [A_x | A_y | A_z | Φ̃], each
 // on the vertex lattice (entry (i·n + j)·n + k); the face fields B̃ 3 per vertex-lattice entry; the cell fields 3 per
 // cell; the vertex metric VMSZ per point; the face data [axis][cell][FDSZ].
@@ -35,9 +39,10 @@ __device__ __forceinline__ void mh_invariants(const double* m, const double* q, 
     *bv = y;
 }
 
-// Eos::pressure: P(ρ, ε)
+// Eos::pressure_y: P(ρ, ε) (a table: P(ρ, ε, Y_e), `gamma` the Y_e)
 __device__ __forceinline__ double mh_pressure(double gamma, double rho, double eps) {
     if (EOS_TAB[0] == 0.0) return (gamma - 1.0) * rho * eps;
+    if (EOS_TAB[0] == 2.0) return eos_tb_pressure_of_eps(rho, eps, gamma);
     double cs2h;
     return eos_hyb_p_cs2h(rho, eps, 0.0, &cs2h);
 }
@@ -75,7 +80,7 @@ __device__ __forceinline__ void mh_flux(double gamma, const double* m, const dou
     f[4] -= m[MSQ] * m[MAL] * bv * b[a];
     double v2 = fmin(v2r, 1.0 - 1e-15);
     double h = fl_enthalpy(gamma, q);
-    double c2 = fmin(eos_cs2(gamma, q[0], q[4], h), 1.0);
+    double c2 = fmin(fl_cs2(gamma, q, h), 1.0);
     double va2 = bsq / (q[0] * h + bsq);
     c2 = va2 + c2 * (1.0 - va2);
     double gaa = m[MGI + SYMF[a][a]];
@@ -194,9 +199,10 @@ __device__ __forceinline__ void mh_pstate(double x, double d, double q, double r
     *eps = ww - 1.0 + x / ww * (1.0 - ww * ww) + ww * (q - s + t * t / (2.0 * x * x) + s / (2.0 * ww * ww));
 }
 
-// Eos::cold_recovery_eps
-__device__ __forceinline__ double mh_cold_eps(double rho) {
+// Eos::cold_recovery_eps_y (a table: ε(ρ, T_atm, Y_e), `gamma` the Y_e)
+__device__ __forceinline__ double mh_cold_eps(double gamma, double rho) {
     if (EOS_TAB[0] == 0.0) return 1e-6;
+    if (EOS_TAB[0] == 2.0) return eos_exp(eos_tb_interp(EOS_Q_LNE, eos_tb_lnpos(rho), EOS_TAB[1], gamma)) - EOS_TB[12];
     double ec;
     int i;
     eos_cold(rho, &ec, &i);
@@ -206,7 +212,7 @@ __device__ __forceinline__ double mh_cold_eps(double rho) {
 // the closure eos_at of mhd::palenzuela: (ε, p) at ρ̂ when τ gives ε̂ (cold: the cold recovery's, τ not used)
 __device__ __forceinline__ void mh_eos_at(double gamma, int cold, double rho, double et, double* eps, double* p) {
     if (cold) {
-        *eps = mh_cold_eps(rho);
+        *eps = mh_cold_eps(gamma, rho);
         *p = eos_cold_recovery_pressure(gamma, rho);
     } else {
         *eps = et;
@@ -316,20 +322,66 @@ __device__ __forceinline__ int mh_palenzuela(double gamma, int cold, double d, d
     return 0;
 }
 
-// Valencia::to_prim_mhd with the local floor rho_atm. Returns 0, or 1 for a failed recovery inside the matter.
-__device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* b, const double* guess, double* q) {
+// Valencia::limit_mhd: IllinoisGRMHD's Lorentz factor cap and pressure limits about P_cold (MhdParams: w_max, plim,
+// k_cold); returns whether q changed
+__device__ __forceinline__ int mh_limit(double gamma, double rho_atm, const double* m, double* q, double w_max, int plim, double k_cold) {
+    int changed = 0;
+    double v[3] = {q[1], q[2], q[3]};
+    double vl[3];
+    fl_lower(m + MG, v, vl);
+    double v2 = 0.0;
+    for (int i = 0; i < 3; i++) v2 += v[i] * vl[i];
+    double v2max = 1.0 - 1.0 / (w_max * w_max);
+    if (v2 > v2max) {
+        double f = sqrt(v2max / v2);
+        for (int i = 1; i < 4; i++) q[i] *= f;
+        changed = 1;
+    }
+    if (plim) {
+        double pc = 0.0;
+        if (EOS_TAB[0] == 0.0 && k_cold > 0.0) pc = k_cold * eos_pow(q[0], gamma);
+        else if (EOS_TAB[0] == 1.0) {
+            double ec;
+            int i;
+            pc = eos_cold(q[0], &ec, &i);
+        }
+        if (pc > 0.0) {
+            if (q[4] < 0.9 * pc) {
+                q[4] = 0.9 * pc;
+                changed = 1;
+            } else if ((q[0] < 100.0 * rho_atm || m[MAL] < COLLAPSED_LAPSE) && q[4] > 100.0 * pc) {
+                q[4] = 100.0 * pc;
+                changed = 1;
+            }
+        }
+    }
+    return changed;
+}
+
+// Valencia::to_prim_mhd_t with the local floor rho_atm (a table: `gamma` the cell's Y_e, *lt the y = ln T of the
+// result; 0 otherwise). Returns 0, or 1 for a failed recovery inside the matter.
+__device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* b, const double* guess, double* q,
+                                          double* lt, double w_max, int plim, double k_cold, int* changed) {
+    *changed = 0;
     double bl[3];
     fl_lower(m + MG, b, bl);
     double b2 = 0.0;
     for (int i = 0; i < 3; i++) b2 += b[i] * bl[i];
-    if (b2 == 0.0) return fl_to_prim(gamma, rho_atm, atm, m, u, guess, q);
+    int tab = EOS_TAB[0] == 2.0;
+    double atm_lt = tab ? EOS_TAB[1] : 0.0;
+    *lt = 0.0;
+    if (b2 == 0.0) {
+        int r = fl_to_prim(gamma, rho_atm, atm, m, u, guess, q);
+        if (r == 0 && tab && q[0] > 0.0) *lt = eos_tb_lt_recovered(u[0] / m[MSQ], u[4] / m[MSQ], q[0], q[4], gamma);
+        return r;
+    }
     double reset_below = atm[ATM_RESET] > 0.0 ? atm[ATM_RESET] : 1e4 * rho_atm;
     double cold_below = atm[ATM_COLD] > 0.0 ? atm[ATM_COLD] : 1e6 * rho_atm;
     double p_min = atm[ATM_PFLOOR] > 0.0 ? atm[ATM_PFLOOR] : 1e-16;
     double sg = m[MSQ];
     double s[3] = {u[1] / sg, u[2] / sg, u[3] / sg};
     double d = u[0] / sg, tau = u[4] / sg;
-    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { fl_atm(gamma, rho_atm, q); return 0; }
+    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { fl_atm(gamma, rho_atm, q); *lt = atm_lt; return 0; }
     double su[3];
     for (int i = 0; i < 3; i++) {
         double a = -0.0;
@@ -349,23 +401,28 @@ __device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, const do
     for (int i = 0; i < 3; i++) bs += b[i] * s[i] * scale;
     double rho, eps, p, x;
     int bad = mh_palenzuela(gamma, 0, d, tau, s2, b2, bs, &rho, &eps, &p, &x);
+    double y = 0.0;
     if (bad == 0 && p > 0.0 && (eps >= 0.0 || EOS_TAB[0] != 0.0)) {
+        if (tab) y = eos_tb_y_of_eps(rho, eps, gamma);
         p = fmax(p, p_min);
     } else {
-        if (d < reset_below) { fl_atm(gamma, rho_atm, q); return 0; }
+        if (d < reset_below) { fl_atm(gamma, rho_atm, q); *lt = atm_lt; return 0; }
         if (d < cold_below || m[MAL] < COLLAPSED_LAPSE) {
             if (mh_palenzuela(gamma, 1, d, tau, s2, b2, bs, &rho, &eps, &p, &x) != 0) return 1;
+            y = atm_lt;
         } else {
             return 1;
         }
     }
-    if (rho < rho_atm) { fl_atm(gamma, rho_atm, q); return 0; }
+    if (rho < rho_atm) { fl_atm(gamma, rho_atm, q); *lt = atm_lt; return 0; }
+    *lt = y;
     double z = x * d;
     double e = z + b2;
     double c = bs / z;
     q[0] = rho;
     for (int i = 0; i < 3; i++) q[1 + i] = (su[i] + c * b[i]) / e;
     q[4] = p;
+    *changed = mh_limit(gamma, rho_atm, m, q, w_max, plim, k_cold);
     return 0;
 }
 
@@ -418,10 +475,17 @@ extern "C" __global__ void mh_vmetric(const double* __restrict__ vert, double* _
     for (int i = 0; i < 3; i++) o[VMBE + i] = v[VBE + i];
 }
 
-// CellFluid::recover_at with the field (mh_to_prim in fc_recover's frame)
+// CellFluid::recover_at_ye with the field (mh_to_prim in fc_recover's frame; a table, tab = 1: the recovery at
+// Y_e = D Y_e / D clamped, *ye_out and *lt_out the cell's primitive Y_e and ln T, the atmosphere's where it became
+// atmosphere)
 __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, double oy, double oz, const double* fp, const double* m, const double* u, const double* b,
-                                          const double* guess, double* q) {
-    double gamma = fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
+                                          const double* guess, double* q, int tab, double dye, double* ye_out, double* lt_out, const double* lim, int* changed) {
+    *changed = 0;
+    double ye = 0.0;
+    if (tab) ye = eos_clamp_ye(u[0] > 0.0 ? dye / u[0] : 0.0);
+    double gamma = tab ? ye : fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
+    double atm_ye = tab ? eos_atm_ye(rho_atm) : 0.0;
+    double atm_lt = tab ? EOS_TAB[1] : 0.0;
     bool inside = false;
     if (radius > 0.0) {
         int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
@@ -434,48 +498,75 @@ __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, d
         }
         inside = d < radius * radius;
     }
-    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); return 2; }
-    if (mh_to_prim(gamma, rho_atm, fp + FP_ATM, m, u, b, guess, q) != 0) {
-        if (inside) { fl_atm(gamma, rho_atm, q); return 2; }
+    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
+    double lt;
+    int ch;
+    if (mh_to_prim(gamma, rho_atm, fp + FP_ATM, m, u, b, guess, q, &lt, lim[0], (int)lim[1], lim[2], &ch) != 0) {
+        if (inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
         return 1;
+    }
+    if (q[0] <= rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0) {
+        *ye_out = atm_ye;
+        *lt_out = atm_lt;
+    } else {
+        *ye_out = ye;
+        *lt_out = lt;
+        *changed = ch;
     }
     return 0;
 }
 
 // fc_to_prim with the field
 extern "C" __global__ void mh_to_prim_cells(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, int nc,
-                                            double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err) {
+                                            double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
+                                            const double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab, const double* __restrict__ lim) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
-    double guess[5], out[5];
+    double guess[5], out[5], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = mh_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, bc + p * 3, guess, out);
+    int ch;
+    int r = mh_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1));
         return;
     }
     if (r == 2) err[1] = 1;
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
+    if (tab) {
+        ye[p] = y;
+        lt[p] = t;
+    }
 }
 
 // fc_update_prim with the field (atmosphere cells made consistent with their field)
 extern "C" __global__ void mh_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, int nc,
-                                          double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err) {
+                                          double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
+                                          double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab, const double* __restrict__ lim) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     const double* m = met + p * MSZ;
-    double guess[5], out[5];
+    double guess[5], out[7], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = mh_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, bc + p * 3, guess, out);
+    int ch;
+    int r = mh_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1));
         return;
     }
     if (r == 2) err[1] = 1;
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
-    if (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) mh_to_cons(fp[FP_GAMMA], m, out, bc + p * 3, u + p * 5);
+    if (tab) {
+        ye[p] = y;
+        lt[p] = t;
+        out[5] = y;
+        out[6] = t;
+    }
+    if (ch || (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0)) {
+        mh_to_cons(fp[FP_GAMMA], m, out, bc + p * 3, u + p * 5);
+        if (tab) dye[p] = u[p * 5] * y;
+    }
 }
 
 // block::reconstruct_scalar
@@ -501,7 +592,8 @@ __device__ __forceinline__ void mh_rec1(int rec, const double* f, double chi_l, 
 // Block::faces_along for every axis: thread t = axis·ncells + p, the face below cell p along the axis, in the
 // range the electric fields need; the flux into faces [axis][cell][5] (zero elsewhere), the rest into fd
 extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc,
-                                    const double* __restrict__ bt, double* __restrict__ faces, double* __restrict__ fd, int nc, double gamma, int ghost, int rec, int pp, double lambda) {
+                                    const double* __restrict__ bt, double* __restrict__ faces, double* __restrict__ fd, int nc, double gamma, int ghost, int rec, int pp, double lambda,
+                                    const double* __restrict__ ye, const double* __restrict__ lt, double* __restrict__ faces_ye, int tab) {
     int n = nc + 1;
     long ncells = (long)nc * nc * nc;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -519,6 +611,7 @@ extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* 
     if (!ok) {
         for (int v = 0; v < 5; v++) out[v] = 0.0;
         for (int v = 0; v < FDSZ; v++) o2[v] = 0.0;
+        if (tab) faces_ye[t] = 0.0;
         return;
     }
     long st[3] = {(long)nc * nc, (long)nc, 1};
@@ -529,8 +622,29 @@ extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* 
     }
     const double* s[6];
     for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
-    double l[5], r[5];
+    double l[7], r[7];
     fl_reconstruct(rec, s, a, l, r);
+    // a table: Y_e and ln T reconstructed in the density's place (fluid_scheme::reconstruct_scalar, as fl_face_flux)
+    double ys[6], ts[6], yl = 0.0, yr = 0.0, tl = 0.0, tr = 0.0;
+    if (tab) {
+        double tt[6][5];
+        const double* tp[6];
+        double sl[5], sr[5];
+        for (int k = 0; k < 6; k++) {
+            ys[k] = ye[idx[k]];
+            ts[k] = lt[idx[k]];
+            for (int v = 0; v < 5; v++) tt[k][v] = s[k][v];
+            tt[k][0] = ys[k];
+            tp[k] = tt[k];
+        }
+        fl_reconstruct(rec, tp, a, sl, sr);
+        yl = sl[0];
+        yr = sr[0];
+        for (int k = 0; k < 6; k++) tt[k][0] = ts[k];
+        fl_reconstruct(rec, tp, a, sl, sr);
+        tl = sl[0];
+        tr = sr[0];
+    }
     double chl = 1.0, chr = 1.0;
     if (rec == REC_PPM) {
         int ax1 = 1 + a;
@@ -543,6 +657,12 @@ extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* 
     bool rok = r[0] > 0.0 && r[4] > 0.0 && (lin || fl_subluminal(mf, r));
     if (!lok) for (int v = 0; v < 5; v++) l[v] = s[2][v];
     if (!rok) for (int v = 0; v < 5; v++) r[v] = s[3][v];
+    if (tab) {
+        if (!lok) { yl = ys[2]; tl = ts[2]; }
+        if (!rok) { yr = ys[3]; tr = ts[3]; }
+        l[5] = yl; l[6] = tl;
+        r[5] = yr; r[6] = tr;
+    }
     double bn = bt[VIDX(c) * 3 + a] / mf[MSQ];
     double fl[3], fr[3];
     for (int x = 0; x < 3; x++) {
@@ -560,7 +680,14 @@ extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* 
     }
     double cp, cm;
     mh_hlle(gamma, mf, l, r, fl, fr, a, out, &cp, &cm);
-    if (pp) mh_positivity(gamma, mf, s[2], s[3], bc + idx[2] * 3, bc + idx[3] * 3, u + idx[2] * 5, u + idx[3] * 5, a, lambda, out);
+    if (pp) {
+        double qb[7], qc[7];
+        for (int v = 0; v < 5; v++) { qb[v] = s[2][v]; qc[v] = s[3][v]; }
+        qb[5] = tab ? ys[2] : 0.0; qb[6] = tab ? ts[2] : 0.0;
+        qc[5] = tab ? ys[3] : 0.0; qc[6] = tab ? ts[3] : 0.0;
+        mh_positivity(gamma, mf, qb, qc, bc + idx[2] * 3, bc + idx[3] * 3, u + idx[2] * 5, u + idx[3] * 5, a, lambda, out);
+    }
+    if (tab) faces_ye[t] = out[0] * (out[0] >= 0.0 ? yl : yr);
     for (int k = 0; k < 3; k++) {
         o2[k] = l[1 + k];
         o2[3 + k] = r[1 + k];
@@ -571,25 +698,32 @@ extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* 
 
 // Block::rates, the conserved variables: flux differences and the sources with the field, on the active cells
 extern "C" __global__ void mh_rhs(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc,
-                                  const double* __restrict__ faces, double* __restrict__ k, int nc, double h, double gamma, int ghost) {
+                                  const double* __restrict__ faces, double* __restrict__ k, int nc, double h, double gamma, int ghost,
+                                  const double* __restrict__ ye, const double* __restrict__ lt, const double* __restrict__ faces_ye, double* __restrict__ kye, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
     int lo = ghost, hi = nc - ghost;
     double o[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
+    double oy = 0.0;
     if (c[0] >= lo && c[0] < hi && c[1] >= lo && c[1] < hi && c[2] >= lo && c[2] < hi) {
         long st[3] = {(long)nc * nc, (long)nc, 1};
         for (int ax = 0; ax < 3; ax++) {
             const double* f0 = faces + ((long)ax * ncells + p) * 5;
             const double* f1 = faces + ((long)ax * ncells + p + st[ax]) * 5;
             for (int v = 0; v < 5; v++) o[v] -= (f1[v] - f0[v]) / h;
+            if (tab) oy -= (faces_ye[(long)ax * ncells + p + st[ax]] - faces_ye[(long)ax * ncells + p]) / h;
         }
-        double s[5];
-        mh_source(gamma, met + p * MSZ, q + p * 5, bc + p * 3, u + p * 5, s);
+        double s[5], qq[7];
+        for (int v = 0; v < 5; v++) qq[v] = q[p * 5 + v];
+        qq[5] = tab ? ye[p] : 0.0;
+        qq[6] = tab ? lt[p] : 0.0;
+        mh_source(gamma, met + p * MSZ, qq, bc + p * 3, u + p * 5, s);
         for (int v = 0; v < 5; v++) o[v] += s[v];
     }
     for (int v = 0; v < 5; v++) k[p * 5 + v] = o[v];
+    if (tab) kye[p] = oy;
 }
 
 // Block::rates, the scalar G = αΦ − β^j A_j at the active vertices (zero elsewhere)
@@ -763,11 +897,16 @@ extern "C" __global__ void mh_phi(const double* __restrict__ mag, const double* 
 }
 
 // CellFluid::stress_energy_points with the field, first half (11 per cell)
-extern "C" __global__ void mh_stress_cells(const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, double* __restrict__ cs, int nc, double gamma) {
+extern "C" __global__ void mh_stress_cells(const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, double* __restrict__ cs, int nc, double gamma,
+                                           const double* __restrict__ ye, const double* __restrict__ lt, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
-    mh_stress_energy(gamma, met + p * MSZ, q + p * 5, bc + p * 3, cs + p * 11);
+    double qq[7];
+    for (int v = 0; v < 5; v++) qq[v] = q[p * 5 + v];
+    qq[5] = tab ? ye[p] : 0.0;
+    qq[6] = tab ? lt[p] : 0.0;
+    mh_stress_energy(gamma, met + p * MSZ, qq, bc + p * 3, cs + p * 11);
 }
 
 // fluid_tree's mag_entry: whether entry c holds component k (0–2: A_k, 3: Φ̃) and whether it is active
@@ -786,6 +925,32 @@ __device__ __forceinline__ void mh_entry(int nc, int g, const int* c, int k, boo
     *active = ac;
 }
 
+// fluid_tree::mag_weights: along A_k's axis the line-averaged third-order weights, on vertices injection or the cubic
+// Lagrange weights (linear where the four points would leave the parent); returns their number
+__device__ __forceinline__ int mh_weights(int ci, int base, int staggered, int n, int* wi, double* ww) {
+    if (staggered) {
+        double sgn = ci % 2 == 1 ? 0.125 : -0.125;
+        wi[0] = base; ww[0] = 1.0;
+        wi[1] = base + 1; ww[1] = sgn;
+        wi[2] = base - 1; ww[2] = -sgn;
+        return 3;
+    }
+    if (ci % 2 == 0) {
+        wi[0] = base; ww[0] = 1.0;
+        return 1;
+    }
+    if (base >= 1 && base + 2 < n) {
+        wi[0] = base - 1; ww[0] = -1.0 / 16.0;
+        wi[1] = base; ww[1] = 9.0 / 16.0;
+        wi[2] = base + 1; ww[2] = 9.0 / 16.0;
+        wi[3] = base + 2; ww[3] = -1.0 / 16.0;
+        return 4;
+    }
+    wi[0] = base; ww[0] = 0.5;
+    wi[1] = base + 1; ww[1] = 0.5;
+    return 2;
+}
+
 // FluidTree::fill_ghosts for the magnetic state: thread t = k·nv + p, every existing, inactive entry of a refined
 // box from its parent's state at the time weights (fluid_tree::prolong_mag)
 extern "C" __global__ void mh_ghosts(double* __restrict__ mag, int nc, const double* __restrict__ m_old, const double* __restrict__ m_new, int pnc, int offx, int offy, int offz,
@@ -801,26 +966,10 @@ extern "C" __global__ void mh_ghosts(double* __restrict__ mag, int nc, const dou
     mh_entry(nc, ghost, c, k, &exists, &active);
     if (!exists || active) return;
     int off[3] = {offx, offy, offz};
-    int wi[3][3];
-    double ww[3][3];
+    int wi[3][4];
+    double ww[3][4];
     int len[3];
-    for (int a = 0; a < 3; a++) {
-        int base = off[a] + c[a] / 2;
-        if (a == k) {
-            double sgn = c[a] % 2 == 1 ? 0.125 : -0.125;
-            wi[a][0] = base; ww[a][0] = 1.0;
-            wi[a][1] = base + 1; ww[a][1] = sgn;
-            wi[a][2] = base - 1; ww[a][2] = -sgn;
-            len[a] = 3;
-        } else if (c[a] % 2 == 0) {
-            wi[a][0] = base; ww[a][0] = 1.0;
-            len[a] = 1;
-        } else {
-            wi[a][0] = base; ww[a][0] = 0.5;
-            wi[a][1] = base + 1; ww[a][1] = 0.5;
-            len[a] = 2;
-        }
-    }
+    for (int a = 0; a < 3; a++) len[a] = mh_weights(c[a], off[a] + c[a] / 2, a == k, pn, wi[a], ww[a]);
     double s = 0.0;
     for (int x = 0; x < len[0]; x++)
         for (int y = 0; y < len[1]; y++)
@@ -856,6 +1005,36 @@ extern "C" __global__ void mh_restrict(double* __restrict__ pmag, const double* 
         if (ii[a] == m) continue;
         pmag[a * pnv + pv] = 0.5 * (cmag[a * nv + cv] + cmag[a * nv + cv + st[a]]);
     }
+}
+
+// fluid_tree::extrapolate_mag, one step: layer m of side (0: +, 1: −) along axis a, every component; thread
+// t = (k·n + jb)·n + jc over the face (entries outside a component's lattice skip)
+extern "C" __global__ void mh_extrapolate(double* __restrict__ mag, int nc, int g, int m, int side, int a) {
+    int n = nc + 1;
+    long nv = (long)n * n * n;
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= 4L * n * n) return;
+    int k = t / ((long)n * n), jb = (t / n) % n, jc = t % n;
+    int b = (a + 1) % 3, c = (a + 2) % 3;
+    int la = a == k ? nc : n, lb = b == k ? nc : n, lc = c == k ? nc : n;
+    if (jb >= lb || jc >= lc) return;
+    int dst, i1, i2;
+    if (side == 0) {
+        int last = la - 1 - g;
+        dst = last + m; i1 = last + m - 1; i2 = last + m - 2;
+    } else {
+        dst = g - m; i1 = g - m + 1; i2 = g - m + 2;
+    }
+    int x[3];
+    x[b] = jb;
+    x[c] = jc;
+    x[a] = dst;
+    long pd = k * nv + VIDX(x);
+    x[a] = i1;
+    long p1 = k * nv + VIDX(x);
+    x[a] = i2;
+    long p2 = k * nv + VIDX(x);
+    mag[pd] = 2.0 * mag[p1] - mag[p2];
 }
 
 #undef VIDX
