@@ -232,8 +232,9 @@ its highest, temperatures outside it, and `k`, `gamma`, `eos` or `gamma_th` alon
 XCTS star cannot take a table yet.
 
 **Neutrinos** (in development for 0.10). With a table, the matter can lose energy and lepton number to neutrinos by
-a leakage scheme (the rates of Ruffert et al. 1996 as NRPyLeakage writes them, three species, optical depths by the
-path of least resistance). [Neutrinos](neutrinos.md) explains it.
+a leakage scheme, or exchange them with neutrinos evolved by a two-moment (M1) transport. The leakage uses the
+rates of Ruffert et al. 1996 as NRPyLeakage writes them, three species, optical depths by the path of least
+resistance. [Neutrinos](neutrinos.md) explains both.
 
 ```toml
 [neutrinos]
@@ -249,8 +250,29 @@ kind = "neutrinos"       # t, L_nue, L_anue, L_nux (erg/s), N_nue, N_anue, N_nux
 every = 1.0
 ```
 
-`nr-run check` describes the leakage and its memory, and refuses it without a table, and the `neutrinos` observer
-without it. Without the section a run and its checkpoints are what they were.
+Or the two-moment transport (`scheme = "m1"`, after THC_M1; [Neutrinos](neutrinos.md#the-m1-transport)), which
+takes `processes` and its own keys (the leakage's optical-depth keys are refused with it, and the other way round):
+
+```toml
+[neutrinos]
+scheme = "m1"
+closure = "minerbo"      # or "eddington" (chi = 1/3)
+opacity_correction = true   # kappa times (mean energy / equilibrium mean energy)^2 (default true) ...
+correction_max = 100.0   # ... within [1/100, 100] (default 100)
+tolerance = 1e-10        # Newton's method for the implicit sources: relative tolerance (default 1e-10) ...
+iterations = 30          # ... and iterations (default 30), then chi = 1/3
+initial = "zero"         # or "equilibrium": trapped radiation in equilibrium with the matter (default "zero")
+
+[[observe]]
+kind = "neutrinos"       # t, then per radius r: r<r>_L_nue, _L_anue, _L_nux (erg/s), _N_… (1/s), _E_… (MeV)
+every = 1.0
+radii = [50.0, 100.0]    # default: 0.8 of the coarsest half-width
+n_theta = 16             # rings of the sphere's quadrature (default 16)
+```
+
+With M1 the `fields` observer can also write `nu_E` and `nu_flux_factor`. `nr-run check` describes the scheme and
+its memory, and refuses it without a table, and the `neutrinos` observer without a scheme. Without the section a
+run and its checkpoints are what they were.
 
 **Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
 `kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
@@ -277,7 +299,7 @@ velocity = [0.0, -0.1, 0.0]
 
 Every star must lie inside level 0 with a margin of 0.2 of its radius, and the stars must not touch. The observers
 are `constraints`, `adm`, `fluid`, `horizon` (about its `centre`, default the grid centre), `track`, `fields`,
-`tracers` and, with neutrino leakage, `neutrinos`.
+`tracers` and, with `[neutrinos]`, `neutrinos`.
 `nr-run check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
 `adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
 
