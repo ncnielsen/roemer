@@ -390,10 +390,10 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind == "fields" {
             let spec = crate::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
-            if rf.evolution.mhd.is_none() {
-                if let Some(f) = spec.fields.iter().find(|f| crate::fields_output::MAGNETIC_FIELDS.contains(&f.as_str())) {
-                    return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1));
-                }
+            if rf.evolution.mhd.is_none()
+                && let Some(f) = spec.fields.iter().find(|f| crate::fields_output::MAGNETIC_FIELDS.contains(&f.as_str()))
+            {
+                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1));
             }
         }
     }
