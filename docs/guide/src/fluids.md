@@ -385,7 +385,14 @@ every = 1.0
 Each star is the TOV star Lorentz-boosted to its `velocity`, an exact solution on its own. Two of them are
 superposed (the metrics' deviations from flat space added), which is only approximate: the constraints are violated
 at the order of one star's field at the other, and the stars are not on a quasi-equilibrium orbit. That's fine for
-trying out the machinery; proper binary neutron-star initial data are the next step of release 0.9.
+trying out the machinery. For a real merger, start from a quasi-equilibrium binary imported from LORENE: the
+chains then follow those stars in just the same way (see [Binary neutron stars](lorene.md)).
+
+Two keys help with a merger. The chains have to sit inside the last single box above them, and that box is also
+where they merge once the stars come close; `common_points` (under `[grid]`, with `chains_from` of 2 or more) gives
+that common region its own size, so the coarser boxes can stay small. And the `waves` observer works for stars as
+it does for black holes: Ψ₄'s modes on spheres about the grid centre, each taken on the finest box that holds the
+sphere. The spheres should lie well outside the matter, where only the thin atmosphere is left.
 
 What isn't there yet: adaptive refinement with fluids, and XCTS stars on more than one level.
 

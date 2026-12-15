@@ -106,11 +106,29 @@ All notable changes are recorded here. The format follows
   boxes (the cell-centred fluid of 5f: `nr-run lorene-points` then also writes every box's cell centres, where the
   fluid's primitives are taken; values without them are refused), on the processor and the GPU (test GR15 compares
   a synthetic data set on two levels, with tracers, bit for bit, also stopped and resumed); boxes that follow the
-  stars are not available with imported data yet. `lorene::RawValues::synthetic_tov` writes a synthetic data set
+  stars: see the next entry. `lorene::RawValues::synthetic_tov` writes a synthetic data set
   (a TOV star in lorene-export's format) for tests. On
   the 0.9 benchmark G2_I14vs14_D4R33_45km: baryon mass within 6e-5 of 3.25001, ADM mass 2.9988 ± 0.0005 (extrapolated in
   radius) against 2.99844, the constraints converging inside the stars to a floor set by the data outside them. Guide:
   "Binary neutron stars: importing LORENE data".
+- Imported binary-neutron-star data with boxes that follow the stars (roadmaps 5g + 5f, for 0.9): `kind = "lorene"`
+  now works with `chains_from`, `follow` and the `track` observer. The boxes are laid out before LORENE evaluates
+  the data, so the stars' centres come from the run file, `[[initial_data.star_centre]] position = [...]` (two of
+  them), which `lorene-export --centres RESU.d` prints from the data set (the centres of LORENE's stellar
+  mappings, where the densities peak). `nr-run lorene-points` lays the chains out about them; `lorene-export`
+  writes the centres into the values file (format `NRLVAL02`; `NRLVAL01` files are still read) and the run refuses
+  run-file centres more than a cell of the finest level from the data's (`LoreneData::stars_at`; without centres
+  in the file, the largest density evaluated near each); then the stars are tracked by their centres of rest mass
+  and the boxes follow and merge as for `kind = "stars"` (`fluid_tree::stars::TrackedStar`). Adaptive refinement
+  stays unavailable with imported data. Also: `[grid] common_points`, the size of the last single box above the
+  chains (the common region where they merge), so that the coarser boxes can stay small; the `waves` observer on
+  refined fluid runs (Ψ₄'s modes, as for black holes); `lorene::RawValues::synthetic_binary` (two boosted TOV stars
+  in lorene-export's format). Tests: `lorene::tests::boxes_follow_imported_stars` (a synthetic binary with one chain
+  per star, coupled, equal to `kind = "stars"` to 2 × 10⁻¹³, the chains moving with the stars, stop and resume bit
+  for bit), `runner::tests::a_common_region_of_its_own_size`, GPU test GR16 (the same binary with Ψ₄ and tracers,
+  bit for bit with the processor, also stopped and resumed; emulated). The 0.9 benchmark's run files:
+  `studies/neutron-star-merger/` (Study 4: G2_I14vs14_D4R33_45km at finest spacings 0.375, 0.25, 0.1875, as Cook et
+  al. 2023's N = 64, 96, 128).
 - The initial-data (CTT) solve on the GPU (roadmap 3w-b): a spacetime-pumping run that evolves on the GPU now
   also solves its initial data there, minutes instead of 30–60 minutes on production grids, with the same result
   bit for bit. The conjugate-gradient iterations of its Poisson solves run on the card (`numerical-relativity-gpu`:

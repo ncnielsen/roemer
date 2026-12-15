@@ -47,6 +47,40 @@ fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
     }
 }
 
+/// The columns of a `waves` observer: t, then the real and imaginary parts of Ψ₄'s modes (l, m) up to `l_max` at
+/// each radius.
+fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
+    let mut c = vec!["t".to_string()];
+    for rad in wave_radii(o, r) {
+        for (l, m) in crate::waveforms::mode_list(key_usize(o, "l_max", 4) as i64) {
+            c.push(format!("r{rad}_l{l}m{m}_re"));
+            c.push(format!("r{rad}_l{l}m{m}_im"));
+        }
+    }
+    c
+}
+
+/// A row of a `waves` observer at time `t`: each sphere on the finest level whose first box holds it (centred like
+/// level 0, with the interpolation's margin). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
+/// outside the matter (the atmosphere's contribution is negligible).
+fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
+    let l_max = key_usize(o, "l_max", 4);
+    let nt = key_usize(o, "n_theta", 2 * l_max + 4);
+    let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
+    let mut row = vec![t];
+    for rad in wave_radii(o, r) {
+        let l = (0..r.levels.len()).rev().find(|&l| rad < half_width(r, l) - 3.0 * r.levels[l][0].grid.h() && r.levels[l][0].origin == r.levels[0][0].origin).unwrap_or(0);
+        let c = &r.levels[l][0].grid;
+        let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
+        let sphere = crate::sphere::SphereQuadrature::new(rad, nt);
+        let psi4 = crate::psi4::sample_psi4(w, c.n(), c.h(), &sphere);
+        for v in crate::waveforms::modes(&sphere, &psi4, l_max as i64) {
+            row.extend(v);
+        }
+    }
+    row
+}
+
 /// The box of level `l` that contains `x`, else the first.
 fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
     r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
@@ -55,6 +89,12 @@ fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
 /// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`.
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
     matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1)
+}
+
+/// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `nr-run
+/// lorene-points`, before the boxes' points are written.
+pub(crate) fn check_refined_stars(rf: &RunFile) -> Result<(), String> {
+    refined_fluid::check_stars(rf)
 }
 
 /// The boxes of a refined fluid run (`refined_fluid_run`) with the stars' spacetime and fluid on every box.
@@ -124,7 +164,13 @@ pub(crate) fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
             if ps.is_empty() {
                 return Err("[grid] chains_from needs punctures or stars".into());
             }
-            RefinedTree::puncture_layout(g.points, g.chain_points, g.spacing, g.levels, c, g.centre, &ps)
+            let mut l = RefinedTree::puncture_layout(g.points, g.chain_points, g.spacing, g.levels, c, g.centre, &ps);
+            // the common region: the last single box, of its own size
+            if g.common_points != g.points {
+                let h = g.spacing / (1u64 << (c - 1)) as f64;
+                l[c - 1][0].0 = Z4cGrid::new(g.common_points, h, Z4cBoundary::Sommerfeld);
+            }
+            l
         }
         None => (0..g.levels)
             .map(|l| {
@@ -361,7 +407,7 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
             continue;
         }
         let chain = g.chains_from.is_some_and(|c| l >= c);
-        let half = (if chain { g.chain_points } else { g.points } - 1) as f64 / 2.0 * h;
+        let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
         let centre = match o.keys.get("puncture").and_then(|v| v.as_integer()) {
             Some(k) if k >= 1 && (k as usize) <= punctures.len() => punctures[k as usize - 1],
             Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len())),
@@ -390,7 +436,7 @@ pub fn describe(rf: &RunFile) -> String {
     let g = &rf.grid;
     let n_punct = rf.initial_data.follow_positions().len();
     let pts = match g.chains_from {
-        Some(c) => g.points.pow(3) * c + g.chain_points.pow(3) * n_punct * (g.levels - c),
+        Some(c) => g.points.pow(3) * (c - 1) + g.common_points.pow(3) + g.chain_points.pow(3) * n_punct * (g.levels - c),
         None => g.points.pow(3) * g.levels,
     };
     let mut s = format!(
@@ -406,6 +452,10 @@ pub fn describe(rf: &RunFile) -> String {
         pts as f64 * 22.0 * 8.0 * 9.0 / 1e9
     );
     if let Some(c) = g.chains_from {
+        if g.common_points != g.points {
+            let h = g.spacing / (1u64 << (c - 1)) as f64;
+            s += &format!("; level {c} (the common region) {}³, half-width {:.3}", g.common_points, (g.common_points - 1) as f64 / 2.0 * h);
+        }
         s += &format!("; levels {}.. one box of {}³ per {}", c + 1, g.chain_points, if rf.initial_data.is_star() { "star" } else { "puncture" });
     }
     if refined_fluid_run(rf) {
@@ -418,7 +468,7 @@ pub fn describe(rf: &RunFile) -> String {
         );
         if rf.evolution.device == "gpu" {
             let (per_point, shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
-            let largest = g.points.max(if g.chains_from.is_some() { g.chain_points } else { 0 }).pow(3);
+            let largest = g.points.max(if g.chains_from.is_some() { g.chain_points.max(g.common_points) } else { 0 }).pow(3);
             s += &format!("; on the GPU about {:.2} GB of its memory", (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9);
         }
     }
@@ -442,7 +492,7 @@ pub fn describe(rf: &RunFile) -> String {
     let boxes: Vec<(usize, usize)> = (0..g.levels)
         .flat_map(|l| match g.chains_from {
             Some(c) if l >= c => vec![(l, g.chain_points); n_punct.max(1)],
-            _ => vec![(l, g.points)],
+            _ => vec![(l, g.points_of_level(l))],
         })
         .collect();
     let star = rf.initial_data.is_star();
@@ -949,16 +999,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "J_x", "J_y", "J_z", "M_H", "chi", "J_akv", "lambda_akv", "M_2", "M_3", "M_4", "J_2", "J_3", "J_4"].map(String::from).to_vec(),
             "track" => std::iter::once("t".to_string()).chain((1..=tracked.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
             "psi4" => vec!["t".into(), "abs_psi4_20".into(), "abs_psi4_22".into(), "E_rad".into()],
-            "waves" => {
-                let mut c = vec!["t".to_string()];
-                for rad in wave_radii(o, &r) {
-                    for (l, m) in crate::waveforms::mode_list(key_usize(o, "l_max", 4) as i64) {
-                        c.push(format!("r{rad}_l{l}m{m}_re"));
-                        c.push(format!("r{rad}_l{l}m{m}_im"));
-                    }
-                }
-                c
-            }
+            "waves" => waves_columns(o, &r),
             "tracers" => return Err("observer tracers: tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)".into()),
             k => return Err(format!("observer {k}")),
         };
@@ -1167,24 +1208,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     times.add("observer fields", t0);
                     continue;
                 }
-                "waves" => {
-                    let l_max = key_usize(o, "l_max", 4);
-                    let nt = key_usize(o, "n_theta", 2 * l_max + 4);
-                    // each sphere on the finest level whose first box holds it (with the interpolation's margin)
-                    let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
-                    let mut row = vec![t];
-                    for rad in wave_radii(o, &r) {
-                        let l = (0..r.levels.len()).rev().find(|&l| rad < half_width(&r, l) - 3.0 * r.levels[l][0].grid.h() && r.levels[l][0].origin == r.levels[0][0].origin).unwrap_or(0);
-                        let c = &r.levels[l][0].grid;
-                        let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
-                        let sphere = crate::sphere::SphereQuadrature::new(rad, nt);
-                        let psi4 = crate::psi4::sample_psi4(w, c.n(), c.h(), &sphere);
-                        for v in crate::waveforms::modes(&sphere, &psi4, l_max as i64) {
-                            row.extend(v);
-                        }
-                    }
-                    row
-                }
+                "waves" => waves_row(o, &r, t),
                 "psi4" => {
                     let f = fluxes[i].as_ref().unwrap();
                     let c = &r.levels[0][0].grid;
@@ -1539,6 +1563,24 @@ t_end = 1.0
         }
         println!("Bowen–York χ near a puncture, boxes of 17 and 33 points: max difference {worst:.2e}");
         assert!(worst < 2e-4, "the data depend on the box size: {worst:.2e}");
+    }
+
+    /// `[grid] common_points`: the last single box above the chains (the common region) has its own size, the
+    /// coarser single boxes `points`; `check` counts it; refused without chains_from ≥ 2 and when not ≡ 1 (mod 4);
+    /// absent, the run file's identity (its `Debug` form, in checkpoints) is as before.
+    #[test]
+    fn a_common_region_of_its_own_size() {
+        let text = "format = 2\n[grid]\nspacing = 2.0\npoints = 25\nlevels = 4\nchains_from = 3\nchain_points = 13\ncommon_points = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [3.0, 0.0, 0.0]\n[evolution]\nt_end = 1.0\n";
+        let rf = crate::runfile::parse(text).unwrap();
+        let r = layout(&rf).unwrap();
+        assert_eq!(r.levels.iter().map(|l| l.iter().map(|nd| nd.grid.n()).collect::<Vec<_>>()).collect::<Vec<_>>(), [vec![25], vec![25], vec![33], vec![13, 13]]);
+        assert_eq!((rf.grid.points_of_level(1), rf.grid.points_of_level(2)), (25, 33));
+        let d = describe(&rf);
+        assert!(d.contains("level 3 (the common region) 33³, half-width 8.000") && d.contains(&format!("{:.3} M points", (2 * 25usize.pow(3) + 33usize.pow(3) + 2 * 13usize.pow(3)) as f64 / 1e6)), "{d}");
+        assert!(format!("{rf:?}").contains("common_points: 33"));
+        assert!(!format!("{:?}", crate::runfile::parse(&text.replace("common_points = 33\n", "")).unwrap()).contains("common_points"));
+        assert!(crate::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("≡ 1 (mod 4)"));
+        assert!(crate::runfile::parse(&text.replace("chains_from = 3", "chains_from = 1")).unwrap_err().contains("chains_from ≥ 2"));
     }
 
     /// A run file with one chain of boxes per puncture (`chains_from`): the layout as asked, the punctures

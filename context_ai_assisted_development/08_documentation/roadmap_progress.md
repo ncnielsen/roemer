@@ -517,6 +517,14 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       polytrope refused); refined grids with fixed boxes (`lorene-points` adds the cell centres; spacetime at the
       points, fluid at the cells), CPU and GPU (GR15 bit for bit, emulated). Open: follow/chains_from and `track`
       with imported data (the stars' positions are needed before the evaluation).
+      Done 15 Dec (helper, on 9af8c6a): boxes that follow imported stars. The stars' centres from the run file
+      (`[[initial_data.star_centre]]`, printed by `lorene-export --centres`), cross-checked against the centres
+      lorene-export now writes into the values file (a cell of the finest level); `lorene-points` lays the chains
+      out about them; tracked by rest mass, following and merging as for `kind = "stars"`. Also `[grid]
+      common_points` (the common region's own size) and `waves` on refined fluid runs. Tests: CPU equal to
+      `kind = "stars"` to 2e-13 with the chains moving, stop/resume bit for bit; GR16 (emulated) bit for bit.
+      The 0.9 benchmark run files in `studies/neutron-star-merger/` (N = 64, 96, 128 equivalents). Open: FUKA,
+      piecewise-polytropic and tabulated data sets, adaptive refinement with imported data, the runs on the 4090.
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
 - [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
       as built-in matter models on the processor and the GPU.
@@ -878,6 +886,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 01:13: boxes that follow imported stars (helper, on 9af8c6a): `kind = "lorene"` with `chains_from`/`follow`/`track`; centres from `[[initial_data.star_centre]]` (`lorene-export --centres`), checked against the centres now in the values file (NRLVAL02) to a finest cell; `[grid] common_points`; `waves` on refined fluid runs. CPU test equal to `kind = "stars"` to 2e-13, chains moving, resume bit for bit; GR16 emulated bit for bit. Study 4 (`studies/neutron-star-merger/`): run files at finest 0.375/0.25/0.1875 (Cook et al. 2023 N = 64/96/128), GPU memory 12.7/12.4/29.1 GB at the start, about 16/23/55 GB after the merger (fine does not fit the 4090); estimated 2/6/20 h on the 4090 (fluid step 1.30 × vacuum on the CPU). Smoke test of the coarse file with the real data (7.8 M points, one coarse step on the CPU, 514 s): centres, masses (ADM 2.99844), orbit motion, every observer.
 - 15 Dec 2026, 00:24: 0.9 fluids integrated on one branch (helper, on ca8a403 = 5f + its GPU port): merged 5l (tracers; refined GPU runs copy the state back at tracer steps, GR11 with tracers), 5e (EOS; the refined GPU module writes the EOS table, fc_stress_cells' enthalpy from eos.cu; tracers' ε from the EOS, h_∞ = 1 for both EOS kinds; emulate: one library copy per module load so `__device__` tables are per module), 5g (LORENE: the data's polytrope as Eos::GammaLaw, values off it refused; refined grids with fixed boxes, `lorene-points` adds cell centres; GPU), 5d (higher-order numerics; its recovery fallback moved into Eos::to_prim/eos_to_prim for both EOS kinds). GPU numbers: 5d GF11–GF12, 5e GF13 (values, SLy one level), GF14 (SLy refined, new), GR15 (LORENE refined run file, new). CPU suite 339 passed; emulated GPU fluid/EOS tests all equal bit for bit (GF10 too, 7 min); to run on the RTX 4090.
 - 14 Dec 2026, 23:05: 5d (helper, branch on ca8a403): higher-order fluid numerics as run-file options (WENO-Z, PPM, MP5; HLLC; positivity limiter), one level and refined (4 ghost layers, refluxing exact), processor and GPU (GF11, GF12 bit for bit in emulation); WENO-Z/MP5 fifth order on a smooth wave, TOV ρ_c drift 5× below MC; default runs unchanged bit for bit. GF11/GF12 to run on the RTX 4090.
 - 14 Dec 2026, 22:17: 5f on the GPU (helper, branch on b7621bc): refined fluid runs (`device = "gpu"`) evolve on the card, every step on the device, centres of rest mass and box moves through the processor; checked without a card by the new `emulate` feature (kernels as C++, -ffp-contract=off): GF6–GF10 and GR11 equal the processor bit for bit, FMA and reversed-sum controls fail. CPU suite 463 passed. GF6–GF10 (GF10 ignored: --include-ignored) and GR11 to run on the RTX 4090.

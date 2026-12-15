@@ -1,7 +1,7 @@
 # Binary neutron stars: importing LORENE data
 
-*Since release 0.9 (roadmap 5g). On one grid level and on refined grids with fixed boxes (5f), on the processor and
-the GPU.*
+*Since release 0.9 (roadmap 5g). On one grid level and on refined grids (5f), with fixed boxes or with boxes that
+follow the stars, on the processor and the GPU.*
 
 The standard starting point for a binary-neutron-star merger is a quasi-equilibrium solution of the constraint
 equations computed by a dedicated spectral solver. The software imports such solutions from
@@ -153,6 +153,76 @@ At the start of the run the log reports the data set's own numbers next to those
 which is exact for conformally flat data at any radius outside the matter; the `adm` observer's surface integral
 of the metric is off by O(M/R) at the radii a small grid allows.
 
+## Boxes that follow the stars
+
+A merger wants the finest boxes on the stars, moving with them, and a common region where they meet: one chain of
+boxes per star (`chains_from`), as for `kind = "stars"` in [Neutron stars](fluids.md). There is one catch with
+imported data. The boxes have to be laid out before LORENE evaluates the data at their points, so the software must
+know where the stars are before it has seen any values. You give it their centres in the run file, and
+`lorene-export` tells you what they are:
+
+```sh
+lorene-export --centres resu.d
+```
+
+```text
+# the stars' centres in resu.d (LORENE's star 1 and star 2; unit of length 1.476687057 km)
+[[initial_data.star_centre]]
+position = [-15.236810, 0.000000, 0.000000]   # (-22.5000, 0.0000, 0.0000) km
+[[initial_data.star_centre]]
+position = [15.236810, 0.000000, 0.000000]   # (22.5000, 0.0000, 0.0000) km
+```
+
+These are the centres of the stars' own coordinate patches in LORENE, which LORENE keeps where each star's density
+peaks; their distance is the separation the data set states. Paste the lines under `[initial_data]`:
+
+```toml
+format = 2
+[grid]
+spacing = 6.0
+points = 49
+levels = 5
+chains_from = 4        # level 5 holds one box per star, following it
+common_points = 81     # level 4, the common region: half-width 30, holds both chains
+chain_points = 57      # half-width 10.5 at spacing 0.375: a star's radius is about 9.2
+[initial_data]
+kind = "lorene"
+file = "bns.values"
+[[initial_data.star_centre]]
+position = [-15.236810, 0.0, 0.0]
+[[initial_data.star_centre]]
+position = [15.236810, 0.0, 0.0]
+[evolution]
+t_end = 5000.0
+[[observe]]
+kind = "track"
+every = 6.0
+```
+
+`nr-run lorene-points` then lays the chains out about those centres and writes every box's points and cell
+centres; `lorene-export` evaluates them as before. From then on it all works as for any other stars: each star is
+tracked by its centre of rest mass (the matter above 10⁻³ of its central density within its radius of the last
+centre), its chain follows it after every coarse step, and the chains merge into one box when they meet, inside
+the common region. The `track` observer writes the centres.
+
+When the run starts, it checks your centres against the data. Since 0.9 `lorene-export` writes the stars' centres
+into the values file too; each centre in the run file must lie within one cell of the finest level of one of them,
+or the run stops and says by how much it missed. (Values files written before that have no centres; then the
+check uses the largest density evaluated near each centre instead.) For tracking, each star's radius is its largest
+coordinate radius in the data set, and its central density the largest value evaluated within that radius.
+
+Without centres in the run file, boxes that follow the stars and the `track` observer are refused, with a pointer
+to `lorene-export --centres`. Adaptive refinement isn't available with imported data: its boxes come out of the data
+themselves, and LORENE would have had to evaluate points nobody knew about yet.
+
+We checked this with a synthetic binary: two TOV stars written in lorene-export's format (K = 100, Γ = 2, at
+x = ∓9, moving at ±0.3 along y, boosted and superposed), with one chain per star on two levels, coupled to Z4c, to
+t = 4. The run matches `kind = "stars"` with the same two stars (which sets up the same superposition, without the
+round trip through LORENE's units) to 2 × 10⁻¹³; the stars move 0.80 along y, and their chains move a cell with
+them; a run stopped and resumed is the same bit for bit (`lorene::tests::boxes_follow_imported_stars`). On the GPU
+the same binary, with tracers and Ψ₄'s modes, gives the processor's output bit for bit, also when stopped and resumed
+(GR16, run without a card through the GPU crate's `emulate` feature).
+
 ## Units and conventions
 
 LORENE gives coordinates in km, the extrinsic curvature in c/km, the baryon density in kg/m³, the specific
@@ -215,13 +285,12 @@ after t = 1.5.
 
 ## What is not there yet
 
-- Refined grids work with fixed boxes about `[grid] centre` (`levels > 1`): the spacetime is taken at every box's
-  points and the fluid at every box's cell centres, both evaluated by LORENE (so evaluate again after changing
-  the boxes; a values file made for one level lacks the cell centres, and the run says so). Boxes that follow
-  the stars (`follow`, `chains_from`), adaptive refinement and the `track` observer need the stars' positions
-  before the evaluation and are not available with imported data yet. A synthetic data set (a TOV star in
-  lorene-export's format) runs on two levels on the processor and, bit for bit the same, on the GPU (tests
-  `lorene::tests::a_refined_run_from_imported_data` and GR15).
+- Refined grids work with fixed boxes about `[grid] centre` and with boxes that follow the stars (see above): the
+  spacetime is taken at every box's points and the fluid at every box's cell centres, both evaluated by LORENE (so
+  evaluate again after changing the boxes; a values file made for one level lacks the cell centres, and the run
+  says so). Adaptive refinement isn't available with imported data. A synthetic data set (a TOV star in
+  lorene-export's format) runs on two fixed levels on the processor and, bit for bit the same, on the GPU (tests
+  `lorene::tests::a_refined_run_from_imported_data` and GR15); a synthetic binary with chains likewise (GR16).
 - Piecewise-polytropic and tabulated equations of state (5d, 5e), and FUKA data sets.
 - `device = "gpu"`: refined runs from imported data are checked against the processor bit for bit (GR15, run
   without a card through the GPU crate's `emulate` feature); one-level runs set up the same objects as on the
