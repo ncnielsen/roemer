@@ -37,6 +37,9 @@ eta = 0.25              # the shift's damping: BAM uses 0.3 for BNS (Thierfelder
                         # (Daszuta et al. 2021), both with smaller steps on the outer levels; here η·Δt ≤ 2 on the coarsest
                         # level (Δt = 6 or 8) keeps the damping stable (Schnetter 2010); see ../README.md
 [evolution]
+dissipation = 0.5       # Kreiss–Oliger strength as Cook et al. 2023 (sec. 3.5) and Daszuta et al. 2021: with the default 0.1
+                        # the remnant's lapse jitter grew about ×2 per 300 M after the merger and the coarse run failed at
+                        # t = 3540 (15 Dec 2026); a branch with 0.5 from t = 1722 kept it flat to t = 2700 (see ../README.md)
 t_end = 5000.0          # about 24.6 ms: the collapse at about 19 ms (3860) and a few ms of ring-down
 device = "gpu"
 fluid_reconstruction = "wenoz"   # the combination the guide recommends for mergers (Higher-order numerics)
