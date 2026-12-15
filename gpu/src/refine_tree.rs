@@ -296,6 +296,8 @@ impl GpuRefinedTree {
     /// Replace the GPU state by `r`'s: fields, time, time history and layout (boxes created or dropped when
     /// it changed); the band stencils are recomputed.
     pub fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
+        // boxes about to be rebuilt may own homes that a copy still uses (pinned copies are asynchronous)
+        self.levels[0][0].z.gpu.stream.synchronize().map_err(|e| format!("{e:?}"))?;
         // rebuild the levels ≥ 1 whose layout changed
         for l in 1..r.levels.len() {
             let same = self.levels.get(l).is_some_and(|lv| {
@@ -688,6 +690,16 @@ pub(crate) fn restrict_into(f: &CudaFunction, p: &mut GpuZ4c, porigin: [f64; 3],
     let mut k = p.gpu.stream.launch_builder(f);
     k.arg(&mut p.u).arg(&ch.u).arg(&npi).arg(&nci).arg(&nf).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&loi);
     unsafe { k.launch(blocks(m * m * m * p.nf)) }.map(|_| ()).map_err(err)
+}
+
+impl Drop for GpuRefinedTree {
+    /// Out of core: copies into the boxes' homes in pinned memory may still be in flight; they finish before the homes
+    /// are freed.
+    fn drop(&mut self) {
+        if self.tiers.is_some() {
+            let _ = self.levels[0][0].z.gpu.stream.synchronize();
+        }
+    }
 }
 
 impl RefinedStepper for GpuRefinedTree {

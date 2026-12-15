@@ -58,6 +58,10 @@ pub(crate) enum Kind {
 
 /// The tier below the card, where a buffer waits while its box is off the card: pinned host memory. A third tier
 /// (NVMe files for the coarsest levels) would be another variant with the same operations.
+///
+/// Copies between the card and pinned memory are asynchronous: they return before the bytes have moved. The stream
+/// orders them against the kernels, but the host must synchronize before it reads or writes a home itself
+/// ([`Slot::read`], [`Slot::write`]) and before a home is freed (the trees synchronize in `upload_from` and on drop).
 pub(crate) enum Home {
     Ram(Pinned),
 }
@@ -110,6 +114,8 @@ impl Slot {
         if self.on_device {
             gpu.stream.clone_dtoh(buf).map_err(err)
         } else {
+            // a copy into the home may still be in flight (copies to and from pinned memory are asynchronous)
+            gpu.stream.synchronize().map_err(err)?;
             Ok(self.home.as_ref().ok_or("a slot off the card without a home")?.values().to_vec())
         }
     }
@@ -119,6 +125,7 @@ impl Slot {
         if self.on_device {
             gpu.stream.clone_dtoh(&buf.slice(range)).map_err(err)
         } else {
+            gpu.stream.synchronize().map_err(err)?;
             Ok(self.home.as_ref().ok_or("a slot off the card without a home")?.values()[range].to_vec())
         }
     }
@@ -136,6 +143,8 @@ impl Slot {
         if self.home.is_none() {
             self.home = Some(Home::new(gpu, self.len)?);
         }
+        // a copy from or into the home may still be in flight: let it finish before the host writes
+        gpu.stream.synchronize().map_err(err)?;
         self.home.as_mut().unwrap().values_mut().copy_from_slice(data);
         self.host_valid = true;
         Ok(8 * self.len as u64)
@@ -211,16 +220,23 @@ impl Tiers {
     pub fn take(&mut self, len: usize) -> Result<CudaSlice<f64>, String> {
         let bytes = 8 * len as u64;
         if let Some(k) = self.free.iter().position(|b| b.len() == len) {
-            let b = self.free.swap_remove(k);
+            #[allow(unused_mut)]
+            let mut b = self.free.swap_remove(k);
             self.free_bytes -= bytes;
             self.lent_bytes += bytes;
+            #[cfg(all(feature = "emulate", not(feature = "hip")))]
+            crate::emulate::poison(&mut b);
             return Ok(b);
         }
         self.trim(bytes);
         if self.lent_bytes + bytes > self.stats.limit {
             self.stats.over += 1;
         }
-        let b = self.gpu.stream.alloc_zeros::<f64>(len).map_err(|e| format!("the card's memory (out-of-core pool): {e:?}"))?;
+        #[allow(unused_mut)]
+        let mut b = self.gpu.stream.alloc_zeros::<f64>(len).map_err(|e| format!("the card's memory (out-of-core pool): {e:?}"))?;
+        // a buffer from the pool holds undefined values (in emulation NaN, so that a read of them shows)
+        #[cfg(all(feature = "emulate", not(feature = "hip")))]
+        crate::emulate::poison(&mut b);
         self.lent_bytes += bytes;
         self.note_peak();
         Ok(b)

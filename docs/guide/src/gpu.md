@@ -136,8 +136,10 @@ cargo test --release -p numerical-relativity-gpu --features emulate
 ```
 
 That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, bit for bit.
-It doesn't check the device compilers themselves, or races that only real parallel threads show, so the tests on a
-card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
+It also behaves like a card where the host can get it wrong: copies to and from pinned host memory are
+asynchronous (a download lands in host memory only when the stream is synchronized), and buffers handed out by the
+out-of-core pool are filled with NaN rather than left as zeros. It doesn't check the device compilers themselves, or
+races that only real parallel threads show, so the tests on a card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
 the tests then fail at the first step.
 
 ## Initial data on the GPU

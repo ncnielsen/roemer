@@ -624,6 +624,8 @@ impl GpuFluidTree {
     /// (the boxes of a level whose layout changed are made anew), the excision; the cells' metric from the
     /// spacetime (in a Cowling run the one the processor holds; otherwise it is recomputed before it is used).
     pub fn upload_from(&mut self, ft: &FluidTree) -> Result<(), String> {
+        // boxes about to be rebuilt may own homes that a copy still uses (pinned copies are asynchronous)
+        self.gpu.stream.synchronize().map_err(|e| format!("{e:?}"))?;
         let s = self.stream();
         let root = &ft.tree.levels[0][0];
         if self.boxes[0][0].n != root.grid.n() || ft.tree.levels[0].len() != 1 {
@@ -1131,6 +1133,16 @@ impl GpuFluidTree {
         let mut ks = vec![ZOLD, ZNEW, UOLD, UNEW, OWN];
         ks.extend(met);
         self.discard(l, i, &ks)
+    }
+}
+
+impl Drop for GpuFluidTree {
+    /// Out of core: copies into the boxes' homes in pinned memory may still be in flight; they finish before the homes
+    /// are freed.
+    fn drop(&mut self) {
+        if self.tiers.is_some() {
+            let _ = self.gpu.stream.synchronize();
+        }
     }
 }
 
