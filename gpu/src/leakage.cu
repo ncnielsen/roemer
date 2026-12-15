@@ -79,8 +79,11 @@ EOS_FN double lk_block(double x) { return 1.0 / (1.0 + eos_exp(x)); }
 EOS_FN double lk_unit(double x) { return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x); }
 
 // neutrinos::cell_rates: out[0..6] κ (code units), out[6..9] R_free, out[9..12] Q_free, out[12..15] R_eff,
-// out[15..18] Q_eff, out[18] R (code), out[19] Q (code); only κ when opac_only
-#define LK_OUT 20
+// out[15..18] Q_eff, out[18] R (code), out[19] Q (code), out[20..26] κ_a, out[26..32] κ_s (the absorption and
+// scattering parts, for the M1 transport, m1.cu); only the opacities when opac_only
+#define LK_KA_OUT 20
+#define LK_KS_OUT 26
+#define LK_OUT 32
 EOS_FN void lk_rates(const double* p, double rho, double y, double ye, const double* comp, const double* tau, int opac_only, double* out) {
     double t = eos_exp(y);
     double rho_cgs = rho * p[LK_RHO_CGS];
@@ -104,13 +107,19 @@ EOS_FN void lk_rates(const double* p, double rho, double y, double ye, const dou
     double ka_e = kk * p[LK_CA4] * y_np * lk_block(eta_e - lk_fermi_ratio(5, 4, eta_nue));
     double ka_a = kk * p[LK_CA4] * y_pn * lk_block(-eta_e - lk_fermi_ratio(5, 4, eta_anue));
     double kab[3] = {ks + ka_e, ks + ka_a, ks};
+    double kabs[3] = {ka_e, ka_a, 0.0};
     double kcgs[LK_NTAU];
     for (int s = 0; s < 3; s++) {
-        kcgs[s] = kab[s] * lk_fermi_ratio(4, 2, etas[s]);
-        kcgs[3 + s] = kab[s] * lk_fermi_ratio(5, 3, etas[s]);
+        double r42 = lk_fermi_ratio(4, 2, etas[s]), r53 = lk_fermi_ratio(5, 3, etas[s]);
+        kcgs[s] = kab[s] * r42;
+        kcgs[3 + s] = kab[s] * r53;
+        out[LK_KA_OUT + s] = kabs[s] * r42 * p[LK_KAPPA_CODE];
+        out[LK_KA_OUT + 3 + s] = kabs[s] * r53 * p[LK_KAPPA_CODE];
+        out[LK_KS_OUT + s] = ks * r42 * p[LK_KAPPA_CODE];
+        out[LK_KS_OUT + 3 + s] = ks * r53 * p[LK_KAPPA_CODE];
     }
     for (int j = 0; j < LK_NTAU; j++) out[j] = kcgs[j] * p[LK_KAPPA_CODE];
-    for (int j = LK_NTAU; j < LK_OUT; j++) out[j] = 0.0;
+    for (int j = LK_NTAU; j < LK_KA_OUT; j++) out[j] = 0.0;
     if (opac_only) return;
     double t2 = t * t;
     double t4 = t2 * t2;

@@ -267,6 +267,10 @@ pub fn fermi_ratio(m: usize, n: usize, z: f64) -> f64 {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CellRates {
     pub kappa: [f64; NTAU],
+    /// The absorption and the scattering parts of `kappa` (the M1 transport, [`crate::m1`], needs them apart):
+    /// κ_a,j = κ_a F_{4+j}/F_{2+j} and κ_s,j = κ_s F_{4+j}/F_{2+j} in code units (ν_x: no absorption).
+    pub kappa_a: [f64; NTAU],
+    pub kappa_s: [f64; NTAU],
     pub r_free: [f64; 3],
     pub q_free: [f64; 3],
     pub r_eff: [f64; 3],
@@ -329,11 +333,17 @@ pub fn cell_rates(p: &[f64; NP], rho: f64, y: f64, ye: f64, comp: &[f64; NC], ta
     let ka_e = kk * p[P_CA4] * y_np * block(eta_e - fermi_ratio(5, 4, eta_nue));
     let ka_a = kk * p[P_CA4] * y_pn * block(-eta_e - fermi_ratio(5, 4, eta_anue));
     let kab = [ks + ka_e, ks + ka_a, ks];
+    let kabs = [ka_e, ka_a, 0.0];
     let mut out = CellRates::default();
     let mut kcgs = [0.0; NTAU];
     for s in 0..3 {
-        kcgs[s] = kab[s] * fermi_ratio(4, 2, etas[s]);
-        kcgs[3 + s] = kab[s] * fermi_ratio(5, 3, etas[s]);
+        let (r42, r53) = (fermi_ratio(4, 2, etas[s]), fermi_ratio(5, 3, etas[s]));
+        kcgs[s] = kab[s] * r42;
+        kcgs[3 + s] = kab[s] * r53;
+        out.kappa_a[s] = kabs[s] * r42 * p[P_KAPPA_CODE];
+        out.kappa_a[3 + s] = kabs[s] * r53 * p[P_KAPPA_CODE];
+        out.kappa_s[s] = ks * r42 * p[P_KAPPA_CODE];
+        out.kappa_s[3 + s] = ks * r53 * p[P_KAPPA_CODE];
     }
     for j in 0..NTAU {
         out.kappa[j] = kcgs[j] * p[P_KAPPA_CODE];
@@ -558,4 +568,4 @@ pub fn model_beta_ye(rho: f64, t: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

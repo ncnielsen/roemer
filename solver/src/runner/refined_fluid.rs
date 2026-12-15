@@ -118,8 +118,12 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
 /// lorene-points` writes both for refined runs), no interpolation.
 fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<FluidTree, String> {
     let mut ft = build_fluid_tree_without_neutrinos(rf, lorene)?;
-    if let Some(lk) = rf.evolution.neutrinos {
-        ft.enable_leakage(lk)?;
+    match rf.evolution.neutrinos {
+        Some(crate::runfile::NeutrinoSpec::Leakage(lk)) => {
+            ft.enable_leakage(lk)?;
+        }
+        Some(crate::runfile::NeutrinoSpec::M1(m)) => ft.enable_m1(m)?,
+        None => {}
     }
     Ok(ft)
 }
@@ -218,7 +222,16 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
                 // neutrino leakage: the optical depths
                 c.f64s(&f.tau.iter().flatten().copied().collect::<Vec<_>>());
             }
+            if !f.rad.is_empty() {
+                // M1: the radiation and the closure's χ
+                c.f64s(&f.rad.iter().flatten().copied().collect::<Vec<_>>());
+                c.f64s(&f.chi.iter().flatten().copied().collect::<Vec<_>>());
+            }
         }
+    }
+    if ft.m1.is_some() {
+        c.f64s(&ft.m1_left);
+        c.u64(ft.m1_fallbacks as u64);
     }
     c.f64s(&tracked.iter().flatten().copied().collect::<Vec<_>>());
     c.f64s(next);
@@ -248,6 +261,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     let n_levels = c.u64()? as usize;
     let tab = ft.has_ye();
     let leak = ft.leakage.is_some();
+    let m1 = ft.m1.is_some();
     let mut layout = Vec::new();
     let mut data = Vec::new();
     for _ in 0..n_levels {
@@ -263,11 +277,17 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             let (u, q) = (c.f64s()?, c.f64s()?);
             let ye = if tab { Some((c.f64s()?, c.f64s()?, c.f64s()?)) } else { None };
             let tau = if leak { Some(c.f64s()?) } else { None };
+            let rad = if m1 { Some((c.f64s()?, c.f64s()?)) } else { None };
             lv.push((n, [o[0], o[1], o[2]], parent));
-            dv.push((raw, older, u, q, ye, tau));
+            dv.push((raw, older, u, q, ye, tau, rad));
         }
         layout.push(lv);
         data.push(dv);
+    }
+    if m1 {
+        let left = c.f64s()?;
+        ft.m1_left = std::array::from_fn(|k| left[k]);
+        ft.m1_fallbacks = c.u64()? as usize;
     }
     ft.tree.set_layout(&layout)?;
     ft.tree.t = t;
@@ -275,7 +295,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     let mut fluids = Vec::new();
     for (l, dv) in data.into_iter().enumerate() {
         let mut lv = Vec::new();
-        for (i, (raw, older, u, q, ye, tau)) in dv.into_iter().enumerate() {
+        for (i, (raw, older, u, q, ye, tau, rad)) in dv.into_iter().enumerate() {
             let nd = &mut ft.tree.levels[l][i];
             if raw.len() != nd.grid.raw().len() {
                 return Err("checkpoint: box sizes differ".into());
@@ -296,6 +316,10 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             }
             if let Some(tau) = tau {
                 f.tau = tau.chunks(6).map(|v| std::array::from_fn(|k| v[k])).collect();
+            }
+            if let Some((rad, chi)) = rad {
+                f.rad = rad.chunks(crate::m1::NR).map(|v| std::array::from_fn(|k| v[k])).collect();
+                f.chi = chi.chunks(crate::m1::NS).map(|v| std::array::from_fn(|k| v[k])).collect();
             }
             ft.tree.set_older(l, i, older);
             lv.push(f);
@@ -327,6 +351,13 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         }
     }
     validate(rf)?;
+    if !matches!(rf.evolution.neutrinos, Some(crate::runfile::NeutrinoSpec::M1(_))) {
+        for o in rf.observe.iter().filter(|o| o.kind == "fields") {
+            if let Some(f) = o.keys.get("fields").and_then(|v| v.as_array()).and_then(|a| a.iter().find(|f| f.as_str().is_some_and(|f| f.starts_with("nu_")))) {
+                return Err(format!("fields observer: {f} needs the M1 transport ([neutrinos] scheme = \"m1\")"));
+            }
+        }
+    }
     check_stars(rf)?;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
     let path = out_dir.join(format!("{name}.h5"));
@@ -339,11 +370,18 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let followed = tracked_stars(rf, lorene.as_ref(), &stars)?;
     let mut ft = build_fluid_tree_without_neutrinos(rf, lorene.as_ref())?;
     let mut leak_note = None;
-    if let Some(lk) = rf.evolution.neutrinos {
-        let (its, change) = ft.enable_leakage(lk)?;
-        let note = format!("neutrino leakage (crate::neutrinos): initial optical depths after {its} sweeps, relative change {change:.1e}");
-        log(&format!("{name}: {note}"));
-        leak_note = Some(note);
+    match rf.evolution.neutrinos {
+        Some(crate::runfile::NeutrinoSpec::Leakage(lk)) => {
+            let (its, change) = ft.enable_leakage(lk)?;
+            let note = format!("neutrino leakage (crate::neutrinos): initial optical depths after {its} sweeps, relative change {change:.1e}");
+            log(&format!("{name}: {note}"));
+            leak_note = Some(note);
+        }
+        Some(crate::runfile::NeutrinoSpec::M1(m)) => {
+            ft.enable_m1(m)?;
+            leak_note = Some(format!("M1 transport (crate::m1): radiation {} at the start", if m.initial == crate::m1::Initial::Zero { "zero" } else { "in equilibrium with the matter" }));
+        }
+        None => {}
     }
     let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
     let centre = rf.grid.centre;
@@ -414,7 +452,11 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"].map(String::from).to_vec(),
             "waves" => waves_columns(o, &ft.tree),
             "track" => std::iter::once("t".to_string()).chain((1..=followed.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
-            // luminosities (erg/s), number rates (1/s), mean energies (MeV); nux: the four heavy species together
+            // luminosities (erg/s), number rates (1/s), mean energies (MeV); nux: the four heavy species together;
+            // with M1 per extraction radius (what crosses the sphere)
+            "neutrinos" if ft.m1.is_some() => std::iter::once("t".to_string())
+                .chain(super::wave_radii(o, &ft.tree).iter().flat_map(|r| ["L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"].map(|c| format!("r{r}_{c}"))))
+                .collect(),
             "neutrinos" => ["t", "L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"].map(String::from).to_vec(),
             _ => ["t", "rho_c", "rho_max", "rest_mass", "alpha_c"].map(String::from).to_vec(),
         };
@@ -522,10 +564,12 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 "fields" => {
                     let mut prims = Vec::new();
                     let mut srcs = Vec::new();
+                    let mut rads = Vec::new();
                     for (l, lv) in ft.fluids.iter().enumerate() {
                         for (b, f) in lv.iter().enumerate() {
                             prims.push((l, b, f.at_points(&f.q)));
                             srcs.push(point_source(f));
+                            rads.push(f.rad_points());
                         }
                     }
                     let closures: Vec<Box<crate::z4c_grid::ExternalSource>> = srcs
@@ -542,9 +586,10 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     let views: Vec<crate::fields_output::BoxView> = prims
                         .iter()
                         .zip(&closures)
-                        .map(|((l, b, q), src)| {
+                        .zip(&rads)
+                        .map(|(((l, b, q), src), r)| {
                             let nd = &ft.tree.levels[*l][*b];
-                            crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src) }
+                            crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src), rad: (!r.is_empty()).then_some(r.as_slice()) }
                         })
                         .collect();
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &views)?;
@@ -572,6 +617,15 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     }
                 }
                 "track" => std::iter::once(t).chain(tracked.iter().flatten().copied()).collect(),
+                "neutrinos" if ft.m1.is_some() => {
+                    let mut row = vec![t];
+                    for r in super::wave_radii(o, &ft.tree) {
+                        let l = ft.m1_luminosities(centre, r, key_usize(o, "n_theta", 16), gpu.is_some());
+                        let e = |k: usize| if l[3 + k] > 0.0 { l[k] / l[3 + k] / crate::neutrinos::MEV_ERG } else { 0.0 };
+                        row.extend([l[0], l[1], l[2], l[3], l[4], l[5], e(0), e(1), e(2)]);
+                    }
+                    row
+                }
                 "neutrinos" => {
                     let l = ft.luminosities(gpu.is_some());
                     let e = |k: usize| if l[3 + k] > 0.0 { l[k] / l[3 + k] / crate::neutrinos::MEV_ERG } else { 0.0 };

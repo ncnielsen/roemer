@@ -296,13 +296,14 @@ every = 0.4
         table.display()
     );
     let rf = crate::runfile::parse(&text).unwrap();
-    assert_eq!(rf.evolution.neutrinos, Some(crate::neutrinos::Leakage::default()));
+    assert_eq!(rf.evolution.neutrinos, Some(crate::runfile::NeutrinoSpec::Leakage(crate::neutrinos::Leakage::default())));
     let d = describe(&rf);
     println!("{d}");
     assert!(d.contains("neutrinos: leakage") && d.contains("processes: beta, pair, plasmon, bremsstrahlung"), "{d}");
     for (bad, want) in [
-        (text.replace("scheme = \"leakage\"", "scheme = \"m1\""), "planned"),
-        (text.replace("scheme = \"leakage\"", "scheme = \"magic\""), "\"leakage\" or \"none\""),
+        (text.replace("scheme = \"leakage\"", "scheme = \"m1\""), "unknown key 'sweeps'"),
+        (text.replace("scheme = \"leakage\"", "scheme = \"magic\""), "\"leakage\", \"m1\" or \"none\""),
+        (text.replace("sweeps = 1", "closure = \"minerbo\""), "unknown key 'closure'"),
         (text.replace("sweeps = 1", "sweeps = 0"), "at least 1"),
         (text.replace("sweeps = 1", "processes = [\"urca\"]"), "'\"urca\"'"),
         (text.replace("sweeps = 1", "foo = 1"), "unknown key 'foo'"),
@@ -314,7 +315,7 @@ every = 0.4
     let no_table = text.replace(&format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n", table.display()), "").replace("rho_atm = 1e-10", "rho_atm = 1e-10\nk = 100.0\ngamma = 2.0");
     assert!(crate::runfile::parse(&no_table).unwrap_err().contains("needs a tabulated equation of state"));
     let only_beta = crate::runfile::parse(&text.replace("sweeps = 1", "processes = [\"beta\"]")).unwrap();
-    let n = only_beta.evolution.neutrinos.unwrap();
+    let n = *only_beta.evolution.neutrinos.unwrap().rates();
     assert!(n.beta && !n.pair && !n.plasmon && !n.bremsstrahlung);
     let (a, b) = (dir.join("straight"), dir.join("resumed"));
     run(&rf, "star", &a, &[], |_| {}).unwrap();
@@ -335,5 +336,107 @@ every = 0.4
         assert!(r.iter().all(|v| v.is_finite()) && r[1] > 0.0 && r[3] > 0.0);
     }
     assert!(oa.attr("neutrinos").is_some_and(|s| s.contains("initial optical depths")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The M1 transport through a run file (roadmap 0.10): `[neutrinos] scheme = "m1"` with the synthetic table, a star
+/// heated by `pressure_factor` on two levels: the keys are checked (closure, initial, tolerance, the leakage's keys
+/// refused), `check` describes M1, the `neutrinos` observer gives luminosities through two spheres, the `fields`
+/// observer writes nu_E and nu_flux_factor, and a run stopped with a checkpoint and resumed (the radiation, χ and the
+/// boundary's budget in the checkpoint) equals the run straight through bit for bit.
+#[test]
+fn m1_from_a_run_file_stops_and_resumes_bit_for_bit() {
+    use crate::eos::tabulated::{model::IdealModel, synthetic};
+    let dir = std::env::temp_dir().join(format!("nr_m1_star_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let table = dir.join("synthetic_m1.h5");
+    let mut t = synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 41, 21], 1e-3);
+    t.set_composition(crate::neutrinos::model_composition);
+    t.write_stellarcollapse(&table, 0.0).unwrap();
+    let text = format!(
+        r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 25
+levels = 2
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+rho_atm = 1e-10
+pressure_factor = 1.1
+[fluid.eos]
+kind = "tabulated"
+table = "{}"
+cold_temperature = 0.001
+atm_temperature = 0.001
+[neutrinos]
+scheme = "m1"
+initial = "equilibrium"
+[evolution]
+t_end = 1.2
+cowling = true
+[[observe]]
+kind = "fluid"
+every = 0.4
+[[observe]]
+kind = "neutrinos"
+every = 0.4
+radii = [6.0, 9.0]
+[[observe]]
+kind = "fields"
+every = 1.2
+fields = ["rho", "nu_E", "nu_flux_factor"]
+levels = [2]
+"#,
+        table.display()
+    );
+    let rf = crate::runfile::parse(&text).unwrap();
+    assert_eq!(rf.evolution.neutrinos, Some(crate::runfile::NeutrinoSpec::M1(crate::m1::M1 { initial: crate::m1::Initial::Equilibrium, ..Default::default() })));
+    let d = describe(&rf);
+    println!("{d}");
+    assert!(d.contains("neutrinos: M1 transport") && d.contains("Minerbo closure"), "{d}");
+    for (bad, want) in [
+        (text.replace("initial = \"equilibrium\"", "sweeps = 2"), "unknown key 'sweeps'"),
+        (text.replace("initial = \"equilibrium\"", "initial = \"hot\""), "\"zero\" or \"equilibrium\""),
+        (text.replace("initial = \"equilibrium\"", "closure = \"levermore\""), "\"minerbo\" or \"eddington\""),
+        (text.replace("initial = \"equilibrium\"", "tolerance = 0.5"), "tolerance must lie"),
+        (text.replace("initial = \"equilibrium\"", "opacity_correction = 1"), "true or false"),
+    ] {
+        let e = crate::runfile::parse(&bad).unwrap_err();
+        assert!(e.contains(want), "{e}");
+    }
+    let edd = crate::runfile::parse(&text.replace("initial = \"equilibrium\"", "closure = \"eddington\"\nopacity_correction = false")).unwrap();
+    assert!(matches!(edd.evolution.neutrinos, Some(crate::runfile::NeutrinoSpec::M1(m)) if m.closure == crate::m1::ClosureKind::Eddington && !m.opacity_correction));
+    let (a, b) = (dir.join("straight"), dir.join("resumed"));
+    run(&rf, "star", &a, &[], |_| {}).unwrap();
+    run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(2), ..Default::default() }, |_| {}).unwrap();
+    run(&rf, "star", &b, &[], |_| {}).unwrap();
+    let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
+    for name in ["fluid", "neutrinos"] {
+        let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
+        assert_eq!(sa.rows.len(), sb.rows.len());
+        for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+            assert!(ra.iter().zip(rb).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: {ra:?} vs {rb:?}");
+        }
+    }
+    let nu = oa.series("neutrinos").unwrap();
+    assert_eq!(nu.columns.len(), 19);
+    assert_eq!(nu.columns[1], "r6_L_nue");
+    for r in &nu.rows {
+        println!("t = {:.2}: through r = 6: L = {:.3e} {:.3e} {:.3e} erg/s, mean energies {:.2} {:.2} {:.2} MeV; r = 9: L = {:.3e} {:.3e} {:.3e}", r[0], r[1], r[2], r[3], r[7], r[8], r[9], r[10], r[11], r[12]);
+        assert!(r.iter().all(|v| v.is_finite()));
+    }
+    assert!(nu.rows.last().unwrap()[1] > 0.0);
+    // the 3D output holds the radiation
+    let h5: Vec<_> = std::fs::read_dir(a.join("star_fields")).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "h5")).collect();
+    assert!(!h5.is_empty());
+    let bytes = std::fs::read(&h5[0]).unwrap();
+    assert!(bytes.windows(4).any(|w| w == b"nu_E"));
+    // without M1 the radiation's fields are refused
+    let mut no_m1 = rf.clone();
+    no_m1.evolution.neutrinos = None;
+    no_m1.observe.retain(|o| o.kind != "neutrinos");
+    assert!(run(&no_m1, "star", &dir.join("no"), &[], |_| {}).unwrap_err().contains("needs the M1 transport"));
     let _ = std::fs::remove_dir_all(&dir);
 }
