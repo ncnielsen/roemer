@@ -18,6 +18,7 @@ pub fn upload_params(gpu: &Gpu, params: &[f64]) -> Result<CudaSlice<f64>, String
 }
 
 #[cfg(test)]
+#[allow(clippy::needless_range_loop)]
 pub(crate) mod tests {
     use super::*;
     use crate::device::PushKernelArg;

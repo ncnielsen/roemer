@@ -44,6 +44,25 @@ All notable changes are recorded here. The format follows
   integrals against quadrature, a uniform sphere's optical depth, NRPyLeakage's optically thin gas against the
   one-zone equations, zero rates bit for bit, the energy and lepton budget against the luminosities, a run file
   stopped and resumed, LS220 (ignored test). Guide: new page "Neutrinos: leakage".
+- Two-moment (M1) neutrino transport (roadmap 0.10), after THC_M1 (Radice et al. 2022, arXiv:2111.14858, the
+  scheme of the 0.10 reference study Wen et al. 2026): `[neutrinos] scheme = "m1"` (keys `processes`, `closure`,
+  `opacity_correction`, `correction_max`, `tolerance`, `iterations`, `initial`), the `neutrinos` observer with
+  `radii`/`n_theta` (luminosity, number rate and mean energy per species through spheres), `fields` `nu_E` and
+  `nu_flux_factor`. Module `m1`: gray E, F_i and N of ν_e, ν̄_e, ν_x (lab frame, densitized), the Minerbo closure
+  with the flux factor of the fluid frame (bracketed root, Illinois method), the two-substep IMEX scheme of R22
+  eq. 23 with the collisional sources implicit per cell (Newton with R22's Jacobian, eqs. 33–48; χ = 1/3 fallback),
+  N by eq. 31, the asymptotic-preserving flux (eqs. 24–30, with the odd–even fix), metric terms; opacities and
+  emissivities from the leakage's rates with equilibrium neutrinos, Kirchhoff's law, the opacity correction
+  (ε/ε_eq)²; exchange with τ, S_i, D Y_e conservative to round-off (scaled down where τ < 0 or Y_e leaves the
+  table); the radiation's stress-energy in Z4c's source; on refined grids prolongation with limits, restriction,
+  refluxing; checkpoints; `FluidTree::enable_m1`, `radiation_total`, `conserved_with_radiation`, `m1_left`,
+  `m1_luminosities`. `neutrinos::CellRates` also gives the absorption and scattering opacities apart. Run files:
+  `EvolutionSpec::neutrinos` is now a `NeutrinoSpec` (leakage or M1). GPU: `m1.cu` (the same operations), bit for
+  bit (emulated: GF24 device functions, also as C++; GF25 one level; GR27 refined, coupled and Cowling, zero
+  rates). Tests (R22 sec. 4): closure limits, Jacobian, equilibration, diffusion (static, moving), a beam through a
+  velocity jump, shadow, homogeneous sphere, conservation, refluxing, zero rates, LS220 hot star (ignored test).
+  Not yet: R22's weak-equilibrium blackbody, explicit thin-limit sources, redshifted luminosities. Open: a ν̄_e mode
+  growing at the coarse–fine interface in the LS220 hot star on two levels after t ≈ 30 (one level stable).
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

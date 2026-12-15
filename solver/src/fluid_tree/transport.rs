@@ -13,6 +13,8 @@
 //! the fluid together (energy τ + Σ E, momentum S_i + Σ F_i, lepton number D Y_e + N_νe − N_ν̄e) change only by
 //! what crosses the outer boundary.
 
+#![allow(clippy::neg_cmp_op_on_partial_ord)] // !(a > b) keeps NaN on the safe side
+
 use super::{FluidTree, Parent};
 use crate::eos::Eos;
 use crate::fluid_cells::{prolong_scalar, CellFluid};

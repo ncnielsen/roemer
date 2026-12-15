@@ -2,6 +2,8 @@
 //! source Jacobian, equilibration, the diffusion limit (static and moving), the optically thin beam through a
 //! velocity jump, the shadow of an absorbing cylinder, the homogeneous sphere, and transport without matter.
 
+#![allow(clippy::type_complexity)]
+
 use super::*;
 
 /// Flat space.
@@ -549,3 +551,85 @@ fn transport_across_a_refined_box_conserves_with_refluxing() {
 
 
 
+
+/// With a real table (`NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p numerical-relativity --lib
+/// m1_hot_star_with_a_real_table -- --ignored --nocapture`): the hot neutron star of the leakage's test (the 1.5 M_☉
+/// star of the cold slice, 8 × 10¹⁴ g/cm³, heated to T = 10 MeV above 10¹⁰ g/cm³, Y_e of the cold slice), Cowling, M1
+/// from equilibrium radiation, on one level (h = 0.6) and on two (h = 0.6, 0.3), to t = 30 (0.15 ms): the
+/// luminosities and mean energies through spheres of radius 10 and 14 (15 and 21 km) against the leakage's at the
+/// start. Checks: finite, positive luminosities. The comparison is reported, not asserted (the guide explains the
+/// differences; on two levels a growing ν̄_e mode at the coarse–fine interface after t ≈ 30 is an open point).
+#[test]
+#[ignore = "needs a stellarcollapse.org table: NR_EOS_TABLE=path"]
+fn m1_hot_star_with_a_real_table() {
+    use crate::eos::{Eos, DENSITY_UNIT_CGS};
+    use crate::neutrinos::MEV_ERG;
+    use crate::refinement_tree::RefinedTree;
+    use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+    let Ok(path) = std::env::var("NR_EOS_TABLE") else { return };
+    let t = crate::eos::tabulated::load(std::path::Path::new(&path), 0.01).unwrap();
+    let eos = Eos::Tabulated(crate::eos::Tabulated::new(t, 0.01, -1.0));
+    let tov = crate::fluid3d::Tov::solve_eos(&eos, 0.0, 8e14 / DENSITY_UNIT_CGS);
+    let build = |levels: usize| {
+        let boxes: Vec<Vec<(usize, f64, [f64; 3])>> = if levels == 1 { vec![vec![(41, 0.6, [0.0; 3])]] } else { vec![vec![(41, 0.6, [0.0; 3])], vec![(41, 0.3, [0.0; 3])]] };
+        let mut tree = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
+        tree.fill_from_adm(|x| tov.at(x).0);
+        let mut ft = FluidTree::new(tree, eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+        let hot = crate::eos::ln(10.0);
+        for f in ft.fluids.iter_mut().flatten() {
+            for q in 0..f.u.len() {
+                if f.q[q][0] > 1e10 / DENSITY_UNIT_CGS {
+                    f.temp[q] = hot;
+                }
+            }
+        }
+        ft.set_ye_with(|_, rho, _| t.cold_ye(rho)).unwrap();
+        ft
+    };
+    let mut lk = build(2);
+    lk.enable_leakage(crate::neutrinos::Leakage::default()).unwrap();
+    let l = lk.luminosities(false);
+    println!(
+        "LS220 hot star (M = {:.3}, R = {:.2}): leakage L = {:.3e} {:.3e} {:.3e} erg/s, mean energies {:.2} {:.2} {:.2} MeV",
+        tov.mass,
+        tov.radius,
+        l[0],
+        l[1],
+        l[2],
+        l[0] / l[3] / MEV_ERG,
+        l[1] / l[4] / MEV_ERG,
+        l[2] / l[5] / MEV_ERG
+    );
+    for levels in [1, 2] {
+        let mut ft = build(levels);
+        ft.enable_m1(M1 { initial: Initial::Equilibrium, ..Default::default() }).unwrap();
+        let t0 = std::time::Instant::now();
+        let mut last = [0.0; 6];
+        for step in 1..=200 {
+            ft.step(0.15).unwrap();
+            if step % 50 == 0 {
+                for r in [10.0, 14.0] {
+                    let m = ft.m1_luminosities([0.0; 3], r, 16, false);
+                    println!(
+                        "M1, {levels} level(s), t = {:.1} ({:.0} s): through r = {r}: L = {:.3e} {:.3e} {:.3e} erg/s, mean energies {:.2} {:.2} {:.2} MeV; {} fallbacks",
+                        step as f64 * 0.15,
+                        t0.elapsed().as_secs_f64(),
+                        m[0],
+                        m[1],
+                        m[2],
+                        m[0] / m[3] / MEV_ERG,
+                        m[1] / m[4] / MEV_ERG,
+                        m[2] / m[5] / MEV_ERG,
+                        ft.m1_fallbacks
+                    );
+                    if r == 10.0 {
+                        last = m;
+                    }
+                }
+            }
+        }
+        for k in 0..3 {
+            assert!(last[k] > 0.0 && last[k].is_finite(), "{levels} level(s), species {k}: {}", last[k]);
+        }
+    }
+}

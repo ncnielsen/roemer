@@ -68,7 +68,7 @@
 //! **The same arithmetic on the GPU** (`gpu/src/m1.cu`): every operation of this file in the same order, no
 //! contraction, the exponentials of the rates by [`crate::eos::exp`].
 
-#![allow(clippy::needless_range_loop, clippy::too_many_arguments)] // index loops follow the tensor notation
+#![allow(clippy::needless_range_loop, clippy::too_many_arguments, clippy::neg_cmp_op_on_partial_ord, clippy::manual_clamp, clippy::type_complexity)] // index loops follow the tensor notation; !(a > b) keeps NaN on the safe side; min/max in the GPU's order
 
 use crate::fluid3d::{Metric, SYM};
 use crate::neutrinos::{cell_rates, fermi, Leakage, NP, NUX, P_PRE4, P_Q_CODE, P_R_CODE};

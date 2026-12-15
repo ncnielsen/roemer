@@ -18,7 +18,7 @@
 - [Black holes and mesh refinement](black-holes.md)
 - [Initial data: the extended conformal thin sandwich](initial-data.md)
 - [Neutron stars: the perfect fluid](fluids.md)
-- [Neutrinos: leakage](neutrinos.md)
+- [Neutrinos: leakage and M1 transport](neutrinos.md)
 - [Binary neutron stars: importing LORENE data](lorene.md)
 - [What the tests guarantee](validation.md)
 - [Reproducing the study](reproducing.md)

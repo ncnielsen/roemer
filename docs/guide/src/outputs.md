@@ -91,7 +91,9 @@ plane_at = 0.0                         # optional, with plane: where the plane l
   observer computes it (the same Weyl parts and the same tetrad, centred on `[grid] centre`), so at a grid
   point the field equals, to the last bit, what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
   just a curvature component;
-- in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector).
+- in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
+- with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
+  components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).
 
 `H` and `M` are NaN within four points of a box's faces, and the Ψ₄ fields within five, where their stencils
 would leave the box. The derived fields are computed on the processor when they are written; on the GPU the

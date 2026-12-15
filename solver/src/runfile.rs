@@ -1407,7 +1407,7 @@ fn neutrinos_section(root: &toml::Table, initial_data: &InitialDataSpec) -> Resu
         iterations: int(n, "neutrinos", "iterations", Some(dm.iterations))?,
         initial,
     };
-    if !(m.correction_max >= 1.0) {
+    if m.correction_max.is_nan() || m.correction_max < 1.0 {
         return Err("[neutrinos] correction_max must be at least 1".into());
     }
     if !(m.tolerance > 0.0 && m.tolerance < 1e-2) || m.iterations == 0 {

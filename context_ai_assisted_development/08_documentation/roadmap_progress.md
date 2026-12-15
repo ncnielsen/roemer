@@ -571,6 +571,24 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       piecewise-polytropic and tabulated data sets, adaptive refinement with imported data, the runs on the 4090.
       *Merged 15 Dec (0.9 release candidate, on main after 0.8.1; LORENE; FUKA in 0.10 with the frontier study). On the RTX 4090 (15 Dec, integration branch integrate-0.9): the integrated 0.9 GPU suite 43/43 incl. the slow tests, GR16 and GR17 passed on the card. GR15 included.*
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
+      *15 Dec 2026 (0.10, M1 transport; helper worktree branch on feat/leakage 7d0bdd9, not merged). Read in the
+      sources: Radice et al. 2022 (THC_M1, arXiv:2111.14858, LaTeX source) sec. 2–4, the scheme of Wen et al. 2026.
+      Done: module `m1` (E, F_i, N of ν_e, ν̄_e, ν_x; Minerbo closure with the fluid-frame flux factor, eqs. 7–13,
+      Illinois root; number closure eqs. 15–18; IMEX two-substep scheme eq. 23; implicit 4×4 sources by Newton with
+      R22's Jacobian eqs. 33–48 and R22's initial guess, χ = 1/3 fallback; N by eq. 31; asymptotic-preserving flux
+      eqs. 24–30 with the odd–even fix; metric terms), opacities from `neutrinos::cell_rates` (equilibrium
+      neutrinos; Kirchhoff; ν_x from the free rates; opacity correction (ε/ε_eq)², capped), exchange with τ, S_i,
+      D Ye conservative to round-off (θ-limited), radiation stress-energy into Z4c, refined grids (ghost
+      prolongation with limits, restriction, refluxing), outer outflow boundary with its budget (`m1_left`),
+      checkpoints, `[neutrinos] scheme = "m1"`, `neutrinos` observer per radius, fields nu_E/nu_flux_factor.
+      GPU `m1.cu` bit for bit (emulated GF24 71 280 values also as C++, GF25 one level, GR27 two levels + zero
+      rates). Results: R22 Jacobian vs differences 4e-10; equilibration exact backward Euler (1e-15), moving trapped
+      state 1e-12; diffusion κΔx = 40/20 L1 1.7e-2/9.4e-3 (order 0.88; R22 first order); moving diffusion centre
+      0.5001 (0.5); beam through ±0.87c jump front 0.496; shadow 0.157 vs 0.136; homogeneous sphere ≤ 12 % outside;
+      conservation 2e-13 (sums' round-off); refluxing 3e-14 (2e-2 without); zero rates bit for bit. LS220 hot star:
+      1.5 M☉ heated to 10 MeV, Cowling, from equilibrium radiation, through r = 15 km at t = 0.075 ms: L = 0.95/1.06/1.87e52 (one level), 1.09/1.45/3.35e52 erg/s (two levels) vs leakage emission 1.63/1.73/0.49e52 (ν_x higher: free streaming from hot outer layers; not steady). Open: the ν̄e mode growing at the coarse–fine interface on two levels after t ≈ 30 (0.15 ms;
+      not refluxing, not the edge fluxes; one level stable to t = 45); R22's weak-equilibrium blackbody; explicit
+      thin sources; redshifted luminosities; GF24, GF25, GR27 on the RTX 4090.*
 - [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
       as built-in matter models on the processor and the GPU.
 - [ ] 5j. Massive vector fields (Proca), e.g. for superradiance and vector boson stars.
@@ -913,6 +931,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 00:52 (16 Dec): 0.10 M1 transport (THC_M1 after Radice et al. 2022) on a helper worktree branch (on feat/leakage 7d0bdd9; not merged): module `m1`, `[neutrinos] scheme = "m1"`, observer per radius, fields, checkpoints; GPU `m1.cu` bit for bit (emulated GF24, GF25, GR27). R22's standard tests pass; open: a growing ν̄e mode at the coarse–fine interface in the LS220 star on two levels (one level stable). CPU suite 391 passed, 0 failed (33 ignored); GPU crate emulated 57 passed (new GF24, GF25, GR27), 2 ignored; hip check, clippy (no new warnings in the touched files), mdbook pass; LS220 M1 test passed (ignored test, to t = 30). Next: find the interface mode; GF24, GF25, GR27 on the RTX 4090.
 - 15 Dec 2026, 20:44: 0.10 neutrino leakage done on a helper worktree branch (on feat/tabulated-eos 42a6c40; not merged): module `neutrinos` (Ruffert et al. 1996 rates as NRPyLeakage, Neilsen et al. 2014 optical depths, operator split as THC), `[neutrinos] scheme = "leakage"`, `neutrinos` observer, checkpoints; GPU `leakage.cu`. CPU suite 374 passed, 0 failed (32 ignored); GPU crate emulated 53 passed (new GF22, GF23, GR26), 2 ignored; hip check, clippy (no new warnings in the touched files), mdbook pass; LS220 leakage test passed (ignored test, scratchpad table). Next: GF22, GF23, GR26 on the RTX 4090; then M1.
 - 15 Dec 2026, 14:57: 0.10 tabulated nuclear EOS done on a helper worktree branch (on release-0.9-rc ce2372a; not merged): `eos::tabulated` (stellarcollapse HDF5, trilinear, exact T(ε) inversion, Palenzuela con2prim, β-equilibrium cold slice), `[fluid.eos] kind = "tabulated"`, evolved D Ye with refluxing, cells keep T; CPU and GPU kernels. CPU suite 405 passed, 0 failed (32 ignored); GPU crate emulated 49 passed (new GF16, GF17, GR23), 2 ignored; hip check, clippy (no new warnings in the touched files), mdbook pass; old equations of state unchanged: four shortened runs (the release test's collapsing star to t = 1, a SLy star one level with WENO-Z/HLLC/positivity, two SLy stars on chains with MP5/HLLC coupled, a Γ = 2 star on two levels) equal the ce2372a build bit for bit; LS220 checked (scratchpad, not in git). Next: GF16, GF17, GR23 on the RTX 4090; FUKA import with a table; the study's APR (SROEOS) table.
 - 15 Dec 2026, 11:02: 0.9 release candidate: feat/bns-benchmark merged onto main (0.8.1 + Study 3 move + BSSN results) on a worktree branch; out-of-core trees not merged (0.10). CHANGELOG: the 0.9 entries under Unreleased, 0.8.1 and older byte-identical to main. CPU suite 353 passed, 0 failed (30 ignored); GPU crate emulated 47 passed (incl. GP19, GR10 BSSN; GF1–GF15, GR11, GR15–GR17), 2 ignored; clippy no new warnings. Release-test inputs: the star and head-on cases (shortened, CPU) equal main's build bit for bit.
