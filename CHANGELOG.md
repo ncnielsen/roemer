@@ -6,6 +6,19 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.2] — 2026-12-15
+
+The software is named **Roemer** (Rømer in Danish), after Ole Rømer, who first measured the speed of light (1676).
+No change to the code: every result is bit for bit 0.8.1's.
+
+### Added
+- The facade crate `roemer` (re-exports `numerical-relativity` unchanged, same version) and the facade Python
+  package `roemer` (installs `numerical-relativity`); `import roemer` works in the Python package as well.
+
+### Changed
+- Descriptions on crates.io, PyPI and docs.rs, the READMEs and the guide use the name Roemer; the keyword
+  `roemer` is added. The crate and package names are unchanged, so nothing changes for users.
+
 ## [0.8.1] — 2026-12-15
 
 BSSN as a fourth formulation, for comparisons with published runs that used it: the moving-puncture BSSN with the

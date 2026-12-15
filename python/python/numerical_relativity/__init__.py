@@ -1,6 +1,6 @@
 """Numerical relativity from Python.
 
-The Python interface to the numerical-relativity software (https://numericalsolution.com): check and run
+The Python interface to Roemer, the numerical-relativity software (https://numericalsolution.com): check and run
 format-2 run files, read their results as NumPy arrays, and analyse gravitational waveforms. The simulations
 themselves run in the compiled Rust code, on the processor or on a GPU (CUDA or HIP), exactly as with the
 ``nr-run`` program; the results are the same bit for bit.

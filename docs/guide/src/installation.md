@@ -19,8 +19,17 @@ To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-numerical-relativity = "0.5"
-numerical-relativity-gpu = "0.5"     # optional: GPU backend (CUDA and HIP)
+numerical-relativity = "0.8"
+numerical-relativity-gpu = "0.8"     # optional: GPU backend (CUDA and HIP)
+```
+
+The core crate is also published under the software's name, **Roemer**: `roemer = "0.8"` is a facade that
+re-exports `numerical-relativity` unchanged, with the same version. To write `roemer::…` in your code while
+depending on the core crate itself, let Cargo rename it:
+
+```toml
+[dependencies]
+roemer = { package = "numerical-relativity", version = "0.8" }
 ```
 
 ## GPU requirements
