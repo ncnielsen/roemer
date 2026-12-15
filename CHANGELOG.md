@@ -129,6 +129,11 @@ All notable changes are recorded here. The format follows
   bit for bit with the processor, also stopped and resumed; emulated). The 0.9 benchmark's run files:
   `studies/neutron-star-merger/` (Study 4: G2_I14vs14_D4R33_45km at finest spacings 0.375, 0.25, 0.1875, as Cook et
   al. 2023's N = 64, 96, 128).
+- Run files whose Gamma-driver damping is unstable on the coarsest level are refused: `[gauge] eta` times the
+  coarsest time step (courant × spacing) must be at most 2 (the stiff term −η β^i with explicit Runge–Kutta; Study
+  4's first run files, η = 2 with Δt = 6, failed at their second step with NaN far out). GPU test GR17: the
+  benchmark's combination on a small layout (a common region of its own size above chains, WENO-Z, HLLC and the
+  limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
 - Adaptive mesh refinement (roadmap 3d) with tags set by users and matter models (7f):
   `RefinedTree::regrid` (module `refinement_tree::adaptive`) rebuilds the boxes of the finer levels from an error
   indicator, the undivided centred first or second difference of χ or the lapse (`Criterion`), and from tags of
@@ -182,6 +187,11 @@ All notable changes are recorded here. The format follows
   code that builds them field by field; `..Default::default()` keeps working for `RunOptions`).
 - `GpuRefinedTree::upload_from` also rebuilds a box whose parent changed size (its time-history buffer is sized
   as the parent); before, a layout change that resized only a parent could have reused a buffer of the old size.
+
+### Fixed
+- Refined fluid runs with a higher-order reconstruction (WENO-Z, PPM, MP5: four ghost layers) resumed from a
+  checkpoint rebuilt their boxes' fluids with two ghost layers, so the resumed run counted other cells as active and
+  differed from the run straight through (`runner::refined_fluid`'s checkpoint reader now keeps the run's scheme).
 
 ## [0.7.0] — 2026-12-14
 

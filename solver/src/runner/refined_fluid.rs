@@ -260,7 +260,9 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             }
             nd.grid.raw_mut().copy_from_slice(&raw);
             let atm = template.atmosphere();
-            let mut f = CellFluid::new(template.eos, &nd.grid, nd.origin, template.rho_atm, |_| atm);
+            // (with the run's scheme: its ghost cells, 4 with the higher-order reconstructions, decide which cells
+            // are active)
+            let mut f = CellFluid::with_scheme(template.eos, &nd.grid, nd.origin, template.rho_atm, |_| atm, template.scheme);
             f.excision_lapse = template.excision_lapse;
             f.excision_centre = template.excision_centre;
             f.u = u.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();

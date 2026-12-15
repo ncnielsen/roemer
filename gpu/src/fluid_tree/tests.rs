@@ -507,6 +507,94 @@ count = 8
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// GR17: the benchmark's combination on a small layout (Study 4's run files, reduced): a synthetic binary in
+    /// lorene-export's format, four levels with a common region of its own size (`common_points`) above one chain
+    /// per star, WENO-Z, HLLC and the positivity limiter, the hydro-excision's threshold, and every observer of the
+    /// benchmark (track, fluid, constraints on the common region, waves, horizon, tracers, the orbital plane): the
+    /// GPU run, straight and stopped and resumed, writes the processor's output bit for bit.
+    #[test]
+    fn gpu_benchmark_combination_matches_cpu() {
+        use numerical_relativity::fluid_tree::stars::MovingStar;
+        use numerical_relativity::lorene::{points_of, write_points, RawValues};
+        if !gpu_available() {
+            println!("GR17 skipped: no GPU device");
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("nr_gpu_benchmark_combination_{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let values = base.join("values.bin");
+        let text = format!(
+            r#"
+format = 2
+[grid]
+spacing = 4.0
+points = 37
+levels = 4
+chains_from = 3
+common_points = 53
+chain_points = 37
+[initial_data]
+kind = "lorene"
+file = "{}"
+rho_atm = 1e-10
+initial_gauge = "lorene"
+[[initial_data.star_centre]]
+position = [-9.0, 0.0, 0.0]
+[[initial_data.star_centre]]
+position = [9.0, 0.0, 0.0]
+[gauge]
+kappa1 = 0.02
+kappa2 = 0.0
+[evolution]
+t_end = 4.0
+fluid_reconstruction = "wenoz"
+fluid_riemann = "hllc"
+fluid_positivity = true
+fluid_excision_lapse = 0.2
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "constraints"
+every = 2.0
+level = 3
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [30.0, 50.0]
+l_max = 4
+[[observe]]
+kind = "horizon"
+every = 2.0
+r0 = 2.0
+[[observe]]
+kind = "tracers"
+every = 2.0
+count = 40
+[[observe]]
+kind = "fields"
+every = 2.0
+fields = ["rho", "alpha"]
+plane = "xy"
+"#,
+            values.display()
+        );
+        let rf = numerical_relativity::runfile::parse(&text).unwrap();
+        let pp = base.join("points.bin");
+        write_points(&pp, &points_of(&rf).unwrap()).unwrap();
+        let tov = || numerical_relativity::fluid3d::Tov::solve(100.0, 2.0, 1.28e-3);
+        let stars = [MovingStar { tov: tov(), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.3, 0.0] }, MovingStar { tov: tov(), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
+        RawValues::synthetic_binary(&pp, &stars).unwrap().write(&values).unwrap();
+        let files = ["star_fields.xmf", "star_fields/000000.h5", "star_fields/000001.h5", "star_fields/000002.h5"];
+        let o = compare_runs(&text, &base.join("run"), &["fluid", "track", "constraints", "waves", "horizon"], &files, Some(2));
+        let fl = o.series("fluid").unwrap();
+        println!("GR17 the benchmark's combination (common region, chains, WENO-Z/HLLC/limiter, every observer): GPU and resumed GPU equal the processor; rho_max {:.6e} -> {:.6e}", fl.rows[0][2], fl.rows.last().unwrap()[2]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// GF10: a refined collapse to a black hole on the GPU (the processor's test 6, to t = 30: the horizon forms at
     /// t = 26, then the hydro-excision acts inside it): the fluid and horizon series and the excision note equal the
     /// processor's bit for bit. Several minutes for the processor's run.

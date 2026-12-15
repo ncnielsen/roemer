@@ -192,6 +192,8 @@ file = "bns.values"
 position = [-15.236810, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [15.236810, 0.0, 0.0]
+[gauge]
+eta = 0.5              # η times the coarsest step (1.5) at most 2: the Gamma driver's damping stays stable
 [evolution]
 t_end = 5000.0
 [[observe]]
