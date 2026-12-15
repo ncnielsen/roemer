@@ -37,6 +37,76 @@ Now the limit is host memory, about 770 bytes per point: 128 GB of RAM allows ro
 million points. The price is speed, which is set by the PCIe link. On PCIe Gen 3 the transfers reach about
 18.5 GB/s, and a step takes about 2.7 times the in-core time (measured at n = 201).
 
+### Refinement trees larger than the card
+
+Runs with refined boxes (black holes with their chains of boxes, stars on refined grids, the binary-neutron-star
+benchmark) can go out-of-core too, since 0.10. Add one key to `[evolution]`:
+
+```toml
+[evolution]
+device = "gpu"
+out_of_core = "auto"
+```
+
+With "auto" nothing changes while the tree fits the card: the run is in-core, as before. When the estimate is larger
+than the card's free memory less a margin of 1 GB, some boxes move to the host. Which ones is easy to guess once you
+know that a finer level takes twice as many steps as the one above it. The finest level steps most often, so its
+boxes stay on the card, then the next coarser, and so on while the estimate fits; the coarse boxes, which step
+rarely, live in pinned host memory. Each time one of them is needed, it's copied onto the card:
+
+- for its own step, with its parent's states for its boundary points;
+- for each step of its children, which read its states before and after its step to fill their boundaries;
+- for the restriction of each child into it, and the refluxing.
+
+Afterwards it goes back, and only what changed is copied back. The kernels are the in-core ones in the same order;
+only where the values wait between uses has changed, so the results equal the in-core results, and the processor's,
+bit for bit. Checkpoints are the same files too: you can resume a run with or without the key.
+
+There's a second saving that needs no host memory at all. In-core, every box keeps its own Runge–Kutta work arrays
+for the whole run, although a box uses them only during its own step. Out-of-core, they come from one pool shared by
+all boxes, and so do the states a box keeps for its children while they step. For the binary-neutron-star benchmark
+that alone is a lot: the fine layout (n = 128: six boxes of 89³, a common region of 145³, two chain boxes of 109³)
+needs about 27 GB in-core but about 20.5 GB this way, so on a 24 GB card every box stays on it and nothing is
+streamed at all. The medium and coarse layouts fit in-core.
+
+`nr-run check` tells you what a run would do. For the fine layout with a 16 GB budget:
+
+```text
+out-of-core: levels 1–6 in host memory, levels 7–8 on the card; the card about 15.50 GB of a budget of 16.00 GB
+(in-core it would need 27.07 GB), pinned host memory 7.57 GB (planned for the run file's budget)
+```
+
+Without a budget in the run file it plans for a card with 24 GB free; at run time the card's real free memory
+decides, and the run's log repeats the plan with what was streamed at the end. To try a smaller card, or to test
+the streaming on a card that's big enough, set the budget yourself:
+
+```toml
+out_of_core = "auto"
+gpu_memory_budget_gb = 16
+```
+
+What does it cost? It depends on how many levels go to the host, because each level down steps twice as often.
+We counted the bytes in emulation (test GR22, on reduced copies of the layouts with the same plan, scaled up) and
+estimated the RTX 4090's time at 68 ns per point and step, with copies at 12 GB/s on PCIe 3 and 25 GB/s on PCIe 4,
+not yet overlapped with the kernels:
+
+| Layout, budget | On the host | Streamed per coarse step (to the card, back) | Slower by (PCIe 4, PCIe 3) | Written to host memory |
+|---|---|---|---|---|
+| medium, 8 GB | levels 1–4 | 13 GB, 9 GB | 5 %, 11 % | 1.1 GB per M |
+| medium, 7 GB | levels 1–6 | 57 GB, 36 GB | 22 %, 46 % | 4.5 GB per M |
+| fine, 18 GB | levels 1–5 | 71 GB, 46 GB | 12 %, 25 % | 7.6 GB per M |
+| fine, 16 GB | levels 1–6 | 145 GB, 93 GB | 25 %, 51 % | 15.5 GB per M |
+
+These are estimates, not yet measured on a card. On a 24 GB card neither layout streams at all.
+
+The last column is there because a third tier is possible: files on an NVMe disk for the coarsest levels. At these
+rates a disk would take several terabytes an hour, far beyond what consumer disks are rated for, so such a tier
+would only suit the coarsest boxes, which change least often; we'll decide on it with these numbers in hand.
+
+If the budget is too small even for streaming every box (it needs room for the shared work arrays, the finest work
+arrays and two boxes at a time), the plan says so and every box streams. That also happens during a run when boxes
+merge into a larger one; the run goes on.
+
 ## Choosing
 
 In practice, choosing is a matter of a key or two. In format 2 run files the GPU is one key, `[evolution] device = "gpu"` (see [Run files](run-files.md#format-2)).
@@ -47,6 +117,8 @@ In the spacetime-pumping study's format 1, the `[run]` section chooses:
 | Fits the GPU with RK4 | `gpu = true` |
 | Fits only with half the memory | `gpu = true`, `integrator = "lsrk"` |
 | Larger than the GPU | `gpu = true`, `integrator = "lsrk"`, `out_of_core = "auto"` |
+
+Format 2 run files with refined boxes take `out_of_core = "auto"` under `[evolution]` as above.
 
 If you're not sure which row you're in, `nr-run check` prints the grid size, so you can estimate the memory
 before running. For stars on refined grids with `device = "gpu"` it also prints the card's memory the run needs

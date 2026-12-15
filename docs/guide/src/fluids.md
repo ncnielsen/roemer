@@ -536,6 +536,7 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GF12 | every higher-order scheme (16 combinations) on three levels with the spacetime fixed, one per reconstruction coupled to Z4c, and a boosted star followed with WENO-Z, HLLC and the limiter |
 | GF14 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
 | GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
+| GR19, GR20 | out-of-core (see [GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)): a following star and a star on its fixed spacetime with every box or the coarse ones in host memory, and the benchmark's combination from a run file, straight and resumed |
 
 On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
 reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a

@@ -52,6 +52,13 @@ impl CudaContext {
         Ok(self.stream.clone())
     }
 
+    /// The "card's" free and total memory: `NR_EMULATE_GPU_MEMORY_GB` (default 24, an RTX 4090's), all free.
+    pub fn mem_get_info(&self) -> Result<(usize, usize), DriverError> {
+        let gb = std::env::var("NR_EMULATE_GPU_MEMORY_GB").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(24.0);
+        let b = (gb * 1e9) as usize;
+        Ok((b, b))
+    }
+
     /// Host memory (zeroed).
     ///
     /// # Safety

@@ -502,6 +502,10 @@ pub struct EvolutionSpec {
     /// Fluids only: the atmosphere's treatment (`atm_threshold`, `atm_reset_below`, `atm_cold_below`,
     /// `atm_profile`, `atm_pressure_floor`; [`crate::fluid3d::Atmosphere`]). The default is that of earlier releases.
     pub atmosphere: crate::fluid3d::Atmosphere,
+    /// GPU runs on refinement trees: `out_of_core = "auto"` keeps the coarse boxes in host memory when the tree does
+    /// not fit the card, `gpu_memory_budget_gb` sets the card's memory to plan for ([`crate::residency`]). Not part of
+    /// the checkpoint identity: the results are the same either way, so a run may resume with or without it.
+    pub gpu_memory: crate::residency::GpuMemory,
 }
 
 impl std::fmt::Debug for EvolutionSpec {
@@ -990,7 +994,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     };
     // evolution
     let ev = table(&root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse", "fluid_reconstruction", "fluid_riemann", "fluid_positivity", "atm_threshold", "atm_reset_below", "atm_cold_below", "atm_profile", "atm_pressure_floor"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse", "fluid_reconstruction", "fluid_riemann", "fluid_positivity", "atm_threshold", "atm_reset_below", "atm_cold_below", "atm_profile", "atm_pressure_floor", "out_of_core", "gpu_memory_budget_gb"])?;
     let fluid_scheme = {
         use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
         let reconstruction = match ev.get("fluid_reconstruction") {
@@ -1055,6 +1059,31 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             _ => return Err("[evolution] device: \"cpu\" or \"gpu\"".into()),
         },
     };
+    let gpu_memory = {
+        let out_of_core = match ev.get("out_of_core") {
+            None => false,
+            Some(toml::Value::Boolean(false)) => false,
+            Some(toml::Value::String(v)) if v == "auto" => true,
+            Some(_) => return Err("[evolution] out_of_core: \"auto\" (the coarse boxes of a refinement tree in host memory when the tree does not fit the card) or false".into()),
+        };
+        let budget = match ev.get("gpu_memory_budget_gb") {
+            None => None,
+            Some(_) => {
+                let gb = num(ev, "evolution", "gpu_memory_budget_gb", None)?;
+                if gb.is_nan() || gb <= 0.0 {
+                    return Err(format!("[evolution] gpu_memory_budget_gb = {gb}: use a positive number of GB"));
+                }
+                if !out_of_core {
+                    return Err("[evolution] gpu_memory_budget_gb needs out_of_core = \"auto\"".into());
+                }
+                Some((gb * 1e9) as u64)
+            }
+        };
+        if out_of_core && device != "gpu" {
+            return Err("[evolution] out_of_core needs device = \"gpu\"".into());
+        }
+        crate::residency::GpuMemory { out_of_core, budget }
+    };
     let cowling = match ev.get("cowling") {
         None => false,
         Some(v) => v.as_bool().ok_or("[evolution] cowling: true or false")?,
@@ -1071,6 +1100,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         },
         fluid_scheme,
         atmosphere,
+        gpu_memory,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
     // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
@@ -1233,6 +1263,21 @@ radius = 10.0
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"multigrid\"").contains("[initial_data] solver"));
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nn_a = 30").contains("spectral\" only"));
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"spectral\"\nn_b = 2").contains("n_b = 2"));
+    }
+
+    /// `out_of_core = "auto"` and `gpu_memory_budget_gb` (roadmap 0.10): parsed, checked, and left out of the checkpoint
+    /// identity (the results are the same either way, so a run may resume with or without them).
+    #[test]
+    fn out_of_core_keys() {
+        let with = |keys: &str| parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\n{keys}"), 1));
+        let r = with("device = \"gpu\"\nout_of_core = \"auto\"\ngpu_memory_budget_gb = 1.5").unwrap();
+        assert_eq!(r.evolution.gpu_memory, crate::residency::GpuMemory { out_of_core: true, budget: Some(1_500_000_000) });
+        assert_eq!(format!("{:?}", r.evolution), format!("{:?}", parse(EXAMPLE).unwrap().evolution).replace("\"cpu\"", "\"gpu\""));
+        assert_eq!(with("device = \"gpu\"\nout_of_core = false").unwrap().evolution.gpu_memory, Default::default());
+        assert!(with("device = \"gpu\"\nout_of_core = true").unwrap_err().contains("out_of_core: \"auto\""));
+        assert!(with("out_of_core = \"auto\"").unwrap_err().contains("needs device = \"gpu\""));
+        assert!(with("device = \"gpu\"\ngpu_memory_budget_gb = 2").unwrap_err().contains("needs out_of_core"));
+        assert!(with("device = \"gpu\"\nout_of_core = \"auto\"\ngpu_memory_budget_gb = 0").unwrap_err().contains("positive"));
     }
 
     /// `solver = "spectral"` with its resolution keys (defaults where omitted); the default solver keeps

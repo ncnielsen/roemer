@@ -233,14 +233,14 @@ fn chain_of(r: &RefinedTree) -> Result<Refined, String> {
 }
 
 /// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs): the
-/// tree stepper [`crate::refine_tree::GpuRefinedTree`], for one box per level and for chains of boxes alike.
-/// Pass it as `RunOptions::refined_gpu`.
-pub fn refined_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
-    crate::refine_tree::tree_stepper(r)
+/// tree stepper [`crate::refine_tree::GpuRefinedTree`], for one box per level and for chains of boxes alike, out of
+/// core when `mem` asks for it. Pass it as `RunOptions::refined_gpu`.
+pub fn refined_stepper(r: &RefinedTree, mem: &numerical_relativity::residency::GpuMemory) -> Result<Box<dyn RefinedStepper>, String> {
+    crate::refine_tree::tree_stepper(r, mem)
 }
 
-/// [`GpuRefined`] as a runner stepper for a tree with one box per level (kept for comparison).
-pub fn chain_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
+/// [`GpuRefined`] as a runner stepper for a tree with one box per level (kept for comparison; in-core only).
+pub fn chain_stepper(r: &RefinedTree, _mem: &numerical_relativity::residency::GpuMemory) -> Result<Box<dyn RefinedStepper>, String> {
     Ok(Box::new(GpuRefined::new(&chain_of(r)?)?))
 }
 
@@ -432,6 +432,94 @@ radius = 3.0
             assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: GPU run differs from the processor");
             assert_eq!(bits(&sc.rows), bits(&sr.rows), "{s}: resumed GPU run differs");
         }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[cfg(test)]
+mod out_of_core_tests {
+    use crate::gpu_available;
+    use numerical_relativity::output::RunOutput;
+    use numerical_relativity::residency;
+    use numerical_relativity::runner::{run_with, RunOptions};
+
+    /// GR21: a binary run file with a chain of boxes per puncture (the boxes follow the punctures on the device) out of
+    /// core (roadmap 0.10): `out_of_core = "auto"` with a `gpu_memory_budget_gb` between streaming every box and keeping
+    /// all on the card, so a chain box stays on the card and the coarse boxes live in host memory; the GPU run,
+    /// straight and stopped and resumed, writes the processor's series bit for bit.
+    #[test]
+    fn gpu_out_of_core_chains_run_file_matches_cpu() {
+        if !gpu_available() {
+            println!("GR21 skipped: no GPU device");
+            return;
+        }
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 33
+levels = 3
+chains_from = 2
+chain_points = 17
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-2.95, 0.05, 0.05]
+momentum = [0.0, 0.15, 0.0]
+[[initial_data.puncture]]
+mass = 0.5
+position = [2.95, 0.05, 0.05]
+momentum = [0.0, -0.15, 0.0]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 1.6
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.4
+level = 1
+r_out = 6.0
+[[observe]]
+kind = "psi4"
+every = 0.2
+radius = 8.0
+"#;
+        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
+        let r = numerical_relativity::runner::build(&cpu_rf).unwrap();
+        let g0 = &r.levels[0][0].grid;
+        let bytes = crate::GpuRefinedTree::bytes(&r, g0.raw().len() / g0.n().pow(3), g0.radpower().is_some());
+        let budget = crate::tiers::test_budgets(&bytes, 0).1;
+        let gpu_text = text.replace("t_end = 1.6", &format!("t_end = 1.6\ndevice = \"gpu\"\nout_of_core = \"auto\"\ngpu_memory_budget_gb = {:.9}", budget as f64 / 1e9));
+        let gpu_rf = numerical_relativity::runfile::parse(&gpu_text).unwrap();
+        let p = residency::plan(&bytes, 0, budget);
+        println!("GR21 plan: {}", p.describe());
+        assert!(!p.resident[0][0] && p.resident[2].iter().any(|&x| x), "a chain box on the card, the root on the host: {:?}", p.resident);
+        let base = std::env::temp_dir().join(format!("nr_gpu_ooc_chains_{}", std::process::id()));
+        let opts = RunOptions { refined_gpu: Some(crate::refined_stepper), ..Default::default() };
+        let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
+        run_with(&cpu_rf, "bbh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
+        let mut log = Vec::new();
+        run_with(&gpu_rf, "bbh", &dg, &[], &opts, |m| log.push(m.to_string())).unwrap();
+        assert!(log.iter().any(|m| m.contains(&p.describe().chars().take(40).collect::<String>())), "{log:?}");
+        println!("GR21 log: {}", log.iter().filter(|m| m.contains("out-of-core")).cloned().collect::<Vec<_>>().join(" | "));
+        let stop = RunOptions { stop_after_steps: Some(4), checkpoint_minutes: 1e9, ..opts.clone() };
+        run_with(&gpu_rf, "bbh", &dr, &[], &stop, |_| {}).unwrap();
+        run_with(&gpu_rf, "bbh", &dr, &[], &opts, |_| {}).unwrap();
+        let read = |d: &std::path::Path| RunOutput::read(&d.join("bbh.h5")).unwrap();
+        let (c, g, rs) = (read(&dc), read(&dg), read(&dr));
+        let bits = |x: &Vec<Vec<f64>>| x.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
+        for s in ["track", "constraints", "psi4"] {
+            let (sc, sg, sr) = (c.series(s).unwrap(), g.series(s).unwrap(), rs.series(s).unwrap());
+            assert!(!sc.rows.is_empty());
+            assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: the out-of-core GPU run differs from the processor");
+            assert_eq!(bits(&sc.rows), bits(&sr.rows), "{s}: the resumed out-of-core GPU run differs");
+        }
+        let tr = c.series("track").unwrap().rows.last().unwrap().clone();
+        println!("GR21 chains out of core, straight and resumed: equal to the processor bit for bit; tracked at t = 1.6: {tr:?}");
         let _ = std::fs::remove_dir_all(&base);
     }
 }

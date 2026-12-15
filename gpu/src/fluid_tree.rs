@@ -28,14 +28,24 @@
 //! the step (boxes with children) and the parent's earlier state (refined boxes); the fluid's u, q, the cells'
 //! metric, two Runge–Kutta states, the states before and after the step and two flux registers. The vertex
 //! quantities, the cells' stress-energy, the face fluxes and the rates are work arrays shared by all boxes.
+//!
+//! **Out of core** ([`crate::tiers`], roadmap 0.10): with `[evolution] out_of_core = "auto"` a tree larger than the
+//! card keeps its coarse boxes in pinned host memory; each part of a step brings onto the card what it uses (the box's
+//! own step: its spacetime, fluid and time history, its parent's states before and after its step for the band and
+//! ghost cells; per child the restriction and refluxing into it) and gives it back after. The Runge–Kutta work arrays,
+//! the states before and after a step, the registers and the evolving spacetime's cell metric are lent from a pool
+//! shared by all boxes for as long as they are used. Same kernels, same order: the same results bit for bit.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::fluid::{kernel_source, SourceFields, SOURCE_FIELDS};
 use crate::refine::REFINE_SRC;
-use crate::refine_tree::{band_stencil, fill_band, restrict_into};
+use crate::refine_tree::{band_stencil, fill_band, restrict_into, tier_report};
+use crate::tiers::{self, Access, Kind, Slot, TierStats, Tiers};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
 use numerical_relativity::fluid_tree::{cell_offset, FluidTree};
+use numerical_relativity::residency::{self, BoxBytes, GpuMemory};
 use numerical_relativity::runner::RefinedFluidStepper;
+use Access::{Read, ReadWrite, Write};
 use numerical_relativity::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Arc;
 
@@ -50,6 +60,22 @@ const NF: usize = Z4C_FIELDS + SOURCE_FIELDS;
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
 }
+
+/// The slots of a box (`FBox::field`): its spacetime, the parent's earlier spacetime, its spacetime before and after
+/// its step; its fluid's conserved and primitive variables, the cells' metric, the fluid before and after its step,
+/// the flux registers of its own step and over its parent's step.
+const ZU: usize = 0;
+const ZOLDER: usize = 1;
+const ZOLD: usize = 2;
+const ZNEW: usize = 3;
+const FU: usize = 4;
+const FQ: usize = 5;
+const MET: usize = 6;
+const UOLD: usize = 7;
+const UNEW: usize = 8;
+const OWN: usize = 9;
+const UP: usize = 10;
+const SLOTS: usize = 11;
 
 /// A box's spacetime on the GPU (none in a Cowling run).
 struct Space {
@@ -96,9 +122,42 @@ struct FBox {
     up: Option<CudaSlice<f64>>,
     own_on: bool,
     up_on: bool,
+    /// Where the slots' buffers are (in-core: on the card), and out of core whether the box stays on the card.
+    slots: Vec<Slot>,
+    resident: bool,
 }
 
 impl FBox {
+    /// Slot k's field and state (a slot of the spacetime only when there is one).
+    fn field(&mut self, k: usize) -> (&mut CudaSlice<f64>, &mut Slot) {
+        let f = match k {
+            ZU => &mut self.space.as_mut().expect("a spacetime").z.u,
+            ZOLDER => self.space.as_mut().and_then(|sp| sp.older.as_mut()).expect("a refined box's time history"),
+            ZOLD => self.space.as_mut().and_then(|sp| sp.old.as_mut()).expect("out of core: a placeholder"),
+            ZNEW => self.space.as_mut().and_then(|sp| sp.new.as_mut()).expect("out of core: a placeholder"),
+            FU => &mut self.u,
+            FQ => &mut self.q,
+            MET => &mut self.met,
+            UOLD => self.u_old.as_mut().expect("out of core: a placeholder"),
+            UNEW => self.u_new.as_mut().expect("out of core: a placeholder"),
+            OWN => self.own.as_mut().expect("out of core: a placeholder"),
+            _ => self.up.as_mut().expect("out of core: a placeholder"),
+        };
+        (f, &mut self.slots[k])
+    }
+
+    /// Slot k's values from the card or the host tier (field-major for the spacetime, cell-major for the fluid).
+    fn read(&self, gpu: &Gpu, k: usize) -> Result<Vec<f64>, String> {
+        let f = match k {
+            ZU => &self.space.as_ref().unwrap().z.u,
+            ZOLDER => self.space.as_ref().unwrap().older.as_ref().unwrap(),
+            FU => &self.u,
+            FQ => &self.q,
+            _ => unreachable!("only the persistent slots are read back"),
+        };
+        self.slots[k].read(gpu, f)
+    }
+
     fn cells(&self) -> usize {
         self.nc * self.nc * self.nc
     }
@@ -162,6 +221,8 @@ pub struct GpuFluidTree {
     scheme: (i32, i32, i32),
     /// Whole-state transfers so far: (downloads, uploads), for tests.
     transfers: std::cell::Cell<(usize, usize)>,
+    /// The tiers when the tree is out of core.
+    tiers: Option<Tiers>,
 }
 
 /// The spacetime state with the source fields (zero) after the Z4c fields of every point.
@@ -216,8 +277,31 @@ fn cell_metric(s: &Arc<device::CudaStream>, k: &Kernels, vert: &mut CudaSlice<f6
 }
 
 impl GpuFluidTree {
-    /// The state of `ft` (every box's spacetime, time history and fluid, its flags and parameters) on the GPU.
+    /// The state of `ft` (every box's spacetime, time history and fluid, its flags and parameters) on the GPU, in-core.
     pub fn new(ft: &FluidTree) -> Result<Self, String> {
+        Self::with_memory(ft, GpuMemory::default())
+    }
+
+    /// The bytes of `ft`'s boxes on the card (`residency::fluid_box`) and of the shared work arrays.
+    fn bytes(ft: &FluidTree) -> (Vec<Vec<BoxBytes>>, u64) {
+        let lv = &ft.tree.levels;
+        let boxes = (0..lv.len())
+            .map(|l| {
+                (0..lv[l].len())
+                    .map(|i| {
+                        let parent = (l > 0).then(|| lv[l - 1][lv[l][i].parent].grid.n());
+                        let kids = lv.get(l + 1).is_some_and(|next| next.iter().any(|c| c.parent == i));
+                        residency::fluid_box(lv[l][i].grid.n(), parent, ft.cowling, ft.reflux, kids)
+                    })
+                    .collect()
+            })
+            .collect();
+        let n = lv.iter().flatten().map(|nd| nd.grid.n()).max().unwrap_or(2);
+        (boxes, residency::fluid_shared(n * n * n, (n - 1).pow(3)))
+    }
+
+    /// The state of `ft` on the GPU, out of core when `mem` asks for it and the tree does not fit the budget.
+    pub fn with_memory(ft: &FluidTree, mem: GpuMemory) -> Result<Self, String> {
         let f0 = &ft.fluids[0][0];
         let g0 = &ft.tree.levels[0][0].grid;
         // the root's spacetime first: the Z4c kernels with the source fields are compiled once, the other boxes are
@@ -303,11 +387,164 @@ impl GpuFluidTree {
             excised: false,
             scheme: (f0.scheme.reconstruction.code(), f0.scheme.riemann.code(), f0.scheme.positivity as i32),
             transfers: std::cell::Cell::new((0, 0)),
+            tiers: None,
         };
+        let (bytes, shared) = Self::bytes(ft);
+        me.tiers = tiers::decide(&me.gpu, &mem, &bytes, shared)?;
         let root = me.alloc_box(ft, 0, 0, root_space)?;
         me.boxes.push(vec![root]);
+        me.adopt(0, 0)?;
         me.upload_from(ft)?;
         Ok(me)
+    }
+
+    /// What the tiers did so far (None in-core).
+    pub fn tier_stats(&self) -> Option<TierStats> {
+        self.tiers.as_ref().map(|t| t.stats)
+    }
+
+    /// The out-of-core plan (None in-core).
+    pub fn plan(&self) -> Option<&residency::Plan> {
+        self.tiers.as_ref().map(|t| &t.plan)
+    }
+
+    /// Out of core: a box just made hands its buffers to the pool's accounting; its work arrays go back to the pool
+    /// (lent again for its steps), the window's fields get placeholders, and slots made as placeholders are marked off
+    /// the card (the plan then decides which persistent ones come onto it, `apply_plan`).
+    fn adopt(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let b = &mut self.boxes[l][i];
+        if let Some(sp) = b.space.as_mut() {
+            for f in [&mut sp.z.r, &mut sp.z0, &mut sp.z1] {
+                t.adopt(f.len());
+                t.take_back(f)?;
+            }
+            sp.old = Some(t.placeholder()?);
+            sp.new = Some(t.placeholder()?);
+        }
+        for f in [&mut b.u0, &mut b.u1] {
+            t.adopt(f.len());
+            t.take_back(f)?;
+        }
+        for f in [&mut b.u_old, &mut b.u_new, &mut b.own, &mut b.up] {
+            *f = Some(t.placeholder()?);
+        }
+        for k in 0..SLOTS {
+            if b.slots[k].len == 0 {
+                continue;
+            }
+            let window = matches!(k, ZOLD | ZNEW | UOLD | UNEW | OWN | UP);
+            let (f, s) = b.field(k);
+            if !window {
+                t.adopt(f.len());
+            }
+            if f.len() != s.len {
+                s.on_device = false;
+                s.forget();
+            } else {
+                // persistent buffers go back to the pool too: the plan brings them back for a box on the card, and
+                // the upload that follows writes them (so the boxes made in a row never hold the card at once)
+                t.discard(f, s, false)?;
+            }
+        }
+        t.trim(8 * b.slots[ZU].len.max(b.slots[FU].len) as u64);
+        Ok(())
+    }
+
+    /// Out of core: bring the slots of box (l, i) onto the card for the accesses listed.
+    fn bring(&mut self, l: usize, i: usize, list: &[(usize, Access)]) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let b = &mut self.boxes[l][i];
+        for &(k, a) in list {
+            if b.slots[k].len > 0 {
+                let (f, s) = b.field(k);
+                t.bring(f, s, a)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Out of core: after an operation, a box off the card gives its slots back (changed values to the host).
+    fn release(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let b = &mut self.boxes[l][i];
+        let resident = b.resident;
+        for k in 0..SLOTS {
+            if b.slots[k].len > 0 && b.slots[k].on_device {
+                let (f, s) = b.field(k);
+                t.park(f, s, resident)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Out of core: the end of the life of slots `ks` of box (l, i) (a window closes).
+    fn discard(&mut self, l: usize, i: usize, ks: &[usize]) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let b = &mut self.boxes[l][i];
+        let resident = b.resident;
+        for &k in ks {
+            if b.slots[k].len > 0 {
+                let (f, s) = b.field(k);
+                t.discard(f, s, resident)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Out of core: the Runge–Kutta work arrays of box (l, i) lent from the pool for its step.
+    fn lend_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let b = &mut self.boxes[l][i];
+        let flen = 5 * b.cells();
+        if let Some(sp) = b.space.as_mut() {
+            let len = sp.z.nf * sp.z.n * sp.z.n * sp.z.n;
+            t.lend(&mut sp.z.r, len)?;
+            t.lend(&mut sp.z0, len)?;
+            t.lend(&mut sp.z1, len)?;
+        }
+        t.lend(&mut b.u0, flen)?;
+        t.lend(&mut b.u1, flen)
+    }
+
+    fn take_back_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let b = &mut self.boxes[l][i];
+        if let Some(sp) = b.space.as_mut() {
+            t.take_back(&mut sp.z.r)?;
+            t.take_back(&mut sp.z0)?;
+            t.take_back(&mut sp.z1)?;
+        }
+        t.take_back(&mut b.u0)?;
+        t.take_back(&mut b.u1)
+    }
+
+    /// Out of core: the plan for the current layout; boxes that change tier give their persistent buffers back or
+    /// take new ones (their values are replaced by the upload that follows).
+    fn apply_plan(&mut self, ft: &FluidTree) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        let (bytes, shared) = Self::bytes(ft);
+        let plan = residency::plan(&bytes, shared, t.plan.budget);
+        t.replan(plan, tiers::fixed_bytes(&bytes, shared));
+        for l in 0..self.boxes.len() {
+            for i in 0..self.boxes[l].len() {
+                let resident = t.resident(l, i);
+                let b = &mut self.boxes[l][i];
+                b.resident = resident;
+                for k in 0..SLOTS {
+                    if b.slots[k].len == 0 || b.slots[k].kind != Kind::Persistent {
+                        continue;
+                    }
+                    let (f, s) = b.field(k);
+                    t.discard(f, s, resident)?;
+                    if resident {
+                        t.bring(f, s, Write)?;
+                        s.forget();
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn stream(&self) -> Arc<device::CudaStream> {
@@ -320,22 +557,43 @@ impl GpuFluidTree {
         let nd = &ft.tree.levels[l][i];
         let (n, nc) = (nd.grid.n(), nd.grid.n() - 1);
         let cells = nc * nc * nc;
+        // out of core: the work arrays, the window and the time history only placeholders of one value (lent or
+        // brought when used)
+        let small = self.tiers.is_some();
+        let alloc = |len: usize| s.alloc_zeros::<f64>(if small { 1 } else { len }).map_err(err);
+        let (zlen, olen) = if self.cowling {
+            (0, 0)
+        } else {
+            let pn = if l > 0 { ft.tree.levels[l - 1][nd.parent].grid.n() } else { 0 };
+            (NF * n * n * n, NF * pn * pn * pn)
+        };
         let space = if self.cowling {
             None
         } else {
+            let storage = if small { Storage::StateOnly } else { Storage::Rk4 };
             let z = match space {
                 Some(z) => z,
-                None => self.boxes[0][0].space.as_ref().unwrap().z.sibling(n, nd.grid.h(), &with_sources(nd.grid.raw()), Storage::Rk4)?,
+                None => self.boxes[0][0].space.as_ref().unwrap().z.sibling(n, nd.grid.h(), &with_sources(nd.grid.raw()), storage)?,
             };
-            let len = NF * n * n * n;
-            let older = if l > 0 {
-                let pn = ft.tree.levels[l - 1][nd.parent].grid.n();
-                Some(s.alloc_zeros::<f64>(NF * pn * pn * pn).map_err(err)?)
-            } else {
-                None
-            };
-            Some(Space { z, z0: s.alloc_zeros::<f64>(len).map_err(err)?, z1: s.alloc_zeros::<f64>(len).map_err(err)?, old: None, new: None, older, has_older: false, stencil: None })
+            let older = if l > 0 { Some(alloc(olen)?) } else { None };
+            Some(Space { z, z0: alloc(zlen)?, z1: alloc(zlen)?, old: None, new: None, older, has_older: false, stencil: None })
         };
+        let (met_kind, refined) = (if self.cowling { Kind::Persistent } else { Kind::Window }, l > 0);
+        let p = Kind::Persistent;
+        let w = Kind::Window;
+        let slots = vec![
+            Slot::on_card(zlen, p),
+            Slot::on_card(olen, p),
+            Slot::on_card(zlen, w),
+            Slot::on_card(zlen, w),
+            Slot::on_card(5 * cells, p),
+            Slot::on_card(5 * cells, p),
+            Slot::on_card(MSZ * cells, met_kind),
+            Slot::on_card(5 * cells, w),
+            Slot::on_card(5 * cells, w),
+            Slot::on_card(if self.reflux { 15 * cells } else { 0 }, w),
+            Slot::on_card(if self.reflux && refined { 15 * cells } else { 0 }, w),
+        ];
         Ok(FBox {
             n,
             nc,
@@ -348,15 +606,17 @@ impl GpuFluidTree {
             space,
             u: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
             q: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
-            met: s.alloc_zeros::<f64>(MSZ * cells).map_err(err)?,
-            u0: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
-            u1: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
+            met: if self.cowling { s.alloc_zeros::<f64>(MSZ * cells).map_err(err)? } else { alloc(MSZ * cells)? },
+            u0: alloc(5 * cells)?,
+            u1: alloc(5 * cells)?,
             u_old: None,
             u_new: None,
             own: None,
             up: None,
             own_on: false,
             up_on: false,
+            slots,
+            resident: true,
         })
     }
 
@@ -375,15 +635,32 @@ impl GpuFluidTree {
                 && self.boxes.get(l).is_some_and(|lv| lv.len() == ft.tree.levels[l].len() && lv.iter().zip(&ft.tree.levels[l]).all(|(b, nd)| b.n == nd.grid.n() && b.parent == nd.parent));
             if !same {
                 rebuilt = true;
+                // the old boxes go first (out of core their buffers back to the pool), so both are never on the card
+                if l < self.boxes.len() {
+                    self.drop_level(l)?;
+                }
+                if let Some(t) = self.tiers.as_mut() {
+                    // room for the new boxes' states first
+                    let n = ft.tree.levels[l].iter().map(|nd| nd.grid.n()).max().unwrap_or(0);
+                    t.trim(8 * (NF * n * n * n) as u64);
+                }
                 let level = (0..ft.tree.levels[l].len()).map(|i| self.alloc_box(ft, l, i, None)).collect::<Result<Vec<_>, _>>()?;
                 if l < self.boxes.len() {
                     self.boxes[l] = level;
                 } else {
                     self.boxes.push(level);
                 }
+                for i in 0..self.boxes[l].len() {
+                    self.adopt(l, i)?;
+                }
             }
         }
+        for l in ft.tree.levels.len()..self.boxes.len() {
+            self.drop_level(l)?;
+        }
         self.boxes.truncate(ft.tree.levels.len());
+        self.apply_plan(ft)?;
+        let mut uploaded = 0;
         let (mut max_pts, mut max_cells) = (0, 0);
         for l in 0..self.boxes.len() {
             for i in 0..self.boxes[l].len() {
@@ -397,36 +674,60 @@ impl GpuFluidTree {
                 } else {
                     None
                 };
+                let gpu = Gpu { ctx: self.gpu.ctx.clone(), stream: s.clone() };
                 let b = &mut self.boxes[l][i];
                 b.origin = nd.origin;
                 b.parent = nd.parent;
                 b.off = off;
                 b.m = m;
                 b.ghost = fl.ghost();
-                s.memcpy_htod(&flat(&fl.u), &mut b.u).map_err(err)?;
-                s.memcpy_htod(&flat(&fl.q), &mut b.q).map_err(err)?;
+                let (f, sl) = b.field(FU);
+                uploaded += sl.write(&gpu, f, &flat(&fl.u))?;
+                let (f, sl) = b.field(FQ);
+                uploaded += sl.write(&gpu, f, &flat(&fl.q))?;
                 b.own_on = false;
                 b.up_on = false;
                 max_pts = max_pts.max(b.points());
                 max_cells = max_cells.max(b.cells());
-                match b.space.as_mut() {
-                    Some(sp) => {
-                        sp.z.upload_state(&with_sources(nd.grid.raw()))?;
+                match b.space.is_some() {
+                    true => {
+                        let (f, sl) = b.field(ZU);
+                        uploaded += sl.write(&gpu, f, &to_field_major(&with_sources(nd.grid.raw()), NF))?;
+                        let sp = b.space.as_mut().unwrap();
                         sp.has_older = false;
-                        if let Some(o) = ft.tree.older(l, i) {
-                            s.memcpy_htod(&to_field_major(&with_sources(o), NF), sp.older.as_mut().unwrap()).map_err(err)?;
-                            sp.has_older = true;
-                        }
                         sp.stencil = stencil;
+                        if let Some(o) = ft.tree.older(l, i) {
+                            let (f, sl) = b.field(ZOLDER);
+                            uploaded += sl.write(&gpu, f, &to_field_major(&with_sources(o), NF))?;
+                            b.space.as_mut().unwrap().has_older = true;
+                        } else if l > 0 {
+                            b.slots[ZOLDER].forget();
+                        }
                     }
-                    None => {
+                    false => {
                         // Cowling: the cells' metric of the fixed spacetime, computed once (as the processor's)
                         let zu = s.clone_htod(&to_field_major(nd.grid.raw(), Z4C_FIELDS)).map_err(err)?;
                         let mut vert = s.alloc_zeros::<f64>(VSZ * b.points()).map_err(err)?;
+                        if let Some(t) = self.tiers.as_mut() {
+                            let (f, sl) = b.field(MET);
+                            t.bring(f, sl, Write)?;
+                        }
                         cell_metric(&s, &self.k, &mut vert, &zu, b.n, b.h, &mut b.met)?;
+                        if let Some(t) = self.tiers.as_mut() {
+                            let resident = b.resident;
+                            let (f, sl) = b.field(MET);
+                            let before = t.stats.to_host;
+                            t.park(f, sl, resident)?;
+                            // written from the processor's data: counted as uploaded, not as streamed
+                            uploaded += t.stats.to_host - before;
+                            t.stats.to_host = before;
+                        }
                     }
                 }
             }
+        }
+        if let Some(t) = self.tiers.as_mut() {
+            t.stats.uploaded += uploaded;
         }
         // the shared work arrays, for the largest box
         let w = &mut self.w;
@@ -444,20 +745,37 @@ impl GpuFluidTree {
         Ok(())
     }
 
+    /// Out of core: the boxes of level l give their buffers back to the pool's accounting (they are about to go).
+    fn drop_level(&mut self, l: usize) -> Result<(), String> {
+        let Some(t) = self.tiers.as_mut() else { return Ok(()) };
+        for b in self.boxes[l].iter_mut() {
+            for k in 0..SLOTS {
+                if b.slots[k].len > 0 && b.slots[k].on_device {
+                    let (f, s) = b.field(k);
+                    t.discard(f, s, false)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Copy the GPU state into `ft` (every box's spacetime and time history, conserved and primitive variables,
     /// the time, the excision flag); `ft` must have the same layout. The cells' metric of `ft` is left as it was:
     /// on the processor it is recomputed from the spacetime before it is next used (Cowling: it does not change).
     pub fn download_into(&self, ft: &mut FluidTree) -> Result<(), String> {
-        let s = self.stream();
         for (l, level) in self.boxes.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
                 assert_eq!((ft.tree.levels[l][i].grid.n(), ft.tree.levels[l][i].origin), (b.n, b.origin), "box ({l}, {i}): the layouts differ");
                 if let Some(sp) = &b.space {
                     let mut all = vec![0.0; NF * b.points()];
-                    sp.z.download_state(&mut all)?;
+                    if b.slots[ZU].on_device {
+                        sp.z.download_state(&mut all)?;
+                    } else {
+                        all = to_point_major(&b.read(&self.gpu, ZU)?, NF);
+                    }
                     ft.tree.levels[l][i].grid.raw_mut().copy_from_slice(&without_sources(&all));
                     let older = match (&sp.older, sp.has_older) {
-                        (Some(o), true) => Some(without_sources(&to_point_major(&s.clone_dtoh(o).map_err(err)?, NF))),
+                        (Some(_), true) => Some(without_sources(&to_point_major(&b.read(&self.gpu, ZOLDER)?, NF))),
                         _ => None,
                     };
                     ft.tree.set_older(l, i, older);
@@ -466,8 +784,8 @@ impl GpuFluidTree {
                     ft.tree.set_older(l, i, None);
                 }
                 let f = &mut ft.fluids[l][i];
-                f.u = chunk(&s.clone_dtoh(&b.u).map_err(err)?);
-                f.q = chunk(&s.clone_dtoh(&b.q).map_err(err)?);
+                f.u = chunk(&b.read(&self.gpu, FU)?);
+                f.q = chunk(&b.read(&self.gpu, FQ)?);
                 f.excised = self.excised;
             }
         }
@@ -483,6 +801,16 @@ impl GpuFluidTree {
         for (l, level) in self.boxes.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
                 let nc = b.cells();
+                if !b.slots[FU].on_device {
+                    // a box in host memory: D and ρ straight from there
+                    let (u, q) = (b.read(&self.gpu, FU)?, b.read(&self.gpu, FQ)?);
+                    let f = &mut ft.fluids[l][i];
+                    for p in 0..nc {
+                        f.u[p][0] = u[5 * p];
+                        f.q[p][0] = q[5 * p];
+                    }
+                    continue;
+                }
                 let n = nc as i64;
                 let mut k = s.launch_builder(&self.k.density);
                 k.arg(&b.u).arg(&b.q).arg(&mut self.w.dens).arg(&n);
@@ -687,11 +1015,32 @@ impl GpuFluidTree {
 
     /// Advance box (l, i) and its subtree by `dt`, as `FluidTree`'s `advance`: its step, its children's two
     /// steps each, then per child (in index order) the time history, the restriction of spacetime and fluid,
-    /// and the refluxing; then the box's primitives.
+    /// and the refluxing; then the box's primitives. Out of core, each part brings what it uses onto the card and
+    /// gives it back after.
     fn advance(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> Result<(), String> {
         let s = self.stream();
         let kids = self.children(l, i);
         let has_kids = !kids.is_empty();
+        // the box's own step: its spacetime, fluid, cell metric and time history, the register over its parent's
+        // step, and with children its states before and after the step and its own register; its parent's states
+        // before and after its step for the band and ghost cells
+        let mut own = vec![(ZU, ReadWrite), (FU, ReadWrite), (FQ, ReadWrite), (MET, if self.cowling { Read } else { Write })];
+        let b = &self.boxes[l][i];
+        if b.space.as_ref().is_some_and(|sp| sp.has_older) {
+            own.push((ZOLDER, Read));
+        }
+        if b.up_on {
+            own.push((UP, ReadWrite));
+        }
+        if has_kids {
+            own.extend([(ZOLD, Write), (ZNEW, Write), (UOLD, Write), (UNEW, Write), (OWN, Write)]);
+        }
+        let pi = b.parent;
+        self.bring(l, i, &own)?;
+        if l > 0 {
+            self.bring(l - 1, pi, &[(ZOLD, Read), (ZNEW, Read), (UOLD, Read), (UNEW, Read)])?;
+        }
+        self.lend_scratch(l, i)?;
         {
             let b = &mut self.boxes[l][i];
             let cells = b.cells();
@@ -709,10 +1058,7 @@ impl GpuFluidTree {
             }
         }
         self.rk3_box(l, i, dt, s0, ds).map_err(|e| format!("box ({l}, {i}): {e}"))?;
-        if !has_kids {
-            return Ok(());
-        }
-        {
+        if has_kids {
             let b = &mut self.boxes[l][i];
             if let Some(sp) = b.space.as_mut() {
                 let len = sp.z.u.len();
@@ -721,11 +1067,26 @@ impl GpuFluidTree {
             let cells = b.cells();
             s.memcpy_dtod(&b.u, ensure(&s, &mut b.u_new, 5 * cells)?).map_err(err)?;
         }
+        self.take_back_scratch(l, i)?;
+        if l > 0 {
+            self.release(l - 1, pi)?;
+        }
+        // the evolving spacetime's cell metric lives until the box's primitives are updated: without children that
+        // was the end of its step (so it is not written to the host), with children after them
+        let met = if self.cowling { None } else { Some(MET) };
+        if !has_kids {
+            self.discard(l, i, &met.into_iter().collect::<Vec<_>>())?;
+            return self.release(l, i);
+        }
+        self.release(l, i)?;
         for c in kids {
             {
-                let ch = &mut self.boxes[l + 1][c];
-                ch.up_on = self.reflux;
-                if ch.up_on {
+                let up_on = self.reflux;
+                self.boxes[l + 1][c].up_on = up_on;
+                if up_on {
+                    // the child's register over this step: on the card until its steps give it back
+                    self.bring(l + 1, c, &[(UP, Write)])?;
+                    let ch = &mut self.boxes[l + 1][c];
                     let cells = ch.cells();
                     let up = ensure(&s, &mut ch.up, 15 * cells)?;
                     s.memset_zeros(up).map_err(err)?;
@@ -734,29 +1095,42 @@ impl GpuFluidTree {
             for half in 0..2 {
                 self.advance(l + 1, c, 0.5 * dt, 0.5 * half as f64, 0.5)?;
             }
-            let (lo, hi) = self.boxes.split_at_mut(l + 1);
-            let (p, ch) = (&mut lo[l][i], &mut hi[0][c]);
-            if let (Some(ps), Some(cs), Some((_, f_restrict))) = (p.space.as_mut(), ch.space.as_mut(), self.k.band.as_ref()) {
-                s.memcpy_dtod(ps.old.as_ref().unwrap(), cs.older.as_mut().unwrap()).map_err(err)?;
-                cs.has_older = true;
-                restrict_into(f_restrict, &mut ps.z, p.origin, &cs.z, ch.origin)?;
+            self.bring(l, i, &[(ZOLD, Read), (ZU, ReadWrite), (FU, ReadWrite), (OWN, Read)])?;
+            self.bring(l + 1, c, &[(ZOLDER, Write), (ZU, Read), (FU, Read), (UP, Read)])?;
+            {
+                let (lo, hi) = self.boxes.split_at_mut(l + 1);
+                let (p, ch) = (&mut lo[l][i], &mut hi[0][c]);
+                if let (Some(ps), Some(cs), Some((_, f_restrict))) = (p.space.as_mut(), ch.space.as_mut(), self.k.band.as_ref()) {
+                    s.memcpy_dtod(ps.old.as_ref().unwrap(), cs.older.as_mut().unwrap()).map_err(err)?;
+                    cs.has_older = true;
+                    restrict_into(f_restrict, &mut ps.z, p.origin, &cs.z, ch.origin)?;
+                }
+                let (pnc, cnc, m, ghost) = (p.nc as i32, ch.nc as i32, ch.m as i32, ch.ghost as i32);
+                let off = ch.off.map(|v| v as i32);
+                let mut kb = s.launch_builder(&self.k.restrict);
+                kb.arg(&mut p.u).arg(&ch.u).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost);
+                unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
+                if self.reflux {
+                    let hp = p.h;
+                    let mut kb = s.launch_builder(&self.k.reflux);
+                    kb.arg(&mut p.u).arg(p.own.as_ref().unwrap()).arg(ch.up.as_ref().unwrap()).arg(&pnc).arg(&cnc);
+                    kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost);
+                    unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
+                }
+                ch.up_on = false;
             }
-            let (pnc, cnc, m, ghost) = (p.nc as i32, ch.nc as i32, ch.m as i32, ch.ghost as i32);
-            let off = ch.off.map(|v| v as i32);
-            let mut kb = s.launch_builder(&self.k.restrict);
-            kb.arg(&mut p.u).arg(&ch.u).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost);
-            unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
-            if self.reflux {
-                let hp = p.h;
-                let mut kb = s.launch_builder(&self.k.reflux);
-                kb.arg(&mut p.u).arg(p.own.as_ref().unwrap()).arg(ch.up.as_ref().unwrap()).arg(&pnc).arg(&cnc);
-                kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost);
-                unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
-            }
-            ch.up_on = false;
+            self.discard(l + 1, c, &[UP])?;
+            self.release(l + 1, c)?;
+            self.release(l, i)?;
         }
         self.boxes[l][i].own_on = false;
-        self.update_primitives(l, i).map_err(|e| format!("box ({l}, {i}): {e}"))
+        self.bring(l, i, &[(FU, ReadWrite), (FQ, ReadWrite), (MET, Read)])?;
+        self.update_primitives(l, i).map_err(|e| format!("box ({l}, {i}): {e}"))?;
+        self.release(l, i)?;
+        // the window closes
+        let mut ks = vec![ZOLD, ZNEW, UOLD, UNEW, OWN];
+        ks.extend(met);
+        self.discard(l, i, &ks)
     }
 }
 
@@ -779,12 +1153,16 @@ impl RefinedFluidStepper for GpuFluidTree {
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) {
         GpuFluidTree::set_excision(self, lapse, radius, centre)
     }
+    fn memory_report(&self) -> Option<String> {
+        self.tiers.as_ref().map(|t| tier_report(&t.plan, &t.stats))
+    }
 }
 
 /// The GPU stepper of the run-file runner for stars on refined levels (`[evolution] device = "gpu"` with
-/// `kind = "tov"` and levels > 1, or `kind = "stars"`). Pass it as `RunOptions::refined_fluid_gpu`.
-pub fn fluid_tree_stepper(ft: &FluidTree) -> Result<Box<dyn RefinedFluidStepper>, String> {
-    Ok(Box::new(GpuFluidTree::new(ft)?))
+/// `kind = "tov"` and levels > 1, or `kind = "stars"`), out of core when `mem` asks for it. Pass it as
+/// `RunOptions::refined_fluid_gpu`.
+pub fn fluid_tree_stepper(ft: &FluidTree, mem: &GpuMemory) -> Result<Box<dyn RefinedFluidStepper>, String> {
+    Ok(Box::new(GpuFluidTree::with_memory(ft, *mem)?))
 }
 
 #[cfg(test)]

@@ -367,6 +367,9 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::runfile::XctsSpec, 
 /// the four cells of margin the finder's stencils need (the start is 1.3 × r0 about its centre).
 pub fn validate(rf: &RunFile) -> Result<(), String> {
     let g = &rf.grid;
+    if rf.evolution.gpu_memory.out_of_core && rf.initial_data.is_star() && !refined_fluid_run(rf) {
+        return Err("[evolution] out_of_core applies to refinement trees (vacuum runs, and stars with [grid] levels > 1 or kind = \"stars\"); a star on one level evolves in the card's memory".into());
+    }
     let punctures = rf.initial_data.puncture_positions();
     // extraction spheres must lie inside the coarsest level with the interpolation's margin
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
@@ -472,6 +475,9 @@ pub fn describe(rf: &RunFile) -> String {
             s += &format!("; on the GPU about {:.2} GB of its memory", (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9);
         }
     }
+    if rf.evolution.device == "gpu" && rf.evolution.gpu_memory.out_of_core {
+        s += &format!("; {}", gpu_memory_plan(rf));
+    }
     if let Some(a) = &g.adaptive {
         let st = &a.settings;
         s += &format!(
@@ -536,6 +542,62 @@ pub fn describe(rf: &RunFile) -> String {
         );
     }
     s
+}
+
+/// The boxes of `rf`'s layout as laid out at the start (per level: points per side and parent index), from the grid
+/// section alone: single boxes up to the common region, then one chain box per puncture or star.
+fn initial_boxes(rf: &RunFile) -> Vec<Vec<(usize, usize)>> {
+    let g = &rf.grid;
+    let n_obj = rf.initial_data.follow_positions().len().max(1);
+    (0..g.levels)
+        .map(|l| match g.chains_from {
+            Some(c) if l >= c => (0..n_obj).map(|k| (g.chain_points, if l == c { 0 } else { k })).collect(),
+            _ => vec![(g.points_of_level(l), 0)],
+        })
+        .collect()
+}
+
+/// What `nr-run check` says about an out-of-core GPU run (`[evolution] out_of_core = "auto"`): the memory in-core, and
+/// the plan for the budget (`gpu_memory_budget_gb`, or else a card with 24 GB free, an RTX 4090's) when the tree does
+/// not fit it.
+fn gpu_memory_plan(rf: &RunFile) -> String {
+    use crate::residency::{fluid_box, fluid_shared, z4c_box, plan};
+    // the boxes as the run lays them out (chains that start merged are one box); from the grid section alone if that
+    // fails (the run's own checks then say why)
+    let layout = match layout(rf) {
+        Ok(r) => r.levels.iter().map(|lv| lv.iter().map(|nd| (nd.grid.n(), nd.parent)).collect()).collect(),
+        Err(_) => initial_boxes(rf),
+    };
+    let fluid = refined_fluid_run(rf);
+    let cowling = rf.evolution.cowling;
+    let bytes: Vec<Vec<_>> = (0..layout.len())
+        .map(|l| {
+            (0..layout[l].len())
+                .map(|i| {
+                    let (n, p) = layout[l][i];
+                    let parent = (l > 0).then(|| layout[l - 1][p].0);
+                    let kids = layout.get(l + 1).is_some_and(|next| next.iter().any(|c| c.1 == i));
+                    if fluid { fluid_box(n, parent, cowling, true, kids) } else { z4c_box(n, 22, parent, kids, l == 0) }
+                })
+                .collect()
+        })
+        .collect();
+    let shared = if fluid {
+        let largest = layout.iter().flatten().map(|b| b.0).max().unwrap_or(1);
+        fluid_shared(largest.pow(3), (largest - 1).pow(3))
+    } else {
+        0
+    };
+    let mem = &rf.evolution.gpu_memory;
+    let (budget, whose) = match mem.budget {
+        Some(b) => (b, "the run file's budget".to_string()),
+        None => (mem.budget_for(24_000_000_000), "a card with 24 GB free, less 1 GB; at run time the card's own free memory decides".to_string()),
+    };
+    let in_core = shared + bytes.iter().flatten().map(|b| b.in_core).sum::<u64>();
+    if in_core <= budget {
+        return format!("out-of-core: the tree fits ({:.2} GB in-core, budget {:.2} GB: {whose}): it evolves in-core", in_core as f64 / 1e9, budget as f64 / 1e9);
+    }
+    format!("{} (planned for {whose})", plan(&bytes, shared, budget).describe())
 }
 
 /// Run `rf`, writing `out_dir/<name>.h5`. `attrs` go into the file (version, git commit, run file).
@@ -627,10 +689,16 @@ pub trait RefinedStepper {
         }
         Ok(report)
     }
+    /// Out of core (`[evolution] out_of_core = "auto"`): which boxes stay on the card and what was streamed, for the
+    /// run's log; None in-core.
+    fn memory_report(&self) -> Option<String> {
+        None
+    }
 }
 
-/// Makes a [`RefinedStepper`] from the processor hierarchy (the state to start from).
-pub type RefinedStepperFactory = fn(&RefinedTree) -> Result<Box<dyn RefinedStepper>, String>;
+/// Makes a [`RefinedStepper`] from the processor hierarchy (the state to start from) and the run's use of the card's
+/// memory (`[evolution] out_of_core`, `gpu_memory_budget_gb`).
+pub type RefinedStepperFactory = fn(&RefinedTree, &crate::residency::GpuMemory) -> Result<Box<dyn RefinedStepper>, String>;
 
 /// Makes a [`StarStepper`] from the processor objects (the state to start from) and the Cowling flag.
 pub type StarStepperFactory = fn(&crate::fluid3d::FluidZ4c, bool) -> Result<Box<dyn StarStepper>, String>;
@@ -666,11 +734,16 @@ pub trait RefinedFluidStepper {
     fn excised(&self) -> bool;
     /// Set the hydro-excision of every box, as `FluidTree::set_excision`.
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]);
+    /// Out of core (`[evolution] out_of_core = "auto"`): which boxes stay on the card and what was streamed, for the
+    /// run's log; None in-core.
+    fn memory_report(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Makes a [`RefinedFluidStepper`] from the processor objects (the state to start from; its Cowling and refluxing
-/// flags, gauge parameters and dissipation are the run's).
-pub type RefinedFluidStepperFactory = fn(&crate::fluid_tree::FluidTree) -> Result<Box<dyn RefinedFluidStepper>, String>;
+/// flags, gauge parameters and dissipation are the run's) and the run's use of the card's memory.
+pub type RefinedFluidStepperFactory = fn(&crate::fluid_tree::FluidTree, &crate::residency::GpuMemory) -> Result<Box<dyn RefinedFluidStepper>, String>;
 
 /// A little-endian byte stream for checkpoints.
 struct Ck(Vec<u8>);
@@ -1051,7 +1124,11 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         "gpu" => {
             let make = opts.refined_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use nr-run)")?;
             log(&format!("{name}: evolving on the GPU"));
-            Some(make(&r)?)
+            let g = make(&r, &rf.evolution.gpu_memory)?;
+            if let Some(m) = g.memory_report() {
+                log(&format!("{name}: {m}"));
+            }
+            Some(g)
         }
         _ => None,
     };
@@ -1312,6 +1389,9 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     }
     let timing = times.report(start.elapsed().as_secs_f64());
     log(&format!("{name}: time per phase: {timing}"));
+    if let Some(m) = gpu.as_ref().and_then(|g| g.memory_report()) {
+        log(&format!("{name}: {m}"));
+    }
     out.set_attr("timing", &timing);
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
     out.write(&path)?;
