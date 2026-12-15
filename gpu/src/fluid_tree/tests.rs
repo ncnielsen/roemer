@@ -446,6 +446,68 @@ count = 10
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// GR-branch: a run branched from a checkpoint (`nr-run run --from`) on the GPU. The checkpoint written on the
+    /// processor at t = 0.75; the GPU branch with the same numerics writes the processor's straight rows from there
+    /// on bit for bit (the tracers restored); a GPU branch with dissipation 0.3 and Courant 0.2 from a checkpoint
+    /// written on the GPU runs (its steps counted from the checkpoint's time).
+    #[test]
+    fn gpu_branch_from_a_checkpoint() {
+        if !gpu_available() {
+            println!("GR-branch skipped: no GPU device");
+            return;
+        }
+        let text = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 25
+levels = 2
+follow = 1
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.5
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "tracers"
+every = 0.25
+count = 6
+"#;
+        let base = std::env::temp_dir().join(format!("nr_gpu_branch_{}", std::process::id()));
+        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
+        let gpu_text = text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"");
+        let gpu_rf = numerical_relativity::runfile::parse(&gpu_text).unwrap();
+        let gpu = RunOptions { refined_fluid_gpu: Some(crate::fluid_tree_stepper), ..Default::default() };
+        let stop = |o: &RunOptions| RunOptions { stop_after_steps: Some(3), checkpoint_minutes: 1e9, ..o.clone() };
+        let (straight, cpu_stop, gpu_stop) = (base.join("straight"), base.join("cpu_stop"), base.join("gpu_stop"));
+        run_with(&cpu_rf, "star", &straight, &[], &RunOptions::default(), |_| {}).unwrap();
+        run_with(&cpu_rf, "star", &cpu_stop, &[], &stop(&RunOptions::default()), |_| {}).unwrap();
+        // the device is a numerics key: a GPU run branches from the processor's checkpoint
+        let same = base.join("same");
+        run_with(&gpu_rf, "star", &same, &[], &RunOptions { branch_from: Some(cpu_stop.join("checkpoints/star.ckpt")), ..gpu.clone() }, |_| {}).unwrap();
+        let (a, b) = (RunOutput::read(&straight.join("star.h5")).unwrap(), RunOutput::read(&same.join("star.h5")).unwrap());
+        let mut n = 0;
+        for s in ["fluid", "tracers", "tracers_0003"] {
+            let after: Vec<Vec<f64>> = a.series(s).unwrap().rows.iter().filter(|r| r[0] >= 0.75 - 1e-9).cloned().collect();
+            assert_eq!(bits(&after), bits(&b.series(s).unwrap().rows), "{s}: the GPU branch differs from the straight run");
+            n += after.len();
+        }
+        // a GPU checkpoint, branched on the GPU with other numerics
+        run_with(&gpu_rf, "star", &gpu_stop, &[], &stop(&gpu), |_| {}).unwrap();
+        let other = numerical_relativity::runfile::parse(&gpu_text.replace("t_end = 1.5", "t_end = 1.55\ndissipation = 0.3\ncourant = 0.2")).unwrap();
+        let br = base.join("other");
+        run_with(&other, "star", &br, &[], &RunOptions { branch_from: Some(gpu_stop.join("checkpoints/star.ckpt")), ..gpu.clone() }, |_| {}).unwrap();
+        let o = RunOutput::read(&br.join("star.h5")).unwrap();
+        assert_eq!(o.attr("branch_t0"), Some("0.75"));
+        let last = o.series("fluid").unwrap().rows.last().unwrap().clone();
+        assert!(last[0] > 1.3 && last.iter().all(|v| v.is_finite()), "{last:?}");
+        println!("GR-branch: {n} rows of the GPU branch equal the processor's straight run from t = 0.75; the GPU branch with dissipation 0.3, Courant 0.2 ran to t = {}", last[0]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// GR15: imported LORENE data on refined levels on the GPU (roadmaps 5g + 5f): a synthetic data set in
     /// lorene-export's format (a TOV star, K = 100, Γ = 2, with a made-up shift, extrinsic curvature and velocity)
     /// evaluated at the points and cell centres `nr-run lorene-points` writes for two fixed levels, coupled to Z4c,

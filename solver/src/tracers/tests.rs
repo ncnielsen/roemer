@@ -32,7 +32,7 @@ fn flow(v: [f64; 3], alpha: f64, beta: [f64; 3]) -> Sample {
 }
 
 fn observer(positions: Vec<[f64; 3]>) -> TracerObserver {
-    TracerObserver { name: "tracers".into(), spec: TracerSpec { placement: Placement::Positions(positions), integrate_every: 1, criterion: Criterion::Bernoulli }, tracers: Vec::new(), mass_per_tracer: f64::NAN, dt: 0.1 }
+    TracerObserver { name: "tracers".into(), spec: TracerSpec { placement: Placement::Positions(positions), integrate_every: 1, criterion: Criterion::Bernoulli }, tracers: Vec::new(), mass_per_tracer: f64::NAN, dt: 0.1, placed: false }
 }
 
 /// Run the observer on `field` from t = 0 to `t_end` in `n` steps (the field's time set before each step).
