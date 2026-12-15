@@ -601,7 +601,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       studies). Open until format 3: the upgrade-step mechanism itself (nothing to upgrade yet).*
 - [x] 6x-g. Study plugins (user decision 13 Dec 2026, option 1 of three: compiled-in plugins; rejected: loading
       shared libraries at run time (no stable Rust ABI, unsafe), separate `nr-run-<kind>` programs (whole runs
-      only)). Step 2:
+      only)). Step 2 (scheduled for 1.0 by the user, 15 Dec 2026, as part of the stable interface; formerly tied to 6x-d):
       plugins also provide format-2 kinds (initial data, sources, observers).
 
 - [x] 6x. Keeps format 1 files working.
@@ -783,6 +783,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 19:26: user: 6x-g step 2 (plugins that add pieces to format-2 run files: an initial-data kind, a source, an observer) goes into 1.0 with the stable interface.
 - 15 Dec 2026, 19:19: hardware split (user): 0.10's frontier study runs at home on the RTX 4090 (commodity hardware); 0.11's runs in parallel on rented GPUs (each rental approved with price and stop time), GPU tests of new code on short rentals or at checkpoint pauses. Claims: 0.10 "run on commodity hardware"; 0.11 "run on rented data-centre GPUs; bit for bit the same on an RTX 4090, which reproduces it in N days" (N measured).
 - 15 Dec 2026, 19:12: 0.11 plan (user): 5i, 5j (Proca stars; superradiance to 0.12), 7b generalized harmonic formulation and 2n excision moved into 0.11, 5k scalar–Gauss–Bonnet in the full theory (modified harmonic gauge), 7g cosmology; studies: scalar-induced GWs (frontier), boson-star head-on and GH binary black hole vs Z4c and SXS:BBH:1132 (benchmarks); 7a DG stays in 1.0. About 4 weeks of software after 0.10, 0.11 around mid-February. Website versions table updated.
 - 15 Dec 2026, 19:10: 0.11 planning (user): superradiance (part of 5j) moves to 0.12 with excision and hyperboloidal slices; 0.11's frontier study is scalar-induced gravitational waves in full GR (arXiv 2612.13345 / 2612.13329, with 7g); benchmark a boson-star head-on collision (parameters from the source). Open: how to do scalar–Gauss–Bonnet (order-reduced in Z4c, or the full theory with the generalized harmonic formulation). Fine benchmark run: renting one H100 SXM (RunPod, $4.39/h, stop after 48 h, at most $211; user approved).
