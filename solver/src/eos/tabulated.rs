@@ -44,6 +44,8 @@
 //! sign change: the Y_e node of smallest |μ_ν|. Between density nodes Y_e^β is linear in ln ρ. The cold pressure is
 //! p(ρ, T_cold, Y_e^β(ρ)); its inverse by bisection in ln ρ.
 
+#![allow(clippy::needless_range_loop, clippy::neg_cmp_op_on_partial_ord)] // index loops over the table's axes; !(a > b) keeps NaN on the safe side
+
 use super::{exp, ln, C_CGS, DENSITY_UNIT_CGS};
 
 /// Quantities per table node: ln p, ln(ε + shift), χ = ∂p/∂ρ|_ε, κ = ∂p/∂ε|_ρ.
@@ -240,7 +242,7 @@ impl Table {
         b.create_dataset("logtemp").with_f64_data(&lt);
         b.create_dataset("ye").with_f64_data(&ye);
         b.create_dataset("energy_shift").with_f64_data(&[shift_cgs]);
-        let mut cols: Vec<Vec<f64>> = vec![Vec::with_capacity(n); 7];
+        let mut cols: Vec<Vec<f64>> = (0..7).map(|_| Vec::with_capacity(n)).collect();
         for k in 0..ny {
             for j in 0..nt {
                 for i in 0..nr {

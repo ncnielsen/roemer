@@ -695,10 +695,8 @@ fn fluid_section(root: &toml::Table, id: &toml::Table, initial_data: InitialData
             return Err(format!("[fluid.eos] {what} = {t} MeV lies outside the table ({t0:.4e} to {t1:.4e} MeV)"));
         }
     }
-    if let Some(y) = spec.atm_ye {
-        if !(y >= y0 && y <= y1) {
-            return Err(format!("[fluid.eos] atm_ye = {y} lies outside the table ({y0} to {y1})"));
-        }
+    if let Some(y) = spec.atm_ye.filter(|y| !(*y >= y0 && *y <= y1)) {
+        return Err(format!("[fluid.eos] atm_ye = {y} lies outside the table ({y0} to {y1})"));
     }
     if let Some(k) = ["k", "gamma", "eos", "gamma_th"].iter().find(|k| id.contains_key(**k)) {
         return Err(format!("[initial_data] {k}: the equation of state is the table of [fluid.eos]; leave {k} out"));
@@ -718,10 +716,10 @@ fn fluid_section(root: &toml::Table, id: &toml::Table, initial_data: InitialData
             Ok(InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, eos: Some(es) })
         }
         InitialDataSpec::Stars { gamma, rho_atm, stars, .. } => {
-            if let Some(toml::Value::Array(a)) = id.get("star") {
-                if a.iter().any(|s| s.as_table().is_some_and(|t| t.contains_key("k"))) {
-                    return Err("[[initial_data.star]] k: the equation of state is the table of [fluid.eos]; leave k out".into());
-                }
+            if let Some(toml::Value::Array(a)) = id.get("star")
+                && a.iter().any(|s| s.as_table().is_some_and(|t| t.contains_key("k")))
+            {
+                return Err("[[initial_data.star]] k: the equation of state is the table of [fluid.eos]; leave k out".into());
             }
             check_rho(rho_atm, &stars.iter().map(|s| s.rho_c).collect::<Vec<_>>())?;
             Ok(InitialDataSpec::Stars { gamma, rho_atm, stars, eos: Some(es) })
