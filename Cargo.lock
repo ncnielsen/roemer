@@ -178,7 +178,7 @@ dependencies = [
 
 [[package]]
 name = "legacy"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "mimalloc",
  "numerical-relativity",
@@ -273,7 +273,7 @@ dependencies = [
 
 [[package]]
 name = "nr-farm"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "hdf5-pure",
  "serde",
@@ -282,7 +282,7 @@ dependencies = [
 
 [[package]]
 name = "nr-run"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "numerical-relativity",
  "numerical-relativity-gpu",
@@ -319,7 +319,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "hdf5-pure",
  "mimalloc",
@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-gpu"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "cudarc",
  "libloading 0.8.9",
@@ -339,7 +339,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-python"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "nr-run",
  "numerical-relativity",
@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-tensor"
-version = "0.8.1"
+version = "0.8.2"
 
 [[package]]
 name = "numpy"
@@ -488,6 +488,13 @@ checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
 dependencies = [
  "crossbeam-deque",
  "crossbeam-utils",
+]
+
+[[package]]
+name = "roemer"
+version = "0.8.2"
+dependencies = [
+ "numerical-relativity",
 ]
 
 [[package]]

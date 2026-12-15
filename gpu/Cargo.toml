@@ -1,6 +1,6 @@
 [package]
 name = "numerical-relativity-gpu"
-description = "GPU backend (CUDA and HIP) for the numerical-relativity solver: Z4c, mesh refinement and fluids on NVIDIA and AMD cards, also out-of-core, bit for bit equal to the CPU code"
+description = "GPU backend (CUDA and HIP) for Roemer, the numerical-relativity software: Z4c, mesh refinement and fluids on NVIDIA and AMD cards, also out-of-core, bit for bit equal to the CPU code"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,7 +14,7 @@ categories.workspace = true
 
 [dependencies]
 rayon = "1"
-numerical-relativity = { path = "../solver", version = "0.8.1" }
+numerical-relativity = { path = "../solver", version = "0.8.2" }
 cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
 libloading = { version = "0.8", optional = true }
 

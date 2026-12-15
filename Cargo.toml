@@ -8,6 +8,7 @@ members = [
     "nr-run",
     "farm",
     "python",
+    "roemer",
 ]
 # Everything but `legacy` builds on stable Rust. Nightly + Enzyme is needed for the
 # tensor crate's `autodiff` feature and for `legacy` (ADM evolution, Newton solver):
@@ -20,7 +21,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "0.8.1"
+version = "0.8.2"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["Niels Christian Nielsen"]
@@ -28,7 +29,7 @@ repository = "https://github.com/ncnielsen/tensor"
 homepage = "https://numericalsolution.com"
 readme = "README.md"
 rust-version = "1.88"
-keywords = ["numerical-relativity", "general-relativity", "einstein", "gpu", "simulation"]
+keywords = ["roemer", "numerical-relativity", "general-relativity", "einstein", "gpu"]
 categories = ["science", "simulation", "mathematics"]
 
 [profile.release]
