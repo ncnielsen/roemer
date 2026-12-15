@@ -47,6 +47,7 @@ fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
             // a tabulated EOS: D Y_e and Y_e (empty otherwise)
             count(&f.dye, &g.dye);
             count(&f.ye, &g.ye);
+            count(&f.temp, &g.temp);
         }
     }
     (diff, total, max)
@@ -766,7 +767,7 @@ fn gpu_refined_schemes_match_cpu() {
 
 /// GF17 (roadmap 0.10): a TOV star from a tabulated EOS (the synthetic table of GF16: cold polytrope K = 100, Γ = 2
 /// with an ideal-gas thermal part, its β-equilibrium Y_e(ρ), the cold slice at 10⁻³ MeV) on two levels (h = 0.7,
-/// 0.35), coupled to Z4c and Cowling: after every coarse step every value of every box, D Y_e and Y_e included,
+/// 0.35), coupled to Z4c and Cowling: after every coarse step every value of every box, D Y_e, Y_e and T included,
 /// equals the processor's bit for bit.
 #[test]
 fn gpu_refined_table_star_matches_cpu() {
@@ -789,7 +790,7 @@ fn gpu_refined_table_star_matches_cpu() {
             total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
         }
         println!(
-            "GF17 table star on 2 levels, {}, 3 coarse steps: 0 of {total} values differ (D Ye and Ye included); rho_c {:.6e}, integral of D Ye {:.6e}",
+            "GF17 table star on 2 levels, {}, 3 coarse steps: 0 of {total} values differ (D Ye, Ye and T included); rho_c {:.6e}, integral of D Ye {:.6e}",
             if cowling { "Cowling" } else { "coupled to Z4c" },
             cpu.density_at([0.0; 3]),
             cpu.total_ye()
@@ -799,7 +800,7 @@ fn gpu_refined_table_star_matches_cpu() {
 
 /// GR23 (roadmap 0.10): Y_e advected across the edge of a refined box (flat space, the synthetic ideal-gas table of
 /// `numerical_relativity::eos::tabulated::ideal_gas`, a blob with Y_e up to 0.45 in a background of 0.1, WENO-Z and
-/// HLLC on one pass, MC and HLLE on the other), with refluxing: every value, D Y_e and Y_e included, equals the
+/// HLLC on one pass, MC and HLLE on the other), with refluxing: every value, D Y_e, Y_e and T included, equals the
 /// processor's after every step, and so does ∫ D Y_e, which stays what it was to round-off.
 #[test]
 fn gpu_ye_refluxing_matches_cpu() {

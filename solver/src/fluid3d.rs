@@ -107,7 +107,7 @@ impl Atmosphere {
 
     /// The pointwise physics with the floor `rho` (the local ρ_atm(x)) and this treatment.
     pub(crate) fn valencia<'a>(&self, eos: &'a Eos, rho: f64) -> Valencia<'a> {
-        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16), ye: 0.0, ye_r: 0.0 }
+        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16), ye: 0.0, ye_r: 0.0, lt: 0.0, lt_r: 0.0 }
     }
 }
 
@@ -452,6 +452,9 @@ pub(crate) struct Valencia<'a> {
     /// the cell above the face (the positivity limiter).
     pub(crate) ye: f64,
     pub(crate) ye_r: f64,
+    /// The same for y = ln T (MeV): a table's states carry their temperature ([`crate::fluid_cells`]).
+    pub(crate) lt: f64,
+    pub(crate) lt_r: f64,
 }
 
 impl<'a> Valencia<'a> {
@@ -467,16 +470,16 @@ impl<'a> Valencia<'a> {
         self.eos.atm_pressure(self.rho_atm)
     }
 
-    /// The same physics with the electron fractions `ye` (left, or the state) and `ye_r` (right).
+    /// The same physics for the state (Y_e, ln T) = (`ye`, `lt`) (left), and (`ye_r`, `lt_r`) (right).
     #[inline]
-    pub(crate) fn with_ye(self, ye: f64, ye_r: f64) -> Self {
-        Self { ye, ye_r, ..self }
+    pub(crate) fn with_state(self, ye: f64, lt: f64, ye_r: f64, lt_r: f64) -> Self {
+        Self { ye, ye_r, lt, lt_r, ..self }
     }
 
-    /// The physics of the right state (its Y_e as the state's).
+    /// The physics of the right state (its Y_e and T as the state's).
     #[inline]
     pub(crate) fn right(self) -> Self {
-        Self { ye: self.ye_r, ..self }
+        Self { ye: self.ye_r, lt: self.lt_r, ..self }
     }
 
     pub(crate) fn to_cons(self, m: &Metric, q: &Prim5) -> Cons5 {
@@ -484,7 +487,7 @@ impl<'a> Valencia<'a> {
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
         let w2 = 1.0 / (1.0 - v2);
-        let h = self.eos.enthalpy_y(q[0], q[4], self.ye);
+        let h = self.eos.enthalpy_t(q[0], q[4], self.ye, self.lt);
         let rhw2 = q[0] * h * w2;
         let d = q[0] * w2.sqrt();
         [m.sqrtg * d, m.sqrtg * rhw2 * vl[0], m.sqrtg * rhw2 * vl[1], m.sqrtg * rhw2 * vl[2], m.sqrtg * (rhw2 - q[4] - d)]
@@ -564,7 +567,7 @@ impl<'a> Valencia<'a> {
         // characteristic speeds (Font et al.)
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum::<f64>().min(1.0 - 1e-15);
-        let (_, c2) = self.eos.enthalpy_cs2_y(q[0], q[4], self.ye);
+        let (_, c2) = self.eos.enthalpy_cs2_t(q[0], q[4], self.ye, self.lt);
         let c2 = c2.min(1.0);
         let gaa = m.gi[SYM[a][a]];
         let root = (c2 * (1.0 - v2) * (gaa * (1.0 - v2 * c2) - v[a] * v[a] * (1.0 - c2))).max(0.0).sqrt();
@@ -580,7 +583,7 @@ impl<'a> Valencia<'a> {
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
         let w2 = 1.0 / (1.0 - v2);
-        let h = self.eos.enthalpy_y(q[0], q[4], self.ye);
+        let h = self.eos.enthalpy_t(q[0], q[4], self.ye, self.lt);
         let rhw2 = q[0] * h * w2;
         let sup = |j: usize, k: usize| rhw2 * v[j] * v[k] + q[4] * m.gi[SYM[j][k]];
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);

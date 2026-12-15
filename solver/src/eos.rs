@@ -475,6 +475,38 @@ impl Eos {
         }
     }
 
+    /// h at (ρ, p, Y_e, y = ln T): a table's ε at (ρ, T, Y_e) without an inversion (the fluid's states carry T);
+    /// the others exactly [`Eos::enthalpy_y`].
+    #[inline]
+    pub fn enthalpy_t(&self, rho: f64, p: f64, ye: f64, lt: f64) -> f64 {
+        match self {
+            Eos::Tabulated(t) => 1.0 + t.table.state_t(rho, lt, ye).0 + p / rho,
+            _ => self.enthalpy_y(rho, p, ye),
+        }
+    }
+
+    /// h and c_s² at (ρ, p, Y_e, y = ln T) (`eos_h_cs2_t`); the others exactly [`Eos::enthalpy_cs2_y`].
+    #[inline]
+    pub fn enthalpy_cs2_t(&self, rho: f64, p: f64, ye: f64, lt: f64) -> (f64, f64) {
+        match self {
+            Eos::Tabulated(t) => {
+                let (eps, chi, kappa) = t.table.state_t(rho, lt, ye);
+                let h = 1.0 + eps + p / rho;
+                (h, (chi + p * kappa / (rho * rho)) / h)
+            }
+            _ => self.enthalpy_cs2_y(rho, p, ye),
+        }
+    }
+
+    /// y = ln T of a state (ρ, p, Y_e) by inverting p (a table; 0 for the others): for initial data given by the
+    /// pressure. Unique where p increases with T.
+    pub fn lt_of_p(&self, rho: f64, p: f64, ye: f64) -> f64 {
+        match self {
+            Eos::Tabulated(t) => t.table.y_of_p(rho, p, ye),
+            _ => 0.0,
+        }
+    }
+
     /// The atmosphere's pressure at density ρ_atm: the Γ-law's tiny fixed specific energy (10⁻⁶), or the cold
     /// pressure; for a table p(ρ_atm, T_atm, Y_e^atm).
     #[inline]
@@ -483,6 +515,15 @@ impl Eos {
             Eos::GammaLaw(g) => (g.gamma - 1.0) * rho_atm * 1e-6,
             Eos::Hybrid(h) => h.cold.pressure(rho_atm),
             Eos::Tabulated(t) => t.table.pressure_at(rho_atm, t.y_atm, t.atm_ye(rho_atm)),
+        }
+    }
+
+    /// The atmosphere's y = ln T (a table's; 0 for the others).
+    #[inline]
+    pub fn atm_lt(&self) -> f64 {
+        match self {
+            Eos::Tabulated(t) => t.y_atm,
+            _ => 0.0,
         }
     }
 

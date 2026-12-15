@@ -107,11 +107,12 @@ extern "C" __global__ void fc_metric(const double* __restrict__ vert, double* __
 // (tab = 1) the recovery at Y_e = D Y_e / D clamped to the table (`dye` the cell's D Y_e), and *ye_out the cell's
 // primitive Y_e (the atmosphere's where it became atmosphere).
 __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, double oy, double oz, const double* fp,
-                                          const double* m, const double* u, const double* guess, double* q, int tab, double dye, double* ye_out) {
+                                          const double* m, const double* u, const double* guess, double* q, int tab, double dye, double* ye_out, double* lt_out) {
     double ye = 0.0;
     if (tab) ye = eos_clamp_ye(u[0] > 0.0 ? dye / u[0] : 0.0);
     double gamma = tab ? ye : fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
     double atm_ye = tab ? eos_atm_ye(rho_atm) : 0.0;
+    double atm_lt = tab ? EOS_TAB[1] : 0.0;
     bool inside = false;
     if (radius > 0.0) {
         int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
@@ -124,12 +125,18 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
         }
         inside = d < radius * radius;
     }
-    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; return 2; }
+    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
     if (fl_to_prim(gamma, rho_atm, fp + FP_ATM, m, u, guess, q) != 0) {
-        if (inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; return 2; }
+        if (inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
         return 1;
     }
-    *ye_out = q[0] <= rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0 ? atm_ye : ye;
+    if (q[0] <= rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0) {
+        *ye_out = atm_ye;
+        *lt_out = atm_lt;
+    } else {
+        *ye_out = ye;
+        *lt_out = tab ? eos_tb_lt_recovered(u[0] / m[MSQ], u[4] / m[MSQ], q[0], q[4], ye) : 0.0;
+    }
     return 0;
 }
 
@@ -138,42 +145,50 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
 // (with a table, tab = 1: the cells' D Y_e `dye` and their primitive Y_e `ye`; otherwise neither is read)
 extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, int nc,
                                       double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
-                                      const double* __restrict__ dye, double* __restrict__ ye, int tab) {
+                                      const double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
-    double guess[5], out[5], y = 0.0;
+    double guess[5], out[5], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = fc_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, guess, out, tab, tab ? dye[p] : 0.0, &y);
+    int r = fc_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, guess, out, tab, tab ? dye[p] : 0.0, &y, &t);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1));
         return;
     }
     if (r == 2) err[1] = 1;
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
-    if (tab) ye[p] = y;
+    if (tab) {
+        ye[p] = y;
+        lt[p] = t;
+    }
 }
 
 // CellFluid::update_primitives: q from u at every cell; atmosphere cells made consistent
 extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
-                                          double* __restrict__ dye, double* __restrict__ ye, int tab) {
+                                          double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     const double* m = met + p * MSZ;
-    double guess[5], out[5], y = 0.0;
+    double guess[5], out[7], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = fc_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, guess, out, tab, tab ? dye[p] : 0.0, &y);
+    int r = fc_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, guess, out, tab, tab ? dye[p] : 0.0, &y, &t);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1));
         return;
     }
     if (r == 2) err[1] = 1;
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
-    if (tab) ye[p] = y;
+    if (tab) {
+        ye[p] = y;
+        lt[p] = t;
+        out[5] = y;
+        out[6] = t;
+    }
     if (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) {
-        fl_to_cons(tab ? y : fp[FP_GAMMA], m, out, u + p * 5);
+        fl_to_cons(fp[FP_GAMMA], m, out, u + p * 5);
         if (tab) dye[p] = u[p * 5] * y;
     }
 }
@@ -185,7 +200,7 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
 // (with a table, tab = 1: also the flux of D Y_e into faces_ye, [axis][cell], from the cells' Y_e `ye`)
 extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ faces,
                                     int nc, double gamma, int ghost, int rec, int riemann, int pp, double lambda,
-                                    const double* __restrict__ ye, double* __restrict__ faces_ye, int tab) {
+                                    const double* __restrict__ ye, const double* __restrict__ lt, double* __restrict__ faces_ye, int tab) {
     long ncells = (long)nc * nc * nc;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 3 * ncells) return;
@@ -209,10 +224,13 @@ extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* 
     }
     const double* s[6];
     for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
-    double ys[6];
-    for (int kk = 0; kk < 6; kk++) ys[kk] = tab ? ye[idx[kk]] : 0.0;
+    double ys[6], ts[6];
+    for (int kk = 0; kk < 6; kk++) {
+        ys[kk] = tab ? ye[idx[kk]] : 0.0;
+        ts[kk] = tab ? lt[idx[kk]] : 0.0;
+    }
     double fy = 0.0;
-    fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, tab ? ys : 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out, &fy);
+    fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, tab ? ys : 0, tab ? ts : 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out, &fy);
     if (tab) faces_ye[t] = fy;
 }
 
@@ -221,7 +239,7 @@ extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* 
 // (with a table, tab = 1: also d(D Y_e)/dt into kye from faces_ye, no source; the sources at the cell's Y_e)
 extern "C" __global__ void fc_rhs(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met,
                                   const double* __restrict__ faces, double* __restrict__ k, int nc, double h, double gamma, int ghost,
-                                  const double* __restrict__ ye, const double* __restrict__ faces_ye, double* __restrict__ kye, int tab) {
+                                  const double* __restrict__ ye, const double* __restrict__ lt, const double* __restrict__ faces_ye, double* __restrict__ kye, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -237,8 +255,11 @@ extern "C" __global__ void fc_rhs(const double* __restrict__ u, const double* __
             for (int v = 0; v < 5; v++) o[v] -= (f1[v] - f0[v]) / h;
             if (tab) oy -= (faces_ye[(long)ax * ncells + p + st[ax]] - faces_ye[(long)ax * ncells + p]) / h;
         }
-        double s[5];
-        fl_source(tab ? ye[p] : gamma, met + p * MSZ, q + p * 5, u + p * 5, s);
+        double s[5], qq[7];
+        for (int v = 0; v < 5; v++) qq[v] = q[p * 5 + v];
+        qq[5] = tab ? ye[p] : 0.0;
+        qq[6] = tab ? lt[p] : 0.0;
+        fl_source(gamma, met + p * MSZ, qq, u + p * 5, s);
         for (int v = 0; v < 5; v++) o[v] += s[v];
     }
     for (int v = 0; v < 5; v++) k[p * 5 + v] = o[v];
@@ -254,7 +275,7 @@ extern "C" __global__ void fc_acc(double* __restrict__ acc, const double* __rest
 
 // CellFluid::stress_energy_points, first half: ρ, S_i, S_ij, S at every cell (11 per cell)
 extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ cs, int nc, double gamma,
-                                           const double* __restrict__ ye, int tab) {
+                                           const double* __restrict__ ye, const double* __restrict__ lt, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -265,7 +286,7 @@ extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const d
     fl_lower(m + MG, v, vl);
     double v2 = -0.0;
     for (int i = 0; i < 3; i++) v2 += v[i] * vl[i];
-    double hh = eos_enthalpy(tab ? ye[p] : gamma, qq[0], qq[4]);
+    double hh = tab ? eos_h_t(qq[0], qq[4], ye[p], lt[p]) : eos_enthalpy(gamma, qq[0], qq[4]);
     double e = qq[0] * hh / (1.0 - v2);
     const int ci[6] = {0, 0, 0, 1, 1, 2}, cj[6] = {0, 1, 2, 1, 2, 2};
     double* o = cs + p * 11;

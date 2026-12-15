@@ -423,18 +423,19 @@ impl Valencia<'_> {
         self.face_flux_ye(scheme, m_b, m_c, s, None, ub, uc, axis, lambda).0
     }
 
-    /// [`Valencia::face_flux`] with the electron fractions `ys` of the six cells (a tabulated EOS): Y_e is
-    /// reconstructed as the density is, each side's state uses its own Y_e, and the flux of D Y_e is the flux of D
-    /// times the upwind face value of Y_e, F_{DY_e} = F_D Y_e^{L or R} (by the sign of F_D): the consistent
-    /// advection of a passive mass fraction (Plewa & Müller 1999, A&A 342, 179, sec. 2), which keeps a uniform Y_e
-    /// uniform and the sum of D Y_e conserved (with refluxing, across levels too). Without `ys` the flux of the
-    /// releases before, and 0.
+    /// [`Valencia::face_flux`] with the electron fractions and temperatures (y = ln T) of the six cells, `ys` = (Y_e,
+    /// ln T) (a tabulated EOS): both reconstructed as the density is, each side's state with its own Y_e and T (its
+    /// pressure the reconstructed one, ε and the sound speed from the table at (ρ, T, Y_e)), and the flux of D Y_e is
+    /// the flux of D times the upwind face value of Y_e, F_{DY_e} = F_D Y_e^{L or R} (by the sign of F_D): the
+    /// consistent advection of a passive mass fraction (Plewa & Müller 1999, A&A 342, 179, sec. 2), which keeps a
+    /// uniform Y_e uniform and the sum of D Y_e conserved (with refluxing, across levels too). Without `ys` the flux
+    /// of the releases before, and 0.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn face_flux_ye(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ys: Option<&[f64; 6]>, ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, f64) {
+    pub(crate) fn face_flux_ye(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ys: Option<(&[f64; 6], &[f64; 6])>, ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, f64) {
         let (l, r) = reconstruct(scheme.reconstruction, s, axis);
-        let (yl, yr) = match ys {
-            Some(y) => reconstruct_scalar(scheme.reconstruction, s, y, axis),
-            None => (0.0, 0.0),
+        let ((yl, yr), (tl, tr)) = match ys {
+            Some((y, t)) => (reconstruct_scalar(scheme.reconstruction, s, y, axis), reconstruct_scalar(scheme.reconstruction, s, t, axis)),
+            None => ((0.0, 0.0), (0.0, 0.0)),
         };
         let mf = Valencia::mean(m_b, m_c);
         let lin = scheme.reconstruction == Reconstruction::Mc;
@@ -442,25 +443,28 @@ impl Valencia<'_> {
         let rok = r[0] > 0.0 && r[4] > 0.0 && (lin || subluminal(&mf, &r));
         let l = if lok { l } else { s[2] };
         let r = if rok { r } else { s[3] };
-        let (yl, yr) = match ys {
-            Some(y) => (if lok { yl } else { y[2] }, if rok { yr } else { y[3] }),
-            None => (self.ye, self.ye_r),
+        let v = match ys {
+            Some((y, t)) => {
+                let (yl, tl) = if lok { (yl, tl) } else { (y[2], t[2]) };
+                let (yr, tr) = if rok { (yr, tr) } else { (y[3], t[3]) };
+                self.with_state(yl, tl, yr, tr)
+            }
+            None => *self,
         };
-        let v = self.with_ye(yl, yr);
         let f = match scheme.riemann {
             Riemann::Hlle => v.hlle(&mf, &l, &r, axis),
             Riemann::Hllc => v.hllc(&mf, &l, &r, axis),
         };
         let f = if scheme.positivity {
             let vc = match ys {
-                Some(y) => self.with_ye(y[2], y[3]),
+                Some((y, t)) => self.with_state(y[2], t[2], y[3], t[3]),
                 None => *self,
             };
             vc.limit_positivity(&mf, &s[2], &s[3], ub, uc, axis, lambda, f)
         } else {
             f
         };
-        let fy = if ys.is_some() { f[0] * if f[0] >= 0.0 { yl } else { yr } } else { 0.0 };
+        let fy = if ys.is_some() { f[0] * if f[0] >= 0.0 { v.ye } else { v.ye_r } } else { 0.0 };
         (f, fy)
     }
 }

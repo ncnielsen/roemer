@@ -7,6 +7,24 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Tabulated nuclear equations of state (roadmap 0.10, first item): `[fluid.eos] kind = "tabulated"` with `table`
+  (a stellarcollapse.org HDF5 table, O'Connor & Ott 2010; read with the existing pure-Rust HDF5 dependency),
+  `cold_temperature`, `atm_temperature` (MeV, default 0.01) and `atm_ye` (default β-equilibrium), for `tov` and
+  `stars`; `nr-run check` reads the table and checks densities and temperatures against it. Module
+  `eos::tabulated`: trilinear interpolation in (ln ρ, ln T, Y_e) of ln p, ln(ε + shift), ∂p/∂ρ|_ε, ∂p/∂ε|_ρ; the
+  temperature from ε by an exact inversion of the piecewise-linear interpolant (bisection over the temperature
+  nodes, then a linear solve); the primitive recovery of Palenzuela et al. 2015 (unknown hW, bracketed, Brent's
+  method), as used with tables by IllinoisGRMHD (Werneck et al. 2023) in the code family of the 0.10 reference
+  study (Wen et al. 2026, arXiv:2605.30548); the β-equilibrated cold slice (μ_e + μ_p − μ_n = 0) for TOV initial
+  data. The fluid evolves D Y_e (flux = flux of D × upwind Y_e, Plewa & Müller 1999; reconstructed like ρ; prolonged,
+  restricted and refluxed on refined grids, conserved to round-off) and keeps each cell's temperature. Tabulated runs
+  use the cell-centred fluid (also on one level). GPU: the table's device functions in `eos.cu` (the same
+  operations; Y_e and T carried in the states), D Y_e, Y_e and T in the refined-fluid kernels, bit for bit
+  (emulated: GF16 EOS values, GF17 a table star on two levels coupled and Cowling, GR23 Y_e across a refined box
+  with refluxing). The other equations of state are unchanged bit for bit (`Eos::Tabulated`, `Tabulated`,
+  `Table`, `Eos::enthalpy_t`, `CellFluid::dye`/`ye`/`temp`, `FluidTree::set_ye`/`total_ye`,
+  `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. Not yet:
+  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output, neutrino sources.
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

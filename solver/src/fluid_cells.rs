@@ -74,6 +74,8 @@ pub struct CellFluid {
     /// cell; empty otherwise.
     pub dye: Vec<f64>,
     pub ye: Vec<f64>,
+    /// With a tabulated EOS: y = ln(T/MeV) of every cell (from the recovery: T(ρ, ε, Y_e)); empty otherwise.
+    pub temp: Vec<f64>,
 }
 
 /// The value of a child cell of a scalar (D Y_e) from its parent cell, as [`prolong`] does for the conserved
@@ -176,10 +178,11 @@ impl CellFluid {
             q: vec![[0.0; 5]; nc * nc * nc],
             dye: Vec::new(),
             ye: Vec::new(),
+            temp: Vec::new(),
         };
         let val = f.val();
         let tab = f.eos.is_tabulated();
-        let cells: Vec<(Prim5, Cons5, f64)> = (0..nc * nc * nc)
+        let cells: Vec<(Prim5, Cons5, f64, f64)> = (0..nc * nc * nc)
             .into_par_iter()
             .map(|p| {
                 let mut q = prim(f.centre_of(p));
@@ -190,18 +193,22 @@ impl CellFluid {
                 }
                 // a table's cells start in the cold slice's β-equilibrium (the TOV stars' data), the atmosphere at its Y_e
                 let ye = if !tab { 0.0 } else if atm { f.eos.atm_ye(a[0]) } else { f.initial_ye(q[0]) };
-                (q, val.with_ye(ye, ye).to_cons(&f.metric[p], &q), ye)
+                // T from the pressure (unique where p rises with T; the cold slice's stars at T_cold)
+                let lt = if !tab { 0.0 } else if atm { f.eos.atm_lt() } else { f.eos.lt_of_p(q[0], q[4], ye) };
+                (q, val.with_state(ye, lt, ye, lt).to_cons(&f.metric[p], &q), ye, lt)
             })
             .collect();
         if tab {
             f.dye = vec![0.0; nc * nc * nc];
             f.ye = vec![0.0; nc * nc * nc];
+            f.temp = vec![0.0; nc * nc * nc];
         }
-        for (p, (q, u, ye)) in cells.into_iter().enumerate() {
+        for (p, (q, u, ye, lt)) in cells.into_iter().enumerate() {
             f.q[p] = q;
             f.u[p] = u;
             if tab {
                 f.ye[p] = ye;
+                f.temp[p] = lt;
                 f.dye[p] = u[0] * ye;
             }
         }
@@ -216,17 +223,22 @@ impl CellFluid {
         }
     }
 
-    /// Set Y_e of cell `p` (a tabulated EOS), its conserved variables from its primitives (for initial data).
+    /// Set Y_e of cell `p` (a tabulated EOS) at its temperature: the pressure from the table, the conserved
+    /// variables from the primitives (for initial data).
     pub fn set_ye(&mut self, p: usize, ye: f64) {
+        if let Eos::Tabulated(t) = &self.eos {
+            self.q[p][4] = t.table.pressure_at(self.q[p][0], self.temp[p], ye);
+        }
         self.ye[p] = ye;
-        self.u[p] = self.val_at(p).with_ye(ye, ye).to_cons(&self.metric[p], &self.q[p]);
+        let lt = self.temp[p];
+        self.u[p] = self.val_at(p).with_state(ye, lt, ye, lt).to_cons(&self.metric[p], &self.q[p]);
         self.dye[p] = self.u[p][0] * ye;
     }
 
-    /// Y_e of cell `p` (0 without a table).
+    /// Y_e and y = ln T of cell `p` (0 without a table).
     #[inline]
-    pub(crate) fn ye_at(&self, p: usize) -> f64 {
-        if self.ye.is_empty() { 0.0 } else { self.ye[p] }
+    pub(crate) fn ye_at(&self, p: usize) -> (f64, f64) {
+        if self.ye.is_empty() { (0.0, 0.0) } else { (self.ye[p], self.temp[p]) }
     }
 
     /// The total ∫ D Y_e d³x over the box's cells (0 without a table).
@@ -383,23 +395,32 @@ impl CellFluid {
     /// primitives there; the decisions of [`crate::fluid3d::Fluid3d`] (hydro-excision inside the horizon, else a
     /// failed recovery is an error): Y_e = D Y_e / D clamped
     /// to the table, the recovery at that Y_e; returns the primitives, whether the excision acted, and the cell's
-    /// primitive Y_e (the atmosphere's where the cell became atmosphere).
-    fn recover_at_ye(&self, p: usize, u: &Cons5, dye: f64, guess: &Prim5) -> Result<(Prim5, bool, f64), String> {
+    /// primitive Y_e and y = ln T (the atmosphere's where the cell became atmosphere; else T(ρ, ε, Y_e) with ε from
+    /// the conserved variables and the recovered ρ, p: [`crate::eos::tabulated::Table::lt_recovered`]).
+    #[allow(clippy::type_complexity)]
+    fn recover_at_ye(&self, p: usize, u: &Cons5, dye: f64, guess: &Prim5) -> Result<(Prim5, bool, f64, f64), String> {
         let ye = match &self.eos {
             Eos::Tabulated(t) => t.clamp_ye(if u[0] > 0.0 { dye / u[0] } else { 0.0 }),
             _ => 0.0,
         };
-        let val = self.val_at(p).with_ye(ye, ye);
+        let val = self.val_at(p).with_state(ye, 0.0, ye, 0.0);
         let atm = [val.rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
-        let atm_ye = self.eos.atm_ye(val.rho_atm);
+        let (atm_ye, atm_lt) = (self.eos.atm_ye(val.rho_atm), self.eos.atm_lt());
         let inside = self.excision_radius > 0.0 && self.inside_horizon(p);
         if self.metric[p].alpha < self.excision_lapse && inside {
-            return Ok((atm, true, atm_ye));
+            return Ok((atm, true, atm_ye, atm_lt));
         }
         let is_atm = |q: &Prim5| q[0] <= val.rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0;
+        let lt_of = |q: &Prim5| match &self.eos {
+            Eos::Tabulated(t) => {
+                let sg = self.metric[p].sqrtg;
+                t.table.lt_recovered(u[0] / sg, u[4] / sg, q[0], q[4], ye)
+            }
+            _ => 0.0,
+        };
         match val.to_prim(&self.metric[p], u, guess) {
-            Ok(q) => Ok((q, false, if is_atm(&q) { atm_ye } else { ye })),
-            Err(_) if inside => Ok((atm, true, atm_ye)),
+            Ok(q) => Ok(if is_atm(&q) { (q, false, atm_ye, atm_lt) } else { (q, false, ye, lt_of(&q)) }),
+            Err(_) if inside => Ok((atm, true, atm_ye, atm_lt)),
             Err(e) => {
                 let [x, y, z] = self.centre_of(p);
                 Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
@@ -409,25 +430,28 @@ impl CellFluid {
 
     /// The primitives of every cell from `u` (the current primitives as guesses), and with a tabulated EOS the
     /// cells' Y_e from `dye` (empty otherwise).
-    fn recover_all(&mut self, u: &[Cons5], dye: &[f64]) -> Result<(Vec<Prim5>, Vec<f64>), String> {
+    #[allow(clippy::type_complexity)]
+    fn recover_all(&mut self, u: &[Cons5], dye: &[f64]) -> Result<(Vec<Prim5>, Vec<f64>, Vec<f64>), String> {
         let tab = !dye.is_empty();
-        let r: Vec<(Prim5, bool, f64)> = (0..u.len()).into_par_iter().map(|p| self.recover_at_ye(p, &u[p], if tab { dye[p] } else { 0.0 }, &self.q[p])).collect::<Result<_, _>>()?;
+        let r: Vec<(Prim5, bool, f64, f64)> = (0..u.len()).into_par_iter().map(|p| self.recover_at_ye(p, &u[p], if tab { dye[p] } else { 0.0 }, &self.q[p])).collect::<Result<_, _>>()?;
         let mut q = Vec::with_capacity(r.len());
         let mut ye = Vec::with_capacity(if tab { r.len() } else { 0 });
-        for (v, e, y) in r {
+        let mut lt = Vec::with_capacity(if tab { r.len() } else { 0 });
+        for (v, e, y, t) in r {
             self.excised |= e;
             q.push(v);
             if tab {
                 ye.push(y);
+                lt.push(t);
             }
         }
-        Ok((q, ye))
+        Ok((q, ye, lt))
     }
 
     /// The flux through the low face along `axis` of cell `c` (cells `c − 3e` .. `c + 2e`; MC: `c − 2e` .. `c + e`), as
     /// [`crate::fluid3d::Fluid3d`]'s: the scheme's reconstruction of the primitives, the metric averaged to the
     /// face, its Riemann solver and positivity limiter ([`Valencia::face_flux`]).
-    fn face_flux(&self, q: &[Prim5], ye: &[f64], u: &[Cons5], c: usize, stride: usize) -> (Cons5, f64) {
+    fn face_flux(&self, q: &[Prim5], ye: &[f64], lt: &[f64], u: &[Cons5], c: usize, stride: usize) -> (Cons5, f64) {
         let lin = self.scheme.reconstruction == Reconstruction::Mc;
         let idx: [usize; 6] = std::array::from_fn(|k| {
             let k = if lin { k.clamp(1, 4) } else { k };
@@ -444,7 +468,8 @@ impl CellFluid {
             return (self.val().face_flux(&self.scheme, &self.metric[b], &self.metric[cc], &st, &u[b], &u[cc], axis, self.stage_dt / self.h), 0.0);
         }
         let ys: [f64; 6] = std::array::from_fn(|k| ye[idx[k]]);
-        self.val().face_flux_ye(&self.scheme, &self.metric[b], &self.metric[cc], &st, Some(&ys), &u[b], &u[cc], axis, self.stage_dt / self.h)
+        let ts: [f64; 6] = std::array::from_fn(|k| lt[idx[k]]);
+        self.val().face_flux_ye(&self.scheme, &self.metric[b], &self.metric[cc], &st, Some((&ys, &ts)), &u[b], &u[cc], axis, self.stage_dt / self.h)
     }
 
     /// d u/dt for the state `u` on the active cells (ghosts: zero), and the face fluxes (for refluxing).
@@ -459,10 +484,11 @@ impl CellFluid {
     pub fn rhs_ye(&mut self, u: &[Cons5], dye: &[f64]) -> Result<(Vec<Cons5>, Vec<f64>, Faces, FacesYe), String> {
         let nc = self.nc;
         let total = nc * nc * nc;
-        let (q, ye) = self.recover_all(u, dye)?;
+        let (q, ye, lt) = self.recover_all(u, dye)?;
         self.q.clone_from(&q);
         if !ye.is_empty() {
             self.ye.clone_from(&ye);
+            self.temp.clone_from(&lt);
         }
         let tab = !ye.is_empty();
         let (lo, hi) = (self.ghost(), nc - self.ghost());
@@ -474,7 +500,7 @@ impl CellFluid {
                 .map(|p| {
                     let c = [p / (nc * nc), (p / nc) % nc, p % nc];
                     let ok = (0..3).all(|a| if a == axis { (lo..=hi).contains(&c[a]) } else { (lo..hi).contains(&c[a]) });
-                    if ok { self.face_flux(&q, &ye, u, p, st) } else { ([0.0; 5], 0.0) }
+                    if ok { self.face_flux(&q, &ye, &lt, u, p, st) } else { ([0.0; 5], 0.0) }
                 })
                 .collect()
         });
@@ -496,8 +522,8 @@ impl CellFluid {
                             oy -= (faces_ye[axis][p + strides[axis]] - faces_ye[axis][p]) / self.h;
                         }
                     }
-                    let y = if tab { ye[p] } else { 0.0 };
-                    let s = self.val().with_ye(y, y).source(&self.metric[p], &q[p], &u[p]);
+                    let (y, t) = if tab { (ye[p], lt[p]) } else { (0.0, 0.0) };
+                    let s = self.val().with_state(y, t, y, t).source(&self.metric[p], &q[p], &u[p]);
                     for v in 0..5 {
                         o[v] += s[v];
                     }
@@ -515,7 +541,7 @@ impl CellFluid {
     pub fn update_primitives(&mut self) -> Result<(), String> {
         let u = self.u.clone();
         let dye = self.dye.clone();
-        let (q, ye) = self.recover_all(&u, &dye)?;
+        let (q, ye, lt) = self.recover_all(&u, &dye)?;
         let eos = self.eos;
         let val = self.atm.valencia(&eos, self.rho_atm);
         let tab = !ye.is_empty();
@@ -523,10 +549,11 @@ impl CellFluid {
             self.q[p] = q[p];
             if tab {
                 self.ye[p] = ye[p];
+                self.temp[p] = lt[p];
             }
             if q[p][0] <= self.rho_atm_at(p) && q[p][1..4].iter().all(|v| *v == 0.0) {
                 if tab {
-                    self.u[p] = val.with_ye(ye[p], ye[p]).to_cons(&self.metric[p], &q[p]);
+                    self.u[p] = val.with_state(ye[p], lt[p], ye[p], lt[p]).to_cons(&self.metric[p], &q[p]);
                     self.dye[p] = self.u[p][0] * ye[p];
                 } else {
                     self.u[p] = val.to_cons(&self.metric[p], &q[p]);
@@ -540,11 +567,12 @@ impl CellFluid {
     /// cells filled by prolongation or restriction).
     pub(crate) fn recover_cell(&mut self, p: usize, guess: Prim5) -> Result<(), String> {
         let dye = if self.dye.is_empty() { 0.0 } else { self.dye[p] };
-        let (q, e, ye) = self.recover_at_ye(p, &self.u[p], dye, &guess)?;
+        let (q, e, ye, lt) = self.recover_at_ye(p, &self.u[p], dye, &guess)?;
         self.excised |= e;
         self.q[p] = q;
         if !self.ye.is_empty() {
             self.ye[p] = ye;
+            self.temp[p] = lt;
         }
         Ok(())
     }
@@ -564,7 +592,8 @@ impl CellFluid {
                 let v = [q[1], q[2], q[3]];
                 let vl = lower(&m.g, v);
                 let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
-                let h = eos.enthalpy_y(q[0], q[4], self.ye_at(p));
+                let (y, t) = self.ye_at(p);
+                let h = eos.enthalpy_t(q[0], q[4], y, t);
                 let e = q[0] * h / (1.0 - v2);
                 let mut o = [0.0; 11];
                 o[0] = e - q[4];

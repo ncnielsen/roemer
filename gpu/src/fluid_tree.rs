@@ -100,6 +100,8 @@ struct FBox {
     /// its flux registers ([axis][cell]); one-value placeholders otherwise.
     dye: CudaSlice<f64>,
     ye: CudaSlice<f64>,
+    /// y = ln T of every cell (a table).
+    lt: CudaSlice<f64>,
     y0: CudaSlice<f64>,
     y1: CudaSlice<f64>,
     y_old: Option<CudaSlice<f64>>,
@@ -382,6 +384,7 @@ impl GpuFluidTree {
             up_on: false,
             dye: s.alloc_zeros::<f64>(yl).map_err(err)?,
             ye: s.alloc_zeros::<f64>(yl).map_err(err)?,
+            lt: s.alloc_zeros::<f64>(yl).map_err(err)?,
             y0: s.alloc_zeros::<f64>(yl).map_err(err)?,
             y1: s.alloc_zeros::<f64>(yl).map_err(err)?,
             y_old: None,
@@ -439,6 +442,7 @@ impl GpuFluidTree {
                 if self.tab {
                     s.memcpy_htod(&fl.dye, &mut b.dye).map_err(err)?;
                     s.memcpy_htod(&fl.ye, &mut b.ye).map_err(err)?;
+                    s.memcpy_htod(&fl.temp, &mut b.lt).map_err(err)?;
                 }
                 b.own_on = false;
                 b.up_on = false;
@@ -507,6 +511,7 @@ impl GpuFluidTree {
                 if self.tab {
                     f.dye = s.clone_dtoh(&b.dye).map_err(err)?;
                     f.ye = s.clone_dtoh(&b.ye).map_err(err)?;
+                    f.temp = s.clone_dtoh(&b.lt).map_err(err)?;
                 }
                 f.excised = self.excised;
             }
@@ -610,19 +615,19 @@ impl GpuFluidTree {
         let tab = self.tab as i32;
         let mut kb = s.launch_builder(&k.to_prim);
         kb.arg(&b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(&mut w.flag);
-        kb.arg(&b.dye).arg(&mut b.ye).arg(&tab);
+        kb.arg(&b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.faces);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&riemann).arg(&pp).arg(&lambda);
-        kb.arg(&b.ye).arg(&mut w.faces_ye).arg(&tab);
+        kb.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
         unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.rhs);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&w.faces).arg(&mut w.k).arg(&nc).arg(&h).arg(&gamma).arg(&ghost);
-        kb.arg(&b.ye).arg(&w.faces_ye).arg(&mut w.kye).arg(&tab);
+        kb.arg(&b.ye).arg(&b.lt).arg(&w.faces_ye).arg(&mut w.kye).arg(&tab);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         if let Some(sp) = b.space.as_mut() {
             let mut kb = s.launch_builder(&k.stress_cells);
-            kb.arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc).arg(&gamma).arg(&b.ye).arg(&tab);
+            kb.arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc).arg(&gamma).arg(&b.ye).arg(&b.lt).arg(&tab);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             let src = Z4C_FIELDS as i32;
             let mut kb = s.launch_builder(&k.stress_points);
@@ -757,7 +762,7 @@ impl GpuFluidTree {
         let tab = self.tab as i32;
         let mut kb = s.launch_builder(&self.k.update);
         kb.arg(&mut b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&mut self.w.flag);
-        kb.arg(&mut b.dye).arg(&mut b.ye).arg(&tab);
+        kb.arg(&mut b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         self.check_flag(l, i)
     }
