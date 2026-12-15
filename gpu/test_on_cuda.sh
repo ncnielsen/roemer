@@ -3,7 +3,7 @@
 # the like; roadmap 3z-a) and any other Linux machine with the NVIDIA driver: build the GPU crate and
 # run its tests, every result compared with the processor's, plus the speed measurements GP2 and GP4.
 #
-#   git clone https://github.com/ncnielsen/tensor.git && cd tensor && gpu/test_on_cuda.sh
+#   git clone https://github.com/ncnielsen/roemer.git && cd tensor && gpu/test_on_cuda.sh
 #
 # Arguments, if any, go to `cargo test` as a filter (e.g. `gpu/test_on_cuda.sh gp4`).
 # NR_NVRTC_FROM_PYPI=1 fetches NVRTC from PyPI even if one is installed (to test that path).

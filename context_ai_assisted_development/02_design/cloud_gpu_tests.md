@@ -28,7 +28,7 @@ script per platform that installs what is missing and writes one log:
 
 1. Pod: **1× A100 80 GB** (Secure Cloud), a CUDA 12 image (e.g. RunPod's PyTorch template), container disk
    ≥ 30 GB, SSH enabled.
-2. In the pod: `git clone https://github.com/ncnielsen/tensor.git && cd tensor && gpu/test_on_cuda.sh`
+2. In the pod: `git clone https://github.com/ncnielsen/roemer.git && cd tensor && gpu/test_on_cuda.sh`
    (≈ 10 min build, ≈ 10–20 min tests).
 3. Copy `gpu/cuda_test_*.log` back (scp, or paste); **terminate** the pod (a stopped pod still bills its disk).
 4. Repeat with **1× H100** (SXM or PCIe, whichever is available): the second NVIDIA data-centre generation.

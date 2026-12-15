@@ -20,8 +20,17 @@ To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-numerical-relativity = "0.5"
-numerical-relativity-gpu = "0.5"     # optional: GPU backend (CUDA and HIP)
+numerical-relativity = "0.8"
+numerical-relativity-gpu = "0.8"     # optional: GPU backend (CUDA and HIP)
+```
+
+The core crate is also published under the software's name, **Roemer**: `roemer = "0.8"` is a facade that
+re-exports `numerical-relativity` unchanged, with the same version. To write `roemer::…` in your code while
+depending on the core crate itself, let Cargo rename it:
+
+```toml
+[dependencies]
+roemer = { package = "numerical-relativity", version = "0.8" }
 ```
 
 ## GPU requirements
@@ -57,7 +66,7 @@ RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor
 If you'd rather build from the repository, to run the tests or work on the code itself:
 
 ```sh
-git clone https://github.com/ncnielsen/tensor
+git clone https://github.com/ncnielsen/roemer
 cd tensor
 cargo test --release            # GPU tests are skipped without a GPU
 cargo build --release -p nr-run # the program: target/release/nr-run

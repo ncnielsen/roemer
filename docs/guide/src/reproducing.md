@@ -6,7 +6,7 @@ results and write-ups are in `studies/spacetime-pumping/results/phase_d/`, and t
 each finding with the runs behind it. To rerun one group of runs yourself:
 
 ```sh
-git clone https://github.com/ncnielsen/tensor && cd tensor
+git clone https://github.com/ncnielsen/roemer && cd tensor
 cargo build --release -p nr-run --features pump   # the study's run files (format 1)
 ./target/release/nr-run check studies/spacetime-pumping/runs/phase_d/r05_*.run
 ./target/release/nr-run run --out my_results studies/spacetime-pumping/runs/phase_d/r05_*.run

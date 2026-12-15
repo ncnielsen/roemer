@@ -46,7 +46,7 @@ derivatives are provided, so you'll need to write second-order equations in firs
 it falls off to 0 at the speed of light).
 
 You don't have to start from a blank page: a complete, tested example is in the repository:
-[`solver/tests/user_matter_scalar_field.rs`](https://github.com/ncnielsen/tensor/blob/main/solver/tests/user_matter_scalar_field.rs).
+[`solver/tests/user_matter_scalar_field.rs`](https://github.com/ncnielsen/roemer/blob/main/solver/tests/user_matter_scalar_field.rs).
 At weak amplitude the scalar field reproduces the exact spherical wave
 φ = [F(t − r) − F(t + r)]/r, converging at 4th order.
 

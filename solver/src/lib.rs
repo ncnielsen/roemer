@@ -1,5 +1,8 @@
 #![doc(html_logo_url = "https://numericalsolution.com/img/nr/nr-mark.svg", html_favicon_url = "https://numericalsolution.com/img/nr/nr-mark.ico")]
-//! # numerical-relativity
+//! # Roemer
+//!
+//! Roemer is open numerical-relativity software in Rust; this crate, `numerical-relativity`, is its core (the
+//! facade crate `roemer` re-exports it). The name honours Ole Rømer, who first measured the speed of light.
 //!
 //! Numerical relativity in Rust: the Einstein equations in the Z4c formulation (1+log
 //! lapse, Gamma-driver shift) on uniform 3D grids, coupled to matter through its

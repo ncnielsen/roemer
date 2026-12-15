@@ -1,6 +1,6 @@
 [package]
 name = "nr-run"
-description = "Command-line runner for numerical-relativity simulations: TOML run files, resumable queues, checks and format conversion"
+description = "Command-line runner for Roemer, the numerical-relativity software: TOML run files, resumable queues, checks and format conversion"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -21,9 +21,9 @@ name = "nr-run"
 path = "src/main.rs"
 
 [dependencies]
-numerical-relativity = { path = "../solver", version = "0.8.1" }
-numerical-relativity-pump = { path = "../studies/spacetime-pumping", version = "0.8.1", optional = true }
-numerical-relativity-gpu = { path = "../gpu", version = "0.8.1" }
+numerical-relativity = { path = "../solver", version = "0.8.2" }
+numerical-relativity-pump = { path = "../studies/spacetime-pumping", version = "0.8.2", optional = true }
+numerical-relativity-gpu = { path = "../gpu", version = "0.8.2" }
 # the pool for preparing the next run's initial data ahead (3w-a), as large as the caller's
 rayon = "1"
 

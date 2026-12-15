@@ -41,7 +41,7 @@ plainly than leave it for you to guess.
 Links:
 - Website, with films of a black-hole merger: https://numericalsolution.com
 - Guide: https://numericalsolution.com/docs/index.html
-- Code: https://github.com/ncnielsen/tensor (MIT OR Apache-2.0)
+- Code: https://github.com/ncnielsen/roemer (MIT OR Apache-2.0)
 - crates.io: https://crates.io/crates/numerical-relativity
 
 I'd be glad of feedback on the Rust side: the crate structure, the GPU interop, the API. Questions are welcome

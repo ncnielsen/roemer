@@ -1,12 +1,13 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/nr-logo-dark.svg"><img src="docs/logo/nr-logo-light.svg" alt="numerical-relativity" width="320"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/nr-logo-dark.svg"><img src="docs/logo/nr-logo-light.svg" alt="Roemer (NR)" width="320"></picture></p>
 
-# numerical-relativity
+# Roemer
 
-Open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
+**Roemer** is open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
 gravitational waves, on the processor or on NVIDIA and AMD graphics cards, every GPU result verified to the
-last bit. This repository holds the software's crates, its benchmarks, and the studies done with it.
+last bit. This repository holds its crates (named `numerical-relativity…`), its benchmarks, and the studies done
+with it. The name honours Ole Rømer, who first measured the speed of light (1676).
 
-Everything about the software is documented once, on the website, and this file links to it:
+Everything about Roemer is documented once, on the website, and this file links to it:
 
 | What | Where |
 |---|---|
@@ -15,7 +16,7 @@ Everything about the software is documented once, on the website, and this file 
 | Tests, CPU = GPU bit for bit, standard benchmarks, known failures | [Verification](https://numericalsolution.com/verification.html) |
 | Studies done with the software | [Studies](https://numericalsolution.com/studies.html) |
 | What comes next | [Roadmap](https://numericalsolution.com/roadmap.html) |
-| Every change | [`CHANGELOG.md`](https://github.com/ncnielsen/tensor/blob/main/CHANGELOG.md) |
+| Every change | [`CHANGELOG.md`](https://github.com/ncnielsen/roemer/blob/main/CHANGELOG.md) |
 
 API documentation: [docs.rs/numerical-relativity](https://docs.rs/numerical-relativity).
 Licence: MIT OR Apache-2.0 (your choice of either).
@@ -29,8 +30,8 @@ Licence: MIT OR Apache-2.0 (your choice of either).
 | `tensor-core/` | crate `numerical-relativity-tensor` |
 | `nr-run/` | crate `nr-run` (the program) |
 | `legacy/` | the earlier ADM evolution (nightly, not published) |
-| `studies/` | studies, one folder each ([`studies/README.md`](https://github.com/ncnielsen/tensor/blob/main/studies/README.md)) |
-| `benchmarks/` | standard benchmarks and black-hole runs ([`benchmarks/README.md`](https://github.com/ncnielsen/tensor/blob/main/benchmarks/README.md)) |
+| `studies/` | studies, one folder each ([`studies/README.md`](https://github.com/ncnielsen/roemer/blob/main/studies/README.md)) |
+| `benchmarks/` | standard benchmarks and black-hole runs ([`benchmarks/README.md`](https://github.com/ncnielsen/roemer/blob/main/benchmarks/README.md)) |
 | `docs/guide/` | the user guide (mdBook source, published on the website) |
 
 ## Building and testing
@@ -42,7 +43,7 @@ RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor
 
 ## Citing
 
-See [`CITATION.cff`](https://github.com/ncnielsen/tensor/blob/main/CITATION.cff).
+See [`CITATION.cff`](https://github.com/ncnielsen/roemer/blob/main/CITATION.cff).
 
 ## Contributing
 
