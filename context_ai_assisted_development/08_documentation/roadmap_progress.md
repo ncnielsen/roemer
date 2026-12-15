@@ -783,6 +783,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 22:24: release 0.8.2 (the name Roemer; no code change): CPU suite 285 passed on iconia; 7 crates on crates.io incl. the new facade `roemer`; PyPI numerical-relativity 0.8.2 (wheel with `import roemer`, 7 Python tests passed); tag v0.8.2, merged into main, guide-release at v0.8.2, website deployed. The PyPI facade `roemer` was refused (403): the stored token is scoped to numerical-relativity; a first upload of a new project needs an account-wide token (user).
 - 15 Dec 2026, 21:38: D18 (user): facade packages `roemer` on crates.io and PyPI from 0.9, `import roemer` in the wheel, Cargo renaming in the guide. README and the GitHub repository's About (description, homepage, topics) now say Roemer; announcement posted in Discussions (#6, approved by the user).
 - 15 Dec 2026, 21:15: name Roemer on the website (Home, Software, About "The name", news); logo NR kept, no domains (user). For the 0.9 release: README and guide title "Roemer", crates.io/PyPI descriptions starting "Roemer: …", a CHANGELOG line; crate names unchanged.
 - 15 Dec 2026, 21:13: user decision D17: the software's name is Roemer (Rømer), crate names unchanged. Fine run on the H100 slowed after the box merger (11.6 s/M), done ~12:00 16 Dec; automatic stop moved to 16 Dec 20:00 local (cap ~$110).
