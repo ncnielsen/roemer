@@ -4,7 +4,7 @@ title: "numerical-relativity: numerical relativity in Rust with GPU support"
 authors:
   - family-names: "Nielsen"
     given-names: "Niels Christian"
-repository-code: "https://github.com/ncnielsen/tensor"
+repository-code: "https://github.com/ncnielsen/roemer"
 url: "https://numericalsolution.com"
 license: "MIT OR Apache-2.0"
 version: "0.8.2"

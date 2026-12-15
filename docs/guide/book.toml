@@ -6,8 +6,8 @@ src = "src"
 
 [output.html]
 site-url = "/docs/"
-git-repository-url = "https://github.com/ncnielsen/tensor"
-edit-url-template = "https://github.com/ncnielsen/tensor/edit/main/docs/guide/{path}"
+git-repository-url = "https://github.com/ncnielsen/roemer"
+edit-url-template = "https://github.com/ncnielsen/roemer/edit/main/docs/guide/{path}"
 no-section-label = false
 mathjax-support = false
 

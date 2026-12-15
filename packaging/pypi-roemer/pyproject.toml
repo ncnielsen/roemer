@@ -20,7 +20,7 @@ dependencies = ["numerical-relativity==0.8.2"]
 
 [project.urls]
 Homepage = "https://numericalsolution.com"
-Repository = "https://github.com/ncnielsen/tensor"
+Repository = "https://github.com/ncnielsen/roemer"
 
 [tool.setuptools]
 packages = []

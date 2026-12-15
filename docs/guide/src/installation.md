@@ -65,7 +65,7 @@ RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor
 If you'd rather build from the repository, to run the tests or work on the code itself:
 
 ```sh
-git clone https://github.com/ncnielsen/tensor
+git clone https://github.com/ncnielsen/roemer
 cd tensor
 cargo test --release            # GPU tests are skipped without a GPU
 cargo build --release -p nr-run # the program: target/release/nr-run
