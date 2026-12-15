@@ -783,6 +783,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 15 Dec 2026, 22:47: user: nr-farm becomes roemer-farm in 0.9 as well (added to the rename helper's task); until 1.0 breaking changes are allowed.
 - 15 Dec 2026, 22:45: D19 (user): the program becomes `roemer` in 0.9 (`cargo install roemer`), `nr-run` renamed outright (one-time break); helper started on release-0.9-rc.
 - 15 Dec 2026, 22:38: GitHub repository renamed to ncnielsen/roemer (user); old address redirects (301); links updated in the repository, the guide branch and the website, comments (giscus) checked; remotes on the laptop and iconia updated; local folder names unchanged. Get started page: roemer crate and a Python section.
 - 15 Dec 2026, 22:30: PyPI facade `roemer` 0.8.2 uploaded with a one-time account-wide token from the user (file ~/.pypi-roemer-token, never shown); `pip install roemer` checked (import roemer 0.8.2). The user replaces that token with one scoped to the roemer project. Release 0.8.2 complete on crates.io and PyPI.
