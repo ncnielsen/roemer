@@ -144,6 +144,18 @@ along their orbit, ρ_max 9.5466 × 10⁻⁴ → 9.5518 × 10⁻⁴, the Hamilto
 at the start, every observer writing (Ψ₄'s (2,2) mode at r = 100: |ψ₄| = 3.5 × 10⁻⁷, 1000 tracers placed, all
 bound, no horizon).
 
+## Dissipation: why 0.5
+
+The first coarse run (15 Dec 2026, RTX 4090) used the software's default Kreiss–Oliger strength, 0.1. After the
+merger (t ≈ 1700) the remnant's central lapse developed a fast jitter that grew about twofold every 300 M
+(mean |Δα_c| between outputs 6 M apart: 0.004 at t ≈ 1750, 0.015 at 2250, 0.05 at 2600), the Hamiltonian
+constraint grew with it, and at t = 3540 the lapse overflowed; the remnant had not yet collapsed. A rerun gave the
+same values bit for bit. The comparison codes use 0.5 (Cook et al. 2023, sec. 3.5; Daszuta et al. 2021, sec. 5;
+Hilditch et al. 2013, app. A, in the bulk), with the same normalisation as ours (σ h⁵ (D₊D₋)³/64, Brügmann et
+al. 2008, eqs. 62–63). Branched from the same run at t = 1722 with 0.5 (`nr-run run --from`), the jitter stayed
+at 0.005–0.009 to t = 2700 and H_rms at about 1e-4 (against 3.5e-4 at t = 2592 with 0.1). The run files therefore
+set `dissipation = 0.5`, and every resolution is run from t = 0 with it.
+
 ## How to run one
 
 From the repository's root, with LORENE and `lorene-export` built (guide, "Binary neutron stars"):
