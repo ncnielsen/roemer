@@ -7,6 +7,24 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Magnetic fields: ideal GRMHD on the cell-centred fluid (roadmap 0.10, for the frontier study's magnetised binary
+  of Wen et al. 2026, arXiv:2605.30548, model 0000), with the methods that paper's IllinoisGRMHD uses (Etienne et
+  al. 2015, arXiv:1501.07276): the vector potential A_i on the cell edges and Φ̃ = √γΦ on the vertices in the
+  generalized Lorenz gauge (Etienne et al. 2012, arXiv:1110.4633), B̃ = curl A on the faces, so that ∇·B̃ vanishes
+  to round-off in every cell of every box; the two-dimensional HLL electric field at the edges (their eq. 33);
+  Valencia GRMHD fluxes and sources (Antón et al. 2006) with HLLE and IGM's fast-speed bound; the primitive
+  recovery of Palenzuela et al. 2015 (one unknown, Brent's method; the equation of state only through P(ρ, ε), so
+  that a three-parameter one plugs in); on refined grids A prolonged linearly (line integrals kept) and restricted
+  as line averages, which is the refluxing of the induction equation, with the hydrodynamic refluxing unchanged.
+  Run files: `[fluid] mhd = true` with `a_b` or `b_max`, `n_s`, `p_cut` (A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about
+  each star) and `xi`; `nr-run check` describes and validates them; observer `kind = "magnetic"` (E_mag, max and L2
+  of ∇·B̃, max |B|); checkpoints carry the magnetic state. B = 0 gives the hydrodynamic run bit for bit; runs
+  without `[fluid]` are unchanged. Tests: Del Zanna et al. 2007's Alfvén wave (second order, errors within 10% of
+  their Table 1), Balsara's test 1 against the exact solution of Giacomazzo & Rezzolla 2006 (within 0.5% at the
+  contact), the field loop of Gardiner & Stone 2005 (∇·B̃ at 10⁻¹⁸), a twisted field across a refinement boundary
+  (interface flux equal to round-off, conservation to 10⁻¹³), a magnetised TOV star, B = 0 against the
+  hydrodynamics bit for bit (pointwise, on a tree, from a run file). Guide: "Magnetic fields". Processor only in
+  this step (`[fluid] mhd = true` with `device = "gpu"` is refused).
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

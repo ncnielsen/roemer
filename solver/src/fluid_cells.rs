@@ -32,6 +32,8 @@
 use crate::eos::Eos;
 use crate::fluid3d::{lower, Atmosphere, Cons5, Metric, Prim5, Valencia, SYM};
 use crate::fluid_scheme::{FluidScheme, Reconstruction};
+use crate::mhd::block::Block;
+use crate::mhd::{Field3, MhdParams, VMetric};
 use crate::z4c_grid::Z4cGrid;
 use rayon::prelude::*;
 
@@ -67,6 +69,15 @@ pub struct CellFluid {
     metric: Vec<Metric>,
     pub u: Vec<Cons5>,
     pub q: Vec<Prim5>,
+    /// The magnetic field (roadmap 0.10, [`crate::mhd`]): None for hydrodynamics (the code paths before 0.10).
+    pub mhd: Option<MhdParams>,
+    /// The magnetic state [A_x | A_y | A_z | Φ̃] on the vertex lattice of the box ([`crate::mhd::block`]); empty
+    /// without a field.
+    pub mag: Vec<f64>,
+    /// The field B^i at the cells (from `mag`), the primitive of the recovery.
+    pub bc: Vec<Field3>,
+    /// The metric at the box's points (the staggered field's); empty without a field.
+    vmetric: Vec<VMetric>,
 }
 
 /// minmod of two differences (the limiter of the prolongation).
@@ -150,6 +161,10 @@ impl CellFluid {
             metric: Self::metric_from(grid),
             u: vec![[0.0; 5]; nc * nc * nc],
             q: vec![[0.0; 5]; nc * nc * nc],
+            mhd: None,
+            mag: Vec::new(),
+            bc: Vec::new(),
+            vmetric: Vec::new(),
         };
         let val = f.val();
         let cells: Vec<(Prim5, Cons5)> = (0..nc * nc * nc)
@@ -294,6 +309,14 @@ impl CellFluid {
     pub fn refresh_metric(&mut self, grid: &Z4cGrid) {
         assert_eq!(grid.n() - 1, self.nc);
         self.metric = Self::metric_from(grid);
+        if self.mhd.is_some() {
+            self.vmetric = Self::vmetric_from(grid);
+        }
+    }
+
+    /// The metric of cell `p`.
+    pub(crate) fn metric_at(&self, p: usize) -> &Metric {
+        &self.metric[p]
     }
 
     /// The lapse at cell `p`.
@@ -322,7 +345,8 @@ impl CellFluid {
         if self.metric[p].alpha < self.excision_lapse && inside {
             return Ok((atm, true));
         }
-        match val.to_prim(&self.metric[p], u, guess) {
+        let r = if self.mhd.is_some() { val.to_prim_mhd(&self.metric[p], u, &self.bc[p], guess) } else { val.to_prim(&self.metric[p], u, guess) };
+        match r {
             Ok(q) => Ok((q, false)),
             Err(_) if inside => Ok((atm, true)),
             Err(e) => {
@@ -407,6 +431,9 @@ impl CellFluid {
     /// Primitives from the conserved variables in every cell; atmosphere cells made consistent (as
     /// [`crate::fluid3d::Fluid3d`]).
     pub fn update_primitives(&mut self) -> Result<(), String> {
+        if self.mhd.is_some() {
+            self.refresh_fields();
+        }
         let u = self.u.clone();
         let q = self.recover_all(&u)?;
         let eos = self.eos;
@@ -414,7 +441,7 @@ impl CellFluid {
         for p in 0..u.len() {
             self.q[p] = q[p];
             if q[p][0] <= self.rho_atm_at(p) && q[p][1..4].iter().all(|v| *v == 0.0) {
-                self.u[p] = val.to_cons(&self.metric[p], &q[p]);
+                self.u[p] = if self.mhd.is_some() { val.to_cons_mhd(&self.metric[p], &q[p], &self.bc[p]) } else { val.to_cons(&self.metric[p], &q[p]) };
             }
         }
         Ok(())
@@ -433,8 +460,12 @@ impl CellFluid {
     /// (as [`crate::fluid3d::Fluid3d::stress_energy`]), at a point the mean of its eight neighbouring cells (the
     /// nearest inside the box on its faces).
     pub fn stress_energy_points(&self) -> Vec<crate::z4c::Z4cMatter> {
-        let nc = self.nc;
         let eos = self.eos;
+        if self.mhd.is_some() {
+            let val = self.val();
+            let cells: Vec<[f64; 11]> = (0..self.q.len()).into_par_iter().map(|p| val.stress_energy_mhd(&self.metric[p], &self.q[p], &self.bc[p])).collect();
+            return self.cells_to_points(&cells);
+        }
         let cells: Vec<[f64; 11]> = self
             .q
             .par_iter()
@@ -458,6 +489,13 @@ impl CellFluid {
                 o
             })
             .collect();
+        self.cells_to_points(&cells)
+    }
+
+    /// The stress-energy of the cells averaged to the points (the mean of each point's eight neighbouring cells,
+    /// the nearest inside the box on its faces).
+    fn cells_to_points(&self, cells: &[[f64; 11]]) -> Vec<crate::z4c::Z4cMatter> {
+        let nc = self.nc;
         let n = nc + 1;
         let _ = SYM;
         (0..n * n * n)
@@ -476,6 +514,129 @@ impl CellFluid {
                 crate::z4c::Z4cMatter { rho: s[0], s_i: [s[1], s[2], s[3]], s_ij: [s[4], s[5], s[6], s[7], s[8], s[9]], s: s[10] }
             })
             .collect()
+    }
+
+    /// The metric at the points of `grid` the staggered field needs.
+    fn vmetric_from(grid: &Z4cGrid) -> Vec<VMetric> {
+        let n = grid.n();
+        (0..n * n * n)
+            .into_par_iter()
+            .map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                let (g, _, alpha, beta) = grid.adm_gauge_at(ix, iy, iz);
+                VMetric { g, sqrtg: crate::z4c::det(&g).sqrt(), alpha, beta }
+            })
+            .collect()
+    }
+
+    /// The global position of vertex `c` (an index triple of the box's points) shifted by `half` half-cells per axis.
+    pub fn vertex_at(&self, c: [usize; 3], half: [f64; 3]) -> [f64; 3] {
+        std::array::from_fn(|a| self.origin[a] + (c[a] as f64 + 0.5 * half[a] - 0.5 * self.nc as f64) * self.h)
+    }
+
+    /// Turn the magnetic field on (roadmap 0.10): ξ and the metric at the points from `grid`, the vector potential
+    /// A_k = `pot(x, p)[k]` at the centres of the edges (x global, p the pressure there: the mean of the four cells
+    /// about the edge, the nearest inside the box at its faces), Φ̃ = 0; the cells' conserved variables are
+    /// recomputed from their primitives with the field.
+    pub fn enable_mhd(&mut self, params: MhdParams, grid: &Z4cGrid, pot: impl Fn([f64; 3], f64) -> [f64; 3] + Sync) {
+        self.mhd = Some(params);
+        self.vmetric = Self::vmetric_from(grid);
+        let n = self.nc + 1;
+        let nv = n * n * n;
+        let vals: Vec<[f64; 3]> = (0..nv)
+            .into_par_iter()
+            .map(|p| {
+                let c = [p / (n * n), (p / n) % n, p % n];
+                std::array::from_fn(|k| {
+                    let mut half = [0.0; 3];
+                    half[k] = 1.0;
+                    let nc = self.nc;
+                    if c[k] >= nc {
+                        return 0.0;
+                    }
+                    let (a, b) = ((k + 1) % 3, (k + 2) % 3);
+                    let mut p = 0.0;
+                    for d in 0..4 {
+                        let mut cc = c;
+                        cc[a] = (c[a] + (d >> 1)).saturating_sub(1).min(nc - 1);
+                        cc[b] = (c[b] + (d & 1)).saturating_sub(1).min(nc - 1);
+                        p += self.q[self.idx(cc[0], cc[1], cc[2])][4];
+                    }
+                    pot(self.vertex_at(c, half), 0.25 * p)[k]
+                })
+            })
+            .collect();
+        self.mag = vec![0.0; 4 * nv];
+        for (p, v) in vals.iter().enumerate() {
+            for k in 0..3 {
+                self.mag[k * nv + p] = v[k];
+            }
+        }
+        self.refresh_fields();
+        self.recompute_conserved();
+    }
+
+    /// The conserved variables of every cell with a field from its primitives and field (a cell without a field
+    /// keeps its own: they are already those of its primitives, and a field of zero then changes nothing, bit for
+    /// bit).
+    pub(crate) fn recompute_conserved(&mut self) {
+        let val = self.val();
+        let u: Vec<Cons5> = (0..self.q.len()).into_par_iter().map(|p| if self.bc[p] != [0.0; 3] { val.to_cons_mhd(&self.metric[p], &self.q[p], &self.bc[p]) } else { self.u[p] }).collect();
+        self.u = u;
+    }
+
+    /// The staggered block of this box (all cells; the active ones inside the ghost layers).
+    pub(crate) fn block(&self) -> Block<'_> {
+        let g = self.ghost();
+        let nc = self.nc;
+        Block { dims: [nc; 3], lo: [g; 3], hi: [nc - g; 3], h: self.h, cells: &self.metric, verts: &self.vmetric, scheme: self.scheme, xi: self.mhd.map_or(0.0, |m| m.xi) }
+    }
+
+    /// The cells' field from the magnetic state.
+    pub fn refresh_fields(&mut self) {
+        let bt = self.block().face_fields(&self.mag);
+        self.bc = self.block().cell_fields(&bt);
+    }
+
+    /// The face fields B̃ (densitized) from the magnetic state ([`crate::mhd::block::Block::face_fields`]).
+    pub fn face_fields(&self) -> Vec<Field3> {
+        self.block().face_fields(&self.mag)
+    }
+
+    /// The discrete ∇·B̃ of cell `c` from the face fields `bt`.
+    pub fn divergence(&self, bt: &[Field3], c: [usize; 3]) -> f64 {
+        self.block().divergence(bt, c)
+    }
+
+    /// The magnetic energy density ½ W b² √γ of cell `p` (Wen et al. 2026, eq. 3: E_mag = ½ ∫ u^t b² √−g d³x, with
+    /// u^t √−g = W √γ).
+    pub fn magnetic_energy_density(&self, p: usize) -> f64 {
+        let m = &self.metric[p];
+        let q = &self.q[p];
+        let b = &self.bc[p];
+        let v = [q[1], q[2], q[3]];
+        let vl = crate::fluid3d::lower(&m.g, v);
+        let bl = crate::fluid3d::lower(&m.g, *b);
+        let (mut v2, mut b2, mut bv) = (0.0, 0.0, 0.0);
+        for i in 0..3 {
+            v2 += v[i] * vl[i];
+            b2 += b[i] * bl[i];
+            bv += b[i] * vl[i];
+        }
+        let w2 = 1.0 / (1.0 - v2);
+        0.5 * w2.sqrt() * (b2 / w2 + bv * bv) * m.sqrtg
+    }
+
+    /// With the field: d u/dt and d(mag)/dt for the state (`u`, `mag`) and the face fluxes (for refluxing); the cells'
+    /// field and primitives are those of this state afterwards.
+    pub fn rhs_mhd(&mut self, u: &[Cons5], mag: &[f64]) -> Result<(Vec<Cons5>, Vec<f64>, Faces), String> {
+        let bt = self.block().face_fields(mag);
+        self.bc = self.block().cell_fields(&bt);
+        let q = self.recover_all(u)?;
+        self.q.clone_from(&q);
+        let val = self.val();
+        let lambda = self.stage_dt / self.h;
+        Ok(self.block().rates(&val, &q, &self.bc, &bt, u, mag, lambda))
     }
 
     /// Cell values averaged to the `n`³ points of the box's grid, each the mean of its eight neighbouring cells (the

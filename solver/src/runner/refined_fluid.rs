@@ -117,6 +117,66 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
 /// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`nr-run
 /// lorene-points` writes both for refined runs), no interpolation.
 fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<FluidTree, String> {
+    let Some(spec) = rf.evolution.mhd else { return build_hydro_tree(rf, lorene) };
+    // the magnetic field (roadmap 0.10): A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about each star's centre (the nearest
+    // one), P the pressure at the edge, P_cut a fraction of the star's central pressure; with b_max the amplitude
+    // follows from a first build with A_b = 1 (B is linear in A_b)
+    let (_, _, stars, _, _) = stars_of(rf, lorene)?;
+    let centres: Vec<[f64; 3]> = match (&rf.initial_data, lorene) {
+        (InitialDataSpec::Lorene(l), _) => {
+            if l.star_centres.is_empty() {
+                return Err("[fluid] mhd = true with kind = \"lorene\" needs the stars' centres (two [[initial_data.star_centre]] entries; lorene-export --centres RESU.d prints them): the field is laid out about them".into());
+            }
+            l.star_centres.clone()
+        }
+        _ => stars.iter().map(|s| s.position).collect(),
+    };
+    let dt0 = rf.evolution.courant * rf.grid.spacing;
+    let params = crate::mhd::MhdParams { xi: spec.xi.unwrap_or(1.5 / dt0) };
+    let field = spec.field;
+    let magnetise = |ft: &mut FluidTree, a_b: f64| -> Result<(), String> {
+        let pc: Vec<f64> = centres
+            .iter()
+            .map(|c| {
+                let (l, i) = ft.finest_at(*c);
+                let f = &ft.fluids[l][i];
+                f.cell_at(*c).map_or(0.0, |q| f.q[q][4])
+            })
+            .collect();
+        let pot = |x: [f64; 3], p: f64| {
+            let mut best = (f64::INFINITY, 0usize);
+            for (k, c) in centres.iter().enumerate() {
+                let d = (0..3).map(|a| (x[a] - c[a]).powi(2)).sum::<f64>();
+                if d < best.0 {
+                    best = (d, k);
+                }
+            }
+            let k = best.1;
+            let (ax, ay) = crate::mhd::star_potential(x, centres[k], p, field.p_cut * pc[k], field.n_s, a_b);
+            [ax, ay, 0.0]
+        };
+        ft.enable_mhd(params, pot)
+    };
+    let a_b = match (field.a_b, field.b_max) {
+        (Some(a), _) => a,
+        (None, Some(b)) => {
+            let mut trial = build_hydro_tree(rf, lorene)?;
+            magnetise(&mut trial, 1.0)?;
+            let bmax = trial.magnetic_diagnostics().3;
+            if bmax <= 0.0 {
+                return Err("[fluid] b_max: the field of A_b = 1 vanishes (no pressure above P_cut on the grid)".into());
+            }
+            b / bmax
+        }
+        (None, None) => 0.0,
+    };
+    let mut ft = build_hydro_tree(rf, lorene)?;
+    magnetise(&mut ft, a_b)?;
+    Ok(ft)
+}
+
+/// The tree of [`build_fluid_tree_with`] without the field.
+fn build_hydro_tree(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<FluidTree, String> {
     let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf, lorene)?;
     let mut r = layout(rf)?;
     if let (InitialDataSpec::Lorene(spec), Some(d)) = (&rf.initial_data, lorene) {
@@ -200,6 +260,9 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
             let f = &ft.fluids[l][i];
             c.f64s(&f.u.iter().flatten().copied().collect::<Vec<_>>());
             c.f64s(&f.q.iter().flatten().copied().collect::<Vec<_>>());
+            if f.mhd.is_some() {
+                c.f64s(&f.mag);
+            }
         }
     }
     c.f64s(&tracked.iter().flatten().copied().collect::<Vec<_>>());
@@ -241,8 +304,9 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             let raw = c.f64s()?;
             let older = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
             let (u, q) = (c.f64s()?, c.f64s()?);
+            let mag = if ft.mhd() { c.f64s()? } else { Vec::new() };
             lv.push((n, [o[0], o[1], o[2]], parent));
-            dv.push((raw, older, u, q));
+            dv.push((raw, older, u, q, mag));
         }
         layout.push(lv);
         data.push(dv);
@@ -253,7 +317,7 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     let mut fluids = Vec::new();
     for (l, dv) in data.into_iter().enumerate() {
         let mut lv = Vec::new();
-        for (i, (raw, older, u, q)) in dv.into_iter().enumerate() {
+        for (i, (raw, older, u, q, mag)) in dv.into_iter().enumerate() {
             let nd = &mut ft.tree.levels[l][i];
             if raw.len() != nd.grid.raw().len() {
                 return Err("checkpoint: box sizes differ".into());
@@ -265,6 +329,14 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
             let mut f = CellFluid::with_atmosphere(template.eos, &nd.grid, nd.origin, template.rho_atm, template.atm, |_| atm, template.scheme);
             f.excision_lapse = template.excision_lapse;
             f.excision_centre = template.excision_centre;
+            if let Some(params) = template.mhd {
+                f.enable_mhd(params, &nd.grid, |_, _| [0.0; 3]);
+                if mag.len() != f.mag.len() {
+                    return Err("checkpoint: magnetic state sizes differ".into());
+                }
+                f.mag = mag;
+                f.refresh_fields();
+            }
             f.u = u.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
             f.q = q.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
             ft.tree.set_older(l, i, older);
@@ -292,8 +364,11 @@ fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
 
 pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves)", o.kind));
+        if !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves", "magnetic"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves, magnetic)", o.kind));
+        }
+        if o.kind == "magnetic" && rf.evolution.mhd.is_none() {
+            return Err("observer 'magnetic' needs the magnetic field ([fluid] mhd = true)".into());
         }
     }
     validate(rf)?;
@@ -374,6 +449,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"].map(String::from).to_vec(),
             "waves" => waves_columns(o, &ft.tree),
             "track" => std::iter::once("t".to_string()).chain((1..=followed.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
+            "magnetic" => ["t", "E_mag", "divB_max", "divB_L2", "B_max"].map(String::from).to_vec(),
             _ => ["t", "rho_c", "rho_max", "rest_mass", "alpha_c"].map(String::from).to_vec(),
         };
         let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
@@ -531,6 +607,10 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 }
                 "track" => std::iter::once(t).chain(tracked.iter().flatten().copied()).collect(),
                 "waves" => waves_row(o, &ft.tree, t),
+                "magnetic" => {
+                    let (e, dmax, dl2, bmax) = ft.magnetic_diagnostics();
+                    vec![t, e, dmax, dl2, bmax]
+                }
                 _ => vec![t, ft.density_at(centre), ft.max_density(), ft.rest_mass(), ft.lapse_at(centre)],
             };
             out.push(&names[i], &row);
