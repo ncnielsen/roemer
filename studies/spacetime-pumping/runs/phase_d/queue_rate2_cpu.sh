@@ -1,4 +1,7 @@
 #!/bin/bash
+# CANCELLED 16 Dec 2026 (owner's decision, independent review of 16 Dec, "Cancelled: the pump study's remaining
+# simulations"): don't resume this queue. Results, run files and checkpoints are kept as they are.
+echo "this queue was cancelled on 16 Dec 2026; see runs/phase_d/CANCELLED.md" >&2; exit 1
 # Phase D pump rate 2 (dt = 0.375, K = 3, h = 0.075) on the CPU with classical
 # RK4, alongside the GPU queue (added 9 Dec). The GPU runs the same points with
 # the low-storage RK (r2g_*), so points done by both cross-check the integrator.

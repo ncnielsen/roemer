@@ -1,5 +1,10 @@
 # Handover
 
+**Pump study: remaining simulations CANCELLED (16 Dec 2026, owner's decision).** Don't resume the two paused queues on
+iconia (`queue_cycles.sh`, `queue_rate2_cpu.sh`; both now refuse to start). Results, run files and checkpoints are
+kept. See `studies/spacetime-pumping/runs/phase_d/CANCELLED.md`. **New study planned, not started:**
+`studies/rotating-light-collapse/docs/plan.md` (the owner decides when); read its section 4 when planning 0.10.
+
 State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user switches to a second Claude account
 (same laptop). Where this file and the code disagree, the code wins; say so to the user. Earlier handovers:
 `context_ai_assisted_development/08_documentation/handover_2026-12-10.md` (the spacetime-pumping study).

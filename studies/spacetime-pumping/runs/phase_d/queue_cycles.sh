@@ -1,4 +1,7 @@
 #!/bin/bash
+# CANCELLED 16 Dec 2026 (owner's decision, independent review of 16 Dec, "Cancelled: the pump study's remaining
+# simulations"): don't resume this queue. Results, run files and checkpoints are kept as they are.
+echo "this queue was cancelled on 16 Dec 2026; see runs/phase_d/CANCELLED.md" >&2; exit 1
 # Phase D queue 2: K = 3 and K = 2 turns, circular polarisation (K = 1, both signs),
 # then the pump-rate ladders (dt = 1.5 with K = 2, dt = 0.5 with K = 3; added 8 Dec).
 # Then the pump-rate-2 ladder with the low-storage RK (r2g_*, added 9 Dec; the CPU
