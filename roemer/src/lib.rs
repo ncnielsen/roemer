@@ -22,9 +22,9 @@ pub use numerical_relativity::*;
 #[cfg(feature = "cli")]
 pub mod cli;
 
-/// The guide's plugin chapter, its Rust examples compiled by `cargo test --doc`.
+/// The guide's extension chapter, its Rust examples compiled by `cargo test --doc`.
 #[cfg(all(doctest, feature = "cli"))]
 mod guide_examples {
-    #[doc = include_str!("../../docs/guide/src/plugins.md")]
-    mod plugins {}
+    #[doc = include_str!("../../docs/guide/src/extensions.md")]
+    mod extensions {}
 }

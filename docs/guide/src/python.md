@@ -44,7 +44,7 @@ import numerical_relativity as nr
 | `nr.run(path, out="results", device=None, progress=None)` | Runs a format-2 run file as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
 | `nr.load(path)` | Reads a run's output: `.series` (series name → column name → NumPy array), `.attrs` (version, git commit, the run file's text, the result). |
 | `nr.waves(path, mass, order=2, series="waves", omega0=None)` | The waveform analysis of `roemer waves`, with the same numbers: radiated energy and J_z per radius and extrapolated to infinity, and the extrapolated modes and strain. |
-| `nr.version()`, `nr.plugins()`, `nr.gpu_available()` | The software's version, the study plugins built in, whether a GPU can be opened. |
+| `nr.version()`, `nr.extensions()`, `nr.gpu_available()` | The software's version, the extensions built in, whether a GPU can be opened. |
 
 **Devices.** With `device=None` a run uses the run file's `[evolution] device`. A run file that asks for the GPU
 runs on the processor when no GPU is present (a progress line says so; the results are the same, only slower).

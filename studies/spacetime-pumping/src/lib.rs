@@ -11,7 +11,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") { Some(c) => c, 
 pub mod phase_b;
 pub mod phase_c;
 pub mod phase_d;
-pub mod plugin;
+pub mod extension;
 pub mod runfile;
 pub mod pump;
 pub mod spectral;

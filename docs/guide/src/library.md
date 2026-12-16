@@ -102,7 +102,7 @@ When you write an observer, you'll often want these ready-made measurements. The
 radiated energy and angular momentum. The full API is on
 [docs.rs](https://docs.rs/numerical-relativity).
 
-## Study plugins
+## Extensions
 
-If your study has grown its own run files, you can plug it into `roemer` as a plugin rather than writing a
-separate program: see [Extending the software](plugins.md).
+If your study has grown its own run files, you can add it to `roemer` as an extension rather than writing a
+separate program: see [Extending the software](extensions.md).

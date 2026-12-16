@@ -1,13 +1,13 @@
-//! The pumping study as a `roemer` plugin (roadmap 6x-g), tested through roemer's library, so the plugin and
+//! The pumping study as a `roemer` extension (roadmap 6x-g), tested through roemer's library, so the extension and
 //! roemer cannot drift apart even though `roemer` builds it only with `--features pump`.
-use numerical_relativity::plugin::StudyPlugin;
-use numerical_relativity_pump::plugin::Pump;
+use numerical_relativity::extension::Extension;
+use numerical_relativity_pump::extension::Pump;
 use std::path::PathBuf;
 
 const SMALL: &str = "amplitude = 0.01\nh = 0.5\nhalf = 8\nt_end = 0.5\nradii = 4, 5\nn_theta = 8\nadm_radius = 5.5\ninner_radii = 1\ncodes = nonlinear, linear\n";
 
 fn temp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("nr-pump-plugin-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("nr-pump-extension-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -38,7 +38,7 @@ fn every_repository_run_file_checks() {
 }
 
 #[test]
-fn roemer_checks_converts_and_runs_through_the_plugin() {
+fn roemer_checks_converts_and_runs_through_the_extension() {
     let d = temp("cli");
     let f0 = d.join("small.run");
     std::fs::write(&f0, SMALL).unwrap();
@@ -47,7 +47,7 @@ fn roemer_checks_converts_and_runs_through_the_plugin() {
         format!("{code:?}") == format!("{:?}", std::process::ExitCode::SUCCESS)
     };
     assert!(ok(&["check", f0.to_str().unwrap()]));
-    // without the plugin the file is refused
+    // without the extension the file is refused
     let code = roemer::cli::main_with(vec!["check".into(), f0.to_str().unwrap().into()], &[]);
     assert_ne!(format!("{code:?}"), format!("{:?}", std::process::ExitCode::SUCCESS));
     // format 0 -> format 1, and both run to the same bytes
@@ -70,7 +70,7 @@ fn roemer_checks_converts_and_runs_through_the_plugin() {
 
 /// Roadmap 3w-a: `roemer run` prepares the next file's initial data while the current one evolves. Forced with
 /// `--prepare-ahead always` (the laptop has no GPU; `auto` overlaps only beside GPU runs), three small files give
-/// the same bytes as one after another, and the plugin prepares data only for a run that would solve them.
+/// the same bytes as one after another, and the extension prepares data only for a run that would solve them.
 #[test]
 fn preparing_ahead_gives_the_same_bytes() {
     let d = temp("ahead");
@@ -107,7 +107,7 @@ fn preparing_ahead_gives_the_same_bytes() {
     // summary.csv: the same except the wall-clock seconds in its last column
     let strip = |p: PathBuf| -> Vec<String> { std::fs::read_to_string(p).unwrap().lines().map(|l| l.rsplit_once(',').unwrap().0.to_string()).collect() };
     assert_eq!(strip(seq.join("summary.csv")), strip(ahead.join("summary.csv")));
-    // the plugin prepares only what a run would solve: nothing for a finished run, data for a new one
+    // the extension prepares only what a run would solve: nothing for a finished run, data for a new one
     let text = std::fs::read_to_string(&files[0]).unwrap();
     assert!(Pump.prepare("p0", &text, &seq).is_none(), "finished run: nothing to prepare");
     assert!(Pump.prepare("p0", &text, &d.join("fresh")).is_some_and(|r| r.is_ok()));

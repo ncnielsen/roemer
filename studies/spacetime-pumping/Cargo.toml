@@ -21,6 +21,6 @@ rayon = "1"
 toml = "0.8"
 
 [dev-dependencies]
-# the roemer program's library, to test this crate as a roemer plugin (6x-g); roemer uses this crate only with
+# the roemer program's library, to test this crate as a roemer extension (6x-g); roemer uses this crate only with
 # --features pump
 roemer = { path = "../../roemer" }

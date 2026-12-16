@@ -1,35 +1,36 @@
-//! Study plugins: how a study's own crate extends `roemer` (roadmap 6x-g).
+//! Extensions: how a crate adds to `roemer` without changing it (roadmap 6x-g): a study's experiment, new
+//! physics, an importer of initial data, observers, private research code.
 //!
 //! The package reads format-2 run files itself. A study that needs more (its own run-file format, its own
-//! runner and measurements) implements [`StudyPlugin`] in its crate; a program is then built with the plugins
+//! runner and measurements) implements [`Extension`] in its crate; a program is then built with the extensions
 //! it wants, so the general tool installs without any study:
 //!
 //! ```ignore
-//! // the whole main.rs of a program with one study plugin
+//! // the whole main.rs of a program with one extension
 //! fn main() -> std::process::ExitCode {
-//!     roemer::cli::main_with(std::env::args().skip(1).collect(), &[&my_study::Plugin])
+//!     roemer::cli::main_with(std::env::args().skip(1).collect(), &[&my_study::MyStudy])
 //! }
 //! ```
 //!
-//! `roemer` itself ships each of the repository's study plugins behind a cargo feature
-//! (`cargo install roemer --features pump`). Plugins are compiled in, not loaded at run time: Rust has no
+//! `roemer` itself ships each of the repository's extensions behind a cargo feature
+//! (`cargo install roemer --features pump`). Extensions are compiled in, not loaded at run time: Rust has no
 //! stable binary interface, and compiled-in code keeps GPU support and bit-for-bit results.
 use std::path::Path;
 
-/// A study's extension of `roemer`: run files the package does not read itself.
-pub trait StudyPlugin: Sync {
+/// An extension of `roemer`: run files the package does not read itself.
+pub trait Extension: Sync {
     /// Short name, as in the cargo feature that enables it (e.g. `"pump"`).
     fn name(&self) -> &'static str;
-    /// One line: what it adds (`roemer plugins`).
+    /// One line: what it adds (`roemer extensions`).
     fn about(&self) -> &'static str;
-    /// Whether this plugin reads a run file with this text. Called only for files that are not format 2;
-    /// the first plugin that claims a file handles it.
+    /// Whether this extension reads a run file with this text. Called only for files that are not format 2;
+    /// the first extension that claims a file handles it.
     fn claims(&self, text: &str) -> bool;
     /// Parse and check the file; a one-line description of the run, or what is wrong.
     fn check(&self, name: &str, text: &str) -> Result<String, String>;
     /// Run the file, writing its results into `out`; progress lines go to `log`.
     fn run(&self, name: &str, text: &str, out: &Path, log: &mut dyn FnMut(&str)) -> Result<(), String>;
-    /// `roemer convert`: the file rewritten in the plugin's current format (written as FILE.toml), if the plugin
+    /// `roemer convert`: the file rewritten in the extension's current format (written as FILE.toml), if the extension
     /// converts; `None` if it has nothing to convert.
     fn convert(&self, _text: &str) -> Option<Result<String, String>> {
         None
@@ -40,7 +41,7 @@ pub trait StudyPlugin: Sync {
         false
     }
     /// The run's initial data, computed ahead (on another thread, while the previous run evolves): `None` if the
-    /// plugin prepares nothing or the run does not need it now (finished, or resuming from a checkpoint). The result
+    /// extension prepares nothing or the run does not need it now (finished, or resuming from a checkpoint). The result
     /// is handed to [`run_prepared`](Self::run_prepared) when the file's turn comes; it must be exactly what
     /// [`run`](Self::run) would compute itself, so results stay bit for bit the same. Default: `None`.
     fn prepare(&self, _name: &str, _text: &str, _out: &Path) -> Option<Result<Prepared, String>> {
@@ -52,5 +53,5 @@ pub trait StudyPlugin: Sync {
     }
 }
 
-/// Initial data a plugin prepared ahead ([`StudyPlugin::prepare`]); only the plugin itself knows the type.
+/// Initial data an extension prepared ahead ([`Extension::prepare`]); only the extension itself knows the type.
 pub type Prepared = Box<dyn std::any::Any + Send>;

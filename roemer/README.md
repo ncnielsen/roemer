@@ -9,14 +9,16 @@ output per run):
 
 ```sh
 cargo install roemer                    # the program
-cargo install roemer --features pump    # with the spacetime-pumping study's run files (format 1)
+cargo install roemer --features pump    # with the spacetime-pumping study as an extension (run files of format 1)
+roemer extensions                       # the extensions built in
 roemer check run.toml
 roemer run --out results run.toml
 roemer cluster run 120                  # runs on several machines over SSH (until 0.9: nr-farm)
 ```
 
 Until 0.9 the program was called `nr-run` and the cluster was the run farm `nr-farm`; the commands and flags are
-the same (`nr-farm status` is now `roemer cluster status`).
+the same (`nr-farm status` is now `roemer cluster status`). Study plugins are now extensions: they add to Roemer
+without changing it, compiled in as cargo features (`nr-run plugins` is now `roemer extensions`).
 
 It is also a facade under the software's name: it re-exports the core crate
 [`numerical-relativity`](https://crates.io/crates/numerical-relativity) unchanged, with the same version, and the

@@ -31,7 +31,7 @@ import numpy as np
 
 from . import _core
 
-__all__ = ["check", "run", "load", "waves", "version", "plugins", "gpu_available", "Results", "Waves"]
+__all__ = ["check", "run", "load", "waves", "version", "extensions", "gpu_available", "Results", "Waves"]
 
 __version__ = _core.version()
 
@@ -45,13 +45,13 @@ def version() -> str:
     return _core.version()
 
 
-def plugins() -> list:
-    """The study plugins built in, as a list of ``(name, description)`` pairs.
+def extensions() -> list:
+    """The extensions built in, as a list of ``(name, description)`` pairs.
 
-    Study plugins read run files of other formats (for example the spacetime-pumping study's format 1); the
+    Extensions read run files of other formats (for example the spacetime-pumping study's format 1); the
     Python module is built without them unless built with ``--features pump``. Format-2 run files need none.
     """
-    return _core.plugins()
+    return _core.extensions()
 
 
 def gpu_available() -> bool:

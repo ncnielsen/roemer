@@ -1,17 +1,17 @@
-//! The spacetime-pumping study as a `roemer` plugin (roadmap 6x-g): its run files (format 1, frozen, and the
+//! The spacetime-pumping study as a `roemer` extension (roadmap 6x-g): its run files (format 1, frozen, and the
 //! older `key = value` form, format 0), its runner and its conversion from format 0 to format 1.
-//! Enabled with `cargo install roemer --features pump`; results are the same as before the plugin interface.
+//! Enabled with `cargo install roemer --features pump`; results are the same as before the extension interface.
 use crate::phase_c::InitialData;
 use crate::phase_d::{needs_initial_data, run_spec, run_spec_prepared};
 use crate::pump::Focus;
 use crate::runfile::{is_toml, parse_any, to_toml};
-use numerical_relativity::plugin::{Prepared, StudyPlugin};
+use numerical_relativity::extension::{Extension, Prepared};
 use std::path::Path;
 
-/// The plugin; register it as `&numerical_relativity_pump::plugin::Pump`.
+/// The extension; register it as `&numerical_relativity_pump::extension::Pump`.
 pub struct Pump;
 
-impl StudyPlugin for Pump {
+impl Extension for Pump {
     fn name(&self) -> &'static str {
         "pump"
     }
@@ -69,7 +69,7 @@ impl StudyPlugin for Pump {
 
     fn run_prepared(&self, name: &str, text: &str, out: &Path, prepared: Prepared, log: &mut dyn FnMut(&str)) -> Result<(), String> {
         let s = parse_any(text)?;
-        let d = prepared.downcast::<InitialData>().map_err(|_| "prepared data of another plugin".to_string())?;
+        let d = prepared.downcast::<InitialData>().map_err(|_| "prepared data of another extension".to_string())?;
         run_spec_prepared(&s, out, name, Some(*d), |l| log(l)).map_err(|e| e.to_string())
     }
 }

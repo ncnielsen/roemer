@@ -4,13 +4,13 @@
 //! roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE...
 //!                                    run each file (nonlinear and/or linear code); resumable:
 //!                                    finished runs are skipped, interrupted ones continue
-//!                                    from their checkpoint (DIR/checkpoints/); while a plugin
+//!                                    from their checkpoint (DIR/checkpoints/); while an extension
 //!                                    run evolves on the GPU, the next file's initial data are
 //!                                    solved on the processor (auto; always: also beside CPU runs)
 //! roemer check FILE...               parse every file and report grid, train and box;
 //!                                    exits non-zero on any problem
-//! roemer convert FILE...             write FILE.toml next to each run file a plugin converts (pump: format 0 → 1)
-//! roemer plugins                     list the study plugins built in
+//! roemer convert FILE...             write FILE.toml next to each run file an extension converts (pump: format 0 → 1)
+//! roemer extensions                  list the extensions built in
 //! roemer lorene-points FILE.toml [--out POINTS]
 //!                                    for `[initial_data] kind = "lorene"`: write the grid points of the
 //!                                    run's boxes, on refined levels also their cell centres (default:
@@ -33,11 +33,11 @@
 //! ```
 //!
 //! Run files: format 2 (any evolution the package can do, `numerical_relativity::runfile`), one HDF5
-//! output per run. Other run files are read by study plugins (`numerical_relativity::plugin::StudyPlugin`),
-//! compiled in: `roemer` has each of the repository's plugins behind a cargo feature (`--features pump`: the
+//! output per run. Other run files are read by extensions (`numerical_relativity::extension::Extension`),
+//! compiled in: `roemer` has each of the repository's extensions behind a cargo feature (`--features pump`: the
 //! spacetime-pumping study's format 1 and its older `key = value` form), and any program can call
 //! [`main_with`] with its own list.
-pub use numerical_relativity::plugin::{Prepared, StudyPlugin};
+pub use numerical_relativity::extension::{Extension, Prepared};
 use std::path::{Path, PathBuf};
 
 /// The git commit this binary was built from (build.rs), for the outputs' provenance.
@@ -49,7 +49,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE... | roemer check FILE... | roemer convert FILE... | roemer plugins | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE... | roemer check FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -57,11 +57,11 @@ fn name_of(path: &Path) -> String {
     path.file_stem().and_then(|s| s.to_str()).unwrap_or("run").to_string()
 }
 
-/// When `roemer run` prepares the next plugin file's initial data while the current file evolves
+/// When `roemer run` prepares the next extension run file's initial data while the current file evolves
 /// (`--prepare-ahead`, roadmap 3w-a).
 #[derive(Clone, Copy)]
 enum Ahead {
-    /// While the current run evolves on the GPU (the plugin's `evolves_on_gpu`): the default.
+    /// While the current run evolves on the GPU (the extension's `evolves_on_gpu`): the default.
     Auto,
     /// Always, also beside a run on the processor (for tests; results are the same, only the timing differs).
     Always,
@@ -69,10 +69,10 @@ enum Ahead {
     Never,
 }
 
-/// A plugin's `prepare` on its own thread, in a rayon pool as large as the caller's, so the parallel sums are split
+/// An extension's `prepare` on its own thread, in a rayon pool as large as the caller's, so the parallel sums are split
 /// as in the run that would otherwise solve the data itself (the same results; with one thread, bit for bit).
 /// A pool that cannot be built means no preparation: the run then solves its data itself.
-fn prepare_ahead(p: &dyn StudyPlugin, name: &str, text: &str, out: &Path, threads: usize) -> Option<Result<Prepared, String>> {
+fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads: usize) -> Option<Result<Prepared, String>> {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok()?;
     pool.install(|| p.prepare(name, text, out))
 }
@@ -87,17 +87,17 @@ pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, nam
     numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
-/// The plugins `roemer` itself is built with: one per enabled cargo feature.
-pub fn builtin_plugins() -> Vec<&'static dyn StudyPlugin> {
+/// The extensions `roemer` itself is built with: one per enabled cargo feature.
+pub fn builtin_extensions() -> Vec<&'static dyn Extension> {
     #[allow(unused_mut)]
-    let mut p: Vec<&'static dyn StudyPlugin> = Vec::new();
+    let mut p: Vec<&'static dyn Extension> = Vec::new();
     #[cfg(feature = "pump")]
-    p.push(&numerical_relativity_pump::plugin::Pump);
+    p.push(&numerical_relativity_pump::extension::Pump);
     p
 }
 
-/// The whole program: `args` without the program name, and the study plugins it reads other run files with.
-pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
+/// The whole program: `args` without the program name, and the extensions it reads other run files with.
+pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     let Some(cmd) = args.first() else { return usage() };
     if cmd == "cluster" {
         #[cfg(feature = "cluster")]
@@ -108,11 +108,11 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
             return ExitCode::from(2);
         }
     }
-    if cmd == "plugins" {
-        if plugins.is_empty() {
-            println!("no study plugins (roemer is built with them as cargo features, e.g. --features pump)");
+    if cmd == "extensions" {
+        if extensions.is_empty() {
+            println!("no extensions (roemer is built with them as cargo features, e.g. --features pump)");
         }
-        for p in plugins {
+        for p in extensions {
             println!("{}: {}", p.name(), p.about());
         }
         return ExitCode::SUCCESS;
@@ -163,11 +163,11 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
         return usage();
     }
     // parse everything first: a bad file is found before hours of computing (review C5)
-    let mut specs: Vec<(PathBuf, String, &dyn StudyPlugin)> = Vec::new();
+    let mut specs: Vec<(PathBuf, String, &dyn Extension)> = Vec::new();
     let mut specs2: Vec<(PathBuf, String, numerical_relativity::runfile::RunFile)> = Vec::new();
     let mut bad = Vec::new();
     for f in &files {
-        // format 2 (any evolution) is read by the package; other formats by the first plugin that claims them
+        // format 2 (any evolution) is read by the package; other formats by the first extension that claims them
         let text = match std::fs::read_to_string(f) {
             Ok(t) => t,
             Err(e) => {
@@ -185,16 +185,16 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
                 }
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
-        } else if let Some(p) = plugins.iter().find(|p| p.claims(&text)) {
+        } else if let Some(p) = extensions.iter().find(|p| p.claims(&text)) {
             match p.check(&name_of(f), &text) {
                 Ok(_) => specs.push((f.clone(), text, *p)),
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
         } else {
             bad.push(format!(
-                "{}: not a format-2 run file (`format = 2`), and no study plugin reads it{}",
+                "{}: not a format-2 run file (`format = 2`), and no extension reads it{}",
                 f.display(),
-                if plugins.is_empty() {
+                if extensions.is_empty() {
                     ". Run files of the spacetime-pumping study (format 1) need roemer built with the `pump` feature: cargo install roemer --features pump"
                 } else {
                     ""
@@ -215,7 +215,7 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
                 }
             }
             for (f, text, p) in &specs {
-                // checked while reading; print the plugin's description
+                // checked while reading; print the extension's description
                 if let Ok(d) = p.check(&name_of(f), text) {
                     println!("{}: {}: {d}", name_of(f), p.name());
                 }
@@ -256,7 +256,7 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
                     failed.push(name);
                 }
             }
-            // plugin run files; while one evolves on the GPU, the next one's initial data are prepared on the
+            // extension run files; while one evolves on the GPU, the next one's initial data are prepared on the
             // processor (roadmap 3w-a): one file ahead, so at most one extra state in memory
             let threads = rayon::current_num_threads();
             std::thread::scope(|scope| {
