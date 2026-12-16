@@ -13,6 +13,8 @@ trust the commit messages, changelog or logs as evidence that something is corre
   there must not be disturbed. Running `cargo test` or `cargo clippy` locally on the laptop is fine (at most 4
   threads; set `CARGO_TARGET_DIR` to a directory under `/tmp`, and use `git worktree add /tmp/review-09
   origin/release-0.9-rc` to check out the code without touching the main checkout).
+- **Pace:** keep each piece of reasoning short (a few minutes at most) and write a finding to the file as soon as
+  it is supported, rather than thinking long before writing.
 - **Budget:** the owner's weekly budget resets at 09:00 on 17 Dec. Work in priority order, and write findings to
   the file as you go, so that the file is useful at whatever point you stop.
 
@@ -29,15 +31,7 @@ trust the commit messages, changelog or logs as evidence that something is corre
    - the interface after the cleanup: the program `roemer` (`roemer/src/cli.rs`), run files
      (`solver/src/runfile.rs`), the `[fluid]` tables, extensions. Consistency, misleading names, errors that
      should be refused but aren't.
-2. **Claims against evidence.** The website's text lives in `/home/ncn/git/NumericalSolutionWWW` (read only):
-   `verification.html`, `studies/*/`, `features.html`, `index.html`. Check that every number and claim there is
-   backed by a test, a log or a result file in the repository, and that nothing says more than the data show.
-   Study 4 (`studies/neutron-star-merger/README.md` and the site's page) is the most recent and most at risk.
-3. **0.10 branches before they are merged** (only if time allows): `origin/feat/grmhd-tables` (GRMHD with
-   constrained transport), `origin/feat/m1` (M1 neutrino transport), `origin/feat/leakage`,
-   `origin/feat/tabulated-eos`. Physics and numerics errors first.
-
-4. **The pump study: can the tornado appear at all?** (Give this its own section in the review.) The owner's
+2. **The pump study: can the tornado appear at all?** (Give this its own section in the review.) The owner's
    original question, in `/home/ncn/git/tornado/template_Article.tex` (read only), is whether a ring of light
    sources fired in a rotating sequence can pump rotation into spacetime and make it accumulate, as a laser builds
    up light: a "spacetime tornado". The study is `studies/spacetime-pumping/` (README, `docs/`, `results/`,
@@ -58,6 +52,13 @@ trust the commit messages, changelog or logs as evidence that something is corre
      (is the growth at the faster rate distinguishable from numerical error with the runs that exist)?
    - **the verdict and the next step:** your assessment of whether the tornado can appear, and the most decisive
      experiment or calculation, if any, that would settle it.
+3. **Claims against evidence.** The website's text lives in `/home/ncn/git/NumericalSolutionWWW` (read only):
+   `verification.html`, `studies/*/`, `features.html`, `index.html`. Check that every number and claim there is
+   backed by a test, a log or a result file in the repository, and that nothing says more than the data show.
+   Study 4 (`studies/neutron-star-merger/README.md` and the site's page) is the most recent and most at risk.
+4. **0.10 branches before they are merged** (only if time allows): `origin/feat/grmhd-tables` (GRMHD with
+   constrained transport), `origin/feat/m1` (M1 neutrino transport), `origin/feat/leakage`,
+   `origin/feat/tabulated-eos`. Physics and numerics errors first.
 
 ## What you may want to know (facts, not conclusions)
 - The benchmark (Study 4) is the binary of Cook et al. 2023 (LORENE, Γ = 2, 45 km). At three resolutions the runs
