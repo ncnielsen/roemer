@@ -6,6 +6,15 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- The checkpoint container of 0.10 (module `checkpoint`, not yet used by any runner): one binary format for every
+  system, `"ROEMERCK"`, container version, a TOML header and named sections (version, kind f64 or bytes, length,
+  CRC-32 each), `"END."` and a CRC-32 of the whole file. Atomic writes (`.tmp`, fsync, rename; the previous file
+  kept as `.prev`), loading that falls back to `.prev` when the current file is damaged (checksum, length,
+  truncation; with a log line), unknown sections refused unless the header marks them optional, and no file written
+  while a state section holds a non-finite value (observer sections excepted). CRC-32 and SHA-256 are implemented
+  in the crate (no new dependencies), tested on the standard check values and the FIPS 180-4 examples.
+
 ### Removed
 
 ### Changed
