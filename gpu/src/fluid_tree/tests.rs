@@ -821,3 +821,51 @@ fn gpu_covered_cell_reset_matches_cpu() {
     let (a, b) = (cpu.step(0.125), gpu.step(0.125));
     assert!(a.is_err() && b.is_err(), "an uncovered NaN stops both: {a:?}, {b:?}");
 }
+
+/// GF17: a failed recovery in the strong field near a horizon on the GPU (the processor's
+/// `a_failed_recovery_in_the_strong_field_is_reset_not_fatal`): the unstable star on two levels coupled to Z4c, the
+/// excision on, an uncovered parent cell made unrecoverable (|S| far above τ + D). Within 1.2 times the excision
+/// radius, and where √γ exceeds the threshold (lowered below 1 here), the GPU resets it as the processor does, counts
+/// the same resets, and every value of every box equals the processor's after every step; beyond 1.2 R with the
+/// default threshold it stops both.
+#[test]
+fn gpu_strong_field_reset_matches_cpu() {
+    if !gpu_available() {
+        println!("GF17 skipped: no GPU device");
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+    let o = [0.0; 3];
+    let boxes = vec![vec![(41, 0.5, o)], vec![(65, 0.25, o)]];
+    // cell (3, 20, 20) of level 0 at (−8.25, 0.25, 0.25), uncovered; the excision centre 1.25 from it
+    let centre = [-9.5, 0.25, 0.25];
+    let make = |radius: f64, strong: Option<f64>| {
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        f.set_excision(0.2, radius, centre);
+        if let Some(s) = strong {
+            for b in f.fluids.iter_mut().flatten() {
+                b.strong_sqrt_gamma = s;
+            }
+        }
+        let p = f.fluids[0][0].idx(3, 20, 20);
+        f.fluids[0][0].u[p] = [1e-3, 10.0, 0.0, 0.0, 1e-3];
+        f
+    };
+    for (label, radius, strong) in [("within 1.2 R", 1.1, None), ("√γ above the threshold", 0.0, Some(0.5))] {
+        let (mut cpu, mut mirror) = (make(radius, strong), make(radius, strong));
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.125).unwrap();
+            gpu.step(0.125).unwrap();
+            assert_eq!(cpu.strong_field_resets(), gpu.strong_field_resets(), "{label}, step {step}: the counts of resets differ");
+            total = assert_equal(&format!("{label}, step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        assert!(cpu.strong_field_resets() > 0);
+        println!("GF17 {label}: {} strong-field resets on both, 0 of {total} values differ over 3 coarse steps", cpu.strong_field_resets());
+    }
+    let (mut cpu, mirror) = (make(1.0, None), make(1.0, None));
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let (a, b) = (cpu.step(0.125), gpu.step(0.125));
+    assert!(a.is_err() && b.is_err(), "beyond 1.2 R it stops both: {a:?}, {b:?}");
+}

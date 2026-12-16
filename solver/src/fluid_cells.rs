@@ -69,6 +69,13 @@ pub struct CellFluid {
     /// Failed recoveries in `covered` cells reset to the atmosphere (moved into
     /// [`crate::fluid_tree::FluidTree::covered_resets`] after each step).
     pub covered_resets: u64,
+    /// √γ above which a failed recovery is taken to lie in the strong field at or near a horizon and gives the
+    /// atmosphere (IllinoisGRMHD's `Psi6threshold`; [`STRONG_FIELD_SQRT_GAMMA`] by default). Acts only when the
+    /// excision is on (`excision_lapse` > 0).
+    pub strong_sqrt_gamma: f64,
+    /// Failed recoveries reset to the atmosphere in the strong field ([`CellFluid::strong_field`]; moved into
+    /// [`crate::fluid_tree::FluidTree::strong_field_resets`] after each step).
+    pub strong_resets: u64,
     /// The numerics at the faces ([`crate::fluid_scheme`]); fixes the ghost layers ([`CellFluid::ghost`]).
     pub scheme: FluidScheme,
     /// Δt of the current Runge–Kutta step (the positivity limiter's Δt/Δx), set by the tree's steps.
@@ -87,7 +94,21 @@ enum Recovered {
     Excised,
     /// The atmosphere after a failed recovery in a covered cell.
     Covered,
+    /// The atmosphere after a failed recovery in the strong field near a horizon ([`CellFluid::strong_field`]).
+    Strong,
 }
+
+/// √γ (= ψ⁶ in conformally flat terms) above which a failed recovery is reset to the atmosphere instead of stopping
+/// the run, when the excision is on: IllinoisGRMHD's `Psi6threshold` ("where Psi^6 > Psi6threshold, we assume we're
+/// inside the horizon in the primitives solver, and certain limits are relaxed or imposed"; its param.ccl default
+/// is 10¹⁰⁰, i.e. off, and runs set it). 30 lies above √γ anywhere in a neutron star (a few) and below its values at
+/// a newly formed horizon: the 0.9 BNS benchmark's remnant had √γ ≈ 41 at α ≈ 0.20 just outside the excised
+/// radius, where its recovery failed (t = 3960).
+pub const STRONG_FIELD_SQRT_GAMMA: f64 = 30.0;
+
+/// A failed recovery within this factor of the excision radius (the latest horizon's) is reset to the atmosphere
+/// (the horizon grows as it accretes between searches; the cells just outside it are in the strong field).
+pub const NEAR_HORIZON: f64 = 1.2;
 
 /// minmod of two differences (the limiter of the prolongation).
 fn minmod(a: f64, b: f64) -> f64 {
@@ -167,6 +188,8 @@ impl CellFluid {
             excised: false,
             covered: Vec::new(),
             covered_resets: 0,
+            strong_sqrt_gamma: STRONG_FIELD_SQRT_GAMMA,
+            strong_resets: 0,
             scheme,
             stage_dt: 0.0,
             metric: Self::metric_from(grid),
@@ -328,10 +351,28 @@ impl CellFluid {
         self.metric[p].sqrtg
     }
 
-    fn inside_horizon(&self, p: usize) -> bool {
+    /// The squared distance of cell `p`'s centre from the excision centre.
+    fn excision_distance2(&self, p: usize) -> f64 {
         let x = self.centre_of(p);
-        let d: f64 = (0..3).map(|a| (x[a] - self.excision_centre[a]).powi(2)).sum();
-        d < self.excision_radius * self.excision_radius
+        (0..3).map(|a| (x[a] - self.excision_centre[a]).powi(2)).sum()
+    }
+
+    fn inside_horizon(&self, p: usize) -> bool {
+        self.excision_distance2(p) < self.excision_radius * self.excision_radius
+    }
+
+    /// Whether cell `p` lies in the strong field where a failed recovery gives the atmosphere (the excision on):
+    /// √γ above `strong_sqrt_gamma`, or within [`NEAR_HORIZON`] times the excision radius. As IllinoisGRMHD's
+    /// `Psi6threshold` and the Einstein Toolkit codes, which reset failures at and near a horizon.
+    fn strong_field(&self, p: usize) -> bool {
+        if self.excision_lapse <= 0.0 {
+            return false;
+        }
+        if self.metric[p].sqrtg > self.strong_sqrt_gamma {
+            return true;
+        }
+        let rn = NEAR_HORIZON * self.excision_radius;
+        self.excision_radius > 0.0 && self.excision_distance2(p) < rn * rn
     }
 
     /// The primitives at cell `p` from `u`, `guess` the last primitives there; the decisions of
@@ -348,6 +389,7 @@ impl CellFluid {
             Ok(q) => Ok((q, Recovered::Ok)),
             Err(_) if inside => Ok((atm, Recovered::Excised)),
             Err(_) if self.covered.get(p).copied().unwrap_or(false) => Ok((atm, Recovered::Covered)),
+            Err(_) if self.strong_field(p) => Ok((atm, Recovered::Strong)),
             Err(e) => {
                 let [x, y, z] = self.centre_of(p);
                 Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
@@ -361,6 +403,7 @@ impl CellFluid {
             Recovered::Ok => {}
             Recovered::Excised => self.excised = true,
             Recovered::Covered => self.covered_resets += 1,
+            Recovered::Strong => self.strong_resets += 1,
         }
     }
 

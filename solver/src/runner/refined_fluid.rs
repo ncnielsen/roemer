@@ -433,6 +433,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let tracking = follow_from.is_some() || rf.observe.iter().any(|o| o.kind == "track");
     let start = std::time::Instant::now();
     let mut resets_logged = 0u64;
+    let mut strong_logged = 0u64;
     let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
     for s in first..=steps {
         let t = s as f64 * dt;
@@ -551,10 +552,12 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             };
             out.push(&names[i], &row);
         }
-        // a horizon found (or grown) moves the edge of the excised region
+        // a horizon found (or grown) moves the edge of the excised region outwards; never inwards (a later search
+        // that finds a smaller horizon or none leaves it: the black hole only grows)
         let (r_new, c_new) = excision(&horizon_r);
-        if r_new != r_exc {
+        if r_new > r_exc {
             r_exc = r_new;
+            log(&format!("{name}: t = {t:.3}: the excised region now r < {r_exc:.3} (the latest horizon); failed recoveries reset within r < {:.3} or where √γ > {}", crate::fluid_cells::NEAR_HORIZON * r_exc, crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA));
             ft.set_excision(excision_lapse, r_exc, c_new);
             if let Some(g) = gpu.as_mut() {
                 g.set_excision(excision_lapse, r_exc, c_new);
@@ -568,17 +571,29 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
             out.set_attr("covered_resets", &format!("{resets} failed recoveries in covered cells reset to the atmosphere (to t = {t}, counted since the run or its resume started)"));
         }
+        let strong = gpu.as_ref().map_or(ft.strong_field_resets(), |g| g.strong_field_resets());
+        if strong > strong_logged {
+            if strong_logged == 0 {
+                log(&format!("{name}: t = {t:.3}: a failed recovery in the strong field near the horizon (√γ > {} or r < {:.3}), reset to the atmosphere; counted from here", crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA, crate::fluid_cells::NEAR_HORIZON * r_exc));
+            }
+            out.set_attr("strong_field_resets", &format!("{strong} failed recoveries in the strong field near the horizon reset to the atmosphere (to t = {t}, counted since the run or its resume started)"));
+        }
+        strong_logged = strong;
         if s % 10 == 0 {
-            let note = if resets > 0 { format!(", {resets} covered cells reset") } else { String::new() };
+            let mut note = if resets > 0 { format!(", {resets} covered cells reset") } else { String::new() };
+            if strong > 0 {
+                note += &format!(", {strong} strong-field cells reset");
+            }
             log(&format!("{name}: t = {t:.3} / {} ({:.0} s{note})", rf.evolution.t_end, start.elapsed().as_secs_f64()));
         }
         resets_logged = resets;
         let finite = !fresh
             || ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())) && ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()));
         if !finite {
-            out.set_attr("result", &format!("non-finite state at t = {t}"));
+            let wh = first_non_finite(&ft);
+            out.set_attr("result", &format!("non-finite state at t = {t}: {wh}"));
             out.write(&path)?;
-            return Err(format!("non-finite state at t = {t}"));
+            return Err(format!("non-finite state at t = {t}: {wh}"));
         }
         if last_write.elapsed().as_secs() > 300 {
             out.write(&path)?;
@@ -645,3 +660,35 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
 
 #[cfg(test)]
 mod tests;
+
+/// Where the state is first not finite (for the message of a stopped run): the box, the spacetime's point and
+/// field (with the lapse there) or the fluid's cell, its position and radius from the origin.
+fn first_non_finite(ft: &FluidTree) -> String {
+    for (l, level) in ft.tree.levels.iter().enumerate() {
+        for (i, nd) in level.iter().enumerate() {
+            let raw = nd.grid.raw();
+            let n = nd.grid.n();
+            let stride = raw.len() / (n * n * n);
+            if let Some(k) = raw.iter().position(|v| !v.is_finite()) {
+                let (p, f) = (k / stride, k % stride);
+                let c = [p / (n * n), (p / n) % n, p % n];
+                let x: [f64; 3] = std::array::from_fn(|a| nd.origin[a] + (c[a] as f64 - 0.5 * (n - 1) as f64) * nd.grid.h());
+                let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let bad = raw.chunks_exact(stride).filter(|v| v.iter().any(|w| !w.is_finite())).count();
+                let alpha = raw[p * stride + crate::z4c::Z_ALPHA];
+                return format!("spacetime of box ({l}, {i}), field {f} at ({:.3}, {:.3}, {:.3}), r = {r:.3}, lapse {alpha:.4}; {bad} points not finite in that box", x[0], x[1], x[2]);
+            }
+        }
+    }
+    for (l, level) in ft.fluids.iter().enumerate() {
+        for (i, f) in level.iter().enumerate() {
+            if let Some(p) = f.u.iter().position(|v| v.iter().any(|w| !w.is_finite())) {
+                let x = f.centre_of(p);
+                let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let bad = f.u.iter().filter(|v| v.iter().any(|w| !w.is_finite())).count();
+                return format!("fluid of box ({l}, {i}) at ({:.3}, {:.3}, {:.3}), r = {r:.3}, lapse {:.4}, sqrt(gamma) {:.4}; {bad} cells not finite in that box", x[0], x[1], x[2], f.lapse(p), f.sqrt_gamma(p));
+            }
+        }
+    }
+    "nowhere (finite again)".into()
+}

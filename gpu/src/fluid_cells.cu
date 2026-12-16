@@ -24,7 +24,9 @@
 #define FP_EX_RADIUS 3
 #define FP_EX_CENTRE 4 // (3)
 #define FP_ATM 7       // the atmosphere's treatment (ATM_LEN values, fluid.cu)
-#define FP_LEN (FP_ATM + ATM_LEN)
+#define FP_STRONG (FP_ATM + ATM_LEN) // CellFluid::strong_sqrt_gamma
+#define FP_LEN (FP_STRONG + 1)
+#define NEAR_HORIZON 1.2 // fluid_cells.rs NEAR_HORIZON
 
 // CellFluid::rho_atm_at: the floor at cell p (its centre as CellFluid::centre_of)
 __device__ __forceinline__ double fc_atm_rho(long p, int nc, double h, double ox, double oy, double oz, const double* fp) {
@@ -104,11 +106,12 @@ extern "C" __global__ void fc_metric(const double* __restrict__ vert, double* __
 // CellFluid::recover_at: hydro-excision about the global excision centre (the cell's centre within the radius,
 // the same operations as CellFluid::centre_of and inside_horizon), else to_prim. Returns 0, 1 for a failed
 // recovery in the matter outside the excised region, 2 when the excision acted (q is the atmosphere), 3 for a
-// failed recovery in a covered cell (cov[p] != 0, CellFluid::covered; q is the atmosphere).
+// failed recovery in a covered cell (cov[p] != 0, CellFluid::covered; q is the atmosphere), 4 for one in the strong
+// field near a horizon (CellFluid::strong_field; q is the atmosphere).
 __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, double oy, double oz, const double* fp,
                                           const double* m, const double* u, const double* guess, double* q, const int* cov) {
     double gamma = fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
-    bool inside = false;
+    bool inside = false, near = false;
     if (radius > 0.0) {
         int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
         double o[3] = {ox, oy, oz};
@@ -119,11 +122,15 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
             d += t * t;
         }
         inside = d < radius * radius;
+        double rn = NEAR_HORIZON * radius;
+        near = d < rn * rn;
     }
     if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); return 2; }
     if (fl_to_prim(gamma, rho_atm, fp + FP_ATM, m, u, guess, q) != 0) {
         if (inside) { fl_atm(gamma, rho_atm, q); return 2; }
         if (cov[p] != 0) { fl_atm(gamma, rho_atm, q); return 3; }
+        // CellFluid::strong_field
+        if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { fl_atm(gamma, rho_atm, q); return 4; }
         return 1;
     }
     return 0;
@@ -131,7 +138,7 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
 
 // CellFluid::recover_all: q = the primitives of u at every cell, the old q as the guess; err[0] = the first
 // failing cell + 1, err[1] = 1 once the excision has acted (CellFluid::excised), err[2] counts the covered cells
-// reset to the atmosphere (CellFluid::covered_resets); cov the box's covered cells (CellFluid::covered)
+// reset to the atmosphere (CellFluid::covered_resets), err[3] the strong-field ones (CellFluid::strong_resets); cov the box's covered cells (CellFluid::covered)
 extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, int nc,
                                       double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
                                       const int* __restrict__ cov) {
@@ -147,6 +154,7 @@ extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __re
     }
     if (r == 2) err[1] = 1;
     if (r == 3) atomicAdd(err + 2, 1);
+    if (r == 4) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
 }
 
@@ -167,6 +175,7 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
     }
     if (r == 2) err[1] = 1;
     if (r == 3) atomicAdd(err + 2, 1);
+    if (r == 4) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
     if (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) fl_to_cons(fp[FP_GAMMA], m, out, u + p * 5);
 }
