@@ -86,6 +86,9 @@ pub struct FluidTree {
     /// Failed recoveries in covered cells reset to the atmosphere in the steps so far (of this object: not kept in
     /// checkpoints), [`FluidTree::covered_resets`].
     pub resets_covered: u64,
+    /// Failed recoveries in the strong field near a horizon reset to the atmosphere in the steps so far (not kept
+    /// in checkpoints), [`FluidTree::strong_field_resets`].
+    pub resets_strong: u64,
 }
 
 /// What a box needs from its parent while it steps.
@@ -160,7 +163,7 @@ impl FluidTree {
             }
         }
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
-        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), resets_covered: 0 };
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), resets_covered: 0, resets_strong: 0 };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
             for c in 0..ft.fluids[l].len() {
@@ -246,6 +249,12 @@ impl FluidTree {
         self.resets_covered
     }
 
+    /// Failed recoveries in the strong field near a horizon reset to the atmosphere
+    /// ([`CellFluid::strong_sqrt_gamma`], [`crate::fluid_cells::NEAR_HORIZON`]) in the steps so far.
+    pub fn strong_field_resets(&self) -> u64 {
+        self.resets_strong
+    }
+
     /// One step of the coarsest level by `dt` (level l takes 2^l steps).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
         if self.own.len() != self.fluids.len() || self.own.iter().zip(&self.fluids).any(|(a, b)| a.len() != b.len()) {
@@ -255,6 +264,7 @@ impl FluidTree {
         self.advance(0, 0, dt, None)?;
         for f in self.fluids.iter_mut().flatten() {
             self.resets_covered += std::mem::take(&mut f.covered_resets);
+            self.resets_strong += std::mem::take(&mut f.strong_resets);
         }
         self.tree.t += dt;
         Ok(())
@@ -632,7 +642,7 @@ impl FluidTree {
     pub fn rebuild(&mut self, old: Vec<Vec<CellFluid>>) -> Result<(), String> {
         let template = &old[0][0];
         let (eos, rho_atm, atm, scheme) = (template.eos, template.rho_atm, template.atm, template.scheme);
-        let (ex_l, ex_r, ex_c) = (template.excision_lapse, template.excision_radius, template.excision_centre);
+        let (ex_l, ex_r, ex_c, strong) = (template.excision_lapse, template.excision_radius, template.excision_centre, template.strong_sqrt_gamma);
         let mut fluids: Vec<Vec<CellFluid>> = vec![old[0].clone()];
         for l in 1..self.tree.levels.len() {
             let mut level = Vec::new();
@@ -651,6 +661,7 @@ impl FluidTree {
                 f.excision_lapse = ex_l;
                 f.excision_radius = ex_r;
                 f.excision_centre = ex_c;
+                f.strong_sqrt_gamma = strong;
                 let pf = &fluids[l - 1][nd.parent];
                 let off = cell_offset(pf, &f);
                 let pu = |q: usize| pf.u[q];

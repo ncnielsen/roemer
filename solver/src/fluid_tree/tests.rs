@@ -430,3 +430,42 @@ fn a_failed_recovery_in_a_covered_cell_is_reset_not_fatal() {
         println!("uncovered NaN: {e}");
     }
 }
+
+/// A failed recovery in the strong field near a horizon (the 0.9 BNS benchmark at t = 3960: √γ ≈ 41, α ≈ 0.20, just
+/// outside the excised radius) is reset to the atmosphere and counted, not fatal: a cell made unrecoverable (|S| far
+/// above τ + D) just outside the excision radius R, within 1.2 R, stops the run when it lies beyond 1.2 R, and is reset
+/// within it; and one where √γ exceeds `strong_sqrt_gamma` is reset (the threshold lowered below flat space's 1 here),
+/// while with the default threshold it stops the run. A blob in flat space, the lapse 1 above the excision lapse.
+#[test]
+fn a_failed_recovery_in_the_strong_field_is_reset_not_fatal() {
+    use crate::fluid_cells::NEAR_HORIZON;
+    let boxes = vec![vec![(41, 0.1, [0.0; 3])]];
+    let make = || FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+    let r_exc = 0.6;
+    // cell (i, 20, 20) at x = (i + 0.5 − 20) · 0.1: i = 26 at x = 0.65 (R < r < 1.2 R = 0.72), i = 28 at 0.85 (> 1.2 R)
+    let run = |i: usize, strong: Option<f64>| -> (Result<(), String>, u64) {
+        let mut f = make();
+        f.set_excision(0.2, r_exc, [0.0; 3]);
+        if let Some(s) = strong {
+            for b in f.fluids.iter_mut().flatten() {
+                b.strong_sqrt_gamma = s;
+            }
+        }
+        let p = f.fluids[0][0].idx(i, 20, 20);
+        f.fluids[0][0].u[p] = [1e-3, 10.0, 0.0, 0.0, 1e-3];
+        let r = f.step(0.025);
+        (r, f.strong_field_resets())
+    };
+    assert!(0.65 > r_exc && 0.65 < NEAR_HORIZON * r_exc && 0.85 > NEAR_HORIZON * r_exc);
+    let (near, n_near) = run(26, None);
+    assert!(near.is_ok() && n_near > 0, "{near:?}");
+    let (far, _) = run(28, None);
+    let e = far.expect_err("a failure beyond 1.2 R stops the run");
+    println!("near the horizon: {n_near} reset; beyond 1.2 R: {e}");
+    assert!(e.contains("con2prim") || e.contains("failed"), "{e}");
+    let (strong, n_strong) = run(36, Some(0.5));
+    assert!(strong.is_ok() && n_strong > 0, "{strong:?}");
+    let (weak, _) = run(36, None);
+    assert!(weak.is_err());
+    println!("√γ above the threshold: {n_strong} reset; below it: stops");
+}

@@ -213,6 +213,25 @@ All notable changes are recorded here. The format follows
   its waves test compares with is `target/release/roemer` (or `$ROEMER`).
 
 ### Fixed
+- A collapse's young black hole no longer stops a star run just outside its horizon. The medium 0.9 benchmark
+  (`bns_g2_45km_n96`, GPU) found a horizon at t = 3424 (mean radius 1.270, the fluid excised inside it) and stopped at
+  t = 3960 with a failed recovery (D = NaN) in box (7, 0) at (−1.125, 1.625, −0.125): r ≈ 1.98 from the centre,
+  α = 0.2018 just above the excision lapse, √γ = 41, outside the excised region. The excision radius did follow later
+  horizon finds (it was not frozen); but the cells just outside the horizon lie in the strong field, where a failed
+  recovery stopped the run. Now, with the excision on, a failed recovery where √γ > 30
+  (`fluid_cells::STRONG_FIELD_SQRT_GAMMA`, IllinoisGRMHD's `Psi6threshold` idea: "where Psi^6 > Psi6threshold, we
+  assume we're inside the horizon in the primitives solver"; its default 10¹⁰⁰ is off and runs set it) or within
+  1.2 times the latest horizon's radius (`fluid_cells::NEAR_HORIZON`) is reset to the atmosphere and counted (log,
+  progress lines, output attribute `strong_field_resets`); a failure elsewhere still stops the run. And the excised
+  radius now only grows: a later search that finds a smaller horizon or none leaves it (logged when it grows). No new
+  run-file keys: run files, their checkpoint identities (test `the_bns_benchmark_identities_are_unchanged` on the
+  three benchmark files) and checkpoints are unchanged, so the stopped run resumes with the same file; a run without
+  such a failure is the same bit for bit. Processor and GPU (`fluid_cells.cu`: the threshold in the parameters, the
+  count in the recovery's flags), equal bit for bit (`CellFluid::strong_sqrt_gamma`, `FluidTree::strong_field_resets`,
+  `RefinedFluidStepper::strong_field_resets`). Tests: an unrecoverable cell within 1.2 R is reset, beyond it stops
+  the run; one with √γ above the threshold is reset, below it stops the run (processor, and the GPU equal bit for bit,
+  emulated). A refined star run stopped by a non-finite state now says where (box, spacetime field or fluid cell,
+  position, radius, lapse).
 - Stars collapsing on refined grids no longer stop on the coarse levels. Berger–Oliger evolves a coarse box's cells
   under its finer boxes too, and the restriction replaces them; a failed primitive recovery there (a coarse level sees
   the collapsing core as a cell or two) stopped the run although the finer boxes were well: the coarse 0.9 benchmark

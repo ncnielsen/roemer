@@ -691,6 +691,11 @@ pub trait RefinedFluidStepper {
     fn covered_resets(&self) -> u64 {
         0
     }
+    /// Failed recoveries in the strong field near a horizon reset to the atmosphere so far, as
+    /// `FluidTree::strong_field_resets`.
+    fn strong_field_resets(&self) -> u64 {
+        0
+    }
     /// Set the hydro-excision of every box, as `FluidTree::set_excision`.
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]);
 }

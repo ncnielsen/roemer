@@ -1804,4 +1804,32 @@ threshold = 10
         assert!(n > 0, "no format-2 run files found");
         assert!(bad.is_empty(), "run files that no longer parse:\n{}", bad.join("\n"));
     }
+
+    /// The 0.9 BNS benchmark's three run files keep their checkpoint identities (`checkpoint_identities`, the
+    /// RunFile's Debug string), so that the running benchmarks resume from their checkpoints: FNV-1a hashes of the
+    /// identities as of release-0.9-rc a59290c (before the strong-field resets).
+    #[test]
+    fn the_bns_benchmark_identities_are_unchanged() {
+        fn fnv(s: &str) -> u64 {
+            s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+        }
+        let files = [
+            ("n64", include_str!("../../studies/neutron-star-merger/runs/bns_g2_45km_n64.toml"), EXPECTED_N64),
+            ("n96", include_str!("../../studies/neutron-star-merger/runs/bns_g2_45km_n96.toml"), EXPECTED_N96),
+            ("n128", include_str!("../../studies/neutron-star-merger/runs/bns_g2_45km_n128.toml"), EXPECTED_N128),
+        ];
+        let mut changed = Vec::new();
+        for (name, text, expected) in files {
+            let id = crate::runner::checkpoint_identities(&parse(text).unwrap());
+            let got = [fnv(&id[0]), fnv(&id[1])];
+            println!("{name}: [{:#018x}, {:#018x}]", got[0], got[1]);
+            if got != expected {
+                changed.push(format!("{name}: {}", id[1]));
+            }
+        }
+        assert!(changed.is_empty(), "identities changed:\n{}", changed.join("\n"));
+    }
+    const EXPECTED_N64: [u64; 2] = [0x8c89d2e72333e050, 0x81bcbf798547921c];
+    const EXPECTED_N96: [u64; 2] = [0x48ae403aa45fda64, 0xe701689ec525f088];
+    const EXPECTED_N128: [u64; 2] = [0xf20e62ac753cc97f, 0xdaa15892d39be99b];
 }

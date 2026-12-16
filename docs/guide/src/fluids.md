@@ -414,6 +414,19 @@ at each place, so they have no such cells (Stone et al. 2020).
 This is what stopped the coarse merger benchmark at t = 4782, as the remnant collapsed: a NaN in box (1, 0), the
 level of spacing 12, at (−18, 6, −6), deep under the levels of spacing 6 to 0.375 (see the study's README).
 
+**Just outside the horizon.** The black hole grows as it swallows the remnant's matter, and the cells just outside
+its horizon are in the strong field: there the lapse is barely above the excision lapse and √γ is tens. The medium
+merger benchmark stopped at t = 3960, 536 M after the horizon was found, with a failed recovery at r ≈ 1.98 from the
+centre (horizon radius 1.270), lapse 0.2018, √γ = 41. Codes such as IllinoisGRMHD treat such points as inside the
+horizon: where ψ⁶ (√γ) exceeds their `Psi6threshold` "we assume we're inside the horizon in the primitives solver,
+and certain limits are relaxed or imposed". So, with the excision on, a failed recovery where √γ > 30 (several
+times anything in a neutron star) or within 1.2 times the latest horizon's radius is reset to the atmosphere instead
+of stopping the run. The log says when this first happens ("a failed recovery in the strong field near the
+horizon"), the progress lines count the resets, and the output keeps the count as the attribute
+`strong_field_resets`. A failure anywhere else still stops the run. The excised radius follows every later horizon
+find, and only grows: a search that finds a smaller horizon, or none, leaves it as it was. There are no new keys; a
+run without such a failure is the same bit for bit.
+
 ## Stars on refined grids
 
 *Since release 0.9 (roadmap 5f), on the processor and the GPU.*
