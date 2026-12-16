@@ -1,6 +1,8 @@
-% Draft paper of the spacetime pumping study. Results marked \provisional{} are from runs that
-% are complete but not yet confirmed by the pending checks (resolution series, equal turns, box,
-% gauge comparison); references marked \verify{} are not yet checked against the published record.
+% Draft paper of the spacetime pumping study, concluded on 16 December 2026 on the basis of item 2 of
+% the independent review of that day (context_ai_assisted_development/08_documentation/reviews/
+% fable_review_2026-12-16.md). The checks that were still pending (larger box, other slicing, the
+% strongest runs to the end) were cancelled; their absence is stated under Limits. References marked
+% \verify{} are not yet checked against the published record.
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=2.5cm]{geometry}
 \usepackage[T1]{fontenc}
@@ -26,7 +28,7 @@
 
 \title{Can light pump angular momentum into spacetime?\\[4pt]
 \large A fully nonlinear test with pre-registered predictions}
-\author{Niels Christian Nielsen\\[2pt]\normalsize\textit{Draft, 11 December 2026}}
+\author{Niels Christian Nielsen\\[2pt]\normalsize\textit{Draft, 16 December 2026}}
 \date{}
 
 \begin{document}
@@ -35,19 +37,24 @@
 \begin{abstract}
 \noindent
 A ring of light sources fired in a rotating sequence carries angular momentum around the ring's
-axis and drags spacetime with it. We ask whether repeated pumping makes the angular momentum held
-by spacetime itself accumulate, so that rotation remains after the light has gone: a laser-like
-storage of gravitational rotation. We test this with fully nonlinear Einstein--Maxwell evolutions
-(Z4c formulation, constraint-solved initial data) of trains of electromagnetic pulses, each
-accompanied by a linear partner evolution on the same initial data, so that the genuinely
-nonlinear part of every quantity is isolated. Predictions and decision rules were written down
-before the runs. Across \provisional{ten} pump protocols and strengths up to
-$\eps = U/R = \provisional{0.27}$, the angular momentum held by spacetime one light-crossing time
-after the last pulse is consistent with zero, at the level of the numerical floor
-(\provisional{$|\nu|/\eps \le 3\times10^{-3}$}). During pumping a second-order transient is present;
-an apparent growth from turn to turn is absent from a constraint-free (Killing-defect) measure of
-the storage and is therefore numerical. The radiated energy departs smoothly from linear theory,
-with no threshold. We find no accumulation.
+axis. We ask whether repeated pumping makes spacetime itself hold rotation that accumulates and
+remains after the light has gone, as a laser builds up light. We test this with fully nonlinear
+Einstein--Maxwell evolutions (Z4c formulation, constraint-solved initial data) of trains of
+electromagnetic pulses, each accompanied by a linear partner evolution on the same initial data.
+Predictions and decision rules were written down before the runs, with one exception that we state.
+The answer is no: empty spacetime stores no rotation. After the light has passed, the angular momentum
+held by the geometry itself, measured by a constraint-free Killing-defect integral $\mathcal S_V$, falls
+to $0.1\%$ of its peak on three grids. For weak pumps this follows from a theorem; we show it up to
+$\eps = U/R = 0.27$, at the strongest strengths for the centre only. An apparent growth from turn to
+turn is numerical: an exact identity places it in the momentum-constraint error, which converges away
+at order about 3. Two things do last. A gyroscope at the centre is turned by each turn of pulses, by
+about $5$--$6\,\eps$ radians per turn, adding up without gain or threshold: space at the centre has been
+turned, but is no longer turning. This angle was measured in linear-gravity runs of an independent
+review; in our own runs it is only estimated from the light's momentum. And strong enough light
+collapses into a spinning black hole holding nearly all the rotation, the only rotation that lasts by
+itself: in the review's runs at $\eps = 0.7$ on two grids (mass $2.056$, spin $0.76$), very likely at
+$0.5$, with the threshold between $0.3$ and $0.5$. Below collapse the radiated energy departs smoothly
+from linear theory, with no threshold.
 \end{abstract}
 
 \section{Introduction}
@@ -65,7 +72,9 @@ for a claim of this kind. (i) Every nonlinear run has a \emph{linear partner}: t
 evolved with Maxwell's equations and linearised gravity, so that departures from linear theory are
 measured directly. (ii) The storage is measured in three ways, one of which (the Killing-defect
 storage) is free of constraint violation by construction. (iii) The predictions, the pass/fail
-criteria and the rule for reading the resolution series were fixed before the corresponding runs.
+criteria and the rule for reading the resolution series were fixed before the corresponding runs,
+with one exception: the outcome of prediction P4 was first read from an estimate rather than from the
+measure fixed in advance (Sec.~\ref{sec:linear}).
 
 \section{Related work}\label{sec:related}
 
