@@ -1,0 +1,11 @@
+# Prototype for the study plan (../docs/plan.md): the checked formulas, the constraint-solved data and a slow
+# processor-only evolution. Not part of the workspace; the study's real code replaces it.
+[package]
+name = "rotating-light-prototype"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[workspace]
+[dependencies]
+numerical-relativity = { path = "../../../solver" }
+rayon = "1"
