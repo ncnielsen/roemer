@@ -984,7 +984,7 @@ fn gpu_superluminal_faces_and_failure_ring_match_cpu() {
     println!("GF18 superluminal face and failure ring: 0 of {total} values differ over 3 coarse steps; ring times {:?} equal", a.iter().map(|e| e.t).collect::<Vec<_>>());
 }
 
-/// GF19: the rest-mass budget on the GPU (release 0.9.1, `numerical_relativity::fluid_budget`): the processor's
+/// GF22: the rest-mass budget on the GPU (release 0.9.1, `numerical_relativity::fluid_budget`): the processor's
 /// `the_rest_mass_budget_closes` scenario (every path forced: τ < 0, failures below `reset_below` and `cold_below`,
 /// the cold recovery where α < 0.2, the cap on |S|, the excision, strong-field and covered resets, a zeroed face flux,
 /// inflow through the outer boundary, the finest box moved after the second step), coupled and Cowling: after every
@@ -992,7 +992,7 @@ fn gpu_superluminal_faces_and_failure_ring_match_cpu() {
 #[test]
 fn gpu_rest_mass_budget_matches_cpu() {
     if !gpu_available() {
-        println!("GF19 skipped: no GPU device");
+        println!("GF22 skipped: no GPU device");
         return;
     }
     use numerical_relativity::fluid_budget::scenario;
@@ -1017,16 +1017,16 @@ fn gpu_rest_mass_budget_matches_cpu() {
             assert_eq!(gpu.budget().to_text(), cpu.budget.to_text(), "cowling {cowling}, step {step}: the budgets differ");
         }
         assert!(cpu.budget.cells.iter().all(|c| *c > 0) && cpu.budget.zero_fluxes > 0);
-        println!("GF19 rest-mass budget (cowling {cowling}): 0 of {total} values differ over {} coarse steps, the budgets equal: {}", scenario::steps(cowling), cpu.budget.summary());
+        println!("GF22 rest-mass budget (cowling {cowling}): 0 of {total} values differ over {} coarse steps, the budgets equal: {}", scenario::steps(cowling), cpu.budget.summary());
     }
 }
 
-/// GF20: a copy of the failure ring that the card cannot make switches the ring off with a note instead of ending the
+/// GF23: a copy of the failure ring that the card cannot make switches the ring off with a note instead of ending the
 /// run (review 1.1): the step goes on, the ring is empty and stays off, and the note is given once.
 #[test]
 fn gpu_failure_ring_switches_off_when_a_copy_fails() {
     if !gpu_available() {
-        println!("GF20 skipped: no GPU device");
+        println!("GF23 skipped: no GPU device");
         return;
     }
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
@@ -1041,7 +1041,7 @@ fn gpu_failure_ring_switches_off_when_a_copy_fails() {
     gpu.step(0.25).unwrap();
     assert!(gpu.failure_ring().unwrap().is_empty());
     let note = RefinedFluidStepper::take_note(&mut gpu).expect("a note");
-    println!("GF20: {note}");
+    println!("GF23: {note}");
     assert!(note.contains("switched off"));
     gpu.fail_ring_copies = false;
     gpu.step(0.25).unwrap();

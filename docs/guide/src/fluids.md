@@ -515,7 +515,7 @@ The restriction and the refluxing move rest mass between levels and keep it on t
 column: if they did not, the remainder would show it. On a small refined star with every path forced (the test
 `the_rest_mass_budget_closes`, coupled to Z4c and in Cowling, a box moved) the remainder is about 10⁻¹⁴ of the rest
 mass per coarse step. The GPU counts the same cells and sums the same values in the same order, so its budget equals
-the processor's bit for bit (GPU test GF19). The counters only observe: a run's state is the same bit for bit as
+the processor's bit for bit (GPU test GF22). The counters only observe: a run's state is the same bit for bit as
 without them.
 
 Where to find them: the series `fluid_interventions` (one row at each output of the first `fluid` observer, the
