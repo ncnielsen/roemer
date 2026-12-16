@@ -12,33 +12,26 @@ holds in one coordinate system holds in all of them. For most problems this is a
 For Einstein's equations it is a necessity, because the geometry itself changes as the
 simulation runs, and no single fixed coordinate system can describe it.
 
-That's why the software starts from tensors. The crate `numerical-relativity-tensor` provides tensors of
-general rank, together with the
-operations of differential geometry:
+That's why the software started from tensors. Its first generation, the crate `numerical-relativity-tensor` (archived in
+0.10: branch `archive/tensor-core`), provided tensors of general rank, together with the operations of differential
+geometry:
 - the metric and its inverse;
 - raising and lowering indices, and contraction;
 - Christoffel symbols and covariant derivatives;
 - the Riemann, Ricci and Einstein tensors.
 
-It is tested against exact solutions such as the Schwarzschild black hole.
+It was tested against exact solutions such as the Schwarzschild black hole. Today's evolution works in the 3+1 form
+(Z4c, BSSN) and computes the same geometry component by component inside its right-hand sides, on the processor and the
+GPU; nothing in Roemer uses the general tensor crate any more.
 
 ## Derivatives
 
-Every simulation is built on derivatives, and the software uses two different tools for them, each where
-it belongs.
+Every simulation is built on derivatives.
 
-**Automatic differentiation for formulas.** When a quantity is given by an exact formula, the
-tensor crate can differentiate it automatically. Any expression is broken into basic operations
-whose derivatives are known exactly, and the chain rule combines them. There is no approximation
-error, only floating-point rounding.
-
-This went through one change of approach. The project began with its own automatic adjoint differentiation
-library, which recorded
-expressions at run time. It now uses [Enzyme](https://enzyme.mit.edu), which differentiates
-compiled code inside the LLVM compiler: ordinary Rust functions on plain 64-bit numbers become
-differentiable at full compiled speed, with no wrapper types and no run-time bookkeeping.
-Enzyme needs nightly Rust, so it is the optional `autodiff` feature; on stable Rust the crate
-uses 4th-order finite differences (`jacobian_fd4`).
+**Automatic differentiation, in the first generation.** The archived tensor crate differentiated exact formulas
+automatically: first with the project's own automatic adjoint differentiation library, which recorded expressions at run
+time, later with [Enzyme](https://enzyme.mit.edu), which differentiates compiled code inside the LLVM compiler (nightly
+Rust). Today's evolution doesn't need it: its derivatives are of fields on a grid.
 
 **Finite differences for grid fields.** In a simulation, fields are known only at grid points,
 not as formulas, so spatial derivatives are approximated from neighbouring values with 4th-order
@@ -81,7 +74,6 @@ roemer                         the program (and its library, main_with): run fil
 numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), out-of-core
 numerical-relativity-cluster   `roemer cluster`: many run files across machines (a coordinator and workers over SSH)
 numerical-relativity           grids, Z4c, matter, initial data, measurements, Simulation
-numerical-relativity-tensor    tensor algebra and curvature (independent)
 studies/<name>                 studies, each its own crate on top of the software (an Extension if it has its own run files)
 ```
 

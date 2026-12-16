@@ -1,20 +1,14 @@
 [workspace]
 resolver = "2"
 members = [
-    "tensor-core",
     "solver",
     "studies/spacetime-pumping",
     "gpu",
-    "legacy",
     "roemer",
     "cluster",
     "python",
 ]
-# Everything but `legacy` builds on stable Rust. Nightly + Enzyme is needed for the
-# tensor crate's `autodiff` feature and for `legacy` (ADM evolution, Newton solver):
-#   RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor --features autodiff -p legacy
 default-members = [
-    "tensor-core",
     "solver",
     "studies/spacetime-pumping",
     "gpu",

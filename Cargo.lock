@@ -177,16 +177,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "legacy"
-version = "0.9.0"
-dependencies = [
- "mimalloc",
- "numerical-relativity",
- "numerical-relativity-tensor",
- "rayon",
-]
-
-[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -348,10 +338,6 @@ dependencies = [
  "pyo3",
  "roemer",
 ]
-
-[[package]]
-name = "numerical-relativity-tensor"
-version = "0.9.0"
 
 [[package]]
 name = "numpy"

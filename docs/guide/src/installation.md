@@ -61,19 +61,6 @@ You don't need a graphics card, but if you want to use one, here's what it takes
   - out-of-core, about 770 bytes per point of *host* memory (pinned), with the GPU holding
     only slabs.
 
-## Nightly parts (optional)
-
-Everything builds on stable Rust, so you can skip this section unless you need one of the two things that
-require nightly Rust with [Enzyme](https://enzyme.mit.edu) (automatic differentiation):
-
-- the `autodiff` feature of `numerical-relativity-tensor` (exact metric derivatives
-  instead of 4th-order finite differences);
-- the unpublished `legacy` crate in the repository (the earlier ADM evolution).
-
-```sh
-RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor --features autodiff
-```
-
 ## From source
 
 If you'd rather build from the repository, to run the tests or work on the code itself:
