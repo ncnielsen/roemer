@@ -143,7 +143,7 @@ installed, and otherwise an animated GIF or WebP. `--help` lists the choices (ot
 It needs numpy, h5py and matplotlib. The run file `studies/orbiting-binary/runs/binary_r1_movie.toml` is the R1
 binary with such an observer.
 
-**Disk space.** `nr-run check` tells you the size of one output and of all of them (for the boxes as laid out
+**Disk space.** `roemer check` tells you the size of one output and of all of them (for the boxes as laid out
 at the start; with `chains_from`, boxes that merge later make it smaller). Per box it is (points per side /
 stride)³ values per field, or (points per side / stride)² on a plane, at 8 bytes each (4 in single
 precision). For example, 5 levels of 129³ with the four default fields are 340 MB per output. If that's too
@@ -154,3 +154,66 @@ much, thin with `plane`, `stride`, `levels`, fewer `fields` or `precision = "sin
 carries on with the same collection, and a run stopped and resumed writes the same files, byte for byte, as one
 that ran straight through. A run started afresh in the same folder overwrites the files it writes again; files
 of a longer earlier run beyond the new last output stay on disk but aren't listed in the XDMF file.
+
+## Tracer histories: the `tracers` observer
+
+A `tracers` observer in a star run ([Neutron stars](fluids.md#tracer-particles) explains what tracers are and
+how they move) writes into the run's own `<name>.h5`, like the other observers: one series for the whole group
+and one per tracer, each a row per output.
+
+```toml
+[[observe]]
+kind = "tracers"
+every = 1.0              # output interval
+count = 1000             # placed by rest mass (or points + box_min + box_max, or positions)
+rho_min = 1e-8           # optional: only matter denser than this (default 100 × rho_atm)
+integrate_every = 1      # coarse steps per tracer step
+unbound = "bernoulli"    # or "geodesic"
+```
+
+For an observer whose series is `tracers` (or `tracers_<k>` when a file has several):
+
+| Series | Columns |
+|---|---|
+| `tracers` | t; how many tracers are `moving`, have `left` the grid, are `excised`; how many moving ones are `unbound`; `unbound_mass`, that count times the rest mass each tracer stands for (when placed by mass; NaN otherwise) |
+| `tracers_0001`, `tracers_0002`, … | t; position x, y, z; `rho` (rest-mass density) and `eps` (specific internal energy, the temperature proxy) of the matter there; `vx`, `vy`, `vz` (the Eulerian velocity v^i); `minus_u_t` (−u_t) and `bernoulli` (−h u_t); `unbound` (1 or 0, by the observer's criterion); `status` (0 moving, 1 left the grid, 2 entered the excised region) |
+
+Each tracer's quantities are interpolated to its position (trilinearly, on the finest box there). A tracer that
+has stopped repeats its last state, so all series have the same rows. The root attribute `tracers_tracers` says
+how they were placed (and, by mass, the rest mass of each), how often they step and which criterion counts as
+unbound.
+
+In Python:
+
+```python
+import h5py
+f = h5py.File("star.h5")
+t, x, unbound = (f["tracers_0007"][c][...] for c in ("t", "x", "unbound"))
+```
+
+The tracers' state travels in the checkpoints, so a resumed run writes the same histories, bit for bit, as one
+that ran straight through, and a GPU run the same as the processor's.
+
+## When a run fails: the failure snapshot
+
+*Since release 0.9, for stars on refined grids, on the processor and the GPU.*
+
+When a refined star run stops, on a failed primitive recovery or because a value is no longer finite, it writes
+what it was doing before it exits:
+
+- `failure_<name>_t<time>.h5` and `failure_<name>_t<time>.xmf` in the output folder. The groups
+  `failed_level<L>_box<B>` (the box the message names, or else the first box with a non-finite value, as it was when
+  the run stopped) and `parent_level<L-1>_box<B'>` hold every Z4c field at the points (`chi`, `gt_xx` … `gt_zz`,
+  `Khat`, `At_xx` … `At_zz`, `Theta`, `Gamma_x` …, `alpha`, `beta_x` …) and the fluid's `D`, `S_x` … `tau` and
+  `rho`, `vel_x` …, `press` at the cells, ghost cells included. Each group's attributes give its level, box, time,
+  first point (`origin_xyz`), first cell centre (`cell_origin_xyz`) and spacing; datasets are (z, y, x), z slowest.
+  The XDMF file opens it in ParaView or VisIt (a grid of points and one of cells per group).
+- Once a horizon exists, the finest boxes' states after each of their last four fine steps are kept, in memory on
+  the processor and as copies on the card (downloaded only when the run fails). They are written as
+  `ring1_level<L>_box<B>` (the most recent) to `ring4_…`, spacetime and conserved variables. Observers fire only at
+  coarse steps, which on a deep grid are many fine steps apart; the ring shows how the NaN develops.
+- One log line per box: largest |Γ̃|, |K|, |Θ| and |Ã_ij|, smallest α and χ, the algebraic constraints' largest
+  violations |det γ̃ − 1| and |γ̃^ij Ã_ij|, and how many points and cells are not finite.
+
+The output's attribute `failure_snapshot` names the file. There are no keys: the snapshot costs nothing until a
+horizon exists, and then a copy of the finest boxes per fine step.

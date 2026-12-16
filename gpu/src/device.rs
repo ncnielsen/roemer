@@ -10,12 +10,15 @@
 //! Bit-for-bit agreement with the CPU requires that the compiler does not fuse a·b + c into one
 //! rounding: NVRTC `fmad = false` (and `-ffp-contract=off` for hipRTC).
 
-#[cfg(not(feature = "hip"))]
+#[cfg(not(any(feature = "hip", feature = "emulate")))]
 pub use cuda::*;
 #[cfg(feature = "hip")]
 pub use hip::*;
+// the processor standing in for the GPU, to check kernels without a card (development only)
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+pub use crate::emulate::*;
 
-#[cfg(not(feature = "hip"))]
+#[cfg(not(any(feature = "hip", feature = "emulate")))]
 mod cuda {
     pub use cudarc::driver::{CudaContext, CudaFunction, CudaSlice, CudaStream, CudaView, DriverError, LaunchConfig, PinnedHostSlice, PushKernelArg};
     use cudarc::nvrtc::{compile_ptx_with_opts, CompileOptions};

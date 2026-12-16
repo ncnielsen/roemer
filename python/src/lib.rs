@@ -1,7 +1,7 @@
 //! `numerical_relativity._core`: the compiled part of the Python interface (roadmap 7i, layer 1).
 //!
 //! The Python package `numerical_relativity` (python/python/numerical_relativity/) wraps these functions in a
-//! documented, Pythonic API: `check`, `run`, `load`, `waves`, `version`, `plugins`. This module keeps to plain
+//! documented, Pythonic API: `check`, `run`, `load`, `waves`, `version`, `extensions`. This module keeps to plain
 //! values (strings, dicts, NumPy arrays); the pure-Rust parts ([`check_text`], [`resolve_device`],
 //! [`device_note`]) are tested with `cargo test -p numerical-relativity-python`.
 use numerical_relativity::output::RunOutput;
@@ -14,7 +14,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
 use std::path::PathBuf;
 
-/// What `nr-run check` reports for one run file's text: the description, or the parser's or the checks' message.
+/// What `roemer check` reports for one run file's text: the description, or the parser's or the checks' message.
 pub fn check_text(text: &str, name: &str) -> Result<String, String> {
     if is_format_2(text) {
         let rf = parse(text)?;
@@ -22,17 +22,17 @@ pub fn check_text(text: &str, name: &str) -> Result<String, String> {
         validate(&rf).and_then(|_| build(&rf).map(|_| ()))?;
         return Ok(format!("format 2: {d}"));
     }
-    let plugins = nr_run::builtin_plugins();
-    match plugins.iter().find(|p| p.claims(text)) {
+    let extensions = roemer::cli::builtin_extensions();
+    match extensions.iter().find(|p| p.claims(text)) {
         Some(p) => p.check(name, text).map(|d| format!("{}: {d}", p.name())),
-        None => Err(not_format_2(plugins.is_empty())),
+        None => Err(not_format_2(extensions.is_empty())),
     }
 }
 
-fn not_format_2(no_plugins: bool) -> String {
+fn not_format_2(no_extensions: bool) -> String {
     format!(
-        "not a format-2 run file (`format = 2`), and no study plugin reads it{}",
-        if no_plugins { ". Run files of the spacetime-pumping study (format 1) need nr-run built with the `pump` feature" } else { "" }
+        "not a format-2 run file (`format = 2`), and no extension reads it{}",
+        if no_extensions { ". Run files of the spacetime-pumping study (format 1) need roemer built with the `pump` feature" } else { "" }
     )
 }
 
@@ -70,13 +70,13 @@ fn version() -> &'static str {
 /// The git commit the module was built from ("unknown" outside a git checkout).
 #[pyfunction]
 fn git_commit() -> &'static str {
-    nr_run::GIT_COMMIT
+    roemer::cli::GIT_COMMIT
 }
 
-/// The study plugins built in: a list of (name, description).
+/// The extensions built in: a list of (name, description).
 #[pyfunction]
-fn plugins() -> Vec<(String, String)> {
-    nr_run::builtin_plugins().iter().map(|p| (p.name().to_string(), p.about().to_string())).collect()
+fn extensions() -> Vec<(String, String)> {
+    roemer::cli::builtin_extensions().iter().map(|p| (p.name().to_string(), p.about().to_string())).collect()
 }
 
 /// True when a GPU (CUDA, or HIP in a HIP build) can be opened.
@@ -96,7 +96,7 @@ fn gpu_present() -> bool {
     ok
 }
 
-/// Check a run file's text; `name` is used in plugin messages. Raises ValueError with the message.
+/// Check a run file's text; `name` is used in extension messages. Raises ValueError with the message.
 #[pyfunction]
 fn check(text: &str, name: &str) -> PyResult<String> {
     check_text(text, name).map_err(PyValueError::new_err)
@@ -112,13 +112,14 @@ struct Stop;
 fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<String>, progress: Py<PyAny>) -> PyResult<PathBuf> {
     if !is_format_2(&text) {
         return Err(PyValueError::new_err(format!(
-            "{name}: {}; run files of study plugins are run with the nr-run program",
-            if nr_run::builtin_plugins().iter().any(|p| p.claims(&text)) { "a study plugin's run file, not format 2".to_string() } else { not_format_2(true) }
+            "{name}: {}; run files of extensions are run with the roemer program",
+            if roemer::cli::builtin_extensions().iter().any(|p| p.claims(&text)) { "an extension's run file, not format 2".to_string() } else { not_format_2(true) }
         )));
     }
     let mut rf: RunFile = parse(&text).and_then(|rf| validate(&rf).map(|_| rf)).map_err(|e| PyValueError::new_err(format!("{name}: {e}")))?;
     let used = resolve_device(&rf.evolution.device, device.as_deref(), gpu_present).map_err(PyValueError::new_err)?;
     let note = device_note(&name, &rf.evolution.device, &used);
+    // the checkpoint identity holds no device (runner::checkpoint_identities), so a run resumes on whichever it gets
     rf.evolution.device = used;
     let mut failure: Option<PyErr> = None;
     let mut log = |line: &str| {
@@ -133,7 +134,7 @@ fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<
             if let Some(n) = &note {
                 log(n);
             }
-            nr_run::run_format_2(&rf, &text, &name, &out, &mut log)
+            roemer::cli::run_format_2(&rf, &text, &name, &out, &mut log)
         }))
     });
     match result {
@@ -215,7 +216,7 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(git_commit, m)?)?;
-    m.add_function(wrap_pyfunction!(plugins, m)?)?;
+    m.add_function(wrap_pyfunction!(extensions, m)?)?;
     m.add_function(wrap_pyfunction!(gpu_available, m)?)?;
     m.add_function(wrap_pyfunction!(check, m)?)?;
     m.add_function(wrap_pyfunction!(run, m)?)?;

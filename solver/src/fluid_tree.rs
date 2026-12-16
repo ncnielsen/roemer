@@ -1,0 +1,727 @@
+//! Fluids with mesh refinement (roadmap 5f): the cell-centred fluid of [`crate::fluid_cells`] on every box of a
+//! [`RefinedTree`], coupled to the spacetime on that box as on one level, with Berger–Oliger sub-cycling.
+//!
+//! **Stepping.** Every box takes one step of the coupled system (Z4c on its points, the fluid on its cells) by
+//! the TVD Runge–Kutta scheme of order 3 that [`crate::fluid3d::FluidZ4c`] uses on one level; a box of level l + 1
+//! takes two steps per step of its parent (Berger & Oliger 1984, J. Comput. Phys. 53, 484). At every stage its
+//! boundary band of points is filled from the parent as in [`RefinedTree`] (4th-order Lagrange in space, quadratic
+//! in time), and its ghost cells ([`crate::fluid_cells::GHOST`] layers inside its edges, 4 with the higher-order
+//! schemes of [`crate::fluid_scheme`]) from the parent's cells: linear in time
+//! between the parent's states before and after its step, then the limited linear, conservative prolongation of
+//! [`crate::fluid_cells`] in space (time interpolation as in Berger & Colella 1989, J. Comput. Phys. 82, 64,
+//! sec. 3). With `[evolution] cowling = true` the spacetime stays as set and only the fluid steps.
+//!
+//! **Restriction.** After the children's two steps the parent cells their active cells cover take the mean of
+//! their eight children (volume averaging: the rest mass of the fine cells handed to the coarse one, Berger &
+//! Colella sec. 3; Reisswig et al. 2013, sec. II.D.b, "hydrodynamics quantities are averaged"); the spacetime by
+//! injection as in [`RefinedTree`].
+//!
+//! **Refluxing** (Berger & Colella 1989, sec. 3, "conservative fix-up"; Carpet's refluxing, Reisswig et al. 2013,
+//! sec. II.D.c). A coarse cell next to a fine box's active region was updated with the coarse flux through their
+//! common face, the fine side with the fluxes of four fine faces over two fine steps; the two differ, so rest
+//! mass, momentum and energy would leak at every interface. Both sides keep *flux registers*: the time integral
+//! of the face fluxes over a step, i.e. the Runge–Kutta weighted sum Δt (F⁽⁰⁾/6 + F⁽¹⁾/6 + 2F⁽²⁾/3) (the TVD RK3
+//! update written as u_{n+1} = u_n + Δt Σ_k b_k L(u⁽ᵏ⁾), b = (1/6, 1/6, 2/3)), summed over the two fine steps. After
+//! the restriction the coarse cell outside the fine region is corrected by (Φ_coarse − ¼ Σ Φ_fine)/H with the sign
+//! of its side, so that it sees exactly the flux the fine cells saw. Then D, S_i and τ summed over the composite
+//! grid (every box's active cells not covered by a finer box) change only by what crosses the outer boundary and
+//! by the sources: without gravity (flat space) they are conserved to round-off (test). All sums run in a fixed
+//! order (axes, sides, faces in index order, the fine faces of a coarse face (0,0), (0,1), (1,0), (1,1)).
+//!
+//! **Moving boxes.** After the boxes follow their targets (stars: the centre of rest mass of each, see
+//! [`FluidTree::centre_of_mass`]) or merge ([`RefinedTree::follow_to`]), or are rebuilt by adaptive refinement,
+//! each box's fluid is rebuilt: a cell that was active in a box of the same level before keeps its values, every
+//! other cell is prolonged from its (new) parent. The rest mass is unchanged by this to round-off: the cells
+//! leaving a box are already held by the parent (restriction), the cells entering one are the conservative
+//! prolongation of the parent cells they cover.
+//!
+//! **Floors and excision.** Every box applies the atmosphere, floors and hydro-excision of the one-level fluid
+//! (`[fluid] excision_lapse` inside an apparent horizon, the radius and centre set by the runner); cells filled by
+//! prolongation or restriction recover their primitives with the same rules. The atmosphere resets change the rest
+//! mass by atmosphere amounts, as on one level.
+//!
+//! **Covered cells.** Berger–Oliger evolves a parent's cells under a child too, and the restriction then replaces
+//! them. When a star collapses, a coarse box sees the shrinking core as a cell or two, and its own step of those
+//! cells can fail to recover primitives (or give NaN) although the finer boxes are well; their values are
+//! discarded anyway. So a failed recovery in a cell at least [`COVERED_MARGIN`] cells inside a child's active
+//! region ([`CellFluid::covered`]) gives the atmosphere instead of stopping the run, and is counted
+//! ([`FluidTree::covered_resets`]); a failure anywhere else still stops it. The Einstein Toolkit's GRHydro does the
+//! same: its check of failed recoveries skips the points Carpet restricts from a finer level ("Even with mesh
+//! refinement, this point is not restricted from a finer level, so this is really an error",
+//! `check_GRHydro_C2P_failed` with the evolution mask; Mösta et al. 2014, Class. Quantum Grav. 31, 015005);
+//! Athena++-based codes (GR-Athena++, AthenaK) evolve only the finest block at each place, so they have no covered
+//! cells at all (Stone et al. 2020, ApJS 249, 4).
+
+#![allow(clippy::needless_range_loop)] // index loops over the five conserved variables and the stages
+
+use crate::eos::Eos;
+use crate::fluid3d::{Atmosphere, Cons5, Prim5};
+use crate::fluid_cells::{prolong, CellFluid, Faces};
+use crate::fluid_scheme::FluidScheme;
+use crate::refinement::Refined;
+use crate::refinement_tree::{FollowTarget, RefinedTree};
+use crate::z4c::Z4cParams;
+
+/// Parent cells left out of [`CellFluid::covered`] inside the edge of a child's active region: one for the
+/// prolongation of the child's ghost cells (its limited slope reads the neighbouring parent cell) and three for the
+/// widest reconstruction (WENO-Z, cells c − 3 .. c + 2), so that an atmosphere reset in a covered cell changes no
+/// parent value the child reads in the stage it happens.
+pub const COVERED_MARGIN: usize = 4;
+
+/// The fluid on every box of a refinement tree, with the tree's spacetime.
+pub struct FluidTree {
+    pub tree: RefinedTree,
+    /// One fluid per box, `fluids[l][i]` on `tree.levels[l][i]`.
+    pub fluids: Vec<Vec<CellFluid>>,
+    pub params: Z4cParams,
+    pub eps_ko: f64,
+    /// The spacetime stays fixed (Cowling): only the fluid steps.
+    pub cowling: bool,
+    /// Flux correction at the coarse–fine interfaces (on; off only to show what it does).
+    pub reflux: bool,
+    /// Per box: the flux integral of its own step (boxes with children).
+    own: Vec<Vec<Option<Faces>>>,
+    /// Per box of level ≥ 1: the flux integral over its parent's step (its two steps).
+    up: Vec<Vec<Option<Faces>>>,
+    /// Failed recoveries in covered cells reset to the atmosphere in the steps so far (of this object: not kept in
+    /// checkpoints), [`FluidTree::covered_resets`].
+    pub resets_covered: u64,
+    /// Failed recoveries in the strong field near a horizon reset to the atmosphere in the steps so far (not kept
+    /// in checkpoints), [`FluidTree::strong_field_resets`].
+    pub resets_strong: u64,
+    /// The finest boxes' states after each of their last fine steps, for the failure snapshot
+    /// ([`crate::failure`]); None (the default): not kept. Not in checkpoints.
+    pub ring: Option<crate::failure::FailureRing>,
+    /// Fine steps of each finest box in the current coarse step (the ring's times).
+    ring_steps: Vec<usize>,
+}
+
+/// What a box needs from its parent while it steps.
+struct Parent<'a> {
+    z_old: &'a [f64],
+    z_new: &'a [f64],
+    z_older: Option<&'a [f64]>,
+    pn: usize,
+    ph: f64,
+    u_old: &'a [Cons5],
+    u_new: &'a [Cons5],
+    pnc: usize,
+    /// The parent cell index of the child's cell 0, per axis.
+    off: [usize; 3],
+    /// This step covers parent times s0 .. s0 + ds (fractions of the parent step).
+    s0: f64,
+    ds: f64,
+}
+
+/// The parent cell index of box `c`'s cell 0 (per axis), `c` lying in `p` with edges on `p`'s points.
+pub fn cell_offset(p: &CellFluid, c: &CellFluid) -> [usize; 3] {
+    std::array::from_fn(|a| {
+        let lo_c = c.origin[a] - 0.5 * c.nc as f64 * c.h;
+        let lo_p = p.origin[a] - 0.5 * p.nc as f64 * p.h;
+        ((lo_c - lo_p) / p.h).round() as usize
+    })
+}
+
+fn zero_faces(n: usize) -> Faces {
+    std::array::from_fn(|_| vec![[0.0; 5]; n])
+}
+
+/// acc += c F (every face).
+fn accumulate(acc: &mut Option<Faces>, f: &Faces, c: f64) {
+    if let Some(acc) = acc {
+        for a in 0..3 {
+            for (x, y) in acc[a].iter_mut().zip(&f[a]) {
+                for v in 0..5 {
+                    x[v] += c * y[v];
+                }
+            }
+        }
+    }
+}
+
+impl FluidTree {
+    /// The fluid on every box of `tree` (whose spacetime is set), primitives from `prim` (global coordinates) at
+    /// the cells' centres; the coarse cells under finer boxes then take their children's mean, so that the levels
+    /// agree from the start.
+    pub fn new(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
+        Self::with_scheme(tree, eos, rho_atm, prim, params, eps_ko, cowling, FluidScheme::default())
+    }
+
+    /// As [`FluidTree::new`], every box's fluid with the numerical scheme `scheme` (and its ghost layers).
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_scheme(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
+        Self::with_atmosphere(tree, eos, rho_atm, Atmosphere::default(), prim, params, eps_ko, cowling, scheme)
+    }
+
+    /// As [`FluidTree::with_scheme`], every box's fluid with the atmosphere's treatment `atm`
+    /// ([`crate::fluid3d::Atmosphere`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_atmosphere(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
+        let eos = eos.into();
+        let g = scheme.ghost();
+        for (l, lv) in tree.levels.iter().enumerate() {
+            for nd in lv {
+                let nc = nd.grid.n() - 1;
+                if l > 0 && nc <= 2 * g {
+                    return Err(format!("a level-{l} box of {} points is too small for the {} ghost cells of the {} reconstruction", nd.grid.n(), g, scheme.reconstruction.name()));
+                }
+            }
+        }
+        let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), resets_covered: 0, resets_strong: 0, ring: None, ring_steps: Vec::new() };
+        ft.reset_registers();
+        for l in (1..ft.fluids.len()).rev() {
+            for c in 0..ft.fluids[l].len() {
+                ft.restrict(l, c)?;
+            }
+            for i in 0..ft.fluids[l - 1].len() {
+                ft.fluids[l - 1][i].update_primitives()?;
+            }
+        }
+        Ok(ft)
+    }
+
+    fn reset_registers(&mut self) {
+        self.own = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
+        self.up = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
+    }
+
+    /// Set the hydro-excision of every box (as [`crate::fluid3d::Fluid3d`]'s, about the global `centre`).
+    pub fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) {
+        for f in self.fluids.iter_mut().flatten() {
+            f.excision_lapse = lapse;
+            f.excision_radius = radius;
+            f.excision_centre = centre;
+        }
+    }
+
+    /// Whether the excision has acted on any box.
+    pub fn excised(&self) -> bool {
+        self.fluids.iter().flatten().any(|f| f.excised)
+    }
+
+    fn children(&self, l: usize, i: usize) -> Vec<usize> {
+        match self.tree.levels.get(l + 1) {
+            Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// The parent cells box (l, c)'s active cells cover, per axis: `base + 1 .. base + 1 + m`, returned as (base, m):
+    /// base = off + g/2 − 1 with `off` the parent cell of the box's cell 0 and g its ghost layers (g/2 parent cells).
+    fn covered(&self, l: usize, c: usize) -> ([usize; 3], usize) {
+        let (p, ch) = (&self.fluids[l - 1][self.tree.levels[l][c].parent], &self.fluids[l][c]);
+        let g = ch.ghost();
+        (cell_offset(p, ch).map(|o| o + g / 2 - 1), (ch.nc - 2 * g) / 2)
+    }
+
+    /// The cells of box (l, i) that lie at least [`COVERED_MARGIN`] cells inside the parent cells covered by a
+    /// child's active cells ([`CellFluid::covered`]; empty when there are none).
+    pub fn covered_mask(&self, l: usize, i: usize) -> Vec<bool> {
+        let kids = self.children(l, i);
+        let nc = self.fluids[l][i].nc;
+        let inner: Vec<([usize; 3], usize)> = kids.iter().map(|&c| self.covered(l + 1, c)).filter(|&(_, m)| m > 2 * COVERED_MARGIN).collect();
+        if inner.is_empty() {
+            return Vec::new();
+        }
+        let mut mask = vec![false; nc * nc * nc];
+        for (off, m) in inner {
+            // parent cells off + 1 .. off + m per axis are covered; the outer COVERED_MARGIN layers are left out
+            let (lo, hi) = (COVERED_MARGIN + 1, m - COVERED_MARGIN);
+            for i in lo..=hi {
+                for j in lo..=hi {
+                    for k in lo..=hi {
+                        mask[((off[0] + i) * nc + off[1] + j) * nc + off[2] + k] = true;
+                    }
+                }
+            }
+        }
+        mask
+    }
+
+    /// Set every box's [`CellFluid::covered`] for the current layout.
+    pub fn refresh_covered(&mut self) {
+        for l in 0..self.fluids.len() {
+            for i in 0..self.fluids[l].len() {
+                let mask = self.covered_mask(l, i);
+                self.fluids[l][i].covered = mask;
+            }
+        }
+    }
+
+    /// Failed recoveries in covered cells reset to the atmosphere ([`CellFluid::covered`]) in the steps so far.
+    pub fn covered_resets(&self) -> u64 {
+        self.resets_covered
+    }
+
+    /// Failed recoveries in the strong field near a horizon reset to the atmosphere
+    /// ([`CellFluid::strong_sqrt_gamma`], [`crate::fluid_cells::NEAR_HORIZON`]) in the steps so far.
+    pub fn strong_field_resets(&self) -> u64 {
+        self.resets_strong
+    }
+
+    /// One step of the coarsest level by `dt` (level l takes 2^l steps).
+    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+        if self.own.len() != self.fluids.len() || self.own.iter().zip(&self.fluids).any(|(a, b)| a.len() != b.len()) {
+            self.reset_registers();
+        }
+        self.refresh_covered();
+        self.ring_steps = vec![0; self.fluids.last().map_or(0, |l| l.len())];
+        self.advance(0, 0, dt, None)?;
+        for f in self.fluids.iter_mut().flatten() {
+            self.resets_covered += std::mem::take(&mut f.covered_resets);
+            self.resets_strong += std::mem::take(&mut f.strong_resets);
+        }
+        self.tree.t += dt;
+        Ok(())
+    }
+
+    /// The stage rates of box (l, i): the fluid's on its cells (with its face fluxes) and, unless Cowling, Z4c's
+    /// with the fluid's stress-energy as the source (as [`crate::fluid3d::FluidZ4c`]).
+    fn rates(&mut self, l: usize, i: usize) -> Result<(Vec<f64>, Vec<Cons5>, Faces), String> {
+        let grid = &mut self.tree.levels[l][i].grid;
+        let fluid = &mut self.fluids[l][i];
+        if !self.cowling {
+            fluid.refresh_metric(grid);
+        }
+        let u = fluid.u.clone();
+        let (kf, faces) = fluid.rhs(&u)?;
+        let kz = if self.cowling {
+            Vec::new()
+        } else {
+            grid.set_source(Some(std::sync::Arc::new(fluid.stress_energy_points())));
+            grid.rhs(&self.params, self.eps_ko)
+        };
+        Ok((kz, kf, faces))
+    }
+
+    /// Fill box (l, i)'s ghost cells from the parent at parent-step fraction `s`.
+    fn fill_ghosts(fluid: &mut CellFluid, p: &Parent, s: f64) -> Result<(), String> {
+        let (w_old, w_new) = (1.0 - s, s);
+        let pu = |q: usize| -> Cons5 { std::array::from_fn(|v| w_old * p.u_old[q][v] + w_new * p.u_new[q][v]) };
+        let nc = fluid.nc;
+        for i in 0..nc {
+            for j in 0..nc {
+                for k in 0..nc {
+                    if fluid.active(i) && fluid.active(j) && fluid.active(k) {
+                        continue;
+                    }
+                    let c = [i, j, k];
+                    let pc: [usize; 3] = std::array::from_fn(|a| p.off[a] + c[a] / 2);
+                    let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
+                    let idx = fluid.idx(i, j, k);
+                    fluid.u[idx] = prolong(&pu, p.pnc, pc, side);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// One TVD RK3 step of box (l, i), band and ghosts filled from the parent at every stage, the face fluxes
+    /// integrated into its registers.
+    fn rk3_box(&mut self, l: usize, i: usize, dt: f64, parent: Option<&Parent>) -> Result<(), String> {
+        let offset: [f64; 3] = if l > 0 {
+            let p = &self.tree.levels[l - 1][self.tree.levels[l][i].parent];
+            std::array::from_fn(|a| self.tree.levels[l][i].origin[a] - p.origin[a])
+        } else {
+            [0.0; 3]
+        };
+        let cowling = self.cowling;
+        let fill = |ft: &mut Self, frac: f64| -> Result<(), String> {
+            if let Some(p) = parent {
+                let s = p.s0 + frac * p.ds;
+                if !cowling {
+                    Refined::fill_band(&mut ft.tree.levels[l][i].grid, p.pn, p.ph, offset, p.z_old, p.z_new, p.z_older, s);
+                }
+                Self::fill_ghosts(&mut ft.fluids[l][i], p, s)?;
+            }
+            Ok(())
+        };
+        // the ghosts at the start of the step (the parent may have been corrected since the last fill)
+        if let Some(p) = parent {
+            Self::fill_ghosts(&mut self.fluids[l][i], p, p.s0)?;
+        }
+        let comb = |a: f64, x: &[f64], b: f64, y: &[f64], c: f64, k: &[f64], out: &mut [f64]| {
+            for i in 0..out.len() {
+                out[i] = a * x[i] + b * y[i] + c * k[i];
+            }
+        };
+        let combf = |a: f64, x: &[Cons5], b: f64, y: &[Cons5], c: f64, k: &[Cons5]| -> Vec<Cons5> {
+            x.iter().zip(y).zip(k).map(|((x, y), k)| std::array::from_fn(|v| a * x[v] + b * y[v] + c * k[v])).collect()
+        };
+        let z0 = if cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
+        self.fluids[l][i].stage_dt = dt;
+        let u0 = self.fluids[l][i].u.clone();
+        let weights = [dt / 6.0, dt / 6.0, 2.0 / 3.0 * dt];
+        let (mut z1, mut u1) = (Vec::new(), Vec::new());
+        let (mut z2, mut u2) = (Vec::new(), Vec::new());
+        for stage in 0..3 {
+            let (kz, kf, faces) = self.rates(l, i)?;
+            accumulate(&mut self.own[l][i], &faces, weights[stage]);
+            accumulate(&mut self.up[l][i], &faces, weights[stage]);
+            let g = &mut self.tree.levels[l][i].grid;
+            let f = &mut self.fluids[l][i];
+            match stage {
+                0 => {
+                    if !cowling {
+                        comb(1.0, &z0, 0.0, &z0, dt, &kz, g.raw_mut());
+                    }
+                    f.u = combf(1.0, &u0, 0.0, &u0, dt, &kf);
+                    fill(self, 1.0)?;
+                    u1 = self.fluids[l][i].u.clone();
+                    if !cowling {
+                        z1 = self.tree.levels[l][i].grid.raw().to_vec();
+                    }
+                }
+                1 => {
+                    if !cowling {
+                        comb(0.75, &z0, 0.25, &z1, 0.25 * dt, &kz, g.raw_mut());
+                    }
+                    f.u = combf(0.75, &u0, 0.25, &u1, 0.25 * dt, &kf);
+                    fill(self, 0.5)?;
+                    u2 = self.fluids[l][i].u.clone();
+                    if !cowling {
+                        z2 = self.tree.levels[l][i].grid.raw().to_vec();
+                    }
+                }
+                _ => {
+                    if !cowling {
+                        comb(1.0 / 3.0, &z0, 2.0 / 3.0, &z2, 2.0 / 3.0 * dt, &kz, g.raw_mut());
+                    }
+                    f.u = combf(1.0 / 3.0, &u0, 2.0 / 3.0, &u2, 2.0 / 3.0 * dt, &kf);
+                    fill(self, 1.0)?;
+                }
+            }
+        }
+        if !cowling {
+            let (g, f) = (&self.tree.levels[l][i].grid, &mut self.fluids[l][i]);
+            f.refresh_metric(g);
+        }
+        self.fluids[l][i].update_primitives()
+    }
+
+    /// Advance box (l, i) and its subtree by `dt`.
+    fn advance(&mut self, l: usize, i: usize, dt: f64, parent: Option<&Parent>) -> Result<(), String> {
+        let kids = self.children(l, i);
+        let nc3 = self.fluids[l][i].u.len();
+        self.own[l][i] = (self.reflux && !kids.is_empty()).then(|| zero_faces(nc3));
+        let z_old = if self.cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
+        let u_old = self.fluids[l][i].u.clone();
+        self.rk3_box(l, i, dt, parent).map_err(|e| format!("box ({l}, {i}): {e}"))?;
+        if l + 1 == self.fluids.len() {
+            self.keep_in_ring(l, i, dt);
+        }
+        if kids.is_empty() {
+            return Ok(());
+        }
+        let z_new = if self.cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
+        let u_new = self.fluids[l][i].u.clone();
+        let (pn, ph, pnc) = (self.tree.levels[l][i].grid.n(), self.tree.levels[l][i].grid.h(), self.fluids[l][i].nc);
+        for &c in &kids {
+            let off = cell_offset(&self.fluids[l][i], &self.fluids[l + 1][c]);
+            let n3 = self.fluids[l + 1][c].u.len();
+            self.up[l + 1][c] = self.reflux.then(|| zero_faces(n3));
+            let older = self.tree.older(l + 1, c).map(|v| v.to_vec());
+            self.tree.set_older(l + 1, c, None);
+            for half in 0..2 {
+                let p = Parent { z_old: &z_old, z_new: &z_new, z_older: older.as_deref(), pn, ph, u_old: &u_old, u_new: &u_new, pnc, off, s0: 0.5 * half as f64, ds: 0.5 };
+                self.advance(l + 1, c, 0.5 * dt, Some(&p))?;
+            }
+            if !self.cowling {
+                self.tree.set_older(l + 1, c, Some(z_old.clone()));
+                let offset: [f64; 3] = std::array::from_fn(|a| self.tree.levels[l + 1][c].origin[a] - self.tree.levels[l][i].origin[a]);
+                let (lo, hi) = self.tree.levels.split_at_mut(l + 1);
+                Refined::restrict(&mut lo[l][i].grid, &hi[0][c].grid, offset);
+            }
+            self.restrict(l + 1, c)?;
+            if self.reflux {
+                self.reflux_into_parent(l + 1, c);
+            }
+            self.up[l + 1][c] = None;
+        }
+        self.own[l][i] = None;
+        self.fluids[l][i].update_primitives().map_err(|e| format!("box ({l}, {i}): {e}"))
+    }
+
+    /// Box (l, i) of the finest level after a step of `dt`, into the ring (if it is on).
+    fn keep_in_ring(&mut self, l: usize, i: usize, dt: f64) {
+        if self.ring.is_none() || i >= self.ring_steps.len() {
+            return;
+        }
+        self.ring_steps[i] += 1;
+        let t = self.tree.t + self.ring_steps[i] as f64 * dt;
+        let mut s = crate::failure::BoxState::of(self, l, i, t);
+        s.q = Vec::new();
+        self.ring.as_mut().expect("on").push(s);
+    }
+
+    /// The parent cells under box (l, c)'s active cells take the mean of their eight children (conserved variables).
+    fn restrict(&mut self, l: usize, c: usize) -> Result<(), String> {
+        let (off, m) = self.covered(l, c);
+        let p = self.tree.levels[l][c].parent;
+        let (lo, hi) = self.fluids.split_at_mut(l);
+        let (pf, cf) = (&mut lo[l - 1][p], &hi[0][c]);
+        let g = cf.ghost();
+        for i in 0..m {
+            for j in 0..m {
+                for k in 0..m {
+                    let mut s = [0.0; 5];
+                    for d in 0..8 {
+                        let q = cf.idx(g + 2 * i + (d >> 2), g + 2 * j + ((d >> 1) & 1), g + 2 * k + (d & 1));
+                        for v in 0..5 {
+                            s[v] += cf.u[q][v];
+                        }
+                    }
+                    let pi = pf.idx(off[0] + 1 + i, off[1] + 1 + j, off[2] + 1 + k);
+                    pf.u[pi] = std::array::from_fn(|v| 0.125 * s[v]);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Correct the parent cells next to box (l, c)'s active region by the difference of the coarse and the fine
+    /// flux integrals through their common faces (Berger & Colella's refluxing).
+    fn reflux_into_parent(&mut self, l: usize, c: usize) {
+        let (off, m) = self.covered(l, c);
+        let p = self.tree.levels[l][c].parent;
+        let (Some(fine), Some(coarse)) = (self.up[l][c].take(), self.own[l - 1][p].as_ref()) else { return };
+        let cf = &self.fluids[l][c];
+        let (nf, pnc, hp, g) = (cf.nc, self.fluids[l - 1][p].nc, self.fluids[l - 1][p].h, cf.ghost());
+        let fidx = |c: [usize; 3]| (c[0] * nf + c[1]) * nf + c[2];
+        let pidx = |c: [usize; 3]| (c[0] * pnc + c[1]) * pnc + c[2];
+        let mut corrections: Vec<(usize, Cons5)> = Vec::new();
+        for a in 0..3 {
+            let (b, d) = ((a + 1) % 3, (a + 2) % 3);
+            for side in 0..2 {
+                // the coarse face: the low face of the cell inside (low side) or of the cell outside (high side)
+                let (pa_face, pa_out, fa) = if side == 0 { (off[a] + 1, off[a], g) } else { (off[a] + 1 + m, off[a] + 1 + m, nf - g) };
+                for i in 0..m {
+                    for j in 0..m {
+                        let mut pc = [0usize; 3];
+                        pc[a] = pa_face;
+                        pc[b] = off[b] + 1 + i;
+                        pc[d] = off[d] + 1 + j;
+                        let phi_c = coarse[a][pidx(pc)];
+                        let mut s = [0.0; 5];
+                        for e in 0..4 {
+                            let mut fc = [0usize; 3];
+                            fc[a] = fa;
+                            fc[b] = g + 2 * i + (e >> 1);
+                            fc[d] = g + 2 * j + (e & 1);
+                            let f = fine[a][fidx(fc)];
+                            for v in 0..5 {
+                                s[v] += f[v];
+                            }
+                        }
+                        let mut out = pc;
+                        out[a] = pa_out;
+                        let sign = if side == 0 { 1.0 } else { -1.0 };
+                        let delta: Cons5 = std::array::from_fn(|v| sign * (phi_c[v] - 0.25 * s[v]) / hp);
+                        corrections.push((pidx(out), delta));
+                    }
+                }
+            }
+        }
+        let pf = &mut self.fluids[l - 1][p];
+        for (q, d) in corrections {
+            for v in 0..5 {
+                pf.u[q][v] += d[v];
+            }
+        }
+    }
+
+    /// Whether cell `q` of box (l, i) lies under a child's active cells.
+    fn is_covered(&self, l: usize, i: usize, q: usize) -> bool {
+        let nc = self.fluids[l][i].nc;
+        let c = [q / (nc * nc), (q / nc) % nc, q % nc];
+        self.children(l, i).into_iter().any(|ch| {
+            let (off, m) = self.covered(l + 1, ch);
+            (0..3).all(|a| c[a] > off[a] && c[a] <= off[a] + m)
+        })
+    }
+
+    /// Sum of `f(cell values, cell volume, global centre)` over the composite grid: every cell of level 0 (its ghost
+    /// layers included, as the one-level fluid's rest mass includes its outer layers) and the active cells of the
+    /// finer boxes, without the cells under a finer box. In a fixed order (levels, boxes, cells).
+    pub fn composite_sum(&self, f: impl Fn(&CellFluid, usize, f64) -> f64) -> f64 {
+        let mut total = 0.0;
+        for l in 0..self.fluids.len() {
+            for i in 0..self.fluids[l].len() {
+                let fl = &self.fluids[l][i];
+                let vol = fl.h * fl.h * fl.h;
+                let kids = self.children(l, i);
+                let cover: Vec<([usize; 3], usize)> = kids.iter().map(|&c| self.covered(l + 1, c)).collect();
+                let nc = fl.nc;
+                let mut s = 0.0;
+                for q in 0..fl.u.len() {
+                    let c = [q / (nc * nc), (q / nc) % nc, q % nc];
+                    if l > 0 && !(0..3).all(|a| fl.active(c[a])) {
+                        continue;
+                    }
+                    if cover.iter().any(|(off, m)| (0..3).all(|a| c[a] > off[a] && c[a] <= off[a] + m)) {
+                        continue;
+                    }
+                    s += f(fl, q, vol);
+                }
+                total += s;
+            }
+        }
+        total
+    }
+
+    /// Total rest mass ∫ D d³x over the composite grid.
+    pub fn rest_mass(&self) -> f64 {
+        self.composite_sum(|f, q, vol| f.u[q][0] * vol)
+    }
+
+    /// Component `v` (0: D, 1–3: S_i, 4: τ) of the conserved variables integrated over the composite grid.
+    pub fn total(&self, v: usize) -> f64 {
+        self.composite_sum(|f, q, vol| f.u[q][v] * vol)
+    }
+
+    /// The composite rest mass outside the coordinate sphere of radius `r` about `centre`.
+    pub fn rest_mass_outside(&self, centre: [f64; 3], r: f64) -> f64 {
+        self.composite_sum(|f, q, vol| {
+            let x = f.centre_of(q);
+            let d: f64 = (0..3).map(|a| (x[a] - centre[a]).powi(2)).sum();
+            if d > r * r { f.u[q][0] * vol } else { 0.0 }
+        })
+    }
+
+    /// The largest rest-mass density on the composite grid.
+    pub fn max_density(&self) -> f64 {
+        let mut m = 0.0f64;
+        for (l, lv) in self.fluids.iter().enumerate() {
+            for (i, f) in lv.iter().enumerate() {
+                let nc = f.nc;
+                for q in 0..f.q.len() {
+                    let c = [q / (nc * nc), (q / nc) % nc, q % nc];
+                    if (l == 0 || (0..3).all(|a| f.active(c[a]))) && !self.is_covered(l, i, q) {
+                        m = m.max(f.q[q][0]);
+                    }
+                }
+            }
+        }
+        m
+    }
+
+    /// The finest box containing the global point `x`: (level, index).
+    pub fn finest_at(&self, x: [f64; 3]) -> (usize, usize) {
+        self.tree.finest_at(x)
+    }
+
+    /// The rest-mass density at the global point `x`: of the cell containing it on the finest box there (at a
+    /// point shared by cells, the one above it along every axis).
+    pub fn density_at(&self, x: [f64; 3]) -> f64 {
+        let (l, i) = self.finest_at(x);
+        let f = &self.fluids[l][i];
+        f.cell_at(x).map_or(f64::NAN, |q| f.q[q][0])
+    }
+
+    /// The lapse at the global point `x` (finest box; the grid point nearest to it).
+    pub fn lapse_at(&self, x: [f64; 3]) -> f64 {
+        let (l, i) = self.finest_at(x);
+        let nd = &self.tree.levels[l][i];
+        let (n, h) = (nd.grid.n(), nd.grid.h());
+        let ix: Vec<usize> = (0..3).map(|a| (((x[a] - nd.origin[a]) / h + (n - 1) as f64 / 2.0).round().max(0.0) as usize).min(n - 1)).collect();
+        nd.grid.get(ix[0], ix[1], ix[2], crate::z4c::Z_ALPHA)
+    }
+
+    /// The centre of rest mass (∫ D x d³x / ∫ D d³x) of the matter within `radius` of `near` whose density exceeds
+    /// `rho_min`, on the composite grid: where a star is (its boxes follow it). None when no such matter is there.
+    pub fn centre_of_mass(&self, near: [f64; 3], radius: f64, rho_min: f64) -> Option<[f64; 3]> {
+        let sel = |f: &CellFluid, q: usize| {
+            let x = f.centre_of(q);
+            let d: f64 = (0..3).map(|a| (x[a] - near[a]).powi(2)).sum();
+            d < radius * radius && f.q[q][0] > rho_min
+        };
+        let m = self.composite_sum(|f, q, vol| if sel(f, q) { f.u[q][0] * vol } else { 0.0 });
+        (m > 0.0).then(|| std::array::from_fn(|a| self.composite_sum(|f, q, vol| if sel(f, q) { f.u[q][0] * vol * f.centre_of(q)[a] } else { 0.0 }) / m))
+    }
+
+    /// Move the boxes of levels `from`.. toward `target` ([`RefinedTree::follow_to`]: whole parent cells, merged
+    /// when they meet) and rebuild the fluids of the boxes that changed. Returns whether anything moved.
+    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
+        if !self.tree.needs_follow_to(from, target) {
+            return Ok(false);
+        }
+        let old = self.snapshot();
+        let changed = self.tree.follow_to(from, target)?;
+        self.rebuild(old)?;
+        Ok(changed)
+    }
+
+    /// The fluids' state with their boxes' positions, before the boxes change.
+    pub fn snapshot(&self) -> Vec<Vec<CellFluid>> {
+        self.fluids.clone()
+    }
+
+    /// Rebuild the fluids after the tree's boxes changed (followed, merged or regridded), `old` the fluids before:
+    /// coarsest level first, a box unchanged in place keeps its fluid, other cells take the values of a box of the
+    /// same level whose active cells held them, else the prolongation of the new parent.
+    pub fn rebuild(&mut self, old: Vec<Vec<CellFluid>>) -> Result<(), String> {
+        let template = &old[0][0];
+        let (eos, rho_atm, atm, scheme) = (template.eos, template.rho_atm, template.atm, template.scheme);
+        let (ex_l, ex_r, ex_c, strong) = (template.excision_lapse, template.excision_radius, template.excision_centre, template.strong_sqrt_gamma);
+        let mut fluids: Vec<Vec<CellFluid>> = vec![old[0].clone()];
+        for l in 1..self.tree.levels.len() {
+            let mut level = Vec::new();
+            for i in 0..self.tree.levels[l].len() {
+                let nd = &self.tree.levels[l][i];
+                if let Some(f) = old.get(l).and_then(|lv| lv.iter().find(|f| f.origin == nd.origin && f.nc + 1 == nd.grid.n())) {
+                    let mut f = f.clone();
+                    if self.cowling {
+                        f.refresh_metric(&nd.grid);
+                    }
+                    level.push(f);
+                    continue;
+                }
+                let fill = |_: [f64; 3]| [rho_atm, 0.0, 0.0, 0.0, 0.0];
+                let mut f = CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, fill, scheme);
+                f.excision_lapse = ex_l;
+                f.excision_radius = ex_r;
+                f.excision_centre = ex_c;
+                f.strong_sqrt_gamma = strong;
+                let pf = &fluids[l - 1][nd.parent];
+                let off = cell_offset(pf, &f);
+                let pu = |q: usize| pf.u[q];
+                let nc = f.nc;
+                for q in 0..f.u.len() {
+                    let c = [q / (nc * nc), (q / nc) % nc, q % nc];
+                    let x = f.centre_of(q);
+                    let kept = old.get(l).and_then(|lv| {
+                        lv.iter().find_map(|o| {
+                            let oq = o.cell_at(x)?;
+                            let oc = [oq / (o.nc * o.nc), (oq / o.nc) % o.nc, oq % o.nc];
+                            (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq]))
+                        })
+                    });
+                    match kept {
+                        Some((u, qv)) => {
+                            f.u[q] = u;
+                            f.q[q] = qv;
+                        }
+                        None => {
+                            let pc: [usize; 3] = std::array::from_fn(|a| off[a] + c[a] / 2);
+                            let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
+                            f.u[q] = prolong(&pu, pf.nc, pc, side);
+                            let guess = pf.q[pf.idx(pc[0], pc[1], pc[2])];
+                            f.recover_cell(q, guess)?;
+                        }
+                    }
+                }
+                level.push(f);
+            }
+            fluids.push(level);
+        }
+        self.fluids = fluids;
+        self.reset_registers();
+        Ok(())
+    }
+}
+
+pub mod stars;
+
+#[cfg(test)]
+mod tests;

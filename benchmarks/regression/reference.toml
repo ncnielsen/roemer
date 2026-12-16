@@ -1,6 +1,6 @@
 # Reference values of the release integration test (roadmap 6r, user decision 13 Dec 2026).
 #
-# Before every release, nr-run/tests/release_regression.rs runs each case's run file end to end on the GPU (initial
+# Before every release, roemer/tests/release_regression.rs runs each case's run file end to end on the GPU (initial
 # data, evolution, moving and merging refinement boxes, horizon finder, wave extraction) into a fresh folder,
 # measures the quantities below from the HDF5 output, and compares them with `reference` within `tolerance`
 # (relative unless `tolerance_kind = "absolute"`). Run it with benchmarks/regression/run.sh on the RTX 4090.
@@ -14,7 +14,7 @@
 #   peak_time     time of the maximum of |`column` + i `column_im`|: vertex of the parabola through the largest
 #                 sample and its two neighbours
 #   waves_extrapolated_energy / _jz   E_rad / J_z,rad extrapolated to infinity, exactly as
-#                 `nr-run waves FILE --mass M --order K` computes them (nr_run::analyse_waves)
+#                 `roemer waves FILE --mass M --order K` computes them (numerical_relativity::waveforms::analyse)
 # `reference = "to be recorded"`: no current reference yet; `proposed` is the value of an older output, shown in
 # the table but not compared. After an intended change (or to fill these in), record on the GPU with
 # NR_REGRESSION_RECORD=1, check the new values, then run once more without recording: that second run measures

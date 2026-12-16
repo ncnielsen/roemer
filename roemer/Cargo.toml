@@ -1,6 +1,6 @@
 [package]
 name = "roemer"
-description = "Roemer: open-source numerical relativity in Rust (black holes, neutron stars, gravitational waves on CPU and NVIDIA/AMD GPUs). This crate re-exports `numerical-relativity`, Roemer's core."
+description = "Roemer: open-source numerical relativity in Rust (black holes, neutron stars, gravitational waves on CPU and NVIDIA/AMD GPUs). The `roemer` program (TOML run files, resumable queues, checks, format conversion) and a library facade re-exporting `numerical-relativity`, Roemer's core."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,50 @@ repository.workspace = true
 homepage.workspace = true
 rust-version.workspace = true
 keywords.workspace = true
-categories.workspace = true
+categories = ["science", "simulation", "mathematics", "command-line-utilities"]
 readme = "README.md"
 
+[lib]
+name = "roemer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "roemer"
+path = "src/main.rs"
+required-features = ["cli"]
+
 [dependencies]
-numerical-relativity = { path = "../solver", version = "0.8.2" }
+numerical-relativity = { path = "../solver", version = "0.9.0" }
+numerical-relativity-gpu = { path = "../gpu", version = "0.9.0", optional = true }
+numerical-relativity-pump = { path = "../studies/spacetime-pumping", version = "0.9.0", optional = true }
+# runs on several machines, `roemer cluster …` (feature `cluster`)
+numerical-relativity-cluster = { path = "../cluster", version = "0.9.0", optional = true }
+# the pool for preparing the next run's initial data ahead (3w-a), as large as the caller's
+rayon = { version = "1", optional = true }
+
+[dev-dependencies]
+# the release integration test's reference file (tests/release_regression.rs)
+toml = "0.8"
+# the cluster tests (tests/cluster_verify.rs) write HDF5 outputs
+hdf5-pure = "=0.48.0"
+
+[package.metadata.roemer]
+# Every extension feature below; the test tests/extension_features.rs builds the program with each of them, so an
+# extension that is off by default cannot silently stop compiling (roadmap 6x-g). Add new extensions here and in
+# cli::builtin_extensions().
+extensions = ["pump"]
+
+[features]
+# The `roemer` program and its library (`roemer::cli`: main_with, builtin_extensions, run_format_2), with the GPU
+# backend. On by default, so `cargo install roemer` gives the program; `default-features = false` gives the bare
+# library facade (`pub use numerical_relativity::*`) without the GPU crate and the cluster.
+default = ["cli", "cluster"]
+cli = ["dep:numerical-relativity-gpu", "dep:rayon"]
+# `roemer cluster …`: runs on several machines (crate `numerical-relativity-cluster`; until 0.9 the program nr-farm). On by
+# default.
+cluster = ["cli", "dep:numerical-relativity-cluster"]
+# Run files of the spacetime-pumping study (format 1): `cargo install roemer --features pump`. Off by default, so
+# the general program installs without the study's crate; format-2 run files need nothing extra.
+pump = ["cli", "dep:numerical-relativity-pump"]
+# Former gate of the fluid code (until 0.3); kept so that old build commands still work.
+unstable-fluids = ["numerical-relativity/unstable-fluids"]

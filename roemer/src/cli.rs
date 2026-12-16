@@ -1,0 +1,615 @@
+//! `roemer`: run, check and convert numerical-relativity run files.
+//!
+//! ```text
+//! roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE...
+//!                                    run each file (nonlinear and/or linear code); resumable:
+//!                                    a format-2 run whose output DIR/NAME.h5 says it completed, with
+//!                                    the same run file, is skipped (--rerun: computed again, its output
+//!                                    replaced; a branch, --from, is never skipped); interrupted ones continue
+//!                                    from their checkpoint (DIR/checkpoints/); while an extension
+//!                                    run evolves on the GPU, the next file's initial data are
+//!                                    solved on the processor (auto; always: also beside CPU runs)
+//! roemer run [--out DIR] --from CHECKPOINT FILE.toml
+//!                                    branch: start FILE.toml from another run's checkpoint, at its
+//!                                    time, with FILE's numerics (dissipation, courant, t_end, device,
+//!                                    [fluid] numerics, gauge parameters, observers); grid and initial
+//!                                    data must match (stars on refined levels)
+//! roemer check [--data] FILE...      parse every file and report grid, train and box, the memory
+//!                                    (warns when it exceeds this machine's) and the boxes' layout,
+//!                                    without setting up the initial data (--data: those too); warns
+//!                                    when device = "gpu" finds no usable card here;
+//!                                    exits non-zero on any problem
+//! roemer convert FILE...             write FILE.toml next to each run file an extension converts (pump: format 0 → 1)
+//! roemer extensions                  list the extensions built in
+//! roemer lorene-points FILE.toml [--out POINTS]
+//!                                    for `[initial_data] kind = "lorene"`: write the grid points of the
+//!                                    run's boxes, on refined levels also their cell centres (default:
+//!                                    the values file's name with .points), for
+//!                                    lorene-export to evaluate the LORENE data set at
+//! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
+//!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
+//!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
+//!                                    and R h_lm at infinity
+//! roemer testbed TEST [options]      a standard "Apples with Apples" testbed: TEST is
+//!                                    robust-stability, linear-wave, gauge-wave-A or
+//!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
+//!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
+//!                                    --every 10 --ko 0 --kappa1 0
+//!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc|bssn] --out DIR
+//! roemer cluster COMMAND ...         runs on several machines (feature `cluster`, on by default; nr-farm until 0.9):
+//!                                    add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME |
+//!                                    retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] |
+//!                                    compare NAME | compare DIR DIR (crate `numerical-relativity-cluster`)
+//! ```
+//!
+//! Run files: format 2 (any evolution the package can do, `numerical_relativity::runfile`), one HDF5
+//! output per run. Other run files are read by extensions (`numerical_relativity::extension::Extension`),
+//! compiled in: `roemer` has each of the repository's extensions behind a cargo feature (`--features pump`: the
+//! spacetime-pumping study's format 1 and its older `key = value` form), and any program can call
+//! [`main_with`] with its own list.
+pub use numerical_relativity::extension::{Extension, Prepared};
+use std::path::{Path, PathBuf};
+
+/// The git commit this binary was built from (build.rs), for the outputs' provenance.
+pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
+    Some(c) => c,
+    None => "unknown",
+};
+
+use std::process::ExitCode;
+
+fn usage() -> ExitCode {
+    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    ExitCode::from(2)
+}
+
+fn name_of(path: &Path) -> String {
+    path.file_stem().and_then(|s| s.to_str()).unwrap_or("run").to_string()
+}
+
+/// When `roemer run` prepares the next extension run file's initial data while the current file evolves
+/// (`--prepare-ahead`, roadmap 3w-a).
+#[derive(Clone, Copy)]
+enum Ahead {
+    /// While the current run evolves on the GPU (the extension's `evolves_on_gpu`): the default.
+    Auto,
+    /// Always, also beside a run on the processor (for tests; results are the same, only the timing differs).
+    Always,
+    /// Never: one file after another, as before 0.6.
+    Never,
+}
+
+/// An extension's `prepare` on its own thread, in a rayon pool as large as the caller's, so the parallel sums are split
+/// as in the run that would otherwise solve the data itself (the same results; with one thread, bit for bit).
+/// A pool that cannot be built means no preparation: the run then solves its data itself.
+fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads: usize) -> Option<Result<Prepared, String>> {
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok()?;
+    pool.install(|| p.prepare(name, text, out))
+}
+
+/// Run one parsed format-2 run file as `roemer run` does: `out/<name>.h5` with the provenance attributes (format,
+/// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `device = "gpu"`),
+/// resumable from `out/checkpoints/`. Progress lines go to `log`.
+pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String> {
+    run_format_2_from(rf, text, name, out, None, log)
+}
+
+/// [`run_format_2`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when
+/// the run has no checkpoint of its own, else it resumes from that).
+pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<(), String> {
+    if rf.evolution.device == "gpu" && !gpu_usable() {
+        return Err(NO_GPU.into());
+    }
+    let version = env!("CARGO_PKG_VERSION");
+    let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
+    let opts = numerical_relativity::runner::RunOptions {
+        star_gpu: Some(numerical_relativity_gpu::star_stepper),
+        refined_gpu: Some(numerical_relativity_gpu::refined_stepper),
+        refined_fluid_gpu: Some(numerical_relativity_gpu::fluid_tree_stepper),
+        branch_from: from.map(Path::to_path_buf),
+        ..Default::default()
+    };
+    numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
+}
+
+/// What `roemer` says when a run file asks for the GPU and none can be used.
+const NO_GPU: &str = "[evolution] device = \"gpu\": no usable graphics card found on this machine (no CUDA driver, or no card it can open); set device = \"cpu\" to run on the processor";
+
+/// Whether a GPU can be opened here, without the backend's panic message (the list of driver libraries it
+/// tried) on the terminal.
+pub fn gpu_usable() -> bool {
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let ok = std::panic::catch_unwind(numerical_relativity_gpu::gpu_available).unwrap_or(false);
+    std::panic::set_hook(hook);
+    ok
+}
+
+/// The memory this machine has available, in GB (Linux: `MemAvailable` of /proc/meminfo; None elsewhere).
+fn available_memory_gb() -> Option<f64> {
+    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let line = text.lines().find(|l| l.starts_with("MemAvailable:"))?;
+    let kb: f64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kb * 1024.0 / 1e9)
+}
+
+/// Why `roemer run` skips the format-2 run `name`, if it does: its output `out/<name>.h5` says it completed and holds
+/// the same run file (`text`). Never with `--rerun`, nor with `--from` (a branch asks for a new run).
+fn skip_reason(out: &Path, name: &str, text: &str, rerun: bool, branching: bool) -> Option<String> {
+    if rerun || branching {
+        return None;
+    }
+    already_completed(out, name, text)
+}
+
+fn already_completed(out: &Path, name: &str, text: &str) -> Option<String> {
+    let path = out.join(format!("{name}.h5"));
+    let o = numerical_relativity::output::RunOutput::read(&path).ok()?;
+    let result = o.attr("result")?;
+    (result.starts_with("completed") && o.attr("run_file") == Some(text)).then(|| format!("{} {result} with this run file: skipped (roemer run --rerun computes it again)", path.display()))
+}
+
+/// The extensions `roemer` itself is built with: one per enabled cargo feature.
+pub fn builtin_extensions() -> Vec<&'static dyn Extension> {
+    #[allow(unused_mut)]
+    let mut p: Vec<&'static dyn Extension> = Vec::new();
+    #[cfg(feature = "pump")]
+    p.push(&numerical_relativity_pump::extension::Pump);
+    p
+}
+
+/// The whole program: `args` without the program name, and the extensions it reads other run files with.
+pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
+    let Some(cmd) = args.first() else { return usage() };
+    if cmd == "cluster" {
+        #[cfg(feature = "cluster")]
+        return numerical_relativity_cluster::main_with(args[1..].to_vec());
+        #[cfg(not(feature = "cluster"))]
+        {
+            eprintln!("roemer cluster: this roemer is built without the `cluster` feature (on by default: cargo install roemer)");
+            return ExitCode::from(2);
+        }
+    }
+    if cmd == "extensions" {
+        if extensions.is_empty() {
+            println!("no extensions (roemer is built with them as cargo features, e.g. --features pump)");
+        }
+        for p in extensions {
+            println!("{}: {}", p.name(), p.about());
+        }
+        return ExitCode::SUCCESS;
+    }
+    if cmd == "testbed" {
+        return testbed(&args[1..]);
+    }
+    if cmd == "lorene-points" {
+        return match lorene_points(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("roemer lorene-points: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if cmd == "waves" {
+        return match waves(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("roemer waves: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    let mut out = PathBuf::from("results");
+    let mut files = Vec::new();
+    let mut ahead = Ahead::Auto;
+    let mut from: Option<PathBuf> = None;
+    let (mut rerun, mut data) = (false, false);
+    let mut it = args[1..].iter();
+    while let Some(a) = it.next() {
+        if a == "--rerun" && cmd == "run" {
+            rerun = true;
+        } else if a == "--data" && cmd == "check" {
+            data = true;
+        } else if a == "--from" && cmd == "run" {
+            match it.next() {
+                Some(c) => from = Some(PathBuf::from(c)),
+                None => return usage(),
+            }
+        } else if a == "--out" {
+            match it.next() {
+                Some(d) => out = PathBuf::from(d),
+                None => return usage(),
+            }
+        } else if a == "--prepare-ahead" {
+            ahead = match it.next().map(String::as_str) {
+                Some("auto") => Ahead::Auto,
+                Some("always") => Ahead::Always,
+                Some("never") => Ahead::Never,
+                _ => return usage(),
+            };
+        } else {
+            files.push(PathBuf::from(a));
+        }
+    }
+    if files.is_empty() {
+        return usage();
+    }
+    if from.is_some() && files.len() != 1 {
+        eprintln!("roemer run --from CHECKPOINT: give exactly one run file (the branch)");
+        return ExitCode::FAILURE;
+    }
+    // parse everything first: a bad file is found before hours of computing (review C5)
+    let mut specs: Vec<(PathBuf, String, &dyn Extension)> = Vec::new();
+    let mut specs2: Vec<(PathBuf, String, numerical_relativity::runfile::RunFile)> = Vec::new();
+    let mut bad = Vec::new();
+    for f in &files {
+        // format 2 (any evolution) is read by the package; other formats by the first extension that claims them
+        let text = match std::fs::read_to_string(f) {
+            Ok(t) => t,
+            Err(e) => {
+                bad.push(format!("{}: {e}", f.display()));
+                continue;
+            }
+        };
+        if numerical_relativity::runfile::is_format_2(&text) {
+            match numerical_relativity::runfile::parse(&text) {
+                Ok(rf) => {
+                    for n in numerical_relativity::runfile::notes(&text) {
+                        eprintln!("{}: note: {n}", f.display());
+                    }
+                    specs2.push((f.clone(), text, rf))
+                }
+                Err(e) => bad.push(format!("{}: {e}", f.display())),
+            }
+        } else if let Some(p) = extensions.iter().find(|p| p.claims(&text)) {
+            match p.check(&name_of(f), &text) {
+                Ok(_) => specs.push((f.clone(), text, *p)),
+                Err(e) => bad.push(format!("{}: {e}", f.display())),
+            }
+        } else {
+            bad.push(format!(
+                "{}: not a format-2 run file (`format = 2`), and no extension reads it{}",
+                f.display(),
+                if extensions.is_empty() {
+                    ". Run files of the spacetime-pumping study (format 1) need roemer built with the `pump` feature: cargo install roemer --features pump"
+                } else {
+                    ""
+                }
+            ));
+        }
+    }
+    for e in &bad {
+        eprintln!("{e}");
+    }
+    match cmd.as_str() {
+        "check" => {
+            let available = available_memory_gb();
+            let gpu_here = if specs2.iter().any(|(_, _, rf)| rf.evolution.device == "gpu") { Some(gpu_usable()) } else { None };
+            for (f, _, rf) in &specs2 {
+                let name = name_of(f);
+                println!("{name}: format 2: {}", numerical_relativity::runner::describe(rf));
+                // the layout is allocated (not filled) to be checked, the initial data only with --data: a file meant
+                // for a larger machine can be checked here
+                let need = numerical_relativity::runner::memory_estimate_gb(rf);
+                let fits = available.is_none_or(|a| need <= a);
+                if let (false, Some(a)) = (fits, available) {
+                    println!("{name}: warning: the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" });
+                }
+                if rf.evolution.device == "gpu" && gpu_here == Some(false) {
+                    println!("{name}: warning: {NO_GPU}; roemer run stops on this file here");
+                }
+                let r = match (fits, data) {
+                    (false, _) => numerical_relativity::runner::validate(rf),
+                    (true, false) => numerical_relativity::runner::check_layout(rf),
+                    (true, true) => numerical_relativity::runner::check_layout(rf).and_then(|_| numerical_relativity::runner::build(rf).map(|_| ())),
+                };
+                if let Err(e) = r {
+                    bad.push(format!("{name}: {e}"));
+                    eprintln!("{}", bad.last().unwrap());
+                }
+            }
+            for (f, text, p) in &specs {
+                // checked while reading; print the extension's description
+                if let Ok(d) = p.check(&name_of(f), text) {
+                    println!("{}: {}: {d}", name_of(f), p.name());
+                }
+            }
+            if bad.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "convert" => {
+            for (f, text, p) in &specs {
+                let target = f.with_extension("toml");
+                match p.convert(text) {
+                    None => println!("{}: nothing to convert ({})", f.display(), p.name()),
+                    Some(Err(e)) => {
+                        bad.push(format!("{}: {e}", f.display()));
+                        eprintln!("{}", bad.last().unwrap());
+                    }
+                    Some(Ok(new)) => {
+                        if let Err(e) = std::fs::write(&target, new) {
+                            bad.push(format!("{}: {e}", target.display()));
+                            eprintln!("{}", bad.last().unwrap());
+                        } else {
+                            println!("{} -> {}", f.display(), target.display());
+                        }
+                    }
+                }
+            }
+            if bad.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "run" => {
+            if !bad.is_empty() {
+                eprintln!("nothing run: fix the files above first");
+                return ExitCode::FAILURE;
+            }
+            if from.is_some() && specs2.is_empty() {
+                eprintln!("roemer run --from: branching needs a format-2 run file");
+                return ExitCode::FAILURE;
+            }
+            let mut failed = Vec::new();
+            for (f, text, rf) in &specs2 {
+                let name = name_of(f);
+                if let Some(why) = skip_reason(&out, &name, text, rerun, from.is_some()) {
+                    println!("== {name}: {why}");
+                    continue;
+                }
+                if let Err(e) = run_format_2_from(rf, text, &name, &out, from.as_deref(), |l| println!("{l}")) {
+                    println!("== {name} failed: {e}");
+                    failed.push(name);
+                }
+            }
+            // extension run files; while one evolves on the GPU, the next one's initial data are prepared on the
+            // processor (roadmap 3w-a): one file ahead, so at most one extra state in memory
+            let threads = rayon::current_num_threads();
+            std::thread::scope(|scope| {
+                let mut pending: Option<(usize, std::thread::ScopedJoinHandle<'_, Option<Result<Prepared, String>>>)> = None;
+                for (i, (f, text, p)) in specs.iter().enumerate() {
+                    let name = name_of(f);
+                    let ready = match pending.take() {
+                        Some((k, h)) if k == i => Some(h.join()),
+                        _ => None,
+                    };
+                    let overlap = match ahead {
+                        Ahead::Auto => p.evolves_on_gpu(text),
+                        Ahead::Always => true,
+                        Ahead::Never => false,
+                    };
+                    if let (true, Some((f2, text2, p2))) = (overlap, specs.get(i + 1)) {
+                        let (name2, out) = (name_of(f2), &out);
+                        println!("== {name2}: preparing its initial data while {name} evolves");
+                        pending = Some((i + 1, scope.spawn(move || prepare_ahead(*p2, &name2, text2, out, threads))));
+                    }
+                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match ready {
+                        None | Some(Ok(None)) => p.run(&name, text, &out, &mut |l| println!("{l}")),
+                        Some(Ok(Some(Ok(d)))) => p.run_prepared(&name, text, &out, d, &mut |l| println!("{l}")),
+                        Some(Ok(Some(Err(e)))) => Err(format!("preparing its initial data: {e}")),
+                        Some(Err(_)) => Err("preparing its initial data: panic".to_string()),
+                    }));
+                    match r {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => {
+                            println!("== {name} failed: {e}");
+                            failed.push(name);
+                        }
+                        Err(_) => {
+                            println!("== {name} failed (panic); continuing with the next file");
+                            failed.push(name);
+                        }
+                    }
+                }
+            });
+            if failed.is_empty() {
+                ExitCode::SUCCESS
+            } else {
+                println!("== failed: {}", failed.join(", "));
+                ExitCode::FAILURE
+            }
+        }
+        _ => usage(),
+    }
+}
+
+/// `roemer lorene-points FILE.toml [--out POINTS]`: the points at which `lorene-export` evaluates a LORENE data set
+/// for this run file (roadmap 5g).
+fn lorene_points(args: &[String]) -> Result<(), String> {
+    let (mut file, mut out) = (None, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--out" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file name")?)),
+            f if file.is_none() => file = Some(PathBuf::from(f)),
+            f => return Err(format!("unexpected argument '{f}' (usage: roemer lorene-points FILE.toml [--out POINTS])")),
+        }
+    }
+    let file = file.ok_or("usage: roemer lorene-points FILE.toml [--out POINTS]")?;
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let rf = numerical_relativity::runfile::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    let numerical_relativity::runfile::InitialDataSpec::Lorene(spec) = &rf.initial_data else {
+        return Err(format!("{}: [initial_data] kind is not \"lorene\"", file.display()));
+    };
+    let out = out.unwrap_or_else(|| Path::new(&spec.file).with_extension("points"));
+    let pts = numerical_relativity::lorene::points_of(&rf)?;
+    numerical_relativity::lorene::write_points(&out, &pts)?;
+    println!("{}: {} points written to {}", name_of(&file), pts.len(), out.display());
+    println!("next: lorene-export -j 6 RESU.d {} {}   (RESU.d: the LORENE data set; see the guide)", out.display(), spec.file);
+    Ok(())
+}
+
+/// `roemer testbed`: run one testbed at each ρ (one after another) and write
+/// DIR/<test>_rho<ρ>.csv (atomically, at the end; `.partial` while running) and a
+/// `.provenance.txt` with the settings.
+fn testbed(args: &[String]) -> ExitCode {
+    use numerical_relativity::testbeds::{run, Testbed, TestbedGauge, TestbedRow, TestbedRun};
+    use std::io::Write;
+    let Some(test) = args.first().and_then(|a| Testbed::parse(a)) else {
+        eprintln!("unknown testbed; use robust-stability, linear-wave, gauge-wave-A, shifted-gauge-wave-A (e.g. 0.01), gowdy-expanding or gowdy-collapsing");
+        return usage();
+    };
+    let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
+    let mut gauge = TestbedGauge::Specified;
+    let mut scheme = numerical_relativity::z4c::Scheme::Z4c;
+    let mut it = args[1..].iter();
+    while let Some(a) = it.next() {
+        let Some(v) = it.next() else { return usage() };
+        let ok = match a.as_str() {
+            "--rho" => v.split(',').map(|r| r.trim().parse::<usize>()).collect::<Result<Vec<_>, _>>().map(|r| rhos = r).is_ok(),
+            "--t-end" => v.parse().map(|x| t_end = x).is_ok(),
+            "--every" => v.parse().map(|x| every = x).is_ok(),
+            "--ko" => v.parse().map(|x| eps_ko = x).is_ok(),
+            "--kappa1" => v.parse().map(|x| kappa1 = x).is_ok(),
+            "--gauge" => TestbedGauge::parse(v).map(|g| gauge = g).is_some(),
+            "--scheme" => match v.as_str() {
+                "z4c" => { scheme = numerical_relativity::z4c::Scheme::Z4c; true }
+                "ccz4" => { scheme = numerical_relativity::z4c::Scheme::Ccz4; true }
+                "z4cc" => { scheme = numerical_relativity::z4c::Scheme::Z4cc; true }
+                "bssn" => { scheme = numerical_relativity::z4c::Scheme::Bssn; true }
+                _ => false,
+            },
+            "--out" => {
+                out = PathBuf::from(v);
+                true
+            }
+            _ => false,
+        };
+        if !ok {
+            return usage();
+        }
+    }
+    if let Err(e) = std::fs::create_dir_all(&out) {
+        eprintln!("{}: {e}", out.display());
+        return ExitCode::FAILURE;
+    }
+    let mut status = ExitCode::SUCCESS;
+    for rho in rhos {
+        // the scheme appears in the name only when it is not the default, so Z4c names are unchanged
+        let sname = match scheme {
+            numerical_relativity::z4c::Scheme::Z4c => String::new(),
+            numerical_relativity::z4c::Scheme::Ccz4 => "_ccz4".into(),
+            numerical_relativity::z4c::Scheme::Z4cc => "_z4cc".into(),
+            numerical_relativity::z4c::Scheme::Bssn => "_bssn".into(),
+        };
+        let name = format!("{}_{}{sname}_rho{rho}", test.name(), gauge.name());
+        let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge, scheme };
+        let partial = out.join(format!("{name}.csv.partial"));
+        let mut f = match std::fs::File::create(&partial) {
+            Ok(f) => std::io::BufWriter::new(f),
+            Err(e) => {
+                eprintln!("{}: {e}", partial.display());
+                return ExitCode::FAILURE;
+            }
+        };
+        let _ = writeln!(f, "{}", TestbedRow::HEADER);
+        let start = std::time::Instant::now();
+        let res = run(&r, |row| {
+            let _ = writeln!(f, "{}", row.csv());
+            let _ = f.flush();
+            println!("{name}: t = {:>7.1}  H∞ {:.3e}  H2 {:.3e}  error {:.3e}  α ∈ [{:.6}, {:.6}]", row.t, row.hamiltonian_linf, row.hamiltonian_l2, row.error, row.alpha_min, row.alpha_max);
+        });
+        drop(f);
+        let end = match res {
+            Ok(()) => format!("completed to t = {t_end}"),
+            Err(t) => {
+                status = ExitCode::FAILURE;
+                format!("crashed (non-finite state) at t = {t}")
+            }
+        };
+        let secs = start.elapsed().as_secs_f64();
+        println!("== {name}: {end} in {secs:.0} s");
+        let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
+        let prov = format!(
+            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {scheme:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
+            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
+        );
+        let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);
+    }
+    status
+}
+
+/// `roemer waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::waveforms::analyse`).
+fn waves(args: &[String]) -> Result<(), String> {
+    let mut file = None;
+    let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
+        match a.as_str() {
+            "--mass" => mass = Some(val()?.parse::<f64>().map_err(|e| e.to_string())?),
+            "--series" => series = val()?,
+            "--order" => order = val()?.parse().map_err(|e: std::num::ParseIntError| e.to_string())?,
+            "--omega0" => omega0 = Some(val()?.parse::<f64>().map_err(|e| e.to_string())?),
+            "--out" => out = Some(val()?),
+            f if file.is_none() => file = Some(f.to_string()),
+            f => return Err(format!("unexpected argument {f}")),
+        }
+    }
+    let file = file.ok_or("usage: roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]")?;
+    let mass = mass.ok_or("--mass M (the total mass, for the areal radius and the retarded time) is required")?;
+    let o = numerical_relativity::output::RunOutput::read(Path::new(&file))?;
+    let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
+    let w = numerical_relativity::waveforms::analyse(s, mass, order, omega0)?;
+    if w.resampled {
+        println!("{file}: uneven sample times, resampled to an even grid (4-point Lagrange)");
+    }
+    println!(
+        "{file}: series {series}, radii {:?}, l ≤ {}, {} samples every {}, mass {mass}, ω₀ = {:.4}",
+        w.radii,
+        w.l_max,
+        w.times.len(),
+        w.dt,
+        w.omega0
+    );
+    for (k, rad) in w.radii.iter().enumerate() {
+        println!("  r = {rad}: E_rad = {:.6e}, J_z,rad = {:.6e}", w.e_rad[k], w.j_z[k]);
+    }
+    let Some(x) = &w.extrapolated else {
+        println!("  (extrapolation needs more than {order} radii)");
+        return Ok(());
+    };
+    println!("  extrapolated (order {order}): E_rad = {:.6e}, J_z,rad = {:.6e}", x.e_rad, x.j_z);
+    if let Some(path) = out {
+        let mut text = String::from("u");
+        for (l, m) in &w.modes {
+            text += &format!(",rpsi4_l{l}m{m}_re,rpsi4_l{l}m{m}_im,rh_l{l}m{m}_re,rh_l{l}m{m}_im");
+        }
+        text.push('\n');
+        for t in 0..x.u.len() {
+            text += &format!("{}", x.u[t]);
+            for km in 0..w.modes.len() {
+                let (p, h) = (x.psi4[km][t], x.strain[km][t]);
+                text += &format!(",{:e},{:e},{:e},{:e}", p[0], p[1], h[0], h[1]);
+            }
+            text.push('\n');
+        }
+        std::fs::write(&path, text).map_err(|e| format!("{path}: {e}"))?;
+        println!("  wrote {path}");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A finished run with the same run file is skipped; not with --rerun, not when branching (--from), not when the
+    /// run file changed, not when the output says it failed.
+    #[test]
+    fn finished_runs_are_skipped_unless_asked_otherwise() {
+        let dir = std::env::temp_dir().join(format!("roemer_skip_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let text = "format = 2\n# a run file\n";
+        let mut o = numerical_relativity::output::RunOutput::new();
+        o.set_attr("run_file", text);
+        o.set_attr("result", "completed to t = 1");
+        o.write(&dir.join("a.h5")).unwrap();
+        assert!(skip_reason(&dir, "a", text, false, false).unwrap().contains("skipped (roemer run --rerun computes it again)"));
+        assert!(skip_reason(&dir, "a", text, true, false).is_none());
+        assert!(skip_reason(&dir, "a", text, false, true).is_none(), "--from starts a new branch");
+        assert!(skip_reason(&dir, "a", "format = 2\n", false, false).is_none());
+        assert!(skip_reason(&dir, "b", text, false, false).is_none());
+        o.set_attr("result", "failed at t = 0.5: x");
+        o.write(&dir.join("a.h5")).unwrap();
+        assert!(skip_reason(&dir, "a", text, false, false).is_none());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}

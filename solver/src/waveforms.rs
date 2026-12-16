@@ -200,7 +200,7 @@ pub struct Extrapolated {
     pub strain: Vec<Vec<[f64; 2]>>,
 }
 
-/// Everything `nr-run waves` (and the Python `waves`) computes from a `waves` observer's series.
+/// Everything `roemer waves` (and the Python `waves`) computes from a `waves` observer's series.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WaveAnalysis {
     /// The extraction spheres' coordinate radii, in the order of the columns.

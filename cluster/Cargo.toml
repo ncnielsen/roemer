@@ -1,0 +1,24 @@
+[package]
+name = "numerical-relativity-cluster"
+description = "Roemer's cluster (the library of `roemer cluster`; cargo install roemer): hands independent runs (code from a git repository) to the machines that are free, over SSH, and brings the results back; Linux and Windows workers, checkpoint migration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["roemer", "simulation", "batch", "ssh", "relativity"]
+categories = ["science", "simulation"]
+rust-version.workspace = true
+
+# A library only: the program is `roemer cluster …` (crate `roemer`, feature `cluster`, on by default).
+[lib]
+name = "numerical_relativity_cluster"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+# pure Rust (no C library), as in the solver: reading HDF5 outputs to compare duplicates (roadmap 3y-5)
+hdf5-pure = "=0.48.0"

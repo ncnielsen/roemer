@@ -423,14 +423,23 @@ radius = 3.0
         let stop = RunOptions { stop_after_steps: Some(4), ..opts.clone() };
         run_with(&gpu_rf, "bh", &dr, &[], &stop, |_| {}).unwrap();
         run_with(&gpu_rf, "bh", &dr, &[], &opts, |_| {}).unwrap();
+        // stopped on one device and resumed on the other (interface review A3), both ways round
+        let (dcg, dgc) = (base.join("cpu_then_gpu"), base.join("gpu_then_cpu"));
+        run_with(&cpu_rf, "bh", &dcg, &[], &stop, |_| {}).unwrap();
+        run_with(&gpu_rf, "bh", &dcg, &[], &opts, |_| {}).unwrap();
+        run_with(&gpu_rf, "bh", &dgc, &[], &stop, |_| {}).unwrap();
+        run_with(&cpu_rf, "bh", &dgc, &[], &opts, |_| {}).unwrap();
         let read = |d: &std::path::Path| RunOutput::read(&d.join("bh.h5")).unwrap();
         let (c, g, r) = (read(&dc), read(&dg), read(&dr));
+        let (cg, gc) = (read(&dcg), read(&dgc));
         let bits = |x: &Vec<Vec<f64>>| x.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
         for s in ["constraints", "horizon", "track", "adm", "psi4"] {
             let (sc, sg, sr) = (c.series(s).unwrap(), g.series(s).unwrap(), r.series(s).unwrap());
             println!("GR2 {s}: {} rows; GPU {}, resumed GPU {}", sc.rows.len(), if bits(&sc.rows) == bits(&sg.rows) { "equals the processor" } else { "DIFFERS" }, if bits(&sc.rows) == bits(&sr.rows) { "equal" } else { "DIFFERENT" });
             assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: GPU run differs from the processor");
             assert_eq!(bits(&sc.rows), bits(&sr.rows), "{s}: resumed GPU run differs");
+            assert_eq!(bits(&sc.rows), bits(&cg.series(s).unwrap().rows), "{s}: processor run resumed on the GPU differs");
+            assert_eq!(bits(&sc.rows), bits(&gc.series(s).unwrap().rows), "{s}: GPU run resumed on the processor differs");
         }
         let _ = std::fs::remove_dir_all(&base);
     }

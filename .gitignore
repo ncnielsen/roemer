@@ -10,3 +10,7 @@
 gpu/amd_test_*.log
 gpu/cuda_test_*.log
 gpu/.nvrtc/
+
+# Python bytecode
+__pycache__/
+*.pyc

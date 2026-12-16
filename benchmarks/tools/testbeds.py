@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarise the "Apples with Apples" testbed runs (nr-run testbed).
+"""Summarise the "Apples with Apples" testbed runs (roemer testbed).
 
     python3 -I benchmarks/tools/testbeds.py benchmarks/results/testbeds
 

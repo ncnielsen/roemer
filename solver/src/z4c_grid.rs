@@ -983,6 +983,15 @@ impl Z4cGrid {
         (alpha, dalpha, beta, dbeta)
     }
 
+    /// Physical γ_ij, K_ij, lapse and shift at any grid point (no derivatives, so also on the outer layers):
+    /// for the cell-centred fluid of refined runs, whose metric is averaged from the cell's corners.
+    /// χ is taken no smaller than [`crate::z4c::CHI_FLOOR`] ([`floored_chi`]).
+    pub fn adm_gauge_at(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
+        let (g, _, k, _, _) = self.adm_point_with(ix, iy, iz, floored_chi);
+        let beta = [self.get(ix, iy, iz, Z_BETA), self.get(ix, iy, iz, Z_BETA + 1), self.get(ix, iy, iz, Z_BETA + 2)];
+        (g, k, self.get(ix, iy, iz, Z_ALPHA), beta)
+    }
+
     /// Set (or clear) the stress-energy added from outside, one value per point (see the field
     /// `source`).
     pub fn set_source(&mut self, source: Option<std::sync::Arc<Vec<Z4cMatter>>>) {
@@ -994,9 +1003,10 @@ impl Z4cGrid {
 
     /// Physical γ_ij, K_ij and ∂_k γ_ij (4th-order differences of γ = γ̃/χ) at an interior
     /// grid point of a cubic grid, e.g. for horizon finding ([`crate::horizon`]).
+    /// χ is taken no smaller than [`crate::z4c::CHI_FLOOR`] ([`floored_chi`]), as in the right-hand side.
     pub fn adm_with_derivatives(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], [[f64; 6]; 3]) {
-        let (g, _, k, _, _) = self.adm_point(ix, iy, iz);
-        let chi = self.get(ix, iy, iz, Z_CHI);
+        let (g, _, k, _, _) = self.adm_point_with(ix, iy, iz, floored_chi);
+        let chi = floored_chi(self.get(ix, iy, iz, Z_CHI));
         let mut dg = [[0.0; 6]; 3];
         for (a, row) in dg.iter_mut().enumerate() {
             let dchi = self.d1(ix, iy, iz, a, Z_CHI);
@@ -1031,8 +1041,13 @@ impl Z4cGrid {
     }
 
     fn adm_point(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], [f64; 6], f64, f64) {
+        self.adm_point_with(ix, iy, iz, |c| c)
+    }
+
+    /// [`Self::adm_point`] with χ taken as `chi(χ)`.
+    fn adm_point_with(&self, ix: usize, iy: usize, iz: usize, chi: impl Fn(f64) -> f64) -> ([f64; 6], [f64; 6], [f64; 6], f64, f64) {
         let u = &self.data[self.base(ix, iy, iz)..self.base(ix, iy, iz) + F];
-        let chi = u[Z_CHI];
+        let chi = chi(u[Z_CHI]);
         let ktr = u[Z_KHAT] + 2.0 * u[Z_THETA];
         let gamma: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c] / chi);
         let k: [f64; 6] = std::array::from_fn(|c| u[Z_AT + c] / chi + gamma[c] * ktr / 3.0);
@@ -1212,6 +1227,20 @@ impl Z4cGrid {
         let k4 = stage.rhs(params, eps_ko);
         acc.iter_mut().zip(&k4).for_each(|(a, k)| *a += k);
         self.data.iter_mut().zip(&acc).for_each(|(v, a)| *v += dt / 6.0 * a);
+    }
+}
+
+/// χ for the physical metric of the matter (γ_ij = γ̃_ij/χ and its derivatives, [`Z4cGrid::adm_gauge_at`],
+/// [`Z4cGrid::adm_with_derivatives`]): at least [`crate::z4c::CHI_FLOOR`], as in the right-hand side. Brügmann et al.
+/// 2008 (Phys. Rev. D 77, 024027, sec. II.C): "χ is consistently replaced … by max(χ, ε) … wherever divisions by χ
+/// occur", against "divisions by zero or discontinuities arising out of unphysically negative values of χ" at a
+/// puncture. Without it a corner with χ ≤ 0 next to a collapse's puncture gives the cell an indefinite mean metric
+/// (√γ NaN); above the floor nothing changes. A NaN stays NaN (z4c.cu, fluid.cu and fluid_cells.cu alike).
+pub fn floored_chi(chi: f64) -> f64 {
+    if chi < crate::z4c::CHI_FLOOR {
+        crate::z4c::CHI_FLOOR
+    } else {
+        chi
     }
 }
 

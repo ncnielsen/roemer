@@ -6,5 +6,5 @@ for g in puncture puncture-ch; do for ko in 0.02 0.1; do for rho in 1 2; do
   echo "$g $ko $rho"
 done; done; done | RAYON_NUM_THREADS=2 xargs -P 2 -L 1 sh -c '
   out=benchmarks/results/investigate_1f/$0_ko$1; mkdir -p "$out"
-  ./target/release/nr-run testbed gauge-wave-0.1 --rho "$2" --t-end 600 --every 10 --ko "$1" --kappa1 0.02 --gauge "$0" --out "$out" | grep "=="'
+  ./target/release/roemer testbed gauge-wave-0.1 --rho "$2" --t-end 600 --every 10 --ko "$1" --kappa1 0.02 --gauge "$0" --out "$out" | grep "=="'
 echo "1f scans finished"

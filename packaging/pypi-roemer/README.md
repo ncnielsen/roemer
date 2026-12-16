@@ -1,3 +1,5 @@
+<p align="center"><img src="https://numericalsolution.com/img/roemer/roemer-lockup.svg" alt="Rømer" width="420"></p>
+
 # roemer
 
 **Roemer** is open-source numerical relativity: black holes, neutron stars and gravitational waves, on the processor

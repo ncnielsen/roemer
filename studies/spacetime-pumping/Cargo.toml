@@ -15,11 +15,12 @@ categories.workspace = true
 exclude = ["results/", "runs/phase_b/", "runs/phase_c/", "*.log", "*.sh"]
 
 [dependencies]
-numerical-relativity = { path = "../../solver", version = "0.8.2" }
-numerical-relativity-gpu = { path = "../../gpu", version = "0.8.2" }
+numerical-relativity = { path = "../../solver", version = "0.9.0" }
+numerical-relativity-gpu = { path = "../../gpu", version = "0.9.0" }
 rayon = "1"
 toml = "0.8"
 
 [dev-dependencies]
-# nr-run's library, to test this crate as an nr-run plugin (6x-g); nr-run uses this crate only with --features pump
-nr-run = { path = "../../nr-run" }
+# the roemer program's library, to test this crate as a roemer extension (6x-g); roemer uses this crate only with
+# --features pump
+roemer = { path = "../../roemer" }

@@ -7,7 +7,7 @@
 # Usage (from the repository root): benchmarks/runs/testbeds/run_all.sh [parallel jobs, default 4]
 set -u
 cd "$(dirname "$0")/../../.."
-cargo build -q --release -p nr-run || exit 1
+cargo build -q --release -p roemer || exit 1
 P=${1:-4}
 jobs=()
 for rho in 4 2 1; do
@@ -25,5 +25,5 @@ done
 printf '%s\n' "${jobs[@]}" | RAYON_NUM_THREADS=2 xargs -P "$P" -L 1 sh -c '
   out=benchmarks/results/testbeds/$0; mkdir -p "$out"
   [ -f "$out/$4_$1_rho$5.csv" ] && { echo "skip $0 $4 rho$5 (done)"; exit 0; }
-  ./target/release/nr-run testbed "$4" --rho "$5" --t-end 1000 --every 10 --ko "$2" --kappa1 "$3" --gauge "$1" --out "$out" | grep "=="'
+  ./target/release/roemer testbed "$4" --rho "$5" --t-end 1000 --every 10 --ko "$2" --kappa1 "$3" --gauge "$1" --out "$out" | grep "=="'
 echo "all testbeds finished"

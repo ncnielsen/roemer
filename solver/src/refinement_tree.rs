@@ -271,8 +271,15 @@ impl RefinedTree {
         self.t += dt;
     }
 
-    /// Advance a puncture by `dt` along dx/dt = −β, β interpolated on the finest box containing it.
+    /// Advance a puncture by `dt` along dx/dt = −β, β interpolated on the finest box containing it. Panics if
+    /// `x` lies outside every box ([`RefinedTree::try_track`] returns None instead).
     pub fn track(&self, x: [f64; 3], dt: f64) -> [f64; 3] {
+        self.try_track(x, dt).unwrap_or_else(|| panic!("puncture at {x:?} outside every box"))
+    }
+
+    /// [`RefinedTree::track`], None if `x` lies outside every box (e.g. after a shift that has blown up moved it
+    /// far away).
+    pub fn try_track(&self, x: [f64; 3], dt: f64) -> Option<[f64; 3]> {
         use crate::z4c::Z_BETA;
         for level in self.levels.iter().rev() {
             for node in level {
@@ -281,11 +288,11 @@ impl RefinedTree {
                 let st = g.raw().len() / g.n().pow(3);
                 let b: Option<Vec<f64>> = (0..3).map(|k| interpolate(g.raw(), g.n(), g.h(), st, Z_BETA + k, local).ok()).collect();
                 if let Some(b) = b {
-                    return [x[0] - b[0] * dt, x[1] - b[1] * dt, x[2] - b[2] * dt];
+                    return Some([x[0] - b[0] * dt, x[1] - b[1] * dt, x[2] - b[2] * dt]);
                 }
             }
         }
-        panic!("puncture at {x:?} outside every box");
+        None
     }
 
     /// The finest box containing `x`: (level, index).

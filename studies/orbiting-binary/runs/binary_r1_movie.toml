@@ -3,7 +3,7 @@
 # about 1.8 orbits, merger at roughly 160 M) plus a `fields` observer that writes the orbital plane z = 0 every
 # 1 M: χ and α for the black holes, Re and Im Ψ₄ for the waves, every box of every level (the coarsest reaches
 # r = 80, so the waves are seen out to r ≈ 60 and beyond), in single precision. About 0.6 MB per output, 0.15 GB in
-# all (`nr-run check`). Render with benchmarks/tools/render_fields.py binary_r1_movie_fields.xmf.
+# all (`roemer check`). Render with benchmarks/tools/render_fields.py binary_r1_movie_fields.xmf.
 format = 2
 [grid]
 spacing = 2.0

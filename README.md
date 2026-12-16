@@ -28,7 +28,9 @@ Licence: MIT OR Apache-2.0 (your choice of either).
 | `solver/` | crate `numerical-relativity` (the core) |
 | `gpu/` | crate `numerical-relativity-gpu` |
 | `tensor-core/` | crate `numerical-relativity-tensor` |
-| `nr-run/` | crate `nr-run` (the program) |
+| `roemer/` | crate `roemer`: the program `roemer` (`cargo install roemer`) and a facade of the core |
+| `cluster/` | crate `numerical-relativity-cluster`, the library of `roemer cluster` (runs across machines) |
+| `python/` | the Python package `numerical-relativity` (`import roemer`) |
 | `legacy/` | the earlier ADM evolution (nightly, not published) |
 | `studies/` | studies, one folder each ([`studies/README.md`](https://github.com/ncnielsen/roemer/blob/main/studies/README.md)) |
 | `benchmarks/` | standard benchmarks and black-hole runs ([`benchmarks/README.md`](https://github.com/ncnielsen/roemer/blob/main/benchmarks/README.md)) |
@@ -38,6 +40,7 @@ Licence: MIT OR Apache-2.0 (your choice of either).
 
 ```sh
 cargo test --release        # stable Rust; GPU tests are skipped without a CUDA device
+cargo run --release -p roemer -- run --out results FILE.toml   # the program roemer (until 0.9: nr-run)
 RUSTFLAGS="-Zautodiff=Enable" cargo +nightly test -p numerical-relativity-tensor --features autodiff -p legacy
 ```
 

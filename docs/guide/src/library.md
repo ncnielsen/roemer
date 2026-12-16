@@ -1,11 +1,11 @@
 # Using the library
 
-`nr-run` covers a lot, but sometimes you'll want more control: your own initial data, your own
+`roemer` covers a lot, but sometimes you'll want more control: your own initial data, your own
 measurements, or a simulation embedded in a larger program. For that, you use the software as a Rust
 library. The idea is simple: a simulation is an **evolver** (a system on a backend), advanced in time, with
 **observers** measuring it. Here's a complete program that sets one up and runs it:
 
-```rust
+```rust,no_run
 use numerical_relativity::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 
@@ -66,6 +66,7 @@ Long runs get interrupted, so it's worth turning checkpoints on. A checkpoint le
 stopped:
 
 ```rust
+# fn resume(mut sim: numerical_relativity::simulation::Simulation, my_config_text: String) -> Result<(), numerical_relativity::simulation::Error> {
 use numerical_relativity::simulation::CheckpointConfig;
 sim.checkpoint(CheckpointConfig {
     path: "run.ckpt".into(),
@@ -76,10 +77,14 @@ sim.checkpoint(CheckpointConfig {
 sim.run(|l| println!("{l}"))?;
 // write your results, then:
 numerical_relativity::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));
+# Ok(())
+# }
 ```
 
 A checkpoint is written atomically, and the previous one is kept as `.prev`. A state that
-has blown up (NaN or infinity) is never written. The one thing to get right is the order: remove the
+has blown up (NaN or infinity) is never written. (The same holds for the run-file runners `roemer` uses, vacuum, star
+on one level and stars on refined levels, since release 0.9: each checks its whole state before writing a checkpoint
+and keeps the one before as `.ckpt.prev`.) The one thing to get right is the order: remove the
 checkpoint only after your results are on disk. Then a kill at any moment loses nothing.
 
 ## Measurements on a grid
@@ -99,7 +104,7 @@ When you write an observer, you'll often want these ready-made measurements. The
 radiated energy and angular momentum. The full API is on
 [docs.rs](https://docs.rs/numerical-relativity).
 
-## Study plugins
+## Extensions
 
-If your study has grown its own run files, you can plug it into `nr-run` as a plugin rather than writing a
-separate program: see [Extending the software](plugins.md).
+If your study has grown its own run files, you can add it to `roemer` as an extension rather than writing a
+separate program: see [Extending the software](extensions.md).
