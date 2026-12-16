@@ -1,3 +1,5 @@
+<p align="center"><img src="https://numericalsolution.com/img/roemer/roemer-lockup.svg" alt="Rømer" width="420"></p>
+
 # numerical-relativity-cluster
 
 Roemer's cluster, run as `roemer cluster …` (`cargo install roemer`); this crate is its library
