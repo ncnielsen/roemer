@@ -603,6 +603,9 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       shared libraries at run time (no stable Rust ABI, unsafe), separate `nr-run-<kind>` programs (whole runs
       only)). Step 2 (scheduled for 1.0 by the user, 15 Dec 2026, as part of the stable interface; formerly tied to 6x-d):
       plugins also provide format-2 kinds (initial data, sources, observers).
+      Step 3 (D21, user 16 Dec 2026): step 2's pieces designed C-ABI-ready (plain data, a narrow surface), so that
+      loading extensions at run time (C ABI + a loader, GPU kernels as source text) can follow in 1.x; crABI if it is
+      stabilised. (Plugins are called extensions from 0.9, D20.)
 
 - [x] 6x. Keeps format 1 files working.
 
