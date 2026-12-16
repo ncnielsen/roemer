@@ -489,3 +489,70 @@ fn the_positivity_limiter_acts_at_a_vacuum_edge() {
     }
     assert!(without.map_or(true, |(u, _)| u != with), "the limiter never acted");
 }
+
+/// A conformally flat metric ψ⁴δ_ij with lapse `alpha` (as a TOV star or a puncture in isotropic coordinates).
+fn conformal(psi4: f64, alpha: f64) -> Metric {
+    let g = [psi4, 0.0, 0.0, psi4, 0.0, psi4];
+    Metric { g, gi: crate::z4c::inverse(&g), sqrtg: psi4.powf(1.5), k: [0.0; 6], alpha, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] }
+}
+
+/// The failure of the 0.9 benchmark next to its young black hole, piece by piece (roadmap 0.9). (1) A cell state
+/// that is subluminal in its own metric (W = 100) is faster than light in the metric averaged to the face with its
+/// neighbour nearer the hole (√γ 41 against 60): every reconstruction falls back to the cell value, and the flux was
+/// NaN; now it is zero (BAM: "the numerical fluxes to zero whenever the velocity becomes larger than the speed of
+/// light", Thierfelder et al. 2011), for every scheme, and a subluminal face's flux is unchanged bit for bit.
+/// (2) Conserved variables that are not finite have no primitives: the recovery's cold fallback inside a collapse
+/// (α < 0.2) returned NaN primitives as a success, which reached the spacetime as its source; now an error.
+/// (3) The cold fallback's velocity is capped at W = 10 (IllinoisGRMHD's GAMMA_SPEED_LIMIT): a state with |S| ≥ τ + D
+/// got W ≈ 740 before (v^i = S^i/(τ + D + p), p = (Γ − 1) D 10⁻⁶), and a stress-energy D h W some 700 times its
+/// energy τ + D.
+#[test]
+fn faces_and_recoveries_next_to_a_young_black_hole_stay_finite() {
+    let eos = gas(2.0);
+    let val = Valencia::new(&eos, 1e-10);
+    // (1) cell b: ψ⁴ = 41^(2/3) (√γ = 41), α = 0.21; its neighbour c nearer the hole: √γ = 60, α = 0.18
+    let (mb, mc) = (conformal(41f64.powf(2.0 / 3.0), 0.21), conformal(60f64.powf(2.0 / 3.0), 0.18));
+    let w: f64 = 100.0;
+    let vx = (1.0 - 1.0 / (w * w)).sqrt() / mb.g[0].sqrt(); // v^x with γ_xx (v^x)² = 1 − 1/W²
+    let cell = [1e-4, vx, 0.0, 0.0, 1e-8];
+    let st = [cell; 6];
+    let (ub, uc) = (val.to_cons(&mb, &cell), val.to_cons(&mc, &cell));
+    for scheme in all_schemes() {
+        let f = val.face_flux(&scheme, &mb, &mc, &st, &ub, &uc, 0, 0.1);
+        assert_eq!(f, [0.0; 5], "{}: {f:?}", label(&scheme));
+        // a subluminal state gives the flux of before: the Riemann solver's, limited
+        let slow = [1e-4, 0.5 * vx, 0.0, 0.0, 1e-8];
+        let ss = [slow; 6];
+        let (us, ut) = (val.to_cons(&mb, &slow), val.to_cons(&mc, &slow));
+        let g = val.face_flux(&scheme, &mb, &mc, &ss, &us, &ut, 0, 0.1);
+        let mf = Valencia::mean(&mb, &mc);
+        let raw = match scheme.riemann {
+            Riemann::Hlle => val.hlle(&mf, &slow, &slow, 0),
+            Riemann::Hllc => val.hllc(&mf, &slow, &slow, 0),
+        };
+        let want = if scheme.positivity { val.limit_positivity(&mf, &slow, &slow, &us, &ut, 0, 0.1, raw) } else { raw };
+        // (the reconstructions of a uniform stencil are the cell value to round-off)
+        assert!(g.iter().zip(&want).all(|(a, b)| (a - b).abs() <= 1e-12 * b.abs().max(1e-30)) && g.iter().any(|v| *v != 0.0), "{}: {g:?} vs {want:?}", label(&scheme));
+    }
+    // the face's own Riemann solver on the superluminal state: NaN (what the run got)
+    let mf = Valencia::mean(&mb, &mc);
+    assert!(val.hlle(&mf, &cell, &cell, 0).iter().any(|v| v.is_nan()));
+    // (2) NaN conserved variables, inside a collapse (α = 0.1) and outside it
+    for alpha in [0.1, 0.5] {
+        let m = conformal(4.0, alpha);
+        let r = val.to_prim(&m, &[f64::NAN, 0.0, 0.0, 0.0, 1e-3], &[1e-3, 0.0, 0.0, 0.0, 1e-6]);
+        assert!(r.is_err(), "α = {alpha}: {r:?}");
+    }
+    // (3) |S| above τ + D in the cold fallback's range: W at most 10
+    let m = conformal(4.0, 0.1);
+    let (d, tau) = (1e-5, 1e-6);
+    let s = 2.0 * (tau + d) * m.sqrtg * m.g[0].sqrt();
+    let q = val.to_prim(&m, &[d * m.sqrtg, s, 0.0, 0.0, tau * m.sqrtg], &[1e-5, 0.0, 0.0, 0.0, 1e-9]).unwrap();
+    let v2 = m.g[0] * q[1] * q[1];
+    let wq = 1.0 / (1.0 - v2).sqrt();
+    println!("cold fallback: v² = {v2}, W = {wq}");
+    assert!(wq <= 10.0 * (1.0 + 1e-12) && wq > 9.9, "W = {wq}");
+    // the stress-energy's energy density ρhW² − p against the cell's τ + D: at most W h
+    let e_src = q[0] * eos.enthalpy(q[0], q[4]) * wq * wq - q[4];
+    assert!(e_src < 11.0 * (tau + d), "{e_src:e} against {:e}", tau + d);
+}

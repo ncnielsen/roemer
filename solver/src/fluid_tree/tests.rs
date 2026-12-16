@@ -469,3 +469,82 @@ fn a_failed_recovery_in_the_strong_field_is_reset_not_fatal() {
     assert!(weak.is_err());
     println!("√γ above the threshold: {n_strong} reset; below it: stops");
 }
+
+/// The failure snapshot with a constructed failure (roadmap 0.9): a static TOV star on two levels coupled to Z4c, the
+/// ring on; after two coarse steps (four fine steps) the lapse of one point of the finest box is made NaN, the next
+/// step stops or leaves a non-finite state, and the snapshot holds the failed box (the NaN at its point, x, y, z
+/// read back in the XDMF order), its parent and the last three fine steps with their times.
+#[test]
+fn a_failure_snapshot_holds_the_box_its_parent_and_the_last_fine_steps() {
+    use crate::failure::{snapshot_failure, FailureRing};
+    let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)]];
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+    f.ring = Some(FailureRing::new(3));
+    let dt = 0.25;
+    for _ in 0..2 {
+        f.step(dt).unwrap();
+    }
+    let times: Vec<f64> = f.ring.as_ref().unwrap().entries.iter().map(|e| e.t).collect();
+    assert_eq!(times, vec![0.25, 0.375, 0.5]);
+    let n = f.tree.levels[1][0].grid.n();
+    let (ix, iy, iz) = (14, 11, 13);
+    let st = f.tree.levels[1][0].grid.raw().len() / (n * n * n);
+    let p = (ix * n + iy) * n + iz;
+    f.tree.levels[1][0].grid.raw_mut()[p * st + crate::z4c::Z_ALPHA] = f64::NAN;
+    let msg = match f.step(dt) {
+        Err(e) => e,
+        Ok(()) => "non-finite state".to_string(),
+    };
+    let dir = std::env::temp_dir().join(format!("nr_failure_snapshot_{}", std::process::id()));
+    let ring: Vec<_> = f.ring.as_ref().unwrap().entries.iter().cloned().collect();
+    let mut lines = Vec::new();
+    let path = snapshot_failure(&dir, "star", 0.5, &msg, &f, &ring, &mut |l| lines.push(l.to_string())).unwrap().expect("a box named");
+    println!("{msg}\n{}", lines.join("\n"));
+    assert!(lines.iter().any(|l| l.contains("box (1, 0)") && l.contains("min alpha")), "{lines:?}");
+    let h = hdf5_pure::File::open(&path).unwrap();
+    let alpha = h.dataset("failed_level2_box1/alpha").unwrap();
+    assert_eq!(alpha.shape().unwrap(), vec![n as u64; 3]);
+    let a = alpha.read_f64().unwrap();
+    assert!(a.iter().any(|v| !v.is_finite()));
+    assert!(h.dataset("parent_level1_box1/chi").unwrap().read_f64().unwrap().iter().all(|v| v.is_finite()) || msg.contains("box (0"));
+    assert_eq!(h.dataset("parent_level1_box1/rho").unwrap().shape().unwrap(), vec![24; 3]);
+    // the ring: the most recent fine step first, the NaN not yet there
+    let r1 = h.dataset("ring1_level2_box1/alpha").unwrap().read_f64().unwrap();
+    assert!(r1.iter().all(|v| v.is_finite()));
+    assert_eq!(r1[(iz * n + iy) * n + ix].to_bits(), ring[2].z[p * st + crate::z4c::Z_ALPHA].to_bits(), "z slowest in the file");
+    assert!(h.dataset("ring3_level2_box1/D").is_ok());
+    let xmf = std::fs::read_to_string(path.with_extension("xmf")).unwrap();
+    assert!(xmf.contains("failed_level2_box1/alpha") && xmf.contains("ring3_level2_box1/tau") && xmf.contains("Center=\"Cell\""));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A cell faster than light at a face (roadmap 0.9): the unstable star of Study 2 on three levels coupled to Z4c, a
+/// cell of the finest box given W = 10 toward the centre, superluminal in the metric averaged to the face with its
+/// inner neighbour. Before 0.9 that face's flux was NaN and the next recovery of the neighbour failed (the run
+/// stopped with D = NaN, as the medium benchmark did next to its black hole); now the face's flux is zero and the
+/// steps go on with every value finite.
+#[test]
+fn a_cell_faster_than_light_at_a_face_does_not_stop_the_run() {
+    let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams { eta: 0.25, ..Z4cParams::default() }, 0.5, false).unwrap();
+    let b = &mut f.fluids[2][0];
+    let (p, inner) = (b.idx(6, 12, 12), b.idx(7, 12, 12));
+    let sg = b.sqrt_gamma(p);
+    let gxx = sg.powf(2.0 / 3.0);
+    let (w, rho, pr) = (10.0f64, 1e-4, 1e-6);
+    let vx = (1.0 - 1.0 / (w * w)).sqrt() / gxx.sqrt();
+    let rhw2 = rho * (1.0 + 2.0 * pr / rho) * w * w;
+    b.u[p] = [sg * rho * w, sg * rhw2 * gxx * vx, 0.0, 0.0, sg * (rhw2 - pr - rho * w)];
+    let g_face = 0.5 * (gxx + b.sqrt_gamma(inner).powf(2.0 / 3.0));
+    println!("v² at the face: {}", g_face * vx * vx);
+    assert!(g_face * vx * vx > 1.0);
+    for step in 0..3 {
+        f.step(0.25).unwrap_or_else(|e| panic!("step {step}: {e}"));
+    }
+    assert!(f.fluids.iter().flatten().all(|c| c.u.iter().chain(c.q.iter()).flatten().all(|v| v.is_finite())));
+    assert!(f.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())));
+}

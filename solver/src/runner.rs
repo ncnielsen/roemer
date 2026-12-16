@@ -703,6 +703,13 @@ pub trait RefinedFluidStepper {
     }
     /// Set the hydro-excision of every box, as `FluidTree::set_excision`.
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]);
+    /// Keep the finest boxes' states after each of their last `depth` fine steps (0: none) for the failure
+    /// snapshot, as `FluidTree::ring` ([`crate::failure::FailureRing`]).
+    fn set_failure_ring(&mut self, _depth: usize) {}
+    /// The ring's states, oldest first ([`Self::set_failure_ring`]).
+    fn failure_ring(&mut self) -> Result<Vec<crate::failure::BoxState>, String> {
+        Ok(Vec::new())
+    }
 }
 
 /// Makes a [`RefinedFluidStepper`] from the processor objects (the state to start from; its Cowling and refluxing

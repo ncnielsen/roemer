@@ -246,7 +246,7 @@ velocity = [0.0, -0.1, 0.0]
 ```
 
 Every star must lie inside level 0 with a margin of 0.2 of its radius, and the stars must not touch. The observers
-are `constraints`, `adm`, `fluid`, `horizon` (about its `centre`, default the grid centre), `track`, `fields` and
+are `constraints`, `adm`, `fluid`, `horizon` (first about its `centre`, default the grid centre, then about the centroid of the horizon found last; the fluid's excision follows it), `track`, `fields` and
 `tracers`.
 `roemer check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
 `adaptive` is not available with fluids yet, and an `xcts` star stays on one level.

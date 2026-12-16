@@ -38,6 +38,14 @@ pub(crate) const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 /// 1+log slicing is about 0.3).
 pub const COLLAPSED_LAPSE: f64 = 0.2;
 
+/// The largest Lorentz factor the cold recovery gives (the fallback of a failed primitive recovery in a surface
+/// layer, D below `cold_below`, or inside a collapse, α below [`COLLAPSED_LAPSE`]): IllinoisGRMHD's
+/// `GAMMA_SPEED_LIMIT`, default 10 ("Maximum relativistic gamma factor … you'll likely have troubles far above 10",
+/// its param.ccl; Etienne et al. 2015, Class. Quantum Grav. 32, 175009). Before, the recovered velocity was
+/// S^i/(τ + D + p) whatever the speed: with |S| near τ + D and the Γ-law's p = (Γ − 1) D 10⁻⁶, W ≈ 740, and a
+/// stress-energy D h W some 700 times the cell's energy.
+pub const COLD_RECOVERY_MAX_LORENTZ: f64 = 10.0;
+
 /// How the atmosphere is held (run-file keys `threshold`, `reset_below`, `cold_below`, `profile`, `pressure_floor` in
 /// `[fluid.atmosphere]`). The default is the treatment of the releases before 0.9, operation for operation.
 ///
@@ -478,6 +486,12 @@ impl<'a> Valencia<'a> {
     pub(crate) fn to_prim(self, m: &Metric, u: &Cons5, guess: &Prim5) -> Result<Prim5, String> {
         let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
+        // a state that is not finite (NaN from a flux or source, or a metric that is not finite) has no primitives:
+        // an error, never the atmosphere or the cold recovery's NaN primitives (which would reach the spacetime as
+        // its source); the callers' resets (inside and near a horizon, covered cells) still apply
+        if !(d.is_finite() && tau.is_finite() && s.iter().all(|v| v.is_finite())) {
+            return Err(format!("con2prim: the conserved variables are not finite (D = {d:e}, tau = {tau:e}, sqrt(gamma) = {})", m.sqrtg));
+        }
         // cells near the floor are atmosphere (a factor 100 of margin keeps the recovery away from
         // the round-off regime τ ≪ D)
         if d <= self.threshold * self.rho_atm || tau <= 0.0 {
@@ -494,6 +508,8 @@ impl<'a> Valencia<'a> {
         } else {
             (smag, su)
         };
+        // the cold recovery's speed when it is capped (then v^i = S^i v/|S|, else S^i/(τ + D + p) as before)
+        let mut capped: Option<f64> = None;
         let q1 = match self.eos.to_prim_with_floor(&crate::fluid::Cons { d, s: smag, tau }, guess[4], self.p_min) {
             Ok(q) => q,
             // at low density (the star's surface layer) a failed recovery is reset to atmosphere;
@@ -507,13 +523,25 @@ impl<'a> Valencia<'a> {
             Err(_) if d < self.cold_below || m.alpha < COLLAPSED_LAPSE => {
                 let p = self.eos.cold_recovery_pressure(d);
                 let e = tau + d + p;
-                let v = (smag / e).min(1.0 - 1e-10);
+                // the speed at most that of Lorentz factor COLD_RECOVERY_MAX_LORENTZ (IllinoisGRMHD's
+                // GAMMA_SPEED_LIMIT), the velocity too: a state that failed with |S| near τ + D would otherwise move
+                // with W of hundreds or more (|S|/(τ + D + p) with p = (Γ − 1) D 10⁻⁶), and its stress-energy
+                // ρhW² = D h W would exceed the cell's energy τ + D that many times, next to a young black hole
+                let vmax = (1.0 - 1.0 / (COLD_RECOVERY_MAX_LORENTZ * COLD_RECOVERY_MAX_LORENTZ)).sqrt();
+                let v = (smag / e).min(vmax);
+                if smag / e > vmax {
+                    capped = Some(v);
+                }
                 crate::fluid::Prim { rho: d * (1.0 - v * v).sqrt(), v, p }
             }
             Err(e) => return Err(format!("con2prim at D = {d:e}: {e}")),
         };
         if q1.rho < self.rho_atm {
             return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]);
+        }
+        if let Some(v) = capped {
+            let f = v / smag;
+            return Ok([q1.rho, su[0] * f, su[1] * f, su[2] * f, q1.p]);
         }
         // v^i = S^i / (τ + D + p)
         let e = tau + d + q1.p;

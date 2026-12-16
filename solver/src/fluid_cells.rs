@@ -381,6 +381,13 @@ impl CellFluid {
     fn recover_at(&self, p: usize, u: &Cons5, guess: &Prim5) -> Result<(Prim5, Recovered), String> {
         let val = self.val_at(p);
         let atm = [val.rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
+        // a cell whose metric is not finite (the spacetime is NaN at a corner) stops the run here, where it starts:
+        // no excision or reset hides it (it would spread through the fluid's fluxes and the spacetime's source)
+        let m = &self.metric[p];
+        if !(m.sqrtg.is_finite() && m.alpha.is_finite()) {
+            let [x, y, z] = self.centre_of(p);
+            return Err(format!("the spacetime is not finite at the cell at ({x:.3}, {y:.3}, {z:.3}): sqrt(gamma) {}, lapse {}", m.sqrtg, m.alpha));
+        }
         let inside = self.excision_radius > 0.0 && self.inside_horizon(p);
         if self.metric[p].alpha < self.excision_lapse && inside {
             return Ok((atm, Recovered::Excised));

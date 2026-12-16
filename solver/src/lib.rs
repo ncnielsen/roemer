@@ -70,6 +70,8 @@ pub mod lorene;
 pub mod matter;
 pub mod output;
 pub mod extension;
+/// The failure snapshot of a stopped refined fluid run: the offending box's state, its parent's and the last fine steps'.
+pub mod failure;
 pub mod maxwell;
 pub mod multigrid;
 pub mod poisson;

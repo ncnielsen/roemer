@@ -171,6 +171,27 @@ pub struct GpuFluidTree {
     scheme: (i32, i32, i32),
     /// Whole-state transfers so far: (downloads, uploads), for tests.
     transfers: std::cell::Cell<(usize, usize)>,
+    /// The failure ring's depth (0: off), as `FluidTree::ring`, and its device copies of the finest boxes' states
+    /// after their last fine steps (oldest first).
+    ring_depth: usize,
+    ring: std::collections::VecDeque<RingCopy>,
+
+    /// Fine steps of each finest box in the current coarse step (the ring's times).
+    ring_steps: Vec<usize>,
+}
+
+/// A finest box's state after one of its fine steps, kept on the device for the failure snapshot.
+struct RingCopy {
+    l: usize,
+    i: usize,
+    t: f64,
+    origin: [f64; 3],
+    h: f64,
+    n: usize,
+    nc: usize,
+    /// The spacetime with its source fields, field-major (None: Cowling).
+    z: Option<CudaSlice<f64>>,
+    u: CudaSlice<f64>,
 }
 
 /// The spacetime state with the source fields (zero) after the Z4c fields of every point.
@@ -283,6 +304,7 @@ impl GpuFluidTree {
             restrict: f[11].clone(),
             reflux: f[12].clone(),
             density: f[13].clone(),
+
             band,
         };
         let s = gpu.stream.clone();
@@ -315,6 +337,9 @@ impl GpuFluidTree {
             strong_sqrt_gamma: f0.strong_sqrt_gamma,
             scheme: (f0.scheme.reconstruction.code(), f0.scheme.riemann.code(), f0.scheme.positivity as i32),
             transfers: std::cell::Cell::new((0, 0)),
+            ring_depth: ft.ring.as_ref().map_or(0, |r| r.depth),
+            ring: std::collections::VecDeque::new(),
+            ring_steps: Vec::new(),
         };
         let root = me.alloc_box(ft, 0, 0, root_space)?;
         me.boxes.push(vec![root]);
@@ -532,6 +557,60 @@ impl GpuFluidTree {
         self.gpu.stream.memcpy_htod(&fp, &mut self.w.fp).expect("upload of the fluid's parameters");
     }
 
+    /// Keep the finest boxes' states after each of their last `depth` fine steps on the device (0: none), as
+    /// `FluidTree::ring`.
+    pub fn set_failure_ring(&mut self, depth: usize) {
+        self.ring_depth = depth;
+        if depth == 0 {
+            self.ring.clear();
+        }
+    }
+
+    /// Box (l, i) of the finest level after a step of `dt`, into the ring (if it is on), as `FluidTree`'s
+    /// `keep_in_ring`: device-to-device copies, the buffers of the box's oldest copy reused.
+    fn keep_in_ring(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
+        if self.ring_depth == 0 || i >= self.ring_steps.len() {
+            return Ok(());
+        }
+        self.ring_steps[i] += 1;
+        let t = self.t + self.ring_steps[i] as f64 * dt;
+        let s = self.stream();
+        let b = &self.boxes[l][i];
+        let mine = self.ring.iter().filter(|e| e.l == l && e.i == i).count();
+        let reuse = if mine >= self.ring_depth { self.ring.iter().position(|e| e.l == l && e.i == i).and_then(|k| self.ring.remove(k)) } else { None };
+        let (mut zbuf, mut ubuf) = match reuse {
+            Some(e) => (e.z, Some(e.u)),
+            None => (None, None),
+        };
+        let zc = match &b.space {
+            Some(sp) => {
+                let buf = ensure(&s, &mut zbuf, sp.z.u.len())?;
+                s.memcpy_dtod(&sp.z.u, buf).map_err(err)?;
+                zbuf
+            }
+            None => None,
+        };
+        s.memcpy_dtod(&b.u, ensure(&s, &mut ubuf, b.u.len())?).map_err(err)?;
+        let uc = ubuf.expect("allocated");
+        self.ring.push_back(RingCopy { l, i, t, origin: b.origin, h: b.h, n: b.n, nc: b.nc, z: zc, u: uc });
+        Ok(())
+    }
+
+    /// The ring's states, downloaded (oldest first; the spacetime without the source fields, no primitives).
+    pub fn failure_ring(&self) -> Result<Vec<numerical_relativity::failure::BoxState>, String> {
+        let s = self.stream();
+        let mut v = Vec::new();
+        for e in &self.ring {
+            let z = match &e.z {
+                Some(z) => without_sources(&to_point_major(&s.clone_dtoh(z).map_err(err)?, NF)),
+                None => vec![f64::NAN; Z4C_FIELDS * e.n * e.n * e.n],
+            };
+            let u = chunk(&s.clone_dtoh(&e.u).map_err(err)?);
+            v.push(numerical_relativity::failure::BoxState { level: e.l, index: e.i, t: e.t, origin: e.origin, h: e.h, n: e.n, z, nc: e.nc, u, q: Vec::new() });
+        }
+        Ok(v)
+    }
+
     /// Whether the excision has acted, as `FluidTree::excised`.
     pub fn excised(&self) -> bool {
         self.excised
@@ -544,6 +623,7 @@ impl GpuFluidTree {
 
     /// One step of the coarsest level by `dt` (level l takes 2^l steps), as `FluidTree::step`.
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
+        self.ring_steps = vec![0; self.boxes.last().map_or(0, |l| l.len())];
         self.advance(0, 0, dt, 0.0, 0.0)?;
         self.t += dt;
         Ok(())
@@ -742,6 +822,9 @@ impl GpuFluidTree {
             }
         }
         self.rk3_box(l, i, dt, s0, ds).map_err(|e| format!("box ({l}, {i}): {e}"))?;
+        if l + 1 == self.boxes.len() {
+            self.keep_in_ring(l, i, dt)?;
+        }
         if !has_kids {
             return Ok(());
         }
@@ -817,6 +900,12 @@ impl RefinedFluidStepper for GpuFluidTree {
     }
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) {
         GpuFluidTree::set_excision(self, lapse, radius, centre)
+    }
+    fn set_failure_ring(&mut self, depth: usize) {
+        GpuFluidTree::set_failure_ring(self, depth)
+    }
+    fn failure_ring(&mut self) -> Result<Vec<numerical_relativity::failure::BoxState>, String> {
+        GpuFluidTree::failure_ring(self)
     }
 }
 

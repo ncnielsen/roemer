@@ -11,6 +11,7 @@
 // Every device function is inlined: on AMD a separate call with these per-point arrays can overflow the
 // default stack without an error (found on an RX 9070 XT for the Z4c low-storage stage, 12 Dec 2026).
 #define COLLAPSED_LAPSE 0.2 // fluid3d::COLLAPSED_LAPSE
+#define COLD_MAX_W 10.0     // fluid3d::COLD_RECOVERY_MAX_LORENTZ
 #define MSZ 53
 #define MG 0      // γ_ij (6)
 #define MGI 6     // γ^ij (6)
@@ -112,6 +113,8 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
     double sg = m[MSQ];
     double s[3] = {u[1] / sg, u[2] / sg, u[3] / sg};
     double d = u[0] / sg, tau = u[4] / sg;
+    // not finite: a failed recovery (Valencia::to_prim); x − x is 0 only for finite x
+    if (!(d - d == 0.0 && tau - tau == 0.0 && s[0] - s[0] == 0.0 && s[1] - s[1] == 0.0 && s[2] - s[2] == 0.0)) return 1;
     if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { fl_atm(gamma, rho_atm, q); return 0; }
     double su[3];
     for (int i = 0; i < 3; i++) {
@@ -130,19 +133,27 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
         for (int i = 0; i < 3; i++) su[i] = su[i] * f;
     }
     double rho, v, p;
+    double capped = -1.0;  // the cold recovery's capped speed (Valencia::to_prim), else −1
     if (fl_eos_to_prim(gamma, d, smag, tau, guess[4], atm[ATM_PFLOOR] > 0.0 ? atm[ATM_PFLOOR] : 1e-16, &rho, &v, &p) != 0) {
         if (d < reset_below) { fl_atm(gamma, rho_atm, q); return 0; }
         if (d < cold_below || m[MAL] < COLLAPSED_LAPSE) {
             // cold recovery of a surface cell or inside a collapse (as Fluid3d::to_prim)
             p = eos_cold_recovery_pressure(gamma, d);
             double e0 = tau + d + p;
-            v = fmin(smag / e0, 1.0 - 1e-10);
+            double vmax = sqrt(1.0 - 1.0 / (COLD_MAX_W * COLD_MAX_W));  // fluid3d::COLD_RECOVERY_MAX_LORENTZ
+            v = fmin(smag / e0, vmax);
+            if (smag / e0 > vmax) capped = v;
             rho = d * sqrt(1.0 - v * v);
         } else {
             return 1;
         }
     }
     if (rho < rho_atm) { fl_atm(gamma, rho_atm, q); return 0; }
+    if (capped >= 0.0) {
+        double f = capped / smag;
+        q[0] = rho; q[1] = su[0] * f; q[2] = su[1] * f; q[3] = su[2] * f; q[4] = p;
+        return 0;
+    }
     double e = tau + d + p;
     q[0] = rho; q[1] = su[0] / e; q[2] = su[1] / e; q[3] = su[2] / e; q[4] = p;
     return 0;
@@ -507,6 +518,11 @@ __device__ __forceinline__ void fl_face_flux(double gamma, int rec, int riemann,
     if (riemann == RS_HLLC) fl_hllc(gamma, mf, l, r, ax, out);
     else fl_hlle(gamma, mf, l, r, ax, out);
     if (pp) fl_positivity(gamma, mf, s[2], s[3], ub, uc, ax, lambda, out);
+    // a flux that is not finite (a state faster than light in the face's metric) is zero (Valencia::face_flux)
+    bool finite = true;
+    for (int v = 0; v < 5; v++) finite = finite && out[v] - out[v] == 0.0;
+    if (!finite)
+        for (int v = 0; v < 5; v++) out[v] = 0.0;
 }
 
 // ---- kernels ----
@@ -525,7 +541,7 @@ extern "C" __global__ void fluid_metric(const double* __restrict__ zu, double* _
         long st[3] = {(long)n * n, (long)n, 1};
 #define Z(f, off) zu[(long)(f) * npts + p + (off)]
 #define D1(f, a) ((-Z(f, 2 * st[a]) + 8.0 * Z(f, st[a]) - 8.0 * Z(f, -st[a]) + Z(f, -2 * st[a])) / (12.0 * h))
-        double chi = Z(F_CHI, 0);
+        double chi = Z(F_CHI, 0) < 1e-6 ? 1e-6 : Z(F_CHI, 0);  // z4c_grid::floored_chi (z4c::CHI_FLOOR)
         double ktr = Z(F_KHAT, 0) + 2.0 * Z(F_THETA, 0);
         for (int c = 0; c < 6; c++) m[MG + c] = Z(F_GT + c, 0) / chi;
         for (int c = 0; c < 6; c++) m[MK + c] = Z(F_AT + c, 0) / chi + m[MG + c] * ktr / 3.0;

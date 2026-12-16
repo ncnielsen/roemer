@@ -4,8 +4,8 @@
 //! boxes about `[grid] centre`, moved toward a star with `follow`, or one chain per star with `chains_from`; the
 //! stars are tracked by their centres of rest mass ([`FluidTree::centre_of_mass`]) and the boxes follow them after
 //! every coarse step, merging when they meet. Observers: `constraints`, `adm`, `fluid` (t, ρ at the grid centre,
-//! ρ_max, rest mass, α at the centre), `horizon` (about `centre`, default the grid centre; with the rest mass
-//! outside it; every `fast_every` instead of `every` once the lapse there is below `fast_below_lapse`,
+//! ρ_max, rest mass, α at the centre), `horizon` (about `centre`, default the grid centre, until it finds a horizon, then about
+//! the centroid of the last one found, the excision with it; with the rest mass outside it; every `fast_every` instead of `every` once the lapse there is below `fast_below_lapse`,
 //! [`horizon_cadence`]), `track` (each star's centre), `fields` (every box; the fluid averaged to the points), `waves`
 //! (Ψ₄'s modes on spheres about the grid centre, as for vacuum runs) and `tracers`
 //! ([`crate::tracers`]: integrated on the processor from the state at their steps; on the GPU the state is
@@ -471,6 +471,10 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 }
             }
             out.set_attr("branch_observers_continued", &kept.join(", "));
+            // the horizons' centres as the original last found them (its observers in the same places)
+            if let (Some(v), true) = (saved.out.attr(HORIZON_CENTRES), original.observe.len() == rf.observe.len()) {
+                out.set_attr(HORIZON_CENTRES, v);
+            }
             if !same_step {
                 out.set_attr("branch_t0", &format!("{t0}"));
             }
@@ -502,20 +506,28 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         }
     }
     let steps = ((rf.evolution.t_end - t0) / dt).round() as usize;
-    // the excised region: inside the largest of the horizons last found, about its observer's centre
-    let excision = |hr: &[f64]| -> (f64, [f64; 3]) {
+    // each horizon observer's centre: its `centre` key (else the grid centre) until it finds a horizon, then the
+    // centroid of the horizon it found last, so that the search and the excision follow a black hole that drifts
+    // (kept in the output's attribute `horizon_centres`, and so in checkpoints; a checkpoint without it starts
+    // from the keys)
+    let mut hcen: Vec<[f64; 3]> = rf.observe.iter().map(|o| horizon_centre(o)).collect();
+    if let Some(v) = out.attr(HORIZON_CENTRES).and_then(|v| parse_centres(v, rf.observe.len())) {
+        hcen = v;
+    }
+    // the excised region: inside the largest of the horizons last found, about its centroid
+    let excision = |hr: &[f64], hcen: &[[f64; 3]]| -> (f64, [f64; 3]) {
         if excision_lapse <= 0.0 {
             return (0.0, centre);
         }
         let mut best = (0.0f64, centre);
         for (i, o) in rf.observe.iter().enumerate() {
             if o.kind == "horizon" && hr[i] > best.0 {
-                best = (hr[i], horizon_centre(o));
+                best = (hr[i], hcen[i]);
             }
         }
         best
     };
-    let (mut r_exc, c_exc) = excision(&horizon_r);
+    let (mut r_exc, mut c_exc) = excision(&horizon_r, &hcen);
     ft.set_excision(excision_lapse, r_exc, c_exc);
     // on the GPU, the processor objects are brought up to date only when an observer, a tracer step or a
     // checkpoint needs them (or at the end), and D and ρ after every step when the stars are tracked; the steps
@@ -535,6 +547,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let start = std::time::Instant::now();
     let mut resets_logged = 0u64;
     let mut strong_logged = 0u64;
+    let mut ring_on = false;
     let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
     for s in first..=steps {
         let t = t0 + s as f64 * dt;
@@ -619,7 +632,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     continue;
                 }
                 "horizon" => {
-                    let hc = horizon_centre(o);
+                    let hc = hcen[i];
                     let (l, bi) = match o.integer("level") {
                         Some(k) => {
                             let l = k.clamp(1, ft.tree.levels.len()) - 1;
@@ -634,7 +647,10 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     let row = match find_horizon(&nd.grid, local, r0, &hs) {
                         Some(h) => {
                             horizon_r[i] = h.mean_radius;
-                            vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, ft.rest_mass_outside(hc, h.mean_radius)]
+                            let c = h.centroid();
+                            hcen[i] = std::array::from_fn(|a| nd.origin[a] + c[a]);
+                            out.set_attr(HORIZON_CENTRES, &hcen.iter().map(|c| format!("{:?} {:?} {:?}", c[0], c[1], c[2])).collect::<Vec<_>>().join("; "));
+                            vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, ft.rest_mass_outside(hcen[i], h.mean_radius)]
                         }
                         None => vec![t, f64::NAN, f64::NAN, f64::NAN, f64::NAN],
                     };
@@ -642,7 +658,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     // after `fast_every` instead of `every`, so that the horizon is found, and the fluid inside it
                     // excised, soon after it forms
                     let (fast_lapse, fast_every) = horizon_cadence(o, dt);
-                    if fast_lapse > 0.0 && ft.lapse_at(hc) < fast_lapse {
+                    if fast_lapse > 0.0 && ft.lapse_at(hcen[i]) < fast_lapse {
                         next[i] = next[i].min(t + fast_every);
                     }
                     row
@@ -655,13 +671,35 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         }
         // a horizon found (or grown) moves the edge of the excised region outwards; never inwards (a later search
         // that finds a smaller horizon or none leaves it: the black hole only grows)
-        let (r_new, c_new) = excision(&horizon_r);
-        if r_new > r_exc {
-            r_exc = r_new;
-            log(&format!("{name}: t = {t:.3}: the excised region now r < {r_exc:.3} (the latest horizon); failed recoveries reset within r < {:.3} or where √γ > {}", crate::fluid_cells::NEAR_HORIZON * r_exc, crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA));
-            ft.set_excision(excision_lapse, r_exc, c_new);
+        // once a horizon exists, the finest boxes' last fine steps are kept for the failure snapshot
+        if !ring_on && horizon_r.iter().any(|r| *r > 0.0) {
+            ring_on = true;
+            ft.ring = Some(crate::failure::FailureRing::new(crate::failure::FAILURE_RING_STEPS));
             if let Some(g) = gpu.as_mut() {
-                g.set_excision(excision_lapse, r_exc, c_new);
+                g.set_failure_ring(crate::failure::FAILURE_RING_STEPS);
+            }
+            log(&format!("{name}: t = {t:.3}: a horizon exists: the finest boxes' last {} fine steps are kept for a failure snapshot", crate::failure::FAILURE_RING_STEPS));
+        }
+        // (its radius only grows; its centre follows the latest horizon's centroid)
+        let (r_new, c_new) = excision(&horizon_r, &hcen);
+        if r_new > r_exc || (r_exc > 0.0 && r_new > 0.0 && c_new != c_exc) {
+            let moved = (0..3).map(|a| (c_new[a] - c_exc[a]).powi(2)).sum::<f64>().sqrt();
+            if r_new > r_exc || moved > 0.05 * r_exc {
+                log(&format!(
+                    "{name}: t = {t:.3}: the excised region now r < {:.3} about ({:.3}, {:.3}, {:.3}) (the latest horizon); failed recoveries reset within r < {:.3} or where √γ > {}",
+                    r_new.max(r_exc),
+                    c_new[0],
+                    c_new[1],
+                    c_new[2],
+                    crate::fluid_cells::NEAR_HORIZON * r_new.max(r_exc),
+                    crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA
+                ));
+            }
+            r_exc = r_new.max(r_exc);
+            c_exc = c_new;
+            ft.set_excision(excision_lapse, r_exc, c_exc);
+            if let Some(g) = gpu.as_mut() {
+                g.set_excision(excision_lapse, r_exc, c_exc);
             }
         }
         // failed recoveries in cells under a finer box, reset to the atmosphere (the restriction replaces them)
@@ -692,6 +730,11 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             || ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())) && ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()));
         if !finite {
             let wh = first_non_finite(&ft);
+            let ring = match gpu.as_mut() {
+                Some(g) => g.failure_ring().unwrap_or_default(),
+                None => ft.ring.as_ref().map_or(Vec::new(), |r| r.entries.iter().cloned().collect()),
+            };
+            failure_snapshot(out_dir, name, t, &wh, &ft, &ring, &mut out, &mut log);
             out.set_attr("result", &format!("non-finite state at t = {t}: {wh}"));
             out.write(&path)?;
             return Err(format!("non-finite state at t = {t}: {wh}"));
@@ -706,6 +749,17 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 None => ft.step(dt),
             };
             if let Err(e) = r {
+                // the state where the step stopped (on the GPU downloaded; boxes stepped part of the way)
+                let ring = match gpu.as_mut() {
+                    Some(g) => {
+                        if let Err(d) = g.download_into(&mut ft) {
+                            log(&format!("{name}: the state at the failure could not be downloaded: {d}"));
+                        }
+                        g.failure_ring().unwrap_or_default()
+                    }
+                    None => ft.ring.as_ref().map_or(Vec::new(), |r| r.entries.iter().cloned().collect()),
+                };
+                failure_snapshot(out_dir, name, t, &e, &ft, &ring, &mut out, &mut log);
                 out.set_attr("result", &format!("failed at t = {t}: {e}"));
                 out.write(&path)?;
                 return Err(format!("t = {t}: {e}"));
@@ -761,6 +815,34 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
 
 #[cfg(test)]
 mod tests;
+
+/// The output attribute with each observer's horizon centre ("x y z; x y z; …", one per observer, `{:?}` so that a
+/// resumed run reads back the same bits).
+const HORIZON_CENTRES: &str = "horizon_centres";
+
+/// The centres of [`HORIZON_CENTRES`], if there are `n` of three numbers each.
+fn parse_centres(v: &str, n: usize) -> Option<Vec<[f64; 3]>> {
+    let c: Vec<[f64; 3]> = v
+        .split(';')
+        .map(|p| {
+            let x: Vec<f64> = p.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+            (x.len() == 3).then(|| [x[0], x[1], x[2]])
+        })
+        .collect::<Option<_>>()?;
+    (c.len() == n).then_some(c)
+}
+
+/// The failure snapshot ([`crate::failure::snapshot_failure`]) of a run that stopped at `t` with `message`; its
+/// file is named in the output's `failure_snapshot` attribute. A snapshot that cannot be written is logged, not an
+/// error (the failure is reported either way).
+#[allow(clippy::too_many_arguments)]
+fn failure_snapshot(out_dir: &Path, name: &str, t: f64, message: &str, ft: &FluidTree, ring: &[crate::failure::BoxState], out: &mut RunOutput, log: &mut impl FnMut(&str)) {
+    match crate::failure::snapshot_failure(out_dir, name, t, message, ft, ring, &mut |l| log(l)) {
+        Ok(Some(p)) => out.set_attr("failure_snapshot", &p.display().to_string()),
+        Ok(None) => log(&format!("{name}: no box named by the failure and none non-finite: no failure snapshot")),
+        Err(e) => log(&format!("{name}: the failure snapshot could not be written: {e}")),
+    }
+}
 
 /// Where the state is first not finite (for the message of a stopped run): the box, the spacetime's point and
 /// field (with the lapse there) or the fluid's cell, its position and radius from the origin.

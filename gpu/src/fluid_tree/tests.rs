@@ -931,3 +931,55 @@ fn gpu_strong_field_reset_matches_cpu() {
     let (a, b) = (cpu.step(0.125), gpu.step(0.125));
     assert!(a.is_err() && b.is_err(), "beyond 1.2 R it stops both: {a:?}, {b:?}");
 }
+
+/// GF18: the treatment of a young black hole's neighbourhood and the failure ring on the GPU (roadmap 0.9): the unstable
+/// star of Study 2 on three levels coupled to Z4c with the benchmark's gauge and dissipation, a cell of the finest
+/// box given W = 10 toward the centre, so that it is faster than light in the metric averaged to the face with its
+/// inner neighbour (the face's flux zero, `Valencia::face_flux` / `fl_face_flux`); the ring on. After every coarse
+/// step every value equals the processor's bit for bit, and so do the ring's states (the finest box after each of
+/// its last three fine steps, with their times) downloaded.
+#[test]
+fn gpu_superluminal_faces_and_failure_ring_match_cpu() {
+    if !gpu_available() {
+        println!("GF18 skipped: no GPU device");
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
+    let make = || {
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams { eta: 0.25, ..Z4cParams::default() }, 0.5, false).unwrap();
+        f.ring = Some(numerical_relativity::failure::FailureRing::new(3));
+        // cell (6, 12, 12) of the finest box at (−1.375, 0.125, 0.125), moving in +x with W = 10: ρ = 1e-4, p = 1e-6
+        let b = &mut f.fluids[2][0];
+        let (p, inner) = (b.idx(6, 12, 12), b.idx(7, 12, 12));
+        let sg = b.sqrt_gamma(p);
+        let gxx = sg.powf(2.0 / 3.0); // isotropic at t = 0: γ_ij = ψ⁴ δ_ij
+        let (w, rho, pr) = (10.0f64, 1e-4, 1e-6);
+        let vx = (1.0 - 1.0 / (w * w)).sqrt() / gxx.sqrt();
+        let rhw2 = rho * (1.0 + 2.0 * pr / rho) * w * w;
+        b.u[p] = [sg * rho * w, sg * rhw2 * gxx * vx, 0.0, 0.0, sg * (rhw2 - pr - rho * w)];
+        let g_face = 0.5 * (gxx + b.sqrt_gamma(inner).powf(2.0 / 3.0));
+        assert!(g_face * vx * vx > 1.0, "the face is not superluminal: v² = {}", g_face * vx * vx);
+        f
+    };
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut total = 0;
+    for step in 0..3 {
+        cpu.step(0.25).unwrap();
+        gpu.step(0.25).unwrap();
+        total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    assert!(cpu.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite())));
+    let a: Vec<_> = cpu.ring.as_ref().unwrap().entries.iter().cloned().collect();
+    let b = gpu.failure_ring().unwrap();
+    assert_eq!(a.len(), 3);
+    assert_eq!(a.iter().map(|e| e.t).collect::<Vec<_>>(), b.iter().map(|e| e.t).collect::<Vec<_>>());
+    for (x, y) in a.iter().zip(&b) {
+        assert_eq!((x.level, x.index, x.origin, x.n, x.nc), (y.level, y.index, y.origin, y.n, y.nc));
+        assert!(x.z.iter().zip(&y.z).all(|(p, q)| p.to_bits() == q.to_bits()), "ring spacetime at t = {}", x.t);
+        assert!(x.u.iter().flatten().zip(y.u.iter().flatten()).all(|(p, q)| p.to_bits() == q.to_bits()), "ring fluid at t = {}", x.t);
+    }
+    println!("GF18 superluminal face and failure ring: 0 of {total} values differ over 3 coarse steps; ring times {:?} equal", a.iter().map(|e| e.t).collect::<Vec<_>>());
+}
