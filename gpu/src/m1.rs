@@ -29,7 +29,7 @@ pub(crate) mod tests {
     /// The evaluation of one state, as `m1::eval_reference`.
     const EVAL_SRC: &str = r#"
 #define MEVAL_IN (53 + 3 + 15 + 3 + 5 + 4 + 15)
-#define MEVAL_OUT (42 + 45 + 15 + 11 + 15 + 30 + 1 + 5 + 1)
+#define MEVAL_OUT (42 + 45 + 15 + 11 + 15 + 30 + 1 + 5 + 2)
 EOS_FN void m1_eval_one(const double* prm, const double* x, double* out) {
     const double* m = x;
     const double* v = x + 53;
@@ -73,7 +73,7 @@ EOS_FN void m1_eval_one(const double* prm, const double* x, double* out) {
     double* ex = out + o;
     m1_exchange_of(delta, ex);
     o += 5;
-    out[o] = m1_theta(prm, ex, 0.5 * fabs(rad[1]), 1.0, 0.1);
+    m1_theta(prm, ex, 0.5 * fabs(rad[1]), 1.0, 0.1, out + o);
 }
 "#;
 
@@ -238,7 +238,7 @@ int main() {
             let text = String::from_utf8(res.stdout).unwrap();
             for (x, line) in xs.iter().zip(text.lines()) {
                 let want = eval_reference(&p, x);
-                fallbacks += want[EVAL_OUT - 7] as usize;
+                fallbacks += want[EVAL_OUT - 8] as usize;
                 for (j, (w, got)) in want.iter().zip(line.split_whitespace()).enumerate() {
                     total += 1;
                     if hex(*w) != got {

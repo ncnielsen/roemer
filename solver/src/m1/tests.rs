@@ -552,13 +552,99 @@ fn transport_across_a_refined_box_conserves_with_refluxing() {
 
 
 
+/// Matter at the table's edge of Y_e (the regression test of the LS220 star's surface mode): hot dense matter
+/// (ρ = 1.6 × 10⁻⁴, about 10¹⁴ g/cm³, T = 5–10 MeV) at Y_e = 0.01, the synthetic table's lowest, on two levels, the
+/// fluid frozen; the radiation from equilibrium, then ν_e's E and N halved (so the matter would emit ν_e and lower its
+/// Y_e below the table) and every species given a flux F_x = 0.9 E. The lepton number cannot go to the matter, so
+/// ν_e's N changes are limited (θ_N = 0); its energy and momentum exchange are not: after 4 coarse steps the flux in
+/// the optically thick cells (κ_as Δx ≥ 20, 2.3, 2.2 for ν_e, ν̄_e, ν_x) is damped (|F|/E 0.002, 0.11, 0.05; bound
+/// 0.2) and ν_e's E is back at equilibrium (within 2 %; bound 5 %), while the matter's Y_e stays in the table and the
+/// totals are conserved to round-off. (With one θ for all of a cell's changes, as before, the opacities were off
+/// there: |F|/E 1.00, 1.00, 0.99 and ν_e's |E/B − 1| up to 0.64 after the 4 steps; in the LS220 star that mode
+/// grew at the surface, next to a refined box, until the primitive recovery failed near t ≈ 50.)
+#[test]
+fn matter_at_the_tables_edge_of_ye_keeps_its_opacities() {
+    let prim = |x: [f64; 3]| -> Prim5 {
+        let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+        let t = 5.0 + 5.0 * (-r2 / 0.09).exp();
+        [1.6e-4, 0.0, 0.0, 0.0, pressure(1.6e-4, t)]
+    };
+    let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(25, 0.05, [0.2, 0.0, 0.0])]];
+    let mut ft = FluidTree::new(flat_tree(&boxes), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, true).unwrap();
+    let ye_min = 0.01;
+    ft.set_ye_with(|_, _, _| ye_min).unwrap();
+    ft.radiation_only = true;
+    ft.enable_m1(M1 { initial: Initial::Equilibrium, ..Default::default() }).unwrap();
+    let prm = ft.m1.as_ref().unwrap().1.clone();
+    for f in ft.fluids.iter_mut().flatten() {
+        for r in f.rad.iter_mut() {
+            r[0] *= 0.5;
+            r[1] *= 0.5;
+            for s in 0..NS {
+                r[s * NV + 2] = 0.9 * r[s * NV + 1];
+            }
+        }
+    }
+    let c0 = ft.conserved_with_radiation();
+    for _ in 0..4 {
+        ft.step(0.025).unwrap();
+    }
+    let c1 = ft.conserved_with_radiation();
+    let (mut worst_f, mut worst_e, mut min_ye, mut min_kh, mut cells) = ([0.0f64; NS], 0.0f64, 1.0f64, [f64::INFINITY; NS], 0);
+    for f in ft.fluids.iter().flatten() {
+        let crate::eos::Eos::Tabulated(t) = &f.eos else { unreachable!() };
+        let nc = f.nc;
+        let g = f.ghost() + 2;
+        for q in 0..f.u.len() {
+            let c = [q / (nc * nc), (q / nc) % nc, q % nc];
+            // the active cells away from the outer boundary's ghosts and the refined box's edge
+            if !(0..3).all(|a| c[a] >= g && c[a] < nc - g) {
+                continue;
+            }
+            cells += 1;
+            let m = &f.metric[q];
+            let comp = t.table.composition_at(f.q[q][0], f.temp[q], f.ye[q]);
+            let eq = equilibrium(&prm, f.temp[q], &comp);
+            let fr = frame(m, [f.q[q][1], f.q[q][2], f.q[q][3]]);
+            let u = &f.rad[q];
+            let mo: [Moments; NS] = std::array::from_fn(|s| closure(u[s * NV + 1] / m.sqrtg, &[u[s * NV + 2] / m.sqrtg, u[s * NV + 3] / m.sqrtg, u[s * NV + 4] / m.sqrtg], &fr, m, false));
+            let co = coefficients(&prm, f.q[q][0], f.temp[q], f.ye[q], &comp, &number_and_energy(u, &mo, m.sqrtg));
+            for s in 0..NS {
+                min_kh[s] = min_kh[s].min((co[s * NK + K_KA] + co[s * NK + K_KS]) * f.h);
+                let fm = (u[s * NV + 2].powi(2) + u[s * NV + 3].powi(2) + u[s * NV + 4].powi(2)).sqrt();
+                worst_f[s] = worst_f[s].max(fm / u[s * NV + 1]);
+            }
+            worst_e = worst_e.max((u[1] / m.sqrtg / eq[0][0] - 1.0).abs());
+            min_ye = min_ye.min(f.ye[q]);
+        }
+    }
+    let rel = |k: usize| (c1[k] + ft.m1_left[k] - c0[k]).abs() / c0[0].abs();
+    println!(
+        "matter at Y_e = {ye_min} (the table's edge), two levels, 4 coarse steps over {cells} cells (κ_as Δx ≥ {min_kh:.1?} for ν_e, ν̄_e, ν_x): max |F|/E {:.2e}, {:.2e}, {:.2e}, ν_e max |E/B − 1| {worst_e:.2e}, min Y_e {min_ye}; conservation: energy {:.1e}, momentum {:.1e}, lepton number {:.1e}",
+        worst_f[0],
+        worst_f[1],
+        worst_f[2],
+        rel(0),
+        rel(1),
+        (c1[4] + ft.m1_left[4] - c0[4]).abs() / c0[4].abs()
+    );
+    for k in 0..NS {
+        assert!(min_kh[k] > 2.0, "the test needs optically thick matter: species {k}, κΔx = {}", min_kh[k]);
+        assert!(worst_f[k] < 0.2, "species {k}: flux not damped, |F|/E = {}", worst_f[k]);
+    }
+    assert!(worst_e < 0.05, "ν_e not thermalized: |E/B − 1| = {worst_e}");
+    assert!(min_ye >= ye_min * (1.0 - 1e-12), "Y_e left the table: {min_ye}");
+    assert!(rel(0) < 1e-12 && rel(1) < 1e-12 && (c1[4] + ft.m1_left[4] - c0[4]).abs() / c0[4].abs() < 1e-12);
+}
+
 /// With a real table (`NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p numerical-relativity --lib
 /// m1_hot_star_with_a_real_table -- --ignored --nocapture`): the hot neutron star of the leakage's test (the 1.5 M_☉
 /// star of the cold slice, 8 × 10¹⁴ g/cm³, heated to T = 10 MeV above 10¹⁰ g/cm³, Y_e of the cold slice), Cowling, M1
-/// from equilibrium radiation, on one level (h = 0.6) and on two (h = 0.6, 0.3), to t = 30 (0.15 ms): the
+/// from equilibrium radiation, on one level (h = 0.6) and on two (h = 0.6, 0.3), to t = 60 (0.30 ms): the
 /// luminosities and mean energies through spheres of radius 10 and 14 (15 and 21 km) against the leakage's at the
-/// start. Checks: finite, positive luminosities. The comparison is reported, not asserted (the guide explains the
-/// differences; on two levels a growing ν̄_e mode at the coarse–fine interface after t ≈ 30 is an open point).
+/// start. Checks: the runs reach t = 60 (on two levels they failed near t = 50 while the limit of the exchange at the
+/// table's edge of Y_e switched the cells' opacities off, see [`matter_at_the_tables_edge_of_ye_keeps_its_opacities`]),
+/// finite, positive luminosities. The comparison is reported, not asserted (the guide explains the differences).
 #[test]
 #[ignore = "needs a stellarcollapse.org table: NR_EOS_TABLE=path"]
 fn m1_hot_star_with_a_real_table() {
@@ -605,9 +691,9 @@ fn m1_hot_star_with_a_real_table() {
         ft.enable_m1(M1 { initial: Initial::Equilibrium, ..Default::default() }).unwrap();
         let t0 = std::time::Instant::now();
         let mut last = [0.0; 6];
-        for step in 1..=200 {
+        for step in 1..=400 {
             ft.step(0.15).unwrap();
-            if step % 50 == 0 {
+            if step % 100 == 0 {
                 for r in [10.0, 14.0] {
                     let m = ft.m1_luminosities([0.0; 3], r, 16, false);
                     println!(
@@ -633,3 +719,4 @@ fn m1_hot_star_with_a_real_table() {
         }
     }
 }
+

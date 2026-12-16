@@ -39,9 +39,13 @@
 //! frozen during the radiation's step and then takes exactly what the radiation's sources gave, with the opposite
 //! sign: τ −= Σ_species ΔE, S_i −= Σ ΔF_i, D Y_e −= ΔN_νe − ΔN_ν̄e, ΔU = Uᵏ⁺¹ − W the change by the sources (so
 //! energy, momentum and lepton number are conserved to round-off, and floors on the radiation count as exchange);
-//! where that would make τ negative or Y_e leave the table, all the cell's changes are scaled down together (R22:
-//! "conservation is also enforced by limiting the changes in the radiation quantities that would correspond to
-//! negative matter energy density, or to electron fractions outside the boundaries of the EOS table").
+//! where that would make τ negative, the changes of E and F_i are scaled down, and where Y_e would leave the table,
+//! those of N_νe and N_ν̄e (R22: "conservation is also enforced by limiting the changes in the radiation quantities
+//! that would correspond to negative matter energy density, or to electron fractions outside the boundaries of the
+//! EOS table"; [`theta`]). Apart: a cell at the table's edge of Y_e (LS220's 0.035, where the cold star's outer
+//! layers sit) keeps thermalizing its radiation and damping its flux; scaling all of the cell's changes together
+//! switched the opacities off there, and the radiation streamed freely through matter of κΔx ~ 10², the mode that
+//! grew at the LS220 star's surface next to a refined box.
 //!
 //! **Transport** (R22 sec. 3.1, eqs. 24–30): per variable and direction F_{i+½} = F^HO − A(1 − φ)(F^HO − F^LO),
 //! F^HO the centred flux ½(f_i + f_{i+1}), F^LO the Lax–Friedrichs flux with c = max over both cells of
@@ -605,23 +609,39 @@ pub fn exchange_of(delta: &Rad) -> [f64; 5] {
     o
 }
 
-/// The fraction θ ≤ 1 of a cell's exchange `ex` the fluid can take (τ ≥ 0, Y_e in the table's range) given its
-/// τ, D and D Y_e (`m1_theta`).
-pub fn theta(prm: &[f64], ex: &[f64; 5], tau: f64, d: f64, dye: f64) -> f64 {
-    let mut th = 1.0f64;
+/// The fractions [θ_E, θ_N] ≤ 1 of a cell's exchange `ex` the fluid can take given its τ, D and D Y_e (`m1_theta`):
+/// θ_E of the energy and momentum (τ ≥ 0), θ_N of the lepton number (Y_e in the table's range). Apart, as R22 limits
+/// "the changes in the radiation quantities that would correspond to negative matter energy density, or to electron
+/// fractions outside the boundaries of the EOS table": the radiation quantity of the lepton number is N_νe − N_ν̄e,
+/// so a cell at the table's edge of Y_e keeps its energy and momentum exchange (thermalization, the damping of F by
+/// the opacities) and only its ν_e, ν̄_e number changes are limited.
+pub fn theta(prm: &[f64], ex: &[f64; 5], tau: f64, d: f64, dye: f64) -> [f64; 2] {
+    let mut te = 1.0f64;
     if ex[0] < 0.0 && tau + ex[0] < 0.0 {
-        th = if tau > 0.0 { tau / -ex[0] } else { 0.0 };
+        te = if tau > 0.0 { tau / -ex[0] } else { 0.0 };
     }
+    let mut tn = 1.0f64;
     let (lo, hi) = (d * prm[Q_YE_MIN], d * prm[Q_YE_MAX]);
     if ex[4] < 0.0 && dye + ex[4] < lo {
-        let t = if dye > lo { (dye - lo) / -ex[4] } else { 0.0 };
-        th = th.min(t);
+        tn = if dye > lo { (dye - lo) / -ex[4] } else { 0.0 };
     }
     if ex[4] > 0.0 && dye + ex[4] > hi {
-        let t = if dye < hi { (hi - dye) / ex[4] } else { 0.0 };
-        th = th.min(t);
+        tn = if dye < hi { (hi - dye) / ex[4] } else { 0.0 };
     }
-    th
+    [te, tn]
+}
+
+/// The fraction of variable `k` (0 = N, 1.. = E, F_i) of species `s` that a cell takes of its source change, given
+/// [`theta`]'s [θ_E, θ_N]: E and F_i θ_E, N of ν_e and ν̄_e θ_N, N of ν_x 1 (it carries no lepton number).
+#[inline]
+pub fn theta_of(th: &[f64; 2], s: usize, k: usize) -> f64 {
+    if k > 0 {
+        th[0]
+    } else if s == NUX {
+        1.0
+    } else {
+        th[1]
+    }
 }
 
 /// The densitized flux along `a` of every variable of a cell (`m1_cell_flux`), with its closure `mo`.
@@ -886,11 +906,11 @@ pub(crate) fn step(
             if let Some(fl) = fluid {
                 let [tau, d, dye] = fl(p);
                 let th = theta(prm, &ex, tau, d, dye);
-                if th < 1.0 {
-                    // the cell's changes scaled down together: U = W + θ ΔU
+                if th[0] < 1.0 || th[1] < 1.0 {
+                    // the cell's changes scaled down: U = W + θ ΔU, θ_E for E and F_i, θ_N for N of ν_e and ν̄_e
                     for v in 0..NR {
                         let w = rad[p][v] + dt * r2[p][v];
-                        x[v] = w + th * delta[v];
+                        x[v] = w + theta_of(&th, v / NV, v % NV) * delta[v];
                     }
                     limit_cell(&mut x, &m.gi);
                     let d2: Rad = std::array::from_fn(|v| x[v] - (rad[p][v] + dt * r2[p][v]));
@@ -999,12 +1019,12 @@ pub fn equilibrium_state(eq: &[[f64; 2]; NS], fr: &Frame, sg: f64) -> Rad {
 pub const GPU_MSZ: usize = 53;
 /// Inputs and outputs of [`eval_reference`].
 pub const EVAL_IN: usize = GPU_MSZ + 3 + NR + NS + 5 + 3 + 1 + NR;
-pub const EVAL_OUT: usize = NS * 14 + 3 * NR + NR + 11 + NCOEF + 2 * NR + 1 + 5 + 1;
+pub const EVAL_OUT: usize = NS * 14 + 3 * NR + NR + 11 + NCOEF + 2 * NR + 1 + 5 + 2;
 
 /// The checks of the GPU port (`gpu/src/m1.rs`, GF24): every device function of `m1.cu` at one state. `x` holds the
 /// metric in the GPU's layout, v^i, the radiation, χ, the composition, ρ, y, Y_e, Δt and an explicit rate; returns
 /// the closures (14 per species: χ, d_thin, P^ij, J, H_i, H_n, Γ), the fluxes along x, y, z, the metric terms, the
-/// stress-energy, the coefficients, [`update_cell`]'s new state, change and fallback flag, the exchange and θ.
+/// stress-energy, the coefficients, [`update_cell`]'s new state, change and fallback flag, the exchange and θ_E, θ_N.
 #[doc(hidden)]
 pub fn eval_reference(prm: &[f64], x: &[f64]) -> Vec<f64> {
     let a = &x[..GPU_MSZ];
@@ -1060,7 +1080,7 @@ pub fn eval_reference(prm: &[f64], x: &[f64]) -> Vec<f64> {
     out.push(if fb { 1.0 } else { 0.0 });
     let ex = exchange_of(&delta);
     out.extend(ex);
-    out.push(theta(prm, &ex, 0.5 * rad[1].abs(), 1.0, 0.1));
+    out.extend(theta(prm, &ex, 0.5 * rad[1].abs(), 1.0, 0.1));
     out
 }
 
