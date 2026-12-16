@@ -868,21 +868,11 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
             let t_now = t0 + (s + 1) as f64 * dt;
             if let Some(from) = follow_from {
-                // once a horizon exists the boxes follow its centroid (the excision's centre) instead of the centre of
-                // rest mass of the matter left (review 1.12): the star nearest to it is replaced by it
-                let horizon = (r_exc > 0.0).then_some(c_exc);
-                let targets: Vec<[f64; 3]> = match horizon {
-                    Some(c) => {
-                        let d = |p: &[f64; 3]| (0..3).map(|a| (p[a] - c[a]).powi(2)).sum::<f64>();
-                        let near = (0..tracked.len()).min_by(|&a, &b| d(&tracked[a]).total_cmp(&d(&tracked[b]))).unwrap_or(0);
-                        let mut v = tracked.clone();
-                        if let Some(p) = v.get_mut(near) {
-                            *p = c;
-                        }
-                        v
-                    }
-                    None => tracked.clone(),
-                };
+                // once a horizon exists the boxes follow its centroid (of the largest horizon last found, the excision's
+                // centre) instead of the centre of rest mass of the matter left (review 1.12): the star nearest to it
+                // is replaced by it
+                let horizon = (0..rf.observe.len()).filter(|&i| rf.observe[i].kind == "horizon" && horizon_r[i] > 0.0).max_by(|&a, &b| horizon_r[a].total_cmp(&horizon_r[b])).map(|i| hcen[i]);
+                let targets = follow_targets(&tracked, horizon);
                 if horizon.is_some() && !horizon_followed {
                     horizon_followed = true;
                     log(&format!("{name}: t = {t_now:.3}: the finest boxes follow the horizon's centroid from here"));
@@ -921,6 +911,19 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
 
 #[cfg(test)]
 mod tests;
+
+/// The positions the boxes follow: the stars' tracked centres, the one nearest to the horizon's centroid replaced by
+/// it once a horizon exists (`horizon`; review 1.12: after a collapse the centre of rest mass is that of the debris).
+fn follow_targets(tracked: &[[f64; 3]], horizon: Option<[f64; 3]>) -> Vec<[f64; 3]> {
+    let mut v = tracked.to_vec();
+    if let Some(c) = horizon {
+        let d = |p: &[f64; 3]| (0..3).map(|a| (p[a] - c[a]).powi(2)).sum::<f64>();
+        if let Some(near) = (0..v.len()).min_by(|&a, &b| d(&v[a]).total_cmp(&d(&v[b]))) {
+            v[near] = c;
+        }
+    }
+    v
+}
 
 /// The series of the rest-mass budget ([`crate::fluid_budget`]), and at the end the attribute with its summary.
 const FLUID_INTERVENTIONS: &str = "fluid_interventions";

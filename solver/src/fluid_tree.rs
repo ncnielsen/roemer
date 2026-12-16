@@ -270,7 +270,7 @@ impl FluidTree {
         (0..nc * nc * nc)
             .map(|q| {
                 let c = [q / (nc * nc), (q / nc) % nc, q % nc];
-                !(l > 0 && !(0..3).all(|a| fl.active(c[a]))) && !cover.iter().any(|(off, m)| (0..3).all(|a| c[a] > off[a] && c[a] <= off[a] + m))
+                (l == 0 || (0..3).all(|a| fl.active(c[a]))) && !cover.iter().any(|(off, m)| (0..3).all(|a| c[a] > off[a] && c[a] <= off[a] + m))
             })
             .collect()
     }
