@@ -1,5 +1,12 @@
 # Handover
 
+**0.9.0 published 16 Dec 2026, evening** (crates: numerical-relativity-tensor, numerical-relativity, -gpu, -pump,
+-cluster, roemer; PyPI numerical-relativity and roemer; nr-run and nr-farm yanked; tag v0.9.0; guide-release at v0.9.0;
+integration test 17/17). Next: 0.9.1 starts with a clean resolution series for Study 4 (then the rest-mass
+investigation, review list B); 0.10 (merge the branches, review list C first: one run loop, one checkpoint format,
+the extension registry, the neutrino-rate error 4.1 on feat/leakage and feat/m1). Study 1 to be concluded after the
+review's result 2.6.
+
 **Pump study: remaining simulations CANCELLED (16 Dec 2026, owner's decision).** Don't resume the two paused queues on
 iconia (`queue_cycles.sh`, `queue_rate2_cpu.sh`; both now refuse to start). Results, run files and checkpoints are
 kept. See `studies/spacetime-pumping/runs/phase_d/CANCELLED.md`. **New study planned, not started:**
