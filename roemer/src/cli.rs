@@ -1,9 +1,11 @@
 //! `roemer`: run, check and convert numerical-relativity run files.
 //!
 //! ```text
-//! roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE...
+//! roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE...
 //!                                    run each file (nonlinear and/or linear code); resumable:
-//!                                    finished runs are skipped, interrupted ones continue
+//!                                    a format-2 run whose output DIR/NAME.h5 says it completed, with
+//!                                    the same run file, is skipped (--rerun: computed again, its output
+//!                                    replaced; a branch, --from, is never skipped); interrupted ones continue
 //!                                    from their checkpoint (DIR/checkpoints/); while an extension
 //!                                    run evolves on the GPU, the next file's initial data are
 //!                                    solved on the processor (auto; always: also beside CPU runs)
@@ -12,7 +14,10 @@
 //!                                    time, with FILE's numerics (dissipation, courant, t_end, device,
 //!                                    [fluid] numerics, gauge parameters, observers); grid and initial
 //!                                    data must match (stars on refined levels)
-//! roemer check FILE...               parse every file and report grid, train and box;
+//! roemer check [--data] FILE...      parse every file and report grid, train and box, the memory
+//!                                    (warns when it exceeds this machine's) and the boxes' layout,
+//!                                    without setting up the initial data (--data: those too); warns
+//!                                    when device = "gpu" finds no usable card here;
 //!                                    exits non-zero on any problem
 //! roemer convert FILE...             write FILE.toml next to each run file an extension converts
 //! roemer extensions                  list the extensions built in
@@ -53,7 +58,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -91,6 +96,9 @@ pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, nam
 /// [`run_format_2`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when
 /// the run has no checkpoint of its own, else it resumes from that).
 pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<(), String> {
+    if rf.evolution.device == "gpu" && !gpu_usable() {
+        return Err(NO_GPU.into());
+    }
     let version = env!("CARGO_PKG_VERSION");
     let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
     let opts = numerical_relativity::runner::RunOptions {
@@ -101,6 +109,43 @@ pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str
         ..Default::default()
     };
     numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
+}
+
+/// What `roemer` says when a run file asks for the GPU and none can be used.
+const NO_GPU: &str = "[evolution] device = \"gpu\": no usable graphics card found on this machine (no CUDA driver, or no card it can open); set device = \"cpu\" to run on the processor";
+
+/// Whether a GPU can be opened here, without the backend's panic message (the list of driver libraries it
+/// tried) on the terminal.
+pub fn gpu_usable() -> bool {
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let ok = std::panic::catch_unwind(numerical_relativity_gpu::gpu_available).unwrap_or(false);
+    std::panic::set_hook(hook);
+    ok
+}
+
+/// The memory this machine has available, in GB (Linux: `MemAvailable` of /proc/meminfo; None elsewhere).
+fn available_memory_gb() -> Option<f64> {
+    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let line = text.lines().find(|l| l.starts_with("MemAvailable:"))?;
+    let kb: f64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kb * 1024.0 / 1e9)
+}
+
+/// Why `roemer run` skips the format-2 run `name`, if it does: its output `out/<name>.h5` says it completed and holds
+/// the same run file (`text`). Never with `--rerun`, nor with `--from` (a branch asks for a new run).
+fn skip_reason(out: &Path, name: &str, text: &str, rerun: bool, branching: bool) -> Option<String> {
+    if rerun || branching {
+        return None;
+    }
+    already_completed(out, name, text)
+}
+
+fn already_completed(out: &Path, name: &str, text: &str) -> Option<String> {
+    let path = out.join(format!("{name}.h5"));
+    let o = numerical_relativity::output::RunOutput::read(&path).ok()?;
+    let result = o.attr("result")?;
+    (result.starts_with("completed") && o.attr("run_file") == Some(text)).then(|| format!("{} {result} with this run file: skipped (roemer run --rerun computes it again)", path.display()))
 }
 
 /// The extensions `roemer` itself is built with: one per enabled cargo feature.
@@ -156,9 +201,14 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     let mut files = Vec::new();
     let mut ahead = Ahead::Auto;
     let mut from: Option<PathBuf> = None;
+    let (mut rerun, mut data) = (false, false);
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
-        if a == "--from" && cmd == "run" {
+        if a == "--rerun" && cmd == "run" {
+            rerun = true;
+        } else if a == "--data" && cmd == "check" {
+            data = true;
+        } else if a == "--from" && cmd == "run" {
             match it.next() {
                 Some(c) => from = Some(PathBuf::from(c)),
                 None => return usage(),
@@ -231,10 +281,28 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     }
     match cmd.as_str() {
         "check" => {
+            let available = available_memory_gb();
+            let gpu_here = if specs2.iter().any(|(_, _, rf)| rf.evolution.device == "gpu") { Some(gpu_usable()) } else { None };
             for (f, _, rf) in &specs2 {
-                println!("{}: format 2: {}", name_of(f), numerical_relativity::runner::describe(rf));
-                if let Err(e) = numerical_relativity::runner::validate(rf).and_then(|_| numerical_relativity::runner::build(rf).map(|_| ())) {
-                    bad.push(format!("{}: {e}", name_of(f)));
+                let name = name_of(f);
+                println!("{name}: format 2: {}", numerical_relativity::runner::describe(rf));
+                // the layout is allocated (not filled) to be checked, the initial data only with --data: a file meant
+                // for a larger machine can be checked here
+                let need = numerical_relativity::runner::memory_estimate_gb(rf);
+                let fits = available.is_none_or(|a| need <= a);
+                if let (false, Some(a)) = (fits, available) {
+                    println!("{name}: warning: the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" });
+                }
+                if rf.evolution.device == "gpu" && gpu_here == Some(false) {
+                    println!("{name}: warning: {NO_GPU}; roemer run stops on this file here");
+                }
+                let r = match (fits, data) {
+                    (false, _) => numerical_relativity::runner::validate(rf),
+                    (true, false) => numerical_relativity::runner::check_layout(rf),
+                    (true, true) => numerical_relativity::runner::check_layout(rf).and_then(|_| numerical_relativity::runner::build(rf).map(|_| ())),
+                };
+                if let Err(e) = r {
+                    bad.push(format!("{name}: {e}"));
                     eprintln!("{}", bad.last().unwrap());
                 }
             }
@@ -279,6 +347,10 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             let mut failed = Vec::new();
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
+                if let Some(why) = skip_reason(&out, &name, text, rerun, from.is_some()) {
+                    println!("== {name}: {why}");
+                    continue;
+                }
                 if let Err(e) = run_format_2_from(rf, text, &name, &out, from.as_deref(), |l| println!("{l}")) {
                     println!("== {name} failed: {e}");
                     failed.push(name);
@@ -510,4 +582,31 @@ fn waves(args: &[String]) -> Result<(), String> {
         println!("  wrote {path}");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A finished run with the same run file is skipped; not with --rerun, not when branching (--from), not when the
+    /// run file changed, not when the output says it failed.
+    #[test]
+    fn finished_runs_are_skipped_unless_asked_otherwise() {
+        let dir = std::env::temp_dir().join(format!("roemer_skip_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let text = "format = 2\n# a run file\n";
+        let mut o = numerical_relativity::output::RunOutput::new();
+        o.set_attr("run_file", text);
+        o.set_attr("result", "completed to t = 1");
+        o.write(&dir.join("a.h5")).unwrap();
+        assert!(skip_reason(&dir, "a", text, false, false).unwrap().contains("skipped (roemer run --rerun computes it again)"));
+        assert!(skip_reason(&dir, "a", text, true, false).is_none());
+        assert!(skip_reason(&dir, "a", text, false, true).is_none(), "--from starts a new branch");
+        assert!(skip_reason(&dir, "a", "format = 2\n", false, false).is_none());
+        assert!(skip_reason(&dir, "b", text, false, false).is_none());
+        o.set_attr("result", "failed at t = 0.5: x");
+        o.write(&dir.join("a.h5")).unwrap();
+        assert!(skip_reason(&dir, "a", text, false, false).is_none());
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

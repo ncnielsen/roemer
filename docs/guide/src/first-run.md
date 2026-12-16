@@ -44,8 +44,11 @@ Before you spend time on a run, it's worth letting `roemer` look over the file:
 roemer check first.toml
 ```
 
-This parses the file and prints the grid, its memory and the observers. It exits non-zero if anything
-is wrong, such as a box too small for the star.
+This parses the file and prints the grid, its memory and the observers, and lays out the boxes, without setting
+up the initial data, so a file meant for a larger computer can be checked on a laptop. It warns when the memory
+estimate exceeds what this machine has available (and then doesn't lay out the boxes either), and when the file
+asks for the GPU (`device = "gpu"`) and no usable card is found. It exits non-zero if anything is wrong, such as a
+box too small for the star. `roemer check --data first.toml` also sets up the initial data, as the run will.
 
 ## 3. Run it
 
@@ -57,7 +60,9 @@ roemer run --out results first.toml
 goes, progress lines report the time and the wall-clock time.
 
 **Stopping and resuming:** you can stop with Ctrl-C at any time. Running the same command again
-continues from the last checkpoint (written every 15 minutes by default), and finished runs are skipped.
+continues from the last checkpoint (written every 15 minutes by default). A run whose output says it completed,
+made from the same run file, is skipped with a message; `roemer run --rerun` computes it again and replaces its
+output.
 A resumed run gives the same result as an uninterrupted one, to the last bit.
 
 ## 4. The results

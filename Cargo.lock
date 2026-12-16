@@ -178,7 +178,7 @@ dependencies = [
 
 [[package]]
 name = "legacy"
-version = "0.8.2"
+version = "0.9.0"
 dependencies = [
  "mimalloc",
  "numerical-relativity",
@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity"
-version = "0.8.2"
+version = "0.9.0"
 dependencies = [
  "hdf5-pure",
  "mimalloc",
@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-cluster"
-version = "0.8.2"
+version = "0.9.0"
 dependencies = [
  "hdf5-pure",
  "serde",
@@ -319,7 +319,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-gpu"
-version = "0.8.2"
+version = "0.9.0"
 dependencies = [
  "cudarc",
  "libloading 0.8.9",
@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-python"
-version = "0.8.2"
+version = "0.9.0"
 dependencies = [
  "numerical-relativity",
  "numerical-relativity-gpu",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-tensor"
-version = "0.8.2"
+version = "0.9.0"
 
 [[package]]
 name = "numpy"
@@ -482,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "roemer"
-version = "0.8.2"
+version = "0.9.0"
 dependencies = [
  "hdf5-pure",
  "numerical-relativity",

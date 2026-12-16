@@ -20,7 +20,7 @@ Before you write one, check whether you need to. Often you don't:
 | Your runs need | Use |
 |---|---|
 | Grids, black holes, stars, the built-in observers | a format-2 run file; no extension |
-| A new kind of matter | the `Matter` trait, from a format-2 run or from code |
+| A new kind of matter | the `Matter` trait, from your own code (the library or an extension's runner); a format-2 run file has no key that selects it |
 | Their own run files, runner or measurements, run by `roemer` like any other file | an extension |
 | Full control in your own program | the library directly ([Using the library](library.md)) |
 

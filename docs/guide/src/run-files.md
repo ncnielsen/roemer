@@ -341,7 +341,16 @@ be below the signal's lowest frequency (default: a quarter of the (2,2) mode's m
 collision, where only m = 0 radiates, give it).
 
 **Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` refuses a file
-whose horizon search cannot fit its level, or a puncture on a grid point.
+whose horizon search cannot fit its level, or a puncture on a grid point. With the initial lapse 1
+(`initial_lapse = "one"`) it also refuses a puncture closer than half a cell (of the finest box holding it) to a grid
+point: the huge values next to it blow the gauge up in the first steps (a puncture of mass 1 at 0.30 or 0.45 cells
+from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
+
+**Values that make no sense** are refused when the file is read: `t_end` and every observer's `every` must be
+positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual,
+negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) A
+puncture's horizon (radius about m/2 for bare mass m) must lie inside the domain and be no larger than the finest box
+around it.
 
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
@@ -352,8 +361,12 @@ A `fields` observer also writes 3D files beside it (an XDMF file and one HDF5 fi
 It is rewritten every five minutes and at the end.
 
 **Checkpoints:** a checkpoint is written every 15 minutes to `checkpoints/<name>.ckpt` in the output
-folder, with the previous one kept. Running the same command again resumes from it, and the result
-equals an uninterrupted run bit for bit. A checkpoint written by a different run file is refused.
+folder, with the previous one kept as `<name>.ckpt.prev`; a state that is not finite is never written. Running the
+same command again resumes from it, and the result equals an uninterrupted run bit for bit. A checkpoint written by
+a different run file is refused. The output keeps the program that started the run in `version` and `git_commit`;
+each program that resumed it adds its version, commit, the time and the run's time to `resumed_by`. Once a run has
+completed, running the same command again skips it (its output says `completed` and holds the same run file);
+`roemer run --rerun` computes it again.
 
 ### Branching from a checkpoint
 

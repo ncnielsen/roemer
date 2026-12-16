@@ -19,11 +19,40 @@ remnant collapses at about 19 ms. Published evolutions to compare with:
 - The CoRe database, BAM:0027.
 
 **Status (16 Dec 2026, release 0.9).** All three resolutions have run through the inspiral, the merger and the
-post-merger phase on GPUs (coarse on an RTX 4090, medium on a rented A100, fine on a rented H100), and the remnant's
-collapse to a black hole: horizon found at t = 4806 (coarse) and t = 3424 (medium); the fine run had not collapsed
-by t = 3480. A few hundred M after the black hole forms, the runs stop with non-finite values next to it (medium:
-the spacetime at r ≈ 2.3 near t = 4000; coarse: the fluid of a covered level at t = 4998). This is being worked on
-(release 0.9.1); the comparison with the published runs covers the phases up to the black hole's formation.
+post-merger phase on GPUs (coarse on an RTX 4090, medium on a rented A100, fine on a rented H100). The remnant
+collapsed to a black hole in **two** of them: horizon found at t = 4806 (coarse) and t = 3424 (medium). The fine run
+has **not** formed a black hole: it was stopped at t = 3534, and its last horizon search, at t = 3528, found none.
+
+| | coarse (N = 64) | medium (N = 96) | fine (N = 128) | published (Cook et al. 2023, N = 64) |
+|---|---|---|---|---|
+| horizon first found at t | 4806 (23.7 ms) | 3424 (16.9 ms) | none by 3528 (17.4 ms) | about 3860 (about 19 ms) |
+| rest-mass change to t ≈ 3400 | −1.0 × 10⁻³ | −1.0 × 10⁻³ | −1.4 × 10⁻³ | |
+
+**The collapse time does not converge.** The order is medium, fine, coarse, so these runs do not yet give a collapse
+time; the three were also made by different builds of the 0.9 candidate. A remnant near its collapse limit may
+well be this sensitive: in the AthenaK paper (Fields, Zhu et al. 2024, arXiv:2409.10384) the collapse times of its own
+resolutions are not in order either, and the authors note that "collapse time is notoriously sensitive to
+perturbations". But the published runs of this binary lie within about 2.5 ms of each other (Cook et al. 2023) and
+ours 6.8 ms apart, so we don't claim agreement.
+
+**The coarse run after the collapse is not usable for the black hole.** With the 0.9 fixes (below) it now runs to
+t = 5000, but its horizon's irreducible mass rises from 2.168 to 2.496 and then falls to 2.048. A horizon's area
+cannot shrink, so this is numerical error, most likely under-resolution: the horizon is 2 to 5 cells in radius at
+h = 0.375, and the Hamiltonian constraint peaks at 5 × 10⁻² at t = 4848. Don't quote a black-hole mass from this run.
+Whether a finer grid cures it is to be checked at higher resolution after release 0.9 (decision D23).
+
+**The rest mass** falls by about 10⁻³ by t ≈ 3400 at every resolution, and the loss does not shrink as the grid is
+refined (table). Its cause has not been separated yet: matter leaving the grid, or the fluid's interventions that are
+not counted (the guide's fluids chapter, "Interventions that are not counted"). We don't claim rest-mass
+conservation to better than this until that is done.
+
+**Memory.** The figures below do not count the copies the GPU keeps for the failure snapshot once a horizon exists
+(the finest boxes' last four fine steps, 33 + 5 fields each): about 5 GB more for the medium run's merged box, about
+27.7 GB in all, more than the RTX 4090's 25.8 GB. Before the medium run is repeated on that card this has to be
+changed (independent review of 16 Dec 2026, finding 1.1).
+
+The results and the comparison with the published waveforms, merger times and remnant are still **to come**
+(`results/`); no such comparison exists yet.
 
 ## Layout
 
@@ -184,7 +213,7 @@ checkpoint are unchanged: the run resumes from its checkpoint with the same file
 **Test** (`runner::refined_fluid` test `a_collapse_with_coarse_levels_goes_through`, `--ignored`): the unstable star
 of Study 2 (inward kick 0.15) on four levels of 33 points (h = 2 to 0.25, so the two coarse levels see the core as a
 cell or two), with this run's numerics (WENO-Z, HLLC, the limiter, dissipation 0.5) and a horizon search every 8.
-(Processor, 3 threads, 16 Dec.) The coarse levels' recoveries first fail in covered cells in the step from
+(Processor, 3 threads, 16 Dec; rerun on the release candidate, see below.) The coarse levels' recoveries first fail in covered cells in the step from
 t = 24.5, at the collapsed core, after the horizon has formed (the excision acts only within the horizon's radius,
 and the coarse cells next to the centre lie outside it); before the fix that step stopped the run (checked with the covered cells switched off: `t = 24.5: con2prim at D =
 NaN … at (1.000, -3.000, -1.000), lapse 0.6688`, a cell of the coarsest level, h = 2, next to the core, with an
@@ -193,11 +222,14 @@ With the fix both cadences complete to t = 45, the black hole's M_irr above 1.3 
 
 | horizon search | horizon first found | α_c then | covered cells reset (to t = 45) |
 |---|---|---|---|
-| every 8 (`fast_below_lapse = 0`) | t = 24, r = 1.385, M_irr 1.439 | 0.048 | 3160 |
-| every 2 once α_c < 0.3 (default) | t = 22, r = 0.699, M_irr 1.194 | about 0.07 | 2376 |
+| every 8 (`fast_below_lapse = 0`) | t = 24, r = 1.385, M_irr 1.439 | 0.048 | 24 (all by t = 26) |
+| every 2 once α_c < 0.3 (default) | t = 22, r = 0.699, M_irr 1.194 | about 0.07 | 40 (all by t = 28.5) |
 
-The faster search finds the horizon two units earlier and smaller, and the excision then leaves fewer covered cells
-to fail.
+The faster search finds the horizon two units earlier and smaller. (Rerun on the release candidate with the later
+fixes of 16 Dec, 3 threads, 1123 s for both: the horizons are the same; the counts of covered resets, 3160 and 2376
+with the build of the morning, fell to 24 and 40, presumably because the later fixes (zeroed non-finite fluxes, the
+strong-field resets) leave fewer covered cells to fail. The test's run file had kept its fluid keys under
+`[evolution]` after they moved to `[fluid]`, so it could not start between that move and this rerun; review 1.4.)
 
 ## The medium run's spacetime NaN at t ≈ 3960–4004 (16 Dec 2026), and the fix
 
@@ -219,7 +251,7 @@ stress-energy made the spacetime NaN. Separately, that fallback's velocity, |S|/
 meant W ≈ 740 and a stress-energy some 700 times the cell's energy.
 
 **The fix** (guide, fluids, "When the star collapses"): the horizon search and the excision follow the horizon's
-centroid; a face flux that is not finite is zero (BAM's prescription, Thierfelder et al. 2011, sec. IV.D);
+centroid; a face flux that is not finite is zero (BAM's prescription, Thierfelder, Bernuzzi & Brügmann 2011, arXiv:1104.4751, sec. IV.D);
 non-finite conserved variables are a failed recovery and a non-finite metric stops the run where it starts; the cold
 fallback is capped at W = 10 (IllinoisGRMHD's `GAMMA_SPEED_LIMIT`); the fluid's metric takes χ ≥ 10⁻⁶. All defaults:
 the run branches or resumes from its t = 3944 checkpoint with the same file. When a run stops now it writes a
@@ -238,7 +270,7 @@ The first coarse run (15 Dec 2026, RTX 4090) used the software's default Kreiss�
 merger (t ≈ 1700) the remnant's central lapse developed a fast jitter that grew about twofold every 300 M
 (mean |Δα_c| between outputs 6 M apart: 0.004 at t ≈ 1750, 0.015 at 2250, 0.05 at 2600), the Hamiltonian
 constraint grew with it, and at t = 3540 the lapse overflowed; the remnant had not yet collapsed. A rerun gave the
-same values bit for bit. The comparison codes use 0.5 (Cook et al. 2023, sec. 3.5; Daszuta et al. 2021, sec. 5;
+same values bit for bit. The comparison codes use 0.5 (Cook et al. 2023, the introduction to sec. 4, for all of secs. 4–7; Daszuta et al. 2021, sec. 5;
 Hilditch et al. 2013, app. A, in the bulk), with the same normalisation as ours (σ h⁵ (D₊D₋)³/64, Brügmann et
 al. 2008, eqs. 62–63). Branched from the same run at t = 1722 with 0.5 (`roemer run --from`), the jitter stayed
 at 0.005–0.009 to t = 2700 and H_rms at about 1e-4 (against 3.5e-4 at t = 2592 with 0.1). The run files therefore

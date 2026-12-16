@@ -55,6 +55,55 @@ fn same_run(saved: &[u8], identities: &[String; 2]) -> bool {
     identities.iter().any(|i| i.as_bytes() == saved)
 }
 
+/// Write the checkpoint `bytes` to `path` atomically (through `.ckpt.tmp`), the one before kept as `.ckpt.prev`.
+fn write_checkpoint(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let tmp = path.with_extension("ckpt.tmp");
+    std::fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    if path.exists() {
+        std::fs::rename(path, path.with_extension("ckpt.prev")).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Remove a finished run's checkpoint and the one kept before it.
+fn remove_checkpoints(path: &Path) {
+    for p in [path.to_path_buf(), path.with_extension("ckpt.prev")] {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+/// The output attribute that lists the programs that resumed a run: the output (and its `version` and
+/// `git_commit`) comes from the checkpoint, i.e. from the program that started the run.
+pub const RESUMED_BY: &str = "resumed_by";
+
+/// On a resume: append the resuming program's `version` and `git_commit` (from `attrs`, as `roemer` passes them),
+/// the time (UTC) and the run's time `t` to the output's [`RESUMED_BY`] ("; " between resumes).
+fn note_resume(out: &mut RunOutput, attrs: &[(&str, &str)], t: f64) {
+    let get = |k: &str| attrs.iter().find(|(a, _)| *a == k).map_or("unknown", |(_, v)| *v);
+    let entry = format!("version {} (git {}) at {} from t = {t}", get("version"), get("git_commit"), utc_now());
+    let all = match out.attr(RESUMED_BY) {
+        Some(v) if !v.is_empty() => format!("{v}; {entry}"),
+        _ => entry,
+    };
+    out.set_attr(RESUMED_BY, &all);
+}
+
+/// The time now as "YYYY-MM-DD hh:mm:ss UTC" (civil date from the days since 1970, H. Hinnant's algorithm).
+fn utc_now() -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
+    let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02} UTC", rem / 3600, rem % 3600 / 60, rem % 60)
+}
+
 /// Half-width of the first box of level `l`.
 fn half_width(r: &RefinedTree, l: usize) -> f64 {
     r.levels[l][0].half_width()
@@ -213,7 +262,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
         InitialDataSpec::Punctures(ps, solver) => {
-            punctures_off_grid(r, &rf.initial_data.puncture_positions())?;
+            punctures_off_grid(r, &rf.initial_data.puncture_positions(), None)?;
             let bowen_york = ps.iter().any(|p| p.momentum != [0.0; 3] || p.spin != [0.0; 3]);
             if !bowen_york {
                 let bl: Vec<Puncture> = ps.iter().map(|p| Puncture { mass: p.mass, position: p.position }).collect();
@@ -266,7 +315,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
                 let sol = solve_xcts_star(spec, &tov, rf.grid.points, rf.grid.spacing)?;
                 r.levels[0][0].grid.fill_from_adm(sol.adm(xcts_gauge(spec, lapse)));
             } else {
-                punctures_off_grid(r, &rf.initial_data.puncture_positions())?;
+                punctures_off_grid(r, &rf.initial_data.puncture_positions(), None)?;
                 build_xcts_black_holes(r, spec, lapse)?;
             }
         }
@@ -310,8 +359,19 @@ fn fill_lorene(grid: &mut Z4cGrid, origin: [f64; 3], data: &crate::lorene::Loren
     Ok(())
 }
 
-/// No puncture on a grid point of any box.
-fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]]) -> Result<(), String> {
+/// With the initial lapse α = 1 ([`InitialLapse::One`]) a puncture closer than this many cells (of the finest box
+/// holding it) to a grid point is refused: the huge values of ψ at that point blow the gauge up within the first
+/// steps. Measured (16 Dec 2026, review 5.2) with a puncture of mass 1 on three levels of 33 points, finest h = 0.125,
+/// moved from the point at the origin along (3, 2, 1): at 0.30 cells (the review's (0.03, 0.02, 0.01)) and 0.45 cells
+/// the shift blew up by t = 0.375; at 0.5, 0.55, 0.6, 0.75 and 0.87 cells (half a cell along each axis) the run went
+/// to t = 10. So the limit is the smallest distance that ran. The pre-collapsed lapse α = ψ⁻² has no such limit.
+pub const NEAR_POINT_CELLS: f64 = 0.5;
+
+/// No puncture on a grid point of any box (the data would not be finite there); with `lapse` =
+/// Some([`InitialLapse::One`]) none closer than [`NEAR_POINT_CELLS`] cells to a point of the finest box holding it
+/// (the data are finite, but the evolution blows up: checked by `roemer check` and before a run, not when the data
+/// alone are built).
+fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]], lapse: Option<InitialLapse>) -> Result<(), String> {
     for (i, p) in positions.iter().enumerate() {
         for (l, level) in r.levels.iter().enumerate() {
             for node in level {
@@ -323,6 +383,26 @@ fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]]) -> Result<(), Str
                 if on_point {
                     return Err(format!("puncture {} at {:?} lies on a grid point of level {l}: move it by half a cell", i + 1, p));
                 }
+            }
+        }
+        if lapse == Some(InitialLapse::One) {
+            let (l, b) = r.finest_at(*p);
+            let node = &r.levels[l][b];
+            let (h, o, n) = (node.grid.h(), node.origin, node.grid.n());
+            let d = (0..3)
+                .map(|a| {
+                    let s = (p[a] - o[a]) / h + 0.5 * (n - 1) as f64;
+                    (s - s.round()).powi(2)
+                })
+                .sum::<f64>()
+                .sqrt();
+            if d < NEAR_POINT_CELLS {
+                return Err(format!(
+                    "puncture {} at {:?} lies {d:.2} cells from a grid point of level {} (h = {h}): with the initial lapse 1 a puncture this close to a point blows the gauge up; move it at least {NEAR_POINT_CELLS} cells away (half a cell along each axis is safest), or use [gauge] initial_lapse = \"pre-collapsed\"",
+                    i + 1,
+                    p,
+                    l + 1
+                ));
             }
         }
     }
@@ -395,6 +475,45 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
     let punctures = rf.initial_data.puncture_positions();
     // extraction spheres must lie inside the coarsest level with the interpolation's margin
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
+    // every black hole must fit: its horizon (radius m/2 in these coordinates for a single puncture of bare mass m)
+    // inside the domain, and not larger than the finest box around it (else no level resolves it)
+    let masses: Vec<f64> = match &rf.initial_data {
+        InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.mass).collect(),
+        InitialDataSpec::Xcts(x) => x.black_holes.iter().map(|p| p.mass).collect(),
+        _ => Vec::new(),
+    };
+    for (i, (p, m)) in punctures.iter().zip(&masses).enumerate() {
+        let r_h = 0.5 * m;
+        let off = |c: [f64; 3]| (0..3).map(|a| (p[a] - c[a]).abs()).fold(0.0f64, f64::max);
+        if m.is_nan() || *m <= 0.0 {
+            return Err(format!("puncture {}: mass {m} must be positive", i + 1));
+        }
+        if off(g.centre) + r_h >= half0 {
+            return Err(format!(
+                "puncture {} (mass {m} at {p:?}): its horizon (radius about m/2 = {r_h:.3}) does not fit in the domain (half-width {half0:.3} about {:?}); make the domain larger or the mass smaller",
+                i + 1,
+                g.centre
+            ));
+        }
+        // the finest level whose box holds the puncture (levels of chains: one box on each puncture); adaptive
+        // levels are laid out at run time and not checked here
+        let fixed = g.adaptive.as_ref().map_or(g.levels, |a| a.settings.from.max(1).min(g.levels));
+        let finest = (0..fixed).rev().find_map(|l| {
+            let h = g.spacing / (1u64 << l) as f64;
+            let chain = g.chains_from.is_some_and(|c| l >= c);
+            let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
+            (chain || off(g.centre) < half).then_some((l, half))
+        });
+        if let Some((l, half)) = finest
+            && r_h > half
+        {
+            return Err(format!(
+                "puncture {} (mass {m} at {p:?}): its horizon (radius about m/2 = {r_h:.3}) is larger than the finest box around it (level {}, half-width {half:.3}); use fewer levels or more points per box",
+                i + 1,
+                l + 1
+            ));
+        }
+    }
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind == "waves" {
             if let Some(a) = o.keys.get("radii").and_then(|v| v.as_array()) {
@@ -456,14 +575,52 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
     Ok(())
 }
 
+/// The points of all boxes of `rf` as laid out at the start.
+fn total_points(rf: &RunFile) -> usize {
+    let g = &rf.grid;
+    let n_punct = rf.initial_data.follow_positions().len();
+    match g.chains_from {
+        Some(c) => g.points.pow(3) * (c - 1) + g.common_points.pow(3) + g.chain_points.pow(3) * n_punct * (g.levels - c),
+        None => g.points.pow(3) * g.levels,
+    }
+}
+
+/// The processor memory a run of `rf` needs, in GB, as [`describe`] reports it: the spacetime (about nine copies
+/// of its 22 fields per point) and, for stars on refined levels, the fluid on every cell. (Runs on the GPU keep the
+/// state on the processor too.)
+pub fn memory_estimate_gb(rf: &RunFile) -> f64 {
+    let pts = total_points(rf) as f64;
+    let fluid = if refined_fluid_run(rf) { pts * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9 } else { 0.0 };
+    pts * 22.0 * 8.0 * 9.0 / 1e9 + fluid
+}
+
+/// What `roemer check` checks without setting up the initial data: [`validate`], the stars' places, the boxes'
+/// layout (allocated, not filled: call it only when [`memory_estimate_gb`] fits the machine) and the punctures'
+/// places relative to the grid points. [`build`] checks all of that and the initial data themselves.
+pub fn check_layout(rf: &RunFile) -> Result<(), String> {
+    validate(rf)?;
+    if refined_fluid_run(rf) {
+        refined_fluid::check_stars(rf)?;
+    }
+    punctures_placed(rf, &layout(rf)?)
+}
+
+/// The punctures' places on the boxes of `r` for a run of `rf` ([`punctures_off_grid`], with the near-point limit
+/// where the initial lapse is 1 at the punctures: `[gauge] initial_lapse = "one"`; the XCTS solve's own lapse is not).
+fn punctures_placed(rf: &RunFile, r: &RefinedTree) -> Result<(), String> {
+    let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
+    match &rf.initial_data {
+        InitialDataSpec::Punctures(..) => punctures_off_grid(r, &rf.initial_data.puncture_positions(), Some(lapse)),
+        InitialDataSpec::Xcts(spec) if spec.star.is_none() => punctures_off_grid(r, &rf.initial_data.puncture_positions(), xcts_gauge(spec, lapse)),
+        _ => Ok(()),
+    }
+}
+
 /// What `roemer check` reports: levels, points, memory, observers.
 pub fn describe(rf: &RunFile) -> String {
     let g = &rf.grid;
     let n_punct = rf.initial_data.follow_positions().len();
-    let pts = match g.chains_from {
-        Some(c) => g.points.pow(3) * (c - 1) + g.common_points.pow(3) + g.chain_points.pow(3) * n_punct * (g.levels - c),
-        None => g.points.pow(3) * g.levels,
-    };
+    let pts = total_points(rf);
     let mut s = format!(
         "{} level(s) of {}³, spacing {:.4} … {:.4}, half-width {:.3} … {:.3}, {:.3} M points, about {:.2} GB",
         g.levels,
@@ -870,12 +1027,7 @@ fn save_checkpoint(path: &Path, identity: &str, r: &RefinedTree, st: &RunState, 
         }
     }
     c.bytes(&out.to_bytes()?);
-    let tmp = path.with_extension("ckpt.tmp");
-    std::fs::write(&tmp, &c.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    if path.exists() {
-        std::fs::rename(path, path.with_extension("ckpt.prev")).map_err(|e| format!("{}: {e}", path.display()))?;
-    }
-    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+    write_checkpoint(path, &c.0)
 }
 
 fn load_checkpoint(path: &Path, identity: &[String; 2], r: &mut RefinedTree, n_obs: usize) -> Result<Option<(RunState, RunOutput)>, String> {
@@ -1019,6 +1171,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     let identity = checkpoint_identities(rf);
     let tagger: Option<&dyn RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
     let mut r = build_with(rf, tagger)?;
+    punctures_placed(rf, &r)?;
     let punctures = rf.initial_data.puncture_positions();
     let mut tracked = punctures.clone();
     let total_mass = rf.initial_data.puncture_mass();
@@ -1094,6 +1247,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             }
         }
         out = saved;
+        note_resume(&mut out, attrs, first as f64 * dt);
     }
     // on the GPU the processor hierarchy is brought up to date only where the runner reads it: the
     // shift after every step (tracking), level 0 at every step when a flux is accumulated, all of it
@@ -1129,6 +1283,15 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             }
             times.add("download", t0);
         }
+        // a state that is not finite is never written: the last good checkpoint stays (the check below then
+        // stops the run)
+        let ck_due = ck_due && {
+            let ok = r.levels.iter().flatten().all(|n| n.grid.raw().iter().all(|v| v.is_finite()));
+            if !ok {
+                log(&format!("{name}: t = {t}: the state is not finite: no checkpoint written (the last one is kept)"));
+            }
+            ok
+        };
         if ck_due {
             let t0 = std::time::Instant::now();
             let st = RunState {
@@ -1303,8 +1466,24 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             }
             times.add("evolution", t0);
             let t0 = std::time::Instant::now();
-            for p in tracked.iter_mut() {
-                *p = r.track(*p, dt);
+            // a puncture that leaves every box, or whose position is no longer finite, means the shift has blown up
+            // (e.g. a puncture very close to a grid point): the run ends with a plain message and its output
+            for (k, p) in tracked.iter_mut().enumerate() {
+                match r.try_track(*p, dt) {
+                    Some(x) if x.iter().all(|v| v.is_finite()) && r.levels[0].iter().any(|n| n.contains(x)) => *p = x,
+                    x => {
+                        let t_now = (s + 1) as f64 * dt;
+                        let e = format!(
+                            "puncture {} moved from {:?} to {} at t = {t_now}: the shift has blown up (the run is unstable; check the puncture's place relative to the grid points, the gauge and the resolution)",
+                            k + 1,
+                            p,
+                            x.map_or("outside every box".to_string(), |x| format!("{x:?}"))
+                        );
+                        out.set_attr("result", &format!("failed: {e}"));
+                        out.write(&path)?;
+                        return Err(e);
+                    }
+                }
             }
             // moving boxes: the refined levels follow their target, or with chains each box its punctures
             // (whole parent cells at a time, merged when they meet); on the GPU the stepper moves its data
@@ -1368,9 +1547,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
     out.write(&path)?;
     // the results are on disk: the checkpoint is no longer needed
-    for p in [ck_path.clone(), ck_path.with_extension("ckpt.prev")] {
-        let _ = std::fs::remove_file(p);
-    }
+    remove_checkpoints(&ck_path);
     log(&format!("== {name}: completed in {:.0} s, {}", start.elapsed().as_secs_f64(), path.display()));
     Ok(())
 }
@@ -1443,15 +1620,64 @@ radius = 3.5
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// A collapse continues past the formation of the black hole (14 Dec 2026): the unstable star with an inward
-    /// kick 0.05·r/R at h = 0.25 (study 2's collapse_vm005_h025 on the processor) used to stop at t = 54.3 with
-    /// NaN fluxes next to the puncture. With the hydro-excision (default [fluid] excision_lapse = 0.2, inside the
-    /// apparent horizon) it runs on; the horizon first found at t = 41 is the one from before (the excision acts
-    /// only after it), and the black hole's mass settles. About 20 minutes with 6 threads.
+    /// A puncture whose horizon does not fit (review 5.4: mass 100 in a box of half-width 8), or is larger than the
+    /// finest box around it, is refused; so is, with the initial lapse 1, a puncture closer than half a cell to a grid
+    /// point of the finest box holding it (review 5.2: (0.03, 0.02, 0.01) at h = 0.125 crashed), while half a cell
+    /// away along each axis, or the pre-collapsed lapse, is accepted. `check_layout` checks all of it without the
+    /// initial data.
     #[test]
-    #[ignore = "about 20 minutes; run with --ignored"]
-    fn a_collapse_continues_past_horizon_formation() {
-        let text = r#"
+    fn punctures_that_cannot_work_are_refused() {
+        let file = |pos: &str, mass: f64, lapse: &str| {
+            format!(
+                "format = 2\n[grid]\nspacing = 0.5\npoints = 33\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = {mass:?}\nposition = {pos}\n[gauge]\ninitial_lapse = \"{lapse}\"\n[evolution]\nt_end = 1.0\n"
+            )
+        };
+        let check = |pos: &str, mass: f64, lapse: &str| check_layout(&crate::runfile::parse(&file(pos, mass, lapse)).unwrap());
+        let e = check("[0.03, 0.02, 0.01]", 1.0, "one").unwrap_err();
+        println!("{e}");
+        assert!(e.contains("0.30 cells from a grid point of level 3") && e.contains("pre-collapsed"), "{e}");
+        check("[0.03, 0.02, 0.01]", 1.0, "pre-collapsed").unwrap();
+        check("[0.0625, 0.0625, 0.0625]", 1.0, "one").unwrap();
+        assert!(check("[0.0, 0.0, 0.0]", 1.0, "pre-collapsed").unwrap_err().contains("lies on a grid point"));
+        let e = check("[0.0625, 0.0625, 0.0625]", 100.0, "one").unwrap_err();
+        assert!(e.contains("does not fit in the domain (half-width 8.000"), "{e}");
+        // finest box: half-width 16 × 0.125 = 2; a horizon of radius 2.5 is larger
+        let e = check("[0.0625, 0.0625, 0.0625]", 5.0, "one").unwrap_err();
+        assert!(e.contains("larger than the finest box around it (level 3, half-width 2.000)"), "{e}");
+    }
+
+    /// A puncture outside every box is reported, not a panic (`try_track`; the runner then ends with a message and
+    /// its output, review 5.2).
+    #[test]
+    fn a_puncture_outside_every_box_is_reported() {
+        let rf = crate::runfile::parse("format = 2\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n").unwrap();
+        let r = build(&rf).unwrap();
+        assert_eq!(r.try_track([0.1, 0.0, 0.0], 0.1), Some([0.1, 0.0, 0.0]));
+        assert_eq!(r.try_track([-12530.0, 0.0, 0.0], 0.1), None);
+    }
+
+    /// `check` without the data: the memory estimate is the one `describe` prints.
+    #[test]
+    fn the_memory_estimate_is_what_check_reports() {
+        let rf = crate::runfile::parse("format = 2\n[grid]\nspacing = 0.5\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n").unwrap();
+        let gb = memory_estimate_gb(&rf);
+        assert!((gb - 2.0 * 41f64.powi(3) * 22.0 * 8.0 * 9.0 / 1e9).abs() < 1e-12);
+        assert!(describe(&rf).contains(&format!("about {gb:.2} GB")));
+    }
+
+    /// The run files of this module's ignored tests (`--ignored`, minutes each) are accepted as they are: read and
+    /// checked as `roemer check` does, so a change of the run-file format cannot leave them unable to start unseen
+    /// (review 1.4: the refined collapse test's keys under `[evolution]` after they moved to `[fluid]`).
+    #[test]
+    fn the_ignored_tests_run_files_are_accepted() {
+        for text in [COLLAPSE_RUN, BSSN_PUNCTURE_RUN] {
+            let rf = crate::runfile::parse(text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+            check_layout(&rf).unwrap_or_else(|e| panic!("{e}\n{text}"));
+        }
+    }
+
+    /// The run file of the ignored test `a_collapse_continues_past_horizon_formation` (parsed by a quick test, so that it cannot rot unseen).
+    const COLLAPSE_RUN: &str = r#"
 format = 2
 [grid]
 spacing = 0.25
@@ -1473,6 +1699,16 @@ kind = "horizon"
 every = 1.0
 r0 = 0.5
 "#;
+
+    /// A collapse continues past the formation of the black hole (14 Dec 2026): the unstable star with an inward
+    /// kick 0.05·r/R at h = 0.25 (study 2's collapse_vm005_h025 on the processor) used to stop at t = 54.3 with
+    /// NaN fluxes next to the puncture. With the hydro-excision (default [fluid] excision_lapse = 0.2, inside the
+    /// apparent horizon) it runs on; the horizon first found at t = 41 is the one from before (the excision acts
+    /// only after it), and the black hole's mass settles. About 20 minutes with 6 threads.
+    #[test]
+    #[ignore = "about 20 minutes; run with --ignored"]
+    fn a_collapse_continues_past_horizon_formation() {
+        let text = COLLAPSE_RUN;
         let rf = crate::runfile::parse(text).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_collapse_{}", std::process::id()));
         let mut log = Vec::new();
@@ -1901,15 +2137,8 @@ radius = 3.5
         assert!(theta_z > 1e-8 && at_diff > 1e-8, "the schemes should differ");
     }
 
-    /// A single black hole (m = 1) with BSSN and the moving-puncture gauge to t = 60 M on five levels (finest M/10), as
-    /// the B-form test of roadmap 2g-b ran Z4c: it settles to the trumpet with M_irr ≈ 1 (1.0017 at t = 60). Without
-    /// Θ and damping the constraints in the shell are higher than with Z4c and creep up slowly (H_rms 4.0e-3 at
-    /// t = 20, 7.6e-3 at t = 60, 9.0e-3 at t = 75, about linearly; Z4c with κ₁ = 0.02: 7.7e-4 at t = 60), without
-    /// exponential growth (run 14 Dec 2026).
-    #[test]
-    #[ignore = "about 15 minutes with 6 threads; run with --ignored"]
-    fn a_single_puncture_with_bssn() {
-        let text = r#"
+    /// The run file of the ignored test `a_single_puncture_with_bssn` (parsed by a quick test, so that it cannot rot unseen).
+    const BSSN_PUNCTURE_RUN: &str = r#"
 format = 2
 [grid]
 spacing = 1.6
@@ -1938,6 +2167,16 @@ puncture = 1
 level = 3
 r0 = 0.9
 "#;
+
+    /// A single black hole (m = 1) with BSSN and the moving-puncture gauge to t = 60 M on five levels (finest M/10), as
+    /// the B-form test of roadmap 2g-b ran Z4c: it settles to the trumpet with M_irr ≈ 1 (1.0017 at t = 60). Without
+    /// Θ and damping the constraints in the shell are higher than with Z4c and creep up slowly (H_rms 4.0e-3 at
+    /// t = 20, 7.6e-3 at t = 60, 9.0e-3 at t = 75, about linearly; Z4c with κ₁ = 0.02: 7.7e-4 at t = 60), without
+    /// exponential growth (run 14 Dec 2026).
+    #[test]
+    #[ignore = "about 15 minutes with 6 threads; run with --ignored"]
+    fn a_single_puncture_with_bssn() {
+        let text = BSSN_PUNCTURE_RUN;
         let dir = std::env::temp_dir().join(format!("nr_bssn_bh_{}", std::process::id()));
         run(&crate::runfile::parse(text).unwrap(), "bh", &dir, &[], |_| {}).unwrap();
         let o = RunOutput::read(&dir.join("bh.h5")).unwrap();
@@ -2248,6 +2487,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         fz.fluid.q = q.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect();
         next = cr.f64s()?;
         out = RunOutput::from_bytes(cr.bytes()?)?;
+        note_resume(&mut out, attrs, first as f64 * dt);
         // the horizon searches' last radii (added in 0.5; older checkpoints end before them)
         if cr.1 < cr.0.len() {
             star_horizon_r = cr.f64s()?;
@@ -2290,6 +2530,15 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
                 g.download_into(&mut fz)?;
             }
         }
+        // a state that is not finite is never written: the last good checkpoint stays (the check below then
+        // stops the run)
+        let ck_due = ck_due && {
+            let ok = fz.grid.raw().iter().all(|v| v.is_finite()) && fz.fluid.u.iter().chain(&fz.fluid.q).flatten().all(|v| v.is_finite());
+            if !ok {
+                log(&format!("{name}: t = {t}: the state is not finite: no checkpoint written (the last one is kept)"));
+            }
+            ok
+        };
         if ck_due {
             let mut ck = Ck(CK_FLUID_MAGIC.to_vec());
             ck.bytes(identity[0].as_bytes());
@@ -2303,9 +2552,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
             for tb in tobs.iter().flatten() {
                 ck.f64s(&tb.to_f64s());
             }
-            let tmp = ck_path.with_extension("ckpt.tmp");
-            std::fs::write(&tmp, &ck.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
-            std::fs::rename(&tmp, &ck_path).map_err(|e| format!("{}: {e}", ck_path.display()))?;
+            write_checkpoint(&ck_path, &ck.0)?;
             out.write(&path)?;
             last_ck = std::time::Instant::now();
             if stop_now {
@@ -2414,7 +2661,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     }
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
     out.write(&path)?;
-    let _ = std::fs::remove_file(&ck_path);
+    remove_checkpoints(&ck_path);
     log(&format!("== {name}: completed in {:.0} s, {}", start.elapsed().as_secs_f64(), path.display()));
     Ok(())
 }

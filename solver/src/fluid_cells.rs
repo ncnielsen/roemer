@@ -70,8 +70,8 @@ pub struct CellFluid {
     /// [`crate::fluid_tree::FluidTree::covered_resets`] after each step).
     pub covered_resets: u64,
     /// √γ above which a failed recovery is taken to lie in the strong field at or near a horizon and gives the
-    /// atmosphere (IllinoisGRMHD's `Psi6threshold`; [`STRONG_FIELD_SQRT_GAMMA`] by default). Acts only when the
-    /// excision is on (`excision_lapse` > 0).
+    /// atmosphere ([`STRONG_FIELD_SQRT_GAMMA`] by default; a test like IllinoisGRMHD's `Psi6threshold`, used for
+    /// another purpose there). Acts only when the excision is on (`excision_lapse` > 0), with or without a horizon.
     pub strong_sqrt_gamma: f64,
     /// Failed recoveries reset to the atmosphere in the strong field ([`CellFluid::strong_field`]; moved into
     /// [`crate::fluid_tree::FluidTree::strong_field_resets`] after each step).
@@ -99,9 +99,11 @@ enum Recovered {
 }
 
 /// √γ (= ψ⁶ in conformally flat terms) above which a failed recovery is reset to the atmosphere instead of stopping
-/// the run, when the excision is on: IllinoisGRMHD's `Psi6threshold` ("where Psi^6 > Psi6threshold, we assume we're
-/// inside the horizon in the primitives solver, and certain limits are relaxed or imposed"; its param.ccl default
-/// is 10¹⁰⁰, i.e. off, and runs set it). 30 lies above √γ anywhere in a neutron star (a few) and below its values at
+/// the run, when the excision is on, whether or not a horizon has been found. The test resembles IllinoisGRMHD's
+/// `Psi6threshold` ("where Psi^6 > Psi6threshold, we assume we're inside the horizon in the primitives solver, and
+/// certain limits are relaxed or imposed"; its param.ccl default is 10¹⁰⁰, i.e. off, and runs set it), but there it
+/// only changes the limits on momentum and pressure: a failed recovery gets a cold-pressure (Font) fix and, if that
+/// fails, stops the run; IllinoisGRMHD never resets such a cell to atmosphere. The reset is this software's own choice. 30 lies above √γ anywhere in a neutron star (a few) and below its values at
 /// a newly formed horizon: the 0.9 BNS benchmark's remnant had √γ ≈ 41 at α ≈ 0.20 just outside the excised
 /// radius, where its recovery failed (t = 3960).
 pub const STRONG_FIELD_SQRT_GAMMA: f64 = 30.0;
@@ -362,8 +364,8 @@ impl CellFluid {
     }
 
     /// Whether cell `p` lies in the strong field where a failed recovery gives the atmosphere (the excision on):
-    /// √γ above `strong_sqrt_gamma`, or within [`NEAR_HORIZON`] times the excision radius. As IllinoisGRMHD's
-    /// `Psi6threshold` and the Einstein Toolkit codes, which reset failures at and near a horizon.
+    /// √γ above `strong_sqrt_gamma` (no horizon needed), or within [`NEAR_HORIZON`] times the excision radius (also
+    /// outside the horizon, between 1 and 1.2 of its radius). The software's own rule: see [`STRONG_FIELD_SQRT_GAMMA`].
     fn strong_field(&self, p: usize) -> bool {
         if self.excision_lapse <= 0.0 {
             return false;

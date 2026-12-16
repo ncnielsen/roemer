@@ -210,9 +210,7 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
     for tb in tracers.iter().flatten() {
         c.f64s(&tb.to_f64s());
     }
-    let tmp = path.with_extension("ckpt.tmp");
-    std::fs::write(&tmp, &c.0).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+    super::write_checkpoint(path, &c.0)
 }
 
 /// What a checkpoint holds besides the tree: its run file's identity, the step, the stars' positions, the observers'
@@ -474,6 +472,10 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             // the horizons' centres as the original last found them (its observers in the same places)
             if let (Some(v), true) = (saved.out.attr(HORIZON_CENTRES), original.observe.len() == rf.observe.len()) {
                 out.set_attr(HORIZON_CENTRES, v);
+                // ... and the excised radius (the largest horizon radius the original found)
+                if let Some(v) = saved.out.attr(EXCISION_RADIUS) {
+                    out.set_attr(EXCISION_RADIUS, v);
+                }
             }
             if !same_step {
                 out.set_attr("branch_t0", &format!("{t0}"));
@@ -501,6 +503,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 if let Some(v) = out.attr("branch_t0") {
                     t0 = v.parse().map_err(|_| format!("{}: branch_t0 = {v} is not a number", ck_path.display()))?;
                 }
+                super::note_resume(&mut out, attrs, t0 + first as f64 * dt);
                 log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
             }
         }
@@ -528,6 +531,9 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         best
     };
     let (mut r_exc, mut c_exc) = excision(&horizon_r, &hcen);
+    // a resumed run: the largest radius found so far (kept in the output's `excision_radius`; the horizon may have
+    // shrunk since), so that it excises the same sphere as a run straight through
+    r_exc = resumed_excision_radius(r_exc, out.attr(EXCISION_RADIUS));
     ft.set_excision(excision_lapse, r_exc, c_exc);
     // on the GPU, the processor objects are brought up to date only when an observer, a tracer step or a
     // checkpoint needs them (or at the end), and D and ρ after every step when the stars are tracked; the steps
@@ -561,6 +567,16 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 g.download_into(&mut ft)?;
             }
         }
+        // the whole state (every box's spacetime, its parent's earlier state, the fluid's conserved and primitive
+        // variables) is checked first: a state that is not finite is never written, the last good checkpoint
+        // (and the one before it, `.ckpt.prev`) stays, and the check below stops the run
+        let ck_due = ck_due && {
+            let bad = non_finite_anywhere(&ft);
+            if let Some(wh) = &bad {
+                log(&format!("{name}: t = {t}: the state is not finite ({wh}): no checkpoint written (the last one is kept)"));
+            }
+            bad.is_none()
+        };
         if ck_due {
             save(&ck_path, &identity[0], s, &ft, RunVars { tracked: &tracked, next: &next, horizon_r: &horizon_r, tracers: &tobs }, &out)?;
             out.write(&path)?;
@@ -697,6 +713,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
             r_exc = r_new.max(r_exc);
             c_exc = c_new;
+            out.set_attr(EXCISION_RADIUS, &format!("{r_exc:?}"));
             ft.set_excision(excision_lapse, r_exc, c_exc);
             if let Some(g) = gpu.as_mut() {
                 g.set_excision(excision_lapse, r_exc, c_exc);
@@ -713,9 +730,14 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         let strong = gpu.as_ref().map_or(ft.strong_field_resets(), |g| g.strong_field_resets());
         if strong > strong_logged {
             if strong_logged == 0 {
-                log(&format!("{name}: t = {t:.3}: a failed recovery in the strong field near the horizon (√γ > {} or r < {:.3}), reset to the atmosphere; counted from here", crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA, crate::fluid_cells::NEAR_HORIZON * r_exc));
+                let where_ = if r_exc > 0.0 {
+                    format!("√γ > {} or r < {:.3}, 1.2 horizon radii", crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA, crate::fluid_cells::NEAR_HORIZON * r_exc)
+                } else {
+                    format!("√γ > {}; no horizon yet", crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA)
+                };
+                log(&format!("{name}: t = {t:.3}: a failed recovery in the strong field ({where_}), reset to the atmosphere; counted from here"));
             }
-            out.set_attr("strong_field_resets", &format!("{strong} failed recoveries in the strong field near the horizon reset to the atmosphere (to t = {t}, counted since the run or its resume started)"));
+            out.set_attr("strong_field_resets", &format!("{strong} failed recoveries in the strong field (√γ > {}, or within {} horizon radii) reset to the atmosphere (to t = {t}, counted since the run or its resume started)", crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA, crate::fluid_cells::NEAR_HORIZON));
         }
         strong_logged = strong;
         if s % 10 == 0 {
@@ -808,7 +830,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     }
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
     out.write(&path)?;
-    let _ = std::fs::remove_file(&ck_path);
+    super::remove_checkpoints(&ck_path);
     log(&format!("== {name}: completed in {:.0} s, {}", start.elapsed().as_secs_f64(), path.display()));
     Ok(())
 }
@@ -819,6 +841,42 @@ mod tests;
 /// The output attribute with each observer's horizon centre ("x y z; x y z; …", one per observer, `{:?}` so that a
 /// resumed run reads back the same bits).
 const HORIZON_CENTRES: &str = "horizon_centres";
+
+/// The output attribute with the excised region's radius, the largest horizon radius found so far (`{:?}`, so
+/// that a resumed run reads back the same bits). Checkpoints written before 0.9 lack it: they resume from the
+/// last radius found, as before.
+const EXCISION_RADIUS: &str = "excision_radius";
+
+/// The excised radius of a resumed run: the largest of `from_horizons` (the horizons last found) and the radius
+/// kept in [`EXCISION_RADIUS`] (`kept`); `from_horizons` alone when no horizon has been found (or the excision is
+/// off) or nothing readable was kept.
+fn resumed_excision_radius(from_horizons: f64, kept: Option<&str>) -> f64 {
+    match kept.and_then(|v| v.parse::<f64>().ok()) {
+        Some(r) if from_horizons > 0.0 && r.is_finite() => from_horizons.max(r),
+        _ => from_horizons,
+    }
+}
+
+/// Where the state of `ft` is not finite, if anywhere: [`first_non_finite`]'s spacetime and conserved variables,
+/// and also the parents' earlier states and the primitive variables (all of which a checkpoint holds).
+fn non_finite_anywhere(ft: &FluidTree) -> Option<String> {
+    let raw_ok = ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite()));
+    let u_ok = ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()));
+    if !raw_ok || !u_ok {
+        return Some(first_non_finite(ft));
+    }
+    for (l, level) in ft.tree.levels.iter().enumerate() {
+        for i in 0..level.len() {
+            if ft.tree.older(l, i).is_some_and(|o| o.iter().any(|v| !v.is_finite())) {
+                return Some(format!("the earlier state of box ({l}, {i})"));
+            }
+            if ft.fluids[l][i].q.iter().flatten().any(|v| !v.is_finite()) {
+                return Some(format!("the primitive variables of box ({l}, {i})"));
+            }
+        }
+    }
+    None
+}
 
 /// The centres of [`HORIZON_CENTRES`], if there are `n` of three numbers each.
 fn parse_centres(v: &str, n: usize) -> Option<Vec<[f64; 3]>> {

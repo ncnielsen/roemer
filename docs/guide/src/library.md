@@ -81,7 +81,9 @@ numerical_relativity::simulation::remove_checkpoint(std::path::Path::new("run.ck
 ```
 
 A checkpoint is written atomically, and the previous one is kept as `.prev`. A state that
-has blown up (NaN or infinity) is never written. The one thing to get right is the order: remove the
+has blown up (NaN or infinity) is never written. (The same holds for the run-file runners `roemer` uses, vacuum, star
+on one level and stars on refined levels, since release 0.9: each checks its whole state before writing a checkpoint
+and keeps the one before as `.ckpt.prev`.) The one thing to get right is the order: remove the
 checkpoint only after your results are on disk. Then a kill at any moment loses nothing.
 
 ## Measurements on a grid
