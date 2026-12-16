@@ -812,6 +812,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 16 Dec 2026, 02:41: coarse BNS run (dissipation 0.5) stable through the post-merger phase (jitter 0.004–0.008, H_rms ~1e-4); the remnant collapses from t ≈ 4700 (α_c 0.31 → 0.13 at 4782, ρ_c 2.8e-3 → 5.9e-3), later than Cook et al.'s ≈ 3860; the run failed at t = 4782 with NaN/con2prim failure in level 1 at (−18, 6, −6), a point covered by finer levels, before a horizon was found. Checkpoint from ~t 4600 kept (~/runs/bns_n64_ckpt_keep on iconia). Helper investigating covered-cell failures and the collapse handling (horizon search cadence, excision). The 4090 continues with the queued GPU test suites. Rename to roemer pushed to release-0.9-rc (cdc59ff); interface cleanup A1–A6 helper started.
 - 16 Dec 2026, 01:14: user: the cluster crate is `numerical-relativity-cluster` (consistent with the library crates); the command stays `roemer cluster`.
 - 16 Dec 2026, 01:08: user: the farm becomes `roemer cluster` (crate `roemer-cluster`), as it grows into distributed computing (4a/4b).
 - 16 Dec 2026, 00:53: user decisions on the interface review: A1–A6 before 0.9; B at the start of 0.10; legacy to an archive; the pump's format-0 files converted and the format-0 reader removed.
