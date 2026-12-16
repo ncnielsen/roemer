@@ -215,17 +215,27 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
     std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-type Restored = (usize, Vec<[f64; 3]>, Vec<f64>, Vec<f64>, RunOutput);
+/// What a checkpoint holds besides the tree: its run file's identity, the step, the stars' positions, the observers'
+/// next times and horizon radii, the output, and one state per tracer observer.
+struct Saved {
+    step: usize,
+    tracked: Vec<[f64; 3]>,
+    next: Vec<f64>,
+    horizon_r: Vec<f64>,
+    out: RunOutput,
+    tracers: Vec<Vec<f64>>,
+}
 
-fn load(path: &Path, identity: &[String; 2], ft: &mut FluidTree, tracers: &mut [Option<crate::tracers::TracerObserver>]) -> Result<Option<Restored>, String> {
+/// Read the checkpoint at `path` into `ft` (None if there is none), after `accept` has accepted its run file's
+/// identity (the same run file to resume; [`branch::check`] to branch).
+fn load(path: &Path, ft: &mut FluidTree, accept: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<Option<Saved>, String> {
     let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
     let mut c = CkRead(&bytes, 0);
     if c.take(8)? != CK_TREE_FLUID_MAGIC {
         return Err(format!("{}: not a checkpoint of a refined fluid run", path.display()));
     }
-    if !super::same_run(&c.bytes()?, identity) {
-        return Err(format!("{}: written by a different run file; remove it to start again", path.display()));
-    }
+    let identity = c.bytes()?;
+    accept(&String::from_utf8_lossy(&identity)).map_err(|e| format!("{}: {e}", path.display()))?;
     let step = c.u64()? as usize;
     let t = c.f64s()?[0];
     let n_levels = c.u64()? as usize;
@@ -279,10 +289,11 @@ fn load(path: &Path, identity: &[String; 2], ft: &mut FluidTree, tracers: &mut [
     let next = c.f64s()?;
     let horizon_r = c.f64s()?;
     let out = RunOutput::from_bytes(c.bytes()?)?;
-    for tb in tracers.iter_mut().flatten() {
-        tb.restore(&c.f64s()?)?;
+    let mut tracers = Vec::new();
+    while c.1 < bytes.len() {
+        tracers.push(c.f64s()?);
     }
-    Ok(Some((step, tracked, next, horizon_r, out)))
+    Ok(Some(Saved { step, tracked, next, horizon_r, out, tracers }))
 }
 
 /// The `horizon` observer's faster cadence in a collapse: (`fast_below_lapse`, default 0.3, 0 turns it off;
@@ -387,20 +398,110 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         out.declare(n, &refs);
     }
     let dt = rf.evolution.courant * rf.grid.spacing;
-    let steps = (rf.evolution.t_end / dt).round() as usize;
     let mut next: Vec<f64> = vec![0.0; rf.observe.len()];
     let mut horizon_r: Vec<f64> = vec![0.0; rf.observe.len()];
     let mut tracked: Vec<[f64; 3]> = followed.iter().map(|s| s.position).collect();
     let mut first = 0usize;
+    // the time of step 0: 0, except in a run branched from a checkpoint with another time step, whose steps count
+    // from the checkpoint's time (kept in the output's `branch_t0` for its own resumes)
+    let mut t0 = 0.0f64;
     ft.set_excision(excision_lapse, 0.0, centre);
-    if let Some((step, tr, nx, hr, saved)) = load(&ck_path, &identity, &mut ft, &mut tobs)? {
-        first = step;
-        tracked = tr;
-        next = nx;
-        horizon_r = hr;
-        out = saved;
-        log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
+    let same_file = |id: &str| if super::same_run(id.as_bytes(), &identity) { Ok(()) } else { Err("written by a different run file; remove it to start again".to_string()) };
+    match (ck_path.exists(), &opts.branch_from) {
+        (false, Some(from)) => {
+            if !from.exists() {
+                return Err(format!("--from {}: no such checkpoint", from.display()));
+            }
+            let mut original = None;
+            let saved = load(from, &mut ft, &mut |id| {
+                original = Some((branch::check(id, rf)?, id.to_string()));
+                Ok(())
+            })?
+            .ok_or_else(|| format!("--from {}: cannot be read", from.display()))?;
+            let (original, original_identity) = original.expect("checked");
+            let dt_original = original.courant * rf.grid.spacing;
+            let t_ck = saved.step as f64 * dt_original;
+            let same_step = dt_original.to_bits() == dt.to_bits();
+            if same_step {
+                first = saved.step;
+            } else {
+                t0 = t_ck;
+                // the parents' earlier states are a step of the original apart: interpolate linearly in time at the
+                // first step, as after a regrid
+                for l in 0..ft.tree.levels.len() {
+                    for i in 0..ft.tree.levels[l].len() {
+                        ft.tree.set_older(l, i, None);
+                    }
+                }
+            }
+            tracked = saved.tracked;
+            // the original's tracer states belong to its tracer observers, in order
+            let tracer_index: Vec<usize> = (0..original.observe.len()).filter(|&j| original.observe[j].contains("kind: \"tracers\"")).collect();
+            if tracer_index.len() != saved.tracers.len() || original.tracer_observers() != saved.tracers.len() {
+                return Err(format!("--from {}: the tracer states do not match the original's observers", from.display()));
+            }
+            let mut kept = Vec::new();
+            for (i, o) in rf.observe.iter().enumerate() {
+                if original.same_observer(i, o) && (tobs[i].is_none() || same_step) {
+                    next[i] = saved.next[i];
+                    horizon_r[i] = saved.horizon_r[i];
+                    if let Some(tb) = tobs[i].as_mut() {
+                        let k = tracer_index.iter().position(|&j| j == i).expect("a tracer observer");
+                        tb.restore(&saved.tracers[k])?;
+                        tb.declare(&mut out);
+                    }
+                    kept.push((i + 1).to_string());
+                } else if o.every > 0.0 {
+                    // a new observer: its outputs at the multiples of `every` from the checkpoint's time on
+                    let mut n = 0.0;
+                    while n < t_ck - 1e-9 {
+                        n += o.every;
+                    }
+                    next[i] = n;
+                }
+            }
+            out.set_attr("branch_from", &std::fs::canonicalize(from).unwrap_or(from.clone()).display().to_string());
+            out.set_attr("branch_time", &format!("{t_ck}"));
+            out.set_attr("branch_step", &format!("{} (of the original run, time step {dt_original})", saved.step));
+            // the original's run file as roemer stored it in its output, else its identity
+            out.set_attr("branch_original_run_file", saved.out.attr("run_file").unwrap_or(&original_identity));
+            for k in ["version", "git_commit"] {
+                if let Some(v) = saved.out.attr(k) {
+                    out.set_attr(&format!("branch_original_{k}"), v);
+                }
+            }
+            out.set_attr("branch_observers_continued", &kept.join(", "));
+            if !same_step {
+                out.set_attr("branch_t0", &format!("{t0}"));
+            }
+            log(&format!(
+                "{name}: branched from {} at t = {t_ck}{}; observers continued: [{}]",
+                from.display(),
+                if same_step { String::new() } else { format!(" (time step {dt_original} → {dt}; steps counted from there)") },
+                kept.join(", ")
+            ));
+        }
+        _ => {
+            if let Some(saved) = load(&ck_path, &mut ft, &mut |id| same_file(id))? {
+                if saved.tracers.len() != tobs.iter().flatten().count() {
+                    return Err(format!("{}: the tracer states do not match the observers", ck_path.display()));
+                }
+                for (tb, v) in tobs.iter_mut().flatten().zip(&saved.tracers) {
+                    tb.restore(v)?;
+                }
+                first = saved.step;
+                tracked = saved.tracked;
+                next = saved.next;
+                horizon_r = saved.horizon_r;
+                out = saved.out;
+                if let Some(v) = out.attr("branch_t0") {
+                    t0 = v.parse().map_err(|_| format!("{}: branch_t0 = {v} is not a number", ck_path.display()))?;
+                }
+                log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
+            }
+        }
     }
+    let steps = ((rf.evolution.t_end - t0) / dt).round() as usize;
     // the excised region: inside the largest of the horizons last found, about its observer's centre
     let excision = |hr: &[f64]| -> (f64, [f64; 3]) {
         if excision_lapse <= 0.0 {
@@ -436,7 +537,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let mut strong_logged = 0u64;
     let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
     for s in first..=steps {
-        let t = s as f64 * dt;
+        let t = t0 + s as f64 * dt;
         let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
         let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
         let mut fresh = true;
@@ -628,7 +729,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     }
                 }
             }
-            let t_now = (s + 1) as f64 * dt;
+            let t_now = t0 + (s + 1) as f64 * dt;
             if let Some(from) = follow_from {
                 let target = match (rf.grid.chains_from, rf.grid.follow) {
                     (Some(_), _) => FollowTarget::Punctures(&tracked),
