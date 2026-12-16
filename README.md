@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/nr-logo-dark.svg"><img src="docs/logo/nr-logo-light.svg" alt="Roemer (NR)" width="320"></picture></p>
+<p align="center"><img src="https://numericalsolution.com/img/roemer/roemer-lockup.svg" alt="Rømer" width="420"></p>
 
 # Roemer
 

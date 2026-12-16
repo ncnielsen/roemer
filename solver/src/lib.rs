@@ -1,4 +1,4 @@
-#![doc(html_logo_url = "https://numericalsolution.com/img/nr/nr-mark.svg", html_favicon_url = "https://numericalsolution.com/img/nr/nr-mark.ico")]
+#![doc(html_logo_url = "https://numericalsolution.com/img/roemer/roemer-mark.svg", html_favicon_url = "https://numericalsolution.com/img/roemer/roemer-mark.ico")]
 //! # Roemer
 //!
 //! Roemer is open numerical-relativity software in Rust; this crate, `numerical-relativity`, is its core (the
