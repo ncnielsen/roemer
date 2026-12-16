@@ -6,6 +6,19 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Removed
+- **Breaking:** run files of format 0 (the spacetime-pumping study's older `key = value` form) are no longer read:
+  the pump extension claims format 1 only, `numerical_relativity_pump::runfile::parse_any` refuses format 0 with a
+  note on converting, `RunSpec::parse` is crate-private and `RunSpec::read` reads format 1, and the extension no
+  longer offers `roemer convert`. Convert old files with roemer 0.9 (`cargo install roemer --version 0.9.1
+  --features pump`, then `roemer convert FILE.run`). The repository's 124 run files in
+  `studies/spacetime-pumping/runs/phase_d/` were converted that way (every configuration identical before and
+  after) and the `.run` inputs removed; the copies inside result folders are kept as written.
+
+### Changed
+- The pump study's runs write their run-file copy (and the run file in `<name>.provenance.txt`) in format 1, as
+  `<name>.toml`, instead of `<name>.run` in format 0. `tools/phase_d_ladder.py` reads either.
+
 ## [0.9.1] — 2026-12-16
 
 Documentation and packaging only; the code is 0.9.0's, every result the same bit for bit.

@@ -1,10 +1,10 @@
-//! The spacetime-pumping study as a `roemer` extension (roadmap 6x-g): its run files (format 1, frozen, and the
-//! older `key = value` form, format 0), its runner and its conversion from format 0 to format 1.
+//! The spacetime-pumping study as a `roemer` extension (roadmap 6x-g): its run files (format 1, frozen) and its
+//! runner. Format-0 files (`key = value`) are no longer read since 0.10 (Breaking): roemer 0.9 converts them.
 //! Enabled with `cargo install roemer --features pump`; results are the same as before the extension interface.
 use crate::phase_c::InitialData;
 use crate::phase_d::{needs_initial_data, run_spec, run_spec_prepared};
 use crate::pump::Focus;
-use crate::runfile::{is_toml, parse_any, to_toml};
+use crate::runfile::{is_toml, parse_any};
 use numerical_relativity::extension::{Extension, Prepared};
 use std::path::Path;
 
@@ -17,14 +17,12 @@ impl Extension for Pump {
     }
 
     fn about(&self) -> &'static str {
-        "the spacetime-pumping study: run files of format 1 (frozen) and format 0, with the linear partner"
+        "the spacetime-pumping study: run files of format 1 (frozen), with the linear partner"
     }
 
     fn claims(&self, text: &str) -> bool {
-        if !is_toml(text) {
-            return true; // format 0: `key = value` lines
-        }
-        text.parse::<toml::Table>().ok().and_then(|t| t.get("format").and_then(|v| v.as_integer())) == Some(1)
+        // format 1 only; format 0 (`key = value` lines) is no longer read (0.10)
+        is_toml(text) && text.parse::<toml::Table>().ok().and_then(|t| t.get("format").and_then(|v| v.as_integer())) == Some(1)
     }
 
     fn check(&self, name: &str, text: &str) -> Result<String, String> {
@@ -45,10 +43,6 @@ impl Extension for Pump {
     fn run(&self, name: &str, text: &str, out: &Path, log: &mut dyn FnMut(&str)) -> Result<(), String> {
         let s = parse_any(text)?;
         run_spec(&s, out, name, |l| log(l)).map_err(|e| e.to_string())
-    }
-
-    fn convert(&self, text: &str) -> Option<Result<String, String>> {
-        Some(parse_any(text).map(|s| to_toml(&s)))
     }
 
     fn evolves_on_gpu(&self, text: &str) -> bool {

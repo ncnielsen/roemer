@@ -10,6 +10,7 @@ cd ~/git/tensor
 R=studies/spacetime-pumping/runs/phase_d
 exec 9>/tmp/phase_d_cpu_queue.lock
 flock -n 9 || { echo "queue_rate2_cpu.sh: already running (lock held)"; exit 1; }
-FILES="$R/r2c_linear.run $R/r2c_eps1e-6.run $R/r2c_eps3e-2.run $R/r2c_eps1e-2.run $R/r2c_eps2e-3.run $R/r2c_eps1e-1.run"
+# 0.10: the inputs are now the format-1 .toml files (the format-0 .run inputs were converted losslessly and removed)
+FILES="$R/r2c_linear.toml $R/r2c_eps1e-6.toml $R/r2c_eps3e-2.toml $R/r2c_eps1e-2.toml $R/r2c_eps2e-3.toml $R/r2c_eps1e-1.toml"
 ./target-gpu/release/examples/phase_d --check $FILES > /dev/null || { echo "queue_rate2_cpu.sh: run-file check failed"; exit 1; }
 exec env RAYON_NUM_THREADS=24 nice -n 10 ./target-gpu/release/examples/phase_d $FILES

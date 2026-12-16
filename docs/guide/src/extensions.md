@@ -132,8 +132,8 @@ change in the software could break it unnoticed. Two tests prevent that for the 
 - `roemer`'s test `extension_features` builds `roemer` with every extension feature listed in its `Cargo.toml`
   (`[package.metadata.roemer] extensions`), and checks that each is registered.
 - Each extension's crate tests the extension through `roemer`'s library: which files it claims, that every run
-  file of the study checks, and that its runs work. The pumping study's test also runs a file and its converted
-  form and requires the same bytes.
+  file of the study checks, and that its runs work. The pumping study's test also requires the same bytes whether
+  the next run's initial data are prepared ahead or not.
 
 Both run with `cargo test --workspace`. If you're adding a new extension to the repository, it adds its feature to
 `roemer/Cargo.toml` (the feature, the `extensions` list) and one line in `builtin_extensions()`, and brings a test
@@ -142,9 +142,9 @@ of its own.
 ## The pumping study as an example
 
 If you'd like to see a real one, `studies/spacetime-pumping/src/extension.rs` is a complete extension in about
-eighty lines: it claims the study's run files (format 1 and the older `key = value` form), checks that the light
-pulses fit the box, runs the nonlinear code and its linear partner, prepares its CTT initial data ahead, and
-converts format 0 to format 1. Its results are byte for byte those of the program before the extension interface
+eighty lines: it claims the study's run files (format 1), checks that the light pulses fit the box, runs the
+nonlinear code and its linear partner, and prepares its CTT initial data ahead. (Until 0.9 it also read the older
+`key = value` form and converted it to format 1.) Its results are byte for byte those of the program before the extension interface
 existed.
 
 ## Not yet

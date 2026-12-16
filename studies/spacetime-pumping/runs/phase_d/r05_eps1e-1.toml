@@ -1,0 +1,41 @@
+format = 1
+
+[pump]
+emitters = 4
+ring_radius = 3.0
+impact_parameter = 1.0
+cycles = 3
+interval = 0.5
+wavelength = 1.5
+width = 0.8
+amplitude = 0.300818
+polarisation = "linear"
+tilt_degrees = 0.0
+
+[grid]
+h = 0.11
+half = 14.0
+t_end = 26.0
+eps_ko = 0.05
+radpower = 4.0
+sample_every = 4
+
+[gauge]
+lapse = "1+log"
+shift = "gamma-driver"
+kappa1 = 0.02
+kappa2 = 0.0
+eta = 2.0
+
+[observe]
+radii = [8.0, 9.0]
+n_theta = 24
+cap_cos = 0.5
+adm_radius = 12.0
+inner_radii = [1.0, 2.0]
+
+[run]
+codes = ["nonlinear"]
+gpu = true
+integrator = "rk4"
+checkpoint_minutes = 15.0

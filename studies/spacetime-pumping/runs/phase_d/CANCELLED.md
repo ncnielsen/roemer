@@ -12,3 +12,11 @@ Not to be resumed (both queues paused since 14 Dec):
 - Also dropped: rate 2 on finer grids, the larger box for the rate-1.5 runs, more turns.
 
 The results, run files and checkpoints are kept as they are. Both queue scripts now refuse to start.
+
+## 0.10: the run files converted to format 1
+
+In release 0.10 the 124 run files here were converted from format 0 (`key = value`, `<name>.run`) to format 1
+(TOML, `<name>.toml`) with roemer 0.9.1's `roemer convert`; every file's configuration was checked identical
+before and after (`to_text()` equal), and the `.run` inputs were removed, since 0.10 no longer reads format 0. The
+queue scripts name the `.toml` files (they still refuse to start). The copies of the run files inside the result
+folders (`results/phase_d/<name>.run`) are kept as they were written; runs from 0.10 on write `<name>.toml` there.

@@ -2,7 +2,8 @@
 """Phase D: the epsilon ladder of one protocol against its linear partner
 (research plan, "Falsification criteria" and Phase D).
 
-Inputs (from studies/spacetime-pumping/examples/phase_d.rs): <dir>/<prefix>*.run and their
+Inputs (from studies/spacetime-pumping/examples/phase_d.rs): <dir>/<prefix>*.toml (run-file copies
+written since 0.10; older result folders have <prefix>*.run) and their
 outputs <name>.csv, summary.csv, ffi_summary.csv, and the linear partner
 lin_<linear>.csv. Every nonlinear run must share the linear run's grid and
 protocol apart from the amplitude.
@@ -57,8 +58,17 @@ OMEGA0 = "1"
 
 
 def read_run(name):
-    """key -> value of <name>.run (written by the runner with every key)."""
+    """key -> value of the run-file copy <name>.toml (format 1, since 0.10) or <name>.run (format 0, before),
+    written by the runner with every key. The keys used here are named the same in both formats."""
     spec = {}
+    if os.path.exists(DIR + name + ".toml"):
+        import tomllib
+        with open(DIR + name + ".toml", "rb") as f:
+            for sec, table in tomllib.load(f).items():
+                if isinstance(table, dict):
+                    for k, v in table.items():
+                        spec[k] = ", ".join(map(str, v)) if isinstance(v, list) else str(v)
+        return spec
     for line in open(DIR + name + ".run"):
         line = line.split("#")[0].strip()
         if "=" in line:
@@ -117,8 +127,8 @@ def main():
         return
     lin_spec = read_run(LINEAR)
     runs = sorted(
-        f[:-4] for f in os.listdir(DIR)
-        if f.startswith(PREFIX) and f.endswith(".run") and os.path.exists(DIR + f[:-4] + ".csv")
+        {f.rsplit(".", 1)[0] for f in os.listdir(DIR)
+         if f.startswith(PREFIX) and f.endswith((".run", ".toml")) and os.path.exists(DIR + f.rsplit(".", 1)[0] + ".csv")}
     )
     summ = by_name(DIR + "summary.csv")
     ffi = by_name(DIR + "ffi_summary.csv")

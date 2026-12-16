@@ -80,15 +80,16 @@ All radii must lie at least 1 inside the box.
 
 ## Older run files
 
-If you have files in the older `key = value` form (format 0), they're read as before, with the same keys
-unsectioned (`evolve_lapse`, `harmonic` and `evolve_shift` instead of `lapse`/`shift`).
-You can convert them with:
+Files in the older `key = value` form (format 0: the same keys unsectioned, with `evolve_lapse`, `harmonic` and
+`evolve_shift` instead of `lapse`/`shift`) are no longer read since 0.10. Convert them with roemer 0.9:
 
 ```sh
+cargo install roemer --version 0.9.1 --features pump
 roemer convert old.run      # writes old.toml
 ```
 
-The conversion is lossless: both files give the same configuration.
+The conversion is lossless: both files give the same configuration. The repository's own files were converted
+this way in 0.10.
 
 ## Format 2
 
@@ -445,7 +446,8 @@ policy for changes:
   An older file is upgraded in memory when it is read, step by step, so a file written for any earlier format
   still runs; only the newest format has a runner.
 - **`roemer convert`** writes the upgraded file next to the old one, so it can be edited in the new format
-  (today it converts the older `key = value` files to format 1, with `--features pump`).
+  (roemer 0.9 converted the older `key = value` files to format 1, with `--features pump`; 0.10 no longer reads
+  them, after the repository's files were converted).
 - **The repository moves first.** A release that introduces format N converts the repository's own run files,
   and a test checks that every run file in the repository parses with the current reader.
 - **Results are not rewritten.** The copy of a run file stored with its results records what actually ran and

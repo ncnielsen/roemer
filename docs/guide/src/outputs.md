@@ -51,11 +51,12 @@ cut-off frequency ω₀ and radius:
 name, omega0, radius, E_ffi, J_ffi, E_caps_ffi, J_caps_ffi
 ```
 
-## `<name>.run` and `<name>.provenance.txt`
+## `<name>.toml` and `<name>.provenance.txt`
 
 These two files let you tell, long afterwards, exactly what produced a result.
 
-- `<name>.run` is the run file as read, with every value explicit.
+- `<name>.toml` is the run file as read, with every value explicit (format 1). Result folders written before
+  0.10 have `<name>.run` instead, the same in the older `key = value` form.
 - `<name>.provenance.txt` records the program version, the git commit it was built from
   (`-modified` if the source had uncommitted changes) and the run file.
 

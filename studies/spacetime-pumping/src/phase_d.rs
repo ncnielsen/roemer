@@ -2,16 +2,21 @@
 //!
 //! A *run file* fixes one scan point: the pump protocol, the grid, the
 //! diagnostics and which codes to run (the nonlinear Z4c–Maxwell code and/or
-//! the linear partner). Format: one `key = value` per line, `#` starts a
-//! comment, unknown keys are errors, missing keys keep the Phase C baseline
-//! ([`PhaseCConfig::baseline`]). Lists are comma separated. Example:
+//! the linear partner). Run files are TOML, format 1 ([`crate::runfile`]):
+//! unknown keys are errors, missing keys keep the Phase C baseline
+//! ([`PhaseCConfig::baseline`]). Internally a file is translated to the older
+//! `key = value` form (format 0, no longer read from files since 0.10) and
+//! parsed here, so every key means what it always meant. Example:
 //!
-//! ```text
-//! # baseline protocol at ε ≈ 2·10⁻³
-//! amplitude = 0.042426
+//! ```toml
+//! format = 1
+//! [pump]
+//! amplitude = 0.042426   # ε ≈ 2·10⁻³
+//! [grid]
 //! h = 0.1486
-//! half = 15
-//! codes = nonlinear, linear
+//! half = 15.0
+//! [run]
+//! codes = ["nonlinear", "linear"]
 //! gpu = true
 //! ```
 //!
@@ -19,8 +24,10 @@
 //! the `gpu` crate instead of RK4: about half the GPU memory, so twice the
 //! grid points fit (pump-rate runs at h ≈ 0.075).
 //!
-//! [`RunSpec::to_text`] writes every key, so writing, parsing and writing
-//! again gives the same text (test R1). [`run_spec`] runs the codes with
+//! [`RunSpec::to_text`] writes every key in the `key = value` form, so writing,
+//! parsing and writing again gives the same text (test R1); the run-file copy
+//! in a result folder is `<name>.toml`, every key explicit
+//! ([`crate::runfile::to_toml`]). [`run_spec`] runs the codes with
 //! checkpoints and writes the outputs (test R3); a point whose output exists
 //! and has no checkpoint left is skipped, so a stopped scan restarts with the
 //! same command.
@@ -112,8 +119,9 @@ impl RunSpec {
         s
     }
 
-    /// Parse a run file (see the module documentation).
-    pub fn parse(text: &str) -> Result<Self, String> {
+    /// Parse the `key = value` form (format 0), which is now only the internal form a format-1 file is translated to
+    /// (see [`crate::runfile`]); format-0 files are no longer read (0.10).
+    pub(crate) fn parse(text: &str) -> Result<Self, String> {
         // missing keys keep the Phase C baseline; the amplitude (which sets ε)
         // must be given
         let mut spec = RunSpec { cfg: PhaseCConfig::baseline(f64::NAN), nonlinear: true, linear: false };
@@ -247,7 +255,7 @@ impl RunSpec {
 
     pub fn read(path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        Self::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+        crate::runfile::parse_any(&text).map_err(|e| format!("{}: {e}", path.display()))
     }
 }
 
@@ -362,7 +370,8 @@ pub fn write_outputs(dir: &Path, name: &str, cfg: &PhaseCConfig, r: &PhaseCResul
 
 /// Run the codes of `spec` under `name` (the linear run is `lin_<name>`),
 /// resumable through checkpoints in `<dir>/checkpoints/`, and write the
-/// outputs to `dir`. The run file itself is copied to `<dir>/<name>.run`.
+/// outputs to `dir`. The run file itself is copied to `<dir>/<name>.toml` (format 1, every key explicit; result
+/// folders written before 0.10 have `<name>.run`, format 0).
 pub fn run_spec(spec: &RunSpec, dir: &Path, name: &str, log: impl FnMut(&str)) -> std::io::Result<()> {
     run_spec_prepared(spec, dir, name, None, log)
 }
@@ -396,7 +405,7 @@ pub fn run_spec_prepared(spec: &RunSpec, dir: &Path, name: &str, mut prepared: O
         }
         // the run-file copy describes the CSV next to it: write it only when a job really runs
         // (review C1), atomically
-        write_atomic(&dir.join(format!("{name}.run")), spec.to_text().as_bytes())?;
+        write_atomic(&dir.join(format!("{name}.toml")), crate::runfile::to_toml(spec).as_bytes())?;
         cfg.checkpoint = Some(ckpt.clone());
         let start = std::time::Instant::now();
         log(&format!("== {job}: n = {}, h = {:.4}, {}", cfg.n(), cfg.spacing(), if linear { "linear code" } else if cfg.gpu { "nonlinear, GPU" } else { "nonlinear, CPU" }));
@@ -507,7 +516,9 @@ mod tests {
                 rows.len(), last[0], last[col("jz_r2")], last[col("lz_r2")], last[col("S_r2")], last[col("adm_jz")], last[col("lz_r8.5")]
             );
         }
-        assert!(dir.join("r3.run").exists() && dir.join("summary.csv").exists() && dir.join("ffi_summary.csv").exists());
+        assert!(dir.join("r3.toml").exists() && dir.join("summary.csv").exists() && dir.join("ffi_summary.csv").exists());
+        let copy = std::fs::read_to_string(dir.join("r3.toml")).unwrap();
+        assert_eq!(crate::runfile::parse_any(&copy).unwrap().to_text(), spec.to_text(), "the run-file copy reads back the same");
         assert!(!dir.join("checkpoints/r3.ckpt").exists(), "checkpoint not removed after completion");
         assert!(!dir.join("checkpoints/r3.ckpt.prev").exists(), "previous checkpoint not removed after completion");
         // a finished point is skipped when the file is run again
@@ -533,6 +544,6 @@ fn provenance(spec: &RunSpec) -> String {
         "numerical-relativity-pump {}\ngit commit {}\n\n{}",
         env!("CARGO_PKG_VERSION"),
         option_env!("NR_GIT_COMMIT").unwrap_or("unknown"),
-        spec.to_text()
+        crate::runfile::to_toml(spec)
     )
 }

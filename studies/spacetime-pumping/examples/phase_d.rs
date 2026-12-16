@@ -1,6 +1,6 @@
 //! Phase D runner: run scan points from run files (research plan, M9).
 //!
-//! Usage: `phase_d [--check] <file.run>...` — for each file `<stem>.run`, runs
+//! Usage: `phase_d [--check] <file.toml>...` — for each run file `<stem>.toml` (format 1), runs
 //! the codes it lists (nonlinear, on the GPU if `gpu = true`, and/or
 //! `lin_<stem>`) and writes `studies/spacetime-pumping/results/phase_d/<stem>.csv`,
 //! `summary.csv`, `ffi_summary.csv` and a copy of the run file. Runs are

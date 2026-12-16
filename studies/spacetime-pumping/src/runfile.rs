@@ -1,7 +1,11 @@
-//! Run files in TOML (format 1), and the older `key = value` files (format 0).
+//! Run files in TOML (format 1).
 //!
 //! **Frozen** (user decision 13 Dec 2026): format 1 keeps working unchanged for reproducing the
 //! spacetime-pumping study, but gets no new features; new runs use format 2 (`numerical_relativity::runfile`).
+//!
+//! **Breaking (0.10):** the older `key = value` files (format 0) are no longer read. Convert them with roemer 0.9
+//! (`cargo install roemer --version 0.9.1 --features pump`, then `roemer convert FILE.run`, which writes
+//! `FILE.toml`); the repository's own files were converted that way, losslessly.
 //!
 //! ```toml
 //! format = 1
@@ -32,9 +36,9 @@
 //! out_of_core = "auto"
 //! ```
 //!
-//! Every key keeps the meaning it has in the older format: a TOML file is translated
-//! key by key and read by the same parser ([`RunSpec::parse`]), so both formats give the
-//! same configuration. Missing keys keep the Phase C baseline; `amplitude` is required.
+//! Every key keeps the meaning it had in format 0: a TOML file is translated key by key and read
+//! by the same internal parser, so a converted file gives the same configuration as its original.
+//! Missing keys keep the Phase C baseline; `amplitude` is required.
 
 use crate::phase_d::RunSpec;
 
@@ -58,9 +62,12 @@ pub fn is_toml(text: &str) -> bool {
     })
 }
 
-/// Read a run file of either format.
+/// The message for a format-0 (`key = value`) file, which this release no longer reads.
+pub const FORMAT_0_GONE: &str = "a run file of format 0 (`key = value` lines) is no longer read (0.10); convert it with roemer 0.9: `roemer convert FILE.run` writes FILE.toml (format 1)";
+
+/// Read a run file (format 1; format 0 is refused with a note on converting it).
 pub fn parse_any(text: &str) -> Result<RunSpec, String> {
-    if is_toml(text) { parse_toml(text) } else { RunSpec::parse(text) }
+    if is_toml(text) { parse_toml(text) } else { Err(FORMAT_0_GONE.into()) }
 }
 
 fn value_text(key: &str, v: &toml::Value) -> Result<String, String> {
@@ -166,26 +173,31 @@ pub fn to_toml(spec: &RunSpec) -> String {
 mod tests {
     use super::*;
 
-    /// Every run file in the repository reads the same in TOML as in its original form.
+    /// Every run file in the repository reads, and is in the canonical form `to_toml` writes. (They were converted
+    /// from format 0 with roemer 0.9.1's `roemer convert` in 0.10; at that point every file's `to_text()` was checked
+    /// equal before and after the conversion, the test this one replaces.)
     #[test]
-    fn every_run_file_converts_losslessly() {
+    fn every_run_file_reads_and_round_trips() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("runs/phase_d");
         let mut n = 0;
         for e in std::fs::read_dir(&dir).unwrap() {
             let p = e.unwrap().path();
-            if p.extension().and_then(|x| x.to_str()) != Some("run") {
+            assert_ne!(p.extension().and_then(|x| x.to_str()), Some("run"), "{}: format 0 is no longer read; convert it", p.display());
+            if p.extension().and_then(|x| x.to_str()) != Some("toml") {
                 continue;
             }
             let text = std::fs::read_to_string(&p).unwrap();
-            let a = RunSpec::parse(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
-            let t = to_toml(&a);
-            let b = parse_toml(&t).unwrap_or_else(|e| panic!("{}: {e}\n{t}", p.display()));
-            assert_eq!(a.to_text(), b.to_text(), "{} differs after conversion:\n{t}", p.display());
-            assert!(is_toml(&t) && !is_toml(&text));
+            let a = parse_any(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+            assert_eq!(to_toml(&a), text, "{} is not in canonical form", p.display());
             n += 1;
         }
-        println!("{n} run files convert losslessly");
+        println!("{n} run files read and round-trip");
         assert!(n > 100);
+    }
+
+    #[test]
+    fn format_0_is_refused() {
+        assert!(parse_any("amplitude = 0.01\nh = 0.5\n").unwrap_err().contains("roemer convert"));
     }
 
     #[test]

@@ -4,7 +4,9 @@ use numerical_relativity::extension::Extension;
 use numerical_relativity_pump::extension::Pump;
 use std::path::PathBuf;
 
-const SMALL: &str = "amplitude = 0.01\nh = 0.5\nhalf = 8\nt_end = 0.5\nradii = 4, 5\nn_theta = 8\nadm_radius = 5.5\ninner_radii = 1\ncodes = nonlinear, linear\n";
+const SMALL: &str = "format = 1\n[pump]\namplitude = 0.01\n[grid]\nh = 0.5\nhalf = 8.0\nt_end = 0.5\n[observe]\nradii = [4.0, 5.0]\nn_theta = 8\nadm_radius = 5.5\ninner_radii = [1.0]\n[run]\ncodes = [\"nonlinear\", \"linear\"]\n";
+/// The same run in format 0 (`key = value`), no longer read since 0.10.
+const SMALL_FORMAT_0: &str = "amplitude = 0.01\nh = 0.5\nhalf = 8\nt_end = 0.5\nradii = 4, 5\nn_theta = 8\nadm_radius = 5.5\ninner_radii = 1\ncodes = nonlinear, linear\n";
 
 fn temp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("nr-pump-extension-{}-{name}", std::process::id()));
@@ -15,8 +17,9 @@ fn temp(name: &str) -> PathBuf {
 
 #[test]
 fn claims_its_formats_only() {
-    assert!(Pump.claims(SMALL), "format 0");
+    assert!(Pump.claims(SMALL), "format 1");
     assert!(Pump.claims("format = 1\n[pump]\namplitude = 0.01\n"), "format 1");
+    assert!(!Pump.claims(SMALL_FORMAT_0), "format 0 is no longer read (0.10)");
     assert!(!Pump.claims("format = 2\n[grid]\nspacing = 1.0\n"), "format 2 belongs to the package");
     assert!(!Pump.claims("format = 3\n"), "unknown formats are not claimed");
 }
@@ -27,7 +30,8 @@ fn every_repository_run_file_checks() {
     let mut n = 0;
     for e in std::fs::read_dir(&dir).unwrap().flatten() {
         let p = e.path();
-        if p.extension().is_some_and(|x| x == "run" || x == "toml") {
+        assert!(p.extension().is_none_or(|x| x != "run"), "{}: format 0 is no longer read", p.display());
+        if p.extension().is_some_and(|x| x == "toml") {
             let text = std::fs::read_to_string(&p).unwrap();
             assert!(Pump.claims(&text), "{}", p.display());
             Pump.check("x", &text).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
@@ -38,33 +42,32 @@ fn every_repository_run_file_checks() {
 }
 
 #[test]
-fn roemer_checks_converts_and_runs_through_the_extension() {
+fn roemer_checks_and_runs_through_the_extension() {
     let d = temp("cli");
-    let f0 = d.join("small.run");
-    std::fs::write(&f0, SMALL).unwrap();
+    let f1 = d.join("small.toml");
+    std::fs::write(&f1, SMALL).unwrap();
     let ok = |args: &[&str]| {
         let code = roemer::cli::main_with(args.iter().map(|s| s.to_string()).collect(), &[&Pump]);
         format!("{code:?}") == format!("{:?}", std::process::ExitCode::SUCCESS)
     };
-    assert!(ok(&["check", f0.to_str().unwrap()]));
+    assert!(ok(&["check", f1.to_str().unwrap()]));
     // without the extension the file is refused
-    let code = roemer::cli::main_with(vec!["check".into(), f0.to_str().unwrap().into()], &[]);
+    let code = roemer::cli::main_with(vec!["check".into(), f1.to_str().unwrap().into()], &[]);
     assert_ne!(format!("{code:?}"), format!("{:?}", std::process::ExitCode::SUCCESS));
-    // format 0 -> format 1, and both run to the same bytes
-    assert!(ok(&["convert", f0.to_str().unwrap()]));
-    let f1 = d.join("small.toml");
-    assert!(std::fs::read_to_string(&f1).unwrap().contains("format = 1"));
-    let (o0, o1) = (d.join("out0"), d.join("out1"));
+    // format 0 is refused even with the extension (0.10, Breaking)
+    let f0 = d.join("small.run");
+    std::fs::write(&f0, SMALL_FORMAT_0).unwrap();
+    assert!(!ok(&["check", f0.to_str().unwrap()]));
+    let o1 = d.join("out1");
     // one thread: with several, parallel sums may change the last digit of a CPU measurement
     let one = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
-    one.install(|| {
-        assert!(ok(&["run", "--out", o0.to_str().unwrap(), f0.to_str().unwrap()]));
-        assert!(ok(&["run", "--out", o1.to_str().unwrap(), f1.to_str().unwrap()]));
-    });
-    for f in ["small.csv", "lin_small.csv"] {
-        let (a, b) = (std::fs::read(o0.join(f)).unwrap(), std::fs::read(o1.join(f)).unwrap());
-        assert!(!a.is_empty() && a == b, "{f} differs between format 0 and its conversion");
+    one.install(|| assert!(ok(&["run", "--out", o1.to_str().unwrap(), f1.to_str().unwrap()])));
+    for f in ["small.csv", "lin_small.csv", "small.toml"] {
+        assert!(!std::fs::read(o1.join(f)).unwrap().is_empty(), "{f} missing");
     }
+    // the copy in the result folder is the run file in canonical form, and reads back the same
+    let copy = std::fs::read_to_string(o1.join("small.toml")).unwrap();
+    assert!(copy.contains("format = 1") && Pump.check("small", &copy).unwrap() == Pump.check("small", SMALL).unwrap());
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -78,7 +81,7 @@ fn preparing_ahead_gives_the_same_bytes() {
         .iter()
         .enumerate()
         .map(|(k, a)| {
-            let f = d.join(format!("p{k}.run"));
+            let f = d.join(format!("p{k}.toml"));
             std::fs::write(&f, SMALL.replace("amplitude = 0.01", &format!("amplitude = {a}"))).unwrap();
             f
         })
@@ -97,7 +100,7 @@ fn preparing_ahead_gives_the_same_bytes() {
         run("always", &ahead);
     });
     for k in 0..3 {
-        for f in [format!("p{k}.csv"), format!("lin_p{k}.csv"), format!("p{k}.run")] {
+        for f in [format!("p{k}.csv"), format!("lin_p{k}.csv"), format!("p{k}.toml")] {
             let (a, b) = (std::fs::read(seq.join(&f)).unwrap(), std::fs::read(ahead.join(&f)).unwrap());
             assert!(!a.is_empty() && a == b, "{f} differs when the initial data are prepared ahead");
         }
@@ -111,6 +114,6 @@ fn preparing_ahead_gives_the_same_bytes() {
     let text = std::fs::read_to_string(&files[0]).unwrap();
     assert!(Pump.prepare("p0", &text, &seq).is_none(), "finished run: nothing to prepare");
     assert!(Pump.prepare("p0", &text, &d.join("fresh")).is_some_and(|r| r.is_ok()));
-    assert!(Pump.prepare("p0", &SMALL.replace("codes = nonlinear, linear", "codes = linear"), &d.join("fresh")).is_none(), "linear only: no CTT data");
+    assert!(Pump.prepare("p0", &SMALL.replace("codes = [\"nonlinear\", \"linear\"]", "codes = [\"linear\"]"), &d.join("fresh")).is_none(), "linear only: no CTT data");
     let _ = std::fs::remove_dir_all(&d);
 }

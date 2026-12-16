@@ -2,7 +2,7 @@
 
 ## ε ladder of the baseline protocol (7–8 Dec 2026)
 
-Run files: `studies/spacetime-pumping/runs/phase_d/eps*.run` (nonlinear, GPU) and `linear.run` (linear
+Run files: `studies/spacetime-pumping/runs/phase_d/eps*.toml` (nonlinear, GPU) and `linear.toml` (linear
 partner, one run for every ε). Grid h = 0.149, half-width 15 (n = 203), t_end = 24,
 24 Gauss–Legendre rings. Analysis: `python3 -I studies/spacetime-pumping/tools/phase_d_ladder.py`
 (writes `ladder_eps.csv`).

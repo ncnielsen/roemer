@@ -8,8 +8,8 @@ each finding with the runs behind it. To rerun one group of runs yourself:
 ```sh
 git clone https://github.com/ncnielsen/roemer && cd tensor
 cargo build --release -p roemer --features pump   # the study's run files (format 1)
-./target/release/roemer check studies/spacetime-pumping/runs/phase_d/r05_*.run
-./target/release/roemer run --out my_results studies/spacetime-pumping/runs/phase_d/r05_*.run
+./target/release/roemer check studies/spacetime-pumping/runs/phase_d/r05_*.toml
+./target/release/roemer run --out my_results studies/spacetime-pumping/runs/phase_d/r05_*.toml
 ```
 
 ## The ladder analysis
