@@ -59,15 +59,15 @@ All radii must lie at least 1 inside the box.
 
 ## Older run files
 
-If you have files in the older `key = value` form (format 0), they're read as before, with the same keys
-unsectioned (`evolve_lapse`, `harmonic` and `evolve_shift` instead of `lapse`/`shift`).
-You can convert them with:
+Files in the older `key = value` form (format 0: the same keys unsectioned, with `evolve_lapse`, `harmonic` and
+`evolve_shift` instead of `lapse`/`shift`) are no longer read since 0.10. Convert them with roemer 0.9:
 
 ```sh
 roemer convert old.run      # writes old.toml
 ```
 
-The conversion is lossless: both files give the same configuration.
+The conversion is lossless: both files give the same configuration. The repository's own files were converted
+this way in 0.10.
 
 ## Format 2
 

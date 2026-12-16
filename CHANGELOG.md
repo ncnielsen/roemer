@@ -6,6 +6,10 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+### Changed
+
 ## [0.9.1] — 2026-12-16
 
 Documentation and packaging only; the code is 0.9.0's, every result the same bit for bit.

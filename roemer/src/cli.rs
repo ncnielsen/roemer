@@ -19,7 +19,8 @@
 //!                                    without setting up the initial data (--data: those too); warns
 //!                                    when device = "gpu" finds no usable card here;
 //!                                    exits non-zero on any problem
-//! roemer convert FILE...             write FILE.toml next to each run file an extension converts
+//! roemer convert FILE...             write FILE.toml next to each run file an extension converts (none built in
+//!                                    since 0.10)
 //! roemer extensions                  list the extensions built in
 //! roemer lorene-points FILE.toml [--out POINTS]
 //!                                    for `[initial_data] kind = "lorene"`: write the grid points of the
@@ -268,7 +269,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             bad.push(format!(
                 "{}: not a format-2 run file (`format = 2`), and no extension reads it{}",
                 f.display(),
-                if extensions.is_empty() {
+                if !text.lines().any(|l| l.trim_start().starts_with("format")) {
+                    ". A file without `format = …` is not a run file of this program"
+                } else if extensions.is_empty() {
                     ". Run files of format 1 are not read"
                 } else {
                     ""
