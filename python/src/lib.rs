@@ -14,7 +14,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
 use std::path::PathBuf;
 
-/// What `nr-run check` reports for one run file's text: the description, or the parser's or the checks' message.
+/// What `roemer check` reports for one run file's text: the description, or the parser's or the checks' message.
 pub fn check_text(text: &str, name: &str) -> Result<String, String> {
     if is_format_2(text) {
         let rf = parse(text)?;
@@ -22,7 +22,7 @@ pub fn check_text(text: &str, name: &str) -> Result<String, String> {
         validate(&rf).and_then(|_| build(&rf).map(|_| ()))?;
         return Ok(format!("format 2: {d}"));
     }
-    let plugins = nr_run::builtin_plugins();
+    let plugins = roemer::cli::builtin_plugins();
     match plugins.iter().find(|p| p.claims(text)) {
         Some(p) => p.check(name, text).map(|d| format!("{}: {d}", p.name())),
         None => Err(not_format_2(plugins.is_empty())),
@@ -32,7 +32,7 @@ pub fn check_text(text: &str, name: &str) -> Result<String, String> {
 fn not_format_2(no_plugins: bool) -> String {
     format!(
         "not a format-2 run file (`format = 2`), and no study plugin reads it{}",
-        if no_plugins { ". Run files of the spacetime-pumping study (format 1) need nr-run built with the `pump` feature" } else { "" }
+        if no_plugins { ". Run files of the spacetime-pumping study (format 1) need roemer built with the `pump` feature" } else { "" }
     )
 }
 
@@ -70,13 +70,13 @@ fn version() -> &'static str {
 /// The git commit the module was built from ("unknown" outside a git checkout).
 #[pyfunction]
 fn git_commit() -> &'static str {
-    nr_run::GIT_COMMIT
+    roemer::cli::GIT_COMMIT
 }
 
 /// The study plugins built in: a list of (name, description).
 #[pyfunction]
 fn plugins() -> Vec<(String, String)> {
-    nr_run::builtin_plugins().iter().map(|p| (p.name().to_string(), p.about().to_string())).collect()
+    roemer::cli::builtin_plugins().iter().map(|p| (p.name().to_string(), p.about().to_string())).collect()
 }
 
 /// True when a GPU (CUDA, or HIP in a HIP build) can be opened.
@@ -112,8 +112,8 @@ struct Stop;
 fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<String>, progress: Py<PyAny>) -> PyResult<PathBuf> {
     if !is_format_2(&text) {
         return Err(PyValueError::new_err(format!(
-            "{name}: {}; run files of study plugins are run with the nr-run program",
-            if nr_run::builtin_plugins().iter().any(|p| p.claims(&text)) { "a study plugin's run file, not format 2".to_string() } else { not_format_2(true) }
+            "{name}: {}; run files of study plugins are run with the roemer program",
+            if roemer::cli::builtin_plugins().iter().any(|p| p.claims(&text)) { "a study plugin's run file, not format 2".to_string() } else { not_format_2(true) }
         )));
     }
     let mut rf: RunFile = parse(&text).and_then(|rf| validate(&rf).map(|_| rf)).map_err(|e| PyValueError::new_err(format!("{name}: {e}")))?;
@@ -133,7 +133,7 @@ fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<
             if let Some(n) = &note {
                 log(n);
             }
-            nr_run::run_format_2(&rf, &text, &name, &out, &mut log)
+            roemer::cli::run_format_2(&rf, &text, &name, &out, &mut log)
         }))
     });
     match result {

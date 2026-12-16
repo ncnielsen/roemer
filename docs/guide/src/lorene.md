@@ -16,11 +16,11 @@ Its `Bin_NS` export class evaluates the solution at any list of Cartesian points
 shift, the 3-metric, the extrinsic curvature, the baryon density, the specific internal energy and the fluid's
 velocity. The software doesn't link LORENE. Instead, the import takes three steps:
 
-1. `nr-run lorene-points run.toml` writes the grid points of the run's boxes to a file (on refined grids also the
+1. `roemer lorene-points run.toml` writes the grid points of the run's boxes to a file (on refined grids also the
    centres of the boxes' cells, where the fluid lives there);
 2. `lorene-export`, a small C++ program in `tools/lorene-export` that you build against LORENE, evaluates the data
    set at exactly those points and writes the values, in LORENE's units, to a second file;
-3. `nr-run run run.toml` reads the values, converts them, and sets up the Z4c variables and the fluid.
+3. `roemer run run.toml` reads the values, converts them, and sets up the Z4c variables and the fluid.
 
 The values are taken at the grid points themselves rather than interpolated from a finer uniform grid. LORENE's
 spectral evaluation is accurate to its own (spectral) precision, while interpolation would smear the stars'
@@ -118,7 +118,7 @@ spacing = 0.75
 points = 81            # half-width 30: the stars reach about 24.4 from the centre
 [initial_data]
 kind = "lorene"
-file = "bns.values"    # what lorene-export writes (relative to where nr-run runs)
+file = "bns.values"    # what lorene-export writes (relative to where roemer runs)
 rho_atm = 1e-11        # the atmosphere's density
 initial_gauge = "lorene"   # lapse and shift from the data set; "standard": [gauge] initial_lapse, zero shift
 [evolution]
@@ -142,10 +142,10 @@ not taken for imported data. Piecewise-polytropic LORENE data sets would map ont
 Then:
 
 ```sh
-nr-run lorene-points bns.toml                      # writes bns.points
+roemer lorene-points bns.toml                      # writes bns.points
 lorene-export -j 6 resu.d bns.points bns.values    # six processes; a few minutes for a million points
-nr-run check bns.toml                              # describes the data set
-nr-run run bns.toml
+roemer check bns.toml                              # describes the data set
+roemer run bns.toml
 ```
 
 At the start of the run the log reports the data set's own numbers next to those on your grid: the baryon mass
@@ -201,7 +201,7 @@ kind = "track"
 every = 6.0
 ```
 
-`nr-run lorene-points` then lays the chains out about those centres and writes every box's points and cell
+`roemer lorene-points` then lays the chains out about those centres and writes every box's points and cell
 centres; `lorene-export` evaluates them as before. From then on it all works as for any other stars: each star is
 tracked by its centre of rest mass (the matter above 10⁻³ of its central density within its radius of the last
 centre), its chain follows it after every coarse step, and the chains merge into one box when they meet, inside

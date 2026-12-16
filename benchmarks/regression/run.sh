@@ -25,7 +25,7 @@ log="benchmarks/regression/logs/$(date +%Y%m%d_%H%M%S)_$commit.log"
     nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null | sed 's/^/# GPU: /' || true
 } > "$log"
 set +e
-NR_REQUIRE_GPU=1 cargo test --release -p nr-run "$@" --test release_regression -- --ignored --nocapture release_regression 2>&1 | tee -a "$log"
+NR_REQUIRE_GPU=1 cargo test --release -p roemer "$@" --test release_regression -- --ignored --nocapture release_regression 2>&1 | tee -a "$log"
 status=${PIPESTATUS[0]}
 set -e
 echo "# exit status $status" >> "$log"

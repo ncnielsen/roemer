@@ -1,5 +1,5 @@
-//! The pumping study as an `nr-run` plugin (roadmap 6x-g), tested through nr-run's library, so the plugin and
-//! nr-run cannot drift apart even though `nr-run` builds it only with `--features pump`.
+//! The pumping study as a `roemer` plugin (roadmap 6x-g), tested through roemer's library, so the plugin and
+//! roemer cannot drift apart even though `roemer` builds it only with `--features pump`.
 use numerical_relativity::plugin::StudyPlugin;
 use numerical_relativity_pump::plugin::Pump;
 use std::path::PathBuf;
@@ -38,17 +38,17 @@ fn every_repository_run_file_checks() {
 }
 
 #[test]
-fn nr_run_checks_converts_and_runs_through_the_plugin() {
+fn roemer_checks_converts_and_runs_through_the_plugin() {
     let d = temp("cli");
     let f0 = d.join("small.run");
     std::fs::write(&f0, SMALL).unwrap();
     let ok = |args: &[&str]| {
-        let code = nr_run::main_with(args.iter().map(|s| s.to_string()).collect(), &[&Pump]);
+        let code = roemer::cli::main_with(args.iter().map(|s| s.to_string()).collect(), &[&Pump]);
         format!("{code:?}") == format!("{:?}", std::process::ExitCode::SUCCESS)
     };
     assert!(ok(&["check", f0.to_str().unwrap()]));
     // without the plugin the file is refused
-    let code = nr_run::main_with(vec!["check".into(), f0.to_str().unwrap().into()], &[]);
+    let code = roemer::cli::main_with(vec!["check".into(), f0.to_str().unwrap().into()], &[]);
     assert_ne!(format!("{code:?}"), format!("{:?}", std::process::ExitCode::SUCCESS));
     // format 0 -> format 1, and both run to the same bytes
     assert!(ok(&["convert", f0.to_str().unwrap()]));
@@ -68,7 +68,7 @@ fn nr_run_checks_converts_and_runs_through_the_plugin() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// Roadmap 3w-a: `nr-run run` prepares the next file's initial data while the current one evolves. Forced with
+/// Roadmap 3w-a: `roemer run` prepares the next file's initial data while the current one evolves. Forced with
 /// `--prepare-ahead always` (the laptop has no GPU; `auto` overlaps only beside GPU runs), three small files give
 /// the same bytes as one after another, and the plugin prepares data only for a run that would solve them.
 #[test]
@@ -86,7 +86,7 @@ fn preparing_ahead_gives_the_same_bytes() {
     let run = |mode: &str, out: &PathBuf| {
         let mut args = vec!["run".to_string(), "--prepare-ahead".into(), mode.into(), "--out".into(), out.to_str().unwrap().into()];
         args.extend(files.iter().map(|f| f.to_str().unwrap().to_string()));
-        let code = nr_run::main_with(args, &[&Pump]);
+        let code = roemer::cli::main_with(args, &[&Pump]);
         assert_eq!(format!("{code:?}"), format!("{:?}", std::process::ExitCode::SUCCESS), "{mode}");
     };
     let (seq, ahead) = (d.join("seq"), d.join("ahead"));

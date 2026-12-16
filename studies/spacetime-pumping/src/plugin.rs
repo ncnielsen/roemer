@@ -1,6 +1,6 @@
-//! The spacetime-pumping study as an `nr-run` plugin (roadmap 6x-g): its run files (format 1, frozen, and the
+//! The spacetime-pumping study as a `roemer` plugin (roadmap 6x-g): its run files (format 1, frozen, and the
 //! older `key = value` form, format 0), its runner and its conversion from format 0 to format 1.
-//! Enabled with `cargo install nr-run --features pump`; results are the same as before the plugin interface.
+//! Enabled with `cargo install roemer --features pump`; results are the same as before the plugin interface.
 use crate::phase_c::InitialData;
 use crate::phase_d::{needs_initial_data, run_spec, run_spec_prepared};
 use crate::pump::Focus;

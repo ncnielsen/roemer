@@ -24,7 +24,7 @@ What might interest Rust people:
   are summed in a fixed order on both sides. We've checked this on 33 card models, consumer to data centre.
 - **A resumed run equals an uninterrupted one, bit for bit,** and every output file carries the run file, the
   version and the commit.
-- **Small TOML run files and one program,** `cargo install nr-run`, plus the library crates if you want to call it
+- **Small TOML run files and one program,** `cargo install roemer`, plus the library crates if you want to call it
   from your own code. Matter can be plugged in through a trait, on the processor and the GPU.
 - **A Python interface** (`pip install numerical-relativity`) for running and analysing.
 

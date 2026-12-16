@@ -366,7 +366,7 @@ mod tests {
     /// CSV: text cells must match, timing columns are skipped.
     #[test]
     fn csv_text_and_timing_columns() {
-        let dir = std::env::temp_dir().join(format!("nr-farm-verify-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("roemer-farm-verify-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("a/checkpoints")).unwrap();
         std::fs::create_dir_all(dir.join("b")).unwrap();
         std::fs::write(dir.join("a/summary.csv"), "name,E,seconds\nr1,1.5e-3,120\n").unwrap();

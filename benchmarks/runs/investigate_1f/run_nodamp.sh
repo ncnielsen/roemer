@@ -4,6 +4,6 @@
 cd "$(dirname "$0")/../../.."
 for ko in 0.02 0.1; do
   out=benchmarks/results/investigate_1f/puncture-ch_nodamp_ko$ko; mkdir -p "$out"
-  RAYON_NUM_THREADS=2 ./target/release/nr-run testbed gauge-wave-0.1 --rho 1 --t-end 600 --every 10 --ko "$ko" --kappa1 0 --gauge puncture-ch --out "$out" | grep "=="
+  RAYON_NUM_THREADS=2 ./target/release/roemer testbed gauge-wave-0.1 --rho 1 --t-end 600 --every 10 --ko "$ko" --kappa1 0 --gauge puncture-ch --out "$out" | grep "=="
 done
 echo "1f no-damping scans finished"

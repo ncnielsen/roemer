@@ -3,6 +3,7 @@
 //! "round-off" when the workers are on different platforms and the difference is at round-off level; a segment
 //! (the duplicate stopped early) and a duplicate started from the running job's checkpoint compare the rows they
 //! computed.
+#![cfg(feature = "farm")]
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -14,7 +15,7 @@ struct Farm {
 impl Farm {
     /// A farm with two local workers "a" and "b"; `extra_b` is added to b's entry.
     fn new(tag: &str, extra_b: &str) -> Farm {
-        let tag = format!("nr-farm-{tag}-{}", std::process::id());
+        let tag = format!("roemer-farm-{tag}-{}", std::process::id());
         let dir = std::env::temp_dir().join(&tag);
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("specs")).unwrap();
@@ -25,7 +26,7 @@ impl Farm {
     }
 
     fn run(&self, args: &[&str]) -> String {
-        let o = Command::new(env!("CARGO_BIN_EXE_nr-farm")).args(args).env("NR_FARM_DIR", &self.dir).output().unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_roemer")).arg("farm").args(args).env("ROEMER_FARM_DIR", &self.dir).output().unwrap();
         assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
         String::from_utf8_lossy(&o.stdout).to_string()
     }
@@ -86,10 +87,10 @@ fn read_h5(path: &Path) -> Vec<Series> {
     out
 }
 
-/// The nr-run binary next to this test's, if the workspace has built it (`cargo test --workspace` does).
-fn nr_run() -> Option<PathBuf> {
-    let p = std::env::current_exe().ok()?.parent()?.parent()?.join("nr-run");
-    p.exists().then_some(p)
+/// The roemer binary (this crate's own), which the jobs run as `roemer run`. Kept as an option: a job can also
+/// copy a prepared HDF5 file instead.
+fn roemer_exe() -> Option<PathBuf> {
+    Some(PathBuf::from(env!("CARGO_BIN_EXE_roemer")))
 }
 
 const RUN_FILE: &str = "format = 2
@@ -122,11 +123,11 @@ every = 0.05
 fn duplicates_are_identical_and_a_perturbed_output_differs() {
     let farm = Farm::new("verify", "");
     std::fs::write(farm.dir.join("specs/tiny.toml"), RUN_FILE).unwrap();
-    // the real thing when the workspace has built nr-run; otherwise an HDF5 output made here, copied by the job
-    let command = match nr_run() {
+    // the real thing when the workspace has built roemer; otherwise an HDF5 output made here, copied by the job
+    let command = match roemer_exe() {
         Some(bin) => format!("{} run --out $JOB/out $JOB/tiny.toml", bin.display()),
         None => {
-            eprintln!("nr-run not built: the job copies a prepared HDF5 file");
+            eprintln!("roemer not built: the job copies a prepared HDF5 file");
             let t: Vec<f64> = (0..3).map(|i| 0.1 * i as f64).collect();
             let h: Vec<f64> = t.iter().map(|t| 1e-3 * (1.0 + t).sin()).collect();
             let m: Vec<f64> = t.iter().map(|t| 2e-4 * (1.0 - t).exp()).collect();
@@ -137,7 +138,7 @@ fn duplicates_are_identical_and_a_perturbed_output_differs() {
             "cp $JOB/tiny.h5 $JOB/out/tiny.h5".to_string()
         }
     };
-    let inputs = if nr_run().is_some() { "[\"tiny.toml\"]" } else { "[\"tiny.h5\"]" };
+    let inputs = if roemer_exe().is_some() { "[\"tiny.toml\"]" } else { "[\"tiny.h5\"]" };
     // and a CSV whose "seconds" column (a wall-clock time: not compared) differs between the two runs
     let csv = r#"{ echo t,x,seconds; for i in 0 1 2 3; do echo $i,$(awk "BEGIN { printf \"%.17g\", sin($i) }"),$RANDOM; done; } > $JOB/out/series.csv"#;
     let out = farm.add("tiny", &format!("name = \"tiny\"\ncommit = \"none\"\nverify = true\ninputs = {inputs}\ncommand = '''\n{command}\n{csv}\n'''\n"));
@@ -203,7 +204,7 @@ fn duplicates_are_identical_and_a_perturbed_output_differs() {
 #[test]
 fn a_segment_compares_the_rows_both_runs_have() {
     let farm = Farm::new("segment", "");
-    // 30 rows, one every 0.2 s, into a partial file renamed when complete (as nr-run's testbeds do)
+    // 30 rows, one every 0.2 s, into a partial file renamed when complete (as roemer's testbeds do)
     let out = farm.add(
         "slow",
         "name = \"slow\"\ncommit = \"none\"\nverify = true\nverify_minutes = 0.04\ncommand = '''\necho t,x > $JOB/out/s.csv.partial\nfor i in $(seq 1 30); do echo $i,$((i * i)) >> $JOB/out/s.csv.partial; sleep 0.2; done\nmv $JOB/out/s.csv.partial $JOB/out/s.csv\n'''\n",

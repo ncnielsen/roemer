@@ -4,7 +4,7 @@ How do you know an evolution code is right? One good way is to run the problems 
 the answers are known. The community "Apples with Apples" testbeds (Alcubierre et al., *Toward standard testbeds for
 numerical relativity*, Class. Quantum Grav. 21, 589 (2004)) compare evolution codes on simple
 problems with known answers: a periodic channel x ∈ [0, 1) of 50ρ points, ρ = 1, 2, 4, run for
-1000 crossing times. `nr-run` runs all of them as specified, so you can check the results yourself:
+1000 crossing times. `roemer` runs all of them as specified, so you can check the results yourself:
 
 | Test | Data | Gauge (as specified) | Time step | What it checks |
 |---|---|---|---|---|
@@ -16,8 +16,8 @@ problems with known answers: a periodic channel x ∈ [0, 1) of 50ρ points, ρ 
 | `shifted-gauge-wave-0.01`, `-0.1` | the same with a shift: ds² = −H dt² + 2(H−1)dt dx + (2−H)dx² + …, H = 1 − A sin 2π(x − t) | harmonic slicing, harmonic shift | dx/4 | error, constraints, crash time |
 
 ```sh
-nr-run testbed gauge-wave-0.01 --rho 1,2,4 --t-end 1000 --every 10 --out results
-nr-run testbed robust-stability --gauge puncture --ko 0.02 --kappa1 0.02 --out results
+roemer testbed gauge-wave-0.01 --rho 1,2,4 --t-end 1000 --every 10 --out results
+roemer testbed robust-stability --gauge puncture --ko 0.02 --kappa1 0.02 --out results
 ```
 
 You can vary the setup with these options:
@@ -38,7 +38,7 @@ grows on top, faster at higher resolution. To get settings that work, follow the
 (arXiv:1810.12346), which uses σ = 1 for the gauge waves and σ = 0.05 for Gowdy, with κ = 1:
 
 ```sh
-nr-run testbed gauge-wave-0.1 --rho 1,2 --t-end 1000 --ko 1 --kappa1 1 --scheme ccz4 --out results
+roemer testbed gauge-wave-0.1 --rho 1,2 --t-end 1000 --ko 1 --kappa1 1 --scheme ccz4 --out results
 ```
 
 With these settings the A = 0.01 gauge wave converges at 4th order to t = 1000 with Z4c and CCZ4, and

@@ -272,26 +272,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nr-farm"
-version = "0.8.2"
-dependencies = [
- "hdf5-pure",
- "serde",
- "toml",
-]
-
-[[package]]
-name = "nr-run"
-version = "0.8.2"
-dependencies = [
- "numerical-relativity",
- "numerical-relativity-gpu",
- "numerical-relativity-pump",
- "rayon",
- "toml",
-]
-
-[[package]]
 name = "num-complex"
 version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -342,10 +322,10 @@ dependencies = [
 name = "numerical-relativity-pump"
 version = "0.8.2"
 dependencies = [
- "nr-run",
  "numerical-relativity",
  "numerical-relativity-gpu",
  "rayon",
+ "roemer",
  "toml",
 ]
 
@@ -353,11 +333,11 @@ dependencies = [
 name = "numerical-relativity-python"
 version = "0.8.2"
 dependencies = [
- "nr-run",
  "numerical-relativity",
  "numerical-relativity-gpu",
  "numpy",
  "pyo3",
+ "roemer",
 ]
 
 [[package]]
@@ -506,7 +486,22 @@ dependencies = [
 name = "roemer"
 version = "0.8.2"
 dependencies = [
+ "hdf5-pure",
  "numerical-relativity",
+ "numerical-relativity-gpu",
+ "numerical-relativity-pump",
+ "rayon",
+ "roemer-farm",
+ "toml",
+]
+
+[[package]]
+name = "roemer-farm"
+version = "0.8.2"
+dependencies = [
+ "hdf5-pure",
+ "serde",
+ "toml",
 ]
 
 [[package]]

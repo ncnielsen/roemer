@@ -1,7 +1,7 @@
 # The head-on collision of two equal Brill–Lindquist black holes (total mass 1, separation 2) on the GPU,
 # in a box of half-width 40 (5 levels of 81³, finest spacing 0.0625 as in head_on_gpu), with every Ψ₄ mode up
 # to l = 4 at three radii (roadmap 2j), each on the finest level that holds it: post-process with
-#   nr-run waves head_on_waves_big.h5 --mass 1 --out head_on_waves_big.csv
+#   roemer waves head_on_waves_big.h5 --mass 1 --out head_on_waves_big.csv
 # (radiated energy per radius and extrapolated to infinity, the strain). The psi4 observer gives
 # the energy from the flux through the sphere at r = 18, for comparison.
 format = 2

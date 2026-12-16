@@ -1,14 +1,21 @@
 # Running on several machines
 
 *Since release 0.5.* A parameter scan or a convergence test is often many independent runs, and if you have
-more than one computer, there's no reason to run them one after another on a single machine. `nr-farm` sends
+more than one computer, there's no reason to run them one after another on a single machine. `roemer farm` sends
 such runs, the points of a parameter scan or the resolutions of a convergence test, to the machines that are
 free, and brings the results back. It runs on your own machine (the coordinator) and reaches the others over
 SSH.
 
 ```sh
-cargo install nr-farm
+cargo install roemer     # the farm is `roemer farm …`, part of the program
 ```
+
+Until 0.9 the farm was its own program, `nr-farm`; each of its commands is now the same command after
+`roemer farm` (`nr-farm add job.toml` → `roemer farm add job.toml`, `nr-farm run 120` → `roemer farm run 120`,
+and so on for `status`, `dispatch`, `collect`, `cancel`, `retry`, `migrate`, `verify` and `compare`, with the
+same arguments). Its state folder is now `~/.roemer-farm` (`$ROEMER_FARM_DIR`); an old `~/.nr-farm` (or
+`$NR_FARM_DIR`) is still read, with a notice, while the new one does not exist, so renaming the folder is all it
+takes. The farm's code is the library crate `roemer-farm`.
 
 ## How it works
 
@@ -24,14 +31,15 @@ Three ideas keep it simple and the results trustworthy:
 
 ## The machines
 
-You tell the coordinator about your machines once. `~/.nr-farm/workers.toml` (or `$NR_FARM_DIR/workers.toml`) lists the workers:
+You tell the coordinator about your machines once. `~/.roemer-farm/workers.toml` (or
+`$ROEMER_FARM_DIR/workers.toml`) lists the workers:
 
 ```toml
 [[worker]]
 name = "gpu-box"
 ssh = "gpu-box"             # an SSH alias from ~/.ssh/config; omit for the coordinator itself
 kinds = ["cuda", "cpu"]     # what it can run: cpu, cuda, hip
-dir = "nr-farm"             # working folder, relative to the worker's home
+dir = "roemer-farm"         # working folder, relative to the worker's home
 slots = 2                   # jobs at a time
 nice = 10                   # optional: lower priority
 cpus = "16-31"              # optional: the CPUs the jobs may use
@@ -41,7 +49,7 @@ env = ["RAYON_NUM_THREADS=8"]
 name = "windows-pc"
 ssh = "winbox"
 kinds = ["cuda", "cpu"]
-dir = "nr-farm"
+dir = "roemer-farm"
 windows = true              # PowerShell over SSH
 affinity = "0xFF000000"     # CPU mask; with `nice` set the job runs at Idle priority
 nice = 10
@@ -59,8 +67,8 @@ Each job is a small TOML file: what to build, what to run, and what it needs.
 name = "tov-z4c-h0.25"
 commit = "HEAD"             # resolved when added; "none": the job needs no code
 requires = "cpu"            # cpu, cuda or hip
-build = "cargo build --release -p nr-run"
-command = "./target/release/nr-run run --out $JOB/out runs/tov_h025.toml"
+build = "cargo build --release -p roemer"
+command = "./target/release/roemer run --out $JOB/out runs/tov_h025.toml"
 inputs = []                 # files copied into $JOB first
 priority = 0                # higher first
 after = []                  # jobs that must be done first
@@ -69,15 +77,15 @@ after = []                  # jobs that must be done first
 Then you add it and let the farm work through the queue:
 
 ```sh
-nr-farm add job.toml        # in the repository of the code
-nr-farm run 120             # dispatch and collect every 120 s until nothing is queued or running
-nr-farm status
-nr-farm cancel NAME         # stops a running job on its worker
-nr-farm retry NAME          # a failed or cancelled job back into the queue
-nr-farm migrate NAME        # a running job to another worker, resuming from its checkpoint
+roemer farm add job.toml        # in the repository of the code
+roemer farm run 120             # dispatch and collect every 120 s until nothing is queued or running
+roemer farm status
+roemer farm cancel NAME         # stops a running job on its worker
+roemer farm retry NAME          # a failed or cancelled job back into the queue
+roemer farm migrate NAME        # a running job to another worker, resuming from its checkpoint
 ```
 
-Results arrive in `~/.nr-farm/jobs/<name>/result/`. Since every `nr-run` run file checkpoints, a job that
+Results arrive in `~/.roemer-farm/jobs/<name>/result/`. Since every `roemer` run file checkpoints, a job that
 was stopped (or moved with `migrate`) continues where it was, so you can take a machine back at any time.
 
 ## Checking results on a second machine
@@ -90,22 +98,22 @@ file on Linux and on Windows differ there), and the comparison says so instead o
 
 ```toml
 name = "bbh-d10"
-command = "./target/release/nr-run run --out $JOB/out runs/bbh_d10.toml"
+command = "./target/release/roemer run --out $JOB/out runs/bbh_d10.toml"
 verify = true               # run a duplicate, bbh-d10.verify, on another worker
 verify_minutes = 60         # optional: the duplicate only for its first hour (a segment)
 verify_tolerance = 1e-9     # optional: the round-off allowed between platforms (the default)
 ```
 
 ```sh
-nr-farm verify NAME [MINUTES]          # a duplicate for a job added without `verify`
-nr-farm verify NAME [MINUTES] --from-checkpoint   # from the running job's latest checkpoint
-nr-farm compare NAME                   # compare again (after a retry, or by hand)
-nr-farm compare DIR DIR                # any two result folders, bit for bit
+roemer farm verify NAME [MINUTES]          # a duplicate for a job added without `verify`
+roemer farm verify NAME [MINUTES] --from-checkpoint   # from the running job's latest checkpoint
+roemer farm compare NAME                   # compare again (after a retry, or by hand)
+roemer farm compare DIR DIR                # any two result folders, bit for bit
 ```
 
 The duplicate `NAME.verify` is an ordinary job: it never runs on the worker of its job, and it appears in
-`status`, can be cancelled and retried (`nr-farm retry NAME.verify` checks again, also after it is done). When
-both have finished, `nr-farm` compares them and writes the verdict into `status` (`verify: identical`), into
+`status`, can be cancelled and retried (`roemer farm retry NAME.verify` checks again, also after it is done). When
+both have finished, `roemer farm` compares them and writes the verdict into `status` (`verify: identical`), into
 `jobs/NAME/verify.txt` and into `verify-summary.txt` (one line per job):
 
 ```text

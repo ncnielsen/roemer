@@ -1,7 +1,7 @@
 # Benchmarks
 
 Package-level tests that are too long for the unit-test suite: the community "Apples with
-Apples" testbeds (`nr-run testbed`, script `runs/testbeds/run_all.sh`, summary
+Apples" testbeds (`roemer testbed`, script `runs/testbeds/run_all.sh`, summary
 `tools/testbeds.py`) and black-hole evolutions (`examples/schwarzschild_refined` in the core
 crate). Results go to `results/`. Progress and comparisons with published results are recorded in
 `context_ai_assisted_development/08_documentation/roadmap_progress.md`.

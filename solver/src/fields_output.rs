@@ -410,7 +410,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Bytes per output of a `fields` observer and the number of outputs, for `nr-run check`: `boxes` lists the
+/// Bytes per output of a `fields` observer and the number of outputs, for `roemer check`: `boxes` lists the
 /// points per side of every box of every level (0-based level, points).
 pub fn disk_estimate(spec: &FieldsSpec, boxes: &[(usize, usize)], every: f64, t_end: f64) -> (f64, usize) {
     let per_value = spec.bytes as f64 * spec.components() as f64;

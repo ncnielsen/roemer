@@ -70,7 +70,7 @@
 //! # XCTS star): eos = "sly" (built-in fits of Read et al. 2009) or eos = { k0, gammas, densities }; gamma_th = 1.75
 //! [evolution]
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
-//! device = "cpu"           # "gpu": evolve on the graphics card (through nr-run), bit for bit
+//! device = "cpu"           # "gpu": evolve on the graphics card (through roemer), bit for bit
 //! fluid_excision_lapse = 0.2   # inside an apparent horizon, the fluid where α < this is held at the atmosphere
 //! fluid_reconstruction = "mc"  # "mc" (default), "wenoz", "ppm" or "mp5" (crate::fluid_scheme)
 //! fluid_riemann = "hlle"       # "hlle" (default) or "hllc"
@@ -121,7 +121,7 @@
 //! ```toml
 //! [initial_data]
 //! kind = "lorene"
-//! file = "bns_45km.values"  # written by lorene-export at the points of `nr-run lorene-points` (relative to where nr-run runs)
+//! file = "bns_45km.values"  # written by lorene-export at the points of `roemer lorene-points` (relative to where roemer runs)
 //! rho_atm = 1e-10           # the atmosphere's density
 //! initial_gauge = "lorene"  # lapse and shift from the data set; "standard": [gauge] initial_lapse, zero shift
 //! # the stars' centres, for boxes that follow them (chains_from, follow) and the track observer: as
@@ -489,7 +489,7 @@ pub struct EvolutionSpec {
     pub dissipation: f64,
     /// Fluids only: keep the spacetime fixed (Cowling approximation).
     pub cowling: bool,
-    /// "cpu" (default) or "gpu", through a program that supplies the GPU steppers (`nr-run`; see
+    /// "cpu" (default) or "gpu", through a program that supplies the GPU steppers (`roemer`; see
     /// [`crate::runner::RunOptions`]).
     pub device: String,
     /// Fluids only: where the lapse is below this, the fluid is held at the atmosphere (inside a black hole

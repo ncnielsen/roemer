@@ -21,5 +21,6 @@ rayon = "1"
 toml = "0.8"
 
 [dev-dependencies]
-# nr-run's library, to test this crate as an nr-run plugin (6x-g); nr-run uses this crate only with --features pump
-nr-run = { path = "../../nr-run" }
+# the roemer program's library, to test this crate as a roemer plugin (6x-g); roemer uses this crate only with
+# --features pump
+roemer = { path = "../../roemer" }

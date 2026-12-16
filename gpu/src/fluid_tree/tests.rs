@@ -448,7 +448,7 @@ count = 10
 
     /// GR15: imported LORENE data on refined levels on the GPU (roadmaps 5g + 5f): a synthetic data set in
     /// lorene-export's format (a TOV star, K = 100, Γ = 2, with a made-up shift, extrinsic curvature and velocity)
-    /// evaluated at the points and cell centres `nr-run lorene-points` writes for two fixed levels, coupled to Z4c,
+    /// evaluated at the points and cell centres `roemer lorene-points` writes for two fixed levels, coupled to Z4c,
     /// with tracers: the GPU run, straight and stopped and resumed, writes the processor's series bit for bit.
     #[test]
     fn gpu_refined_lorene_run_file_matches_cpu() {

@@ -15,7 +15,7 @@
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
 //! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies
-//! the steppers (nr-run), bit for bit.
+//! the steppers (roemer), bit for bit.
 
 use crate::horizon::{find_horizon, HorizonSettings};
 use crate::output::RunOutput;
@@ -91,7 +91,7 @@ pub fn refined_fluid_run(rf: &RunFile) -> bool {
     matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1)
 }
 
-/// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `nr-run
+/// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `roemer
 /// lorene-points`, before the boxes' points are written.
 pub(crate) fn check_refined_stars(rf: &RunFile) -> Result<(), String> {
     refined_fluid::check_stars(rf)
@@ -431,7 +431,7 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
     Ok(())
 }
 
-/// What `nr-run check` reports: levels, points, memory, observers.
+/// What `roemer check` reports: levels, points, memory, observers.
 pub fn describe(rf: &RunFile) -> String {
     let g = &rf.grid;
     let n_punct = rf.initial_data.follow_positions().len();
@@ -548,14 +548,14 @@ pub struct RunOptions {
     /// Stop (with a checkpoint) after this many coarse steps: for tests of stop and resume.
     pub stop_after_steps: Option<usize>,
     /// The GPU stepper for stars (`[evolution] device = "gpu"`), supplied by a program that links the
-    /// GPU crate (`nr-run`: `numerical_relativity_gpu::star_stepper`).
+    /// GPU crate (`roemer`: `numerical_relativity_gpu::star_stepper`).
     pub star_gpu: Option<StarStepperFactory>,
     /// The GPU stepper for every other run (`[evolution] device = "gpu"`: a refined hierarchy, e.g.
-    /// black holes), supplied by a program that links the GPU crate (`nr-run`:
+    /// black holes), supplied by a program that links the GPU crate (`roemer`:
     /// `numerical_relativity_gpu::refined_stepper`).
     pub refined_gpu: Option<RefinedStepperFactory>,
     /// The GPU stepper for stars on refined levels (`[evolution] device = "gpu"` with a refined fluid run, roadmap
-    /// 5f), supplied by a program that links the GPU crate (`nr-run`: `numerical_relativity_gpu::fluid_tree_stepper`).
+    /// 5f), supplied by a program that links the GPU crate (`roemer`: `numerical_relativity_gpu::fluid_tree_stepper`).
     pub refined_fluid_gpu: Option<RefinedFluidStepperFactory>,
     /// Tags for adaptive refinement (`[grid] adaptive = true`) set by a study or a matter model (roadmap
     /// 7f), added to the criterion's and the punctures'.
@@ -1049,7 +1049,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     // for observers and checkpoints; the steps are the same, so the output is the same bit for bit
     let mut gpu = match rf.evolution.device.as_str() {
         "gpu" => {
-            let make = opts.refined_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use nr-run)")?;
+            let make = opts.refined_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)")?;
             log(&format!("{name}: evolving on the GPU"));
             Some(make(&r)?)
         }
@@ -1928,7 +1928,7 @@ r0 = 0.9
     /// the Bowen–York puncture solution, so χ and the extrinsic curvature on every level equal those of
     /// `kind = "punctures"` up to the far-field boundary sums of the coarsest level (the XCTS solve sums the
     /// sources' moments over the unknowns only); the lapse is the XCTS one (positive, below one), the shift
-    /// Ω × r; with `initial_gauge = "standard"` the gauge is the usual one. `nr-run check` describes the data.
+    /// Ω × r; with `initial_gauge = "standard"` the gauge is the usual one. `roemer check` describes the data.
     #[test]
     fn xcts_black_holes_on_every_level() {
         use crate::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI};
@@ -2195,7 +2195,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     // needs them (or at the end); the steps are the same, so the output is the same bit for bit
     let mut gpu = match rf.evolution.device.as_str() {
         "gpu" => {
-            let make = opts.star_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use nr-run)")?;
+            let make = opts.star_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)")?;
             log(&format!("{name}: evolving the star on the GPU"));
             Some(make(&fz, rf.evolution.cowling)?)
         }

@@ -4,7 +4,7 @@
 //! It catches regressions that the unit tests cannot see. About 3 hours on an RTX 4090, so it is `#[ignore]`d:
 //!
 //! ```sh
-//! cargo test --release -p nr-run --test release_regression -- --ignored --nocapture
+//! cargo test --release -p roemer --test release_regression -- --ignored --nocapture
 //! NR_REGRESSION_CASES=star,headon cargo test ...      # a subset (case names as in the reference file)
 //! NR_REGRESSION_RECORD=1 cargo test ...               # write the measured values as the new references
 //! NR_REGRESSION_OUTPUTS=dir1:dir2 cargo test ...      # measure existing outputs (<run file stem>.h5) instead of running
@@ -13,9 +13,10 @@
 //! ```
 //!
 //! `benchmarks/regression/run.sh` runs it on the GPU machine and keeps the log. The quantities are computed from
-//! the HDF5 output with the code paths of the tools (`numerical_relativity::waveforms::analyse` is `nr-run waves`). The test that is
+//! the HDF5 output with the code paths of the tools (`numerical_relativity::waveforms::analyse` is `roemer waves`). The test that is
 //! not ignored, `plumbing_on_a_tiny_cpu_run`, proves the running, measuring, comparing and recording on a run of
 //! a few steps on the processor.
+#![cfg(feature = "cli")]
 use numerical_relativity::output::RunOutput;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -141,7 +142,7 @@ fn measure(o: &RunOutput, q: &Quantity) -> Result<f64, String> {
             }
             Ok(parabola_vertex(a[k - 1], a[k], a[k + 1]))
         }
-        // `nr-run waves FILE --mass M --order K [--series S]`: E_rad or J_z,rad extrapolated to infinity
+        // `roemer waves FILE --mass M --order K [--series S]`: E_rad or J_z,rad extrapolated to infinity
         "waves_extrapolated_energy" | "waves_extrapolated_jz" => {
             let series = q.table.get("series").and_then(|v| v.as_str()).unwrap_or("waves");
             let order = q.table.get("order").and_then(|v| v.as_integer()).unwrap_or(2) as usize;
@@ -265,7 +266,7 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
                     std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
                 }
                 log(&format!("== {}: running {} into {}", c.name, run_file.display(), dir.display()));
-                let r = nr_run::run_format_2(&rf, &text, &stem, &dir, |l| log(l));
+                let r = roemer::cli::run_format_2(&rf, &text, &stem, &dir, |l| log(l));
                 match (r, c.end.as_str()) {
                     (Ok(()), "completed") => {}
                     (Err(e), "non-finite") if e.starts_with("non-finite state") => log(&format!("== {}: ended as expected: {e}", c.name)),
@@ -361,7 +362,7 @@ fn release_regression() {
     println!("release integration test: {}", if record_values { "references recorded" } else { "all quantities within tolerance" });
 }
 
-/// The plumbing on a run of a few steps on the processor: running a run file with nr-run's library, every
+/// The plumbing on a run of a few steps on the processor: running a run file with the roemer program's library, every
 /// measure, the table, recording the references into a file that keeps its comments, the comparison passing on
 /// a second run and failing on a changed reference, a missing reference and an unexpected end.
 #[test]
@@ -400,7 +401,7 @@ fn plumbing_on_a_tiny_cpu_run() {
     assert!(v("first") >= 0.0 && v("first") < 1.6 && (v("first") / 0.4 - (v("first") / 0.4).round()).abs() < 1e-9);
     assert!((v("end") - 1.6).abs() < 1e-9);
     assert!(v("m_mean") > 0.5 && v("m_mean") < 1.5 && v("m_last") > 0.5);
-    // the waves measures are `nr-run waves`: the same numbers as the library function on the same file
+    // the waves measures are `roemer waves`: the same numbers as the library function on the same file
     let o = RunOutput::read(&dir.join("out1/tiny/tiny.h5")).unwrap();
     let a = numerical_relativity::waveforms::analyse(o.series("waves").unwrap(), 1.0, 1, None).unwrap();
     assert_eq!(v("e_rad"), a.extrapolated.as_ref().unwrap().e_rad);

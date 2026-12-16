@@ -38,10 +38,10 @@ Any key you leave out keeps its default (see the [run-file reference](run-files.
 
 ## 2. Check it
 
-Before you spend time on a run, it's worth letting `nr-run` look over the file:
+Before you spend time on a run, it's worth letting `roemer` look over the file:
 
 ```sh
-nr-run check first.toml
+roemer check first.toml
 ```
 
 This parses the file and prints the grid, its memory and the observers. It exits non-zero if anything
@@ -50,10 +50,10 @@ is wrong, such as a box too small for the star.
 ## 3. Run it
 
 ```sh
-nr-run run --out results first.toml
+roemer run --out results first.toml
 ```
 
-`nr-run` builds the star's initial data, then evolves the fluid and the Z4c equations together. As it
+`roemer` builds the star's initial data, then evolves the fluid and the Z4c equations together. As it
 goes, progress lines report the time and the wall-clock time.
 
 **Stopping and resuming:** you can stop with Ctrl-C at any time. Running the same command again
@@ -99,10 +99,10 @@ threads on an RTX 4090. The same key runs black holes with mesh refinement on th
 ## The pumping study's run files
 
 You may come across run files with `format = 1`. These belong to the
-[spacetime-pumping study](reproducing.md), and `nr-run` reads them when built with the `pump` feature:
+[spacetime-pumping study](reproducing.md), and `roemer` reads them when built with the `pump` feature:
 
 ```sh
-cargo install nr-run --features pump
+cargo install roemer --features pump
 ```
 
 From here, the [run-file reference](run-files.md) is where you'll find everything else a run file can say.

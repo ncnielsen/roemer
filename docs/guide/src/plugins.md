@@ -5,10 +5,10 @@ software to carry on: it's built to be extended without changing it. Two extensi
 
 - **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
   ([Your own matter](matter.md)).
-- **Your own study** plugs into the `nr-run` program as a *study plugin*: its own run-file format, its own runner
+- **Your own study** plugs into the `roemer` program as a *study plugin*: its own run-file format, its own runner
   and measurements, its own conversion of old files. This chapter describes plugins.
 
-A plugin lives in the study's own crate. The software never depends on it, and the general `nr-run` installs
+A plugin lives in the study's own crate. The software never depends on it, and the general `roemer` installs
 without it; a program that needs the study is built with it. The spacetime-pumping study is the first plugin,
 and it's used as the example throughout.
 
@@ -20,7 +20,7 @@ Before you write one, check whether you need to. Often you don't:
 |---|---|
 | Grids, black holes, stars, the built-in observers | a format-2 run file; no plugin |
 | A new kind of matter | the `Matter` trait, from a format-2 run or from code |
-| Their own run files, runner or measurements, run by `nr-run` like any other file | a study plugin |
+| Their own run files, runner or measurements, run by `roemer` like any other file | a study plugin |
 | Full control in your own program | the library directly ([Using the library](library.md)) |
 
 ## The interface
@@ -30,28 +30,28 @@ The whole interface is one trait. A plugin implements `numerical_relativity::plu
 | Method | What it does |
 |---|---|
 | `name()` | a short name, the same as the cargo feature that enables it (for example `pump`) |
-| `about()` | one line for `nr-run plugins` |
+| `about()` | one line for `roemer plugins` |
 | `claims(text)` | whether the plugin reads a run file with this text; asked only for files that are not format 2, and the first plugin that claims a file handles it |
 | `check(name, text)` | parse and check the file: a one-line description, or what is wrong |
 | `run(name, text, out, log)` | run the file, write the results into the folder `out`, report progress through `log` |
-| `convert(text)` | optional: the file rewritten in the plugin's current format, for `nr-run convert` |
-| `evolves_on_gpu(text)` | optional: whether the run evolves on the GPU, so `nr-run` prepares the next file meanwhile |
+| `convert(text)` | optional: the file rewritten in the plugin's current format, for `roemer convert` |
+| `evolves_on_gpu(text)` | optional: whether the run evolves on the GPU, so `roemer` prepares the next file meanwhile |
 | `prepare(name, text, out)` | optional: the run's initial data, computed ahead on another thread (or `None`: nothing to prepare now) |
 | `run_prepared(name, text, out, prepared, log)` | optional: `run` with those data; by default it ignores them and calls `run` |
 
-Only the first five are required. The last three are there for speed: they let `nr-run` solve the next
+Only the first five are required. The last three are there for speed: they let `roemer` solve the next
 file's initial data on the processor while the GPU evolves the current one
 ([GPU: several runs in a row](gpu.md#several-runs-in-a-row-initial-data-prepared-ahead)). `prepare` must compute
 exactly what `run` would compute itself, so the results do not change; the pumping study prepares its CTT solve.
 
-You get one thing for free: `nr-run` reads and checks every file before it runs any of them, so a mistake in the
+You get one thing for free: `roemer` reads and checks every file before it runs any of them, so a mistake in the
 tenth file is found before hours of computing on the first nine. Format-2 files are always read by the software
 itself.
 
 ## Writing one
 
 Here's the skeleton of a plugin. Most of the work is in your own parser and runner; the plugin just connects
-them to `nr-run`:
+them to `roemer`:
 
 ```rust,ignore
 use numerical_relativity::plugin::StudyPlugin;
@@ -79,24 +79,24 @@ GPU backend are all available, and the GPU results stay equal to the processor's
 
 ## Building a program with plugins
 
-To use your plugin, you build your own copy of `nr-run` with it. That's easier than it sounds, because
-`nr-run` is also a library, and a program with your plugin is one function:
+To use your plugin, you build your own copy of `roemer` with it. That's easier than it sounds, because
+`roemer` is also a library, and a program with your plugin is one function:
 
 ```rust,ignore
 // src/main.rs
 fn main() -> std::process::ExitCode {
-    nr_run::main_with(std::env::args().skip(1).collect(), &[&my_study::Plugin])
+    roemer::cli::main_with(std::env::args().skip(1).collect(), &[&my_study::Plugin])
 }
 ```
 
-It behaves exactly like `nr-run` (`run`, `check`, `convert`, `testbed`, `waves`, `plugins`), with your run files
+It behaves exactly like `roemer` (`run`, `check`, `convert`, `testbed`, `waves`, `plugins`), with your run files
 added. Several plugins can be listed together.
 
-The repository's own studies are built into `nr-run` behind cargo features instead:
+The repository's own studies are built into `roemer` behind cargo features instead:
 
 ```sh
-cargo install nr-run --features pump     # with the spacetime-pumping study
-nr-run plugins                           # lists the plugins built in
+cargo install roemer --features pump     # with the spacetime-pumping study
+roemer plugins                           # lists the plugins built in
 ```
 
 ## Why compiled in
@@ -112,13 +112,13 @@ support and results that are identical bit for bit.
 There's a catch with compiled-in plugins: one that is off by default is not compiled by a default build, so a
 change in the software could break it unnoticed. Two tests prevent that for the repository's plugins:
 
-- `nr-run`'s test `plugin_features` builds `nr-run` with every plugin feature listed in its `Cargo.toml`
-  (`[package.metadata.nr-run] plugins`), and checks that each is registered.
-- Each plugin's crate tests the plugin through `nr-run`'s library: which files it claims, that every run file of
+- `roemer`'s test `plugin_features` builds `roemer` with every plugin feature listed in its `Cargo.toml`
+  (`[package.metadata.roemer] plugins`), and checks that each is registered.
+- Each plugin's crate tests the plugin through `roemer`'s library: which files it claims, that every run file of
   the study checks, and that its runs work. The pumping study's test also runs a file and its converted form and
   requires the same bytes.
 
-Both run with `cargo test --workspace`. If you're adding a new plugin to the repository, it adds its feature to `nr-run/Cargo.toml`
+Both run with `cargo test --workspace`. If you're adding a new plugin to the repository, it adds its feature to `roemer/Cargo.toml`
 (the feature, the `plugins` list) and one line in `builtin_plugins()`, and brings a test of its own.
 
 ## The pumping study as an example

@@ -143,7 +143,7 @@ installed, and otherwise an animated GIF or WebP. `--help` lists the choices (ot
 It needs numpy, h5py and matplotlib. The run file `studies/orbiting-binary/runs/binary_r1_movie.toml` is the R1
 binary with such an observer.
 
-**Disk space.** `nr-run check` tells you the size of one output and of all of them (for the boxes as laid out
+**Disk space.** `roemer check` tells you the size of one output and of all of them (for the boxes as laid out
 at the start; with `chains_from`, boxes that merge later make it smaller). Per box it is (points per side /
 stride)³ values per field, or (points per side / stride)² on a plane, at 8 bytes each (4 in single
 precision). For example, 5 levels of 129³ with the four default fields are 340 MB per output. If that's too
