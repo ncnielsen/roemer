@@ -105,9 +105,41 @@ __device__ __forceinline__ double fl_atm_rho(double rho_atm, const double* atm, 
     return rho_atm * eos_pow(atm[ATM_R0] / r, atm[ATM_POWER]);
 }
 
-// Fluid3d::to_prim (Valencia::to_prim) with the local floor rho_atm and the treatment atm. Returns 0, or 1 for a
-// failed recovery inside the matter (an error on the CPU).
-__device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* guess, double* q) {
+// The paths of the rest-mass budget (fluid_budget::Path::code; 0: the plain recovery)
+#define PATH_COVERED 1
+#define PATH_STRONG 2
+#define PATH_EXCISED 3
+#define PATH_TAU 4
+#define PATH_RESET 5
+#define PATH_COLD 6
+#define PATH_COLD_COLLAPSED 7
+#define PATH_MCAP 8
+#define PATH_FLOOR 9
+#define PATHS 9
+#define CAPPED 16 // fluid_budget::CAPPED: the recovery capped |S|
+
+// Valencia::momentum_capped: whether fl_to_prim caps |S| for u (the same operations)
+__device__ __forceinline__ bool fl_momentum_capped(double rho_atm, const double* atm, const double* m, const double* u) {
+    double sg = m[MSQ];
+    double s[3] = {u[1] / sg, u[2] / sg, u[3] / sg};
+    double d = u[0] / sg, tau = u[4] / sg;
+    if (!(d - d == 0.0 && tau - tau == 0.0 && s[0] - s[0] == 0.0 && s[1] - s[1] == 0.0 && s[2] - s[2] == 0.0)) return false;
+    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) return false;
+    double su[3];
+    for (int i = 0; i < 3; i++) {
+        double a = -0.0;
+        for (int j = 0; j < 3; j++) a += m[MGI + SYMF[i][j]] * s[j];
+        su[i] = a;
+    }
+    double s2 = -0.0;
+    for (int i = 0; i < 3; i++) s2 += s[i] * su[i];
+    return sqrt(s2) > (1.0 - 1e-10) * (tau + d);
+}
+
+// Fluid3d::to_prim (Valencia::to_prim_path) with the local floor rho_atm and the treatment atm. Returns 0, or 1 for a
+// failed recovery inside the matter (an error on the CPU); *why the path that acted (PATH_.., 0: none).
+__device__ __forceinline__ int fl_to_prim_why(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* guess, double* q, int* why) {
+    *why = 0;
     double reset_below = atm[ATM_RESET] > 0.0 ? atm[ATM_RESET] : 1e4 * rho_atm;
     double cold_below = atm[ATM_COLD] > 0.0 ? atm[ATM_COLD] : 1e6 * rho_atm;
     double sg = m[MSQ];
@@ -115,7 +147,7 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
     double d = u[0] / sg, tau = u[4] / sg;
     // not finite: a failed recovery (Valencia::to_prim); x − x is 0 only for finite x
     if (!(d - d == 0.0 && tau - tau == 0.0 && s[0] - s[0] == 0.0 && s[1] - s[1] == 0.0 && s[2] - s[2] == 0.0)) return 1;
-    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { fl_atm(gamma, rho_atm, q); return 0; }
+    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { *why = d <= atm[ATM_THR] * rho_atm ? PATH_FLOOR : PATH_TAU; fl_atm(gamma, rho_atm, q); return 0; }
     double su[3];
     for (int i = 0; i < 3; i++) {
         double a = -0.0;
@@ -127,6 +159,7 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
     double smag = sqrt(s2);
     // |S| ≥ τ + D has no primitives: cap it just below, keeping the direction (as Fluid3d::to_prim)
     double lim = (1.0 - 1e-10) * (tau + d);
+    int cold = 0;
     if (smag > lim) {
         double f = lim / smag;
         smag = lim;
@@ -135,8 +168,9 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
     double rho, v, p;
     double capped = -1.0;  // the cold recovery's capped speed (Valencia::to_prim), else −1
     if (fl_eos_to_prim(gamma, d, smag, tau, guess[4], atm[ATM_PFLOOR] > 0.0 ? atm[ATM_PFLOOR] : 1e-16, &rho, &v, &p) != 0) {
-        if (d < reset_below) { fl_atm(gamma, rho_atm, q); return 0; }
+        if (d < reset_below) { *why = PATH_RESET; fl_atm(gamma, rho_atm, q); return 0; }
         if (d < cold_below || m[MAL] < COLLAPSED_LAPSE) {
+            cold = d < cold_below ? PATH_COLD : PATH_COLD_COLLAPSED;
             // cold recovery of a surface cell or inside a collapse (as Fluid3d::to_prim)
             p = eos_cold_recovery_pressure(gamma, d);
             double e0 = tau + d + p;
@@ -148,7 +182,8 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
             return 1;
         }
     }
-    if (rho < rho_atm) { fl_atm(gamma, rho_atm, q); return 0; }
+    if (rho < rho_atm) { *why = PATH_FLOOR; fl_atm(gamma, rho_atm, q); return 0; }
+    *why = cold;
     if (capped >= 0.0) {
         double f = capped / smag;
         q[0] = rho; q[1] = su[0] * f; q[2] = su[1] * f; q[3] = su[2] * f; q[4] = p;
@@ -157,6 +192,11 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
     double e = tau + d + p;
     q[0] = rho; q[1] = su[0] / e; q[2] = su[1] / e; q[3] = su[2] / e; q[4] = p;
     return 0;
+}
+
+__device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* guess, double* q) {
+    int why;
+    return fl_to_prim_why(gamma, rho_atm, atm, m, u, guess, q, &why);
 }
 
 // Fluid3d::inside_horizon: point p within excision_radius of the grid centre (the same operations as
@@ -506,8 +546,9 @@ __device__ __forceinline__ void fl_positivity(double gamma, const double* m, con
 
 // Valencia::face_flux: the flux through the face between cells s[2] and s[3] (their metric mb, mc and conserved
 // variables ub, uc) along ax by the scheme (rec, riemann, positivity pp), λ = Δt/Δx
-__device__ __forceinline__ void fl_face_flux(double gamma, int rec, int riemann, int pp, const double* mb, const double* mcell, const double* const* s,
-                                             const double* ub, const double* uc, int ax, double lambda, double* out) {
+// Returns 1 when the flux was zeroed (not finite; Valencia::face_flux_zeroed), else 0.
+__device__ __forceinline__ int fl_face_flux(double gamma, int rec, int riemann, int pp, const double* mb, const double* mcell, const double* const* s,
+                                            const double* ub, const double* uc, int ax, double lambda, double* out) {
     double l[5], r[5];
     fl_reconstruct(rec, s, ax, l, r);
     double mf[MSZ];
@@ -523,6 +564,7 @@ __device__ __forceinline__ void fl_face_flux(double gamma, int rec, int riemann,
     for (int v = 0; v < 5; v++) finite = finite && out[v] - out[v] == 0.0;
     if (!finite)
         for (int v = 0; v < 5; v++) out[v] = 0.0;
+    return finite ? 0 : 1;
 }
 
 // ---- kernels ----
