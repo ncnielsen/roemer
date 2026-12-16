@@ -3,7 +3,7 @@
 The Python interface to Roemer, the numerical-relativity software (https://numericalsolution.com): check and run
 format-2 run files, read their results as NumPy arrays, and analyse gravitational waveforms. The simulations
 themselves run in the compiled Rust code, on the processor or on a GPU (CUDA or HIP), exactly as with the
-``nr-run`` program; the results are the same bit for bit.
+``roemer`` program; the results are the same bit for bit.
 
 Typical use::
 
@@ -31,7 +31,7 @@ import numpy as np
 
 from . import _core
 
-__all__ = ["check", "run", "load", "waves", "version", "plugins", "gpu_available", "Results", "Waves"]
+__all__ = ["check", "run", "load", "waves", "version", "extensions", "gpu_available", "Results", "Waves"]
 
 __version__ = _core.version()
 
@@ -45,13 +45,13 @@ def version() -> str:
     return _core.version()
 
 
-def plugins() -> list:
-    """The study plugins built in, as a list of ``(name, description)`` pairs.
+def extensions() -> list:
+    """The extensions built in, as a list of ``(name, description)`` pairs.
 
-    Study plugins read run files of other formats (another program's); the
+    Extensions read run files of other formats (another program's); the
     Python module is built without them unless built with their cargo features. Format-2 run files need none.
     """
-    return _core.plugins()
+    return _core.extensions()
 
 
 def gpu_available() -> bool:
@@ -75,7 +75,7 @@ def _read_run_file(path_or_text) -> Tuple[str, str]:
 
 
 def check(path_or_text) -> str:
-    """Check a run file without running it, as ``nr-run check`` does.
+    """Check a run file without running it, as ``roemer check`` does.
 
     ``path_or_text`` is a path (``str`` or :class:`pathlib.Path`) or the run file's text (a string with a
     newline or an ``=``). Returns the description: levels, points, memory, time step, observers. Raises
@@ -92,7 +92,7 @@ def run(
     progress: Optional[Callable[[str], None]] = None,
     name: Optional[str] = None,
 ) -> Path:
-    """Run a format-2 run file, as ``nr-run run`` does, and return the path of its HDF5 output.
+    """Run a format-2 run file, as ``roemer run`` does, and return the path of its HDF5 output.
 
     Parameters
     ----------
@@ -163,7 +163,7 @@ class Results:
 
 
 def load(path: PathLike) -> Results:
-    """Read a run's HDF5 output (written by :func:`run` or ``nr-run run``) into a :class:`Results`."""
+    """Read a run's HDF5 output (written by :func:`run` or ``roemer run``) into a :class:`Results`."""
     attrs, series = _core.load(str(path))
     return Results(Path(path), series, attrs)
 
@@ -201,7 +201,7 @@ def waves(
     series: str = "waves",
     omega0: Optional[float] = None,
 ) -> Waves:
-    """Analyse the Ψ₄ modes of a ``waves`` observer, as ``nr-run waves`` does (the same numbers).
+    """Analyse the Ψ₄ modes of a ``waves`` observer, as ``roemer waves`` does (the same numbers).
 
     Parameters
     ----------

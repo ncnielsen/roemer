@@ -48,8 +48,25 @@ In practice, choosing is a matter of a key or two. In format 2 run files the GPU
 | Fits only with half the memory | `gpu = true`, `integrator = "lsrk"` |
 | Larger than the GPU | `gpu = true`, `integrator = "lsrk"`, `out_of_core = "auto"` |
 
-If you're not sure which row you're in, `nr-run check` prints the grid size, so you can estimate the memory
-before running.
+If you're not sure which row you're in, `roemer check` prints the grid size, so you can estimate the memory
+before running. For stars on refined grids with `device = "gpu"` it also prints the card's memory the run needs
+(see [Refined stars on the GPU](fluids.md#refined-stars-on-the-gpu)).
+
+## Checking kernels without a card
+
+The GPU crate has a feature for its developers, `emulate`, that runs the GPU code on the processor: the kernels are
+compiled as C++ by the system's `g++`, with `-ffp-contract=off` so that no multiply and add are fused into one
+rounding (what `fmad = false` does for NVRTC), and the rest of the crate is the code that runs on a card. The GPU
+tests then run on any machine:
+
+```sh
+cargo test --release -p numerical-relativity-gpu --features emulate
+```
+
+That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, bit for bit.
+It doesn't check the device compilers themselves, or races that only real parallel threads show, so the tests on a
+card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
+the tests then fail at the first step.
 
 ## Initial data on the GPU
 
@@ -65,7 +82,7 @@ A few things worth knowing:
 - If you'd rather keep the GPU out of it, set the environment variable `NR_CTT_ON_CPU` (any value) and the
   run solves its initial data on the processor, as before:
   ```sh
-  NR_CTT_ON_CPU=1 nr-run run --out results a.toml
+  NR_CTT_ON_CPU=1 roemer run --out results a.toml
   ```
 - If the GPU solve fails, for example because the card is short of memory (it needs 32 bytes per grid point,
   about 1.3 GB for 339³), the run says so in its log and solves on the processor instead, with the same result.
@@ -73,12 +90,12 @@ A few things worth knowing:
 ## Several runs in a row: initial data prepared ahead
 
 If you queue up several runs, there's a way to keep the graphics card from waiting even for those minutes.
-When `nr-run run` is given several files, it solves the **next** file's initial data on the processor while
+When `roemer run` is given several files, it solves the **next** file's initial data on the processor while
 the GPU evolves the current one (the card is busy, so these stay on the processor; the first file, with
 nothing to overlap, solves its own on the GPU as above):
 
 ```sh
-nr-run run --out results a.toml b.toml c.toml     # b's initial data are solved while a evolves, and so on
+roemer run --out results a.toml b.toml c.toml     # b's initial data are solved while a evolves, and so on
 ```
 
 The details:
@@ -91,5 +108,5 @@ The details:
   beside processor runs (tests use it), `--prepare-ahead never` turns it off; the default is `auto`.
 - A run that resumes from its checkpoint, or is already finished, needs no initial data and gets none prepared.
   An error while preparing a file is reported as that file's failure when its turn comes; the current run goes on.
-- Today this applies to plugin run files; format-2 runs solve their (much cheaper) puncture
-  data themselves. Plugins opt in through `prepare` and `run_prepared` ([Study plugins](plugins.md)).
+- Today this applies to run files read by extensions; format-2 runs solve their (much cheaper) puncture
+  data themselves. Extensions opt in through `prepare` and `run_prepared` ([Extensions](extensions.md)).

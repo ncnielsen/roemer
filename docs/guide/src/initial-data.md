@@ -104,11 +104,12 @@ rho_atm = 1e-10
 ```
 
 The run files use a flat conformal metric, K = 0, ∂_tK = 0 and ū = 0. For other free data, use the library.
-Black holes and a star together are not available yet. `nr-run check` describes the data and the solver.
+Black holes and a star together are not available yet. `roemer check` describes the data and the solver.
 
 ## From the library
 
-```rust
+```rust,no_run
+# fn main() -> Result<(), String> {
 use numerical_relativity::punctures::{staggered, BowenYork};
 use numerical_relativity::xcts::{solve, XctsGrid, XctsOptions, XctsProblem};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -119,6 +120,8 @@ let problem = XctsProblem { black_holes: vec![bh], ..Default::default() };
 let sol = solve(&problem, &XctsGrid::new(n, h, [0.0; 3]), &XctsOptions::default())?;
 let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
 g.fill_from_adm(sol.adm(None)); // None: the XCTS lapse and shift
+# Ok(())
+# }
 ```
 
 General free data are functions of position: `conformal_metric`, `conformal_metric_dot`, `mean_curvature`,

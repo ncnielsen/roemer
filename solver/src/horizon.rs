@@ -37,6 +37,35 @@ pub struct Horizon {
     pub iterations: usize,
 }
 
+impl Horizon {
+    /// The coordinate centroid of the region the surface encloses (in the coordinates of `centre`): for the
+    /// star-shaped region r < r(θ, φ), c = centre + ∫ (r⁴/4) n dΩ / ∫ (r³/3) dΩ (exact for any such region; 32 × 64
+    /// Gauss–Legendre nodes). Where the black hole moves on the grid, the next search and the fluid's excision
+    /// follow it (`runner::refined_fluid`).
+    pub fn centroid(&self) -> [f64; 3] {
+        let n_theta = 32;
+        let (mu, w) = gauss_legendre(n_theta);
+        let n_phi = 2 * n_theta;
+        let dphi = 2.0 * std::f64::consts::PI / n_phi as f64;
+        let (mut num, mut den) = ([0.0f64; 3], 0.0f64);
+        for (k, &ct) in mu.iter().enumerate() {
+            let th = ct.acos();
+            let st = th.sin();
+            for j in 0..n_phi {
+                let ph = j as f64 * dphi;
+                let r = shape(&self.coefficients, self.l_max, th, ph);
+                let n = [st * ph.cos(), st * ph.sin(), ct];
+                let wq = w[k] * dphi;
+                for a in 0..3 {
+                    num[a] += wq * r.powi(4) / 4.0 * n[a];
+                }
+                den += wq * r.powi(3) / 3.0;
+            }
+        }
+        std::array::from_fn(|a| self.centre[a] + num[a] / den)
+    }
+}
+
 /// Settings of the finder.
 #[derive(Clone, Copy, Debug)]
 pub struct HorizonSettings {
@@ -1645,6 +1674,23 @@ mod tests {
         assert!((ak.angular_momentum - m * a).abs() < 1e-5, "J_akv {}", ak.angular_momentum);
         assert!(ak.lambda[0].abs() < 1e-4, "lambda {:?}", ak.lambda);
         assert!((ak.mass_multipoles[2] - me[2]).abs() < 2e-5 && (ak.spin_multipoles[3] - je[3]).abs() < 5e-5 && (ak.mass_multipoles[4] - me[4]).abs() < 1e-3);
+    }
+
+    /// The centroid of a horizon found about a point 0.3 M away from the puncture is the puncture (to a small
+    /// fraction of the spacing): the search and the excision of a refined star run follow a black hole that drifts.
+    #[test]
+    fn the_centroid_of_an_off_centre_horizon_is_the_puncture() {
+        let (n, half) = (61, 1.5);
+        let h = 2.0 * half / (n - 1) as f64;
+        let c = [0.2 + 0.3 * h, -0.15 + 0.2 * h, 0.1 * h];
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: c }], InitialLapse::One));
+        let hz = find_horizon(&g, [0.0; 3], 0.6, &HorizonSettings { l_max: 6, n_theta: 14, tol: 1e-7, ..Default::default() }).expect("horizon");
+        let x = hz.centroid();
+        let d = ((x[0] - c[0]).powi(2) + (x[1] - c[1]).powi(2) + (x[2] - c[2]).powi(2)).sqrt();
+        println!("off-centre horizon: M_irr {:.5}, centroid {x:?} against the puncture {c:?}: {d:.2e}", hz.irreducible_mass);
+        assert!(d < 0.05 * h, "{d}");
+        assert!((hz.irreducible_mass - 1.0).abs() < 5e-3);
     }
 
     #[test]

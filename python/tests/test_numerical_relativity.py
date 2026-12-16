@@ -1,6 +1,6 @@
 """Tests of the Python interface (roadmap 7i). Run with pytest after `maturin develop` or installing the wheel;
-the waves test needs the repository (studies/orbiting-binary/results/binary_r1m.h5) and the `nr-run` binary
-(target/release/nr-run, or NR_RUN=path) for the comparison."""
+the waves test needs the repository (studies/orbiting-binary/results/binary_r1m.h5) and the `roemer` binary
+(target/release/roemer, or ROEMER=path) for the comparison."""
 
 import logging
 import os
@@ -34,10 +34,10 @@ r_out = 8.0
 """
 
 
-def test_version_and_plugins():
+def test_version_and_extensions():
     assert re.fullmatch(r"\d+\.\d+\.\d+.*", nr.version())
     assert nr.__version__ == nr.version()
-    assert isinstance(nr.plugins(), list)
+    assert isinstance(nr.extensions(), list)
     assert isinstance(nr.gpu_available(), bool)
 
 
@@ -116,15 +116,15 @@ BINARY = REPO / "studies" / "orbiting-binary" / "results" / "binary_r1m.h5"
 
 
 @pytest.mark.skipif(not BINARY.exists(), reason="needs the repository's Study 3 results")
-def test_waves_equal_nr_run(tmp_path):
+def test_waves_equal_roemer(tmp_path):
     w = nr.waves(BINARY, mass=1.01, order=1)
     assert list(w.radii) == [30.0, 40.0, 50.0] and w.l_max == 4 and w.resampled
     assert len(w.modes) == 21 and w.modes[0] == (2, -2)
     assert w.psi4[(2, 2)].dtype == np.complex128 and len(w.psi4[(2, 2)]) == len(w.u)
     assert w.strain[(2, 2)].shape == w.u.shape
-    exe = os.environ.get("NR_RUN", str(REPO / "target" / "release" / "nr-run"))
+    exe = os.environ.get("ROEMER", str(REPO / "target" / "release" / "roemer"))
     if not Path(exe).exists():
-        pytest.skip("no nr-run binary to compare with")
+        pytest.skip("no roemer binary to compare with")
     csv = tmp_path / "w.csv"
     out = subprocess.run([exe, "waves", str(BINARY), "--mass", "1.01", "--order", "1", "--out", str(csv)], capture_output=True, text=True, check=True).stdout
     # the printed numbers (7 significant digits) are those of the Python result

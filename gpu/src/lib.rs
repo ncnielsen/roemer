@@ -1,45 +1,40 @@
 //! # numerical-relativity-gpu
 //!
-//! CUDA backend for `numerical-relativity`: the Z4c (+ matter) and linear evolutions on
-//! one GPU, in-core or **out-of-core** (state in pinned host memory, streamed through the
-//! card in slabs), every path bit for bit equal to the CPU code.
+//! The GPU backend of Roemer (`numerical-relativity`), for NVIDIA cards through CUDA and for AMD cards through HIP
+//! (ROCm, `--features hip`): the Z4c (+ matter) and linear evolutions, mesh refinement and fluids on one GPU,
+//! in-core or **out-of-core** (state in pinned host memory, streamed through the card in slabs), every path bit for
+//! bit equal to the CPU code.
 //!
+//! - Run files with `[evolution] device = "gpu"`: the steppers [`star_stepper`], [`refined_stepper`],
+//!   [`tree_stepper`] and [`fluid_tree_stepper`] that `numerical_relativity::runner::RunOptions` takes.
 //! - Evolvers for `numerical_relativity::simulation::Simulation`: [`evolvers`].
-//! - Your own matter on the GPU: implement [`GpuMatter`] (CUDA C device functions) and
-//!   check it against the Rust implementation with [`verify_matter`].
+//! - Your own matter on the GPU: implement [`GpuMatter`] (device functions in C) and check it against the Rust
+//!   implementation with [`verify_matter`].
 //! - The initial-data (CTT) solve with its Poisson iterations on the GPU: [`poisson`].
 //!
-//! Kernels are compiled at run time by NVRTC, and the CUDA driver is loaded at run time,
-//! so the crate builds without CUDA; running needs an NVIDIA driver and the NVRTC library.
+//! Kernels are compiled at run time (NVRTC for CUDA, hipRTC for HIP) for the device found, and the driver is
+//! loaded at run time, so the crate builds on machines without either; there [`gpu_available`] is false and the
+//! GPU tests skip.
 //!
-//! ## History
-//!
-//! The port of the grid evolution to the RTX 4090 (research plan;
-//! `08_documentation/gpu_machine_and_port.md`).
-//!
-//! Kernels are CUDA C, compiled at run time by NVRTC for the device found;
-//! the CUDA driver is loaded at run time, so the crate builds on machines
-//! without CUDA, where [`gpu_available`] is false and the GPU tests skip.
-//!
-//! Layout: structure of arrays, field-major (`field * n³ + point`, point index
-//! `(ix·n + iy)·n + iz`), so neighbouring threads read neighbouring memory.
-//!
-//! Module 1 (this file): infrastructure, checked on the scalar wave equation
-//! in first-order form, ∂_t φ = Π, ∂_t Π = ∇²φ, on a periodic grid with the
-//! 4th-order Laplacian, 6th-order Kreiss–Oliger dissipation (ε/64h)·Σ_axes
-//! (u₊₃ − 6u₊₂ + 15u₊₁ − 20u + 15u₋₁ − 6u₋₂ + u₋₃) — the stencils of the Z4c
-//! grid — and classical RK4. [`cpu_wave_rk4`] is the CPU reference.
+//! Layout: structure of arrays, field-major (`field * n³ + point`, point index `(ix·n + iy)·n + iz`), so
+//! neighbouring threads read neighbouring memory. [`cpu_wave_rk4`] (the scalar wave equation with the Z4c grid's
+//! stencils and RK4) is the CPU reference of the infrastructure's own check.
 
 pub mod device;
+pub mod eos;
 #[cfg(feature = "hip")]
 mod hip;
+#[cfg(feature = "emulate")]
+mod emulate;
 pub mod fluid;
+pub mod fluid_tree;
 pub mod poisson;
 pub mod refine;
 pub mod refine_tree;
 pub use refine::{refined_stepper, GpuRefined};
 pub use refine_tree::{tree_stepper, GpuRefinedTree};
 pub use fluid::{star_stepper, GpuFluid, GpuFluidZ4c};
+pub use fluid_tree::{fluid_tree_stepper, GpuFluidTree};
 
 use device::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
 use std::sync::Arc;
@@ -3089,4 +3084,14 @@ mod linear_tests {
         });
         g
     }
+}
+
+/// The guide's Rust examples that use this crate, compiled by `cargo test --doc` (those that need a GPU are
+/// `no_run`).
+#[cfg(doctest)]
+mod guide_examples {
+    #[doc = include_str!("../../docs/guide/src/fluids.md")]
+    mod fluids {}
+    #[doc = include_str!("../../docs/guide/src/matter.md")]
+    mod matter {}
 }

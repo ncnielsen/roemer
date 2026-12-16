@@ -1,3 +1,5 @@
+<p align="center"><img src="https://numericalsolution.com/img/roemer/roemer-lockup.svg" alt="Rømer" width="420"></p>
+
 # Roemer for Python (`numerical-relativity`)
 
 > **Version 0.8.0, the first regular release** of the Python interface (layer 1): run and check run files, read their

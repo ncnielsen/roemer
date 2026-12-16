@@ -1,17 +1,21 @@
 # Installation
 
-There are two ways in: the `nr-run` program, if you want to run simulations from run files, and the
+There are two ways in: the `roemer` program, if you want to run simulations from run files, and the
 libraries, if you want to call the software from your own Rust code. If you're not sure, start with the program.
 Neither needs a GPU or anything beyond stable Rust; the GPU and nightly parts below are optional.
 
 ## The program
 
 ```sh
-cargo install nr-run
+cargo install roemer
 ```
 
-You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `nr-run` runs on the CPU anywhere; for the
+You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `roemer` runs on the CPU anywhere; for the
 GPU, see below.
+
+Until 0.9 the program was called `nr-run`; the commands and flags are the same (`nr-run run` is now
+`roemer run`), and the run farm nr-farm is now `roemer cluster` ([Running on several machines](cluster.md)). If you
+have the old programs installed, `cargo uninstall nr-run nr-farm` removes them.
 
 ## The libraries
 
@@ -23,9 +27,18 @@ numerical-relativity = "0.8"
 numerical-relativity-gpu = "0.8"     # optional: GPU backend (CUDA and HIP)
 ```
 
-The core crate is also published under the software's name, **Roemer**: `roemer = "0.8"` is a facade that
-re-exports `numerical-relativity` unchanged, with the same version. To write `roemer::…` in your code while
-depending on the core crate itself, let Cargo rename it:
+The core crate is also available under the software's name, **Roemer**: the crate `roemer` (the program's
+crate) is a facade that re-exports `numerical-relativity` unchanged, with the same version. Without its default
+feature `cli` it is the bare library, without the program and the GPU crate:
+
+```toml
+[dependencies]
+roemer = { version = "0.8", default-features = false }
+```
+
+With the feature (the default), `roemer::cli::main_with` is the whole program, for building your own copy with
+extensions (see [Extensions](extensions.md)). To write `roemer::…` in your code while depending on the core crate
+itself, let Cargo rename it:
 
 ```toml
 [dependencies]
@@ -68,5 +81,5 @@ If you'd rather build from the repository, to run the tests or work on the code 
 git clone https://github.com/ncnielsen/roemer
 cd tensor
 cargo test --release            # GPU tests are skipped without a GPU
-cargo build --release -p nr-run # the program: target/release/nr-run
+cargo build --release -p roemer # the program: target/release/roemer
 ```

@@ -1,4 +1,4 @@
-//! Print the series of an `nr-run` HDF5 output as CSV: `cargo run --example h5dump -- FILE.h5 [SERIES]`
+//! Print the series of a `roemer` HDF5 output as CSV: `cargo run --example h5dump -- FILE.h5 [SERIES]`
 //! (SERIES as in the file: the observer's kind, or kind_i when a run file has several of one kind).
 use numerical_relativity::output::RunOutput;
 

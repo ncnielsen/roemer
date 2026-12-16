@@ -13,3 +13,9 @@ mathjax-support = false
 
 [output.html.search]
 enable = true
+
+# the chapter "Running on several machines" was farm.html until 0.9 (the run farm is now `roemer cluster`)
+# the chapter "Extending the software" was plugins.html until 0.9 (study plugins are now extensions)
+[output.html.redirect]
+"/farm.html" = "cluster.html"
+"/plugins.html" = "extensions.html"

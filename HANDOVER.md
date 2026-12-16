@@ -4,6 +4,11 @@ State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user
 (same laptop). Where this file and the code disagree, the code wins; say so to the user. Earlier handovers:
 `context_ai_assisted_development/08_documentation/handover_2026-12-10.md`.
 
+Renamed since (user decision D19, 15 Dec, release 0.9): the program `nr-run` is now `roemer` (crate `roemer/`,
+`cargo build --release -p roemer`, binary `target/release/roemer`, same subcommands and flags) and `nr-farm` is
+now the subcommand `roemer cluster …` (same commands; library crate `numerical-relativity-cluster` in `cluster/`,
+state in `~/.roemer-cluster`); the older names below refer to them.
+
 ## Start here
 
 1. Read the memory index (`~/.claude/projects/-home-ncn-git-tensor/memory/MEMORY.md`, loaded automatically in this

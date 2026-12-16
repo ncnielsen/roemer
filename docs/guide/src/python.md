@@ -1,7 +1,7 @@
 # Python
 
 The software can be used from Python and from notebooks: check and run run files, read their results as NumPy
-arrays, and analyse gravitational waveforms. The simulations run in the same compiled code as with `nr-run`, on
+arrays, and analyse gravitational waveforms. The simulations run in the same compiled code as with `roemer`, on
 the processor or on a GPU, and give the same results bit for bit. Setting up a simulation in Python itself (an
 evolver, its grid and observers as Python objects) is planned for a later release; today a simulation is
 described by a [run file](run-files.md) (format 2).
@@ -28,7 +28,7 @@ maturin build --release          # a wheel in target/wheels/
 pip install ../target/wheels/numerical_relativity-*.whl
 ```
 
-or `maturin develop --release` inside a virtual environment. GPU runs need the same as `nr-run`: an NVIDIA
+or `maturin develop --release` inside a virtual environment. GPU runs need the same as `roemer`: an NVIDIA
 driver (CUDA is loaded at run time) or, in a build with `--features hip`, ROCm. Without a GPU everything runs on
 the processor.
 
@@ -40,11 +40,11 @@ import numerical_relativity as nr
 
 | Function | What it does |
 |---|---|
-| `nr.check(path_or_text)` | Parses and checks a run file (a path, or its text) as `nr-run check` does and returns the description (levels, points, memory, time step, observers). A wrong file raises `ValueError` with the parser's message. |
-| `nr.run(path, out="results", device=None, progress=None)` | Runs a format-2 run file as `nr-run run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
+| `nr.check(path_or_text)` | Parses and checks a run file (a path, or its text) as `roemer check` does and returns the description (levels, points, memory, time step, observers). A wrong file raises `ValueError` with the parser's message. |
+| `nr.run(path, out="results", device=None, progress=None)` | Runs a format-2 run file as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
 | `nr.load(path)` | Reads a run's output: `.series` (series name → column name → NumPy array), `.attrs` (version, git commit, the run file's text, the result). |
-| `nr.waves(path, mass, order=2, series="waves", omega0=None)` | The waveform analysis of `nr-run waves`, with the same numbers: radiated energy and J_z per radius and extrapolated to infinity, and the extrapolated modes and strain. |
-| `nr.version()`, `nr.plugins()`, `nr.gpu_available()` | The software's version, the study plugins built in, whether a GPU can be opened. |
+| `nr.waves(path, mass, order=2, series="waves", omega0=None)` | The waveform analysis of `roemer waves`, with the same numbers: radiated energy and J_z per radius and extrapolated to infinity, and the extrapolated modes and strain. |
+| `nr.version()`, `nr.extensions()`, `nr.gpu_available()` | The software's version, the extensions built in, whether a GPU can be opened. |
 
 **Devices.** With `device=None` a run uses the run file's `[evolution] device`. A run file that asks for the GPU
 runs on the processor when no GPU is present (a progress line says so; the results are the same, only slower).

@@ -3,7 +3,7 @@
 
     python3 -I benchmarks/tools/compare_catalogue.py OURS.csv CATALOGUE.txt --mass M [--before 150] [--after 30]
 
-OURS.csv: the CSV of `nr-run waves ... --out` (u, rpsi4_l2m2_re/_im and rh_l2m2_re/_im at infinity, code units).
+OURS.csv: the CSV of `roemer waves ... --out` (u, rpsi4_l2m2_re/_im and rh_l2m2_re/_im at infinity, code units).
 CATALOGUE.txt: three columns t, Re h22, Im h22 in units of the catalogue's total mass, e.g. from the SXS
 catalogue (the `sxs` Python package: `sim = sxs.load("SXS:BBH:1132")`, `h = sim.h`, the (2,2) column of
 `h[:, h.index(2, 2)]`, written with numpy.savetxt).
@@ -11,7 +11,7 @@ catalogue (the `sxs` Python package: `sim = sxs.load("SXS:BBH:1132")`, `h = sim.
 time, strain and Psi4 are put in the catalogue's units (u/M, r h/M, r Psi4 M).
 
 Both quantities are compared: the strain h and Psi4 (the catalogue's Psi4 = d^2h/dt^2, by differences on a
-0.05 M grid). Our strain is the fixed-frequency integral of our Psi4 (nr-run waves); for a short record it
+0.05 M grid). Our strain is the fixed-frequency integral of our Psi4 (roemer waves); for a short record it
 depends on the integration's cut-off, our Psi4 does not. For each: the peak amplitude and time (a parabola
 fitted over +-4 M about the maximum), the frequency at the peak, and the mismatch
 1 - max |<a, b>| / (|a| |b|) (flat noise) over [peak - before, peak + after], maximised over a time shift

@@ -18,7 +18,6 @@
 //! two series in the run's main output (`<series>`: t, blocks; `<series>_blocks`: one row per block), which are
 //! checkpointed with the rest of it: a resumed run continues the same collection, and a stop and resume writes the
 //! same files, byte for byte, as a straight run.
-use crate::fluid3d::Fluid3d;
 use crate::output::RunOutput;
 use crate::runfile::ObserveSpec;
 use crate::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
@@ -178,14 +177,15 @@ impl FieldsSpec {
     }
 }
 
-/// One box to write: its level and index (0-based), grid, global centre, and the fluid on it (star runs) with the
+/// One box to write: its level and index (0-based), grid, global centre, and the fluid's primitives (ρ, v^i, p) at its
+/// points (star runs: the vertex-centred fluid's own, or the cell-centred fluid's averaged to the points) with the
 /// matter source for the constraints.
 pub struct BoxView<'a> {
     pub level: usize,
     pub index: usize,
     pub grid: &'a Z4cGrid,
     pub origin: [f64; 3],
-    pub fluid: Option<&'a Fluid3d>,
+    pub fluid: Option<&'a [crate::fluid3d::Prim5]>,
     pub source: Option<&'a ExternalSource<'a>>,
 }
 
@@ -293,7 +293,7 @@ impl FieldsObserver {
                 let [ix, iy, iz] = *pt;
                 let p = at(pt);
                 let get = |c: usize| g.get(ix, iy, iz, c);
-                let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl.q[p][c]);
+                let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl[p][c]);
                 match f.as_str() {
                     "alpha" => v.push(get(Z_ALPHA)),
                     "chi" => v.push(get(Z_CHI)),
@@ -410,7 +410,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Bytes per output of a `fields` observer and the number of outputs, for `nr-run check`: `boxes` lists the
+/// Bytes per output of a `fields` observer and the number of outputs, for `roemer check`: `boxes` lists the
 /// points per side of every box of every level (0-based level, points).
 pub fn disk_estimate(spec: &FieldsSpec, boxes: &[(usize, usize)], every: f64, t_end: f64) -> (f64, usize) {
     let per_value = spec.bytes as f64 * spec.components() as f64;
@@ -792,7 +792,10 @@ precision = "single"
         assert!(err("fields = [\"rho\"]").contains("needs a fluid"));
         assert!(validate(&crate::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = [4]")).unwrap()).unwrap_err().contains("levels 1 to 3"));
         assert!(validate(&crate::runfile::parse(&BINARY.replace("stride = 2", "stride = 0")).unwrap()).unwrap_err().contains("stride"));
-        assert!(err("colour = 1").contains("unknown key 'colour'"));
+        // unknown keys and wrong types are refused when the run file is read (runfile::OBSERVER_KEYS)
+        let parse_err = |extra: &str| crate::runfile::parse(&BINARY.replace("stride = 2", &format!("stride = 2\n{extra}"))).unwrap_err();
+        assert!(parse_err("colour = 1").contains("fields: unknown key 'colour'"));
+        assert!(parse_err("plane_at = \"top\"").contains("plane_at must be a number"));
         assert!(err("plane = \"z\"").contains("plane must be"));
         assert!(err("plane_at = 1.0").contains("plane_at needs plane"));
         assert!(validate(&crate::runfile::parse(&BINARY.replace("stride = 2", "stride = 2\nplane = \"xz\"\nplane_at = 0.5")).unwrap()).is_ok());

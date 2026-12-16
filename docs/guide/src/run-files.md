@@ -1,6 +1,6 @@
 # Run-file reference
 
-This is the chapter you'll keep coming back to. A run file is a short TOML file that tells `nr-run` what to
+This is the chapter you'll keep coming back to. A run file is a short TOML file that tells `roemer` what to
 set up, how to evolve it and what to measure. This chapter lists the keys it can contain, with their defaults.
 
 > **Two formats.** Format 2 describes any evolution the software can do (grids and refinement
@@ -32,7 +32,7 @@ The time step is dt = h/4.
 | `lapse` | `"1+log"` | `"1+log"`, `"harmonic"` or `"frozen"` |
 | `shift` | `"gamma-driver"` | `"gamma-driver"` or `"frozen"` |
 | `kappa1`, `kappa2` | 0.02, 0.0 | Z4c constraint damping |
-| `eta` | 2.0 | Gamma-driver damping |
+| `eta` | 2.0 | Gamma-driver damping; η times the coarsest time step (courant × spacing) must be at most 2, or the damping itself grows on the coarsest level: large grids need a smaller η (the run file is refused otherwise) |
 
 ## `[observe]`
 
@@ -64,7 +64,7 @@ unsectioned (`evolve_lapse`, `harmonic` and `evolve_shift` instead of `lapse`/`s
 You can convert them with:
 
 ```sh
-nr-run convert old.run      # writes old.toml
+roemer convert old.run      # writes old.toml
 ```
 
 The conversion is lossless: both files give the same configuration.
@@ -88,6 +88,8 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
 # chains_from = 2        # levels from this one on hold one box per puncture, each following it
 # chain_points = 33      # points per side of those boxes (default: points)
+# common_points = 81     # optional, with chains_from ≥ 2: points per side of the last single box above the chains,
+#                        # the common region that holds them and where they merge (default: points)
 # or adaptive refinement: the boxes of the finer levels rebuilt from an error criterion and tags
 # adaptive = true
 # regrid_every = 4       # coarse steps between regrids
@@ -102,7 +104,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures", "tov" (a neutron star) or "xcts" (thin-sandwich data), below
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data) or "lorene" (imported), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -124,7 +126,7 @@ initial_lapse = "pre-collapsed"    # or "one"
 t_end = 40.0
 courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1
-device = "cpu"           # or "gpu": the same results bit for bit, through nr-run
+device = "cpu"           # or "gpu": the same results bit for bit, through roemer
 
 [[observe]]
 kind = "horizon"
@@ -140,15 +142,17 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 |---|---|---|
 | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms |
 | `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
-| `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off) | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
-| `track` | — | t, x, y, z of each puncture (moved along −β) |
+| `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off); for stars on refined levels `fast_below_lapse` (0.3) and `fast_every` (`every`/4, at least one coarse step): the cadence once the lapse at the centre is below the first | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
+| `track` | — | t, x, y, z of each puncture (moved along −β); in a run of stars on refined levels, of each star (its centre of rest mass) |
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
-| `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c |
-| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `nr-run check` reports the disk space |
+| `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
+| `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
+| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `roemer check` reports the disk space |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
-fluid; [Neutron stars](fluids.md) covers it in depth. These are its keys:
+fluid, or a star of a piecewise-polytropic equation of state with a thermal part (since release 0.9);
+[Neutron stars](fluids.md) covers it in depth. These are its keys:
 
 ```toml
 [initial_data]
@@ -162,18 +166,82 @@ velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotr
 
 [evolution]
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
-fluid_excision_lapse = 0.2   # inside a black hole formed by collapse: the fluid is held at the atmosphere
-                             # where the lapse is below this, inside the apparent horizon; 0 turns it off
+
+[fluid]                  # optional; the fluid of every star run (tov, stars, lorene, the XCTS star)
+eos = "polytrope"        # the default: k and gamma above; or an equation of state (Read et al. 2009 fits with
+                         # the SLy crust; G = c = M_sun = 1), then without k and gamma: "sly", "apr4", "fps",
+                         # "wff1", "eng", "mpa1", "ms1", "ms1b", "h4", "alf2", "gamma2", or pieces of your own:
+                         # [fluid.eos] kind = "piecewise", k0 = 100.0, gammas = [2.0, 3.0], densities = [1e-3]
+gamma_th = 1.75          # with an eos: the thermal part p_th = (gamma_th − 1) ρ (ε − ε_cold)
+reconstruction = "mc"    # "mc" (default), "wenoz", "ppm" or "mp5"
+riemann = "hlle"         # "hlle" (default) or "hllc"
+positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
+excision_lapse = 0.2     # inside a black hole formed by collapse: the fluid is held at the atmosphere
+                         # where the lapse is below this, inside the apparent horizon; 0 turns it off
+
+[fluid.atmosphere]       # optional (since 0.9)
+threshold = 100          # D at or below this × rho_atm is reset
+reset_below = 1e-6       # failed recoveries below this density become atmosphere (default 1e4 rho_atm)
+cold_below = 1e-4        # ... below this one take the cold recovery (default 1e6 rho_atm)
+pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
+profile = { r0 = 60.0, power = 3 }   # a floor falling off beyond r0 (default: none)
 ```
 
+`[fluid]` and `[fluid.atmosphere]` are new in release 0.9; `excision_lapse` was `[evolution]
+fluid_excision_lapse` in releases 0.7 and 0.8, a name that is still read (with a note) and gives the same run.
+Release 0.10 adds its tabulated nuclear equations of state as one more kind of `[fluid.eos]` and the magnetic
+field's keys to `[fluid]`.
+
+`reconstruction`, `riemann` and `positivity` (since release 0.9) choose the fluid's numerics at the cell
+faces, on one level and on refined grids, on the processor and the GPU alike. Without them you get the scheme of earlier releases, the same bit for bit,
+and a run file that names the defaults explicitly counts as the same run, so its checkpoints stay valid. On refined
+grids the three higher-order reconstructions keep four ghost layers in each box instead of two. [Neutron
+stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you. The keys of `[fluid.atmosphere]` (also since 0.9,
+also optional, also the same bit for bit without them) set how the atmosphere is held: needed for floors below about
+10⁻¹¹ and for large grids, where the atmosphere would otherwise carry a noticeable rest mass. [Atmosphere](fluids.md#atmosphere)
+explains them.
+
+**Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
+`kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
+star; several are superposed). Both work with `follow` (a star's number, or `"mean"`) and `chains_from` (one chain
+of boxes per star, following its centre of rest mass, merged when they meet). [Neutron stars](fluids.md#stars-on-refined-grids)
+explains how the fluid is kept conserved across the levels.
+
+```toml
+[initial_data]
+kind = "stars"
+gamma = 2.0              # shared by all stars (or [fluid] eos = "sly", and no gamma here and no k in the stars)
+rho_atm = 1e-10
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [-10.0, 0.0, 0.0]
+velocity = [0.0, 0.1, 0.0]   # below 0.9 in magnitude
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [10.0, 0.0, 0.0]
+velocity = [0.0, -0.1, 0.0]
+```
+
+Every star must lie inside level 0 with a margin of 0.2 of its radius, and the stars must not touch. The observers
+are `constraints`, `adm`, `fluid`, `horizon` (first about its `centre`, default the grid centre, then about the centroid of the horizon found last; the fluid's excision follows it), `track`, `fields` and
+`tracers`.
+`roemer check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
+`adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
+
 **When a star collapses.** Once a `horizon` observer has found an apparent horizon, the fluid inside it is held at
-the atmosphere wherever the lapse is below `fluid_excision_lapse` (default 0.2), and wherever its primitive
+the atmosphere wherever the lapse is below `[fluid] excision_lapse` (default 0.2), and wherever its primitive
 variables can't be recovered. Without this, the fluid near
 the centre of the young black hole sooner or later produces a state faster than light and the run stops a few M
 after the horizon forms. Nothing outside the horizon is touched, and a run in which no horizon appears is the same
 bit for bit as before. The log says when it first acts ("fluid held at the atmosphere where α < 0.2 inside the
 apparent horizon (r < …; …), from t = …"), and the output keeps that line as the attribute `fluid_excision`. Without
-a `horizon` observer it never acts. [Neutron stars](fluids.md) explains the choice.
+a `horizon` observer it never acts. On refined levels the `horizon` observer searches more often once a collapse is
+under way: with the lapse at its centre below `fast_below_lapse` (default 0.3; 0 turns this off) the next search
+comes after `fast_every` (default `every`/4, at least one coarse step). And a failed primitive recovery in a cell
+under a finer box (whose value the restriction replaces) is reset to the atmosphere and counted (the attribute
+`covered_resets`) instead of stopping the run. [Neutron stars](fluids.md) explains the choices.
 
 **Extended conformal thin-sandwich data** (`kind = "xcts"`, since release 0.8): the constraints together with
 the lapse and shift of a quasi-equilibrium slice (maximal slicing), for black holes as punctures with Bowen–York
@@ -197,10 +265,23 @@ spin = [0.0, 0.0, 0.0]
 # gamma = 2.0
 # rho_c = 1.28e-3
 # rho_atm = 1e-10
+# (or [fluid] eos = "sly" and gamma_th instead of k and gamma, as for kind = "tov")
 ```
 
-With refinement, every level is solved in turn, with boundary values from its parent. `nr-run check` describes
+With refinement, every level is solved in turn, with boundary values from its parent. `roemer check` describes
 the data and solves them.
+
+**Binary neutron stars from LORENE** (`kind = "lorene"`, since release 0.9): a data set of the Meudon group's
+LORENE, evaluated at the run's grid points by the external program `lorene-export` (one level). See
+[Binary neutron stars](lorene.md) for the three steps.
+
+```toml
+[initial_data]
+kind = "lorene"
+file = "bns.values"      # written by lorene-export at the points of `roemer lorene-points` (relative to where roemer runs)
+rho_atm = 1e-10          # the atmosphere's density
+initial_gauge = "lorene" # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
+```
 
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"`,
 `"z4cc"` or `"bssn"`, as in the [benchmarks](benchmarks.md). BSSN is there to compare with published runs that
@@ -220,7 +301,7 @@ by default, so every output searches and the first common horizon is found as ea
 it is searched at every output.
 
 **Moving boxes.** With `follow`, the refined boxes move in whole cells of their parent to stay centred on the
-puncture (as tracked by `track`). If a moved box would leave its parent, `nr-run check` and the run stop with
+puncture (as tracked by `track`). If a moved box would leave its parent, `roemer check` and the run stop with
 an error, not a crash.
 
 **Chains of boxes.** For several black holes, `chains_from = k` gives each puncture its own boxes: the levels
@@ -252,15 +333,24 @@ Every observer, checkpoint and resume gives the processor's results to the last 
 on the processor.
 
 **Waveforms.** Once a run has recorded a `waves` series, you can analyse it with
-`nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]`. It gives you
+`roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]`. It gives you
 the radiated energy and angular momentum at each radius, the modes extrapolated to infinity in retarded
 time (a fit in 1/R of the given order across the radii; use radii spread over a factor of two or more), and with
 `--out` a CSV of R ψ_lm and the strain R h_lm at infinity. The cut-off ω₀ of the fixed-frequency integration should
 be below the signal's lowest frequency (default: a quarter of the (2,2) mode's mean frequency; for a head-on
 collision, where only m = 0 radiates, give it).
 
-**Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `nr-run check` refuses a file
-whose horizon search cannot fit its level, or a puncture on a grid point.
+**Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` refuses a file
+whose horizon search cannot fit its level, or a puncture on a grid point. With the initial lapse 1
+(`initial_lapse = "one"`) it also refuses a puncture closer than half a cell (of the finest box holding it) to a grid
+point: the huge values next to it blow the gauge up in the first steps (a puncture of mass 1 at 0.30 or 0.45 cells
+from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
+
+**Values that make no sense** are refused when the file is read: `t_end` and every observer's `every` must be
+positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual,
+negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) A
+puncture's horizon (radius about m/2 for bare mass m) must lie inside the domain and be no larger than the finest box
+around it.
 
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
@@ -271,8 +361,58 @@ A `fields` observer also writes 3D files beside it (an XDMF file and one HDF5 fi
 It is rewritten every five minutes and at the end.
 
 **Checkpoints:** a checkpoint is written every 15 minutes to `checkpoints/<name>.ckpt` in the output
-folder, with the previous one kept. Running the same command again resumes from it, and the result
-equals an uninterrupted run bit for bit. A checkpoint written by a different run file is refused.
+folder, with the previous one kept as `<name>.ckpt.prev`; a state that is not finite is never written. Running the
+same command again resumes from it, and the result equals an uninterrupted run bit for bit. A checkpoint written by
+a different run file is refused. The output keeps the program that started the run in `version` and `git_commit`;
+each program that resumed it adds its version, commit, the time and the run's time to `resumed_by`. Once a run has
+completed, running the same command again skips it (its output says `completed` and holds the same run file);
+`roemer run --rerun` computes it again.
+
+### Branching from a checkpoint
+
+To try other numerics on a run that has already got somewhere (say, more dissipation from just before the merger),
+you don't have to start again from t = 0. Start a new run file from the old run's checkpoint:
+
+```sh
+cp results/checkpoints/bns.ckpt bns_t1650.ckpt        # keep a copy: the run overwrites its checkpoint
+roemer run --out branches --from bns_t1650.ckpt bns_ko02.toml
+```
+
+The branch starts from the checkpoint's state at its time and evolves with the numerics of its own run file. It is
+available for stars on refined levels (refined fluid runs, processor and GPU alike).
+
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `courant`, `t_end` and `device`; the
+  `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
+  `[fluid.atmosphere]` table; and the gauge's parameters (`lapse`, `shift`, `eta`, `kappa1`, `kappa2`). Observers
+  may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on
+  the processor and the other way round.
+- **What must be the same:** everything that defines the state and its layout. That is `[grid]`, `[initial_data]`
+  (with `[fluid] eos` and `gamma_th`), the formulation (`[gauge] scheme`) and `cowling`. The reconstruction may change between `wenoz`, `ppm` and
+  `mp5`, but not to or from `mc`, because that changes the fluid's ghost cells. A branch that breaks one of these
+  rules is refused, and the message names what differs.
+- **Output:** a fresh `<name>.h5` that starts at the checkpoint's time. Its root attributes record where it came
+  from: `branch_from` (the checkpoint), `branch_time`, `branch_step`, `branch_original_run_file` (the original's
+  run file, or its identity if it was not run by `roemer`), `branch_original_version` and `branch_original_git_commit`,
+  and `branch_observers_continued`.
+- **Observers:** an observer that is unchanged and at the same position in the list continues where it was. It keeps
+  its next output time, its horizon radius and, if the time step is also unchanged, its tracers. Any other observer
+  starts fresh at the checkpoint's time: its outputs fall on the multiples of its `every`, and new tracers are
+  placed at the branch's first tracer step.
+- **With an unchanged time step,** steps are counted as in the original run. A branch with an identical run file
+  writes the original's rows from the checkpoint's time on, bit for bit.
+- **With another Courant factor,** steps are counted from the checkpoint's time (stored as `branch_t0`). The first
+  step interpolates the refinement boundaries linearly in time, as after a regrid, because the parents' earlier
+  states lie one old step back.
+
+- **Output directory:** give the branch a fresh `--out` directory (or at least one without
+  `checkpoints/<name>.ckpt` for the branch's file name). If that directory already holds a checkpoint of that
+  name, it is resumed and `--from` is ignored; a checkpoint of another run file there is refused. A branch with a
+  different file name may share the original's directory (its outputs are `<name>.h5` and
+  `checkpoints/<name>.ckpt` of its own name), but a separate directory keeps things clear.
+
+A branch is checkpointed like any run: run the same command again and it resumes from its own checkpoint, ignoring
+`--from`. A run keeps only its latest checkpoint and the one before it (`.prev`). To branch from several times, copy
+the checkpoint while the original runs.
 
 ## Format versions
 
@@ -283,7 +423,7 @@ policy for changes:
 - **Old files keep working.** When a new format N appears, each release ships an upgrade step from N − 1 to N.
   An older file is upgraded in memory when it is read, step by step, so a file written for any earlier format
   still runs; only the newest format has a runner.
-- **`nr-run convert`** writes the upgraded file next to the old one, so it can be edited in the new format
+- **`roemer convert`** writes the upgraded file next to the old one, so it can be edited in the new format
  .
 - **The repository moves first.** A release that introduces format N converts the repository's own run files,
   and a test checks that every run file in the repository parses with the current reader.
