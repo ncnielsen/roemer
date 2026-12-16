@@ -429,7 +429,14 @@ impl Valencia<'_> {
             Riemann::Hlle => self.hlle(&mf, &l, &r, axis),
             Riemann::Hllc => self.hllc(&mf, &l, &r, axis),
         };
-        if scheme.positivity { self.limit_positivity(&mf, &s[2], &s[3], ub, uc, axis, lambda, f) } else { f }
+        let f = if scheme.positivity { self.limit_positivity(&mf, &s[2], &s[3], ub, uc, axis, lambda, f) } else { f };
+        // A face state faster than light in the face's metric (a cell value subluminal at its own centre can be
+        // superluminal in the metric averaged to the face next to a young black hole, where √γ changes by a factor
+        // of several from cell to cell) has no flux: W, D and every term are NaN. BAM sets "the numerical fluxes to
+        // zero whenever the velocity becomes larger than the speed of light" (Thierfelder, Bernuzzi & Brügmann
+        // 2011, Phys. Rev. D 84, 044012, sec. IV.D); so does this, for any flux that is not finite. A finite flux
+        // is unchanged.
+        if f.iter().all(|v| v.is_finite()) { f } else { [0.0; 5] }
     }
 }
 

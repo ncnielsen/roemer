@@ -351,3 +351,15 @@ fn a_collapse_with_coarse_levels_goes_through() {
         }
     }
 }
+
+/// The horizons' centres travel in the output attribute `horizon_centres` (so in checkpoints) bit for bit; a
+/// value of another length (an older checkpoint, other observers) is not used.
+#[test]
+fn horizon_centres_round_trip() {
+    let c: Vec<[f64; 3]> = vec![[0.1 + 1e-17, -0.75000000000000011, 1.0 / 3.0], [0.0, 0.0, 0.0]];
+    let s = c.iter().map(|c| format!("{:?} {:?} {:?}", c[0], c[1], c[2])).collect::<Vec<_>>().join("; ");
+    let back = super::parse_centres(&s, 2).unwrap();
+    assert!(back.iter().flatten().zip(c.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()));
+    assert!(super::parse_centres(&s, 3).is_none());
+    assert!(super::parse_centres("1 2", 1).is_none());
+}

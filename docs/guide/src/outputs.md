@@ -193,3 +193,27 @@ t, x, unbound = (f["tracers_0007"][c][...] for c in ("t", "x", "unbound"))
 
 The tracers' state travels in the checkpoints, so a resumed run writes the same histories, bit for bit, as one
 that ran straight through, and a GPU run the same as the processor's.
+
+## When a run fails: the failure snapshot
+
+*Since release 0.9, for stars on refined grids, on the processor and the GPU.*
+
+When a refined star run stops, on a failed primitive recovery or because a value is no longer finite, it writes
+what it was doing before it exits:
+
+- `failure_<name>_t<time>.h5` and `failure_<name>_t<time>.xmf` in the output folder. The groups
+  `failed_level<L>_box<B>` (the box the message names, or else the first box with a non-finite value, as it was when
+  the run stopped) and `parent_level<L-1>_box<B'>` hold every Z4c field at the points (`chi`, `gt_xx` … `gt_zz`,
+  `Khat`, `At_xx` … `At_zz`, `Theta`, `Gamma_x` …, `alpha`, `beta_x` …) and the fluid's `D`, `S_x` … `tau` and
+  `rho`, `vel_x` …, `press` at the cells, ghost cells included. Each group's attributes give its level, box, time,
+  first point (`origin_xyz`), first cell centre (`cell_origin_xyz`) and spacing; datasets are (z, y, x), z slowest.
+  The XDMF file opens it in ParaView or VisIt (a grid of points and one of cells per group).
+- Once a horizon exists, the finest boxes' states after each of their last four fine steps are kept, in memory on
+  the processor and as copies on the card (downloaded only when the run fails). They are written as
+  `ring1_level<L>_box<B>` (the most recent) to `ring4_…`, spacetime and conserved variables. Observers fire only at
+  coarse steps, which on a deep grid are many fine steps apart; the ring shows how the NaN develops.
+- One log line per box: largest |Γ̃|, |K|, |Θ| and |Ã_ij|, smallest α and χ, the algebraic constraints' largest
+  violations |det γ̃ − 1| and |γ̃^ij Ã_ij|, and how many points and cells are not finite.
+
+The output's attribute `failure_snapshot` names the file. There are no keys: the snapshot costs nothing until a
+horizon exists, and then a copy of the finest boxes per fine step.

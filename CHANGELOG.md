@@ -7,6 +7,20 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- A failure snapshot for refined star runs (for 0.9): when a run stops on a failed primitive recovery or a
+  non-finite state, the offending box's whole state and its parent's (all 22 Z4c fields at the points, the fluid's
+  conserved and primitive variables at the cells, ghost cells included, with coordinates) are written to
+  `<out>/failure_<name>_t<time>.h5` with an XDMF file beside it (ParaView, VisIt), and the log gets one line per box:
+  largest |Γ̃|, |K|, |Θ|, |Ã_ij|, smallest α and χ, the algebraic constraints' largest violations |det γ̃ − 1| and
+  |γ̃^ij Ã_ij|, and the non-finite points and cells. Once a horizon exists, the finest boxes' states after each of
+  their last four fine steps are kept (in memory on the processor, as device copies on the GPU, downloaded only on
+  failure) and written too (groups `ring1` … `ring4`, most recent first), so the snapshot shows the steps before
+  the NaN; observers fire only at coarse steps (every 8 M on the medium benchmark), too rarely for that. The output
+  names the file (attribute `failure_snapshot`). No run-file keys: identities and checkpoints are unchanged
+  (module `failure`; `FluidTree::ring`, `RefinedFluidStepper::set_failure_ring` / `failure_ring`). Tests: a
+  constructed failure (a NaN lapse in the finest box) gives a file with the failed box, its parent and the last
+  three fine steps, read back (processor); GPU test GF18: the ring's states equal the processor's bit for bit
+  (emulated). Guide: outputs, "When a run fails: the failure snapshot".
 - Branching a run from a checkpoint with changed numerics: `roemer run --out DIR --from CHECKPOINT FILE.toml`
   (`RunOptions::branch_from`; refined fluid runs, processor and GPU). The grid, initial data, formulation, `cowling`
   and the fluid's ghost cells must match the checkpoint's run file. The numerics may differ: `[evolution]`
@@ -222,6 +236,43 @@ All notable changes are recorded here. The format follows
   its waves test compares with is `target/release/roemer` (or `$ROEMER`).
 
 ### Fixed
+- The young black hole of a collapse on refined grids: the medium 0.9 benchmark (`bns_g2_45km_n96`, GPU) stopped
+  at t ≈ 3960–4004 with the spacetime NaN at (−1.375, 1.875, ±0.1), r ≈ 2.3 from the grid centre, lapse NaN, in
+  branches with excision lapse 0.3 and Courant 0.125 alike. Four causes, all fixed with defaults:
+  (1) The `horizon` observer searched, and the fluid was excised, about the fixed grid centre, but the hole drifts:
+  the lapse minimum on the finest box moved from (0, 0) at t = 3432 to (0, 0.75) by t = 3960 (fields output, 0.25
+  spacing), and the finder's residual grew from 5·10⁻³ to 2·10⁻². The failing point lies 1.78 from the drifted
+  centre, inside the horizon (radius 1.86), yet 2.33 from the grid centre: outside both the excision sphere and the
+  zone of strong-field resets (1.2 × 1.86 = 2.23). Now each search starts from the centroid of the horizon found last
+  (`Horizon::centroid`, the coordinate centroid of the enclosed region), the excision follows it (its radius still
+  only grows), the log says where it moved, and the centres travel in the output attribute `horizon_centres` (so
+  in checkpoints; a checkpoint without it starts from the observer's `centre`).
+  (2) A cell's state subluminal at its own centre can be faster than light in the metric averaged to the face with
+  its neighbour nearer the hole; the face's flux was then NaN, and the neighbour's recovery failed with D = NaN (the
+  benchmark's stop at t = 3960 before the strong-field resets). Now a face flux that is not finite is zero, as BAM
+  sets "the numerical fluxes to zero whenever the velocity becomes larger than the speed of light" (Thierfelder,
+  Bernuzzi & Brügmann 2011, Phys. Rev. D 84, 044012, sec. IV.D); a finite flux is unchanged.
+  (3) The recovery's cold fallback inside a collapse (α < 0.2) returned NaN primitives as a success for NaN conserved
+  variables; they reached the spacetime as its source, which is how the spacetime itself became NaN while the resets
+  hid the fluid's NaN within 1.2 horizon radii. Now conserved variables that are not finite are a failed recovery
+  (the resets inside and near the horizon still apply; elsewhere the run stops where it starts), and a cell whose
+  metric is not finite stops the run whatever the excision or the resets would do.
+  (4) The cold fallback's velocity was S^i/(τ + D + p) whatever the speed: with |S| near τ + D and the Γ-law's cold
+  p = (Γ − 1) D 10⁻⁶ that is W ≈ 740, and a stress-energy D h W some 700 times the cell's energy, fed to Z4c next to
+  the hole (the benchmark sets `cold_below = 1e-4`). Now it is capped at W = 10 (`fluid3d::COLD_RECOVERY_MAX_LORENTZ`,
+  IllinoisGRMHD's `GAMMA_SPEED_LIMIT` default) with the velocity scaled to it; below the cap nothing changes.
+  Also the fluid's physical metric takes χ no smaller than `z4c::CHI_FLOOR` (10⁻⁶), as the right-hand side does
+  (Brügmann et al. 2008, Phys. Rev. D 77, 024027, sec. II.C: "max(χ, ε) … wherever divisions by χ occur";
+  `z4c_grid::floored_chi`), so a corner with χ ≤ 0 cannot make a cell's metric indefinite. Processor and GPU
+  (`fluid.cu`, `fluid_cells.cu`) equal bit for bit. No run-file keys: identities and checkpoints are unchanged and
+  the run branches or resumes from its t = 3944 checkpoint; a run without a horizon, a non-finite flux or a capped
+  cold recovery is the same bit for bit. Investigated and ruled out: the time step and the excision lapse (the
+  branches), Z4c's algebraic constraints (imposing det γ̃ = 1 and tr Ã = 0 after every stage changed a refined
+  collapse by about 1%), a missing χ floor in Z4c (its right-hand side has one; min χ ≈ 1.7·10⁻³ at the puncture in
+  the test collapse). Tests: a cell faster than light at a face no longer stops a refined star (stopped with
+  D = NaN before), the pieces on their own (fluxes for every scheme, NaN recoveries, the cap), the centroid of an
+  off-centre horizon (2·10⁻⁵ from the puncture), the centres' round trip, GPU test GF18 (emulated). Guide: fluids,
+  "When the star collapses".
 - A collapse's young black hole no longer stops a star run just outside its horizon. The medium 0.9 benchmark
   (`bns_g2_45km_n96`, GPU) found a horizon at t = 3424 (mean radius 1.270, the fluid excised inside it) and stopped at
   t = 3960 with a failed recovery (D = NaN) in box (7, 0) at (−1.125, 1.625, −0.125): r ≈ 1.98 from the centre,

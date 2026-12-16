@@ -49,7 +49,7 @@ extern "C" __global__ void fc_vertex(const double* __restrict__ zu, double* __re
     int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
     double* v = vert + p * VSZ;
 #define Z(f, off) zu[(long)(f) * npts + p + (off)]
-    double chi = Z(F_CHI, 0);
+    double chi = Z(F_CHI, 0) < 1e-6 ? 1e-6 : Z(F_CHI, 0);  // z4c_grid::floored_chi (z4c::CHI_FLOOR)
     double ktr = Z(F_KHAT, 0) + 2.0 * Z(F_THETA, 0);
     for (int c = 0; c < 6; c++) v[VG + c] = Z(F_GT + c, 0) / chi;
     for (int c = 0; c < 6; c++) v[VK + c] = Z(F_AT + c, 0) / chi + v[VG + c] * ktr / 3.0;
@@ -125,6 +125,8 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
         double rn = NEAR_HORIZON * radius;
         near = d < rn * rn;
     }
+    // a metric that is not finite is an error, never reset (CellFluid::recover_at)
+    if (!(m[MSQ] - m[MSQ] == 0.0 && m[MAL] - m[MAL] == 0.0)) return 1;
     if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); return 2; }
     if (fl_to_prim(gamma, rho_atm, fp + FP_ATM, m, u, guess, q) != 0) {
         if (inside) { fl_atm(gamma, rho_atm, q); return 2; }

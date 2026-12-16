@@ -196,6 +196,39 @@ With the fix both cadences complete to t = 45, the black hole's M_irr above 1.3 
 The faster search finds the horizon two units earlier and smaller, and the excision then leaves fewer covered cells
 to fail.
 
+## The medium run's spacetime NaN at t ≈ 3960–4004 (16 Dec 2026), and the fix
+
+Resumed from t = 3944 with the strong-field resets, the medium run stopped with the spacetime itself NaN at
+(−1.375, 1.875, ±0.1) in the finest box: r = 2.33 from the grid centre, horizon radius 1.86, lapse NaN. Branches
+with excision lapse 0.3 and with Courant 0.125 stopped at the same point at t = 4000 and 4004.
+
+**Where the hole was.** The lapse minimum on the finest box (fields output, spacing 0.25) sat at (0, 0) at
+t = 3432–3624, then moved along +y: (0, 0.25) from 3672, (0, 0.5) from 3864, (0, 0.75) at 3960; the horizon
+finder, still searching about the grid centre, saw its residual grow from 5·10⁻³ (3544) to 2·10⁻² (3952). The
+failing point is 1.78 from (0, 0.75): inside the horizon, but outside the excised sphere about the grid centre and
+just beyond the strong-field resets (1.2 × 1.86 = 2.23).
+
+**How the NaN reached the spacetime.** Next to the hole a cell's state, subluminal at its own centre, is faster than
+light in the metric averaged to a face (√γ changes by a factor of several between neighbouring cells), and that
+face's flux was NaN; the resets turned NaN cells within 1.2 horizon radii back into atmosphere, but in cells with
+α < 0.2 outside the excised sphere the recovery's cold fallback returned NaN primitives as a success, and their
+stress-energy made the spacetime NaN. Separately, that fallback's velocity, |S|/(τ + D + p) with a nearly luminal |S|,
+meant W ≈ 740 and a stress-energy some 700 times the cell's energy.
+
+**The fix** (guide, fluids, "When the star collapses"): the horizon search and the excision follow the horizon's
+centroid; a face flux that is not finite is zero (BAM's prescription, Thierfelder et al. 2011, sec. IV.D);
+non-finite conserved variables are a failed recovery and a non-finite metric stops the run where it starts; the cold
+fallback is capped at W = 10 (IllinoisGRMHD's `GAMMA_SPEED_LIMIT`); the fluid's metric takes χ ≥ 10⁻⁶. All defaults:
+the run branches or resumes from its t = 3944 checkpoint with the same file. When a run stops now it writes a
+failure snapshot (`failure_<name>_t<time>.h5`: the offending box, its parent, the finest boxes' last four fine steps).
+
+**Test collapse.** The unstable star of Study 2 on four levels of 33 points (h = 2 to 0.25), centred 0.37, −0.21, 0.13
+off the star so the puncture sits between points, with this run's gauge (η = 0.25), κ₁ = 0.02, dissipation 0.5,
+WENO-Z/HLLC/limiter and excision lapse 0.2: horizon at t = 22, then stable to t = 250, where it was stopped
+(processor): M_irr 1.461 at t = 28, 1.430 at 52, 1.436 at 250 (the horizon about 5 points in radius; the finder's
+residual grew from 2·10⁻³ to 1.2·10⁻²), min χ 4.4·10⁻³, |det γ̃ − 1| ≤ 0.03; the changes above leave it unchanged (they
+do not act there), and imposing Z4c's algebraic constraints after every stage changed it by about 1%.
+
 ## Dissipation: why 0.5
 
 The first coarse run (15 Dec 2026, RTX 4090) used the software's default Kreiss–Oliger strength, 0.1. After the

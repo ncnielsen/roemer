@@ -89,6 +89,11 @@ pub struct FluidTree {
     /// Failed recoveries in the strong field near a horizon reset to the atmosphere in the steps so far (not kept
     /// in checkpoints), [`FluidTree::strong_field_resets`].
     pub resets_strong: u64,
+    /// The finest boxes' states after each of their last fine steps, for the failure snapshot
+    /// ([`crate::failure`]); None (the default): not kept. Not in checkpoints.
+    pub ring: Option<crate::failure::FailureRing>,
+    /// Fine steps of each finest box in the current coarse step (the ring's times).
+    ring_steps: Vec<usize>,
 }
 
 /// What a box needs from its parent while it steps.
@@ -163,7 +168,7 @@ impl FluidTree {
             }
         }
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
-        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), resets_covered: 0, resets_strong: 0 };
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), resets_covered: 0, resets_strong: 0, ring: None, ring_steps: Vec::new() };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
             for c in 0..ft.fluids[l].len() {
@@ -261,6 +266,7 @@ impl FluidTree {
             self.reset_registers();
         }
         self.refresh_covered();
+        self.ring_steps = vec![0; self.fluids.last().map_or(0, |l| l.len())];
         self.advance(0, 0, dt, None)?;
         for f in self.fluids.iter_mut().flatten() {
             self.resets_covered += std::mem::take(&mut f.covered_resets);
@@ -401,7 +407,10 @@ impl FluidTree {
         self.own[l][i] = (self.reflux && !kids.is_empty()).then(|| zero_faces(nc3));
         let z_old = if self.cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
         let u_old = self.fluids[l][i].u.clone();
-        self.rk3_box(l, i, dt, parent)?;
+        self.rk3_box(l, i, dt, parent).map_err(|e| format!("box ({l}, {i}): {e}"))?;
+        if l + 1 == self.fluids.len() {
+            self.keep_in_ring(l, i, dt);
+        }
         if kids.is_empty() {
             return Ok(());
         }
@@ -431,7 +440,19 @@ impl FluidTree {
             self.up[l + 1][c] = None;
         }
         self.own[l][i] = None;
-        self.fluids[l][i].update_primitives()
+        self.fluids[l][i].update_primitives().map_err(|e| format!("box ({l}, {i}): {e}"))
+    }
+
+    /// Box (l, i) of the finest level after a step of `dt`, into the ring (if it is on).
+    fn keep_in_ring(&mut self, l: usize, i: usize, dt: f64) {
+        if self.ring.is_none() || i >= self.ring_steps.len() {
+            return;
+        }
+        self.ring_steps[i] += 1;
+        let t = self.tree.t + self.ring_steps[i] as f64 * dt;
+        let mut s = crate::failure::BoxState::of(self, l, i, t);
+        s.q = Vec::new();
+        self.ring.as_mut().expect("on").push(s);
     }
 
     /// The parent cells under box (l, c)'s active cells take the mean of their eight children (conserved variables).

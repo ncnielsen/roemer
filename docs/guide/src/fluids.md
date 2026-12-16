@@ -427,6 +427,32 @@ horizon"), the progress lines count the resets, and the output keeps the count a
 find, and only grows: a search that finds a smaller horizon, or none, leaves it as it was. There are no new keys; a
 run without such a failure is the same bit for bit.
 
+**Following the hole.** A black hole formed from a merger's remnant need not stay where it formed: on the medium
+benchmark the lapse minimum moved 0.75 along y within 540 M of the horizon's appearance. The `horizon` observer
+therefore searches about the centroid of the horizon it found last (its `centre`, default the grid centre, only
+for the first search), and the excised region is a sphere about that centroid, its radius the largest horizon
+radius found so far. The log says when the excised region grows or moves, and the output's attribute
+`horizon_centres` keeps the centres (so a resumed run goes on from them). Before release 0.9 both stayed at the
+grid centre, and the medium benchmark stopped with the spacetime NaN at a point 1.78 from the drifted hole's centre,
+inside its horizon (radius 1.86), but 2.33 from the grid centre: outside the excised sphere and outside the resets
+described above.
+
+**Fluxes and recoveries next to the black hole.** Three more things keep a NaN from being made there, or from
+travelling unseen (release 0.9). A cell's state that is subluminal at its own centre can be faster than light in
+the metric averaged to the face with its neighbour nearer the hole, where √γ changes by a factor of several from
+cell to cell; the face's flux was then NaN. Now a face flux that is not finite is zero, as BAM sets "the numerical
+fluxes to zero whenever the velocity becomes larger than the speed of light" (Thierfelder, Bernuzzi & Brügmann
+2011, Phys. Rev. D 84, 044012, sec. IV.D). Conserved variables that are not finite are a failed recovery: before,
+inside a collapse (lapse below 0.2) the recovery's cold fallback returned NaN primitives as a success, and they
+reached the spacetime as its source, so the spacetime went NaN and the run stopped only where the resets above no
+longer apply, just beyond 1.2 times the horizon's radius. And the cold fallback (surface layers below `cold_below`,
+or inside a collapse) caps its velocity at a Lorentz factor of 10, IllinoisGRMHD's `GAMMA_SPEED_LIMIT`: before, a
+state that failed with |S| near τ + D moved with W of several hundred, and its stress-energy, D h W, was hundreds of
+times the cell's energy. Where a cell's metric itself is not finite, the run now stops there, whatever the excision
+or the resets would do, and the physical metric the fluid sees takes χ no smaller than 10⁻⁶ (the floor the Z4c
+right-hand side uses; Brügmann et al. 2008, sec. II.C: χ "consistently replaced … by max(χ, ε) … wherever divisions
+by χ occur"). A finite flux, a finite state and a recovery that converges are unchanged bit for bit.
+
 ## Stars on refined grids
 
 *Since release 0.9 (roadmap 5f), on the processor and the GPU.*
