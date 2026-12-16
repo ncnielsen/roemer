@@ -53,7 +53,12 @@ itself.
 Here's the skeleton of a plugin. Most of the work is in your own parser and runner; the plugin just connects
 them to `roemer`:
 
-```rust,ignore
+```rust
+# mod my_study {
+#     pub struct Spec { pub points: usize, pub t_end: f64 }
+#     pub fn parse(_text: &str) -> Result<Spec, String> { todo!() }
+#     pub fn run(_spec: &Spec, _out: &std::path::Path, _name: &str, _log: impl FnMut(&str)) -> Result<(), String> { todo!() }
+# }
 use numerical_relativity::plugin::StudyPlugin;
 use std::path::Path;
 
@@ -82,7 +87,17 @@ GPU backend are all available, and the GPU results stay equal to the processor's
 To use your plugin, you build your own copy of `roemer` with it. That's easier than it sounds, because
 `roemer` is also a library, and a program with your plugin is one function:
 
-```rust,ignore
+```rust,no_run
+# mod my_study {
+#     pub struct Plugin;
+#     impl numerical_relativity::plugin::StudyPlugin for Plugin {
+#         fn name(&self) -> &'static str { "my-study" }
+#         fn about(&self) -> &'static str { "" }
+#         fn claims(&self, _text: &str) -> bool { false }
+#         fn check(&self, _name: &str, _text: &str) -> Result<String, String> { todo!() }
+#         fn run(&self, _name: &str, _text: &str, _out: &std::path::Path, _log: &mut dyn FnMut(&str)) -> Result<(), String> { todo!() }
+#     }
+# }
 // src/main.rs
 fn main() -> std::process::ExitCode {
     roemer::cli::main_with(std::env::args().skip(1).collect(), &[&my_study::Plugin])

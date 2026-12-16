@@ -184,32 +184,41 @@ rho_c = 1.28e-3
 rho_atm = 1e-10          # the atmosphere's density
 pressure_factor = 1.0    # the initial pressure times this (e.g. 0.995: a perturbation that starts a collapse)
 velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
-# or, instead of k and gamma, an equation of state (Read et al. 2009 fits with the SLy crust; G = c = M_sun = 1):
-# eos = "sly"            # "sly", "apr4", "fps", "wff1", "eng", "mpa1", "ms1", "ms1b", "h4", "alf2", "gamma2",
-#                        # "polytrope" (the default: k and gamma), or pieces:
-#                        # eos = { k0 = 100.0, gammas = [2.0, 3.0], densities = [1e-3] }
-# gamma_th = 1.75        # the thermal part p_th = (gamma_th − 1) ρ (ε − ε_cold)
 
 [evolution]
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
-fluid_excision_lapse = 0.2   # inside a black hole formed by collapse: the fluid is held at the atmosphere
-                             # where the lapse is below this, inside the apparent horizon; 0 turns it off
-fluid_reconstruction = "mc"  # "mc" (default), "wenoz", "ppm" or "mp5"
-fluid_riemann = "hlle"       # "hlle" (default) or "hllc"
-fluid_positivity = false     # true: the positivity-preserving flux limiter for the rest-mass density
-atm_threshold = 100          # the atmosphere (since 0.9): D at or below this × rho_atm is reset
-atm_reset_below = 1e-6       # failed recoveries below this density become atmosphere (default 1e4 rho_atm)
-atm_cold_below = 1e-4        # ... below this one take the cold recovery (default 1e6 rho_atm)
-atm_pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
-atm_profile = { r0 = 60.0, power = 3 }   # a floor falling off beyond r0 (default: none)
+
+[fluid]                  # optional; the fluid of every star run (tov, stars, lorene, the XCTS star)
+eos = "polytrope"        # the default: k and gamma above; or an equation of state (Read et al. 2009 fits with
+                         # the SLy crust; G = c = M_sun = 1), then without k and gamma: "sly", "apr4", "fps",
+                         # "wff1", "eng", "mpa1", "ms1", "ms1b", "h4", "alf2", "gamma2", or pieces of your own:
+                         # [fluid.eos] kind = "piecewise", k0 = 100.0, gammas = [2.0, 3.0], densities = [1e-3]
+gamma_th = 1.75          # with an eos: the thermal part p_th = (gamma_th − 1) ρ (ε − ε_cold)
+reconstruction = "mc"    # "mc" (default), "wenoz", "ppm" or "mp5"
+riemann = "hlle"         # "hlle" (default) or "hllc"
+positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
+excision_lapse = 0.2     # inside a black hole formed by collapse: the fluid is held at the atmosphere
+                         # where the lapse is below this, inside the apparent horizon; 0 turns it off
+
+[fluid.atmosphere]       # optional (since 0.9)
+threshold = 100          # D at or below this × rho_atm is reset
+reset_below = 1e-6       # failed recoveries below this density become atmosphere (default 1e4 rho_atm)
+cold_below = 1e-4        # ... below this one take the cold recovery (default 1e6 rho_atm)
+pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
+profile = { r0 = 60.0, power = 3 }   # a floor falling off beyond r0 (default: none)
 ```
 
-The three `fluid_` keys after `fluid_excision_lapse` (since release 0.9) choose the fluid's numerics at the cell
+`[fluid]` and `[fluid.atmosphere]` are new in release 0.9; `excision_lapse` was `[evolution]
+fluid_excision_lapse` in releases 0.7 and 0.8, a name that is still read (with a note) and gives the same run.
+Release 0.10 adds its tabulated nuclear equations of state as one more kind of `[fluid.eos]` and the magnetic
+field's keys to `[fluid]`.
+
+`reconstruction`, `riemann` and `positivity` (since release 0.9) choose the fluid's numerics at the cell
 faces, on one level and on refined grids, on the processor and the GPU alike. Without them you get the scheme of earlier releases, the same bit for bit,
 and a run file that names the defaults explicitly counts as the same run, so its checkpoints stay valid. On refined
 grids the three higher-order reconstructions keep four ghost layers in each box instead of two. [Neutron
-stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you. The `atm_` keys (also since 0.9, also
-optional, also the same bit for bit without them) set how the atmosphere is held: needed for floors below about
+stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you. The keys of `[fluid.atmosphere]` (also since 0.9,
+also optional, also the same bit for bit without them) set how the atmosphere is held: needed for floors below about
 10⁻¹¹ and for large grids, where the atmosphere would otherwise carry a noticeable rest mass. [Atmosphere](fluids.md#atmosphere)
 explains them.
 
@@ -222,7 +231,7 @@ explains how the fluid is kept conserved across the levels.
 ```toml
 [initial_data]
 kind = "stars"
-gamma = 2.0              # shared by all stars (or eos = "sly" and gamma_th, and no k in the stars)
+gamma = 2.0              # shared by all stars (or [fluid] eos = "sly", and no gamma here and no k in the stars)
 rho_atm = 1e-10
 [[initial_data.star]]
 k = 100.0
@@ -243,7 +252,7 @@ are `constraints`, `adm`, `fluid`, `horizon` (about its `centre`, default the gr
 `adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
 
 **When a star collapses.** Once a `horizon` observer has found an apparent horizon, the fluid inside it is held at
-the atmosphere wherever the lapse is below `fluid_excision_lapse` (default 0.2), and wherever its primitive
+the atmosphere wherever the lapse is below `[fluid] excision_lapse` (default 0.2), and wherever its primitive
 variables can't be recovered. Without this, the fluid near
 the centre of the young black hole sooner or later produces a state faster than light and the run stops a few M
 after the horizon forms. Nothing outside the horizon is touched, and a run in which no horizon appears is the same
@@ -273,7 +282,7 @@ spin = [0.0, 0.0, 0.0]
 # gamma = 2.0
 # rho_c = 1.28e-3
 # rho_atm = 1e-10
-# (or eos = "sly" and gamma_th instead of k and gamma, as for kind = "tov")
+# (or [fluid] eos = "sly" and gamma_th instead of k and gamma, as for kind = "tov")
 ```
 
 With refinement, every level is solved in turn, with boundary values from its parent. `roemer check` describes

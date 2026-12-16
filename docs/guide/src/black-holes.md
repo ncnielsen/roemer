@@ -28,7 +28,8 @@ data for the moving-puncture method, in two kinds:
 
 Here's a single spinning black hole, solved and loaded onto a grid:
 
-```rust
+```rust,no_run
+# fn main() -> Result<(), String> {
 use numerical_relativity::punctures::{BowenYork, BowenYorkData, InitialLapse, staggered};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 
@@ -37,6 +38,8 @@ let p = vec![BowenYork { mass: 1.0, position: staggered([0.0; 3], h), momentum: 
 let data = BowenYorkData::solve(p, n, h, 1e-12)?;
 let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
 g.fill_from_adm(data.adm(InitialLapse::PreCollapsed));
+# Ok(())
+# }
 ```
 
 A few things are worth knowing when you set up your own:
@@ -68,7 +71,9 @@ method):
 - **Evaluation:** u, ψ and the ADM data at any point (`adm(lapse)`), so every box of every refinement
   level gets the same solution. Brill–Lindquist data give u = 0 exactly.
 
-```rust
+```rust,no_run
+# fn main() -> Result<(), String> {
+# let mut tree = numerical_relativity::z4c_grid::Z4cGrid::new(33, 1.0, numerical_relativity::z4c_grid::Z4cBoundary::Sommerfeld);
 use numerical_relativity::punctures::{BowenYork, InitialLapse};
 use numerical_relativity::two_punctures::{SpectralResolution, TwoPunctures};
 
@@ -79,6 +84,8 @@ let p = [
 let data = TwoPunctures::solve(&p, SpectralResolution::default())?;
 println!("M_ADM = {}", data.adm_mass());
 tree.fill_from_adm(data.adm(InitialLapse::PreCollapsed)); // any grid or RefinedTree
+# Ok(())
+# }
 ```
 
 In run files, `solver = "spectral"` under `[initial_data]` (with `kind = "punctures"`) selects it;
@@ -136,7 +143,7 @@ Nested boxes let the grid be fine near the black holes and coarse far away.
   (4th-order Lagrange in space, quadratic in time). The parent takes the child's values where
   they overlap.
 
-```rust
+```rust,no_run
 use numerical_relativity::refinement::{nested_cubes, Refined};
 use numerical_relativity::punctures::{brill_lindquist, InitialLapse, Puncture};
 
@@ -179,12 +186,15 @@ from tags (`[grid] adaptive = true` in run files, see "Run files"):
   cells of the interpolation stencils, lies in one box; new boxes copy the old boxes' values where they overlap and
   are interpolated from their parent elsewhere (as when boxes move or merge).
 
-```rust,ignore
+```rust
+# fn regrid(tree: &mut numerical_relativity::refinement_tree::RefinedTree) -> Result<(), String> {
 use numerical_relativity::refinement_tree::{Criterion, RegridSettings};
 
 let s = RegridSettings { criterion: Criterion::ChiGradient, threshold: 0.05, ..Default::default() };
 let star = |_level: usize, x: [f64; 3], _h: f64| x[0].hypot(x[1]).hypot(x[2]) < 2.0; // a user's tags
 tree.regrid(&s, Some(&star))?; // every few coarse steps
+# Ok(())
+# }
 ```
 
 A flat metric in distorted coordinates carried across the grid by a constant shift (an exact solution that moves)

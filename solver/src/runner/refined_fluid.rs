@@ -216,13 +216,13 @@ fn save(path: &Path, identity: &str, step: usize, ft: &FluidTree, v: RunVars, ou
 
 type Restored = (usize, Vec<[f64; 3]>, Vec<f64>, Vec<f64>, RunOutput);
 
-fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<crate::tracers::TracerObserver>]) -> Result<Option<Restored>, String> {
+fn load(path: &Path, identity: &[String; 2], ft: &mut FluidTree, tracers: &mut [Option<crate::tracers::TracerObserver>]) -> Result<Option<Restored>, String> {
     let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
     let mut c = CkRead(&bytes, 0);
     if c.take(8)? != CK_TREE_FLUID_MAGIC {
         return Err(format!("{}: not a checkpoint of a refined fluid run", path.display()));
     }
-    if c.bytes()? != identity.as_bytes() {
+    if !super::same_run(&c.bytes()?, identity) {
         return Err(format!("{}: written by a different run file; remove it to start again", path.display()));
     }
     let step = c.u64()? as usize;
@@ -303,7 +303,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let ck_dir = out_dir.join("checkpoints");
     std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
-    let identity = format!("{rf:?}");
+    let identity = super::checkpoint_identities(rf);
     let lorene = lorene_of(rf)?;
     let (_, rho_atm, stars, _, _) = stars_of(rf, lorene.as_ref())?;
     let followed = tracked_stars(rf, lorene.as_ref(), &stars)?;
@@ -312,11 +312,10 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let centre = rf.grid.centre;
     // the excised region: about the centre of the horizon observer (its `centre` key, else the grid centre)
     let horizon_centre = |o: &ObserveSpec| -> [f64; 3] {
-        o.keys.get("centre").and_then(|v| v.as_array()).and_then(|a| {
-            let v: Vec<f64> = a.iter().filter_map(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).collect();
-            (v.len() == 3).then(|| [v[0], v[1], v[2]])
+        o.keys.get("centre").and_then(|v| v.as_array()).map_or(centre, |a| {
+            let v: Vec<f64> = a.iter().map(|x| x.as_float().or(x.as_integer().map(|i| i as f64)).expect("centre: three numbers, checked when the run file was read")).collect();
+            [v[0], v[1], v[2]]
         })
-        .unwrap_or(centre)
     };
     let mut out = RunOutput::new();
     for (k, v) in attrs {
@@ -439,7 +438,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
         }
         if ck_due {
-            save(&ck_path, &identity, s, &ft, RunVars { tracked: &tracked, next: &next, horizon_r: &horizon_r, tracers: &tobs }, &out)?;
+            save(&ck_path, &identity[0], s, &ft, RunVars { tracked: &tracked, next: &next, horizon_r: &horizon_r, tracers: &tobs }, &out)?;
             out.write(&path)?;
             last_ck = std::time::Instant::now();
             if stop_now {
@@ -510,9 +509,9 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 }
                 "horizon" => {
                     let hc = horizon_centre(o);
-                    let (l, bi) = match o.keys.get("level").and_then(|v| v.as_integer()) {
+                    let (l, bi) = match o.integer("level") {
                         Some(k) => {
-                            let l = (k as usize).clamp(1, ft.tree.levels.len()) - 1;
+                            let l = k.clamp(1, ft.tree.levels.len()) - 1;
                             (l, box_at(&ft.tree, l, hc))
                         }
                         None => ft.finest_at(hc),

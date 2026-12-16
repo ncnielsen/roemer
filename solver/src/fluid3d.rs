@@ -38,15 +38,15 @@ pub(crate) const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 /// 1+log slicing is about 0.3).
 pub const COLLAPSED_LAPSE: f64 = 0.2;
 
-/// How the atmosphere is held (run-file keys `atm_threshold`, `atm_reset_below`, `atm_cold_below`, `atm_profile`,
-/// `atm_pressure_floor` in `[evolution]`). The default is the treatment of the releases before 0.9, operation for operation.
+/// How the atmosphere is held (run-file keys `threshold`, `reset_below`, `cold_below`, `profile`, `pressure_floor` in
+/// `[fluid.atmosphere]`). The default is the treatment of the releases before 0.9, operation for operation.
 ///
 /// Why the options: the recovery's two fallbacks were tied to the floor, at 10⁴ and 10⁶ ρ_atm. The cells that need
 /// them are those of a star's surface layer whose energy τ is smaller than their motion needs, τ < D(W − 1) with
 /// W from |S|/(τ + D) (truncation error where the internal energy is a tiny part of the kinetic one): no pressure
 /// fits. Their density is the star's, not the floor's: D up to 10⁻⁵ (1% of ρ_max) for the imported binary on a
 /// coarse grid (h = 1). Lowering ρ_atm from 10⁻¹⁰ to 10⁻¹² shrinks the fallbacks' band below those densities, and
-/// the run stops in its first step. With `atm_reset_below` and `atm_cold_below` the band is given as densities of
+/// the run stops in its first step. With `reset_below` and `cold_below` the band is given as densities of
 /// its own, independent of the floor.
 ///
 /// What the established codes do (and what is taken from them): BAM resets a point to the atmosphere at rest, with
@@ -111,7 +111,7 @@ impl Atmosphere {
     }
 }
 
-/// The default of [`Fluid3d::excision_lapse`] in run files (`[evolution] fluid_excision_lapse`): hydro-excision
+/// The default of [`Fluid3d::excision_lapse`] in run files (`[fluid] excision_lapse`): hydro-excision
 /// inside a black hole formed by collapse. Why: next to the puncture the metric changes by a factor of 10–40
 /// between neighbouring points (√γ 450 against 17 000 in the h = 0.25 collapse at t = 54), and a primitive state
 /// that is subluminal at its point becomes superluminal in the metric averaged to a face (v² = 9), so the face

@@ -119,6 +119,7 @@ fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<
     let mut rf: RunFile = parse(&text).and_then(|rf| validate(&rf).map(|_| rf)).map_err(|e| PyValueError::new_err(format!("{name}: {e}")))?;
     let used = resolve_device(&rf.evolution.device, device.as_deref(), gpu_present).map_err(PyValueError::new_err)?;
     let note = device_note(&name, &rf.evolution.device, &used);
+    // the checkpoint identity holds no device (runner::checkpoint_identities), so a run resumes on whichever it gets
     rf.evolution.device = used;
     let mut failure: Option<PyErr> = None;
     let mut log = |line: &str| {

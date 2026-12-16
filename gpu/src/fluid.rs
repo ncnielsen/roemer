@@ -680,8 +680,16 @@ integrate_every = 3
             let stop = RunOptions { stop_after_steps: Some(7), ..opts.clone() };
             run_with(&gpu_rf, "star", &dr, &[], &stop, |_| {}).unwrap();
             run_with(&gpu_rf, "star", &dr, &[], &opts, |_| {}).unwrap();
+            // stopped on one device and resumed on the other (interface review A3: the device is not part of the
+            // checkpoint identity), both ways round
+            let (dcg, dgc) = (base.join(format!("cpu_then_gpu{cowling}")), base.join(format!("gpu_then_cpu{cowling}")));
+            run_with(&cpu_rf, "star", &dcg, &[], &stop, |_| {}).unwrap();
+            run_with(&gpu_rf, "star", &dcg, &[], &opts, |_| {}).unwrap();
+            run_with(&gpu_rf, "star", &dgc, &[], &stop, |_| {}).unwrap();
+            run_with(&cpu_rf, "star", &dgc, &[], &opts, |_| {}).unwrap();
             let read = |d: &std::path::Path| RunOutput::read(&d.join("star.h5")).unwrap();
             let (c, g, r) = (read(&dc), read(&dg), read(&dr));
+            let (cg, gc) = (read(&dcg), read(&dgc));
             let tracer_series: Vec<String> = c.all_series().map(|(n, _)| n.to_string()).filter(|n| n.starts_with("tracers_")).collect();
             assert_eq!(tracer_series.len(), 2 + 2 * 12);
             for s in ["fluid", "constraints"].into_iter().chain(tracer_series.iter().map(|n| n.as_str())) {
@@ -691,6 +699,8 @@ integrate_every = 3
                     if bits(&sc.rows) == bits(&sg.rows) { "equals" } else { "DIFFERS from" }, if bits(&sc.rows) == bits(&sr.rows) { "equal" } else { "DIFFERENT" });
                 assert_eq!(bits(&sc.rows), bits(&sg.rows), "{s}: GPU run differs from the processor");
                 assert_eq!(bits(&sc.rows), bits(&sr.rows), "{s}: resumed GPU run differs");
+                assert_eq!(bits(&sc.rows), bits(&cg.series(s).unwrap().rows), "{s}: processor run resumed on the GPU differs");
+                assert_eq!(bits(&sc.rows), bits(&gc.series(s).unwrap().rows), "{s}: GPU run resumed on the processor differs");
             }
         }
         let _ = std::fs::remove_dir_all(&base);

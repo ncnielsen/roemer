@@ -161,7 +161,7 @@ pub const READ_FITS: [ReadFit; 10] = [
     ReadFit { name: "alf2", log_p1: 34.616, gammas: [4.070, 2.411, 1.890], m_max: 2.086, m_max_fit_pc: -5.26, r14_km: 13.188, r14_fit_pc: -3.66 },
 ];
 
-/// The names `eos = "…"` accepts.
+/// The names `[fluid] eos = "…"` accepts.
 pub fn builtin_names() -> Vec<&'static str> {
     let mut v: Vec<&str> = READ_FITS.iter().map(|f| f.name).collect();
     v.push("gamma2");
@@ -485,7 +485,7 @@ impl Eos {
     }
 
     /// [`Eos::to_prim`] with the iteration's lowest pressure `p_min` (there 10⁻¹⁶; the run-file key
-    /// `atm_pressure_floor`, [`crate::fluid3d::Atmosphere::pressure_floor`]).
+    /// `[fluid.atmosphere] pressure_floor`, [`crate::fluid3d::Atmosphere::pressure_floor`]).
     pub fn to_prim_with_floor(&self, u: &crate::fluid::Cons, p_guess: f64, p_min: f64) -> Result<crate::fluid::Prim, String> {
         let mut p = p_guess.max(1e-15);
         // the last Newton correction relative to p (roadmap 5d): near W ~ 4 the round-off of f can keep it above the
