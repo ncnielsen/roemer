@@ -8,7 +8,7 @@ All notable changes are recorded here. The format follows
 
 ## [0.8.2] — 2026-12-15
 
-The software is named **Roemer** (Rømer in Danish), after Ole Rømer, who first measured the speed of light (1676).
+The software is named **Roemer** (Rømer in Danish), after Ole Rømer, who showed in 1676, from the eclipses of Jupiter's moon Io, that light takes time to travel.
 No change to the code: every result is bit for bit 0.8.1's.
 
 ### Added
