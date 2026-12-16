@@ -43,7 +43,7 @@ All notable changes are recorded here. The format follows
   (whose own test is 10⁻¹²: the same acceptance after the iterations, a recovery that converged is unchanged).
 - Stars on refined grids on the GPU (roadmap 5f, for 0.9): `[evolution] device = "gpu"` with a refined fluid run
   (`tov` with `levels > 1`, or `kind = "stars"`; chains, `follow`, Cowling or coupled to Z4c) evolves on the card
-  through `nr-run`, its output and checkpoints equal to the processor's bit for bit, also when stopped and resumed
+  through `roemer`, its output and checkpoints equal to the processor's bit for bit, also when stopped and resumed
   on the GPU (`numerical-relativity-gpu`: `GpuFluidTree`, `fluid_tree_stepper`; kernels in `fluid_cells.cu`, which
   use `fluid.cu`'s device functions unchanged; the solver: `runner::RefinedFluidStepper`,
   `RunOptions::refined_fluid_gpu`). Every step runs on the card: the boxes' third-order Runge–Kutta stages with the
@@ -51,7 +51,7 @@ All notable changes are recorded here. The format follows
   cells from the parent at every stage, the flux registers, restriction of spacetime and fluid, and refluxing, each
   sum in the processor's order. The stars' centres of rest mass are summed on the processor from each cell's D and ρ
   (downloaded after every step when the stars are tracked); moving and merging boxes and rebuilding their fluids go
-  through the processor objects. `nr-run check` gives the run's GPU memory (about 2.8 kB per point coupled, 0.9 kB
+  through the processor objects. `roemer check` gives the run's GPU memory (about 2.8 kB per point coupled, 0.9 kB
   Cowling). Tests GF6 (static star on three levels), GF7 (a boosted star followed, its box moving), GF8 (refluxing,
   with the conserved totals), GF9 (excision), GF10 (the refined collapse past horizon formation, ignored by default:
   several minutes) and GR11 (run files, straight and resumed) compare every value with the processor.
@@ -80,7 +80,7 @@ All notable changes are recorded here. The format follows
   `Tov::solve_eos`), the primitive recovery (residual and its derivative v² c_s² − 1 for any EOS), the fluxes and
   characteristic speeds, the stress-energy and the atmosphere; `Fluid1d`, `Fluid3d`, `CellFluid` and `FluidTree`
   take any `impl Into<Eos>` (a `GammaLaw` still works). Run files: `eos = "sly"` (or `{ k0, gammas, densities }`)
-  and `gamma_th` for `kind = "tov"`, `"stars"` and the XCTS star; `nr-run check` describes the EOS. Checked: SLy's
+  and `gamma_th` for `kind = "tov"`, `"stars"` and the XCTS star; `roemer check` describes the EOS. Checked: SLy's
   maximum mass 2.0484 M_sun and R(1.4 M_sun) = 11.705 km against 2.0494 and 11.711 km for the fit in Read et al.
   (−0.05% each; APR4 likewise), the cold EOS continuous across pieces to 10⁻¹², the primitive recovery with SLy and
   the thermal part from crust to core (to 3e-12), a shock tube with Γ_th = 1.75, a SLy star on refined levels in
@@ -105,21 +105,21 @@ All notable changes are recorded here. The format follows
   files: a `tov` star with `[grid] levels > 1`, and `kind = "stars"` with `[[initial_data.star]]` entries (k,
   rho_c, position, velocity: Lorentz-boosted TOV stars, module `fluid_tree::stars`; several are superposed),
   with `follow` (a star) or `chains_from` (one chain of boxes per star); the `track` observer gives the stars'
-  centres. Checkpoints (`NRCKFT01`) make refined fluid runs resumable bit for bit; `nr-run check` describes them and
+  centres. Checkpoints (`NRCKFT01`) make refined fluid runs resumable bit for bit; `roemer check` describes them and
   adds the fluid's memory. On the GPU too (see the entry above); adaptive
   refinement with fluids and XCTS stars on refined levels are not available yet. One-level star runs and vacuum
   runs are unchanged bit for bit; `fields_output::BoxView::fluid` now takes the primitives at the points.
 - Binary-neutron-star initial data imported from LORENE (roadmap 5g): `[initial_data] kind = "lorene"` with
   `file` (the evaluated values), `rho_atm` and `initial_gauge` (`"lorene"`: the data set's lapse and shift;
   `"standard"`). The data are evaluated by LORENE itself at the run's own grid points, no interpolation:
-  `nr-run lorene-points FILE.toml` writes the points, the small C++ program `tools/lorene-export` (built against
+  `roemer lorene-points FILE.toml` writes the points, the small C++ program `tools/lorene-export` (built against
   LORENE; the software does not depend on it) evaluates a `Bin_NS` data set there, and the run reads and converts
   the values (module `lorene`: units with LORENE's own constants, the shift's sign, κ → K; the Z4c variables and
   the fluid's primitives; a check that every grid point was evaluated). The log and the output report the baryon
   mass and the ADM mass on the grid next to the data set's (`lorene::adm_mass_conformally_flat`). The equation of
   state is the data set's single polytrope, evolved as a Γ-law gas (`eos::Eos::GammaLaw` with the data's Γ;
   `LoreneData::eos` refuses values off the stated polytrope). On one grid level, and on refined grids with fixed
-  boxes (the cell-centred fluid of 5f: `nr-run lorene-points` then also writes every box's cell centres, where the
+  boxes (the cell-centred fluid of 5f: `roemer lorene-points` then also writes every box's cell centres, where the
   fluid's primitives are taken; values without them are refused), on the processor and the GPU (test GR15 compares
   a synthetic data set on two levels, with tracers, bit for bit, also stopped and resumed); boxes that follow the
   stars: see the next entry. `lorene::RawValues::synthetic_tov` writes a synthetic data set
@@ -131,7 +131,7 @@ All notable changes are recorded here. The format follows
   now works with `chains_from`, `follow` and the `track` observer. The boxes are laid out before LORENE evaluates
   the data, so the stars' centres come from the run file, `[[initial_data.star_centre]] position = [...]` (two of
   them), which `lorene-export --centres RESU.d` prints from the data set (the centres of LORENE's stellar
-  mappings, where the densities peak). `nr-run lorene-points` lays the chains out about them; `lorene-export`
+  mappings, where the densities peak). `roemer lorene-points` lays the chains out about them; `lorene-export`
   writes the centres into the values file (format `NRLVAL02`; `NRLVAL01` files are still read) and the run refuses
   run-file centres more than a cell of the finest level from the data's (`LoreneData::stars_at`; without centres
   in the file, the largest density evaluated near each); then the stars are tracked by their centres of rest mass
