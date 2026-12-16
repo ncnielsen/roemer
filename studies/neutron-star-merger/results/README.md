@@ -47,7 +47,7 @@ gives M ω = 0.1292: ours are 3–5 % below it, the published runs about 3 % bel
   uncounted resets (independent review, finding 1.9) and the moving finest boxes are the candidates.
 
 ## Caveats
-- The three runs report versions 0.8.1 or 0.9.0 with `git_commit = unknown` (built from copies without git); their
+- The three runs report older version numbers (0.7.0–0.9.0) with `git_commit = unknown` (built from copies without git); their
   physics settings are the same (dissipation 0.5, WENO-Z, HLLC and the limiter, Z4c κ₁ = 0.02, η = 0.25).
 - The set-up differs from Cook et al.'s: no bitant symmetry, finest boxes that follow each star, the outer boundary
   at about 1530 km against 2268 km.
