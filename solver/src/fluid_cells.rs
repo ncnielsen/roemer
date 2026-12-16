@@ -60,6 +60,15 @@ pub struct CellFluid {
     pub excision_radius: f64,
     pub excision_centre: [f64; 3],
     pub excised: bool,
+    /// The cells lying deep under a finer box's active cells (set by [`crate::fluid_tree::FluidTree`] before each
+    /// step; empty: none). Their values are replaced by the restriction from the finer box after its steps, so a
+    /// failed recovery there gives the atmosphere (q, and u in [`CellFluid::update_primitives`]) instead of an
+    /// error, and is counted in `covered_resets` (Carpet's GRHydro likewise skips points restricted from a finer
+    /// level when it checks for failures).
+    pub covered: Vec<bool>,
+    /// Failed recoveries in `covered` cells reset to the atmosphere (moved into
+    /// [`crate::fluid_tree::FluidTree::covered_resets`] after each step).
+    pub covered_resets: u64,
     /// The numerics at the faces ([`crate::fluid_scheme`]); fixes the ghost layers ([`CellFluid::ghost`]).
     pub scheme: FluidScheme,
     /// Δt of the current Runge–Kutta step (the positivity limiter's Δt/Δx), set by the tree's steps.
@@ -67,6 +76,17 @@ pub struct CellFluid {
     metric: Vec<Metric>,
     pub u: Vec<Cons5>,
     pub q: Vec<Prim5>,
+}
+
+/// What a cell's recovery did.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Recovered {
+    /// The primitives of its conserved variables.
+    Ok,
+    /// The atmosphere of the hydro-excision.
+    Excised,
+    /// The atmosphere after a failed recovery in a covered cell.
+    Covered,
 }
 
 /// minmod of two differences (the limiter of the prolongation).
@@ -145,6 +165,8 @@ impl CellFluid {
             excision_radius: 0.0,
             excision_centre: [0.0; 3],
             excised: false,
+            covered: Vec::new(),
+            covered_resets: 0,
             scheme,
             stage_dt: 0.0,
             metric: Self::metric_from(grid),
@@ -313,18 +335,19 @@ impl CellFluid {
     }
 
     /// The primitives at cell `p` from `u`, `guess` the last primitives there; the decisions of
-    /// [`crate::fluid3d::Fluid3d`] (hydro-excision inside the horizon, else a failed recovery is an error). Returns
-    /// whether the excision acted.
-    fn recover_at(&self, p: usize, u: &Cons5, guess: &Prim5) -> Result<(Prim5, bool), String> {
+    /// [`crate::fluid3d::Fluid3d`] (hydro-excision inside the horizon, else a failed recovery is an error), and a
+    /// failed recovery in a [`CellFluid::covered`] cell gives the atmosphere. Returns what acted: [`Recovered`].
+    fn recover_at(&self, p: usize, u: &Cons5, guess: &Prim5) -> Result<(Prim5, Recovered), String> {
         let val = self.val_at(p);
         let atm = [val.rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
         let inside = self.excision_radius > 0.0 && self.inside_horizon(p);
         if self.metric[p].alpha < self.excision_lapse && inside {
-            return Ok((atm, true));
+            return Ok((atm, Recovered::Excised));
         }
         match val.to_prim(&self.metric[p], u, guess) {
-            Ok(q) => Ok((q, false)),
-            Err(_) if inside => Ok((atm, true)),
+            Ok(q) => Ok((q, Recovered::Ok)),
+            Err(_) if inside => Ok((atm, Recovered::Excised)),
+            Err(_) if self.covered.get(p).copied().unwrap_or(false) => Ok((atm, Recovered::Covered)),
             Err(e) => {
                 let [x, y, z] = self.centre_of(p);
                 Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
@@ -332,12 +355,21 @@ impl CellFluid {
         }
     }
 
+    /// The flags of a recovery.
+    fn note(&mut self, r: Recovered) {
+        match r {
+            Recovered::Ok => {}
+            Recovered::Excised => self.excised = true,
+            Recovered::Covered => self.covered_resets += 1,
+        }
+    }
+
     /// The primitives of every cell from `u` (the current primitives as guesses).
     fn recover_all(&mut self, u: &[Cons5]) -> Result<Vec<Prim5>, String> {
-        let r: Vec<(Prim5, bool)> = (0..u.len()).into_par_iter().map(|p| self.recover_at(p, &u[p], &self.q[p])).collect::<Result<_, _>>()?;
+        let r: Vec<(Prim5, Recovered)> = (0..u.len()).into_par_iter().map(|p| self.recover_at(p, &u[p], &self.q[p])).collect::<Result<_, _>>()?;
         let mut q = Vec::with_capacity(r.len());
         for (v, e) in r {
-            self.excised |= e;
+            self.note(e);
             q.push(v);
         }
         Ok(q)
@@ -424,7 +456,7 @@ impl CellFluid {
     /// cells filled by prolongation or restriction).
     pub(crate) fn recover_cell(&mut self, p: usize, guess: Prim5) -> Result<(), String> {
         let (q, e) = self.recover_at(p, &self.u[p], &guess)?;
-        self.excised |= e;
+        self.note(e);
         self.q[p] = q;
         Ok(())
     }

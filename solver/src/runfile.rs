@@ -630,7 +630,7 @@ pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 9] = {
     [
         ("constraints", &[("level", Integer), ("r_in", Number), ("r_out", Number)]),
         ("adm", &[("radius", Number), ("n_theta", Integer)]),
-        ("horizon", &[("level", Integer), ("puncture", Integer), ("r0", Number), ("l_max", Integer), ("max_separation", Number), ("retry_shrink", Number), ("centre", Vec3)]),
+        ("horizon", &[("level", Integer), ("puncture", Integer), ("r0", Number), ("l_max", Integer), ("max_separation", Number), ("retry_shrink", Number), ("centre", Vec3), ("fast_below_lapse", Number), ("fast_every", Number)]),
         ("track", &[]),
         ("psi4", &[("radius", Number), ("n_theta", Integer)]),
         ("waves", &[("radii", Numbers), ("l_max", Integer), ("n_theta", Integer)]),
