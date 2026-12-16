@@ -16,20 +16,20 @@ glow, grid, word_paths, doc = rl.glow, rl.grid, rl.word_paths, rl.doc
 GLOW, CORE, ORANGE, ORANGE_CORE, NAVY = rl.GLOW, rl.CORE, rl.ORANGE, rl.ORANGE_CORE, rl.NAVY
 
 def ns_paths(x, y, s):
-    """N (two stems, no diagonal: the diagonal is the ray) and S, in a box s high; returns (letters, ray)."""
+    """N and S joined: the N's right stem rises into the S's upper bowl (the S's left side is the stem), as one line;
+    the N's diagonal is the ray of light. Returns (letters, ray)."""
     w = s * 0.5
-    n = f"M{x},{y + s} L{x},{y} M{x + w},{y + s} L{x + w},{y}"
-    # S: two arcs, its lower terminal kept clear of the ray
-    sx, sw, r = x + w + s * 0.16, s * 0.52, s * 0.25
-    rx, ry = sw / 2, s * 0.25; cx = sx + rx
-    # a classic S from two elliptic arcs: the upper bowl counter-clockwise, the lower one clockwise
-    S = (f"M{cx + rx * 0.86:.2f},{y + s * 0.12:.2f} "
-         f"A{rx:.2f},{ry:.2f} 0 1 0 {cx:.2f},{y + s * 0.5:.2f} "
-         f"A{rx:.2f},{ry:.2f} 0 1 1 {cx - rx * 0.86:.2f},{y + s * 0.88:.2f}")
-    # the ray: from the N's top left down through its bottom right and on, past the S's lower end
-    dx, dy = w, s
-    ray = f"M{x},{y} L{x + dx * 1.42:.2f},{y + dy * 1.42:.2f}"
-    return n + " " + S, ray
+    stem = x + w
+    rx, ry = s * 0.27, s * 0.25
+    cx = stem + rx                                   # the upper bowl's leftmost point lies on the stem
+    letters = (f"M{x},{y + s} L{x},{y} "             # the N's left stem
+               f"M{stem},{y + s} L{stem},{y + s * 0.25} "                       # its right stem, up into the S
+               f"A{rx:.2f},{ry:.2f} 0 0 1 {cx:.2f},{y:.2f} "                    # over the top of the upper bowl
+               f"A{rx:.2f},{ry:.2f} 0 0 1 {cx + rx * 0.86:.2f},{y + s * 0.12:.2f} "  # to the S's upper terminal
+               f"M{stem},{y + s * 0.25} A{rx:.2f},{ry:.2f} 0 0 0 {cx:.2f},{y + s * 0.5:.2f} "  # the spine
+               f"A{rx:.2f},{ry:.2f} 0 1 1 {cx - rx * 0.86:.2f},{y + s * 0.88:.2f}")  # the lower bowl
+    ray = f"M{x},{y} L{x + w * 1.42:.2f},{y + s * 1.42:.2f}"
+    return letters, ray
 
 def ns_mark(x, y, s, w, light, strength=1.0):
     letters, ray = ns_paths(x, y, s)
