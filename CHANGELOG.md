@@ -202,6 +202,26 @@ All notable changes are recorded here. The format follows
   its waves test compares with is `target/release/roemer` (or `$ROEMER`).
 
 ### Fixed
+- Stars collapsing on refined grids no longer stop on the coarse levels. Berger–Oliger evolves a coarse box's cells
+  under its finer boxes too, and the restriction replaces them; a failed primitive recovery there (a coarse level sees
+  the collapsing core as a cell or two) stopped the run although the finer boxes were well: the coarse 0.9 benchmark
+  stopped at t = 4782 with NaN in box (1, 0) (spacing 12) at (−18, 6, −6), deep under the levels of spacing 6 to 0.75,
+  as the remnant collapsed (central lapse 0.128, no horizon yet). Now a failed recovery in a cell at least four cells
+  inside a finer box's active region (`fluid_tree::COVERED_MARGIN`, beyond what the finer box reads from its parent)
+  gives the atmosphere and is counted (log, progress lines, output attribute `covered_resets`); a failure elsewhere
+  still stops the run. As the Einstein Toolkit's GRHydro, which skips the points Carpet restricts from a finer level
+  when it checks for failures. And the `horizon` observer of refined star runs searches more often once a collapse
+  is under way: with the lapse at its centre below `fast_below_lapse` (default 0.3; 0: off) every `fast_every`
+  (default `every`/4, at least one coarse step), so the horizon, and with it the excision, comes soon after it forms.
+  Both are defaults: run files and checkpoints are unchanged, a run without a failure in a covered cell is the same
+  bit for bit until the faster search finds a horizon, and the stopped run resumes from its checkpoint with the same
+  file. Processor and GPU (`fluid_cells.cu`: the covered cells per box, the count in the recovery's flags), equal
+  bit for bit (`CellFluid::covered`, `FluidTree::covered_mask`, `FluidTree::covered_resets`,
+  `RefinedFluidStepper::covered_resets`). Tests: a NaN in a covered cell gives after the step every value of every
+  box equal to the run without it, bit for bit, flat and coupled (an uncovered NaN still stops the run); GPU test
+  GF16 (the same with WENO-Z, HLLC and the limiter, the counts equal); the collapse of Study 2's star on four levels
+  down from h = 2 with the benchmark's numerics, which stopped at t = 24.5 before and now completes to t = 45
+  (`--ignored`). Guide: fluids, "When the star collapses"; run files.
 - Refined fluid runs with a higher-order reconstruction (WENO-Z, PPM, MP5: four ghost layers) resumed from a
   checkpoint rebuilt their boxes' fluids with two ghost layers, so the resumed run counted other cells as active and
   differed from the run straight through (`runner::refined_fluid`'s checkpoint reader now keeps the run's scheme).

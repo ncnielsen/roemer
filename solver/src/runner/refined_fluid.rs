@@ -5,7 +5,8 @@
 //! stars are tracked by their centres of rest mass ([`FluidTree::centre_of_mass`]) and the boxes follow them after
 //! every coarse step, merging when they meet. Observers: `constraints`, `adm`, `fluid` (t, ρ at the grid centre,
 //! ρ_max, rest mass, α at the centre), `horizon` (about `centre`, default the grid centre; with the rest mass
-//! outside it), `track` (each star's centre), `fields` (every box; the fluid averaged to the points), `waves`
+//! outside it; every `fast_every` instead of `every` once the lapse there is below `fast_below_lapse`,
+//! [`horizon_cadence`]), `track` (each star's centre), `fields` (every box; the fluid averaged to the points), `waves`
 //! (Ψ₄'s modes on spheres about the grid centre, as for vacuum runs) and `tracers`
 //! ([`crate::tracers`]: integrated on the processor from the state at their steps; on the GPU the state is
 //! copied back at those steps, see [`crate::tracers::TracerObserver::is_step`]).
@@ -284,6 +285,13 @@ fn load(path: &Path, identity: &[String; 2], ft: &mut FluidTree, tracers: &mut [
     Ok(Some((step, tracked, next, horizon_r, out)))
 }
 
+/// The `horizon` observer's faster cadence in a collapse: (`fast_below_lapse`, default 0.3, 0 turns it off;
+/// `fast_every`, default a quarter of `every`, not below the coarse step `dt`). Once the lapse at the observer's
+/// centre has fallen below the first, the horizon is searched every `fast_every`.
+pub(crate) fn horizon_cadence(o: &ObserveSpec, dt: f64) -> (f64, f64) {
+    (key_f64(o, "fast_below_lapse", 0.3), key_f64(o, "fast_every", 0.25 * o.every).max(dt))
+}
+
 /// The matter source of the constraints at the points of box (l, i): E = (τ + D)/√γ and S_i/√γ from the cells'
 /// conserved variables averaged to the points.
 fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
@@ -424,6 +432,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     // the stars' centres are needed by the boxes following them and by the `track` observer
     let tracking = follow_from.is_some() || rf.observe.iter().any(|o| o.kind == "track");
     let start = std::time::Instant::now();
+    let mut resets_logged = 0u64;
     let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
     for s in first..=steps {
         let t = s as f64 * dt;
@@ -520,13 +529,21 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     let local: [f64; 3] = std::array::from_fn(|a| hc[a] - nd.origin[a]);
                     let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
                     let r0 = if horizon_r[i] > 0.0 { horizon_r[i] } else { key_f64(o, "r0", 1.0) };
-                    match find_horizon(&nd.grid, local, r0, &hs) {
+                    let row = match find_horizon(&nd.grid, local, r0, &hs) {
                         Some(h) => {
                             horizon_r[i] = h.mean_radius;
                             vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, ft.rest_mass_outside(hc, h.mean_radius)]
                         }
                         None => vec![t, f64::NAN, f64::NAN, f64::NAN, f64::NAN],
+                    };
+                    // a collapse under way (the lapse at the centre below `fast_below_lapse`): the next search
+                    // after `fast_every` instead of `every`, so that the horizon is found, and the fluid inside it
+                    // excised, soon after it forms
+                    let (fast_lapse, fast_every) = horizon_cadence(o, dt);
+                    if fast_lapse > 0.0 && ft.lapse_at(hc) < fast_lapse {
+                        next[i] = next[i].min(t + fast_every);
                     }
+                    row
                 }
                 "track" => std::iter::once(t).chain(tracked.iter().flatten().copied()).collect(),
                 "waves" => waves_row(o, &ft.tree, t),
@@ -543,9 +560,19 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 g.set_excision(excision_lapse, r_exc, c_new);
             }
         }
-        if s % 10 == 0 {
-            log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
+        // failed recoveries in cells under a finer box, reset to the atmosphere (the restriction replaces them)
+        let resets = gpu.as_ref().map_or(ft.covered_resets(), |g| g.covered_resets());
+        if resets > resets_logged {
+            if resets_logged == 0 {
+                log(&format!("{name}: t = {t:.3}: a failed recovery in cells covered by a finer box, reset to the atmosphere (the restriction replaces them); counted from here"));
+            }
+            out.set_attr("covered_resets", &format!("{resets} failed recoveries in covered cells reset to the atmosphere (to t = {t}, counted since the run or its resume started)"));
         }
+        if s % 10 == 0 {
+            let note = if resets > 0 { format!(", {resets} covered cells reset") } else { String::new() };
+            log(&format!("{name}: t = {t:.3} / {} ({:.0} s{note})", rf.evolution.t_end, start.elapsed().as_secs_f64()));
+        }
+        resets_logged = resets;
         let finite = !fresh
             || ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())) && ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()));
         if !finite {

@@ -4,7 +4,7 @@
 //! `-ffp-contract=off` (no fused multiply-add, as NVRTC's `fmad = false`) and run block by block on the processor.
 //!
 //! The kernel source is the same text the GPU compiles: a short header maps the CUDA keywords (`__global__`,
-//! `__device__`, `__constant__`, `blockIdx`, `atomicCAS`, …) to C++, and for every kernel a launcher is generated
+//! `__device__`, `__constant__`, `blockIdx`, `atomicCAS`, `atomicAdd`, …) to C++, and for every kernel a launcher is generated
 //! from its parameter list that runs all its threads (blocks in parallel with OpenMP, `NR_EMULATE_THREADS`
 //! threads, default 4; the threads of a block in order). Everything else of the crate (host code, buffers, launch
 //! order) is the code that runs on a card, so a GPU test passed with `--features emulate` checks the kernels'
@@ -89,6 +89,7 @@ static thread_local nr_dim3 blockIdx, threadIdx, blockDim, gridDim;
 #define __constant__
 #define __forceinline__ inline
 static inline int atomicCAS(int* a, int compare, int val) { return __sync_val_compare_and_swap(a, compare, val); }
+static inline int atomicAdd(int* a, int val) { return __sync_fetch_and_add(a, val); }
 static inline long long __double_as_longlong(double x) { long long i; std::memcpy(&i, &x, 8); return i; }
 static inline double __longlong_as_double(long long i) { double x; std::memcpy(&x, &i, 8); return x; }
 static int nr_threads() { const char* s = std::getenv("NR_EMULATE_THREADS"); int n = s ? std::atoi(s) : 4; return n > 0 ? n : 1; }

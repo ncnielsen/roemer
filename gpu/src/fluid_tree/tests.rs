@@ -783,3 +783,41 @@ fn gpu_refined_schemes_match_cpu() {
     println!("GF12 {} boosted star followed: {moves} move(s) of the finest box, 0 of {total} values differ over 6 coarse steps", label(&scheme));
     assert!(moves >= 1, "the finest box did not move");
 }
+
+/// GF16: a failed recovery in a covered cell on the GPU (the processor's test 7): the unstable star on two levels
+/// coupled to Z4c with WENO-Z, HLLC and the limiter, a parent cell under the child's active cells made NaN. The
+/// GPU resets it to the atmosphere as the processor does, counts the same resets, and every value of every box
+/// equals the processor's after every step; a NaN in an uncovered cell stops both.
+#[test]
+fn gpu_covered_cell_reset_matches_cpu() {
+    if !gpu_available() {
+        println!("GF16 skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+    let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+    let o = [0.0; 3];
+    let boxes = vec![vec![(41, 0.5, o)], vec![(65, 0.25, o)]];
+    let make = |cell: [usize; 3]| {
+        let mut f = FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+        let p = f.fluids[0][0].idx(cell[0], cell[1], cell[2]);
+        f.fluids[0][0].u[p] = [f64::NAN; 5];
+        f
+    };
+    let (mut cpu, mut mirror) = (make([20, 19, 21]), make([20, 19, 21]));
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut total = 0;
+    for step in 0..3 {
+        cpu.step(0.125).unwrap();
+        gpu.step(0.125).unwrap();
+        assert_eq!(cpu.covered_resets(), gpu.covered_resets(), "step {step}: the counts of covered resets differ");
+        total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    assert!(cpu.covered_resets() > 0);
+    println!("GF16 covered cell made NaN, 2 levels coupled: {} covered resets on both, 0 of {total} values differ over 3 coarse steps", cpu.covered_resets());
+    let (mut cpu, mirror) = (make([3, 20, 20]), make([3, 20, 20]));
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let (a, b) = (cpu.step(0.125), gpu.step(0.125));
+    assert!(a.is_err() && b.is_err(), "an uncovered NaN stops both: {a:?}, {b:?}");
+}

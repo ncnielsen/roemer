@@ -687,6 +687,10 @@ pub trait RefinedFluidStepper {
     }
     /// Whether the fluid's excision has acted on any box since the stepper was made, as `FluidTree::excised`.
     fn excised(&self) -> bool;
+    /// Failed recoveries in covered cells reset to the atmosphere so far, as `FluidTree::covered_resets`.
+    fn covered_resets(&self) -> u64 {
+        0
+    }
     /// Set the hydro-excision of every box, as `FluidTree::set_excision`.
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]);
 }
