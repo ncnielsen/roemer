@@ -34,10 +34,10 @@ r_out = 8.0
 """
 
 
-def test_version_and_plugins():
+def test_version_and_extensions():
     assert re.fullmatch(r"\d+\.\d+\.\d+.*", nr.version())
     assert nr.__version__ == nr.version()
-    assert isinstance(nr.plugins(), list)
+    assert isinstance(nr.extensions(), list)
     assert isinstance(nr.gpu_available(), bool)
 
 

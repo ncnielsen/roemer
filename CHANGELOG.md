@@ -173,8 +173,8 @@ All notable changes are recorded here. The format follows
   are still accepted. The Python package's device substitution no longer changes what a run resumes from.
 - The guide's Rust examples are compiled by `cargo test --doc` (interface review A4): the chapters with Rust are
   included as doctests in the crate whose API they use (`numerical-relativity`, `numerical-relativity-gpu`,
-  `roemer`), with hidden setup lines; those that need a GPU or a long computation are `no_run`. The plugin
-  examples, `ignore` before, now compile too.
+  `roemer`), with hidden setup lines; those that need a GPU or a long computation are `no_run`. The extension
+  examples (then plugin examples), `ignore` before, now compile too.
 - Crate documentation brought up to date (interface review A5): `numerical-relativity` no longer says it lacks
   black holes and mesh refinement; `numerical-relativity-gpu` describes CUDA and HIP and the run-file steppers,
   without the development history; `RunOptions` lost a stray line of another item's documentation.
@@ -183,13 +183,18 @@ All notable changes are recorded here. The format follows
   and `*.pyc` are ignored.
 - **Breaking:** nr-run is now roemer (`cargo install roemer`); nr-farm is now `roemer cluster`; the old crates
   are retired (user decision D19). In detail: the program nr-run is now `roemer`: `cargo install roemer` installs it,
-  and `roemer run`, `roemer check`, `roemer convert`, `roemer plugins`, `roemer lorene-points`, `roemer waves` and
+  and `roemer run`, `roemer check`, `roemer convert`, `roemer extensions`, `roemer lorene-points`, `roemer waves` and
   `roemer testbed` take the same flags as before and write the same results bit for bit. The crate `roemer` is now
   the program's home and still the facade of `numerical-relativity` (`pub use numerical_relativity::*`); the
-  program's library moved from `nr_run::…` to `roemer::cli::…` (`main_with`, `builtin_plugins`, `run_format_2`,
+  program's library moved from `nr_run::…` to `roemer::cli::…` (`main_with`, `builtin_extensions`, `run_format_2`,
   `GIT_COMMIT`), behind the default feature `cli` (`default-features = false`: the bare library facade, without
-  the GPU crate). Study plugins: `cargo install roemer`; the list of plugin features is now
-  `[package.metadata.roemer] plugins`. The crate `nr-run` is retired, with no alias.
+  the GPU crate). Extensions (formerly study plugins, see below): `cargo install roemer`; the list of extension
+  features is now `[package.metadata.roemer] extensions`. The crate `nr-run` is retired, with no alias.
+- **Breaking:** study plugins are now extensions: trait `Extension`, command `roemer extensions`, metadata key
+  `extensions`, Python `extensions()` (user decision D20). An extension adds to Roemer without changing Roemer (a
+  study's experiment, new physics, initial-data importers, observers, private research code), and it is compiled
+  in through a cargo feature, not loaded at run time. The guide chapter is now "Extending the software: extensions" (extensions.html; plugins.html
+  redirects). No aliases; behaviour and results are unchanged.
 - **Breaking:** the run farm nr-farm is now part of the program as `roemer cluster …` (the name looks ahead to one
   run across machines; a cluster can simply be the machines one owns, joined over SSH), each command the same
   after `roemer cluster` (`nr-farm add job.toml` → `roemer cluster add job.toml`; likewise `status`, `dispatch`,

@@ -36,13 +36,13 @@ toml = "0.8"
 hdf5-pure = "=0.48.0"
 
 [package.metadata.roemer]
-# Every study-plugin feature below; the test tests/plugin_features.rs builds the program with each of them, so a
-# plugin that is off by default cannot silently stop compiling (roadmap 6x-g). Add new plugins here and in
-# cli::builtin_plugins().
-plugins = []
+# Every extension feature below; the test tests/extension_features.rs builds the program with each of them, so an
+# extension that is off by default cannot silently stop compiling (roadmap 6x-g). Add new extensions here and in
+# cli::builtin_extensions().
+extensions = []
 
 [features]
-# The `roemer` program and its library (`roemer::cli`: main_with, builtin_plugins, run_format_2), with the GPU
+# The `roemer` program and its library (`roemer::cli`: main_with, builtin_extensions, run_format_2), with the GPU
 # backend. On by default, so `cargo install roemer` gives the program; `default-features = false` gives the bare
 # library facade (`pub use numerical_relativity::*`) without the GPU crate and the cluster.
 default = ["cli", "cluster"]

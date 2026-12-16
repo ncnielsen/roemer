@@ -77,12 +77,12 @@ In brief, these are the methods the evolution is built from:
 The software is split into these crates:
 
 ```
-roemer                         the program (and its library, main_with): run files, testbeds, study plugins
+roemer                         the program (and its library, main_with): run files, testbeds, extensions
 numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), out-of-core
 numerical-relativity-cluster   `roemer cluster`: many run files across machines (a coordinator and workers over SSH)
 numerical-relativity           grids, Z4c, matter, initial data, measurements, Simulation
 numerical-relativity-tensor    tensor algebra and curvature (independent)
-studies/<name>                 studies, each its own crate on top of the software (a StudyPlugin if it has its own run files)
+studies/<name>                 studies, each its own crate on top of the software (an Extension if it has its own run files)
 ```
 
 Inside, the central idea is that a simulation is an **Evolver** (a system on a backend: CPU or GPU, in-core or out-of-core,

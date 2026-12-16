@@ -108,5 +108,5 @@ The details:
   beside processor runs (tests use it), `--prepare-ahead never` turns it off; the default is `auto`.
 - A run that resumes from its checkpoint, or is already finished, needs no initial data and gets none prepared.
   An error while preparing a file is reported as that file's failure when its turn comes; the current run goes on.
-- Today this applies to plugin run files; format-2 runs solve their (much cheaper) puncture
-  data themselves. Plugins opt in through `prepare` and `run_prepared` ([Study plugins](plugins.md)).
+- Today this applies to run files read by extensions; format-2 runs solve their (much cheaper) puncture
+  data themselves. Extensions opt in through `prepare` and `run_prepared` ([Extensions](extensions.md)).

@@ -69,7 +69,7 @@ pub mod linear;
 pub mod lorene;
 pub mod matter;
 pub mod output;
-pub mod plugin;
+pub mod extension;
 pub mod maxwell;
 pub mod multigrid;
 pub mod poisson;
@@ -93,7 +93,7 @@ pub mod z4c;
 pub mod z4c_grid;
 
 /// The guide's Rust examples, compiled (and the light ones run) by `cargo test --doc`: the chapters whose examples
-/// use this crate alone (those with the GPU crate are in `numerical-relativity-gpu`, the plugin chapter in `roemer`).
+/// use this crate alone (those with the GPU crate are in `numerical-relativity-gpu`, the extension chapter in `roemer`).
 #[cfg(doctest)]
 mod guide_examples {
     #[doc = include_str!("../../docs/guide/src/black-holes.md")]

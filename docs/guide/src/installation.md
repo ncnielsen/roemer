@@ -37,7 +37,7 @@ roemer = { version = "0.8", default-features = false }
 ```
 
 With the feature (the default), `roemer::cli::main_with` is the whole program, for building your own copy with
-plugins (see [Study plugins](plugins.md)). To write `roemer::…` in your code while depending on the core crate
+extensions (see [Extensions](extensions.md)). To write `roemer::…` in your code while depending on the core crate
 itself, let Cargo rename it:
 
 ```toml

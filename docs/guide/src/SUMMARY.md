@@ -9,7 +9,7 @@
 - [Using the library](library.md)
 - [Python](python.md)
 - [Your own matter](matter.md)
-- [Extending the software: study plugins](plugins.md)
+- [Extending the software: extensions](extensions.md)
 - [GPU and out-of-core](gpu.md)
 - [Running on several machines](cluster.md)
 - [Units, conventions and names](conventions.md)
