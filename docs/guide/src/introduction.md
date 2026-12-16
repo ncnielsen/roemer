@@ -1,6 +1,6 @@
 # Introduction
 
-<p align="center"><img src="https://numericalsolution.com/img/nr/nr-logo-light.svg" alt="Roemer (NR)" width="300"></p>
+<p align="center"><img src="https://numericalsolution.com/img/roemer/roemer-logo.svg" alt="Rømer" width="300"></p>
 
 Welcome. This guide is for anyone who wants to simulate spacetime with **Roemer**, the numerical-relativity
 software whose crates are named `numerical-relativity`: black holes

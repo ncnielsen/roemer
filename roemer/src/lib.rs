@@ -8,6 +8,6 @@
 //! `roemer::simulation::Simulation` and `numerical_relativity::simulation::Simulation` are the same item. Its version always equals the
 //! core crate's. The GPU backend, the command-line runner and the other parts keep their own crates
 //! (`numerical-relativity-gpu`, `nr-run`, …).
-#![doc(html_logo_url = "https://numericalsolution.com/img/nr/nr-mark.svg", html_favicon_url = "https://numericalsolution.com/img/nr/nr-mark.ico")]
+#![doc(html_logo_url = "https://numericalsolution.com/img/roemer/roemer-mark.svg", html_favicon_url = "https://numericalsolution.com/img/roemer/roemer-mark.ico")]
 
 pub use numerical_relativity::*;
