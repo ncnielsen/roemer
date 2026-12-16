@@ -126,7 +126,7 @@ variables and, through the source, the spacetime.
 
 Fix (the standard hydro-excision; `[evolution] fluid_excision_lapse`, default 0.2): once the horizon observer
 has found an apparent horizon, the fluid inside it is held at the atmosphere where the lapse is below 0.2
-(AthenaK, Fields et al. 2025; Thierfelder et al. 2011 for this same star: "a small region well inside the apparent
+(AthenaK, Fields et al. 2025; Thierfelder, Bernuzzi, Hilditch, Brügmann & Rezzolla 2011, Phys. Rev. D 83, 064022, arXiv:1012.3703, for this same star: "a small region well inside the apparent
 horizon") and where its recovery fails (GR-Athena++). A lapse criterion alone would act far too early: the
 central lapse of `collapse_vm001_h025_box12` falls below 0.2 at t ≈ 37, the horizon appears at t = 55.
 

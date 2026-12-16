@@ -8,7 +8,7 @@ All notable changes are recorded here. The format follows
 
 ## [0.9.0] — 2026-12-16
 
-Neutron-star mergers: fluids on refined grids on the processor and the GPU, higher-order fluid numerics, piecewise-polytropic equations of state with a thermal part, imported LORENE initial data with boxes that follow the stars, tracer particles, and the handling of a remnant's collapse to a black hole. The software has a name, **Roemer**: the program is `roemer` (`cargo install roemer`; `nr-run` and `nr-farm` are retired), the run farm is `roemer cluster`, study plugins are extensions. The benchmark merger (Study 4) runs through the merger and the black hole's formation at three resolutions; a numerical instability a few hundred M after the black hole forms is still being worked on and is described on the study's page.
+Neutron-star mergers: fluids on refined grids on the processor and the GPU, higher-order fluid numerics, piecewise-polytropic equations of state with a thermal part, imported LORENE initial data with boxes that follow the stars, tracer particles, and the handling of a remnant's collapse to a black hole. The software has a name, **Roemer**: the program is `roemer` (`cargo install roemer`; `nr-run` and `nr-farm` are retired), the run farm is `roemer cluster`, study plugins are extensions. The benchmark merger (Study 4) has run through the inspiral and the merger at three resolutions, and the remnant collapsed to a black hole at two of them: horizon found at t = 4806 (coarse) and 3424 (medium); the fine run was stopped at t = 3534 before any collapse (its last horizon search, at t = 3528, found none). The collapse times do not converge (the published runs at N = 64 give about 3860), and after the coarse run's collapse its horizon's irreducible mass first rises and then falls, which a horizon cannot do: numerical error, so no black-hole mass is quoted from these runs. The study's page says what is known; the comparison with the published runs is still to come.
 
 ### Added
 - A failure snapshot for refined star runs (for 0.9): when a run stops on a failed primitive recovery or a
@@ -61,7 +61,8 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
   Plewa & Bodo 2005, flattening without contact steepening) or `"mp5"` (Suresh & Huynh 1997); `riemann =
   "hlle"` (default) or `"hllc"` (Mignone & Bodo 2005, solved in the face's Eulerian frame as Kiuchi et al. 2022 do);
   `positivity = true` (the limiter of Hu, Adams & Shu 2013 in WhiskyTHC's form, Radice et al. 2014: each
-  face's flux blended with Lax–Friedrichs so that D stays positive). One level and refined grids (four ghost layers
+  face's flux blended with Lax–Friedrichs so that D stays positive; guaranteed in one dimension only, in three it
+  reduces negative densities without excluding them). One level and refined grids (four ghost layers
   for the higher-order reconstructions, refluxing exact), processor and GPU (`fluid.cu`, `fluid_cells.cu`), every
   option equal on both bit for bit. Without the keys, runs and checkpoints are unchanged bit for bit (module
   `fluid_scheme`; `Fluid3d::scheme`, `CellFluid::with_scheme`, `FluidTree::with_scheme`). Tests: shock tubes (Mignone
@@ -185,6 +186,30 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
   limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
 
 ### Changed
+- `roemer check` no longer sets up the initial data (independent review of 16 Dec 2026, 5.1): it reads and checks the
+  file, reports the memory estimate and lays out the boxes (allocated, not filled), and checks the punctures' and
+  stars' places, so a file meant for a larger machine can be checked on a laptop (a grid of "about 38073 GB" aborted
+  it with a core dump before). It compares the estimate with the memory this machine has available (Linux,
+  `MemAvailable`) and warns when it doesn't fit, then checks without laying out the boxes. `roemer check --data` sets
+  up the initial data too, as before (`runner::check_layout`, `runner::memory_estimate_gb`). With
+  `device = "gpu"` and no usable card it says so plainly (a warning; the file may be meant for another machine), and
+  `roemer run` of such a file stops with "no usable graphics card found on this machine …; set device = \"cpu\""
+  instead of a panic listing the driver libraries it tried (5.3; `roemer::gpu_usable`, also in `run_format_2`).
+- **Breaking** (run files that were accepted are refused, review 5.4 and 5.2): `t_end` and every observer's `every`
+  must be positive; `dissipation` must lie between 0 and 1 (the Kreiss–Oliger factor; 0.1 to 0.5 is usual, negative
+  values amplify the shortest waves, and above about 0.93/courant the time step is unstable for them;
+  `runfile::check_evolution`); a puncture's horizon (radius about m/2 for bare mass m) must fit in the domain and be no
+  larger than the finest box around it; and with the initial lapse 1 a puncture closer than half a cell (of the finest
+  box holding it) to a grid point is refused, as one exactly on a point already was (`runner::NEAR_POINT_CELLS`:
+  mass 1 at 0.30 and 0.45 cells from the point at the origin, h = 0.125, three levels of 33 points, crashed by
+  t = 0.375; at 0.5, 0.55, 0.6, 0.75 and 0.87 cells it ran to t = 10; the pre-collapsed lapse has no such limit). Every file in
+  the repository is still accepted.
+- `roemer run` skips a format-2 run that has finished (review 1.6): when `DIR/NAME.h5` says `completed` and holds the
+  same run file, it prints so and goes on with the next file (a branch, `--from`, is never skipped); `roemer run --rerun` computes it again and replaces the
+  output. The guide and the help text said finished runs were skipped, but they were computed again from t = 0.
+- A resumed run's output names every program that worked on it (review 1.5): `version` and `git_commit` stay those of
+  the program that started the run (they come from the checkpoint), and each resume appends the new program's
+  version, commit, the time (UTC) and the run's time to the attribute `resumed_by` (all run-file runners).
 - Run files: a `[fluid]` table for everything about the fluid (interface review A1): `eos`, `gamma_th`,
   `reconstruction`, `riemann`, `positivity`, `excision_lapse`, and `[fluid.atmosphere]` with `threshold`,
   `reset_below`, `cold_below`, `pressure_floor`, `profile`. The keys new in 0.9 move there from `[evolution]`
@@ -246,6 +271,42 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
   its waves test compares with is `target/release/roemer` (or `$ROEMER`).
 
 ### Fixed
+- Checkpoints of star runs (review 1.2, 1.3): the refined fluid runner and the one-level star runner wrote their
+  checkpoint before checking that the state was finite, so a NaN still confined to K̂, Θ, Ã, Γ̃ or β could replace
+  the last good checkpoint; and they kept no previous checkpoint, although the guide and `RunOptions` promised one.
+  Now the whole state (every box's spacetime and its parent's earlier state, the fluid's conserved and primitive
+  variables) is checked first and a state that is not finite is never written (the vacuum runner too); the
+  checkpoint before is kept as `NAME.ckpt.prev` by all three runners, and both are removed when the run completes.
+  Refined fluid runs also keep the excised radius, the largest horizon radius found so far, in the output attribute
+  `excision_radius` (so in checkpoints, and carried into branches with the horizon centres): before, a resumed run
+  restarted from the last radius found, a smaller sphere when the horizon's coordinate radius had shrunk (as in the
+  coarse benchmark, 0.86 at the end against 1.80 at most), so it was not the run straight through. Checkpoints
+  without the attribute resume as before; identities and checkpoint formats are unchanged, so the benchmark's
+  checkpoints resume and branch as they did. No numerics change.
+- A vacuum run whose puncture is thrown out of the grid by a shift that has blown up ended in a panic
+  (`refinement_tree.rs:288: puncture at [-12530, …] outside every box`) without writing its output (review 5.2).
+  Now it stops with a plain message naming the puncture and where it went, and writes its output with that `result`
+  (`RefinedTree::try_track`).
+- The refined fluid runner's log line for the first strong-field reset said "near the horizon (… or r < 0.000)" when no
+  horizon had been found; it now says "no horizon yet", and the `strong_field_resets` attribute names both criteria.
+- `Cargo.lock` listed the workspace's crates at 0.8.2.
+- The ignored test `a_collapse_with_coarse_levels_goes_through` could not start: its run file kept the fluid keys
+  under `[evolution]` after they moved to `[fluid]` (review 1.4). Moved; a quick test now reads and checks the run file
+  of every ignored test that has one (`the_ignored_tests_run_files_are_accepted`, in `runner` and
+  `runner::refined_fluid`).
+- Texts that promised more than the code does (review 1.8, 1.9, 1.11, 1.15, 3.1–3.4, 5.11, the citations): the 0.9.0
+  summary above (the fine merger run formed no black hole; the collapse times don't converge; the coarse run's
+  black hole is not usable); Study 4's README (status, the table of collapse times and rest-mass changes, the
+  coarse run after its collapse, the failure ring's memory, no comparison with the papers yet); the guide's fluids
+  chapter: the four-cell margin is bit for bit for a reset well inside the covered region, not at its edge (10⁻⁵ to
+  10⁻⁴ of D measured there); the positivity limiter guarantees D > 0 in one dimension only; the strong-field resets
+  act without a horizon and outside it (1 to 1.2 horizon radii), and they are this software's own choice
+  (IllinoisGRMHD's `Psi6threshold` only changes its limits and never resets a cell to atmosphere); a new paragraph
+  lists the interventions that are not counted (τ ≤ 0, failures below `reset_below`, the cold recovery including
+  α < 0.2 at any density, the velocity cap, zeroed face fluxes); the two "Thierfelder et al. 2011" papers are told
+  apart (Phys. Rev. D 83, 064022, arXiv:1012.3703, for the collapse and the excision; arXiv:1104.4751 for BAM's
+  binaries); Cook et al. 2023's dissipation 0.5 is in the introduction to their sec. 4; extensions: user matter
+  comes from code only, no run-file key selects it. Only texts change.
 - The young black hole of a collapse on refined grids: the medium 0.9 benchmark (`bns_g2_45km_n96`, GPU) stopped
   at t ≈ 3960–4004 with the spacetime NaN at (−1.375, 1.875, ±0.1), r ≈ 2.3 from the grid centre, lapse NaN, in
   branches with excision lapse 0.3 and Courant 0.125 alike. Four causes, all fixed with defaults:
@@ -289,10 +350,13 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
   α = 0.2018 just above the excision lapse, √γ = 41, outside the excised region. The excision radius did follow later
   horizon finds (it was not frozen); but the cells just outside the horizon lie in the strong field, where a failed
   recovery stopped the run. Now, with the excision on, a failed recovery where √γ > 30
-  (`fluid_cells::STRONG_FIELD_SQRT_GAMMA`, IllinoisGRMHD's `Psi6threshold` idea: "where Psi^6 > Psi6threshold, we
-  assume we're inside the horizon in the primitives solver"; its default 10¹⁰⁰ is off and runs set it) or within
-  1.2 times the latest horizon's radius (`fluid_cells::NEAR_HORIZON`) is reset to the atmosphere and counted (log,
-  progress lines, output attribute `strong_field_resets`); a failure elsewhere still stops the run. And the excised
+  (`fluid_cells::STRONG_FIELD_SQRT_GAMMA`) or within 1.2 times the latest horizon's radius
+  (`fluid_cells::NEAR_HORIZON`) is reset to the atmosphere and counted (log, progress lines, output attribute
+  `strong_field_resets`); a failure elsewhere still stops the run. This reset is the software's own choice: the √γ
+  test resembles IllinoisGRMHD's `Psi6threshold` ("where Psi^6 > Psi6threshold, we assume we're inside the horizon in
+  the primitives solver"), but IllinoisGRMHD only changes its limits there and never resets a failed cell to
+  atmosphere (it applies a cold-pressure fix and stops if that fails). It acts without a horizon (√γ > 30 alone) and,
+  between 1 and 1.2 horizon radii, outside the horizon, where removed matter changes the exterior. And the excised
   radius now only grows: a later search that finds a smaller horizon or none leaves it (logged when it grows). No new
   run-file keys: run files, their checkpoint identities (test `the_bns_benchmark_identities_are_unchanged` on the
   three benchmark files) and checkpoints are unchanged, so the stopped run resumes with the same file; a run without
@@ -307,8 +371,9 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
   the collapsing core as a cell or two) stopped the run although the finer boxes were well: the coarse 0.9 benchmark
   stopped at t = 4782 with NaN in box (1, 0) (spacing 12) at (−18, 6, −6), deep under the levels of spacing 6 to 0.75,
   as the remnant collapsed (central lapse 0.128, no horizon yet). Now a failed recovery in a cell at least four cells
-  inside a finer box's active region (`fluid_tree::COVERED_MARGIN`, beyond what the finer box reads from its parent)
-  gives the atmosphere and is counted (log, progress lines, output attribute `covered_resets`); a failure elsewhere
+  inside a finer box's active region (`fluid_tree::COVERED_MARGIN`, beyond what the finer box reads from its parent
+  in the stage of the reset; a reset at the margin's edge can still reach the child within a coarse step's three
+  stages: measured 10⁻⁵ to 10⁻⁴ of D, small but not bit for bit) gives the atmosphere and is counted (log, progress lines, output attribute `covered_resets`); a failure elsewhere
   still stops the run. As the Einstein Toolkit's GRHydro, which skips the points Carpet restricts from a finer level
   when it checks for failures. And the `horizon` observer of refined star runs searches more often once a collapse
   is under way: with the lapse at its centre below `fast_below_lapse` (default 0.3; 0: off) every `fast_every`
@@ -317,8 +382,8 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
   bit for bit until the faster search finds a horizon, and the stopped run resumes from its checkpoint with the same
   file. Processor and GPU (`fluid_cells.cu`: the covered cells per box, the count in the recovery's flags), equal
   bit for bit (`CellFluid::covered`, `FluidTree::covered_mask`, `FluidTree::covered_resets`,
-  `RefinedFluidStepper::covered_resets`). Tests: a NaN in a covered cell gives after the step every value of every
-  box equal to the run without it, bit for bit, flat and coupled (an uncovered NaN still stops the run); GPU test
+  `RefinedFluidStepper::covered_resets`). Tests: a NaN in the central covered cell gives after the step every value
+  of every box equal to the run without it, bit for bit, flat and coupled (an uncovered NaN still stops the run); GPU test
   GF16 (the same with WENO-Z, HLLC and the limiter, the counts equal); the collapse of Study 2's star on four levels
   down from h = 2 with the benchmark's numerics, which stopped at t = 24.5 before and now completes to t = 45
   (`--ignored`). Guide: fluids, "When the star collapses"; run files.
@@ -328,7 +393,7 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
 
 ## [0.8.2] — 2026-12-15
 
-The software is named **Roemer** (Rømer in Danish), after Ole Rømer, who first measured the speed of light (1676).
+The software is named **Roemer** (Rømer in Danish), after Ole Rømer, who showed in 1676, from the eclipses of Jupiter's moon Io, that light takes time to travel.
 No change to the code: every result is bit for bit 0.8.1's.
 
 ### Added
@@ -534,8 +599,8 @@ difference that resolution, box size, constraint damping and the initial data do
   t = 54–62, h = 0.125 at t = 58.5 with "con2prim failed … D = NaN"). The fluid went bad first, not the spacetime:
   next to the puncture the metric changes by a factor of 10–40 between neighbouring points, a fluid state that is
   slower than light at its point became faster than light in the metric averaged to a face, and the face flux was
-  NaN. Hydro-excision, as in AthenaK (Fields et al. 2025, lapse below 0.2) and Thierfelder et al. 2011 (well inside
-  the apparent horizon, the same star): once a `horizon` observer has found an apparent horizon, the fluid inside it
+  NaN. Hydro-excision, as in AthenaK (Fields et al. 2025, lapse below 0.2) and Thierfelder et al. 2011 (Phys. Rev. D 83, 064022,
+  arXiv:1012.3703; well inside the apparent horizon, the same star): once a `horizon` observer has found an apparent horizon, the fluid inside it
   where the lapse is below `[evolution] fluid_excision_lapse` (new key, default 0.2, 0 turns it off), or whose
   primitive recovery fails (reset to the atmosphere as in GR-Athena++), is held at the atmosphere, on the processor
   and the GPU alike (GPU test GF4). Processor reproduction (`collapse_vm005_h025`, 49³): identical bit for bit up to

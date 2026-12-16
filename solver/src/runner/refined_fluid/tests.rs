@@ -106,10 +106,21 @@ fields = ["rho", "alpha", "H"]
     let base = std::env::temp_dir().join(format!("nr_refined_star_{}", std::process::id()));
     let (a, b) = (base.join("straight"), base.join("resumed"));
     run(&rf, "star", &a, &[], |_| {}).unwrap();
-    run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+    // stopped at step 3 by one program, at step 5 by a second (the first checkpoint kept as .prev), finished by a third
+    let prog = |v: &'static str| [("version", v), ("git_commit", "c0ffee")];
+    run_with(&rf, "star", &b, &prog("OLD"), &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
     assert!(b.join("checkpoints/star.ckpt").exists());
-    run(&rf, "star", &b, &[], |_| {}).unwrap();
+    assert!(!b.join("checkpoints/star.ckpt.prev").exists());
+    run_with(&rf, "star", &b, &prog("MID"), &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
+    assert!(b.join("checkpoints/star.ckpt.prev").exists(), "the checkpoint before is kept");
+    run(&rf, "star", &b, &prog("NEW"), |_| {}).unwrap();
+    assert!(!b.join("checkpoints/star.ckpt").exists() && !b.join("checkpoints/star.ckpt.prev").exists(), "removed at the end");
     let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
+    // the run's starter in `version`, each program that resumed it in `resumed_by`
+    assert_eq!(ob.attr("version"), Some("OLD"));
+    let by = ob.attr(crate::runner::RESUMED_BY).unwrap();
+    println!("resumed_by: {by}");
+    assert!(by.starts_with("version MID (git c0ffee) at ") && by.contains("from t = 0.75; version NEW (git c0ffee) at ") && by.ends_with("from t = 1.25"), "{by}");
     for name in ["fluid", "constraints"] {
         let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
         assert_eq!(sa.rows.len(), sb.rows.len());
@@ -219,16 +230,8 @@ count = 6
     std::fs::remove_dir_all(&base).ok();
 }
 
-/// Test 6: a refined collapse to a black hole (the unstable star U0 with an inward kick 0.15·r/R, three levels down
-/// to h = 0.125, coupled to Z4c): the horizon forms (t = 26 on 14 Dec 2026), the hydro-excision acts inside it, and
-/// the run goes on past it with the black hole's mass settling (M_irr 1.487 at t = 45; the one-level run with the
-/// kick 0.05 at h = 0.25 settles at 1.4735) and the matter outside the horizon falling in (1.5e-3 left at t = 45, of
-/// a rest mass of 1.54). The kick 0.05 of the one-level test does not collapse this star on this grid by t = 55 (it
-/// bounces at t ≈ 21: the star's surface lies on the coarse level, h = 0.5). About seven minutes with 6 threads.
-#[test]
-#[ignore = "about seven minutes; run with --ignored"]
-fn a_refined_collapse_continues_past_horizon_formation() {
-    let text = r#"
+/// The run file of the ignored test `a_refined_collapse_continues_past_horizon_formation` (parsed by a quick test, so that it cannot rot unseen).
+const REFINED_COLLAPSE_RUN: &str = r#"
 format = 2
 [grid]
 spacing = 0.5
@@ -252,6 +255,17 @@ every = 1.0
 r0 = 0.5
 level = 2
 "#;
+
+/// Test 6: a refined collapse to a black hole (the unstable star U0 with an inward kick 0.15·r/R, three levels down
+/// to h = 0.125, coupled to Z4c): the horizon forms (t = 26 on 14 Dec 2026), the hydro-excision acts inside it, and
+/// the run goes on past it with the black hole's mass settling (M_irr 1.487 at t = 45; the one-level run with the
+/// kick 0.05 at h = 0.25 settles at 1.4735) and the matter outside the horizon falling in (1.5e-3 left at t = 45, of
+/// a rest mass of 1.54). The kick 0.05 of the one-level test does not collapse this star on this grid by t = 55 (it
+/// bounces at t ≈ 21: the star's surface lies on the coarse level, h = 0.5). About seven minutes with 6 threads.
+#[test]
+#[ignore = "about seven minutes; run with --ignored"]
+fn a_refined_collapse_continues_past_horizon_formation() {
+    let text = REFINED_COLLAPSE_RUN;
     let rf = crate::runfile::parse(text).unwrap();
     println!("{}", describe(&rf));
     let dir = std::env::temp_dir().join(format!("nr_refined_collapse_{}", std::process::id()));
@@ -302,9 +316,10 @@ velocity = -0.15
 [evolution]
 t_end = {t_end}
 dissipation = 0.5
-fluid_reconstruction = "wenoz"
-fluid_riemann = "hllc"
-fluid_positivity = true
+[fluid]
+reconstruction = "wenoz"
+riemann = "hllc"
+positivity = true
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -350,6 +365,34 @@ fn a_collapse_with_coarse_levels_goes_through() {
             assert!(hz.last().unwrap()[1] > 1.3, "M_irr at the end {}", hz.last().unwrap()[1]);
         }
     }
+}
+
+/// The run files of this module's ignored tests (`--ignored`, minutes each) are accepted as they are: read and
+/// checked as `roemer check` does (review 1.4: `coarse_collapse` kept its fluid keys under `[evolution]` after they
+/// moved to `[fluid]`, so its test could not start, unseen because it is ignored).
+#[test]
+fn the_ignored_tests_run_files_are_accepted() {
+    let texts = [REFINED_COLLAPSE_RUN.to_string(), coarse_collapse(Some(0.0), 45.0), coarse_collapse(None, 45.0)];
+    for text in &texts {
+        let rf = crate::runfile::parse(text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+        check_layout(&rf).unwrap_or_else(|e| panic!("{e}\n{text}"));
+    }
+}
+
+/// The excised radius of a resumed run is the largest found so far (kept in `excision_radius`, written with `{:?}`
+/// so that it reads back to the same bits), not the last one found: a horizon whose coordinate radius shrank since
+/// (the coarse benchmark: 1.80 at most, 0.86 at the end) is excised as in the run straight through. Without a horizon
+/// or with nothing kept (checkpoints of earlier builds) the radius is the horizons'.
+#[test]
+fn the_excised_radius_survives_a_resume() {
+    let largest = 1.8000000000000003_f64;
+    let kept = format!("{largest:?}");
+    let r = super::resumed_excision_radius(0.86, Some(&kept));
+    assert_eq!(r.to_bits(), largest.to_bits());
+    assert_eq!(super::resumed_excision_radius(1.9, Some(&kept)), 1.9);
+    assert_eq!(super::resumed_excision_radius(0.86, None), 0.86);
+    assert_eq!(super::resumed_excision_radius(0.0, Some(&kept)), 0.0, "no horizon (or the excision off): nothing excised");
+    assert_eq!(super::resumed_excision_radius(0.86, Some("garbage")), 0.86);
 }
 
 /// The horizons' centres travel in the output attribute `horizon_centres` (so in checkpoints) bit for bit; a

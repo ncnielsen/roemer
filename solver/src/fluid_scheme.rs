@@ -46,8 +46,10 @@
 //! D_i − 2λF^D and D_{i+1} + 2λF^D (λ = Δt/Δx of the Euler stage) stay at or above 10⁻¹³ D of their cell; θ = 0
 //! where even the Lax–Friedrichs flux does not reach that. As in WhiskyTHC the one-dimensional form is used in
 //! three dimensions (their "α_i = 1"). Every stage of the TVD Runge–Kutta scheme is a convex combination of such
-//! Euler steps, so the conserved density D = √γ ρW stays positive through a step, at star surfaces and in the
-//! atmosphere, without the floor having to act.
+//! Euler steps, so in one dimension the conserved density D = √γ ρW stays positive through a step, at star surfaces
+//! and in the atmosphere, without the floor having to act. In three dimensions each of a cell's six faces may take up
+//! to half of its D, three times D in all, so there the limiter only reduces negative densities (WhiskyTHC: "to a
+//! reasonable extent"); the floor still acts where it does not suffice.
 
 #![allow(clippy::needless_range_loop)] // index loops over the five variables, written as the GPU kernels are
 

@@ -155,8 +155,12 @@ flux, and for a uniform state the flux is the Valencia flux to round-off.
 high-order flux can take more mass out of a cell than it holds. The limiter of Hu, Adams & Shu 2013, in the form
 WhiskyTHC uses for general relativity (Radice, Rezzolla & Galeazzi 2014), blends each face's flux with the
 first-order Lax–Friedrichs flux just enough that both neighbouring cells keep a positive D after the step (at least
-10⁻¹³ of what they hold). Away from the surface it does nothing, and every Runge–Kutta stage is a convex combination
-of such steps, so D stays positive without the atmosphere floor having to act.
+10⁻¹³ of what they hold). Away from the surface it does nothing. In one dimension every Runge–Kutta stage is a
+convex combination of such steps, so there D stays positive without the atmosphere floor having to act. In three
+dimensions the software, like WhiskyTHC, applies the one-dimensional test face by face: each face may take up to half
+of a cell's D, and a cell's six faces together up to three times it, so positivity is no longer guaranteed. The
+limiter then reduces negative densities rather than excluding them (Radice et al. 2014 found it prevents them "to a
+reasonable extent"), and the floor still acts where it does not suffice. Only the one-dimensional case is tested.
 
 **On refined grids** the higher-order schemes need three cells on each side of a face, so their boxes keep four
 layers of ghost cells instead of two (a box's active cells must start on a parent cell's edge, two fine cells to a
@@ -205,7 +209,7 @@ binary-neutron-star benchmark, with its outer boundary at about 1050 M☉ (1560 
 almost a third of the stars' 3.25, nearly all of it far from the stars, and the fluid observer's rest mass includes
 it. The merger codes use far lower floors: GR-Athena++ takes ρ_atm between 10⁻¹³ and 10⁻¹⁸ of the initial maximum
 density (Cook et al. 2023, arXiv:2311.04989, sec. 3.5; Daszuta & Cook 2024, arXiv:2406.05126, sec. 1.3); AthenaK ran
-this very binary at ρ_atm = 1.28 × 10⁻²¹, about 10⁻¹⁸ of it (Zhu, Fields et al. 2024, arXiv:2409.10384, sec. 6).
+this very binary at ρ_atm = 1.28 × 10⁻²¹, about 10⁻¹⁸ of it (Fields, Zhu et al. 2024, arXiv:2409.10384, sec. 6).
 
 **Why a lower floor used to fail.** At `rho_atm = 1e-11` the binary's runs on a coarse grid stopped after a time
 unit or two, at 10⁻¹² and below in their first step. Every failure we found (about 43 000 of them, in runs of the imported binary on one level at h = 1 with floors
@@ -377,13 +381,14 @@ horizon, a point whose primitive variables can't be recovered (matter rushing in
 to the atmosphere too, instead of stopping the run, as GR-Athena++ does (Daszuta & Cook 2024,
 arXiv:2406.05126). The threshold
 0.2 is the one AthenaK uses for neutron-star mergers, also with Z4c (Fields et al. 2025,
-arXiv:2409.10384). Thierfelder et al. (2011, Phys. Rev. D 83, 064022) collapsed this very star with and without
+arXiv:2409.10384). Thierfelder, Bernuzzi, Hilditch, Brügmann & Rezzolla (2011, Phys. Rev. D 83, 064022, arXiv:1012.3703; not the binary paper of Thierfelder, Bernuzzi & Brügmann cited elsewhere) collapsed this very star with and without
 setting the matter to the atmosphere well inside the horizon and saw no difference. The horizon is needed as
 well as the lapse because, in a collapse, the lapse at the centre falls below 0.2 long before any horizon exists
 (at t ≈ 37 against 55 in the collapse run of Study 2, `collapse_vm001_h025_box12`), and the star must not be touched then.
 
-So nothing outside the horizon changes, and a run in which no horizon is found is the same bit for bit as
-without it. The log and the output's attribute `fluid_excision` say when it first acted. The rest mass inside
+The excision itself changes nothing outside the horizon. But the resets described below ("Just outside the
+horizon") also act outside it, and without any horizon: a run is the same bit for bit as without them only where
+neither the excision nor those resets act. The log and the output's attribute `fluid_excision` say when it first acted. The rest mass inside
 the horizon is removed from the grid, which is what happens anyway as the matter falls in.
 
 **Finding the horizon in time.** The excision can only act once the horizon has been found, and a fluid left alone
@@ -402,9 +407,16 @@ cells. When a star collapses, a coarse box sees the shrinking core as a cell or 
 state whose primitive variables can't be recovered (or NaN) while the finer boxes are fine. That value is about to
 be discarded, so on refined grids a failed recovery in a cell at least four cells inside a finer box's active region
 is reset to the atmosphere instead of stopping the run. The four cells keep the reset away from everything the finer
-box reads from its parent (its ghost cells' prolongation and the widest reconstruction stencil), so in a test where
-such a cell is made NaN, every value of every box after the step equals that of the run without the NaN, bit for bit.
-A failure anywhere else still stops the run. The log says when this first happens ("a failed recovery in cells
+box reads from its parent in the stage the reset happens (its ghost cells' prolongation and the widest reconstruction
+stencil): in a test where the central covered cell is made NaN, every value of every box after the step equals that
+of the run without the NaN, bit for bit. The margin does not isolate a reset at the edge of the covered region,
+though: a child reads its parent again after the parent's three stages, and within those a reset spreads by up to
+two cells per stage (MC) or three (the other reconstructions). With a NaN in a covered cell right at the margin's
+edge the independent review of 16 Dec 2026 measured, after one step of the unstable star on two levels coupled to
+Z4c, changes in the child of up to 2.6 × 10⁻⁵ of D (MC) and 1.1 × 10⁻⁵ (WENO-Z, HLLC and the limiter), in the parent
+up to 9.9 × 10⁻⁵ and 2.7 × 10⁻⁵: small, but not bit for bit. A wider margin (about 7 cells with MC, 10 with the
+others) would need the benchmark and the GPU tests repeated and is planned for after 0.9. A failure that none of
+the rules in this section covers still stops the run (but see "Interventions that are not counted" below). The log says when this first happens ("a failed recovery in cells
 covered by a finer box, reset to the atmosphere"), the progress lines count the resets, and the output keeps the
 count as the attribute `covered_resets`. The Einstein Toolkit's GRHydro does the same: its check of failed recoveries
 skips the points Carpet restricts from a finer level ("Even with mesh refinement, this point is not restricted from
@@ -417,14 +429,22 @@ level of spacing 12, at (−18, 6, −6), deep under the levels of spacing 6 to 
 **Just outside the horizon.** The black hole grows as it swallows the remnant's matter, and the cells just outside
 its horizon are in the strong field: there the lapse is barely above the excision lapse and √γ is tens. The medium
 merger benchmark stopped at t = 3960, 536 M after the horizon was found, with a failed recovery at r ≈ 1.98 from the
-centre (horizon radius 1.270), lapse 0.2018, √γ = 41. Codes such as IllinoisGRMHD treat such points as inside the
-horizon: where ψ⁶ (√γ) exceeds their `Psi6threshold` "we assume we're inside the horizon in the primitives solver,
-and certain limits are relaxed or imposed". So, with the excision on, a failed recovery where √γ > 30 (several
-times anything in a neutron star) or within 1.2 times the latest horizon's radius is reset to the atmosphere instead
-of stopping the run. The log says when this first happens ("a failed recovery in the strong field near the
+centre (horizon radius 1.270), lapse 0.2018, √γ = 41. With the excision on, a failed recovery where √γ > 30 (several
+times anything in a neutron star) or within 1.2 times the latest horizon's radius is now reset to the atmosphere
+instead of stopping the run. This reset is the software's own choice, without a precedent we know of. IllinoisGRMHD
+has a similar test, but uses it differently: where ψ⁶ (√γ) exceeds its `Psi6threshold` "we assume we're inside the
+horizon in the primitives solver, and certain limits are relaxed or imposed", which changes only its limits on the
+momentum and the pressure. A failed recovery there gets a cold-pressure fix, and if that fails too the run stops,
+inside the horizon as well; IllinoisGRMHD never turns such a cell into atmosphere. Two consequences need saying.
+The √γ test needs no horizon: once the excision is on, √γ > 30 alone is enough, whether or not a horizon has been
+found (the log line names both criteria). And between 1 and 1.2 horizon radii the cells lie outside the horizon, so
+matter removed there changes the exterior and violates the constraints where the violation can travel outwards. The
+resets are counted, but the rest mass they remove is not recorded yet. The log says when this first happens ("a failed recovery in the strong field near the
 horizon"), the progress lines count the resets, and the output keeps the count as the attribute
-`strong_field_resets`. A failure anywhere else still stops the run. The excised radius follows every later horizon
-find, and only grows: a search that finds a smaller horizon, or none, leaves it as it was. There are no new keys; a
+`strong_field_resets`. A failure that none of these rules covers still stops the run. The excised radius follows every
+later horizon find, and only grows: a search that finds a smaller horizon, or none, leaves it as it was. Checkpoints
+keep the largest radius (the output's attribute `excision_radius`, since 0.9), so a resumed run excises the same sphere
+as one run straight through; checkpoints of earlier builds lack it and resume from the radius last found. There are no new keys; a
 run without such a failure is the same bit for bit.
 
 **Following the hole.** A black hole formed from a merger's remnant need not stay where it formed: on the medium
@@ -442,7 +462,9 @@ travelling unseen (release 0.9). A cell's state that is subluminal at its own ce
 the metric averaged to the face with its neighbour nearer the hole, where √γ changes by a factor of several from
 cell to cell; the face's flux was then NaN. Now a face flux that is not finite is zero, as BAM sets "the numerical
 fluxes to zero whenever the velocity becomes larger than the speed of light" (Thierfelder, Bernuzzi & Brügmann
-2011, Phys. Rev. D 84, 044012, sec. IV.D). Conserved variables that are not finite are a failed recovery: before,
+2011, Phys. Rev. D 84, 044012, arXiv:1104.4751, sec. IV.D). This applies to every face, at any density and lapse, not
+only next to the hole, and it is not counted: a degenerate state inside a star would also lose the pressure on that
+face. Conserved variables that are not finite are a failed recovery: before,
 inside a collapse (lapse below 0.2) the recovery's cold fallback returned NaN primitives as a success, and they
 reached the spacetime as its source, so the spacetime went NaN and the run stopped only where the resets above no
 longer apply, just beyond 1.2 times the horizon's radius. And the cold fallback (surface layers below `cold_below`,
@@ -452,6 +474,16 @@ times the cell's energy. Where a cell's metric itself is not finite, the run now
 or the resets would do, and the physical metric the fluid sees takes χ no smaller than 10⁻⁶ (the floor the Z4c
 right-hand side uses; Brügmann et al. 2008, sec. II.C: χ "consistently replaced … by max(χ, ε) … wherever divisions
 by χ occur"). A finite flux, a finite state and a recovery that converges are unchanged bit for bit.
+
+**Interventions that are not counted.** Only the covered-cell resets and the strong-field resets are counted in the
+log and the output. The fluid is also changed, silently, by: a cell with τ ≤ 0, which is treated as atmosphere at any
+density; a failed recovery with D below `reset_below`, which becomes atmosphere; the cold recovery, which keeps D and
+S and takes a cold pressure, both for D below `cold_below` and at any density wherever the lapse is below 0.2 (in a
+collapse the central lapse falls below 0.2 well before a horizon exists, t ≈ 37 against 55 in Study 2's collapse, so
+there a failed recovery in the star's core loses nearly all its pressure without a trace); the cap of the cold recovery's
+velocity at W = 10; and the face fluxes set to zero above. So the logs cannot yet show that a collapse went through
+without help, nor how much rest mass these paths removed. Counting each of them, with the rest mass removed, is
+planned before the merger benchmark's medium and fine runs are repeated.
 
 ## Stars on refined grids
 
@@ -500,8 +532,8 @@ These are the checks (`fluid_tree` and `runner::refined_fluid` tests):
 | Boosted star (v = 0.2) coupled to Z4c, its box following | with lapse and shift held at the boosted star's it moves 0.988 against v t = 1.0 by t = 5; the box follows; the largest density stays within 0.07%, the rest mass within 0.1% |
 | Stop and resume of a refined, coupled star | bit for bit |
 | Collapse of the unstable star on three levels (h = 0.5 to 0.125, inward kick 0.15) | horizon at t = 26, excision acts inside it, the run goes on; M_irr settles at 1.487 by t = 45, 0.1% of the rest mass left outside |
-| A parent cell under a child's active cells made NaN (flat space with the spacetime fixed, and the unstable star coupled to Z4c) | reset to the atmosphere and counted; after each of three steps every value of every box equals the run without the NaN, bit for bit; a NaN in an uncovered cell still stops the run |
-| The same collapse on four levels from h = 2 (the coarse levels see the core as a cell or two), WENO-Z, HLLC, the limiter, horizon searched every 8 | before: stops at t = 24.5 (NaN on level 0 next to the core); now completes to t = 45, horizon at t = 22 (every 2 once α_c < 0.3) or 24 (every 8), 2376 or 3160 covered cells reset |
+| A parent cell under a child's active cells made NaN, the central one (flat space with the spacetime fixed, and the unstable star coupled to Z4c; at the margin's edge the effect is small but not zero, see above) | reset to the atmosphere and counted; after each of three steps every value of every box equals the run without the NaN, bit for bit; a NaN in an uncovered cell still stops the run |
+| The same collapse on four levels from h = 2 (the coarse levels see the core as a cell or two), WENO-Z, HLLC, the limiter, horizon searched every 8 | before: stops at t = 24.5 (NaN on level 0 next to the core); now completes to t = 45, horizon at t = 22 (every 2 once α_c < 0.3) or 24 (every 8), 40 or 24 covered cells reset (release candidate, 16 Dec) |
 
 With the usual moving-puncture gauge the boosted star moves more slowly in the coordinates (0.41 by t = 5): the
 Gamma driver's damping removes the shift that comes with the boost, and the coordinate speed depends on the shift.

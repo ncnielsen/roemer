@@ -658,6 +658,10 @@ pub fn check_observer(o: &ObserveSpec, sec: &str) -> Result<(), String> {
     let Some((_, keys)) = OBSERVER_KEYS.iter().find(|(k, _)| *k == o.kind) else {
         return Err(format!("[[{sec}]] kind: '{}' (one of {})", o.kind, OBSERVER_KINDS.join(", ")));
     };
+    // the time between outputs: positive (with 0 or less the observer would never advance)
+    if !(o.every > 0.0 && o.every.is_finite()) {
+        return Err(format!("[[{sec}]] {}: every = {}: the time between outputs must be positive", o.kind, o.every));
+    }
     let allowed = || {
         let mut a = vec!["kind", "every"];
         a.extend(keys.iter().map(|(k, _)| *k));
@@ -1331,6 +1335,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     if !(evolution.courant > 0.0 && evolution.courant <= 0.5) {
         return Err(format!("[evolution] courant = {}: use 0 < courant ≤ 0.5", evolution.courant));
     }
+    check_evolution(&evolution)?;
     // observers
     let mut observe = Vec::new();
     match root.get("observe") {
@@ -1353,6 +1358,26 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         Some(_) => return Err("observe must be [[observe]] tables".into()),
     }
     Ok(RunFile { grid, initial_data, gauge, evolution, observe })
+}
+
+/// The evolution's numbers that make no sense: `t_end` must be positive; `dissipation` (the Kreiss–Oliger factor ε
+/// of ε/(64h)·Σ h⁶∂⁶) between 0 and 1. Negative ε amplifies the shortest waves instead of damping them; the usual
+/// choices are 0.1 to 0.5, and at ε = 1 the shortest wave on the grid is already damped at a rate of 3/h. (Above
+/// about 0.93/courant the fourth-order Runge–Kutta step itself is unstable for that wave, 0.84/courant with the
+/// third-order one of refined fluids.)
+pub fn check_evolution(e: &EvolutionSpec) -> Result<(), String> {
+    if !(e.t_end > 0.0 && e.t_end.is_finite()) {
+        return Err(format!("[evolution] t_end = {}: the run must end at a positive time", e.t_end));
+    }
+    if !(0.0..=1.0).contains(&e.dissipation) {
+        return Err(format!(
+            "[evolution] dissipation = {}: use 0 ≤ dissipation ≤ 1 (the Kreiss–Oliger factor; 0.1 to 0.5 is usual: below 0 it amplifies the shortest waves, above 1 it damps resolved ones strongly, and above about {:.2} with courant = {} the time step itself is unstable)",
+            e.dissipation,
+            0.93 / e.courant,
+            e.courant
+        ));
+    }
+    Ok(())
 }
 
 /// Whether `text` is a format-2 file (so callers can dispatch format 1 to a study's reader).
@@ -1411,6 +1436,21 @@ radius = 10.0
         assert_eq!(r.observe[1].every, 1.0);
         assert_eq!(r.observe[0].keys.get("level").and_then(|v| v.as_integer()), Some(3));
         assert!(is_format_2(EXAMPLE));
+    }
+
+    /// Values that make no sense are refused when the file is read (review 5.4): t_end ≤ 0, every ≤ 0, dissipation
+    /// outside [0, 1]; the limits themselves are accepted.
+    #[test]
+    fn nonsense_values_are_refused() {
+        let bad = |from: &str, to: &str| parse(&EXAMPLE.replacen(from, to, 1)).unwrap_err();
+        assert!(bad("t_end = 60.0", "t_end = -5.0").contains("t_end = -5"));
+        assert!(bad("t_end = 60.0", "t_end = 0.0").contains("must end at a positive time"));
+        assert!(bad("every = 1.0", "every = -1.0").contains("every = -1: the time between outputs must be positive"));
+        assert!(bad("t_end = 60.0", "t_end = 60.0\ndissipation = 50.0").contains("use 0 ≤ dissipation ≤ 1"));
+        assert!(bad("t_end = 60.0", "t_end = 60.0\ndissipation = -0.1").contains("dissipation = -0.1"));
+        for d in ["0.0", "1.0", "0.5"] {
+            parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\ndissipation = {d}"), 1)).unwrap();
+        }
     }
 
     #[test]
