@@ -59,6 +59,7 @@ pub mod flux;
 pub mod fluid;
 /// Relativistic perfect fluid on a curved slice (Valencia formulation), coupled to Z4c; TOV stars.
 pub mod fluid3d;
+pub mod fluid_budget;
 pub mod fluid_cells;
 pub mod fluid_scheme;
 pub mod fluid_tree;

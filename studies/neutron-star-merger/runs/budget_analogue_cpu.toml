@@ -1,0 +1,52 @@
+# A small analogue of the 0.9 benchmark for the rest-mass budget (release 0.9.1, `fluid_interventions`): where does
+# the rest mass go? Two TOV stars (Γ = 2, K = 100, ρ_c = 1.28e-3: 1.40 M☉ each, isotropic radius about 8) 24 apart
+# on a roughly circular orbit (v = ±0.16), one chain of boxes per star following it (as the benchmark's), coupled
+# to Z4c, with the benchmark's [fluid], gauge damping, dissipation and atmosphere (ρ_atm about 10⁻¹³ of ρ_max).
+# Finest spacing 0.5 (the benchmark's coarse run: 0.375), 4 levels, outer boundary at 80. On the processor, about
+# half an hour with 4 threads to t = 300.
+#   roemer run --out results/budget studies/neutron-star-merger/runs/budget_analogue_cpu.toml
+format = 2
+[grid]
+spacing = 4.0
+points = 41
+levels = 4
+chains_from = 3
+common_points = 49
+chain_points = 41
+[initial_data]
+kind = "stars"
+rho_atm = 1e-16
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [-12.0, 0.0, 0.0]
+velocity = [0.0, -0.16, 0.0]
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [12.0, 0.0, 0.0]
+velocity = [0.0, 0.16, 0.0]
+[gauge]
+kappa1 = 0.02
+kappa2 = 0.0
+eta = 0.25
+[evolution]
+dissipation = 0.5
+t_end = 300.0
+[fluid]
+reconstruction = "wenoz"
+riemann = "hllc"
+positivity = true
+excision_lapse = 0.2
+[fluid.atmosphere]
+reset_below = 1e-6
+cold_below = 1e-4
+pressure_floor = 1e-22
+[[observe]]
+kind = "fluid"
+every = 4
+[[observe]]
+kind = "track"
+every = 4
+[[observe]]
+kind = "constraints"
+every = 20
+level = 3

@@ -56,6 +56,7 @@
 
 use crate::eos::Eos;
 use crate::fluid3d::{Atmosphere, Cons5, Prim5};
+use crate::fluid_budget::FluidBudget;
 use crate::fluid_cells::{prolong, CellFluid, Faces};
 use crate::fluid_scheme::FluidScheme;
 use crate::refinement::Refined;
@@ -94,6 +95,9 @@ pub struct FluidTree {
     pub ring: Option<crate::failure::FailureRing>,
     /// Fine steps of each finest box in the current coarse step (the ring's times).
     ring_steps: Vec<usize>,
+    /// The rest-mass budget since the start of the run ([`crate::fluid_budget`]): the interventions per path, the
+    /// outflow, the regrids. Observing only. Kept in checkpoints through the output (`fluid_budget_pending`).
+    pub budget: FluidBudget,
 }
 
 /// What a box needs from its parent while it steps.
@@ -168,7 +172,7 @@ impl FluidTree {
             }
         }
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
-        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), resets_covered: 0, resets_strong: 0, ring: None, ring_steps: Vec::new() };
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), resets_covered: 0, resets_strong: 0, ring: None, ring_steps: Vec::new(), budget: FluidBudget::default() };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
             for c in 0..ft.fluids[l].len() {
@@ -177,6 +181,12 @@ impl FluidTree {
             for i in 0..ft.fluids[l - 1].len() {
                 ft.fluids[l - 1][i].update_primitives()?;
             }
+        }
+        // the budget counts from the first step
+        for f in ft.fluids.iter_mut().flatten() {
+            f.budget = FluidBudget::default();
+            f.zero_fluxes = 0;
+            f.zero_first = None;
         }
         Ok(ft)
     }
@@ -239,13 +249,44 @@ impl FluidTree {
         mask
     }
 
-    /// Set every box's [`CellFluid::covered`] for the current layout.
+    /// Set every box's [`CellFluid::covered`] and [`CellFluid::composite`] for the current layout.
     pub fn refresh_covered(&mut self) {
         for l in 0..self.fluids.len() {
             for i in 0..self.fluids[l].len() {
                 let mask = self.covered_mask(l, i);
                 self.fluids[l][i].covered = mask;
+                let comp = self.composite_mask(l, i);
+                self.fluids[l][i].composite = comp;
             }
+        }
+    }
+
+    /// The cells of box (l, i) on the composite grid ([`FluidTree::composite_sum`]'s): on level 0 every cell, on
+    /// finer levels the active ones; without the cells under a child's active cells.
+    pub fn composite_mask(&self, l: usize, i: usize) -> Vec<bool> {
+        let fl = &self.fluids[l][i];
+        let nc = fl.nc;
+        let cover: Vec<([usize; 3], usize)> = self.children(l, i).iter().map(|&c| self.covered(l + 1, c)).collect();
+        (0..nc * nc * nc)
+            .map(|q| {
+                let c = [q / (nc * nc), (q / nc) % nc, q % nc];
+                !(l > 0 && !(0..3).all(|a| fl.active(c[a]))) && !cover.iter().any(|(off, m)| (0..3).all(|a| c[a] > off[a] && c[a] <= off[a] + m))
+            })
+            .collect()
+    }
+
+    /// Collect every box's counters into [`FluidTree::budget`], in (level, index) order (the end of a coarse step
+    /// that started at `t`).
+    fn collect_budget(&mut self, t: f64) {
+        for f in self.fluids.iter_mut().flatten() {
+            let mut b = std::mem::take(&mut f.budget);
+            b.zero_fluxes = std::mem::take(&mut f.zero_fluxes);
+            b.first_zero_flux = f.zero_first.take().map(|k| {
+                let n3 = f.nc * f.nc * f.nc;
+                let x = crate::fluid_budget::face_centre(f.nc, f.h, f.origin, k / n3, k % n3);
+                [t, x[0], x[1], x[2]]
+            });
+            self.budget.add(&b);
         }
     }
 
@@ -272,6 +313,7 @@ impl FluidTree {
             self.resets_covered += std::mem::take(&mut f.covered_resets);
             self.resets_strong += std::mem::take(&mut f.strong_resets);
         }
+        self.collect_budget(self.tree.t);
         self.tree.t += dt;
         Ok(())
     }
@@ -357,6 +399,12 @@ impl FluidTree {
         let (mut z2, mut u2) = (Vec::new(), Vec::new());
         for stage in 0..3 {
             let (kz, kf, faces) = self.rates(l, i)?;
+            if l == 0 {
+                // the rest mass through level 0's outer faces (fluid_budget)
+                let f = &self.fluids[l][i];
+                let rows = crate::fluid_budget::boundary_rows(&faces, f.nc, f.ghost());
+                self.budget.outflow += crate::fluid_budget::stage_outflow(&rows, weights[stage], f.h);
+            }
             accumulate(&mut self.own[l][i], &faces, weights[stage]);
             accumulate(&mut self.up[l][i], &faces, weights[stage]);
             let g = &mut self.tree.levels[l][i].grid;
@@ -647,8 +695,11 @@ impl FluidTree {
             return Ok(false);
         }
         let old = self.snapshot();
+        let m0 = self.rest_mass();
         let changed = self.tree.follow_to(from, target)?;
         self.rebuild(old)?;
+        // what the move changed of the rest mass (fluid_budget's regrid term)
+        self.budget.regrid += self.rest_mass() - m0;
         Ok(changed)
     }
 

@@ -422,6 +422,12 @@ impl Valencia<'_> {
     /// of the stage (the positivity limiter's). With the default scheme the operations of the releases before.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn face_flux(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> Cons5 {
+        self.face_flux_zeroed(scheme, m_b, m_c, s, ub, uc, axis, lambda).0
+    }
+
+    /// [`Valencia::face_flux`], and whether the flux was set to zero (not finite): the same operations.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn face_flux_zeroed(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, bool) {
         let (l, r) = reconstruct(scheme.reconstruction, s, axis);
         let mf = Valencia::mean(m_b, m_c);
         let lin = scheme.reconstruction == Reconstruction::Mc;
@@ -438,7 +444,7 @@ impl Valencia<'_> {
         // zero whenever the velocity becomes larger than the speed of light" (Thierfelder, Bernuzzi & Brügmann
         // 2011, Phys. Rev. D 84, 044012, sec. IV.D); so does this, for any flux that is not finite. A finite flux
         // is unchanged.
-        if f.iter().all(|v| v.is_finite()) { f } else { [0.0; 5] }
+        if f.iter().all(|v| v.is_finite()) { (f, false) } else { ([0.0; 5], true) }
     }
 }
 
