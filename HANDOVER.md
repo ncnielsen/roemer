@@ -1,5 +1,11 @@
 # Handover
 
+**0.9.0 published 16 Dec 2026, evening** (crates: numerical-relativity-tensor, numerical-relativity, -gpu,
+-cluster, roemer; PyPI numerical-relativity and roemer; nr-run and nr-farm yanked; tag v0.9.0; guide-release at v0.9.0;
+integration test 17/17). Next: 0.9.1 starts with a clean resolution series for Study 4 (then the rest-mass
+investigation, review list B); 0.10 (merge the branches, review list C first: one run loop, one checkpoint format,
+the extension registry, the neutrino-rate error 4.1 on feat/leakage and feat/m1).
+
 State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user switches to a second Claude account
 (same laptop). Where this file and the code disagree, the code wins; say so to the user. Earlier handovers:
 `context_ai_assisted_development/08_documentation/handover_2026-12-10.md`.
