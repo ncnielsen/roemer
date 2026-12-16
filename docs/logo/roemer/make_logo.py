@@ -65,7 +65,7 @@ def R_paths(x, y, s):
 def R(x, y, s, w, light):
     body, leg = R_paths(x, y, s)
     if light:
-        return (glow(body, w, "#1d5f8a", "#bfe0f7", 0.55) + glow(leg, w, ORANGE, ORANGE_CORE, 0.55))
+        return (glow(body, w * 0.8, "#1d5f8a", "#1d5f8a", 0.35) + glow(leg, w * 0.8, ORANGE, "#d9731c", 0.35))  # solid on white (review 16 Dec: the hollow light lines were too pale)
     return glow(body, w, GLOW, CORE) + glow(leg, w, ORANGE, ORANGE_CORE)
 
 def word_paths(text, x, y, size):
@@ -79,13 +79,15 @@ def word_paths(text, x, y, size):
     return " ".join(ds), pen_x * sc, boxes
 
 def roemer_word(x, y, size, light):
-    d, adv, boxes = word_paths("Romer", x, y, size)
+    # the ø is the font's own letter, its stroke in the letter's colour, so it reads ø to everyone (review 16 Dec);
+    # the beam of light runs along that stroke and beyond the bowl on both sides
+    d, adv, boxes = word_paths("R\u00f8mer", x, y, size)
     fill = NAVY if light else "#f2f7fc"
     halo = "" if light else f'<path d="{d}" fill="none" stroke="{GLOW}" stroke-width="{size * 0.05:.2f}" stroke-opacity="0.25" stroke-linejoin="round"/>'
     text = halo + f'<path d="{d}" fill="{fill}"/>'
-    ox0, ox1 = boxes[1]; ocx = (ox0 + ox1) / 2; ocy = y - size * 0.27; r = size * 0.38
+    ox0, ox1 = boxes[1]; ocx = (ox0 + ox1) / 2; ocy = y - size * 0.27; r = size * 0.44
     beam = f"M{ocx - r:.1f},{ocy + r * 1.08:.1f} L{ocx + r:.1f},{ocy - r * 1.08:.1f}"
-    return text + glow(beam, size * 0.045, ORANGE, ORANGE_CORE, 0.8 if light else 1.2), adv
+    return text + glow(beam, size * 0.022, ORANGE, ORANGE_CORE, 0.6 if light else 0.9), adv
 
 def doc(w, h, body, tile=True, rx=28):
     b = f'<rect width="{w}" height="{h}" rx="{rx}" fill="{NIGHT}"/>' if tile else ""
@@ -96,7 +98,7 @@ def main():
     for suffix, light in (("", False), ("-light", True)):
         g = grid(200, 250, 330, 120, 10, 20, 1.4, light)
         r = R(150, 78, 175, 5.5, light)
-        _, adv, _ = word_paths("Romer", 0, 0, 76)
+        _, adv, _ = word_paths("R\u00f8mer", 0, 0, 76)
         t, _ = roemer_word(200 - adv / 2, 390, 76, light)
         open(f"{out}/roemer-logo{suffix}.svg", "w").write(doc(400, 430, g + r + t, tile=not light))
         g2 = grid(78, 82, 120, 44, 8, 8, 1.0, light)

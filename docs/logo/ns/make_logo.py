@@ -16,27 +16,30 @@ glow, grid, word_paths, doc = rl.glow, rl.grid, rl.word_paths, rl.doc
 GLOW, CORE, ORANGE, ORANGE_CORE, NAVY = rl.GLOW, rl.CORE, rl.ORANGE, rl.ORANGE_CORE, rl.NAVY
 
 def ns_paths(x, y, s):
-    """N and S as one figure: the N is its left stem and its diagonal, the ray of light (no right stem); the S's lower
-    end runs into the ray, so the letters connect. Returns (letters, ray)."""
+    """N and S as one figure: the N has both stems and its diagonal is the ray of light; the S's lower end runs
+    into the N's right stem, so the letters connect (review 16 Dec: without the right stem the N read as an I).
+    Returns (letters, ray)."""
     w = s * 0.5
     rx, ry = s * 0.27, s * 0.25
-    # the S's lower terminal ends on the ray, so the two letters are one figure: the ray passes (x + w t, y + s t);
-    # at t = 0.88 it meets the end of the S's lower bowl, (cx - 0.86 rx, y + 0.88 s)
-    cx = x + w * 0.88 + rx * 0.86
+    xr = x + w                                       # the N's right stem
+    cx = xr + rx * 1.05 + s * 0.07                   # the S's centre line, clear of the stem
     stem = cx - rx                                   # the upper bowl's leftmost point
+    end = cx - rx * 0.86                             # where the lower bowl ends
     letters = (f"M{x},{y + s} L{x},{y} "             # the N's left stem
-               f"M{stem},{y + s * 0.25} "                                        # (no right stem: the S takes its place)
+               f"M{xr:.2f},{y + s} L{xr:.2f},{y} "   # the N's right stem
+               f"M{stem:.2f},{y + s * 0.25} "
                f"A{rx:.2f},{ry:.2f} 0 0 1 {cx:.2f},{y:.2f} "                    # over the top of the upper bowl
                f"A{rx:.2f},{ry:.2f} 0 0 1 {cx + rx * 0.86:.2f},{y + s * 0.12:.2f} "  # to the S's upper terminal
-               f"M{stem},{y + s * 0.25} A{rx:.2f},{ry:.2f} 0 0 0 {cx:.2f},{y + s * 0.5:.2f} "  # the spine
-               f"A{rx:.2f},{ry:.2f} 0 1 1 {cx - rx * 0.86:.2f},{y + s * 0.88:.2f}")  # the lower bowl
+               f"M{stem:.2f},{y + s * 0.25} A{rx:.2f},{ry:.2f} 0 0 0 {cx:.2f},{y + s * 0.5:.2f} "  # the spine
+               f"A{rx:.2f},{ry:.2f} 0 1 1 {end:.2f},{y + s * 0.88:.2f} "        # the lower bowl
+               f"L{xr:.2f},{y + s * 0.93:.2f}")                                  # into the N's right stem
     ray = f"M{x},{y} L{x + w * 1.42:.2f},{y + s * 1.42:.2f}"
     return letters, ray
 
 def ns_mark(x, y, s, w, light, strength=1.0):
     letters, ray = ns_paths(x, y, s)
     if light:
-        return glow(letters, w, "#2f8fd4", "#d6ecfb", 0.9) + glow(ray, w * 0.9, ORANGE, ORANGE_CORE, 0.9)
+        return glow(letters, w * 0.8, "#1d5f8a", "#1d5f8a", 0.35) + glow(ray, w * 0.75, ORANGE, "#d9731c", 0.35)  # solid on white
     halo = (f'<path d="{letters}" fill="none" stroke="{GLOW}" stroke-width="{w * 11:.2f}" stroke-opacity="{0.035 * strength:.3f}" stroke-linecap="round" stroke-linejoin="round"/>'
             f'<path d="{ray}" fill="none" stroke="{ORANGE}" stroke-width="{w * 11:.2f}" stroke-opacity="{0.05 * strength:.3f}" stroke-linecap="round"/>')
     return halo + glow(letters, w, GLOW, CORE, 1.5 * strength) + glow(ray, w * 0.9, ORANGE, ORANGE_CORE, 1.6 * strength)
