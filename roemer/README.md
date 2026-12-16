@@ -12,16 +12,16 @@ cargo install roemer                    # the program
 cargo install roemer --features pump    # with the spacetime-pumping study's run files (format 1)
 roemer check run.toml
 roemer run --out results run.toml
-roemer farm run 120                     # the run farm: runs across machines over SSH
+roemer cluster run 120                  # runs on several machines over SSH (until 0.9: nr-farm)
 ```
 
-Until 0.9 the program was called `nr-run` and the farm was the program `nr-farm`; the commands and flags are the
-same (`nr-farm status` is now `roemer farm status`).
+Until 0.9 the program was called `nr-run` and the cluster was the run farm `nr-farm`; the commands and flags are
+the same (`nr-farm status` is now `roemer cluster status`).
 
 It is also a facade under the software's name: it re-exports the core crate
 [`numerical-relativity`](https://crates.io/crates/numerical-relativity) unchanged, with the same version, and the
-program's library is `roemer::cli`. For the bare library, without the program, the farm (crate `roemer-farm`)
-and the GPU crate:
+program's library is `roemer::cli`. For the bare library, without the program, the cluster (crate
+`numerical-relativity-cluster`) and the GPU crate:
 
 ```toml
 roemer = { version = "0.8", default-features = false }

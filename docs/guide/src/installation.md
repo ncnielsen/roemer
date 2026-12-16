@@ -15,7 +15,7 @@ GPU, see below. If you also want to run the spacetime-pumping study's run files 
 the `pump` feature: `cargo install roemer --features pump`.
 
 Until 0.9 the program was called `nr-run`; the commands and flags are the same (`nr-run run` is now
-`roemer run`), and the run farm nr-farm is now `roemer farm` ([Running on several machines](farm.md)). If you
+`roemer run`), and the run farm nr-farm is now `roemer cluster` ([Running on several machines](cluster.md)). If you
 have the old programs installed, `cargo uninstall nr-run nr-farm` removes them.
 
 ## The libraries

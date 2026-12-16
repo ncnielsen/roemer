@@ -1,6 +1,6 @@
 #!/bin/bash
 # The rest of the paper-settings matrix at rho = 2 (CCZ4) on the laptop; the rho = 4 runs moved to the
-# GPU machine's processor (through roemer farm).
+# GPU machine's processor (through roemer cluster).
 cd "$(dirname "$0")/../../.."
 for t in "shifted-gauge-wave-0.1 1" "shifted-gauge-wave-0.01 1" "gowdy-expanding 0.05"; do echo "$t"; done | RAYON_NUM_THREADS=2 xargs -P 2 -L 1 sh -c '
   out=benchmarks/results/testbeds/paper_settings/ccz4; mkdir -p "$out"

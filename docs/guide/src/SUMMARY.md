@@ -11,7 +11,7 @@
 - [Your own matter](matter.md)
 - [Extending the software: study plugins](plugins.md)
 - [GPU and out-of-core](gpu.md)
-- [Running on several machines](farm.md)
+- [Running on several machines](cluster.md)
 - [Units, conventions and names](conventions.md)
 - [Design](design.md)
 - [Standard benchmarks](benchmarks.md)

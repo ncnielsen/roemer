@@ -1,21 +1,24 @@
 # Running on several machines
 
 *Since release 0.5.* A parameter scan or a convergence test is often many independent runs, and if you have
-more than one computer, there's no reason to run them one after another on a single machine. `roemer farm` sends
-such runs, the points of a parameter scan or the resolutions of a convergence test, to the machines that are
-free, and brings the results back. It runs on your own machine (the coordinator) and reaches the others over
+more than one computer, there's no reason to run them one after another on a single machine. `roemer cluster`
+sends such runs, the points of a parameter scan or the resolutions of a convergence test, to the machines that
+are free, and brings the results back. It runs on your own machine (the coordinator) and reaches the others over
 SSH.
 
+A "cluster" here needs no data centre: it can simply be the machines you already own, laptops, gaming PCs, a
+rented graphics card, joined over SSH (and a VPN, if they are in different places).
+
 ```sh
-cargo install roemer     # the farm is `roemer farm …`, part of the program
+cargo install roemer     # `roemer cluster …` is part of the program
 ```
 
-Until 0.9 the farm was its own program, `nr-farm`; each of its commands is now the same command after
-`roemer farm` (`nr-farm add job.toml` → `roemer farm add job.toml`, `nr-farm run 120` → `roemer farm run 120`,
-and so on for `status`, `dispatch`, `collect`, `cancel`, `retry`, `migrate`, `verify` and `compare`, with the
-same arguments). Its state folder is now `~/.roemer-farm` (`$ROEMER_FARM_DIR`); an old `~/.nr-farm` (or
-`$NR_FARM_DIR`) is still read, with a notice, while the new one does not exist, so renaming the folder is all it
-takes. The farm's code is the library crate `roemer-farm`.
+Until 0.9 this was its own program, the run farm `nr-farm`; each of its commands is now the same command after
+`roemer cluster` (`nr-farm add job.toml` → `roemer cluster add job.toml`, `nr-farm run 120` →
+`roemer cluster run 120`, and so on for `status`, `dispatch`, `collect`, `cancel`, `retry`, `migrate`, `verify`
+and `compare`, with the same arguments). Its state folder is now `~/.roemer-cluster` (`$ROEMER_CLUSTER_DIR`); an
+old `~/.nr-farm` (or `$NR_FARM_DIR`) is still read, with a notice, while the new one does not exist, so renaming
+the folder is all it takes. Its code is the library crate `numerical-relativity-cluster`.
 
 ## How it works
 
@@ -31,15 +34,15 @@ Three ideas keep it simple and the results trustworthy:
 
 ## The machines
 
-You tell the coordinator about your machines once. `~/.roemer-farm/workers.toml` (or
-`$ROEMER_FARM_DIR/workers.toml`) lists the workers:
+You tell the coordinator about your machines once. `~/.roemer-cluster/workers.toml` (or
+`$ROEMER_CLUSTER_DIR/workers.toml`) lists the workers:
 
 ```toml
 [[worker]]
 name = "gpu-box"
 ssh = "gpu-box"             # an SSH alias from ~/.ssh/config; omit for the coordinator itself
 kinds = ["cuda", "cpu"]     # what it can run: cpu, cuda, hip
-dir = "roemer-farm"         # working folder, relative to the worker's home
+dir = "roemer-cluster"         # working folder, relative to the worker's home
 slots = 2                   # jobs at a time
 nice = 10                   # optional: lower priority
 cpus = "16-31"              # optional: the CPUs the jobs may use
@@ -49,14 +52,14 @@ env = ["RAYON_NUM_THREADS=8"]
 name = "windows-pc"
 ssh = "winbox"
 kinds = ["cuda", "cpu"]
-dir = "roemer-farm"
+dir = "roemer-cluster"
 windows = true              # PowerShell over SSH
 affinity = "0xFF000000"     # CPU mask; with `nice` set the job runs at Idle priority
 nice = 10
 ```
 
 The machines don't have to be dedicated. One that's also used for other things (a gaming PC, a laptop) can
-give the farm a few cores at low priority. On Windows, the machine does not go to sleep while a job runs, and
+give the cluster a few cores at low priority. On Windows, the machine does not go to sleep while a job runs, and
 nothing in its power settings changes.
 
 ## A job
@@ -74,18 +77,18 @@ priority = 0                # higher first
 after = []                  # jobs that must be done first
 ```
 
-Then you add it and let the farm work through the queue:
+Then you add it and let the cluster work through the queue:
 
 ```sh
-roemer farm add job.toml        # in the repository of the code
-roemer farm run 120             # dispatch and collect every 120 s until nothing is queued or running
-roemer farm status
-roemer farm cancel NAME         # stops a running job on its worker
-roemer farm retry NAME          # a failed or cancelled job back into the queue
-roemer farm migrate NAME        # a running job to another worker, resuming from its checkpoint
+roemer cluster add job.toml        # in the repository of the code
+roemer cluster run 120             # dispatch and collect every 120 s until nothing is queued or running
+roemer cluster status
+roemer cluster cancel NAME         # stops a running job on its worker
+roemer cluster retry NAME          # a failed or cancelled job back into the queue
+roemer cluster migrate NAME        # a running job to another worker, resuming from its checkpoint
 ```
 
-Results arrive in `~/.roemer-farm/jobs/<name>/result/`. Since every `roemer` run file checkpoints, a job that
+Results arrive in `~/.roemer-cluster/jobs/<name>/result/`. Since every `roemer` run file checkpoints, a job that
 was stopped (or moved with `migrate`) continues where it was, so you can take a machine back at any time.
 
 ## Checking results on a second machine
@@ -105,15 +108,15 @@ verify_tolerance = 1e-9     # optional: the round-off allowed between platforms 
 ```
 
 ```sh
-roemer farm verify NAME [MINUTES]          # a duplicate for a job added without `verify`
-roemer farm verify NAME [MINUTES] --from-checkpoint   # from the running job's latest checkpoint
-roemer farm compare NAME                   # compare again (after a retry, or by hand)
-roemer farm compare DIR DIR                # any two result folders, bit for bit
+roemer cluster verify NAME [MINUTES]          # a duplicate for a job added without `verify`
+roemer cluster verify NAME [MINUTES] --from-checkpoint   # from the running job's latest checkpoint
+roemer cluster compare NAME                   # compare again (after a retry, or by hand)
+roemer cluster compare DIR DIR                # any two result folders, bit for bit
 ```
 
 The duplicate `NAME.verify` is an ordinary job: it never runs on the worker of its job, and it appears in
-`status`, can be cancelled and retried (`roemer farm retry NAME.verify` checks again, also after it is done). When
-both have finished, `roemer farm` compares them and writes the verdict into `status` (`verify: identical`), into
+`status`, can be cancelled and retried (`roemer cluster retry NAME.verify` checks again, also after it is done). When
+both have finished, `roemer cluster` compares them and writes the verdict into `status` (`verify: identical`), into
 `jobs/NAME/verify.txt` and into `verify-summary.txt` (one line per job):
 
 ```text
@@ -158,7 +161,7 @@ come out inconclusive). The pumping study's format-1 runs write their CSV only a
 ## A private network
 
 The workers only need to be reachable by SSH. That's easy on one home network; for machines in different
-places, `farm/vpn/` in the
+places, `cluster/vpn/` in the
 repository sets up a self-hosted WireGuard network (Headscale) with SSH keys only:
 
 - `setup_server.sh` on the machine that coordinates the network: it needs one TCP port reachable from

@@ -7,7 +7,7 @@ members = [
     "gpu",
     "legacy",
     "roemer",
-    "farm",
+    "cluster",
     "python",
 ]
 # Everything but `legacy` builds on stable Rust. Nightly + Enzyme is needed for the

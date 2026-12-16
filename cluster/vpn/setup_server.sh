@@ -4,7 +4,7 @@
 # relay, on a machine that is reachable on TCP port 3478 (at home: one port forward), and this machine
 # joined to it.
 #
-#   sudo NR_VPN_NAME=vpn.example.org NR_VPN_CONTACT=you@example.org bash farm/vpn/setup_server.sh ZONE_ID AWS_CREDENTIALS_FILE
+#   sudo NR_VPN_NAME=vpn.example.org NR_VPN_CONTACT=you@example.org bash cluster/vpn/setup_server.sh ZONE_ID AWS_CREDENTIALS_FILE
 #
 # NR_VPN_NAME: the server's public DNS name (its A record is kept up to date); NR_VPN_CONTACT: the
 # e-mail address for Let's Encrypt. The DNS part uses Amazon Route 53; with another DNS provider, set
