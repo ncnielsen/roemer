@@ -1,36 +1,40 @@
-//! `nr-run`: run, check and convert numerical-relativity run files.
+//! `roemer`: run, check and convert numerical-relativity run files.
 //!
 //! ```text
-//! nr-run run [--out DIR] [--prepare-ahead auto|always|never] FILE...
+//! roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE...
 //!                                    run each file (nonlinear and/or linear code); resumable:
 //!                                    finished runs are skipped, interrupted ones continue
 //!                                    from their checkpoint (DIR/checkpoints/); while a plugin
 //!                                    run evolves on the GPU, the next file's initial data are
 //!                                    solved on the processor (auto; always: also beside CPU runs)
-//! nr-run check FILE...               parse every file and report grid, train and box;
+//! roemer check FILE...               parse every file and report grid, train and box;
 //!                                    exits non-zero on any problem
-//! nr-run convert FILE...             write FILE.toml next to each run file a plugin converts
-//! nr-run plugins                     list the study plugins built in
-//! nr-run lorene-points FILE.toml [--out POINTS]
+//! roemer convert FILE...             write FILE.toml next to each run file a plugin converts
+//! roemer plugins                     list the study plugins built in
+//! roemer lorene-points FILE.toml [--out POINTS]
 //!                                    for `[initial_data] kind = "lorene"`: write the grid points of the
 //!                                    run's boxes, on refined levels also their cell centres (default:
 //!                                    the values file's name with .points), for
 //!                                    lorene-export to evaluate the LORENE data set at
-//! nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
+//! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
 //!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
 //!                                    and R h_lm at infinity
-//! nr-run testbed TEST [options]      a standard "Apples with Apples" testbed: TEST is
+//! roemer testbed TEST [options]      a standard "Apples with Apples" testbed: TEST is
 //!                                    robust-stability, linear-wave, gauge-wave-A or
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
 //!                                    --every 10 --ko 0 --kappa1 0
 //!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc|bssn] --out DIR
+//! roemer farm COMMAND ...            the run farm (feature `farm`, on by default; the program nr-farm until 0.9):
+//!                                    add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME |
+//!                                    retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] |
+//!                                    compare NAME | compare DIR DIR (crate `roemer-farm`)
 //! ```
 //!
 //! Run files: format 2 (any evolution the package can do, `numerical_relativity::runfile`), one HDF5
 //! output per run. Other run files are read by study plugins (`numerical_relativity::plugin::StudyPlugin`),
-//! compiled in: `nr-run` has each of the repository's plugins behind a cargo feature, and any program can call
+//! compiled in: `roemer` has each of the repository's plugins behind a cargo feature, and any program can call
 //! [`main_with`] with its own list.
 pub use numerical_relativity::plugin::{Prepared, StudyPlugin};
 use std::path::{Path, PathBuf};
@@ -44,7 +48,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: nr-run run [--out DIR] [--prepare-ahead auto|always|never] FILE... | nr-run check FILE... | nr-run convert FILE... | nr-run plugins | nr-run lorene-points FILE.toml [--out POINTS] | nr-run testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR]");
+    eprintln!("usage: roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE... | roemer check FILE... | roemer convert FILE... | roemer plugins | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer farm add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -52,7 +56,7 @@ fn name_of(path: &Path) -> String {
     path.file_stem().and_then(|s| s.to_str()).unwrap_or("run").to_string()
 }
 
-/// When `nr-run run` prepares the next plugin file's initial data while the current file evolves
+/// When `roemer run` prepares the next plugin file's initial data while the current file evolves
 /// (`--prepare-ahead`, roadmap 3w-a).
 #[derive(Clone, Copy)]
 enum Ahead {
@@ -72,7 +76,7 @@ fn prepare_ahead(p: &dyn StudyPlugin, name: &str, text: &str, out: &Path, thread
     pool.install(|| p.prepare(name, text, out))
 }
 
-/// Run one parsed format-2 run file as `nr-run run` does: `out/<name>.h5` with the provenance attributes (format,
+/// Run one parsed format-2 run file as `roemer run` does: `out/<name>.h5` with the provenance attributes (format,
 /// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `device = "gpu"`),
 /// resumable from `out/checkpoints/`. Progress lines go to `log`.
 pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String> {
@@ -82,7 +86,7 @@ pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, nam
     numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
-/// The plugins `nr-run` itself is built with: one per enabled cargo feature.
+/// The plugins `roemer` itself is built with: one per enabled cargo feature.
 pub fn builtin_plugins() -> Vec<&'static dyn StudyPlugin> {
     #[allow(unused_mut)]
     let mut p: Vec<&'static dyn StudyPlugin> = Vec::new();
@@ -92,6 +96,15 @@ pub fn builtin_plugins() -> Vec<&'static dyn StudyPlugin> {
 /// The whole program: `args` without the program name, and the study plugins it reads other run files with.
 pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
     let Some(cmd) = args.first() else { return usage() };
+    if cmd == "farm" {
+        #[cfg(feature = "farm")]
+        return roemer_farm::main_with(args[1..].to_vec());
+        #[cfg(not(feature = "farm"))]
+        {
+            eprintln!("roemer farm: this roemer is built without the `farm` feature (on by default: cargo install roemer)");
+            return ExitCode::from(2);
+        }
+    }
     if cmd == "plugins" {
         if plugins.is_empty() {
             println!("no study plugins (they are compiled in, as cargo features)");
@@ -108,7 +121,7 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
         return match lorene_points(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
-                eprintln!("nr-run lorene-points: {e}");
+                eprintln!("roemer lorene-points: {e}");
                 ExitCode::FAILURE
             }
         };
@@ -117,7 +130,7 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
         return match waves(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
-                eprintln!("nr-run waves: {e}");
+                eprintln!("roemer waves: {e}");
                 ExitCode::FAILURE
             }
         };
@@ -286,7 +299,7 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
     }
 }
 
-/// `nr-run lorene-points FILE.toml [--out POINTS]`: the points at which `lorene-export` evaluates a LORENE data set
+/// `roemer lorene-points FILE.toml [--out POINTS]`: the points at which `lorene-export` evaluates a LORENE data set
 /// for this run file (roadmap 5g).
 fn lorene_points(args: &[String]) -> Result<(), String> {
     let (mut file, mut out) = (None, None);
@@ -295,10 +308,10 @@ fn lorene_points(args: &[String]) -> Result<(), String> {
         match a.as_str() {
             "--out" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file name")?)),
             f if file.is_none() => file = Some(PathBuf::from(f)),
-            f => return Err(format!("unexpected argument '{f}' (usage: nr-run lorene-points FILE.toml [--out POINTS])")),
+            f => return Err(format!("unexpected argument '{f}' (usage: roemer lorene-points FILE.toml [--out POINTS])")),
         }
     }
-    let file = file.ok_or("usage: nr-run lorene-points FILE.toml [--out POINTS]")?;
+    let file = file.ok_or("usage: roemer lorene-points FILE.toml [--out POINTS]")?;
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let rf = numerical_relativity::runfile::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
     let numerical_relativity::runfile::InitialDataSpec::Lorene(spec) = &rf.initial_data else {
@@ -312,7 +325,7 @@ fn lorene_points(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// `nr-run testbed`: run one testbed at each ρ (one after another) and write
+/// `roemer testbed`: run one testbed at each ρ (one after another) and write
 /// DIR/<test>_rho<ρ>.csv (atomically, at the end; `.partial` while running) and a
 /// `.provenance.txt` with the settings.
 fn testbed(args: &[String]) -> ExitCode {
@@ -394,7 +407,7 @@ fn testbed(args: &[String]) -> ExitCode {
         println!("== {name}: {end} in {secs:.0} s");
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
-            "nr-run {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {scheme:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
+            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {scheme:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
             env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
         );
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);
@@ -402,7 +415,7 @@ fn testbed(args: &[String]) -> ExitCode {
     status
 }
 
-/// `nr-run waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::waveforms::analyse`).
+/// `roemer waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::waveforms::analyse`).
 fn waves(args: &[String]) -> Result<(), String> {
     let mut file = None;
     let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
@@ -419,7 +432,7 @@ fn waves(args: &[String]) -> Result<(), String> {
             f => return Err(format!("unexpected argument {f}")),
         }
     }
-    let file = file.ok_or("usage: nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]")?;
+    let file = file.ok_or("usage: roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]")?;
     let mass = mass.ok_or("--mass M (the total mass, for the areal radius and the retarded time) is required")?;
     let o = numerical_relativity::output::RunOutput::read(Path::new(&file))?;
     let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;

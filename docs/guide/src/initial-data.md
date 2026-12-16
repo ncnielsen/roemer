@@ -104,7 +104,7 @@ rho_atm = 1e-10
 ```
 
 The run files use a flat conformal metric, K = 0, ∂_tK = 0 and ū = 0. For other free data, use the library.
-Black holes and a star together are not available yet. `nr-run check` describes the data and the solver.
+Black holes and a star together are not available yet. `roemer check` describes the data and the solver.
 
 ## From the library
 

@@ -14,5 +14,5 @@ jobs() {
 }
 jobs | RAYON_NUM_THREADS=2 xargs -P 2 -L 1 sh -c '
   out=benchmarks/results/testbeds/paper_settings/$2; mkdir -p "$out"
-  ./target/release/nr-run testbed $0 --rho $1 --t-end 1000 --every 10 --ko $3 --kappa1 1 --gauge specified --scheme $2 --out "$out" | grep "=="'
+  ./target/release/roemer testbed $0 --rho $1 --t-end 1000 --every 10 --ko $3 --kappa1 1 --gauge specified --scheme $2 --out "$out" | grep "=="'
 echo "paper-settings matrix finished"

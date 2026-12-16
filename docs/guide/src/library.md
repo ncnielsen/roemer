@@ -1,6 +1,6 @@
 # Using the library
 
-`nr-run` covers a lot, but sometimes you'll want more control: your own initial data, your own
+`roemer` covers a lot, but sometimes you'll want more control: your own initial data, your own
 measurements, or a simulation embedded in a larger program. For that, you use the software as a Rust
 library. The idea is simple: a simulation is an **evolver** (a system on a backend), advanced in time, with
 **observers** measuring it. Here's a complete program that sets one up and runs it:
@@ -100,5 +100,5 @@ radiated energy and angular momentum. The full API is on
 
 ## Study plugins
 
-If your study has grown its own run files, you can plug it into `nr-run` as a plugin rather than writing a
+If your study has grown its own run files, you can plug it into `roemer` as a plugin rather than writing a
 separate program: see [Extending the software](plugins.md).

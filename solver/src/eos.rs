@@ -434,7 +434,7 @@ impl Eos {
         }
     }
 
-    /// A one-line description (for `nr-run check` and run attributes).
+    /// A one-line description (for `roemer check` and run attributes).
     pub fn describe(&self) -> String {
         match self {
             Eos::GammaLaw(g) => format!("ideal gas p = (Gamma - 1) rho eps, Gamma = {}", g.gamma),

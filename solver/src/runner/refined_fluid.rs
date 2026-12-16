@@ -114,7 +114,7 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
 }
 
 /// [`build_fluid_tree`] with the imported data already read ([`lorene_of`]). LORENE data: the spacetime at every
-/// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`nr-run
+/// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`roemer
 /// lorene-points` writes both for refined runs), no interpolation.
 fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<FluidTree, String> {
     let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf, lorene)?;
@@ -130,7 +130,7 @@ fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData
         for node in r.levels.iter_mut().flatten() {
             fill_lorene(&mut node.grid, node.origin, d, spec, lapse)?;
             d.check_covers(crate::lorene::cell_centres(node.grid.n() - 1, node.grid.h(), node.origin))
-                .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's nr-run lorene-points)"))?;
+                .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's roemer lorene-points)"))?;
         }
         return FluidTree::with_atmosphere(r, eos, rho_atm, rf.evolution.atmosphere, |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme);
     }
@@ -415,7 +415,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     // each of their steps, `TracerObserver::is_step`)
     let mut gpu = match rf.evolution.device.as_str() {
         "gpu" => {
-            let make = opts.refined_fluid_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper for stars on refined levels (use nr-run)")?;
+            let make = opts.refined_fluid_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper for stars on refined levels (use roemer)")?;
             log(&format!("{name}: evolving the stars on the GPU"));
             Some(make(&ft)?)
         }

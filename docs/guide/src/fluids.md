@@ -76,7 +76,7 @@ gamma_th = 1.75
 Leave `eos` out (or write `eos = "polytrope"`) and you get the single polytrope with `k` and `gamma`, evolved as a
 Γ-law gas exactly as before: such runs give the same numbers, bit for bit, as in release 0.8. The same keys work
 for `kind = "stars"` (in `[initial_data]`, shared by all stars) and for the XCTS star (in `[initial_data.star]`).
-`nr-run check` lists the pieces.
+`roemer check` lists the pieces.
 
 What the software checks for you:
 
@@ -300,7 +300,7 @@ kind = "constraints"
 every = 10.0
 ```
 
-`nr-run check` describes the file, and `nr-run run` writes the series into one HDF5 file and checkpoints
+`roemer check` describes the file, and `roemer run` writes the series into one HDF5 file and checkpoints
 as for every run (a resumed star run equals an uninterrupted one bit for bit).
 
 The star itself is the solution of the Tolman–Oppenheimer–Volkoff equations, integrated from the centre and
@@ -495,7 +495,7 @@ What isn't there yet: adaptive refinement with fluids, and XCTS stars on more th
 
 ### Refined stars on the GPU
 
-`device = "gpu"` under `[evolution]` runs stars on refined grids on the graphics card too, through `nr-run`, and
+`device = "gpu"` under `[evolution]` runs stars on refined grids on the graphics card too, through `roemer`, and
 the output and checkpoints are those of a processor run, bit for bit. Everything a step does happens on the card:
 every box's Runge–Kutta stages, its boundary points and ghost cells from its parent, the flux registers, the
 restriction and the refluxing. Each sum is done in the processor's order (the eight children of a cell, the four
@@ -517,7 +517,7 @@ for _ in 0..steps { g.step(dt)?; }
 g.download_into(&mut ft)?;               // every box's spacetime, time history and fluid
 ```
 
-`nr-run check` gives the card's memory for such a run. Per point of the boxes it's about 2.8 kB coupled to Z4c
+`roemer check` gives the card's memory for such a run. Per point of the boxes it's about 2.8 kB coupled to Z4c
 (the spacetime with the fluid's stress-energy, its Runge–Kutta states and the parent's states for the boundary
 points, then the fluid on the cells with its metric, states and flux registers) and 0.9 kB with the spacetime
 fixed. On a 24 GB card that's around 8 million points coupled, for example two stars with chains of 97³ boxes on
@@ -646,5 +646,5 @@ interface of the Z4c kernels unchanged: the fluid's stress-energy is written int
 state before every right-hand side.
 
 In a run file, you don't need any of this code: `device = "gpu"` under `[evolution]` does the same through
-`nr-run`, and the output and the checkpoints are those of a processor run, bit for bit.
+`roemer`, and the output and the checkpoints are those of a processor run, bit for bit.
 

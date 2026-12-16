@@ -5,10 +5,9 @@ members = [
     "solver",
     "gpu",
     "legacy",
-    "nr-run",
+    "roemer",
     "farm",
     "python",
-    "roemer",
 ]
 # Everything but `legacy` builds on stable Rust. Nightly + Enzyme is needed for the
 # tensor crate's `autodiff` feature and for `legacy` (ADM evolution, Newton solver):
@@ -17,7 +16,7 @@ default-members = [
     "tensor-core",
     "solver",
     "gpu",
-    "nr-run",
+    "roemer",
 ]
 
 [workspace.package]

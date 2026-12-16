@@ -1,19 +1,20 @@
 //! End to end with this machine as a local worker: inputs, environment, core list, slots, a failing
 //! job, and the results coming back.
+#![cfg(feature = "farm")]
 use std::process::Command;
 
 #[test]
 fn jobs_run_on_a_local_worker_and_come_back() {
-    let bin = env!("CARGO_BIN_EXE_nr-farm");
-    let tag = format!("nr-farm-test-{}", std::process::id());
+    let bin = env!("CARGO_BIN_EXE_roemer");
+    let tag = format!("roemer-farm-test-{}", std::process::id());
     let farm = std::env::temp_dir().join(&tag);
     let worker_dir = format!(".{tag}-worker");
     let home = std::env::var("HOME").unwrap();
     let _ = std::fs::remove_dir_all(&farm);
     std::fs::create_dir_all(farm.join("specs")).unwrap();
-    std::fs::write(farm.join("workers.toml"), format!("[[worker]]\nname = \"here\"\nkinds = [\"cpu\"]\ndir = \"{worker_dir}\"\nslots = 2\nnice = 5\nenv = [\"NR_FARM_TEST=7\"]\n")).unwrap();
+    std::fs::write(farm.join("workers.toml"), format!("[[worker]]\nname = \"here\"\nkinds = [\"cpu\"]\ndir = \"{worker_dir}\"\nslots = 2\nnice = 5\nenv = [\"ROEMER_FARM_TEST=7\"]\n")).unwrap();
     std::fs::write(farm.join("specs/in.txt"), "forty-two\n").unwrap();
-    std::fs::write(farm.join("specs/a.toml"), "name = \"a\"\ncommit = \"none\"\ncommand = \"cat $JOB/in.txt > $JOB/out/a.txt; echo $NR_FARM_TEST >> $JOB/out/a.txt\"\ninputs = [\"in.txt\"]\n").unwrap();
+    std::fs::write(farm.join("specs/a.toml"), "name = \"a\"\ncommit = \"none\"\ncommand = \"cat $JOB/in.txt > $JOB/out/a.txt; echo $ROEMER_FARM_TEST >> $JOB/out/a.txt\"\ninputs = [\"in.txt\"]\n").unwrap();
     std::fs::write(farm.join("specs/b.toml"), "name = \"b\"\ncommit = \"none\"\ncommand = \"exit 3\"\n").unwrap();
     std::fs::write(farm.join("specs/c.toml"), "name = \"c\"\ncommit = \"none\"\ncommand = \"echo third > $JOB/out/c.txt\"\n").unwrap();
     // d waits for a; e waits for b, which fails; f is cancelled while queued, then retried
@@ -21,7 +22,7 @@ fn jobs_run_on_a_local_worker_and_come_back() {
     std::fs::write(farm.join("specs/e.toml"), "name = \"e\"\ncommit = \"none\"\nafter = [\"b\"]\ncommand = \"true\"\n").unwrap();
     std::fs::write(farm.join("specs/f.toml"), "name = \"f\"\ncommit = \"none\"\ncommand = \"echo f > $JOB/out/f.txt\"\n").unwrap();
     let run = |args: &[&str]| {
-        let o = Command::new(bin).args(args).env("NR_FARM_DIR", &farm).output().unwrap();
+        let o = Command::new(bin).arg("farm").args(args).env("ROEMER_FARM_DIR", &farm).output().unwrap();
         assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
         String::from_utf8_lossy(&o.stdout).to_string()
     };
@@ -54,8 +55,8 @@ fn jobs_run_on_a_local_worker_and_come_back() {
 /// from the count; the stopped process is really gone.
 #[test]
 fn a_job_migrates_and_resumes() {
-    let bin = env!("CARGO_BIN_EXE_nr-farm");
-    let tag = format!("nr-farm-mig-{}", std::process::id());
+    let bin = env!("CARGO_BIN_EXE_roemer");
+    let tag = format!("roemer-farm-mig-{}", std::process::id());
     let farm = std::env::temp_dir().join(&tag);
     let home = std::env::var("HOME").unwrap();
     let (wa, wb) = (format!(".{tag}-a"), format!(".{tag}-b"));
@@ -68,7 +69,7 @@ fn a_job_migrates_and_resumes() {
     )
     .unwrap();
     let run = |args: &[&str]| {
-        let o = Command::new(bin).args(args).env("NR_FARM_DIR", &farm).output().unwrap();
+        let o = Command::new(bin).arg("farm").args(args).env("ROEMER_FARM_DIR", &farm).output().unwrap();
         assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
         String::from_utf8_lossy(&o.stdout).to_string()
     };

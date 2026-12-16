@@ -151,6 +151,25 @@ All notable changes are recorded here. The format follows
   benchmark's combination on a small layout (a common region of its own size above chains, WENO-Z, HLLC and the
   limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
 
+### Changed
+- **Breaking:** nr-run is now roemer (`cargo install roemer`); nr-farm is now `roemer farm`; the old crates are
+  retired (user decision D19). In detail: the program nr-run is now `roemer`: `cargo install roemer` installs it,
+  and `roemer run`, `roemer check`, `roemer convert`, `roemer plugins`, `roemer lorene-points`, `roemer waves` and
+  `roemer testbed` take the same flags as before and write the same results bit for bit. The crate `roemer` is now
+  the program's home and still the facade of `numerical-relativity` (`pub use numerical_relativity::*`); the
+  program's library moved from `nr_run::…` to `roemer::cli::…` (`main_with`, `builtin_plugins`, `run_format_2`,
+  `GIT_COMMIT`), behind the default feature `cli` (`default-features = false`: the bare library facade, without
+  the GPU crate). Study plugins: `cargo install roemer`; the list of plugin features is now
+  `[package.metadata.roemer] plugins`. The crate `nr-run` is retired, with no alias.
+- **Breaking:** the run farm nr-farm is now part of the program: `roemer farm …`, each command the same after
+  `roemer farm` (`nr-farm add job.toml` → `roemer farm add job.toml`; likewise `status`, `dispatch`, `collect`,
+  `run`, `cancel`, `retry`, `migrate`, `verify`, `compare`). Its code is the library crate `roemer-farm`
+  (`roemer_farm::main_with`), behind the `roemer` crate's default feature `farm`. Its state folder is
+  `~/.roemer-farm` (`$ROEMER_FARM_DIR`); the old `~/.nr-farm` (`$NR_FARM_DIR`) is still read, with a one-line
+  notice, while the new one does not exist. The crate `nr-farm` is retired.
+- The Python package's Rust side links the crate `roemer` (the program's library) instead of `nr-run`; the binary
+  its waves test compares with is `target/release/roemer` (or `$ROEMER`).
+
 ### Fixed
 - Refined fluid runs with a higher-order reconstruction (WENO-Z, PPM, MP5: four ghost layers) resumed from a
   checkpoint rebuilt their boxes' fluids with two ghost layers, so the resumed run counted other cells as active and

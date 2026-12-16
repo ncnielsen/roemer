@@ -47,7 +47,7 @@ finest boxes cover a star (coordinate radius about 9.2, 13.5 km) with a margin o
 | common region | 81³, half-width 30 | 113³, half-width 28 | 145³, half-width 27 |
 | chain box per star | 57³, half-width 10.5 | 81³, half-width 10 | 109³, half-width 10.1 |
 | points at the start | 4.43 M | 4.15 M | 9.87 M |
-| GPU memory at the start (`nr-run check`) | 12.7 GB | 12.4 GB | 29.1 GB |
+| GPU memory at the start (`roemer check`) | 12.7 GB | 12.4 GB | 29.1 GB |
 | after the chains merge (estimate: one box of 113³, 161³, 217³) | about 16.1 GB | about 22.6 GB | about 55 GB |
 | finest-level steps to t = 5000 | 53 333 | 80 000 | 106 667 |
 | GPU time (estimate, see below) | about 2 h | about 6 h | about 20 h (on a card with the memory) |
@@ -57,7 +57,7 @@ that the medium run fits the RTX 4090's 24 GiB (25.8 GB) after the merger, when 
 about 161³ covering the remnant. The coarse and medium files fit (the medium one with about 3 GB to spare after
 the merger); the fine file needs about 30 GB at the start and about 55 GB after the merger: a 48 GB card would
 carry it to the merger, an 80 GB card (A100, H100) through the collapse. The memory figures count the arrays the GPU
-code allocates (`nr-run check`: about 2.8 kB per point); the merged box's size follows from the merging rule
+code allocates (`roemer check`: about 2.8 kB per point); the merged box's size follows from the merging rule
 (a cube that holds both chains at any orientation about its centre).
 
 **Observers.** `track` (the stars' centres), `fluid` (rest mass, ρ_max, the lapse at the centre), `constraints`
@@ -97,7 +97,7 @@ gauge note below), at 10⁻¹⁰ and at 10⁻¹⁶:
 | Hamiltonian constraint (rms, common region) at t = 0, 6, 12 | 9.89, 8.43, 7.75 × 10⁻⁵ | 9.89, 8.43, 7.74 × 10⁻⁵ |
 
 The stars' rest mass on the grid, 3.24801, is a little below the data set's 3.25001: the coarse cells at the
-stars' surfaces. `nr-run check` gives the same memory as before (the atmosphere's options add no arrays).
+stars' surfaces. `roemer check` gives the same memory as before (the atmosphere's options add no arrays).
 
 **Gauge.** The shift's damping η is the one parameter where we cannot simply copy the papers, because their
 time stepping differs from ours. The damping term −η β^i is stiff, and an explicit Runge–Kutta scheme integrates it
@@ -152,7 +152,7 @@ merger (t ≈ 1700) the remnant's central lapse developed a fast jitter that gre
 constraint grew with it, and at t = 3540 the lapse overflowed; the remnant had not yet collapsed. A rerun gave the
 same values bit for bit. The comparison codes use 0.5 (Cook et al. 2023, sec. 3.5; Daszuta et al. 2021, sec. 5;
 Hilditch et al. 2013, app. A, in the bulk), with the same normalisation as ours (σ h⁵ (D₊D₋)³/64, Brügmann et
-al. 2008, eqs. 62–63). Branched from the same run at t = 1722 with 0.5 (`nr-run run --from`), the jitter stayed
+al. 2008, eqs. 62–63). Branched from the same run at t = 1722 with 0.5 (`roemer run --from`), the jitter stayed
 at 0.005–0.009 to t = 2700 and H_rms at about 1e-4 (against 3.5e-4 at t = 2592 with 0.1). The run files therefore
 set `dissipation = 0.5`, and every resolution is run from t = 0 with it.
 
@@ -164,10 +164,10 @@ From the repository's root, with LORENE and `lorene-export` built (guide, "Binar
 curl -O ftp://octane.obspm.fr/BinaryNS/GR/Polytrope/gamma2/Irrotation/EqualMass/equal_14vs14/G2_I14vs14_D4R33_45km.tar.gz
 tar xzf G2_I14vs14_D4R33_45km.tar.gz                     # resu.d
 mkdir -p studies/neutron-star-merger/data
-nr-run lorene-points studies/neutron-star-merger/runs/bns_g2_45km_n64.toml
+roemer lorene-points studies/neutron-star-merger/runs/bns_g2_45km_n64.toml
 lorene-export -j 6 resu.d studies/neutron-star-merger/data/bns_g2_45km_n64.points studies/neutron-star-merger/data/bns_g2_45km_n64.values
-nr-run check studies/neutron-star-merger/runs/bns_g2_45km_n64.toml
-nr-run run studies/neutron-star-merger/runs/bns_g2_45km_n64.toml
+roemer check studies/neutron-star-merger/runs/bns_g2_45km_n64.toml
+roemer run studies/neutron-star-merger/runs/bns_g2_45km_n64.toml
 ```
 
 The coarse file has 7.8 million points and cell centres to evaluate, about 8 minutes with six processes; the

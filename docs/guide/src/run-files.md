@@ -1,6 +1,6 @@
 # Run-file reference
 
-This is the chapter you'll keep coming back to. A run file is a short TOML file that tells `nr-run` what to
+This is the chapter you'll keep coming back to. A run file is a short TOML file that tells `roemer` what to
 set up, how to evolve it and what to measure. This chapter lists the keys it can contain, with their defaults.
 
 > **Two formats.** Format 2 describes any evolution the software can do (grids and refinement
@@ -64,7 +64,7 @@ unsectioned (`evolve_lapse`, `harmonic` and `evolve_shift` instead of `lapse`/`s
 You can convert them with:
 
 ```sh
-nr-run convert old.run      # writes old.toml
+roemer convert old.run      # writes old.toml
 ```
 
 The conversion is lossless: both files give the same configuration.
@@ -126,7 +126,7 @@ initial_lapse = "pre-collapsed"    # or "one"
 t_end = 40.0
 courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1
-device = "cpu"           # or "gpu": the same results bit for bit, through nr-run
+device = "cpu"           # or "gpu": the same results bit for bit, through roemer
 
 [[observe]]
 kind = "horizon"
@@ -148,7 +148,7 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
-| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `nr-run check` reports the disk space |
+| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `roemer check` reports the disk space |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
 fluid, or a star of a piecewise-polytropic equation of state with a thermal part (since release 0.9);
@@ -218,7 +218,7 @@ velocity = [0.0, -0.1, 0.0]
 Every star must lie inside level 0 with a margin of 0.2 of its radius, and the stars must not touch. The observers
 are `constraints`, `adm`, `fluid`, `horizon` (about its `centre`, default the grid centre), `track`, `fields` and
 `tracers`.
-`nr-run check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
+`roemer check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
 `adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
 
 **When a star collapses.** Once a `horizon` observer has found an apparent horizon, the fluid inside it is held at
@@ -255,7 +255,7 @@ spin = [0.0, 0.0, 0.0]
 # (or eos = "sly" and gamma_th instead of k and gamma, as for kind = "tov")
 ```
 
-With refinement, every level is solved in turn, with boundary values from its parent. `nr-run check` describes
+With refinement, every level is solved in turn, with boundary values from its parent. `roemer check` describes
 the data and solves them.
 
 **Binary neutron stars from LORENE** (`kind = "lorene"`, since release 0.9): a data set of the Meudon group's
@@ -265,7 +265,7 @@ LORENE, evaluated at the run's grid points by the external program `lorene-expor
 ```toml
 [initial_data]
 kind = "lorene"
-file = "bns.values"      # written by lorene-export at the points of `nr-run lorene-points` (relative to where nr-run runs)
+file = "bns.values"      # written by lorene-export at the points of `roemer lorene-points` (relative to where roemer runs)
 rho_atm = 1e-10          # the atmosphere's density
 initial_gauge = "lorene" # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
 ```
@@ -288,7 +288,7 @@ by default, so every output searches and the first common horizon is found as ea
 it is searched at every output.
 
 **Moving boxes.** With `follow`, the refined boxes move in whole cells of their parent to stay centred on the
-puncture (as tracked by `track`). If a moved box would leave its parent, `nr-run check` and the run stop with
+puncture (as tracked by `track`). If a moved box would leave its parent, `roemer check` and the run stop with
 an error, not a crash.
 
 **Chains of boxes.** For several black holes, `chains_from = k` gives each puncture its own boxes: the levels
@@ -320,14 +320,14 @@ Every observer, checkpoint and resume gives the processor's results to the last 
 on the processor.
 
 **Waveforms.** Once a run has recorded a `waves` series, you can analyse it with
-`nr-run waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]`. It gives you
+`roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]`. It gives you
 the radiated energy and angular momentum at each radius, the modes extrapolated to infinity in retarded
 time (a fit in 1/R of the given order across the radii; use radii spread over a factor of two or more), and with
 `--out` a CSV of R ψ_lm and the strain R h_lm at infinity. The cut-off ω₀ of the fixed-frequency integration should
 be below the signal's lowest frequency (default: a quarter of the (2,2) mode's mean frequency; for a head-on
 collision, where only m = 0 radiates, give it).
 
-**Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `nr-run check` refuses a file
+**Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` refuses a file
 whose horizon search cannot fit its level, or a puncture on a grid point.
 
 **Output:** one HDF5 file, `<name>.h5`:
@@ -351,7 +351,7 @@ policy for changes:
 - **Old files keep working.** When a new format N appears, each release ships an upgrade step from N − 1 to N.
   An older file is upgraded in memory when it is read, step by step, so a file written for any earlier format
   still runs; only the newest format has a runner.
-- **`nr-run convert`** writes the upgraded file next to the old one, so it can be edited in the new format
+- **`roemer convert`** writes the upgraded file next to the old one, so it can be edited in the new format
  .
 - **The repository moves first.** A release that introduces format N converts the repository's own run files,
   and a test checks that every run file in the repository parses with the current reader.

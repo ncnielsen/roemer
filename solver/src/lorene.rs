@@ -4,7 +4,7 @@
 //! own multi-domain grids; its `Bin_NS` export class evaluates them at any Cartesian points. The software does
 //! not link LORENE. The import runs in three steps:
 //!
-//! 1. `nr-run lorene-points FILE.toml` writes every grid point of the run's initial boxes ([`write_points`]);
+//! 1. `roemer lorene-points FILE.toml` writes every grid point of the run's initial boxes ([`write_points`]);
 //! 2. the small C++ program `tools/lorene-export` (built against LORENE) evaluates the data set at those points
 //!    and writes the values, in LORENE's units, with the physical constants LORENE used;
 //! 3. the run reads them ([`LoreneData::read`]), converts them to G = c = M_sun = 1 ([`units`]) and sets up the
@@ -106,7 +106,7 @@ pub struct Sample {
     pub v: [f64; 3],
 }
 
-/// The evaluated data set at the points of `nr-run lorene-points`, converted to the software's units.
+/// The evaluated data set at the points of `roemer lorene-points`, converted to the software's units.
 pub struct LoreneData {
     pub info: LoreneInfo,
     samples: Vec<Sample>,
@@ -313,7 +313,7 @@ impl RawValues {
 fn read_points(points: &Path) -> Result<(f64, usize, Vec<f64>), String> {
     let bytes = std::fs::read(points).map_err(|e| format!("{}: {e}", points.display()))?;
     if bytes.len() < 24 || &bytes[..8] != POINTS_MAGIC {
-        return Err(format!("{}: not a points file of nr-run lorene-points", points.display()));
+        return Err(format!("{}: not a points file of roemer lorene-points", points.display()));
     }
     let km = f64::from_le_bytes(bytes[8..16].try_into().unwrap());
     let n = u64::from_le_bytes(bytes[16..24].try_into().unwrap()) as usize;
@@ -374,7 +374,7 @@ impl RawValues {
     }
 
     fn read(path: &Path) -> Result<Self, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e} (make it with nr-run lorene-points and lorene-export: see the guide)", path.display()))?;
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e} (make it with roemer lorene-points and lorene-export: see the guide)", path.display()))?;
         let bad = format!("{}: truncated or not a values file of lorene-export", path.display());
         let mut c = Cursor { bytes: &bytes, at: 0 };
         let magic = c.take(8).ok_or_else(|| bad.clone())?;
@@ -500,7 +500,7 @@ impl LoreneData {
         self.index.get(&key(x)).map(|&p| &self.samples[p])
     }
 
-    /// An error naming how many of `points` were not evaluated (the grid changed since `nr-run lorene-points`).
+    /// An error naming how many of `points` were not evaluated (the grid changed since `roemer lorene-points`).
     pub fn check_covers(&self, points: impl IntoIterator<Item = [f64; 3]>) -> Result<(), String> {
         let (mut missing, mut first) = (0usize, None);
         for x in points {
@@ -512,7 +512,7 @@ impl LoreneData {
         match first {
             None => Ok(()),
             Some(x) => Err(format!(
-                "the LORENE values do not cover this grid ({missing} points missing, e.g. {x:?}): the grid changed since they were evaluated; run nr-run lorene-points and lorene-export again"
+                "the LORENE values do not cover this grid ({missing} points missing, e.g. {x:?}): the grid changed since they were evaluated; run roemer lorene-points and lorene-export again"
             )),
         }
     }
@@ -642,7 +642,7 @@ impl LoreneData {
         (half_sep + 1.2 * r_out).max(1.2 * r_side)
     }
 
-    /// One line for `nr-run check` and the output's attributes.
+    /// One line for `roemer check` and the output's attributes.
     pub fn describe(&self) -> String {
         let i = &self.info;
         format!(
@@ -730,7 +730,7 @@ mod tests {
     fn synthetic(dir: &Path, n: usize, h: f64, tov: &Tov) -> (std::path::PathBuf, Vec<[f64; 3]>) {
         let c = (n - 1) as f64 / 2.0;
         let pts: Vec<[f64; 3]> = (0..n * n * n).map(|p| [(p / (n * n)) as f64, ((p / n) % n) as f64, (p % n) as f64].map(|i| (i - c) * h)).collect();
-        // write the points as nr-run lorene-points does, then read them back as lorene-export does
+        // write the points as roemer lorene-points does, then read them back as lorene-export does
         let pp = dir.join("points.bin");
         write_points(&pp, &pts).unwrap();
         let bytes = std::fs::read(&pp).unwrap();
@@ -791,7 +791,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// The whole path through a run file: `kind = "lorene"` with a synthetic star; `nr-run check`'s build and
+    /// The whole path through a run file: `kind = "lorene"` with a synthetic star; `roemer check`'s build and
     /// description, a short coupled evolution in which the star keeps its rest mass, and the refusal of a grid
     /// that was not evaluated.
     #[test]
@@ -809,7 +809,7 @@ mod tests {
         };
         let rf = crate::runfile::parse(&text(n)).unwrap();
         assert!(rf.initial_data.is_star());
-        // the points nr-run lorene-points writes are those evaluated
+        // the points roemer lorene-points writes are those evaluated
         assert_eq!(points_of(&rf).unwrap().len(), n * n * n);
         assert!(crate::runner::describe(&rf).contains("LORENE binary neutron star"));
         crate::runner::build(&rf).unwrap();

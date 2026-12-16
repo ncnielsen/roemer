@@ -8,7 +8,7 @@
 // stars (`chains_from`, `follow`, the `track` observer): the boxes are laid out about them before the values
 // are evaluated.
 //
-// POINTS.bin is written by `nr-run lorene-points FILE.toml`; VALUES.bin is read by `[initial_data]
+// POINTS.bin is written by `roemer lorene-points FILE.toml`; VALUES.bin is read by `[initial_data]
 // kind = "lorene"`. The values are written as LORENE returns them (km, c, c/km, kg/m^3), together with the
 // physical constants LORENE used, and the software converts them to G = c = M_sun = 1 (solver/src/lorene.rs).
 //
@@ -129,7 +129,7 @@ int main(int argc, char** argv) {
     if (!fp) die(points + ": cannot open");
     char magic[8];
     get(fp, magic, 8);
-    if (memcmp(magic, "NRLPTS01", 8) != 0) die(points + ": not a points file of nr-run lorene-points");
+    if (memcmp(magic, "NRLPTS01", 8) != 0) die(points + ": not a points file of roemer lorene-points");
     double km_per_unit;
     uint64_t n;
     get(fp, &km_per_unit, 8);

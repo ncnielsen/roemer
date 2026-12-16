@@ -8,10 +8,10 @@
 #
 # Before running (from the repository's root):
 #   mkdir -p studies/neutron-star-merger/data
-#   nr-run lorene-points studies/neutron-star-merger/runs/bns_g2_45km_n96.toml
+#   roemer lorene-points studies/neutron-star-merger/runs/bns_g2_45km_n96.toml
 #   lorene-export -j 6 resu.d studies/neutron-star-merger/data/bns_g2_45km_n96.points studies/neutron-star-merger/data/bns_g2_45km_n96.values
-#   nr-run check studies/neutron-star-merger/runs/bns_g2_45km_n96.toml
-#   nr-run run studies/neutron-star-merger/runs/bns_g2_45km_n96.toml
+#   roemer check studies/neutron-star-merger/runs/bns_g2_45km_n96.toml
+#   roemer run studies/neutron-star-merger/runs/bns_g2_45km_n96.toml
 format = 2
 [grid]
 spacing = 32.0

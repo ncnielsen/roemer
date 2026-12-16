@@ -38,10 +38,10 @@ Any key you leave out keeps its default (see the [run-file reference](run-files.
 
 ## 2. Check it
 
-Before you spend time on a run, it's worth letting `nr-run` look over the file:
+Before you spend time on a run, it's worth letting `roemer` look over the file:
 
 ```sh
-nr-run check first.toml
+roemer check first.toml
 ```
 
 This parses the file and prints the grid, its memory and the observers. It exits non-zero if anything
@@ -50,10 +50,10 @@ is wrong, such as a box too small for the star.
 ## 3. Run it
 
 ```sh
-nr-run run --out results first.toml
+roemer run --out results first.toml
 ```
 
-`nr-run` builds the star's initial data, then evolves the fluid and the Z4c equations together. As it
+`roemer` builds the star's initial data, then evolves the fluid and the Z4c equations together. As it
 goes, progress lines report the time and the wall-clock time.
 
 **Stopping and resuming:** you can stop with Ctrl-C at any time. Running the same command again
