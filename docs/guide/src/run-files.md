@@ -283,6 +283,42 @@ rho_atm = 1e-10          # the atmosphere's density
 initial_gauge = "lorene" # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
 ```
 
+<a id="cosmology"></a>**Cosmology** (`kind = "curvature_perturbation"` or `"flrw"`, since release 0.11): a radiation-dominated
+universe on a periodic cube, the setting of scalar-induced gravitational waves in full GR. Such a file has keys of
+its own in every section (any other key is refused); see [Cosmology](cosmology.md) for the physics.
+
+```toml
+[grid]
+points = 256                   # N per side of the periodic cube (at least 8)
+length = 6.283185307179586     # the side L; or spacing = L/N (one of the two)
+boundary = "periodic"          # the only boundary here (the default); levels must be 1
+[initial_data]
+kind = "curvature_perturbation"   # a Gaussian ζ; "flrw": the homogeneous universe (then only h0)
+a_zeta = 1e-6                  # A_ζ, the integrated amplitude of the lognormal spectrum
+sigma = 0.05                   # σ_ζ, its logarithmic width (default 0.05)
+k_star = 20.0                  # k⋆, its peak
+h0 = 100.0                     # H₀: the Hubble rate at τ_ini = 1/H₀, where a_ref = 1
+seed = 1                       # the realization (default 1); each mode is drawn from the seed and its wave vector
+[gauge]
+lapse = "cosmological"         # ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref) (the only lapse here; the default)
+mu_l = 4.0                     # μ_L (default 4)
+shift = "frozen"               # zero shift (the only shift here; the default)
+scheme = "bssn"                # default here; "z4c", "ccz4", "z4cc" (with kappa1, kappa2: defaults 0.02, 0)
+[fluid]
+eos = "radiation"              # p = ρ/3 (the only one here; the default)
+reconstruction = "wenoz"       # WENO-Z5 with exponent 2, ε = 1e-12 (the only one here)
+riemann = "hlle"               # (the only one here)
+[evolution]
+t_end = 6.283185307179586      # the final coordinate (conformal) time τ; the run starts at τ_ini = 1/h0
+courant = 0.25                 # C_CFL of Δτ = min(C_CFL Δx, C_H/ℋ_ref)
+hubble_courant = 0.01          # C_H
+dissipation = 0.0              # Kreiss–Oliger on the spacetime (default here: 0, none)
+device = "cpu"                 # or "gpu"
+[[observe]]
+kind = "gw_spectrum"           # Ω_GW(k): metric estimator and the Ã_ij variant; or "flrw", "constraints"
+every = 0.5                    # in τ (default: a tenth of the run)
+```
+
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"`,
 `"z4cc"` or `"bssn"`, as in the [benchmarks](benchmarks.md). BSSN is there to compare with published runs that
 used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no constraint damping, which is why a run file
@@ -328,7 +364,7 @@ moved); without it, a binary gets boxes around both black holes from the χ crit
 On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
 when the boxes changed); stepping stays on the GPU and the results equal the processor's bit for bit.
 
-**GPU.** `device = "gpu"` runs flat, puncture, TOV and XCTS runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
+**GPU.** `device = "gpu"` runs flat, puncture, TOV, XCTS and cosmological runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
 on the processor.
 

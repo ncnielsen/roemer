@@ -20,6 +20,7 @@
 //! neighbouring threads read neighbouring memory. [`cpu_wave_rk4`] (the scalar wave equation with the Z4c grid's
 //! stencils and RK4) is the CPU reference of the infrastructure's own check.
 
+pub mod cosmology;
 pub mod device;
 pub mod eos;
 #[cfg(feature = "hip")]

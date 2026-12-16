@@ -293,6 +293,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
             }
         }
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
+        InitialDataSpec::Cosmology(_) => return Err("a cosmological run has no refined hierarchy (crate::cosmology::run)".into()),
     }
     let _ = psi;
     Ok(())
@@ -386,6 +387,10 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::runfile::XctsSpec, 
 /// Checks that need the levels' geometry: every horizon search must start inside its level, with
 /// the four cells of margin the finder's stencils need (the start is 1.3 × r0 about its centre).
 pub fn validate(rf: &RunFile) -> Result<(), String> {
+    if matches!(rf.initial_data, InitialDataSpec::Cosmology(_)) {
+        // checked completely when read (crate::cosmology::run::parse)
+        return Ok(());
+    }
     let g = &rf.grid;
     // the observers' keys and their types (as when read; again here for run files built in code)
     for (i, o) in rf.observe.iter().enumerate() {
@@ -457,6 +462,9 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
 
 /// What `roemer check` reports: levels, points, memory, observers.
 pub fn describe(rf: &RunFile) -> String {
+    if let InitialDataSpec::Cosmology(spec) = &rf.initial_data {
+        return crate::cosmology::run::describe(rf, spec);
+    }
     let g = &rf.grid;
     let n_punct = rf.initial_data.follow_positions().len();
     let pts = match g.chains_from {
@@ -583,11 +591,15 @@ pub struct RunOptions {
     /// Tags for adaptive refinement (`[grid] adaptive = true`) set by a study or a matter model (roadmap
     /// 7f), added to the criterion's and the punctures'.
     pub tagger: Option<SharedTagger>,
+    /// The GPU stepper of cosmological runs (`[initial_data] kind = "curvature_perturbation"` or `"flrw"` with
+    /// `[evolution] device = "gpu"`, roadmap 7g), supplied by a program that links the GPU crate (`roemer`:
+    /// `numerical_relativity_gpu::cosmology::cosmo_stepper`).
+    pub cosmology_gpu: Option<crate::cosmology::CosmoStepperFactory>,
 }
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, refined_fluid_gpu: None, tagger: None }
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, refined_fluid_gpu: None, tagger: None, cosmology_gpu: None }
     }
 }
 
@@ -979,6 +991,9 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 /// checkpoint of the same run file exists (written on either device: [`checkpoint_identities`]), and removes it
 /// when the run is complete.
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
+    if let InitialDataSpec::Cosmology(spec) = &rf.initial_data {
+        return crate::cosmology::run::run(rf, spec, name, out_dir, attrs, opts, log);
+    }
     if rf.initial_data.is_star() {
         // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred
         // fluid on every box (roadmap 5f)

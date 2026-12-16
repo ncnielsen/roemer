@@ -7,6 +7,27 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Cosmology in full GR (roadmap 7g, for 0.11): what the frontier study of scalar-induced gravitational waves needs
+  (Ning, Zeng, Cai & Wang 2026, arXiv:2612.13329 and 2612.13345). Module `cosmology`: the ultra-relativistic fluid
+  p = ρ/3 (densitized (Ẽ, S̃_i), analytic recovery ρ = √(4E² − 3S²) − E, WENO-Z5 with exponent 2 and ε = 1e-12, HLLE,
+  SM Eqs. S5–S13) as a matter model of the Z4c grid plus its flux right-hand side; the FLRW reference
+  a_ref = H₀τ and the conformal-time 1+log lapse ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref) with zero shift and the step
+  Δτ = min(C_CFL Δx, C_H/ℋ_ref) (Letter Eq. 2, SM Eqs. S15–S17); Gaussian curvature perturbations with the lognormal
+  spectrum by FFT (new dependency `rustfft`, pure Rust), each mode drawn from the seed and its wave vector (the same
+  realization at every resolution); the long-wavelength CMC initial data of arXiv:2608.13206 (Eqs. 16–17) with the
+  fluid from the constraints; the GW spectrum Ω_GW(k) (metric estimator, SM Eqs. S21–S30, and the Ã_ij variant,
+  companion Eq. 42); the realization-matched second-order reference (SM Eqs. S18–S20). Run files:
+  `[initial_data] kind = "curvature_perturbation"` (keys `a_zeta`, `sigma`, `k_star`, `h0`, `seed`) or `"flrw"`,
+  `[gauge] lapse = "cosmological"` with `mu_l`, `[fluid] eos = "radiation"`, `[evolution] hubble_courant`, observers
+  `gw_spectrum`, `flrw`, `constraints`; checkpoints and resume. GPU: periodic boundaries by three ghost layers around
+  the unchanged Z4c kernels, the fluid and lapse in `cosmology.cu` (`numerical_relativity_gpu::cosmology`, 872 bytes per
+  padded point: 256³ on a 24 GB card), every value equal to the processor's (GF28: periodic vacuum Z4c with the
+  moving-puncture gauge; GF29: the radiation universe; emulated). Also `Z4cGrid::periodic_constraint_vectors`.
+  Tests: recovery round trip to 1e-14; homogeneous FLRW a = 1 → 100 to 1.4e-5, fourth order in C_H; a sound wave at
+  fourth order; the TT projector on a lattice plane wave; initial data satisfying both constraints to round-off; a run
+  file stopped and resumed equal to an uninterrupted run; the SIGW comparison with second order at 32³ (ignored, 23
+  min: same shape and peak, R_p = 1.23, R_E = 1.22; the resolution study is open). Guide chapter "Cosmology",
+  study run files `studies/scalar-induced-gw/`.
 - Atmosphere options for low floors and large grids (for 0.9), under `[fluid.atmosphere]`: `threshold` (D at or
   below it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `reset_below` and `cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as
