@@ -370,3 +370,63 @@ fn a_boosted_star_with_the_higher_order_schemes() {
     assert!((centre[0] / (v * t_end) - 1.0).abs() < 0.1, "centre {centre:?}");
     assert!(moves >= 1 && (m1 / m0 - 1.0).abs() < 1e-3 && rho_dev < 0.05);
 }
+
+/// Test 7: a failed recovery in a parent cell under a child's active cells (Berger–Oliger evolves those cells too,
+/// then the restriction replaces them) does not stop the run: the cell, its conserved variables made NaN, is reset to
+/// the atmosphere and counted, and after the step every value of every box equals that of the run without the NaN
+/// (the restriction has replaced it, and nothing it touched reached the child or the uncovered cells). A NaN in an
+/// uncovered parent cell still stops the run. A blob in flat space (spacetime fixed), and the unstable star coupled
+/// to Z4c (the NaN cell then also sources the parent's spacetime for a step, which the restriction replaces too).
+#[test]
+fn a_failed_recovery_in_a_covered_cell_is_reset_not_fatal() {
+    let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+    for coupled in [false, true] {
+        // level 0: 40 cells (h = 0.1), level 1: 64 cells (h = 0.05) about the centre, its 60 active cells covering parent
+        // cells 5 ..= 34; the star scaled into the box when coupled
+        let (boxes, h0) = if coupled { (vec![vec![(41, 0.5, [0.0; 3])], vec![(65, 0.25, [0.0; 3])]], 0.5) } else { (vec![vec![(41, 0.1, [0.0; 3])], vec![(65, 0.05, [0.0; 3])]], 0.1) };
+        let make = || {
+            if coupled {
+                FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap()
+            } else {
+                FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap()
+            }
+        };
+        let (mut clean, mut broken) = (make(), make());
+        let nc = broken.fluids[0][0].nc;
+        assert_eq!(nc, 40);
+        let mask = broken.covered_mask(0, 0);
+        // parent cells 5 ..= 34 covered, 9 ..= 30 at least COVERED_MARGIN inside
+        assert_eq!(mask.iter().filter(|&&c| c).count(), 22 * 22 * 22);
+        let centre = broken.fluids[0][0].idx(20, 19, 21);
+        assert!(mask[centre] && !mask[broken.fluids[0][0].idx(8, 20, 20)] && mask[broken.fluids[0][0].idx(9, 20, 20)]);
+        broken.fluids[0][0].u[centre] = [f64::NAN; 5];
+        let dt = 0.25 * h0;
+        for step in 0..3 {
+            clean.step(dt).unwrap();
+            broken.step(dt).unwrap();
+            for l in 0..2 {
+                let (a, b) = (&clean.fluids[l][0], &broken.fluids[l][0]);
+                assert!(a.u.iter().flatten().zip(b.u.iter().flatten()).all(|(x, y)| x.to_bits() == y.to_bits()), "coupled {coupled}, step {step}, level {l}: u differs");
+                // (the primitives of the covered cells are recovered from the same conserved variables, but from the
+                // reset cells' atmosphere as the guess: they may differ in the last bits; they are only guesses and the
+                // sources of the parent's own step there, which the restriction replaces)
+                let same_q = (0..a.q.len()).filter(|&p| l == 1 || !clean.is_covered(0, 0, p)).all(|p| a.q[p].map(f64::to_bits) == b.q[p].map(f64::to_bits));
+                assert!(same_q, "coupled {coupled}, step {step}, level {l}: q differs outside the covered cells");
+                let (ga, gb) = (clean.tree.levels[l][0].grid.raw(), broken.tree.levels[l][0].grid.raw());
+                assert!(ga.iter().zip(gb).all(|(x, y)| x.to_bits() == y.to_bits()), "coupled {coupled}, step {step}, level {l}: spacetime differs");
+            }
+        }
+        let nq = (0..clean.fluids[0][0].q.len()).filter(|&p| clean.fluids[0][0].q[p].map(f64::to_bits) != broken.fluids[0][0].q[p].map(f64::to_bits)).count();
+        println!("covered primitives differing in their bits after 3 steps (recovered from other guesses): {nq}");
+        assert_eq!(clean.covered_resets(), 0);
+        let resets = broken.covered_resets();
+        println!("covered cell made NaN (coupled {coupled}): {resets} recoveries reset in covered cells, the state after 3 steps equal to the clean run's bit for bit");
+        assert!(resets > 0);
+        // a NaN in an uncovered cell is still an error
+        let mut outside = make();
+        let p = outside.fluids[0][0].idx(3, 20, 20);
+        outside.fluids[0][0].u[p] = [f64::NAN; 5];
+        let e = outside.step(dt).expect_err("an uncovered NaN stops the run");
+        println!("uncovered NaN: {e}");
+    }
+}

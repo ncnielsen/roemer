@@ -184,3 +184,77 @@ level = 2
     assert!(last[1].is_finite() && last[1] > 1.3 && last[1] < 1.6, "M_irr at the end: {}", last[1]);
     assert!(last[4] < 3e-3, "rest mass outside the horizon {}", last[4]);
 }
+
+/// The refined collapse of test 6 with the coarse levels of a merger (roadmap 0.9 benchmark, the coarse run that
+/// stopped at t = 4782): four levels of 33 points (h = 2 down to 0.25), so that the two coarse levels see the
+/// collapsing core as a cell or two, WENO-Z, HLLC and the limiter, Kreiss–Oliger 0.5, and the horizon searched
+/// only every 8 (as the merger's every 24 for a remnant twice as heavy). `fast_below_lapse` 0 is the search of the
+/// releases before (every 8 whatever the lapse); the default searches every 2 once the central lapse is below 0.3.
+fn coarse_collapse(fast: Option<f64>, t_end: f64) -> String {
+    let fast = fast.map_or(String::new(), |f| format!("fast_below_lapse = {f}\n"));
+    format!(
+        r#"
+format = 2
+[grid]
+spacing = 2.0
+points = 33
+levels = 4
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+velocity = -0.15
+[evolution]
+t_end = {t_end}
+dissipation = 0.5
+fluid_reconstruction = "wenoz"
+fluid_riemann = "hllc"
+fluid_positivity = true
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 8.0
+r0 = 0.5
+{fast}"#
+    )
+}
+
+/// Test 7: the collapse with coarse levels (see [`coarse_collapse`]) goes through the horizon's formation: the
+/// coarse levels' failed recoveries in cells under the finer boxes are reset and counted instead of stopping the
+/// run (each one stopped it before: with them switched off the run stops at t = 24.5 with NaN in a cell of level 0
+/// next to the core, lapse 0.67, as the benchmark did), the horizon is found soon after it forms (t = 22 against 24
+/// with the search every 8) and the excision acts. About 35 minutes with 3 threads (both cadences).
+#[test]
+#[ignore = "about 35 minutes; run with --ignored"]
+fn a_collapse_with_coarse_levels_goes_through() {
+    for fast in [Some(0.0), None] {
+        let rf = crate::runfile::parse(&coarse_collapse(fast, 45.0)).unwrap();
+        let dir = std::env::temp_dir().join(format!("nr_coarse_collapse_{}_{}", fast.is_some(), std::process::id()));
+        let r = run(&rf, "collapse", &dir, &[], |l| println!("{l}"));
+        let o = RunOutput::read(&dir.join("collapse.h5")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let hz = &o.series("horizon").unwrap().rows;
+        let first = hz.iter().find(|r| r[1].is_finite()).map(|r| (r[0], r[1]));
+        let fl = &o.series("fluid").unwrap().rows;
+        let at = |t: f64| fl.iter().find(|r| r[0] >= t).map(|r| r[4]).unwrap_or(f64::NAN);
+        println!(
+            "coarse collapse, fast_below_lapse {fast:?}: {:?}; horizon first {first:?}; α_c at t = 20, 24, 26: {:.3}, {:.3}, {:.3}; {}; {}",
+            r,
+            at(20.0),
+            at(24.0),
+            at(26.0),
+            o.attr("covered_resets").unwrap_or("no covered resets"),
+            o.attr("fluid_excision").unwrap_or("no excision")
+        );
+        if fast.is_none() {
+            r.unwrap();
+            assert_eq!(o.attr("result"), Some("completed to t = 45"));
+            assert!(o.attr("fluid_excision").is_some());
+            assert!(hz.last().unwrap()[1] > 1.3, "M_irr at the end {}", hz.last().unwrap()[1]);
+        }
+    }
+}

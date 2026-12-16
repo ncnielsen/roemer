@@ -375,6 +375,34 @@ So nothing outside the horizon changes, and a run in which no horizon is found i
 without it. The log and the output's attribute `fluid_excision` say when it first acted. The rest mass inside
 the horizon is removed from the grid, which is what happens anyway as the matter falls in.
 
+**Finding the horizon in time.** The excision can only act once the horizon has been found, and a fluid left alone
+near a young black hole fails within some ten M (Study 2: 7 to 13 M after the horizon formed, for a black hole of
+1.45; twice that for a merger's remnant). A `horizon` observer that searches every 24 M can find it that much too
+late. So on refined grids it searches more often once a collapse is under way: when the lapse at its centre has
+fallen below `fast_below_lapse` (default 0.3), the next search comes after `fast_every` (default a quarter of
+`every`, at least one coarse step) instead of `every`. The lapse at the centre falls below 0.3 well before a horizon
+exists (in these gauges the horizon appears when the central lapse is about 0.05 to 0.1), so the searches are
+frequent by the time it forms. `fast_below_lapse = 0` keeps the plain `every`. The search changes nothing until it
+finds a horizon, so before that the run is the same bit for bit.
+
+**Cells under a finer box.** With mesh refinement the coarse boxes go on evolving their cells under the finer
+boxes (Berger–Oliger), and after the finer boxes' steps the restriction replaces them with the mean of the fine
+cells. When a star collapses, a coarse box sees the shrinking core as a cell or two; its own step there can give a
+state whose primitive variables can't be recovered (or NaN) while the finer boxes are fine. That value is about to
+be discarded, so on refined grids a failed recovery in a cell at least four cells inside a finer box's active region
+is reset to the atmosphere instead of stopping the run. The four cells keep the reset away from everything the finer
+box reads from its parent (its ghost cells' prolongation and the widest reconstruction stencil), so in a test where
+such a cell is made NaN, every value of every box after the step equals that of the run without the NaN, bit for bit.
+A failure anywhere else still stops the run. The log says when this first happens ("a failed recovery in cells
+covered by a finer box, reset to the atmosphere"), the progress lines count the resets, and the output keeps the
+count as the attribute `covered_resets`. The Einstein Toolkit's GRHydro does the same: its check of failed recoveries
+skips the points Carpet restricts from a finer level ("Even with mesh refinement, this point is not restricted from
+a finer level, so this is really an error"; Mösta et al. 2014). GR-Athena++ and AthenaK evolve only the finest block
+at each place, so they have no such cells (Stone et al. 2020).
+
+This is what stopped the coarse merger benchmark at t = 4782, as the remnant collapsed: a NaN in box (1, 0), the
+level of spacing 12, at (−18, 6, −6), deep under the levels of spacing 6 to 0.375 (see the study's README).
+
 ## Stars on refined grids
 
 *Since release 0.9 (roadmap 5f), on the processor and the GPU.*
@@ -422,6 +450,8 @@ These are the checks (`fluid_tree` and `runner::refined_fluid` tests):
 | Boosted star (v = 0.2) coupled to Z4c, its box following | with lapse and shift held at the boosted star's it moves 0.988 against v t = 1.0 by t = 5; the box follows; the largest density stays within 0.07%, the rest mass within 0.1% |
 | Stop and resume of a refined, coupled star | bit for bit |
 | Collapse of the unstable star on three levels (h = 0.5 to 0.125, inward kick 0.15) | horizon at t = 26, excision acts inside it, the run goes on; M_irr settles at 1.487 by t = 45, 0.1% of the rest mass left outside |
+| A parent cell under a child's active cells made NaN (flat space with the spacetime fixed, and the unstable star coupled to Z4c) | reset to the atmosphere and counted; after each of three steps every value of every box equals the run without the NaN, bit for bit; a NaN in an uncovered cell still stops the run |
+| The same collapse on four levels from h = 2 (the coarse levels see the core as a cell or two), WENO-Z, HLLC, the limiter, horizon searched every 8 | before: stops at t = 24.5 (NaN on level 0 next to the core); now completes to t = 45, horizon at t = 22 (every 2 once α_c < 0.3) or 24 (every 8), 2376 or 3160 covered cells reset |
 
 With the usual moving-puncture gauge the boosted star moves more slowly in the coordinates (0.41 by t = 5): the
 Gamma driver's damping removes the shift that comes with the boost, and the coordinate speed depends on the shift.
@@ -535,6 +565,7 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GR11 | run files on the GPU, straight and stopped and resumed: a following star, and two stars with chains, both with tracers |
 | GF12 | every higher-order scheme (16 combinations) on three levels with the spacetime fixed, one per reconstruction coupled to Z4c, and a boosted star followed with WENO-Z, HLLC and the limiter |
 | GF14 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
+| GF16 | a NaN in a covered cell (two levels, coupled, WENO-Z, HLLC and the limiter): the same resets, counted the same |
 | GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
 
 On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per

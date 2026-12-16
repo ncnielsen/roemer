@@ -39,6 +39,18 @@
 //! (`fluid_excision_lapse` inside an apparent horizon, the radius and centre set by the runner); cells filled by
 //! prolongation or restriction recover their primitives with the same rules. The atmosphere resets change the rest
 //! mass by atmosphere amounts, as on one level.
+//!
+//! **Covered cells.** Berger–Oliger evolves a parent's cells under a child too, and the restriction then replaces
+//! them. When a star collapses, a coarse box sees the shrinking core as a cell or two, and its own step of those
+//! cells can fail to recover primitives (or give NaN) although the finer boxes are well; their values are
+//! discarded anyway. So a failed recovery in a cell at least [`COVERED_MARGIN`] cells inside a child's active
+//! region ([`CellFluid::covered`]) gives the atmosphere instead of stopping the run, and is counted
+//! ([`FluidTree::covered_resets`]); a failure anywhere else still stops it. The Einstein Toolkit's GRHydro does the
+//! same: its check of failed recoveries skips the points Carpet restricts from a finer level ("Even with mesh
+//! refinement, this point is not restricted from a finer level, so this is really an error",
+//! `check_GRHydro_C2P_failed` with the evolution mask; Mösta et al. 2014, Class. Quantum Grav. 31, 015005);
+//! Athena++-based codes (GR-Athena++, AthenaK) evolve only the finest block at each place, so they have no covered
+//! cells at all (Stone et al. 2020, ApJS 249, 4).
 
 #![allow(clippy::needless_range_loop)] // index loops over the five conserved variables and the stages
 
@@ -49,6 +61,12 @@ use crate::fluid_scheme::FluidScheme;
 use crate::refinement::Refined;
 use crate::refinement_tree::{FollowTarget, RefinedTree};
 use crate::z4c::Z4cParams;
+
+/// Parent cells left out of [`CellFluid::covered`] inside the edge of a child's active region: one for the
+/// prolongation of the child's ghost cells (its limited slope reads the neighbouring parent cell) and three for the
+/// widest reconstruction (WENO-Z, cells c − 3 .. c + 2), so that an atmosphere reset in a covered cell changes no
+/// parent value the child reads in the stage it happens.
+pub const COVERED_MARGIN: usize = 4;
 
 /// The fluid on every box of a refinement tree, with the tree's spacetime.
 pub struct FluidTree {
@@ -65,6 +83,9 @@ pub struct FluidTree {
     own: Vec<Vec<Option<Faces>>>,
     /// Per box of level ≥ 1: the flux integral over its parent's step (its two steps).
     up: Vec<Vec<Option<Faces>>>,
+    /// Failed recoveries in covered cells reset to the atmosphere in the steps so far (of this object: not kept in
+    /// checkpoints), [`FluidTree::covered_resets`].
+    pub resets_covered: u64,
 }
 
 /// What a box needs from its parent while it steps.
@@ -139,7 +160,7 @@ impl FluidTree {
             }
         }
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
-        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new() };
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), resets_covered: 0 };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
             for c in 0..ft.fluids[l].len() {
@@ -186,12 +207,55 @@ impl FluidTree {
         (cell_offset(p, ch).map(|o| o + g / 2 - 1), (ch.nc - 2 * g) / 2)
     }
 
+    /// The cells of box (l, i) that lie at least [`COVERED_MARGIN`] cells inside the parent cells covered by a
+    /// child's active cells ([`CellFluid::covered`]; empty when there are none).
+    pub fn covered_mask(&self, l: usize, i: usize) -> Vec<bool> {
+        let kids = self.children(l, i);
+        let nc = self.fluids[l][i].nc;
+        let inner: Vec<([usize; 3], usize)> = kids.iter().map(|&c| self.covered(l + 1, c)).filter(|&(_, m)| m > 2 * COVERED_MARGIN).collect();
+        if inner.is_empty() {
+            return Vec::new();
+        }
+        let mut mask = vec![false; nc * nc * nc];
+        for (off, m) in inner {
+            // parent cells off + 1 .. off + m per axis are covered; the outer COVERED_MARGIN layers are left out
+            let (lo, hi) = (COVERED_MARGIN + 1, m - COVERED_MARGIN);
+            for i in lo..=hi {
+                for j in lo..=hi {
+                    for k in lo..=hi {
+                        mask[((off[0] + i) * nc + off[1] + j) * nc + off[2] + k] = true;
+                    }
+                }
+            }
+        }
+        mask
+    }
+
+    /// Set every box's [`CellFluid::covered`] for the current layout.
+    pub fn refresh_covered(&mut self) {
+        for l in 0..self.fluids.len() {
+            for i in 0..self.fluids[l].len() {
+                let mask = self.covered_mask(l, i);
+                self.fluids[l][i].covered = mask;
+            }
+        }
+    }
+
+    /// Failed recoveries in covered cells reset to the atmosphere ([`CellFluid::covered`]) in the steps so far.
+    pub fn covered_resets(&self) -> u64 {
+        self.resets_covered
+    }
+
     /// One step of the coarsest level by `dt` (level l takes 2^l steps).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
         if self.own.len() != self.fluids.len() || self.own.iter().zip(&self.fluids).any(|(a, b)| a.len() != b.len()) {
             self.reset_registers();
         }
+        self.refresh_covered();
         self.advance(0, 0, dt, None)?;
+        for f in self.fluids.iter_mut().flatten() {
+            self.resets_covered += std::mem::take(&mut f.covered_resets);
+        }
         self.tree.t += dt;
         Ok(())
     }
