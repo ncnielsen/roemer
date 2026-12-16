@@ -7,6 +7,28 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Complex scalar fields and boson stars (roadmap 5i, for 0.11), processor and GPU, bit for bit. Built-in matter
+  `complex_scalar::ComplexScalarField` (φ = φ_R + iφ_I with momenta Π = n^a∇_aφ and gradients, ten fields per point;
+  conventions of Liebling & Palenzuela's review, 2023, eqs. 7–11, and Helfer et al. 2021, eq. 1: L = −½(∇φ̄·∇φ + V),
+  G = μ = 1) with the potentials `Potential::Mini` (V = |φ|²), `SelfInteracting { lambda }` (|φ|² + ½λ|φ|⁴) and
+  `Solitonic { sigma0 }` (|φ|²(1 − 2|φ|²/σ₀²)²); the Noether charge (boson number) `noether_charge`,
+  `noether_charge_tree`. Module `boson_star`: the spherically symmetric equilibrium (polar-areal shooting on ω, ground
+  state; M, N, ω, r₉₉, compactness), its isotropic form, Lorentz-boosted stars and superposition, plain (Helfer et al.
+  eq. 43) or adjusted (their eq. 45, two stars). Run files: `[initial_data] kind = "boson_star"` (`potential`,
+  `lambda`, `sigma0`, `superposition`, `dr`, `[[initial_data.star]]` with `central_amplitude`, `position`,
+  `velocity`, `phase`), observer `kind = "noether"` (t, N, max_abs_phi); every box carries the field, also boxes that
+  move, merge or are regridded (`Z4cGrid::empty_box`). GPU: `numerical_relativity_gpu::complex_scalar` (CUDA of the
+  field, the potential's parameters as exact bit patterns), `GpuZ4c::for_grid` and `builtin_gpu_matter` choose a
+  grid's kernels from its matter (`Matter::as_any`, default `None`), so `device = "gpu"` runs boson stars. Validation:
+  Helfer et al. Table 1 and Evstafyeva et al. 2023 Table 1 (mini A_ctr = 0.0124: M = 0.39536, ω = 0.97072, r₉₉ =
+  22.312; solitonic σ₀ = 0.2, A_ctr = 0.17: M = 0.71306, ω = 0.43916, r₉₉ = 3.972, against 0.395/0.971/22.31 and
+  0.7134/0.4392/3.97), the mini maximum mass 0.633 (L&P) at √(4π)A_ctr ≈ 0.27; 3D data converge at fourth order in
+  the constraints (at rest and boosted); the adjusted superposition lowers the Hamiltonian constraint inside the stars
+  by more than 10× (Helfer et al. Fig. 3); a stable star stays in equilibrium on two levels (central |φ| within 3 %,
+  N within 0.3 %), an unstable one collapses (Seidel & Suen 1990). GPU tests GF26 (right-hand side, three potentials,
+  Z4c and CCZ4), GF27 (RK4 evolution) and GR28 (a refined run file with stop and resume), every value equal.
+  A head-on run file `benchmarks/runs/boson_stars/head_on_soli_adjusted.toml` (Helfer et al.'s +soli, coarse). Guide
+  chapter "Boson stars".
 - Atmosphere options for low floors and large grids (for 0.9), under `[fluid.atmosphere]`: `threshold` (D at or
   below it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `reset_below` and `cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

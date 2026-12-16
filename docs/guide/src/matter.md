@@ -6,7 +6,9 @@ the 3+1 split: ρ, S_i, S_ij and S. So a matter model provides that, plus its ow
 curved slice.
 
 A massless scalar field is built in: `numerical_relativity::matter::ScalarField` (CPU) with
-its CUDA in `numerical_relativity_gpu::SCALAR_FIELD_CUDA` (GPU, bit for bit). The rest of this
+its CUDA in `numerical_relativity_gpu::SCALAR_FIELD_CUDA` (GPU, bit for bit), and so is a complex scalar field with
+a potential, the matter of boson stars (`numerical_relativity::complex_scalar`, see [Boson stars](boson-stars.md)).
+The rest of this
 chapter shows how to write your own model, first for the processor and then for the graphics card, using
 that scalar field as the running example.
 

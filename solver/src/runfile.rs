@@ -26,7 +26,7 @@
 //! puncture_points = 17     # each puncture also tags a box of this many points around it (default: chain_points with chains_from, else 0)
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
-//! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", or a kind a study provides (its keys kept as a table)
+//! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", or a kind a study provides (its keys kept as a table)
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
@@ -45,7 +45,7 @@
 //! courant = 0.25
 //! dissipation = 0.1
 //! [[observe]]
-//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers"
+//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "noether"
 //! every = 1.0
 //! [[observe]]
 //! kind = "fields"          # 3D output for ParaView/VisIt (XDMF + HDF5), crate::fields_output
@@ -142,6 +142,20 @@
 //! position = [15.23681, 0.0, 0.0]
 //! ```
 //! The equation of state is the data set's polytrope (Γ and K from the file), evolved as a Γ-law gas.
+//!
+//! Boson stars (roadmap 5i; [`crate::boson_star`], the field [`crate::complex_scalar`]), on every box:
+//! ```toml
+//! [initial_data]
+//! kind = "boson_star"
+//! potential = "solitonic"  # "mini", "self-interacting" (lambda), "solitonic" (sigma0)
+//! sigma0 = 0.2
+//! superposition = "adjusted"   # two stars: Helfer et al. 2021 eq. 45 (default) or "plain"
+//! [[initial_data.star]]
+//! central_amplitude = 0.17
+//! position = [-16.0, 0.0, 0.0]
+//! velocity = [0.1, 0.0, 0.0]
+//! phase = 0.0
+//! ```
 //!
 //! Format 1 files are not read.
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
@@ -421,6 +435,9 @@ pub enum InitialDataSpec {
     Stars { gamma: f64, rho_atm: f64, stars: Vec<StarSpec>, eos: Option<EosSpec> },
     /// A binary neutron star imported from LORENE.
     Lorene(LoreneSpec),
+    /// Boson stars (roadmap 5i): equilibrium stars of the complex scalar field, placed, boosted and superposed
+    /// ([`crate::boson_star`]); the grids carry the field as matter.
+    BosonStar(crate::boson_star::BosonStarSpec),
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
 }
@@ -456,6 +473,7 @@ impl InitialDataSpec {
             Self::Tov { .. } => vec![[0.0; 3]],
             Self::Stars { stars, .. } => stars.iter().map(|s| s.position).collect(),
             Self::Lorene(x) => x.star_centres.clone(),
+            Self::BosonStar(b) => b.stars.iter().map(|s| s.position).collect(),
             _ => Vec::new(),
         }
     }
@@ -491,6 +509,7 @@ impl std::fmt::Debug for InitialDataSpec {
                 d.finish()
             }
             Self::Lorene(x) => f.debug_tuple("Lorene").field(x).finish(),
+            Self::BosonStar(x) => f.debug_tuple("BosonStar").field(x).finish(),
             Self::Other { kind, table } => f.debug_struct("Other").field("kind", kind).field("table", table).finish(),
         }
     }
@@ -564,7 +583,7 @@ pub struct RunFile {
     pub observe: Vec<ObserveSpec>,
 }
 
-pub const OBSERVER_KINDS: [&str; 9] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers"];
+pub const OBSERVER_KINDS: [&str; 10] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "noether"];
 
 /// The type of an `[[observe]]` key ([`OBSERVER_KEYS`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -625,7 +644,7 @@ impl KeyType {
 
 /// The keys each observer kind takes besides `kind` and `every`, with their types (the same order as
 /// [`OBSERVER_KINDS`]). A key not listed, or of another type, is refused when the run file is read.
-pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 9] = {
+pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 10] = {
     use KeyType::*;
     [
         ("constraints", &[("level", Integer), ("r_in", Number), ("r_out", Number)]),
@@ -650,6 +669,8 @@ pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 9] = {
                 ("unbound", Text),
             ],
         ),
+        // the boson number (Noether charge) of the complex scalar field and its largest |φ| (roadmap 5i)
+        ("noether", &[]),
     ]
 };
 
@@ -1148,6 +1169,55 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 return Err(format!("[[initial_data.star_centre]]: {} given; a LORENE binary has two stars", star_centres.len()));
             }
             InitialDataSpec::Lorene(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data, star_centres })
+        }
+        "boson_star" => {
+            use crate::boson_star::{BosonStarSpec, StarSpec, Superposition};
+            use crate::complex_scalar::Potential;
+            check_keys(id, "initial_data", &["kind", "potential", "lambda", "sigma0", "superposition", "dr", "star"])?;
+            let potential = match text(id, "initial_data", "potential", "mini")? {
+                "mini" => Potential::Mini,
+                "self-interacting" => Potential::SelfInteracting { lambda: num(id, "initial_data", "lambda", None)? },
+                "solitonic" => {
+                    let sigma0 = num(id, "initial_data", "sigma0", None)?;
+                    if sigma0 <= 0.0 {
+                        return Err(format!("[initial_data] sigma0 = {sigma0}: use a positive value"));
+                    }
+                    Potential::Solitonic { sigma0 }
+                }
+                p => return Err(format!("[initial_data] potential = \"{p}\": use \"mini\", \"self-interacting\" (with lambda) or \"solitonic\" (with sigma0)")),
+            };
+            if (id.contains_key("lambda") && !matches!(potential, Potential::SelfInteracting { .. })) || (id.contains_key("sigma0") && !matches!(potential, Potential::Solitonic { .. })) {
+                return Err("[initial_data] lambda goes with potential = \"self-interacting\", sigma0 with \"solitonic\"".into());
+            }
+            let list = match id.get("star") {
+                Some(toml::Value::Array(a)) if !a.is_empty() => a,
+                _ => return Err("[initial_data] kind = \"boson_star\" needs at least one [[initial_data.star]]".into()),
+            };
+            let mut stars = Vec::new();
+            for (i, v) in list.iter().enumerate() {
+                let sec = format!("initial_data.star {}", i + 1);
+                let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
+                check_keys(t, &sec, &["central_amplitude", "position", "velocity", "phase"])?;
+                let st = StarSpec { central_amplitude: num(t, &sec, "central_amplitude", None)?, position: vec3(t, &sec, "position")?, velocity: vec3(t, &sec, "velocity")?, phase: num(t, &sec, "phase", Some(0.0))? };
+                if !(st.central_amplitude > 0.0) {
+                    return Err(format!("[[{sec}]] central_amplitude must be positive"));
+                }
+                if st.velocity.iter().map(|v| v * v).sum::<f64>() >= 0.81 {
+                    return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity));
+                }
+                stars.push(st);
+            }
+            let superposition = match text(id, "initial_data", "superposition", if stars.len() == 2 { "adjusted" } else { "plain" })? {
+                "plain" => Superposition::Plain,
+                "adjusted" if stars.len() == 2 => Superposition::Adjusted,
+                "adjusted" => return Err(format!("[initial_data] superposition = \"adjusted\" (Helfer et al. 2021) is for two stars, not {}", stars.len())),
+                s => return Err(format!("[initial_data] superposition = \"{s}\": use \"plain\" or \"adjusted\"")),
+            };
+            let dr = num(id, "initial_data", "dr", Some(1e-3))?;
+            if !(dr > 0.0 && dr <= 0.05) {
+                return Err(format!("[initial_data] dr = {dr}: the radial step of the equilibrium solve, 0 < dr ≤ 0.05"));
+            }
+            InitialDataSpec::BosonStar(BosonStarSpec { potential, superposition, stars, dr })
         }
         "" => return Err("[initial_data] kind is required".into()),
         other => {

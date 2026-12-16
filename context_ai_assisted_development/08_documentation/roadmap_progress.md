@@ -533,8 +533,23 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       piecewise-polytropic and tabulated data sets, adaptive refinement with imported data, the runs on the 4090.
       *Merged 15 Dec (0.9 release candidate, on main after 0.8.1; LORENE; FUKA in 0.10 with the frontier study). On the RTX 4090 (15 Dec, integration branch integrate-0.9): the integrated 0.9 GPU suite 43/43 incl. the slow tests, GR16 and GR17 passed on the card. GR15 included.*
 - [ ] 5h. Neutrino transport: a leakage scheme first, then a two-moment (M1) scheme.
-- [ ] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
+- [x] 5i. Complex scalar fields: boson stars (equilibrium data, stability, collisions) and self-interacting fields,
       as built-in matter models on the processor and the GPU.
+      *16 Dec 2026 (helper, worktree branch on release-0.9-rc 006f052; for 0.11): modules `complex_scalar`
+      (`ComplexScalarField`: φ_R, φ_I, Π = n^a∇_aφ, Ψ_i = ∂_iφ, ten fields; L&P 2023 / Helfer et al. 2021 conventions,
+      L = −½(∇φ̄·∇φ + V), G = μ = 1; potentials mini |φ|², self-interacting |φ|² + ½λ|φ|⁴, solitonic
+      |φ|²(1 − 2|φ|²/σ₀²)²; Noether charge on one grid and on the boxes) and `boson_star` (polar-areal shooting,
+      isotropic form, Lorentz boost, plain and adjusted superposition, Helfer et al. eqs. 43/45); run files `kind =
+      "boson_star"`, observer `noether`; boxes keep their matter when moved, merged or regridded (`Z4cGrid::empty_box`);
+      GPU `numerical_relativity_gpu::complex_scalar`, `GpuZ4c::for_grid` (`Matter::as_any`). Validation: Helfer et al.
+      Table 1 and Evstafyeva et al. 2023 Table 1 (five models, M and ω to 0.1 %), mini M_max = 0.6330 at √(4π)A =
+      0.2711 (ω 0.8530, N 0.6530, r₉₉ 7.86); 3D data constraints at order 3.9 (rest, v = 0.3); adjusted vs plain
+      superposition H 19× (mini, d = 101 M) and 28× (solitonic, d = 22.3 M) lower in the star; stable star (A = 0.07,
+      two levels, t = 12): ΔA 1.75 % → 0.61 % (h 0.6 → 0.45, order 3.7), ΔN 1.0e-3 → 3.2e-4; unstable star (A = 0.12,
+      +1 %) collapses (α_c < 0.1 at t = 24). GPU GF26, GF27, GR28 bit for bit (emulated). Run file
+      `benchmarks/runs/boson_stars/head_on_soli_adjusted.toml` (coarse). Open for the 0.11 benchmark: boxes that
+      follow boson stars (tracking), a resolution series of the head-on against Helfer et al.'s E_rad ≈ 6.3e-4 M
+      (+soli, d = 22.3 M), the unequal-mass superposition (Evstafyeva et al. 2023), the GPU tests on the RTX 4090.*
 - [ ] 5j. Massive vector fields (Proca), e.g. for superradiance and vector boson stars.
 - [ ] 5k. Modified gravity: scalar–Gauss–Bonnet type theories in a well-posed formulation, for tests of general
       relativity with mergers.

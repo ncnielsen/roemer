@@ -401,7 +401,7 @@ impl RefinedTree {
                 let grid = match keep {
                     Some(k) => self.levels[l][k].grid.clone(),
                     None => {
-                        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+                        let mut g = self.levels[l][0].grid.empty_box(n, h);
                         g.set_prescribed_boundary(true);
                         g
                     }
@@ -551,7 +551,7 @@ impl RefinedTree {
         if !fits(half, d, pnode.half_width(), hp) {
             return Err(format!("level {l}: merged box (half-width {half}) does not fit its parent: enlarge level {}", l - 1));
         }
-        let mut g = Z4cGrid::new(n, hc, Z4cBoundary::Sommerfeld);
+        let mut g = pnode.grid.empty_box(n, hc);
         g.set_prescribed_boundary(true);
         let parent = pnode.grid.raw().to_vec();
         let pn = pnode.grid.n();

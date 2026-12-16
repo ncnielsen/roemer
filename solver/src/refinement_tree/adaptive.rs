@@ -39,7 +39,6 @@
 
 use super::{Node, RefinedTree};
 use crate::z4c::{Z_ALPHA, Z_CHI};
-use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// What [`RefinedTree::plan_regrid`] returns: per level from `from` on, the cubes in the parent's lattice with
 /// their parent's index; and how many boxes were clipped.
@@ -520,7 +519,7 @@ impl RefinedTree {
                     nodes.push(Node { grid: self.levels[l][k].grid.clone(), origin: self.levels[l][k].origin, parent, older });
                     continue;
                 }
-                let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+                let mut g = pnode.grid.empty_box(n, h);
                 g.set_prescribed_boundary(true);
                 let st = g.raw().len() / n.pow(3);
                 let half = ((n - 1) / 2) as i64;
@@ -622,6 +621,7 @@ mod tests {
     use super::*;
     use crate::punctures::{brill_lindquist, InitialLapse, Puncture};
     use crate::refinement::nested_cubes;
+    use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
     use crate::z4c::{Z4cParams, Z_CHI};
 
     fn filled(lo: [i64; 3], hi: [i64; 3]) -> Vec<[i64; 3]> {

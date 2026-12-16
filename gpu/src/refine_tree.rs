@@ -61,7 +61,7 @@ impl GpuRefinedTree {
     /// The tree `r` (fields, time, layout, time history) on the GPU.
     pub fn new(r: &RefinedTree) -> Result<Self, String> {
         let g0 = &r.levels[0][0].grid;
-        let mut z0 = GpuZ4c::new(g0.n(), g0.h(), g0.raw().len() / g0.n().pow(3), g0.raw())?;
+        let mut z0 = GpuZ4c::for_grid(g0, Storage::Rk4)?;
         z0.set_radpower(g0.radpower())?;
         let k = z0.gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict", "rf_shift"])?;
         let b0 = Self::gbox(z0, None, [0.0; 3], 0)?;

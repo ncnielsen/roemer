@@ -203,6 +203,10 @@ pub(crate) fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
     if !g.periodic {
         r.levels[0][0].grid.set_radpower(Some(1.0));
     }
+    // boson stars: every box carries the complex scalar field (roadmap 5i)
+    if let InitialDataSpec::BosonStar(b) = &rf.initial_data {
+        crate::boson_star::attach_matter(&mut r, b.potential);
+    }
     Ok(r)
 }
 
@@ -292,6 +296,8 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
                 fill_lorene(&mut node.grid, node.origin, &data, spec, lapse)?;
             }
         }
+        // boson stars (roadmap 5i): solved once, then evaluated on every box (global coordinates)
+        InitialDataSpec::BosonStar(spec) => spec.data()?.fill_tree(r),
         InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
     }
     let _ = psi;
@@ -472,8 +478,9 @@ pub fn describe(rf: &RunFile) -> String {
         (g.points - 1) as f64 / 2.0 * g.spacing,
         (g.points - 1) as f64 / 2.0 * g.spacing / (1u64 << (g.levels - 1)) as f64,
         pts as f64 / 1e6,
-        // about nine copies of the 22 fields per point (state, RK4 stages, the parent states for the bands)
-        pts as f64 * 22.0 * 8.0 * 9.0 / 1e9
+        // about nine copies of the 22 fields per point (state, RK4 stages, the parent states for the bands), 32 with
+        // the complex scalar field of boson stars
+        pts as f64 * if matches!(rf.initial_data, InitialDataSpec::BosonStar(_)) { 32.0 } else { 22.0 } * 8.0 * 9.0 / 1e9
     );
     if let Some(c) = g.chains_from {
         if g.common_points != g.points {
@@ -533,6 +540,14 @@ pub fn describe(rf: &RunFile) -> String {
                 bytes * n as f64 / 1e9
             );
         }
+    }
+    if let InitialDataSpec::BosonStar(b) = &rf.initial_data {
+        s += &format!(
+            "; initial data: {} boson star(s), {} potential, {} superposition; the complex scalar field (10 fields) on every box",
+            b.stars.len(),
+            b.potential.name(),
+            if b.stars.len() == 1 { "no" } else if b.superposition == crate::boson_star::Superposition::Adjusted { "adjusted (Helfer et al. 2021)" } else { "plain" }
+        );
     }
     if let InitialDataSpec::Lorene(spec) = &rf.initial_data {
         let gauge = if spec.gauge_from_data { "lapse and shift from the data set" } else { "standard initial gauge ([gauge] initial_lapse, zero shift)" };
@@ -1028,6 +1043,8 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             "track" => std::iter::once("t".to_string()).chain((1..=tracked.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
             "psi4" => vec!["t".into(), "abs_psi4_20".into(), "abs_psi4_22".into(), "E_rad".into()],
             "waves" => waves_columns(o, &r),
+            "noether" if matches!(rf.initial_data, InitialDataSpec::BosonStar(_)) => vec!["t".into(), "N".into(), "max_abs_phi".into()],
+            "noether" => return Err("observer noether: the boson number of the complex scalar field (initial_data kind = \"boson_star\")".into()),
             "tracers" => return Err("observer tracers: tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)".into()),
             k => return Err(format!("observer {k}")),
         };
@@ -1154,6 +1171,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                     let (rad, nt) = (key_f64(o, "radius", 0.8 * half_width(&r, 0)), key_usize(o, "n_theta", 16));
                     vec![t, r.levels[0][0].grid.adm_mass(rad, nt), r.levels[0][0].grid.adm_angular_momentum_z(rad, nt)]
                 }
+                "noether" => vec![t, crate::complex_scalar::noether_charge_tree(&r), crate::complex_scalar::max_amplitude_tree(&r)],
                 "horizon" => {
                     let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
                     let centre = match o.integer("puncture") {

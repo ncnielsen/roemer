@@ -20,6 +20,7 @@
 //! neighbouring threads read neighbouring memory. [`cpu_wave_rk4`] (the scalar wave equation with the Z4c grid's
 //! stencils and RK4) is the CPU reference of the infrastructure's own check.
 
+pub mod complex_scalar;
 pub mod device;
 pub mod eos;
 #[cfg(feature = "hip")]
@@ -509,6 +510,13 @@ pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::z4c_gr
     Ok((d, s))
 }
 
+/// The GPU form of a built-in matter model other than Maxwell (which the default kernels hold): the complex scalar
+/// field. `None` for vacuum, Maxwell and matter this crate does not know.
+pub fn builtin_gpu_matter(m: &dyn numerical_relativity::matter::Matter) -> Option<Box<dyn GpuMatter>> {
+    let any = m.as_any()?;
+    any.downcast_ref::<numerical_relativity::complex_scalar::ComplexScalarField>().map(|c| Box::new(*c) as Box<dyn GpuMatter>)
+}
+
 impl GpuMatter for numerical_relativity::matter::Maxwell {
     fn cuda_source(&self) -> String {
         MAXWELL_CUDA.to_string()
@@ -681,6 +689,15 @@ impl GpuZ4c {
             return Err(format!("{nf} fields per point: use GpuZ4c::with_matter for matter other than Maxwell"));
         }
         Self::with_source(n, h, nf, point_major, storage, default_z4c_source())
+    }
+
+    /// The GPU grid of a processor grid, with the kernels of its matter: vacuum and Maxwell built in, and the
+    /// built-in matter models found by [`builtin_gpu_matter`] (the complex scalar field of boson stars).
+    pub fn for_grid(g: &numerical_relativity::z4c_grid::Z4cGrid, storage: Storage) -> Result<Self, String> {
+        match g.matter().and_then(builtin_gpu_matter) {
+            Some(m) => Self::with_matter(g.n(), g.h(), g.raw(), storage, &*m),
+            None => Self::with_storage(g.n(), g.h(), g.raw().len() / g.n().pow(3), g.raw(), storage),
+        }
     }
 
     /// Z4c coupled to a user matter model: its CUDA functions are compiled into the kernels.
