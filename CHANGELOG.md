@@ -53,16 +53,19 @@ All notable changes are recorded here. The format follows
   eq. 23 with the collisional sources implicit per cell (Newton with R22's Jacobian, eqs. 33–48; χ = 1/3 fallback),
   N by eq. 31, the asymptotic-preserving flux (eqs. 24–30, with the odd–even fix), metric terms; opacities and
   emissivities from the leakage's rates with equilibrium neutrinos, Kirchhoff's law, the opacity correction
-  (ε/ε_eq)²; exchange with τ, S_i, D Y_e conservative to round-off (scaled down where τ < 0 or Y_e leaves the
-  table); the radiation's stress-energy in Z4c's source; on refined grids prolongation with limits, restriction,
+  (ε/ε_eq)²; exchange with τ, S_i, D Y_e conservative to round-off (where τ would go negative the changes of E
+  and F are scaled down, where Y_e would leave the table those of N_νe and N_ν̄e, apart); the radiation's stress-energy in Z4c's source; on refined grids prolongation with limits, restriction,
   refluxing; checkpoints; `FluidTree::enable_m1`, `radiation_total`, `conserved_with_radiation`, `m1_left`,
   `m1_luminosities`. `neutrinos::CellRates` also gives the absorption and scattering opacities apart. Run files:
   `EvolutionSpec::neutrinos` is now a `NeutrinoSpec` (leakage or M1). GPU: `m1.cu` (the same operations), bit for
   bit (emulated: GF24 device functions, also as C++; GF25 one level; GR27 refined, coupled and Cowling, zero
   rates). Tests (R22 sec. 4): closure limits, Jacobian, equilibration, diffusion (static, moving), a beam through a
-  velocity jump, shadow, homogeneous sphere, conservation, refluxing, zero rates, LS220 hot star (ignored test).
-  Not yet: R22's weak-equilibrium blackbody, explicit thin-limit sources, redshifted luminosities. Open: a ν̄_e mode
-  growing at the coarse–fine interface in the LS220 hot star on two levels after t ≈ 30 (one level stable).
+  velocity jump, shadow, homogeneous sphere, conservation, refluxing, zero rates, matter at the table's edge of
+  Y_e on two levels, LS220 hot star on one and two levels to t = 60 (ignored test). The ν̄_e mode that grew next to
+  the refined box in the LS220 star on two levels (failing near t = 50) was the exchange's limit: one factor for all
+  of a cell's changes switched off the opacities of cells at LS220's lowest Y_e (0.035, the star's outer layers),
+  where the radiation then streamed freely through matter of κΔx ~ 10²; the limits are now apart (above). Not yet:
+  R22's weak-equilibrium blackbody, explicit thin-limit sources, redshifted luminosities.
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

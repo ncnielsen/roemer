@@ -134,7 +134,10 @@ R22's numbers, are written out at the top of `solver/src/m1.rs`.
   R22's Jacobian (eqs. 33–48) from R22's initial guess; where it does not converge, with χ = 1/3 (as R22). N follows
   from the updated (E, F_i). The fluid is frozen during the radiation's step and then takes exactly what the
   radiation's sources gave (τ, S_i and D Y_e), so energy, momentum and lepton number are conserved to round-off;
-  where that would make τ negative or Y_e leave the table, the cell's exchange is scaled down.
+  where that would make τ negative, the changes of E and F are scaled down, and where Y_e would leave the table,
+  those of the ν_e and ν̄_e number densities (R22 limit "the changes in the radiation quantities" that would do
+  so). The two limits are kept apart on purpose: a cell at the table's edge of Y_e (LS220's lowest, 0.035, is where
+  the cold star's outer layers sit) still thermalizes its radiation and damps its flux.
 - **Transport** (R22 sec. 3.1). Per variable a centred flux blended with the Lax–Friedrichs flux by a minmod
   limiter, the blend switched off at high optical depth (A = min(1, 1/(Δx κ))): at κΔx ≫ 1 the scheme becomes the
   centred one, which gives the right diffusion without resolving the mean free path (asymptotic preserving).
@@ -167,18 +170,22 @@ a step (on the GPU too).
 | Refluxing: a pulse through a refined box's edge | radiation conserved to 3 × 10⁻¹⁴ (2 × 10⁻² without refluxing) |
 | Zero rates | coupled to Z4c on two levels, bit for bit the run without neutrinos |
 | Run file with `scheme = "m1"` | keys checked; stopped and resumed, bit for bit |
-| LS220 (`NR_EOS_TABLE=… cargo test … m1_hot_star_with_a_real_table -- --ignored`): the leakage's hot star (1.5 M_☉, heated to 10 MeV), Cowling, radiation from equilibrium, to t = 30 (0.15 ms) | through r = 10 (15 km) at t = 15: L = 0.95, 1.06, 1.87 × 10⁵² erg/s (one level), 1.09, 1.45, 3.35 × 10⁵² (two levels) for ν_e, ν̄_e, ν_x; the leakage's emission 1.63, 1.73, 0.49 × 10⁵²; mean energies 18–29 MeV (leakage 30, 35, 22) |
-| GPU (emulated; on the card still to run) | the device functions compiled as C++ give the processor's values bit for bit (GF24, 71 280 values at 216 states, Minerbo and Eddington); a hot star on one level (GF25) and on two levels (GR27), coupled and Cowling, every value equal after every step; zero rates on the GPU equal the run without neutrinos |
+| Matter at the table's edge of Y_e (Y_e = 0.01, the synthetic table's lowest; 10¹⁴ g/cm³, 5–10 MeV; two levels; ν_e's E and N halved and every species given F = 0.9 E) | after 4 coarse steps the flux is damped (|F|/E ≤ 0.002, 0.11, 0.05 for ν_e, ν̄_e, ν_x at κΔx ≥ 20, 2.3, 2.2) and ν_e's E within 2 % of equilibrium, Y_e in the table, totals conserved to 2 × 10⁻¹³; with one limiting factor for all of a cell's changes (before the fix) |F|/E stayed 1.00 and ν_e's E up to 64 % off |
+| LS220 (`NR_EOS_TABLE=… cargo test … m1_hot_star_with_a_real_table -- --ignored`): the leakage's hot star (1.5 M_☉, heated to 10 MeV), Cowling, radiation from equilibrium, to t = 60 (0.30 ms) | both runs reach t = 60 (two levels failed near t = 50 before the fix); through r = 10 (15 km) at t = 15: L = 0.54, 0.75, 1.36 × 10⁵² erg/s (one level), 0.73, 0.67, 1.34 × 10⁵² (two levels) for ν_e, ν̄_e, ν_x; the leakage's emission 1.63, 1.73, 0.49 × 10⁵²; mean energies 18–34 MeV (leakage 30, 35, 22) |
+| GPU (emulated; on the card still to run) | the device functions compiled as C++ give the processor's values bit for bit (GF24, 71 496 values at 216 states, Minerbo and Eddington); a hot star on one level (GF25) and on two levels (GR27), coupled and Cowling, every value equal after every step; zero rates on the GPU equal the run without neutrinos |
 
-**The hot star against the leakage.** ν_e and ν̄_e agree with the leakage's emission within a factor of about 1.6;
-ν_x comes out 4–7 times higher and the mean energies lower. The differences are expected from the schemes: the
-leakage's emission is the matter's, damped by an estimated diffusion time (D = 6, "to be calibrated") along
-city-block paths, at t = 0; M1 measures what actually crosses the sphere, after transport, absorption and
-re-emission, while the star (heated to 10 MeV everywhere above 10¹⁰ g/cm³, far from equilibrium and from
-hydrostatic balance) cools, expands and changes Y_e, and the heavy-lepton neutrinos of its hot, semi-transparent
-outer layers stream out freely (the leakage damps them by its optical depths; M1's ν_x absorption is only the
-small κ_a = η/B of the pair processes, so little of that emission is reabsorbed). A steady state is not reached in 0.15 ms; the numbers compare orders
-of magnitude, not a converged luminosity.
+**The hot star against the leakage.** ν_e and ν̄_e come out 2–3 times below the leakage's emission, ν_x about 2.8
+times above it, with one and two levels within 35 % of each other at t = 15. The differences are expected from
+the schemes: the leakage's emission is the matter's, damped by an estimated diffusion time (D = 6, "to be
+calibrated") along city-block paths, at t = 0; M1 measures what actually crosses the sphere, after transport,
+absorption and re-emission, while the star (heated to 10 MeV everywhere above 10¹⁰ g/cm³, far from equilibrium and
+from hydrostatic balance) cools, expands and changes Y_e, and the heavy-lepton neutrinos of its hot,
+semi-transparent outer layers stream out freely (the leakage damps them by its optical depths; M1's ν_x absorption
+is only the small κ_a = η/B of the pair processes, so little of that emission is reabsorbed). A steady state is not
+reached; the numbers compare orders of magnitude, not a converged luminosity. Later (t = 45–60) the ν̄_e mean
+energy through r = 10 rises to 44–57 MeV: the star's outer layers sit at LS220's lowest Y_e, where the ν_e and ν̄_e
+number exchange is held while their energy exchange goes on, so there the radiation's number, and with it its mean
+energy, is not physical. A table reaching lower Y_e (R22's go to 0) avoids this.
 
 ### Where it differs from THC_M1, and what is not there yet
 
@@ -189,11 +196,13 @@ of magnitude, not a converged luminosity.
 - The opacity correction is capped (our guard; R22 state none).
 - The non-linear solve is Newton's method with R22's Jacobian rather than the GSL's Powell hybrid method.
 - The heavy-lepton species are one evolved species for all four.
-- **Open: a growing mode on refined grids.** The LS220 hot star (below) runs stably on one level to the end of the
-  test (t = 45 code units, 0.22 ms), but on two levels a ν̄_e mode grows at the coarse–fine interface from about
-  t = 30 (0.15 ms) on and stops the run near t = 50 (failed primitive recovery). It is not the refluxing (it grows
-  without it too) nor the interface's fluxes alone (Lax–Friedrichs fluxes on the fine box's edge faces did not
-  stop it). Until it is found, M1 on refined grids is for tests, not for production runs.
+- Where the matter's Y_e would leave the table, only the ν_e and ν̄_e number changes are limited (see Time
+  stepping). Until 16 Dec one factor scaled all of a cell's changes: at the table's edge of Y_e that switched the
+  cell's opacities off, the radiation streamed freely through matter of κΔx ~ 10² (|F| = E at 10¹⁴ g/cm³), and in
+  the LS220 hot star on two levels this grew at the stellar surface, just outside the refined box, until the
+  primitive recovery failed near t = 50. It was not a refinement effect (the same free streaming was present on one
+  level, which only survived longer); with the limits apart both runs reach t = 60, and M1 on refined grids is no
+  longer restricted to tests.
 - Luminosities are not redshifted to infinity; the flux through a sphere is taken from the cell containing each
   quadrature node (no interpolation).
 

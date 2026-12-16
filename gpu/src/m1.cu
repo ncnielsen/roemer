@@ -436,20 +436,21 @@ EOS_FN void m1_exchange_of(const double* delta, double* o) {
     o[4] = -(delta[0] - delta[M1_NV]);
 }
 
-// m1::theta
-EOS_FN double m1_theta(const double* prm, const double* ex, double tau, double d, double dye) {
-    double th = 1.0;
-    if (ex[0] < 0.0 && tau + ex[0] < 0.0) th = tau > 0.0 ? tau / -ex[0] : 0.0;
+// m1::theta: th[0] = θ_E (energy, momentum; τ ≥ 0), th[1] = θ_N (lepton number; Y_e in the table)
+EOS_FN void m1_theta(const double* prm, const double* ex, double tau, double d, double dye, double* th) {
+    double te = 1.0;
+    if (ex[0] < 0.0 && tau + ex[0] < 0.0) te = tau > 0.0 ? tau / -ex[0] : 0.0;
+    double tn = 1.0;
     double lo = d * prm[M1_YE_MIN], hi = d * prm[M1_YE_MAX];
-    if (ex[4] < 0.0 && dye + ex[4] < lo) {
-        double t = dye > lo ? (dye - lo) / -ex[4] : 0.0;
-        th = fmin(th, t);
-    }
-    if (ex[4] > 0.0 && dye + ex[4] > hi) {
-        double t = dye < hi ? (hi - dye) / ex[4] : 0.0;
-        th = fmin(th, t);
-    }
-    return th;
+    if (ex[4] < 0.0 && dye + ex[4] < lo) tn = dye > lo ? (dye - lo) / -ex[4] : 0.0;
+    if (ex[4] > 0.0 && dye + ex[4] > hi) tn = dye < hi ? (hi - dye) / ex[4] : 0.0;
+    th[0] = te;
+    th[1] = tn;
+}
+
+// m1::theta_of: E, F_i θ_E; N of ν_e, ν̄_e θ_N; N of ν_x 1
+EOS_FN double m1_theta_of(const double* th, int s, int k) {
+    return k > 0 ? th[0] : (s == 2 ? 1.0 : th[1]);
 }
 
 // m1::cell_flux (mo: 3 × M1_NMOM)
@@ -701,11 +702,12 @@ extern "C" __global__ void m1_update(const double* __restrict__ base, const doub
         double ex[5];
         m1_exchange_of(delta, ex);
         double* uu = u + p * 5;
-        double th = m1_theta(prm, ex, uu[4], uu[0], dye[p]);
-        if (th < 1.0) {
+        double th[2];
+        m1_theta(prm, ex, uu[4], uu[0], dye[p], th);
+        if (th[0] < 1.0 || th[1] < 1.0) {
             for (int v = 0; v < M1_NR; v++) {
                 double w = base[p * M1_NR + v] + dt * rate[v];
-                x[v] = w + th * delta[v];
+                x[v] = w + m1_theta_of(th, v / M1_NV, v % M1_NV) * delta[v];
             }
             m1_limit_cell(x, m + MGI);
             double d2[M1_NR];
