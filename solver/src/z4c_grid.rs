@@ -193,6 +193,17 @@ impl Z4cGrid {
         PeriodicConstraints { hamiltonian_linf: hl, hamiltonian_l2: (h2 / c).sqrt(), momentum_linf: ml, momentum_l2: (m2 / c).sqrt() }
     }
 
+    /// H and the covariant M_i at every point of a periodic grid, in point order (with the grid's matter, as
+    /// [`Self::periodic_constraints`]): for constraint-solved initial data and the cosmological constraint norms
+    /// (roadmap 7g, [`crate::cosmology`]).
+    pub fn periodic_constraint_vectors(&self) -> Vec<(f64, [f64; 3])> {
+        assert_eq!(self.boundary, Z4cBoundary::Periodic, "periodic_constraint_vectors needs a periodic grid");
+        let [nx, ny, nz] = self.dims;
+        let mut out = Vec::with_capacity(nx * ny * nz);
+        self.constraint_sweep([0..nx, 0..ny, 0..nz], None, |_| true, |_, ham, mom, _, _| out.push((ham, mom)));
+        out
+    }
+
     /// The Hamiltonian constraint H and |M| = (γ^ij M_i M_j)^½ at every point (x-major order, as the grid's
     /// points), with the matter source from outside the grid if given (as [`Self::constraints_in_shell_with`]).
     /// NaN within 4 points of a face of a radiative grid, where the stencils would leave the grid; a periodic

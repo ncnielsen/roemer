@@ -1,0 +1,151 @@
+# Cosmology: radiation, curvature perturbations and their gravitational waves
+
+*Since release 0.11 (roadmap 7g), on the processor and on the GPU (NVIDIA and AMD), equal bit for bit.*
+
+Large primordial curvature perturbations make gravitational waves when they re-enter the Hubble horizon during
+radiation domination: the *scalar-induced* gravitational waves. The standard calculation treats the perturbations
+linearly and the waves at second order. Ning, Zeng, Cai and Wang (2026) computed them for the first time in full
+general relativity, with numerical relativity on a periodic box (Letter arXiv:2612.13329, companion
+arXiv:2612.13345). This chapter describes what Roemer has for the same calculation: the radiation fluid, the
+cosmological gauge, the random initial data and the spectrum. Equation numbers refer to those papers (SM: the
+Letter's Supplemental Material).
+
+## The universe in the box
+
+A cosmological run evolves the Einstein equations (BSSN by default, the papers' choice; Z4c, CCZ4 and Z4cc also
+work) coupled to a perfect fluid with p = ρ/3 on a periodic cube of side L. There is no rest-mass density: the
+fluid's evolved variables are the densitized energy and momentum (Ẽ, S̃_i) = √γ (E, S_i), with E = (ρ + p)W² − p,
+S_i = (ρ + p)W² v_i (SM Eq. S5), in flux-conservative form with the fluxes and geometric sources of SM Eqs. S8–S9.
+Because the equation of state is linear, the primitive variables follow without iteration (SM Eqs. S10–S11):
+
+ρ = √(4E² − 3S²) − E,   v^i = γ^ij S_j/(E + p),   S² = γ^ij S_i S_j.
+
+The numerics are the papers' (SM Eqs. S12–S13): WENO-Z5 reconstruction of (ρ, v^i) with the exponent p = 2 and
+ε = 10⁻¹², the metric interpolated to the faces at fourth order, the HLLE flux with the relativistic acoustic
+speeds (c_s = 1/√3), fourth-order differences for the spacetime and the sources, classical RK4, and no
+Kreiss–Oliger dissipation unless you ask for it (it then acts on the spacetime only).
+
+**The FLRW reference and the gauge.** The reference radiation-dominated universe has a_ref = H₀τ, ℋ_ref = 1/τ,
+H_ref = 1/(H₀τ²), starting at τ_ini = 1/H₀ with a_ref = 1 (SM Eq. S17). The shift is zero and the lapse obeys the
+conformal-time 1+log condition (Letter Eq. 2; companion Eq. 18)
+
+∂_τ α = ℋ_ref α − μ_L a_ref α (K − K_ref),   K_ref = −3H_ref,
+
+whose homogeneous solution is α = a_ref: the coordinate time is conformal time. The papers' baseline is μ_L = 4.
+The time step is Δτ = min(C_CFL Δx, C_H/ℋ_ref) with C_CFL = 0.25 and C_H = 0.01 (SM Eq. S16): the second term
+resolves the rapid early expansion: it keeps Δ ln a_ref = 0.01 per step until the grid limit takes over (at
+τ = 0.3 in the papers' production run, about 2300 steps in all). Constraint damping and
+dissipation make no assumption about K: with BSSN there is no damping at all, and Z4c's damping terms scale with
+the lapse.
+
+## Initial data
+
+The curvature perturbation ζ(x) is a Gaussian random field with the lognormal spectrum (Letter Eq. 1)
+
+𝒫_ζ(k) = A_ζ/(√(2π) σ) exp[−ln²(k/k⋆)/(2σ²)],   A_ζ = ∫𝒫_ζ d ln k,
+
+in the convention of SM Eq. S14. On the lattice each Fourier mode n gets a complex Gaussian amplitude with
+variance L³P_ζ(k), P_ζ = 2π²𝒫_ζ/k³, drawn from a generator seeded by the run's `seed` and the mode's wave vector
+alone (SplitMix64 and Box–Muller); the other half of k-space is the complex conjugate, so ζ is real; the mean and
+the Nyquist modes are zero. Two consequences: the same seed gives the same realization at every resolution (a
+convergence study sees one field), and changing A_ζ scales one realization, as the papers' amplitude scans do. The
+FFT is `rustfft`.
+
+The geometry is the growing-mode long-wavelength solution in constant-mean-curvature slicing with normal threading
+(Shibata & Sasaki 1999; Harada et al. 2015), in the BSSN form of Ning, Cai, Wang & Yoo 2026 (arXiv:2608.13206,
+Eqs. 16–17): χ = e^{−2ζ}(1 + f/(2H₀²)), γ̃_ij = δ_ij − p_ij/(3H₀²), K = −3H₀, Ã_ij = p_ij/(3H₀),
+α = 1 − f/(2H₀²), with f and p_ij built from the first and second derivatives of ζ (taken spectrally). The fluid
+then comes from the constraints: E = (R + K² − K_ijK^ij)/16π and S_i = (D_jK^j_i − D_iK)/8π with the evolution's
+fourth-order differences, so the initial data satisfy both constraints to round-off. The papers choose H₀/k⋆ = 5.
+
+## The gravitational-wave spectrum
+
+The spectrum is extracted as the Letter does (Eqs. 3–4, SM Eqs. S21–S30). The proper volume defines a scale factor
+a_V = (V/L³)^{1/3} and volume averages ⟨X⟩_V; the expansion rate in the volume's time is
+H_V = −⟨αK⟩_V/(3⟨α⟩_V). The metric perturbation q_ij = γ_ij/a_V² − δ_ij gives
+
+D_ij = ∂_τ q_ij/⟨α⟩_V,   ∂_τ q_ij = [−2αK_ij − 2𝓗_V γ_ij]/a_V²,   𝓗_V = −⟨αK⟩_V/3,
+
+whose Fourier transform is projected onto its transverse-traceless part with the lattice momentum of the
+fourth-order derivative, k_L = [8 sin(kΔx) − sin(2kΔx)]/(6Δx), and averaged over shells:
+
+Ω_GW(k) = k³/(24π² L³ H_V²) ∫dΩ_k/(4π) Σ_ij |D̂^TT_ij(k)|².
+
+Shell m holds the modes with round(|n|) = m, at k = 2πm/L, up to N/2. The observer also writes the variant of the
+companion paper (Eq. 42), which projects D^Ã_ij = −2Ã_ij instead. For comparison, `cosmology::second_order` evolves
+the papers' realization-matched second-order reference (SM Eqs. S18–S20: the linear Φ and the induced tensor h_ij
+on the FLRW background, Φ = 2ζ/3 initially) on the same lattice with the same steps, and its spectrum uses h′_ij/a_ref
+and H_ref.
+
+## A run file
+
+```toml
+format = 2
+[grid]
+points = 256
+length = 6.283185307179586     # L = 2π (or spacing = L/points)
+[initial_data]
+kind = "curvature_perturbation" # or "flrw": the homogeneous universe (only h0)
+a_zeta = 1e-6
+sigma = 0.05
+k_star = 20.0
+h0 = 100.0
+seed = 1
+[gauge]
+lapse = "cosmological"
+mu_l = 4.0
+scheme = "bssn"
+[evolution]
+t_end = 6.283185307179586      # final τ: k⋆τ = 40π, the papers' final epoch
+device = "gpu"
+[[observe]]
+kind = "gw_spectrum"
+every = 0.628
+[[observe]]
+kind = "flrw"
+every = 0.1
+[[observe]]
+kind = "constraints"
+every = 0.1
+```
+
+The keys are in the [run-file reference](run-files.md#cosmology). `roemer check` prints the box, the number of
+steps and the memory. The observers write:
+
+- `gw_spectrum`: series `gw_spectrum` and `gw_spectrum_at` with columns `t`, `a_V`, `H_V`, `omega_1` … `omega_{N/2}`
+  (Ω_GW in shell m), and `gw_spectrum_k` with the shells' wave numbers.
+- `flrw`: `t`, `a_V`, `H_V`, `alpha_V`, `rho_V` (the volume average of ρ), and the reference's `a_ref`, `H_ref`,
+  `rho_ref`.
+- `constraints`: `t`, `H_l2`, `M_l2`, the norms of SM Eq. S32 (‖M‖ with δ^ij).
+
+**Cost.** One RK4 step updates 26 values per point. On the GPU the box is padded with three ghost layers (the
+periodic boundary) and needs 872 bytes per padded point: 256³ takes 15.7 GB (an RTX 4090 holds it), the papers'
+512³ takes 121 GB, more than an H100's 80 GB; an H200 (141 GB) holds it. The papers' production runs take about
+2300 steps at 512³.
+
+## Checks
+
+- The recovery inverts the conserved variables to round-off (10⁻¹⁴) for speeds up to 0.99.
+- The homogeneous universe follows a = a_ref, α = a, K = K_ref and ρ ∝ a⁻⁴ from a = 1 to 100 to 1.4 × 10⁻⁵ (BSSN; 3 × 10⁻⁶ Z4c) at C_H = 0.01, with
+  the error falling at fourth order in C_H (BSSN and Z4c).
+- A linear sound wave on a periodic line converges at fourth order (orders 4.96 and 3.86 between 16, 32 and 64
+  points).
+- The TT projector keeps a transverse-traceless lattice wave whole and removes its longitudinal and trace parts to
+  round-off; Ω_GW of a plane wave is the analytic value to 10⁻¹⁵.
+- The initial data satisfy the Hamiltonian and momentum constraints to round-off.
+- The papers' Fig. 1 comparison at reduced size (test `sigw_matches_second_order`, 32³, k⋆L/2π = 2, A_ζ = 10⁻⁴,
+  to k⋆τ = 40π): full GR and the realization-matched second-order reference have the same spectral shape and peak,
+  the metric and Ã_ij estimators agree to 1 %, and full GR lies 22 % above second order in peak height and
+  integrated power. Whether that excess falls with resolution, as the papers' percent-level agreement at 512³
+  suggests, is still to be measured. At this size A_ζ = 10⁻⁶ cannot be tested: the linear scalar modes leak into the
+  TT projection on the lattice (the evolution's diagonal second derivatives are not the products of first
+  derivatives the projector assumes), with power relative to the induced waves of about (k⋆Δx)⁸/(324 A_ζ): 30 at 32³
+  with k⋆L/2π = 4 and A_ζ = 10⁻⁶, 4 % at the papers' 512³.
+- GPU tests GF28 (periodic Z4c in vacuum with the moving-puncture gauge) and GF29 (the radiation universe):
+  every value equal to the processor's after several steps.
+
+## Not yet
+
+Refined grids for cosmology, the papers' other gauges (cosmic-time lapse, Gamma-driver shift) and the PBH
+abundance estimate. The peak structure at k/k⋆ = n/√3 and the suppression at A_ζ ≳ 10⁻² need the production
+resolution (256³ to 512³), on a GPU.

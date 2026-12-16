@@ -50,6 +50,9 @@
 
 
 pub mod boundary;
+/// Cosmology in full GR: radiation, the FLRW gauge, Gaussian curvature perturbations and their induced
+/// gravitational waves on a periodic box (roadmap 7g).
+pub mod cosmology;
 /// Equations of state: the Γ-law ideal gas and piecewise polytropes with a thermal part (roadmap 5e).
 pub mod eos;
 /// 3D output for ParaView and VisIt (XDMF + HDF5): the `fields` observer.

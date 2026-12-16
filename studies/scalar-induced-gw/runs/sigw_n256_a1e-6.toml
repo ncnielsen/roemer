@@ -1,0 +1,36 @@
+# Scalar-induced gravitational waves in full GR (Ning, Zeng, Cai & Wang 2026, arXiv:2612.13329, SM Eq. S17):
+# L = 2π, k⋆ = 20, H₀ = 100, σ = 0.05, final epoch k⋆τ = 40π; N = 256, A_ζ = 1e-6.
+format = 2
+[grid]
+points = 256
+length = 6.283185307179586
+[initial_data]
+kind = "curvature_perturbation"
+a_zeta = 1e-6
+sigma = 0.05
+k_star = 20.0
+h0 = 100.0
+seed = 1
+[gauge]
+lapse = "cosmological"
+mu_l = 4.0
+scheme = "bssn"
+[fluid]
+eos = "radiation"
+reconstruction = "wenoz"
+riemann = "hlle"
+[evolution]
+t_end = 6.283185307179586
+courant = 0.25
+hubble_courant = 0.01
+dissipation = 0.0
+device = "gpu"
+[[observe]]
+kind = "gw_spectrum"
+every = 0.6283185307179586
+[[observe]]
+kind = "flrw"
+every = 0.06283185307179586
+[[observe]]
+kind = "constraints"
+every = 0.3141592653589793

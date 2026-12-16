@@ -27,6 +27,7 @@
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
 //! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", or a kind a study provides (its keys kept as a table)
+//!                          # ("curvature_perturbation" and "flrw": a cosmological run, read by crate::cosmology::run)
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
@@ -423,6 +424,9 @@ pub enum InitialDataSpec {
     Lorene(LoreneSpec),
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
+    /// A radiation-dominated universe on a periodic box (`kind = "curvature_perturbation"` or `"flrw"`, roadmap 7g):
+    /// the whole file is read by [`crate::cosmology::run::parse`].
+    Cosmology(Box<crate::cosmology::run::CosmologySpec>),
 }
 
 impl InitialDataSpec {
@@ -492,6 +496,7 @@ impl std::fmt::Debug for InitialDataSpec {
             }
             Self::Lorene(x) => f.debug_tuple("Lorene").field(x).finish(),
             Self::Other { kind, table } => f.debug_struct("Other").field("kind", kind).field("table", table).finish(),
+            Self::Cosmology(c) => f.debug_tuple("Cosmology").field(c).finish(),
         }
     }
 }
@@ -838,6 +843,10 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         if !["format", "grid", "initial_data", "gauge", "evolution", "fluid", "observe"].contains(&k.as_str()) {
             return Err(format!("unknown section or key '{k}'"));
         }
+    }
+    // cosmological runs (roadmap 7g) have their own keys throughout: read by the cosmology module
+    if crate::cosmology::run::claims(&root) {
+        return crate::cosmology::run::parse(&root);
     }
     // the fluid (read first: its equation of state goes into the stars of [initial_data])
     let no_fluid = toml::Table::new();
