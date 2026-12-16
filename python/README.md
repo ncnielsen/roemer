@@ -1,4 +1,4 @@
-<p align="center"><img src="https://numericalsolution.com/img/roemer/roemer-lockup.svg" alt="Rømer" width="420"></p>
+<p align="center"><img src="https://numericalsolution.com/img/roemer/roemer-lockup.svg" alt="Roemer" width="420"></p>
 
 # Roemer for Python (`numerical-relativity`)
 
