@@ -6,6 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-16
+
+Documentation and packaging only; the code is 0.9.0's, every result the same bit for bit.
+
+### Changed
+- The pages on crates.io (`roemer`) and PyPI (`roemer`, `numerical-relativity`) are rewritten like the website's Get
+  started page: what you need, install, a first run, what else it does, the library and Python.
+- New logos: an R whose leg is a ray of light (Roemer) and an N with the same ray (Numerical Solution).
+
+### Removed
+- **Breaking:** the crate `numerical-relativity-tensor` (the first generation's general tensor library) and the
+  unpublished `legacy` crate are archived (branches `archive/tensor-core`, `archive/legacy`, tag `legacy-final`) and
+  removed from the workspace; every version of `numerical-relativity-tensor` is yanked on crates.io. Nothing in Roemer
+  used them.
+
 ## [0.9.0] — 2026-12-16
 
 Neutron-star mergers: fluids on refined grids on the processor and the GPU, higher-order fluid numerics, piecewise-polytropic equations of state with a thermal part, imported LORENE initial data with boxes that follow the stars, tracer particles, and the handling of a remnant's collapse to a black hole. The software has a name, **Roemer**: the program is `roemer` (`cargo install roemer`; `nr-run` and `nr-farm` are retired), the run farm is `roemer cluster`, study plugins are extensions. The benchmark merger (Study 4) has run through the inspiral and the merger at three resolutions, and the remnant collapsed to a black hole at two of them: horizon found at t = 4806 (coarse) and 3424 (medium); the fine run was stopped at t = 3534 before any collapse (its last horizon search, at t = 3528, found none). The collapse times do not converge (the published runs at N = 64 give about 3860), and after the coarse run's collapse its horizon's irreducible mass first rises and then falls, which a horizon cannot do: numerical error, so no black-hole mass is quoted from these runs. The study's page says what is known; the comparison with the published runs is still to come.
