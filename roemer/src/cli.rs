@@ -174,7 +174,12 @@ pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
         };
         if numerical_relativity::runfile::is_format_2(&text) {
             match numerical_relativity::runfile::parse(&text) {
-                Ok(rf) => specs2.push((f.clone(), text, rf)),
+                Ok(rf) => {
+                    for n in numerical_relativity::runfile::notes(&text) {
+                        eprintln!("{}: note: {n}", f.display());
+                    }
+                    specs2.push((f.clone(), text, rf))
+                }
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
         } else if let Some(p) = plugins.iter().find(|p| p.claims(&text)) {

@@ -4,25 +4,29 @@
 //! Roemer is open numerical-relativity software in Rust; this crate, `numerical-relativity`, is its core (the
 //! facade crate `roemer` re-exports it). The name honours Ole Rømer, who first measured the speed of light.
 //!
-//! Numerical relativity in Rust: the Einstein equations in the Z4c formulation (1+log
-//! lapse, Gamma-driver shift) on uniform 3D grids, coupled to matter through its
-//! stress-energy, with constraint-satisfying initial data, radiative outer boundaries and
-//! the standard measurements.
+//! Numerical relativity in Rust: the Einstein equations in the Z4c formulation (also CCZ4, Z4cc and BSSN; 1+log or
+//! harmonic lapse, Gamma-driver or harmonic shift) with fixed, moving and adaptive mesh refinement, black holes and
+//! neutron stars, the standard measurements, and run files that describe any of it.
 //!
-//! - **Evolution:** [`z4c_grid::Z4cGrid`] (fourth-order finite differences,
-//!   Kreiss–Oliger dissipation, Sommerfeld/NewRad boundaries); [`linear`] is Maxwell plus
-//!   linearised gravity, the linear partner of a run.
-//! - **Matter:** [`matter::Matter`], with [`matter::Maxwell`] built in. Your own matter
-//!   (a scalar field, a fluid) implements the trait; on the GPU it also supplies CUDA
-//!   device functions (`numerical_relativity_gpu::GpuMatter`).
-//! - **Running:** [`simulation::Simulation`] advances an [`simulation::Evolver`] (CPU here,
-//!   GPU in `numerical-relativity-gpu`) with [`simulation::Observer`]s and checkpoints.
-//! - **Measuring:** Ψ₄ on spheres and radiated energy and angular momentum ([`psi4`],
-//!   [`sphere`]); ADM mass and angular momentum, Komar angular momentum and quasi-local
-//!   storage, and the Hamiltonian and momentum constraints (methods of [`z4c_grid::Z4cGrid`]).
-//! - **Initial data:** [`initial_data`]: the conformal constraint solve for given
-//!   electromagnetic fields; [`punctures`] and [`two_punctures`]: black holes; [`xcts`]: the extended
-//!   conformal thin-sandwich equations for general free data, punctures and matter.
+//! - **Evolution:** [`z4c_grid::Z4cGrid`] (fourth-order finite differences, Kreiss–Oliger dissipation,
+//!   Sommerfeld/NewRad boundaries); [`linear`] is Maxwell plus linearised gravity, the linear partner of a run.
+//! - **Mesh refinement:** [`refinement_tree`]: nested boxes, boxes that follow punctures or stars, one chain of
+//!   boxes per object merged when they meet, and adaptive regridding from an error criterion.
+//! - **Matter:** [`matter::Matter`], with [`matter::Maxwell`] built in. Your own matter (a scalar field, a fluid)
+//!   implements the trait; on the GPU it also supplies device functions (`numerical_relativity_gpu::GpuMatter`).
+//! - **Fluids:** general-relativistic hydrodynamics in the Valencia formulation on one level ([`fluid3d`]) and on
+//!   refined grids ([`fluid_tree`]), with higher-order numerics ([`fluid_scheme`]), piecewise-polytropic equations
+//!   of state ([`eos`]), the atmosphere, hydro-excision and tracer particles ([`tracers`]).
+//! - **Initial data:** [`punctures`] and [`two_punctures`]: black holes (Brill–Lindquist, Bowen–York); [`xcts`]:
+//!   the extended conformal thin-sandwich equations for black holes and stars; TOV stars, boosted and superposed;
+//!   binary neutron stars imported from LORENE ([`lorene`]); [`initial_data`]: the conformal constraint solve for
+//!   given electromagnetic fields.
+//! - **Measuring:** apparent horizons with their spin and multipoles ([`horizon`]); Ψ₄ and its modes on spheres,
+//!   radiated energy and angular momentum ([`psi4`], [`sphere`], [`waveforms`]); ADM mass and angular momentum and
+//!   the Hamiltonian and momentum constraints (methods of [`z4c_grid::Z4cGrid`]); 3D output ([`fields_output`]).
+//! - **Running:** a run file ([`runfile`], TOML) run by [`runner`] (resumable from checkpoints; on the GPU through
+//!   `numerical-relativity-gpu`, bit for bit the processor's results), or [`simulation::Simulation`] advancing an
+//!   [`simulation::Evolver`] with [`simulation::Observer`]s from your own code.
 //!
 //! Units: G = c = 1 (Gaussian electromagnetic units).
 //!
@@ -41,8 +45,8 @@
 //! | [`matter::StressEnergy`] | ρ, S_i, S_ij, S | `eTtt eTtx … eTzz` (TmunuBase, the 4-tensor) |
 //! | [`z4c_grid::ConstraintReport`] | Hamiltonian, momentum constraints | `H`, `M1 M2 M3` |
 //!
-//! What it does not do yet: black holes, mesh refinement, several GPUs. See
-//! <https://numericalsolution.com> for the roadmap.
+//! Not yet: magnetic fields and tabulated nuclear equations of state (planned for release 0.10), and one run across
+//! several GPUs. See <https://numericalsolution.com> for the roadmap.
 
 
 pub mod boundary;
@@ -87,3 +91,15 @@ pub mod two_punctures;
 pub mod xcts;
 pub mod z4c;
 pub mod z4c_grid;
+
+/// The guide's Rust examples, compiled (and the light ones run) by `cargo test --doc`: the chapters whose examples
+/// use this crate alone (those with the GPU crate are in `numerical-relativity-gpu`, the plugin chapter in `roemer`).
+#[cfg(doctest)]
+mod guide_examples {
+    #[doc = include_str!("../../docs/guide/src/black-holes.md")]
+    mod black_holes {}
+    #[doc = include_str!("../../docs/guide/src/initial-data.md")]
+    mod initial_data {}
+    #[doc = include_str!("../../docs/guide/src/library.md")]
+    mod library {}
+}

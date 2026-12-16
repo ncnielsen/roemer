@@ -7,11 +7,11 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
-  it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
-  `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as
-  densities of their own instead of 10⁴ and 10⁶ ρ_atm), `atm_pressure_floor` (the recovery's lowest pressure, 10⁻¹⁶
-  before), and `atm_profile = { r0, power }` (ρ_atm (r₀/r)ⁿ beyond r₀, the fall-off of the Einstein Toolkit's
+- Atmosphere options for low floors and large grids (for 0.9), under `[fluid.atmosphere]`: `threshold` (D at or
+  below it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
+  `reset_below` and `cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as
+  densities of their own instead of 10⁴ and 10⁶ ρ_atm), `pressure_floor` (the recovery's lowest pressure, 10⁻¹⁶
+  before), and `profile = { r0, power }` (ρ_atm (r₀/r)ⁿ beyond r₀, the fall-off of the Einstein Toolkit's
   GRHydro). Why: every failed recovery at low floors (about 43 000 in runs of the imported binary at h = 1, floors
   10⁻¹⁰ to 10⁻¹⁶) was a star-surface cell with τ < D(W − 1), no pressure fitting, at the star's densities (D up to
   10⁻⁵); the fallbacks were tied to the floor, so below ρ_atm ≈ 10⁻¹¹ the runs stopped in their first steps. With
@@ -23,11 +23,11 @@ All notable changes are recorded here. The format follows
   decisions, a low-floor star on one level, the run-file keys, GPU test GF15 (a boosted star on three levels and on
   one, every option set). The three benchmark run files (`studies/neutron-star-merger/runs/bns_g2_45km_*.toml`) now
   use ρ_atm = 10⁻¹⁶ with the fallbacks at the densities of the 10⁻¹⁰ runs; guide: "Atmosphere" in the fluids chapter.
-- Higher-order fluid numerics (roadmap 5d, for 0.9), chosen under `[evolution]`: `fluid_reconstruction = "mc"`
+- Higher-order fluid numerics (roadmap 5d, for 0.9), chosen under `[fluid]`: `reconstruction = "mc"`
   (default), `"wenoz"` (fifth-order WENO-Z, Borges et al. 2008), `"ppm"` (Colella & Woodward 1984 as in Mignone,
-  Plewa & Bodo 2005, flattening without contact steepening) or `"mp5"` (Suresh & Huynh 1997); `fluid_riemann =
+  Plewa & Bodo 2005, flattening without contact steepening) or `"mp5"` (Suresh & Huynh 1997); `riemann =
   "hlle"` (default) or `"hllc"` (Mignone & Bodo 2005, solved in the face's Eulerian frame as Kiuchi et al. 2022 do);
-  `fluid_positivity = true` (the limiter of Hu, Adams & Shu 2013 in WhiskyTHC's form, Radice et al. 2014: each
+  `positivity = true` (the limiter of Hu, Adams & Shu 2013 in WhiskyTHC's form, Radice et al. 2014: each
   face's flux blended with Lax–Friedrichs so that D stays positive). One level and refined grids (four ghost layers
   for the higher-order reconstructions, refluxing exact), processor and GPU (`fluid.cu`, `fluid_cells.cu`), every
   option equal on both bit for bit. Without the keys, runs and checkpoints are unchanged bit for bit (module
@@ -79,8 +79,8 @@ All notable changes are recorded here. The format follows
   abstraction, `eos::Eos` (the Γ-law ideal gas or the hybrid), serves the TOV solver (`Tov::solve_cold`,
   `Tov::solve_eos`), the primitive recovery (residual and its derivative v² c_s² − 1 for any EOS), the fluxes and
   characteristic speeds, the stress-energy and the atmosphere; `Fluid1d`, `Fluid3d`, `CellFluid` and `FluidTree`
-  take any `impl Into<Eos>` (a `GammaLaw` still works). Run files: `eos = "sly"` (or `{ k0, gammas, densities }`)
-  and `gamma_th` for `kind = "tov"`, `"stars"` and the XCTS star; `roemer check` describes the EOS. Checked: SLy's
+  take any `impl Into<Eos>` (a `GammaLaw` still works). Run files: `[fluid] eos = "sly"` (or `[fluid.eos] kind =
+  "piecewise"` with `k0`, `gammas`, `densities`) and `gamma_th` for `kind = "tov"`, `"stars"` and the XCTS star; `roemer check` describes the EOS. Checked: SLy's
   maximum mass 2.0484 M_sun and R(1.4 M_sun) = 11.705 km against 2.0494 and 11.711 km for the fit in Read et al.
   (−0.05% each; APR4 likewise), the cold EOS continuous across pieces to 10⁻¹², the primitive recovery with SLy and
   the thermal part from crust to core (to 3e-12), a shock tube with Γ_th = 1.75, a SLy star on refined levels in
@@ -152,6 +152,35 @@ All notable changes are recorded here. The format follows
   limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
 
 ### Changed
+- Run files: a `[fluid]` table for everything about the fluid (interface review A1): `eos`, `gamma_th`,
+  `reconstruction`, `riemann`, `positivity`, `excision_lapse`, and `[fluid.atmosphere]` with `threshold`,
+  `reset_below`, `cold_below`, `pressure_floor`, `profile`. The keys new in 0.9 move there from `[evolution]`
+  (`fluid_reconstruction`, …, `atm_*`) and from the star sections (`eos`, `gamma_th`); those earlier names were
+  never released and are not read. `[evolution] fluid_excision_lapse` (0.7) is still read, with a one-line note from
+  `roemer run` and `roemer check` (`runfile::notes`). An explicit list of pieces is now `[fluid.eos] kind =
+  "piecewise"`; 0.10's tabulated equations of state and magnetic-field keys fit into `[fluid]` as they are. Only the
+  reader changed: the parsed run file, and so the checkpoint identity, is that of the same physics before (tested).
+  The benchmark run files of `studies/neutron-star-merger` and the guide (run files, neutron stars) use it.
+- **Breaking:** `[[observe]]` keys are checked when a run file is read (interface review A2): each kind's keys and
+  their types are listed in `runfile::OBSERVER_KEYS` (next to `OBSERVER_KINDS`); an unknown key or a value of the
+  wrong type is an error naming the observer, the key and the allowed keys. Before, such a key was ignored and the
+  default used without a word (`radius` on a horizon observer, `r0 = "1"`). `runner::validate` checks observers
+  built in code the same way; every repository run file passes.
+- Checkpoints no longer depend on the device (interface review A3): a run's checkpoint identity is its run file's
+  `Debug` form with `[evolution] device` set to "cpu" (`runner::checkpoint_identities`), so a checkpoint written on
+  the GPU resumes on the processor and the other way round (the results are equal bit for bit either way: GPU tests
+  GF3, GR2 and GR11 now stop on one device and resume on the other). Checkpoints of earlier runs on either device
+  are still accepted. The Python package's device substitution no longer changes what a run resumes from.
+- The guide's Rust examples are compiled by `cargo test --doc` (interface review A4): the chapters with Rust are
+  included as doctests in the crate whose API they use (`numerical-relativity`, `numerical-relativity-gpu`,
+  `roemer`), with hidden setup lines; those that need a GPU or a long computation are `no_run`. The plugin
+  examples, `ignore` before, now compile too.
+- Crate documentation brought up to date (interface review A5): `numerical-relativity` no longer says it lacks
+  black holes and mesh refinement; `numerical-relativity-gpu` describes CUDA and HIP and the run-file steppers,
+  without the development history; `RunOptions` lost a stray line of another item's documentation.
+- Build artefacts removed from the repository (interface review A6): the Python wheels and sdists of
+  `python/dist*/` (0.8.0a1, 0.8.0, 0.8.1; about 17 MB; built again by maturin when needed) and two `__pycache__` files; `dist*/`, `__pycache__/`
+  and `*.pyc` are ignored.
 - **Breaking:** nr-run is now roemer (`cargo install roemer`); nr-farm is now `roemer cluster`; the old crates
   are retired (user decision D19). In detail: the program nr-run is now `roemer`: `cargo install roemer` installs it,
   and `roemer run`, `roemer check`, `roemer convert`, `roemer plugins`, `roemer lorene-points`, `roemer waves` and

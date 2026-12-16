@@ -82,8 +82,8 @@ processor's ratio holds on the card, so read it as an estimate, to be replaced b
 
 **Atmosphere.** `rho_atm = 1e-16`, about 10⁻¹³ of the largest density, the top of the range Cook et al. use
 (10⁻¹³ to 10⁻¹⁸ of it), with the primitive recovery's fallbacks set apart from the floor at the densities the
-earlier 10⁻¹⁰ setting gave them (`atm_reset_below = 1e-6`, `atm_cold_below = 1e-4`) and the recovery's lowest
-pressure lowered to the atmosphere's own (`atm_pressure_floor = 1e-22`); the guide's fluids chapter, "Atmosphere",
+earlier 10⁻¹⁰ setting gave them (`[fluid.atmosphere] reset_below = 1e-6`, `cold_below = 1e-4`) and the recovery's
+lowest pressure lowered to the atmosphere's own (`pressure_floor = 1e-22`); the guide's fluids chapter, "Atmosphere",
 explains why lower floors stopped the runs before and what each key does. Before (15 Dec, at 10⁻¹⁰) the atmosphere
 held 0.95 of rest mass on the coarse grid (0.86 medium), nearly a third of the stars' 3.25 and nearly all of it far
 out; now it holds about 10⁻⁶. Measured on the coarse file (processor, 6 threads, t_end = 12, with η = 0.2: see the

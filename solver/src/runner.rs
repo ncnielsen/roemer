@@ -27,11 +27,31 @@ use std::path::Path;
 
 mod refined_fluid;
 
+/// An observer's number key, `d` when not given (its type checked when the run file was read,
+/// [`crate::runfile::check_observer`]).
 fn key_f64(o: &ObserveSpec, k: &str, d: f64) -> f64 {
-    o.keys.get(k).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).unwrap_or(d)
+    o.number(k).unwrap_or(d)
 }
+/// An observer's whole-number key, `d` when not given (checked as [`key_f64`]).
 fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
-    o.keys.get(k).and_then(|v| v.as_integer()).map_or(d, |v| v as usize)
+    o.integer(k).unwrap_or(d)
+}
+
+/// A run's checkpoint identity, and the identities of earlier releases' checkpoints of the same run that are
+/// accepted when resuming: the run file's `Debug` form with `[evolution] device` set to "cpu" (the processor and the
+/// GPU give the same results bit for bit, so a checkpoint written on one resumes on the other), and the form with
+/// "gpu" that runs on the GPU wrote before 0.9. The first is written.
+pub fn checkpoint_identities(rf: &RunFile) -> [String; 2] {
+    let mut r = rf.clone();
+    r.evolution.device = "cpu".into();
+    let cpu = format!("{r:?}");
+    r.evolution.device = "gpu".into();
+    [cpu, format!("{r:?}")]
+}
+
+/// Whether a checkpoint's identity `saved` is one of this run's ([`checkpoint_identities`]).
+fn same_run(saved: &[u8], identities: &[String; 2]) -> bool {
+    identities.iter().any(|i| i.as_bytes() == saved)
 }
 
 /// Half-width of the first box of level `l`.
@@ -42,7 +62,7 @@ fn half_width(r: &RefinedTree, l: usize) -> f64 {
 /// The extraction radii of a `waves` observer: `radii`, else 0.8 × the coarsest half-width.
 fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
     match o.keys.get("radii").and_then(|v| v.as_array()) {
-        Some(a) => a.iter().filter_map(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).collect(),
+        Some(a) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).expect("radii: numbers, checked when the run file was read")).collect(),
         None => vec![0.8 * half_width(r, 0)],
     }
 }
@@ -367,6 +387,10 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::runfile::XctsSpec, 
 /// the four cells of margin the finder's stencils need (the start is 1.3 × r0 about its centre).
 pub fn validate(rf: &RunFile) -> Result<(), String> {
     let g = &rf.grid;
+    // the observers' keys and their types (as when read; again here for run files built in code)
+    for (i, o) in rf.observe.iter().enumerate() {
+        crate::runfile::check_observer(o, &format!("observe {}", i + 1))?;
+    }
     let punctures = rf.initial_data.puncture_positions();
     // extraction spheres must lie inside the coarsest level with the interpolation's margin
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
@@ -408,8 +432,8 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
         }
         let chain = g.chains_from.is_some_and(|c| l >= c);
         let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
-        let centre = match o.keys.get("puncture").and_then(|v| v.as_integer()) {
-            Some(k) if k >= 1 && (k as usize) <= punctures.len() => punctures[k as usize - 1],
+        let centre = match o.integer("puncture") {
+            Some(k) if k >= 1 && k <= punctures.len() => punctures[k - 1],
             Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len())),
             // a common horizon on a level of chains is searched once the chains have merged
             None if chain => continue,
@@ -538,8 +562,7 @@ pub fn describe(rf: &RunFile) -> String {
     s
 }
 
-/// Run `rf`, writing `out_dir/<name>.h5`. `attrs` go into the file (version, git commit, run file).
-/// Checkpointing of a run.
+/// How [`run_with`] runs: checkpointing, the GPU steppers a program supplies, a study's refinement tagger.
 #[derive(Clone, Debug)]
 pub struct RunOptions {
     /// Minutes between checkpoints (written atomically to `<out>/checkpoints/<name>.ckpt`, the
@@ -834,7 +857,7 @@ fn save_checkpoint(path: &Path, identity: &str, r: &RefinedTree, st: &RunState, 
     std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn load_checkpoint(path: &Path, identity: &str, r: &mut RefinedTree, n_obs: usize) -> Result<Option<(RunState, RunOutput)>, String> {
+fn load_checkpoint(path: &Path, identity: &[String; 2], r: &mut RefinedTree, n_obs: usize) -> Result<Option<(RunState, RunOutput)>, String> {
     let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
     let mut c = CkRead(&bytes, 0);
     let magic = c.take(8)?.to_vec();
@@ -843,7 +866,7 @@ fn load_checkpoint(path: &Path, identity: &str, r: &mut RefinedTree, n_obs: usiz
     if !v4 && !v3 && magic != CK_MAGIC_02 {
         return Err(format!("{}: not a format-2 checkpoint", path.display()));
     }
-    if c.bytes()? != identity.as_bytes() {
+    if !same_run(&c.bytes()?, identity) {
         return Err(format!("{}: written by a different run file; remove it to start again", path.display()));
     }
     let step = c.u64()? as usize;
@@ -949,7 +972,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 }
 
 /// Run `rf`, writing `out_dir/<name>.h5`; resumes from `out_dir/checkpoints/<name>.ckpt` if a
-/// checkpoint of the same run file exists, and removes it when the run is complete.
+/// checkpoint of the same run file exists (written on either device: [`checkpoint_identities`]), and removes it
+/// when the run is complete.
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
     if rf.initial_data.is_star() {
         // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred
@@ -965,7 +989,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     let ck_dir = out_dir.join("checkpoints");
     std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
-    let identity = format!("{rf:?}");
+    let identity = checkpoint_identities(rf);
     let tagger: Option<&dyn RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
     let mut r = build_with(rf, tagger)?;
     let punctures = rf.initial_data.puncture_positions();
@@ -1089,7 +1113,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 next: next.clone(),
                 flux_states: fluxes.iter().map(|f| f.as_ref().map(|f| (f.1.checkpoint_state(), f.2))).collect(),
             };
-            save_checkpoint(&ck_path, &identity, &r, &st, &out)?;
+            save_checkpoint(&ck_path, &identity[0], &r, &st, &out)?;
             out.write(&path)?;
             last_ck = std::time::Instant::now();
             times.add("checkpoints", t0);
@@ -1128,8 +1152,8 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                 }
                 "horizon" => {
                     let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
-                    let centre = match o.keys.get("puncture").and_then(|v| v.as_integer()) {
-                        Some(k) if k >= 1 && (k as usize) <= tracked.len() => tracked[k as usize - 1],
+                    let centre = match o.integer("puncture") {
+                        Some(k) if k >= 1 && k <= tracked.len() => tracked[k - 1],
                         _ => rf.grid.centre,
                     };
                     // the box of this level holding the puncture; for a common horizon the box holding all
@@ -1169,7 +1193,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                         horizon_coefs[i] = found.as_ref().map(|h| h.coefficients.clone());
                         // without `retry_shrink` every output searches (no search is skipped, so the first common horizon is found
                         // as early as before); with it, failed searches are retried only once the punctures came closer
-                        common_search[i] = match o.keys.get("retry_shrink").and_then(|v| v.as_float().or(v.as_integer().map(|k| k as f64))) {
+                        common_search[i] = match o.number("retry_shrink") {
                             Some(shrink) => common_search[i].after(found.is_some(), sep, shrink),
                             None if found.is_some() => CommonSearch::Found,
                             None => common_search[i],
@@ -1328,6 +1352,21 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
 mod tests {
     use super::*;
 
+    /// The checkpoint identity holds no device (interface review A3): the same for `device = "cpu"` and "gpu", and
+    /// it accepts what earlier releases wrote on either (their identity printed the device).
+    #[test]
+    fn checkpoint_identity_ignores_the_device() {
+        let text = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
+        let cpu = crate::runfile::parse(text).unwrap();
+        let gpu = crate::runfile::parse(&text.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
+        let (ic, ig) = (checkpoint_identities(&cpu), checkpoint_identities(&gpu));
+        assert_eq!(ic, ig);
+        assert!(same_run(format!("{cpu:?}").as_bytes(), &ig), "a processor checkpoint of an earlier release");
+        assert!(same_run(format!("{gpu:?}").as_bytes(), &ic), "a GPU checkpoint of an earlier release");
+        let other = crate::runfile::parse(&text.replace("t_end = 1.0", "t_end = 2.0")).unwrap();
+        assert!(!same_run(format!("{other:?}").as_bytes(), &ic));
+    }
+
     /// A small single-black-hole run file runs end to end and writes every observer.
     #[test]
     fn runs_a_small_puncture_file() {
@@ -1379,7 +1418,7 @@ radius = 3.5
 
     /// A collapse continues past the formation of the black hole (14 Dec 2026): the unstable star with an inward
     /// kick 0.05·r/R at h = 0.25 (study 2's collapse_vm005_h025 on the processor) used to stop at t = 54.3 with
-    /// NaN fluxes next to the puncture. With the hydro-excision (default fluid_excision_lapse = 0.2, inside the
+    /// NaN fluxes next to the puncture. With the hydro-excision (default [fluid] excision_lapse = 0.2, inside the
     /// apparent horizon) it runs on; the horizon first found at t = 41 is the one from before (the excision acts
     /// only after it), and the black hole's mass settles. About 20 minutes with 6 threads.
     #[test]
@@ -2052,7 +2091,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
     let ck_dir = out_dir.join("checkpoints");
     std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
-    let identity = format!("{rf:?}");
+    let identity = checkpoint_identities(rf);
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::z4c_grid::Z4cBoundary::Sommerfeld);
     grid.set_radpower(Some(1.0));
     match xcts {
@@ -2167,7 +2206,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         if cr.take(8)? != CK_FLUID_MAGIC {
             return Err(format!("{}: not a fluid checkpoint", ck_path.display()));
         }
-        if cr.bytes()? != identity.as_bytes() {
+        if !same_run(&cr.bytes()?, &identity) {
             return Err(format!("{}: written by a different run file; remove it to start again", ck_path.display()));
         }
         first = cr.u64()? as usize;
@@ -2226,7 +2265,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
         }
         if ck_due {
             let mut ck = Ck(CK_FLUID_MAGIC.to_vec());
-            ck.bytes(identity.as_bytes());
+            ck.bytes(identity[0].as_bytes());
             ck.u64(s as u64);
             ck.f64s(fz.grid.raw());
             ck.f64s(&fz.fluid.u.iter().flatten().copied().collect::<Vec<_>>());

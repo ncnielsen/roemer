@@ -66,21 +66,31 @@
 //! rho_atm = 1e-10          # the atmosphere's density
 //! pressure_factor = 1.0    # the initial pressure times this (e.g. 0.995: a perturbation that starts a collapse)
 //! velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
-//! # or, instead of k and gamma, a piecewise polytrope with a thermal part ([`crate::eos`]; also for "stars" and the
-//! # XCTS star): eos = "sly" (built-in fits of Read et al. 2009) or eos = { k0, gammas, densities }; gamma_th = 1.75
 //! [evolution]
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 //! device = "cpu"           # "gpu": evolve on the graphics card (through roemer), bit for bit
-//! fluid_excision_lapse = 0.2   # inside an apparent horizon, the fluid where α < this is held at the atmosphere
-//! fluid_reconstruction = "mc"  # "mc" (default), "wenoz", "ppm" or "mp5" (crate::fluid_scheme)
-//! fluid_riemann = "hlle"       # "hlle" (default) or "hllc"
-//! fluid_positivity = false     # true: the positivity-preserving flux limiter for the rest-mass density
-//! atm_threshold = 100          # D at or below this × rho_atm(x) is reset to the atmosphere ([`crate::fluid3d::Atmosphere`])
-//! atm_reset_below = 1e-6       # a failed recovery with D below this becomes atmosphere (default 1e4 rho_atm)
-//! atm_cold_below = 1e-4        # ... below this takes the cold recovery (default 1e6 rho_atm)
-//! atm_pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
-//! atm_profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
+//! [fluid]                  # optional, for every fluid run (tov, stars, lorene, the XCTS star)
+//! eos = "polytrope"        # the default: the polytrope of k and gamma, evolved as a Γ-law gas; or a piecewise
+//!                          # polytrope with a thermal part ([`crate::eos`]): a built-in name ("sly", …, fits of
+//!                          # Read et al. 2009), or [fluid.eos] kind = "piecewise", k0, gammas, densities; then
+//!                          # leave k and gamma out
+//! gamma_th = 1.75          # the thermal index of a piecewise polytrope
+//! reconstruction = "mc"    # "mc" (default), "wenoz", "ppm" or "mp5" (crate::fluid_scheme)
+//! riemann = "hlle"         # "hlle" (default) or "hllc"
+//! positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
+//! excision_lapse = 0.2     # inside an apparent horizon, the fluid where α < this is held at the atmosphere
+//!                          # (also read under its older name, [evolution] fluid_excision_lapse)
+//! [fluid.atmosphere]       # optional ([`crate::fluid3d::Atmosphere`]); left out: the treatment before 0.9
+//! threshold = 100          # D at or below this × rho_atm(x) is reset to the atmosphere
+//! reset_below = 1e-6       # a failed recovery with D below this becomes atmosphere (default 1e4 rho_atm)
+//! cold_below = 1e-4        # ... below this takes the cold recovery (default 1e6 rho_atm)
+//! pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
+//! profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
 //! ```
+//! `[fluid]` is laid out for what 0.10 adds: the tabulated nuclear equation of state as one more kind of
+//! `[fluid.eos]` (`kind = "tabulated"`, `table`, `cold_temperature`, …) and the magnetic field's keys in `[fluid]`
+//! itself (`mhd = true`, `b_max`, …). Only the reader changed with the move to `[fluid]`: the parsed structures,
+//! and so a run's checkpoint identity, are those of the same physics written in the earlier keys.
 //!
 //! Stars on refined levels (a `tov` star with `levels > 1`, or several moving stars; [`crate::fluid_tree`]):
 //! ```toml
@@ -260,9 +270,10 @@ impl std::fmt::Debug for XctsStarSpec {
     }
 }
 
-/// A star's equation of state other than the single polytrope (roadmap 5e): `eos = "sly"` (a built-in table,
-/// [`crate::eos::builtin_names`]) or `eos = { k0 = …, gammas = […], densities = […] }` (explicit pieces, G = c = M_sun
-/// = 1), with the thermal index `gamma_th` (default 1.75). Left out (or `eos = "polytrope"`): the polytrope
+/// A star's equation of state other than the single polytrope (roadmap 5e): `[fluid] eos = "sly"` (a built-in table,
+/// [`crate::eos::builtin_names`]) or `[fluid.eos] kind = "piecewise", k0 = …, gammas = […], densities = […]` (explicit
+/// pieces, G = c = M_sun = 1), with the thermal index `[fluid] gamma_th` (default 1.75). Left out (or
+/// `eos = "polytrope"`): the polytrope
 /// p = K ρ^Γ evolved as a Γ-law ideal gas, as before 0.9.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EosSpec {
@@ -302,43 +313,55 @@ impl InitialDataSpec {
     }
 }
 
-/// The equation of state of a star section: `eos` and `gamma_th` (None: the polytrope of `k`, `gamma`).
-fn eos_spec(t: &toml::Table, sec: &str) -> Result<Option<EosSpec>, String> {
-    let mut spec = match t.get("eos") {
+/// `[fluid] eos` and `gamma_th`: the stars' equation of state (None: the polytrope of `k`, `gamma` in
+/// `[initial_data]`). `eos` is a name (a built-in table, or "polytrope") or a table `[fluid.eos]` with a `kind`:
+/// "piecewise" (`k0`, `gammas`, `densities`). Each further kind is one more arm here (0.10: "tabulated").
+fn fluid_eos(fl: &toml::Table) -> Result<Option<EosSpec>, String> {
+    let mut spec = match fl.get("eos") {
         None => None,
         Some(toml::Value::String(s)) if s == "polytrope" => None,
         Some(toml::Value::String(s)) => Some(EosSpec { name: s.clone(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0 }),
-        Some(toml::Value::Table(p)) => {
-            check_keys(p, &format!("{sec}.eos"), &["k0", "gammas", "densities"])?;
-            let list = |key: &str| -> Result<Vec<f64>, String> {
-                match p.get(key) {
-                    None if key == "densities" => Ok(Vec::new()),
-                    Some(toml::Value::Array(a)) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).ok_or(format!("[{sec}] eos.{key} must be numbers"))).collect(),
-                    _ => Err(format!("[{sec}] eos.{key} must be a list of numbers")),
-                }
-            };
-            Some(EosSpec { name: String::new(), k0: num(p, &format!("{sec}.eos"), "k0", None)?, gammas: list("gammas")?, densities: list("densities")?, gamma_th: 0.0 })
-        }
-        Some(_) => return Err(format!("[{sec}] eos must be a name (\"sly\", …, \"polytrope\") or a table of pieces {{ k0, gammas, densities }}")),
+        Some(toml::Value::Table(p)) => match text(p, "fluid.eos", "kind", "")? {
+            "piecewise" => {
+                check_keys(p, "fluid.eos", &["kind", "k0", "gammas", "densities"])?;
+                let list = |key: &str| -> Result<Vec<f64>, String> {
+                    match p.get(key) {
+                        None if key == "densities" => Ok(Vec::new()),
+                        Some(toml::Value::Array(a)) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).ok_or(format!("[fluid.eos] {key} must be numbers"))).collect(),
+                        _ => Err(format!("[fluid.eos] {key} must be a list of numbers")),
+                    }
+                };
+                Some(EosSpec { name: String::new(), k0: num(p, "fluid.eos", "k0", None)?, gammas: list("gammas")?, densities: list("densities")?, gamma_th: 0.0 })
+            }
+            "" => return Err("[fluid.eos] kind is required: \"piecewise\" (with k0, gammas, densities); a built-in table is named directly, [fluid] eos = \"sly\"".into()),
+            k => return Err(format!("[fluid.eos] kind = \"{k}\": use \"piecewise\" (with k0, gammas, densities); a built-in table is named directly, [fluid] eos = \"sly\"")),
+        },
+        Some(_) => return Err("[fluid] eos must be a name (\"sly\", …, \"polytrope\") or a table [fluid.eos] with kind = \"piecewise\"".into()),
     };
     match &mut spec {
         None => {
-            if t.contains_key("gamma_th") {
-                return Err(format!("[{sec}] gamma_th applies to a piecewise-polytropic eos only (the polytrope is evolved as an ideal gas with its own gamma)"));
+            if fl.contains_key("gamma_th") {
+                return Err("[fluid] gamma_th applies to a piecewise-polytropic eos only (the polytrope is evolved as an ideal gas with its own gamma)".into());
             }
         }
         Some(e) => {
-            if let Some(k) = ["k", "gamma"].iter().find(|k| t.contains_key(**k)) {
-                return Err(format!("[{sec}] {k} describes the single polytrope: leave it out with eos = {}", if e.name.is_empty() { "{ … }".to_string() } else { format!("\"{}\"", e.name) }));
-            }
-            e.gamma_th = num(t, sec, "gamma_th", Some(1.75))?;
+            e.gamma_th = num(fl, "fluid", "gamma_th", Some(1.75))?;
             if !(e.gamma_th > 1.0 && e.gamma_th < 3.0) {
-                return Err(format!("[{sec}] gamma_th = {}: use 1 < gamma_th < 3", e.gamma_th));
+                return Err(format!("[fluid] gamma_th = {}: use 1 < gamma_th < 3", e.gamma_th));
             }
-            e.build().map_err(|m| format!("[{sec}] eos: {m}"))?;
+            e.build().map_err(|m| format!("[fluid] eos: {m}"))?;
         }
     }
     Ok(spec)
+}
+
+/// With `[fluid] eos`, the single polytrope's `keys` of the star section `t` are refused.
+fn no_polytrope_keys(t: &toml::Table, sec: &str, keys: &[&str], eos: &Option<EosSpec>) -> Result<(), String> {
+    if let (Some(e), Some(k)) = (eos, keys.iter().find(|k| t.contains_key(**k))) {
+        let given = if e.name.is_empty() { "[fluid.eos]".to_string() } else { format!("[fluid] eos = \"{}\"", e.name) };
+        return Err(format!("[{sec}] {k} describes the single polytrope: leave it out with {given}"));
+    }
+    Ok(())
 }
 
 /// `kind = "xcts"`: initial data from the extended conformal thin-sandwich equations ([`crate::xcts`]) with
@@ -492,15 +515,16 @@ pub struct EvolutionSpec {
     /// "cpu" (default) or "gpu", through a program that supplies the GPU steppers (`roemer`; see
     /// [`crate::runner::RunOptions`]).
     pub device: String,
-    /// Fluids only: where the lapse is below this, the fluid is held at the atmosphere (inside a black hole
-    /// formed by collapse; [`crate::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
+    /// Fluids only (`[fluid] excision_lapse`, or its older name `[evolution] fluid_excision_lapse`): where the lapse
+    /// is below this, the fluid is held at the atmosphere (inside a black hole formed by collapse;
+    /// [`crate::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
     /// [`crate::fluid3d::DEFAULT_EXCISION_LAPSE`]; 0 turns it off.
     pub fluid_excision_lapse: Option<f64>,
-    /// Fluids only: the reconstruction, Riemann solver and positivity limiter (`fluid_reconstruction`,
-    /// `fluid_riemann`, `fluid_positivity`; [`crate::fluid_scheme`]). The default is the scheme of earlier releases.
+    /// Fluids only: the reconstruction, Riemann solver and positivity limiter (`[fluid] reconstruction`,
+    /// `riemann`, `positivity`; [`crate::fluid_scheme`]). The default is the scheme of earlier releases.
     pub fluid_scheme: crate::fluid_scheme::FluidScheme,
-    /// Fluids only: the atmosphere's treatment (`atm_threshold`, `atm_reset_below`, `atm_cold_below`,
-    /// `atm_profile`, `atm_pressure_floor`; [`crate::fluid3d::Atmosphere`]). The default is that of earlier releases.
+    /// Fluids only: the atmosphere's treatment (`[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`,
+    /// `profile`, `pressure_floor`; [`crate::fluid3d::Atmosphere`]). The default is that of earlier releases.
     pub atmosphere: crate::fluid3d::Atmosphere,
 }
 
@@ -541,6 +565,125 @@ pub struct RunFile {
 }
 
 pub const OBSERVER_KINDS: [&str; 9] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers"];
+
+/// The type of an `[[observe]]` key ([`OBSERVER_KEYS`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyType {
+    /// A number (an integer is taken as one).
+    Number,
+    /// A whole number ≥ 0.
+    Integer,
+    /// A string.
+    Text,
+    /// A list of numbers.
+    Numbers,
+    /// A list of strings.
+    Texts,
+    /// Three numbers [x, y, z].
+    Vec3,
+    /// A list of [x, y, z].
+    Vec3s,
+    /// A whole number or three of them.
+    IntegerOrVec3,
+    /// "all" or a list of whole numbers.
+    AllOrIntegers,
+}
+
+impl KeyType {
+    fn describe(self) -> &'static str {
+        match self {
+            Self::Number => "a number",
+            Self::Integer => "a whole number ≥ 0",
+            Self::Text => "a string",
+            Self::Numbers => "a list of numbers",
+            Self::Texts => "a list of strings",
+            Self::Vec3 => "three numbers [x, y, z]",
+            Self::Vec3s => "a list of [x, y, z]",
+            Self::IntegerOrVec3 => "a whole number or three [nx, ny, nz]",
+            Self::AllOrIntegers => "\"all\" or a list of whole numbers",
+        }
+    }
+
+    fn admits(self, v: &toml::Value) -> bool {
+        let number = |v: &toml::Value| v.is_float() || v.is_integer();
+        let integer = |v: &toml::Value| v.as_integer().is_some_and(|i| i >= 0);
+        let list = |v: &toml::Value, f: &dyn Fn(&toml::Value) -> bool| v.as_array().is_some_and(|a| a.iter().all(f));
+        let vec3 = |v: &toml::Value| v.as_array().is_some_and(|a| a.len() == 3 && a.iter().all(number));
+        match self {
+            Self::Number => number(v),
+            Self::Integer => integer(v),
+            Self::Text => v.is_str(),
+            Self::Numbers => list(v, &number),
+            Self::Texts => list(v, &|x| x.is_str()),
+            Self::Vec3 => vec3(v),
+            Self::Vec3s => list(v, &vec3),
+            Self::IntegerOrVec3 => integer(v) || (vec3(v) && list(v, &integer)),
+            Self::AllOrIntegers => v.as_str() == Some("all") || list(v, &integer),
+        }
+    }
+}
+
+/// The keys each observer kind takes besides `kind` and `every`, with their types (the same order as
+/// [`OBSERVER_KINDS`]). A key not listed, or of another type, is refused when the run file is read.
+pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 9] = {
+    use KeyType::*;
+    [
+        ("constraints", &[("level", Integer), ("r_in", Number), ("r_out", Number)]),
+        ("adm", &[("radius", Number), ("n_theta", Integer)]),
+        ("horizon", &[("level", Integer), ("puncture", Integer), ("r0", Number), ("l_max", Integer), ("max_separation", Number), ("retry_shrink", Number), ("centre", Vec3)]),
+        ("track", &[]),
+        ("psi4", &[("radius", Number), ("n_theta", Integer)]),
+        ("waves", &[("radii", Numbers), ("l_max", Integer), ("n_theta", Integer)]),
+        ("fluid", &[]),
+        ("fields", &[("fields", Texts), ("levels", AllOrIntegers), ("stride", Integer), ("precision", Text), ("plane", Text), ("plane_at", Number)]),
+        (
+            "tracers",
+            &[
+                ("placement", Text),
+                ("count", Integer),
+                ("rho_min", Number),
+                ("box_min", Vec3),
+                ("box_max", Vec3),
+                ("points", IntegerOrVec3),
+                ("positions", Vec3s),
+                ("integrate_every", Integer),
+                ("unbound", Text),
+            ],
+        ),
+    ]
+};
+
+/// Check an observer's keys against [`OBSERVER_KEYS`]: `sec` names it in errors (e.g. "observe 2").
+pub fn check_observer(o: &ObserveSpec, sec: &str) -> Result<(), String> {
+    let Some((_, keys)) = OBSERVER_KEYS.iter().find(|(k, _)| *k == o.kind) else {
+        return Err(format!("[[{sec}]] kind: '{}' (one of {})", o.kind, OBSERVER_KINDS.join(", ")));
+    };
+    let allowed = || {
+        let mut a = vec!["kind", "every"];
+        a.extend(keys.iter().map(|(k, _)| *k));
+        a.join(", ")
+    };
+    for (k, v) in &o.keys {
+        match keys.iter().find(|(name, _)| name == k) {
+            None => return Err(format!("[[{sec}]] {}: unknown key '{k}' (allowed: {})", o.kind, allowed())),
+            Some((_, t)) if !t.admits(v) => return Err(format!("[[{sec}]] {}: {k} must be {} (got {v})", o.kind, t.describe())),
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+impl ObserveSpec {
+    /// A number key (checked when the run file was read: [`check_observer`]); None when not given.
+    pub fn number(&self, key: &str) -> Option<f64> {
+        self.keys.get(key).map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).unwrap_or_else(|| panic!("[[observe]] {}: {key} is not a number (unchecked observer)", self.kind)))
+    }
+
+    /// A whole-number key (checked when the run file was read: [`check_observer`]); None when not given.
+    pub fn integer(&self, key: &str) -> Option<usize> {
+        self.keys.get(key).map(|v| v.as_integer().filter(|i| *i >= 0).unwrap_or_else(|| panic!("[[observe]] {}: {key} is not a whole number ≥ 0 (unchecked observer)", self.kind)) as usize)
+    }
+}
 
 fn table<'a>(root: &'a toml::Table, name: &str) -> Result<&'a toml::Table, String> {
     match root.get(name) {
@@ -618,6 +761,71 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
     Ok(ps)
 }
 
+/// The keys of `[fluid]` (release 0.9). 0.10 adds the magnetic field's keys (`mhd`, `a_b`, …) and the tabulated
+/// equation of state as a kind of `[fluid.eos]`.
+const FLUID_KEYS: [&str; 7] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "excision_lapse", "atmosphere"];
+
+/// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`
+/// ([`crate::fluid3d::Atmosphere`]); left out, the treatment of the releases before 0.9.
+fn fluid_atmosphere(fl: &toml::Table) -> Result<crate::fluid3d::Atmosphere, String> {
+    const SEC: &str = "fluid.atmosphere";
+    let empty = toml::Table::new();
+    let at = match fl.get("atmosphere") {
+        None => &empty,
+        Some(toml::Value::Table(t)) => t,
+        Some(_) => return Err("[fluid.atmosphere] must be a table".into()),
+    };
+    check_keys(at, SEC, &["threshold", "reset_below", "cold_below", "pressure_floor", "profile"])?;
+    let d = crate::fluid3d::Atmosphere::default();
+    let threshold = num(at, SEC, "threshold", Some(d.threshold))?;
+    if threshold.is_nan() || threshold < 1.0 {
+        return Err(format!("[{SEC}] threshold = {threshold}: use 1 or more (a cell with D at or below threshold × rho_atm is reset)"));
+    }
+    let density = |key: &str| -> Result<Option<f64>, String> {
+        match at.get(key) {
+            None => Ok(None),
+            Some(_) => {
+                let v = num(at, SEC, key, None)?;
+                if v.is_nan() || v <= 0.0 {
+                    return Err(format!("[{SEC}] {key} = {v}: use a positive value"));
+                }
+                Ok(Some(v))
+            }
+        }
+    };
+    let (reset_below, cold_below) = (density("reset_below")?, density("cold_below")?);
+    if let (Some(r), Some(c)) = (reset_below, cold_below)
+        && r > c
+    {
+        return Err(format!("[{SEC}] reset_below = {r} is above cold_below = {c}"));
+    }
+    let profile = match at.get("profile") {
+        None => None,
+        Some(v) => {
+            let t = v.as_table().ok_or(format!("[{SEC}] profile: a table {{ r0 = …, power = … }}"))?;
+            let sec = format!("{SEC}.profile");
+            check_keys(t, &sec, &["r0", "power"])?;
+            let (r0, power) = (num(t, &sec, "r0", None)?, num(t, &sec, "power", None)?);
+            if !(r0 > 0.0 && power >= 0.0) {
+                return Err(format!("[{SEC}] profile: need r0 > 0 and power ≥ 0 (got r0 = {r0}, power = {power})"));
+            }
+            Some((r0, power))
+        }
+    };
+    let pressure_floor = density("pressure_floor")?;
+    Ok(crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor })
+}
+
+/// Notes on a run file that parses: older key names that are still accepted (each a line for the user).
+pub fn notes(text_in: &str) -> Vec<String> {
+    let mut n = Vec::new();
+    let Ok(root) = text_in.parse::<toml::Table>() else { return n };
+    if root.get("evolution").and_then(|e| e.as_table()).is_some_and(|e| e.contains_key("fluid_excision_lapse")) {
+        n.push("[evolution] fluid_excision_lapse is the older name of [fluid] excision_lapse (read as that; the run is the same)".into());
+    }
+    n
+}
+
 /// Parse a format-2 run file.
 pub fn parse(text_in: &str) -> Result<RunFile, String> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
@@ -627,10 +835,19 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         None => return Err("format = 2 is missing".into()),
     }
     for k in root.keys() {
-        if !["format", "grid", "initial_data", "gauge", "evolution", "observe"].contains(&k.as_str()) {
+        if !["format", "grid", "initial_data", "gauge", "evolution", "fluid", "observe"].contains(&k.as_str()) {
             return Err(format!("unknown section or key '{k}'"));
         }
     }
+    // the fluid (read first: its equation of state goes into the stars of [initial_data])
+    let no_fluid = toml::Table::new();
+    let fl = match root.get("fluid") {
+        Some(toml::Value::Table(t)) => t,
+        Some(_) => return Err("[fluid] must be a table".into()),
+        None => &no_fluid,
+    };
+    check_keys(fl, "fluid", &FLUID_KEYS)?;
+    let eos = fluid_eos(fl)?;
     // grid
     let g = table(&root, "grid")?;
     const ADAPTIVE_KEYS: [&str; 10] = ["regrid_every", "criterion", "threshold", "regrid_from", "buffer", "min_box", "max_box", "max_boxes", "efficiency", "puncture_points"];
@@ -794,8 +1011,8 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             InitialDataSpec::Punctures(ps, solver)
         }
         "tov" => {
-            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "rho_atm", "pressure_factor", "velocity", "eos", "gamma_th"])?;
-            let eos = eos_spec(id, "initial_data")?;
+            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "rho_atm", "pressure_factor", "velocity"])?;
+            no_polytrope_keys(id, "initial_data", &["k", "gamma"], &eos)?;
             let t = InitialDataSpec::Tov {
                 k: num(id, "initial_data", "k", Some(100.0))?,
                 gamma: num(id, "initial_data", "gamma", Some(2.0))?,
@@ -803,7 +1020,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 rho_atm: num(id, "initial_data", "rho_atm", Some(1e-10))?,
                 pressure_factor: num(id, "initial_data", "pressure_factor", Some(1.0))?,
                 velocity: num(id, "initial_data", "velocity", Some(0.0))?,
-                eos,
+                eos: eos.clone(),
             };
             if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, .. } = t {
                 if velocity.abs() >= 0.5 {
@@ -819,8 +1036,8 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             t
         }
         "stars" => {
-            check_keys(id, "initial_data", &["kind", "gamma", "rho_atm", "star", "eos", "gamma_th"])?;
-            let eos = eos_spec(id, "initial_data")?;
+            check_keys(id, "initial_data", &["kind", "gamma", "rho_atm", "star"])?;
+            no_polytrope_keys(id, "initial_data", &["gamma"], &eos)?;
             let gamma = num(id, "initial_data", "gamma", Some(2.0))?;
             let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
             let list = match id.get("star") {
@@ -832,9 +1049,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 let sec = format!("initial_data.star {}", i + 1);
                 let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
                 check_keys(t, &sec, &["k", "rho_c", "position", "velocity"])?;
-                if eos.is_some() && t.contains_key("k") {
-                    return Err(format!("[[{sec}]] k describes the single polytrope: leave it out with [initial_data] eos"));
-                }
+                no_polytrope_keys(t, &sec, &["k"], &eos)?;
                 let st = StarSpec {
                     k: num(t, &sec, "k", Some(100.0))?,
                     rho_c: num(t, &sec, "rho_c", None)?,
@@ -853,7 +1068,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             if !(gamma > 1.0 && rho_atm > 0.0) {
                 return Err(format!("[initial_data] stars: need gamma > 1 and rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})"));
             }
-            InitialDataSpec::Stars { gamma, rho_atm, stars, eos }
+            InitialDataSpec::Stars { gamma, rho_atm, stars, eos: eos.clone() }
         }
         "xcts" => {
             check_keys(id, "initial_data", &["kind", "black_hole", "star", "omega", "lapse_at_puncture", "tolerance", "initial_gauge"])?;
@@ -865,9 +1080,10 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             let star = match id.get("star") {
                 None => None,
                 Some(toml::Value::Table(t)) => {
-                    check_keys(t, "initial_data.star", &["k", "gamma", "rho_c", "rho_atm", "eos", "gamma_th"])?;
+                    check_keys(t, "initial_data.star", &["k", "gamma", "rho_c", "rho_atm"])?;
+                    no_polytrope_keys(t, "initial_data.star", &["k", "gamma"], &eos)?;
                     let st = XctsStarSpec {
-                        eos: eos_spec(t, "initial_data.star")?,
+                        eos: eos.clone(),
                         k: num(t, "initial_data.star", "k", Some(100.0))?,
                         gamma: num(t, "initial_data.star", "gamma", Some(2.0))?,
                         rho_c: num(t, "initial_data.star", "rho_c", None)?,
@@ -998,64 +1214,31 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     };
     // evolution
     let ev = table(&root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse", "fluid_reconstruction", "fluid_riemann", "fluid_positivity", "atm_threshold", "atm_reset_below", "atm_cold_below", "atm_profile", "atm_pressure_floor"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse"])?;
     let fluid_scheme = {
         use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
-        let reconstruction = match ev.get("fluid_reconstruction") {
+        let reconstruction = match fl.get("reconstruction") {
             None => Reconstruction::default(),
-            Some(v) => v.as_str().and_then(Reconstruction::parse).ok_or("[evolution] fluid_reconstruction: \"mc\", \"wenoz\", \"ppm\" or \"mp5\"")?,
+            Some(v) => v.as_str().and_then(Reconstruction::parse).ok_or("[fluid] reconstruction: \"mc\", \"wenoz\", \"ppm\" or \"mp5\"")?,
         };
-        let riemann = match ev.get("fluid_riemann") {
+        let riemann = match fl.get("riemann") {
             None => Riemann::default(),
-            Some(v) => v.as_str().and_then(Riemann::parse).ok_or("[evolution] fluid_riemann: \"hlle\" or \"hllc\"")?,
+            Some(v) => v.as_str().and_then(Riemann::parse).ok_or("[fluid] riemann: \"hlle\" or \"hllc\"")?,
         };
-        let positivity = match ev.get("fluid_positivity") {
+        let positivity = match fl.get("positivity") {
             None => false,
-            Some(v) => v.as_bool().ok_or("[evolution] fluid_positivity: true or false")?,
+            Some(v) => v.as_bool().ok_or("[fluid] positivity: true or false")?,
         };
         FluidScheme { reconstruction, riemann, positivity }
     };
-    let scheme_given = ["fluid_reconstruction", "fluid_riemann", "fluid_positivity"].iter().any(|k| ev.contains_key(*k));
-    let atmosphere = {
-        let d = crate::fluid3d::Atmosphere::default();
-        let threshold = num(ev, "evolution", "atm_threshold", Some(d.threshold))?;
-        if threshold.is_nan() || threshold < 1.0 {
-            return Err(format!("[evolution] atm_threshold = {threshold}: use 1 or more (a cell with D at or below threshold × rho_atm is reset)"));
-        }
-        let density = |key: &str| -> Result<Option<f64>, String> {
-            match ev.get(key) {
-                None => Ok(None),
-                Some(_) => {
-                    let v = num(ev, "evolution", key, None)?;
-                    if v.is_nan() || v <= 0.0 {
-                        return Err(format!("[evolution] {key} = {v}: use a positive value"));
-                    }
-                    Ok(Some(v))
-                }
-            }
-        };
-        let (reset_below, cold_below) = (density("atm_reset_below")?, density("atm_cold_below")?);
-        if let (Some(r), Some(c)) = (reset_below, cold_below)
-            && r > c
-        {
-            return Err(format!("[evolution] atm_reset_below = {r} is above atm_cold_below = {c}"));
-        }
-        let profile = match ev.get("atm_profile") {
-            None => None,
-            Some(v) => {
-                let t = v.as_table().ok_or("[evolution] atm_profile: a table { r0 = …, power = … }")?;
-                check_keys(t, "evolution.atm_profile", &["r0", "power"])?;
-                let (r0, power) = (num(t, "evolution.atm_profile", "r0", None)?, num(t, "evolution.atm_profile", "power", None)?);
-                if !(r0 > 0.0 && power >= 0.0) {
-                    return Err(format!("[evolution] atm_profile: need r0 > 0 and power ≥ 0 (got r0 = {r0}, power = {power})"));
-                }
-                Some((r0, power))
-            }
-        };
-        let pressure_floor = density("atm_pressure_floor")?;
-        crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor }
+    let atmosphere = fluid_atmosphere(fl)?;
+    // `[evolution] fluid_excision_lapse` (0.7) is the older name of `[fluid] excision_lapse` (see `notes`)
+    let excision_lapse = match (fl.contains_key("excision_lapse"), ev.contains_key("fluid_excision_lapse")) {
+        (true, true) => return Err("[fluid] excision_lapse and [evolution] fluid_excision_lapse (its older name) are both given: keep [fluid] excision_lapse".into()),
+        (true, false) => Some(num(fl, "fluid", "excision_lapse", None)?),
+        (false, true) => Some(num(ev, "evolution", "fluid_excision_lapse", None)?),
+        (false, false) => None,
     };
-    let atm_given = ["atm_threshold", "atm_reset_below", "atm_cold_below", "atm_profile", "atm_pressure_floor"].iter().any(|k| ev.contains_key(*k));
     let device = match ev.get("device") {
         None => "cpu".to_string(),
         Some(v) => match v.as_str() {
@@ -1073,10 +1256,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         cowling,
         device,
-        fluid_excision_lapse: match ev.get("fluid_excision_lapse") {
-            None => None,
-            Some(_) => Some(num(ev, "evolution", "fluid_excision_lapse", None)?),
-        },
+        fluid_excision_lapse: excision_lapse,
         fluid_scheme,
         atmosphere,
     };
@@ -1094,11 +1274,16 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             2.0 / (evolution.courant * grid.spacing)
         ));
     }
-    if atm_given && !initial_data.is_star() {
-        return Err("[evolution] atm_threshold, atm_reset_below, atm_cold_below, atm_profile and atm_pressure_floor apply to fluids only".into());
+    if !initial_data.is_star() {
+        if let Some(k) = fl.keys().next() {
+            return Err(format!("[fluid] {k}: the [fluid] table applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only"));
+        }
+        if ev.contains_key("fluid_excision_lapse") {
+            return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only".into());
+        }
     }
-    if scheme_given && !initial_data.is_star() {
-        return Err("[evolution] fluid_reconstruction, fluid_riemann and fluid_positivity apply to fluids (initial_data kind = \"tov\", \"stars\", or \"xcts\" with a star) only".into());
+    if eos.is_some() && matches!(initial_data, InitialDataSpec::Lorene(_)) {
+        return Err("[fluid] eos: kind = \"lorene\" evolves the data set's polytrope; leave eos out".into());
     }
     if let Some(f) = grid.follow {
         let n = match &initial_data {
@@ -1130,13 +1315,10 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
     if cowling && !initial_data.is_star() {
         return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\" or \"lorene\", or \"xcts\" with a star) only".into());
     }
-    if let Some(a) = evolution.fluid_excision_lapse {
-        if !initial_data.is_star() {
-            return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\" or \"lorene\", or \"xcts\" with a star) only".into());
-        }
-        if !(0.0..1.0).contains(&a) {
-            return Err(format!("[evolution] fluid_excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)"));
-        }
+    if let Some(a) = evolution.fluid_excision_lapse
+        && !(0.0..1.0).contains(&a)
+    {
+        return Err(format!("[fluid] excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)"));
     }
     if initial_data.is_star() && grid.levels != 1 {
         if matches!(initial_data, InitialDataSpec::Xcts(_)) {
@@ -1163,7 +1345,9 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 }
                 let every = num(t, &sec, "every", Some(1.0))?;
                 let keys = t.iter().filter(|(k, _)| k.as_str() != "kind" && k.as_str() != "every").map(|(k, v)| (k.clone(), v.clone())).collect();
-                observe.push(ObserveSpec { kind: kind.to_string(), every, keys });
+                let o = ObserveSpec { kind: kind.to_string(), every, keys };
+                check_observer(&o, &sec)?;
+                observe.push(o);
             }
         }
         Some(_) => return Err("observe must be [[observe]] tables".into()),
@@ -1261,34 +1445,42 @@ radius = 10.0
         }
     }
 
-    /// `[evolution] fluid_excision_lapse`: absent by default (the runner uses fluid3d::DEFAULT_EXCISION_LAPSE) and
-    /// then not part of the checkpoint identity, so checkpoints of earlier runs stay valid; for fluids only, in
-    /// [0, 1).
+    /// `[fluid] excision_lapse` (and its older name `[evolution] fluid_excision_lapse`, 0.7): absent by default (the
+    /// runner uses fluid3d::DEFAULT_EXCISION_LAPSE) and then not part of the checkpoint identity, so checkpoints of
+    /// earlier runs stay valid; both names give the same run; for fluids only, in [0, 1).
     #[test]
     fn fluid_excision_lapse() {
         let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
         let r = parse(star).unwrap();
         assert_eq!(r.evolution.fluid_excision_lapse, None);
         assert_eq!(format!("{:?}", r.evolution), "EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: \"cpu\" }");
-        let r = parse(&format!("{star}fluid_excision_lapse = 0.1\n")).unwrap();
+        assert!(notes(star).is_empty());
+        let r = parse(&format!("{star}[fluid]\nexcision_lapse = 0.1\n")).unwrap();
         assert_eq!(r.evolution.fluid_excision_lapse, Some(0.1));
         assert!(format!("{:?}", r.evolution).ends_with("fluid_excision_lapse: 0.1 }"));
-        assert_eq!(parse(&format!("{star}fluid_excision_lapse = 0\n")).unwrap().evolution.fluid_excision_lapse, Some(0.0));
-        assert!(parse(&format!("{star}fluid_excision_lapse = 1.5\n")).unwrap_err().contains("fluid_excision_lapse = 1.5"));
+        let old = format!("{star}fluid_excision_lapse = 0.1\n");
+        assert_eq!(format!("{:?}", parse(&old).unwrap()), format!("{r:?}"));
+        assert_eq!(notes(&old).len(), 1);
+        assert!(notes(&old)[0].contains("older name of [fluid] excision_lapse"));
+        assert_eq!(parse(&format!("{star}[fluid]\nexcision_lapse = 0\n")).unwrap().evolution.fluid_excision_lapse, Some(0.0));
+        assert!(parse(&format!("{star}[fluid]\nexcision_lapse = 1.5\n")).unwrap_err().contains("excision_lapse = 1.5"));
+        assert!(parse(&format!("{star}fluid_excision_lapse = 0.2\n[fluid]\nexcision_lapse = 0.2\n")).unwrap_err().contains("both given"));
         assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\nfluid_excision_lapse = 0.2", 1)).unwrap_err().contains("applies to fluids"));
+        assert!(parse(&format!("{EXAMPLE}[fluid]\nexcision_lapse = 0.2\n")).unwrap_err().contains("applies to fluids"));
     }
 
-    /// The equation of state of stars (roadmap 5e): absent, the polytrope as before 0.9 (and the checkpoint identity
-    /// unchanged); `eos = "sly"` with `gamma_th`, or explicit pieces, for `tov`, `stars` and the XCTS star; k and
-    /// gamma are refused alongside, and gamma_th without a piecewise eos.
+    /// The equation of state of stars (roadmap 5e), `[fluid] eos` and `gamma_th`: absent, the polytrope as before 0.9
+    /// (and the checkpoint identity unchanged); `eos = "sly"` with `gamma_th`, or explicit pieces in `[fluid.eos]`, for
+    /// `tov`, `stars` and the XCTS star; k and gamma are refused alongside, gamma_th without a piecewise eos, and an
+    /// eos with LORENE data.
     #[test]
     fn star_equation_of_state() {
         let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
         let r = parse(star).unwrap();
         assert_eq!(format!("{:?}", r.initial_data), "Tov { k: 100.0, gamma: 2.0, rho_c: 0.00128, rho_atm: 1e-10, pressure_factor: 1.0, velocity: 0.0 }");
         assert_eq!(r.initial_data.fluid_eos(), Some(crate::eos::Eos::GammaLaw(crate::fluid::GammaLaw { gamma: 2.0 })));
-        assert_eq!(parse(&star.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\neos = \"polytrope\"")).unwrap().initial_data, r.initial_data);
-        let sly = parse(&star.replace("rho_c = 1.28e-3", "rho_c = 1.45e-3\neos = \"sly\"\ngamma_th = 1.8")).unwrap();
+        assert_eq!(parse(&format!("{star}[fluid]\neos = \"polytrope\"\n")).unwrap(), r);
+        let sly = parse(&format!("{}[fluid]\neos = \"sly\"\ngamma_th = 1.8\n", star.replace("1.28e-3", "1.45e-3"))).unwrap();
         match &sly.initial_data {
             InitialDataSpec::Tov { eos: Some(e), .. } => assert_eq!((e.name.as_str(), e.gamma_th), ("sly", 1.8)),
             other => panic!("{other:?}"),
@@ -1296,29 +1488,41 @@ radius = 10.0
         assert!(format!("{:?}", sly.initial_data).contains("eos: EosSpec { name: \"sly\""));
         let d = crate::runner::describe(&sly);
         assert!(d.contains("equation of state: piecewise polytrope with 7 piece(s)") && d.contains("Gamma_th = 1.8"), "{d}");
-        let pieces = parse(&star.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\neos = { k0 = 100.0, gammas = [2.0, 2.5], densities = [1e-3] }")).unwrap();
+        let pieces = parse(&format!("{star}[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0, 2.5]\ndensities = [1e-3]\n")).unwrap();
         match pieces.initial_data.fluid_eos() {
             Some(crate::eos::Eos::Hybrid(h)) => assert_eq!((h.cold.n, h.gamma_th, h.cold.k[0]), (2, 1.75, 100.0)),
             other => panic!("{other:?}"),
         }
+        // the inline form is the same table
+        assert_eq!(parse(&format!("{star}[fluid]\neos = {{ kind = \"piecewise\", k0 = 100.0, gammas = [2.0, 2.5], densities = [1e-3] }}\n")).unwrap(), pieces);
         for (bad, msg) in [
-            ("eos = \"sly\"\nk = 100.0", "k describes the single polytrope"),
-            ("eos = \"nonesuch\"", "unknown equation of state 'nonesuch'"),
-            ("gamma_th = 1.75", "gamma_th applies to a piecewise-polytropic eos only"),
-            ("eos = \"sly\"\ngamma_th = 0.9", "gamma_th = 0.9"),
-            ("eos = { k0 = 100.0, gammas = [2.0, 2.5], densities = [] }", "one dividing density fewer"),
+            ("[fluid]\neos = \"nonesuch\"", "unknown equation of state 'nonesuch'"),
+            ("[fluid]\ngamma_th = 1.75", "gamma_th applies to a piecewise-polytropic eos only"),
+            ("[fluid]\neos = \"sly\"\ngamma_th = 0.9", "gamma_th = 0.9"),
+            ("[fluid]\neos = 2", "eos must be a name"),
+            ("[fluid.eos]\nk0 = 100.0\ngammas = [2.0]", "kind is required"),
+            ("[fluid.eos]\nkind = \"tabular\"", "kind = \"tabular\""),
+            ("[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0]\ntable = \"x.h5\"", "unknown key 'table'"),
+            ("[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0, 2.5]\ndensities = []", "one dividing density fewer"),
+            ("[fluid]\ncolour = 1", "unknown key 'colour'"),
         ] {
-            let e = parse(&star.replace("rho_c = 1.28e-3", &format!("rho_c = 1.28e-3\n{bad}"))).unwrap_err();
+            let e = parse(&format!("{star}{bad}\n")).unwrap_err();
             assert!(e.contains(msg), "{bad}: {e}");
         }
-        let stars = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"stars\"\neos = \"apr4\"\n[[initial_data.star]]\nrho_c = 1.4e-3\n[evolution]\nt_end = 1.0\n";
+        let e = parse(&format!("{}[fluid]\neos = \"sly\"\n", star.replace("rho_c", "k = 100.0\nrho_c"))).unwrap_err();
+        assert!(e.contains("[initial_data] k describes the single polytrope: leave it out with [fluid] eos = \"sly\""), "{e}");
+        let stars = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.4e-3\n[evolution]\nt_end = 1.0\n[fluid]\neos = \"apr4\"\n";
         assert!(matches!(parse(stars).unwrap().initial_data.fluid_eos(), Some(crate::eos::Eos::Hybrid(_))));
         assert!(parse(&stars.replace("rho_c = 1.4e-3", "rho_c = 1.4e-3\nk = 100.0")).unwrap_err().contains("k describes the single polytrope"));
-        let xcts = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"xcts\"\n[initial_data.star]\nrho_c = 1.45e-3\neos = \"sly\"\n[evolution]\nt_end = 1.0\n";
-        let x = parse(xcts).unwrap();
+        assert!(parse(&stars.replace("kind = \"stars\"", "kind = \"stars\"\ngamma = 2.0")).unwrap_err().contains("gamma describes the single polytrope"));
+        let xcts = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"xcts\"\n[initial_data.star]\nrho_c = 1.45e-3\n[evolution]\nt_end = 1.0\n";
+        let x = parse(&format!("{xcts}[fluid]\neos = \"sly\"\n")).unwrap();
         assert!(matches!(x.initial_data.fluid_eos(), Some(crate::eos::Eos::Hybrid(_))));
-        let plain = parse(&xcts.replace("eos = \"sly\"\n", "")).unwrap();
+        let plain = parse(xcts).unwrap();
         assert!(format!("{:?}", plain.initial_data).contains("star: Some(XctsStarSpec { k: 100.0, gamma: 2.0, rho_c: 0.00145, rho_atm: 1e-10 })"), "{:?}", plain.initial_data);
+        let lorene = "format = 2\n[grid]\nspacing = 1.0\npoints = 61\n[evolution]\nt_end = 1.0\n[initial_data]\nkind = \"lorene\"\nfile = \"b\"\n";
+        assert!(parse(&format!("{lorene}[fluid]\neos = \"sly\"\n")).unwrap_err().contains("leave eos out"));
+        assert!(parse(&format!("{lorene}[fluid]\nreconstruction = \"wenoz\"\n")).is_ok());
     }
 
     /// `kind = "lorene"`: its keys, defaults and refusals.
@@ -1356,59 +1560,195 @@ radius = 10.0
         assert!(parse(&base.replace("spacing = 24.0", "spacing = 4.0")).is_ok());
     }
 
-    /// `[evolution] fluid_reconstruction`, `fluid_riemann`, `fluid_positivity` (roadmap 5d): the default scheme when
-    /// absent (and then not in the checkpoint identity, so earlier runs' checkpoints stay valid); the names parsed,
-    /// others rejected; fluids only.
+    /// `[fluid] reconstruction`, `riemann`, `positivity` (roadmap 5d): the default scheme when absent (and then not
+    /// in the checkpoint identity, so earlier runs' checkpoints stay valid); the names parsed, others rejected;
+    /// fluids only.
     #[test]
     fn fluid_scheme_keys() {
         use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
-        let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
+        let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[fluid]\n";
         let r = parse(star).unwrap();
         assert!(r.evolution.fluid_scheme.is_default());
         assert!(!format!("{:?}", r.evolution).contains("fluid_scheme"));
-        let r = parse(&format!("{star}fluid_reconstruction = \"wenoz\"\nfluid_riemann = \"hllc\"\nfluid_positivity = true\n")).unwrap();
+        let r = parse(&format!("{star}reconstruction = \"wenoz\"\nriemann = \"hllc\"\npositivity = true\n")).unwrap();
         assert_eq!(r.evolution.fluid_scheme, FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true });
         assert!(format!("{:?}", r.evolution).contains("fluid_scheme: FluidScheme { reconstruction: WenoZ, riemann: Hllc, positivity: true }"));
         for (k, rec) in [("mc", Reconstruction::Mc), ("ppm", Reconstruction::Ppm), ("mp5", Reconstruction::Mp5)] {
-            assert_eq!(parse(&format!("{star}fluid_reconstruction = \"{k}\"\n")).unwrap().evolution.fluid_scheme.reconstruction, rec);
+            assert_eq!(parse(&format!("{star}reconstruction = \"{k}\"\n")).unwrap().evolution.fluid_scheme.reconstruction, rec);
         }
         // naming the default explicitly is the default (the same checkpoint identity)
-        let r = parse(&format!("{star}fluid_reconstruction = \"mc\"\nfluid_riemann = \"hlle\"\nfluid_positivity = false\n")).unwrap();
+        let r = parse(&format!("{star}reconstruction = \"mc\"\nriemann = \"hlle\"\npositivity = false\n")).unwrap();
         assert!(!format!("{:?}", r.evolution).contains("fluid_scheme"));
-        assert!(parse(&format!("{star}fluid_reconstruction = \"weno7\"\n")).unwrap_err().contains("fluid_reconstruction"));
-        assert!(parse(&format!("{star}fluid_riemann = \"roe\"\n")).unwrap_err().contains("fluid_riemann"));
-        assert!(parse(&format!("{star}fluid_positivity = 1\n")).unwrap_err().contains("fluid_positivity"));
-        assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\nfluid_riemann = \"hllc\"", 1)).unwrap_err().contains("apply to fluids"));
+        assert!(parse(&format!("{star}reconstruction = \"weno7\"\n")).unwrap_err().contains("[fluid] reconstruction"));
+        assert!(parse(&format!("{star}riemann = \"roe\"\n")).unwrap_err().contains("[fluid] riemann"));
+        assert!(parse(&format!("{star}positivity = 1\n")).unwrap_err().contains("[fluid] positivity"));
+        // the 0.9 release candidate's names under [evolution] are gone (never released)
+        assert!(parse(&star.replace("[fluid]\n", "fluid_riemann = \"hllc\"\n")).unwrap_err().contains("unknown key 'fluid_riemann'"));
+        assert!(parse(&format!("{EXAMPLE}[fluid]\nriemann = \"hllc\"\n")).unwrap_err().contains("applies to fluids"));
     }
 
-    /// `[evolution] atm_threshold`, `atm_reset_below`, `atm_cold_below`, `atm_profile`, `atm_pressure_floor`: the
-    /// default treatment when absent (and then not in the checkpoint identity); the values parsed, bad ones refused;
-    /// fluids only.
+    /// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `profile`, `pressure_floor`: the default
+    /// treatment when absent (and then not in the checkpoint identity); the values parsed, bad ones refused; fluids
+    /// only.
     #[test]
     fn atmosphere_keys() {
         use crate::fluid3d::Atmosphere;
-        let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
+        let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[fluid.atmosphere]\n";
         let r = parse(star).unwrap();
         assert!(r.evolution.atmosphere.is_default() && !format!("{:?}", r.evolution).contains("atmosphere"));
         // naming the default threshold is the default
-        assert!(!format!("{:?}", parse(&format!("{star}atm_threshold = 100\n")).unwrap().evolution).contains("atmosphere"));
-        let r = parse(&format!("{star}atm_threshold = 1\natm_reset_below = 1e-6\natm_cold_below = 1e-4\natm_profile = {{ r0 = 60.0, power = 3 }}\natm_pressure_floor = 1e-22\n")).unwrap();
+        assert!(!format!("{:?}", parse(&format!("{star}threshold = 100\n")).unwrap().evolution).contains("atmosphere"));
+        let r = parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\nprofile = {{ r0 = 60.0, power = 3 }}\npressure_floor = 1e-22\n")).unwrap();
         let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22) };
         assert_eq!(r.evolution.atmosphere, want);
         assert!(format!("{:?}", r.evolution).contains("atmosphere: Atmosphere { threshold: 1.0"));
+        // the profile as a table of its own
+        assert_eq!(parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\npressure_floor = 1e-22\n[fluid.atmosphere.profile]\nr0 = 60.0\npower = 3\n")).unwrap(), r);
         for (bad, msg) in [
-            ("atm_threshold = 0.5", "atm_threshold = 0.5"),
-            ("atm_reset_below = 0", "atm_reset_below = 0"),
-            ("atm_reset_below = 1e-4\natm_cold_below = 1e-6", "is above atm_cold_below"),
-            ("atm_profile = { r0 = 60.0 }", "power is required"),
-            ("atm_profile = { r0 = -1.0, power = 3 }", "need r0 > 0"),
-            ("atm_profile = { r0 = 1.0, power = 3, centre = 0 }", "unknown key 'centre'"),
-            ("atm_pressure_floor = -1e-20", "atm_pressure_floor"),
+            ("threshold = 0.5", "threshold = 0.5"),
+            ("reset_below = 0", "reset_below = 0"),
+            ("reset_below = 1e-4\ncold_below = 1e-6", "is above cold_below"),
+            ("profile = { r0 = 60.0 }", "power is required"),
+            ("profile = { r0 = -1.0, power = 3 }", "need r0 > 0"),
+            ("profile = { r0 = 1.0, power = 3, centre = 0 }", "unknown key 'centre'"),
+            ("pressure_floor = -1e-20", "pressure_floor"),
+            ("floor = 1e-20", "[fluid.atmosphere]: unknown key 'floor'"),
         ] {
             let e = parse(&format!("{star}{bad}\n")).unwrap_err();
             assert!(e.contains(msg), "{bad}: {e}");
         }
-        assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\natm_threshold = 1", 1)).unwrap_err().contains("apply to fluids"));
+        assert!(parse(&star.replace("[fluid.atmosphere]\n", "[fluid]\natmosphere = 1\n")).unwrap_err().contains("must be a table"));
+        assert!(parse(&format!("{EXAMPLE}[fluid.atmosphere]\nthreshold = 1\n")).unwrap_err().contains("applies to fluids"));
+    }
+
+    /// `[[observe]]` keys (interface review A2): every kind's keys and their types are checked when the file is read;
+    /// an unknown or mistyped key is refused naming the observer, the key and the allowed keys (before, it fell back
+    /// to the default silently).
+    #[test]
+    fn observer_keys_are_checked() {
+        let obs = |extra: &str| parse(&format!("{EXAMPLE}[[observe]]\n{extra}\n"));
+        assert!(obs("kind = \"horizon\"\nr0 = 1\nl_max = 4\npuncture = 2\nlevel = 3\nmax_separation = 3.0\nretry_shrink = 0.9\ncentre = [0, 0, 0.5]").is_ok());
+        assert!(obs("kind = \"waves\"\nradii = [10, 12.5]\nl_max = 4\nn_theta = 12").is_ok());
+        let e = obs("kind = \"horizon\"\nradius = 1.0").unwrap_err();
+        assert!(e.contains("[[observe 3]] horizon: unknown key 'radius' (allowed: kind, every, level, puncture, r0"), "{e}");
+        let e = obs("kind = \"adm\"\nradius = \"far\"").unwrap_err();
+        assert_eq!(e, "[[observe 3]] adm: radius must be a number (got \"far\")");
+        for (bad, msg) in [
+            ("kind = \"constraints\"\nlevel = 1.5", "level must be a whole number ≥ 0"),
+            ("kind = \"constraints\"\nlevel = -1", "level must be a whole number ≥ 0"),
+            ("kind = \"track\"\nlevel = 1", "track: unknown key 'level' (allowed: kind, every)"),
+            ("kind = \"waves\"\nradii = 10.0", "radii must be a list of numbers"),
+            ("kind = \"waves\"\nradii = [10.0, \"x\"]", "radii must be a list of numbers"),
+            ("kind = \"horizon\"\ncentre = [0, 0]", "centre must be three numbers"),
+            ("kind = \"fields\"\nfields = \"alpha\"", "fields must be a list of strings"),
+            ("kind = \"fields\"\nlevels = \"some\"", "levels must be \"all\" or a list of whole numbers"),
+            ("kind = \"psi4\"\nr = 10.0", "psi4: unknown key 'r'"),
+        ] {
+            let e = obs(bad).unwrap_err();
+            assert!(e.contains(msg), "{bad}: {e}");
+        }
+        // every kind has its entry, and the table and the kinds agree
+        assert_eq!(OBSERVER_KEYS.map(|(k, _)| k), OBSERVER_KINDS);
+        // an observer built in code is checked by the runner's validate as well
+        let mut rf = parse(EXAMPLE).unwrap();
+        rf.observe[0].keys.insert("r0".into(), toml::Value::String("1".into()));
+        assert!(crate::runner::validate(&rf).unwrap_err().contains("[[observe 1]] horizon: r0 must be a number"));
+    }
+
+    /// Interface review A1: the `[fluid]` table changed the reader only. Each new-layout file gives, byte for byte, the
+    /// `Debug` form (the checkpoint identity) that the 0.9 release candidate (cdc59ff) printed for the same physics
+    /// in its earlier keys (`[evolution] fluid_*`, `atm_*`, the star sections' `eos`, `gamma_th`): recorded from that
+    /// build, for a SLy star with every fluid key, two stars with explicit pieces, an XCTS star and LORENE data.
+    #[test]
+    fn fluid_table_keeps_the_checkpoint_identity() {
+        let tov = r#"format = 2
+[grid]
+spacing = 0.5
+points = 41
+[initial_data]
+kind = "tov"
+rho_c = 1.45e-3
+[evolution]
+t_end = 1.0
+device = "gpu"
+[fluid]
+eos = "sly"
+gamma_th = 1.8
+reconstruction = "wenoz"
+riemann = "hllc"
+positivity = true
+excision_lapse = 0.3
+[fluid.atmosphere]
+threshold = 1
+reset_below = 1e-6
+cold_below = 1e-4
+pressure_floor = 1e-22
+profile = { r0 = 60.0, power = 3 }
+[[observe]]
+kind = "fluid"
+every = 0.5
+"#;
+        assert_eq!(format!("{:?}", parse(tov).unwrap()), r#"RunFile { grid: GridSpec { spacing: 0.5, points: 41, levels: 1, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 41 }, initial_data: Tov { k: 100.0, gamma: 2.0, rho_c: 0.00145, rho_atm: 1e-10, pressure_factor: 1.0, velocity: 0.0, eos: EosSpec { name: "sly", k0: 0.0, gammas: [], densities: [], gamma_th: 1.8 } }, gauge: GaugeSpec { params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: Z4c }, pre_collapsed_lapse: false }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "gpu", fluid_excision_lapse: 0.3, fluid_scheme: FluidScheme { reconstruction: WenoZ, riemann: Hllc, positivity: true }, atmosphere: Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(0.0001), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22) } }, observe: [ObserveSpec { kind: "fluid", every: 0.5, keys: {} }] }"#);
+        let stars = r#"format = 2
+[grid]
+spacing = 0.5
+points = 41
+levels = 2
+[initial_data]
+kind = "stars"
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [-5.0, 0.0, 0.0]
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [5.0, 0.0, 0.0]
+[evolution]
+t_end = 1.0
+[fluid]
+riemann = "hllc"
+[fluid.eos]
+kind = "piecewise"
+k0 = 100.0
+gammas = [2.0, 2.5]
+densities = [1e-3]
+[fluid.atmosphere]
+cold_below = 1e-4
+"#;
+        assert_eq!(format!("{:?}", parse(stars).unwrap()), r#"RunFile { grid: GridSpec { spacing: 0.5, points: 41, levels: 2, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 41 }, initial_data: Stars { gamma: 2.0, rho_atm: 1e-10, stars: [StarSpec { k: 100.0, rho_c: 0.00128, position: [-5.0, 0.0, 0.0], velocity: [0.0, 0.0, 0.0] }, StarSpec { k: 100.0, rho_c: 0.00128, position: [5.0, 0.0, 0.0], velocity: [0.0, 0.0, 0.0] }], eos: EosSpec { name: "", k0: 100.0, gammas: [2.0, 2.5], densities: [0.001], gamma_th: 1.75 } }, gauge: GaugeSpec { params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: Z4c }, pre_collapsed_lapse: false }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "cpu", fluid_scheme: FluidScheme { reconstruction: Mc, riemann: Hllc, positivity: false }, atmosphere: Atmosphere { threshold: 100.0, reset_below: None, cold_below: Some(0.0001), profile: None, pressure_floor: None } }, observe: [] }"#);
+        let xcts = r#"format = 2
+[grid]
+spacing = 0.5
+points = 41
+[initial_data]
+kind = "xcts"
+[initial_data.star]
+rho_c = 1.45e-3
+[evolution]
+t_end = 1.0
+[fluid]
+eos = "apr4"
+positivity = true
+"#;
+        assert_eq!(format!("{:?}", parse(xcts).unwrap()), r#"RunFile { grid: GridSpec { spacing: 0.5, points: 41, levels: 1, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 41 }, initial_data: Xcts(XctsSpec { black_holes: [], star: Some(XctsStarSpec { k: 100.0, gamma: 2.0, rho_c: 0.00145, rho_atm: 1e-10, eos: EosSpec { name: "apr4", k0: 0.0, gammas: [], densities: [], gamma_th: 1.75 } }), omega: [0.0, 0.0, 0.0], lapse_at_puncture: 0.0, tolerance: 1e-10, solved_gauge: true }), gauge: GaugeSpec { params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: Z4c }, pre_collapsed_lapse: false }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "cpu", fluid_scheme: FluidScheme { reconstruction: Mc, riemann: Hlle, positivity: true } }, observe: [] }"#);
+        let lorene = r#"format = 2
+[grid]
+spacing = 1.0
+points = 61
+[initial_data]
+kind = "lorene"
+file = "b.values"
+[evolution]
+t_end = 1.0
+[fluid]
+excision_lapse = 0.2
+reconstruction = "mp5"
+[fluid.atmosphere]
+threshold = 10
+"#;
+        assert_eq!(format!("{:?}", parse(lorene).unwrap()), r#"RunFile { grid: GridSpec { spacing: 1.0, points: 61, levels: 1, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 61 }, initial_data: Lorene(LoreneSpec { file: "b.values", rho_atm: 1e-10, gauge_from_data: true, star_centres: [] }), gauge: GaugeSpec { params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: Z4c }, pre_collapsed_lapse: false }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "cpu", fluid_excision_lapse: 0.2, fluid_scheme: FluidScheme { reconstruction: Mp5, riemann: Hlle, positivity: false }, atmosphere: Atmosphere { threshold: 10.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None } }, observe: [] }"#);
+        // the older name of excision_lapse reads as the new one
+        let alias = lorene.replace("[fluid]\nexcision_lapse = 0.2\n", "fluid_excision_lapse = 0.2\n[fluid]\n");
+        assert_eq!(parse(&alias).unwrap(), parse(lorene).unwrap());
     }
 
     /// A kind the package does not know is kept for a study's crate to interpret.

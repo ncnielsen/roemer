@@ -53,7 +53,7 @@
 
 use crate::fluid3d::{lower, Cons5, Metric, Prim5, Valencia, SYM};
 
-/// How the primitive variables are reconstructed to the faces (`[evolution] fluid_reconstruction`).
+/// How the primitive variables are reconstructed to the faces (`[fluid] reconstruction`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Reconstruction {
     /// Linear, monotonized-central limiter (second order; the default).
@@ -93,7 +93,7 @@ impl Reconstruction {
     }
 }
 
-/// The approximate Riemann solver at a face (`[evolution] fluid_riemann`).
+/// The approximate Riemann solver at a face (`[fluid] riemann`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Riemann {
     /// HLLE (the default).

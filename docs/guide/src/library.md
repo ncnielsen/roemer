@@ -5,7 +5,7 @@ measurements, or a simulation embedded in a larger program. For that, you use th
 library. The idea is simple: a simulation is an **evolver** (a system on a backend), advanced in time, with
 **observers** measuring it. Here's a complete program that sets one up and runs it:
 
-```rust
+```rust,no_run
 use numerical_relativity::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 
@@ -65,6 +65,7 @@ Long runs get interrupted, so it's worth turning checkpoints on. A checkpoint le
 stopped:
 
 ```rust
+# fn resume(mut sim: numerical_relativity::simulation::Simulation, my_config_text: String) -> Result<(), numerical_relativity::simulation::Error> {
 use numerical_relativity::simulation::CheckpointConfig;
 sim.checkpoint(CheckpointConfig {
     path: "run.ckpt".into(),
@@ -75,6 +76,8 @@ sim.checkpoint(CheckpointConfig {
 sim.run(|l| println!("{l}"))?;
 // write your results, then:
 numerical_relativity::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));
+# Ok(())
+# }
 ```
 
 A checkpoint is written atomically, and the previous one is kept as `.prev`. A state that

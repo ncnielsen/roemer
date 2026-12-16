@@ -46,7 +46,7 @@
 //!
 //! **Leaving.** A tracer whose next position lies outside the grid (outside the active cells of level 0) is
 //! flagged `status` = 1, one entering the excised region of a black hole (hydro-excision: inside the apparent
-//! horizon where α < `fluid_excision_lapse`) `status` = 2; either stops there, its last state repeated.
+//! horizon where α < `[fluid] excision_lapse`) `status` = 2; either stops there, its last state repeated.
 
 use crate::eos::Eos;
 use crate::fluid3d::{lower, Fluid3d};

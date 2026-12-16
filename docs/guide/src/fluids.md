@@ -69,14 +69,25 @@ part). You can also give the pieces yourself, in units G = c = M_☉ = 1, where 
 [initial_data]
 kind = "tov"
 rho_c = 1.45e-3          # about 1.4 solar masses with SLy
-eos = "sly"              # or eos = { k0 = 100.0, gammas = [2.0, 3.0], densities = [1e-3] }
+[fluid]
+eos = "sly"              # a built-in name
 gamma_th = 1.75
 ```
 
-Leave `eos` out (or write `eos = "polytrope"`) and you get the single polytrope with `k` and `gamma`, evolved as a
-Γ-law gas exactly as before: such runs give the same numbers, bit for bit, as in release 0.8. The same keys work
-for `kind = "stars"` (in `[initial_data]`, shared by all stars) and for the XCTS star (in `[initial_data.star]`).
-`roemer check` lists the pieces.
+or, with pieces of your own:
+
+```toml
+[fluid.eos]
+kind = "piecewise"
+k0 = 100.0
+gammas = [2.0, 3.0]
+densities = [1e-3]       # one fewer than gammas
+```
+
+Leave `eos` out (or write `eos = "polytrope"`) and you get the single polytrope with `k` and `gamma` of
+`[initial_data]`, evolved as a Γ-law gas exactly as before: such runs give the same numbers, bit for bit, as in
+release 0.8. With an `eos` leave `k` and `gamma` out. `[fluid]` holds the equation of state of every fluid run:
+the star of `kind = "tov"`, all stars of `kind = "stars"`, and the XCTS star. `roemer check` lists the pieces.
 
 What the software checks for you:
 
@@ -108,10 +119,10 @@ maximum, and HLLE smears contact discontinuities, where the density jumps but th
 merger has plenty of both, so the software offers the schemes the merger codes use, chosen in the run file:
 
 ```toml
-[evolution]
-fluid_reconstruction = "wenoz"   # "mc" (default), "wenoz", "ppm" or "mp5"
-fluid_riemann = "hllc"           # "hlle" (default) or "hllc"
-fluid_positivity = true          # the positivity-preserving limiter (default false)
+[fluid]
+reconstruction = "wenoz"   # "mc" (default), "wenoz", "ppm" or "mp5"
+riemann = "hllc"           # "hlle" (default) or "hllc"
+positivity = true          # the positivity-preserving limiter (default false)
 ```
 
 Leave the keys out and you get the scheme of earlier releases, operation for operation, so existing runs and their
@@ -208,35 +219,35 @@ the first such cell stopped the run. With the higher-order numerics there are fa
 `rho_atm = 1e-11`, 12 in ten time units, against 14 000 in the 2.25 the default numerics lasted), so those runs got
 down to 10⁻¹⁴, but at 10⁻¹⁶ they failed too, in the first step.
 
-**The options.** Under `[evolution]`:
+**The options.** Under `[fluid.atmosphere]` (the floor itself, `rho_atm`, stays with the initial data):
 
 ```toml
-[evolution]
-atm_threshold = 100              # D at or below this × rho_atm(x): reset to the atmosphere at rest (default 100)
-atm_reset_below = 1e-6           # a failed recovery with D below this density becomes atmosphere (default 1e4 rho_atm)
-atm_cold_below = 1e-4            # ... below this one takes the cold recovery (default 1e6 rho_atm)
-atm_pressure_floor = 1e-22       # the recovery's lowest pressure (default 1e-16)
-atm_profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
+[fluid.atmosphere]
+threshold = 100              # D at or below this × rho_atm(x): reset to the atmosphere at rest (default 100)
+reset_below = 1e-6           # a failed recovery with D below this density becomes atmosphere (default 1e4 rho_atm)
+cold_below = 1e-4            # ... below this one takes the cold recovery (default 1e6 rho_atm)
+pressure_floor = 1e-22       # the recovery's lowest pressure (default 1e-16)
+profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
 ```
 
-- `atm_reset_below` and `atm_cold_below` give the fallbacks as densities of their own, so they stay where the star's
+- `reset_below` and `cold_below` give the fallbacks as densities of their own, so they stay where the star's
   surface needs them whatever the floor. The values above are the ones a run at `rho_atm = 1e-10` had all along.
-- `atm_pressure_floor` is the lowest pressure the recovery's Newton iteration may reach. Its default, 10⁻¹⁶, is the
+- `pressure_floor` is the lowest pressure the recovery's Newton iteration may reach. Its default, 10⁻¹⁶, is the
   atmosphere's own pressure at `rho_atm = 1e-10` for Γ = 2 (the Γ-law atmosphere is cold, ε = 10⁻⁶), so below that
   floor a cell near the atmosphere couldn't be recovered at all and was simply reset. Set it to the atmosphere's
   pressure, (Γ − 1) × 10⁻⁶ × `rho_atm`, and those cells evolve.
-- `atm_profile` lowers the floor with the distance r from the origin (on one level, from the grid's centre):
+- `profile` lowers the floor with the distance r from the origin (on one level, from the grid's centre):
   `rho_atm` within `r0`, `rho_atm` (r0/r)^power beyond, as the Einstein Toolkit's GRHydro does with
   `atmo_falloff_radius` and `atmo_falloff_power`. A power above 3 keeps the atmosphere's mass finite however large
   the grid; with a power of 3 it grows only with the logarithm of the grid's size.
-- `atm_threshold` is the factor of the reset. GR-Athena++ uses 1, BAM 100.
+- `threshold` is the factor of the reset. GR-Athena++ uses 1, BAM 100.
 
 Leave the keys out and you get the treatment of earlier releases, operation for operation, so existing runs and
 their checkpoints are unchanged. The GPU applies the same rules in the same order (test GF15).
 
 **What it does on one level.** The imported binary (`kind = "lorene"`, 61³ points at h = 1, coupled to Z4c) to
 t = 10, with each floor, the default numerics (MC–HLLE) and WENO-Z with HLLC and the positivity limiter. "Fixed
-fallbacks" means `atm_reset_below = 1e-6` and `atm_cold_below = 1e-4`:
+fallbacks" means `reset_below = 1e-6` and `cold_below = 1e-4`:
 
 | Floor, numerics | Outcome | Rest mass, change to t = 10 | Hamiltonian constraint at t = 10 |
 |---|---|---|---|
@@ -260,7 +271,7 @@ with the fallbacks at the densities above. (These runs used η = 0.2 for the Gam
 file stops in its second coarse step at any floor: η times the coarsest step must stay at or below 2, which run
 files are now checked for. The study's README has the details and the choice η = 0.25.)
 
-| | ρ_atm = 10⁻¹⁰ | 10⁻¹⁶, `atm_pressure_floor = 1e-22` | 10⁻¹³ with `atm_profile = { r0 = 60, power = 3 }` |
+| | ρ_atm = 10⁻¹⁰ | 10⁻¹⁶, `pressure_floor = 1e-22` | 10⁻¹³ with `profile = { r0 = 60, power = 3 }` |
 |---|---|---|---|
 | atmosphere's rest mass at t = 0 | 0.95167 | about 10⁻⁶ | about 10⁻⁶ |
 | total rest mass at t = 0 (the stars hold 3.24801) | 4.19968 | 3.24801 | 3.24801 |
@@ -360,8 +371,8 @@ M after the horizon formed. That's where the problem starts: the spacetime itsel
 about 0.04 at the centre, no large fields).
 
 The software uses the standard remedy, called hydro-excision. Once a `horizon` observer has found an apparent
-horizon, the fluid inside it wherever the lapse is below `fluid_excision_lapse` (under `[evolution]`, default
-0.2) is held at the atmosphere: there it neither moves nor acts as a source for the spacetime. Inside the
+horizon, the fluid inside it wherever the lapse is below `excision_lapse` (under `[fluid]`, default
+0.2; release 0.7 named it `[evolution] fluid_excision_lapse`, which is still read) is held at the atmosphere: there it neither moves nor acts as a source for the spacetime. Inside the
 horizon, a point whose primitive variables can't be recovered (matter rushing into the emptied core) is reset
 to the atmosphere too, instead of stopping the run, as GR-Athena++ does (Daszuta & Cook 2024,
 arXiv:2406.05126). The threshold
@@ -510,11 +521,14 @@ not every step. And observers and checkpoints read a copy of the state, as for e
 
 In code, `numerical_relativity_gpu::GpuFluidTree` does the same for a `FluidTree` you've set up yourself:
 
-```rust
+```rust,no_run
+# fn evolve(mut ft: numerical_relativity::fluid_tree::FluidTree, steps: usize, dt: f64) -> Result<(), String> {
 use numerical_relativity_gpu::GpuFluidTree;
 let mut g = GpuFluidTree::new(&ft)?;      // ft: a FluidTree as on the processor
 for _ in 0..steps { g.step(dt)?; }
 g.download_into(&mut ft)?;               // every box's spacetime, time history and fluid
+# Ok(())
+# }
 ```
 
 `roemer check` gives the card's memory for such a run. Per point of the boxes it's about 2.8 kB coupled to Z4c
@@ -625,12 +639,15 @@ A long oscillation run is where a graphics card pays off.
 the same star on the graphics card, equal to `Fluid3d` and `FluidZ4c` bit for bit: they start from the
 processor objects and return the same arrays.
 
-```rust
+```rust,no_run
+# fn evolve(fz: numerical_relativity::fluid3d::FluidZ4c, steps: usize, dt: f64) -> Result<(), String> {
 use numerical_relativity_gpu::GpuFluidZ4c;
 let mut gz = GpuFluidZ4c::new(&fz)?;      // fz: a FluidZ4c set up as on the processor
 for _ in 0..steps { gz.step(dt)?; }
 let (u, q) = gz.download_fluid()?;       // conserved and primitive variables, as Fluid3d::u and ::q
 let z = gz.download_z4c()?;              // the spacetime, as Z4cGrid::raw
+# Ok(())
+# }
 ```
 
 The example `tov_oscillation_gpu` runs the oscillating star with the same arguments and output as

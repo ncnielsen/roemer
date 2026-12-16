@@ -360,6 +360,27 @@ mod run_file_tests {
         c
     }
 
+    /// A run stopped after `stop` steps on one device and resumed on the other (interface review A3: the checkpoint
+    /// identity does not hold the device) writes the processor's straight run bit for bit, both ways round.
+    fn cross_device_resume(text: &str, base: &Path, series: &[&str], stop: usize) {
+        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
+        let gpu_rf = numerical_relativity::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
+        let opts = RunOptions { refined_fluid_gpu: Some(crate::fluid_tree_stepper), ..Default::default() };
+        let dc = base.join("cpu");
+        run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
+        let c = RunOutput::read(&dc.join("star.h5")).unwrap();
+        for (first, then, name) in [(&cpu_rf, &gpu_rf, "cpu_then_gpu"), (&gpu_rf, &cpu_rf, "gpu_then_cpu")] {
+            let d = base.join(name);
+            run_with(first, "star", &d, &[], &RunOptions { stop_after_steps: Some(stop), checkpoint_minutes: 1e9, ..opts.clone() }, |_| {}).unwrap();
+            assert!(d.join("checkpoints/star.ckpt").exists());
+            run_with(then, "star", &d, &[], &opts, |_| {}).unwrap();
+            let r = RunOutput::read(&d.join("star.h5")).unwrap();
+            for s in series {
+                assert_eq!(bits(&c.series(s).unwrap().rows), bits(&r.series(s).unwrap().rows), "{s}: {name} differs from the processor's straight run");
+            }
+        }
+    }
+
     /// GR11: refined fluid runs from run files with `device = "gpu"` write the same output as on the processor, bit
     /// for bit, also when stopped and resumed from a checkpoint on the GPU: a TOV star on two levels coupled to Z4c
     /// with the finer box following it (series and 3D output files), and two boosted stars with one chain of boxes
@@ -442,6 +463,7 @@ every = 0.5
 count = 10
 "#;
         let o = compare_runs(two, &base.join("two"), &["fluid", "track"], &[], Some(2));
+        cross_device_resume(two, &base.join("two_cross"), &["fluid", "track"], 2);
         println!("GR11 two stars with chains (Cowling, tracked, 10 tracers): GPU and resumed GPU equal the processor; tracked at t = 1: {:?}", o.series("track").unwrap().rows.last().unwrap());
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -611,10 +633,11 @@ kappa1 = 0.02
 kappa2 = 0.0
 [evolution]
 t_end = 4.0
-fluid_reconstruction = "wenoz"
-fluid_riemann = "hllc"
-fluid_positivity = true
-fluid_excision_lapse = 0.2
+[fluid]
+reconstruction = "wenoz"
+riemann = "hllc"
+positivity = true
+excision_lapse = 0.2
 [[observe]]
 kind = "track"
 every = 1.0

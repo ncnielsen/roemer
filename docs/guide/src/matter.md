@@ -37,6 +37,16 @@ impl Matter for ScalarField {
 Then hand it to the grid:
 
 ```rust
+# use numerical_relativity::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+# struct ScalarField;
+# impl Matter for ScalarField {
+#     fn name(&self) -> &str { "scalar-field" }
+#     fn field_names(&self) -> &[&'static str] { &["phi", "pi", "psi_x", "psi_y", "psi_z"] }
+#     fn stress_energy(&self, _p: &MatterPoint) -> StressEnergy { todo!() }
+#     fn rhs(&self, _p: &MatterPoint, _d: &MatterDerivs, _out: &mut [f64]) { todo!() }
+# }
+# use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+# let (n, h) = (9, 1.0);
 let grid = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(ScalarField));
 ```
 
@@ -68,16 +78,29 @@ __device__ void matter_radiative(int f, double* asym, double* speed);
 
 The same struct is used in-core and out-of-core.
 
-```rust
+```rust,no_run
+# use numerical_relativity::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+# struct ScalarField;
+# impl Matter for ScalarField {
+#     fn name(&self) -> &str { "scalar-field" }
+#     fn field_names(&self) -> &[&'static str] { &["phi", "pi", "psi_x", "psi_y", "psi_z"] }
+#     fn stress_energy(&self, _p: &MatterPoint) -> StressEnergy { todo!() }
+#     fn rhs(&self, _p: &MatterPoint, _d: &MatterDerivs, _out: &mut [f64]) { todo!() }
+# }
+# const SCALAR_FIELD_CU: &str = "";
 use numerical_relativity_gpu::{GpuMatter, verify_matter};
 
 impl GpuMatter for ScalarField {
-    fn cuda_source(&self) -> String { include_str!("scalar_field.cu").to_string() }
+    // the device functions above, e.g. include_str!("scalar_field.cu")
+    fn cuda_source(&self) -> String { SCALAR_FIELD_CU.to_string() }
 }
 
+# fn check(grid: &numerical_relativity::z4c_grid::Z4cGrid, params: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
 // in your tests: CPU and GPU right-hand sides on a test state
 let (max_diff, scale) = verify_matter(&ScalarField, &grid, &params, eps_ko)?;
 assert!(max_diff <= 1e-12 * scale);
+# Ok(())
+# }
 ```
 
 Kernels are compiled without fused multiply-add. That means if your CUDA performs the same operations

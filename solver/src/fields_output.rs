@@ -792,7 +792,10 @@ precision = "single"
         assert!(err("fields = [\"rho\"]").contains("needs a fluid"));
         assert!(validate(&crate::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = [4]")).unwrap()).unwrap_err().contains("levels 1 to 3"));
         assert!(validate(&crate::runfile::parse(&BINARY.replace("stride = 2", "stride = 0")).unwrap()).unwrap_err().contains("stride"));
-        assert!(err("colour = 1").contains("unknown key 'colour'"));
+        // unknown keys and wrong types are refused when the run file is read (runfile::OBSERVER_KEYS)
+        let parse_err = |extra: &str| crate::runfile::parse(&BINARY.replace("stride = 2", &format!("stride = 2\n{extra}"))).unwrap_err();
+        assert!(parse_err("colour = 1").contains("fields: unknown key 'colour'"));
+        assert!(parse_err("plane_at = \"top\"").contains("plane_at must be a number"));
         assert!(err("plane = \"z\"").contains("plane must be"));
         assert!(err("plane_at = 1.0").contains("plane_at needs plane"));
         assert!(validate(&crate::runfile::parse(&BINARY.replace("stride = 2", "stride = 2\nplane = \"xz\"\nplane_at = 0.5")).unwrap()).is_ok());

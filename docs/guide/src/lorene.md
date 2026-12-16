@@ -135,8 +135,8 @@ The equation of state comes with the data: the stars' polytrope p = Kρ^Γ, evol
 p = (Γ − 1)ρε (the `GammaLaw` case of the software's equation of state, with the data's Γ). The import refuses
 data sets whose two stars have different equations of state, whose equation of state is not a single polytrope,
 or whose values depart from the stated polytrope (the pressure (Γ − 1)ρε against Kρ^Γ, by more than 10⁻⁴ of the
-central pressure: a thermal part, or another equation of state than the header says). A run file's `eos` key is
-not taken for imported data. Piecewise-polytropic LORENE data sets would map onto the piecewise polytropes of
+central pressure: a thermal part, or another equation of state than the header says). A run file's `[fluid] eos` is
+refused for imported data. Piecewise-polytropic LORENE data sets would map onto the piecewise polytropes of
 5e; they are not imported yet.
 
 Then:
@@ -283,8 +283,8 @@ merger needs the finer grids that refinement with fluids (5f) will bring.
 
 **Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more (the default): the recovery's fallbacks
 for the moving stars' surface layer sit at 10⁴ and 10⁶ ρ_atm, and with `rho_atm = 1e-11` a surface cell at
-D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as densities of their own (`atm_reset_below`,
-`atm_cold_below`; see [Atmosphere](fluids.md#atmosphere)), as the benchmark run files do.
+D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as densities of their own (`reset_below`,
+`cold_below` in `[fluid.atmosphere]`; see [Atmosphere](fluids.md#atmosphere)), as the benchmark run files do.
 
 ## What is not there yet
 

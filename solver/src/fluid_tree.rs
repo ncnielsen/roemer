@@ -36,7 +36,7 @@
 //! prolongation of the parent cells they cover.
 //!
 //! **Floors and excision.** Every box applies the atmosphere, floors and hydro-excision of the one-level fluid
-//! (`fluid_excision_lapse` inside an apparent horizon, the radius and centre set by the runner); cells filled by
+//! (`[fluid] excision_lapse` inside an apparent horizon, the radius and centre set by the runner); cells filled by
 //! prolongation or restriction recover their primitives with the same rules. The atmosphere resets change the rest
 //! mass by atmosphere amounts, as on one level.
 
