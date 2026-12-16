@@ -1,34 +1,106 @@
 <p align="center"><img src="https://numericalsolution.com/img/roemer/roemer-lockup.svg" alt="Roemer" width="420"></p>
 
-# roemer
+# Roemer
 
-**Roemer** is open-source numerical relativity in Rust: black holes, neutron stars and gravitational waves, on the
-processor or on NVIDIA and AMD graphics cards, every GPU result verified to the last bit. Website and guide:
-<https://numericalsolution.com>; source: <https://github.com/ncnielsen/roemer>.
+**Roemer** is open-source numerical-relativity software in Rust. It solves Einstein's equations for black holes,
+neutron stars and gravitational waves, on the processor or on an NVIDIA or AMD graphics card, and every GPU result
+is checked against the processor to the last bit.
 
-This crate is the program `roemer`, which runs, checks and converts TOML run files (resumable queues, one HDF5
-output per run):
+This crate is the program `roemer`. You describe a simulation in a short TOML file; `roemer` checks it, runs it and
+writes one HDF5 file with the results. Website, guide and studies: <https://numericalsolution.com>.
+
+## What you need
+
+- **Rust**, stable, 1.88 or newer ([rustup.rs](https://rustup.rs)). Everything runs on the processor of any machine.
+- **For an NVIDIA card:** the NVIDIA driver and the NVRTC library (part of the CUDA toolkit, or the `cuda-nvrtc`
+  package). No CUDA toolkit is needed to build: the kernels are compiled at run time for the card found.
+- **For an AMD card:** Linux with ROCm (the HIP runtime and hipRTC).
+
+## Install
 
 ```sh
-cargo install roemer                    # the program
-cargo install roemer --features pump    # with the spacetime-pumping study as an extension (run files of format 1)
-roemer extensions                       # the extensions built in
-roemer check run.toml
-roemer run --out results run.toml
-roemer cluster run 120                  # runs on several machines over SSH (until 0.9: nr-farm)
+cargo install roemer
 ```
 
-Until 0.9 the program was called `nr-run` and the cluster was the run farm `nr-farm`; the commands and flags are
-the same (`nr-farm status` is now `roemer cluster status`). Study plugins are now extensions: they add to Roemer
-without changing it, compiled in as cargo features (`nr-run plugins` is now `roemer extensions`).
+## A first run
 
-It is also a facade under the software's name: it re-exports the core crate
-[`numerical-relativity`](https://crates.io/crates/numerical-relativity) unchanged, with the same version, and the
-program's library is `roemer::cli`. For the bare library, without the program, the cluster (crate
-`numerical-relativity-cluster`) and the GPU crate:
+A neutron star coupled to Einstein's equations, about two and a half minutes on a laptop. Save as `first.toml`:
 
 ```toml
-roemer = { version = "0.8", default-features = false }
+format = 2
+
+[grid]
+spacing = 0.5
+points = 41
+
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+
+[evolution]
+t_end = 50.0
+
+[[observe]]
+kind = "fluid"
+every = 1.0
 ```
 
-The name honours Ole Rømer, who in 1676 was the first to measure the speed of light. Licence: MIT OR Apache-2.0.
+Then:
+
+```sh
+roemer check first.toml                  # reads and checks the file, estimates memory; runs nothing
+roemer run --out results first.toml      # writes results/first.h5
+```
+
+The result is one HDF5 file with the central density, rest mass and central lapse over time, the run file and the
+code version. Add `device = "gpu"` under `[evolution]` to run on the graphics card, with the same results to the
+last bit. The guide walks through this run: [Your first run](https://numericalsolution.com/docs/first-run.html).
+
+## What else it does
+
+```sh
+roemer run --out results a.toml b.toml   # a queue; stop with Ctrl-C and run the same command again to resume
+roemer run --from CHECKPOINT new.toml    # branch a run from a checkpoint with changed numerics
+roemer testbed gauge-wave-0.01           # the community "Apples with Apples" tests
+roemer waves results/run.h5 --mass 1     # gravitational waveforms from a run's output
+roemer cluster run 120                   # independent runs on several machines over SSH (feature "cluster")
+roemer extensions                        # the extensions built in
+```
+
+Run files cover black holes (punctures, binaries, horizons), neutron stars (TOV stars, LORENE binaries, piecewise
+polytropes), mesh refinement that follows them, and observers for constraints, waves, horizons, fluids, tracers
+and fields. Every key: [Run files](https://numericalsolution.com/docs/run-files.html).
+
+## As a library
+
+```toml
+[dependencies]
+roemer = { version = "0.9", default-features = false }   # the library only, without the program
+```
+
+This crate re-exports the core crate [`numerical-relativity`](https://crates.io/crates/numerical-relativity)
+unchanged, with the same version; the GPU backend is
+[`numerical-relativity-gpu`](https://crates.io/crates/numerical-relativity-gpu). API:
+[docs.rs/roemer](https://docs.rs/roemer).
+
+## From Python
+
+```sh
+pip install roemer
+```
+
+```python
+import roemer as nr
+res = nr.load(nr.run("first.toml", out="results"))
+print(res.series["fluid"]["rho_c"])
+```
+
+## More
+
+- [Get started](https://numericalsolution.com/get-started.html) and the [user guide](https://numericalsolution.com/docs/)
+- [Verification](https://numericalsolution.com/verification.html): how the results are checked
+- [Studies](https://numericalsolution.com/studies.html): questions answered with Roemer
+- Source: <https://github.com/ncnielsen/roemer> · Licence: MIT OR Apache-2.0
+
+The name honours Ole Rømer, who showed in 1676 that light takes time to travel. Until 0.9 the program was called
+`nr-run`.
