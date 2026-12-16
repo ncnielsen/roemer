@@ -125,7 +125,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data) or "lorene" (imported), below
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene" (imported) or "boson_star", below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -170,6 +170,7 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
 | `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `roemer check` reports the disk space |
+| `noether` | — (boson-star runs) | t, N (the boson number, the Noether charge of the complex scalar field, summed over all boxes), max_abs_phi (the largest \|φ\| on the finest level) |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
 fluid, or a star of a piecewise-polytropic equation of state with a thermal part (since release 0.9);
@@ -292,6 +293,28 @@ spin = [0.0, 0.0, 0.0]
 With refinement, every level is solved in turn, with boundary values from its parent. `roemer check` describes
 the data and solves them.
 
+**Boson stars** (`kind = "boson_star"`, since release 0.11): equilibrium stars of a complex scalar field, placed,
+boosted and superposed; every box carries the field. [Boson stars](boson-stars.md) gives the conventions and the
+validation.
+
+```toml
+[initial_data]
+kind = "boson_star"
+potential = "mini"           # "mini" (V = |φ|²), "self-interacting" (+ ½ lambda |φ|⁴), "solitonic" (|φ|²(1 − 2|φ|²/sigma0²)²)
+# lambda = 40.0              # with "self-interacting"
+# sigma0 = 0.2               # with "solitonic"
+superposition = "adjusted"   # two stars: "adjusted" (default, Helfer et al. 2021 eq. 45) or "plain"; one or three and more: plain
+dr = 0.001                   # radial step of the equilibrium solve
+[[initial_data.star]]        # one table per star
+central_amplitude = 0.0124   # A(0) of φ = A(r) e^{i(ωt + phase)}
+position = [0.0, 0.0, 0.0]
+velocity = [0.0, 0.0, 0.0]   # a Lorentz-boosted star; speed below 0.9
+phase = 0.0
+```
+
+A single star starts with its own lapse and shift; several start with α = (det γ)^(−1/6) and zero shift
+(`[gauge] initial_lapse` does not apply).
+
 **Binary neutron stars from LORENE** (`kind = "lorene"`, since release 0.9): a data set of the Meudon group's
 LORENE, evaluated at the run's grid points by the external program `lorene-export` (one level). See
 [Binary neutron stars](lorene.md) for the three steps.
@@ -349,7 +372,7 @@ moved); without it, a binary gets boxes around both black holes from the χ crit
 On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
 when the boxes changed); stepping stays on the GPU and the results equal the processor's bit for bit.
 
-**GPU.** `device = "gpu"` runs flat, puncture, TOV and XCTS runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
+**GPU.** `device = "gpu"` runs flat, puncture, TOV, XCTS and boson-star runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
 Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
 on the processor.
 
