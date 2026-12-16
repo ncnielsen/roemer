@@ -15,8 +15,17 @@ trust the commit messages, changelog or logs as evidence that something is corre
   origin/release-0.9-rc` to check out the code without touching the main checkout).
 - **Pace:** keep each piece of reasoning short (a few minutes at most) and write a finding to the file as soon as
   it is supported, rather than thinking long before writing.
-- **Budget:** the owner's weekly budget resets at 09:00 on 17 Dec. Work in priority order, and write findings to
-  the file as you go, so that the file is useful at whatever point you stop.
+- **Budget:** the owner's weekly budget resets at 09:00 on 17 Dec. Write findings to the file as you go, so that
+  the file is useful at whatever point you stop.
+
+## One item at a time, with approval
+Review **one numbered item at a time**, in the order below. When an item is done:
+1. write its findings to the review file (its own section, headed with the item's number and name);
+2. stop and report in a few lines: what you found (the most serious points first) and that the section is written;
+3. **ask the owner for approval before starting the next item**, naming it. Don't start it until the owner says
+   so. The owner checks the tokens spent between items and may stop, skip or reorder.
+
+Start with item 1 only.
 
 ## What to review, in priority order
 1. **The 0.9 release candidate**, branch `origin/release-0.9-rc` (compare with tag `v0.8.2`):
