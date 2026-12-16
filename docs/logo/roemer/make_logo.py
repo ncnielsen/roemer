@@ -1,105 +1,119 @@
 #!/usr/bin/env python3
-"""Draw the Rømer logo as SVG (vector only; text converted to outlines from Noto Sans SemiBold, OFL).
+"""Draw the Rømer logo as SVG: luminous lines in the site's palette (vector only; text as outlines from Noto Sans
+SemiBold, OFL; the glow is layered strokes, so it renders the same everywhere, no SVG filters).
 
     python3 docs/logo/roemer/make_logo.py [OUT_DIR]
 
-Writes roemer-logo-{light,dark}.svg (the R over the warped grid, "Rømer" below), roemer-lockup-{light,dark}.svg
-(horizontal: icon + word) and roemer-mark{,-16}.svg (the icon alone, for favicons and docs.rs).
-Concept: the R is drawn as straight light paths (light-cone diagonals) resting on a coordinate grid bent by a mass
-(general relativity); the ø's stroke is a beam of light, after Ole Rømer, who measured the speed of light (1676).
-Colours: the site's navy, blue and orange (orange = light, as in the other logos).
+Writes roemer-logo.svg (square, on its night-blue tile), roemer-lockup.svg (horizontal, on a tile),
+roemer-logo-light.svg and roemer-lockup-light.svg (for white backgrounds: the same lines, a softer glow),
+roemer-mark.svg and roemer-mark-16.svg (the icon: the R on the grid).
+Concept: the R is one continuous line of light whose leg runs at 45° like a light ray, resting on a coordinate grid
+bent by a mass (general relativity); the ø's stroke is a beam of light, after Ole Rømer, who measured the speed of
+light (1676). Palette: night blue, the site's blue (light), orange (the beam).
 """
 import math, os, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 
-NAVY, BLUE, ORANGE, PALE = "#13293d", "#1d5f8a", "#e8832a", "#9fc0d8"
+NIGHT = "#0b1a2a"          # tile background (the site's navy, darker)
+NAVY = "#13293d"
+GLOW = "#2f8fd4"           # the site's blue, brightened for light
+CORE = "#dff1ff"           # near-white core of a light line
+GRIDC = "#3d8fcf"
+ORANGE = "#e8832a"
+ORANGE_CORE = "#ffd9b0"
 FONT = "/usr/share/fonts/truetype/noto/NotoSans-SemiBold.ttf"
 
-def grid(cx, cy, w, h, n=10, depth=0.0, col=BLUE, sw=1.4, op=1.0):
-    """A square coordinate grid seen in perspective, with a dip (a mass) at its centre."""
-    def P(u, v):  # u, v in [-1, 1]; v = -1 far, +1 near
-        persp = 0.62 + 0.38 * (v + 1) / 2          # far edge narrower
-        z = depth * math.exp(-(u * u + (v * 1.2) ** 2) / 0.22)
-        return cx + u * w / 2 * persp, cy + v * h / 2 + z
+def glow(d, w, color, core, strength=1.0, cap="round"):
+    """A line of light: wide faint halos under a bright thin core."""
     out = []
-    for i in range(n + 1):
-        t = -1 + 2 * i / n
-        a = " L".join(f"{x:.2f},{y:.2f}" for x, y in (P(t, -1 + 2 * j / 40) for j in range(41)))
-        b = " L".join(f"{x:.2f},{y:.2f}" for x, y in (P(-1 + 2 * j / 40, t) for j in range(41)))
-        out.append(f'<path d="M{a}" fill="none" stroke="{col}" stroke-width="{sw}" stroke-opacity="{op}"/>')
-        out.append(f'<path d="M{b}" fill="none" stroke="{col}" stroke-width="{sw}" stroke-opacity="{op}"/>')
+    for k, op in ((7.0, 0.05), (4.5, 0.09), (2.8, 0.18), (1.7, 0.35)):
+        out.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{w * k:.2f}" stroke-opacity="{op * strength:.3f}" stroke-linecap="{cap}" stroke-linejoin="round"/>')
+    out.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{w:.2f}" stroke-linecap="{cap}" stroke-linejoin="round"/>')
+    out.append(f'<path d="{d}" fill="none" stroke="{core}" stroke-width="{w * 0.45:.2f}" stroke-linecap="{cap}" stroke-linejoin="round"/>')
     return "\n".join(out)
 
-def R_mark(x, y, s, line, core=None, sw=None):
-    """The R as one continuous light path: stem, angular bowl with one rounded corner, and a 45° leg (a light ray)."""
-    sw = sw or s * 0.075
-    # stem from bottom to top, top bar, rounded corner, down to the waist, back to the stem; then the leg at 45°
-    d = (f"M{x},{y + s} L{x},{y} L{x + s * 0.48},{y} "
-         f"A{s * 0.2},{s * 0.2} 0 0 1 {x + s * 0.68},{y + s * 0.2} L{x + s * 0.68},{y + s * 0.26} "
-         f"A{s * 0.2},{s * 0.2} 0 0 1 {x + s * 0.48},{y + s * 0.46} L{x},{y + s * 0.46} "
-         f"M{x + s * 0.22},{y + s * 0.46} L{x + s * 0.76},{y + s}")
-    body, leg = d.split(" M")
-    leg = "M" + leg
-    out = f'<path d="{body}" fill="none" stroke="{line}" stroke-width="{sw:.2f}" stroke-linecap="round" stroke-linejoin="round"/>'
-    if core:
-        out += f'<path d="{body}" fill="none" stroke="{core}" stroke-width="{sw * 0.28:.2f}" stroke-linecap="round" stroke-linejoin="round"/>'
-    # the leg, at 45° like a light ray, carries the light's colour in its core
-    out += f'<path d="{leg}" fill="none" stroke="{line}" stroke-width="{sw:.2f}" stroke-linecap="round"/>'
-    out += f'<path d="{leg}" fill="none" stroke="{ORANGE}" stroke-width="{sw * (0.42 if core else 0.34):.2f}" stroke-linecap="round"/>'
-    return out
+def grid_paths(cx, cy, w, h, n=10, depth=0.0):
+    def P(u, v):
+        persp = 0.62 + 0.38 * (v + 1) / 2
+        z = depth * math.exp(-(u * u + (v * 1.2) ** 2) / 0.22)
+        return cx + u * w / 2 * persp, cy + v * h / 2 + z
+    ds = []
+    for i in range(n + 1):
+        t = -1 + 2 * i / n
+        ds.append("M" + " L".join(f"{x:.2f},{y:.2f}" for x, y in (P(t, -1 + 2 * j / 40) for j in range(41))))
+        ds.append("M" + " L".join(f"{x:.2f},{y:.2f}" for x, y in (P(-1 + 2 * j / 40, t) for j in range(41))))
+    return " ".join(ds)
 
-def word(text, x, y, size, fill):
-    """Text as outlines; returns (svg, advance, positions of each glyph's box) so the ø's beam can be placed."""
-    f = TTFont(FONT); gs = f.getGlyphSet(); cmap = f.getBestCmap(); upm = f["head"].unitsPerEm
-    hmtx = f["hmtx"]; sc = size / upm; out = []; pen_x = 0; boxes = []
+def grid(cx, cy, w, h, n, depth, sw, light):
+    d = grid_paths(cx, cy, w, h, n, depth)
+    if light:   # on white: plain blue lines, a faint halo
+        return (f'<path d="{d}" fill="none" stroke="{GRIDC}" stroke-width="{sw * 3:.2f}" stroke-opacity="0.12"/>'
+                f'<path d="{d}" fill="none" stroke="#1d5f8a" stroke-width="{sw:.2f}" stroke-opacity="0.85"/>')
+    return (f'<path d="{d}" fill="none" stroke="{GRIDC}" stroke-width="{sw * 4:.2f}" stroke-opacity="0.08"/>'
+            f'<path d="{d}" fill="none" stroke="{GRIDC}" stroke-width="{sw * 2:.2f}" stroke-opacity="0.18"/>'
+            f'<path d="{d}" fill="none" stroke="{GRIDC}" stroke-width="{sw:.2f}" stroke-opacity="0.9"/>')
+
+def R_paths(x, y, s):
+    body = (f"M{x},{y + s} L{x},{y} L{x + s * 0.48},{y} "
+            f"A{s * 0.2},{s * 0.2} 0 0 1 {x + s * 0.68},{y + s * 0.2} L{x + s * 0.68},{y + s * 0.26} "
+            f"A{s * 0.2},{s * 0.2} 0 0 1 {x + s * 0.48},{y + s * 0.46} L{x},{y + s * 0.46}")
+    leg = f"M{x + s * 0.22},{y + s * 0.46} L{x + s * 0.76},{y + s}"
+    return body, leg
+
+def R(x, y, s, w, light):
+    body, leg = R_paths(x, y, s)
+    if light:
+        return (glow(body, w, "#1d5f8a", "#bfe0f7", 0.55) + glow(leg, w, ORANGE, ORANGE_CORE, 0.55))
+    return glow(body, w, GLOW, CORE) + glow(leg, w, ORANGE, ORANGE_CORE)
+
+def word_paths(text, x, y, size):
+    f = TTFont(FONT); gs = f.getGlyphSet(); cmap = f.getBestCmap(); upm = f["head"].unitsPerEm; hmtx = f["hmtx"]
+    sc = size / upm; ds = []; pen_x = 0; boxes = []
     for ch in text:
-        g = cmap[ord(ch)]
-        pen = SVGPathPen(gs)
+        g = cmap[ord(ch)]; pen = SVGPathPen(gs)
         gs[g].draw(TransformPen(pen, (sc, 0, 0, -sc, x + pen_x * sc, y)))
-        out.append(f'<path d="{pen.getCommands()}" fill="{fill}"/>')
-        adv = hmtx[g][0]
-        boxes.append((x + pen_x * sc, x + (pen_x + adv) * sc))
-        pen_x += adv
-    return "\n".join(out), pen_x * sc, boxes
+        ds.append(pen.getCommands()); adv = hmtx[g][0]
+        boxes.append((x + pen_x * sc, x + (pen_x + adv) * sc)); pen_x += adv
+    return " ".join(ds), pen_x * sc, boxes
 
-def roemer_word(x, y, size, fill):
-    """'Rømer' with the ø drawn as an o plus an orange beam of light (a glowing line with a bright core)."""
-    svg, adv, boxes = word("Romer", x, y, size, fill)
-    ox0, ox1 = boxes[1]; ocx = (ox0 + ox1) / 2; ocy = y - size * 0.27; r = size * 0.36
-    beam = (f'<line x1="{ocx - r * 0.95:.1f}" y1="{ocy + r * 1.05:.1f}" x2="{ocx + r * 0.95:.1f}" y2="{ocy - r * 1.05:.1f}" '
-            f'stroke="{ORANGE}" stroke-width="{size * 0.11:.1f}" stroke-linecap="round" stroke-opacity="0.35"/>'
-            f'<line x1="{ocx - r * 0.95:.1f}" y1="{ocy + r * 1.05:.1f}" x2="{ocx + r * 0.95:.1f}" y2="{ocy - r * 1.05:.1f}" '
-            f'stroke="{ORANGE}" stroke-width="{size * 0.055:.1f}" stroke-linecap="round"/>')
-    return svg + beam, adv
+def roemer_word(x, y, size, light):
+    d, adv, boxes = word_paths("Romer", x, y, size)
+    fill = NAVY if light else "#f2f7fc"
+    halo = "" if light else f'<path d="{d}" fill="none" stroke="{GLOW}" stroke-width="{size * 0.05:.2f}" stroke-opacity="0.25" stroke-linejoin="round"/>'
+    text = halo + f'<path d="{d}" fill="{fill}"/>'
+    ox0, ox1 = boxes[1]; ocx = (ox0 + ox1) / 2; ocy = y - size * 0.27; r = size * 0.38
+    beam = f"M{ocx - r:.1f},{ocy + r * 1.08:.1f} L{ocx + r:.1f},{ocy - r * 1.08:.1f}"
+    return text + glow(beam, size * 0.045, ORANGE, ORANGE_CORE, 0.8 if light else 1.2), adv
 
-def doc(w, h, body, bg=None):
-    b = f'<rect width="{w}" height="{h}" fill="{bg}"/>' if bg else ""
+def doc(w, h, body, tile=True, rx=28):
+    b = f'<rect width="{w}" height="{h}" rx="{rx}" fill="{NIGHT}"/>' if tile else ""
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{b}{body}</svg>\n'
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
-    for theme, fg, gridc, core in (("light", NAVY, BLUE, PALE), ("dark", "#eef3f8", "#5d9cc8", BLUE)):
-        # full logo (square)
-        g = grid(200, 255, 330, 120, depth=20, col=gridc, op=0.75)
-        r = R_mark(145, 90, 175, fg, core)
-        t, adv = roemer_word(0, 0, 76, fg)
-        tx = 200 - adv / 2
-        t, _ = roemer_word(tx, 385, 76, fg)
-        open(f"{out}/roemer-logo-{theme}.svg", "w").write(doc(400, 420, g + r + t))
-        # horizontal lockup
-        g2 = grid(70, 78, 120, 44, n=8, depth=8, col=gridc, sw=1.1, op=0.75)
-        r2 = R_mark(43, 18, 72, fg, core)
-        t2, adv2 = roemer_word(150, 92, 64, fg)
-        open(f"{out}/roemer-lockup-{theme}.svg", "w").write(doc(int(150 + adv2 + 20), 120, g2 + r2 + t2))
-    # icon (works on light and dark: navy tile)
-    tile = f'<rect x="2" y="2" width="60" height="60" rx="12" fill="{NAVY}"/>'
-    g3 = grid(32, 44, 52, 20, n=6, depth=4, col="#5d9cc8", sw=0.9, op=0.9)
-    r3 = R_mark(20, 10, 34, "#eef3f8", None, sw=3.4)
-    open(f"{out}/roemer-mark.svg", "w").write(doc(64, 64, tile + g3 + r3))
-    tile16 = f'<rect width="16" height="16" rx="3" fill="{NAVY}"/>'
-    open(f"{out}/roemer-mark-16.svg", "w").write(doc(16, 16, tile16 + R_mark(4.5, 2.5, 11, "#eef3f8", None, sw=1.8)))
+    for suffix, light in (("", False), ("-light", True)):
+        g = grid(200, 250, 330, 120, 10, 20, 1.4, light)
+        r = R(150, 78, 175, 5.5, light)
+        _, adv, _ = word_paths("Romer", 0, 0, 76)
+        t, _ = roemer_word(200 - adv / 2, 390, 76, light)
+        open(f"{out}/roemer-logo{suffix}.svg", "w").write(doc(400, 430, g + r + t, tile=not light))
+        g2 = grid(78, 82, 120, 44, 8, 8, 1.0, light)
+        r2 = R(52, 22, 72, 2.8, light)
+        t2, adv2 = roemer_word(160, 96, 64, light)
+        open(f"{out}/roemer-lockup{suffix}.svg", "w").write(doc(int(160 + adv2 + 28), 128, g2 + r2 + t2, tile=not light, rx=20))
+    g3 = grid(32, 44, 52, 20, 6, 4, 0.8, False)
+    r3 = R(21, 11, 33, 2.2, False)
+    open(f"{out}/roemer-mark.svg", "w").write(doc(64, 64, g3 + r3, rx=13))
+    body, leg = R_paths(4.6, 2.6, 10.8)
+    m16 = (f'<path d="{body}" fill="none" stroke="{CORE}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+           f'<path d="{leg}" fill="none" stroke="{ORANGE}" stroke-width="1.9" stroke-linecap="round"/>')
+    open(f"{out}/roemer-mark-16.svg", "w").write(doc(16, 16, m16, rx=3))
+    for old in ("roemer-logo-dark.svg", "roemer-lockup-dark.svg"):
+        p = os.path.join(out, old)
+        if os.path.exists(p):
+            os.remove(p)
 
 if __name__ == "__main__":
     main()
