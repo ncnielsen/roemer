@@ -30,7 +30,7 @@ State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user
 
 ## Releases
 
-**Packages at every release (from 0.9, D18):** publish the facade crate `roemer` and the facade PyPI package `roemer` with the same version as `numerical-relativity`, after it. **At 0.9 only (D19):** after `roemer` is published, yank every version of `nr-run` and `nr-farm` (`cargo yank --version X nr-run`, same for nr-farm); no signpost versions.
+**Packages at every release (from 0.9, D18):** publish the facade crate `roemer` and the facade PyPI package `roemer` with the same version as `numerical-relativity`, after it. **Website at 0.9 (D19, D20):** replace `nr-run` with `roemer` and "study plugin" with "extension" in features.html, get-started.html, index.html and data/capabilities.json and data/roadmap.json (the Study plugins milestone), now that the program and the trait carry the new names. **At 0.9 only (D19):** after `roemer` is published, yank every version of `nr-run` and `nr-farm` (`cargo yank --version X nr-run`, same for nr-farm); no signpost versions.
 
 **Website at every release (14 Dec 2026, after the milestone table was forgotten twice):** data/versions.json (status), data/news.json, data/capabilities.json ("since" and "now"), **data/roadmap.json (the milestones: their statuses, and each milestone's `versions` list, which fills the Milestones column of the versions table on roadmap.html; since 15 Dec there is no separate milestone table)**, build/facts.py (statistics), then deploy and check releases.html, roadmap.html and software.html.
 
