@@ -16,14 +16,14 @@ glow, grid, word_paths, doc = rl.glow, rl.grid, rl.word_paths, rl.doc
 GLOW, CORE, ORANGE, ORANGE_CORE, NAVY = rl.GLOW, rl.CORE, rl.ORANGE, rl.ORANGE_CORE, rl.NAVY
 
 def ns_paths(x, y, s):
-    """N and S joined: the N's right stem rises into the S's upper bowl (the S's left side is the stem), as one line;
-    the N's diagonal is the ray of light. Returns (letters, ray)."""
+    """N and S: the N is its left stem and its diagonal, the ray of light; it has no right stem, the S stands where it
+    would be. Returns (letters, ray)."""
     w = s * 0.5
     stem = x + w
     rx, ry = s * 0.27, s * 0.25
     cx = stem + rx                                   # the upper bowl's leftmost point lies on the stem
     letters = (f"M{x},{y + s} L{x},{y} "             # the N's left stem
-               f"M{stem},{y + s} L{stem},{y + s * 0.25} "                       # its right stem, up into the S
+               f"M{stem},{y + s * 0.25} "                                        # (no right stem: the S takes its place)
                f"A{rx:.2f},{ry:.2f} 0 0 1 {cx:.2f},{y:.2f} "                    # over the top of the upper bowl
                f"A{rx:.2f},{ry:.2f} 0 0 1 {cx + rx * 0.86:.2f},{y + s * 0.12:.2f} "  # to the S's upper terminal
                f"M{stem},{y + s * 0.25} A{rx:.2f},{ry:.2f} 0 0 0 {cx:.2f},{y + s * 0.5:.2f} "  # the spine
@@ -34,8 +34,10 @@ def ns_paths(x, y, s):
 def ns_mark(x, y, s, w, light, strength=1.0):
     letters, ray = ns_paths(x, y, s)
     if light:
-        return glow(letters, w, "#1d5f8a", "#bfe0f7", 0.5) + glow(ray, w * 0.85, ORANGE, ORANGE_CORE, 0.55)
-    return glow(letters, w, GLOW, CORE, strength) + glow(ray, w * 0.85, ORANGE, ORANGE_CORE, strength)
+        return glow(letters, w, "#2f8fd4", "#d6ecfb", 0.9) + glow(ray, w * 0.9, ORANGE, ORANGE_CORE, 0.9)
+    halo = (f'<path d="{letters}" fill="none" stroke="{GLOW}" stroke-width="{w * 11:.2f}" stroke-opacity="{0.035 * strength:.3f}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{ray}" fill="none" stroke="{ORANGE}" stroke-width="{w * 11:.2f}" stroke-opacity="{0.05 * strength:.3f}" stroke-linecap="round"/>')
+    return halo + glow(letters, w, GLOW, CORE, 1.5 * strength) + glow(ray, w * 0.9, ORANGE, ORANGE_CORE, 1.6 * strength)
 
 def name(x, y, size, light):
     fill = NAVY if light else "#f2f7fc"
