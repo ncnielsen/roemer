@@ -18,9 +18,12 @@ remnant collapses at about 19 ms. Published evolutions to compare with:
 - Doulis et al. 2022 (BAM, arXiv:2202.08839): BAM:27, 7 levels, the finest at 0.312.
 - The CoRe database, BAM:0027.
 
-**Status.** Run files ready (15 Dec 2026), not yet run: they need the RTX 4090. The import and the boxes that follow
-the stars are checked on the processor and, emulated, on the GPU (guide: "Binary neutron stars"); a one-step smoke
-test of the coarse file with the real data ran on the processor (below).
+**Status (16 Dec 2026, release 0.9).** All three resolutions have run through the inspiral, the merger and the
+post-merger phase on GPUs (coarse on an RTX 4090, medium on a rented A100, fine on a rented H100), and the remnant's
+collapse to a black hole: horizon found at t = 4806 (coarse) and t = 3424 (medium); the fine run had not collapsed
+by t = 3480. A few hundred M after the black hole forms, the runs stop with non-finite values next to it (medium:
+the spacetime at r ≈ 2.3 near t = 4000; coarse: the fluid of a covered level at t = 4998). This is being worked on
+(release 0.9.1); the comparison with the published runs covers the phases up to the black hole's formation.
 
 ## Layout
 
