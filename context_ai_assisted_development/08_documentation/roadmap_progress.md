@@ -624,6 +624,9 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       same bytes) and nr-run's tests/plugin_features.rs (builds nr-run with every plugin feature listed in
       `[package.metadata.nr-run] plugins`). Step 2 (scheduled for 1.0 by the user, 15 Dec 2026, as part of the stable interface; formerly tied to 6x-d):
       plugins also provide format-2 kinds (initial data, sources, observers).
+      Step 3 (D21, user 16 Dec 2026): step 2's pieces designed C-ABI-ready (plain data, a narrow surface), so that
+      loading extensions at run time (C ABI + a loader, GPU kernels as source text) can follow in 1.x; crABI if it is
+      stabilised. (Plugins are called extensions from 0.9, D20.)
       *Step 1 done 13 Dec: a pump run equals the 0.5.0 program's byte for byte (one thread).*
 - [x] 6x. (closed 12 Dec: superseded by format 2, 6x-b/6x-c) `nr-run run` currently runs only the spacetime-pumping study's run files (pump protocol). For 0.2: a
       general run file (grid or refinement levels, initial data: analytic, Brill–Lindquist, Bowen–York,
