@@ -81,6 +81,8 @@ struct FBox {
     m: usize,
     /// Ghost cells inside each edge (`CellFluid::ghost`).
     ghost: usize,
+    /// The covered cells (`FluidTree::covered_mask`, 1 or 0 per cell).
+    cov: CudaSlice<i32>,
     space: Option<Space>,
     u: CudaSlice<f64>,
     q: CudaSlice<f64>,
@@ -137,7 +139,7 @@ struct Work {
     dens: CudaSlice<f64>,
     /// fluid_cells.cu's FP_ values: Γ, ρ_atm, excision lapse, radius and centre, the atmosphere's treatment.
     fp: CudaSlice<f64>,
-    /// [first failing cell + 1, excision acted]
+    /// [first failing cell + 1, excision acted, covered cells reset]
     flag: CudaSlice<i32>,
 }
 
@@ -158,6 +160,8 @@ pub struct GpuFluidTree {
     atm: [f64; 6],
     excision: (f64, f64, [f64; 3]),
     excised: bool,
+    /// Failed recoveries in covered cells reset to the atmosphere, as `FluidTree::covered_resets`.
+    resets_covered: u64,
     /// The scheme at the faces (`Reconstruction::code`, `Riemann::code`, positivity 0/1), shared by every box.
     scheme: (i32, i32, i32),
     /// Whole-state transfers so far: (downloads, uploads), for tests.
@@ -284,7 +288,7 @@ impl GpuFluidTree {
             cs: s.alloc_zeros::<f64>(1).map_err(err)?,
             dens: s.alloc_zeros::<f64>(1).map_err(err)?,
             fp: s.alloc_zeros::<f64>(13).map_err(err)?,
-            flag: s.alloc_zeros::<i32>(2).map_err(err)?,
+            flag: s.alloc_zeros::<i32>(3).map_err(err)?,
         };
         let mut me = Self {
             gpu,
@@ -301,6 +305,7 @@ impl GpuFluidTree {
             atm: f0.atm.gpu_params(),
             excision: (f0.excision_lapse, f0.excision_radius, f0.excision_centre),
             excised: false,
+            resets_covered: 0,
             scheme: (f0.scheme.reconstruction.code(), f0.scheme.riemann.code(), f0.scheme.positivity as i32),
             transfers: std::cell::Cell::new((0, 0)),
         };
@@ -345,6 +350,7 @@ impl GpuFluidTree {
             off: [0; 3],
             m: 0,
             ghost: ft.fluids[l][i].ghost(),
+            cov: s.alloc_zeros::<i32>(cells).map_err(err)?,
             space,
             u: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
             q: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
@@ -404,6 +410,9 @@ impl GpuFluidTree {
                 b.m = m;
                 b.ghost = fl.ghost();
                 s.memcpy_htod(&flat(&fl.u), &mut b.u).map_err(err)?;
+                let mask = ft.covered_mask(l, i);
+                let cov: Vec<i32> = if mask.is_empty() { vec![0; b.cells()] } else { mask.iter().map(|&c| c as i32).collect() };
+                s.memcpy_htod(&cov, &mut b.cov).map_err(err)?;
                 s.memcpy_htod(&flat(&fl.q), &mut b.q).map_err(err)?;
                 b.own_on = false;
                 b.up_on = false;
@@ -438,6 +447,7 @@ impl GpuFluidTree {
         self.t = ft.tree.t;
         let f0 = &ft.fluids[0][0];
         self.excised |= ft.excised();
+        self.resets_covered = ft.covered_resets();
         self.set_excision(f0.excision_lapse, f0.excision_radius, f0.excision_centre);
         let (d, u) = self.transfers.get();
         self.transfers.set((d, u + 1));
@@ -472,6 +482,7 @@ impl GpuFluidTree {
             }
         }
         ft.tree.t = self.t;
+        ft.resets_covered = self.resets_covered;
         let (d, u) = self.transfers.get();
         self.transfers.set((d + 1, u));
         Ok(())
@@ -516,6 +527,11 @@ impl GpuFluidTree {
         self.excised
     }
 
+    /// Failed recoveries in covered cells reset to the atmosphere, as `FluidTree::covered_resets`.
+    pub fn covered_resets(&self) -> u64 {
+        self.resets_covered
+    }
+
     /// One step of the coarsest level by `dt` (level l takes 2^l steps), as `FluidTree::step`.
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
         self.advance(0, 0, dt, 0.0, 0.0)?;
@@ -531,11 +547,16 @@ impl GpuFluidTree {
     }
 
     /// The recovery's flags after a step of box (l, i): a failed recovery inside the matter is an error (the first
-    /// failing cell named), and the excision's flag is kept.
+    /// failing cell named), the excision's flag is kept and the covered cells reset are counted.
     fn check_flag(&mut self, l: usize, i: usize) -> Result<(), String> {
         let s = self.stream();
-        let f = s.clone_dtoh(&self.w.flag).map_err(err)?;
+        let mut f = s.clone_dtoh(&self.w.flag).map_err(err)?;
         self.excised |= f[1] != 0;
+        if f[2] != 0 {
+            self.resets_covered += f[2] as u64;
+            f[2] = 0;
+            s.memcpy_htod(&f, &mut self.w.flag).map_err(err)?;
+        }
         if f[0] != 0 {
             s.memset_zeros(&mut self.w.flag).map_err(err)?;
             let b = &self.boxes[l][i];
@@ -568,7 +589,7 @@ impl GpuFluidTree {
         }
         let [ox, oy, oz] = b.origin;
         let mut kb = s.launch_builder(&k.to_prim);
-        kb.arg(&b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(&mut w.flag);
+        kb.arg(&b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(&mut w.flag).arg(&b.cov);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.faces);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&riemann).arg(&pp).arg(&lambda);
@@ -680,7 +701,7 @@ impl GpuFluidTree {
         let [ox, oy, oz] = b.origin;
         let cells = b.cells();
         let mut kb = s.launch_builder(&self.k.update);
-        kb.arg(&mut b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&mut self.w.flag);
+        kb.arg(&mut b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&mut self.w.flag).arg(&b.cov);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         self.check_flag(l, i)
     }
@@ -775,6 +796,9 @@ impl RefinedFluidStepper for GpuFluidTree {
     }
     fn excised(&self) -> bool {
         self.excised
+    }
+    fn covered_resets(&self) -> u64 {
+        self.resets_covered
     }
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) {
         GpuFluidTree::set_excision(self, lapse, radius, centre)

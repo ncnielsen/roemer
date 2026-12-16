@@ -144,6 +144,58 @@ along their orbit, ρ_max 9.5466 × 10⁻⁴ → 9.5518 × 10⁻⁴, the Hamilto
 at the start, every observer writing (Ψ₄'s (2,2) mode at r = 100: |ψ₄| = 3.5 × 10⁻⁷, 1000 tracers placed, all
 bound, no horizon).
 
+## The coarse run's stop at t = 4782 (16 Dec 2026), and the fix
+
+The coarse run (RTX 4090, dissipation 0.5) went stably through the merger and into the collapse, then stopped:
+`t = 4782: box (1, 0): con2prim failed inside the matter in box (1, 0), first at (-18.000, 6.000, -6.000): D = NaN,
+tau = NaN (densitized; sqrt(gamma) = 1.5310), lapse 0.8644`. Before it the remnant collapsed smoothly: central
+lapse 0.313 (t = 4716), 0.244 (4752), 0.182 (4770), 0.128 (4782); ρ_c 2.8 × 10⁻³ → 5.9 × 10⁻³; rest mass constant
+(3.24470); H_rms on the common region 1.2 × 10⁻⁴ → 4.2 × 10⁻⁴; no horizon yet.
+
+**Where.** Box indices in messages count from 0: box (1, 0) is the second level, spacing 12 (cell centres at odd
+multiples of 6, as (−18, 6, −6)). That point lies under the boxes of spacing 6, 3, 1.5 and 0.75 (level of spacing
+1.5: half-width 66), r ≈ 20 from the remnant's centre: on this level the remnant is two or three cells across.
+
+**Why it stopped there.** Berger–Oliger evolves every box's cells, also those under finer boxes, whose values the
+restriction replaces after the finer boxes' steps; but a failed recovery anywhere stopped the run, covered or not.
+The NaN was made by the level's own step, not by the restriction or the spacetime: the message's time is the start
+of the coarse step, so every finer box had passed its own check in the step before and what was restricted into box
+(1, 0) was finite; the lapse at the cell, 0.86, is ordinary. In its own step from those values, a level of spacing 12
+across a core whose lapse falls from 0.13 at the centre to about 0.8 one point away puts states on faces whose
+averaged metric makes them faster than light, the mechanism found in Study 2 next to a young black hole (guide,
+fluids, "When the star collapses"), and the NaN spreads a few cells per stage. The cell named is not necessarily
+the worst one: the GPU reports the first failing cell to record itself.
+
+**Would an earlier horizon search have helped?** Not for this stop: a horizon appears when the central lapse is
+about 0.05 (Study 2, and the refined test below: horizon found at α_c 0.048), so at α_c = 0.128 none existed, and
+the excision acts only inside one. But the search every 24 M would have found it up to 24 M late, and a fluid left
+alone next to a young black hole fails within some 15–25 M at this mass (Study 2: 7–13 M for 1.45 M☉).
+
+**The fix** (guide, fluids, "When the star collapses"): (1) a failed recovery in a cell at least four cells inside
+a finer box's active region is reset to the atmosphere and counted (log, progress lines, attribute
+`covered_resets`); elsewhere it still stops the run. As GRHydro on Carpet, which skips points restricted from a finer
+level when it checks for failures. (2) Once the lapse at the horizon observer's centre is below 0.3, the horizon is
+searched every quarter of `every` (here every 6, each coarse step). Both are defaults, so the run file and the
+checkpoint are unchanged: the run resumes from its checkpoint with the same file.
+
+**Test** (`runner::refined_fluid` test `a_collapse_with_coarse_levels_goes_through`, `--ignored`): the unstable star
+of Study 2 (inward kick 0.15) on four levels of 33 points (h = 2 to 0.25, so the two coarse levels see the core as a
+cell or two), with this run's numerics (WENO-Z, HLLC, the limiter, dissipation 0.5) and a horizon search every 8.
+(Processor, 3 threads, 16 Dec.) The coarse levels' recoveries first fail in covered cells in the step from
+t = 24.5, at the collapsed core, after the horizon has formed (the excision acts only within the horizon's radius,
+and the coarse cells next to the centre lie outside it); before the fix that step stopped the run (checked with the covered cells switched off: `t = 24.5: con2prim at D =
+NaN … at (1.000, -3.000, -1.000), lapse 0.6688`, a cell of the coarsest level, h = 2, next to the core, with an
+ordinary lapse: the signature of the benchmark's stop).
+With the fix both cadences complete to t = 45, the black hole's M_irr above 1.3 at the end:
+
+| horizon search | horizon first found | α_c then | covered cells reset (to t = 45) |
+|---|---|---|---|
+| every 8 (`fast_below_lapse = 0`) | t = 24, r = 1.385, M_irr 1.439 | 0.048 | 3160 |
+| every 2 once α_c < 0.3 (default) | t = 22, r = 0.699, M_irr 1.194 | about 0.07 | 2376 |
+
+The faster search finds the horizon two units earlier and smaller, and the excision then leaves fewer covered cells
+to fail.
+
 ## Dissipation: why 0.5
 
 The first coarse run (15 Dec 2026, RTX 4090) used the software's default Kreiss–Oliger strength, 0.1. After the
