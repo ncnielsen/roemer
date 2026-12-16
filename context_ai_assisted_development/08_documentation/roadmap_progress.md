@@ -786,6 +786,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 16 Dec 2026, 09:10: GRMHD + tables (feat/grmhd-tables 1b2d97c) on the RTX 4090: full GPU suite 53 passed, 0 failed (GF18–GF21, GR24). FUKA's full-binary stage converged (BNS_TOTAL…09); its boundary-condition stage runs. Medium run past its black hole (horizon t = 3424) at t = 3760.
 - 16 Dec 2026, 08:36: 0.11 started in parallel (user): a read-only cost assessment of the frontier study (arXiv 2612.13345/13329) and boson stars (5i: complex scalar field, equilibrium solver, boosted/binary data with Helfer et al.'s remedy, CPU+GPU). GH, excision and the full sGB theory wait for 0.10's cleanup B (they touch the same core files).
 - 16 Dec 2026, 08:28: D21 (user): extensions compiled in until 1.0; 1.0's extension pieces designed C-ABI-ready (plain data, narrow surface); dynamic loading a 1.x addition; crABI if stabilised.
 - 16 Dec 2026, 07:28: D20 (user): study plugins become extensions (helper renaming on release-0.9-rc).
