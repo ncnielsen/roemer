@@ -51,8 +51,13 @@ conservation to better than this until that is done.
 27.7 GB in all, more than the RTX 4090's 25.8 GB. Before the medium run is repeated on that card this has to be
 changed (independent review of 16 Dec 2026, finding 1.1).
 
-The results and the comparison with the published waveforms, merger times and remnant are still **to come**
-(`results/`); no such comparison exists yet.
+**The inspiral and the merger, compared with the published runs** (`results/README.md`, 16 Dec 2026): the merger
+time lies within 0.1–0.2 ms of GR-Athena++ and BAM (ours 8.01 / 8.08 / 7.92 ms at N = 64 / 96 / 128), the frequency
+at the merger within 0.1–2 % of the published 1.34 kHz, the peak amplitude inside the published range, 2.9 orbits.
+But merger time, frequency and phase **do not converge** with resolution (the three run files differ in more than the
+spacing, and were run by different builds), and about 10⁻³ of the rest mass is lost by the merger, about 10⁴ times
+GR-Athena++'s. A clean series of resolutions is the first task of 0.9.1. The comparison of the collapse and the
+remnant is still to come.
 
 ## Layout
 
@@ -60,7 +65,8 @@ The results and the comparison with the published waveforms, merger times and re
 |---|---|
 | `runs/` | `bns_g2_45km_n64.toml` (coarse, finest spacing 0.375 = 554 m), `bns_g2_45km_n96.toml` (medium, 0.25 = 369 m), `bns_g2_45km_n128.toml` (fine, 0.1875 = 277 m) |
 | `data/` | the values `lorene-export` writes for each run file (not in the repository: about 2 GB each; made as below) |
-| `results/` | to come: the runs' HDF5 files, waveforms, the comparison with the papers |
+| `results/` | the comparison of the inspiral and the merger with the papers (`README.md`, figures, numbers); the runs' HDF5 files are kept outside the repository (D22) |
+| `tools/` | the analysis and figure scripts for `results/` |
 
 ## The grids
 
