@@ -16,12 +16,14 @@ glow, grid, word_paths, doc = rl.glow, rl.grid, rl.word_paths, rl.doc
 GLOW, CORE, ORANGE, ORANGE_CORE, NAVY = rl.GLOW, rl.CORE, rl.ORANGE, rl.ORANGE_CORE, rl.NAVY
 
 def ns_paths(x, y, s):
-    """N and S: the N is its left stem and its diagonal, the ray of light; it has no right stem, the S stands where it
-    would be. Returns (letters, ray)."""
+    """N and S as one figure: the N is its left stem and its diagonal, the ray of light (no right stem); the S's lower
+    end runs into the ray, so the letters connect. Returns (letters, ray)."""
     w = s * 0.5
-    stem = x + w
     rx, ry = s * 0.27, s * 0.25
-    cx = stem + rx                                   # the upper bowl's leftmost point lies on the stem
+    # the S's lower terminal ends on the ray, so the two letters are one figure: the ray passes (x + w t, y + s t);
+    # at t = 0.88 it meets the end of the S's lower bowl, (cx - 0.86 rx, y + 0.88 s)
+    cx = x + w * 0.88 + rx * 0.86
+    stem = cx - rx                                   # the upper bowl's leftmost point
     letters = (f"M{x},{y + s} L{x},{y} "             # the N's left stem
                f"M{stem},{y + s * 0.25} "                                        # (no right stem: the S takes its place)
                f"A{rx:.2f},{ry:.2f} 0 0 1 {cx:.2f},{y:.2f} "                    # over the top of the upper bowl
