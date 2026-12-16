@@ -1,19 +1,81 @@
 <p align="center"><img src="https://numericalsolution.com/img/roemer/roemer-lockup.svg" alt="Roemer" width="420"></p>
 
-# roemer
+# Roemer for Python
 
-**Roemer** is open-source numerical relativity: black holes, neutron stars and gravitational waves, on the processor
-or on NVIDIA and AMD graphics cards, every GPU result verified to the last bit (<https://numericalsolution.com>).
+**Roemer** is open-source numerical-relativity software. It solves Einstein's equations for black holes, neutron
+stars and gravitational waves, on the processor or on an NVIDIA graphics card, and every GPU result is checked
+against the processor to the last bit. Website, guide and studies: <https://numericalsolution.com>.
 
-`pip install roemer` installs [`numerical-relativity`](https://pypi.org/project/numerical-relativity/), Roemer's
-Python interface, with the same version. It provides both `import roemer` and `import numerical_relativity`
-(the same module):
+From Python you describe a simulation in a short TOML file, run it, and get the results back as NumPy arrays. The
+simulation runs in the same compiled code as the program `roemer`.
+
+## Install
+
+```sh
+pip install roemer
+```
+
+Wheels for Linux x86_64 and Python 3.9 or newer; elsewhere pip builds it from source (needs Rust). The graphics card
+is used when an NVIDIA card with its driver is present; otherwise the processor.
+
+## A first run
+
+A neutron star coupled to Einstein's equations, about two and a half minutes on a laptop. Save as `first.toml`:
+
+```toml
+format = 2
+
+[grid]
+spacing = 0.5
+points = 41
+
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+
+[evolution]
+t_end = 50.0
+
+[[observe]]
+kind = "fluid"
+every = 1.0
+```
+
+Then:
 
 ```python
 import roemer as nr
 
-print(nr.check("star.toml"))
-res = nr.load(nr.run("star.toml"))
+print(nr.check("first.toml"))                 # checks the file and describes it; runs nothing
+res = nr.load(nr.run("first.toml", out="results"))
+print(res.series["fluid"]["rho_c"])           # the central density over time, as a NumPy array
 ```
 
-The name honours Ole Rømer, who in 1676 was the first to measure the speed of light. Licence: MIT OR Apache-2.0.
+`res.attrs` holds the code version and the run file, so every result says how it was made. Add `device = "gpu"`
+under `[evolution]` to run on the graphics card, with the same results to the last bit.
+
+## What you can do
+
+| | |
+|---|---|
+| `nr.check(path_or_text)` | check a run file and describe it (levels, points, memory, time step, observers) |
+| `nr.run(path, out="results", device=None)` | run it; started again, it continues from its checkpoint |
+| `nr.load(path)` | read a run's output: `.series` (NumPy arrays) and `.attrs` |
+| `nr.waves(path, mass)` | gravitational waveforms: radiated energy and angular momentum, extrapolated modes and strain |
+| `nr.version()`, `nr.gpu_available()` | the version, and whether a graphics card can be used |
+
+Run files cover black holes, neutron stars, mesh refinement that follows them, and observers for constraints, waves,
+horizons, fluids and fields: [Run files](https://numericalsolution.com/docs/run-files.html). The whole Python
+interface: [Python](https://numericalsolution.com/docs/python.html).
+
+## More
+
+- [Get started](https://numericalsolution.com/get-started.html) and the [user guide](https://numericalsolution.com/docs/)
+- [Verification](https://numericalsolution.com/verification.html): how the results are checked
+- [Studies](https://numericalsolution.com/studies.html): questions answered with Roemer
+- Source: <https://github.com/ncnielsen/roemer> · Licence: MIT OR Apache-2.0
+
+`roemer` installs the package [`numerical-relativity`](https://pypi.org/project/numerical-relativity/) with the same
+version; `import roemer` and `import numerical_relativity` are the same module.
+
+The name honours Ole Rømer, who showed in 1676 that light takes time to travel.
