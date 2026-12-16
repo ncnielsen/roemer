@@ -99,11 +99,16 @@ has gone.
 \paragraph{Black holes and nonlinear structures from light.} Wheeler's electromagnetic geons
 \cite{wheeler1955} and the gravitational geons of Brill and Hartle, revisited by Anderson and Brill
 \cite{anderson1997}, are self-gravitating wave packets held together by their own field; they are not
-stationary and leak away. The formation of black holes from concentrated light (a \emph{kugelblitz})
-has been argued to be prevented in practice by pair production \cite{alvarez2025}. Critical collapse
-of electromagnetic waves has been studied numerically \cite{baumgarte2019}. Our energies are far below
-collapse ($\eps \lesssim 0.3$ against $\eps = 0.5$ for a horizon of the ring's size), and our
-question concerns rotation, not collapse.
+stationary and leak away. For weak fields, small disturbances of flat space with an electromagnetic
+field disperse and spacetime returns to flat \cite{speck2010}; a regular, stationary electromagnetic field
+in asymptotically flat spacetime must be trivial, and periodic solutions must be stationary
+\cite{bokulic2021,bicak2010,alexakis2018}. The formation of black holes from concentrated light (a
+\emph{kugelblitz}) has been argued to be prevented by pair production \cite{alvarez2024}, which Page
+disputes in principle \cite{page2025}. Critical collapse of electromagnetic waves has been studied
+numerically \cite{baumgarte2019}, in axisymmetry, where the light carries no net rotation. Our pump runs
+stay below collapse ($\eps \le 0.27$); the collapse of rotating light seen in the review's runs
+(Sec.~\ref{sec:collapse}) lies just above. Dragging of inertial frames by matter and waves is reviewed in
+\cite{bicak2022}.
 
 \paragraph{Gravitational waves from electromagnetic fields.} Electromagnetic waves source
 gravitational waves at second order in the field; the conversion in a background magnetic field
@@ -196,11 +201,23 @@ $\mathcal S_V$ is free of constraint violation, and gravity can hold angular mom
 
 \section{Results}\label{sec:results}
 
-\subsection{Linear order}
-\provisional{At linear order nothing remains after pumping (P1, P5); fast cycles reinforce each other
-(two fast cycles radiate 1.76 times the energy of two independent ones, slow cycles 1.24; P3);
-spacetime is dragged in the pump's direction while it runs (P4, in sign); the radiation is not a clean
-rotating wave (P6 refuted).} Table~\ref{tab:linear} summarises the predictions and their outcomes.
+\subsection{Linear order}\label{sec:linear}
+At linear order nothing remains after pumping (P1, P5); fast cycles reinforce each other
+(two fast cycles radiate 1.76 times the energy of two independent ones, slow cycles 1.24; P3); the
+radiation is not a clean rotating wave (P6 refuted). Table~\ref{tab:linear} summarises the predictions
+and their outcomes.
+
+\textbf{P4 was not measured.} The plan fixed the measure of the dragging in advance:
+$\omega = -\tfrac12(\nabla\times h)_z$ at the centre, from the evolved field. The Phase B runs evolve
+gravity only from the overlap of different pulses, and there $\omega$ is negative: summed over time,
+$-0.233$, $-0.515$, $-0.796$ for one, two and three turns. This sign is correct: overlapping pulses drag
+less, and theory predicts these values from the light to 13\% ($-0.205$, $-0.455$, $-0.706$). An earlier
+version of this draft reported P4 as ``co-rotating''. That sign came from a different quantity,
+$\omega_\mathrm{qs}$, estimated from the light's momentum with a formula that ignores travel time; its
+sign follows from the light's angular momentum and hardly tests anything. The direction of the
+dragging was therefore not measured by the study, and reading P4 from $\omega_\mathrm{qs}$ is the one
+exception to the rule that predictions and decision rules were fixed before the runs. The physics is
+hardly in doubt, and the review's runs measure the resulting angle directly (Sec.~\ref{sec:angle}).
 
 \begin{table}[t]
 \centering
@@ -212,7 +229,7 @@ rotating wave (P6 refuted).} Table~\ref{tab:linear} summarises the predictions a
 P1 & After the last packet has passed, the electromagnetic energy near the centre falls to zero within one crossing time & confirmed (one part in $10^5$) \\
 P2 & Doubling the amplitude multiplies the metric perturbation and the frame dragging by 4 and the radiated energy by 16 & holds by construction at linear order (sources quadratic in $A$); not tested separately. The nonlinear ladders follow it up to a correction linear in $\eps$ (Fig.~\ref{fig:rad}) \\
 P3 & With slow firing ($N\Delta t \gg 2R$) cycles add incoherently ($C_K = 1$); coherence $C_K > 1$ only for fast firing & confirmed: $C_2 = 1.76$ (fast) vs $1.24$ (slow) \\
-P4 & Frame dragging at the centre co-rotates, scales as $A^2 b$, and vanishes for $b = 0$ & partly: co-rotating; for $b=0$ it does not vanish (about a quarter, opposite sense) \\
+P4 & Frame dragging at the centre co-rotates, scales as $A^2 b$, and vanishes for $b = 0$ & not measured by the study: ``co-rotating'' was an estimate from the light's momentum ($\omega_\mathrm{qs}$), not the measure fixed in advance, whose evolved (overlap) part is counter-rotating, as theory predicts to 13\% (Sec.~\ref{sec:linear}). In the review's linear runs the gyroscope at the centre co-rotates and one pulse with $b=0$ gives $0.0000$ (Sec.~\ref{sec:angle}) \\
 P5 & The gravitational energy and angular momentum between two spheres return to zero within one crossing time & confirmed (radiation falls to $10^{-6}$ of its peak) \\
 P6 & The radiated angular momentum has the sign of the pattern's rotation & refuted (weak, reversed in some runs) \\
 \bottomrule
@@ -221,11 +238,28 @@ P6 & The radiated angular momentum has the sign of the pattern's rotation & refu
 \label{tab:linear}
 \end{table}
 
-\subsection{No storage after pumping}
-\provisional{Table: protocol, range of $\eps$, $|\nu|/\eps$ one crossing time after the last pulse
-($\le 0.001$--$0.003$ at $r=2$ in every protocol), with three resolutions and two boxes for the baseline.}
-Figure~\ref{fig:late} shows the result across protocols and strengths.
-\todo{final values after the resolution series.}
+\subsection{No storage after pumping}\label{sec:nostorage}
+The negative result rests on the constraint-free storage $\mathcal S_V$. In the last 6 time units of the
+runs at pump rate 1.5 it is $0.1\%$ of its peak at $r=2$ on all three grids ($h = 0.149$, $0.11$,
+$0.085$), and $0.03\%$ in the equal-turn runs at three strengths (Sec.~\ref{sec:open}). The protocols
+tested are the baseline (one turn, linear polarisation; three resolutions and two boxes; $\eps \le 0.095$),
+two turns ($\le 0.18$), three turns ($\le 0.27$), circular polarisation of both senses ($\le 0.095$), half
+the rate with two turns ($\le 0.19$), 1.5 times the rate with three turns ($\le 0.25$) and with six turns
+($\le 0.155$), equal turns ($0.0028$, $0.028$, $0.081$) and the spin pump ($\le 0.095$). $\mathcal S_V$
+was recorded from the rate-1.5 runs on; the earlier protocols have only $\nu$.
+
+An earlier version of this draft quoted $|\nu|/\eps \le 0.003$ one crossing time after the last pulse as
+the result. That value is the signed average of an oscillation and understates what is left; the RMS
+of the constraint-error part at $t = 20$--$26$ in the rate-1.5 runs is $0.038$, $0.037$ and $0.036$ on the
+three grids, which does not shrink with the grid and is therefore not the resolution floor (possibly
+something returning from the outer boundary; not checked). $\mathcal S_V$ has neither problem.
+
+For weak pumps the result does not depend on the simulations: Speck's theorem \cite{speck2010} covers
+this set-up, light pulses in otherwise empty space, and spacetime returns to flat. The theorem does not
+say how small ``small'' is; the runs show that nothing is left at the centre up to $\eps = 0.27$. At the
+strongest strengths a third to a half of the light's angular momentum was still inside the outer sphere
+when the runs ended, so there the result covers the centre only.
+Figure~\ref{fig:late} shows $\nu$ across protocols and strengths.
 
 \begin{figure}[t]
 \centering
@@ -243,17 +277,21 @@ Figure~\ref{fig:late} shows the result across protocols and strengths.
 \end{tikzpicture}
 \caption{The angular momentum held by spacetime beyond linear theory, $\nu$, at $r=2$: its peak during pumping
 (filled) and its value one light-crossing time after the last pulse (open), in units of $\eps$. After pumping it
-is two to three orders of magnitude below its peak, at the level of the numerical floor, in every protocol and at
-every strength. \provisional{Single resolution except the baseline.}}
+is two to three orders of magnitude below its peak in every protocol and at every strength. The late value is a
+signed average of an oscillation, so the negative result rests on $\mathcal S_V$ instead (Sec.~\ref{sec:nostorage}).
+Single resolution except the baseline.}
 \label{fig:late}
 \end{figure}
 
 \subsection{During pumping}
-\provisional{$\nu$ is a second-order transient that oscillates about zero at the pulse rate. At
+$\nu$ is a second-order transient that oscillates about zero at the pulse rate. At
 pump rate 1.5 its amplitude grows over three turns ($\times 4.8$) and levels off after the third with six
 turns. $\mathcal S_V$ shows no growth: $0.026$, $0.010$, $0.004$ per turn in units of $\eps$, one curve
-across three strengths within 2--8\%; the growing part lives in $\mathcal S_K-\mathcal S_V$, the
-constraint-violation term, and is numerical.} Figure~\ref{fig:turns} compares the three measures turn by turn.
+across three strengths within 2--8\%. By the identity of Sec.~\ref{sec:measures},
+$J_K = L_z + \mathcal S_V + (\text{momentum-constraint error})$, so $\mathcal S_K-\mathcal S_V$ vanishes in
+exact general relativity apart from the mismatch between sphere and grid cells; all the growth lives in that
+part, which converges away at order 2.9 to 3.3 between the two finer grids in every time window
+(Sec.~\ref{sec:open}). The growth is numerical. Figure~\ref{fig:turns} compares the three measures turn by turn.
 
 \pgfplotstableread[col sep=comma]{\data/ladder_r05k_eps.csv}\tS
 \pgfplotstableread[col sep=comma]{\data/ladder_r05k_eps_SK.csv}\tSK
@@ -287,9 +325,9 @@ constraint-free $\mathcal S_V$, which falls: the growth is the constraint-violat
 \end{figure}
 
 \subsection{Radiation}\label{sec:radiation}
-\provisional{The nonlinear correction to the radiated energy grows in proportion to $\eps$ (a reduction
+The nonlinear correction to the radiated energy grows in proportion to $\eps$ (a reduction
 of 1--3\% per 0.01 of $\eps$) and stays on that line up to the strongest runs; the radiated angular
-momentum falls slightly below its line (saturation). No threshold} (Fig.~\ref{fig:rad}).
+momentum falls slightly below its line (saturation). No threshold below collapse (Fig.~\ref{fig:rad}).
 
 \begin{figure}[t]
 \centering
@@ -309,8 +347,58 @@ two codes at this resolution (it shrinks with resolution).}
 \end{figure}
 
 \subsection{Photon spin}
-\provisional{Spin aligned and anti-aligned with the rotation give the same nonlinear transient within 4\%
-at equal energy; circular polarisation of either sense is identical to eleven digits (mirror images).}
+Spin aligned and anti-aligned with the rotation give the same nonlinear transient within 4\%
+at equal energy; circular polarisation of either sense is identical to eleven digits (mirror images).
+
+\subsection{What lasts: the angle of a gyroscope at the centre}\label{sec:angle}
+Everything of first order is subtracted from $\nu$ by definition, so the following effect could not appear in it.
+A gyroscope at the centre of the ring is turned a little by every pulse. The turning stops when the light has gone,
+but the angle stays, and the angles of successive turns add up. The gyroscope feels no twist; space at the centre
+has been turned against the distant stars, but is no longer turning. For one pulse of energy $U$ passing at distance
+$b$ the net angle in linear gravity is $4GU/(bc^4)$; the field is zero before and after, so the angle, unlike the
+angular momentum inside a sphere, does not depend on the coordinates.
+
+\textbf{Measured in the review's runs.} The independent review of 16 December 2026 \cite{review} measured the angle
+with its own program: linear gravity with each pulse's own field, grid spacing $0.25$. One
+pulse at $\eps = 0.28$ turns the gyroscope by $+1.38$ rad, $4.98\,\eps$, against $4.88\,\eps$ from the light's
+momentum; the control with $b=0$ gives $0.0000$. One full turn of four pulses gives $4.70\,\eps$ ($4.64\,\eps$ from
+the light); two and three turns give $+9.46$ and $+13.12$ rad. A full turn with every pulse aimed at the centre
+gives $-0.14\,\eps$ ($-0.09\,\eps$ from the light): the firing order alone does almost nothing, and the twist comes
+from aiming the pulses past the centre. On a finer grid ($h = 0.1875$) one pulse gives $5.50\,\eps$ and one turn
+$5.31\,\eps$, 10--13\% higher, because the light itself is not resolved, so we quote about $5$--$6\,\eps$ per turn.
+On both grids the sign is that of the light's rotation, the angle stays, and it agrees with the light's momentum
+to 2\% or better. In those runs each later turn adds less ($5.19$, $4.27$, $3.65$ rad), in step with the light's
+own integral, probably because the later pulses lose strength on their longer way over a coarse grid (not
+checked).
+
+\textbf{Estimated in the study's runs.} In the Phase B runs the angle is only estimated from the light's momentum
+($\omega_\mathrm{qs}$, summed over time): $+2.951$, $+5.855$, $+8.759$ for one, two and three turns, i.e.\ about
+$2.9\,\eps$ per turn, the same for each turn to 2\%. The value is lower than in the review's runs because there the
+pulses are focused at their emitters and followed over their whole path.
+
+The angle is a first-order effect, plain superposition: no gain, no threshold. At $\eps = 0.1$ one turn leaves the
+gyroscope turned by about $30^\circ$; for laboratory light it is tiny (1\,GW for a year through a ring of 1\,m gives
+about $10^{-27}$ rad). Far away the matching effects are known as spin memory and gyroscopic memory
+\cite{pasterski2015,seraj2021}.
+
+\subsection{Collapse to a spinning black hole}\label{sec:collapse}
+The only object that can keep rotation without matter is a rotating black hole. The review \cite{review} tested
+this with its own program, using the project's solver and horizon finder: four pulses fired together and focused
+where they pass the centre at $b = 1$, ring radius $R = 3$, the full Einstein--Maxwell equations from
+constraint-solved data, spacings $0.2$ and $0.15$; here $\eps$ is the total mass over $R$.
+At $\eps = 0.3$ there is no horizon: the light gathers and leaves. At $\eps = 0.7$ a horizon forms from
+$t \approx 4.5$, with mass $2.057$ and spin $0.757$ on the coarser grid and $2.056$ and $0.767$ on the finer: the
+grids agree to 0.1\% in mass and about 1\% in spin, the irreducible mass only grows, and the hole ends with 98\% of
+the mass and 96\% of the angular momentum. At $\eps = 0.5$ a hole is very likely (on the finer grid mass $1.44$,
+spin $0.94$, 93\% of the rotation), but it is only 4 cells in radius. At $\eps = 0.4$ a small horizon appears late on
+both grids, but later on the finer one, so the grid may be causing it. The threshold therefore lies between $0.3$
+and $0.5$; finding it properly is the subject of a new planned study of rotating light collapsing to a spinning
+black hole.
+
+Rotation put in by light can therefore stay for good, but only inside a horizon. It is a threshold, not a gain that
+builds up turn by turn, and it is far from any machine: for a ring of 1\,m radius, $\eps = 0.7$ is light weighing
+half as much as Jupiter. This is classical physics; whether quantum effects prevent it is disputed
+\cite{page2025,alvarez2024}.
 
 \section{Resolution and fair turns}\label{sec:open}
 \textbf{Resolution series.} The pump at rate 1.5 was run on three grids ($h = 0.149$, $0.11$, $0.085$) and read
@@ -319,9 +407,14 @@ counts as resolution-independent if it changes by at most 15\%, and as numerical
 $1.5\times$ from $h = 0.11$ to $0.085$ and is larger at $0.149$. In $\mathcal S$ it is $0.489$, $0.660$, $0.311$:
 it shrinks $2.1\times$ between the two finer grids (local order 2.9) but is smaller on the coarsest grid, so turn 3
 is formally inconclusive; turns 1 and 2 meet the numerical criterion outright (local orders 2.8--2.9 and
-1.1--3.3), and in no turn is the growth resolution-independent. The constraint-free $\mathcal S_V$ falls from turn
-to turn on every grid, but its size still grows by 20--60\% per refinement: it is not yet resolved and needs a finer
-grid for an error bar.
+1.1--3.3), and in no turn is the growth resolution-independent. The verdict on turn 3 by the pre-registered rule stays
+on record, but the identity $J_K = L_z + \mathcal S_V + (\text{constraint error})$ decides the matter without it: the
+RMS of $\mathcal S_K-\mathcal S_V$ per window ($t = 2$--4, 4--6, 6--8; units of $J_0\eps$) is $0.223$, $0.392$,
+$0.347$ at $h=0.149$, $0.106$, $0.196$, $0.533$ at $0.11$ and $0.050$, $0.084$, $0.249$ at $0.085$, falling at order
+2.9 to 3.3 between the two finer grids in all three windows, while $\mathcal S_V$ is $0.022$, $0.009$, $0.005$ at
+$h = 0.085$. The constraint-free $\mathcal S_V$ falls from turn to turn on every grid. Its peak is $2.34$, $2.81$ and
+$2.96\times10^{-6}$ on the three grids: convergence of order about 3.4, extrapolated about $3.1\times10^{-6}$, with the
+finest grid 4\% off. Only the small later turns are unresolved; those would need $h \le 0.07$.
 
 \textbf{Equal turns.} In the runs above, pulses of later turns reach the centre less focused than the first
 (they are focused at their emitters, which fire later). Runs in which every turn is focused alike give, at
@@ -330,8 +423,10 @@ $\eps = 0.0028$ and $0.028$, the same $\mathcal S_V/\eps$ per turn within the sp
 $\mathcal S$ is $\times 4.2$ over three turns at the weaker and $\times 1.35$ at the stronger point: it does not
 scale with the pumping, as a numerical effect would not.
 
-\provisional{Still open: a larger box at rate 1.5, and a different slicing (the quasi-local measures depend on
-the slicing).}
+\textbf{Cancelled.} A larger box at rate 1.5, rate 2, more turns, a different slicing and running the strongest
+pumps to the end were planned and were cancelled on 16 December 2026: for weak pumps the answer follows from a
+theorem, and the growth at rate 1.5 is settled as numerical, so none of them could change the verdict. The size of
+$\mathcal S_V$ depends on the slicing; that nothing remains does not.
 
 \section{Discussion}
 \textbf{Why nothing remains.} At linear order the result is exact: the light leaves the region within one
@@ -352,17 +447,33 @@ read as the hypothesised accumulation.
 
 \textbf{What remains physical.} A small, positive, second-order angular momentum is held by the geometry while the
 pulses overlap, largest in the first turn and gone after pumping. It does not build up over turns, whether later
-turns arrive defocused or equally focused.
+turns arrive defocused or equally focused. What does build up is first order: the angle by which a gyroscope at the
+centre has been turned (Sec.~\ref{sec:angle}). And above a threshold between $\eps = 0.3$ and $0.5$ the light
+collapses into a spinning black hole (Sec.~\ref{sec:collapse}). Both are consistent with the theorems: no lasting
+rotation of empty spacetime without a horizon \cite{speck2010,bokulic2021,bicak2010,alexakis2018}.
 
 \textbf{Limits.} The protocols are those of the pre-registered plan, at strengths up to $\eps \approx 0.27$
-(central lapse down to 0.56); several protocols were run at one resolution only; the storage measures are
-quasi-local and depend on the slicing; the box size has been varied for the baseline only. Each limit would change
+(central lapse down to 0.56); several protocols were run at one resolution only, and $\mathcal S_V$ was recorded only
+from the rate-1.5 runs on; the storage measures are quasi-local and depend on the slicing; the box size has been
+varied for the baseline only; at the strongest strengths some light was still inside the outer sphere when the runs
+ended, so there the result covers the centre only. The gyroscope's angle and the collapse rest on the review's own
+runs, which nobody else has checked yet. Each limit would change
 the conclusion only if storage appeared in a regime not covered: much stronger pumping, much longer trains, or a
 slicing in which the quasi-local measures behave differently. The study's design makes such a claim testable with
 the same code.
 
 \section{Conclusion}
-\todo{One paragraph after the final results.}
+Can a ring of light sources fired in a rotating sequence pump rotation into spacetime and make it accumulate, as a
+laser builds up light? No: empty spacetime stores no rotation. After the light has passed, the geometry's own share
+$\mathcal S_V$ falls to $0.1\%$ of its peak on all three grids; for weak pumps this follows from a theorem
+\cite{speck2010}, and we show it up to $\eps = 0.27$, at the strongest strengths for the centre only. The apparent
+growth from turn to turn is numerical. Two things last. A gyroscope at the centre is turned by each turn of pulses,
+about $5$--$6\,\eps$ per turn, adding up without gain or threshold: space at the centre has been turned, but is no
+longer turning (measured in the review's linear-gravity runs, estimated from the light's momentum in ours). And the
+only rotation that lasts by itself is a black hole: strong enough light collapses into a spinning black hole that
+holds nearly all the rotation, at $\eps = 0.7$ on two grids, with the threshold between $0.3$ and $0.5$. For a ring
+of 1\,m that is light weighing half as much as Jupiter. The laser picture fails at the mirrors: gravity has none,
+and the horizon is the only place where rotation put in by light can stay.
 
 \section*{Data and code availability}
 The code, run files, data and analysis scripts are open source (MIT OR Apache-2.0)
@@ -373,7 +484,9 @@ The code, run files, data and analysis scripts are open source (MIT OR Apache-2.
 N.\,C.\,N.\ conceived the study, directed it and is responsible for its content. The AI system
 Claude (Anthropic) did a large share of the work under that direction: the formulation of the
 hypotheses and the research plan, the numerical methods, most of the code, the running and analysis of
-the simulations, and drafting of the text. A second AI model reviewed the analysis independently. By
+the simulations, and drafting of the text. A second AI model, Claude Fable (Anthropic), reviewed the analysis
+independently \cite{review}; its own runs are the source of the gyroscope's angle (Sec.~\ref{sec:angle}) and the
+collapse results (Sec.~\ref{sec:collapse}), and it settled the numerical origin of the turn-by-turn growth. By
 the usual conventions an AI system is not listed as an author. \todo{match the target journal's AI
 policy wording.}
 
@@ -397,8 +510,19 @@ arXiv:gr-qc/0410078 (2004).
 \bibitem{wheeler1955} J.\,A.~Wheeler, Geons, Phys.\ Rev.\ 97, 511 (1955).
 \bibitem{anderson1997} P.\,R.~Anderson, D.\,R.~Brill, Gravitational geons revisited, Phys.\ Rev.\ D 56,
 4824 (1997).
-\bibitem{alvarez2025} Á.~Álvarez-Domínguez, L.\,J.~Garay, E.~Martín-Martínez, J.~Polo-Gómez, No black holes
-from light, Phys.\ Rev.\ Lett.\ 135, 261402 (2025).
+\bibitem{alvarez2024} Á.~Álvarez-Domínguez, L.\,J.~Garay, E.~Martín-Martínez, J.~Polo-Gómez, No black holes
+from light, Phys.\ Rev.\ Lett.\ 133, 041401 (2024), arXiv:2405.02389.
+\bibitem{page2025} D.\,N.~Page, Light black holes from light, arXiv:2505.16202 (2025).
+\bibitem{speck2010} J.~Speck, arXiv:1009.6038 (2010).
+\bibitem{bokulic2021} A.~Bokulić, T.~Jurić, I.~Smolić, arXiv:2111.10387 (2021).
+\bibitem{bicak2010} J.~Bičák, M.~Scholtz, P.~Tod, arXiv:1003.3402 (2010).
+\bibitem{alexakis2018} S.~Alexakis, V.~Schlue, arXiv:1504.04592 (2018).
+\bibitem{bicak2022} J.~Bičák, T.~Ledvinka, Dragging of inertial frames by matter and waves, arXiv:2206.12397 (2022).
+\bibitem{pasterski2015} S.~Pasterski, A.~Strominger, A.~Zhiboedov, arXiv:1502.06120 (2015).
+\bibitem{seraj2021} A.~Seraj, B.~Oblak, arXiv:2112.04535 (2021).
+\bibitem{review} Claude Fable (an AI model, Anthropic), Independent review before release 0.9, item 2: the pump
+study, 16 December 2026, \texttt{context\_ai\_assisted\_development/\allowbreak 08\_documentation/\allowbreak reviews/\allowbreak fable\_review\_2026-12-16.md}
+in \cite{code}.
 \bibitem{baumgarte2019} T.\,W.~Baumgarte, C.~Gundlach, D.~Hilditch, Critical phenomena in the gravitational
 collapse of electromagnetic waves, Phys.\ Rev.\ Lett.\ 123, 171103 (2019).
 \bibitem{gertsenshtein} M.\,E.~Gertsenshtein, Wave resonance of light and gravitational waves, Sov.\ Phys.\
