@@ -37,6 +37,28 @@ trust the commit messages, changelog or logs as evidence that something is corre
    constrained transport), `origin/feat/m1` (M1 neutrino transport), `origin/feat/leakage`,
    `origin/feat/tabulated-eos`. Physics and numerics errors first.
 
+4. **The pump study: can the tornado appear at all?** (Give this its own section in the review.) The owner's
+   original question, in `/home/ncn/git/tornado/template_Article.tex` (read only), is whether a ring of light
+   sources fired in a rotating sequence can pump rotation into spacetime and make it accumulate, as a laser builds
+   up light: a "spacetime tornado". The study is `studies/spacetime-pumping/` (README, `docs/`, `results/`,
+   especially `results/phase_d/`, the run files in `runs/`, the analysis tools in `tools/`) and its pages on the
+   website (`studies/spacetime-pumping/` in the site's folder). Its result so far: while the light passes,
+   spacetime is dragged round with it, but nothing is kept once the pumping stops; at a faster pumping rate a
+   transient grew from turn to turn, and whether that is physics or numerical error was left open when the study
+   was paused (14 Dec). Evaluate independently:
+   - **the physics:** from general relativity itself (frame dragging, the conservation of angular momentum,
+     gravitational radiation, the order in ε at which any lasting effect could appear, energy conditions,
+     known no-go results), can a lasting or growing rotation of spacetime arise from such a source at all? If
+     yes, under what conditions (amplitudes, rates, geometry, a trapping or resonant mechanism) and at what
+     order; if no, why not. Cite the literature you rely on.
+   - **the method:** do the study's set-up (linear gravity and Z4c, the source model, the constraint-solved data,
+     the measures J_z, L_z and the "storage" ν, the reference-run subtraction, resolutions and box sizes)
+     actually test the question? Could the design miss the effect, or manufacture one?
+   - **the results:** are the conclusions drawn so far supported, including the open transient-growth question
+     (is the growth at the faster rate distinguishable from numerical error with the runs that exist)?
+   - **the verdict and the next step:** your assessment of whether the tornado can appear, and the most decisive
+     experiment or calculation, if any, that would settle it.
+
 ## What you may want to know (facts, not conclusions)
 - The benchmark (Study 4) is the binary of Cook et al. 2023 (LORENE, Γ = 2, 45 km). At three resolutions the runs
   went through the merger and the remnant collapsed (coarse t = 4806, medium t = 3424); a few hundred M later the
