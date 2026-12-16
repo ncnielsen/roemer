@@ -7,6 +7,11 @@
 //!                                    from their checkpoint (DIR/checkpoints/); while an extension
 //!                                    run evolves on the GPU, the next file's initial data are
 //!                                    solved on the processor (auto; always: also beside CPU runs)
+//! roemer run [--out DIR] --from CHECKPOINT FILE.toml
+//!                                    branch: start FILE.toml from another run's checkpoint, at its
+//!                                    time, with FILE's numerics (dissipation, courant, t_end, device,
+//!                                    [fluid] numerics, gauge parameters, observers); grid and initial
+//!                                    data must match (stars on refined levels)
 //! roemer check FILE...               parse every file and report grid, train and box;
 //!                                    exits non-zero on any problem
 //! roemer convert FILE...             write FILE.toml next to each run file an extension converts
@@ -48,7 +53,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE... | roemer check FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -80,9 +85,21 @@ fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads:
 /// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `device = "gpu"`),
 /// resumable from `out/checkpoints/`. Progress lines go to `log`.
 pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String> {
+    run_format_2_from(rf, text, name, out, None, log)
+}
+
+/// [`run_format_2`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when
+/// the run has no checkpoint of its own, else it resumes from that).
+pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<(), String> {
     let version = env!("CARGO_PKG_VERSION");
     let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
-    let opts = numerical_relativity::runner::RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), refined_gpu: Some(numerical_relativity_gpu::refined_stepper), refined_fluid_gpu: Some(numerical_relativity_gpu::fluid_tree_stepper), ..Default::default() };
+    let opts = numerical_relativity::runner::RunOptions {
+        star_gpu: Some(numerical_relativity_gpu::star_stepper),
+        refined_gpu: Some(numerical_relativity_gpu::refined_stepper),
+        refined_fluid_gpu: Some(numerical_relativity_gpu::fluid_tree_stepper),
+        branch_from: from.map(Path::to_path_buf),
+        ..Default::default()
+    };
     numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
@@ -138,9 +155,15 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     let mut out = PathBuf::from("results");
     let mut files = Vec::new();
     let mut ahead = Ahead::Auto;
+    let mut from: Option<PathBuf> = None;
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
-        if a == "--out" {
+        if a == "--from" && cmd == "run" {
+            match it.next() {
+                Some(c) => from = Some(PathBuf::from(c)),
+                None => return usage(),
+            }
+        } else if a == "--out" {
             match it.next() {
                 Some(d) => out = PathBuf::from(d),
                 None => return usage(),
@@ -158,6 +181,10 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     }
     if files.is_empty() {
         return usage();
+    }
+    if from.is_some() && files.len() != 1 {
+        eprintln!("roemer run --from CHECKPOINT: give exactly one run file (the branch)");
+        return ExitCode::FAILURE;
     }
     // parse everything first: a bad file is found before hours of computing (review C5)
     let mut specs: Vec<(PathBuf, String, &dyn Extension)> = Vec::new();
@@ -245,10 +272,14 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 eprintln!("nothing run: fix the files above first");
                 return ExitCode::FAILURE;
             }
+            if from.is_some() && specs2.is_empty() {
+                eprintln!("roemer run --from: branching needs a format-2 run file");
+                return ExitCode::FAILURE;
+            }
             let mut failed = Vec::new();
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
-                if let Err(e) = run_format_2(rf, text, &name, &out, |l| println!("{l}")) {
+                if let Err(e) = run_format_2_from(rf, text, &name, &out, from.as_deref(), |l| println!("{l}")) {
                     println!("== {name} failed: {e}");
                     failed.push(name);
                 }

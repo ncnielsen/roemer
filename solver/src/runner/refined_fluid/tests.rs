@@ -126,6 +126,99 @@ fields = ["rho", "alpha", "H"]
     std::fs::remove_dir_all(&base).ok();
 }
 
+/// Branching (`roemer run --from`): a TOV star on two levels, coupled, following box, with tracers, stopped at
+/// step 3 (t = 0.75) with a checkpoint. A branch with the same run file writes, from the checkpoint's time on, the
+/// straight run's rows bit for bit (the tracers restored); a branch with another dissipation and Courant factor runs
+/// (its steps counted from the checkpoint's time, also across its own stop and resume); a new observer
+/// starts at the checkpoint's time and new tracers are placed there; another grid is refused.
+#[test]
+fn a_branch_from_a_checkpoint() {
+    let text = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 25
+levels = 2
+follow = 1
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.5
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 4.0
+[[observe]]
+kind = "tracers"
+every = 0.25
+count = 6
+"#;
+    let rf = crate::runfile::parse(text).unwrap();
+    let base = std::env::temp_dir().join(format!("nr_branch_{}", std::process::id()));
+    let (a, b) = (base.join("straight"), base.join("stopped"));
+    run(&rf, "star", &a, &[], |_| {}).unwrap();
+    run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+    let ck = base.join("star_t0.75.ckpt");
+    std::fs::rename(b.join("checkpoints/star.ckpt"), &ck).unwrap();
+    let from = RunOptions { branch_from: Some(ck.clone()), ..Default::default() };
+    let bits = |r: &[f64]| r.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+    // the same run file: the straight run's rows from t = 0.75 on, bit for bit
+    let same = base.join("same");
+    run_with(&rf, "star", &same, &[("run_file", text)], &from, |l| println!("{l}")).unwrap();
+    let (oa, os) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&same.join("star.h5")).unwrap());
+    let mut compared = 0;
+    for name in ["fluid", "constraints", "tracers", "tracers_0001", "tracers_0006"] {
+        let after: Vec<&Vec<f64>> = oa.series(name).unwrap().rows.iter().filter(|r| r[0] >= 0.75 - 1e-9).collect();
+        let rows = &os.series(name).unwrap().rows;
+        assert_eq!(after.len(), rows.len(), "{name}");
+        assert!(!rows.is_empty(), "{name}");
+        for (x, y) in after.iter().zip(rows) {
+            assert_eq!(bits(x), bits(y), "{name}: {x:?} vs {y:?}");
+            compared += 1;
+        }
+    }
+    assert_eq!(os.attr("branch_time"), Some("0.75"));
+    assert!(os.attr("branch_from").unwrap().ends_with("star_t0.75.ckpt"));
+    assert_eq!(os.attr("branch_observers_continued"), Some("1, 2, 3"));
+    assert!(os.attr("branch_original_run_file").unwrap().contains("RunFile {"), "no run_file attribute in the original: its identity");
+    assert!(os.attr("branch_t0").is_none());
+    // other numerics: dissipation 0.3, Courant 0.2 (dt = 0.2: steps from t = 0.75), fluid observed every 0.75 (new: at the
+    // multiples of 0.75 from the branch time on: 0.75 and the first step past 1.5),
+    // the tracers integrated every second step (new: placed at the branch's time); stopped and resumed on the way
+    let other = text.replace("t_end = 1.5", "t_end = 1.55\ndissipation = 0.3\ncourant = 0.2").replace("every = 0.25\n[[observe]]\nkind = \"constraints\"", "every = 0.75\n[[observe]]\nkind = \"constraints\"").replace("count = 6", "count = 6\nintegrate_every = 2");
+    let rf2 = crate::runfile::parse(&other).unwrap();
+    let br = base.join("other");
+    run_with(&rf2, "star", &br, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(2), ..from.clone() }, |_| {}).unwrap();
+    assert!(br.join("checkpoints/star.ckpt").exists());
+    run_with(&rf2, "star", &br, &[], &from, |l| println!("{l}")).unwrap();
+    let ob = RunOutput::read(&br.join("star.h5")).unwrap();
+    assert_eq!(ob.attr("branch_t0"), Some("0.75"));
+    assert_eq!(ob.attr("branch_observers_continued"), Some("2"));
+    let fl = &ob.series("fluid").unwrap().rows;
+    let ts: Vec<f64> = fl.iter().map(|r| r[0]).collect();
+    println!("branch with dissipation 0.3, courant 0.2: fluid at {ts:?}");
+    assert_eq!(ts.len(), 2);
+    assert!((ts[0] - 0.75).abs() < 1e-12 && (ts[1] - 1.55).abs() < 1e-9, "{ts:?}");
+    let cs = &ob.series("constraints").unwrap().rows;
+    assert!((cs[0][0] - 1.15).abs() < 1e-9, "{cs:?}");
+    assert!(ob.attr("result").unwrap().starts_with("completed"));
+    let straight_at = |t: f64| oa.series("fluid").unwrap().rows.iter().find(|r| (r[0] - t).abs() < 1e-9).unwrap().clone();
+    assert_eq!(bits(&fl[0]), bits(&straight_at(0.75)), "the state at the branch time is the checkpoint's");
+    assert!(ob.series("tracers").unwrap().rows.iter().all(|r| r[1] == 6.0), "six tracers placed at the branch");
+    assert_eq!(ob.series("tracers").unwrap().rows[0][0], 0.75);
+    // another grid: refused, naming what differs
+    let grid = crate::runfile::parse(&text.replace("points = 25", "points = 29")).unwrap();
+    let e = run_with(&grid, "star", &base.join("grid"), &[], &from, |_| {}).unwrap_err();
+    println!("{e}");
+    assert!(e.contains("cannot branch from this checkpoint: [grid] differs (points"), "{e}");
+    println!("branch: {compared} rows equal the straight run's from t = 0.75; dissipation/Courant branch ran to t = 1.55");
+    std::fs::remove_dir_all(&base).ok();
+}
+
 /// Test 6: a refined collapse to a black hole (the unstable star U0 with an inward kick 0.15·r/R, three levels down
 /// to h = 0.125, coupled to Z4c): the horizon forms (t = 26 on 14 Dec 2026), the hydro-excision acts inside it, and
 /// the run goes on past it with the black hole's mass settling (M_irr 1.487 at t = 45; the one-level run with the

@@ -25,6 +25,7 @@ use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 
+mod branch;
 mod refined_fluid;
 
 /// An observer's number key, `d` when not given (its type checked when the run file was read,
@@ -583,11 +584,15 @@ pub struct RunOptions {
     /// Tags for adaptive refinement (`[grid] adaptive = true`) set by a study or a matter model (roadmap
     /// 7f), added to the criterion's and the punctures'.
     pub tagger: Option<SharedTagger>,
+    /// Branch from this checkpoint of another run (`roemer run --from CHECKPOINT FILE`): the state at the
+    /// checkpoint's time with this run file's numerics ([`branch`]); a fresh output from that time on. Only when the
+    /// run has no checkpoint of its own (else it resumes from that one). Refined fluid runs only.
+    pub branch_from: Option<std::path::PathBuf>,
 }
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, refined_fluid_gpu: None, tagger: None }
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, refined_fluid_gpu: None, tagger: None, branch_from: None }
     }
 }
 
@@ -990,7 +995,13 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         if refined_fluid_run(rf) {
             return refined_fluid::run_refined_fluid(rf, name, out_dir, attrs, opts, log);
         }
+        if opts.branch_from.is_some() {
+            return Err("--from: branching from a checkpoint is available for stars on refined levels (a refined fluid run); this is a one-level star".into());
+        }
         return run_fluid(rf, name, out_dir, attrs, opts, log);
+    }
+    if opts.branch_from.is_some() {
+        return Err("--from: branching from a checkpoint is available for stars on refined levels (a refined fluid run); this is a vacuum run".into());
     }
     validate(rf)?;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
