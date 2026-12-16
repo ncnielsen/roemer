@@ -45,6 +45,14 @@ gives M ω = 0.1292: ours are 3–5 % below it, the published runs about 3 % bel
   finest resolution (`figures/restmass_constraints.png`). That is about 10⁴ times GR-Athena++'s, whose mesh refinement
   conserves mass exactly, and of the order of BAM's. The cause is not yet separated: the atmosphere, the fluid's
   uncounted resets (independent review, finding 1.9) and the moving finest boxes are the candidates.
+  *16 Dec 2026, 0.9.1 (not yet the benchmark itself):* the outputs now carry the rest-mass budget (series
+  `fluid_interventions`, guide: fluids, "Interventions"). A small CPU analogue with the benchmark's `[fluid]` settings
+  (`runs/budget_analogue_cpu.toml`: two TOV stars on an orbit, chains of boxes following them, finest spacing 1, to
+  t = 300) lost 3.06·10⁻⁴ of its rest mass; the budget closes to 5·10⁻¹⁴. Of the loss, 2.59·10⁻⁴ (85 %) are failed
+  recoveries below `reset_below` = 10⁻⁶ reset to the atmosphere (the stars' surface layers; 1.4·10⁵ cell resets, most
+  of the loss between t = 40 and 60), 4.6·10⁻⁵ left through the outer boundary (from t ≈ 200), τ ≤ 0 7·10⁻⁷, the
+  floor +2·10⁻⁸; the moving boxes changed nothing measurable. So the first candidate is the `reset_below` resets;
+  the benchmark's own runs will say whether that holds there.
 
 ## Caveats
 - The three runs report older version numbers (0.7.0–0.9.0) with `git_commit = unknown` (built from copies without git); their
