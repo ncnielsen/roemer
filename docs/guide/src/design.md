@@ -79,7 +79,7 @@ The software is split into these crates:
 ```
 roemer                         the program (and its library, main_with): run files, testbeds, study plugins
 numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), out-of-core
-roemer-farm                    the run farm, `roemer farm`: many run files across machines (a coordinator and workers over SSH)
+numerical-relativity-cluster   `roemer cluster`: many run files across machines (a coordinator and workers over SSH)
 numerical-relativity           grids, Z4c, matter, initial data, measurements, Simulation
 numerical-relativity-tensor    tensor algebra and curvature (independent)
 studies/<name>                 studies, each its own crate on top of the software (a StudyPlugin if it has its own run files)

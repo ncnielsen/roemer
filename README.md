@@ -29,7 +29,7 @@ Licence: MIT OR Apache-2.0 (your choice of either).
 | `gpu/` | crate `numerical-relativity-gpu` |
 | `tensor-core/` | crate `numerical-relativity-tensor` |
 | `roemer/` | crate `roemer`: the program `roemer` (`cargo install roemer`) and a facade of the core |
-| `farm/` | crate `roemer-farm`, the library of `roemer farm` (runs across machines) |
+| `cluster/` | crate `numerical-relativity-cluster`, the library of `roemer cluster` (runs across machines) |
 | `python/` | the Python package `numerical-relativity` (`import roemer`) |
 | `legacy/` | the earlier ADM evolution (nightly, not published) |
 | `studies/` | studies, one folder each ([`studies/README.md`](https://github.com/ncnielsen/roemer/blob/main/studies/README.md)) |

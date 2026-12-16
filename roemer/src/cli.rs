@@ -26,10 +26,10 @@
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
 //!                                    --every 10 --ko 0 --kappa1 0
 //!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc|bssn] --out DIR
-//! roemer farm COMMAND ...            the run farm (feature `farm`, on by default; the program nr-farm until 0.9):
+//! roemer cluster COMMAND ...         runs on several machines (feature `cluster`, on by default; nr-farm until 0.9):
 //!                                    add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME |
 //!                                    retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] |
-//!                                    compare NAME | compare DIR DIR (crate `roemer-farm`)
+//!                                    compare NAME | compare DIR DIR (crate `numerical-relativity-cluster`)
 //! ```
 //!
 //! Run files: format 2 (any evolution the package can do, `numerical_relativity::runfile`), one HDF5
@@ -48,7 +48,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE... | roemer check FILE... | roemer convert FILE... | roemer plugins | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer farm add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--prepare-ahead auto|always|never] FILE... | roemer check FILE... | roemer convert FILE... | roemer plugins | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -96,12 +96,12 @@ pub fn builtin_plugins() -> Vec<&'static dyn StudyPlugin> {
 /// The whole program: `args` without the program name, and the study plugins it reads other run files with.
 pub fn main_with(args: Vec<String>, plugins: &[&dyn StudyPlugin]) -> ExitCode {
     let Some(cmd) = args.first() else { return usage() };
-    if cmd == "farm" {
-        #[cfg(feature = "farm")]
-        return roemer_farm::main_with(args[1..].to_vec());
-        #[cfg(not(feature = "farm"))]
+    if cmd == "cluster" {
+        #[cfg(feature = "cluster")]
+        return numerical_relativity_cluster::main_with(args[1..].to_vec());
+        #[cfg(not(feature = "cluster"))]
         {
-            eprintln!("roemer farm: this roemer is built without the `farm` feature (on by default: cargo install roemer)");
+            eprintln!("roemer cluster: this roemer is built without the `cluster` feature (on by default: cargo install roemer)");
             return ExitCode::from(2);
         }
     }

@@ -309,6 +309,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "numerical-relativity-cluster"
+version = "0.8.2"
+dependencies = [
+ "hdf5-pure",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "numerical-relativity-gpu"
 version = "0.8.2"
 dependencies = [
@@ -477,18 +486,9 @@ version = "0.8.2"
 dependencies = [
  "hdf5-pure",
  "numerical-relativity",
+ "numerical-relativity-cluster",
  "numerical-relativity-gpu",
  "rayon",
- "roemer-farm",
- "toml",
-]
-
-[[package]]
-name = "roemer-farm"
-version = "0.8.2"
-dependencies = [
- "hdf5-pure",
- "serde",
  "toml",
 ]
 

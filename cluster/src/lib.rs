@@ -1,17 +1,17 @@
-//! The run farm of Roemer, run as `roemer farm …` (the program nr-farm until 0.9; this crate, `roemer-farm`, is
-//! its library, [`main_with`]): a run farm for numerical-relativity studies (or any batch of independent runs built
-//! from a git repository). A coordinator (this program, on the development machine) hands
-//! independent jobs to workers and brings the results back. **Push model:** the coordinator does everything over SSH
-//! (keys only, inside the WireGuard network); workers hold no keys and never connect back.
+//! Roemer's cluster, run as `roemer cluster …` (the run farm nr-farm until 0.9; this crate,
+//! `numerical-relativity-cluster`, is its library, [`main_with`]): runs of numerical-relativity studies (or any
+//! batch of independent runs built from a git repository) on the machines one has, joined over SSH. A coordinator (this program, on the development machine)
+//! hands independent jobs to workers and brings the results back. **Push model:** the coordinator does everything
+//! over SSH (keys only, inside the WireGuard network); workers hold no keys and never connect back.
 //!
-//! State lives in `$ROEMER_FARM_DIR` (default `~/.roemer-farm`):
+//! State lives in `$ROEMER_CLUSTER_DIR` (default `~/.roemer-cluster`):
 //! - `workers.toml`: the machines, e.g.
 //!   ```toml
 //!   [[worker]]
 //!   name = "gpu-box"        # any label
 //!   ssh = "gpu"             # an SSH alias; omit for this machine ("local")
 //!   kinds = ["cuda", "cpu"] # what it can run
-//!   dir = "roemer-farm"     # working folder on the worker (relative to its home)
+//!   dir = "roemer-cluster"     # working folder on the worker (relative to its home)
 //!   slots = 1               # jobs at a time
 //!   nice = 10               # optional: priority of the job
 //!   cpus = "16-31"          # optional: the job's CPU list (taskset), e.g. the cores a game does not use
@@ -23,7 +23,7 @@
 //!   ```
 //! - `jobs/<name>/job.toml`, its `inputs/`, its `state.toml`, and after collection `result/`.
 //!
-//! A job (`job.toml` given to `roemer farm add`):
+//! A job (`job.toml` given to `roemer cluster add`):
 //! ```toml
 //! name = "gw-ccz4-rho2"
 //! commit = "HEAD"         # code version, resolved to a commit when added; "none": no code
@@ -51,9 +51,9 @@
 //! [--from-checkpoint]` (a duplicate of a job on another worker), `compare NAME` (compare a job with its
 //! duplicate again), `compare DIR DIR` (two result folders).
 //!
-//! **Verification by duplicates** (roadmap 3y-5, module `verify`): a job with `verify = true` (or `roemer farm
-//! verify NAME`) gets a twin `NAME.verify` that runs the same command on a different worker. When both have finished,
-//! their outputs are compared value by value: HDF5 series and CSV files, not the checkpoints. The verdict
+//! **Verification by duplicates** (roadmap 3y-5, module `verify`): a job with `verify = true` (or `roemer
+//! cluster verify NAME`) gets a twin `NAME.verify` that runs the same command on a different worker. When both
+//! have finished, their outputs are compared value by value: HDF5 series and CSV files, not the checkpoints. The verdict
 //! (identical, round-off, differs, inconclusive) is in `status`, in `jobs/NAME/verify.txt` (with the first
 //! differing row and the largest difference per series) and in `verify-summary.txt`. A twin with a time limit
 //! is a segment: it is stopped after MINUTES and the rows both runs have are compared. `--from-checkpoint` starts
@@ -183,22 +183,22 @@ fn win_path(p: &str) -> String {
     p.replace('/', "\\")
 }
 
-/// The state folder: `$ROEMER_FARM_DIR`, else `~/.roemer-farm`. The names before 0.9 (`$NR_FARM_DIR`,
+/// The state folder: `$ROEMER_CLUSTER_DIR`, else `~/.roemer-cluster`. The names before 0.9 (`$NR_FARM_DIR`,
 /// `~/.nr-farm`) are still read, with a one-line notice, when the new ones are not there.
-fn farm_dir() -> PathBuf {
+fn cluster_dir() -> PathBuf {
     static NOTICE: std::sync::Once = std::sync::Once::new();
     let old = |what: &str, p: PathBuf| {
-        NOTICE.call_once(|| eprintln!("roemer farm: using {what} (the name before 0.9); rename it to {}", if what.starts_with('$') { "$ROEMER_FARM_DIR" } else { "~/.roemer-farm" }));
+        NOTICE.call_once(|| eprintln!("roemer cluster: using {what} (the name before 0.9); rename it to {}", if what.starts_with('$') { "$ROEMER_CLUSTER_DIR" } else { "~/.roemer-cluster" }));
         p
     };
-    if let Some(d) = std::env::var_os("ROEMER_FARM_DIR") {
+    if let Some(d) = std::env::var_os("ROEMER_CLUSTER_DIR") {
         return PathBuf::from(d);
     }
     if let Some(d) = std::env::var_os("NR_FARM_DIR") {
         return old("$NR_FARM_DIR", PathBuf::from(d));
     }
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()));
-    let (new, before) = (home.join(".roemer-farm"), home.join(".nr-farm"));
+    let (new, before) = (home.join(".roemer-cluster"), home.join(".nr-farm"));
     if !new.exists() && before.is_dir() {
         return old("~/.nr-farm", before);
     }
@@ -345,7 +345,7 @@ fn add(dir: &Path, spec: &Path) -> Result<(), String> {
         if !out.status.success() {
             let why = String::from_utf8_lossy(&out.stderr);
             return Err(if why.contains("not a git repository") {
-                format!("job {}: run roemer farm add inside the git repository whose code the job builds (or set commit = \"none\")", job.name)
+                format!("job {}: run roemer cluster add inside the git repository whose code the job builds (or set commit = \"none\")", job.name)
             } else {
                 format!("unknown commit {}", job.commit)
             });
@@ -385,7 +385,7 @@ fn add_twin(dir: &Path, job: &Job, minutes: Option<f64>, seed: Option<&Worker>) 
     let name = twin_name(&job.name);
     let td = dir.join("jobs").join(&name);
     if td.exists() {
-        return Err(format!("{} already has a duplicate ({name}); `roemer farm retry {name}` runs it again", job.name));
+        return Err(format!("{} already has a duplicate ({name}); `roemer cluster retry {name}` runs it again", job.name));
     }
     let twin = Job { name: name.clone(), verify: false, verify_minutes: None, twin_of: Some(job.name.clone()), stop_after_minutes: minutes, ..job.clone() };
     std::fs::create_dir_all(td.join("inputs")).map_err(|e| e.to_string())?;
@@ -483,7 +483,7 @@ fn start(w: &Worker, jd: &Path, job: &Job) -> Result<(), String> {
     // the job's own scripts, written on the worker: run.sh (build, then the command under the
     // worker's etiquette) and cmd.sh (the command as given), so nothing needs nested quoting
     let script = format!(
-        "set -e\ncd ~\nmkdir -p {jdir}/out\ncat > {jdir}/cmd.sh <<'ROEMER_FARM_CMD'\n{cmd}\nROEMER_FARM_CMD\ncat > {jdir}/run.sh <<ROEMER_FARM_RUN\n#!/bin/bash\nexport JOB=\"\\$HOME/{jdir}\"\nexport CARGO_TARGET_DIR=\"\\$HOME/{wdir}/target\"\n{env}cd {workdir}\n( {build} ) > \"\\$JOB/build.log\" 2>&1 || {{ echo build-failed > \"\\$JOB/exit\"; exit 0; }}\n{command}ROEMER_FARM_RUN\nrm -f {jdir}/exit {jdir}/segment-end\nnohup setsid bash {jdir}/run.sh > /dev/null 2>&1 < /dev/null &\necho started\n",
+        "set -e\ncd ~\nmkdir -p {jdir}/out\ncat > {jdir}/cmd.sh <<'ROEMER_CLUSTER_CMD'\n{cmd}\nROEMER_CLUSTER_CMD\ncat > {jdir}/run.sh <<ROEMER_CLUSTER_RUN\n#!/bin/bash\nexport JOB=\"\\$HOME/{jdir}\"\nexport CARGO_TARGET_DIR=\"\\$HOME/{wdir}/target\"\n{env}cd {workdir}\n( {build} ) > \"\\$JOB/build.log\" 2>&1 || {{ echo build-failed > \"\\$JOB/exit\"; exit 0; }}\n{command}ROEMER_CLUSTER_RUN\nrm -f {jdir}/exit {jdir}/segment-end\nnohup setsid bash {jdir}/run.sh > /dev/null 2>&1 < /dev/null &\necho started\n",
         cmd = job.command,
         wdir = w.dir,
         workdir = workdir.replace('$', "\\$"),
@@ -530,8 +530,8 @@ $env:JOB = Join-Path $HOME '{jdir}'
 $env:CARGO_TARGET_DIR = Join-Path $HOME '{wdir}/target'
 {env}Set-Location {workdir}
 # keep the machine awake while the job runs (no power settings changed; released when this script ends)
-Add-Type -Namespace RoemerFarm -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
-[RoemerFarm.Power]::SetThreadExecutionState([uint32]"0x80000001") | Out-Null
+Add-Type -Namespace RoemerCluster -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
+[RoemerCluster.Power]::SetThreadExecutionState([uint32]"0x80000001") | Out-Null
 {polite}$b = Run-Polite (Join-Path $env:JOB 'build.ps1') (Join-Path $env:JOB 'build.log')
 if ($b -ne 0) {{ 'build-failed' | Set-Content (Join-Path $env:JOB 'exit'); exit }}
 $r = Run-Polite (Join-Path $env:JOB 'cmd.ps1') (Join-Path $env:JOB 'run.log') {limit}
@@ -655,11 +655,11 @@ fn compare_ready(dir: &Path, workers: &[Worker]) {
 }
 
 /// Compare a job with its duplicate (roadmap 3y-5): `jobs/NAME/verify.txt` (the verdict, then one line per
-/// series) and the farm's `verify-summary.txt` (one line per verified job).
+/// series) and the cluster's `verify-summary.txt` (one line per verified job).
 fn compare_pair(dir: &Path, workers: &[Worker], name: &str) -> Result<verify::Verdict, String> {
     use verify::Verdict;
     let (jd, job, st) = find_job(dir, name)?;
-    let (td, _, ts) = find_job(dir, &twin_name(name)).map_err(|_| format!("{name} has no duplicate (roemer farm verify {name})"))?;
+    let (td, _, ts) = find_job(dir, &twin_name(name)).map_err(|_| format!("{name} has no duplicate (roemer cluster verify {name})"))?;
     for (n, s) in [(name.to_string(), &st), (twin_name(name), &ts)] {
         if s.status != "done" && s.status != "failed" {
             return Err(format!("{n} is {}", s.status));
@@ -703,7 +703,7 @@ fn compare_pair(dir: &Path, workers: &[Worker], name: &str) -> Result<verify::Ve
         text += &format!("{l}\n");
     }
     std::fs::write(jd.join("verify.txt"), &text).map_err(|e| e.to_string())?;
-    // the farm's summary: the first line of every report
+    // the cluster's summary: the first line of every report
     let mut summary = String::new();
     for (d, j, _) in jobs(dir) {
         if let Ok(t) = std::fs::read_to_string(d.join("verify.txt")) {
@@ -715,7 +715,7 @@ fn compare_pair(dir: &Path, workers: &[Worker], name: &str) -> Result<verify::Ve
     Ok(verdict)
 }
 
-/// `roemer farm verify NAME [MINUTES] [--from-checkpoint]`: a duplicate for a job that has none.
+/// `roemer cluster verify NAME [MINUTES] [--from-checkpoint]`: a duplicate for a job that has none.
 fn verify_job(dir: &Path, workers: &[Worker], name: &str, minutes: Option<f64>, from_checkpoint: bool) -> Result<(), String> {
     let (_, job, st) = find_job(dir, name)?;
     if job.twin_of.is_some() {
@@ -821,9 +821,9 @@ fn status(dir: &Path) {
     }
 }
 
-/// The whole of `roemer farm`: `args` are the words after `farm` (e.g. `["run", "120"]`).
+/// The whole of `roemer cluster`: `args` are the words after `cluster` (e.g. `["run", "120"]`).
 pub fn main_with(args: Vec<String>) -> ExitCode {
-    let dir = farm_dir();
+    let dir = cluster_dir();
     let workers = || -> Result<Vec<Worker>, String> { Ok(read_toml::<Workers>(&dir.join("workers.toml"))?.worker) };
     let r = match args.first().map(String::as_str) {
         Some("add") if args.len() == 2 => add(&dir, Path::new(&args[1])),
@@ -879,12 +879,12 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
                 std::thread::sleep(std::time::Duration::from_secs(every));
             }
         }),
-        _ => Err("usage: roemer farm add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] | compare NAME | compare DIR DIR  (state in $ROEMER_FARM_DIR, default ~/.roemer-farm)".into()),
+        _ => Err("usage: roemer cluster add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] | compare NAME | compare DIR DIR  (state in $ROEMER_CLUSTER_DIR, default ~/.roemer-cluster)".into()),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("roemer farm: {e}");
+            eprintln!("roemer cluster: {e}");
             ExitCode::FAILURE
         }
     }

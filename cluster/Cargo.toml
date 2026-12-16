@@ -1,6 +1,6 @@
 [package]
-name = "roemer-farm"
-description = "The run farm of Roemer (the library of `roemer farm`; cargo install roemer): hands independent runs (code from a git repository) to the machines that are free, over SSH, and brings the results back; Linux and Windows workers, checkpoint migration"
+name = "numerical-relativity-cluster"
+description = "Roemer's cluster (the library of `roemer cluster`; cargo install roemer): hands independent runs (code from a git repository) to the machines that are free, over SSH, and brings the results back; Linux and Windows workers, checkpoint migration"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,9 +12,9 @@ keywords = ["roemer", "simulation", "batch", "ssh", "relativity"]
 categories = ["science", "simulation"]
 rust-version.workspace = true
 
-# A library only: the program is `roemer farm …` (crate `roemer`, feature `farm`, on by default).
+# A library only: the program is `roemer cluster …` (crate `roemer`, feature `cluster`, on by default).
 [lib]
-name = "roemer_farm"
+name = "numerical_relativity_cluster"
 path = "src/lib.rs"
 
 [dependencies]

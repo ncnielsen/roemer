@@ -8,8 +8,9 @@
 //! conversion) and a facade: it re-exports the core crate [`numerical_relativity`] unchanged, so
 //! `roemer::simulation::Simulation` and `numerical_relativity::simulation::Simulation` are the same item. Its version
 //! always equals the core crate's. The program's library is [`cli`] (feature `cli`, on by default; it brings in the
-//! GPU crate `numerical-relativity-gpu`); `roemer farm …`, the run farm, is the crate `roemer-farm` (feature
-//! `farm`, also on by default). For the bare library facade, without the program, the farm and the GPU crate:
+//! GPU crate `numerical-relativity-gpu`); `roemer cluster …`, runs on several machines, is the crate
+//! `numerical-relativity-cluster` (feature `cluster`, also on by default). For the bare library facade, without
+//! the program, the cluster and the GPU crate:
 //!
 //! ```toml
 //! roemer = { version = "0.8", default-features = false }

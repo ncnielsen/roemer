@@ -14,7 +14,7 @@ You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `roemer` runs on 
 GPU, see below.
 
 Until 0.9 the program was called `nr-run`; the commands and flags are the same (`nr-run run` is now
-`roemer run`), and the run farm nr-farm is now `roemer farm` ([Running on several machines](farm.md)). If you
+`roemer run`), and the run farm nr-farm is now `roemer cluster` ([Running on several machines](cluster.md)). If you
 have the old programs installed, `cargo uninstall nr-run nr-farm` removes them.
 
 ## The libraries

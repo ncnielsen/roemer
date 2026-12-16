@@ -152,8 +152,8 @@ All notable changes are recorded here. The format follows
   limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
 
 ### Changed
-- **Breaking:** nr-run is now roemer (`cargo install roemer`); nr-farm is now `roemer farm`; the old crates are
-  retired (user decision D19). In detail: the program nr-run is now `roemer`: `cargo install roemer` installs it,
+- **Breaking:** nr-run is now roemer (`cargo install roemer`); nr-farm is now `roemer cluster`; the old crates
+  are retired (user decision D19). In detail: the program nr-run is now `roemer`: `cargo install roemer` installs it,
   and `roemer run`, `roemer check`, `roemer convert`, `roemer plugins`, `roemer lorene-points`, `roemer waves` and
   `roemer testbed` take the same flags as before and write the same results bit for bit. The crate `roemer` is now
   the program's home and still the facade of `numerical-relativity` (`pub use numerical_relativity::*`); the
@@ -161,12 +161,14 @@ All notable changes are recorded here. The format follows
   `GIT_COMMIT`), behind the default feature `cli` (`default-features = false`: the bare library facade, without
   the GPU crate). Study plugins: `cargo install roemer`; the list of plugin features is now
   `[package.metadata.roemer] plugins`. The crate `nr-run` is retired, with no alias.
-- **Breaking:** the run farm nr-farm is now part of the program: `roemer farm …`, each command the same after
-  `roemer farm` (`nr-farm add job.toml` → `roemer farm add job.toml`; likewise `status`, `dispatch`, `collect`,
-  `run`, `cancel`, `retry`, `migrate`, `verify`, `compare`). Its code is the library crate `roemer-farm`
-  (`roemer_farm::main_with`), behind the `roemer` crate's default feature `farm`. Its state folder is
-  `~/.roemer-farm` (`$ROEMER_FARM_DIR`); the old `~/.nr-farm` (`$NR_FARM_DIR`) is still read, with a one-line
-  notice, while the new one does not exist. The crate `nr-farm` is retired.
+- **Breaking:** the run farm nr-farm is now part of the program as `roemer cluster …` (the name looks ahead to one
+  run across machines; a cluster can simply be the machines one owns, joined over SSH), each command the same
+  after `roemer cluster` (`nr-farm add job.toml` → `roemer cluster add job.toml`; likewise `status`, `dispatch`,
+  `collect`, `run`, `cancel`, `retry`, `migrate`, `verify`, `compare`). Its code is the library crate
+  `numerical-relativity-cluster` (folder `cluster/`, `numerical_relativity_cluster::main_with`), behind the
+  `roemer` crate's default feature `cluster`. Its state folder is `~/.roemer-cluster` (`$ROEMER_CLUSTER_DIR`); the old `~/.nr-farm` (`$NR_FARM_DIR`)
+  is still read, with a one-line notice, while the new one does not exist. The crate `nr-farm` is retired. The
+  guide chapter "Running on several machines" is now cluster.html (farm.html redirects).
 - The Python package's Rust side links the crate `roemer` (the program's library) instead of `nr-run`; the binary
   its waves test compares with is `target/release/roemer` (or `$ROEMER`).
 

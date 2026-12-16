@@ -3,30 +3,30 @@
 //! "round-off" when the workers are on different platforms and the difference is at round-off level; a segment
 //! (the duplicate stopped early) and a duplicate started from the running job's checkpoint compare the rows they
 //! computed.
-#![cfg(feature = "farm")]
+#![cfg(feature = "cluster")]
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-struct Farm {
+struct Cluster {
     dir: PathBuf,
     worker_dirs: Vec<String>,
 }
 
-impl Farm {
-    /// A farm with two local workers "a" and "b"; `extra_b` is added to b's entry.
-    fn new(tag: &str, extra_b: &str) -> Farm {
-        let tag = format!("roemer-farm-{tag}-{}", std::process::id());
+impl Cluster {
+    /// A cluster with two local workers "a" and "b"; `extra_b` is added to b's entry.
+    fn new(tag: &str, extra_b: &str) -> Cluster {
+        let tag = format!("roemer-cluster-{tag}-{}", std::process::id());
         let dir = std::env::temp_dir().join(&tag);
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("specs")).unwrap();
         let (wa, wb) = (format!(".{tag}-a"), format!(".{tag}-b"));
         let env = "env = [\"RAYON_NUM_THREADS=2\"]";
         std::fs::write(dir.join("workers.toml"), format!("[[worker]]\nname = \"a\"\nkinds = [\"cpu\"]\ndir = \"{wa}\"\n{env}\n\n[[worker]]\nname = \"b\"\nkinds = [\"cpu\"]\ndir = \"{wb}\"\n{env}\n{extra_b}\n")).unwrap();
-        Farm { dir, worker_dirs: vec![wa, wb] }
+        Cluster { dir, worker_dirs: vec![wa, wb] }
     }
 
     fn run(&self, args: &[&str]) -> String {
-        let o = Command::new(env!("CARGO_BIN_EXE_roemer")).arg("farm").args(args).env("ROEMER_FARM_DIR", &self.dir).output().unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_roemer")).arg("cluster").args(args).env("ROEMER_CLUSTER_DIR", &self.dir).output().unwrap();
         assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
         String::from_utf8_lossy(&o.stdout).to_string()
     }
@@ -42,7 +42,7 @@ impl Farm {
     }
 }
 
-impl Drop for Farm {
+impl Drop for Cluster {
     fn drop(&mut self) {
         let home = std::env::var("HOME").unwrap();
         let _ = std::fs::remove_dir_all(&self.dir);
@@ -121,8 +121,8 @@ every = 0.05
 /// duplicate's HDF5 output gives "differs" at that row and column, and the tolerance rule between platforms.
 #[test]
 fn duplicates_are_identical_and_a_perturbed_output_differs() {
-    let farm = Farm::new("verify", "");
-    std::fs::write(farm.dir.join("specs/tiny.toml"), RUN_FILE).unwrap();
+    let cluster = Cluster::new("verify", "");
+    std::fs::write(cluster.dir.join("specs/tiny.toml"), RUN_FILE).unwrap();
     // the real thing when the workspace has built roemer; otherwise an HDF5 output made here, copied by the job
     let command = match roemer_exe() {
         Some(bin) => format!("{} run --out $JOB/out $JOB/tiny.toml", bin.display()),
@@ -134,32 +134,32 @@ fn duplicates_are_identical_and_a_perturbed_output_differs() {
             let x: Vec<f64> = t.iter().map(|t| 0.05 + 1e-3 * t * t).collect();
             let cols = |c: &[&str]| c.iter().map(|c| c.to_string()).collect::<Vec<_>>();
             let series = [("constraints".to_string(), cols(&["t", "H_rms", "M_rms"]), vec![t.clone(), h, m]), ("track".to_string(), cols(&["t", "x1", "y1", "z1"]), vec![t, x.clone(), x.clone(), x])];
-            write_h5(&farm.dir.join("specs/tiny.h5"), &series);
+            write_h5(&cluster.dir.join("specs/tiny.h5"), &series);
             "cp $JOB/tiny.h5 $JOB/out/tiny.h5".to_string()
         }
     };
     let inputs = if roemer_exe().is_some() { "[\"tiny.toml\"]" } else { "[\"tiny.h5\"]" };
     // and a CSV whose "seconds" column (a wall-clock time: not compared) differs between the two runs
     let csv = r#"{ echo t,x,seconds; for i in 0 1 2 3; do echo $i,$(awk "BEGIN { printf \"%.17g\", sin($i) }"),$RANDOM; done; } > $JOB/out/series.csv"#;
-    let out = farm.add("tiny", &format!("name = \"tiny\"\ncommit = \"none\"\nverify = true\ninputs = {inputs}\ncommand = '''\n{command}\n{csv}\n'''\n"));
+    let out = cluster.add("tiny", &format!("name = \"tiny\"\ncommit = \"none\"\nverify = true\ninputs = {inputs}\ncommand = '''\n{command}\n{csv}\n'''\n"));
     assert!(out.contains("queued tiny.verify"), "{out}");
-    let out = farm.run(&["run", "1"]);
+    let out = cluster.run(&["run", "1"]);
     assert!(out.contains("tiny: identical"), "{out}");
-    let status = farm.run(&["status"]);
+    let status = cluster.run(&["status"]);
     let line = status.lines().find(|l| l.starts_with("tiny ")).unwrap();
     assert!(line.contains("verify: identical"), "{status}");
     // the job and its duplicate ran on different workers
     let (wa, wb) = (status.lines().find(|l| l.starts_with("tiny ")).unwrap(), status.lines().find(|l| l.starts_with("tiny.verify ")).unwrap());
     assert_ne!(wa.split_whitespace().nth(3), wb.split_whitespace().nth(3), "{status}");
-    let report = farm.report("tiny");
+    let report = cluster.report("tiny");
     assert!(report.starts_with("verdict: identical (bit for bit"), "{report}");
     assert!(report.contains("out/tiny.h5 constraints: 3 rows identical"), "{report}");
     assert!(report.contains("out/tiny.h5 track: 3 rows identical"), "{report}");
     assert!(report.contains("out/series.csv: 4 rows identical"), "{report}");
-    assert!(std::fs::read_to_string(farm.dir.join("verify-summary.txt")).unwrap().starts_with("tiny: verdict: identical"));
+    assert!(std::fs::read_to_string(cluster.dir.join("verify-summary.txt")).unwrap().starts_with("tiny: verdict: identical"));
 
     // one value of the duplicate's output changed: row 2, column x1 of the puncture track
-    let h5 = farm.dir.join("jobs/tiny.verify/result/out/tiny.h5");
+    let h5 = cluster.dir.join("jobs/tiny.verify/result/out/tiny.h5");
     let original = std::fs::read(&h5).unwrap();
     let perturb = |rel: f64| {
         std::fs::write(&h5, &original).unwrap();
@@ -170,58 +170,58 @@ fn duplicates_are_identical_and_a_perturbed_output_differs() {
         write_h5(&h5, &s);
     };
     perturb(1e-6);
-    let o = farm.run(&["compare", "tiny"]);
-    assert!(o.contains("tiny: differs"), "{o}{}", farm.report("tiny"));
-    let report = farm.report("tiny");
+    let o = cluster.run(&["compare", "tiny"]);
+    assert!(o.contains("tiny: differs"), "{o}{}", cluster.report("tiny"));
+    let report = cluster.report("tiny");
     assert!(report.starts_with("verdict: differs (on one platform"), "{report}");
     let line = report.lines().find(|l| l.starts_with("out/tiny.h5 track")).unwrap();
     assert!(line.contains("3 rows, differing values: 1; first at row 2 (t = 0.1"), "{report}");
     assert!(line.contains("column x1"), "{report}");
     assert!(report.contains("out/tiny.h5 constraints: 3 rows identical"), "{report}");
-    let status = farm.run(&["status"]);
+    let status = cluster.run(&["status"]);
     assert!(status.lines().find(|l| l.starts_with("tiny ")).unwrap().contains("verify: differs"), "{status}");
 
     // worker b on another platform: a last-bits difference is round-off, a larger one still differs
-    let workers = std::fs::read_to_string(farm.dir.join("workers.toml")).unwrap();
-    std::fs::write(farm.dir.join("workers.toml"), format!("{workers}platform = \"windows\"\n")).unwrap();
+    let workers = std::fs::read_to_string(cluster.dir.join("workers.toml")).unwrap();
+    std::fs::write(cluster.dir.join("workers.toml"), format!("{workers}platform = \"windows\"\n")).unwrap();
     perturb(4e-16);
-    let o = farm.run(&["compare", "tiny"]);
-    assert!(o.contains("tiny: round-off"), "{o}{}", farm.report("tiny"));
-    let report = farm.report("tiny");
+    let o = cluster.run(&["compare", "tiny"]);
+    assert!(o.contains("tiny: round-off"), "{o}{}", cluster.report("tiny"));
+    let report = cluster.report("tiny");
     assert!(report.contains("the platforms differ (linux, windows)") && report.contains("not an error of the run"), "{report}");
     perturb(1e-6);
-    let o = farm.run(&["compare", "tiny"]);
-    assert!(o.contains("tiny: differs"), "{o}{}", farm.report("tiny"));
-    assert!(farm.report("tiny").starts_with("verdict: differs (beyond the round-off"), "{}", farm.report("tiny"));
+    let o = cluster.run(&["compare", "tiny"]);
+    assert!(o.contains("tiny: differs"), "{o}{}", cluster.report("tiny"));
+    assert!(cluster.report("tiny").starts_with("verdict: differs (beyond the round-off"), "{}", cluster.report("tiny"));
     // a missing output is a difference too
     std::fs::remove_file(&h5).unwrap();
-    let o = farm.run(&["compare", "tiny"]);
-    assert!(o.contains("tiny: differs"), "{o}{}", farm.report("tiny"));
-    assert!(farm.report("tiny").contains("problem: out/tiny.h5: missing in the duplicate"));
+    let o = cluster.run(&["compare", "tiny"]);
+    assert!(o.contains("tiny: differs"), "{o}{}", cluster.report("tiny"));
+    assert!(cluster.report("tiny").contains("problem: out/tiny.h5: missing in the duplicate"));
 }
 
 /// A segment: the duplicate is stopped after its time limit, and the rows both runs wrote are compared.
 #[test]
 fn a_segment_compares_the_rows_both_runs_have() {
-    let farm = Farm::new("segment", "");
+    let cluster = Cluster::new("segment", "");
     // 30 rows, one every 0.2 s, into a partial file renamed when complete (as roemer's testbeds do)
-    let out = farm.add(
+    let out = cluster.add(
         "slow",
         "name = \"slow\"\ncommit = \"none\"\nverify = true\nverify_minutes = 0.04\ncommand = '''\necho t,x > $JOB/out/s.csv.partial\nfor i in $(seq 1 30); do echo $i,$((i * i)) >> $JOB/out/s.csv.partial; sleep 0.2; done\nmv $JOB/out/s.csv.partial $JOB/out/s.csv\n'''\n",
     );
     assert!(out.contains("the first 0.04 minutes"), "{out}");
-    let out = farm.run(&["run", "1"]);
+    let out = cluster.run(&["run", "1"]);
     assert!(out.contains("slow: identical"), "{out}");
-    let status = farm.run(&["status"]);
+    let status = cluster.run(&["status"]);
     assert!(status.lines().find(|l| l.starts_with("slow.verify ")).unwrap().contains("exit segment"), "{status}");
-    let report = farm.report("slow");
+    let report = cluster.report("slow");
     assert!(report.contains("a segment from the start"), "{report}");
     let rows: usize = report.lines().find(|l| l.starts_with("out/s.csv:")).unwrap().split_whitespace().nth(1).unwrap().parse().unwrap();
     assert!(rows > 3 && rows < 30, "{report}");
     // the segment's command was really stopped
     let home = std::env::var("HOME").unwrap();
-    let partial = format!("{home}/{}/jobs/slow.verify/out/s.csv.partial", farm.worker_dirs[1]);
-    let partial = if Path::new(&partial).exists() { partial } else { format!("{home}/{}/jobs/slow.verify/out/s.csv.partial", farm.worker_dirs[0]) };
+    let partial = format!("{home}/{}/jobs/slow.verify/out/s.csv.partial", cluster.worker_dirs[1]);
+    let partial = if Path::new(&partial).exists() { partial } else { format!("{home}/{}/jobs/slow.verify/out/s.csv.partial", cluster.worker_dirs[0]) };
     let n = std::fs::read_to_string(&partial).unwrap().lines().count();
     std::thread::sleep(std::time::Duration::from_millis(600));
     assert_eq!(std::fs::read_to_string(&partial).unwrap().lines().count(), n, "the segment still runs");
@@ -231,20 +231,20 @@ fn a_segment_compares_the_rows_both_runs_have() {
 /// the copy are skipped.
 #[test]
 fn a_duplicate_from_the_checkpoint_checks_the_rest() {
-    let farm = Farm::new("from-ck", "");
+    let cluster = Cluster::new("from-ck", "");
     // resumable: the output itself is the checkpoint (the number of rows written)
-    farm.add(
+    cluster.add(
         "count",
         "name = \"count\"\ncommit = \"none\"\ncommand = '''\n[ -s $JOB/out/c.csv ] || echo n,v > $JOB/out/c.csv\nn=$(($(wc -l < $JOB/out/c.csv) - 1))\nwhile [ $n -lt 25 ]; do n=$((n + 1)); echo $n,$((n * 7 % 11)) >> $JOB/out/c.csv; sleep 0.1; done\n'''\n",
     );
-    assert!(farm.run(&["dispatch"]).contains("count → a"));
+    assert!(cluster.run(&["dispatch"]).contains("count → a"));
     std::thread::sleep(std::time::Duration::from_millis(1000));
-    let out = farm.run(&["verify", "count", "--from-checkpoint"]);
+    let out = cluster.run(&["verify", "count", "--from-checkpoint"]);
     assert!(out.contains("from the latest checkpoint to the end"), "{out}");
-    let out = farm.run(&["run", "1"]);
+    let out = cluster.run(&["run", "1"]);
     assert!(out.contains("count.verify → b"), "{out}");
     assert!(out.contains("count: identical"), "{out}");
-    let report = farm.report("count");
+    let report = cluster.report("count");
     let line = report.lines().find(|l| l.starts_with("out/c.csv:")).unwrap();
     // some rows came with the copy and were skipped, the rest compared
     let skipped: usize = line.split("after ").nth(1).unwrap().split_whitespace().next().unwrap().parse().unwrap();
