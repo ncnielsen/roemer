@@ -57,6 +57,9 @@ def main():
         # header: small, no tile, the monogram alone
         h = ns_mark(6, 4, 30, 2.0, light, 0.8)
         open(f"{out}/ns-header{suffix}.svg", "w").write(doc(52, 52, h, tile=False))
+    # the big version for dark bands (the Home page's hero): the monogram over the grid, no tile
+    gh = grid(175, 200, 300, 90, 10, 14, 1.5, False)
+    open(f"{out}/ns-hero.svg", "w").write(doc(350, 265, gh + ns_mark(108, 28, 132, 5.0, False), tile=False))
     g3 = grid(32, 50, 52, 16, 6, 3, 0.8, False)
     open(f"{out}/ns-mark.svg", "w").write(doc(64, 64, g3 + ns_mark(13, 11, 34, 2.2, False), rx=13))
     letters, ray = ns_paths(3.2, 3.2, 9.6)
