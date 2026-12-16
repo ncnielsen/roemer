@@ -6,6 +6,10 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-16
+
+Neutron-star mergers: fluids on refined grids on the processor and the GPU, higher-order fluid numerics, piecewise-polytropic equations of state with a thermal part, imported LORENE initial data with boxes that follow the stars, tracer particles, and the handling of a remnant's collapse to a black hole. The software has a name, **Roemer**: the program is `roemer` (`cargo install roemer`; `nr-run` and `nr-farm` are retired), the run farm is `roemer cluster`, study plugins are extensions. The benchmark merger (Study 4) runs through the merger and the black hole's formation at three resolutions; a numerical instability a few hundred M after the black hole forms is still being worked on and is described on the study's page.
+
 ### Added
 - A failure snapshot for refined star runs (for 0.9): when a run stops on a failed primitive recovery or a
   non-finite state, the offending box's whole state and its parent's (all 22 Z4c fields at the points, the fluid's
