@@ -1,0 +1,261 @@
+# release integration test, 2026-12-17 03:55:39 CET, iconia
+# git: not a git checkout  (release-0.9.2 at 0b7e0cc, built from a copy with ROEMER_GIT_COMMIT=0b7e0cc)
+# cases: all; record: 0
+# GPU: NVIDIA GeForce RTX 4090, 580.196.07
+warning: unused field `readme` in `workspace.package`
+  --> Cargo.toml:25:1
+   |
+25 | readme = "README.md"
+   | ^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.readme`
+warning: workspace (manifest) generated 1 warning
+   Compiling roemer v0.9.2 (/home/ncn/git/tensor-rel092/roemer)
+    Finished `release` profile [optimized] target(s) in 26.23s
+     Running tests/release_regression.rs (target/release/build/roemer/f47dc2c56c958557/out/release_regression-f47dc2c56c958557)
+
+running 1 test
+release integration test: cases r1, star, headon; outputs into /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165
+== r1: running /home/ncn/git/tensor-rel092/roemer/../studies/orbiting-binary/runs/binary_r1.toml into /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165/r1
+binary_r1: evolving on the GPU
+binary_r1: t = 0.000 / 250 (0 s)
+binary_r1: t = 5.000 / 250 (32 s)
+test release_regression has been running for over 60 seconds
+binary_r1: t = 10.000 / 250 (64 s)
+binary_r1: t = 13.000: boxes merged, now [1, 1, 1, 1, 1, 2, 2] per level
+binary_r1: t = 15.000 / 250 (103 s)
+binary_r1: t = 20.000 / 250 (145 s)
+binary_r1: t = 25.000 / 250 (187 s)
+binary_r1: t = 30.000 / 250 (230 s)
+binary_r1: t = 35.000 / 250 (272 s)
+binary_r1: t = 40.000 / 250 (314 s)
+binary_r1: t = 45.000 / 250 (356 s)
+binary_r1: t = 50.000 / 250 (398 s)
+binary_r1: t = 55.000 / 250 (440 s)
+binary_r1: t = 60.000 / 250 (482 s)
+binary_r1: t = 65.000 / 250 (524 s)
+binary_r1: t = 70.000 / 250 (568 s)
+binary_r1: t = 75.000 / 250 (610 s)
+binary_r1: t = 80.000 / 250 (652 s)
+binary_r1: t = 85.000 / 250 (694 s)
+binary_r1: t = 90.000 / 250 (736 s)
+binary_r1: t = 95.000 / 250 (778 s)
+binary_r1: t = 100.000 / 250 (820 s)
+binary_r1: t = 105.000 / 250 (862 s)
+binary_r1: t = 110.000 / 250 (905 s)
+binary_r1: t = 115.000 / 250 (947 s)
+binary_r1: t = 120.000 / 250 (989 s)
+binary_r1: t = 125.000 / 250 (1031 s)
+binary_r1: t = 130.000 / 250 (1074 s)
+binary_r1: t = 135.000 / 250 (1116 s)
+binary_r1: t = 138.000: boxes merged, now [1, 1, 1, 1, 1, 1, 2] per level
+binary_r1: t = 140.000 / 250 (1171 s)
+binary_r1: t = 145.000 / 250 (1238 s)
+binary_r1: t = 150.000 / 250 (1309 s)
+binary_r1: t = 155.000 / 250 (1379 s)
+binary_r1: t = 158.000: boxes merged, now [1, 1, 1, 1, 1, 1, 1] per level
+binary_r1: t = 160.000 / 250 (1469 s)
+binary_r1: t = 165.000 / 250 (1576 s)
+binary_r1: t = 170.000 / 250 (1681 s)
+binary_r1: t = 175.000 / 250 (1786 s)
+binary_r1: t = 180.000 / 250 (1893 s)
+binary_r1: t = 185.000 / 250 (1998 s)
+binary_r1: t = 190.000 / 250 (2103 s)
+binary_r1: t = 195.000 / 250 (2207 s)
+binary_r1: t = 200.000 / 250 (2312 s)
+binary_r1: t = 205.000 / 250 (2417 s)
+binary_r1: t = 210.000 / 250 (2522 s)
+binary_r1: t = 215.000 / 250 (2626 s)
+binary_r1: t = 220.000 / 250 (2734 s)
+binary_r1: t = 225.000 / 250 (2839 s)
+binary_r1: t = 230.000 / 250 (2944 s)
+binary_r1: t = 235.000 / 250 (3049 s)
+binary_r1: t = 240.000 / 250 (3155 s)
+binary_r1: t = 245.000 / 250 (3260 s)
+binary_r1: t = 250.000 / 250 (3365 s)
+binary_r1: time per phase: evolution: 3029.3 s (90.0%); download: 264.9 s (7.9%); observer horizon: 25.2 s (0.8%); observer waves: 22.9 s (0.7%); tracking and moving boxes: 8.7 s (0.3%); observer constraints: 4.6 s (0.1%); checkpoints: 3.2 s (0.1%); output: 0.0 s (0.0%); observer track: 0.0 s (0.0%); other: 5.7 s (0.2%)
+== binary_r1: completed in 3365 s, /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165/r1/binary_r1.h5
+== r1: /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165/r1/binary_r1.h5 (completed to t = 250; version 0.9.2, git 0b7e0cc; 3389 s)
+== star: running /home/ncn/git/tensor-rel092/roemer/../studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml into /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165/star
+collapse_vm001_h025_box12: evolving the star on the GPU
+collapse_vm001_h025_box12: t = 0.000 / 80 (1 s)
+collapse_vm001_h025_box12: t = 0.625 / 80 (1 s)
+collapse_vm001_h025_box12: t = 1.250 / 80 (3 s)
+collapse_vm001_h025_box12: t = 1.875 / 80 (4 s)
+collapse_vm001_h025_box12: t = 2.500 / 80 (6 s)
+collapse_vm001_h025_box12: t = 3.125 / 80 (8 s)
+collapse_vm001_h025_box12: t = 3.750 / 80 (9 s)
+collapse_vm001_h025_box12: t = 4.375 / 80 (10 s)
+collapse_vm001_h025_box12: t = 5.000 / 80 (13 s)
+collapse_vm001_h025_box12: t = 5.625 / 80 (13 s)
+collapse_vm001_h025_box12: t = 6.250 / 80 (15 s)
+collapse_vm001_h025_box12: t = 6.875 / 80 (16 s)
+collapse_vm001_h025_box12: t = 7.500 / 80 (18 s)
+collapse_vm001_h025_box12: t = 8.125 / 80 (20 s)
+collapse_vm001_h025_box12: t = 8.750 / 80 (20 s)
+collapse_vm001_h025_box12: t = 9.375 / 80 (22 s)
+collapse_vm001_h025_box12: t = 10.000 / 80 (24 s)
+collapse_vm001_h025_box12: t = 10.625 / 80 (24 s)
+collapse_vm001_h025_box12: t = 11.250 / 80 (26 s)
+collapse_vm001_h025_box12: t = 11.875 / 80 (27 s)
+collapse_vm001_h025_box12: t = 12.500 / 80 (28 s)
+collapse_vm001_h025_box12: t = 13.125 / 80 (30 s)
+collapse_vm001_h025_box12: t = 13.750 / 80 (31 s)
+collapse_vm001_h025_box12: t = 14.375 / 80 (33 s)
+collapse_vm001_h025_box12: t = 15.000 / 80 (34 s)
+collapse_vm001_h025_box12: t = 15.625 / 80 (35 s)
+collapse_vm001_h025_box12: t = 16.250 / 80 (37 s)
+collapse_vm001_h025_box12: t = 16.875 / 80 (38 s)
+collapse_vm001_h025_box12: t = 17.500 / 80 (39 s)
+collapse_vm001_h025_box12: t = 18.125 / 80 (41 s)
+collapse_vm001_h025_box12: t = 18.750 / 80 (42 s)
+collapse_vm001_h025_box12: t = 19.375 / 80 (44 s)
+collapse_vm001_h025_box12: t = 20.000 / 80 (45 s)
+collapse_vm001_h025_box12: t = 20.625 / 80 (46 s)
+collapse_vm001_h025_box12: t = 21.250 / 80 (48 s)
+collapse_vm001_h025_box12: t = 21.875 / 80 (49 s)
+collapse_vm001_h025_box12: t = 22.500 / 80 (50 s)
+collapse_vm001_h025_box12: t = 23.125 / 80 (52 s)
+collapse_vm001_h025_box12: t = 23.750 / 80 (53 s)
+collapse_vm001_h025_box12: t = 24.375 / 80 (55 s)
+collapse_vm001_h025_box12: t = 25.000 / 80 (56 s)
+collapse_vm001_h025_box12: t = 25.625 / 80 (57 s)
+collapse_vm001_h025_box12: t = 26.250 / 80 (59 s)
+collapse_vm001_h025_box12: t = 26.875 / 80 (60 s)
+collapse_vm001_h025_box12: t = 27.500 / 80 (61 s)
+collapse_vm001_h025_box12: t = 28.125 / 80 (63 s)
+collapse_vm001_h025_box12: t = 28.750 / 80 (64 s)
+collapse_vm001_h025_box12: t = 29.375 / 80 (66 s)
+collapse_vm001_h025_box12: t = 30.000 / 80 (68 s)
+collapse_vm001_h025_box12: t = 30.625 / 80 (68 s)
+collapse_vm001_h025_box12: t = 31.250 / 80 (70 s)
+collapse_vm001_h025_box12: t = 31.875 / 80 (71 s)
+collapse_vm001_h025_box12: t = 32.500 / 80 (73 s)
+collapse_vm001_h025_box12: t = 33.125 / 80 (74 s)
+collapse_vm001_h025_box12: t = 33.750 / 80 (75 s)
+collapse_vm001_h025_box12: t = 34.375 / 80 (77 s)
+collapse_vm001_h025_box12: t = 35.000 / 80 (79 s)
+collapse_vm001_h025_box12: t = 35.625 / 80 (79 s)
+collapse_vm001_h025_box12: t = 36.250 / 80 (81 s)
+collapse_vm001_h025_box12: t = 36.875 / 80 (82 s)
+collapse_vm001_h025_box12: t = 37.500 / 80 (84 s)
+collapse_vm001_h025_box12: t = 38.125 / 80 (86 s)
+collapse_vm001_h025_box12: t = 38.750 / 80 (87 s)
+collapse_vm001_h025_box12: t = 39.375 / 80 (88 s)
+collapse_vm001_h025_box12: t = 40.000 / 80 (90 s)
+collapse_vm001_h025_box12: t = 40.625 / 80 (91 s)
+collapse_vm001_h025_box12: t = 41.250 / 80 (93 s)
+collapse_vm001_h025_box12: t = 41.875 / 80 (93 s)
+collapse_vm001_h025_box12: t = 42.500 / 80 (95 s)
+collapse_vm001_h025_box12: t = 43.125 / 80 (97 s)
+collapse_vm001_h025_box12: t = 43.750 / 80 (98 s)
+collapse_vm001_h025_box12: t = 44.375 / 80 (99 s)
+collapse_vm001_h025_box12: t = 45.000 / 80 (101 s)
+collapse_vm001_h025_box12: t = 45.625 / 80 (102 s)
+collapse_vm001_h025_box12: t = 46.250 / 80 (104 s)
+collapse_vm001_h025_box12: t = 46.875 / 80 (104 s)
+collapse_vm001_h025_box12: t = 47.500 / 80 (106 s)
+collapse_vm001_h025_box12: t = 48.125 / 80 (108 s)
+collapse_vm001_h025_box12: t = 48.750 / 80 (109 s)
+collapse_vm001_h025_box12: t = 49.375 / 80 (110 s)
+collapse_vm001_h025_box12: t = 50.000 / 80 (112 s)
+collapse_vm001_h025_box12: t = 50.625 / 80 (113 s)
+collapse_vm001_h025_box12: t = 51.250 / 80 (115 s)
+collapse_vm001_h025_box12: t = 51.875 / 80 (116 s)
+collapse_vm001_h025_box12: t = 52.500 / 80 (117 s)
+collapse_vm001_h025_box12: t = 53.125 / 80 (119 s)
+collapse_vm001_h025_box12: t = 53.750 / 80 (120 s)
+collapse_vm001_h025_box12: t = 54.375 / 80 (121 s)
+collapse_vm001_h025_box12: t = 55.000 / 80 (123 s)
+collapse_vm001_h025_box12: fluid held at the atmosphere where α < 0.2 inside the apparent horizon (r < 0.863; there also where its recovery fails), from t = 55
+collapse_vm001_h025_box12: t = 55.625 / 80 (124 s)
+collapse_vm001_h025_box12: t = 56.250 / 80 (125 s)
+collapse_vm001_h025_box12: t = 56.875 / 80 (126 s)
+collapse_vm001_h025_box12: t = 57.500 / 80 (127 s)
+collapse_vm001_h025_box12: t = 58.125 / 80 (129 s)
+collapse_vm001_h025_box12: t = 58.750 / 80 (129 s)
+collapse_vm001_h025_box12: t = 59.375 / 80 (131 s)
+collapse_vm001_h025_box12: t = 60.000 / 80 (132 s)
+collapse_vm001_h025_box12: t = 60.625 / 80 (133 s)
+collapse_vm001_h025_box12: t = 61.250 / 80 (134 s)
+collapse_vm001_h025_box12: t = 61.875 / 80 (135 s)
+collapse_vm001_h025_box12: t = 62.500 / 80 (137 s)
+collapse_vm001_h025_box12: t = 63.125 / 80 (138 s)
+collapse_vm001_h025_box12: t = 63.750 / 80 (139 s)
+collapse_vm001_h025_box12: t = 64.375 / 80 (140 s)
+collapse_vm001_h025_box12: t = 65.000 / 80 (141 s)
+collapse_vm001_h025_box12: t = 65.625 / 80 (142 s)
+collapse_vm001_h025_box12: t = 66.250 / 80 (143 s)
+collapse_vm001_h025_box12: t = 66.875 / 80 (144 s)
+collapse_vm001_h025_box12: t = 67.500 / 80 (146 s)
+collapse_vm001_h025_box12: t = 68.125 / 80 (147 s)
+collapse_vm001_h025_box12: t = 68.750 / 80 (148 s)
+collapse_vm001_h025_box12: t = 69.375 / 80 (149 s)
+collapse_vm001_h025_box12: t = 70.000 / 80 (150 s)
+collapse_vm001_h025_box12: t = 70.625 / 80 (151 s)
+collapse_vm001_h025_box12: t = 71.250 / 80 (153 s)
+collapse_vm001_h025_box12: t = 71.875 / 80 (153 s)
+collapse_vm001_h025_box12: t = 72.500 / 80 (155 s)
+collapse_vm001_h025_box12: t = 73.125 / 80 (156 s)
+collapse_vm001_h025_box12: t = 73.750 / 80 (157 s)
+collapse_vm001_h025_box12: t = 74.375 / 80 (158 s)
+collapse_vm001_h025_box12: t = 75.000 / 80 (159 s)
+collapse_vm001_h025_box12: t = 75.625 / 80 (160 s)
+collapse_vm001_h025_box12: t = 76.250 / 80 (162 s)
+collapse_vm001_h025_box12: t = 76.875 / 80 (162 s)
+collapse_vm001_h025_box12: t = 77.500 / 80 (164 s)
+collapse_vm001_h025_box12: t = 78.125 / 80 (165 s)
+collapse_vm001_h025_box12: t = 78.750 / 80 (166 s)
+collapse_vm001_h025_box12: t = 79.375 / 80 (167 s)
+collapse_vm001_h025_box12: t = 80.000 / 80 (169 s)
+== collapse_vm001_h025_box12: completed in 169 s, /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165/star/collapse_vm001_h025_box12.h5
+== star: /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165/star/collapse_vm001_h025_box12.h5 (completed to t = 80; version 0.9.2, git 0b7e0cc; 182 s)
+== headon: running /home/ncn/git/tensor-rel092/roemer/../benchmarks/runs/black_holes/head_on_gpu.toml into /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165/headon
+head_on_gpu: evolving on the GPU
+head_on_gpu: t = 0.000 / 20 (2 s)
+head_on_gpu: t = 1.250 / 20 (10 s)
+head_on_gpu: t = 2.500 / 20 (20 s)
+head_on_gpu: t = 3.750 / 20 (28 s)
+head_on_gpu: t = 5.000 / 20 (39 s)
+head_on_gpu: t = 6.250 / 20 (49 s)
+head_on_gpu: t = 7.500 / 20 (55 s)
+head_on_gpu: t = 8.750 / 20 (60 s)
+head_on_gpu: t = 10.000 / 20 (65 s)
+head_on_gpu: t = 11.250 / 20 (70 s)
+head_on_gpu: t = 12.500 / 20 (76 s)
+head_on_gpu: t = 13.750 / 20 (81 s)
+head_on_gpu: t = 15.000 / 20 (86 s)
+head_on_gpu: t = 16.250 / 20 (91 s)
+head_on_gpu: t = 17.500 / 20 (97 s)
+head_on_gpu: t = 18.750 / 20 (102 s)
+head_on_gpu: t = 20.000 / 20 (107 s)
+head_on_gpu: time per phase: evolution: 59.6 s (55.7%); observer horizon: 29.3 s (27.4%); download: 13.5 s (12.6%); psi4 flux: 3.5 s (3.3%); observer psi4: 0.9 s (0.8%); tracking and moving boxes: 0.0 s (0.0%); observer track: 0.0 s (0.0%); other: 0.3 s (0.3%)
+== head_on_gpu: completed in 107 s, /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165/headon/head_on_gpu.h5
+== headon: /home/ncn/git/tensor-rel092/roemer/../target/release-regression/1797476165/headon/head_on_gpu.h5 (completed to t = 20; version 0.9.2, git 0b7e0cc; 120 s)
+
+quantity                                    reference                    value  difference     tolerance ok
+r1.chi                             0.6874133340811318       0.6874133342242379    2.08e-10      1e-5 rel ok
+r1.M_H                             0.9600769549741964        0.960076954877245   -1.01e-10      1e-5 rel ok
+r1.J_akv                           0.6336226303194444       0.6336226303238665    6.98e-12      1e-5 rel ok
+r1.psi4_22_peak_r40                  213.606560435966       213.60656043462117   -6.30e-12      1e-5 rel ok
+r1.E_rad                         0.034142124654481264      0.03414212465806323    1.05e-10      1e-5 rel ok
+r1.J_z_rad                        0.24592936249516212      0.24592936251674385    8.78e-11      1e-5 rel ok
+r1.common_horizon_from                            162                      162      0.00e0      1e-6 abs ok
+star.horizon_from                                  55                       55      0.00e0      1e-6 abs ok
+star.M_irr_t61                     1.4560538965574876       1.4560538965574876      0.00e0      1e-6 rel ok
+star.rest_mass_outside_t61       0.001333944804500443     0.001333944804500443      0.00e0      1e-6 rel ok
+star.rho_c_t20                   0.008638785961983465     0.008638785961983465      0.00e0      1e-6 rel ok
+star.rho_c_t40                   0.011507236764566706     0.011507236764566706      0.00e0      1e-6 rel ok
+star.rho_c_t50                   0.013923649247600124     0.013923649247600124      0.00e0      1e-6 rel ok
+star.run_ends_at                                   80                       80      0.00e0      1e-6 abs ok
+headon.common_horizon_from                          6                        6      0.00e0      1e-6 abs ok
+headon.M_irr_final                 0.9986623999035723       0.9986623999035723      0.00e0      1e-6 rel ok
+headon.E_rad_r10               0.00015941247821533528   0.00015941247821533528      0.00e0      1e-6 rel ok
+
+release integration test: all quantities within tolerance
+test release_regression ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 3690.56s
+
+# exit status 0
