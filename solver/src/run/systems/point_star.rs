@@ -280,7 +280,7 @@ impl Controller<PointStar> for ExcisionLastFound {
 }
 
 /// Build the star of `rf` (one level): the processor objects, the `star` attribute's text, the grid's half-width.
-fn build(rf: &RunFile, name: &str, log: &mut dyn FnMut(&str)) -> Result<(FluidZ4c, String, f64), String> {
+fn build(rf: &RunFile, name: &str, reg: &crate::registry::Registry, log: &mut dyn FnMut(&str)) -> Result<(FluidZ4c, String, f64), String> {
     use crate::fluid3d::{Fluid3d, Tov};
     let (k, rho_c, rho_atm, pressure_factor, velocity, xcts) = match &rf.initial_data {
         InitialDataSpec::Tov { k, rho_c, rho_atm, pressure_factor, velocity, .. } => (*k, *rho_c, *rho_atm, *pressure_factor, *velocity, None),
@@ -303,11 +303,12 @@ fn build(rf: &RunFile, name: &str, log: &mut dyn FnMut(&str)) -> Result<(FluidZ4
         None => (rf.initial_data.fluid_eos().expect("a star"), k, rho_c),
     };
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid", "horizon", "fields", "tracers"].contains(&o.kind.as_str()) {
+        let ext = reg.observer_entry(&o.kind).is_some_and(|e| e.build.is_some());
+        if !ext && !["constraints", "adm", "fluid", "horizon", "fields", "tracers"].contains(&o.kind.as_str()) {
             return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields, tracers)", o.kind));
         }
     }
-    crate::runner::validate(rf)?;
+    crate::runner::validate_in(rf, reg)?;
     let g = &rf.grid;
     let tov = Tov::solve_eos(&eos, k, rho_c);
     let half = (g.points - 1) as f64 / 2.0 * g.spacing;
@@ -391,8 +392,9 @@ fn build(rf: &RunFile, name: &str, log: &mut dyn FnMut(&str)) -> Result<(FluidZ4
 
 /// The observers of a star on one level, with their series declared in `out` (the 3D output's first; the tracers'
 /// when they are placed, at the first step).
-pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::output::RunOutput) -> Result<Vec<ObserverSlot<'static>>, String> {
+pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::output::RunOutput, ext: Vec<Option<crate::registry::BuiltObserver>>) -> Result<Vec<ObserverSlot<'static>>, String> {
     let names = crate::run::observer::series_names(&rf.observe);
+    let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
     let fobs: Vec<Option<crate::fields_output::FieldsObserver>> = rf
         .observe
         .iter()
@@ -403,8 +405,12 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::outp
         f.declare(out);
     }
     let tobs = crate::tracers::observers(&rf.observe, &names, rf.evolution.courant * rf.grid.spacing)?;
-    for (o, n) in rf.observe.iter().zip(&names) {
+    for ((o, n), x) in rf.observe.iter().zip(&names).zip(&ext) {
         if o.kind == "fields" || o.kind == "tracers" {
+            continue;
+        }
+        if let Some(b) = x {
+            out.declare(n, &b.columns.iter().map(|c| c.as_str()).collect::<Vec<_>>());
             continue;
         }
         let cols: &[&str] = match o.kind.as_str() {
@@ -420,10 +426,12 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::outp
         .iter()
         .zip(names)
         .zip(fobs.into_iter().zip(tobs))
-        .map(|((o, series), (fields, tracers))| {
-            let obs: Box<dyn Observer> = match tracers {
-                Some(tb) => Box::new(Tracers(tb)),
-                None => Box::new(StarObserver { spec: o.clone(), fields }),
+        .zip(ext.iter_mut())
+        .map(|(((o, series), (fields, tracers)), x)| {
+            let obs: Box<dyn Observer> = match (x.take(), tracers) {
+                (Some(b), _) => b.observer,
+                (None, Some(tb)) => Box::new(Tracers(tb)),
+                (None, None) => Box::new(StarObserver { spec: o.clone(), fields }),
             };
             ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::NextRadius, obs }
         })
@@ -434,7 +442,8 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::outp
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> Result<(), String> {
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
-    let (fz, star, half) = build(rf, name, log)?;
+    let reg = opts.pieces();
+    let (fz, star, half) = build(rf, name, reg, log)?;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
     let path = out_dir.join(format!("{name}.h5"));
     let ck_dir = out_dir.join("checkpoints");
@@ -446,7 +455,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         out.set_attr(k, v);
     }
     out.set_attr("star", &star);
-    let mut slots = observers(rf, name, out_dir, &mut out)?;
+    let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None)?;
+    let mut slots = observers(rf, name, out_dir, &mut out, ext)?;
     let excision_lapse = fz.fluid.excision_lapse;
     let mut sys = PointStar { centre: (rf.grid.points - 1) / 2, fz, gpu: None, make_gpu: None, cowling: rf.evolution.cowling, first: 0, half, excision_lapse, name: name.to_string() };
     let mut ctrls: Vec<Box<dyn Controller<PointStar>>> = vec![Box::new(ExcisionLastFound { excision_lapse })];

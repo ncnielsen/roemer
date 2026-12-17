@@ -303,6 +303,13 @@ pub fn state(rf: &RunFile) -> String {
     if star {
         t.kv("fluid_ghost_cells", rf.evolution.fluid_scheme.ghost());
     }
+    // the extensions' tables, whole (only when there are any, so that other identities are unchanged)
+    for (name, table) in &rf.sections {
+        t.section(&format!("extension.{name}"));
+        for (k, v) in table {
+            t.kv(&q(k), value(v));
+        }
+    }
     t.0
 }
 

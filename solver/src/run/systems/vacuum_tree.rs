@@ -412,9 +412,11 @@ impl Observer for VacObserver {
     }
 }
 
-/// The observers of a vacuum run, with their series declared in `out` (the 3D output's last).
-pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path::Path, out: &mut crate::output::RunOutput) -> Result<Vec<ObserverSlot<'static>>, String> {
+/// The observers of a vacuum run, with their series declared in `out` (the 3D output's last); `ext`: the extensions'
+/// observers ([`crate::registry::Registry::ext_observers`]; none: only built-in kinds).
+pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path::Path, out: &mut crate::output::RunOutput, ext: Vec<Option<crate::registry::BuiltObserver>>) -> Result<Vec<ObserverSlot<'static>>, String> {
     let names = crate::run::observer::series_names(&rf.observe);
+    let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
     let n_tracked = rf.initial_data.puncture_positions().len();
     // 3D output (`fields`): one HDF5 file per output and an XDMF file, described by two series in `out`
     let fobs: Vec<Option<crate::fields_output::FieldsObserver>> = rf
@@ -423,11 +425,12 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
         .zip(&names)
         .map(|(o, n)| (o.kind == "fields").then(|| crate::fields_output::FieldsObserver::new(o, n, name, out_dir, r.levels.len(), false, rf.grid.centre)).transpose())
         .collect::<Result<_, _>>()?;
-    for (o, n) in rf.observe.iter().zip(&names) {
+    for ((o, n), x) in rf.observe.iter().zip(&names).zip(&ext) {
         if o.kind == "fields" {
             continue;
         }
         let cols: Vec<String> = match o.kind.as_str() {
+            _ if x.is_some() => x.as_ref().map(|b| b.columns.clone()).unwrap_or_default(),
             "constraints" => vec!["t".into(), "H_rms".into(), "M_rms".into()],
             "adm" => vec!["t".into(), "M_ADM".into(), "J_z".into()],
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "J_x", "J_y", "J_z", "M_H", "chi", "J_akv", "lambda_akv", "M_2", "M_3", "M_4", "J_2", "J_3", "J_4"].map(String::from).to_vec(),
@@ -448,7 +451,11 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
         .iter()
         .zip(names)
         .zip(fobs)
-        .map(|((o, series), fields)| {
+        .zip(ext.iter_mut())
+        .map(|(((o, series), fields), x)| {
+            if let Some(b) = x.take() {
+                return ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::Next, obs: b.observer };
+            }
             let mut st = VacState::new(o);
             let flux = (o.kind == "psi4").then(|| {
                 let s = crate::sphere::SphereQuadrature::new(key_f64(o, "radius", 0.8 * half_width(r, 0)), key_usize(o, "n_theta", 12));
@@ -591,7 +598,8 @@ impl Controller<VacuumTree> for Regrid {
 pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> Result<(), String> {
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
-    crate::runner::validate(rf)?;
+    let reg = opts.pieces();
+    crate::runner::validate_in(rf, reg)?;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
     let path = out_dir.join(format!("{name}.h5"));
     let ck_dir = out_dir.join("checkpoints");
@@ -599,13 +607,22 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
     let identity = crate::checkpoint::identity::Identity::of(rf)?;
     let tagger: Option<&dyn crate::refinement_tree::RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
-    let r = crate::runner::build_with(rf, tagger)?;
+    let mut r = crate::runner::build_in(rf, tagger, reg)?;
     crate::runner::punctures_placed(rf, &r)?;
     let mut out = crate::output::RunOutput::new();
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
-    let mut slots = observers(rf, &r, name, out_dir, &mut out)?;
+    // the extensions' tables set up their physics on the filled boxes (a checkpoint, if any, is restored later)
+    for (table, p) in reg.physics_of(rf)? {
+        if let Some(note) = p.setup_tree(&mut r, rf).map_err(|e| format!("[{table}] {e}"))? {
+            log(&format!("{name}: [{table}] {note}"));
+            out.set_attr(&table, &note);
+        }
+    }
+    let idata = reg.initial_data_of(rf)?;
+    let ext = reg.ext_observers(rf, SystemKind::VacuumTree, name, out_dir, idata.as_deref())?;
+    let mut slots = observers(rf, &r, name, out_dir, &mut out, ext)?;
     let mut sys = VacuumTree::new(rf, r, None, name);
     let mut ctrls: Vec<Box<dyn Controller<VacuumTree>>> = vec![Box::new(TrackPunctures), Box::new(FollowPunctures { chains_from: rf.grid.chains_from, follow: rf.grid.follow, follow_from: rf.grid.follow_from })];
     if let Some(a) = &rf.grid.adaptive {

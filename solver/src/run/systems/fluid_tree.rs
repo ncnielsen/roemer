@@ -405,8 +405,9 @@ fn horizon_centre(o: &ObserveSpec, centre: [f64; 3]) -> [f64; 3] {
 
 /// The observers of stars on refinement boxes, with their series declared in `out` (the 3D output's first, the
 /// tracers' when they are placed, the budget's last).
-pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft: &FluidTree, out: &mut crate::output::RunOutput) -> Result<Vec<ObserverSlot<'static>>, String> {
+pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft: &FluidTree, out: &mut crate::output::RunOutput, ext: Vec<Option<crate::registry::BuiltObserver>>) -> Result<Vec<ObserverSlot<'static>>, String> {
     let names = crate::run::observer::series_names(&rf.observe);
+    let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
     let fobs: Vec<Option<crate::fields_output::FieldsObserver>> = rf
         .observe
         .iter()
@@ -418,8 +419,9 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft:
     }
     let dt = rf.evolution.courant * rf.grid.spacing;
     let tobs = crate::tracers::observers(&rf.observe, &names, dt)?;
-    for (o, n) in rf.observe.iter().zip(&names) {
+    for ((o, n), x) in rf.observe.iter().zip(&names).zip(&ext) {
         let cols: Vec<String> = match o.kind.as_str() {
+            _ if x.is_some() => x.as_ref().map(|b| b.columns.clone()).unwrap_or_default(),
             "fields" | "tracers" => continue,
             "constraints" => vec!["t".into(), "H_rms".into(), "M_rms".into()],
             "adm" => vec!["t".into(), "M_ADM".into(), "J_z".into()],
@@ -443,10 +445,12 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft:
         .enumerate()
         .zip(names)
         .zip(fobs.into_iter().zip(tobs))
-        .map(|(((i, o), series), (fields, tracers))| {
-            let obs: Box<dyn Observer> = match tracers {
-                Some(tb) => Box::new(Tracers(tb)),
-                None => Box::new(FluidTreeObserver { spec: o.clone(), fields, budget: budget_obs == Some(i), dt }),
+        .zip(ext.iter_mut())
+        .map(|((((i, o), series), (fields, tracers)), x)| {
+            let obs: Box<dyn Observer> = match (x.take(), tracers) {
+                (Some(b), _) => b.observer,
+                (None, Some(tb)) => Box::new(Tracers(tb)),
+                (None, None) => Box::new(FluidTreeObserver { spec: o.clone(), fields, budget: budget_obs == Some(i), dt }),
             };
             ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::NextRadius, obs }
         })
@@ -759,12 +763,14 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     use crate::runner::refined_fluid as rfl;
+    let reg = opts.pieces();
     for o in &rf.observe {
-        if !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves"].contains(&o.kind.as_str()) {
+        let ext = reg.observer_entry(&o.kind).is_some_and(|e| e.build.is_some());
+        if !ext && !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves"].contains(&o.kind.as_str()) {
             return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves)", o.kind));
         }
     }
-    crate::runner::validate(rf)?;
+    crate::runner::validate_in(rf, reg)?;
     rfl::check_stars(rf)?;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
     let path = out_dir.join(format!("{name}.h5"));
@@ -807,7 +813,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         desc.push(note);
     }
     out.set_attr("star", &format!("{}; {} levels, cell-centred fluid with refluxing; {}", desc.join("; "), rf.grid.levels, if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }));
-    let mut slots = observers(rf, name, out_dir, followed.len(), &ft, &mut out)?;
+    let ext = reg.ext_observers(rf, SystemKind::FluidTree, name, out_dir, None)?;
+    let mut slots = observers(rf, name, out_dir, followed.len(), &ft, &mut out, ext)?;
     let dt = rf.evolution.courant * rf.grid.spacing;
     ft.set_excision(excision_lapse, 0.0, centre);
     let follow_from = rf.grid.chains_from.or(rf.grid.follow.map(|_| rf.grid.follow_from));
