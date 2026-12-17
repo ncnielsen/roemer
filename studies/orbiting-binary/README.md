@@ -14,7 +14,7 @@ orbits. The catalogue reference for the final black hole and the waveform is SXS
 merger time agrees with the paper to 0.4 M when both are measured at the same radius (r = 30): the paper's text gives
 the radius as 40, but its figures show 30 (roadmap 2g-b, closed 17 Dec 2026 by an independent review by Claude
 Fable, an AI model; `results/README.md`, "The merger time against the paper"). The orbits agree with the paper's to
-0.5–0.7 M without any waves. Still open: the angular-momentum balance is 2.8% over, and the strain from double
+0.5–0.7 M without any waves. Study 3 is completed (17 Dec 2026). Known limitations of the analysis: the angular-momentum balance is 2.8% over, and the strain from double
 integration does not converge.
 
 ## Layout
