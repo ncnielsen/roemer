@@ -21,6 +21,7 @@
 use crate::output::RunOutput;
 use crate::punctures::{brill_lindquist, psi, BowenYork, BowenYorkData, InitialLapse, Puncture};
 use crate::refinement_tree::{FollowTarget, PunctureTags, RefinedTree, RefinementTagger};
+use crate::registry::Registry;
 use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
@@ -131,15 +132,26 @@ pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
     build_with(rf, None)
 }
 
+/// The registry the runner's functions without one use: the built-in pieces.
+fn builtin() -> &'static Registry {
+    Registry::builtin()
+}
+
 /// [`build`], with the tags of `tagger` (users, matter models: roadmap 7f) for an adaptive run: the boxes are
 /// regridded on the initial data (up to four passes, until the layout settles) and the data are then set up
 /// again on the final boxes.
 pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> Result<RefinedTree, String> {
+    build_in(rf, tagger, builtin())
+}
+
+/// [`build_with`] with the pieces of `reg` (an extension's initial data and tables).
+pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> Result<RefinedTree, String> {
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
-    let mut r = layout(rf)?;
-    fill_initial(rf, &mut r)?;
+    let ext = reg.initial_data_of(rf)?;
+    let mut r = layout_in(rf, reg)?;
+    fill_initial(rf, &mut r, ext.as_deref())?;
     if let Some(a) = &rf.grid.adaptive {
         let mut changed = false;
         for _ in 0..4 {
@@ -150,10 +162,19 @@ pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> Result
             }
         }
         if changed {
-            fill_initial(rf, &mut r)?;
+            fill_initial(rf, &mut r, ext.as_deref())?;
         }
     }
     Ok(r)
+}
+
+/// What the boxes follow and chains are built around: the punctures, else the stars, else an extension's
+/// objects ([`crate::registry::InitialData::positions`]).
+pub(crate) fn follow_positions_in(rf: &RunFile, reg: &Registry) -> Result<Vec<[f64; 3]>, String> {
+    Ok(match reg.initial_data_of(rf)? {
+        Some(d) => d.positions(),
+        None => rf.initial_data.follow_positions(),
+    })
 }
 
 /// The punctures' initial positions (`kind = "punctures"` or `"xcts"` black holes; none for other data).
@@ -178,11 +199,17 @@ pub(crate) fn regrid_run(a: &crate::runfile::AdaptiveSpec, r: &mut RefinedTree, 
 
 /// The boxes of `rf` (fields not set).
 pub(crate) fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
+    layout_in(rf, builtin())
+}
+
+/// [`layout`] with the pieces of `reg`: an extension's objects for chains, and the matter of its initial data or
+/// tables on every box ([`Registry::matter_of`]).
+pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, String> {
     let g = &rf.grid;
     let layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = match g.chains_from {
         Some(c) => {
             // one chain per puncture, or per star
-            let ps = rf.initial_data.follow_positions();
+            let ps = follow_positions_in(rf, reg)?;
             if ps.is_empty() {
                 return Err("[grid] chains_from needs punctures or stars".into());
             }
@@ -201,6 +228,10 @@ pub(crate) fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
             })
             .collect(),
     };
+    let layout = match reg.matter_of(rf)? {
+        Some(m) => RefinedTree::layout_with_matter(layout, m),
+        None => layout,
+    };
     let mut r = RefinedTree::new(layout)?;
     if !g.periodic {
         r.levels[0][0].grid.set_radpower(Some(1.0));
@@ -208,8 +239,8 @@ pub(crate) fn layout(rf: &RunFile) -> Result<RefinedTree, String> {
     Ok(r)
 }
 
-/// Set the initial data of `rf` on every box of `r`.
-fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
+/// Set the initial data of `rf` on every box of `r` (`ext`: an extension's, built from `rf`).
+fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::registry::InitialData>) -> Result<(), String> {
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
@@ -294,7 +325,10 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
                 fill_lorene(&mut node.grid, node.origin, &data, spec, lapse)?;
             }
         }
-        InitialDataSpec::Other { kind, .. } => return Err(format!("initial data kind '{kind}' is provided by a study's crate, not by the package")),
+        InitialDataSpec::Other { kind, .. } => match ext {
+            Some(d) => d.fill_tree(r, &crate::registry::FillCx { rf, lapse }).map_err(|e| format!("[initial_data] {kind}: {e}"))?,
+            None => return Err(format!("initial data kind '{kind}' is provided by an extension, which this program does not have")),
+        },
     }
     let _ = psi;
     Ok(())
@@ -419,10 +453,17 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::runfile::XctsSpec, 
 /// Checks that need the levels' geometry: every horizon search must start inside its level, with
 /// the four cells of margin the finder's stencils need (the start is 1.3 × r0 about its centre).
 pub fn validate(rf: &RunFile) -> Result<(), String> {
+    validate_in(rf, builtin())
+}
+
+/// [`validate`] with the pieces of `reg` (an extension's observers, initial data and tables).
+pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
     let g = &rf.grid;
     // the observers' keys and their types (as when read; again here for run files built in code)
+    reg.check_pieces(rf)?;
+    reg.physics_of(rf)?;
     for (i, o) in rf.observe.iter().enumerate() {
-        crate::runfile::check_observer(o, &format!("observe {}", i + 1))?;
+        reg.check_observer(o, &format!("observe {}", i + 1))?;
     }
     let punctures = rf.initial_data.puncture_positions();
     // extraction spheres must lie inside the coarsest level with the interpolation's margin
@@ -528,9 +569,9 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
 }
 
 /// The points of all boxes of `rf` as laid out at the start.
-fn total_points(rf: &RunFile) -> usize {
+fn total_points(rf: &RunFile, reg: &Registry) -> usize {
     let g = &rf.grid;
-    let n_punct = rf.initial_data.follow_positions().len();
+    let n_punct = follow_positions_in(rf, reg).map_or(0, |p| p.len());
     match g.chains_from {
         Some(c) => g.points.pow(3) * (c - 1) + g.common_points.pow(3) + g.chain_points.pow(3) * n_punct * (g.levels - c),
         None => g.points.pow(3) * g.levels,
@@ -541,20 +582,35 @@ fn total_points(rf: &RunFile) -> usize {
 /// of its 22 fields per point) and, for stars on refined levels, the fluid on every cell. (Runs on the GPU keep the
 /// state on the processor too.)
 pub fn memory_estimate_gb(rf: &RunFile) -> f64 {
-    let pts = total_points(rf) as f64;
+    memory_estimate_gb_in(rf, builtin())
+}
+
+/// The fields per point of the spacetime of `rf`: the 22 of Z4c and the boxes' matter's.
+fn fields_per_point(rf: &RunFile, reg: &Registry) -> f64 {
+    22.0 + reg.matter_of(rf).ok().flatten().map_or(0, |m| m.field_names().len()) as f64
+}
+
+/// [`memory_estimate_gb`] with the pieces of `reg` (the matter of an extension's initial data or tables).
+pub(crate) fn memory_estimate_gb_in(rf: &RunFile, reg: &Registry) -> f64 {
+    let pts = total_points(rf, reg) as f64;
     let fluid = if refined_fluid_run(rf) { pts * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9 } else { 0.0 };
-    pts * 22.0 * 8.0 * 9.0 / 1e9 + fluid
+    pts * fields_per_point(rf, reg) * 8.0 * 9.0 / 1e9 + fluid
 }
 
 /// What `roemer check` checks without setting up the initial data: [`validate`], the stars' places, the boxes'
 /// layout (allocated, not filled: call it only when [`memory_estimate_gb`] fits the machine) and the punctures'
 /// places relative to the grid points. [`build`] checks all of that and the initial data themselves.
 pub fn check_layout(rf: &RunFile) -> Result<(), String> {
-    validate(rf)?;
+    check_layout_in(rf, builtin())
+}
+
+/// [`check_layout`] with the pieces of `reg`.
+pub(crate) fn check_layout_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
+    validate_in(rf, reg)?;
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
-    punctures_placed(rf, &layout(rf)?)
+    punctures_placed(rf, &layout_in(rf, reg)?)
 }
 
 /// The punctures' places on the boxes of `r` for a run of `rf` ([`punctures_off_grid`], with the near-point limit
@@ -570,9 +626,14 @@ pub(crate) fn punctures_placed(rf: &RunFile, r: &RefinedTree) -> Result<(), Stri
 
 /// What `roemer check` reports: levels, points, memory, observers.
 pub fn describe(rf: &RunFile) -> String {
+    describe_in(rf, builtin())
+}
+
+/// [`describe`] with the pieces of `reg`: an extension's initial data and tables add their lines.
+pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     let g = &rf.grid;
-    let n_punct = rf.initial_data.follow_positions().len();
-    let pts = total_points(rf);
+    let n_punct = follow_positions_in(rf, reg).map_or(0, |p| p.len());
+    let pts = total_points(rf, reg);
     let mut s = format!(
         "{} level(s) of {}³, spacing {:.4} … {:.4}, half-width {:.3} … {:.3}, {:.3} M points, about {:.2} GB",
         g.levels,
@@ -582,8 +643,9 @@ pub fn describe(rf: &RunFile) -> String {
         (g.points - 1) as f64 / 2.0 * g.spacing,
         (g.points - 1) as f64 / 2.0 * g.spacing / (1u64 << (g.levels - 1)) as f64,
         pts as f64 / 1e6,
-        // about nine copies of the 22 fields per point (state, RK4 stages, the parent states for the bands)
-        pts as f64 * 22.0 * 8.0 * 9.0 / 1e9
+        // about nine copies of the 22 fields per point (state, RK4 stages, the parent states for the bands), and of
+        // the matter's fields on the boxes when an extension supplies matter
+        pts as f64 * fields_per_point(rf, reg) * 8.0 * 9.0 / 1e9
     );
     if let Some(c) = g.chains_from {
         if g.common_points != g.points {
@@ -676,6 +738,24 @@ pub fn describe(rf: &RunFile) -> String {
             if x.solved_gauge { "from the solve" } else { "standard ([gauge] initial_lapse, zero shift)" }
         );
     }
+    match reg.initial_data_of(rf) {
+        Ok(Some(d)) => {
+            s += &format!("; initial data: {}", d.describe());
+            if let Ok(Some(m)) = reg.matter_of(rf) {
+                s += &format!("; matter on every box: {} ({} fields)", m.name(), m.field_names().len());
+            }
+        }
+        Ok(None) => {}
+        Err(e) => s += &format!("; initial data: {e}"),
+    }
+    match reg.physics_of(rf) {
+        Ok(ps) => {
+            for (name, p) in ps {
+                s += &format!("; [{name}]: {}", p.describe());
+            }
+        }
+        Err(e) => s += &format!("; {e}"),
+    }
     s
 }
 
@@ -706,11 +786,14 @@ pub struct RunOptions {
     /// checkpoint's time with this run file's numerics (the state's identity equal); a fresh output from that time
     /// on. Only when the run has no checkpoint of its own (else it resumes from that one). Every system.
     pub branch_from: Option<std::path::PathBuf>,
+    /// The pieces of run files this program knows ([`crate::registry`]): `None`, the built-in ones; a program with
+    /// extensions passes the registry it parsed the file with ([`crate::runfile::parse_with`]).
+    pub registry: Option<std::sync::Arc<Registry>>,
 }
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, backend: None, tagger: None, branch_from: None }
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None, backend: None, tagger: None, branch_from: None, registry: None }
     }
 }
 
@@ -739,6 +822,17 @@ impl RunOptions {
     pub fn branch_from(mut self, p: Option<std::path::PathBuf>) -> Self {
         self.branch_from = p;
         self
+    }
+
+    /// The registry of a program with extensions.
+    pub fn registry(mut self, r: std::sync::Arc<Registry>) -> Self {
+        self.registry = Some(r);
+        self
+    }
+
+    /// The registry the run uses: [`Self::registry`], else the built-in one.
+    pub fn pieces(&self) -> &Registry {
+        self.registry.as_deref().unwrap_or_else(|| Registry::builtin())
     }
 
     /// The backend for `[evolution] device = "gpu"`, or the error that this program has none.

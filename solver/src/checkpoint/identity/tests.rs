@@ -4,7 +4,7 @@ use super::*;
 const STAR: &str = "format = 2\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 2\nfollow = 1\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.5\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"tracers\"\nevery = 0.5\ncount = 4\n";
 
 fn rf(text: &str) -> RunFile {
-    crate::runfile::parse(text).unwrap()
+    crate::runfile::parse_with(text, &crate::registry::for_tests()).unwrap()
 }
 
 fn id(text: &str) -> Identity {
