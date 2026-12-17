@@ -148,7 +148,10 @@ R22's numbers, are written out at the top of `solver/src/m1.rs`.
 
 **Output.** The `neutrinos` observer gives, per radius r of `radii` (default 0.8 of the coarsest half-width) and
 species, the luminosity through the coordinate sphere `r<r>_L_nue` … (erg/s), the number rate `r<r>_N_nue` … (1/s)
-and the mean energy L/N (MeV), sampled on a Gauss–Legendre grid (`n_theta`, 16) from the finest box at each node.
+and the mean energy L/N (MeV), sampled on a Gauss–Legendre grid (`n_theta`, 16) from the finest box at each node;
+the last two columns, `m1_fallbacks` and `m1_failures`, count the run's implicit solves so far that fell back to
+χ = 1/3 and that failed with χ = 1/3 too (the fluid-frame estimate taken); both also end up in the output's
+attributes of the same names.
 The `fields` observer writes `nu_E` and `nu_flux_factor`. Checkpoints carry the radiation.
 
 **Memory.** 18 values per cell (radiation and χ), plus about 130 per cell of the largest box as work space during

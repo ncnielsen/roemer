@@ -24,7 +24,9 @@
 #define FP_EX_RADIUS 3
 #define FP_EX_CENTRE 4 // (3)
 #define FP_ATM 7       // the atmosphere's treatment (ATM_LEN values, fluid.cu)
-#define FP_LEN (FP_ATM + ATM_LEN)
+#define FP_STRONG (FP_ATM + ATM_LEN) // CellFluid::strong_sqrt_gamma (the magnetised recovery's strong-field reset)
+#define FP_LEN (FP_STRONG + 1)
+#define NEAR_HORIZON 1.2 // fluid_cells.rs NEAR_HORIZON
 
 // CellFluid::rho_atm_at: the floor at cell p (its centre as CellFluid::centre_of)
 __device__ __forceinline__ double fc_atm_rho(long p, int nc, double h, double ox, double oy, double oz, const double* fp) {

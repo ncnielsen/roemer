@@ -285,7 +285,7 @@ weak_equilibrium = true  # where equilibration is faster than the step, the blac
                          # matter and trapped neutrinos (Radice et al. 2022, sec. 3.2.2 ii-iii; default true)
 
 [[observe]]
-kind = "neutrinos"       # t, then per radius r: r<r>_L_nue, _L_anue, _L_nux (erg/s), _N_… (1/s), _E_… (MeV)
+kind = "neutrinos"       # t, then per radius r: r<r>_L_nue, _L_anue, _L_nux (erg/s), _N_… (1/s), _E_… (MeV); m1_fallbacks, m1_failures
 every = 1.0
 radii = [50.0, 100.0]    # default: 0.8 of the coarsest half-width
 n_theta = 16             # rings of the sphere's quadrature (default 16)

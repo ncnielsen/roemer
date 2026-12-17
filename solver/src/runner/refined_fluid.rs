@@ -440,6 +440,35 @@ fn load(path: &Path, identity: &str, ft: &mut FluidTree, tracers: &mut [Option<c
     Ok(Some((step, tracked, next, horizon_r, out)))
 }
 
+/// The counters of the run that the checkpoint's binary layout does not hold, as attributes of the output (which the
+/// checkpoint carries whole, so its layout is unchanged): M1's failed implicit solves `m1_failures` (and, for the
+/// record, `m1_fallbacks`, which the checkpoint holds), the magnetised recovery's resets `covered_resets` and
+/// `strong_field_resets`. Set before every checkpoint and at the end; [`restore_counters`] reads them back.
+fn note_counters(out: &mut RunOutput, ft: &FluidTree) {
+    if ft.m1.is_some() {
+        out.set_attr("m1_fallbacks", &ft.m1_fallbacks.to_string());
+        out.set_attr("m1_failures", &ft.m1_failures.to_string());
+    }
+    if ft.fluids[0][0].mhd.is_some() {
+        out.set_attr("covered_resets", &ft.covered_resets().to_string());
+        out.set_attr("strong_field_resets", &ft.strong_field_resets().to_string());
+    }
+}
+
+/// The counters of [`note_counters`] from a resumed run's output into `ft` (absent: zero, as before).
+fn restore_counters(out: &RunOutput, ft: &mut FluidTree) {
+    let get = |k: &str| out.attr(k).and_then(|v| v.parse::<u64>().ok());
+    if let Some(v) = get("m1_failures") {
+        ft.m1_failures = v as usize;
+    }
+    if let Some(v) = get("covered_resets") {
+        ft.resets_covered = v;
+    }
+    if let Some(v) = get("strong_field_resets") {
+        ft.resets_strong = v;
+    }
+}
+
 /// The matter source of the constraints at the points of box (l, i): E = (τ + D)/√γ and S_i/√γ from the cells'
 /// conserved variables averaged to the points.
 fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
@@ -559,8 +588,11 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             "track" => std::iter::once("t".to_string()).chain((1..=followed.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
             // luminosities (erg/s), number rates (1/s), mean energies (MeV); nux: the four heavy species together;
             // with M1 per extraction radius (what crosses the sphere)
+            // and the run's counts so far of the implicit solves that fell back to χ = 1/3 and of those that failed
+            // (FluidTree::m1_fallbacks, m1_failures)
             "neutrinos" if ft.m1.is_some() => std::iter::once("t".to_string())
                 .chain(super::wave_radii(o, &ft.tree).iter().flat_map(|r| ["L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"].map(|c| format!("r{r}_{c}"))))
+                .chain(["m1_fallbacks".to_string(), "m1_failures".to_string()])
                 .collect(),
             "neutrinos" => ["t", "L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"].map(String::from).to_vec(),
             "magnetic" => ["t", "E_mag", "divB_max", "divB_L2", "B_max"].map(String::from).to_vec(),
@@ -582,6 +614,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         next = nx;
         horizon_r = hr;
         out = saved;
+        restore_counters(&out, &mut ft);
         log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
     }
     // the excised region: inside the largest of the horizons last found, about its observer's centre
@@ -629,6 +662,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
         }
         if ck_due {
+            note_counters(&mut out, &ft);
             save(&ck_path, &identity, s, &ft, RunVars { tracked: &tracked, next: &next, horizon_r: &horizon_r, tracers: &tobs }, &out)?;
             out.write(&path)?;
             last_ck = std::time::Instant::now();
@@ -733,6 +767,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                         let e = |k: usize| if l[3 + k] > 0.0 { l[k] / l[3 + k] / crate::neutrinos::MEV_ERG } else { 0.0 };
                         row.extend([l[0], l[1], l[2], l[3], l[4], l[5], e(0), e(1), e(2)]);
                     }
+                    row.extend([ft.m1_fallbacks as f64, ft.m1_failures as f64]);
                     row
                 }
                 "neutrinos" => {
@@ -778,6 +813,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 None => ft.step(dt),
             };
             if let Err(e) = r {
+                note_counters(&mut out, &ft);
                 out.set_attr("result", &format!("failed at t = {t}: {e}"));
                 out.write(&path)?;
                 return Err(format!("t = {t}: {e}"));
@@ -824,6 +860,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
         }
     }
+    note_counters(&mut out, &ft);
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
     out.write(&path)?;
     let _ = std::fs::remove_file(&ck_path);

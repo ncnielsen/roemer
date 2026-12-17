@@ -233,6 +233,15 @@ fn invariants(m: &Metric, q: &Prim5, b: &Field3) -> ([f64; 3], [f64; 3], f64, f6
     (vl, bl, b2, bv, v2)
 }
 
+/// The electromagnetic part of a cell's densitized τ, √γ (B² + E²)/2 = √γ (½B² + ½(B²v² − (B·v)²)) with E = −v × B
+/// (the `em` of [`Valencia::to_cons_mhd`], the same operations), so that τ − `tau_em` is the fluid's part: the part
+/// the neutrinos can take (review 4.5 of 16 Dec 2026: the τ ≥ 0 limits of M1's exchange, [`crate::m1::theta`], and of
+/// the leakage's cooling, [`crate::neutrinos::apply_sources`], apply to the fluid's τ, never to the magnetic energy).
+pub(crate) fn tau_em(m: &Metric, q: &Prim5, b: &Field3) -> f64 {
+    let (_, _, b2, bv, v2) = invariants(m, q, b);
+    m.sqrtg * (0.5 * b2 + 0.5 * (b2 * v2 - bv * bv))
+}
+
 /// Brent's method (Brent 1973, Algorithms for Minimization without Derivatives, ch. 4, in the form of Press,
 /// Teukolsky, Vetterling & Flannery, Numerical Recipes, 3rd ed., sec. 9.3, `zbrent`): the root of `f` in [a, b]
 /// with f(a) = fa, f(b) = fb of opposite signs, to the absolute tolerance `tol`; None after 200 iterations.

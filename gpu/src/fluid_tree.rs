@@ -127,6 +127,9 @@ struct FBox {
     up_rad: Option<CudaSlice<f64>>,
     /// The magnetic field (roadmap 0.10; magnetised runs only).
     mag: Option<MagBox>,
+    /// The covered cells (`FluidTree::covered_mask`, 1 or 0 per cell; magnetised runs, a one-value placeholder
+    /// otherwise): the magnetised recovery's covered-cell reset.
+    cov: CudaSlice<i32>,
 }
 
 /// A box's magnetic state on the GPU: [A_x | A_y | A_z | Φ̃] (4 n³), its Runge–Kutta states, the state before and
@@ -149,56 +152,86 @@ impl FBox {
     }
 }
 
-/// The compiled kernels.
-struct Kernels {
-    lin: CudaFunction,
-    vertex: CudaFunction,
-    metric: CudaFunction,
-    to_prim: CudaFunction,
-    update: CudaFunction,
-    faces: CudaFunction,
-    rhs: CudaFunction,
-    acc: CudaFunction,
-    stress_cells: CudaFunction,
-    stress_points: CudaFunction,
-    ghosts: CudaFunction,
-    restrict: CudaFunction,
-    reflux: CudaFunction,
-    density: CudaFunction,
-    /// The leakage's `lk_kappa`, `lk_sweep`, `lk_source` (leakage.cu).
-    lk_kappa: CudaFunction,
-    lk_sweep: CudaFunction,
-    lk_source: CudaFunction,
-    /// The M1 transport's kernels (m1.cu).
-    m1_closures: CudaFunction,
-    m1_coef: CudaFunction,
-    m1_faces: CudaFunction,
-    m1_update: CudaFunction,
-    m1_outflow: CudaFunction,
-    m1_limit_ghosts: CudaFunction,
-    m1_left: CudaFunction,
-    m1_stress_add: CudaFunction,
-    /// `rf_fill_band` and `rf_restrict` (not in a Cowling run).
-    band: Option<(CudaFunction, CudaFunction)>,
-    /// mhd.cu's kernels (magnetised runs).
-    mhd: Option<MhdKernels>,
+/// A set of compiled kernels from one list: each field with the name of its kernel. Gives the struct, `NAMES` (the
+/// list to compile, in this order) and `load` (each field looked up by its name, [`crate::NamedKernels::get`]; the
+/// extra fields given), so that no kernel has a hand-numbered slot to keep in step with a list elsewhere.
+macro_rules! kernel_set {
+    ($(#[$m:meta])* struct $name:ident { $($(#[$fm:meta])* $field:ident = $kernel:literal,)* } extra { $($(#[$xm:meta])* $xf:ident: $xt:ty,)* }) => {
+        $(#[$m])*
+        struct $name {
+            $($(#[$fm])* $field: CudaFunction,)*
+            $($(#[$xm])* $xf: $xt,)*
+        }
+        impl $name {
+            const NAMES: &'static [&'static str] = &[$($kernel),*];
+            fn load(f: &crate::NamedKernels, $($xf: $xt),*) -> Result<Self, String> {
+                Ok(Self { $($field: f.get($kernel)?,)* $($xf,)* })
+            }
+        }
+    };
 }
 
-struct MhdKernels {
-    face_fields: CudaFunction,
-    cell_fields: CudaFunction,
-    vmetric: CudaFunction,
-    to_prim: CudaFunction,
-    update: CudaFunction,
-    faces: CudaFunction,
-    rhs: CudaFunction,
-    gauge: CudaFunction,
-    emf: CudaFunction,
-    phi: CudaFunction,
-    stress_cells: CudaFunction,
-    ghosts: CudaFunction,
-    restrict: CudaFunction,
-    extrapolate: CudaFunction,
+kernel_set! {
+    /// The compiled kernels.
+    struct Kernels {
+        lin = "fluid_lin",
+        vertex = "fc_vertex",
+        metric = "fc_metric",
+        to_prim = "fc_to_prim",
+        update = "fc_update_prim",
+        faces = "fc_faces",
+        rhs = "fc_rhs",
+        acc = "fc_acc",
+        stress_cells = "fc_stress_cells",
+        stress_points = "fc_stress_points",
+        ghosts = "fc_ghosts",
+        restrict = "fc_restrict",
+        reflux = "fc_reflux",
+        density = "fc_density",
+        /// eos.cu's setters of the equation of state and its table (called once, at the start).
+        eos_set = "eos_set",
+        eos_set_table = "eos_set_table",
+        /// The leakage's `lk_kappa`, `lk_sweep`, `lk_source` (leakage.cu).
+        lk_kappa = "lk_kappa",
+        lk_sweep = "lk_sweep",
+        lk_source = "lk_source",
+        /// The M1 transport's kernels (m1.cu).
+        m1_closures = "m1_closures",
+        m1_coef = "m1_coef",
+        m1_faces = "m1_faces",
+        m1_update = "m1_update",
+        m1_outflow = "m1_outflow",
+        m1_limit_ghosts = "m1_limit_ghosts",
+        m1_left = "m1_left",
+        m1_stress_add = "m1_stress_add",
+    }
+    extra {
+        /// `rf_fill_band` and `rf_restrict` (not in a Cowling run).
+        band: Option<(CudaFunction, CudaFunction)>,
+        /// mhd.cu's kernels (magnetised runs).
+        mhd: Option<MhdKernels>,
+    }
+}
+
+kernel_set! {
+    /// mhd.cu's kernels.
+    struct MhdKernels {
+        face_fields = "mh_face_fields",
+        cell_fields = "mh_cell_fields",
+        vmetric = "mh_vmetric",
+        to_prim = "mh_to_prim_cells",
+        update = "mh_update_prim",
+        faces = "mh_faces",
+        rhs = "mh_rhs",
+        gauge = "mh_gauge",
+        emf = "mh_emf",
+        phi = "mh_phi",
+        stress_cells = "mh_stress_cells",
+        ghosts = "mh_ghosts",
+        restrict = "mh_restrict",
+        extrapolate = "mh_extrapolate",
+    }
+    extra {}
 }
 
 /// The magnetic work arrays shared by all boxes: the face fields (3 n³), the cell fields (3 per cell), the face
@@ -226,7 +259,8 @@ struct Work {
     dens: CudaSlice<f64>,
     /// fluid_cells.cu's FP_ values: Γ, ρ_atm, excision lapse, radius and centre, the atmosphere's treatment.
     fp: CudaSlice<f64>,
-    /// [first failing cell + 1, excision acted]
+    /// [first failing cell + 1, excision acted, covered cells reset, strong-field cells reset] (the resets: the
+    /// magnetised recovery's)
     flag: CudaSlice<i32>,
     mhd: Option<MhdWork>,
     /// With a table: d(D Y_e)/dt and the D Y_e face fluxes (one-value placeholders otherwise).
@@ -275,6 +309,12 @@ pub struct GpuFluidTree {
     m1: Option<(CudaSlice<f64>, i32)>,
     m1_left: CudaSlice<f64>,
     m1_fallbacks: CudaSlice<i32>,
+    /// Failed magnetised recoveries reset to the atmosphere in covered cells and in the strong field, as
+    /// `FluidTree::covered_resets` and `FluidTree::strong_field_resets`; `CellFluid::strong_sqrt_gamma` (fluid_cells.cu's
+    /// FP_STRONG).
+    resets_covered: u64,
+    resets_strong: u64,
+    strong_sqrt_gamma: f64,
 }
 
 /// The spacetime state with the source fields (zero) after the Z4c fields of every point.
@@ -361,115 +401,30 @@ impl GpuFluidTree {
             z.set_radpower(g0.radpower())?;
             (Gpu { ctx: z.gpu.ctx.clone(), stream: z.gpu.stream.clone() }, Some(z))
         };
-        let names = [
-            "fluid_lin",
-            "fc_vertex",
-            "fc_metric",
-            "fc_to_prim",
-            "fc_update_prim",
-            "fc_faces",
-            "fc_rhs",
-            "fc_acc",
-            "fc_stress_cells",
-            "fc_stress_points",
-            "fc_ghosts",
-            "fc_restrict",
-            "fc_reflux",
-            "fc_density",
-            "eos_set",
-            "eos_set_table",
-            "lk_kappa",
-            "lk_sweep",
-            "lk_source",
-            "m1_closures",
-            "m1_coef",
-            "m1_faces",
-            "m1_update",
-            "m1_outflow",
-            "m1_limit_ghosts",
-            "m1_left",
-            "m1_stress_add",
-        ];
-        let mhd_names = [
-            "mh_face_fields",
-            "mh_cell_fields",
-            "mh_vmetric",
-            "mh_to_prim_cells",
-            "mh_update_prim",
-            "mh_faces",
-            "mh_rhs",
-            "mh_gauge",
-            "mh_emf",
-            "mh_phi",
-            "mh_stress_cells",
-            "mh_ghosts",
-            "mh_restrict",
-            "mh_extrapolate",
-        ];
         let magnetised = f0.mhd.is_some();
         let (src, all_names): (String, Vec<&str>) = if magnetised {
-            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}\n{MHD_SRC}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), names.iter().chain(mhd_names.iter()).copied().collect())
+            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}\n{MHD_SRC}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.iter().chain(MhdKernels::NAMES).copied().collect())
         } else {
-            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), names.to_vec())
+            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.to_vec())
         };
-        let f = gpu.load(&src, &all_names)?;
+        // each kernel by its name in the one list of `kernel_set!` (try/grmhd-m1's merge had collided two
+        // hand-numbered slots)
+        let f = gpu.load_named(&src, &all_names)?;
+        let mhd = if magnetised { Some(MhdKernels::load(&f)?) } else { None };
         // the equation of state's table (roadmap 5e): fluid_cells.cu calls fluid.cu's helpers, which call eos.cu's
         // functions; without the table this module would evaluate the Γ-law
         if ft.fluids.iter().flatten().any(|c| c.eos != f0.eos) {
             return Err("the boxes' fluids have different equations of state".into());
         }
-        crate::eos::set_eos(&gpu, &f[14], &f0.eos)?;
-        let table = crate::eos::set_table(&gpu, &f[15], &f0.eos)?;
         let band = if ft.cowling {
             None
         } else {
             let r = gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict"])?;
             Some((r[0].clone(), r[1].clone()))
         };
-        let k = Kernels {
-            lin: f[0].clone(),
-            vertex: f[1].clone(),
-            metric: f[2].clone(),
-            to_prim: f[3].clone(),
-            update: f[4].clone(),
-            faces: f[5].clone(),
-            rhs: f[6].clone(),
-            acc: f[7].clone(),
-            stress_cells: f[8].clone(),
-            stress_points: f[9].clone(),
-            ghosts: f[10].clone(),
-            restrict: f[11].clone(),
-            reflux: f[12].clone(),
-            density: f[13].clone(),
-            lk_kappa: f[16].clone(),
-            lk_sweep: f[17].clone(),
-            lk_source: f[18].clone(),
-            m1_closures: f[19].clone(),
-            m1_coef: f[20].clone(),
-            m1_faces: f[21].clone(),
-            m1_update: f[22].clone(),
-            m1_outflow: f[23].clone(),
-            m1_limit_ghosts: f[24].clone(),
-            m1_left: f[25].clone(),
-            m1_stress_add: f[26].clone(),
-            band,
-            mhd: magnetised.then(|| MhdKernels {
-                face_fields: f[27].clone(),
-                cell_fields: f[28].clone(),
-                vmetric: f[29].clone(),
-                to_prim: f[30].clone(),
-                update: f[31].clone(),
-                faces: f[32].clone(),
-                rhs: f[33].clone(),
-                gauge: f[34].clone(),
-                emf: f[35].clone(),
-                phi: f[36].clone(),
-                stress_cells: f[37].clone(),
-                ghosts: f[38].clone(),
-                restrict: f[39].clone(),
-                extrapolate: f[40].clone(),
-            }),
-        };
+        let k = Kernels::load(&f, band, mhd)?;
+        crate::eos::set_eos(&gpu, &k.eos_set, &f0.eos)?;
+        let table = crate::eos::set_table(&gpu, &k.eos_set_table, &f0.eos)?;
         let s = gpu.stream.clone();
         let w = Work {
             k: s.alloc_zeros::<f64>(1).map_err(err)?,
@@ -477,8 +432,8 @@ impl GpuFluidTree {
             vert: s.alloc_zeros::<f64>(1).map_err(err)?,
             cs: s.alloc_zeros::<f64>(1).map_err(err)?,
             dens: s.alloc_zeros::<f64>(1).map_err(err)?,
-            fp: s.alloc_zeros::<f64>(13).map_err(err)?,
-            flag: s.alloc_zeros::<i32>(2).map_err(err)?,
+            fp: s.alloc_zeros::<f64>(14).map_err(err)?,
+            flag: s.alloc_zeros::<i32>(4).map_err(err)?,
             mhd: match f0.mhd {
                 Some(m) => Some(MhdWork {
                     bt: s.alloc_zeros::<f64>(1).map_err(err)?,
@@ -532,6 +487,9 @@ impl GpuFluidTree {
             m1,
             m1_left: s.alloc_zeros::<f64>(5).map_err(err)?,
             m1_fallbacks: s.alloc_zeros::<i32>(2).map_err(err)?,
+            resets_covered: 0,
+            resets_strong: 0,
+            strong_sqrt_gamma: f0.strong_sqrt_gamma,
         };
         let root = me.alloc_box(ft, 0, 0, root_space)?;
         me.boxes.push(vec![root]);
@@ -619,6 +577,7 @@ impl GpuFluidTree {
             rad_new: None,
             own_rad: None,
             up_rad: None,
+            cov: s.alloc_zeros::<i32>(if self.k.mhd.is_some() { cells } else { 1 }).map_err(err)?,
         })
     }
 
@@ -669,6 +628,11 @@ impl GpuFluidTree {
                 s.memcpy_htod(&flat(&fl.q), &mut b.q).map_err(err)?;
                 if let Some(mb) = b.mag.as_mut() {
                     s.memcpy_htod(&fl.mag, &mut mb.mag).map_err(err)?;
+                    // the covered cells of this layout (`FluidTree::step`'s refresh_covered; the layout changes only
+                    // through the processor, and so through this upload)
+                    let mask = ft.covered_mask(l, i);
+                    let cov: Vec<i32> = if mask.is_empty() { vec![0; b.cells()] } else { mask.iter().map(|&c| c as i32).collect() };
+                    s.memcpy_htod(&cov, &mut b.cov).map_err(err)?;
                 }
                 if self.tab {
                     s.memcpy_htod(&fl.dye, &mut b.dye).map_err(err)?;
@@ -751,6 +715,8 @@ impl GpuFluidTree {
             s.memcpy_htod(&[ft.m1_fallbacks as i32, ft.m1_failures as i32], &mut self.m1_fallbacks).map_err(err)?;
         }
         let f0 = &ft.fluids[0][0];
+        (self.resets_covered, self.resets_strong) = (ft.covered_resets(), ft.strong_field_resets());
+        self.strong_sqrt_gamma = f0.strong_sqrt_gamma;
         self.excised |= ft.excised();
         self.set_excision(f0.excision_lapse, f0.excision_radius, f0.excision_centre);
         let (d, u) = self.transfers.get();
@@ -812,6 +778,7 @@ impl GpuFluidTree {
             let counts = s.clone_dtoh(&self.m1_fallbacks).map_err(err)?;
             (ft.m1_fallbacks, ft.m1_failures) = (counts[0] as usize, counts[1] as usize);
         }
+        (ft.resets_covered, ft.resets_strong) = (self.resets_covered, self.resets_strong);
         ft.tree.t = self.t;
         let (d, u) = self.transfers.get();
         self.transfers.set((d + 1, u));
@@ -848,13 +815,23 @@ impl GpuFluidTree {
     pub fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) {
         self.excision = (lapse, radius, centre);
         let a = self.atm;
-        let fp = [self.gamma, self.rho_atm, lapse, radius, centre[0], centre[1], centre[2], a[0], a[1], a[2], a[3], a[4], a[5]];
+        let fp = [self.gamma, self.rho_atm, lapse, radius, centre[0], centre[1], centre[2], a[0], a[1], a[2], a[3], a[4], a[5], self.strong_sqrt_gamma];
         self.gpu.stream.memcpy_htod(&fp, &mut self.w.fp).expect("upload of the fluid's parameters");
     }
 
     /// Whether the excision has acted, as `FluidTree::excised`.
     pub fn excised(&self) -> bool {
         self.excised
+    }
+
+    /// Failed magnetised recoveries in covered cells reset to the atmosphere, as `FluidTree::covered_resets`.
+    pub fn covered_resets(&self) -> u64 {
+        self.resets_covered
+    }
+
+    /// Failed magnetised recoveries in the strong field reset to the atmosphere, as `FluidTree::strong_field_resets`.
+    pub fn strong_field_resets(&self) -> u64 {
+        self.resets_strong
     }
 
     /// One step of the coarsest level by `dt` (level l takes 2^l steps), as `FluidTree::step`.
@@ -872,11 +849,17 @@ impl GpuFluidTree {
     }
 
     /// The recovery's flags after a step of box (l, i): a failed recovery inside the matter is an error (the first
-    /// failing cell named), and the excision's flag is kept.
+    /// failing cell named), the excision's flag is kept and the magnetised recovery's resets are counted.
     fn check_flag(&mut self, l: usize, i: usize) -> Result<(), String> {
         let s = self.stream();
-        let f = s.clone_dtoh(&self.w.flag).map_err(err)?;
+        let mut f = s.clone_dtoh(&self.w.flag).map_err(err)?;
         self.excised |= f[1] != 0;
+        if f[2] != 0 || f[3] != 0 {
+            self.resets_covered += f[2] as u64;
+            self.resets_strong += f[3] as u64;
+            (f[2], f[3]) = (0, 0);
+            s.memcpy_htod(&f, &mut self.w.flag).map_err(err)?;
+        }
         if f[0] != 0 {
             s.memset_zeros(&mut self.w.flag).map_err(err)?;
             let b = &self.boxes[l][i];
@@ -969,7 +952,7 @@ impl GpuFluidTree {
         let tab = self.tab as i32;
         let mut kb = s.launch_builder(&mk.to_prim);
         kb.arg(&b.u).arg(&mut b.q).arg(&b.met).arg(&mw.bc).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(&mut w.flag);
-        kb.arg(&b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab).arg(&mw.lim);
+        kb.arg(&b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab).arg(&mw.lim).arg(&b.cov);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&mk.faces);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mw.bc).arg(&mw.bt).arg(&mut w.faces).arg(&mut mw.fd).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&pp).arg(&lambda);
@@ -1175,7 +1158,7 @@ impl GpuFluidTree {
             fields(&s, mk, b, &mut mw.bt, &mut mw.bc)?;
             let mut kb = s.launch_builder(&mk.update);
             kb.arg(&mut b.u).arg(&mut b.q).arg(&b.met).arg(&mw.bc).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&mut self.w.flag);
-            kb.arg(&mut b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab).arg(&mw.lim);
+            kb.arg(&mut b.dye).arg(&mut b.ye).arg(&mut b.lt).arg(&tab).arg(&mw.lim).arg(&b.cov);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             return self.check_flag(l, i);
         }
@@ -1220,10 +1203,20 @@ impl GpuFluidTree {
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
             std::mem::swap(&mut b.tau, &mut b.tau2);
         }
+        // with a field the cells' field on the metric just taken (`FluidTree`'s leak_box: `refresh_fields`), for the
+        // fluid's part of τ in the cooling's limit (review 4.5)
+        let mag = match (&self.k.mhd, &mut self.w.mhd) {
+            (Some(mk), Some(mw)) => {
+                fields(&s, mk, b, &mut mw.bt, &mut mw.bc)?;
+                1i32
+            }
+            _ => 0i32,
+        };
+        let bc = self.w.mhd.as_ref().map_or(&self.w.kap, |mw| &mw.bc);
         let [ox, oy, oz] = b.origin;
         let mut kb = s.launch_builder(&self.k.lk_source);
         kb.arg(&mut b.u).arg(&mut b.dye).arg(&b.q).arg(&b.ye).arg(&b.lt).arg(&b.tau).arg(&b.met).arg(&nc).arg(&h);
-        kb.arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(lp).arg(&dt).arg(&ghost);
+        kb.arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(lp).arg(&dt).arg(&ghost).arg(bc).arg(&mag);
         unsafe { kb.launch(blocks(cells)) }.map(|_| ()).map_err(err)
     }
 
@@ -1272,12 +1265,21 @@ impl GpuFluidTree {
     #[allow(clippy::too_many_arguments)]
     fn m1_box_with(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64, prm: &CudaSlice<f64>, edd: i32) -> Result<(), String> {
         let s = self.stream();
-        {
+        let mag = {
             let b = &mut self.boxes[l][i];
             if let Some(sp) = &b.space {
                 cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
             }
-        }
+            // with a field the cells' field on that metric (`FluidTree`'s m1_box: `refresh_fields`), for the fluid's
+            // part of τ in the exchange's limit (review 4.5); mw.bc is not touched again before m1_update
+            match (&self.k.mhd, &mut self.w.mhd) {
+                (Some(mk), Some(mw)) => {
+                    fields(&s, mk, b, &mut mw.bt, &mut mw.bc)?;
+                    1i32
+                }
+                _ => 0i32,
+            }
+        };
         self.fill_rad(l, i, false, 0.0, s0, ds)?;
         let (k, w) = (&self.k, &mut self.w);
         let b = &mut self.boxes[l][i];
@@ -1297,6 +1299,7 @@ impl GpuFluidTree {
         let mut kb = s.launch_builder(&k.m1_update);
         kb.arg(&b.rad).arg(&b.rad).arg(&w.mo).arg(&w.rf).arg(&w.co).arg(&b.q).arg(&b.met).arg(&mut w.star).arg(&nc).arg(&ghost).arg(&h).arg(&half).arg(prm).arg(&zero);
         kb.arg(&mut b.u).arg(&mut b.dye).arg(&mut self.m1_fallbacks);
+        kb.arg(w.mhd.as_ref().map_or(&w.kap, |mw| &mw.bc)).arg(&mag);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         self.fill_rad(l, i, true, 0.5, s0, ds)?;
         let (k, w) = (&self.k, &mut self.w);
@@ -1312,6 +1315,7 @@ impl GpuFluidTree {
         kb.arg(&b.rad).arg(&w.star).arg(&w.mo).arg(&w.rf).arg(&w.co).arg(&b.q).arg(&b.met);
         kb.arg(&mut w.rad2).arg(&nc).arg(&ghost).arg(&h).arg(&dt).arg(prm).arg(&one);
         kb.arg(&mut b.u).arg(&mut b.dye).arg(&mut self.m1_fallbacks);
+        kb.arg(w.mhd.as_ref().map_or(&w.kap, |mw| &mw.bc)).arg(&mag);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         s.memcpy_dtod(&w.rad2.slice(0..15 * cells), &mut b.rad).map_err(err)?;
         self.fill_rad(l, i, false, 1.0, s0, ds)?;

@@ -9,6 +9,18 @@ use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 const FLAT: Adm = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
 
+/// The kernels of the refined fluid come from one list each (`kernel_set!`): every name appears once over the
+/// module's two lists, so no two fields can share a kernel by a slip of the list (the slot collision of the
+/// GRMHD + M1 merge, where hand-numbered slots had shifted).
+#[test]
+fn the_kernel_lists_name_each_kernel_once() {
+    let all: Vec<&str> = Kernels::NAMES.iter().chain(MhdKernels::NAMES).copied().collect();
+    let mut sorted = all.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted.len(), all.len(), "{all:?}");
+}
+
 /// A tree of boxes (per level: points, spacing, centre), its spacetime from `adm` (as the processor's tests).
 fn tree(boxes: &[Vec<(usize, f64, [f64; 3])>], adm: impl Fn([f64; 3]) -> Adm + Sync) -> RefinedTree {
     let mut t = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
@@ -1416,4 +1428,89 @@ fn gpu_magnetised_m1_star_matches_cpu() {
     }
     let (e, d, _, _) = cpu.magnetic_diagnostics();
     println!("magnetised hot star with M1 on 2 levels, coupled, 3 coarse steps: 0 of {total} values differ; E_mag {e:.4e}, max|div B| {d:.1e}, {} fallbacks", cpu.m1_fallbacks);
+}
+
+/// Review 4.5 on the GPU: the neutrinos' τ ≥ 0 limits (M1's θ_E in `m1_update`, the leakage's semi-implicit cooling
+/// in `lk_source`) on the fluid's part of τ, τ less the field's energy (`fl_tau_em`, from the cells' field of
+/// `mh_cell_fields` on the step's metric). Hot matter in a flat box (17 cells of h = 0.1, ρ = 10⁻⁴, T = 10 MeV,
+/// Cowling) with a uniform field of b²/(2p) = 10, the fluid's τ cut to 10⁻⁶ of itself (the processor's tests
+/// `m1_exchange_leaves_the_magnetic_energy_alone` and `leakage_cooling_leaves_the_magnetic_energy_alone`: the limits
+/// act there), M1 from no radiation and leakage: after a step every value equals the processor's bit for bit.
+#[test]
+fn gpu_neutrino_limits_leave_the_magnetic_energy_alone() {
+    if !gpu_available() {
+        println!("magnetised neutrino limits skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::eos::Eos;
+    use numerical_relativity::m1::{Initial, M1};
+    for leak in [false, true] {
+        let make = || {
+            let eos = crate::leakage::tests::leak_eos();
+            let Eos::Tabulated(t) = &eos else { unreachable!() };
+            let p = t.table.pressure_at(1e-4, 10f64.ln(), t.table.cold_ye(1e-4));
+            let mut f = FluidTree::new(tree(&[vec![(17, 0.1, [0.0; 3])]], |_| FLAT), eos, 1e-10, move |_| [1e-4, 0.0, 0.0, 0.0, p], Z4cParams::default(), 0.1, true).unwrap();
+            f.set_ye_with(|_, rho, lt| numerical_relativity::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+            let b0 = (20.0 * p).sqrt();
+            f.enable_mhd(numerical_relativity::mhd::MhdParams::new(30.0), move |x: [f64; 3], _| [-0.5 * b0 * x[1], 0.5 * b0 * x[0], 0.0]).unwrap();
+            if leak {
+                f.enable_leakage(numerical_relativity::neutrinos::Leakage::default()).unwrap();
+            } else {
+                f.enable_m1(M1 { initial: Initial::Zero, ..Default::default() }).unwrap();
+            }
+            // the fluid's part of τ cut (at rest in flat space the field's part is B²/2)
+            let b = &mut f.fluids[0][0];
+            for p in 0..b.u.len() {
+                let em = 0.5 * (b.bc[p][0] * b.bc[p][0] + b.bc[p][1] * b.bc[p][1] + b.bc[p][2] * b.bc[p][2]);
+                b.u[p][4] = em + 1e-6 * (b.u[p][4] - em);
+            }
+            f
+        };
+        let (mut cpu, mut mirror) = (make(), make());
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        cpu.step(0.05).unwrap();
+        gpu.step(0.05).unwrap();
+        let total = assert_equal_mhd(if leak { "leakage" } else { "M1" }, &cpu, &gpu, &mut mirror);
+        println!("magnetised hot box (b^2/2p = 10), fluid tau cut to 1e-6, {} , one step: 0 of {total} values differ", if leak { "leakage" } else { "M1" });
+    }
+}
+
+/// Main's covered-cell and strong-field resets (16 Dec 2026) on the magnetised recovery, on the GPU (`mh_recover`:
+/// the covered cells per box, the strong-field test with fluid_cells.cu's FP_STRONG, the counts in the recovery's
+/// flags): a magnetised blob (twisted field, flat space, Cowling) on two levels with a NaN in a covered parent cell,
+/// and on one level with a NaN just outside a horizon of radius 0.6 (within 1.2 R): after every step every value
+/// equals the processor's bit for bit, and the counts of resets are equal (the processor's tests
+/// `a_failed_magnetised_recovery_in_a_covered_cell_is_reset_not_fatal` and `..._in_the_strong_field_...`).
+#[test]
+fn gpu_magnetised_recovery_resets_match_cpu() {
+    if !gpu_available() {
+        println!("magnetised recovery resets skipped: no GPU device");
+        return;
+    }
+    let field = |f: &mut FluidTree| f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.025), twisted([0.0; 3], 0.15)).unwrap();
+    for covered in [true, false] {
+        let boxes = if covered { vec![vec![(41, 0.1, [0.0; 3])], vec![(65, 0.05, [0.0; 3])]] } else { vec![vec![(41, 0.1, [0.0; 3])]] };
+        let make = || {
+            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+            field(&mut f);
+            if !covered {
+                f.set_excision(0.2, 0.6, [0.0; 3]);
+            }
+            let p = if covered { f.fluids[0][0].idx(20, 19, 21) } else { f.fluids[0][0].idx(26, 20, 20) };
+            f.fluids[0][0].u[p] = [f64::NAN; 5];
+            f
+        };
+        let (mut cpu, mut mirror) = (make(), make());
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.025).unwrap();
+            gpu.step(0.025).unwrap();
+            total = assert_equal_mhd(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        let (c, g) = if covered { (cpu.covered_resets(), gpu.covered_resets()) } else { (cpu.strong_field_resets(), gpu.strong_field_resets()) };
+        println!("magnetised {} reset, 3 steps: 0 of {total} values differ; resets {c} (GPU {g})", if covered { "covered-cell" } else { "strong-field" });
+        assert!(c > 0);
+        assert_eq!(c, g);
+    }
 }
