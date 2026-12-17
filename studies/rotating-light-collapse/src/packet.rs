@@ -102,6 +102,19 @@ mod tests {
         } } }
     }
 
+    /// −κ is the mirror image y → −y of κ (E polar, B axial), so J → −J with everything else equal (plan, V3).
+    #[test]
+    fn minus_kappa_is_the_mirror_image() {
+        for kappa in KAPPAS { for t in [0.0, 6.0, 9.5] { for q in 0..40 {
+            let a = q as f64; let x = [4.0 * (1.3 * a).sin(), 5.0 * (0.7 * a + 1.0).cos(), 3.0 * (2.1 * a).sin() + 0.4];
+            let (e, b) = pulse(kappa).fields(t, x);
+            let (em, bm) = pulse(-kappa).fields(t, [x[0], -x[1], x[2]]);
+            let (ee, bb) = ([em[0], -em[1], em[2]], [-bm[0], bm[1], -bm[2]]);
+            for i in 0..3 { assert!((e[i] - ee[i]).abs() < 1e-13 && (b[i] - bb[i]).abs() < 1e-13, "κ {kappa} t {t} x {x:?}"); }
+        } } }
+        assert_eq!(pulse(-0.75).energy_and_spin().1, -pulse(0.75).energy_and_spin().1);
+    }
+
     /// Energy, spin and momentum by volume integrals: U the same for every κ, J = κ J_max, P = 0.
     #[test]
     fn only_the_rotation_changes_with_kappa() {

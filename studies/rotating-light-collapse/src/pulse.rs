@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 /// The keys of `[initial_data] kind = "light_pulse"`.
 pub const KEYS: &[KeySpec] = &[
     KeySpec { name: "amplitude", ty: KeyType::Number, doc: "A, the strength (required)" },
-    KeySpec { name: "kappa", ty: KeyType::Number, doc: "κ in [0, 1], the rotation: J = κ J_max (default 1)" },
+    KeySpec { name: "kappa", ty: KeyType::Number, doc: "κ in [−1, 1], the rotation: J = κ J_max, −κ the mirror image (default 1)" },
     KeySpec { name: "sigma", ty: KeyType::Number, doc: "σ, the pulse's length (default 2)" },
     KeySpec { name: "r0", ty: KeyType::Number, doc: "where the pulse starts (default 4σ)" },
     KeySpec { name: "omega", ty: KeyType::Number, doc: "ω, the frequency (default 1)" },
@@ -123,8 +123,8 @@ impl LightPulse {
         if !(amplitude >= 0.0 && amplitude.is_finite()) {
             return Err(format!("amplitude = {amplitude}: use A ≥ 0"));
         }
-        if !(0.0..=1.0).contains(&kappa) {
-            return Err(format!("kappa = {kappa}: κ lies in [0, 1] (J = κ J_max)"));
+        if !(-1.0..=1.0).contains(&kappa) {
+            return Err(format!("kappa = {kappa}: κ lies in [−1, 1] (J = κ J_max; −κ is the mirror image)"));
         }
         if !(sigma > 0.0 && r0 > 0.0 && omega > 0.0) {
             return Err(format!("sigma = {sigma}, r0 = {r0}, omega = {omega}: all must be positive"));

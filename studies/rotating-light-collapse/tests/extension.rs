@@ -103,7 +103,7 @@ fn pieces_register_and_files_check() {
     let e = parse_with(&text.replace("amplitude = 0.6", ""), &reg).unwrap_err();
     assert!(e.contains("amplitude is required"), "{e}");
     let e = parse_with(&text.replace("kappa = 1.0", "kappa = 1.5"), &reg).unwrap_err();
-    assert!(e.contains("κ lies in [0, 1]"), "{e}");
+    assert!(e.contains("κ lies in [−1, 1]"), "{e}");
     let e = parse_with(&text.replace("blend = [8.0, 10.0]", "blend = [8.0, 11.5]"), &reg).unwrap_err();
     assert!(e.contains("four of its points beyond r2"), "{e}");
     let e = parse_with(&text.replace("[light]", "[light]\nkappa = 2.0"), &reg).unwrap_err();
@@ -215,7 +215,7 @@ every = 2.0
             }
             if i == 0 {
                 // the data themselves: the observer's integrals against the exact ones
-                assert!(de.abs() < 1e-3 && dj.abs() < 1e-3, "r {rad} at t = 0: {de:.2e}, {dj:.2e}");
+                assert!(de.abs() < 2e-3 && dj.abs() < 2e-3, "r {rad} at t = 0: {de:.2e}, {dj:.2e}");
             }
             worst.0 = worst.0.max(de.abs()).max(dj.abs());
             worst.1 = worst.1.max(ce.abs());

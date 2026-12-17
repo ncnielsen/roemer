@@ -5,8 +5,9 @@
 //! - V4: the table of section 2 (κ = 1, σ = 2) from the run's two blended solves: M to 0.5%, J by the surface
 //!   integral equal to the flat value to 10⁻³;
 //! - S2: the constraints of the blended data on the plan's boxes against the fine solve alone (at most twice);
-//! - V2 with the observers: a very weak pulse through all eight boxes of the coarse grid to t = 14, U and J kept to
-//!   2% (measured by `light_budget`), and the divergence measure of S4 below 10⁻².
+//! - V2 with the observers: a very weak pulse through the coarse grid's six outer boxes (half-widths 128 to 4; all
+//!   eight with `LIGHT_V2_LEVELS=8`, about three hours of four threads) to t = 14, U and J kept to 2% (measured by
+//!   `light_budget`), and the divergence measure of S4 below 10⁻².
 
 use numerical_relativity::output::RunOutput;
 use numerical_relativity::registry::Registry;
@@ -106,13 +107,14 @@ fn col(o: &RunOutput, series: &str, c: &str) -> Vec<f64> {
     s.rows.iter().map(|r| r[k]).collect()
 }
 
-/// V2 with the observers: the weak pulse (A = 10⁻³) through all eight boxes of the coarse grid to t = 14; U and J
-/// over their flat values (target 2%), the budgets through r = 6, 10, 12, and the divergence measure (S4).
+/// V2 with the observers: the weak pulse (A = 10⁻³) through the boxes of the coarse grid to t = 14; U and J over their
+/// flat values (target 2%), the budgets through r = 6, 10, 12, and the divergence measure (S4).
 #[test]
 #[ignore]
 fn v2_with_the_observers() {
     let obs = "[[observe]]\nkind = \"light_budget\"\nevery = 2.0\n[[observe]]\nkind = \"light_centre\"\nevery = 2.0\n[[observe]]\nkind = \"em_constraints\"\nevery = 2.0\n[[observe]]\nkind = \"negative_lapse\"\nevery = 2.0\n";
-    let text = plan_grid(8, "amplitude = 1e-3", 14.0, obs);
+    let levels = std::env::var("LIGHT_V2_LEVELS").ok().and_then(|v| v.parse().ok()).unwrap_or(6);
+    let text = plan_grid(levels, "amplitude = 1e-3", 14.0, obs);
     let reg = registry();
     let rf = parse_with(&text, &reg).unwrap();
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("light_v2");
