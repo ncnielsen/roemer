@@ -84,7 +84,9 @@ impl Identity {
     pub fn may_branch(&self, saved: &Identity) -> Result<(), String> {
         let mut problems = Vec::new();
         if self.state != saved.state {
-            problems.push(format!("the state differs ({})", differing_lines(&saved.state, &self.state)));
+            let keys = differing_lines(&saved.state, &self.state);
+            // per section first, as the version-1 check words it ("[grid] differs (points)"), then each key
+            problems.push(format!("{}; the state differs ({keys})", by_section(&keys)));
         }
         problems.extend(changed_inputs(saved, self));
         if problems.is_empty() {
@@ -171,6 +173,22 @@ fn changed_inputs(saved: &Identity, now: &Identity) -> Vec<String> {
         }
     }
     out
+}
+
+/// `[section] key, [section] key2, [other] key3` as `[section] differs (key, key2); [other] differs (key3)`.
+fn by_section(keys: &str) -> String {
+    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+    for k in keys.split(", ").filter(|k| !k.is_empty()) {
+        let (sec, key) = match k.split_once("] ") {
+            Some((s, key)) => (format!("{s}]"), key.to_string()),
+            None => (k.to_string(), String::new()),
+        };
+        match groups.iter_mut().find(|(s, _)| *s == sec) {
+            Some((_, v)) => v.push(key),
+            None => groups.push((sec, vec![key])),
+        }
+    }
+    groups.iter().map(|(s, v)| format!("{s} differs ({})", v.join(", "))).collect::<Vec<_>>().join("; ")
 }
 
 /// The `key` parts of the lines of `a` and `b` that differ (for messages).

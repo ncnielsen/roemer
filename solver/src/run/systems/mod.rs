@@ -1,5 +1,6 @@
 //! The systems the loop evolves.
 
+pub mod fluid_tree;
 pub mod point_star;
 pub mod single_grid;
 pub mod tree;

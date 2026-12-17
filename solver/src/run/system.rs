@@ -132,6 +132,7 @@ pub struct Policy {
 pub enum SystemView<'a> {
     Tree(&'a super::systems::vacuum_tree::VacuumTree),
     Star(&'a super::systems::point_star::PointStar),
+    FluidTree(&'a super::systems::fluid_tree::FluidTreeSystem),
     Grid(super::systems::single_grid::GridView<'a>),
 }
 
