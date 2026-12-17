@@ -235,7 +235,7 @@ struct Saved {
 }
 
 /// Read the checkpoint at `path` into `ft` (None if there is none), after `accept` has accepted its run file's
-/// identity (the same run file to resume; [`branch::check`] to branch).
+/// identity (the same run file to resume; [`crate::checkpoint::identity_v1::check_branch`] to branch).
 fn load(path: &Path, ft: &mut FluidTree, accept: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<Option<Saved>, String> {
     let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
     let mut c = CkRead(&bytes, 0);
@@ -428,7 +428,7 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
             let mut original = None;
             let saved = load(from, &mut ft, &mut |id| {
-                original = Some((branch::check(id, rf)?, id.to_string()));
+                original = Some((crate::checkpoint::identity_v1::check_branch(id, rf)?, id.to_string()));
                 Ok(())
             })?
             .ok_or_else(|| format!("--from {}: cannot be read", from.display()))?;

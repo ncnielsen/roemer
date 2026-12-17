@@ -1,0 +1,7 @@
+# golden digests of case adaptive (solver/tests/golden/mod.rs); summary lines are not compared
+output 6a4ad9d3fc55efdcfd755295b233a03d1879b031fa0f1254728487c2cd97e0a5
+files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+result completed
+# attr result = completed to t = 1
+# series constraints: 3 rows x 3 columns; last row (first 6) 8.000000e-1 1.946100e-1 3.255284e-2
+# series track: 6 rows x 7 columns; last row (first 6) 1.000000e0 -2.949095e0 5.042679e-2 5.042679e-2 2.949095e0 5.042679e-2

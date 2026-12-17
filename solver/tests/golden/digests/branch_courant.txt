@@ -1,0 +1,34 @@
+# golden digests of case branch_courant (solver/tests/golden/mod.rs); summary lines are not compared
+output 11a3b4238ca2d542445e095a9ec9555662c772958a328f3e5b46127fd794c347
+files d842b811aa5cb80d45da981d0cb640a2856e4e446124566cff36fc67aabb0605
+result completed
+# attr branch_from = refined_tov_step3.ckpt
+# attr branch_observers_continued = 1, 2, 3
+# attr branch_original_run_file = RunFile { grid: GridSpec { spacing: 1.25, points: 17, levels: 2, centre: [0.0, 0.0, 0.0], periodic: 
+# attr branch_step = 3 (of the original run, time step 0.3125)
+# attr branch_t0 = 0.9375
+# attr branch_time = 0.9375
+# attr fluid_interventions = floor 5824 cells (-1.710e-6), outflow 2.444e-9, regrid +0.000e0
+# attr result = completed to t = 1.55
+# attr star = TOV K = 100, Gamma = 2, rho_c: M = 1.400160, R = 9.5856 (areal) at [0.0, 0.0, 0.0] moving with [0.0,
+# attr tracers_4_tracers = 6 tracers placed by rest mass, 2.489801e-1 each; Heun every 1 step(s), trilinear interpolation; unbo
+# attr tracers_5_tracers = 4 tracers placed by rest mass, 3.734702e-1 each; Heun every 3 step(s), trilinear interpolation; unbo
+# series constraints: 1 rows x 3 columns; last row (first 6) 1.187500e0 9.304985e-4 5.453313e-5
+# series fields: 1 rows x 2 columns; last row (first 6) 9.375000e-1 2.000000e0
+# series fields_blocks: 2 rows x 10 columns; last row (first 6) 0.000000e0 2.000000e0 1.000000e0 -5.000000e0 -5.000000e0 -5.000000e0
+# series fluid: 3 rows x 5 columns; last row (first 6) 1.437500e0 1.259616e-3 1.259616e-3 1.493880e0 6.702221e-1
+# series fluid_interventions: 3 rows x 25 columns; last row (first 6) 1.437500e0 1.493880e0 -8.842985e-7 1.152311e-9 0.000000e0 0.000000e0
+# series tracers_4: 2 rows x 6 columns; last row (first 6) 1.437500e0 6.000000e0 0.000000e0 0.000000e0 0.000000e0 0.000000e0
+# series tracers_4_0001: 2 rows x 13 columns; last row (first 6) 1.437500e0 -3.896029e0 3.315851e0 1.732874e-1 4.465861e-4 4.751406e-2
+# series tracers_4_0002: 2 rows x 13 columns; last row (first 6) 1.437500e0 7.077248e-1 -4.539816e0 8.665208e-1 5.370431e-4 5.528400e-2
+# series tracers_4_0003: 2 rows x 13 columns; last row (first 6) 1.437500e0 4.489018e0 4.898536e-1 -1.126083e0 5.374088e-4 5.502665e-2
+# series tracers_4_0004: 2 rows x 13 columns; last row (first 6) 1.437500e0 -1.804173e0 -3.289699e0 -4.186061e-1 7.267882e-4 7.303710e-2
+# series tracers_4_0005: 2 rows x 13 columns; last row (first 6) 1.437500e0 2.693599e-1 -1.483660e0 -3.408858e-1 1.156977e-3 1.157076e-1
+# series tracers_4_0006: 2 rows x 13 columns; last row (first 6) 1.437500e0 2.116800e0 6.122885e-1 2.908051e0 7.560825e-4 7.593242e-2
+# series tracers_5: 0 rows x 6 columns; last row (first 6) 
+# series tracers_5_0001: 0 rows x 13 columns; last row (first 6) 
+# series tracers_5_0002: 0 rows x 13 columns; last row (first 6) 
+# series tracers_5_0003: 0 rows x 13 columns; last row (first 6) 
+# series tracers_5_0004: 0 rows x 13 columns; last row (first 6) 
+# file branch_courant_fields/000000.h5 (237920 bytes)
+# file branch_courant_fields.xmf (2542 bytes)

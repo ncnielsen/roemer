@@ -14,6 +14,21 @@ All notable changes are recorded here. The format follows
   truncation; with a log line), unknown sections refused unless the header marks them optional, and no file written
   while a state section holds a non-finite value (observer sections excepted). CRC-32 and SHA-256 are implemented
   in the crate (no new dependencies), tested on the standard check values and the FIPS 180-4 examples.
+- Checkpoint identities for 0.10 (not yet used by the runners): `checkpoint::identity` (version 2), explicit
+  canonical text per part of the run file, written by functions rather than `Debug`: the state (`[grid]`,
+  `[initial_data]`, formulation, Cowling, the fluid's ghost cells, the physics present), the numerics (`[evolution]`,
+  the gauge's parameters, `[fluid]` and its atmosphere) and one line per observer, the device left out; `[inputs]`
+  names every external file with its size and SHA-256 (and LORENE's Γ and K), so that a changed file refuses resume
+  and branch by name (review 1.14). Resume needs every part equal, a branch the state and the inputs.
+- `checkpoint::identity_v1`: the identity that releases up to 0.9 wrote (the run file's `Debug` form), frozen as
+  hand-written printers, so that later changes of the run-file types cannot change the identity of an existing
+  checkpoint; `runner::checkpoint_identities` now uses them (the same strings, checked against the recorded strings
+  of every run file of the repository). The 0.9 branch check (`roemer run --from`) moved here from the runner,
+  unchanged.
+- `checkpoint::legacy` (not yet used by the runners): readers that turn the checkpoints of 0.9 (NRCKPT02–05 of vacuum
+  runs, NRCKFL01 of one-level stars, NRCKFT01 of refined fluid runs, the version-3 checkpoints of `Simulation`) into
+  the 0.10 container, the control state that 0.9 kept in output attributes (`excision_radius`,
+  `horizon_centres`, `branch_t0`) lifted into sections and the clock.
 - Automatic checks on GitHub (`.github/workflows/ci.yml`, review 5.8), on every push and pull request: the CPU test
   suite (release build, the Python crate excepted, split into five jobs that run side by side so the suite takes
   about a quarter of its hour), clippy (report-only: errors fail, the existing warnings are counted in the job
