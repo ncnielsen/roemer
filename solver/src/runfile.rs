@@ -556,73 +556,35 @@ pub struct ObserveSpec {
 }
 
 /// A parsed format-2 run file.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct RunFile {
     pub grid: GridSpec,
     pub initial_data: InitialDataSpec,
     pub gauge: GaugeSpec,
     pub evolution: EvolutionSpec,
     pub observe: Vec<ObserveSpec>,
+    /// The extensions' top-level tables ([`crate::registry::SectionEntry`]), by name, unparsed (checked when the
+    /// file was read; built by [`crate::registry::Registry::physics_of`]). Empty without extensions.
+    pub sections: BTreeMap<String, toml::Table>,
+}
+
+/// Written by hand so that `sections` prints only when there are any: the `Debug` form of files without extension
+/// tables is that of 0.9.
+impl std::fmt::Debug for RunFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("RunFile");
+        d.field("grid", &self.grid).field("initial_data", &self.initial_data).field("gauge", &self.gauge).field("evolution", &self.evolution).field("observe", &self.observe);
+        if !self.sections.is_empty() {
+            d.field("sections", &self.sections);
+        }
+        d.finish()
+    }
 }
 
 pub const OBSERVER_KINDS: [&str; 9] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers"];
 
-/// The type of an `[[observe]]` key ([`OBSERVER_KEYS`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeyType {
-    /// A number (an integer is taken as one).
-    Number,
-    /// A whole number ≥ 0.
-    Integer,
-    /// A string.
-    Text,
-    /// A list of numbers.
-    Numbers,
-    /// A list of strings.
-    Texts,
-    /// Three numbers [x, y, z].
-    Vec3,
-    /// A list of [x, y, z].
-    Vec3s,
-    /// A whole number or three of them.
-    IntegerOrVec3,
-    /// "all" or a list of whole numbers.
-    AllOrIntegers,
-}
-
-impl KeyType {
-    fn describe(self) -> &'static str {
-        match self {
-            Self::Number => "a number",
-            Self::Integer => "a whole number ≥ 0",
-            Self::Text => "a string",
-            Self::Numbers => "a list of numbers",
-            Self::Texts => "a list of strings",
-            Self::Vec3 => "three numbers [x, y, z]",
-            Self::Vec3s => "a list of [x, y, z]",
-            Self::IntegerOrVec3 => "a whole number or three [nx, ny, nz]",
-            Self::AllOrIntegers => "\"all\" or a list of whole numbers",
-        }
-    }
-
-    fn admits(self, v: &toml::Value) -> bool {
-        let number = |v: &toml::Value| v.is_float() || v.is_integer();
-        let integer = |v: &toml::Value| v.as_integer().is_some_and(|i| i >= 0);
-        let list = |v: &toml::Value, f: &dyn Fn(&toml::Value) -> bool| v.as_array().is_some_and(|a| a.iter().all(f));
-        let vec3 = |v: &toml::Value| v.as_array().is_some_and(|a| a.len() == 3 && a.iter().all(number));
-        match self {
-            Self::Number => number(v),
-            Self::Integer => integer(v),
-            Self::Text => v.is_str(),
-            Self::Numbers => list(v, &number),
-            Self::Texts => list(v, &|x| x.is_str()),
-            Self::Vec3 => vec3(v),
-            Self::Vec3s => list(v, &vec3),
-            Self::IntegerOrVec3 => integer(v) || (vec3(v) && list(v, &integer)),
-            Self::AllOrIntegers => v.as_str() == Some("all") || list(v, &integer),
-        }
-    }
-}
+/// The type of a run-file key (moved to [`crate::registry`] in 0.10; re-exported here).
+pub use crate::registry::KeyType;
 
 /// The keys each observer kind takes besides `kind` and `every`, with their types (the same order as
 /// [`OBSERVER_KINDS`]). A key not listed, or of another type, is refused when the run file is read.
@@ -654,28 +616,10 @@ pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 9] = {
     ]
 };
 
-/// Check an observer's keys against [`OBSERVER_KEYS`]: `sec` names it in errors (e.g. "observe 2").
+/// Check an observer's keys against the built-in registry's entries ([`OBSERVER_KEYS`]; see
+/// [`crate::registry::Registry::check_observer`] for a program's registry): `sec` names it in errors (e.g. "observe 2").
 pub fn check_observer(o: &ObserveSpec, sec: &str) -> Result<(), String> {
-    let Some((_, keys)) = OBSERVER_KEYS.iter().find(|(k, _)| *k == o.kind) else {
-        return Err(format!("[[{sec}]] kind: '{}' (one of {})", o.kind, OBSERVER_KINDS.join(", ")));
-    };
-    // the time between outputs: positive (with 0 or less the observer would never advance)
-    if !(o.every > 0.0 && o.every.is_finite()) {
-        return Err(format!("[[{sec}]] {}: every = {}: the time between outputs must be positive", o.kind, o.every));
-    }
-    let allowed = || {
-        let mut a = vec!["kind", "every"];
-        a.extend(keys.iter().map(|(k, _)| *k));
-        a.join(", ")
-    };
-    for (k, v) in &o.keys {
-        match keys.iter().find(|(name, _)| name == k) {
-            None => return Err(format!("[[{sec}]] {}: unknown key '{k}' (allowed: {})", o.kind, allowed())),
-            Some((_, t)) if !t.admits(v) => return Err(format!("[[{sec}]] {}: {k} must be {} (got {v})", o.kind, t.describe())),
-            Some(_) => {}
-        }
-    }
-    Ok(())
+    crate::registry::Registry::builtin().check_observer(o, sec)
 }
 
 impl ObserveSpec {
@@ -849,17 +793,35 @@ pub fn notes(text_in: &str) -> Vec<String> {
     n
 }
 
-/// Parse a format-2 run file.
+/// Parse a format-2 run file with the built-in pieces ([`crate::registry::Registry::builtin`]).
 pub fn parse(text_in: &str) -> Result<RunFile, String> {
+    parse_with(text_in, crate::registry::Registry::builtin())
+}
+
+/// Parse a format-2 run file with the pieces of `reg`: the built-in ones and those of a program's extensions
+/// (initial-data kinds, top-level tables, observers; [`crate::registry`]). A file without an extension's pieces reads
+/// the same as with [`parse`].
+pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunFile, String> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
     match root.get("format") {
         Some(toml::Value::Integer(2)) => {}
         Some(v) => return Err(format!("format = {v}: this reader handles format 2")),
         None => return Err("format = 2 is missing".into()),
     }
-    for k in root.keys() {
-        if !["format", "grid", "initial_data", "gauge", "evolution", "fluid", "observe"].contains(&k.as_str()) {
-            return Err(format!("unknown section or key '{k}'"));
+    // the extensions' tables: checked against their keys and built (checks only), kept unparsed
+    let mut sections = BTreeMap::new();
+    for (k, v) in &root {
+        if ["format", "grid", "initial_data", "gauge", "evolution", "fluid", "observe"].contains(&k.as_str()) {
+            continue;
+        }
+        match reg.section_entry(k).and_then(|e| e.build.map(|b| (e, b))) {
+            Some((e, build)) => {
+                let t = v.as_table().ok_or_else(|| format!("[{k}] must be a table"))?;
+                crate::registry::check_keys(t, k, "", e.keys, &[])?;
+                build(t).map_err(|err| format!("[{k}] {err}"))?;
+                sections.insert(k.clone(), t.clone());
+            }
+            None => return Err(reg.unknown_section(k)),
         }
     }
     // the fluid (read first: its equation of state goes into the stars of [initial_data])
@@ -1173,9 +1135,13 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             InitialDataSpec::Lorene(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data, star_centres })
         }
         "" => return Err("[initial_data] kind is required".into()),
+        // an extension's kind: its keys checked against its entry, then built (checks only); kept unparsed
         other => {
+            let (e, build) = reg.initial_data_entry(other).and_then(|e| e.build.map(|b| (e, b))).ok_or_else(|| reg.unknown_initial_data(other))?;
+            crate::registry::check_keys(id, "initial_data", other, e.keys, &["kind"])?;
             let mut t = id.clone();
             t.remove("kind");
+            build(&t).map_err(|err| format!("[initial_data] {other}: {err}"))?;
             InitialDataSpec::Other { kind: other.to_string(), table: t }
         }
     };
@@ -1336,9 +1302,6 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             return Err("[grid] adaptive with criterion = \"none\" needs puncture_points (or nothing would be tagged)".into());
         }
     }
-    if evolution.device == "gpu" && matches!(initial_data, InitialDataSpec::Other { .. }) {
-        return Err("[evolution] device = \"gpu\" is available for the package's kinds (flat, punctures, tov), not for a study's".into());
-    }
     if cowling && !initial_data.is_star() {
         return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\" or \"lorene\", or \"xcts\" with a star) only".into());
     }
@@ -1368,19 +1331,22 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 let sec = format!("observe {}", i + 1);
                 let t = o.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
                 let kind = text(t, &sec, "kind", "")?;
-                if !OBSERVER_KINDS.contains(&kind) {
-                    return Err(format!("[[{sec}]] kind: '{kind}' (one of {})", OBSERVER_KINDS.join(", ")));
+                if reg.observer_entry(kind).is_none() {
+                    let kinds = reg.observer_kinds();
+                    return Err(format!("[[{sec}]] kind: '{kind}'{} (one of {})", crate::registry::suggestion(kind, kinds.iter().copied()), kinds.join(", ")));
                 }
                 let every = num(t, &sec, "every", Some(1.0))?;
                 let keys = t.iter().filter(|(k, _)| k.as_str() != "kind" && k.as_str() != "every").map(|(k, v)| (k.clone(), v.clone())).collect();
                 let o = ObserveSpec { kind: kind.to_string(), every, keys };
-                check_observer(&o, &sec)?;
+                reg.check_observer(&o, &sec)?;
                 observe.push(o);
             }
         }
         Some(_) => return Err("observe must be [[observe]] tables".into()),
     }
-    Ok(RunFile { grid, initial_data, gauge, evolution, observe })
+    let rf = RunFile { grid, initial_data, gauge, evolution, observe, sections };
+    reg.check_pieces(&rf)?;
+    Ok(rf)
 }
 
 /// The evolution's numbers that make no sense: `t_end` must be positive; `dissipation` (the Kreiss–Oliger factor ε
@@ -1841,11 +1807,12 @@ threshold = 10
         assert_eq!(parse(&alias).unwrap(), parse(lorene).unwrap());
     }
 
-    /// A kind the package does not know is kept for a study's crate to interpret.
+    /// An extension's kind is checked against its entry and kept unparsed for the extension to build.
     #[test]
     fn study_kinds_are_passed_through() {
         let t = EXAMPLE.replace("kind = \"punctures\"", "kind = \"pump-train\"\namplitude = 0.04\n#").replace("[[initial_data.puncture]]", "#").replace("mass = 0.5", "#").replace("position = [0.0, 0.0, 1.0]", "#").replace("position = [0.0, 0.0, -1.0]", "#");
-        match parse(&t).unwrap().initial_data {
+        assert!(parse(&t).unwrap_err().contains("kind = \"pump-train\": not a kind this program knows"));
+        match parse_with(&t, &crate::registry::for_tests()).unwrap().initial_data {
             InitialDataSpec::Other { kind, table } => {
                 assert_eq!(kind, "pump-train");
                 assert_eq!(table.get("amplitude").and_then(|v| v.as_float()), Some(0.04));

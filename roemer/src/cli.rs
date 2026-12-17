@@ -49,6 +49,7 @@
 //! spacetime-pumping study's format 1), and any program can call
 //! [`main_with`] with its own list.
 pub use numerical_relativity::extension::{Extension, Prepared};
+pub use numerical_relativity::registry::Registry;
 use std::path::{Path, PathBuf};
 
 /// The git commit this binary was built from (build.rs), for the outputs' provenance.
@@ -97,7 +98,13 @@ pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, nam
 
 /// [`run_format_2`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when
 /// the run has no checkpoint of its own, else it resumes from that).
-pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, mut log: impl FnMut(&str)) -> Result<(), String> {
+pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<(), String> {
+    run_format_2_with(rf, text, name, out, from, None, log)
+}
+
+/// [`run_format_2_from`] with the pieces of a program's extensions (`registry`: the registry the file was parsed
+/// with, [`numerical_relativity::runfile::parse_with`]; `None`: the built-in pieces).
+pub fn run_format_2_with(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> Result<(), String> {
     if rf.evolution.device == "gpu" && !gpu_usable() {
         return Err(NO_GPU.into());
     }
@@ -106,7 +113,10 @@ pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str
     }
     let version = env!("CARGO_PKG_VERSION");
     let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
-    let opts = numerical_relativity_gpu::gpu_options().branch_from(from.map(Path::to_path_buf));
+    let mut opts = numerical_relativity_gpu::gpu_options().branch_from(from.map(Path::to_path_buf));
+    if let Some(r) = registry {
+        opts = opts.registry(r);
+    }
     numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
@@ -160,6 +170,22 @@ pub fn builtin_extensions() -> Vec<&'static dyn Extension> {
     p
 }
 
+/// What `roemer extensions` prints: each extension's line, its pieces of format-2 run files (initial-data kinds,
+/// tables, observers, with their keys) and whether it reads run files of its own.
+pub fn extensions_listing(extensions: &[&dyn Extension], registry: &Registry) -> String {
+    let mut s = String::new();
+    if extensions.is_empty() {
+        s += "no extensions (roemer is built with them as cargo features, e.g. --features pump)\n";
+    }
+    for p in extensions {
+        s += &format!("{}: {}\n", p.name(), p.about());
+        for piece in registry.pieces_of(p.name()) {
+            s += &format!("  {piece}\n");
+        }
+    }
+    s
+}
+
 /// The whole program: `args` without the program name, and the extensions it reads other run files with.
 pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     let Some(cmd) = args.first() else { return usage() };
@@ -172,13 +198,16 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             return ExitCode::from(2);
         }
     }
+    // the pieces of format-2 run files: the built-in ones and the extensions' (a name registered twice stops here)
+    let registry = match Registry::with(extensions) {
+        Ok(r) => std::sync::Arc::new(r),
+        Err(e) => {
+            eprintln!("roemer: {e}");
+            return ExitCode::from(2);
+        }
+    };
     if cmd == "extensions" {
-        if extensions.is_empty() {
-            println!("no extensions (roemer is built with them as cargo features, e.g. --features pump)");
-        }
-        for p in extensions {
-            println!("{}: {}", p.name(), p.about());
-        }
+        print!("{}", extensions_listing(extensions, &registry));
         return ExitCode::SUCCESS;
     }
     if cmd == "testbed" {
@@ -255,7 +284,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             }
         };
         if numerical_relativity::runfile::is_format_2(&text) {
-            match numerical_relativity::runfile::parse(&text) {
+            match numerical_relativity::runfile::parse_with(&text, &registry) {
                 Ok(rf) => {
                     for n in numerical_relativity::runfile::notes(&text) {
                         eprintln!("{}: note: {n}", f.display());
@@ -264,9 +293,15 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 }
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
-        } else if let Some(p) = extensions.iter().find(|p| p.claims(&text)) {
+        } else if let Some(p) = match numerical_relativity::extension::claimant(extensions, &text) {
+            Ok(p) => p,
+            Err(e) => {
+                bad.push(format!("{}: {e}", f.display()));
+                continue;
+            }
+        } {
             match p.check(&name_of(f), &text) {
-                Ok(_) => specs.push((f.clone(), text, *p)),
+                Ok(_) => specs.push((f.clone(), text, p)),
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
         } else {
@@ -292,10 +327,10 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             let gpu_here = if specs2.iter().any(|(_, _, rf)| rf.evolution.device == "gpu") { Some(gpu_usable()) } else { None };
             for (f, _, rf) in &specs2 {
                 let name = name_of(f);
-                println!("{name}: format 2: {}", numerical_relativity::runner::describe(rf));
+                println!("{name}: format 2: {}", registry.describe(rf));
                 // the layout is allocated (not filled) to be checked, the initial data only with --data: a file meant
                 // for a larger machine can be checked here
-                let need = numerical_relativity::runner::memory_estimate_gb(rf);
+                let need = registry.memory_estimate_gb(rf);
                 let fits = available.is_none_or(|a| need <= a);
                 if let (false, Some(a)) = (fits, available) {
                     println!("{name}: warning: the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" });
@@ -304,9 +339,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     println!("{name}: warning: {NO_GPU}; roemer run stops on this file here");
                 }
                 let r = match (fits, data) {
-                    (false, _) => numerical_relativity::runner::validate(rf),
-                    (true, false) => numerical_relativity::runner::check_layout(rf),
-                    (true, true) => numerical_relativity::runner::check_layout(rf).and_then(|_| numerical_relativity::runner::build(rf).map(|_| ())),
+                    (false, _) => registry.validate(rf),
+                    (true, false) => registry.check_layout(rf),
+                    (true, true) => registry.check_layout(rf).and_then(|_| registry.build(rf).map(|_| ())),
                 };
                 if let Err(e) = r {
                     bad.push(format!("{name}: {e}"));
@@ -358,7 +393,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     println!("== {name}: {why}");
                     continue;
                 }
-                if let Err(e) = run_format_2_from(rf, text, &name, &out, from.as_deref(), |l| println!("{l}")) {
+                if let Err(e) = run_format_2_with(rf, text, &name, &out, from.as_deref(), Some(registry.clone()), |l| println!("{l}")) {
                     println!("== {name} failed: {e}");
                     failed.push(name);
                 }
