@@ -32,8 +32,9 @@ What might interest Rust people:
   start-up) does the same floating-point operations in the same order as the Rust code, with fused multiply-add off;
   reductions are summed in a fixed order on both sides. The test suite compares every value; it has run on 33 card
   models.
-- **A resumed run equals an uninterrupted one, bit for bit,** and every output file carries its run file, version and
-  commit.
+- **Automatic checkpoints.** A run saves its state every 15 minutes; stop it at any time, run the same command again,
+  and it resumes, with results bit-for-bit equal to an uninterrupted run. Every output file carries its run file,
+  version and commit.
 - **One program, small TOML run files:** `cargo install roemer`, then `roemer run my_run.toml`. The library crates are
   there if you'd rather call it from code; matter plugs in through a trait, on the processor and the GPU. Python:
   `pip install roemer`.
