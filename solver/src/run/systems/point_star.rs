@@ -456,16 +456,27 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     env.out = out;
     env.shared.horizon_r = vec![0.0; rf.observe.len()];
     let mut lineage = resume::started(attrs);
-    if let Some(op) = resume::open(&ck_path, Some(rf), true, env.logger())? {
-        op.check_system(SystemKind::PointStar)?;
-        resume::check_resume(&op, rf, &identity)?;
-        resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
-        let first = op.clock.step;
-        env.out = op.output()?;
-        crate::run::note_resume(&mut env.out, attrs, first as f64 * dt);
-        env.log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
-        env.clock.first = first;
-        lineage = resume::resumed(&op, attrs, first as f64 * dt);
+    let own = ck_path.exists() || crate::checkpoint::prev_path(&ck_path).exists();
+    match (own, &opts.branch_from) {
+        (false, Some(from)) => {
+            // a branch (`roemer run --from`): the steps count from the checkpoint's time when the time step differs
+            let (t0, first, l) = resume::branch(SystemKind::PointStar, rf, from, &identity, &mut sys, &mut slots, &mut ctrls, &mut env, attrs)?;
+            env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
+            lineage = l;
+        }
+        _ => {
+            if let Some(op) = resume::open(&ck_path, Some(rf), true, env.logger())? {
+                op.check_system(SystemKind::PointStar)?;
+                resume::check_resume(&op, rf, &identity)?;
+                resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
+                let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
+                env.out = op.output()?;
+                crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
+                env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
+                env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
+                lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+            }
+        }
     }
     if rf.evolution.device == "gpu" {
         sys.make_gpu = Some(opts.star_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)")?);

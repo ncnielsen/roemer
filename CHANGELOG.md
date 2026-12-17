@@ -7,14 +7,14 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- The checkpoint container of 0.10 (module `checkpoint`, not yet used by any runner): one binary format for every
+- The checkpoint container of 0.10 (module `checkpoint`; every run writes it, see Changed): one binary format for every
   system, `"ROEMERCK"`, container version, a TOML header and named sections (version, kind f64 or bytes, length,
   CRC-32 each), `"END."` and a CRC-32 of the whole file. Atomic writes (`.tmp`, fsync, rename; the previous file
   kept as `.prev`), loading that falls back to `.prev` when the current file is damaged (checksum, length,
   truncation; with a log line), unknown sections refused unless the header marks them optional, and no file written
   while a state section holds a non-finite value (observer sections excepted). CRC-32 and SHA-256 are implemented
   in the crate (no new dependencies), tested on the standard check values and the FIPS 180-4 examples.
-- Checkpoint identities for 0.10 (not yet used by the runners): `checkpoint::identity` (version 2), explicit
+- Checkpoint identities for 0.10: `checkpoint::identity` (version 2), explicit
   canonical text per part of the run file, written by functions rather than `Debug`: the state (`[grid]`,
   `[initial_data]`, formulation, Cowling, the fluid's ghost cells, the physics present), the numerics (`[evolution]`,
   the gauge's parameters, `[fluid]` and its atmosphere) and one line per observer, the device left out; `[inputs]`
@@ -25,14 +25,42 @@ All notable changes are recorded here. The format follows
   checkpoint; `runner::checkpoint_identities` now uses them (the same strings, checked against the recorded strings
   of every run file of the repository). The 0.9 branch check (`roemer run --from`) moved here from the runner,
   unchanged.
-- `checkpoint::legacy` (not yet used by the runners): readers that turn the checkpoints of 0.9 (NRCKPT02–05 of vacuum
+- `checkpoint::legacy`: readers that turn the checkpoints of 0.9 (NRCKPT02–05 of vacuum
   runs, NRCKFL01 of one-level stars, NRCKFT01 of refined fluid runs, the version-3 checkpoints of `Simulation`) into
   the 0.10 container, the control state that 0.9 kept in output attributes (`excision_radius`,
   `horizon_centres`, `branch_t0`) lifted into sections and the clock.
+- One run loop for every system (0.10 step 1, phase 2; module `run`): `run::drive` steps every run through one
+  sequence (checkpoint decision, GPU synchronisation, checkpoint, observers, controllers, progress, finiteness check,
+  output, step), with the traits `run::System` (what is evolved: `SingleGrid` behind the library's `Simulation`,
+  `VacuumTree` for black holes, `PointStar` for a star on one level, `FluidTree` for stars on refined levels),
+  `run::Observer` (one per `[[observe]]`) and `run::Controller` (tracking, moving boxes, regridding, excision,
+  counters), each keeping its state in named checkpoint sections, and `run::Clock` (step s at t0 + s·dt). The
+  behaviours that differed between the old loops are kept as each system's policy: the two excision rules (one level:
+  inside the largest horizon last found; refined: the largest ever), what is checked for finiteness, a non-finite
+  state at a checkpoint (skipped by the runners, an error for `Simulation`), phase timing (vacuum runs) and the
+  progress cadence. Results are unchanged bit for bit (the golden corpus, the 0.9 fixture checkpoints resumed, the
+  emulated GPU twin).
+- `--from` (branching from a checkpoint) for every system: vacuum runs and stars on one level as well as stars on
+  refined levels. A changed horizon observer of a branch keeps the original's horizon radius and centre at its place,
+  and the excised region always carries over (review 1.13: before, a branch that changed its horizon observer ran
+  without excision until that observer's next output).
 - Automatic checks on GitHub (`.github/workflows/ci.yml`, review 5.8), on every push and pull request: the CPU test
   suite (release build, the Python crate excepted, split into five jobs that run side by side so the suite takes
   about a quarter of its hour), clippy (report-only: errors fail, the existing warnings are counted in the job
   summary) and the user guide's `mdbook build`.
+
+### Changed
+- Checkpoints are now the 0.10 container (`checkpoint`) for every run: `<out>/checkpoints/<name>.ckpt` (and
+  `Simulation`'s path), written atomically with fsync, the previous one kept as `.prev`; a damaged current file falls
+  back to `.prev` (the runners did not before). The header holds the identity (version 2, with the input files'
+  hashes: a changed LORENE file refuses resume and branch, review 1.14), the clock and the lineage (`started_by`,
+  `resumed_by`, `branched_from`); the control state the 0.9 refined loop kept in output attributes (`horizon_centres`,
+  `excision_radius`, `branch_t0`, `fluid_budget_pending`, review 5.7) is in sections now, and the attributes
+  `horizon_centres` and `excision_radius` are still written for people. Checkpoints of 0.9 (NRCKPT02–05, NRCKFL01,
+  NRCKFT01, Simulation v3) still resume (identity version 1, through `checkpoint::legacy`, for the 0.10 series); the
+  first resume keeps the old file as `<name>.ckpt.v09`, because 0.9 cannot read the new format. **Breaking** for
+  anyone who read the old files directly: 0.9 cannot resume a checkpoint written by 0.10.
+- The `timing` attribute of vacuum runs counts the regridding time once (0.9 added it twice).
 
 ### Removed
 

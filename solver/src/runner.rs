@@ -855,13 +855,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         if refined_fluid_run(rf) {
             return refined_fluid::run_refined_fluid(rf, name, out_dir, attrs, opts, log);
         }
-        if opts.branch_from.is_some() {
-            return Err("--from: branching from a checkpoint is available for stars on refined levels (a refined fluid run); this is a one-level star".into());
-        }
         return crate::run::systems::point_star::run(rf, name, out_dir, attrs, opts, &mut log);
-    }
-    if opts.branch_from.is_some() {
-        return Err("--from: branching from a checkpoint is available for stars on refined levels (a refined fluid run); this is a vacuum run".into());
     }
     crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, opts, &mut log)
 }
