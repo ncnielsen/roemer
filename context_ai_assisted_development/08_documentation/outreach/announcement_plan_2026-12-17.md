@@ -18,7 +18,7 @@ Waiting for format 3 (after the 0.10 branches) would push the launch into Januar
 
 ## Stage 2 draft (r/rust; the same text for users.rust-lang.org later)
 
-**Title:** Roemer: Einstein's equations in Rust, on one consumer GPU, with every GPU result bit-for-bit equal to the CPU
+**Title:** Roemer: Einstein's equations in Rust, on one consumer GPU
 
 Hi all,
 
