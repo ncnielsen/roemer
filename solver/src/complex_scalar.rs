@@ -227,11 +227,19 @@ pub fn noether_charge(g: &Z4cGrid) -> f64 {
 /// the finer box's edge keeps the quarter of its cell outside it, per axis). The coarsest level uses the
 /// trapezoidal rule at its outer faces.
 pub fn noether_charge_tree(r: &RefinedTree) -> f64 {
+    for node in r.levels.iter().flatten() {
+        check_grid(&node.grid);
+    }
+    volume_sum_tree(r, charge_density)
+}
+
+/// ∫ density d³x over a hierarchy of boxes with the weights of [`noether_charge_tree`]; `density` maps a point's row
+/// of fields (Z4c, then the matter's) to the integrand.
+pub(crate) fn volume_sum_tree(r: &RefinedTree, density: fn(&[f64]) -> f64) -> f64 {
     let mut total = 0.0;
     for (l, level) in r.levels.iter().enumerate() {
         for node in level {
             let g = &node.grid;
-            check_grid(g);
             let (n, h, st) = (g.n(), g.h(), g.raw().len() / g.n().pow(3));
             let children: Vec<([f64; 3], f64)> = r.levels.get(l + 1).map(|c| c.iter().map(|cn| (cn.origin, cn.half_width())).collect()).unwrap_or_default();
             let edge = |i: usize| if l == 0 && (i == 0 || i == n - 1) { 0.5 } else { 1.0 };
@@ -260,7 +268,7 @@ pub fn noether_charge_tree(r: &RefinedTree) -> f64 {
                             continue;
                         }
                         let b = g.index(ix, iy, iz);
-                        s += edge(ix) * edge(iy) * edge(iz) * (1.0 - covered) * charge_density(&g.raw()[b..b + st]);
+                        s += edge(ix) * edge(iy) * edge(iz) * (1.0 - covered) * density(&g.raw()[b..b + st]);
                     }
                 }
             }

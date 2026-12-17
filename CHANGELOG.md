@@ -7,6 +7,30 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Proca stars (roadmap 5j, for 0.11), processor and GPU, bit for bit. Built-in matter `proca::ProcaField` (μ, κ): a
+  complex massive vector field with the action of Brito, Cardoso, Herdeiro & Radu 2016 (arXiv:1508.05395),
+  L = −¼ F F̄ − ½ μ² A Ā, evolved in the 3+1 form of Zilhão, Witek & Cardoso 2015 (arXiv:1505.00797, eqs. 2.10–2.16):
+  per real part the scalar potential Φ, the vector potential a_i, the electric field E^i and the variable Z that damps
+  the Gauss constraint D_i E^i + μ² Φ at the rate κ, plus the curl b^i = [ijk] ∂_j a_k (the matter interface passes
+  first derivatives only), 22 fields per point; sources ρ, S_i, S_ij as Sanchis-Gual et al. 2017 (arXiv:1702.04532);
+  the Noether charge `noether_charge`, `noether_charge_tree` and `gauss_constraint_rms`. Module `proca::star`: the
+  spherical fundamental star by shooting in Brito et al.'s polar-areal equations (`ProcaStar::solve` by the central
+  scalar potential |Φ_c|, `ProcaStar::with_frequency` on the branch from the Newtonian limit; M, Q, ω, r₉₉,
+  compactness), its isotropic form, Lorentz-boosted stars and plain superposition (`ProcaStarData`). Run files:
+  `[initial_data] kind = "proca_star"` (`kappa`, `dr`, `[[initial_data.star]]` with `frequency` or
+  `central_potential`, `position`, `velocity`, `phase`); observer `noether` gives t, Q, max_abs_Phi for these runs.
+  GPU: `numerical_relativity_gpu::proca` (μ and κ as exact bit patterns), chosen by `builtin_gpu_matter`, so
+  `device = "gpu"` runs Proca stars. Validation: Sanchis-Gual et al. 2017 Table I, all five models (PS1–PS3 by ω:
+  M = 0.84923, 1.03537, 1.03858 against 0.849, 1.036, 1.039; Q within 0.2 %; √(4π)|Φ_c| = 0.02139, 0.07789, 0.21211
+  against 0.0214, 0.0779, 0.2121; PS4, PS5 on the spiral by |Φ_c|: ω, M, Q = 0.85000, 0.57570, 0.50378 and 0.90000,
+  0.49624, 0.41220 against 0.85, 0.576, 0.504 and 0.90, 0.496, 0.412); M_max = 1.05812 at ω = 0.87362 and
+  Q_max = 1.08799 (Brito et al.: 1.058 at ω ≃ 0.875, 1.088); ω_min = 0.81375 (0.814; M there 0.820, ≈ 0.82); μQ/M → 1 in the Newtonian
+  limit; Brito et al.'s virial relation to 10⁻¹¹. 3D data: Hamiltonian, momentum and Gauss constraints converge at
+  fourth order (at rest and boosted); the right-hand side equals the star's exact rotation ∂_t X_R = ω X_I to fourth
+  order; a stable star (ω = 0.904) on two levels stays in equilibrium over t = 16 (Q within 10⁻⁴, central |Φ| within
+  0.3 %, the Gauss constraint not growing). GPU tests GF29 (right-hand side, Z4c and CCZ4, κ = 0 and 1), GF30 (RK4
+  evolution), GR31 (a refined run file, stopped and resumed), every value equal. Guide chapter "Proca stars".
+  Also: `complex_scalar`'s box-weighted sum is shared (`volume_sum_tree`), results unchanged.
 - Complex scalar fields and boson stars (roadmap 5i, for 0.11), processor and GPU, bit for bit. Built-in matter
   `complex_scalar::ComplexScalarField` (φ = φ_R + iφ_I with momenta Π = n^a∇_aφ and gradients, ten fields per point;
   conventions of Liebling & Palenzuela's review, 2023, eqs. 7–11, and Helfer et al. 2021, eq. 1: L = −½(∇φ̄·∇φ + V),

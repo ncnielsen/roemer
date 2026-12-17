@@ -13,7 +13,7 @@
 //! - **Mesh refinement:** [`refinement_tree`]: nested boxes, boxes that follow punctures or stars, one chain of
 //!   boxes per object merged when they meet, and adaptive regridding from an error criterion.
 //! - **Matter:** [`matter::Matter`], with [`matter::Maxwell`], a real scalar field and the complex scalar field of boson
-//!   stars ([`complex_scalar`], [`boson_star`]) built in. Your own matter (a scalar field, a fluid)
+//!   stars ([`complex_scalar`], [`boson_star`]) and the Proca field of Proca stars ([`proca`]) built in. Your own matter (a scalar field, a fluid)
 //!   implements the trait; on the GPU it also supplies device functions (`numerical_relativity_gpu::GpuMatter`).
 //! - **Fluids:** general-relativistic hydrodynamics in the Valencia formulation on one level ([`fluid3d`]) and on
 //!   refined grids ([`fluid_tree`]), with higher-order numerics ([`fluid_scheme`]), piecewise-polytropic equations
@@ -78,6 +78,8 @@ pub mod extension;
 pub mod maxwell;
 pub mod multigrid;
 pub mod poisson;
+/// A complex massive vector (Proca) field as built-in matter, its Noether charge, and Proca stars ([`proca::star`]).
+pub mod proca;
 pub mod psi4;
 pub mod punctures;
 pub mod radiation;
@@ -105,6 +107,8 @@ mod guide_examples {
     mod black_holes {}
     #[doc = include_str!("../../docs/guide/src/boson-stars.md")]
     mod boson_stars {}
+    #[doc = include_str!("../../docs/guide/src/proca-stars.md")]
+    mod proca_stars {}
     #[doc = include_str!("../../docs/guide/src/initial-data.md")]
     mod initial_data {}
     #[doc = include_str!("../../docs/guide/src/library.md")]
