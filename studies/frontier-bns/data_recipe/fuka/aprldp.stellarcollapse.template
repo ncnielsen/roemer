@@ -1,0 +1,24 @@
+# FUKA/GRHayL parameter file for the 3D APRLDP table (format: eos/dd2.stellarcollapse of FUKA
+# 34513e8; the order of the entries is fixed, comment lines must start in the first column).
+# 04_solve_bns.sh replaces TABLE_PATH with the absolute path of the table.
+
+eos_path: TABLE_PATH
+
+eos_format: stellarcollapse
+
+# GRHayL requires atmosphere values (code units G = c = Msun = 1; T in MeV). rho_atm = 1e-15 is
+# 6.2e2 g/cm^3, above the table's lowest density (114 g/cm^3 = 1.85e-16).
+rho_atm: 1e-15
+Ye_atm: 1.1e-2
+T_atm: 1.1e-2
+
+# -1: use the table's bounds (a rho_min below the table's is raised to it by GRHayL).
+rho_min: 1e-19
+rho_max: -1
+Ye_min: -1
+Ye_max: -1
+T_min: -1
+T_max: -1
+
+# Wen et al. 2026, sec. II.2: "a constant temperature (T = 0.01 MeV), beta-equilibrated slice".
+T_beta: 0.01
