@@ -122,7 +122,7 @@ impl Observer for SimObserver<'_> {
         true
     }
     fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
-        let SystemView::Grid(g) = cx.view;
+        let SystemView::Grid(g) = cx.view else { unreachable!("a Simulation observer on another system") };
         let o = &mut self.0;
         with_view(&g, cx.t, cx.dt, |v, psi4| o.observe(v, psi4));
         Ok(None)
@@ -132,7 +132,7 @@ impl Observer for SimObserver<'_> {
         Ok(true)
     }
     fn log_line(&self, cx: &ObserveCx) -> Option<String> {
-        let SystemView::Grid(g) = cx.view;
+        let SystemView::Grid(g) = cx.view else { unreachable!("a Simulation observer on another system") };
         with_view(&g, cx.t, cx.dt, |v, _| self.0.log_line(v))
     }
     fn save(&self) -> Vec<f64> {

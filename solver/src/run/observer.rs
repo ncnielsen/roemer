@@ -10,6 +10,9 @@ pub struct Shared {
     pub tracked: Vec<[f64; 3]>,
     pub horizon_r: Vec<f64>,
     pub horizon_centre: Vec<[f64; 3]>,
+    /// The rest-mass budget's last row (its counters and rest mass), for the next row's differences (stars on
+    /// refinement boxes).
+    pub budget_rows: Option<(crate::fluid_budget::FluidBudget, Option<f64>)>,
 }
 
 /// What an observer sees at one step.
@@ -73,6 +76,8 @@ pub trait Observer {
     fn restore(&mut self, _v: &[f64], _mode: Restore) -> Result<(), String> {
         Ok(())
     }
+    /// A branch continues this observer (its state taken over): e.g. tracers declare their series again.
+    fn on_branch_kept(&mut self, _out: &mut RunOutput) {}
     /// For a branch whose observer changed: a key under which the original's observer of the same key hands over
     /// its warm start (finding 1.13).
     fn carry_key(&self) -> Option<String> {

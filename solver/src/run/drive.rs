@@ -113,7 +113,9 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         let fresh = !sys.on_device() || s == first || ck_due || slots.iter().any(|sl| sl.obs.is_due(sl.next, t, s)) || s == steps;
         let t0 = Instant::now();
         sys.sync(s, fresh, step_need)?;
-        env.times.add("download", t0);
+        if sys.on_device() {
+            env.times.add("download", t0);
+        }
         // a state that is not finite is never written: the last good checkpoint stays (the check below then stops
         // the run)
         let ck_due = ck_due && {
