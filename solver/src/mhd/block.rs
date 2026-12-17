@@ -255,6 +255,13 @@ impl Block<'_> {
                 }
                 let (f, cp, cm) = v.hlle_mhd(&mf, &l, &r, &fl, &fr, a);
                 let f = if self.scheme.positivity { vc.limit_positivity_mhd(&mf, &st[2], &st[3], &sb[2], &sb[3], &u[bi], &u[ci], a, lambda, f) } else { f };
+                // a face whose flux or speeds are not finite (a state faster than light in the face's metric next to
+                // a young black hole) has no flux, and hands the electric fields no velocity and no speed (review 4.2
+                // of 16 Dec 2026: the hydrodynamic face flux's safeguard, Thierfelder et al. 2011 sec. IV.D, which
+                // this path computes apart from; [`super::finite_face`])
+                if !super::finite_face(&f, cp, cm) {
+                    return FaceData::default();
+                }
                 let fy = if tab { f[0] * if f[0] >= 0.0 { v.ye } else { v.ye_r } } else { 0.0 };
                 FaceData { f, fy, vl: [l[1], l[2], l[3]], vr: [r[1], r[2], r[3]], cp, cm }
             })
@@ -394,7 +401,11 @@ impl Block<'_> {
                     } else {
                         0.25 * (ex[0][0] + ex[0][1] + ex[1][0] + ex[1][1])
                     };
-                    -emf - (g[self.vidx(up)] - g[p]) / h
+                    // an electric field or a rate that is not finite is zero: A_c is never reset, so a NaN here would
+                    // stay in the field for the rest of the run (review 4.2)
+                    let emf = if super::finite(emf) { emf } else { 0.0 };
+                    let r = -emf - (g[self.vidx(up)] - g[p]) / h;
+                    if super::finite(r) { r } else { 0.0 }
                 })
                 .collect();
             kmag[cax * nv..(cax + 1) * nv].copy_from_slice(&rates);
