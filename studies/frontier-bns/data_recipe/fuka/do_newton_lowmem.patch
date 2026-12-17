@@ -1,0 +1,199 @@
+--- a/src_par/do_newton.cpp
++++ b/src_par/do_newton.cpp
+@@ -26,6 +26,9 @@
+ 
+ #include <chrono>
+ #include <fstream>
++#include <algorithm>
++#include <cstdlib>
++#include <string>
+ 
+ namespace Kadath {
+ extern "C" {
+@@ -167,20 +170,33 @@
+ 
+   auto begin = std::chrono::system_clock::now();
+ 
+-  // actually compute the local cols of J
+-  std::vector<Array<double>> col_J;
+-  for(int j = 0; j < ncol_in; ++j) {
+-    col_J.push_back(do_col_J(globcol_in[j]));
+-  }
++  // low-memory patch: the original kept every local column twice (a
++  // std::vector<Array<double>> col_J, which also copies itself when it grows,
++  // and J_in) until the end of the function. Write each column straight into
++  // J_in instead: one copy of the matrix.
++  //
++  // KADATH_LINSOLVE=1d : factor J_in on the 1 x nproc grid it was built on,
++  //                      no redistribution (peak ~ 1 x the matrix).
++  // otherwise (2d)     : redistribute to the 2d grid in column chunks
++  //                      (peak ~ 2 x the matrix instead of ~ 5 x).
++  const char* linsolve_env = std::getenv("KADATH_LINSOLVE");
++  const bool solve_1d = (solver == NEWTON_RAPHSON) && linsolve_env &&
++                        (std::string(linsolve_env) == "1d");
++  if (rank == 0)
++    std::cout << "Linear solve: " << (solve_1d ? "1d grid, no redistribution" : "2d grid, chunked redistribution") << endl;
+ 
+   // distributed storage for local columns of J
+   // we need col major order!
+-	Array<double> J_in (ncol_in, nrow_in);
++	// (plain std::vector, not Kadath's Array: Array memory goes to Kadath's pool
++	// (memory.hpp) and is never given back, so every system of another size
++	// (stage, resolution) would keep its matrices allocated for the whole run)
++	std::vector<double> J_in (size_t(ncol_in) * size_t(nrow_in));
+ 
+   // every proc spans all rows in this case because of the 1d processor grid
+   for(int j = 0; j < ncol_in; ++j) {
++    Array<double> col (do_col_J(globcol_in[j]));
+     for(int i = 0; i < nrow_in; ++i) {
+-      J_in.set(j,i) = col_J[j](i);
++      J_in[size_t(j) * nrow_in + i] = col(i);
+     }
+   }
+ 
+@@ -191,6 +207,49 @@
+   Array<int> J_desc_in(9);
+   descinit_ (J_desc_in.set_data(), &m, &n, &bsize, &bsize, &zero_i, &zero_i, &ictxt_in, &nrow_in, &info);
+ 
++  // the full solution, on every rank
++  Array<double> X(n);
++
++  if (solve_1d) {
++    // right-hand side: one process row, so every rank has all m rows locally
++    // (local index = global index); the single column lives on process column 0
++    Array<double> B1 (nrow_in);
++    for(int i = 0; i < nrow_in; ++i)
++      B1.set(i) = second(i);
++
++    Array<int> B1_desc(9);
++    descinit_ (B1_desc.set_data(), &m, &one_i, &bsize, &bsize, &zero_i, &zero_i, &ictxt_in, &nrow_in, &info);
++
++    if (rank == 0)
++      std::cout << "Load Jacobian: " << elapsed_time(begin) << " seconds (rank 0)" << endl;
++    begin = std::chrono::system_clock::now();
++
++    Array<int> ipiv (nrow_in + bsize);
++    pdgesv_ (&n, &one_i,
++             J_in.data(), &one_i, &one_i, J_desc_in.set_data(),
++             ipiv.set_data(),
++             B1.set_data(), &one_i, &one_i, B1_desc.set_data(), &info);
++
++    // the solution (and info) are on process (0,0) of the 1 x nproc grid
++    int root = blacs_pnum_ (&ictxt_in, &zero_i, &zero_i);
++    MPI_Bcast (&info, 1, MPI_INT, root, MPI_COMM_WORLD);
++    if(info != 0) {
++      if (rank == 0)
++        std::cout << "Jacobian is singular! Stopping." << endl;
++      MPI_Barrier(MPI_COMM_WORLD);
++      abort();
++    }
++    MPI_Bcast (B1.set_data(), m, MPI_DOUBLE, root, MPI_COMM_WORLD);
++    for(int i = 0; i < n; ++i)
++      X.set(i) = B1(i);
++
++    std::vector<double>().swap(J_in);
++
++    if (rank == 0)
++      std::cout << "Inverting the matrix: " << elapsed_time(begin) << " seconds" << endl;
++    begin = std::chrono::system_clock::now();
++  }
++  else {
+   // create the compute processor grid
+ 	int ictxt;
+ 
+@@ -214,19 +273,27 @@
+ 
+   // local copy of J for the computation
+   // we need col major order!
+-	Array<double> J (ncol, nrow);
++	std::vector<double> J (size_t(ncol) * size_t(nrow));
+ 
+   // descriptor of J
+   Array<int> J_desc(9);
+   descinit_ (J_desc.set_data(), &m, &n, &bsize, &bsize, &zero_i, &zero_i, &ictxt, &nrow, &info);
+ 
+-  // now distribute J_in over the compute grid to J
+-  pdgemr2d_ (&m, &n,
+-             J_in.set_data(), &one_i , &one_i, J_desc_in.set_data(),
+-             J.set_data(), &one_i , &one_i, J_desc.set_data(),
+-             &ictxt);
++  // now distribute J_in over the compute grid to J, in chunks of columns:
++  // pdgemr2d allocates a send and a receive buffer as large as the local
++  // parts of the (sub)matrix it moves, i.e. 2 more copies of the matrix if
++  // it is moved in one call
++  const int chunk = bsize * nproc;
++  for(int j0 = 0; j0 < n; j0 += chunk) {
++    int w = std::min(chunk, n - j0);
++    int ja = j0 + 1;
++    pdgemr2d_ (&m, &w,
++               J_in.data(), &one_i , &ja, J_desc_in.set_data(),
++               J.data(), &one_i , &ja, J_desc.set_data(),
++               &ictxt);
++  }
+ 
+-  J_in.delete_data();
++  std::vector<double>().swap(J_in);
+ 
+   // local rows of B
+ 	int nrow_B = numroc_ (&m, &bsize, &prow, &zero_i, &nprow);
+@@ -284,7 +351,7 @@
+     char trans = 'T';
+     pdgemv_(&trans, &m, &n,
+             &one_d,
+-            J.set_data(), &one_i, &one_i, J_desc.set_data(),
++            J.data(), &one_i, &one_i, J_desc.set_data(),
+             B.set_data(), &one_i, &one_i, B_desc.set_data(), &one_i,
+             &zero_d,
+             JTB.set_data(), &one_i, &one_i, JTB_desc.set_data(), &one_i);
+@@ -293,13 +360,13 @@
+     char no_trans = 'N';
+     pdgemm_ (&trans, &no_trans,
+              &n, &n, &m, &one_d,
+-             J.set_data(), &one_i, &one_i, J_desc.set_data(),
+-             J.set_data(), &one_i, &one_i, J_desc.set_data(),
++             J.data(), &one_i, &one_i, J_desc.set_data(),
++             J.data(), &one_i, &one_i, J_desc.set_data(),
+              &zero_d,
+              JTJ.set_data(), &one_i, &one_i, JTJ_desc.set_data());
+ 
+   	// solve the linear system
+-    Array<int> ipiv (n);
++    Array<int> ipiv (n + bsize);
+ 
+     pdgesv_ (&n, &one_i,
+              JTJ.set_data(), &one_i, &one_i, JTJ_desc.set_data(),
+@@ -312,10 +379,10 @@
+ 
+   if(solver == NEWTON_RAPHSON) {
+   	// solve the linear system
+-    Array<int> ipiv (n);
++    Array<int> ipiv (n + bsize);
+ 
+     pdgesv_ (&n, &one_i,
+-             J.set_data(), &one_i, &one_i, J_desc.set_data(),
++             J.data(), &one_i, &one_i, J_desc.set_data(),
+              ipiv.set_data(),
+              B.set_data(), &one_i, &one_i, B_desc.set_data(), &info);
+   }
+@@ -366,8 +433,7 @@
+                  recv.data(), n_elements.data(), disp.data(), MPI_DOUBLE,
+                  MPI_COMM_WORLD);
+ 
+-  // rearrange data to correct ordering
+-  Array<double>  X(n);
++  // rearrange data to correct ordering (X is declared above)
+ 
+   for(int i = 0; i < nprow; ++i) {
+     for(int j = 0; j < npcol; ++j) {
+@@ -390,8 +456,10 @@
+     }
+   }
+ 
+-	blacs_gridexit_ (&ictxt_in);
+ 	blacs_gridexit_ (&ictxt);
++  } // end of the 2d solve
++
++	blacs_gridexit_ (&ictxt_in);
+ 
+ 	int conte = 0;
+ 	espace.xx_to_vars_variable_domains (this, X, conte);
