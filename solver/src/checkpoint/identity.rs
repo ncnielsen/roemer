@@ -9,7 +9,7 @@
 //! - **state**: what defines the evolved state and its layout: `[grid]`, `[initial_data]`, the formulation (`[gauge]
 //!   scheme` and the initial lapse), `cowling`, the fluid's ghost cells, and which physics is present (the fluid
 //!   and its equation of state). Resume and branch both need it equal.
-//! - **numerics**: `[evolution]` t_end, courant, dissipation; the fluid's numerics (reconstruction, Riemann solver,
+//! - **numerics**: `[evolution]` t_end, courant, dissipation (and dissipation_shift_weight when given); the fluid's numerics (reconstruction, Riemann solver,
 //!   positivity, excision lapse, atmosphere); the gauge's parameters. Resume needs it equal; a branch may change it.
 //! - **observers**: one line per `[[observe]]` (kind, every, its keys sorted, typed). Resume needs them equal; a
 //!   branch carries observers over by their text.
@@ -452,6 +452,10 @@ pub fn numerics(rf: &RunFile) -> String {
     t.kv("t_end", f(e.t_end));
     t.kv("courant", f(e.courant));
     t.kv("dissipation", f(e.dissipation));
+    // only when given, so that identities of runs without it are unchanged
+    if rf.gauge.params.ko_shift_weight != 0.0 {
+        t.kv("dissipation_shift_weight", f(rf.gauge.params.ko_shift_weight));
+    }
     t.section("gauge");
     let p = &rf.gauge.params;
     t.kv("kappa1", f(p.kappa1));
