@@ -141,6 +141,26 @@ impl Gpu {
     pub fn load(&self, src: &str, names: &[&str]) -> Result<Vec<CudaFunction>, String> {
         device::compile(&self.ctx, src, names)
     }
+
+    /// [`Gpu::load`] with the functions looked up by name ([`NamedKernels::get`]) instead of by their position in
+    /// `names`: one list, no hand-numbered slots (a kernel added to the list cannot shift another's index).
+    pub fn load_named(&self, src: &str, names: &[&str]) -> Result<NamedKernels, String> {
+        let f = self.load(src, names)?;
+        Ok(NamedKernels { names: names.iter().map(|n| n.to_string()).collect(), f })
+    }
+}
+
+/// Compiled kernels by name ([`Gpu::load_named`]).
+pub struct NamedKernels {
+    names: Vec<String>,
+    f: Vec<CudaFunction>,
+}
+
+impl NamedKernels {
+    /// The function `name`; an error if it was not in the loaded list.
+    pub fn get(&self, name: &str) -> Result<CudaFunction, String> {
+        self.names.iter().position(|n| n == name).map(|i| self.f[i].clone()).ok_or_else(|| format!("kernel {name} was not loaded"))
+    }
 }
 
 /// The formulation in the kernels' flag word (`harmonic + 2 × scheme`): 0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN.

@@ -756,11 +756,12 @@ extern "C" __global__ void m1_faces(const double* __restrict__ rad, const double
 }
 
 // m1::rates and m1::update_cell of every active cell: out = the new state (base on the ghosts); with final, the
-// limits of the exchange (m1::theta) and the exchange applied to the fluid (u, D Y_e), as FluidTree's m1_box
+// limits of the exchange (m1::theta, on CellFluid::tau_fluid) and the exchange applied to the fluid (u, D Y_e), as
+// FluidTree's m1_box
 extern "C" __global__ void m1_update(const double* __restrict__ base, const double* cur, const double* __restrict__ mo, const double* __restrict__ faces,
                                      const double* __restrict__ co, const double* __restrict__ q, const double* __restrict__ met, double* out, int nc, int ghost,
                                      double h, double dt, const double* __restrict__ prm, int fin, double* __restrict__ u, double* __restrict__ dye,
-                                     int* __restrict__ fallbacks) {
+                                     int* __restrict__ fallbacks, const double* __restrict__ bc, int mag) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -791,7 +792,9 @@ extern "C" __global__ void m1_update(const double* __restrict__ base, const doub
         m1_exchange_of(delta, ex);
         double* uu = u + p * 5;
         double th[2];
-        m1_theta(prm, ex, uu[4], uu[0], dye[p], th);
+        // the fluid's part of τ (with a field, mag: τ less the field's energy from the cells' bc; review 4.5)
+        double tf = mag ? uu[4] - fl_tau_em(m, q + p * 5, bc + p * 3) : uu[4];
+        m1_theta(prm, ex, tf, uu[0], dye[p], th);
         if (th[0] < 1.0 || th[1] < 1.0) {
             for (int v = 0; v < M1_NR; v++) {
                 double w = base[p * M1_NR + v] + dt * rate[v];

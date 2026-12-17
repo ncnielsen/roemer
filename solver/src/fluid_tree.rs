@@ -50,6 +50,12 @@ use crate::refinement::Refined;
 use crate::refinement_tree::{FollowTarget, RefinedTree};
 use crate::z4c::Z4cParams;
 
+/// Parent cells left out of [`CellFluid::covered`] inside the edge of a child's active region: one for the
+/// prolongation of the child's ghost cells (its limited slope reads the neighbouring parent cell) and three for the
+/// widest reconstruction (WENO-Z, cells c − 3 .. c + 2), so that an atmosphere reset in a covered cell changes no
+/// parent value the child reads in the stage it happens (main's constant of 16 Dec 2026).
+pub const COVERED_MARGIN: usize = 4;
+
 /// The fluid on every box of a refinement tree, with the tree's spacetime.
 pub struct FluidTree {
     pub tree: RefinedTree,
@@ -78,11 +84,18 @@ pub struct FluidTree {
     /// Cell-species where the implicit solve fell back to χ = 1/3 (a count over the run).
     pub m1_fallbacks: usize,
     /// Cell updates where the implicit solve failed with χ = 1/3 too and took the fluid-frame estimate
-    /// ([`crate::m1::FAILED`]; a count over the run, not in checkpoints yet).
+    /// ([`crate::m1::FAILED`]; a count over the run: in the M1 `neutrinos` series and, through the output's attribute
+    /// `m1_failures`, in checkpoints).
     pub m1_failures: usize,
     /// The radiation that left through level 0's outer boundary since M1 was switched on (code units): energy Σ E,
     /// momentum Σ F_i, lepton number N_νe − N_ν̄e.
     pub m1_left: [f64; 5],
+    /// Failed magnetised recoveries in covered cells reset to the atmosphere in the steps so far (of this object:
+    /// not kept in checkpoints), [`FluidTree::covered_resets`].
+    pub resets_covered: u64,
+    /// Failed magnetised recoveries in the strong field reset to the atmosphere in the steps so far
+    /// ([`FluidTree::strong_field_resets`]; not kept in checkpoints).
+    pub resets_strong: u64,
     /// Tests only: the fluid's own step skipped (the matter changes only by the neutrinos' exchange), so that the
     /// coupling's budget can be checked without the fluid's flow through the outer boundary.
     #[doc(hidden)]
@@ -313,7 +326,7 @@ impl FluidTree {
             }
         }
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
-        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new(), leakage: None, m1: None, own_rad: Vec::new(), up_rad: Vec::new(), m1_fallbacks: 0, m1_failures: 0, m1_left: [0.0; 5], radiation_only: false };
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new(), leakage: None, m1: None, own_rad: Vec::new(), up_rad: Vec::new(), m1_fallbacks: 0, m1_failures: 0, m1_left: [0.0; 5], resets_covered: 0, resets_strong: 0, radiation_only: false };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
             for c in 0..ft.fluids[l].len() {
@@ -401,12 +414,69 @@ impl FluidTree {
         (cell_offset(p, ch).map(|o| o + g / 2 - 1), (ch.nc - 2 * g) / 2)
     }
 
+    /// The cells of box (l, i) that lie at least [`COVERED_MARGIN`] cells inside the parent cells covered by a
+    /// child's active cells ([`CellFluid::covered`]; empty when there are none). Main's rule of 16 Dec 2026.
+    pub fn covered_mask(&self, l: usize, i: usize) -> Vec<bool> {
+        let kids = self.children(l, i);
+        let nc = self.fluids[l][i].nc;
+        let inner: Vec<([usize; 3], usize)> = kids.iter().map(|&c| self.covered(l + 1, c)).filter(|&(_, m)| m > 2 * COVERED_MARGIN).collect();
+        if inner.is_empty() {
+            return Vec::new();
+        }
+        let mut mask = vec![false; nc * nc * nc];
+        for (off, m) in inner {
+            // parent cells off + 1 .. off + m per axis are covered; the outer COVERED_MARGIN layers are left out
+            let (lo, hi) = (COVERED_MARGIN + 1, m - COVERED_MARGIN);
+            for i in lo..=hi {
+                for j in lo..=hi {
+                    for k in lo..=hi {
+                        mask[((off[0] + i) * nc + off[1] + j) * nc + off[2] + k] = true;
+                    }
+                }
+            }
+        }
+        mask
+    }
+
+    /// Set every box's [`CellFluid::covered`] for the current layout (magnetised runs: only the magnetised recovery
+    /// reads it on this branch).
+    pub fn refresh_covered(&mut self) {
+        for l in 0..self.fluids.len() {
+            for i in 0..self.fluids[l].len() {
+                let mask = self.covered_mask(l, i);
+                self.fluids[l][i].covered = mask;
+            }
+        }
+    }
+
+    /// Failed magnetised recoveries in covered cells reset to the atmosphere ([`CellFluid::covered`]) in the steps
+    /// so far.
+    pub fn covered_resets(&self) -> u64 {
+        self.resets_covered
+    }
+
+    /// Failed magnetised recoveries in the strong field reset to the atmosphere ([`CellFluid::strong_sqrt_gamma`],
+    /// [`crate::fluid_cells::NEAR_HORIZON`]) in the steps so far.
+    pub fn strong_field_resets(&self) -> u64 {
+        self.resets_strong
+    }
+
     /// One step of the coarsest level by `dt` (level l takes 2^l steps).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
         if self.own.len() != self.fluids.len() || self.own.iter().zip(&self.fluids).any(|(a, b)| a.len() != b.len()) {
             self.reset_registers();
         }
+        let magnetised = self.fluids[0][0].mhd.is_some();
+        if magnetised {
+            self.refresh_covered();
+        }
         self.advance(0, 0, dt, None)?;
+        if magnetised {
+            for f in self.fluids.iter_mut().flatten() {
+                self.resets_covered += std::mem::take(&mut f.covered_resets);
+                self.resets_strong += std::mem::take(&mut f.strong_resets);
+            }
+        }
         self.tree.t += dt;
         Ok(())
     }
@@ -1111,6 +1181,10 @@ impl FluidTree {
             self.fluids[l][i].refresh_metric(&self.tree.levels[l][i].grid);
         }
         let f = &mut self.fluids[l][i];
+        if f.mhd.is_some() {
+            // the cells' field on the metric just taken: the field's part of τ stays out of the cooling's limit
+            f.refresh_fields();
+        }
         for _ in 0..lk.sweeps {
             let k = crate::neutrinos::opacities(f, &params);
             f.tau = crate::neutrinos::sweep(f, &k);

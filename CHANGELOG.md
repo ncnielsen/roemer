@@ -262,7 +262,7 @@ All notable changes are recorded here. The format follows
   stream through), and the event was counted with the harmless fall-back to χ = 1/3. Now the species takes R22's
   fluid-frame estimate (their initial guess, sec. 3.2.4; exact only to leading order in v, which is why R22 use it
   only as a guess) and the event is counted apart: `m1::FAILED`, `StepResult::failures`, `FluidTree::m1_failures`
-  (not in checkpoints yet). CPU and GPU (`m1.cu`, a second device counter). Test
+  (in checkpoints and the output since: below). CPU and GPU (`m1.cu`, a second device counter). Test
   `a_failed_implicit_solve_still_exchanges_and_is_counted`. Review 4.3 of 16 Dec 2026 (by the author with the
   assistance of an AI).
 - M1: R22's second blackbody (sec. 3.2.2 ii–iii), listed as open, is in (`[neutrinos] weak_equilibrium`, default
@@ -295,6 +295,44 @@ All notable changes are recorded here. The format follows
   failed recovery (main's `CellFluid` recovery, 16 Dec): when the branch meets main, the magnetised recovery's error
   (`CellFluid`'s `to_prim_mhd_t` call) must go through them as the fluid's does; and the fluid's cold-recovery cap
   W ≤ 10 (IllinoisGRMHD's limits, W ≤ 10, already apply to magnetised cells by default). Review 4.2 of 16 Dec 2026 (by the author with the assistance of an AI).
+- GRMHD with neutrinos: the τ ≥ 0 limits of the neutrinos' exchange took τ with the field's energy in it, so
+  magnetic energy could pay for radiated energy and a magnetically dominated cell's fluid energy go negative. Now
+  M1's limit of the energy and momentum exchange (θ_E, `m1::theta`) and the leakage's semi-implicit cooling
+  (`neutrinos::apply_sources`) act on the fluid's part of τ, τ − √γ (B² + E²)/2 with E = −v × B (`mhd::tau_em`, the
+  electromagnetic part of `to_cons_mhd`'s τ; `CellFluid::tau_fluid`), from the cells' field on the step's metric
+  (`refresh_fields` before the neutrinos' step). Without a field nothing changes, bit for bit. CPU and GPU
+  (`fl_tau_em` in `fluid.cu`; `m1_update` and `lk_source` take the cells' field), equal bit for bit. Tests
+  `m1_exchange_leaves_the_magnetic_energy_alone` and `leakage_cooling_leaves_the_magnetic_energy_alone` (b²/(2p) = 10,
+  the fluid's τ cut to 10⁻⁶ and 10⁻⁹ of itself: before, the fluid's τ ended at −8 × 10⁻⁵ and −3 × 10⁻⁵ of the
+  field's; now ≥ 0), GPU test `gpu_neutrino_limits_leave_the_magnetic_energy_alone` (emulated). Review 4.5 of 16 Dec
+  2026 (by the author with the assistance of an AI).
+- GRMHD: main's covered-cell and strong-field resets of a failed recovery (16 Dec 2026, `CellFluid`'s recovery on
+  main) now apply to the magnetised recovery (the open point of the review 4.2 entry above), the magnetised path only:
+  in a magnetised run a failed recovery in a cell at least `fluid_tree::COVERED_MARGIN` = 4 cells inside a finer
+  box's active cells (`CellFluid::covered`, `FluidTree::covered_mask`, set before each step), or with the excision on
+  where √γ > `fluid_cells::STRONG_FIELD_SQRT_GAMMA` = 30 or within `fluid_cells::NEAR_HORIZON` = 1.2 excision radii,
+  gives the atmosphere and is counted (`FluidTree::covered_resets`, `strong_field_resets`; the output's attributes
+  `covered_resets` and `strong_field_resets`, which also carry them through checkpoints); elsewhere it still stops
+  the run. The same constants and rules as main, so the two meet without a conflict of meaning; the hydrodynamic
+  recovery of this branch is untouched (it takes main's when the branches merge; main's run loop and budget series
+  are not brought here). CPU and GPU (`mh_recover` in `mhd.cu`: the covered cells per box, `FP_STRONG` in
+  `fluid_cells.cu`, the counts in the recovery's flags), equal bit for bit. Tests
+  `a_failed_magnetised_recovery_in_a_covered_cell_is_reset_not_fatal` (a NaN in a covered cell: the state after 3
+  steps equal to the clean run's bit for bit; an uncovered NaN stops the run),
+  `a_failed_magnetised_recovery_in_the_strong_field_is_reset_not_fatal`, GPU test
+  `gpu_magnetised_recovery_resets_match_cpu` (emulated, the counts equal).
+- M1: `FluidTree::m1_failures` (the failed implicit solves, review 4.3) is now in the run's output and survives a
+  resume: the M1 `neutrinos` series ends with the columns `m1_fallbacks` and `m1_failures` (the run's counts so far),
+  and the output's attributes `m1_fallbacks`, `m1_failures` are set before each checkpoint and at the end; a resumed
+  run reads `m1_failures` back from the checkpoint's output, so the checkpoint's binary layout is unchanged. Tests
+  `counters_outside_the_checkpoint_layout_survive_a_resume`, `m1_from_a_run_file_stops_and_resumes_bit_for_bit` (the
+  columns and attributes equal straight and resumed).
+- GRMHD with neutrinos, checked: after the neutrinos' exchange in strongly magnetised cells (b²/(2p) from 0.8 to 10)
+  the magnetised recovery fails no more often than without neutrinos (none of 64 cells with M1, leakage or neither;
+  4 steps each). Test `the_magnetised_recovery_after_the_neutrino_exchange_fails_no_more_often`.
+- GPU: the refined fluid's kernels are looked up by name from one list (`kernel_set!` in `gpu/src/fluid_tree.rs`,
+  `Gpu::load_named`, `NamedKernels`), not by hand-numbered slots of the compiled list (two slots collided when the
+  GRMHD and M1 branches were merged). Test `the_kernel_lists_name_each_kernel_once`.
 - Refined fluid runs with a higher-order reconstruction (WENO-Z, PPM, MP5: four ghost layers) resumed from a
   checkpoint rebuilt their boxes' fluids with two ghost layers, so the resumed run counted other cells as active and
   differed from the run straight through (`runner::refined_fluid`'s checkpoint reader now keeps the run's scheme).

@@ -86,6 +86,11 @@ impl FluidTree {
         if !self.cowling {
             self.fluids[l][i].refresh_metric(&self.tree.levels[l][i].grid);
         }
+        if self.fluids[l][i].mhd.is_some() {
+            // the cells' field from the magnetic state on the metric just taken: the field's part of τ, left out of
+            // the exchange's limit (review 4.5)
+            self.fluids[l][i].refresh_fields();
+        }
         let f = &self.fluids[l][i];
         let Eos::Tabulated(t) = &f.eos else { return Err("M1 needs a tabulated equation of state".into()) };
         let table = t.table;
@@ -99,7 +104,7 @@ impl FluidTree {
             let comp = table.composition_at(rho, f.temp[p], f.ye[p]);
             m1::coefficients(&prm, rho, f.temp[p], f.ye[p], &comp, &m1::number_and_energy(r, mo, f.metric[p].sqrtg), dt, Some(table))
         };
-        let fluid = |p: usize| [f.u[p][4], f.u[p][0], f.dye[p]];
+        let fluid = |p: usize| [f.tau_fluid(p), f.u[p][0], f.dye[p]];
         let mut fill = |u: &mut [Rad], frac: f64| match parent {
             Some(p) => Self::fill_rad_ghosts(f, u, p, p.s0 + frac * p.ds),
             None => m1::outflow(&cells, u),

@@ -495,14 +495,15 @@ extern "C" __global__ void mh_vmetric(const double* __restrict__ vert, double* _
 // Y_e = D Y_e / D clamped, *ye_out and *lt_out the cell's primitive Y_e and ln T, the atmosphere's where it became
 // atmosphere)
 __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, double oy, double oz, const double* fp, const double* m, const double* u, const double* b,
-                                          const double* guess, double* q, int tab, double dye, double* ye_out, double* lt_out, const double* lim, int* changed) {
+                                          const double* guess, double* q, int tab, double dye, double* ye_out, double* lt_out, const double* lim, int* changed,
+                                          const int* cov) {
     *changed = 0;
     double ye = 0.0;
     if (tab) ye = eos_clamp_ye(u[0] > 0.0 ? dye / u[0] : 0.0);
     double gamma = tab ? ye : fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
     double atm_ye = tab ? eos_atm_ye(rho_atm) : 0.0;
     double atm_lt = tab ? EOS_TAB[1] : 0.0;
-    bool inside = false;
+    bool inside = false, near = false;
     if (radius > 0.0) {
         int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
         double o[3] = {ox, oy, oz};
@@ -513,12 +514,17 @@ __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, d
             d += t * t;
         }
         inside = d < radius * radius;
+        double rn = NEAR_HORIZON * radius;
+        near = d < rn * rn;
     }
     if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
     double lt;
     int ch;
     if (mh_to_prim(gamma, rho_atm, fp + FP_ATM, m, u, b, guess, q, &lt, lim[0], (int)lim[1], lim[2], &ch) != 0) {
         if (inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
+        // CellFluid::covered (3) and CellFluid::strong_field (4): the atmosphere, counted (main's resets of 16 Dec 2026)
+        if (cov[p] != 0) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 3; }
+        if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 4; }
         return 1;
     }
     if (q[0] <= rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0) {
@@ -532,22 +538,25 @@ __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, d
     return 0;
 }
 
-// fc_to_prim with the field
+// fc_to_prim with the field; err[2], err[3] count the covered and strong-field resets (cov: CellFluid::covered)
 extern "C" __global__ void mh_to_prim_cells(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, int nc,
                                             double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
-                                            const double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab, const double* __restrict__ lim) {
+                                            const double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab, const double* __restrict__ lim,
+                                            const int* __restrict__ cov) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     double guess[5], out[5], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
     int ch;
-    int r = mh_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch);
+    int r = mh_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch, cov);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1));
         return;
     }
     if (r == 2) err[1] = 1;
+    if (r == 3) atomicAdd(err + 2, 1);
+    if (r == 4) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
     if (tab) {
         ye[p] = y;
@@ -558,7 +567,8 @@ extern "C" __global__ void mh_to_prim_cells(const double* __restrict__ u, double
 // fc_update_prim with the field (atmosphere cells made consistent with their field)
 extern "C" __global__ void mh_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
-                                          double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab, const double* __restrict__ lim) {
+                                          double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab, const double* __restrict__ lim,
+                                          const int* __restrict__ cov) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -566,12 +576,14 @@ extern "C" __global__ void mh_update_prim(double* __restrict__ u, double* __rest
     double guess[5], out[7], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
     int ch;
-    int r = mh_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch);
+    int r = mh_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch, cov);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1));
         return;
     }
     if (r == 2) err[1] = 1;
+    if (r == 3) atomicAdd(err + 2, 1);
+    if (r == 4) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
     if (tab) {
         ye[p] = y;

@@ -41,6 +41,34 @@ use rayon::prelude::*;
 /// [`crate::fluid_scheme`] take 4: [`FluidScheme::ghost`]).
 pub const GHOST: usize = 2;
 
+/// √γ (= ψ⁶ in conformally flat terms) above which a failed magnetised recovery is reset to the atmosphere instead
+/// of stopping the run, when the excision is on, whether or not a horizon has been found (main's rule for the
+/// hydrodynamic recovery since 16 Dec 2026, the same constant). The test resembles IllinoisGRMHD's `Psi6threshold`
+/// ("where Psi^6 > Psi6threshold, we assume we're inside the horizon in the primitives solver, and certain limits
+/// are relaxed or imposed"), but there it only changes the limits on momentum and pressure; IllinoisGRMHD never
+/// resets such a cell to atmosphere. The reset is this software's own choice. 30 lies above √γ anywhere in a neutron
+/// star (a few) and below its values at a newly formed horizon (the 0.9 BNS benchmark: √γ ≈ 41 at α ≈ 0.20 just
+/// outside the excised radius, where its recovery failed).
+pub const STRONG_FIELD_SQRT_GAMMA: f64 = 30.0;
+
+/// A failed magnetised recovery within this factor of the excision radius (the latest horizon's) is reset to the
+/// atmosphere (the horizon grows as it accretes between searches; the cells just outside it are in the strong
+/// field).
+pub const NEAR_HORIZON: f64 = 1.2;
+
+/// What a cell's recovery did (the magnetised recovery's resets; the hydrodynamic one only `Ok` and `Excised`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Recovered {
+    /// The primitives of its conserved variables.
+    Ok,
+    /// The atmosphere of the hydro-excision.
+    Excised,
+    /// The atmosphere after a failed recovery in a covered cell ([`CellFluid::covered`]).
+    Covered,
+    /// The atmosphere after a failed recovery in the strong field ([`CellFluid::strong_field`]).
+    Strong,
+}
+
 /// Face fluxes per axis: entry `idx(i, j, k)` of axis `a` is the flux through the low face (along `a`) of cell
 /// (i, j, k); set for the faces of the active cells, zero elsewhere.
 pub type Faces = [Vec<Cons5>; 3];
@@ -65,6 +93,22 @@ pub struct CellFluid {
     pub excision_radius: f64,
     pub excision_centre: [f64; 3],
     pub excised: bool,
+    /// The cells lying deep under a finer box's active cells (set by [`crate::fluid_tree::FluidTree`] before each
+    /// step; empty: none). Their values are replaced by the restriction from the finer box after its steps, so a
+    /// failed *magnetised* recovery there gives the atmosphere (q, and u in [`CellFluid::update_primitives`])
+    /// instead of an error, and is counted in `covered_resets` (Carpet's GRHydro likewise skips points restricted
+    /// from a finer level when it checks for failures). The rule of main's hydrodynamic recovery since 16 Dec 2026,
+    /// brought to the magnetised one only (the hydrodynamic recovery of this branch takes it with main's merge).
+    pub covered: Vec<bool>,
+    /// Failed magnetised recoveries in `covered` cells reset to the atmosphere (moved into
+    /// [`crate::fluid_tree::FluidTree::covered_resets`] after each step).
+    pub covered_resets: u64,
+    /// √γ above which a failed magnetised recovery is taken to lie in the strong field at or near a horizon and
+    /// gives the atmosphere ([`STRONG_FIELD_SQRT_GAMMA`] by default; [`CellFluid::strong_field`]).
+    pub strong_sqrt_gamma: f64,
+    /// Failed magnetised recoveries reset to the atmosphere in the strong field (moved into
+    /// [`crate::fluid_tree::FluidTree::strong_field_resets`] after each step).
+    pub strong_resets: u64,
     /// The numerics at the faces ([`crate::fluid_scheme`]); fixes the ghost layers ([`CellFluid::ghost`]).
     pub scheme: FluidScheme,
     /// Δt of the current Runge–Kutta step (the positivity limiter's Δt/Δx), set by the tree's steps.
@@ -191,6 +235,10 @@ impl CellFluid {
             excision_radius: 0.0,
             excision_centre: [0.0; 3],
             excised: false,
+            covered: Vec::new(),
+            covered_resets: 0,
+            strong_sqrt_gamma: STRONG_FIELD_SQRT_GAMMA,
+            strong_resets: 0,
             scheme,
             stage_dt: 0.0,
             metric: Self::metric_from(grid),
@@ -430,10 +478,37 @@ impl CellFluid {
         self.metric[p].sqrtg
     }
 
-    fn inside_horizon(&self, p: usize) -> bool {
+    fn excision_distance2(&self, p: usize) -> f64 {
         let x = self.centre_of(p);
-        let d: f64 = (0..3).map(|a| (x[a] - self.excision_centre[a]).powi(2)).sum();
-        d < self.excision_radius * self.excision_radius
+        (0..3).map(|a| (x[a] - self.excision_centre[a]).powi(2)).sum()
+    }
+
+    fn inside_horizon(&self, p: usize) -> bool {
+        self.excision_distance2(p) < self.excision_radius * self.excision_radius
+    }
+
+    /// Whether cell `p` lies in the strong field where a failed magnetised recovery gives the atmosphere (the
+    /// excision on): √γ above `strong_sqrt_gamma` (no horizon needed), or within [`NEAR_HORIZON`] times the
+    /// excision radius (also outside the horizon, between 1 and 1.2 of its radius). See [`STRONG_FIELD_SQRT_GAMMA`].
+    fn strong_field(&self, p: usize) -> bool {
+        if self.excision_lapse <= 0.0 {
+            return false;
+        }
+        if self.metric[p].sqrtg > self.strong_sqrt_gamma {
+            return true;
+        }
+        let rn = NEAR_HORIZON * self.excision_radius;
+        self.excision_radius > 0.0 && self.excision_distance2(p) < rn * rn
+    }
+
+    /// The flags of a recovery.
+    fn note(&mut self, r: Recovered) {
+        match r {
+            Recovered::Ok => {}
+            Recovered::Excised => self.excised = true,
+            Recovered::Covered => self.covered_resets += 1,
+            Recovered::Strong => self.strong_resets += 1,
+        }
     }
 
     /// The primitives at cell `p` from `u`, `guess` the last primitives there; the decisions of
@@ -448,7 +523,7 @@ impl CellFluid {
     #[allow(clippy::type_complexity)]
     /// With the field also whether IllinoisGRMHD's limits changed the primitives ([`crate::mhd::MhdParams`]; the last
     /// value, false otherwise).
-    fn recover_at_ye(&self, p: usize, u: &Cons5, dye: f64, guess: &Prim5) -> Result<(Prim5, bool, f64, f64, bool), String> {
+    fn recover_at_ye(&self, p: usize, u: &Cons5, dye: f64, guess: &Prim5) -> Result<(Prim5, Recovered, f64, f64, bool), String> {
         let ye = match &self.eos {
             Eos::Tabulated(t) => t.clamp_ye(if u[0] > 0.0 { dye / u[0] } else { 0.0 }),
             _ => 0.0,
@@ -458,14 +533,17 @@ impl CellFluid {
         let (atm_ye, atm_lt) = (self.eos.atm_ye(val.rho_atm), self.eos.atm_lt());
         let inside = self.excision_radius > 0.0 && self.inside_horizon(p);
         if self.metric[p].alpha < self.excision_lapse && inside {
-            return Ok((atm, true, atm_ye, atm_lt, false));
+            return Ok((atm, Recovered::Excised, atm_ye, atm_lt, false));
         }
         let is_atm = |q: &Prim5| q[0] <= val.rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0;
         if self.mhd.is_some() {
-            // with the field: Palenzuela et al.'s recovery at the cell's Y_e, T from its ε (mhd::to_prim_mhd_t)
+            // with the field: Palenzuela et al.'s recovery at the cell's Y_e, T from its ε (mhd::to_prim_mhd_t); a
+            // failure in a covered cell or in the strong field gives the atmosphere (main's resets of 16 Dec 2026)
             return match val.to_prim_mhd_t(&self.metric[p], u, &self.bc[p], guess, self.mhd.as_ref()) {
-                Ok((q, lt, lim)) => Ok(if is_atm(&q) { (q, false, atm_ye, atm_lt, false) } else { (q, false, ye, lt, lim) }),
-                Err(_) if inside => Ok((atm, true, atm_ye, atm_lt, false)),
+                Ok((q, lt, lim)) => Ok(if is_atm(&q) { (q, Recovered::Ok, atm_ye, atm_lt, false) } else { (q, Recovered::Ok, ye, lt, lim) }),
+                Err(_) if inside => Ok((atm, Recovered::Excised, atm_ye, atm_lt, false)),
+                Err(_) if self.covered.get(p).copied().unwrap_or(false) => Ok((atm, Recovered::Covered, atm_ye, atm_lt, false)),
+                Err(_) if self.strong_field(p) => Ok((atm, Recovered::Strong, atm_ye, atm_lt, false)),
                 Err(e) => {
                     let [x, y, z] = self.centre_of(p);
                     Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
@@ -480,8 +558,8 @@ impl CellFluid {
             _ => 0.0,
         };
         match val.to_prim(&self.metric[p], u, guess) {
-            Ok(q) => Ok(if is_atm(&q) { (q, false, atm_ye, atm_lt, false) } else { (q, false, ye, lt_of(&q), false) }),
-            Err(_) if inside => Ok((atm, true, atm_ye, atm_lt, false)),
+            Ok(q) => Ok(if is_atm(&q) { (q, Recovered::Ok, atm_ye, atm_lt, false) } else { (q, Recovered::Ok, ye, lt_of(&q), false) }),
+            Err(_) if inside => Ok((atm, Recovered::Excised, atm_ye, atm_lt, false)),
             Err(e) => {
                 let [x, y, z] = self.centre_of(p);
                 Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
@@ -494,13 +572,13 @@ impl CellFluid {
     #[allow(clippy::type_complexity)]
     fn recover_all(&mut self, u: &[Cons5], dye: &[f64]) -> Result<(Vec<Prim5>, Vec<f64>, Vec<f64>), String> {
         let tab = !dye.is_empty();
-        let r: Vec<(Prim5, bool, f64, f64, bool)> = (0..u.len()).into_par_iter().map(|p| self.recover_at_ye(p, &u[p], if tab { dye[p] } else { 0.0 }, &self.q[p])).collect::<Result<_, _>>()?;
+        let r: Vec<(Prim5, Recovered, f64, f64, bool)> = (0..u.len()).into_par_iter().map(|p| self.recover_at_ye(p, &u[p], if tab { dye[p] } else { 0.0 }, &self.q[p])).collect::<Result<_, _>>()?;
         let mut q = Vec::with_capacity(r.len());
         let mut ye = Vec::with_capacity(if tab { r.len() } else { 0 });
         let mut lt = Vec::with_capacity(if tab { r.len() } else { 0 });
         self.limited.clear();
         for (v, e, y, t, lim) in r {
-            self.excised |= e;
+            self.note(e);
             self.limited.push(lim);
             q.push(v);
             if tab {
@@ -634,7 +712,7 @@ impl CellFluid {
     pub(crate) fn recover_cell(&mut self, p: usize, guess: Prim5) -> Result<(), String> {
         let dye = if self.dye.is_empty() { 0.0 } else { self.dye[p] };
         let (q, e, ye, lt, _) = self.recover_at_ye(p, &self.u[p], dye, &guess)?;
-        self.excised |= e;
+        self.note(e);
         self.q[p] = q;
         if !self.ye.is_empty() {
             self.ye[p] = ye;
@@ -861,6 +939,13 @@ impl CellFluid {
         let g = self.ghost();
         let nc = self.nc;
         Block { dims: [nc; 3], lo: [g; 3], hi: [nc - g; 3], h: self.h, cells: &self.metric, verts: &self.vmetric, scheme: self.scheme, xi: self.mhd.map_or(0.0, |m| m.xi) }
+    }
+
+    /// The fluid's part of cell `p`'s τ (densitized): τ less the electromagnetic energy [`crate::mhd::tau_em`] of
+    /// its primitives and field `bc` with a field, τ itself without (review 4.5: what the neutrinos' τ ≥ 0 limits
+    /// apply to; only the fluid's energy can be radiated away).
+    pub fn tau_fluid(&self, p: usize) -> f64 {
+        if self.mhd.is_some() { self.u[p][4] - crate::mhd::tau_em(&self.metric[p], &self.q[p], &self.bc[p]) } else { self.u[p][4] }
     }
 
     /// The cells' field from the magnetic state.

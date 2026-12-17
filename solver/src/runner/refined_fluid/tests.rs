@@ -545,8 +545,14 @@ levels = [2]
         }
     }
     let nu = oa.series("neutrinos").unwrap();
-    assert_eq!(nu.columns.len(), 19);
+    assert_eq!(nu.columns.len(), 21);
     assert_eq!(nu.columns[1], "r6_L_nue");
+    // the counts of fallbacks and failed implicit solves in the series and the output's attributes, equal in the
+    // resumed run (the failures through the attribute the checkpoint's output carries)
+    assert_eq!(&nu.columns[19..], ["m1_fallbacks", "m1_failures"]);
+    for k in ["m1_fallbacks", "m1_failures"] {
+        assert!(oa.attr(k).is_some() && oa.attr(k) == ob.attr(k), "{k}: {:?} vs {:?}", oa.attr(k), ob.attr(k));
+    }
     for r in &nu.rows {
         println!("t = {:.2}: through r = 6: L = {:.3e} {:.3e} {:.3e} erg/s, mean energies {:.2} {:.2} {:.2} MeV; r = 9: L = {:.3e} {:.3e} {:.3e}", r[0], r[1], r[2], r[3], r[7], r[8], r[9], r[10], r[11], r[12]);
         assert!(r.iter().all(|v| v.is_finite()));
@@ -563,4 +569,31 @@ levels = [2]
     no_m1.observe.retain(|o| o.kind != "neutrinos");
     assert!(run(&no_m1, "star", &dir.join("no"), &[], |_| {}).unwrap_err().contains("needs the M1 transport"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The counters the checkpoint's binary layout does not hold (M1's failed implicit solves; the magnetised recovery's
+/// resets) are kept by the output's attributes, which the checkpoint carries: written from one tree, read back into
+/// a fresh one (as a resumed run does), they are equal; an output without them leaves zero.
+#[test]
+fn counters_outside_the_checkpoint_layout_survive_a_resume() {
+    use crate::neutrinos::tests::{flat_tree, leak_eos, pressure};
+    let p = pressure(1e-4, 5.0);
+    let make = || {
+        let mut f = FluidTree::new(flat_tree(&[vec![(9, 0.1, [0.0; 3])]]), leak_eos(), 1e-10, move |_| [1e-4, 0.0, 0.0, 0.0, p], crate::z4c::Z4cParams::default(), 0.1, true).unwrap();
+        f.set_ye_with(|_, rho, lt| crate::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+        f.enable_mhd(crate::mhd::MhdParams::new(30.0), |x: [f64; 3], _| [-0.01 * x[1], 0.01 * x[0], 0.0]).unwrap();
+        f.enable_m1(crate::m1::M1::default()).unwrap();
+        f
+    };
+    let mut a = make();
+    (a.m1_fallbacks, a.m1_failures, a.resets_covered, a.resets_strong) = (11, 7, 5, 3);
+    let mut out = RunOutput::new();
+    note_counters(&mut out, &a);
+    let mut b = make();
+    restore_counters(&out, &mut b);
+    assert_eq!((b.m1_failures, b.covered_resets(), b.strong_field_resets()), (7, 5, 3));
+    assert_eq!(out.attr("m1_fallbacks"), Some("11"));
+    let mut c = make();
+    restore_counters(&RunOutput::new(), &mut c);
+    assert_eq!((c.m1_failures, c.covered_resets(), c.strong_field_resets()), (0, 0, 0));
 }

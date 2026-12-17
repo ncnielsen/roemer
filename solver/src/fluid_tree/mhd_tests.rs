@@ -562,3 +562,238 @@ fn a_magnetised_hot_star_with_m1_neutrinos() {
     assert_eq!(both.m1_failures, 0);
     assert!(e_rad > 0.0 && e_mag > 0.0);
 }
+
+/// Hot matter in a flat box (one level, 17 cells of h = 0.1; ρ = 10⁻⁴, T = 10 MeV, Y_e in β-equilibrium; Cowling)
+/// with a uniform field B_z of b²/(2p) = `beta_inv` and, from `neutrinos`, leakage or M1 switched on.
+fn magnetised_hot_box(beta_inv: f64, neutrinos: impl FnOnce(&mut FluidTree)) -> FluidTree {
+    use crate::neutrinos::tests::{flat_tree, leak_eos, pressure};
+    let p = pressure(1e-4, 10.0);
+    let prim = move |_: [f64; 3]| -> Prim5 { [1e-4, 0.0, 0.0, 0.0, p] };
+    let mut f = FluidTree::new(flat_tree(&[vec![(17, 0.1, [0.0; 3])]]), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, true).unwrap();
+    f.set_ye_with(|_, rho, lt| crate::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+    if beta_inv > 0.0 {
+        // b² = B² at rest: B = √(2 p beta_inv); A = B (−y, x, 0)/2
+        let b0 = (2.0 * p * beta_inv).sqrt();
+        f.enable_mhd(MhdParams::new(30.0), move |x: [f64; 3], _| [-0.5 * b0 * x[1], 0.5 * b0 * x[0], 0.0]).unwrap();
+    }
+    neutrinos(&mut f);
+    f
+}
+
+/// The smallest fluid part of τ (τ − √γ (B² + E²)/2, [`crate::mhd::tau_em`]) over the box's active cells, relative
+/// to the field's part there.
+fn min_fluid_tau(f: &FluidTree) -> f64 {
+    let b = &f.fluids[0][0];
+    let (nc, g) = (b.nc, b.ghost());
+    let mut worst = f64::INFINITY;
+    for p in 0..b.u.len() {
+        let c = [p / (nc * nc), (p / nc) % nc, p % nc];
+        if (0..3).all(|a| c[a] >= g && c[a] < nc - g) {
+            let em = crate::mhd::tau_em(&b.metric[p], &b.q[p], &b.bc[p]);
+            worst = worst.min((b.u[p][4] - em) / em);
+        }
+    }
+    worst
+}
+
+/// The fluid part of τ of every active cell cut to `frac` of itself (the field's part and the primitives kept): a
+/// magnetically dominated cell whose matter has almost no energy left to radiate.
+fn cut_fluid_tau(f: &mut FluidTree, frac: f64) {
+    let b = &mut f.fluids[0][0];
+    for p in 0..b.u.len() {
+        let em = crate::mhd::tau_em(&b.metric[p], &b.q[p], &b.bc[p]);
+        b.u[p][4] = em + frac * (b.u[p][4] - em);
+    }
+}
+
+/// Review 4.5 (M1): the τ ≥ 0 limit of the exchange (θ_E, [`crate::m1::theta`]) applies to the fluid's τ, not to τ
+/// with the magnetic energy. Hot matter (10 MeV) with a field of b²/(2p) = 10, no radiation at the start, and the
+/// fluid's τ cut to 10⁻⁶ of itself: the matter would emit far more than it has (to the radiation's equilibrium
+/// energy within the step). With the limit on τ the field's energy paid for it and the fluid's τ
+/// went negative (−8 × 10⁻⁵ of the field's part); on the fluid's τ the emission is scaled down and the fluid's τ stays
+/// ≥ 0 to round-off.
+#[test]
+fn m1_exchange_leaves_the_magnetic_energy_alone() {
+    use crate::m1::{Initial, M1};
+    let mut f = magnetised_hot_box(10.0, |f| f.enable_m1(M1 { initial: Initial::Zero, ..Default::default() }).unwrap());
+    cut_fluid_tau(&mut f, 1e-6);
+    let before = min_fluid_tau(&f);
+    f.m1_box(0, 0, 0.05, None).unwrap();
+    let after = min_fluid_tau(&f);
+    let e_rad = f.radiation_total(1) + f.radiation_total(6) + f.radiation_total(11);
+    println!("M1 exchange in a magnetised cell (b^2/2p = 10): min fluid tau / field tau {before:.3e} before the step, {after:.3e} after; radiation energy {e_rad:.3e}");
+    assert!(e_rad > 0.0);
+    assert!(after >= -1e-12, "{after}");
+}
+
+/// Review 4.5 (leakage): the cooling's semi-implicit positivity (Radice et al. 2016, eq. 31) keeps the fluid's τ
+/// positive, not τ with the magnetic energy. The box of [`m1_exchange_leaves_the_magnetic_energy_alone`] with
+/// leakage, the fluid's τ cut to 10⁻⁹ of itself, one leakage step of Δt = 1: before, the cooling took the field's
+/// energy (fluid τ −3 × 10⁻⁵ of the field's part); now the fluid's τ stays positive.
+#[test]
+fn leakage_cooling_leaves_the_magnetic_energy_alone() {
+    let mut f = magnetised_hot_box(10.0, |f| {
+        f.enable_leakage(crate::neutrinos::Leakage::default()).unwrap();
+    });
+    cut_fluid_tau(&mut f, 1e-9);
+    let before = min_fluid_tau(&f);
+    f.leak_box(0, 0, 1.0);
+    let after = min_fluid_tau(&f);
+    println!("leakage cooling in a magnetised cell (b^2/2p = 10): min fluid tau / field tau {before:.3e} before the step, {after:.3e} after");
+    assert!(after >= 0.0, "{after}");
+}
+
+/// Main's covered-cell reset (16 Dec 2026) on the magnetised recovery: a failed recovery in a parent cell deep
+/// under a child's active cells (which the restriction replaces after the child's steps) gives the atmosphere and is
+/// counted, not fatal; after the steps every conserved value, the magnetic state and every primitive outside the
+/// covered cells equal the run without the failure bit for bit. A NaN in an uncovered cell still stops the run.
+/// A magnetised blob with the twisted field in flat space on two levels (40 parent cells of h = 0.1, the child's 60
+/// active cells covering parent cells 5 ..= 34, of which 9 ..= 30 lie at least `COVERED_MARGIN` inside).
+#[test]
+fn a_failed_magnetised_recovery_in_a_covered_cell_is_reset_not_fatal() {
+    let boxes = vec![vec![(41, 0.1, [0.0; 3])], vec![(65, 0.05, [0.0; 3])]];
+    let make = || {
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        f.enable_mhd(MhdParams::new(1.5 / 0.025), twisted([0.0; 3], 0.15)).unwrap();
+        f
+    };
+    let (mut clean, mut broken) = (make(), make());
+    let mask = broken.covered_mask(0, 0);
+    assert_eq!(mask.iter().filter(|&&c| c).count(), 22 * 22 * 22);
+    let centre = broken.fluids[0][0].idx(20, 19, 21);
+    assert!(mask[centre] && broken.fluids[0][0].bc[centre] != [0.0; 3]);
+    broken.fluids[0][0].u[centre] = [f64::NAN; 5];
+    for step in 0..3 {
+        clean.step(0.025).unwrap();
+        broken.step(0.025).unwrap();
+        for l in 0..2 {
+            let (a, b) = (&clean.fluids[l][0], &broken.fluids[l][0]);
+            assert!(a.u.as_flattened().iter().zip(b.u.as_flattened()).all(|(x, y)| x.to_bits() == y.to_bits()), "step {step}, level {l}: u differs");
+            assert!(a.mag.iter().zip(&b.mag).all(|(x, y)| x.to_bits() == y.to_bits()), "step {step}, level {l}: the magnetic state differs");
+            let cov = if l == 0 { clean.covered_mask(0, 0) } else { Vec::new() };
+            let same_q = (0..a.q.len()).filter(|&p| !cov.get(p).copied().unwrap_or(false)).all(|p| a.q[p].map(f64::to_bits) == b.q[p].map(f64::to_bits));
+            assert!(same_q, "step {step}, level {l}: q differs outside the covered cells");
+        }
+    }
+    assert_eq!(clean.covered_resets(), 0);
+    let resets = broken.covered_resets();
+    println!("magnetised covered cell made NaN: {resets} recoveries reset in covered cells, the state after 3 steps equal to the clean run's bit for bit");
+    assert!(resets > 0);
+    let mut outside = make();
+    let p = outside.fluids[0][0].idx(3, 20, 20);
+    outside.fluids[0][0].u[p] = [f64::NAN; 5];
+    let e = outside.step(0.025).expect_err("an uncovered NaN stops the run");
+    println!("uncovered NaN: {e}");
+}
+
+/// Main's strong-field reset (16 Dec 2026) on the magnetised recovery: with the excision on, a failed recovery
+/// within 1.2 times the excision radius R (outside the horizon) is reset to the atmosphere and counted, one beyond
+/// 1.2 R stops the run; one where √γ exceeds `strong_sqrt_gamma` is reset (the threshold lowered below flat space's
+/// 1 here), with the default threshold it stops the run. A magnetised blob (twisted field) in flat space, the cell
+/// made NaN (the magnetised recovery's non-finite check, review 4.2).
+#[test]
+fn a_failed_magnetised_recovery_in_the_strong_field_is_reset_not_fatal() {
+    use crate::fluid_cells::NEAR_HORIZON;
+    let boxes = vec![vec![(41, 0.1, [0.0; 3])]];
+    let r_exc = 0.6;
+    let run = |i: usize, strong: Option<f64>| -> (Result<(), String>, u64) {
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        f.enable_mhd(MhdParams::new(1.5 / 0.025), twisted([0.0; 3], 0.15)).unwrap();
+        f.set_excision(0.2, r_exc, [0.0; 3]);
+        if let Some(s) = strong {
+            for b in f.fluids.iter_mut().flatten() {
+                b.strong_sqrt_gamma = s;
+            }
+        }
+        let p = f.fluids[0][0].idx(i, 20, 20);
+        f.fluids[0][0].u[p] = [f64::NAN; 5];
+        let r = f.step(0.025);
+        (r, f.strong_field_resets())
+    };
+    // cell (i, 20, 20) at x = (i + 0.5 − 20) · 0.1: i = 26 at 0.65 (R < r < 1.2 R = 0.72), i = 28 at 0.85 (> 1.2 R)
+    assert!(0.65 > r_exc && 0.65 < NEAR_HORIZON * r_exc && 0.85 > NEAR_HORIZON * r_exc);
+    let (near, n_near) = run(26, None);
+    assert!(near.is_ok() && n_near > 0, "{near:?}");
+    let (far, _) = run(28, None);
+    let e = far.expect_err("a failure beyond 1.2 R stops the run");
+    assert!(e.contains("con2prim"), "{e}");
+    let (strong, n_strong) = run(36, Some(0.5));
+    assert!(strong.is_ok() && n_strong > 0, "{strong:?}");
+    let (weak, _) = run(36, None);
+    assert!(weak.is_err());
+    println!("magnetised: near the horizon {n_near} reset, beyond 1.2 R stops ({e}); sqrt(gamma) above the threshold {n_strong} reset, below it stops");
+}
+
+/// Review 4 (the GRMHD + M1 combination): after the neutrinos' exchange in strongly magnetised cells (b²/(2p) from
+/// 0.8 to 10) the magnetised recovery fails no more often than without neutrinos (none of the 64 cells fails in any
+/// of the three; the exchange changes τ by up to 4 × 10⁻² of the fluid's τ with M1, 2 × 10⁻⁴ with leakage). A few cells (a flat box of 9
+/// points, h = 0.1: 4³ active cells), ρ from 3 × 10⁻⁵ to 9 × 10⁻⁵ and T from 4 to 22 MeV across them, a uniform field
+/// with b²/(2p) = 10 in the cell of lowest pressure; M1 from no radiation (the matter emits strongly in the first
+/// step) and leakage, against no neutrinos. Right after the exchange of the first step every cell's recovery is tried
+/// (no failure allowed), then 4 full steps run (a failure would stop them) for each; the counts are printed.
+#[test]
+fn the_magnetised_recovery_after_the_neutrino_exchange_fails_no_more_often() {
+    use crate::m1::{Initial, M1};
+    use crate::neutrinos::tests::{flat_tree, leak_eos, pressure};
+    let prim = |x: [f64; 3]| -> Prim5 {
+        let s = [(x[0] + 0.2) / 0.4, (x[1] + 0.2) / 0.4, (x[2] + 0.2) / 0.4].map(|v: f64| v.clamp(0.0, 1.0));
+        let rho = 2e-5 + 8e-5 * s[0];
+        let t = 3.0 * 10f64.powf(s[1]);
+        [rho, 0.0, 0.0, 0.0, pressure(rho, t)]
+    };
+    let p_min = (0..64).map(|k| prim([(k % 4) as f64 * 0.1 - 0.15, ((k / 4) % 4) as f64 * 0.1 - 0.15, 0.0])[4]).fold(f64::INFINITY, f64::min);
+    let b0 = (20.0 * p_min).sqrt();
+    let make = |nu: u8| {
+        let mut f = FluidTree::new(flat_tree(&[vec![(9, 0.1, [0.0; 3])]]), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, true).unwrap();
+        f.set_ye_with(|_, rho, lt| crate::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+        f.enable_mhd(MhdParams::new(30.0), move |x: [f64; 3], _| [-0.5 * b0 * x[1], 0.5 * b0 * x[0], 0.0]).unwrap();
+        match nu {
+            1 => f.enable_m1(M1 { initial: Initial::Zero, ..Default::default() }).unwrap(),
+            2 => {
+                f.enable_leakage(crate::neutrinos::Leakage::default()).unwrap();
+            }
+            _ => {}
+        }
+        f
+    };
+    let active = |f: &CellFluid| -> Vec<usize> {
+        let (nc, g) = (f.nc, f.ghost());
+        (0..f.u.len()).filter(|&p| (0..3).all(|a| (g..nc - g).contains(&[p / (nc * nc), (p / nc) % nc, p % nc][a]))).collect()
+    };
+    let dt = 0.025;
+    let (mut lo, mut hi) = (f64::INFINITY, 0.0f64);
+    let mut failures = [0usize; 3];
+    let mut changed = [0.0f64; 3];
+    for nu in 0..3u8 {
+        let mut f = make(nu);
+        let cells = active(&f.fluids[0][0]);
+        assert_eq!(cells.len(), 64);
+        let tau0: Vec<f64> = cells.iter().map(|&p| f.fluids[0][0].u[p][4]).collect();
+        match nu {
+            1 => f.m1_box(0, 0, dt, None).unwrap(),
+            2 => f.leak_box(0, 0, dt),
+            _ => {}
+        }
+        let b = f.fluids[0][0].clone();
+        for (k, &p) in cells.iter().enumerate() {
+            let bc = b.bc[p];
+            let r = 0.5 * (bc[0] * bc[0] + bc[1] * bc[1] + bc[2] * bc[2]) / b.q[p][4];
+            (lo, hi) = (lo.min(r), hi.max(r));
+            changed[nu as usize] = changed[nu as usize].max(((b.u[p][4] - tau0[k]) / (tau0[k] - crate::mhd::tau_em(&b.metric[p], &b.q[p], &bc))).abs());
+            let mut c = b.clone();
+            if c.recover_cell(p, b.q[p]).is_err() {
+                failures[nu as usize] += 1;
+            }
+        }
+        for s in 0..4 {
+            f.step(dt).unwrap_or_else(|e| panic!("neutrinos {nu}, step {s}: {e}"));
+        }
+    }
+    println!(
+        "64 magnetised cells, b^2/(2p) {lo:.2} .. {hi:.2}: failed recoveries right after the exchange: none {}, M1 {}, leakage {} (largest change of tau over the fluid's tau: M1 {:.2e}, leakage {:.2e}); 4 steps of each ran",
+        failures[0], failures[1], failures[2], changed[1], changed[2]
+    );
+    assert!(lo < 2.0 && hi > 9.0, "{lo} {hi}");
+    assert!(changed[1] > 1e-2 && changed[2] > 1e-5, "{changed:?}");
+    assert!(failures[1] <= failures[0] && failures[2] <= failures[0], "{failures:?}");
+}
