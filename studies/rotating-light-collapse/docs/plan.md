@@ -1,7 +1,7 @@
 # Plan: rotating light that collapses to a spinning black hole
 
-Draft 1, 16 Dec 2026. Designed by Claude Fable 5.2 at the owner's request. Opus carries it out, Fable reviews at the gates in section 10, and
-the owner decides when it starts and what is published. It doesn't affect release 0.9, and it replaces the pump study's remaining runs, which are
+Draft 1, 16 Dec 2026. Designed by the Author with the assistance of an AI; the work is carried out with an AI assistant, and reviews at the gates in
+section 10 are done by the Author with the assistance of an AI. The Author decides when it starts and what is published. Started 17 Dec 2026, in parallel with release 0.10. It doesn't affect release 0.9, and it replaces the pump study's remaining runs, which are
 cancelled.
 
 Marks: **[checked]** computed or run for this plan (the code is in `../prototype`), **[read]** taken from a paper's text or from the software,
@@ -198,9 +198,9 @@ The prototype, boxes of half-width 16 to 0.75, finest spacing 0.031, to t = 25 (
 0.7 for κ = 1. It is a hint, not a result: one coarse grid; the holes come out with up to 102% of the mass and J grows by up to 4.5%; and at A = 0.6, κ = 1 the peak density was still
 rising at the end, so by the rules of section 3 that run is undecided.
 
-## 10. Gates: what goes to Fable, and when
+## 10. Gates: what goes to review, and when
 
-Nothing after a gate starts before the owner has seen Fable's answer.
+Nothing after a gate starts before the Author has seen the review's answer.
 
 - **Gate 1, after section 5 and stage 1.** Hand over: the commit, the table of V1 to V7 with numbers, the scouting table, the repeated search for earlier work, the measured run times, anything that had to
   be changed in this plan.
@@ -216,7 +216,7 @@ Ask for a fresh look at the data, not at your conclusions: hand over the numbers
 rotation; (5) convergence and the published test; (6) film frames. State plainly: classical physics only (whether quantum effects would prevent such collapse is disputed, arXiv:2405.02389 against
 arXiv:2505.16202); one shape of pulse; the AI's share, as on the website.
 
-**For the owner to decide:** the start; the study's number on the website; whether to ask an expert before stage 2 if the idea is new and useful. Vitor Cardoso, a co-author of the July paper, works at the
+**For the Author to decide:** the start; the study's number on the website; whether to ask an expert before stage 2 if the idea is new and useful. Vitor Cardoso, a co-author of the July paper, works at the
 Niels Bohr Institute in Copenhagen.
 
 ## 12. The prototype
