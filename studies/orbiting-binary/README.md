@@ -11,9 +11,11 @@ orbits. The catalogue reference for the final black hole and the waveform is SXS
 
 **Status.** The final black hole agrees with the catalogue (mass 0.9515 against 0.9516, spin 0.6875 against
 0.6864); the Ψ₄ (2,2) waveform converges to the catalogue's (mismatch 8.5·10⁻⁴ at the finest resolution). The
-merger comes about 7 M later than in the paper; resolution, refinement-box size, constraint damping, the initial
-data and the form of the shift condition are excluded, and R1 in the paper's own formulation (BSSN, release
-0.8.1) is the next test (roadmap 2g-b).
+merger time agrees with the paper to 0.4 M when both are measured at the same radius (r = 30): the paper's text gives
+the radius as 40, but its figures show 30 (roadmap 2g-b, closed 17 Dec 2026 by an independent review by Claude
+Fable, an AI model; `results/README.md`, "The merger time against the paper"). The orbits agree with the paper's to
+0.5–0.7 M without any waves. Still open: the angular-momentum balance is 2.8% over, and the strain from double
+integration does not converge.
 
 ## Layout
 

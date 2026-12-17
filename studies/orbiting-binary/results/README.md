@@ -15,7 +15,8 @@ machine as `*_before_byfix`). Coarse on the RTX 4090 next to production (6728 s)
 | M_2 (horizon mass quadrupole) | −0.3785 | −0.3798 | −0.3802 | | |
 | E_rad / M (l ≤ 4, extrapolated, order 1) | 3.38% | 3.53% | 3.59% | ≈ 3.62% | ≈ 3.5% paper |
 | J_z,rad | 0.2459 | 0.2527 | 0.2554 | | |
-| Ψ₄ (2,2) peak at r = 40 | 213.6 | 213.0 | 213.6 | 213.4 ± 0.3 | 203.9 ± 0.2 paper |
+| Ψ₄ (2,2) peak at r = 30 | 202.5 | 202.0 | 202.6 | | 203.1 paper (its Fig. 7: 201.05 M × 1.010; see below) |
+| Ψ₄ (2,2) peak at r = 40 | 213.6 | 213.0 | 213.6 | 213.4 ± 0.3 | none in the paper (its 203.9 ± 0.2 M is at r = 30; see below) |
 | common horizon from | 162.0 | 162.1 | 162.0 | | merger ≈ 160 paper |
 | H_rms at the end | 2.0e-4 | 1.0e-4 | 6.6e-5 | | |
 | peak \|r h22\|/M | 0.3876 | 0.3881 | 0.3944 | | 0.3934 SXS |
@@ -24,13 +25,71 @@ machine as `*_before_byfix`). Coarse on the RTX 4090 next to production (6728 s)
 Balances: M_H + E_rad = 0.9608 + 0.0362 = 0.997 against E_ADM 0.996 (0.1%). J_akv + J_rad = 0.635 + 0.255 = 0.890
 against J_ADM = 2 × 3.257 × 0.133 = 0.866 (2.8% over: the radiated J, extrapolated from r = 30–50, is suspect).
 
-Open (roadmap 2g-b): the merger comes about 10 M later than in the paper at every resolution; the ringdown frequency
-needs runs to t ≈ 300 (the waveform extrapolated from r = 50 ends ~25 M after the peak). A wide-box run to t = 300 is
+Closed 17 Dec 2026 (roadmap 2g-b): the merger time agrees with the paper to 0.4 M when both are measured at r = 30
+(next section). Written 13 Dec, and wrong: "the merger comes about 10 M later than in the paper at every resolution".
+Still open from 13 Dec: the ringdown frequency needs runs to t ≈ 300 (the waveform extrapolated from r = 50 ends ~25 M after the peak). A wide-box run to t = 300 is
 under way on the 4090.
 
 Files: `binary_r1*.h5` (all series), `binary_r1*_waves.csv` (u, R ψ_lm and R h_lm at infinity).
 
-## The merger time against the paper (2g-b, 14 Dec 2026)
+## The merger time against the paper: closed (2g-b, 17 Dec 2026)
+
+**The merger time agrees with the paper to 0.4 M when both are measured at the same radius (r = 30). The paper's text
+gives the radius as 40, but its figures show 30.** The finding and the measurements in this section are from an
+independent review by Claude Fable, an AI model
+(`context_ai_assisted_development/08_documentation/reviews/fable_review_study3_2026-12-17.md`); points 1 and 3 were
+checked again in the main session (the figure's file name and values, read from the rendered EPS; our orbit times).
+
+Brügmann et al. 2008 give t_max = 203.9 ± 0.2 M (fourth order) and 204.65 M (second order) "extracted at 40M" in the
+text (Sec. VI.B). Their Fig. 7 (bottom), which shows the same two extrapolations, has them at 201.05 and 201.8 M, and
+in the paper's arXiv source (gr-qc/0610128) the figure's file is `tMaxRad_BAMchi2_r30_mainPsi4.eps`, the panel above
+it `chi2-r30_4thorder.eps`. The two pairs are most likely the same times in two units: 201.05 × 1.010 / 0.996 = 203.88
+and 201.8 × 1.010 / 0.996 = 204.64, i.e. the figure in units of M₁ + M₂ = 1.010 and the text in units of E_ADM = 0.996
+(an explanation that fits the four numbers to 0.02, not something the paper states). We had compared our peak at r = 40
+with a time measured at r = 30.
+
+The maximum of |r Ψ₄| (2,2) at r = 30, in units of M = M₁ + M₂ = 1.010 (ours: parabola through five samples):
+
+| | t / M |
+|---|---|
+| Brügmann et al. 2008, Fig. 7 (bottom), extrapolated at fourth order | 201.05 |
+| ours, Z4c: coarse, 1.2×, 1.5×, wider boxes | 200.7, 200.3, 200.7, 200.6 |
+| ours, BSSN 1.5× | 199.6 |
+
+The orbits agree without any waves or extraction radius. The time at which the punctures are at distance r from the
+centre, the paper's run with η = 2 (its Fig. 15, dashed) against ours (1.5×), in M:
+
+| r / M | paper | ours | difference |
+|---|---|---|---|
+| 2.75 | 82.3 | 81.8 | −0.5 |
+| 2.50 | 100.3 | 99.7 | −0.6 |
+| 2.25 | 115.8 | 115.3 | −0.5 |
+| 2.00 | 127.7 | 127.2 | −0.5 |
+| 1.75 | 137.5 | 136.9 | −0.6 |
+| 1.50 | 144.9 | 144.2 | −0.7 |
+
+(The paper's column is the review's reading of the vector figure, about ±0.1 M. A second reading from the rendered
+figure in the main session gave 82.2, 101.6, 115.7, 127.9, 138.1, 144.7, ±1 M near the gaps of the dashed line.) If
+anything ours is slightly earlier; a merger 7 M late is excluded. Two further checks from the review: the radiated
+angular momentum at r = 30 falls fastest at 195.0 M in the paper's figure (`J_et1_et2_r30`) and at 195.4 M in ours;
+and the extrema of Re Ψ₄ (2,2) around the merger agree within about 2 M with Baker et al. 2006 (r = 30) and with
+LEAN (Sperhake 2007, r = 60). A wave needs 10.6 M from r = 30 to 40 (our runs: 10.7–10.8), so at r = 40 the paper's
+peak would be near 211 M, where ours is (211.0–211.3).
+
+**What was tried before, and what it means now.** Between 13 and 15 Dec we tested, on our side: resolution (three
+levels), the size of the refinement boxes, constraint damping (κ₁ = 0), the initial data (spectral against finite
+difference), the form of the shift condition (B form with advection), the lapse with full K, and the paper's own
+formulation (BSSN, release 0.8.1). None moved the peak, and that was the clue: the arrival of a wave far away does not
+depend on coordinates or formulation, so the number compared with was the thing to check. The sections below are kept
+as written. The BSSN runs are not wasted: they are an independent confirmation of the merger time with a second
+formulation. A lesson for later comparisons: before a third test of our own, recompute the reference from the paper's
+figures.
+
+Still open in this study (not part of 2g-b): the angular-momentum balance is 2.8% over (0.890 against 0.866; the
+radiated part, extrapolated from r = 30–50, is suspect), and the strain from double integration does not converge
+(see below).
+
+## The merger time against the paper (2g-b, 14 Dec 2026; superseded 17 Dec, see above)
 
 The time of the maximum of |r Ψ₄| (2,2) at r = 40, in code units (parabola through the three samples around the peak):
 
@@ -50,6 +109,7 @@ black-hole mass M = M₁ + M₂ = 1.010. In those units our peak is at 213.2 / 1
 two set-ups: their BSSN (χ) with the Gamma-driver in its B form with advection ("000"), η = 2/M, against our Z4c
 (κ₁ = 0.02) with the integrated Gamma-driver; in moving-puncture gauges the coordinate time of the merger depends on
 such choices by a few M. Open: runs with κ₁ = 0 and with the paper's form of the shift condition.
+*(17 Dec: the 203.9 M was measured at r = 30, not 40; compared there, the two agree to 0.4 M. See the section above.)*
 
 ## The waveform against the catalogue (2g-c, 14 Dec 2026)
 
@@ -118,3 +178,5 @@ BSSN at coarse resolution merges 3.3 M earlier than Z4c, but at 1.5× resolution
 towards Z4c's merger time. The formulation therefore does not explain the ~7 M to the paper's 203.9 M (≈ 206 code
 units); neither do resolution, box size, constraint damping, the initial data, the form of the shift condition or the
 initial lapse (the paper's α = ψ₀⁻² with ψ₀ = ψ_BL + u, as ours). Open.
+*(17 Dec: closed. The paper's 203.9 M was measured at r = 30; there BSSN 1.5× peaks at 199.6 M and Z4c at 200.3–200.7 M
+against the paper's 201.05 M, so BSSN is an independent confirmation. See "The merger time against the paper: closed".)*

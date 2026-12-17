@@ -21,6 +21,17 @@ All notable changes are recorded here. The format follows
 
 ### Removed
 
+### Fixed (a claim in the documentation)
+- Study 3: the R1 binary's merger is **not** 7 M later than in Brügmann et al. 2008, as the entries for 0.7.0 and
+  0.8.1 below say (roadmap 2g-b, now closed). The paper's t_max = 203.9 M, "extracted at 40M" in its text, was
+  measured at r = 30: its Fig. 7 (file `tMaxRad_BAMchi2_r30`) shows 201.05 M, and the text's numbers are most likely
+  the same times in units of E_ADM. Compared at r = 30, our peaks (200.3–200.7 M with Z4c at every resolution and box
+  size, 199.6 M with BSSN) agree with the paper's to 0.4 M, and the puncture orbits agree with its Fig. 15 to
+  0.5–0.7 M. Found by an independent review (Claude Fable, an AI model;
+  `context_ai_assisted_development/08_documentation/reviews/fable_review_study3_2026-12-17.md`). The study's README,
+  its results and the comments of `binary_r1_bssn.toml`, `binary_r1_kappa0.toml` and `binary_r1_spectral.toml` now say
+  so (comments only; no key changed). The entries below are left as written.
+
 ### Changed
 - `[fluid.atmosphere] failed_recovery = "atmosphere" | "keep_density"` (`fluid3d::FailedRecovery`). The default,
   `"atmosphere"`, is today's behaviour: a failed primitive recovery with D below `reset_below` resets the cell to the
