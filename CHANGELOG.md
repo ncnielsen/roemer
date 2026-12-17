@@ -65,6 +65,12 @@ All notable changes are recorded here. The format follows
   so (comments only; no key changed). The entries below are left as written.
 
 ### Changed
+
+## [0.9.3] — 2026-12-17
+
+A failed recovery at a star's surface no longer has to delete rest mass. The new behaviour is opt-in
+and off by default. Every existing run is the same bit for bit, and so is the checkpoint identity of every run file
+that does not set the new key.
 - `[fluid.atmosphere] failed_recovery = "atmosphere" | "keep_density"` (`fluid3d::FailedRecovery`). The default,
   `"atmosphere"`, is today's behaviour: a failed primitive recovery with D below `reset_below` resets the cell to the
   atmosphere and deletes its D. With `"keep_density"` the cell keeps D and its state is corrected the way RePrimAnd
@@ -93,7 +99,7 @@ All notable changes are recorded here. The format follows
     boundary (6.0·10⁻⁵).
   - In all three runs the stars' maximum density agrees to 4 digits and the constraint norms to 0.2 %. None
     became unstable.
-  - Whether `keep_density` becomes the default in 0.10 (a breaking change of the numerics) is the owner's decision.
+  - The benchmark's run files use `keep_density`; it becomes the default in 0.10 (the Author's decision, a breaking change of the numerics).
 
 ## [0.9.2] — 2026-12-17
 
