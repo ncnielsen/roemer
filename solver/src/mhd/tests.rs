@@ -677,3 +677,57 @@ fn igm_limits_cap_w_and_bound_the_pressure() {
     // without K the Γ-law has no cold curve: only the cap acts
     assert_eq!(val.limit_mhd(&m, [rho, 0.0, 0.0, 0.0, 0.5 * pc], &MhdParams::new(1.0)), ([rho, 0.0, 0.0, 0.0, 0.5 * pc], false));
 }
+
+/// Review 4.2 (16 Dec 2026): the magnetised path computes its own face fluxes and electric fields, so the collapse
+/// safeguards of the hydrodynamic path (a flux that is not finite is zero; non-finite conserved variables are a failed
+/// recovery) must hold here too. (1) One cell of a magnetised field loop holds a state that is subluminal in its own
+/// metric but faster than light in the metric averaged to its faces (as next to a young black hole): before, its
+/// faces' fluxes and the rates of the cells about it were NaN (12 face values and 14 rates with MC; from there the
+/// velocities, and with them the electric fields and A_i, which nothing resets, the step after); now those faces
+/// carry nothing and every rate is finite. (2) A low-density
+/// cell whose field is not finite was silently made atmosphere by the magnetised recovery (its failure branch below
+/// `reset_below`); now it is a failed recovery, as one with non-finite conserved variables.
+#[test]
+fn a_superluminal_cell_leaves_the_fluxes_and_the_field_finite() {
+    let n = 12usize;
+    let h = 1.0 / n as f64;
+    let pot = |x: [f64; 3]| {
+        let r = (x[0] * x[0] + x[1] * x[1]).sqrt();
+        [0.0, 0.0, if r <= 0.3 { 1e-3 * (0.3 - r) } else { 0.0 }]
+    };
+    let prim = |_: [f64; 3]| [1.0, 0.05, 0.02, 0.0, 3.0];
+    for scheme in [mc_hlle(), FluidScheme { reconstruction: crate::fluid_scheme::Reconstruction::WenoZ, ..FluidScheme::default() }] {
+        let mut d = Domain::new([n, n, n], h, [-0.5; 3], [true; 3], [[0.0; 3]; 3], Eos::GammaLaw(GammaLaw { gamma: 5.0 / 3.0 }), scheme, prim, pot);
+        d.fill();
+        // one cell where γ_xx is a quarter of its neighbours' (√γ changing by factors from cell to cell, as next to
+        // a young black hole) moving with v^x = 1.9: v² = 0.90 in its own metric, 2.3 in the metric averaged to its
+        // x-faces
+        let bad = d.block().cidx([d.g + n / 2, d.g + n / 2, d.g + n / 2]);
+        let gb = [0.25, 0.0, 0.0, 1.0, 0.0, 1.0];
+        d.cells[bad].g = gb;
+        d.cells[bad].gi = crate::z4c::inverse(&gb);
+        d.cells[bad].sqrtg = crate::z4c::det(&gb).sqrt();
+        let b = d.block();
+        let bt = b.face_fields(&d.mag);
+        let bc = b.cell_fields(&bt);
+        let mut q = d.q.clone();
+        q[bad] = [1.0, 1.9, 0.0, 0.0, 3.0];
+        let val = Atmosphere::default().valencia(&d.eos, 1e-12);
+        let (ku, km, faces, _, _) = b.rates(&val, &q, &bc, &bt, &d.u, &d.mag, &[], &[], 0.4);
+        let bad_u = ku.iter().flatten().filter(|v| !v.is_finite()).count();
+        let bad_m = km.iter().filter(|v| !v.is_finite()).count();
+        let bad_f = faces.iter().flatten().flatten().filter(|v| !v.is_finite()).count();
+        let zeroed = faces[0][bad].iter().all(|v| *v == 0.0);
+        println!("{:?}: one cell superluminal at its faces: {bad_f} face values, {bad_u} conserved rates, {bad_m} magnetic rates not finite; its low x-face zeroed: {zeroed}", scheme.reconstruction);
+        assert_eq!((bad_f, bad_u, bad_m), (0, 0, 0));
+        assert!(zeroed);
+    }
+    // (2) the recovery: a field or a state that is not finite is an error, also below reset_below
+    let val = Atmosphere::default().valencia(&Eos::GammaLaw(GammaLaw { gamma: 5.0 / 3.0 }), 1e-10);
+    let m = flat();
+    let q = [1e-7, 0.0, 0.0, 0.0, 1e-9];
+    let u = val.to_cons_mhd(&m, &q, &[1e-4, 0.0, 0.0]);
+    assert!(val.to_prim_mhd(&m, &u, &[f64::NAN, 0.0, 0.0], &q).is_err());
+    assert!(val.to_prim_mhd(&m, &[f64::NAN, u[1], u[2], u[3], u[4]], &[1e-4, 0.0, 0.0], &q).is_err());
+    assert!(val.to_prim_mhd(&m, &u, &[1e-4, 0.0, 0.0], &q).is_ok());
+}
