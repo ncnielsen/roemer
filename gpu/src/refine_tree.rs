@@ -737,7 +737,8 @@ mod tests {
                 regrids += a.changed as usize;
             }
             gpu.download_into(&mut mirror).unwrap();
-            assert!(mirror.levels.iter().flatten().all(|n| n.grid.has_maxwell() && n.grid.raw().len() == 28 * n.grid.n().pow(3)));
+            let st = numerical_relativity::z4c::Z4C_FIELDS + numerical_relativity::matter::Matter::field_names(&Maxwell).len();
+            assert!(mirror.levels.iter().flatten().all(|n| n.grid.has_maxwell() && n.grid.raw().len() == st * n.grid.n().pow(3)));
             let (diff, total) = differing(&cpu, &mirror);
             assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
         }
