@@ -47,7 +47,7 @@ In brief, these are the methods the evolution is built from:
   advection terms, as the moving-puncture method needs.
 - **Space:** uniform Cartesian grids with 4th-order centred differences:
   - upwinded advection;
-  - 6th-order Kreiss–Oliger dissipation;
+  - 6th-order Kreiss–Oliger dissipation, optionally weighted by the shift (σ₀ + c_p|βⁱ| along xⁱ);
   - fixed mesh refinement as nested boxes (Berger–Oliger), boxes that follow the black holes, on the
     processor and the GPU.
 - **Time:** the method of lines with classical RK4, or the low-storage 5-stage 4th-order scheme

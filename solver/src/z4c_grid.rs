@@ -782,7 +782,22 @@ impl Z4cGrid {
                     }
                     let r = z4c_rhs(&u, &d, &adv, &matter, params);
                     row[..F].copy_from_slice(&r);
-                    if eps_ko != 0.0 {
+                    if params.ko_shift_weight != 0.0 {
+                        // shift-weighted (Carroll et al. 2026, arXiv:2612.25040, Eq. 45, per direction as their
+                        // Sec. V.5.3 says for three dimensions): σ_a = σ₀ + c_p |β^a| along axis a, with β of this
+                        // stage; Σ_a σ_a h⁵ (D₊D₋)³_a / 64. The GPU kernel z4c_rhs_point repeats these operations.
+                        let w = params.ko_shift_weight;
+                        let sig = [eps_ko + w * beta[0].abs(), eps_ko + w * beta[1].abs(), eps_ko + w * beta[2].abs()];
+                        for (f, rv) in row.iter_mut().enumerate() {
+                            let mut s = 0.0;
+                            for a in 0..3 {
+                                let v = |k| self.at(ix, iy, iz, a, k, f);
+                                let st = v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
+                                s += sig[a] * st;
+                            }
+                            *rv += s / (64.0 * self.h);
+                        }
+                    } else if eps_ko != 0.0 {
                         // σ h⁵ (D₊D₋)³ / 64 = σ/(64 h) × stencil sum.
                         let scale = eps_ko / (64.0 * self.h);
                         for (f, rv) in row.iter_mut().enumerate() {
@@ -1307,7 +1322,7 @@ mod tests {
         let h = 1.0 / n as f64;
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
         g.fill_from_adm(gauge_wave(amp, 0.0));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
         let dt = 0.25 * h;
         let steps = (t_end / dt).round() as usize;
         for _ in 0..steps {
@@ -1342,7 +1357,7 @@ mod tests {
     #[test]
     fn channel_box_equals_cube_bit_for_bit() {
         let (n, h) = (12, 1.0 / 12.0);
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
         let mut cube = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
         let mut chan = Z4cGrid::new_box([n, 3, 3], h);
         cube.fill_from_adm(gauge_wave(0.1, 0.0));
@@ -1440,7 +1455,7 @@ mod tests {
             *v += 1e-10 * r;
         }
         let dev = |g: &Z4cGrid| g.raw().iter().zip(&flat_vals).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
-        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
         let dt = 0.25 * h;
         let per = (1.0 / dt).round() as usize;
         let mut d1 = 0.0;
@@ -1475,7 +1490,7 @@ mod tests {
         let h = 1.0 / n as f64;
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
         g.fill_from_adm(linear_wave(amp, 0.0));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
         let dt = 0.25 * h;
         let steps = (1.0 / dt).round() as usize;
         for _ in 0..steps {
@@ -1575,7 +1590,7 @@ mod tests {
             let h = 2.0 * half / (n - 1) as f64;
             let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             z.fill_from_adm(data(0.0));
-            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
             let dt = 0.25 * h;
             let steps = (t_end / dt).round() as usize;
             for _ in 0..steps {
@@ -1986,7 +2001,7 @@ mod tests {
             let h = 2.0 * half / (n - 1) as f64;
             let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             z.fill_from_adm(data(0.0));
-            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+            let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
             let dt = 0.25 * h;
             let steps = (t_end / dt).round() as usize;
             for _ in 0..steps {
@@ -2028,7 +2043,7 @@ mod tests {
             let hd = teukolsky_h(amp, 0.0, x, 1);
             ([1.0 + hij[0], hij[1], hij[2], 1.0 + hij[3], hij[4], 1.0 + hij[5]], hd.map(|v| -0.5 * v), 1.0, [0.0; 3])
         });
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
         for _ in 0..steps {
             z.step_rk4(dt, &params, 0.0);
         }
@@ -2080,7 +2095,7 @@ mod tests {
         let mut g = Z4cGrid::new_with_maxwell(9, 0.25, Z4cBoundary::Periodic);
         g.fill_from_adm(flat);
         g.fill_em(|_| (ev, [0.0; 3]));
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
         let r = g.rhs(&params, 0.0);
         let p = g.base(4, 4, 4);
         let e2: f64 = ev.iter().map(|v| v * v).sum();
@@ -2109,7 +2124,7 @@ mod tests {
                 let c = (2.0 * PI * x[0]).cos();
                 ([0.0, 0.0, amp * c], [0.0, -amp * c, 0.0])
             });
-            let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+            let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
             let dt = 0.25 * h;
             let steps = (1.0 / dt).round() as usize;
             for _ in 0..steps {
@@ -2198,7 +2213,7 @@ mod tests {
             *v += 1e-10 * r;
         }
         let groups = [("chi", 0, 1), ("gt", 1, 7), ("khat", 7, 8), ("at", 8, 14), ("theta", 14, 15), ("gam", 15, 18), ("alpha", 18, 19)];
-        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
         let dt = 0.25 * h;
         let per = (1.0 / dt).round() as usize;
         for c in 0..=20 {
@@ -2210,5 +2225,52 @@ mod tests {
             println!("{line}");
             for _ in 0..per { g.step_rk4(dt, &params, 0.1); }
         }
+    }
+
+    /// The shift-weighted dissipation σ_a = σ₀ + c_p |β^a| (`Z4cParams::ko_shift_weight`; arXiv:2612.25040, Eq. 45,
+    /// per direction): (a) with |β^a| = b along every axis it is the plain dissipation of strength σ₀ + c_p b;
+    /// (b) with β along x only and data that do not vary along x, it is the plain σ₀ (the weight acts along x
+    /// alone, where the stencil vanishes), while data that vary along x feel it.
+    #[test]
+    fn shift_weighted_dissipation() {
+        let (n, h, s0, w, b) = (21, 0.25, 0.1, 8.0 / 3.0, 0.3);
+        let state = |beta: [f64; 3], along_x: bool| {
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(move |x| {
+                let f = (0.9 * x[1]).sin() * (0.7 * x[2]).cos() + if along_x { 0.4 * (1.1 * x[0]).sin() } else { 0.0 };
+                ([1.0 + 0.1 * f, 0.02 * f, 0.0, 1.0 - 0.05 * f, 0.01 * f, 1.0 + 0.03 * f], [0.05 * f, 0.0, 0.01 * f, -0.02 * f, 0.0, 0.03 * f], 1.0 - 0.1 * f, beta)
+            });
+            g
+        };
+        // compared at points 6 or more from every face: fill_from_adm leaves Γ̃ⁱ = 0 on the outer two layers, which
+        // the dissipation stencil (reach 3) of the outer interior points sees along every axis
+        let rel = |a: &[f64], c: &[f64]| {
+            let st = a.len() / (n * n * n);
+            let inner = |i: usize| (6..n - 6).contains(&i);
+            let (mut diff, mut scale) = (0.0f64, 0.0f64);
+            for (i, (x, y)) in a.iter().zip(c).enumerate() {
+                let p = i / st;
+                if inner(p / (n * n)) && inner((p / n) % n) && inner(p % n) {
+                    diff = diff.max((x - y).abs());
+                    scale = scale.max(x.abs());
+                }
+            }
+            diff / scale
+        };
+        let on = Z4cParams { ko_shift_weight: w, ..Z4cParams::default() };
+        let off = Z4cParams::default();
+        // (a) |β^a| = b on every axis
+        let g = state([b, -b, b], true);
+        let (weighted, equivalent, plain) = (g.rhs(&on, s0), g.rhs(&off, s0 + w * b), g.rhs(&off, s0));
+        let (d, dp) = (rel(&weighted, &equivalent), rel(&weighted, &plain));
+        println!("(a) |β^a| = {b}: weighted vs plain σ₀ + c_p b: {d:.1e}; vs plain σ₀: {dp:.1e}");
+        assert!(d < 1e-13 && dp > 1e-6, "(a) {d:e} {dp:e}");
+        // (b) β along x only
+        let g = state([b, 0.0, 0.0], false);
+        let d = rel(&g.rhs(&on, s0), &g.rhs(&off, s0));
+        let gx = state([b, 0.0, 0.0], true);
+        let dx = rel(&gx.rhs(&on, s0), &gx.rhs(&off, s0));
+        println!("(b) β = ({b}, 0, 0): data constant along x: {d:.1e}; varying along x: {dx:.1e}");
+        assert!(d < 1e-13 && dx > 1e-6, "(b) {d:e} {dx:e}");
     }
 }
