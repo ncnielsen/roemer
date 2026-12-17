@@ -720,4 +720,31 @@ mod tests {
         assert_eq!(transfers, (through_processor, through_processor), "one download and upload per merging follow");
         println!("GR10: {on_device} follows on the GPU, {through_processor} with merges through the processor: 0 values differ over 48 steps");
     }
+
+    /// GR11: the shift-weighted dissipation (`Z4cParams::ko_shift_weight` = 8/3, arXiv:2612.25040) on the refined
+    /// tree: every box equals the processor tree's bit for bit after each of 16 steps, and the weight changes the
+    /// result (the pulse has β ≠ 0).
+    #[test]
+    fn gpu_tree_shift_weighted_dissipation_matches_cpu() {
+        if !gpu_available() {
+            println!("GR11 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams { ko_shift_weight: 8.0 / 3.0, ..Z4cParams::default() };
+        let mut cpu = two_chains();
+        let mut plain = two_chains();
+        let mut mirror = two_chains();
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        for step in 0..16 {
+            cpu.step(0.2, &params, 0.1);
+            plain.step(0.2, &Z4cParams::default(), 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            gpu.download_into(&mut mirror).unwrap();
+            let (diff, total) = differing(&cpu, &mirror);
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        let (changed, total) = differing(&cpu, &plain);
+        println!("GR11: 0 values differ over 16 steps; the weight changed {changed} of {total} values");
+        assert!(changed > total / 4, "the weight changed only {changed} of {total} values");
+    }
 }

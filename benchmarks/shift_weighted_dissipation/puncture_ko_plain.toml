@@ -1,0 +1,30 @@
+# Shift-weighted Kreiss–Oliger dissipation (arXiv:2612.25040), the demonstration: a single non-spinning puncture
+# (Brill–Lindquist, mass 1) with the moving-puncture gauge, so that a shift grows around the horizon. This file has
+# the plain dissipation σ₀ = 0.1; puncture_ko_shift.toml is the same with σᵢ = σ₀ + (8/3)|βⁱ|. The constraints
+# are measured in a shell just outside the horizon on the second-finest level.
+format = 2
+[grid]
+spacing = 0.5
+points = 49
+levels = 4
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.03125, 0.03125, 0.03125]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 20.0
+dissipation = 0.1
+[[observe]]
+kind = "horizon"
+every = 2.0
+r0 = 0.8
+l_max = 6
+[[observe]]
+kind = "constraints"
+every = 2.0
+level = 3
+r_in = 1.0
+r_out = 2.5

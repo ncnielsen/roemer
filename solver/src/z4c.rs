@@ -294,7 +294,7 @@ pub enum Scheme {
 }
 
 /// Parameters of the Z4c system and gauge.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Z4cParams {
     /// Constraint damping κ₁ (≥ 0).
     pub kappa1: f64,
@@ -317,11 +317,30 @@ pub struct Z4cParams {
     pub driver_unit: bool,
     /// The formulation: Z4c (default), CCZ4, Z4cc or BSSN.
     pub scheme: Scheme,
+    /// Shift-weighted Kreiss–Oliger dissipation (run-file key `[evolution] dissipation_shift_weight`): with
+    /// c_p ≠ 0 the dissipation along axis a has the strength σ_a = σ₀ + c_p |β^a| at each point and Runge–Kutta
+    /// stage, σ₀ being the `eps_ko` of the right-hand side (Carroll et al. 2026, arXiv:2612.25040, Eq. 45 and
+    /// Sec. V.5.3, which applies it per direction in three dimensions; c_p = 8/3 matches the sixth-order
+    /// dissipation of fourth-order operators). 0 (default): the plain dissipation σ₀, bit for bit as before.
+    pub ko_shift_weight: f64,
 }
 
 impl Default for Z4cParams {
     fn default() -> Self {
-        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
+        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 }
+    }
+}
+
+// Written by hand: `ko_shift_weight` prints only when not 0, so the `Debug` form of earlier parameters is unchanged.
+impl std::fmt::Debug for Z4cParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("Z4cParams");
+        d.field("kappa1", &self.kappa1).field("kappa2", &self.kappa2).field("eta", &self.eta).field("evolve_lapse", &self.evolve_lapse).field("harmonic", &self.harmonic);
+        d.field("evolve_shift", &self.evolve_shift).field("harmonic_shift", &self.harmonic_shift).field("driver_unit", &self.driver_unit).field("scheme", &self.scheme);
+        if self.ko_shift_weight != 0.0 {
+            d.field("ko_shift_weight", &self.ko_shift_weight);
+        }
+        d.finish()
     }
 }
 
@@ -1373,7 +1392,7 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c };
+        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
         let rb = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &Z4cParams { scheme: Scheme::Bssn, ..params });
 
