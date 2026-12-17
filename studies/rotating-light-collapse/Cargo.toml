@@ -1,0 +1,26 @@
+[package]
+name = "numerical-relativity-light"
+description = "Rotating light that collapses to a spinning black hole, a study with Roemer (numerical relativity): the light pulse as initial data, Maxwell on the boxes, light budgets, the centre, trapped surfaces and stop conditions as pieces of format-2 run files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+# the prototype, the plan and the runs stay in the repository, not in the published package
+exclude = ["prototype/", "docs/", "runs/"]
+
+[dependencies]
+numerical-relativity = { path = "../../solver", version = "0.9.3" }
+# the constraint solve's Poisson iterations on the GPU (`solver = "gpu"`)
+numerical-relativity-gpu = { path = "../../gpu", version = "0.9.3" }
+rayon = "1"
+toml = "0.8"
+
+[dev-dependencies]
+# the roemer program's library, to test this crate as a roemer extension; roemer uses this crate only with
+# --features light
+roemer = { path = "../../roemer" }

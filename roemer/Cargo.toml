@@ -25,6 +25,7 @@ required-features = ["cli"]
 numerical-relativity = { path = "../solver", version = "0.9.3" }
 numerical-relativity-gpu = { path = "../gpu", version = "0.9.3", optional = true }
 numerical-relativity-pump = { path = "../studies/spacetime-pumping", version = "0.9.3", optional = true }
+numerical-relativity-light = { path = "../studies/rotating-light-collapse", version = "0.9.3", optional = true }
 # runs on several machines, `roemer cluster …` (feature `cluster`)
 numerical-relativity-cluster = { path = "../cluster", version = "0.9.3", optional = true }
 # the pool for preparing the next run's initial data ahead (3w-a), as large as the caller's
@@ -40,7 +41,7 @@ hdf5-pure = "=0.48.0"
 # Every extension feature below; the test tests/extension_features.rs builds the program with each of them, so an
 # extension that is off by default cannot silently stop compiling (roadmap 6x-g). Add new extensions here and in
 # cli::builtin_extensions().
-extensions = ["pump"]
+extensions = ["pump", "light"]
 
 [features]
 # The `roemer` program and its library (`roemer::cli`: main_with, builtin_extensions, run_format_2), with the GPU
@@ -54,5 +55,8 @@ cluster = ["cli", "dep:numerical-relativity-cluster"]
 # Run files of the spacetime-pumping study (format 1): `cargo install roemer --features pump`. Off by default, so
 # the general program installs without the study's crate; format-2 run files need nothing extra.
 pump = ["cli", "dep:numerical-relativity-pump"]
+# Pieces of format-2 run files for the rotating-light study (the light pulse, [light], its observers):
+# `cargo install roemer --features light`. Off by default.
+light = ["cli", "dep:numerical-relativity-light"]
 # Former gate of the fluid code (until 0.3); kept so that old build commands still work.
 unstable-fluids = ["numerical-relativity/unstable-fluids"]

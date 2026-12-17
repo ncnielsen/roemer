@@ -21,8 +21,29 @@ All notable changes are recorded here. The format follows
   `registry` (it is `#[non_exhaustive]`, so only code inside the crate is affected).
 - `run::systems::{vacuum_tree, point_star, fluid_tree}::observers` take one more argument: the extensions'
   observers of the run (`Vec::new()` for none).
+- `run::Ending` has a new variant, `EndedByObserver` (a run an observer ended, see Added): a `match` on it needs
+  the arm.
 
 ### Added
+- The rotating-light study's software as the registry's first extension (study items S2, S3, S5 and the observer of
+  S4; crate `numerical-relativity-light` in `studies/rotating-light-collapse/`, `roemer --features light`): the
+  initial-data kind `light_pulse` (the focusing pulse with one knob κ for its rotation; the constraints solved
+  conformally flat on a maximal slice on two grids, by default spacing 0.25 out to 32 and spacing 1 out to 128, the
+  inner solve taking its boundary values from the outer one and the two blended between r = 18 and 24; the Poisson
+  iterations optionally on the GPU), the table `[light]` (Maxwell on every box, or with damped divergence cleaning,
+  `cleaning = true`, `kappa`), and the observers `light_budget` (energy and angular momentum of the light inside
+  spheres and on the whole grid, and their outflow through the spheres accumulated at every step), `light_centre`
+  (energy density, E² − B², lapse and proper time at the centre; the largest energy density and the smallest lapse),
+  `trapped` (the direct test for trapped surfaces), `em_constraints` (div E and div B against |E|/σ, the limit
+  10⁻²) and `negative_lapse` (ends a run when the lapse falls below zero outside every horizon). Each keeps its
+  accumulated state in checkpoints (a resumed run equals the straight one bit for bit), and every piece runs on the
+  GPU, equal to the processor bit for bit (emulated test).
+- An observer can end a run cleanly: `Observer::stop_request` returning a reason makes the loop record `result` =
+  "stopped at t = …: <reason>", write the output and remove the checkpoint, as at the end of a completed run
+  (`Ending::EndedByObserver`); before, an observer could only fail the run (no `result`). Runs without such an
+  observer are unchanged bit for bit.
+- Vacuum runs on refinement boxes share the last horizon each `horizon` observer found (`Shared::horizon_r`,
+  `Shared::horizon_centre`) with the other observers (not stored in checkpoints; the output is unchanged).
 - Electromagnetic fields on the refinement tree (rotating-light study, item S1; library only, run files follow with
   the extension registry): boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
   layout) keep the run's matter (`Z4cGrid::empty_box`, `Z4cGrid::empty_like_with`); `RefinedTree::puncture_layout_with`
@@ -148,6 +169,9 @@ All notable changes are recorded here. The format follows
   build it from `RunOptions::default()` with the setters `checkpoint_minutes`, `stop_after_steps`, `backend`,
   `tagger` and `branch_from`. The GPU crate exports `GpuBackend` (and `gpu_options()`, the default options with it)
   in place of the free functions `star_stepper`, `refined_stepper`, `tree_stepper` and `fluid_tree_stepper`.
+- Vacuum runs on the GPU: per-step observers that need all boxes (`Need::All`, also what two per-step observers on
+  different levels combine to) now get every box copied back at every step; before, only a single level's request
+  was served between observations (no built-in observer asked for more, so every output is unchanged).
 
 ### Removed
 - **Breaking:** run files of format 0 (the spacetime-pumping study's older `key = value` form) are no longer read:

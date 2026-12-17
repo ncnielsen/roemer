@@ -523,7 +523,7 @@ impl Simulation {
         let mut env = Env::new("simulation", None, clock, &mut log);
         let spec = DriveSpec { checkpoint: ckpt, stop_after: halt_at, output: None, t_end: steps as f64 * dt };
         match drive(&mut sys, &mut slots, &mut [], &mut env, &spec) {
-            Ok(Ending::Completed) => Ok(true),
+            Ok(Ending::Completed | Ending::EndedByObserver) => Ok(true),
             Ok(Ending::Stopped) => Ok(false),
             Err(m) => Err(sys.error.take().unwrap_or(Error::Checkpoint(m.strip_prefix("checkpoint: ").unwrap_or(&m).to_string()))),
         }
