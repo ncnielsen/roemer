@@ -6,22 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.9.1] — 2026-12-16
+## [0.9.2] — 2026-12-17
 
-Documentation and packaging only; the code is 0.9.0's, every result the same bit for bit.
+The rest-mass budget: list B of the independent review of 16 Dec 2026. Where the benchmark merger's matter goes is now
+measured; the numerics are unchanged (runs without a horizon are the same bit for bit; with a horizon and moving
+boxes, the boxes now follow the hole).
 
-### Changed
-- The pages on crates.io (`roemer`) and PyPI (`roemer`, `numerical-relativity`) are rewritten like the website's Get
-  started page: what you need, install, a first run, what else it does, the library and Python.
-- New logos: an R whose leg is a ray of light (Roemer) and an N with the same ray (Numerical Solution).
-
-### Removed
-- **Breaking:** the crate `numerical-relativity-tensor` (the first generation's general tensor library) and the
-  unpublished `legacy` crate are archived (branches `archive/tensor-core`, `archive/legacy`, tag `legacy-final`) and
-  removed from the workspace; every version of `numerical-relativity-tensor` is yanked on crates.io. Nothing in Roemer
-  used them.
-Release 0.9.1 (in progress): list B of the independent review of 16 Dec 2026, before the merger benchmark's medium
-and fine runs are repeated.
 ### Added
 - The rest-mass budget of refined fluid runs (review 1.7, 1.9, 1.10, 3.4; module `fluid_budget`): every
   intervention of the fluid is counted, with the rest mass Σ ΔD h³ it adds or removes on the composite grid:
@@ -53,6 +43,20 @@ and fine runs are repeated.
 - `Valencia::face_flux` and `to_prim` keep their results; `face_flux_zeroed`, `to_prim_path` and
   `momentum_capped` say what acted (the GPU's `fl_face_flux` now returns whether it zeroed the flux).
 
+## [0.9.1] — 2026-12-16
+
+Documentation and packaging only; the code is 0.9.0's, every result the same bit for bit.
+
+### Changed
+- The pages on crates.io (`roemer`) and PyPI (`roemer`, `numerical-relativity`) are rewritten like the website's Get
+  started page: what you need, install, a first run, what else it does, the library and Python.
+- New logos: an R whose leg is a ray of light (Roemer) and an N with the same ray (Numerical Solution).
+
+### Removed
+- **Breaking:** the crate `numerical-relativity-tensor` (the first generation's general tensor library) and the
+  unpublished `legacy` crate are archived (branches `archive/tensor-core`, `archive/legacy`, tag `legacy-final`) and
+  removed from the workspace; every version of `numerical-relativity-tensor` is yanked on crates.io. Nothing in Roemer
+  used them.
 ## [0.9.0] — 2026-12-16
 
 Neutron-star mergers: fluids on refined grids on the processor and the GPU, higher-order fluid numerics, piecewise-polytropic equations of state with a thermal part, imported LORENE initial data with boxes that follow the stars, tracer particles, and the handling of a remnant's collapse to a black hole. The software has a name, **Roemer**: the program is `roemer` (`cargo install roemer`; `nr-run` and `nr-farm` are retired), the run farm is `roemer cluster`, study plugins are extensions. The benchmark merger (Study 4) has run through the inspiral and the merger at three resolutions, and the remnant collapsed to a black hole at two of them: horizon found at t = 4806 (coarse) and 3424 (medium); the fine run was stopped at t = 3534 before any collapse (its last horizon search, at t = 3528, found none). The collapse times do not converge (the published runs at N = 64 give about 3860), and after the coarse run's collapse its horizon's irreducible mass first rises and then falls, which a horizon cannot do: numerical error, so no black-hole mass is quoted from these runs. The study's page says what is known; the comparison with the published runs is still to come.
