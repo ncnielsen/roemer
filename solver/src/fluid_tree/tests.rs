@@ -555,11 +555,16 @@ fn a_cell_faster_than_light_at_a_face_does_not_stop_the_run() {
 /// inflow through the outer boundary, a box moved), coupled to Z4c and in Cowling, each coarse step's change of the
 /// composite rest mass equals −outflow + Σ paths + regrid to round-off, and every path is counted. The counters only
 /// observe: the state is that of a run without them (the existing bit-for-bit tests).
+///
+/// With `failed_recovery = "keep_density"` (0.9.3) the same: the failures below `reset_below` are counted under
+/// `reset_below` with no rest mass (D kept, S and τ recomputed), and the budget closes as before.
 #[test]
 fn the_rest_mass_budget_closes() {
+    use crate::fluid3d::FailedRecovery;
     use crate::fluid_budget::{interval, scenario, Path};
-    for cowling in [true, false] {
-        let mut ft = scenario::tree(cowling);
+    for (cowling, failed) in [(true, FailedRecovery::Atmosphere), (false, FailedRecovery::Atmosphere), (true, FailedRecovery::KeepDensity), (false, FailedRecovery::KeepDensity)] {
+        let keep = failed == FailedRecovery::KeepDensity;
+        let mut ft = scenario::tree_with(cowling, failed);
         scenario::force(&mut ft);
         let m_start = ft.rest_mass();
         let mut worst = 0.0f64;
@@ -574,21 +579,27 @@ fn the_rest_mass_budget_closes() {
             let m1 = ft.rest_mass();
             let d = interval(&ft.budget, &b0);
             let rem = (m1 - m0) - (-d.outflow + d.interventions() + d.regrid);
-            println!("cowling {cowling}, step {step}: ΔM = {:+.6e}, outflow {:+.3e}, paths {:+.3e}, regrid {:+.3e}, remainder {rem:+.2e}", m1 - m0, d.outflow, d.interventions(), d.regrid);
+            println!("{failed:?}, cowling {cowling}, step {step}: ΔM = {:+.6e}, outflow {:+.3e}, paths {:+.3e}, regrid {:+.3e}, remainder {rem:+.2e}", m1 - m0, d.outflow, d.interventions(), d.regrid);
             worst = worst.max(rem.abs());
         }
         let b = &ft.budget;
-        println!("cowling {cowling}: {}\nremainder at most {worst:.2e} of the rest mass {m_start:.6}", b.summary());
+        println!("{failed:?}, cowling {cowling}: {}\nremainder at most {worst:.2e} of the rest mass {m_start:.6}", b.summary());
         assert!(worst < 1e-13 * m_start, "the budget does not close: {worst:e}");
         for p in Path::ALL {
             assert!(b.cells[p as usize] > 0, "cowling {cowling}: {} not counted", p.name());
         }
-        // the paths that reset change the rest mass, the others not; the inflow is an outflow < 0; the move changed it
+        // the paths that reset change the rest mass, the others not (with keep_density neither does reset_below); the
+        // inflow is an outflow < 0; the move changed it
         for p in [Path::Excised, Path::TauNonPositive, Path::ResetBelow, Path::Strong, Path::Floor] {
-            assert!(b.mass[p as usize] != 0.0, "{}", p.name());
+            if !(keep && p == Path::ResetBelow) {
+                assert!(b.mass[p as usize] != 0.0, "{}", p.name());
+            }
         }
         for p in [Path::Cold, Path::ColdCollapsed, Path::MomentumCap, Path::Covered] {
             assert_eq!(b.mass[p as usize], 0.0, "{}", p.name());
+        }
+        if keep {
+            assert_eq!(b.mass[Path::ResetBelow as usize], 0.0, "keep_density: reset_below keeps the rest mass");
         }
         assert!(b.outflow < 0.0 && b.zero_fluxes > 0 && b.first_zero_flux.is_some() && b.regrid != 0.0, "{b:?}");
     }

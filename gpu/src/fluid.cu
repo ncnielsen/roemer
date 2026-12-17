@@ -88,14 +88,17 @@ __device__ __forceinline__ void fl_atm(double gamma, double rho_atm, double* q) 
 
 // The atmosphere's treatment (fluid3d::Atmosphere), 5 values: the threshold, the fallbacks' densities
 // reset_below and cold_below (≤ 0: not given, 10⁴ and 10⁶ ρ_atm(x)), the profile's r0 (≤ 0: none) and power, the
-// recovery's lowest pressure (≤ 0: not given, 10⁻¹⁶)
+// recovery's lowest pressure (≤ 0: not given, 10⁻¹⁶), the failed recovery's treatment below reset_below (0: the
+// atmosphere, 1: keep density, fluid3d::FailedRecovery)
 #define ATM_THR 0
 #define ATM_RESET 1
 #define ATM_COLD 2
 #define ATM_R0 3
 #define ATM_POWER 4
 #define ATM_PFLOOR 5
-#define ATM_LEN 6
+#define ATM_KEEP 6
+#define ATM_LEN 7
+#define KEEP_DENSITY_ITERATIONS 3 // fluid3d::KEEP_DENSITY_ITERATIONS
 
 // Atmosphere::rho_at: the floor at the point (x, y, z)
 __device__ __forceinline__ double fl_atm_rho(double rho_atm, const double* atm, double x, double y, double z) {
@@ -136,6 +139,28 @@ __device__ __forceinline__ bool fl_momentum_capped(double rho_atm, const double*
     return sqrt(s2) > (1.0 - 1e-10) * (tau + d);
 }
 
+// Valencia::kept_density: the keep-density correction of a failed recovery (D, |S| = smag): ρ = D/W, ε at its minimum
+// (the cold recovery's pressure at ρ), u = W v = |S|/(D h), W at most COLD_MAX_W; the same operations
+__device__ __forceinline__ void fl_kept_density(double gamma, double d, double smag, double* rho, double* v, double* p) {
+    double wmax = COLD_MAX_W;
+    double h = eos_enthalpy(gamma, d, eos_cold_recovery_pressure(gamma, d));
+    for (int it = 0; it < KEEP_DENSITY_ITERATIONS; it++) {
+        double u = smag / (d * h);
+        double w = fmin(sqrt(1.0 + u * u), wmax);
+        double r = d / w;
+        h = eos_enthalpy(gamma, r, eos_cold_recovery_pressure(gamma, r));
+    }
+    double u = smag / (d * h);
+    double w = sqrt(1.0 + u * u);
+    if (w > wmax) {
+        w = wmax;
+        u = sqrt(wmax * wmax - 1.0);
+    }
+    *rho = d / w;
+    *v = u / w;
+    *p = eos_cold_recovery_pressure(gamma, *rho);
+}
+
 // Fluid3d::to_prim (Valencia::to_prim_path) with the local floor rho_atm and the treatment atm. Returns 0, or 1 for a
 // failed recovery inside the matter (an error on the CPU); *why the path that acted (PATH_.., 0: none).
 __device__ __forceinline__ int fl_to_prim_why(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* guess, double* q, int* why) {
@@ -168,6 +193,16 @@ __device__ __forceinline__ int fl_to_prim_why(double gamma, double rho_atm, cons
     double rho, v, p;
     double capped = -1.0;  // the cold recovery's capped speed (Valencia::to_prim), else −1
     if (fl_eos_to_prim(gamma, d, smag, tau, guess[4], atm[ATM_PFLOOR] > 0.0 ? atm[ATM_PFLOOR] : 1e-16, &rho, &v, &p) != 0) {
+        // failed_recovery = "keep_density": corrected with D kept, reported as PATH_RESET (S and τ are then
+        // recomputed from these primitives, fc_update_prim / fluid_update_prim)
+        if (d < reset_below && atm[ATM_KEEP] > 0.0) {
+            fl_kept_density(gamma, d, smag, &rho, &v, &p);
+            if (rho < rho_atm) { *why = PATH_FLOOR; fl_atm(gamma, rho_atm, q); return 0; }
+            double f = smag > 0.0 ? v / smag : 0.0;
+            *why = PATH_RESET;
+            q[0] = rho; q[1] = su[0] * f; q[2] = su[1] * f; q[3] = su[2] * f; q[4] = p;
+            return 0;
+        }
         if (d < reset_below) { *why = PATH_RESET; fl_atm(gamma, rho_atm, q); return 0; }
         if (d < cold_below || m[MAL] < COLLAPSED_LAPSE) {
             cold = d < cold_below ? PATH_COLD : PATH_COLD_COLLAPSED;
@@ -217,13 +252,16 @@ __device__ __forceinline__ double fl_point_atm_rho(long p, int n, double h, doub
 
 // Fluid3d::recover: hydro-excision inside the apparent horizon (the atmosphere where the lapse is below
 // excision_lapse, and where the recovery fails), else to_prim. Returns 0, 1 for a failed recovery in the matter
-// outside it, 2 when the excision acted (q is the atmosphere).
+// outside it, 2 when the excision acted (q is the atmosphere). *why: the path of to_prim (Fluid3d::recover_path; 0
+// for the excision).
 __device__ __forceinline__ int fl_recover(double gamma, double rho_atm0, const double* atm, double excision_lapse, double excision_radius, long p, int n,
-                                          double h, const double* m, const double* u, const double* guess, double* q) {
+                                          double h, const double* m, const double* u, const double* guess, double* q, int* why) {
     double rho_atm = fl_point_atm_rho(p, n, h, rho_atm0, atm);
     bool inside = fl_inside(p, n, h, excision_radius);
+    *why = 0;
     if (m[MAL] < excision_lapse && inside) { fl_atm(gamma, rho_atm, q); return 2; }
-    if (fl_to_prim(gamma, rho_atm, atm, m, u, guess, q) != 0) {
+    if (fl_to_prim_why(gamma, rho_atm, atm, m, u, guess, q, why) != 0) {
+        *why = 0;
         if (inside) { fl_atm(gamma, rho_atm, q); return 2; }
         return 1;
     }
@@ -615,7 +653,8 @@ extern "C" __global__ void fluid_to_prim(const double* __restrict__ u, double* _
     if (p >= npts) return;
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = fl_recover(gamma, rho_atm, atm, excision_lapse, excision_radius, p, n, h, met + p * MSZ, u + p * 5, guess, out);
+    int why;
+    int r = fl_recover(gamma, rho_atm, atm, excision_lapse, excision_radius, p, n, h, met + p * MSZ, u + p * 5, guess, out, &why);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
         return;
@@ -691,7 +730,8 @@ extern "C" __global__ void fluid_update_prim(double* __restrict__ u, double* __r
     const double* m = met + p * MSZ;
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = fl_recover(gamma, rho_atm, atm, excision_lapse, excision_radius, p, n, h, m, u + p * 5, guess, out);
+    int why;
+    int r = fl_recover(gamma, rho_atm, atm, excision_lapse, excision_radius, p, n, h, m, u + p * 5, guess, out, &why);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
         return;
@@ -699,6 +739,12 @@ extern "C" __global__ void fluid_update_prim(double* __restrict__ u, double* __r
     if (r == 2) err[1] = 1;
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
     if (out[0] <= fl_point_atm_rho(p, n, h, rho_atm, atm) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) fl_to_cons(gamma, m, out, u + p * 5);
+    else if (why == PATH_RESET) {
+        // keep density (fluid3d::keep_density_projection): S and τ from the corrected primitives, D as it was
+        double c[5];
+        fl_to_cons(gamma, m, out, c);
+        for (int k = 1; k < 5; k++) u[p * 5 + k] = c[k];
+    }
 }
 
 // out = a·x + b·y + c·k (the TVD RK3 combinations of Fluid3d::step and FluidZ4c::step)
