@@ -106,13 +106,7 @@ pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str
     }
     let version = env!("CARGO_PKG_VERSION");
     let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
-    let opts = numerical_relativity::runner::RunOptions {
-        star_gpu: Some(numerical_relativity_gpu::star_stepper),
-        refined_gpu: Some(numerical_relativity_gpu::refined_stepper),
-        refined_fluid_gpu: Some(numerical_relativity_gpu::fluid_tree_stepper),
-        branch_from: from.map(Path::to_path_buf),
-        ..Default::default()
-    };
+    let opts = numerical_relativity_gpu::gpu_options().branch_from(from.map(Path::to_path_buf));
     numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 

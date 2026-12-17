@@ -729,7 +729,7 @@ pub fn run_case(c: &Case, dir: &Path, base: &RunOptions, gpu: bool, stop_at: Opt
         if let Some((parent, step)) = c.branch {
             let p = cases().into_iter().find(|x| x.name == parent).expect("the branch's parent");
             let pd = dir.join("parent");
-            let stop = RunOptions { stop_after_steps: Some(step), ..opts.clone() };
+            let stop = opts.clone().stop_after_steps(Some(step));
             let r = run_text(&text_for(&p, gpu), parent, &pd, &stop);
             assert_eq!(r, "completed", "{}: the parent {parent} stopping at step {step}", c.name);
             let ck = dir.join(format!("{parent}_step{step}.ckpt"));
@@ -806,7 +806,7 @@ pub fn resume_fixture(c: &Case, dir: &Path, base: &RunOptions, gpu: bool) -> Dig
         let out = dir.join("out");
         std::fs::create_dir_all(out.join("checkpoints")).unwrap();
         std::fs::copy(fixture_path(c.name), out.join(format!("checkpoints/{}.ckpt", c.name))).unwrap_or_else(|e| panic!("{}: {e}", fixture_path(c.name).display()));
-        let opts = RunOptions { checkpoint_minutes: 1e9, ..base.clone() };
+        let opts = base.clone().checkpoint_minutes(1e9);
         let result = run_text(&text_for(c, gpu), c.name, &out, &opts);
         digest_dir(&out, c.name, &result, &RESUME_ONLY_ATTRS)
     })

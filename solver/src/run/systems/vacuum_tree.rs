@@ -20,14 +20,14 @@ use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::runfile::{ObserveSpec, RunFile};
-use crate::runner::{box_at, half_width, key_f64, key_usize, waves_columns, waves_row, RefinedStepper, RefinedStepperFactory, SharedTagger};
+use crate::runner::{box_at, half_width, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedStepper, SharedTagger};
 use std::time::Instant;
 
 /// The system.
 pub struct VacuumTree {
     pub r: RefinedTree,
     gpu: Option<Box<dyn RefinedStepper>>,
-    make_gpu: Option<RefinedStepperFactory>,
+    make_gpu: Option<(std::sync::Arc<dyn Backend>, RunFile)>,
     params: crate::z4c::Z4cParams,
     eps_ko: f64,
     /// The shift is copied back after every GPU step (punctures are tracked).
@@ -41,7 +41,7 @@ pub struct VacuumTree {
 
 impl VacuumTree {
     /// The system of `rf` with the tree `r` (built and filled); `make_gpu` for `[evolution] device = "gpu"`.
-    pub fn new(rf: &RunFile, r: RefinedTree, make_gpu: Option<RefinedStepperFactory>, name: &str) -> Self {
+    pub fn new(rf: &RunFile, r: RefinedTree, make_gpu: Option<(std::sync::Arc<dyn Backend>, RunFile)>, name: &str) -> Self {
         Self {
             r,
             gpu: None,
@@ -76,9 +76,9 @@ impl System for VacuumTree {
         // on the GPU the processor hierarchy is brought up to date only where the run reads it: the shift after
         // every step (tracking), level 0 at every step when a flux is accumulated, all of it for observers and
         // checkpoints; the steps are the same, so the output is the same bit for bit
-        if let Some(make) = self.make_gpu.take() {
+        if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving on the GPU", self.name));
-            self.gpu = Some(make(&self.r)?);
+            self.gpu = Some(b.tree(&self.r, &rf)?);
         }
         Ok(())
     }
@@ -640,7 +640,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
         }
     }
     if rf.evolution.device == "gpu" {
-        sys.make_gpu = Some(opts.refined_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)")?);
+        opts.gpu()?;
+        sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
     let spec = DriveSpec {
         checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::VacuumTree, &identity, Some(crate::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs) }),

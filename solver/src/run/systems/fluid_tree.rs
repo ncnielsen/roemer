@@ -34,14 +34,14 @@ use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepF
 use crate::run::Env;
 use crate::runfile::{ObserveSpec, RunFile};
 use crate::runner::refined_fluid::{first_non_finite, follow_targets, horizon_cadence, non_finite_anywhere, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
-use crate::runner::{box_at, key_f64, key_usize, waves_columns, waves_row, RefinedFluidStepper, RefinedFluidStepperFactory};
+use crate::runner::{box_at, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedFluidStepper};
 use std::path::{Path, PathBuf};
 
 /// The system.
 pub struct FluidTreeSystem {
     pub ft: FluidTree,
     gpu: Option<Box<dyn RefinedFluidStepper>>,
-    make_gpu: Option<RefinedFluidStepperFactory>,
+    make_gpu: Option<(std::sync::Arc<dyn Backend>, RunFile)>,
     first: usize,
     /// `[grid] centre`.
     pub centre: [f64; 3],
@@ -120,9 +120,9 @@ impl System for FluidTreeSystem {
         // on the GPU, the processor objects are brought up to date only when an observer, a tracer step or a
         // checkpoint needs them (or at the end), and D and ρ after every step when the stars are tracked; the steps
         // are the same, so the output is the same bit for bit
-        if let Some(make) = self.make_gpu.take() {
+        if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving the stars on the GPU", self.name));
-            self.gpu = Some(make(&self.ft)?);
+            self.gpu = Some(b.fluid_tree(&self.ft, &rf)?);
         }
         Ok(())
     }
@@ -858,7 +858,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let steps = ((rf.evolution.t_end - t0) / dt).round() as usize;
     env.clock = Clock { t0, dt, first, steps };
     if rf.evolution.device == "gpu" {
-        sys.make_gpu = Some(opts.refined_fluid_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper for stars on refined levels (use roemer)")?);
+        opts.backend.as_ref().ok_or("[evolution] device = \"gpu\": this program has no GPU stepper for stars on refined levels (use roemer)")?;
+        sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
     let spec = DriveSpec {
         checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::FluidTree, &identity, Some(crate::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs) }),

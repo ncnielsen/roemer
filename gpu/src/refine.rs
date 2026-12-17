@@ -232,13 +232,6 @@ fn chain_of(r: &RefinedTree) -> Result<Refined, String> {
     Ok(c)
 }
 
-/// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs): the
-/// tree stepper [`crate::refine_tree::GpuRefinedTree`], for one box per level and for chains of boxes alike.
-/// Pass it as `RunOptions::refined_gpu`.
-pub fn refined_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
-    crate::refine_tree::tree_stepper(r)
-}
-
 /// [`GpuRefined`] as a runner stepper for a tree with one box per level (kept for comparison).
 pub fn chain_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
     Ok(Box::new(GpuRefined::new(&chain_of(r)?)?))
@@ -416,11 +409,11 @@ radius = 3.0
         let base = std::env::temp_dir().join(format!("nr_gpu_bh_{}", std::process::id()));
         let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 0.8", "t_end = 0.8\ndevice = \"gpu\"")).unwrap();
-        let opts = RunOptions { refined_gpu: Some(crate::refined_stepper), ..Default::default() };
+        let opts = crate::gpu_options();
         let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
         run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
         run_with(&gpu_rf, "bh", &dg, &[], &opts, |_| {}).unwrap();
-        let stop = RunOptions { stop_after_steps: Some(4), ..opts.clone() };
+        let stop = opts.clone().stop_after_steps(Some(4));
         run_with(&gpu_rf, "bh", &dr, &[], &stop, |_| {}).unwrap();
         run_with(&gpu_rf, "bh", &dr, &[], &opts, |_| {}).unwrap();
         // stopped on one device and resumed on the other (interface review A3), both ways round
@@ -492,7 +485,7 @@ r_out = 2.2
         let base = std::env::temp_dir().join(format!("nr_gpu_follow_{}", std::process::id()));
         let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 0.6", "t_end = 0.6\ndevice = \"gpu\"")).unwrap();
-        let opts = RunOptions { refined_gpu: Some(crate::refined_stepper), ..Default::default() };
+        let opts = crate::gpu_options();
         let (dc, dg) = (base.join("cpu"), base.join("gpu"));
         run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
         run_with(&gpu_rf, "bh", &dg, &[], &opts, |_| {}).unwrap();
@@ -552,7 +545,7 @@ r_out = 6.0
         let base = std::env::temp_dir().join(format!("nr_gpu_adaptive_{}", std::process::id()));
         let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 1.6", "t_end = 1.6\ndevice = \"gpu\"")).unwrap();
-        let opts = RunOptions { refined_gpu: Some(crate::refined_stepper), ..Default::default() };
+        let opts = crate::gpu_options();
         let (dc, dg) = (base.join("cpu"), base.join("gpu"));
         run_with(&cpu_rf, "bbh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
         run_with(&gpu_rf, "bbh", &dg, &[], &opts, |_| {}).unwrap();

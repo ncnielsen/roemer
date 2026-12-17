@@ -82,10 +82,23 @@ numerical_relativity::simulation::remove_checkpoint(std::path::Path::new("run.ck
 ```
 
 A checkpoint is written atomically, and the previous one is kept as `.prev`. A state that
-has blown up (NaN or infinity) is never written. (The same holds for the run-file runners `roemer` uses, vacuum, star
-on one level and stars on refined levels, since release 0.9: each checks its whole state before writing a checkpoint
-and keeps the one before as `.ckpt.prev`.) The one thing to get right is the order: remove the
+has blown up (NaN or infinity) is never written. The one thing to get right is the order: remove the
 checkpoint only after your results are on disk. Then a kill at any moment loses nothing.
+
+Since 0.10, `Simulation` steps through the same run loop as the run-file runners (`numerical_relativity::run`: one
+loop for every system, with observers and controllers), and its checkpoints are the same container: a short text
+header (your `config` text as the identity, the step reached, the lineage) and named sections (`grid.data`,
+`simulation.meta` with your `meta` numbers, one per observer), each with a checksum. A damaged checkpoint falls back
+to `.prev`. A checkpoint written by 0.9 still resumes; at that first resume it is copied to `<path>.v09`, because 0.9
+cannot read the new format.
+
+### Run files from Rust
+
+`numerical_relativity::runner::run_with` runs a parsed run file as `roemer run` does. Its options are built from
+`RunOptions::default()` with setters (`checkpoint_minutes`, `stop_after_steps`, `branch_from`, `tagger`, `backend`);
+for `[evolution] device = "gpu"` pass a GPU backend, `numerical_relativity_gpu::GpuBackend` (or
+`numerical_relativity_gpu::gpu_options()`, which is `RunOptions::default()` with it). The backend is one trait,
+`runner::Backend`, that makes the GPU stepper of each system from the processor objects and the run file.
 
 ## Measurements on a grid
 

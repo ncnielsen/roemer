@@ -344,8 +344,8 @@ impl GpuFluidZ4c {
 }
 
 /// The GPU stepper of the run-file runner (`[evolution] device = "gpu"`): the fluid alone on the
-/// fixed spacetime (`cowling`) or coupled to Z4c. Pass it as `RunOptions::star_gpu`.
-pub fn star_stepper(fz: &FluidZ4c, cowling: bool) -> Result<Box<dyn StarStepper>, String> {
+/// fixed spacetime (`cowling`) or coupled to Z4c ([`crate::GpuBackend`]).
+pub(crate) fn star_stepper(fz: &FluidZ4c, cowling: bool) -> Result<Box<dyn StarStepper>, String> {
     if cowling {
         Ok(Box::new(GpuFluid::new(&fz.fluid, &fz.grid)?))
     } else {
@@ -673,11 +673,11 @@ integrate_every = 3
             let t = if cowling { text.replace("t_end = 2.0", "t_end = 2.0\ncowling = true") } else { text.to_string() };
             let cpu_rf = numerical_relativity::runfile::parse(&t).unwrap();
             let gpu_rf = numerical_relativity::runfile::parse(&t.replace("t_end = 2.0", "t_end = 2.0\ndevice = \"gpu\"")).unwrap();
-            let opts = RunOptions { star_gpu: Some(crate::star_stepper), ..Default::default() };
+            let opts = crate::gpu_options();
             let (dc, dg, dr) = (base.join(format!("cpu{cowling}")), base.join(format!("gpu{cowling}")), base.join(format!("resume{cowling}")));
             run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
             run_with(&gpu_rf, "star", &dg, &[], &opts, |_| {}).unwrap();
-            let stop = RunOptions { stop_after_steps: Some(7), ..opts.clone() };
+            let stop = opts.clone().stop_after_steps(Some(7));
             run_with(&gpu_rf, "star", &dr, &[], &stop, |_| {}).unwrap();
             run_with(&gpu_rf, "star", &dr, &[], &opts, |_| {}).unwrap();
             // stopped on one device and resumed on the other (interface review A3: the device is not part of the

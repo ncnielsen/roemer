@@ -13,7 +13,7 @@ use golden::*;
 use numerical_relativity::runner::RunOptions;
 
 fn gpu_options() -> RunOptions {
-    RunOptions { star_gpu: Some(numerical_relativity_gpu::star_stepper), refined_gpu: Some(numerical_relativity_gpu::refined_stepper), refined_fluid_gpu: Some(numerical_relativity_gpu::fluid_tree_stepper), ..Default::default() }
+    numerical_relativity_gpu::gpu_options()
 }
 
 fn the_case(name: &str) -> Case {

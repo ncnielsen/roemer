@@ -325,13 +325,13 @@ mod run_file_tests {
     fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
         let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
-        let opts = RunOptions { refined_fluid_gpu: Some(crate::fluid_tree_stepper), ..Default::default() };
+        let opts = crate::gpu_options();
         let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resumed"));
         run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
         run_with(&gpu_rf, "star", &dg, &[], &opts, |_| {}).unwrap();
         let mut dirs = vec![&dg];
         if let Some(k) = stop {
-            run_with(&gpu_rf, "star", &dr, &[], &RunOptions { stop_after_steps: Some(k), checkpoint_minutes: 1e9, ..opts.clone() }, |_| {}).unwrap();
+            run_with(&gpu_rf, "star", &dr, &[], &opts.clone().stop_after_steps(Some(k)).checkpoint_minutes(1e9), |_| {}).unwrap();
             assert!(dr.join("checkpoints/star.ckpt").exists());
             run_with(&gpu_rf, "star", &dr, &[], &opts, |_| {}).unwrap();
             dirs.push(&dr);
@@ -365,13 +365,13 @@ mod run_file_tests {
     fn cross_device_resume(text: &str, base: &Path, series: &[&str], stop: usize) {
         let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
-        let opts = RunOptions { refined_fluid_gpu: Some(crate::fluid_tree_stepper), ..Default::default() };
+        let opts = crate::gpu_options();
         let dc = base.join("cpu");
         run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
         let c = RunOutput::read(&dc.join("star.h5")).unwrap();
         for (first, then, name) in [(&cpu_rf, &gpu_rf, "cpu_then_gpu"), (&gpu_rf, &cpu_rf, "gpu_then_cpu")] {
             let d = base.join(name);
-            run_with(first, "star", &d, &[], &RunOptions { stop_after_steps: Some(stop), checkpoint_minutes: 1e9, ..opts.clone() }, |_| {}).unwrap();
+            run_with(first, "star", &d, &[], &opts.clone().stop_after_steps(Some(stop)).checkpoint_minutes(1e9), |_| {}).unwrap();
             assert!(d.join("checkpoints/star.ckpt").exists());
             run_with(then, "star", &d, &[], &opts, |_| {}).unwrap();
             let r = RunOutput::read(&d.join("star.h5")).unwrap();
@@ -502,14 +502,14 @@ count = 6
         let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
         let gpu_text = text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"");
         let gpu_rf = numerical_relativity::runfile::parse(&gpu_text).unwrap();
-        let gpu = RunOptions { refined_fluid_gpu: Some(crate::fluid_tree_stepper), ..Default::default() };
-        let stop = |o: &RunOptions| RunOptions { stop_after_steps: Some(3), checkpoint_minutes: 1e9, ..o.clone() };
+        let gpu = crate::gpu_options();
+        let stop = |o: &RunOptions| o.clone().stop_after_steps(Some(3)).checkpoint_minutes(1e9);
         let (straight, cpu_stop, gpu_stop) = (base.join("straight"), base.join("cpu_stop"), base.join("gpu_stop"));
         run_with(&cpu_rf, "star", &straight, &[], &RunOptions::default(), |_| {}).unwrap();
         run_with(&cpu_rf, "star", &cpu_stop, &[], &stop(&RunOptions::default()), |_| {}).unwrap();
         // the device is a numerics key: a GPU run branches from the processor's checkpoint
         let same = base.join("same");
-        run_with(&gpu_rf, "star", &same, &[], &RunOptions { branch_from: Some(cpu_stop.join("checkpoints/star.ckpt")), ..gpu.clone() }, |_| {}).unwrap();
+        run_with(&gpu_rf, "star", &same, &[], &gpu.clone().branch_from(Some(cpu_stop.join("checkpoints/star.ckpt"))), |_| {}).unwrap();
         let (a, b) = (RunOutput::read(&straight.join("star.h5")).unwrap(), RunOutput::read(&same.join("star.h5")).unwrap());
         let mut n = 0;
         for s in ["fluid", "tracers", "tracers_0003"] {
@@ -521,7 +521,7 @@ count = 6
         run_with(&gpu_rf, "star", &gpu_stop, &[], &stop(&gpu), |_| {}).unwrap();
         let other = numerical_relativity::runfile::parse(&gpu_text.replace("t_end = 1.5", "t_end = 1.55\ndissipation = 0.3\ncourant = 0.2")).unwrap();
         let br = base.join("other");
-        run_with(&other, "star", &br, &[], &RunOptions { branch_from: Some(gpu_stop.join("checkpoints/star.ckpt")), ..gpu.clone() }, |_| {}).unwrap();
+        run_with(&other, "star", &br, &[], &gpu.clone().branch_from(Some(gpu_stop.join("checkpoints/star.ckpt"))), |_| {}).unwrap();
         let o = RunOutput::read(&br.join("star.h5")).unwrap();
         assert_eq!(o.attr("branch_t0"), Some("0.75"));
         let last = o.series("fluid").unwrap().rows.last().unwrap().clone();

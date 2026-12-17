@@ -679,37 +679,84 @@ pub fn describe(rf: &RunFile) -> String {
     s
 }
 
-/// How [`run_with`] runs: checkpointing, the GPU steppers a program supplies, a study's refinement tagger.
+/// How [`run_with`] runs: checkpointing, the GPU backend a program supplies, a study's refinement tagger.
+/// Built from [`RunOptions::default`] with the setters (the struct is `#[non_exhaustive]`: fields may be added
+/// without breaking callers):
+///
+/// ```
+/// use numerical_relativity::runner::RunOptions;
+/// let opts = RunOptions::default().checkpoint_minutes(30.0).stop_after_steps(Some(100));
+/// assert_eq!(opts.checkpoint_minutes, 30.0);
+/// ```
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct RunOptions {
     /// Minutes between checkpoints (written atomically to `<out>/checkpoints/<name>.ckpt`, the
     /// previous one kept as `.prev`); a run started again resumes from it.
     pub checkpoint_minutes: f64,
     /// Stop (with a checkpoint) after this many coarse steps: for tests of stop and resume.
     pub stop_after_steps: Option<usize>,
-    /// The GPU stepper for stars (`[evolution] device = "gpu"`), supplied by a program that links the
-    /// GPU crate (`roemer`: `numerical_relativity_gpu::star_stepper`).
-    pub star_gpu: Option<StarStepperFactory>,
-    /// The GPU stepper for every other run (`[evolution] device = "gpu"`: a refined hierarchy, e.g.
-    /// black holes), supplied by a program that links the GPU crate (`roemer`:
-    /// `numerical_relativity_gpu::refined_stepper`).
-    pub refined_gpu: Option<RefinedStepperFactory>,
-    /// The GPU stepper for stars on refined levels (`[evolution] device = "gpu"` with a refined fluid run, roadmap
-    /// 5f), supplied by a program that links the GPU crate (`roemer`: `numerical_relativity_gpu::fluid_tree_stepper`).
-    pub refined_fluid_gpu: Option<RefinedFluidStepperFactory>,
+    /// The GPU backend for `[evolution] device = "gpu"` ([`Backend`]), supplied by a program that links the GPU
+    /// crate (`roemer`: `numerical_relativity_gpu::GpuBackend`).
+    pub backend: Option<std::sync::Arc<dyn Backend>>,
     /// Tags for adaptive refinement (`[grid] adaptive = true`) set by a study or a matter model (roadmap
     /// 7f), added to the criterion's and the punctures'.
     pub tagger: Option<SharedTagger>,
     /// Branch from this checkpoint of another run (`roemer run --from CHECKPOINT FILE`): the state at the
-    /// checkpoint's time with this run file's numerics ([`crate::checkpoint::identity_v1::check_branch`]); a fresh output from that time on. Only when the
-    /// run has no checkpoint of its own (else it resumes from that one). Refined fluid runs only.
+    /// checkpoint's time with this run file's numerics (the state's identity equal); a fresh output from that time
+    /// on. Only when the run has no checkpoint of its own (else it resumes from that one). Every system.
     pub branch_from: Option<std::path::PathBuf>,
 }
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { checkpoint_minutes: 15.0, stop_after_steps: None, star_gpu: None, refined_gpu: None, refined_fluid_gpu: None, tagger: None, branch_from: None }
+        Self { checkpoint_minutes: 15.0, stop_after_steps: None, backend: None, tagger: None, branch_from: None }
     }
+}
+
+impl RunOptions {
+    /// Minutes between checkpoints.
+    pub fn checkpoint_minutes(mut self, m: f64) -> Self {
+        self.checkpoint_minutes = m;
+        self
+    }
+    /// Stop with a checkpoint before this step.
+    pub fn stop_after_steps(mut self, k: Option<usize>) -> Self {
+        self.stop_after_steps = k;
+        self
+    }
+    /// The GPU backend.
+    pub fn backend(mut self, b: std::sync::Arc<dyn Backend>) -> Self {
+        self.backend = Some(b);
+        self
+    }
+    /// Tags for adaptive refinement.
+    pub fn tagger(mut self, t: SharedTagger) -> Self {
+        self.tagger = Some(t);
+        self
+    }
+    /// Branch from this checkpoint.
+    pub fn branch_from(mut self, p: Option<std::path::PathBuf>) -> Self {
+        self.branch_from = p;
+        self
+    }
+
+    /// The backend for `[evolution] device = "gpu"`, or the error that this program has none.
+    pub(crate) fn gpu(&self) -> Result<&dyn Backend, String> {
+        self.backend.as_deref().ok_or_else(|| "[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)".to_string())
+    }
+}
+
+/// The GPU backend of the runner (interface review B3): makes the stepper of each system from the processor objects
+/// (the state to start from) and the run file. A program that links a GPU crate passes one in
+/// [`RunOptions::backend`]; the results equal the processor's bit for bit.
+pub trait Backend: Send + Sync + std::fmt::Debug {
+    /// A star on one level: the fluid alone on the fixed spacetime (`[evolution] cowling`) or coupled to Z4c.
+    fn star(&self, fz: &crate::fluid3d::FluidZ4c, rf: &RunFile) -> Result<Box<dyn StarStepper>, String>;
+    /// A vacuum tree (black holes, flat runs): one box per level or chains of boxes.
+    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> Result<Box<dyn RefinedStepper>, String>;
+    /// Stars on refined levels.
+    fn fluid_tree(&self, ft: &crate::fluid_tree::FluidTree, rf: &RunFile) -> Result<Box<dyn RefinedFluidStepper>, String>;
 }
 
 /// A [`RefinementTagger`] shared with the runner ([`RunOptions::tagger`]).
@@ -773,11 +820,6 @@ pub trait RefinedStepper {
     }
 }
 
-/// Makes a [`RefinedStepper`] from the processor hierarchy (the state to start from).
-pub type RefinedStepperFactory = fn(&RefinedTree) -> Result<Box<dyn RefinedStepper>, String>;
-
-/// Makes a [`StarStepper`] from the processor objects (the state to start from) and the Cowling flag.
-pub type StarStepperFactory = fn(&crate::fluid3d::FluidZ4c, bool) -> Result<Box<dyn StarStepper>, String>;
 
 /// Stars on refined levels (a [`crate::fluid_tree::FluidTree`], roadmap 5f) evolved elsewhere than in the processor
 /// objects (on the GPU), equal to them bit for bit. The runner copies back what it needs: every cell's D and ρ
@@ -836,9 +878,6 @@ pub trait RefinedFluidStepper {
     }
 }
 
-/// Makes a [`RefinedFluidStepper`] from the processor objects (the state to start from; its Cowling and refluxing
-/// flags, gauge parameters and dissipation are the run's).
-pub type RefinedFluidStepperFactory = fn(&crate::fluid_tree::FluidTree) -> Result<Box<dyn RefinedFluidStepper>, String>;
 
 /// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> Result<(), String> {

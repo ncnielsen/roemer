@@ -68,6 +68,13 @@ All notable changes are recorded here. The format follows
   first resume keeps the old file as `<name>.ckpt.v09`, because 0.9 cannot read the new format. **Breaking** for
   anyone who read the old files directly: 0.9 cannot resume a checkpoint written by 0.10.
 - The `timing` attribute of vacuum runs counts the regridding time once (0.9 added it twice).
+- **Breaking:** `runner::RunOptions` takes one GPU backend, `RunOptions::backend` (the trait `runner::Backend` with
+  `star`, `tree` and `fluid_tree`, each given the processor objects and the run file; interface review B3), in place of
+  the three function-pointer fields `star_gpu`, `refined_gpu` and `refined_fluid_gpu` and their factory types
+  (`StarStepperFactory`, `RefinedStepperFactory`, `RefinedFluidStepperFactory`). `RunOptions` is `#[non_exhaustive]`:
+  build it from `RunOptions::default()` with the setters `checkpoint_minutes`, `stop_after_steps`, `backend`,
+  `tagger` and `branch_from`. The GPU crate exports `GpuBackend` (and `gpu_options()`, the default options with it)
+  in place of the free functions `star_stepper`, `refined_stepper`, `tree_stepper` and `fluid_tree_stepper`.
 
 ### Removed
 - **Breaking:** run files of format 0 (the spacetime-pumping study's older `key = value` form) are no longer read:
