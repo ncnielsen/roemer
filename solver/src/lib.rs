@@ -65,6 +65,7 @@ pub mod matter;
 pub mod output;
 pub mod plugin;
 pub mod maxwell;
+pub mod mhd;
 pub mod multigrid;
 pub mod neutrinos;
 pub mod poisson;

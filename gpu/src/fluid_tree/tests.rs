@@ -334,7 +334,7 @@ mod run_file_tests {
     /// Run `text` on the processor and on the GPU into `base`/cpu and `base`/gpu, and (with `stop`) on the GPU
     /// stopped after `stop` steps and resumed into `base`/resumed; assert that every series of `series` and every
     /// file of `files` is the same bit for bit.
-    fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
+    pub(super) fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
         let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
         let opts = RunOptions { refined_fluid_gpu: Some(crate::fluid_tree_stepper), ..Default::default() };
@@ -773,6 +773,212 @@ fn gpu_refined_schemes_match_cpu() {
     assert!(moves >= 1, "the finest box did not move");
 }
 
+/// Roadmap 0.10, the magnetic field on the GPU: `differing` with every box's magnetic state.
+fn differing_mhd(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
+    let (mut diff, mut total, mut max) = differing(a, b);
+    for l in 0..a.fluids.len() {
+        for i in 0..a.fluids[l].len() {
+            let (u, v) = (&a.fluids[l][i].mag, &b.fluids[l][i].mag);
+            assert_eq!(u.len(), v.len());
+            total += u.len();
+            for (x, y) in u.iter().zip(v) {
+                if x.to_bits() != y.to_bits() {
+                    diff += 1;
+                    max = max.max((x - y).abs());
+                }
+            }
+        }
+    }
+    (diff, total, max)
+}
+
+fn assert_equal_mhd(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
+    gpu.download_into(mirror).unwrap();
+    let (diff, total, max) = differing_mhd(cpu, mirror);
+    assert_eq!(diff, 0, "{what}: {diff} of {total} values differ (max |Δ| {max:.1e})");
+    total
+}
+
+/// A compact twisted vector potential about `centre` (all three components; radius 0.35), as the processor's test.
+fn twisted(centre: [f64; 3], a0: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
+    move |x: [f64; 3], _p: f64| {
+        let d: [f64; 3] = std::array::from_fn(|a| x[a] - centre[a]);
+        let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        let w = if r < 0.35 { (std::f64::consts::FRAC_PI_2 * r / 0.35).cos().powi(3) } else { 0.0 };
+        [a0 * w * (-d[1] + 0.3 * d[2]), a0 * w * (d[0] - 0.2 * d[2]), a0 * w * (0.5 + d[0] * d[1])]
+    }
+}
+
+/// The poloidal field of a star at the origin (IllinoisGRMHD's, n_s = 1, P_cut 4% of `pc`), amplitude `a_b`.
+fn star_field(pc: f64, a_b: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
+    move |x: [f64; 3], p: f64| {
+        let (ax, ay) = numerical_relativity::mhd::star_potential(x, [0.0; 3], p, 0.04 * pc, 1.0, a_b);
+        [ax, ay, 0.0]
+    }
+}
+
+/// GF18: a magnetised blob (a twisted field with all three components) crossing the edge of a refined box in flat
+/// space (Cowling, MC, HLLE): after every coarse step every value of both boxes (conserved and primitive variables,
+/// A_i and Φ̃ on every edge and vertex) equals the processor's bit for bit.
+#[test]
+fn gpu_magnetised_blob_matches_cpu() {
+    if !gpu_available() {
+        println!("GF18 skipped: no GPU device");
+        return;
+    }
+    let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
+    let c0 = [-0.4, 0.0, 0.0];
+    let blob = move |x: [f64; 3]| {
+        let r: f64 = (0..3).map(|a| (x[a] - c0[a]).powi(2)).sum::<f64>().sqrt();
+        let bump = if r < 0.3 { 2.0 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 };
+        [1.0 + bump, 0.4, 0.05, 0.0, 1.0]
+    };
+    let make = || {
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob, Z4cParams::default(), 0.1, true).unwrap();
+        f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.025), twisted(c0, 0.15)).unwrap();
+        f
+    };
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut total = 0;
+    for step in 0..6 {
+        cpu.step(0.025).unwrap();
+        gpu.step(0.025).unwrap();
+        total = assert_equal_mhd(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    let (e, d, _, bmax) = cpu.magnetic_diagnostics();
+    println!("GF18 magnetised blob crossing a refined box (Cowling, MC), 6 coarse steps: 0 of {total} values differ; E_mag {e:.4e}, max|div B| {d:.1e}, max|B| {bmax:.3}");
+}
+
+/// GF19: a magnetised TOV star (the field of IllinoisGRMHD's test, max b²/2p ≈ 10⁻³) on two levels coupled to Z4c,
+/// with the paper's PPM reconstruction (Wen et al. 2026): after every coarse step every value (spacetime, time
+/// history, fluid, magnetic state) equals the processor's bit for bit.
+#[test]
+fn gpu_magnetised_tov_matches_cpu() {
+    if !gpu_available() {
+        println!("GF19 skipped: no GPU device");
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+    let pc = tov.at([0.0; 3]).1[4];
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)]];
+    let scheme = numerical_relativity::fluid_scheme::FluidScheme { reconstruction: numerical_relativity::fluid_scheme::Reconstruction::Ppm, ..Default::default() };
+    let make = || {
+        let mut f = FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+        f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.25), star_field(pc, 4.0)).unwrap();
+        f
+    };
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut total = 0;
+    for step in 0..3 {
+        cpu.step(0.25).unwrap();
+        gpu.step(0.25).unwrap();
+        total = assert_equal_mhd(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    let (e, d, _, bmax) = cpu.magnetic_diagnostics();
+    println!("GF19 magnetised TOV on 2 levels, coupled to Z4c, PPM, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, E_mag {e:.4e}, max|div B| {d:.1e}, max|B| {bmax:.3e}", cpu.density_at(o));
+}
+
+/// GF20: the recovery and the faces in strong fields with the other options: a SLy star (piecewise polytrope with a
+/// thermal part, roadmap 5e) with a field whose magnetic pressure reaches the gas pressure (b²/2p up to about 1),
+/// on two levels, Cowling, WENO-Z with the positivity limiter; and the same with MP5 on one level: every value
+/// equals the processor's bit for bit.
+#[test]
+fn gpu_strongly_magnetised_sly_star_matches_cpu() {
+    if !gpu_available() {
+        println!("GF20 skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::eos::{Eos, Hybrid, PiecewisePolytrope};
+    use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction};
+    let cold = PiecewisePolytrope::builtin("sly").unwrap();
+    let eos = Eos::Hybrid(Hybrid { cold, gamma_th: 1.75 });
+    let tov = Tov::solve_eos(&eos, 0.0, 1.45e-3);
+    let pc = tov.at([0.0; 3]).1[4];
+    let o = [0.0; 3];
+    for (boxes, rec, pos) in [(vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)]], Reconstruction::WenoZ, true), (vec![vec![(33, 0.5, o)]], Reconstruction::Mp5, false)] {
+        let scheme = FluidScheme { reconstruction: rec, positivity: pos, ..Default::default() };
+        let make = |a_b: f64| {
+            let mut f = FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true, scheme).unwrap();
+            f.enable_mhd(numerical_relativity::mhd::MhdParams::new(3.0), star_field(pc, a_b)).unwrap();
+            f
+        };
+        // the amplitude for max b²/2p ≈ 1 (b² ∝ A_b²)
+        let trial = make(1.0);
+        let mut r = 0.0f64;
+        for lv in &trial.fluids {
+            for b in lv {
+                for (q, bc) in b.q.iter().zip(&b.bc) {
+                    if q[0] > 1e-6 {
+                        r = r.max(0.5 * (bc[0] * bc[0] + bc[1] * bc[1] + bc[2] * bc[2]) / q[4]);
+                    }
+                }
+            }
+        }
+        let a_b = (1.0 / r).sqrt();
+        let (mut cpu, mut mirror) = (make(a_b), make(a_b));
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..2 {
+            cpu.step(0.125).unwrap();
+            gpu.step(0.125).unwrap();
+            total = assert_equal_mhd(&format!("{rec:?} step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        println!("GF20 SLy star with b²/2p up to 1, {} level(s), {rec:?}{}, Cowling, 2 coarse steps: 0 of {total} values differ", boxes.len(), if pos { " + positivity" } else { "" });
+    }
+}
+
+/// GR24: a magnetised refined run from a run file with `device = "gpu"` (roadmap 0.10): a TOV star on two levels
+/// coupled to Z4c, the finer box following it (the magnetic state carried through the boxes' moves, which run on
+/// the processor between download and upload), `[fluid] mhd = true` with `b_max`, the `magnetic` observer: the GPU
+/// run and the GPU run stopped with a checkpoint and resumed write the processor's output bit for bit.
+#[test]
+fn gpu_magnetised_run_file_matches_cpu() {
+    if !gpu_available() {
+        println!("GR24 skipped: no GPU device");
+        return;
+    }
+    let base = std::env::temp_dir().join(format!("nr_gpu_mhd_star_{}", std::process::id()));
+    let text = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 25
+levels = 2
+follow = 1
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.5
+[fluid]
+mhd = true
+b_max = 1e-4
+n_s = 1
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 4.0
+[[observe]]
+kind = "magnetic"
+every = 0.25
+"#;
+    let o = run_file_tests::compare_runs(text, &base, &["fluid", "constraints", "magnetic"], &[], Some(3));
+    let m = &o.series("magnetic").unwrap().rows;
+    println!(
+        "GR24 magnetised refined star (2 levels, coupled, following): GPU and resumed GPU equal the processor; E_mag {:.6e} → {:.6e}, max|div B| ≤ {:.1e}",
+        m[0][1],
+        m.last().unwrap()[1],
+        m.iter().fold(0.0f64, |a, r| a.max(r[2]))
+    );
+    std::fs::remove_dir_all(&base).ok();
+}
+
 /// GF17 (roadmap 0.10): a TOV star from a tabulated EOS (the synthetic table of GF16: cold polytrope K = 100, Γ = 2
 /// with an ideal-gas thermal part, its β-equilibrium Y_e(ρ), the cold slice at 10⁻³ MeV) on two levels (h = 0.7,
 /// 0.35), coupled to Z4c and Cowling: after every coarse step every value of every box, D Y_e, Y_e and T included,
@@ -1096,4 +1302,116 @@ fn gpu_m1_refined_matches_cpu() {
     let (diff, total, _) = differing(&m1a, &m2);
     println!("GR27 zero rates on the GPU: {diff} of {total} values differ from the run without neutrinos");
     assert_eq!(diff, 0);
+/// GF21 (roadmap 0.10): the magnetic field with a tabulated EOS. A magnetised TOV star of the synthetic table of GF16
+/// (the poloidal field, n_s = 1, P_cut 4%) on two levels coupled to Z4c with PPM; and a magnetised blob of the
+/// ideal-gas table with a Y_e of its own crossing the edge of a refined box (flat space, WENO-Z with the positivity
+/// limiter, refluxing): after every coarse step every value (spacetime, fluid, D Y_e, Y_e, T, A_i and Φ̃) equals the
+/// processor's bit for bit.
+#[test]
+fn gpu_magnetised_table_matches_cpu() {
+    if !gpu_available() {
+        println!("GF21 skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction};
+    let eos = crate::eos::tests::table_eos();
+    let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    let pc = tov.at([0.0; 3]).1[4];
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 0.7, o)], vec![(25, 0.35, o)]];
+    let scheme = FluidScheme { reconstruction: Reconstruction::Ppm, ..Default::default() };
+    let make = || {
+        let mut f = FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+        f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
+        f
+    };
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut total = 0;
+    for step in 0..3 {
+        cpu.step(0.175).unwrap();
+        gpu.step(0.175).unwrap();
+        total = assert_equal_mhd(&format!("table star, step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    let (e, d, _, _) = cpu.magnetic_diagnostics();
+    println!("GF21 magnetised table star on 2 levels, coupled to Z4c, PPM, 3 coarse steps: 0 of {total} values differ; rho_c {:.6e}, E_mag {e:.4e}, max|div B| {d:.1e}", cpu.density_at(o));
+    // the blob
+    let t: &'static numerical_relativity::eos::tabulated::Table = Box::leak(Box::new(numerical_relativity::eos::tabulated::ideal_gas(5.0 / 3.0, 1e-2, [61, 41, 13])));
+    let eos = numerical_relativity::eos::Eos::Tabulated(numerical_relativity::eos::Tabulated::new(t, 1e-3, -1.0));
+    let c0 = [-0.4, 0.0, 0.0];
+    let b = blob(c0, [0.4, 0.05, 0.0]);
+    let prim = move |x: [f64; 3]| {
+        let q = b(x);
+        [1e-3 * q[0], q[1], q[2], q[3], 1e-4]
+    };
+    let ye = move |x: [f64; 3]| {
+        let r: f64 = (0..3).map(|a| (x[a] - c0[a]).powi(2)).sum::<f64>().sqrt();
+        0.1 + if r < 0.3 { 0.35 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 }
+    };
+    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, positivity: true, ..Default::default() };
+    let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(21, 0.05, [0.2, 0.0, 0.0])]];
+    let make = || {
+        let mut f = FluidTree::with_scheme(tree(&boxes, |_| FLAT), eos, 1e-10, &prim, Z4cParams::default(), 0.1, true, scheme).unwrap();
+        f.set_ye(ye).unwrap();
+        f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.025), twisted(c0, 1.5e-3)).unwrap();
+        f
+    };
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let y0 = cpu.total_ye();
+    for step in 0..6 {
+        cpu.step(0.025).unwrap();
+        gpu.step(0.025).unwrap();
+        total = assert_equal_mhd(&format!("Ye blob, step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    let drift = ((mirror.total_ye() - y0) / y0).abs();
+    println!("GF21 magnetised Ye blob across a box edge (WENO-Z + positivity), 6 steps: 0 of {total} values differ; relative change of the integral of D Ye {drift:.1e}");
+    assert!(drift < 1e-13, "{drift:e}");
+}
+
+/// GRMHD and M1 together on the GPU (the scratch branch `try/grmhd-m1`, the first time the two 0.10 branches meet):
+/// the hot star of the M1 tests with IllinoisGRMHD's poloidal field on two levels (h = 0.7, 0.35), coupled to Z4c,
+/// radiation in equilibrium at the start: after every coarse step every value (spacetime, fluid, D Y_e, Y_e, T,
+/// radiation, χ, A_i and Φ̃) equals the processor's bit for bit.
+#[test]
+fn gpu_magnetised_m1_star_matches_cpu() {
+    if !gpu_available() {
+        println!("magnetised M1 star skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::m1::{Initial, M1};
+    let boxes = vec![vec![(25, 0.7, [0.0; 3])], vec![(25, 0.35, [0.0; 3])]];
+    let make = || {
+        let eos = crate::leakage::tests::leak_eos();
+        let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+        let pc = tov.at([0.0; 3]).1[4];
+        let mut f = FluidTree::new(
+            tree(&boxes, |x| tov.at(x).0),
+            eos,
+            1e-10,
+            |x| {
+                let mut q = tov.at(x).1;
+                q[4] *= 1.1;
+                q
+            },
+            Z4cParams::default(),
+            0.1,
+            false,
+        )
+        .unwrap();
+        f.set_ye_with(|_, rho, lt| numerical_relativity::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+        f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
+        f.enable_m1(M1 { initial: Initial::Equilibrium, ..Default::default() }).unwrap();
+        f
+    };
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let mut total = 0;
+    for step in 0..3 {
+        cpu.step(0.175).unwrap();
+        gpu.step(0.175).unwrap();
+        total = assert_equal_mhd(&format!("magnetised M1 star, step {step}"), &cpu, &gpu, &mut mirror);
+    }
+    let (e, d, _, _) = cpu.magnetic_diagnostics();
+    println!("magnetised hot star with M1 on 2 levels, coupled, 3 coarse steps: 0 of {total} values differ; E_mag {e:.4e}, max|div B| {d:.1e}, {} fallbacks", cpu.m1_fallbacks);
 }

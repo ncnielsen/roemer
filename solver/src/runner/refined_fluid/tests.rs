@@ -185,6 +185,130 @@ level = 2
     assert!(last[4] < 3e-3, "rest mass outside the horizon {}", last[4]);
 }
 
+/// A refined star (two levels, coupled to Z4c, the finer box following it): the run file of test 5.
+const REFINED_STAR: &str = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 25
+levels = 2
+follow = 1
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.5
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 4.0
+"#;
+
+fn same_series(a: &RunOutput, b: &RunOutput, names: &[&str]) {
+    for name in names {
+        let (sa, sb) = (a.series(name).unwrap(), b.series(name).unwrap());
+        assert_eq!(sa.rows.len(), sb.rows.len(), "{name}");
+        for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+            assert!(ra.iter().zip(rb).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: {ra:?} vs {rb:?}");
+        }
+    }
+}
+
+/// Roadmap 0.10: a refined run with the magnetic field turned on and B = 0 (`[fluid] mhd = true` without an
+/// amplitude) gives the output of the hydrodynamic run bit for bit (the field's code paths reduce to the
+/// hydrodynamic operations: the run of test 5, coupled to Z4c, its box following the star).
+#[test]
+fn a_zero_magnetic_field_reproduces_the_refined_run_bit_for_bit() {
+    let base = std::env::temp_dir().join(format!("nr_mhd_zero_{}", std::process::id()));
+    let hydro = crate::runfile::parse(REFINED_STAR).unwrap();
+    let mhd = crate::runfile::parse(&format!("{REFINED_STAR}[fluid]\nmhd = true\n[[observe]]\nkind = \"magnetic\"\nevery = 0.5\n")).unwrap();
+    assert!(describe(&mhd).contains("magnetic field (ideal GRMHD"), "{}", describe(&mhd));
+    run(&hydro, "star", &base.join("hydro"), &[], |_| {}).unwrap();
+    run(&mhd, "star", &base.join("mhd"), &[], |_| {}).unwrap();
+    let (oa, ob) = (RunOutput::read(&base.join("hydro/star.h5")).unwrap(), RunOutput::read(&base.join("mhd/star.h5")).unwrap());
+    same_series(&oa, &ob, &["fluid", "constraints"]);
+    let m = ob.series("magnetic").unwrap();
+    assert_eq!(m.columns, ["t", "E_mag", "divB_max", "divB_L2", "B_max"]);
+    assert!(m.rows.iter().all(|r| r[1] == 0.0 && r[2] == 0.0 && r[4] == 0.0));
+    std::fs::remove_dir_all(&base).ok();
+}
+
+/// Roadmap 0.10: a magnetised star from a run file (the poloidal field of IllinoisGRMHD's tests, n_s = 1, P_cut 4%,
+/// max |B| = 10⁻⁴ ≈ 8 × 10¹⁵ G, on the refined star of test 5): the `magnetic` observer's ∇·B stays at round-off
+/// against |B|/h, the magnetic energy changes little in this short run, and a run stopped with a checkpoint and
+/// resumed equals the run straight through bit for bit (the magnetic state is in the checkpoint).
+#[test]
+fn a_magnetised_star_from_a_run_file() {
+    let text = format!("{REFINED_STAR}[fluid]\nmhd = true\nb_max = 1e-4\nn_s = 1\np_cut = 0.04\n[[observe]]\nkind = \"magnetic\"\nevery = 0.25\n");
+    let rf = crate::runfile::parse(&text).unwrap();
+    println!("{}", describe(&rf));
+    let base = std::env::temp_dir().join(format!("nr_mhd_star_{}", std::process::id()));
+    let (a, b) = (base.join("straight"), base.join("resumed"));
+    run(&rf, "star", &a, &[], |_| {}).unwrap();
+    run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+    run(&rf, "star", &b, &[], |_| {}).unwrap();
+    let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
+    same_series(&oa, &ob, &["fluid", "constraints", "magnetic"]);
+    let m = &oa.series("magnetic").unwrap().rows;
+    for r in m {
+        println!("t = {}: E_mag {:.6e}, max|div B| {:.2e}, L2 {:.2e}, max|B| {:.4e}", r[0], r[1], r[2], r[3], r[4]);
+    }
+    let (first, last) = (&m[0], m.last().unwrap());
+    assert!((first[4] / 1e-4 - 1.0).abs() < 1e-12, "{}", first[4]);
+    // the finest spacing is 0.5: |B̃|/h ≈ 2 × 10⁻⁴
+    assert!(m.iter().all(|r| r[2] < 1e-15), "div B");
+    assert!((last[1] / first[1] - 1.0).abs() < 0.05, "E_mag {} → {}", first[1], last[1]);
+    std::fs::remove_dir_all(&base).ok();
+}
+
+/// Roadmap 0.10: `[fluid] e_mag` sets the field's amplitude from a target magnetic energy (here Wen et al. 2026's
+/// 2.5 × 10⁴⁹ erg = 1.399 × 10⁻⁵ M_sun c², on the refined star of test 5): the `magnetic` observer's first E_mag is
+/// the target to round-off. The `fields` observer writes B^i, b² and ∇·B̃ (the cells' values averaged to the
+/// points): ∇·B̃ at round-off against |B|/h, b² ≥ δ_ij B^i B^j for the star at rest, B finite; asking for them without the
+/// field is refused, as are two amplitude keys.
+#[test]
+fn a_magnetic_energy_from_a_run_file_and_the_field_in_3d_output() {
+    let e_target = 2.5e49 / crate::mhd::ENERGY_UNIT_ERG;
+    assert!((e_target / 1.399e-5 - 1.0).abs() < 1e-3, "{e_target:e}");
+    let fields = "[[observe]]\nkind = \"fields\"\nevery = 0.5\nfields = [\"rho\", \"B\", \"b2\", \"divB\"]\nlevels = [2]\n";
+    let text =
+        format!("{}[fluid]\nmhd = true\ne_mag = {e_target:e}\nn_s = 1\np_cut = 0.04\n[[observe]]\nkind = \"magnetic\"\nevery = 0.25\n{fields}", REFINED_STAR.replace("t_end = 1.5", "t_end = 0.5"));
+    let rf = crate::runfile::parse(&text).unwrap();
+    let base = std::env::temp_dir().join(format!("nr_mhd_emag_{}", std::process::id()));
+    run(&rf, "star", &base, &[], |_| {}).unwrap();
+    let o = RunOutput::read(&base.join("star.h5")).unwrap();
+    let m = &o.series("magnetic").unwrap().rows;
+    println!("e_mag = {e_target:.6e}: E_mag(0) = {:.6e}, max |B| {:.3e} ({:.2e} G)", m[0][1], m[0][4], m[0][4] * crate::mhd::B_UNIT_GAUSS);
+    assert!((m[0][1] / e_target - 1.0).abs() < 1e-12, "{}", m[0][1]);
+    // the fields output of t = 0 on level 2
+    let f = hdf5_pure::File::open(base.join("star_fields/000000.h5")).unwrap();
+    let read = |name: &str| f.dataset(&format!("level2_box1/{name}")).unwrap().read_f64().unwrap();
+    let (rho, b, b2, div) = (read("rho"), read("B"), read("b2"), read("divB"));
+    assert_eq!(b.len(), 3 * rho.len());
+    let bmax = b.chunks(3).fold(0.0f64, |s, v| s.max((v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()));
+    let dmax = div.iter().fold(0.0f64, |s, v| s.max(v.abs()));
+    // at rest b² = B_i B^i (the conformal factor at the star: B_i B^i = ψ⁴ δ_ij B^i B^j, so compare within it)
+    let ratio = b
+        .chunks(3)
+        .zip(&b2)
+        .filter(|(v, _)| v.iter().any(|x| *x != 0.0))
+        .map(|(v, w)| w / (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]))
+        .fold((f64::INFINITY, 0.0f64), |(lo, hi), r| (lo.min(r), hi.max(r)));
+    println!("fields output, level 2: max |B| {bmax:.3e}, max |div B~| {dmax:.1e} (|B|/h = {:.1e}), b^2 / (delta_ij B^i B^j) in [{:.3}, {:.3}]", bmax / 0.5, ratio.0, ratio.1);
+    assert!(b.iter().chain(&b2).chain(&div).all(|v| v.is_finite()));
+    assert!(bmax > 0.0 && dmax < 1e-12 * bmax / 0.5);
+    // (≥ 1: ψ⁴ ≥ 1, and the mean of B² over a point's eight cells is at least the square of their mean B)
+    assert!(ratio.0 >= 1.0 - 1e-12, "{ratio:?}");
+    // refused: the magnetic fields without the field, and two amplitudes
+    let plain = format!("{REFINED_STAR}{fields}");
+    assert!(crate::runfile::parse(&plain).and_then(|r| crate::runner::validate(&r)).unwrap_err().contains("needs the magnetic field"));
+    assert!(crate::runfile::parse(&text.replace("n_s = 1", "n_s = 1\nb_max = 1e-4")).unwrap_err().contains("one of a_b, b_max and e_mag"));
+    std::fs::remove_dir_all(&base).ok();
+}
+
 /// A TOV star from a tabulated EOS through a run file (roadmap 0.10): `[fluid.eos] kind = "tabulated"` with a
 /// synthetic table written in the stellarcollapse.org layout; the keys are checked (the table read, densities and
 /// temperatures against its range, the polytrope's keys refused alongside, LORENE and the XCTS star refused), one
