@@ -67,3 +67,21 @@ gives M ω = 0.1292: ours are 3–5 % below it, the published runs about 3 % bel
   at about 1530 km against 2268 km.
 - The CoRe waveform BAM:0027 could not be downloaded (the server didn't answer on 16 Dec), so the comparison rests on
   the published figure, digitised; near the merger that is accurate to about 0.1 ms.
+
+## Where the rest mass goes (17 Dec 2026, release 0.9.2's budget)
+The coarse run (n64) with 0.9.2's rest-mass budget, from t = 0. The budget closes: what the interventions, the outflow and the
+regrid account for equals the change of the rest mass to about 10⁻¹² of it.
+
+| | to the merger (t = 1600) | to t = 3400 |
+|---|---|---|
+| rest mass change | −7.86·10⁻⁴ | −9.83·10⁻⁴ |
+| failed recoveries below `reset_below`, reset to atmosphere | **−7.79·10⁻⁴ (99 %)** | **−9.69·10⁻⁴ (99 %)** |
+| the atmosphere floor | −1.5·10⁻⁶ | −1.4·10⁻⁵ |
+| outflow through the outer boundary | ~0 | ~0 |
+| regrid (moving boxes) | −2·10⁻¹⁰ | −2·10⁻¹⁰ |
+| remainder | 2·10⁻¹² | 8·10⁻¹³ |
+
+**Almost all of the loss is surface cells whose recovery fails and which are reset to atmosphere** — the same mechanism the
+CPU analogue found, here at 99 %. The mesh refinement and the moving boxes lose nothing. After the collapse the matter
+swallowed by the black hole is counted as `excised`, as it should be. Release 0.9.3's `failed_recovery = "keep_density"`
+(used by the benchmark's run files from now on) keeps the rest mass of these cells; the next coarse run will show the effect.
