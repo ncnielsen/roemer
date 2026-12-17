@@ -1,0 +1,47 @@
+diff --git a/solver/src/cosmology/fluid.rs b/solver/src/cosmology/fluid.rs
+index 8d9fcb0..f40f595 100644
+--- a/solver/src/cosmology/fluid.rs
++++ b/solver/src/cosmology/fluid.rs
+@@ -144,6 +144,11 @@ pub fn weno_z5(f: [f64; 5]) -> f64 {
+     (a0 * p0 + a1 * p1 + a2 * p2) / (a0 + a1 + a2)
+ }
+ 
++pub fn fd4_experiment() -> bool {
++    static F: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *F.get_or_init(|| std::env::var("FLUID_FD4").is_ok())
++}
++
+ /// Fourth-order midpoint interpolation: the value half-way between u[1] and u[2] of u[0..4].
+ #[inline]
+ pub fn midpoint4(u: [f64; 4]) -> f64 {
+@@ -190,9 +195,16 @@ pub fn face_flux(s: &[RadPrim; 6], a: usize, geom: &[f64; FACE_GEOM]) -> [f64; 4
+     let (alpha, beta) = (geom[7], [geom[8], geom[9], geom[10]]);
+     let mut ql = [0.0; 4];
+     let mut qr = [0.0; 4];
++    let fd4 = fd4_experiment();
+     for c in 0..4 {
+         ql[c] = weno_z5([s[0][c], s[1][c], s[2][c], s[3][c], s[4][c]]);
+         qr[c] = weno_z5([s[5][c], s[4][c], s[3][c], s[2][c], s[1][c]]);
++        if fd4 {
++            // point value at the face: WENO of point values is q_face - h^2 q''/24
++            let d2 = (s[1][c] - s[2][c] - s[3][c] + s[4][c]) / 2.0 / 24.0;
++            ql[c] += d2;
++            qr[c] += d2;
++        }
+     }
+     if !physical(&ql, &g) {
+         ql = s[2];
+@@ -349,7 +361,12 @@ pub fn fluid_rhs(lay: &PeriodicLayout, geom: &[f64], gs: usize, fluid: &[f64], f
+             for c in 0..4 {
+                 let mut div = 0.0;
+                 for a in 0..3 {
+-                    div += (faces[a][p][c] - faces[a][lay.shifted(i, a, -1)][c]) / h;
++                    if fd4_experiment() {
++                        let f = |k: isize| faces[a][lay.shifted(i, a, k)][c];
++                        div += (27.0 * (f(0) - f(-1)) - (f(1) - f(-2))) / (24.0 * h);
++                    } else {
++                        div += (faces[a][p][c] - faces[a][lay.shifted(i, a, -1)][c]) / h;
++                    }
+                 }
+                 r[c] = q[c] - div;
+             }
