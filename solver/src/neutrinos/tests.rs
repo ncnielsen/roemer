@@ -104,18 +104,20 @@ fn ruffert(rho: f64, t: f64, ye: f64, c: &[f64; NC], tau: &[f64; 6]) -> ([f64; 6
     let eta_e = mu_e / t;
     let eta_eq = (mu_e - (mu_n - mu_p)) / t; // A5
     let eta = [eta_eq * (1.0 - (-tau[0]).exp()), -eta_eq * (1.0 - (-tau[1]).exp()), 0.0]; // A2–A4
-    let ehat = (-(mu_n - mu_p) / t).exp();
+    // A13–A14 with the nucleons' degeneracies without rest masses: η_p − η_n = −(μ̂ − Q)/T (A3 keeps Q apart)
+    let q = 1.2935;
+    let ehat = (-(mu_n - mu_p - q) / t).exp();
     let mut y_np = if ye < 0.5 { (2.0 * ye - 1.0) / (ehat - 1.0) } else { 1.0 - ye }; // A13
     let mut y_pn = if ye > 0.5 { ehat * (2.0 * ye - 1.0) / (ehat - 1.0) } else { ye }; // A14
-    if y_np < 0.0 {
+    if y_np.is_nan() || y_np < 0.0 || y_np > 1.0 - ye {
         y_np = 1.0 - ye;
     }
-    if y_pn < 0.0 {
+    if y_pn.is_nan() || y_pn < 0.0 || y_pn > ye {
         y_pn = ye;
     }
     let a_rho = na * rho;
     let y_nn = (1.0 - ye) / (1.0 + 2.0 / 3.0 * (mu_n / t).max(0.0)); // A8
-    let y_pp = ye / (1.0 + 2.0 / 3.0 * (mu_p / t).max(0.0));
+    let y_pp = ye / (1.0 + 2.0 / 3.0 * ((mu_p + q) / t).max(0.0));
     let (csn, csp) = ((1.0 + 5.0 * alpha * alpha) / 24.0, (4.0 * (cv - 1.0) * (cv - 1.0) + 5.0 * alpha * alpha) / 24.0); // A1
     let mut kappa = [0.0; 6];
     for s in 0..3 {
@@ -218,6 +220,39 @@ fn rates_match_the_published_formulas() {
         r.kappa[2] / LENGTH_UNIT_CGS
     );
     assert!(worst < 1e-11, "{worst:e}");
+}
+
+/// Review 4.1 (16 Dec 2026): for dilute, non-degenerate free nucleons the phase-space factors of A13–A14 must be
+/// the free fractions, Y_np = 1 − Y_e and Y_pn = Y_e. Read back from [`cell_rates`]' absorption opacities (at τ = 0
+/// all η_ν vanish, so κ_0(ν_e) − κ_0(ν_x) is the absorption on neutrons alone, likewise ν̄_e on protons) with the
+/// composition of [`model_composition`] (μ_p relative to the neutron's mass, as the stellarcollapse tables). With
+/// μ̂ in place of μ̂ − Q the ratio was 0.15 at T = 2 MeV, Y_e = 0.48.
+#[test]
+fn nucleon_factors_are_the_free_fractions_in_dilute_matter() {
+    let p = Leakage::default().params();
+    let mut worst = 0.0f64;
+    for &rho_cgs in &[1e7, 1e9, 1e10] {
+        for &t in &[2.0, 5.0, 10.0] {
+            for &ye in &[0.1, 0.3, 0.4, 0.48] {
+                let rho = rho_cgs / DENSITY_UNIT_CGS;
+                let c = composition(rho, t, ye);
+                // dilute: the nucleons are far from degenerate
+                assert!(c[C_MU_N] / t < -5.0 && (c[C_MU_P] + Q_NP) / t < -5.0, "not dilute at {rho_cgs:e}, {t}");
+                let r = cell_rates(&p, rho, crate::eos::ln(t), ye, &c, &[0.0; 6], true);
+                let eta_e = c[C_MU_E] / t;
+                let base = p[P_K0] * rho_cgs * t * t * p[P_CA4] * fermi_ratio(4, 2, 0.0) * p[P_KAPPA_CODE];
+                let y_np = (r.kappa[0] - r.kappa[2]) / (base * block(eta_e - fermi_ratio(5, 4, 0.0)));
+                let y_pn = (r.kappa[1] - r.kappa[2]) / (base * block(-eta_e - fermi_ratio(5, 4, 0.0)));
+                let e = ((y_np / (1.0 - ye) - 1.0).abs()).max((y_pn / ye - 1.0).abs());
+                if e > 1e-10 {
+                    println!("rho {rho_cgs:e}, T {t}, Ye {ye}: Y_np/(1 - Ye) = {:.4}, Y_pn/Ye = {:.4}", y_np / (1.0 - ye), y_pn / ye);
+                }
+                worst = worst.max(e);
+            }
+        }
+    }
+    println!("dilute nucleons: largest relative difference of Y_np, Y_pn from 1 - Ye, Ye: {worst:.2e}");
+    assert!(worst < 1e-10, "{worst:e}");
 }
 
 /// A tree of boxes (per level: points, spacing, centre) in flat space.
