@@ -548,3 +548,48 @@ fn a_cell_faster_than_light_at_a_face_does_not_stop_the_run() {
     assert!(f.fluids.iter().flatten().all(|c| c.u.iter().chain(c.q.iter()).flatten().all(|v| v.is_finite())));
     assert!(f.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())));
 }
+
+/// The rest-mass budget (release 0.9.1, `crate::fluid_budget`) closes to round-off: on the small refined star of
+/// `fluid_budget::scenario` with every path forced (τ < 0, failures below `reset_below` and `cold_below`, the cold
+/// recovery where α < 0.2, the cap on |S|, the excision, a strong-field and a covered reset, a zeroed face flux,
+/// inflow through the outer boundary, a box moved), coupled to Z4c and in Cowling, each coarse step's change of the
+/// composite rest mass equals −outflow + Σ paths + regrid to round-off, and every path is counted. The counters only
+/// observe: the state is that of a run without them (the existing bit-for-bit tests).
+#[test]
+fn the_rest_mass_budget_closes() {
+    use crate::fluid_budget::{interval, scenario, Path};
+    for cowling in [true, false] {
+        let mut ft = scenario::tree(cowling);
+        scenario::force(&mut ft);
+        let m_start = ft.rest_mass();
+        let mut worst = 0.0f64;
+        // (coupled: two steps; the gauge lifts the lowered lapse above 0.2 in the third, and the cold-collapsed matter
+        // spread into the coarse level then fails to recover there)
+        for step in 0..scenario::steps(cowling) {
+            let (m0, b0) = (ft.rest_mass(), ft.budget.clone());
+            ft.step(0.25).unwrap_or_else(|e| panic!("cowling {cowling}, step {step}: {e}"));
+            if step == 1 {
+                assert!(ft.follow_to(2, FollowTarget::Point([0.5, 0.0, 0.0])).unwrap(), "the finest box moves");
+            }
+            let m1 = ft.rest_mass();
+            let d = interval(&ft.budget, &b0);
+            let rem = (m1 - m0) - (-d.outflow + d.interventions() + d.regrid);
+            println!("cowling {cowling}, step {step}: ΔM = {:+.6e}, outflow {:+.3e}, paths {:+.3e}, regrid {:+.3e}, remainder {rem:+.2e}", m1 - m0, d.outflow, d.interventions(), d.regrid);
+            worst = worst.max(rem.abs());
+        }
+        let b = &ft.budget;
+        println!("cowling {cowling}: {}\nremainder at most {worst:.2e} of the rest mass {m_start:.6}", b.summary());
+        assert!(worst < 1e-13 * m_start, "the budget does not close: {worst:e}");
+        for p in Path::ALL {
+            assert!(b.cells[p as usize] > 0, "cowling {cowling}: {} not counted", p.name());
+        }
+        // the paths that reset change the rest mass, the others not; the inflow is an outflow < 0; the move changed it
+        for p in [Path::Excised, Path::TauNonPositive, Path::ResetBelow, Path::Strong, Path::Floor] {
+            assert!(b.mass[p as usize] != 0.0, "{}", p.name());
+        }
+        for p in [Path::Cold, Path::ColdCollapsed, Path::MomentumCap, Path::Covered] {
+            assert_eq!(b.mass[p as usize], 0.0, "{}", p.name());
+        }
+        assert!(b.outflow < 0.0 && b.zero_fluxes > 0 && b.first_zero_flux.is_some() && b.regrid != 0.0, "{b:?}");
+    }
+}

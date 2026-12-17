@@ -20,6 +20,38 @@ Documentation and packaging only; the code is 0.9.0's, every result the same bit
   unpublished `legacy` crate are archived (branches `archive/tensor-core`, `archive/legacy`, tag `legacy-final`) and
   removed from the workspace; every version of `numerical-relativity-tensor` is yanked on crates.io. Nothing in Roemer
   used them.
+Release 0.9.1 (in progress): list B of the independent review of 16 Dec 2026, before the merger benchmark's medium
+and fine runs are repeated.
+### Added
+- The rest-mass budget of refined fluid runs (review 1.7, 1.9, 1.10, 3.4; module `fluid_budget`): every
+  intervention of the fluid is counted, with the rest mass Σ ΔD h³ it adds or removes on the composite grid:
+  covered-cell and strong-field resets, the excision, τ ≤ 0 taken as atmosphere, failures below `reset_below`, the
+  cold recovery (below `cold_below`, and separately where α < 0.2), the cap on |S|, the atmosphere floor (density
+  set to ρ_atm, velocity zeroed), and the face fluxes set to zero (counted, with the first one's position); and so
+  are the matter leaving through level 0's outer faces (`outflow`) and what moving, merging or rebuilt boxes change
+  (`regrid`). Together they close the budget ΔM = −outflow + Σ paths + regrid; the remainder is written too. New
+  output series `fluid_interventions` (a row at each output of the first `fluid` observer, the interval since the
+  row before), the first time each path acts named in the log, and at the end a summary in the log and in the
+  attribute `fluid_interventions`. Checkpoints keep the counters in the output's attribute `fluid_budget_pending`
+  (optional: older checkpoints resume with the counters from zero; the identity is unchanged). The counters only
+  observe: every run is the same bit for bit as before. On the GPU the kernels count the same cells and sum the
+  same values in the same fixed order (rows, planes, boxes), so the budget equals the processor's bit for bit.
+  Tests: `the_rest_mass_budget_closes` (a small refined star with every path forced, coupled and Cowling, a box
+  moved: remainder about 10⁻¹⁴ of the rest mass per coarse step), `the_recovery_names_its_path`,
+  `the_budget_reads_back_bit_for_bit`; GPU test GF22 (emulated): every value and the whole budget equal the
+  processor's. Guide: fluids, "Interventions"; outputs, "The rest-mass budget".
+- `ROEMER_GIT_COMMIT` (review 3.5): `roemer`'s build takes the commit from this variable when it is set (a build
+  from a copy without git, as on rented machines), else from git; a run made by a program that does not know its
+  commit warns when it starts.
+- The failure ring on the GPU (review 1.1): a copy the card has no memory for switches the ring off with a line in
+  the log (and the output's attribute `failure_ring`) instead of ending the run; `roemer check` gives the GPU memory
+  with the ring as well (the medium benchmark: 5.1 GB more once a horizon exists). GPU test GF23.
+- Once a horizon has been found, the boxes that follow the stars follow the horizon's centroid (review 1.12): the
+  tracked star nearest to it is replaced by the centroid (`follow`: the boxes go to it), instead of the centre of
+  rest mass of the matter left over. Runs without a horizon are unchanged bit for bit; runs with one and moving
+  boxes differ from that point on.
+- `Valencia::face_flux` and `to_prim` keep their results; `face_flux_zeroed`, `to_prim_path` and
+  `momentum_capped` say what acted (the GPU's `fl_face_flux` now returns whether it zeroed the flux).
 
 ## [0.9.0] — 2026-12-16
 
