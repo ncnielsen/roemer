@@ -25,6 +25,20 @@ All notable changes are recorded here. The format follows
   `Table`, `Eos::enthalpy_t`, `CellFluid::dye`/`ye`/`temp`, `FluidTree::set_ye`/`total_ye`,
   `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. Not yet:
   LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output, neutrino sources.
+- Hot stars of a tabulated EOS at constant entropy and Y_e (0.10, the test adopted from the arXiv digest of 16 Dec):
+  module `eos::isentrope` (`Isentrope`: the table's slice at fixed specific entropy s and Y_e, T from s by the exact
+  inversion of the interpolant, p(ρ) and e(ρ) on a grid in ln ρ, ending where the slice reaches the table's lowest
+  temperature) and `Tov::solve_isentrope` (the existing TOV integration with a radial step and a surface density of
+  its own). Tables now keep their `entropy` dataset when they have one (`Table::entropy_at`, `y_of_entropy`,
+  `with_entropy`, `has_entropy`; written by `write_stellarcollapse`); new field `Tov::isentrope`. The cold stars are
+  unchanged bit for bit. Check against Cheong & Rosswog 2026 (arXiv:2612.07422, sec. 3.1, Figs. 1 and 3) with the
+  SFHo table of stellarcollapse.org (ignored test `sfho_hot_stars`, `NR_EOS_TABLE=path`): at ρ_c = 10¹¹ g/cm³,
+  Y_e = 0.05, T_c = 1.0 to 5.0 MeV the twelve rest masses of their Fig. 3 within 0.5 % (their two digits), except
+  T_c = 1.0 MeV, 0.2601 against 0.25; the smallest rest mass of their scan (ρ_c = 10¹⁰, 10¹¹; Y_e = 0.05, 0.10)
+  0.2601 M☉ at ρ_c = 10¹¹, Y_e = 0.05, T_c = 1.0 MeV against their ≈ 0.254 (2.4 % above); at T_c = 2.6 MeV
+  1.3264 M☉ and 400.5 km against 1.3244 M☉ and 387 km (the paper does not state its surface; with the surface at
+  2 × 10⁸ g/cm³: 1.3250 M☉, 388.4 km). Unit test: a synthetic ideal-gas table with an ideal-gas entropy, whose
+  isentrope is a polytrope, gives the polytrope's TOV star (M and M_rest to 2 × 10⁻⁷).
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

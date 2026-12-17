@@ -31,6 +31,7 @@
 
 use crate::fluid::GammaLaw;
 
+pub mod isentrope;
 pub mod tabulated;
 
 /// Largest number of polytropic pieces (the SLy crust's four and three in the core: seven).
