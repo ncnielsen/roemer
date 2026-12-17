@@ -1,0 +1,8 @@
+# golden digests of case fx_vacuum (solver/tests/golden/mod.rs); summary lines are not compared
+output 935f86495fe6f12645d25d3ed51c40d6f230369f2f58d3584d607f9f668ccfcd
+files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+result completed
+# attr result = completed to t = 0.8
+# series constraints: 3 rows x 3 columns; last row (first 6) 8.000000e-1 5.034495e0 2.336285e-1
+# series horizon: 5 rows x 17 columns; last row (first 6) 8.000000e-1 NaN NaN NaN NaN NaN
+# series track: 5 rows x 7 columns; last row (first 6) 8.000000e-1 -2.350011e0 4.975893e-2 4.975893e-2 2.350011e0 4.975893e-2
