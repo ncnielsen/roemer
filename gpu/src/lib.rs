@@ -5,8 +5,9 @@
 //! in-core or **out-of-core** (state in pinned host memory, streamed through the card in slabs), every path bit for
 //! bit equal to the CPU code.
 //!
-//! - Run files with `[evolution] device = "gpu"`: the steppers [`star_stepper`], [`refined_stepper`],
-//!   [`tree_stepper`] and [`fluid_tree_stepper`] that `numerical_relativity::runner::RunOptions` takes.
+//! - Run files with `[evolution] device = "gpu"`: [`GpuBackend`], the `numerical_relativity::runner::Backend` that
+//!   `numerical_relativity::runner::RunOptions::backend` takes (it makes the steppers [`GpuFluid`], [`GpuFluidZ4c`],
+//!   [`GpuRefinedTree`] and [`GpuFluidTree`]).
 //! - Evolvers for `numerical_relativity::simulation::Simulation`: [`evolvers`].
 //! - Your own matter on the GPU: implement [`GpuMatter`] (device functions in C) and check it against the Rust
 //!   implementation with [`verify_matter`].
@@ -31,10 +32,34 @@ pub mod fluid_tree;
 pub mod poisson;
 pub mod refine;
 pub mod refine_tree;
-pub use refine::{refined_stepper, GpuRefined};
-pub use refine_tree::{tree_stepper, GpuRefinedTree};
-pub use fluid::{star_stepper, GpuFluid, GpuFluidZ4c};
-pub use fluid_tree::{fluid_tree_stepper, GpuFluidTree};
+pub use refine::GpuRefined;
+pub use refine_tree::GpuRefinedTree;
+pub use fluid::{GpuFluid, GpuFluidZ4c};
+pub use fluid_tree::GpuFluidTree;
+
+/// The GPU backend of the run-file runner (`[evolution] device = "gpu"`): pass it as
+/// `numerical_relativity::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
+/// [`GpuFluidZ4c`]; vacuum trees (one box per level or chains of boxes): [`GpuRefinedTree`]; stars on refined levels:
+/// [`GpuFluidTree`]. Each equals the processor bit for bit.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct GpuBackend;
+
+impl numerical_relativity::runner::Backend for GpuBackend {
+    fn star(&self, fz: &numerical_relativity::fluid3d::FluidZ4c, rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::StarStepper>, String> {
+        fluid::star_stepper(fz, rf.evolution.cowling)
+    }
+    fn tree(&self, r: &numerical_relativity::refinement_tree::RefinedTree, _rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedStepper>, String> {
+        refine_tree::tree_stepper(r)
+    }
+    fn fluid_tree(&self, ft: &numerical_relativity::fluid_tree::FluidTree, _rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedFluidStepper>, String> {
+        fluid_tree::fluid_tree_stepper(ft)
+    }
+}
+
+/// [`GpuBackend`] as the options of a run (for tests and programs).
+pub fn gpu_options() -> numerical_relativity::runner::RunOptions {
+    numerical_relativity::runner::RunOptions::default().backend(std::sync::Arc::new(GpuBackend))
+}
 
 use device::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
 use std::sync::Arc;

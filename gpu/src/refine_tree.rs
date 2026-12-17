@@ -427,8 +427,8 @@ impl RefinedStepper for GpuRefinedTree {
 }
 
 /// The GPU stepper of the run-file runner (`[evolution] device = "gpu"` for punctures and flat runs, with
-/// one box per level or chains of boxes). Pass it as `RunOptions::refined_gpu`.
-pub fn tree_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
+/// one box per level or chains of boxes; [`crate::GpuBackend`]).
+pub(crate) fn tree_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
     Ok(Box::new(GpuRefinedTree::new(r)?))
 }
 

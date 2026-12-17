@@ -18,7 +18,7 @@ use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
-use crate::runner::{key_f64, key_usize, StarStepper, StarStepperFactory};
+use crate::runner::{key_f64, key_usize, Backend, StarStepper};
 use crate::punctures::InitialLapse;
 use crate::z4c_grid::Z4cGrid;
 use std::path::Path;
@@ -27,7 +27,7 @@ use std::path::Path;
 pub struct PointStar {
     pub fz: FluidZ4c,
     gpu: Option<Box<dyn StarStepper>>,
-    make_gpu: Option<StarStepperFactory>,
+    make_gpu: Option<(std::sync::Arc<dyn Backend>, RunFile)>,
     cowling: bool,
     first: usize,
     /// The grid's half-width and the centre point's index (for the observers).
@@ -65,9 +65,9 @@ impl System for PointStar {
         self.first = env.clock.first;
         // on the GPU, the processor objects are brought up to date only when an observer or a checkpoint needs them
         // (or at the end); the steps are the same, so the output is the same bit for bit
-        if let Some(make) = self.make_gpu.take() {
+        if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving the star on the GPU", self.name));
-            let mut g = make(&self.fz, self.cowling)?;
+            let mut g = b.star(&self.fz, &rf)?;
             g.set_excision_radius(self.fz.fluid.excision_radius);
             self.gpu = Some(g);
         }
@@ -479,7 +479,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         }
     }
     if rf.evolution.device == "gpu" {
-        sys.make_gpu = Some(opts.star_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)")?);
+        opts.gpu()?;
+        sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
     let spec = DriveSpec {
         checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::PointStar, &identity, Some(crate::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs) }),
