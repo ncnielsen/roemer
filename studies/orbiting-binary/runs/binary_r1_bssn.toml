@@ -7,6 +7,9 @@
 # their BAMχ2 series (Sec. VI.A). Purpose: validation. Our R1 with Z4c reaches the Ψ₄ (2,2) peak at r = 40 about
 # 7 M later than their t_max = 203.9 M; every other candidate is excluded, and the full-K lapse is unstable in Z4c,
 # so this runs the paper's own formulation. Everything else is binary_r1.toml unchanged.
+# 17 Dec 2026: closed. The paper's 203.9 M was measured at r = 30, not 40; compared there, the merger times agree
+# to 0.4 M, and this BSSN run is an independent confirmation (studies/orbiting-binary/results/README.md, "The merger
+# time against the paper: closed").
 format = 2
 [grid]
 spacing = 2.0

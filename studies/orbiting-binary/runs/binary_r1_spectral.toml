@@ -1,6 +1,8 @@
 # R1 (as binary_r1.toml) with spectral initial data (two_punctures, as Brügmann et al. 2008 used) instead of the
 # finite-difference solve (roadmap 2g-b, 14 Dec 2026): does the accuracy of the initial data explain part of the
 # ~7 M between our Ψ₄ peak at r = 40 (211.1 M) and theirs (203.9 M)? κ₁ = 0 did not (213.6 either way).
+# 17 Dec 2026: closed. The paper's 203.9 M was measured at r = 30, not 40; compared there, the merger times agree
+# to 0.4 M (studies/orbiting-binary/results/README.md, "The merger time against the paper: closed").
 format = 2
 [grid]
 spacing = 2.0
