@@ -12,17 +12,23 @@ kind = "flat"
 t_end = 1.0
 "#;
 
-/// The built-in observers are those of `OBSERVER_KEYS`, with the same keys and types, in the same order.
+/// The built-in observers are those of `OBSERVER_KEYS`, with the same keys and types, in the same order, then the
+/// fundamental fields' `noether` (an entry with a build function, as are `boson_star` and `proca_star`).
 #[test]
 fn builtin_observers_match_the_key_table() {
     let r = Registry::builtin();
-    assert_eq!(r.observer_kinds(), OBSERVER_KINDS.to_vec());
+    assert_eq!(r.observer_kinds(), OBSERVER_KINDS.iter().copied().chain(["noether"]).collect::<Vec<_>>());
+    for kind in ["boson_star", "proca_star"] {
+        let e = r.initial_data_entry(kind).unwrap();
+        assert!(e.build.is_some() && e.gpu, "{kind}");
+    }
+    assert_eq!(r.observer_entry("noether").unwrap().requires, ["boson_star", "proca_star"]);
     for (kind, keys) in OBSERVER_KEYS {
         let e = r.observer_entry(kind).unwrap();
         assert!(e.build.is_none());
         assert_eq!(e.keys.iter().map(|k| (k.name, k.ty)).collect::<Vec<_>>(), keys.to_vec(), "{kind}");
     }
-    assert_eq!(r.initial_data_kinds(), ["flat", "punctures", "tov", "stars", "xcts", "lorene"]);
+    assert_eq!(r.initial_data_kinds(), ["flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star"]);
     assert_eq!(r.section_tables(), ["grid", "initial_data", "gauge", "evolution", "fluid", "observe"]);
 }
 
@@ -156,4 +162,67 @@ fn two_extensions_claiming_a_file_is_an_error() {
     assert!(e.contains("two extensions read this file: one and two"), "{e}");
     // an extension's default check: it reads no files of its own
     assert!(crate::extension::Extension::check(&a, "x", "").unwrap_err().contains("reads no run files of its own"));
+}
+
+/// The fundamental fields through the registry: `noether` needs their initial data, `describe` names the field on the
+/// boxes, and a boson-star run with `chains_from` (one chain per star) stopped and resumed equals the straight run bit
+/// for bit.
+#[test]
+fn boson_stars_through_the_registry() {
+    let e = parse(&FLAT.replace("t_end = 1.0", "t_end = 1.0\n[[observe]]\nkind = \"noether\"\nevery = 0.5")).unwrap_err();
+    assert!(e.contains("needs [initial_data] kind = \"boson_star\" or \"proca_star\""), "{e}");
+    let e = parse(&FLAT.replace("kind = \"flat\"", "kind = \"boson_star\"\npotentail = \"mini\"\n[[initial_data.star]]\ncentral_amplitude = 0.07")).unwrap_err();
+    assert!(e.contains("did you mean 'potential'?"), "{e}");
+    let e = parse(&FLAT.replace("kind = \"flat\"", "kind = \"boson_star\"\npotential = \"solitonic\"\nsigma0 = -1.0\n[[initial_data.star]]\ncentral_amplitude = 0.07")).unwrap_err();
+    assert_eq!(e, "[initial_data] boson_star: sigma0 = -1: use a positive value");
+    let text = r#"
+format = 2
+[grid]
+spacing = 1.2
+points = 25
+levels = 3
+chains_from = 2
+chain_points = 13
+[initial_data]
+kind = "boson_star"
+potential = "mini"
+dr = 0.002
+superposition = "plain"
+[[initial_data.star]]
+central_amplitude = 0.05
+position = [-3.0, 0.0, 0.0]
+[[initial_data.star]]
+central_amplitude = 0.05
+position = [3.0, 0.0, 0.0]
+[evolution]
+t_end = 1.2
+[[observe]]
+kind = "noether"
+every = 0.3
+[[observe]]
+kind = "constraints"
+every = 0.3
+"#;
+    let rf = parse(text).unwrap();
+    let d = crate::runner::describe(&rf);
+    assert!(d.contains("2 boson star(s), mini potential, plain superposition") && d.contains("(10 fields)"), "{d}");
+    let r = crate::runner::build(&rf).unwrap();
+    assert_eq!(r.levels[2].len(), 2, "one chain per star");
+    let base = std::env::temp_dir().join(format!("nr_registry_bs_{}", std::process::id()));
+    let (a, b) = (base.join("straight"), base.join("resumed"));
+    let opts = crate::runner::RunOptions::default();
+    crate::runner::run_with(&rf, "bs", &a, &[], &opts, |_| {}).unwrap();
+    crate::runner::run_with(&rf, "bs", &b, &[], &opts.clone().stop_after_steps(Some(3)), |_| {}).unwrap();
+    crate::runner::run_with(&rf, "bs", &b, &[], &opts, |_| {}).unwrap();
+    let read = |d: &std::path::Path| crate::output::RunOutput::read(&d.join("bs.h5")).unwrap();
+    let (x, y) = (read(&a), read(&b));
+    let bits = |rows: &Vec<Vec<f64>>| rows.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
+    for s in ["noether", "constraints"] {
+        let (p, q) = (x.series(s).unwrap(), y.series(s).unwrap());
+        assert_eq!(p.columns, q.columns);
+        assert_eq!(p.rows.len(), 5, "{s}");
+        assert_eq!(bits(&p.rows), bits(&q.rows), "{s}: resumed run differs");
+    }
+    assert_eq!(x.series("noether").unwrap().columns, ["t", "N", "max_abs_phi"]);
+    let _ = std::fs::remove_dir_all(&base);
 }

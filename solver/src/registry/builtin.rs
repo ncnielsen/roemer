@@ -2,6 +2,12 @@
 //! systems of [`crate::run`] read and make themselves (`build: None`). Their keys are listed for `roemer
 //! extensions`, the suggestions for misspelt names and the observers' key checks; the parser checks the built-in
 //! tables and initial-data kinds itself, with its messages of earlier releases.
+//!
+//! The fundamental fields of 0.11 ([`fields`]: boson stars, Proca stars and their `noether` observer) are built-in
+//! entries *with* build functions: they go through the same path as an extension's pieces (the parser keeps their
+//! tables as `InitialDataSpec::Other`, the runner builds them), and they are built in rather than an extension because
+//! their matter lives in the core crates, where the GPU crate's `builtin_gpu_matter` knows it, and every program, the
+//! Python module and `roemer cluster` should read these files without a list of extensions.
 
 use super::{InitialDataEntry, KeySpec, KeyType, ObserverEntry, Registry, SectionEntry, SystemKind};
 use KeyType::*;
@@ -185,6 +191,75 @@ const BUILTIN_OBSERVER_KEYS: [(&str, &[KeySpec]); 9] = [
 /// The built-in registry.
 pub(super) fn registry() -> Registry {
     let mut r = Registry::empty();
-    sections(&mut r).and_then(|_| initial_data(&mut r)).and_then(|_| observers(&mut r)).expect("the built-in entries are distinct");
+    sections(&mut r).and_then(|_| initial_data(&mut r)).and_then(|_| observers(&mut r)).and_then(|_| fields(&mut r)).expect("the built-in entries are distinct");
     r
+}
+
+const BOSON_STAR: &[KeySpec] = &[
+    k("potential", Text, "\"mini\" (default), \"self-interacting\" (with lambda) or \"solitonic\" (with sigma0)"),
+    k("lambda", Number, "λ of the self-interacting potential |φ|² + ½λ|φ|⁴"),
+    k("sigma0", Number, "σ₀ of the solitonic potential |φ|²(1 − 2|φ|²/σ₀²)²"),
+    k("superposition", Text, "two stars: \"adjusted\" (Helfer et al. 2021 eq. 45, default) or \"plain\""),
+    k("dr", Number, "radial step of the equilibrium solve (default 1e-3)"),
+    k("star", Tables, "central_amplitude, position, velocity, phase"),
+];
+const PROCA_STAR: &[KeySpec] = &[
+    k("kappa", Number, "damping rate of the Gauss constraint (default 1)"),
+    k("dr", Number, "radial step of the equilibrium solve (default 1e-3)"),
+    k("star", Tables, "frequency or central_potential, position, velocity, phase"),
+];
+
+/// The fundamental fields (roadmap 5i, 5j; 0.11): `kind = "boson_star"` (the complex scalar field of
+/// [`crate::complex_scalar`] on every box, [`crate::boson_star::BosonStarSpec`]), `kind = "proca_star"` (the Proca
+/// field of [`crate::proca`], [`crate::proca::star::ProcaStarSpec`]) and the observer `noether` of either. On refinement
+/// boxes of vacuum spacetime, on the processor and the GPU (`numerical_relativity_gpu::builtin_gpu_matter` knows both
+/// fields).
+fn fields(r: &mut Registry) -> Result<(), String> {
+    r.initial_data(InitialDataEntry {
+        kind: "boson_star",
+        keys: BOSON_STAR,
+        systems: VACUUM,
+        gpu: true,
+        doc: "boson stars of a complex scalar field: solved, boosted and superposed",
+        build: Some(|t| Ok(Box::new(crate::boson_star::BosonStarSpec::from_table(t)?))),
+    })?;
+    r.initial_data(InitialDataEntry {
+        kind: "proca_star",
+        keys: PROCA_STAR,
+        systems: VACUUM,
+        gpu: true,
+        doc: "Proca stars of a complex massive vector field: solved, boosted and superposed",
+        build: Some(|t| Ok(Box::new(crate::proca::star::ProcaStarSpec::from_table(t)?))),
+    })?;
+    r.observer(ObserverEntry {
+        kind: "noether",
+        keys: &[],
+        systems: VACUUM,
+        requires: &["boson_star", "proca_star"],
+        doc: "the Noether charge of the complex scalar field (N, max |φ|) or the Proca field (Q, max |Φ|)",
+        build: Some(noether),
+    })
+}
+
+/// The `noether` observer: t, the Noether charge on the boxes and the field's largest amplitude.
+struct Noether {
+    proca: bool,
+}
+
+impl crate::run::Observer for Noether {
+    fn observe(&mut self, cx: &mut crate::run::ObserveCx) -> Result<Option<Vec<f64>>, String> {
+        let crate::run::SystemView::Tree(v) = cx.view else { return Err("noether observes refinement boxes".into()) };
+        let r = &v.r;
+        Ok(Some(if self.proca {
+            vec![cx.t, crate::proca::noether_charge_tree(r), crate::proca::max_abs_phi_tree(r)]
+        } else {
+            vec![cx.t, crate::complex_scalar::noether_charge_tree(r), crate::complex_scalar::max_amplitude_tree(r)]
+        }))
+    }
+}
+
+fn noether(a: &super::ObserverArgs) -> Result<super::BuiltObserver, String> {
+    let proca = matches!(&a.rf.initial_data, crate::runfile::InitialDataSpec::Other { kind, .. } if kind == "proca_star");
+    let columns = if proca { ["t", "Q", "max_abs_Phi"] } else { ["t", "N", "max_abs_phi"] };
+    Ok(super::BuiltObserver { columns: columns.iter().map(|c| c.to_string()).collect(), observer: Box::new(Noether { proca }) })
 }

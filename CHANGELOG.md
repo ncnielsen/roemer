@@ -11,8 +11,9 @@ All notable changes are recorded here. The format follows
   field named must add it (or use `..Z4cParams::default()`).
 - An `[initial_data] kind` that no registered piece provides is refused when the file is read, with the kinds there
   are and the nearest name (`kind = "puncture"`: "did you mean 'punctures'?", review 5.5); 0.9 kept such a kind
-  unparsed as `InitialDataSpec::Other` and refused it only when the run started. `Other` now holds only an
-  extension's kind (checked against its entry). Files with the built-in kinds parse exactly as before.
+  unparsed as `InitialDataSpec::Other` and refused it only when the run started. `Other` now holds only a kind
+  with a registry build function (an extension's, or the built-in `boson_star` and `proca_star`), checked against its
+  entry. Files with the built-in kinds parse exactly as before.
 - `runfile::RunFile` has a new public field, `sections` (the extensions' top-level tables; empty without
   extensions): code that builds a `RunFile` with every field named must add it. Its `Debug` form is unchanged for
   files without such tables.
@@ -120,6 +121,66 @@ All notable changes are recorded here. The format follows
   out); `extension::claimant` finds the extension that reads a file, and two extensions claiming one file is an
   error naming both (0.9 took the first). `roemer::cli::run_format_2_with` runs a file with a registry,
   `roemer::cli::extensions_listing` is the text of `roemer extensions`.
+
+### Added for 0.11 (fundamental fields)
+- The run-file pieces of boson and Proca stars are entries of the registry (0.10 step 2: the branches written against
+  the old runner, ported): `kind = "boson_star"` and `kind = "proca_star"` are built-in `InitialDataEntry`s with build
+  functions (`boson_star::BosonStarSpec::from_table`, `proca::star::ProcaStarSpec::from_table`; both specs implement
+  `registry::InitialData`: the boxes' matter `ComplexScalarField` / `ProcaField`, the stars' positions for
+  `chains_from`, `fill_tree`, the line of `roemer check`), `gpu: true`; `noether` is one `ObserverEntry` that
+  requires either kind. The parser keeps their tables as `InitialDataSpec::Other` (there are no `BosonStar` or
+  `ProcaStar` variants) and the run loop builds them, as it does an extension's; so their tables are part of the
+  checkpoint identity, `[[observe]] kind = "noether"` without these initial data is refused when the file is read,
+  and a misspelt key gets the nearest name. They are built in (`registry::builtin`, `fields`) rather than an
+  extension because their matter lives in the core crates, where the GPU crate knows it, and every program, the Python
+  module and `roemer cluster` read these files without a list of extensions. Messages of the values' checks read
+  `[initial_data] boson_star: sigma0 = …` (the registry's prefix).
+- Proca stars (roadmap 5j, for 0.11), processor and GPU, bit for bit. Built-in matter `proca::ProcaField` (μ, κ): a
+  complex massive vector field with the action of Brito, Cardoso, Herdeiro & Radu 2016 (arXiv:1508.05395),
+  L = −¼ F F̄ − ½ μ² A Ā, evolved in the 3+1 form of Zilhão, Witek & Cardoso 2015 (arXiv:1505.00797, eqs. 2.10–2.16):
+  per real part the scalar potential Φ, the vector potential a_i, the electric field E^i and the variable Z that damps
+  the Gauss constraint D_i E^i + μ² Φ at the rate κ, plus the curl b^i = [ijk] ∂_j a_k (the matter interface passes
+  first derivatives only), 22 fields per point; sources ρ, S_i, S_ij as Sanchis-Gual et al. 2017 (arXiv:1702.04532);
+  the Noether charge `noether_charge`, `noether_charge_tree` and `gauss_constraint_rms`. Module `proca::star`: the
+  spherical fundamental star by shooting in Brito et al.'s polar-areal equations (`ProcaStar::solve` by the central
+  scalar potential |Φ_c|, `ProcaStar::with_frequency` on the branch from the Newtonian limit; M, Q, ω, r₉₉,
+  compactness), its isotropic form, Lorentz-boosted stars and plain superposition (`ProcaStarData`). Run files:
+  `[initial_data] kind = "proca_star"` (`kappa`, `dr`, `[[initial_data.star]]` with `frequency` or
+  `central_potential`, `position`, `velocity`, `phase`); observer `noether` gives t, Q, max_abs_Phi for these runs.
+  GPU: `numerical_relativity_gpu::proca` (μ and κ as exact bit patterns), chosen by `builtin_gpu_matter`, so
+  `device = "gpu"` runs Proca stars. Validation: Sanchis-Gual et al. 2017 Table I, all five models (PS1–PS3 by ω:
+  M = 0.84923, 1.03537, 1.03858 against 0.849, 1.036, 1.039; Q within 0.2 %; √(4π)|Φ_c| = 0.02139, 0.07789, 0.21211
+  against 0.0214, 0.0779, 0.2121; PS4, PS5 on the spiral by |Φ_c|: ω, M, Q = 0.85000, 0.57570, 0.50378 and 0.90000,
+  0.49624, 0.41220 against 0.85, 0.576, 0.504 and 0.90, 0.496, 0.412); M_max = 1.05812 at ω = 0.87362 and
+  Q_max = 1.08799 (Brito et al.: 1.058 at ω ≃ 0.875, 1.088); ω_min = 0.81375 (0.814; M there 0.820, ≈ 0.82); μQ/M → 1 in the Newtonian
+  limit; Brito et al.'s virial relation to 10⁻¹¹. 3D data: Hamiltonian, momentum and Gauss constraints converge at
+  fourth order (at rest and boosted); the right-hand side equals the star's exact rotation ∂_t X_R = ω X_I to fourth
+  order; a stable star (ω = 0.904) on two levels stays in equilibrium over t = 16 (Q within 10⁻⁴, central |Φ| within
+  0.3 %, the Gauss constraint not growing). GPU tests GF29 (right-hand side, Z4c and CCZ4, κ = 0 and 1), GF30 (RK4
+  evolution), GR31 (a refined run file, stopped and resumed), every value equal. Guide chapter "Proca stars".
+  Also: `complex_scalar`'s box-weighted sum is shared (`volume_sum_tree`), results unchanged.
+- Complex scalar fields and boson stars (roadmap 5i, for 0.11), processor and GPU, bit for bit. Built-in matter
+  `complex_scalar::ComplexScalarField` (φ = φ_R + iφ_I with momenta Π = n^a∇_aφ and gradients, ten fields per point;
+  conventions of Liebling & Palenzuela's review, 2023, eqs. 7–11, and Helfer et al. 2021, eq. 1: L = −½(∇φ̄·∇φ + V),
+  G = μ = 1) with the potentials `Potential::Mini` (V = |φ|²), `SelfInteracting { lambda }` (|φ|² + ½λ|φ|⁴) and
+  `Solitonic { sigma0 }` (|φ|²(1 − 2|φ|²/σ₀²)²); the Noether charge (boson number) `noether_charge`,
+  `noether_charge_tree`. Module `boson_star`: the spherically symmetric equilibrium (polar-areal shooting on ω, ground
+  state; M, N, ω, r₉₉, compactness), its isotropic form, Lorentz-boosted stars and superposition, plain (Helfer et al.
+  eq. 43) or adjusted (their eq. 45, two stars). Run files: `[initial_data] kind = "boson_star"` (`potential`,
+  `lambda`, `sigma0`, `superposition`, `dr`, `[[initial_data.star]]` with `central_amplitude`, `position`,
+  `velocity`, `phase`), observer `kind = "noether"` (t, N, max_abs_phi); every box carries the field, also boxes that
+  move, merge or are regridded. GPU: `numerical_relativity_gpu::complex_scalar` (CUDA of the field, the potential's
+  parameters as exact bit patterns), chosen by `builtin_gpu_matter` (which now knows `MaxwellCleaning`,
+  `ComplexScalarField` and `ProcaField`), so `device = "gpu"` runs boson stars. Validation:
+  Helfer et al. Table 1 and Evstafyeva et al. 2023 Table 1 (mini A_ctr = 0.0124: M = 0.39536, ω = 0.97072, r₉₉ =
+  22.312; solitonic σ₀ = 0.2, A_ctr = 0.17: M = 0.71306, ω = 0.43916, r₉₉ = 3.972, against 0.395/0.971/22.31 and
+  0.7134/0.4392/3.97), the mini maximum mass 0.633 (L&P) at √(4π)A_ctr ≈ 0.27; 3D data converge at fourth order in
+  the constraints (at rest and boosted); the adjusted superposition lowers the Hamiltonian constraint inside the stars
+  by more than 10× (Helfer et al. Fig. 3); a stable star stays in equilibrium on two levels (central |φ| within 3 %,
+  N within 0.3 %), an unstable one collapses (Seidel & Suen 1990). GPU tests GF26 (right-hand side, three potentials,
+  Z4c and CCZ4), GF27 (RK4 evolution) and GR28 (a refined run file with stop and resume), every value equal.
+  A head-on run file `benchmarks/runs/boson_stars/head_on_soli_adjusted.toml` (Helfer et al.'s +soli, coarse). Guide
+  chapter "Boson stars".
 
 ### Changed
 - Checkpoints are now the 0.10 container (`checkpoint`) for every run: `<out>/checkpoints/<name>.ckpt` (and

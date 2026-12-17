@@ -292,12 +292,27 @@ run_with(&rf, "run", std::path::Path::new("results"), &[], &RunOptions::default(
 `runfile::parse` and the runner's functions without a registry know the built-in pieces only, and so do the Python
 module and `roemer cluster`.
 
+### Built-in pieces with build functions: boson and Proca stars
+
+The registry's built-in entries are of two sorts. The older pieces (`flat`, `punctures`, `tov`, …, and the observers
+`constraints` to `tracers`) are read by the parser and made by the systems themselves; their entries list keys and
+documentation only. The fundamental fields of 0.11 are built-in entries *with* build functions, written exactly as
+an extension writes its own: `kind = "boson_star"` and `kind = "proca_star"` are `InitialDataEntry`s whose
+`InitialData` (`boson_star::BosonStarSpec`, `proca::star::ProcaStarSpec`) gives the boxes' matter
+(`ComplexScalarField`, `ProcaField`), the stars' positions (for `chains_from`), the description and `fill_tree`;
+`noether` is one `ObserverEntry` that `requires` either kind. They are built in rather than an extension because
+their matter lives in the core crates, where the GPU crate knows its device functions (so the entries say
+`gpu: true`), and because every program, the Python module and `roemer cluster` should read these files without a
+list of extensions. Their code (`solver/src/registry/builtin.rs`, `fields`) is a good second example after the one
+above.
+
 **Limits in 0.10.**
 
 - An extension's initial data and tables run on refinement boxes of vacuum spacetime (the `vacuum_tree` system:
   any matter, no fluid). Observers may also be registered for the fluid systems (`point_star`, `fluid_tree`).
 - On the GPU, an extension's initial data and tables run only if their entries say `gpu: true`, which is right when
-  the GPU crate knows the matter they put on the boxes (vacuum, `Maxwell`, `MaxwellCleaning`). New matter on the GPU needs
+  the GPU crate knows the matter they put on the boxes (vacuum, `Maxwell`, `MaxwellCleaning`, and the built-in
+  `ComplexScalarField` and `ProcaField`). New matter on the GPU needs
   its device functions in the GPU crate.
 - Boxes that follow objects (`[grid] follow`) follow punctures and stars; an extension's objects get chains of
   boxes (`chains_from`) at their `positions`, which stay where they started.

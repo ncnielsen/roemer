@@ -5,8 +5,9 @@
 //! C interface can wrap them later without changing them.
 //!
 //! - [`InitialDataEntry`]: a `[initial_data] kind`. Built-in kinds (`flat`, `punctures`, `tov`, `stars`, `xcts`,
-//!   `lorene`) are read by [`crate::runfile`] itself; an extension's kind is checked against its keys and built into
-//!   an [`InitialData`] (what the boxes carry, how they are filled).
+//!   `lorene`) are read by [`crate::runfile`] itself; an extension's kind, and the built-in `boson_star` and
+//!   `proca_star` ([`builtin`]), are checked against their keys and built into an [`InitialData`] (what the boxes
+//!   carry, how they are filled).
 //! - [`ObserverEntry`]: an `[[observe]] kind`, with its keys and the systems it observes. An extension's observer is
 //!   an [`Observer`](crate::run::Observer) of the one run loop, with its own columns.
 //! - [`SectionEntry`]: a top-level table of the run file (built in: `[grid]`, `[gauge]`, …). An extension's table
@@ -207,7 +208,7 @@ pub struct InitialDataEntry {
     /// The systems that evolve these data (an extension's: [`SystemKind::VacuumTree`] in 0.10).
     pub systems: &'static [SystemKind],
     /// The GPU backend can evolve them (`[evolution] device = "gpu"` allowed): their matter is one the GPU crate
-    /// knows (vacuum, `Maxwell`, `MaxwellCleaning`).
+    /// knows (vacuum, `Maxwell`, `MaxwellCleaning`, `ComplexScalarField`, `ProcaField`).
     pub gpu: bool,
     pub doc: &'static str,
     /// `None`: a built-in kind, read by [`crate::runfile`] itself.
