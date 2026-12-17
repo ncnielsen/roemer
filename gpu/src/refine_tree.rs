@@ -61,7 +61,7 @@ impl GpuRefinedTree {
     /// The tree `r` (fields, time, layout, time history) on the GPU.
     pub fn new(r: &RefinedTree) -> Result<Self, String> {
         let g0 = &r.levels[0][0].grid;
-        let mut z0 = GpuZ4c::new(g0.n(), g0.h(), g0.raw().len() / g0.n().pow(3), g0.raw())?;
+        let mut z0 = GpuZ4c::for_grid(g0, Storage::Rk4)?;
         z0.set_radpower(g0.radpower())?;
         let k = z0.gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict", "rf_shift"])?;
         let b0 = Self::gbox(z0, None, [0.0; 3], 0)?;
@@ -675,6 +675,75 @@ mod tests {
         assert!(on_device >= 10, "only {on_device} follows on the GPU");
         assert_eq!(transfers, (through_processor, through_processor), "one download and upload per merging follow");
         println!("GR6: {on_device} follows on the GPU, {through_processor} with merges through the processor: 0 values differ over 48 steps");
+    }
+
+    /// GR11: electromagnetic fields on the tree. Two chains of boxes with Maxwell
+    /// matter (`RefinedTree::puncture_layout_with`), a pulse in the metric and a field in every box; the boxes
+    /// follow on the GPU, merge through the processor, and then regrid around a moving tag (new boxes, fields
+    /// interpolated from their parents). Every value, the six field components included, equals the processor
+    /// tree's bit for bit after every step.
+    #[test]
+    fn gpu_tree_maxwell_matches_cpu() {
+        use numerical_relativity::matter::Maxwell;
+        use numerical_relativity::refinement_tree::{Criterion, RegridSettings};
+        if !gpu_available() {
+            println!("GR11 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams::default();
+        let em = |x: [f64; 3]| {
+            let g = 1e-2 * (-((x[0] - 1.0) * (x[0] - 1.0) + x[1] * x[1] + x[2] * x[2]) / 8.0).exp();
+            ([-x[1] * g, x[0] * g, 0.3 * g], [0.2 * x[2] * g, 0.1 * g, -0.5 * x[0] * g])
+        };
+        let make = || {
+            let p = [[-4.8, 0.0, 0.0], [4.8, 0.0, 0.0]];
+            let mut layout = RefinedTree::puncture_layout_with(29, 17, 0.8, 3, 1, [0.0; 3], &p, Some(std::sync::Arc::new(Maxwell)));
+            for (g, _) in layout[2].iter_mut() {
+                *g = Z4cGrid::new_with_maxwell(9, 0.2, Z4cBoundary::Sommerfeld);
+            }
+            let mut t = RefinedTree::new(layout).unwrap();
+            t.levels[0][0].grid.set_radpower(Some(1.0));
+            t.fill_from_adm(pulse);
+            t.fill_em(em);
+            t
+        };
+        let mut cpu = make();
+        let mut mirror = make();
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        let s = RegridSettings { from: 1, criterion: Criterion::LapseGradient, threshold: 0.004, buffer: 1, ..Default::default() };
+        let mut x = 4.8;
+        let (mut on_device, mut merges, mut regrids) = (0, 0, 0);
+        for step in 0..60 {
+            cpu.step(0.2, &params, 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            if step < 46 {
+                x -= 0.1;
+                let pts = [[-x, 0.0, 0.0], [x, 0.0, 0.0]];
+                let target = FollowTarget::Punctures(&pts);
+                if cpu.needs_follow_to(1, target) {
+                    let boxes = |t: &RefinedTree| t.levels.iter().map(|l| l.len()).sum::<usize>();
+                    let before = boxes(&cpu);
+                    on_device += cpu.plan_follow(1, target).is_some() as usize;
+                    cpu.follow(1, &pts).unwrap();
+                    gpu.follow(&mut mirror, 1, target).unwrap();
+                    merges += before - boxes(&cpu);
+                }
+            } else if step % 2 == 1 {
+                let q = 2.0 - 0.2 * (step - 46) as f64;
+                let tagger = move |_l: usize, x: [f64; 3], _h: f64| (x[0] - q).abs() < 0.7 && (x[1] - 0.4).abs() < 0.7 && x[2].abs() < 0.7;
+                let a = cpu.regrid(&s, Some(&tagger)).unwrap();
+                let b = RefinedStepper::regrid(&mut gpu, &mut mirror, &mut |r: &mut RefinedTree| r.regrid(&s, Some(&tagger))).unwrap();
+                assert_eq!(a, b, "step {step}: the regrids differ");
+                regrids += a.changed as usize;
+            }
+            gpu.download_into(&mut mirror).unwrap();
+            assert!(mirror.levels.iter().flatten().all(|n| n.grid.has_maxwell() && n.grid.raw().len() == 28 * n.grid.n().pow(3)));
+            let (diff, total) = differing(&cpu, &mirror);
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        assert_eq!(merges, 2, "both levels merged");
+        assert!(on_device >= 10 && regrids >= 2, "{on_device} follows on the GPU, {regrids} regrids that changed the boxes");
+        println!("GR11: Maxwell on the tree: {on_device} follows on the GPU, {merges} merges, {regrids} regrids: 0 values differ over 60 steps");
     }
 
     /// GR10 (roadmap 2g-b): GR6 with BSSN (`Scheme::Bssn`, the moving-puncture gauge): the boxes follow on the
