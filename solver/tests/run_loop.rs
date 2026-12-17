@@ -1,0 +1,50 @@
+//! The one run loop (0.10 step 1, phase 2): checkpoints in the 0.10 container, resumes from 0.9 checkpoints keeping a
+//! `.ckpt.v09` copy, the header's identity, clock and lineage.
+
+mod golden;
+
+use numerical_relativity::checkpoint::{self, legacy};
+use numerical_relativity::run::resume::{self, SavedIdentity};
+use numerical_relativity::runner::{run_with, RunOptions};
+
+fn case(name: &str) -> golden::Case {
+    golden::cases().into_iter().find(|c| c.name == name).unwrap()
+}
+
+/// Resume the 0.9 fixture of `name`, stopping one step later: the 0.9 file is kept as `<name>.ckpt.v09` (once), the
+/// new checkpoint is the 0.10 container of `system`, with identity version 2, the clock at the stop and the lineage
+/// naming the 0.9 format and the resume.
+fn resume_keeps_a_v09_copy(name: &str, system: &str, format: &str) {
+    let c = case(name);
+    let step = c.fixture.unwrap();
+    let dir = golden::scratch(&format!("loop_{name}"));
+    let out = dir.join("out");
+    let ck = out.join(format!("checkpoints/{name}.ckpt"));
+    std::fs::create_dir_all(ck.parent().unwrap()).unwrap();
+    std::fs::copy(golden::fixture_path(name), &ck).unwrap();
+    let rf = numerical_relativity::runfile::parse(&c.text).unwrap();
+    let opts = RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(step + 1), ..Default::default() };
+    let attrs = [("version", "TEST"), ("git_commit", "c0ffee")];
+    golden::in_pool(c.serial, || run_with(&rf, name, &out, &attrs, &opts, |l| println!("{l}"))).unwrap();
+    let v09 = resume::v09_path(&ck);
+    assert_eq!(std::fs::read(&v09).unwrap(), std::fs::read(golden::fixture_path(name)).unwrap(), "{name}: the 0.9 file kept as .ckpt.v09");
+    assert!(legacy::detect(&std::fs::read(&v09).unwrap()).is_some());
+    let op = resume::open(&ck, Some(&rf), false, &mut |_| {}).unwrap().unwrap();
+    assert!(op.legacy.is_none(), "{name}: the new checkpoint is the 0.10 container");
+    assert_eq!(op.system(), Some(system));
+    assert_eq!(op.clock.step, step + 1);
+    assert!(matches!(op.identity, SavedIdentity::V2(_)));
+    let lineage = op.ck.header["lineage"].as_table().unwrap();
+    assert_eq!(lineage["started_by"]["format"].as_str(), Some(format));
+    assert_eq!(lineage["resumed_by"].as_array().unwrap()[0]["version"].as_str(), Some("TEST"));
+    assert_eq!(op.ck.header["writer"]["version"].as_str(), Some("TEST"));
+    assert!(op.ck.non_finite().is_none());
+    // the previous file is the 0.9 one (the first 0.10 checkpoint renamed it); the copy stays when the run goes on
+    assert!(legacy::detect(&std::fs::read(checkpoint::prev_path(&ck)).unwrap()).is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_vacuum_resume_from_0_9_keeps_a_copy() {
+    resume_keeps_a_v09_copy("fx_vacuum", "vacuum_tree", "NRCKPT05");
+}

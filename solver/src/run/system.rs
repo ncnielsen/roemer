@@ -130,6 +130,7 @@ pub struct Policy {
 /// What observers see.
 #[derive(Clone, Copy)]
 pub enum SystemView<'a> {
+    Tree(&'a super::systems::vacuum_tree::VacuumTree),
     Grid(super::systems::single_grid::GridView<'a>),
 }
 

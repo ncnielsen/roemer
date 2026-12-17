@@ -216,9 +216,14 @@ pub fn header(kind: SystemKind, identity: toml::Table, inputs: Option<toml::Tabl
     h
 }
 
-/// The header of a run file's run: identity version 2 with its inputs (read: sizes, hashes, LORENE's Γ and K).
-pub fn run_file_header(kind: SystemKind, identity: &Identity, lineage: toml::Table, attrs: &[(&str, &str)]) -> toml::Table {
-    let (id, inp) = identity.to_header();
+/// The header of a run file's run: identity version 2 with its inputs (read: sizes, hashes, LORENE's Γ and K), and
+/// the run file's version-1 text (`v1_text`, which a branch names when the original's output holds no run file;
+/// for the 0.10 series, as version 1 itself).
+pub fn run_file_header(kind: SystemKind, identity: &Identity, v1_text: Option<String>, lineage: toml::Table, attrs: &[(&str, &str)]) -> toml::Table {
+    let (mut id, inp) = identity.to_header();
+    if let Some(t) = v1_text {
+        id.insert("v1_text".into(), toml::Value::String(t));
+    }
     header(kind, id, Some(inp), lineage, attrs)
 }
 

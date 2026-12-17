@@ -29,11 +29,11 @@ mod refined_fluid;
 
 /// An observer's number key, `d` when not given (its type checked when the run file was read,
 /// [`crate::runfile::check_observer`]).
-fn key_f64(o: &ObserveSpec, k: &str, d: f64) -> f64 {
+pub(crate) fn key_f64(o: &ObserveSpec, k: &str, d: f64) -> f64 {
     o.number(k).unwrap_or(d)
 }
 /// An observer's whole-number key, `d` when not given (checked as [`key_f64`]).
-fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
+pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
     o.integer(k).unwrap_or(d)
 }
 
@@ -70,45 +70,15 @@ fn remove_checkpoints(path: &Path) {
     }
 }
 
-/// The output attribute that lists the programs that resumed a run: the output (and its `version` and
-/// `git_commit`) comes from the checkpoint, i.e. from the program that started the run.
-pub const RESUMED_BY: &str = "resumed_by";
-
-/// On a resume: append the resuming program's `version` and `git_commit` (from `attrs`, as `roemer` passes them),
-/// the time (UTC) and the run's time `t` to the output's [`RESUMED_BY`] ("; " between resumes).
-fn note_resume(out: &mut RunOutput, attrs: &[(&str, &str)], t: f64) {
-    let get = |k: &str| attrs.iter().find(|(a, _)| *a == k).map_or("unknown", |(_, v)| *v);
-    let entry = format!("version {} (git {}) at {} from t = {t}", get("version"), get("git_commit"), utc_now());
-    let all = match out.attr(RESUMED_BY) {
-        Some(v) if !v.is_empty() => format!("{v}; {entry}"),
-        _ => entry,
-    };
-    out.set_attr(RESUMED_BY, &all);
-}
-
-/// The time now as "YYYY-MM-DD hh:mm:ss UTC" (civil date from the days since 1970, H. Hinnant's algorithm).
-fn utc_now() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
-    let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02} UTC", rem / 3600, rem % 3600 / 60, rem % 60)
-}
+pub use crate::run::{note_resume, RESUMED_BY};
 
 /// Half-width of the first box of level `l`.
-fn half_width(r: &RefinedTree, l: usize) -> f64 {
+pub(crate) fn half_width(r: &RefinedTree, l: usize) -> f64 {
     r.levels[l][0].half_width()
 }
 
 /// The extraction radii of a `waves` observer: `radii`, else 0.8 × the coarsest half-width.
-fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
+pub(crate) fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
     match o.keys.get("radii").and_then(|v| v.as_array()) {
         Some(a) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).expect("radii: numbers, checked when the run file was read")).collect(),
         None => vec![0.8 * half_width(r, 0)],
@@ -117,7 +87,7 @@ fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
 
 /// The columns of a `waves` observer: t, then the real and imaginary parts of Ψ₄'s modes (l, m) up to `l_max` at
 /// each radius.
-fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
+pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
     let mut c = vec!["t".to_string()];
     for rad in wave_radii(o, r) {
         for (l, m) in crate::waveforms::mode_list(key_usize(o, "l_max", 4) as i64) {
@@ -131,7 +101,7 @@ fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
 /// A row of a `waves` observer at time `t`: each sphere on the finest level whose first box holds it (centred like
 /// level 0, with the interpolation's margin). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
 /// outside the matter (the atmosphere's contribution is negligible).
-fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
+pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
     let l_max = key_usize(o, "l_max", 4);
     let nt = key_usize(o, "n_theta", 2 * l_max + 4);
     let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
@@ -150,7 +120,7 @@ fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
 }
 
 /// The box of level `l` that contains `x`, else the first.
-fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
+pub(crate) fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
     r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
 }
 
@@ -209,7 +179,7 @@ fn initial_punctures(rf: &RunFile) -> Vec<[f64; 3]> {
 
 /// One regrid of an adaptive run: the criterion, the punctures' tags (`puncture_points`) at `punctures`, and
 /// `tagger`'s.
-fn regrid_run(a: &crate::runfile::AdaptiveSpec, r: &mut RefinedTree, punctures: &[[f64; 3]], tagger: Option<&dyn RefinementTagger>) -> Result<crate::refinement_tree::RegridReport, String> {
+pub(crate) fn regrid_run(a: &crate::runfile::AdaptiveSpec, r: &mut RefinedTree, punctures: &[[f64; 3]], tagger: Option<&dyn RefinementTagger>) -> Result<crate::refinement_tree::RegridReport, String> {
     let pt = PunctureTags { positions: punctures.to_vec(), points: a.puncture_points };
     let mut all: Vec<&dyn RefinementTagger> = Vec::new();
     if a.puncture_points > 0 {
@@ -348,7 +318,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree) -> Result<(), String> {
 
 /// The spacetime of imported LORENE data on a box centred at `origin`, after checking that every point was
 /// evaluated: the data set's lapse and shift, or the standard initial gauge (`lapse`, zero shift).
-fn fill_lorene(grid: &mut Z4cGrid, origin: [f64; 3], data: &crate::lorene::LoreneData, spec: &crate::runfile::LoreneSpec, lapse: InitialLapse) -> Result<(), String> {
+pub(crate) fn fill_lorene(grid: &mut Z4cGrid, origin: [f64; 3], data: &crate::lorene::LoreneData, spec: &crate::runfile::LoreneSpec, lapse: InitialLapse) -> Result<(), String> {
     let n = grid.n();
     let global = |x: [f64; 3]| [x[0] + origin[0], x[1] + origin[1], x[2] + origin[2]];
     data.check_covers((0..n * n * n).map(|p| global(grid.point(p / (n * n), (p / n) % n, p % n))))?;
@@ -408,7 +378,7 @@ fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]], lapse: Option<Ini
 }
 
 /// The initial lapse and shift of `kind = "xcts"`: the solve's (None), or the standard ones.
-fn xcts_gauge(spec: &crate::runfile::XctsSpec, lapse: InitialLapse) -> Option<InitialLapse> {
+pub(crate) fn xcts_gauge(spec: &crate::runfile::XctsSpec, lapse: InitialLapse) -> Option<InitialLapse> {
     (!spec.solved_gauge).then_some(lapse)
 }
 
@@ -423,7 +393,7 @@ fn xcts_star_tov(spec: &crate::runfile::XctsSpec) -> crate::fluid3d::Tov {
 }
 
 /// The XCTS solve for a star (its TOV profile as the matter source) on one grid with far-field boundary values.
-fn solve_xcts_star(spec: &crate::runfile::XctsSpec, tov: &crate::fluid3d::Tov, n: usize, h: f64) -> Result<crate::xcts::XctsSolution, String> {
+pub(crate) fn solve_xcts_star(spec: &crate::runfile::XctsSpec, tov: &crate::fluid3d::Tov, n: usize, h: f64) -> Result<crate::xcts::XctsSolution, String> {
     let matter = crate::xcts::TovMatter(tov);
     let problem = crate::xcts::XctsProblem { matter: Some(&matter), omega: spec.omega, ..Default::default() };
     crate::xcts::solve(&problem, &crate::xcts::XctsGrid::new(n, h, [0.0; 3]), &xcts_options(spec))
@@ -605,7 +575,7 @@ pub fn check_layout(rf: &RunFile) -> Result<(), String> {
 
 /// The punctures' places on the boxes of `r` for a run of `rf` ([`punctures_off_grid`], with the near-point limit
 /// where the initial lapse is 1 at the punctures: `[gauge] initial_lapse = "one"`; the XCTS solve's own lapse is not).
-fn punctures_placed(rf: &RunFile, r: &RefinedTree) -> Result<(), String> {
+pub(crate) fn punctures_placed(rf: &RunFile, r: &RefinedTree) -> Result<(), String> {
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
         InitialDataSpec::Punctures(..) => punctures_off_grid(r, &rf.initial_data.puncture_positions(), Some(lapse)),
@@ -923,235 +893,6 @@ impl CkRead<'_> {
         Ok(self.take(n)?.to_vec())
     }
 }
-const CK_MAGIC: &[u8; 8] = b"NRCKPT05";
-/// Earlier formats, still read: 04 (without the common-horizon search state), 03 (also one box per level), 02
-/// (also without the horizon surfaces).
-const CK_MAGIC_04: &[u8; 8] = b"NRCKPT04";
-const CK_MAGIC_03: &[u8; 8] = b"NRCKPT03";
-const CK_MAGIC_02: &[u8; 8] = b"NRCKPT02";
-
-/// The mutable state of a run between steps.
-struct RunState {
-    step: usize,
-    tracked: Vec<[f64; 3]>,
-    guesses: Vec<f64>,
-    next: Vec<f64>,
-    flux_states: Vec<Option<(Vec<f64>, f64)>>,
-    /// Per observer: the last common horizon found (its Y_lm coefficients), the next search's start.
-    horizon_coefs: Vec<Option<Vec<f64>>>,
-    /// Per observer: when the common-horizon search runs again.
-    common_search: Vec<CommonSearch>,
-}
-
-/// When a common-horizon observer searches (roadmap 3v-f). A search that finds nothing tries five starting
-/// surfaces and costs as much as tens of successful ones, and before the common horizon forms every search
-/// fails. So after a failed search the next one waits until the punctures have come closer: their separation
-/// below `retry_shrink` times the separation at the failed search (observer key, off by default: every output
-/// searches, so the first common horizon is found as early as possible; 0.9 skipped the search that would have found
-/// the head-on collision's horizon at t = 6.0). Once a common horizon has been found, every output searches again
-/// (from the last surface), as before.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum CommonSearch {
-    /// No search has failed yet: search (once the punctures are within `max_separation`).
-    Open,
-    /// The last search failed: search again once the separation is below this.
-    Below(f64),
-    /// A common horizon has been found: search at every output.
-    Found,
-}
-
-impl CommonSearch {
-    /// Whether to search at puncture separation `sep`.
-    fn due(self, sep: f64) -> bool {
-        match self {
-            CommonSearch::Below(s) => sep < s,
-            CommonSearch::Open | CommonSearch::Found => true,
-        }
-    }
-
-    /// The state after a search at separation `sep` that found a horizon or not.
-    fn after(self, found: bool, sep: f64, retry_shrink: f64) -> Self {
-        match (found, self) {
-            (true, _) | (false, CommonSearch::Found) => CommonSearch::Found,
-            (false, _) => CommonSearch::Below(retry_shrink * sep),
-        }
-    }
-}
-
-fn save_checkpoint(path: &Path, identity: &str, r: &RefinedTree, st: &RunState, out: &RunOutput) -> Result<(), String> {
-    let mut c = Ck(CK_MAGIC.to_vec());
-    c.bytes(identity.as_bytes());
-    c.u64(st.step as u64);
-    c.f64s(&[r.t]);
-    // the layout: per level the number of boxes, per box its points, centre and parent
-    c.u64(r.levels.len() as u64);
-    for level in &r.levels {
-        c.u64(level.len() as u64);
-        for node in level {
-            c.u64(node.grid.n() as u64);
-            c.f64s(&node.origin);
-            c.u64(node.parent as u64);
-        }
-    }
-    for (l, level) in r.levels.iter().enumerate() {
-        for i in 0..level.len() {
-            match r.older(l, i) {
-                Some(v) => {
-                    c.u64(1);
-                    c.f64s(v);
-                }
-                None => c.u64(0),
-            }
-        }
-    }
-    for node in r.levels.iter().flatten() {
-        c.f64s(node.grid.raw());
-    }
-    c.f64s(&st.tracked.iter().flatten().copied().collect::<Vec<_>>());
-    c.f64s(&st.guesses);
-    c.f64s(&st.next);
-    for f in &st.flux_states {
-        match f {
-            Some((v, e)) => {
-                c.u64(1);
-                c.f64s(v);
-                c.f64s(&[*e]);
-            }
-            None => c.u64(0),
-        }
-    }
-    for h in &st.horizon_coefs {
-        match h {
-            Some(v) => {
-                c.u64(1);
-                c.f64s(v);
-            }
-            None => c.u64(0),
-        }
-    }
-    for cs in &st.common_search {
-        match cs {
-            CommonSearch::Open => c.u64(0),
-            CommonSearch::Below(s) => {
-                c.u64(1);
-                c.f64s(&[*s]);
-            }
-            CommonSearch::Found => c.u64(2),
-        }
-    }
-    c.bytes(&out.to_bytes()?);
-    write_checkpoint(path, &c.0)
-}
-
-fn load_checkpoint(path: &Path, identity: &[String; 2], r: &mut RefinedTree, n_obs: usize) -> Result<Option<(RunState, RunOutput)>, String> {
-    let Ok(bytes) = std::fs::read(path) else { return Ok(None) };
-    let mut c = CkRead(&bytes, 0);
-    let magic = c.take(8)?.to_vec();
-    let (v5, v3) = (magic == CK_MAGIC, magic == CK_MAGIC_03);
-    let v4 = v5 || magic == CK_MAGIC_04;
-    if !v4 && !v3 && magic != CK_MAGIC_02 {
-        return Err(format!("{}: not a format-2 checkpoint", path.display()));
-    }
-    if !same_run(&c.bytes()?, identity) {
-        return Err(format!("{}: written by a different run file; remove it to start again", path.display()));
-    }
-    let step = c.u64()? as usize;
-    let t = c.f64s()?[0];
-    if v4 {
-        let n_levels = c.u64()? as usize;
-        let mut layout = Vec::new();
-        for _ in 0..n_levels {
-            let k = c.u64()? as usize;
-            let mut boxes = Vec::new();
-            for _ in 0..k {
-                let n = c.u64()? as usize;
-                let o = c.f64s()?;
-                let parent = c.u64()? as usize;
-                boxes.push((n, [o[0], o[1], o[2]], parent));
-            }
-            layout.push(boxes);
-        }
-        r.set_layout(&layout)?;
-        for (l, boxes) in layout.iter().enumerate() {
-            for i in 0..boxes.len() {
-                let v = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
-                r.set_older(l, i, v);
-            }
-        }
-    } else {
-        // one box per level: the origins, then each level's time history
-        let o = c.f64s()?;
-        for (l, v) in o.chunks(3).enumerate() {
-            r.levels.get_mut(l).ok_or("checkpoint: the levels differ from the run file")?[0].origin = [v[0], v[1], v[2]];
-        }
-        for l in 0..r.levels.len() {
-            let v = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
-            r.set_older(l, 0, v);
-        }
-    }
-    for node in r.levels.iter_mut().flatten() {
-        let v = c.f64s()?;
-        if v.len() != node.grid.raw().len() {
-            return Err("checkpoint: grid sizes differ".into());
-        }
-        node.grid.raw_mut().copy_from_slice(&v);
-    }
-    r.t = t;
-    let tr = c.f64s()?;
-    let tracked = tr.chunks(3).map(|v| [v[0], v[1], v[2]]).collect();
-    let guesses = c.f64s()?;
-    let next = c.f64s()?;
-    let mut flux_states = Vec::new();
-    for _ in 0..n_obs {
-        flux_states.push(if c.u64()? == 1 { Some((c.f64s()?, c.f64s()?[0])) } else { None });
-    }
-    let mut horizon_coefs = vec![None; n_obs];
-    if v3 || v4 {
-        for h in horizon_coefs.iter_mut() {
-            *h = if c.u64()? == 1 { Some(c.f64s()?) } else { None };
-        }
-    }
-    let mut common_search = vec![CommonSearch::Open; n_obs];
-    if v5 {
-        for cs in common_search.iter_mut() {
-            *cs = match c.u64()? {
-                0 => CommonSearch::Open,
-                1 => CommonSearch::Below(c.f64s()?[0]),
-                _ => CommonSearch::Found,
-            };
-        }
-    }
-    let out = RunOutput::from_bytes(c.bytes()?)?;
-    Ok(Some((RunState { step, tracked, guesses, next, flux_states, horizon_coefs, common_search }, out)))
-}
-
-/// Wall-clock time per phase of a run (roadmap 3v-a): reported in the log at the end and stored in the output as
-/// the attribute `timing`, so that where the time goes is known before anything is optimised. On the GPU the
-/// steps are asynchronous: their time is counted where the processor waits for them (a download or the next
-/// launch), mostly under "evolution" and "download". (The fluid runner is not timed yet.)
-#[derive(Default)]
-struct PhaseTimes(Vec<(String, f64)>);
-
-impl PhaseTimes {
-    /// Add the time since `since` to `phase`.
-    fn add(&mut self, phase: &str, since: std::time::Instant) {
-        let dt = since.elapsed().as_secs_f64();
-        match self.0.iter_mut().find(|(p, _)| p == phase) {
-            Some(e) => e.1 += dt,
-            None => self.0.push((phase.to_string(), dt)),
-        }
-    }
-
-    /// One entry per phase, largest first, with its share of `total` seconds.
-    fn report(&self, total: f64) -> String {
-        let mut v = self.0.clone();
-        v.sort_by(|a, b| b.1.total_cmp(&a.1));
-        let counted: f64 = v.iter().map(|e| e.1).sum();
-        v.push(("other".into(), (total - counted).max(0.0)));
-        v.iter().map(|(p, t)| format!("{p}: {t:.1} s ({:.1}%)", 100.0 * t / total.max(1e-9))).collect::<Vec<_>>().join("; ")
-    }
-}
-
 /// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> Result<(), String> {
     run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)
@@ -1175,398 +916,12 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if opts.branch_from.is_some() {
         return Err("--from: branching from a checkpoint is available for stars on refined levels (a refined fluid run); this is a vacuum run".into());
     }
-    validate(rf)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
-    let path = out_dir.join(format!("{name}.h5"));
-    let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
-    let ck_path = ck_dir.join(format!("{name}.ckpt"));
-    let identity = checkpoint_identities(rf);
-    let tagger: Option<&dyn RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
-    let mut r = build_with(rf, tagger)?;
-    punctures_placed(rf, &r)?;
-    let punctures = rf.initial_data.puncture_positions();
-    let mut tracked = punctures.clone();
-    let total_mass = rf.initial_data.puncture_mass();
-    let mut out = RunOutput::new();
-    for (k, v) in attrs {
-        out.set_attr(k, v);
-    }
-    // declare the series
-    let names: Vec<String> = rf
-        .observe
-        .iter()
-        .enumerate()
-        .map(|(i, o)| if rf.observe.iter().filter(|p| p.kind == o.kind).count() > 1 { format!("{}_{}", o.kind, i + 1) } else { o.kind.clone() })
-        .collect();
-    // 3D output (`fields`): one HDF5 file per output and an XDMF file, described by two series in `out`
-    let fobs: Vec<Option<crate::fields_output::FieldsObserver>> = rf
-        .observe
-        .iter()
-        .zip(&names)
-        .map(|(o, n)| (o.kind == "fields").then(|| crate::fields_output::FieldsObserver::new(o, n, name, out_dir, r.levels.len(), false, rf.grid.centre)).transpose())
-        .collect::<Result<_, _>>()?;
-    for (o, n) in rf.observe.iter().zip(&names) {
-        if o.kind == "fields" {
-            continue;
-        }
-        let cols: Vec<String> = match o.kind.as_str() {
-            "constraints" => vec!["t".into(), "H_rms".into(), "M_rms".into()],
-            "adm" => vec!["t".into(), "M_ADM".into(), "J_z".into()],
-            "horizon" => ["t", "M_irr", "mean_radius", "residual", "J_x", "J_y", "J_z", "M_H", "chi", "J_akv", "lambda_akv", "M_2", "M_3", "M_4", "J_2", "J_3", "J_4"].map(String::from).to_vec(),
-            "track" => std::iter::once("t".to_string()).chain((1..=tracked.len()).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
-            "psi4" => vec!["t".into(), "abs_psi4_20".into(), "abs_psi4_22".into(), "E_rad".into()],
-            "waves" => waves_columns(o, &r),
-            "tracers" => return Err("observer tracers: tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)".into()),
-            k => return Err(format!("observer {k}")),
-        };
-        let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
-        out.declare(n, &refs);
-    }
-    for f in fobs.iter().flatten() {
-        f.declare(&mut out);
-    }
-    // per-observer state
-    let fine = r.levels.len() - 1;
-    let mut guesses: Vec<f64> = rf.observe.iter().map(|o| key_f64(o, "r0", 1.0)).collect();
-    let mut horizon_coefs: Vec<Option<Vec<f64>>> = vec![None; rf.observe.len()];
-    let mut common_search = vec![CommonSearch::Open; rf.observe.len()];
-    let mut fluxes: Vec<Option<(crate::sphere::SphereQuadrature, crate::psi4::Psi4Flux, f64)>> = rf
-        .observe
-        .iter()
-        .map(|o| {
-            (o.kind == "psi4").then(|| {
-                let s = crate::sphere::SphereQuadrature::new(key_f64(o, "radius", 0.8 * half_width(&r, 0)), key_usize(o, "n_theta", 12));
-                (s.clone(), crate::psi4::Psi4Flux::new(s), 0.0)
-            })
-        })
-        .collect();
-    let dt = rf.evolution.courant * rf.grid.spacing;
-    let steps = (rf.evolution.t_end / dt).round() as usize;
-    let mut next: Vec<f64> = vec![0.0; rf.observe.len()];
-    let mut first = 0usize;
-    if let Some((st, saved)) = load_checkpoint(&ck_path, &identity, &mut r, rf.observe.len())? {
-        log(&format!("{name}: resuming at step {} (t = {})", st.step, st.step as f64 * dt));
-        first = st.step;
-        tracked = st.tracked;
-        guesses = st.guesses;
-        horizon_coefs = st.horizon_coefs;
-        common_search = st.common_search;
-        next = st.next;
-        for (f, saved_f) in fluxes.iter_mut().zip(st.flux_states) {
-            if let (Some(f), Some((v, e))) = (f.as_mut(), saved_f) {
-                f.1.restore_state(&v);
-                f.2 = e;
-            }
-        }
-        out = saved;
-        note_resume(&mut out, attrs, first as f64 * dt);
-    }
-    // on the GPU the processor hierarchy is brought up to date only where the runner reads it: the
-    // shift after every step (tracking), level 0 at every step when a flux is accumulated, all of it
-    // for observers and checkpoints; the steps are the same, so the output is the same bit for bit
-    let mut gpu = match rf.evolution.device.as_str() {
-        "gpu" => {
-            let make = opts.refined_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)")?;
-            log(&format!("{name}: evolving on the GPU"));
-            Some(make(&r)?)
-        }
-        _ => None,
-    };
-    let start = std::time::Instant::now();
-    let mut last_write = std::time::Instant::now();
-    let mut last_ck = std::time::Instant::now();
-    let mut times = PhaseTimes::default();
-    for s in first..=steps {
-        let t = s as f64 * dt;
-        // checkpoint at the start of a step (before its observations), so a resume repeats nothing
-        let stop_now = opts.stop_after_steps.is_some_and(|k| s == k && s > first);
-        let ck_due = s > first && (stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * opts.checkpoint_minutes);
-        let mut fresh = true;
-        if let Some(g) = gpu.as_mut() {
-            let obs_due = rf.observe.iter().enumerate().any(|(i, _)| t + 1e-9 >= next[i]);
-            fresh = s == first || ck_due || obs_due || s == steps;
-            let t0 = std::time::Instant::now();
-            if s > first {
-                if fresh {
-                    g.download_into(&mut r)?;
-                } else if fluxes.iter().any(|f| f.is_some()) {
-                    g.download_level(0, &mut r)?;
-                }
-            }
-            times.add("download", t0);
-        }
-        // a state that is not finite is never written: the last good checkpoint stays (the check below then
-        // stops the run)
-        let ck_due = ck_due && {
-            let ok = r.levels.iter().flatten().all(|n| n.grid.raw().iter().all(|v| v.is_finite()));
-            if !ok {
-                log(&format!("{name}: t = {t}: the state is not finite: no checkpoint written (the last one is kept)"));
-            }
-            ok
-        };
-        if ck_due {
-            let t0 = std::time::Instant::now();
-            let st = RunState {
-                step: s,
-                tracked: tracked.clone(),
-                guesses: guesses.clone(),
-                horizon_coefs: horizon_coefs.clone(),
-                common_search: common_search.clone(),
-                next: next.clone(),
-                flux_states: fluxes.iter().map(|f| f.as_ref().map(|f| (f.1.checkpoint_state(), f.2))).collect(),
-            };
-            save_checkpoint(&ck_path, &identity[0], &r, &st, &out)?;
-            out.write(&path)?;
-            last_ck = std::time::Instant::now();
-            times.add("checkpoints", t0);
-            if stop_now {
-                log(&format!("== {name}: stopped at step {s} with a checkpoint"));
-                return Ok(());
-            }
-        }
-        // Ψ₄ is accumulated every step for the energy integral
-        let t0 = std::time::Instant::now();
-        for f in fluxes.iter_mut().flatten() {
-            let c = &r.levels[0][0].grid;
-            let psi4 = crate::psi4::sample_psi4(&c.weyl_fields(), c.n(), c.h(), &f.0);
-            let (de, _) = f.1.add(&psi4, dt);
-            f.2 += de * dt;
-        }
-        if fluxes.iter().any(|f| f.is_some()) {
-            times.add("psi4 flux", t0);
-        }
-        for (i, o) in rf.observe.iter().enumerate() {
-            if t + 1e-9 < next[i] {
-                continue;
-            }
-            next[i] += o.every;
-            let t0 = std::time::Instant::now();
-            let row: Vec<f64> = match o.kind.as_str() {
-                "constraints" => {
-                    let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
-                    let hw = half_width(&r, l);
-                    let c = r.levels[l][0].grid.constraints_in_shell([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw));
-                    vec![t, c.hamiltonian_rms, c.momentum_rms]
-                }
-                "adm" => {
-                    let (rad, nt) = (key_f64(o, "radius", 0.8 * half_width(&r, 0)), key_usize(o, "n_theta", 16));
-                    vec![t, r.levels[0][0].grid.adm_mass(rad, nt), r.levels[0][0].grid.adm_angular_momentum_z(rad, nt)]
-                }
-                "horizon" => {
-                    let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
-                    let centre = match o.integer("puncture") {
-                        Some(k) if k >= 1 && k <= tracked.len() => tracked[k - 1],
-                        _ => rf.grid.centre,
-                    };
-                    // the box of this level holding the puncture; for a common horizon the box holding all
-                    // punctures (once the chains have merged), else the one at the centre
-                    let common_box = (tracked.len() >= 2).then(|| r.levels[l].iter().position(|n| tracked.iter().all(|p| n.contains(*p)))).flatten();
-                    let bi = match (o.keys.contains_key("puncture"), common_box) {
-                        (false, Some(b)) => b,
-                        _ => box_at(&r, l, centre),
-                    };
-                    let (o_l, grid_l) = (r.levels[l][bi].origin, &r.levels[l][bi].grid);
-                    let local = [centre[0] - o_l[0], centre[1] - o_l[1], centre[2] - o_l[2]];
-                    let hs = HorizonSettings { l_max: key_usize(o, "l_max", 6), n_theta: 2 * key_usize(o, "l_max", 6) + 2, tol: 1e-7, ..Default::default() };
-                    // the common horizon of several punctures (no `puncture` key): from the last surface
-                    // found, else from ellipsoids along the punctures' axis (find_common_horizon)
-                    // ... and only once the punctures are within `max_separation` (default 3 total masses) of each
-                    // other: a common horizon forms well inside that, and a failing search is expensive
-                    let sep = tracked.iter().flat_map(|a| tracked.iter().map(move |b| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt())).fold(0.0f64, f64::max);
-                    let near = sep <= key_f64(o, "max_separation", 3.0 * total_mass);
-                    let common = !o.keys.contains_key("puncture") && tracked.len() >= 2;
-                    // ... and after a failed search only once they have come closer (CommonSearch)
-                    if common && !(near && common_search[i].due(sep)) {
-                        let mut row = vec![f64::NAN; 17];
-                        row[0] = t;
-                        out.push(&names[i], &row);
-                        continue;
-                    }
-                    let found = if common {
-                        let warm = horizon_coefs[i].clone().filter(|c| c.len() == (hs.l_max + 1) * (hs.l_max + 1)).and_then(|c| crate::horizon::find_horizon_from(grid_l, local, c, &hs));
-                        warm.or_else(|| {
-                            let pl: Vec<[f64; 3]> = tracked.iter().map(|p| [p[0] - o_l[0], p[1] - o_l[1], p[2] - o_l[2]]).collect();
-                            crate::horizon::find_common_horizon(grid_l, local, &pl, total_mass, &hs)
-                        })
-                    } else {
-                        find_horizon(grid_l, local, guesses[i] * 1.3, &hs)
-                    };
-                    if common {
-                        horizon_coefs[i] = found.as_ref().map(|h| h.coefficients.clone());
-                        // without `retry_shrink` every output searches (no search is skipped, so the first common horizon is found
-                        // as early as before); with it, failed searches are retried only once the punctures came closer
-                        common_search[i] = match o.number("retry_shrink") {
-                            Some(shrink) => common_search[i].after(found.is_some(), sep, shrink),
-                            None if found.is_some() => CommonSearch::Found,
-                            None => common_search[i],
-                        };
-                    }
-                    match found {
-                        Some(h) => {
-                            guesses[i] = h.mean_radius;
-                            let sp = crate::horizon::horizon_spin(grid_l, &h, hs.n_theta);
-                            let (j, mh, chi) = sp.map_or(([f64::NAN; 3], f64::NAN, f64::NAN), |s| (s.angular_momentum, s.mass, s.chi));
-                            let mut row = vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, j[0], j[1], j[2], mh, chi];
-                            // the approximate Killing vector's spin and the multipoles (basis up to the surface's l_max)
-                            match crate::horizon::horizon_akv(grid_l, &h, hs.n_theta, hs.l_max, 4) {
-                                Some(ak) => row.extend([ak.angular_momentum, ak.lambda[0], ak.mass_multipoles[2], ak.mass_multipoles[3], ak.mass_multipoles[4], ak.spin_multipoles[2], ak.spin_multipoles[3], ak.spin_multipoles[4]]),
-                                None => row.extend([f64::NAN; 8]),
-                            }
-                            row
-                        }
-                        None => {
-                            let mut row = vec![f64::NAN; 17];
-                            row[0] = t;
-                            row
-                        }
-                    }
-                }
-                "track" => std::iter::once(t).chain(tracked.iter().flat_map(|p| *p)).collect(),
-                "fields" => {
-                    // every box of every level (the observer keeps the levels it was asked for)
-                    let views: Vec<crate::fields_output::BoxView> = r
-                        .levels
-                        .iter()
-                        .enumerate()
-                        .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None }))
-                        .collect();
-                    fobs[i].as_ref().unwrap().observe(&mut out, t, &views)?;
-                    times.add("observer fields", t0);
-                    continue;
-                }
-                "waves" => waves_row(o, &r, t),
-                "psi4" => {
-                    let f = fluxes[i].as_ref().unwrap();
-                    let c = &r.levels[0][0].grid;
-                    let psi4 = crate::psi4::sample_psi4(&c.weyl_fields(), c.n(), c.h(), &f.0);
-                    let m = |l: i64, mm: i64| {
-                        let v = crate::psi4::psi4_mode(&f.0, &psi4, l, mm);
-                        (v[0] * v[0] + v[1] * v[1]).sqrt()
-                    };
-                    vec![t, m(2, 0), m(2, 2), f.2]
-                }
-                _ => unreachable!(),
-            };
-            out.push(&names[i], &row);
-            times.add(&format!("observer {}", o.kind), t0);
-        }
-        if s % 10 == 0 {
-            log(&format!("{name}: t = {t:.3} / {} ({:.0} s)", rf.evolution.t_end, start.elapsed().as_secs_f64()));
-        }
-        let finite = !fresh || r.levels.iter().flatten().all(|n| n.grid.raw().iter().all(|v| v.is_finite()));
-        if !finite {
-            out.set_attr("result", &format!("non-finite state at t = {t}"));
-            out.write(&path)?;
-            return Err(format!("non-finite state at t = {t}"));
-        }
-        if last_write.elapsed().as_secs() > 300 {
-            let t0 = std::time::Instant::now();
-            out.write(&path)?;
-            last_write = std::time::Instant::now();
-            times.add("output", t0);
-        }
-        if s < steps {
-            let t0 = std::time::Instant::now();
-            match gpu.as_mut() {
-                Some(g) => {
-                    g.step(dt, &rf.gauge.params, rf.evolution.dissipation)?;
-                    if !tracked.is_empty() {
-                        g.download_shift(&mut r)?;
-                    }
-                }
-                None => r.step(dt, &rf.gauge.params, rf.evolution.dissipation),
-            }
-            times.add("evolution", t0);
-            let t0 = std::time::Instant::now();
-            // a puncture that leaves every box, or whose position is no longer finite, means the shift has blown up
-            // (e.g. a puncture very close to a grid point): the run ends with a plain message and its output
-            for (k, p) in tracked.iter_mut().enumerate() {
-                match r.try_track(*p, dt) {
-                    Some(x) if x.iter().all(|v| v.is_finite()) && r.levels[0].iter().any(|n| n.contains(x)) => *p = x,
-                    x => {
-                        let t_now = (s + 1) as f64 * dt;
-                        let e = format!(
-                            "puncture {} moved from {:?} to {} at t = {t_now}: the shift has blown up (the run is unstable; check the puncture's place relative to the grid points, the gauge and the resolution)",
-                            k + 1,
-                            p,
-                            x.map_or("outside every box".to_string(), |x| format!("{x:?}"))
-                        );
-                        out.set_attr("result", &format!("failed: {e}"));
-                        out.write(&path)?;
-                        return Err(e);
-                    }
-                }
-            }
-            // moving boxes: the refined levels follow their target, or with chains each box its punctures
-            // (whole parent cells at a time, merged when they meet); on the GPU the stepper moves its data
-            // (`RefinedStepper::follow`) and `r` keeps only the layout current: its fields are downloaded
-            // before the next use (`fresh` above), the shift for tracking after every step
-            let t_now = (s + 1) as f64 * dt;
-            let follow = if let Some(from) = rf.grid.chains_from {
-                Some((from, FollowTarget::Punctures(&tracked)))
-            } else if let Some(f) = rf.grid.follow {
-                let point = match f {
-                    crate::runfile::Follow::Puncture(k) => tracked[k - 1],
-                    crate::runfile::Follow::Mean => {
-                        let k = tracked.len() as f64;
-                        std::array::from_fn(|a| tracked.iter().map(|p| p[a]).sum::<f64>() / k)
-                    }
-                };
-                Some((rf.grid.follow_from, FollowTarget::Point(point)))
-            } else {
-                None
-            };
-            if let Some((from, target)) = follow {
-                if r.needs_follow_to(from, target) {
-                    let before: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
-                    match gpu.as_mut() {
-                        Some(g) => g.follow(&mut r, from, target),
-                        None => r.follow_to(from, target),
-                    }
-                    .map_err(|e| format!("t = {t_now}: {e}"))?;
-                    let after: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
-                    if after != before {
-                        log(&format!("{name}: t = {t_now:.3}: boxes merged, now {after:?} per level"));
-                    }
-                }
-            }
-            times.add("tracking and moving boxes", t0);
-            // adaptive refinement: every regrid_every coarse steps the finer boxes are rebuilt from the
-            // criterion and the tags (on the GPU through the processor: download, regrid, upload if changed)
-            if let Some(a) = &rf.grid.adaptive
-                && (s + 1) % a.regrid_every == 0
-            {
-                let t0 = std::time::Instant::now();
-                let before: Vec<usize> = r.levels.iter().map(|l| l.len()).collect();
-                let mut regrid = |r: &mut RefinedTree| regrid_run(a, r, &tracked, tagger);
-                let report = match gpu.as_mut() {
-                    Some(g) => g.regrid(&mut r, &mut regrid),
-                    None => regrid(&mut r),
-                }
-                .map_err(|e| format!("t = {t_now}: {e}"))?;
-                if report.changed {
-                    let what = if report.boxes != before { "boxes per level now" } else { "boxes moved or resized," };
-                    log(&format!("{name}: t = {t_now:.3}: regridded, {what} {:?}{}", report.boxes, if report.clipped > 0 { format!(" ({} clipped to fit the fixed levels)", report.clipped) } else { String::new() }));
-                }
-                times.add("regridding", t0);
-                times.add("regridding", t0);
-            }
-        }
-    }
-    let timing = times.report(start.elapsed().as_secs_f64());
-    log(&format!("{name}: time per phase: {timing}"));
-    out.set_attr("timing", &timing);
-    out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
-    out.write(&path)?;
-    // the results are on disk: the checkpoint is no longer needed
-    remove_checkpoints(&ck_path);
-    log(&format!("== {name}: completed in {:.0} s, {}", start.elapsed().as_secs_f64(), path.display()));
-    Ok(())
+    crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, opts, &mut log)
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::run::systems::vacuum_tree::CommonSearch;
     use super::*;
 
     /// The checkpoint identity holds no device (interface review A3): the same for `device = "cpu"` and "gpu", and
