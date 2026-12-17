@@ -6,6 +6,42 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+Release 0.9.3: a failed recovery at a star's surface no longer has to delete rest mass. The new behaviour is opt-in
+and off by default. Every existing run is the same bit for bit, and so is the checkpoint identity of every run file
+that does not set the new key.
+
+### Added
+- `[fluid.atmosphere] failed_recovery = "atmosphere" | "keep_density"` (`fluid3d::FailedRecovery`). The default,
+  `"atmosphere"`, is today's behaviour: a failed primitive recovery with D below `reset_below` resets the cell to the
+  atmosphere and deletes its D. With `"keep_density"` the cell keeps D and its state is corrected the way RePrimAnd
+  handles "typical harmless" violations (Kastaun, Kalinani & Ciolfi 2021, PRD 103, 023018, sec. III.A; GR-Athena++'s
+  PrimitiveSolver does the same, Cook et al. 2023, app. A). The specific internal energy goes to its minimum (the
+  cold recovery's pressure at ρ = D/W). The velocity comes from S and D, u = Wv = |S|/(D h), with W ≤ 10 and τ not
+  used. At the end of the step S and τ are recomputed from these primitives, and D is left exactly as it was.
+  - The vertex-centred fluid and the refined boxes both support it, on the CPU and on the GPU (`fl_kept_density`;
+    the atmosphere parameters grow from 6 values to 7).
+  - The budget counts these cells under `reset_below` with zero rest mass. The series columns and the checkpoint
+    format are unchanged.
+  - The `Debug` form of `Atmosphere` prints `failed_recovery` only when it is set, so existing checkpoint identities
+    are unchanged.
+  - Tests: `keep_density_keeps_the_rest_mass_of_a_failed_recovery` (Γ-law and SLy, flat and curved metrics);
+    `the_rest_mass_budget_closes`, extended to keep_density in Cowling and coupled runs (remainder ≤ 6·10⁻¹⁵ of M
+    per step, `reset_below` mass exactly 0); the run-file test, covering parsing, errors and identity; GPU GF22,
+    extended to keep_density (bit for bit, budgets equal); new GF24 (keep_density on one level, coupled, bit for
+    bit).
+
+### Measured (not a default change)
+- The CPU analogue of the benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`, to t = 300). Values
+  are fractions of the initial rest mass.
+  - Today's default: ΔM/M = −3.06·10⁻⁴, of which −2.59·10⁻⁴ is resets below `reset_below`.
+  - `reset_below` lowered below the floor's threshold (1e-15), so that every such failure takes the cold recovery:
+    −7.2·10⁻⁵. The interventions remove −1.2·10⁻⁵ of this, now through τ ≤ 0 resets.
+  - `keep_density`: −6.1·10⁻⁵. The interventions remove −4.3·10⁻⁷ of this; the rest is outflow through the outer
+    boundary (6.0·10⁻⁵).
+  - In all three runs the stars' maximum density agrees to 4 digits and the constraint norms to 0.2 %. None
+    became unstable.
+  - Whether `keep_density` becomes the default in 0.10 (a breaking change of the numerics) is the owner's decision.
+
 ## [0.9.2] — 2026-12-17
 
 The rest-mass budget: list B of the independent review of 16 Dec 2026. Where the benchmark merger's matter goes is now
