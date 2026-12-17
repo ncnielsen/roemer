@@ -9,6 +9,18 @@ All notable changes are recorded here. The format follows
 ### Breaking
 - `Z4cParams` has a new public field, `ko_shift_weight` (0 for the earlier behaviour): code that builds it with every
   field named must add it (or use `..Z4cParams::default()`).
+- An `[initial_data] kind` that no registered piece provides is refused when the file is read, with the kinds there
+  are and the nearest name (`kind = "puncture"`: "did you mean 'punctures'?", review 5.5); 0.9 kept such a kind
+  unparsed as `InitialDataSpec::Other` and refused it only when the run started. `Other` now holds only an
+  extension's kind (checked against its entry). Files with the built-in kinds parse exactly as before.
+- `runfile::RunFile` has a new public field, `sections` (the extensions' top-level tables; empty without
+  extensions): code that builds a `RunFile` with every field named must add it. Its `Debug` form is unchanged for
+  files without such tables.
+- `runfile::KeyType` moved to `registry::KeyType` (re-exported from `runfile`), is `#[non_exhaustive]` and has three
+  more variants (`Bool`, `Table`, `Tables`): a `match` on it needs a wildcard arm. `runner::RunOptions` has a new field,
+  `registry` (it is `#[non_exhaustive]`, so only code inside the crate is affected).
+- `run::systems::{vacuum_tree, point_star, fluid_tree}::observers` take one more argument: the extensions'
+  observers of the run (`Vec::new()` for none).
 
 ### Added
 - Electromagnetic fields on the refinement tree: boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
@@ -83,6 +95,31 @@ All notable changes are recorded here. The format follows
   2002), so that violations travel at the speed of light and fall as e^(−κt/2). Its CUDA
   (`MAXWELL_CLEANING_CUDA`) equals the processor bit for bit (right-hand side and RK4 steps, emulated). An option:
   the plain `Maxwell` matter is unchanged and stays the default. `Z4cGrid::has_maxwell` is true for both.
+
+- The extension registry (0.10 step 1, phase 3; module `registry`): the pieces a format-2 run file can name, built
+  in or added by extensions, as entries of plain data and function pointers. `InitialDataEntry` (an
+  `[initial_data] kind`, built into an `InitialData`: `fill_tree`, the boxes' `matter`, `positions` for chains of
+  boxes, `describe`), `SectionEntry` (a top-level table, built into a `Physics`: the boxes' `matter`, `setup_tree`)
+  and `ObserverEntry` (an `[[observe]] kind`, built into the columns of its series and an `Observer` of the run loop,
+  with the systems it observes and the initial-data kinds it `requires`), each with its keys and their types
+  (`KeySpec`). `Registry::builtin` holds the built-in tables, initial-data kinds and observers;
+  `Registry::with(extensions)` adds those of a program's extensions, through the new
+  `Extension::register`; a name registered twice is an error naming both owners. `runfile::parse_with(text,
+  &registry)` reads a file against a registry (`parse` uses the built-in one) and checks each piece's keys, with the
+  nearest name suggested for a misspelt table, kind or key; `RunOptions::registry` gives the runner the program's
+  registry, and `Registry::{validate, describe, check_layout, build, memory_estimate_gb}` are the runner's checks with
+  it (the memory counts the matter's fields). An extension's initial data and tables run on refinement boxes of
+  vacuum spacetime (any matter the boxes carry, on the processor; on the GPU when the entry declares it), and its
+  observers on any of the run-file systems; its table and initial-data keys are part of the checkpoint identity
+  (version 2), so resume and branch check them. `roemer extensions` lists each extension's pieces and their keys.
+  Test: `roemer/tests/registry_extension.rs`, an extension outside the core crate that registers a table putting its
+  own matter (Maxwell's equations) on every box, an initial-data kind and an observer, and runs an ordinary format-2
+  file through `roemer check` and `roemer run`; its matter gives the built-in Maxwell's bits, and a run stopped and
+  resumed gives the straight run's bits. Every golden digest, fixture resume and identity string is unchanged.
+- `Extension::claims`, `check` and `run` have default bodies (an extension that only registers pieces leaves them
+  out); `extension::claimant` finds the extension that reads a file, and two extensions claiming one file is an
+  error naming both (0.9 took the first). `roemer::cli::run_format_2_with` runs a file with a registry,
+  `roemer::cli::extensions_listing` is the text of `roemer extensions`.
 
 ### Changed
 - Checkpoints are now the 0.10 container (`checkpoint`) for every run: `<out>/checkpoints/<name>.ckpt` (and
