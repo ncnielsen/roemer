@@ -1,4 +1,4 @@
-# Automatic checks (review 5.8): the CPU test suite, clippy and the user guide, on every push and pull request.
+# Automatic checks (review 5.8): the CPU test suite, clippy and the user guide, for releases, pull requests, weekly and by hand.
 #
 # - Tests: `cargo test --release` over the workspace except the Python crate (it needs a Python toolchain and is
 #   built with maturin; packaging/ tests it at release). GPU tests skip themselves when no card can be opened,
@@ -18,8 +18,15 @@
 name: CI
 
 on:
+  # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in five
+  # jobs). It runs for version tags (a release), for pull requests, once a week, and by hand
+  # (Actions tab → CI → Run workflow, or `gh workflow run CI`).
   push:
+    tags: ['v*']
   pull_request:
+  schedule:
+    - cron: '17 4 * * 1'      # Mondays 04:17 UTC
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
