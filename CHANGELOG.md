@@ -211,6 +211,16 @@ All notable changes are recorded here. The format follows
   limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
 
 ### Fixed
+- Neutrino leakage (and everything built on its opacities): the nucleons' phase-space factors Y_np, Y_pn of Ruffert
+  et al. 1996 (A13–A14) took e^{−μ̂/T} with the table's μ̂ = μ_n − μ_p, which contains Q = m_n − m_p = 1.2935 MeV;
+  they need the difference without the rest masses, η_n − η_p = (μ̂ − Q)/T (and the scattering's Y_pp the proton's
+  η_p = (μ_p + Q)/T). The absorption of ν_e on neutrons and the emission of ν̄_e were too weak in hot matter with
+  Y_e of 0.3 to 0.5: in dilute matter Y_np was 0.15 of 1 − Y_e at T = 2 MeV, Y_e = 0.48 (now exact). Values above
+  the free fractions (and the 0/0 at η_n = η_p, now reachable near Y_e = ½) are replaced by them, as NRPyLeakage
+  caps them. CPU and GPU (`leakage.cu`). Test `nucleon_factors_are_the_free_fractions_in_dilute_matter` (fails
+  before: 0.94 to 0.15 of 1 − Y_e); the independent reference of `rates_match_the_published_formulas` had the same
+  formula and is corrected. Found by the review of 16 Dec 2026 (item 4.1, by the author with the assistance of an
+  AI). Leakage results before this fix are affected.
 - Refined fluid runs with a higher-order reconstruction (WENO-Z, PPM, MP5: four ghost layers) resumed from a
   checkpoint rebuilt their boxes' fluids with two ghost layers, so the resumed run counted other cells as active and
   differed from the run straight through (`runner::refined_fluid`'s checkpoint reader now keeps the run's scheme).

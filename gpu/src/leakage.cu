@@ -5,6 +5,8 @@
 // The device functions (lk_fermi .. lk_rates) also compile as C++ (EOS_HOST, the check in gpu/src/leakage.rs); the
 // kernels need fluid.cu and fluid_cells.cu before them (the metric layout MSZ, MG, MSQ, MAL; fl_lower; fc_atm_rho).
 
+// Q = (m_n - m_p) c^2 in MeV (neutrinos::Q_NP)
+#define LK_Q_NP 1.2935
 #define LK_ON_BETA 0
 #define LK_ON_PAIR 1
 #define LK_ON_PLASMON 2
@@ -90,16 +92,16 @@ EOS_FN void lk_rates(const double* p, double rho, double y, double ye, const dou
     double eta_e = comp[0] / t;
     double eta_hat = (comp[2] - comp[1]) / t;
     double eta_n = comp[2] / t;
-    double eta_p = comp[1] / t;
+    double eta_p = (comp[1] + LK_Q_NP) / t; // without the rest mass: the table's mu_p contains -Q
     double eta_eq = eta_e - eta_hat;
     double eta_nue = (1.0 - eos_exp(-tau[0])) * eta_eq;
     double eta_anue = (1.0 - eos_exp(-tau[1])) * -eta_eq;
     double etas[3] = {eta_nue, eta_anue, 0.0};
-    double em = eos_exp(-eta_hat);
+    double em = eos_exp(eta_p - eta_n); // A13-A14: the kinetic difference, (muhat - Q)/T
     double y_np = ye < 0.5 ? (2.0 * ye - 1.0) / (em - 1.0) : 1.0 - ye;
     double y_pn = ye > 0.5 ? em * (2.0 * ye - 1.0) / (em - 1.0) : ye;
-    if (y_np < 0.0) y_np = 1.0 - ye;
-    if (y_pn < 0.0) y_pn = ye;
+    if (!(y_np >= 0.0) || y_np > 1.0 - ye) y_np = 1.0 - ye;
+    if (!(y_pn >= 0.0) || y_pn > ye) y_pn = ye;
     double kk = p[LK_K0] * rho_cgs * t * t;
     double ynn = (1.0 - ye) / (1.0 + 2.0 / 3.0 * fmax(eta_n, 0.0));
     double ypp = ye / (1.0 + 2.0 / 3.0 * fmax(eta_p, 0.0));
