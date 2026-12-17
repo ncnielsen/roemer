@@ -20,11 +20,14 @@
 //! (A3–A5): η_νe = η_νe^eq (1 − e^{−τ_νe,0}), η_ν̄e = −η_νe^eq (1 − e^{−τ_ν̄e,0}), η_νx = 0, with
 //! η_νe^eq = η_e − μ̂/T (β-equilibrium; the chemical potentials of the stellarcollapse tables are relative to the
 //! same mass, so μ̂ contains Q = m_n − m_p) and the transparent limit η⁰ = 0. Nucleon phase-space factors (A13,
-//! A14 with NRPyLeakage's guards): Y_np = (2Y_e − 1)/(e^{−μ̂/T} − 1) for Y_e < ½, else 1 − Y_e;
-//! Y_pn = e^{−μ̂/T} (2Y_e − 1)/(e^{−μ̂/T} − 1) for Y_e > ½, else Y_e; negative values replaced by 1 − Y_e and Y_e.
+//! A14 with NRPyLeakage's guards) take the nucleons' degeneracies without the rest masses, η_n = μ_n/T and
+//! η_p = (μ_p + Q)/T, so η_n − η_p = (μ̂ − Q)/T: Y_np = (2Y_e − 1)/(e^{η_p − η_n} − 1) for Y_e < ½, else 1 − Y_e;
+//! Y_pn = e^{η_p − η_n} (2Y_e − 1)/(e^{η_p − η_n} − 1) for Y_e > ½, else Y_e; values below 0 or above the free
+//! fractions (not finite included) replaced by 1 − Y_e and Y_e. In dilute matter this gives Y_np = 1 − Y_e and
+//! Y_pn = Y_e exactly (with μ̂ in place of μ̂ − Q it did not, until the fix of 17 Dec 2026).
 //! - Opacities (A6–A19, spectrally averaged, j = 0 number, j = 1 energy): scattering on nucleons
 //!   κ_s,j = σ₀ N_A ρ (T/m_e c²)² [C_s,n Y_nn + C_s,p Y_pp] F_{4+j}(η_ν)/F_{2+j}(η_ν) with C_s,n = (1 + 5α²)/24,
-//!   C_s,p = [4(C_V − 1)² + 5α²]/24, Y_nn = (1 − Y_e)/(1 + ⅔ max(η_n, 0)), Y_pp = Y_e/(1 + ⅔ max(η_p, 0)) (A7–A8,
+//!   C_s,p = [4(C_V − 1)² + 5α²]/24, Y_nn = (1 − Y_e)/(1 + ⅔ max(η_n, 0)), Y_pp = Y_e/(1 + ⅔ max(η_p, 0)) (A7–A8, the same η_p;
 //!   completely dissociated matter); absorption κ_a,j(ν_e n) = (1 + 3α²)/4 σ₀ N_A ρ Y_np (T/m_e c²)²
 //!   F_{4+j}(η_νe)/F_{2+j}(η_νe) ⟨1 − f_e⁻⟩ with ⟨1 − f_e⁻⟩ = 1/(1 + exp(η_e − F₅(η_νe)/F₄(η_νe))) (A11, A15),
 //!   κ_a,j(ν̄_e p) the same with Y_pn, η_ν̄e and ⟨1 − f_e⁺⟩ = 1/(1 + exp(−η_e − F₅(η_ν̄e)/F₄(η_ν̄e))) (A12, A16);
@@ -106,6 +109,8 @@ pub const ALPHA: f64 = 1.25;
 pub const C_A: f64 = 0.5;
 pub const SIN2_THETA_W: f64 = 0.23;
 pub const GAMMA_0: f64 = 5.565e-2;
+/// Q = (m_n − m_p) c² in MeV (Ruffert et al. 1996): the stellarcollapse tables' μ_p and μ̂ contain it.
+pub const Q_NP: f64 = 1.2935;
 pub const ALPHA_FS: f64 = 1.0 / 137.036;
 pub const M_E_C2: f64 = 0.51099895;
 pub const HC_MEV_CM: f64 = 1.23984198e-10;
@@ -304,21 +309,27 @@ pub fn cell_rates(p: &[f64; NP], rho: f64, y: f64, ye: f64, comp: &[f64; NC], ta
     let rho_cgs = rho * p[P_RHO_CGS];
     let eta_e = comp[C_MU_E] / t;
     let eta_hat = (comp[C_MU_N] - comp[C_MU_P]) / t;
+    // the nucleons' own degeneracies, without the rest masses: the table's μ_p is relative to the neutron's mass
+    // (it contains −Q), so η_p = (μ_p + Q)/T and η_n − η_p = (μ̂ − Q)/T (Ruffert et al. A3 keep Q apart)
     let eta_n = comp[C_MU_N] / t;
-    let eta_p = comp[C_MU_P] / t;
+    let eta_p = (comp[C_MU_P] + Q_NP) / t;
     // the neutrinos' degeneracies (Ruffert et al. A3–A5, η⁰ = 0)
     let eta_eq = eta_e - eta_hat;
     let eta_nue = (1.0 - exp(-tau[0])) * eta_eq;
     let eta_anue = (1.0 - exp(-tau[1])) * -eta_eq;
     let etas = [eta_nue, eta_anue, 0.0];
     // the nucleons' phase-space factors (A13, A14 with NRPyLeakage's guards)
-    let em = exp(-eta_hat);
+    // (A13–A14 take e^{η_p − η_n}, the kinetic difference: with μ̂ itself, which contains Q, Y_np falls short of
+    // 1 − Y_e in dilute matter, to 0.15 of it at T = 2 MeV, Y_e = 0.48)
+    let em = exp(eta_p - eta_n);
     let mut y_np = if ye < 0.5 { (2.0 * ye - 1.0) / (em - 1.0) } else { 1.0 - ye };
     let mut y_pn = if ye > 0.5 { em * (2.0 * ye - 1.0) / (em - 1.0) } else { ye };
-    if y_np < 0.0 {
+    // blocking only reduces: at most the free fractions (NRPyLeakage caps the same way; also catches the 0/0 at
+    // η_n = η_p, now reachable with Y_e near ½)
+    if !(y_np >= 0.0) || y_np > 1.0 - ye {
         y_np = 1.0 - ye;
     }
-    if y_pn < 0.0 {
+    if !(y_pn >= 0.0) || y_pn > ye {
         y_pn = ye;
     }
     // opacities (A6–A19), cm⁻¹
