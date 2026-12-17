@@ -1883,7 +1883,11 @@ threshold = 10
         }
         assert!(changed.is_empty(), "identities changed:\n{}", changed.join("\n"));
     }
-    const EXPECTED_N64: [u64; 2] = [0x8c89d2e72333e050, 0x81bcbf798547921c];
-    const EXPECTED_N96: [u64; 2] = [0x48ae403aa45fda64, 0xe701689ec525f088];
-    const EXPECTED_N128: [u64; 2] = [0xf20e62ac753cc97f, 0xdaa15892d39be99b];
+    // 17 Dec 2026: the run files set `[fluid.atmosphere] failed_recovery = "keep_density"` (owner's decision), an
+    // intended change of the identity; checkpoints written before it continue with `roemer run --from`, which accepts
+    // a changed `[fluid.atmosphere]`. Before: n64 [0x8c89d2e72333e050, 0x81bcbf798547921c], n96 [0x48ae403aa45fda64,
+    // 0xe701689ec525f088], n128 [0xf20e62ac753cc97f, 0xdaa15892d39be99b].
+    const EXPECTED_N64: [u64; 2] = [0xdfd809b00a1b0eea, 0x6b0f2c29369b2a66];
+    const EXPECTED_N96: [u64; 2] = [0xd59f6a1e1e35baaa, 0x3be74133ed64b44e];
+    const EXPECTED_N128: [u64; 2] = [0x16b5a0cb592c8079, 0x7215c94ca8b15595];
 }
