@@ -25,7 +25,6 @@ use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 
-mod branch;
 mod refined_fluid;
 
 /// An observer's number key, `d` when not given (its type checked when the run file was read,
@@ -42,12 +41,11 @@ fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
 /// accepted when resuming: the run file's `Debug` form with `[evolution] device` set to "cpu" (the processor and the
 /// GPU give the same results bit for bit, so a checkpoint written on one resumes on the other), and the form with
 /// "gpu" that runs on the GPU wrote before 0.9. The first is written.
+///
+/// Written by the frozen printers of [`crate::checkpoint::identity_v1`] (0.10 step 1): the same strings as the run
+/// file's `Debug` form at 0.9, whatever later becomes of the types' `Debug`.
 pub fn checkpoint_identities(rf: &RunFile) -> [String; 2] {
-    let mut r = rf.clone();
-    r.evolution.device = "cpu".into();
-    let cpu = format!("{r:?}");
-    r.evolution.device = "gpu".into();
-    [cpu, format!("{r:?}")]
+    crate::checkpoint::identity_v1::forms(rf)
 }
 
 /// Whether a checkpoint's identity `saved` is one of this run's ([`checkpoint_identities`]).
@@ -749,7 +747,7 @@ pub struct RunOptions {
     /// 7f), added to the criterion's and the punctures'.
     pub tagger: Option<SharedTagger>,
     /// Branch from this checkpoint of another run (`roemer run --from CHECKPOINT FILE`): the state at the
-    /// checkpoint's time with this run file's numerics ([`branch`]); a fresh output from that time on. Only when the
+    /// checkpoint's time with this run file's numerics ([`crate::checkpoint::identity_v1::check_branch`]); a fresh output from that time on. Only when the
     /// run has no checkpoint of its own (else it resumes from that one). Refined fluid runs only.
     pub branch_from: Option<std::path::PathBuf>,
 }
