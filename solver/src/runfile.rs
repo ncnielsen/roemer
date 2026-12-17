@@ -716,6 +716,20 @@ fn num(t: &toml::Table, section: &str, key: &str, default: Option<f64>) -> Resul
     }
 }
 
+/// `[evolution] dissipation_shift_weight`: c_p of σ_a = σ₀ + c_p |β^a| (arXiv:2612.25040, Eq. 45), a number or the
+/// text "8/3" (the value matching the sixth-order dissipation of fourth-order operators); 0 when not given (off).
+fn dissipation_shift_weight(ev: &toml::Table) -> Result<f64, String> {
+    let w = match ev.get("dissipation_shift_weight") {
+        Some(toml::Value::String(s)) if s.trim() == "8/3" => 8.0 / 3.0,
+        Some(toml::Value::String(s)) => return Err(format!("[evolution] dissipation_shift_weight = \"{s}\": a number, or \"8/3\" (the value for fourth-order operators)")),
+        _ => num(ev, "evolution", "dissipation_shift_weight", Some(0.0))?,
+    };
+    if !(0.0..=10.0).contains(&w) {
+        return Err(format!("[evolution] dissipation_shift_weight = {w}: use 0 ≤ dissipation_shift_weight ≤ 10 (8/3 is the value for fourth-order operators; 0 turns it off)"));
+    }
+    Ok(w)
+}
+
 fn int(t: &toml::Table, section: &str, key: &str, default: Option<usize>) -> Result<usize, String> {
     match t.get(key) {
         Some(toml::Value::Integer(v)) if *v >= 0 => Ok(*v as usize),
@@ -1207,7 +1221,7 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
         }
     }
     let d = crate::z4c::Z4cParams::default();
-    let gauge = GaugeSpec {
+    let mut gauge = GaugeSpec {
         params: crate::z4c::Z4cParams {
             kappa1: if bssn { 0.0 } else { num(ga, "gauge", "kappa1", Some(d.kappa1))? },
             kappa2: if bssn { 0.0 } else { num(ga, "gauge", "kappa2", Some(d.kappa2))? },
@@ -1218,12 +1232,16 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
             harmonic_shift,
             driver_unit: false,
             scheme,
+            ko_shift_weight: 0.0,
         },
         pre_collapsed_lapse: pre,
     };
     // evolution
     let ev = table(&root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "cowling", "device", "fluid_excision_lapse"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "device", "fluid_excision_lapse"])?;
+    // the shift-weighted dissipation σ_a = σ₀ + c_p |β^a| (arXiv:2612.25040); it lives in the gauge parameters, which
+    // every right-hand side receives, so the steppers need no new argument
+    gauge.params.ko_shift_weight = dissipation_shift_weight(ev)?;
     let fluid_scheme = {
         use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
         let reconstruction = match fl.get("reconstruction") {
@@ -1456,6 +1474,24 @@ radius = 10.0
         for d in ["0.0", "1.0", "0.5"] {
             parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\ndissipation = {d}"), 1)).unwrap();
         }
+    }
+
+    /// `[evolution] dissipation_shift_weight` (arXiv:2612.25040): off (0) when not given, a number or "8/3", in
+    /// [0, 10]; it goes to the gauge parameters' `ko_shift_weight`, which every right-hand side receives, and the
+    /// `Debug` form of a file without it is unchanged.
+    #[test]
+    fn dissipation_shift_weight_is_read() {
+        let with = |v: &str| parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\ndissipation_shift_weight = {v}"), 1));
+        let base = parse(EXAMPLE).unwrap();
+        assert_eq!(base.gauge.params.ko_shift_weight, 0.0);
+        assert!(!format!("{:?}", base).contains("ko_shift_weight"));
+        assert_eq!(with("\"8/3\"").unwrap().gauge.params.ko_shift_weight, 8.0 / 3.0);
+        assert_eq!(with("2").unwrap().gauge.params.ko_shift_weight, 2.0);
+        assert_eq!(with("0.0").unwrap(), base);
+        let r = with("1.5").unwrap();
+        assert!(format!("{:?}", r).contains("ko_shift_weight: 1.5"));
+        assert!(with("-1.0").unwrap_err().contains("use 0 ≤ dissipation_shift_weight ≤ 10"));
+        assert!(with("\"third\"").unwrap_err().contains("a number, or \"8/3\""));
     }
 
     #[test]

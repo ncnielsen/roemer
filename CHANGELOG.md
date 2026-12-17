@@ -6,6 +6,10 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking
+- `Z4cParams` has a new public field, `ko_shift_weight` (0 for the earlier behaviour): code that builds it with every
+  field named must add it (or use `..Z4cParams::default()`).
+
 ### Added
 - Electromagnetic fields on the refinement tree: boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
   layout) keep the run's matter (`Z4cGrid::empty_box`, `Z4cGrid::empty_like_with`); `RefinedTree::puncture_layout_with`
@@ -16,6 +20,20 @@ All notable changes are recorded here. The format follows
   the processor bit for bit (test GR11, emulated). A weak light
   pulse through a nested tree against the exact solution: `solver/tests/tree_light.rs`. Runs without matter are
   unchanged bit for bit.
+- Shift-weighted Kreiss–Oliger dissipation (adopted from Carroll, Garey, Hirschmann, Neilsen et al. 2026,
+  arXiv:2612.25040, Eq. 45, Sec. V.5.3 and Appendix C.3), an option that is off by default: `[evolution]
+  dissipation_shift_weight = c_p` (a number in [0, 10], or `"8/3"`, the value for fourth-order operators) makes the
+  sixth-order dissipation along each axis xⁱ σᵢ = σ₀ + c_p |βⁱ|, at every point and Runge–Kutta stage with the
+  stage's shift, σ₀ being `dissipation`; per direction in three dimensions, as the paper states, and without a cap.
+  For Z4c, CCZ4, Z4cc and BSSN, on single grids and refined trees, on the processor and in the GPU kernels (the
+  same operations, bit for bit; emulated tests GP20 and GR11). In code it is `Z4cParams::ko_shift_weight`. Files
+  without the key run bit for bit as before and keep their checkpoint identities; with it, the key is part of the
+  numerics (a branch may change it). Our advection is upwinded, which already carries this much dissipation
+  implicitly (the paper's Eq. 71), so the option doubles the shift-proportional part. Demonstration
+  (`benchmarks/shift_weighted_dissipation/`, a Brill–Lindquist puncture of mass 1, four levels to spacing 0.0625,
+  to t = 12): in the shell 1.0 ≤ r ≤ 1.8 the weight leaves H_rms within 4 % of the plain run's up to t = 5 and raises
+  it by 2–18 % at t = 6–8 (3.57·10⁻⁴ → 4.21·10⁻⁴ at t = 8), M_rms within 7 %, M_irr equal to 2·10⁻⁵: no gain with our
+  upwinded advection.
 - The checkpoint container of 0.10 (module `checkpoint`, not yet used by any runner): one binary format for every
   system, `"ROEMERCK"`, container version, a TOML header and named sections (version, kind f64 or bytes, length,
   CRC-32 each), `"END."` and a CRC-32 of the whole file. Atomic writes (`.tmp`, fsync, rename; the previous file

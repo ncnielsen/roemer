@@ -194,7 +194,7 @@ fn scheme(s: Scheme) -> String {
 }
 
 fn z4c_params(p: &Z4cParams) -> String {
-    Struct::new("Z4cParams")
+    let mut s = Struct::new("Z4cParams")
         .field("kappa1", f(p.kappa1))
         .field("kappa2", f(p.kappa2))
         .field("eta", f(p.eta))
@@ -203,8 +203,12 @@ fn z4c_params(p: &Z4cParams) -> String {
         .field("evolve_shift", b(p.evolve_shift))
         .field("harmonic_shift", b(p.harmonic_shift))
         .field("driver_unit", b(p.driver_unit))
-        .field("scheme", scheme(p.scheme))
-        .finish()
+        .field("scheme", scheme(p.scheme));
+    // (only when not 0, as the hand-written Debug of 0.10; earlier releases had no such field)
+    if p.ko_shift_weight != 0.0 {
+        s = s.field("ko_shift_weight", f(p.ko_shift_weight));
+    }
+    s.finish()
 }
 
 fn gauge(g: &GaugeSpec) -> String {
