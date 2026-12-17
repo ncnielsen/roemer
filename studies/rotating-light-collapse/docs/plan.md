@@ -1,7 +1,7 @@
 # Plan: rotating light that collapses to a spinning black hole
 
-Draft 1, 16 Dec 2026. Designed by Claude Fable 5.2 at the owner's request. Opus carries it out, Fable reviews at the gates in section 10, and
-the owner decides when it starts and what is published. It doesn't affect release 0.9, and it replaces the pump study's remaining runs, which are
+Draft 1, 16 Dec 2026. Designed by the Author with the assistance of an AI; the work is carried out with an AI assistant, and reviews at the gates in
+section 10 are done by the Author with the assistance of an AI. The Author decides when it starts and what is published. Started 17 Dec 2026, in parallel with release 0.10. It doesn't affect release 0.9, and it replaces the pump study's remaining runs, which are
 cancelled.
 
 Marks: **[checked]** computed or run for this plan (the code is in `../prototype`), **[read]** taken from a paper's text or from the software,
@@ -31,6 +31,18 @@ Rotation has been studied for other things: a complex scalar field built so that
 
 **Before starting, check again that nobody has done it.** List the papers that cite the four works in the table (`https://inspirehep.net/api/literature?q=refersto:recid:…`)
 and read every new one. On 16 Dec there were 29 and 17 for the first two, none with rotating light **[checked]**. The July 2026 group is the likeliest to do it next.
+
+### Added 17 Dec 2026 (literature check, accepted by the Author)
+From `literature_check_2026-12-17.md`:
+- **Two outcomes to read the results against (Q3):** the spin going to zero at the threshold, as for the scalar field and the radiation fluid, or approaching
+  the maximum at an extremal threshold, as proven for charged collapse (Kehle & Unger, arXiv:2402.10190) and simulated by East (arXiv:2511.20567), who names
+  rotating matter approaching extremal Kerr as the open analogue. Q3 reports which of the two the light follows.
+- **A prediction to test (Q5):** without symmetry, the modes carrying angular momentum may die away towards the axisymmetric critical solution (Pretorius,
+  arXiv:2612.21206). Near the threshold, look for the energy splitting off the centre.
+- **An extra diagnostic:** the compactness of rotating near-threshold states against the hoop conjecture (Croft, García-Moreno & Pani, arXiv:2611.13266,
+  who call for faster-rotating matter than dust). Measured on data the study already produces.
+- **Optional, stage 2:** trace the threshold against κ with automatic differentiation (Bambague et al., arXiv:2610.01964), if bisection proves too costly.
+- Repeat the literature check at Gate 1.
 
 ## 2. The experiment: one knob for the rotation
 
@@ -111,6 +123,18 @@ boxes on the processor with errors that fall at about fourth order **[checked]**
 
 Please don't write a fifth run loop for this (finding 5.6 of the review of 16 Dec). If the single loop and the registry for extensions (5.10) come first, this study is their natural
 first test: the pulse registers as initial data, the light budget as an observer.
+
+**S4, the software (17 Dec 2026).** The watch: `maxwell::em_constraints(grid, centre, radius)` gives the RMS and
+largest |D_iE^i| = |γ^(−1/2) ∂_i(√γ E^i)| and |D_iB^i| in a ball, with |E| and |B| for scale; `relative_to(σ)` is
+the measure of the table (max divergence × σ / max |E|, at most 10⁻²). Cheap, one pass; an observer can call it once
+the single run loop has a place for it. The cleaning, an option: the matter `MaxwellCleaning { kappa }` (fields
+E, B, Ψ, φ) evolves the extended system of Komissarov (2007, MNRAS 382, 995) in the 3+1 form of Palenzuela, Lehner
+and Yoshida (2010, Phys. Rev. D 81, 084007, eqs. 23–30): −αγ^(ij)∂_jΨ added to ∂_tE^i, −αγ^(ij)∂_jφ to ∂_tB^i,
+∂_tΨ = β^j∂_jΨ − αD_iE^i − ακΨ, ∂_tφ = β^j∂_jφ − αD_iB^i − ακφ. A violation then travels at the speed of light and
+falls as e^(−κt/2). Processor and GPU agree bit for bit (emulated); plain `Maxwell` is unchanged, so every run stays
+as it was. Not yet done: choosing it from a run file (the run loop is being rewritten) and the refined tree (S1).
+Tests: `solver/tests/maxwell_cleaning.rs`, `maxwell::tests::cleaning_terms_on_a_curved_slice`, GP-S4 in the GPU
+crate.
 
 ## 5. Validation, before any new physics
 
@@ -198,9 +222,9 @@ The prototype, boxes of half-width 16 to 0.75, finest spacing 0.031, to t = 25 (
 0.7 for κ = 1. It is a hint, not a result: one coarse grid; the holes come out with up to 102% of the mass and J grows by up to 4.5%; and at A = 0.6, κ = 1 the peak density was still
 rising at the end, so by the rules of section 3 that run is undecided.
 
-## 10. Gates: what goes to Fable, and when
+## 10. Gates: what goes to review, and when
 
-Nothing after a gate starts before the owner has seen Fable's answer.
+Nothing after a gate starts before the Author has seen the review's answer.
 
 - **Gate 1, after section 5 and stage 1.** Hand over: the commit, the table of V1 to V7 with numbers, the scouting table, the repeated search for earlier work, the measured run times, anything that had to
   be changed in this plan.
@@ -216,7 +240,7 @@ Ask for a fresh look at the data, not at your conclusions: hand over the numbers
 rotation; (5) convergence and the published test; (6) film frames. State plainly: classical physics only (whether quantum effects would prevent such collapse is disputed, arXiv:2405.02389 against
 arXiv:2505.16202); one shape of pulse; the AI's share, as on the website.
 
-**For the owner to decide:** the start; the study's number on the website; whether to ask an expert before stage 2 if the idea is new and useful. Vitor Cardoso, a co-author of the July paper, works at the
+**For the Author to decide:** the start; the study's number on the website; whether to ask an expert before stage 2 if the idea is new and useful. Vitor Cardoso, a co-author of the July paper, works at the
 Niels Bohr Institute in Copenhagen.
 
 ## 12. The prototype

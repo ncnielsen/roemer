@@ -1,0 +1,21 @@
+# The values 04_solve_bns.sh sets in FUKA's initial_bns.info (tools/edit_info.py path=value).
+# Model 0000 of Wen et al. 2026 (sec. II.2): two non-spinning stars of gravitational mass 1.35 Msun
+# (FUKA's madm: the ADM mass of each star in isolation; their sum is FUKA's M_inf), coordinate
+# separation 45 km = 45 / 1.4765177 = 30.47712 in FUKA's unit (Cactus G Msun/c^2), APRLDP table at
+# T_beta = 0.01 MeV. Resolution 9 first (sequence_settings.initial_resolution), then 11 (binary.res;
+# FUKA's BNS README: "res 11 is the minimum recommended for production runs").
+# EOSFILE and RES are filled in by the script.
+binary.distance=30.47712
+binary.res=RES
+binary.ns1.madm=1.35
+binary.ns1.chi=0
+binary.ns1.res=RES
+binary.ns1.eostype=grhayl_eos_tabulated
+binary.ns1.eosfile=EOSFILE
+binary.ns2.madm=1.35
+binary.ns2.chi=0
+binary.ns2.res=RES
+binary.ns2.eostype=grhayl_eos_tabulated
+binary.ns2.eosfile=EOSFILE
+sequence_settings.initial_resolution=9
+sequence_controls.checkpoint=on

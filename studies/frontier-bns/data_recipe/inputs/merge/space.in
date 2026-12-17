@@ -1,0 +1,27 @@
+! Final (merged) table, for the ranges of Wen et al. 2026, sec. II.3.1:
+!   rho in [113, 1.05e16] g/cm^3, T in [7.3e-4, 251] MeV, Ye in [0.005, 0.655].
+! Resolution: the paper does not state it. We use SROEOS's standard resolution, 30 points per
+! decade in n and T and dYe = 0.01 (Schneider, Roberts & Ott 2017, Table VI), anchored at the
+! repository's upper ends (log10 n = 0.801, log10 T = 2.399, MERGE/input/space.in). MERGE moves
+! the lower end so that the number of steps is an integer (MERGE/src/read_input/read_input.F90),
+! so the lower ends are given as exact multiples of 1/30 below the upper ends:
+!   log10 n = 0.801 - 419/30 = -13.16567 -> rho = n m_n = 114.4 g/cm^3   (paper: 113)
+!   log10 n = 0.801                      -> rho = 1.059e16 g/cm^3         (paper: 1.05e16)
+!   log10 T = 2.399 - 166/30 = -3.13433  -> T = 7.34e-4 MeV               (paper: 7.3e-4)
+!   log10 T = 2.399                      -> T = 250.6 MeV                 (paper: 251)
+! (SROEOS writes rho = n m_n, m_n = 1.674927471e-24 g: MERGE/src/read/physical_constants.f90.)
+! Grid: 420 x 167 x 66 points (pointsrho x pointstemp x pointsye).
+! The codes accept log10 n >= -14 only (all three read_input files), so the extension to
+! 1e-3 g/cm^3 that the paper adds with the Timmes EOS cannot be made here: see README.md.
+&space_list
+yp_min      =  0.005D0,
+yp_max      =  0.655D0,
+Yp_spacing  =  0.01D0,
+log10n_min  = -13.165666666666667d0,
+log10n_max  =   0.801d0,
+steps_per_decade_in_n  =  30.D0,
+log10T_min  =  -3.134333333333333d0,
+log10T_max  =   2.399d0,
+steps_per_decade_in_T  =  30.D0,
+/
+

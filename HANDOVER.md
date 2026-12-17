@@ -1,6 +1,6 @@
 # Handover
 
-**0.9.0 published 16 Dec 2026, evening** (crates: numerical-relativity-tensor, numerical-relativity, -gpu, -pump,
+**0.9.3 published 17 Dec 2026, ~16:05** (keep_density option; five crates, PyPI both, tag v0.9.3, guide-release at v0.9.3, integration test 17/17). **0.9.0 published 16 Dec 2026, evening** (crates: numerical-relativity-tensor, numerical-relativity, -gpu, -pump,
 -cluster, roemer; PyPI numerical-relativity and roemer; nr-run and nr-farm yanked; tag v0.9.0; guide-release at v0.9.0;
 integration test 17/17). Next: 0.9.1 starts with a clean resolution series for Study 4 (then the rest-mass
 investigation, review list B); 0.10 (merge the branches, review list C first: one run loop, one checkpoint format,
@@ -9,8 +9,7 @@ review's result 2.6.
 
 **Pump study: remaining simulations CANCELLED (16 Dec 2026, owner's decision).** Don't resume the two paused queues on
 iconia (`queue_cycles.sh`, `queue_rate2_cpu.sh`; both now refuse to start). Results, run files and checkpoints are
-kept. See `studies/spacetime-pumping/runs/phase_d/CANCELLED.md`. **New study planned, not started:**
-`studies/rotating-light-collapse/docs/plan.md` (the owner decides when); read its section 4 when planning 0.10.
+kept. See `studies/spacetime-pumping/runs/phase_d/CANCELLED.md`. **Rotating-light study started 17 Dec 2026** (in parallel with 0.10): `studies/rotating-light-collapse/docs/plan.md`; its software builds on 0.10's single loop and registry.
 
 State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user switches to a second Claude account
 (same laptop). Where this file and the code disagree, the code wins; say so to the user. Earlier handovers:
