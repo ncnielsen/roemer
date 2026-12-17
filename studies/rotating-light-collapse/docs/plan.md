@@ -124,6 +124,18 @@ boxes on the processor with errors that fall at about fourth order **[checked]**
 Please don't write a fifth run loop for this (finding 5.6 of the review of 16 Dec). If the single loop and the registry for extensions (5.10) come first, this study is their natural
 first test: the pulse registers as initial data, the light budget as an observer.
 
+**S4, the software (17 Dec 2026).** The watch: `maxwell::em_constraints(grid, centre, radius)` gives the RMS and
+largest |D_iE^i| = |γ^(−1/2) ∂_i(√γ E^i)| and |D_iB^i| in a ball, with |E| and |B| for scale; `relative_to(σ)` is
+the measure of the table (max divergence × σ / max |E|, at most 10⁻²). Cheap, one pass; an observer can call it once
+the single run loop has a place for it. The cleaning, an option: the matter `MaxwellCleaning { kappa }` (fields
+E, B, Ψ, φ) evolves the extended system of Komissarov (2007, MNRAS 382, 995) in the 3+1 form of Palenzuela, Lehner
+and Yoshida (2010, Phys. Rev. D 81, 084007, eqs. 23–30): −αγ^(ij)∂_jΨ added to ∂_tE^i, −αγ^(ij)∂_jφ to ∂_tB^i,
+∂_tΨ = β^j∂_jΨ − αD_iE^i − ακΨ, ∂_tφ = β^j∂_jφ − αD_iB^i − ακφ. A violation then travels at the speed of light and
+falls as e^(−κt/2). Processor and GPU agree bit for bit (emulated); plain `Maxwell` is unchanged, so every run stays
+as it was. Not yet done: choosing it from a run file (the run loop is being rewritten) and the refined tree (S1).
+Tests: `solver/tests/maxwell_cleaning.rs`, `maxwell::tests::cleaning_terms_on_a_curved_slice`, GP-S4 in the GPU
+crate.
+
 ## 5. Validation, before any new physics
 
 | | Test | Target |
