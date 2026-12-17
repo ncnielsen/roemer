@@ -1038,14 +1038,15 @@ fn gpu_keep_density_matches_cpu_on_one_level() {
         return;
     }
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
-    let (n, h) = (33, 0.5);
+    let (n, h) = (33, 1.0);
     let one = |failed: FailedRecovery| {
         let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), failed_recovery: failed, ..Atmosphere::default() };
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| tov.at(x).0);
         let mut f = numerical_relativity::fluid3d::Fluid3d::with_atmosphere(GammaLaw { gamma: 2.0 }, &g, 1e-10, atm, |x| tov.at(x).1);
-        // unrecoverable points (|S| ten times τ + D) at D = 5e-7, just outside the star (radius about 8)
-        for (ix, iy, iz) in [(16 + 18, 16, 16), (16, 16 - 18, 16), (16 + 13, 16 + 13, 16)].map(|(a, b, c): (usize, usize, usize)| (a.min(n - 4), b.max(3), c)) {
+        // unrecoverable points (|S| ten times τ + D) at D = 5e-7, just outside the star (radius about 8: 10 points
+        // from the centre)
+        for (ix, iy, iz) in [(26usize, 16usize, 16usize), (16, 6, 16), (23, 23, 16)] {
             let p = (ix * n + iy) * n + iz;
             let d = 5e-7;
             // √γ from the atmosphere at rest there (D = √γ ρ)
@@ -1069,7 +1070,7 @@ fn gpu_keep_density_matches_cpu_on_one_level() {
     }
     let acted = bits(&fz.fluid.u, &fz0.fluid.u);
     let (m, m0) = (fz.fluid.rest_mass(), fz0.fluid.rest_mass());
-    println!("GF24 keep_density on one level (33 points, h = 0.5), coupled: 0 values differ over 3 steps; it changes {acted} values; rest mass {m:.9e} against {m0:.9e} with the atmosphere");
+    println!("GF24 keep_density on one level (33 points, h = 1), coupled: 0 values differ over 3 steps; it changes {acted} values; rest mass {m:.9e} against {m0:.9e} with the atmosphere");
     assert!(acted > 0 && m > m0, "keep_density did not act");
 }
 
