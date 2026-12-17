@@ -82,7 +82,10 @@ All notable changes are recorded here. The format follows
 ### Changed
 - The pump study's runs write their run-file copy (and the run file in `<name>.provenance.txt`) in format 1, as
   `<name>.toml`, instead of `<name>.run` in format 0. `tools/phase_d_ladder.py` reads either.
-Release 0.9.3: a failed recovery at a star's surface no longer has to delete rest mass. The new behaviour is opt-in
+
+## [0.9.3] — 2026-12-17
+
+A failed recovery at a star's surface no longer has to delete rest mass. The new behaviour is opt-in
 and off by default. Every existing run is the same bit for bit, and so is the checkpoint identity of every run file
 that does not set the new key.
 - `[fluid.atmosphere] failed_recovery = "atmosphere" | "keep_density"` (`fluid3d::FailedRecovery`). The default,
@@ -113,7 +116,7 @@ that does not set the new key.
     boundary (6.0·10⁻⁵).
   - In all three runs the stars' maximum density agrees to 4 digits and the constraint norms to 0.2 %. None
     became unstable.
-  - Whether `keep_density` becomes the default in 0.10 (a breaking change of the numerics) is the owner's decision.
+  - The benchmark's run files use `keep_density`; it becomes the default in 0.10 (the Author's decision, a breaking change of the numerics).
 
 ## [0.9.2] — 2026-12-17
 
