@@ -1,7 +1,8 @@
 # Announcement plan (17 Dec 2026)
 
 D13's condition ("passive until 2g-b is resolved") is met: Study 3's merger time agrees with the paper (17 Dec). The owner
-asked for a plan. Nothing is posted until the owner approves each text; the owner posts under their own name.
+asked for a plan. **Every piece of outreach is approved by the owner by hand, one by one** (posts, papers, talks, messages
+to authors); nothing goes out otherwise, and the owner posts or sends it under their own name.
 
 ## Stages (D13, updated)
 
@@ -9,7 +10,7 @@ asked for a plan. Nothing is posted until the owner approves each text; the owne
 |---|---|---|---|---|
 | 2 | Soft launch in the Rust community | r/rust (and through it This Week in Rust); users.rust-lang.org when the account's hold is lifted | **now, at 0.9.2/0.9.3** | the draft below, approved |
 | 3 | Software paper | JOSS (paper.md + review on GitHub); arXiv code paper (validation: testbeds, Studies 2–4, the GPU survey) | after 0.10 step 1 (one run loop, stable checkpoints): about 2 weeks | the paper drafts; a Zenodo DOI for the release |
-| 4 | Numerical-relativity community | Einstein Toolkit users' list, workshop talks; offering each reproduction to its paper's authors (D16) | after the arXiv paper | the paper |
+| 4 | Numerical-relativity community | the Einstein Toolkit users' mailing list; talks at the field's scientific meetings (conferences where researchers present their work); for **frontier studies only** (new research, not the benchmarks), the results offered to that paper's authors (D16) | after the arXiv paper | the paper |
 
 **Why stage 2 now and not after 0.10:** the run-file format users write stays format 2 through 0.10; the changes in
 0.10's step 1 are inside (the run loop, checkpoints), and 0.x allows breaking changes, which the post says plainly.
