@@ -1,0 +1,477 @@
+//! `PointStar`: a star on one level (the vertex-centred fluid, [`crate::fluid3d::FluidZ4c`]; a polytropic TOV star,
+//! an XCTS star or imported LORENE data), coupled to Z4c or on the fixed spacetime (`[evolution] cowling = true`),
+//! on the processor or through a GPU [`StarStepper`].
+//!
+//! Observers: `constraints` (with the fluid as the source), `adm`, `fluid` (t, ρ_c, ρ_max, rest mass, α_c),
+//! `horizon` (about the centre, from the last radius found; with the rest mass outside), `fields`, `tracers`.
+//! Controller: [`ExcisionLastFound`] (the fluid is excised inside the largest of the horizons *last found*, which can
+//! shrink; the refined runs keep the largest ever, a difference kept as it was).
+//!
+//! Checkpoint sections: `grid.fields`, `fluid.u`, `fluid.q`; `observer/<i>/<kind>`: `next, horizon radius`, then a
+//! tracer observer's state (the layout of NRCKFL01, read by [`crate::checkpoint::legacy`]).
+
+use crate::checkpoint::{Checkpoint, Section};
+use crate::fluid3d::FluidZ4c;
+use crate::horizon::{find_horizon, HorizonSettings};
+use crate::run::controller::Controller;
+use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
+use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
+use crate::run::Env;
+use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
+use crate::runner::{key_f64, key_usize, StarStepper, StarStepperFactory};
+use crate::punctures::InitialLapse;
+use crate::z4c_grid::Z4cGrid;
+use std::path::Path;
+
+/// The system.
+pub struct PointStar {
+    pub fz: FluidZ4c,
+    gpu: Option<Box<dyn StarStepper>>,
+    make_gpu: Option<StarStepperFactory>,
+    cowling: bool,
+    first: usize,
+    /// The grid's half-width and the centre point's index (for the observers).
+    pub half: f64,
+    pub centre: usize,
+    excision_lapse: f64,
+    name: String,
+}
+
+impl PointStar {
+    /// Set the radius of the excised region (on the GPU too).
+    pub fn set_excision_radius(&mut self, r: f64) {
+        self.fz.fluid.excision_radius = r;
+        if let Some(g) = self.gpu.as_mut() {
+            g.set_excision_radius(r);
+        }
+    }
+}
+
+fn to5(v: &[f64]) -> Vec<[f64; 5]> {
+    v.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect()
+}
+
+impl System for PointStar {
+    fn kind(&self) -> SystemKind {
+        SystemKind::PointStar
+    }
+    fn policy(&self) -> Policy {
+        Policy { nan_at_checkpoint: NanAtCheckpoint::Skip, progress: Progress::Runner(10), timing: false, scan_observers: false, finish: true, closing_lines: true }
+    }
+    fn on_device(&self) -> bool {
+        self.gpu.is_some()
+    }
+    fn start(&mut self, env: &mut Env) -> Result<(), String> {
+        self.first = env.clock.first;
+        // on the GPU, the processor objects are brought up to date only when an observer or a checkpoint needs them
+        // (or at the end); the steps are the same, so the output is the same bit for bit
+        if let Some(make) = self.make_gpu.take() {
+            env.log(&format!("{}: evolving the star on the GPU", self.name));
+            let mut g = make(&self.fz, self.cowling)?;
+            g.set_excision_radius(self.fz.fluid.excision_radius);
+            self.gpu = Some(g);
+        }
+        Ok(())
+    }
+    fn sync(&mut self, s: usize, fresh: bool, _need: Need) -> Result<(), String> {
+        if let Some(g) = self.gpu.as_mut()
+            && fresh
+            && s > self.first
+        {
+            g.download_into(&mut self.fz)?;
+        }
+        Ok(())
+    }
+    fn quick_finite(&self) -> bool {
+        self.fz.grid.raw().iter().all(|v| v.is_finite()) && self.fz.fluid.u.iter().flatten().all(|v| v.is_finite())
+    }
+    fn non_finite(&self) -> Option<String> {
+        let ok = self.fz.grid.raw().iter().all(|v| v.is_finite()) && self.fz.fluid.u.iter().chain(&self.fz.fluid.q).flatten().all(|v| v.is_finite());
+        (!ok).then(String::new)
+    }
+    fn save(&mut self) -> Result<Vec<Section>, String> {
+        Ok(vec![
+            Section::f64("grid.fields", 1, self.fz.grid.raw().to_vec()),
+            Section::f64("fluid.u", 1, self.fz.fluid.u.iter().flatten().copied().collect()),
+            Section::f64("fluid.q", 1, self.fz.fluid.q.iter().flatten().copied().collect()),
+        ])
+    }
+    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
+        let get = |n: &str| ck.section(n).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {n}"));
+        let raw = get("grid.fields")?;
+        if raw.len() != self.fz.grid.raw().len() {
+            return Err("checkpoint: grid sizes differ".into());
+        }
+        let (u, q) = (get("fluid.u")?, get("fluid.q")?);
+        if u.len() != 5 * self.fz.fluid.u.len() || q.len() != 5 * self.fz.fluid.q.len() {
+            return Err("checkpoint: the fluid's size differs".into());
+        }
+        self.fz.grid.raw_mut().copy_from_slice(raw);
+        self.fz.fluid.u = to5(u);
+        self.fz.fluid.q = to5(q);
+        Ok(())
+    }
+    fn view(&self) -> SystemView<'_> {
+        SystemView::Star(self)
+    }
+    fn step(&mut self, env: &mut Env) -> Result<(), StepFailure> {
+        let (t, dt) = (env.t, env.clock.dt);
+        let r = match self.gpu.as_mut() {
+            Some(g) => g.step(dt),
+            None if self.cowling => self.fz.fluid.step(dt),
+            None => self.fz.step(dt),
+        };
+        if let Err(e) = r {
+            return Err(StepFailure::recorded(format!("t = {t}: {e}"), format!("failed at t = {t}: {e}")));
+        }
+        // the first step in which the excision acted: logged once, and kept as an attribute (which also travels in
+        // the checkpoint, so a resumed run does not report it again)
+        if env.out.attr("fluid_excision").is_none() && self.gpu.as_ref().map_or(self.fz.fluid.excised, |g| g.excised()) {
+            let note = format!("fluid held at the atmosphere where α < {} inside the apparent horizon (r < {:.3}; there also where its recovery fails), from t = {t}", self.excision_lapse, self.fz.fluid.excision_radius);
+            env.log(&format!("{}: {note}", self.name));
+            env.out.set_attr("fluid_excision", &note);
+        }
+        Ok(())
+    }
+}
+
+fn star_of<'a>(cx: &ObserveCx<'a>) -> &'a PointStar {
+    match cx.view {
+        SystemView::Star(v) => v,
+        _ => unreachable!("a star observer on another system"),
+    }
+}
+
+/// An observer of a star on one level.
+struct StarObserver {
+    spec: ObserveSpec,
+    fields: Option<crate::fields_output::FieldsObserver>,
+}
+
+impl Observer for StarObserver {
+    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+        let v = star_of(cx);
+        let (o, fz, t, hw) = (&self.spec, &v.fz, cx.t, v.half);
+        Ok(Some(match o.kind.as_str() {
+            "constraints" => {
+                // with the fluid's E = (τ + D)/√γ and S_i/√γ as the source (the vacuum constraints would report the
+                // matter itself inside the star)
+                let (n, u) = (fz.grid.n(), &fz.fluid.u);
+                let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
+                    let w = u[(ix * n + iy) * n + iz];
+                    ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
+                };
+                let cs = fz.grid.constraints_in_shell_with([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw), Some(&src));
+                vec![t, cs.hamiltonian_rms, cs.momentum_rms]
+            }
+            "adm" => {
+                let (rad, nt) = (key_f64(o, "radius", 0.8 * hw), key_usize(o, "n_theta", 16));
+                vec![t, fz.grid.adm_mass(rad, nt), fz.grid.adm_angular_momentum_z(rad, nt)]
+            }
+            "fields" => {
+                // the fluid's E = (τ + D)/√γ and S_i/√γ as the constraints' source, as for `constraints`
+                let (n, u) = (fz.grid.n(), &fz.fluid.u);
+                let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
+                    let w = u[(ix * n + iy) * n + iz];
+                    ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
+                };
+                let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src) };
+                self.fields.as_ref().expect("a fields observer").observe(cx.out, t, &[view])?;
+                return Ok(None);
+            }
+            "horizon" => {
+                // an apparent horizon about the centre (a collapse): searched from the last one found, else from
+                // r0; with the rest mass outside the mean radius
+                let i = cx.index;
+                let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
+                let hr = cx.shared.horizon_r[i];
+                let r0 = if hr > 0.0 { hr } else { key_f64(o, "r0", 1.0) };
+                match find_horizon(&fz.grid, [0.0; 3], r0, &hs) {
+                    Some(h) => {
+                        cx.shared.horizon_r[i] = h.mean_radius;
+                        vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, fz.fluid.rest_mass_outside(h.mean_radius)]
+                    }
+                    None => vec![t, f64::NAN, f64::NAN, f64::NAN, f64::NAN],
+                }
+            }
+            _ => {
+                let c = v.centre;
+                let rho_max = fz.fluid.q.iter().fold(0.0f64, |m, q| m.max(q[0]));
+                vec![t, fz.fluid.central_density(), rho_max, fz.fluid.rest_mass(), fz.grid.get(c, c, c, crate::z4c::Z_ALPHA)]
+            }
+        }))
+    }
+}
+
+/// Tracers on the fluid ([`crate::tracers`]): integrated at their own steps, rows at their outputs.
+pub struct Tracers(pub crate::tracers::TracerObserver);
+
+impl Tracers {
+    /// The tracers' step on a fluid field.
+    pub fn step_on(&mut self, field: &dyn crate::tracers::FluidField, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+        self.0.at_step(field, cx.s, cx.t, next, every, cx.out)?;
+        Ok(false)
+    }
+}
+
+impl Observer for Tracers {
+    fn is_due(&self, next: f64, t: f64, s: usize) -> bool {
+        // tracers read the state at every one of their steps (copied back from the GPU as for any observer, so
+        // that their histories equal the processor run's bit for bit)
+        t + 1e-9 >= next || self.0.is_step(s)
+    }
+    fn observe(&mut self, _cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+        unreachable!("tracers step through at_step")
+    }
+    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+        match cx.view {
+            SystemView::Star(v) => {
+                let field = crate::tracers::PointFluid { grid: &v.fz.grid, fluid: &v.fz.fluid };
+                self.step_on(&field, next, every, cx)
+            }
+            _ => unreachable!("tracers ride on a fluid"),
+        }
+    }
+    fn on_branch_kept(&mut self, out: &mut crate::output::RunOutput) {
+        // (a branch's output is new: the tracers' series are declared again)
+        self.0.declare(out);
+    }
+    fn save(&self) -> Vec<f64> {
+        self.0.to_f64s()
+    }
+    fn restore(&mut self, v: &[f64], _mode: Restore) -> Result<(), String> {
+        self.0.restore(v)
+    }
+}
+
+/// The excised region: inside the largest of the horizons last found (restored on a resume); none when the
+/// excision is turned off. (The refined runs keep the largest radius ever found: see
+/// `fluid_tree::ExcisionLargest`; the two behaviours are kept as they were.)
+pub struct ExcisionLastFound {
+    pub excision_lapse: f64,
+}
+
+impl ExcisionLastFound {
+    fn radius(&self, r: &[f64]) -> f64 {
+        if self.excision_lapse > 0.0 { r.iter().fold(0.0f64, |m, &x| m.max(x)) } else { 0.0 }
+    }
+}
+
+impl Controller<PointStar> for ExcisionLastFound {
+    fn name(&self) -> &'static str {
+        "excision"
+    }
+    fn start(&mut self, sys: &mut PointStar, env: &mut Env) -> Result<(), String> {
+        sys.set_excision_radius(self.radius(&env.shared.horizon_r));
+        Ok(())
+    }
+    fn after_observe(&mut self, sys: &mut PointStar, env: &mut Env) -> Result<(), StepFailure> {
+        // a horizon found (or grown) moves the edge of the excised region
+        let r = self.radius(&env.shared.horizon_r);
+        if r != sys.fz.fluid.excision_radius {
+            sys.set_excision_radius(r);
+        }
+        Ok(())
+    }
+}
+
+/// Build the star of `rf` (one level): the processor objects, the `star` attribute's text, the grid's half-width.
+fn build(rf: &RunFile, name: &str, log: &mut dyn FnMut(&str)) -> Result<(FluidZ4c, String, f64), String> {
+    use crate::fluid3d::{Fluid3d, Tov};
+    let (k, rho_c, rho_atm, pressure_factor, velocity, xcts) = match &rf.initial_data {
+        InitialDataSpec::Tov { k, rho_c, rho_atm, pressure_factor, velocity, .. } => (*k, *rho_c, *rho_atm, *pressure_factor, *velocity, None),
+        InitialDataSpec::Xcts(x) => {
+            let st = x.star.as_ref().expect("a star");
+            (st.k, st.rho_c, st.rho_atm, 1.0, 0.0, Some(x))
+        }
+        // imported data (roadmap 5g): the data set's two stars replace the TOV star below (K and ρ_c set from the
+        // data set once it is read: the TOV star of the same polytrope and the largest density, unused)
+        InitialDataSpec::Lorene(spec) => (0.0, 0.0, spec.rho_atm, 1.0, 0.0, None),
+        _ => unreachable!(),
+    };
+    let lorene = match &rf.initial_data {
+        InitialDataSpec::Lorene(spec) => Some((spec, crate::lorene::LoreneData::read(Path::new(&spec.file))?)),
+        _ => None,
+    };
+    // the equation of state: the run file's, or for imported data the data set's polytrope (a Γ-law gas)
+    let (eos, k, rho_c) = match &lorene {
+        Some((_, d)) => (d.eos()?, d.info.k, d.rho_max()),
+        None => (rf.initial_data.fluid_eos().expect("a star"), k, rho_c),
+    };
+    for o in &rf.observe {
+        if !["constraints", "adm", "fluid", "horizon", "fields", "tracers"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields, tracers)", o.kind));
+        }
+    }
+    crate::runner::validate(rf)?;
+    let g = &rf.grid;
+    let tov = Tov::solve_eos(&eos, k, rho_c);
+    let half = (g.points - 1) as f64 / 2.0 * g.spacing;
+    if let Some((_, d)) = &lorene {
+        if half < d.half_width_needed() {
+            return Err(format!("[grid] half-width {half:.2} does not hold the two stars with a margin: use at least {:.2}", d.half_width_needed()));
+        }
+    } else if half < 1.2 * tov.radius_isotropic {
+        return Err(format!("[grid] half-width {half:.2} does not hold the star (isotropic radius {:.2}) with a margin: use at least {:.2}", tov.radius_isotropic, 1.2 * tov.radius_isotropic));
+    }
+    let mut grid = Z4cGrid::new(g.points, g.spacing, crate::z4c_grid::Z4cBoundary::Sommerfeld);
+    grid.set_radpower(Some(1.0));
+    match xcts {
+        None if lorene.is_some() => {
+            let (spec, d) = lorene.as_ref().unwrap();
+            let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
+            crate::runner::fill_lorene(&mut grid, [0.0; 3], d, spec, lapse)?;
+        }
+        None => grid.fill_from_adm(|x| tov.at(x).0),
+        Some(spec) => {
+            let sol = crate::runner::solve_xcts_star(spec, &tov, g.points, g.spacing)?;
+            let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
+            grid.fill_from_adm(sol.adm(crate::runner::xcts_gauge(spec, lapse)));
+        }
+    }
+    // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
+    // leaves the data untouched
+    let fluid = Fluid3d::with_atmosphere(eos, &grid, rho_atm, rf.evolution.atmosphere, |x| {
+        if let Some((_, d)) = &lorene {
+            return d.primitive(x);
+        }
+        let mut q = tov.at(x).1;
+        if pressure_factor != 1.0 {
+            q[4] *= pressure_factor;
+        }
+        // a radial velocity a·r/R inside the star: v^i = a x^i / R
+        if velocity != 0.0 && q[0] > rho_atm {
+            let rb = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+            if rb < tov.radius_isotropic {
+                for d in 0..3 {
+                    q[1 + d] = velocity * x[d] / tov.radius_isotropic;
+                }
+            }
+        }
+        q
+    });
+    let mut fz = FluidZ4c { grid, fluid, params: rf.gauge.params, eps_ko: rf.evolution.dissipation };
+    // hydro-excision inside a black hole formed by collapse (fluid3d::DEFAULT_EXCISION_LAPSE): where the lapse is
+    // below the threshold inside the apparent horizon, once a horizon observer has found one
+    fz.fluid.excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
+    fz.fluid.scheme = rf.evolution.fluid_scheme;
+    let star_note = match &lorene {
+        Some((_, d)) => {
+            // the imported stars on the grid against the data set's own masses (roadmap 5g)
+            let (m_b, r_m) = (fz.fluid.rest_mass(), 0.9 * half);
+            let m_adm = crate::lorene::adm_mass_conformally_flat(&fz.grid, r_m, 24);
+            let note = format!(
+                "{}; on this grid: baryon mass {m_b:.5} (data set {:.5}), ADM mass {m_adm:.5} (conformally flat, r = {r_m:.2}; data set {:.5}); {}",
+                d.describe(),
+                d.info.baryon_masses[0] + d.info.baryon_masses[1],
+                d.info.adm_mass,
+                if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }
+            );
+            log(&format!("{name}: {note}"));
+            Some(note)
+        }
+        None => None,
+    };
+    let star = star_note.unwrap_or_else(|| {
+        format!(
+            "TOV {}, rho_c = {rho_c}: M = {:.6}, R = {:.4} (areal), {}{}",
+            tov.describe_eos(),
+            tov.mass,
+            tov.radius,
+            if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" },
+            if xcts.is_some() { ", spacetime from an XCTS solve" } else { "" }
+        )
+    });
+    Ok((fz, star, half))
+}
+
+/// The observers of a star on one level, with their series declared in `out` (the 3D output's first; the tracers'
+/// when they are placed, at the first step).
+pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::output::RunOutput) -> Result<Vec<ObserverSlot<'static>>, String> {
+    let names = crate::run::observer::series_names(&rf.observe);
+    let fobs: Vec<Option<crate::fields_output::FieldsObserver>> = rf
+        .observe
+        .iter()
+        .zip(&names)
+        .map(|(o, n)| (o.kind == "fields").then(|| crate::fields_output::FieldsObserver::new(o, n, name, out_dir, 1, true, [0.0; 3])).transpose())
+        .collect::<Result<_, _>>()?;
+    for f in fobs.iter().flatten() {
+        f.declare(out);
+    }
+    let tobs = crate::tracers::observers(&rf.observe, &names, rf.evolution.courant * rf.grid.spacing)?;
+    for (o, n) in rf.observe.iter().zip(&names) {
+        if o.kind == "fields" || o.kind == "tracers" {
+            continue;
+        }
+        let cols: &[&str] = match o.kind.as_str() {
+            "constraints" => &["t", "H_rms", "M_rms"],
+            "adm" => &["t", "M_ADM", "J_z"],
+            "horizon" => &["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"],
+            _ => &["t", "rho_c", "rho_max", "rest_mass", "alpha_c"],
+        };
+        out.declare(n, cols);
+    }
+    Ok(rf
+        .observe
+        .iter()
+        .zip(names)
+        .zip(fobs.into_iter().zip(tobs))
+        .map(|((o, series), (fields, tracers))| {
+            let obs: Box<dyn Observer> = match tracers {
+                Some(tb) => Box::new(Tracers(tb)),
+                None => Box::new(StarObserver { spec: o.clone(), fields }),
+            };
+            ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::NextRadius, obs }
+        })
+        .collect())
+}
+
+/// Run the star on one level of `rf` (the one-level fluid branch of [`crate::runner::run_with`]).
+pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+    use crate::run::resume;
+    use crate::run::{CkSpec, Clock, DriveSpec};
+    let (fz, star, half) = build(rf, name, log)?;
+    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    let path = out_dir.join(format!("{name}.h5"));
+    let ck_dir = out_dir.join("checkpoints");
+    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
+    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let identity = crate::checkpoint::identity::Identity::of(rf)?;
+    let mut out = crate::output::RunOutput::new();
+    for (k, v) in attrs {
+        out.set_attr(k, v);
+    }
+    out.set_attr("star", &star);
+    let mut slots = observers(rf, name, out_dir, &mut out)?;
+    let excision_lapse = fz.fluid.excision_lapse;
+    let mut sys = PointStar { centre: (rf.grid.points - 1) / 2, fz, gpu: None, make_gpu: None, cowling: rf.evolution.cowling, first: 0, half, excision_lapse, name: name.to_string() };
+    let mut ctrls: Vec<Box<dyn Controller<PointStar>>> = vec![Box::new(ExcisionLastFound { excision_lapse })];
+    let dt = rf.evolution.courant * rf.grid.spacing;
+    let steps = (rf.evolution.t_end / dt).round() as usize;
+    let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
+    env.out = out;
+    env.shared.horizon_r = vec![0.0; rf.observe.len()];
+    let mut lineage = resume::started(attrs);
+    if let Some(op) = resume::open(&ck_path, Some(rf), true, env.logger())? {
+        op.check_system(SystemKind::PointStar)?;
+        resume::check_resume(&op, rf, &identity)?;
+        resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
+        let first = op.clock.step;
+        env.out = op.output()?;
+        crate::run::note_resume(&mut env.out, attrs, first as f64 * dt);
+        env.log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
+        env.clock.first = first;
+        lineage = resume::resumed(&op, attrs, first as f64 * dt);
+    }
+    if rf.evolution.device == "gpu" {
+        sys.make_gpu = Some(opts.star_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)")?);
+    }
+    let spec = DriveSpec {
+        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::PointStar, &identity, Some(crate::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs) }),
+        stop_after: opts.stop_after_steps,
+        output: Some(path),
+        t_end: rf.evolution.t_end,
+    };
+    crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
+    Ok(())
+}

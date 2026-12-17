@@ -48,3 +48,8 @@ fn resume_keeps_a_v09_copy(name: &str, system: &str, format: &str) {
 fn a_vacuum_resume_from_0_9_keeps_a_copy() {
     resume_keeps_a_v09_copy("fx_vacuum", "vacuum_tree", "NRCKPT05");
 }
+
+#[test]
+fn a_one_level_star_resume_from_0_9_keeps_a_copy() {
+    resume_keeps_a_v09_copy("tov_tracers_fields", "point_star", "NRCKFL01");
+}
