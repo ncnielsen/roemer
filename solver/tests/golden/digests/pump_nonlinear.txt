@@ -1,0 +1,6 @@
+# golden digests of case pump_nonlinear (solver/tests/golden/mod.rs); summary lines are not compared
+output d3cb807b17b3e925b9740448d2a926c683a35be555aa60bade8d81d57147bdda
+files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+result completed
+# 4 samples, n = 17, 6 steps, M_CTT 8.104460474238688e-4
+# last sample Sample { t: 1.5, adm_mass: 0.00031031524296808047, adm_jz: 0.0011256974131152798, inner_jz: [1.3959965717007977e-5], theta_rms: 6.92704901223261e-5, alpha_min: 0.9990634196930509, em_energy: 0.0020563049078159575, em_jz: [4.1780277953337155e-6, 0.0026004696076177445], power: [1.8255455977081488e-13]

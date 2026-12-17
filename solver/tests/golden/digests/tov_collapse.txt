@@ -1,0 +1,9 @@
+# golden digests of case tov_collapse (solver/tests/golden/mod.rs); summary lines are not compared
+output 78cbe3e84e903d673dbe6a93d111fd8e9050a9cca9edf950b1440a896e3bf5c0
+files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+result completed
+# attr fluid_excision = fluid held at the atmosphere where α < 0.2 inside the apparent horizon (r < 0.783; there also where 
+# attr result = completed to t = 16
+# attr star = TOV K = 100, Gamma = 2, rho_c = 0.007993: M = 1.447594, R = 5.8381 (areal), coupled to Z4c
+# series fluid: 17 rows x 5 columns; last row (first 6) 1.600000e1 1.000000e-10 2.987950e-4 2.351405e-2 3.804244e-2
+# series horizon: 9 rows x 5 columns; last row (first 6) 1.600000e1 1.600810e0 1.477088e0 1.393158e-2 6.116385e-3
