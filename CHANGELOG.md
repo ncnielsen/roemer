@@ -26,7 +26,11 @@ All notable changes are recorded here. The format follows
   Tests: recovery round trip to 1e-14; homogeneous FLRW a = 1 → 100 to 1.4e-5, fourth order in C_H; a sound wave at
   fourth order; the TT projector on a lattice plane wave; initial data satisfying both constraints to round-off; a run
   file stopped and resumed equal to an uninterrupted run; the SIGW comparison with second order at 32³ (ignored, 23
-  min: same shape and peak, R_p = 1.23, R_E = 1.22; the resolution study is open). Guide chapter "Cosmology",
+  min: same shape and peak, R_p = 1.23, R_E = 1.22); that excess is truncation error of the full-GR run, about second
+  order in Δx (22 %, 9 %, 4 % at k⋆Δx = 0.39, 0.26, 0.20), independent of A_ζ ≤ 1e-4, from the fluid scheme's
+  (the papers') WENO reconstruction of point values with a plain flux difference (ignored test
+  `sigw_excess_is_truncation`, diagnostics `sigw_excess_diagnostics`; `gw::spectrum_phase_averaged`,
+  `gw::strain_metric`, `SecondOrder::spectrum_phase_averaged` for a phase-free comparison). Guide chapter "Cosmology",
   study run files `studies/scalar-induced-gw/`.
 - Atmosphere options for low floors and large grids (for 0.9), under `[fluid.atmosphere]`: `threshold` (D at or
   below it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),

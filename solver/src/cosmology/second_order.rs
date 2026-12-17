@@ -119,6 +119,15 @@ impl SecondOrder {
         }
     }
 
+    /// The phase-averaged Ω_GW(k) ([`super::gw::spectrum_phase_averaged`]) of h′_ij/a_ref and h_ij/a_ref with H_ref.
+    pub fn spectrum_phase_averaged(&self) -> Vec<super::gw::SpectrumBin> {
+        let a = self.gauge.a_ref(self.tau);
+        let npts = self.n * self.n * self.n;
+        let d: Vec<[f64; 6]> = (0..npts).map(|p| std::array::from_fn(|c| self.data[p * NF + 8 + c] / a)).collect();
+        let q: Vec<[f64; 6]> = (0..npts).map(|p| std::array::from_fn(|c| self.data[p * NF + 2 + c] / a)).collect();
+        super::gw::spectrum_phase_averaged(&d, &q, self.n, self.h * self.n as f64, self.gauge.hubble(self.tau))
+    }
+
     /// Ω_GW(k) of h′_ij/a_ref normalized by H_ref (SM Sec. III, after Eq. S30).
     pub fn spectrum(&self) -> Vec<super::gw::SpectrumBin> {
         let a = self.gauge.a_ref(self.tau);
