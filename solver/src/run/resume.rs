@@ -255,3 +255,149 @@ pub fn restore_all<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &
     }
     Ok(())
 }
+
+/// The original run of a branch: its time grid and observers.
+struct Original {
+    dt: f64,
+    t0: f64,
+    step: usize,
+    /// Each original observer's text (version 1 or 2, compared with the same version's text of this run file's).
+    observers: Vec<String>,
+    v1: bool,
+}
+
+impl Original {
+    fn same_observer(&self, i: usize, o: &crate::runfile::ObserveSpec) -> bool {
+        let mine = if self.v1 { crate::checkpoint::identity_v1::observe(o) } else { crate::checkpoint::identity::observer(o) };
+        self.observers.get(i).is_some_and(|s| *s == mine)
+    }
+}
+
+/// Branch from `from` (`roemer run --from`): the state at the checkpoint's time with this run file's numerics (the
+/// state's identity equal: version 2 [`Identity::may_branch`], version 1 [`crate::checkpoint::identity_v1::check_branch`]).
+/// An observer unchanged at the same place continues (its next time, horizon radius and, with the same time step,
+/// its tracers); the others start at the checkpoint's time; a changed horizon observer keeps the original's radius and
+/// centre at its place (finding 1.13), and the controllers take their state over (the tracked positions, the excised
+/// region). Returns the clock's (t0, first) and the lineage.
+#[allow(clippy::too_many_arguments)]
+pub fn branch<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> Result<(f64, usize, toml::Table), String> {
+    use super::Restore;
+    use crate::runfile::ObserveSpec;
+    if !from.exists() {
+        return Err(format!("--from {}: no such checkpoint", from.display()));
+    }
+    // a 0.9 checkpoint is read with the original's observers and time step (from its identity)
+    let legacy_rf = match crate::checkpoint::legacy::detect(&std::fs::read(from).map_err(|e| format!("--from {}: {e}", from.display()))?) {
+        Some(_) => {
+            let bytes = std::fs::read(from).map_err(|e| format!("--from {}: {e}", from.display()))?;
+            let n = u64::from_le_bytes(bytes.get(8..16).ok_or("--from: truncated")?.try_into().unwrap()) as usize;
+            let id = String::from_utf8_lossy(bytes.get(16..16 + n).ok_or("--from: truncated")?).into_owned();
+            let original = crate::checkpoint::identity_v1::check_branch(&id, rf).map_err(|e| format!("{}: {e}", from.display()))?;
+            let mut o = rf.clone();
+            o.evolution.courant = original.courant;
+            o.observe = original.observe.iter().map(|t| ObserveSpec { kind: v1_kind(t), every: 0.0, keys: Default::default() }).collect();
+            Some(o)
+        }
+        None => None,
+    };
+    let op = open(from, Some(legacy_rf.as_ref().unwrap_or(rf)), false, env.logger())?.ok_or_else(|| format!("--from {}: cannot be read", from.display()))?;
+    op.check_system(kind)?;
+    let (original, original_identity) = match &op.identity {
+        SavedIdentity::V1(text) => {
+            let o = crate::checkpoint::identity_v1::check_branch(text, rf).map_err(|e| format!("{}: {e}", from.display()))?;
+            (Original { dt: o.courant * rf.grid.spacing, t0: op.clock.t0.unwrap_or(0.0), step: op.clock.step, observers: o.observe.clone(), v1: true }, text.clone())
+        }
+        SavedIdentity::V2(saved) => {
+            identity.may_branch(saved).map_err(|e| format!("{}: {e}", from.display()))?;
+            let dt = op.clock.dt.ok_or("--from: the checkpoint's clock has no time step")?;
+            let text = op.ck.header.get("identity").and_then(|i| i.get("v1_text")).and_then(|v| v.as_str()).map_or_else(|| format!("{}{}", saved.state, saved.numerics), str::to_string);
+            (Original { dt, t0: op.clock.t0.unwrap_or(0.0), step: op.clock.step, observers: saved.observers.clone(), v1: false }, text)
+        }
+        SavedIdentity::Config(_) => return Err(format!("--from {}: a checkpoint of a library Simulation", from.display())),
+    };
+    let dt = env.clock.dt;
+    let t_ck = original.t0 + original.step as f64 * original.dt;
+    let same_step = original.dt.to_bits() == dt.to_bits();
+    let (t0, first) = if same_step { (original.t0, original.step) } else { (t_ck, 0) };
+    sys.restore(&op.ck, Restore::Branch { same_step }).map_err(|e| format!("{}: {e}", from.display()))?;
+    let mode = Restore::Branch { same_step };
+    let saved_out = op.output()?;
+    let saved_centres: Option<Vec<[f64; 3]>> = op.ck.section("controller/horizon_centres").and_then(|s| s.as_f64()).map(|v| v.chunks(3).map(|c| [c[0], c[1], c[2]]).collect());
+    let mut kept = Vec::new();
+    for (i, o) in rf.observe.iter().enumerate() {
+        let sl = &mut slots[i];
+        let section = op.ck.section(&sl.section_name(i)).and_then(|s| s.as_f64());
+        let tracer = sl.kind == "tracers";
+        if original.same_observer(i, o) && (!tracer || same_step) {
+            let v = section.ok_or_else(|| format!("--from {}: no state of observer {}", from.display(), i + 1))?;
+            sl.decode(v, &mut env.shared, i, mode, true)?;
+            if let (Some(c), Some(h)) = (saved_centres.as_ref().and_then(|c| c.get(i)), env.shared.horizon_centre.get_mut(i)) {
+                *h = *c;
+            }
+            sl.obs.on_branch_kept(&mut env.out);
+            kept.push((i + 1).to_string());
+        } else {
+            if o.every > 0.0 {
+                // a new observer: its outputs at the multiples of `every` from the checkpoint's time on
+                let mut n = 0.0;
+                while n < t_ck - 1e-9 {
+                    n += o.every;
+                }
+                sl.next = n;
+            }
+            // a changed horizon observer keeps the original's horizon of the same kind at its place (finding 1.13):
+            // its radius (the next search's start, and the excision) and its centre
+            if sl.obs.carry_key().is_some() && op.ck.section(&format!("observer/{i}/{}", sl.kind)).is_some() {
+                let v = section.expect("checked");
+                if let (true, Some(r)) = (v.len() >= 2, env.shared.horizon_r.get_mut(i)) {
+                    *r = v[1];
+                }
+                if let (Some(c), Some(h)) = (saved_centres.as_ref().and_then(|c| c.get(i)), env.shared.horizon_centre.get_mut(i)) {
+                    *h = *c;
+                }
+            }
+        }
+    }
+    // the stars' positions; the excised region always carries over (finding 1.13): the original's (a 0.9
+    // checkpoint: its kept radius about the horizons' centroid)
+    for c in ctrls.iter_mut() {
+        c.restore(&op.ck, sys, env, mode)?;
+    }
+    let out = &mut env.out;
+    out.set_attr("branch_from", &std::fs::canonicalize(from).unwrap_or(from.to_path_buf()).display().to_string());
+    out.set_attr("branch_time", &format!("{t_ck}"));
+    out.set_attr("branch_step", &format!("{} (of the original run, time step {})", original.step, original.dt));
+    // the original's run file as roemer stored it in its output, else its identity
+    out.set_attr("branch_original_run_file", saved_out.attr("run_file").unwrap_or(&original_identity));
+    for k in ["version", "git_commit"] {
+        if let Some(v) = saved_out.attr(k) {
+            out.set_attr(&format!("branch_original_{k}"), v);
+        }
+    }
+    out.set_attr("branch_observers_continued", &kept.join(", "));
+    // the horizons' centres and the excised radius as the original last found them, for people (the state itself
+    // travels in the checkpoint's sections)
+    for k in ["horizon_centres", "excision_radius"] {
+        if let Some(v) = saved_out.attr(k) {
+            out.set_attr(k, v);
+        }
+    }
+    if !same_step {
+        out.set_attr("branch_t0", &format!("{t0}"));
+    }
+    let lineage = branched(&op, attrs, t_ck, original.step);
+    env.log(&format!(
+        "{}: branched from {} at t = {t_ck}{}; observers continued: [{}]",
+        env.name,
+        from.display(),
+        if same_step { String::new() } else { format!(" (time step {} → {dt}; steps counted from there)", original.dt) },
+        kept.join(", ")
+    ));
+    Ok((t0, first, lineage))
+}
+
+/// The kind of an observer from its version-1 text (`ObserveSpec { kind: "…", … }`).
+fn v1_kind(text: &str) -> String {
+    text.split("kind: \"").nth(1).and_then(|r| r.split('"').next()).unwrap_or_default().to_string()
+}
+

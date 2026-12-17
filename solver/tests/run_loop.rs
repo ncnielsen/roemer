@@ -53,3 +53,8 @@ fn a_vacuum_resume_from_0_9_keeps_a_copy() {
 fn a_one_level_star_resume_from_0_9_keeps_a_copy() {
     resume_keeps_a_v09_copy("tov_tracers_fields", "point_star", "NRCKFL01");
 }
+
+#[test]
+fn a_refined_resume_from_0_9_keeps_a_copy() {
+    resume_keeps_a_v09_copy("refined_collapse", "fluid_tree", "NRCKFT01");
+}

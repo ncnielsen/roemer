@@ -17,7 +17,7 @@
 //! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies
 //! the steppers (roemer), bit for bit.
 
-use crate::horizon::{find_horizon, HorizonSettings};
+#[cfg(test)]
 use crate::output::RunOutput;
 use crate::punctures::{brill_lindquist, psi, BowenYork, BowenYorkData, InitialLapse, Puncture};
 use crate::refinement_tree::{FollowTarget, PunctureTags, RefinedTree, RefinementTagger};
@@ -25,7 +25,7 @@ use crate::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 
-mod refined_fluid;
+pub(crate) mod refined_fluid;
 
 /// An observer's number key, `d` when not given (its type checked when the run file was read,
 /// [`crate::runfile::check_observer`]).
@@ -49,25 +49,9 @@ pub fn checkpoint_identities(rf: &RunFile) -> [String; 2] {
 }
 
 /// Whether a checkpoint's identity `saved` is one of this run's ([`checkpoint_identities`]).
+#[cfg(test)]
 fn same_run(saved: &[u8], identities: &[String; 2]) -> bool {
     identities.iter().any(|i| i.as_bytes() == saved)
-}
-
-/// Write the checkpoint `bytes` to `path` atomically (through `.ckpt.tmp`), the one before kept as `.ckpt.prev`.
-fn write_checkpoint(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let tmp = path.with_extension("ckpt.tmp");
-    std::fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    if path.exists() {
-        std::fs::rename(path, path.with_extension("ckpt.prev")).map_err(|e| format!("{}: {e}", path.display()))?;
-    }
-    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
-}
-
-/// Remove a finished run's checkpoint and the one kept before it.
-fn remove_checkpoints(path: &Path) {
-    for p in [path.to_path_buf(), path.with_extension("ckpt.prev")] {
-        let _ = std::fs::remove_file(p);
-    }
 }
 
 pub use crate::run::{note_resume, RESUMED_BY};
@@ -856,43 +840,6 @@ pub trait RefinedFluidStepper {
 /// flags, gauge parameters and dissipation are the run's).
 pub type RefinedFluidStepperFactory = fn(&crate::fluid_tree::FluidTree) -> Result<Box<dyn RefinedFluidStepper>, String>;
 
-/// A little-endian byte stream for checkpoints.
-struct Ck(Vec<u8>);
-impl Ck {
-    fn u64(&mut self, v: u64) {
-        self.0.extend_from_slice(&v.to_le_bytes());
-    }
-    fn f64s(&mut self, v: &[f64]) {
-        self.u64(v.len() as u64);
-        for x in v {
-            self.0.extend_from_slice(&x.to_le_bytes());
-        }
-    }
-    fn bytes(&mut self, v: &[u8]) {
-        self.u64(v.len() as u64);
-        self.0.extend_from_slice(v);
-    }
-}
-struct CkRead<'a>(&'a [u8], usize);
-impl CkRead<'_> {
-    fn take(&mut self, n: usize) -> Result<&[u8], String> {
-        let s = self.0.get(self.1..self.1 + n).ok_or("checkpoint is truncated")?;
-        self.1 += n;
-        Ok(s)
-    }
-    fn u64(&mut self) -> Result<u64, String> {
-        Ok(u64::from_le_bytes(self.take(8)?.try_into().unwrap()))
-    }
-    fn f64s(&mut self) -> Result<Vec<f64>, String> {
-        let n = self.u64()? as usize;
-        let b = self.take(8 * n)?;
-        Ok(b.chunks(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect())
-    }
-    fn bytes(&mut self) -> Result<Vec<u8>, String> {
-        let n = self.u64()? as usize;
-        Ok(self.take(n)?.to_vec())
-    }
-}
 /// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> Result<(), String> {
     run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)

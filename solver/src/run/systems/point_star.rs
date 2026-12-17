@@ -229,6 +229,10 @@ impl Observer for Tracers {
                 let field = crate::tracers::PointFluid { grid: &v.fz.grid, fluid: &v.fz.fluid };
                 self.step_on(&field, next, every, cx)
             }
+            SystemView::FluidTree(v) => {
+                let ft = &v.ft;
+                self.step_on(ft, next, every, cx)
+            }
             _ => unreachable!("tracers ride on a fluid"),
         }
     }
@@ -246,7 +250,7 @@ impl Observer for Tracers {
 
 /// The excised region: inside the largest of the horizons last found (restored on a resume); none when the
 /// excision is turned off. (The refined runs keep the largest radius ever found: see
-/// `fluid_tree::ExcisionLargest`; the two behaviours are kept as they were.)
+/// [`super::fluid_tree::ExcisionLargest`]; the two behaviours are kept as they were.)
 pub struct ExcisionLastFound {
     pub excision_lapse: f64,
 }

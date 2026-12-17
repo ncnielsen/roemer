@@ -989,6 +989,14 @@ mod tests {
         // by whole parent cells, the nearest to the centre), not along x
         assert!(last[2] > 0.6 && last[5] < -0.6 && (last[1] + 9.0).abs() < 0.2 && (last[4] - 9.0).abs() < 0.2, "{last:?}");
         assert!((m1 / m0 - 1.0).abs() < 1e-3, "rest mass {m0} -> {m1}");
+        // a resume after the data set changed at the same path is refused, naming the file (review 1.14: the
+        // checkpoint records each input file's size and SHA-256)
+        let d2 = dir.join("changed");
+        crate::runner::run_with(&rf, "bns", &d2, &[], &opts, |_| {}).unwrap();
+        let moved = [MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.31, 0.0] }, MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
+        RawValues::synthetic_binary(&pp, &moved).unwrap().write(&values).unwrap();
+        let e = crate::runner::run(&rf, "bns", &d2, &[], |_| {}).unwrap_err();
+        assert!(e.contains("changed since the checkpoint") && e.contains(&values.display().to_string()), "{e}");
         std::fs::remove_dir_all(&dir).ok();
     }
 
