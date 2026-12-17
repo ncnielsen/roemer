@@ -141,7 +141,7 @@ fn gpu_atmosphere_options_match_cpu() {
         return;
     }
     let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
-    let atm = Atmosphere { threshold: 1.0, reset_below: Some(1e-7), cold_below: Some(1e-5), profile: Some((4.0, 3.0)), pressure_floor: Some(1e-20) };
+    let atm = Atmosphere { threshold: 1.0, reset_below: Some(1e-7), cold_below: Some(1e-5), profile: Some((4.0, 3.0)), pressure_floor: Some(1e-20), ..Atmosphere::default() };
     let rho_atm = 1e-14;
     let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.3, 0.0, 0.0], velocity: [0.2, 0.0, 0.0] };
     let o = [0.0; 3];
@@ -989,16 +989,18 @@ fn gpu_superluminal_faces_and_failure_ring_match_cpu() {
 /// the cold recovery where α < 0.2, the cap on |S|, the excision, strong-field and covered resets, a zeroed face flux,
 /// inflow through the outer boundary, the finest box moved after the second step), coupled and Cowling: after every
 /// coarse step every value equals the processor's bit for bit, and so does the budget (every count and every sum).
+/// Also with `failed_recovery = "keep_density"` (0.9.3: D kept, S and τ recomputed; its rest mass 0).
 #[test]
 fn gpu_rest_mass_budget_matches_cpu() {
     if !gpu_available() {
         println!("GF22 skipped: no GPU device");
         return;
     }
+    use numerical_relativity::fluid3d::FailedRecovery;
     use numerical_relativity::fluid_budget::scenario;
-    for cowling in [true, false] {
+    for (cowling, failed) in [(true, FailedRecovery::Atmosphere), (false, FailedRecovery::Atmosphere), (true, FailedRecovery::KeepDensity), (false, FailedRecovery::KeepDensity)] {
         let make = || {
-            let mut f = scenario::tree(cowling);
+            let mut f = scenario::tree_with(cowling, failed);
             scenario::force(&mut f);
             f
         };
@@ -1017,8 +1019,55 @@ fn gpu_rest_mass_budget_matches_cpu() {
             assert_eq!(gpu.budget().to_text(), cpu.budget.to_text(), "cowling {cowling}, step {step}: the budgets differ");
         }
         assert!(cpu.budget.cells.iter().all(|c| *c > 0) && cpu.budget.zero_fluxes > 0);
-        println!("GF22 rest-mass budget (cowling {cowling}): 0 of {total} values differ over {} coarse steps, the budgets equal: {}", scenario::steps(cowling), cpu.budget.summary());
+        if failed == FailedRecovery::KeepDensity {
+            assert_eq!(cpu.budget.mass[numerical_relativity::fluid_budget::Path::ResetBelow as usize], 0.0);
+        }
+        println!("GF22 rest-mass budget ({failed:?}, cowling {cowling}): 0 of {total} values differ over {} coarse steps, the budgets equal: {}", scenario::steps(cowling), cpu.budget.summary());
     }
+}
+
+/// GF24: `failed_recovery = "keep_density"` (0.9.3) on one level (the vertex-centred fluid coupled to Z4c, a star
+/// with the benchmark's fallbacks): points with |S| ten times τ + D at D = 5·10⁻⁷ near the star's surface fail to
+/// recover; their D is kept and S and τ recomputed (the GPU's `fluid_update_prim`). After every step every value
+/// equals the processor's bit for bit, and the treatment acted (the default's run differs).
+#[test]
+fn gpu_keep_density_matches_cpu_on_one_level() {
+    use numerical_relativity::fluid3d::{Atmosphere, FailedRecovery, FluidZ4c};
+    if !gpu_available() {
+        println!("GF24 skipped: no GPU device");
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+    let (n, h) = (33, 0.5);
+    let one = |failed: FailedRecovery| {
+        let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), failed_recovery: failed, ..Atmosphere::default() };
+        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|x| tov.at(x).0);
+        let mut f = numerical_relativity::fluid3d::Fluid3d::with_atmosphere(GammaLaw { gamma: 2.0 }, &g, 1e-10, atm, |x| tov.at(x).1);
+        // unrecoverable points (|S| ten times τ + D) at D = 5e-7, just outside the star (radius about 8)
+        for (ix, iy, iz) in [(16 + 18, 16, 16), (16, 16 - 18, 16), (16 + 13, 16 + 13, 16)].map(|(a, b, c): (usize, usize, usize)| (a.min(n - 4), b.max(3), c)) {
+            let p = (ix * n + iy) * n + iz;
+            let d = 5e-7;
+            f.u[p] = [d, 10.0 * d * 2.0, 0.0, 0.0, d].map(|v| v * f.metric[p].sqrtg);
+        }
+        FluidZ4c { grid: g, fluid: f, params: Z4cParams::default(), eps_ko: 0.1 }
+    };
+    let (mut fz, mut fz0) = (one(FailedRecovery::KeepDensity), one(FailedRecovery::Atmosphere));
+    let mut gz = crate::fluid::GpuFluidZ4c::new(&fz).unwrap();
+    let bits = |a: &[[f64; 5]], b: &[[f64; 5]]| a.iter().flatten().zip(b.iter().flatten()).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+    for step in 0..3 {
+        fz.step(0.25 * h).unwrap();
+        fz0.step(0.25 * h).unwrap();
+        gz.step(0.25 * h).unwrap();
+        let (u, q) = gz.download_fluid().unwrap();
+        let z = gz.download_z4c().unwrap();
+        let dz = fz.grid.raw().iter().zip(&z).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+        assert_eq!((bits(&fz.fluid.u, &u), bits(&fz.fluid.q, &q), dz), (0, 0, 0), "step {step}");
+    }
+    let acted = bits(&fz.fluid.u, &fz0.fluid.u);
+    let (m, m0) = (fz.fluid.rest_mass(), fz0.fluid.rest_mass());
+    println!("GF24 keep_density on one level (33 points, h = 0.5), coupled: 0 values differ over 3 steps; it changes {acted} values; rest mass {m:.9e} against {m0:.9e} with the atmosphere");
+    assert!(acted > 0 && m > m0, "keep_density did not act");
 }
 
 /// GF23: a copy of the failure ring that the card cannot make switches the ring off with a note instead of ending the

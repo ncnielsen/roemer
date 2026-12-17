@@ -64,7 +64,7 @@ pub const COLD_RECOVERY_MAX_LORENTZ: f64 = 10.0;
 /// arXiv:2311.04989, sec. 3.5, eqs. 27–28; Daszuta & Cook 2024, arXiv:2406.05126, sec. 1.3). The radially
 /// decreasing floor is the Einstein Toolkit's GRHydro `atmo_falloff_radius` and `atmo_falloff_power`: ρ_atm(r) =
 /// ρ_atm (r₀/max(r, r₀))ⁿ, so that the far atmosphere of a large grid carries a negligible rest mass.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Atmosphere {
     /// A cell whose D (undensitized) is at or below `threshold` ρ_atm(x) is reset to the atmosphere at rest
     /// (default 100).
@@ -81,11 +81,70 @@ pub struct Atmosphere {
     /// The recovery's lowest pressure (the Newton iteration's floor; default 10⁻¹⁶, above the atmosphere's own
     /// pressure for floors below 10⁻¹⁰, so that cells near such a floor cannot be recovered and are reset).
     pub pressure_floor: Option<f64>,
+    /// What a failed recovery with D below `reset_below` gives (`failed_recovery`, release 0.9.3): the atmosphere
+    /// (default), or the cell corrected with its rest mass kept ([`FailedRecovery::KeepDensity`]).
+    pub failed_recovery: FailedRecovery,
 }
+
+/// What a failed primitive recovery below `reset_below` gives (`[fluid.atmosphere] failed_recovery`).
+///
+/// Why: the CPU analogue of the merger benchmark (0.9.2's rest-mass budget, `budget_analogue_cpu.toml`, to t = 300)
+/// lost 3.1·10⁻⁴ of its rest mass, 85 % of it in these resets: star-surface cells whose energy τ is smaller than
+/// their motion needs (no pressure fits), each reset deleting its D. The codes we compare with keep D there.
+/// RePrimAnd (Kastaun, Kalinani & Ciolfi 2021, PRD 103, 023018, arXiv:2005.01821) solves in μ = 1/(hW) with D and
+/// S fixed and ε limited to the equation of state's range at ρ = D/W, so that a state with too little energy is
+/// projected onto the valid one by recomputing the evolved variables from the corrected primitives: "only the
+/// recomputed conserved energy τ changes, while S and D stay the same" (sec. III.A, the "typical harmless"
+/// violation 2: star surfaces moving through vacuum); the velocity is kept below a limit by rescaling. GR-Athena++'s
+/// PrimitiveSolver (Cook et al. 2023, arXiv:2311.04989, app. A) likewise resets only τ to its cold floor, "all
+/// other variables left untouched", and resets W above W_max.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FailedRecovery {
+    /// Reset to the atmosphere at rest (D deleted): the treatment of the releases before 0.9.3.
+    #[default]
+    Atmosphere,
+    /// D kept; ε at its minimum (the cold recovery's pressure at ρ = D/W), the velocity from S and D,
+    /// u = W v = |S|/(D h), its Lorentz factor at most [`COLD_RECOVERY_MAX_LORENTZ`]; at the end of the step S and
+    /// τ are recomputed from these primitives (D exactly as it was), so the cell's energy rises to what its motion
+    /// needs and its rest mass stays on the grid.
+    KeepDensity,
+}
+
+impl FailedRecovery {
+    /// The run-file name (`failed_recovery = "…"`).
+    pub fn name(self) -> &'static str {
+        match self {
+            FailedRecovery::Atmosphere => "atmosphere",
+            FailedRecovery::KeepDensity => "keep_density",
+        }
+    }
+
+    /// The treatment of a run-file name.
+    pub fn parse(s: &str) -> Option<Self> {
+        [FailedRecovery::Atmosphere, FailedRecovery::KeepDensity].into_iter().find(|f| f.name() == s)
+    }
+}
+
+/// The fixed-point iterations of the keep-density correction for h(ρ = D/W) (the cold enthalpy at a star's surface
+/// differs from 1 by about 10⁻⁴, so the iteration converges by that factor per step; a fixed count, as on the GPU).
+pub const KEEP_DENSITY_ITERATIONS: usize = 3;
 
 impl Default for Atmosphere {
     fn default() -> Self {
-        Self { threshold: 100.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None }
+        Self { threshold: 100.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None, failed_recovery: FailedRecovery::Atmosphere }
+    }
+}
+
+/// Written by hand: part of a run's checkpoint identity, `failed_recovery` printed only when not the default, so
+/// that checkpoints of runs before 0.9.3 stay valid.
+impl std::fmt::Debug for Atmosphere {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("Atmosphere");
+        d.field("threshold", &self.threshold).field("reset_below", &self.reset_below).field("cold_below", &self.cold_below).field("profile", &self.profile).field("pressure_floor", &self.pressure_floor);
+        if self.failed_recovery != FailedRecovery::Atmosphere {
+            d.field("failed_recovery", &self.failed_recovery);
+        }
+        d.finish()
     }
 }
 
@@ -106,16 +165,18 @@ impl Atmosphere {
         }
     }
 
-    /// The six values of the GPU's `ATM_` parameters (gpu/src/fluid.cu): the threshold, the fallbacks' densities
-    /// (−1: not given), the profile's r₀ (0: none) and power, the pressure floor (−1: not given).
-    pub fn gpu_params(&self) -> [f64; 6] {
+    /// The seven values of the GPU's `ATM_` parameters (gpu/src/fluid.cu): the threshold, the fallbacks' densities
+    /// (−1: not given), the profile's r₀ (0: none) and power, the pressure floor (−1: not given), the failed
+    /// recovery's treatment (0: atmosphere, 1: keep density).
+    pub fn gpu_params(&self) -> [f64; 7] {
         let (r0, power) = self.profile.unwrap_or((0.0, 0.0));
-        [self.threshold, self.reset_below.unwrap_or(-1.0), self.cold_below.unwrap_or(-1.0), r0, power, self.pressure_floor.unwrap_or(-1.0)]
+        let keep = if self.failed_recovery == FailedRecovery::KeepDensity { 1.0 } else { 0.0 };
+        [self.threshold, self.reset_below.unwrap_or(-1.0), self.cold_below.unwrap_or(-1.0), r0, power, self.pressure_floor.unwrap_or(-1.0), keep]
     }
 
     /// The pointwise physics with the floor `rho` (the local ρ_atm(x)) and this treatment.
     pub(crate) fn valencia<'a>(&self, eos: &'a Eos, rho: f64) -> Valencia<'a> {
-        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16) }
+        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16), keep_density: self.failed_recovery == FailedRecovery::KeepDensity }
     }
 }
 
@@ -300,18 +361,23 @@ impl Fluid3d {
     /// where the recovery fails; elsewhere a failed recovery is an error, with the point and its lapse. The GPU's
     /// `fluid_to_prim` and `fluid_update_prim` make the same decisions.
     fn recover(&mut self, p: usize, u: &Cons5) -> Result<Prim5, String> {
+        self.recover_path(p, u).map(|(q, _)| q)
+    }
+
+    /// [`Fluid3d::recover`], with the path of [`Valencia::to_prim_path`] (None for the excision).
+    fn recover_path(&mut self, p: usize, u: &Cons5) -> Result<(Prim5, Option<crate::fluid_budget::Path>), String> {
         let val = self.atm.valencia(&self.eos, self.rho_atm_at(p));
         let atm = [val.rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
         let inside = self.inside_horizon(p);
         if self.metric[p].alpha < self.excision_lapse && inside {
             self.excised = true;
-            return Ok(atm);
+            return Ok((atm, None));
         }
-        match val.to_prim(&self.metric[p], u, &self.q[p]) {
-            Ok(q) => Ok(q),
+        match val.to_prim_path(&self.metric[p], u, &self.q[p]) {
+            Ok(r) => Ok(r),
             Err(_) if inside => {
                 self.excised = true;
-                Ok(atm)
+                Ok((atm, None))
             }
             Err(e) => {
                 let [x, y, z] = self.coords(p);
@@ -402,10 +468,15 @@ impl Fluid3d {
     fn update_primitives(&mut self) -> Result<(), String> {
         for p in 0..self.u.len() {
             let u = self.u[p];
-            self.q[p] = self.recover(p, &u)?;
+            let why;
+            (self.q[p], why) = self.recover_path(p, &u)?;
             // keep atmosphere cells consistent
             if self.q[p][0] <= self.rho_atm_at(p) && self.q[p][1..4].iter().all(|v| *v == 0.0) {
                 self.u[p] = self.to_cons(&self.metric[p], &self.q[p]);
+            } else if why == Some(crate::fluid_budget::Path::ResetBelow) {
+                // failed_recovery = "keep_density": S and τ from the corrected primitives, D as it was
+                let c = self.to_cons(&self.metric[p], &self.q[p]);
+                keep_density_projection(&mut self.u[p], &c);
             }
         }
         Ok(())
@@ -440,6 +511,12 @@ impl Fluid3d {
     }
 }
 
+/// The keep-density projection ([`FailedRecovery::KeepDensity`]): the cell's S and τ from `c`, the conserved variables
+/// of its corrected primitives, its D (`u[0]`) exactly as it was (so its rest mass is unchanged).
+pub(crate) fn keep_density_projection(u: &mut Cons5, c: &Cons5) {
+    u[1..5].copy_from_slice(&c[1..5]);
+}
+
 /// The pointwise Valencia physics of a fluid (its equation of state, [`Eos`], by reference: a piecewise polytrope's
 /// table is a few hundred bytes) with an atmosphere: conserved ↔ primitive variables, fluxes
 /// with their characteristic speeds, geometric sources. Shared by the vertex-centred [`Fluid3d`] and the
@@ -455,6 +532,8 @@ pub(crate) struct Valencia<'a> {
     pub(crate) cold_below: f64,
     /// The recovery's lowest pressure.
     pub(crate) p_min: f64,
+    /// A failed recovery below `reset_below` keeps D ([`FailedRecovery::KeepDensity`]) instead of the atmosphere.
+    pub(crate) keep_density: bool,
 }
 
 impl<'a> Valencia<'a> {
@@ -523,6 +602,16 @@ impl<'a> Valencia<'a> {
             Ok(q) => q,
             // at low density (the star's surface layer) a failed recovery is reset to atmosphere;
             // inside the matter it is an error
+            // or, with failed_recovery = "keep_density", corrected with D kept (reported as ResetBelow: the cell's
+            // S and τ are then recomputed from these primitives, CellFluid::update_primitives)
+            Err(_) if d < self.reset_below && self.keep_density => {
+                let (rho, v, p) = self.kept_density(d, smag);
+                if rho < self.rho_atm {
+                    return Ok(([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()], Some(Path::Floor)));
+                }
+                let f = if smag > 0.0 { v / smag } else { 0.0 };
+                return Ok(([rho, su[0] * f, su[1] * f, su[2] * f, p], Some(Path::ResetBelow)));
+            }
             Err(_) if d < self.reset_below => return Ok(([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()], Some(Path::ResetBelow))),
             // a thin surface layer (up to 10⁶ ρ_atm) can be left by truncation error with less energy
             // than its motion needs (negative internal energy): no pressure fits. Cold recovery: the
@@ -557,6 +646,29 @@ impl<'a> Valencia<'a> {
         // v^i = S^i / (τ + D + p)
         let e = tau + d + q1.p;
         Ok(([q1.rho, su[0] / e, su[1] / e, su[2] / e, q1.p], why))
+    }
+
+    /// The keep-density correction of a failed recovery ([`FailedRecovery::KeepDensity`]) with conserved density `d`
+    /// and momentum |S| = `smag`: (ρ, |v|, p) with ρ = D/W, ε at its minimum (p the cold recovery's pressure at ρ),
+    /// u = W v = |S|/(D h) (S = ρ h W² v = D h W v, τ not used: it is what was too small), W at most
+    /// [`COLD_RECOVERY_MAX_LORENTZ`]. The GPU's `fl_kept_density`, the same operations.
+    pub(crate) fn kept_density(self, d: f64, smag: f64) -> (f64, f64, f64) {
+        let wmax = COLD_RECOVERY_MAX_LORENTZ;
+        let mut h = self.eos.enthalpy(d, self.eos.cold_recovery_pressure(d));
+        for _ in 0..KEEP_DENSITY_ITERATIONS {
+            let u = smag / (d * h);
+            let w = (1.0 + u * u).sqrt().min(wmax);
+            let rho = d / w;
+            h = self.eos.enthalpy(rho, self.eos.cold_recovery_pressure(rho));
+        }
+        let mut u = smag / (d * h);
+        let mut w = (1.0 + u * u).sqrt();
+        if w > wmax {
+            w = wmax;
+            u = (wmax * wmax - 1.0).sqrt();
+        }
+        let rho = d / w;
+        (rho, u / w, self.eos.cold_recovery_pressure(rho))
     }
 
     /// Whether [`Valencia::to_prim`] caps |S| for the state `u` (|S| ≥ τ + D above the floor, with τ > 0): the same
@@ -1138,7 +1250,7 @@ mod tests {
         let v = Valencia::new(&eos, 1e-10);
         assert_eq!((v.threshold, v.reset_below, v.cold_below), (100.0, 1e4 * 1e-10, 1e6 * 1e-10));
         assert!(Atmosphere::default().is_default() && !a.is_default());
-        assert_eq!(a.gpu_params(), [100.0, -1.0, -1.0, 10.0, 3.0, -1.0]);
+        assert_eq!(a.gpu_params(), [100.0, -1.0, -1.0, 10.0, 3.0, -1.0, 0.0]);
     }
 
     /// The paths of the rest-mass budget (`crate::fluid_budget::Path`) that `Valencia::to_prim_path` reports, with
@@ -1173,6 +1285,76 @@ mod tests {
         assert!(v.to_prim_path(&flat, &bad(1e-3), &guess).is_err());
     }
 
+    /// `failed_recovery = "keep_density"` (0.9.3): a failed recovery below `reset_below` keeps D (ρ W = D), takes the
+    /// cold pressure at ρ and the velocity from S and D (S recomputed from the primitives is the capped S), its
+    /// Lorentz factor at most `COLD_RECOVERY_MAX_LORENTZ`; the projected state (S and τ from the primitives, D as it
+    /// was) gives the same primitives again; τ is raised. Reported as `ResetBelow`; the
+    /// default and the other paths are unchanged.
+    #[test]
+    fn keep_density_keeps_the_rest_mass_of_a_failed_recovery() {
+        use crate::fluid_budget::Path;
+        let flat = Metric { g: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], gi: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], sqrtg: 1.0, k: [0.0; 6], alpha: 1.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
+        // a curved metric too (√γ ≠ 1, off-diagonal terms)
+        let g = [1.3, 0.1, 0.0, 1.2, -0.05, 1.1];
+        let curved = Metric { g, gi: crate::z4c::inverse(&g), sqrtg: crate::z4c::det(&g).sqrt(), ..flat };
+        let guess = [1e-3, 0.0, 0.0, 0.0, 1e-4];
+        for eos in [Eos::from(GammaLaw { gamma: 2.0 }), Eos::Hybrid(crate::eos::Hybrid { cold: crate::eos::PiecewisePolytrope::builtin("sly").unwrap(), gamma_th: 1.8 })] {
+            let base = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), ..Atmosphere::default() };
+            let keep = Atmosphere { failed_recovery: FailedRecovery::KeepDensity, ..base };
+            let (v0, v) = (base.valencia(&eos, 1e-10), keep.valencia(&eos, 1e-10));
+            for m in [flat, curved] {
+                let sg = m.sqrtg;
+                // |S| ten times τ + D (capped to it: W about 2), along (1, 0.3, −0.2) (its size in the metric's norm)
+                // and along (0.1, 1, 0.01)
+                for dir in [[1.0, 0.3, -0.2], [0.1, 1.0, 0.01]] {
+                    let (tau, f) = (5e-7, 10.0);
+                    let d = 5e-7;
+                    let n = (0..3).map(|i| (0..3).map(|j| dir[i] * m.gi[SYM[i][j]] * dir[j]).sum::<f64>()).sum::<f64>().sqrt();
+                    let k = f * (tau + d) / n;
+                    let u: Cons5 = [d, k * dir[0], k * dir[1], k * dir[2], tau].map(|x| x * sg);
+                    assert_eq!(v0.to_prim_path(&m, &u, &guess).unwrap().1, Some(Path::ResetBelow));
+                    let (q, why) = v.to_prim_path(&m, &u, &guess).unwrap();
+                    assert_eq!(why, Some(Path::ResetBelow));
+                    let c = v.to_cons(&m, &q);
+                    let w = c[0] / sg / q[0];
+                    assert!((c[0] / u[0] - 1.0).abs() < 1e-14, "D {:e} against {:e}", c[0], u[0]);
+                    assert_eq!(q[4], eos.cold_recovery_pressure(q[0]));
+                    // S from the primitives is the (capped) S, in size and direction
+                    let lim = (1.0 - 1e-10) * (u[4] + u[0]) / sg;
+                    let norm = |x: &Cons5, y: &Cons5| (0..3).map(|i| (0..3).map(|j| x[1 + i] / sg * m.gi[SYM[i][j]] * y[1 + j] / sg).sum::<f64>()).sum::<f64>();
+                    let smag = norm(&c, &c).sqrt();
+                    assert!((smag / lim - 1.0).abs() < 1e-10, "|S| {smag:e} against {lim:e}");
+                    assert!((norm(&c, &u) / (smag * norm(&u, &u).sqrt()) - 1.0).abs() < 1e-12, "the direction of S");
+                    assert!((w - 1.0) > 0.5 && w < COLD_RECOVERY_MAX_LORENTZ, "W = {w}");
+                    assert!(c[4] > u[4], "τ raised: {:e} against {:e}", c[4], u[4]);
+                    assert!(q[0] < d && q[0] > d / COLD_RECOVERY_MAX_LORENTZ * (1.0 - 1e-15));
+                    // the projected state gives the same primitives again (by the plain recovery, or, where the
+                    // Newton iteration's tolerance is below the round-off of ε at the cold minimum, the correction)
+                    let mut proj = u;
+                    keep_density_projection(&mut proj, &c);
+                    assert_eq!(proj[0].to_bits(), u[0].to_bits());
+                    let (q2, why2) = v.to_prim_path(&m, &proj, &q).unwrap();
+                    assert!(why2.is_none() || why2 == Some(Path::ResetBelow), "{why2:?}");
+                    for k in 0..5 {
+                        let scale = if k == 0 || k == 4 { q[k].abs() } else { q[1..4].iter().map(|x| x.abs()).fold(0.0, f64::max) };
+                        assert!((q2[k] - q[k]).abs() <= 1e-6 * scale, "{k}: {:e} against {:e}", q2[k], q[k]);
+                    }
+                }
+                // a speed above the limit (|S| = 50 D: such a state recovers or meets the floor before it fails, so the
+                // correction itself): W = 10
+                let (rho, vv, p) = v.kept_density(5e-7, 2.5e-5);
+                assert!((rho * COLD_RECOVERY_MAX_LORENTZ / 5e-7 - 1.0).abs() < 1e-15 && (vv - (99.0f64).sqrt() / 10.0).abs() < 1e-15);
+                assert_eq!(p, eos.cold_recovery_pressure(rho));
+                // the other paths are those of the default, bit for bit
+                for u in [[1e-3, 1e-5, 0.0, 0.0, 1e-4], [1e-9, 0.0, 0.0, 0.0, 1e-12], [1e-6, 0.0, 0.0, 0.0, -1e-6], [5e-5, 5e-4, 0.0, 0.0, 5e-5]] {
+                    let u: Cons5 = u.map(|x| x * sg);
+                    let (a, b) = (v0.to_prim_path(&m, &u, &guess).unwrap(), v.to_prim_path(&m, &u, &guess).unwrap());
+                    assert_eq!((a.0.map(f64::to_bits), a.1), (b.0.map(f64::to_bits), b.1));
+                }
+            }
+        }
+    }
+
     /// The recovery's decisions with the atmosphere's options, on flat space: D at or below threshold × ρ_atm gives
     /// the atmosphere at rest; a state whose energy is below what its motion needs (τ < D(W − 1), no pressure fits:
     /// the star-surface cells of the low-floor runs) gives the atmosphere below `reset_below`, the cold recovery
@@ -1182,7 +1364,7 @@ mod tests {
     fn recovery_resets_and_falls_back_by_the_given_densities() {
         let eos = Eos::from(GammaLaw { gamma: 2.0 });
         let flat = Metric { g: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], gi: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], sqrtg: 1.0, k: [0.0; 6], alpha: 1.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
-        let atm = Atmosphere { threshold: 1.0, reset_below: Some(1e-8), cold_below: Some(1e-5), profile: None, pressure_floor: Some(1e-24) };
+        let atm = Atmosphere { threshold: 1.0, reset_below: Some(1e-8), cold_below: Some(1e-5), profile: None, pressure_floor: Some(1e-24), ..Atmosphere::default() };
         let v = atm.valencia(&eos, 1e-14);
         let floor = [1e-14, 0.0, 0.0, 0.0, v.atm_pressure()];
         let guess = [1e-3, 0.0, 0.0, 0.0, 1e-4];

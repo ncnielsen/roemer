@@ -206,6 +206,7 @@ reset_below = 1e-6       # failed recoveries below this density become atmospher
 cold_below = 1e-4        # ... below this one take the cold recovery (default 1e6 rho_atm)
 pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
 profile = { r0 = 60.0, power = 3 }   # a floor falling off beyond r0 (default: none)
+failed_recovery = "atmosphere"       # below reset_below: "atmosphere" (default) or "keep_density" (D kept; 0.9.3)
 ```
 
 `[fluid]` and `[fluid.atmosphere]` are new in release 0.9; `excision_lapse` was `[evolution]

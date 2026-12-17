@@ -85,6 +85,7 @@
 //! reset_below = 1e-6       # a failed recovery with D below this becomes atmosphere (default 1e4 rho_atm)
 //! cold_below = 1e-4        # ... below this takes the cold recovery (default 1e6 rho_atm)
 //! pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
+//! failed_recovery = "atmosphere"   # below reset_below: "atmosphere" (default) or "keep_density" (D kept)
 //! profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
 //! ```
 //! `[fluid]` is laid out for what 0.10 adds: the tabulated nuclear equation of state as one more kind of
@@ -779,7 +780,7 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<crate::fluid3d::Atmosphere, Stri
         Some(toml::Value::Table(t)) => t,
         Some(_) => return Err("[fluid.atmosphere] must be a table".into()),
     };
-    check_keys(at, SEC, &["threshold", "reset_below", "cold_below", "pressure_floor", "profile"])?;
+    check_keys(at, SEC, &["threshold", "reset_below", "cold_below", "pressure_floor", "profile", "failed_recovery"])?;
     let d = crate::fluid3d::Atmosphere::default();
     let threshold = num(at, SEC, "threshold", Some(d.threshold))?;
     if threshold.is_nan() || threshold < 1.0 {
@@ -817,7 +818,11 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<crate::fluid3d::Atmosphere, Stri
         }
     };
     let pressure_floor = density("pressure_floor")?;
-    Ok(crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor })
+    let failed_recovery = match at.get("failed_recovery") {
+        None => crate::fluid3d::FailedRecovery::default(),
+        Some(v) => v.as_str().and_then(crate::fluid3d::FailedRecovery::parse).ok_or(format!("[{SEC}] failed_recovery: \"atmosphere\" or \"keep_density\""))?,
+    };
+    Ok(crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery })
 }
 
 /// Notes on a run file that parses: older key names that are still accepted (each a line for the user).
@@ -1639,9 +1644,16 @@ radius = 10.0
         // naming the default threshold is the default
         assert!(!format!("{:?}", parse(&format!("{star}threshold = 100\n")).unwrap().evolution).contains("atmosphere"));
         let r = parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\nprofile = {{ r0 = 60.0, power = 3 }}\npressure_floor = 1e-22\n")).unwrap();
-        let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22) };
+        let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22), ..Atmosphere::default() };
         assert_eq!(r.evolution.atmosphere, want);
         assert!(format!("{:?}", r.evolution).contains("atmosphere: Atmosphere { threshold: 1.0"));
+        // failed_recovery (0.9.3): the default named is the default (the same identity); keep_density in the identity
+        let named = parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\nprofile = {{ r0 = 60.0, power = 3 }}\npressure_floor = 1e-22\nfailed_recovery = \"atmosphere\"\n")).unwrap();
+        assert_eq!(format!("{named:?}"), format!("{r:?}"));
+        assert!(!format!("{r:?}").contains("failed_recovery"));
+        let keep = parse(&format!("{star}failed_recovery = \"keep_density\"\n")).unwrap();
+        assert_eq!(keep.evolution.atmosphere, Atmosphere { failed_recovery: crate::fluid3d::FailedRecovery::KeepDensity, ..Atmosphere::default() });
+        assert!(format!("{:?}", keep.evolution).contains("pressure_floor: None, failed_recovery: KeepDensity }"));
         // the profile as a table of its own
         assert_eq!(parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\npressure_floor = 1e-22\n[fluid.atmosphere.profile]\nr0 = 60.0\npower = 3\n")).unwrap(), r);
         for (bad, msg) in [
@@ -1653,6 +1665,8 @@ radius = 10.0
             ("profile = { r0 = 1.0, power = 3, centre = 0 }", "unknown key 'centre'"),
             ("pressure_floor = -1e-20", "pressure_floor"),
             ("floor = 1e-20", "[fluid.atmosphere]: unknown key 'floor'"),
+            ("failed_recovery = \"cold\"", "failed_recovery: \"atmosphere\" or \"keep_density\""),
+            ("failed_recovery = 1", "failed_recovery: \"atmosphere\" or \"keep_density\""),
         ] {
             let e = parse(&format!("{star}{bad}\n")).unwrap_err();
             assert!(e.contains(msg), "{bad}: {e}");
