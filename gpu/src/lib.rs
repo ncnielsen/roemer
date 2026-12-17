@@ -30,6 +30,7 @@ mod emulate;
 pub mod fluid;
 pub mod fluid_tree;
 pub mod poisson;
+pub mod proca;
 pub mod refine;
 pub mod refine_tree;
 pub use refine::{refined_stepper, GpuRefined};
@@ -511,9 +512,12 @@ pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::z4c_gr
 }
 
 /// The GPU form of a built-in matter model other than Maxwell (which the default kernels hold): the complex scalar
-/// field. `None` for vacuum, Maxwell and matter this crate does not know.
+/// field and the Proca field. `None` for vacuum, Maxwell and matter this crate does not know.
 pub fn builtin_gpu_matter(m: &dyn numerical_relativity::matter::Matter) -> Option<Box<dyn GpuMatter>> {
     let any = m.as_any()?;
+    if let Some(p) = any.downcast_ref::<numerical_relativity::proca::ProcaField>() {
+        return Some(Box::new(*p));
+    }
     any.downcast_ref::<numerical_relativity::complex_scalar::ComplexScalarField>().map(|c| Box::new(*c) as Box<dyn GpuMatter>)
 }
 
@@ -692,7 +696,7 @@ impl GpuZ4c {
     }
 
     /// The GPU grid of a processor grid, with the kernels of its matter: vacuum and Maxwell built in, and the
-    /// built-in matter models found by [`builtin_gpu_matter`] (the complex scalar field of boson stars).
+    /// built-in matter models found by [`builtin_gpu_matter`] (the complex scalar field of boson stars, the Proca field of Proca stars).
     pub fn for_grid(g: &numerical_relativity::z4c_grid::Z4cGrid, storage: Storage) -> Result<Self, String> {
         match g.matter().and_then(builtin_gpu_matter) {
             Some(m) => Self::with_matter(g.n(), g.h(), g.raw(), storage, &*m),

@@ -20,5 +20,6 @@
 - [Neutron stars: the perfect fluid](fluids.md)
 - [Binary neutron stars: importing LORENE data](lorene.md)
 - [Boson stars: the complex scalar field](boson-stars.md)
+- [Proca stars: the complex massive vector field](proca-stars.md)
 - [What the tests guarantee](validation.md)
 - [Reproducing the study](reproducing.md)

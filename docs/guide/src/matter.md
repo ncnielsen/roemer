@@ -7,7 +7,9 @@ curved slice.
 
 A massless scalar field is built in: `numerical_relativity::matter::ScalarField` (CPU) with
 its CUDA in `numerical_relativity_gpu::SCALAR_FIELD_CUDA` (GPU, bit for bit), and so is a complex scalar field with
-a potential, the matter of boson stars (`numerical_relativity::complex_scalar`, see [Boson stars](boson-stars.md)).
+a potential, the matter of boson stars (`numerical_relativity::complex_scalar`, see [Boson stars](boson-stars.md)),
+and a complex massive vector field, the matter of Proca stars (`numerical_relativity::proca`, see
+[Proca stars](proca-stars.md)).
 The rest of this
 chapter shows how to write your own model, first for the processor and then for the graphics card, using
 that scalar field as the running example.

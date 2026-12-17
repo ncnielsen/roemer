@@ -26,7 +26,7 @@
 //! puncture_points = 17     # each puncture also tags a box of this many points around it (default: chain_points with chains_from, else 0)
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
-//! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", or a kind a study provides (its keys kept as a table)
+//! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", or a kind a study provides (its keys kept as a table)
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
@@ -154,6 +154,18 @@
 //! central_amplitude = 0.17
 //! position = [-16.0, 0.0, 0.0]
 //! velocity = [0.1, 0.0, 0.0]
+//! phase = 0.0
+//! ```
+//!
+//! Proca stars (roadmap 0.11; [`crate::proca::star`], the field [`crate::proca`]), on every box:
+//! ```toml
+//! [initial_data]
+//! kind = "proca_star"
+//! kappa = 1.0              # damping of the Gauss constraint (default 1)
+//! [[initial_data.star]]
+//! frequency = 0.9          # or central_potential = |Φ_c| (physical units)
+//! position = [0.0, 0.0, 0.0]
+//! velocity = [0.0, 0.0, 0.0]
 //! phase = 0.0
 //! ```
 //!
@@ -438,6 +450,9 @@ pub enum InitialDataSpec {
     /// Boson stars (roadmap 5i): equilibrium stars of the complex scalar field, placed, boosted and superposed
     /// ([`crate::boson_star`]); the grids carry the field as matter.
     BosonStar(crate::boson_star::BosonStarSpec),
+    /// Proca stars (roadmap 0.11): equilibrium stars of the complex Proca field, placed, boosted and superposed
+    /// ([`crate::proca::star`]); the grids carry the field as matter.
+    ProcaStar(crate::proca::star::ProcaStarSpec),
     /// A kind provided by a study crate: its name and the section's other keys, unparsed.
     Other { kind: String, table: toml::Table },
 }
@@ -474,6 +489,7 @@ impl InitialDataSpec {
             Self::Stars { stars, .. } => stars.iter().map(|s| s.position).collect(),
             Self::Lorene(x) => x.star_centres.clone(),
             Self::BosonStar(b) => b.stars.iter().map(|s| s.position).collect(),
+            Self::ProcaStar(p) => p.stars.iter().map(|s| s.position).collect(),
             _ => Vec::new(),
         }
     }
@@ -510,6 +526,7 @@ impl std::fmt::Debug for InitialDataSpec {
             }
             Self::Lorene(x) => f.debug_tuple("Lorene").field(x).finish(),
             Self::BosonStar(x) => f.debug_tuple("BosonStar").field(x).finish(),
+            Self::ProcaStar(x) => f.debug_tuple("ProcaStar").field(x).finish(),
             Self::Other { kind, table } => f.debug_struct("Other").field("kind", kind).field("table", table).finish(),
         }
     }
@@ -669,7 +686,8 @@ pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 10] = {
                 ("unbound", Text),
             ],
         ),
-        // the boson number (Noether charge) of the complex scalar field and its largest |φ| (roadmap 5i)
+        // the boson number (Noether charge) of the complex scalar field and its largest |φ| (roadmap 5i), or the Noether
+        // charge of the Proca field and its largest |Φ|
         ("noether", &[]),
     ]
 };
@@ -1218,6 +1236,51 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
                 return Err(format!("[initial_data] dr = {dr}: the radial step of the equilibrium solve, 0 < dr ≤ 0.05"));
             }
             InitialDataSpec::BosonStar(BosonStarSpec { potential, superposition, stars, dr })
+        }
+        "proca_star" => {
+            use crate::proca::star::{ProcaStarSpec, StarChoice, StarSpec};
+            check_keys(id, "initial_data", &["kind", "kappa", "dr", "star"])?;
+            let list = match id.get("star") {
+                Some(toml::Value::Array(a)) if !a.is_empty() => a,
+                _ => return Err("[initial_data] kind = \"proca_star\" needs at least one [[initial_data.star]]".into()),
+            };
+            let mut stars = Vec::new();
+            for (i, v) in list.iter().enumerate() {
+                let sec = format!("initial_data.star {}", i + 1);
+                let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
+                check_keys(t, &sec, &["central_potential", "frequency", "position", "velocity", "phase"])?;
+                let choice = match (t.contains_key("central_potential"), t.contains_key("frequency")) {
+                    (true, false) => {
+                        let p = num(t, &sec, "central_potential", None)?;
+                        if !(p > 0.0) {
+                            return Err(format!("[[{sec}]] central_potential must be positive"));
+                        }
+                        StarChoice::CentralPotential(p)
+                    }
+                    (false, true) => {
+                        let w = num(t, &sec, "frequency", None)?;
+                        if !(w > 0.8 && w < 1.0) {
+                            return Err(format!("[[{sec}]] frequency = {w}: fundamental Proca stars have 0.81 < ω < 1 (Brito et al. 2016); use 0.8 < ω < 1"));
+                        }
+                        StarChoice::Frequency(w)
+                    }
+                    _ => return Err(format!("[[{sec}]] give one of central_potential and frequency")),
+                };
+                let st = StarSpec { choice, position: vec3(t, &sec, "position")?, velocity: vec3(t, &sec, "velocity")?, phase: num(t, &sec, "phase", Some(0.0))? };
+                if st.velocity.iter().map(|v| v * v).sum::<f64>() >= 0.81 {
+                    return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity));
+                }
+                stars.push(st);
+            }
+            let kappa = num(id, "initial_data", "kappa", Some(1.0))?;
+            if !(kappa >= 0.0) {
+                return Err(format!("[initial_data] kappa = {kappa}: the damping rate of the Gauss constraint, κ ≥ 0"));
+            }
+            let dr = num(id, "initial_data", "dr", Some(1e-3))?;
+            if !(dr > 0.0 && dr <= 0.05) {
+                return Err(format!("[initial_data] dr = {dr}: the radial step of the equilibrium solve, 0 < dr ≤ 0.05"));
+            }
+            InitialDataSpec::ProcaStar(ProcaStarSpec { stars, kappa, dr })
         }
         "" => return Err("[initial_data] kind is required".into()),
         other => {
