@@ -32,6 +32,18 @@ Rotation has been studied for other things: a complex scalar field built so that
 **Before starting, check again that nobody has done it.** List the papers that cite the four works in the table (`https://inspirehep.net/api/literature?q=refersto:recid:…`)
 and read every new one. On 16 Dec there were 29 and 17 for the first two, none with rotating light **[checked]**. The July 2026 group is the likeliest to do it next.
 
+### Added 17 Dec 2026 (literature check, accepted by the Author)
+From `literature_check_2026-12-17.md`:
+- **Two outcomes to read the results against (Q3):** the spin going to zero at the threshold, as for the scalar field and the radiation fluid, or approaching
+  the maximum at an extremal threshold, as proven for charged collapse (Kehle & Unger, arXiv:2402.10190) and simulated by East (arXiv:2511.20567), who names
+  rotating matter approaching extremal Kerr as the open analogue. Q3 reports which of the two the light follows.
+- **A prediction to test (Q5):** without symmetry, the modes carrying angular momentum may die away towards the axisymmetric critical solution (Pretorius,
+  arXiv:2612.21206). Near the threshold, look for the energy splitting off the centre.
+- **An extra diagnostic:** the compactness of rotating near-threshold states against the hoop conjecture (Croft, García-Moreno & Pani, arXiv:2611.13266,
+  who call for faster-rotating matter than dust). Measured on data the study already produces.
+- **Optional, stage 2:** trace the threshold against κ with automatic differentiation (Bambague et al., arXiv:2610.01964), if bisection proves too costly.
+- Repeat the literature check at Gate 1.
+
 ## 2. The experiment: one knob for the rotation
 
 A short pulse comes in from all sides, focuses at the origin and leaves again. It is an exact solution of Maxwell's equations in flat space, the tightest focus
