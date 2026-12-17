@@ -1,0 +1,18 @@
+! NSE (nuclear statistical equilibrium, no interaction) grid: low densities, twice the final
+! resolution. Density 10^-13.3 .. 10^-1.0 fm^-3 (the merged table starts at 10^-13.17 fm^-3 =
+! 113 g/cm^3 with rho = n m_n), temperature 10^-3.2 .. 10^2.5 MeV, proton fraction as SNA.
+! Note: the NSE README calls -3 < log10(T) < 2.5 "safe" and warns that the code gets slower
+! as T decreases; our lowest decade (log10 T = -3.2 .. -3.0) is outside that range.
+! Grid: 739 x 343 x 133 points.
+&space_list
+yp_min      =  0.0049D0,
+yp_max      =  0.6649D0,
+Yp_spacing  =  0.005D0,
+log10n_min  = -13.3d0,
+log10n_max  =  -1.0d0,
+steps_per_decade_in_n  =  60.D0,
+log10T_min  =  -3.2d0,
+log10T_max  =   2.5d0,
+steps_per_decade_in_T  =  60.D0,
+/
+

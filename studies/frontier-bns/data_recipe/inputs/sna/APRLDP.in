@@ -1,0 +1,93 @@
+! SNA input for the APRLDP table (APR low-density phase only: no transition to the
+! high-density, pion-condensed phase). Copied from SROEOS/APR (bitbucket.org/andschn/apreos,
+! SNA/input/list_APR.in at commit f0fc21f) with three changes, marked "recipe":
+!   filename_base / output_directory -> APRLDP,
+!   write_solutions_to_file -> .false. (ASCII debug output not needed),
+!   ldp_only = .true. (SNA/src/bulk_matter/potential.f90: moves the LDP->HDP transition to
+!   n = 1e10 fm^-3, i.e. never; the flag was added in commit 180edd5, the commit of the
+!   published APRLDP tables).
+! Parameters p1..p21: Schneider, Constantinou, Muccioli & Prakash 2019 (PRC 100, 025803,
+! arXiv:1901.09652), Table I. 02_make_aprldp_table.sh checks that the coefficient and surface
+! blocks are identical to the repository's list_APR.in before it runs.
+! (gfortran: keep an empty line after each '/'.)
+&TABLE_INPUT
+!
+! Set table file name base
+!
+  make_hdf5_table = .true.,
+  write_solutions_to_file = .false.,   ! recipe
+  filename_base   = "APRLDP",          ! recipe
+  output_directory= "EOS_APRLDP",      ! recipe
+  include_muons   = .FALSE.,
+  ldp_only        = .TRUE.             ! recipe
+/
+
+&SKYRME_TYPE
+!
+! Skyrme parametrization type
+!  0 - Standard Skyrme
+!  1 - Simplified Skyrme
+!
+  Skyrme_parametrization_type  = 0,
+  non_local_terms              = 1,
+! Default constants: 0 uses exp constraints for m_n, m_p, m_alpha, b_alpha
+!                    1 uses L&S values for m_n, m_p, m_alpha, b_alpha
+  Use_default_constants        = 0,
+/
+
+  &SKYRME_COEFFICIENTS
+!
+! quantities that should be given for most general Skyrme parametrization
+! Calculation of nuclear physics properties is done according to Phys. Rep. 411 325 (2005)
+!
+  Coeff_p =    337.200d0,
+              -382.000d0,
+                89.800d0,
+                 0.457d0,
+               -59.000d0,
+               -19.100d0,
+               214.600d0,
+              -384.000d0,
+                 6.400d0, 
+                69.000d0,
+               -33.000d0,
+                 0.350d0,
+                 0.000d0,
+                 0.000d0,
+               287.000d0,
+                -1.540d0,
+               175.000d0,
+                -1.450d0,
+                 0.320d0,
+                 0.195d0,
+                 0.000d0,
+/
+
+&SURFACE_PROPERTIES
+!
+! Determine whether surface fitting should be calculated explicitly
+!  or use pre-calculated fit values.
+!  Pre-calculated values must be given in this list if fit_surface = .true.
+!  For Skyrme_parametrization_type  = 1 or 3
+!  must set fit_surface = .true.
+!
+  fit_surface    = .false.  ! If true  calculate surface properties and fit
+                            ! If dalse use values below
+  surface_sigma   =   1.196671647087186E+00,     ! in  MeV fm^-2
+  surface_q       =   1.121152477091560E+01,
+  surface_lambda  =   3.120430164663295E+00,
+  surface_p       =   1.611252296616181E+00,
+
+!  surface_sigma   =   1.195424585742382E+00,    ! in  MeV fm^-2
+!  surface_q       =   2.065781195968922E+01,
+!  surface_lambda  =   3.381707813813619E+00,
+!  surface_p       =   1.676197693593950E+00,
+/
+
+
+&HEAVY_NUCLEI_SIZE
+  fix_heavy_nuclei_size = .false.,
+  A00 = 60., 
+
+/
+
