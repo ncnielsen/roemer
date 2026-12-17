@@ -7,6 +7,14 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Electromagnetic fields on the refinement tree: boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
+  layout) keep the run's matter (`Z4cGrid::empty_box`, `Z4cGrid::empty_like_with`); `RefinedTree::puncture_layout_with`
+  and `RefinedTree::layout_with_matter` build layouts whose boxes carry a matter model such as `Maxwell`, and
+  `RefinedTree::fill_em` sets E and B in every box. On the GPU, `GpuZ4c::for_grid` builds a box with its grid's
+  matter (`builtin_gpu_matter`, through the new `Matter::as_any`), used by `GpuRefinedTree` and `GpuRefined`; a
+  Maxwell tree that follows, merges and regrids equals the processor bit for bit (test GR11, emulated). A weak light
+  pulse through a nested tree against the exact solution: `solver/tests/tree_light.rs`. Runs without matter are
+  unchanged bit for bit.
 - The checkpoint container of 0.10 (module `checkpoint`, not yet used by any runner): one binary format for every
   system, `"ROEMERCK"`, container version, a TOML header and named sections (version, kind f64 or bytes, length,
   CRC-32 each), `"END."` and a CRC-32 of the whole file. Atomic writes (`.tmp`, fsync, rename; the previous file

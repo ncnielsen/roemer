@@ -733,7 +733,10 @@ mod tests {
         let mut t = RefinedTree::new(layout).unwrap();
         t.fill_from_adm(pulse);
         t.fill_em(em);
-        let all_maxwell = |t: &RefinedTree| t.levels.iter().flatten().all(|nd| nd.grid.has_maxwell() && nd.grid.raw().len() == 28 * nd.grid.n().pow(3));
+        // fields per point from the matter itself (22 Z4c fields plus its own)
+        let st = crate::z4c::Z4C_FIELDS + crate::matter::Matter::field_names(&Maxwell).len();
+        let nm = st - crate::z4c::Z4C_FIELDS;
+        let all_maxwell = |t: &RefinedTree| t.levels.iter().flatten().all(|nd| nd.grid.has_maxwell() && nd.grid.raw().len() == st * nd.grid.n().pow(3));
         assert!(all_maxwell(&t));
         let mut x = 4.8;
         let mut merges = 0;
@@ -750,8 +753,8 @@ mod tests {
                 let (old, o, nb) = &before[1];
                 let c = (nb - 1) / 2;
                 let idx: Vec<usize> = (0..3).map(|k| ((o[k] - m.origin[k]) / m.grid.h() + (m.grid.n() - 1) as f64 / 2.0).round() as usize).collect();
-                let (bo, bm) = (((c * nb + c) * nb + c) * 28, m.grid.index(idx[0], idx[1], idx[2]));
-                for f in Z_E..Z_E + 6 {
+                let (bo, bm) = (((c * nb + c) * nb + c) * st, m.grid.index(idx[0], idx[1], idx[2]));
+                for f in Z_E..Z_E + nm {
                     assert_eq!(old[bo + f].to_bits(), m.grid.raw()[bm + f].to_bits(), "field {f}");
                 }
             }
@@ -764,7 +767,7 @@ mod tests {
         assert!(rep.changed);
         assert!(all_maxwell(&t));
         t.step(0.2, &params, 0.1);
-        let e = t.levels.iter().flatten().flat_map(|nd| nd.grid.raw().chunks_exact(28).map(|v| v[Z_E].abs())).fold(0.0f64, f64::max);
+        let e = t.levels.iter().flatten().flat_map(|nd| nd.grid.raw().chunks_exact(st).map(|v| v[Z_E].abs())).fold(0.0f64, f64::max);
         assert!(e > 1e-5 && e.is_finite(), "largest |E^x| {e}");
         // a checkpoint layout with a box that is not there yet
         let mut lay: Vec<Vec<(usize, [f64; 3], usize)>> = t.levels.iter().map(|l| l.iter().map(|nd| (nd.grid.n(), nd.origin, nd.parent)).collect()).collect();

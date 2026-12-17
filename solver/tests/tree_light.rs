@@ -3,8 +3,8 @@
 //! Against the exact solution: the field errors on every level, and the energy U and angular momentum J_z on the
 //! coarsest level (which holds the finer boxes' values by restriction).
 //!
-//! The quick test runs the coarse grid to t = 4 (the plan's checked 1.2 %); the ignored one holds the long
-//! version, the coarse and a finer grid to t = 14:
+//! The quick test runs a narrower pulse in a smaller tree; the ignored ones hold the long version (the plan's coarse
+//! grid to t = 14) and the convergence on two spacings:
 //! `cargo test --release -p numerical-relativity --test tree_light -- --ignored --nocapture`
 
 use numerical_relativity::matter::Maxwell;
@@ -173,8 +173,7 @@ fn the_pulse_has_the_studys_energy_and_spin() {
 /// V2, quick (two minutes): a narrower pulse (σ = 1.5, r0 = 6) in a smaller tree (45 points, spacing 0.5 to 0.125,
 /// half-widths 11, 5.5, 2.75) to t = 2, the pulse on its way in through every box: U and J kept to 3 % (2.3 % with
 /// this coarse spacing for the narrower pulse), the field errors below 5 % on every level and falling with the
-/// spacing from level to level. (The plan's coarse grid to t = 4 gives the checked 1.2 %; that is the long test's
-/// third sample.)
+/// spacing from level to level. (The plan's coarse grid gives the checked 1.2 % at t = 4: the long test.)
 #[test]
 fn light_crosses_the_tree_quick() {
     let samples = run(Packet { sigma: 1.5, r0: 6.0, ..PULSE }, 45, 0.5, 3, 2.0, 2.0);
@@ -187,33 +186,46 @@ fn light_crosses_the_tree_quick() {
     assert!(last.errors.windows(2).all(|w| w[1] < 0.5 * w[0]), "errors per level {:?}", last.errors);
 }
 
-/// V2, long: the plan's pulse (σ = 2, r0 = 8) in, through the centre at t ≈ 8 and out to t = 14 on the plan's
-/// coarse grid (65 points, spacing 0.5, half-widths 16, 8, 4) and its medium one (81 points, spacing 0.4). U and J
-/// kept to 2 % on the coarse grid, and the errors fall at roughly fourth order: (5/4)⁴ ≈ 2.4.
+/// V2, long: the plan's pulse (σ = 2, r0 = 8) in, through the centre at t ≈ 8 and out to t = 14 on the plan's coarse
+/// grid (65 points, spacing 0.5 → 0.125, half-widths 16, 8, 4): U and J kept to 2 % throughout (measured: at most
+/// 1.3 %, 1.2 % at t = 4 as the plan checked for the chain of boxes, 0.9 % at t = 14).
 #[test]
-#[ignore = "hours with four threads: run with --ignored"]
+#[ignore = "about half an hour with four threads: run with --ignored"]
 fn light_crosses_the_tree_to_t14() {
     let coarse = run(PULSE, 65, 0.5, 3, 14.0, 2.0);
-    let fine = run(PULSE, 81, 0.4, 3, 14.0, 2.0);
-    for (c, f) in coarse.iter().zip(&fine) {
+    for c in &coarse {
+        assert!((c.u - 1.0).abs() < 0.02 && (c.j - 1.0).abs() < 0.02, "t {}: U {} J {}", c.t, c.u, c.j);
+    }
+    assert_eq!(coarse.last().unwrap().t, 14.0);
+}
+
+/// V2, convergence: the quick test's narrower pulse (σ = 1.5, r0 = 6) to t = 4, when it lies across all three boxes
+/// (half-widths 12, 6, 3), on spacings 0.5 and 0.4 (49 and 61 points): the field errors on every box and the
+/// deviations of U and J fall at roughly fourth order, (5/4)⁴ ≈ 2.4.
+#[test]
+#[ignore = "about twenty minutes with four threads: run with --ignored"]
+fn light_on_the_tree_converges() {
+    let p = Packet { sigma: 1.5, r0: 6.0, ..PULSE };
+    let coarse = run(p, 49, 0.5, 3, 4.0, 2.0);
+    let fine = run(p, 61, 0.4, 3, 4.0, 2.0);
+    for (c, f) in coarse.iter().zip(&fine).skip(1) {
         assert_eq!(c.t, f.t);
         let ratios: Vec<String> = c.errors.iter().zip(&f.errors).map(|(a, b)| format!("{:.2}", a / b)).collect();
         println!(
-            "t {:5.2}: U loss {:.2e} / {:.2e} = {:.2}, J loss {:.2e} / {:.2e} = {:.2}, field error ratios {}",
+            "t {:4.1}: U − 1: {:.2e} / {:.2e} = {:.2}, J − 1: {:.2e} / {:.2e} = {:.2}, field error ratios per box {}",
             c.t,
-            1.0 - c.u,
-            1.0 - f.u,
-            (1.0 - c.u) / (1.0 - f.u),
-            1.0 - c.j,
-            1.0 - f.j,
-            (1.0 - c.j) / (1.0 - f.j),
+            c.u - 1.0,
+            f.u - 1.0,
+            (c.u - 1.0) / (f.u - 1.0),
+            c.j - 1.0,
+            f.j - 1.0,
+            (c.j - 1.0) / (f.j - 1.0),
             ratios.join(" ")
         );
     }
     let (c, f) = (coarse.last().unwrap(), fine.last().unwrap());
-    assert!((c.u - 1.0).abs() < 0.02 && (c.j - 1.0).abs() < 0.02, "coarse: U {} J {}", c.u, c.j);
-    assert!((c.u - 1.0).abs() / (f.u - 1.0).abs() > 1.8 && (c.j - 1.0).abs() / (f.j - 1.0).abs() > 1.8, "U and J do not converge");
+    assert!((c.u - 1.0) / (f.u - 1.0) > 2.0 && (c.j - 1.0) / (f.j - 1.0) > 2.0, "U and J: {} → {}, {} → {}", c.u, f.u, c.j, f.j);
     for l in 0..c.errors.len() {
-        assert!(c.errors[l] / f.errors[l] > 1.8, "level {l}: field errors {} and {}", c.errors[l], f.errors[l]);
+        assert!(c.errors[l] / f.errors[l] > 2.0, "box {l}: field errors {} and {}", c.errors[l], f.errors[l]);
     }
 }
