@@ -641,7 +641,7 @@ __device__ void matter_radiative(int f, double* asym, double* speed);
 // u holds the x-planes [x0, x0 + nxl) of every field (field stride nxl·n²); (ix, iy, iz)
 // are global indices. The whole grid is x0 = 0, nxl = n.
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
-                              int n, int x0, int nxl, int nf, double h, double eps_ko,
+                              int n, int x0, int nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta,
                               int evolve_lapse, int harmonic, int evolve_shift, double* rv_out) {
     long npts = (long)nxl * n * n;
@@ -720,9 +720,23 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
     double out[NZ4C];
     z4c_rhs(uu, d, adv, mt, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, out);
     double scale = eps_ko / (64.0 * h);
+    // shift-weighted dissipation (Z4cGrid::rhs): σ_a = σ₀ + c_p |β^a| along axis a
+    double sig[3];
+    for (int a = 0; a < 3; a++) sig[a] = eps_ko + ko_shift * fabs(beta[a]);
     for (int f = 0; f < nf; f++) {
         double rv = f < NZ4C ? out[f] : m_out[f - NZ4C];
-        if (eps_ko != 0.0) {
+        if (ko_shift != 0.0) {
+            double s = 0.0;
+            long q = Q(f);
+            for (int a = 0; a < 3; a++) {
+                long sa = S[a];
+#define V(k) u[q + (k) * sa]
+                double st = V(3) - 6.0 * V(2) + 15.0 * V(1) - 20.0 * V(0) + 15.0 * V(-1) - 6.0 * V(-2) + V(-3);
+#undef V
+                s += sig[a] * st;
+            }
+            rv += s / (64.0 * h);
+        } else if (eps_ko != 0.0) {
             double s = 0.0;
             long q = Q(f);
             for (int a = 0; a < 3; a++) {
@@ -739,7 +753,7 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
 }
 
 extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double* __restrict__ r,
-                                            int n, int band, int nf, double h, double eps_ko,
+                                            int n, int band, int nf, double h, double eps_ko, double ko_shift,
                                             double kappa1, double kappa2, double eta,
                                             int evolve_lapse, int harmonic, int evolve_shift) {
     int m = n - 2 * band;
@@ -749,7 +763,7 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
     long npts = (long)n * n * n;
     long p = ((long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
-    z4c_rhs_point(u, ix, iy, iz, n, 0, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    z4c_rhs_point(u, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
     for (int f = 0; f < nf; f++) r[(long)f * npts + p] = rv[f];
 }
 
@@ -1071,24 +1085,24 @@ __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, int
 // corrupted the stage without an error (found on an RX 9070 XT, 12 Dec 2026); NVRTC inlines it anyway.
 __device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
                                int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
-                               double eps_ko, double kappa1, double kappa2, double eta,
+                               double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
                                int evolve_lapse, int harmonic, int evolve_shift, int newrad, double* rv) {
     bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
     if (!edge) {
-        z4c_rhs_point(u, ix, iy, iz, n, x0, nxl, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+        z4c_rhs_point(u, ix, iy, iz, n, x0, nxl, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
         return;
     }
     double ri[NF_MAX];
     if (newrad) {
         int jx = clamp_band(ix, n, band), jy = clamp_band(iy, n, band), jz = clamp_band(iz, n, band);
-        z4c_rhs_point(u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
+        z4c_rhs_point(u, jx, jy, jz, n, x0, nxl, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, ri);
     }
     band_rhs_point(u, x0, nxl, w, ix, iy, iz, gp, n, band, nf, h, newrad, ri, rv);
 }
 
 extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* __restrict__ du,
                                           const double* __restrict__ w, int n, int band, int nf, double h,
-                                          double eps_ko, double kappa1, double kappa2, double eta,
+                                          double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
                                           int evolve_lapse, int harmonic, int evolve_shift, int newrad,
                                           double a, double dt) {
     long npts = (long)n * n * n;
@@ -1096,7 +1110,7 @@ extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* 
     if (p >= npts) return;
     int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
     double rv[NF_MAX];
-    lsrk_rhs_point(u, 0, n, w, ix, iy, iz, p, n, band, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
+    lsrk_rhs_point(u, 0, n, w, ix, iy, iz, p, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
     for (int f = 0; f < nf; f++) {
         long q = (long)f * npts + p;
         du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
@@ -1145,7 +1159,7 @@ __device__ __forceinline__ long face_entry(int a, int s, const int* j, int band,
 extern "C" __global__ void z4c_rk4_interior(const double* __restrict__ x, const double* __restrict__ y,
                                             double* __restrict__ out, double* __restrict__ acc,
                                             double* __restrict__ face, int keep_faces,
-                                            int n, int band, int nf, double h, double eps_ko,
+                                            int n, int band, int nf, double h, double eps_ko, double ko_shift,
                                             double kappa1, double kappa2, double eta,
                                             int evolve_lapse, int harmonic, int evolve_shift,
                                             int stage, double c_out, double c_acc) {
@@ -1156,7 +1170,7 @@ extern "C" __global__ void z4c_rk4_interior(const double* __restrict__ x, const 
     long npts = (long)n * n * n;
     long p = ((long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
-    z4c_rhs_point(x, ix, iy, iz, n, 0, n, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    z4c_rhs_point(x, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
     for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
     if (!keep_faces) return;
     const int j[3] = {ix, iy, iz};
@@ -1203,7 +1217,7 @@ extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const doub
 extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int ux0, int unx,
                                                double* __restrict__ du, int dx0, int dnx,
                                                const double* __restrict__ w, int n, int band, int nf, double h,
-                                               double eps_ko, double kappa1, double kappa2, double eta,
+                                               double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
                                                int evolve_lapse, int harmonic, int evolve_shift, int newrad,
                                                double a, double dt) {
     long nn = (long)n * n;
@@ -1213,7 +1227,7 @@ extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int
     int iz = pd % n, iy = (pd / n) % n, ix = dx0 + (int)(pd / nn);
     long gp = ((long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
-    lsrk_rhs_point(u, ux0, unx, w, ix, iy, iz, gp, n, band, nf, h, eps_ko, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
+    lsrk_rhs_point(u, ux0, unx, w, ix, iy, iz, gp, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
     for (int f = 0; f < nf; f++) {
         long q = (long)f * npd + pd;
         du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];

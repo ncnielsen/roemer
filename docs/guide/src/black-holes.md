@@ -109,6 +109,13 @@ moving-puncture gauge:
 The conformal factor χ = ψ⁻⁴ vanishes at a puncture, so the right-hand side uses
 max(χ, `CHI_FLOOR` = 10⁻⁶), which leaves everything above that unchanged.
 
+**Dissipation.** Every evolved variable gets sixth-order Kreiss–Oliger dissipation of strength σ₀ (`[evolution]
+dissipation`, 0.1 by default). As an option, `[evolution] dissipation_shift_weight = "8/3"` weights it by the
+shift, σᵢ = σ₀ + c_p |βⁱ| along each axis xⁱ (arXiv:2612.25040, Eq. 45, per direction as its Sec. V.5.3 says for
+three dimensions), which adds dissipation where the shift is large, around the horizon, and leaves the far zone,
+where β falls off, as it was. It is off by default; see [Run files](run-files.md) for the details, and note there
+that our upwinded advection already carries an equal amount of the same kind of dissipation.
+
 ## BSSN
 
 Our black holes are evolved with Z4c, but much of the published work on binaries used BSSN, and when you compare

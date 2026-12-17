@@ -129,6 +129,7 @@ impl Gauge {
             harmonic_shift: self.shift == Shift::Harmonic,
             driver_unit: false,
             scheme: crate::z4c::Scheme::Z4c,
+            ko_shift_weight: 0.0,
         }
     }
 }

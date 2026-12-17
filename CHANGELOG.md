@@ -6,7 +6,22 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking
+- `Z4cParams` has a new public field, `ko_shift_weight` (0 for the earlier behaviour): code that builds it with every
+  field named must add it (or use `..Z4cParams::default()`).
+
 ### Added
+- Shift-weighted Kreiss–Oliger dissipation (adopted from Carroll, Garey, Hirschmann, Neilsen et al. 2026,
+  arXiv:2612.25040, Eq. 45, Sec. V.5.3 and Appendix C.3), an option that is off by default: `[evolution]
+  dissipation_shift_weight = c_p` (a number in [0, 10], or `"8/3"`, the value for fourth-order operators) makes the
+  sixth-order dissipation along each axis xⁱ σᵢ = σ₀ + c_p |βⁱ|, at every point and Runge–Kutta stage with the
+  stage's shift, σ₀ being `dissipation`; per direction in three dimensions, as the paper states, and without a cap.
+  For Z4c, CCZ4, Z4cc and BSSN, on single grids and refined trees, on the processor and in the GPU kernels (the
+  same operations, bit for bit; emulated tests GP20 and GR11). In code it is `Z4cParams::ko_shift_weight`. Files
+  without the key run bit for bit as before and keep their checkpoint identities; with it, the key is part of the
+  numerics (a branch may change it). Our advection is upwinded, which already carries this much dissipation
+  implicitly (the paper's Eq. 71), so the option doubles the shift-proportional part. A demonstration on a single
+  puncture: `benchmarks/shift_weighted_dissipation/`.
 - The checkpoint container of 0.10 (module `checkpoint`, not yet used by any runner): one binary format for every
   system, `"ROEMERCK"`, container version, a TOML header and named sections (version, kind f64 or bytes, length,
   CRC-32 each), `"END."` and a CRC-32 of the whole file. Atomic writes (`.tmp`, fsync, rename; the previous file

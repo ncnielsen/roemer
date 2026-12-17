@@ -126,6 +126,7 @@ initial_lapse = "pre-collapsed"    # or "one"
 t_end = 40.0
 courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1
+# dissipation_shift_weight = "8/3"   # optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); off when not given
 device = "cpu"           # or "gpu": the same results bit for bit, through roemer
 
 [[observe]]
@@ -353,6 +354,18 @@ negative ε amplifies the shortest waves, and above about 0.93/courant the time 
 puncture's horizon (radius about m/2 for bare mass m) must lie inside the domain and be no larger than the finest box
 around it.
 
+**Shift-weighted dissipation** (`[evolution] dissipation_shift_weight`, new in 0.10, off by default): the
+Kreiss–Oliger strength along each axis xⁱ becomes σᵢ = σ₀ + c_p |βⁱ| at every point and Runge–Kutta stage, with σ₀
+the `dissipation` and βⁱ the shift of that stage. It is the dissipation of Carroll, Garey, Hirschmann, Neilsen et
+al. 2026 (arXiv:2612.25040, Eq. 45 and Sec. V.5.3; Appendix C.3 for c_p), who use it to suppress noise near the
+horizon; in three dimensions it applies per direction, as there. The value is a number between 0 and 10 or the text
+`"8/3"`: c_p = 8/3 is the strength of the sixth-order dissipation hidden in a one-point upwinded fourth-order
+advection stencil, which matches our operators (32/15 belongs to sixth order). There is no cap. Note that our
+advection terms are already upwinded in that way, so the weight adds the same amount again on top of what the
+stencil carries; the paper's runs with the weight used centred (compact) advection. Without the key every run is
+bit for bit as before and checkpoints keep their identity; with it, the key is part of the numerics, so a branch
+may switch it on or off.
+
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
 - one group per observer, with one dataset per column.
@@ -382,7 +395,7 @@ roemer run --out branches --from bns_t1650.ckpt bns_ko02.toml
 The branch starts from the checkpoint's state at its time and evolves with the numerics of its own run file. It is
 available for stars on refined levels (refined fluid runs, processor and GPU alike).
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `courant`, `t_end` and `device`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `courant`, `t_end` and `device`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
   `[fluid.atmosphere]` table; and the gauge's parameters (`lapse`, `shift`, `eta`, `kappa1`, `kappa2`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on
