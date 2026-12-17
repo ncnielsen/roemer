@@ -95,10 +95,16 @@ cannot read the new format.
 ### Run files from Rust
 
 `numerical_relativity::runner::run_with` runs a parsed run file as `roemer run` does. Its options are built from
-`RunOptions::default()` with setters (`checkpoint_minutes`, `stop_after_steps`, `branch_from`, `tagger`, `backend`);
+`RunOptions::default()` with setters (`checkpoint_minutes`, `stop_after_steps`, `branch_from`, `tagger`, `backend`, `registry`);
 for `[evolution] device = "gpu"` pass a GPU backend, `numerical_relativity_gpu::GpuBackend` (or
 `numerical_relativity_gpu::gpu_options()`, which is `RunOptions::default()` with it). The backend is one trait,
 `runner::Backend`, that makes the GPU stepper of each system from the processor objects and the run file.
+
+A run file that uses an extension's pieces (its initial data, tables or observers) is read against the program's
+registry, `runfile::parse_with(text, &registry)`, and run with `RunOptions::default().registry(registry)`; the
+registry also checks and describes the file (`registry.validate(&rf)`, `registry.describe(&rf)`). `runfile::parse`
+and the runner's functions without one know the built-in pieces. See
+[Extending the software](extensions.md#pieces-of-format-2-run-files-the-registry).
 
 ## Measurements on a grid
 
@@ -119,5 +125,6 @@ radiated energy and angular momentum. The full API is on
 
 ## Extensions
 
-If your study has grown its own run files, you can add it to `roemer` as an extension rather than writing a
-separate program: see [Extending the software](extensions.md).
+If your study needs its own initial data, matter or measurements in ordinary run files, or has grown run files of
+its own, you can add it to `roemer` as an extension rather than writing a separate program: see
+[Extending the software](extensions.md).
