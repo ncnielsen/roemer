@@ -12,7 +12,7 @@ rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
 # results, logs and run queues stay in the repository, not in the published package
-exclude = ["results/", "runs/phase_b/", "runs/phase_c/", "*.log", "*.sh"]
+exclude = ["results/", "runs/phase_b/", "runs/phase_c/", "*.log", "*.sh", "tests/golden_pump.rs"]
 
 [dependencies]
 numerical-relativity = { path = "../../solver", version = "0.9.2" }

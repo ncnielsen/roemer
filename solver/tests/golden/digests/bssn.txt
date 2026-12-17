@@ -1,0 +1,7 @@
+# golden digests of case bssn (solver/tests/golden/mod.rs); summary lines are not compared
+output 54011e5bfe12a8a87caac59c76e7ad928ed9caf44e65c39b85b1b76588d908f8
+files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+result completed
+# attr result = completed to t = 0.6
+# series constraints: 4 rows x 3 columns; last row (first 6) 6.000000e-1 1.077251e-1 1.563446e-2
+# series track: 4 rows x 7 columns; last row (first 6) 6.000000e-1 -1.949709e0 5.780110e-2 5.013799e-2 1.949702e0 4.249837e-2

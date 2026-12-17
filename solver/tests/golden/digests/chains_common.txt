@@ -1,0 +1,8 @@
+# golden digests of case chains_common (solver/tests/golden/mod.rs); summary lines are not compared
+output 0e11f86a9ae2ae283c5f64352488fd5efb910ac5f8ae4e48f6acfd866ac0c1c9
+files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+result completed
+# attr result = completed to t = 0.4
+# series horizon_2: 3 rows x 17 columns; last row (first 6) 4.000000e-1 1.073595e0 2.888451e-1 6.626496e-1 -4.610482e-4 4.905950e-9
+# series horizon_3: 3 rows x 17 columns; last row (first 6) 4.000000e-1 7.974249e-1 2.808296e-1 5.446888e-1 -4.726209e-6 -1.442928e-3
+# series track: 3 rows x 7 columns; last row (first 6) 4.000000e-1 -2.998661e-1 5.000000e-2 5.000000e-2 2.998661e-1 5.000000e-2

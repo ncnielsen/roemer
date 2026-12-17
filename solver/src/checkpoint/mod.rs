@@ -27,6 +27,9 @@
 //! observers' (`observer/…`, where NaN rows and warm starts are legitimate) must be finite.
 
 pub mod crc32;
+pub mod identity;
+pub mod identity_v1;
+pub mod legacy;
 pub mod sha256;
 
 use crc32::Crc32;

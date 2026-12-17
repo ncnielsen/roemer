@@ -11,6 +11,8 @@ readme = "../README.md"
 rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
+# the golden corpus and its fixture checkpoints (megabytes) are repository tests, not part of the published crate
+exclude = ["tests/golden/", "tests/fixtures/", "tests/golden_runs.rs", "tests/legacy_fixtures.rs", "tests/identity_v1_golden.rs"]
 
 [dependencies]
 rayon = "1"

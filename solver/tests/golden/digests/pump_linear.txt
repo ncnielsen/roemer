@@ -1,0 +1,6 @@
+# golden digests of case pump_linear (solver/tests/golden/mod.rs); summary lines are not compared
+output c8e526926553c78d4b02f1fb430667bb68c7ec6cc69707c15f333ce336e88b84
+files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+result completed
+# 4 samples, n = 17, 6 steps, M_CTT 3.239598799499258e-4
+# last sample Sample { t: 1.5, adm_mass: 0.00037371748369219884, adm_jz: 0.0011292010413463008, inner_jz: [1.378210580110298e-5], theta_rms: 0.0, alpha_min: 0.9991190226327107, em_energy: 0.0020607139000256625, em_jz: [4.186719943684064e-6, 0.0026015557026140453], power: [1.5530230558160828e-13], torque: [4.59109

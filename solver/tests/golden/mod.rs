@@ -1,0 +1,813 @@
+//! The golden corpus (0.10 step 1, P0.1; design `design_0.10_step1.md`, section 7, tests 1 and 3): short runs of
+//! every system that release 0.10 moves onto one run loop, each digested, the digests recorded at the baseline and
+//! asserted after every commit. A regression net, not physics: grids and end times are as small as still exercises
+//! each path (observers, refinement, horizons, excision, tracers, branching, failure snapshots, checkpoints).
+//!
+//! Shared by `solver/tests/golden_runs.rs` (processor) and `gpu/tests/golden_gpu.rs` (the emulated GPU twin,
+//! `--features emulate`), which assert the same digests: the GPU gives the processor's results bit for bit.
+//!
+//! **Digest.** SHA-256 over the run's main output (`<name>.h5`): every attribute (sorted) except `timing`, `time`,
+//! `version`, `git_commit` and `resumed_by` (wall-clock time, program version), path-valued attributes
+//! (`branch_from`, `failure_snapshot`) reduced to their file names; every series (sorted) with its columns and
+//! the bits of every value (NaN written as one canonical NaN: its payload is not a result); and the run's
+//! outcome (completed, or its error message with the output folder replaced). A second digest covers the other
+//! files the run wrote (3D output, failure snapshots), their relative paths and bytes.
+//!
+//! **Recording.** `ROEMER_GOLDEN_RECORD=1 cargo test --release -p numerical-relativity --test golden_runs` writes
+//! `tests/golden/digests/<case>.txt` (and the fixture checkpoints, `tests/fixtures/<case>.ckpt`). Record only on
+//! purpose (an intended change of results), check the summaries, commit them with the change that explains them.
+//!
+//! **Threads.** Cases whose initial data come from a solve with parallel sums (Bowen–York conjugate gradients, the
+//! spectral and XCTS solves; see benchmarks/regression/reference.toml) run in a one-thread pool, so that their
+//! digests do not depend on the machine, and so does the failure case (which of several cells failing in the same
+//! step is reported first depends on the threads); the others are independent of the thread count (checked with
+//! 1, 2 and 4 threads).
+//!
+//! **Resumes.** A run resumed from a fixture must give the straight run's output digest, except for
+//! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output).
+#![allow(dead_code)]
+
+use numerical_relativity::checkpoint::sha256::{hex, Sha256};
+use numerical_relativity::output::RunOutput;
+use numerical_relativity::runner::{run_with, RunOptions};
+use std::path::{Path, PathBuf};
+
+/// One run of the corpus.
+pub struct Case {
+    pub name: &'static str,
+    pub text: String,
+    /// In a one-thread pool (initial data with thread-dependent sums).
+    pub serial: bool,
+    /// A fixture checkpoint is written at this step (`tests/fixtures/<name>.ckpt`), and a test resumes from it.
+    pub fixture: Option<usize>,
+    /// Branched (`--from`) from the checkpoint of case `.0` written at its step `.1`.
+    pub branch: Option<(&'static str, usize)>,
+    /// The emulated GPU twin runs it too.
+    pub gpu: bool,
+    /// The GPU twin compares with digests of its own (`digests/<name>.gpu.txt`): the GPU words this failure's
+    /// message differently (the same cell, box and lapse), and the message is in the output.
+    pub gpu_own_digest: bool,
+}
+
+fn case(name: &'static str, text: &str) -> Case {
+    Case { name, text: text.trim_start().to_string(), serial: false, fixture: None, branch: None, gpu: true, gpu_own_digest: false }
+}
+
+impl Case {
+    fn serial(mut self) -> Self {
+        self.serial = true;
+        self
+    }
+    fn fixture(mut self, step: usize) -> Self {
+        self.fixture = Some(step);
+        self
+    }
+    fn branch(mut self, from: &'static str, step: usize) -> Self {
+        self.branch = Some((from, step));
+        self
+    }
+    fn cpu_only(mut self) -> Self {
+        self.gpu = false;
+        self
+    }
+    fn gpu_own_digest(mut self) -> Self {
+        self.gpu_own_digest = true;
+        self
+    }
+}
+
+/// The corpus.
+pub fn cases() -> Vec<Case> {
+    vec![
+        // vacuum: one Brill–Lindquist black hole on three levels, every vacuum observer
+        case("bl_single", BL_SINGLE),
+        // two Brill–Lindquist black holes close enough for a common horizon, one chain of boxes each (merged)
+        case("chains_common", CHAINS_COMMON),
+        // a binary with adaptive refinement, regridded every two coarse steps
+        case("adaptive", ADAPTIVE),
+        // BSSN on a Bowen–York binary with chains
+        case("bssn", BSSN).serial(),
+        // Bowen–York data solved spectrally
+        case("spectral", SPECTRAL).serial(),
+        // XCTS black holes on three levels
+        case("xcts_bh", XCTS_BH).serial(),
+        // vacuum fixture (NRCKPT05: one box per puncture on level 2, the common-horizon search waiting after a failure)
+        case("fx_vacuum", FX_VACUUM).fixture(3),
+        // one-level TOV collapse: the horizon forms and the excision acts
+        case("tov_collapse", TOV_COLLAPSE),
+        // a TOV star on one level with tracers and 3D fields (fixture NRCKFL01)
+        case("tov_tracers_fields", TOV_TRACERS_FIELDS).fixture(2),
+        // a refined TOV star following its centre, with tracers and fields
+        case("refined_tov", REFINED_TOV),
+        // two boosted stars with one chain of boxes each, Cowling, tracked, tracers
+        case("refined_stars", REFINED_STARS),
+        // a refined collapse with tracers: horizon, excision (fixture NRCKFT01 after the horizon formed)
+        case("refined_collapse", REFINED_COLLAPSE).fixture(REFINED_COLLAPSE_FIXTURE_STEP),
+        // a branch of refined_tov with another Courant factor and dissipation (fixture: the branch's own checkpoint)
+        case("branch_courant", BRANCH_COURANT).branch("refined_tov", 3).fixture(2),
+        // a refined collapse that fails in its first step: the failure snapshot (one thread: which of several failing
+        // cells is reported first depends on the threads)
+        case("failure_snapshot", FAILURE).serial().gpu_own_digest(),
+    ]
+}
+
+/// The step of `refined_collapse`'s fixture: after its horizon formed (so the checkpoint holds the excision).
+pub const REFINED_COLLAPSE_FIXTURE_STEP: usize = 102;
+
+const BL_SINGLE: &str = r#"
+format = 2
+[grid]
+spacing = 0.4
+points = 25
+levels = 3
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.05, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 0.4
+[[observe]]
+kind = "constraints"
+every = 0.2
+r_in = 1.5
+r_out = 2.2
+[[observe]]
+kind = "horizon"
+every = 0.4
+puncture = 1
+r0 = 0.55
+[[observe]]
+kind = "track"
+every = 0.1
+[[observe]]
+kind = "adm"
+every = 0.4
+radius = 3.5
+[[observe]]
+kind = "psi4"
+every = 0.2
+radius = 3.5
+[[observe]]
+kind = "waves"
+every = 0.2
+radii = [3.0, 3.5]
+l_max = 2
+"#;
+
+const CHAINS_COMMON: &str = r#"
+format = 2
+[grid]
+spacing = 0.4
+points = 25
+levels = 3
+chains_from = 2
+chain_points = 17
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-0.3, 0.05, 0.05]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.3, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 0.4
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "horizon"
+every = 0.2
+level = 2
+l_max = 4
+r0 = 1.0
+[[observe]]
+kind = "horizon"
+every = 0.2
+puncture = 1
+level = 2
+r0 = 0.3
+"#;
+
+const ADAPTIVE: &str = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 29
+levels = 3
+adaptive = true
+regrid_every = 2
+criterion = "lapse_gradient"
+threshold = 0.05
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-2.95, 0.05, 0.05]
+[[initial_data.puncture]]
+mass = 0.5
+position = [2.95, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 1.0
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.4
+level = 1
+r_out = 6.0
+"#;
+
+const BSSN: &str = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 25
+levels = 3
+chains_from = 2
+chain_points = 13
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-1.95, 0.05, 0.05]
+momentum = [0.0, 0.1, 0.0]
+[[initial_data.puncture]]
+mass = 0.5
+position = [1.95, 0.05, 0.05]
+momentum = [0.0, -0.1, 0.0]
+[gauge]
+initial_lapse = "pre-collapsed"
+scheme = "bssn"
+eta = 2.0
+[evolution]
+t_end = 0.6
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.2
+level = 1
+r_out = 5.0
+"#;
+
+const SPECTRAL: &str = r#"
+format = 2
+[grid]
+spacing = 0.4
+points = 25
+levels = 2
+[initial_data]
+kind = "punctures"
+solver = "spectral"
+n_a = 12
+n_b = 12
+n_phi = 4
+[[initial_data.puncture]]
+mass = 0.5
+position = [1.05, 0.05, 0.05]
+momentum = [0.0, 0.1, 0.0]
+[[initial_data.puncture]]
+mass = 0.5
+position = [-0.95, 0.05, 0.05]
+momentum = [0.0, -0.1, 0.0]
+spin = [0.0, 0.0, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 0.4
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.2
+level = 1
+r_out = 2.0
+"#;
+
+const XCTS_BH: &str = r#"
+format = 2
+[grid]
+spacing = 0.4
+points = 25
+levels = 3
+[initial_data]
+kind = "xcts"
+omega = [0.0, 0.0, 0.02]
+[[initial_data.black_hole]]
+mass = 0.5
+position = [1.05, 0.05, 0.05]
+momentum = [0.0, 0.1, 0.0]
+[[initial_data.black_hole]]
+mass = 0.5
+position = [-0.95, 0.05, 0.05]
+momentum = [0.0, -0.1, 0.0]
+spin = [0.0, 0.0, 0.05]
+[evolution]
+t_end = 0.4
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.2
+level = 1
+r_out = 2.0
+"#;
+
+const FX_VACUUM: &str = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 21
+levels = 2
+chains_from = 1
+chain_points = 9
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [-2.35, 0.05, 0.05]
+[[initial_data.puncture]]
+mass = 0.5
+position = [2.35, 0.05, 0.05]
+[gauge]
+initial_lapse = "pre-collapsed"
+[evolution]
+t_end = 0.8
+[[observe]]
+kind = "track"
+every = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.4
+level = 1
+r_out = 4.0
+[[observe]]
+kind = "horizon"
+every = 0.2
+level = 1
+l_max = 4
+max_separation = 5.0
+retry_shrink = 0.9
+"#;
+
+const TOV_COLLAPSE: &str = r#"
+format = 2
+[grid]
+spacing = 0.5
+points = 25
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+velocity = -0.45
+[evolution]
+t_end = 16.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+r0 = 0.5
+"#;
+
+const TOV_TRACERS_FIELDS: &str = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 21
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.0
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 8.0
+[[observe]]
+kind = "adm"
+every = 0.5
+radius = 8.0
+[[observe]]
+kind = "horizon"
+every = 0.5
+r0 = 0.5
+[[observe]]
+kind = "fields"
+every = 0.5
+fields = ["rho", "press", "vel", "alpha", "H"]
+[[observe]]
+kind = "tracers"
+every = 0.25
+count = 8
+"#;
+
+const REFINED_TOV: &str = r#"
+format = 2
+[grid]
+spacing = 1.25
+points = 17
+levels = 2
+follow = 1
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.5
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 4.0
+[[observe]]
+kind = "fields"
+every = 0.75
+fields = ["rho", "alpha", "H"]
+[[observe]]
+kind = "tracers"
+every = 0.25
+count = 6
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 4
+integrate_every = 3
+"#;
+
+const REFINED_STARS: &str = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 41
+levels = 2
+chains_from = 1
+chain_points = 21
+[initial_data]
+kind = "stars"
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [-10.0, 0.0, 0.0]
+velocity = [0.0, 0.05, 0.0]
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [10.0, 0.0, 0.0]
+velocity = [0.0, -0.05, 0.0]
+[evolution]
+t_end = 1.0
+cowling = true
+[[observe]]
+kind = "fluid"
+every = 0.5
+[[observe]]
+kind = "track"
+every = 0.5
+[[observe]]
+kind = "constraints"
+every = 0.5
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 10
+"#;
+
+const REFINED_COLLAPSE: &str = r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 17
+levels = 2
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+velocity = -0.3
+[evolution]
+t_end = 22.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+fast_every = 1.0
+r0 = 0.5
+level = 1
+[[observe]]
+kind = "tracers"
+every = 1.0
+count = 6
+"#;
+
+/// refined_tov's file with Courant 0.2 and dissipation 0.3, branched at its step 3 (t = 0.75).
+const BRANCH_COURANT: &str = r#"
+format = 2
+[grid]
+spacing = 1.25
+points = 17
+levels = 2
+follow = 1
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.55
+dissipation = 0.3
+courant = 0.2
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 4.0
+[[observe]]
+kind = "fields"
+every = 0.75
+fields = ["rho", "alpha", "H"]
+[[observe]]
+kind = "tracers"
+every = 0.25
+count = 6
+[[observe]]
+kind = "tracers"
+every = 0.5
+count = 4
+integrate_every = 3
+"#;
+
+/// The unstable star with an inward kick on two coarse levels (h = 1, 0.5): the primitive recovery fails in the first
+/// step (box (1, 0)): the run stops with a failure snapshot.
+const FAILURE: &str = r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 17
+levels = 2
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+velocity = -0.3
+[evolution]
+t_end = 30.0
+[[observe]]
+kind = "fluid"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+r0 = 0.5
+level = 1
+[[observe]]
+kind = "tracers"
+every = 1.0
+count = 6
+"#;
+
+/// The repository's `solver/tests` (found upward from the crate that includes this file: solver, gpu or a study).
+fn solver_tests() -> PathBuf {
+    let mut d = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
+    loop {
+        let t = d.join("solver/tests/golden");
+        if t.is_dir() {
+            return d.join("solver/tests");
+        }
+        assert!(d.pop(), "solver/tests/golden not found above {}", env!("CARGO_MANIFEST_DIR"));
+    }
+}
+
+/// The folder of this file (`solver/tests/golden`).
+pub fn golden_dir() -> PathBuf {
+    solver_tests().join("golden")
+}
+
+/// Where the fixture checkpoints live (`solver/tests/fixtures`).
+pub fn fixtures_dir() -> PathBuf {
+    solver_tests().join("fixtures")
+}
+
+/// Whether this run records (`ROEMER_GOLDEN_RECORD=1`) instead of asserting.
+pub fn recording() -> bool {
+    std::env::var("ROEMER_GOLDEN_RECORD").is_ok_and(|v| v == "1")
+}
+
+/// A fresh scratch folder for one case.
+pub fn scratch(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("roemer_golden_{tag}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// The case's run file on the GPU (`[evolution] device = "gpu"`) or as it is.
+pub fn text_for(c: &Case, gpu: bool) -> String {
+    if gpu { c.text.replace("[evolution]\n", "[evolution]\ndevice = \"gpu\"\n") } else { c.text.clone() }
+}
+
+/// What a case produced.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Digest {
+    /// Over the main output and the outcome.
+    pub output: String,
+    /// Over the other files.
+    pub files: String,
+    /// "completed" or the error (output folder replaced).
+    pub result: String,
+    /// Human-readable lines: each series' rows and last row, the attributes digested.
+    pub summary: Vec<String>,
+}
+
+const SKIPPED_ATTRS: [&str; 5] = ["timing", "time", "version", "git_commit", "resumed_by"];
+const PATH_ATTRS: [&str; 2] = ["branch_from", "failure_snapshot"];
+const CANONICAL_NAN: u64 = 0x7ff8_0000_0000_0000;
+
+fn bits(v: f64) -> u64 {
+    if v.is_nan() { CANONICAL_NAN } else { v.to_bits() }
+}
+
+/// The digest of an output and an outcome (see the module's description).
+pub fn digest_output(o: &RunOutput, result: &str, also_skip: &[&str]) -> (String, Vec<String>) {
+    let mut h = Sha256::new();
+    let mut summary = Vec::new();
+    h.update(format!("result {result}\n").as_bytes());
+    for (k, v) in o.attrs() {
+        if SKIPPED_ATTRS.contains(&k) || also_skip.contains(&k) {
+            continue;
+        }
+        let v = if PATH_ATTRS.contains(&k) { Path::new(v).file_name().map_or(v.to_string(), |f| f.to_string_lossy().into_owned()) } else { v.to_string() };
+        h.update(format!("attr {k}={v}\n").as_bytes());
+        let short: String = v.chars().take(100).collect();
+        summary.push(format!("attr {k} = {}", short.replace('\n', "\\n")));
+    }
+    for (name, s) in o.all_series() {
+        h.update(format!("series {name} {}\n", s.columns.join(",")).as_bytes());
+        for r in &s.rows {
+            for v in r {
+                h.update(&bits(*v).to_le_bytes());
+            }
+        }
+        let last = s.rows.last().map(|r| r.iter().take(6).map(|v| format!("{v:.6e}")).collect::<Vec<_>>().join(" ")).unwrap_or_default();
+        summary.push(format!("series {name}: {} rows x {} columns; last row (first 6) {last}", s.rows.len(), s.columns.len()));
+    }
+    (hex(&h.finish()), summary)
+}
+
+/// The digest of every file under `dir` except the main output `<name>.h5` and the checkpoints.
+pub fn digest_files(dir: &Path, name: &str) -> (String, Vec<String>) {
+    fn walk(base: &Path, d: &Path, out: &mut Vec<PathBuf>) {
+        if let Ok(rd) = std::fs::read_dir(d) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(base, &p, out);
+                } else {
+                    out.push(p.strip_prefix(base).unwrap().to_path_buf());
+                }
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(dir, dir, &mut files);
+    files.retain(|p| p != Path::new(&format!("{name}.h5")) && !p.starts_with("checkpoints"));
+    files.sort();
+    let mut h = Sha256::new();
+    let mut summary = Vec::new();
+    for f in &files {
+        let bytes = std::fs::read(dir.join(f)).unwrap();
+        h.update(format!("file {} {}\n", f.display(), bytes.len()).as_bytes());
+        h.update(&bytes);
+        summary.push(format!("file {} ({} bytes)", f.display(), bytes.len()));
+    }
+    (hex(&h.finish()), summary)
+}
+
+/// Run `rf` text as case `name` into `dir` with `opts`; the outcome as text.
+pub fn run_text(text: &str, name: &str, dir: &Path, opts: &RunOptions) -> String {
+    let rf = numerical_relativity::runfile::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+    match run_with(&rf, name, dir, &[], opts, |_| {}) {
+        Ok(()) => "completed".into(),
+        Err(e) => format!("error: {}", e.replace(&dir.display().to_string(), "<out>")),
+    }
+}
+
+/// Run a closure in a one-thread pool when `serial`.
+pub fn in_pool<T: Send>(serial: bool, f: impl FnOnce() -> T + Send) -> T {
+    if serial { rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(f) } else { f() }
+}
+
+/// Run case `c` straight through in `dir` (on the GPU through `base`'s steppers when `gpu`) and digest it. A
+/// branch first runs its parent to the branch step in `dir/parent`. With `stop_at`, stop there with a checkpoint
+/// (left in `dir/checkpoints`) instead.
+pub fn run_case(c: &Case, dir: &Path, base: &RunOptions, gpu: bool, stop_at: Option<usize>) -> Digest {
+    in_pool(c.serial, || {
+        let mut opts = base.clone();
+        opts.checkpoint_minutes = 1e9;
+        if let Some((parent, step)) = c.branch {
+            let p = cases().into_iter().find(|x| x.name == parent).expect("the branch's parent");
+            let pd = dir.join("parent");
+            let stop = RunOptions { stop_after_steps: Some(step), ..opts.clone() };
+            let r = run_text(&text_for(&p, gpu), parent, &pd, &stop);
+            assert_eq!(r, "completed", "{}: the parent {parent} stopping at step {step}", c.name);
+            let ck = dir.join(format!("{parent}_step{step}.ckpt"));
+            std::fs::rename(pd.join(format!("checkpoints/{parent}.ckpt")), &ck).unwrap();
+            std::fs::remove_dir_all(&pd).unwrap();
+            opts.branch_from = Some(ck);
+        }
+        opts.stop_after_steps = stop_at;
+        let out = dir.join("out");
+        let result = run_text(&text_for(c, gpu), c.name, &out, &opts);
+        digest_dir(&out, c.name, &result, &[])
+    })
+}
+
+/// Control state that the 0.9 refined fluid loop keeps in an output attribute at a checkpoint and does not remove
+/// (finding 5.7; C2 moves it into a checkpoint section): a run resumed from a checkpoint still carries it at the
+/// end, a run straight through never had it. Left out when a resumed run is compared with the straight one.
+pub const RESUME_ONLY_ATTRS: [&str; 1] = ["fluid_budget_pending"];
+
+/// The digest of the run `name` in `out` that ended with `result`, the attributes `also_skip` left out.
+pub fn digest_dir(out: &Path, name: &str, result: &str, also_skip: &[&str]) -> Digest {
+    // (a run refused before it started writes no output: its digest is its outcome's)
+    let o = RunOutput::read(&out.join(format!("{name}.h5"))).unwrap_or_default();
+    let (output, mut summary) = digest_output(&o, result, also_skip);
+    let (files, fs) = digest_files(out, name);
+    summary.extend(fs);
+    Digest { output, files, result: result.to_string(), summary }
+}
+
+/// The digests file of case `name`.
+pub fn digest_path(name: &str) -> PathBuf {
+    golden_dir().join("digests").join(format!("{name}.txt"))
+}
+
+/// Write the digests of case `name`.
+pub fn record(name: &str, d: &Digest) {
+    let mut s = format!("# golden digests of case {name} (solver/tests/golden/mod.rs); summary lines are not compared\noutput {}\nfiles {}\nresult {}\n", d.output, d.files, d.result);
+    for l in &d.summary {
+        s += &format!("# {l}\n");
+    }
+    std::fs::create_dir_all(digest_path(name).parent().unwrap()).unwrap();
+    std::fs::write(digest_path(name), s).unwrap();
+}
+
+/// The recorded (output, files, result) of case `name`.
+pub fn recorded(name: &str) -> (String, String, String) {
+    let text = std::fs::read_to_string(digest_path(name)).unwrap_or_else(|e| panic!("{}: {e} (record with ROEMER_GOLDEN_RECORD=1)", digest_path(name).display()));
+    let get = |k: &str| text.lines().find_map(|l| l.strip_prefix(k).map(|v| v.trim().to_string())).unwrap_or_else(|| panic!("{name}: no `{k}` line"));
+    (get("output "), get("files "), get("result "))
+}
+
+/// Assert that `d` is case `name`'s recorded digest (or record it).
+pub fn check(name: &str, d: &Digest) {
+    if recording() {
+        record(name, d);
+        return;
+    }
+    let (output, files, result) = recorded(name);
+    let show = d.summary.join("\n  ");
+    assert_eq!(d.result, result, "{name}: the outcome changed\n  {show}");
+    assert_eq!(d.output, output, "{name}: the output's digest changed\n  {show}");
+    assert_eq!(d.files, files, "{name}: the other files' digest changed\n  {show}");
+}
+
+/// The fixture checkpoint of case `name`.
+pub fn fixture_path(name: &str) -> PathBuf {
+    fixtures_dir().join(format!("{name}.ckpt"))
+}
+
+/// Resume case `c` from its fixture checkpoint in `dir` (on the GPU when `gpu`) and digest the result. The branch
+/// option is not needed: a run with its own checkpoint resumes from it.
+pub fn resume_fixture(c: &Case, dir: &Path, base: &RunOptions, gpu: bool) -> Digest {
+    in_pool(c.serial, || {
+        let out = dir.join("out");
+        std::fs::create_dir_all(out.join("checkpoints")).unwrap();
+        std::fs::copy(fixture_path(c.name), out.join(format!("checkpoints/{}.ckpt", c.name))).unwrap_or_else(|e| panic!("{}: {e}", fixture_path(c.name).display()));
+        let opts = RunOptions { checkpoint_minutes: 1e9, ..base.clone() };
+        let result = run_text(&text_for(c, gpu), c.name, &out, &opts);
+        digest_dir(&out, c.name, &result, &RESUME_ONLY_ATTRS)
+    })
+}
