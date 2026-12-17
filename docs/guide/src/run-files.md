@@ -362,7 +362,9 @@ horizon; in three dimensions it applies per direction, as there. The value is a 
 `"8/3"`: c_p = 8/3 is the strength of the sixth-order dissipation hidden in a one-point upwinded fourth-order
 advection stencil, which matches our operators (32/15 belongs to sixth order). There is no cap. Note that our
 advection terms are already upwinded in that way, so the weight adds the same amount again on top of what the
-stencil carries; the paper's runs with the weight used centred (compact) advection. Without the key every run is
+stencil carries; the paper's runs with the weight used centred (compact) advection. On a single puncture (`benchmarks/shift_weighted_dissipation/`) the
+weight did not lower the constraints near the horizon: H_rms in the shell 1 ≤ r ≤ 1.8 stayed within 4 % up to t = 5
+and was 2–18 % higher at t = 6–8. Without the key every run is
 bit for bit as before and checkpoints keep their identity; with it, the key is part of the numerics, so a branch
 may switch it on or off.
 

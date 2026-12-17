@@ -1,11 +1,23 @@
 # Shift-weighted Kreiss–Oliger dissipation (arXiv:2612.25040), the demonstration: a single non-spinning puncture
 # (Brill–Lindquist, mass 1) with the moving-puncture gauge, so that a shift grows around the horizon. This file has
 # the plain dissipation σ₀ = 0.1; puncture_ko_shift.toml is the same with σᵢ = σ₀ + (8/3)|βⁱ|. The constraints
-# are measured in a shell just outside the horizon on the second-finest level.
+# are measured in the shell 1.0 ≤ r ≤ 1.8 on the second-finest level (spacing 0.125), just outside the horizon
+# early on (mean radius 0.49 at t = 0, 0.80 at t = 4) and straddling it later (0.98 at t = 6, 1.17 at t = 12).
+#
+# Result (17 Dec 2026, processor, 48 min each; H_rms, M_rms in the shell; plain | weighted):
+#   t =  2   2.74e-4, 1.70e-4 | 2.65e-4, 1.70e-4
+#   t =  4   2.03e-4, 2.11e-4 | 2.10e-4, 2.11e-4
+#   t =  6   2.56e-4, 2.59e-4 | 2.87e-4, 2.62e-4
+#   t =  8   3.57e-4, 3.54e-4 | 4.21e-4, 3.78e-4
+#   t = 10   3.07e-3, 1.23e-3 | 3.13e-3, 1.22e-3   (the jump at t = 9, in both, is most likely the outer boundary at 8 M)
+#   t = 12   3.95e-3, 1.19e-3 | 4.03e-3, 1.18e-3
+# M_irr agrees to 2e-5 at every time. No gain here: our advection is upwinded, which already carries the same
+# amount of shift-proportional dissipation (the paper's Eq. 71), so the weight doubles it rather than adding it to a
+# centred stencil as in the paper.
 format = 2
 [grid]
 spacing = 0.5
-points = 49
+points = 33
 levels = 4
 [initial_data]
 kind = "punctures"
@@ -15,16 +27,17 @@ position = [0.03125, 0.03125, 0.03125]
 [gauge]
 initial_lapse = "pre-collapsed"
 [evolution]
-t_end = 20.0
+t_end = 12.0
 dissipation = 0.1
 [[observe]]
 kind = "horizon"
 every = 2.0
-r0 = 0.8
+r0 = 0.6
+level = 3
 l_max = 6
 [[observe]]
 kind = "constraints"
-every = 2.0
+every = 1.0
 level = 3
 r_in = 1.0
-r_out = 2.5
+r_out = 1.8
