@@ -121,6 +121,27 @@ impl Z4cGrid {
         Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
     }
 
+    /// An empty grid of the same size, boundary condition, NewRad power and prescribed band, coupled to `matter`
+    /// (none: vacuum); the fields are zero.
+    pub fn empty_like_with(&self, matter: Option<std::sync::Arc<dyn crate::matter::Matter>>) -> Self {
+        let mut g = match matter {
+            Some(m) => Self::new_with_matter(self.n, self.h, self.boundary, m),
+            None => Self::new(self.n, self.h, self.boundary),
+        };
+        g.radpower = self.radpower;
+        g.prescribed = self.prescribed;
+        g
+    }
+
+    /// A new empty box of `n` points per side and spacing `h` (Sommerfeld boundary) with this grid's matter, for
+    /// refinement boxes created during a run (moved, merged or regridded boxes keep the run's matter).
+    pub fn empty_box(&self, n: usize, h: f64) -> Self {
+        match &self.matter {
+            Some(m) => Self::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m.clone()),
+            None => Self::new(n, h, Z4cBoundary::Sommerfeld),
+        }
+    }
+
     /// The matter model, if any.
     pub fn matter(&self) -> Option<&dyn crate::matter::Matter> {
         self.matter.as_deref()

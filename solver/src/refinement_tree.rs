@@ -25,10 +25,12 @@
 pub mod adaptive;
 pub use adaptive::{Criterion, PunctureTags, RefinementTagger, RegridReport, RegridSettings};
 
+use crate::matter::Matter;
 use crate::refinement::Refined;
 use crate::sphere::interpolate;
 use crate::z4c::Z4cParams;
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+use std::sync::Arc;
 
 /// One box of the tree.
 pub struct Node {
@@ -165,6 +167,18 @@ impl RefinedTree {
     /// points per puncture, centred on it (snapped); level l has spacing `h0 / 2^l`. Pass to
     /// [`RefinedTree::new`], which merges boxes that overlap.
     pub fn puncture_layout(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]]) -> Vec<Vec<(Z4cGrid, [f64; 3])>> {
+        Self::puncture_layout_with(n, n_chain, h0, n_levels, split, centre, punctures, None)
+    }
+
+    /// [`RefinedTree::puncture_layout`] with every box coupled to `matter` (none: vacuum), e.g.
+    /// [`crate::matter::Maxwell`] for electromagnetic fields on the tree; boxes created later (moved, merged,
+    /// regridded) keep it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn puncture_layout_with(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]], matter: Option<Arc<dyn Matter>>) -> Vec<Vec<(Z4cGrid, [f64; 3])>> {
+        let grid = |n: usize, h: f64| match &matter {
+            Some(m) => Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m.clone()),
+            None => Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld),
+        };
         let mut out: Vec<Vec<(Z4cGrid, [f64; 3])>> = Vec::new();
         let mut trunk = centre;
         for l in 0..n_levels {
@@ -179,7 +193,7 @@ impl RefinedTree {
             };
             if l < split.max(1) {
                 trunk = snap(centre, trunk);
-                out.push(vec![(Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), trunk)]);
+                out.push(vec![(grid(n, h), trunk)]);
             } else {
                 // each puncture's box snaps to the parent box it came from (its own chain, or the trunk)
                 let prev = &out[l - 1];
@@ -188,13 +202,28 @@ impl RefinedTree {
                         .iter()
                         .map(|p| {
                             let base = prev.iter().find(|(g, o)| (0..3).all(|a| (p[a] - o[a]).abs() <= half_width(g))).map(|b| b.1).unwrap_or(trunk);
-                            (Z4cGrid::new(n_chain, h, Z4cBoundary::Sommerfeld), snap(*p, base))
+                            (grid(n_chain, h), snap(*p, base))
                         })
                         .collect(),
                 );
             }
         }
         out
+    }
+
+    /// Every box of `layout` (as [`RefinedTree::new`] takes it) replaced by an empty one of the same size coupled
+    /// to `matter`: e.g. [`crate::refinement::nested_cubes`] with electromagnetic fields.
+    pub fn layout_with_matter(layout: Vec<Vec<(Z4cGrid, [f64; 3])>>, matter: Arc<dyn Matter>) -> Vec<Vec<(Z4cGrid, [f64; 3])>> {
+        layout.into_iter().map(|level| level.into_iter().map(|(g, o)| (g.empty_like_with(Some(matter.clone())), o)).collect()).collect()
+    }
+
+    /// Set the electromagnetic field of every box from `em(x) = (E^i, B^i)` (global coordinates); the boxes must
+    /// carry [`crate::matter::Maxwell`].
+    pub fn fill_em(&mut self, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync) {
+        for node in self.levels.iter_mut().flatten() {
+            let o = node.origin;
+            node.grid.fill_em(|x| em([x[0] + o[0], x[1] + o[1], x[2] + o[2]]));
+        }
     }
 
     /// Fill every box from ADM data (global coordinates).
@@ -408,7 +437,7 @@ impl RefinedTree {
                 let grid = match keep {
                     Some(k) => self.levels[l][k].grid.clone(),
                     None => {
-                        let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+                        let mut g = self.levels[l][0].grid.empty_box(n, h);
                         g.set_prescribed_boundary(true);
                         g
                     }
@@ -558,7 +587,7 @@ impl RefinedTree {
         if !fits(half, d, pnode.half_width(), hp) {
             return Err(format!("level {l}: merged box (half-width {half}) does not fit its parent: enlarge level {}", l - 1));
         }
-        let mut g = Z4cGrid::new(n, hc, Z4cBoundary::Sommerfeld);
+        let mut g = pnode.grid.empty_box(n, hc);
         g.set_prescribed_boundary(true);
         let parent = pnode.grid.raw().to_vec();
         let pn = pnode.grid.n();
@@ -647,6 +676,101 @@ mod tests {
             assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()), "level {l} differs");
             assert_eq!(r.origin(l), t.levels[l][0].origin);
         }
+    }
+
+    /// A smooth electromagnetic field (not a solution; enough to follow the values through the boxes).
+    fn em(x: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+        let g = 1e-3 * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / 4.0).exp();
+        ([-x[1] * g, x[0] * g, 0.3 * g], [0.2 * x[2] * g, 0.0, -0.5 * x[0] * g])
+    }
+
+    /// Electromagnetic fields on the tree (rotating-light study, S1): a chain of boxes with Maxwell matter steps
+    /// and follows a target to the same bits as the `Refined` chain, every box keeping its fields.
+    #[test]
+    fn a_maxwell_chain_equals_refined_bit_for_bit() {
+        use crate::matter::Maxwell;
+        let params = Z4cParams::default();
+        let cubes = || RefinedTree::layout_with_matter(nested_cubes(21, 0.4, 3).into_iter().map(|g| vec![(g, [0.0; 3])]).collect(), Arc::new(Maxwell));
+        let mut r = Refined::new(cubes().into_iter().map(|mut l| l.remove(0).0).collect());
+        r.fill_from_adm(pulse);
+        r.levels.iter_mut().for_each(|g| g.fill_em(em));
+        let mut t = RefinedTree::new(cubes()).unwrap();
+        t.fill_from_adm(pulse);
+        t.fill_em(em);
+        for _ in 0..3 {
+            r.step(0.1, &params, 0.1);
+            t.step(0.1, &params, 0.1);
+        }
+        let target = [0.3, -0.2, 0.1];
+        r.try_follow(1, target).unwrap();
+        t.follow_target(1, target).unwrap();
+        for _ in 0..2 {
+            r.step(0.1, &params, 0.1);
+            t.step(0.1, &params, 0.1);
+        }
+        for l in 0..3 {
+            let (a, b) = (r.levels[l].raw(), t.levels[l][0].grid.raw());
+            assert!(t.levels[l][0].grid.has_maxwell() && a.len() == b.len());
+            assert!(a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()), "level {l} differs");
+        }
+        let e = t.levels[2][0].grid.get(10, 11, 10, crate::z4c_grid::Z_E + 1);
+        assert!(e.abs() > 1e-6, "the field is there: {e}");
+    }
+
+    /// Boxes created during a run keep the run's matter (S1): the layout for punctures with Maxwell, boxes that
+    /// move and merge (the merged box keeps the old boxes' field values bit for bit where they covered it), a
+    /// regrid that creates new boxes, and a checkpoint layout with new boxes: every box carries E and B.
+    #[test]
+    fn moved_merged_and_regridded_boxes_keep_the_electromagnetic_fields() {
+        use crate::matter::Maxwell;
+        use crate::z4c_grid::Z_E;
+        let params = Z4cParams::default();
+        let p = [[-4.8, 0.0, 0.0], [4.8, 0.0, 0.0]];
+        let mut layout = RefinedTree::puncture_layout_with(29, 17, 0.8, 3, 1, [0.0; 3], &p, Some(Arc::new(Maxwell)));
+        for (g, _) in layout[2].iter_mut() {
+            *g = Z4cGrid::new_with_maxwell(9, 0.2, Z4cBoundary::Sommerfeld);
+        }
+        let mut t = RefinedTree::new(layout).unwrap();
+        t.fill_from_adm(pulse);
+        t.fill_em(em);
+        let all_maxwell = |t: &RefinedTree| t.levels.iter().flatten().all(|nd| nd.grid.has_maxwell() && nd.grid.raw().len() == 28 * nd.grid.n().pow(3));
+        assert!(all_maxwell(&t));
+        let mut x = 4.8;
+        let mut merges = 0;
+        while x > 0.35 {
+            t.step(0.2, &params, 0.1);
+            x -= 0.1;
+            let pts = [[-x, 0.0, 0.0], [x, 0.0, 0.0]];
+            let before: Vec<(Vec<f64>, [f64; 3], usize)> = t.levels[2].iter().map(|nd| (nd.grid.raw().to_vec(), nd.origin, nd.grid.n())).collect();
+            t.follow(1, &pts).unwrap();
+            assert!(all_maxwell(&t), "x = {x}");
+            if t.levels[2].len() == 1 && before.len() == 2 {
+                merges += 1;
+                let m = &t.levels[2][0];
+                let (old, o, nb) = &before[1];
+                let c = (nb - 1) / 2;
+                let idx: Vec<usize> = (0..3).map(|k| ((o[k] - m.origin[k]) / m.grid.h() + (m.grid.n() - 1) as f64 / 2.0).round() as usize).collect();
+                let (bo, bm) = (((c * nb + c) * nb + c) * 28, m.grid.index(idx[0], idx[1], idx[2]));
+                for f in Z_E..Z_E + 6 {
+                    assert_eq!(old[bo + f].to_bits(), m.grid.raw()[bm + f].to_bits(), "field {f}");
+                }
+            }
+        }
+        assert_eq!(merges, 1);
+        // a regrid around a tagged point: new boxes with the fields interpolated from their parents
+        let s = RegridSettings { from: 1, criterion: Criterion::LapseGradient, threshold: 1e9, buffer: 1, ..Default::default() };
+        let tagger = |_l: usize, x: [f64; 3], _h: f64| (x[0] - 1.6).abs() < 0.7 && (x[1] - 0.8).abs() < 0.7 && x[2].abs() < 0.7;
+        let rep = t.regrid(&s, Some(&tagger)).unwrap();
+        assert!(rep.changed);
+        assert!(all_maxwell(&t));
+        t.step(0.2, &params, 0.1);
+        let e = t.levels.iter().flatten().flat_map(|nd| nd.grid.raw().chunks_exact(28).map(|v| v[Z_E].abs())).fold(0.0f64, f64::max);
+        assert!(e > 1e-5 && e.is_finite(), "largest |E^x| {e}");
+        // a checkpoint layout with a box that is not there yet
+        let mut lay: Vec<Vec<(usize, [f64; 3], usize)>> = t.levels.iter().map(|l| l.iter().map(|nd| (nd.grid.n(), nd.origin, nd.parent)).collect()).collect();
+        lay[1][0].1[0] += 0.8;
+        t.set_layout(&lay).unwrap();
+        assert!(all_maxwell(&t));
     }
 
     /// Boxes that merge while their points orbit: the level-1 boxes meet with the points on a diagonal, and the

@@ -64,6 +64,11 @@ pub trait Matter: Send + Sync {
     fn radiative(&self, _f: usize) -> (f64, f64) {
         (0.0, 1.0)
     }
+    /// The model as `Any`, for code that needs its concrete type (e.g. the GPU crate choosing a built-in model's
+    /// device functions for a run file). Default: `None`.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
 }
 
 /// The electromagnetic field: Maxwell's equations on the curved slice, no charges.
