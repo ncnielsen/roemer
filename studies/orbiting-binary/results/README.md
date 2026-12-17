@@ -35,9 +35,9 @@ Files: `binary_r1*.h5` (all series), `binary_r1*_waves.csv` (u, R ψ_lm and R h_
 ## The merger time against the paper: closed (2g-b, 17 Dec 2026)
 
 **The merger time agrees with the paper to 0.4 M when both are measured at the same radius (r = 30). The paper's text
-gives the radius as 40, but its figures show 30.** The finding and the measurements in this section are from an
-independent review by Claude Fable, an AI model
-(`context_ai_assisted_development/08_documentation/reviews/fable_review_study3_2026-12-17.md`); points 1 and 3 were
+gives the radius as 40, but its figures show 30.** The finding and the measurements in this section are from a
+review by the author with the assistance of an AI
+(`context_ai_assisted_development/08_documentation/reviews/review_study3_2026-12-17.md`); points 1 and 3 were
 checked again in the main session (the figure's file name and values, read from the rendered EPS; our orbit times).
 
 Brügmann et al. 2008 give t_max = 203.9 ± 0.2 M (fourth order) and 204.65 M (second order) "extracted at 40M" in the

@@ -27,8 +27,8 @@ All notable changes are recorded here. The format follows
   measured at r = 30: its Fig. 7 (file `tMaxRad_BAMchi2_r30`) shows 201.05 M, and the text's numbers are most likely
   the same times in units of E_ADM. Compared at r = 30, our peaks (200.3–200.7 M with Z4c at every resolution and box
   size, 199.6 M with BSSN) agree with the paper's to 0.4 M, and the puncture orbits agree with its Fig. 15 to
-  0.5–0.7 M. Found by an independent review (Claude Fable, an AI model;
-  `context_ai_assisted_development/08_documentation/reviews/fable_review_study3_2026-12-17.md`). The study's README,
+  0.5–0.7 M. Found in a review by the author with the assistance of an AI (
+  `context_ai_assisted_development/08_documentation/reviews/review_study3_2026-12-17.md`). The study's README,
   its results and the comments of `binary_r1_bssn.toml`, `binary_r1_kappa0.toml` and `binary_r1_spectral.toml` now say
   so (comments only; no key changed). The entries below are left as written.
 
@@ -65,7 +65,7 @@ All notable changes are recorded here. The format follows
 
 ## [0.9.2] — 2026-12-17
 
-The rest-mass budget: list B of the independent review of 16 Dec 2026. Where the benchmark merger's matter goes is now
+The rest-mass budget: list B of the review of 16 Dec 2026. Where the benchmark merger's matter goes is now
 measured; the numerics are unchanged (runs without a horizon are the same bit for bit; with a horizon and moving
 boxes, the boxes now follow the hole).
 
@@ -294,7 +294,7 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
   limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
 
 ### Changed
-- `roemer check` no longer sets up the initial data (independent review of 16 Dec 2026, 5.1): it reads and checks the
+- `roemer check` no longer sets up the initial data (review of 16 Dec 2026, 5.1): it reads and checks the
   file, reports the memory estimate and lays out the boxes (allocated, not filled), and checks the punctures' and
   stars' places, so a file meant for a larger machine can be checked on a laptop (a grid of "about 38073 GB" aborted
   it with a core dump before). It compares the estimate with the memory this machine has available (Linux,

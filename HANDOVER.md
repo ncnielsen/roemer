@@ -60,7 +60,7 @@ compare with the `proposed` values from the older outputs, then rerun without re
 **0.6.0 published 13 Dec, 22:00** (six crates, tag v0.6.0, guide-release moved to it, website deployed with Study 3). 0.7 in
 progress: done on branches, to merge first: feat/spectral-id-2l (2l), perf/multigrid-3v-b (3v-b), perf/gpu-follow-3v-e
 (3v-e, GPU tests passed on the 4090); helpers were working on 3v-f, 7c (0.7) and 7h, 3y-5, 7i (0.8) in worktrees under
-.claude/worktrees/. 2g-b closed 17 Dec 2026: the R1 merger agrees with the paper to 0.4 M at r = 30 (its text says 40; review fable_review_study3_2026-12-17.md).
+.claude/worktrees/. 2g-b closed 17 Dec 2026: the R1 merger agrees with the paper to 0.4 M at r = 30 (its text says 40; review review_study3_2026-12-17.md).
 PyPI: `numerical-relativity` 0.8.0a1 published 13 Dec, 23:45. ~/.pypirc holds the only PyPI key, scoped to the
 project (the account-wide one is deleted, 13 Dec, 23:35); uploads still need the user's go.
 
