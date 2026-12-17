@@ -408,6 +408,8 @@ pub struct Simulation {
     checkpoint: Option<CheckpointConfig>,
     first_step: usize,
     resumed_meta: Option<Vec<f64>>,
+    /// The lineage of the checkpoint this run resumed from, with this resume added.
+    lineage: Option<toml::Table>,
 }
 
 impl Simulation {
@@ -416,7 +418,7 @@ impl Simulation {
         let h = evolver.host().h();
         let dt = dt_factor * h;
         let steps = (t_end / dt).round() as usize;
-        Self { evolver, observers: Vec::new(), dt, steps, sample_every: 4, checkpoint: None, first_step: 0, resumed_meta: None }
+        Self { evolver, observers: Vec::new(), dt, steps, sample_every: 4, checkpoint: None, first_step: 0, resumed_meta: None, lineage: None }
     }
 
     /// Add an observer (observers are called in the order added).
@@ -431,25 +433,35 @@ impl Simulation {
         self
     }
 
-    /// Save checkpoints; if one exists for this configuration, resume from it.
+    /// Save checkpoints; if one exists for this configuration, resume from it. Checkpoints are the 0.10 container
+    /// ([`crate::checkpoint`], system `single_grid`); a version-3 checkpoint of 0.9 is read
+    /// ([`crate::checkpoint::legacy`]) and, at its first resume, kept as `<path>.v09`.
     pub fn checkpoint(&mut self, cfg: CheckpointConfig, log: &mut dyn FnMut(&str)) -> Result<&mut Self> {
-        if let Some(ck) = Checkpoint::load(&cfg.path, log)? {
-            if ck.config != cfg.config {
+        if let Some(op) = crate::run::resume::open(&cfg.path, None, true, log).map_err(Error::Checkpoint)? {
+            use crate::run::resume::SavedIdentity;
+            let config = match &op.identity {
+                SavedIdentity::V1(t) | SavedIdentity::Config(t) => t.as_str(),
+                SavedIdentity::V2(_) => return Err(Error::Checkpoint(format!("{}: a checkpoint of a run file, not of a Simulation", cfg.path.display()))),
+            };
+            if config != cfg.config {
                 return Err(Error::Checkpoint(format!("{} was written by a different configuration", cfg.path.display())));
             }
-            if ck.steps != self.steps {
+            if op.clock.steps != self.steps {
                 return Err(Error::Checkpoint("checkpoint from a run with a different number of steps".into()));
             }
-            self.evolver.restore(&ck.data)?;
-            if ck.observers.len() != self.observers.len() {
+            let data = op.f64s("grid.data").map_err(Error::Checkpoint)?;
+            self.evolver.restore(data)?;
+            let states: Vec<&[f64]> = (0..).map_while(|i| op.ck.section(&format!("observer/{i}/simulation")).and_then(|s| s.as_f64())).collect();
+            if states.len() != self.observers.len() {
                 return Err(Error::Checkpoint("observer count differs".into()));
             }
-            for (o, st) in self.observers.iter_mut().zip(&ck.observers) {
+            for (o, st) in self.observers.iter_mut().zip(states) {
                 o.restore(st);
             }
-            self.first_step = ck.next_step;
-            self.resumed_meta = Some(ck.meta.clone());
-            log(&format!("resumed from checkpoint at step {}/{}", ck.next_step, self.steps));
+            self.first_step = op.clock.step;
+            self.resumed_meta = Some(op.f64s("simulation.meta").map_err(Error::Checkpoint)?.to_vec());
+            self.lineage = Some(crate::run::resume::resumed(&op, &[], self.first_step as f64 * self.dt));
+            log(&format!("resumed from checkpoint at step {}/{}", self.first_step, self.steps));
         }
         self.checkpoint = Some(cfg);
         Ok(self)
@@ -476,8 +488,11 @@ impl Simulation {
         self.run_until(log, None).map(|_| ())
     }
 
-    /// Run, stopping before step `halt_at` with a checkpoint written. Returns `false` if halted.
+    /// Run, stopping before step `halt_at` with a checkpoint written. Returns `false` if halted. Steps through the
+    /// one run loop ([`crate::run::drive`]) with the system [`crate::run::systems::single_grid::SingleGrid`].
     pub fn run_until(&mut self, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Result<bool> {
+        use crate::run::systems::single_grid::{SimObserver, SingleGrid};
+        use crate::run::{drive, CkSpec, Clock, DriveSpec, Ending, Env, ObserverSlot, SlotLayout, SystemKind};
         let mut spheres: Vec<SphereQuadrature> = Vec::new();
         for o in &self.observers {
             for s in o.spheres() {
@@ -488,64 +503,29 @@ impl Simulation {
             }
         }
         let (dt, steps) = (self.dt, self.steps);
-        let mut last_save = std::time::Instant::now();
-        for step in self.first_step..=steps {
-            let t = step as f64 * dt;
-            let sample_step = step % self.sample_every == 0 || step == steps;
-            self.evolver.before_observe(step, sample_step)?;
-            // Ψ₄ on every registered sphere first (GPU: sampled on the card), then the
-            // observers with a read-only view
-            let mut samples: Vec<(u64, Vec<[f64; 2]>)> = Vec::with_capacity(spheres.len());
-            for sph in &spheres {
-                samples.push((sphere_key(sph), self.evolver.psi4(sph)?));
-            }
-            {
-                let ev = self.evolver.as_ref();
-                let em = |ix, iy, iz| ev.em(ix, iy, iz);
-                let view = View { grid: ev.host(), em: &em, step, steps, t, dt, sample_step };
-                for o in self.observers.iter_mut() {
-                    let mut psi4 = |sph: &SphereQuadrature| {
-                        let key = sphere_key(sph);
-                        samples.iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone()).expect("sphere not registered by this observer")
-                    };
-                    o.observe(&view, &mut psi4);
-                }
-            }
-            if step < steps {
-                self.evolver.step(t, dt)?;
-                let halt = halt_at == Some(step + 1);
-                if let Some(ck) = &self.checkpoint
-                    && (halt || last_save.elapsed().as_secs_f64() > 60.0 * ck.minutes)
-                {
-                    let data = self.evolver.checkpoint_data()?;
-                    let c = Checkpoint {
-                        steps,
-                        next_step: step + 1,
-                        config: ck.config.clone(),
-                        meta: ck.meta.clone(),
-                        observers: self.observers.iter().map(|o| o.checkpoint_state()).collect(),
-                        data,
-                    };
-                    c.save(&ck.path)?;
-                    log(&format!("checkpoint at step {}", step + 1));
-                    last_save = std::time::Instant::now();
-                }
-                if halt {
-                    return Ok(false);
-                }
-            }
-            if step % 50 == 0 {
-                let ev = self.evolver.as_ref();
-                let em = |ix, iy, iz| ev.em(ix, iy, iz);
-                let view = View { grid: ev.host(), em: &em, step, steps, t, dt, sample_step };
-                for o in &self.observers {
-                    if let Some(l) = o.log_line(&view) {
-                        log(&l);
-                    }
-                }
-            }
+        let ckpt = self.checkpoint.as_ref().map(|ck| {
+            let mut id = toml::Table::new();
+            id.insert("version".into(), toml::Value::Integer(2));
+            id.insert("config".into(), toml::Value::String(ck.config.clone()));
+            let lineage = self.lineage.clone().unwrap_or_else(|| crate::run::resume::started(&[]));
+            CkSpec { path: ck.path.clone(), minutes: ck.minutes, header: crate::run::resume::header(SystemKind::SingleGrid, id, None, lineage, &[]) }
+        });
+        let meta = self.checkpoint.as_ref().map_or(Vec::new(), |c| c.meta.clone());
+        let ck_path = self.checkpoint.as_ref().map_or(String::new(), |c| c.path.display().to_string());
+        let mut sys = SingleGrid::new(&mut *self.evolver, spheres, self.sample_every, steps, meta, ck_path);
+        let mut slots: Vec<ObserverSlot> = self
+            .observers
+            .iter_mut()
+            .map(|o| ObserverSlot { kind: "simulation".into(), series: String::new(), every: 0.0, next: 0.0, layout: SlotLayout::StateOnly, obs: Box::new(SimObserver(o)) })
+            .collect();
+        let clock = Clock { t0: 0.0, dt, first: self.first_step, steps };
+        let mut env = Env::new("simulation", None, clock, &mut log);
+        let spec = DriveSpec { checkpoint: ckpt, stop_after: halt_at, output: None, t_end: steps as f64 * dt };
+        match drive(&mut sys, &mut slots, &mut [], &mut env, &spec) {
+            Ok(Ending::Completed) => Ok(true),
+            Ok(Ending::Stopped) => Ok(false),
+            Err(m) => Err(sys.error.take().unwrap_or(Error::Checkpoint(m.strip_prefix("checkpoint: ").unwrap_or(&m).to_string()))),
         }
-        Ok(true)
     }
 
     /// The observers, for reading their results after the run.
@@ -559,149 +539,64 @@ impl Simulation {
     }
 }
 
-/// Remove a checkpoint and its `.prev` (call after the run's results are written).
+/// Remove a checkpoint, its `.prev` and a leftover `.tmp` (call after the run's results are written).
 pub fn remove_checkpoint(path: &Path) {
-    Checkpoint::remove(path);
-}
-
-/// Checkpoint file: header, configuration text, meta numbers, observer states, evolved data.
-/// The previous checkpoint is kept as `<path>.prev`; a non-finite state is never written.
-struct Checkpoint {
-    steps: usize,
-    next_step: usize,
-    config: String,
-    meta: Vec<f64>,
-    observers: Vec<Vec<f64>>,
-    data: Vec<f64>,
-}
-
-/// Version 3 (11 Dec 2026): configuration text and per-observer states.
-const CHECKPOINT_MAGIC: f64 = 7.0723e7 + 3.0;
-
-impl Checkpoint {
-    fn prev_path(path: &Path) -> PathBuf {
-        let mut p = path.as_os_str().to_owned();
-        p.push(".prev");
-        p.into()
-    }
-
-    fn save(&self, path: &Path) -> Result<()> {
-        if !self.data.iter().chain(self.observers.iter().flatten()).all(|x| x.is_finite()) {
-            return Err(Error::Checkpoint(format!("state not finite before step {}: checkpoint refused, {} and its .prev kept", self.next_step, path.display())));
-        }
-        if path.exists() {
-            std::fs::rename(path, Self::prev_path(path))?;
-        }
-        use std::io::Write;
-        let tmp = path.with_extension("tmp");
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let mut f = std::io::BufWriter::with_capacity(1 << 24, std::fs::File::create(&tmp)?);
-        let cfg = self.config.as_bytes();
-        let mut head = vec![CHECKPOINT_MAGIC, self.steps as f64, self.next_step as f64, cfg.len() as f64, self.meta.len() as f64, self.observers.len() as f64];
-        head.extend(self.observers.iter().map(|o| o.len() as f64));
-        head.push(self.data.len() as f64);
-        for x in &head {
-            f.write_all(&x.to_le_bytes())?;
-        }
-        f.write_all(cfg)?;
-        for x in self.meta.iter().chain(self.observers.iter().flatten()).chain(&self.data) {
-            f.write_all(&x.to_le_bytes())?;
-        }
-        f.into_inner().map_err(|e| e.into_error())?.sync_all()?;
-        std::fs::rename(&tmp, path)?;
-        Ok(())
-    }
-
-    fn load(path: &Path, log: &mut dyn FnMut(&str)) -> Result<Option<Self>> {
-        let prev = Self::prev_path(path);
-        if path.exists() {
-            match Self::read(path) {
-                Ok(ck) => return Ok(Some(ck)),
-                Err(e) if prev.exists() => log(&format!("checkpoint unreadable ({e}); falling back to {}", prev.display())),
-                Err(e) => return Err(e),
-            }
-        }
-        if prev.exists() {
-            let ck = Self::read(&prev)?;
-            log(&format!("resuming from the previous checkpoint (step {})", ck.next_step));
-            return Ok(Some(ck));
-        }
-        Ok(None)
-    }
-
-    fn remove(path: &Path) {
-        let _ = std::fs::remove_file(path);
-        let _ = std::fs::remove_file(Self::prev_path(path));
-    }
-
-    fn read(path: &Path) -> Result<Self> {
-        let bytes = std::fs::read(path)?;
-        let bad = |m: &str| Error::Checkpoint(format!("{}: {m}", path.display()));
-        let f = |i: usize| -> Result<f64> {
-            bytes.get(8 * i..8 * i + 8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).ok_or_else(|| bad("truncated"))
-        };
-        if f(0)? != CHECKPOINT_MAGIC {
-            return Err(bad("not a version-3 checkpoint"));
-        }
-        let (steps, next_step, ncfg, nmeta, nobs) = (f(1)? as usize, f(2)? as usize, f(3)? as usize, f(4)? as usize, f(5)? as usize);
-        let mut obs_len = Vec::with_capacity(nobs);
-        for i in 0..nobs {
-            obs_len.push(f(6 + i)? as usize);
-        }
-        let ndata = f(6 + nobs)? as usize;
-        let head = 8 * (7 + nobs);
-        let cfg = bytes.get(head..head + ncfg).ok_or_else(|| bad("truncated"))?;
-        let config = String::from_utf8(cfg.to_vec()).map_err(|_| bad("configuration is not UTF-8"))?;
-        let rest = &bytes[head + ncfg..];
-        let total = nmeta + obs_len.iter().sum::<usize>() + ndata;
-        if rest.len() != 8 * total {
-            return Err(bad("truncated"));
-        }
-        let v: Vec<f64> = rest.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
-        let meta = v[..nmeta].to_vec();
-        let mut at = nmeta;
-        let mut observers = Vec::with_capacity(nobs);
-        for l in obs_len {
-            observers.push(v[at..at + l].to_vec());
-            at += l;
-        }
-        Ok(Self { steps, next_step, config, meta, observers, data: v[at..].to_vec() })
-    }
+    crate::checkpoint::remove(path);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Checkpoint rotation and guards (moved from an earlier runner, now on the version-3 format).
+    fn flat_grid(n: usize) -> crate::z4c_grid::Z4cGrid {
+        use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+        let mut g = Z4cGrid::new(n, 0.5, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
+        g
+    }
+
+    fn sim(g: crate::z4c_grid::Z4cGrid, path: &Path, log: &mut dyn FnMut(&str)) -> Simulation {
+        let mut s = Simulation::new(Box::new(CpuZ4c::new(g, Gauge::default(), Integrator::Rk4, 0.0)), 1.0, 0.25);
+        s.observe(Box::new(ConstraintNorms::new(1.5)));
+        s.checkpoint(CheckpointConfig { path: path.to_path_buf(), minutes: 1e9, config: "cfg".into(), meta: vec![1.0] }, log).unwrap();
+        s
+    }
+
+    /// Checkpoint rotation and guards (moved from an earlier runner; since 0.10 on the container of
+    /// [`crate::checkpoint`]): the previous checkpoint kept, a damaged or missing current one replaced by it, a
+    /// blown-up state refused with both good files kept.
     #[test]
     fn checkpoint_rotation_and_guards() {
         let dir = std::env::temp_dir().join(format!("ckpt_rot_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("run.ckpt");
-        let ck = |k: usize, x: f64| Checkpoint { steps: 10, next_step: k, config: "cfg".into(), meta: vec![1.0], observers: vec![vec![0.5], vec![]], data: vec![x; 4] };
         let mut log = |l: &str| println!("{l}");
-        assert!(Checkpoint::load(&path, &mut log).unwrap().is_none());
-        ck(3, 1.0).save(&path).unwrap();
-        ck(6, 2.0).save(&path).unwrap();
-        let back = Checkpoint::read(&path).unwrap();
-        assert_eq!((back.next_step, back.config.as_str(), back.meta.clone(), back.observers.clone()), (6, "cfg", vec![1.0], vec![vec![0.5], vec![]]));
-        assert_eq!(Checkpoint::read(&Checkpoint::prev_path(&path)).unwrap().next_step, 3);
-        // a blown-up state is refused and both good files stay
-        let err = ck(9, f64::NAN).save(&path).unwrap_err();
-        assert!(err.to_string().contains("not finite"));
-        assert_eq!(Checkpoint::load(&path, &mut log).unwrap().unwrap().next_step, 6);
-        assert_eq!(Checkpoint::read(&Checkpoint::prev_path(&path)).unwrap().next_step, 3);
+        let step_of = |p: &Path| crate::run::resume::open(p, None, false, &mut |_| {}).unwrap().unwrap().clock.step;
+        assert!(!sim(flat_grid(13), &path, &mut log).run_until(&mut log, Some(3)).unwrap());
+        let mut b = sim(flat_grid(13), &path, &mut log);
+        assert_eq!(b.resumed_meta(), Some(&[1.0][..]));
+        assert!(!b.run_until(&mut log, Some(6)).unwrap());
+        assert_eq!(step_of(&path), 6);
+        assert_eq!(step_of(&crate::checkpoint::prev_path(&path)), 3);
         // a damaged latest file: resume from .prev
         std::fs::write(&path, [0u8; 20]).unwrap();
-        let back = Checkpoint::load(&path, &mut log).unwrap().unwrap();
-        assert_eq!((back.next_step, back.data[0]), (3, 1.0));
+        assert_eq!(step_of(&path), 3);
         // killed between the two renames: only .prev exists
         std::fs::remove_file(&path).unwrap();
-        assert_eq!(Checkpoint::load(&path, &mut log).unwrap().unwrap().next_step, 3);
-        Checkpoint::remove(&path);
-        assert!(!path.exists() && !Checkpoint::prev_path(&path).exists());
+        assert_eq!(step_of(&path), 3);
+        remove_checkpoint(&path);
+        assert!(!path.exists() && !crate::checkpoint::prev_path(&path).exists());
+        // a blown-up state is refused and the good files stay
+        assert!(!sim(flat_grid(13), &path, &mut log).run_until(&mut log, Some(3)).unwrap());
+        let mut nan = flat_grid(13);
+        nan.raw_mut()[5] = f64::NAN;
+        let mut c = Simulation::new(Box::new(CpuZ4c::new(nan, Gauge::default(), Integrator::Rk4, 0.0)), 1.0, 0.25);
+        let other = dir.join("nan.ckpt");
+        c.checkpoint(CheckpointConfig { path: other.clone(), minutes: 1e9, config: "cfg".into(), meta: vec![] }, &mut log).unwrap();
+        let err = c.run_until(&mut log, Some(2)).unwrap_err();
+        assert!(err.to_string().contains("not finite"), "{err}");
+        assert!(!other.exists());
+        assert_eq!(step_of(&path), 3);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

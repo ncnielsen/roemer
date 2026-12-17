@@ -1,5 +1,5 @@
 //! Tests of the old-format readers on hand-built files (NRCKPT02–04, which no current code writes) and on a
-//! Simulation v3 file written by `Simulation`. The fixtures written by the 0.9 loops (NRCKPT05, NRCKFL01, NRCKFT01,
+//! Simulation v3 file built by the 0.9 writer (kept in the test). The fixtures written by the 0.9 loops (NRCKPT05, NRCKFL01, NRCKFT01,
 //! Simulation v3) are read in `solver/tests/legacy_fixtures.rs`.
 use super::*;
 
@@ -114,22 +114,27 @@ fn reads_every_vacuum_format() {
     assert!(matches!(read(b"NRCKPT01xxxxxxxx", None), Err(Error::Refused(_))));
 }
 
-/// A Simulation v3 checkpoint as `Simulation` writes it: the configuration, the meta numbers, the observers'
-/// states and the grid.
+/// A Simulation v3 checkpoint as the 0.9 `Simulation` wrote it (its writer, kept here since 0.10 writes the
+/// container): an f64 header (magic, steps, next step, the configuration's length, the meta numbers' count, the
+/// observers' count and lengths, the data's length), the configuration, the meta numbers, the observers' states and
+/// the grid.
+pub(crate) fn simulation_v3_bytes(steps: usize, next_step: usize, config: &str, meta: &[f64], observers: &[Vec<f64>], data: &[f64]) -> Vec<u8> {
+    let mut head = vec![SIMULATION_V3_MAGIC, steps as f64, next_step as f64, config.len() as f64, meta.len() as f64, observers.len() as f64];
+    head.extend(observers.iter().map(|o| o.len() as f64));
+    head.push(data.len() as f64);
+    let mut b: Vec<u8> = head.iter().flat_map(|x| x.to_le_bytes()).collect();
+    b.extend_from_slice(config.as_bytes());
+    for x in meta.iter().chain(observers.iter().flatten()).chain(data) {
+        b.extend_from_slice(&x.to_le_bytes());
+    }
+    b
+}
+
 #[test]
 fn reads_a_simulation_v3_checkpoint() {
-    use crate::simulation::{CheckpointConfig, CpuZ4c, Gauge, Integrator, Simulation};
-    use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
-    let dir = std::env::temp_dir().join(format!("nr_legacy_sim_{}", std::process::id()));
-    let path = dir.join("run.ckpt");
-    let mut g = Z4cGrid::new(9, 0.5, Z4cBoundary::Sommerfeld);
-    g.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
-    let raw = g.raw().len();
-    let mut sim = Simulation::new(Box::new(CpuZ4c::new(g, Gauge::default(), Integrator::Rk4, 0.0)), 1.0, 0.25);
-    let mut log = |_: &str| {};
-    sim.checkpoint(CheckpointConfig { path: path.clone(), minutes: 1e9, config: "the configuration".into(), meta: vec![2.5, 7.0] }, &mut log).unwrap();
-    assert!(!sim.run_until(&mut log, Some(3)).unwrap());
-    let bytes = std::fs::read(&path).unwrap();
+    let raw = 9 * 9 * 9 * 22;
+    let data: Vec<f64> = (0..raw).map(|i| i as f64 * 0.5).collect();
+    let bytes = simulation_v3_bytes(8, 3, "the configuration", &[2.5, 7.0], &[], &data);
     assert_eq!(detect(&bytes), Some(Format::SimulationV3));
     let l = read(&bytes, None).unwrap();
     assert_eq!(l.identity_v1, "the configuration");
@@ -137,8 +142,11 @@ fn reads_a_simulation_v3_checkpoint() {
     assert_eq!(ck.header["system"].as_str(), Some("single_grid"));
     assert_eq!((ck.header["clock"]["step"].as_integer(), ck.header["clock"]["steps"].as_integer()), (Some(3), Some(8)));
     assert_eq!(ck.section("simulation.meta").unwrap().as_f64().unwrap(), [2.5, 7.0]);
-    assert_eq!(ck.section("grid.data").unwrap().as_f64().unwrap().len(), raw);
+    assert_eq!(ck.section("grid.data").unwrap().as_f64().unwrap(), &data[..]);
     assert!(ck.sections.iter().all(|s| !s.name.starts_with("observer/")), "no observers added");
     assert!(matches!(read(&bytes[..bytes.len() - 8], None), Err(Error::Corrupt(_))));
-    let _ = std::fs::remove_dir_all(&dir);
+    let with_obs = simulation_v3_bytes(8, 3, "c", &[], &[vec![1.0, 2.0], vec![]], &data);
+    let ck = read(&with_obs, None).unwrap().checkpoint;
+    assert_eq!(ck.section("observer/0/simulation").unwrap().as_f64().unwrap(), [1.0, 2.0]);
+    assert_eq!(ck.section("observer/1/simulation").unwrap().as_f64().unwrap().len(), 0);
 }
