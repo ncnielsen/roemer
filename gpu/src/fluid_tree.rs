@@ -34,6 +34,7 @@ use crate::fluid::{kernel_source, SourceFields, SOURCE_FIELDS};
 use crate::refine::REFINE_SRC;
 use crate::refine_tree::{band_stencil, fill_band, restrict_into};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
+use numerical_relativity::fluid_budget::{FluidBudget, PATHS};
 use numerical_relativity::fluid_tree::{cell_offset, FluidTree};
 use numerical_relativity::runner::RefinedFluidStepper;
 use numerical_relativity::z4c::{Z4cParams, Z4C_FIELDS};
@@ -83,6 +84,12 @@ struct FBox {
     ghost: usize,
     /// The covered cells (`FluidTree::covered_mask`, 1 or 0 per cell).
     cov: CudaSlice<i32>,
+    /// The cells on the composite grid (`FluidTree::composite_mask`, 1 or 0 per cell), for the rest-mass budget.
+    comp: CudaSlice<i32>,
+    /// This box's budget since the last coarse step's end (`CellFluid::budget`), and the lowest zeroed face of its
+    /// first box step that had one (`CellFluid`'s `zero_first`).
+    acc: FluidBudget,
+    zero_first: Option<usize>,
     space: Option<Space>,
     u: CudaSlice<f64>,
     q: CudaSlice<f64>,
@@ -125,6 +132,9 @@ struct Kernels {
     restrict: CudaFunction,
     reflux: CudaFunction,
     density: CudaFunction,
+    budget_rows: CudaFunction,
+    budget_planes: CudaFunction,
+    boundary_rows: CudaFunction,
     /// `rf_fill_band` and `rf_restrict` (not in a Cowling run).
     band: Option<(CudaFunction, CudaFunction)>,
 }
@@ -139,8 +149,15 @@ struct Work {
     dens: CudaSlice<f64>,
     /// fluid_cells.cu's FP_ values: Γ, ρ_atm, excision lapse, radius and centre, the atmosphere's treatment.
     fp: CudaSlice<f64>,
-    /// [first failing cell + 1, excision acted, covered cells reset, strong-field cells reset]
+    /// [first failing cell + 1, excision acted, covered cells reset, strong-field cells reset, zeroed face fluxes,
+    /// 3·cells − the lowest zeroed face (0: none)]
     flag: CudaSlice<i32>,
+    /// The rest-mass budget's per-cell path and change of D, its rows and planes (`fluid_budget::reduce_box`) and the
+    /// outflow's rows (`fluid_budget::boundary_rows`).
+    code: CudaSlice<i32>,
+    dm: CudaSlice<f64>,
+    rows: CudaSlice<f64>,
+    planes: CudaSlice<f64>,
 }
 
 /// A refined fluid run on the GPU.
@@ -178,6 +195,13 @@ pub struct GpuFluidTree {
 
     /// Fine steps of each finest box in the current coarse step (the ring's times).
     ring_steps: Vec<usize>,
+    /// Why the ring was switched off (a device allocation failed), for the run's log; taken by `take_note`.
+    note: Option<String>,
+    /// The rest-mass budget since the start of the run, as `FluidTree::budget`.
+    budget: FluidBudget,
+    /// Tests: make every copy into the ring fail, as a device out of memory would.
+    #[cfg(test)]
+    fail_ring_copies: bool,
 }
 
 /// A finest box's state after one of its fine steps, kept on the device for the failure snapshot.
@@ -275,6 +299,9 @@ impl GpuFluidTree {
             "fc_reflux",
             "fc_density",
             "eos_set",
+            "fc_budget_rows",
+            "fc_budget_planes",
+            "fc_boundary_rows",
         ];
         let f = gpu.load(&format!("{}\n{FLUID_CELLS_SRC}", kernel_source()), &names)?;
         // the equation of state's table (roadmap 5e): fluid_cells.cu calls fluid.cu's helpers, which call eos.cu's
@@ -304,7 +331,9 @@ impl GpuFluidTree {
             restrict: f[11].clone(),
             reflux: f[12].clone(),
             density: f[13].clone(),
-
+            budget_rows: f[15].clone(),
+            budget_planes: f[16].clone(),
+            boundary_rows: f[17].clone(),
             band,
         };
         let s = gpu.stream.clone();
@@ -315,7 +344,11 @@ impl GpuFluidTree {
             cs: s.alloc_zeros::<f64>(1).map_err(err)?,
             dens: s.alloc_zeros::<f64>(1).map_err(err)?,
             fp: s.alloc_zeros::<f64>(14).map_err(err)?,
-            flag: s.alloc_zeros::<i32>(4).map_err(err)?,
+            flag: s.alloc_zeros::<i32>(6).map_err(err)?,
+            code: s.alloc_zeros::<i32>(1).map_err(err)?,
+            dm: s.alloc_zeros::<f64>(1).map_err(err)?,
+            rows: s.alloc_zeros::<f64>(1).map_err(err)?,
+            planes: s.alloc_zeros::<f64>(1).map_err(err)?,
         };
         let mut me = Self {
             gpu,
@@ -340,6 +373,10 @@ impl GpuFluidTree {
             ring_depth: ft.ring.as_ref().map_or(0, |r| r.depth),
             ring: std::collections::VecDeque::new(),
             ring_steps: Vec::new(),
+            note: None,
+            budget: FluidBudget::default(),
+            #[cfg(test)]
+            fail_ring_copies: false,
         };
         let root = me.alloc_box(ft, 0, 0, root_space)?;
         me.boxes.push(vec![root]);
@@ -383,6 +420,9 @@ impl GpuFluidTree {
             m: 0,
             ghost: ft.fluids[l][i].ghost(),
             cov: s.alloc_zeros::<i32>(cells).map_err(err)?,
+            comp: s.alloc_zeros::<i32>(cells).map_err(err)?,
+            acc: FluidBudget::default(),
+            zero_first: None,
             space,
             u: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
             q: s.alloc_zeros::<f64>(5 * cells).map_err(err)?,
@@ -422,7 +462,7 @@ impl GpuFluidTree {
             }
         }
         self.boxes.truncate(ft.tree.levels.len());
-        let (mut max_pts, mut max_cells) = (0, 0);
+        let (mut max_pts, mut max_cells, mut max_nc) = (0, 0, 0);
         for l in 0..self.boxes.len() {
             for i in 0..self.boxes[l].len() {
                 let nd = &ft.tree.levels[l][i];
@@ -445,11 +485,16 @@ impl GpuFluidTree {
                 let mask = ft.covered_mask(l, i);
                 let cov: Vec<i32> = if mask.is_empty() { vec![0; b.cells()] } else { mask.iter().map(|&c| c as i32).collect() };
                 s.memcpy_htod(&cov, &mut b.cov).map_err(err)?;
+                let comp: Vec<i32> = ft.composite_mask(l, i).iter().map(|&c| c as i32).collect();
+                s.memcpy_htod(&comp, &mut b.comp).map_err(err)?;
+                b.acc = FluidBudget::default();
+                b.zero_first = None;
                 s.memcpy_htod(&flat(&fl.q), &mut b.q).map_err(err)?;
                 b.own_on = false;
                 b.up_on = false;
                 max_pts = max_pts.max(b.points());
                 max_cells = max_cells.max(b.cells());
+                max_nc = max_nc.max(b.nc);
                 match b.space.as_mut() {
                     Some(sp) => {
                         sp.z.upload_state(&with_sources(nd.grid.raw()))?;
@@ -471,16 +516,29 @@ impl GpuFluidTree {
         }
         // the shared work arrays, for the largest box
         let w = &mut self.w;
-        for (buf, len) in [(&mut w.k, 5 * max_cells), (&mut w.faces, 15 * max_cells), (&mut w.vert, VSZ * max_pts), (&mut w.cs, 11 * max_cells), (&mut w.dens, 2 * max_cells)] {
+        for (buf, len) in [
+            (&mut w.k, 5 * max_cells),
+            (&mut w.faces, 15 * max_cells),
+            (&mut w.vert, VSZ * max_pts),
+            (&mut w.cs, 11 * max_cells),
+            (&mut w.dens, 2 * max_cells),
+            (&mut w.dm, max_cells),
+            (&mut w.rows, 2 * PATHS * max_nc * max_nc),
+            (&mut w.planes, 2 * PATHS * max_nc),
+        ] {
             if buf.len() < len {
                 *buf = s.alloc_zeros::<f64>(len).map_err(err)?;
             }
+        }
+        if w.code.len() < max_cells {
+            w.code = s.alloc_zeros::<i32>(max_cells).map_err(err)?;
         }
         self.t = ft.tree.t;
         let f0 = &ft.fluids[0][0];
         self.excised |= ft.excised();
         self.resets_covered = ft.covered_resets();
         self.resets_strong = ft.strong_field_resets();
+        self.budget = ft.budget.clone();
         self.strong_sqrt_gamma = f0.strong_sqrt_gamma;
         self.set_excision(f0.excision_lapse, f0.excision_radius, f0.excision_centre);
         let (d, u) = self.transfers.get();
@@ -518,6 +576,7 @@ impl GpuFluidTree {
         ft.tree.t = self.t;
         ft.resets_covered = self.resets_covered;
         ft.resets_strong = self.resets_strong;
+        ft.budget = self.budget.clone();
         let (d, u) = self.transfers.get();
         self.transfers.set((d + 1, u));
         Ok(())
@@ -572,6 +631,23 @@ impl GpuFluidTree {
         if self.ring_depth == 0 || i >= self.ring_steps.len() {
             return Ok(());
         }
+        // a copy the card has no memory for switches the ring off (review 1.1: the medium benchmark's ring needs
+        // 5.1 GB more when the horizon forms); the run goes on without a failure snapshot's last steps
+        if let Err(e) = self.copy_into_ring(l, i, dt) {
+            let kept = self.ring.len();
+            self.ring_depth = 0;
+            self.ring.clear();
+            self.note = Some(format!("the failure ring is switched off: a copy of box ({l}, {i}) could not be made on the GPU ({e}); {kept} copies freed, the run goes on without the last fine steps in a failure snapshot"));
+        }
+        Ok(())
+    }
+
+    /// [`Self::keep_in_ring`]'s copy.
+    fn copy_into_ring(&mut self, l: usize, i: usize, dt: f64) -> Result<(), String> {
+        #[cfg(test)]
+        if self.fail_ring_copies {
+            return Err("out of memory (test)".into());
+        }
         self.ring_steps[i] += 1;
         let t = self.t + self.ring_steps[i] as f64 * dt;
         let s = self.stream();
@@ -621,10 +697,26 @@ impl GpuFluidTree {
         self.resets_covered
     }
 
+    /// The rest-mass budget since the start of the run, as `FluidTree::budget`.
+    pub fn budget(&self) -> FluidBudget {
+        self.budget.clone()
+    }
+
     /// One step of the coarsest level by `dt` (level l takes 2^l steps), as `FluidTree::step`.
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
         self.ring_steps = vec![0; self.boxes.last().map_or(0, |l| l.len())];
         self.advance(0, 0, dt, 0.0, 0.0)?;
+        // the boxes' budgets into the run's, in (level, index) order (FluidTree's collect_budget)
+        let t = self.t;
+        for b in self.boxes.iter_mut().flatten() {
+            let mut acc = std::mem::take(&mut b.acc);
+            acc.first_zero_flux = b.zero_first.take().map(|k| {
+                let n3 = b.cells();
+                let x = numerical_relativity::fluid_budget::face_centre(b.nc, b.h, b.origin, k / n3, k % n3);
+                [t, x[0], x[1], x[2]]
+            });
+            self.budget.add(&acc);
+        }
         self.t += dt;
         Ok(())
     }
@@ -642,11 +734,17 @@ impl GpuFluidTree {
         let s = self.stream();
         let mut f = s.clone_dtoh(&self.w.flag).map_err(err)?;
         self.excised |= f[1] != 0;
-        if f[2] != 0 || f[3] != 0 {
+        if f[2] != 0 || f[3] != 0 || f[4] != 0 || f[5] != 0 {
             self.resets_covered += f[2] as u64;
             self.resets_strong += f[3] as u64;
-            f[2] = 0;
-            f[3] = 0;
+            let b = &mut self.boxes[l][i];
+            b.acc.zero_fluxes += f[4] as u64;
+            if f[5] != 0 && b.zero_first.is_none() {
+                b.zero_first = Some(3 * b.cells() - f[5] as usize);
+            }
+            for v in &mut f[2..6] {
+                *v = 0;
+            }
             s.memcpy_htod(&f, &mut self.w.flag).map_err(err)?;
         }
         if f[0] != 0 {
@@ -684,7 +782,7 @@ impl GpuFluidTree {
         kb.arg(&b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(&mut w.flag).arg(&b.cov);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.faces);
-        kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&riemann).arg(&pp).arg(&lambda);
+        kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&riemann).arg(&pp).arg(&lambda).arg(&mut w.flag);
         unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.rhs);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&w.faces).arg(&mut w.k).arg(&nc).arg(&h).arg(&gamma).arg(&ghost);
@@ -748,6 +846,16 @@ impl GpuFluidTree {
         let stages = [(1.0, 0.0, dt, 1.0), (0.75, 0.25, 0.25 * dt, 0.5), (1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0 * dt, 1.0)];
         for (stage, &(a, bw, c, frac)) in stages.iter().enumerate() {
             self.rates(l, i, dt)?;
+            if l == 0 {
+                // the rest mass through level 0's outer faces (FluidTree's rk3_box, fluid_budget::boundary_rows)
+                let b = &self.boxes[l][i];
+                let (nc, ghost, m) = (b.nc as i32, b.ghost as i32, b.nc - 2 * b.ghost);
+                let mut kb = s.launch_builder(&self.k.boundary_rows);
+                kb.arg(&self.w.faces).arg(&mut self.w.rows).arg(&nc).arg(&ghost);
+                unsafe { kb.launch(blocks(6 * m)) }.map_err(err)?;
+                let rows = s.clone_dtoh(&self.w.rows.slice(0..6 * m)).map_err(err)?;
+                self.budget.outflow += numerical_relativity::fluid_budget::stage_outflow(&rows, weights[stage], b.h);
+            }
             let (k, w) = (&self.k, &self.w);
             let b = &mut self.boxes[l][i];
             let rlen = 15 * b.cells() as i64;
@@ -794,7 +902,26 @@ impl GpuFluidTree {
         let cells = b.cells();
         let mut kb = s.launch_builder(&self.k.update);
         kb.arg(&mut b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&mut self.w.flag).arg(&b.cov);
+        kb.arg(&mut self.w.code).arg(&mut self.w.dm);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        // the budget of this recovery: rows, planes, then the box on the processor (fluid_budget::reduce_box)
+        let bnc = b.nc;
+        let mut kb = s.launch_builder(&self.k.budget_rows);
+        kb.arg(&self.w.code).arg(&self.w.dm).arg(&b.comp).arg(&mut self.w.rows).arg(&nc);
+        unsafe { kb.launch(blocks(PATHS * bnc * bnc)) }.map_err(err)?;
+        let mut kb = s.launch_builder(&self.k.budget_planes);
+        kb.arg(&self.w.rows).arg(&mut self.w.planes).arg(&nc);
+        unsafe { kb.launch(blocks(PATHS * bnc)) }.map_err(err)?;
+        let planes = s.clone_dtoh(&self.w.planes.slice(0..2 * PATHS * bnc)).map_err(err)?;
+        for k in 0..PATHS {
+            let (mut bm, mut bc) = (0.0, 0u64);
+            for i in 0..bnc {
+                bm += planes[2 * (k * bnc + i)];
+                bc += planes[2 * (k * bnc + i) + 1] as u64;
+            }
+            b.acc.cells[k] += bc;
+            b.acc.mass[k] += bm * (b.h * b.h * b.h);
+        }
         self.check_flag(l, i)
     }
 
@@ -897,6 +1024,12 @@ impl RefinedFluidStepper for GpuFluidTree {
     }
     fn strong_field_resets(&self) -> u64 {
         self.resets_strong
+    }
+    fn budget(&self) -> FluidBudget {
+        self.budget.clone()
+    }
+    fn take_note(&mut self) -> Option<String> {
+        self.note.take()
     }
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) {
         GpuFluidTree::set_excision(self, lapse, radius, centre)

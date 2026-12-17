@@ -121,7 +121,7 @@ fields = ["rho", "alpha", "H"]
     let by = ob.attr(crate::runner::RESUMED_BY).unwrap();
     println!("resumed_by: {by}");
     assert!(by.starts_with("version MID (git c0ffee) at ") && by.contains("from t = 0.75; version NEW (git c0ffee) at ") && by.ends_with("from t = 1.25"), "{by}");
-    for name in ["fluid", "constraints"] {
+    for name in ["fluid", "constraints", "fluid_interventions"] {
         let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
         assert_eq!(sa.rows.len(), sb.rows.len());
         for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
@@ -131,6 +131,14 @@ fields = ["rho", "alpha", "H"]
     for f in ["star_fields.xmf", "star_fields/000000.h5", "star_fields/000001.h5", "star_fields/000002.h5"] {
         assert_eq!(std::fs::read(a.join(f)).unwrap(), std::fs::read(b.join(f)).unwrap(), "{f}");
     }
+    // the rest-mass budget's rows (a following box, coupled): the remainder at round-off
+    let fi = oa.series("fluid_interventions").unwrap();
+    assert_eq!(fi.columns, crate::fluid_budget::columns());
+    assert_eq!(fi.rows.len(), oa.series("fluid").unwrap().rows.len());
+    for r in &fi.rows {
+        assert!(r.last().unwrap().abs() < 1e-13 * r[1], "remainder {r:?}");
+    }
+    println!("budget rows: {:?}", fi.rows.last().unwrap());
     let fl = oa.series("fluid").unwrap();
     println!("refined star (2 levels, coupled): rho_c {:.6e} → {:.6e}, rest mass {:.6} → {:.6}", fl.rows[0][1], fl.rows.last().unwrap()[1], fl.rows[0][3], fl.rows.last().unwrap()[3]);
     assert!((fl.rows.last().unwrap()[1] / fl.rows[0][1] - 1.0).abs() < 0.02);
@@ -405,4 +413,30 @@ fn horizon_centres_round_trip() {
     assert!(back.iter().flatten().zip(c.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()));
     assert!(super::parse_centres(&s, 3).is_none());
     assert!(super::parse_centres("1 2", 1).is_none());
+}
+
+/// Once a horizon exists the boxes follow its centroid (review 1.12): the tracked star nearest to it is replaced by
+/// it, the others kept; without a horizon the stars' centres as before.
+#[test]
+fn the_boxes_follow_the_horizon_once_there_is_one() {
+    let tracked = [[-3.0, 0.5, 0.0], [2.0, -0.5, 0.0]];
+    assert_eq!(follow_targets(&tracked, None), tracked.to_vec());
+    assert_eq!(follow_targets(&tracked, Some([1.0, 0.2, 0.0])), vec![[-3.0, 0.5, 0.0], [1.0, 0.2, 0.0]]);
+    assert_eq!(follow_targets(&tracked[..1], Some([0.0; 3])), vec![[0.0; 3]]);
+    assert!(follow_targets(&[], Some([0.0; 3])).is_empty());
+}
+
+/// The budget's state travels in the output attribute `fluid_budget_pending` (so in checkpoints) bit for bit.
+#[test]
+fn the_budget_pending_round_trip() {
+    let mut cur = crate::fluid_budget::FluidBudget::default();
+    cur.cells[2] = 5;
+    cur.mass[2] = -1.0 / 3.0;
+    cur.outflow = 2e-9;
+    let last = crate::fluid_budget::FluidBudget { zero_fluxes: 4, first_zero_flux: Some([1.0, 2.0, 3.0, 4.0]), ..Default::default() };
+    for m in [None, Some(1.0 / 7.0)] {
+        let (c, l, mm) = parse_pending(&pending_text(&cur, &last, m)).unwrap();
+        assert_eq!((c.to_text(), l.to_text(), mm.map(f64::to_bits)), (cur.to_text(), last.to_text(), m.map(f64::to_bits)));
+    }
+    assert!(parse_pending("garbage").is_none());
 }

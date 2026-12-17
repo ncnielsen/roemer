@@ -108,8 +108,11 @@ extern "C" __global__ void fc_metric(const double* __restrict__ vert, double* __
 // recovery in the matter outside the excised region, 2 when the excision acted (q is the atmosphere), 3 for a
 // failed recovery in a covered cell (cov[p] != 0, CellFluid::covered; q is the atmosphere), 4 for one in the strong
 // field near a horizon (CellFluid::strong_field; q is the atmosphere).
+// *why: the path of the rest-mass budget (PATH_.., fluid.cu; CellFluid::recover_path).
 __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, double oy, double oz, const double* fp,
-                                          const double* m, const double* u, const double* guess, double* q, const int* cov) {
+                                          const double* m, const double* u, const double* guess, double* q, const int* cov, int* why, bool* capped) {
+    *why = 0;
+    *capped = false;
     double gamma = fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
     bool inside = false, near = false;
     if (radius > 0.0) {
@@ -127,12 +130,13 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
     }
     // a metric that is not finite is an error, never reset (CellFluid::recover_at)
     if (!(m[MSQ] - m[MSQ] == 0.0 && m[MAL] - m[MAL] == 0.0)) return 1;
-    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); return 2; }
-    if (fl_to_prim(gamma, rho_atm, fp + FP_ATM, m, u, guess, q) != 0) {
-        if (inside) { fl_atm(gamma, rho_atm, q); return 2; }
-        if (cov[p] != 0) { fl_atm(gamma, rho_atm, q); return 3; }
+    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { *why = PATH_EXCISED; fl_atm(gamma, rho_atm, q); return 2; }
+    *capped = fl_momentum_capped(rho_atm, fp + FP_ATM, m, u);
+    if (fl_to_prim_why(gamma, rho_atm, fp + FP_ATM, m, u, guess, q, why) != 0) {
+        if (inside) { *why = PATH_EXCISED; fl_atm(gamma, rho_atm, q); return 2; }
+        if (cov[p] != 0) { *why = PATH_COVERED; fl_atm(gamma, rho_atm, q); return 3; }
         // CellFluid::strong_field
-        if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { fl_atm(gamma, rho_atm, q); return 4; }
+        if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { *why = PATH_STRONG; fl_atm(gamma, rho_atm, q); return 4; }
         return 1;
     }
     return 0;
@@ -149,7 +153,9 @@ extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __re
     if (p >= ncells) return;
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = fc_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, guess, out, cov);
+    int why;
+    bool capped;
+    int r = fc_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, guess, out, cov, &why, &capped);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1));
         return;
@@ -160,17 +166,25 @@ extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __re
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
 }
 
-// CellFluid::update_primitives: q from u at every cell; atmosphere cells made consistent
+// whether a path gives the atmosphere (fluid_budget::Path::resets)
+__device__ __forceinline__ bool fc_resets(int why) { return why != 0 && why != PATH_COLD && why != PATH_COLD_COLLAPSED; }
+
+// CellFluid::update_primitives: q from u at every cell; atmosphere cells made consistent; per cell the path of the
+// rest-mass budget (code, counted as there: a reset when it changed the cell) and the change of D (dm)
 extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
-                                          const int* __restrict__ cov) {
+                                          const int* __restrict__ cov, int* __restrict__ code, double* __restrict__ dm) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     const double* m = met + p * MSZ;
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
-    int r = fc_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, guess, out, cov);
+    code[p] = 0;
+    dm[p] = 0.0;
+    int why;
+    bool capped;
+    int r = fc_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, guess, out, cov, &why, &capped);
     if (r == 1) {
         atomicCAS(err, 0, (int)(p + 1));
         return;
@@ -179,15 +193,84 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
     if (r == 3) atomicAdd(err + 2, 1);
     if (r == 4) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
-    if (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) fl_to_cons(fp[FP_GAMMA], m, out, u + p * 5);
+    if (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) {
+        double old[5], nu[5];
+        for (int k = 0; k < 5; k++) old[k] = u[p * 5 + k];
+        fl_to_cons(fp[FP_GAMMA], m, out, nu);
+        bool changed = false;
+        for (int k = 0; k < 5; k++) {
+            changed = changed || nu[k] != old[k];
+            u[p * 5 + k] = nu[k];
+        }
+        dm[p] = nu[0] - old[0];
+        if (fc_resets(why)) why = changed ? why : 0;
+        else if (changed) why = PATH_FLOOR;
+    } else if (fc_resets(why)) {
+        why = 0;
+    }
+    code[p] = why | (capped ? CAPPED : 0);
+}
+
+// The rest-mass budget's rows (fluid_budget::reduce_box): thread t = (P·nc + i)·nc + j sums over k the cells with
+// code P + 1 (Path::matches), counted where comp (or for covered cells everywhere), their dm where comp; rows[2t] the rest mass,
+// rows[2t + 1] the count, each from +0.0 with the cells skipped
+extern "C" __global__ void fc_budget_rows(const int* __restrict__ code, const double* __restrict__ dm, const int* __restrict__ comp, double* __restrict__ rows, int nc) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)PATHS * nc * nc) return;
+    int path = t / ((long)nc * nc) + 1, i = (t / nc) % nc, j = t % nc;
+    double rm = 0.0, rc = 0.0;
+    for (int k = 0; k < nc; k++) {
+        long p = ((long)i * nc + j) * nc + k;
+        // fluid_budget::Path::matches: the cap by its bit, the other paths by the low bits
+        if (path == PATH_MCAP ? (code[p] & CAPPED) == 0 : (code[p] & (CAPPED - 1)) != path) continue;
+        bool c = comp[p] != 0;
+        if (c || path == PATH_COVERED) rc += 1.0;
+        if (c && path != PATH_MCAP) rm += dm[p];
+    }
+    rows[2 * t] = rm;
+    rows[2 * t + 1] = rc;
+}
+
+// ... and the planes: thread t = P·nc + i sums the rows over j (from +0.0)
+extern "C" __global__ void fc_budget_planes(const double* __restrict__ rows, double* __restrict__ planes, int nc) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)PATHS * nc) return;
+    double pm = 0.0, pc = 0.0;
+    for (int j = 0; j < nc; j++) {
+        pm += rows[2 * (t * nc + j)];
+        pc += rows[2 * (t * nc + j) + 1];
+    }
+    planes[2 * t] = pm;
+    planes[2 * t + 1] = pc;
+}
+
+// The rows of the outflow through the faces of the active region (fluid_budget::boundary_rows): thread
+// t = (a·2 + side)·m + i sums over j the rest-mass flux through the face (from +0.0)
+extern "C" __global__ void fc_boundary_rows(const double* __restrict__ faces, double* __restrict__ rows, int nc, int ghost) {
+    int m = nc - 2 * ghost;
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= 6L * m) return;
+    int a = t / (2L * m), side = (t / m) % 2, i = t % m;
+    int b = (a + 1) % 3, d = (a + 2) % 3;
+    long ncells = (long)nc * nc * nc;
+    double s = 0.0;
+    for (int j = 0; j < m; j++) {
+        int c[3];
+        c[a] = side == 0 ? ghost : nc - ghost;
+        c[b] = ghost + i;
+        c[d] = ghost + j;
+        s += faces[((long)a * ncells + ((long)c[0] * nc + c[1]) * nc + c[2]) * 5];
+    }
+    rows[t] = s;
 }
 
 // CellFluid::face_flux for every face of the active cells (CellFluid::rhs's `faces`): thread t = axis·ncells + p
 // computes the flux through the low face of cell p along the axis (the scheme's reconstruction from cells p − 3e ..
 // p + 2e, MC p − 2e .. p + e; the metric averaged to the face; its Riemann solver and positivity limiter:
 // fl_face_flux), zero for the other faces; `ghost` the box's ghost layers, λ = Δt/h
+// A zeroed flux (not finite) is counted in err[4], and err[5] keeps the largest 3·ncells − t (the lowest face index t)
 extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ faces,
-                                    int nc, double gamma, int ghost, int rec, int riemann, int pp, double lambda) {
+                                    int nc, double gamma, int ghost, int rec, int riemann, int pp, double lambda, int* err) {
     long ncells = (long)nc * nc * nc;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 3 * ncells) return;
@@ -210,7 +293,10 @@ extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* 
     }
     const double* s[6];
     for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
-    fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out);
+    if (fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out)) {
+        atomicAdd(err + 4, 1);
+        atomicMax(err + 5, (int)(3 * ncells - t));
+    }
 }
 
 // CellFluid::rhs after the faces: d u/dt on the active cells (the flux differences, then the sources), zero on
