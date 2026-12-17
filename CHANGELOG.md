@@ -20,8 +20,11 @@ All notable changes are recorded here. The format follows
   same operations, bit for bit; emulated tests GP20 and GR11). In code it is `Z4cParams::ko_shift_weight`. Files
   without the key run bit for bit as before and keep their checkpoint identities; with it, the key is part of the
   numerics (a branch may change it). Our advection is upwinded, which already carries this much dissipation
-  implicitly (the paper's Eq. 71), so the option doubles the shift-proportional part. A demonstration on a single
-  puncture: `benchmarks/shift_weighted_dissipation/`.
+  implicitly (the paper's Eq. 71), so the option doubles the shift-proportional part. Demonstration
+  (`benchmarks/shift_weighted_dissipation/`, a Brill–Lindquist puncture of mass 1, four levels to spacing 0.0625,
+  to t = 12): in the shell 1.0 ≤ r ≤ 1.8 the weight leaves H_rms within 4 % of the plain run's up to t = 5 and raises
+  it by 2–18 % at t = 6–8 (3.57·10⁻⁴ → 4.21·10⁻⁴ at t = 8), M_rms within 7 %, M_irr equal to 2·10⁻⁵: no gain with our
+  upwinded advection.
 - The checkpoint container of 0.10 (module `checkpoint`, not yet used by any runner): one binary format for every
   system, `"ROEMERCK"`, container version, a TOML header and named sections (version, kind f64 or bytes, length,
   CRC-32 each), `"END."` and a CRC-32 of the whole file. Atomic writes (`.tmp`, fsync, rename; the previous file
