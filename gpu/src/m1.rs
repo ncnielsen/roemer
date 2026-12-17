@@ -64,12 +64,12 @@ EOS_FN void m1_eval_one(const double* prm, const double* x, double* out) {
         nj[2 * s + 1] = mo[s * M1_NMOM + MO_J];
     }
     double* co = out + o;
-    m1_coefficients(prm, rho, y, ye, comp, nj, co);
+    m1_coefficients(prm, rho, y, ye, comp, nj, dt, co);
     o += 15;
     int fb = m1_update_cell(prm, rad, rate, dt, co, fr, m, out + o, out + o + 15);
     double* delta = out + o + 15;
     o += 30;
-    out[o++] = fb ? 1.0 : 0.0;
+    out[o++] = (double)fb;
     double* ex = out + o;
     m1_exchange_of(delta, ex);
     o += 5;
@@ -218,7 +218,7 @@ int main() {
         let out = std::process::Command::new(&cxx).args(["-O2", "-std=c++17", "-ffp-contract=off", "-o"]).arg(&exe).arg(dir.join("main.cpp")).output().unwrap();
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
         let xs = inputs();
-        let (mut differ, mut total, mut fallbacks) = (0, 0, 0);
+        let (mut differ, mut total, mut fallbacks, mut failures) = (0, 0, 0, 0);
         for closure in [ClosureKind::Minerbo, ClosureKind::Eddington] {
             let p = params(closure);
             let tb = &leak_table().data;
@@ -237,8 +237,9 @@ int main() {
             let res = std::process::Command::new(&exe).stdin(std::fs::File::open(&input).unwrap()).output().unwrap();
             let text = String::from_utf8(res.stdout).unwrap();
             for (x, line) in xs.iter().zip(text.lines()) {
-                let want = eval_reference(&p, x);
-                fallbacks += want[EVAL_OUT - 8] as usize;
+                let want = eval_reference(&p, leak_table(), x);
+                fallbacks += (want[EVAL_OUT - 8] as u8 & numerical_relativity::m1::FELL_BACK != 0) as usize;
+                failures += (want[EVAL_OUT - 8] as u8 & numerical_relativity::m1::FAILED != 0) as usize;
                 for (j, (w, got)) in want.iter().zip(line.split_whitespace()).enumerate() {
                     total += 1;
                     if hex(*w) != got {
@@ -250,7 +251,7 @@ int main() {
                 }
             }
         }
-        println!("GF24 (C++): {total} values of the M1 device functions compiled as C++ (-ffp-contract=off) at {} states, Minerbo and Eddington ({fallbacks} implicit solves fell back to chi = 1/3), {differ} differ from the Rust", xs.len());
+        println!("GF24 (C++): {total} values of the M1 device functions compiled as C++ (-ffp-contract=off) at {} states, Minerbo and Eddington ({fallbacks} implicit solves fell back to chi = 1/3, {failures} failed with it too), {differ} differ from the Rust", xs.len());
         assert_eq!(total, 2 * EVAL_OUT * xs.len());
         assert_eq!(differ, 0);
         let _ = std::fs::remove_dir_all(&dir);
@@ -288,7 +289,7 @@ int main() {
             unsafe { b.launch(crate::blocks(xs.len())) }.unwrap();
             let out = gpu.stream.clone_dtoh(&dout).unwrap();
             for (i, x) in xs.iter().enumerate() {
-                let want = eval_reference(&p, x);
+                let want = eval_reference(&p, leak_table(), x);
                 for j in 0..EVAL_OUT {
                     if want[j].to_bits() != out[EVAL_OUT * i + j].to_bits() {
                         differ += 1;

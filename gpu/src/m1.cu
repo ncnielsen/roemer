@@ -38,7 +38,11 @@
 #define M1_ITER (LK_NP + 6)
 #define M1_YE_MIN (LK_NP + 7)
 #define M1_YE_MAX (LK_NP + 8)
-#define M1_NMP (LK_NP + 9)
+#define M1_WEQ (LK_NP + 9)
+#define M1_NMP (LK_NP + 10)
+#define M1_WEQ_ITER 40
+#define M1_WEQ_TOL_Y 1e-11
+#define M1_WEQ_TOL_YE 1e-12
 // the moments' layout
 #define MO_CHI 0
 #define MO_DTHIN 1
@@ -380,7 +384,8 @@ EOS_FN void m1_limit_cell(double* r, const double* gi) {
     }
 }
 
-// m1::update_cell: out (15), delta (15); returns 1 if Newton fell back to χ = 1/3 for some species
+// m1::update_cell: out (15), delta (15); returns the flags m1::FELL_BACK (1: Newton fell back to χ = 1/3 for some
+// species) and m1::FAILED (2: it failed with χ = 1/3 too; the species takes the fluid-frame estimate x0)
 EOS_FN int m1_update_cell(const double* prm, const double* base, const double* rate, double dt, const double* co, const double* fr, const double* m, double* out, double* delta) {
     int eddington = prm[M1_EDD] != 0.0;
     double tol = prm[M1_TOL];
@@ -409,9 +414,11 @@ EOS_FN int m1_update_cell(const double* prm, const double* base, const double* r
         double x0[4], x[4];
         m1_initial_guess(xw, dt, fr, m, c, eddington, x0);
         if (!m1_newton(x0, xw, dt, fr, m, c, eddington, tol, iters, x)) {
-            fell_back = 1;
-            if (!m1_newton(x0, xw, dt, fr, m, c, 1, tol, iters, x))
-                for (int k = 0; k < 4; k++) x[k] = xw[k];
+            fell_back |= 1;
+            if (!m1_newton(x0, xw, dt, fr, m, c, 1, tol, iters, x)) {
+                fell_back |= 2;
+                for (int k = 0; k < 4; k++) x[k] = x0[k];
+            }
         }
         m1_limit(x, m + MGI);
         double mo[M1_NMOM];
@@ -543,16 +550,96 @@ EOS_FN void m1_equilibrium(const double* prm, double y, const double* comp, doub
     }
 }
 
-// m1::coefficients (nj[2s] = n, nj[2s + 1] = J)
-EOS_FN void m1_coefficients(const double* prm, double rho, double y, double ye, const double* comp, const double* nj, double* co) {
+// Table::eps_at: ε at (ρ, y = ln T, Y_e)
+EOS_FN double m1_eps_at(double rho, double y, double ye) { return eos_exp(eos_tb_interp(EOS_Q_LNE, eos_tb_lnpos(rho), y, ye)) - EOS_TB[12]; }
+
+// the residuals of m1::weak_equilibrium at (y, z): lepton fraction, energy over ρ
+EOS_FN void m1_weq_res(const double* prm, double rho, double yl, double u, double y, double z, double* f) {
+    double comp[5], eq[6];
+    eos_tb_comp(rho, y, z, comp);
+    m1_equilibrium(prm, y, comp, eq);
+    f[0] = z + (eq[1] - eq[3]) / rho - yl;
+    f[1] = (rho * m1_eps_at(rho, y, z) + (eq[0] + eq[2] + eq[4]) - u) / rho;
+}
+
+// m1::weak_equilibrium: 1 and (y_eq, Y_e,eq) in out, or 0 (not converged)
+EOS_FN int m1_weak_equilibrium(const double* prm, double rho, double y, double ye, const double* nj, double* out) {
+    double ylo = EOS_TB[6], yhi = EOS_TB[8], zlo = EOS_TB[9], zhi = EOS_TB[11];
+    double yl = ye + (nj[0] - nj[2]) / rho;
+    double u = rho * m1_eps_at(rho, y, ye) + (nj[1] + nj[3] + nj[5]);
+    double etol = 1e-9 * (1.0 + fabs(u / rho));
+    double x = fmin(fmax(y, ylo), yhi), z = fmin(fmax(ye, zlo), zhi);
+    for (int it = 0; it < M1_WEQ_ITER; it++) {
+        double f[2], fy[2], fz[2];
+        m1_weq_res(prm, rho, yl, u, x, z, f);
+        double hy = x + 1e-6 <= yhi ? 1e-6 : -1e-6;
+        double hz = z + 1e-7 <= zhi ? 1e-7 : -1e-7;
+        m1_weq_res(prm, rho, yl, u, x + hy, z, fy);
+        m1_weq_res(prm, rho, yl, u, x, z + hz, fz);
+        double a = (fy[0] - f[0]) / hy, b = (fz[0] - f[0]) / hz, c = (fy[1] - f[1]) / hy, e = (fz[1] - f[1]) / hz;
+        double det = a * e - b * c;
+        if (!(det != 0.0) || !(fabs(det) <= 1.7976931348623157e308)) return 0;
+        double sy = -(e * f[0] - b * f[1]) / det;
+        double sz = -(a * f[1] - c * f[0]) / det;
+        double k = fmax(fabs(sy) / 0.5, fabs(sz) / 0.05);
+        if (k > 1.0) {
+            sy /= k;
+            sz /= k;
+        }
+        double xn = fmin(fmax(x + sy, ylo), yhi);
+        double zn = fmin(fmax(z + sz, zlo), zhi);
+        int small = fabs(xn - x) < M1_WEQ_TOL_Y && fabs(zn - z) < M1_WEQ_TOL_YE;
+        x = xn;
+        z = zn;
+        if (small) {
+            m1_weq_res(prm, rho, yl, u, x, z, f);
+            if (fabs(f[0]) <= 1e-9 && fabs(f[1]) <= etol) {
+                out[0] = x;
+                out[1] = z;
+                return 1;
+            }
+            return 0;
+        }
+    }
+    return 0;
+}
+
+// m1::coefficients (nj[2s] = n, nj[2s + 1] = J; the table: EOS_TB)
+EOS_FN void m1_coefficients(const double* prm, double rho, double y, double ye, const double* comp, const double* nj, double dt, double* co) {
     double tau100[6] = {100.0, 100.0, 100.0, 100.0, 100.0, 100.0};
     double r[LK_OUT];
     lk_rates(prm, rho, y, ye, comp, tau100, 0, r);
+    double eq1[6];
+    m1_equilibrium(prm, y, comp, eq1);
+    double on = prm[LK_ON_BETA];
+    double wt[3] = {0.0, 0.0, 0.0};
+    int any = 0;
+    if (prm[M1_WEQ] != 0.0) {
+        for (int s = 0; s < M1_NS; s++) {
+            double ka;
+            if (s == 2) ka = eq1[2 * s] > 0.0 ? 4.0 * r[9 + 2] * prm[LK_Q_CODE] / eq1[2 * s] : 0.0;
+            else ka = on * r[LK_KA_OUT + 3 + s];
+            double k2 = ka * (ka + r[LK_KS_OUT + 3 + s]);
+            if (k2 > 0.0) {
+                double tau = 1.0 / sqrt(k2);
+                wt[s] = tau <= 0.5 * dt ? 1.0 : (tau < dt ? (dt - tau) / (0.5 * dt) : 0.0);
+                any |= wt[s] > 0.0;
+            }
+        }
+    }
     double eq[6];
-    m1_equilibrium(prm, y, comp, eq);
+    for (int k = 0; k < 6; k++) eq[k] = eq1[k];
+    double yz[2];
+    if (any && m1_weak_equilibrium(prm, rho, y, ye, nj, yz)) {
+        double comp2[5], eq2[6];
+        eos_tb_comp(rho, yz[0], yz[1], comp2);
+        m1_equilibrium(prm, yz[0], comp2, eq2);
+        for (int s = 0; s < M1_NS; s++)
+            if (wt[s] > 0.0)
+                for (int k = 0; k < 2; k++) eq[2 * s + k] = eq1[2 * s + k] + wt[s] * (eq2[2 * s + k] - eq1[2 * s + k]);
+    }
     for (int s = 0; s < M1_NS; s++) {
         double b = eq[2 * s], nb = eq[2 * s + 1];
-        double on = prm[LK_ON_BETA];
         double ka = on * r[LK_KA_OUT + 3 + s], ks = r[LK_KS_OUT + 3 + s], ka0 = on * r[LK_KA_OUT + s];
         if (prm[M1_CORR] != 0.0) {
             double n = nj[2 * s], j = nj[2 * s + 1];
@@ -610,7 +697,7 @@ extern "C" __global__ void m1_closures(const double* __restrict__ rad, const dou
 // The coefficients of every cell (zero at and below the atmosphere), as FluidTree's m1_box
 extern "C" __global__ void m1_coef(const double* __restrict__ rad, const double* __restrict__ mo, const double* __restrict__ q, const double* __restrict__ ye,
                                    const double* __restrict__ lt, const double* __restrict__ met, double* __restrict__ co, int nc, double h, double ox, double oy,
-                                   double oz, const double* __restrict__ fp, const double* __restrict__ prm) {
+                                   double oz, const double* __restrict__ fp, const double* __restrict__ prm, double dt) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -630,7 +717,7 @@ extern "C" __global__ void m1_coef(const double* __restrict__ rad, const double*
         nj[2 * s] = u[s * M1_NV] / (sg * ms[MO_GAM]);
         nj[2 * s + 1] = ms[MO_J];
     }
-    m1_coefficients(prm, rho, lt[p], ye[p], comp, nj, o);
+    m1_coefficients(prm, rho, lt[p], ye[p], comp, nj, dt, o);
 }
 
 // m1::faces: thread t = a·cells + p, the flux through the low face along a of cell p (zero off the active faces)
@@ -697,7 +784,8 @@ extern "C" __global__ void m1_update(const double* __restrict__ base, const doub
     m1_frame(m, q + p * 5 + 1, fr);
     double x[M1_NR], delta[M1_NR];
     int fb = m1_update_cell(prm, base + p * M1_NR, rate, dt, co + p * M1_NCOEF, fr, m, x, delta);
-    if (fb) atomicAdd(fallbacks, 1);
+    if (fb & 1) atomicAdd(fallbacks, 1);
+    if (fb & 2) atomicAdd(fallbacks + 1, 1);
     if (fin) {
         double ex[5];
         m1_exchange_of(delta, ex);

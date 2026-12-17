@@ -217,7 +217,8 @@ pub struct GpuFluidTree {
     /// Neutrino leakage (`FluidTree::leakage`): the sweeps per box step and the rates' constants on the device.
     leak: Option<(usize, CudaSlice<f64>)>,
     /// The M1 transport (`FluidTree::m1`): its constants on the device and whether the closure is Eddington's; the
-    /// boundary's budget (`FluidTree::m1_left`) and the count of fallbacks (`FluidTree::m1_fallbacks`) on the device.
+    /// boundary's budget (`FluidTree::m1_left`) and the counts of fallbacks and failures (`FluidTree::m1_fallbacks`,
+    /// `FluidTree::m1_failures`) on the device.
     m1: Option<(CudaSlice<f64>, i32)>,
     m1_left: CudaSlice<f64>,
     m1_fallbacks: CudaSlice<i32>,
@@ -407,7 +408,7 @@ impl GpuFluidTree {
             leak,
             m1,
             m1_left: s.alloc_zeros::<f64>(5).map_err(err)?,
-            m1_fallbacks: s.alloc_zeros::<i32>(1).map_err(err)?,
+            m1_fallbacks: s.alloc_zeros::<i32>(2).map_err(err)?,
         };
         let root = me.alloc_box(ft, 0, 0, root_space)?;
         me.boxes.push(vec![root]);
@@ -598,7 +599,7 @@ impl GpuFluidTree {
         self.t = ft.tree.t;
         if self.m1.is_some() {
             s.memcpy_htod(&ft.m1_left, &mut self.m1_left).map_err(err)?;
-            s.memcpy_htod(&[ft.m1_fallbacks as i32], &mut self.m1_fallbacks).map_err(err)?;
+            s.memcpy_htod(&[ft.m1_fallbacks as i32, ft.m1_failures as i32], &mut self.m1_fallbacks).map_err(err)?;
         }
         let f0 = &ft.fluids[0][0];
         self.excised |= ft.excised();
@@ -650,7 +651,8 @@ impl GpuFluidTree {
         if self.m1.is_some() {
             let left = s.clone_dtoh(&self.m1_left).map_err(err)?;
             ft.m1_left = std::array::from_fn(|k| left[k]);
-            ft.m1_fallbacks = s.clone_dtoh(&self.m1_fallbacks).map_err(err)?[0] as usize;
+            let counts = s.clone_dtoh(&self.m1_fallbacks).map_err(err)?;
+            (ft.m1_fallbacks, ft.m1_failures) = (counts[0] as usize, counts[1] as usize);
         }
         ft.tree.t = self.t;
         let (d, u) = self.transfers.get();
@@ -1011,7 +1013,7 @@ impl GpuFluidTree {
         kb.arg(&b.rad).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(&edd).arg(&one).arg(&zero);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.m1_coef);
-        kb.arg(&b.rad).arg(&w.mo).arg(&b.q).arg(&b.ye).arg(&b.lt).arg(&b.met).arg(&mut w.co).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(prm);
+        kb.arg(&b.rad).arg(&w.mo).arg(&b.q).arg(&b.ye).arg(&b.lt).arg(&b.met).arg(&mut w.co).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(prm).arg(&dt);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&k.m1_faces);
         kb.arg(&b.rad).arg(&w.mo).arg(&w.co).arg(&b.q).arg(&b.met).arg(&mut w.rf).arg(&nc).arg(&ghost).arg(&h);

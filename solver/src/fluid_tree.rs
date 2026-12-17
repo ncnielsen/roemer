@@ -77,6 +77,9 @@ pub struct FluidTree {
     up_rad: Vec<Vec<Option<crate::m1::RadFaces>>>,
     /// Cell-species where the implicit solve fell back to χ = 1/3 (a count over the run).
     pub m1_fallbacks: usize,
+    /// Cell updates where the implicit solve failed with χ = 1/3 too and took the fluid-frame estimate
+    /// ([`crate::m1::FAILED`]; a count over the run, not in checkpoints yet).
+    pub m1_failures: usize,
     /// The radiation that left through level 0's outer boundary since M1 was switched on (code units): energy Σ E,
     /// momentum Σ F_i, lepton number N_νe − N_ν̄e.
     pub m1_left: [f64; 5],
@@ -196,7 +199,7 @@ impl FluidTree {
             }
         }
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
-        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new(), leakage: None, m1: None, own_rad: Vec::new(), up_rad: Vec::new(), m1_fallbacks: 0, m1_left: [0.0; 5], radiation_only: false };
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new(), leakage: None, m1: None, own_rad: Vec::new(), up_rad: Vec::new(), m1_fallbacks: 0, m1_failures: 0, m1_left: [0.0; 5], radiation_only: false };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
             for c in 0..ft.fluids[l].len() {

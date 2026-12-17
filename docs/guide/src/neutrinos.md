@@ -189,9 +189,15 @@ energy, is not physical. A table reaching lower Y_e (R22's go to 0) avoids this.
 
 ### Where it differs from THC_M1, and what is not there yet
 
-- R22's second blackbody (the weak-equilibrium temperature and Y_e of matter and trapped neutrinos together, used
-  where the equilibration time is shorter than the step) and its interpolation are not implemented: the
-  equilibrium is always taken at the matter's own temperature and Y_e.
+- R22's second blackbody is implemented (since 17 Dec 2026; `weak_equilibrium = true` by default): where a
+  species' equilibration time [κ_a(κ_a + κ_s)]^{−1/2} is below half the step, its equilibrium densities are taken
+  at the temperature and Y_e that matter and trapped neutrinos reach together in weak equilibrium, with the cell's
+  lepton number and energy conserved (R22 eqs. 90–91, solved by Newton's method in ln T and Y_e on the table);
+  above one step at the matter's own, linearly in between. Where the solve does not converge, the matter's own.
+- Where the implicit solve fails with χ = 1/3 too, the species takes R22's fluid-frame estimate (their initial
+  guess, exact only to leading order in v) and the event is counted apart (`FluidTree::m1_failures`) from the
+  harmless fall-back to χ = 1/3 (`m1_fallbacks`). Before 17 Dec such a cell kept its explicit state, with no
+  exchange with the matter for that step.
 - R22 treat the sources explicitly in optically thin cells to save time; here they are implicit everywhere.
 - The opacity correction is capped (our guard; R22 state none).
 - The non-linear solve is Newton's method with R22's Jacobian rather than the GSL's Powell hybrid method.

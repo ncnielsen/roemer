@@ -211,6 +211,23 @@ All notable changes are recorded here. The format follows
   limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
 
 ### Fixed
+- M1: where the implicit sources' Newton solve failed with the Minerbo closure and again with χ = 1/3, the cell kept
+  its explicit state, so the radiation had no exchange with the matter for that step (in opaque matter it could
+  stream through), and the event was counted with the harmless fall-back to χ = 1/3. Now the species takes R22's
+  fluid-frame estimate (their initial guess, sec. 3.2.4; exact only to leading order in v, which is why R22 use it
+  only as a guess) and the event is counted apart: `m1::FAILED`, `StepResult::failures`, `FluidTree::m1_failures`
+  (not in checkpoints yet). CPU and GPU (`m1.cu`, a second device counter). Test
+  `a_failed_implicit_solve_still_exchanges_and_is_counted`. Review 4.3 of 16 Dec 2026 (by the author with the
+  assistance of an AI).
+- M1: R22's second blackbody (sec. 3.2.2 ii–iii), listed as open, is in (`[neutrinos] weak_equilibrium`, default
+  true): where a species' equilibration time [κ_a(κ_a + κ_s)]^{−1/2} is below Δt/2 its equilibrium densities are
+  taken at the temperature and Y_e of matter and trapped neutrinos in weak equilibrium with the cell's lepton
+  fraction and energy conserved (R22 eqs. 90–91, Perego et al. 2019; `m1::weak_equilibrium`, Newton's method in
+  ln T and Y_e on the table), at the matter's own above Δt, linearly between. Without it T and Y_e were held at the
+  matter's values over steps far longer than the reaction time and could overshoot. CPU and GPU (`m1_coef` takes
+  Δt); `m1::coefficients` takes Δt and the table, `eval_reference` the table. Test
+  `trapped_neutrinos_reach_the_weak_equilibrium_in_one_long_step`. Review 4.4. M1 results with trapped neutrinos
+  change.
 - Neutrino leakage (and everything built on its opacities): the nucleons' phase-space factors Y_np, Y_pn of Ruffert
   et al. 1996 (A13–A14) took e^{−μ̂/T} with the table's μ̂ = μ_n − μ_p, which contains Q = m_n − m_p = 1.2935 MeV;
   they need the difference without the rest masses, η_n − η_p = (μ̂ − Q)/T (and the scattering's Y_pp the proton's
@@ -220,7 +237,7 @@ All notable changes are recorded here. The format follows
   caps them. CPU and GPU (`leakage.cu`). Test `nucleon_factors_are_the_free_fractions_in_dilute_matter` (fails
   before: 0.94 to 0.15 of 1 − Y_e); the independent reference of `rates_match_the_published_formulas` had the same
   formula and is corrected. Found by the review of 16 Dec 2026 (item 4.1, by the author with the assistance of an
-  AI). Leakage results before this fix are affected.
+  AI). Leakage results before this fix are affected, and so are the M1 opacities.
 - Refined fluid runs with a higher-order reconstruction (WENO-Z, PPM, MP5: four ghost layers) resumed from a
   checkpoint rebuilt their boxes' fluids with two ghost layers, so the resumed run counted other cells as active and
   differed from the run straight through (`runner::refined_fluid`'s checkpoint reader now keeps the run's scheme).

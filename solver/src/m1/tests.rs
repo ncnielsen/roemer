@@ -187,6 +187,39 @@ fn homogeneous_medium_equilibrates() {
     assert!((eg - ee).abs() < 1e-9 && (fg - fe).abs() < 1e-9);
 }
 
+/// Review 4.3 (16 Dec 2026): where Newton fails with the Minerbo closure and with χ = 1/3, the cell must still
+/// exchange with the matter, and the failure must be counted apart from the harmless fallback to χ = 1/3. Newton is
+/// made to fail (no iterations allowed) in an opaque cell (κ_a Δt = 100) with no radiation and the matter emitting:
+/// before, the cell kept its explicit state (E = 0, no exchange) and only the fallback flag was set; now it takes the
+/// fluid-frame estimate of R22 sec. 3.2.4 — at rest the backward-Euler value (Δt η)/(1 + Δt κ_a), which the full
+/// solve gives too — and reports [`FAILED`].
+#[test]
+fn a_failed_implicit_solve_still_exchanges_and_is_counted() {
+    let mut prm = plain_params(ClosureKind::Minerbo);
+    let (ka, b, dt) = (1000.0, 1.0, 0.1);
+    let co = coef1(ka * b, ka, 0.5);
+    let m = flat_metric();
+    let fr = frame(&m, [0.0; 3]);
+    let zero = [0.0; NR];
+    let (good, _, f0) = update_cell(&prm, &zero, &zero, dt, &co, &fr, &m);
+    assert_eq!(f0, 0);
+    prm[Q_ITER] = 0.0;
+    let (x, delta, flags) = update_cell(&prm, &zero, &zero, dt, &co, &fr, &m);
+    let want = dt * ka * b / (1.0 + dt * ka);
+    println!("failed implicit solve (kappa_a dt = 100): flags {flags}, E = {:.12} (backward Euler {want:.12}, converged {:.12}), exchange {:.6}", x[1], good[1], delta[1]);
+    assert_eq!(flags, FELL_BACK | FAILED);
+    assert!((x[1] - want).abs() < 1e-14 && (good[1] - want).abs() < 1e-12, "{} {} {want}", x[1], good[1]);
+    assert!(delta[1] > 0.99 * want && exchange_of(&delta)[0] < 0.0);
+    // moving (v = 0.6): still close to the trapped state the full solve reaches (the estimate is exact only to
+    // leading order in v), and far from no exchange
+    let fr = frame(&m, [0.6, 0.0, 0.0]);
+    let (good, _, _) = update_cell(&plain_params(ClosureKind::Minerbo), &zero, &zero, dt, &co, &fr, &m);
+    let (x, _, flags) = update_cell(&prm, &zero, &zero, dt, &co, &fr, &m);
+    println!("moving (v = 0.6): E = {:.6} with the estimate, {:.6} converged", x[1], good[1]);
+    assert_eq!(flags, FELL_BACK | FAILED);
+    assert!((x[1] / good[1] - 1.0).abs() < 0.2 && x[1] > 0.5 * good[1]);
+}
+
 /// The diffusion limit (R22 sec. 4.2 with a Gaussian): a pulse E = e^{−9x²} in a purely scattering medium at rest,
 /// κ_s = 10³, CFL 0.625, to t = 10, at Δx = 0.04 and 0.02 (κ_s Δx = 40, 20): the diffusion equation
 /// ∂_t E = ∂²_x E/(3κ_s) gives E = (σ₀²/σ²)^½ e^{−x²/2σ²}, σ² = σ₀² + 2t/(3κ_s), σ₀² = 1/18. R22 find first-order
@@ -608,7 +641,7 @@ fn matter_at_the_tables_edge_of_ye_keeps_its_opacities() {
             let fr = frame(m, [f.q[q][1], f.q[q][2], f.q[q][3]]);
             let u = &f.rad[q];
             let mo: [Moments; NS] = std::array::from_fn(|s| closure(u[s * NV + 1] / m.sqrtg, &[u[s * NV + 2] / m.sqrtg, u[s * NV + 3] / m.sqrtg, u[s * NV + 4] / m.sqrtg], &fr, m, false));
-            let co = coefficients(&prm, f.q[q][0], f.temp[q], f.ye[q], &comp, &number_and_energy(u, &mo, m.sqrtg));
+            let co = coefficients(&prm, f.q[q][0], f.temp[q], f.ye[q], &comp, &number_and_energy(u, &mo, m.sqrtg), 0.0, None);
             for s in 0..NS {
                 min_kh[s] = min_kh[s].min((co[s * NK + K_KA] + co[s * NK + K_KS]) * f.h);
                 let fm = (u[s * NV + 2].powi(2) + u[s * NV + 3].powi(2) + u[s * NV + 4].powi(2)).sqrt();
@@ -720,3 +753,70 @@ fn m1_hot_star_with_a_real_table() {
     }
 }
 
+
+/// Review 4.4 (16 Dec 2026), R22 sec. 3.2.2 ii–iii: matter and trapped neutrinos in weak equilibrium. (1) The solve
+/// conserves the cell's lepton fraction and energy (eqs. 90–91) and has the matter's own state as a fixed point when
+/// matter and radiation are already in equilibrium. (2) One step far longer than the equilibration time, from hot
+/// dense matter out of β-equilibrium and no radiation: the matter's Y_e and T after the exchange land on the weak
+/// equilibrium (up to the implicit step's 1/(1 + κ_aΔt)) with the second blackbody, and overshoot it without — the
+/// radiation then fills to the blackbody of the matter's initial state and takes too much lepton number and energy.
+#[test]
+fn trapped_neutrinos_reach_the_weak_equilibrium_in_one_long_step() {
+    use crate::eos::tabulated::Table;
+    let table: &Table = leak_table();
+    let on = M1::default().params((table.data[crate::eos::tabulated::H_Z0], table.data[crate::eos::tabulated::H_ZL]));
+    let mut off = on.clone();
+    off[Q_WEQ] = 0.0;
+    let rho = 1e14 / crate::eos::DENSITY_UNIT_CGS;
+    let (y, ye) = (crate::eos::ln(10.0), 0.3);
+    let none = [[0.0; 2]; NS];
+    // (1) conservation, and the fixed point
+    let (y2, ye2) = weak_equilibrium(&on, table, rho, y, ye, &none).expect("the weak equilibrium converges");
+    let eq2 = equilibrium(&on, y2, &table.composition_at(rho, y2, ye2));
+    let dl = ye2 + (eq2[0][1] - eq2[1][1]) / rho - ye;
+    let de = (rho * table.eps_at(rho, y2, ye2) + eq2[0][0] + eq2[1][0] + eq2[2][0] - rho * table.eps_at(rho, y, ye)) / (rho * table.eps_at(rho, y, ye));
+    let nj2: [[f64; 2]; NS] = std::array::from_fn(|s| [eq2[s][1], eq2[s][0]]);
+    let (y3, ye3) = weak_equilibrium(&on, table, rho, y2, ye2, &nj2).unwrap();
+    let c2 = table.composition_at(rho, y2, ye2);
+    let mu_nu = c2[crate::eos::tabulated::C_MU_E] - c2[crate::eos::tabulated::C_MU_N] + c2[crate::eos::tabulated::C_MU_P];
+    println!(
+        "weak equilibrium at 1e14 g/cm^3 from T = 10 MeV, Ye = 0.3 and no neutrinos: T = {:.4} MeV, Ye = {ye2:.5}, trapped Y_nue - Y_anue = {:.5}, mu_nue = {mu_nu:.3} MeV; lepton fraction kept to {dl:.1e}, energy to {de:.1e}; from there (radiation at equilibrium) it moves by {:.1e} in ln T, {:.1e} in Ye",
+        y2.exp(),
+        (eq2[0][1] - eq2[1][1]) / rho,
+        (y3 - y2).abs(),
+        (ye3 - ye2).abs()
+    );
+    assert!(dl.abs() < 1e-9 && de.abs() < 1e-8, "{dl:e} {de:e}");
+    assert!((y3 - y2).abs() < 1e-8 && (ye3 - ye2).abs() < 1e-9);
+    assert!(ye2 < ye - 0.01, "the matter's Ye must drop: {ye2}");
+    // (2) one long implicit step at rest, from no radiation; the matter takes what the radiation gained
+    let m = flat_metric();
+    let fr = frame(&m, [0.0; 3]);
+    let zero = [0.0; NR];
+    let comp = table.composition_at(rho, y, ye);
+    let after = |prm: &[f64], dt: f64| {
+        let co = coefficients(prm, rho, y, ye, &comp, &none, dt, Some(table));
+        let (_, delta, _) = update_cell(prm, &zero, &zero, dt, &co, &fr, &m);
+        let ex = exchange_of(&delta);
+        let ye_a = ye + ex[4] / rho;
+        let eps_a = table.eps_at(rho, y, ye) + ex[0] / rho;
+        (ye_a, table.y_of_eps(rho, eps_a, ye_a), co[K_KA] * dt)
+    };
+    let dt = 0.2;
+    let (ye_on, y_on, kdt) = after(&on, dt);
+    let (ye_off, y_off, _) = after(&off, dt);
+    println!(
+        "one step of kappa_a dt = {kdt:.0}: Ye {ye_on:.5} with the second blackbody, {ye_off:.5} without (weak equilibrium {ye2:.5}); T {:.4} and {:.4} MeV ({:.4})",
+        y_on.exp(),
+        y_off.exp(),
+        y2.exp()
+    );
+    assert!(kdt > 100.0);
+    assert!((ye_on - ye2).abs() < 2.0 / kdt * (ye - ye2) + 1e-6, "{ye_on} vs {ye2}");
+    assert!((ye_off - ye2).abs() > 5.0 * (ye_on - ye2).abs(), "without: {ye_off}");
+    assert!((y_on - y2).abs() < 0.2 * (y_off - y2).abs() + 1e-6);
+    // a long equilibration time (dilute matter, short step): the matter's own blackbody, unchanged bit for bit
+    let rho_t = 1e8 / crate::eos::DENSITY_UNIT_CGS;
+    let ct = table.composition_at(rho_t, y, ye);
+    assert_eq!(coefficients(&on, rho_t, y, ye, &ct, &none, 1e-6, Some(table)), coefficients(&off, rho_t, y, ye, &ct, &none, 1e-6, Some(table)));
+}

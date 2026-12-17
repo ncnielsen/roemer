@@ -97,7 +97,7 @@ impl FluidTree {
                 return [0.0; NCOEF];
             }
             let comp = table.composition_at(rho, f.temp[p], f.ye[p]);
-            m1::coefficients(&prm, rho, f.temp[p], f.ye[p], &comp, &m1::number_and_energy(r, mo, f.metric[p].sqrtg))
+            m1::coefficients(&prm, rho, f.temp[p], f.ye[p], &comp, &m1::number_and_energy(r, mo, f.metric[p].sqrtg), dt, Some(table))
         };
         let fluid = |p: usize| [f.u[p][4], f.u[p][0], f.dye[p]];
         let mut fill = |u: &mut [Rad], frac: f64| match parent {
@@ -120,6 +120,7 @@ impl FluidTree {
             f.dye[p] += ex[4];
         }
         self.m1_fallbacks += res.fallbacks;
+        self.m1_failures += res.failures;
         if l == 0 {
             // what leaves through the outer boundary (the faces of the outermost active cells)
             let (nc, g, area) = (f.nc, f.ghost(), f.h * f.h);

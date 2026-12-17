@@ -35,7 +35,9 @@
 //! R22's Jacobian does; R22 uses Powell's hybrid method of the GSL with that Jacobian), from the initial guess of
 //! sec. 3.2.4 (the fluid-frame update Ĵ = J̃ + Δt/W (η − κ_a Ĵ), Ĥ_i = H̃_i − Δt/W κ_as Ĥ_i, boosted back with χ = 1/3);
 //! where it does not converge, the system is solved with χ = 1/3 (R22: "we linearize the equations by fixing
-//! χ = 1/3"). Then N (eq. 31): N = (N_W + Δt α√γ η⁰)/(1 + Δt α κ⁰_a/Γ), Γ from the updated (E, F_i). The fluid is
+//! χ = 1/3"); where that fails too, the species takes the initial guess itself (counted apart, [`FAILED`]: an
+//! estimate exact only to leading order in v, but with the matter's exchange, where before the cell kept its explicit
+//! state and the radiation did not interact for that step). Then N (eq. 31): N = (N_W + Δt α√γ η⁰)/(1 + Δt α κ⁰_a/Γ), Γ from the updated (E, F_i). The fluid is
 //! frozen during the radiation's step and then takes exactly what the radiation's sources gave, with the opposite
 //! sign: τ −= Σ_species ΔE, S_i −= Σ ΔF_i, D Y_e −= ΔN_νe − ΔN_ν̄e, ΔU = Uᵏ⁺¹ − W the change by the sources (so
 //! energy, momentum and lepton number are conserved to round-off, and floors on the radiation count as exchange);
@@ -65,9 +67,13 @@
 //! Foucart et al. 2016): κ_a, κ_s and κ⁰_a times (ε/ε_eq)², ε = J/n the radiation's mean energy in the fluid frame at
 //! the start of the step, ε_eq = B/𝓑, applied before Kirchhoff's law (for ν_x then only κ_s changes); our guard: the
 //! factor is kept within [1/c_max, c_max] (`correction_max`, 100) and is 1 where the cell holds no radiation.
-//! Not implemented (open): R22's second blackbody (the weak-equilibrium T and Y_e of matter and trapped neutrinos
-//! together, sec. 3.2.2 item ii, used where the equilibration time is below Δt/2) and its interpolation; and R22's
-//! explicit treatment of the sources in optically thin cells (a saving only: we solve implicitly everywhere).
+//! R22's second blackbody (sec. 3.2.2 ii–iii; `weak_equilibrium`, default on): where a species' equilibration time
+//! [κ_a(κ_a + κ_s)]^{−½} is below Δt/2, B and 𝓑 at the temperature and Y_e of matter and trapped neutrinos in weak
+//! equilibrium with the cell's lepton number and energy conserved ([`weak_equilibrium`]), at the matter's own between
+//! Δt and above, linearly in between ([`coefficients`]). Without it T and Y_e are held at the matter's values during a
+//! step that can be far longer than the reaction time, and both can overshoot (review 4.4 of 16 Dec 2026).
+//! Not implemented (open): R22's explicit treatment of the sources in optically thin cells (a saving only: we solve
+//! implicitly everywhere).
 //!
 //! **The same arithmetic on the GPU** (`gpu/src/m1.cu`): every operation of this file in the same order, no
 //! contraction, the exponentials of the rates by [`crate::eos::exp`].
@@ -112,8 +118,10 @@ pub const Q_ITER: usize = NP + 6;
 /// The range of Y_e the matter may take (the table's).
 pub const Q_YE_MIN: usize = NP + 7;
 pub const Q_YE_MAX: usize = NP + 8;
+/// R22's second blackbody (sec. 3.2.2 ii–iii, [`weak_equilibrium`]) on (1) or off (0).
+pub const Q_WEQ: usize = NP + 9;
 /// Length of the parameter array.
-pub const NMP: usize = NP + 9;
+pub const NMP: usize = NP + 10;
 
 /// The closure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,11 +152,15 @@ pub struct M1 {
     pub tolerance: f64,
     pub iterations: usize,
     pub initial: Initial,
+    /// R22's second blackbody (sec. 3.2.2 ii–iii): where a species' equilibration time is below the step, the
+    /// equilibrium functions at the temperature and Y_e of matter and trapped neutrinos in weak equilibrium
+    /// ([`weak_equilibrium`]); run-file key `weak_equilibrium` (default true).
+    pub weak_equilibrium: bool,
 }
 
 impl Default for M1 {
     fn default() -> Self {
-        Self { rates: Leakage::default(), closure: ClosureKind::Minerbo, opacity_correction: true, correction_max: 100.0, tolerance: 1e-10, iterations: 30, initial: Initial::Zero }
+        Self { rates: Leakage::default(), closure: ClosureKind::Minerbo, opacity_correction: true, correction_max: 100.0, tolerance: 1e-10, iterations: 30, initial: Initial::Zero, weak_equilibrium: true }
     }
 }
 
@@ -166,6 +178,7 @@ impl M1 {
         p[Q_ITER] = self.iterations as f64;
         p[Q_YE_MIN] = ye.0;
         p[Q_YE_MAX] = ye.1;
+        p[Q_WEQ] = if self.weak_equilibrium { 1.0 } else { 0.0 };
         p
     }
 }
@@ -543,17 +556,26 @@ pub fn limit_cell(r: &mut Rad, gi: &[f64; 6]) {
     }
 }
 
+/// [`update_cell`]'s flags: Newton fell back to χ = 1/3 for some species (harmless: R22's linearization).
+pub const FELL_BACK: u8 = 1;
+/// Newton failed with χ = 1/3 too for some species, which then took the fluid-frame estimate of [`initial_guess`]
+/// (review 4.3 of 16 Dec 2026: before, it kept its explicit state, i.e. no exchange with the matter for that step,
+/// counted with the harmless fallbacks; in opaque matter radiation could stream through).
+pub const FAILED: u8 = 2;
+
 /// The implicit step of one cell (`m1_update_cell`): from Uᵏ (`base`), the explicit rate (−div F + G) and the cell's
 /// coefficients, U = Uᵏ + dt·rate + dt S[U] for every species (E, F_i by Newton, N after them), the radiation kept
-/// physical; returns the new state and the change by the sources (densitized), and whether Newton fell back to
-/// χ = 1/3 for some species.
-pub(crate) fn update_cell(prm: &[f64], base: &Rad, rate: &Rad, dt: f64, co: &Coef, fr: &Frame, m: &Metric) -> (Rad, Rad, bool) {
+/// physical; returns the new state and the change by the sources (densitized), and the flags [`FELL_BACK`] (Newton
+/// fell back to χ = 1/3 for some species) and [`FAILED`] (it failed with χ = 1/3 too: the species takes the
+/// fluid-frame update of R22 sec. 3.2.4, the initial guess, which R22 uses only as a guess since it is exact only to
+/// leading order in v; still the matter's absorption, emission and scattering act on it).
+pub(crate) fn update_cell(prm: &[f64], base: &Rad, rate: &Rad, dt: f64, co: &Coef, fr: &Frame, m: &Metric) -> (Rad, Rad, u8) {
     let eddington = prm[Q_EDD] != 0.0;
     let (tol, iters) = (prm[Q_TOL], prm[Q_ITER] as usize);
     let sg = m.sqrtg;
     let mut out = [0.0; NR];
     let mut delta = [0.0; NR];
-    let mut fell_back = false;
+    let mut flags = 0u8;
     for s in 0..NS {
         let b = s * NV;
         let c = &co[s * NK..s * NK + NK];
@@ -573,10 +595,13 @@ pub(crate) fn update_cell(prm: &[f64], base: &Rad, rate: &Rad, dt: f64, co: &Coe
         let mut x = match newton(x0, &xw, dt, fr, m, c, eddington, tol, iters) {
             Some((x, _)) => x,
             None => {
-                fell_back = true;
+                flags |= FELL_BACK;
                 match newton(x0, &xw, dt, fr, m, c, true, tol, iters) {
                     Some((x, _)) => x,
-                    None => xw,
+                    None => {
+                        flags |= FAILED;
+                        x0
+                    }
                 }
             }
         };
@@ -591,7 +616,7 @@ pub(crate) fn update_cell(prm: &[f64], base: &Rad, rate: &Rad, dt: f64, co: &Coe
             delta[b + k] = out[b + k] - w[k];
         }
     }
-    (out, delta, fell_back)
+    (out, delta, flags)
 }
 
 /// What the fluid gets from a cell's source changes `delta`: [Δτ, ΔS_x, ΔS_y, ΔS_z, Δ(D Y_e)] = −(Σ ΔE, Σ ΔF_i,
@@ -857,11 +882,13 @@ pub(crate) fn closures(g: &Cells, u: &[Rad], fr: &[Frame], eddington: bool) -> V
 
 /// The result of a box's step: per cell what the fluid gets ([`exchange_of`] scaled by [`theta`]; zero on ghosts
 /// and on cells without coefficients), the time integral of the face fluxes over the step (Δt times the fluxes of
-/// the second substep, for refluxing), and the number of cell-species where Newton fell back to χ = 1/3.
+/// the second substep, for refluxing), the number of cell updates where Newton fell back to χ = 1/3 for some species,
+/// and the number where it failed with χ = 1/3 too ([`FAILED`]: the fluid-frame estimate taken).
 pub struct StepResult {
     pub exchange: Vec<[f64; 5]>,
     pub faces: RadFaces,
     pub fallbacks: usize,
+    pub failures: usize,
 }
 
 /// One step of the radiation of a box by `dt` (R22 eq. 23): `fill(state, frac)` sets the ghost cells at the fraction
@@ -887,18 +914,18 @@ pub(crate) fn step(
     // substep 1: U* = Uᵏ + Δt/2 (−div F[Uᵏ] + G[Uᵏ] + S[U*])
     let fx1 = faces(g, rad, &mo0, &co, &fr);
     let r1 = rates(g, rad, &mo0, &fx1);
-    let half: Vec<(Rad, bool)> = (0..n).into_par_iter().map(|p| if g.active(p) { let (x, _, fb) = update_cell(prm, &rad[p], &r1[p], 0.5 * dt, &co[p], &fr[p], &g.metric[p]); (x, fb) } else { (rad[p], false) }).collect();
+    let half: Vec<(Rad, u8)> = (0..n).into_par_iter().map(|p| if g.active(p) { let (x, _, fb) = update_cell(prm, &rad[p], &r1[p], 0.5 * dt, &co[p], &fr[p], &g.metric[p]); (x, fb) } else { (rad[p], 0) }).collect();
     let mut star: Vec<Rad> = half.iter().map(|h| h.0).collect();
     fill(&mut star, 0.5);
     // substep 2: Uᵏ⁺¹ = Uᵏ + Δt (−div F[U*] + G[U*] + S[Uᵏ⁺¹])
     let mo1 = closures(g, &star, &fr, eddington);
     let fx2 = faces(g, &star, &mo1, &co, &fr);
     let r2 = rates(g, &star, &mo1, &fx2);
-    let full: Vec<(Rad, [f64; 5], bool)> = (0..n)
+    let full: Vec<(Rad, [f64; 5], u8)> = (0..n)
         .into_par_iter()
         .map(|p| {
             if !g.active(p) {
-                return (rad[p], [0.0; 5], false);
+                return (rad[p], [0.0; 5], 0);
             }
             let m = &g.metric[p];
             let (mut x, delta, fb) = update_cell(prm, &rad[p], &r2[p], dt, &co[p], &fr[p], m);
@@ -920,14 +947,15 @@ pub(crate) fn step(
             (x, ex, fb)
         })
         .collect();
-    let fallbacks = half.iter().filter(|h| h.1).count() + full.iter().filter(|f| f.2).count();
+    let count = |flag: u8| half.iter().filter(|h| h.1 & flag != 0).count() + full.iter().filter(|f| f.2 & flag != 0).count();
+    let (fallbacks, failures) = (count(FELL_BACK), count(FAILED));
     let mut new: Vec<Rad> = full.iter().map(|f| f.0).collect();
     fill(&mut new, 1.0);
     let mo2 = closures(g, &new, &fr, eddington);
     *chi = mo2.iter().map(|m| std::array::from_fn(|s| m[s].chi)).collect();
     *rad = new;
     let faces = std::array::from_fn(|a| fx2[a].iter().map(|f| std::array::from_fn(|v| dt * f[v])).collect());
-    StepResult { exchange: full.iter().map(|f| f.1).collect(), faces, fallbacks }
+    StepResult { exchange: full.iter().map(|f| f.1).collect(), faces, fallbacks, failures }
 }
 
 /// The equilibrium energy and number densities B, 𝓑 (code units) of the three species at a cell (`m1_equilibrium`;
@@ -949,19 +977,124 @@ pub fn equilibrium(prm: &[f64], y: f64, comp: &[f64; crate::eos::tabulated::NC])
     })
 }
 
+/// Newton iterations of [`weak_equilibrium`], and its convergence: steps in y = ln T and Y_e below these.
+pub const WEQ_ITER: usize = 40;
+pub const WEQ_TOL_Y: f64 = 1e-11;
+pub const WEQ_TOL_YE: f64 = 1e-12;
+
+/// The temperature and Y_e matter would reach in weak equilibrium with the trapped neutrinos (`m1_weak_equilibrium`;
+/// R22 sec. 3.2.2 ii, after Perego et al. 2019, eqs. 90–91): at fixed ρ, the total lepton fraction
+/// Y_l = Y_e + (n_νe − n_ν̄e)/ρ and the total energy density u = ρ ε(ρ, T, Y_e) + Σ_s J_s (the radiation's fluid-frame
+/// n and J at the start of the step, `nj`; n as rest-mass density, so n/ρ is per baryon) are conserved, with the
+/// neutrinos at their equilibrium densities 𝓑_s, B_s ([`equilibrium`], η_νe = η_e + η_p − η_n = −η_ν̄e, η_νx = 0,
+/// ν_x four species): Y_e,eq + (𝓑_νe − 𝓑_ν̄e)/ρ = Y_l and ρ ε(ρ, T_eq, Y_e,eq) + Σ B_s = u. Newton's method in
+/// (ln T, Y_e) from the matter's (y, Y_e), the Jacobian by forward differences (10⁻⁶ in ln T, 10⁻⁷ in Y_e; backward at
+/// the table's upper edges), steps capped at 0.5 in ln T and 0.05 in Y_e (both scaled together) and kept in the table;
+/// converged when the step is below [`WEQ_TOL_Y`], [`WEQ_TOL_YE`] and the residuals below 10⁻⁹ (lepton fraction; energy
+/// over ρ relative to 1 + |u/ρ|). Some((y_eq, Y_e,eq)), None when it does not converge within [`WEQ_ITER`] steps.
+pub fn weak_equilibrium(prm: &[f64], table: &crate::eos::tabulated::Table, rho: f64, y: f64, ye: f64, nj: &[[f64; 2]; NS]) -> Option<(f64, f64)> {
+    use crate::eos::tabulated::{H_Y0, H_YL, H_Z0, H_ZL};
+    let d = &table.data;
+    let (ylo, yhi, zlo, zhi) = (d[H_Y0], d[H_YL], d[H_Z0], d[H_ZL]);
+    let yl = ye + (nj[0][0] - nj[1][0]) / rho;
+    let u = rho * table.eps_at(rho, y, ye) + (nj[0][1] + nj[1][1] + nj[2][1]);
+    let res = |y: f64, z: f64| -> [f64; 2] {
+        let comp = table.composition_at(rho, y, z);
+        let eq = equilibrium(prm, y, &comp);
+        [z + (eq[0][1] - eq[1][1]) / rho - yl, (rho * table.eps_at(rho, y, z) + (eq[0][0] + eq[1][0] + eq[2][0]) - u) / rho]
+    };
+    let etol = 1e-9 * (1.0 + (u / rho).abs());
+    let (mut x, mut z) = (y.max(ylo).min(yhi), ye.max(zlo).min(zhi));
+    for _ in 0..WEQ_ITER {
+        let f = res(x, z);
+        let hy = if x + 1e-6 <= yhi { 1e-6 } else { -1e-6 };
+        let hz = if z + 1e-7 <= zhi { 1e-7 } else { -1e-7 };
+        let fy = res(x + hy, z);
+        let fz = res(x, z + hz);
+        let (a, b, c, e) = ((fy[0] - f[0]) / hy, (fz[0] - f[0]) / hz, (fy[1] - f[1]) / hy, (fz[1] - f[1]) / hz);
+        let det = a * e - b * c;
+        if !(det != 0.0) || !(det.abs() <= f64::MAX) {
+            return None;
+        }
+        let mut sy = -(e * f[0] - b * f[1]) / det;
+        let mut sz = -(a * f[1] - c * f[0]) / det;
+        let k = (sy.abs() / 0.5).max(sz.abs() / 0.05);
+        if k > 1.0 {
+            sy /= k;
+            sz /= k;
+        }
+        let xn = (x + sy).max(ylo).min(yhi);
+        let zn = (z + sz).max(zlo).min(zhi);
+        let small = (xn - x).abs() < WEQ_TOL_Y && (zn - z).abs() < WEQ_TOL_YE;
+        x = xn;
+        z = zn;
+        if small {
+            let f = res(x, z);
+            return if f[0].abs() <= 1e-9 && f[1].abs() <= etol { Some((x, z)) } else { None };
+        }
+    }
+    None
+}
+
 /// The coefficients of a cell of matter (`m1_coefficients`; R22 sec. 3.2.2–3.2.3): ρ (code units), y = ln T, Y_e,
 /// the table's composition, the radiation's n (code rest-mass density) and J of every species at the start of the
-/// step (for the opacity correction).
-pub fn coefficients(prm: &[f64], rho: f64, y: f64, ye: f64, comp: &[f64; crate::eos::tabulated::NC], nj: &[[f64; 2]; NS]) -> Coef {
+/// step (for the opacity correction and the weak equilibrium), the step `dt` and the table (None: no second
+/// blackbody). The equilibrium functions B, 𝓑 per species (R22 sec. 3.2.2): (i) at the matter's T and Y_e where the
+/// equilibration time τ = [κ_a(κ_a + κ_s)]^{−½} (energy opacities before the correction; ν_x: κ_a = η/B) is at least
+/// Δt; (ii) at [`weak_equilibrium`]'s T_eq, Y_e,eq where τ ≤ Δt/2; (iii) between them linearly in τ. (ii) needs the
+/// solve, done once per cell and only where some species needs it; where it does not converge, (i).
+#[allow(clippy::too_many_arguments)]
+pub fn coefficients(prm: &[f64], rho: f64, y: f64, ye: f64, comp: &[f64; crate::eos::tabulated::NC], nj: &[[f64; 2]; NS], dt: f64, table: Option<&crate::eos::tabulated::Table>) -> Coef {
     let p: &[f64; NP] = prm[..NP].try_into().unwrap();
     // the rates with the neutrinos in equilibrium (large optical depths: η_ν = η_ν^eq exactly)
     let r = cell_rates(p, rho, y, ye, comp, &[100.0; 6], false);
-    let eq = equilibrium(prm, y, comp);
+    let eq1 = equilibrium(prm, y, comp);
+    let on = prm[crate::neutrinos::P_ON_BETA];
+    // the weight of the second blackbody per species: 0 where τ ≥ Δt, 1 where τ ≤ Δt/2, linear between
+    let mut wt = [0.0; NS];
+    let mut any = false;
+    if prm[Q_WEQ] != 0.0 && table.is_some() {
+        for s in 0..NS {
+            let ka = if s == NUX {
+                if eq1[s][0] > 0.0 { 4.0 * r.q_free[NUX] * prm[P_Q_CODE] / eq1[s][0] } else { 0.0 }
+            } else {
+                on * r.kappa_a[3 + s]
+            };
+            let k2 = ka * (ka + r.kappa_s[3 + s]);
+            if k2 > 0.0 {
+                let tau = 1.0 / k2.sqrt();
+                wt[s] = if tau <= 0.5 * dt {
+                    1.0
+                } else if tau < dt {
+                    (dt - tau) / (0.5 * dt)
+                } else {
+                    0.0
+                };
+                any |= wt[s] > 0.0;
+            }
+        }
+    }
+    let mut eq = eq1;
+    if any {
+        match weak_equilibrium(prm, table.unwrap(), rho, y, ye, nj) {
+            Some((y2, ye2)) => {
+                let comp2 = table.unwrap().composition_at(rho, y2, ye2);
+                let eq2 = equilibrium(prm, y2, &comp2);
+                for s in 0..NS {
+                    if wt[s] > 0.0 {
+                        for k in 0..2 {
+                            eq[s][k] = eq1[s][k] + wt[s] * (eq2[s][k] - eq1[s][k]);
+                        }
+                    }
+                }
+            }
+            None => {}
+        }
+    }
     let mut co = [0.0; NCOEF];
     for s in 0..NS {
         let (b, nb) = (eq[s][0], eq[s][1]);
         // without the β-processes no charged-current absorption (nor, by Kirchhoff's law, emission) of ν_e, ν̄_e
-        let on = prm[crate::neutrinos::P_ON_BETA];
         let (mut ka, mut ks, mut ka0) = (on * r.kappa_a[3 + s], r.kappa_s[3 + s], on * r.kappa_a[s]);
         if prm[Q_CORR] != 0.0 {
             let (n, j) = (nj[s][0], nj[s][1]);
@@ -1022,11 +1155,12 @@ pub const EVAL_IN: usize = GPU_MSZ + 3 + NR + NS + 5 + 3 + 1 + NR;
 pub const EVAL_OUT: usize = NS * 14 + 3 * NR + NR + 11 + NCOEF + 2 * NR + 1 + 5 + 2;
 
 /// The checks of the GPU port (`gpu/src/m1.rs`, GF24): every device function of `m1.cu` at one state. `x` holds the
-/// metric in the GPU's layout, v^i, the radiation, χ, the composition, ρ, y, Y_e, Δt and an explicit rate; returns
+/// metric in the GPU's layout, v^i, the radiation, χ, the composition, ρ, y, Y_e, Δt and an explicit rate (`table`:
+/// the weak equilibrium's); returns
 /// the closures (14 per species: χ, d_thin, P^ij, J, H_i, H_n, Γ), the fluxes along x, y, z, the metric terms, the
-/// stress-energy, the coefficients, [`update_cell`]'s new state, change and fallback flag, the exchange and θ_E, θ_N.
+/// stress-energy, the coefficients, [`update_cell`]'s new state, change and flags, the exchange and θ_E, θ_N.
 #[doc(hidden)]
-pub fn eval_reference(prm: &[f64], x: &[f64]) -> Vec<f64> {
+pub fn eval_reference(prm: &[f64], table: &crate::eos::tabulated::Table, x: &[f64]) -> Vec<f64> {
     let a = &x[..GPU_MSZ];
     let arr6 = |o: usize| -> [f64; 6] { std::array::from_fn(|k| a[o + k]) };
     let m = Metric {
@@ -1072,12 +1206,12 @@ pub fn eval_reference(prm: &[f64], x: &[f64]) -> Vec<f64> {
     }
     out.extend(metric_terms(&rad, &mo, &m));
     out.extend(stress(&rad, &chi, &fr, &m));
-    let co = coefficients(prm, rho, y, ye, &comp, &number_and_energy(&rad, &mo, m.sqrtg));
+    let co = coefficients(prm, rho, y, ye, &comp, &number_and_energy(&rad, &mo, m.sqrtg), dt, Some(table));
     out.extend(co);
     let (new, delta, fb) = update_cell(prm, &rad, &rate, dt, &co, &fr, &m);
     out.extend(new);
     out.extend(delta);
-    out.push(if fb { 1.0 } else { 0.0 });
+    out.push(fb as f64);
     let ex = exchange_of(&delta);
     out.extend(ex);
     out.extend(theta(prm, &ex, 0.5 * rad[1].abs(), 1.0, 0.1));
