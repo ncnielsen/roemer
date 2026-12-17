@@ -14,6 +14,10 @@ All notable changes are recorded here. The format follows
   truncation; with a log line), unknown sections refused unless the header marks them optional, and no file written
   while a state section holds a non-finite value (observer sections excepted). CRC-32 and SHA-256 are implemented
   in the crate (no new dependencies), tested on the standard check values and the FIPS 180-4 examples.
+- Automatic checks on GitHub (`.github/workflows/ci.yml`, review 5.8), on every push and pull request: the CPU test
+  suite (release build, the Python crate excepted, split into five jobs that run side by side so the suite takes
+  about a quarter of its hour), clippy (report-only: errors fail, the existing warnings are counted in the job
+  summary) and the user guide's `mdbook build`.
 
 ### Removed
 - **Breaking:** run files of format 0 (the spacetime-pumping study's older `key = value` form) are no longer read:
