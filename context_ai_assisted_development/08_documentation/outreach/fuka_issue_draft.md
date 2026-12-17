@@ -1,0 +1,131 @@
+# FUKA contribution: issue and pull request (drafts, 17 Dec 2026)
+
+Status: **draft, not sent.** The Author reads, edits and sends both himself (D13: every outreach by hand).
+Send the issue first; open the pull request only if the maintainers want it.
+Where: bitbucket.org/fukaws/fuka (issues and pull requests). Upstream HEAD on 17 Dec 2026 is still 34513e8,
+the version the patch was made and tested against.
+
+Open before sending: the res-9 validation numbers marked **[VALIDATION]** (stock vs patched, same inputs,
+running on iconia since 17 Dec, ~21:00).
+
+---
+
+## 1. The issue
+
+**Title:** BNS at resolution 11 needs ~340 GB: `do_newton` holds five copies of the dense Jacobian
+
+Hello,
+
+Thank you for FUKA. I'm using it to make binary neutron star initial data, and ran into a memory limit at
+resolution 11 that I think is worth reporting, together with a small fix that worked for me.
+
+**What happens.** At `binary.res = 11` the TOTAL stage has N = 91,864 unknowns (the solver prints
+"DOF / rank = 91864 x 91864 / 16"), so one copy of the dense Jacobian is 8N² = 67.5 GB. The run fails
+whatever the number of MPI ranks:
+
+| machine | ranks | how it failed |
+|---|---|---|
+| 122 GB | 16 | killed by the kernel while building `J_in` |
+| 122 GB, 105 GB cap | 6 | killed at the cap while building `J_in` (21 GiB per rank) |
+| 256 GB | 16 and 8 | `xxmr2d:out of memory` in `pdgemr2d` |
+
+**Why, as far as I can tell** (FUKA 34513e8, `src_par/do_newton.cpp`). During a Newton step these are alive
+at the same time:
+
+1. `col_J`, a `std::vector<Array<double>>` with this rank's columns: 1 copy. It is never released before the
+   end of the function, and since `Array` has no move constructor, the vector copies all columns so far each
+   time it grows.
+2. `J_in`, the same columns in block-cyclic layout: 1 copy.
+3. `J`, the matrix on the 2D grid for `pdgesv`: 1 copy.
+4. `pdgemr2d`'s send and receive buffers. ScaLAPACK sizes them for the worst case, the whole local block
+   (`REDIST/SRC/pdgemr.c`, `memoryblocksize`): 2 copies.
+
+That's 5 × 8N² = **338 GB at res 11** (94 GB at res 9, 973 GB at res 13). The total doesn't depend on the
+number of ranks, only how it's split.
+
+There is also a second effect. `col_J`, `J_in` and `J` are `Array`s, so their memory comes from
+`MemoryMapper`, which keeps freed blocks by size and never returns them. When the next stage or resolution has a
+different N, its matrices are allocated anew while the old ones stay resident. I believe this is also why a
+res-9 run of ours once aborted at the start of TOTAL on a 122 GB machine: about 41 GB still held from the
+fixed-Ω stage plus 94 GB for TOTAL.
+
+**A fix that keeps the numerics.** A change to `System_of_eqs::do_newton` only (patch attached / in the pull
+request):
+
+- Each column from `do_col_J` is written straight into `J_in`, so there's no `col_J`. `J_in` and `J` are plain
+  `std::vector<double>` (the same column-major layout), so their memory goes back to the system after the step.
+- Opt-in, with `KADATH_LINSOLVE=1d`: `pdgesv` factorises the matrix on the 1 × nproc grid it was built on, with
+  no redistribution. Peak ≈ **1 copy** of the matrix. The solution and `info` are broadcast from rank 0.
+- Default: the 2D grid as before, but `pdgemr2d` moves the matrix in chunks of 256 × nproc columns. Peak ≈
+  **2 copies** + a few GB.
+- `ipiv` gets N + 256 entries; with one rank the stock N is too short for `pdgesv`.
+
+It is the same Jacobian, the same right-hand side and the same LU with partial pivoting; only the distribution
+of the matrix differs.
+
+**Measured** (Γ = 2 polytrope, K = 123.6411, q = 1, separation 30.47, 16 ranks, OpenBLAS, one machine with
+122 GB, `KADATH_LINSOLVE=1d`):
+
+- The res 9 → 11 run completed: peak 88 GiB (`free -g`) under a 105 GB cap, about 5.5 hours.
+- Per Newton step at res 11: building the Jacobian 5,030–5,260 s, `pdgesv` 1,360–1,420 s.
+- Result at res 11: Ω = 0.0091146833 (res 9: 0.0091171601), quasi-local M_ADM = 1.4916586 per star (res 9:
+  1.4916868), M_b = 1.6251970.
+- Stock against patched at res 9, same inputs, both with OpenBLAS: **[VALIDATION: Ω, M_ADM, M_b, the
+  largest relative difference; peak memory of each]**.
+
+I haven't measured the 2D chunked mode at res 11 (it needs ~150 GB).
+
+Would you be interested in this as a pull request? I'm happy to change it to fit your conventions, for example
+a key in the config file instead of an environment variable, or the 1d path as an automatic fallback when the
+matrix wouldn't fit.
+
+Best regards,
+Niels Christian Nielsen
+
+---
+
+## 2. The pull request (only after a yes on the issue)
+
+**Title:** do_newton: one or two copies of the Jacobian instead of five (opt-in 1d solve)
+
+**Description:**
+
+This changes `System_of_eqs::do_newton` (`src_par/do_newton.cpp`) only, as discussed in #[issue number].
+
+- The `col_J` vector is gone: each column from `do_col_J` is written straight into the block-cyclic `J_in`.
+- `J_in` and `J` are `std::vector<double>` instead of `Array<double>`, so they don't stay in `MemoryMapper`'s
+  pool after the step.
+- `KADATH_LINSOLVE=1d` (Newton–Raphson only): `pdgesv` on the 1 × nproc build grid, with no `pdgemr2d`. Peak
+  about 1 × 8N².
+- Default: the 2D grid as before, with `pdgemr2d` in chunks of 256 × nproc columns. Peak about 2 × 8N² instead
+  of 5 × 8N².
+- `ipiv` has N + 256 entries.
+- The solver prints `Linear solve: 1d grid, …` or `2d grid, …`, so the mode can be read in the log afterwards.
+
+The numerics are unchanged: same Jacobian, same right-hand side, same LU with partial pivoting.
+
+**Tested:**
+
+- Res 9, stock against patched (1d), same inputs: **[VALIDATION]**.
+- The BNS res 9 → 11 run, 1d mode, 16 ranks: completes at 88 GiB peak. The stock code needs about 338 GB.
+
+**Not tested:**
+
+- the 2D chunked mode at res 11;
+- other solvers (BH, BBH, BHNS), which share `do_newton`;
+- builds with 64-bit ScaLAPACK integers.
+
+**Limit to know:** with reference ScaLAPACK (32-bit integers) each rank's local part must stay below 2³¹
+numbers. In 1d mode that means NP ≥ 4 at res 11 and NP ≥ 12 at res 13.
+
+---
+
+## Notes for the Author (not to send)
+
+- Our software and the study are not mentioned. The issue is about FUKA only, which is the right tone for a
+  first contact. If they ask what it's for, the frontier study (Wen et al. 2026 reproduction) can be named then.
+- The patch file to attach: `studies/frontier-bns/data_recipe/fuka/do_newton_lowmem.patch` (199 lines,
+  `git apply`-able on 34513e8).
+- Timings with reference BLAS (before OpenBLAS was installed) aren't quoted. They were 1,850 s per
+  factorisation at res 9, which would mislead about FUKA's speed.
+- Licence: FUKA is GPL-3.0; a contribution falls under it. Fine for a patch to their code.
