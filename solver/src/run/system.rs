@@ -1,0 +1,169 @@
+//! What the loop evolves: the [`System`] trait and what it hands to observers and controllers.
+
+use super::Env;
+use crate::checkpoint::{Checkpoint, Section};
+
+/// The kinds of system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemKind {
+    /// Vacuum spacetime on refinement boxes (black holes): `RefinedTree`.
+    VacuumTree,
+    /// A star on one level: `FluidZ4c`.
+    PointStar,
+    /// Stars on refinement boxes: `FluidTree`.
+    FluidTree,
+    /// One grid behind an `Evolver` (the library's `Simulation`).
+    SingleGrid,
+    /// A system an extension provides.
+    Ext(&'static str),
+}
+
+impl SystemKind {
+    /// The name written in a checkpoint's header (`system = …`).
+    pub fn name(&self) -> String {
+        match self {
+            SystemKind::VacuumTree => "vacuum_tree".into(),
+            SystemKind::PointStar => "point_star".into(),
+            SystemKind::FluidTree => "fluid_tree".into(),
+            SystemKind::SingleGrid => "single_grid".into(),
+            SystemKind::Ext(n) => format!("ext:{n}"),
+        }
+    }
+}
+
+/// What an observer or a controller needs copied back from the GPU (nothing on the processor).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Need {
+    Nothing,
+    All,
+    /// The boxes of one level.
+    Level(usize),
+    /// The shift (puncture tracking).
+    Shift,
+    /// D and ρ of every cell (the stars' centres of rest mass).
+    Density,
+}
+
+impl Need {
+    /// The union of two needs (the larger).
+    pub fn or(self, other: Need) -> Need {
+        match (self, other) {
+            (Need::Nothing, x) | (x, Need::Nothing) => x,
+            (a, b) if a == b => a,
+            _ => Need::All,
+        }
+    }
+}
+
+/// A step or a controller that failed. `result`, when given, is written as the output's `result` attribute (and
+/// the output written) before the loop returns `message` as its error; without it the error is returned as it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StepFailure {
+    pub message: String,
+    pub result: Option<String>,
+    /// The box named by the failure, when the system knows it (not parsed from the message).
+    pub offending_box: Option<(usize, usize)>,
+}
+
+impl StepFailure {
+    /// An error returned as it is (no `result` attribute, the output not written).
+    pub fn raw(message: impl Into<String>) -> Self {
+        Self { message: message.into(), result: None, offending_box: None }
+    }
+
+    /// An error recorded in the output's `result` attribute.
+    pub fn recorded(message: impl Into<String>, result: impl Into<String>) -> Self {
+        Self { message: message.into(), result: Some(result.into()), offending_box: None }
+    }
+}
+
+impl From<String> for StepFailure {
+    fn from(m: String) -> Self {
+        Self::raw(m)
+    }
+}
+
+/// How a checkpoint's state is taken over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Restore {
+    /// The same run continues.
+    Resume,
+    /// Another run file branches from the state; `same_step`: with the original's time step (else the time history
+    /// is dropped and steps count from the checkpoint's time).
+    Branch { same_step: bool },
+}
+
+/// What happens when the state is not finite at a checkpoint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NanAtCheckpoint {
+    /// Log, skip the checkpoint (the last good one stays) and carry on (the runners).
+    Skip,
+    /// Return an error (Simulation).
+    Error,
+}
+
+/// The progress lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Progress {
+    /// `<name>: t = … / t_end (… s)` every this many steps (the runners: 10).
+    Runner(usize),
+    /// The observers' own lines every this many steps (Simulation: 50).
+    Observers(usize),
+}
+
+/// The behaviours that differ between the systems and are kept as they were (design section 0).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Policy {
+    pub nan_at_checkpoint: NanAtCheckpoint,
+    pub progress: Progress,
+    /// Wall-clock time per phase in the log and the output's `timing` (vacuum runs).
+    pub timing: bool,
+    /// Also refuse a checkpoint whose observer states are not finite (Simulation).
+    pub scan_observers: bool,
+    /// At the end: the `result` attribute, the output written, the checkpoints removed, a closing log line (the
+    /// runners; Simulation leaves this to its caller).
+    pub finish: bool,
+    /// The log lines at a stop and at the end (`== <name>: …`).
+    pub closing_lines: bool,
+}
+
+/// What observers see.
+#[derive(Clone, Copy)]
+pub enum SystemView<'a> {
+    Grid(super::systems::single_grid::GridView<'a>),
+}
+
+/// The evolved system. The loop ([`super::drive::drive`]) calls these in a fixed order (see there).
+pub trait System {
+    fn kind(&self) -> SystemKind;
+    fn policy(&self) -> Policy;
+    /// Evolved elsewhere than in the processor objects (the GPU): those are brought up to date by [`Self::sync`].
+    fn on_device(&self) -> bool {
+        false
+    }
+    /// Before the first step, after any restore: e.g. make the GPU stepper from the processor objects.
+    fn start(&mut self, _env: &mut Env) -> Result<(), String> {
+        Ok(())
+    }
+    /// Bring the processor objects up to date for step `s`: everything when `fresh`, else what the per-step
+    /// observers need (`need`). A no-op on the processor.
+    fn sync(&mut self, s: usize, fresh: bool, need: Need) -> Result<(), String>;
+    /// The per-step check (each system's own, as before).
+    fn quick_finite(&self) -> bool;
+    /// Where the state a checkpoint holds is not finite: `Some(where)` (may be empty), else `None`.
+    fn non_finite(&self) -> Option<String>;
+    /// The message (and the output's `result`) when [`Self::quick_finite`] fails, after anything the system records
+    /// for it (a failure snapshot).
+    fn on_non_finite(&mut self, env: &mut Env) -> String {
+        format!("non-finite state at t = {}", env.t)
+    }
+    /// The checkpoint sections of the state (`tree.*`, `fluid.*`, `grid.*`).
+    fn save(&mut self) -> Result<Vec<Section>, String>;
+    /// Take the state over from a checkpoint (its own system's sections).
+    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> Result<(), String>;
+    fn view(&self) -> SystemView<'_>;
+    /// One step from `env.t` (and what belongs to it: notes in the output and the log).
+    fn step(&mut self, env: &mut Env) -> Result<(), StepFailure>;
+    /// At the end, before the `result` attribute.
+    fn finish(&mut self, _env: &mut Env) {}
+}

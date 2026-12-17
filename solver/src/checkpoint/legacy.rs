@@ -184,7 +184,7 @@ impl Reader<'_> {
 }
 
 /// The layout encoding of `tree.layout`.
-fn encode_layout(layout: &[Vec<(usize, [f64; 3], usize)>]) -> Vec<u8> {
+pub fn encode_layout(layout: &[Vec<(usize, [f64; 3], usize)>]) -> Vec<u8> {
     let mut b = Vec::new();
     b.extend_from_slice(&(layout.len() as u64).to_le_bytes());
     for lv in layout {

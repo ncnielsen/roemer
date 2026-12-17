@@ -1,0 +1,257 @@
+//! **The** run loop: every system steps through this one function.
+//!
+//! Each step `s` (time `t = clock.t(s)`), in the order of the 0.9 loops:
+//! 1. decide whether to stop or to checkpoint (`s > first`);
+//! 2. [`System::sync`] (the GPU: everything on the first and last step, at a checkpoint or when an observer is
+//!    due; otherwise what the per-step observers need);
+//! 3. a due checkpoint: if [`System::non_finite`], log and skip (or fail: [`Policy`]); else write it and the output,
+//!    and return at a stop;
+//! 4. [`Observer::every_step`] for every observer;
+//! 5. the observers in order ([`Observer::at_step`]);
+//! 6. [`Controller::after_observe`] for the controllers in order;
+//! 7. the progress line at the policy's cadence;
+//! 8. on a synced step [`System::quick_finite`]; a failure records `result`, writes and fails;
+//! 9. the output written every 300 s;
+//! 10. [`System::step`] (not after the last step); a failure ends the run;
+//! 11. [`Controller::after_step`] for the controllers in order.
+//!
+//! At the end (runners): `timing`, [`System::finish`], `result`, the output written, the checkpoints removed.
+
+use super::controller::Controller;
+use super::observer::{ObserveCx, ObserverSlot};
+use super::system::{NanAtCheckpoint, Need, Progress, StepFailure, System};
+use super::Env;
+use crate::checkpoint::{self, Checkpoint, Section};
+use std::path::PathBuf;
+use std::time::Instant;
+
+/// Where and how often to checkpoint.
+#[derive(Clone, Debug)]
+pub struct CkSpec {
+    pub path: PathBuf,
+    pub minutes: f64,
+    /// The header without `[clock]` (which the loop adds at each checkpoint).
+    pub header: toml::Table,
+}
+
+/// The loop's settings besides the system.
+#[derive(Clone, Debug, Default)]
+pub struct DriveSpec {
+    pub checkpoint: Option<CkSpec>,
+    /// Stop with a checkpoint before this step.
+    pub stop_after: Option<usize>,
+    /// The main output (`<out>/<name>.h5`), if the run writes one.
+    pub output: Option<PathBuf>,
+    /// `[evolution] t_end` for the progress line and the `result`.
+    pub t_end: f64,
+}
+
+/// How [`drive`] ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    Completed,
+    /// Stopped before `stop_after` with a checkpoint.
+    Stopped,
+}
+
+fn write_output(env: &Env, spec: &DriveSpec) -> Result<(), String> {
+    match &spec.output {
+        Some(p) => env.out.write(p),
+        None => Ok(()),
+    }
+}
+
+/// End on a failure: record it if it asks to, and return its error.
+fn fail(f: StepFailure, env: &mut Env, spec: &DriveSpec) -> String {
+    if let Some(r) = &f.result {
+        env.out.set_attr("result", r);
+        if let Err(e) = write_output(env, spec) {
+            return e;
+        }
+    }
+    f.message
+}
+
+/// Write a checkpoint at step `s`.
+pub fn save_checkpoint<S: System + ?Sized>(sys: &mut S, slots: &[ObserverSlot], ctrls: &[Box<dyn Controller<S> + '_>], env: &Env, ck: &CkSpec, with_output: bool, s: usize) -> Result<(), String> {
+    let mut header = ck.header.clone();
+    header.insert("clock".into(), toml::Value::Table(env.clock.header(s)));
+    if let Some(toml::Value::Table(w)) = header.get_mut("writer") {
+        w.insert("time_utc".into(), toml::Value::String(super::utc_now()));
+    }
+    let mut sections: Vec<Section> = sys.save()?;
+    for (i, sl) in slots.iter().enumerate() {
+        sections.push(Section::f64(sl.section_name(i), 1, sl.encode(&env.shared, i)));
+    }
+    for c in ctrls {
+        sections.extend(c.save(env));
+    }
+    if with_output {
+        sections.push(Section::bytes("output", 1, env.out.to_bytes()?));
+    }
+    checkpoint::save(&Checkpoint { header, sections }, &ck.path).map_err(|e| e.to_string())
+}
+
+/// Run the system from `env.clock.first` to `env.clock.steps` (see the module's description).
+pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env, spec: &DriveSpec) -> Result<Ending, String> {
+    let policy = sys.policy();
+    let clock = env.clock;
+    let (first, steps) = (clock.first, clock.steps);
+    let step_need = slots.iter().filter(|sl| sl.obs.has_every_step()).fold(Need::Nothing, |n, sl| n.or(sl.obs.needs()));
+    let any_every_step = slots.iter().any(|sl| sl.obs.has_every_step());
+    let (mut last_write, mut last_ck) = (Instant::now(), Instant::now());
+    for s in first..=steps {
+        let t = clock.t(s);
+        env.t = t;
+        env.s = s;
+        // checkpoint at the start of a step (before its observations), so a resume repeats nothing
+        let stop_now = spec.stop_after.is_some_and(|k| s == k && s > first);
+        let ck_due = s > first && spec.checkpoint.as_ref().is_some_and(|c| stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * c.minutes);
+        if stop_now && spec.checkpoint.is_none() {
+            return Ok(Ending::Stopped);
+        }
+        let fresh = !sys.on_device() || s == first || ck_due || slots.iter().any(|sl| sl.obs.is_due(sl.next, t, s)) || s == steps;
+        let t0 = Instant::now();
+        sys.sync(s, fresh, step_need)?;
+        env.times.add("download", t0);
+        // a state that is not finite is never written: the last good checkpoint stays (the check below then stops
+        // the run)
+        let ck_due = ck_due && {
+            let mut bad = sys.non_finite();
+            if bad.is_none() && policy.scan_observers {
+                bad = slots.iter().enumerate().any(|(i, sl)| sl.encode(&env.shared, i).iter().any(|v| !v.is_finite())).then(String::new);
+            }
+            match (bad, policy.nan_at_checkpoint) {
+                (None, _) => true,
+                (Some(wh), NanAtCheckpoint::Skip) => {
+                    let wh = if wh.is_empty() { wh } else { format!(" ({wh})") };
+                    env.log(&format!("{}: t = {t}: the state is not finite{wh}: no checkpoint written (the last one is kept)", env.name));
+                    false
+                }
+                (Some(_), NanAtCheckpoint::Error) => {
+                    let p = spec.checkpoint.as_ref().map(|c| c.path.display().to_string()).unwrap_or_default();
+                    return Err(format!("checkpoint: state not finite before step {s}: checkpoint refused, {p} and its .prev kept"));
+                }
+            }
+        };
+        if ck_due {
+            let t0 = Instant::now();
+            let ck = spec.checkpoint.as_ref().expect("due");
+            save_checkpoint(sys, slots, ctrls, env, ck, spec.output.is_some(), s)?;
+            write_output(env, spec)?;
+            last_ck = Instant::now();
+            env.times.add("checkpoints", t0);
+            if policy.closing_lines {
+                if stop_now {
+                    env.log(&format!("== {}: stopped at step {s} with a checkpoint", env.name));
+                }
+            } else {
+                env.log(&format!("checkpoint at step {s}"));
+            }
+            if stop_now {
+                return Ok(Ending::Stopped);
+            }
+        }
+        // the per-step work of observers (Ψ₄ accumulated for the energy integral)
+        let t0 = Instant::now();
+        {
+            let view = sys.view();
+            for (i, sl) in slots.iter_mut().enumerate() {
+                if sl.obs.has_every_step() {
+                    let mut cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, series: &sl.series, index: i };
+                    sl.obs.every_step(&mut cx)?;
+                }
+            }
+        }
+        if any_every_step {
+            env.times.add("psi4 flux", t0);
+        }
+        {
+            let view = sys.view();
+            for (i, sl) in slots.iter_mut().enumerate() {
+                let t0 = Instant::now();
+                let mut cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, series: &sl.series, index: i };
+                if sl.obs.at_step(&mut sl.next, sl.every, &mut cx)? {
+                    env.times.add(&format!("observer {}", sl.kind), t0);
+                }
+            }
+        }
+        for c in ctrls.iter_mut() {
+            if let Err(f) = c.after_observe(sys, env) {
+                return Err(fail(f, env, spec));
+            }
+        }
+        match policy.progress {
+            Progress::Runner(k) if s % k == 0 => {
+                let note: String = ctrls.iter().map(|c| c.progress_note()).collect();
+                let line = format!("{}: t = {t:.3} / {} ({:.0} s{note})", env.name, spec.t_end, env.start.elapsed().as_secs_f64());
+                env.log(&line);
+            }
+            Progress::Observers(k) if s % k == 0 => {
+                let view = sys.view();
+                let mut lines = Vec::new();
+                for (i, sl) in slots.iter_mut().enumerate() {
+                    let cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, series: &sl.series, index: i };
+                    lines.extend(sl.obs.log_line(&cx));
+                }
+                for l in lines {
+                    env.log(&l);
+                }
+            }
+            _ => {}
+        }
+        if fresh && !sys.quick_finite() {
+            let msg = sys.on_non_finite(env);
+            env.out.set_attr("result", &msg);
+            write_output(env, spec)?;
+            return Err(msg);
+        }
+        if spec.output.is_some() && last_write.elapsed().as_secs() > 300 {
+            let t0 = Instant::now();
+            write_output(env, spec)?;
+            last_write = Instant::now();
+            env.times.add("output", t0);
+        }
+        if s < steps {
+            let t0 = Instant::now();
+            if let Err(f) = sys.step(env) {
+                return Err(fail(f, env, spec));
+            }
+            env.times.add("evolution", t0);
+            for c in ctrls.iter_mut() {
+                if let Err(f) = c.after_step(sys, env) {
+                    return Err(fail(f, env, spec));
+                }
+            }
+        }
+    }
+    if policy.finish {
+        if policy.timing {
+            let timing = env.times.report(env.start.elapsed().as_secs_f64());
+            env.log(&format!("{}: time per phase: {timing}", env.name));
+            env.out.set_attr("timing", &timing);
+        }
+        sys.finish(env);
+        env.out.set_attr("result", &format!("completed to t = {}", spec.t_end));
+        write_output(env, spec)?;
+        // the results are on disk: the checkpoint is no longer needed
+        if let Some(ck) = &spec.checkpoint {
+            checkpoint::remove(&ck.path);
+        }
+        if policy.closing_lines {
+            let p = spec.output.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+            env.log(&format!("== {}: completed in {:.0} s, {p}", env.name, env.start.elapsed().as_secs_f64()));
+        }
+    }
+    Ok(Ending::Completed)
+}
+
+/// Start the controllers and the system ([`Controller::start`], [`System::start`]), then [`drive`].
+pub fn launch<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env, spec: &DriveSpec) -> Result<Ending, String> {
+    for c in ctrls.iter_mut() {
+        c.start(sys, env)?;
+    }
+    sys.start(env)?;
+    env.start = Instant::now();
+    drive(sys, slots, ctrls, env, spec)
+}
