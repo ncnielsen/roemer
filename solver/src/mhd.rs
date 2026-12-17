@@ -199,6 +199,21 @@ impl Eos {
     }
 }
 
+/// Finite (neither NaN nor ±∞; `mh_finite` on the GPU).
+#[inline]
+pub(crate) fn finite(x: f64) -> bool {
+    x.is_finite()
+}
+
+/// Whether a magnetised face's flux and speeds are all finite (`mh_finite_face`): where not, the face has no flux and
+/// hands the electric fields nothing ([`block`]). The safeguards of the collapse (review 4.2 of 16 Dec 2026) in one
+/// place for the magnetised path: when merged with the hydrodynamic face flux's check of the same day
+/// (`Valencia::face_flux_zeroed`, a flux that is not finite is zero), both should call one function.
+#[inline]
+pub(crate) fn finite_face(f: &Cons5, cp: f64, cm: f64) -> bool {
+    f.iter().all(|v| finite(*v)) && finite(cp) && finite(cm)
+}
+
 /// B_i, B², B·v (= B^i v_i) and v² of a state, with the metric `m`.
 #[inline]
 fn invariants(m: &Metric, q: &Prim5, b: &Field3) -> ([f64; 3], [f64; 3], f64, f64, f64) {
@@ -526,6 +541,12 @@ impl Valencia<'_> {
     /// IllinoisGRMHD's limits of [`MhdParams`] on a magnetised cell's result ([`Valencia::limit_mhd`]); the last value
     /// returned is whether they changed it.
     pub(crate) fn to_prim_mhd_t(self, m: &Metric, u: &Cons5, b: &Field3, guess: &Prim5, limits: Option<&MhdParams>) -> Result<(Prim5, f64, bool), String> {
+        // a state or a field that is not finite has no primitives: an error (the caller's resets apply, the
+        // excised region's atmosphere), never the atmosphere test or the cold recovery on NaN (review 4.2 of 16 Dec
+        // 2026, as the hydrodynamic recovery's check of the same day)
+        if !(u.iter().all(|v| finite(*v)) && b.iter().all(|v| finite(*v)) && finite(m.sqrtg)) {
+            return Err(format!("con2prim (magnetised): the conserved variables or the field are not finite (D = {:e}, tau = {:e}, B = {b:?}, sqrt(gamma) = {})", u[0], u[4], m.sqrtg));
+        }
         let bl = lower(&m.g, *b);
         let mut b2 = 0.0;
         for i in 0..3 {

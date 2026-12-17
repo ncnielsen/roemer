@@ -90,6 +90,16 @@ __device__ __forceinline__ void mh_flux(double gamma, const double* m, const dou
     *lp = m[MAL] / den * (v[a] * (1.0 - c2) + root) - m[MBE + a];
 }
 
+// mhd::finite: neither NaN nor ±∞ (x − x == 0; isfinite is not in every device compiler's scope)
+__device__ __forceinline__ bool mh_finite(double x) { return x - x == 0.0; }
+
+// mhd::finite_face: the face's flux and speeds all finite
+__device__ __forceinline__ bool mh_finite_face(const double* f, double cp, double cm) {
+    bool ok = true;
+    for (int v = 0; v < 5; v++) ok = ok && mh_finite(f[v]);
+    return ok && mh_finite(cp) && mh_finite(cm);
+}
+
 // Valencia::hlle_mhd: the flux and the face's speeds (c+, c-)
 __device__ __forceinline__ void mh_hlle(double gamma, const double* m, const double* l, const double* r, const double* bl, const double* br, int a, double* out, double* cp, double* cm) {
     double fl[5], fr[5], lml, lpl, lmr, lpr;
@@ -363,6 +373,12 @@ __device__ __forceinline__ int mh_limit(double gamma, double rho_atm, const doub
 __device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* b, const double* guess, double* q,
                                           double* lt, double w_max, int plim, double k_cold, int* changed) {
     *changed = 0;
+    *lt = 0.0;
+    // a state or a field that is not finite has no primitives (mhd::to_prim_mhd_t, review 4.2)
+    bool fin = mh_finite(m[MSQ]);
+    for (int v = 0; v < 5; v++) fin = fin && mh_finite(u[v]);
+    for (int i = 0; i < 3; i++) fin = fin && mh_finite(b[i]);
+    if (!fin) return 1;
     double bl[3];
     fl_lower(m + MG, b, bl);
     double b2 = 0.0;
@@ -687,6 +703,13 @@ extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* 
         qc[5] = tab ? ys[3] : 0.0; qc[6] = tab ? ts[3] : 0.0;
         mh_positivity(gamma, mf, qb, qc, bc + idx[2] * 3, bc + idx[3] * 3, u + idx[2] * 5, u + idx[3] * 5, a, lambda, out);
     }
+    // a face whose flux or speeds are not finite: no flux, nothing for the electric fields (Block::faces_along)
+    if (!mh_finite_face(out, cp, cm)) {
+        for (int v = 0; v < 5; v++) out[v] = 0.0;
+        for (int v = 0; v < FDSZ; v++) o2[v] = 0.0;
+        if (tab) faces_ye[t] = 0.0;
+        return;
+    }
     if (tab) faces_ye[t] = out[0] * (out[0] >= 0.0 ? yl : yr);
     for (int k = 0; k < 3; k++) {
         o2[k] = l[1 + k];
@@ -830,7 +853,9 @@ extern "C" __global__ void mh_emf(const double* __restrict__ fd, const double* _
         emf = (cpa * cpb * ex[0][0] + cpa * cmb * ex[0][1] + cma * cpb * ex[1][0] + cma * cmb * ex[1][1]) / (sa * sb) + cpa * cma / sa * (bb_r - bb_l) - cpb * cmb / sb * (ba_r - ba_l);
     else
         emf = 0.25 * (ex[0][0] + ex[0][1] + ex[1][0] + ex[1][1]);
-    kmag[t] = -emf - (g[pu] - g[p]) / h;
+    if (!mh_finite(emf)) emf = 0.0;
+    double rate = -emf - (g[pu] - g[p]) / h;
+    kmag[t] = mh_finite(rate) ? rate : 0.0;
 }
 
 // the flux α√γ γ^{jm} A_m at the j-edge e (Block::rates' edge_flux)
