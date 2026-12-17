@@ -493,6 +493,74 @@ __device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* 
 __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
 "#;
 
+/// CUDA device functions of [`numerical_relativity::matter::MaxwellCleaning`] (Maxwell with divergence
+/// cleaning, `solver::maxwell::cleaning_terms`), operation for operation like the Rust code, so that CPU and
+/// GPU agree bit for bit. `CLEAN_KAPPA` is replaced by κ, written so that it parses back to the same double.
+pub const MAXWELL_CLEANING_CUDA: &str = r#"
+__device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
+    double e[3] = {p->f[0], p->f[1], p->f[2]}, b[3] = {p->f[3], p->f[4], p->f[5]};
+    em_matter(e, b, p->gamma, *out);
+}
+__device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* out) {
+    const double kappa = CLEAN_KAPPA;
+    double e[3] = {p->f[0], p->f[1], p->f[2]}, b[3] = {p->f[3], p->f[4], p->f[5]};
+    double psi = p->f[6], phi = p->f[7];
+    MaxwellDerivs md;
+    for (int k = 0; k < 3; k++) {
+        for (int c = 0; c < 6; c++) md.dgamma[k][c] = d->dgamma[k][c];
+        md.dalpha[k] = d->dalpha[k];
+        for (int i = 0; i < 3; i++) {
+            md.dbeta[k][i] = d->dbeta[k][i];
+            md.de[k][i] = d->df[i][k];
+            md.db[k][i] = d->df[3 + i][k];
+        }
+    }
+    double edot[3], bdot[3];
+    maxwell_rhs(e, b, p->gamma, p->ktr, p->alpha, p->beta, md, edot, bdot);
+    const double* dpsi = d->df[6];
+    const double* dphi = d->df[7];
+    double gi[6];
+    inverse6(p->gamma, gi);
+    double contr[3];
+    for (int i = 0; i < 3; i++) {
+        double s = 0.0;
+        for (int j = 0; j < 3; j++)
+            for (int k = 0; k < 3; k++) s += gi[sym6(j, k)] * md.dgamma[i][sym6(j, k)];
+        contr[i] = 0.5 * s;
+    }
+    double dive = 0.0, divb = 0.0;
+    for (int i = 0; i < 3; i++) {
+        dive += md.de[i][i] + contr[i] * e[i];
+        divb += md.db[i][i] + contr[i] * b[i];
+    }
+    for (int i = 0; i < 3; i++) {
+        double s = 0.0, t = 0.0;
+        for (int j = 0; j < 3; j++) {
+            s += gi[sym6(i, j)] * dpsi[j];
+            t += gi[sym6(i, j)] * dphi[j];
+        }
+        out[i] = edot[i] + -(p->alpha * s);
+        out[3 + i] = bdot[i] + -(p->alpha * t);
+    }
+    double ap = 0.0, af = 0.0;
+    for (int j = 0; j < 3; j++) {
+        ap += p->beta[j] * dpsi[j];
+        af += p->beta[j] * dphi[j];
+    }
+    out[6] = ap - p->alpha * dive - p->alpha * kappa * psi;
+    out[7] = af - p->alpha * divb - p->alpha * kappa * phi;
+}
+__device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
+"#;
+
+impl GpuMatter for numerical_relativity::matter::MaxwellCleaning {
+    fn cuda_source(&self) -> String {
+        assert!(self.kappa.is_finite() && self.kappa >= 0.0, "cleaning rate κ must be finite and ≥ 0");
+        // `{:e}` is Rust's shortest round-trip form; a C compiler reads it back to the same double.
+        MAXWELL_CLEANING_CUDA.replace("CLEAN_KAPPA", &format!("{:e}", self.kappa))
+    }
+}
+
 /// The Z4c kernel source for a matter model with `nm` fields and the given CUDA
 /// device functions (`matter_stress_energy`, `matter_rhs`, `matter_radiative`).
 pub fn z4c_source(matter_cuda: &str, nm: usize) -> String {
@@ -532,6 +600,14 @@ pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::z4c_gr
     let d = cpu.iter().zip(&gpu).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
     let s = cpu.iter().fold(0.0f64, |m, a| m.max(a.abs()));
     Ok((d, s))
+}
+
+/// The GPU form of a built-in matter model other than Maxwell (which the default kernels hold), found through
+/// `Matter::as_any`: Maxwell with divergence cleaning. `None` for vacuum, Maxwell and matter this crate does not
+/// know; built-in models with kernels of their own are added here.
+pub fn builtin_gpu_matter(m: &dyn numerical_relativity::matter::Matter) -> Option<Box<dyn GpuMatter>> {
+    let any = m.as_any()?;
+    any.downcast_ref::<numerical_relativity::matter::MaxwellCleaning>().map(|c| Box::new(*c) as Box<dyn GpuMatter>)
 }
 
 impl GpuMatter for numerical_relativity::matter::Maxwell {
@@ -706,6 +782,15 @@ impl GpuZ4c {
             return Err(format!("{nf} fields per point: use GpuZ4c::with_matter for matter other than Maxwell"));
         }
         Self::with_source(n, h, nf, point_major, storage, default_z4c_source())
+    }
+
+    /// The GPU grid of a processor grid, with the kernels of its matter: vacuum and Maxwell built in, and the
+    /// built-in matter models found by [`builtin_gpu_matter`].
+    pub fn for_grid(g: &numerical_relativity::z4c_grid::Z4cGrid, storage: Storage) -> Result<Self, String> {
+        match g.matter().and_then(builtin_gpu_matter) {
+            Some(m) => Self::with_matter(g.n(), g.h(), g.raw(), storage, &*m),
+            None => Self::with_storage(g.n(), g.h(), g.raw().len() / g.n().pow(3), g.raw(), storage),
+        }
     }
 
     /// Z4c coupled to a user matter model: its CUDA functions are compiled into the kernels.
@@ -2429,6 +2514,68 @@ mod z4c_tests {
         let (dd, sc) = max_diff(c.raw(), &a);
         println!("GP13c user matter, GPU vs CPU after {steps} steps: max |Δ| = {dd:.2e} (scale {sc:.2e})");
         assert!(dd < 1e-11 * sc.max(1.0));
+    }
+
+    /// GP-S4: Maxwell with divergence cleaning on the GPU equals the processor
+    /// bit for bit: (a) the whole right-hand side, interior and NewRad band, every value, on the curved,
+    /// gauge-dynamic test state with a divergent field and Ψ, φ ≠ 0; (b) four RK4 steps; (c) the cleaning
+    /// rate written into the CUDA parses back to the same double.
+    #[test]
+    fn gpu_maxwell_cleaning_matches_cpu() {
+        if !gpu_available() {
+            println!("GP-S4 skipped: no GPU device");
+            return;
+        }
+        let (n, h, eps_ko) = (25, 0.3, 0.05);
+        let p = Z4cParams::default();
+        let kappa = 0.7300000000000001; // not a short decimal: the literal must round-trip
+        let m = numerical_relativity::matter::MaxwellCleaning { kappa };
+        assert!(m.cuda_source().contains(&format!("{:e}", kappa)));
+        assert_eq!(format!("{:e}", kappa).parse::<f64>().unwrap().to_bits(), kappa.to_bits());
+        let base = test_grid(n, h);
+        let mut g = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(m));
+        let st = Z4C_FIELDS + 8;
+        {
+            let (src, dst) = (base.raw(), g.raw_mut());
+            for q in 0..n * n * n {
+                dst[q * st..q * st + Z4C_FIELDS].copy_from_slice(&src[q * Z4C_FIELDS..(q + 1) * Z4C_FIELDS]);
+            }
+        }
+        for ix in 0..n {
+            for iy in 0..n {
+                for iz in 0..n {
+                    let x = g.point(ix, iy, iz);
+                    let env = (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / 4.0).exp();
+                    let b = g.index(ix, iy, iz) + Z4C_FIELDS;
+                    g.raw_mut()[b..b + 8].copy_from_slice(&[0.3 * env * x[0], -0.2 * env * x[0] + 0.05, 0.1 * env, 0.1 * env * x[2], 0.2 * env * x[1], -0.25 * env * x[0] * x[1], 0.04 * env * x[1], -0.03 * env]);
+                }
+            }
+        }
+        g.set_radpower(Some(4.0));
+        let cpu = g.rhs(&p, eps_ko);
+        let mut gz = GpuZ4c::with_matter(n, h, g.raw(), Storage::Rk4, &m).unwrap();
+        gz.set_radpower(g.radpower()).unwrap();
+        gz.rhs(&p, eps_ko).unwrap();
+        let gpu = gz.download_rhs().unwrap();
+        let nd = cpu.iter().zip(&gpu).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+        let mut clean = 0.0f64;
+        for q in 0..n * n * n {
+            clean = clean.max(cpu[q * st + Z4C_FIELDS + 6].abs()).max(cpu[q * st + Z4C_FIELDS + 7].abs());
+        }
+        println!("GP-S4a Maxwell + cleaning (κ = {kappa}), right-hand side: {nd} of {} values differ (|∂_tΨ|, |∂_tφ| up to {clean:.2e})", cpu.len());
+        assert!(clean > 1e-3, "the cleaning terms must be exercised");
+        assert_eq!(nd, 0, "cleaning: GPU right-hand side differs from the processor's");
+        let (dt, steps) = (0.25 * h, 4);
+        let mut a = vec![0.0; g.raw().len()];
+        for step in 1..=steps {
+            g.step_rk4(dt, &p, eps_ko);
+            gz.step_rk4(dt, &p, eps_ko).unwrap();
+            gz.download_state(&mut a).unwrap();
+            let nc = a.iter().zip(g.raw()).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+            let (dc, sc) = max_diff(g.raw(), &a);
+            println!("GP-S4b RK4 step {step}: {nc} of {} values differ from the processor (max |Δ| {dc:.1e}, scale {sc:.1e})", a.len());
+            assert_eq!(nc, 0, "cleaning: GPU RK4 differs from the processor's");
+        }
     }
 
     /// The RK4 step before 0.7 (roadmap 3v-d): the right-hand side into r (`GpuZ4c::rhs`), then the

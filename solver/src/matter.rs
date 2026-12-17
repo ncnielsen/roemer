@@ -10,7 +10,7 @@
 //! On the GPU, a matter model also supplies CUDA device functions (see the GPU
 //! crate's `GpuMatter`), checked against this Rust implementation.
 
-use crate::maxwell::{em_matter, maxwell_rhs, MaxwellDerivs};
+use crate::maxwell::{cleaning_terms, em_matter, maxwell_rhs, MaxwellDerivs};
 use crate::z4c::Z4cMatter;
 
 /// Stress-energy in the 3+1 split, as it sources the Z4c equations.
@@ -64,6 +64,11 @@ pub trait Matter: Send + Sync {
     fn radiative(&self, _f: usize) -> (f64, f64) {
         (0.0, 1.0)
     }
+    /// The model as `Any`, for code that needs its concrete type (e.g. the GPU crate choosing a built-in model's
+    /// device functions for a run file). Default: `None`.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
 }
 
 /// The electromagnetic field: Maxwell's equations on the curved slice, no charges.
@@ -97,6 +102,53 @@ impl Matter for Maxwell {
         let (edot, bdot) = maxwell_rhs(&e, &b, &p.gamma, p.ktr, p.alpha, &p.beta, &[0.0; 3], &md);
         out[..3].copy_from_slice(&edot);
         out[3..6].copy_from_slice(&bdot);
+    }
+}
+
+/// The electromagnetic field with divergence cleaning: Maxwell's equations
+/// extended by two damped scalars Ψ (cleans D_iE^i) and φ (cleans D_iB^i), damping rate `kappa` (κ, in
+/// units of 1/time; violations fall as e^{−κt/2}, see [`crate::maxwell::cleaning_terms`] for the equations
+/// and sources). Fields: E^i, B^i, then Ψ (`psi_e`) and φ (`phi_b`). The stress–energy is Maxwell's; with
+/// Ψ = φ = 0 and constraint-satisfying data the solution is Maxwell's. An option: [`Maxwell`] stays the
+/// default and is unchanged.
+#[derive(Debug, Clone, Copy)]
+pub struct MaxwellCleaning {
+    /// Damping rate κ ≥ 0.
+    pub kappa: f64,
+}
+
+impl Matter for MaxwellCleaning {
+    fn name(&self) -> &str {
+        "maxwell-cleaning"
+    }
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+    fn field_names(&self) -> &[&'static str] {
+        &["e_x", "e_y", "e_z", "b_x", "b_y", "b_z", "psi_e", "phi_b"]
+    }
+    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+        Maxwell.stress_energy(p)
+    }
+    fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
+        let e = [p.fields[0], p.fields[1], p.fields[2]];
+        let b = [p.fields[3], p.fields[4], p.fields[5]];
+        let mut md = MaxwellDerivs { dgamma: d.dgamma, dalpha: d.dalpha, dbeta: d.dbeta, ..Default::default() };
+        for k in 0..3 {
+            for i in 0..3 {
+                md.de[k][i] = d.dfields[i][k];
+                md.db[k][i] = d.dfields[3 + i][k];
+            }
+        }
+        let (edot, bdot) = maxwell_rhs(&e, &b, &p.gamma, p.ktr, p.alpha, &p.beta, &[0.0; 3], &md);
+        let (ge, gb, psidot, phidot) =
+            cleaning_terms(&e, &b, p.fields[6], p.fields[7], &p.gamma, p.alpha, &p.beta, self.kappa, &md, &d.dfields[6], &d.dfields[7]);
+        for i in 0..3 {
+            out[i] = edot[i] + ge[i];
+            out[3 + i] = bdot[i] + gb[i];
+        }
+        out[6] = psidot;
+        out[7] = phidot;
     }
 }
 

@@ -7,6 +7,15 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Electromagnetic fields on the refinement tree: boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
+  layout) keep the run's matter (`Z4cGrid::empty_box`, `Z4cGrid::empty_like_with`); `RefinedTree::puncture_layout_with`
+  and `RefinedTree::layout_with_matter` build layouts whose boxes carry a matter model such as `Maxwell`, and
+  `RefinedTree::fill_em` sets E and B in every box. On the GPU, `GpuZ4c::for_grid` builds a box with its grid's
+  matter (`builtin_gpu_matter`, through the new `Matter::as_any`; it knows `MaxwellCleaning`), used by `GpuRefinedTree`
+  and `GpuRefined`; a tree with Maxwell, or Maxwell with divergence cleaning, that follows, merges and regrids equals
+  the processor bit for bit (test GR11, emulated). A weak light
+  pulse through a nested tree against the exact solution: `solver/tests/tree_light.rs`. Runs without matter are
+  unchanged bit for bit.
 - The checkpoint container of 0.10 (module `checkpoint`; every run writes it, see Changed): one binary format for every
   system, `"ROEMERCK"`, container version, a TOML header and named sections (version, kind f64 or bytes, length,
   CRC-32 each), `"END."` and a CRC-32 of the whole file. Atomic writes (`.tmp`, fsync, rename; the previous file
@@ -48,6 +57,14 @@ All notable changes are recorded here. The format follows
   suite (release build, the Python crate excepted, split into five jobs that run side by side so the suite takes
   about a quarter of its hour), clippy (report-only: errors fail, the existing warnings are counted in the job
   summary) and the user guide's `mdbook build`.
+- Maxwell constraint diagnostics and optional divergence cleaning:
+  `maxwell::em_constraints` gives the RMS and largest |D_iE^i| and |D_iB^i| (D_iV^i = γ^(−1/2) ∂_i(√γ V^i),
+  fourth-order differences) and the scale |E|, |B| in a ball of a grid, cheap enough for an observer; the matter
+  `matter::MaxwellCleaning { kappa }` adds two damped scalars Ψ, φ (the extended Maxwell system of Komissarov 2007
+  in the 3+1 form of Palenzuela, Lehner & Yoshida 2010, Phys. Rev. D 81, 084007, eqs. 23–30, after Dedner et al.
+  2002), so that violations travel at the speed of light and fall as e^(−κt/2). Its CUDA
+  (`MAXWELL_CLEANING_CUDA`) equals the processor bit for bit (right-hand side and RK4 steps, emulated). An option:
+  the plain `Maxwell` matter is unchanged and stays the default. `Z4cGrid::has_maxwell` is true for both.
 
 ### Changed
 - Checkpoints are now the 0.10 container (`checkpoint`) for every run: `<out>/checkpoints/<name>.ckpt` (and
@@ -83,6 +100,12 @@ All notable changes are recorded here. The format follows
   so (comments only; no key changed). The entries below are left as written.
 
 ### Changed
+
+## [0.9.3] — 2026-12-17
+
+A failed recovery at a star's surface no longer has to delete rest mass. The new behaviour is opt-in
+and off by default. Every existing run is the same bit for bit, and so is the checkpoint identity of every run file
+that does not set the new key.
 - `[fluid.atmosphere] failed_recovery = "atmosphere" | "keep_density"` (`fluid3d::FailedRecovery`). The default,
   `"atmosphere"`, is today's behaviour: a failed primitive recovery with D below `reset_below` resets the cell to the
   atmosphere and deletes its D. With `"keep_density"` the cell keeps D and its state is corrected the way RePrimAnd
@@ -111,7 +134,7 @@ All notable changes are recorded here. The format follows
     boundary (6.0·10⁻⁵).
   - In all three runs the stars' maximum density agrees to 4 digits and the constraint norms to 0.2 %. None
     became unstable.
-  - Whether `keep_density` becomes the default in 0.10 (a breaking change of the numerics) is the owner's decision.
+  - The benchmark's run files use `keep_density`; it becomes the default in 0.10 (the Author's decision, a breaking change of the numerics).
 
 ## [0.9.2] — 2026-12-17
 

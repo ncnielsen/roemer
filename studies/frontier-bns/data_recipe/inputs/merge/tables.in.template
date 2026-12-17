@@ -1,0 +1,11 @@
+! Filled in by 02_make_aprldp_table.sh (paths of the SNA and NSE tables it made).
+&tables
+make_hdf5_table  = .TRUE.,
+merge_base = 'APRLDP_NUCLIDES',
+sna_eos  = 'SNA_TABLE',
+nse_eos  = 'NSE_TABLE',
+only_SNA = .FALSE.,
+only_NSE = .FALSE.,
+include_muons = .FALSE.,
+/
+

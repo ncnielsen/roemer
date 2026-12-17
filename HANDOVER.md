@@ -1,6 +1,6 @@
 # Handover
 
-**0.9.0 published 16 Dec 2026, evening** (crates: numerical-relativity-tensor, numerical-relativity, -gpu,
+**0.9.3 published 17 Dec 2026, ~16:05** (keep_density option; five crates, PyPI both, tag v0.9.3, guide-release at v0.9.3, integration test 17/17). **0.9.0 published 16 Dec 2026, evening** (crates: numerical-relativity-tensor, numerical-relativity, -gpu,
 -cluster, roemer; PyPI numerical-relativity and roemer; nr-run and nr-farm yanked; tag v0.9.0; guide-release at v0.9.0;
 integration test 17/17). Next: 0.9.1 starts with a clean resolution series for Study 4 (then the rest-mass
 investigation, review list B); 0.10 (merge the branches, review list C first: one run loop, one checkpoint format,
