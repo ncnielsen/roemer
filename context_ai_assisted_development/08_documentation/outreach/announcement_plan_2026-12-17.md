@@ -56,7 +56,6 @@ code https://github.com/ncnielsen/roemer (MIT OR Apache-2.0) · https://crates.i
 Feedback on the Rust side is very welcome: the crate layout, the GPU interop (runtime-compiled kernels, emulated in
 tests on machines without a card), the API.
 
-— (the owner's own opening and closing words; r/rust restricts AI-written posts)
 
 **Image for r/rust:** the neutron-star merger film's poster (studies/neutron-star-merger/img/merger_film_poster.webp).
 
