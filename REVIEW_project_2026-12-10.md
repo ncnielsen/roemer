@@ -2,7 +2,7 @@
 
 Scope: the whole repository at commit `40d9414` — plan v2.77, the four crates, the Phase D
 runner and queue scripts, the analysis tools, the result CSVs, the documentation tree.
-It follows `REVIEW_fable.md` (same day), which covered the Komar code and the rate-1.5 question;
+It follows `REVIEW_analysis_2026-12-10.md` (same day), which covered the Komar code and the rate-1.5 question;
 points made there are not repeated unless their status changed.
 
 Review only. Nothing committed, pushed, deployed or run on iconia; no reminders created.

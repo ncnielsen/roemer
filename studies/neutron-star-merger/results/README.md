@@ -44,7 +44,7 @@ gives M ω = 0.1292: ours are 3–5 % below it, the published runs about 3 % bel
 - **Rest mass.** About 10⁻³ is lost by the merger, growing steadily from about 10⁻⁴ at t = 100, and most at the
   finest resolution (`figures/restmass_constraints.png`). That is about 10⁴ times GR-Athena++'s, whose mesh refinement
   conserves mass exactly, and of the order of BAM's. The cause is not yet separated: the atmosphere, the fluid's
-  uncounted resets (independent review, finding 1.9) and the moving finest boxes are the candidates.
+  uncounted resets (the review of 16 Dec 2026, finding 1.9) and the moving finest boxes are the candidates.
   *16 Dec 2026, 0.9.1 (not yet the benchmark itself):* the outputs now carry the rest-mass budget (series
   `fluid_interventions`, guide: fluids, "Interventions"). A small CPU analogue with the benchmark's `[fluid]` settings
   (`runs/budget_analogue_cpu.toml`: two TOV stars on an orbit, chains of boxes following them, finest spacing 1, to

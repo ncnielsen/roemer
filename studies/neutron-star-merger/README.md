@@ -49,7 +49,7 @@ conservation to better than this until that is done.
 **Memory.** The figures below do not count the copies the GPU keeps for the failure snapshot once a horizon exists
 (the finest boxes' last four fine steps, 33 + 5 fields each): about 5 GB more for the medium run's merged box, about
 27.7 GB in all, more than the RTX 4090's 25.8 GB. Before the medium run is repeated on that card this has to be
-changed (independent review of 16 Dec 2026, finding 1.1).
+changed (the review of 16 Dec 2026, finding 1.1).
 
 **The inspiral and the merger, compared with the published runs** (`results/README.md`, 16 Dec 2026): the merger
 time lies within 0.1–0.2 ms of GR-Athena++ and BAM (ours 8.01 / 8.08 / 7.92 ms at N = 64 / 96 / 128), the frequency

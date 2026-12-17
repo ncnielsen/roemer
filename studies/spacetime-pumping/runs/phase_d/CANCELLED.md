@@ -1,7 +1,7 @@
 # Phase D's remaining runs: cancelled (16 Dec 2026)
 
-The owner cancelled the pump study's remaining simulations on 16 December 2026, following the independent review of
-that day (`context_ai_assisted_development/08_documentation/reviews/fable_review_2026-12-16.md`, "Cancelled: the pump
+The Author cancelled the pump study's remaining simulations on 16 December 2026, following the review of
+that day (`context_ai_assisted_development/08_documentation/reviews/review_2026-12-16.md`, "Cancelled: the pump
 study's remaining simulations"). Nothing in them can change the verdict: for weak pumps the answer follows from a
 theorem (the review's item 2, "The physics"), and the growth at the faster rate is settled as numerical (2.3).
 

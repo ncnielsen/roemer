@@ -74,14 +74,14 @@ Start with item 1 only.
   went through the merger and the remnant collapsed (coarse t = 4806, medium t = 3424); a few hundred M later the
   runs stopped with non-finite values next to the black hole. The latest commit is a fix for that; it hasn't yet
   been run on the benchmark.
-- The previous independent review (10 Dec) is in `REVIEW_fable.md` and `REVIEW_project_fable.md` at the repo
+- The previous independent review (10 Dec) is in `REVIEW_analysis_2026-12-10.md` and `REVIEW_project_2026-12-10.md` at the repo
   root; the interface review is `context_ai_assisted_development/08_documentation/api_review_2026-12-16.md`.
   Don't repeat their findings unless they're still unfixed.
 - The working notes, roadmap and decision log are in `context_ai_assisted_development/08_documentation/`
   (`roadmap_progress.md`, `distribution_plan.md`). `HANDOVER.md` describes how work is done.
 
 ## Output
-Write one file: `context_ai_assisted_development/08_documentation/reviews/fable_review_2026-12-16.md`.
+Write one file: `context_ai_assisted_development/08_documentation/reviews/review_2026-12-16.md`.
 For each finding:
 - **severity**: `bug` (wrong results, crash, data loss), `claim` (text says more than the evidence),
   `risk` (likely to break, untested path), `nit`;

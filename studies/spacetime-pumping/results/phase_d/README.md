@@ -236,7 +236,7 @@ from turn 1 (0.033 … 0.029): saturated, as at strong ε with K = 3.
 
 ## Review by Claude Fable 5.2 and what changed (10 Dec 2026)
 
-An independent review (`REVIEW_fable.md` in the repo root) of the Komar code, the rate-1.5
+An independent review (`REVIEW_analysis_2026-12-10.md` in the repo root) of the Komar code, the rate-1.5
 analysis and the remaining queue. Accepted and done:
 
 * **ν is a zero-mean oscillation, not a store** (see the six-turn section, corrected). Its

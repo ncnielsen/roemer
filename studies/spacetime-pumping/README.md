@@ -6,9 +6,9 @@ it accumulate, as a laser builds up light between its mirrors? Presented on the 
 
 ## Status: completed (16 December 2026)
 
-The owner concluded the study on 16 December 2026, on the basis of item 2 of the independent review of that
-day by Claude Fable, an AI model
-(`context_ai_assisted_development/08_documentation/reviews/fable_review_2026-12-16.md`). The remaining
+The Author concluded the study on 16 December 2026, on the basis of item 2 of the review of that day by the author
+with the assistance of an AI
+(`context_ai_assisted_development/08_documentation/reviews/review_2026-12-16.md`). The remaining
 Phase D runs are cancelled (`runs/phase_d/CANCELLED.md`); results, run files and checkpoints are kept.
 
 ## Conclusion
