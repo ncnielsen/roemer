@@ -263,8 +263,11 @@ fn initial_data_satisfy_the_constraints() {
 ///
 /// Measured (16 Dec 2026, 1572 steps, 23 min on 3 threads): the spectra have the same shape and peak bin, metric and
 /// Ã estimators agree to 1 %, but full GR lies above second order by R_p = 1.23, R_E = 1.22 (bins k/k⋆ = 0.5, 1, 1.5,
-/// 2: ratios 0.87, 1.23, 1.29, 1.74). Whether that excess falls with resolution (the papers find percent-level
-/// agreement at 512³ and 1024³) is open: the bound here is 30 %.
+/// 2: ratios 0.87, 1.23, 1.29, 1.74). The excess is truncation error of the full-GR run (17 Dec 2026, test
+/// `sigw_excess_is_truncation` and the diagnostics `sigw_excess_diagnostics`): independent of A_ζ, of the box (16³
+/// with k⋆L/2π = 1, the same k⋆Δx = 0.39, gives the same 22 %), and falling at about second order in Δx (k⋆τ = 10π,
+/// k⋆L/2π = 1: 22 %, 9 %, 4 % at 16³, 24³, 32³) while the second-order reference changes by less than 1 %. The
+/// bound here stays 30 %.
 #[test]
 #[ignore = "about 25 minutes on 3 threads: cargo test --release -p numerical-relativity --lib sigw -- --ignored --nocapture"]
 fn sigw_matches_second_order() {
@@ -317,6 +320,132 @@ fn sigw_matches_second_order() {
     assert!((p_met / p_2 - 1.0).abs() < 0.3 && (e_met / e_2 - 1.0).abs() < 0.3, "R_p {} R_E {}", p_met / p_2, e_met / e_2);
     assert!((p_at / p_met - 1.0).abs() < 0.05);
     assert!((k_met - k_2).abs() < 1e-9);
+}
+
+/// Diagnostics of the full-GR excess over second order (resolution, amplitude and epoch dependence): the run of
+/// `sigw_matches_second_order` with R_p and R_E printed at the epochs k⋆τ/π of SIGW_EPOCHS (default 10,20,30,40),
+/// and the spectra at the last.
+/// Env: SIGW_N, SIGW_A, SIGW_KSTAR as there; SIGW_SO_ONLY=1 evolves only the second-order reference (its own
+/// convergence); SIGW_H0K (default 5) H₀/k⋆, SIGW_MUL (default 4) μ_L; SIGW_KMAX (default 3) the upper limit of the peak and band in units of k⋆.
+#[test]
+#[ignore = "diagnostic, 30 min to hours: SIGW_N=48 cargo test --release -p numerical-relativity --lib sigw_excess -- --ignored --nocapture"]
+fn sigw_excess_diagnostics() {
+    let env = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(d);
+    let n = env("SIGW_N", 32.0) as usize;
+    let k_star = env("SIGW_KSTAR", 2.0);
+    let so_only = env("SIGW_SO_ONLY", 0.0) != 0.0;
+    let gauge = CosmoGauge { h0: env("SIGW_H0K", 5.0) * k_star, mu_l: env("SIGW_MUL", 4.0) };
+    let length = 2.0 * PI;
+    let amp = env("SIGW_A", 1e-4);
+    let spec = initial::CurvatureSpec { spectrum: Lognormal { amplitude: amp, width: 0.05, k_star }, seed: 1 };
+    let a2 = amp * amp;
+    let kmax = env("SIGW_KMAX", 3.0) * k_star;
+    let peak = |s: &[gw::SpectrumBin]| s.iter().filter(|b| b.k < kmax).fold((0.0f64, 0.0), |acc, b| if b.omega > acc.0 { (b.omega, b.k) } else { acc });
+    let t0 = std::time::Instant::now();
+    let (zeta, _, _) = zeta_field(&zeta_modes(&spec.spectrum, n, length, spec.seed), n, length);
+    let mut so = second_order::SecondOrder::new(&zeta, n, length, gauge);
+    let mut ev = if so_only { None } else { Some(initial::build(n, length, Some(&spec), cosmo_params(Scheme::Bssn, 0.0, 0.0), 0.0, gauge)) };
+    println!("D SIGW diagnostics: {n}³, A_ζ = {amp:e}, k⋆ = {k_star}, k⋆Δx = {:.3}, second order only: {so_only}", k_star * length / n as f64);
+    let epochs: Vec<f64> = std::env::var("SIGW_EPOCHS").unwrap_or("10,20,30,40".into()).split(',').map(|e| e.trim().parse().unwrap()).collect();
+    let last = epochs.len() - 1;
+    for (q, &ep) in epochs.iter().enumerate() {
+        let tau_e = ep * PI / k_star;
+        so.evolve_to(tau_e, 0.25, 0.01);
+        let s2 = so.spectrum();
+        let (p2, k2) = peak(&s2);
+        let e2 = gw::integrated(&s2, kmax);
+        let s2a = so.spectrum_phase_averaged();
+        let (p2a, _) = peak(&s2a);
+        let e2a = gw::integrated(&s2a, kmax);
+        print!("   k⋆τ = {ep:>4}π: 2nd peak {:.4e} at k/k⋆ {:.2}, E {:.4e}", p2 / a2, k2 / k_star, e2 / a2);
+        if let Some(ev) = ev.as_mut() {
+            while ev.tau < tau_e - 1e-12 {
+                let dt = ev.time_step(0.25, 0.01, tau_e);
+                ev.step(dt);
+            }
+            let (s_met, s_at, m) = gw::gr_spectra(ev);
+            let (pm, km) = peak(&s_met);
+            let (pa, _) = peak(&s_at);
+            let (hc, mc) = run::constraint_norms(ev);
+            let (dm, _) = gw::d_metric(ev);
+            let sga = gw::spectrum_phase_averaged(&dm, &gw::strain_metric(ev, &m), n, length, m.hubble_v);
+            let (pga, _) = peak(&sga);
+            print!("; phase-averaged: 2nd peak {:.4e}, R_p {:.4}, R_E {:.4}", p2a / a2, pga / p2a, gw::integrated(&sga, kmax) / e2a);
+            print!(
+                "; GR peak at {:.2}: R_p {:.4} (Ã {:.4}), R_E {:.4} (Ã {:.4}); H_V/H_ref−1 {:.1e}, a_V/a_ref−1 {:.1e}, ‖H‖ {hc:.1e} ‖M‖ {mc:.1e}",
+                km / k_star,
+                pm / p2,
+                pa / p2,
+                gw::integrated(&s_met, kmax) / e2,
+                gw::integrated(&s_at, kmax) / e2,
+                m.hubble_v / gauge.hubble(ev.tau) - 1.0,
+                m.a_v / gauge.a_ref(ev.tau) - 1.0
+            );
+            if q == last {
+                println!();
+                println!("   k/k⋆   Ω_GR/A²      Ω_Ã/A²       Ω_(2)/A²     modes");
+                for ((a, b), c) in s_met.iter().zip(&s_at).zip(&s2) {
+                    if a.k <= 4.0 * k_star + 1e-9 {
+                        println!("   {:5.2}  {:.4e}  {:.4e}  {:.4e}  {}", a.k / k_star, a.omega / a2, b.omega / a2, c.omega / a2, a.modes);
+                    }
+                }
+            }
+        }
+        println!("   [{:.0} s]", t0.elapsed().as_secs_f64());
+    }
+    if so_only {
+        println!("   k/k⋆   Ω_(2)/A²");
+        for b in so.spectrum().iter().filter(|b| b.k <= 4.0 * k_star + 1e-9) {
+            println!("   {:5.2}  {:.4e}", b.k / k_star, b.omega / a2);
+        }
+    }
+}
+
+/// Full GR against second order at one epoch: (R_p of the metric estimator, the second-order peak Ω/A²), the
+/// setup of `sigw_matches_second_order` (σ = 0.05, H₀ = 5k⋆, L = 2π, seed 1, BSSN) on n³ to k⋆τ = `epoch_pi`·π.
+fn sigw_peak_ratio(n: usize, k_star: f64, amp: f64, epoch_pi: f64) -> (f64, f64) {
+    let gauge = CosmoGauge { h0: 5.0 * k_star, mu_l: 4.0 };
+    let length = 2.0 * PI;
+    let spec = initial::CurvatureSpec { spectrum: Lognormal { amplitude: amp, width: 0.05, k_star }, seed: 1 };
+    let tau_end = epoch_pi * PI / k_star;
+    let mut ev = initial::build(n, length, Some(&spec), cosmo_params(Scheme::Bssn, 0.0, 0.0), 0.0, gauge);
+    while ev.tau < tau_end - 1e-12 {
+        let dt = ev.time_step(0.25, 0.01, tau_end);
+        ev.step(dt);
+    }
+    let (s_met, _, _) = gw::gr_spectra(&ev);
+    let (zeta, _, _) = zeta_field(&zeta_modes(&spec.spectrum, n, length, spec.seed), n, length);
+    let mut so = second_order::SecondOrder::new(&zeta, n, length, gauge);
+    so.evolve_to(tau_end, 0.25, 0.01);
+    let s2 = so.spectrum();
+    let peak = |s: &[gw::SpectrumBin]| s.iter().filter(|b| b.k < 3.0 * k_star).map(|b| b.omega).fold(0.0f64, f64::max);
+    (peak(&s_met) / peak(&s2), peak(&s2) / (amp * amp))
+}
+
+/// The full-GR excess over second order is truncation error, not physics or a normalization: on one physical box
+/// (k⋆L/2π = 1, k⋆τ = 10π) it falls from about 22 % at k⋆Δx = 0.39 (16³) to 9 % at 0.26 (24³), close to second order
+/// in Δx (the fluid's WENO reconstruction of point values with a plain flux difference, the papers' scheme, is fourth
+/// order only for the linear part of the fluxes), while the second-order reference changes by less than 1 %; and it
+/// does not depend on A_ζ (a third-order correction would scale with A_ζ, a leak of the linear scalar modes with
+/// 1/A_ζ). The 32³ values of the test above (k⋆Δx = 0.39, 22 %) are the same excess.
+#[test]
+#[ignore = "about 10 minutes on 2 threads: cargo test --release -p numerical-relativity --lib sigw_excess_is_truncation -- --ignored --nocapture"]
+fn sigw_excess_is_truncation() {
+    let (r16, p16) = sigw_peak_ratio(16, 1.0, 1e-4, 10.0);
+    let (r16q, _) = sigw_peak_ratio(16, 1.0, 2.5e-5, 10.0);
+    let (r24, p24) = sigw_peak_ratio(24, 1.0, 1e-4, 10.0);
+    println!(
+        "C9 SIGW excess at k⋆τ = 10π (k⋆L/2π = 1): 16³ R_p − 1 = {:.4} (A_ζ = 1e-4), {:.4} (A_ζ = 2.5e-5); 24³ {:.4}; order {:.2}; second order 16³ → 24³: {:.2e}",
+        r16 - 1.0,
+        r16q - 1.0,
+        r24 - 1.0,
+        ((r16 - 1.0) / (r24 - 1.0)).ln() / 1.5f64.ln(),
+        p24 / p16 - 1.0
+    );
+    assert!(r16 - 1.0 > 0.1 && r16 - 1.0 < 0.35, "16³ excess {}", r16 - 1.0);
+    assert!(((r16q - 1.0) / (r16 - 1.0) - 1.0).abs() < 0.02, "excess depends on A_ζ: {} {}", r16 - 1.0, r16q - 1.0);
+    assert!((r24 - 1.0).abs() < 0.55 * (r16 - 1.0), "24³ excess {} not below 16³ {}", r24 - 1.0, r16 - 1.0);
+    assert!((p24 / p16 - 1.0).abs() < 0.01);
 }
 
 const RUN_FILE: &str = r#"

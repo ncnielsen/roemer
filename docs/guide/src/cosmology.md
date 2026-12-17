@@ -136,11 +136,39 @@ periodic boundary) and needs 872 bytes per padded point: 256³ takes 15.7 GB (an
 - The papers' Fig. 1 comparison at reduced size (test `sigw_matches_second_order`, 32³, k⋆L/2π = 2, A_ζ = 10⁻⁴,
   to k⋆τ = 40π): full GR and the realization-matched second-order reference have the same spectral shape and peak,
   the metric and Ã_ij estimators agree to 1 %, and full GR lies 22 % above second order in peak height and
-  integrated power. Whether that excess falls with resolution, as the papers' percent-level agreement at 512³
-  suggests, is still to be measured. At this size A_ζ = 10⁻⁶ cannot be tested: the linear scalar modes leak into the
-  TT projection on the lattice (the evolution's diagonal second derivatives are not the products of first
-  derivatives the projector assumes), with power relative to the induced waves of about (k⋆Δx)⁸/(324 A_ζ): 30 at 32³
-  with k⋆L/2π = 4 and A_ζ = 10⁻⁶, 4 % at the papers' 512³.
+  integrated power. That excess is truncation error of the full-GR run, not physics and not a normalization
+  (test `sigw_excess_is_truncation`, diagnostics `sigw_excess_diagnostics`; R_p − 1 of the metric estimator):
+
+  | box k⋆L/2π | grid | k⋆Δx | A_ζ | k⋆τ = 5π | 10π | 20π |
+  |---|---|---|---|---|---|---|
+  | 1 | 16³ | 0.39 | 10⁻⁴ | 23.5 % | 21.7 % | 21.8 % |
+  | 1 | 24³ | 0.26 | 10⁻⁴ | 7.0 % | 9.0 % | 10.8 % |
+  | 1 | 32³ | 0.20 | 10⁻⁴ | 1.1 % | 4.2 % | 6.4 % |
+  | 1 | 16³ | 0.39 | 2.5 × 10⁻⁵ / 4 × 10⁻⁴ / 1.6 × 10⁻³ | 23.9 / 21.7 / 14.8 % | 21.6 / 21.9 / 21.9 % | – / 27.4 / 47.6 % |
+  | 2 | 32³ | 0.39 | 10⁻⁴ | 13.0 % | 5.4 % | 11.8 % (40π: 22.8 %) |
+  | 2 | 32³ | 0.39 | 5 × 10⁻⁵ | 12.7 % | 6.1 % | 11.7 % (40π: 23.8 %) |
+  | 2 | 32³ | 0.39 | 2.5 × 10⁻⁵ | 12.5 % | 6.4 % | 11.6 % (40π: 24.4 %) |
+  | 2 | 48³ | 0.26 | 10⁻⁴ | 5.9 % | 1.7 % | 5.5 % |
+
+  It falls at about second order in Δx while the second-order reference changes by less than 1 % (its peak 16³ → 32³:
+  0.5 %), it is of the same size in both boxes at the same k⋆Δx, and at A_ζ ≤ 10⁻⁴ it does not depend on A_ζ (a leak
+  of the linear scalar modes would grow with 1/A_ζ, a normalization error would not fall with Δx; at 40π the three
+  amplitudes of the test's box differ by 1.6 points, in proportion to A_ζ: a non-linear correction of about −2 % at
+  10⁻⁴). Above, a part growing with A_ζ appears at late times (16³, k⋆τ = 20π: 21.8, 27.4 and 47.6 % at 10⁻⁴, 4 × 10⁻⁴
+  and 1.6 × 10⁻³, increments in the ratio of the amplitudes): the onset of the non-linear corrections, which the
+  papers see from A_ζ ∼ 10⁻³. Its source is the fluid scheme, the papers' own (SM Eqs. S12–S13): WENO-Z5 reconstructs
+  face values from point values with the finite-volume formula and the update takes the plain difference of the face
+  fluxes; for the linear part of the fluxes the two O(Δx²) errors cancel (the sound wave converges at fourth order),
+  for the quadratic part, the fluid's velocity stress that sources the waves, they do not. A trial on the processor
+  with point values at the faces (the reconstruction plus Δx²q″/24) and the fourth-order staggered difference
+  [27(F_{i+½} − F_{i−½}) − (F_{i+3/2} − F_{i−3/2})]/(24Δx) gave −4.9 % and −2.6 % at 16³ and 24³ (k⋆L/2π = 1, k⋆τ =
+  10π) instead of +21.7 % and +9.0 %, and a momentum constraint 100 times smaller; it is not adopted, since Roemer
+  reproduces the papers' scheme (and the GPU would need a fourth ghost layer). In these small boxes the peak bin holds
+  a few discrete pairs of scalar modes, so the ratio at one instant also moves with the waves' phase (5π to 40π
+  above); how large the papers' 512³ excess is at their peak cannot be read off them. At this size A_ζ = 10⁻⁶ cannot
+  be tested: the linear scalar modes leak into the TT projection on the lattice (the evolution's diagonal second
+  derivatives are not the products of first derivatives the projector assumes), with power relative to the induced
+  waves of about (k⋆Δx)⁸/(324 A_ζ): 30 at 32³ with k⋆L/2π = 4 and A_ζ = 10⁻⁶, 4 % at the papers' 512³.
 - GPU tests GF28 (periodic Z4c in vacuum with the moving-puncture gauge) and GF29 (the radiation universe):
   every value equal to the processor's after several steps.
 

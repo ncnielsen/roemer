@@ -179,6 +179,66 @@ pub fn spectrum(d: &[[f64; 6]], n: usize, length: f64, hubble: f64) -> Vec<Spect
         .collect()
 }
 
+/// The phase-averaged variant of [`spectrum`]: Ω_GW(k) from ½(|D̂^TT|² + k_L²|Q̂^TT|²) instead of |D̂^TT|², with Q_ij
+/// the strain whose time derivative D_ij is (Q = q_ij/⟨α⟩_V in full GR, h_ij/a_ref at second order). For a free wave
+/// Q ∝ cos(kτ), D ∝ −k sin(kτ) the instantaneous |D̂|² oscillates between 0 and twice its mean; this sum is the mean
+/// at every instant, so two runs whose waves differ only in phase give the same value. A diagnostic: the papers'
+/// spectra (SM Eq. S30) are the instantaneous |D̂^TT|² of `spectrum`.
+pub fn spectrum_phase_averaged(d: &[[f64; 6]], q: &[[f64; 6]], n: usize, length: f64, hubble: f64) -> Vec<SpectrumBin> {
+    let npts = n * n * n;
+    assert!(d.len() == npts && q.len() == npts);
+    let h = length / n as f64;
+    let dv = h * h * h;
+    let fft = |f: &[[f64; 6]]| -> Vec<Vec<Complex64>> {
+        (0..6)
+            .map(|c| {
+                let mut a: Vec<Complex64> = f.iter().map(|v| Complex64::new(v[c] * dv, 0.0)).collect();
+                super::random_field::fft3(&mut a, n, false);
+                a
+            })
+            .collect()
+    };
+    let (cd, cq) = (fft(d), fft(q));
+    let nb = n / 2;
+    let mut sum = vec![0.0; nb + 1];
+    let mut count = vec![0usize; nb + 1];
+    for p in 0..npts {
+        let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+        let m = [ix, iy, iz].map(|i| super::random_field::signed(i, n));
+        let bin = ((m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) as f64).sqrt().round() as usize;
+        if bin == 0 || bin > nb {
+            continue;
+        }
+        let kl = m.map(|c| lattice_momentum(2.0 * PI / length * c as f64, h));
+        let kl2 = kl[0] * kl[0] + kl[1] * kl[1] + kl[2] * kl[2];
+        let dh: [Complex64; 6] = std::array::from_fn(|c| cd[c][p]);
+        let qh: [Complex64; 6] = std::array::from_fn(|c| cq[c][p]);
+        sum[bin] += 0.5 * (tt_power(&dh, kl) + kl2 * tt_power(&qh, kl));
+        count[bin] += 1;
+    }
+    (1..=nb)
+        .map(|b| {
+            let k = 2.0 * PI / length * b as f64;
+            let mean = if count[b] > 0 { sum[b] / count[b] as f64 } else { 0.0 };
+            SpectrumBin { k, omega: k * k * k / (24.0 * PI * PI * length.powi(3) * hubble * hubble) * mean, modes: count[b] }
+        })
+        .collect()
+}
+
+/// The strain of a full-GR slice for [`spectrum_phase_averaged`]: Q_ij = (γ_ij/a_V² − δ_ij)/⟨α⟩_V.
+pub fn strain_metric(ev: &CosmoEvolver, m: &VolumeMeasures) -> Vec<[f64; 6]> {
+    let d = ev.grid.raw();
+    (0..ev.layout().points())
+        .map(|p| {
+            let b = p * COSMO_FIELDS;
+            std::array::from_fn(|c| {
+                let delta = if [0, 3, 5].contains(&c) { 1.0 } else { 0.0 };
+                (d[b + Z_GT + c] / d[b + Z_CHI] / (m.a_v * m.a_v) - delta) / m.alpha_v
+            })
+        })
+        .collect()
+}
+
 /// Ω_GW(k) of a full-GR slice: the metric estimator (S30) and the Ã_ij variant (companion Eq. 42), with the
 /// measures.
 pub fn gr_spectra(ev: &CosmoEvolver) -> (Vec<SpectrumBin>, Vec<SpectrumBin>, VolumeMeasures) {
