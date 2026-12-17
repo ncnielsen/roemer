@@ -912,7 +912,7 @@ impl GpuZ4c {
         b.arg(&self.u);
         b.arg(&mut self.r);
         b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
-        b.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+        b.arg(&p.ko_shift_weight).arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
         b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
         unsafe { b.launch(interior_blocks(self.n)) }.map(|_| ()).map_err(|e| format!("{e:?}"))
     }
@@ -961,7 +961,7 @@ impl GpuZ4c {
             let mut b = self.gpu.stream.launch_builder(&self.rk4_interior_fn);
             b.arg(&self.u).arg(y0).arg(&mut self.r).arg(self.acc.as_mut().unwrap()).arg(self.face.as_mut().unwrap()).arg(&kf);
             b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
-            b.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+            b.arg(&p.ko_shift_weight).arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
             b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
             b.arg(&st).arg(&c_out).arg(&c_acc);
             unsafe { b.launch(interior_blocks(self.n)) }.map_err(e)?;
@@ -1101,7 +1101,7 @@ impl GpuZ4c {
             let mut k = self.gpu.stream.launch_builder(&self.lsrk_fn);
             k.arg(&self.u).arg(&mut *du).arg(&self.w);
             k.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
-            k.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+            k.arg(&p.ko_shift_weight).arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
             k.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&newrad).arg(a).arg(&dt);
             unsafe { k.launch(LaunchConfig { grid_dim: (npts.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
             let mut k = self.gpu.stream.launch_builder(&self.axpy_inplace);
@@ -1399,7 +1399,7 @@ impl OutOfCoreZ4c {
                 let mut l = comp.launch_builder(&self.stage_fn);
                 l.arg(&self.ubuf[kb]).arg(&ux0).arg(&unx).arg(&mut self.dubuf[kb]).arg(&dx0).arg(&dnx).arg(&self.w);
                 l.arg(&ni).arg(&band).arg(&nfi).arg(&self.h).arg(&eps_ko);
-                l.arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+                l.arg(&p.ko_shift_weight).arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
                 l.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&newrad).arg(a).arg(&dt);
                 unsafe { l.launch(LaunchConfig { grid_dim: (npd.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
                 let mut l = comp.launch_builder(&self.update_fn);
@@ -2739,6 +2739,84 @@ mod z4c_tests {
             oc.download_state(&mut y).unwrap();
             let (n_io, n_cpu) = (count(&x, &y), count(&x, c.raw()));
             println!("GP19c BSSN, {name}, {steps} LSRK steps: in-core vs out-of-core {n_io}, vs processor {n_cpu} of {} values differ", x.len());
+            assert!(n_io == 0 && n_cpu == 0, "{name}: LSRK");
+        }
+    }
+
+    /// GP20: the shift-weighted dissipation σ_a = σ₀ + c_p |β^a| (`Z4cParams::ko_shift_weight`, arXiv:2612.25040)
+    /// on the GPU equals the processor bit for bit: (a) the whole right-hand side, interior and band, (b) four
+    /// fused RK4 steps, (c) four LSRK steps in-core and out-of-core against the processor's 2N update; for Z4c
+    /// (Sommerfeld and NewRad), CCZ4, BSSN, Einstein–Maxwell and σ₀ = 0. The weight changes the right-hand side
+    /// (the test state has β ≠ 0), so the comparison is not of the plain dissipation.
+    #[test]
+    fn gpu_shift_weighted_dissipation_matches_cpu() {
+        if !gpu_available() {
+            println!("GP20 skipped: no GPU device");
+            return;
+        }
+        let w = 8.0 / 3.0;
+        let z4c = Z4cParams { ko_shift_weight: w, ..Z4cParams::default() };
+        let (n, h) = (25, 0.3);
+        let cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); 6] = [
+            ("Z4c, Sommerfeld", test_grid(n, h), z4c, 0.1, None),
+            ("Z4c, NewRad", test_grid(n, h), z4c, 0.1, Some(4.0)),
+            ("Z4c, σ₀ = 0", test_grid(n, h), z4c, 0.0, None),
+            ("CCZ4, NewRad", test_grid(n, h), Z4cParams { scheme: numerical_relativity::z4c::Scheme::Ccz4, kappa1: 0.5, kappa2: 0.2, ..z4c }, 0.05, Some(2.0)),
+            ("BSSN", test_grid(n, h), Z4cParams { scheme: numerical_relativity::z4c::Scheme::Bssn, ..z4c }, 0.1, None),
+            ("Einstein–Maxwell, NewRad", em_grid(n, h), Z4cParams { ko_shift_weight: 32.0 / 15.0, ..z4c }, 0.05, Some(1.0)),
+        ];
+        let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+        for (name, mut g, p, eps, rp) in cases {
+            g.set_radpower(rp);
+            let nf = g.raw().len() / (n * n * n);
+            // (a) the whole right-hand side, and that the weight matters
+            let mut gz = GpuZ4c::new(n, h, nf, g.raw()).unwrap();
+            gz.set_radpower(rp).unwrap();
+            gz.rhs(&p, eps).unwrap();
+            let gpu = gz.download_rhs().unwrap();
+            let cpu = g.rhs(&p, eps);
+            let plain = g.rhs(&Z4cParams { ko_shift_weight: 0.0, ..p }, eps);
+            let (nd, changed) = (count(&cpu, &gpu), count(&cpu, &plain));
+            println!("GP20a {name}: right-hand side, {nd} of {} values differ (the weight changes {changed})", cpu.len());
+            assert_eq!(nd, 0, "{name}: right-hand side");
+            assert!(changed > cpu.len() / 4, "{name}: the weight changed only {changed} values");
+            // (b) fused RK4
+            let (dt, steps) = (0.25 * h, 4);
+            let mut c = g.clone();
+            let mut a = vec![0.0; g.raw().len()];
+            for step in 1..=steps {
+                c.step_rk4(dt, &p, eps);
+                gz.step_rk4(dt, &p, eps).unwrap();
+                gz.download_state(&mut a).unwrap();
+                let nd = count(c.raw(), &a);
+                println!("GP20b {name}, RK4 step {step}: {nd} of {} values differ", a.len());
+                assert_eq!(nd, 0, "{name}: RK4 step {step}");
+            }
+            // (c) LSRK in-core, out-of-core and on the processor
+            let mut lz = GpuZ4c::with_storage(n, h, nf, g.raw(), Storage::LowStorage).unwrap();
+            lz.set_radpower(rp).unwrap();
+            let mut oc = OutOfCoreZ4c::new(n, h, nf, g.raw(), 6).unwrap();
+            oc.set_radpower(rp).unwrap();
+            let mut c = g.clone();
+            let mut du = vec![0.0; c.raw().len()];
+            for _ in 0..steps {
+                lz.step_lsrk(dt, &p, eps).unwrap();
+                oc.step_lsrk(dt, &p, eps).unwrap();
+                for (aa, bb) in LSRK_A.iter().zip(LSRK_B.iter()) {
+                    let r = c.rhs(&p, eps);
+                    for (dv, k) in du.iter_mut().zip(&r) {
+                        *dv = if *aa == 0.0 { dt * k } else { aa * *dv + dt * k };
+                    }
+                    for (u, dv) in c.raw_mut().iter_mut().zip(&du) {
+                        *u += bb * dv;
+                    }
+                }
+            }
+            let (mut x, mut y) = (vec![0.0; a.len()], vec![0.0; a.len()]);
+            lz.download_state(&mut x).unwrap();
+            oc.download_state(&mut y).unwrap();
+            let (n_io, n_cpu) = (count(&x, &y), count(&x, c.raw()));
+            println!("GP20c {name}, {steps} LSRK steps: in-core vs out-of-core {n_io}, vs processor {n_cpu} of {} values differ", x.len());
             assert!(n_io == 0 && n_cpu == 0, "{name}: LSRK");
         }
     }

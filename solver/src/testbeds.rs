@@ -170,18 +170,18 @@ impl Testbed {
     pub fn params(&self, kappa1: f64, gauge: TestbedGauge) -> Z4cParams {
         match gauge {
             TestbedGauge::Specified if matches!(self, Testbed::ShiftedGaugeWave { .. }) => {
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: true, harmonic: true, evolve_shift: true, harmonic_shift: true, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 }
             }
             TestbedGauge::Specified if *self == Testbed::GowdyExpanding => {
                 // lapse prescribed by the runner (frozen in the equations)
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 }
             }
             TestbedGauge::Specified => {
                 let harmonic = !matches!(self, Testbed::LinearWave);
-                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c }
+                Z4cParams { kappa1, kappa2: 0.0, eta: 0.0, evolve_lapse: harmonic, harmonic, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 }
             }
-            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c },
-            TestbedGauge::PunctureCh => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: true, scheme: crate::z4c::Scheme::Z4c },
+            TestbedGauge::Puncture => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 },
+            TestbedGauge::PunctureCh => Z4cParams { kappa1, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: true, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 },
         }
     }
 
