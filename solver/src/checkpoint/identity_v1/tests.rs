@@ -25,8 +25,9 @@ fn the_printers_equal_the_0_9_debug_form() {
         "format = 2\n[grid]\nspacing = 0.5\npoints = 25\nboundary = \"periodic\"\n[initial_data]\nkind = \"flat\"\n[gauge]\nlapse = \"frozen\"\nshift = \"frozen\"\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"constraints\"\nevery = 0.2\nr_in = 1.5\nr_out = 2.2\nlevel = 1\n[[observe]]\nkind = \"fields\"\nevery = 0.5\nfields = [\"alpha\"]\nprecision = \"single\"\nplane = \"yz\"\nplane_at = 0.25\n",
     ];
     let mut n = 0;
+    let reg = crate::registry::for_tests();
     for text in texts {
-        let rf = match crate::runfile::parse(text) {
+        let rf = match crate::runfile::parse_with(text, &reg) {
             Ok(rf) => rf,
             // (a combination the reader refuses is no identity: skip it, but say so)
             Err(e) => {

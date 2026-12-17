@@ -353,8 +353,17 @@ On the GPU the regrid goes through the processor (the state is copied to the pro
 when the boxes changed); stepping stays on the GPU and the results equal the processor's bit for bit.
 
 **GPU.** `device = "gpu"` runs flat, puncture, TOV and XCTS runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
-Every observer, checkpoint and resume gives the processor's results to the last bit. A study's own kinds run
-on the processor.
+Every observer, checkpoint and resume gives the processor's results to the last bit. An extension's initial-data
+kinds run on the processor unless their entry declares GPU support.
+
+**Pieces from extensions** (since 0.10). A program built with extensions reads more than the tables, kinds and
+observers listed here: an extension can register an `[initial_data] kind`, a top-level table of its own (for
+example one that puts electromagnetic fields on every box) and `[[observe]]` kinds, each with its keys
+([Extending the software](extensions.md#pieces-of-format-2-run-files-the-registry)). `roemer extensions` lists them.
+Such a file checks, runs, checkpoints, resumes and branches like any other; the extension's tables and initial-data
+keys are part of the checkpoint's identity. A kind, table or key that no piece of the program provides is refused
+when the file is read, with the nearest name: `kind = "puncture"` gives "did you mean 'punctures'?". (Up to 0.9 an
+unknown initial-data kind was read and refused only when the run started.)
 
 **Waveforms.** Once a run has recorded a `waves` series, you can analyse it with
 `roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]`. It gives you
