@@ -232,6 +232,7 @@ reset_below = 1e-6           # a failed recovery with D below this density becom
 cold_below = 1e-4            # ... below this one takes the cold recovery (default 1e6 rho_atm)
 pressure_floor = 1e-22       # the recovery's lowest pressure (default 1e-16)
 profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
+failed_recovery = "atmosphere"       # below reset_below: "atmosphere" (default) or "keep_density" (since 0.9.3)
 ```
 
 - `reset_below` and `cold_below` give the fallbacks as densities of their own, so they stay where the star's
@@ -245,6 +246,18 @@ profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond 
   `atmo_falloff_radius` and `atmo_falloff_power`. A power above 3 keeps the atmosphere's mass finite however large
   the grid; with a power of 3 it grows only with the logarithm of the grid's size.
 - `threshold` is the factor of the reset. GR-Athena++ uses 1, BAM 100.
+- `failed_recovery` (*since 0.9.3*) says what a failed recovery below `reset_below` gives. `"atmosphere"`, the
+  default, resets the cell to the atmosphere at rest and so deletes its rest mass. `"keep_density"` keeps D and
+  corrects the rest of the state, as RePrimAnd does for what its authors call "typical harmless" violations (a star's
+  surface moving through vacuum; Kastaun, Kalinani & Ciolfi 2021, PRD 103, 023018, sec. III.A). The specific internal
+  energy goes to its minimum (the cold recovery's pressure at ρ = D/W), and the velocity comes from S and D alone,
+  u = Wv = |S|/(D h), with W at most 10. τ, the quantity that was too small, is not used. At the end of the step S
+  and τ are recomputed from these primitives and D is left exactly as it was. The cell's energy rises to what its
+  motion needs, and its rest mass stays on the grid. GR-Athena++'s PrimitiveSolver also raises τ to its cold floor
+  and leaves the other variables untouched (Cook et al. 2023, app. A). The cheap alternative needs no new key: set
+  `reset_below` below the floor's threshold (100 `rho_atm`), and every such failure takes the cold recovery, which
+  keeps D, S and τ and changes only the primitives. Neither choice is the default: either one changes a run's
+  numbers. The comparison is under [Interventions](#interventions).
 
 Leave the keys out and you get the treatment of earlier releases, operation for operation, so existing runs and
 their checkpoints are unchanged. The GPU applies the same rules in the same order (test GF15).
@@ -496,7 +509,7 @@ something replaces the conserved variables. Each such thing is a term of its bud
 | strong-field reset | `strong_field` | a failed recovery where √γ > 30 or within 1.2 horizon radii | the cell's D replaced by the atmosphere's |
 | excision | `excised` | inside the horizon where α < `excision_lapse`, or a failed recovery there | the matter falling in |
 | τ ≤ 0 | `tau_nonpositive` | a cell with τ ≤ 0 above the floor's threshold, taken as atmosphere at any density | the cell's D |
-| failure below `reset_below` | `reset_below` | a failed recovery with D below `reset_below` | the cell's D |
+| failure below `reset_below` | `reset_below` | a failed recovery with D below `reset_below` | the cell's D; none with `failed_recovery = "keep_density"` (D kept, S and τ recomputed) |
 | cold recovery | `cold` | a failed recovery with D below `cold_below`: D and S kept, a cold pressure | none (the pressure changes) |
 | cold recovery, α < 0.2 | `cold_collapsed` | the same at any density where the lapse is below 0.2 | none |
 | momentum cap | `momentum_cap` | \|S\| ≥ τ + D capped just below; counted apart from what follows it (mostly a failed recovery, since a capped state needs W of order 10⁵, so the cell counts under that path too) | none (its D change is the following path's) |
@@ -523,6 +536,26 @@ interval since the row before; see [Output reference](outputs.md)), a line in th
 ("first cold recovery where the lapse is below 0.2 …"), and at the end of the run a summary in the log and in the
 output's attribute `fluid_interventions`. Checkpoints keep the counters (the output's attribute
 `fluid_budget_pending`), so a resumed run writes the rows of one run straight through.
+
+**Keeping the rest mass of failed surface recoveries** (*since 0.9.3*). A small CPU analogue of the merger
+benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`): two Γ = 2 stars on an orbit, the
+benchmark's `[fluid]` settings, finest spacing 1, run to t = 300. Rest mass is given as a fraction of its initial
+value:
+
+| `[fluid.atmosphere]` | ΔM/M | interventions | outflow | of which `reset_below` | ρ_max at t = 300 | H (rms) at t = 300 |
+|---|---|---|---|---|---|---|
+| `reset_below = 1e-6` (today's default treatment) | −3.06 × 10⁻⁴ | −2.60 × 10⁻⁴ | −4.6 × 10⁻⁵ | −2.59 × 10⁻⁴ (1.4 × 10⁵ resets) | 3.6615 × 10⁻⁴ | 9.008 × 10⁻⁶ |
+| `reset_below = 1e-15` (every failure takes the cold recovery) | −7.2 × 10⁻⁵ | −1.2 × 10⁻⁵ (τ ≤ 0) | −6.0 × 10⁻⁵ | none | 3.6628 × 10⁻⁴ | 8.976 × 10⁻⁶ |
+| `reset_below = 1e-6`, `failed_recovery = "keep_density"` | −6.1 × 10⁻⁵ | −4.3 × 10⁻⁷ | −6.0 × 10⁻⁵ | 0 (4.0 × 10⁵ corrections) | 3.6627 × 10⁻⁴ | 8.990 × 10⁻⁶ |
+
+The three runs agree on the stars: the maximum density matches to four digits at every time we checked (t = 40,
+60, 100, 200, 300), and the constraint norms match to 0.2 %. None became unstable. The two variants that keep D
+remove 20 to 600 times less rest mass through interventions. What they keep partly reaches the outer boundary
+later, so the outflow grows by about 30 %. The cold recovery changes only the primitives. Its cells keep their
+too-small τ, so some of them later meet τ ≤ 0 and are reset there. `keep_density` raises τ to the cold value,
+which leaves almost nothing for those resets. The same cell is corrected again in many steps: at ε = 10⁻⁶ the Newton
+recovery of the corrected state is at its round-off. That is why there are more corrections than resets. Neither
+variant is the default, because both change a run's numbers.
 
 ## Stars on refined grids
 

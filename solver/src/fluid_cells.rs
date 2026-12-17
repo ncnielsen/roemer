@@ -548,6 +548,10 @@ impl CellFluid {
                     _ if changed => Some(Path::Floor),
                     w => w,
                 };
+            } else if why == Some(Path::ResetBelow) {
+                // failed_recovery = "keep_density" (Valencia::to_prim_path): S and τ from the corrected primitives,
+                // D exactly as it was (dm 0), counted under reset_below
+                crate::fluid3d::keep_density_projection(&mut self.u[p], &val.to_cons(&self.metric[p], &qp));
             } else if why.is_some_and(|w| w.resets()) {
                 why = None;
             }

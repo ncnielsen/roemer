@@ -205,6 +205,12 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
         dm[p] = nu[0] - old[0];
         if (fc_resets(why)) why = changed ? why : 0;
         else if (changed) why = PATH_FLOOR;
+    } else if (why == PATH_RESET) {
+        // failed_recovery = "keep_density" (fl_to_prim_why): S and τ from the corrected primitives, D exactly as it
+        // was (dm 0), counted under reset_below (fluid3d::keep_density_projection)
+        double c[5];
+        fl_to_cons(fp[FP_GAMMA], m, out, c);
+        for (int k = 1; k < 5; k++) u[p * 5 + k] = c[k];
     } else if (fc_resets(why)) {
         why = 0;
     }
