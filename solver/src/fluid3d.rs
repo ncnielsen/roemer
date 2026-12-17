@@ -562,6 +562,8 @@ impl<'a> Valencia<'a> {
 
     /// Primitives from conserved variables (undensitized and reduced to the 1D problem: the
     /// magnitude of S fixes |v|, its direction v_i). Below the floor: atmosphere.
+    // (since 0.9.3 the steppers call to_prim_path; kept as the plain form the tests and the documentation use)
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn to_prim(self, m: &Metric, u: &Cons5, guess: &Prim5) -> Result<Prim5, String> {
         self.to_prim_path(m, u, guess).map(|(q, _)| q)
     }

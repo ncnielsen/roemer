@@ -1048,7 +1048,10 @@ fn gpu_keep_density_matches_cpu_on_one_level() {
         for (ix, iy, iz) in [(16 + 18, 16, 16), (16, 16 - 18, 16), (16 + 13, 16 + 13, 16)].map(|(a, b, c): (usize, usize, usize)| (a.min(n - 4), b.max(3), c)) {
             let p = (ix * n + iy) * n + iz;
             let d = 5e-7;
-            f.u[p] = [d, 10.0 * d * 2.0, 0.0, 0.0, d].map(|v| v * f.metric[p].sqrtg);
+            // √γ from the atmosphere at rest there (D = √γ ρ)
+            let sg = f.u[p][0] / f.q[p][0];
+            assert!(f.q[p][1..4].iter().all(|v| *v == 0.0) && sg > 1.0);
+            f.u[p] = [d, 10.0 * d * 2.0, 0.0, 0.0, d].map(|v| v * sg);
         }
         FluidZ4c { grid: g, fluid: f, params: Z4cParams::default(), eps_ko: 0.1 }
     };
