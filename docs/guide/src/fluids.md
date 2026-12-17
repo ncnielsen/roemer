@@ -537,6 +537,26 @@ interval since the row before; see [Output reference](outputs.md)), a line in th
 output's attribute `fluid_interventions`. Checkpoints keep the counters (the output's attribute
 `fluid_budget_pending`), so a resumed run writes the rows of one run straight through.
 
+**Keeping the rest mass of failed surface recoveries** (*since 0.9.3*). A small CPU analogue of the merger
+benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`): two Γ = 2 stars on an orbit, the
+benchmark's `[fluid]` settings, finest spacing 1, run to t = 300. Rest mass is given as a fraction of its initial
+value:
+
+| `[fluid.atmosphere]` | ΔM/M | interventions | outflow | of which `reset_below` | ρ_max at t = 300 | H (rms) at t = 300 |
+|---|---|---|---|---|---|---|
+| `reset_below = 1e-6` (today's default treatment) | −3.06 × 10⁻⁴ | −2.60 × 10⁻⁴ | −4.6 × 10⁻⁵ | −2.59 × 10⁻⁴ (1.4 × 10⁵ resets) | 3.6615 × 10⁻⁴ | 9.008 × 10⁻⁶ |
+| `reset_below = 1e-15` (every failure takes the cold recovery) | −7.2 × 10⁻⁵ | −1.2 × 10⁻⁵ (τ ≤ 0) | −6.0 × 10⁻⁵ | none | 3.6628 × 10⁻⁴ | 8.976 × 10⁻⁶ |
+| `reset_below = 1e-6`, `failed_recovery = "keep_density"` | −6.1 × 10⁻⁵ | −4.3 × 10⁻⁷ | −6.0 × 10⁻⁵ | 0 (4.0 × 10⁵ corrections) | 3.6627 × 10⁻⁴ | 8.990 × 10⁻⁶ |
+
+The three runs agree on the stars: the maximum density matches to four digits at every time we checked (t = 40,
+60, 100, 200, 300), and the constraint norms match to 0.2 %. None became unstable. The two variants that keep D
+remove 20 to 600 times less rest mass through interventions. What they keep partly reaches the outer boundary
+later, so the outflow grows by about 30 %. The cold recovery changes only the primitives. Its cells keep their
+too-small τ, so some of them later meet τ ≤ 0 and are reset there. `keep_density` raises τ to the cold value,
+which leaves almost nothing for those resets. The same cell is corrected again in many steps: at ε = 10⁻⁶ the Newton
+recovery of the corrected state is at its round-off. That is why there are more corrections than resets. Neither
+variant is the default, because both change a run's numbers.
+
 ## Stars on refined grids
 
 *Since release 0.9 (roadmap 5f), on the processor and the GPU.*
