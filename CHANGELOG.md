@@ -7,6 +7,27 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Magnetic fields: ideal GRMHD on the cell-centred fluid (roadmap 0.10, for the frontier study's magnetised binary
+  of Wen et al. 2026, arXiv:2605.30548, model 0000), with the methods that paper's IllinoisGRMHD uses (Etienne et
+  al. 2015, arXiv:1501.07276): the vector potential A_i on the cell edges and Φ̃ = √γΦ on the vertices in the
+  generalized Lorenz gauge (Etienne et al. 2012, arXiv:1110.4633), B̃ = curl A on the faces, so that ∇·B̃ vanishes
+  to round-off in every cell of every box; the two-dimensional HLL electric field at the edges (their eq. 33);
+  Valencia GRMHD fluxes and sources (Antón et al. 2006) with HLLE and IGM's fast-speed bound; the primitive
+  recovery of Palenzuela et al. 2015 (one unknown, Brent's method; the equation of state only through P(ρ, ε), so
+  that a three-parameter one plugs in); on refined grids A prolonged linearly (line integrals kept) and restricted
+  as line averages, which is the refluxing of the induction equation, with the hydrodynamic refluxing unchanged.
+  Run files: `[fluid] mhd = true` with `a_b` or `b_max`, `n_s`, `p_cut` (A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about
+  each star) and `xi`; `nr-run check` describes and validates them; observer `kind = "magnetic"` (E_mag, max and L2
+  of ∇·B̃, max |B|); checkpoints carry the magnetic state. B = 0 gives the hydrodynamic run bit for bit; runs
+  without `[fluid]` are unchanged. Tests: Del Zanna et al. 2007's Alfvén wave (second order, errors within 10% of
+  their Table 1), Balsara's test 1 against the exact solution of Giacomazzo & Rezzolla 2006 (within 0.5% at the
+  contact), the field loop of Gardiner & Stone 2005 (∇·B̃ at 10⁻¹⁸), a twisted field across a refinement boundary
+  (interface flux equal to round-off, conservation to 10⁻¹³), a magnetised TOV star, B = 0 against the
+  hydrodynamics bit for bit (pointwise, on a tree, from a run file). On the GPU (`gpu/src/mhd.cu`, every operation
+  as on the processor): GF18 (a twisted field across a refinement boundary), GF19 (a magnetised TOV star coupled to
+  Z4c, PPM), GF20 (a SLy star with b²/2p up to 1, WENO-Z with the positivity limiter, MP5), GR24 (a magnetised
+  run file with a moving box, stopped and resumed) equal the processor bit for bit in emulation. Guide: "Magnetic
+  fields".
 - Tabulated nuclear equations of state (roadmap 0.10, first item): `[fluid.eos] kind = "tabulated"` with `table`
   (a stellarcollapse.org HDF5 table, O'Connor & Ott 2010; read with the existing pure-Rust HDF5 dependency),
   `cold_temperature`, `atm_temperature` (MeV, default 0.01) and `atm_ye` (default β-equilibrium), for `tov` and
@@ -66,6 +87,31 @@ All notable changes are recorded here. The format follows
   of a cell's changes switched off the opacities of cells at LS220's lowest Y_e (0.035, the star's outer layers),
   where the radiation then streamed freely through matter of κΔx ~ 10²; the limits are now apart (above). Not yet:
   R22's weak-equilibrium blackbody, explicit thin-limit sources, redshifted luminosities.
+- Magnetic fields with a tabulated EOS (roadmap 0.10): the two 0.10 branches merged. The magnetised recovery takes
+  P(ρ, ε, Y_e) through the table's T(ε) inversion (`Eos::pressure_y`, `Eos::cold_recovery_eps_y`) and gives the
+  cell's T from the root's ε; the magnetised fluxes, speeds, sources and stress-energy use each state's Y_e and T;
+  D Y_e is advected by the magnetised faces (flux of D × upwind Y_e) and refluxed; on the GPU `mhd.cu` likewise
+  (`mh_*` kernels take ye, lt, tab). Tests: the magnetised physics of an ideal-gas table against the Γ-law (3000
+  states: conserved variables, fluxes, sources, recovery to ≤ 1.0 × 10⁻¹⁴, T to 3 × 10⁻¹³; the speeds to the
+  table's interpolation of χ, κ), a magnetised star of that table against the Γ-law star (equal initially to
+  10⁻¹⁵; the evolutions differ by truncation error, see the guide), D Y_e conserved to 3 × 10⁻¹⁴ with the field on
+  refined levels, GF21 (a magnetised table star coupled to Z4c with PPM, a magnetised Y_e blob across a refinement
+  boundary) bit for bit in emulation.
+- IllinoisGRMHD fidelity (roadmap 0.10): A_i and Φ̃ prolonged by IGM's third-order, line-averaged Lagrange
+  operator (cubic Lagrange (−1, 9, 9, −1)/16 along vertex directions, before linear; the line-averaged ±⅛ form along
+  an edge's own axis, which was already third order); level-0 ghost A_i, Φ̃ extrapolated linearly (IGM eqs. 39–40;
+  `[fluid] a_outer = "fixed"` keeps the old held values); after the magnetised recovery IGM's Lorentz factor cap W ≤
+  10 (`w_max`) and pressure limits 0.9 P_cold ≤ p ≤ 100 P_cold (`p_limits`; IGM sec. 3.4), with the conserved
+  variables recomputed for the cells they change. Defaults as IGM; runs without the field are unchanged bit for bit.
+- Field-loop fidelity (roadmap 0.10): `mhd::tests::field_loop_energy_study` (ignored; `NR_FIELD_LOOP="nx rec
+  crossings"`) measures the magnetic energy kept after one crossing in Beckwith & Stone 2011's setting: MC 0.291,
+  0.699, 0.857 at 64 × 32, 128 × 64, 256 × 128; PPM 0.800, 0.916; WENO-Z 0.825, 0.885 at 64 × 32, 128 × 64. The loss
+  converges (first order with MC, as for the loop's jump at r = R) towards Beckwith & Stone's 6% in |b| over two
+  crossings (HLLD, 256 × 128); the remaining gap is HLLE's fast-speed diffusion. The electric fields (IGM eq. 33)
+  were checked and left unchanged. Guide table in "Magnetic fields".
+- `[fluid] e_mag`: the initial field's amplitude from a target magnetic energy (code units of M☉c² =
+  1.787 × 10⁵⁴ erg, `mhd::ENERGY_UNIT_ERG`; Wen et al. 2026's 2.5 × 10⁴⁹ erg is 1.399 × 10⁻⁵). The `fields` observer
+  writes `B`, `b2` and `divB` in magnetised runs (`CellFluid::magnetic_cells`).
 - Atmosphere options for low floors and large grids (for 0.9), under `[evolution]`: `atm_threshold` (D at or below
   it × ρ_atm reset to the atmosphere at rest; default 100, BAM's, Thierfelder et al. 2011; GR-Athena++ uses 1),
   `atm_reset_below` and `atm_cold_below` (the primitive recovery's two fallbacks, atmosphere and cold recovery, as

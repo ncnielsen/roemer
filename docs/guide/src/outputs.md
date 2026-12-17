@@ -94,6 +94,9 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
   components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).
+- in magnetised runs (`[fluid] mhd = true`, since 0.10), `B` (B^i, a vector, code units of 8.35 × 10¹⁹ G), `b2`
+  (b² = b^μ b_μ of the comoving field, twice the magnetic pressure) and `divB` (the discrete ∇·B̃ of the cells, to
+  check that it stays at round-off), each the mean of the eight cells about a point.
 
 `H` and `M` are NaN within four points of a box's faces, and the Ψ₄ fields within five, where their stencils
 would leave the box. The derived fields are computed on the processor when they are written; on the GPU the

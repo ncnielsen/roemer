@@ -88,11 +88,12 @@ fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
 }
 
 /// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`,
-/// or a star with a tabulated EOS (roadmap 0.10: D Y_e is evolved by the cell-centred fluid only, so a table runs
-/// there on one level too).
+/// a magnetised star (`[fluid] mhd = true`, roadmap 0.10: the field lives on the cell-centred fluid's boxes, one
+/// level included), or a star with a tabulated EOS (roadmap 0.10: D Y_e is evolved by the cell-centred fluid only, so
+/// a table runs there on one level too).
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
     let tabulated = matches!(&rf.initial_data, InitialDataSpec::Tov { eos: Some(e), .. } if e.table.is_some());
-    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || tabulated
+    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || rf.evolution.mhd.is_some() || tabulated
 }
 
 /// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `nr-run
@@ -389,7 +390,12 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
     let star = rf.initial_data.is_star();
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind == "fields" {
-            crate::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+            let spec = crate::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+            if rf.evolution.mhd.is_none()
+                && let Some(f) = spec.fields.iter().find(|f| crate::fields_output::MAGNETIC_FIELDS.contains(&f.as_str()))
+            {
+                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1));
+            }
         }
     }
     for (i, o) in rf.observe.iter().enumerate() {
@@ -470,8 +476,15 @@ pub fn describe(rf: &RunFile) -> String {
             if rf.evolution.cowling { ", Cowling" } else { ", coupled to Z4c" },
             pts as f64 * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9
         );
+        if rf.evolution.mhd.is_some() {
+            s += &format!("; magnetic field about {:.2} GB more", pts as f64 * refined_fluid::MHD_DOUBLES_PER_POINT * 8.0 / 1e9);
+        }
         if rf.evolution.device == "gpu" {
-            let (per_point, shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
+            let (mut per_point, mut shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
+            if rf.evolution.mhd.is_some() {
+                per_point += refined_fluid::MHD_GPU_DOUBLES.0;
+                shared += refined_fluid::MHD_GPU_DOUBLES.1;
+            }
             let largest = g.points.max(if g.chains_from.is_some() { g.chain_points.max(g.common_points) } else { 0 }).pow(3);
             s += &format!("; on the GPU about {:.2} GB of its memory", (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9);
         }
@@ -518,6 +531,19 @@ pub fn describe(rf: &RunFile) -> String {
                 );
             }
         }
+    }
+    if let Some(m) = &rf.evolution.mhd {
+        let f = &m.field;
+        let amp = match (f.a_b, f.b_max) {
+            (Some(a), _) => format!("A_b = {a:e}"),
+            (None, Some(b)) => format!("A_b such that max |B| = {b:e} ({:.3e} G)", b * crate::mhd::B_UNIT_GAUSS),
+            _ => "B = 0".into(),
+        };
+        let xi = m.xi.unwrap_or(1.5 / (rf.evolution.courant * g.spacing));
+        s += &format!(
+            "; magnetic field (ideal GRMHD, vector potential on staggered edges, generalized Lorenz gauge xi = {xi:.4}, HLLE): A_phi = A_b varpi^2 max(P - P_cut, 0)^{} about each star, P_cut = {} of the central pressure, {amp}",
+            f.n_s, f.p_cut
+        );
     }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
@@ -1234,7 +1260,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
                         .levels
                         .iter()
                         .enumerate()
-                        .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None, rad: None }))
+                        .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None, rad: None, magnetic: None }))
                         .collect();
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &views)?;
                     times.add("observer fields", t0);
@@ -2313,7 +2339,7 @@ fn run_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], o
                         let w = u[(ix * n + iy) * n + iz];
                         ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
                     };
-                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src), rad: None };
+                    let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src), rad: None, magnetic: None };
                     fobs[i].as_ref().unwrap().observe(&mut out, t, &[view])?;
                     continue;
                 }
