@@ -1,0 +1,10 @@
+! SNA -> NSE transition (SRO 2017, Eq. 38): the values committed in the APR repository
+! (bitbucket.org/andschn/apreos, MERGE/input/transition.in at f0fc21f). The SROEOS User Guide's
+! example uses n_transition = -4.00 and n_tolerance = 1e-4; which one the published APRLDP
+! tables used is not documented (open question in README.md).
+&transition
+  n_transition = -3.00d0,
+  n_delta      =  0.33d0,
+  n_tolerance  =  1.d-3,
+/
+

@@ -12,8 +12,9 @@ All notable changes are recorded here. The format follows
   layout) keep the run's matter (`Z4cGrid::empty_box`, `Z4cGrid::empty_like_with`); `RefinedTree::puncture_layout_with`
   and `RefinedTree::layout_with_matter` build layouts whose boxes carry a matter model such as `Maxwell`, and
   `RefinedTree::fill_em` sets E and B in every box. On the GPU, `GpuZ4c::for_grid` builds a box with its grid's
-  matter (`builtin_gpu_matter`, through the new `Matter::as_any`), used by `GpuRefinedTree` and `GpuRefined`; a
-  Maxwell tree that follows, merges and regrids equals the processor bit for bit (test GR11, emulated). A weak light
+  matter (`builtin_gpu_matter`, through the new `Matter::as_any`; it knows `MaxwellCleaning`), used by `GpuRefinedTree`
+  and `GpuRefined`; a tree with Maxwell, or Maxwell with divergence cleaning, that follows, merges and regrids equals
+  the processor bit for bit (test GR11, emulated). A weak light
   pulse through a nested tree against the exact solution: `solver/tests/tree_light.rs`. Runs without matter are
   unchanged bit for bit.
 - The checkpoint container of 0.10 (module `checkpoint`, not yet used by any runner): one binary format for every
@@ -49,6 +50,14 @@ All notable changes are recorded here. The format follows
   suite (release build, the Python crate excepted, split into five jobs that run side by side so the suite takes
   about a quarter of its hour), clippy (report-only: errors fail, the existing warnings are counted in the job
   summary) and the user guide's `mdbook build`.
+- Maxwell constraint diagnostics and optional divergence cleaning (rotating-light study, item S4):
+  `maxwell::em_constraints` gives the RMS and largest |D_iE^i| and |D_iB^i| (D_iV^i = γ^(−1/2) ∂_i(√γ V^i),
+  fourth-order differences) and the scale |E|, |B| in a ball of a grid, cheap enough for an observer; the matter
+  `matter::MaxwellCleaning { kappa }` adds two damped scalars Ψ, φ (the extended Maxwell system of Komissarov 2007
+  in the 3+1 form of Palenzuela, Lehner & Yoshida 2010, Phys. Rev. D 81, 084007, eqs. 23–30, after Dedner et al.
+  2002), so that violations travel at the speed of light and fall as e^(−κt/2). Its CUDA
+  (`MAXWELL_CLEANING_CUDA`) equals the processor bit for bit (right-hand side and RK4 steps, emulated). An option:
+  the plain `Maxwell` matter is unchanged and stays the default. `Z4cGrid::has_maxwell` is true for both.
 
 ### Removed
 - **Breaking:** run files of format 0 (the spacetime-pumping study's older `key = value` form) are no longer read:

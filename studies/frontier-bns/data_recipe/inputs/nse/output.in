@@ -1,0 +1,7 @@
+&TABLE_INPUT
+  make_hdf5_table = .true.,
+  write_solutions_to_file = .false.,
+  filename_base   = "NSE_NUCLIDES",
+  output_directory= "NSE_NUCLIDES",
+/
+

@@ -84,6 +84,188 @@ pub fn maxwell_rhs(
     (edot, bdot)
 }
 
+/// Divergence cleaning (option, off unless the matter [`crate::matter::MaxwellCleaning`] is chosen):
+/// the extended Maxwell system of Komissarov (2007, MNRAS 382, 995), in the 3+1 form of
+/// Palenzuela, Lehner & Yoshida (2010, Phys. Rev. D 81, 084007, arXiv:0911.3889, eqs. 23–30), the
+/// curved-spacetime version of the hyperbolic/parabolic cleaning of Dedner et al. (2002, J. Comput.
+/// Phys. 175, 645). Two scalars Ψ (for D_iE^i) and φ (for D_iB^i), with
+/// ∇_a(F^{ab} + g^{ab}Ψ) = −4πI^b − κ n^bΨ and ∇_a(*F^{ab} + g^{ab}φ) = −κ n^bφ, give, with no charges,
+/// ```text
+///   ∂_t E^i = [Maxwell, above] − α γ^{ij} ∂_jΨ
+///   ∂_t B^i = [Maxwell, above] − α γ^{ij} ∂_jφ
+///   ∂_t Ψ   = β^j ∂_jΨ − α D_iE^i − ακ Ψ
+///   ∂_t φ   = β^j ∂_jφ − α D_iB^i − ακ φ
+/// ```
+/// with D_iV^i = ∂_iV^i + Γ^j_{ji}V^i, Γ^j_{ji} = ½ γ^{jk} ∂_iγ_jk. In flat space Ψ obeys the telegraph
+/// equation ∂_t²Ψ + κ∂_tΨ = ∇²Ψ (and so does D_iE^i): a violation of wavenumber k > κ/2 travels at the
+/// speed of light and its amplitude falls as e^{−κt/2}; Ψ and φ do not enter the stress–energy.
+///
+/// Returns the terms added to (∂_t E^i, ∂_t B^i) and the right-hand sides (∂_tΨ, ∂_tφ). `dpsi[k]` = ∂_kΨ,
+/// `dphi[k]` = ∂_kφ. Every sum starts at 0.0 and runs in index order (the GPU code does the same).
+#[allow(clippy::too_many_arguments)]
+pub fn cleaning_terms(
+    e: &[f64; 3],
+    b: &[f64; 3],
+    psi: f64,
+    phi: f64,
+    gamma: &[f64; 6],
+    alpha: f64,
+    beta: &[f64; 3],
+    kappa: f64,
+    d: &MaxwellDerivs,
+    dpsi: &[f64; 3],
+    dphi: &[f64; 3],
+) -> ([f64; 3], [f64; 3], f64, f64) {
+    let gi = inverse(gamma);
+    let mut contr = [0.0; 3];
+    for (i, c) in contr.iter_mut().enumerate() {
+        let mut s = 0.0;
+        for j in 0..3 {
+            for k in 0..3 {
+                s += gi[sym6(j, k)] * d.dgamma[i][sym6(j, k)];
+            }
+        }
+        *c = 0.5 * s;
+    }
+    let (mut dive, mut divb) = (0.0, 0.0);
+    for i in 0..3 {
+        dive += d.de[i][i] + contr[i] * e[i];
+        divb += d.db[i][i] + contr[i] * b[i];
+    }
+    let (mut ge, mut gb) = ([0.0; 3], [0.0; 3]);
+    for i in 0..3 {
+        let (mut s, mut t) = (0.0, 0.0);
+        for j in 0..3 {
+            s += gi[sym6(i, j)] * dpsi[j];
+            t += gi[sym6(i, j)] * dphi[j];
+        }
+        ge[i] = -(alpha * s);
+        gb[i] = -(alpha * t);
+    }
+    let (mut ap, mut af) = (0.0, 0.0);
+    for j in 0..3 {
+        ap += beta[j] * dpsi[j];
+        af += beta[j] * dphi[j];
+    }
+    let psidot = ap - alpha * dive - alpha * kappa * psi;
+    let phidot = af - alpha * divb - alpha * kappa * phi;
+    (ge, gb, psidot, phidot)
+}
+
+/// Norms of the Maxwell constraint violations on a region of a grid ([`em_constraints`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct EmConstraints {
+    /// Points of the region (inside the ball, with the full stencil on the grid).
+    pub points: usize,
+    /// RMS and largest |D_iE^i| = |γ^{-1/2} ∂_i(√γ E^i)| (no charges: should be 0).
+    pub div_e_rms: f64,
+    pub div_e_max: f64,
+    /// RMS and largest |D_iB^i|.
+    pub div_b_rms: f64,
+    pub div_b_max: f64,
+    /// RMS and largest |E| = (γ_ij E^i E^j)^{1/2} and |B|: the scale the divergences compare with.
+    pub e_rms: f64,
+    pub e_max: f64,
+    pub b_rms: f64,
+    pub b_max: f64,
+}
+
+impl EmConstraints {
+    /// max(div_e_max, div_b_max) / (e_max / σ): the measure of the rotating-light study (item S4: at most
+    /// 10⁻² for a pulse of width σ). Infinite if the field vanishes while a divergence does not.
+    pub fn relative_to(&self, sigma: f64) -> f64 {
+        let d = self.div_e_max.max(self.div_b_max);
+        if d == 0.0 { 0.0 } else { d * sigma / self.e_max }
+    }
+}
+
+/// The constraint violations D_iE^i and D_iB^i of the electromagnetic field of `grid` (Maxwell matter, plain
+/// or with cleaning: E^i, B^i follow the 22 Z4c fields) over the points with |x − centre| ≤ `radius`, the
+/// grid's two outermost layers left out (the stencil). D_iV^i = γ^{-1/2} ∂_i(√γ V^i) with fourth-order centred
+/// differences of √γ V^i, √γ = (det γ̃_ij/χ³)^{1/2}. Cheap (one pass, no allocation); runs in parallel over x.
+pub fn em_constraints(grid: &crate::z4c_grid::Z4cGrid, centre: [f64; 3], radius: f64) -> EmConstraints {
+    use crate::z4c::{Z_CHI, Z_GT};
+    use crate::z4c_grid::{Z_B, Z_E};
+    use rayon::prelude::*;
+    let [nx, ny, nz] = grid.dims();
+    let h = grid.h();
+    let sqrt_g = |ix: usize, iy: usize, iz: usize| -> ([f64; 6], f64) {
+        let chi = crate::z4c_grid::floored_chi(grid.get(ix, iy, iz, Z_CHI));
+        let mut g = [0.0; 6];
+        for (c, v) in g.iter_mut().enumerate() {
+            *v = grid.get(ix, iy, iz, Z_GT + c) / chi;
+        }
+        let s = det6(&g).sqrt();
+        (g, s)
+    };
+    let dens = |ix: usize, iy: usize, iz: usize, off: usize| -> [f64; 3] {
+        let (_, s) = sqrt_g(ix, iy, iz);
+        [0, 1, 2].map(|i| s * grid.get(ix, iy, iz, off + i))
+    };
+    type Acc = (usize, f64, f64, f64, f64, f64, f64, f64, f64);
+    let zero: Acc = (0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let r2max = radius * radius;
+    let acc = (2..nx.saturating_sub(2))
+        .into_par_iter()
+        .map(|ix| {
+            let mut a = zero;
+            for iy in 2..ny.saturating_sub(2) {
+                for iz in 2..nz.saturating_sub(2) {
+                    let x = grid.point(ix, iy, iz);
+                    let r2: f64 = (0..3).map(|k| (x[k] - centre[k]).powi(2)).sum();
+                    if r2 > r2max {
+                        continue;
+                    }
+                    let (g, s) = sqrt_g(ix, iy, iz);
+                    let mut div = [0.0; 2];
+                    for (q, off) in [Z_E, Z_B].into_iter().enumerate() {
+                        let mut sum = 0.0;
+                        for k in 0..3 {
+                            let at = |m: isize| {
+                                let mut ii = [ix, iy, iz];
+                                ii[k] = (ii[k] as isize + m) as usize;
+                                dens(ii[0], ii[1], ii[2], off)[k]
+                            };
+                            sum += (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * h);
+                        }
+                        div[q] = (sum / s).abs();
+                    }
+                    let e = [0, 1, 2].map(|i| grid.get(ix, iy, iz, Z_E + i));
+                    let bv = [0, 1, 2].map(|i| grid.get(ix, iy, iz, Z_B + i));
+                    let (el, bl) = (lower(&g, &e), lower(&g, &bv));
+                    let e2: f64 = (0..3).map(|i| e[i] * el[i]).sum();
+                    let b2: f64 = (0..3).map(|i| bv[i] * bl[i]).sum();
+                    a.0 += 1;
+                    a.1 += div[0] * div[0];
+                    a.2 = a.2.max(div[0]);
+                    a.3 += div[1] * div[1];
+                    a.4 = a.4.max(div[1]);
+                    a.5 += e2;
+                    a.6 = a.6.max(e2.max(0.0).sqrt());
+                    a.7 += b2;
+                    a.8 = a.8.max(b2.max(0.0).sqrt());
+                }
+            }
+            a
+        })
+        .reduce(|| zero, |p, q| (p.0 + q.0, p.1 + q.1, p.2.max(q.2), p.3 + q.3, p.4.max(q.4), p.5 + q.5, p.6.max(q.6), p.7 + q.7, p.8.max(q.8)));
+    if acc.0 == 0 {
+        return EmConstraints::default();
+    }
+    let c = acc.0 as f64;
+    EmConstraints {
+        points: acc.0,
+        div_e_rms: (acc.1 / c).sqrt(),
+        div_e_max: acc.2,
+        div_b_rms: (acc.3 / c).sqrt(),
+        div_b_max: acc.4,
+        e_rms: (acc.5 / c).max(0.0).sqrt(),
+        e_max: acc.6,
+        b_rms: (acc.7 / c).max(0.0).sqrt(),
+        b_max: acc.8,
+    }
+}
+
 /// 3+1 stress–energy of the field on a slice with metric γ (lower spatial
 /// indices; same conventions as `AdmMatter` (legacy feature)):
 /// ρ = (E² + B²)/8π, S_i = ε_ijk E^j B^k/4π (ε_ijk = √γ `[ijk]`),
@@ -134,6 +316,59 @@ mod tests {
         let curved = [1.2, 0.1, -0.05, 0.9, 0.07, 1.1];
         let (rho2, _, _, s2) = em_matter(&e, &b, &curved);
         assert!((s2 - rho2).abs() < 1e-14, "S ≠ ρ in a curved metric");
+    }
+
+    /// The cleaning terms on a curved slice: with Ψ = φ = 0, κ = 0, β = 0, ∂_tΨ = −α D_iE^i and
+    /// ∂_tφ = −α D_iB^i, D_iV^i = γ^{-1/2} ∂_i(√γ V^i) by differences of an analytic field; with Ψ, φ ≠ 0 the
+    /// E and B terms are −α γ^{ij} ∂_jΨ, −α γ^{ij} ∂_jφ and the damping −ακΨ, −ακφ.
+    #[test]
+    fn cleaning_terms_on_a_curved_slice() {
+        let gam = |x: [f64; 3]| [1.2 + 0.1 * x[0].sin(), 0.05 * x[1], -0.03, 0.9 + 0.2 * x[2] * x[0], 0.04 * x[0].cos(), 1.1 + 0.1 * x[1] * x[1]];
+        let ef = |x: [f64; 3]| [0.3 * x[1].sin() + 0.1 * x[0], -0.2 * x[0] * x[2], 0.5 * x[2].cos()];
+        let bf = |x: [f64; 3]| [0.1 * x[2], 0.7 * (x[0] + x[1]).sin(), -0.4 * x[1] * x[2]];
+        let x = [0.4, -0.3, 0.7];
+        let h = 1e-4;
+        let shift = |k: usize, s: f64| {
+            let mut y = x;
+            y[k] += s;
+            y
+        };
+        let mut d = MaxwellDerivs::default();
+        let (mut dive, mut divb) = (0.0, 0.0);
+        for k in 0..3 {
+            let (gp, gm) = (gam(shift(k, h)), gam(shift(k, -h)));
+            for c in 0..6 {
+                d.dgamma[k][c] = (gp[c] - gm[c]) / (2.0 * h);
+            }
+            let (ep, em, bp, bm) = (ef(shift(k, h)), ef(shift(k, -h)), bf(shift(k, h)), bf(shift(k, -h)));
+            for i in 0..3 {
+                d.de[k][i] = (ep[i] - em[i]) / (2.0 * h);
+                d.db[k][i] = (bp[i] - bm[i]) / (2.0 * h);
+            }
+            let (sp, sm) = (det6(&gp).sqrt(), det6(&gm).sqrt());
+            dive += (sp * ep[k] - sm * em[k]) / (2.0 * h);
+            divb += (sp * bp[k] - sm * bm[k]) / (2.0 * h);
+        }
+        let g = gam(x);
+        let sq = det6(&g).sqrt();
+        let (dive, divb) = (dive / sq, divb / sq);
+        let alpha = 0.8;
+        let (ge, gb, pd, fd) = cleaning_terms(&ef(x), &bf(x), 0.0, 0.0, &g, alpha, &[0.0; 3], 0.0, &d, &[0.0; 3], &[0.0; 3]);
+        println!("−α D·E: {pd:+.10} vs {:+.10}; −α D·B: {fd:+.10} vs {:+.10}", -alpha * dive, -alpha * divb);
+        assert!((pd + alpha * dive).abs() < 1e-7 && (fd + alpha * divb).abs() < 1e-7);
+        assert_eq!(ge, [0.0; 3]);
+        assert_eq!(gb, [0.0; 3]);
+        let (dpsi, dphi, beta, kappa) = ([0.3, -0.1, 0.2], [0.05, 0.4, -0.2], [0.1, -0.2, 0.05], 0.7);
+        let (ge, gb, pd2, fd2) = cleaning_terms(&ef(x), &bf(x), 0.6, -0.4, &g, alpha, &beta, kappa, &d, &dpsi, &dphi);
+        let gi = inverse(&g);
+        for i in 0..3 {
+            let s: f64 = (0..3).map(|j| gi[sym6(i, j)] * dpsi[j]).sum();
+            let t: f64 = (0..3).map(|j| gi[sym6(i, j)] * dphi[j]).sum();
+            assert!((ge[i] + alpha * s).abs() < 1e-15 && (gb[i] + alpha * t).abs() < 1e-15);
+        }
+        let adv = |v: &[f64; 3]| (0..3).map(|j| beta[j] * v[j]).sum::<f64>();
+        assert!((pd2 - (pd + adv(&dpsi) - alpha * kappa * 0.6)).abs() < 1e-14);
+        assert!((fd2 - (fd + adv(&dphi) + alpha * kappa * 0.4)).abs() < 1e-14);
     }
 
     /// Flat spacetime in tilted coordinates T = t + f(x), X = x, Y = y,

@@ -486,8 +486,9 @@ impl Z4cGrid {
         self.radpower
     }
 
+    /// True for the Maxwell matter, plain or with divergence cleaning (E^i, B^i at [`Z_E`], [`Z_B`]).
     pub fn has_maxwell(&self) -> bool {
-        self.matter.as_ref().is_some_and(|m| m.name() == "maxwell")
+        self.matter.as_ref().is_some_and(|m| m.name() == "maxwell" || m.name() == "maxwell-cleaning")
     }
 
     /// Set the electromagnetic field everywhere from `em(x) = (E^i, B^i)`.

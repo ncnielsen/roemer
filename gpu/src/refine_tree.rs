@@ -684,12 +684,26 @@ mod tests {
     /// tree's bit for bit after every step.
     #[test]
     fn gpu_tree_maxwell_matches_cpu() {
-        use numerical_relativity::matter::Maxwell;
-        use numerical_relativity::refinement_tree::{Criterion, RegridSettings};
         if !gpu_available() {
             println!("GR11 skipped: no GPU device");
             return;
         }
+        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::matter::Maxwell));
+    }
+
+    /// GR11 with Maxwell plus divergence cleaning (S4's `MaxwellCleaning`, eight fields: its kernels come through
+    /// `builtin_gpu_matter`).
+    #[test]
+    fn gpu_tree_maxwell_cleaning_matches_cpu() {
+        if !gpu_available() {
+            println!("GR11 (cleaning) skipped: no GPU device");
+            return;
+        }
+        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::matter::MaxwellCleaning { kappa: 1.0 }));
+    }
+
+    fn tree_with_light_matches_cpu(m: std::sync::Arc<dyn numerical_relativity::matter::Matter>) {
+        use numerical_relativity::refinement_tree::{Criterion, RegridSettings};
         let params = Z4cParams::default();
         let em = |x: [f64; 3]| {
             let g = 1e-2 * (-((x[0] - 1.0) * (x[0] - 1.0) + x[1] * x[1] + x[2] * x[2]) / 8.0).exp();
@@ -697,9 +711,9 @@ mod tests {
         };
         let make = || {
             let p = [[-4.8, 0.0, 0.0], [4.8, 0.0, 0.0]];
-            let mut layout = RefinedTree::puncture_layout_with(29, 17, 0.8, 3, 1, [0.0; 3], &p, Some(std::sync::Arc::new(Maxwell)));
+            let mut layout = RefinedTree::puncture_layout_with(29, 17, 0.8, 3, 1, [0.0; 3], &p, Some(m.clone()));
             for (g, _) in layout[2].iter_mut() {
-                *g = Z4cGrid::new_with_maxwell(9, 0.2, Z4cBoundary::Sommerfeld);
+                *g = Z4cGrid::new_with_matter(9, 0.2, Z4cBoundary::Sommerfeld, m.clone());
             }
             let mut t = RefinedTree::new(layout).unwrap();
             t.levels[0][0].grid.set_radpower(Some(1.0));
@@ -737,14 +751,14 @@ mod tests {
                 regrids += a.changed as usize;
             }
             gpu.download_into(&mut mirror).unwrap();
-            let st = numerical_relativity::z4c::Z4C_FIELDS + numerical_relativity::matter::Matter::field_names(&Maxwell).len();
+            let st = numerical_relativity::z4c::Z4C_FIELDS + m.field_names().len();
             assert!(mirror.levels.iter().flatten().all(|n| n.grid.has_maxwell() && n.grid.raw().len() == st * n.grid.n().pow(3)));
             let (diff, total) = differing(&cpu, &mirror);
             assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
         }
         assert_eq!(merges, 2, "both levels merged");
         assert!(on_device >= 10 && regrids >= 2, "{on_device} follows on the GPU, {regrids} regrids that changed the boxes");
-        println!("GR11: Maxwell on the tree: {on_device} follows on the GPU, {merges} merges, {regrids} regrids: 0 values differ over 60 steps");
+        println!("GR11: {} on the tree: {on_device} follows on the GPU, {merges} merges, {regrids} regrids: 0 values differ over 60 steps", m.name());
     }
 
     /// GR10 (roadmap 2g-b): GR6 with BSSN (`Scheme::Bssn`, the moving-puncture gauge): the boxes follow on the

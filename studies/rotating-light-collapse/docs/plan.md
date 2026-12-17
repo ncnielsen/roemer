@@ -32,6 +32,18 @@ Rotation has been studied for other things: a complex scalar field built so that
 **Before starting, check again that nobody has done it.** List the papers that cite the four works in the table (`https://inspirehep.net/api/literature?q=refersto:recid:…`)
 and read every new one. On 16 Dec there were 29 and 17 for the first two, none with rotating light **[checked]**. The July 2026 group is the likeliest to do it next.
 
+### Added 17 Dec 2026 (literature check, accepted by the Author)
+From `literature_check_2026-12-17.md`:
+- **Two outcomes to read the results against (Q3):** the spin going to zero at the threshold, as for the scalar field and the radiation fluid, or approaching
+  the maximum at an extremal threshold, as proven for charged collapse (Kehle & Unger, arXiv:2402.10190) and simulated by East (arXiv:2511.20567), who names
+  rotating matter approaching extremal Kerr as the open analogue. Q3 reports which of the two the light follows.
+- **A prediction to test (Q5):** without symmetry, the modes carrying angular momentum may die away towards the axisymmetric critical solution (Pretorius,
+  arXiv:2612.21206). Near the threshold, look for the energy splitting off the centre.
+- **An extra diagnostic:** the compactness of rotating near-threshold states against the hoop conjecture (Croft, García-Moreno & Pani, arXiv:2611.13266,
+  who call for faster-rotating matter than dust). Measured on data the study already produces.
+- **Optional, stage 2:** trace the threshold against κ with automatic differentiation (Bambague et al., arXiv:2610.01964), if bisection proves too costly.
+- Repeat the literature check at Gate 1.
+
 ## 2. The experiment: one knob for the rotation
 
 A short pulse comes in from all sides, focuses at the origin and leaves again. It is an exact solution of Maxwell's equations in flat space, the tightest focus
@@ -111,6 +123,18 @@ boxes on the processor with errors that fall at about fourth order **[checked]**
 
 Please don't write a fifth run loop for this (finding 5.6 of the review of 16 Dec). If the single loop and the registry for extensions (5.10) come first, this study is their natural
 first test: the pulse registers as initial data, the light budget as an observer.
+
+**S4, the software (17 Dec 2026).** The watch: `maxwell::em_constraints(grid, centre, radius)` gives the RMS and
+largest |D_iE^i| = |γ^(−1/2) ∂_i(√γ E^i)| and |D_iB^i| in a ball, with |E| and |B| for scale; `relative_to(σ)` is
+the measure of the table (max divergence × σ / max |E|, at most 10⁻²). Cheap, one pass; an observer can call it once
+the single run loop has a place for it. The cleaning, an option: the matter `MaxwellCleaning { kappa }` (fields
+E, B, Ψ, φ) evolves the extended system of Komissarov (2007, MNRAS 382, 995) in the 3+1 form of Palenzuela, Lehner
+and Yoshida (2010, Phys. Rev. D 81, 084007, eqs. 23–30): −αγ^(ij)∂_jΨ added to ∂_tE^i, −αγ^(ij)∂_jφ to ∂_tB^i,
+∂_tΨ = β^j∂_jΨ − αD_iE^i − ακΨ, ∂_tφ = β^j∂_jφ − αD_iB^i − ακφ. A violation then travels at the speed of light and
+falls as e^(−κt/2). Processor and GPU agree bit for bit (emulated); plain `Maxwell` is unchanged, so every run stays
+as it was. Not yet done: choosing it from a run file (the run loop is being rewritten) and the refined tree (S1).
+Tests: `solver/tests/maxwell_cleaning.rs`, `maxwell::tests::cleaning_terms_on_a_curved_slice`, GP-S4 in the GPU
+crate.
 
 ## 5. Validation, before any new physics
 

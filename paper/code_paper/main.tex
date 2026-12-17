@@ -1,0 +1,465 @@
+% Roemer: code paper for arXiv (gr-qc / astro-ph.IM). Draft of 17 December 2026, for the Author's review.
+% Not submitted. Every number comes from the repository (github.com/ncnielsen/roemer, release 0.9.2) or the website
+% (numericalsolution.com); the source file is given with each table or paragraph (\src{...}). Anything not yet
+% verified is marked \todo. Bibliography: references.bib, a link to ../paper.bib (shared with the JOSS paper; its entries still need checking).
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[british]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{graphicx}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+\usepackage{xcolor}
+\usepackage[textsize=footnotesize]{todonotes}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{natbib}
+
+\DeclareRobustCommand{\src}[1]{\textsuperscript{[\texttt{\detokenize{#1}}]}} % source of a number; remove before submission
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\tbc}[1]{\textcolor{red}{[TODO: #1]}} % for notes inside tables and the title, where \todo cannot go
+\newcommand{\Roemer}{Roemer}
+
+\title{\Roemer: numerical relativity in Rust on a single GPU,\\ verified bit for bit against the processor}
+\author{Niels Christian Nielsen\\ \small Numerical Solution ApS, Copenhagen, Denmark}
+\date{\tbc{date at submission; version and Zenodo DOI of the release described (D7 open)}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We describe \Roemer, an open-source numerical-relativity code written in Rust that evolves Einstein's equations with
+matter on the processor or on a single NVIDIA or AMD graphics card. It implements the Z4c, CCZ4, Z4cc and BSSN
+formulations with moving-puncture gauges, fourth-order finite differences and Berger--Oliger mesh refinement (nested,
+moving and adaptive boxes), a relativistic perfect fluid, apparent horizons and gravitational-wave extraction. Every
+GPU kernel performs the same floating-point operations in the same order as the processor code, so that GPU results
+equal the processor's bit for bit; this is tested for every GPU path and has been checked on 33 graphics-card models.
+Grids larger than the card's memory are evolved out-of-core with the same results. We report the verification: the
+``Apples with Apples'' testbeds, exact solutions at the expected convergence order, and a release integration test of
+17 quantities. Three studies compare the code with published work: the collapse and migration of an unstable neutron
+star; an equal-mass black-hole binary whose final black hole agrees with the SXS catalogue (mass 0.9515 against
+0.9516, spin 0.6875 against 0.6864) and whose merger time agrees with the original paper to $0.4\,M$ at the same
+extraction radius; and a binary neutron-star merger whose merger time and frequency agree with published runs to a few
+per cent, although our three resolutions do not yet converge. We state the limitations plainly.
+\end{abstract}
+
+\todo[inline]{Author: decide the arXiv category (gr-qc primary, astro-ph.IM cross-list?) and whether to submit to a
+journal (e.g.\ Classical and Quantum Gravity, Computer Physics Communications) as well. Length target?}
+
+%==============================================================================================================
+\section{Introduction}
+%==============================================================================================================
+
+Numerical relativity computes the strong-field dynamics of spacetime where analytic approximations fail: the merger
+of black holes and neutron stars, gravitational collapse, and the gravitational waves these produce. The established
+codes are large frameworks developed by communities over many years and run mostly on clusters
+(section~\ref{sec:related}). \Roemer{} is a smaller code with three design goals:
+\begin{enumerate}
+  \item \emph{Hardware anyone can buy or rent.} A complete simulation runs on one consumer or data-centre GPU, or on
+        the processor. The standard R1 black-hole binary \citep{Bruegmann2008} runs through merger in about
+        \SI{1.9}{h} on an RTX~4090 (6728\,s for the coarsest of three resolutions)\src{studies/orbiting-binary/results/README.md}.
+  \item \emph{Verification to the last bit.} The processor code is the oracle for every GPU path; results are equal
+        bit for bit, and a run resumed from a checkpoint equals an uninterrupted run bit for bit.
+  \item \emph{One language, standard packaging.} Rust from the run file to the GPU kernel source; distributed as
+        crates (\code{cargo install roemer}) and as a Python package (\code{pip install roemer}), licensed MIT OR
+        Apache-2.0.
+\end{enumerate}
+This paper describes the methods (section~\ref{sec:methods}), the implementation (section~\ref{sec:impl}), the
+verification (section~\ref{sec:verification}), four studies made with the code (section~\ref{sec:studies}), and the
+limitations (section~\ref{sec:limits}).
+
+%==============================================================================================================
+\section{Related work}\label{sec:related}
+%==============================================================================================================
+
+Community codes for numerical relativity include the Einstein Toolkit \citep{Loeffler2012} (BSSN and Z4c with finite
+differences, many physics modules), SpECTRE \citep{Kidder2017} (generalized harmonic, discontinuous Galerkin),
+GRChombo \citep{Clough2015,Andrade2021} (CCZ4, adaptive mesh refinement), GR-Athena++ \citep{Daszuta2021} and AthenaK
+\citep{Fields2024}, the latter performance-portable on GPUs through Kokkos, and GRaM-X \citep{Shankar2023}, a GPU code
+in the Einstein Toolkit. The published results of these codes and of BAM \citep{Bruegmann2008,Bernuzzi2014,Doulis2022}
+are the references for our comparisons. \todo{Author: any further codes to name as related work (e.g.\ Dendro-GR,
+NMesh, SACRA, Lean)? Keep factual; check each citation.}
+
+%==============================================================================================================
+\section{Methods}\label{sec:methods}
+%==============================================================================================================
+Sources for this section: the user guide's design chapter \src{docs/guide/src/design.md}, the GPU chapter
+\src{docs/guide/src/gpu.md} and the Features data of the website \src{NumericalSolutionWWW/data/capabilities.json}.
+
+\subsection{Formulations and gauge}
+The evolution uses the 3+1 decomposition in the Z4c formulation \citep{Bernuzzi2010,Hilditch2013} with conformal
+variables $(\chi,\tilde\gamma_{ij},\hat K,\tilde A_{ij},\Theta,\tilde\Gamma^i)$ and constraint damping $\kappa_1$.
+CCZ4 \citep{Alic2012}, Z4cc and BSSN \citep{Shibata1995,Baumgarte1998} (in its $\chi$ form, with $\Theta$ held at
+zero) are options on the same variables. The lapse is 1+log or harmonic; the shift is the Gamma driver, harmonic or
+frozen, all with the advection terms of the moving-puncture method \citep{Campanelli2006,Baker2006}.
+\todo{Write the equations out (Z4c right-hand sides, gauge) or cite only? Decide the level of detail.}
+
+\subsection{Discretisation and mesh refinement}
+Space: uniform Cartesian grids with fourth-order centred differences, upwinded advection and sixth-order
+Kreiss--Oliger dissipation. Time: the method of lines with classical RK4 or the five-stage fourth-order low-storage
+scheme of \citet{Carpenter1994}, which halves the memory. Boundaries: periodic, or a Sommerfeld radiative condition
+with the NewRad correction. Mesh refinement follows Berger and Oliger \citep{Berger1984} with RK4: fixed nested boxes;
+boxes that follow the black holes; one chain of boxes per compact object, merged into one box when the objects meet;
+or adaptive regridding by an error criterion and by tags set by users and matter models. Boxes are moved on the GPU.
+
+\subsection{Matter}
+Matter couples through its stress-energy tensor via a \code{Matter} trait, which users implement for their own
+matter on the processor and the GPU. Built in are Maxwell's equations, a scalar field and a relativistic perfect fluid
+in the Valencia formulation \citep{Banyuls1997} with shock capturing (WENO-Z reconstruction \citep{Borges2008}, HLLC
+fluxes \citep{Mignone2005}, a positivity limiter), an atmosphere treatment, and hydro-excision inside apparent
+horizons where the lapse falls below a threshold (default 0.2) \src{studies/unstable-star-collapse/results/README.md}.
+Since release 0.9.2 every fluid run records a rest-mass budget: the change of the rest mass is split into the fluid's
+interventions (failed recoveries reset to the atmosphere, the atmosphere floor, $\tau\le0$ resets), outflow through
+the outer boundary, regridding and matter excised inside a horizon, and the budget closes to round-off
+\src{studies/neutron-star-merger/results/README.md}.
+
+\subsection{Initial data}
+Brill--Lindquist and Bowen--York punctures \citep{Bowen1980,Brandt1997} with momenta and spins, solved with
+multigrid level by level or to spectral accuracy \citep[as in][]{Ansorg2004}; TOV stars; a general elliptic solver in
+the extended conformal thin-sandwich formulation (XCTS) \citep{Pfeiffer2003} for black holes and stars; and binary
+neutron stars imported from LORENE \citep{Gourgoulhon2001}.
+
+\subsection{Measurements}
+Apparent horizons and the common horizon from the moment it forms, with irreducible mass, spin (approximate Killing
+vector) and multipoles; $\Psi_4$ on spheres (Gauss--Legendre quadrature), all modes at several radii, extrapolated to
+infinity; the strain by fixed-frequency integration \citep{Reisswig2011}; radiated energy and angular momentum; ADM
+and Komar integrals; the Hamiltonian and momentum constraints; the fluid's rest-mass budget; tracers.
+
+%==============================================================================================================
+\section{Implementation}\label{sec:impl}
+%==============================================================================================================
+
+\subsection{Structure}
+The code is a Rust workspace of crates \src{docs/guide/src/design.md}: \code{numerical-relativity} (grids,
+formulations, matter, initial data, measurements), \code{numerical-relativity-gpu} (CUDA and HIP backends,
+out-of-core), \code{roemer} (the program: run files, testbeds, extensions), and \code{numerical-relativity-cluster}
+(independent runs across machines over SSH). A simulation is an \emph{Evolver} (a system on a backend: processor or
+GPU, in-core or out-of-core) advanced in time, with \emph{Observers} that measure it and checkpoints that make it
+resumable. At release 0.9.2 the crates comprise \num{29164} lines of source, \num{15105} lines of tests and \num{9046}
+lines of API documentation, with 356 tests counted by crate \src{NumericalSolutionWWW/data/facts.json}.
+\todo{Reconcile: facts.json gives tests\_total = 307 (cargo test listing, the figure on the Verification page) and a
+per-crate total of 356 (stats); say which count is meant.}
+
+\subsection{Bit-for-bit GPU kernels}
+GPU kernels are generated as CUDA or HIP source and compiled at start-up with NVRTC or hipRTC, with fused
+multiply--add disabled, so that the card performs the same operations in the same order as the Rust code; reductions
+are summed in a fixed order on both sides. Each Runge--Kutta stage computes the right-hand side at a point and updates
+that point's stage state in one pass through memory \src{docs/guide/src/gpu.md}. The tests compare every value and
+print the number of differing values; in the tests every GPU path gives zero \src{NumericalSolutionWWW/verification.html}.
+This covers Z4c and CCZ4, mesh refinement and moving boxes, the perfect fluid, Maxwell, the linear code, user-defined
+matter, the Weyl fields and the samples on extraction spheres, in-core, with the low-storage integrator, and
+out-of-core. A feature \code{emulate} compiles the same kernels as C++ with \code{-ffp-contract=off} on the processor,
+so that the GPU tests also run on machines without a card. Some older tests still accept differences up to $10^{-10}$
+of the scale and are being changed to require equality \src{NumericalSolutionWWW/verification.html}.
+
+Bit-for-bit equality holds on one platform. Across operating systems the system's mathematical library can round the
+last bit of transcendental functions in the initial data differently (16th--17th significant digit); with several
+threads, parallel sums change the last digits of a few processor-computed measurements, while GPU results do not
+depend on the thread count \src{NumericalSolutionWWW/verification.html}.
+
+\subsection{Memory and out-of-core evolution}
+In-core, classical RK4 needs about \SI{1}{kB} per grid point and the low-storage integrator half of that; an RTX~4090
+(\SI{24}{GB}) holds up to about 38 million points ($335^3$) with the latter. When the grid is larger, the state is kept
+in pinned host memory (about 770 bytes per point) and streamed through the card in slabs of $x$-planes with a halo of
+three planes, with uploads, kernels and downloads on separate streams. The results equal the in-core results bit for
+bit; on PCIe Gen~3 a step takes about 2.7 times the in-core time (measured at $n=201$) \src{docs/guide/src/gpu.md}.
+
+\subsection{Performance}
+Table~\ref{tab:gpu} gives the time of the Z4c right-hand side per grid point on a selection of the tested cards
+(benchmark GP4, $n=149$) \src{gpu/devices.json}.
+\begin{table}[h]\centering
+\caption{Z4c right-hand side, ns per grid point (GP4, $n=149$), for a selection of the 33 tested models
+\src{gpu/devices.json}.}\label{tab:gpu}
+\begin{tabular}{lr@{\hspace{2em}}lr}
+\toprule
+Card & ns/point & Card & ns/point\\
+\midrule
+GeForce RTX 3070 & 52.4 & A100 80\,GB PCIe & 8.2\\
+GeForce RTX 4090 & 13.3 & H100 SXM & 4.6\\
+GeForce RTX 5090 & 9.4 & H200 & 4.2\\
+Radeon RX 9070 XT & 22.2 & B200 & 3.4\\
+RTX PRO 6000 Blackwell & 10.9 & Instinct MI300X & 6.3\\
+L40S & 13.4 & Instinct MI350X & 5.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+\todo{A processor reference (ns/point on a CPU, threads) and scaling with grid size would help readers; not in the
+repository as a single table yet. Also explain the B300's 16.0 ns/point (slower than the B200's 3.4) or leave it out.}
+
+\subsection{Runs, checkpoints and provenance}
+A run is a TOML file; \code{roemer run FILE.toml} executes it and \code{roemer check} prints the grid and the memory
+needed. A run checkpoints itself (every 15 minutes by default \src{docs/guide/src/run-files.md}); a resumed run equals
+the uninterrupted run bit for bit, and damaged or mismatched checkpoints are refused. Each run writes one HDF5 file with
+the code version, commit and run file; 3D and orbital-plane output use XDMF and HDF5. \todo{0.10 replaces the
+checkpoint format and unifies the run loop (CHANGELOG, Unreleased); describe the version the paper is tied to.}
+
+%==============================================================================================================
+\section{Verification}\label{sec:verification}
+%==============================================================================================================
+The automated suite has three kinds of tests: exact solutions and convergence at the scheme's order; bit-for-bit
+identities; and robustness. 307 tests are listed by \code{cargo test --release} at release 0.9.2
+\src{NumericalSolutionWWW/verification.html}. Continuous integration runs the CPU suite, clippy and the guide build for
+releases, pull requests and weekly \src{.github/workflows/ci.yml}.
+
+\subsection{The Apples with Apples testbeds}
+Table~\ref{tab:testbeds} gives the testbeds of \citet{Alcubierre2004}: a periodic channel of $50\rho$ points at
+$\rho=1,2,4$, run for 1000 crossing times with Z4c and CCZ4, with the settings of \citet{Daverio2018} (dissipation
+$\sigma=1$ for the gauge waves and 0.05 for Gowdy, $\kappa=1$, Courant factor 0.25)
+\src{NumericalSolutionWWW/verification.html}; runs in \src{benchmarks/runs/testbeds/}.
+
+\begin{table}[h]\centering\small
+\caption{Apples with Apples testbeds. Errors against the exact solution for $\rho=1/2/4$.
+\src{NumericalSolutionWWW/verification.html}}\label{tab:testbeds}
+\begin{tabular}{p{3.2cm}p{4.8cm}p{3.4cm}p{3.2cm}}
+\toprule
+Test & Z4c & CCZ4 & Published \citep{Daverio2018}\\
+\midrule
+Robust stability & pass; no growth at any $\rho$ & -- & no growth \citep{Cao2012}\\
+Linear wave, $A=10^{-8}$ & pass; error $1.1\times10^{-10}$ at $t=1000$ & -- & does not converge for any scheme (round-off)\\
+Gauge wave, $A=0.01$ & pass, 4th order; $t=1000$: $1.7\times10^{-2}$ / $4.8\times10^{-3}$ / $3.1\times10^{-4}$ & pass, same to two digits & $A=0.1$ only\\
+Gauge wave, $A=0.1$ & pass at $\rho\ge2$; $t=1000$: 1.3 / 0.10 / 0.040 & pass; $t=1000$: 1.9 / 0.17 / 0.11 & only damped CCZ4 survives\\
+Shifted gauge wave, $A=0.01$ & pass, 4th order; $t=1000$: $2.8\times10^{-2}$ / $1.7\times10^{-3}$ / $1.1\times10^{-4}$ & pass, same & $A=0.1$ only\\
+Shifted gauge wave, $A=0.1$ & pass at $\rho\ge2$; $t=1000$: 22 / 0.24 / 0.089 & pass at $\rho\ge2$; 12 / 0.20 / 0.050 & as gauge wave\\
+Gowdy, expanding & fails at $t=20$, every $\rho$ & fails at $t=20$ & all schemes crash at $t\approx30$\\
+Gowdy, collapsing & pass, 4th order; $t=1000$: $4.8\times10^{-3}$ / $3.4\times10^{-4}$ / $2.2\times10^{-5}$ & pass, same to two digits & runs for all schemes\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the strong gauge waves a slowly growing part of the error shrinks less than 16-fold between $\rho=2$ and 4 at late
+times, a growing mode of the equations in harmonic slicing seeded below the truncation error. Unlike in the comparison
+paper, damped Z4c passes the strong gauge wave at $\rho\ge2$; with weak dissipation ($\sigma=0.02$) it fails, as for
+other Z4c codes. CCZ4 is checked two ways: where the Z4 constraints hold it gives the Z4c right-hand side to
+$10^{-17}$, and it damps the constraints at the rates of the damped Z4 equations
+\src{NumericalSolutionWWW/verification.html}. \todo{Reference for the growing mode (Babiuc, Szil\'agyi \& Winicour
+2006) to be added to the bibliography after checking.}
+
+\subsection{Exact solutions, black holes and matter}
+Table~\ref{tab:verif} summarises further checks \src{NumericalSolutionWWW/data/verification.json}.
+\begin{table}[h]\centering\small
+\caption{Selected verification results. \src{NumericalSolutionWWW/data/verification.json}}\label{tab:verif}
+\begin{tabular}{p{3.4cm}p{7.2cm}p{4cm}}
+\toprule
+Test & Result & Reference\\
+\midrule
+Exact waves & plane gravitational waves and the Teukolsky quadrupole wave at 4th order; Schwarzschild Kretschmann scalar to $3\times10^{-8}$ & exact solutions\\
+Horizon finder & Schwarzschild mass to $3\times10^{-5}$, 4th order & exact mass\\
+Single black hole & horizon-mass error to $t=14M$: $6.7\times10^{-4}$ at $M/8$, $6\times10^{-5}$ at $M/16$ (order 3.5) & exact mass\\
+Two chains of boxes & converge to a uniform fine grid at order 3.2 & uniform grid\\
+Head-on collision & common horizon at $t=6M$, $M_{\rm irr}=0.9987$; $E_{\rm rad}=5.6$--$5.9\times10^{-4}M$ & $5.56\times10^{-4}M$, larger initial separation \tbc{cite Anninos et al.\ 1995}; plausibility check only\\
+XCTS solver & Schwarzschild (isotropic, Kerr--Schild) at 4th order; TOV conformal factor and lapse at order 3.1; spectral punctures $10^{-10}$ & exact solutions\\
+Adaptive refinement & stopped and resumed run equals straight run bit for bit (CPU, GPU) & straight run\\
+Shock tube & shell velocity 0.719 (coarse grid); flat 3D equals 1D to $1.5\times10^{-15}$ & exact 0.7139903\\
+TOV star & coupled, drift to $t=20$: 3.2\,\%, 1.8\,\%, 1.24\,\% (below first order, surface-limited) & star at rest\\
+Radial F-mode & within 1\,\% at the finest grids; CCZ4 agrees with Z4c & published modes \tbc{cite}\\
+BSSN & right-hand side checked against ADM; GPU bit for bit; R1 $\Psi_4$ peak moves towards the Z4c merger time (two resolutions) & ADM; Z4c\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The release integration test}
+Before each release three complete simulations run on an RTX~4090 (the R1 binary through merger, the collapse of the
+unstable star, the head-on collision) and 17 quantities are compared with recorded references; the star and the
+head-on collision must agree to the last bit, the binary to about $10^{-10}$ (parallel sums on the processor)
+\src{NumericalSolutionWWW/verification.html}. For release 0.9.2 all 17 passed; the binary's largest relative
+difference was $2.1\times10^{-10}$ (spin), every star and head-on quantity was identical, and the test took 3691\,s
+\src{benchmarks/regression/logs/release_0.9.2.log}. Logs for 0.7.0, 0.8.0, 0.8.1, 0.9.0 and 0.9.2 are in the
+repository \src{benchmarks/regression/logs/}.
+
+\subsection{Thirty-three GPUs}
+The GPU test suite, comparing every value with the processor, has passed on 33 graphics-card models from consumer to
+data-centre cards, NVIDIA and AMD (gaming GeForce RTX 30--50 series, professional RTX A/Ada/PRO cards, V100, A40,
+A100, L4, L40, L40S, H100, H200, B200, B300; Radeon RX 9070 XT, Instinct MI300X and MI350X) \src{gpu/devices.json}.
+\todo{State the driver/CUDA/ROCm versions and the operating systems of the survey, if recorded; RunPod and Nebius
+rentals.}
+
+%==============================================================================================================
+\section{Studies}\label{sec:studies}
+%==============================================================================================================
+Four studies have been made with the code; their run files, analysis scripts and write-ups are in the repository
+(\code{studies/}) and on the website. Studies 2--4 are benchmarks against published work; Study~1 is the research
+question the code was built for.
+
+\subsection{Study 2: collapse and migration of an unstable neutron star}
+\src{studies/unstable-star-collapse/README.md, results/README.md}
+A polytropic star ($K=100$, $\Gamma=2$) on the unstable branch (central density $7.993\times10^{-3}$, $M=1.4476$,
+rest mass 1.5354) either migrates to the stable star of the same rest mass ($\rho_c=1.347\times10^{-3}$, $M=1.4247$) or
+collapses \citep{Font2002,Baiotti2005}. The equilibrium sequence gives a maximum mass of 1.637. Left alone (perturbed by
+truncation error only) the star migrates: $\rho_c$ falls to $3.1\times10^{-4}$ at $t=127$ and oscillates with a period
+settling at about 130, slowly damped by shock heating at the surface (box half-width 24, spacing 0.25, $193^3$ points,
+23\,432\,s on an RTX~4090). 11\,\% of the rest mass leaves through the boundary at $r=24$. With an inward velocity
+kick $v=a\,r/R$, the threshold between migration and collapse lies between $a=0.003$ and $0.006$ at this resolution;
+above it an apparent horizon forms and its mass ends 0.6\,\% above the star's gravitational mass, consistent with
+nearly the whole star falling in. The hydro-excision described above lets the collapse runs continue after the horizon
+forms. \todo{The convergence study (spacing 0.125) is still open: the website says ``after 1.0''; the finer collapse run
+stopped at $t=58.5$ before the excision fix. Comparison of collapse times and horizon masses with the published values
+still to be made.}
+
+\subsection{Study 3: an orbiting black-hole binary}
+\src{studies/orbiting-binary/README.md, results/README.md}
+The R1 configuration of \citet{Bruegmann2008}: Bowen--York punctures $m=0.483$ at $\pm3.257$, momenta $\mp0.133$,
+$M_1=M_2=0.505$, $E_{\rm ADM}=0.996$, about 1.8 orbits; seven levels, outer boundary 80, one chain of boxes per black
+hole; finest spacing $M/32$, $M/38$, $M/48$. Table~\ref{tab:r1} gives the results.
+
+\begin{table}[h]\centering\small
+\caption{The R1 binary at three resolutions ($M=M_1+M_2=1.01$). \src{studies/orbiting-binary/results/README.md}}\label{tab:r1}
+\begin{tabular}{lccccc}
+\toprule
+& $M/32$ & $M/38$ & $M/48$ & converged & reference\\
+\midrule
+$\chi$ (common horizon, AKV) & 0.68744 & 0.68759 & 0.68751 & $0.6875\pm0.0001$ & 0.68643 (SXS:BBH:1132)\\
+$M_H/M$ & 0.95058 & 0.95107 & 0.95128 & 0.9515 & 0.9516 (SXS)\\
+$E_{\rm rad}/M$ & 3.38\,\% & 3.53\,\% & 3.59\,\% & $\approx3.62\,\%$ & $\approx3.5\,\%$ (paper)\\
+Mismatch $\Psi_4$ (2,2) vs SXS & $3.5\times10^{-3}$ & $1.7\times10^{-3}$ & $8.5\times10^{-4}$ & & \\
+Peak $|rM\Psi_4|$ & 0.0671 & 0.0724 & 0.0736 & & 0.0732 (SXS)\\
+Ringdown $\omega$ & 0.549 & 0.547 & 0.550 & & 0.551 (SXS)\\
+$\Psi_4$ peak at $r=30$, $t/M$ & 200.7 & 200.3 & 200.7 & & 201.05 (paper, Fig.~7)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The final black hole agrees with the SXS catalogue \citep{Scheel2025}, and the $\Psi_4$ (2,2) mismatch halves with each
+refinement. The mass balance $M_H+E_{\rm rad}=0.997$ against $E_{\rm ADM}=0.996$ closes to 0.1\,\%.
+
+\paragraph{The merger time.} The paper's text gives $t_{\max}=203.9\pm0.2\,M$ ``extracted at $40M$''; its Fig.~7, whose
+source file is named \code{tMaxRad\_BAMchi2\_r30\_mainPsi4.eps}, shows the same extrapolations at 201.05 and
+$201.8\,M$. The two pairs agree if the figure is in units of $M_1+M_2=1.010$ and the text in units of
+$E_{\rm ADM}=0.996$ (our explanation, which fits the four numbers to 0.02; the paper does not state it). Measured at
+$r=30$ in units of $M_1+M_2$, our peak is at 200.3--200.7 (Z4c, all resolutions and a wider-box run) and 199.6 (BSSN),
+against 201.05: agreement to $0.4\,M$. The puncture trajectories agree with the paper's to 0.5--$0.7\,M$ without any
+waves or extraction radius. This was established in a review by the author with the assistance of an AI
+\src{context_ai_assisted_development/08_documentation/reviews/review_study3_2026-12-17.md}, after a week in which we had
+compared our $r=40$ peak with the paper's $r=30$ time. \todo{Author: consider offering this finding about the extraction
+radius to the paper's authors before publication (decision D16).}
+
+\paragraph{Open points.} The angular-momentum balance is 2.8\,\% over (0.890 against $J_{\rm ADM}=0.866$; the radiated
+part, extrapolated from $r=30$--50, is suspect). The strain from double time integration does not converge (mismatch
+$1.7\times10^{-2}$ at all resolutions), because our records start with junk radiation and end $26\,M$ after the peak.
+The comparison covers only the late inspiral, merger and ringdown.
+
+\subsection{Study 4: a binary neutron-star merger}
+\src{studies/neutron-star-merger/README.md, results/README.md}
+The LORENE binary \code{G2\_I14vs14\_D4R33\_45km}: two irrotational $\Gamma=2$ polytropes ($K=123.6$), gravitational
+mass 1.515 each in isolation, \SI{45}{km} apart, $M_{\rm ADM}=2.998$, merging after about three orbits. Published
+evolutions: \citet{Cook2023} (GR-Athena++, and BAM) and \citet{Bernuzzi2014}. Three resolutions, finest spacing 554,
+369 and \SI{277}{m} ($N=64,96,128$), with one chain of finest boxes following each star and no bitant symmetry; Z4c
+($\kappa_1=0.02$), WENO-Z, HLLC and the positivity limiter; run on an RTX~4090, a rented A100 and a rented H100.
+
+\begin{table}[h]\centering\small
+\caption{Inspiral and merger, extraction at $r=400$. \src{studies/neutron-star-merger/results/README.md}}\label{tab:bns}
+\begin{tabular}{lcccp{5cm}}
+\toprule
+& $N=64$ & $N=96$ & $N=128$ & published\\
+\midrule
+Merger time (ms) & 8.014 & 8.077 & 7.922 & GR-Athena++ continuum estimate 7.80; BAM 7.83 \citep{Cook2023}\\
+Frequency at merger (kHz) & 1.309 & 1.311 & 1.338 & $\approx1.34$\\
+Peak $R|h_{22}|/M$ & 0.230 & 0.231 & 0.233 & 0.221--0.236\\
+Orbits to merger & 2.90 & 2.90 & 2.89 & about three\\
+Rest mass change at merger & $-8.1\times10^{-4}$ & $-8.3\times10^{-4}$ & $-1.27\times10^{-3}$ & GR-Athena++ $\sim10^{-7}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Agreement and non-convergence.} The merger time lies within 0.1--\SI{0.2}{ms} of the published runs and the
+frequency within 0.1--2\,\%; the peak amplitude lies inside the published range. But merger time, frequency and phase
+do not converge with resolution (the merger times are not monotonic, while GR-Athena++'s converge at about third
+order). A likely reason is our set-up: the three run files differ in more than the spacing (levels, coarsest spacing,
+outer boundary, box sizes) and were run by different builds on different cards. The remnant collapsed to a black hole
+in two of the three runs (coarse at 23.7\,ms, medium at 16.9\,ms; the fine run had not collapsed by 17.4\,ms), against
+about 19\,ms published, so we do not claim agreement on the collapse time. The coarse run's horizon mass after the
+collapse is not usable (its irreducible mass rises and falls; the horizon is only 2--5 cells in radius).
+
+\paragraph{The rest-mass budget.} About $10^{-3}$ of the rest mass is lost by the merger, about $10^4$ times
+GR-Athena++'s loss. Release 0.9.2's budget, applied to the coarse run, closes to about $10^{-12}$ and attributes 99\,\%
+of the loss to surface cells whose primitive recovery fails and which are reset to the atmosphere
+(Table~\ref{tab:budget}); mesh refinement and the moving boxes lose nothing measurable. An option that keeps the density
+in these cells (release 0.9.3, not yet the default) removes this loss on a small analogue ($4.3\times10^{-7}$ through
+interventions against $2.6\times10^{-4}$). \todo{Results of the clean resolution series (one build, run files differing
+only in the spacing) with the new option, once run; until then Study 4 is not converged and should be described as such.
+Check that 0.9.3 is released before citing it.}
+
+\begin{table}[h]\centering\small
+\caption{Rest-mass budget of the coarse run (fractions of the rest mass). \src{studies/neutron-star-merger/results/README.md}}\label{tab:budget}
+\begin{tabular}{lcc}
+\toprule
+& to the merger ($t=1600$) & to $t=3400$\\
+\midrule
+Rest-mass change & $-7.86\times10^{-4}$ & $-9.83\times10^{-4}$\\
+Failed recoveries reset to atmosphere & $-7.79\times10^{-4}$ (99\,\%) & $-9.69\times10^{-4}$ (99\,\%)\\
+Atmosphere floor & $-1.5\times10^{-6}$ & $-1.4\times10^{-5}$\\
+Outflow through the outer boundary & $\sim0$ & $\sim0$\\
+Regrid (moving boxes) & $-2\times10^{-10}$ & $-2\times10^{-10}$\\
+Remainder & $2\times10^{-12}$ & $8\times10^{-13}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Study 1: spacetime pumping (concluded)}
+\src{studies/spacetime-pumping/README.md}
+The code was built to ask whether a ring of light sources fired in a rotating sequence can pump rotation into spacetime
+and make it accumulate. The study was concluded on 16 December 2026: empty spacetime stores no rotation (the
+geometry's own share falls to 0.1\,\% of its peak on all three grids of the main series, and to 0.03\,\% in the
+equal-turn runs; for weak pumps this follows from a theorem \citep{Speck2010}). What lasts is an angle: a gyroscope at the
+centre is turned by each turn of pulses, about 5--6$\,\epsilon$ radians per turn, measured in linear-gravity runs.
+Four pulses fired together can collapse into a spinning black hole ($\epsilon=0.7$, mass 2.056, spin 0.76, on two
+grids), the subject of a new study. Some earlier statements of the study were corrected in a review by the author with
+the assistance of an AI \src{context_ai_assisted_development/08_documentation/reviews/review_2026-12-16.md}.
+\todo{Author: how much of Study 1 belongs in a code paper? Its own paper draft is studies/spacetime-pumping/docs/paper/paper.tex.}
+
+%==============================================================================================================
+\section{Limitations}\label{sec:limits}
+%==============================================================================================================
+\begin{itemize}
+  \item One GPU per run; no domain decomposition across GPUs or machines (\code{roemer cluster} distributes independent
+        runs only). Magnetic fields and neutrinos are not in the released version (planned for 0.10).
+  \item Finite differences of fourth order only; no generalized harmonic formulation, no constraint-preserving
+        boundaries, no Cauchy-characteristic extraction (planned) \src{NumericalSolutionWWW/data/capabilities.json}.
+  \item Study 4 is not converged; the collapse time and black-hole mass of the neutron-star remnant are not validated;
+        the rest-mass loss of $10^{-3}$ is explained but not yet removed in the benchmark runs.
+  \item Study 3 covers only about 1.8 orbits; its angular-momentum balance is 2.8\,\% over and its strain does not
+        converge. Study 2's convergence study is open.
+  \item The expanding Gowdy testbed fails (as for every scheme in the literature); the strong gauge wave needs strong
+        dissipation.
+  \item Black holes on nested boxes lose horizon mass slowly after $t\approx20M$ (0.5\,\% by $t=60M$ in the head-on
+        collision); the outer boundary is the suspected cause \src{NumericalSolutionWWW/verification.html}.
+  \item Bit-for-bit equality holds on one platform; across operating systems results agree to round-off.
+  \item The code is young: the first release was on 11 December 2026 \src{NumericalSolutionWWW/data/versions.json}, the
+        run-file and checkpoint formats may change before 1.0, and no review by human experts outside the project has
+        taken place yet.
+\end{itemize}
+
+%==============================================================================================================
+\section{Availability}\label{sec:availability}
+%==============================================================================================================
+Source code: \url{https://github.com/ncnielsen/roemer}, licensed MIT OR Apache-2.0. Packages: crates.io (\code{roemer},
+\code{numerical-relativity}, \code{numerical-relativity-gpu}, \code{numerical-relativity-cluster}) and PyPI
+(\code{roemer}). Documentation: \url{https://numericalsolution.com/docs/}, API at
+\url{https://docs.rs/numerical-relativity}. Verification and studies: \url{https://numericalsolution.com/verification.html},
+\url{https://numericalsolution.com/studies.html}. Large data (initial data, the runs' HDF5 files) are kept outside the
+repository; study data intended for citation go to Zenodo. \todo{Zenodo DOI of the release and of the Study 3/4 data
+(decisions D7, D22).} Requirements: stable Rust; for GPUs an NVIDIA card with CUDA (NVRTC) or an AMD card with HIP
+(hipRTC). \todo{Minimum driver/toolkit versions.}
+
+%==============================================================================================================
+\section*{Authorship and AI assistance}
+%==============================================================================================================
+The author conceived the project and its questions, set the direction and priorities, made the scientific and design
+decisions, provided and ran the compute machines, and is responsible for the content. The software was developed with
+an AI assistant, which did a large share of the intellectual and practical work under that direction: it designed
+numerical methods, tests and acceptance gates; wrote most of the code (791 of 849 commits at release 0.9.2
+\src{NumericalSolutionWWW/data/facts.json}); planned, ran and analysed the simulations, including the negative results;
+and drafted most of the documentation and of this paper. Reviews of the analysis and of the project were done by the
+author with the assistance of an AI, separately from the work under review; findings and responses are in the
+repository. By convention an AI is not listed as an author, because it cannot take responsibility for the work.
+\todo{Check the arXiv policy on AI-generated text and the target journal's, if any.}
+
+\section*{Acknowledgements}
+SXS catalogue data (SXS:BBH:1132 v3.0, CC BY 4.0) \citep{Scheel2025}; LORENE initial data. Compute: rented GPUs
+(RunPod, Nebius) besides the author's own. \todo{Funding; any human readers or reviewers to thank; check that naming the
+GPU providers is wanted.}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

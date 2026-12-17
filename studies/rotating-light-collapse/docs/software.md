@@ -16,9 +16,10 @@ does to them, on the processor and on the GPU:
   as the metric fields are: a tree with one box per level steps to the same bits as the `Refined` chain.
 - **GPU.** `GpuZ4c::for_grid` builds each box with its grid's matter; `GpuRefinedTree` follows on the device,
   merges and regrids through the processor, and equals the processor tree bit for bit (test GR11, emulated:
-  10 follows on the device, 2 merges, 7 regrids, 0 values differ over 60 steps).
+  10 follows on the device, 2 merges, 7 regrids, 0 values differ over 60 steps). The same holds for `MaxwellCleaning` (S4, eight
+  fields): the field count is taken from the matter, never assumed.
 - **Not yet:** run files (S2, after the extension registry of 0.10), observers of the light's energy and angular
-  momentum (S3), divergence cleaning (S4).
+  momentum (S3). (Divergence cleaning, S4, is a separate item.)
 
 **V2** (`solver/tests/tree_light.rs`): the weak pulse (A = 10⁻³, σ = 2, r0 = 8, κ = 1) through three nested boxes
 (half-widths 16, 8, 4), flat space, against the exact solution. U and J_z are measured on the coarsest box, which
