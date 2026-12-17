@@ -651,7 +651,14 @@ pub fn describe(rf: &RunFile) -> String {
         if rf.evolution.device == "gpu" {
             let (per_point, shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
             let largest = g.points.max(if g.chains_from.is_some() { g.chain_points.max(g.common_points) } else { 0 }).pow(3);
-            s += &format!("; on the GPU about {:.2} GB of its memory", (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9);
+            let gb = (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9;
+            // the failure ring, once a horizon exists: the finest boxes (one per star with chains, before they merge)
+            let (fine_n, fine_boxes) = match g.chains_from {
+                Some(c) if c < g.levels => (g.chain_points, n_punct.max(1)),
+                _ => (g.points_of_level(g.levels - 1), 1),
+            };
+            let ring = refined_fluid::gpu_ring_doubles(rf.evolution.cowling, fine_n, fine_boxes) * 8.0 / 1e9;
+            s += &format!("; on the GPU about {gb:.2} GB of its memory, {:.2} GB with the failure ring kept once a horizon exists (switched off, with a line in the log, if the card lacks it)", gb + ring);
         }
     }
     if let Some(a) = &g.adaptive {
@@ -857,6 +864,14 @@ pub trait RefinedFluidStepper {
     /// `FluidTree::strong_field_resets`.
     fn strong_field_resets(&self) -> u64 {
         0
+    }
+    /// The rest-mass budget since the start of the run, as `FluidTree::budget` ([`crate::fluid_budget`]).
+    fn budget(&self) -> crate::fluid_budget::FluidBudget {
+        crate::fluid_budget::FluidBudget::default()
+    }
+    /// A note for the run's log, once (e.g. the failure ring switched off for lack of device memory).
+    fn take_note(&mut self) -> Option<String> {
+        None
     }
     /// Set the hydro-excision of every box, as `FluidTree::set_excision`.
     fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]);

@@ -484,6 +484,13 @@ impl<'a> Valencia<'a> {
     /// Primitives from conserved variables (undensitized and reduced to the 1D problem: the
     /// magnitude of S fixes |v|, its direction v_i). Below the floor: atmosphere.
     pub(crate) fn to_prim(self, m: &Metric, u: &Cons5, guess: &Prim5) -> Result<Prim5, String> {
+        self.to_prim_path(m, u, guess).map(|(q, _)| q)
+    }
+
+    /// [`Valencia::to_prim`], with the path the recovery took ([`crate::fluid_budget::Path`]; None: the plain
+    /// recovery, nothing changed): the same operations, so the same primitives.
+    pub(crate) fn to_prim_path(self, m: &Metric, u: &Cons5, guess: &Prim5) -> Result<(Prim5, Option<crate::fluid_budget::Path>), String> {
+        use crate::fluid_budget::Path;
         let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
         // a state that is not finite (NaN from a flux or source, or a metric that is not finite) has no primitives:
@@ -495,7 +502,8 @@ impl<'a> Valencia<'a> {
         // cells near the floor are atmosphere (a factor 100 of margin keeps the recovery away from
         // the round-off regime τ ≪ D)
         if d <= self.threshold * self.rho_atm || tau <= 0.0 {
-            return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]);
+            let why = if d <= self.threshold * self.rho_atm { Path::Floor } else { Path::TauNonPositive };
+            return Ok(([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()], Some(why)));
         }
         let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());
         let smag = (0..3).map(|i| s[i] * su[i]).sum::<f64>().sqrt();
@@ -510,17 +518,19 @@ impl<'a> Valencia<'a> {
         };
         // the cold recovery's speed when it is capped (then v^i = S^i v/|S|, else S^i/(τ + D + p) as before)
         let mut capped: Option<f64> = None;
+        let mut cold: Option<Path> = None;
         let q1 = match self.eos.to_prim_with_floor(&crate::fluid::Cons { d, s: smag, tau }, guess[4], self.p_min) {
             Ok(q) => q,
             // at low density (the star's surface layer) a failed recovery is reset to atmosphere;
             // inside the matter it is an error
-            Err(_) if d < self.reset_below => return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]),
+            Err(_) if d < self.reset_below => return Ok(([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()], Some(Path::ResetBelow))),
             // a thin surface layer (up to 10⁶ ρ_atm) can be left by truncation error with less energy
             // than its motion needs (negative internal energy): no pressure fits. Cold recovery: the
             // atmosphere's specific internal energy, density and velocity from D and S
             // the same inside a collapse, where the lapse has fallen below COLLAPSED_LAPSE (deep inside the
             // apparent horizon: what happens there cannot reach the outside)
             Err(_) if d < self.cold_below || m.alpha < COLLAPSED_LAPSE => {
+                cold = Some(if d < self.cold_below { Path::Cold } else { Path::ColdCollapsed });
                 let p = self.eos.cold_recovery_pressure(d);
                 let e = tau + d + p;
                 // the speed at most that of Lorentz factor COLD_RECOVERY_MAX_LORENTZ (IllinoisGRMHD's
@@ -537,15 +547,30 @@ impl<'a> Valencia<'a> {
             Err(e) => return Err(format!("con2prim at D = {d:e}: {e}")),
         };
         if q1.rho < self.rho_atm {
-            return Ok([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()]);
+            return Ok(([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()], Some(Path::Floor)));
         }
+        let why = cold;
         if let Some(v) = capped {
             let f = v / smag;
-            return Ok([q1.rho, su[0] * f, su[1] * f, su[2] * f, q1.p]);
+            return Ok(([q1.rho, su[0] * f, su[1] * f, su[2] * f, q1.p], why));
         }
         // v^i = S^i / (τ + D + p)
         let e = tau + d + q1.p;
-        Ok([q1.rho, su[0] / e, su[1] / e, su[2] / e, q1.p])
+        Ok(([q1.rho, su[0] / e, su[1] / e, su[2] / e, q1.p], why))
+    }
+
+    /// Whether [`Valencia::to_prim`] caps |S| for the state `u` (|S| ≥ τ + D above the floor, with τ > 0): the same
+    /// operations, for the budget's `momentum_cap` count (the cap acts whatever follows it: mostly a failed recovery,
+    /// since a capped state needs W of order 10⁵).
+    pub(crate) fn momentum_capped(self, m: &Metric, u: &Cons5) -> bool {
+        let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
+        let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
+        if !(d.is_finite() && tau.is_finite() && s.iter().all(|v| v.is_finite())) || d <= self.threshold * self.rho_atm || tau <= 0.0 {
+            return false;
+        }
+        let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());
+        let smag = (0..3).map(|i| s[i] * su[i]).sum::<f64>().sqrt();
+        smag > (1.0 - 1e-10) * (tau + d)
     }
 
     pub(crate) fn mean(a: &Metric, b: &Metric) -> Metric {
@@ -1114,6 +1139,38 @@ mod tests {
         assert_eq!((v.threshold, v.reset_below, v.cold_below), (100.0, 1e4 * 1e-10, 1e6 * 1e-10));
         assert!(Atmosphere::default().is_default() && !a.is_default());
         assert_eq!(a.gpu_params(), [100.0, -1.0, -1.0, 10.0, 3.0, -1.0]);
+    }
+
+    /// The paths of the rest-mass budget (`crate::fluid_budget::Path`) that `Valencia::to_prim_path` reports, with
+    /// the benchmark's fallbacks, on flat space; the primitives are those of `to_prim` bit for bit.
+    #[test]
+    fn the_recovery_names_its_path() {
+        use crate::fluid_budget::Path;
+        let eos = Eos::from(GammaLaw { gamma: 2.0 });
+        let flat = Metric { g: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], gi: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], sqrtg: 1.0, k: [0.0; 6], alpha: 1.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
+        let collapsed = Metric { alpha: 0.1, ..flat };
+        let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), ..Atmosphere::default() };
+        let v = atm.valencia(&eos, 1e-10);
+        let guess = [1e-3, 0.0, 0.0, 0.0, 1e-4];
+        let bad = |d: f64| [d, 10.0 * d, 0.0, 0.0, d];
+        let cases: Vec<(&str, Metric, Cons5, Option<Path>)> = vec![
+            ("regular", flat, [1e-3, 1e-5, 0.0, 0.0, 1e-4], None),
+            ("floor", flat, [1e-9, 0.0, 0.0, 0.0, 1e-12], Some(Path::Floor)),
+            ("tau <= 0", flat, [1e-6, 0.0, 0.0, 0.0, -1e-6], Some(Path::TauNonPositive)),
+            ("reset_below", flat, bad(5e-7), Some(Path::ResetBelow)),
+            ("cold", flat, bad(5e-5), Some(Path::Cold)),
+            ("cold, collapsed", collapsed, bad(1e-3), Some(Path::ColdCollapsed)),
+        ];
+        for (what, m, u, want) in cases {
+            let (q, why) = v.to_prim_path(&m, &u, &guess).unwrap();
+            assert_eq!(why, want, "{what}");
+            assert_eq!(q.map(f64::to_bits), v.to_prim(&m, &u, &guess).unwrap().map(f64::to_bits), "{what}");
+        }
+        // |S| above τ + D is capped (and the recovery then fails: the capped state would need W of order 10⁵), so the
+        // fallbacks act; the cap is counted apart (momentum_capped), also where the floor or τ ≤ 0 act first it is not
+        assert!(v.momentum_capped(&flat, &bad(5e-5)) && v.momentum_capped(&flat, &bad(1e-3)));
+        assert!(!v.momentum_capped(&flat, &[1e-3, 1e-5, 0.0, 0.0, 1e-4]) && !v.momentum_capped(&flat, &[1e-9, 1.0, 0.0, 0.0, 1e-12]) && !v.momentum_capped(&flat, &[1e-6, 1.0, 0.0, 0.0, -1e-6]));
+        assert!(v.to_prim_path(&flat, &bad(1e-3), &guess).is_err());
     }
 
     /// The recovery's decisions with the atmosphere's options, on flat space: D at or below threshold × ρ_atm gives

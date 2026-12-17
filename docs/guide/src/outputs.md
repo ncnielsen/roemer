@@ -59,9 +59,34 @@ These two files let you tell, long afterwards, exactly what produced a result.
   0.10 have `<name>.run` instead, the same in the older `key = value` form.
 - `<name>.provenance.txt` records the program version, the git commit it was built from
   (`-modified` if the source had uncommitted changes) and the run file.
+  The HDF5 outputs of format-2 runs keep the same in their attributes `version` and `git_commit`. A program built
+  from a copy without git (a rented machine) does not know its commit: build it with `ROEMER_GIT_COMMIT=<commit>`
+  set (since 0.9.1), else `git_commit` is "unknown" and `roemer run` warns when the run starts.
 
 Every file is written atomically: it is complete or absent, never half-written, so a run that's interrupted
 never leaves you a truncated file.
+
+## The rest-mass budget: the `fluid_interventions` series
+
+*Since release 0.9.1.* A star run on refined levels with a `fluid` observer writes, at each of that observer's
+outputs, one row of the series `fluid_interventions` in its HDF5 file: what changed the rest mass in the interval
+since the row before (the first row: zeros). The terms are explained in [Neutron stars](fluids.md), "Interventions".
+
+| Column | Meaning |
+|---|---|
+| `t` | Time |
+| `rest_mass` | The rest mass Σ D h³ over the composite grid (the `fluid` observer's `rest_mass`) |
+| `change` | Its change since the row before |
+| `outflow` | Rest mass that left through the faces of level 0's active region (negative: entered) |
+| `regrid` | Rest mass added when boxes moved, merged or were rebuilt |
+| `<path>_cells` | Cells where the path acted, for each path: `covered`, `strong_field`, `excised`, `tau_nonpositive`, `reset_below`, `cold`, `cold_collapsed`, `momentum_cap`, `floor` |
+| `<path>_mass` | Rest mass the path added (negative: removed); zero for `covered`, `cold`, `cold_collapsed` and `momentum_cap` |
+| `zero_fluxes` | Face fluxes set to zero (not finite), counted at every Runge–Kutta stage |
+| `remainder` | `change` − (−`outflow` + Σ `<path>_mass` + `regrid`): round-off, unless something is not accounted for |
+
+At the end the attribute `fluid_interventions` sums up the whole run (cells and rest mass per path, the outflow, the
+regrids, the zeroed fluxes and where the first one was), and the log has the same line. While the run goes on, the
+attribute `fluid_budget_pending` holds the counters of the last checkpoint, for a resume.
 
 ## 3D output and films: the `fields` observer
 

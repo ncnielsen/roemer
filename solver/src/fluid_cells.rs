@@ -31,6 +31,7 @@
 
 use crate::eos::Eos;
 use crate::fluid3d::{lower, Atmosphere, Cons5, Metric, Prim5, Valencia, SYM};
+use crate::fluid_budget::{FluidBudget, Path};
 use crate::fluid_scheme::{FluidScheme, Reconstruction};
 use crate::z4c_grid::Z4cGrid;
 use rayon::prelude::*;
@@ -78,6 +79,16 @@ pub struct CellFluid {
     pub strong_resets: u64,
     /// The numerics at the faces ([`crate::fluid_scheme`]); fixes the ghost layers ([`CellFluid::ghost`]).
     pub scheme: FluidScheme,
+    /// The cells on the composite grid (set by [`crate::fluid_tree::FluidTree`] before each step; empty: every
+    /// cell): where the end-of-step recovery's rest mass is counted ([`crate::fluid_budget`]).
+    pub composite: Vec<bool>,
+    /// The end-of-step recoveries' counters of this box since the tree last collected them ([`crate::fluid_budget`]).
+    pub budget: FluidBudget,
+    /// Zeroed face fluxes since the tree last collected them, and the lowest face index (axis · cells + cell) of the
+    /// first box step that had one (the tree turns it into a position).
+    pub(crate) zero_fluxes: u64,
+    pub(crate) zero_first: Option<usize>,
+    zero_step_min: Option<usize>,
     /// Δt of the current Runge–Kutta step (the positivity limiter's Δt/Δx), set by the tree's steps.
     pub(crate) stage_dt: f64,
     metric: Vec<Metric>,
@@ -193,6 +204,11 @@ impl CellFluid {
             strong_sqrt_gamma: STRONG_FIELD_SQRT_GAMMA,
             strong_resets: 0,
             scheme,
+            composite: Vec::new(),
+            budget: FluidBudget::default(),
+            zero_fluxes: 0,
+            zero_first: None,
+            zero_step_min: None,
             stage_dt: 0.0,
             metric: Self::metric_from(grid),
             u: vec![[0.0; 5]; nc * nc * nc],
@@ -381,6 +397,12 @@ impl CellFluid {
     /// [`crate::fluid3d::Fluid3d`] (hydro-excision inside the horizon, else a failed recovery is an error), and a
     /// failed recovery in a [`CellFluid::covered`] cell gives the atmosphere. Returns what acted: [`Recovered`].
     fn recover_at(&self, p: usize, u: &Cons5, guess: &Prim5) -> Result<(Prim5, Recovered), String> {
+        self.recover_path(p, u, guess).map(|(q, r, _, _)| (q, r))
+    }
+
+    /// [`CellFluid::recover_at`], with the path that acted ([`crate::fluid_budget::Path`]; None: the plain
+    /// recovery) and whether the recovery capped |S| ([`Valencia::momentum_capped`]; false where it was not tried).
+    fn recover_path(&self, p: usize, u: &Cons5, guess: &Prim5) -> Result<(Prim5, Recovered, Option<Path>, bool), String> {
         let val = self.val_at(p);
         let atm = [val.rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
         // a cell whose metric is not finite (the spacetime is NaN at a corner) stops the run here, where it starts:
@@ -392,13 +414,14 @@ impl CellFluid {
         }
         let inside = self.excision_radius > 0.0 && self.inside_horizon(p);
         if self.metric[p].alpha < self.excision_lapse && inside {
-            return Ok((atm, Recovered::Excised));
+            return Ok((atm, Recovered::Excised, Some(Path::Excised), false));
         }
-        match val.to_prim(&self.metric[p], u, guess) {
-            Ok(q) => Ok((q, Recovered::Ok)),
-            Err(_) if inside => Ok((atm, Recovered::Excised)),
-            Err(_) if self.covered.get(p).copied().unwrap_or(false) => Ok((atm, Recovered::Covered)),
-            Err(_) if self.strong_field(p) => Ok((atm, Recovered::Strong)),
+        let capped = val.momentum_capped(&self.metric[p], u);
+        match val.to_prim_path(&self.metric[p], u, guess) {
+            Ok((q, why)) => Ok((q, Recovered::Ok, why, capped)),
+            Err(_) if inside => Ok((atm, Recovered::Excised, Some(Path::Excised), capped)),
+            Err(_) if self.covered.get(p).copied().unwrap_or(false) => Ok((atm, Recovered::Covered, Some(Path::Covered), capped)),
+            Err(_) if self.strong_field(p) => Ok((atm, Recovered::Strong, Some(Path::Strong), capped)),
             Err(e) => {
                 let [x, y, z] = self.centre_of(p);
                 Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
@@ -430,7 +453,7 @@ impl CellFluid {
     /// The flux through the low face along `axis` of cell `c` (cells `c − 3e` .. `c + 2e`; MC: `c − 2e` .. `c + e`), as
     /// [`crate::fluid3d::Fluid3d`]'s: the scheme's reconstruction of the primitives, the metric averaged to the
     /// face, its Riemann solver and positivity limiter ([`Valencia::face_flux`]).
-    fn face_flux(&self, q: &[Prim5], u: &[Cons5], c: usize, stride: usize) -> Cons5 {
+    fn face_flux(&self, q: &[Prim5], u: &[Cons5], c: usize, stride: usize) -> (Cons5, bool) {
         let lin = self.scheme.reconstruction == Reconstruction::Mc;
         let idx: [usize; 6] = std::array::from_fn(|k| {
             let k = if lin { k.clamp(1, 4) } else { k };
@@ -443,7 +466,7 @@ impl CellFluid {
             _ => 2,
         };
         let (b, cc) = (idx[2], idx[3]);
-        self.val().face_flux(&self.scheme, &self.metric[b], &self.metric[cc], &st, &u[b], &u[cc], axis, self.stage_dt / self.h)
+        self.val().face_flux_zeroed(&self.scheme, &self.metric[b], &self.metric[cc], &st, &u[b], &u[cc], axis, self.stage_dt / self.h)
     }
 
     /// d u/dt for the state `u` on the active cells (ghosts: zero), and the face fluxes (for refluxing).
@@ -454,17 +477,26 @@ impl CellFluid {
         self.q.clone_from(&q);
         let (lo, hi) = (self.ghost(), nc - self.ghost());
         let strides = [nc * nc, nc, 1];
+        let mut zeroed: Vec<usize> = Vec::new();
         let faces: Faces = std::array::from_fn(|axis| {
             let st = strides[axis];
-            (0..total)
+            let f: Vec<(Cons5, bool)> = (0..total)
                 .into_par_iter()
                 .map(|p| {
                     let c = [p / (nc * nc), (p / nc) % nc, p % nc];
                     let ok = (0..3).all(|a| if a == axis { (lo..=hi).contains(&c[a]) } else { (lo..hi).contains(&c[a]) });
-                    if ok { self.face_flux(&q, u, p, st) } else { [0.0; 5] }
+                    if ok { self.face_flux(&q, u, p, st) } else { ([0.0; 5], false) }
                 })
-                .collect()
+                .collect();
+            // zeroed fluxes (not finite): counted, the lowest face index kept (fluid_budget)
+            zeroed.extend(f.iter().enumerate().filter(|(_, (_, z))| *z).map(|(p, _)| axis * total + p));
+            f.into_iter().map(|(v, _)| v).collect()
         });
+        if !zeroed.is_empty() {
+            self.zero_fluxes += zeroed.len() as u64;
+            let lowest = zeroed[0];
+            self.zero_step_min = Some(self.zero_step_min.map_or(lowest, |m| m.min(lowest)));
+        }
         let out: Vec<Cons5> = (0..total)
             .into_par_iter()
             .map(|p| {
@@ -490,18 +522,56 @@ impl CellFluid {
 
     /// Primitives from the conserved variables in every cell; atmosphere cells made consistent (as
     /// [`crate::fluid3d::Fluid3d`]).
+    ///
+    /// Also the budget of this recovery ([`crate::fluid_budget`]): per cell the path that acted and the change of D,
+    /// summed per path over the box ([`crate::fluid_budget::reduce_box`]) into [`CellFluid::budget`]. Observing
+    /// only: the state is the same as without it.
     pub fn update_primitives(&mut self) -> Result<(), String> {
         let u = self.u.clone();
-        let q = self.recover_all(&u)?;
+        let r: Vec<(Prim5, Recovered, Option<Path>, bool)> = (0..u.len()).into_par_iter().map(|p| self.recover_path(p, &u[p], &self.q[p])).collect::<Result<_, _>>()?;
         let eos = self.eos;
         let val = self.atm.valencia(&eos, self.rho_atm);
-        for p in 0..u.len() {
-            self.q[p] = q[p];
-            if q[p][0] <= self.rho_atm_at(p) && q[p][1..4].iter().all(|v| *v == 0.0) {
-                self.u[p] = val.to_cons(&self.metric[p], &q[p]);
+        let mut code = vec![0u8; u.len()];
+        let mut dm = vec![0.0f64; u.len()];
+        for (p, (qp, rec, why, capped)) in r.into_iter().enumerate() {
+            self.note(rec);
+            self.q[p] = qp;
+            let mut why = why;
+            if qp[0] <= self.rho_atm_at(p) && qp[1..4].iter().all(|v| *v == 0.0) {
+                let old = self.u[p];
+                self.u[p] = val.to_cons(&self.metric[p], &qp);
+                let changed = (0..5).any(|v| self.u[p][v] != old[v]);
+                dm[p] = self.u[p][0] - old[0];
+                // a reset counts when it changed the cell; a change without a path is the floor's
+                why = match why {
+                    Some(w) if w.resets() => changed.then_some(w),
+                    _ if changed => Some(Path::Floor),
+                    w => w,
+                };
+            } else if why.is_some_and(|w| w.resets()) {
+                why = None;
             }
+            code[p] = why.map_or(0, |w| w.code()) | if capped { crate::fluid_budget::CAPPED } else { 0 };
         }
+        let comp = &self.composite;
+        let sums = crate::fluid_budget::reduce_box(self.nc, &code, &dm, &|p| comp.is_empty() || comp[p]);
+        let vol = self.h * self.h * self.h;
+        for (k, (c, m)) in sums.into_iter().enumerate() {
+            self.budget.cells[k] += c;
+            self.budget.mass[k] += m * vol;
+        }
+        if self.zero_first.is_none() {
+            self.zero_first = self.zero_step_min;
+        }
+        self.zero_step_min = None;
         Ok(())
+    }
+
+    /// Set cell `p` to the primitives `q` (its conserved variables from them, in the cell's metric): for tests that
+    /// build a state by hand.
+    pub fn set_primitive(&mut self, p: usize, q: Prim5) {
+        self.u[p] = self.val().to_cons(&self.metric[p], &q);
+        self.q[p] = q;
     }
 
     /// The primitives of cell `p` recovered from its conserved variables, `guess` as the starting point (for
