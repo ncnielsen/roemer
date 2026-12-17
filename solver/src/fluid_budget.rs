@@ -18,7 +18,9 @@
 //! failure below `reset_below`, the floor) replace the conserved variables by the atmosphere's; a cell is counted
 //! when that changed them, and their rest mass changes by the difference of D. The cold recovery (D below
 //! `cold_below`, or any density where α < 0.2) and the cap on |S| change the primitives only (the pressure and the
-//! speed), not D: they are counted, with no rest mass. The cap is counted apart from the path that follows it (mostly
+//! speed), not D: they are counted, with no rest mass. With `[fluid.atmosphere] failed_recovery = "keep_density"`
+//! (0.9.3) a failure below `reset_below` keeps D and recomputes S and τ from its corrected primitives
+//! ([`crate::fluid3d::FailedRecovery`]): counted under `reset_below`, with no rest mass (D is not touched). The cap is counted apart from the path that follows it (mostly
 //! a failed recovery, so a reset or the cold recovery): such a cell counts under both. Covered cells are counted although they are not on the
 //! composite grid (the restriction replaces them); every other path counts only composite cells. Recoveries at the
 //! Runge–Kutta stages are not counted here (the existing `covered_resets` and `strong_field_resets` count those).
@@ -48,7 +50,8 @@ pub enum Path {
     Excised,
     /// τ ≤ 0 above the floor's threshold, taken as atmosphere.
     TauNonPositive,
-    /// A failed recovery with D below `reset_below`, reset to the atmosphere.
+    /// A failed recovery with D below `reset_below`, reset to the atmosphere; with `failed_recovery = "keep_density"`
+    /// (0.9.3) corrected with D kept (S and τ recomputed from the corrected primitives): counted, with no rest mass.
     ResetBelow,
     /// The cold recovery of a failed recovery with D below `cold_below`.
     Cold,
@@ -83,7 +86,7 @@ impl Path {
             "failed recovery in the strong field reset to the atmosphere",
             "fluid held at the atmosphere inside the horizon (excision)",
             "tau <= 0 taken as atmosphere",
-            "failed recovery below reset_below reset to the atmosphere",
+            "failed recovery below reset_below (reset to the atmosphere; with failed_recovery = keep_density corrected, D kept)",
             "cold recovery (D below cold_below)",
             "cold recovery where the lapse is below 0.2",
             "momentum |S| capped below tau + D",
@@ -400,6 +403,11 @@ pub mod scenario {
 
     /// The tree (see the module).
     pub fn tree(cowling: bool) -> FluidTree {
+        tree_with(cowling, crate::fluid3d::FailedRecovery::Atmosphere)
+    }
+
+    /// The tree with the failed recovery's treatment `failed` (`[fluid.atmosphere] failed_recovery`).
+    pub fn tree_with(cowling: bool, failed: crate::fluid3d::FailedRecovery) -> FluidTree {
         let tov = Tov::solve(100.0, 2.0, 7.993e-3);
         let o = [0.0; 3];
         let boxes = [vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
@@ -412,7 +420,7 @@ pub mod scenario {
             }
             adm
         });
-        let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), ..Atmosphere::default() };
+        let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), failed_recovery: failed, ..Atmosphere::default() };
         let params = Z4cParams { eta: 0.25, ..Z4cParams::default() };
         FluidTree::with_atmosphere(t, crate::fluid::GammaLaw { gamma: 2.0 }, 1e-10, atm, |x| tov.at(x).1, params, 0.5, cowling, crate::fluid_scheme::FluidScheme::default()).unwrap()
     }

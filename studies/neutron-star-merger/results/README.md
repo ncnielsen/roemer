@@ -53,6 +53,12 @@ gives M ω = 0.1292: ours are 3–5 % below it, the published runs about 3 % bel
   of the loss between t = 40 and 60), 4.6·10⁻⁵ left through the outer boundary (from t ≈ 200), τ ≤ 0 7·10⁻⁷, the
   floor +2·10⁻⁸; the moving boxes changed nothing measurable. So the first candidate is the `reset_below` resets;
   the benchmark's own runs will say whether that holds there.
+  *17 Dec 2026, 0.9.3:* the option `[fluid.atmosphere] failed_recovery = "keep_density"` keeps D in these failures,
+  correcting the state the way RePrimAnd does (cold ε, velocity from S and D, S and τ recomputed). On the same
+  analogue it removes 4.3·10⁻⁷ through interventions, against 2.6·10⁻⁴. The total ΔM/M becomes −6.1·10⁻⁵, almost
+  all of it outflow through the outer boundary. `reset_below = 1e-15` (the cold recovery for every failure) gives
+  −7.2·10⁻⁵, of which −1.2·10⁻⁵ comes from τ ≤ 0 resets. The stars' maximum density and the constraints are unchanged
+  to 4 digits and 0.2 %. Not yet the default (guide: fluids, "Interventions").
 
 ## Caveats
 - The three runs report older version numbers (0.7.0–0.9.0) with `git_commit = unknown` (built from copies without git); their
