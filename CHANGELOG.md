@@ -216,6 +216,17 @@ All notable changes are recorded here. The format follows
   limiter, every observer, the boxes moving), bit for bit with the processor, also stopped and resumed.
 
 ### Fixed
+- GRMHD: the collapse safeguards of the fluid (16 Dec 2026, on the 0.9 candidate) did not reach the magnetised
+  path, which computes its own face fluxes and electric fields. Now a magnetised face whose flux or speeds are not
+  finite carries no flux and hands the electric fields no velocity and no speed (`mhd::finite_face`, the one place
+  to share with the hydrodynamic `Valencia::face_flux_zeroed` when the branches meet), an electric field or a rate
+  of A_i that is not finite is zero (A_i is never reset, so a NaN there stayed for the rest of the run), and a state
+  or field that is not finite is a failed magnetised recovery (before, a low-density cell with a non-finite field was
+  silently made atmosphere). CPU and GPU (`mhd.cu`). Test `a_superluminal_cell_leaves_the_fluxes_and_the_field_finite`.
+  Not here, because they live in code this branch does not have yet: the covered-cell and strong-field resets of a
+  failed recovery (main's `CellFluid` recovery, 16 Dec): when the branch meets main, the magnetised recovery's error
+  (`CellFluid`'s `to_prim_mhd_t` call) must go through them as the fluid's does; and the fluid's cold-recovery cap
+  W ≤ 10 (IllinoisGRMHD's limits, W ≤ 10, already apply to magnetised cells by default). Review 4.2 of 16 Dec 2026 (by the author with the assistance of an AI).
 - Refined fluid runs with a higher-order reconstruction (WENO-Z, PPM, MP5: four ghost layers) resumed from a
   checkpoint rebuilt their boxes' fluids with two ghost layers, so the resumed run counted other cells as active and
   differed from the run straight through (`runner::refined_fluid`'s checkpoint reader now keeps the run's scheme).
