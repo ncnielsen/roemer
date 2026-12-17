@@ -416,7 +416,7 @@ edge the independent review of 16 Dec 2026 measured, after one step of the unsta
 Z4c, changes in the child of up to 2.6 × 10⁻⁵ of D (MC) and 1.1 × 10⁻⁵ (WENO-Z, HLLC and the limiter), in the parent
 up to 9.9 × 10⁻⁵ and 2.7 × 10⁻⁵: small, but not bit for bit. A wider margin (about 7 cells with MC, 10 with the
 others) would need the benchmark and the GPU tests repeated and is planned for after 0.9. A failure that none of
-the rules in this section covers still stops the run (but see "Interventions that are not counted" below). The log says when this first happens ("a failed recovery in cells
+the rules in this section covers still stops the run (every rule that acts is counted: "Interventions" below). The log says when this first happens ("a failed recovery in cells
 covered by a finer box, reset to the atmosphere"), the progress lines count the resets, and the output keeps the
 count as the attribute `covered_resets`. The Einstein Toolkit's GRHydro does the same: its check of failed recoveries
 skips the points Carpet restricts from a finer level ("Even with mesh refinement, this point is not restricted from
@@ -439,7 +439,7 @@ inside the horizon as well; IllinoisGRMHD never turns such a cell into atmospher
 The √γ test needs no horizon: once the excision is on, √γ > 30 alone is enough, whether or not a horizon has been
 found (the log line names both criteria). And between 1 and 1.2 horizon radii the cells lie outside the horizon, so
 matter removed there changes the exterior and violates the constraints where the violation can travel outwards. The
-resets are counted, but the rest mass they remove is not recorded yet. The log says when this first happens ("a failed recovery in the strong field near the
+resets are counted, and since 0.9.1 so is the rest mass they remove ("Interventions" below). The log says when this first happens ("a failed recovery in the strong field near the
 horizon"), the progress lines count the resets, and the output keeps the count as the attribute
 `strong_field_resets`. A failure that none of these rules covers still stops the run. The excised radius follows every
 later horizon find, and only grows: a search that finds a smaller horizon, or none, leaves it as it was. Checkpoints
@@ -452,7 +452,11 @@ benchmark the lapse minimum moved 0.75 along y within 540 M of the horizon's app
 therefore searches about the centroid of the horizon it found last (its `centre`, default the grid centre, only
 for the first search), and the excised region is a sphere about that centroid, its radius the largest horizon
 radius found so far. The log says when the excised region grows or moves, and the output's attribute
-`horizon_centres` keeps the centres (so a resumed run goes on from them). Before release 0.9 both stayed at the
+`horizon_centres` keeps the centres (so a resumed run goes on from them). Since 0.9.1 the boxes that follow the
+stars (`follow`, `chains_from`) follow the hole too once a horizon has been found: the tracked star nearest to its
+centroid is replaced by the centroid (with `follow`, the boxes go to the centroid), so that the finest boxes stay
+on the black hole instead of following the centre of rest mass of the matter left over (review 1.12; the log says
+"the finest boxes follow the horizon's centroid from here"). Before a horizon is found nothing changes. Before release 0.9 both stayed at the
 grid centre, and the medium benchmark stopped with the spacetime NaN at a point 1.78 from the drifted hole's centre,
 inside its horizon (radius 1.86), but 2.33 from the grid centre: outside the excised sphere and outside the resets
 described above.
@@ -463,8 +467,8 @@ the metric averaged to the face with its neighbour nearer the hole, where √γ 
 cell to cell; the face's flux was then NaN. Now a face flux that is not finite is zero, as BAM sets "the numerical
 fluxes to zero whenever the velocity becomes larger than the speed of light" (Thierfelder, Bernuzzi & Brügmann
 2011, Phys. Rev. D 84, 044012, arXiv:1104.4751, sec. IV.D). This applies to every face, at any density and lapse, not
-only next to the hole, and it is not counted: a degenerate state inside a star would also lose the pressure on that
-face. Conserved variables that are not finite are a failed recovery: before,
+only next to the hole: a degenerate state inside a star would also lose the pressure on that face. Since 0.9.1 these
+faces are counted, and the log names the first one's position ("Interventions" below). Conserved variables that are not finite are a failed recovery: before,
 inside a collapse (lapse below 0.2) the recovery's cold fallback returned NaN primitives as a success, and they
 reached the spacetime as its source, so the spacetime went NaN and the run stopped only where the resets above no
 longer apply, just beyond 1.2 times the horizon's radius. And the cold fallback (surface layers below `cold_below`,
@@ -475,15 +479,50 @@ or the resets would do, and the physical metric the fluid sees takes χ no small
 right-hand side uses; Brügmann et al. 2008, sec. II.C: χ "consistently replaced … by max(χ, ε) … wherever divisions
 by χ occur"). A finite flux, a finite state and a recovery that converges are unchanged bit for bit.
 
-**Interventions that are not counted.** Only the covered-cell resets and the strong-field resets are counted in the
-log and the output. The fluid is also changed, silently, by: a cell with τ ≤ 0, which is treated as atmosphere at any
-density; a failed recovery with D below `reset_below`, which becomes atmosphere; the cold recovery, which keeps D and
-S and takes a cold pressure, both for D below `cold_below` and at any density wherever the lapse is below 0.2 (in a
-collapse the central lapse falls below 0.2 well before a horizon exists, t ≈ 37 against 55 in Study 2's collapse, so
-there a failed recovery in the star's core loses nearly all its pressure without a trace); the cap of the cold recovery's
-velocity at W = 10; and the face fluxes set to zero above. So the logs cannot yet show that a collapse went through
-without help, nor how much rest mass these paths removed. Counting each of them, with the rest mass removed, is
-planned before the merger benchmark's medium and fine runs are repeated.
+## Interventions
+
+*Since release 0.9.1.* Every rule above that changes the fluid is counted, with the rest mass it adds or removes, so
+that a run can say where its rest mass went. The 0.9 merger benchmark lost about 10⁻³ of its rest mass by the merger
+and its outputs could not tell which rule, or the outer boundary, took it (the independent review of 16 Dec 2026).
+
+The rest mass M = Σ D h³ over the composite grid (every box's cells that no finer box covers) changes only where
+something replaces the conserved variables. Each such thing is a term of its budget:
+
+ΔM = −outflow + Σ interventions + regrid (+ a remainder at round-off).
+
+| Term | Column | What acts | Rest mass |
+|---|---|---|---|
+| covered-cell reset | `covered` | a failed recovery under a finer box (above) | none on the composite grid (the restriction replaces the cell) |
+| strong-field reset | `strong_field` | a failed recovery where √γ > 30 or within 1.2 horizon radii | the cell's D replaced by the atmosphere's |
+| excision | `excised` | inside the horizon where α < `excision_lapse`, or a failed recovery there | the matter falling in |
+| τ ≤ 0 | `tau_nonpositive` | a cell with τ ≤ 0 above the floor's threshold, taken as atmosphere at any density | the cell's D |
+| failure below `reset_below` | `reset_below` | a failed recovery with D below `reset_below` | the cell's D |
+| cold recovery | `cold` | a failed recovery with D below `cold_below`: D and S kept, a cold pressure | none (the pressure changes) |
+| cold recovery, α < 0.2 | `cold_collapsed` | the same at any density where the lapse is below 0.2 | none |
+| momentum cap | `momentum_cap` | \|S\| ≥ τ + D capped just below; counted apart from what follows it (mostly a failed recovery, since a capped state needs W of order 10⁵, so the cell counts under that path too) | none (its D change is the following path's) |
+| atmosphere floor | `floor` | D at or below the threshold (100 ρ_atm), or a recovered ρ below ρ_atm: density set to ρ_atm(x), velocity zeroed | the difference |
+| outflow | `outflow` | matter crossing the faces of level 0's active region, positive outwards | minus it |
+| regrid | `regrid` | boxes moved, merged or rebuilt (M after minus M before) | as measured |
+
+How they are counted. The end-of-step recovery of every cell decides what the cell holds next; a reset (the rows
+that give the atmosphere) counts where it changed the cell, the cold recovery and the cap count whenever they act.
+Each counts only cells of the composite grid, except the covered-cell resets, whose cells are by definition under a
+finer box. The recoveries at the Runge–Kutta stages are not counted (the attributes `covered_resets` and
+`strong_field_resets` keep counting those, as before). Face fluxes set to zero (above) are counted at every stage in
+`zero_fluxes`; both cells see the same zero, so they change no rest mass, and the log names the first one's position.
+
+The restriction and the refluxing move rest mass between levels and keep it on the composite grid, so they have no
+column: if they did not, the remainder would show it. On a small refined star with every path forced (the test
+`the_rest_mass_budget_closes`, coupled to Z4c and in Cowling, a box moved) the remainder is about 10⁻¹⁴ of the rest
+mass per coarse step. The GPU counts the same cells and sums the same values in the same order, so its budget equals
+the processor's bit for bit (GPU test GF22). The counters only observe: a run's state is the same bit for bit as
+without them.
+
+Where to find them: the series `fluid_interventions` (one row at each output of the first `fluid` observer, the
+interval since the row before; see [Output reference](outputs.md)), a line in the log the first time each path acts
+("first cold recovery where the lapse is below 0.2 …"), and at the end of the run a summary in the log and in the
+output's attribute `fluid_interventions`. Checkpoints keep the counters (the output's attribute
+`fluid_budget_pending`), so a resumed run writes the rows of one run straight through.
 
 ## Stars on refined grids
 

@@ -95,9 +95,12 @@ pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, nam
 
 /// [`run_format_2`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when
 /// the run has no checkpoint of its own, else it resumes from that).
-pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<(), String> {
+pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, mut log: impl FnMut(&str)) -> Result<(), String> {
     if rf.evolution.device == "gpu" && !gpu_usable() {
         return Err(NO_GPU.into());
+    }
+    if GIT_COMMIT == "unknown" {
+        log(UNKNOWN_COMMIT);
     }
     let version = env!("CARGO_PKG_VERSION");
     let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
@@ -110,6 +113,10 @@ pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str
     };
     numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
+
+/// The warning of a run made by a program that does not know its git commit (built from a copy without git and
+/// without `ROEMER_GIT_COMMIT`): its output would not say which program made it (review 3.5).
+pub const UNKNOWN_COMMIT: &str = "warning: this roemer does not know the git commit it was built from (git_commit = \"unknown\" in the output, so the results cannot say which program made them); for a study run, build it with ROEMER_GIT_COMMIT=<commit> set (e.g. ROEMER_GIT_COMMIT=$(git rev-parse --short=12 HEAD) where the repository is)";
 
 /// What `roemer` says when a run file asks for the GPU and none can be used.
 const NO_GPU: &str = "[evolution] device = \"gpu\": no usable graphics card found on this machine (no CUDA driver, or no card it can open); set device = \"cpu\" to run on the processor";

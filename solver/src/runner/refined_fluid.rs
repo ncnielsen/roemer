@@ -103,10 +103,20 @@ pub(super) const FLUID_DOUBLES_PER_CELL: f64 = 10.0 + 54.0 + 25.0 + 15.0 + 30.0;
 /// states, the state before and after the step (boxes with children) and the parent's earlier state (refined
 /// boxes): 7 × 33, and the NewRad weights. The fluid per cell: conserved and primitive variables (10), the
 /// cells' metric (53), two Runge–Kutta states (10), the state before and after the step (10), two flux registers
-/// (30). Shared: the vertex quantities (46), the cells' stress-energy (11), the face fluxes (15) and the rates (5).
+/// (30), the covered and composite masks (two 4-byte integers: 1). Shared: the vertex quantities (46), the cells'
+/// stress-energy (11), the face fluxes (15), the rates (5) and the budget's per-cell path and change of D (1.5).
 pub(super) fn gpu_doubles(cowling: bool) -> (f64, f64) {
     let space = if cowling { 0.0 } else { 7.0 * 33.0 + 1.0 };
-    (space + 10.0 + 53.0 + 10.0 + 10.0 + 30.0, 46.0 + 11.0 + 15.0 + 5.0)
+    (space + 10.0 + 53.0 + 10.0 + 10.0 + 30.0 + 1.0, 46.0 + 11.0 + 15.0 + 5.0 + 1.5)
+}
+
+/// The GPU memory of the failure ring ([`crate::failure::FAILURE_RING_STEPS`] copies of every finest box's spacetime
+/// with its source fields, 33 per point unless Cowling, and its conserved variables, 5 per cell), in doubles, for
+/// finest boxes of `n` points each (`boxes` of them). It is switched on when a horizon exists; a copy the card has no
+/// memory for switches it off with a line in the log (review 1.1).
+pub(super) fn gpu_ring_doubles(cowling: bool, n: usize, boxes: usize) -> f64 {
+    let space = if cowling { 0.0 } else { 33.0 * (n * n * n) as f64 };
+    crate::failure::FAILURE_RING_STEPS as f64 * boxes as f64 * (space + 5.0 * ((n - 1) * (n - 1) * (n - 1)) as f64)
 }
 
 /// Build the tree of `rf` with the stars' spacetime and fluid.
@@ -395,6 +405,12 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
         let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
         out.declare(n, &refs);
     }
+    // the rest-mass budget (fluid_budget): a row at each output of the first `fluid` observer
+    let budget_obs = rf.observe.iter().position(|o| o.kind == "fluid");
+    if budget_obs.is_some() {
+        let cols = crate::fluid_budget::columns();
+        out.declare(FLUID_INTERVENTIONS, &cols.iter().map(|c| c.as_str()).collect::<Vec<_>>());
+    }
     let dt = rf.evolution.courant * rf.grid.spacing;
     let mut next: Vec<f64> = vec![0.0; rf.observe.len()];
     let mut horizon_r: Vec<f64> = vec![0.0; rf.observe.len()];
@@ -508,6 +524,14 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
         }
     }
+    // the budget's state at the checkpoint (the run's counters, those of the last row and its rest mass), kept in
+    // the output's `fluid_budget_pending`: a resumed run writes the rows of one run straight through
+    let (mut bud_last, mut m_last) = (crate::fluid_budget::FluidBudget::default(), None::<f64>);
+    if let Some((cur, last, m)) = out.attr(BUDGET_PENDING).and_then(parse_pending) {
+        ft.budget = cur;
+        bud_last = last;
+        m_last = m;
+    }
     let steps = ((rf.evolution.t_end - t0) / dt).round() as usize;
     // each horizon observer's centre: its `centre` key (else the grid centre) until it finds a horizon, then the
     // centroid of the horizon it found last, so that the search and the excision follow a black hole that drifts
@@ -553,6 +577,10 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     let start = std::time::Instant::now();
     let mut resets_logged = 0u64;
     let mut strong_logged = 0u64;
+    // the paths of the budget already named in the log (a resumed run: those counted before)
+    let mut path_logged: Vec<bool> = ft.budget.cells.iter().map(|c| *c > 0).collect();
+    let mut zero_logged = ft.budget.zero_fluxes > 0;
+    let mut horizon_followed = false;
     let mut ring_on = false;
     let (mut last_write, mut last_ck) = (std::time::Instant::now(), std::time::Instant::now());
     for s in first..=steps {
@@ -578,6 +606,8 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             bad.is_none()
         };
         if ck_due {
+            let cur = gpu.as_ref().map_or(ft.budget.clone(), |g| g.budget());
+            out.set_attr(BUDGET_PENDING, &pending_text(&cur, &bud_last, m_last));
             save(&ck_path, &identity[0], s, &ft, RunVars { tracked: &tracked, next: &next, horizon_r: &horizon_r, tracers: &tobs }, &out)?;
             out.write(&path)?;
             last_ck = std::time::Instant::now();
@@ -681,7 +711,17 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                 }
                 "track" => std::iter::once(t).chain(tracked.iter().flatten().copied()).collect(),
                 "waves" => waves_row(o, &ft.tree, t),
-                _ => vec![t, ft.density_at(centre), ft.max_density(), ft.rest_mass(), ft.lapse_at(centre)],
+                _ => {
+                    let m = ft.rest_mass();
+                    if budget_obs == Some(i) {
+                        let cur = gpu.as_ref().map_or(ft.budget.clone(), |g| g.budget());
+                        let d = crate::fluid_budget::interval(&cur, &bud_last);
+                        out.push(FLUID_INTERVENTIONS, &crate::fluid_budget::row(t, m, m_last.unwrap_or(m), &d));
+                        bud_last = cur;
+                        m_last = Some(m);
+                    }
+                    vec![t, ft.density_at(centre), ft.max_density(), m, ft.lapse_at(centre)]
+                }
             };
             out.push(&names[i], &row);
         }
@@ -782,9 +822,30 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
                     None => ft.ring.as_ref().map_or(Vec::new(), |r| r.entries.iter().cloned().collect()),
                 };
                 failure_snapshot(out_dir, name, t, &e, &ft, &ring, &mut out, &mut log);
+                let fin = gpu.as_ref().map_or_else(|| ft.budget.clone(), |g| g.budget());
+                out.set_attr(FLUID_INTERVENTIONS, &fin.summary());
+                log(&format!("{name}: rest-mass budget to t = {t}: {}", fin.summary()));
                 out.set_attr("result", &format!("failed at t = {t}: {e}"));
                 out.write(&path)?;
                 return Err(format!("t = {t}: {e}"));
+            }
+            if let Some(n) = gpu.as_mut().and_then(|g| g.take_note()) {
+                log(&format!("{name}: t = {t:.3}: {n}"));
+                out.set_attr("failure_ring", &format!("{n} (t = {t})"));
+            }
+            // the budget's paths, each named in the log the first time it acts (fluid_budget)
+            let cur = gpu.as_ref().map_or_else(|| ft.budget.clone(), |g| g.budget());
+            for p in crate::fluid_budget::Path::ALL {
+                let k = p as usize;
+                if !path_logged[k] && cur.cells[k] > 0 {
+                    path_logged[k] = true;
+                    log(&format!("{name}: t = {t:.3}: first {} ({} cells, rest mass {:+.3e}); counted in {FLUID_INTERVENTIONS}", p.describe(), cur.cells[k], cur.mass[k]));
+                }
+            }
+            if !zero_logged && cur.zero_fluxes > 0 {
+                zero_logged = true;
+                let at = cur.first_zero_flux.map_or(String::new(), |f| format!(" at ({:.3}, {:.3}, {:.3})", f[1], f[2], f[3]));
+                log(&format!("{name}: t = {t:.3}: first face flux set to zero (not finite){at}; counted in {FLUID_INTERVENTIONS}"));
             }
             if out.attr("fluid_excision").is_none() && gpu.as_ref().map_or(ft.excised(), |g| g.excised()) {
                 let note = format!("fluid held at the atmosphere where α < {excision_lapse} inside the apparent horizon (r < {r_exc:.3}; there also where its recovery fails), from t = {t}");
@@ -807,12 +868,22 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
             let t_now = t0 + (s + 1) as f64 * dt;
             if let Some(from) = follow_from {
-                let target = match (rf.grid.chains_from, rf.grid.follow) {
-                    (Some(_), _) => FollowTarget::Punctures(&tracked),
-                    (None, Some(crate::runfile::Follow::Puncture(k))) => FollowTarget::Point(tracked[k - 1]),
+                // once a horizon exists the boxes follow its centroid (of the largest horizon last found, the excision's
+                // centre) instead of the centre of rest mass of the matter left (review 1.12): the star nearest to it
+                // is replaced by it
+                let horizon = (0..rf.observe.len()).filter(|&i| rf.observe[i].kind == "horizon" && horizon_r[i] > 0.0).max_by(|&a, &b| horizon_r[a].total_cmp(&horizon_r[b])).map(|i| hcen[i]);
+                let targets = follow_targets(&tracked, horizon);
+                if horizon.is_some() && !horizon_followed {
+                    horizon_followed = true;
+                    log(&format!("{name}: t = {t_now:.3}: the finest boxes follow the horizon's centroid from here"));
+                }
+                let target = match (rf.grid.chains_from, rf.grid.follow, horizon) {
+                    (Some(_), _, _) => FollowTarget::Punctures(&targets),
+                    (None, _, Some(c)) => FollowTarget::Point(c),
+                    (None, Some(crate::runfile::Follow::Puncture(k)), None) => FollowTarget::Point(targets[k - 1]),
                     _ => {
-                        let k = tracked.len() as f64;
-                        FollowTarget::Point(std::array::from_fn(|a| tracked.iter().map(|p| p[a]).sum::<f64>() / k))
+                        let k = targets.len() as f64;
+                        FollowTarget::Point(std::array::from_fn(|a| targets.iter().map(|p| p[a]).sum::<f64>() / k))
                     }
                 };
                 let before: Vec<usize> = ft.tree.levels.iter().map(|l| l.len()).collect();
@@ -828,6 +899,9 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
             }
         }
     }
+    let fin = gpu.as_ref().map_or_else(|| ft.budget.clone(), |g| g.budget());
+    out.set_attr(FLUID_INTERVENTIONS, &fin.summary());
+    log(&format!("{name}: rest-mass budget to t = {}: {}", rf.evolution.t_end, fin.summary()));
     out.set_attr("result", &format!("completed to t = {}", rf.evolution.t_end));
     out.write(&path)?;
     super::remove_checkpoints(&ck_path);
@@ -837,6 +911,43 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
 
 #[cfg(test)]
 mod tests;
+
+/// The positions the boxes follow: the stars' tracked centres, the one nearest to the horizon's centroid replaced by
+/// it once a horizon exists (`horizon`; review 1.12: after a collapse the centre of rest mass is that of the debris).
+fn follow_targets(tracked: &[[f64; 3]], horizon: Option<[f64; 3]>) -> Vec<[f64; 3]> {
+    let mut v = tracked.to_vec();
+    if let Some(c) = horizon {
+        let d = |p: &[f64; 3]| (0..3).map(|a| (p[a] - c[a]).powi(2)).sum::<f64>();
+        if let Some(near) = (0..v.len()).min_by(|&a, &b| d(&v[a]).total_cmp(&d(&v[b]))) {
+            v[near] = c;
+        }
+    }
+    v
+}
+
+/// The series of the rest-mass budget ([`crate::fluid_budget`]), and at the end the attribute with its summary.
+const FLUID_INTERVENTIONS: &str = "fluid_interventions";
+
+/// The output attribute with the budget's state at a checkpoint: the run's counters, those of the last row and the
+/// last row's rest mass (`{bits}`, so that a resumed run reads back the same bits). Older checkpoints lack it: their
+/// runs count from the resume.
+const BUDGET_PENDING: &str = "fluid_budget_pending";
+
+fn pending_text(cur: &crate::fluid_budget::FluidBudget, last: &crate::fluid_budget::FluidBudget, m_last: Option<f64>) -> String {
+    format!("{} | {} | {}", cur.to_text(), last.to_text(), m_last.map_or("-".to_string(), |m| m.to_bits().to_string()))
+}
+
+fn parse_pending(v: &str) -> Option<(crate::fluid_budget::FluidBudget, crate::fluid_budget::FluidBudget, Option<f64>)> {
+    let p: Vec<&str> = v.split('|').map(str::trim).collect();
+    if p.len() != 3 {
+        return None;
+    }
+    let m = match p[2] {
+        "-" => None,
+        b => Some(f64::from_bits(b.parse().ok()?)),
+    };
+    Some((crate::fluid_budget::FluidBudget::parse(p[0])?, crate::fluid_budget::FluidBudget::parse(p[1])?, m))
+}
 
 /// The output attribute with each observer's horizon centre ("x y z; x y z; …", one per observer, `{:?}` so that a
 /// resumed run reads back the same bits).
