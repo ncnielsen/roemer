@@ -52,6 +52,7 @@ excision_lapse = 0.2            # the fluid held at the atmosphere inside the ho
 # surface layer; the recovery's lowest pressure the atmosphere's own, (Γ − 1) 1e-6 rho_atm; the reset threshold
 # stays BAM's 100 (Thierfelder, Bernuzzi & Brügmann 2011, sec. IV.C)
 [fluid.atmosphere]
+failed_recovery = "keep_density"   # a failed low-density recovery keeps its rest mass (0.9.3; after RePrimAnd, Kastaun et al. 2021): removed 85 % of the mass loss in the CPU analogue
 reset_below = 1e-6
 cold_below = 1e-4
 pressure_floor = 1e-22
