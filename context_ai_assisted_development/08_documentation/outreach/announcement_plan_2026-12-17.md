@@ -35,7 +35,8 @@ What might interest Rust people:
 - **Automatic checkpoints.** A run saves its state every 15 minutes; stop it at any time, run the same command again,
   and it resumes, with results bit-for-bit equal to an uninterrupted run. Every output file carries its run file,
   version and commit.
-- **One program, small TOML run files:** `cargo install roemer`, then `roemer run my_run.toml`. The library crates are
+- **One program, simple configuration.** `cargo install roemer`, then `roemer run my_run.toml`: a short TOML file
+  describes the whole simulation. The library crates are
   there if you'd rather call it from code; matter plugs in through a trait, on the processor and the GPU. Python:
   `pip install roemer`.
 
