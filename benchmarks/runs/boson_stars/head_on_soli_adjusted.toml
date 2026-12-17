@@ -1,0 +1,49 @@
+# Head-on collision of two equal solitonic boson stars (roadmap 5i, the start of the 0.11 benchmark): the "+soli"
+# configuration of Helfer et al. 2021, "Malaise and remedy of binary boson-star initial data" (Table 1: σ₀ = 0.2,
+# A_ctr = 0.17, M_BS = 0.7134, ω = 0.4392, r₉₉ = 3.97; Table 2: v = 0.1 each, adjusted superposition, eq. 45) at
+# their initial separation d = 22.3 M (M the binary's ADM mass, ≈ 2 γ M_BS = 1.434: d ≈ 32.0, the stars at ±16.0).
+# Their radiated energy at this separation (Fig. 5, extraction at 84 M, Richardson-extrapolated): E_rad ≈ 6.3e-4 M.
+# This file is a coarse first setting (fixed boxes around both stars, finest spacing 0.35 ≈ M/4.1 against their
+# M/45.9; 10.7 M points, `roemer check` estimates 25 GB on the processor, the GPU need not measured yet); the
+# benchmark still needs boxes that follow the stars (star tracking for boson
+# stars), a resolution series and the extraction radii's extrapolation (see the roadmap's 5i note).
+format = 2
+[grid]
+spacing = 5.6
+points = 129
+levels = 5
+[initial_data]
+kind = "boson_star"
+potential = "solitonic"
+sigma0 = 0.2
+superposition = "adjusted"
+[[initial_data.star]]
+central_amplitude = 0.17
+position = [-16.0, 0.0, 0.0]
+velocity = [0.1, 0.0, 0.0]
+[[initial_data.star]]
+central_amplitude = 0.17
+position = [16.0, 0.0, 0.0]
+velocity = [-0.1, 0.0, 0.0]
+[gauge]
+kappa1 = 0.1
+eta = 0.7                # η M ≈ 1 (Helfer et al. eq. 18), and η·Δt ≤ 2 on the coarsest level
+[evolution]
+t_end = 400.0
+device = "gpu"
+[[observe]]
+kind = "noether"
+every = 2.0
+[[observe]]
+kind = "constraints"
+every = 2.0
+r_out = 20.0
+[[observe]]
+kind = "adm"
+every = 10.0
+radius = 200.0
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [60.0, 90.0, 120.0]
+l_max = 4
