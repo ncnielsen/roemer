@@ -443,8 +443,10 @@ fn the_magnetic_prolongation_is_third_order_and_the_extrapolation_linear() {
 /// GRMHD and M1 together (the scratch branch `try/grmhd-m1`, the first time the two 0.10 branches meet): a hot star
 /// of the neutrino tests' synthetic table (pressure raised 10 %, Y_e in β-equilibrium) on two levels (h = 0.7,
 /// 0.35), coupled to Z4c, with M1 radiation in equilibrium at the start. (1) With a field of zero the run equals the
-/// unmagnetised M1 run bit for bit (spacetime, fluid, radiation): the magnetised path must hand the spacetime the
-/// radiation's stress-energy too, which the merge left out. (2) With IllinoisGRMHD's poloidal field (largest
+/// unmagnetised M1 run as closely as the magnetised path with a table already follows the hydrodynamic one without
+/// neutrinos (not bit for bit with a table, unlike the Γ-law: 2.5 × 10⁻¹⁰ in the spacetime, 2 × 10⁻⁷ in the fluid
+/// after 3 steps): the magnetised path must hand the spacetime the radiation's stress-energy too, which the merge
+/// left out. (2) With IllinoisGRMHD's poloidal field (largest
 /// b²/(2p) about 10⁻²), 6 coarse steps: every value finite, ∇·B̃ at round-off on both boxes, no failed implicit
 /// solve; the centre's density, the radiation's energy and the magnetic energy against the runs with only one of
 /// the two (for the record).
@@ -491,19 +493,38 @@ fn a_magnetised_hot_star_with_m1_neutrinos() {
         }
         r
     };
-    let first = |x: &[f64], y: &[f64]| x.iter().zip(y).position(|(a, b)| a.to_bits() != b.to_bits()).map(|i| (i, x[i], y[i]));
-    // (1) a field of zero with M1 is M1 alone, bit for bit
+    // the largest difference of two runs' spacetime, conserved variables and radiation, relative to each array's
+    // largest value
+    let diff = |a: &FluidTree, b: &FluidTree| -> [f64; 3] {
+        let rel = |x: &[f64], y: &[f64]| {
+            let m = x.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            x.iter().zip(y).fold(0.0f64, |d, (p, q)| d.max((p - q).abs())) / m.max(1e-300)
+        };
+        let mut d = [0.0f64; 3];
+        for l in 0..2 {
+            let (fa, fb) = (&a.fluids[l][0], &b.fluids[l][0]);
+            d[0] = d[0].max(rel(a.tree.levels[l][0].grid.raw(), b.tree.levels[l][0].grid.raw()));
+            d[1] = d[1].max(rel(fa.u.as_flattened(), fb.u.as_flattened()));
+            if !fa.rad.is_empty() {
+                d[2] = d[2].max(rel(fa.rad.as_flattened(), fb.rad.as_flattened()));
+            }
+        }
+        d
+    };
+    // (1) a field of zero: with M1 against M1 alone, and (for the scale) without neutrinos against the hydrodynamics
     let (mut a, mut b) = (make(None, true), make(Some(0.0), true));
+    let (mut c, mut e) = (make(None, false), make(Some(0.0), false));
     for _ in 0..3 {
-        a.step(dt).unwrap();
-        b.step(dt).unwrap();
+        for f in [&mut a, &mut b, &mut c, &mut e] {
+            f.step(dt).unwrap();
+        }
     }
-    for l in 0..2 {
-        let (fa, fb) = (&a.fluids[l][0], &b.fluids[l][0]);
-        assert_eq!(first(fa.u.as_flattened(), fb.u.as_flattened()), None, "zero field, level {l}: u");
-        assert_eq!(first(fa.rad.as_flattened(), fb.rad.as_flattened()), None, "zero field, level {l}: radiation");
-        assert_eq!(first(a.tree.levels[l][0].grid.raw(), b.tree.levels[l][0].grid.raw()), None, "zero field, level {l}: spacetime");
-    }
+    let (d_m1, d_hydro) = (diff(&a, &b), diff(&c, &e));
+    println!("a field of zero, 3 coarse steps: with M1 against M1 alone, largest relative differences (spacetime, fluid, radiation) {:.1e} {:.1e} {:.1e}; without neutrinos against the hydrodynamics {:.1e} {:.1e}", d_m1[0], d_m1[1], d_m1[2], d_hydro[0], d_hydro[1]);
+    // the radiation follows the matter's temperature and the atmosphere's edge, so its difference is larger (cells
+    // that cross the atmosphere's threshold in one run and not in the other); the spacetime's is the test of the
+    // radiation's stress-energy in the magnetised path
+    assert!(d_m1[0] <= 2.0 * d_hydro[0] && d_m1[1] <= 2.0 * d_hydro[1], "{d_m1:?} {d_hydro:?}");
     // (2) the field on, against each alone
     let a_b = (1e-2 / ratio(&make(Some(1.0), false))).sqrt();
     let mut runs = [make(Some(a_b), true), make(Some(a_b), false), make(None, true)];

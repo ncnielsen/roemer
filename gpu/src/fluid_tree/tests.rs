@@ -1302,6 +1302,8 @@ fn gpu_m1_refined_matches_cpu() {
     let (diff, total, _) = differing(&m1a, &m2);
     println!("GR27 zero rates on the GPU: {diff} of {total} values differ from the run without neutrinos");
     assert_eq!(diff, 0);
+}
+
 /// GF21 (roadmap 0.10): the magnetic field with a tabulated EOS. A magnetised TOV star of the synthetic table of GF16
 /// (the poloidal field, n_s = 1, P_cut 4%) on two levels coupled to Z4c with PPM; and a magnetised blob of the
 /// ideal-gas table with a Y_e of its own crossing the edge of a refined box (flat space, WENO-Z with the positivity

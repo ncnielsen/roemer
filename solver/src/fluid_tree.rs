@@ -1133,6 +1133,8 @@ impl FluidTree {
         }
         let em: Vec<Vec<Vec<[f64; 6]>>> = self.fluids.iter().map(|lv| lv.iter().map(|f| crate::neutrinos::emission(f, &params)).collect()).collect();
         std::array::from_fn(|k| self.composite_sum_at(|l, i, q, vol| em[l][i][q][k] * vol))
+    }
+
     /// Turn the magnetic field on in every box (roadmap 0.10, [`crate::mhd`]): the vector potential `pot(x, p)` (x
     /// global, p the pressure at the edge, [`CellFluid::enable_mhd`]) at every box's edges, Φ̃ = 0, the conserved variables recomputed with the field; then, finest
     /// level first, the parents take their children's values where these cover them (as [`FluidTree::new`] does).
