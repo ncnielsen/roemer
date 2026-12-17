@@ -104,10 +104,20 @@ impl System for VacuumTree {
     fn save(&mut self) -> Result<Vec<Section>, String> {
         Ok(tree::save(&self.r))
     }
-    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> Result<(), String> {
         let clock = crate::run::clock::SavedClock::of(&ck.header)?;
         let fmt = ck.header.get("legacy").and_then(|l| l.get("format")).and_then(|v| v.as_str());
-        tree::restore(ck, &mut self.r, clock.t, matches!(fmt, Some("NRCKPT02" | "NRCKPT03")))
+        tree::restore(ck, &mut self.r, clock.t, matches!(fmt, Some("NRCKPT02" | "NRCKPT03")))?;
+        if mode == (Restore::Branch { same_step: false }) {
+            // a branch with another time step: the parents' earlier states are a step of the original apart;
+            // interpolate linearly in time at the first step, as after a regrid
+            for l in 0..self.r.levels.len() {
+                for i in 0..self.r.levels[l].len() {
+                    self.r.set_older(l, i, None);
+                }
+            }
+        }
+        Ok(())
     }
     fn view(&self) -> SystemView<'_> {
         SystemView::Tree(self)
@@ -466,7 +476,7 @@ impl Controller<VacuumTree> for TrackPunctures {
             match sys.r.try_track(*p, dt) {
                 Some(x) if x.iter().all(|v| v.is_finite()) && sys.r.levels[0].iter().any(|n| n.contains(x)) => *p = x,
                 x => {
-                    let t_now = (s + 1) as f64 * dt;
+                    let t_now = env.clock.t(s + 1);
                     let e = format!(
                         "puncture {} moved from {:?} to {} at t = {t_now}: the shift has blown up (the run is unstable; check the puncture's place relative to the grid points, the gauge and the resolution)",
                         k + 1,
@@ -505,7 +515,7 @@ impl Controller<VacuumTree> for FollowPunctures {
     }
     fn after_step(&mut self, sys: &mut VacuumTree, env: &mut Env) -> Result<(), StepFailure> {
         let t0 = Instant::now();
-        let t_now = (env.s + 1) as f64 * env.clock.dt;
+        let t_now = env.clock.t(env.s + 1);
         let tracked = &env.shared.tracked;
         let follow = if let Some(from) = self.chains_from {
             Some((from, FollowTarget::Punctures(tracked)))
@@ -556,7 +566,7 @@ impl Controller<VacuumTree> for Regrid {
             return Ok(());
         }
         let t0 = Instant::now();
-        let t_now = (env.s + 1) as f64 * env.clock.dt;
+        let t_now = env.clock.t(env.s + 1);
         let before = sys.levels();
         let tracked = &env.shared.tracked;
         let tagger = self.tagger.as_ref().map(|t| &*t.0);
@@ -607,16 +617,27 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     env.out = out;
     env.shared.tracked = rf.initial_data.puncture_positions();
     let mut lineage = resume::started(attrs);
-    if let Some(op) = resume::open(&ck_path, Some(rf), true, env.logger())? {
-        op.check_system(SystemKind::VacuumTree)?;
-        resume::check_resume(&op, rf, &identity)?;
-        resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
-        let first = op.clock.step;
-        env.log(&format!("{name}: resuming at step {first} (t = {})", first as f64 * dt));
-        env.out = op.output()?;
-        crate::run::note_resume(&mut env.out, attrs, first as f64 * dt);
-        env.clock.first = first;
-        lineage = resume::resumed(&op, attrs, first as f64 * dt);
+    let own = ck_path.exists() || crate::checkpoint::prev_path(&ck_path).exists();
+    match (own, &opts.branch_from) {
+        (false, Some(from)) => {
+            // a branch (`roemer run --from`): the steps count from the checkpoint's time when the time step differs
+            let (t0, first, l) = resume::branch(SystemKind::VacuumTree, rf, from, &identity, &mut sys, &mut slots, &mut ctrls, &mut env, attrs)?;
+            env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
+            lineage = l;
+        }
+        _ => {
+            if let Some(op) = resume::open(&ck_path, Some(rf), true, env.logger())? {
+                op.check_system(SystemKind::VacuumTree)?;
+                resume::check_resume(&op, rf, &identity)?;
+                resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
+                let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
+                env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
+                env.out = op.output()?;
+                crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
+                env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
+                lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+            }
+        }
     }
     if rf.evolution.device == "gpu" {
         sys.make_gpu = Some(opts.refined_gpu.ok_or("[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)")?);

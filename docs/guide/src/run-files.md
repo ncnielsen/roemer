@@ -386,10 +386,22 @@ It is rewritten every five minutes and at the end.
 **Checkpoints:** a checkpoint is written every 15 minutes to `checkpoints/<name>.ckpt` in the output
 folder, with the previous one kept as `<name>.ckpt.prev`; a state that is not finite is never written. Running the
 same command again resumes from it, and the result equals an uninterrupted run bit for bit. A checkpoint written by
-a different run file is refused. The output keeps the program that started the run in `version` and `git_commit`;
-each program that resumed it adds its version, commit, the time and the run's time to `resumed_by`. Once a run has
-completed, running the same command again skips it (its output says `completed` and holds the same run file);
-`roemer run --rerun` computes it again.
+a different run file is refused, and so is one whose input files changed (a LORENE data set of other contents at the
+same path, say): the checkpoint records each input file's size and SHA-256. The output keeps the program that
+started the run in `version` and `git_commit`; each program that resumed it adds its version, commit, the time and
+the run's time to `resumed_by`. Once a run has completed, running the same command again skips it (its output says
+`completed` and holds the same run file); `roemer run --rerun` computes it again.
+
+Every system writes the same checkpoint format since 0.10: a binary container with a short text header (which
+system, the run file's identity, the time step and the step reached, the input files, and the run's lineage: which
+program started it, which resumed it, what it was branched from) and named sections for the state, each observer and
+each controller, each with its own checksum. A checkpoint is written to `<name>.ckpt.tmp`, synced, and then renamed
+into place; if the current file is damaged (a checksum or length is wrong), the run resumes from `.ckpt.prev` and says
+so in the log.
+
+Checkpoints written by 0.9 still resume, for the whole 0.10 series. At the first resume the old file is copied to
+`<name>.ckpt.v09`: 0.9 cannot read the new format, so the copy is what you would go back to with roemer 0.9. Remove
+it once you no longer need that.
 
 ### Branching from a checkpoint
 
@@ -402,7 +414,8 @@ roemer run --out branches --from bns_t1650.ckpt bns_ko02.toml
 ```
 
 The branch starts from the checkpoint's state at its time and evolves with the numerics of its own run file. It is
-available for stars on refined levels (refined fluid runs, processor and GPU alike).
+available for every kind of run: black holes (vacuum runs), stars on one level and stars on refined levels, on the
+processor and the GPU alike.
 
 - **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `courant`, `t_end` and `device`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
@@ -420,10 +433,15 @@ available for stars on refined levels (refined fluid runs, processor and GPU ali
 - **Observers:** an observer that is unchanged and at the same position in the list continues where it was. It keeps
   its next output time, its horizon radius and, if the time step is also unchanged, its tracers. Any other observer
   starts fresh at the checkpoint's time: its outputs fall on the multiples of its `every`, and new tracers are
-  placed at the branch's first tracer step.
+  placed at the branch's first tracer step. A `horizon` observer that changed (another `every`, say) still starts
+  from the original horizon's radius and centre at its place, and the excised region always carries over, so a
+  branch taken next to a black hole is excised from its first step.
+- **Input files:** a branch needs the same input files (a LORENE data set) as the original: the checkpoint records
+  their sizes and SHA-256, and a file that changed is refused by name.
 - **With an unchanged time step,** steps are counted as in the original run. A branch with an identical run file
   writes the original's rows from the checkpoint's time on, bit for bit.
-- **With another Courant factor,** steps are counted from the checkpoint's time (stored as `branch_t0`). The first
+- **With another Courant factor,** steps are counted from the checkpoint's time (kept in the checkpoint's clock, and
+  shown in the output as `branch_t0`). The first
   step interpolates the refinement boundaries linearly in time, as after a regrid, because the parents' earlier
   states lie one old step back.
 
