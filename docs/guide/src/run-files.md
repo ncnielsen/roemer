@@ -262,6 +262,8 @@ correction_max = 100.0   # ... within [1/100, 100] (default 100)
 tolerance = 1e-10        # Newton's method for the implicit sources: relative tolerance (default 1e-10) ...
 iterations = 30          # ... and iterations (default 30), then chi = 1/3
 initial = "zero"         # or "equilibrium": trapped radiation in equilibrium with the matter (default "zero")
+weak_equilibrium = true  # where equilibration is faster than the step, the blackbody at the weak equilibrium of
+                         # matter and trapped neutrinos (Radice et al. 2022, sec. 3.2.2 ii-iii; default true)
 
 [[observe]]
 kind = "neutrinos"       # t, then per radius r: r<r>_L_nue, _L_anue, _L_nux (erg/s), _N_… (1/s), _E_… (MeV)

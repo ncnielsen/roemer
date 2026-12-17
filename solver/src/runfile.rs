@@ -1318,7 +1318,7 @@ impl NeutrinoSpec {
 /// (optical-depth sweeps per box step, 1), `initial_sweeps` (2048) and `initial_tolerance` (10⁻⁸) for the depths at
 /// the start, `diffusion_factor` (6); for M1 `closure` ("minerbo" or "eddington"), `opacity_correction` (true),
 /// `correction_max` (100), `tolerance` (10⁻¹⁰) and `iterations` (30) of the implicit sources' Newton solve, `initial`
-/// ("zero" or "equilibrium"). Needs a tabulated EOS ([fluid.eos]).
+/// ("zero" or "equilibrium"), `weak_equilibrium` (true: R22's second blackbody). Needs a tabulated EOS ([fluid.eos]).
 fn neutrinos_section(root: &toml::Table, initial_data: &InitialDataSpec) -> Result<Option<NeutrinoSpec>, String> {
     let Some(n) = root.get("neutrinos") else { return Ok(None) };
     let n = n.as_table().ok_or("[neutrinos] must be a table")?;
@@ -1336,7 +1336,7 @@ fn neutrinos_section(root: &toml::Table, initial_data: &InitialDataSpec) -> Resu
     if scheme == "leakage" {
         check_keys(n, "neutrinos", &["scheme", "sweeps", "initial_sweeps", "initial_tolerance", "diffusion_factor", "processes"])?;
     } else {
-        check_keys(n, "neutrinos", &["scheme", "processes", "closure", "opacity_correction", "correction_max", "tolerance", "iterations", "initial"])?;
+        check_keys(n, "neutrinos", &["scheme", "processes", "closure", "opacity_correction", "correction_max", "tolerance", "iterations", "initial", "weak_equilibrium"])?;
     }
     let tabulated = match initial_data {
         InitialDataSpec::Tov { eos: Some(e), .. } | InitialDataSpec::Stars { eos: Some(e), .. } => e.table.is_some(),
@@ -1398,6 +1398,11 @@ fn neutrinos_section(root: &toml::Table, initial_data: &InitialDataSpec) -> Resu
         Some(toml::Value::Boolean(b)) => *b,
         Some(_) => return Err("[neutrinos] opacity_correction must be true or false".into()),
     };
+    let weak_equilibrium = match n.get("weak_equilibrium") {
+        None => dm.weak_equilibrium,
+        Some(toml::Value::Boolean(b)) => *b,
+        Some(_) => return Err("[neutrinos] weak_equilibrium must be true or false".into()),
+    };
     let m = crate::m1::M1 {
         rates: lk,
         closure,
@@ -1406,6 +1411,7 @@ fn neutrinos_section(root: &toml::Table, initial_data: &InitialDataSpec) -> Resu
         tolerance: num(n, "neutrinos", "tolerance", Some(dm.tolerance))?,
         iterations: int(n, "neutrinos", "iterations", Some(dm.iterations))?,
         initial,
+        weak_equilibrium,
     };
     if m.correction_max.is_nan() || m.correction_max < 1.0 {
         return Err("[neutrinos] correction_max must be at least 1".into());

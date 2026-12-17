@@ -57,6 +57,7 @@ fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
     }
     count(&a.m1_left, &b.m1_left);
     assert_eq!(a.m1_fallbacks, b.m1_fallbacks, "M1 fallbacks");
+    assert_eq!(a.m1_failures, b.m1_failures, "M1 failures");
     (diff, total, max)
 }
 
