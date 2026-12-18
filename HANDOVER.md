@@ -7,6 +7,8 @@ investigation, review list B); 0.10 (merge the branches, review list C first: on
 the extension registry, the neutrino-rate error 4.1 on feat/leakage and feat/m1). Study 1 to be concluded after the
 review's result 2.6.
 
+**Study proposals, 18 Dec 2026 (written by an AI assistant at the Author's request, for whoever picks them up):** `context_ai_assisted_development/08_documentation/study_proposals_2026-12-18.md` lists eight studies (P1 pumping a black hole, P2 how long light holds itself, P3 the gyroscope's angle in full GR, P4 waves at a light ring, P5 light in a cavity, P6 recoil, P7 radiation in a perfect cavity, P8 gravitational waves to light), each with questions, decision rules, runs and the software roemer still needs (R1.1–R8.3, with acceptance tests). **None is started:** the product comes first up to 1.0 (the Author, 18 Dec), and the Author decides each start. Section 0 of the file says how to execute one. The rotating-light plan is not changed; P1 and P2 build on it.
+
 **Pump study: remaining simulations CANCELLED (16 Dec 2026, owner's decision).** Don't resume the two paused queues on
 iconia (`queue_cycles.sh`, `queue_rate2_cpu.sh`; both now refuse to start). Results, run files and checkpoints are
 kept. See `studies/spacetime-pumping/runs/phase_d/CANCELLED.md`. **Rotating-light study started 17 Dec 2026** (in parallel with 0.10): `studies/rotating-light-collapse/docs/plan.md`; its software builds on 0.10's single loop and registry.
