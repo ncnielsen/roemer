@@ -291,7 +291,7 @@ pub(crate) fn reconstruct(rec: Reconstruction, s: &[Prim5; 6], axis: usize) -> (
 }
 
 /// Whether the primitive state is slower than light in the metric `m` (v_i v^i < 1).
-fn subluminal(m: &Metric, q: &Prim5) -> bool {
+pub(crate) fn subluminal(m: &Metric, q: &Prim5) -> bool {
     let v = [q[1], q[2], q[3]];
     let vl = lower(&m.g, v);
     let mut v2 = 0.0;
@@ -305,9 +305,9 @@ impl Valencia<'_> {
     /// The HLLE flux between the states `l` and `r` at a face with the metric `m`, normal to axis `a`.
     pub(crate) fn hlle(&self, m: &Metric, l: &Prim5, r: &Prim5, a: usize) -> Cons5 {
         let (fl, lml, lpl) = self.flux(m, l, a);
-        let (fr, lmr, lpr) = self.flux(m, r, a);
+        let (fr, lmr, lpr) = self.right().flux(m, r, a);
         let (sl, sr) = (lml.min(lmr).min(0.0), lpl.max(lpr).max(0.0));
-        let (ul, ur) = (self.to_cons(m, l), self.to_cons(m, r));
+        let (ul, ur) = (self.to_cons(m, l), self.right().to_cons(m, r));
         std::array::from_fn(|v| if sr - sl > 0.0 { (sr * fl[v] - sl * fr[v] + sl * sr * (ur[v] - ul[v])) / (sr - sl) } else { 0.0 })
     }
 
@@ -333,7 +333,7 @@ impl Valencia<'_> {
     /// to axis `a`, solved in the face's Eulerian frame (see the module's notes).
     pub(crate) fn hllc(&self, m: &Metric, l: &Prim5, r: &Prim5, a: usize) -> Cons5 {
         let (fl, lml, lpl) = self.flux(m, l, a);
-        let (fr, lmr, lpr) = self.flux(m, r, a);
+        let (fr, lmr, lpr) = self.right().flux(m, r, a);
         let (sl, sr) = (lml.min(lmr), lpl.max(lpr));
         if sl >= 0.0 {
             return fl;
@@ -347,7 +347,7 @@ impl Valencia<'_> {
         let lam_l = (sl + m.beta[a]) / an;
         let lam_r = (sr + m.beta[a]) / an;
         let (ul, gl, vnl, snl) = self.hllc_side(m, l, a, sqa);
-        let (ur, gr, vnr, snr) = self.hllc_side(m, r, a, sqa);
+        let (ur, gr, vnr, snr) = self.right().hllc_side(m, r, a, sqa);
         let (pl, pr) = (l[4], r[4]);
         let (fml, fmr) = (snl * vnl + pl, snr * vnr + pr);
         let dl = lam_r - lam_l;
@@ -387,7 +387,7 @@ impl Valencia<'_> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn limit_positivity(&self, m: &Metric, qb: &Prim5, qc: &Prim5, ub: &Cons5, uc: &Cons5, a: usize, lambda: f64, f: Cons5) -> Cons5 {
         let (fb, lmb, lpb) = self.flux(m, qb, a);
-        let (fc, lmc, lpc) = self.flux(m, qc, a);
+        let (fc, lmc, lpc) = self.right().flux(m, qc, a);
         let amax = lmb.abs().max(lpb.abs()).max(lmc.abs()).max(lpc.abs());
         let mut flf = [0.0; 5];
         for v in 0..5 {
@@ -422,30 +422,82 @@ impl Valencia<'_> {
     /// of the stage (the positivity limiter's). With the default scheme the operations of the releases before.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn face_flux(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> Cons5 {
-        self.face_flux_zeroed(scheme, m_b, m_c, s, ub, uc, axis, lambda).0
+        self.face_flux_ye(scheme, m_b, m_c, s, None, ub, uc, axis, lambda).0
     }
 
     /// [`Valencia::face_flux`], and whether the flux was set to zero (not finite): the same operations.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn face_flux_zeroed(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, bool) {
+        let (f, _, zeroed) = self.face_flux_ye(scheme, m_b, m_c, s, None, ub, uc, axis, lambda);
+        (f, zeroed)
+    }
+
+    /// [`Valencia::face_flux`] with the electron fractions and temperatures (y = ln T) of the six cells, `ys` = (Y_e,
+    /// ln T) (a tabulated EOS): both reconstructed as the density is, each side's state with its own Y_e and T (its
+    /// pressure the reconstructed one, ε and the sound speed from the table at (ρ, T, Y_e)), and the flux of D Y_e is
+    /// the flux of D times the upwind face value of Y_e, F_{DY_e} = F_D Y_e^{L or R} (by the sign of F_D): the
+    /// consistent advection of a passive mass fraction (Plewa & Müller 1999, A&A 342, 179, sec. 2), which keeps a
+    /// uniform Y_e uniform and the sum of D Y_e conserved (with refluxing, across levels too). Without `ys` the flux
+    /// of the releases before, and 0. The third value: whether the flux was set to zero (not finite; then the flux
+    /// of D Y_e is zero too).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn face_flux_ye(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ys: Option<(&[f64; 6], &[f64; 6])>, ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, f64, bool) {
         let (l, r) = reconstruct(scheme.reconstruction, s, axis);
+        let ((yl, yr), (tl, tr)) = match ys {
+            Some((y, t)) => (reconstruct_scalar(scheme.reconstruction, s, y, axis), reconstruct_scalar(scheme.reconstruction, s, t, axis)),
+            None => ((0.0, 0.0), (0.0, 0.0)),
+        };
         let mf = Valencia::mean(m_b, m_c);
         let lin = scheme.reconstruction == Reconstruction::Mc;
-        let l = if l[0] > 0.0 && l[4] > 0.0 && (lin || subluminal(&mf, &l)) { l } else { s[2] };
-        let r = if r[0] > 0.0 && r[4] > 0.0 && (lin || subluminal(&mf, &r)) { r } else { s[3] };
-        let f = match scheme.riemann {
-            Riemann::Hlle => self.hlle(&mf, &l, &r, axis),
-            Riemann::Hllc => self.hllc(&mf, &l, &r, axis),
+        let lok = l[0] > 0.0 && l[4] > 0.0 && (lin || subluminal(&mf, &l));
+        let rok = r[0] > 0.0 && r[4] > 0.0 && (lin || subluminal(&mf, &r));
+        let l = if lok { l } else { s[2] };
+        let r = if rok { r } else { s[3] };
+        let v = match ys {
+            Some((y, t)) => {
+                let (yl, tl) = if lok { (yl, tl) } else { (y[2], t[2]) };
+                let (yr, tr) = if rok { (yr, tr) } else { (y[3], t[3]) };
+                self.with_state(yl, tl, yr, tr)
+            }
+            None => *self,
         };
-        let f = if scheme.positivity { self.limit_positivity(&mf, &s[2], &s[3], ub, uc, axis, lambda, f) } else { f };
+        let f = match scheme.riemann {
+            Riemann::Hlle => v.hlle(&mf, &l, &r, axis),
+            Riemann::Hllc => v.hllc(&mf, &l, &r, axis),
+        };
+        let f = if scheme.positivity {
+            let vc = match ys {
+                Some((y, t)) => self.with_state(y[2], t[2], y[3], t[3]),
+                None => *self,
+            };
+            vc.limit_positivity(&mf, &s[2], &s[3], ub, uc, axis, lambda, f)
+        } else {
+            f
+        };
         // A face state faster than light in the face's metric (a cell value subluminal at its own centre can be
         // superluminal in the metric averaged to the face next to a young black hole, where √γ changes by a factor
         // of several from cell to cell) has no flux: W, D and every term are NaN. BAM sets "the numerical fluxes to
         // zero whenever the velocity becomes larger than the speed of light" (Thierfelder, Bernuzzi & Brügmann
-        // 2011, Phys. Rev. D 84, 044012, sec. IV.D); so does this, for any flux that is not finite. A finite flux
-        // is unchanged.
-        if f.iter().all(|v| v.is_finite()) { (f, false) } else { ([0.0; 5], true) }
+        // 2011, Phys. Rev. D 84, 044012, sec. IV.D); so does this, for any flux that is not finite (and the flux of
+        // D Y_e with it). A finite flux is unchanged.
+        if !f.iter().all(|v| v.is_finite()) {
+            return ([0.0; 5], 0.0, true);
+        }
+        let fy = if ys.is_some() { f[0] * if f[0] >= 0.0 { v.ye } else { v.ye_r } } else { 0.0 };
+        (f, fy, false)
     }
+}
+
+/// The face values of a scalar (Y_e) carried with the cells `s` (`ys[k]` in cell k), reconstructed as the
+/// density is: in the density's place of [`reconstruct`] (the PPM flattening still from the pressure and velocity).
+pub(crate) fn reconstruct_scalar(rec: Reconstruction, s: &[Prim5; 6], ys: &[f64; 6], axis: usize) -> (f64, f64) {
+    let t: [Prim5; 6] = std::array::from_fn(|k| {
+        let mut q = s[k];
+        q[0] = ys[k];
+        q
+    });
+    let (l, r) = reconstruct(rec, &t, axis);
+    (l[0], r[0])
 }
 
 #[cfg(test)]

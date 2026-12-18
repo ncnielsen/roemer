@@ -3,7 +3,8 @@
 //! these tests use the piecewise polytrope (SLy with a thermal part, FUKA's `Cold_PWPoly`) and the Γ-law. The
 //! runs' digests were recorded at the branch tip with the same run files (test rule 9 of the step-1 design) and are
 //! checked here: [`TIP_DIGESTS`]. The branch's own table run gave `8cdee8bd2050471a` (series fluid, track,
-//! constraints of `a_fuka_run_equals_superposed_table_stars`): to check when the tabulated EOS meets this import.
+//! constraints of `a_fuka_run_equals_superposed_table_stars`); with the tabulated EOS ported (0.10 step 2) its three
+//! table tests are restored at the end of this file, and that run gives the same digest.
 
 use super::*;
 use crate::fluid3d::Tov;
@@ -308,5 +309,124 @@ fn a_fuka_run_equals_superposed_stars() {
     write_values(&rf, &dir, &values, &moved, &eos, "Cold_PWPoly");
     let e = crate::runner::run(&rf, "bns", &d2, &[], |_| {}).unwrap_err();
     assert!(e.contains("bns.values"), "{e}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// ---- with a tabulated EOS (the branch's three table tests, restored with the tabulated EOS's port) ----
+
+/// A synthetic stellarcollapse table in a fresh directory (the cold polytrope K = 100, Γ = 2 with an ideal-gas
+/// thermal part, β-equilibrium Y_e(ρ), cold slice at 10⁻³ MeV; as the TOV star of a table's run-file test).
+fn table_dir(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    use crate::eos::tabulated::{model::IdealModel, synthetic};
+    let dir = scratch(tag);
+    let table = dir.join("synthetic.h5");
+    synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 31, 21], 1e-3).write_stellarcollapse(&table, 0.0).unwrap();
+    (dir, table)
+}
+
+const TABLE_REST: &str = "[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n";
+
+fn table_fluid(table: &Path) -> String {
+    format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n", table.display())
+}
+
+fn table_eos_of(rf: &crate::runfile::RunFile) -> Eos {
+    rf.initial_data.imported().unwrap().fuka.unwrap().eos.unwrap().build().unwrap()
+}
+
+/// The values format with a table: the synthetic binary read back with Y_e; the comparison with the table finds
+/// the data on its cold slice; FUKA's β-equilibrium at another temperature and a pressure 3 % off are refused; the
+/// fluid starts with the table's cold pressures.
+#[test]
+fn reads_a_synthetic_fuka_binary_with_a_table() {
+    let (dir, table) = table_dir("read-table");
+    let values = dir.join("bns.values");
+    let rf = crate::runfile::parse(&fuka_file(GRID, &values, "", &table_fluid(&table), TABLE_REST)).unwrap();
+    let eos = table_eos_of(&rf);
+    let stars = two_stars(&eos, 0.0);
+    let raw = write_values(&rf, &dir, &values, &stars, &eos, "grhayl_eos_tabulated");
+    let d = LoreneData::read(&values).unwrap();
+    let f = d.info.fuka.as_ref().unwrap();
+    assert!(f.has_ye && (f.t_beta / 1e-3 - 1.0).abs() < 1e-12);
+    let Eos::Tabulated(t) = &eos else { unreachable!() };
+    let (dp, de, dy) = eos_mismatch(&d, &eos);
+    println!("synthetic FUKA data against the table: |dp/p| {dp:.2e}, |d eps| {de:.2e}, |d Ye| {dy:.2e}");
+    assert!(dp < 1e-10 && de < 1e-12 && dy < 1e-13);
+    let spec = rf.initial_data.imported().unwrap();
+    let (d2, eos2) = LoreneData::load(&spec).unwrap();
+    assert!(eos2.is_tabulated());
+    let desc = d2.describe();
+    assert!(desc.contains("FUKA binary neutron star") && desc.contains("T_beta = 0.001000 MeV") && desc.contains("of Ye"), "{desc}");
+    let x = [-9.0, 0.0, 0.0];
+    assert!((d2.primitive(x)[4] / t.table.cold_pressure(d2.sample(x).unwrap().rho) - 1.0).abs() < 1e-14);
+    let mut hot = raw.clone();
+    hot.scalars[11] = 0.01;
+    hot.write(&values).unwrap();
+    assert!(LoreneData::load(&spec).unwrap_err().contains("T_beta"));
+    let mut off = raw.clone();
+    for p in off.arrays[21].iter_mut() {
+        *p *= 1.03;
+    }
+    off.write(&values).unwrap();
+    assert!(LoreneData::load(&spec).unwrap_err().contains("not the same equation of state"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// The run file's keys with a table: one level runs on the cell-centred fluid, the polytrope's `gamma` is refused
+/// beside it, and the table is one of the checkpoint identity's inputs (as the values file is).
+#[test]
+fn fuka_run_file_keys_with_a_table() {
+    let (dir, table) = table_dir("keys-table");
+    let one = "format = 2\n[grid]\nspacing = 1.0\npoints = 41\n";
+    let tab = fuka_file(one, &dir.join("x.values"), "", &table_fluid(&table), TABLE_REST);
+    let rf = crate::runfile::parse(&tab).unwrap();
+    assert!(crate::runner::refined_fluid_run(&rf));
+    assert!(crate::runfile::parse(&tab.replace("kind = \"fuka\"\n", "kind = \"fuka\"\ngamma = 2.0\n")).unwrap_err().contains("gamma"));
+    std::fs::write(dir.join("x.values"), b"").unwrap();
+    let inputs = crate::checkpoint::identity::inputs(&rf).unwrap();
+    assert!(inputs.iter().any(|i| i.path.ends_with("synthetic.h5")), "{:?}", inputs.iter().map(|i| &i.path).collect::<Vec<_>>());
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// A FUKA import with a table end to end: two levels with a chain of boxes about each star, coupled to Z4c,
+/// tracked; it equals `kind = "stars"` with the same table to round-off, the cells start with Y_e of the cold
+/// slice's β-equilibrium, and the series equal the branch tip's (digest `8cdee8bd2050471a`, recorded at
+/// feat/fuka-import 9d1102d).
+#[test]
+fn a_fuka_run_equals_superposed_table_stars() {
+    let (dir, table) = table_dir("run-table");
+    let values = dir.join("bns.values");
+    let rf = crate::runfile::parse(&fuka_file(GRID, &values, "", &table_fluid(&table), TABLE_REST)).unwrap();
+    let eos = table_eos_of(&rf);
+    let stars = two_stars(&eos, 0.0);
+    write_values(&rf, &dir, &values, &stars, &eos, "grhayl_eos_tabulated");
+    let ft = crate::runner::build_fluid_tree(&rf).unwrap();
+    let Eos::Tabulated(t) = eos else { unreachable!() };
+    let f1 = &ft.fluids[1][0];
+    let mid = (10 * 20 + 10) * 20 + 10;
+    assert!((f1.ye[mid] - t.table.cold_ye(f1.q[mid][0])).abs() < 1e-14, "Ye {} vs {}", f1.ye[mid], t.table.cold_ye(f1.q[mid][0]));
+    let st = format!(
+        "{GRID}[initial_data]\nkind = \"stars\"\nrho_atm = 1e-10\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n{}{TABLE_REST}",
+        table_fluid(&table)
+    );
+    let (a, b) = (dir.join("fuka"), dir.join("stars"));
+    crate::runner::run(&rf, "bns", &a, &[], |_| {}).unwrap();
+    crate::runner::run(&crate::runfile::parse(&st).unwrap(), "bns", &b, &[], |_| {}).unwrap();
+    let read = |p: &Path| crate::output::RunOutput::read(&p.join("bns.h5")).unwrap();
+    let (oa, ob) = (read(&a), read(&b));
+    let mut worst = 0.0f64;
+    for name in ["fluid", "track", "constraints"] {
+        let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
+        assert_eq!((&sa.columns, sa.rows.len()), (&sb.columns, sb.rows.len()));
+        for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+            for (x, y) in ra.iter().zip(rb) {
+                worst = worst.max((x - y).abs() / y.abs().max(1e-3));
+            }
+        }
+    }
+    let digest = series_digest(&oa, &["fluid", "track", "constraints"]);
+    println!("FUKA import with a table: largest difference from kind = \"stars\" {worst:.2e}; series digest {digest} (branch tip 8cdee8bd2050471a)");
+    assert!(worst < 1e-9, "imported and kind = \"stars\" differ by {worst:e}");
+    assert_eq!(digest, "8cdee8bd2050471a", "the table run's series differ from the branch tip's");
     std::fs::remove_dir_all(&dir).ok();
 }

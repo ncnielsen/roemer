@@ -28,6 +28,25 @@ All notable changes are recorded here. The format follows
   results and their checkpoint identities are unchanged.
 - `run::Ending` has a new variant, `EndedByObserver` (a run an observer ended, see Added): a `match` on it needs
   the arm.
+- Tabulated equations of state (0.10 step 2, the port of feat/tabulated-eos): `eos::Eos` has a new variant,
+  `Tabulated` (a `match` on it needs the arm); `runfile::EosSpec` has a new public field, `table` (code that builds it
+  with every field named adds `table: None`; its `Debug` form, part of the 0.9 checkpoint identity, is unchanged
+  without a table); `fluid3d::Tov` has a new public field, `table`. `[fluid.eos] kind` accepts `"tabulated"`, and
+  the message for another kind names both. A star with a tabulated EOS runs on the cell-centred fluid also on one
+  level (`runner::refined_fluid_run`); its checkpoints carry the sections `fluid.dye`, `fluid.ye` and `fluid.temp`,
+  and the table is one of the checkpoint identity's inputs (size and SHA-256: a changed table refuses resume and
+  branch). `[fluid.atmosphere] failed_recovery = "keep_density"` is refused with a table (its correction takes a
+  polytrope's cold ε, on the processor and the GPU alike).
+- The registry's built-in entries include `[neutrinos]` (a `SectionEntry` with a build function, for stars on
+  refinement boxes) and the observer `neutrinos`: an extension that registers either name is refused at start
+  (both owners named). `registry::Physics` has more methods, all with defaults (`check`, `memory_doubles_per_point`,
+  `setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `fields`), so extensions' tables are unaffected;
+  `ObserverEntry::requires` may name a table as `"[name]"`. `runner::build_fluid_tree` sets up the built-in tables'
+  physics (the leakage's initial sweeps) as a run does.
+- Magnetic fields (0.10 step 2, the port of the GRMHD branches): `runfile::EvolutionSpec` has a new public field,
+  `mhd` (its `Debug` form unchanged without it); `fields_output::BoxView` has two more fields, `rad` and `magnetic`;
+  `[fluid]` accepts the magnetic field's keys and the observer `magnetic`. A run with `[fluid] mhd = true` uses the
+  cell-centred fluid also on one level.
 
 ### Added
 - FUKA initial data (roadmap 0.10, for the frontier study's binary; ported from `feat/fuka-import` onto the run loop
@@ -156,6 +175,119 @@ All notable changes are recorded here. The format follows
   out); `extension::claimant` finds the extension that reads a file, and two extensions claiming one file is an
   error naming both (0.9 took the first). `roemer::cli::run_format_2_with` runs a file with a registry,
   `roemer::cli::extensions_listing` is the text of `roemer extensions`.
+- Tabulated nuclear equations of state (roadmap 0.10, first item): `[fluid.eos] kind = "tabulated"` with `table`
+  (a stellarcollapse.org HDF5 table, O'Connor & Ott 2010; read with the existing pure-Rust HDF5 dependency),
+  `cold_temperature`, `atm_temperature` (MeV, default 0.01) and `atm_ye` (default β-equilibrium), for `tov` and
+  `stars`; `roemer check` reads the table and checks densities and temperatures against it. Module
+  `eos::tabulated`: trilinear interpolation in (ln ρ, ln T, Y_e) of ln p, ln(ε + shift), ∂p/∂ρ|_ε, ∂p/∂ε|_ρ; the
+  temperature from ε by an exact inversion of the piecewise-linear interpolant (bisection over the temperature
+  nodes, then a linear solve); the primitive recovery of Palenzuela et al. 2015 (unknown hW, bracketed, Brent's
+  method), as used with tables by IllinoisGRMHD (Werneck et al. 2023) in the code family of the 0.10 reference
+  study (Wen et al. 2026, arXiv:2605.30548); the β-equilibrated cold slice (μ_e + μ_p − μ_n = 0) for TOV initial
+  data. The fluid evolves D Y_e (flux = flux of D × upwind Y_e, Plewa & Müller 1999; reconstructed like ρ; prolonged,
+  restricted and refluxed on refined grids, conserved to round-off) and keeps each cell's temperature. Tabulated runs
+  use the cell-centred fluid (also on one level). GPU: the table's device functions in `eos.cu` (the same
+  operations; Y_e and T carried in the states), D Y_e, Y_e and T in the refined-fluid kernels, bit for bit
+  (emulated: GF16 EOS values, GF17 a table star on two levels coupled and Cowling, GR23 Y_e across a refined box
+  with refluxing). The other equations of state are unchanged bit for bit (`Eos::Tabulated`, `Tabulated`,
+  `Table`, `Eos::enthalpy_t`, `CellFluid::dye`/`ye`/`temp`, `FluidTree::set_ye`/`total_ye`,
+  `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. Not yet:
+  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output.
+- Neutrino leakage (roadmap 0.10, the source layer of the M1 transport): `[neutrinos] scheme = "leakage"` (keys
+  `sweeps`, `initial_sweeps`, `initial_tolerance`, `diffusion_factor`, `processes`) with a tabulated EOS, and the
+  `neutrinos` observer (L, N and mean energy of ν_e, ν̄_e, ν_x). `[neutrinos]` is a built-in table of the extension
+  registry (a `SectionEntry` with a build function, `neutrinos::piece`) and `neutrinos` a built-in `ObserverEntry`;
+  the run loop, the runner and the run-file reader have no neutrino code (0.10 step 2, design section 4). The
+  physics is switched on in the fluid tree through `Physics::setup_fluid` (its note in the output's attribute
+  `neutrinos`), and the optical depths are the checkpoint section `leakage.tau`. Module `neutrinos`: the scheme of
+  the 0.10 reference study's code family (THC's rates after Galeazzi et al. 2013 and Radice et al. 2016;
+  IllinoisGRMHD's NRPyLeakage, Werneck et al. 2023): Ruffert, Janka & Schäfer 1996 (A&A 311, 532) appendices A and
+  B for the opacities and the β-process, pair-annihilation and plasmon-decay rates with their blocking factors,
+  bremsstrahlung after Burrows et al. 2006 as NRPyLeakage, Fermi integrals of Takahashi et al. 1978, effective rates
+  with t_diff = 6 τ²/(cκ), optical depths by the path of least resistance of Neilsen et al. 2014 (face neighbours,
+  Jacobi sweeps; converged over all levels at the start, one sweep per box step; ghost cells from the parent,
+  restriction by means). Coupling operator split at the start of each box step as THC (Radice et al. 2016, app. B):
+  τ and D Y_e semi-implicit, S_i explicit; refluxing untouched; the leaked neutrinos are not in the stress-energy.
+  The nucleons' phase-space factors Y_np, Y_pn (A13–A14) take η_n − η_p = (μ̂ − Q)/T, the table's μ̂ = μ_n − μ_p
+  containing Q = m_n − m_p (review of 16 Dec 2026, item 4.1, by the author with the assistance of an AI; capped at
+  the free fractions as NRPyLeakage). The table's composition block (`mu_e`, `mu_p`, `mu_n`, `Xn`, `Xp`,
+  interpolated trilinearly: `Table::composition_at`, `Table::set_composition`). Without the section runs and
+  checkpoints are unchanged. GPU: `leakage.cu` (the same operations; exponentials by `eos_exp`, the constants from
+  the host), the composition in `eos.cu`, bit for bit (emulated: device functions, one level, refined, coupled and
+  Cowling). Tests: rates against Ruffert et al. written out independently (4 × 10⁻¹⁴), Fermi integrals against
+  quadrature, a uniform sphere's optical depth, NRPyLeakage's optically thin gas against the one-zone equations,
+  zero rates bit for bit, the energy and lepton budget against the luminosities, a run file stopped and resumed,
+  LS220 (ignored test). Guide: new page "Neutrinos: leakage".
+- Two-moment (M1) neutrino transport (roadmap 0.10), after THC_M1 (Radice et al. 2022, arXiv:2111.14858, the
+  scheme of the 0.10 reference study Wen et al. 2026): `[neutrinos] scheme = "m1"` (keys `processes`, `closure`,
+  `opacity_correction`, `correction_max`, `tolerance`, `iterations`, `initial`, `weak_equilibrium`), the
+  `neutrinos` observer with `radii`/`n_theta` (luminosity, number rate and mean energy per species through spheres,
+  then the counts `m1_fallbacks` and `m1_failures`), `fields` `nu_E` and `nu_flux_factor`. On the registry as the
+  second scheme of the built-in `[neutrinos]` (`neutrinos::piece::NeutrinoSpec`): `Physics::setup_fluid` switches it
+  on, the radiation is in the checkpoint sections `m1.rad`, `m1.chi`, `m1.boundary` (what left through the outer
+  boundary) and `m1.counters` (the fallbacks and failed implicit solves, also the output's attributes), and
+  `Physics::fields` names the radiation's fields for the `fields` observer. Module `m1`: gray E, F_i and N of ν_e,
+  ν̄_e, ν_x (lab frame, densitized), the Minerbo closure with the flux factor of the fluid frame (bracketed root,
+  Illinois method), the two-substep IMEX scheme of R22 eq. 23 with the collisional sources implicit per cell (Newton
+  with R22's Jacobian, eqs. 33–48; χ = 1/3 fallback; where that fails too, R22's fluid-frame estimate, counted apart
+  as `m1_failures`: review 4.3), N by eq. 31, the asymptotic-preserving flux (eqs. 24–30, with the odd–even fix),
+  metric terms; opacities and emissivities from the leakage's rates with equilibrium neutrinos, Kirchhoff's law, the
+  opacity correction (ε/ε_eq)², R22's second blackbody at the weak equilibrium of matter and trapped neutrinos
+  (sec. 3.2.2 ii–iii, eqs. 90–91: review 4.4); exchange with τ, S_i, D Y_e conservative to round-off (where τ would
+  go negative the changes of E and F are scaled down, where Y_e would leave the table those of N_νe and N_ν̄e,
+  apart); the radiation's stress-energy in Z4c's source; on refined grids prolongation with limits, restriction,
+  refluxing; `FluidTree::enable_m1`, `radiation_total`, `conserved_with_radiation`, `m1_left`, `m1_luminosities`,
+  `m1_crossing`. GPU: `m1.cu` (the same operations), bit for bit (emulated: device functions, also as C++; one level;
+  refined, coupled and Cowling, zero rates); a run on the GPU refreshes the processor's cells' metric when it
+  downloads the state with M1 or leakage (off Cowling), so the observers read the downloaded state's metric. Tests
+  (R22 sec. 4): closure limits, Jacobian, equilibration, diffusion (static, moving), a beam through a velocity jump,
+  shadow, homogeneous sphere, conservation, refluxing, zero rates, matter at the table's edge of Y_e on two levels,
+  a failed implicit solve, the weak equilibrium in one long step, LS220 hot star on one and two levels to t = 60
+  (ignored test). Not yet: explicit thin-limit sources, redshifted luminosities.
+- FUKA data with a tabulated EOS (`kind = "fuka"` with `[fluid.eos] kind = "tabulated"`): the data are checked
+  against the table's cold, β-equilibrated slice (pressure, ε, Y_e; FUKA's `T_beta` against `cold_temperature`;
+  the largest density against the table's), the fluid starts with the table's cold pressures and Y_e, and such runs
+  use the cell-centred fluid also on one level; the table is one of the checkpoint identity's inputs. The FUKA
+  branch's three table tests are restored; its table run equals the branch tip's series (digest `8cdee8bd2050471a`).
+- Magnetic fields: ideal GRMHD on the cell-centred fluid (roadmap 0.10, for the frontier study's magnetised binary
+  of Wen et al. 2026, arXiv:2605.30548), with the methods that paper's IllinoisGRMHD uses (Etienne et al. 2015,
+  arXiv:1501.07276): the vector potential A_i on the cell edges and Φ̃ = √γΦ on the vertices in the generalized
+  Lorenz gauge, B̃ = curl A on the faces (∇·B̃ at round-off in every cell of every box), the two-dimensional HLL
+  electric field at the edges, Valencia GRMHD fluxes and sources with HLLE, the primitive recovery of Palenzuela et
+  al. 2015; on refined grids A prolonged by IGM's third-order line-averaged operator and restricted as line averages;
+  level-0 ghost A_i, Φ̃ extrapolated linearly (`a_outer = "fixed"` holds them); IGM's W ≤ 10 (`w_max`) and pressure
+  limits (`p_limits`) after the magnetised recovery. With a tabulated EOS (grmhd-tables): the magnetised recovery,
+  fluxes, sources and stress-energy at each state's Y_e and T, D Y_e advected and refluxed by the magnetised faces.
+  Run files: the keys of main's `[fluid]` table (laid out for them in 0.9), `mhd = true` with `a_b`, `b_max` or
+  `e_mag`, `n_s`, `p_cut`, `xi`, `w_max`, `p_limits`, `a_outer`; the built-in observer `magnetic` (E_mag, max and L2 of
+  ∇·B̃, max |B|); the `fields` observer's `B`, `b2`, `divB`. The magnetic state is the checkpoint section `mhd.mag`,
+  the field's keys are in identity v2 (initial field in the state, the numerics in the numerics). B = 0 gives the
+  hydrodynamic run bit for bit; runs without the field are unchanged. Collapse safeguards on the magnetised path
+  (review 4.2): a magnetised face whose flux or speeds are not finite carries no flux, a non-finite electric field
+  or rate of A_i is zero, a non-finite state or field is a failed recovery; main's covered-cell and strong-field
+  resets apply to the magnetised recovery too, counted by main's `Resets` controller with the hydrodynamic ones.
+  With neutrinos (try/grmhd-m1-2, review 4.5): M1's and the leakage's τ ≥ 0 limits act on the fluid's part of τ
+  (τ minus the field's energy); a magnetised hot star with M1 or leakage runs, CPU and GPU equal bit for bit. GPU:
+  `mhd.cu`, every operation as on the processor (emulated tests GF18–GF21, GR24 and the combination's); the fluid
+  tree's kernels come from one list per module (`kernel_set!`, each by name). Tests: Del Zanna et al. 2007's Alfvén
+  wave, Balsara's test 1 against the exact solution, the field loop of Gardiner & Stone 2005 (and an ignored
+  energy study after Beckwith & Stone 2011), a twisted field across a refinement boundary, magnetised TOV stars
+  (Γ-law, SLy, a table), B = 0 against the hydrodynamics bit for bit, run files stopped and resumed. Not counted in
+  the rest-mass budget yet: the cells IllinoisGRMHD's limits change. Guide: "Magnetic fields".
+- Hot stars of a tabulated EOS at constant entropy and Y_e (0.10, the test adopted from the arXiv digest of 16 Dec):
+  module `eos::isentrope` (`Isentrope`: the table's slice at fixed specific entropy s and Y_e, T from s by the exact
+  inversion of the interpolant, p(ρ) and e(ρ) on a grid in ln ρ, ending where the slice reaches the table's lowest
+  temperature) and `Tov::solve_isentrope` (the existing TOV integration with a radial step and a surface density of
+  its own). Tables now keep their `entropy` dataset when they have one (`Table::entropy_at`, `y_of_entropy`,
+  `with_entropy`, `has_entropy`; written by `write_stellarcollapse`); new field `Tov::isentrope`. The cold stars are
+  unchanged bit for bit. Check against Cheong & Rosswog 2026 (arXiv:2612.07422, sec. 3.1, Figs. 1 and 3) with the
+  SFHo table of stellarcollapse.org (ignored test `sfho_hot_stars`, `NR_EOS_TABLE=path`): at ρ_c = 10¹¹ g/cm³,
+  Y_e = 0.05, T_c = 1.0 to 5.0 MeV the twelve rest masses of their Fig. 3 within 0.5 % (their two digits), except
+  T_c = 1.0 MeV, 0.2601 against 0.25; the smallest rest mass of their scan (ρ_c = 10¹⁰, 10¹¹; Y_e = 0.05, 0.10)
+  0.2601 M☉ at ρ_c = 10¹¹, Y_e = 0.05, T_c = 1.0 MeV against their ≈ 0.254 (2.4 % above); at T_c = 2.6 MeV
+  1.3264 M☉ and 400.5 km against 1.3244 M☉ and 387 km (the paper does not state its surface; with the surface at
+  2 × 10⁸ g/cm³: 1.3250 M☉, 388.4 km). Unit test: a synthetic ideal-gas table with an ideal-gas entropy, whose
+  isentrope is a polytrope, gives the polytrope's TOV star (M and M_rest to 2 × 10⁻⁷).
 
 ### Added (fundamental fields; planned for 0.11, shipped in 0.10 by the Author's decision of 18 Dec 2026)
 - The run-file pieces of boson and Proca stars are entries of the registry (0.10 step 2: the branches written against

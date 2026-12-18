@@ -175,7 +175,7 @@ impl Observer for StarObserver {
                     let w = u[(ix * n + iy) * n + iz];
                     ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
                 };
-                let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src) };
+                let view = crate::fields_output::BoxView { level: 0, index: 0, grid: &fz.grid, origin: [0.0; 3], fluid: Some(&fz.fluid.q), source: Some(&src), rad: None, magnetic: None };
                 self.fields.as_ref().expect("a fields observer").observe(cx.out, t, &[view])?;
                 return Ok(None);
             }

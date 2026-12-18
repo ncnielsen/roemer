@@ -310,6 +310,7 @@ impl RawFuka {
 /// pressure is checked against (Γ − 1)ρε, as LORENE's).
 fn cold_of(eos: &Eos, rho: f64) -> Option<(f64, f64)> {
     match eos {
+        Eos::Tabulated(t) => Some((t.table.cold_pressure(rho), t.table.cold_eps(rho))),
         Eos::Hybrid(h) => {
             let (p, e, _) = h.cold.cold(rho);
             Some((p, e))
@@ -319,8 +320,9 @@ fn cold_of(eos: &Eos, rho: f64) -> Option<(f64, f64)> {
 }
 
 /// Y_e of the evolution EOS's β-equilibrium at ρ on its cold slice (a table's); None for EOSs without Y_e.
-fn cold_ye(eos: &Eos, _rho: f64) -> Option<f64> {
+fn cold_ye(eos: &Eos, rho: f64) -> Option<f64> {
     match eos {
+        Eos::Tabulated(t) => Some(t.table.cold_ye(rho)),
         Eos::Hybrid(_) | Eos::GammaLaw(_) => None,
     }
 }
@@ -329,6 +331,7 @@ fn cold_ye(eos: &Eos, _rho: f64) -> Option<f64> {
 /// `T_beta`); None for EOSs without temperature.
 fn cold_temperature(eos: &Eos) -> Option<f64> {
     match eos {
+        Eos::Tabulated(t) => Some(t.table.t_cold),
         Eos::Hybrid(_) | Eos::GammaLaw(_) => None,
     }
 }
@@ -336,6 +339,7 @@ fn cold_temperature(eos: &Eos) -> Option<f64> {
 /// The highest density the evolution's EOS covers (a table's); None: no limit.
 fn highest_density(eos: &Eos) -> Option<f64> {
     match eos {
+        Eos::Tabulated(t) => Some(t.table.ranges()[0].1),
         Eos::Hybrid(_) | Eos::GammaLaw(_) => None,
     }
 }

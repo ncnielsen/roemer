@@ -190,6 +190,37 @@ pub trait Physics: Send + Sync {
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         None
     }
+    /// Checks against the whole run file (when it is read, after the table's own keys): for example a table that
+    /// needs a tabulated equation of state.
+    fn check(&self, _rf: &RunFile) -> Result<(), String> {
+        Ok(())
+    }
+    /// The extra memory per point of the boxes, in doubles (for `roemer check` and the memory estimate).
+    fn memory_doubles_per_point(&self) -> f64 {
+        0.0
+    }
+    /// Stars on refinement boxes ([`SystemKind::FluidTree`]): after the fluid tree is built (and before a checkpoint
+    /// is restored), switch the physics on in it. Returns a note that goes into the output as the attribute named
+    /// after the table, and into the log.
+    fn setup_fluid(&self, _ft: &mut crate::fluid_tree::FluidTree, _rf: &RunFile) -> Result<Option<String>, String> {
+        Ok(None)
+    }
+    /// The physics' own state in the fluid tree, as named checkpoint sections (for example `leakage.tau`, `m1.rad`:
+    /// box by box in the tree's order, f64 sections are checked for finite values before a checkpoint is written).
+    fn save_fluid(&self, _ft: &crate::fluid_tree::FluidTree) -> Vec<crate::checkpoint::Section> {
+        Vec::new()
+    }
+    /// The state of [`Physics::save_fluid`] back into the fluid tree, after its boxes are rebuilt from a checkpoint
+    /// (resumed or branched).
+    fn restore_fluid(&self, _ft: &mut crate::fluid_tree::FluidTree, _ck: &crate::checkpoint::Checkpoint) -> Result<(), String> {
+        Ok(())
+    }
+    /// At the end of a run and when it fails: notes of the physics' state into the output's attributes (counters).
+    fn note_fluid(&self, _ft: &crate::fluid_tree::FluidTree, _out: &mut crate::output::RunOutput) {}
+    /// Names the `fields` observer can write because this physics is on (for example the radiation's).
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
+    }
 }
 
 /// Builds an extension's initial data from its `[initial_data]` table (without `kind`).
@@ -224,7 +255,8 @@ pub struct ObserverEntry {
     pub keys: &'static [KeySpec],
     /// The systems it observes.
     pub systems: &'static [SystemKind],
-    /// The `[initial_data]` kinds it needs (one of them); empty: any.
+    /// The `[initial_data]` kinds it needs (one of them), or a top-level table written `"[name]"` (all of those);
+    /// empty: any.
     pub requires: &'static [&'static str],
     pub doc: &'static str,
     /// `None`: a built-in kind, made by the systems themselves.
@@ -367,7 +399,9 @@ impl Registry {
         if e.build.is_none() && self.owner != BUILTIN {
             return Err(format!("run-file table '{}': an extension's entry needs a build function", e.table));
         }
-        if e.build.is_some() && e.systems != [SystemKind::VacuumTree] {
+        // (the built-in tables with build functions, `[neutrinos]`, apply to stars on refinement boxes: their physics
+        // lives in the core crates, where the fluid tree and the GPU crate know it)
+        if e.build.is_some() && e.systems != [SystemKind::VacuumTree] && self.owner != BUILTIN {
             return Err(format!("run-file table '{}': an extension's tables apply to vacuum_tree in 0.10 (systems = [SystemKind::VacuumTree])", e.table));
         }
         self.sections.push((self.owner, e));
@@ -529,6 +563,9 @@ impl Registry {
                 return Err(format!("[evolution] device = \"gpu\": initial data kind \"{kind}\" run on the processor only (its entry does not declare GPU support)"));
             }
         }
+        for (name, p) in self.physics_of(rf)? {
+            p.check(rf).map_err(|e| if e.starts_with('[') { e } else { format!("[{name}] {e}") })?;
+        }
         for name in rf.sections.keys() {
             let e = self.section_entry(name).ok_or_else(|| self.unknown_section(name))?;
             if rf.evolution.device == "gpu" && !e.gpu {
@@ -546,8 +583,12 @@ impl Registry {
             if !e.systems.contains(&system) {
                 return Err(format!("[[observe {}]] {}: observes {} runs, and this file runs as {}", i + 1, o.kind, systems_text(e.systems), system.name()));
             }
-            if !e.requires.is_empty() && !e.requires.contains(&d_kind(rf)) {
-                return Err(format!("[[observe {}]] {}: needs [initial_data] kind = {}", i + 1, o.kind, e.requires.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(" or ")));
+            let (tables, kinds): (Vec<&str>, Vec<&str>) = e.requires.iter().partition(|r| r.starts_with('['));
+            if let Some(t) = tables.iter().find(|t| !rf.sections.contains_key(t.trim_start_matches('[').trim_end_matches(']'))) {
+                return Err(format!("[[observe {}]] {}: needs {t}", i + 1, o.kind));
+            }
+            if !kinds.is_empty() && !kinds.contains(&d_kind(rf)) {
+                return Err(format!("[[observe {}]] {}: needs [initial_data] kind = {}", i + 1, o.kind, kinds.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(" or ")));
             }
         }
         Ok(())

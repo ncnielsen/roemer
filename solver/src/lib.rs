@@ -77,13 +77,16 @@ pub mod initial_data;
 pub mod linear;
 /// Binary-neutron-star initial data imported from LORENE (evaluated by the external tool `lorene-export`).
 pub mod lorene;
+pub mod m1;
 pub mod matter;
 pub mod output;
 pub mod extension;
 /// The failure snapshot of a stopped refined fluid run: the offending box's state, its parent's and the last fine steps'.
 pub mod failure;
 pub mod maxwell;
+pub mod mhd;
 pub mod multigrid;
+pub mod neutrinos;
 pub mod poisson;
 /// A complex massive vector (Proca) field as built-in matter, its Noether charge, and Proca stars ([`proca::star`]).
 pub mod proca;

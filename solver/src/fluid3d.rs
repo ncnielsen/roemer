@@ -176,7 +176,7 @@ impl Atmosphere {
 
     /// The pointwise physics with the floor `rho` (the local ρ_atm(x)) and this treatment.
     pub(crate) fn valencia<'a>(&self, eos: &'a Eos, rho: f64) -> Valencia<'a> {
-        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16), keep_density: self.failed_recovery == FailedRecovery::KeepDensity }
+        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16), keep_density: self.failed_recovery == FailedRecovery::KeepDensity, ye: 0.0, ye_r: 0.0, lt: 0.0, lt_r: 0.0 }
     }
 }
 
@@ -534,6 +534,14 @@ pub(crate) struct Valencia<'a> {
     pub(crate) p_min: f64,
     /// A failed recovery below `reset_below` keeps D ([`FailedRecovery::KeepDensity`]) instead of the atmosphere.
     pub(crate) keep_density: bool,
+    /// The electron fraction of the state the functions act on (a tabulated EOS's third variable; unused by the
+    /// others), and of the right state of a face's Riemann problem ([`Valencia::hlle`], [`Valencia::hllc`]) or of
+    /// the cell above the face (the positivity limiter).
+    pub(crate) ye: f64,
+    pub(crate) ye_r: f64,
+    /// The same for y = ln T (MeV): a table's states carry their temperature ([`crate::fluid_cells`]).
+    pub(crate) lt: f64,
+    pub(crate) lt_r: f64,
 }
 
 impl<'a> Valencia<'a> {
@@ -549,12 +557,24 @@ impl<'a> Valencia<'a> {
         self.eos.atm_pressure(self.rho_atm)
     }
 
+    /// The same physics for the state (Y_e, ln T) = (`ye`, `lt`) (left), and (`ye_r`, `lt_r`) (right).
+    #[inline]
+    pub(crate) fn with_state(self, ye: f64, lt: f64, ye_r: f64, lt_r: f64) -> Self {
+        Self { ye, ye_r, lt, lt_r, ..self }
+    }
+
+    /// The physics of the right state (its Y_e and T as the state's).
+    #[inline]
+    pub(crate) fn right(self) -> Self {
+        Self { ye: self.ye_r, lt: self.lt_r, ..self }
+    }
+
     pub(crate) fn to_cons(self, m: &Metric, q: &Prim5) -> Cons5 {
         let v = [q[1], q[2], q[3]];
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
         let w2 = 1.0 / (1.0 - v2);
-        let h = self.eos.enthalpy(q[0], q[4]);
+        let h = self.eos.enthalpy_t(q[0], q[4], self.ye, self.lt);
         let rhw2 = q[0] * h * w2;
         let d = q[0] * w2.sqrt();
         [m.sqrtg * d, m.sqrtg * rhw2 * vl[0], m.sqrtg * rhw2 * vl[1], m.sqrtg * rhw2 * vl[2], m.sqrtg * (rhw2 - q[4] - d)]
@@ -600,7 +620,7 @@ impl<'a> Valencia<'a> {
         // the cold recovery's speed when it is capped (then v^i = S^i v/|S|, else S^i/(τ + D + p) as before)
         let mut capped: Option<f64> = None;
         let mut cold: Option<Path> = None;
-        let q1 = match self.eos.to_prim_with_floor(&crate::fluid::Cons { d, s: smag, tau }, guess[4], self.p_min) {
+        let q1 = match self.eos.to_prim_with_floor_y(&crate::fluid::Cons { d, s: smag, tau }, guess[4], self.p_min, self.ye) {
             Ok(q) => q,
             // at low density (the star's surface layer) a failed recovery is reset to atmosphere;
             // inside the matter it is an error
@@ -622,7 +642,7 @@ impl<'a> Valencia<'a> {
             // apparent horizon: what happens there cannot reach the outside)
             Err(_) if d < self.cold_below || m.alpha < COLLAPSED_LAPSE => {
                 cold = Some(if d < self.cold_below { Path::Cold } else { Path::ColdCollapsed });
-                let p = self.eos.cold_recovery_pressure(d);
+                let p = self.eos.cold_recovery_pressure_y(d, self.ye);
                 let e = tau + d + p;
                 // the speed at most that of Lorentz factor COLD_RECOVERY_MAX_LORENTZ (IllinoisGRMHD's
                 // GAMMA_SPEED_LIMIT), the velocity too: a state that failed with |S| near τ + D would otherwise move
@@ -714,8 +734,8 @@ impl<'a> Valencia<'a> {
         // characteristic speeds (Font et al.)
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum::<f64>().min(1.0 - 1e-15);
-        let h = self.eos.enthalpy(q[0], q[4]);
-        let c2 = self.eos.cs2(q[0], q[4], h).min(1.0);
+        let (_, c2) = self.eos.enthalpy_cs2_t(q[0], q[4], self.ye, self.lt);
+        let c2 = c2.min(1.0);
         let gaa = m.gi[SYM[a][a]];
         let root = (c2 * (1.0 - v2) * (gaa * (1.0 - v2 * c2) - v[a] * v[a] * (1.0 - c2))).max(0.0).sqrt();
         let den = 1.0 - v2 * c2;
@@ -730,7 +750,7 @@ impl<'a> Valencia<'a> {
         let vl = lower(&m.g, v);
         let v2: f64 = (0..3).map(|i| v[i] * vl[i]).sum();
         let w2 = 1.0 / (1.0 - v2);
-        let h = self.eos.enthalpy(q[0], q[4]);
+        let h = self.eos.enthalpy_t(q[0], q[4], self.ye, self.lt);
         let rhw2 = q[0] * h * w2;
         let sup = |j: usize, k: usize| rhw2 * v[j] * v[k] + q[4] * m.gi[SYM[j][k]];
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
@@ -818,6 +838,10 @@ pub struct Tov {
     pub gamma: f64,
     /// The cold piecewise polytrope, if the star has one ([`Tov::solve_cold`]).
     pub cold: Option<crate::eos::PiecewisePolytrope>,
+    /// The tabulated EOS, if the star is its β-equilibrated cold slice ([`Tov::solve_table`]).
+    pub table: Option<&'static crate::eos::tabulated::Table>,
+    /// The isentropic slice of a table, if the star is hot ([`Tov::solve_isentrope`]).
+    pub isentrope: Option<std::sync::Arc<crate::eos::isentrope::Isentrope>>,
     /// Areal radius, mass, potential ν (α = e^ν), pressure; on a fine radial grid to the surface.
     r: Vec<f64>,
     rbar: Vec<f64>,
@@ -854,12 +878,44 @@ impl Tov {
         match eos {
             crate::eos::Eos::GammaLaw(g) => Self::solve(k, g.gamma, rho_c),
             crate::eos::Eos::Hybrid(h) => Self::solve_cold(&h.cold, rho_c),
+            crate::eos::Eos::Tabulated(t) => Self::solve_table(t.table, rho_c),
         }
+    }
+
+    /// The star of a tabulated EOS's cold slice in β-equilibrium (temperature T_cold, Y_e^β(ρ): see
+    /// [`crate::eos::tabulated`]) with central density `rho_c`.
+    pub fn solve_table(table: &'static crate::eos::tabulated::Table, rho_c: f64) -> Self {
+        let p_c = table.cold_pressure(rho_c);
+        let mut s = Self::integrate(0.0, 0.0, None, rho_c, p_c, |p| {
+            let rho = table.cold_rho_of_p(p);
+            rho * (1.0 + table.cold_eps(rho))
+        }, |p| table.cold_rho_of_p(p));
+        s.table = Some(table);
+        s
+    }
+
+    /// The hot star of an isentropic slice of a table ([`crate::eos::isentrope`]: constant entropy and Y_e) with
+    /// central density `rho_c`. The surface is where the density falls to `rho_surface` (the pressure to the slice's
+    /// pressure there; below the slice's lowest density: its lowest density). A hot slice's pressure does not vanish
+    /// within a table, so the surface is a choice. Radial step `dr` (the cold solvers' is 10⁻⁴; hot stars are hundreds
+    /// of kilometres across).
+    pub fn solve_isentrope(ise: std::sync::Arc<crate::eos::isentrope::Isentrope>, rho_c: f64, rho_surface: f64, dr: f64) -> Self {
+        let p_c = ise.pressure(rho_c);
+        let p_stop = ise.pressure(rho_surface.max(ise.rho_range().0));
+        let mut s = Self::integrate_to(0.0, 0.0, None, rho_c, p_c, |p| ise.energy_density_of_p(p), |p| ise.rho_of_p(p), dr, p_stop);
+        s.isentrope = Some(ise);
+        s
     }
 
     /// The total energy density ρ(1 + ε) at rest-mass density ρ and pressure p of the star (the matter of an XCTS
     /// solve).
     pub fn energy_density(&self, rho0: f64, p: f64) -> f64 {
+        if let Some(ise) = &self.isentrope {
+            return ise.energy_density(rho0);
+        }
+        if let Some(t) = self.table {
+            return rho0 * (1.0 + t.cold_eps(rho0));
+        }
         match &self.cold {
             None => rho0 + p / (self.gamma - 1.0),
             Some(c) => rho0 * (1.0 + c.cold(rho0).1),
@@ -868,6 +924,12 @@ impl Tov {
 
     /// The equation of state in words.
     pub fn describe_eos(&self) -> String {
+        if let Some(ise) = &self.isentrope {
+            return format!("tabulated {} (isentropic slice s = {} kB/baryon, Ye = {})", ise.source, ise.s, ise.ye);
+        }
+        if let Some(t) = self.table {
+            return format!("tabulated {} (cold slice T = {} MeV, beta-equilibrium)", t.source, t.t_cold);
+        }
         match &self.cold {
             None => format!("K = {}, Gamma = {}", self.k, self.gamma),
             Some(c) => format!("piecewise polytrope ({} pieces)", c.n),
@@ -876,7 +938,13 @@ impl Tov {
 
     /// The TOV integration with the total energy density e(p) and the rest-mass density ρ(p) of the cold EOS.
     fn integrate(k: f64, gamma: f64, cold: Option<crate::eos::PiecewisePolytrope>, rho_c: f64, p_c: f64, eos_e: impl Fn(f64) -> f64, rho_of: impl Fn(f64) -> f64) -> Self {
-        let dr = 1e-4;
+        Self::integrate_to(k, gamma, cold, rho_c, p_c, eos_e, rho_of, 1e-4, 0.0)
+    }
+
+    /// [`Tov::integrate`] with the radial step `dr`, ending where the pressure falls to `p_stop` (0: to zero or to
+    /// 10⁻¹⁴ p_c, the cold stars').
+    #[allow(clippy::too_many_arguments)]
+    fn integrate_to(k: f64, gamma: f64, cold: Option<crate::eos::PiecewisePolytrope>, rho_c: f64, p_c: f64, eos_e: impl Fn(f64) -> f64, rho_of: impl Fn(f64) -> f64, dr: f64, p_stop: f64) -> Self {
         let rhs = |r: f64, y: [f64; 5]| -> [f64; 5] {
             // y = (m, p, ν, ln(r̄/r), rest mass); ln(r̄/r) rather than ln r̄, whose derivative 1/r is singular at
             // the centre (its first RK4 steps were off by 10⁻³, which put a kink into ψ⁴ at the central point)
@@ -905,7 +973,7 @@ impl Tov {
             let y4: [f64; 5] = std::array::from_fn(|i| y[i] + dr * k3[i]);
             let k4 = rhs(r + dr, y4);
             let next: [f64; 5] = std::array::from_fn(|i| y[i] + dr / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
-            if next[1] <= 0.0 {
+            if next[1] <= p_stop {
                 break;
             }
             y = next;
@@ -922,7 +990,7 @@ impl Tov {
         let shift_nu = 0.5 * (1.0 - 2.0 * mass / radius).ln() - y[2];
         let rbar: Vec<f64> = rbs.iter().zip(&rs).map(|(l, r)| r * (l + shift_ln).exp()).collect();
         let nu: Vec<f64> = nus.iter().map(|v| v + shift_nu).collect();
-        Self { k, gamma, cold, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s, rest_mass: y[4] }
+        Self { k, gamma, cold, table: None, isentrope: None, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s, rest_mass: y[4] }
     }
 
     /// Tags for adaptive refinement (roadmap 7f): a matter model asks for finer boxes over its surface, the
@@ -949,9 +1017,11 @@ impl Tov {
             (lerp(&self.r), lerp(&self.nu), lerp(&self.p).max(0.0))
         };
         let psi4 = if rb > 0.0 { (r / rb).powi(2) } else { (self.r[1] / self.rbar[1]).powi(2) };
-        let rho = match &self.cold {
-            None => (p / self.k).powf(1.0 / self.gamma),
-            Some(c) => c.rho_of_p(p),
+        let rho = match (&self.cold, self.table) {
+            _ if self.isentrope.is_some() => if p > 0.0 { self.isentrope.as_ref().map_or(0.0, |i| i.rho_of_p(p)) } else { 0.0 },
+            (_, Some(t)) => if p > 0.0 { t.cold_rho_of_p(p) } else { 0.0 },
+            (None, None) => (p / self.k).powf(1.0 / self.gamma),
+            (Some(c), None) => c.rho_of_p(p),
         };
         (([psi4, 0.0, 0.0, psi4, 0.0, psi4], [0.0; 6], nu.exp(), [0.0; 3]), [rho, 0.0, 0.0, 0.0, p])
     }

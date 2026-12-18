@@ -11,7 +11,8 @@
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
 //! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
 //! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::waveforms`], each sphere on the finest level that holds it) |
-//! | `fields` | `fields` (alpha, chi, K, H; + rho for stars), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
+//! | `neutrinos` (stars with `[neutrinos]`) | leakage: —; M1: `radii` ([0.8 × the coarsest half-width]), `n_theta` (16) | leakage: t, L_nue, L_anue, L_nux (erg/s, emitted by the matter), N_nue, N_anue, N_nux (1/s), E_nue, E_anue, E_nux (mean energies, MeV); M1: t, then per radius r the same nine as `r<r>_L_nue` … (through the sphere) |
+//! | `fields` | `fields` (alpha, chi, K, H; + rho for stars; + nu_E, nu_flux_factor with M1), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
 //! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies
@@ -109,9 +110,15 @@ pub(crate) fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
     r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
 }
 
-/// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`.
+/// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`,
+/// a magnetised star (`[fluid] mhd = true`, roadmap 0.10: the field lives on the cell-centred fluid's boxes, one
+/// level included), or a star with a tabulated EOS (roadmap 0.10: D Y_e is evolved by the cell-centred fluid only, so
+/// a table runs there on one level too).
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
-    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1)
+    // (FUKA data with a table too: their Y_e is evolved by the cell-centred fluid)
+    let fuka_table = rf.initial_data.imported().and_then(|l| l.fuka).and_then(|f| f.eos).is_some_and(|e| e.table.is_some());
+    let tabulated = matches!(&rf.initial_data, InitialDataSpec::Tov { eos: Some(e), .. } if e.table.is_some()) || fuka_table;
+    matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || rf.evolution.mhd.is_some() || tabulated
 }
 
 /// The checks of a refined fluid run's stars that need no data ([`refined_fluid::check_stars`]): for `roemer
@@ -123,7 +130,12 @@ pub(crate) fn check_refined_stars(rf: &RunFile) -> Result<(), String> {
 /// The boxes of a refined fluid run (`refined_fluid_run`) with the stars' spacetime and fluid on every box.
 pub fn build_fluid_tree(rf: &RunFile) -> Result<crate::fluid_tree::FluidTree, String> {
     refined_fluid::check_stars(rf)?;
-    refined_fluid::build_fluid_tree(rf)
+    let mut ft = refined_fluid::build_fluid_tree(rf)?;
+    // the physics of the built-in registry tables (`[neutrinos]`), as a run sets them up
+    for (table, p) in builtin().physics_of(rf)? {
+        p.setup_fluid(&mut ft, rf).map_err(|e| format!("[{table}] {e}"))?;
+    }
+    Ok(ft)
 }
 
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
@@ -530,7 +542,12 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
     let star = rf.initial_data.is_star();
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind == "fields" {
-            crate::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+            let spec = crate::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+            if rf.evolution.mhd.is_none()
+                && let Some(f) = spec.fields.iter().find(|f| crate::fields_output::MAGNETIC_FIELDS.contains(&f.as_str()))
+            {
+                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1));
+            }
         }
     }
     for (i, o) in rf.observe.iter().enumerate() {
@@ -602,7 +619,9 @@ fn fields_per_point(rf: &RunFile, reg: &Registry) -> f64 {
 pub(crate) fn memory_estimate_gb_in(rf: &RunFile, reg: &Registry) -> f64 {
     let pts = total_points(rf, reg) as f64;
     let fluid = if refined_fluid_run(rf) { pts * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9 } else { 0.0 };
-    pts * fields_per_point(rf, reg) * 8.0 * 9.0 / 1e9 + fluid
+    // the physics of registry tables (`[neutrinos]`: optical depths, radiation)
+    let physics: f64 = reg.physics_of(rf).map_or(0.0, |ps| ps.iter().map(|(_, p)| p.memory_doubles_per_point()).sum());
+    pts * fields_per_point(rf, reg) * 8.0 * 9.0 / 1e9 + fluid + pts * physics * 8.0 / 1e9
 }
 
 /// What `roemer check` checks without setting up the initial data: [`validate`], the stars' places, the boxes'
@@ -670,8 +689,15 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             if rf.evolution.cowling { ", Cowling" } else { ", coupled to Z4c" },
             pts as f64 * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9
         );
+        if rf.evolution.mhd.is_some() {
+            s += &format!("; magnetic field about {:.2} GB more", pts as f64 * refined_fluid::MHD_DOUBLES_PER_POINT * 8.0 / 1e9);
+        }
         if rf.evolution.device == "gpu" {
-            let (per_point, shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
+            let (mut per_point, mut shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
+            if rf.evolution.mhd.is_some() {
+                per_point += refined_fluid::MHD_GPU_DOUBLES.0;
+                shared += refined_fluid::MHD_GPU_DOUBLES.1;
+            }
             let largest = g.points.max(if g.chains_from.is_some() { g.chain_points.max(g.common_points) } else { 0 }).pow(3);
             let gb = (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9;
             // the failure ring, once a horizon exists: the finest boxes (one per star with chains, before they merge)
@@ -697,6 +723,19 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     }
     if let Some(eos) = rf.initial_data.fluid_eos() {
         s += &format!("; equation of state: {}", eos.describe());
+    }
+    if let Some(m) = &rf.evolution.mhd {
+        let f = &m.field;
+        let amp = match (f.a_b, f.b_max) {
+            (Some(a), _) => format!("A_b = {a:e}"),
+            (None, Some(b)) => format!("A_b such that max |B| = {b:e} ({:.3e} G)", b * crate::mhd::B_UNIT_GAUSS),
+            _ => "B = 0".into(),
+        };
+        let xi = m.xi.unwrap_or(1.5 / (rf.evolution.courant * g.spacing));
+        s += &format!(
+            "; magnetic field (ideal GRMHD, vector potential on staggered edges, generalized Lorenz gauge xi = {xi:.4}, HLLE): A_phi = A_b varpi^2 max(P - P_cut, 0)^{} about each star, P_cut = {} of the central pressure, {amp}",
+            f.n_s, f.p_cut
+        );
     }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
@@ -760,6 +799,10 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
         Ok(ps) => {
             for (name, p) in ps {
                 s += &format!("; [{name}]: {}", p.describe());
+                let m = p.memory_doubles_per_point();
+                if m > 0.0 {
+                    s += &format!(", about {:.2} GB more", pts as f64 * m * 8.0 / 1e9);
+                }
             }
         }
         Err(e) => s += &format!("; {e}"),

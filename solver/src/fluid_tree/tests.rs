@@ -604,3 +604,93 @@ fn the_rest_mass_budget_closes() {
         assert!(b.outflow < 0.0 && b.zero_fluxes > 0 && b.first_zero_flux.is_some() && b.regrid != 0.0, "{b:?}");
     }
 }
+
+/// A synthetic ideal-gas table (p = (Γ − 1) ρ ε, ε = a T e^{Y_e}, [`crate::eos::tabulated::ideal_gas`]) as the
+/// fluid's EOS, the atmosphere at 10⁻³ MeV in β-equilibrium.
+fn ideal_gas_eos(gamma: f64) -> crate::eos::Eos {
+    let t: &'static crate::eos::tabulated::Table = Box::leak(Box::new(crate::eos::tabulated::ideal_gas(gamma, 1e-2, [61, 41, 13])));
+    crate::eos::Eos::Tabulated(crate::eos::Tabulated::new(t, 1e-3, -1.0))
+}
+
+/// A dilute blob for the tables (ρ 10⁻³ … 3 × 10⁻³, p = 10⁻⁴: T of a few MeV).
+fn table_blob(centre: [f64; 3], v: [f64; 3]) -> impl Fn([f64; 3]) -> Prim5 + Sync {
+    let b = blob(centre, v);
+    move |x| {
+        let q = b(x);
+        [1e-3 * q[0], q[1], q[2], q[3], 1e-4]
+    }
+}
+
+/// Y_e advected on refined levels (roadmap 0.10): a blob with a Y_e of its own (0.1 outside, up to 0.45 inside)
+/// crosses the edge of a refined box in flat space. With refluxing ∫ D Y_e d³x over the composite grid stays what
+/// it was to round-off (as D, S_i, τ, which are also checked with the tabulated EOS); without, the interface leaks.
+/// A uniform Y_e stays uniform to round-off (the flux of D Y_e is the flux of D times the upwind Y_e).
+#[test]
+fn ye_advection_conserves_d_ye_on_refined_levels() {
+    let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
+    let run = |reflux: bool, uniform: bool| {
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), ideal_gas_eos(5.0 / 3.0), 1e-10, table_blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        f.reflux = reflux;
+        if uniform {
+            f.set_ye(|_| 0.3).unwrap();
+        } else {
+            f.set_ye(|x| {
+                let r: f64 = (0..3).map(|a| (x[a] - [-0.4, 0.0, 0.0][a]).powi(2)).sum::<f64>().sqrt();
+                0.1 + if r < 0.3 { 0.35 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 }
+            })
+            .unwrap();
+        }
+        let (y0, t0) = (f.total_ye(), totals(&f));
+        for _ in 0..16 {
+            f.step(0.025).unwrap();
+        }
+        (((f.total_ye() - y0) / y0).abs(), drift(&t0, &totals(&f)), f)
+    };
+    let (with, d, f) = run(true, false);
+    let (without, _, _) = run(false, false);
+    println!("Y_e on two levels, 16 coarse steps: relative change of the integral of D Ye with refluxing {with:.2e}, without {without:.2e}; of (D, S_x, S_y, S_z, tau) {}", sci(&d));
+    assert!(f.fluids[1][0].ye.iter().any(|y| *y > 0.3), "the Y_e of the blob has entered the box");
+    assert!(with < 1e-13, "{with:e}");
+    assert!(without > 1e3 * with.max(1e-16), "{without:e}");
+    for v in [0, 1, 2, 4] {
+        assert!(d[v] < 1e-13, "component {v}: {:e}", d[v]);
+    }
+    let (_, _, u) = run(true, true);
+    let worst = u.fluids.iter().flatten().flat_map(|f| f.ye.iter().zip(&f.q).filter(|(_, q)| q[0] > 1e-8).map(|(y, _)| (y - 0.3).abs())).fold(0.0f64, f64::max);
+    println!("uniform Y_e = 0.3 after 16 coarse steps: largest deviation {worst:.1e}");
+    assert!(worst < 1e-13, "{worst:e}");
+}
+
+/// A TOV star from a table (the synthetic model: cold polytrope K = 100, Γ = 2 with an ideal-gas thermal part,
+/// β-equilibrium Y_e(ρ), cold slice at 10⁻³ MeV; [`crate::eos::tabulated::synthetic`]) on two fixed levels,
+/// Cowling, to t = 2: it stays in equilibrium (central density within a per cent, rest mass and ∫ D Y_e to 10⁻⁵:
+/// the atmosphere's resets at the surface).
+#[test]
+fn a_tov_star_from_a_table_stays_in_equilibrium() {
+    use crate::eos::tabulated::{model::IdealModel, synthetic};
+    let m = IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 };
+    let table: &'static crate::eos::tabulated::Table = Box::leak(Box::new(synthetic(m, [241, 41, 31], 1e-3)));
+    let eos = crate::eos::Eos::Tabulated(crate::eos::Tabulated::new(table, 1e-3, -1.0));
+    let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    let o = [0.0; 3];
+    let boxes = [vec![(41, 0.5, o)], vec![(41, 0.25, o)]];
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+    let (rho0, m0, y0) = (f.density_at([0.0; 3]), f.rest_mass(), f.total_ye());
+    let (t_end, dt) = (2.0, 0.125);
+    let mut dev = 0.0f64;
+    for _ in 0..(t_end / dt) as usize {
+        f.step(dt).unwrap();
+        dev = dev.max((f.density_at([0.0; 3]) / rho0 - 1.0).abs());
+    }
+    let (m1, y1) = (f.rest_mass(), f.total_ye());
+    println!(
+        "table star (M = {:.4}, R = {:.3}, the polytrope's 1.400 and 9.59 with a thermal part), two levels, Cowling, to t = {t_end}: max |rho_c/rho_c(0) - 1| = {dev:.3e}, rest mass {m0:.6} -> {m1:.6} ({:.1e}), integral of D Ye {y0:.6e} -> {y1:.6e} ({:.1e})",
+        tov.mass,
+        tov.radius,
+        m1 / m0 - 1.0,
+        y1 / y0 - 1.0
+    );
+    assert!((tov.mass - 1.400).abs() < 0.01, "{}", tov.mass);
+    assert!(dev < 0.01, "{dev}");
+    assert!((m1 / m0 - 1.0).abs() < 1e-5 && (y1 / y0 - 1.0).abs() < 1e-5, "rest mass {m0} -> {m1}, D Ye {y0} -> {y1}");
+}

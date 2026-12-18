@@ -31,6 +31,9 @@
 
 use crate::fluid::GammaLaw;
 
+pub mod isentrope;
+pub mod tabulated;
+
 /// Largest number of polytropic pieces (the SLy crust's four and three in the core: seven).
 pub const MAX_PIECES: usize = 8;
 
@@ -306,6 +309,54 @@ impl Hybrid {
     }
 }
 
+/// A tabulated nuclear equation of state ([`tabulated`]) with the atmosphere's temperature and electron fraction.
+/// The table is loaded once and shared (`&'static`), so that the EOS stays `Copy` like the others.
+#[derive(Clone, Copy)]
+pub struct Tabulated {
+    pub table: &'static tabulated::Table,
+    /// The atmosphere's temperature in MeV, and y = ln T of it (computed with [`ln`], the GPU's operations).
+    pub t_atm: f64,
+    pub y_atm: f64,
+    /// The atmosphere's electron fraction; negative: the β-equilibrium value of the cold slice at the local floor
+    /// density.
+    pub ye_atm: f64,
+}
+
+impl PartialEq for Tabulated {
+    fn eq(&self, o: &Self) -> bool {
+        std::ptr::eq(self.table, o.table) && self.t_atm.to_bits() == o.t_atm.to_bits() && self.ye_atm.to_bits() == o.ye_atm.to_bits()
+    }
+}
+
+impl std::fmt::Debug for Tabulated {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Tabulated({:?}, T_atm = {} MeV, Ye_atm = {})", self.table, self.t_atm, self.ye_atm)
+    }
+}
+
+impl Tabulated {
+    /// The table with the atmosphere at `t_atm` MeV (clamped to the table) and Y_e `ye_atm` (negative: β-equilibrium).
+    pub fn new(table: &'static tabulated::Table, t_atm: f64, ye_atm: f64) -> Self {
+        let [_, (t0, t1), _] = table.ranges();
+        let t = t_atm.max(t0).min(t1);
+        Self { table, t_atm: t, y_atm: ln(t), ye_atm }
+    }
+
+    /// The atmosphere's Y_e at the floor density ρ_atm.
+    #[inline]
+    pub fn atm_ye(&self, rho_atm: f64) -> f64 {
+        if self.ye_atm >= 0.0 { self.ye_atm } else { self.table.cold_ye(rho_atm) }
+    }
+
+    /// Y_e clamped to the table's range (the primitive Y_e of a cell, from D Y_e / D).
+    #[inline]
+    pub fn clamp_ye(&self, ye: f64) -> f64 {
+        let z0 = self.table.data[tabulated::H_Z0];
+        let zl = self.table.data[tabulated::H_ZL];
+        ye.max(z0).min(zl)
+    }
+}
+
 /// The fluid's equation of state. Kept `Copy` and unboxed (the hybrid's table is a few hundred bytes): the fluids hold
 /// one and lend it by reference to the pointwise physics.
 #[allow(clippy::large_enum_variant)]
@@ -315,6 +366,14 @@ pub enum Eos {
     GammaLaw(GammaLaw),
     /// A piecewise polytrope with a thermal part.
     Hybrid(Hybrid),
+    /// A nuclear table in (ρ, T, Y_e) (roadmap 0.10): the fluid then also evolves D Y_e.
+    Tabulated(Tabulated),
+}
+
+impl From<Tabulated> for Eos {
+    fn from(t: Tabulated) -> Self {
+        Eos::Tabulated(t)
+    }
 }
 
 impl From<GammaLaw> for Eos {
@@ -333,41 +392,148 @@ impl From<Hybrid> for Eos {
 pub const EOS_TABLE_LEN: usize = 3 + (MAX_PIECES - 1) + 3 * MAX_PIECES;
 
 impl Eos {
+    /// The Y_e the two-argument functions use for a tabulated EOS: the cold slice's β-equilibrium at ρ (unused by
+    /// the others). The fluid passes each cell's own Y_e through the `_y` functions.
+    #[inline]
+    fn default_ye(&self, rho: f64) -> f64 {
+        match self {
+            Eos::Tabulated(t) => t.table.cold_ye(rho),
+            _ => 0.0,
+        }
+    }
+
+    /// Whether this is a tabulated EOS (the fluid then evolves D Y_e).
+    pub fn is_tabulated(&self) -> bool {
+        matches!(self, Eos::Tabulated(_))
+    }
+
     /// The specific internal energy ε at (ρ, p): p/((Γ − 1)ρ) for the Γ-law, the cold part plus the thermal one
-    /// (at least 0) for the hybrid.
+    /// (at least 0) for the hybrid; for a table at the β-equilibrium Y_e of the cold slice ([`Eos::eps_y`]).
     #[inline]
     pub fn eps(&self, rho: f64, p: f64) -> f64 {
+        self.eps_y(rho, p, self.default_ye(rho))
+    }
+
+    /// ε at (ρ, p, Y_e) (Y_e used by a table only).
+    #[inline]
+    pub fn eps_y(&self, rho: f64, p: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => p / ((g.gamma - 1.0) * rho),
             Eos::Hybrid(h) => h.eps(rho, p),
+            Eos::Tabulated(t) => t.table.state(rho, p, ye).0,
         }
     }
 
     /// The specific enthalpy h = 1 + ε + p/ρ at (ρ, p).
     #[inline]
     pub fn enthalpy(&self, rho: f64, p: f64) -> f64 {
+        self.enthalpy_y(rho, p, self.default_ye(rho))
+    }
+
+    /// h at (ρ, p, Y_e).
+    #[inline]
+    pub fn enthalpy_y(&self, rho: f64, p: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => 1.0 + g.gamma / (g.gamma - 1.0) * p / rho,
             Eos::Hybrid(h) => 1.0 + h.eps(rho, p) + p / rho,
+            Eos::Tabulated(t) => 1.0 + t.table.state(rho, p, ye).0 + p / rho,
         }
     }
 
     /// The squared sound speed at (ρ, p) with enthalpy `h` (not capped).
     #[inline]
     pub fn cs2(&self, rho: f64, p: f64, h: f64) -> f64 {
+        self.cs2_y(rho, p, h, self.default_ye(rho))
+    }
+
+    /// c_s² at (ρ, p, Y_e) with enthalpy `h`; for a table (χ + p κ/ρ²)/h.
+    #[inline]
+    pub fn cs2_y(&self, rho: f64, p: f64, h: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => g.gamma * p / (rho * h),
             Eos::Hybrid(e) => e.pressure_and_cs2h(rho, e.eps(rho, p), p).1 / h,
+            Eos::Tabulated(t) => {
+                let (_, chi, kappa) = t.table.state(rho, p, ye);
+                (chi + p * kappa / (rho * rho)) / h
+            }
+        }
+    }
+
+    /// h and c_s² at (ρ, p, Y_e) together: for a table one temperature inversion instead of two (`eos_h_cs2`); for
+    /// the others exactly [`Eos::enthalpy_y`] then [`Eos::cs2_y`].
+    #[inline]
+    pub fn enthalpy_cs2_y(&self, rho: f64, p: f64, ye: f64) -> (f64, f64) {
+        match self {
+            Eos::Tabulated(t) => {
+                let (eps, chi, kappa) = t.table.state(rho, p, ye);
+                let h = 1.0 + eps + p / rho;
+                (h, (chi + p * kappa / (rho * rho)) / h)
+            }
+            _ => {
+                let h = self.enthalpy_y(rho, p, ye);
+                (h, self.cs2_y(rho, p, h, ye))
+            }
+        }
+    }
+
+    /// h at (ρ, p, Y_e, y = ln T): a table's ε at (ρ, T, Y_e) without an inversion (the fluid's states carry T);
+    /// the others exactly [`Eos::enthalpy_y`].
+    #[inline]
+    pub fn enthalpy_t(&self, rho: f64, p: f64, ye: f64, lt: f64) -> f64 {
+        match self {
+            Eos::Tabulated(t) => 1.0 + t.table.state_t(rho, lt, ye).0 + p / rho,
+            _ => self.enthalpy_y(rho, p, ye),
+        }
+    }
+
+    /// h and c_s² at (ρ, p, Y_e, y = ln T) (`eos_h_cs2_t`); the others exactly [`Eos::enthalpy_cs2_y`].
+    #[inline]
+    pub fn enthalpy_cs2_t(&self, rho: f64, p: f64, ye: f64, lt: f64) -> (f64, f64) {
+        match self {
+            Eos::Tabulated(t) => {
+                let (eps, chi, kappa) = t.table.state_t(rho, lt, ye);
+                let h = 1.0 + eps + p / rho;
+                (h, (chi + p * kappa / (rho * rho)) / h)
+            }
+            _ => self.enthalpy_cs2_y(rho, p, ye),
+        }
+    }
+
+    /// y = ln T of a state (ρ, p, Y_e) by inverting p (a table; 0 for the others): for initial data given by the
+    /// pressure. Unique where p increases with T.
+    pub fn lt_of_p(&self, rho: f64, p: f64, ye: f64) -> f64 {
+        match self {
+            Eos::Tabulated(t) => t.table.y_of_p(rho, p, ye),
+            _ => 0.0,
         }
     }
 
     /// The atmosphere's pressure at density ρ_atm: the Γ-law's tiny fixed specific energy (10⁻⁶), or the cold
-    /// pressure.
+    /// pressure; for a table p(ρ_atm, T_atm, Y_e^atm).
     #[inline]
     pub fn atm_pressure(&self, rho_atm: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => (g.gamma - 1.0) * rho_atm * 1e-6,
             Eos::Hybrid(h) => h.cold.pressure(rho_atm),
+            Eos::Tabulated(t) => t.table.pressure_at(rho_atm, t.y_atm, t.atm_ye(rho_atm)),
+        }
+    }
+
+    /// The atmosphere's y = ln T (a table's; 0 for the others).
+    #[inline]
+    pub fn atm_lt(&self) -> f64 {
+        match self {
+            Eos::Tabulated(t) => t.y_atm,
+            _ => 0.0,
+        }
+    }
+
+    /// The atmosphere's Y_e at the floor density ρ_atm (a table's; 0 for the others, which carry no Y_e).
+    #[inline]
+    pub fn atm_ye(&self, rho_atm: f64) -> f64 {
+        match self {
+            Eos::Tabulated(t) => t.atm_ye(rho_atm),
+            _ => 0.0,
         }
     }
 
@@ -375,9 +541,16 @@ impl Eos {
     /// the cold pressure at ρ = D).
     #[inline]
     pub fn cold_recovery_pressure(&self, d: f64) -> f64 {
+        self.cold_recovery_pressure_y(d, self.default_ye(d))
+    }
+
+    /// The cold recovery's pressure at (D, Y_e): for a table p(D, T_atm, Y_e).
+    #[inline]
+    pub fn cold_recovery_pressure_y(&self, d: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => (g.gamma - 1.0) * d * 1e-6,
             Eos::Hybrid(h) => h.cold.pressure(d),
+            Eos::Tabulated(t) => t.table.pressure_at(d, t.y_atm, ye),
         }
     }
 
@@ -395,6 +568,7 @@ impl Eos {
                 let cs2 = cs2h / h;
                 (pp - p, v * v * cs2 - 1.0)
             }
+            Eos::Tabulated(_) => unreachable!("a table recovers by Tabulated::to_prim"),
         }
     }
 
@@ -405,12 +579,13 @@ impl Eos {
     pub fn recovery_tolerance(&self) -> f64 {
         match self {
             Eos::GammaLaw(_) => 1e-14,
-            Eos::Hybrid(_) => 1e-12,
+            Eos::Hybrid(_) | Eos::Tabulated(_) => 1e-12,
         }
     }
 
     /// The table the GPU's EOS device functions read (`EOS_TAB` in `gpu/src/eos.cu`): kind (0 Γ-law, 1 hybrid),
-    /// pieces, Γ_th, the dividing densities, K_i, Γ_i, a_i.
+    /// pieces, Γ_th, the dividing densities, K_i, Γ_i, a_i; for a tabulated EOS kind 2, y = ln T of the atmosphere
+    /// and its Y_e (negative: β-equilibrium), the table's data in a device array of its own.
     pub fn table(&self) -> [f64; EOS_TABLE_LEN] {
         let mut t = [0.0; EOS_TABLE_LEN];
         if let Eos::Hybrid(h) = self {
@@ -423,6 +598,12 @@ impl Eos {
             t[2 + 2 * m..2 + 3 * m].copy_from_slice(&h.cold.gamma);
             t[2 + 3 * m..2 + 4 * m].copy_from_slice(&h.cold.a);
         }
+        if let Eos::Tabulated(tb) = self {
+            // kind 2: the table itself is a separate device array (gpu/src/eos.rs, set_eos)
+            t[0] = 2.0;
+            t[1] = tb.y_atm;
+            t[2] = tb.ye_atm;
+        }
         t
     }
 
@@ -431,6 +612,7 @@ impl Eos {
         match self {
             Eos::GammaLaw(g) => g.gamma,
             Eos::Hybrid(h) => h.gamma_th,
+            Eos::Tabulated(_) => 0.0,
         }
     }
 
@@ -449,6 +631,26 @@ impl Eos {
                     c.k[0],
                     divs.join(", "),
                     h.gamma_th
+                )
+            }
+            Eos::Tabulated(t) => {
+                let [(r0, r1), (t0, t1), (y0, y1)] = t.table.ranges();
+                let ye = if t.ye_atm >= 0.0 { format!("{}", t.ye_atm) } else { "beta-equilibrium".into() };
+                format!(
+                    "tabulated: {} ({} x {} x {} nodes; rho {:.3e} to {:.3e} g/cm^3, T {:.3e} to {:.3e} MeV, Ye {} to {}); cold slice at T = {} MeV in beta-equilibrium; atmosphere T = {} MeV, Ye {}",
+                    t.table.source,
+                    t.table.nr,
+                    t.table.nt,
+                    t.table.ny,
+                    r0 * DENSITY_UNIT_CGS,
+                    r1 * DENSITY_UNIT_CGS,
+                    t0,
+                    t1,
+                    y0,
+                    y1,
+                    t.table.t_cold,
+                    t.t_atm,
+                    ye
                 )
             }
         }
@@ -487,6 +689,22 @@ impl Eos {
     /// [`Eos::to_prim`] with the iteration's lowest pressure `p_min` (there 10⁻¹⁶; the run-file key
     /// `[fluid.atmosphere] pressure_floor`, [`crate::fluid3d::Atmosphere::pressure_floor`]).
     pub fn to_prim_with_floor(&self, u: &crate::fluid::Cons, p_guess: f64, p_min: f64) -> Result<crate::fluid::Prim, String> {
+        self.to_prim_with_floor_y(u, p_guess, p_min, self.default_ye(u.d))
+    }
+
+    /// [`Eos::to_prim_with_floor`] with the cell's Y_e. A table recovers by the bracketed one-dimensional scheme of
+    /// Palenzuela et al. (2015, Phys. Rev. D 92, 044045), the first of the recoveries IllinoisGRMHD uses with tables
+    /// (Werneck et al. 2023, arXiv:2208.14487, sec. III.1; the 0.10 reference study, Wen et al. 2026, sec. II.1):
+    /// the unknown x = hW, from which W = 1/√(1 − (|S|/(D x))²), ρ = D/W and (with q = τ/D)
+    /// ε = −1 + x(1 − W²)/W + W(1 + q) (these follow from τ + D = ρhW² − p and |S| = ρhW²|v|, B = 0); T from (ρ, ε,
+    /// Y_e) by the table's inversion, p from the table, and the residual x − hW. Its root lies above x = 1 + q (p ≥ 0)
+    /// and is bracketed from 2(1 + q) upward (doubled until the residual changes sign); Brent's method to 10⁻¹⁴
+    /// relative ([`tabulated::brent`]). `p_guess` and `p_min` are not used (no Newton iteration on p).
+    pub fn to_prim_with_floor_y(&self, u: &crate::fluid::Cons, p_guess: f64, p_min: f64, ye: f64) -> Result<crate::fluid::Prim, String> {
+        if let Eos::Tabulated(t) = self {
+            let (rho, v, p) = t.table.recover(u.d, u.s, u.tau, ye)?;
+            return Ok(crate::fluid::Prim { rho, v, p });
+        }
         let mut p = p_guess.max(1e-15);
         // the last Newton correction relative to p (roadmap 5d): near W ~ 4 the round-off of f can keep it above the
         // tolerance for ever (Martí & Müller's blast wave 2); after the iterations a correction of at most 1e-10 p is
