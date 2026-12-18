@@ -254,6 +254,19 @@ All notable changes are recorded here. The format follows
   its results and the comments of `binary_r1_bssn.toml`, `binary_r1_kappa0.toml` and `binary_r1_spectral.toml` now say
   so (comments only; no key changed). The entries below are left as written.
 
+### Fixed
+- GPU: the cell a failed primitive recovery names ("con2prim failed inside the matter …, first at (x, y, z)") is
+  now the one the processor names on a real card too. The kernels kept whichever failing thread wrote first, so a
+  card running cells in parallel could name another failing cell than the processor and the emulator, which meet
+  the lowest index first; found when the GPU golden set ran on an RTX 4090 for the first time (case
+  `failure_snapshot`, 18 of 19 cases equal bit for bit). The recovery kernels (`fluid_to_prim`, `fluid_update_prim`,
+  `fc_to_prim`, `fc_update_prim`) now keep the lowest failing index with an atomic maximum of 2³¹ − 1 − index, and
+  on the refined grids a one-thread kernel after each recovery launch (`fc_fold_failure`) keeps the first launch
+  that failed, as the processor stops at that recovery. The lowest zeroed face flux was already kept that way. On
+  the processor the refined grids' recovery (`CellFluid`) reported whichever failing cell a thread found first when
+  run on several threads (the golden case runs on one); it now reports the lowest failing cell on any number. No
+  digest changed.
+
 ### Changed
 - The pump study's runs write their run-file copy (and the run file in `<name>.provenance.txt`) in format 1, as
   `<name>.toml`, instead of `<name>.run` in format 0. `tools/phase_d_ladder.py` reads either.

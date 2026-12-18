@@ -142,8 +142,8 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
     return 0;
 }
 
-// CellFluid::recover_all: q = the primitives of u at every cell, the old q as the guess; err[0] = the first
-// failing cell + 1, err[1] = 1 once the excision has acted (CellFluid::excised), err[2] counts the covered cells
+// CellFluid::recover_all: q = the primitives of u at every cell, the old q as the guess; err[6] = the lowest
+// failing cell of this launch (fl_note_failure; fc_fold_failure moves it to err[0]), err[1] = 1 once the excision has acted (CellFluid::excised), err[2] counts the covered cells
 // reset to the atmosphere (CellFluid::covered_resets), err[3] the strong-field ones (CellFluid::strong_resets); cov the box's covered cells (CellFluid::covered)
 extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, int nc,
                                       double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
@@ -157,13 +157,23 @@ extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __re
     bool capped;
     int r = fc_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, guess, out, cov, &why, &capped);
     if (r == 1) {
-        atomicCAS(err, 0, (int)(p + 1));
+        fl_note_failure(err + 6, p);
         return;
     }
     if (r == 2) err[1] = 1;
     if (r == 3) atomicAdd(err + 2, 1);
     if (r == 4) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
+}
+
+// After each recovery launch (fc_to_prim, fc_update_prim), one thread: its lowest failing cell (err[6]) becomes the
+// step's (err[0]) unless an earlier launch already failed, so err[0] names the lowest failing cell of the first
+// launch that failed (the processor stops at that recovery), as the sequential scan meets it, whatever order the
+// threads ran in
+extern "C" __global__ void fc_fold_failure(int* err) {
+    if (blockIdx.x * blockDim.x + threadIdx.x != 0) return;
+    if (err[0] == 0) err[0] = err[6];
+    err[6] = 0;
 }
 
 // whether a path gives the atmosphere (fluid_budget::Path::resets)
@@ -186,7 +196,7 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
     bool capped;
     int r = fc_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, guess, out, cov, &why, &capped);
     if (r == 1) {
-        atomicCAS(err, 0, (int)(p + 1));
+        fl_note_failure(err + 6, p);
         return;
     }
     if (r == 2) err[1] = 1;
