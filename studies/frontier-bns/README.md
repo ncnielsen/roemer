@@ -188,6 +188,36 @@ merger and of the polar outflow.
    before eccentricity reduction).
 5. *Done (18 Dec 2026):* `roemer check` describes a field set by `e_mag`.
 
+## FUKA's tabulated cold slice: the nearest node, not the left one (found 18 Dec 2026)
+
+The import's EOS check (`solver/src/fuka.rs`, `eos_mismatch`) first refused the coarse data at `eos_tolerance =
+0.01`: FUKA's pressure differed from the table's cold slice by up to 4.3 % (and Y_e by 1.8×10⁻³) at ρ ≈
+1.02–1.10×10¹⁴ g/cm³, just below the crust–core kink of the APRLDP table at its density node 1.1437×10¹⁴ g/cm³.
+
+*Where.* GRHayL (`samueltootle/GRHayL`, branch `additional_eos_tools` at 3ffdd51), file
+`GRHayL/EOS/Tabulated/NRPyEOS_tabulated_compute_Ye_of_rho_beq_constant_T.c`: `find_left_index_uniform_array`
+returns `(x - x_arr[0]) / (x_arr[1] - x_arr[0]) + 0.5`, the *nearest* density node, not the left one. It serves
+`NRPyEOS_tabulated_compute_P_from_rho`, `_Ye_from_rho` and `_dP_drho_from_rho` (not `_eps_from_rho`, which
+bisects). FUKA 3.0's `grhayl_eos_tabulated` takes p from it, and our `tools/fuka-export` takes Y_e from it.
+
+*Why.* In the upper half of each density cell `linterp` then uses the next cell's line, extrapolated backwards over
+up to half a cell. Where the slice is smooth this is invisible; at the crust–core kink it gives the 4.3 % in p and
+1.8×10⁻³ in Y_e.
+
+*Effect on the initial data.* The affected layer is 40 m thick, at r ≈ 11.41–11.45 km in each star, and holds
+2.9×10⁻³ of the baryon mass; the mass-weighted |Δp/p| over the stars is 2×10⁻⁴, a displacement of 9 m equivalent,
+against the coarse grid's 369 m spacing. FUKA's own TOV star changes by ΔM = 2×10⁻⁵ and ΔR = 0.3 m with the lookup
+corrected. The evolution starts on its own EOS: the import replaces each point's pressure by the table's cold
+pressure at its density, and the cells take Y_e of the table's own β-equilibrium (`fluid_cells`); FUKA's Y_e enters
+only the check.
+
+*The fix.* For `grhayl_eos_tabulated` with a table, the check now compares the data with what FUKA computes: our
+cold slice at the table's density nodes, interpolated as GRHayL does (p and Y_e from the nearest node's cell, ε by
+bisection; `Table::cold_grhayl_lookup`). The difference from our own slice is still reported beside it, in
+`roemer check` and the run's log. The run files are back at `eos_tolerance = 0.01`. The coarse run already running
+was started with a copy of its run file at 0.05; it is valid, because the cause is known and the evolution uses
+its own EOS.
+
 ## Running it
 
 On iconia, with the table and FUKA 3.0's resolution-11 solution from `data_recipe/` (`WORK=$HOME/frontier-bns`,
