@@ -10,7 +10,7 @@
 //! (Ψ₄'s modes on spheres about the grid centre, as for vacuum runs) and `tracers`
 //! ([`crate::tracers`]: integrated on the processor from the state at their steps; on the GPU the state is
 //! copied back at those steps, see [`crate::tracers::TracerObserver::is_step`]).
-//! Imported LORENE data (`kind = "lorene"`) are tracked from the centres of `[[initial_data.star_centre]]`.
+//! Imported data (`kind = "lorene"` or `"fuka"`) are tracked from the centres of `[[initial_data.star_centre]]`.
 //! Checkpoints hold the layout, every box's spacetime and time history, every box's conserved and primitive
 //! variables, the stars' positions and the output, so that a resumed run equals an uninterrupted one bit for bit.
 
@@ -21,20 +21,39 @@ use crate::fluid_cells::CellFluid;
 use crate::fluid_tree::stars::{superposed, MovingStar, TrackedStar};
 use crate::fluid_tree::FluidTree;
 
-/// The imported data of a `kind = "lorene"` run (roadmap 5g), read once; None for other kinds.
-pub(crate) fn lorene_of(rf: &RunFile) -> Result<Option<crate::lorene::LoreneData>, String> {
-    match &rf.initial_data {
-        InitialDataSpec::Lorene(spec) => Ok(Some(crate::lorene::LoreneData::read(Path::new(&spec.file))?)),
-        _ => Ok(None),
+/// The imported data of a `kind = "lorene"` (roadmap 5g) or `"fuka"` (0.10) run, read once: the parsed keys, the
+/// data and the fluid's equation of state ([`crate::lorene::LoreneData::load`]: LORENE's polytrope as a Γ-law gas,
+/// or the run file's for FUKA's, checked against the data). Dereferences to the data.
+pub(crate) struct Imported {
+    pub spec: crate::runfile::LoreneSpec,
+    pub data: crate::lorene::LoreneData,
+    pub eos: Eos,
+}
+
+impl std::ops::Deref for Imported {
+    type Target = crate::lorene::LoreneData;
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
+}
+
+/// The imported data of `rf` ([`Imported`]); None for other kinds.
+pub(crate) fn lorene_of(rf: &RunFile) -> Result<Option<Imported>, String> {
+    match rf.initial_data.imported() {
+        Some(spec) => {
+            let (data, eos) = crate::lorene::LoreneData::load(&spec)?;
+            Ok(Some(Imported { spec, data, eos }))
+        }
+        None => Ok(None),
     }
 }
 
 /// The fluid's equation of state, the atmosphere's density, the stars of `rf` and, for `kind = "tov"`, its pressure
-/// factor and radial velocity. Imported LORENE data (`lorene`, read by [`lorene_of`]): the data set's polytrope as a
-/// Γ-law gas, no TOV stars (the data set holds them).
-pub(crate) fn stars_of(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<(Eos, f64, Vec<MovingStar>, f64, f64), String> {
-    if let (InitialDataSpec::Lorene(spec), Some(d)) = (&rf.initial_data, lorene) {
-        return Ok((d.eos()?, spec.rho_atm, Vec::new(), 1.0, 0.0));
+/// factor and radial velocity. Imported data (`lorene`, read by [`lorene_of`]): its equation of state, no TOV stars
+/// (the data set holds them).
+pub(crate) fn stars_of(rf: &RunFile, lorene: Option<&Imported>) -> Result<(Eos, f64, Vec<MovingStar>, f64, f64), String> {
+    if let Some(i) = lorene {
+        return Ok((i.eos, i.spec.rho_atm, Vec::new(), 1.0, 0.0));
     }
     let eos = rf.initial_data.fluid_eos().expect("a star");
     Ok(match &rf.initial_data {
@@ -58,16 +77,17 @@ pub(crate) fn stars_of(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>)
 /// run file (`[[initial_data.star_centre]]`, checked against the data when they are read); adaptive refinement is
 /// not available (its boxes depend on the data); the half-width is checked when the data are read.
 pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
-    if let InitialDataSpec::Lorene(spec) = &rf.initial_data {
+    if let Some(spec) = rf.initial_data.imported() {
+        let (kind, cmd) = (spec.kind(), spec.centres_command());
         if rf.grid.adaptive.is_some() {
-            return Err("[grid] adaptive refinement is not available with kind = \"lorene\": its boxes would need values where none were evaluated; use fixed boxes or boxes that follow the stars (chains_from, follow)".into());
+            return Err(format!("[grid] adaptive refinement is not available with kind = \"{kind}\": its boxes would need values where none were evaluated; use fixed boxes or boxes that follow the stars (chains_from, follow)"));
         }
         if spec.star_centres.is_empty() {
             if rf.grid.follow.is_some() || rf.grid.chains_from.is_some() {
-                return Err("[grid] follow and chains_from with kind = \"lorene\" need the stars' centres to lay out the boxes: add two [[initial_data.star_centre]] entries (lorene-export --centres RESU.d prints them)".into());
+                return Err(format!("[grid] follow and chains_from with kind = \"{kind}\" need the stars' centres to lay out the boxes: add two [[initial_data.star_centre]] entries ({cmd} prints them)"));
             }
             if let Some(i) = rf.observe.iter().position(|o| o.kind == "track") {
-                return Err(format!("[[observe {}]] track with kind = \"lorene\" needs the stars' centres: add two [[initial_data.star_centre]] entries (lorene-export --centres RESU.d prints them)", i + 1));
+                return Err(format!("[[observe {}]] track with kind = \"{kind}\" needs the stars' centres: add two [[initial_data.star_centre]] entries ({cmd} prints them)", i + 1));
             }
         }
         return Ok(());
@@ -125,21 +145,22 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
 /// [`build_fluid_tree`] with the imported data already read ([`lorene_of`]). LORENE data: the spacetime at every
 /// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`roemer
 /// lorene-points` writes both for refined runs), no interpolation.
-pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>) -> Result<FluidTree, String> {
+pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree, String> {
     let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf, lorene)?;
     let mut r = layout(rf)?;
-    if let (InitialDataSpec::Lorene(spec), Some(d)) = (&rf.initial_data, lorene) {
+    if let Some(imported) = lorene {
+        let (spec, d) = (&imported.spec, &imported.data);
         let hw = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
         let off = rf.grid.centre.iter().fold(0.0f64, |m, c| m.max(c.abs()));
         if hw - off < d.half_width_needed() {
             return Err(format!("[grid] level 0 (half-width {hw:.2} about {:?}) does not hold the two stars with a margin: use a half-width of at least {:.2} about the origin", rf.grid.centre, d.half_width_needed()));
         }
-        tracked_stars(rf, Some(d), &[])?;
+        tracked_stars(rf, lorene, &[])?;
         let lapse = if rf.gauge.pre_collapsed_lapse { crate::punctures::InitialLapse::PreCollapsed } else { crate::punctures::InitialLapse::One };
         for node in r.levels.iter_mut().flatten() {
             fill_lorene(&mut node.grid, node.origin, d, spec, lapse)?;
             d.check_covers(crate::lorene::cell_centres(node.grid.n() - 1, node.grid.h(), node.origin))
-                .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's roemer lorene-points)"))?;
+                .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's roemer {}-points)", spec.kind()))?;
         }
         return FluidTree::with_atmosphere(r, eos, rho_atm, rf.evolution.atmosphere, |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling, rf.evolution.fluid_scheme);
     }
@@ -166,13 +187,13 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&crate::lorene:
 
 /// The stars the run tracks: the TOV stars of `kind = "tov"` and `"stars"`; for imported data the centres of the
 /// run file (none when not given), checked against the data set to a cell of the finest level.
-pub(crate) fn tracked_stars(rf: &RunFile, lorene: Option<&crate::lorene::LoreneData>, stars: &[MovingStar]) -> Result<Vec<TrackedStar>, String> {
-    match (&rf.initial_data, lorene) {
-        (InitialDataSpec::Lorene(spec), Some(d)) => {
+pub(crate) fn tracked_stars(rf: &RunFile, lorene: Option<&Imported>, stars: &[MovingStar]) -> Result<Vec<TrackedStar>, String> {
+    match lorene {
+        Some(i) => {
             let finest = rf.grid.spacing / (1u64 << (rf.grid.levels - 1)) as f64;
-            d.stars_at(&spec.star_centres, finest).map_err(|e| format!("{}: {e}", spec.file))
+            i.data.stars_at(&i.spec.star_centres, finest).map_err(|e| format!("{}: {e}", i.spec.file))
         }
-        _ => Ok(stars.iter().map(|s| s.tracked()).collect()),
+        None => Ok(stars.iter().map(|s| s.tracked()).collect()),
     }
 }
 

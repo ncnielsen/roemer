@@ -104,7 +104,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene" (imported), "boson_star" or "proca_star", below
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene" or "fuka" (imported), "boson_star" or "proca_star", below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -169,7 +169,7 @@ velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotr
 [evolution]
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
 
-[fluid]                  # optional; the fluid of every star run (tov, stars, lorene, the XCTS star)
+[fluid]                  # optional; the fluid of every star run (tov, stars, lorene, fuka, the XCTS star)
 eos = "polytrope"        # the default: k and gamma above; or an equation of state (Read et al. 2009 fits with
                          # the SLy crust; G = c = M_sun = 1), then without k and gamma: "sly", "apr4", "fps",
                          # "wff1", "eng", "mpa1", "ms1", "ms1b", "h4", "alf2", "gamma2", or pieces of your own:
@@ -326,6 +326,29 @@ rho_atm = 1e-10          # the atmosphere's density
 initial_gauge = "lorene" # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
 ```
 
+**Binary neutron stars from FUKA** (`kind = "fuka"`, in development for 0.10): a data set of FUKA, evaluated at
+the run's points by the external program `fuka-export` (`roemer fuka-points` writes them). The keys are LORENE's
+(`file`, `rho_atm`, `initial_gauge` = `"fuka"` or `"standard"`, `[[initial_data.star_centre]]`), plus the
+evolution's equation of state, which FUKA's data must match: a piecewise polytrope in `[fluid]` (`eos`, `gamma_th`),
+or `gamma` in `[initial_data]` (a single polytrope evolved as a Γ-law gas); `eos_tolerance` bounds the difference.
+See [Importing FUKA data](fuka.md).
+
+```toml
+[initial_data]
+kind = "fuka"
+file = "bns.values"      # written by fuka-export at the points of `roemer fuka-points`
+rho_atm = 1e-11
+initial_gauge = "fuka"   # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
+eos_tolerance = 0.01     # refuse data whose pressure differs from the evolution EOS's by more (relative; default 0.01)
+[[initial_data.star_centre]]
+position = [-15.2, 0.0, 0.0]   # as `fuka-export --centres ID.info` prints them
+[[initial_data.star_centre]]
+position = [15.2, 0.0, 0.0]
+[fluid]
+eos = "sly"              # FUKA's Cold_PWPoly with the same pieces
+gamma_th = 1.8
+```
+
 **Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"`,
 `"z4cc"` or `"bssn"`, as in the [benchmarks](benchmarks.md). BSSN is there to compare with published runs that
 used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no constraint damping, which is why a run file
@@ -429,8 +452,8 @@ It is rewritten every five minutes and at the end.
 **Checkpoints:** a checkpoint is written every 15 minutes to `checkpoints/<name>.ckpt` in the output
 folder, with the previous one kept as `<name>.ckpt.prev`; a state that is not finite is never written. Running the
 same command again resumes from it, and the result equals an uninterrupted run bit for bit. A checkpoint written by
-a different run file is refused, and so is one whose input files changed (a LORENE data set of other contents at the
-same path, say): the checkpoint records each input file's size and SHA-256. The output keeps the program that
+a different run file is refused, and so is one whose input files changed (a LORENE or FUKA data set of other contents
+at the same path, say): the checkpoint records each input file's size and SHA-256. The output keeps the program that
 started the run in `version` and `git_commit`; each program that resumed it adds its version, commit, the time and
 the run's time to `resumed_by`. Once a run has completed, running the same command again skips it (its output says
 `completed` and holds the same run file); `roemer run --rerun` computes it again.
@@ -479,7 +502,7 @@ processor and the GPU alike.
   placed at the branch's first tracer step. A `horizon` observer that changed (another `every`, say) still starts
   from the original horizon's radius and centre at its place, and the excised region always carries over, so a
   branch taken next to a black hole is excised from its first step.
-- **Input files:** a branch needs the same input files (a LORENE data set) as the original: the checkpoint records
+- **Input files:** a branch needs the same input files (a LORENE or FUKA data set) as the original: the checkpoint records
   their sizes and SHA-256, and a file that changed is refused by name.
 - **With an unchanged time step,** steps are counted as in the original run. A branch with an identical run file
   writes the original's rows from the checkpoint's time on, bit for bit.

@@ -288,19 +288,25 @@ fn build(rf: &RunFile, name: &str, reg: &crate::registry::Registry, log: &mut dy
             let st = x.star.as_ref().expect("a star");
             (st.k, st.rho_c, st.rho_atm, 1.0, 0.0, Some(x))
         }
-        // imported data (roadmap 5g): the data set's two stars replace the TOV star below (K and ρ_c set from the
-        // data set once it is read: the TOV star of the same polytrope and the largest density, unused)
-        InitialDataSpec::Lorene(spec) => (0.0, 0.0, spec.rho_atm, 1.0, 0.0, None),
-        _ => unreachable!(),
+        // imported data (roadmap 5g; FUKA's 0.10): the data set's two stars replace the TOV star below (K and ρ_c
+        // set from the data set once it is read: the TOV star of the same polytrope and the largest density, unused)
+        _ => match rf.initial_data.imported() {
+            Some(spec) => (0.0, 0.0, spec.rho_atm, 1.0, 0.0, None),
+            None => unreachable!(),
+        },
     };
-    let lorene = match &rf.initial_data {
-        InitialDataSpec::Lorene(spec) => Some((spec, crate::lorene::LoreneData::read(Path::new(&spec.file))?)),
-        _ => None,
+    let (lorene, imported_eos) = match rf.initial_data.imported() {
+        Some(spec) => {
+            let (d, eos) = crate::lorene::LoreneData::load(&spec)?;
+            (Some((spec, d)), Some(eos))
+        }
+        None => (None, None),
     };
-    // the equation of state: the run file's, or for imported data the data set's polytrope (a Γ-law gas)
-    let (eos, k, rho_c) = match &lorene {
-        Some((_, d)) => (d.eos()?, d.info.k, d.rho_max()),
-        None => (rf.initial_data.fluid_eos().expect("a star"), k, rho_c),
+    // the equation of state: the run file's, or for imported data LORENE's polytrope (a Γ-law gas) or the run
+    // file's for FUKA's (checked against the data)
+    let (eos, k, rho_c) = match (&lorene, imported_eos) {
+        (Some((_, d)), Some(eos)) => (eos, if d.info.k.is_finite() { d.info.k } else { d.central_k(eos.gamma_arg()) }, d.rho_max()),
+        _ => (rf.initial_data.fluid_eos().expect("a star"), k, rho_c),
     };
     for o in &rf.observe {
         let ext = reg.observer_entry(&o.kind).is_some_and(|e| e.build.is_some());
