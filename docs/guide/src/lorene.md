@@ -112,17 +112,19 @@ The same directory has the same binary at 50, 58, 60, 70, 80 and 100 km.
 ## A run file
 
 ```toml
-format = 2
+format = 3
 [grid]
 spacing = 0.75
 points = 81            # half-width 30: the stars reach about 24.4 from the centre
 [initial_data]
 kind = "lorene"
 file = "bns.values"    # what lorene-export writes (relative to where roemer runs)
-rho_atm = 1e-11        # the atmosphere's density
-initial_gauge = "lorene"   # lapse and shift from the data set; "standard": [gauge] initial_lapse, zero shift
 [evolution]
 t_end = 200.0
+[gauge]
+initial = "from-data"   # lapse and shift from the data set (the default); "one" or "pre-collapsed": that lapse, zero shift
+[fluid.atmosphere]
+rho_atm = 1e-11        # the atmosphere's density
 [[observe]]
 kind = "constraints"
 every = 5.0
@@ -156,7 +158,7 @@ of the metric is off by O(M/R) at the radii a small grid allows.
 ## Boxes that follow the stars
 
 A merger wants the finest boxes on the stars, moving with them, and a common region where they meet: one chain of
-boxes per star (`chains_from`), as for `kind = "stars"` in [Neutron stars](fluids.md). There is one catch with
+boxes per star (`[grid.chains]`), as for `kind = "stars"` in [Neutron stars](fluids.md). There is one catch with
 imported data. The boxes have to be laid out before LORENE evaluates the data at their points, so the software must
 know where the stars are before it has seen any values. You give it their centres in the run file, and
 `lorene-export` tells you what they are:
@@ -177,14 +179,15 @@ These are the centres of the stars' own coordinate patches in LORENE, which LORE
 peaks; their distance is the separation the data set states. Paste the lines under `[initial_data]`:
 
 ```toml
-format = 2
+format = 3
 [grid]
 spacing = 6.0
 points = 49
 levels = 5
-chains_from = 4        # level 5 holds one box per star, following it
+[grid.chains]
+from = 4        # level 5 holds one box per star, following it
 common_points = 81     # level 4, the common region: half-width 30, holds both chains
-chain_points = 57      # half-width 10.5 at spacing 0.375: a star's radius is about 9.2
+points = 57      # half-width 10.5 at spacing 0.375: a star's radius is about 9.2
 [initial_data]
 kind = "lorene"
 file = "bns.values"
@@ -296,6 +299,6 @@ D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as dens
   `lorene::tests::a_refined_run_from_imported_data` and GR15); a synthetic binary with chains likewise (GR16).
 - Piecewise-polytropic and tabulated equations of state (5d, 5e) for LORENE's data. FUKA's data, with a
   piecewise polytrope or a Γ-law, are imported since 0.10: see [Importing FUKA data](fuka.md).
-- `device = "gpu"`: refined runs from imported data are checked against the processor bit for bit (GR15, run
+- `[device] kind = "gpu"`: refined runs from imported data are checked against the processor bit for bit (GR15, run
   without a card through the GPU crate's `emulate` feature); one-level runs set up the same objects as on the
   processor and haven't been tried on a card with imported data yet.

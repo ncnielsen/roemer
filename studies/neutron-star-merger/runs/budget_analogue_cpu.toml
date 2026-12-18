@@ -5,17 +5,17 @@
 # Finest spacing 1 (the benchmark's coarse run: 0.375; about 16 cells across a star's radius), 3 levels, outer
 # boundary at 80, the star boxes half-width 12. On the processor, about an hour with 4 threads to t = 300.
 #   roemer run --out results/budget studies/neutron-star-merger/runs/budget_analogue_cpu.toml
-format = 2
+format = 3
 [grid]
 spacing = 4.0
 points = 41
 levels = 3
-chains_from = 2
+[grid.chains]
+from = 2
 common_points = 33
-chain_points = 25
+points = 25
 [initial_data]
 kind = "stars"
-rho_atm = 1e-16
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [-12.0, 0.0, 0.0]
@@ -25,18 +25,20 @@ rho_c = 1.28e-3
 position = [12.0, 0.0, 0.0]
 velocity = [0.0, 0.16, 0.0]
 [gauge]
-kappa1 = 0.02
-kappa2 = 0.0
 eta = 0.25
 [evolution]
 dissipation = 0.5
 t_end = 300.0
+[evolution.damping]
+kappa1 = 0.02
+kappa2 = 0.0
 [fluid]
 reconstruction = "wenoz"
 riemann = "hllc"
 positivity = true
 excision_lapse = 0.2
 [fluid.atmosphere]
+rho_atm = 1e-16
 reset_below = 1e-6
 cold_below = 1e-4
 pressure_floor = 1e-22

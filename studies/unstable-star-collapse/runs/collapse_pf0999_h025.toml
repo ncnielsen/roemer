@@ -1,6 +1,6 @@
 # Collapse test pf0999_h025: pressure times 0.999 after the fix of the TOV data at the centre;
 # the horizon search from t = 0.
-format = 2
+format = 3
 [grid]
 spacing = 0.25
 points = 49
@@ -9,11 +9,13 @@ kind = "tov"
 k = 100.0
 gamma = 2.0
 rho_c = 7.993e-3
-rho_atm = 1e-10
 pressure_factor = 0.999
 [evolution]
 t_end = 80.0
-device = "gpu"
+[device]
+kind = "gpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
 [[observe]]
 kind = "fluid"
 every = 1.0

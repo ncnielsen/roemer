@@ -5,7 +5,7 @@
 //! in-core or **out-of-core** (state in pinned host memory, streamed through the card in slabs), every path bit for
 //! bit equal to the CPU code.
 //!
-//! - Run files with `[evolution] device = "gpu"`: [`GpuBackend`], the `numerical_relativity::runner::Backend` that
+//! - Run files with `[device] kind = "gpu"`: [`GpuBackend`], the `numerical_relativity::runner::Backend` that
 //!   `numerical_relativity::runner::RunOptions::backend` takes (it makes the steppers [`GpuFluid`], [`GpuFluidZ4c`],
 //!   [`GpuRefinedTree`] and [`GpuFluidTree`]).
 //! - Evolvers for `numerical_relativity::simulation::Simulation`: [`evolvers`].
@@ -41,7 +41,7 @@ pub use refine_tree::GpuRefinedTree;
 pub use fluid::{GpuFluid, GpuFluidZ4c};
 pub use fluid_tree::GpuFluidTree;
 
-/// The GPU backend of the run-file runner (`[evolution] device = "gpu"`): pass it as
+/// The GPU backend of the run-file runner (`[device] kind = "gpu"`): pass it as
 /// `numerical_relativity::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
 /// [`GpuFluidZ4c`]; vacuum trees (one box per level or chains of boxes): [`GpuRefinedTree`]; stars on refined levels:
 /// [`GpuFluidTree`]. Each equals the processor bit for bit.

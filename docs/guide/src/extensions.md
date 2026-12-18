@@ -267,7 +267,7 @@ fn main() -> std::process::ExitCode {
 A run file of this program then reads:
 
 ```toml
-format = 2
+format = 3
 [grid]
 spacing = 0.5
 points = 49
@@ -332,7 +332,7 @@ The registry's built-in entries are of two sorts. The older pieces (`flat`, `pun
 documentation only. The fundamental fields (0.10) are built-in entries *with* build functions, written exactly as
 an extension writes its own: `kind = "boson_star"` and `kind = "proca_star"` are `InitialDataEntry`s whose
 `InitialData` (`boson_star::BosonStarSpec`, `proca::star::ProcaStarSpec`) gives the boxes' matter
-(`ComplexScalarField`, `ProcaField`), the stars' positions (for `chains_from`), the description and `fill_tree`;
+(`ComplexScalarField`, `ProcaField`), the stars' positions (for `[grid.chains]`), the description and `fill_tree`;
 `noether` is one `ObserverEntry` that `requires` either kind. They are built in rather than an extension because
 their matter lives in the core crates, where the GPU crate knows its device functions (so the entries say
 `gpu: true`), and because every program, the Python module and `roemer cluster` should read these files without a
@@ -374,7 +374,7 @@ why the entries are built in (with `gpu: true`): a plug-in with processor and GP
   `ComplexScalarField` and `ProcaField`). New matter on the GPU needs
   its device functions in the GPU crate.
 - Boxes that follow objects (`[grid] follow`) follow punctures and stars; an extension's objects get chains of
-  boxes (`chains_from`) at their `positions`, which stay where they started.
+  boxes (`[grid.chains]`) at their `positions`, which stay where they started.
 - An extension's `Physics` on vacuum boxes keeps no state of its own in checkpoints (the matter's fields are part of
   the boxes' state). The hooks for stars on refinement boxes (`setup_fluid`, `save_fluid`, `restore_fluid`,
   `note_fluid`) are used by the built-in `[neutrinos]` (below); sources that act inside a step stay in the core

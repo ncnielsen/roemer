@@ -12,7 +12,7 @@
 //! `[neutrinos]` parse from Python as from the program.
 use numerical_relativity::output::RunOutput;
 use numerical_relativity::registry::Registry;
-use numerical_relativity::runfile::{RunFile, is_format_2, notes, parse_with};
+use numerical_relativity::runfile::{RunFile, is_run_file, notes, parse_with};
 use numerical_relativity::waveforms::analyse;
 use numpy::{Complex64, PyArray1};
 use pyo3::create_exception;
@@ -32,7 +32,7 @@ fn core_err((kind, msg): Failure) -> PyErr {
     CoreError::new_err((kind, msg))
 }
 
-/// The pieces of format-2 run files: the built-in ones and those of the extensions built in (made once).
+/// The pieces of format-3 run files: the built-in ones and those of the extensions built in (made once).
 pub fn registry() -> Result<Arc<Registry>, String> {
     static R: OnceLock<Result<Arc<Registry>, String>> = OnceLock::new();
     R.get_or_init(|| Registry::with(&roemer::cli::builtin_extensions()).map(Arc::new)).clone()
@@ -47,14 +47,14 @@ pub fn classify_run_error(msg: &str) -> &'static str {
         "checkpoint"
     } else if m.contains("[initial_data]") || m.contains("initial data") || m.contains("bowen–york") || m.contains("lies on a grid point") || m.contains("lorene-points") || m.contains("fuka-points") {
         "initial_data"
-    } else if m.contains("device = \"gpu\"") || m.contains("graphics card") {
+    } else if m.contains("device = \"gpu\"") || m.contains("[device]") || m.contains("graphics card") {
         "device"
     } else {
         "run"
     }
 }
 
-/// The `[grid]` of a format-2 run file, as `check` reports it.
+/// The `[grid]` of a run file, as `check` reports it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GridInfo {
     pub levels: usize,
@@ -72,7 +72,7 @@ pub struct GridInfo {
 /// What `check` finds in a run file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckInfo {
-    /// "format 2", or the name of the extension that reads the file.
+    /// "format 3" or "format 2" (the run file's), or the name of the extension that reads the file.
     pub format: String,
     /// The initial data's `kind` (format 2).
     pub kind: Option<String>,
@@ -83,7 +83,7 @@ pub struct CheckInfo {
     pub memory_gb: Option<f64>,
     /// The memory this machine has available, in GB (Linux).
     pub available_gb: Option<f64>,
-    /// The run file's `[evolution] device`.
+    /// The run file's `[device] kind`.
     pub device: Option<String>,
     pub observers: Vec<String>,
     /// The extensions' tables the file has (`[neutrinos]`, …).
@@ -115,7 +115,7 @@ fn initial_data_kind(text: &str) -> Option<String> {
 /// asked only for a file that says `device = "gpu"`.
 pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gpu_present: impl FnOnce() -> bool) -> Result<CheckInfo, Failure> {
     let reg = registry().map_err(|e| ("extensions", e))?;
-    if is_format_2(text) {
+    if is_run_file(text) {
         let rf = parse_with(text, &reg).map_err(|e| ("run_file", e))?;
         let need = reg.memory_estimate_gb(&rf);
         let fits = available.is_none_or(|a| need <= a);
@@ -124,7 +124,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
             warnings.push(format!("the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" }));
         }
         if rf.evolution.device == "gpu" && !gpu_present() {
-            warnings.push("[evolution] device = \"gpu\": no usable graphics card here; nr.run runs it on the processor (same results, slower), roemer run stops".to_string());
+            warnings.push("[device] kind = \"gpu\": no usable graphics card here; nr.run runs it on the processor (same results, slower), roemer run stops".to_string());
         }
         match (fits, data) {
             (false, _) => reg.validate(&rf).map_err(|e| ("run_file", e))?,
@@ -136,7 +136,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
         }
         let g = &rf.grid;
         return Ok(CheckInfo {
-            format: "format 2".into(),
+            format: format!("format {}", numerical_relativity::runfile::format_of(text).unwrap_or(numerical_relativity::runfile::FORMAT)),
             kind: initial_data_kind(text),
             description: reg.describe(&rf),
             grid: Some(GridInfo {
@@ -194,14 +194,14 @@ fn classify_build_error(msg: &str) -> &'static str {
     }
 }
 
-/// The text `roemer check` prints for the file: "format 2: …" or "EXTENSION: …".
+/// The text `roemer check` prints for the file: "format 3: …" (or "format 2: …") or "EXTENSION: …".
 pub fn check_text(text: &str, name: &str) -> Result<String, String> {
     check_info(text, name, false, available_memory_gb(), gpu_present).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
 }
 
 fn not_format_2(text: &str, no_extensions: bool) -> String {
     format!(
-        "not a format-2 run file (`format = 2`), and no extension reads it{}",
+        "not a run file of format 3 or 2 (`format = 3`), and no extension reads it{}",
         if !text.lines().any(|l| l.trim_start().starts_with("format")) && text.lines().any(|l| l.contains('=')) {
             ". A file without `format = …` is the spacetime-pumping study's format 0 (`key = value`), no longer read since 0.10: convert it with roemer 0.9"
         } else if no_extensions {
@@ -212,7 +212,7 @@ fn not_format_2(text: &str, no_extensions: bool) -> String {
     )
 }
 
-/// The device a run uses: `requested` (None: the run file's `[evolution] device`), with "gpu" from the file
+/// The device a run uses: `requested` (None: the run file's `[device] kind`), with "gpu" from the file
 /// falling back to "cpu" when no GPU is present (the results are the same bit for bit; only the time differs).
 /// An explicit `requested = "gpu"` without a GPU is an error.
 pub fn resolve_device(file: &str, requested: Option<&str>, gpu_present: impl FnOnce() -> bool) -> Result<String, String> {
@@ -307,16 +307,16 @@ fn check<'py>(py: Python<'py>, text: String, name: String, data: bool) -> PyResu
 /// Marks the unwinding that stops a run when the progress callback raised (KeyboardInterrupt included).
 struct Stop;
 
-/// Read and check a run file's text for `run`: format 2, parsed with [`registry`] and validated.
+/// Read and check a run file's text for `run`: format 3 (or 2), parsed with [`registry`] and validated.
 pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), Failure> {
     let reg = registry().map_err(|e| ("extensions", e))?;
-    if !is_format_2(text) {
+    if !is_run_file(text) {
         let ext = roemer::cli::builtin_extensions();
         return Err((
             "run_file",
             format!(
                 "{name}: {}; run files of extensions are run with the roemer program",
-                if ext.iter().any(|p| p.claims(text)) { "an extension's run file, not format 2".to_string() } else { not_format_2(text, ext.is_empty()) }
+                if ext.iter().any(|p| p.claims(text)) { "an extension's run file, not format 3 or 2".to_string() } else { not_format_2(text, ext.is_empty()) }
             ),
         ));
     }
@@ -324,7 +324,7 @@ pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), F
     Ok((rf, reg))
 }
 
-/// Run a format-2 run file's `text` as `name`, writing `out/<name>.h5`; `progress(line)` is called with every
+/// Run a format-3 (or format-2) run file's `text` as `name`, writing `out/<name>.h5`; `progress(line)` is called with every
 /// progress line (with the GIL held; the run itself releases it). Returns the output's path.
 #[pyfunction]
 #[pyo3(signature = (text, name, out, device, progress))]
@@ -480,7 +480,7 @@ mod tests {
         assert_eq!(classify_run_error("[initial_data] boson_star: the shooting did not converge"), "initial_data");
         assert_eq!(classify_run_error("initial data kind 'nothing' is provided by an extension, which this program does not have"), "initial_data");
         assert_eq!(classify_run_error("bns.values: No such file or directory (os error 2) (make it with roemer lorene-points and lorene-export: see the guide)"), "initial_data");
-        assert_eq!(classify_run_error("[evolution] device = \"gpu\": no usable graphics card found"), "device");
+        assert_eq!(classify_run_error("[device] kind = \"gpu\": no usable graphics card found"), "device");
         assert_eq!(classify_run_error("state not finite at t = 3"), "run");
     }
 

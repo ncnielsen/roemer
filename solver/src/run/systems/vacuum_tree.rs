@@ -40,7 +40,7 @@ pub struct VacuumTree {
 }
 
 impl VacuumTree {
-    /// The system of `rf` with the tree `r` (built and filled); `make_gpu` for `[evolution] device = "gpu"`.
+    /// The system of `rf` with the tree `r` (built and filled); `make_gpu` for `[device] kind = "gpu"`.
     pub fn new(rf: &RunFile, r: RefinedTree, make_gpu: Option<(std::sync::Arc<dyn Backend>, RunFile)>, name: &str) -> Self {
         Self {
             r,

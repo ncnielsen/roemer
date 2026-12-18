@@ -19,6 +19,9 @@
 //!                                    without setting up the initial data (--data: those too); warns
 //!                                    when device = "gpu" finds no usable card here;
 //!                                    exits non-zero on any problem
+//! roemer upgrade [--stdout] FILE...  rewrite each format-2 run file in format 3, its comments kept (--stdout:
+//!                                    print the format-3 text instead); the upgraded file is checked to read as
+//!                                    the same run (the same checkpoint identities) before it is written
 //! roemer convert FILE...             write FILE.toml next to each run file an extension converts (none built in
 //!                                    since 0.10; roemer 0.9 converts the pump study's format 0 → 1)
 //! roemer extensions                  list the extensions built in
@@ -46,8 +49,8 @@
 //!                                    compare NAME | compare DIR DIR (crate `numerical-relativity-cluster`)
 //! ```
 //!
-//! Run files: format 2 (any evolution the package can do, `numerical_relativity::runfile`), one HDF5
-//! output per run. Other run files are read by extensions (`numerical_relativity::extension::Extension`),
+//! Run files: format 3 (any evolution the package can do, `numerical_relativity::runfile`; format 2 is read as its
+//! upgrade to format 3, with a note), one HDF5 output per run. Other run files are read by extensions (`numerical_relativity::extension::Extension`),
 //! compiled in: `roemer` has each of the repository's extensions behind a cargo feature (`--features pump`: the
 //! spacetime-pumping study's format 1), and any program can call
 //! [`main_with`] with its own list.
@@ -64,7 +67,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -115,7 +118,8 @@ pub fn run_format_2_with(rf: &numerical_relativity::runfile::RunFile, text: &str
         log(UNKNOWN_COMMIT);
     }
     let version = env!("CARGO_PKG_VERSION");
-    let attrs = [("format", "2"), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
+    let format = numerical_relativity::runfile::format_of(text).unwrap_or(numerical_relativity::runfile::FORMAT).to_string();
+    let attrs = [("format", format.as_str()), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
     let mut opts = numerical_relativity_gpu::gpu_options().branch_from(from.map(Path::to_path_buf));
     if let Some(r) = registry {
         opts = opts.registry(r);
@@ -128,7 +132,7 @@ pub fn run_format_2_with(rf: &numerical_relativity::runfile::RunFile, text: &str
 pub const UNKNOWN_COMMIT: &str = "warning: this roemer does not know the git commit it was built from (git_commit = \"unknown\" in the output, so the results cannot say which program made them); for a study run, build it with ROEMER_GIT_COMMIT=<commit> set (e.g. ROEMER_GIT_COMMIT=$(git rev-parse --short=12 HEAD) where the repository is)";
 
 /// What `roemer` says when a run file asks for the GPU and none can be used.
-const NO_GPU: &str = "[evolution] device = \"gpu\": no usable graphics card found on this machine (no CUDA driver, or no card it can open); set device = \"cpu\" to run on the processor";
+const NO_GPU: &str = "[device] kind = \"gpu\": no usable graphics card found on this machine (no CUDA driver, or no card it can open); set [device] kind = \"cpu\" to run on the processor";
 
 /// Whether a GPU can be opened here, without the backend's panic message (the list of driver libraries it
 /// tried) on the terminal.
@@ -148,20 +152,70 @@ fn available_memory_gb() -> Option<f64> {
     Some(kb * 1024.0 / 1e9)
 }
 
-/// Why `roemer run` skips the format-2 run `name`, if it does: its output `out/<name>.h5` says it completed and holds
-/// the same run file (`text`). Never with `--rerun`, nor with `--from` (a branch asks for a new run).
-fn skip_reason(out: &Path, name: &str, text: &str, rerun: bool, branching: bool) -> Option<String> {
+/// Why `roemer run` skips the run `name`, if it does: its output `out/<name>.h5` says it completed and holds the same
+/// run file (`text`, or a text that reads as the same run with `registry`: a format-2 file and its format-3 upgrade).
+/// Never with `--rerun`, nor with `--from` (a branch asks for a new run).
+fn skip_reason(out: &Path, name: &str, text: &str, rerun: bool, branching: bool, registry: &Registry) -> Option<String> {
     if rerun || branching {
         return None;
     }
-    already_completed(out, name, text)
+    already_completed(out, name, text, registry)
 }
 
-fn already_completed(out: &Path, name: &str, text: &str) -> Option<String> {
+fn already_completed(out: &Path, name: &str, text: &str, registry: &Registry) -> Option<String> {
     let path = out.join(format!("{name}.h5"));
     let o = numerical_relativity::output::RunOutput::read(&path).ok()?;
     let result = o.attr("result")?;
-    (result.starts_with("completed") && o.attr("run_file") == Some(text)).then(|| format!("{} {result} with this run file: skipped (roemer run --rerun computes it again)", path.display()))
+    let same = |old: &str| {
+        old == text || {
+            let parse = |t: &str| numerical_relativity::runfile::parse_with(t, registry).ok();
+            parse(old).is_some_and(|a| parse(text).is_some_and(|b| a == b))
+        }
+    };
+    (result.starts_with("completed") && o.attr("run_file").is_some_and(same)).then(|| format!("{} {result} with this run file: skipped (roemer run --rerun computes it again)", path.display()))
+}
+
+/// `roemer upgrade`: each format-2 file's text in format 3 ([`numerical_relativity::runfile::upgrade`]), checked to read
+/// as the same run as the original (the same parsed file, so the same checkpoint identities) unless the upgrade left
+/// something out (its notes say what); written in place, or printed with `stdout`. Format-3 files are left as they are.
+fn upgrade(files: &[PathBuf], stdout: bool, registry: &Registry) -> ExitCode {
+    use numerical_relativity::runfile;
+    let mut failed = false;
+    for f in files {
+        let r = (|| -> Result<String, String> {
+            let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
+            match runfile::format_of(&text) {
+                Some(3) => return Ok("already format 3".into()),
+                Some(2) => {}
+                Some(n) => return Err(format!("format {n}: roemer upgrade reads format 2 (format 1 is the pump study's, frozen)")),
+                None => return Err("not a run file with `format = 2`".into()),
+            }
+            let before = runfile::parse_with(&text, registry)?;
+            let up = runfile::upgrade::upgrade_2_to_3(&text)?;
+            let after = runfile::parse_with(&up.text, registry).map_err(|e| format!("the upgraded text does not read: {e} (please report this)"))?;
+            for n in &up.notes {
+                eprintln!("{}: note: {n}", f.display());
+            }
+            if up.notes.is_empty() && after != before {
+                return Err("the upgraded text reads as another run (please report this); the file is left as it was".into());
+            }
+            if stdout {
+                print!("{}", up.text);
+                Ok("format 3 printed".into())
+            } else {
+                std::fs::write(f, &up.text).map_err(|e| e.to_string())?;
+                Ok(if after == before { "upgraded to format 3 (the same run)".into() } else { "upgraded to format 3, with the notes above".into() })
+            }
+        })();
+        match r {
+            Ok(m) => eprintln!("{}: {m}", f.display()),
+            Err(e) => {
+                eprintln!("{}: {e}", f.display());
+                failed = true;
+            }
+        }
+    }
+    if failed { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }
 
 /// The extensions `roemer` itself is built with: one per enabled cargo feature.
@@ -227,6 +281,14 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             }
         };
     }
+    if cmd == "upgrade" {
+        let stdout = args[1..].iter().any(|a| a == "--stdout");
+        let files: Vec<PathBuf> = args[1..].iter().filter(|a| *a != "--stdout").map(PathBuf::from).collect();
+        if files.is_empty() {
+            return usage();
+        }
+        return upgrade(&files, stdout, &registry);
+    }
     if cmd == "waves" {
         return match waves(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,
@@ -288,7 +350,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 continue;
             }
         };
-        if numerical_relativity::runfile::is_format_2(&text) {
+        if numerical_relativity::runfile::is_run_file(&text) {
             match numerical_relativity::runfile::parse_with(&text, &registry) {
                 Ok(rf) => {
                     for n in numerical_relativity::runfile::notes(&text) {
@@ -311,7 +373,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             }
         } else {
             bad.push(format!(
-                "{}: not a format-2 run file (`format = 2`), and no extension reads it{}",
+                "{}: not a run file of format 3 or 2 (`format = 3`), and no extension reads it{}",
                 f.display(),
                 if !text.lines().any(|l| l.trim_start().starts_with("format")) {
                     ". A file without `format = …` is the spacetime-pumping study's format 0 (`key = value`), no longer read since 0.10: convert it with roemer 0.9 (`cargo install roemer --version 0.9.1 --features pump`, then `roemer convert FILE`)"
@@ -330,9 +392,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         "check" => {
             let available = available_memory_gb();
             let gpu_here = if specs2.iter().any(|(_, _, rf)| rf.evolution.device == "gpu") { Some(gpu_usable()) } else { None };
-            for (f, _, rf) in &specs2 {
+            for (f, text, rf) in &specs2 {
                 let name = name_of(f);
-                println!("{name}: format 2: {}", registry.describe(rf));
+                println!("{name}: format {}: {}", numerical_relativity::runfile::format_of(text).unwrap_or(3), registry.describe(rf));
                 // the layout is allocated (not filled) to be checked, the initial data only with --data: a file meant
                 // for a larger machine can be checked here
                 let need = registry.memory_estimate_gb(rf);
@@ -388,13 +450,13 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 return ExitCode::FAILURE;
             }
             if from.is_some() && specs2.is_empty() {
-                eprintln!("roemer run --from: branching needs a format-2 run file");
+                eprintln!("roemer run --from: branching needs a run file of format 3 or 2");
                 return ExitCode::FAILURE;
             }
             let mut failed = Vec::new();
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
-                if let Some(why) = skip_reason(&out, &name, text, rerun, from.is_some()) {
+                if let Some(why) = skip_reason(&out, &name, text, rerun, from.is_some(), &registry) {
                     println!("== {name}: {why}");
                     continue;
                 }
@@ -643,19 +705,27 @@ mod tests {
     fn finished_runs_are_skipped_unless_asked_otherwise() {
         let dir = std::env::temp_dir().join(format!("roemer_skip_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let text = "format = 2\n# a run file\n";
+        let text = "format = 3\n# a run file\n";
+        let reg = Registry::builtin();
         let mut o = numerical_relativity::output::RunOutput::new();
         o.set_attr("run_file", text);
         o.set_attr("result", "completed to t = 1");
         o.write(&dir.join("a.h5")).unwrap();
-        assert!(skip_reason(&dir, "a", text, false, false).unwrap().contains("skipped (roemer run --rerun computes it again)"));
-        assert!(skip_reason(&dir, "a", text, true, false).is_none());
-        assert!(skip_reason(&dir, "a", text, false, true).is_none(), "--from starts a new branch");
-        assert!(skip_reason(&dir, "a", "format = 2\n", false, false).is_none());
-        assert!(skip_reason(&dir, "b", text, false, false).is_none());
+        assert!(skip_reason(&dir, "a", text, false, false, reg).unwrap().contains("skipped (roemer run --rerun computes it again)"));
+        assert!(skip_reason(&dir, "a", text, true, false, reg).is_none());
+        assert!(skip_reason(&dir, "a", text, false, true, reg).is_none(), "--from starts a new branch");
+        assert!(skip_reason(&dir, "a", "format = 3\n", false, false, reg).is_none());
+        assert!(skip_reason(&dir, "b", text, false, false, reg).is_none());
+        // a format-2 run file and its upgrade are the same run (the output of 0.9 holds the format-2 text)
+        let v2 = "format = 2\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\nkappa1 = 0.1\n[evolution]\nt_end = 1.0\n";
+        let v3 = numerical_relativity::runfile::upgrade::upgrade_2_to_3(v2).unwrap().text;
+        o.set_attr("run_file", v2);
+        o.write(&dir.join("a.h5")).unwrap();
+        assert!(skip_reason(&dir, "a", &v3, false, false, reg).is_some());
+        assert!(skip_reason(&dir, "a", &v3.replace("kappa1 = 0.1", "kappa1 = 0.2"), false, false, reg).is_none());
         o.set_attr("result", "failed at t = 0.5: x");
         o.write(&dir.join("a.h5")).unwrap();
-        assert!(skip_reason(&dir, "a", text, false, false).is_none());
+        assert!(skip_reason(&dir, "a", &v3, false, false, reg).is_none());
         std::fs::remove_dir_all(&dir).ok();
     }
 }
