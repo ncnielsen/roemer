@@ -167,6 +167,8 @@ pub fn builtin_extensions() -> Vec<&'static dyn Extension> {
     let mut p: Vec<&'static dyn Extension> = Vec::new();
     #[cfg(feature = "pump")]
     p.push(&numerical_relativity_pump::extension::Pump);
+    #[cfg(feature = "light")]
+    p.push(&numerical_relativity_light::extension::Light);
     p
 }
 

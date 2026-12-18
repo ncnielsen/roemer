@@ -118,6 +118,7 @@ The repository's own extensions are built into `roemer` behind cargo features in
 
 ```sh
 cargo install roemer --features pump     # with the spacetime-pumping study
+cargo install roemer --features light    # with the rotating-light study's pieces of format-2 files
 roemer extensions                        # lists the extensions built in
 ```
 
@@ -285,6 +286,26 @@ radius = 4.0
 `roemer extensions` lists each extension's pieces with their keys, `roemer check` describes and checks the file
 (the memory counts the matter's fields), and `roemer run` runs, checkpoints and resumes it. The extension's table
 and initial-data keys are part of the checkpoint's identity, so a resume with other values is refused.
+
+**Observers that work at every step, or end a run.** An `Observer` of the run loop can do more than push rows at
+its times:
+
+| Method | Does |
+|---|---|
+| `has_every_step`, `every_step` | work at every step (before the observations), for example a flux accumulated in time |
+| `needs` | what a GPU run copies back on steps without observations, for that work (`Need::Level(l)`, or `Need::All`) |
+| `save`, `restore` | the observer's state (what it accumulated) in the checkpoint, so that a resumed run gives the same rows bit for bit |
+| `stop_request` | asked after the observations at every step: a reason ends the run cleanly, with `result` = "stopped at t = …: reason", the output written and the checkpoint removed |
+
+A stop condition (a lapse below zero outside every horizon, a constraint over its limit) is an observer whose
+`stop_request` returns its reason; an error returned from `observe` instead fails the run, without a `result`.
+
+**A real one.** The rotating-light study (`studies/rotating-light-collapse/`, `cargo install roemer --features
+light`) is the first extension built on the registry: an initial-data kind (`light_pulse`, a constraint solve in
+`fill_tree`), a table (`[light]`, Maxwell or Maxwell with divergence cleaning on every box, `gpu: true`) and five
+observers, among them a light budget accumulated at every step and a stop condition. Its tests show the pattern
+for an extension of your own: the pieces' checks, the observers against exact solutions, resume and GPU equal bit
+for bit.
 
 From your own Rust code, parse with the program's registry and pass it to the runner:
 

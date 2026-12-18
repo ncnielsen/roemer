@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "solver",
     "studies/spacetime-pumping",
+    "studies/rotating-light-collapse",
     "gpu",
     "roemer",
     "cluster",
@@ -11,6 +12,7 @@ members = [
 default-members = [
     "solver",
     "studies/spacetime-pumping",
+    "studies/rotating-light-collapse",
     "gpu",
     "roemer",
 ]

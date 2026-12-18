@@ -318,6 +318,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "numerical-relativity-light"
+version = "0.9.3"
+dependencies = [
+ "numerical-relativity",
+ "numerical-relativity-gpu",
+ "rayon",
+ "roemer",
+ "toml",
+]
+
+[[package]]
 name = "numerical-relativity-pump"
 version = "0.9.3"
 dependencies = [
@@ -485,6 +496,7 @@ dependencies = [
  "numerical-relativity",
  "numerical-relativity-cluster",
  "numerical-relativity-gpu",
+ "numerical-relativity-light",
  "numerical-relativity-pump",
  "rayon",
  "toml",
