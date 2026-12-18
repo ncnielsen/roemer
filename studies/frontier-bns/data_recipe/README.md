@@ -11,9 +11,15 @@ the recipe. Nothing in it has been run yet (17 Dec 2026).
 | 1 | `01_build_sroeos.sh`: fetch and build SROEOS (APR fork): SNA, NSE, MERGE | iconia | 5 min | small |
 | 2 | `02_make_aprldp_table.sh probe`: small tables at the lowest temperatures | iconia | minutes | small |
 | 2 | `02_make_aprldp_table.sh sna nse merge check`: the table, its checks | iconia | SNA 3–8 h, NSE hours, MERGE < 1 h | < 32 GB |
-| 3 | `03_build_grhayl_fuka.sh`: GRHayL (fork), FUKA and the BNS solver with GRHayL, `fuka-export` | iconia, then the pod | 10–20 min | small |
-| 4 | `04_solve_bns.sh test9`: the binary at resolution 9 (8 ranks) | iconia | ~1 h | not measured; sampled in `mem.log` |
-| 4 | `04_solve_bns.sh prod`: resolution 9 → 11 (8 ranks) | 256 GB pod | 1–2 days | ~140–160 GB |
+| 3 | `03_build_grhayl_fuka.sh`: GRHayL (fork), FUKA and the BNS solver with GRHayL, `fuka-export` | iconia | 10–20 min | small |
+| 4 | `04_solve_bns.sh test9`: the binary at resolution 9 (3.0: 16 ranks) | iconia | 3.0: ~7 min | 3.0: 28 GB |
+| 4 | `04_solve_bns.sh prod`: resolution 9 → 11 (3.0: 16 ranks) | iconia | 3.0: not measured (Γ = 2: 272 s) | 3.0: not measured (Γ = 2: 26 GB) |
+
+**FUKA version** (`FUKA_VERSION` in `env.sh`). Since the Author's decision of 18 Dec 2026 (`FUKA3_COMPARISON.md`) the
+recipe uses FUKA 3.0 (release candidate, FUKA-ID/fuka pull request #19 pinned at c428d62, `$FUKA3_DIR`) unless it is
+off by more than 10⁻⁴ at res 11; `FUKA_VERSION=2` runs the same steps with 2.4.5 and our low-memory patch (the
+cross-check; its times and memory are the 2.4.5 notes further down and in `FUKA_MEMORY.md`: ~1 h for `test9` with 8
+ranks, 1–2 days and ~140–160 GB for `prod`, or 5.5 h and 88 GB patched with `KADATH_LINSOLVE=1d` on iconia).
 | 4 | `04_solve_bns.sh export`: reader, star centres, next commands for the software | either | minutes | small |
 
 All settings (paths, commits, thread counts) are in `env.sh`; override them in the environment
@@ -145,12 +151,31 @@ F. X. Timmes's site, or the Timmes & Arnett routines already in `eleos/`); to be
 
 **Build** (`03_build_grhayl_fuka.sh`). GRHayL from S. Tootle's fork, <https://github.com/samueltootle/GRHayL>,
 branch `additional_eos_tools` (tip 3ffdd51, 15 May 2025), configured with HDF5 and installed in `$GRHAYL_ROOT`.
-This fork is required: FUKA 34513e8 calls the tabulated functions with the fork's signatures (they return `double`);
-upstream GRHayL main (12 Dec 2026) returns `ghl_error_codes_t` from the same functions. The fork installs
-`libgrhayl.so` and `include/grhayl/`, while FUKA looks for a library `ghl` and `<ghl/ghl.h>`: the script adds the two
-symlinks. FUKA's library, its BNS solver and `tools/fuka-export` (from `origin/feat/fuka-import`) are then built with
-`-DGRHAYL_EOS=ON -DGRHAYL_ROOT=…` (with an rpath, so no `LD_LIBRARY_PATH`). The previous library and BNS binaries are
-kept (`lib/libkadath.a.no-grhayl`, `bin/Release.no-grhayl`); the GRHayL build still does polytropes.
+This fork is required: FUKA (34513e8 and 3.0) calls the tabulated functions with the fork's signatures (they return
+`double`); upstream GRHayL main (12 Dec 2026) returns `ghl_error_codes_t` from the same functions. The fork installs
+`libgrhayl.so` and `include/grhayl/`, while FUKA looks for a library `ghl`, for `include/ghl.h` (`find_path`) and
+includes `<ghl/ghl.h>`: the script adds three symlinks and passes `-DGRHAYL_INCLUDE_DIR=$GRHAYL_ROOT/include`. Then,
+with an rpath (no `LD_LIBRARY_PATH`):
+
+- **FUKA 3.0** (default): in `$FUKA3_DIR` at c428d62, the normal library with MPI, MUMPS 5.9.2 (64-bit METIS,
+  ParMETIS, Scotch), netlib ScaLAPACK and OpenBLAS from spack, and GRHayL, and the BNS solver (kept if already built
+  with GRHayL; `REBUILD_FUKA3=1`). The script asks spack for the prefixes (`MUMPS_ROOT`, `METIS_ROOT`, `PARMETIS_ROOT`,
+  `SCOTCH_ROOT`, or set them) and passes `SCALAPACK_LIBRARIES` and `LAPACK_LIBRARIES` (spack's, one BLAS for FUKA and
+  MUMPS; see `FUKA3_COMPARISON.md`, "Building it", for the two failures this avoids). Then the exporter-only library
+  (`-DKADATH_EXPORTER_ONLY=ON`: no MPI, ScaLAPACK or MUMPS) in a git worktree `$FUKA3_EXPORT_DIR` at the same commit
+  (the solvers need the normal library's memory pools, so the two live apart), and `tools/fuka-export` against it
+  (`find_package(Kadath)`; GRHayL follows the library) as `$WORK/bin/fuka-export-v3`.
+- **FUKA 2.4.5** (`FUKA_VERSION=2`): the library in `$FUKA2_DIR` with our low-memory patch, rebuilt with
+  `-DGRHAYL_EOS=ON -DGRHAYL_ROOT=…`, its BNS solver, and `fuka-export` as `$WORK/bin/fuka-export-v2`. The previous
+  library and BNS binaries are kept (`lib/libkadath.a.no-grhayl`, `bin/Release.no-grhayl`); the GRHayL build still
+  does polytropes.
+
+**The origin of the exported data.** FUKA 3.0's exporters put the evolution origin at the binary's centre of mass
+(the evolution point (x, y, z) is Kadath's (x − com, y + comy, z)); 2.4.5's BNS exporter took (x − com, y − comy, z).
+`fuka-export` writes the star centres by the same rule as the values, so each version's centres and values agree, and
+the values file states the version. After ECC_RED (`comy` ≠ 0) the two versions' stars differ by 2 comy in y for the
+same solution: take `centres.toml` from the `fuka-export` that writes the values (the guide's FUKA chapter, "The
+origin").
 
 **Configuration** (`fuka/bns_0000.settings`, applied by `tools/edit_info.py` to the `initial_bns.info` that `solve`
 writes on its first call):
@@ -167,11 +192,15 @@ writes on its first call):
 | `sequence_controls.checkpoint` | on | long run |
 
 Stages are FUKA's defaults (TOTAL, ECC_RED with 3.5PN estimates of Ω and ȧ, TOTAL_BC; the final files are
-`BNS_ECC_RED.aprldp.<distance>.….11.info/.dat`). `aprldp.stellarcollapse` follows FUKA's
+`BNS_ECC_RED.aprldp.<distance>.<chi1>.<chi2>.<Mtot>.q<q>.r11.info/.dat` with FUKA 3.0, `BNS_ECC_RED.aprldp.<distance>.….11.info/.dat` with
+2.4.5). The configuration keys are the same in both versions. `aprldp.stellarcollapse` follows FUKA's
 `eos/dd2.stellarcollapse`; `rho_atm = 1e-15` (6.2×10² g/cm³) lies above the table's lowest density; GRHayL raises a
 `rho_min` below the table to the table's.
 
-**Memory and ranks.** Resolution 11 is limited by memory. Given: 21 GB per rank with 6 ranks on iconia (~126 GB,
+**Memory and ranks (FUKA 2.4.5).** With FUKA 3.0's sparse solver memory is no longer the limit (28 GB for the APR
+model at res 9 with 16 ranks; `04_solve_bns.sh` defaults to 16 ranks, one thread each, `OMP_NUM_THREADS=1`,
+`OPENBLAS_NUM_THREADS=1`, and drops our 2.4.5 patch's `KADATH_LINSOLVE=1d`, which 3.0 would refuse: its own values
+are `krylov`, the default, `mumps` and `scalapack`). For 2.4.5: resolution 11 is limited by memory. Given: 21 GB per rank with 6 ranks on iconia (~126 GB,
 more than iconia's 122 GB), and ScaLAPACK's redistribution ran out of memory with 16 ranks on 256 GB. So the total
 grows with the number of ranks (each rank keeps its own spectral space and equations besides its share of the
 Jacobian). A linear model through the two observations, M(NP) ≈ A + B·NP with B > 13 GB and A < 48 GB, gives
@@ -181,15 +210,15 @@ margin, so not while other runs share the machine. Resolution 9 (`test9`) needs 
 per-rank part is unknown: start it with 8 ranks on iconia and read `mem.log`. `04_solve_bns.sh`
 logs the machine's memory every 30 s (`mem.log`) to correct the model after the first run.
 
-**Speed.** Each Newton step factors a dense Jacobian with ScaLAPACK on top of the system BLAS. On Debian/Ubuntu
+**Speed (FUKA 2.4.5).** Each Newton step factors a dense Jacobian with ScaLAPACK on top of the system BLAS. On Debian/Ubuntu
 `libblas.so.3` is the reference BLAS unless OpenBLAS is installed (`libopenblas-dev`, which takes over through
 update-alternatives); this can be an order of magnitude in the factorisation. The script sets
 `OPENBLAS_NUM_THREADS = cores / ranks` so 8 ranks still use 32 cores there. Check `ldd …/solve` (printed) on both
 machines. Run times are not measured yet: roughly an hour for `test9` (8 ranks), one to two days for `prod`.
 
 **After FUKA.** `04_solve_bns.sh export` runs the reader (baryon masses, ADM mass, Ω, centres) and
-`fuka-export --centres`, and prints the software's next commands (`nr-run fuka-points`, `fuka-export`,
-`nr-run check`); see the guide's FUKA chapter (`docs/guide/src/fuka.md` on `feat/fuka-import`). The import refuses a
+`fuka-export --centres` (the binary of the selected FUKA version), and prints the software's next commands
+(`roemer fuka-points`, `fuka-export`, `roemer check`); see the guide's FUKA chapter (`docs/guide/src/fuka.md`). The import refuses a
 table whose cold slice isn't at FUKA's `T_beta` and pressure differences above `eos_tolerance` (10⁻²).
 
 ## Open questions
@@ -213,7 +242,8 @@ table whose cold slice isn't at FUKA's `T_beta` and pressure differences above `
 5. **FUKA stages**: eccentricity reduction is not mentioned in the paper; FUKA's default ends with ECC_RED (3.5PN Ω and
    ȧ). We keep the default and record Ω, ȧ and the ADM mass for the comparison.
 6. **Memory model** from two observations only; to be corrected with `mem.log` of the first resolution-11 run.
-7. **`fuka-export`** has never been compiled; step 3 is its first build (its CMake follows FUKA's readers).
+7. **`fuka-export`** was built and run with 2.4.5 on a Γ = 2 binary (16 Dec 2026); against FUKA 3.0 it builds
+   with the exporter-only library (18 Dec 2026, on the laptop, without GRHayL) and has not yet been run on 3.0 data.
 
 ## Sources
 
@@ -238,5 +268,9 @@ table whose cold slice isn't at FUKA's `T_beta` and pressure differences above `
 - GRHayL fork, github.com/samueltootle/GRHayL `additional_eos_tools` at 3ffdd51: `configure` (library name, install
   layout), `GRHayL/EOS/Tabulated/NRPyEOS_tabulated_compute_Ye_of_rho_beq_constant_T.c` (β-equilibrium from `munu`),
   `NRPyEOS_read_table_set_EOS_params.c` (datasets read), `GRHayL_Core/initialize_eos.c` (bounds).
-- The software: `docs/guide/src/fuka.md` and `tools/fuka-export/` on `feat/fuka-import`; `solver/src/eos/tabulated.rs`
+- FUKA 3.0 release candidate, github.com/FUKA-ID/fuka pull request #19 (`release/v3.0.0` at c428d62):
+  `RELEASE_NOTES.MD` (upgrading, exporter origin, exporter-only library, file names), `installation.md` (MUMPS,
+  exporter-only library), `include/FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp`,
+  `src/Utilities/Exporters/cfms_bns_exporter.cpp`, `Cmake/KadathConfig.cmake.in`, `Cmake/KadathDependencies.cmake`.
+- The software: `docs/guide/src/fuka.md` and `tools/fuka-export/`; `solver/src/eos/tabulated.rs`
   on `feat/tabulated-eos`.

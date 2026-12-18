@@ -126,8 +126,8 @@ All notable changes are recorded here. The format follows
   The values file is hashed into the checkpoint's `[inputs]` (a resume after it changed is refused, naming it).
   `roemer fuka-points` writes the points (km with the IAU's G M_sun); `tools/fuka-export` (C++, CMake, built against
   FUKA after its `CFMS_BNS_Exporter::export_pointwise`; with GRHayL for tables) evaluates the data set and writes
-  values format `NRFVAL01` (α, β^i, γ_ij, K_ij, ρ, ε, p, v^i, Y_e from GRHayL's β-equilibrium, FUKA's units and
-  masses, the stars' centres and radii, the binary's ADM mass); `fuka-export --centres ID.info` prints the centres.
+  values format `NRFVAL02` (α, β^i, γ_ij, K_ij, ρ, ε, p, v^i, Y_e from GRHayL's β-equilibrium, FUKA's units and
+  masses, the stars' centres and radii, the binary's ADM mass, FUKA's version; see Changed for FUKA 3.0); `fuka-export --centres ID.info` prints the centres.
   Module `fuka` (`RawFuka`, `FukaInfo`, `FukaImport`, `adopt_eos`, `eos_mismatch`), `LoreneData::load`,
   `lorene::write_points_in`, `runfile::FukaSpec`. The import asks an equation of state four questions (its cold
   pressure and ε, Y_e of its β-equilibrium, its cold slice's temperature, its highest density), so that the tabulated
@@ -414,6 +414,24 @@ All notable changes are recorded here. The format follows
   chapter "Boson stars".
 
 ### Changed
+- **`tools/fuka-export` for FUKA 3.0** (release candidate: FUKA-ID/fuka pull request #19, `release/v3.0.0` at
+  c428d62), the frontier study's FUKA from now on unless it is off (the Author's decision of 18 Dec 2026). It builds
+  against 3.0's exporter-only library (`-DKADATH_EXPORTER_ONLY=ON`: no MPI, ScaLAPACK or MUMPS), loaded with
+  `find_package(Kadath)` from `$HOME_KADATH/lib/cmake/Kadath` (GRHayL follows the library), or against a normal 3.0
+  library, and still against 2.4.5 (FUKA's `CMakeExec.cmake`); the source finds the version from the headers (3.0
+  moved the exporter to `FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp`; its class and calls are unchanged).
+  **The origin:** the software's origin is FUKA's exporter's, and FUKA 3.0's exporters put it at the binary's centre
+  of mass: the evolution point (x, y, z) is Kadath's (x − com, y + comy, z), where 2.4.5's BNS exporter took
+  (x − com, y − comy, z). The stars' centres in the values file and from `fuka-export --centres` follow the
+  exporter's rule (Kadath's (x_star, 0, 0) is (x_star + com, −comy, 0) with 3.0, (x_star + com, comy, 0) with
+  2.4.5), so points, values and centres stay consistent; with 3.0 data after eccentricity reduction the stars lie
+  2 comy lower in y than with 2.4.5 for the same solution. The values file (`NRFVAL02`) states FUKA's version as a
+  27th scalar (`NRFVAL01` files of the 2.4.5 exporter are still read, as 2.x); the import checks that the header's
+  centres lie on Kadath's x axis under that version's rule and names the version and the origin in its
+  description. New `fuka::kadath_point`, `fuka::origin_at_centre_of_mass`, `fuka::version_text`, field
+  `FukaInfo::version`; `fuka::N_SCALARS` is 27. Test: `fuka::tests::fuka_origin_follows_the_exporter_version`. The
+  frontier study's data recipe builds and runs FUKA 3.0 by default (`FUKA_VERSION` in `env.sh`; 2.4.5 with
+  `FUKA_VERSION=2`).
 - Checkpoints are now the 0.10 container (`checkpoint`) for every run: `<out>/checkpoints/<name>.ckpt` (and
   `Simulation`'s path), written atomically with fsync, the previous one kept as `.prev`; a damaged current file falls
   back to `.prev` (the runners did not before). The header holds the identity (version 2, with the input files'

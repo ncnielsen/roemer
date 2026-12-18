@@ -2,11 +2,12 @@
 
 *In development for 0.10. The software's side is done and tested with synthetic data in FUKA's format, on the
 processor and (emulated) on the GPU. The exporter, `tools/fuka-export`, is written against FUKA's own exporter; it
-has been built and run once, on a Γ = 2 binary without GRHayL (16 December 2026, see
-[How well it works](#how-well-it-works)). With a stellarcollapse table it waits for the tabulated equation of state
+has been built and run once with FUKA 2.4.5, on a Γ = 2 binary without GRHayL (16 December 2026, see
+[How well it works](#how-well-it-works)), and builds against FUKA 3.0's exporter-only library (18 December 2026;
+not yet run on 3.0 data). With a stellarcollapse table it waits for the tabulated equation of state
 (see [What is not there yet](#what-is-not-there-yet)).*
 
-[FUKA](https://bitbucket.org/fukaws/fuka) (Frankfurt University/KADATH; Papenfort, Tootle, Grandclément, Most and
+[FUKA](https://github.com/FUKA-ID/fuka) (Frankfurt University/KADATH; Papenfort, Tootle, Grandclément, Most and
 Rezzolla 2021, [arXiv:2103.09911](https://arxiv.org/abs/2103.09911)) computes initial data for binaries of neutron
 stars and black holes. It solves the extended conformal thin-sandwich equations with the KADATH spectral library.
 Unlike LORENE's published binaries, FUKA makes the data you ask for: any masses, spins, separation, and an
@@ -19,8 +20,9 @@ The import works exactly like [LORENE's](lorene.md), with FUKA's exporter in LOR
 
 FUKA stores a solution as two files: `ID.info`, a text configuration with every parameter, and `ID.dat`, the
 spectral fields (conformal factor ψ, lapse N, shift β^i, log-enthalpy H, velocity potential φ). FUKA's exporter
-class for binaries, `CFMS_BNS_Exporter` in `include/Solvers/bns_xcts/bns_exporter.hpp` (the code behind the Einstein
-Toolkit's `KadathImporter` thorn and FUKA's Python tools), evaluates them at any point and returns:
+class for binaries, `CFMS_BNS_Exporter` (in `include/FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp` since
+FUKA 3.0, `include/Solvers/bns_xcts/bns_exporter.hpp` in 2.4.5; the code behind the Einstein Toolkit's
+`KadathImporter` thorn and FUKA's Python tools), evaluates them at any point and returns:
 
 - the lapse α and the shift β^i (the usual sign);
 - the 3-metric γ_ij = ψ⁴δ_ij (FUKA's data are conformally flat) and the extrinsic curvature K_ij = ψ⁴Ã_ij with
@@ -29,9 +31,9 @@ Toolkit's `KadathImporter` thorn and FUKA's Python tools), evaluates them at any
   FUKA's equation of state (zero where h = 1, outside the stars);
 - the fluid's velocity relative to the Eulerian observer, v^i (the Valencia v^i).
 
-All in FUKA's units, G = c = M☉ = 1 with the Cactus constants (`include/EOS/standalone/margherita.hh`), and with the
-coordinates centred on the binary's axis of rotation (FUKA's `com`, `comy`). FUKA's exporter doesn't give Y_e or
-T. With a stellarcollapse table FUKA uses GRHayL's β-equilibrium at a fixed temperature `T_beta`, so `fuka-export`
+All in FUKA's units, G = c = M☉ = 1 with the Cactus constants (`include/EOS/standalone/margherita.hh`), at points
+in the evolution's coordinates, whose origin FUKA's exporter fixes (see [The origin](#the-origin)). FUKA's exporter
+doesn't give Y_e or T. With a stellarcollapse table FUKA uses GRHayL's β-equilibrium at a fixed temperature `T_beta`, so `fuka-export`
 adds Y_e from that (GRHayL's `ghl_tabulated_compute_Ye_from_rho`).
 
 The three steps:
@@ -42,6 +44,27 @@ The three steps:
    units, its masses, the stars' centres and radii and the name of its equation of state;
 3. `roemer run run.toml` reads them, converts them, and sets up the Z4c variables and the fluid, exactly as for
    LORENE's data (boxes that follow the stars, the tracking and the mass checks are the same code).
+
+## The origin
+
+FUKA solves in its own (Kadath's) frame, with the two stars on the x axis; `com` and `comy` in `ID.info` place the
+binary's centre of mass at Kadath's (−com, comy). The exporter takes points in evolution coordinates and shifts them
+into Kadath's frame:
+
+| FUKA | evolution point (x, y, z) is Kadath's | evolution origin | star at Kadath's (x_s, 0, 0) is at |
+| --- | --- | --- | --- |
+| 3.0 | (x − com, y + comy, z) | the centre of mass | (x_s + com, −comy, 0) |
+| 2.4.5 | (x − com, y − comy, z) | Kadath's (−com, −comy) | (x_s + com, comy, 0) |
+
+FUKA 3.0 puts every binary exporter's origin at the centre of mass; its release notes ("Exporter origin") call the
+sign of 2.4.5's y shift wrong. The software takes the exporter's origin as its own: the run's points are evolution
+points, and `fuka-export` writes the stars' centres (in the values file and from `--centres`) by the same rule, so
+the points, the values and the run file's `[[initial_data.star_centre]]` agree with either version. FUKA's `comy` is
+non-zero after its eccentricity reduction (the `ECC_RED` stage), so the same model's stars lie 2 comy apart in y
+between a 3.0 and a 2.4.5 export: take the centres from the `fuka-export` that wrote the values. The values file
+states FUKA's version; the import checks that the stars' centres in its header lie on Kadath's x axis under that
+version's rule, and names the version and the origin when it describes the data set (`roemer check`). Values files
+of the first exporter (format `NRFVAL01`, without the version) are read as 2.4.5's.
 
 ## The equation of state
 
@@ -75,37 +98,53 @@ set changed at the same path.
 
 ## Building FUKA
 
-FUKA needs a C++17 compiler, CMake, Boost (`ptree`), MPI, ScaLAPACK, FFTW 3, GSL and LAPACK/BLAS. On Debian or
-Ubuntu:
+`fuka-export` needs only FUKA's exporters. FUKA 3.0 builds a library for exactly that, without MPI, ScaLAPACK or
+MUMPS: the exporter-only library. It needs a C++17 compiler, CMake 3.16 or newer, Boost headers, FFTW 3, GSL and
+LAPACK/BLAS. On Debian or Ubuntu:
 
 ```sh
-sudo apt install g++ cmake make git libboost-dev libopenmpi-dev openmpi-bin libscalapack-openmpi-dev \
-  libfftw3-dev libgsl-dev liblapack-dev libblas-dev
+sudo apt install g++ cmake make git libboost-dev libfftw3-dev libgsl-dev liblapack-dev libblas-dev
 # for stellarcollapse tables (GRHayL):  sudo apt install libhdf5-dev
 ```
 
-The source (the `fuka` branch; we read commit `34513e8` of 18 April 2026):
+The source (FUKA 3.0's release candidate, FUKA-ID/fuka pull request #19, branch `release/v3.0.0`; we read commit
+`c428d62` of 10 December 2026):
 
 ```sh
-git clone https://bitbucket.org/fukaws/fuka
-cd fuka && export HOME_KADATH=$PWD
-# Cmake/CMakeLocal.cmake: the libraries' paths (the defaults are Debian's; ScaLAPACK is libscalapack-openmpi.so)
-cd build_release && mkdir -p build && cd build
-cmake -DPAR_VERSION=ON -DCMAKE_BUILD_TYPE=Release ..   # with a table: -DGRHAYL_EOS=ON, GRHAYL_ROOT set
-make -j 4                                              # lib/libkadath.a
+git clone https://github.com/FUKA-ID/fuka fuka3-export && cd fuka3-export
+git fetch origin pull/19/head:rc3 && git checkout c428d62
+export HOME_KADATH=$PWD
+cd build_release && . compile -DKADATH_EXPORTER_ONLY=ON   # with tables: -DGRHAYL_EOS=ON as well, GRHAYL_ROOT set
 ```
 
-For tables, FUKA uses GRHayL from S. Tootle's fork, branch `additional_eos_tools`
-(<https://github.com/samueltootle/GRHayL>), built first with HDF5 and installed where `GRHAYL_ROOT` points.
+This writes `lib/libkadath.a` and the library's build record, `lib/cmake/Kadath`, which `fuka-export` (like FUKA's
+own codes) loads with `find_package(Kadath)`: the dependencies, GRHayL and the compile definitions follow the
+library. Libraries the search doesn't find go on the `compile` line (`-DLAPACK_LIBRARIES=…`, `-DFFTW_LIBRARIES=…`
+with `-DFFTW_INCLUDES=…`, `-DGSL_LIBRARIES=…` with `-DGSL_INCLUDE_DIR=…`). FUKA's solvers need its normal library
+(MPI, ScaLAPACK, and optionally MUMPS for the sparse Newton–Krylov solves; see FUKA's `installation.md`), whose
+memory pools the exporter-only library leaves out, so keep the two in separate trees (a `git worktree` at the same
+commit). The binary solver is in `codes/FUKA/BNS` (`./compile`, then `mpirun -np 4 ./bin/Release/solve` writes a
+first configuration, which you edit and solve).
 
-The binary solver is in `codes/FUKA/BNS` (`./compile`, then `mpirun -np 4 ./bin/Release/solve` writes a first
-configuration, which you edit and solve). Then build `fuka-export`:
+For tables, FUKA uses GRHayL from S. Tootle's fork, branch `additional_eos_tools`
+(<https://github.com/samueltootle/GRHayL>), built first with HDF5 and installed where `GRHAYL_ROOT` points. The fork
+installs `include/grhayl/` and `libgrhayl.so`, while FUKA looks for `include/ghl.h`, includes `<ghl/ghl.h>` and links
+`libghl`: links `include/ghl -> grhayl`, `include/ghl.h -> ghl/ghl.h` and `lib/libghl.so -> libgrhayl.so`, and
+`-DGRHAYL_INCLUDE_DIR=$GRHAYL_ROOT/include`, satisfy all three (the frontier study's
+`data_recipe/03_build_grhayl_fuka.sh` does this).
+
+Then build `fuka-export`:
 
 ```sh
 cd tools/fuka-export && mkdir build && cd build
-cmake -DCMAKE_BUILD_TYPE=Release ..     # -DGRHAYL_EOS=ON with GRHayL
-make                                    # ./fuka-export
+cmake ..        # HOME_KADATH as above; says "FUKA 3.0, exporter-only library"
+make            # ./fuka-export
 ```
+
+A normal 3.0 library works too. With FUKA 2.4.5 (<https://bitbucket.org/fukaws/fuka>, commit `34513e8`, which has no
+`lib/cmake/Kadath`), the same `CMakeLists.txt` uses FUKA's `Cmake/CMakeExec.cmake`, as FUKA's readers do:
+`cmake -DCMAKE_BUILD_TYPE=Release -DPAR_VERSION=ON ..` (with `-DGRHAYL_EOS=ON` for tables); the source picks the
+version from FUKA's headers and writes it into the values.
 
 `fuka-export` links FUKA (GPL); the software itself stays independent of it.
 
@@ -170,7 +209,8 @@ G M☉ = 1.3271244 × 10²⁶ cm³/s² (the unit of the tabulated equation of st
 points in km with the software's unit (stated in the file), `fuka-export` converts them to FUKA's units and
 echoes them back in km, and the import converts lengths, densities, pressures, the curvature, the angular velocity
 and the masses with the ratios of the units (the log lists them). The shift has the usual sign (unlike LORENE's).
-FUKA's centres and radii are in the frame of the points: the axis of rotation at the origin.
+FUKA's centres and radii are in the frame of the points, the exporter's evolution coordinates (with FUKA 3.0 the
+centre of mass at the origin, see [The origin](#the-origin)).
 
 ## How well it works
 
@@ -181,7 +221,10 @@ Z4c, to t = 1, matches `kind = "stars"` with the same equation of state and star
 it is the same bit for bit, and a resume after the values file changed is refused
 (`fuka::tests::a_fuka_run_equals_superposed_stars`). Data 3 % off SLy's pressure are refused (and run with
 `eos_tolerance = 0.05`, starting on SLy's pressure), as are points written in LORENE's unit and values of the other
-exporter (`fuka::tests::reads_a_synthetic_fuka_binary`). On the GPU (emulated without a card) the same binary with
+exporter (`fuka::tests::reads_a_synthetic_fuka_binary`). A binary off the x axis (both stars at y = −0.7, FUKA 3.0's
+`comy` = 0.7, `com` = 0.4) is found at the run file's centres, its centres map onto Kadath's x axis and its origin
+onto Kadath's (−com, comy); the same header stated as 2.x is refused, and a 2.4.5-format file with 2.x's centres is
+read (`fuka::tests::fuka_origin_follows_the_exporter_version`). On the GPU (emulated without a card) the same binary with
 chains that follow the stars equals the processor bit for bit, straight and resumed (GR32). The import was first
 written with a synthetic stellarcollapse table: there the comparison found 10⁻¹⁴ in the pressure and nothing in ε
 and Y_e, a `T_beta` different from the cold slice was refused, and the run matched `kind = "stars"` with the table

@@ -3,31 +3,49 @@
 //   fuka-export [-j N] ID.info POINTS.bin VALUES.bin
 //   fuka-export --centres ID.info
 //
-// The second form prints the stars' centres (the centres of FUKA's star domains, shifted by the binary's axis of
-// rotation `com`, `comy`, as FUKA's exporters shift every point) in the software's units, as
-// [[initial_data.star_centre]] entries for a run file whose boxes follow the stars.
+// The second form prints the stars' centres (the centres of FUKA's star domains, in the exporter's evolution
+// coordinates, see "The origin" below) in the software's units, as [[initial_data.star_centre]] entries for a run
+// file whose boxes follow the stars.
+//
+// FUKA 3.0 (github.com/FUKA-ID/fuka, release/v3.0.0 at c428d62) and 2.4.5 (bitbucket.org/fukaws/fuka, 34513e8):
+// the version is found from the headers (3.0 moved the exporter to
+// include/FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp; its class and calls are unchanged). Build against
+// 3.0's exporter-only library (-DKADATH_EXPORTER_ONLY=ON: no MPI, ScaLAPACK or MUMPS), or its normal library, or
+// 2.4.5's; see CMakeLists.txt.
+//
+// The origin. The points are evolution coordinates, and FUKA's exporter decides where their origin lies in
+// FUKA's (Kadath's) frame, where the stars sit on the x axis. FUKA 3.0 puts it at the binary's centre of mass: the
+// evolution point (x, y, z) is Kadath's (x - com, y + comy, z) (RELEASE_NOTES.MD, "Exporter origin"); 2.4.5's
+// BNS exporter took (x - com, y - comy, z), the y shift with the wrong sign. The software's origin is the
+// exporter's, so the centres written here follow the same rule: Kadath's (x_star, 0, 0) is (x_star + com, -comy, 0)
+// with 3.0 and (x_star + com, comy, 0) with 2.4.5; the run's points, the centres and the values agree either way,
+// and the values file states FUKA's version so that the software knows which (solver/src/fuka.rs). With 3.0
+// data at the same points, the stars therefore lie 2 comy lower in y than with 2.4.5 (comy is non-zero after
+// FUKA's eccentricity reduction, ECC_RED).
 //
 // POINTS.bin is written by `roemer fuka-points FILE.toml`; VALUES.bin is read by `[initial_data] kind = "fuka"`.
-// The values are those of FUKA's own exporter (Kadath::FUKA_Solvers::CFMS_BNS_Exporter::export_pointwise,
-// include/Solvers/bns_xcts/bns_exporter.hpp, the code behind the Einstein Toolkit's KadathImporter), in FUKA's
-// units (G = c = M_sun = 1 with the Cactus constants of include/EOS/standalone/margherita.hh), and the software
+// The values are those of FUKA's own exporter (Kadath::FUKA_Solvers::CFMS_BNS_Exporter::export_pointwise, in
+// include/FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp in 3.0 and include/Solvers/bns_xcts/bns_exporter.hpp
+// in 2.4.5, the code behind the Einstein Toolkit's KadathImporter), in FUKA's units
+// (G = c = M_sun = 1 with the Cactus constants of include/EOS/standalone/margherita.hh), and the software
 // converts them (solver/src/fuka.rs). With FUKA built with GRHayL and a stellarcollapse table
 // (eostype grhayl_eos_tabulated), Y_e of GRHayL's beta-equilibrium at FUKA's T_beta is written as well.
 //
 // File formats (little-endian):
 //   POINTS.bin: "NRLPTS01", f64 length unit in km (the software's), u64 n, then n x (x, y, z) in km.
-//   VALUES.bin: "NRFVAL01", u64 n, f64 km per unit (echoed from POINTS.bin), 3 x f64 FUKA's units (length [cm],
-//               time [s], density [g/cm^3]), 26 x f64 (distance, global_omega, com, comy, madm1, madm2 (isolated
+//   VALUES.bin: "NRFVAL02", u64 n, f64 km per unit (echoed from POINTS.bin), 3 x f64 FUKA's units (length [cm],
+//               time [s], density [g/cm^3]), 27 x f64 (distance, global_omega, com, comy, madm1, madm2 (isolated
 //               ADM masses), mb1, mb2 (baryon masses), chi1, chi2, the binary's ADM mass (surface integral at
 //               infinity), T_beta [MeV] (NaN unless a stellarcollapse table), the centres x, y, z of star 1 and
 //               of star 2 (points' frame), the coordinate radii of star 1 (towards the companion, along y, along z,
-//               away from it) and of star 2), then three strings (u64 length + bytes: eostype, eosfile, the
+//               away from it) and of star 2, FUKA's version as major * 10000 + minor * 100 + patch, 20000 for
+//               2.x), then three strings (u64 length + bytes: eostype, eosfile, the
 //               ID.info given), then 26 arrays of n f64: x, y, z [km, as read], alpha, beta^x, beta^y, beta^z
 //               (the usual sign), g_xx, g_xy, g_xz, g_yy, g_yz, g_zz, K_xx, K_xy, K_xz, K_yy, K_yz, K_zz, rho, eps,
 //               press, v^x, v^y, v^z (Valencia: relative to the Eulerian observer), Y_e (NaN where not stated).
 //
-// With -j N the points are split among N processes (each loads the data set itself; FUKA's exporters are
-// thread-safe only when the library was built with DEFAULT_KAD_MEM).
+// With -j N the points are split among N processes (fork: each loads the data set itself, so the library's
+// memory pools need no DEFAULT_KAD_MEM; 3.0's exporter-only library defines it anyway).
 //
 // This program links FUKA/KADATH (GPL); the software itself does not depend on it. See the guide's chapter on
 // importing FUKA data for the build steps.
@@ -46,12 +64,36 @@
 #include <unistd.h>
 
 #include "Configurator/config_binary.hpp"
+#if __has_include("FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp")
+#include "FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp"
+#if __has_include("FUKA_Solvers/utilities/fuka_version.hpp")
+#include "FUKA_Solvers/utilities/fuka_version.hpp"
+#endif
+#define FUKA_EXPORT_V3 1
+#else
 #include "Solvers/bns_xcts/bns_exporter.hpp"
+#define FUKA_EXPORT_V3 0
+#endif
 
 using namespace Kadath;
 using namespace Kadath::FUKA_Config;
 using exporter_t = Kadath::FUKA_Solvers::CFMS_BNS_Exporter;
 using X = exporter_t::OUTPUT_VARS;
+
+// FUKA's version as written to the values file: major * 10000 + minor * 100 + patch (fuka_version.hpp, 3.0 and
+// later; 30000 if a 3.0 tree lacks it), 20000 for the 2.x series (no version macros).
+#if defined(FUKA_VERSION_MAJOR)
+static const double FUKA_VERSION_CODE = FUKA_VERSION_MAJOR * 10000.0 + FUKA_VERSION_MINOR * 100.0 + FUKA_VERSION_PATCH;
+#elif FUKA_EXPORT_V3
+static const double FUKA_VERSION_CODE = 30000.0;
+#else
+static const double FUKA_VERSION_CODE = 20000.0;
+#endif
+// The sign of comy in the exporter's map from evolution to Kadath coordinates, y_kadath = y + sign * comy (see "The
+// origin" above): 3.0 puts the origin at the centre of mass, Kadath's (-com, comy).
+static const double COMY_SIGN = FUKA_EXPORT_V3 ? 1.0 : -1.0;
+static const char* ORIGIN_TEXT = FUKA_EXPORT_V3 ? "the centre of mass, Kadath's (-com, comy) (FUKA 3.0)"
+                                                : "Kadath's (-com, -comy) (FUKA 2.x)";
 
 static void die(const std::string& m) {
     fprintf(stderr, "fuka-export: %s\n", m.c_str());
@@ -78,6 +120,7 @@ static const double LENGTHGF = 6.77269222552442e-06;
 static const double TIMEGF = 2.03040204956746e05;
 static const double INVRHOGF = 6.17714470405638e17;
 
+static const int NSCAL = 27; // the header's scalars
 static const int NARR = 26;  // with x, y, z
 static const int NVAL = 23;  // evaluated: alpha .. v^z, Y_e
 
@@ -113,13 +156,15 @@ static double ye_of(const std::string& eos_type, double rho) {
     return NAN;
 }
 
-// The stars' centres in the points' frame: the centres of FUKA's star domains, shifted by com, comy.
+// The stars' centres in the points' frame: the centres of FUKA's star domains (on Kadath's x axis), mapped to
+// the exporter's evolution coordinates (the inverse of its x - com, y + COMY_SIGN * comy).
 static void centres_of(exporter_t& ex, double c[6]) {
     auto& cfg = *ex.get_bconfig();
     auto& space = *ex.get_space();
     const double com = cfg(BIN_PARAMS::COM), comy = std::isnan(cfg(BIN_PARAMS::COMY)) ? 0.0 : cfg(BIN_PARAMS::COMY);
     const double x1 = Kadath::bco_utils::get_center(space, space.NS1), x2 = Kadath::bco_utils::get_center(space, space.NS2);
-    const double c6[6] = {x1 + com, comy, 0.0, x2 + com, comy, 0.0};
+    const double y = -COMY_SIGN * comy;
+    const double c6[6] = {x1 + com, y, 0.0, x2 + com, y, 0.0};
     for (int i = 0; i < 6; i++) c[i] = c6[i];
 }
 
@@ -197,7 +242,8 @@ int main(int argc, char** argv) {
         double c[6];
         centres_of(ex, c);
         const double to_ours = fuka_cm / 1e5 / ours_km;
-        printf("# the stars' centres in %s (FUKA's star 1 and star 2; unit of length %.9f km)\n", args[1].c_str(), ours_km);
+        printf("# the stars' centres in %s (FUKA's star 1 and star 2; unit of length %.9f km; origin at %s)\n", args[1].c_str(), ours_km,
+               ORIGIN_TEXT);
         for (int i = 0; i < 2; i++) {
             printf("[[initial_data.star_centre]]\nposition = [%.6f, %.6f, %.6f]   # (%.4f, %.4f, %.4f) km\n", c[3 * i] * to_ours, c[3 * i + 1] * to_ours,
                    c[3 * i + 2] * to_ours, c[3 * i] * fuka_cm / 1e5, c[3 * i + 1] * fuka_cm / 1e5, c[3 * i + 2] * fuka_cm / 1e5);
@@ -229,7 +275,8 @@ int main(int argc, char** argv) {
         ys[i] = xyz[3 * i + 1] * 1e5 / fuka_cm;
         zs[i] = xyz[3 * i + 2] * 1e5 / fuka_cm;
     }
-    fprintf(stderr, "fuka-export: %llu points (length unit %.9f km), %d process(es)\n", (unsigned long long)n, km_per_unit, jobs);
+    fprintf(stderr, "fuka-export: %llu points (length unit %.9f km), %d process(es); FUKA %s, origin at %s\n", (unsigned long long)n,
+            km_per_unit, jobs, FUKA_EXPORT_V3 ? "3.x" : "2.x", ORIGIN_TEXT);
 
     std::vector<uint64_t> lo(jobs), hi(jobs);
     for (int c = 0; c < jobs; c++) {
@@ -282,16 +329,16 @@ int main(int argc, char** argv) {
         rad[4 * s + 3] = radius_along(ex, c, -towards, 0, 0, 2 * r_max);
     }
     const double comy = std::isnan(cfg(BIN_PARAMS::COMY)) ? 0.0 : cfg(BIN_PARAMS::COMY);
-    const double scal[26] = {cfg(BIN_PARAMS::DIST), cfg(BIN_PARAMS::GOMEGA), cfg(BIN_PARAMS::COM), comy,
+    const double scal[NSCAL] = {cfg(BIN_PARAMS::DIST), cfg(BIN_PARAMS::GOMEGA), cfg(BIN_PARAMS::COM), comy,
                              cfg(BCO_PARAMS::MADM, NODES::BCO1), cfg(BCO_PARAMS::MADM, NODES::BCO2),
                              cfg(BCO_PARAMS::MB, NODES::BCO1), cfg(BCO_PARAMS::MB, NODES::BCO2),
                              cfg(BCO_PARAMS::CHI, NODES::BCO1), cfg(BCO_PARAMS::CHI, NODES::BCO2), adm_mass(ex),
                              t_beta_of(eos_type, eos_file), cen[0], cen[1], cen[2], cen[3], cen[4], cen[5],
-                             rad[0], rad[1], rad[2], rad[3], rad[4], rad[5], rad[6], rad[7]};
+                             rad[0], rad[1], rad[2], rad[3], rad[4], rad[5], rad[6], rad[7], FUKA_VERSION_CODE};
 
     FILE* f = fopen(values.c_str(), "wb");
     if (!f) die(values + ": cannot write");
-    put(f, "NRFVAL01", 8);
+    put(f, "NRFVAL02", 8);
     put(f, &n, 8);
     put(f, &km_per_unit, 8);
     const double units[3] = {fuka_cm, 1.0 / TIMEGF, INVRHOGF};
