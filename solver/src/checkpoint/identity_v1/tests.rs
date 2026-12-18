@@ -1,7 +1,25 @@
-//! Tests of the version-1 identity: the frozen printers write the run file's `Debug` form (while the types' `Debug`
-//! is still that of 0.9, compared directly; the golden-strings test `solver/tests/identity_v1_golden.rs` holds the
-//! recorded strings for after), and the branch check moved from `runner/branch.rs`.
+//! Tests of the version-1 identity: the frozen printers write the 0.9 `Debug` form of the run file (compared with
+//! SHA-256 of that form recorded before cleanup B6 changed the types; the golden-strings test
+//! `solver/tests/identity_v1_golden.rs` holds the strings of every repository run file), and the branch check moved
+//! from `runner/branch.rs`.
 use super::*;
+
+/// SHA-256 of the 0.9 `Debug` form of the run files of [`the_printers_equal_the_0_9_debug_form`], in order (recorded from
+/// `format!("{rf:?}")` at main cb59cab, before cleanup B6 changed the gauge's types).
+const RECORDED: [&str; 12] = [
+    "07dc0ba759992f0d673eb99c3d40218c3d6c3f86fcbff7099b371c0dead47884",
+    "e2df7d56966428ec8bae3447f34f9c740fd06769e507de1e7e4881e8be4add75",
+    "17a01e58d6a283ba7623fe4d63badd1c169de1c95c7d8bb393e833fa8fbbe0b3",
+    "2ff52c4834fe42993f68f318679c7d1b015ba27a3d9aaf78a71db56b0979486f",
+    "524e6e43253bd607774ebdc15c2891dbc345cc9b3a5b7bc9935d1ef1ab053271",
+    "6345055fca72bd7b6c96728a38e0c42287abe73b6b1ad8ad38a0b0e7fb3732a0",
+    "f462f2c8ff5fda5fa2a7f2ab3687068f9bf5d0abaab06756dce5b4a3dbb99009",
+    "46545c09668e334f98cec6aade633164bf000a5ea7359d1a715f6003db9426e0",
+    "23b61da9ea407621e1f77721b0ca79d8b787b9402d52ba6ae77d354a75de95c2",
+    "9a08c910f946206bb8fae7af225769b7a12cc6ab0a965a615d6035af8795804a",
+    "f651c6a99bb7e60e5657a284d670d0d4dd1fdc3bce969b7c0cd6d1495bf3f5a8",
+    "f5cc13aec281e1bff0183b8283ee333d474559d9703a75d759eefc6578230a88",
+];
 
 /// The printers equal the run file's `Debug` form for run files that use every type and every optional field:
 /// follow, chains with a common region, adaptive refinement, puncture data with the spectral solver, XCTS black
@@ -26,7 +44,7 @@ fn the_printers_equal_the_0_9_debug_form() {
     ];
     let mut n = 0;
     let reg = crate::registry::for_tests();
-    for text in texts {
+    for (i, text) in texts.into_iter().enumerate() {
         let rf = match crate::runfile::parse_with(text, &reg) {
             Ok(rf) => rf,
             // (a combination the reader refuses is no identity: skip it, but say so)
@@ -35,12 +53,14 @@ fn the_printers_equal_the_0_9_debug_form() {
                 continue;
             }
         };
-        assert_eq!(run_file(&rf), format!("{rf:?}"), "{text}");
+        // the printers' form, against the SHA-256 of the 0.9 `Debug` form recorded before cleanup B6 changed the types
+        let sha = |t: &str| crate::checkpoint::sha256::hex(&crate::checkpoint::sha256::sha256(t.as_bytes()));
+        assert_eq!(sha(&run_file(&rf)), RECORDED[i], "{text}\n{}", run_file(&rf));
         let mut c = rf.clone();
         c.evolution.device = "cpu".into();
         let mut g = rf.clone();
         g.evolution.device = "gpu".into();
-        assert_eq!(forms(&rf), [format!("{c:?}"), format!("{g:?}")]);
+        assert_eq!(forms(&rf), [run_file(&c), run_file(&g)]);
         for o in &rf.observe {
             assert_eq!(observe(o), format!("{o:?}"));
         }
@@ -58,9 +78,9 @@ fn matches_either_device() {
     let cpu = crate::runfile::parse(text).unwrap();
     let gpu = crate::runfile::parse(&text.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
     assert_eq!(forms(&cpu), forms(&gpu));
-    assert!(matches(format!("{cpu:?}").as_bytes(), &gpu) && matches(format!("{gpu:?}").as_bytes(), &cpu));
+    assert!(matches(run_file(&cpu).as_bytes(), &gpu) && matches(run_file(&gpu).as_bytes(), &cpu));
     let other = crate::runfile::parse(&text.replace("t_end = 1.0", "t_end = 2.0")).unwrap();
-    assert!(!matches(format!("{other:?}").as_bytes(), &cpu));
+    assert!(!matches(run_file(&other).as_bytes(), &cpu));
 }
 
 // ---- the branch check's tests, moved from runner/branch.rs
@@ -92,7 +112,7 @@ fn rf(text: &str) -> RunFile {
 
 #[test]
 fn numerics_may_differ_layout_may_not() {
-    let id = format!("{:?}", rf(BASE));
+    let id = run_file(&rf(BASE));
     let same = check_branch(&id, &rf(BASE)).unwrap();
     assert_eq!(same.courant, 0.25);
     assert_eq!(same.observe.len(), 2);
@@ -116,7 +136,7 @@ fn numerics_may_differ_layout_may_not() {
     let ghost = check_branch(&id, &rf(&BASE.replace("t_end = 1.5", "t_end = 1.5\n[fluid]\nreconstruction = \"wenoz\""))).unwrap_err();
     assert!(ghost.contains("ghost cells (2 in the checkpoint, 4 here)"), "{ghost}");
     // between higher-order reconstructions: allowed
-    let w = format!("{:?}", rf(&BASE.replace("t_end = 1.5", "t_end = 1.5\n[fluid]\nreconstruction = \"wenoz\"")));
+    let w = run_file(&rf(&BASE.replace("t_end = 1.5", "t_end = 1.5\n[fluid]\nreconstruction = \"wenoz\"")));
     check_branch(&w, &rf(&BASE.replace("t_end = 1.5", "t_end = 1.5\n[fluid]\nreconstruction = \"ppm\""))).unwrap();
     // a checkpoint written on the GPU (the identity's device form) branches to a CPU run and back
     let gpu = BASE.replace("t_end = 1.5", "t_end = 1.5\ndevice = \"gpu\"");
@@ -127,11 +147,11 @@ fn numerics_may_differ_layout_may_not() {
 #[test]
 fn a_changed_excision_lapse_may_branch() {
     let with = |l: &str| rf(&BASE.replace("t_end = 1.5", &format!("t_end = 1.5\n[fluid]\nexcision_lapse = {l}")));
-    let id = format!("{:?}", with("0.3"));
+    let id = run_file(&with("0.3"));
     check_branch(&id, &with("0.2")).unwrap();
     check_branch(&id, &rf(BASE)).unwrap();
-    check_branch(&format!("{:?}", rf(BASE)), &with("0.25")).unwrap();
-    assert_ne!(format!("{:?}", with("0.3")), format!("{:?}", with("0.2")), "the excision lapse is part of the identity");
+    check_branch(&run_file(&rf(BASE)), &with("0.25")).unwrap();
+    assert_ne!(run_file(&with("0.3")), run_file(&with("0.2")), "the excision lapse is part of the identity");
 }
 
 #[test]

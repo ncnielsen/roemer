@@ -653,6 +653,28 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
 mod tests {
     use super::*;
 
+    /// The checkpoint identity and the format-0 text of every pump run file (`runs/phase_d`) and of the baseline
+    /// with each gauge the pump's run files can set, as one SHA-256 recorded before cleanup B6 (the gauge's
+    /// booleans became `Gauge { lapse, shift }`): type changes must leave the identities of existing runs as they are.
+    #[test]
+    fn checkpoint_identities_are_unchanged() {
+        use numerical_relativity::checkpoint::sha256::{hex, sha256};
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("runs/phase_d");
+        let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
+        files.sort();
+        assert_eq!(files.len(), 124);
+        let mut specs: Vec<crate::phase_d::RunSpec> = files.iter().map(|f| crate::runfile::parse_any(&std::fs::read_to_string(f).unwrap()).unwrap()).collect();
+        for g in ["lapse = \"harmonic\"", "lapse = \"frozen\"", "shift = \"frozen\"", "kappa1 = 0.1\nkappa2 = -0.3\neta = 0.75", "lapse = \"frozen\"\nshift = \"frozen\"\neta = 3.0"] {
+            specs.push(crate::runfile::parse_any(&format!("format = 1\n[pump]\namplitude = 0.04\n[gauge]\n{g}\n")).unwrap());
+        }
+        let mut all = String::new();
+        for s in &specs {
+            all += &checkpoint_identity(&s.cfg, "nonlinear");
+            all += &s.to_text();
+        }
+        assert_eq!(hex(&sha256(all.as_bytes())), "0fe3c8bd8dde9fd3ae337b79e88323a5131364101ae12f56a45a81ea31b1618e");
+    }
+
     /// Rotation and guards: save keeps the previous checkpoint, refuses NaN,
     /// and load falls back to `.prev` when the latest file is damaged.
 
