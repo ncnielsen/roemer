@@ -228,16 +228,19 @@ impl Physics for Neutrinos {
     }
     fn check(&self, rf: &RunFile) -> Result<(), String> {
         let Some(spec) = &self.spec else { return Ok(()) };
+        // the stars of `tov` and `stars` from the table, or imported data whose evolution EOS is the table (FUKA's,
+        // checked against it when read: Y_e of the cold slice's β-equilibrium, T = cold_temperature; the cells start
+        // there as the TOV stars' do, CellFluid::new)
         let tabulated = match &rf.initial_data {
             InitialDataSpec::Tov { eos: Some(e), .. } | InitialDataSpec::Stars { eos: Some(e), .. } => e.table.is_some(),
-            _ => false,
+            d => d.imported().and_then(|x| x.fuka).and_then(|f| f.eos).is_some_and(|e| e.table.is_some()),
         };
         if !tabulated {
             let scheme = match spec {
                 NeutrinoSpec::Leakage(_) => "leakage",
                 NeutrinoSpec::M1(_) => "m1",
             };
-            return Err(format!("[neutrinos] {scheme} needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\" or \"stars\")"));
+            return Err(format!("[neutrinos] {scheme} needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\", \"stars\" or \"fuka\")"));
         }
         Ok(())
     }

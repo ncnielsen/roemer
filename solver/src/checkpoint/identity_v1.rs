@@ -259,6 +259,13 @@ fn atmosphere(a: &Atmosphere) -> String {
         };
         s = s.field("failed_recovery", name.into());
     }
+    // (0.10's bounds of the profile, only when given, as the hand-written Debug)
+    if let Some(r) = a.rho_floor {
+        s = s.field("rho_floor", f(r));
+    }
+    if let Some(n) = a.temperature_power {
+        s = s.field("temperature_power", f(n));
+    }
     s.finish()
 }
 
