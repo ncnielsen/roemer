@@ -12,8 +12,8 @@ All notable changes are recorded here. The format follows
 - An `[initial_data] kind` that no registered piece provides is refused when the file is read, with the kinds there
   are and the nearest name (`kind = "puncture"`: "did you mean 'punctures'?", review 5.5); 0.9 kept such a kind
   unparsed as `InitialDataSpec::Other` and refused it only when the run started. `Other` now holds only a kind
-  with a registry build function (an extension's, or the built-in `boson_star` and `proca_star`), checked against its
-  entry. Files with the built-in kinds parse exactly as before.
+  with a registry build function (an extension's, or the built-in `boson_star`, `proca_star` and `fuka`), checked
+  against its entry. Files with the built-in kinds parse exactly as before.
 - `runfile::RunFile` has a new public field, `sections` (the extensions' top-level tables; empty without
   extensions): code that builds a `RunFile` with every field named must add it. Its `Debug` form is unchanged for
   files without such tables.
@@ -22,6 +22,10 @@ All notable changes are recorded here. The format follows
   `registry` (it is `#[non_exhaustive]`, so only code inside the crate is affected).
 - `run::systems::{vacuum_tree, point_star, fluid_tree}::observers` take one more argument: the extensions'
   observers of the run (`Vec::new()` for none).
+- For FUKA's import (see Added): `runfile::LoreneSpec` has a new public field, `fuka` (None for LORENE; its `Debug`
+  form is unchanged for LORENE), `lorene::LoreneInfo` one, `fuka`, and `lorene::Sample` two, `p` (the pressure the
+  fluid starts with) and `ye`: code that builds them with every field named must add them. LORENE's runs, their
+  results and their checkpoint identities are unchanged.
 - `run::Ending` has a new variant, `EndedByObserver` (a run an observer ended, see Added): a `match` on it needs
   the arm.
 - Tabulated equations of state (0.10 step 2, the port of feat/tabulated-eos): `eos::Eos` has a new variant,
@@ -41,6 +45,29 @@ All notable changes are recorded here. The format follows
   physics (the leakage's initial sweeps) as a run does.
 
 ### Added
+- FUKA initial data (roadmap 0.10, for the frontier study's binary; ported from `feat/fuka-import` onto the run loop
+  and the registry): `[initial_data] kind = "fuka"`, a built-in registry entry with a build function
+  (`fuka::FukaImport`: the keys, the description, the stars' centres as its positions for chains of boxes), run by the
+  fluid systems on LORENE's import path (`runfile::InitialDataSpec::imported`): one level, or refined with fixed boxes
+  or boxes that follow the stars, tracking and the mass report shared, on the processor and the GPU. The keys are
+  LORENE's (`file`, `rho_atm`, `initial_gauge` = `"fuka"`/`"standard"`, `[[initial_data.star_centre]]`) and
+  `eos_tolerance` (default 0.01); the evolution's equation of state is the run file's and checked against the data:
+  a piecewise polytrope in `[fluid]` (`eos`, `gamma_th`; the parser keeps them with the data's table, so they are in
+  the checkpoint identity) or `gamma` (a Γ-law). The relative difference of FUKA's pressure from the evolution's above
+  10⁻³ of the largest density must stay within `eos_tolerance`; the fluid starts on the evolution's cold pressure.
+  The values file is hashed into the checkpoint's `[inputs]` (a resume after it changed is refused, naming it).
+  `roemer fuka-points` writes the points (km with the IAU's G M_sun); `tools/fuka-export` (C++, CMake, built against
+  FUKA after its `CFMS_BNS_Exporter::export_pointwise`; with GRHayL for tables) evaluates the data set and writes
+  values format `NRFVAL01` (α, β^i, γ_ij, K_ij, ρ, ε, p, v^i, Y_e from GRHayL's β-equilibrium, FUKA's units and
+  masses, the stars' centres and radii, the binary's ADM mass); `fuka-export --centres ID.info` prints the centres.
+  Module `fuka` (`RawFuka`, `FukaInfo`, `FukaImport`, `adopt_eos`, `eos_mismatch`), `LoreneData::load`,
+  `lorene::write_points_in`, `runfile::FukaSpec`. The import asks an equation of state four questions (its cold
+  pressure and ε, Y_e of its β-equilibrium, its cold slice's temperature, its highest density), so that the tabulated
+  EOS (ported separately) only adds its answers; FUKA's `grhayl_eos_tabulated` data need it. Tests with synthetic
+  data in FUKA's units: every field back to round-off; a SLy binary with chains on two levels, coupled, equal to
+  `kind = "stars"` to 3 × 10⁻¹⁴ and resumed bit for bit; mismatched pressure, units and exporter refused; the
+  branch tip's runs (Γ-law on one level and with chains, SLy with chains) reproduced bit for bit through the run
+  loop; GR32 (emulated): GPU and resumed GPU equal the processor. Guide: "Binary neutron stars: importing FUKA data".
 - The rotating-light study's software as the registry's first extension (study items S2, S3, S5 and the observer of
   S4; crate `numerical-relativity-light` in `studies/rotating-light-collapse/`, `roemer --features light`): the
   initial-data kind `light_pulse` (the focusing pulse with one knob κ for its rotation; the constraints solved
@@ -234,6 +261,11 @@ All notable changes are recorded here. The format follows
   shadow, homogeneous sphere, conservation, refluxing, zero rates, matter at the table's edge of Y_e on two levels,
   a failed implicit solve, the weak equilibrium in one long step, LS220 hot star on one and two levels to t = 60
   (ignored test). Not yet: explicit thin-limit sources, redshifted luminosities.
+- FUKA data with a tabulated EOS (`kind = "fuka"` with `[fluid.eos] kind = "tabulated"`): the data are checked
+  against the table's cold, β-equilibrated slice (pressure, ε, Y_e; FUKA's `T_beta` against `cold_temperature`;
+  the largest density against the table's), the fluid starts with the table's cold pressures and Y_e, and such runs
+  use the cell-centred fluid also on one level; the table is one of the checkpoint identity's inputs. The FUKA
+  branch's three table tests are restored; its table run equals the branch tip's series (digest `8cdee8bd2050471a`).
 
 ### Added (fundamental fields; planned for 0.11, shipped in 0.10 by the Author's decision of 18 Dec 2026)
 - The run-file pieces of boson and Proca stars are entries of the registry (0.10 step 2: the branches written against
@@ -296,6 +328,15 @@ All notable changes are recorded here. The format follows
   chapter "Boson stars".
 
 ### Changed
+- The rotating-light study's `em_constraints` observer (S4, new in this release) measures each point of the ball
+  once, on the finest box that holds its stencil (the Author's decision of 18 Dec 2026): a coarser box's own stencil
+  error where a finer box resolves the field is no longer counted as a constraint violation. Before, every box from
+  the finest level whose box holds the ball inward measured the whole ball. The columns keep their names; `level` is
+  the coarsest level with points counted. New `maxwell::em_constraints_where` (the ball's points a predicate keeps;
+  `em_constraints` is unchanged).On the exact data it now converges at fourth order with the
+  finest spacing (1.00·10⁻² → 7.56·10⁻⁴ when the spacings halve, ball r < 8 over two boxes); on the plan's coarse
+  grid (V2) it barely changes (1.16·10⁻² at t = 0, at most 2.9·10⁻² to t = 14), because most of the pulse in
+  r < 12 lies where the box of spacing 0.5 is already the finest.
 - Checkpoints are now the 0.10 container (`checkpoint`) for every run: `<out>/checkpoints/<name>.ckpt` (and
   `Simulation`'s path), written atomically with fsync, the previous one kept as `.prev`; a damaged current file falls
   back to `.prev` (the runners did not before). The header holds the identity (version 2, with the input files'

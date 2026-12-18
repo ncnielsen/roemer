@@ -49,6 +49,11 @@ CMAKE_GHL=(-DPAR_VERSION=ON -DCMAKE_BUILD_TYPE=Release -DGRHAYL_EOS=ON -DGRHAYL_
 
 # --- 2. FUKA library with GRHayL ---------------------------------------------------------------
 cd "$HOME_KADATH"
+# the low-memory linear solve (FUKA_MEMORY.md; validated 18 Dec 2026: res 9 equal to stock to 6e-11); no-op once applied
+git -C "$HOME_KADATH" apply --check "$RECIPE_DIR/fuka/do_newton_lowmem.patch" 2>/dev/null \
+  && git -C "$HOME_KADATH" apply "$RECIPE_DIR/fuka/do_newton_lowmem.patch"
+git -C "$HOME_KADATH" apply --reverse --check "$RECIPE_DIR/fuka/do_newton_lowmem.patch" 2>/dev/null \
+  || die "the low-memory patch is not applied in $HOME_KADATH"
 [ -f lib/libkadath.a ] && [ ! -f lib/libkadath.a.no-grhayl ] && cp lib/libkadath.a lib/libkadath.a.no-grhayl
 mkdir -p build_release/build_grhayl && cd build_release/build_grhayl
 cmake "${CMAKE_GHL[@]}" .. > "$WORK/fuka_cmake.log" 2>&1 || die "FUKA cmake failed: $WORK/fuka_cmake.log"

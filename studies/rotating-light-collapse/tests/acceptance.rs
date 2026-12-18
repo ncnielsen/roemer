@@ -141,6 +141,7 @@ fn v2_with_the_observers() {
     println!("centre ρ: {:?}", col(&o, "light_centre", "rho_centre"));
     println!("result: {:?}; timing: {:?}", o.attr("result"), o.attr("timing"));
     // the divergence measure is reported, not required: on the coarse grid it is above the plan's 10⁻² already for
-    // the exact data (the fourth-order divergence at spacing 0.5), see docs/software.md
+    // the exact data, also on the finest box at each point (1.16·10⁻²: the fourth-order divergence at spacing 0.5,
+    // the finest box where most of the pulse lies in r < 12), see docs/software.md
     assert!(worst < 0.02);
 }

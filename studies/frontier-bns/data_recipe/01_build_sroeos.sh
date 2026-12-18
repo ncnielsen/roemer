@@ -47,6 +47,8 @@ MAKEINC
 # Set FCHECK=1 to rebuild with run-time checks (as the upstream examples) when debugging.
 if [ "${FCHECK:-0}" = 1 ]; then sed -i 's/^ OPTION     = -O2/ OPTION     = -O2 -g -fcheck=all/' make.inc; fi
 
+# fix (18 Dec 2026): MERGE reads the SNA dataset "uapr", SNA writes it as "u_apr" (f0fc21f); no-op once applied
+git apply --check "$RECIPE_DIR/apreos_merge_uapr.patch" 2>/dev/null && git apply "$RECIPE_DIR/apreos_merge_uapr.patch"
 for part in SNA NSE MERGE; do
   log "building $part"
   ( cd "$part" && make > "$WORK/build_${part}.log" 2>&1 ) || die "$part build failed: see $WORK/build_${part}.log"

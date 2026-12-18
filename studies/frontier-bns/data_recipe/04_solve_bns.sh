@@ -98,7 +98,7 @@ export)
 
 Next (the software, see the guide's FUKA chapter): put centres.toml into the run file
 ([[initial_data.star_centre]]), table = "$TABLE_ABS", cold_temperature = 0.01, then
-  nr-run fuka-points bns.toml
+  roemer fuka-points bns.toml
   $WORK/bin/fuka-export -j $NCORES $BNS_DIR/res11/$ID bns.points bns.values
   nr-run check bns.toml
 EOF

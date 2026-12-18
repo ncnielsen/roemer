@@ -27,6 +27,9 @@
 //!                                    run's boxes, on refined levels also their cell centres (default:
 //!                                    the values file's name with .points), for
 //!                                    lorene-export to evaluate the LORENE data set at
+//! roemer fuka-points FILE.toml [--out POINTS]
+//!                                    the same for `[initial_data] kind = "fuka"` (0.10): the points at
+//!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
 //! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
 //!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
@@ -61,7 +64,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -215,11 +218,11 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     if cmd == "testbed" {
         return testbed(&args[1..]);
     }
-    if cmd == "lorene-points" {
-        return match lorene_points(&args[1..]) {
+    if cmd == "lorene-points" || cmd == "fuka-points" {
+        return match lorene_points(&args[1..], cmd == "fuka-points") {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
-                eprintln!("roemer lorene-points: {e}");
+                eprintln!("roemer {cmd}: {e}");
                 ExitCode::FAILURE
             }
         };
@@ -452,28 +455,41 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
 }
 
 /// `roemer lorene-points FILE.toml [--out POINTS]`: the points at which `lorene-export` evaluates a LORENE data set
-/// for this run file (roadmap 5g).
-fn lorene_points(args: &[String]) -> Result<(), String> {
+/// for this run file (roadmap 5g); `roemer fuka-points` (`fuka`): those at which `fuka-export` evaluates a FUKA data
+/// set (0.10; the same points, in km with the IAU's G M_sun).
+fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
+    let (cmd, kind) = if fuka { ("fuka-points", "fuka") } else { ("lorene-points", "lorene") };
     let (mut file, mut out) = (None, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--out" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file name")?)),
             f if file.is_none() => file = Some(PathBuf::from(f)),
-            f => return Err(format!("unexpected argument '{f}' (usage: roemer lorene-points FILE.toml [--out POINTS])")),
+            f => return Err(format!("unexpected argument '{f}' (usage: roemer {cmd} FILE.toml [--out POINTS])")),
         }
     }
-    let file = file.ok_or("usage: roemer lorene-points FILE.toml [--out POINTS]")?;
+    let file = file.ok_or(format!("usage: roemer {cmd} FILE.toml [--out POINTS]"))?;
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let rf = numerical_relativity::runfile::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
-    let numerical_relativity::runfile::InitialDataSpec::Lorene(spec) = &rf.initial_data else {
-        return Err(format!("{}: [initial_data] kind is not \"lorene\"", file.display()));
+    let Some(spec) = rf.initial_data.imported() else {
+        return Err(format!("{}: [initial_data] kind is not \"{kind}\"", file.display()));
     };
+    if spec.kind() != kind {
+        return Err(format!("{}: [initial_data] kind = \"{}\": use roemer {}-points", file.display(), spec.kind(), spec.kind()));
+    }
     let out = out.unwrap_or_else(|| Path::new(&spec.file).with_extension("points"));
     let pts = numerical_relativity::lorene::points_of(&rf)?;
-    numerical_relativity::lorene::write_points(&out, &pts)?;
+    if fuka {
+        numerical_relativity::lorene::write_points_in(&out, &pts, numerical_relativity::fuka::km_per_unit())?;
+    } else {
+        numerical_relativity::lorene::write_points(&out, &pts)?;
+    }
     println!("{}: {} points written to {}", name_of(&file), pts.len(), out.display());
-    println!("next: lorene-export -j 6 RESU.d {} {}   (RESU.d: the LORENE data set; see the guide)", out.display(), spec.file);
+    if fuka {
+        println!("next: fuka-export -j 4 ID.info {} {}   (ID.info: the FUKA data set, its ID.dat beside it; see the guide)", out.display(), spec.file);
+    } else {
+        println!("next: lorene-export -j 6 RESU.d {} {}   (RESU.d: the LORENE data set; see the guide)", out.display(), spec.file);
+    }
     Ok(())
 }
 

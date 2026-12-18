@@ -1,0 +1,13 @@
+diff --git a/MERGE/src/read/readtable.F90 b/MERGE/src/read/readtable.F90
+index 9bb3bbc..7a609e9 100644
+--- a/MERGE/src/read/readtable.F90
++++ b/MERGE/src/read/readtable.F90
+@@ -474,7 +474,7 @@ CONTAINS
+         call h5dread_f(dset_id, H5T_NATIVE_DOUBLE,alltables(:,:,:,28),dims3,error)
+         call h5dclose_f(dset_id,error)
+         accerr=accerr+error
+-        call h5dopen_f(file_id, "uapr", dset_id, error)
++        call h5dopen_f(file_id, "u_apr", dset_id, error)
+         call h5dread_f(dset_id, H5T_NATIVE_DOUBLE,alltables(:,:,:,29),dims3,error)
+         call h5dclose_f(dset_id,error)
+         accerr=accerr+error

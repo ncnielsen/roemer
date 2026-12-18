@@ -70,6 +70,8 @@ pub mod fluid_budget;
 pub mod fluid_cells;
 pub mod fluid_scheme;
 pub mod fluid_tree;
+/// Binary-neutron-star initial data imported from FUKA (evaluated by the external tool `fuka-export`; roadmap 0.10).
+pub mod fuka;
 pub mod horizon;
 pub mod initial_data;
 pub mod linear;

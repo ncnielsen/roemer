@@ -136,6 +136,15 @@ as it was. Not yet done: choosing it from a run file (the run loop is being rewr
 Tests: `solver/tests/maxwell_cleaning.rs`, `maxwell::tests::cleaning_terms_on_a_curved_slice`, GP-S4 in the GPU
 crate.
 
+**S4, the Author's decision (18 Dec 2026).** The measure is taken on the finest box at each point: every point of
+the region r < 12 counts once, on the finest box that holds the divergence's stencil there, because a coarser box's
+own stencil error where a finer box resolves the field is not a constraint violation (on the coarse grid the measure
+taken over every box holding the ball was 1.2·10⁻² at t = 0, where the field is exact). The `em_constraints`
+observer does this (its columns unchanged). On V2's coarse grid it barely changes the numbers (1.16·10⁻² at t = 0,
+2.3·10⁻² and 2.9·10⁻² while the light crosses): the ball reaches beyond the box of spacing 0.25 into the one of
+spacing 0.5, which is the finest box where most of the pulse lies, so the limit still asks for the cleaning or the
+medium grid there; inside r < 7 it is 7.9·10⁻⁴ at t = 0 (`docs/software.md`).
+
 ## 5. Validation, before any new physics
 
 | | Test | Target |
