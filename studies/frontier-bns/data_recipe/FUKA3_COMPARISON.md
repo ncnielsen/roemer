@@ -48,4 +48,5 @@ start of the TOTAL stage (N = 48,027), as 2.4.5 does without our patch: expected
 ## For our frontier study
 
 FUKA 3.0 would make the res-11 APR data a matter of minutes instead of hours, and res 13 feasible on one machine. It is
-still a release candidate; the decision on which version produces the study's data is the Author's.
+still a release candidate. **The Author's decision (18 Dec 2026):** the study's data come from 2.4.5 with our patch;
+3.0 solves the same model at res 11 as an independent check.
