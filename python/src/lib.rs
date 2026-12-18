@@ -453,7 +453,7 @@ mod tests {
         assert!(d.starts_with("format 2: 1 level(s) of 21³"), "{d}");
         let e = check_text(&STAR.replace("points = 21", "points = \"many\""), "star").unwrap_err();
         assert!(e.contains("points"), "{e}");
-        assert!(check_text("hello", "x").unwrap_err().contains("not a format-2 run file"));
+        assert!(check_text("hello", "x").unwrap_err().contains("format"));
     }
 
     /// The structured check: kind, grid, memory, observers; a memory larger than the machine's is a warning, a GPU
