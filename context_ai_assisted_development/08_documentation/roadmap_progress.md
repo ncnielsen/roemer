@@ -732,6 +732,30 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       without the feature is refused with the hint; the guide's first run is now a neutron star (format 2, 2.4 min
       on the laptop); format 2 no longer marked "in development".*
 
+## 8. Software for the study proposals — after 1.0 (added 18 Dec 2026 at the Author's request)
+Requirements R1.1–R8.3 of `study_proposals_2026-12-18.md` (P1–P8, ideas for later; none started). Each item's
+acceptance test is in that file. Order and versions are open; nothing here starts before the Author says so.
+
+- [ ] 8a. (R1.1) `light_pulse` with several pulses (`[[initial_data.pulse]]`), one constraint solve for the sum. P1.
+- [ ] 8b. (R1.2) Spacing ≤ 0.5 out to r ≈ 42 for a second pulse: per-level `points` in `[grid]` if the equal-points layout doesn't fit. P1.
+- [ ] 8c. (R2.1) Observer `weyl_centre`: Weyl E_ij, B_ij and I_W at the centre, with the matter terms. P2.
+- [ ] 8d. (R3.1) Observer `gyroscope`: geodesic and parallel-transported spin of a test gyroscope; angle about z. P3, P5, P6.
+- [ ] 8e. (R3.2) Study 1's pump trains on the registry (initial data, and the linear partner through the one loop). P3, P6.
+- [ ] 8f. (R4.1) Light rings of a boson star (extrema of α/r). P4.
+- [ ] 8g. (R4.2) Thin-shell solitonic boson stars (σ₀ = 0.06, 0.08) in the equilibrium solve. P4.
+- [ ] 8h. (R4.3) A perturbed boson star with the constraints re-solved (on 7d's solver). P4.
+- [ ] 8i. (R4.4) Observer `shell_energy`: energy and boson number in spherical shells. P4.
+- [ ] 8j. (R4.5) A driving term for the complex scalar (energy fed in at a chosen frequency, as a model). P4.
+- [ ] 8k. (R5.1) Perfectly conducting walls for Maxwell on an embedded sphere or cylinder, with apertures. P5.
+- [ ] 8l. (R5.2) The walls' stress as a source of linear gravity. P5, P6.
+- [ ] 8m. (R5.3) `gyroscope` in the linear runner. P5.
+- [ ] 8n. (R6.1) Prescribed conserved currents as Maxwell's source, with their supports' stress. P6, P8.
+- [ ] 8o. (R6.2) Observer `source_torque`: torque and force on the currents. P6.
+- [ ] 8p. (R7.1) A 1D Einstein–scalar code (AdS and flat with a mirror) in the study's own crate, no core change. P7.
+- [ ] 8q. (R8.1) Initial data `teukolsky_wave` in run files: the wave of test Z4 (`z4c_grid.rs`, `teukolsky_h`) exposed as a kind. P8, validation.
+- [ ] 8r. (R8.2) Maxwell without back-reaction (`[light] backreaction = false`). P8.
+- [ ] 8s. (R8.3) A static current source giving a region of uniform B (shares 8n). P8.
+
 ## 6. A general run-file format
 - [~] 6x-a. HDF5 run output (`output::RunOutput`, `hdf5-pure` 0.48.0 pinned): series per observer, attributes,
       atomic write, round-trip test. Not yet cross-checked with h5py/h5dump: neither is installed here or on
@@ -938,6 +962,8 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Gravitational-wave memory; long ringdowns and tails measured at null infinity.
 - **1.0 Scale and new methods** — items 4a, 4b, 4c, 3y-6, 7e, 7a, 7b, 7c. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
   Studies: Long, high-accuracy binary waveforms for many orbits; a parameter survey run across volunteer machines.
+- **After 1.0: confining curvature** — items 8a–8s (added 18 Dec 2026 at the Author's request; versions open). Observers (gyroscope, Weyl at the centre, shell energy, source torque), several light pulses, thin-shell and perturbed boson stars, conducting walls and currents for Maxwell, Teukolsky-wave initial data.
+  Studies: P1–P8 of `study_proposals_2026-12-18.md` (pumping a black hole; how long light holds itself; the gyroscope's angle in full GR; waves at a light ring; light in a cavity; recoil; radiation in a perfect cavity; gravitational waves to light).
 
 ## 6. Releases
 - [x] 6a. **Released 12 Dec 2026, 02:41: 0.2.0 on crates.io (five crates), tag v0.2.0.** Scope decided by the user 11 Dec: CCZ4/Z4cc IN 0.2; the HIP (AMD) backend OUT of 0.2 (until it has run on
@@ -1002,6 +1028,8 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 18 Dec 2026, 14:37: branch docs/roadmap-study-software (roadmap section 8: items 8a–8s, the study proposals' generic software, after 1.0; R8.1 corrected to size S) applied to main as a patch; the branch deleted.
+- 18 Dec 2026, 14:40: roadmap section 8 added at the Author's request: the study proposals' software R1.1–R8.3 as open items 8a–8s, and a version-plan entry after 1.0 (versions open). Correction in the proposals: a Teukolsky wave already exists as test Z4 (`z4c_grid.rs`), so R8.1 only exposes it as a run-file kind (size S). The website's `data/versions.json` is not updated: the Author decides.
 - 18 Dec 2026, 14:21: study proposals P1–P8 after Study 1 (confining curvature; written by an AI assistant at the Author's request on branch docs/study-proposals-2026-12-18) brought into main as `study_proposals_2026-12-18.md`, with model names replaced by neutral wording (naming rule); index and handover note added. Ideas for later: none started, product first up to 1.0.
 - 18 Dec 2026, 14:18: B11 merged (Python: check/run take a path or text=, check() returns a structured Check, waves() takes Results, FileNotFoundError, typed exceptions under RoemerError mapped from the core's error kinds and, until B5, run-error messages; the module reads run files with the built-in registry; old forms deprecated for 0.11). Python tests 17 passed (wheel built with maturin as in the release). The shared LORENE/FUKA data-file hint now names fuka-points/fuka-export.
 - 18 Dec 2026, 13:59: B6 merged (Formulation, Damping, one Gauge type with Lapse/Shift enums; run-file keys unchanged; v1/v2/pump identities byte-identical; new identity_v2 golden for every run file and 30 gauge combinations). After meeting the keep_density default, the v2 golden changed only for the 24 unstable-star files without the key (intended) and was re-recorded; golden 20/20, run_loop 5/5, legacy fixtures pass. Next: B7 (FluidOptions), then B8, B9, B11, B5.

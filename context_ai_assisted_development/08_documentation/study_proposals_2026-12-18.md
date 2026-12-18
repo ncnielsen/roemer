@@ -357,7 +357,7 @@ Einstein–Maxwell coupling gets a known cross-coupling right, and it brings a s
 
 | | What | Accepted when |
 |---|---|---|
-| R8.1 | Initial data `teukolsky_wave`: Teukolsky's linearised quadrupole wave (1982), amplitude and width as keys; useful beyond P8 as a standard test | at amplitude 10⁻⁶ the evolved wave equals the analytic one to fourth order; constraints converge |
+| R8.1 | Initial data `teukolsky_wave` in run files: Teukolsky's linearised quadrupole wave (1982), amplitude and width as keys. **The wave already exists** as test Z4 in `solver/src/z4c_grid.rs` (`teukolsky_h`, `teukolsky_wave_converges`) and in the Ψ₄ checks (`psi4.rs`); only the run-file kind is missing (correction of 18 Dec, 14:40) | the run-file kind gives the test's data bit for bit; at amplitude 10⁻⁶ the evolved wave equals the analytic one to fourth order |
 | R8.2 | Maxwell as a test field (no back-reaction): `[light] backreaction = false` | with back-reaction off, the metric evolution is bit for bit the vacuum run's |
 | R8.3 | A prescribed static current (a long solenoid or a set of loops) as Maxwell's source, so a region of uniform B exists in vacuum | the static B inside to 0.1% of μ₀nI's analogue in Gaussian units; div B at the level of R5.1's tests |
 
@@ -388,12 +388,12 @@ quadratic in B·L.
 | R6.1 | Prescribed conserved currents | P6, P8 (R8.3) | Maxwell, core | M |
 | R6.2 | `source_torque` observer | P6 | pump extension | S |
 | R7.1 | 1D Einstein–scalar code | P7 | the study's own crate | M |
-| R8.1 | `teukolsky_wave` initial data | P8 (and validation) | core initial data | M |
+| R8.1 | `teukolsky_wave` as a run-file kind (the wave exists as test Z4) | P8 (and validation) | core initial data | S |
 | R8.2 | Maxwell without back-reaction | P8 | core option | S |
 | R8.3 | Static current source | P8 | core, shares R6.1 | S |
 
 Does **not** exist today **[read, 18 Dec, main 488eaa6]**: reflecting boundaries (`Z4cBoundary` has `Periodic` and
-`Sommerfeld` only), a cosmological constant, a gyroscope, gravitational-wave initial data (Brill or Teukolsky),
+`Sommerfeld` only), a cosmological constant, a gyroscope, gravitational-wave initial data in run files (a Teukolsky wave exists only inside test Z4),
 two matters on one grid, vacuum Maxwell with a background field or sources. Exists: Z4c with Maxwell and
 divergence cleaning, the light extension (S1–S5), horizons with spin, Ψ₄ waves, boson and Proca stars (mini,
 self-interacting, solitonic), XCTS, the pump crate's nonlinear and linear runners with Komar and S_V.
@@ -405,3 +405,6 @@ self-interacting, solitonic), XCTS, the pump crate's nonlinear and linear runner
   change for a benchmark.
 - **Vacuum geons in flat space**: excluded as lasting objects by the theorems the 16 Dec review cites (review item 1, point 2);
   P2 measures how long the nearest thing lasts.
+
+## 5. On the roadmap
+The requirements are open items 8a–8s of `roadmap_progress.md` (section 8, after 1.0; added 18 Dec 2026 at the Author's request).
