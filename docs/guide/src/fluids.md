@@ -169,6 +169,17 @@ atm_temperature = 0.01   # MeV: the atmosphere's temperature (default 0.01)
   level, on the processor and the GPU, bit for bit. Not yet: LORENE or FUKA data with a table, the XCTS star with a
   table, Y_e and T in the `fields` output.
 
+**Hot stars** (`eos::isentrope`, `Tov::solve_isentrope`; from Rust, not yet from a run file). A hot clump is
+built at a constant specific entropy s and a uniform Y_e rather than at a constant temperature: s is fixed by the
+centre, s = s(ρ_c, T_c, Y_e), from the table's `entropy` (k_B per baryon), and along it T falls with ρ. The slice
+stops where T reaches the table's lowest temperature (SFHo: 0.1 MeV, between 2 × 10⁷ and 7 × 10⁸ g/cm³ for clumps
+with ρ_c = 10¹¹ g/cm³); a hot star has no zero-pressure surface inside a table, so its surface is a choice: that
+density or a higher one. The rest masses hardly depend on it (0.1 % between 6 × 10⁷ and 2 × 10⁸ g/cm³ at
+T_c = 2.6 MeV), the radii do (400 and 388 km). This reproduces the minimum bound masses of Cheong & Rosswog (2026):
+"bound" there means in hydrostatic equilibrium; a clump with the same ρ_c, T_c and Y_e but less mass cannot hold
+itself together. SFHo: `https://stellarcollapse.org/~evanoc/Hempel_SFHoEOS_rho222_temp180_ye60_version_1.1_20120817.h5.bz2`
+(321 MB compressed, SHA-256 of the `.h5` 82a4acd670189917800567f6b75bb2a3605f6ae7f9068215a1eec0acf924cb3d).
+
 Tables are large (LS220: 242 MB) and are not part of the repository; download one from stellarcollapse.org. For
 example LS220 (`https://stellarcollapse.org/EOS/LS220_234r_136t_50y_analmu_20091212_SVNr26.h5.bz2`, 169 MB
 compressed, SHA-256 of the `.h5` d8c4d4f1315942a663e96fc6452f66d90fc87f283e0ed552c8141d1ddba34c19), the tables'
@@ -186,6 +197,7 @@ What the software checks for you:
 | A star of a synthetic table (cold polytrope K = 100, Γ = 2 with a thermal part) on two levels, spacetime fixed, to t = 2 | M = 1.400, central density within 8.1 × 10⁻⁴, rest mass and ∫ D Y_e to 4 × 10⁻⁶ |
 | A star through a run file (`[fluid.eos]`, one level) | the keys checked (table read, ranges, refusals); h = 0.8, central density within 0.9 % to t = 2 |
 | LS220 (stellarcollapse.org; `NR_EOS_TABLE=… cargo test … real_table -- --ignored`) | read in 0.2 s; TOV M = 1.50 M_☉, R = 12.6 km at 8 × 10¹⁴ g/cm³; 138 recoveries (ρ 10⁹ … 8 × 10¹⁴ g/cm³, T 0.05 … 50 MeV, Y_e 0.05 … 0.45, v up to 0.8) within 3.2 × 10⁻¹²; a 1.50 M_☉ star on two levels, spacetime fixed, to t = 3: central density within 8.3 × 10⁻⁴ |
+| Hot stars at constant entropy and Y_e, SFHo (stellarcollapse.org; `NR_EOS_TABLE=… cargo test … sfho_hot_stars -- --ignored`), against Cheong & Rosswog 2026 (arXiv:2612.07422) | ρ_c = 10¹¹ g/cm³, Y_e = 0.05, T_c 1.0 to 5.0 MeV: rest masses 0.260 to 3.862 M_☉, within 0.5 % of their twelve values except at 1.0 MeV (0.260 against 0.25); smallest rest mass of their scan 0.2601 M_☉ against their ≈ 0.254; T_c = 2.6 MeV: 1.3264 M_☉, 400.5 km against 1.3244 M_☉, 387 km |
 | GPU (emulated; on the card still to run) | the table's device functions give the processor's values bit for bit, also compiled as C++ (GF16, 1056 values); a table star on two levels, coupled and Cowling (GF17), and Y_e across a refined box with refluxing (GR23), every value equal, D Y_e, Y_e and T included |
 
 ## Higher-order numerics
