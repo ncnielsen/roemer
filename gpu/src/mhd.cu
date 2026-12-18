@@ -210,9 +210,9 @@ __device__ __forceinline__ void mh_pstate(double x, double d, double q, double r
 }
 
 // Eos::cold_recovery_eps_y (a table: ε(ρ, T_atm, Y_e), `gamma` the Y_e)
-__device__ __forceinline__ double mh_cold_eps(double gamma, double rho) {
+__device__ __forceinline__ double mh_cold_eps(double gamma, double rho, double alt) {
     if (EOS_TAB[0] == 0.0) return 1e-6;
-    if (EOS_TAB[0] == 2.0) return eos_exp(eos_tb_interp(EOS_Q_LNE, eos_tb_lnpos(rho), EOS_TAB[1], gamma)) - EOS_TB[12];
+    if (EOS_TAB[0] == 2.0) return eos_exp(eos_tb_interp(EOS_Q_LNE, eos_tb_lnpos(rho), alt, gamma)) - EOS_TB[12];
     double ec;
     int i;
     eos_cold(rho, &ec, &i);
@@ -220,10 +220,10 @@ __device__ __forceinline__ double mh_cold_eps(double gamma, double rho) {
 }
 
 // the closure eos_at of mhd::palenzuela: (ε, p) at ρ̂ when τ gives ε̂ (cold: the cold recovery's, τ not used)
-__device__ __forceinline__ void mh_eos_at(double gamma, int cold, double rho, double et, double* eps, double* p) {
+__device__ __forceinline__ void mh_eos_at(double gamma, int cold, double alt, double rho, double et, double* eps, double* p) {
     if (cold) {
-        *eps = mh_cold_eps(gamma, rho);
-        *p = eos_cold_recovery_pressure(gamma, rho);
+        *eps = mh_cold_eps(gamma, rho, alt);
+        *p = eos_cold_recovery_pressure_t(gamma, rho, alt);
     } else {
         *eps = et;
         *p = mh_pressure(gamma, rho, et);
@@ -231,15 +231,15 @@ __device__ __forceinline__ void mh_eos_at(double gamma, int cold, double rho, do
 }
 
 // f(x) = x − (1 + ε + p/ρ̂) Ŵ
-__device__ __forceinline__ double mh_pf(double gamma, int cold, double x, double d, double q, double r, double s, double t) {
+__device__ __forceinline__ double mh_pf(double gamma, int cold, double alt, double x, double d, double q, double r, double s, double t) {
     double w, rho, et, eps, p;
     mh_pstate(x, d, q, r, s, t, &w, &rho, &et);
-    mh_eos_at(gamma, cold, rho, et, &eps, &p);
+    mh_eos_at(gamma, cold, alt, rho, et, &eps, &p);
     return x - (1.0 + eps + p / rho) * w;
 }
 
 // mhd::brent on mh_pf; returns 0 and the root in *x, 1 after 200 iterations
-__device__ __forceinline__ int mh_brent(double gamma, int cold, double d, double q, double r, double s, double t, double a0, double b0, double fa0, double fb0, double tol, double* x) {
+__device__ __forceinline__ int mh_brent(double gamma, int cold, double alt, double d, double q, double r, double s, double t, double a0, double b0, double fa0, double fb0, double tol, double* x) {
     double a = a0, b = b0, fa = fa0, fb = fb0;
     double c = b, fc = fb;
     double dd = 0.0, e = 0.0;
@@ -294,13 +294,13 @@ __device__ __forceinline__ int mh_brent(double gamma, int cold, double d, double
         a = b;
         fa = fb;
         b += fabs(dd) > tol1 ? dd : (xm >= 0.0 ? tol1 : -tol1);
-        fb = mh_pf(gamma, cold, b, d, q, r, s, t);
+        fb = mh_pf(gamma, cold, alt, b, d, q, r, s, t);
     }
     return 1;
 }
 
 // mhd::palenzuela: returns 0 with (ρ, ε, p, x), 1 when no root is bracketed or found
-__device__ __forceinline__ int mh_palenzuela(double gamma, int cold, double d, double tau, double s2, double b2, double bs, double* rho, double* eps, double* p, double* xo) {
+__device__ __forceinline__ int mh_palenzuela(double gamma, int cold, double alt, double d, double tau, double s2, double b2, double bs, double* rho, double* eps, double* p, double* xo) {
     double q = tau / d;
     double r = s2 / (d * d);
     double s = b2 / d;
@@ -308,26 +308,26 @@ __device__ __forceinline__ int mh_palenzuela(double gamma, int cold, double d, d
     double lo = fmax(1.0 + q - s, 1.0);
     double hi = 2.0 + 2.0 * q - s;
     if (hi <= lo) hi = 2.0 * lo;
-    double flo = mh_pf(gamma, cold, lo, d, q, r, s, t);
-    double fhi = mh_pf(gamma, cold, hi, d, q, r, s, t);
+    double flo = mh_pf(gamma, cold, alt, lo, d, q, r, s, t);
+    double fhi = mh_pf(gamma, cold, alt, hi, d, q, r, s, t);
     int k = 0;
     while (flo * fhi > 0.0 && k < 60) {
         if (flo > 0.0 && lo > 1.0) {
             lo = fmax(0.5 * lo, 1.0);
-            flo = mh_pf(gamma, cold, lo, d, q, r, s, t);
+            flo = mh_pf(gamma, cold, alt, lo, d, q, r, s, t);
         } else {
             hi *= 2.0;
-            fhi = mh_pf(gamma, cold, hi, d, q, r, s, t);
+            fhi = mh_pf(gamma, cold, alt, hi, d, q, r, s, t);
         }
         k++;
     }
     // finite: x − x == 0 (false for ±∞ and NaN; isfinite is not in every device compiler's scope)
     if (flo * fhi > 0.0 || !(flo - flo == 0.0) || !(fhi - fhi == 0.0)) return 1;
     double x;
-    if (mh_brent(gamma, cold, d, q, r, s, t, lo, hi, flo, fhi, 1e-14 * hi, &x) != 0) return 1;
+    if (mh_brent(gamma, cold, alt, d, q, r, s, t, lo, hi, flo, fhi, 1e-14 * hi, &x) != 0) return 1;
     double w, et;
     mh_pstate(x, d, q, r, s, t, &w, rho, &et);
-    mh_eos_at(gamma, cold, *rho, et, eps, p);
+    mh_eos_at(gamma, cold, alt, *rho, et, eps, p);
     *xo = x;
     return 0;
 }
@@ -370,7 +370,7 @@ __device__ __forceinline__ int mh_limit(double gamma, double rho_atm, const doub
 
 // Valencia::to_prim_mhd_t with the local floor rho_atm (a table: `gamma` the cell's Y_e, *lt the y = ln T of the
 // result; 0 otherwise). Returns 0, or 1 for a failed recovery inside the matter.
-__device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* b, const double* guess, double* q,
+__device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, double atm_lt0, const double* atm, const double* m, const double* u, const double* b, const double* guess, double* q,
                                           double* lt, double w_max, int plim, double k_cold, int* changed) {
     *changed = 0;
     *lt = 0.0;
@@ -384,10 +384,11 @@ __device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, const do
     double b2 = 0.0;
     for (int i = 0; i < 3; i++) b2 += b[i] * bl[i];
     int tab = EOS_TAB[0] == 2.0;
-    double atm_lt = tab ? EOS_TAB[1] : 0.0;
+    double atm_lt = tab ? atm_lt0 : 0.0;
     *lt = 0.0;
     if (b2 == 0.0) {
-        int r = fl_to_prim(gamma, rho_atm, atm, m, u, guess, q);
+        int why;
+        int r = fl_to_prim_why_t(gamma, rho_atm, atm_lt0, atm, m, u, guess, q, &why);
         if (r == 0 && tab && q[0] > 0.0) *lt = eos_tb_lt_recovered(u[0] / m[MSQ], u[4] / m[MSQ], q[0], q[4], gamma);
         return r;
     }
@@ -397,7 +398,7 @@ __device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, const do
     double sg = m[MSQ];
     double s[3] = {u[1] / sg, u[2] / sg, u[3] / sg};
     double d = u[0] / sg, tau = u[4] / sg;
-    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { fl_atm(gamma, rho_atm, q); *lt = atm_lt; return 0; }
+    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { fl_atm_t(gamma, rho_atm, atm_lt0, q); *lt = atm_lt; return 0; }
     double su[3];
     for (int i = 0; i < 3; i++) {
         double a = -0.0;
@@ -416,21 +417,21 @@ __device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, const do
     double bs = 0.0;
     for (int i = 0; i < 3; i++) bs += b[i] * s[i] * scale;
     double rho, eps, p, x;
-    int bad = mh_palenzuela(gamma, 0, d, tau, s2, b2, bs, &rho, &eps, &p, &x);
+    int bad = mh_palenzuela(gamma, 0, atm_lt0, d, tau, s2, b2, bs, &rho, &eps, &p, &x);
     double y = 0.0;
     if (bad == 0 && p > 0.0 && (eps >= 0.0 || EOS_TAB[0] != 0.0)) {
         if (tab) y = eos_tb_y_of_eps(rho, eps, gamma);
         p = fmax(p, p_min);
     } else {
-        if (d < reset_below) { fl_atm(gamma, rho_atm, q); *lt = atm_lt; return 0; }
+        if (d < reset_below) { fl_atm_t(gamma, rho_atm, atm_lt0, q); *lt = atm_lt; return 0; }
         if (d < cold_below || m[MAL] < COLLAPSED_LAPSE) {
-            if (mh_palenzuela(gamma, 1, d, tau, s2, b2, bs, &rho, &eps, &p, &x) != 0) return 1;
+            if (mh_palenzuela(gamma, 1, atm_lt0, d, tau, s2, b2, bs, &rho, &eps, &p, &x) != 0) return 1;
             y = atm_lt;
         } else {
             return 1;
         }
     }
-    if (rho < rho_atm) { fl_atm(gamma, rho_atm, q); *lt = atm_lt; return 0; }
+    if (rho < rho_atm) { fl_atm_t(gamma, rho_atm, atm_lt0, q); *lt = atm_lt; return 0; }
     *lt = y;
     double z = x * d;
     double e = z + b2;
@@ -502,7 +503,7 @@ __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, d
     if (tab) ye = eos_clamp_ye(u[0] > 0.0 ? dye / u[0] : 0.0);
     double gamma = tab ? ye : fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
     double atm_ye = tab ? eos_atm_ye(rho_atm) : 0.0;
-    double atm_lt = tab ? EOS_TAB[1] : 0.0;
+    double atm_lt = tab ? fc_atm_lt(p, nc, h, ox, oy, oz, fp) : 0.0;
     bool inside = false, near = false;
     if (radius > 0.0) {
         int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
@@ -517,14 +518,14 @@ __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, d
         double rn = NEAR_HORIZON * radius;
         near = d < rn * rn;
     }
-    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
+    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm_t(gamma, rho_atm, atm_lt, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
     double lt;
     int ch;
-    if (mh_to_prim(gamma, rho_atm, fp + FP_ATM, m, u, b, guess, q, &lt, lim[0], (int)lim[1], lim[2], &ch) != 0) {
-        if (inside) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
+    if (mh_to_prim(gamma, rho_atm, atm_lt, fp + FP_ATM, m, u, b, guess, q, &lt, lim[0], (int)lim[1], lim[2], &ch) != 0) {
+        if (inside) { fl_atm_t(gamma, rho_atm, atm_lt, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
         // CellFluid::covered (3) and CellFluid::strong_field (4): the atmosphere, counted (main's resets of 16 Dec 2026)
-        if (cov[p] != 0) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 3; }
-        if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { fl_atm(gamma, rho_atm, q); *ye_out = atm_ye; *lt_out = atm_lt; return 4; }
+        if (cov[p] != 0) { fl_atm_t(gamma, rho_atm, atm_lt, q); *ye_out = atm_ye; *lt_out = atm_lt; return 3; }
+        if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { fl_atm_t(gamma, rho_atm, atm_lt, q); *ye_out = atm_ye; *lt_out = atm_lt; return 4; }
         return 1;
     }
     if (q[0] <= rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0) {

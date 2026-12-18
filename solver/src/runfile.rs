@@ -990,7 +990,7 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<(crate::fluid3d::Atmosphere, boo
         Some(toml::Value::Table(t)) => t,
         Some(_) => return Err("[fluid.atmosphere] must be a table".into()),
     };
-    check_keys(at, SEC, &["rho_atm", "threshold", "reset_below", "cold_below", "pressure_floor", "profile", "failed_recovery"])?;
+    check_keys(at, SEC, &["rho_atm", "threshold", "reset_below", "cold_below", "pressure_floor", "profile", "failed_recovery", "rho_floor", "temperature_power"])?;
     let d = crate::fluid3d::Atmosphere::default();
     let threshold = num(at, SEC, "threshold", Some(d.threshold))?;
     if threshold.is_nan() || threshold < 1.0 {
@@ -1032,7 +1032,72 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<(crate::fluid3d::Atmosphere, boo
         None => crate::fluid3d::FailedRecovery::KeepDensity,
         Some(v) => v.as_str().and_then(crate::fluid3d::FailedRecovery::parse).ok_or(format!("[{SEC}] failed_recovery: \"atmosphere\" or \"keep_density\""))?,
     };
-    Ok((crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery }, at.contains_key("failed_recovery")))
+    // 0.10: the profile's lower bound (a density, or "table": the table's lowest, set by atmosphere_bounds) and the
+    // temperature's fall-off
+    let rho_floor = match at.get("rho_floor") {
+        Some(toml::Value::String(t)) if t == "table" => Some(f64::NAN),
+        Some(toml::Value::String(t)) => return Err(format!("[{SEC}] rho_floor = \"{t}\": a density, or \"table\" (the table's lowest density)")),
+        _ => density("rho_floor")?,
+    };
+    let temperature_power = match at.get("temperature_power") {
+        None => None,
+        Some(_) => {
+            let n = num(at, SEC, "temperature_power", None)?;
+            if !(n > 0.0) {
+                return Err(format!("[{SEC}] temperature_power = {n}: use a positive power (T_atm (r0/r)^temperature_power beyond r0)"));
+            }
+            Some(n)
+        }
+    };
+    if profile.is_none() && (rho_floor.is_some() || temperature_power.is_some()) {
+        return Err(format!("[{SEC}] rho_floor and temperature_power bound and extend the radial profile: they need profile = {{ r0 = …, power = … }}"));
+    }
+    Ok((crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery, rho_floor, temperature_power }, at.contains_key("failed_recovery")))
+}
+
+/// The atmosphere's bounds with the equation of state (0.10): `rho_floor = "table"` (parsed as NaN by
+/// [`fluid_atmosphere`]) becomes the table's lowest density; a density floor below the table, `temperature_power`
+/// without a table, and with a table a profile that falls below the table's lowest density within level 0 (its
+/// corner farthest from the origin) without `rho_floor`, are refused.
+fn atmosphere_bounds(a: &mut crate::fluid3d::Atmosphere, eos: &Option<EosSpec>, initial_data: &InitialDataSpec, grid: &GridSpec) -> Result<(), String> {
+    const SEC: &str = "fluid.atmosphere";
+    let table = match eos.as_ref().filter(|e| e.table.is_some()) {
+        Some(es) => match es.build()? {
+            crate::eos::Eos::Tabulated(t) => Some(t.table),
+            _ => None,
+        },
+        None => None,
+    };
+    let lowest = table.map(|t| t.ranges()[0].0);
+    match (a.rho_floor, lowest) {
+        (Some(f), Some(r0)) if f.is_nan() => a.rho_floor = Some(r0),
+        (Some(f), None) if f.is_nan() => return Err(format!("[{SEC}] rho_floor = \"table\" needs a tabulated equation of state ([fluid.eos] kind = \"tabulated\")")),
+        (Some(f), Some(r0)) if f < r0 * (1.0 - 1e-12) => {
+            return Err(format!("[{SEC}] rho_floor = {f:e} lies below the table's lowest density {r0:.4e}: use rho_floor = \"table\""));
+        }
+        _ => {}
+    }
+    if a.temperature_power.is_some() && table.is_none() {
+        return Err(format!("[{SEC}] temperature_power applies to a tabulated equation of state ([fluid.eos] kind = \"tabulated\")"));
+    }
+    if let (Some(r_min), Some((r0, power)), None) = (lowest, a.profile, a.rho_floor) {
+        let rho_atm = match initial_data {
+            InitialDataSpec::Tov { rho_atm, .. } | InitialDataSpec::Stars { rho_atm, .. } => Some(*rho_atm),
+            d => d.imported().map(|x| x.rho_atm),
+        };
+        let hw = (grid.points - 1) as f64 / 2.0 * grid.spacing;
+        let corner = grid.centre.iter().map(|c| (c.abs() + hw).powi(2)).sum::<f64>().sqrt();
+        if let Some(rho_atm) = rho_atm
+            && corner > r0
+            && rho_atm * crate::eos::pow(r0 / corner, power) < r_min * (1.0 - 1e-12)
+        {
+            return Err(format!(
+                "[{SEC}] profile: rho_atm (r0/r)^{power} falls below the table's lowest density {r_min:.4e} within the grid (at r = {corner:.1}, {:.3e}): bound it with rho_floor = \"table\" (as Wen et al. 2026, eq. 4)",
+                rho_atm * crate::eos::pow(r0 / corner, power)
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The magnetic field's keys of `[fluid]` (0.10).
@@ -1630,6 +1695,7 @@ fn parse_table(root: &toml::Table, reg: &crate::registry::Registry, compat: &upg
         FluidScheme { reconstruction, riemann, positivity }
     };
     let (mut atmosphere, failed_recovery_given) = fluid_atmosphere(fl)?;
+    atmosphere_bounds(&mut atmosphere, &eos, &initial_data, &grid)?;
     let mhd = fluid_mhd(fl)?;
     if mhd.is_some() || !initial_data.is_star() {
         // the magnetised recovery has no keep-density correction (yet): with the field a failed recovery below
@@ -2136,7 +2202,7 @@ radius = 10.0
         // naming the default threshold is the default
         assert!(!format!("{:?}", parse(&format!("{star}threshold = 100\n")).unwrap().evolution).contains("atmosphere"));
         let r = parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\nprofile = {{ r0 = 60.0, power = 3 }}\npressure_floor = 1e-22\n")).unwrap();
-        let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22), failed_recovery: crate::fluid3d::FailedRecovery::KeepDensity };
+        let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22), failed_recovery: crate::fluid3d::FailedRecovery::KeepDensity, rho_floor: None, temperature_power: None };
         assert_eq!(r.evolution.atmosphere, want);
         assert!(format!("{:?}", r.evolution).contains("atmosphere: Atmosphere { threshold: 1.0"));
         // failed_recovery (0.9.3; default keep_density since 0.10): "atmosphere" named has 0.9's form (its old
@@ -2361,7 +2427,11 @@ threshold = 10
             let text = std::fs::read_to_string(f).unwrap();
             if is_run_file(&text) {
                 n += 1;
-                if let Err(e) = parse(&text) {
+                // (a file whose external data, e.g. a table under the study's data/, are not in the repository is
+                // read only as far as them: as identity_v2_golden skips it)
+                if let Err(e) = parse(&text)
+                    && !e.contains("No such file or directory")
+                {
                     bad.push(format!("{}: {e}", f.display()));
                 }
                 // the repository moves first: its run files are in the current format (`roemer upgrade`)

@@ -732,6 +732,103 @@ r_out = 4.0
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// GR33: the frontier study's combination (0.10; Wen et al. 2026's binary, reduced): FUKA's import with a
+    /// table (a synthetic one with the neutrino rates' composition), the M1 transport, the magnetic field set by its
+    /// energy (`e_mag`), and the paper's atmosphere: ρ_atm (r0/r)^6 bounded below by the table's lowest density
+    /// (`rho_floor = "table"`, eq. 4) and T_atm falling off (`temperature_power`, eq. 6) to the table's lowest
+    /// temperature, both reached inside the grid; one chain of boxes per star, coupled to Z4c, tracked. The GPU run,
+    /// straight and stopped and resumed, writes the processor's series bit for bit.
+    #[test]
+    fn gpu_frontier_combination_matches_cpu() {
+        use numerical_relativity::eos::tabulated::{model::IdealModel, synthetic};
+        use numerical_relativity::fluid_tree::stars::MovingStar;
+        use numerical_relativity::fuka::{km_per_unit, RawFuka};
+        use numerical_relativity::lorene::{points_of, write_points_in};
+        if !gpu_available() {
+            println!("GR33 skipped: no GPU device");
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("nr_gpu_frontier_{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let (values, table) = (base.join("bns.values"), base.join("synthetic_m1.h5"));
+        let mut t = synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 31, 21], 1e-3);
+        t.set_composition(numerical_relativity::neutrinos::model_composition);
+        t.write_stellarcollapse(&table, 0.0).unwrap();
+        let text = format!(
+            r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 41
+levels = 2
+chains_from = 1
+chain_points = 21
+[initial_data]
+kind = "fuka"
+file = "{}"
+[[initial_data.star_centre]]
+position = [-9.0, 0.0, 0.0]
+[[initial_data.star_centre]]
+position = [9.0, 0.0, 0.0]
+[fluid]
+mhd = true
+e_mag = 1e-6
+[fluid.eos]
+kind = "tabulated"
+table = "{}"
+cold_temperature = 0.001
+atm_temperature = 0.01
+[fluid.atmosphere]
+profile = {{ r0 = 4.0, power = 6.0 }}
+rho_floor = "table"
+temperature_power = 1.5
+[neutrinos]
+scheme = "m1"
+[evolution]
+t_end = 1.0
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "track"
+every = 0.25
+[[observe]]
+kind = "magnetic"
+every = 0.25
+[[observe]]
+kind = "neutrinos"
+every = 0.25
+radii = [12.0]
+[[observe]]
+kind = "constraints"
+every = 0.5
+r_out = 4.0
+"#,
+            values.display(),
+            table.display()
+        );
+        let rf = numerical_relativity::runfile::parse(&text).unwrap();
+        let eos = rf.initial_data.imported().unwrap().fuka.unwrap().eos.unwrap().build().unwrap();
+        let pp = base.join("bns.points");
+        write_points_in(&pp, &points_of(&rf).unwrap(), km_per_unit()).unwrap();
+        let tov = || numerical_relativity::fluid3d::Tov::solve_eos(&eos, 0.0, 1.28e-3);
+        let stars = [MovingStar { tov: tov(), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.3, 0.0] }, MovingStar { tov: tov(), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
+        RawFuka::synthetic_binary(&pp, &stars, &eos, "grhayl_eos_tabulated").unwrap().write(&values).unwrap();
+        let o = compare_runs(&text, &base.join("run"), &["fluid", "track", "magnetic", "neutrinos", "constraints"], &[], Some(2));
+        let (tr, mg, nu) = (o.series("track").unwrap().rows.last().unwrap().clone(), o.series("magnetic").unwrap().rows.clone(), o.series("neutrinos").unwrap().rows.last().unwrap().clone());
+        println!(
+            "GR33 FUKA binary with a table, M1, the field (e_mag) and the bounded atmosphere, chains following, coupled: GPU and resumed GPU equal the processor; tracked at t = 1: {tr:?}; E_mag {:.4e} -> {:.4e}; L through r = 12: {:.3e} {:.3e} {:.3e} erg/s",
+            mg[0][1],
+            mg.last().unwrap()[1],
+            nu[1],
+            nu[2],
+            nu[3]
+        );
+        assert!(o.attr("star").unwrap().contains("FUKA binary neutron star"));
+        assert!((mg[0][1] / 1e-6 - 1.0).abs() < 1e-6, "E_mag at the start {:e}", mg[0][1]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// GR17: the benchmark's combination on a small layout (Study 4's run files, reduced): a synthetic binary in
     /// lorene-export's format, four levels with a common region of its own size (`common_points`) above one chain
     /// per star, WENO-Z, HLLC and the positivity limiter, the hydro-excision's threshold, and every observer of the

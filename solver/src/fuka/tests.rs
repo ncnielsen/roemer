@@ -515,3 +515,160 @@ fn a_fuka_run_equals_superposed_table_stars() {
     assert_eq!(digest, "8cdee8bd2050471a", "the table run's series differ from the branch tip's");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+// ---- the frontier study's combination (0.10): M1 with FUKA data and a table, the atmosphere's bounds ----
+
+/// A synthetic table with the neutrino rates' composition (as the M1 run-file test's), in a fresh directory.
+fn m1_table_dir(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    use crate::eos::tabulated::{model::IdealModel, synthetic};
+    let dir = scratch(tag);
+    let table = dir.join("synthetic_m1.h5");
+    let mut t = synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 31, 21], 1e-3);
+    t.set_composition(crate::neutrinos::model_composition);
+    t.write_stellarcollapse(&table, 0.0).unwrap();
+    (dir, table)
+}
+
+const M1_REST: &str = "[neutrinos]\nscheme = \"m1\"\nclosure = \"minerbo\"\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"neutrinos\"\nevery = 0.25\nradii = [12.0]\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n";
+
+/// The paper's atmosphere (Wen et al. 2026, eqs. 4 and 6) on the test's grid: ρ_atm (r0/r)^6 beyond r0 = 4, never
+/// below the table's lowest density (reached at r ≈ 18.6), T_atm = 0.01 MeV (r0/r)^1.5, never below the table's
+/// lowest temperature 10⁻³ MeV (reached at the same radius).
+const FRONTIER_ATM: &str = "[fluid.atmosphere]\nprofile = { r0 = 4.0, power = 6.0 }\nrho_floor = \"table\"\ntemperature_power = 1.5\n";
+
+fn m1_fluid(table: &Path, atm_temperature: f64) -> String {
+    format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = {atm_temperature}\n", table.display())
+}
+
+/// `[neutrinos]` (M1, and leakage) with FUKA data and a table (the frontier study's combination, refused before):
+/// accepted and described; the cells start in the table's cold β-equilibrium at FUKA's T_beta (Y_e and T of the
+/// data, as the TOV stars' cells do), the radiation at zero (M1's default, `initial = "zero"`); a binary with one
+/// chain of boxes per star following it, coupled to Z4c, M1 on, runs, and stopped with a checkpoint and resumed
+/// equals the run straight through bit for bit. Without a table (SLy) `[neutrinos]` is still refused.
+#[test]
+fn m1_with_fuka_data_and_a_table_stops_and_resumes_bit_for_bit() {
+    let (dir, table) = m1_table_dir("m1");
+    let values = dir.join("bns.values");
+    let text = fuka_file(GRID, &values, "", &m1_fluid(&table, 0.001), M1_REST);
+    let rf = crate::runfile::parse(&text).unwrap();
+    let eos = table_eos_of(&rf);
+    let stars = two_stars(&eos, 0.0);
+    write_values(&rf, &dir, &values, &stars, &eos, "grhayl_eos_tabulated");
+    assert!(matches!(crate::neutrinos::piece::of(&rf).unwrap(), Some(crate::neutrinos::piece::NeutrinoSpec::M1(m)) if m.initial == crate::m1::Initial::Zero));
+    let d = crate::runner::describe(&rf);
+    assert!(d.contains("FUKA binary neutron star") && d.contains("neutrinos: M1 transport") && d.contains("radiation zero at the start"), "{d}");
+    // leakage too; without a table refused, naming fuka
+    assert!(crate::runfile::parse(&text.replace("scheme = \"m1\"\nclosure = \"minerbo\"", "scheme = \"leakage\"")).is_ok());
+    let sly_text = fuka_file(GRID, &values, "", SLY, M1_REST);
+    assert!(crate::runfile::parse(&sly_text).unwrap_err().contains("needs a tabulated equation of state"));
+    // the start: Y_e of the cold slice's β-equilibrium, T = T_beta, no radiation
+    let ft = crate::runner::build_fluid_tree(&rf).unwrap();
+    assert!(ft.m1.is_some());
+    let Eos::Tabulated(t) = eos else { unreachable!() };
+    let f1 = &ft.fluids[1][0];
+    let mid = (10 * 20 + 10) * 20 + 10;
+    assert!(f1.q[mid][0] > 1e-4);
+    assert!((f1.ye[mid] - t.table.cold_ye(f1.q[mid][0])).abs() < 1e-14 && (f1.temp[mid].exp() / 1e-3 - 1.0).abs() < 1e-6, "Ye {}, T {}", f1.ye[mid], f1.temp[mid].exp());
+    assert!(ft.fluids.iter().flatten().all(|f| f.rad.iter().flatten().all(|v| *v == 0.0)));
+    let (a, b) = (dir.join("straight"), dir.join("resumed"));
+    crate::runner::run(&rf, "bns", &a, &[], |_| {}).unwrap();
+    let opts = crate::runner::RunOptions::default().stop_after_steps(Some(2)).checkpoint_minutes(1e9);
+    crate::runner::run_with(&rf, "bns", &b, &[], &opts, |_| {}).unwrap();
+    let ck = crate::checkpoint::read(&b.join("checkpoints/bns.ckpt"), &|_| true).unwrap();
+    for s in ["m1.rad", "m1.chi", "m1.boundary", "m1.counters", "fluid.ye", "fluid.temp"] {
+        assert!(ck.section(s).is_some_and(|s| s.as_f64().is_some_and(|v| !v.is_empty())), "{s}");
+    }
+    crate::runner::run(&rf, "bns", &b, &[], |_| {}).unwrap();
+    let read = |p: &Path| crate::output::RunOutput::read(&p.join("bns.h5")).unwrap();
+    let (oa, ob) = (read(&a), read(&b));
+    for name in ["fluid", "track", "neutrinos", "constraints"] {
+        let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
+        assert!(sa.rows.len() == sb.rows.len() && sa.rows.iter().flatten().zip(sb.rows.iter().flatten()).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: resumed differs");
+    }
+    let nu = oa.series("neutrinos").unwrap();
+    let fl = oa.series("fluid").unwrap();
+    let last = nu.rows.last().unwrap();
+    println!(
+        "FUKA binary with a table and M1, chains following, coupled, to t = 1: rest mass {:.6} -> {:.6}; through r = 12: L = {:.3e} {:.3e} {:.3e} erg/s; resumed equals straight bit for bit",
+        fl.rows[0][3],
+        fl.rows.last().unwrap()[3],
+        last[1],
+        last[2],
+        last[3]
+    );
+    assert!(nu.rows.iter().flatten().all(|v| v.is_finite()));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// The atmosphere's bounds (Wen et al. 2026, eqs. 4 and 6): `rho_floor = "table"` is the table's lowest density,
+/// `temperature_power` the fall-off of T_atm; the keys are checked (a floor or a power without a profile, "table" or
+/// the power without a table, a floor below the table, a non-positive power, and with a table a fall-off that leaves
+/// the table within the grid without a floor are refused); they enter the identity only when given. The tree starts
+/// with the far cells at the table's lowest density and temperature, the cells inside r0 at ρ_atm and T_atm, and
+/// between them the profiles of eqs. 4 and 6, bit for bit as `Atmosphere::rho_at` and `lt_at` give them.
+#[test]
+fn the_atmosphere_bounded_by_the_table() {
+    let (dir, table) = m1_table_dir("atm");
+    let values = dir.join("bns.values");
+    let base = fuka_file(GRID, &values, "", &m1_fluid(&table, 0.01), M1_REST);
+    let text = format!("{base}{FRONTIER_ATM}");
+    let rf = crate::runfile::parse(&text).unwrap();
+    let eos = table_eos_of(&rf);
+    let Eos::Tabulated(t) = eos else { unreachable!() };
+    let [(r_min, _), (t_min, _), _] = t.table.ranges();
+    let a = rf.evolution.atmosphere;
+    assert_eq!((a.profile, a.rho_floor, a.temperature_power), (Some((4.0, 6.0)), Some(r_min), Some(1.5)));
+    let stars = two_stars(&eos, 0.0);
+    write_values(&rf, &dir, &values, &stars, &eos, "grhayl_eos_tabulated");
+    let id = crate::checkpoint::identity::Identity::of(&rf).unwrap();
+    assert!(id.numerics.contains("rho_floor = ") && id.numerics.contains("temperature_power = 1.5"), "{}", id.numerics);
+    let plain = crate::runfile::parse(&base).unwrap();
+    let id0 = crate::checkpoint::identity::Identity::of(&plain).unwrap();
+    assert!(!id0.numerics.contains("rho_floor") && !format!("{:?}", plain.evolution.atmosphere).contains("rho_floor"));
+    for (bad, want) in [
+        (text.replace("profile = { r0 = 4.0, power = 6.0 }\n", ""), "need profile"),
+        (text.replace("temperature_power = 1.5", "temperature_power = 0.0"), "positive power"),
+        (text.replace("rho_floor = \"table\"", "rho_floor = \"lowest\""), "\"table\""),
+        (text.replace("rho_floor = \"table\"", "rho_floor = 1e-16"), "below the table's lowest density"),
+        (text.replace("rho_floor = \"table\"\n", ""), "falls below the table's lowest density"),
+        (text.replace("rho_floor = \"table\"\n", "").replace("power = 6.0", "power = 1.0"), "temperature_power"),
+    ] {
+        if want == "temperature_power" {
+            // a fall-off that stays inside the table needs no floor
+            assert!(crate::runfile::parse(&bad).is_ok());
+            continue;
+        }
+        let e = crate::runfile::parse(&bad).unwrap_err();
+        assert!(e.contains(want), "{want}: {e}");
+    }
+    let sly = format!("{}{FRONTIER_ATM}", fuka_file(GRID, &values, "", SLY, REST));
+    assert!(crate::runfile::parse(&sly).unwrap_err().contains("needs a tabulated equation of state"));
+    assert!(crate::runfile::parse(&sly.replace("temperature_power = 1.5\n", "")).unwrap_err().contains("needs a tabulated equation of state"));
+    assert!(crate::runfile::parse(&sly.replace("rho_floor = \"table\"\n", "")).unwrap_err().contains("temperature_power applies to a tabulated"));
+    // the start
+    let ft = crate::runner::build_fluid_tree(&rf).unwrap();
+    let f0 = &ft.fluids[0][0];
+    let (mut floor, mut inner, mut between) = (0, 0, 0);
+    for p in 0..f0.u.len() {
+        let x = f0.centre_of(p);
+        if f0.q[p][0] > 1.01 * a.rho_at(1e-10, x) {
+            continue;
+        }
+        let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+        let lt = a.lt_at(&eos, x);
+        assert_eq!((f0.q[p][0].to_bits(), f0.temp[p].to_bits()), (a.rho_at(1e-10, x).to_bits(), lt.to_bits()), "cell at r = {r}");
+        if r <= 4.0 {
+            assert!(f0.q[p][0] == 1e-10 && lt == eos.atm_lt() && (lt.exp() / 0.01 - 1.0).abs() < 1e-12);
+            inner += 1;
+        } else if f0.q[p][0] == r_min {
+            assert!(r > 18.0 && (lt.exp() / t_min - 1.0).abs() < 1e-12);
+            floor += 1;
+        } else {
+            assert!((f0.q[p][0] / (1e-10 * (4.0 / r).powi(6)) - 1.0).abs() < 1e-12 && (lt.exp() / (0.01 * (4.0 / r).powf(1.5)) - 1.0).abs() < 1e-12);
+            between += 1;
+        }
+    }
+    println!("the atmosphere on level 0: {inner} cells inside r0 at rho_atm and T_atm, {between} on the profiles of eqs. 4 and 6, {floor} at the table's lowest density {r_min:.3e} and temperature {t_min:.3e} MeV");
+    assert!(floor > 1000 && between > 1000);
+    std::fs::remove_dir_all(&dir).ok();
+}
