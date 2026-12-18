@@ -103,6 +103,9 @@ pub struct Table {
     pub source: String,
     /// The temperature of the cold slice, MeV.
     pub t_cold: f64,
+    /// The specific entropy s in k_B per baryon at the nodes (processor only: isentropic stars,
+    /// [`crate::eos::isentrope`]); empty if the table has none.
+    entropy: Vec<f64>,
 }
 
 impl std::fmt::Debug for Table {
@@ -204,7 +207,7 @@ impl Table {
                 }
             }
         }
-        let mut t = Self { data, nr, nt, ny, mu, source: source.to_string(), t_cold: tc.exp() };
+        let mut t = Self { data, nr, nt, ny, mu, source: source.to_string(), t_cold: tc.exp(), entropy: Vec::new() };
         t.beta_equilibrium();
         Ok(t)
     }
@@ -255,7 +258,33 @@ impl Table {
         for i in 0..n {
             comp.extend_from_slice(&[mue[i], mup[i], mun[i], xn[i], xp[i]]);
         }
-        Self::assemble(xs, ys, ye, q, mu, Some(comp), shift_cgs / c2, t_cold, &src)
+        let mut t = Self::assemble(xs, ys, ye, q, mu, Some(comp), shift_cgs / c2, t_cold, &src)?;
+        // the entropy (k_B/baryon) is optional: only isentropic stars need it
+        if f.dataset("entropy").is_ok() {
+            t.entropy = sized("entropy", n)?;
+        }
+        Ok(t)
+    }
+
+    /// The table with the specific entropy s(ρ, T, Y_e) (k_B per baryon; ρ in code units, T in MeV) at its nodes,
+    /// for tables built by [`Table::from_fn`].
+    pub fn with_entropy(mut self, f: impl Fn(f64, f64, f64) -> f64) -> Self {
+        let (nr, nt, ny) = (self.nr, self.nt, self.ny);
+        let mut e = vec![0.0; nr * nt * ny];
+        for k in 0..ny {
+            for j in 0..nt {
+                for i in 0..nr {
+                    e[i + nr * (j + nt * k)] = f(self.axis(0, i).exp(), self.axis(1, j).exp(), self.axis(2, k));
+                }
+            }
+        }
+        self.entropy = e;
+        self
+    }
+
+    /// Whether the table carries the specific entropy (stellarcollapse.org's tables do: the dataset `entropy`).
+    pub fn has_entropy(&self) -> bool {
+        !self.entropy.is_empty()
     }
 
     /// Write the table in the stellarcollapse.org layout (cgs, log₁₀; [`Table::read`] reads it back), with the energy
@@ -299,6 +328,9 @@ impl Table {
         }
         for (name, c) in ["logpress", "logenergy", "dpdrhoe", "dpderho", "mu_e", "mu_p", "mu_n", "Xn", "Xp"].iter().zip(&cols) {
             b.create_dataset(name).with_f64_data(c).with_shape(&[ny as u64, nt as u64, nr as u64]);
+        }
+        if self.has_entropy() {
+            b.create_dataset("entropy").with_f64_data(&self.entropy).with_shape(&[ny as u64, nt as u64, nr as u64]);
         }
         let bytes = b.finish().map_err(|e| format!("HDF5: {e}"))?;
         std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
@@ -403,19 +435,26 @@ impl Table {
     pub fn invert(&self, q: usize, x: f64, z: f64, target: f64) -> f64 {
         let (i, fx) = self.locate(0, x);
         let (k, fz) = self.locate(2, z);
+        self.invert_nodes(|j| self.bxz(q, i, fx, j, k, fz), target)
+    }
+
+    /// The y at which the piecewise-linear function of y with values `b(j)` at the temperature nodes equals
+    /// `target` ([`Table::invert`]'s search; clamped to the table's temperatures).
+    #[inline]
+    fn invert_nodes(&self, b: impl Fn(usize) -> f64, target: f64) -> f64 {
         let nt = self.nt;
-        let b0 = self.bxz(q, i, fx, 0, k, fz);
+        let b0 = b(0);
         if !(target > b0) {
             return self.axis(1, 0);
         }
-        let bl = self.bxz(q, i, fx, nt - 1, k, fz);
+        let bl = b(nt - 1);
         if target >= bl {
             return self.axis(1, nt - 1);
         }
         let (mut lo, mut hi, mut blo, mut bhi) = (0usize, nt - 1, b0, bl);
         while hi - lo > 1 {
             let mid = (lo + hi) / 2;
-            let bm = self.bxz(q, i, fx, mid, k, fz);
+            let bm = b(mid);
             if bm < target {
                 lo = mid;
                 blo = bm;
@@ -426,6 +465,32 @@ impl Table {
         }
         let (ylo, yhi) = (self.axis(1, lo), self.axis(1, hi));
         ylo + (target - blo) / (bhi - blo) * (yhi - ylo)
+    }
+
+    /// The entropy linear in (x, z) at the temperature node j (as [`Table::bxz`]).
+    fn entropy_bxz(&self, i: usize, fx: f64, j: usize, k: usize, fz: f64) -> f64 {
+        let s = |i: usize, k: usize| self.entropy[i + self.nr * (j + self.nt * k)];
+        lerp(lerp(s(i, k), s(i + 1, k), fx), lerp(s(i, k + 1), s(i + 1, k + 1), fx), fz)
+    }
+
+    /// The specific entropy (k_B per baryon) at (ρ, y = ln T, Y_e): trilinear in (ln ρ, ln T, Y_e), as the other
+    /// quantities (s itself, not its logarithm: it is not positive everywhere in every table). The table must carry
+    /// the entropy ([`Table::has_entropy`]).
+    pub fn entropy_at(&self, rho: f64, y: f64, ye: f64) -> f64 {
+        assert!(self.has_entropy(), "{}: the table has no entropy", self.source);
+        let (i, fx) = self.locate(0, Self::ln_pos(rho));
+        let (j, fy) = self.locate(1, y);
+        let (k, fz) = self.locate(2, ye);
+        lerp(self.entropy_bxz(i, fx, j, k, fz), self.entropy_bxz(i, fx, j + 1, k, fz), fy)
+    }
+
+    /// y = ln T at (ρ, s, Y_e): the exact inversion of the interpolant (piecewise linear in ln T, as for p and ε),
+    /// clamped to the table's temperatures. The table must carry the entropy.
+    pub fn y_of_entropy(&self, rho: f64, s: f64, ye: f64) -> f64 {
+        assert!(self.has_entropy(), "{}: the table has no entropy", self.source);
+        let (i, fx) = self.locate(0, Self::ln_pos(rho));
+        let (k, fz) = self.locate(2, ye);
+        self.invert_nodes(|j| self.entropy_bxz(i, fx, j, k, fz), s)
     }
 
     /// The energy shift (code units).
