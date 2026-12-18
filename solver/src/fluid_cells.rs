@@ -124,6 +124,13 @@ pub const STRONG_FIELD_SQRT_GAMMA: f64 = 30.0;
 pub const NEAR_HORIZON: f64 = 1.2;
 
 /// minmod of two differences (the limiter of the prolongation).
+/// The cells' results in index order, or the error of the lowest failing cell: the one a sequential scan meets first,
+/// however many threads ran (rayon's `collect` into a `Result` keeps whichever error a thread found first), and the
+/// cell the GPU's recovery kernels name.
+fn lowest_error<T>(r: Vec<Result<T, String>>) -> Result<Vec<T>, String> {
+    r.into_iter().collect()
+}
+
 fn minmod(a: f64, b: f64) -> f64 {
     if a * b <= 0.0 {
         0.0
@@ -441,7 +448,7 @@ impl CellFluid {
 
     /// The primitives of every cell from `u` (the current primitives as guesses).
     fn recover_all(&mut self, u: &[Cons5]) -> Result<Vec<Prim5>, String> {
-        let r: Vec<(Prim5, Recovered)> = (0..u.len()).into_par_iter().map(|p| self.recover_at(p, &u[p], &self.q[p])).collect::<Result<_, _>>()?;
+        let r: Vec<(Prim5, Recovered)> = lowest_error((0..u.len()).into_par_iter().map(|p| self.recover_at(p, &u[p], &self.q[p])).collect())?;
         let mut q = Vec::with_capacity(r.len());
         for (v, e) in r {
             self.note(e);
@@ -528,7 +535,7 @@ impl CellFluid {
     /// only: the state is the same as without it.
     pub fn update_primitives(&mut self) -> Result<(), String> {
         let u = self.u.clone();
-        let r: Vec<(Prim5, Recovered, Option<Path>, bool)> = (0..u.len()).into_par_iter().map(|p| self.recover_path(p, &u[p], &self.q[p])).collect::<Result<_, _>>()?;
+        let r: Vec<(Prim5, Recovered, Option<Path>, bool)> = lowest_error((0..u.len()).into_par_iter().map(|p| self.recover_path(p, &u[p], &self.q[p])).collect())?;
         let eos = self.eos;
         let val = self.atm.valencia(&eos, self.rho_atm);
         let mut code = vec![0u8; u.len()];

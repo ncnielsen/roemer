@@ -30,7 +30,7 @@
 //! quantities, the cells' stress-energy, the face fluxes and the rates are work arrays shared by all boxes.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
-use crate::fluid::{kernel_source, SourceFields, SOURCE_FIELDS};
+use crate::fluid::{failed_point, kernel_source, SourceFields, SOURCE_FIELDS};
 use crate::refine::REFINE_SRC;
 use crate::refine_tree::{band_stencil, fill_band, restrict_into};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
@@ -123,6 +123,8 @@ struct Kernels {
     metric: CudaFunction,
     to_prim: CudaFunction,
     update: CudaFunction,
+    /// `fc_fold_failure`, after each recovery launch.
+    fold: CudaFunction,
     faces: CudaFunction,
     rhs: CudaFunction,
     acc: CudaFunction,
@@ -149,8 +151,9 @@ struct Work {
     dens: CudaSlice<f64>,
     /// fluid_cells.cu's FP_ values: Γ, ρ_atm, excision lapse, radius and centre, the atmosphere's treatment.
     fp: CudaSlice<f64>,
-    /// [first failing cell + 1, excision acted, covered cells reset, strong-field cells reset, zeroed face fluxes,
-    /// 3·cells − the lowest zeroed face (0: none)]
+    /// [the step's failing cell (`failed_point`: the lowest of the first recovery launch that failed), excision acted,
+    /// covered cells reset, strong-field cells reset, zeroed face fluxes, 3·cells − the lowest zeroed face (0: none),
+    /// the current recovery launch's lowest failing cell (folded into the first by `fc_fold_failure`)]
     flag: CudaSlice<i32>,
     /// The rest-mass budget's per-cell path and change of D, its rows and planes (`fluid_budget::reduce_box`) and the
     /// outflow's rows (`fluid_budget::boundary_rows`).
@@ -257,6 +260,14 @@ fn lin(s: &Arc<device::CudaStream>, f: &CudaFunction, out: &mut CudaSlice<f64>, 
     unsafe { kb.launch(blocks(len)) }.map(|_| ()).map_err(err)
 }
 
+/// `fc_fold_failure` after a recovery launch: its lowest failing cell becomes the step's unless an earlier launch
+/// failed, so the reported cell does not depend on the order the card runs the threads in.
+fn fold_failure(s: &Arc<device::CudaStream>, f: &CudaFunction, flag: &mut CudaSlice<i32>) -> Result<(), String> {
+    let mut kb = s.launch_builder(f);
+    kb.arg(flag);
+    unsafe { kb.launch(blocks(1)) }.map(|_| ()).map_err(err)
+}
+
 /// The cells' metric of a box from its spacetime `zu` (field-major, n³ points): `CellFluid::metric_from`.
 #[allow(clippy::too_many_arguments)]
 fn cell_metric(s: &Arc<device::CudaStream>, k: &Kernels, vert: &mut CudaSlice<f64>, zu: &CudaSlice<f64>, n: usize, h: f64, met: &mut CudaSlice<f64>) -> Result<(), String> {
@@ -302,6 +313,7 @@ impl GpuFluidTree {
             "fc_budget_rows",
             "fc_budget_planes",
             "fc_boundary_rows",
+            "fc_fold_failure",
         ];
         let f = gpu.load(&format!("{}\n{FLUID_CELLS_SRC}", kernel_source()), &names)?;
         // the equation of state's table (roadmap 5e): fluid_cells.cu calls fluid.cu's helpers, which call eos.cu's
@@ -322,6 +334,7 @@ impl GpuFluidTree {
             metric: f[2].clone(),
             to_prim: f[3].clone(),
             update: f[4].clone(),
+            fold: f[18].clone(),
             faces: f[5].clone(),
             rhs: f[6].clone(),
             acc: f[7].clone(),
@@ -344,7 +357,7 @@ impl GpuFluidTree {
             cs: s.alloc_zeros::<f64>(1).map_err(err)?,
             dens: s.alloc_zeros::<f64>(1).map_err(err)?,
             fp: s.alloc_zeros::<f64>(15).map_err(err)?,
-            flag: s.alloc_zeros::<i32>(6).map_err(err)?,
+            flag: s.alloc_zeros::<i32>(7).map_err(err)?,
             code: s.alloc_zeros::<i32>(1).map_err(err)?,
             dm: s.alloc_zeros::<f64>(1).map_err(err)?,
             rows: s.alloc_zeros::<f64>(1).map_err(err)?,
@@ -747,10 +760,10 @@ impl GpuFluidTree {
             }
             s.memcpy_htod(&f, &mut self.w.flag).map_err(err)?;
         }
-        if f[0] != 0 {
+        if let Some(p) = failed_point(f[0]) {
             s.memset_zeros(&mut self.w.flag).map_err(err)?;
             let b = &self.boxes[l][i];
-            let (p, nc) = ((f[0] - 1) as usize, b.nc);
+            let nc = b.nc;
             let c = [p / (nc * nc), (p / nc) % nc, p % nc];
             let x: [f64; 3] = std::array::from_fn(|a| b.origin[a] + (c[a] as f64 + 0.5 - 0.5 * nc as f64) * b.h);
             let u = s.clone_dtoh(&b.u.slice(5 * p..5 * p + 5)).map_err(err)?;
@@ -781,6 +794,7 @@ impl GpuFluidTree {
         let mut kb = s.launch_builder(&k.to_prim);
         kb.arg(&b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(&mut w.flag).arg(&b.cov);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        fold_failure(&s, &k.fold, &mut w.flag)?;
         let mut kb = s.launch_builder(&k.faces);
         kb.arg(&b.u).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc).arg(&gamma).arg(&ghost).arg(&rec).arg(&riemann).arg(&pp).arg(&lambda).arg(&mut w.flag);
         unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
@@ -904,6 +918,7 @@ impl GpuFluidTree {
         kb.arg(&mut b.u).arg(&mut b.q).arg(&b.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&mut self.w.flag).arg(&b.cov);
         kb.arg(&mut self.w.code).arg(&mut self.w.dm);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        fold_failure(&s, &self.k.fold, &mut self.w.flag)?;
         // the budget of this recovery: rows, planes, then the box on the processor (fluid_budget::reduce_box)
         let bnc = b.nc;
         let mut kb = s.launch_builder(&self.k.budget_rows);
