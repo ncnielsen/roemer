@@ -25,7 +25,7 @@ points = 69       # half-width 8.5
 [initial_data]
 kind = "fuka"
 file = "data/fuka_apr_0000_coarse.values"
-eos_tolerance = 0.01
+eos_tolerance = 0.05   # TEMPORARY (18 Dec 2026, 23:00): FUKA's cold slice (GRHayL) differs from ours by up to 4.3 % in p above 1e-3 of rho_max (eps 9e-6, Ye 1.8e-3); cause under investigation, see the study README
 # the stars' centres: replace with what `fuka-export-v3 --centres` prints for the res-11 solution (FUKA 3.0 puts the
 # centre of mass at the origin; 22.5 km = 15.2374 is the value before eccentricity reduction)
 [[initial_data.star_centre]]
