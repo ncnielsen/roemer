@@ -50,3 +50,8 @@ start of the TOTAL stage (N = 48,027), as 2.4.5 does without our patch: expected
 FUKA 3.0 would make the res-11 APR data a matter of minutes instead of hours, and res 13 feasible on one machine. It is
 still a release candidate. **The Author's decision (18 Dec 2026):** the study's data come from 2.4.5 with our patch;
 3.0 solves the same model at res 11 as an independent check.
+
+**Update (18 Dec 2026, afternoon; the Author):** FUKA 3.0 is used going forward unless it is significantly off: the APR
+model at res 11 is solved with both versions, and 3.0 is adopted if Ω, M_ADM and M_b agree within 10⁻⁴ relative
+(criterion set before the result). The study's data then come from 3.0 (pinned commit; res 11 production, res 13 as a
+convergence check), with 2.4.5 as a cross-check.
