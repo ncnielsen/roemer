@@ -24,6 +24,15 @@ All notable changes are recorded here. The format follows
   observers of the run (`Vec::new()` for none).
 - `run::Ending` has a new variant, `EndedByObserver` (a run an observer ended, see Added): a `match` on it needs
   the arm.
+- Tabulated equations of state (0.10 step 2, the port of feat/tabulated-eos): `eos::Eos` has a new variant,
+  `Tabulated` (a `match` on it needs the arm); `runfile::EosSpec` has a new public field, `table` (code that builds it
+  with every field named adds `table: None`; its `Debug` form, part of the 0.9 checkpoint identity, is unchanged
+  without a table); `fluid3d::Tov` has a new public field, `table`. `[fluid.eos] kind` accepts `"tabulated"`, and
+  the message for another kind names both. A star with a tabulated EOS runs on the cell-centred fluid also on one
+  level (`runner::refined_fluid_run`); its checkpoints carry the sections `fluid.dye`, `fluid.ye` and `fluid.temp`,
+  and the table is one of the checkpoint identity's inputs (size and SHA-256: a changed table refuses resume and
+  branch). `[fluid.atmosphere] failed_recovery = "keep_density"` is refused with a table (its correction takes a
+  polytrope's cold ε, on the processor and the GPU alike).
 
 ### Added
 - An observer can end a run cleanly: `Observer::stop_request` returning a reason makes the loop record `result` =
@@ -129,6 +138,24 @@ All notable changes are recorded here. The format follows
   out); `extension::claimant` finds the extension that reads a file, and two extensions claiming one file is an
   error naming both (0.9 took the first). `roemer::cli::run_format_2_with` runs a file with a registry,
   `roemer::cli::extensions_listing` is the text of `roemer extensions`.
+- Tabulated nuclear equations of state (roadmap 0.10, first item): `[fluid.eos] kind = "tabulated"` with `table`
+  (a stellarcollapse.org HDF5 table, O'Connor & Ott 2010; read with the existing pure-Rust HDF5 dependency),
+  `cold_temperature`, `atm_temperature` (MeV, default 0.01) and `atm_ye` (default β-equilibrium), for `tov` and
+  `stars`; `roemer check` reads the table and checks densities and temperatures against it. Module
+  `eos::tabulated`: trilinear interpolation in (ln ρ, ln T, Y_e) of ln p, ln(ε + shift), ∂p/∂ρ|_ε, ∂p/∂ε|_ρ; the
+  temperature from ε by an exact inversion of the piecewise-linear interpolant (bisection over the temperature
+  nodes, then a linear solve); the primitive recovery of Palenzuela et al. 2015 (unknown hW, bracketed, Brent's
+  method), as used with tables by IllinoisGRMHD (Werneck et al. 2023) in the code family of the 0.10 reference
+  study (Wen et al. 2026, arXiv:2605.30548); the β-equilibrated cold slice (μ_e + μ_p − μ_n = 0) for TOV initial
+  data. The fluid evolves D Y_e (flux = flux of D × upwind Y_e, Plewa & Müller 1999; reconstructed like ρ; prolonged,
+  restricted and refluxed on refined grids, conserved to round-off) and keeps each cell's temperature. Tabulated runs
+  use the cell-centred fluid (also on one level). GPU: the table's device functions in `eos.cu` (the same
+  operations; Y_e and T carried in the states), D Y_e, Y_e and T in the refined-fluid kernels, bit for bit
+  (emulated: GF16 EOS values, GF17 a table star on two levels coupled and Cowling, GR23 Y_e across a refined box
+  with refluxing). The other equations of state are unchanged bit for bit (`Eos::Tabulated`, `Tabulated`,
+  `Table`, `Eos::enthalpy_t`, `CellFluid::dye`/`ye`/`temp`, `FluidTree::set_ye`/`total_ye`,
+  `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. Not yet:
+  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output, neutrino sources.
 
 ### Added (fundamental fields; planned for 0.11, shipped in 0.10 by the Author's decision of 18 Dec 2026)
 - The run-file pieces of boson and Proca stars are entries of the registry (0.10 step 2: the branches written against

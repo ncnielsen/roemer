@@ -204,6 +204,25 @@ also optional, also the same bit for bit without them) set how the atmosphere is
 10⁻¹¹ and for large grids, where the atmosphere would otherwise carry a noticeable rest mass. [Atmosphere](fluids.md#atmosphere)
 explains them.
 
+**A tabulated nuclear equation of state** (in development for 0.10) is one more kind of `[fluid.eos]`; it replaces
+`k` and `gamma` of `tov` and `stars`. The stars are then the table's cold slice in β-equilibrium, and the fluid also
+evolves the electron fraction; such runs use the cell-centred fluid, also on one level. [Neutron
+stars](fluids.md#tabulated-nuclear-equations-of-state) explains it.
+
+```toml
+[fluid.eos]
+kind = "tabulated"
+table = "LS220_234r_136t_50y_analmu_20091212_SVNr26.h5"   # a stellarcollapse.org table (HDF5), relative to where roemer runs
+cold_temperature = 0.01  # MeV, the stars' temperature (default 0.01)
+atm_temperature = 0.01   # MeV, the atmosphere's (default 0.01)
+atm_ye = 0.4             # optional: the atmosphere's Y_e (default: β-equilibrium at its density)
+```
+
+`roemer check` reads the table and refuses an atmosphere density below its lowest density, a central density above
+its highest, temperatures outside it, `k` or `gamma` in `[initial_data]` and `[fluid] gamma_th` alongside, and
+`failed_recovery = "keep_density"` (not yet with a table). Imported LORENE data and the
+XCTS star cannot take a table yet.
+
 **Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
 `kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
 star; several are superposed). Both work with `follow` (a star's number, or `"mean"`) and `chains_from` (one chain

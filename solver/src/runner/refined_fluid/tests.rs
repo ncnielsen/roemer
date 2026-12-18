@@ -440,3 +440,67 @@ fn the_budget_pending_round_trip() {
     }
     assert!(parse_pending("garbage").is_none());
 }
+
+/// A TOV star from a tabulated EOS through a run file (roadmap 0.10): `[fluid.eos] kind = "tabulated"` with a
+/// synthetic table written in the stellarcollapse.org layout; the keys are checked (the table read, densities and
+/// temperatures against its range, the polytrope's keys refused alongside, LORENE and the XCTS star refused), one
+/// level runs on the cell-centred fluid too, and the run gives finite columns and stays near equilibrium.
+#[test]
+fn a_table_star_from_a_run_file() {
+    use crate::eos::tabulated::{model::IdealModel, synthetic};
+    let dir = std::env::temp_dir().join(format!("nr_table_star_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let table = dir.join("synthetic.h5");
+    synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 31, 21], 1e-3).write_stellarcollapse(&table, 0.0).unwrap();
+    let text = format!(
+        r#"
+format = 2
+[grid]
+spacing = 0.8
+points = 29
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+rho_atm = 1e-10
+[fluid.eos]
+kind = "tabulated"
+table = "{}"
+cold_temperature = 0.001
+atm_temperature = 0.001
+[evolution]
+t_end = 2.0
+cowling = true
+[[observe]]
+kind = "fluid"
+every = 0.4
+"#,
+        table.display()
+    );
+    let rf = crate::runfile::parse(&text).unwrap();
+    assert!(refined_fluid_run(&rf), "a table runs on the cell-centred fluid, also on one level");
+    let eos = rf.initial_data.fluid_eos().unwrap();
+    assert!(eos.is_tabulated());
+    println!("{}", eos.describe());
+    for (bad, want) in [
+        (text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\nk = 100.0"), "k describes the single polytrope: leave it out with [fluid.eos]"),
+        (text.replace("rho_atm = 1e-10", "rho_atm = 1e-16"), "below the table's lowest density"),
+        (text.replace("rho_c = 1.28e-3", "rho_c = 0.5"), "above the table's highest density"),
+        (text.replace("cold_temperature = 0.001", "cold_temperature = 1000.0"), "outside the table"),
+        (text.replace("synthetic.h5", "missing.h5"), "missing.h5"),
+        (text.replace("kind = \"tabulated\"", "kind = \"sly\""), "use \"piecewise\" (with k0, gammas, densities) or \"tabulated\""),
+    ] {
+        let e = crate::runfile::parse(&bad).unwrap_err();
+        assert!(e.contains(want), "{e}");
+    }
+    let lorene = text.replace("kind = \"tov\"\nrho_c = 1.28e-3", "kind = \"lorene\"\nfile = \"x.values\"");
+    assert!(crate::runfile::parse(&lorene).unwrap_err().contains("not yet"));
+    let full = dir.join("full");
+    run(&rf, "star", &full, &[], |_| {}).unwrap();
+    let o = RunOutput::read(&full.join("star.h5")).unwrap();
+    let f = o.series("fluid").unwrap();
+    let rho: Vec<f64> = f.rows.iter().map(|r| r[1]).collect();
+    println!("table star, one level, Cowling: rho_c(t) = {rho:?}");
+    assert!(f.rows.iter().flatten().all(|v| v.is_finite()));
+    assert!(rho.iter().all(|r| (r / rho[0] - 1.0).abs() < 0.02), "{rho:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

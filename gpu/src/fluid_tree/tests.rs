@@ -44,6 +44,10 @@ fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
             let (f, g) = (&a.fluids[l][i], &b.fluids[l][i]);
             count(&flat(&f.u), &flat(&g.u));
             count(&flat(&f.q), &flat(&g.q));
+            // a tabulated EOS: D Y_e and Y_e (empty otherwise)
+            count(&f.dye, &g.dye);
+            count(&f.ye, &g.ye);
+            count(&f.temp, &g.temp);
         }
     }
     (diff, total, max)
@@ -1099,4 +1103,83 @@ fn gpu_failure_ring_switches_off_when_a_copy_fails() {
     gpu.fail_ring_copies = false;
     gpu.step(0.25).unwrap();
     assert!(gpu.failure_ring().unwrap().is_empty() && RefinedFluidStepper::take_note(&mut gpu).is_none());
+}
+
+/// GF17 (roadmap 0.10): a TOV star from a tabulated EOS (the synthetic table of GF16: cold polytrope K = 100, Γ = 2
+/// with an ideal-gas thermal part, its β-equilibrium Y_e(ρ), the cold slice at 10⁻³ MeV) on two levels (h = 0.7,
+/// 0.35), coupled to Z4c and Cowling: after every coarse step every value of every box, D Y_e, Y_e and T included,
+/// equals the processor's bit for bit.
+#[test]
+fn gpu_refined_table_star_matches_cpu() {
+    if !gpu_available() {
+        println!("GF17 skipped: no GPU device");
+        return;
+    }
+    let eos = crate::eos::tests::table_eos();
+    let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    let o = [0.0; 3];
+    let boxes = vec![vec![(25, 0.7, o)], vec![(25, 0.35, o)]];
+    for cowling in [false, true] {
+        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+        let (mut cpu, mut mirror) = (make(), make());
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.175).unwrap();
+            gpu.step(0.175).unwrap();
+            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        println!(
+            "GF17 table star on 2 levels, {}, 3 coarse steps: 0 of {total} values differ (D Ye, Ye and T included); rho_c {:.6e}, integral of D Ye {:.6e}",
+            if cowling { "Cowling" } else { "coupled to Z4c" },
+            cpu.density_at([0.0; 3]),
+            cpu.total_ye()
+        );
+    }
+}
+
+/// GR23 (roadmap 0.10): Y_e advected across the edge of a refined box (flat space, the synthetic ideal-gas table of
+/// `numerical_relativity::eos::tabulated::ideal_gas`, a blob with Y_e up to 0.45 in a background of 0.1, WENO-Z and
+/// HLLC on one pass, MC and HLLE on the other), with refluxing: every value, D Y_e, Y_e and T included, equals the
+/// processor's after every step, and so does ∫ D Y_e, which stays what it was to round-off.
+#[test]
+fn gpu_ye_refluxing_matches_cpu() {
+    use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    if !gpu_available() {
+        println!("GR23 skipped: no GPU device");
+        return;
+    }
+    let t: &'static numerical_relativity::eos::tabulated::Table = Box::leak(Box::new(numerical_relativity::eos::tabulated::ideal_gas(5.0 / 3.0, 1e-2, [61, 41, 13])));
+    let eos = numerical_relativity::eos::Eos::Tabulated(numerical_relativity::eos::Tabulated::new(t, 1e-3, -1.0));
+    let b = blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]);
+    let prim = move |x: [f64; 3]| {
+        let q = b(x);
+        [1e-3 * q[0], q[1], q[2], q[3], 1e-4]
+    };
+    let ye = |x: [f64; 3]| {
+        let r: f64 = (0..3).map(|a| (x[a] - [-0.4, 0.0, 0.0][a]).powi(2)).sum::<f64>().sqrt();
+        0.1 + if r < 0.3 { 0.35 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 }
+    };
+    for scheme in [FluidScheme::default(), FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }] {
+        let n = if scheme.ghost() > 2 { 21 } else { 17 };
+        let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(n, 0.05, [0.2, 0.0, 0.0])]];
+        let make = || {
+            let mut f = FluidTree::with_scheme(tree(&boxes, |_| FLAT), eos, 1e-10, &prim, Z4cParams::default(), 0.1, true, scheme).unwrap();
+            f.set_ye(ye).unwrap();
+            f
+        };
+        let (mut cpu, mut mirror) = (make(), make());
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let y0 = cpu.total_ye();
+        for step in 0..12 {
+            cpu.step(0.025).unwrap();
+            gpu.step(0.025).unwrap();
+            assert_equal(&format!("{scheme:?}, step {step}"), &cpu, &gpu, &mut mirror);
+            assert_eq!(cpu.total_ye().to_bits(), mirror.total_ye().to_bits(), "step {step}: integral of D Ye differs");
+        }
+        let drift = ((mirror.total_ye() - y0) / y0).abs();
+        println!("GR23 Ye blob across a box edge ({} / {}): 12 steps, every value equal; relative change of the integral of D Ye {drift:.2e}", scheme.reconstruction.name(), scheme.riemann.name());
+        assert!(mirror.fluids[1][0].ye.iter().any(|y| *y > 0.3), "the blob's Ye has entered the box");
+        assert!(drift < 1e-13, "{drift:e}");
+    }
 }

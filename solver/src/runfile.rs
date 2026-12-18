@@ -175,6 +175,7 @@
 //! of their parent at a time).
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 pub const FORMAT: i64 = 2;
 
@@ -302,19 +303,53 @@ impl std::fmt::Debug for XctsStarSpec {
 /// pieces, G = c = M_sun = 1), with the thermal index `[fluid] gamma_th` (default 1.75). Left out (or
 /// `eos = "polytrope"`): the polytrope
 /// p = K ρ^Γ evolved as a Γ-law ideal gas, as before 0.9.
-#[derive(Clone, Debug, PartialEq)]
+///
+/// A tabulated nuclear EOS (roadmap 0.10) is given in its own section, `[fluid.eos]` with `kind = "tabulated"`
+/// ([`TableSpec`]); it is then this spec with the name "tabulated".
+#[derive(Clone, PartialEq)]
 pub struct EosSpec {
-    /// A built-in name, or empty for explicit pieces.
+    /// A built-in name, or empty for explicit pieces, or "tabulated" (then `table` is set).
     pub name: String,
     pub k0: f64,
     pub gammas: Vec<f64>,
     pub densities: Vec<f64>,
     pub gamma_th: f64,
+    pub table: Option<TableSpec>,
+}
+
+/// `[fluid.eos]` with `kind = "tabulated"`: a stellarcollapse.org table ([`crate::eos::tabulated`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TableSpec {
+    /// The HDF5 file (relative to where nr-run runs).
+    pub path: String,
+    /// The temperature of the cold, β-equilibrated slice of the initial data, MeV (default 0.01, as Wen et al. 2026).
+    pub cold_temperature: f64,
+    /// The atmosphere's temperature, MeV (default 0.01).
+    pub atm_temperature: f64,
+    /// The atmosphere's Y_e; None: β-equilibrium of the cold slice at the floor density.
+    pub atm_ye: Option<f64>,
+}
+
+/// The `Debug` form is part of a run's checkpoint identity: without a table it prints as the derived form before
+/// 0.10 did.
+impl std::fmt::Debug for EosSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("EosSpec");
+        d.field("name", &self.name).field("k0", &self.k0).field("gammas", &self.gammas).field("densities", &self.densities).field("gamma_th", &self.gamma_th);
+        if let Some(t) = &self.table {
+            d.field("table", t);
+        }
+        d.finish()
+    }
 }
 
 impl EosSpec {
-    /// The fluid's equation of state.
+    /// The fluid's equation of state (a table is read once per program run and kept).
     pub fn build(&self) -> Result<crate::eos::Eos, String> {
+        if let Some(t) = &self.table {
+            let table = crate::eos::tabulated::load(Path::new(&t.path), t.cold_temperature)?;
+            return Ok(crate::eos::Eos::Tabulated(crate::eos::Tabulated::new(table, t.atm_temperature, t.atm_ye.unwrap_or(-1.0))));
+        }
         let cold = if self.name.is_empty() { crate::eos::PiecewisePolytrope::new(self.k0, &self.gammas, &self.densities)? } else { crate::eos::PiecewisePolytrope::builtin(&self.name)? };
         Ok(crate::eos::Eos::Hybrid(crate::eos::Hybrid { cold, gamma_th: self.gamma_th }))
     }
@@ -347,7 +382,7 @@ fn fluid_eos(fl: &toml::Table) -> Result<Option<EosSpec>, String> {
     let mut spec = match fl.get("eos") {
         None => None,
         Some(toml::Value::String(s)) if s == "polytrope" => None,
-        Some(toml::Value::String(s)) => Some(EosSpec { name: s.clone(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0 }),
+        Some(toml::Value::String(s)) => Some(EosSpec { name: s.clone(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0, table: None }),
         Some(toml::Value::Table(p)) => match text(p, "fluid.eos", "kind", "")? {
             "piecewise" => {
                 check_keys(p, "fluid.eos", &["kind", "k0", "gammas", "densities"])?;
@@ -358,12 +393,13 @@ fn fluid_eos(fl: &toml::Table) -> Result<Option<EosSpec>, String> {
                         _ => Err(format!("[fluid.eos] {key} must be a list of numbers")),
                     }
                 };
-                Some(EosSpec { name: String::new(), k0: num(p, "fluid.eos", "k0", None)?, gammas: list("gammas")?, densities: list("densities")?, gamma_th: 0.0 })
+                Some(EosSpec { name: String::new(), k0: num(p, "fluid.eos", "k0", None)?, gammas: list("gammas")?, densities: list("densities")?, gamma_th: 0.0, table: None })
             }
-            "" => return Err("[fluid.eos] kind is required: \"piecewise\" (with k0, gammas, densities); a built-in table is named directly, [fluid] eos = \"sly\"".into()),
-            k => return Err(format!("[fluid.eos] kind = \"{k}\": use \"piecewise\" (with k0, gammas, densities); a built-in table is named directly, [fluid] eos = \"sly\"")),
+            "tabulated" => return table_eos(fl, p).map(Some),
+            "" => return Err("[fluid.eos] kind is required: \"piecewise\" (with k0, gammas, densities) or \"tabulated\" (with table); a built-in table is named directly, [fluid] eos = \"sly\"".into()),
+            k => return Err(format!("[fluid.eos] kind = \"{k}\": use \"piecewise\" (with k0, gammas, densities) or \"tabulated\" (with table); a built-in table is named directly, [fluid] eos = \"sly\"")),
         },
-        Some(_) => return Err("[fluid] eos must be a name (\"sly\", …, \"polytrope\") or a table [fluid.eos] with kind = \"piecewise\"".into()),
+        Some(_) => return Err("[fluid] eos must be a name (\"sly\", …, \"polytrope\") or a table [fluid.eos] with kind = \"piecewise\" or \"tabulated\"".into()),
     };
     match &mut spec {
         None => {
@@ -385,7 +421,7 @@ fn fluid_eos(fl: &toml::Table) -> Result<Option<EosSpec>, String> {
 /// With `[fluid] eos`, the single polytrope's `keys` of the star section `t` are refused.
 fn no_polytrope_keys(t: &toml::Table, sec: &str, keys: &[&str], eos: &Option<EosSpec>) -> Result<(), String> {
     if let (Some(e), Some(k)) = (eos, keys.iter().find(|k| t.contains_key(**k))) {
-        let given = if e.name.is_empty() { "[fluid.eos]".to_string() } else { format!("[fluid] eos = \"{}\"", e.name) };
+        let given = if e.name.is_empty() || e.table.is_some() { "[fluid.eos]".to_string() } else { format!("[fluid] eos = \"{}\"", e.name) };
         return Err(format!("[{sec}] {k} describes the single polytrope: leave it out with {given}"));
     }
     Ok(())
@@ -751,8 +787,8 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
     Ok(ps)
 }
 
-/// The keys of `[fluid]` (release 0.9). 0.10 adds the magnetic field's keys (`mhd`, `a_b`, …) and the tabulated
-/// equation of state as a kind of `[fluid.eos]`.
+/// The keys of `[fluid]` (release 0.9). 0.10 adds the magnetic field's keys (`mhd`, `a_b`, …); the tabulated
+/// equation of state is a kind of `[fluid.eos]` ([`table_eos`]).
 const FLUID_KEYS: [&str; 7] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "excision_lapse", "atmosphere"];
 
 /// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`
@@ -818,6 +854,69 @@ pub fn notes(text_in: &str) -> Vec<String> {
         n.push("[evolution] fluid_excision_lapse is the older name of [fluid] excision_lapse (read as that; the run is the same)".into());
     }
     n
+}
+
+/// `[fluid.eos]` with `kind = "tabulated"` (roadmap 0.10): `table` (path), and optionally `cold_temperature`,
+/// `atm_temperature` (MeV) and `atm_ye`; given to the stars of `tov` and `stars` in place of `k`/`gamma` (refused
+/// alongside them, [`no_polytrope_keys`]). The table is read here, so that `roemer check` finds a wrong file and
+/// temperatures outside it; the stars' densities are checked against it with the initial data ([`table_densities`]).
+fn table_eos(fl: &toml::Table, e: &toml::Table) -> Result<EosSpec, String> {
+    check_keys(e, "fluid.eos", &["kind", "table", "cold_temperature", "atm_temperature", "atm_ye"])?;
+    if fl.contains_key("gamma_th") {
+        return Err("[fluid] gamma_th applies to a piecewise-polytropic eos only (a table has its own thermal part)".into());
+    }
+    let path = text(e, "fluid.eos", "table", "")?;
+    if path.is_empty() {
+        return Err("[fluid.eos] table = \"path/to/table.h5\" is required (a stellarcollapse.org table)".into());
+    }
+    let spec = TableSpec {
+        path: path.to_string(),
+        cold_temperature: num(e, "fluid.eos", "cold_temperature", Some(0.01))?,
+        atm_temperature: num(e, "fluid.eos", "atm_temperature", Some(0.01))?,
+        atm_ye: match e.get("atm_ye") {
+            None => None,
+            Some(_) => Some(num(e, "fluid.eos", "atm_ye", None)?),
+        },
+    };
+    if !(spec.cold_temperature > 0.0 && spec.atm_temperature > 0.0) {
+        return Err("[fluid.eos] cold_temperature and atm_temperature must be positive (MeV)".into());
+    }
+    let es = EosSpec { name: "tabulated".into(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0, table: Some(spec.clone()) };
+    let eos = es.build().map_err(|m| format!("[fluid.eos] {m}"))?;
+    let crate::eos::Eos::Tabulated(tab) = eos else { unreachable!() };
+    let [_, (t0, t1), (y0, y1)] = tab.table.ranges();
+    for (what, t) in [("cold_temperature", spec.cold_temperature), ("atm_temperature", spec.atm_temperature)] {
+        if !(t >= t0 * (1.0 - 1e-12) && t <= t1 * (1.0 + 1e-12)) {
+            return Err(format!("[fluid.eos] {what} = {t} MeV lies outside the table ({t0:.4e} to {t1:.4e} MeV)"));
+        }
+    }
+    if let Some(y) = spec.atm_ye.filter(|y| !(*y >= y0 && *y <= y1)) {
+        return Err(format!("[fluid.eos] atm_ye = {y} lies outside the table ({y0} to {y1})"));
+    }
+    Ok(es)
+}
+
+/// With a tabulated `[fluid.eos]`: the stars of `tov` and `stars` from the table's cold, β-equilibrated slice, their
+/// densities (and the atmosphere's) inside the table; other kinds are refused.
+fn table_densities(eos: &Option<EosSpec>, initial_data: &InitialDataSpec) -> Result<(), String> {
+    let Some(es) = eos.as_ref().filter(|e| e.table.is_some()) else { return Ok(()) };
+    let crate::eos::Eos::Tabulated(tab) = es.build()? else { unreachable!() };
+    let [(r0, r1), _, _] = tab.table.ranges();
+    let u = crate::eos::DENSITY_UNIT_CGS;
+    let check_rho = |rho_atm: f64, rho_c: &[f64]| -> Result<(), String> {
+        if rho_atm < r0 * (1.0 - 1e-12) {
+            return Err(format!("[initial_data] rho_atm = {rho_atm:e} lies below the table's lowest density {r0:.4e} ({:.4e} g/cm^3)", r0 * u));
+        }
+        if let Some(c) = rho_c.iter().find(|c| **c > r1) {
+            return Err(format!("[initial_data] rho_c = {c:e} lies above the table's highest density {r1:.4e} ({:.4e} g/cm^3)", r1 * u));
+        }
+        Ok(())
+    };
+    match initial_data {
+        InitialDataSpec::Tov { rho_c, rho_atm, .. } => check_rho(*rho_atm, &[*rho_c]),
+        InitialDataSpec::Stars { rho_atm, stars, .. } => check_rho(*rho_atm, &stars.iter().map(|s| s.rho_c).collect::<Vec<_>>()),
+        _ => Err("[fluid.eos] a tabulated equation of state is available for kind = \"tov\" and \"stars\" (the stars from the table's cold, β-equilibrated slice); imported LORENE data and the XCTS star with a table are not yet".into()),
+    }
 }
 
 /// Parse a format-2 run file with the built-in pieces ([`crate::registry::Registry::builtin`]).
@@ -1252,6 +1351,10 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         FluidScheme { reconstruction, riemann, positivity }
     };
     let atmosphere = fluid_atmosphere(fl)?;
+    if atmosphere.failed_recovery == crate::fluid3d::FailedRecovery::KeepDensity && eos.as_ref().is_some_and(|e| e.table.is_some()) {
+        // (its correction takes the cold ε of a polytrope, on the processor and the GPU alike; not yet a table's)
+        return Err("[fluid.atmosphere] failed_recovery = \"keep_density\" is not available with a tabulated equation of state (yet); use \"atmosphere\"".into());
+    }
     // `[evolution] fluid_excision_lapse` (0.7) is the older name of `[fluid] excision_lapse` (see `notes`)
     let excision_lapse = match (fl.contains_key("excision_lapse"), ev.contains_key("fluid_excision_lapse")) {
         (true, true) => return Err("[fluid] excision_lapse and [evolution] fluid_excision_lapse (its older name) are both given: keep [fluid] excision_lapse".into()),
@@ -1302,9 +1405,10 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
             return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only".into());
         }
     }
-    if eos.is_some() && matches!(initial_data, InitialDataSpec::Lorene(_)) {
+    if eos.as_ref().is_some_and(|e| e.table.is_none()) && matches!(initial_data, InitialDataSpec::Lorene(_)) {
         return Err("[fluid] eos: kind = \"lorene\" evolves the data set's polytrope; leave eos out".into());
     }
+    table_densities(&eos, &initial_data)?;
     if let Some(f) = grid.follow {
         let n = match &initial_data {
             InitialDataSpec::Punctures(p, _) => p.len(),

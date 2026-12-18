@@ -213,7 +213,7 @@ fn differing_lines(a: &str, b: &str) -> String {
     keys.join(", ")
 }
 
-/// The input files of `rf` (LORENE values), read: size, SHA-256 and the data set's Γ and K.
+/// The input files of `rf` (LORENE values, an EOS table), read: size, SHA-256 and LORENE's Γ and K.
 pub fn inputs(rf: &RunFile) -> Result<Vec<Input>, String> {
     let mut out = Vec::new();
     if let InitialDataSpec::Lorene(l) = &rf.initial_data {
@@ -221,6 +221,11 @@ pub fn inputs(rf: &RunFile) -> Result<Vec<Input>, String> {
         let (digest, bytes) = sha256_file(path).map_err(|e| format!("{}: {e}", l.file))?;
         let data = crate::lorene::LoreneData::read(path)?;
         out.push(Input { path: l.file.clone(), bytes, sha256: hex(&digest), lorene_gamma_k: Some((data.info.gamma, data.info.k)) });
+    }
+    // a tabulated equation of state (0.10): its table
+    if let InitialDataSpec::Tov { eos: Some(EosSpec { table: Some(tb), .. }), .. } | InitialDataSpec::Stars { eos: Some(EosSpec { table: Some(tb), .. }), .. } = &rf.initial_data {
+        let (digest, bytes) = sha256_file(std::path::Path::new(&tb.path)).map_err(|e| format!("{}: {e}", tb.path))?;
+        out.push(Input { path: tb.path.clone(), bytes, sha256: hex(&digest), lorene_gamma_k: None });
     }
     Ok(out)
 }
@@ -348,6 +353,14 @@ fn eos(t: &mut Text, sec: &str, e: &Option<EosSpec>) {
     t.section(sec);
     match e {
         None => t.kv("kind", q("polytrope")),
+        Some(EosSpec { table: Some(tb), .. }) => {
+            // a tabulated EOS (0.10): the file's contents are in [inputs] (size and SHA-256)
+            t.kv("kind", q("tabulated"));
+            t.kv("table", q(&tb.path));
+            t.kv("cold_temperature", f(tb.cold_temperature));
+            t.kv("atm_temperature", f(tb.atm_temperature));
+            t.kv("atm_ye", tb.atm_ye.map_or(q("beta-equilibrium"), f));
+        }
         Some(e) if !e.name.is_empty() => {
             t.kv("kind", q("builtin"));
             t.kv("name", q(&e.name));
