@@ -256,14 +256,14 @@ fn nucleon_factors_are_the_free_fractions_in_dilute_matter() {
 }
 
 /// A tree of boxes (per level: points, spacing, centre) in flat space.
-fn flat_tree(boxes: &[Vec<(usize, f64, [f64; 3])>]) -> RefinedTree {
+pub(crate) fn flat_tree(boxes: &[Vec<(usize, f64, [f64; 3])>]) -> RefinedTree {
     let mut t = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
     t.fill_from_adm(|_| FLAT);
     t
 }
 
 /// The pressure of the test table at (ρ, T) and the β-equilibrium Y_e of its cold slice (the cells' initial Y_e).
-fn pressure(rho: f64, t: f64) -> f64 {
+pub(crate) fn pressure(rho: f64, t: f64) -> f64 {
     let tb = leak_table();
     tb.pressure_at(rho, crate::eos::ln(t), tb.cold_ye(rho))
 }

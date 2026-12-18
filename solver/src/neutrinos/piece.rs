@@ -5,7 +5,9 @@
 //! state), switched on in the fluid tree after the initial data ([`Physics::setup_fluid`]: the leakage's initial
 //! sweeps, their note in the output's attribute `neutrinos`), and its state goes into checkpoints as named sections
 //! ([`Physics::save_fluid`], [`Physics::restore_fluid`]): `leakage.tau` (the optical depths of every cell, box by
-//! box).
+//! box); with M1 `m1.rad` (N, E, F_i of the three species in every cell), `m1.chi` (the closure's Eddington factors),
+//! `m1.boundary` (the radiation that left through level 0's outer boundary) and `m1.counters` (the implicit solves
+//! that fell back and failed, also written to the output's attributes `m1_fallbacks` and `m1_failures`).
 //!
 //! The physics itself stays where it was ([`crate::neutrinos`], [`crate::fluid_tree`] and the GPU crate's
 //! `leakage.cu`): the operator-split sources act inside [`crate::fluid_tree::FluidTree::step`] and the GPU's
@@ -25,12 +27,19 @@ const fn k(name: &'static str, ty: KeyType, doc: &'static str) -> KeySpec {
 
 /// The keys of `[neutrinos]` (each scheme takes its own, checked by [`parse`]).
 pub const KEYS: &[KeySpec] = &[
-    k("scheme", KeyType::Text, "\"leakage\" or \"none\""),
+    k("scheme", KeyType::Text, "\"leakage\", \"m1\" or \"none\""),
     k("processes", KeyType::Texts, "of \"beta\", \"pair\", \"plasmon\", \"bremsstrahlung\" (all by default)"),
     k("sweeps", KeyType::Any, "leakage: optical-depth sweeps per box step (1)"),
     k("initial_sweeps", KeyType::Any, "leakage: at most this many sweeps at the start (2048)"),
     k("initial_tolerance", KeyType::Any, "leakage: the start's sweeps until the relative change is below this (1e-8)"),
     k("diffusion_factor", KeyType::Any, "leakage: D in t_diff = D tau^2/(c kappa) (6)"),
+    k("closure", KeyType::Any, "m1: \"minerbo\" (default) or \"eddington\""),
+    k("opacity_correction", KeyType::Any, "m1: R22's opacity correction (true)"),
+    k("correction_max", KeyType::Any, "m1: its cap (100)"),
+    k("tolerance", KeyType::Any, "m1: the implicit sources' Newton tolerance (1e-10)"),
+    k("iterations", KeyType::Any, "m1: its iterations (30)"),
+    k("initial", KeyType::Any, "m1: the radiation at the start, \"zero\" (default) or \"equilibrium\""),
+    k("weak_equilibrium", KeyType::Any, "m1: R22's second blackbody (true)"),
 ];
 
 /// The neutrino scheme of a run.
@@ -38,6 +47,8 @@ pub const KEYS: &[KeySpec] = &[
 pub enum NeutrinoSpec {
     /// Leakage ([`crate::neutrinos`]).
     Leakage(Leakage),
+    /// Two-moment transport ([`crate::m1`]).
+    M1(crate::m1::M1),
 }
 
 impl NeutrinoSpec {
@@ -45,6 +56,7 @@ impl NeutrinoSpec {
     pub fn rates(&self) -> &Leakage {
         match self {
             Self::Leakage(l) => l,
+            Self::M1(m) => &m.rates,
         }
     }
 }
@@ -73,9 +85,12 @@ fn keys(n: &toml::Table, allowed: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-/// The `[neutrinos]` table: `scheme = "leakage"` (or `"none"`: no neutrinos), and optionally `processes` (a list of
-/// "beta", "pair", "plasmon", "bremsstrahlung"; all by default), `sweeps` (optical-depth sweeps per box step, 1),
-/// `initial_sweeps` (2048) and `initial_tolerance` (10⁻⁸) for the depths at the start, `diffusion_factor` (6).
+/// The `[neutrinos]` table: `scheme = "leakage"`, `"m1"` (or `"none"`: no neutrinos), and optionally `processes` (a
+/// list of "beta", "pair", "plasmon", "bremsstrahlung"; all by default); for leakage `sweeps` (optical-depth sweeps
+/// per box step, 1), `initial_sweeps` (2048) and `initial_tolerance` (10⁻⁸) for the depths at the start,
+/// `diffusion_factor` (6); for M1 `closure` ("minerbo" or "eddington"), `opacity_correction` (true),
+/// `correction_max` (100), `tolerance` (10⁻¹⁰) and `iterations` (30) of the implicit sources' Newton solve, `initial`
+/// ("zero" or "equilibrium"), `weak_equilibrium` (true: R22's second blackbody).
 pub fn parse(n: &toml::Table) -> Result<Option<NeutrinoSpec>, String> {
     let scheme = match n.get("scheme").map(|v| v.as_str()) {
         Some(Some("none")) => {
@@ -84,21 +99,27 @@ pub fn parse(n: &toml::Table) -> Result<Option<NeutrinoSpec>, String> {
             }
             return Ok(None);
         }
-        None | Some(Some("")) => return Err("[neutrinos] scheme is required (\"leakage\" or \"none\")".into()),
-        Some(Some("leakage")) => "leakage",
-        Some(Some("m1")) => return Err("[neutrinos] scheme = \"m1\": the M1 transport is planned (roadmap 0.10); \"leakage\" is available".into()),
-        Some(Some(k)) => return Err(format!("[neutrinos] scheme = \"{k}\": \"leakage\" or \"none\"")),
+        None | Some(Some("")) => return Err("[neutrinos] scheme is required (\"leakage\", \"m1\" or \"none\")".into()),
+        Some(Some(k @ ("leakage" | "m1"))) => k,
+        Some(Some(k)) => return Err(format!("[neutrinos] scheme = \"{k}\": \"leakage\", \"m1\" or \"none\"")),
         Some(None) => return Err("[neutrinos] scheme must be a string".into()),
     };
-    let _ = scheme;
-    keys(n, &["scheme", "sweeps", "initial_sweeps", "initial_tolerance", "diffusion_factor", "processes"])?;
+    if scheme == "leakage" {
+        keys(n, &["scheme", "sweeps", "initial_sweeps", "initial_tolerance", "diffusion_factor", "processes"])?;
+    } else {
+        keys(n, &["scheme", "processes", "closure", "opacity_correction", "correction_max", "tolerance", "iterations", "initial", "weak_equilibrium"])?;
+    }
     let d = Leakage::default();
-    let mut lk = Leakage {
-        sweeps: int(n, "sweeps", d.sweeps)?,
-        initial_sweeps: int(n, "initial_sweeps", d.initial_sweeps)?,
-        initial_tolerance: num(n, "initial_tolerance", d.initial_tolerance)?,
-        diffusion: num(n, "diffusion_factor", d.diffusion)?,
-        ..d
+    let mut lk = if scheme == "leakage" {
+        Leakage {
+            sweeps: int(n, "sweeps", d.sweeps)?,
+            initial_sweeps: int(n, "initial_sweeps", d.initial_sweeps)?,
+            initial_tolerance: num(n, "initial_tolerance", d.initial_tolerance)?,
+            diffusion: num(n, "diffusion_factor", d.diffusion)?,
+            ..d
+        }
+    } else {
+        d
     };
     if lk.sweeps == 0 {
         return Err("[neutrinos] sweeps must be at least 1".into());
@@ -107,7 +128,50 @@ pub fn parse(n: &toml::Table) -> Result<Option<NeutrinoSpec>, String> {
         return Err("[neutrinos] initial_tolerance and diffusion_factor must be positive".into());
     }
     processes(n, &mut lk)?;
-    Ok(Some(NeutrinoSpec::Leakage(lk)))
+    if scheme == "leakage" {
+        return Ok(Some(NeutrinoSpec::Leakage(lk)));
+    }
+    let dm = crate::m1::M1::default();
+    let text = |key: &str, default: &'static str| -> Result<String, String> {
+        match n.get(key) {
+            None => Ok(default.to_string()),
+            Some(v) => v.as_str().map(str::to_string).ok_or(format!("[neutrinos] {key} must be a string")),
+        }
+    };
+    let closure = match text("closure", "minerbo")?.as_str() {
+        "minerbo" => crate::m1::ClosureKind::Minerbo,
+        "eddington" => crate::m1::ClosureKind::Eddington,
+        k => return Err(format!("[neutrinos] closure = \"{k}\": \"minerbo\" or \"eddington\"")),
+    };
+    let initial = match text("initial", "zero")?.as_str() {
+        "zero" => crate::m1::Initial::Zero,
+        "equilibrium" => crate::m1::Initial::Equilibrium,
+        k => return Err(format!("[neutrinos] initial = \"{k}\": \"zero\" or \"equilibrium\"")),
+    };
+    let flag = |key: &str, default: bool| -> Result<bool, String> {
+        match n.get(key) {
+            None => Ok(default),
+            Some(toml::Value::Boolean(b)) => Ok(*b),
+            Some(_) => Err(format!("[neutrinos] {key} must be true or false")),
+        }
+    };
+    let m = crate::m1::M1 {
+        rates: lk,
+        closure,
+        opacity_correction: flag("opacity_correction", dm.opacity_correction)?,
+        correction_max: num(n, "correction_max", dm.correction_max)?,
+        tolerance: num(n, "tolerance", dm.tolerance)?,
+        iterations: int(n, "iterations", dm.iterations)?,
+        initial,
+        weak_equilibrium: flag("weak_equilibrium", dm.weak_equilibrium)?,
+    };
+    if m.correction_max.is_nan() || m.correction_max < 1.0 {
+        return Err("[neutrinos] correction_max must be at least 1".into());
+    }
+    if !(m.tolerance > 0.0 && m.tolerance < 1e-2) || m.iterations == 0 {
+        return Err("[neutrinos] tolerance must lie in (0, 0.01) and iterations be at least 1".into());
+    }
+    Ok(Some(NeutrinoSpec::M1(m)))
 }
 
 /// `processes`: the rates' processes switched on (all by default).
@@ -152,6 +216,14 @@ impl Physics for Neutrinos {
                 "neutrinos: leakage (Ruffert et al. 1996 rates as NRPyLeakage, nu_e, anti-nu_e, nu_x; processes: {procs}; diffusion factor {}; optical depths by path of least resistance, {} sweep(s) per box step, at the start up to {} to {:e}), operator split; 6 optical depths per cell",
                 n.diffusion, n.sweeps, n.initial_sweeps, n.initial_tolerance
             ),
+            NeutrinoSpec::M1(m) => format!(
+                "neutrinos: M1 transport after THC_M1 (Radice et al. 2022; gray, nu_e, anti-nu_e, nu_x with N, E, F_i; {} closure; opacities from the leakage's Ruffert et al. rates, processes: {procs}; Kirchhoff's law{}; implicit sources by Newton to {:e} in {} iterations; radiation {} at the start), operator split; 18 values per cell (and 15 more in the step's work)",
+                if m.closure == crate::m1::ClosureKind::Minerbo { "Minerbo" } else { "Eddington" },
+                if m.opacity_correction { format!(", opacities corrected by (mean energy / equilibrium's)^2 within a factor {}", m.correction_max) } else { String::new() },
+                m.tolerance,
+                m.iterations,
+                if m.initial == crate::m1::Initial::Zero { "zero" } else { "in equilibrium with the matter" }
+            ),
         }
     }
     fn check(&self, rf: &RunFile) -> Result<(), String> {
@@ -163,6 +235,7 @@ impl Physics for Neutrinos {
         if !tabulated {
             let scheme = match spec {
                 NeutrinoSpec::Leakage(_) => "leakage",
+                NeutrinoSpec::M1(_) => "m1",
             };
             return Err(format!("[neutrinos] {scheme} needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\" or \"stars\")"));
         }
@@ -172,6 +245,7 @@ impl Physics for Neutrinos {
         match self.spec {
             None => 0.0,
             Some(NeutrinoSpec::Leakage(_)) => 12.0,
+            Some(NeutrinoSpec::M1(_)) => 33.0,
         }
     }
     fn setup_fluid(&self, ft: &mut FluidTree, _rf: &RunFile) -> Result<Option<String>, String> {
@@ -181,11 +255,22 @@ impl Physics for Neutrinos {
                 let (its, change) = ft.enable_leakage(lk)?;
                 Ok(Some(format!("neutrino leakage (crate::neutrinos): initial optical depths after {its} sweeps, relative change {change:.1e}")))
             }
+            Some(NeutrinoSpec::M1(m)) => {
+                ft.enable_m1(m)?;
+                Ok(Some(format!("M1 transport (crate::m1): radiation {} at the start", if m.initial == crate::m1::Initial::Zero { "zero" } else { "in equilibrium with the matter" })))
+            }
         }
     }
     fn save_fluid(&self, ft: &FluidTree) -> Vec<Section> {
         match self.spec {
             Some(NeutrinoSpec::Leakage(_)) => vec![Section::f64("leakage.tau", 1, ft.fluids.iter().flatten().flat_map(|f| f.tau.iter().flatten().copied()).collect())],
+            Some(NeutrinoSpec::M1(_)) => vec![
+                Section::f64("m1.rad", 1, ft.fluids.iter().flatten().flat_map(|f| f.rad.iter().flatten().copied()).collect()),
+                Section::f64("m1.chi", 1, ft.fluids.iter().flatten().flat_map(|f| f.chi.iter().flatten().copied()).collect()),
+                Section::f64("m1.boundary", 1, ft.m1_left.to_vec()),
+                // (counts, exact as f64 below 2^53)
+                Section::f64("m1.counters", 1, vec![ft.m1_fallbacks as f64, ft.m1_failures as f64]),
+            ],
             None => Vec::new(),
         }
     }
@@ -203,7 +288,45 @@ impl Physics for Neutrinos {
                 return Err("checkpoint: leakage.tau: box sizes differ".into());
             }
         }
+        if let Some(NeutrinoSpec::M1(_)) = self.spec {
+            use crate::m1::{NR, NS};
+            let get = |n: &str| ck.section(n).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {n}"));
+            let (rad, chi) = (get("m1.rad")?, get("m1.chi")?);
+            let (mut ar, mut ac) = (0, 0);
+            for f in ft.fluids.iter_mut().flatten() {
+                let (nr, nc) = (NR * f.u.len(), NS * f.u.len());
+                let (r, c) = (rad.get(ar..ar + nr).ok_or("checkpoint: m1.rad: box sizes differ")?, chi.get(ac..ac + nc).ok_or("checkpoint: m1.chi: box sizes differ")?);
+                f.rad = r.chunks(NR).map(|v| std::array::from_fn(|k| v[k])).collect();
+                f.chi = c.chunks(NS).map(|v| std::array::from_fn(|k| v[k])).collect();
+                (ar, ac) = (ar + nr, ac + nc);
+            }
+            if ar != rad.len() || ac != chi.len() {
+                return Err("checkpoint: m1.rad: box sizes differ".into());
+            }
+            let left = get("m1.boundary")?;
+            if left.len() != ft.m1_left.len() {
+                return Err("checkpoint: m1.boundary is damaged".into());
+            }
+            ft.m1_left = std::array::from_fn(|k| left[k]);
+            let n = get("m1.counters")?;
+            let [fallbacks, failures] = n else { return Err("checkpoint: m1.counters is damaged".into()) };
+            (ft.m1_fallbacks, ft.m1_failures) = (*fallbacks as usize, *failures as usize);
+        }
         Ok(())
+    }
+    fn note_fluid(&self, ft: &FluidTree, out: &mut crate::output::RunOutput) {
+        // M1's counts of the implicit solves that fell back to χ = 1/3 and of those that failed (also in the
+        // `neutrinos` series)
+        if let Some(NeutrinoSpec::M1(_)) = self.spec {
+            out.set_attr("m1_fallbacks", &ft.m1_fallbacks.to_string());
+            out.set_attr("m1_failures", &ft.m1_failures.to_string());
+        }
+    }
+    fn fields(&self) -> &'static [&'static str] {
+        match self.spec {
+            Some(NeutrinoSpec::M1(_)) => &["nu_E", "nu_flux_factor"],
+            _ => &[],
+        }
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
@@ -212,26 +335,63 @@ impl Physics for Neutrinos {
 
 /// The `neutrinos` observer: with leakage t, then the luminosities L_nue, L_anue, L_nux (erg/s, emitted by the
 /// matter), the number rates N_nue, N_anue, N_nux (1/s) and the mean energies E_nue, E_anue, E_nux (MeV); ν_x the
-/// four heavy species together.
-struct Luminosities;
+/// four heavy species together. With M1 the same nine per extraction radius r (what crosses the sphere about the grid
+/// centre, `r<r>_L_nue` …), then the run's counts so far of the implicit solves that fell back to χ = 1/3 and of
+/// those that failed.
+enum Luminosities {
+    Leakage,
+    M1 { radii: Vec<f64>, n_theta: usize },
+}
 
 impl Observer for Luminosities {
     fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
         let SystemView::FluidTree(v) = cx.view else { return Err("neutrinos observes stars on refinement boxes".into()) };
-        let l = v.ft.emitted();
-        let e = |k: usize| if l[3 + k] > 0.0 { l[k] / l[3 + k] / MEV_ERG } else { 0.0 };
-        Ok(Some(vec![cx.t, l[0], l[1], l[2], l[3], l[4], l[5], e(0), e(1), e(2)]))
+        let row = |t: f64, l: [f64; 6]| {
+            let e = |k: usize| if l[3 + k] > 0.0 { l[k] / l[3 + k] / MEV_ERG } else { 0.0 };
+            [t, l[0], l[1], l[2], l[3], l[4], l[5], e(0), e(1), e(2)]
+        };
+        Ok(Some(match self {
+            Self::Leakage => row(cx.t, v.ft.emitted()).to_vec(),
+            Self::M1 { radii, n_theta } => {
+                let mut r = vec![cx.t];
+                for rad in radii.iter() {
+                    r.extend_from_slice(&row(cx.t, v.ft.m1_crossing(v.centre, *rad, *n_theta))[1..]);
+                }
+                r.extend([v.ft.m1_fallbacks as f64, v.ft.m1_failures as f64]);
+                r
+            }
+        }))
     }
 }
+
+const COLUMNS: [&str; 9] = ["L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"];
 
 fn observer(a: &ObserverArgs) -> Result<BuiltObserver, String> {
     match of(a.rf)? {
         Some(NeutrinoSpec::Leakage(_)) => {
-            Ok(BuiltObserver { columns: ["t", "L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"].map(String::from).to_vec(), observer: Box::new(Luminosities) })
+            Ok(BuiltObserver { columns: std::iter::once("t").chain(COLUMNS).map(String::from).collect(), observer: Box::new(Luminosities::Leakage) })
         }
-        None => Err("needs [neutrinos] scheme = \"leakage\"".into()),
+        Some(NeutrinoSpec::M1(_)) => {
+            // `radii` (default 0.8 of the coarsest half-width, as the `waves` observer's), `n_theta` (16)
+            let g = &a.rf.grid;
+            let radii = match a.spec.keys.get("radii").and_then(|v| v.as_array()) {
+                Some(v) => v.iter().map(|x| x.as_float().or(x.as_integer().map(|i| i as f64)).expect("radii: numbers, checked when the run file was read")).collect(),
+                None => vec![0.8 * ((g.points - 1) as f64 / 2.0 * g.spacing)],
+            };
+            let n_theta = a.spec.integer("n_theta").map_or(16, |n| n as usize);
+            let mut columns = vec!["t".to_string()];
+            for r in &radii {
+                columns.extend(COLUMNS.iter().map(|c| format!("r{r}_{c}")));
+            }
+            columns.extend(["m1_fallbacks".to_string(), "m1_failures".to_string()]);
+            Ok(BuiltObserver { columns, observer: Box::new(Luminosities::M1 { radii, n_theta }) })
+        }
+        None => Err("needs [neutrinos] scheme = \"leakage\" or \"m1\"".into()),
     }
 }
+
+/// The keys of the `neutrinos` observer.
+const OBSERVER_KEYS: &[KeySpec] = &[k("radii", KeyType::Numbers, "m1: extraction radii (0.8 of the coarsest half-width)"), k("n_theta", KeyType::Integer, "m1: the spheres' resolution (16)")];
 
 const FLUID_TREE: &[SystemKind] = &[SystemKind::FluidTree];
 
@@ -242,12 +402,12 @@ pub fn register(r: &mut Registry) -> Result<(), String> {
         keys: KEYS,
         systems: FLUID_TREE,
         gpu: true,
-        doc: "neutrino leakage (a tabulated equation of state)",
+        doc: "neutrinos: leakage or M1 transport (a tabulated equation of state)",
         build: Some(|t| Ok(Box::new(Neutrinos { spec: parse(t)? }))),
     })?;
     r.observer(ObserverEntry {
         kind: "neutrinos",
-        keys: &[],
+        keys: OBSERVER_KEYS,
         systems: FLUID_TREE,
         requires: &["[neutrinos]"],
         doc: "the neutrino luminosities, number rates and mean energies",

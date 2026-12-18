@@ -351,10 +351,13 @@ impl Observer for FluidTreeObserver {
             "fields" => {
                 let mut prims = Vec::new();
                 let mut srcs = Vec::new();
+                let mut rads = Vec::new();
                 for (l, lv) in ft.fluids.iter().enumerate() {
                     for (b, f) in lv.iter().enumerate() {
                         prims.push((l, b, f.at_points(&f.q)));
                         srcs.push(point_source(f));
+                        // the M1 radiation at the points (empty without it)
+                        rads.push(f.rad_points());
                     }
                 }
                 let closures: Vec<Box<crate::z4c_grid::ExternalSource>> = srcs
@@ -371,9 +374,10 @@ impl Observer for FluidTreeObserver {
                 let views: Vec<crate::fields_output::BoxView> = prims
                     .iter()
                     .zip(&closures)
-                    .map(|((l, b, q), src)| {
+                    .zip(&rads)
+                    .map(|(((l, b, q), src), r)| {
                         let nd = &ft.tree.levels[*l][*b];
-                        crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src) }
+                        crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src), rad: (!r.is_empty()).then_some(r.as_slice()) }
                     })
                     .collect();
                 self.fields.as_ref().expect("a fields observer").observe(cx.out, t, &views)?;
@@ -827,6 +831,14 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let mut ft = rfl::build_fluid_tree_with(rf, lorene.as_ref())?;
     // the physics of registry tables (`[neutrinos]`), switched on in the tree before a checkpoint is restored
     let physics = reg.physics_of(rf)?;
+    // the `fields` observer's names that only a table's physics provides (the M1 radiation)
+    for o in rf.observe.iter().filter(|o| o.kind == "fields") {
+        let names = o.keys.get("fields").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|f| f.as_str()).collect::<Vec<_>>()).unwrap_or_default();
+        if let Some(f) = names.iter().find(|f| crate::fields_output::PHYSICS_FIELDS.iter().any(|(n, _)| n == *f) && !physics.iter().any(|(_, p)| p.fields().contains(*f))) {
+            let by = crate::fields_output::PHYSICS_FIELDS.iter().find(|(n, _)| n == f).map_or("", |(_, b)| *b);
+            return Err(format!("fields observer: {f} needs {by}"));
+        }
+    }
     let mut notes = Vec::new();
     for (table, p) in &physics {
         if let Some(note) = p.setup_fluid(&mut ft, rf).map_err(|e| format!("[{table}] {e}"))? {

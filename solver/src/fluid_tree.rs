@@ -103,6 +103,23 @@ pub struct FluidTree {
     up_ye: Vec<Vec<Option<FacesYe>>>,
     /// Neutrino leakage ([`crate::neutrinos`]; set by [`FluidTree::enable_leakage`]): its settings and constants.
     pub leakage: Option<(crate::neutrinos::Leakage, [f64; crate::neutrinos::NP])>,
+    /// The M1 transport ([`crate::m1`]; set by [`FluidTree::enable_m1`]): its settings and constants.
+    pub m1: Option<(crate::m1::M1, Vec<f64>)>,
+    /// The flux registers of the radiation (as `own`, `up`).
+    own_rad: Vec<Vec<Option<crate::m1::RadFaces>>>,
+    up_rad: Vec<Vec<Option<crate::m1::RadFaces>>>,
+    /// Cell-species where the implicit solve fell back to χ = 1/3 (a count over the run).
+    pub m1_fallbacks: usize,
+    /// Cell updates where the implicit solve failed with χ = 1/3 too and took the fluid-frame estimate
+    /// ([`crate::m1::FAILED`]; a count over the run, not in checkpoints yet).
+    pub m1_failures: usize,
+    /// The radiation that left through level 0's outer boundary since M1 was switched on (code units): energy Σ E,
+    /// momentum Σ F_i, lepton number N_νe − N_ν̄e.
+    pub m1_left: [f64; 5],
+    /// Tests only: the fluid's own step skipped (the matter changes only by the neutrinos' exchange), so that the
+    /// coupling's budget can be checked without the fluid's flow through the outer boundary.
+    #[doc(hidden)]
+    pub radiation_only: bool,
 }
 
 /// What a box needs from its parent while it steps.
@@ -117,6 +134,9 @@ struct Parent<'a> {
     /// D Y_e of the parent before and after its step (empty without a table).
     dye_old: &'a [f64],
     dye_new: &'a [f64],
+    /// The radiation of the parent before and after its step (empty without M1).
+    rad_old: &'a [crate::m1::Rad],
+    rad_new: &'a [crate::m1::Rad],
     pnc: usize,
     /// The parent cell index of the child's cell 0, per axis.
     off: [usize; 3],
@@ -140,6 +160,23 @@ fn zero_faces(n: usize) -> Faces {
 
 fn zero_faces_ye(n: usize) -> FacesYe {
     std::array::from_fn(|_| vec![0.0; n])
+}
+
+fn zero_rad_faces(n: usize) -> crate::m1::RadFaces {
+    std::array::from_fn(|_| vec![[0.0; crate::m1::NR]; n])
+}
+
+/// acc += F for the radiation's registers (F already the time integral).
+fn accumulate_rad(acc: &mut Option<crate::m1::RadFaces>, f: &crate::m1::RadFaces) {
+    if let Some(acc) = acc {
+        for a in 0..3 {
+            for (x, y) in acc[a].iter_mut().zip(&f[a]) {
+                for v in 0..crate::m1::NR {
+                    x[v] += y[v];
+                }
+            }
+        }
+    }
 }
 
 /// acc += c F for the D Y_e fluxes.
@@ -195,7 +232,7 @@ impl FluidTree {
             }
         }
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
-        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new(), leakage: None, resets_covered: 0, resets_strong: 0, ring: None, ring_steps: Vec::new(), budget: FluidBudget::default() };
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new(), leakage: None, m1: None, own_rad: Vec::new(), up_rad: Vec::new(), m1_fallbacks: 0, m1_failures: 0, m1_left: [0.0; 5], radiation_only: false, resets_covered: 0, resets_strong: 0, ring: None, ring_steps: Vec::new(), budget: FluidBudget::default() };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
             for c in 0..ft.fluids[l].len() {
@@ -219,6 +256,8 @@ impl FluidTree {
         self.up = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
         self.own_ye = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
         self.up_ye = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
+        self.own_rad = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
+        self.up_rad = self.fluids.iter().map(|l| vec![None; l.len()]).collect();
     }
 
     /// Set Y_e of every cell from `ye(x)` (global cell centres; a tabulated EOS), the conserved variables from the
@@ -535,19 +574,28 @@ impl FluidTree {
 
     /// Advance box (l, i) and its subtree by `dt`.
     fn advance(&mut self, l: usize, i: usize, dt: f64, parent: Option<&Parent>) -> Result<(), String> {
-        // neutrino leakage, operator split at the start of the box's step (crate::neutrinos)
-        if self.leakage.is_some() {
-            self.leak_box(l, i, dt);
-        }
         let kids = self.children(l, i);
         let nc3 = self.fluids[l][i].u.len();
         self.own[l][i] = (self.reflux && !kids.is_empty()).then(|| zero_faces(nc3));
         let tab = self.has_ye();
         self.own_ye[l][i] = (tab && self.reflux && !kids.is_empty()).then(|| zero_faces_ye(nc3));
+        // neutrinos, operator split at the start of the box's step: leakage (crate::neutrinos) or M1 (crate::m1)
+        if self.leakage.is_some() {
+            self.leak_box(l, i, dt);
+        }
+        let rad_old = self.fluids[l][i].rad.clone();
+        if self.m1.is_some() {
+            self.own_rad[l][i] = (self.reflux && !kids.is_empty()).then(|| zero_rad_faces(nc3));
+            self.m1_box(l, i, dt, parent)?;
+        }
         let z_old = if self.cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
         let u_old = self.fluids[l][i].u.clone();
         let dye_old = self.fluids[l][i].dye.clone();
-        self.rk3_box(l, i, dt, parent).map_err(|e| format!("box ({l}, {i}): {e}"))?;
+        if self.radiation_only {
+            self.fluids[l][i].update_primitives()?;
+        } else {
+            self.rk3_box(l, i, dt, parent).map_err(|e| format!("box ({l}, {i}): {e}"))?;
+        }
         if l + 1 == self.fluids.len() {
             self.keep_in_ring(l, i, dt);
         }
@@ -557,16 +605,18 @@ impl FluidTree {
         let z_new = if self.cowling { Vec::new() } else { self.tree.levels[l][i].grid.raw().to_vec() };
         let u_new = self.fluids[l][i].u.clone();
         let dye_new = self.fluids[l][i].dye.clone();
+        let rad_new = self.fluids[l][i].rad.clone();
         let (pn, ph, pnc) = (self.tree.levels[l][i].grid.n(), self.tree.levels[l][i].grid.h(), self.fluids[l][i].nc);
         for &c in &kids {
             let off = cell_offset(&self.fluids[l][i], &self.fluids[l + 1][c]);
             let n3 = self.fluids[l + 1][c].u.len();
             self.up[l + 1][c] = self.reflux.then(|| zero_faces(n3));
             self.up_ye[l + 1][c] = (tab && self.reflux).then(|| zero_faces_ye(n3));
+            self.up_rad[l + 1][c] = (self.m1.is_some() && self.reflux).then(|| zero_rad_faces(n3));
             let older = self.tree.older(l + 1, c).map(|v| v.to_vec());
             self.tree.set_older(l + 1, c, None);
             for half in 0..2 {
-                let p = Parent { z_old: &z_old, z_new: &z_new, z_older: older.as_deref(), pn, ph, u_old: &u_old, u_new: &u_new, dye_old: &dye_old, dye_new: &dye_new, pnc, off, s0: 0.5 * half as f64, ds: 0.5 };
+                let p = Parent { z_old: &z_old, z_new: &z_new, z_older: older.as_deref(), pn, ph, u_old: &u_old, u_new: &u_new, dye_old: &dye_old, dye_new: &dye_new, rad_old: &rad_old, rad_new: &rad_new, pnc, off, s0: 0.5 * half as f64, ds: 0.5 };
                 self.advance(l + 1, c, 0.5 * dt, Some(&p))?;
             }
             if !self.cowling {
@@ -581,9 +631,11 @@ impl FluidTree {
             }
             self.up[l + 1][c] = None;
             self.up_ye[l + 1][c] = None;
+            self.up_rad[l + 1][c] = None;
         }
         self.own[l][i] = None;
         self.own_ye[l][i] = None;
+        self.own_rad[l][i] = None;
         self.fluids[l][i].update_primitives().map_err(|e| format!("box ({l}, {i}): {e}"))
     }
 
@@ -634,6 +686,21 @@ impl FluidTree {
                             }
                         }
                         pf.tau[pi] = std::array::from_fn(|v| 0.125 * st[v]);
+                    }
+                    if !cf.rad.is_empty() {
+                        let mut sr = [0.0; crate::m1::NR];
+                        let mut sc = [0.0; crate::m1::NS];
+                        for d in 0..8 {
+                            let q = cf.idx(g + 2 * i + (d >> 2), g + 2 * j + ((d >> 1) & 1), g + 2 * k + (d & 1));
+                            for v in 0..crate::m1::NR {
+                                sr[v] += cf.rad[q][v];
+                            }
+                            for v in 0..crate::m1::NS {
+                                sc[v] += cf.chi[q][v];
+                            }
+                        }
+                        pf.rad[pi] = std::array::from_fn(|v| 0.125 * sr[v]);
+                        pf.chi[pi] = std::array::from_fn(|v| 0.125 * sc[v]);
                     }
                 }
             }
@@ -706,6 +773,56 @@ impl FluidTree {
         }
         for (q, d) in corrections_ye {
             pf.dye[q] += d;
+        }
+        self.reflux_rad_into_parent(l, c);
+    }
+
+    /// The refluxing of the radiation's fluxes (as [`FluidTree::reflux_into_parent`], 15 values per cell).
+    fn reflux_rad_into_parent(&mut self, l: usize, c: usize) {
+        use crate::m1::NR;
+        let (off, m) = self.covered(l, c);
+        let p = self.tree.levels[l][c].parent;
+        let (Some(fine), Some(coarse)) = (self.up_rad[l][c].take(), self.own_rad[l - 1][p].as_ref()) else { return };
+        let cf = &self.fluids[l][c];
+        let (nf, pnc, hp, g) = (cf.nc, self.fluids[l - 1][p].nc, self.fluids[l - 1][p].h, cf.ghost());
+        let fidx = |c: [usize; 3]| (c[0] * nf + c[1]) * nf + c[2];
+        let pidx = |c: [usize; 3]| (c[0] * pnc + c[1]) * pnc + c[2];
+        let mut corrections: Vec<(usize, [f64; NR])> = Vec::new();
+        for a in 0..3 {
+            let (b, d) = ((a + 1) % 3, (a + 2) % 3);
+            for side in 0..2 {
+                let (pa_face, pa_out, fa) = if side == 0 { (off[a] + 1, off[a], g) } else { (off[a] + 1 + m, off[a] + 1 + m, nf - g) };
+                for i in 0..m {
+                    for j in 0..m {
+                        let mut pc = [0usize; 3];
+                        pc[a] = pa_face;
+                        pc[b] = off[b] + 1 + i;
+                        pc[d] = off[d] + 1 + j;
+                        let phi_c = coarse[a][pidx(pc)];
+                        let mut s = [0.0; NR];
+                        for e in 0..4 {
+                            let mut fc = [0usize; 3];
+                            fc[a] = fa;
+                            fc[b] = g + 2 * i + (e >> 1);
+                            fc[d] = g + 2 * j + (e & 1);
+                            let f = fine[a][fidx(fc)];
+                            for v in 0..NR {
+                                s[v] += f[v];
+                            }
+                        }
+                        let mut out = pc;
+                        out[a] = pa_out;
+                        let sign = if side == 0 { 1.0 } else { -1.0 };
+                        corrections.push((pidx(out), std::array::from_fn(|v| sign * (phi_c[v] - 0.25 * s[v]) / hp)));
+                    }
+                }
+            }
+        }
+        let pf = &mut self.fluids[l - 1][p];
+        for (q, d) in corrections {
+            for v in 0..NR {
+                pf.rad[q][v] += d[v];
+            }
         }
     }
 
@@ -1017,6 +1134,10 @@ impl FluidTree {
                 if self.leakage.is_some() {
                     f.tau = vec![[0.0; crate::neutrinos::NTAU]; f.u.len()];
                 }
+                if self.m1.is_some() {
+                    f.rad = vec![[0.0; crate::m1::NR]; f.u.len()];
+                    f.chi = vec![[1.0 / 3.0; crate::m1::NS]; f.u.len()];
+                }
                 f.excision_lapse = ex_l;
                 f.excision_radius = ex_r;
                 f.excision_centre = ex_c;
@@ -1032,11 +1153,15 @@ impl FluidTree {
                         lv.iter().find_map(|o| {
                             let oq = o.cell_at(x)?;
                             let oc = [oq / (o.nc * o.nc), (oq / o.nc) % o.nc, oq % o.nc];
-                            (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq], if o.dye.is_empty() { (0.0, 0.0, 0.0) } else { (o.dye[oq], o.ye[oq], o.temp[oq]) }, o.tau.get(oq).copied()))
+                            (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq], if o.dye.is_empty() { (0.0, 0.0, 0.0) } else { (o.dye[oq], o.ye[oq], o.temp[oq]) }, o.tau.get(oq).copied(), o.rad.get(oq).copied().zip(o.chi.get(oq).copied())))
                         })
                     });
                     match kept {
-                        Some((u, qv, (dy, y, t), tau)) => {
+                        Some((u, qv, (dy, y, t), tau, rad)) => {
+                            if let Some((r, c)) = rad {
+                                f.rad[q] = r;
+                                f.chi[q] = c;
+                            }
                             f.u[q] = u;
                             f.q[q] = qv;
                             if !f.dye.is_empty() {
@@ -1059,6 +1184,9 @@ impl FluidTree {
                             if !pf.tau.is_empty() {
                                 f.tau[q] = std::array::from_fn(|v| prolong_scalar(&|r: usize| pf.tau[r][v], pf.nc, pc, side));
                             }
+                            if !pf.rad.is_empty() {
+                                transport::prolong_radiation(pf, &mut f, q, pc, side);
+                            }
                             let guess = pf.q[pf.idx(pc[0], pc[1], pc[2])];
                             f.recover_cell(q, guess)?;
                         }
@@ -1075,6 +1203,7 @@ impl FluidTree {
 }
 
 pub mod stars;
+mod transport;
 
 #[cfg(test)]
 mod tests;

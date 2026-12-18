@@ -106,6 +106,10 @@ pub struct CellFluid {
     /// With neutrino leakage ([`crate::neutrinos`]): the optical depths of every cell, [ν_e, ν̄_e, ν_x] for the
     /// number, then for the energy; empty otherwise.
     pub tau: Vec<[f64; crate::neutrinos::NTAU]>,
+    /// With the M1 transport ([`crate::m1`]): the radiation of every cell (per species √γ N, √γ E, √γ F_i) and the
+    /// closure's Eddington factor χ per species; empty otherwise.
+    pub rad: Vec<crate::m1::Rad>,
+    pub chi: Vec<[f64; crate::m1::NS]>,
 }
 
 /// The value of a child cell of a scalar (D Y_e) from its parent cell, as [`prolong`] does for the conserved
@@ -253,6 +257,8 @@ impl CellFluid {
             ye: Vec::new(),
             temp: Vec::new(),
             tau: Vec::new(),
+            rad: Vec::new(),
+            chi: Vec::new(),
         };
         let val = f.val();
         let tab = f.eos.is_tabulated();
@@ -773,6 +779,13 @@ impl CellFluid {
                     o[4 + c] = e * vl[i] * vl[j] + q[4] * m.g[c];
                 }
                 o[10] = e * v2 + 3.0 * q[4];
+                if !self.rad.is_empty() {
+                    // the neutrinos' stress-energy (M1)
+                    let r = crate::m1::stress(&self.rad[p], &self.chi[p], &crate::m1::frame(m, v), m);
+                    for k in 0..11 {
+                        o[k] += r[k];
+                    }
+                }
                 o
             })
             .collect();
@@ -792,6 +805,53 @@ impl CellFluid {
                 }
                 let s: [f64; 11] = std::array::from_fn(|k| 0.125 * s[k]);
                 crate::z4c::Z4cMatter { rho: s[0], s_i: [s[1], s[2], s[3]], s_ij: [s[4], s[5], s[6], s[7], s[8], s[9]], s: s[10] }
+            })
+            .collect()
+    }
+
+    /// The M1 radiation for output, averaged to the points as [`CellFluid::at_points`]: per species E (undensitized,
+    /// code units) and the flux factor |F|/E (0 where E = 0); empty without M1.
+    pub fn rad_points(&self) -> Vec<[f64; 6]> {
+        if self.rad.is_empty() {
+            return Vec::new();
+        }
+        let cells: Vec<[f64; 6]> = self
+            .rad
+            .iter()
+            .zip(&self.metric)
+            .map(|(r, m)| {
+                let mut o = [0.0; 6];
+                for s in 0..crate::m1::NS {
+                    let b = s * crate::m1::NV;
+                    let e = r[b + 1] / m.sqrtg;
+                    let f = [r[b + 2], r[b + 3], r[b + 4]];
+                    let mut f2 = 0.0;
+                    for i in 0..3 {
+                        for j in 0..3 {
+                            f2 += m.gi[SYM[i][j]] * f[i] * f[j];
+                        }
+                    }
+                    o[s] = e;
+                    o[3 + s] = if r[b + 1] > 0.0 { f2.sqrt() / r[b + 1] } else { 0.0 };
+                }
+                o
+            })
+            .collect();
+        let nc = self.nc;
+        let n = nc + 1;
+        (0..n * n * n)
+            .into_par_iter()
+            .map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                let cl = |i: usize, d: usize| (i + d).saturating_sub(1).min(nc - 1);
+                let mut s = [0.0; 6];
+                for d in 0..8 {
+                    let c = &cells[(cl(ix, d >> 2) * nc + cl(iy, (d >> 1) & 1)) * nc + cl(iz, d & 1)];
+                    for k in 0..6 {
+                        s[k] += c[k];
+                    }
+                }
+                std::array::from_fn(|k| 0.125 * s[k])
             })
             .collect()
     }
