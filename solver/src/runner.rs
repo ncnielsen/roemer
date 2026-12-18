@@ -726,9 +726,10 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     }
     if let Some(m) = &rf.evolution.mhd {
         let f = &m.field;
-        let amp = match (f.a_b, f.b_max) {
-            (Some(a), _) => format!("A_b = {a:e}"),
-            (None, Some(b)) => format!("A_b such that max |B| = {b:e} ({:.3e} G)", b * crate::mhd::B_UNIT_GAUSS),
+        let amp = match (f.a_b, f.b_max, f.e_mag) {
+            (Some(a), _, _) => format!("A_b = {a:e}"),
+            (None, Some(b), _) => format!("A_b such that max |B| = {b:e} ({:.3e} G)", b * crate::mhd::B_UNIT_GAUSS),
+            (None, None, Some(e)) => format!("A_b such that E_mag = {e:e} ({:.3e} erg)", e * crate::mhd::ENERGY_UNIT_ERG),
             _ => "B = 0".into(),
         };
         let xi = m.xi.unwrap_or(1.5 / (rf.evolution.courant * g.spacing));

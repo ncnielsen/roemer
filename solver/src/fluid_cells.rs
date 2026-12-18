@@ -289,7 +289,7 @@ impl CellFluid {
                 let lt = if !tab {
                     0.0
                 } else if atm {
-                    f.eos.atm_lt()
+                    f.val_at(p).atm_lt
                 } else {
                     f.eos.lt_of_p(q[0], q[4], ye)
                 };
@@ -375,9 +375,14 @@ impl CellFluid {
         if self.atm.profile.is_none() { self.rho_atm } else { self.atm.rho_at(self.rho_atm, self.centre_of(p)) }
     }
 
-    /// The physics at cell `p`, with its local floor.
+    /// The physics at cell `p`, with its local floor (and, with `temperature_power`, the atmosphere's local
+    /// temperature).
     fn val_at(&self, p: usize) -> Valencia<'_> {
-        self.atm.valencia(&self.eos, self.rho_atm_at(p))
+        if self.atm.temperature_power.is_none() {
+            self.atm.valencia(&self.eos, self.rho_atm_at(p))
+        } else {
+            self.atm.valencia_lt(&self.eos, self.rho_atm_at(p), self.atm.lt_at(&self.eos, self.centre_of(p)))
+        }
     }
 
     /// The atmosphere's primitives at cell `p` (the local floor at rest, its pressure).
@@ -553,7 +558,7 @@ impl CellFluid {
         };
         let val = self.val_at(p).with_state(ye, 0.0, ye, 0.0);
         let atm = [val.rho_atm, 0.0, 0.0, 0.0, val.atm_pressure()];
-        let (atm_ye, atm_lt) = (self.eos.atm_ye(val.rho_atm), self.eos.atm_lt());
+        let (atm_ye, atm_lt) = (self.eos.atm_ye(val.rho_atm), val.atm_lt);
         // a cell whose metric is not finite (the spacetime is NaN at a corner) stops the run here, where it starts:
         // no excision or reset hides it (it would spread through the fluid's fluxes and the spacetime's source)
         let m = &self.metric[p];
@@ -594,7 +599,7 @@ impl CellFluid {
             Ok((q, why)) => Ok(if is_atm(&q) {
                 (q, Recovered::Ok, why, capped, atm_ye, atm_lt, false)
             } else if why == Some(Path::ResetBelow) {
-                (q, Recovered::Ok, why, capped, ye, self.eos.atm_lt(), false)
+                (q, Recovered::Ok, why, capped, ye, atm_lt, false)
             } else {
                 (q, Recovered::Ok, why, capped, ye, lt_of(&q), false)
             }),

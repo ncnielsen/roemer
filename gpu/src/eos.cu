@@ -424,31 +424,40 @@ EOS_FN double eos_cs2(double gamma, double rho, double p, double h) {
     return cs2h / h;
 }
 
-// Eos::atm_pressure
-EOS_FN double eos_atm_pressure(double gamma, double rho_atm) {
+// Eos::atm_pressure_lt: the atmosphere's pressure, a table's at y = ln T `lt` (the local T_atm(x); unused otherwise)
+EOS_FN double eos_atm_pressure_t(double gamma, double rho_atm, double lt) {
     if (EOS_TAB[0] == 0.0) return (gamma - 1.0) * rho_atm * 1e-6;
-    if (EOS_TAB[0] == 2.0) return eos_tb_pressure_at(rho_atm, EOS_TAB[1], eos_atm_ye(rho_atm));
+    if (EOS_TAB[0] == 2.0) return eos_tb_pressure_at(rho_atm, lt, eos_atm_ye(rho_atm));
     double ec;
     int i;
     return eos_cold(rho_atm, &ec, &i);
 }
 
-// Eos::cold_recovery_pressure
-EOS_FN double eos_cold_recovery_pressure(double gamma, double d) {
+// Eos::atm_pressure
+EOS_FN double eos_atm_pressure(double gamma, double rho_atm) { return eos_atm_pressure_t(gamma, rho_atm, EOS_TAB[1]); }
+
+// Eos::cold_recovery_pressure_lt (a table at the atmosphere's y = ln T `lt`)
+EOS_FN double eos_cold_recovery_pressure_t(double gamma, double d, double lt) {
     if (EOS_TAB[0] == 0.0) return (gamma - 1.0) * d * 1e-6;
-    if (EOS_TAB[0] == 2.0) return eos_tb_pressure_at(d, EOS_TAB[1], gamma);
+    if (EOS_TAB[0] == 2.0) return eos_tb_pressure_at(d, lt, gamma);
     double ec;
     int i;
     return eos_cold(d, &ec, &i);
 }
 
-// Eos::cold_recovery_enthalpy_y: h at the cold recovery's pressure (a table, `gamma` the Y_e: ε(ρ, T_atm, Y_e)
-// without an inversion)
-EOS_FN double eos_cold_recovery_enthalpy(double gamma, double rho) {
-    double p = eos_cold_recovery_pressure(gamma, rho);
-    if (EOS_TAB[0] == 2.0) return 1.0 + (eos_exp(eos_tb_interp(EOS_Q_LNE, eos_tb_lnpos(rho), EOS_TAB[1], gamma)) - EOS_TB[12]) + p / rho;
+// Eos::cold_recovery_pressure
+EOS_FN double eos_cold_recovery_pressure(double gamma, double d) { return eos_cold_recovery_pressure_t(gamma, d, EOS_TAB[1]); }
+
+// Eos::cold_recovery_enthalpy_lt: h at the cold recovery's pressure (a table, `gamma` the Y_e: ε(ρ, T_atm, Y_e)
+// without an inversion, T_atm = exp(lt))
+EOS_FN double eos_cold_recovery_enthalpy_t(double gamma, double rho, double lt) {
+    double p = eos_cold_recovery_pressure_t(gamma, rho, lt);
+    if (EOS_TAB[0] == 2.0) return 1.0 + (eos_exp(eos_tb_interp(EOS_Q_LNE, eos_tb_lnpos(rho), lt, gamma)) - EOS_TB[12]) + p / rho;
     return eos_enthalpy(gamma, rho, p);
 }
+
+// Eos::cold_recovery_enthalpy_y
+EOS_FN double eos_cold_recovery_enthalpy(double gamma, double rho) { return eos_cold_recovery_enthalpy_t(gamma, rho, EOS_TAB[1]); }
 
 // Eos::residual: P(ρ, ε) − p, and the derivative v² c_s² − 1 (in *df)
 EOS_FN double eos_residual(double gamma, double rho, double eps, double p, double h, double v, double* df) {

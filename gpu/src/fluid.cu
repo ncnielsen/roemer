@@ -111,10 +111,16 @@ __device__ __forceinline__ void fl_atm(double gamma, double rho_atm, double* q) 
     q[0] = rho_atm; q[1] = 0.0; q[2] = 0.0; q[3] = 0.0; q[4] = fl_atm_pressure(gamma, rho_atm);
 }
 
+// fl_atm with the atmosphere at y = ln T `lt` (a table's local T_atm(x), Atmosphere::lt_at)
+__device__ __forceinline__ void fl_atm_t(double gamma, double rho_atm, double lt, double* q) {
+    q[0] = rho_atm; q[1] = 0.0; q[2] = 0.0; q[3] = 0.0; q[4] = eos_atm_pressure_t(gamma, rho_atm, lt);
+}
+
 // The atmosphere's treatment (fluid3d::Atmosphere), 5 values: the threshold, the fallbacks' densities
 // reset_below and cold_below (≤ 0: not given, 10⁴ and 10⁶ ρ_atm(x)), the profile's r0 (≤ 0: none) and power, the
 // recovery's lowest pressure (≤ 0: not given, 10⁻¹⁶), the failed recovery's treatment below reset_below (0: the
-// atmosphere, 1: keep density, fluid3d::FailedRecovery)
+// atmosphere, 1: keep density, fluid3d::FailedRecovery), the profile's lower bound rho_floor and the temperature's
+// power temperature_power (≤ 0: not given; 0.10)
 #define ATM_THR 0
 #define ATM_RESET 1
 #define ATM_COLD 2
@@ -122,7 +128,9 @@ __device__ __forceinline__ void fl_atm(double gamma, double rho_atm, double* q) 
 #define ATM_POWER 4
 #define ATM_PFLOOR 5
 #define ATM_KEEP 6
-#define ATM_LEN 7
+#define ATM_FLOOR 7
+#define ATM_TPOW 8
+#define ATM_LEN 9
 #define KEEP_DENSITY_ITERATIONS 3 // fluid3d::KEEP_DENSITY_ITERATIONS
 
 // Atmosphere::rho_at: the floor at the point (x, y, z)
@@ -130,7 +138,17 @@ __device__ __forceinline__ double fl_atm_rho(double rho_atm, const double* atm, 
     if (atm[ATM_R0] <= 0.0) return rho_atm;
     double r = sqrt(x * x + y * y + z * z);
     if (r <= atm[ATM_R0]) return rho_atm;
-    return rho_atm * eos_pow(atm[ATM_R0] / r, atm[ATM_POWER]);
+    double v = rho_atm * eos_pow(atm[ATM_R0] / r, atm[ATM_POWER]);
+    return atm[ATM_FLOOR] > 0.0 ? fmax(v, atm[ATM_FLOOR]) : v;
+}
+
+// Atmosphere::lt_at: the atmosphere's y = ln T at the point (x, y, z) for a table (EOS_TAB[1] the EOS's; with
+// temperature_power beyond r0 ln T_atm + n_T ln(r0/r), at least the table's lowest ln T, EOS_TB[6] = Table H_Y0)
+__device__ __forceinline__ double fl_atm_lt(const double* atm, double x, double y, double z) {
+    if (atm[ATM_TPOW] <= 0.0 || atm[ATM_R0] <= 0.0) return EOS_TAB[1];
+    double r = sqrt(x * x + y * y + z * z);
+    if (r <= atm[ATM_R0]) return EOS_TAB[1];
+    return fmax(EOS_TAB[1] + atm[ATM_TPOW] * eos_ln(atm[ATM_R0] / r), EOS_TB[6]);
 }
 
 // The paths of the rest-mass budget (fluid_budget::Path::code; 0: the plain recovery)
@@ -167,14 +185,14 @@ __device__ __forceinline__ bool fl_momentum_capped(double rho_atm, const double*
 // Valencia::kept_density: the keep-density correction of a failed recovery (D, |S| = smag): ρ = D/W, ε at its minimum
 // (the cold recovery's pressure at ρ; a table, `gamma` the cell's Y_e: at T_atm), u = W v = |S|/(D h), W at most
 // COLD_MAX_W; the same operations
-__device__ __forceinline__ void fl_kept_density(double gamma, double d, double smag, double* rho, double* v, double* p) {
+__device__ __forceinline__ void fl_kept_density(double gamma, double lt, double d, double smag, double* rho, double* v, double* p) {
     double wmax = COLD_MAX_W;
-    double h = eos_cold_recovery_enthalpy(gamma, d);
+    double h = eos_cold_recovery_enthalpy_t(gamma, d, lt);
     for (int it = 0; it < KEEP_DENSITY_ITERATIONS; it++) {
         double u = smag / (d * h);
         double w = fmin(sqrt(1.0 + u * u), wmax);
         double r = d / w;
-        h = eos_cold_recovery_enthalpy(gamma, r);
+        h = eos_cold_recovery_enthalpy_t(gamma, r, lt);
     }
     double u = smag / (d * h);
     double w = sqrt(1.0 + u * u);
@@ -184,12 +202,12 @@ __device__ __forceinline__ void fl_kept_density(double gamma, double d, double s
     }
     *rho = d / w;
     *v = u / w;
-    *p = eos_cold_recovery_pressure(gamma, *rho);
+    *p = eos_cold_recovery_pressure_t(gamma, *rho, lt);
 }
 
 // Fluid3d::to_prim (Valencia::to_prim_path) with the local floor rho_atm and the treatment atm. Returns 0, or 1 for a
 // failed recovery inside the matter (an error on the CPU); *why the path that acted (PATH_.., 0: none).
-__device__ __forceinline__ int fl_to_prim_why(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* guess, double* q, int* why) {
+__device__ __forceinline__ int fl_to_prim_why_t(double gamma, double rho_atm, double atm_lt, const double* atm, const double* m, const double* u, const double* guess, double* q, int* why) {
     *why = 0;
     double reset_below = atm[ATM_RESET] > 0.0 ? atm[ATM_RESET] : 1e4 * rho_atm;
     double cold_below = atm[ATM_COLD] > 0.0 ? atm[ATM_COLD] : 1e6 * rho_atm;
@@ -198,7 +216,7 @@ __device__ __forceinline__ int fl_to_prim_why(double gamma, double rho_atm, cons
     double d = u[0] / sg, tau = u[4] / sg;
     // not finite: a failed recovery (Valencia::to_prim); x − x is 0 only for finite x
     if (!(d - d == 0.0 && tau - tau == 0.0 && s[0] - s[0] == 0.0 && s[1] - s[1] == 0.0 && s[2] - s[2] == 0.0)) return 1;
-    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { *why = d <= atm[ATM_THR] * rho_atm ? PATH_FLOOR : PATH_TAU; fl_atm(gamma, rho_atm, q); return 0; }
+    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { *why = d <= atm[ATM_THR] * rho_atm ? PATH_FLOOR : PATH_TAU; fl_atm_t(gamma, rho_atm, atm_lt, q); return 0; }
     double su[3];
     for (int i = 0; i < 3; i++) {
         double a = -0.0;
@@ -222,18 +240,18 @@ __device__ __forceinline__ int fl_to_prim_why(double gamma, double rho_atm, cons
         // failed_recovery = "keep_density": corrected with D kept, reported as PATH_RESET (S and τ are then
         // recomputed from these primitives, fc_update_prim / fluid_update_prim)
         if (d < reset_below && atm[ATM_KEEP] > 0.0) {
-            fl_kept_density(gamma, d, smag, &rho, &v, &p);
-            if (rho < rho_atm) { *why = PATH_FLOOR; fl_atm(gamma, rho_atm, q); return 0; }
+            fl_kept_density(gamma, atm_lt, d, smag, &rho, &v, &p);
+            if (rho < rho_atm) { *why = PATH_FLOOR; fl_atm_t(gamma, rho_atm, atm_lt, q); return 0; }
             double f = smag > 0.0 ? v / smag : 0.0;
             *why = PATH_RESET;
             q[0] = rho; q[1] = su[0] * f; q[2] = su[1] * f; q[3] = su[2] * f; q[4] = p;
             return 0;
         }
-        if (d < reset_below) { *why = PATH_RESET; fl_atm(gamma, rho_atm, q); return 0; }
+        if (d < reset_below) { *why = PATH_RESET; fl_atm_t(gamma, rho_atm, atm_lt, q); return 0; }
         if (d < cold_below || m[MAL] < COLLAPSED_LAPSE) {
             cold = d < cold_below ? PATH_COLD : PATH_COLD_COLLAPSED;
             // cold recovery of a surface cell or inside a collapse (as Fluid3d::to_prim)
-            p = eos_cold_recovery_pressure(gamma, d);
+            p = eos_cold_recovery_pressure_t(gamma, d, atm_lt);
             double e0 = tau + d + p;
             double vmax = sqrt(1.0 - 1.0 / (COLD_MAX_W * COLD_MAX_W));  // fluid3d::COLD_RECOVERY_MAX_LORENTZ
             v = fmin(smag / e0, vmax);
@@ -243,7 +261,7 @@ __device__ __forceinline__ int fl_to_prim_why(double gamma, double rho_atm, cons
             return 1;
         }
     }
-    if (rho < rho_atm) { *why = PATH_FLOOR; fl_atm(gamma, rho_atm, q); return 0; }
+    if (rho < rho_atm) { *why = PATH_FLOOR; fl_atm_t(gamma, rho_atm, atm_lt, q); return 0; }
     *why = cold;
     if (capped >= 0.0) {
         double f = capped / smag;
@@ -253,6 +271,11 @@ __device__ __forceinline__ int fl_to_prim_why(double gamma, double rho_atm, cons
     double e = tau + d + p;
     q[0] = rho; q[1] = su[0] / e; q[2] = su[1] / e; q[3] = su[2] / e; q[4] = p;
     return 0;
+}
+
+// fl_to_prim_why_t with the atmosphere at the EOS's temperature (EOS_TAB[1]; read by a table only)
+__device__ __forceinline__ int fl_to_prim_why(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* guess, double* q, int* why) {
+    return fl_to_prim_why_t(gamma, rho_atm, EOS_TAB[1], atm, m, u, guess, q, why);
 }
 
 __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const double* atm, const double* m, const double* u, const double* guess, double* q) {

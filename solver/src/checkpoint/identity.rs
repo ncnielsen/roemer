@@ -524,6 +524,13 @@ pub fn numerics(rf: &RunFile) -> String {
         t.kv("profile", a.profile.map_or(q("none"), |(r0, n)| format!("[{}, {}]", f(r0), f(n))));
         t.kv("pressure_floor", opt(a.pressure_floor));
         t.kv("failed_recovery", q(a.failed_recovery.name()));
+        // (0.10's bounds of the profile: only when given, so that the identities of files without them are unchanged)
+        if let Some(r) = a.rho_floor {
+            t.kv("rho_floor", f(r));
+        }
+        if let Some(n) = a.temperature_power {
+            t.kv("temperature_power", f(n));
+        }
         // the magnetic field's numerics (0.10; only when on)
         if let Some(m) = &e.mhd {
             t.section("fluid.mhd");

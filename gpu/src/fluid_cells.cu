@@ -39,6 +39,17 @@ __device__ __forceinline__ double fc_atm_rho(long p, int nc, double h, double ox
     return fl_atm_rho(fp[FP_RHO_ATM], atm, x[0], x[1], x[2]);
 }
 
+// CellFluid::val_at's atmosphere temperature: y = ln T at cell p (a table; Atmosphere::lt_at at its centre)
+__device__ __forceinline__ double fc_atm_lt(long p, int nc, double h, double ox, double oy, double oz, const double* fp) {
+    const double* atm = fp + FP_ATM;
+    if (atm[ATM_TPOW] <= 0.0) return EOS_TAB[1];
+    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    double o[3] = {ox, oy, oz};
+    double x[3];
+    for (int a = 0; a < 3; a++) x[a] = o[a] + ((double)c[a] + 0.5 - 0.5 * (double)nc) * h;
+    return fl_atm_lt(atm, x[0], x[1], x[2]);
+}
+
 // CellFluid::metric_from, first half: the vertex quantities at every point of the box (Z4cGrid::adm_gauge_at
 // everywhere; the derivatives of adm_with_derivatives and gauge_with_derivatives at points two or more from the
 // edge, zero elsewhere).
@@ -120,7 +131,7 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
     if (tab) ye = eos_clamp_ye(u[0] > 0.0 ? dye / u[0] : 0.0);
     double gamma = tab ? ye : fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
     double atm_ye = tab ? eos_atm_ye(rho_atm) : 0.0;
-    double atm_lt = tab ? EOS_TAB[1] : 0.0;
+    double atm_lt = tab ? fc_atm_lt(p, nc, h, ox, oy, oz, fp) : 0.0;
     *ye_out = atm_ye;
     *lt_out = atm_lt;
     bool inside = false, near = false;
@@ -139,13 +150,13 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
     }
     // a metric that is not finite is an error, never reset (CellFluid::recover_at)
     if (!(m[MSQ] - m[MSQ] == 0.0 && m[MAL] - m[MAL] == 0.0)) return 1;
-    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { *why = PATH_EXCISED; fl_atm(gamma, rho_atm, q); return 2; }
+    if (m[MAL] < fp[FP_EX_LAPSE] && inside) { *why = PATH_EXCISED; fl_atm_t(gamma, rho_atm, atm_lt, q); return 2; }
     *capped = fl_momentum_capped(rho_atm, fp + FP_ATM, m, u);
-    if (fl_to_prim_why(gamma, rho_atm, fp + FP_ATM, m, u, guess, q, why) != 0) {
-        if (inside) { *why = PATH_EXCISED; fl_atm(gamma, rho_atm, q); return 2; }
-        if (cov[p] != 0) { *why = PATH_COVERED; fl_atm(gamma, rho_atm, q); return 3; }
+    if (fl_to_prim_why_t(gamma, rho_atm, atm_lt, fp + FP_ATM, m, u, guess, q, why) != 0) {
+        if (inside) { *why = PATH_EXCISED; fl_atm_t(gamma, rho_atm, atm_lt, q); return 2; }
+        if (cov[p] != 0) { *why = PATH_COVERED; fl_atm_t(gamma, rho_atm, atm_lt, q); return 3; }
         // CellFluid::strong_field
-        if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { *why = PATH_STRONG; fl_atm(gamma, rho_atm, q); return 4; }
+        if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { *why = PATH_STRONG; fl_atm_t(gamma, rho_atm, atm_lt, q); return 4; }
         return 1;
     }
     if (q[0] <= rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0) {
