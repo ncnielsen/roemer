@@ -142,7 +142,10 @@ static double t_beta_of(const std::string& eos_type, const std::string& file) {
     return NAN;
 }
 
-// Y_e at rho: GRHayL's beta-equilibrium at T_beta (FUKA's grhayl_eos_tabulated), else NaN.
+// Y_e at rho: GRHayL's beta-equilibrium at T_beta (FUKA's grhayl_eos_tabulated), else NaN. GRHayL's 1D lookup
+// interpolates from the nearest density node's cell, not the left one's (find_left_index_uniform_array), as for
+// FUKA's pressure: written as FUKA computes it, so that the import's check (fuka::eos_mismatch, which emulates the
+// lookup) sees what FUKA used. The evolution takes Y_e from its own table, not from this value.
 static double ye_of(const std::string& eos_type, double rho) {
 #ifdef WITH_GRHAYL_EOS
     if (eos_type == "grhayl_eos_tabulated" && rho > 0.0) {

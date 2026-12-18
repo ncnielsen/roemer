@@ -583,6 +583,17 @@ All notable changes are recorded here. The format follows
   the processor the refined grids' recovery (`CellFluid`) reported whichever failing cell a thread found first when
   run on several threads (the golden case runs on one); it now reports the lowest failing cell on any number. No
   digest changed.
+- FUKA import with a table: the EOS check (`fuka::eos_mismatch`) now compares FUKA's `grhayl_eos_tabulated` data
+  with what FUKA actually computes. FUKA's tabulated p and Y_e come from GRHayL's 1D lookup of the cold slice,
+  whose `find_left_index_uniform_array` returns the nearest density node instead of the left one, so that in the
+  upper half of each cell the next cell's line is extrapolated backwards: at the APR table's crust–core kink 4.3 %
+  in p and 1.8×10⁻³ in Y_e, which made the check refuse the frontier study's data at `eos_tolerance = 0.01`. The
+  check now evaluates the evolution table's cold slice at its density nodes and interpolates as GRHayL does (p and
+  Y_e from the nearest node's cell, ε by bisection; `eos::tabulated::Table::cold_grhayl_lookup`); the difference
+  from the table's own slice is reported beside it (`fuka::eos_mismatch_raw`, in `roemer check` and the log). The
+  evolution is unchanged: it starts on the table's own cold pressure and β-equilibrium Y_e, as before.
+  `RawFuka::synthetic_binary` with `grhayl_eos_tabulated` and a table writes p, ε and Y_e as FUKA computes them.
+  The frontier study's run files are back at `eos_tolerance = 0.01`; its README records the finding.
 
 ### Changed
 - The pump study's runs write their run-file copy (and the run file in `<name>.provenance.txt`) in format 1, as

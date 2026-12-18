@@ -457,6 +457,44 @@ fn reads_a_synthetic_fuka_binary_with_a_table() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// FUKA's `grhayl_eos_tabulated` with a table whose cold slice has a kink inside the stars (as the crust–core
+/// transition of APR): FUKA's p and Y_e come from GRHayL's 1D lookup of the slice, which extrapolates from the
+/// nearest density node (several per cent at the kink); the check compares with that lookup and accepts the data
+/// at the default eos_tolerance = 0.01, reports the difference from the table's own slice beside it, and the fluid
+/// starts on the table's own cold pressure and β-equilibrium.
+#[test]
+fn grhayl_lookup_data_pass_the_check_at_a_kink() {
+    let dir = scratch("kink-table");
+    let table = dir.join("kinked.h5");
+    crate::eos::tabulated::kinked([121, 31, 21], 1e-3).write_stellarcollapse(&table, 0.0).unwrap();
+    let values = dir.join("bns.values");
+    let rf = crate::runfile::parse(&fuka_file(GRID, &values, "", &table_fluid(&table), TABLE_REST)).unwrap();
+    let eos = table_eos_of(&rf);
+    let stars = two_stars(&eos, 0.0);
+    write_values(&rf, &dir, &values, &stars, &eos, "grhayl_eos_tabulated");
+    let d = LoreneData::read(&values).unwrap();
+    let (dp, de, dy) = eos_mismatch(&d, &eos);
+    let (rp, re, ry) = eos_mismatch_raw(&d, &eos);
+    println!("FUKA-like data at a kink: against GRHayL's lookup |dp/p| {dp:.2e}, |d eps| {de:.2e}, |d Ye| {dy:.2e}; against the slice |dp/p| {rp:.2e}, |d eps| {re:.2e}, |d Ye| {ry:.2e}");
+    assert!(dp < 1e-10 && de < 1e-12 && dy < 1e-13);
+    assert!(rp > 0.01 && ry > 1e-4, "the kink lies inside the stars: {rp} {ry}");
+    let spec = rf.initial_data.imported().unwrap();
+    assert_eq!(spec.fuka.as_ref().unwrap().eos_tolerance, 0.01);
+    let (d2, _) = LoreneData::load(&spec).unwrap();
+    let desc = d2.describe();
+    assert!(desc.contains("GRHayL's 1D lookup") && desc.contains("against the evolution's own cold slice"), "{desc}");
+    let Eos::Tabulated(t) = &eos else { unreachable!() };
+    for s in d2.samples.iter().filter(|s| s.rho > 0.0) {
+        assert!((s.p / t.table.cold_pressure(s.rho) - 1.0).abs() < 1e-14);
+    }
+    // the same data checked as another EOS type (compared with the slice itself): refused
+    let mut other = RawFuka::read(&values).unwrap();
+    other.eos_type = "Cold_Table".into();
+    other.write(&values).unwrap();
+    assert!(LoreneData::load(&spec).unwrap_err().contains("not the same equation of state"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// The run file's keys with a table: one level runs on the cell-centred fluid, the polytrope's `gamma` is refused
 /// beside it, and the table is one of the checkpoint identity's inputs (as the values file is).
 #[test]
