@@ -144,6 +144,20 @@
 //! ```
 //! The equation of state is the data set's polytrope (Γ and K from the file), evolved as a Γ-law gas.
 //!
+//! A binary neutron star imported from FUKA (0.10; see [`crate::fuka`]): the same keys with `kind = "fuka"`,
+//! `initial_gauge = "fuka"`, the values of `fuka-export` at the points of `roemer fuka-points`, and the evolution's
+//! equation of state, which the data must match (`eos_tolerance`, default 0.01, on the pressure). The kind is a
+//! registry entry with a build function (kept as [`InitialDataSpec::Other`], read by [`InitialDataSpec::imported`]):
+//! ```toml
+//! [initial_data]
+//! kind = "fuka"
+//! file = "bns.values"
+//! eos_tolerance = 0.01
+//! [fluid]                   # FUKA's Cold_PWPoly; or gamma = 2.0 in [initial_data] (a Γ-law)
+//! eos = "sly"
+//! gamma_th = 1.8
+//! ```
+//!
 //! Boson stars (roadmap 5i; [`crate::boson_star`], the field [`crate::complex_scalar`]) and Proca stars (5j;
 //! [`crate::proca::star`], the field [`crate::proca`]) are entries of the registry with build functions
 //! ([`crate::registry::builtin`]): their tables are kept as [`InitialDataSpec::Other`] and read by
@@ -382,6 +396,70 @@ fn fluid_eos(fl: &toml::Table) -> Result<Option<EosSpec>, String> {
     Ok(spec)
 }
 
+/// `kind = "lorene"` or `"fuka"` (`kind`): the keys of imported binary-neutron-star data (LORENE's; FUKA's add the
+/// evolution's equation of state: `[fluid] eos` and `gamma_th`, which the parser copies into the kept `[initial_data]`
+/// table, or `gamma`; and `eos_tolerance`).
+pub(crate) fn imported_spec(id: &toml::Table, kind: &str) -> Result<LoreneSpec, String> {
+    let fuka = kind == crate::fuka::KIND;
+    if fuka {
+        check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge", "star_centre", "eos", "gamma", "gamma_th", "eos_tolerance"])?;
+    } else {
+        check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge", "star_centre"])?;
+    }
+    let file = text(id, "initial_data", "file", "")?;
+    if file.is_empty() {
+        return Err(format!("[initial_data] kind = \"{kind}\" needs file = \"…\" (the values of {kind}-export)"));
+    }
+    let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
+    if rho_atm <= 0.0 {
+        return Err(format!("[initial_data] rho_atm = {rho_atm}: use a positive density"));
+    }
+    let gauge_from_data = match text(id, "initial_data", "initial_gauge", kind)? {
+        g if g == kind => true,
+        "standard" => false,
+        g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"{kind}\" (lapse and shift from the data set) or \"standard\" ([gauge] initial_lapse, zero shift)")),
+    };
+    let mut star_centres = Vec::new();
+    match id.get("star_centre") {
+        None => {}
+        Some(toml::Value::Array(a)) => {
+            for (i, v) in a.iter().enumerate() {
+                let sec = format!("initial_data.star_centre {}", i + 1);
+                let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
+                check_keys(t, &sec, &["position"])?;
+                star_centres.push(vec3(t, &sec, "position")?);
+            }
+        }
+        Some(_) => return Err("[initial_data] star_centre must be [[initial_data.star_centre]] tables".into()),
+    }
+    if !(star_centres.is_empty() || star_centres.len() == 2) {
+        return Err(format!("[[initial_data.star_centre]]: {} given; a {} binary has two stars", star_centres.len(), if fuka { "FUKA" } else { "LORENE" }));
+    }
+    let fuka = if fuka {
+        // the evolution's equation of state: a piecewise polytrope ([fluid] eos, gamma_th, copied here by the
+        // parser), or the Γ-law of `gamma`
+        let eos = fluid_eos(id)?;
+        if eos.is_some() && id.contains_key("gamma") {
+            return Err("[initial_data] gamma describes the single polytrope: leave gamma out with [fluid] eos".into());
+        }
+        let gamma = num(id, "initial_data", "gamma", Some(0.0))?;
+        if eos.is_none() && gamma == 0.0 {
+            return Err("[initial_data] kind = \"fuka\" needs the evolution's equation of state, which FUKA's must match: [fluid] eos = \"…\" or [fluid.eos] kind = \"piecewise\" (a piecewise polytrope, as FUKA's Cold_PWPoly), or gamma in [initial_data] (a single polytrope as a Γ-law gas)".into());
+        }
+        if eos.is_none() && !(gamma > 1.0 && gamma < 3.0) {
+            return Err(format!("[initial_data] gamma = {gamma}: use 1 < gamma < 3"));
+        }
+        let eos_tolerance = num(id, "initial_data", "eos_tolerance", Some(0.01))?;
+        if !(eos_tolerance > 0.0 && eos_tolerance < 1.0) {
+            return Err(format!("[initial_data] eos_tolerance = {eos_tolerance}: use 0 < eos_tolerance < 1 (a relative difference of the pressures)"));
+        }
+        Some(FukaSpec { eos, gamma, eos_tolerance })
+    } else {
+        None
+    };
+    Ok(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data, star_centres, fuka })
+}
+
 /// With `[fluid] eos`, the single polytrope's `keys` of the star section `t` are refused.
 fn no_polytrope_keys(t: &toml::Table, sec: &str, keys: &[&str], eos: &Option<EosSpec>) -> Result<(), String> {
     if let (Some(e), Some(k)) = (eos, keys.iter().find(|k| t.contains_key(**k))) {
@@ -418,10 +496,12 @@ pub struct StarSpec {
     pub velocity: [f64; 3],
 }
 
-/// `kind = "lorene"`: a binary neutron star imported from LORENE ([`crate::lorene`]).
-#[derive(Clone, Debug, PartialEq)]
+/// `kind = "lorene"`: a binary neutron star imported from LORENE ([`crate::lorene`]); also the parsed form of
+/// `kind = "fuka"` ([`crate::fuka`]: the same three steps with FUKA's exporter, `fuka` set), which the run file keeps
+/// as the registry's [`InitialDataSpec::Other`] and [`InitialDataSpec::imported`] reads.
+#[derive(Clone, PartialEq)]
 pub struct LoreneSpec {
-    /// The values file of `lorene-export`.
+    /// The values file of `lorene-export` (or `fuka-export`).
     pub file: String,
     pub rho_atm: f64,
     /// The initial lapse and shift: from the data set (true), or `[gauge] initial_lapse` and zero shift (false).
@@ -429,6 +509,47 @@ pub struct LoreneSpec {
     /// The stars' centres (`[[initial_data.star_centre]] position`), needed before the values are evaluated by
     /// boxes that follow the stars and by the `track` observer; empty when not given.
     pub star_centres: Vec<[f64; 3]>,
+    /// `kind = "fuka"`: the evolution's equation of state and how closely the data must agree with it; None for
+    /// LORENE (whose polytrope comes from the data set).
+    pub fuka: Option<FukaSpec>,
+}
+
+impl LoreneSpec {
+    /// The run file's kind: "lorene" or "fuka".
+    pub fn kind(&self) -> &'static str {
+        if self.fuka.is_some() { crate::fuka::KIND } else { "lorene" }
+    }
+
+    /// The command that prints the stars' centres, for messages.
+    pub fn centres_command(&self) -> &'static str {
+        if self.fuka.is_some() { "fuka-export --centres ID.info" } else { "lorene-export --centres RESU.d" }
+    }
+}
+
+/// A LORENE spec prints as the derived form before FUKA's import (0.10) did.
+impl std::fmt::Debug for LoreneSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("LoreneSpec");
+        d.field("file", &self.file).field("rho_atm", &self.rho_atm).field("gauge_from_data", &self.gauge_from_data).field("star_centres", &self.star_centres);
+        if let Some(x) = &self.fuka {
+            d.field("fuka", x);
+        }
+        d.finish()
+    }
+}
+
+/// `kind = "fuka"` (roadmap 0.10): the fluid's equation of state, which FUKA's data must agree with. FUKA states
+/// its own (a polytrope, a cold 1D table, or a stellarcollapse table through GRHayL) only by name; the run file
+/// gives the evolution's: a piecewise polytrope (`[fluid] eos`, `gamma_th`), or a single polytrope evolved as the
+/// Γ-law gas of `[initial_data] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FukaSpec {
+    /// The evolution's EOS from `[fluid]`; None: the Γ-law of `gamma`.
+    pub eos: Option<EosSpec>,
+    pub gamma: f64,
+    /// The largest relative difference between the data's pressure and the evolution EOS's (cold, β-equilibrated)
+    /// pressure at the data's density allowed (over the points above 10⁻³ of the largest density).
+    pub eos_tolerance: f64,
 }
 
 /// The `[initial_data]` section. Its `Debug` form is part of a run's checkpoint identity
@@ -472,9 +593,24 @@ impl InitialDataSpec {
         }
     }
 
-    /// A star whose fluid is evolved (`tov`, `stars`, or `xcts` with a star).
+    /// A star whose fluid is evolved (`tov`, `stars`, `lorene`, `fuka`, or `xcts` with a star).
     pub fn is_star(&self) -> bool {
-        matches!(self, Self::Tov { .. } | Self::Stars { .. } | Self::Lorene(_)) || matches!(self, Self::Xcts(x) if x.star.is_some())
+        matches!(self, Self::Tov { .. } | Self::Stars { .. } | Self::Lorene(_)) || matches!(self, Self::Xcts(x) if x.star.is_some()) || self.is_fuka()
+    }
+
+    /// `kind = "fuka"` (kept as the registry's [`Self::Other`]).
+    pub fn is_fuka(&self) -> bool {
+        matches!(self, Self::Other { kind, .. } if kind == crate::fuka::KIND)
+    }
+
+    /// Imported binary-neutron-star data: `kind = "lorene"`, or `kind = "fuka"` read from its table (checked when
+    /// the run file was read) with the `fuka` part set; None for other kinds.
+    pub fn imported(&self) -> Option<LoreneSpec> {
+        match self {
+            Self::Lorene(l) => Some(l.clone()),
+            Self::Other { kind, table } if kind == crate::fuka::KIND => imported_spec(table, crate::fuka::KIND).ok(),
+            _ => None,
+        }
     }
 
     /// The stars' initial positions (`tov`: the origin; `stars`: each star's; `lorene`: the centres given in the
@@ -484,6 +620,7 @@ impl InitialDataSpec {
             Self::Tov { .. } => vec![[0.0; 3]],
             Self::Stars { stars, .. } => stars.iter().map(|s| s.position).collect(),
             Self::Lorene(x) => x.star_centres.clone(),
+            Self::Other { .. } => self.imported().map_or_else(Vec::new, |x| x.star_centres),
             _ => Vec::new(),
         }
     }
@@ -1128,39 +1265,7 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
             };
             InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge })
         }
-        "lorene" => {
-            check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge", "star_centre"])?;
-            let file = text(id, "initial_data", "file", "")?;
-            if file.is_empty() {
-                return Err("[initial_data] kind = \"lorene\" needs file = \"…\" (the values of lorene-export)".into());
-            }
-            let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
-            if rho_atm <= 0.0 {
-                return Err(format!("[initial_data] rho_atm = {rho_atm}: use a positive density"));
-            }
-            let gauge_from_data = match text(id, "initial_data", "initial_gauge", "lorene")? {
-                "lorene" => true,
-                "standard" => false,
-                g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"lorene\" (lapse and shift from the data set) or \"standard\" ([gauge] initial_lapse, zero shift)")),
-            };
-            let mut star_centres = Vec::new();
-            match id.get("star_centre") {
-                None => {}
-                Some(toml::Value::Array(a)) => {
-                    for (i, v) in a.iter().enumerate() {
-                        let sec = format!("initial_data.star_centre {}", i + 1);
-                        let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
-                        check_keys(t, &sec, &["position"])?;
-                        star_centres.push(vec3(t, &sec, "position")?);
-                    }
-                }
-                Some(_) => return Err("[initial_data] star_centre must be [[initial_data.star_centre]] tables".into()),
-            }
-            if !(star_centres.is_empty() || star_centres.len() == 2) {
-                return Err(format!("[[initial_data.star_centre]]: {} given; a LORENE binary has two stars", star_centres.len()));
-            }
-            InitialDataSpec::Lorene(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data, star_centres })
-        }
+        "lorene" => InitialDataSpec::Lorene(imported_spec(id, "lorene")?),
         "" => return Err("[initial_data] kind is required".into()),
         // an extension's kind: its keys checked against its entry, then built (checks only); kept unparsed
         other => {
@@ -1168,6 +1273,15 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
             crate::registry::check_keys(id, "initial_data", other, e.keys, &["kind"])?;
             let mut t = id.clone();
             t.remove("kind");
+            // FUKA's data are checked against the evolution's equation of state, which `[fluid]` gives: kept with
+            // the data's table (so its parsed form, and the checkpoint identity, hold it)
+            if other == crate::fuka::KIND && eos.is_some() {
+                for k in ["eos", "gamma_th"] {
+                    if let Some(v) = fl.get(k) {
+                        t.insert(k.into(), v.clone());
+                    }
+                }
+            }
             build(&t).map_err(|err| format!("[initial_data] {other}: {err}"))?;
             InitialDataSpec::Other { kind: other.to_string(), table: t }
         }
@@ -1310,9 +1424,14 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
             InitialDataSpec::Punctures(p, _) => p.len(),
             InitialDataSpec::Xcts(x) if !x.black_holes.is_empty() => x.black_holes.len(),
             InitialDataSpec::Tov { .. } | InitialDataSpec::Stars { .. } => initial_data.star_positions().len(),
-            InitialDataSpec::Lorene(x) if !x.star_centres.is_empty() => x.star_centres.len(),
-            InitialDataSpec::Lorene(_) => return Err("[grid] follow with kind = \"lorene\" needs the stars' centres: two [[initial_data.star_centre]] entries (lorene-export --centres RESU.d prints them)".into()),
-            _ => return Err("[grid] follow needs initial_data kind = \"punctures\" (or \"xcts\" with black holes) or stars (\"tov\", \"stars\", \"lorene\")".into()),
+            _ if initial_data.imported().is_some() => {
+                let x = initial_data.imported().expect("imported data");
+                if x.star_centres.is_empty() {
+                    return Err(format!("[grid] follow with kind = \"{}\" needs the stars' centres: two [[initial_data.star_centre]] entries ({} prints them)", x.kind(), x.centres_command()));
+                }
+                x.star_centres.len()
+            }
+            _ => return Err("[grid] follow needs initial_data kind = \"punctures\" (or \"xcts\" with black holes) or stars (\"tov\", \"stars\", \"lorene\", \"fuka\")".into()),
         };
         if let Follow::Puncture(k) = f {
             if k > n {
@@ -1604,7 +1723,7 @@ radius = 10.0
     fn lorene_initial_data() {
         let base = "format = 2\n[grid]\nspacing = 1.0\npoints = 61\n[evolution]\nt_end = 1.0\n[initial_data]\nkind = \"lorene\"\n";
         let rf = parse(&format!("{base}file = \"bns.values\"\n")).unwrap();
-        assert_eq!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { file: "bns.values".into(), rho_atm: 1e-10, gauge_from_data: true, star_centres: Vec::new() }));
+        assert_eq!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { file: "bns.values".into(), rho_atm: 1e-10, gauge_from_data: true, star_centres: Vec::new(), fuka: None }));
         assert!(rf.initial_data.is_star());
         let rf = parse(&format!("{base}file = \"b\"\nrho_atm = 1e-9\ninitial_gauge = \"standard\"\n")).unwrap();
         assert!(matches!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { rho_atm: 1e-9, gauge_from_data: false, .. })));
