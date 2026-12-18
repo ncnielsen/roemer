@@ -946,6 +946,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 18 Dec 2026, 10:08: FUKA 3.0 RC (FUKA-ID/fuka PR #19, c428d62; MUMPS 5.9.2 + 64-bit METIS/ParMETIS/Scotch via spack) compared with 2.4.5 on our cases (data_recipe/FUKA3_COMPARISON.md): Newton–Krylov equals the exact sparse solve to 5e-11; Γ = 2 res 11 Ω agrees with 2.4.5 to 1.9e-6 (res 9: 4.1e-4, different setups' truncation); APR res 9 Ω 4.2e-5, M_b 3.6e-4. Time and memory on iconia: Γ = 2 res 9 → 11 272 s / 26 GB (2.4.5 patched: 5.5 h / 88 GB), APR res 9 392 s / 28 GB (3 h 33 min). Stock 2.4.5's APR res 9 finished too (08:56). Reply to the FUKA maintainer drafted for the Author.
 - 18 Dec 2026, 08:27: the Author confirmed: the frontier study (Wen et al. reproduction) stays 0.10's release gate; the light extension is still published at 0.10 (D24 stands).
 - 18 Dec 2026, 08:25: **priority change (the Author): the rotating-light study goes back in the queue; the general product comes first, up to and including 1.0** (0.10 → 0.11 → 0.12 → 1.0). The light extension's code (S1–S5, merged) stays in main as the registry's first real extension and its tests keep running; no V-runs and no further study work until the Author resumes it.
 - 18 Dec 2026, 07:05: the Author sent the FUKA email (the five copies of the Jacobian, the low-memory patch, the validation); a pull request only if the maintainers want it.
