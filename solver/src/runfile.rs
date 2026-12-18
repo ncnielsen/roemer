@@ -26,7 +26,7 @@
 //! puncture_points = 17     # each puncture also tags a box of this many points around it (default: chain_points with chains_from, else 0)
 //! boundary = "radiative"   # or "periodic"
 //! [initial_data]
-//! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", or a kind a study provides (its keys kept as a table)
+//! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", or a kind an extension provides (its keys kept as a table)
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
@@ -45,7 +45,7 @@
 //! courant = 0.25
 //! dissipation = 0.1
 //! [[observe]]
-//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers"
+//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "noether"
 //! every = 1.0
 //! [[observe]]
 //! kind = "fields"          # 3D output for ParaView/VisIt (XDMF + HDF5), crate::fields_output
@@ -143,6 +143,32 @@
 //! position = [15.23681, 0.0, 0.0]
 //! ```
 //! The equation of state is the data set's polytrope (Γ and K from the file), evolved as a Γ-law gas.
+//!
+//! Boson stars (roadmap 5i; [`crate::boson_star`], the field [`crate::complex_scalar`]) and Proca stars (5j;
+//! [`crate::proca::star`], the field [`crate::proca`]) are entries of the registry with build functions
+//! ([`crate::registry::builtin`]): their tables are kept as [`InitialDataSpec::Other`] and read by
+//! [`crate::boson_star::BosonStarSpec::from_table`] and [`crate::proca::star::ProcaStarSpec::from_table`]; every box
+//! carries the field. The observer `noether` (t, the Noether charge, the largest amplitude) goes with either.
+//! ```toml
+//! [initial_data]
+//! kind = "boson_star"
+//! potential = "solitonic"  # "mini", "self-interacting" (lambda), "solitonic" (sigma0)
+//! sigma0 = 0.2
+//! superposition = "adjusted"   # two stars: Helfer et al. 2021 eq. 45 (default) or "plain"
+//! [[initial_data.star]]
+//! central_amplitude = 0.17
+//! position = [-16.0, 0.0, 0.0]
+//! velocity = [0.1, 0.0, 0.0]
+//! phase = 0.0
+//! ```
+//! ```toml
+//! [initial_data]
+//! kind = "proca_star"
+//! kappa = 1.0              # damping of the Gauss constraint (default 1)
+//! [[initial_data.star]]
+//! frequency = 0.9          # or central_potential = |Φ_c| (physical units)
+//! position = [0.0, 0.0, 0.0]
+//! ```
 //!
 //! Format 1 files are not read.
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
@@ -422,7 +448,8 @@ pub enum InitialDataSpec {
     Stars { gamma: f64, rho_atm: f64, stars: Vec<StarSpec>, eos: Option<EosSpec> },
     /// A binary neutron star imported from LORENE.
     Lorene(LoreneSpec),
-    /// A kind provided by a study crate: its name and the section's other keys, unparsed.
+    /// A kind with a registry build function: an extension's, or the built-in `boson_star` and `proca_star`
+    /// ([`crate::registry::builtin`]); its name and the section's other keys, unparsed (checked when read).
     Other { kind: String, table: toml::Table },
 }
 
@@ -642,7 +669,7 @@ fn table<'a>(root: &'a toml::Table, name: &str) -> Result<&'a toml::Table, Strin
     }
 }
 
-fn check_keys(t: &toml::Table, section: &str, allowed: &[&str]) -> Result<(), String> {
+pub(crate) fn check_keys(t: &toml::Table, section: &str, allowed: &[&str]) -> Result<(), String> {
     for k in t.keys() {
         if !allowed.contains(&k.as_str()) {
             return Err(format!("[{section}]: unknown key '{k}' (allowed: {})", allowed.join(", ")));
@@ -651,7 +678,7 @@ fn check_keys(t: &toml::Table, section: &str, allowed: &[&str]) -> Result<(), St
     Ok(())
 }
 
-fn num(t: &toml::Table, section: &str, key: &str, default: Option<f64>) -> Result<f64, String> {
+pub(crate) fn num(t: &toml::Table, section: &str, key: &str, default: Option<f64>) -> Result<f64, String> {
     match t.get(key) {
         Some(toml::Value::Float(v)) => Ok(*v),
         Some(toml::Value::Integer(v)) => Ok(*v as f64),
@@ -682,7 +709,7 @@ fn int(t: &toml::Table, section: &str, key: &str, default: Option<usize>) -> Res
     }
 }
 
-fn text<'a>(t: &'a toml::Table, section: &str, key: &str, default: &'a str) -> Result<&'a str, String> {
+pub(crate) fn text<'a>(t: &'a toml::Table, section: &str, key: &str, default: &'a str) -> Result<&'a str, String> {
     match t.get(key) {
         Some(toml::Value::String(s)) => Ok(s),
         Some(_) => Err(format!("[{section}] {key} must be a string")),
@@ -690,7 +717,7 @@ fn text<'a>(t: &'a toml::Table, section: &str, key: &str, default: &'a str) -> R
     }
 }
 
-fn vec3(t: &toml::Table, section: &str, key: &str) -> Result<[f64; 3], String> {
+pub(crate) fn vec3(t: &toml::Table, section: &str, key: &str) -> Result<[f64; 3], String> {
     match t.get(key) {
         None => Ok([0.0; 3]),
         Some(toml::Value::Array(a)) if a.len() == 3 => {
