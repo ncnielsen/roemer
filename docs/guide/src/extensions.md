@@ -324,6 +324,13 @@ their matter lives in the core crates, where the GPU crate knows its device func
 list of extensions. Their code (`solver/src/registry/builtin.rs`, `fields`) is a good second example after the one
 above.
 
+FUKA's binary-neutron-star data (`kind = "fuka"`, 0.10) are the one built-in entry with a build function that is
+not vacuum: `fuka::FukaImport` parses the table (with the evolution's equation of state, which the parser copies
+from `[fluid]` into it), describes the data set and gives the stars' centres as its `positions`, so that chains of
+boxes are laid out about them; the fluid systems (`point_star`, `fluid_tree`) fill the boxes from the data on
+LORENE's import path (`runfile::InitialDataSpec::imported`), and the values file is hashed into the checkpoint's
+`[inputs]` as LORENE's is. Extensions can't register fluid initial data yet (below).
+
 ### A built-in table with state: `[neutrinos]`
 
 The neutrino physics of 0.10 (leakage and the M1 transport, [Neutrinos](neutrinos.md)) is the first table moved

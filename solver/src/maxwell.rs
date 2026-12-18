@@ -184,6 +184,12 @@ impl EmConstraints {
 /// grid's two outermost layers left out (the stencil). D_iV^i = γ^{-1/2} ∂_i(√γ V^i) with fourth-order centred
 /// differences of √γ V^i, √γ = (det γ̃_ij/χ³)^{1/2}. Cheap (one pass, no allocation); runs in parallel over x.
 pub fn em_constraints(grid: &crate::z4c_grid::Z4cGrid, centre: [f64; 3], radius: f64) -> EmConstraints {
+    em_constraints_where(grid, centre, radius, &|_| true)
+}
+
+/// [`em_constraints`] over the points of the ball for which `keep(x)` holds (`x` in the grid's own coordinates):
+/// on a hierarchy of boxes, each point measured once, on the finest box that holds its stencil.
+pub fn em_constraints_where(grid: &crate::z4c_grid::Z4cGrid, centre: [f64; 3], radius: f64, keep: &(dyn Fn([f64; 3]) -> bool + Sync)) -> EmConstraints {
     use crate::z4c::{Z_CHI, Z_GT};
     use crate::z4c_grid::{Z_B, Z_E};
     use rayon::prelude::*;
@@ -213,7 +219,7 @@ pub fn em_constraints(grid: &crate::z4c_grid::Z4cGrid, centre: [f64; 3], radius:
                 for iz in 2..nz.saturating_sub(2) {
                     let x = grid.point(ix, iy, iz);
                     let r2: f64 = (0..3).map(|k| (x[k] - centre[k]).powi(2)).sum();
-                    if r2 > r2max {
+                    if r2 > r2max || !keep(x) {
                         continue;
                     }
                     let (g, s) = sqrt_g(ix, iy, iz);

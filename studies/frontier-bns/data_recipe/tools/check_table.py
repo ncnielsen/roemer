@@ -44,7 +44,13 @@ GRHAYL_NEEDS = ["Abar", "cs2", "dedt", "dpderho", "dpdrhoe", "energy_shift", "en
                 "pointsrho", "pointstemp", "pointsye", "r", "Xa", "Xh", "Xn", "Xp", "ye", "Zbar"]
 
 PAPER = dict(rho=(113.0, 1.05e16), T=(7.3e-4, 251.0), ye=(0.005, 0.655))
-TABLE_III = dict(R14=12.18, Mmax=2.212, Rmax=9.88, nc14=2.85, yc14=0.110)
+TABLE_III = dict(R14=12.18, Mmax=2.212, Rmax=10.41, nc14=2.85, yc14=0.110)
+# Table III of Schneider et al. 2019 (arXiv:1901.09652 v1) matches the table only with the 20 MeV/baryon energy_shift
+# left inside the energy density, and its APRLDP R_max is swapped with the APR column (10.41 km, read from the paper's
+# figure mr_M.pdf). So Table III is checked in the paper's convention (shift kept), and the physical TOV (shift
+# subtracted) against our own reference, which Wen et al. 2026 (Omega_K, f_0 of the 1.35 Msun star) support.
+# (Investigation of 18 Dec 2026; see README item 5.)
+PHYSICAL = dict(R14=12.478, Mmax=2.248, Rmax=10.63, R135=12.50)
 
 
 def scalar(f, name):
@@ -260,20 +266,33 @@ def main():
         print("h < 1 everywhere: check energy_shift")
         bad += 1
 
-    print(f"\n== TOV (cold slice; Schneider et al. 2019, Table III, APRLDP)")
+    print(f"\n== TOV in the paper's convention (energy_shift kept in eps; Schneider et al. 2019, Table III)")
+    sl_p = dict(sl); sl_p['eps'] = sl['eps'] + t.shift
+    mr_p = mass_radius(sl_p, rho[0]); kp = int(np.argmax(mr_p[:, 1]))
+    r14p = at_mass(mr_p, 1.4)
+    if r14p:
+        ncp = r14p[0] / M_N * 1e-39 / N_SAT
+        print(f"M_max = {mr_p[kp, 1]:.4f} (Table III {TABLE_III['Mmax']}), R(1.4) = {r14p[1]:.3f} km "
+              f"(Table III {TABLE_III['R14']}; 12.18-12.26 depending on the surface), n_c(1.4) = {ncp:.3f} n_sat "
+              f"(Table III {TABLE_III['nc14']})")
+        if abs(mr_p[kp, 1] - TABLE_III['Mmax']) > 0.01 or abs(ncp - TABLE_III['nc14']) > 0.03 or r14p[1] > 12.30:
+            print("  WARNING: the EOS does not match Schneider et al.'s Table III")
+            bad += 1
+
+    print(f"\n== TOV (cold slice, physical: energy_shift subtracted)")
     mr = mass_radius(sl, rho[0])
     k = int(np.argmax(mr[:, 1]))
     Mmax, Rmax = mr[k, 1], mr[k, 2]
     print(f"M_max = {Mmax:.4f} Msun at R = {Rmax:.3f} km, rho_c = {mr[k, 0]:.3e}   "
-          f"(Table III: {TABLE_III['Mmax']} at {TABLE_III['Rmax']} km)")
+          f"(reference {PHYSICAL['Mmax']} at {PHYSICAL['Rmax']} km)")
     r14 = at_mass(mr, 1.4)
     if r14:
         rc, R, Mb, yc = r14
         nc = rc / M_N * 1e-39 / N_SAT
         print(f"M = 1.4 : R = {R:.3f} km, n_c = {nc:.3f} n_sat, Ye_c = {yc:.3f}, M_b = {Mb:.4f}   "
-              f"(Table III: R {TABLE_III['R14']} km, n_c {TABLE_III['nc14']}, y_c {TABLE_III['yc14']})")
-        if abs(R - TABLE_III["R14"]) > 0.1 or abs(Mmax - TABLE_III["Mmax"]) > 0.01:
-            print("  WARNING: more than 0.1 km / 0.01 Msun from Table III")
+              f"(reference R {PHYSICAL['R14']} km)")
+        if abs(R - PHYSICAL["R14"]) > 0.05 or abs(Mmax - PHYSICAL["Mmax"]) > 0.01:
+            print("  WARNING: more than 0.05 km / 0.01 Msun from the reference")
             bad += 1
     r135 = at_mass(mr, 1.35)
     if r135:

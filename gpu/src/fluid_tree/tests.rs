@@ -667,6 +667,71 @@ count = 8
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// GR32: FUKA's import on the GPU (0.10, `kind = "fuka"`, the registry's entry): a synthetic binary in
+    /// fuka-export's format (two TOV stars of SLy with Γ_th = 1.8, at x = ∓9 moving with v_y = ±0.3, written in FUKA's
+    /// units), the evolution's SLy in `[fluid]` checked against it, one chain of boxes per star about the run file's
+    /// centres, coupled to Z4c, tracked: the GPU run, straight and stopped and resumed, writes the processor's series
+    /// bit for bit.
+    #[test]
+    fn gpu_fuka_chains_follow_and_match_cpu() {
+        use numerical_relativity::fluid_tree::stars::MovingStar;
+        use numerical_relativity::fuka::{km_per_unit, RawFuka};
+        use numerical_relativity::lorene::{points_of, write_points_in};
+        if !gpu_available() {
+            println!("GR32 skipped: no GPU device");
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("nr_gpu_fuka_chains_{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let values = base.join("bns.values");
+        let text = format!(
+            r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 41
+levels = 2
+chains_from = 1
+chain_points = 21
+[initial_data]
+kind = "fuka"
+file = "{}"
+[[initial_data.star_centre]]
+position = [-9.0, 0.0, 0.0]
+[[initial_data.star_centre]]
+position = [9.0, 0.0, 0.0]
+[fluid]
+eos = "sly"
+gamma_th = 1.8
+[evolution]
+t_end = 2.0
+[[observe]]
+kind = "fluid"
+every = 0.5
+[[observe]]
+kind = "track"
+every = 0.5
+[[observe]]
+kind = "constraints"
+every = 1.0
+r_out = 4.0
+"#,
+            values.display()
+        );
+        let rf = numerical_relativity::runfile::parse(&text).unwrap();
+        let pp = base.join("bns.points");
+        write_points_in(&pp, &points_of(&rf).unwrap(), km_per_unit()).unwrap();
+        let eos = numerical_relativity::eos::Eos::Hybrid(numerical_relativity::eos::Hybrid { cold: numerical_relativity::eos::PiecewisePolytrope::builtin("sly").unwrap(), gamma_th: 1.8 });
+        let tov = || numerical_relativity::fluid3d::Tov::solve_eos(&eos, 0.0, 1.28e-3);
+        let stars = [MovingStar { tov: tov(), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.3, 0.0] }, MovingStar { tov: tov(), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
+        RawFuka::synthetic_binary(&pp, &stars, &eos, "Cold_PWPoly").unwrap().write(&values).unwrap();
+        let o = compare_runs(&text, &base.join("run"), &["fluid", "track", "constraints"], &[], Some(3));
+        let tr = o.series("track").unwrap().rows.last().unwrap().clone();
+        println!("GR32 FUKA import (synthetic SLy binary), chains following, coupled: GPU and resumed GPU equal the processor; tracked at t = 2: {tr:?}");
+        assert!(o.attr("star").unwrap().contains("FUKA binary neutron star"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// GR17: the benchmark's combination on a small layout (Study 4's run files, reduced): a synthetic binary in
     /// lorene-export's format, four levels with a common region of its own size (`common_points`) above one chain
     /// per star, WENO-Z, HLLC and the positivity limiter, the hydro-excision's threshold, and every observer of the

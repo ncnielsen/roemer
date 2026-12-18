@@ -3,6 +3,9 @@
 //! extensions`, the suggestions for misspelt names and the observers' key checks; the parser checks the built-in
 //! tables and initial-data kinds itself, with its messages of earlier releases.
 //!
+//! FUKA's binary-neutron-star data (`kind = "fuka"`, 0.10) are a built-in entry with a build function too, run by
+//! the fluid systems on LORENE's import path ([`imported`]).
+//!
 //! The fundamental fields of 0.11 ([`fields`]: boson stars, Proca stars and their `noether` observer) are built-in
 //! entries *with* build functions: they go through the same path as an extension's pieces (the parser keeps their
 //! tables as `InitialDataSpec::Other`, the runner builds them), and they are built in rather than an extension because
@@ -195,6 +198,7 @@ pub(super) fn registry() -> Registry {
         .and_then(|_| initial_data(&mut r))
         .and_then(|_| observers(&mut r))
         .and_then(|_| fields(&mut r))
+        .and_then(|_| imported(&mut r))
         .and_then(|_| crate::neutrinos::piece::register(&mut r))
         .expect("the built-in entries are distinct");
     r
@@ -267,4 +271,19 @@ fn noether(a: &super::ObserverArgs) -> Result<super::BuiltObserver, String> {
     let proca = matches!(&a.rf.initial_data, crate::runfile::InitialDataSpec::Other { kind, .. } if kind == "proca_star");
     let columns = if proca { ["t", "Q", "max_abs_Phi"] } else { ["t", "N", "max_abs_phi"] };
     Ok(super::BuiltObserver { columns: columns.iter().map(|c| c.to_string()).collect(), observer: Box::new(Noether { proca }) })
+}
+
+/// Imported binary-neutron-star data from FUKA (roadmap 0.10, [`crate::fuka`]): `kind = "fuka"`, an entry with a build
+/// function ([`crate::fuka::FukaImport`]: the stars' centres as its positions, so that chains of boxes are laid out
+/// about them and follow them), evolved by the fluid systems on LORENE's import path (one level, or refined with
+/// fixed boxes or boxes that follow the stars), on the processor and the GPU.
+fn imported(r: &mut Registry) -> Result<(), String> {
+    r.initial_data(InitialDataEntry {
+        kind: crate::fuka::KIND,
+        keys: crate::fuka::KEYS,
+        systems: FLUIDS,
+        gpu: true,
+        doc: "a binary neutron star imported from FUKA (evaluated by fuka-export), checked against the evolution's equation of state",
+        build: Some(|t| Ok(Box::new(crate::fuka::FukaImport::from_table(t)?))),
+    })
 }

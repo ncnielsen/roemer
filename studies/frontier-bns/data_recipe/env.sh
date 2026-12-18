@@ -26,7 +26,7 @@ export HOME_KADATH
 export GRHAYL_ROOT
 # The software's repository (for tools/fuka-export, on origin/feat/fuka-import until merged).
 : "${TENSOR_DIR:=$HOME/git/tensor}"
-: "${FUKA_EXPORT_REF:=origin/feat/fuka-import}"
+: "${FUKA_EXPORT_REF:=origin/main}"
 
 # HDF5 (Debian/Ubuntu serial build).
 : "${HDF5_INC:=/usr/include/hdf5/serial}"

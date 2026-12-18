@@ -114,7 +114,9 @@ pub(crate) fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
 /// or a star with a tabulated EOS (roadmap 0.10: D Y_e is evolved by the cell-centred fluid only, so a table runs
 /// there on one level too).
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
-    let tabulated = matches!(&rf.initial_data, InitialDataSpec::Tov { eos: Some(e), .. } if e.table.is_some());
+    // (FUKA data with a table too: their Y_e is evolved by the cell-centred fluid)
+    let fuka_table = rf.initial_data.imported().and_then(|l| l.fuka).and_then(|f| f.eos).is_some_and(|e| e.table.is_some());
+    let tabulated = matches!(&rf.initial_data, InitialDataSpec::Tov { eos: Some(e), .. } if e.table.is_some()) || fuka_table;
     matches!(rf.initial_data, InitialDataSpec::Stars { .. }) || (rf.initial_data.is_star() && rf.grid.levels > 1) || tabulated
 }
 
@@ -332,6 +334,14 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::regis
             let data = crate::lorene::LoreneData::read(std::path::Path::new(&spec.file))?;
             for node in r.levels.iter_mut().flatten() {
                 fill_lorene(&mut node.grid, node.origin, &data, spec, lapse)?;
+            }
+        }
+        // FUKA's data (0.10): as LORENE's
+        InitialDataSpec::Other { kind, .. } if kind == crate::fuka::KIND => {
+            let spec = rf.initial_data.imported().ok_or("[initial_data] kind = \"fuka\": its keys")?;
+            let data = crate::lorene::LoreneData::read(std::path::Path::new(&spec.file))?;
+            for node in r.levels.iter_mut().flatten() {
+                fill_lorene(&mut node.grid, node.origin, &data, &spec, lapse)?;
             }
         }
         InitialDataSpec::Other { kind, .. } => match ext {
