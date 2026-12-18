@@ -446,3 +446,28 @@ equation-of-state trait: Γ-law and polytrope first, tabulated later.
 
 **Decisions (user, 11 Dec 2026):** reconstruction starts at 2nd order (PLM with MC limiter; PPM/WENO5
 later); Γ-law and polytropic equations of state only in the first fluids release; fluids in **0.3**.
+
+**As built in 0.10 (cleanup B7): one set of options for every fluid.**
+
+```rust
+// in fluid_options:
+pub struct FluidOptions { pub eos: Eos, pub rho_atm: f64, pub atmosphere: Atmosphere, pub scheme: FluidScheme }
+impl FluidOptions {
+    pub fn new(eos: impl Into<Eos>, rho_atm: f64) -> Self;   // atmosphere and scheme at the 0.8 defaults
+    // with_eos, with_rho_atm, with_atmosphere, with_failed_recovery,
+    // with_scheme, with_reconstruction, with_riemann, with_positivity
+}
+pub enum Eos { GammaLaw(GammaLaw), Hybrid(Hybrid), Tabulated(Tabulated) }   // in eos; GammaLaw moved from fluid
+pub struct FluidScheme { pub reconstruction: Reconstruction, pub riemann: Riemann, pub positivity: bool }
+pub struct Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery: FailedRecovery }
+
+Fluid3d::new(&grid, opts, prim)                                  // one level, points
+CellFluid::new(&grid, origin, opts, prim)                        // one box, cells
+FluidTree::new(tree, opts, prim, params, eps_ko, cowling)        // refined; the spacetime's own arguments
+```
+
+The options hold what a fluid is constructed with; what needs the fluid already set up (the magnetic field's
+vector potential from the pressure, the leakage's optical depths from sweeps, M1) is switched on afterwards with
+`enable_mhd`, `enable_leakage`, `enable_m1`, and the hydro-excision is set while the run goes (`set_excision`).
+Until 0.9: `new`/`with_scheme`/`with_atmosphere` ladders of up to nine positional arguments (the `with_*` remain one
+release, deprecated) and `fluid::GammaLaw` (a deprecated alias for one release). Run-file keys unchanged (B8).

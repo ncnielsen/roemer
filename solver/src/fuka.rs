@@ -445,7 +445,7 @@ pub fn eos_mismatch(d: &LoreneData, eos: &Eos) -> (f64, f64, f64) {
 pub fn adopt_eos(d: &mut LoreneData, spec: &crate::runfile::FukaSpec) -> Result<Eos, String> {
     let eos = match &spec.eos {
         Some(e) => e.build()?,
-        None => Eos::GammaLaw(crate::fluid::GammaLaw { gamma: spec.gamma }),
+        None => Eos::GammaLaw(crate::eos::GammaLaw { gamma: spec.gamma }),
     };
     let info = d.info.fuka.clone().expect("FUKA data");
     if let Some(t_cold) = cold_temperature(&eos)

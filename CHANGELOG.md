@@ -42,6 +42,24 @@ All notable changes are recorded here. The format follows
   same numerics; the checkpoint identities (v1 and v2) and the pump's are byte for byte as before (recorded for
   every repository run file and every gauge combination, `solver/tests/identity_v2_golden.rs`). The `Debug` form of
   `Z4cParams` is the new structure; no identity uses it any longer.
+- **One `FluidOptions` for every fluid** (interface cleanup B7): the constructor ladders `new`/`with_scheme`/
+  `with_atmosphere` (up to nine positional arguments) are one constructor per fluid taking
+  `fluid_options::FluidOptions { eos, rho_atm, atmosphere, scheme }`: `Fluid3d::new(&grid, opts, prim)`,
+  `CellFluid::new(&grid, origin, opts, prim)`, `FluidTree::new(tree, opts, prim, params, eps_ko, cowling)`. Build the
+  options with `FluidOptions::new(eos, rho_atm)` (the atmosphere and the scheme at their defaults, those before 0.9)
+  and `with_atmosphere`, `with_failed_recovery`, `with_scheme`, `with_reconstruction`, `with_riemann`,
+  `with_positivity`, `with_eos`, `with_rho_atm`; `options()` on each fluid gives them back, and
+  `runfile::EvolutionSpec::fluid_options(eos, rho_atm)` gives a run file's. `Fluid3d::new` now takes the scheme too
+  (before it was set through the `scheme` field after construction, which still works). The old `new` signatures
+  are gone; `Fluid3d::with_atmosphere`, `CellFluid::with_scheme`/`with_atmosphere` and
+  `FluidTree::with_scheme`/`with_atmosphere` stay one release as deprecated wrappers. The magnetic field, the
+  neutrino leakage and M1 are switched on after the construction as before (`enable_mhd`, `enable_leakage`,
+  `enable_m1`). The Γ-law moved into `eos`: `eos::GammaLaw` (with `GammaLaw::new(gamma)`); `fluid::GammaLaw` stays one
+  release as a deprecated alias. Run files keep their keys and parse to the same numerics; the checkpoint
+  identities (v1 and v2) are byte for byte as before, recorded for 30 more run files with the fluid's option
+  combinations (`solver/tests/identity_v2_golden.rs`), and the fluid's states for 66 combinations of equation of
+  state, atmosphere, scheme, Cowling or coupled, magnetic field and leakage are recorded bit for bit
+  (`solver/tests/fluid_options_golden.rs`).
 - `Z4cParams` has a new public field, `ko_shift_weight` (0 for the earlier behaviour): code that builds it with every
   field named must add it (or use `..Z4cParams::default()`).
 - An `[initial_data] kind` that no registered piece provides is refused when the file is read, with the kinds there

@@ -3,7 +3,8 @@
 //! the identity's state and numerics texts, as SHA-256 per file in `golden/identity_v2.txt`. The record also holds
 //! run files written here that use every gauge combination (lapse × shift, the formulations with damping, an `eta`
 //! given with a shift that has none, the shift-weighted dissipation, the pre-collapsed lapse); for those it also
-//! holds the version-1 strings, since the corpus has few gauges other than the default.
+//! holds the version-1 strings, since the corpus has few gauges other than the default. Before cleanup B7 (one
+//! `FluidOptions`) run files of a star with the fluid's option combinations were added the same way (`fluid:*`).
 //!
 //! Record with `ROEMER_GOLDEN_RECORD=1`; a type change must leave the record as it is (identities of existing runs
 //! never change).
@@ -62,6 +63,47 @@ fn gauges() -> Vec<(String, String, &'static str)> {
     out
 }
 
+const STAR: &str = "format = 2\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nrho_atm = 1e-10\n[evolution]\nt_end = 1.0\n";
+
+/// Run files with the fluid's option combinations (added before cleanup B7): (name, the `[fluid]` section with its
+/// subsections; the star gives no k and gamma, so that an equation of state may be named).
+fn fluids() -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for rec in ["mc", "wenoz", "ppm", "mp5"] {
+        for riemann in ["hlle", "hllc"] {
+            for pos in [false, true] {
+                out.push((format!("fluid:{rec}/{riemann}/{pos}"), format!("[fluid]\nreconstruction = \"{rec}\"\nriemann = \"{riemann}\"\npositivity = {pos}\n")));
+            }
+        }
+    }
+    out.push(("fluid:excision".into(), "[fluid]\nexcision_lapse = 0.3\n".into()));
+    out.push(("fluid:excision-off".into(), "[fluid]\nexcision_lapse = 0.0\n".into()));
+    for fr in ["atmosphere", "keep_density"] {
+        out.push((format!("fluid:atm/{fr}"), format!("[fluid.atmosphere]\nfailed_recovery = \"{fr}\"\n")));
+        out.push((
+            format!("fluid:atm/all/{fr}"),
+            format!("[fluid.atmosphere]\nthreshold = 10\nreset_below = 1e-7\ncold_below = 1e-5\npressure_floor = 1e-20\nprofile = {{ r0 = 6.0, power = 2 }}\nfailed_recovery = \"{fr}\"\n"),
+        ));
+    }
+    out.push(("fluid:atm/threshold".into(), "[fluid.atmosphere]\nthreshold = 1\n".into()));
+    out.push(("fluid:atm/profile".into(), "[fluid.atmosphere]\nprofile = { r0 = 60.0, power = 3 }\n".into()));
+    out.push(("fluid:eos/sly".into(), "[fluid]\neos = \"sly\"\ngamma_th = 1.8\nreconstruction = \"wenoz\"\n".into()));
+    out.push(("fluid:eos/piecewise".into(), "[fluid]\nriemann = \"hllc\"\n[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0]\ndensities = []\n".into()));
+    out.push(("fluid:mhd".into(), "[fluid]\nmhd = true\nb_max = 1e-4\n".into()));
+    out.push(("fluid:mhd/all".into(), "[fluid]\nmhd = true\na_b = 0.5\np_cut = 0.04\nn_s = 1\nxi = 0.3\nw_max = 20\np_limits = false\na_outer = \"fixed\"\nreconstruction = \"ppm\"\n[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n".into()));
+    out.push(("fluid:cowling".into(), "[fluid]\npositivity = true\n".into()));
+    out
+}
+
+fn fluid_file(name: &str, fl: &str) -> RunFile {
+    let mut text = STAR.to_string();
+    if name == "fluid:cowling" {
+        text = text.replace("[evolution]\n", "[evolution]\ncowling = true\n");
+    }
+    text += fl;
+    numerical_relativity::runfile::parse(&text).unwrap_or_else(|e| panic!("{text}\n{e}"))
+}
+
 fn gauge_file(g: &str, ev: &str) -> RunFile {
     let text = BASE.replace("[evolution]\n", &format!("[gauge]\n{g}[evolution]\n{ev}"));
     numerical_relativity::runfile::parse(&text).unwrap_or_else(|e| panic!("{text}\n{e}"))
@@ -95,6 +137,9 @@ fn current() -> Vec<(String, String)> {
     for (name, g, ev) in gauges() {
         out.push((name, line(&gauge_file(&g, ev), true)));
     }
+    for (name, fl) in fluids() {
+        out.push((name.clone(), line(&fluid_file(&name, &fl), true)));
+    }
     out
 }
 
@@ -103,7 +148,7 @@ fn identity_v2_is_unchanged_for_every_run_file_and_gauge() {
     let now = current();
     assert!(now.len() >= 60, "only {} entries", now.len());
     if std::env::var("ROEMER_GOLDEN_RECORD").is_ok_and(|v| v == "1") {
-        let mut out = String::from("# checkpoint identity v2: SHA-256 of the state and numerics texts per run file (gauge:* also v1 cpu, gpu); solver/tests/identity_v2_golden.rs\n");
+        let mut out = String::from("# checkpoint identity v2: SHA-256 of the state and numerics texts per run file (gauge:* and fluid:* also v1 cpu, gpu); solver/tests/identity_v2_golden.rs\n");
         for (n, l) in &now {
             out += &format!("{n} {l}\n");
         }
@@ -123,6 +168,6 @@ fn identity_v2_is_unchanged_for_every_run_file_and_gauge() {
     assert!(changed.is_empty(), "the identity changed for:\n{}", changed.join("\n"));
     assert!(missing.is_empty(), "entries without a record (record with ROEMER_GOLDEN_RECORD=1):\n{}", missing.join("\n"));
     for (n, _) in &table {
-        assert!(n.starts_with("gauge:") || root().join(n).exists(), "{n} is recorded but no longer exists: record again");
+        assert!(n.starts_with("gauge:") || n.starts_with("fluid:") || root().join(n).exists(), "{n} is recorded but no longer exists: record again");
     }
 }

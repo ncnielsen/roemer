@@ -1,4 +1,5 @@
 use super::*;
+use crate::fluid_options::FluidOptions;
 
 /// Two stars, one chain of boxes each (a small, short run): the run file parses, `check` describes the chains and
 /// the fluid's memory, the boxes start on the stars, and the run gives the observers' columns.
@@ -845,7 +846,7 @@ fn m1_counters_are_a_checkpoint_section() {
     use crate::registry::Physics;
     let p = pressure(1e-4, 5.0);
     let make = || {
-        let mut f = FluidTree::new(flat_tree(&[vec![(9, 0.1, [0.0; 3])]]), leak_eos(), 1e-10, move |_| [1e-4, 0.0, 0.0, 0.0, p], crate::z4c::Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(flat_tree(&[vec![(9, 0.1, [0.0; 3])]]), FluidOptions::new(leak_eos(), 1e-10), move |_| [1e-4, 0.0, 0.0, 0.0, p], crate::z4c::Z4cParams::default(), 0.1, true).unwrap();
         f.set_ye_with(|_, rho, lt| crate::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
         f.enable_mhd(crate::mhd::MhdParams::new(30.0), |x: [f64; 3], _| [-0.01 * x[1], 0.01 * x[0], 0.0]).unwrap();
         f.enable_m1(crate::m1::M1::default()).unwrap();
