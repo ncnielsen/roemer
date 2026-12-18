@@ -504,3 +504,96 @@ every = 0.4
     assert!(rho.iter().all(|r| (r / rho[0] - 1.0).abs() < 0.02), "{rho:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Neutrino leakage through a run file (roadmap 0.10): `[neutrinos] scheme = "leakage"` with a synthetic table (the
+/// leakage tests' composition) written in the stellarcollapse.org layout, a star heated by `pressure_factor` on two
+/// levels: the keys are checked (scheme, sweeps, processes, the table required, the observer refused without
+/// leakage), `check` describes the leakage, the `neutrinos` observer gives luminosities, and a run stopped with a
+/// checkpoint and resumed (the optical depths in the checkpoint) equals the run straight through bit for bit.
+#[test]
+fn leakage_from_a_run_file_stops_and_resumes_bit_for_bit() {
+    use crate::eos::tabulated::{model::IdealModel, synthetic};
+    let dir = std::env::temp_dir().join(format!("nr_leak_star_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let table = dir.join("synthetic_leak.h5");
+    let mut t = synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 41, 21], 1e-3);
+    t.set_composition(crate::neutrinos::model_composition);
+    t.write_stellarcollapse(&table, 0.0).unwrap();
+    let text = format!(
+        r#"
+format = 2
+[grid]
+spacing = 1.0
+points = 25
+levels = 2
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+rho_atm = 1e-10
+pressure_factor = 1.1
+[fluid.eos]
+kind = "tabulated"
+table = "{}"
+cold_temperature = 0.001
+atm_temperature = 0.001
+[neutrinos]
+scheme = "leakage"
+sweeps = 1
+[evolution]
+t_end = 1.2
+cowling = true
+[[observe]]
+kind = "fluid"
+every = 0.4
+[[observe]]
+kind = "neutrinos"
+every = 0.4
+"#,
+        table.display()
+    );
+    let rf = crate::runfile::parse(&text).unwrap();
+    // (`[neutrinos]` is a built-in table of the registry: kept in `sections`, read by `neutrinos::piece`)
+    assert_eq!(crate::neutrinos::piece::of(&rf).unwrap(), Some(crate::neutrinos::piece::NeutrinoSpec::Leakage(crate::neutrinos::Leakage::default())));
+    let d = describe(&rf);
+    println!("{d}");
+    assert!(d.contains("neutrinos: leakage") && d.contains("processes: beta, pair, plasmon, bremsstrahlung"), "{d}");
+    for (bad, want) in [
+        (text.replace("scheme = \"leakage\"", "scheme = \"m1\""), "planned"),
+        (text.replace("scheme = \"leakage\"", "scheme = \"magic\""), "\"leakage\" or \"none\""),
+        (text.replace("sweeps = 1", "sweeps = 0"), "at least 1"),
+        (text.replace("sweeps = 1", "processes = [\"urca\"]"), "'\"urca\"'"),
+        (text.replace("sweeps = 1", "foo = 1"), "unknown key 'foo'"),
+        (text.replace("[neutrinos]\nscheme = \"leakage\"\nsweeps = 1\n", ""), "neutrinos: needs [neutrinos]"),
+    ] {
+        let e = crate::runfile::parse(&bad).unwrap_err();
+        assert!(e.contains(want), "{e}");
+    }
+    let no_table = text.replace(&format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n", table.display()), "").replace("rho_atm = 1e-10", "rho_atm = 1e-10\nk = 100.0\ngamma = 2.0");
+    assert!(crate::runfile::parse(&no_table).unwrap_err().contains("needs a tabulated equation of state"));
+    let only_beta = crate::runfile::parse(&text.replace("sweeps = 1", "processes = [\"beta\"]")).unwrap();
+    let n = *crate::neutrinos::piece::of(&only_beta).unwrap().unwrap().rates();
+    assert!(n.beta && !n.pair && !n.plasmon && !n.bremsstrahlung);
+    let (a, b) = (dir.join("straight"), dir.join("resumed"));
+    run(&rf, "star", &a, &[], |_| {}).unwrap();
+    run_with(&rf, "star", &b, &[], &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(Some(2)), |_| {}).unwrap();
+    // the optical depths are a named section of the checkpoint
+    let ck = crate::checkpoint::read(&b.join("checkpoints/star.ckpt"), &|_| true).unwrap();
+    assert!(ck.section("leakage.tau").is_some_and(|s| s.as_f64().is_some_and(|v| !v.is_empty())));
+    run(&rf, "star", &b, &[], |_| {}).unwrap();
+    let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
+    for name in ["fluid", "neutrinos"] {
+        let (sa, sb) = (oa.series(name).unwrap(), ob.series(name).unwrap());
+        assert_eq!(sa.rows.len(), sb.rows.len());
+        for (ra, rb) in sa.rows.iter().zip(&sb.rows) {
+            assert!(ra.iter().zip(rb).all(|(x, y)| x.to_bits() == y.to_bits()), "{name}: {ra:?} vs {rb:?}");
+        }
+    }
+    let nu = oa.series("neutrinos").unwrap();
+    assert_eq!(nu.columns, ["t", "L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"]);
+    for r in &nu.rows {
+        println!("t = {:.2}: L = {:.3e} {:.3e} {:.3e} erg/s, mean energies {:.2} {:.2} {:.2} MeV", r[0], r[1], r[2], r[3], r[7], r[8], r[9]);
+        assert!(r.iter().all(|v| v.is_finite()) && r[1] > 0.0 && r[3] > 0.0);
+    }
+    assert!(oa.attr("neutrinos").is_some_and(|s| s.contains("initial optical depths")));
+    let _ = std::fs::remove_dir_all(&dir);
+}

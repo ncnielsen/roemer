@@ -101,6 +101,8 @@ pub struct FluidTree {
     /// The same for the flux of D Y_e (a tabulated EOS).
     own_ye: Vec<Vec<Option<FacesYe>>>,
     up_ye: Vec<Vec<Option<FacesYe>>>,
+    /// Neutrino leakage ([`crate::neutrinos`]; set by [`FluidTree::enable_leakage`]): its settings and constants.
+    pub leakage: Option<(crate::neutrinos::Leakage, [f64; crate::neutrinos::NP])>,
 }
 
 /// What a box needs from its parent while it steps.
@@ -193,7 +195,7 @@ impl FluidTree {
             }
         }
         let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
-        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new(), resets_covered: 0, resets_strong: 0, ring: None, ring_steps: Vec::new(), budget: FluidBudget::default() };
+        let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new(), leakage: None, resets_covered: 0, resets_strong: 0, ring: None, ring_steps: Vec::new(), budget: FluidBudget::default() };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
             for c in 0..ft.fluids[l].len() {
@@ -223,6 +225,11 @@ impl FluidTree {
     /// primitives, then the coarse cells under finer boxes from their children, as at the start: for initial data
     /// whose Y_e is not the cold slice's β-equilibrium (tests).
     pub fn set_ye(&mut self, ye: impl Fn([f64; 3]) -> f64) -> Result<(), String> {
+        self.set_ye_with(|x, _, _| ye(x))
+    }
+
+    /// [`FluidTree::set_ye`] with Y_e from `ye(x, ρ, y = ln T)` of each cell.
+    pub fn set_ye_with(&mut self, ye: impl Fn([f64; 3], f64, f64) -> f64) -> Result<(), String> {
         if !self.has_ye() {
             return Err("Y_e needs a tabulated equation of state".into());
         }
@@ -230,7 +237,7 @@ impl FluidTree {
             for p in 0..f.u.len() {
                 let rho_atm = f.rho_atm_at(p);
                 if f.q[p][0] > rho_atm {
-                    let y = ye(f.centre_of(p));
+                    let y = ye(f.centre_of(p), f.q[p][0], f.temp[p]);
                     f.set_ye(p, y);
                 }
             }
@@ -528,6 +535,10 @@ impl FluidTree {
 
     /// Advance box (l, i) and its subtree by `dt`.
     fn advance(&mut self, l: usize, i: usize, dt: f64, parent: Option<&Parent>) -> Result<(), String> {
+        // neutrino leakage, operator split at the start of the box's step (crate::neutrinos)
+        if self.leakage.is_some() {
+            self.leak_box(l, i, dt);
+        }
         let kids = self.children(l, i);
         let nc3 = self.fluids[l][i].u.len();
         self.own[l][i] = (self.reflux && !kids.is_empty()).then(|| zero_faces(nc3));
@@ -613,6 +624,16 @@ impl FluidTree {
                             sy += cf.dye[cf.idx(g + 2 * i + (d >> 2), g + 2 * j + ((d >> 1) & 1), g + 2 * k + (d & 1))];
                         }
                         pf.dye[pi] = 0.125 * sy;
+                    }
+                    if !cf.tau.is_empty() {
+                        let mut st = [0.0; crate::neutrinos::NTAU];
+                        for d in 0..8 {
+                            let q = cf.idx(g + 2 * i + (d >> 2), g + 2 * j + ((d >> 1) & 1), g + 2 * k + (d & 1));
+                            for v in 0..crate::neutrinos::NTAU {
+                                st[v] += cf.tau[q][v];
+                            }
+                        }
+                        pf.tau[pi] = std::array::from_fn(|v| 0.125 * st[v]);
                     }
                 }
             }
@@ -702,6 +723,11 @@ impl FluidTree {
     /// layers included, as the one-level fluid's rest mass includes its outer layers) and the active cells of the
     /// finer boxes, without the cells under a finer box. In a fixed order (levels, boxes, cells).
     pub fn composite_sum(&self, f: impl Fn(&CellFluid, usize, f64) -> f64) -> f64 {
+        self.composite_sum_at(|l, i, q, vol| f(&self.fluids[l][i], q, vol))
+    }
+
+    /// [`FluidTree::composite_sum`] with the box's level and index: `f(l, i, cell, volume)`.
+    pub fn composite_sum_at(&self, f: impl Fn(usize, usize, usize, f64) -> f64) -> f64 {
         let mut total = 0.0;
         for l in 0..self.fluids.len() {
             for i in 0..self.fluids[l].len() {
@@ -719,7 +745,7 @@ impl FluidTree {
                     if cover.iter().any(|(off, m)| (0..3).all(|a| c[a] > off[a] && c[a] <= off[a] + m)) {
                         continue;
                     }
-                    s += f(fl, q, vol);
+                    s += f(l, i, q, vol);
                 }
                 total += s;
             }
@@ -820,6 +846,147 @@ impl FluidTree {
         Ok(changed)
     }
 
+    /// Switch on neutrino leakage ([`crate::neutrinos`]; a tabulated EOS): every cell gets optical depths, found by
+    /// sweeps over all levels (coarsest first, then the restrictions) until their relative change is below the
+    /// settings' `initial_tolerance` or `initial_sweeps` are done. Returns the sweeps done and the last change.
+    pub fn enable_leakage(&mut self, lk: crate::neutrinos::Leakage) -> Result<(usize, f64), String> {
+        use crate::neutrinos::{opacities, sweep, NTAU};
+        if !self.has_ye() {
+            return Err("[neutrinos] leakage needs a tabulated equation of state ([fluid.eos] kind = \"tabulated\")".into());
+        }
+        let params = lk.params();
+        self.leakage = Some((lk, params));
+        for f in self.fluids.iter_mut().flatten() {
+            f.tau = vec![[0.0; NTAU]; f.u.len()];
+        }
+        let mut change = 0.0;
+        for it in 0..lk.initial_sweeps {
+            let old: Vec<Vec<Vec<[f64; NTAU]>>> = self.fluids.iter().map(|lv| lv.iter().map(|f| f.tau.clone()).collect()).collect();
+            for l in 0..self.fluids.len() {
+                for i in 0..self.fluids[l].len() {
+                    if l > 0 {
+                        self.fill_tau_ghosts(l, i);
+                    }
+                    let f = &self.fluids[l][i];
+                    let k = opacities(f, &params);
+                    let t = sweep(f, &k);
+                    self.fluids[l][i].tau = t;
+                }
+            }
+            for l in (1..self.fluids.len()).rev() {
+                for c in 0..self.fluids[l].len() {
+                    self.restrict_tau(l, c);
+                }
+            }
+            let mut e = 0.0;
+            for (l, lv) in self.fluids.iter().enumerate() {
+                for (i, f) in lv.iter().enumerate() {
+                    for (a, b) in f.tau.iter().zip(&old[l][i]) {
+                        for j in 0..NTAU {
+                            if a[j] > 0.0 {
+                                let r = (a[j] - b[j]) / a[j];
+                                e += r * r;
+                            }
+                        }
+                    }
+                }
+            }
+            change = e.sqrt();
+            if change < lk.initial_tolerance {
+                return Ok((it + 1, change));
+            }
+        }
+        Ok((lk.initial_sweeps, change))
+    }
+
+    /// The optical depths of box (l, i)'s ghost cells from its parent's (the limited linear prolongation of the
+    /// fluid's ghost cells, per component; `fc_ghosts` with six values per cell on the GPU).
+    fn fill_tau_ghosts(&mut self, l: usize, i: usize) {
+        let p = self.tree.levels[l][i].parent;
+        let (lo, hi) = self.fluids.split_at_mut(l);
+        let (pf, f) = (&lo[l - 1][p], &mut hi[0][i]);
+        let off = cell_offset(pf, f);
+        let nc = f.nc;
+        for q in 0..f.u.len() {
+            let c = [q / (nc * nc), (q / nc) % nc, q % nc];
+            if (0..3).all(|a| f.active(c[a])) {
+                continue;
+            }
+            let pc: [usize; 3] = std::array::from_fn(|a| off[a] + c[a] / 2);
+            let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
+            f.tau[q] = std::array::from_fn(|v| prolong_scalar(&|r: usize| pf.tau[r][v], pf.nc, pc, side));
+        }
+    }
+
+    /// The parent cells under box (l, c)'s active cells take the mean optical depths of their eight children.
+    fn restrict_tau(&mut self, l: usize, c: usize) {
+        let (off, m) = self.covered(l, c);
+        let p = self.tree.levels[l][c].parent;
+        let (lo, hi) = self.fluids.split_at_mut(l);
+        let (pf, cf) = (&mut lo[l - 1][p], &hi[0][c]);
+        let g = cf.ghost();
+        for i in 0..m {
+            for j in 0..m {
+                for k in 0..m {
+                    let mut st = [0.0; crate::neutrinos::NTAU];
+                    for d in 0..8 {
+                        let q = cf.idx(g + 2 * i + (d >> 2), g + 2 * j + ((d >> 1) & 1), g + 2 * k + (d & 1));
+                        for v in 0..crate::neutrinos::NTAU {
+                            st[v] += cf.tau[q][v];
+                        }
+                    }
+                    let pi = pf.idx(off[0] + 1 + i, off[1] + 1 + j, off[2] + 1 + k);
+                    pf.tau[pi] = std::array::from_fn(|v| 0.125 * st[v]);
+                }
+            }
+        }
+    }
+
+    /// The leakage of box (l, i) at the start of its step of `dt`: its ghost cells' optical depths from the parent,
+    /// the cells' metric from the spacetime (unless Cowling), the sweeps, then the sources ([`crate::neutrinos::apply_sources`]).
+    fn leak_box(&mut self, l: usize, i: usize, dt: f64) {
+        let Some((lk, params)) = self.leakage else { return };
+        if l > 0 {
+            self.fill_tau_ghosts(l, i);
+        }
+        // the cells' metric of the current spacetime (the box's own may have been restricted from its children)
+        if !self.cowling {
+            self.fluids[l][i].refresh_metric(&self.tree.levels[l][i].grid);
+        }
+        let f = &mut self.fluids[l][i];
+        for _ in 0..lk.sweeps {
+            let k = crate::neutrinos::opacities(f, &params);
+            f.tau = crate::neutrinos::sweep(f, &k);
+        }
+        crate::neutrinos::apply_sources(f, &params, dt);
+    }
+
+    /// The neutrino luminosities over the composite grid: [L_νe, L_ν̄e, L_νx, N_νe, N_ν̄e, N_νx], the energy (erg/s)
+    /// and the number (1/s) the matter emits per coordinate time, ν_x the four heavy species together
+    /// ([`crate::neutrinos::emission`]); zero without leakage. With `refresh` (a run evolved on the GPU, whose cells'
+    /// metric the processor has not kept) the cells' metric is first taken from the spacetime.
+    pub fn luminosities(&mut self, refresh: bool) -> [f64; 6] {
+        if self.leakage.is_none() {
+            return [0.0; 6];
+        }
+        if refresh && !self.cowling {
+            for (l, lv) in self.fluids.iter_mut().enumerate() {
+                for (i, f) in lv.iter_mut().enumerate() {
+                    f.refresh_metric(&self.tree.levels[l][i].grid);
+                }
+            }
+        }
+        self.emitted()
+    }
+
+    /// [`FluidTree::luminosities`] with the cells' metric as it is (the `neutrinos` observer: a run on the GPU
+    /// refreshes it when the state is downloaded).
+    pub fn emitted(&self) -> [f64; 6] {
+        let Some((_, params)) = self.leakage else { return [0.0; 6] };
+        let em: Vec<Vec<Vec<[f64; 6]>>> = self.fluids.iter().map(|lv| lv.iter().map(|f| crate::neutrinos::emission(f, &params)).collect()).collect();
+        std::array::from_fn(|k| self.composite_sum_at(|l, i, q, vol| em[l][i][q][k] * vol))
+    }
+
     /// The fluids' state with their boxes' positions, before the boxes change.
     pub fn snapshot(&self) -> Vec<Vec<CellFluid>> {
         self.fluids.clone()
@@ -847,6 +1014,9 @@ impl FluidTree {
                 }
                 let fill = |_: [f64; 3]| [rho_atm, 0.0, 0.0, 0.0, 0.0];
                 let mut f = CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, fill, scheme);
+                if self.leakage.is_some() {
+                    f.tau = vec![[0.0; crate::neutrinos::NTAU]; f.u.len()];
+                }
                 f.excision_lapse = ex_l;
                 f.excision_radius = ex_r;
                 f.excision_centre = ex_c;
@@ -862,17 +1032,20 @@ impl FluidTree {
                         lv.iter().find_map(|o| {
                             let oq = o.cell_at(x)?;
                             let oc = [oq / (o.nc * o.nc), (oq / o.nc) % o.nc, oq % o.nc];
-                            (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq], if o.dye.is_empty() { (0.0, 0.0, 0.0) } else { (o.dye[oq], o.ye[oq], o.temp[oq]) }))
+                            (0..3).all(|a| o.active(oc[a])).then(|| (o.u[oq], o.q[oq], if o.dye.is_empty() { (0.0, 0.0, 0.0) } else { (o.dye[oq], o.ye[oq], o.temp[oq]) }, o.tau.get(oq).copied()))
                         })
                     });
                     match kept {
-                        Some((u, qv, (dy, y, t))) => {
+                        Some((u, qv, (dy, y, t), tau)) => {
                             f.u[q] = u;
                             f.q[q] = qv;
                             if !f.dye.is_empty() {
                                 f.dye[q] = dy;
                                 f.ye[q] = y;
                                 f.temp[q] = t;
+                            }
+                            if let Some(tau) = tau {
+                                f.tau[q] = tau;
                             }
                         }
                         None => {
@@ -882,6 +1055,9 @@ impl FluidTree {
                             if !f.dye.is_empty() {
                                 let py = |q: usize| pf.dye[q];
                                 f.dye[q] = prolong_scalar(&py, pf.nc, pc, side);
+                            }
+                            if !pf.tau.is_empty() {
+                                f.tau[q] = std::array::from_fn(|v| prolong_scalar(&|r: usize| pf.tau[r][v], pf.nc, pc, side));
                             }
                             let guess = pf.q[pf.idx(pc[0], pc[1], pc[2])];
                             f.recover_cell(q, guess)?;

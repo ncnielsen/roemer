@@ -245,6 +245,29 @@ its highest, temperatures outside it, `k` or `gamma` in `[initial_data]` and `[f
 `failed_recovery = "keep_density"` (not yet with a table). Imported LORENE data and the
 XCTS star cannot take a table yet.
 
+**Neutrinos** (in development for 0.10). With a table, the matter can lose energy and lepton number to neutrinos by
+a leakage scheme (the rates of Ruffert et al. 1996 as NRPyLeakage writes them, three species, optical depths by the
+path of least resistance). [Neutrinos](neutrinos.md) explains it.
+
+```toml
+[neutrinos]
+scheme = "leakage"       # or "none" (the same as leaving the section out)
+sweeps = 1               # optical-depth sweeps per box step (default 1)
+initial_sweeps = 2048    # at most this many sweeps at the start (default 2048) ...
+initial_tolerance = 1e-8 # ... until the relative change is below this (default 1e-8)
+diffusion_factor = 6.0   # D in t_diff = D tau^2/(c kappa) (default 6)
+processes = ["beta", "pair", "plasmon", "bremsstrahlung"]   # default: all four
+
+[[observe]]
+kind = "neutrinos"       # t, L_nue, L_anue, L_nux (erg/s), N_nue, N_anue, N_nux (1/s), E_nue, E_anue, E_nux (MeV)
+every = 1.0
+```
+
+`roemer check` describes the leakage and its memory, and refuses it without a table, and the `neutrinos` observer
+without it. Without the section a run and its checkpoints are what they were. `[neutrinos]` is a table of the
+[registry](extensions.md#pieces-of-format-2-run-files-the-registry) built into the program (`roemer extensions`
+lists it with its keys); its state, the optical depths, is the checkpoint section `leakage.tau`.
+
 **Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
 `kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
 star; several are superposed). Both work with `follow` (a star's number, or `"mean"`) and `chains_from` (one chain
@@ -269,8 +292,8 @@ velocity = [0.0, -0.1, 0.0]
 ```
 
 Every star must lie inside level 0 with a margin of 0.2 of its radius, and the stars must not touch. The observers
-are `constraints`, `adm`, `fluid`, `horizon` (first about its `centre`, default the grid centre, then about the centroid of the horizon found last; the fluid's excision follows it), `track`, `fields` and
-`tracers`.
+are `constraints`, `adm`, `fluid`, `horizon` (first about its `centre`, default the grid centre, then about the centroid of the horizon found last; the fluid's excision follows it), `track`, `fields`,
+`tracers` and, with neutrino leakage, `neutrinos`.
 `roemer check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
 `adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
 

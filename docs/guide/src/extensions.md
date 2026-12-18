@@ -173,13 +173,14 @@ Three kinds of entry:
 | Entry | Names | Built into | Does |
 |---|---|---|---|
 | `InitialDataEntry` | `[initial_data] kind = "…"` | `InitialData` | fills the boxes (`fill_tree`), may say which matter they carry (`matter`) and where its objects are (`positions`, for chains of boxes), describes itself for `roemer check` |
-| `SectionEntry` | a top-level table `[…]` | `Physics` | supplies the boxes' matter (`matter`), adjusts the tree after the initial data (`setup_tree`, its note stored in the output) |
+| `SectionEntry` | a top-level table `[…]` | `Physics` | supplies the boxes' matter (`matter`), adjusts the tree after the initial data (`setup_tree`, its note stored in the output); checks the whole file (`check`), adds to the memory estimate (`memory_doubles_per_point`); for stars on refinement boxes switches its physics on in the fluid tree (`setup_fluid`) and keeps its state in named checkpoint sections (`save_fluid`, `restore_fluid`, `note_fluid`, `fields`) |
 | `ObserverEntry` | `[[observe]] kind = "…"` | `BuiltObserver` | the columns of its series and an `Observer` of the run loop; its state goes into checkpoints (`save`, `restore`) |
 
 Every entry lists its keys with their types (`KeySpec`, `KeyType`), so a misspelt or mistyped key is refused when
 the file is read, with the nearest name suggested. The entry's build function then checks the values; it runs when
 the file is read, so it must only check, not solve: solving belongs in `fill_tree`. An observer entry names the
-systems it observes and, if it needs them, the initial-data kinds it requires (`requires`).
+systems it observes and, if it needs them, the initial-data kinds it requires (`requires`; a top-level table it
+needs is written there as `"[name]"`, as the built-in `neutrinos` observer requires `"[neutrinos]"`).
 
 Here is a complete extension that registers a table, an initial-data kind and an observer:
 
@@ -338,6 +339,25 @@ their matter lives in the core crates, where the GPU crate knows its device func
 list of extensions. Their code (`solver/src/registry/builtin.rs`, `fields`) is a good second example after the one
 above.
 
+### A built-in table with state: `[neutrinos]`
+
+The neutrino physics of 0.10 (leakage and the M1 transport, [Neutrinos](neutrinos.md)) is the first table moved
+onto the registry (design of 0.10, section 4): `[neutrinos]` is a built-in `SectionEntry` with a build function
+and `neutrinos` a built-in `ObserverEntry` with one (`solver/src/neutrinos/piece.rs`), and the run loop, the runner
+and the run-file reader contain no neutrino code. Its `Physics`:
+
+| Hook | `[neutrinos]` |
+|---|---|
+| `check` | refuses the table without a tabulated equation of state |
+| `memory_doubles_per_point` | the optical depths (leakage) or the radiation (M1) |
+| `setup_fluid` | switches the scheme on in the fluid tree after the initial data (the leakage's first sweeps); its note becomes the output's attribute `neutrinos` |
+| `save_fluid`, `restore_fluid` | the checkpoint sections `leakage.tau`, or `m1.rad`, `m1.chi`, `m1.boundary` and `m1.counters` |
+| `note_fluid` | M1's counters `m1_fallbacks`, `m1_failures` in the output's attributes |
+| `fields` | `nu_E`, `nu_flux_factor` for the `fields` observer (M1) |
+
+The operator-split sources still act inside the core crates' fluid tree and the GPU's fluid-tree stepper, which is
+why the entries are built in (with `gpu: true`): a plug-in with processor and GPU halves comes with the C interface.
+
 **Limits in 0.10.**
 
 - An extension's initial data and tables run on refinement boxes of vacuum spacetime (the `vacuum_tree` system:
@@ -348,8 +368,9 @@ above.
   its device functions in the GPU crate.
 - Boxes that follow objects (`[grid] follow`) follow punctures and stars; an extension's objects get chains of
   boxes (`chains_from`) at their `positions`, which stay where they started.
-- An extension's `Physics` keeps no state of its own in checkpoints yet (the matter's fields are part of the
-  boxes' state). Sources that act inside a step, and their checkpoint sections, come with the first physics module
-  moved onto the registry (neutrino leakage, 0.11).
+- An extension's `Physics` on vacuum boxes keeps no state of its own in checkpoints (the matter's fields are part of
+  the boxes' state). The hooks for stars on refinement boxes (`setup_fluid`, `save_fluid`, `restore_fluid`,
+  `note_fluid`) are used by the built-in `[neutrinos]` (below); sources that act inside a step stay in the core
+  crates' fluid tree and GPU stepper until the C interface (1.0).
 - The entries are plain data and function pointers, and the traits are object-safe, so that a C interface for
   extensions loaded at run time can wrap them in 1.0 without changing them.
