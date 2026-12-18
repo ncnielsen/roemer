@@ -7,6 +7,19 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Breaking
+- **Einstein parameters as types** (interface cleanup B6): `z4c::Z4cParams` is now `{ formulation, damping, gauge,
+  ko_shift_weight }`. `Scheme` is renamed `Formulation` (`z4c::Scheme` stays one release as a deprecated alias), κ₁
+  and κ₂ are `Damping { kappa1, kappa2 }`, and the five booleans `evolve_lapse`, `harmonic`, `evolve_shift`,
+  `harmonic_shift`, `driver_unit` with `eta` are one `Gauge { lapse: Lapse, shift: Shift }`: `Lapse::{OnePlusLog,
+  Harmonic, Frozen}`, `Shift::{GammaDriver { eta, coefficient }, Harmonic, Frozen}` with
+  `DriverCoefficient::{ThreeQuarters, One}`. `Gauge`, `Lapse` and `Shift` moved from `simulation` to `z4c`
+  (re-exported from `simulation`); `simulation::Gauge` no longer holds the damping, and `Gauge::from_params`/`params`
+  are gone (`CpuZ4c::new` takes the gauge with the default damping, `CpuZ4c::from_params` every parameter). Build
+  parameters with `Z4cParams::default().with_formulation(..).with_damping(κ₁, κ₂).with_lapse(..).with_shift(..)`.
+  `testbeds::TestbedRun::scheme` is `formulation`, and `TestbedGauge::gauge(test)` gives the test's `Gauge`.
+  Run files keep their keys and parse to the
+  same numerics. The `Debug` form of
+  `Z4cParams` is the new structure; no identity uses it any longer.
 - `Z4cParams` has a new public field, `ko_shift_weight` (0 for the earlier behaviour): code that builds it with every
   field named must add it (or use `..Z4cParams::default()`).
 - An `[initial_data] kind` that no registered piece provides is refused when the file is read, with the kinds there

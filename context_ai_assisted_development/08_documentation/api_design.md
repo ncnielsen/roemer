@@ -134,9 +134,14 @@ pub trait GpuMatter: Matter {
 ### 3.4 Gauge, boundary, integrator
 
 ```rust
-pub struct Gauge { pub lapse: Lapse, pub shift: Shift, pub damping: Z4cDamping }
+// as built in 0.10 (cleanup B6), in z4c:
+pub struct Z4cParams { pub formulation: Formulation, pub damping: Damping, pub gauge: Gauge, pub ko_shift_weight: f64 }
+pub enum Formulation { Z4c, Ccz4, Z4cc, Bssn }   // `Scheme` until 0.9 (deprecated alias for one release)
+pub struct Damping { pub kappa1: f64, pub kappa2: f64 }
+pub struct Gauge { pub lapse: Lapse, pub shift: Shift }
 pub enum Lapse { OnePlusLog, Harmonic, Frozen }
-pub enum Shift { GammaDriver { eta: f64 }, Frozen }
+pub enum Shift { GammaDriver { eta: f64, coefficient: DriverCoefficient }, Harmonic, Frozen }
+pub enum DriverCoefficient { ThreeQuarters, One }
 pub enum Boundary { Sommerfeld, NewRad { power: f64 } }
 pub enum Integrator { Rk4, LowStorageRk4 }
 ```

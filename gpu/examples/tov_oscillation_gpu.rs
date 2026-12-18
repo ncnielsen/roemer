@@ -6,7 +6,7 @@
 //!         [cowling|z4c|ccz4] [n] [h] [t_end] [every]
 use numerical_relativity::fluid::GammaLaw;
 use numerical_relativity::fluid3d::{Fluid3d, FluidZ4c, Tov};
-use numerical_relativity::z4c::{Scheme, Z4cParams, Z_ALPHA, Z4C_FIELDS};
+use numerical_relativity::z4c::{Formulation, Z4cParams, Z_ALPHA, Z4C_FIELDS};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 use numerical_relativity_gpu::{GpuFluid, GpuFluidZ4c};
 
@@ -48,8 +48,8 @@ fn main() -> Result<(), String> {
             }
         }
         "z4c" | "ccz4" => {
-            let scheme = if mode == "ccz4" { Scheme::Ccz4 } else { Scheme::Z4c };
-            let fz = FluidZ4c { grid: g, fluid, params: Z4cParams { scheme, ..Z4cParams::default() }, eps_ko: 0.1 };
+            let scheme = if mode == "ccz4" { Formulation::Ccz4 } else { Formulation::Z4c };
+            let fz = FluidZ4c { grid: g, fluid, params: Z4cParams::default().with_formulation(scheme), eps_ko: 0.1 };
             let mut gz = GpuFluidZ4c::new(&fz)?;
             start = std::time::Instant::now(); // after setup (kernel compilation)
             for s in 0..=steps {

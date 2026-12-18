@@ -22,6 +22,7 @@ fn main() -> Result<(), numerical_relativity::simulation::Error> {
 
     // 2. The evolver: Z4c on the CPU, 1+log slicing, Gamma driver, RK4, KO dissipation 0.1.
     let evolver = CpuZ4c::new(grid, Gauge::default(), Integrator::Rk4, 0.1);
+    // (Every parameter: CpuZ4c::from_params(grid, Z4cParams::default().with_damping(0.05, 0.0), …); see below.)
 
     // 3. The simulation: to t = 4 with dt = 0.25 h; measure the constraints inside r = 4.
     let mut sim = Simulation::new(Box::new(evolver), 4.0, 0.25);
@@ -30,6 +31,29 @@ fn main() -> Result<(), numerical_relativity::simulation::Error> {
     Ok(())
 }
 ```
+
+## Parameters of the Einstein evolution
+
+`z4c::Z4cParams` holds what the right-hand side needs besides the state: the **formulation** (`Formulation::Z4c`,
+the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { kappa1, kappa2 }`, default 0.02 and
+0; BSSN has none), the **gauge** (`Gauge { lapse, shift }`), and the shift weight of the dissipation. The lapse is
+`Lapse::OnePlusLog` (the default), `Harmonic` or `Frozen`; the shift is `Shift::GammaDriver { eta, coefficient }`
+(the default: η = 2 and the coefficient ¾, `Shift::gamma_driver(eta)`; `DriverCoefficient::One` gives
+∂ₜβⁱ = Γ̃ⁱ − ηβⁱ), `Harmonic` or `Frozen`. The `with_*` methods change one part:
+
+```rust
+use numerical_relativity::z4c::{Formulation, Gauge, Lapse, Shift, Z4cParams};
+
+let moving_puncture = Z4cParams::default();
+let ccz4 = Z4cParams::default().with_formulation(Formulation::Ccz4).with_damping(0.1, 0.0);
+let gauge_wave = Z4cParams::default().with_gauge(Gauge { lapse: Lapse::Harmonic, shift: Shift::Frozen });
+let slow_driver = Z4cParams::default().with_shift(Shift::gamma_driver(0.5));
+# let _ = (moving_puncture, ccz4, gauge_wave, slow_driver);
+```
+
+Until 0.9 the gauge was five booleans (`evolve_lapse`, `harmonic`, `evolve_shift`, `harmonic_shift`,
+`driver_unit`) beside `kappa1`, `kappa2`, `eta` and `scheme`; `z4c::Scheme` remains for one release as a deprecated
+name of `Formulation`. Run files keep their keys (`[gauge] lapse`, `shift`, `eta`, `kappa1`, `kappa2`, `scheme`).
 
 ## Evolvers
 
