@@ -168,10 +168,16 @@ impl Eos {
     /// [`Eos::cold_recovery_pressure_y`].
     #[inline]
     pub fn cold_recovery_eps_y(&self, rho: f64, ye: f64) -> f64 {
+        self.cold_recovery_eps_lt(rho, ye, self.atm_lt())
+    }
+
+    /// [`Eos::cold_recovery_eps_y`] at the atmosphere's y = ln T `lt` (a table's local T_atm(x)).
+    #[inline]
+    pub fn cold_recovery_eps_lt(&self, rho: f64, ye: f64, lt: f64) -> f64 {
         match self {
             Eos::GammaLaw(_) => 1e-6,
             Eos::Hybrid(h) => h.cold.cold(rho).1,
-            Eos::Tabulated(t) => t.table.eps_at(rho, t.y_atm, ye),
+            Eos::Tabulated(t) => t.table.eps_at(rho, lt, ye),
         }
     }
 
@@ -565,7 +571,7 @@ impl Valencia<'_> {
             Eos::Tabulated(t) => Some(t),
             _ => None,
         };
-        let atm_lt = self.eos.atm_lt();
+        let atm_lt = self.atm_lt;
         if b2 == 0.0 {
             let q = self.to_prim(m, u, guess)?;
             let lt = match tab {
@@ -618,7 +624,7 @@ impl Valencia<'_> {
                     // sec. 3.4): x = h_cold(ρ̂) Ŵ from D, S and B alone, with the specific energy and pressure the
                     // hydrodynamic cold recovery takes (the atmosphere's 10⁻⁶ for the Γ-law, the cold curve's; for a
                     // table the atmosphere's temperature at the cell's Y_e)
-                    let cold = |rho: f64, _eps: f64| (eos.cold_recovery_eps_y(rho, ye), eos.cold_recovery_pressure_y(rho, ye));
+                    let cold = |rho: f64, _eps: f64| (eos.cold_recovery_eps_lt(rho, ye, atm_lt), eos.cold_recovery_pressure_lt(rho, ye, atm_lt));
                     match palenzuela(d, tau, s2, b2, bs, cold) {
                         Some((rho, _, p, x)) => (rho, p, x, atm_lt),
                         None => return Err(format!("con2prim (magnetised, cold) at D = {d:e}")),

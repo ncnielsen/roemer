@@ -310,7 +310,7 @@ pub struct GpuFluidTree {
     gamma: f64,
     rho_atm: f64,
     /// The atmosphere's treatment (`Atmosphere::gpu_params`; fluid_cells.cu's FP_ATM..).
-    atm: [f64; 7],
+    atm: [f64; 9],
     excision: (f64, f64, [f64; 3]),
     excised: bool,
     /// Failed recoveries in covered cells reset to the atmosphere, as `FluidTree::covered_resets`.
@@ -488,7 +488,7 @@ impl GpuFluidTree {
             vert: s.alloc_zeros::<f64>(1).map_err(err)?,
             cs: s.alloc_zeros::<f64>(1).map_err(err)?,
             dens: s.alloc_zeros::<f64>(1).map_err(err)?,
-            fp: s.alloc_zeros::<f64>(15).map_err(err)?,
+            fp: s.alloc_zeros::<f64>(17).map_err(err)?,
             flag: s.alloc_zeros::<i32>(7).map_err(err)?,
             code: s.alloc_zeros::<i32>(1).map_err(err)?,
             dm: s.alloc_zeros::<f64>(1).map_err(err)?,
@@ -913,7 +913,7 @@ impl GpuFluidTree {
     pub fn set_excision(&mut self, lapse: f64, radius: f64, centre: [f64; 3]) {
         self.excision = (lapse, radius, centre);
         let a = self.atm;
-        let fp = [self.gamma, self.rho_atm, lapse, radius, centre[0], centre[1], centre[2], a[0], a[1], a[2], a[3], a[4], a[5], a[6], self.strong_sqrt_gamma];
+        let fp = [self.gamma, self.rho_atm, lapse, radius, centre[0], centre[1], centre[2], a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], self.strong_sqrt_gamma];
         self.gpu.stream.memcpy_htod(&fp, &mut self.w.fp).expect("upload of the fluid's parameters");
     }
 

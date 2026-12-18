@@ -523,10 +523,17 @@ impl Eos {
     /// pressure; for a table p(ρ_atm, T_atm, Y_e^atm).
     #[inline]
     pub fn atm_pressure(&self, rho_atm: f64) -> f64 {
+        self.atm_pressure_lt(rho_atm, self.atm_lt())
+    }
+
+    /// [`Eos::atm_pressure`] with the atmosphere at y = ln T `lt` (a table's local T_atm(x),
+    /// [`crate::fluid3d::Atmosphere::lt_at`]; unused by the others).
+    #[inline]
+    pub fn atm_pressure_lt(&self, rho_atm: f64, lt: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => (g.gamma - 1.0) * rho_atm * 1e-6,
             Eos::Hybrid(h) => h.cold.pressure(rho_atm),
-            Eos::Tabulated(t) => t.table.pressure_at(rho_atm, t.y_atm, t.atm_ye(rho_atm)),
+            Eos::Tabulated(t) => t.table.pressure_at(rho_atm, lt, t.atm_ye(rho_atm)),
         }
     }
 
@@ -558,10 +565,17 @@ impl Eos {
     /// The cold recovery's pressure at (D, Y_e): for a table p(D, T_atm, Y_e).
     #[inline]
     pub fn cold_recovery_pressure_y(&self, d: f64, ye: f64) -> f64 {
+        self.cold_recovery_pressure_lt(d, ye, self.atm_lt())
+    }
+
+    /// [`Eos::cold_recovery_pressure_y`] at the atmosphere's y = ln T `lt` (a table's local T_atm(x); unused by the
+    /// others).
+    #[inline]
+    pub fn cold_recovery_pressure_lt(&self, d: f64, ye: f64, lt: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => (g.gamma - 1.0) * d * 1e-6,
             Eos::Hybrid(h) => h.cold.pressure(d),
-            Eos::Tabulated(t) => t.table.pressure_at(d, t.y_atm, ye),
+            Eos::Tabulated(t) => t.table.pressure_at(d, lt, ye),
         }
     }
 
@@ -571,9 +585,15 @@ impl Eos {
     /// keep-density correction's h (`fluid3d::Valencia::kept_density`; the GPU's `eos_cold_recovery_enthalpy`).
     #[inline]
     pub fn cold_recovery_enthalpy_y(&self, rho: f64, ye: f64) -> f64 {
-        let p = self.cold_recovery_pressure_y(rho, ye);
+        self.cold_recovery_enthalpy_lt(rho, ye, self.atm_lt())
+    }
+
+    /// [`Eos::cold_recovery_enthalpy_y`] at the atmosphere's y = ln T `lt` (a table's local T_atm(x)).
+    #[inline]
+    pub fn cold_recovery_enthalpy_lt(&self, rho: f64, ye: f64, lt: f64) -> f64 {
+        let p = self.cold_recovery_pressure_lt(rho, ye, lt);
         match self {
-            Eos::Tabulated(t) => 1.0 + t.table.eps_at(rho, t.y_atm, ye) + p / rho,
+            Eos::Tabulated(t) => 1.0 + t.table.eps_at(rho, lt, ye) + p / rho,
             _ => self.enthalpy_y(rho, p, ye),
         }
     }

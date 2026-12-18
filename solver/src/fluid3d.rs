@@ -85,6 +85,13 @@ pub struct Atmosphere {
     /// What a failed recovery with D below `reset_below` gives (`failed_recovery`, release 0.9.3): the atmosphere
     /// (default), or the cell corrected with its rest mass kept ([`FailedRecovery::KeepDensity`]).
     pub failed_recovery: FailedRecovery,
+    /// The profile's lower bound (`rho_floor`, 0.10): ρ_atm(x) = max(ρ_atm (r₀/r)ⁿ, rho_floor) beyond r₀, as Wen et
+    /// al. 2026 (arXiv:2605.30548, eq. 4: never below the table's lowest density). None: no bound (as before).
+    pub rho_floor: Option<f64>,
+    /// The atmosphere's temperature falling off with the profile (`temperature_power`, 0.10; a tabulated EOS):
+    /// T_atm(x) = max(T_atm (r₀/r)^n_T, T_min) beyond r₀, T_min the table's lowest temperature (Wen et al. 2026,
+    /// eq. 6, n_T = 0.4). None: T_atm everywhere (as before).
+    pub temperature_power: Option<f64>,
 }
 
 /// What a failed primitive recovery below `reset_below` gives (`[fluid.atmosphere] failed_recovery`).
@@ -132,7 +139,7 @@ pub const KEEP_DENSITY_ITERATIONS: usize = 3;
 
 impl Default for Atmosphere {
     fn default() -> Self {
-        Self { threshold: 100.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None, failed_recovery: FailedRecovery::Atmosphere }
+        Self { threshold: 100.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None, failed_recovery: FailedRecovery::Atmosphere, rho_floor: None, temperature_power: None }
     }
 }
 
@@ -145,6 +152,13 @@ impl std::fmt::Debug for Atmosphere {
         if self.failed_recovery != FailedRecovery::Atmosphere {
             d.field("failed_recovery", &self.failed_recovery);
         }
+        // (0.10's bounds of the profile, only when given: the identities of files without them stay as they were)
+        if let Some(f) = self.rho_floor {
+            d.field("rho_floor", &f);
+        }
+        if let Some(n) = self.temperature_power {
+            d.field("temperature_power", &n);
+        }
         d.finish()
     }
 }
@@ -155,29 +169,59 @@ impl Atmosphere {
         *self == Self::default()
     }
 
-    /// The floor density at the point `x`, for the floor `rho_atm` (the GPU's `fl_atm_rho`, the same operations).
+    /// The floor density at the point `x`, for the floor `rho_atm` (the GPU's `fl_atm_rho`, the same operations):
+    /// beyond the profile's r₀ the fall-off, bounded below by `rho_floor` when given.
     pub fn rho_at(&self, rho_atm: f64, x: [f64; 3]) -> f64 {
         match self.profile {
             None => rho_atm,
             Some((r0, power)) => {
                 let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
-                if r <= r0 { rho_atm } else { rho_atm * crate::eos::pow(r0 / r, power) }
+                if r <= r0 {
+                    rho_atm
+                } else {
+                    let v = rho_atm * crate::eos::pow(r0 / r, power);
+                    match self.rho_floor {
+                        Some(f) => v.max(f),
+                        None => v,
+                    }
+                }
             }
         }
     }
 
-    /// The seven values of the GPU's `ATM_` parameters (gpu/src/fluid.cu): the threshold, the fallbacks' densities
-    /// (−1: not given), the profile's r₀ (0: none) and power, the pressure floor (−1: not given), the failed
-    /// recovery's treatment (0: atmosphere, 1: keep density).
-    pub fn gpu_params(&self) -> [f64; 7] {
-        let (r0, power) = self.profile.unwrap_or((0.0, 0.0));
-        let keep = if self.failed_recovery == FailedRecovery::KeepDensity { 1.0 } else { 0.0 };
-        [self.threshold, self.reset_below.unwrap_or(-1.0), self.cold_below.unwrap_or(-1.0), r0, power, self.pressure_floor.unwrap_or(-1.0), keep]
+    /// y = ln T (MeV) of the atmosphere at the point `x` for the equation of state `eos` (the GPU's `fc_atm_lt`, the
+    /// same operations): the EOS's ([`Eos::atm_lt`]) without `temperature_power`; with it, beyond the profile's r₀,
+    /// ln T_atm + n_T ln(r₀/r), at least the table's lowest ln T.
+    pub fn lt_at(&self, eos: &Eos, x: [f64; 3]) -> f64 {
+        let y = eos.atm_lt();
+        match (self.temperature_power, self.profile, eos) {
+            (Some(n), Some((r0, _)), Eos::Tabulated(t)) => {
+                let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+                if r <= r0 { y } else { (y + n * crate::eos::ln(r0 / r)).max(t.table.data[crate::eos::tabulated::H_Y0]) }
+            }
+            _ => y,
+        }
     }
 
-    /// The pointwise physics with the floor `rho` (the local ρ_atm(x)) and this treatment.
+    /// The nine values of the GPU's `ATM_` parameters (gpu/src/fluid.cu): the threshold, the fallbacks' densities
+    /// (−1: not given), the profile's r₀ (0: none) and power, the pressure floor (−1: not given), the failed
+    /// recovery's treatment (0: atmosphere, 1: keep density), the profile's lower bound `rho_floor` and the
+    /// temperature's power `temperature_power` (−1: not given).
+    pub fn gpu_params(&self) -> [f64; 9] {
+        let (r0, power) = self.profile.unwrap_or((0.0, 0.0));
+        let keep = if self.failed_recovery == FailedRecovery::KeepDensity { 1.0 } else { 0.0 };
+        [self.threshold, self.reset_below.unwrap_or(-1.0), self.cold_below.unwrap_or(-1.0), r0, power, self.pressure_floor.unwrap_or(-1.0), keep, self.rho_floor.unwrap_or(-1.0), self.temperature_power.unwrap_or(-1.0)]
+    }
+
+    /// The pointwise physics with the floor `rho` (the local ρ_atm(x)) and this treatment, the atmosphere at the
+    /// EOS's temperature.
     pub(crate) fn valencia<'a>(&self, eos: &'a Eos, rho: f64) -> Valencia<'a> {
-        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16), keep_density: self.failed_recovery == FailedRecovery::KeepDensity, ye: 0.0, ye_r: 0.0, lt: 0.0, lt_r: 0.0 }
+        self.valencia_lt(eos, rho, eos.atm_lt())
+    }
+
+    /// [`Atmosphere::valencia`] with the atmosphere's y = ln T `atm_lt` (the local T_atm(x), [`Atmosphere::lt_at`]).
+    pub(crate) fn valencia_lt<'a>(&self, eos: &'a Eos, rho: f64, atm_lt: f64) -> Valencia<'a> {
+        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16), keep_density: self.failed_recovery == FailedRecovery::KeepDensity, ye: 0.0, ye_r: 0.0, lt: 0.0, lt_r: 0.0, atm_lt }
     }
 }
 
@@ -550,6 +594,9 @@ pub(crate) struct Valencia<'a> {
     /// The same for y = ln T (MeV): a table's states carry their temperature ([`crate::fluid_cells`]).
     pub(crate) lt: f64,
     pub(crate) lt_r: f64,
+    /// The atmosphere's y = ln T at the point (a table's; [`Atmosphere::lt_at`]): the temperature of the
+    /// atmosphere's pressure and of the cold recovery.
+    pub(crate) atm_lt: f64,
 }
 
 impl<'a> Valencia<'a> {
@@ -562,7 +609,7 @@ impl<'a> Valencia<'a> {
     pub(crate) fn atm_pressure(&self) -> f64 {
         // a cold atmosphere: for the Γ-law the polytropic pressure of the floor density with K = 100 would be
         // arbitrary, so a tiny fixed specific internal energy; a piecewise polytrope's cold pressure
-        self.eos.atm_pressure(self.rho_atm)
+        self.eos.atm_pressure_lt(self.rho_atm, self.atm_lt)
     }
 
     /// The same physics for the state (Y_e, ln T) = (`ye`, `lt`) (left), and (`ye_r`, `lt_r`) (right).
@@ -650,7 +697,7 @@ impl<'a> Valencia<'a> {
             // apparent horizon: what happens there cannot reach the outside)
             Err(_) if d < self.cold_below || m.alpha < COLLAPSED_LAPSE => {
                 cold = Some(if d < self.cold_below { Path::Cold } else { Path::ColdCollapsed });
-                let p = self.eos.cold_recovery_pressure_y(d, self.ye);
+                let p = self.eos.cold_recovery_pressure_lt(d, self.ye, self.atm_lt);
                 let e = tau + d + p;
                 // the speed at most that of Lorentz factor COLD_RECOVERY_MAX_LORENTZ (IllinoisGRMHD's
                 // GAMMA_SPEED_LIMIT), the velocity too: a state that failed with |S| near τ + D would otherwise move
@@ -690,9 +737,9 @@ impl<'a> Valencia<'a> {
     /// before (their Y_e unused).
     pub(crate) fn kept_density(self, d: f64, smag: f64) -> (f64, f64, f64) {
         let wmax = COLD_RECOVERY_MAX_LORENTZ;
-        let (eos, ye) = (self.eos, self.ye);
-        let pressure = |rho: f64| eos.cold_recovery_pressure_y(rho, ye);
-        let enthalpy = |rho: f64| eos.cold_recovery_enthalpy_y(rho, ye);
+        let (eos, ye, lt) = (self.eos, self.ye, self.atm_lt);
+        let pressure = |rho: f64| eos.cold_recovery_pressure_lt(rho, ye, lt);
+        let enthalpy = |rho: f64| eos.cold_recovery_enthalpy_lt(rho, ye, lt);
         let mut h = enthalpy(d);
         for _ in 0..KEEP_DENSITY_ITERATIONS {
             let u = smag / (d * h);
@@ -1338,7 +1385,16 @@ mod tests {
         let v = Valencia::new(&eos, 1e-10);
         assert_eq!((v.threshold, v.reset_below, v.cold_below), (100.0, 1e4 * 1e-10, 1e6 * 1e-10));
         assert!(Atmosphere::default().is_default() && !a.is_default());
-        assert_eq!(a.gpu_params(), [100.0, -1.0, -1.0, 10.0, 3.0, -1.0, 0.0]);
+        assert_eq!(a.gpu_params(), [100.0, -1.0, -1.0, 10.0, 3.0, -1.0, 0.0, -1.0, -1.0]);
+        // 0.10: the fall-off bounded below (Wen et al. 2026, eq. 4): unchanged until it reaches the floor, the floor
+        // beyond; without a table the temperature is the EOS's everywhere
+        let b = Atmosphere { rho_floor: Some(1e-15), temperature_power: Some(0.4), ..a };
+        assert_eq!(b.rho_at(1e-12, [3.0, -4.0, 5.0]), 1e-12);
+        assert_eq!(b.rho_at(1e-12, [20.0, 0.0, 0.0]), a.rho_at(1e-12, [20.0, 0.0, 0.0]));
+        assert_eq!(b.rho_at(1e-12, [1000.0, 0.0, 0.0]), 1e-15);
+        assert_eq!(b.lt_at(&eos, [1000.0, 0.0, 0.0]), eos.atm_lt());
+        assert_eq!(b.gpu_params()[7..], [1e-15, 0.4]);
+        assert!(format!("{b:?}").contains("rho_floor: 1e-15, temperature_power: 0.4") && !format!("{a:?}").contains("rho_floor"));
     }
 
     /// The paths of the rest-mass budget (`crate::fluid_budget::Path`) that `Valencia::to_prim_path` reports, with

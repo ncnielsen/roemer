@@ -67,7 +67,7 @@ fn atmospheres() -> Vec<(&'static str, Atmosphere)> {
     vec![
         ("default", Atmosphere::default()),
         ("keep", Atmosphere { failed_recovery: FailedRecovery::KeepDensity, ..Atmosphere::default() }),
-        ("custom", Atmosphere { threshold: 10.0, reset_below: Some(1e-7), cold_below: Some(1e-5), profile: Some((6.0, 2.0)), pressure_floor: Some(1e-20), failed_recovery: FailedRecovery::KeepDensity }),
+        ("custom", Atmosphere { threshold: 10.0, reset_below: Some(1e-7), cold_below: Some(1e-5), profile: Some((6.0, 2.0)), pressure_floor: Some(1e-20), failed_recovery: FailedRecovery::KeepDensity, rho_floor: None, temperature_power: None }),
     ]
 }
 
