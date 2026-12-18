@@ -158,6 +158,13 @@ impl System for FluidTreeSystem {
         }
         v.push(Section::f64("fluid.u", 1, u));
         v.push(Section::f64("fluid.q", 1, q));
+        if self.ft.has_ye() {
+            // a tabulated EOS (0.10): D Y_e, Y_e and ln T of every cell, box by box
+            let cat = |f: fn(&CellFluid) -> &Vec<f64>| self.ft.fluids.iter().flatten().flat_map(|c| f(c).iter().copied()).collect::<Vec<f64>>();
+            v.push(Section::f64("fluid.dye", 1, cat(|c| &c.dye)));
+            v.push(Section::f64("fluid.ye", 1, cat(|c| &c.ye)));
+            v.push(Section::f64("fluid.temp", 1, cat(|c| &c.temp)));
+        }
         v.push(Section::bytes("fluid.budget", 1, self.budget().to_text().into_bytes()));
         Ok(v)
     }
@@ -166,6 +173,9 @@ impl System for FluidTreeSystem {
         tree::restore(ck, &mut self.ft.tree, clock.t, false)?;
         let get = |n: &str| ck.section(n).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {n}"));
         let (u, q) = (get("fluid.u")?, get("fluid.q")?);
+        let tab = self.ft.has_ye();
+        let (dye, ye, temp) = if tab { (get("fluid.dye")?, get("fluid.ye")?, get("fluid.temp")?) } else { (&[][..], &[][..], &[][..]) };
+        let mut at_y = 0usize;
         let template = self.ft.fluids[0][0].clone();
         let atm = template.atmosphere();
         let (mut at, mut fluids) = (0usize, Vec::new());
@@ -183,11 +193,17 @@ impl System for FluidTreeSystem {
                 f.u = to5(bu);
                 f.q = to5(bq);
                 at += n;
+                if tab {
+                    let m = f.u.len();
+                    let part = |v: &[f64]| v.get(at_y..at_y + m).map(|s| s.to_vec()).ok_or("checkpoint: box sizes differ");
+                    (f.dye, f.ye, f.temp) = (part(dye)?, part(ye)?, part(temp)?);
+                    at_y += m;
+                }
                 lv.push(f);
             }
             fluids.push(lv);
         }
-        if at != u.len() || at != q.len() {
+        if at != u.len() || at != q.len() || at_y != dye.len() {
             return Err("checkpoint: box sizes differ".into());
         }
         self.ft.fluids = fluids;

@@ -116,6 +116,9 @@ impl FluidCore {
         let names = ["fluid_metric", "fluid_to_prim", "fluid_rhs", "fluid_stress", "fluid_update_prim", "fluid_lin", "eos_set"];
         let k = gpu.load(&kernel_source(), &names)?;
         // the equation of state's table (a Γ-law needs none: it is the table's default)
+        if f.eos.is_tabulated() {
+            return Err("a tabulated equation of state runs on the cell-centred fluid (FluidTree; GpuFluidTree on the GPU)".into());
+        }
         crate::eos::set_eos(&gpu, &k[6], &f.eos)?;
         let npts = f.n * f.n * f.n;
         let flat = |v: &[[f64; 5]]| v.iter().flatten().copied().collect::<Vec<f64>>();
