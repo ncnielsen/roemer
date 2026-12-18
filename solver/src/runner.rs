@@ -1033,6 +1033,17 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
 /// checkpoint of the same run file exists (written on either device: [`checkpoint_identities`]), and removes it
 /// when the run is complete.
 pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
+    // a run file without [fluid.atmosphere] failed_recovery resuming a checkpoint started before keep_density became
+    // the default (0.10) continues with "atmosphere" (crate::run::resume::as_started)
+    let started;
+    let rf = match crate::run::resume::as_started(rf, &out_dir.join("checkpoints").join(format!("{name}.ckpt"))) {
+        Some((r, note)) => {
+            log(&format!("{name}: {note}"));
+            started = r;
+            &started
+        }
+        None => rf,
+    };
     if rf.initial_data.is_star() {
         // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred
         // fluid on every box (roadmap 5f)

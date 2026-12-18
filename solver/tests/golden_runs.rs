@@ -69,3 +69,46 @@ fn every_case_has_a_test() {
     assert_eq!(fixtures, ["fx_vacuum", "tov_tracers_fields", "refined_collapse", "branch_courant"]);
 }
 
+
+/// `[fluid.atmosphere] failed_recovery = "keep_density"` became the default in 0.10 (Breaking). The fixtures of the
+/// star cases are 0.9 checkpoints of the case's file without the key (0.9's default, "atmosphere"): resumed with the
+/// key left out, the run continues with the treatment it was started with (`run::resume::as_started`) and gives
+/// the straight run's recorded digest; and a run of the file without the key from the start takes the new default
+/// (refined_collapse: a different output).
+#[test]
+fn fixtures_without_the_key_resume_as_started() {
+    for name in ["tov_tracers_fields", "refined_collapse", "branch_courant"] {
+        let mut c = the_case(name);
+        assert!(c.text.contains("[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n"), "{name}");
+        c.text = c.text.replace("[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n", "");
+        let dir = scratch(&format!("{name}_nokey"));
+        let d = resume_fixture(&c, &dir, &RunOptions::default(), false);
+        let (output, _, result) = recorded(name);
+        println!("{name} resumed from its fixture without the key: {}", d.result);
+        assert_eq!(d.result, result, "{name}: the outcome");
+        assert_eq!(d.output, output, "{name}: resumed without the key, the run differs from the straight run with \"atmosphere\"");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    // a checkpoint of the new container whose identity names "atmosphere" (what a 0.10 development build wrote for a
+    // file without the key; here written from the file with the key): resumed without the key, the same
+    let c = the_case("refined_tov");
+    let dir = scratch("refined_tov_v2_nokey");
+    let stopped = run_case(&c, &dir, &RunOptions::default(), false, Some(3));
+    assert_eq!(stopped.result, "completed");
+    let nokey = c.text.replace("[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n", "");
+    let out = dir.join("out");
+    let mut log = Vec::new();
+    let rf = numerical_relativity::runfile::parse(&nokey).unwrap();
+    numerical_relativity::runner::run_with(&rf, c.name, &out, &[], &RunOptions::default().checkpoint_minutes(1e9), |l| log.push(l.to_string())).unwrap();
+    let d = golden::digest_dir(&out, c.name, "completed", &golden::RESUME_ONLY_ATTRS);
+    assert!(log.iter().any(|l| l.contains("an earlier 0.10 build") && l.contains("continues with it")), "{log:?}");
+    assert_eq!(d.output, recorded("refined_tov").0, "refined_tov: resumed without the key from a version-2 checkpoint of \"atmosphere\"");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut c = the_case("refined_collapse");
+    c.text = c.text.replace("[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n", "");
+    let dir = scratch("refined_collapse_keep");
+    let d = run_case(&c, &dir, &RunOptions::default(), false, None);
+    println!("refined_collapse without the key from the start (keep_density): {}\n  {}", d.result, d.summary.join("\n  "));
+    assert_ne!(d.output, recorded("refined_collapse").0, "keep_density did not act in refined_collapse");
+    let _ = std::fs::remove_dir_all(&dir);
+}
