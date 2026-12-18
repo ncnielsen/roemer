@@ -422,7 +422,7 @@ pub mod scenario {
         });
         let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), failed_recovery: failed, ..Atmosphere::default() };
         let params = Z4cParams::default().with_shift(crate::z4c::Shift::gamma_driver(0.25));
-        FluidTree::with_atmosphere(t, crate::fluid::GammaLaw { gamma: 2.0 }, 1e-10, atm, |x| tov.at(x).1, params, 0.5, cowling, crate::fluid_scheme::FluidScheme::default()).unwrap()
+        FluidTree::new(t, crate::fluid_options::FluidOptions::new(crate::eos::GammaLaw { gamma: 2.0 }, 1e-10).with_atmosphere(atm), |x| tov.at(x).1, params, 0.5, cowling).unwrap()
     }
 
     /// Set the cells that make each path act, and the excision: on level 1 (h = 0.5, in the atmosphere outside the
@@ -501,7 +501,7 @@ pub mod scenario {
         let mut tr = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
         tr.fill_from_adm(|x| tov.at(x).0);
         let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), failed_recovery: failed, ..Atmosphere::default() };
-        FluidTree::with_atmosphere(tr, eos, 1e-10, atm, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling, crate::fluid_scheme::FluidScheme::default()).unwrap()
+        FluidTree::new(tr, crate::fluid_options::FluidOptions::new(eos, 1e-10).with_atmosphere(atm), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap()
     }
 
     /// Make the [`TABLE_CELLS`] of [`table_tree`] unrecoverable below `reset_below`: D = 5·10⁻⁷, |S| ten times τ + D,

@@ -57,6 +57,7 @@
 use crate::eos::Eos;
 use crate::fluid3d::{Atmosphere, Cons5, Prim5};
 use crate::fluid_budget::FluidBudget;
+use crate::fluid_options::FluidOptions;
 use crate::fluid_cells::{prolong, prolong_scalar, CellFluid, Faces, FacesYe};
 use crate::fluid_scheme::FluidScheme;
 use crate::refinement::Refined;
@@ -319,24 +320,12 @@ fn accumulate(acc: &mut Option<Faces>, f: &Faces, c: f64) {
 }
 
 impl FluidTree {
-    /// The fluid on every box of `tree` (whose spacetime is set), primitives from `prim` (global coordinates) at
-    /// the cells' centres; the coarse cells under finer boxes then take their children's mean, so that the levels
-    /// agree from the start.
-    pub fn new(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
-        Self::with_scheme(tree, eos, rho_atm, prim, params, eps_ko, cowling, FluidScheme::default())
-    }
-
-    /// As [`FluidTree::new`], every box's fluid with the numerical scheme `scheme` (and its ghost layers).
-    #[allow(clippy::too_many_arguments)]
-    pub fn with_scheme(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
-        Self::with_atmosphere(tree, eos, rho_atm, Atmosphere::default(), prim, params, eps_ko, cowling, scheme)
-    }
-
-    /// As [`FluidTree::with_scheme`], every box's fluid with the atmosphere's treatment `atm`
-    /// ([`crate::fluid3d::Atmosphere`]).
-    #[allow(clippy::too_many_arguments)]
-    pub fn with_atmosphere(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
-        let eos = eos.into();
+    /// The fluid on every box of `tree` (whose spacetime is set) with the options `opts` (equation of state,
+    /// atmosphere, scheme and its ghost layers), primitives from `prim` (global coordinates) at the cells' centres; the
+    /// coarse cells under finer boxes then take their children's mean, so that the levels agree from the start. The
+    /// spacetime evolves with the Z4c parameters `params` and the dissipation `eps_ko`, or stays fixed (`cowling`).
+    pub fn new(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
+        let scheme = opts.scheme;
         let g = scheme.ghost();
         for (l, lv) in tree.levels.iter().enumerate() {
             for nd in lv {
@@ -346,7 +335,7 @@ impl FluidTree {
                 }
             }
         }
-        let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, &prim, scheme)).collect()).collect();
+        let fluids: Vec<Vec<CellFluid>> = tree.levels.iter().map(|lv| lv.iter().map(|nd| CellFluid::new(&nd.grid, nd.origin, opts, &prim)).collect()).collect();
         let mut ft = Self { tree, fluids, params, eps_ko, cowling, reflux: true, own: Vec::new(), up: Vec::new(), own_ye: Vec::new(), up_ye: Vec::new(), leakage: None, m1: None, own_rad: Vec::new(), up_rad: Vec::new(), m1_fallbacks: 0, m1_failures: 0, m1_left: [0.0; 5], radiation_only: false, resets_covered: 0, resets_strong: 0, ring: None, ring_steps: Vec::new(), budget: FluidBudget::default() };
         ft.reset_registers();
         for l in (1..ft.fluids.len()).rev() {
@@ -364,6 +353,25 @@ impl FluidTree {
             f.zero_first = None;
         }
         Ok(ft)
+    }
+
+    /// As [`FluidTree::new`] with the numerical scheme `scheme`.
+    #[deprecated(since = "0.10.0", note = "use FluidTree::new(tree, FluidOptions::new(eos, rho_atm).with_scheme(scheme), prim, params, eps_ko, cowling)")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_scheme(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
+        Self::new(tree, FluidOptions::new(eos, rho_atm).with_scheme(scheme), prim, params, eps_ko, cowling)
+    }
+
+    /// As [`FluidTree::new`] with the atmosphere's treatment `atm` and the numerical scheme `scheme`.
+    #[deprecated(since = "0.10.0", note = "use FluidTree::new(tree, FluidOptions::new(eos, rho_atm).with_atmosphere(atm).with_scheme(scheme), prim, params, eps_ko, cowling)")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_atmosphere(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
+        Self::new(tree, FluidOptions::new(eos, rho_atm).with_atmosphere(atm).with_scheme(scheme), prim, params, eps_ko, cowling)
+    }
+
+    /// The fluid's options (those of its coarsest box; every box has the same).
+    pub fn options(&self) -> FluidOptions {
+        self.fluids[0][0].options()
     }
 
     fn reset_registers(&mut self) {
@@ -1364,7 +1372,8 @@ impl FluidTree {
     /// same level whose active cells held them, else the prolongation of the new parent.
     pub fn rebuild(&mut self, old: Vec<Vec<CellFluid>>) -> Result<(), String> {
         let template = &old[0][0];
-        let (eos, rho_atm, atm, scheme) = (template.eos, template.rho_atm, template.atm, template.scheme);
+        let opts = template.options();
+        let rho_atm = opts.rho_atm;
         let (ex_l, ex_r, ex_c, strong) = (template.excision_lapse, template.excision_radius, template.excision_centre, template.strong_sqrt_gamma);
         let mut fluids: Vec<Vec<CellFluid>> = vec![old[0].clone()];
         for l in 1..self.tree.levels.len() {
@@ -1380,7 +1389,7 @@ impl FluidTree {
                     continue;
                 }
                 let fill = |_: [f64; 3]| [rho_atm, 0.0, 0.0, 0.0, 0.0];
-                let mut f = CellFluid::with_atmosphere(eos, &nd.grid, nd.origin, rho_atm, atm, fill, scheme);
+                let mut f = CellFluid::new(&nd.grid, nd.origin, opts, fill);
                 if self.leakage.is_some() {
                     f.tau = vec![[0.0; crate::neutrinos::NTAU]; f.u.len()];
                 }

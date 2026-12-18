@@ -55,6 +55,62 @@ Until 0.9 the gauge was five booleans (`evolve_lapse`, `harmonic`, `evolve_shift
 `driver_unit`) beside `kappa1`, `kappa2`, `eta` and `scheme`; `z4c::Scheme` remains for one release as a deprecated
 name of `Formulation`. Run files keep their keys (`[gauge] lapse`, `shift`, `eta`, `kappa1`, `kappa2`, `scheme`).
 
+## Fluids
+
+Every fluid is set up from one `fluid_options::FluidOptions`: the **equation of state** (`eos::Eos`: the Γ-law
+`eos::GammaLaw`, a piecewise polytrope with a thermal part `eos::Hybrid`, or a table `eos::Tabulated`), the
+**atmosphere's density** ρ_atm and its **treatment** (`fluid3d::Atmosphere`: the reset threshold, the failed
+recovery's fallbacks and `FailedRecovery`, a radial profile, the pressure floor), and the **scheme** at the faces
+(`fluid_scheme::FluidScheme`: reconstruction, Riemann solver, positivity limiter). `FluidOptions::new(eos, rho_atm)`
+leaves the atmosphere and the scheme at their defaults (those of the releases before 0.9: MC, HLLE, a failed
+recovery reset to the atmosphere), and the `with_*` methods change one part. The same options set up the point
+fluid of one level (`fluid3d::Fluid3d`), the cell fluid of a box (`fluid_cells::CellFluid`) and the refined fluid
+(`fluid_tree::FluidTree`, which also takes the spacetime's parameters and whether it stays fixed):
+
+```rust
+use numerical_relativity::eos::GammaLaw;
+use numerical_relativity::fluid3d::{FailedRecovery, Fluid3d, Tov};
+use numerical_relativity::fluid_options::FluidOptions;
+use numerical_relativity::fluid_scheme::{Reconstruction, Riemann};
+use numerical_relativity::fluid_tree::FluidTree;
+use numerical_relativity::refinement_tree::RefinedTree;
+use numerical_relativity::z4c::Z4cParams;
+use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+
+# fn main() -> Result<(), String> {
+let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+let opts = FluidOptions::new(GammaLaw::new(2.0), 1e-10)
+    .with_reconstruction(Reconstruction::WenoZ)
+    .with_riemann(Riemann::Hllc)
+    .with_failed_recovery(FailedRecovery::KeepDensity);
+
+// one level
+let mut grid = Z4cGrid::new(25, 0.8, Z4cBoundary::Sommerfeld);
+grid.fill_from_adm(|x| tov.at(x).0);
+let mut star = Fluid3d::new(&grid, opts, |x| tov.at(x).1);
+star.step(0.2)?;
+
+// two levels, the spacetime evolved with Z4c (dissipation 0.1)
+let mut tree = RefinedTree::new(vec![
+    vec![(Z4cGrid::new(25, 1.0, Z4cBoundary::Sommerfeld), [0.0; 3])],
+    vec![(Z4cGrid::new(25, 0.5, Z4cBoundary::Sommerfeld), [0.0; 3])],
+])?;
+tree.fill_from_adm(|x| tov.at(x).0);
+let refined = FluidTree::new(tree, opts, |x| tov.at(x).1, Z4cParams::default(), 0.1, false)?;
+assert_eq!(refined.options(), opts);
+# Ok(())
+# }
+```
+
+The magnetic field, the neutrino leakage and M1 radiation are switched on afterwards (`FluidTree::enable_mhd`,
+`enable_leakage`, `enable_m1`): they need the fluid already set up. In a run file the options are `[fluid]`
+(`eos`, `reconstruction`, `riemann`, `positivity`) and `[fluid.atmosphere]`, with ρ_atm in `[initial_data]`;
+`runfile::EvolutionSpec::fluid_options(eos, rho_atm)` gives a run file's.
+
+Until 0.9 the fluids had constructor ladders (`new`, `with_scheme`, `with_atmosphere`, up to nine positional
+arguments) and the Γ-law was `fluid::GammaLaw`; the `with_*` constructors and `fluid::GammaLaw` remain for one release
+as deprecated names.
+
 ## Evolvers
 
 | Evolver | Crate | System, backend |

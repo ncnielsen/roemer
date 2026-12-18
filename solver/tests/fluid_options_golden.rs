@@ -10,6 +10,7 @@
 use numerical_relativity::checkpoint::sha256::{hex, sha256};
 use numerical_relativity::eos::{Eos, Hybrid, PiecewisePolytrope, Tabulated};
 use numerical_relativity::fluid3d::{Atmosphere, FailedRecovery, Fluid3d, Prim5, Tov};
+use numerical_relativity::fluid_options::FluidOptions;
 use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
 use numerical_relativity::fluid_tree::FluidTree;
 use numerical_relativity::refinement_tree::RefinedTree;
@@ -56,7 +57,7 @@ fn digest_tree(t: &FluidTree) -> String {
 fn eoses() -> Vec<(&'static str, Eos)> {
     let table: &'static numerical_relativity::eos::tabulated::Table = Box::leak(Box::new(numerical_relativity::eos::tabulated::ideal_gas(2.0, 1e-2, [61, 41, 13])));
     vec![
-        ("gamma2", Eos::from(numerical_relativity::fluid::GammaLaw { gamma: 2.0 })),
+        ("gamma2", Eos::from(numerical_relativity::eos::GammaLaw { gamma: 2.0 })),
         ("hybrid", Eos::from(Hybrid { cold: PiecewisePolytrope::new(100.0, &[2.0], &[]).unwrap(), gamma_th: 1.75 })),
         ("table", Eos::from(Tabulated::new(table, 1e-3, -1.0))),
     ]
@@ -94,30 +95,15 @@ fn star() -> (std::sync::Arc<Tov>, impl Fn([f64; 3]) -> Prim5 + Sync + Clone) {
     })
 }
 
-/// The fluid's options as the record's cases give them.
-#[derive(Clone, Copy)]
-struct Opts {
-    eos: Eos,
-    atm: Atmosphere,
-    scheme: FluidScheme,
+/// The point fluid of `o` (the interface under test; recorded through `Fluid3d::with_atmosphere` and the `scheme`
+/// field).
+fn point_fluid(g: &Z4cGrid, o: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5) -> Fluid3d {
+    Fluid3d::new(g, o, prim)
 }
 
-impl Opts {
-    fn new(eos: impl Into<Eos>) -> Self {
-        Self { eos: eos.into(), atm: Atmosphere::default(), scheme: FluidScheme::default() }
-    }
-}
-
-/// The point fluid of `o` (the interface under test).
-fn point_fluid(g: &Z4cGrid, o: Opts, prim: impl Fn([f64; 3]) -> Prim5) -> Fluid3d {
-    let mut f = Fluid3d::with_atmosphere(o.eos, g, 1e-10, o.atm, prim);
-    f.scheme = o.scheme;
-    f
-}
-
-/// The refined fluid of `o` (the interface under test).
-fn tree_fluid(t: RefinedTree, o: Opts, prim: impl Fn([f64; 3]) -> Prim5 + Sync, cowling: bool) -> FluidTree {
-    FluidTree::with_atmosphere(t, o.eos, 1e-10, o.atm, prim, Z4cParams::default(), 0.1, cowling, o.scheme).unwrap()
+/// The refined fluid of `o` (the interface under test; recorded through `FluidTree::with_atmosphere`).
+fn tree_fluid(t: RefinedTree, o: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, cowling: bool) -> FluidTree {
+    FluidTree::new(t, o, prim, Z4cParams::default(), 0.1, cowling).unwrap()
 }
 
 fn point_cases() -> Vec<(String, String)> {
@@ -128,7 +114,7 @@ fn point_cases() -> Vec<(String, String)> {
     for (en, eos) in eoses().into_iter().filter(|(n, _)| *n != "table") {
         for (an, atm) in atmospheres() {
             for (sn, scheme) in schemes() {
-                let mut f = point_fluid(&g, Opts { eos, atm, scheme }, &prim);
+                let mut f = point_fluid(&g, FluidOptions::new(eos, 1e-10).with_atmosphere(atm).with_scheme(scheme), &prim);
                 let d0 = digest_point(&f);
                 for _ in 0..3 {
                     f.step(0.2).unwrap();
@@ -150,7 +136,7 @@ fn tree(tov: &Tov) -> RefinedTree {
 fn tree_cases() -> Vec<(String, String)> {
     let (tov, prim) = star();
     let mut out = Vec::new();
-    let run = |name: String, opts: Opts, cowling: bool, out: &mut Vec<(String, String)>, setup: &dyn Fn(&mut FluidTree)| {
+    let run = |name: String, opts: FluidOptions, cowling: bool, out: &mut Vec<(String, String)>, setup: &dyn Fn(&mut FluidTree)| {
         let mut f = tree_fluid(tree(&tov), opts, &prim, cowling);
         setup(&mut f);
         let d0 = digest_tree(&f);
@@ -162,18 +148,18 @@ fn tree_cases() -> Vec<(String, String)> {
     for (en, eos) in eoses() {
         for (an, atm) in atmospheres() {
             for (sn, scheme) in schemes() {
-                let opts = Opts { eos, atm, scheme };
+                let opts = FluidOptions::new(eos, 1e-10).with_atmosphere(atm).with_scheme(scheme);
                 run(format!("tree:{en}/{an}/{sn}/cowling"), opts, true, &mut out, &|_| {});
             }
         }
-        let opts = Opts { eos, atm: atmospheres()[1].1, scheme: FluidScheme { reconstruction: Reconstruction::WenoZ, ..FluidScheme::default() } };
+        let opts = FluidOptions::new(eos, 1e-10).with_reconstruction(Reconstruction::WenoZ).with_failed_recovery(FailedRecovery::KeepDensity);
         run(format!("tree:{en}/coupled"), opts, false, &mut out, &|_| {});
     }
-    let gamma = Opts::new(numerical_relativity::fluid::GammaLaw { gamma: 2.0 });
+    let gamma = FluidOptions::new(numerical_relativity::eos::GammaLaw::new(2.0), 1e-10);
     run("tree:gamma2/mhd".into(), gamma, true, &mut out, &|f| f.enable_mhd(numerical_relativity::mhd::MhdParams::new(0.5), |x, p| [-x[1] * 1e-3 * p, x[0] * 1e-3 * p, 0.0]).unwrap());
-    run("tree:gamma2/mhd/coupled".into(), Opts { scheme: schemes()[1].1, ..gamma }, false, &mut out, &|f| f.enable_mhd(numerical_relativity::mhd::MhdParams::plain(0.5), |x, p| [-x[1] * 1e-3 * p, x[0] * 1e-3 * p, 0.0]).unwrap());
+    run("tree:gamma2/mhd/coupled".into(), gamma.with_scheme(schemes()[1].1), false, &mut out, &|f| f.enable_mhd(numerical_relativity::mhd::MhdParams::plain(0.5), |x, p| [-x[1] * 1e-3 * p, x[0] * 1e-3 * p, 0.0]).unwrap());
     let table = eoses()[2].1;
-    run("tree:table/leakage".into(), Opts::new(table), true, &mut out, &|f| {
+    run("tree:table/leakage".into(), FluidOptions::new(table, 1e-10), true, &mut out, &|f| {
         f.enable_leakage(numerical_relativity::neutrinos::Leakage { initial_sweeps: 16, ..Default::default() }).unwrap();
     });
     out

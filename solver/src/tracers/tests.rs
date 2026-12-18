@@ -370,7 +370,7 @@ count = 40
 #[test]
 fn specific_energy_follows_the_equation_of_state() {
     use crate::eos::{Eos, Hybrid, PiecewisePolytrope};
-    use crate::fluid::GammaLaw;
+    use crate::eos::GammaLaw;
     let g = Eos::GammaLaw(GammaLaw { gamma: 2.0 });
     for (rho, p) in [(1.28e-3, 1.6e-4), (3e-7, 1e-12)] {
         assert_eq!(specific_energy(&g, rho, p).to_bits(), (p / ((2.0 - 1.0) * rho)).to_bits());

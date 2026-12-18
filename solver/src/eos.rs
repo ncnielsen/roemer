@@ -29,7 +29,18 @@
 //! fluid works in G = c = M_sun = 1, where a density is measured in M_sun/(G M_sun/c²)³ = 6.176 × 10¹⁷ g/cm³
 //! ([`DENSITY_UNIT_CGS`]).
 
-use crate::fluid::GammaLaw;
+/// Equation of state p = (Γ − 1) ρ₀ ε, the ideal gas of the earlier releases (in [`crate::fluid`] until 0.9).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GammaLaw {
+    pub gamma: f64,
+}
+
+impl GammaLaw {
+    /// The Γ-law of index `gamma`.
+    pub fn new(gamma: f64) -> Self {
+        Self { gamma }
+    }
+}
 
 pub mod isentrope;
 pub mod tabulated;
