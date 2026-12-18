@@ -7,6 +7,26 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Breaking
+- **`[fluid.atmosphere] failed_recovery = "keep_density"` is the default** (a change of the numerics; the Author's
+  decision of 17 Dec 2026, after the merger benchmark's coarse run with 0.9.3 lost 275 times less rest mass to the
+  merger with it, `studies/neutron-star-merger/results/README.md`). A fluid run file without the key gives different
+  numbers from 0.9 wherever a recovery fails below `reset_below`; `failed_recovery = "atmosphere"` gives the earlier
+  treatment bit for bit. With `[fluid] mhd = true` the default stays `"atmosphere"` and `"keep_density"` is refused
+  (the magnetised recovery has no such correction yet). The library's `fluid3d::Atmosphere::default()` is unchanged
+  (`FailedRecovery::Atmosphere`): only the run files' default changed.
+  - `runfile::EvolutionSpec` has a new public field, `failed_recovery_given` (whether the file gives the key), and a
+    method `atmosphere_0_9` (the treatment as 0.9 read the file). Its `Debug` form and the checkpoint identity of
+    version 1 read the file as 0.9 did, so every run file's 0.9 strings are unchanged (`identity_v1_golden`);
+    version 2 names the treatment (`failed_recovery = "keep_density"` for a file without the key).
+  - Resuming: a run file without the key that resumes its own checkpoint written before 0.10 (a 0.9 checkpoint, or
+    one of a 0.10 development build whose identity names `"atmosphere"`) continues with `"atmosphere"`, the
+    treatment it was started with, with a line in the log (`run::resume::as_started`, read from the checkpoint's
+    header alone by `run::resume::peek_identity`). A branch (`roemer run --from`) takes the run file's treatment.
+  - Run files that must keep their recorded numbers now set `failed_recovery = "atmosphere"`: the golden corpus's
+    seven star cases (`solver/tests/golden/mod.rs`; digests and fixtures unchanged), the release integration test's
+    star case (`studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml`; its references unchanged) and
+    the CPU analogue of the benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`, whose recorded
+    "today's default" was the reset). The benchmark's run files already set `"keep_density"`.
 - `Z4cParams` has a new public field, `ko_shift_weight` (0 for the earlier behaviour): code that builds it with every
   field named must add it (or use `..Z4cParams::default()`).
 - An `[initial_data] kind` that no registered piece provides is refused when the file is read, with the kinds there
@@ -35,8 +55,7 @@ All notable changes are recorded here. The format follows
   the message for another kind names both. A star with a tabulated EOS runs on the cell-centred fluid also on one
   level (`runner::refined_fluid_run`); its checkpoints carry the sections `fluid.dye`, `fluid.ye` and `fluid.temp`,
   and the table is one of the checkpoint identity's inputs (size and SHA-256: a changed table refuses resume and
-  branch). `[fluid.atmosphere] failed_recovery = "keep_density"` is refused with a table (its correction takes a
-  polytrope's cold ε, on the processor and the GPU alike).
+  branch). `[fluid.atmosphere] failed_recovery = "keep_density"` works with a table (see Added).
 - The registry's built-in entries include `[neutrinos]` (a `SectionEntry` with a build function, for stars on
   refinement boxes) and the observer `neutrinos`: an extension that registers either name is refused at start
   (both owners named). `registry::Physics` has more methods, all with defaults (`check`, `memory_doubles_per_point`,
@@ -49,6 +68,17 @@ All notable changes are recorded here. The format follows
   cell-centred fluid also on one level.
 
 ### Added
+- `failed_recovery = "keep_density"` with a tabulated equation of state: the correction at the cell's own Y_e, ε and
+  p of the table at ρ = D/W and the atmosphere's temperature T_atm (`[fluid.eos] atm_temperature`, the temperature
+  of the cold recovery), the velocity from S and D with W ≤ 10; D and D Y_e kept, the cell's T set to T_atm, S and τ
+  recomputed; on the processor and the GPU (`Eos::cold_recovery_enthalpy_y`, the GPU's
+  `eos_cold_recovery_enthalpy`, bit for bit: GF13/GF16 values, the C++ check). With a table it seldom acts: the
+  table's recovery holds ε inside the table, so a surface cell with too little energy recovers at the table's lowest
+  temperature, and one whose |S| was capped meets the floor. Tests: `keep_density_with_a_table_keeps_the_rest_mass_and_d_ye`
+  (the correction, D kept, ρW = D, τ raised; a table star with forced cells, the budget closing); GPU GF25 (that star
+  with keep_density, coupled and Cowling, bit for bit with the budget); `fixtures_without_the_key_resume_as_started`
+  (three 0.9 fixtures resumed without the key give the recorded digests; refined_collapse without the key from the
+  start differs).
 - FUKA initial data (roadmap 0.10, for the frontier study's binary; ported from `feat/fuka-import` onto the run loop
   and the registry): `[initial_data] kind = "fuka"`, a built-in registry entry with a build function
   (`fuka::FukaImport`: the keys, the description, the stars' centres as its positions for chains of boxes), run by the

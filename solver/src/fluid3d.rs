@@ -674,14 +674,23 @@ impl<'a> Valencia<'a> {
     /// and momentum |S| = `smag`: (ρ, |v|, p) with ρ = D/W, ε at its minimum (p the cold recovery's pressure at ρ),
     /// u = W v = |S|/(D h) (S = ρ h W² v = D h W v, τ not used: it is what was too small), W at most
     /// [`COLD_RECOVERY_MAX_LORENTZ`]. The GPU's `fl_kept_density`, the same operations.
+    ///
+    /// With a tabulated EOS (0.10) at the cell's Y_e (`self.ye`, so that D Y_e is kept with D): ε(ρ, T_atm, Y_e) and
+    /// p(ρ, T_atm, Y_e), the atmosphere's temperature that the cold recovery takes ([`Eos::cold_recovery_enthalpy_y`],
+    /// [`Eos::cold_recovery_pressure_y`]; T_atm is `[fluid.eos] atm_temperature`, clamped to the table, default
+    /// 0.01 MeV); the cell's ln T is then T_atm's ([`crate::fluid_cells`]). For the others the same operations as
+    /// before (their Y_e unused).
     pub(crate) fn kept_density(self, d: f64, smag: f64) -> (f64, f64, f64) {
         let wmax = COLD_RECOVERY_MAX_LORENTZ;
-        let mut h = self.eos.enthalpy(d, self.eos.cold_recovery_pressure(d));
+        let (eos, ye) = (self.eos, self.ye);
+        let pressure = |rho: f64| eos.cold_recovery_pressure_y(rho, ye);
+        let enthalpy = |rho: f64| eos.cold_recovery_enthalpy_y(rho, ye);
+        let mut h = enthalpy(d);
         for _ in 0..KEEP_DENSITY_ITERATIONS {
             let u = smag / (d * h);
             let w = (1.0 + u * u).sqrt().min(wmax);
             let rho = d / w;
-            h = self.eos.enthalpy(rho, self.eos.cold_recovery_pressure(rho));
+            h = enthalpy(rho);
         }
         let mut u = smag / (d * h);
         let mut w = (1.0 + u * u).sqrt();
@@ -690,7 +699,7 @@ impl<'a> Valencia<'a> {
             u = (wmax * wmax - 1.0).sqrt();
         }
         let rho = d / w;
-        (rho, u / w, self.eos.cold_recovery_pressure(rho))
+        (rho, u / w, pressure(rho))
     }
 
     /// Whether [`Valencia::to_prim`] caps |S| for the state `u` (|S| ≥ τ + D above the floor, with τ > 0): the same

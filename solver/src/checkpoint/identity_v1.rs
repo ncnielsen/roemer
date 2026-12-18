@@ -256,8 +256,10 @@ fn evolution(e: &EvolutionSpec) -> String {
     if !e.fluid_scheme.is_default() {
         s = s.field("fluid_scheme", fluid_scheme(&e.fluid_scheme));
     }
-    if !e.atmosphere.is_default() {
-        s = s.field("atmosphere", atmosphere(&e.atmosphere));
+    // (as 0.9 read the file: without failed_recovery, "atmosphere", EvolutionSpec::atmosphere_0_9)
+    let a = e.atmosphere_0_9();
+    if !a.is_default() {
+        s = s.field("atmosphere", atmosphere(&a));
     }
     s.finish()
 }

@@ -694,3 +694,73 @@ fn a_tov_star_from_a_table_stays_in_equilibrium() {
     assert!(dev < 0.01, "{dev}");
     assert!((m1 / m0 - 1.0).abs() < 1e-5 && (y1 / y0 - 1.0).abs() < 1e-5, "rest mass {m0} -> {m1}, D Ye {y0} -> {y1}");
 }
+
+/// `failed_recovery = "keep_density"` with a tabulated EOS (0.10). The correction itself (`Valencia::kept_density`
+/// at the cell's Y_e): ρ = D/W with ε and p of the table at (ρ, T_atm, Y_e), the velocity from S and D; the cell
+/// that takes it keeps D bit for bit (the projection) and D Y_e (not written), its Y_e is D Y_e / D, its T the
+/// atmosphere's, and S and τ recomputed from its primitives give ρW = D again and τ raised.
+///
+/// Then the table star of `fluid_budget::scenario::table_tree` with three cells of |S| ten times τ + D below
+/// `reset_below` (Y_e 0.35), coupled and Cowling, four coarse steps: the rest-mass budget closes and `reset_below`
+/// removes no rest mass. (With the table's recovery, Palenzuela et al.'s with ε clamped to the table, those cells do
+/// not fail: after the cap on |S| they recover with W of about 10⁵ and ρ below the floor, so they take the floor's
+/// path; a failure below `reset_below` is rare with a table.)
+#[test]
+fn keep_density_with_a_table_keeps_the_rest_mass_and_d_ye() {
+    use crate::fluid3d::{Atmosphere, FailedRecovery, Metric};
+    use crate::fluid_budget::{interval, scenario, Path};
+    let ft = scenario::table_tree(true, FailedRecovery::KeepDensity);
+    let f = &ft.fluids[0][0];
+    let crate::eos::Eos::Tabulated(t) = f.eos else { panic!("a table") };
+    let eos = f.eos;
+    let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), failed_recovery: FailedRecovery::KeepDensity, ..Atmosphere::default() };
+    let ye = scenario::TABLE_YE;
+    let lt = t.y_atm;
+    let v = atm.valencia(&eos, 1e-10).with_state(ye, lt, ye, lt);
+    let flat = Metric { g: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], gi: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], sqrtg: 1.0, k: [0.0; 6], alpha: 1.0, beta: [0.0; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dg: [[0.0; 6]; 3] };
+    let g = [1.3, 0.1, 0.0, 1.2, -0.05, 1.1];
+    let curved = Metric { g, gi: crate::z4c::inverse(&g), sqrtg: crate::z4c::det(&g).sqrt(), ..flat };
+    for m in [flat, curved] {
+        for (d, smag) in [(5e-7, 4e-7), (5e-7, 1e-5), (2e-8, 1e-9), (5e-7, 2.5e-5)] {
+            let (rho, vv, p) = v.kept_density(d, smag);
+            assert_eq!(p, t.table.pressure_at(rho, lt, ye), "p at (ρ, T_atm, Y_e)");
+            assert_eq!(eos.cold_recovery_enthalpy_y(rho, ye), 1.0 + t.table.eps_at(rho, lt, ye) + p / rho);
+            let w = 1.0 / (1.0 - vv * vv).sqrt();
+            assert!((rho * w / d - 1.0).abs() < 1e-13 || (w - crate::fluid3d::COLD_RECOVERY_MAX_LORENTZ).abs() < 1e-9, "ρW = D: {rho:e} {w} {d:e}");
+            // the cell's state: the corrected primitives along x in the metric's norm, S and τ from them
+            let gxx = m.g[0];
+            let q = [rho, vv / gxx.sqrt(), 0.0, 0.0, p];
+            let sg = m.sqrtg;
+            let u0: crate::fluid3d::Cons5 = [d * sg, smag * gxx.sqrt() * sg, 0.0, 0.0, 1e-3 * d * sg];
+            let c = v.to_cons(&m, &q);
+            let mut u = u0;
+            crate::fluid3d::keep_density_projection(&mut u, &c);
+            assert_eq!(u[0].to_bits(), u0[0].to_bits(), "D kept");
+            assert!((c[0] / u0[0] - 1.0).abs() < 1e-13 || w >= crate::fluid3d::COLD_RECOVERY_MAX_LORENTZ - 1e-9, "ρW = D in the metric");
+            assert!(u[4] > u0[4], "τ raised");
+        }
+    }
+    // the tree: the budget closes, reset_below removes no rest mass
+    for cowling in [true, false] {
+        let mut ft = scenario::table_tree(cowling, FailedRecovery::KeepDensity);
+        let cells = scenario::force_table(&mut ft);
+        let (m_start, y_start) = (ft.rest_mass(), ft.total_ye());
+        let mut worst = 0.0f64;
+        for step in 0..4 {
+            let (m0, b0) = (ft.rest_mass(), ft.budget.clone());
+            ft.step(0.25).unwrap_or_else(|e| panic!("cowling {cowling}, step {step}: {e}"));
+            let d = interval(&ft.budget, &b0);
+            worst = worst.max(((ft.rest_mass() - m0) - (-d.outflow + d.interventions() + d.regrid)).abs());
+        }
+        let b = &ft.budget;
+        println!(
+            "table star with keep_density, cowling {cowling}, {} forced cells, 4 steps: {}; budget remainder at most {worst:.1e}; rest mass {m_start:.9} -> {:.9}, integral of D Ye {y_start:.9e} -> {:.9e}",
+            cells.len(),
+            b.summary(),
+            ft.rest_mass(),
+            ft.total_ye()
+        );
+        assert_eq!(b.mass[Path::ResetBelow as usize], 0.0);
+        assert!(worst < 1e-13 * m_start, "the budget does not close: {worst:e}");
+    }
+}
