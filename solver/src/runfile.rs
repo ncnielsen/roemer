@@ -2428,7 +2428,11 @@ threshold = 10
             let text = std::fs::read_to_string(f).unwrap();
             if is_run_file(&text) {
                 n += 1;
-                if let Err(e) = parse(&text) {
+                // (a file whose external data, e.g. a table under the study's data/, are not in the repository is
+                // read only as far as them: as identity_v2_golden skips it)
+                if let Err(e) = parse(&text)
+                    && !e.contains("No such file or directory")
+                {
                     bad.push(format!("{}: {e}", f.display()));
                 }
                 // the repository moves first: its run files are in the current format (`roemer upgrade`)
