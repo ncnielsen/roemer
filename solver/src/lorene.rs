@@ -385,8 +385,8 @@ impl RawValues {
     }
 
     fn read(path: &Path) -> Result<Self, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e} (make it with roemer lorene-points and lorene-export: see the guide)", path.display()))?;
-        let bad = format!("{}: truncated or not a values file of lorene-export", path.display());
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e} (make it with roemer lorene-points and lorene-export, or for FUKA data roemer fuka-points and fuka-export: see the guide)", path.display()))?;
+        let bad = format!("{}: truncated or not a values file of lorene-export or fuka-export", path.display());
         let mut c = Cursor { bytes: &bytes, at: 0 };
         let magic = c.take(8).ok_or_else(|| bad.clone())?;
         if magic != VALUES_MAGIC && magic != VALUES_MAGIC_01 {
