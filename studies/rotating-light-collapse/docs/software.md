@@ -245,6 +245,28 @@ The ratio over each box is 1.00 (the plan asks at most 2). In the blend zone alo
 there (the coarse solve's spacing 1 resolves the source less well: their masses differ by 0.05%), but still 580
 times below the box's RMS, which the light region and the box's own spacing set.
 
+**V2 with the observers** (A = 10⁻³ through the coarse grid's six outer boxes, half-widths 128 to 4, spacing 0.5
+at r < 16 and 0.25 at r < 8, to t = 14; 39 minutes of four threads, all but 0.1% of it the evolution; all eight
+boxes take about four times longer, `LIGHT_V2_LEVELS=8`), from `light_budget` and `em_constraints`:
+
+| t | U / U_flat | J / J_flat | r = 6: in + out | r = 10: in + out | r = 12: in + out | div measure (S4) |
+|---|---|---|---|---|---|---|
+| 0 | 1.0013 | 1.0014 | 0.098 + 0.000 | 0.884 + 0.000 | 0.994 + 0.000 | 1.2·10⁻² |
+| 2 | 1.0092 | 1.0089 | 0.473 − 0.369 | 1.002 − 0.117 | 1.009 − 0.009 | 2.3·10⁻² |
+| 4 | 1.0127 | 1.0122 | 0.883 − 0.770 | 1.013 − 0.126 | 1.013 − 0.009 | 8.5·10⁻³ |
+| 8 | 1.0130 | 1.0123 | 1.013 − 0.907 | 1.013 − 0.126 | 1.013 − 0.009 | 5.0·10⁻³ |
+| 12 | 1.0127 | 1.0121 | 0.891 − 0.778 | 1.013 − 0.125 | 1.013 − 0.009 | 9.0·10⁻³ |
+| 14 | 1.0097 | 1.0098 | 0.487 − 0.383 | 1.003 − 0.117 | 1.010 − 0.008 | 2.9·10⁻² |
+
+(energies in units of U; J behaves the same to 0.01.) U and J are kept to 1.32% (the plan asks 2%; S1 measured
+1.3% on three boxes). The budgets in + out move by at most 1.5% of U while the light crosses the spheres, about the
+coarse grid's own growth of U. **The divergence measure exceeds the plan's 10⁻² on this grid**: 1.2·10⁻² at t = 0,
+where the field is the exact one (so the measure there is the fourth-order divergence's own error at spacing 0.5,
+on the box of half-width 16, the finest that holds the ball r < 12), and up to 2.9·10⁻² while the pulse crosses the
+coarser parts. By the rule of item S4 the coarse grid's runs would need the cleaning (`[light] cleaning = true`), or
+the measure should be taken box by box on the finest box at each point; that is for the Author to decide. The
+medium and fine grids should lower it by (5/4)⁴ and (3/2)⁴.
+
 ### What remains before the V-runs
 
 - **V2 on the medium and fine grids** (S1's convergence; hours on a processor, minutes on the RTX 4090), and V3 (the
