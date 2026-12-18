@@ -13,7 +13,7 @@
 //!   positivity, excision lapse, atmosphere); the gauge's parameters. Resume needs it equal; a branch may change it.
 //! - **observers**: one line per `[[observe]]` (kind, every, its keys sorted, typed). Resume needs them equal; a
 //!   branch carries observers over by their text.
-//! - **inputs**: every external file the run reads (LORENE values) with its path, size and SHA-256, and for LORENE
+//! - **inputs**: every external file the run reads (LORENE's or FUKA's values) with its path, size and SHA-256, and for LORENE
 //!   the data set's Γ and K (finding 1.14): a changed file refuses resume and branch, naming it.
 //!
 //! The device is not part of the identity (interface review A3): a checkpoint resumes on either.
@@ -213,14 +213,21 @@ fn differing_lines(a: &str, b: &str) -> String {
     keys.join(", ")
 }
 
-/// The input files of `rf` (LORENE values), read: size, SHA-256 and the data set's Γ and K.
+/// The input files of `rf` (LORENE's or FUKA's values), read: size, SHA-256 and, for LORENE, the data set's Γ and
+/// K (FUKA's data state no polytrope: the evolution's EOS is the run file's, in the state).
 pub fn inputs(rf: &RunFile) -> Result<Vec<Input>, String> {
     let mut out = Vec::new();
-    if let InitialDataSpec::Lorene(l) = &rf.initial_data {
+    if let Some(l) = rf.initial_data.imported() {
         let path = std::path::Path::new(&l.file);
         let (digest, bytes) = sha256_file(path).map_err(|e| format!("{}: {e}", l.file))?;
-        let data = crate::lorene::LoreneData::read(path)?;
-        out.push(Input { path: l.file.clone(), bytes, sha256: hex(&digest), lorene_gamma_k: Some((data.info.gamma, data.info.k)) });
+        let gamma_k = match l.fuka {
+            None => {
+                let data = crate::lorene::LoreneData::read(path)?;
+                Some((data.info.gamma, data.info.k))
+            }
+            Some(_) => None,
+        };
+        out.push(Input { path: l.file.clone(), bytes, sha256: hex(&digest), lorene_gamma_k: gamma_k });
     }
     Ok(out)
 }
