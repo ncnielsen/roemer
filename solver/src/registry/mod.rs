@@ -5,9 +5,10 @@
 //! C interface can wrap them later without changing them.
 //!
 //! - [`InitialDataEntry`]: a `[initial_data] kind`. Built-in kinds (`flat`, `punctures`, `tov`, `stars`, `xcts`,
-//!   `lorene`) are read by [`crate::runfile`] itself; an extension's kind, and the built-in `boson_star` and
-//!   `proca_star` ([`builtin`]), are checked against their keys and built into an [`InitialData`] (what the boxes
-//!   carry, how they are filled).
+//!   `lorene`) are read by [`crate::runfile`] itself; an extension's kind, and the built-in `boson_star`,
+//!   `proca_star` and `fuka` ([`builtin`]), are checked against their keys and built into an [`InitialData`] (what
+//!   the boxes carry, how they are filled; FUKA's data, a fluid, are filled by the fluid systems through
+//!   [`crate::runfile::InitialDataSpec::imported`], as LORENE's).
 //! - [`ObserverEntry`]: an `[[observe]] kind`, with its keys and the systems it observes. An extension's observer is
 //!   an [`Observer`](crate::run::Observer) of the one run loop, with its own columns.
 //! - [`SectionEntry`]: a top-level table of the run file (built in: `[grid]`, `[gauge]`, …). An extension's table
@@ -333,7 +334,8 @@ impl Registry {
         if e.build.is_none() && self.owner != BUILTIN {
             return Err(format!("initial data kind '{}': an extension's entry needs a build function", e.kind));
         }
-        if e.build.is_some() && e.systems != [SystemKind::VacuumTree] {
+        // (built-in kinds with a build function may be fluid data, run by the fluid systems themselves: `fuka`)
+        if e.build.is_some() && e.systems != [SystemKind::VacuumTree] && self.owner != BUILTIN {
             return Err(format!("initial data kind '{}': an extension's initial data run on vacuum_tree in 0.10 (systems = [SystemKind::VacuumTree])", e.kind));
         }
         self.initial_data.push((self.owner, e));

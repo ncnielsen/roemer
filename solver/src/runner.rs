@@ -325,6 +325,14 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::regis
                 fill_lorene(&mut node.grid, node.origin, &data, spec, lapse)?;
             }
         }
+        // FUKA's data (0.10): as LORENE's
+        InitialDataSpec::Other { kind, .. } if kind == crate::fuka::KIND => {
+            let spec = rf.initial_data.imported().ok_or("[initial_data] kind = \"fuka\": its keys")?;
+            let data = crate::lorene::LoreneData::read(std::path::Path::new(&spec.file))?;
+            for node in r.levels.iter_mut().flatten() {
+                fill_lorene(&mut node.grid, node.origin, &data, &spec, lapse)?;
+            }
+        }
         InitialDataSpec::Other { kind, .. } => match ext {
             Some(d) => d.fill_tree(r, &crate::registry::FillCx { rf, lapse }).map_err(|e| format!("[initial_data] {kind}: {e}"))?,
             None => return Err(format!("initial data kind '{kind}' is provided by an extension, which this program does not have")),
