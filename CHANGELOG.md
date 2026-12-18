@@ -43,6 +43,10 @@ All notable changes are recorded here. The format follows
   `setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `fields`), so extensions' tables are unaffected;
   `ObserverEntry::requires` may name a table as `"[name]"`. `runner::build_fluid_tree` sets up the built-in tables'
   physics (the leakage's initial sweeps) as a run does.
+- Magnetic fields (0.10 step 2, the port of the GRMHD branches): `runfile::EvolutionSpec` has a new public field,
+  `mhd` (its `Debug` form unchanged without it); `fields_output::BoxView` has two more fields, `rad` and `magnetic`;
+  `[fluid]` accepts the magnetic field's keys and the observer `magnetic`. A run with `[fluid] mhd = true` uses the
+  cell-centred fluid also on one level.
 
 ### Added
 - FUKA initial data (roadmap 0.10, for the frontier study's binary; ported from `feat/fuka-import` onto the run loop
@@ -245,6 +249,31 @@ All notable changes are recorded here. The format follows
   the largest density against the table's), the fluid starts with the table's cold pressures and Y_e, and such runs
   use the cell-centred fluid also on one level; the table is one of the checkpoint identity's inputs. The FUKA
   branch's three table tests are restored; its table run equals the branch tip's series (digest `8cdee8bd2050471a`).
+- Magnetic fields: ideal GRMHD on the cell-centred fluid (roadmap 0.10, for the frontier study's magnetised binary
+  of Wen et al. 2026, arXiv:2605.30548), with the methods that paper's IllinoisGRMHD uses (Etienne et al. 2015,
+  arXiv:1501.07276): the vector potential A_i on the cell edges and Φ̃ = √γΦ on the vertices in the generalized
+  Lorenz gauge, B̃ = curl A on the faces (∇·B̃ at round-off in every cell of every box), the two-dimensional HLL
+  electric field at the edges, Valencia GRMHD fluxes and sources with HLLE, the primitive recovery of Palenzuela et
+  al. 2015; on refined grids A prolonged by IGM's third-order line-averaged operator and restricted as line averages;
+  level-0 ghost A_i, Φ̃ extrapolated linearly (`a_outer = "fixed"` holds them); IGM's W ≤ 10 (`w_max`) and pressure
+  limits (`p_limits`) after the magnetised recovery. With a tabulated EOS (grmhd-tables): the magnetised recovery,
+  fluxes, sources and stress-energy at each state's Y_e and T, D Y_e advected and refluxed by the magnetised faces.
+  Run files: the keys of main's `[fluid]` table (laid out for them in 0.9), `mhd = true` with `a_b`, `b_max` or
+  `e_mag`, `n_s`, `p_cut`, `xi`, `w_max`, `p_limits`, `a_outer`; the built-in observer `magnetic` (E_mag, max and L2 of
+  ∇·B̃, max |B|); the `fields` observer's `B`, `b2`, `divB`. The magnetic state is the checkpoint section `mhd.mag`,
+  the field's keys are in identity v2 (initial field in the state, the numerics in the numerics). B = 0 gives the
+  hydrodynamic run bit for bit; runs without the field are unchanged. Collapse safeguards on the magnetised path
+  (review 4.2): a magnetised face whose flux or speeds are not finite carries no flux, a non-finite electric field
+  or rate of A_i is zero, a non-finite state or field is a failed recovery; main's covered-cell and strong-field
+  resets apply to the magnetised recovery too, counted by main's `Resets` controller with the hydrodynamic ones.
+  With neutrinos (try/grmhd-m1-2, review 4.5): M1's and the leakage's τ ≥ 0 limits act on the fluid's part of τ
+  (τ minus the field's energy); a magnetised hot star with M1 or leakage runs, CPU and GPU equal bit for bit. GPU:
+  `mhd.cu`, every operation as on the processor (emulated tests GF18–GF21, GR24 and the combination's); the fluid
+  tree's kernels come from one list per module (`kernel_set!`, each by name). Tests: Del Zanna et al. 2007's Alfvén
+  wave, Balsara's test 1 against the exact solution, the field loop of Gardiner & Stone 2005 (and an ignored
+  energy study after Beckwith & Stone 2011), a twisted field across a refinement boundary, magnetised TOV stars
+  (Γ-law, SLy, a table), B = 0 against the hydrodynamics bit for bit, run files stopped and resumed. Not counted in
+  the rest-mass budget yet: the cells IllinoisGRMHD's limits change. Guide: "Magnetic fields".
 
 ### Added (fundamental fields; planned for 0.11, shipped in 0.10 by the Author's decision of 18 Dec 2026)
 - The run-file pieces of boson and Proca stars are entries of the registry (0.10 step 2: the branches written against

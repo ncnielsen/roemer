@@ -33,6 +33,8 @@ use crate::eos::Eos;
 use crate::fluid3d::{lower, Atmosphere, Cons5, Metric, Prim5, Valencia, SYM};
 use crate::fluid_budget::{FluidBudget, Path};
 use crate::fluid_scheme::{FluidScheme, Reconstruction};
+use crate::mhd::block::Block;
+use crate::mhd::{Field3, MhdParams, VMetric};
 use crate::z4c_grid::Z4cGrid;
 use rayon::prelude::*;
 
@@ -97,6 +99,15 @@ pub struct CellFluid {
     pub(crate) metric: Vec<Metric>,
     pub u: Vec<Cons5>,
     pub q: Vec<Prim5>,
+    /// The magnetic field (roadmap 0.10, [`crate::mhd`]): None for hydrodynamics (the code paths before 0.10).
+    pub mhd: Option<MhdParams>,
+    /// The magnetic state [A_x | A_y | A_z | Φ̃] on the vertex lattice of the box ([`crate::mhd::block`]); empty
+    /// without a field.
+    pub mag: Vec<f64>,
+    /// The field B^i at the cells (from `mag`), the primitive of the recovery.
+    pub bc: Vec<Field3>,
+    /// The metric at the box's points (the staggered field's); empty without a field.
+    vmetric: Vec<VMetric>,
     /// With a tabulated EOS (roadmap 0.10): the conserved D Y_e (densitized as D) and the primitive Y_e of every
     /// cell; empty otherwise.
     pub dye: Vec<f64>,
@@ -253,6 +264,10 @@ impl CellFluid {
             metric: Self::metric_from(grid),
             u: vec![[0.0; 5]; nc * nc * nc],
             q: vec![[0.0; 5]; nc * nc * nc],
+            mhd: None,
+            mag: Vec::new(),
+            bc: Vec::new(),
+            vmetric: Vec::new(),
             dye: Vec::new(),
             ye: Vec::new(),
             temp: Vec::new(),
@@ -272,9 +287,21 @@ impl CellFluid {
                     q = a;
                 }
                 // a table's cells start in the cold slice's β-equilibrium (the TOV stars' data), the atmosphere at its Y_e
-                let ye = if !tab { 0.0 } else if atm { f.eos.atm_ye(a[0]) } else { f.initial_ye(q[0]) };
+                let ye = if !tab {
+                    0.0
+                } else if atm {
+                    f.eos.atm_ye(a[0])
+                } else {
+                    f.initial_ye(q[0])
+                };
                 // T from the pressure (unique where p rises with T; the cold slice's stars at T_cold)
-                let lt = if !tab { 0.0 } else if atm { f.eos.atm_lt() } else { f.eos.lt_of_p(q[0], q[4], ye) };
+                let lt = if !tab {
+                    0.0
+                } else if atm {
+                    f.eos.atm_lt()
+                } else {
+                    f.eos.lt_of_p(q[0], q[4], ye)
+                };
                 (q, val.with_state(ye, lt, ye, lt).to_cons(&f.metric[p], &q), ye, lt)
             })
             .collect();
@@ -450,6 +477,14 @@ impl CellFluid {
     pub fn refresh_metric(&mut self, grid: &Z4cGrid) {
         assert_eq!(grid.n() - 1, self.nc);
         self.metric = Self::metric_from(grid);
+        if self.mhd.is_some() {
+            self.vmetric = Self::vmetric_from(grid);
+        }
+    }
+
+    /// The metric of cell `p`.
+    pub(crate) fn metric_at(&self, p: usize) -> &Metric {
+        &self.metric[p]
     }
 
     /// The lapse at cell `p`.
@@ -494,13 +529,15 @@ impl CellFluid {
     /// became atmosphere; else T(ρ, ε, Y_e) with ε from the conserved variables and the recovered ρ, p:
     /// [`crate::eos::tabulated::Table::lt_recovered`]).
     fn recover_at(&self, p: usize, u: &Cons5, dye: f64, guess: &Prim5) -> Result<(Prim5, Recovered, f64, f64), String> {
-        self.recover_path(p, u, dye, guess).map(|(q, r, _, _, ye, lt)| (q, r, ye, lt))
+        self.recover_path(p, u, dye, guess).map(|(q, r, _, _, ye, lt, _)| (q, r, ye, lt))
     }
 
     /// [`CellFluid::recover_at`], with the path that acted ([`crate::fluid_budget::Path`]; None: the plain
     /// recovery) and whether the recovery capped |S| ([`Valencia::momentum_capped`]; false where it was not tried).
     #[allow(clippy::type_complexity)]
-    fn recover_path(&self, p: usize, u: &Cons5, dye: f64, guess: &Prim5) -> Result<(Prim5, Recovered, Option<Path>, bool, f64, f64), String> {
+    /// The last value: with the field, whether IllinoisGRMHD's limits changed the primitives
+    /// ([`crate::mhd::MhdParams`]; false otherwise).
+    fn recover_path(&self, p: usize, u: &Cons5, dye: f64, guess: &Prim5) -> Result<(Prim5, Recovered, Option<Path>, bool, f64, f64, bool), String> {
         let ye = match &self.eos {
             Eos::Tabulated(t) => t.clamp_ye(if u[0] > 0.0 { dye / u[0] } else { 0.0 }),
             _ => 0.0,
@@ -517,9 +554,23 @@ impl CellFluid {
         }
         let inside = self.excision_radius > 0.0 && self.inside_horizon(p);
         if self.metric[p].alpha < self.excision_lapse && inside {
-            return Ok((atm, Recovered::Excised, Some(Path::Excised), false, atm_ye, atm_lt));
+            return Ok((atm, Recovered::Excised, Some(Path::Excised), false, atm_ye, atm_lt, false));
         }
         let is_atm = |q: &Prim5| q[0] <= val.rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0;
+        if self.mhd.is_some() {
+            // with the field: Palenzuela et al.'s recovery at the cell's Y_e, T from its ε (mhd::to_prim_mhd_t); a
+            // failure in a covered cell or in the strong field gives the atmosphere (main's resets of 16 Dec 2026)
+            return match val.to_prim_mhd_t(&self.metric[p], u, &self.bc[p], guess, self.mhd.as_ref()) {
+                Ok((q, lt, lim)) => Ok(if is_atm(&q) { (q, Recovered::Ok, None, false, atm_ye, atm_lt, false) } else { (q, Recovered::Ok, None, false, ye, lt, lim) }),
+                Err(_) if inside => Ok((atm, Recovered::Excised, Some(Path::Excised), false, atm_ye, atm_lt, false)),
+                Err(_) if self.covered.get(p).copied().unwrap_or(false) => Ok((atm, Recovered::Covered, Some(Path::Covered), false, atm_ye, atm_lt, false)),
+                Err(_) if self.strong_field(p) => Ok((atm, Recovered::Strong, Some(Path::Strong), false, atm_ye, atm_lt, false)),
+                Err(e) => {
+                    let [x, y, z] = self.centre_of(p);
+                    Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
+                }
+            };
+        }
         let lt_of = |q: &Prim5| match &self.eos {
             Eos::Tabulated(t) => {
                 let sg = self.metric[p].sqrtg;
@@ -529,10 +580,10 @@ impl CellFluid {
         };
         let capped = val.momentum_capped(&self.metric[p], u);
         match val.to_prim_path(&self.metric[p], u, guess) {
-            Ok((q, why)) => Ok(if is_atm(&q) { (q, Recovered::Ok, why, capped, atm_ye, atm_lt) } else { (q, Recovered::Ok, why, capped, ye, lt_of(&q)) }),
-            Err(_) if inside => Ok((atm, Recovered::Excised, Some(Path::Excised), capped, atm_ye, atm_lt)),
-            Err(_) if self.covered.get(p).copied().unwrap_or(false) => Ok((atm, Recovered::Covered, Some(Path::Covered), capped, atm_ye, atm_lt)),
-            Err(_) if self.strong_field(p) => Ok((atm, Recovered::Strong, Some(Path::Strong), capped, atm_ye, atm_lt)),
+            Ok((q, why)) => Ok(if is_atm(&q) { (q, Recovered::Ok, why, capped, atm_ye, atm_lt, false) } else { (q, Recovered::Ok, why, capped, ye, lt_of(&q), false) }),
+            Err(_) if inside => Ok((atm, Recovered::Excised, Some(Path::Excised), capped, atm_ye, atm_lt, false)),
+            Err(_) if self.covered.get(p).copied().unwrap_or(false) => Ok((atm, Recovered::Covered, Some(Path::Covered), capped, atm_ye, atm_lt, false)),
+            Err(_) if self.strong_field(p) => Ok((atm, Recovered::Strong, Some(Path::Strong), capped, atm_ye, atm_lt, false)),
             Err(e) => {
                 let [x, y, z] = self.centre_of(p);
                 Err(format!("{e}, at ({x:.3}, {y:.3}, {z:.3}), lapse {:.4}", self.metric[p].alpha))
@@ -675,15 +726,18 @@ impl CellFluid {
     /// summed per path over the box ([`crate::fluid_budget::reduce_box`]) into [`CellFluid::budget`]. Observing
     /// only: the state is the same as without it.
     pub fn update_primitives(&mut self) -> Result<(), String> {
+        if self.mhd.is_some() {
+            self.refresh_fields();
+        }
         let u = self.u.clone();
         let dye = self.dye.clone();
         let tab = !dye.is_empty();
-        let r: Vec<(Prim5, Recovered, Option<Path>, bool, f64, f64)> = lowest_error((0..u.len()).into_par_iter().map(|p| self.recover_path(p, &u[p], if tab { dye[p] } else { 0.0 }, &self.q[p])).collect())?;
+        let r: Vec<(Prim5, Recovered, Option<Path>, bool, f64, f64, bool)> = lowest_error((0..u.len()).into_par_iter().map(|p| self.recover_path(p, &u[p], if tab { dye[p] } else { 0.0 }, &self.q[p])).collect())?;
         let eos = self.eos;
         let val = self.atm.valencia(&eos, self.rho_atm);
         let mut code = vec![0u8; u.len()];
         let mut dm = vec![0.0f64; u.len()];
-        for (p, (qp, rec, why, capped, yp, tp)) in r.into_iter().enumerate() {
+        for (p, (qp, rec, why, capped, yp, tp, lim)) in r.into_iter().enumerate() {
             self.note(rec);
             self.q[p] = qp;
             if tab {
@@ -693,9 +747,17 @@ impl CellFluid {
             // (with a tabulated EOS the cell's own Y_e and T; the others carry none)
             let vs = if tab { val.with_state(yp, tp, yp, tp) } else { val };
             let mut why = why;
-            if qp[0] <= self.rho_atm_at(p) && qp[1..4].iter().all(|v| *v == 0.0) {
+            // with the field: a cell whose primitives IllinoisGRMHD's limits changed takes the conserved variables
+            // of those (not counted in the budget yet)
+            let limited = self.mhd.is_some() && lim;
+            if limited && !(qp[0] <= self.rho_atm_at(p) && qp[1..4].iter().all(|v| *v == 0.0)) {
+                self.u[p] = vs.to_cons_mhd(&self.metric[p], &qp, &self.bc[p]);
+                if tab {
+                    self.dye[p] = self.u[p][0] * yp;
+                }
+            } else if qp[0] <= self.rho_atm_at(p) && qp[1..4].iter().all(|v| *v == 0.0) {
                 let old = self.u[p];
-                self.u[p] = vs.to_cons(&self.metric[p], &qp);
+                self.u[p] = if self.mhd.is_some() { vs.to_cons_mhd(&self.metric[p], &qp, &self.bc[p]) } else { vs.to_cons(&self.metric[p], &qp) };
                 if tab {
                     self.dye[p] = self.u[p][0] * yp;
                 }
@@ -715,6 +777,10 @@ impl CellFluid {
                 why = None;
             }
             code[p] = why.map_or(0, |w| w.code()) | if capped { crate::fluid_budget::CAPPED } else { 0 };
+            if self.mhd.is_some() {
+                // (the magnetised recovery is not counted in the rest-mass budget yet, on the GPU neither)
+                (code[p], dm[p]) = (0, 0.0);
+            }
         }
         let comp = &self.composite;
         let sums = crate::fluid_budget::reduce_box(self.nc, &code, &dm, &|p| comp.is_empty() || comp[p]);
@@ -755,8 +821,28 @@ impl CellFluid {
     /// (as [`crate::fluid3d::Fluid3d::stress_energy`]), at a point the mean of its eight neighbouring cells (the
     /// nearest inside the box on its faces).
     pub fn stress_energy_points(&self) -> Vec<crate::z4c::Z4cMatter> {
-        let nc = self.nc;
         let eos = self.eos;
+        if self.mhd.is_some() {
+            let val = self.val();
+            let cells: Vec<[f64; 11]> = (0..self.q.len())
+                .into_par_iter()
+                .map(|p| {
+                    let (y, t) = self.ye_at(p);
+                    let mut o = val.with_state(y, t, y, t).stress_energy_mhd(&self.metric[p], &self.q[p], &self.bc[p]);
+                    if !self.rad.is_empty() {
+                        // the neutrinos' stress-energy (M1) on top of the magnetised fluid's (the merge of the two
+                        // branches left it out: the magnetised path returned before the radiation was added)
+                        let m = &self.metric[p];
+                        let r = crate::m1::stress(&self.rad[p], &self.chi[p], &crate::m1::frame(m, [self.q[p][1], self.q[p][2], self.q[p][3]]), m);
+                        for k in 0..11 {
+                            o[k] += r[k];
+                        }
+                    }
+                    o
+                })
+                .collect();
+            return self.cells_to_points(&cells);
+        }
         let cells: Vec<[f64; 11]> = self
             .q
             .par_iter()
@@ -789,6 +875,13 @@ impl CellFluid {
                 o
             })
             .collect();
+        self.cells_to_points(&cells)
+    }
+
+    /// The stress-energy of the cells averaged to the points (the mean of each point's eight neighbouring cells,
+    /// the nearest inside the box on its faces).
+    fn cells_to_points(&self, cells: &[[f64; 11]]) -> Vec<crate::z4c::Z4cMatter> {
+        let nc = self.nc;
         let n = nc + 1;
         let _ = SYM;
         (0..n * n * n)
@@ -854,6 +947,180 @@ impl CellFluid {
                 std::array::from_fn(|k| 0.125 * s[k])
             })
             .collect()
+    }
+
+    /// The metric at the points of `grid` the staggered field needs.
+    fn vmetric_from(grid: &Z4cGrid) -> Vec<VMetric> {
+        let n = grid.n();
+        (0..n * n * n)
+            .into_par_iter()
+            .map(|p| {
+                let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
+                let (g, _, alpha, beta) = grid.adm_gauge_at(ix, iy, iz);
+                VMetric { g, sqrtg: crate::z4c::det(&g).sqrt(), alpha, beta }
+            })
+            .collect()
+    }
+
+    /// The global position of vertex `c` (an index triple of the box's points) shifted by `half` half-cells per axis.
+    pub fn vertex_at(&self, c: [usize; 3], half: [f64; 3]) -> [f64; 3] {
+        std::array::from_fn(|a| self.origin[a] + (c[a] as f64 + 0.5 * half[a] - 0.5 * self.nc as f64) * self.h)
+    }
+
+    /// Turn the magnetic field on (roadmap 0.10): ξ and the metric at the points from `grid`, the vector potential
+    /// A_k = `pot(x, p)[k]` at the centres of the edges (x global, p the pressure there: the mean of the four cells
+    /// about the edge, the nearest inside the box at its faces), Φ̃ = 0; the cells' conserved variables are
+    /// recomputed from their primitives with the field.
+    pub fn enable_mhd(&mut self, params: MhdParams, grid: &Z4cGrid, pot: impl Fn([f64; 3], f64) -> [f64; 3] + Sync) {
+        self.mhd = Some(params);
+        self.vmetric = Self::vmetric_from(grid);
+        let n = self.nc + 1;
+        let nv = n * n * n;
+        let vals: Vec<[f64; 3]> = (0..nv)
+            .into_par_iter()
+            .map(|p| {
+                let c = [p / (n * n), (p / n) % n, p % n];
+                std::array::from_fn(|k| {
+                    let mut half = [0.0; 3];
+                    half[k] = 1.0;
+                    let nc = self.nc;
+                    if c[k] >= nc {
+                        return 0.0;
+                    }
+                    let (a, b) = ((k + 1) % 3, (k + 2) % 3);
+                    let mut p = 0.0;
+                    for d in 0..4 {
+                        let mut cc = c;
+                        cc[a] = (c[a] + (d >> 1)).saturating_sub(1).min(nc - 1);
+                        cc[b] = (c[b] + (d & 1)).saturating_sub(1).min(nc - 1);
+                        p += self.q[self.idx(cc[0], cc[1], cc[2])][4];
+                    }
+                    pot(self.vertex_at(c, half), 0.25 * p)[k]
+                })
+            })
+            .collect();
+        self.mag = vec![0.0; 4 * nv];
+        for (p, v) in vals.iter().enumerate() {
+            for k in 0..3 {
+                self.mag[k * nv + p] = v[k];
+            }
+        }
+        self.refresh_fields();
+        self.recompute_conserved();
+    }
+
+    /// The conserved variables of every cell with a field from its primitives and field (a cell without a field
+    /// keeps its own: they are already those of its primitives, and a field of zero then changes nothing, bit for
+    /// bit).
+    pub(crate) fn recompute_conserved(&mut self) {
+        let val = self.val();
+        let u: Vec<Cons5> = (0..self.q.len())
+            .into_par_iter()
+            .map(|p| {
+                let (y, t) = self.ye_at(p);
+                if self.bc[p] != [0.0; 3] { val.with_state(y, t, y, t).to_cons_mhd(&self.metric[p], &self.q[p], &self.bc[p]) } else { self.u[p] }
+            })
+            .collect();
+        self.u = u;
+        // D Y_e follows D (Y_e unchanged)
+        if !self.dye.is_empty() {
+            for p in 0..self.u.len() {
+                self.dye[p] = self.u[p][0] * self.ye[p];
+            }
+        }
+    }
+
+    /// The staggered block of this box (all cells; the active ones inside the ghost layers).
+    pub(crate) fn block(&self) -> Block<'_> {
+        let g = self.ghost();
+        let nc = self.nc;
+        Block { dims: [nc; 3], lo: [g; 3], hi: [nc - g; 3], h: self.h, cells: &self.metric, verts: &self.vmetric, scheme: self.scheme, xi: self.mhd.map_or(0.0, |m| m.xi) }
+    }
+
+    /// The fluid's part of cell `p`'s τ (densitized): τ less the electromagnetic energy [`crate::mhd::tau_em`] of
+    /// its primitives and field `bc` with a field, τ itself without (review 4.5: what the neutrinos' τ ≥ 0 limits
+    /// apply to; only the fluid's energy can be radiated away).
+    pub fn tau_fluid(&self, p: usize) -> f64 {
+        if self.mhd.is_some() { self.u[p][4] - crate::mhd::tau_em(&self.metric[p], &self.q[p], &self.bc[p]) } else { self.u[p][4] }
+    }
+
+    /// The cells' field from the magnetic state.
+    pub fn refresh_fields(&mut self) {
+        let bt = self.block().face_fields(&self.mag);
+        self.bc = self.block().cell_fields(&bt);
+    }
+
+    /// The face fields B̃ (densitized) from the magnetic state ([`crate::mhd::block::Block::face_fields`]).
+    pub fn face_fields(&self) -> Vec<Field3> {
+        self.block().face_fields(&self.mag)
+    }
+
+    /// The discrete ∇·B̃ of cell `c` from the face fields `bt`.
+    pub fn divergence(&self, bt: &[Field3], c: [usize; 3]) -> f64 {
+        self.block().divergence(bt, c)
+    }
+
+    /// The magnetic energy density ½ W b² √γ of cell `p` (Wen et al. 2026, eq. 3: E_mag = ½ ∫ u^t b² √−g d³x, with
+    /// u^t √−g = W √γ).
+    pub fn magnetic_energy_density(&self, p: usize) -> f64 {
+        let m = &self.metric[p];
+        let q = &self.q[p];
+        let b = &self.bc[p];
+        let v = [q[1], q[2], q[3]];
+        let vl = crate::fluid3d::lower(&m.g, v);
+        let bl = crate::fluid3d::lower(&m.g, *b);
+        let (mut v2, mut b2, mut bv) = (0.0, 0.0, 0.0);
+        for i in 0..3 {
+            v2 += v[i] * vl[i];
+            b2 += b[i] * bl[i];
+            bv += b[i] * vl[i];
+        }
+        let w2 = 1.0 / (1.0 - v2);
+        0.5 * w2.sqrt() * (b2 / w2 + bv * bv) * m.sqrtg
+    }
+
+    /// The magnetic quantities of every cell for 3D output: (B^x, B^y, B^z, b², ∇·B̃), b² = B²/W² + (B_i v^i)² the
+    /// comoving field's square (Etienne et al. 2015, eq. 9 with b^μ in Heaviside–Lorentz form), ∇·B̃ the discrete
+    /// divergence of the densitized face fields ([`CellFluid::divergence`]).
+    pub fn magnetic_cells(&self) -> Vec<[f64; 5]> {
+        let bt = self.face_fields();
+        let nc = self.nc;
+        (0..self.q.len())
+            .into_par_iter()
+            .map(|p| {
+                let m = &self.metric[p];
+                let (q, b) = (&self.q[p], &self.bc[p]);
+                let v = [q[1], q[2], q[3]];
+                let vl = crate::fluid3d::lower(&m.g, v);
+                let bl = crate::fluid3d::lower(&m.g, *b);
+                let (mut v2, mut b2, mut bv) = (0.0, 0.0, 0.0);
+                for i in 0..3 {
+                    v2 += v[i] * vl[i];
+                    b2 += b[i] * bl[i];
+                    bv += b[i] * vl[i];
+                }
+                let c = [p / (nc * nc), (p / nc) % nc, p % nc];
+                [b[0], b[1], b[2], b2 * (1.0 - v2) + bv * bv, self.divergence(&bt, c)]
+            })
+            .collect()
+    }
+
+    /// With the field: d u/dt and d(mag)/dt for the state (`u`, `mag`) and the face fluxes (for refluxing); the cells'
+    /// field and primitives are those of this state afterwards.
+    /// With a tabulated EOS (`dye` the cells' D Y_e, empty otherwise) also the rate of D Y_e and its face fluxes.
+    #[allow(clippy::type_complexity)]
+    pub fn rhs_mhd(&mut self, u: &[Cons5], mag: &[f64], dye: &[f64]) -> Result<(Vec<Cons5>, Vec<f64>, Faces, Vec<f64>, FacesYe), String> {
+        let bt = self.block().face_fields(mag);
+        self.bc = self.block().cell_fields(&bt);
+        let (q, ye, lt) = self.recover_all(u, dye)?;
+        self.q.clone_from(&q);
+        if !ye.is_empty() {
+            self.ye.clone_from(&ye);
+            self.temp.clone_from(&lt);
+        }
+        let val = self.val();
+        let lambda = self.stage_dt / self.h;
+        Ok(self.block().rates(&val, &q, &self.bc, &bt, u, mag, &ye, &lt, lambda))
     }
 
     /// Cell values averaged to the `n`³ points of the box's grid, each the mean of its eight neighbouring cells (the

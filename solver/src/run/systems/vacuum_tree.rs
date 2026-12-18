@@ -384,7 +384,7 @@ impl Observer for VacObserver {
                     .levels
                     .iter()
                     .enumerate()
-                    .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None, rad: None }))
+                    .flat_map(|(l, level)| level.iter().enumerate().map(move |(b, node)| crate::fields_output::BoxView { level: l, index: b, grid: &node.grid, origin: node.origin, fluid: None, source: None, rad: None, magnetic: None }))
                     .collect();
                 self.fields.as_ref().expect("a fields observer").observe(cx.out, t, &views)?;
                 return Ok(None);

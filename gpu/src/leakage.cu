@@ -226,10 +226,12 @@ extern "C" __global__ void lk_sweep(const double* __restrict__ tau, const double
     for (int j = 0; j < LK_NTAU; j++) out[p * LK_NTAU + j] = best[j];
 }
 
-// neutrinos::apply_sources: the leakage's sources over dt on the active cells above the atmosphere
+// neutrinos::apply_sources: the leakage's sources over dt on the active cells above the atmosphere; with mag the cells'
+// field bc (3 per cell) and the positivity of the fluid's part of τ (fl_tau_em)
 extern "C" __global__ void lk_source(double* __restrict__ u, double* __restrict__ dye, const double* __restrict__ q, const double* __restrict__ ye,
                                      const double* __restrict__ lt, const double* __restrict__ tau, const double* __restrict__ met, int nc, double h,
-                                     double ox, double oy, double oz, const double* __restrict__ fp, const double* __restrict__ lp, double dt, int ghost) {
+                                     double ox, double oy, double oz, const double* __restrict__ fp, const double* __restrict__ lp, double dt, int ghost,
+                                     const double* __restrict__ bc, int mag) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -253,7 +255,12 @@ extern "C" __global__ void lk_source(double* __restrict__ u, double* __restrict_
     double a = m[MAL] * m[MSQ];
     double fe = a * w * q_src;
     double* uu = u + p * 5;
-    uu[4] = lk_advance(uu[4], fe, dt);
+    if (mag) {
+        double em = fl_tau_em(m, qq, bc + p * 3);
+        uu[4] = em + lk_advance(uu[4] - em, fe, dt);
+    } else {
+        uu[4] = lk_advance(uu[4], fe, dt);
+    }
     for (int j = 0; j < 3; j++) uu[1 + j] += dt * (fe * vl[j]);
     dye[p] = lk_advance(dye[p], a * r_src, dt);
 }

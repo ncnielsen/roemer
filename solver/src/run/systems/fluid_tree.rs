@@ -172,6 +172,10 @@ impl System for FluidTreeSystem {
         }
         v.push(Section::f64("fluid.u", 1, u));
         v.push(Section::f64("fluid.q", 1, q));
+        if self.ft.mhd() {
+            // the magnetic field (0.10): [A | Φ̃] at every box's points
+            v.push(Section::f64("mhd.mag", 1, self.ft.fluids.iter().flatten().flat_map(|f| f.mag.iter().copied()).collect()));
+        }
         if self.ft.has_ye() {
             // a tabulated EOS (0.10): D Y_e, Y_e and ln T of every cell, box by box
             let cat = |f: fn(&CellFluid) -> &Vec<f64>| self.ft.fluids.iter().flatten().flat_map(|c| f(c).iter().copied()).collect::<Vec<f64>>();
@@ -193,6 +197,8 @@ impl System for FluidTreeSystem {
         let tab = self.ft.has_ye();
         let (dye, ye, temp) = if tab { (get("fluid.dye")?, get("fluid.ye")?, get("fluid.temp")?) } else { (&[][..], &[][..], &[][..]) };
         let mut at_y = 0usize;
+        let mag = if self.ft.mhd() { get("mhd.mag")? } else { &[][..] };
+        let mut at_m = 0usize;
         let template = self.ft.fluids[0][0].clone();
         let atm = template.atmosphere();
         let (mut at, mut fluids) = (0usize, Vec::new());
@@ -205,6 +211,14 @@ impl System for FluidTreeSystem {
                 let mut f = CellFluid::with_atmosphere(template.eos, &nd.grid, nd.origin, template.rho_atm, template.atm, |_| atm, template.scheme);
                 f.excision_lapse = template.excision_lapse;
                 f.excision_centre = template.excision_centre;
+                if let Some(params) = template.mhd {
+                    // the magnetic state, then the cells' fields of it (the recovery needs them)
+                    f.enable_mhd(params, &nd.grid, |_, _| [0.0; 3]);
+                    let k = f.mag.len();
+                    f.mag = mag.get(at_m..at_m + k).ok_or("checkpoint: mhd.mag: box sizes differ")?.to_vec();
+                    at_m += k;
+                    f.refresh_fields();
+                }
                 let n = 5 * f.u.len();
                 let (bu, bq) = (u.get(at..at + n).ok_or("checkpoint: box sizes differ")?, q.get(at..at + n).ok_or("checkpoint: box sizes differ")?);
                 f.u = to5(bu);
@@ -220,7 +234,7 @@ impl System for FluidTreeSystem {
             }
             fluids.push(lv);
         }
-        if at != u.len() || at != q.len() || at_y != dye.len() {
+        if at != u.len() || at != q.len() || at_y != dye.len() || at_m != mag.len() {
             return Err("checkpoint: box sizes differ".into());
         }
         self.ft.fluids = fluids;
@@ -352,12 +366,14 @@ impl Observer for FluidTreeObserver {
                 let mut prims = Vec::new();
                 let mut srcs = Vec::new();
                 let mut rads = Vec::new();
+                let mut mags = Vec::new();
                 for (l, lv) in ft.fluids.iter().enumerate() {
                     for (b, f) in lv.iter().enumerate() {
                         prims.push((l, b, f.at_points(&f.q)));
                         srcs.push(point_source(f));
-                        // the M1 radiation at the points (empty without it)
+                        // the M1 radiation at the points (empty without it), the magnetic field's
                         rads.push(f.rad_points());
+                        mags.push(f.mhd.is_some().then(|| f.at_points(&f.magnetic_cells())));
                     }
                 }
                 let closures: Vec<Box<crate::z4c_grid::ExternalSource>> = srcs
@@ -375,9 +391,10 @@ impl Observer for FluidTreeObserver {
                     .iter()
                     .zip(&closures)
                     .zip(&rads)
-                    .map(|(((l, b, q), src), r)| {
+                    .zip(&mags)
+                    .map(|((((l, b, q), src), r), mg)| {
                         let nd = &ft.tree.levels[*l][*b];
-                        crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src), rad: (!r.is_empty()).then_some(r.as_slice()) }
+                        crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src), rad: (!r.is_empty()).then_some(r.as_slice()), magnetic: mg.as_deref() }
                     })
                     .collect();
                 self.fields.as_ref().expect("a fields observer").observe(cx.out, t, &views)?;
@@ -412,6 +429,10 @@ impl Observer for FluidTreeObserver {
             }
             "track" => std::iter::once(t).chain(cx.shared.tracked.iter().flatten().copied()).collect(),
             "waves" => waves_row(o, &ft.tree, t),
+            "magnetic" => {
+                let (e, dmax, dl2, bmax) = ft.magnetic_diagnostics();
+                vec![t, e, dmax, dl2, bmax]
+            }
             _ => {
                 let m = ft.rest_mass();
                 if self.budget {
@@ -474,6 +495,7 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft:
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "rest_mass_outside"].map(String::from).to_vec(),
             "waves" => waves_columns(o, &ft.tree),
             "track" => std::iter::once("t".to_string()).chain((1..=n_tracked).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
+            "magnetic" => ["t", "E_mag", "divB_max", "divB_L2", "B_max"].map(String::from).to_vec(),
             _ => ["t", "rho_c", "rho_max", "rest_mass", "alpha_c"].map(String::from).to_vec(),
         };
         let refs: Vec<&str> = cols.iter().map(|c| c.as_str()).collect();
@@ -812,8 +834,11 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let reg = opts.pieces();
     for o in &rf.observe {
         let ext = reg.observer_entry(&o.kind).is_some_and(|e| e.build.is_some());
-        if !ext && !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves)", o.kind));
+        if !ext && !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves", "magnetic"].contains(&o.kind.as_str()) {
+            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves, magnetic)", o.kind));
+        }
+        if o.kind == "magnetic" && rf.evolution.mhd.is_none() {
+            return Err("observer 'magnetic' needs the magnetic field ([fluid] mhd = true)".into());
         }
     }
     crate::runner::validate_in(rf, reg)?;

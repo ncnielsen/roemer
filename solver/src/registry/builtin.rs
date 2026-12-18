@@ -73,6 +73,16 @@ const FLUID: &[KeySpec] = &[
     k("positivity", Bool, ""),
     k("excision_lapse", Number, ""),
     k("atmosphere", Table, ""),
+    k("mhd", Bool, "the magnetic field (ideal GRMHD)"),
+    k("a_b", Number, "the field's amplitude"),
+    k("b_max", Number, "... or the largest |B|"),
+    k("e_mag", Number, "... or the magnetic energy"),
+    k("p_cut", Number, "P_cut / central pressure (0.04)"),
+    k("n_s", Number, "the potential's exponent (2)"),
+    k("xi", Number, "the gauge damping (1.5/dt)"),
+    k("w_max", Number, "the recovery's Lorentz-factor cap (10)"),
+    k("p_limits", Bool, "IllinoisGRMHD's pressure limits (true)"),
+    k("a_outer", Text, "\"extrapolate\" or \"fixed\""),
 ];
 
 const ID_TABLE: &[KeySpec] = &[k("kind", Text, "")];
@@ -138,11 +148,13 @@ fn observers(r: &mut Registry) -> Result<(), String> {
         "fluid" => "the fluid's central and total values",
         "fields" => "3D output (XDMF + HDF5)",
         "tracers" => "tracer particles",
+        "magnetic" => "the magnetic field: E_mag, div B, max |B| ([fluid] mhd = true)",
         _ => "",
     };
     let systems = |kind: &str| match kind {
         "psi4" => VACUUM,
         "fluid" | "tracers" => FLUIDS,
+        "magnetic" => &[FluidTree],
         "waves" | "track" => &[VacuumTree, FluidTree],
         _ => ALL,
     };
@@ -153,7 +165,7 @@ fn observers(r: &mut Registry) -> Result<(), String> {
 }
 
 /// The built-in observers' keys (those of [`crate::runfile::OBSERVER_KEYS`], with their documentation).
-const BUILTIN_OBSERVER_KEYS: [(&str, &[KeySpec]); 9] = [
+const BUILTIN_OBSERVER_KEYS: [(&str, &[KeySpec]); 10] = [
     ("constraints", &[k("level", Integer, "level (default the finest)"), k("r_in", Number, ""), k("r_out", Number, "")]),
     ("adm", &[k("radius", Number, ""), k("n_theta", Integer, "")]),
     (
@@ -189,6 +201,7 @@ const BUILTIN_OBSERVER_KEYS: [(&str, &[KeySpec]); 9] = [
             k("unbound", Text, ""),
         ],
     ),
+    ("magnetic", &[]),
 ];
 
 /// The built-in registry.

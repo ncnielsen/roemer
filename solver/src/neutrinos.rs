@@ -471,7 +471,9 @@ pub fn advance_positive(u: f64, f: f64, dt: f64) -> f64 {
     if f < 0.0 && u > 0.0 { u / (1.0 - f / u * dt) } else { u + dt * f }
 }
 
-/// Apply the leakage's sources over `dt` to the active cells of a box above the atmosphere (`lk_source`).
+/// Apply the leakage's sources over `dt` to the active cells of a box above the atmosphere (`lk_source`); with a
+/// field the positivity of τ is that of its fluid part ([`crate::mhd::tau_em`] from the cells' `bc`, which the caller
+/// refreshes).
 pub fn apply_sources(f: &mut CellFluid, lk: &[f64; NP], dt: f64) {
     let nc = f.nc;
     let changes: Vec<Option<([f64; 5], f64)>> = (0..f.u.len())
@@ -494,7 +496,14 @@ pub fn apply_sources(f: &mut CellFluid, lk: &[f64; NP], dt: f64) {
             let a = m.alpha * m.sqrtg;
             let fe = a * w * r.q_src;
             let mut u = f.u[p];
-            u[4] = advance_positive(u[4], fe, dt);
+            if f.mhd.is_some() {
+                // with a field the semi-implicit limit keeps the fluid's τ positive, not τ with the magnetic energy
+                // (review 4.5)
+                let em = crate::mhd::tau_em(m, q, &f.bc[p]);
+                u[4] = em + advance_positive(u[4] - em, fe, dt);
+            } else {
+                u[4] = advance_positive(u[4], fe, dt);
+            }
             for j in 0..3 {
                 u[1 + j] += dt * (fe * vl[j]);
             }

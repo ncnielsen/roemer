@@ -802,6 +802,7 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GF14 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
 | GF16 | a NaN in a covered cell (two levels, coupled, WENO-Z, HLLC and the limiter): the same resets, counted the same |
 | GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
+| GF18–GF20, GR24 | the magnetic field (since 0.10): see [Magnetic fields](magnetic-fields.md#on-the-gpu) |
 
 On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
 reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a
