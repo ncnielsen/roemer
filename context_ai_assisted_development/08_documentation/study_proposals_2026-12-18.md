@@ -66,11 +66,12 @@ formula pushed to its edge; order of magnitude only) **[checked]**.
 | P8 | Gravitational waves to light (`gw-photon-conversion`) | does the code reproduce Gertsenshtein conversion | Maxwell | R8.1–R8.3 | medium |
 | P9 | Gravitational-wave turbulence in full GR (`gw-turbulence`) | does the dual cascade survive in full GR; does the box's expansion preempt it; coherent structures | periodic boxes (testbeds, 7g) | R9.1–R9.5 | medium |
 | P10 | The memory a light pump leaves far away (`light-memory`) | displacement, spin and gyroscopic memory of light bursts, against flux balance | Ψ₄ waves, R3.1; 0.12 (2m) | R10.1–R10.4 | medium |
+| P11 | Do gravitational waves reflect gravitational waves? (`gw-gw-scattering`) | what comes back when one wave meets another, how it scales, whether it is reflection; derived and simulated from first principles, literature only after the numbers | Tier 1 none (own 1D code); Tier 2 XCTS, Z4c, Ψ₄ | R11.1–R11.5 | medium |
 
 Suggested order: the rotating-light study (with P2 riding on its stage 5), then P1. P3 whenever a machine is free. Then P4
 for original science, or P7 → P5 towards a device. P6 and P8 last. P9 (added later) is independent of the others and
 novel; it can go whenever the Author wants a study outside confinement. P10 is the first case of version 0.12's
-memory study.
+memory study. P11 (added later) is independent of the others; its Tier 1 needs no roemer change and can go first.
 
 ---
 
@@ -488,6 +489,120 @@ order ε, tiny in SI units (as Study 1's angle).
 
 ---
 
+## P11. Do gravitational waves reflect gravitational waves? (`gw-gw-scattering`)
+
+Added 18 Dec 2026, evening, at the Author's request, written by an AI assistant. The Author's words: "I want to test
+the idea of gravitational waves reflecting other gravitational waves. I don't want to take other people's word for
+it. Instead I want to simulate it from first principles." So this study derives what it uses, and reads the
+literature only after its own numbers are frozen (see Stage 0 and **the exception to rule 7 of section 0** below).
+Not a confinement mechanism, but if waves reflected waves strongly, a wave could serve as a mirror (section 1, first row).
+
+### Question
+In linear theory, waves pass through each other unchanged. Anything else comes from the nonlinear terms of Einstein's
+equations. The study sends one wave (A, the probe) against another (B, the would-be mirror). It asks what comes back,
+how it scales with the two amplitudes, and whether "reflection" is the right word for it.
+
+**The measurement: difference runs.** On the same grid, with the same gauge and code, run A alone, B alone, and A + B.
+The interaction field is δ = (A + B) − A − B, taken on gauge-invariant quantities (Weyl scalars; Ψ₄ far away). The
+processor's determinism, and CPU = GPU, make the subtraction exact apart from the physics and the truncation error, and
+the three-grid rule handles truncation.
+
+**Reflection, defined operationally.** The part of the field moving backwards along A's original direction that is
+**linear in A's amplitude ε_A**, with B held fixed: R = lim ε_A→0 of δ_backward/ε_A. This matters because a reflected
+part of A travels with B and can't be told apart from "B changed by A" by position alone. Linear response in the probe
+separates them.
+
+| | Question | Measure | Rule |
+|---|---|---|---|
+| Q1 | Do two colliding plane waves (exact plane symmetry, full GR) leave anything beyond their superposition? | Weyl scalars Ψ₀, Ψ₂, Ψ₄ (tetrad along the two null directions) in and behind the overlap, before focusing; δ of each | interaction seen if \|δ\| > 3 × the difference between the two finer grids, on three grids |
+| Q2 | How does the interaction scale? | exponents p, q in δ ∝ ε_A^p ε_B^q, from ≥ 3 amplitudes of each, separately for the radiative (Ψ₀, Ψ₄) and the non-radiative (Ψ₂) parts | exponents quoted with fit errors; agreement with the Stage 0 derivation within ±0.2, else the derivation is reopened |
+| Q3 | Is there reflection (linear response, as defined above)? What waveform does it carry: A's waveform, or an integral of A (energy, memory-like)? | R on three grids; its spectrum against A's; its dependence on ω_A/ω_B and on the pulses' lengths | "reflection exists" if R passes Q1's rule; "mirror-like" only if R's spectrum follows A's (correlation > 0.9) |
+| Q4 | Finite 3D packets: where does the interaction radiation go? | dE/dΩ of δΨ₄ on extraction spheres; energy fractions in forward (θ < 30° from A's direction), backward (θ > 150°) and side cones; backward part by linear response | fractions quoted with three-grid errors and the radius extrapolation's error |
+| Q5 | How large is it? | E_interaction / (E_A + E_B) against ε, wavelength / beam waist, crossing angle (180°, optional 90°) | quoted where Q4's rule holds; strong amplitudes stop at collapse (the rotating-light plan's rule, its section 3) |
+| Q6 | Do the two tiers agree? | on the axis, during the overlap, a 3D packet with a wide waist against Tier 1 at the same amplitudes and profiles | agreement within the diffraction estimate (Stage 0), at waist 8λ within 10% **[guess: Stage 0 fixes the number]** |
+
+### Two tiers
+- **Tier 1: plane symmetry, 1+1 dimensions, written from scratch.** The metric depends on t and z only. The study
+  derives the reduced vacuum equations itself, symbolically from the metric ansatz (Rosen/Szekeres form, both
+  polarisations), with no equations copied from papers. It solves them with **two independent schemes**: a
+  characteristic (double-null) code, where the incoming pulses are data on two null lines, and a Cauchy (t, z) code. The
+  two must agree. Exact, cheap, and fully the study's own. Limit: infinitely wide waves focus each other, so every run
+  ends before a focusing singularity, and there is no flat region afterwards to define energies in.
+- **Tier 2: finite 3D wave packets in roemer.** Gaussian-beam packets, the constraints solved, evolved with Z4c on
+  the GPU, and Ψ₄ extracted far away. This is the physically realistic case: transverse momentum allows scattering at angles.
+
+### Stage 0 derivations (first principles, before any run)
+To be done in the plan with the date, by hand and checked by computer algebra (`tools/`), **[estimate]** until
+then. Sketches from this proposal:
+1. **Plane symmetry has no bilinear radiation.** In null coordinates u = t − z, v = t + z, the collinear wave equation
+   for the polarisation function V couples to the transverse area function U through U_u V_v + U_v V_u. A single
+   wave makes U ∝ ε² along its own null direction only. So the cross terms are ε_B² ε_A and ε_A² ε_B: **radiative
+   interaction starts at third order**. The longitudinal part (Ψ₂, the conformal factor M, whose equation contains
+   V_u V_v) gets ε_A ε_B, but it is transient and non-radiative.
+2. **A luminal mirror reflects badly.** A mirror moving towards a wave at speed v reflects ω → ω(1+v)/(1−v), which
+   diverges as v → 1. In 1D the null momenta give E₊ = ω_A and E₋ = ω_B for free outgoing waves, so energy per
+   direction can't change. Expect R to carry A's integral (∫A du, or A's energy at higher order), riding along with B,
+   rather than A's waveform. For zero-mean pulses, the linear part may then vanish.
+3. **3D: second-order radiation is off-shell for plane-wave components.** k_A + k_B for counter-propagating waves
+   has (k_A + k_B)² = 4ω_Aω_B ≠ 0. So bilinear radiation needs the packets' transverse and longitudinal spread, and
+   should be suppressed by powers of λ/waist and λ/length, and go to wide angles. (This is the three-wave
+   non-resonance P9 quotes, re-derived here.)
+4. The single-wave exact solution in Tier 1 (any V(u), with U and M from the constraints), used as Stage 1's test.
+5. The diffraction estimate for Q6: how long a waist-w packet stays plane-like on the axis.
+
+### Software
+
+| | What | Accepted when |
+|---|---|---|
+| R11.1 | Tier 1 code in the study's own crate (no core change): plane-symmetric vacuum Einstein, both polarisations; equations generated from the symbolic derivation; characteristic (double-null) and Cauchy (t, z) schemes; Weyl scalars in the null tetrad; outputs on (u, v) or (t, z) grids, HDF5 | the single-wave exact solution reproduced to fourth order (or the scheme's order) by both schemes; constraints converge at that order; both schemes agree on two colliding pulses to their truncation error; ε → 0 gives δ falling at least as ε³ |
+| R11.2 | Initial data `gw_packets` in run files: a list of packets (centre, direction, polarisation +/×/circular, wavelength, waist, length, amplitude); conformal metric δ + Σ h^TT (TT projection by FFT on the base grid), its time derivative from each packet's velocity, constraints by XCTS (exists) | one packet at ε = 10⁻⁶ equals linearized gravity's evolution of the same data (`linear.rs`, the pump crate's linear runner) to fourth order; constraints converge at fourth order; one packet in the list gives the same data as that packet alone, bit for bit; CPU = GPU |
+| R11.3 | Difference-run support: a run-file option that runs the A, B and A + B variants with identical grids and gauge; an observer `psi4_map` (Ψ₄, and Ψ₀ where needed, on a θ–φ grid of each extraction sphere, every `every`); a tool forming δ and the cone fractions | B with ε_B = 0 gives δ = 0 bit for bit; a single packet's dE/dΩ integrates to the waves observer's energy to 10⁻⁶ |
+| R11.4 | Calibration: probe packet against a Brill–Lindquist mass (punctures exist). Backscatter off curvature must be visible to the method before it is trusted to report "no reflection" | the backscattered amplitude is linear in the mass at small M/λ on three grids, and its spectrum is plausible against the Stage 0 estimate (the study writes it down first) |
+| R11.5 (optional) | Second-order perturbation theory: linearized gravity plus the quadratic source, derived symbolically in the study; gives δ at weak amplitude independently of the full code | for one packet, matches (full(ε) − ε·linear)/ε² from roemer to the three-grid error |
+
+Exists: Z4c, XCTS, Sommerfeld outer boundary, nested refinement boxes, Ψ₄ waves, Brill–Lindquist punctures, the
+linear-gravity runner, bit-for-bit CPU = GPU, plane output for films **[read, 18 Dec, main fb58f33]**.
+
+### Stages and runs
+
+| Stage | Runs | Grid |
+|---|---|---|
+| 0 | The derivations above, written into the plan with the date; predictions fixed. **No literature yet** | — |
+| 1 | Tier 1 software and validation (R11.1) | 3 resolutions per scheme |
+| 2 | Tier 1 runs: ε_A, ε_B ∈ {0.01, 0.03, 0.1, 0.3} (all pairs), collinear and crossed polarisations, ω_A/ω_B ∈ {1/4, 1, 4}, pulse lengths 1 and 4 wavelengths; each to just before focusing. **Gate 1** | 3 grids each (cheap: minutes) |
+| 3 | Tier 2 software R11.2–R11.4; validation; the calibration run against a mass | coarse, medium |
+| 4 | Tier 2 head-on: λ = 1, waist w ∈ {2, 4, 8}, length 3λ, ε ∈ {0.02, 0.05, 0.1} for each packet; A, B and A + B for each; extraction spheres at three radii with 1/r extrapolation; plane output of δ for a film. **Gate 2** | baseline (w = 4, ε = 0.05) on three grids; the rest on the medium grid |
+| 5 (optional) | 90° crossing; R11.5 comparison; strong ε towards collapse | medium |
+| 6 | Literature check (now, not before Stage 1), comparison and write-up: where our derivations and numbers agree or disagree with published ones | — |
+
+**The exception to rule 7 (section 0).** Rule 7 asks for the literature check before Stage 1. Here it comes after
+Gate 2, so the derivations, predictions and numbers are the study's own (the Author's request, quoted above). The
+Author confirms this exception when starting the study. Software practice (existing tests, regression gates,
+naming rules) is unchanged.
+
+**Grid and cost (first sketch; Stage 3 measures and settles it).** At 16 points per wavelength, a 256³ fine level
+covers |x| < 8λ. The packets start at ±5λ with w ≤ 4λ, with coarser levels out to the Sommerfeld boundary.
+Interaction radiation may carry up to ω_A + ω_B, so the extraction radii (about 6–7λ) must stay on the fine level,
+or that level must be enlarged. 256³ with about 25 fields fits the RTX 4090 (about 15 GB, P9's estimate). At about
+13 ns per point and right-hand side, each run of about 30λ takes roughly 30 minutes to 1 hour. That is about 10
+runs for the baseline on three grids and about 30 for the scans: a few days of the card. Larger waists or finer
+grids need a rented card (ask first, with card and price).
+
+### Predictions (18 Dec 2026, before any derivation is finished)
+**[guess]** Tier 1: radiative δ is third order (p + q = 3); Ψ₂ carries a bilinear, transient part in the overlap. R
+is nonzero only through A's integral, rides with B, and is not mirror-like. "Gravitational waves don't reflect
+gravitational waves" in the mirror sense, in plane symmetry. Tier 2: the interaction radiation is small: E_int/(E_A + E_B)
+≲ 10⁻³ at ε = 0.1 and w = 4λ, mostly at wide angles, and falls as the waist grows. The backward cone holds the
+smallest share. At strong ε the packets form a black hole before any sizeable reflection. Each of these is to be
+confirmed or replaced by Stage 0 and then by the runs; disagreement is a result, not a failure.
+
+### Gates
+Gate 1 after Stage 2 (Tier 1's table: ε_A, ε_B, polarisations, ω ratio, |δ| peaks, exponents, R and its spectral
+correlation, three-grid errors). Gate 2 after Stage 4 (Tier 2's table, Q6's cross-check). Each gate goes to an
+independent review, numbers first and readings last (section 0, rule 5).
+
+---
+
 ## 3. Requirements in one table
 
 | R | Piece | Studies | Core or extension | Size |
@@ -520,6 +635,11 @@ order ε, tiny in SI units (as Study 1's angle).
 | R10.2 | Flux-balance memory prediction, light included | P10 | light extension + core | M |
 | R10.3 | Many far gyroscopes, triad tied to distant stars | P10 | core, shares R3.1 | S |
 | R10.4 | Cauchy-characteristic extraction | P10 | roadmap 2m (0.12) | L |
+| R11.1 | Plane-symmetric 1+1 Einstein code, two schemes, own symbolic derivation | P11 | the study's own crate | M |
+| R11.2 | `gw_packets` initial data (TT Gaussian-beam packets, XCTS) | P11 (and validation) | core initial data | M |
+| R11.3 | Difference runs (A, B, A + B) and `psi4_map` observer | P11 | core observer + run option | M |
+| R11.4 | Calibration: probe packet against a Brill–Lindquist mass | P11 | run files only | S |
+| R11.5 | Second-order perturbation theory (optional) | P11 | the study's own crate or pump extension | L |
 
 Does **not** exist today **[read, 18 Dec, main 488eaa6]**: reflecting boundaries (`Z4cBoundary` has `Periodic` and
 `Sommerfeld` only), a cosmological constant, a gyroscope, gravitational-wave initial data in run files (a Teukolsky wave exists only inside test Z4),
@@ -536,4 +656,4 @@ self-interacting, solitonic), XCTS, the pump crate's nonlinear and linear runner
   P2 measures how long the nearest thing lasts.
 
 ## 5. On the roadmap
-The requirements are open items 8a–8aa of `roadmap_progress.md` (section 8, after 1.0; added 18 Dec 2026 at the Author's request).
+The requirements are open items 8a–8af of `roadmap_progress.md` (section 8, after 1.0; added 18 Dec 2026 at the Author's request).
