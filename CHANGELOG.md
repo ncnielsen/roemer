@@ -7,6 +7,10 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Breaking
+- **`fluid3d::Atmosphere` has two new public fields**, `rho_floor` and `temperature_power` (both `Option<f64>`, None
+  by default): struct literals need them or `..Atmosphere::default()`; `Atmosphere::gpu_params` returns nine values
+  (the GPU's `ATM_LEN` is 9). With a tabulated EOS, a `profile` that falls below the table's lowest density within
+  level 0 without `rho_floor` is now refused (it evaluated the table off its edge).
 - **`[fluid.atmosphere] failed_recovery = "keep_density"` is the default** (a change of the numerics; the Author's
   decision of 17 Dec 2026, after the merger benchmark's coarse run with 0.9.3 lost 275 times less rest mass to the
   merger with it, `studies/neutron-star-merger/results/README.md`). A fluid run file without the key gives different
@@ -149,6 +153,19 @@ All notable changes are recorded here. The format follows
     passes the registry to the run loop (`roemer::cli::run_format_2_with`), the reader's notes are progress lines, and
     a GPU file on a machine without a GPU is a warning of `check`.
 ### Added
+- **The frontier study's gaps** (`studies/frontier-bns`, Wen et al. 2026, arXiv:2605.30548):
+  - `[neutrinos]` (M1 and leakage) with `[initial_data] kind = "fuka"` and a tabulated `[fluid.eos]` (refused
+    before: only `tov` and `stars` were accepted). The cells start in the table's cold β-equilibrium at its
+    `cold_temperature` (FUKA's T_beta, checked when the data are read), the radiation as `initial` says (zero by
+    default). Tests: a synthetic FUKA binary with a table and M1 on two levels with chains, stopped and resumed bit
+    for bit (`fuka::tests`); GR33 on the GPU (emulated), the same binary with M1, the field set by `e_mag` and the
+    bounded atmosphere, straight and resumed equal to the processor bit for bit.
+  - `[fluid.atmosphere] rho_floor`: the profile's lower bound, max(ρ_atm (r0/r)ⁿ, rho_floor) beyond r0 (eq. 4);
+    `rho_floor = "table"` takes the table's lowest density. `temperature_power` (a table): T_atm (r0/r)^n_T beyond
+    r0, never below the table's lowest temperature (eq. 6), taken by the atmosphere's pressure, the cold recovery and
+    the keep-density correction. Processor and GPU (`fl_atm_rho`, `fl_atm_lt`) bit for bit. Without the keys nothing
+    changes (golden digests, identities v1 and v2 unchanged).
+  - `roemer check` describes a field set by `e_mag` ("A_b such that E_mag = … (… erg)", was "B = 0").
 - `failed_recovery = "keep_density"` with a tabulated equation of state: the correction at the cell's own Y_e, ε and
   p of the table at ρ = D/W and the atmosphere's temperature T_atm (`[fluid.eos] atm_temperature`, the temperature
   of the cold recovery), the velocity from S and D with W ≤ 10; D and D Y_e kept, the cell's T set to T_atm, S and τ

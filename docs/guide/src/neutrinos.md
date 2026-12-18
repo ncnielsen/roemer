@@ -9,7 +9,11 @@ sources in the fluid's equations, and a **two-moment (M1) transport**, which evo
 (their energy, momentum and number density) and lets them be absorbed again elsewhere; it takes its opacities and
 emission rates from the leakage's layer. The M1 part is described [below](#the-m1-transport).
 
-Leakage needs a tabulated equation of state ([Tabulated nuclear equations of state](fluids.md#tabulated-nuclear-equations-of-state)):
+Leakage and M1 need a tabulated equation of state ([Tabulated nuclear equations of state](fluids.md#tabulated-nuclear-equations-of-state)),
+with stars of `kind = "tov"` or `"stars"` built from the table, or binaries imported from FUKA (`kind = "fuka"`,
+[FUKA](fuka.md)) whose evolution EOS is the table (*since 0.10*: the cells start, as the TOV stars' do, in the
+table's cold β-equilibrium at its `cold_temperature`, which must be FUKA's T_beta; the radiation as `initial`
+says). Leakage needs it because
 the rates depend on the chemical potentials μ_e, μ_p, μ_n and the free nucleons' mass fractions X_n, X_p, which
 the software reads from the same stellarcollapse.org table (the `mu_e`, `mu_p`, `mu_n`, `Xn`, `Xp` datasets) and
 interpolates as it interpolates the pressure.
@@ -88,6 +92,7 @@ test below checks it); the redshift to infinity is not applied.
 | Zero rates (every process off): a hot sphere on two levels | bit for bit the run without neutrinos (326 144 values) |
 | The budget: energy and lepton number a hot sphere on two levels loses against ∫ L dt and m_u ∫ (N_ν̄e − N_νe) dt | within 3.3 % and 2.6 % (8 coarse steps: 5.7 %, 4.9 %; first order in the step) |
 | LS220 (`NR_EOS_TABLE=… cargo test … leakage_with_a_real_table -- --ignored`): the 1.5 M_☉ star of the cold slice heated to 10 MeV | opaque (τ_νe ≈ 2600 at the centre); L = 1.63 × 10⁵², 1.73 × 10⁵², 4.9 × 10⁵¹ erg/s (ν_e, ν̄_e, ν_x) on two levels, within 9 % of one level; mean energies 22–35 MeV (≈ 3T) |
+| A FUKA binary (synthetic, with a table) with M1, one chain of boxes per star, coupled to Z4c | accepted; the cells start at the table's cold Y_e and FUKA's T_beta, the radiation at zero; stopped and resumed equals straight through bit for bit (`fuka::tests::m1_with_fuka_data_and_a_table_stops_and_resumes_bit_for_bit`); on the GPU (emulated) with the field and the bounded atmosphere too, straight and resumed equal to the processor bit for bit (GR33) |
 | A run file with `[neutrinos]` on two levels | the keys checked; stopped with a checkpoint and resumed (the optical depths in it), equal to the run straight through bit for bit |
 | GPU (emulated; on the card still to run) | the device functions give the processor's values bit for bit, also compiled as C++ (GF22, 4500 values); a hot leaking star on one level (GF23) and on two levels (GR26), coupled and Cowling, every value equal after every step, the optical depths included; zero rates on the GPU equal the run without neutrinos |
 
