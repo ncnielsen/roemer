@@ -577,6 +577,31 @@ impl Table {
         exp(self.interp(Q_LNP, x, self.data[H_YCOLD], self.cold_ye_x(x)))
     }
 
+    /// The cold slice at the density node i: ln p, ln(ε + shift) and Y_e^β.
+    fn cold_node(&self, i: usize) -> (f64, f64, f64) {
+        let (x, y, ye) = (self.axis(0, i), self.data[H_YCOLD], self.cold_ye_node(i));
+        (self.interp(Q_LNP, x, y, ye), self.interp(Q_LNE, x, y, ye), ye)
+    }
+
+    /// The cold slice as FUKA 3.0's `grhayl_eos_tabulated` evaluates it: (p, ε, Y_e) at ρ from GRHayL's 1D lookup
+    /// of the slice's values at the density nodes (`NRPyEOS_tabulated_compute_{P,Ye,eps}_from_rho`, GRHayL's
+    /// `additional_eos_tools` branch), here with this table's node values. For p and Y_e GRHayL locates the cell
+    /// by `find_left_index_uniform_array`, which returns the NEAREST node ((x − x₀)/Δx + 0.5, truncated), not the
+    /// left one, and then uses that node's right-hand cell: in the upper half of each cell the next cell's line is
+    /// extrapolated backwards (a kink in the slice, the crust–core transition, gives several per cent in p). ε is
+    /// located by bisection (the left node, as [`Table::locate`]). ρ is clamped to the table, the cell to the last
+    /// one (GRHayL itself would read past the end of its arrays in the last half cell).
+    pub fn cold_grhayl_lookup(&self, rho: f64) -> (f64, f64, f64) {
+        let (x0, dvi, xl) = (self.data[H_X0], self.data[H_DXI], self.data[H_XL]);
+        let x = Self::ln_pos(rho).max(x0).min(xl);
+        let near = (((x - x0) * dvi + 0.5) as i64).clamp(0, self.nr as i64 - 2) as usize;
+        let (a, b) = (self.cold_node(near), self.cold_node(near + 1));
+        let f = (x - self.axis(0, near)) * dvi;
+        let (left, fl) = self.locate(0, x);
+        let (el, er) = if left == near { (a.1, b.1) } else { (self.cold_node(left).1, self.cold_node(left + 1).1) };
+        (exp(lerp(a.0, b.0, f)), exp(lerp(el, er, fl)) - self.shift(), lerp(a.2, b.2, f))
+    }
+
     /// The cold slice's ε.
     pub fn cold_eps(&self, rho: f64) -> f64 {
         let x = Self::ln_pos(rho);
@@ -818,6 +843,28 @@ pub fn ideal_gas(gamma: f64, a: f64, n: [usize; 3]) -> Table {
     .expect("a valid synthetic table")
 }
 
+/// A synthetic table whose cold slice has a kink at a density node, as the crust–core transition of a nuclear
+/// table (tests of FUKA's lookup, [`Table::cold_grhayl_lookup`]): the cold pressure K ρ² (K = 100) above the node
+/// nearest ρ = 10⁻⁴ and continuous with Γ = 1.4 below it, the thermal part of [`model::IdealModel`] (Γ_th = 1.75,
+/// a = 10⁻³), and Y_e^β linear in ln ρ with slopes 0.003 below and 0.02 above the kink (0.1 at it). Axes as
+/// [`synthetic`]'s; the cold slice at `t_cold` MeV.
+#[cfg(test)]
+pub fn kinked(n: [usize; 3], t_cold: f64) -> Table {
+    let axes = [((1e-14f64).ln(), (1e-2f64).ln(), n[0]), ((1e-3f64).ln(), (100f64).ln(), n[1]), (0.01, 0.6, n[2])];
+    let dx = (axes[0].1 - axes[0].0) / (n[0] - 1) as f64;
+    let xk = axes[0].0 + (((1e-4f64).ln() - axes[0].0) / dx).round() * dx;
+    let (k, rk) = (100.0, xk.exp());
+    let (g1, pk) = (1.4, k * rk * rk);
+    Table::from_fn(axes, 0.0, t_cold, "synthetic kinked slice", move |rho, t, ye| {
+        let (pc, ec) = if rho <= rk { (pk * (rho / rk).powf(g1), pk * (rho / rk).powf(g1) / ((g1 - 1.0) * rho)) } else { (k * rho * rho, k * rho + pk / ((g1 - 1.0) * rk) - k * rk) };
+        let eth = 1e-3 * t * (1.0 + ye);
+        let l = (rho / rk).ln();
+        let ye_beta = 0.1 + if l <= 0.0 { 0.003 } else { 0.02 } * l;
+        NodeValues { p: pc + 0.75 * rho * eth, eps: ec + eth, chi: 0.0, kappa: 0.75 * rho, mu_nu: ye - ye_beta }
+    })
+    .expect("a valid synthetic table")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -898,6 +945,87 @@ mod tests {
         // (Δ ln T = 0.36 here)
         assert!(worst[1] < 3e-2, "{worst:?}");
         assert!(worst[2] < 1e-9, "{worst:?}");
+    }
+
+    /// GRHayL's `find_left_index_uniform_array` (`NRPyEOS_tabulated_compute_Ye_of_rho_beq_constant_T.c`,
+    /// branch `additional_eos_tools` at 3ffdd51), ported as it is: C's conversion of the double to int truncates.
+    fn ghl_find_left_index_uniform_array(_nx: usize, x_arr: &[f64], x: f64) -> usize {
+        ((x - x_arr[0]) / (x_arr[1] - x_arr[0]) + 0.5) as i32 as usize
+    }
+
+    /// GRHayL's `find_left_index_bisection` (same file), ported as it is (inside the array: no error branches).
+    fn ghl_find_left_index_bisection(nx: usize, x_arr: &[f64], x: f64) -> usize {
+        let (mut ia, mut ib) = (0usize, nx - 1);
+        let (a, mut b) = (x_arr[ia] - x, x_arr[ib] - x);
+        if a == 0.0 {
+            return ia;
+        }
+        if b == 0.0 {
+            return ib;
+        }
+        loop {
+            let ic = (ia + ib) / 2;
+            let c = x_arr[ic] - x;
+            if c == 0.0 {
+                return ic;
+            } else if b * c < 0.0 {
+                ia = ic;
+            } else {
+                ib = ic;
+                b = c;
+            }
+            if ib - ia <= 1 {
+                break;
+            }
+        }
+        ia
+    }
+
+    /// GRHayL's `linterp` (same file).
+    fn ghl_linterp(x_arr: &[f64], y_arr: &[f64], x: f64, find: fn(usize, &[f64], f64) -> usize) -> f64 {
+        let i0 = find(x_arr.len(), x_arr, x);
+        let (x0, x1, y0, y1) = (x_arr[i0], x_arr[i0 + 1], y_arr[i0], y_arr[i0 + 1]);
+        (y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0)
+    }
+
+    /// FUKA's evaluation of the cold slice ([`Table::cold_grhayl_lookup`]) equals GRHayL's C functions (ported
+    /// above as the oracle) applied to the slice's values at the density nodes, in both halves of every cell
+    /// below the last; at the kink it departs from the slice by several per cent in p (the effect seen with
+    /// FUKA 3.0 and the APR table), and at the nodes it is the slice.
+    #[test]
+    fn grhayl_lookup_of_the_cold_slice() {
+        let t = kinked([121, 21, 31], 1e-3);
+        let xs: Vec<f64> = (0..t.nr).map(|i| t.axis(0, i)).collect();
+        let yc = t.data[H_YCOLD];
+        let ye: Vec<f64> = (0..t.nr).map(|i| t.cold_ye_node(i)).collect();
+        let lp: Vec<f64> = (0..t.nr).map(|i| t.interp(Q_LNP, xs[i], yc, ye[i])).collect();
+        let le: Vec<f64> = (0..t.nr).map(|i| t.interp(Q_LNE, xs[i], yc, ye[i])).collect();
+        let (mut worst, mut kink) = (0.0f64, 0.0f64);
+        for i in 0..t.nr - 2 {
+            for f in [0.0, 0.1, 0.3, 0.49, 0.51, 0.7, 0.95] {
+                let x = xs[i] + f * (xs[i + 1] - xs[i]);
+                let rho = x.exp();
+                let (p, e, y) = t.cold_grhayl_lookup(rho);
+                let x = rho.ln();
+                let pg = ghl_linterp(&xs, &lp, x, ghl_find_left_index_uniform_array).exp();
+                let eg = ghl_linterp(&xs, &le, x, ghl_find_left_index_bisection).exp() - t.shift();
+                let yg = ghl_linterp(&xs, &ye, x, ghl_find_left_index_uniform_array);
+                worst = worst.max((p / pg - 1.0).abs()).max((e / eg - 1.0).abs()).max((y - yg).abs());
+                kink = kink.max((p / t.cold_pressure(rho) - 1.0).abs());
+            }
+        }
+        println!("GRHayL's lookup: largest difference from the ported C {worst:.1e}; from the slice itself |dp/p| {kink:.3}");
+        assert!(worst < 1e-13, "{worst:e}");
+        assert!(kink > 0.05, "{kink}");
+        for i in [3, 60, 100] {
+            let rho = xs[i].exp();
+            let (p, e, y) = t.cold_grhayl_lookup(rho);
+            assert!((p / t.cold_pressure(rho) - 1.0).abs() < 1e-12 && (e / t.cold_eps(rho) - 1.0).abs() < 1e-12 && (y - t.cold_ye(rho)).abs() < 1e-14);
+        }
+        // the ends: clamped to the table and to its last cell
+        let (r0, r1) = t.ranges()[0];
+        assert_eq!(t.cold_grhayl_lookup(r0 * 0.5), t.cold_grhayl_lookup(r0));
+        assert!((t.cold_grhayl_lookup(r1).0 / t.cold_pressure(r1) - 1.0).abs() < 1e-12);
     }
 
     /// β-equilibrium of the model (μ_ν linear in Y_e, zero at a known Y_e(ρ)) is found exactly at the density
