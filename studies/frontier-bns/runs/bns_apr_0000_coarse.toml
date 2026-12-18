@@ -29,9 +29,9 @@ eos_tolerance = 0.01
 # the stars' centres: replace with what `fuka-export-v3 --centres` prints for the res-11 solution (FUKA 3.0 puts the
 # centre of mass at the origin; 22.5 km = 15.2374 is the value before eccentricity reduction)
 [[initial_data.star_centre]]
-position = [-15.2374, 0.0, 0.0]
+position = [-15.237452, 0.0, 0.0]   # fuka-export-v3 --centres, FUKA 3.0 res 11 ECC_RED (18 Dec 2026)
 [[initial_data.star_centre]]
-position = [15.2374, 0.0, 0.0]
+position = [15.237452, 0.0, 0.0]
 [gauge]
 initial = "from-data"  # FUKA's lapse and shift
 eta = 0.2               # η·Δt = 1.6 on the coarsest level (Δt = 8; roemer check requires ≤ 2); the same in all three files
