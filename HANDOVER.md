@@ -13,7 +13,7 @@ review's result 2.6.
 iconia (`queue_cycles.sh`, `queue_rate2_cpu.sh`; both now refuse to start). Results, run files and checkpoints are
 kept. See `studies/spacetime-pumping/runs/phase_d/CANCELLED.md`. **Rotating-light study started 17 Dec 2026** (in parallel with 0.10): `studies/rotating-light-collapse/docs/plan.md`; its software builds on 0.10's single loop and registry.
 
-State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user switches to a second Claude account
+State of 13 December 2026, afternoon, written by the AI assistant before the user switched to a second account
 (same laptop). Where this file and the code disagree, the code wins; say so to the user. Earlier handovers:
 `context_ai_assisted_development/08_documentation/handover_2026-12-10.md` (the spacetime-pumping study).
 
@@ -112,7 +112,7 @@ started, Features (`data/capabilities.json`), Comparison (`data/comparison.json`
 (`gpu/devices.json`), Releases and citing. Studies overview generated from `data/studies.json` with a faceted tag
 filter (any within a group, all across groups). Stylesheet links carry a content fingerprint (cache busting).
 Privacy policy and terms cover only the websites (the user's Google-sign-in app is personal: no mention). About:
-Claude's share updated (390 of 438 commits); "Digital sovereignty" reworded by the user's choice (free software
+the AI's share updated (390 of 438 commits); "Digital sovereignty" reworded by the user's choice (free software
 wherever we can, proprietary services named).
 
 **Production (pumping study, phase D)** runs on iconia from the frozen tag `phase-d-production` (GPU queue PID 11289,
