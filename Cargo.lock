@@ -348,6 +348,7 @@ dependencies = [
  "numpy",
  "pyo3",
  "roemer",
+ "toml",
 ]
 
 [[package]]

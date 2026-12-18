@@ -81,7 +81,29 @@ All notable changes are recorded here. The format follows
   `mhd` (its `Debug` form unchanged without it); `fields_output::BoxView` has two more fields, `rad` and `magnetic`;
   `[fluid]` accepts the magnetic field's keys and the observer `magnetic`. A run with `[fluid] mhd = true` uses the
   cell-centred fluid also on one level.
-
+- **Python: `check()` returns a `Check`, errors are typed** (interface cleanup B11). `nr.check` returns a dataclass
+  (`name`, `format`, `kind` of the initial data, `description`, `grid` as a `Grid`, `memory_gb`, `available_gb`,
+  `device`, `observers`, `sections`, `warnings`, `notes`, `layout_checked`, `data_checked`) instead of a string;
+  `str(c)` is the string of 0.9, and the string's methods and `in` still work for one release with a
+  `DeprecationWarning`. Like `roemer check`, `check` lays out the boxes but no longer sets up the initial data
+  (`check(..., data=True)` does, as `roemer check --data`), and a run that needs more memory than the machine has is
+  a warning, not a layout. Errors are `RoemerError` and its subclasses: `RunFileError` and `DeviceError` (both
+  `ValueError`), `InitialDataError`, `CheckpointError` and `RunError` (all `RuntimeError`), `OutputError` and
+  `WaveformError` (`ValueError`), so code that caught the 0.9 classes keeps working. Until the core's error type
+  (review B5) the kind of a failed run is read from its message (a checkpoint's path or "checkpoint", the initial
+  data's section or the data file's hint, the GPU device); the rest is `RunError`. An unknown initial-data kind is
+  now a `RunFileError` (`ValueError`) when the file is read, no longer a `RuntimeError` of the run (the 0.10 reader).
+  - The run file is a path or text: `check(path)` / `check(text=...)`, `run(path, ...)` / `run(text=..., name=...)`
+    (default name `"run"`). A string as the first argument that holds the text (a newline, or an `=` and no such
+    file) is still read as the text, with a `DeprecationWarning`, until 0.11. A missing file is
+    `FileNotFoundError` in `check`, `run`, `load` and `waves`.
+  - `waves()` takes a `Results` (from `load`) or the output's path as its first argument; `waves(path=...)` works
+    with a `DeprecationWarning` until 0.11.
+  - The module reads run files with the registry of the built-in pieces and the built-in extensions' (as `roemer`):
+    boson and Proca stars, FUKA data, tabulated equations of state and `[neutrinos]` check and run from Python, a run
+    passes the registry to the run loop (`roemer::cli::run_format_2_with`), the reader's notes are progress lines, and
+    a GPU file on a machine without a GPU is a warning of `check`. The Python crate has the feature `light` beside
+    `pump` (the extensions as in the program).
 ### Added
 - `failed_recovery = "keep_density"` with a tabulated equation of state: the correction at the cell's own Y_e, ε and
   p of the table at ρ = D/W and the atmosphere's temperature T_atm (`[fluid.eos] atm_temperature`, the temperature

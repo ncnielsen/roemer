@@ -84,8 +84,10 @@ def test_run_errors(tmp_path):
     f.write_text(STAR.replace("points = 21", 'points = "many"'))
     with pytest.raises(ValueError, match="points"):
         nr.run(f, out=tmp_path)
+    # an unknown initial-data kind: since 0.10 the reader (the registry) refuses it, so it is a run-file error
+    # (ValueError); before, the run failed (RuntimeError)
     f.write_text(STAR.replace('kind = "tov"', 'kind = "nothing"'))
-    with pytest.raises(RuntimeError, match="nothing"):
+    with pytest.raises(ValueError, match="nothing"):
         nr.run(f, out=tmp_path)
     g = tmp_path / "star.toml"
     g.write_text(STAR)

@@ -25,7 +25,9 @@ numerical-relativity-gpu = { path = "../gpu", version = "0.9.3" }
 roemer = { path = "../roemer", version = "0.9.3" }
 pyo3 = { version = "0.30.1", features = ["abi3-py39"] }
 numpy = "0.30.0"
+toml = "0.8"
 
 [features]
 # Extensions as in the roemer program (`nr.extensions()` lists them).
 pump = ["roemer/pump"]
+light = ["roemer/light"]

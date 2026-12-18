@@ -46,7 +46,8 @@ Then:
 ```python
 import roemer as nr
 
-print(nr.check("first.toml"))                 # checks the file and describes it; runs nothing
+c = nr.check("first.toml")                    # checks the file; runs nothing
+print(c)                                      # what it describes; c.memory_gb, c.grid, c.warnings
 res = nr.load(nr.run("first.toml", out="results"))
 print(res.series["fluid"]["rho_c"])           # the central density over time, as a NumPy array
 ```
@@ -58,15 +59,18 @@ under `[evolution]` to run on the graphics card, with the same results to the la
 
 | | |
 |---|---|
-| `nr.check(path_or_text)` | check a run file and describe it (levels, points, memory, time step, observers) |
+| `nr.check(path)` | check a run file and describe it: kind, grid, memory, warnings (a `Check`) |
 | `nr.run(path, out="results", device=None)` | run it; started again, it continues from its checkpoint |
 | `nr.load(path)` | read a run's output: `.series` (NumPy arrays) and `.attrs` |
-| `nr.waves(path, mass)` | gravitational waveforms: radiated energy and angular momentum, extrapolated modes and strain |
+| `nr.waves(res, mass)` | gravitational waveforms of a loaded output: radiated energy and angular momentum, extrapolated modes and strain |
 | `nr.version()`, `nr.gpu_available()` | the version, and whether a graphics card can be used |
 
-Run files cover black holes, neutron stars, mesh refinement that follows them, and observers for constraints, waves,
-horizons, fluids and fields: [Run files](https://numericalsolution.com/docs/run-files.html). The whole Python
-interface: [Python](https://numericalsolution.com/docs/python.html).
+`check` and `run` also take the run file's text: `nr.check(text=...)`. A wrong file raises `nr.RunFileError` with
+the reader's message; every error of the software is an `nr.RoemerError`.
+
+Run files cover black holes, neutron stars, boson and Proca stars, mesh refinement that follows them, and observers
+for constraints, waves, horizons, fluids and fields: [Run files](https://numericalsolution.com/docs/run-files.html).
+The whole Python interface: [Python](https://numericalsolution.com/docs/python.html).
 
 ## More
 
