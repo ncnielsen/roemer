@@ -644,8 +644,13 @@ extern "C" __global__ void fluid_metric(const double* __restrict__ zu, double* _
     m[MSQ] = sqrt(fl_det(m + MG));
 }
 
-// q = to_prim(u) at every point, the old q as the guess (the atmosphere where excised); err[0] = the first
-// point + 1 of a failed recovery in the matter, err[1] = 1 once the excision has acted (Fluid3d::excised)
+// A failed recovery at point (cell) p, for the error message: the slot keeps the largest 2³¹ − 1 − p, i.e. the
+// lowest failing p, the one the processor's scan in index order meets first, whatever order the threads ran in
+// (0: none; read back with fluid.rs's failed_point)
+__device__ __forceinline__ void fl_note_failure(int* slot, long p) { atomicMax(slot, (int)(0x7fffffffL - p)); }
+
+// q = to_prim(u) at every point, the old q as the guess (the atmosphere where excised); err[0] = the lowest
+// point of a failed recovery in the matter (fl_note_failure), err[1] = 1 once the excision has acted (Fluid3d::excised)
 extern "C" __global__ void fluid_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met,
                                          int n, double h, double gamma, double rho_atm, const double* __restrict__ atm, double excision_lapse, double excision_radius, int* err) {
     long npts = (long)n * n * n;
@@ -656,7 +661,7 @@ extern "C" __global__ void fluid_to_prim(const double* __restrict__ u, double* _
     int why;
     int r = fl_recover(gamma, rho_atm, atm, excision_lapse, excision_radius, p, n, h, met + p * MSZ, u + p * 5, guess, out, &why);
     if (r == 1) {
-        atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
+        fl_note_failure(err, p);
         return;
     }
     if (r == 2) err[1] = 1;
@@ -733,7 +738,7 @@ extern "C" __global__ void fluid_update_prim(double* __restrict__ u, double* __r
     int why;
     int r = fl_recover(gamma, rho_atm, atm, excision_lapse, excision_radius, p, n, h, m, u + p * 5, guess, out, &why);
     if (r == 1) {
-        atomicCAS(err, 0, (int)(p + 1)); // the first failing point, for the error message
+        fl_note_failure(err, p);
         return;
     }
     if (r == 2) err[1] = 1;
