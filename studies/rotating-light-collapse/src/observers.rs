@@ -5,7 +5,8 @@
 //! - `light_centre`: at the centre the energy density, E² − B², the lapse and the proper time (accumulated at every
 //!   step), and over all boxes the largest energy density and the smallest lapse (the dispersal rule of section 3);
 //! - `trapped`: the direct test for trapped surfaces (the outgoing expansion on spheres about a box's centre);
-//! - `em_constraints`: div E and div B in the ball r < 12 against |E|/σ (item S4: at most 10⁻²);
+//! - `em_constraints`: div E and div B in the ball r < 12 against |E|/σ (item S4: at most 10⁻²), each point on the
+//!   finest box that holds its stencil;
 //! - `negative_lapse`: at every step, a lapse below zero outside every horizon ends the run with a message (S5).
 //!
 //! Each keeps what it accumulates in the run's checkpoints, so a resumed run gives the same rows bit for bit; on the
@@ -375,7 +376,9 @@ pub const EM_KEYS: &[KeySpec] = &[
 
 pub const EM_COLUMNS: [&str; 8] = ["t", "div_e_rms", "div_e_max", "div_b_rms", "div_b_max", "e_max", "relative", "level"];
 
-/// div E and div B in a ball, on the boxes from the finest level whose box holds the ball inward.
+/// div E and div B in a ball, each point measured once, on the finest box that holds its stencil (the Author's
+/// decision of 18 Dec 2026: a coarser box's own stencil error where a finer box resolves the field is not a
+/// constraint violation).
 pub struct EmWatch {
     radius: f64,
     centre: [f64; 3],
@@ -388,21 +391,28 @@ pub struct EmWatch {
 }
 
 impl EmWatch {
-    /// The measure on `r`: the constraints combined over the boxes used, and the coarsest level used.
+    /// The measure on `r`: the constraints over the ball, each point on the finest box that measures it, and the
+    /// coarsest level with points counted. A box measures its points at least two of its spacings inside its faces
+    /// (the divergence's stencil); a point a finer box measures is left out on the coarser ones (as the volume
+    /// integrals of [`crate::tree::integrate`] leave out what a finer box covers, here with the stencil's margin, so
+    /// that the finer box's two outer layers are measured on its parent).
     pub fn measure(r: &RefinedTree, centre: [f64; 3], radius: f64) -> (numerical_relativity::maxwell::EmConstraints, usize) {
-        use numerical_relativity::maxwell::{em_constraints, EmConstraints};
-        // the finest level with a box holding the ball (and the divergence's stencil)
-        let holds = |n: &numerical_relativity::refinement_tree::Node| (0..3).all(|a| (centre[a] - n.origin[a]).abs() + radius <= n.half_width() - 2.0 * n.grid.h());
-        let l0 = (0..r.levels.len()).rev().find(|&l| r.levels[l].iter().any(holds)).unwrap_or(0);
+        use numerical_relativity::maxwell::{em_constraints_where, EmConstraints};
         let mut all = EmConstraints::default();
         let (mut se, mut sb) = (0.0, 0.0);
-        for l in l0..r.levels.len() {
+        let mut l0 = None;
+        for l in 0..r.levels.len() {
+            // the regions the finer boxes measure: centre, and half-width less their stencil's two spacings
+            let finer: Vec<([f64; 3], f64, f64)> = r.levels[l + 1..].iter().flatten().map(|c| (c.origin, c.half_width() - 2.0 * c.grid.h(), 1e-6 * c.grid.h())).collect();
             for n in &r.levels[l] {
                 let local = std::array::from_fn(|a| centre[a] - n.origin[a]);
-                let c = em_constraints(&n.grid, local, radius);
+                let o = n.origin;
+                let keep = |x: [f64; 3]| !finer.iter().any(|(c, w, tol)| (0..3).all(|a| (x[a] + o[a] - c[a]).abs() <= w + tol));
+                let c = em_constraints_where(&n.grid, local, radius, &keep);
                 if c.points == 0 {
                     continue;
                 }
+                l0.get_or_insert(l);
                 let k = c.points as f64;
                 se += k * c.div_e_rms * c.div_e_rms;
                 sb += k * c.div_b_rms * c.div_b_rms;
@@ -417,7 +427,7 @@ impl EmWatch {
             all.div_e_rms = (se / all.points as f64).sqrt();
             all.div_b_rms = (sb / all.points as f64).sqrt();
         }
-        (all, l0)
+        (all, l0.unwrap_or(0))
     }
 }
 
