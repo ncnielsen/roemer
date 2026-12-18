@@ -127,6 +127,20 @@ numbers. In 1d mode that means NP ≥ 4 at res 11 and NP ≥ 12 at res 13.
 
 ---
 
+## Optional addition to the email (18 Dec, 03:30; the Author decides)
+
+The crash of the stock rerun is not OpenBLAS: stock also crashes with the reference BLAS forced
+(LD_LIBRARY_PATH), and when started exactly as on 16 Dec (no memory scope, no BLAS settings). The crashes are
+intermittent and early, with little memory in use (649 MB peak): SIGSEGV at the start of the first TOTAL Newton step
+(twice), SIGABRT before it (once). The stock binary is unchanged since 15 Dec and no relevant system package changed.
+The first stock attempt of 16 Dec (`solve_try1.log`) also aborted at the start of a Newton step; the second attempt
+went through. So stock started 5 times and went through once, while the patched build started 4 times (1d and
+2d modes) and never crashed. The cause is unknown (no debug build). A possible sentence for the email, after "Measured":
+
+> Without the patch the solver also aborted intermittently for me at the start of a Newton step (a segfault or an
+> abort within seconds, with almost no memory in use; 4 of 5 starts on the same input). With the patch it never did
+> (4 starts), but I haven't found the cause, so this may be unrelated to the change.
+
 ## Notes for the Author (not to send)
 
 - Our software and the study are not mentioned. The issue is about FUKA only, which is the right tone for a
