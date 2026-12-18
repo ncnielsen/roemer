@@ -84,4 +84,23 @@ regrid account for equals the change of the rest mass to about 10⁻¹² of it.
 **Almost all of the loss is surface cells whose recovery fails and which are reset to atmosphere** — the same mechanism the
 CPU analogue found, here at 99 %. The mesh refinement and the moving boxes lose nothing. After the collapse the matter
 swallowed by the black hole is counted as `excised`, as it should be. Release 0.9.3's `failed_recovery = "keep_density"`
-(used by the benchmark's run files from now on) keeps the rest mass of these cells; the next coarse run will show the effect.
+(used by the benchmark's run files from now on) keeps the rest mass of these cells.
+
+## With `keep_density` (18 Dec 2026, release 0.9.3)
+The same coarse run (n64) from t = 0 with release 0.9.3 and `failed_recovery = "keep_density"`, the benchmark's run
+file as published. Fractions of the initial rest mass (3.248013):
+
+| | 0.9.2 (reset to atmosphere) | 0.9.3 (`keep_density`) |
+|---|---|---|
+| rest mass change to the merger (t = 1600) | −7.86·10⁻⁴ | **−2.86·10⁻⁶** |
+| of which failed recoveries reset to atmosphere | −7.84·10⁻⁴ | 0 |
+| of which the atmosphere floor | −1.6·10⁻⁶ | −2.8·10⁻⁶ |
+| rest mass change to t = 3400 | −9.83·10⁻⁴ | **−1.49·10⁻⁵** |
+| rest mass change to t = 4800 | −1.02·10⁻³ | **−4.76·10⁻⁵** |
+| collapse (first horizon) | t = 4806 | t = 4806 |
+
+**The loss to the merger is 275 times smaller.** What remains is the atmosphere floor, which grows slowly as the
+remnant sheds low-density matter (2.8·10⁻⁶ to the merger, 4.8·10⁻⁵ to t = 4800), and τ ≤ 0 resets (4·10⁻⁸).
+The collapse comes at the same time, so at this resolution the lost mass did not decide when the remnant collapses.
+`keep_density` becomes the default in 0.10.
+
