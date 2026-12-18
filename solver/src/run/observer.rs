@@ -65,6 +65,13 @@ pub trait Observer {
         *next = self.next_after(*next, cx);
         Ok(true)
     }
+    /// After the step's observations ([`Self::every_step`] and [`Self::at_step`]): `Some(reason)` ends the run
+    /// cleanly (a stop condition, e.g. a negative lapse outside a horizon). The loop then records
+    /// `result` = "stopped at t = …: <reason>", writes the output and removes the checkpoint, as at the end of a
+    /// completed run ([`super::Ending::EndedByObserver`]). Asked at every step; by default never.
+    fn stop_request(&mut self) -> Option<String> {
+        None
+    }
     /// A progress line (Simulation's observers).
     fn log_line(&self, _cx: &ObserveCx) -> Option<String> {
         None

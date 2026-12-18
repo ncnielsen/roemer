@@ -86,10 +86,12 @@ impl System for VacuumTree {
         if let Some(g) = self.gpu.as_mut()
             && s > self.first
         {
-            if fresh {
-                g.download_into(&mut self.r)?;
-            } else if let Need::Level(l) = need {
-                g.download_level(l, &mut self.r)?;
+            // `Need::All` on a step without observations: per-step observers that read several levels (two
+            // observers on different levels combine to it)
+            match (fresh, need) {
+                (true, _) | (false, Need::All) => g.download_into(&mut self.r)?,
+                (false, Need::Level(l)) => g.download_level(l, &mut self.r)?,
+                _ => {}
             }
         }
         Ok(())
@@ -315,6 +317,13 @@ impl VacObserver {
         match found {
             Some(h) => {
                 self.st.guess = h.mean_radius;
+                // for other observers (an extension's light budget or stop condition): the last horizon found
+                if let Some(r) = cx.shared.horizon_r.get_mut(cx.index) {
+                    *r = h.mean_radius;
+                }
+                if let Some(c) = cx.shared.horizon_centre.get_mut(cx.index) {
+                    *c = centre;
+                }
                 let sp = crate::horizon::horizon_spin(grid_l, &h, hs.n_theta);
                 let (j, mh, chi) = sp.map_or(([f64::NAN; 3], f64::NAN, f64::NAN), |s| (s.angular_momentum, s.mass, s.chi));
                 let mut row = vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, j[0], j[1], j[2], mh, chi];
@@ -633,6 +642,9 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
     env.out = out;
     env.shared.tracked = rf.initial_data.puncture_positions();
+    // the last horizon each `horizon` observer found (radius 0: none yet), for other observers; not in checkpoints
+    env.shared.horizon_r = vec![0.0; rf.observe.len()];
+    env.shared.horizon_centre = vec![[0.0; 3]; rf.observe.len()];
     let mut lineage = resume::started(attrs);
     let own = ck_path.exists() || crate::checkpoint::prev_path(&ck_path).exists();
     match (own, &opts.branch_from) {

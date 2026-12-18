@@ -7,7 +7,8 @@
 //! 3. a due checkpoint: if [`System::non_finite`], log and skip (or fail: [`Policy`]); else write it and the output,
 //!    and return at a stop;
 //! 4. [`Observer::every_step`] for every observer;
-//! 5. the observers in order ([`Observer::at_step`]);
+//! 5. the observers in order ([`Observer::at_step`]); then, if an observer asks to end the run
+//!    ([`Observer::stop_request`]), the run ends cleanly: the end below with `result` = "stopped at t = …: <reason>";
 //! 6. [`Controller::after_observe`] for the controllers in order;
 //! 7. the progress line at the policy's cadence;
 //! 8. on a synced step [`System::quick_finite`]; a failure records `result`, writes and fails;
@@ -15,7 +16,8 @@
 //! 10. [`System::step`] (not after the last step); a failure ends the run;
 //! 11. [`Controller::after_step`] for the controllers in order.
 //!
-//! At the end (runners): `timing`, [`System::finish`], `result`, the output written, the checkpoints removed.
+//! At the end (runners): `timing`, [`System::finish`], `result`, the output written, the checkpoints removed. A run
+//! an observer ended goes through the same end ([`Ending::EndedByObserver`]).
 
 use super::controller::Controller;
 use super::observer::{ObserveCx, ObserverSlot};
@@ -52,6 +54,9 @@ pub enum Ending {
     Completed,
     /// Stopped before `stop_after` with a checkpoint.
     Stopped,
+    /// Ended early by an observer ([`super::Observer::stop_request`]), with the reason in the output's `result`
+    /// and the output written (the checkpoint removed, as at the end of a completed run).
+    EndedByObserver,
 }
 
 fn write_output(env: &Env, spec: &DriveSpec) -> Result<(), String> {
@@ -178,6 +183,13 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
                 }
             }
         }
+        // an observer that ends the run (a stop condition): the end of a completed run, with its reason as `result`
+        if let Some((kind, why)) = slots.iter_mut().find_map(|sl| sl.obs.stop_request().map(|w| (sl.kind.clone(), w))) {
+            let result = format!("stopped at t = {t}: {why}");
+            env.log(&format!("{}: t = {t}: observer {kind} ends the run: {why}", env.name));
+            finish(sys, env, spec, &result, Some(&result))?;
+            return Ok(Ending::EndedByObserver);
+        }
         for c in ctrls.iter_mut() {
             if let Err(f) = c.after_observe(sys, env) {
                 return Err(fail(f, env, spec));
@@ -227,6 +239,14 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             }
         }
     }
+    finish(sys, env, spec, &format!("completed to t = {}", spec.t_end), None)?;
+    Ok(Ending::Completed)
+}
+
+/// The end of a run (the runners, [`Policy::finish`]): `timing`, [`System::finish`], `result`, the output written,
+/// the checkpoints removed and the closing line (`stopped`: the reason an observer gave).
+fn finish<S: System + ?Sized>(sys: &mut S, env: &mut Env, spec: &DriveSpec, result: &str, stopped: Option<&str>) -> Result<(), String> {
+    let policy = sys.policy();
     if policy.finish {
         if policy.timing {
             let timing = env.times.report(env.start.elapsed().as_secs_f64());
@@ -234,7 +254,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             env.out.set_attr("timing", &timing);
         }
         sys.finish(env);
-        env.out.set_attr("result", &format!("completed to t = {}", spec.t_end));
+        env.out.set_attr("result", result);
         write_output(env, spec)?;
         // the results are on disk: the checkpoint is no longer needed
         if let Some(ck) = &spec.checkpoint {
@@ -242,10 +262,13 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         }
         if policy.closing_lines {
             let p = spec.output.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
-            env.log(&format!("== {}: completed in {:.0} s, {p}", env.name, env.start.elapsed().as_secs_f64()));
+            match stopped {
+                None => env.log(&format!("== {}: completed in {:.0} s, {p}", env.name, env.start.elapsed().as_secs_f64())),
+                Some(why) => env.log(&format!("== {}: {why}, after {:.0} s, {p}", env.name, env.start.elapsed().as_secs_f64())),
+            }
         }
     }
-    Ok(Ending::Completed)
+    Ok(())
 }
 
 /// Start the controllers and the system ([`Controller::start`], [`System::start`]), then [`drive`].

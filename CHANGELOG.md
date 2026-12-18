@@ -22,8 +22,16 @@ All notable changes are recorded here. The format follows
   `registry` (it is `#[non_exhaustive]`, so only code inside the crate is affected).
 - `run::systems::{vacuum_tree, point_star, fluid_tree}::observers` take one more argument: the extensions'
   observers of the run (`Vec::new()` for none).
+- `run::Ending` has a new variant, `EndedByObserver` (a run an observer ended, see Added): a `match` on it needs
+  the arm.
 
 ### Added
+- An observer can end a run cleanly: `Observer::stop_request` returning a reason makes the loop record `result` =
+  "stopped at t = …: <reason>", write the output and remove the checkpoint, as at the end of a completed run
+  (`Ending::EndedByObserver`); before, an observer could only fail the run (no `result`). Runs without such an
+  observer are unchanged bit for bit.
+- Vacuum runs on refinement boxes share the last horizon each `horizon` observer found (`Shared::horizon_r`,
+  `Shared::horizon_centre`) with the other observers (not stored in checkpoints; the output is unchanged).
 - Electromagnetic fields on the refinement tree: boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
   layout) keep the run's matter (`Z4cGrid::empty_box`, `Z4cGrid::empty_like_with`); `RefinedTree::puncture_layout_with`
   and `RefinedTree::layout_with_matter` build layouts whose boxes carry a matter model such as `Maxwell`, and
@@ -201,6 +209,9 @@ All notable changes are recorded here. The format follows
   build it from `RunOptions::default()` with the setters `checkpoint_minutes`, `stop_after_steps`, `backend`,
   `tagger` and `branch_from`. The GPU crate exports `GpuBackend` (and `gpu_options()`, the default options with it)
   in place of the free functions `star_stepper`, `refined_stepper`, `tree_stepper` and `fluid_tree_stepper`.
+- Vacuum runs on the GPU: per-step observers that need all boxes (`Need::All`, also what two per-step observers on
+  different levels combine to) now get every box copied back at every step; before, only a single level's request
+  was served between observations (no built-in observer asked for more, so every output is unchanged).
 
 ### Removed
 
