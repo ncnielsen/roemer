@@ -18,6 +18,8 @@
 - [Black holes and mesh refinement](black-holes.md)
 - [Initial data: the extended conformal thin sandwich](initial-data.md)
 - [Neutron stars: the perfect fluid](fluids.md)
+- [Neutrinos: leakage and M1 transport](neutrinos.md)
+- [Magnetic fields: ideal GRMHD](magnetic-fields.md)
 - [Binary neutron stars: importing LORENE data](lorene.md)
 - [Binary neutron stars: importing FUKA data](fuka.md)
 - [Boson stars: the complex scalar field](boson-stars.md)

@@ -103,17 +103,26 @@ extern "C" __global__ void fc_metric(const double* __restrict__ vert, double* __
         for (int c = 0; c < 6; c++) m[MDG + 6 * a + c] = e * s[VDG + 6 * a + c];
 }
 
-// CellFluid::recover_at: hydro-excision about the global excision centre (the cell's centre within the radius,
+// CellFluid::recover_path: hydro-excision about the global excision centre (the cell's centre within the radius,
 // the same operations as CellFluid::centre_of and inside_horizon), else to_prim. Returns 0, 1 for a failed
 // recovery in the matter outside the excised region, 2 when the excision acted (q is the atmosphere), 3 for a
 // failed recovery in a covered cell (cov[p] != 0, CellFluid::covered; q is the atmosphere), 4 for one in the strong
 // field near a horizon (CellFluid::strong_field; q is the atmosphere).
-// *why: the path of the rest-mass budget (PATH_.., fluid.cu; CellFluid::recover_path).
+// *why: the path of the rest-mass budget (PATH_.., fluid.cu; CellFluid::recover_path). With a table (tab = 1) the
+// recovery at Y_e = D Y_e / D clamped to the table (`dye` the cell's D Y_e), and *ye_out, *lt_out the cell's
+// primitive Y_e and ln T (the atmosphere's where it became atmosphere).
 __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, double oy, double oz, const double* fp,
-                                          const double* m, const double* u, const double* guess, double* q, const int* cov, int* why, bool* capped) {
+                                          const double* m, const double* u, const double* guess, double* q, const int* cov, int* why, bool* capped,
+                                          int tab, double dye, double* ye_out, double* lt_out) {
     *why = 0;
     *capped = false;
-    double gamma = fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
+    double ye = 0.0;
+    if (tab) ye = eos_clamp_ye(u[0] > 0.0 ? dye / u[0] : 0.0);
+    double gamma = tab ? ye : fp[FP_GAMMA], rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp), radius = fp[FP_EX_RADIUS];
+    double atm_ye = tab ? eos_atm_ye(rho_atm) : 0.0;
+    double atm_lt = tab ? EOS_TAB[1] : 0.0;
+    *ye_out = atm_ye;
+    *lt_out = atm_lt;
     bool inside = false, near = false;
     if (radius > 0.0) {
         int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
@@ -139,23 +148,31 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
         if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { *why = PATH_STRONG; fl_atm(gamma, rho_atm, q); return 4; }
         return 1;
     }
+    if (q[0] <= rho_atm && q[1] == 0.0 && q[2] == 0.0 && q[3] == 0.0) {
+        *ye_out = atm_ye;
+        *lt_out = atm_lt;
+    } else {
+        *ye_out = ye;
+        *lt_out = tab ? eos_tb_lt_recovered(u[0] / m[MSQ], u[4] / m[MSQ], q[0], q[4], ye) : 0.0;
+    }
     return 0;
 }
 
 // CellFluid::recover_all: q = the primitives of u at every cell, the old q as the guess; err[6] = the lowest
 // failing cell of this launch (fl_note_failure; fc_fold_failure moves it to err[0]), err[1] = 1 once the excision has acted (CellFluid::excised), err[2] counts the covered cells
 // reset to the atmosphere (CellFluid::covered_resets), err[3] the strong-field ones (CellFluid::strong_resets); cov the box's covered cells (CellFluid::covered)
+// (with a table, tab = 1: the cells' D Y_e `dye` and their primitive Y_e `ye` and ln T `lt`; otherwise none is read)
 extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, int nc,
                                       double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
-                                      const int* __restrict__ cov) {
+                                      const int* __restrict__ cov, const double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
-    double guess[5], out[5];
+    double guess[5], out[5], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
     int why;
     bool capped;
-    int r = fc_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, guess, out, cov, &why, &capped);
+    int r = fc_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, guess, out, cov, &why, &capped, tab, tab ? dye[p] : 0.0, &y, &t);
     if (r == 1) {
         fl_note_failure(err + 6, p);
         return;
@@ -164,6 +181,10 @@ extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __re
     if (r == 3) atomicAdd(err + 2, 1);
     if (r == 4) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
+    if (tab) {
+        ye[p] = y;
+        lt[p] = t;
+    }
 }
 
 // After each recovery launch (fc_to_prim, fc_update_prim), one thread: its lowest failing cell (err[6]) becomes the
@@ -183,18 +204,19 @@ __device__ __forceinline__ bool fc_resets(int why) { return why != 0 && why != P
 // rest-mass budget (code, counted as there: a reset when it changed the cell) and the change of D (dm)
 extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
-                                          const int* __restrict__ cov, int* __restrict__ code, double* __restrict__ dm) {
+                                          const int* __restrict__ cov, int* __restrict__ code, double* __restrict__ dm,
+                                          double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     const double* m = met + p * MSZ;
-    double guess[5], out[5];
+    double guess[5], out[7], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
     code[p] = 0;
     dm[p] = 0.0;
     int why;
     bool capped;
-    int r = fc_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, guess, out, cov, &why, &capped);
+    int r = fc_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, guess, out, cov, &why, &capped, tab, tab ? dye[p] : 0.0, &y, &t);
     if (r == 1) {
         fl_note_failure(err + 6, p);
         return;
@@ -203,10 +225,17 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
     if (r == 3) atomicAdd(err + 2, 1);
     if (r == 4) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
+    if (tab) {
+        ye[p] = y;
+        lt[p] = t;
+        out[5] = y;
+        out[6] = t;
+    }
     if (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) {
         double old[5], nu[5];
         for (int k = 0; k < 5; k++) old[k] = u[p * 5 + k];
         fl_to_cons(fp[FP_GAMMA], m, out, nu);
+        if (tab) dye[p] = nu[0] * y;
         bool changed = false;
         for (int k = 0; k < 5; k++) {
             changed = changed || nu[k] != old[k];
@@ -285,8 +314,10 @@ extern "C" __global__ void fc_boundary_rows(const double* __restrict__ faces, do
 // p + 2e, MC p − 2e .. p + e; the metric averaged to the face; its Riemann solver and positivity limiter:
 // fl_face_flux), zero for the other faces; `ghost` the box's ghost layers, λ = Δt/h
 // A zeroed flux (not finite) is counted in err[4], and err[5] keeps the largest 3·ncells − t (the lowest face index t)
+// (with a table, tab = 1: also the flux of D Y_e into faces_ye, [axis][cell], from the cells' Y_e `ye`)
 extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ faces,
-                                    int nc, double gamma, int ghost, int rec, int riemann, int pp, double lambda, int* err) {
+                                    int nc, double gamma, int ghost, int rec, int riemann, int pp, double lambda, int* err,
+                                    const double* __restrict__ ye, const double* __restrict__ lt, double* __restrict__ faces_ye, int tab) {
     long ncells = (long)nc * nc * nc;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 3 * ncells) return;
@@ -299,6 +330,7 @@ extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* 
     double* out = faces + t * 5;
     if (!ok) {
         for (int v = 0; v < 5; v++) out[v] = 0.0;
+        if (tab) faces_ye[t] = 0.0;
         return;
     }
     long st[3] = {(long)nc * nc, (long)nc, 1};
@@ -309,34 +341,49 @@ extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* 
     }
     const double* s[6];
     for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
-    if (fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out)) {
+    double ys[6], ts[6];
+    for (int kk = 0; kk < 6; kk++) {
+        ys[kk] = tab ? ye[idx[kk]] : 0.0;
+        ts[kk] = tab ? lt[idx[kk]] : 0.0;
+    }
+    double fy = 0.0;
+    if (fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, tab ? ys : 0, tab ? ts : 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out, &fy)) {
         atomicAdd(err + 4, 1);
         atomicMax(err + 5, (int)(3 * ncells - t));
     }
+    if (tab) faces_ye[t] = fy;
 }
 
 // CellFluid::rhs after the faces: d u/dt on the active cells (the flux differences, then the sources), zero on
 // the ghost cells
+// (with a table, tab = 1: also d(D Y_e)/dt into kye from faces_ye, no source; the sources at the cell's Y_e)
 extern "C" __global__ void fc_rhs(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met,
-                                  const double* __restrict__ faces, double* __restrict__ k, int nc, double h, double gamma, int ghost) {
+                                  const double* __restrict__ faces, double* __restrict__ k, int nc, double h, double gamma, int ghost,
+                                  const double* __restrict__ ye, const double* __restrict__ lt, const double* __restrict__ faces_ye, double* __restrict__ kye, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
     int lo = ghost, hi = nc - ghost;
     double o[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
+    double oy = 0.0;
     if (c[0] >= lo && c[0] < hi && c[1] >= lo && c[1] < hi && c[2] >= lo && c[2] < hi) {
         long st[3] = {(long)nc * nc, (long)nc, 1};
         for (int ax = 0; ax < 3; ax++) {
             const double* f0 = faces + ((long)ax * ncells + p) * 5;
             const double* f1 = faces + ((long)ax * ncells + p + st[ax]) * 5;
             for (int v = 0; v < 5; v++) o[v] -= (f1[v] - f0[v]) / h;
+            if (tab) oy -= (faces_ye[(long)ax * ncells + p + st[ax]] - faces_ye[(long)ax * ncells + p]) / h;
         }
-        double s[5];
-        fl_source(gamma, met + p * MSZ, q + p * 5, u + p * 5, s);
+        double s[5], qq[7];
+        for (int v = 0; v < 5; v++) qq[v] = q[p * 5 + v];
+        qq[5] = tab ? ye[p] : 0.0;
+        qq[6] = tab ? lt[p] : 0.0;
+        fl_source(gamma, met + p * MSZ, qq, u + p * 5, s);
         for (int v = 0; v < 5; v++) o[v] += s[v];
     }
     for (int v = 0; v < 5; v++) k[p * 5 + v] = o[v];
+    if (tab) kye[p] = oy;
 }
 
 // fluid_tree's `accumulate`: acc += c·f (a flux register and a stage's face fluxes)
@@ -347,7 +394,8 @@ extern "C" __global__ void fc_acc(double* __restrict__ acc, const double* __rest
 }
 
 // CellFluid::stress_energy_points, first half: ρ, S_i, S_ij, S at every cell (11 per cell)
-extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ cs, int nc, double gamma) {
+extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ cs, int nc, double gamma,
+                                           const double* __restrict__ ye, const double* __restrict__ lt, int tab) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -358,7 +406,7 @@ extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const d
     fl_lower(m + MG, v, vl);
     double v2 = -0.0;
     for (int i = 0; i < 3; i++) v2 += v[i] * vl[i];
-    double hh = eos_enthalpy(gamma, qq[0], qq[4]);
+    double hh = tab ? eos_h_t(qq[0], qq[4], ye[p], lt[p]) : eos_enthalpy(gamma, qq[0], qq[4]);
     double e = qq[0] * hh / (1.0 - v2);
     const int ci[6] = {0, 0, 0, 1, 1, 2}, cj[6] = {0, 1, 2, 1, 2, 2};
     double* o = cs + p * 11;
@@ -390,9 +438,12 @@ extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, doubl
 
 // FluidTree::fill_ghosts: every ghost cell of a refined box from its parent's cells at the time weights
 // (w_old, w_new), by the limited linear prolongation of fluid_cells::prolong (the parent cell's value plus
-// ±¼ of the minmod slope along each axis). The parent cell of child cell c is off + c/2 per axis.
+// ±¼ of the minmod slope along each axis). The parent cell of child cell c is off + c/2 per axis. nv values per
+// cell: 5 (u), 1 (D Y_e: fluid_cells::prolong_scalar, the same operations on one component), 6 (the optical
+// depths of the neutrino leakage, with w_old = 1, w_new = 0: the parent's values as they are) or 15 (the M1
+// radiation; at most 15).
 extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const double* __restrict__ u_old, const double* __restrict__ u_new,
-                                     int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost) {
+                                     int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -403,17 +454,17 @@ extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const doubl
     int off[3] = {offx, offy, offz};
     int pc[3];
     for (int a = 0; a < 3; a++) pc[a] = off[a] + c[a] / 2;
-#define PIDX(x) ((((long)(x)[0] * pnc + (x)[1]) * pnc + (x)[2]) * 5)
-    double cv[5], out[5];
+#define PIDX(x) ((((long)(x)[0] * pnc + (x)[1]) * pnc + (x)[2]) * nv)
+    double cv[15], out[15];
     long ic = PIDX(pc);
-    for (int v = 0; v < 5; v++) cv[v] = w_old * u_old[ic + v] + w_new * u_new[ic + v];
-    for (int v = 0; v < 5; v++) out[v] = cv[v];
+    for (int v = 0; v < nv; v++) cv[v] = w_old * u_old[ic + v] + w_new * u_new[ic + v];
+    for (int v = 0; v < nv; v++) out[v] = cv[v];
     for (int a = 0; a < 3; a++) {
         int lo[3] = {pc[0], pc[1], pc[2]}, hi[3] = {pc[0], pc[1], pc[2]};
         lo[a] -= 1;
         hi[a] += 1;
         long il = PIDX(lo), ih = PIDX(hi);
-        for (int v = 0; v < 5; v++) {
+        for (int v = 0; v < nv; v++) {
             double l = w_old * u_old[il + v] + w_new * u_new[il + v];
             double r = w_old * u_old[ih + v] + w_new * u_new[ih + v];
             double x = cv[v] - l, y = r - cv[v];
@@ -422,31 +473,34 @@ extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const doubl
         }
     }
 #undef PIDX
-    for (int v = 0; v < 5; v++) u[p * 5 + v] = out[v];
+    for (int v = 0; v < nv; v++) u[p * nv + v] = out[v];
 }
 
 // FluidTree::restrict: the m³ parent cells under a child's active cells (parent index off + g/2 + i per axis, g the
 // child's ghost layers) take the mean of their eight children (summed from +0.0 in the order d = 0..7, times 0.125)
-extern "C" __global__ void fc_restrict(double* __restrict__ pu, const double* __restrict__ cu, int pnc, int cnc, int offx, int offy, int offz, int m, int ghost) {
+// (nv values per cell: 5, 1 for D Y_e, 6 for the optical depths, 15 and 3 for the M1 radiation and χ; at most 15)
+extern "C" __global__ void fc_restrict(double* __restrict__ pu, const double* __restrict__ cu, int pnc, int cnc, int offx, int offy, int offz, int m, int ghost, int nv) {
     long cnt = (long)m * m * m;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= cnt) return;
     int i = t / ((long)m * m), j = (t / m) % m, k = t % m;
-    double s[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
+    double s[15];
+    for (int v = 0; v < 15; v++) s[v] = 0.0;
     for (int d = 0; d < 8; d++) {
         long q = ((long)(ghost + 2 * i + (d >> 2)) * cnc + ghost + 2 * j + ((d >> 1) & 1)) * cnc + ghost + 2 * k + (d & 1);
-        for (int v = 0; v < 5; v++) s[v] += cu[q * 5 + v];
+        for (int v = 0; v < nv; v++) s[v] += cu[q * nv + v];
     }
     int b = ghost / 2;
     long pi = ((long)(offx + b + i) * pnc + offy + b + j) * pnc + offz + b + k;
-    for (int v = 0; v < 5; v++) pu[pi * 5 + v] = 0.125 * s[v];
+    for (int v = 0; v < nv; v++) pu[pi * nv + v] = 0.125 * s[v];
 }
 
 // FluidTree::reflux_into_parent (off: the parent cell of the child's cell 0, g/2 parent cells under its ghosts): the parent cell outside each coarse face of the child's active region is
 // corrected by sign·(Φ_coarse − ¼ Σ Φ_fine)/H (the four fine faces summed from +0.0 in the order (0,0), (0,1),
 // (1,0), (1,1)). Thread t = ((a·2 + side)·m + i)·m + j; every thread corrects a different parent cell.
+// (nv values per cell: 5, 1 for D Y_e with its registers, 15 for the M1 radiation; at most 15)
 extern "C" __global__ void fc_reflux(double* __restrict__ pu, const double* __restrict__ coarse, const double* __restrict__ fine,
-                                     int pnc, int cnc, int offx, int offy, int offz, int m, double hp, int ghost) {
+                                     int pnc, int cnc, int offx, int offy, int offz, int m, double hp, int ghost, int nv) {
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 6L * m * m) return;
     int a = t / (2L * m * m), side = (t / ((long)m * m)) % 2, i = (t / m) % m, j = t % m;
@@ -461,20 +515,21 @@ extern "C" __global__ void fc_reflux(double* __restrict__ pu, const double* __re
     pc[a] = pa_face;
     pc[b] = off[b] + gb + i;
     pc[d] = off[d] + gb + j;
-    const double* phi_c = coarse + ((long)a * pncells + ((long)pc[0] * pnc + pc[1]) * pnc + pc[2]) * 5;
-    double s[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
+    const double* phi_c = coarse + ((long)a * pncells + ((long)pc[0] * pnc + pc[1]) * pnc + pc[2]) * nv;
+    double s[15];
+    for (int v = 0; v < 15; v++) s[v] = 0.0;
     for (int e = 0; e < 4; e++) {
         int fc[3];
         fc[a] = fa;
         fc[b] = ghost + 2 * i + (e >> 1);
         fc[d] = ghost + 2 * j + (e & 1);
-        const double* f = fine + ((long)a * cncells + ((long)fc[0] * cnc + fc[1]) * cnc + fc[2]) * 5;
-        for (int v = 0; v < 5; v++) s[v] += f[v];
+        const double* f = fine + ((long)a * cncells + ((long)fc[0] * cnc + fc[1]) * cnc + fc[2]) * nv;
+        for (int v = 0; v < nv; v++) s[v] += f[v];
     }
     pc[a] = pa_out;
     long q = ((long)pc[0] * pnc + pc[1]) * pnc + pc[2];
     double sign = side == 0 ? 1.0 : -1.0;
-    for (int v = 0; v < 5; v++) pu[q * 5 + v] += sign * (phi_c[v] - 0.25 * s[v]) / hp;
+    for (int v = 0; v < nv; v++) pu[q * nv + v] += sign * (phi_c[v] - 0.25 * s[v]) / hp;
 }
 
 // D and ρ of every cell (u[·][0], q[·][0]), for the stars' centres of rest mass summed on the processor

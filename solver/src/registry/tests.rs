@@ -13,11 +13,12 @@ t_end = 1.0
 "#;
 
 /// The built-in observers are those of `OBSERVER_KEYS`, with the same keys and types, in the same order, then the
-/// fundamental fields' `noether` (an entry with a build function, as are `boson_star` and `proca_star`).
+/// fundamental fields' `noether` (an entry with a build function, as are `boson_star` and `proca_star`), then the
+/// neutrinos' observer (0.10 step 2: `[neutrinos]` and `neutrinos` are built-in entries with build functions).
 #[test]
 fn builtin_observers_match_the_key_table() {
     let r = Registry::builtin();
-    assert_eq!(r.observer_kinds(), OBSERVER_KINDS.iter().copied().chain(["noether"]).collect::<Vec<_>>());
+    assert_eq!(r.observer_kinds(), OBSERVER_KINDS.iter().copied().chain(["noether", "neutrinos"]).collect::<Vec<_>>());
     for kind in ["boson_star", "proca_star"] {
         let e = r.initial_data_entry(kind).unwrap();
         assert!(e.build.is_some() && e.gpu, "{kind}");
@@ -29,7 +30,10 @@ fn builtin_observers_match_the_key_table() {
         assert_eq!(e.keys.iter().map(|k| (k.name, k.ty)).collect::<Vec<_>>(), keys.to_vec(), "{kind}");
     }
     assert_eq!(r.initial_data_kinds(), ["flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", "fuka"]);
-    assert_eq!(r.section_tables(), ["grid", "initial_data", "gauge", "evolution", "fluid", "observe"]);
+    assert_eq!(r.section_tables(), ["grid", "initial_data", "gauge", "evolution", "fluid", "observe", "neutrinos"]);
+    let n = r.section_entry("neutrinos").unwrap();
+    assert!(n.build.is_some() && n.gpu && n.systems == [SystemKind::FluidTree]);
+    assert_eq!(r.observer_entry("neutrinos").unwrap().requires, ["[neutrinos]"]);
 }
 
 #[test]

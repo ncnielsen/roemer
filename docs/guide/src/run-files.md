@@ -171,7 +171,8 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
-| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `roemer check` reports the disk space |
+| `magnetic` | (star runs with `[fluid] mhd = true`) none | series `magnetic`: t, E_mag (½∫ W b² √γ d³x), divB_max and divB_L2 (the discrete ∇·B̃ over the composite grid), B_max (largest √(B_i B^i)). [Magnetic fields](magnetic-fields.md) |
+| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid] mhd = true` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `roemer check` reports the disk space |
 | `noether` | — (boson-star and Proca-star runs) | boson stars: t, N (the boson number, the Noether charge of the complex scalar field, summed over all boxes), max_abs_phi (the largest \|φ\| on the finest level); Proca stars: t, Q (the Noether charge of the Proca field), max_abs_Phi (the largest \|Φ\|, the scalar potential, on the finest level) |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
@@ -218,6 +219,26 @@ Release 0.10 adds its tabulated nuclear equations of state as one more kind of `
 field's keys to `[fluid]`.
 
 `reconstruction`, `riemann` and `positivity` (since release 0.9) choose the fluid's numerics at the cell
+# the magnetic field (since 0.10), ideal GRMHD on the cell-centred fluid:
+mhd = true               # turn the field on (needs tov, stars, lorene or fuka; riemann = "hlle")
+b_max = 1e-4             # the initial field's largest |B| (code units, 8.35e19 G each); or a_b = 1e3 directly;
+                         # or e_mag = 1.399e-5, the initial magnetic energy (code units of M_sun c² = 1.787e54 erg:
+                         # Wen et al. 2026's 2.5e49 erg); none of them: B = 0 (the hydrodynamic run, bit for bit)
+n_s = 2                  # A_phi = A_b varpi^2 max(P - P_cut, 0)^n_s about each star (default 2)
+p_cut = 0.4              # P_cut as a fraction of the star's central pressure (default 0.04)
+xi = 6.0                 # the generalized Lorenz gauge's damping, 1/length (default 1.5/Δt of the coarsest level)
+w_max = 10.0             # IllinoisGRMHD's Lorentz factor cap after the recovery (default 10; 0: none)
+p_limits = true          # IllinoisGRMHD's 0.9 P_cold <= p (and p <= 100 P_cold at low density; default true)
+a_outer = "extrapolate"  # level 0's ghost A_i, Φ̃: "extrapolate" linearly (default, as IllinoisGRMHD) or "fixed"
+```
+
+`[fluid] mhd = true` (since 0.10) adds a magnetic field kept divergence-free to round-off: the vector potential on
+the cell edges in the generalized Lorenz gauge, as IllinoisGRMHD evolves it; with it the observer `kind =
+"magnetic"` writes t, E_mag, divB_max, divB_L2, B_max. A star with `mhd = true` always runs on the cell-centred
+fluid of refined runs (one box when `levels = 1`). [Magnetic fields](magnetic-fields.md) explains the methods, the
+initial field and the checks.
+
+The three `fluid_` keys after `fluid_excision_lapse` (since release 0.9) choose the fluid's numerics at the cell
 faces, on one level and on refined grids, on the processor and the GPU alike. Without them you get the scheme of earlier releases, the same bit for bit,
 and a run file that names the defaults explicitly counts as the same run, so its checkpoints stay valid. On refined
 grids the three higher-order reconstructions keep four ghost layers in each box instead of two. [Neutron
@@ -225,6 +246,75 @@ stars](fluids.md#higher-order-numerics) explains the schemes and what they buy y
 also optional, also the same bit for bit without them) set how the atmosphere is held: needed for floors below about
 10⁻¹¹ and for large grids, where the atmosphere would otherwise carry a noticeable rest mass. [Atmosphere](fluids.md#atmosphere)
 explains them.
+
+**A tabulated nuclear equation of state** (in development for 0.10) is one more kind of `[fluid.eos]`; it replaces
+`k` and `gamma` of `tov` and `stars`. The stars are then the table's cold slice in β-equilibrium, and the fluid also
+evolves the electron fraction; such runs use the cell-centred fluid, also on one level. [Neutron
+stars](fluids.md#tabulated-nuclear-equations-of-state) explains it.
+
+```toml
+[fluid.eos]
+kind = "tabulated"
+table = "LS220_234r_136t_50y_analmu_20091212_SVNr26.h5"   # a stellarcollapse.org table (HDF5), relative to where roemer runs
+cold_temperature = 0.01  # MeV, the stars' temperature (default 0.01)
+atm_temperature = 0.01   # MeV, the atmosphere's (default 0.01)
+atm_ye = 0.4             # optional: the atmosphere's Y_e (default: β-equilibrium at its density)
+```
+
+`roemer check` reads the table and refuses an atmosphere density below its lowest density, a central density above
+its highest, temperatures outside it, `k` or `gamma` in `[initial_data]` and `[fluid] gamma_th` alongside, and
+`failed_recovery = "keep_density"` (not yet with a table). Imported LORENE data and the
+XCTS star cannot take a table yet.
+
+**Neutrinos** (in development for 0.10). With a table, the matter can lose energy and lepton number to neutrinos by
+a leakage scheme, or exchange them with neutrinos evolved by a two-moment (M1) transport. The leakage uses the
+rates of Ruffert et al. 1996 as NRPyLeakage writes them, three species, optical depths by the path of least
+resistance. [Neutrinos](neutrinos.md) explains both.
+
+```toml
+[neutrinos]
+scheme = "leakage"       # or "none" (the same as leaving the section out)
+sweeps = 1               # optical-depth sweeps per box step (default 1)
+initial_sweeps = 2048    # at most this many sweeps at the start (default 2048) ...
+initial_tolerance = 1e-8 # ... until the relative change is below this (default 1e-8)
+diffusion_factor = 6.0   # D in t_diff = D tau^2/(c kappa) (default 6)
+processes = ["beta", "pair", "plasmon", "bremsstrahlung"]   # default: all four
+
+[[observe]]
+kind = "neutrinos"       # t, L_nue, L_anue, L_nux (erg/s), N_nue, N_anue, N_nux (1/s), E_nue, E_anue, E_nux (MeV)
+every = 1.0
+```
+
+`roemer check` describes the leakage and its memory, and refuses it without a table, and the `neutrinos` observer
+without it. Without the section a run and its checkpoints are what they were. `[neutrinos]` is a table of the
+[registry](extensions.md#pieces-of-format-2-run-files-the-registry) built into the program (`roemer extensions`
+lists it with its keys); its state, the optical depths, is the checkpoint section `leakage.tau`.
+Or the two-moment transport (`scheme = "m1"`, after THC_M1; [Neutrinos](neutrinos.md#the-m1-transport)), which
+takes `processes` and its own keys (the leakage's optical-depth keys are refused with it, and the other way round):
+
+```toml
+[neutrinos]
+scheme = "m1"
+closure = "minerbo"      # or "eddington" (chi = 1/3)
+opacity_correction = true   # kappa times (mean energy / equilibrium mean energy)^2 (default true) ...
+correction_max = 100.0   # ... within [1/100, 100] (default 100)
+tolerance = 1e-10        # Newton's method for the implicit sources: relative tolerance (default 1e-10) ...
+iterations = 30          # ... and iterations (default 30), then chi = 1/3
+initial = "zero"         # or "equilibrium": trapped radiation in equilibrium with the matter (default "zero")
+weak_equilibrium = true  # where equilibration is faster than the step, the blackbody at the weak equilibrium of
+                         # matter and trapped neutrinos (Radice et al. 2022, sec. 3.2.2 ii-iii; default true)
+
+[[observe]]
+kind = "neutrinos"       # t, then per radius r: r<r>_L_nue, _L_anue, _L_nux (erg/s), _N_… (1/s), _E_… (MeV); m1_fallbacks, m1_failures
+every = 1.0
+radii = [50.0, 100.0]    # default: 0.8 of the coarsest half-width
+n_theta = 16             # rings of the sphere's quadrature (default 16)
+```
+
+With M1 the `fields` observer can also write `nu_E` and `nu_flux_factor`. `roemer check` describes the scheme and
+its memory, and refuses it without a table, and the `neutrinos` observer without a scheme. Without the section a
+run and its checkpoints are what they were. The radiation is in the checkpoint sections `m1.rad`, `m1.chi`,
+`m1.boundary` and `m1.counters`.
 
 **Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
 `kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
@@ -250,8 +340,8 @@ velocity = [0.0, -0.1, 0.0]
 ```
 
 Every star must lie inside level 0 with a margin of 0.2 of its radius, and the stars must not touch. The observers
-are `constraints`, `adm`, `fluid`, `horizon` (first about its `centre`, default the grid centre, then about the centroid of the horizon found last; the fluid's excision follows it), `track`, `fields` and
-`tracers`.
+are `constraints`, `adm`, `fluid`, `horizon` (first about its `centre`, default the grid centre, then about the centroid of the horizon found last; the fluid's excision follows it), `track`, `fields`,
+`tracers` and, with `[neutrinos]`, `neutrinos`.
 `roemer check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
 `adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
 

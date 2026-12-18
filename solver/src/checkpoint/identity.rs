@@ -213,8 +213,8 @@ fn differing_lines(a: &str, b: &str) -> String {
     keys.join(", ")
 }
 
-/// The input files of `rf` (LORENE's or FUKA's values), read: size, SHA-256 and, for LORENE, the data set's Γ and
-/// K (FUKA's data state no polytrope: the evolution's EOS is the run file's, in the state).
+/// The input files of `rf` (LORENE's or FUKA's values, an EOS table), read: size, SHA-256 and, for LORENE, the data
+/// set's Γ and K (FUKA's data state no polytrope: the evolution's EOS is the run file's, in the state).
 pub fn inputs(rf: &RunFile) -> Result<Vec<Input>, String> {
     let mut out = Vec::new();
     if let Some(l) = rf.initial_data.imported() {
@@ -229,6 +229,16 @@ pub fn inputs(rf: &RunFile) -> Result<Vec<Input>, String> {
         };
         out.push(Input { path: l.file.clone(), bytes, sha256: hex(&digest), lorene_gamma_k: gamma_k });
     }
+    // a tabulated equation of state (0.10): its table
+    let fuka_eos = rf.initial_data.imported().and_then(|l| l.fuka).and_then(|f| f.eos);
+    let eos = match &rf.initial_data {
+        InitialDataSpec::Tov { eos, .. } | InitialDataSpec::Stars { eos, .. } => eos.as_ref(),
+        _ => fuka_eos.as_ref(),
+    };
+    if let Some(EosSpec { table: Some(tb), .. }) = eos {
+        let (digest, bytes) = sha256_file(std::path::Path::new(&tb.path)).map_err(|e| format!("{}: {e}", tb.path))?;
+        out.push(Input { path: tb.path.clone(), bytes, sha256: hex(&digest), lorene_gamma_k: None });
+    }
     Ok(out)
 }
 
@@ -237,6 +247,9 @@ pub fn inputs(rf: &RunFile) -> Result<Vec<Input>, String> {
 
 fn f(x: f64) -> String {
     format!("{x:?}")
+}
+fn f64_text(x: f64) -> String {
+    f(x)
 }
 fn v3(a: &[f64; 3]) -> String {
     format!("[{}, {}, {}]", f(a[0]), f(a[1]), f(a[2]))
@@ -310,6 +323,17 @@ pub fn state(rf: &RunFile) -> String {
     if star {
         t.kv("fluid_ghost_cells", rf.evolution.fluid_scheme.ghost());
     }
+    // the magnetic field's initial data (0.10; only when on, so that other identities are unchanged)
+    if let Some(m) = &rf.evolution.mhd {
+        let f = &m.field;
+        let opt = |x: Option<f64>| x.map_or(q("none"), f64_text);
+        t.section("physics.mhd");
+        t.kv("a_b", opt(f.a_b));
+        t.kv("b_max", opt(f.b_max));
+        t.kv("e_mag", opt(f.e_mag));
+        t.kv("p_cut", f64_text(f.p_cut));
+        t.kv("n_s", f64_text(f.n_s));
+    }
     // the extensions' tables, whole (only when there are any, so that other identities are unchanged)
     for (name, table) in &rf.sections {
         t.section(&format!("extension.{name}"));
@@ -355,6 +379,14 @@ fn eos(t: &mut Text, sec: &str, e: &Option<EosSpec>) {
     t.section(sec);
     match e {
         None => t.kv("kind", q("polytrope")),
+        Some(EosSpec { table: Some(tb), .. }) => {
+            // a tabulated EOS (0.10): the file's contents are in [inputs] (size and SHA-256)
+            t.kv("kind", q("tabulated"));
+            t.kv("table", q(&tb.path));
+            t.kv("cold_temperature", f(tb.cold_temperature));
+            t.kv("atm_temperature", f(tb.atm_temperature));
+            t.kv("atm_ye", tb.atm_ye.map_or(q("beta-equilibrium"), f));
+        }
         Some(e) if !e.name.is_empty() => {
             t.kv("kind", q("builtin"));
             t.kv("name", q(&e.name));
@@ -496,6 +528,14 @@ pub fn numerics(rf: &RunFile) -> String {
         t.kv("profile", a.profile.map_or(q("none"), |(r0, n)| format!("[{}, {}]", f(r0), f(n))));
         t.kv("pressure_floor", opt(a.pressure_floor));
         t.kv("failed_recovery", q(a.failed_recovery.name()));
+        // the magnetic field's numerics (0.10; only when on)
+        if let Some(m) = &e.mhd {
+            t.section("fluid.mhd");
+            t.kv("xi", m.xi.map_or(q("default"), f));
+            t.kv("w_max", f(m.w_max));
+            t.kv("p_limits", m.p_limits);
+            t.kv("a_outer", q(if m.outer_extrapolate { "extrapolate" } else { "fixed" }));
+        }
     }
     t.0
 }
