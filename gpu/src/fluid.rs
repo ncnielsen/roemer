@@ -350,7 +350,7 @@ impl GpuFluidZ4c {
     }
 }
 
-/// The GPU stepper of the run-file runner (`[evolution] device = "gpu"`): the fluid alone on the
+/// The GPU stepper of the run-file runner (`[device] kind = "gpu"`): the fluid alone on the
 /// fixed spacetime (`cowling`) or coupled to Z4c ([`crate::GpuBackend`]).
 pub(crate) fn star_stepper(fz: &FluidZ4c, cowling: bool) -> Result<Box<dyn StarStepper>, String> {
     if cowling {

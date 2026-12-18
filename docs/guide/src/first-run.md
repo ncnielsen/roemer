@@ -11,7 +11,7 @@ A run file says what to set up, how long to evolve it and what to measure along 
 `first.toml`:
 
 ```toml
-format = 2
+format = 3
 
 [grid]
 spacing = 0.5            # grid spacing (units G = c = M☉ = 1)
@@ -47,7 +47,7 @@ roemer check first.toml
 This parses the file and prints the grid, its memory and the observers, and lays out the boxes, without setting
 up the initial data, so a file meant for a larger computer can be checked on a laptop. It warns when the memory
 estimate exceeds what this machine has available (and then doesn't lay out the boxes either), and when the file
-asks for the GPU (`device = "gpu"`) and no usable card is found. It exits non-zero if anything is wrong, such as a
+asks for the GPU (`[device] kind = "gpu"`) and no usable card is found. It exits non-zero if anything is wrong, such as a
 box too small for the star. `roemer check --data first.toml` also sets up the initial data, as the run will.
 
 ## 3. Run it
@@ -91,10 +91,11 @@ oscillation frequencies against the published ones, and the columns are explaine
 
 ## 5. On a GPU
 
-If you have a suitable graphics card, add one line to `[evolution]`:
+If you have a suitable graphics card, add a `[device]` table:
 
 ```toml
-device = "gpu"
+[device]
+kind = "gpu"
 ```
 
 The results are the same to the last bit, and the run is about 40 times faster than eight processor

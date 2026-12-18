@@ -1,7 +1,7 @@
 # Film of the collapse: collapse_vm001_h025_box12.toml (inward velocity -0.01·r/R, half-width 12) on the CPU, plus a
 # `fields` observer writing the plane z = 0 every 0.5: density, pressure, velocity and the lapse.
 # Render with benchmarks/tools/render_fields.py collapse_vm001_h025_box12_movie_fields.xmf.
-format = 2
+format = 3
 [grid]
 spacing = 0.25
 points = 97
@@ -10,11 +10,13 @@ kind = "tov"
 k = 100.0
 gamma = 2.0
 rho_c = 7.993e-3
-rho_atm = 1e-10
-velocity = -0.01
+radial_velocity = -0.01
 [evolution]
 t_end = 80.0
-device = "cpu"
+[device]
+kind = "cpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
 [[observe]]
 kind = "fluid"
 every = 1.0

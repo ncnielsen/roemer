@@ -10,13 +10,14 @@
 # 17 Dec 2026: closed. The paper's 203.9 M was measured at r = 30, not 40; compared there, the merger times agree
 # to 0.4 M, and this BSSN run is an independent confirmation (studies/orbiting-binary/results/README.md, "The merger
 # time against the paper: closed").
-format = 2
+format = 3
 [grid]
 spacing = 2.0
 points = 81
 levels = 7
-chains_from = 4
-chain_points = 45
+[grid.chains]
+from = 4
+points = 45
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
@@ -28,12 +29,13 @@ mass = 0.483
 position = [-3.257, 0.0, 0.0]
 momentum = [0.0, -0.133, 0.0]
 [gauge]
-initial_lapse = "pre-collapsed"
-scheme = "bssn"
+initial = "pre-collapsed"
 eta = 2.0
 [evolution]
+formulation = "bssn"
 t_end = 250.0
-device = "gpu"
+[device]
+kind = "gpu"
 [[observe]]
 kind = "track"
 every = 1.0

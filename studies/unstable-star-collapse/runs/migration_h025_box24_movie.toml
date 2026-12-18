@@ -1,7 +1,7 @@
 # Film of the migration: migration_h025_box24.toml on the GPU to t = 400 (about three oscillations), plus a
 # `fields` observer writing the plane z = 0 every 2: density, pressure, velocity and the lapse.
 # Render with benchmarks/tools/render_fields.py migration_h025_box24_movie_fields.xmf.
-format = 2
+format = 3
 [grid]
 spacing = 0.25
 points = 193
@@ -10,10 +10,12 @@ kind = "tov"
 k = 100.0
 gamma = 2.0
 rho_c = 7.993e-3
-rho_atm = 1e-10
 [evolution]
 t_end = 400.0
-device = "gpu"
+[device]
+kind = "gpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
 [[observe]]
 kind = "fluid"
 every = 1.0

@@ -11,13 +11,14 @@
 # merged with the black holes on a diagonal, and the merged box, sized for that moment only, was too small a quarter
 # orbit later (fixed 14 Dec 2026: merged boxes now cover their boxes at any orientation). Chains from level 4 as in
 # binary_r1, 97 points on the coarsest level (outer boundary 96).
-format = 2
+format = 3
 [grid]
 spacing = 2.0
 points = 97
 levels = 7
-chains_from = 4
-chain_points = 69
+[grid.chains]
+from = 4
+points = 69
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
@@ -29,10 +30,11 @@ mass = 0.483
 position = [-3.257, 0.0, 0.0]
 momentum = [0.0, -0.133, 0.0]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre-collapsed"
 [evolution]
 t_end = 300.0
-device = "gpu"
+[device]
+kind = "gpu"
 [[observe]]
 kind = "track"
 every = 1.0

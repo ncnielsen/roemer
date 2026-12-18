@@ -151,28 +151,32 @@ version from FUKA's headers and writes it into the values.
 ## A run file
 
 ```toml
-format = 2
+format = 3
 [grid]
 spacing = 6.0
 points = 49
 levels = 5
-chains_from = 4
+[grid.chains]
+from = 4
 common_points = 81
-chain_points = 57
+points = 57
 [initial_data]
 kind = "fuka"
 file = "bns.values"        # what fuka-export writes (relative to where roemer runs)
-rho_atm = 1e-11
-initial_gauge = "fuka"     # lapse and shift from the data set; "standard": [gauge] initial_lapse, zero shift
 eos_tolerance = 0.01       # the largest relative difference of FUKA's pressure from the evolution's
 # the stars' centres, as `fuka-export --centres ID.info` prints them
 [[initial_data.star_centre]]
 position = [-15.2, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [15.2, 0.0, 0.0]
+[gauge]
+initial = "from-data"      # the default: lapse and shift from the data set; "one" or "pre-collapsed": that lapse, zero shift
+eta = 0.25                 # η·Δt ≤ 2 on the coarsest level (roemer check refuses the default 2 at this spacing)
 [fluid]
 eos = "sly"                # FUKA's Cold_PWPoly with the same pieces
 gamma_th = 1.8
+[fluid.atmosphere]
+rho_atm = 1e-11
 [evolution]
 t_end = 5000.0
 ```
