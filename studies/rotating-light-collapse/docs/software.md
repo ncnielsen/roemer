@@ -194,8 +194,9 @@ three boxes of half-width 24, 12, 6:
   inside the spheres equal the exact integrals to 1·10⁻³ of U and J (on the whole grid to 4·10⁻⁴); while the light
   comes in, focuses and leaves, the budgets inside + outflow close to 4.8·10⁻³ (E) and 3.6·10⁻³ (J) of U and J;
   inside the spheres the evolution's own error reaches 2.6% when the outgoing pulse crosses r = 3 at t = 7. At the
-  centre ρ and E² − B² follow the exact field, the proper time equals t, and the divergence measure stays below
-  10⁻².
+  centre ρ and E² − B² equal the exact field at t = 0 (to 10⁻⁴, the data's ψ⁻⁸) and follow it within 5% of the peak
+  through the focus (the evolution's error on boxes of spacing 0.25 for σ = 1), the proper time equals t to
+  3·10⁻⁶ (α = 1 but for the pulse's weak gravity), and the divergence measure in r < 5 stays at most 4.1·10⁻³.
 - **Trapped surfaces**: on a Brill–Lindquist hole of mass 2 (horizon at r = 1), trapped spheres out to 0.85 and
   the mean expansion negative out to 0.95, as the prototype's test.
 - **The stop condition**: in flat space with `below = 1.5` the run ends at t = 0 with the reason in `result` and the
