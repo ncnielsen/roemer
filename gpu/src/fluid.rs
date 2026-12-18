@@ -19,6 +19,11 @@ use numerical_relativity::z4c_grid::Z4cGrid;
 pub const FLUID_SRC: &str = include_str!("fluid.cu");
 /// Metric values per point in the kernels.
 const MSZ: usize = 53;
+/// The point (cell) of a failed recovery from its flag as fluid.cu's `fl_note_failure` set it (0: none): the lowest
+/// failing index, as the processor's scan meets it, whichever thread ran first.
+pub(crate) fn failed_point(flag: i32) -> Option<usize> {
+    (flag != 0).then(|| (i32::MAX - flag) as usize)
+}
 /// Number of stress-energy fields after the Z4c fields: ρ, S_i (3), S_ij (6), S.
 pub const SOURCE_FIELDS: usize = 11;
 
@@ -133,7 +138,7 @@ impl FluidCore {
             k: s.alloc_zeros::<f64>(5 * npts).map_err(err)?,
             u0: s.alloc_zeros::<f64>(5 * npts).map_err(err)?,
             u1: s.alloc_zeros::<f64>(5 * npts).map_err(err)?,
-            // [first failing point + 1, excision acted]
+            // [the lowest failing point (failed_point), excision acted]
             flag: s.alloc_zeros::<i32>(2).map_err(err)?,
             f_metric: k[0].clone(),
             f_to_prim: k[1].clone(),
@@ -160,10 +165,9 @@ impl FluidCore {
     fn check_flag(&mut self, what: &str) -> Result<(), String> {
         let f = self.gpu.stream.clone_dtoh(&self.flag).map_err(err)?;
         self.excised |= f[1] != 0;
-        if f[0] != 0 {
+        if let Some(p) = failed_point(f[0]) {
             self.gpu.stream.memset_zeros(&mut self.flag).map_err(err)?;
-            // the first failing point: its position and conserved variables (densitized), and √γ
-            let p = (f[0] - 1) as usize;
+            // the first failing point (the lowest index): its position and conserved variables (densitized), and √γ
             let n = self.n;
             let (ix, iy, iz) = (p / (n * n), (p / n) % n, p % n);
             let c = |i: usize| (i as f64 - (n - 1) as f64 / 2.0) * self.h;
