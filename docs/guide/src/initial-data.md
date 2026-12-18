@@ -85,12 +85,14 @@ kind = "xcts"
 omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r far away (corotation)
 lapse_at_puncture = 0.0  # α at the punctures, 0 to 1
 tolerance = 1e-10        # Newton: largest update
-initial_gauge = "xcts"   # lapse and shift from the solve; "standard": [gauge] initial_lapse, zero shift
-[[initial_data.black_hole]]
+[[initial_data.puncture]]          # a black hole
 mass = 0.5
 position = [3.0, 0.03, 0.03]       # not on a grid point of any level
 momentum = [0.0, 0.1, 0.0]
 spin = [0.0, 0.0, 0.0]
+
+[gauge]
+initial = "from-data"    # the default here: lapse and shift from the solve; "one" or "pre-collapsed": that lapse, zero shift
 ```
 
 Instead of black holes, a star:
@@ -100,7 +102,9 @@ Instead of black holes, a star:
 k = 100.0
 gamma = 2.0
 rho_c = 1.28e-3
-rho_atm = 1e-10
+
+[fluid.atmosphere]
+rho_atm = 1e-10          # the atmosphere's density
 ```
 
 The run files use a flat conformal metric, K = 0, ∂_tK = 0 and ū = 0. For other free data, use the library.

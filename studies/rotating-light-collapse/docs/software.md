@@ -64,7 +64,7 @@ the GPU.
 A run file of the plan's coarse grid (section 6):
 
 ```toml
-format = 2
+format = 3
 [grid]
 spacing = 4.0            # half-widths 128, 64, …, 1: spacing 0.5 at r < 16
 points = 65
@@ -75,13 +75,15 @@ amplitude = 0.7
 kappa = 1.0              # σ = 2, r0 = 8, ω = 1 and the two solves are the defaults
 [light]                  # cleaning = true, kappa = 1.0: with damped divergence cleaning (S4)
 [gauge]
-kappa1 = 0.02
 eta = 1.0                # 1/M
 [evolution]
 t_end = 60.0
 courant = 0.25
 dissipation = 0.1
-device = "gpu"
+[evolution.damping]
+kappa1 = 0.02
+[device]
+kind = "gpu"
 [[observe]]
 kind = "horizon"         # before the observers that use the horizon
 every = 0.5
@@ -111,7 +113,7 @@ slice) twice, as the plan asks: a coarse solve (`coarse_spacing` 1 out to `coars
 (`fine_spacing` 0.25 out to `fine_extent` 32), blended between r = 18 and 24 (`blend`) with a quintic step. Every box
 point takes ψ and Ā_ij from the solves by sixth-order interpolation (exact where a box point is a solve point), and
 E^i = ψ⁻⁶Ē^i, B^i = ψ⁻⁶B̄^i with the exact flat pulse (Ē, B̄) at the point itself; α = 1 or ψ⁻² (`[gauge]
-initial_lapse`), β = 0.
+initial`), β = 0.
 
 Two details make the blend converge, found while testing it:
 

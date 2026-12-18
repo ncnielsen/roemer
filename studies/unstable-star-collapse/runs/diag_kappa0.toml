@@ -1,6 +1,6 @@
 # Diagnostic diag_kappa0: the unperturbed unstable star, spacing 0.25, half-width 6, on the GPU (why it leaves outward at t ≈ 20–25);
 # the horizon search from t = 0.
-format = 2
+format = 3
 [grid]
 spacing = 0.25
 points = 49
@@ -9,10 +9,14 @@ kind = "tov"
 k = 100.0
 gamma = 2.0
 rho_c = 7.993e-3
-rho_atm = 1e-10
 [evolution]
 t_end = 80.0
-device = "gpu"
+[evolution.damping]
+kappa1 = 0.0
+[device]
+kind = "gpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -24,5 +28,3 @@ r0 = 0.5
 kind = "constraints"
 every = 5.0
 r_out = 5.0
-[gauge]
-kappa1 = 0.0

@@ -85,7 +85,7 @@ every = 1.0
 
 Every box of the run carries the field; boxes that move, merge or are regridded keep it. A single star starts with
 its own lapse and shift (the boosted ones for a moving star); several stars start with α = (det γ)^(−1/6) and β = 0,
-as in Helfer et al. `device = "gpu"` runs them on the graphics card with the same results to the last bit.
+as in Helfer et al. `[device] kind = "gpu"` runs them on the graphics card with the same results to the last bit.
 
 ## Binaries: the adjusted superposition
 

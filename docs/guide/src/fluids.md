@@ -128,6 +128,8 @@ to low densities with the Timmes EOS; any table in this layout can be used.
 [initial_data]
 kind = "tov"             # or "stars"; no k or gamma with a table
 rho_c = 1.3e-3
+
+[fluid.atmosphere]
 rho_atm = 1e-10          # must lie inside the table (roemer check says so)
 
 [fluid.eos]
@@ -313,10 +315,11 @@ the first such cell stopped the run. With the higher-order numerics there are fa
 `rho_atm = 1e-11`, 12 in ten time units, against 14 000 in the 2.25 the default numerics lasted), so those runs got
 down to 10⁻¹⁴, but at 10⁻¹⁶ they failed too, in the first step.
 
-**The options.** Under `[fluid.atmosphere]` (the floor itself, `rho_atm`, stays with the initial data):
+**The options.** Under `[fluid.atmosphere]`, with the floor itself, `rho_atm`:
 
 ```toml
 [fluid.atmosphere]
+rho_atm = 1e-10              # the floor density (default 1e-10; [initial_data] rho_atm in format 2)
 threshold = 100              # D at or below this × rho_atm(x): reset to the atmosphere at rest (default 100)
 reset_below = 1e-6           # a failed recovery with D below this density becomes atmosphere (default 1e4 rho_atm)
 cold_below = 1e-4            # ... below this one takes the cold recovery (default 1e6 rho_atm)
@@ -413,7 +416,7 @@ In practice, you'll usually set up a star in a run file. This one evolves the st
 t = 1000 with the spacetime evolving alongside the fluid:
 
 ```toml
-format = 2
+format = 3
 [grid]
 spacing = 0.5
 points = 49            # the box must hold 1.2 times the star's isotropic radius
@@ -422,10 +425,11 @@ kind = "tov"
 k = 100.0
 gamma = 2.0
 rho_c = 1.28e-3
-rho_atm = 1e-10
 [evolution]
 t_end = 1000.0
 cowling = false        # true: the spacetime stays fixed
+[fluid.atmosphere]
+rho_atm = 1e-10
 [[observe]]
 kind = "fluid"         # t, rho_c, rho_max, rest_mass, alpha_c
 every = 1.0
@@ -476,7 +480,7 @@ with the spacetime fixed, F-mode 1.458 kHz coupled to Einstein's equations.
 
 The fixed-spacetime frequencies approach the reference values monotonically as the grid is refined, and
 at the finest grids both cases are within 1%, as for the established 3D codes (2.684 and 1.440 kHz as
-measured in arXiv:1011.3010). With CCZ4 instead of Z4c (`[gauge] scheme = "ccz4"`), the coupled star at
+measured in arXiv:1011.3010). With CCZ4 instead of Z4c (`[evolution] formulation = "ccz4"`), the coupled star at
 h = 0.5 gives F = 1.439 kHz (Z4c: 1.457), so the two formulations agree within the truncation error of the
 grid.
 
@@ -572,7 +576,7 @@ therefore searches about the centroid of the horizon it found last (its `centre`
 for the first search), and the excised region is a sphere about that centroid, its radius the largest horizon
 radius found so far. The log says when the excised region grows or moves, and the output's attribute
 `horizon_centres` keeps the centres (so a resumed run goes on from them). Since 0.9.1 the boxes that follow the
-stars (`follow`, `chains_from`) follow the hole too once a horizon has been found: the tracked star nearest to its
+stars (`follow`, `[grid.chains]`) follow the hole too once a horizon has been found: the tracked star nearest to its
 centroid is replaced by the centroid (with `follow`, the boxes go to the centroid), so that the finest boxes stay
 on the black hole instead of following the centre of rest mass of the matter left over (review 1.12; the log says
 "the finest boxes follow the horizon's centroid from here"). Before a horizon is found nothing changes. Before release 0.9 both stayed at the
@@ -672,7 +676,7 @@ merger benchmark's coarse run with it lost 275 times less rest mass to the merge
 A star wants fine cells where its matter is and coarse ones far away, where only the spacetime's waves travel.
 Two stars of a merger want that twice, and the fine cells have to move with them. So the fluid runs on every box of
 the refinement tree, the same boxes the black holes use: nested boxes about the centre, boxes that `follow` a star,
-or one chain of boxes per star (`chains_from`) that merge when the stars meet.
+or one chain of boxes per star (`[grid.chains]`) that merge when the stars meet.
 
 On refined grids the fluid lives on the **cells** of each box, between its grid points, while the spacetime stays
 on the points. That is how GR-Athena++ does it (Cook et al. 2023, arXiv:2311.04989): the box edges lie on points of
@@ -722,7 +726,7 @@ That's the gauge, not the star, and the box follows it all the same.
 A star on refined levels in a run file is a `tov` star with `levels > 1`:
 
 ```toml
-format = 2
+format = 3
 [grid]
 spacing = 1.0
 points = 25            # level 0 must hold 1.2 times the star's isotropic radius
@@ -740,17 +744,17 @@ every = 1.0
 Two stars, each with its own chain of boxes, are `kind = "stars"`:
 
 ```toml
-format = 2
+format = 3
 [grid]
 spacing = 1.0
 points = 65
 levels = 3
-chains_from = 1        # levels 1.. hold one box per star, following it; boxes merge when they meet
-chain_points = 33
+[grid.chains]
+from = 1        # levels 1.. hold one box per star, following it; boxes merge when they meet
+points = 33
 [initial_data]
 kind = "stars"
 gamma = 2.0
-rho_atm = 1e-10
 [[initial_data.star]]
 k = 100.0
 rho_c = 1.28e-3
@@ -763,6 +767,8 @@ position = [10.0, 0.0, 0.0]
 velocity = [0.0, -0.1, 0.0]
 [evolution]
 t_end = 300.0
+[fluid.atmosphere]
+rho_atm = 1e-10
 [[observe]]
 kind = "track"         # each star's centre of rest mass
 every = 1.0
@@ -778,7 +784,7 @@ trying out the machinery. For a real merger, start from a quasi-equilibrium bina
 chains then follow those stars in just the same way (see [Binary neutron stars](lorene.md)).
 
 Two keys help with a merger. The chains have to sit inside the last single box above them, and that box is also
-where they merge once the stars come close; `common_points` (under `[grid]`, with `chains_from` of 2 or more) gives
+where they merge once the stars come close; `common_points` (under `[grid.chains]`, with `from` of 2 or more) gives
 that common region its own size, so the coarser boxes can stay small. And the `waves` observer works for stars as
 it does for black holes: Ψ₄'s modes on spheres about the grid centre, each taken on the finest box that holds the
 sphere. The spheres should lie well outside the matter, where only the thin atmosphere is left.
@@ -787,7 +793,7 @@ What isn't there yet: adaptive refinement with fluids, and XCTS stars on more th
 
 ### Refined stars on the GPU
 
-`device = "gpu"` under `[evolution]` runs stars on refined grids on the graphics card too, through `roemer`, and
+`[device] kind = "gpu"` runs stars on refined grids on the graphics card too, through `roemer`, and
 the output and checkpoints are those of a processor run, bit for bit. Everything a step does happens on the card:
 every box's Runge–Kutta stages, its boundary points and ghost cells from its parent, the flux registers, the
 restriction and the refluxing. Each sum is done in the processor's order (the eight children of a cell, the four
@@ -945,6 +951,6 @@ processor threads; with the spacetime fixed, it takes 3.0 ms. Under the hood, th
 interface of the Z4c kernels unchanged: the fluid's stress-energy is written into extra fields of the GPU
 state before every right-hand side.
 
-In a run file, you don't need any of this code: `device = "gpu"` under `[evolution]` does the same through
+In a run file, you don't need any of this code: `[device] kind = "gpu"` does the same through
 `roemer`, and the output and the checkpoints are those of a processor run, bit for bit.
 

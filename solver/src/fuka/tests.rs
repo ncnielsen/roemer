@@ -267,7 +267,19 @@ fn fuka_run_file_keys() {
     assert!(crate::runfile::parse(&format!("{base}eos = \"sly\"\n")).unwrap_err().contains("unknown key 'eos'"));
     assert!(crate::runfile::parse(&format!("{base}gamma = 2.0\neos_tolerance = 2.0\n")).unwrap_err().contains("eos_tolerance"));
     assert!(crate::runfile::parse(&format!("{base}gamma = 4.0\n")).unwrap_err().contains("1 < gamma < 3"));
-    assert!(crate::runfile::parse(&format!("{base}gamma = 2.0\ninitial_gauge = \"lorene\"\n")).unwrap_err().contains("use \"fuka\""));
+    assert!(crate::runfile::parse(&format!("{base}gamma = 2.0\ninitial_gauge = \"lorene\"\n")).unwrap_err().contains("unknown key 'initial_gauge'"));
+    // format 3: [gauge] initial and [fluid.atmosphere] rho_atm go into the kept table under their format-2 names, as
+    // the file gives them (so that a format-2 file and its upgrade have the same identity)
+    let v3 = base.replace("format = 2", "format = 3");
+    let rf = crate::runfile::parse(&format!("{v3}gamma = 2.0\n[gauge]\ninitial = \"one\"\n[fluid.atmosphere]\nrho_atm = 1e-11\n")).unwrap();
+    let InitialDataSpec::Other { table, .. } = &rf.initial_data else { panic!() };
+    assert!(table.get("initial_gauge").and_then(|v| v.as_str()) == Some("standard") && table.get("rho_atm").and_then(|v| v.as_float()) == Some(1e-11), "{table:?}");
+    let s = rf.initial_data.imported().unwrap();
+    assert!(!s.gauge_from_data && s.rho_atm == 1e-11);
+    let rf = crate::runfile::parse(&format!("{v3}gamma = 2.0\n")).unwrap();
+    let InitialDataSpec::Other { table, .. } = &rf.initial_data else { panic!() };
+    assert!(!table.contains_key("initial_gauge") && !table.contains_key("rho_atm") && rf.initial_data.imported().unwrap().gauge_from_data);
+    assert!(crate::runfile::parse(&format!("{v3}gamma = 2.0\nrho_atm = 1e-11\n")).unwrap_err().contains("format 3 has it as [fluid.atmosphere] rho_atm"));
     assert!(crate::runfile::parse(&base.replace("file = \"x.values\"\n", "gamma = 2.0\n")).unwrap_err().contains("needs file"));
     // boxes that follow the stars need their centres
     let e = crate::runfile::parse(&format!("{}gamma = 2.0\n", base.replace("points = 41\n", "points = 41\nlevels = 2\nfollow = 1\n"))).unwrap_err();

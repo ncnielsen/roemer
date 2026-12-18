@@ -1,6 +1,6 @@
 # Collapse test: the unstable star with its pressure lowered by 1%, a small box (half-width 6), on the
 # processor; the horizon search from t = 0.
-format = 2
+format = 3
 [grid]
 spacing = 0.25
 points = 49
@@ -9,10 +9,11 @@ kind = "tov"
 k = 100.0
 gamma = 2.0
 rho_c = 7.993e-3
-rho_atm = 1e-10
 pressure_factor = 0.99
 [evolution]
 t_end = 60.0
+[fluid.atmosphere]
+rho_atm = 1e-10
 [[observe]]
 kind = "fluid"
 every = 1.0

@@ -80,7 +80,7 @@ pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
     if let Some(spec) = rf.initial_data.imported() {
         let (kind, cmd) = (spec.kind(), spec.centres_command());
         if rf.grid.adaptive.is_some() {
-            return Err(format!("[grid] adaptive refinement is not available with kind = \"{kind}\": its boxes would need values where none were evaluated; use fixed boxes or boxes that follow the stars (chains_from, follow)"));
+            return Err(format!("[grid.adaptive]: adaptive refinement is not available with kind = \"{kind}\": its boxes would need values where none were evaluated; use fixed boxes or boxes that follow the stars (chains_from, follow)"));
         }
         if spec.star_centres.is_empty() {
             if rf.grid.follow.is_some() || rf.grid.chains_from.is_some() {

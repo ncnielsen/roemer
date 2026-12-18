@@ -4,7 +4,7 @@
 //! Two solves: a fine one (spacing 0.25 out to 32 by default) where the light is, and a coarse one (spacing 1 out to
 //! 128) for the far field, blended smoothly between r = 18 and 24 (plan, section 4). Each box point takes ψ and Ā_ij
 //! from the solves by sixth-order Lagrange interpolation (exact where a box point is a solve point); outside the
-//! coarse solve ψ = 1 + M/2r, Ā = 0. Then γ_ij = ψ⁴δ_ij, K_ij = ψ⁻²Ā_ij, α = 1 or ψ⁻² (`[gauge] initial_lapse`),
+//! coarse solve ψ = 1 + M/2r, Ā = 0. Then γ_ij = ψ⁴δ_ij, K_ij = ψ⁻²Ā_ij, α = 1 or ψ⁻² (`[gauge] initial`),
 //! β = 0, and the field E^i = ψ⁻⁶Ē^i, B^i = ψ⁻⁶B̄^i with (Ē, B̄) the flat-space pulse evaluated at each box point.
 //!
 //! The boxes must carry the field: the run file's `[light]` table supplies the matter (`Maxwell`, or

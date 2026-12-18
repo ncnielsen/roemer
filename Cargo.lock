@@ -296,6 +296,7 @@ dependencies = [
  "mimalloc",
  "rayon",
  "toml",
+ "toml_edit",
 ]
 
 [[package]]

@@ -19,6 +19,9 @@ rayon = "1"
 # pure Rust (no C library): run output as one HDF5 file; pinned, the crate is young (api_design §10)
 hdf5-pure = "=0.48.0"
 toml = "0.8"
+# format-preserving TOML (comments kept) for `roemer upgrade`, the run-file upgrade from format 2 to 3; already a
+# dependency of `toml`
+toml_edit = "0.22"
 
 [dev-dependencies]
 mimalloc = "0.1"
