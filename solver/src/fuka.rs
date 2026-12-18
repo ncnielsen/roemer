@@ -26,7 +26,8 @@
 //!
 //! The equation of state of the evolution is the run file's (a stellarcollapse table in `[fluid.eos]`, a
 //! piecewise polytrope, or a Γ-law), which must be FUKA's: [`adopt_eos`] compares the data's ρ, ε, p (and Y_e
-//! when FUKA states it) with it and refuses a mismatch above `eos_tolerance`, then starts the fluid on the EOS's
+//! when FUKA states it) with it, evaluated as FUKA evaluates it (for `grhayl_eos_tabulated`, GRHayL's 1D lookup of
+//! the cold slice, [`eos_mismatch`]), and refuses a mismatch above `eos_tolerance`, then starts the fluid on the EOS's
 //! own cold (β-equilibrated) pressure at the data's density, so that the stars begin in the evolution's
 //! equilibrium. A table's cells then take Y_e of its cold slice in β-equilibrium and T from the pressure, as the
 //! TOV stars of a table do ([`crate::fluid_cells`]).
@@ -307,7 +308,9 @@ impl RawFuka {
     /// `points` (of [`crate::lorene::write_points_in`] with [`km_per_unit`]) for TOV stars of the equation of state
     /// `eos` (each at its position and moving with its velocity, boosted and superposed as `kind = "stars"` sets
     /// them up, [`crate::fluid_tree::stars::superposed`]), in FUKA's units and conventions: ρ, ε and p of the
-    /// cold slice, Y_e of its β-equilibrium for a table (as FUKA with GRHayL states it). The header: the stars'
+    /// cold slice, Y_e of its β-equilibrium for a table (as FUKA with GRHayL states it; with `eos_type`
+    /// `grhayl_eos_tabulated` and a table, p, ε and Y_e as FUKA computes them, through GRHayL's 1D lookup,
+    /// [`crate::eos::tabulated::Table::cold_grhayl_lookup`]). The header: the stars'
     /// separation, rest masses, isolated masses (the TOV masses), centres and isotropic radii, Ω = 0; the ADM mass
     /// the sum of the stars' masses; `eos_type` and the table's cold temperature as FUKA would state them; FUKA
     /// 3.0.0 with `com` = 0 and `comy` = −y of the stars (on a line parallel to the x axis, as FUKA's stars lie on
@@ -320,15 +323,20 @@ impl RawFuka {
         let lam = FUKA_LENGTH_CM / (km * 1e5);
         let rho_r = FUKA_DENSITY_CGS / crate::eos::DENSITY_UNIT_CGS;
         let mass_r = rho_r * lam * lam * lam;
+        let grhayl = eos_type == "grhayl_eos_tabulated";
         let mut arrays: Vec<Vec<f64>> = (0..N_ARRAYS).map(|_| Vec::with_capacity(n)).collect();
-        for p in 0..n {
-            let xk = [xyz[3 * p], xyz[3 * p + 1], xyz[3 * p + 2]];
+        for i in 0..n {
+            let xk = [xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]];
             let ((g, kij, alpha, beta), q) = crate::fluid_tree::stars::superposed(stars, xk.map(|v| v / km));
             let inside = q[0] > 0.0;
-            let (eps, ye) = match cold_ye(eos, q[0]) {
-                _ if !inside => (0.0, f64::NAN),
-                Some(ye) => (cold_of(eos, q[0]).expect("an EOS with a β-equilibrium has a cold slice").1, ye),
-                None => (eos.eps(q[0], q[4]), f64::NAN),
+            let (eps, ye, p) = match (cold_ye(eos, q[0]), eos) {
+                _ if !inside => (0.0, f64::NAN, q[4]),
+                (Some(_), Eos::Tabulated(t)) if grhayl => {
+                    let (p, e, ye) = t.table.cold_grhayl_lookup(q[0]);
+                    (e, ye, p)
+                }
+                (Some(ye), _) => (cold_of(eos, q[0]).expect("an EOS with a β-equilibrium has a cold slice").1, ye, q[4]),
+                (None, _) => (eos.eps(q[0], q[4]), f64::NAN, q[4]),
             };
             let row: Vec<f64> = xk
                 .iter()
@@ -337,7 +345,7 @@ impl RawFuka {
                 .chain(beta)
                 .chain(g)
                 .chain(kij.map(|k| k * lam))
-                .chain([q[0] / rho_r, eps, q[4] / rho_r])
+                .chain([q[0] / rho_r, eps, p / rho_r])
                 .chain([q[1], q[2], q[3], ye])
                 .collect();
             for (a, val) in arrays.iter_mut().zip(row) {
@@ -415,23 +423,50 @@ fn highest_density(eos: &Eos) -> Option<f64> {
     }
 }
 
+/// Whether FUKA evaluated the data's EOS through GRHayL's 1D lookup of a table's cold slice (`eos_type`
+/// `grhayl_eos_tabulated`) and the evolution's EOS is a table, so that [`eos_mismatch`] compares the data with
+/// that lookup of the table ([`crate::eos::tabulated::Table::cold_grhayl_lookup`]).
+fn grhayl_lookup(d: &LoreneData, eos: &Eos) -> bool {
+    matches!(eos, Eos::Tabulated(_)) && d.info.fuka.as_ref().is_some_and(|f| f.eos_type == "grhayl_eos_tabulated")
+}
+
 /// The comparison of the data with the evolution's EOS over the points above 10⁻³ of the largest density (near
 /// the surfaces a table's interpolation and FUKA's enthalpy cut differ more, and the mass there is negligible):
 /// the largest relative difference of the pressures, the largest |Δε| (c²) and, when the data state it, |ΔY_e|.
+/// The EOS is evaluated as FUKA evaluates it: for `grhayl_eos_tabulated` with a table, FUKA's p, ε and Y_e come
+/// from GRHayL's 1D lookup of the cold slice (p and Y_e from the nearest density node's right-hand cell, an
+/// extrapolation over up to half a cell; [`crate::eos::tabulated::Table::cold_grhayl_lookup`]), here of the
+/// evolution table's slice; otherwise the EOS's own cold slice ([`eos_mismatch_raw`]).
 pub fn eos_mismatch(d: &LoreneData, eos: &Eos) -> (f64, f64, f64) {
+    mismatch(d, eos, grhayl_lookup(d, eos))
+}
+
+/// [`eos_mismatch`] against the evolution EOS's own cold slice (interpolated as the evolution does), also for
+/// `grhayl_eos_tabulated` (reported beside the check as information).
+pub fn eos_mismatch_raw(d: &LoreneData, eos: &Eos) -> (f64, f64, f64) {
+    mismatch(d, eos, false)
+}
+
+fn mismatch(d: &LoreneData, eos: &Eos, grhayl: bool) -> (f64, f64, f64) {
     let rho_max = d.rho_max();
     let (mut dp, mut de, mut dy) = (0.0f64, 0.0f64, 0.0f64);
     for s in d.samples.iter().filter(|s| s.rho > 1e-3 * rho_max) {
-        let (p, e) = match cold_of(eos, s.rho) {
-            Some(c) => c,
-            None => {
-                let Eos::GammaLaw(g) = eos else { unreachable!() };
-                ((g.gamma - 1.0) * s.rho * s.eps, s.eps)
+        let (p, e, ye) = match (grhayl, eos) {
+            (true, Eos::Tabulated(t)) => {
+                let (p, e, ye) = t.table.cold_grhayl_lookup(s.rho);
+                (p, e, Some(ye))
             }
+            _ => match cold_of(eos, s.rho) {
+                Some((p, e)) => (p, e, cold_ye(eos, s.rho)),
+                None => {
+                    let Eos::GammaLaw(g) = eos else { unreachable!() };
+                    ((g.gamma - 1.0) * s.rho * s.eps, s.eps, None)
+                }
+            },
         };
         dp = dp.max(((s.p - p) / p).abs());
         de = de.max((s.eps - e).abs());
-        if let (Some(ye), true) = (cold_ye(eos, s.rho), s.ye.is_finite()) {
+        if let (Some(ye), true) = (ye, s.ye.is_finite()) {
             dy = dy.max((s.ye - ye).abs());
         }
     }
@@ -463,13 +498,26 @@ pub fn adopt_eos(d: &mut LoreneData, spec: &crate::runfile::FukaSpec) -> Result<
         return Err(format!("the data's largest density {:.4e} lies above the equation of state's highest {r1:.4e}", d.rho_max()));
     }
     let (dp, de, dy) = eos_mismatch(d, &eos);
-    let check = format!(
-        "FUKA's EOS {} ({}) against the evolution's ({}): largest relative difference of the pressure {dp:.2e}, of epsilon {de:.2e}{} (points above 1e-3 of the largest density)",
-        info.eos_type,
-        info.eos_file,
-        eos.describe(),
-        if info.has_ye { format!(", of Ye {dy:.2e}") } else { String::new() }
-    );
+    let ye_text = |dy: f64| if info.has_ye { format!(", of Ye {dy:.2e}") } else { String::new() };
+    let check = if grhayl_lookup(d, &eos) {
+        let (rp, re, ry) = eos_mismatch_raw(d, &eos);
+        format!(
+            "FUKA's EOS {} ({}) against the evolution's ({}) as FUKA evaluates it (FUKA's tabulated p and Ye come from GRHayL's 1D lookup of the cold slice, which interpolates from the nearest density node's cell, not the left one's; epsilon by bisection): largest relative difference of the pressure {dp:.2e}, of epsilon {de:.2e}{} (points above 1e-3 of the largest density); against the evolution's own cold slice: pressure {rp:.2e}, epsilon {re:.2e}{}",
+            info.eos_type,
+            info.eos_file,
+            eos.describe(),
+            ye_text(dy),
+            ye_text(ry)
+        )
+    } else {
+        format!(
+            "FUKA's EOS {} ({}) against the evolution's ({}): largest relative difference of the pressure {dp:.2e}, of epsilon {de:.2e}{} (points above 1e-3 of the largest density)",
+            info.eos_type,
+            info.eos_file,
+            eos.describe(),
+            ye_text(dy)
+        )
+    };
     if dp.is_nan() || dp > spec.eos_tolerance {
         return Err(format!("{check}: above eos_tolerance = {} — not the same equation of state", spec.eos_tolerance));
     }
