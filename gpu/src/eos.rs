@@ -39,10 +39,10 @@ pub(crate) mod tests {
     use numerical_relativity::fluid::{Cons, GammaLaw, Prim};
 
     /// Every EOS function at one input, shared by the C++ build and the GPU kernel: in = (ρ, p, D, S, τ, p_guess),
-    /// out = (h, c_s², p_atm(ρ), p_cold-recovery(ρ), ρ^Γ_th, ln ρ, exp(−p/ρ), recovered ρ, v, p, status).
+    /// out = (h, c_s², p_atm(ρ), p_cold-recovery(ρ), ρ^Γ_th, ln ρ, exp(−p/ρ), recovered ρ, v, p, status, h_cold-recovery(ρ)).
     const EVAL_SRC: &str = r#"
 #define EVAL_IN 6
-#define EVAL_OUT 11
+#define EVAL_OUT 12
 EOS_FN void eos_eval_one(double gamma, const double* in, double* out) {
     double rho = in[0], p = in[1];
     double h = eos_enthalpy(gamma, rho, p);
@@ -56,19 +56,20 @@ EOS_FN void eos_eval_one(double gamma, const double* in, double* out) {
     double r = 0.0, v = 0.0, pp = 0.0;
     int st = eos_to_prim(gamma, in[2], in[3], in[4], in[5], 1e-16, &r, &v, &pp);
     out[7] = r; out[8] = v; out[9] = pp; out[10] = (double)st;
+    out[11] = eos_cold_recovery_enthalpy(gamma, rho);
 }
 "#;
 
     /// The same on the processor, from the Rust (for a table `gamma` is the state's Y_e, as on the GPU; the other
     /// equations of state ignore the `_y` functions' Y_e).
-    fn eval_rust(e: &Eos, gamma: f64, x: &[f64; 6]) -> [f64; 11] {
+    fn eval_rust(e: &Eos, gamma: f64, x: &[f64; 6]) -> [f64; 12] {
         let (rho, p) = (x[0], x[1]);
         let h = e.enthalpy_y(rho, p, gamma);
         let (r, v, pp, st) = match e.to_prim_with_floor_y(&Cons { d: x[2], s: x[3], tau: x[4] }, x[5], 1e-16, gamma) {
             Ok(q) => (q.rho, q.v, q.p, 0.0),
             Err(_) => (0.0, 0.0, 0.0, 1.0),
         };
-        [h, e.cs2_y(rho, p, h, gamma), e.atm_pressure(rho), e.cold_recovery_pressure_y(rho, gamma), eos::pow(rho, gamma), eos::ln(rho), eos::exp(-p / rho), r, v, pp, st]
+        [h, e.cs2_y(rho, p, h, gamma), e.atm_pressure(rho), e.cold_recovery_pressure_y(rho, gamma), eos::pow(rho, gamma), eos::ln(rho), eos::exp(-p / rho), r, v, pp, st, e.cold_recovery_enthalpy_y(rho, gamma)]
     }
 
     /// Inputs across the pieces of SLy (crust to core), cold and hot, at rest and moving.
@@ -220,7 +221,7 @@ int main() {
                 }
             }
             println!("{name}: {total} values of the EOS device functions compiled as C++ (-ffp-contract=off), {differ} differ from the Rust");
-            assert_eq!(total, 11 * xs.len());
+            assert_eq!(total, 12 * xs.len());
             assert_eq!(differ, 0);
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -246,7 +247,7 @@ int main() {
             let xs = inputs(&e);
             let flat: Vec<f64> = xs.iter().flatten().copied().collect();
             let din = gpu.stream.clone_htod(&flat).unwrap();
-            let mut dout = gpu.stream.alloc_zeros::<f64>(11 * xs.len()).unwrap();
+            let mut dout = gpu.stream.alloc_zeros::<f64>(12 * xs.len()).unwrap();
             let n = xs.len() as i32;
             let mut b = gpu.stream.launch_builder(&k[1]);
             b.arg(&din).arg(&mut dout).arg(&gamma).arg(&n);
@@ -255,14 +256,14 @@ int main() {
             let mut differ = 0;
             for (i, x) in xs.iter().enumerate() {
                 let want = eval_rust(&e, gamma, x);
-                for j in 0..11 {
-                    if want[j].to_bits() != out[11 * i + j].to_bits() {
+                for j in 0..12 {
+                    if want[j].to_bits() != out[12 * i + j].to_bits() {
                         differ += 1;
-                        println!("{name}: input {x:?}, value {j}: CPU {:e}, GPU {:e}", want[j], out[11 * i + j]);
+                        println!("{name}: input {x:?}, value {j}: CPU {:e}, GPU {:e}", want[j], out[12 * i + j]);
                     }
                 }
             }
-            println!("GF13 (values) {name}: {} values of the EOS on the GPU, {differ} differ from the processor", 11 * xs.len());
+            println!("GF13 (values) {name}: {} values of the EOS on the GPU, {differ} differ from the processor", 12 * xs.len());
             assert_eq!(differ, 0);
         }
     }

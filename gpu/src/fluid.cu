@@ -165,15 +165,16 @@ __device__ __forceinline__ bool fl_momentum_capped(double rho_atm, const double*
 }
 
 // Valencia::kept_density: the keep-density correction of a failed recovery (D, |S| = smag): ρ = D/W, ε at its minimum
-// (the cold recovery's pressure at ρ), u = W v = |S|/(D h), W at most COLD_MAX_W; the same operations
+// (the cold recovery's pressure at ρ; a table, `gamma` the cell's Y_e: at T_atm), u = W v = |S|/(D h), W at most
+// COLD_MAX_W; the same operations
 __device__ __forceinline__ void fl_kept_density(double gamma, double d, double smag, double* rho, double* v, double* p) {
     double wmax = COLD_MAX_W;
-    double h = eos_enthalpy(gamma, d, eos_cold_recovery_pressure(gamma, d));
+    double h = eos_cold_recovery_enthalpy(gamma, d);
     for (int it = 0; it < KEEP_DENSITY_ITERATIONS; it++) {
         double u = smag / (d * h);
         double w = fmin(sqrt(1.0 + u * u), wmax);
         double r = d / w;
-        h = eos_enthalpy(gamma, r, eos_cold_recovery_pressure(gamma, r));
+        h = eos_cold_recovery_enthalpy(gamma, r);
     }
     double u = smag / (d * h);
     double w = sqrt(1.0 + u * u);

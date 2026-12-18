@@ -85,7 +85,7 @@
 //! reset_below = 1e-6       # a failed recovery with D below this becomes atmosphere (default 1e4 rho_atm)
 //! cold_below = 1e-4        # ... below this takes the cold recovery (default 1e6 rho_atm)
 //! pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
-//! failed_recovery = "atmosphere"   # below reset_below: "atmosphere" (default) or "keep_density" (D kept)
+//! failed_recovery = "keep_density" # below reset_below: "keep_density" (D kept; default since 0.10) or "atmosphere"
 //! profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
 //! ```
 //! `[fluid]` is laid out for what 0.10 adds: the tabulated nuclear equation of state as one more kind of
@@ -727,8 +727,23 @@ pub struct EvolutionSpec {
     /// Fluids only: the atmosphere's treatment (`[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`,
     /// `profile`, `pressure_floor`; [`crate::fluid3d::Atmosphere`]). The default is that of earlier releases.
     pub atmosphere: crate::fluid3d::Atmosphere,
+    /// Whether the run file gives `[fluid.atmosphere] failed_recovery` (0.10): without it a fluid run takes
+    /// `"keep_density"` (the default since 0.10; `"atmosphere"` with the magnetic field), and a resume of a checkpoint
+    /// written before that (0.9, or a 0.10 development build whose identity names `"atmosphere"`) continues with the
+    /// treatment it was started with ([`crate::run::resume::as_started`]). The checkpoint identity of version 1 and
+    /// this type's `Debug` read the file as 0.9 did ([`EvolutionSpec::atmosphere_0_9`]).
+    pub failed_recovery_given: bool,
     /// Fluids only: the magnetic field (`[fluid] mhd = true` and its keys; [`crate::mhd`]). None: hydrodynamics.
     pub mhd: Option<crate::mhd::MhdSpec>,
+}
+
+impl EvolutionSpec {
+    /// The atmosphere's treatment as release 0.9 read the run file: without `failed_recovery` the treatment of the
+    /// releases before 0.10 (`"atmosphere"`). What the checkpoint identity of version 1 and this type's `Debug`
+    /// print, so that the 0.9 strings of every run file are unchanged.
+    pub fn atmosphere_0_9(&self) -> crate::fluid3d::Atmosphere {
+        if self.failed_recovery_given { self.atmosphere } else { crate::fluid3d::Atmosphere { failed_recovery: crate::fluid3d::FailedRecovery::Atmosphere, ..self.atmosphere } }
+    }
 }
 
 impl std::fmt::Debug for EvolutionSpec {
@@ -742,8 +757,9 @@ impl std::fmt::Debug for EvolutionSpec {
         if !self.fluid_scheme.is_default() {
             d.field("fluid_scheme", &self.fluid_scheme);
         }
-        if !self.atmosphere.is_default() {
-            d.field("atmosphere", &self.atmosphere);
+        let atmosphere = self.atmosphere_0_9();
+        if !atmosphere.is_default() {
+            d.field("atmosphere", &atmosphere);
         }
         if let Some(m) = &self.mhd {
             d.field("mhd", m);
@@ -934,9 +950,11 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
 /// equation of state is a kind of `[fluid.eos]` ([`table_eos`]).
 const FLUID_KEYS: [&str; 17] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
 
-/// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`
-/// ([`crate::fluid3d::Atmosphere`]); left out, the treatment of the releases before 0.9.
-fn fluid_atmosphere(fl: &toml::Table) -> Result<crate::fluid3d::Atmosphere, String> {
+/// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`,
+/// `failed_recovery` ([`crate::fluid3d::Atmosphere`]); left out, the treatment of the releases before 0.9, except
+/// `failed_recovery`, whose default is `"keep_density"` since 0.10 (Breaking). Also whether `failed_recovery` was
+/// given ([`EvolutionSpec::failed_recovery_given`]).
+fn fluid_atmosphere(fl: &toml::Table) -> Result<(crate::fluid3d::Atmosphere, bool), String> {
     const SEC: &str = "fluid.atmosphere";
     let empty = toml::Table::new();
     let at = match fl.get("atmosphere") {
@@ -983,10 +1001,10 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<crate::fluid3d::Atmosphere, Stri
     };
     let pressure_floor = density("pressure_floor")?;
     let failed_recovery = match at.get("failed_recovery") {
-        None => crate::fluid3d::FailedRecovery::default(),
+        None => crate::fluid3d::FailedRecovery::KeepDensity,
         Some(v) => v.as_str().and_then(crate::fluid3d::FailedRecovery::parse).ok_or(format!("[{SEC}] failed_recovery: \"atmosphere\" or \"keep_density\""))?,
     };
-    Ok(crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery })
+    Ok((crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery }, at.contains_key("failed_recovery")))
 }
 
 /// The magnetic field's keys of `[fluid]` (0.10).
@@ -1527,10 +1545,16 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         };
         FluidScheme { reconstruction, riemann, positivity }
     };
-    let atmosphere = fluid_atmosphere(fl)?;
-    if atmosphere.failed_recovery == crate::fluid3d::FailedRecovery::KeepDensity && eos.as_ref().is_some_and(|e| e.table.is_some()) {
-        // (its correction takes the cold ε of a polytrope, on the processor and the GPU alike; not yet a table's)
-        return Err("[fluid.atmosphere] failed_recovery = \"keep_density\" is not available with a tabulated equation of state (yet); use \"atmosphere\"".into());
+    let (mut atmosphere, failed_recovery_given) = fluid_atmosphere(fl)?;
+    let mhd = fluid_mhd(fl)?;
+    if mhd.is_some() || !initial_data.is_star() {
+        // the magnetised recovery has no keep-density correction (yet): with the field a failed recovery below
+        // reset_below is reset to the atmosphere, so that is its default, and keep_density is refused; without a
+        // fluid the default treatment (no [fluid] table is accepted then)
+        if failed_recovery_given && atmosphere.failed_recovery == crate::fluid3d::FailedRecovery::KeepDensity {
+            return Err("[fluid.atmosphere] failed_recovery = \"keep_density\" is not available with the magnetic field ([fluid] mhd = true) yet: a failed recovery below reset_below is reset to the atmosphere; use \"atmosphere\" or leave the key out".into());
+        }
+        atmosphere.failed_recovery = crate::fluid3d::FailedRecovery::Atmosphere;
     }
     // `[evolution] fluid_excision_lapse` (0.7) is the older name of `[fluid] excision_lapse` (see `notes`)
     let excision_lapse = match (fl.contains_key("excision_lapse"), ev.contains_key("fluid_excision_lapse")) {
@@ -1559,7 +1583,8 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         fluid_excision_lapse: excision_lapse,
         fluid_scheme,
         atmosphere,
-        mhd: fluid_mhd(fl)?,
+        failed_recovery_given,
+        mhd,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
     // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
@@ -2007,20 +2032,39 @@ radius = 10.0
         use crate::fluid3d::Atmosphere;
         let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[fluid.atmosphere]\n";
         let r = parse(star).unwrap();
-        assert!(r.evolution.atmosphere.is_default() && !format!("{:?}", r.evolution).contains("atmosphere"));
+        // (failed_recovery left out: keep_density since 0.10, Breaking; the Debug form reads the file as 0.9 did)
+        assert_eq!(r.evolution.atmosphere, Atmosphere { failed_recovery: crate::fluid3d::FailedRecovery::KeepDensity, ..Atmosphere::default() });
+        assert!(!r.evolution.failed_recovery_given && r.evolution.atmosphere_0_9().is_default() && !format!("{:?}", r.evolution).contains("atmosphere"));
         // naming the default threshold is the default
         assert!(!format!("{:?}", parse(&format!("{star}threshold = 100\n")).unwrap().evolution).contains("atmosphere"));
         let r = parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\nprofile = {{ r0 = 60.0, power = 3 }}\npressure_floor = 1e-22\n")).unwrap();
-        let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22), ..Atmosphere::default() };
+        let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22), failed_recovery: crate::fluid3d::FailedRecovery::KeepDensity };
         assert_eq!(r.evolution.atmosphere, want);
         assert!(format!("{:?}", r.evolution).contains("atmosphere: Atmosphere { threshold: 1.0"));
-        // failed_recovery (0.9.3): the default named is the default (the same identity); keep_density in the identity
+        // failed_recovery (0.9.3; default keep_density since 0.10): "atmosphere" named has 0.9's form (its old
+        // default) and the old treatment; keep_density named is in the 0.9 form, left out it is not (0.9 read the file
+        // without the key as "atmosphere"), and the version-2 identity names the treatment either way
         let named = parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\nprofile = {{ r0 = 60.0, power = 3 }}\npressure_floor = 1e-22\nfailed_recovery = \"atmosphere\"\n")).unwrap();
+        assert_eq!(named.evolution.atmosphere, Atmosphere { failed_recovery: crate::fluid3d::FailedRecovery::Atmosphere, ..want });
+        assert!(named.evolution.failed_recovery_given);
         assert_eq!(format!("{named:?}"), format!("{r:?}"));
         assert!(!format!("{r:?}").contains("failed_recovery"));
+        assert_eq!(crate::checkpoint::identity_v1::forms(&named), crate::checkpoint::identity_v1::forms(&r));
+        assert!(crate::checkpoint::identity::numerics(&named).contains("failed_recovery = \"atmosphere\"") && crate::checkpoint::identity::numerics(&r).contains("failed_recovery = \"keep_density\""));
         let keep = parse(&format!("{star}failed_recovery = \"keep_density\"\n")).unwrap();
         assert_eq!(keep.evolution.atmosphere, Atmosphere { failed_recovery: crate::fluid3d::FailedRecovery::KeepDensity, ..Atmosphere::default() });
         assert!(format!("{:?}", keep.evolution).contains("pressure_floor: None, failed_recovery: KeepDensity }"));
+        let unnamed = parse(star).unwrap();
+        assert_eq!(keep.evolution.atmosphere, unnamed.evolution.atmosphere);
+        assert_ne!(crate::checkpoint::identity_v1::forms(&keep), crate::checkpoint::identity_v1::forms(&unnamed));
+        assert_eq!(crate::checkpoint::identity::numerics(&keep), crate::checkpoint::identity::numerics(&unnamed));
+        // with a table (0.10: no longer refused) and with the magnetic field (its default "atmosphere"; keep_density
+        // refused: the magnetised recovery has no such correction yet)
+        let mhd = format!("{star}[fluid]\nmhd = true\n").replace("[fluid.atmosphere]\n[fluid]\n", "[fluid]\n");
+        let m = parse(&mhd).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(m.evolution.atmosphere.failed_recovery, crate::fluid3d::FailedRecovery::Atmosphere);
+        assert!(parse(&format!("{mhd}[fluid.atmosphere]\nfailed_recovery = \"keep_density\"\n")).unwrap_err().contains("not available with the magnetic field"));
+        assert_eq!(parse(&format!("{mhd}[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n")).unwrap().evolution.atmosphere.failed_recovery, crate::fluid3d::FailedRecovery::Atmosphere);
         // the profile as a table of its own
         assert_eq!(parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\npressure_floor = 1e-22\n[fluid.atmosphere.profile]\nr0 = 60.0\npower = 3\n")).unwrap(), r);
         for (bad, msg) in [

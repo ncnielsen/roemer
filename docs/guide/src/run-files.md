@@ -210,7 +210,8 @@ reset_below = 1e-6       # failed recoveries below this density become atmospher
 cold_below = 1e-4        # ... below this one take the cold recovery (default 1e6 rho_atm)
 pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
 profile = { r0 = 60.0, power = 3 }   # a floor falling off beyond r0 (default: none)
-failed_recovery = "atmosphere"       # below reset_below: "atmosphere" (default) or "keep_density" (D kept; 0.9.3)
+failed_recovery = "keep_density"     # below reset_below: "keep_density" (D kept; the default since 0.10)
+                                     # or "atmosphere" (the default before 0.10)
 ```
 
 `[fluid]` and `[fluid.atmosphere]` are new in release 0.9; `excision_lapse` was `[evolution]
@@ -245,7 +246,10 @@ grids the three higher-order reconstructions keep four ghost layers in each box 
 stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you. The keys of `[fluid.atmosphere]` (also since 0.9,
 also optional, also the same bit for bit without them) set how the atmosphere is held: needed for floors below about
 10⁻¹¹ and for large grids, where the atmosphere would otherwise carry a noticeable rest mass. [Atmosphere](fluids.md#atmosphere)
-explains them.
+explains them. One exception, *since 0.10*: `failed_recovery` defaults to `"keep_density"` (Breaking: a run file
+without the key gives different numbers from 0.9; `failed_recovery = "atmosphere"` gives the earlier treatment bit
+for bit, and a resume of a checkpoint started before 0.10 continues with it; with `[fluid] mhd = true` the default
+stays `"atmosphere"`).
 
 **A tabulated nuclear equation of state** (in development for 0.10) is one more kind of `[fluid.eos]`; it replaces
 `k` and `gamma` of `tov` and `stars`. The stars are then the table's cold slice in β-equilibrium, and the fluid also
@@ -262,8 +266,9 @@ atm_ye = 0.4             # optional: the atmosphere's Y_e (default: β-equilibri
 ```
 
 `roemer check` reads the table and refuses an atmosphere density below its lowest density, a central density above
-its highest, temperatures outside it, `k` or `gamma` in `[initial_data]` and `[fluid] gamma_th` alongside, and
-`failed_recovery = "keep_density"` (not yet with a table). Imported LORENE data and the
+its highest, temperatures outside it, and `k` or `gamma` in `[initial_data]` and `[fluid] gamma_th` alongside.
+`failed_recovery = "keep_density"` works with a table since 0.10 (at the cell's Y_e and the atmosphere's
+temperature). Imported LORENE data and the
 XCTS star cannot take a table yet.
 
 **Neutrinos** (in development for 0.10). With a table, the matter can lose energy and lepton number to neutrinos by

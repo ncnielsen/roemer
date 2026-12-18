@@ -1151,6 +1151,42 @@ fn gpu_keep_density_matches_cpu_on_one_level() {
     assert!(acted > 0 && m > m0, "keep_density did not act");
 }
 
+/// GF25: `failed_recovery = "keep_density"` with a tabulated EOS (0.10; the processor's
+/// `keep_density_with_a_table_keeps_the_rest_mass_and_d_ye`): a table star on two levels with three cells of |S| ten
+/// times τ + D below `reset_below` (Y_e 0.35) in the atmosphere, coupled and Cowling: after every coarse step every
+/// value (D Y_e, Y_e and T included) and the budget equal the processor's bit for bit, `reset_below` removing no rest
+/// mass. (With the table's recovery these cells are capped and meet the floor rather than fail; the correction's
+/// arithmetic itself is checked bit for bit by GF13/GF16's values, `eos_cold_recovery_enthalpy`.)
+#[test]
+fn gpu_keep_density_with_a_table_matches_cpu() {
+    if !gpu_available() {
+        println!("GF25 skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::fluid3d::FailedRecovery;
+    use numerical_relativity::fluid_budget::{scenario, Path};
+    for cowling in [true, false] {
+        let make = || {
+            let mut f = scenario::table_tree(cowling, FailedRecovery::KeepDensity);
+            let cells = scenario::force_table(&mut f);
+            (f, cells)
+        };
+        let ((mut cpu, cells), (mut mirror, _)) = (make(), make());
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.25).unwrap();
+            gpu.step(0.25).unwrap();
+            total = assert_equal(&format!("cowling {cowling}, step {step}"), &cpu, &gpu, &mut mirror);
+            assert_eq!(gpu.budget().to_text(), cpu.budget.to_text(), "cowling {cowling}, step {step}: the budgets differ");
+        }
+        let b = &cpu.budget;
+        // (the table's recovery does not fail for these cells: capped, they meet the floor; see the processor's test)
+        assert!(b.cells[Path::MomentumCap as usize] >= cells.len() as u64 && b.mass[Path::ResetBelow as usize] == 0.0, "{}", b.summary());
+        println!("GF25 keep_density with a table (cowling {cowling}): 0 of {total} values differ over 3 coarse steps, the budgets equal: {}", b.summary());
+    }
+}
+
 /// GF23: a copy of the failure ring that the card cannot make switches the ring off with a note instead of ending the
 /// run (review 1.1): the step goes on, the ring is empty and stays off, and the note is given once.
 #[test]

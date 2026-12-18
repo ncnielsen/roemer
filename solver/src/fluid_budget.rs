@@ -479,4 +479,45 @@ pub mod scenario {
             }
         }
     }
+
+    /// The cells [`force_table`] makes fail: on level 0 (h = 1) in the atmosphere outside the star (radius about 8).
+    pub const TABLE_CELLS: [[f64; 3]; 3] = [[10.5, 0.5, 0.5], [0.5, -10.5, 0.5], [-7.5, 7.5, 0.5]];
+    /// Their Y_e (the β-equilibrium of the atmosphere is about 0.05).
+    pub const TABLE_YE: f64 = 0.35;
+
+    /// A star from a tabulated EOS for `failed_recovery` with a table (0.10): the synthetic table of the GPU's GF16
+    /// (cold polytrope K = 100, Γ = 2 with an ideal-gas thermal part, Γ_th 1.75, a = 10⁻³; 97 × 37 × 23 nodes, the
+    /// atmosphere at 0.01 MeV in β-equilibrium), ρ_c = 1.28e-3, on two levels (h = 1, 0.5, 25 points each), coupled to
+    /// Z4c unless `cowling`, `reset_below` 10⁻⁶ and `cold_below` 10⁻⁴, the failed recovery's treatment `failed`.
+    pub fn table_tree(cowling: bool, failed: crate::fluid3d::FailedRecovery) -> FluidTree {
+        use crate::eos::tabulated::{model::IdealModel, synthetic};
+        use std::sync::OnceLock;
+        static T: OnceLock<&'static crate::eos::tabulated::Table> = OnceLock::new();
+        let t = *T.get_or_init(|| Box::leak(Box::new(synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [97, 37, 23], 1e-3))));
+        let eos = crate::eos::Eos::Tabulated(crate::eos::Tabulated::new(t, 0.01, -1.0));
+        let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+        let o = [0.0; 3];
+        let boxes = [vec![(25, 1.0, o)], vec![(25, 0.5, o)]];
+        let mut tr = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
+        tr.fill_from_adm(|x| tov.at(x).0);
+        let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), failed_recovery: failed, ..Atmosphere::default() };
+        FluidTree::with_atmosphere(tr, eos, 1e-10, atm, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling, crate::fluid_scheme::FluidScheme::default()).unwrap()
+    }
+
+    /// Make the [`TABLE_CELLS`] of [`table_tree`] unrecoverable below `reset_below`: D = 5·10⁻⁷, |S| ten times τ + D,
+    /// τ = D, Y_e = [`TABLE_YE`] (D Y_e = D · 0.35). Their indices on level 0.
+    pub fn force_table(ft: &mut FluidTree) -> Vec<usize> {
+        let f = &mut ft.fluids[0][0];
+        TABLE_CELLS
+            .iter()
+            .map(|&x| {
+                let p = f.cell_at(x).expect("in the box");
+                let sg = f.sqrt_gamma(p);
+                let d = 5e-7;
+                f.u[p] = [d, 10.0 * d * 2.0, 0.0, 0.0, d].map(|v| v * sg);
+                f.dye[p] = f.u[p][0] * TABLE_YE;
+                p
+            })
+            .collect()
+    }
 }

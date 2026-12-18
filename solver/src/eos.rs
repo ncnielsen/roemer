@@ -554,6 +554,19 @@ impl Eos {
         }
     }
 
+    /// The specific enthalpy of the cold recovery at (ρ, Y_e): h = 1 + ε + p/ρ at [`Eos::cold_recovery_pressure_y`]'s
+    /// pressure; for a table ε(ρ, T_atm, Y_e) without an inversion (the companion of
+    /// [`Eos::cold_recovery_eps_y`]); for the others exactly [`Eos::enthalpy_y`] (their Y_e unused). The
+    /// keep-density correction's h (`fluid3d::Valencia::kept_density`; the GPU's `eos_cold_recovery_enthalpy`).
+    #[inline]
+    pub fn cold_recovery_enthalpy_y(&self, rho: f64, ye: f64) -> f64 {
+        let p = self.cold_recovery_pressure_y(rho, ye);
+        match self {
+            Eos::Tabulated(t) => 1.0 + t.table.eps_at(rho, t.y_atm, ye) + p / rho,
+            _ => self.enthalpy_y(rho, p, ye),
+        }
+    }
+
     /// The residual P(ρ, ε) − p of the recovery and its derivative v² c_s² − 1, at the iterate p with enthalpy h.
     #[inline]
     fn residual(&self, rho: f64, eps: f64, p: f64, h: f64, v: f64) -> (f64, f64) {

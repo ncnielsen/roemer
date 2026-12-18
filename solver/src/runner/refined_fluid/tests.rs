@@ -747,7 +747,9 @@ fn same_series(a: &RunOutput, b: &RunOutput, names: &[&str]) {
 #[test]
 fn a_zero_magnetic_field_reproduces_the_refined_run_bit_for_bit() {
     let base = std::env::temp_dir().join(format!("nr_mhd_zero_{}", std::process::id()));
-    let hydro = crate::runfile::parse(REFINED_STAR).unwrap();
+    // (the hydrodynamic run with the magnetised run's treatment of a failed recovery, "atmosphere": the default
+    // without the field is keep_density since 0.10)
+    let hydro = crate::runfile::parse(&format!("{REFINED_STAR}[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n")).unwrap();
     let mhd = crate::runfile::parse(&format!("{REFINED_STAR}[fluid]\nmhd = true\n[[observe]]\nkind = \"magnetic\"\nevery = 0.5\n")).unwrap();
     assert!(describe(&mhd).contains("magnetic field (ideal GRMHD"), "{}", describe(&mhd));
     run(&hydro, "star", &base.join("hydro"), &[], |_| {}).unwrap();

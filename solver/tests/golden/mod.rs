@@ -23,6 +23,11 @@
 //! step is reported first depends on the threads); the others are independent of the thread count (checked with
 //! 1, 2 and 4 threads).
 //!
+//! **failed_recovery.** The star cases set `[fluid.atmosphere] failed_recovery = "atmosphere"`, the treatment they
+//! were recorded with: since 0.10 the default is `"keep_density"` (Breaking), and the corpus records the numerics of
+//! the baseline. Their fixtures were written by 0.9 from the same files without the key; `golden_runs.rs` also
+//! resumes them with the key left out (a 0.9 checkpoint continues with the treatment it was started with).
+//!
 //! **Resumes.** A run resumed from a fixture must give the straight run's output digest, except for
 //! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output).
 #![allow(dead_code)]
@@ -374,6 +379,8 @@ gamma = 2.0
 rho_c = 7.993e-3
 rho_atm = 1e-10
 velocity = -0.45
+[fluid.atmosphere]
+failed_recovery = "atmosphere"
 [evolution]
 t_end = 16.0
 [[observe]]
@@ -393,6 +400,8 @@ points = 21
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+[fluid.atmosphere]
+failed_recovery = "atmosphere"
 [evolution]
 t_end = 1.0
 [[observe]]
@@ -430,6 +439,8 @@ follow = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+[fluid.atmosphere]
+failed_recovery = "atmosphere"
 [evolution]
 t_end = 1.5
 [[observe]]
@@ -472,6 +483,8 @@ velocity = [0.0, 0.05, 0.0]
 rho_c = 1.28e-3
 position = [10.0, 0.0, 0.0]
 velocity = [0.0, -0.05, 0.0]
+[fluid.atmosphere]
+failed_recovery = "atmosphere"
 [evolution]
 t_end = 1.0
 cowling = true
@@ -503,6 +516,8 @@ gamma = 2.0
 rho_c = 7.993e-3
 rho_atm = 1e-10
 velocity = -0.3
+[fluid.atmosphere]
+failed_recovery = "atmosphere"
 [evolution]
 t_end = 22.0
 [[observe]]
@@ -531,6 +546,8 @@ follow = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+[fluid.atmosphere]
+failed_recovery = "atmosphere"
 [evolution]
 t_end = 1.55
 dissipation = 0.3
@@ -572,6 +589,8 @@ gamma = 2.0
 rho_c = 7.993e-3
 rho_atm = 1e-10
 velocity = -0.3
+[fluid.atmosphere]
+failed_recovery = "atmosphere"
 [evolution]
 t_end = 30.0
 [[observe]]

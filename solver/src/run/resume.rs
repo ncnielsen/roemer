@@ -243,6 +243,66 @@ pub fn check_resume(opened: &Opened, rf: &RunFile, identity: &Identity) -> Resul
     }
 }
 
+/// The identity a checkpoint at `path` (or its `.prev`) holds, from its header alone (the container's header, or a
+/// 0.9 runner format's identity text after its magic): None when there is none or it cannot be read (the resume
+/// itself then reports why).
+pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
+    use std::io::Read;
+    let prev = checkpoint::prev_path(path);
+    let file = if path.exists() { path.to_path_buf() } else if prev.exists() { prev } else { return None };
+    let mut f = std::fs::File::open(&file).ok()?;
+    let size = f.metadata().ok()?.len();
+    let mut head = [0u8; 8];
+    f.read_exact(&mut head).ok()?;
+    let mut text = |skip: usize| -> Option<String> {
+        let mut b = vec![0u8; skip + 8];
+        f.read_exact(&mut b).ok()?;
+        let n = u64::from_le_bytes(b[skip..].try_into().unwrap());
+        if n > size {
+            return None;
+        }
+        let mut t = vec![0u8; n as usize];
+        f.read_exact(&mut t).ok()?;
+        String::from_utf8(t).ok()
+    };
+    if &head == checkpoint::MAGIC {
+        // u32 container version, u64 length, the TOML header
+        let header: toml::Table = text(4)?.parse().ok()?;
+        return identity_of(&header, &file).ok();
+    }
+    match legacy::detect(&head) {
+        Some(Format::SimulationV3) | None => None,
+        Some(_) => text(0).map(SavedIdentity::V1),
+    }
+}
+
+/// `[fluid.atmosphere] failed_recovery` became `"keep_density"` by default in 0.10 (Breaking). A fluid run file
+/// that does not give the key and resumes its own checkpoint written before that continues with the treatment the
+/// run was started with: `"atmosphere"`, for a checkpoint of release 0.9 (identity version 1: 0.9 had no other
+/// default) or of a 0.10 development build whose identity names `"atmosphere"` (version 2). Returns the run file
+/// with `failed_recovery = "atmosphere"` and a note for the log, or None (the run file as it is: no checkpoint, the
+/// key given, not a fluid, or a checkpoint of the new default).
+pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
+    use crate::fluid3d::FailedRecovery;
+    if !rf.initial_data.is_star() || rf.evolution.failed_recovery_given || rf.evolution.atmosphere.failed_recovery == FailedRecovery::Atmosphere {
+        return None;
+    }
+    let mut old = rf.clone();
+    old.evolution.atmosphere.failed_recovery = FailedRecovery::Atmosphere;
+    let (from, by) = match peek_identity(ck_path)? {
+        SavedIdentity::V1(_) => ("release 0.9", true),
+        SavedIdentity::V2(saved) => ("an earlier 0.10 build", saved.numerics == crate::checkpoint::identity::numerics(&old) && saved.numerics != crate::checkpoint::identity::numerics(rf)),
+        SavedIdentity::Config(_) => return None,
+    };
+    by.then(|| {
+        let note = format!(
+            "{}: a checkpoint of {from}, started with [fluid.atmosphere] failed_recovery = \"atmosphere\" (the default before 0.10): the run continues with it; the run file does not give the key, whose default is now \"keep_density\" (set it to say which)",
+            ck_path.display()
+        );
+        (old, note)
+    })
+}
+
 /// Take a checkpoint over: the system's sections, each observer's (`observer/<i>/<kind>`) and each controller's.
 pub fn restore_all<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, mode: super::Restore) -> Result<(), String> {
     sys.restore(&op.ck, mode).map_err(|e| format!("{}: {e}", op.path.display()))?;
