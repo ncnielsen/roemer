@@ -10,6 +10,7 @@ documents, kept apart from the software and from other studies.
 | 2. Unstable neutron star | [`unstable-star-collapse/`](unstable-star-collapse/) | How does an unstable star migrate or collapse to a black hole? (benchmark) | Under way |
 | 3. Orbiting black-hole binary | [`orbiting-binary/`](orbiting-binary/) | Does the software reproduce an equal-mass binary's merger, remnant and waveform? (benchmark) | Under way |
 | 4. Binary neutron-star merger | [`neutron-star-merger/`](neutron-star-merger/) | Does the software reproduce what established codes find for a standard equal-mass binary: merger time, waveform, the remnant's collapse? (benchmark) | Under way |
+| 5. Frontier: a magnetised merger with neutrinos | [`frontier-bns/`](frontier-bns/) | Does the software reproduce Wen et al. 2026 (model 0000: APRLDP table, FUKA data, GRMHD, M1 neutrinos): merger time, f₂, field amplification, neutrino luminosities, outflow? (0.10's release gate) | Planned: inputs being made, run files written |
 
 ## Layout of a study
 

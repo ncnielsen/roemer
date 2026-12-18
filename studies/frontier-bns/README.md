@@ -1,0 +1,235 @@
+# The frontier study: a magnetised binary neutron-star merger with neutrinos (Wen et al. 2026, model 0000)
+
+**Question.** Two non-spinning neutron stars of 1.35 M☉ each, described by a hot nuclear equation of state (APRLDP),
+threaded by a strong confined magnetic field and cooled by neutrinos, merge into a long-lived remnant that winds up
+its field and drives a polar outflow. Does the software reproduce what Wen, Kalinani, Chabanov, Campanelli, Ciolfi &
+Zlochower 2026 find for this binary with the Einstein Toolkit (IllinoisGRMHD, THC_M1, Z4c) on a supercomputer: the
+merger time, the remnant's gravitational-wave frequency f₂, the amplification of the field, the neutrino
+luminosities, and later the outflow and the ejecta? Purpose: the frontier study of release 0.10 and its **release
+gate** (decision D23): the coarse run must show the paper's results (the criteria are below) before the medium and
+fine runs are started; those come afterwards, never in parallel with it. The study runs on one RTX 4090 with 128 GB
+of RAM (commodity hardware), which the announcement is to say (the Author, 14 Dec 2026). Each reproduction is offered
+freely to the paper's authors (D16).
+
+**Status (18 Dec 2026).** Planned; nothing has been evolved. The inputs are being made (`data_recipe/`): the table
+(`data_recipe/README.md`, steps 1–2) and FUKA 3.0's resolution-11 solution of the binary (step 4; FUKA 3.0 is used
+since the Author's decision of 18 Dec 2026 unless it is off by more than 10⁻⁴ at resolution 11,
+`data_recipe/FUKA3_COMPARISON.md`). The run files are in `runs/`. **Two things in the software must change before the
+coarse run** (see [Before the coarse run](#before-the-coarse-run)): `roemer` refuses `[neutrinos]` with FUKA data
+(so the run files do not pass `roemer check` yet), and the atmosphere's fall-off has no lower bound at the table's
+lowest density.
+
+## The paper
+
+Wen, Kalinani, Chabanov, Campanelli, Ciolfi & Zlochower 2026, *Magnetic Eruption and Nucleosynthesis in GRνMHD
+Simulations of Spinning Neutron Star Mergers*, arXiv:2605.30548v2 (read in its TeX source, 18 Dec 2026). Three
+equal-mass binaries: non-spinning ("00"), spins aligned (↑↑) and antialigned (↓↓) with χ = ±0.43. We reproduce 00.
+Section numbers are the paper's (II = Techniques, III = Results, IV = Summary, A–C = appendices); "read from Fig. N"
+marks a number we took from a figure, not from the text.
+
+### Its setup
+
+| What | The paper | Source |
+|---|---|---|
+| Matter | IllinoisGRMHD with tabulated EOS support: PPM, HLL, the recoveries of Palenzuela et al. 2015 and Newman & Hamlin 2014, vector potential in the generalized Lorenz gauge | sec. II.1 |
+| Neutrinos | THC_M1: energy-integrated (gray) M1, ν_e, ν̄_e and one heavy species ν_x (μ and τ neutrinos and antineutrinos together), all nonlinear matter terms, implicit sources; WeakRates; Kreiss–Oliger dissipation added where odd–even decoupling is detected | sec. II.1 |
+| Spacetime | Z4c (CTGamma) | sec. II.1 |
+| Time stepping | RK4 for spacetime and GRMHD, a separate second-order semi-implicit step for M1; CFL 0.35 | sec. II.1 |
+| EOS | APRLDP (Akmal et al. 1998; Schneider et al. 2019); table made with SROEOS, ρ 113 … 1.05×10¹⁶ g/cm³, T 7.3×10⁻⁴ … 251 MeV, Y_e 0.005 … 0.655, extended to 10⁻³ g/cm³ with the Timmes EOS (Hayashi et al. 2022's method); trapped photons ε_rad = 4σT⁴/(cρ) | sec. II.2, II.3.1, eq. 5 |
+| Initial data | FUKA; constant temperature T = 0.01 MeV, β-equilibrated slice of the 3D table; gravitational mass 1.35 M☉ each; 00 and ↑↑ at a coordinate separation of 45 km (↓↓ at 55 km). FUKA's resolution, stages and eccentricity reduction are not stated | sec. II.2 |
+| Magnetic field | at t = 0, A_φ = A_b R² max(P − P_cut, 0)², R the cylindrical radius about each star's centre of mass, P_cut = 0.4 max(P); E_mag = 2.5×10⁴⁹ erg, B_max = 3.6×10¹⁶ G; the low-resolution run started with 5×10⁴⁹ erg | sec. II.2, eqs. 2–3; app. B |
+| Grid | Carpet, [−51 500, 51 500]² × [0, 51 500] km, reflection symmetry across z = 0; 12 levels, each spacing halved; finest Δx = 177 m (standard resolution, SR), 223 m (low, LR; 00 only); two refinement centres follow the stars and are replaced by one at the origin once the stars are 13.3 km apart. After the merger the three finest levels reach about ±32, ±63 and ±111 km (read from Fig. 9) | sec. II.3, Fig. 9 |
+| Atmosphere | ρ_atm = ρ* within r* and ρ*(r*/r)^6 beyond, never below the table's lowest density, ρ* = 6.17×10⁴ g/cm³, r* = 74 km; T_atm = T*(r*/r)^0.4, never below the table's lowest, T* = 0.01 MeV | sec. II.3.1, eqs. 4, 6 |
+| Gauge | not stated | |
+| Evolution | 00 to 63 ms after the merger (SR), LR to 24 ms after; the merger is the time of the largest strain | sec. III.A; app. B |
+| Analysis | detector sphere at R_D = 740 km, (n_θ, n_φ) = (55, 96): unbound matter by the Bernoulli criterion −h u_t > h_∞ (h_∞ the table's least enthalpy, ≈ 1), Poynting and neutrino fluxes, Ψ₄ modes (strain by fixed-frequency integration); 96 000 tracers placed in the stars at t = 0; SkyNet for the nucleosynthesis | app. A |
+| Known defect | "Y_e values were erroneously capped at 0.5 in the simulation domain" | sec. III.E |
+
+### Its results for model 00, to compare with
+
+| Quantity | The paper (00) | Source |
+|---|---|---|
+| Inspiral | "∼5–6 orbits, or 17.5–20.4 ms" over the three runs; ↑↑ 2.8 ms and ↓↓ 1.5 ms longer than 00, so 00 is the shortest: **17.5–17.6 ms** from t = 0 to the merger | sec. III.A |
+| The same, from the strain | SR's largest strain at ≈ 20.1 ms detector time (Fig. 22, read), less R_D/c = 2.47 ms: ≈ 17.6 ms; LR merges 0.13 ms later than SR | Fig. 22; app. B |
+| Strain amplitude | R_D h₊²² peaks at about 0.65 at the merger (read from Fig. 3; the units of R_D h are not stated) | Fig. 3 |
+| f₂ | **≈ 2.84 kHz** (read from Fig. 4; the text gives only the range over the three runs, 2.688 kHz (↓↓) to 2.878 kHz (↑↑), and says 00's f₂ peak is the highest); spectrum of all l = 2, 3 modes over t − t_merge ∈ [0.5, 28] ms; LR's f₂ is 35 Hz higher ("the approximate uncertainty in f₂ due to resolution") | sec. III.B, Fig. 5; app. B, Fig. 16 |
+| f₁ | ≈ 1.42 kHz (read from Fig. 4; the text: 1.359 (↓↓) to 1.461 (↑↑) kHz); not present at LR, "hinting that the physics behind the f₁ peak is not fully resolved" | sec. III.B; app. B |
+| Remnant | long-lived: no collapse in the 63 ms simulated after the merger | sec. III.A, IV |
+| Field, first 2 ms | the Kelvin–Helmholtz phase raises E_mag "by an order of magnitude until saturating near 2×10⁵⁰ erg" in ∼2 ms | sec. III.C.1, Fig. 5 |
+| Field, winding | E_mag ∝ t² from linear winding; about 1×10⁵¹ erg at 15 ms and 3×10⁵¹ erg at 25 ms after the merger (SR; LR about twice that), read from Fig. 23; saturation at **7.36×10⁵¹ erg** | sec. III.C.2, Figs. 6, 23 |
+| Remnant structure | cold core T ∼ 5–10 MeV, the temperature largest at R ≈ 8 km; ρ_max/ρ_max(0) peaks at about 1.3 about 0.25 ms after the merger (read from Fig. 5) | sec. III.C.1, Figs. 5, 16 |
+| Eruption | the eruption phase starts at **13 ms**, the steady state at **24.5 ms** after the merger (polar Ṁ_ej ×∼10, L_EM ×≳100 at 740 km); LR erupts at about the same time; the funnel fully Parker-unstable at 50 ms | sec. III.C.4, Fig. 10; app. B |
+| Outflow | polar v^r ∼ 0.4–0.5, β⁻¹ ∼ 1–10 in the polar wind; b²/2ρ ≲ 1; terminal Lorentz factor μ ∼ O(1) | sec. III.A, III.C.4, Fig. 14 |
+| Neutrinos at 740 km | total about 3–4×10⁵³ erg/s at its peak within 10 ms, about 2.5×10⁵³ erg/s at 30 ms (read from Fig. 15; L_νx there is one heavy species, the total counts it four times); at the end L_ν̄e > L_νe > L_νx; R_νe > R_ν̄e > R_νx | sec. III.D, Figs. 11, 12 |
+| Ejecta (to the end, 63 ms) | equatorial 5.03×10⁻³ M☉, ⟨Y_e⟩ 0.32, ⟨v_∞⟩ 0.13 c, ⟨s⟩ 16.2; polar 4.37×10⁻³ M☉, 0.47, 0.25 c, 29.2 | Table I |
+| Ejecta by Y_e | Y_e ≤ 0.25: 1.37×10⁻³ M☉; Y_e ≥ 0.49: 2.38×10⁻³ M☉; α 1.58×10⁻³, ⁵⁶Ni 0.20×10⁻³ M☉ (SkyNet, at 10 s) | Table III |
+| Unbound tracers | 1556, of them 443 polar | Table II |
+
+## What we match and where we deviate
+
+Matched: the EOS model and table recipe, the initial data's physics (FUKA, 1.35 + 1.35 M☉ gravitational, 45 km,
+T = 0.01 MeV in β-equilibrium, non-spinning), the field's form and energy, the matter numerics (PPM, HLLE, Palenzuela
+et al.'s recovery, the vector potential in the generalized Lorenz gauge, IllinoisGRMHD's limits), the neutrinos
+(gray M1 after THC_M1, three species, Minerbo closure, the second blackbody), Z4c, ρ* and r*, T*, the detector radius
+for the luminosities (740 km), the Bernoulli criterion, the time of merger as the largest strain.
+
+Deviations, and why:
+
+1. **Resolution and boxes.** The RTX 4090 holds the coarse run only (memory below). Coarse is 0.25 (369 m), coarser
+   than the paper's LR (223 m); medium is 0.15 (221 m, the LR grid within 0.7 %), fine 0.12 (177 m, SR). Our finest
+   boxes are smaller than the paper's: one box of half-width 8.5–8.7 (13 km) per star, following it, inside a common
+   region of half-width about 25 (37 km); after the merger the two become one box of half-width 17–17.4 (25–26 km)
+   where the paper's finest level reaches about ±32 km (Fig. 9). The boxes merge when they touch (separation 17–17.4,
+   25 km), not at 13.3 km.
+2. **No reflection symmetry**: the whole space is evolved (the paper keeps z ≥ 0 and notes that the symmetry may
+   impose structure on the field, sec. II.2). The outer boundary is at 983–1229 (1450–1810 km), not 51 500 km: the
+   ejecta front, which the paper follows to ∼10⁴ km (sec. III.C.4), leaves our grid some 10–20 ms after the merger
+   (at 0.3–0.5 c).
+3. **Time stepping.** The fluid, the field and M1 take the cell-centred fluid's third-order TVD Runge–Kutta step with
+   Berger–Colella refluxing (Courant 0.25), the spacetime RK4; the paper takes RK4 on Carpet's vertex grids with CFL
+   0.35, and a second-order semi-implicit step for M1.
+4. **The atmosphere's lower bound.** Our table has no Timmes extension (it ends at 114 g/cm³; the extension is
+   `data_recipe/README.md`, "The low-density extension", not yet scripted), and `[fluid.atmosphere] profile` falls as
+   ρ*(r*/r)ⁿ without stopping at the table's lowest density (`Atmosphere::rho_at`, `solver/src/fluid3d.rs`). With
+   n = 6 the floor would leave the table at 211 km and the EOS would then be evaluated at its edge. So the run files
+   take the largest power that keeps the floor inside the table out to the grid's corner: n = 1.76 (coarse), 1.67
+   (medium), 1.78 (fine). The floor is then higher than the paper's beyond 74 km: at 740 km about 10³ g/cm³ against
+   the paper's 6×10⁻² g/cm³. It holds about 10⁻⁵ M☉ of rest mass on the whole grid (the paper's ejecta: about
+   10⁻² M☉), but it is denser in front of the outflow. With a lower bound in the software the files take n = 6.
+5. **The atmosphere's temperature** is a constant 0.01 MeV (`[fluid.eos] atm_temperature`), not T*(r*/r)^0.4: the
+   fall-off has no key. Our floor's higher density keeps ε_rad = 4σT⁴/(cρ), the paper's reason for the fall-off,
+   small.
+6. **The recovery** has no Newman & Hamlin fallback (the cold recovery takes its place; the magnetic-field chapter,
+   "Not yet"); a failed low-density recovery is reset to the atmosphere (`keep_density` is not available with the
+   field).
+7. **Y_e is not capped at 0.5** (the paper's was, by mistake, sec. III.E), so our polar Y_e may exceed theirs; compare
+   ⟨Y_e⟩ and the proton-rich mass with that in mind (the roadmap: "ejecta by region (with Ye not capped at 0.5)").
+8. **Neutrino output**: luminosities through coordinate spheres, not redshifted; our ν_x is all four heavy species
+   (the paper plots one, Fig. 15). The radiation starts at zero (the paper doesn't say).
+9. **No detector sphere for the ejecta or the Poynting flux.** Ejecta come from 10 000 tracers placed by rest mass
+   (the paper: 96 000 by density, Table II, app. A.3), with the Bernoulli criterion −h u_t > 1; the polar/equatorial
+   split from the tracers' angle. The eruption (sec. III.C.4) is to be seen in E_mag, b² in the meridional plane and
+   the polar tracers' unbound rate; L_EM is not measured.
+10. **Waves** are extracted at r = 100–300 (148–443 km) and extrapolated with `roemer waves`, not at 740 km; at
+    r = 100 the coarse run has about 18 points per wavelength of f₂, at 300 about 4.
+11. **Gauge** (not stated in the paper): Study 4's Z4c damping κ₁ = 0.02, κ₂ = 0, dissipation 0.5; the Gamma driver's
+    η = 0.2 in all three files (η·Δt ≤ 2 on the coarsest level, which `roemer check` enforces).
+12. **Initial data** from FUKA 3.0 at resolution 11 with its default stages (eccentricity reduction included); the
+    paper states neither. The field's amplitude is set from E_mag on our grid (`e_mag`), so B_max will differ from
+    3.6×10¹⁶ G on the coarse grid; all three files keep 2.5×10⁴⁹ erg (the paper's LR used 5×10⁴⁹, app. B, which
+    matters when our medium run is compared with LR in Figs. 22–25).
+13. **Nucleosynthesis** (SkyNet, Table III, Fig. 21) is outside the software; the tracers' ρ, ε (T), Y_e histories
+    are what it would need.
+
+## The gate for the coarse run (D23)
+
+The coarse run has shown the paper's results, and the medium and fine runs may start, when all of these hold:
+
+| | Criterion | The paper's value |
+|---|---|---|
+| G1 | The run reaches t = 9800 (48.3 ms, about 30 ms after the merger) without failure; no apparent horizon; H_rms on the common region bounded (no secular growth after the merger) | long-lived remnant (sec. III.A, IV) |
+| G2 | Merger (largest \|h²²\|, extrapolated) at 17.6 ± 0.5 ms after t = 0, after 5–6 orbits | 17.5–17.6 ms (sec. III.A; Fig. 22) |
+| G3 | f₂ = 2.84 ± 0.10 kHz from the l = 2, 3 modes over t − t_merge ∈ [0.5, 28] ms (characteristic strain 2f\|h̃(f)\|, as Fig. 4) | ≈ 2.84 kHz (Fig. 4); LR +35 Hz (app. B) |
+| G4 | E_mag grows by at least ×4 within 3 ms of the merger, to 0.7–6×10⁵⁰ erg at 4 ms after it, and keeps growing to 15 ms | ×10 to ≈ 2×10⁵⁰ erg in ∼2 ms; ≈ 10⁵¹ erg at 15 ms (sec. III.C.1–2; Figs. 5, 23) |
+| G5 | Neutrino luminosity through r = 501 (740 km), total within a factor 2 of the paper's at 10 and 25 ms after the merger, and L_ν̄e > L_νe > L_νx/4 at the end | ≈ 3–4×10⁵³ and ≈ 2.5×10⁵³ erg/s (Fig. 15) |
+
+The tolerances are set before the run, wider than the paper's own SR–LR differences (0.13 ms, 35 Hz) because the
+coarse grid is 1.7 times coarser than LR. Compared but not gating (they need the finer runs or a longer evolution):
+the eruption at 13 ms and the steady state at 24.5 ms, the remnant's temperature profile, the dynamical ejecta before
+24 ms (Fig. 25), Table I's ejecta (to 63 ms), the saturation of E_mag at 7.36×10⁵¹ erg, f₁. If a criterion fails, the
+cause is looked for before anything finer runs (D23).
+
+## The grids
+
+Finest spacing in units of G M☉/c² = 1.4766 km. Memory from `roemer check` (without M1, see below) plus M1's 33
+values per cell and its work space (about 130 values per cell of the largest box, the neutrinos chapter); the box
+after the merger follows from the merging rule (a cube holding both chains at any orientation: twice a chain box's
+half-width).
+
+| | coarse | medium | fine |
+|---|---|---|---|
+| file | `runs/bns_apr_0000_coarse.toml` | `runs/bns_apr_0000_medium.toml` | `runs/bns_apr_0000_fine.toml` |
+| finest spacing | 0.25 (369 m) | 0.15 (221 m; paper LR 223 m) | 0.12 (177 m; paper SR) |
+| levels, coarsest spacing | 8, 32 | 9, 38.4 | 9, 30.72 |
+| outer boundary (half-width) | 1024 (1512 km) | 1228.8 (1814 km) | 983 (1452 km) |
+| common region | 105³, half-width 26 | 169³, 25.2 | 209³, 24.96 |
+| chain box per star | 69³, half-width 8.5 | 117³, 8.7 | 145³, 8.64 |
+| after the merger, finest box | 137³, half-width 17 | 233³, 17.4 | 289³, 17.28 |
+| points at the start, after the merger | 3.46 M, 5.38 M | 9.95 M, 19.4 M | 17.1 M, 35.2 M |
+| GPU memory at the start (`roemer check` 11.5, 34.4, 60.0 GB without M1) | 12.4–13.6 GB | 37–42 GB | 65–74 GB |
+| GPU memory after the merger | 19.3–22 GB | 72–85 GB | 132–158 GB |
+| points `roemer fuka-points` writes | 5.99 M (144 MB) | | |
+| finest-level steps to t = 9800 | 156 800 | 261 333 | 326 667 |
+| GPU time (estimate) | 8 h × (2–4): 15–30 h | 58 h × (2–4) on a card that holds it | 137 h × (2–4) |
+| where | the RTX 4090 (24 GiB = 25.8 GB) | not the 4090: see below | not the 4090 |
+
+**The RTX 4090.** The coarse file fits with about 4–6 GB to spare after the merger (the failure ring of 0.8 GB is
+only kept once a horizon exists, and is dropped if the card lacks it). The medium and fine files do not: the merged
+finest box alone needs about 47 GB (medium) and 91 GB (fine). Out-of-core refinement trees
+(branch `feat/out-of-core-trees`, not merged; `[evolution] out_of_core = "auto"`) move the coarse boxes to host
+memory, which does not help when the finest box is the large one; whether streaming the finest boxes too
+(the branch can put every box on the host, GR19) is fast enough has not been measured. So, after the gate: medium on a
+card with 80–96 GB (or out-of-core on the 4090 with 128 GB of RAM, if a measured test step shows it is usable), fine
+on a card with 141 GB or more; each rental with a price and cost cap approved by the Author (D23).
+
+**Time estimate.** As Study 4: the 4090 runs Z4c with the fluid at about 68 ns per point per step; counting every
+level's points times its steps (each level twice its parent's), with the merged box from 17.6 ms on, gives 8, 58 and
+137 hours. The field, M1 (an implicit 4 × 4 solve per species per cell per substep) and the table's interpolation add
+to that by a factor not yet measured, guessed at 2–4; the first steps of the coarse run replace the guess.
+
+**Observers** (every file): `track`, `fluid`, `magnetic` (E_mag, B_max) and `neutrinos` (luminosities through
+r = 100 and 501.1, 148 and 740 km) every coarse step; `waves` (l ≤ 4 at r = 100, 150, 200, 300) every coarse step;
+`constraints` on the common region; `horizon` about the centre every 96 (a collapse would fail G1); `tracers` (10 000
+by rest mass, Bernoulli); `fields` ρ and b² in the planes z = 0 and y = 0 every 48 (0.24 ms), for the films of the
+merger and of the polar outflow.
+
+## Before the coarse run
+
+1. **`[neutrinos]` with FUKA data** (blocker). `NeutrinoPiece::check` (`solver/src/neutrinos/piece.rs`) accepts a
+   table only from `kind = "tov"` or `"stars"`, so every file here fails `roemer check` and `roemer fuka-points` with
+   "[neutrinos] m1 needs a tabulated equation of state … (with initial_data kind = "tov" or "stars")", although
+   `[fluid.eos] kind = "tabulated"` with FUKA data is accepted elsewhere (`solver/src/runfile.rs`: "FUKA data are").
+   The check should also accept `initial_data.imported()` with `fuka.eos.table` set, with a test that a FUKA binary
+   with a table and M1 runs (processor and GPU). Without `[neutrinos]` the three files pass `roemer check` (checked
+   18 Dec 2026 on the laptop with another table in the APRLDP file's place: memory as in the table above; the coarse
+   file's boxes were laid out and nest, the medium and fine files' were not, for lack of memory there (26 and 46 GB):
+   `roemer check` on iconia lays them out).
+2. **The atmosphere's lower bound** (deviation 4): `max(ρ*(r*/r)ⁿ, min ρ_table)` as the paper's eq. 4, on the
+   processor and the GPU (`fl_atm_rho`); then `power = 6`. Optional: T_atm's fall-off (eq. 6).
+3. **The GPU tests of the field, the table and M1 on the card** (GF16–GF25, GR23–GR27 have run only emulated, the
+   chapters' "on the card still to run").
+4. The star centres from `fuka-export-v3 --centres` into the run file (the files hold ±15.2374, 22.5 km, the values
+   before eccentricity reduction).
+5. Minor: `roemer check` describes a field set by `e_mag` as "B = 0" (`solver/src/runner.rs`, the description
+   matches only `a_b` and `b_max`); the amplitude itself is set from `e_mag` when the run starts (magnetic-field
+   chapter).
+
+## Running it
+
+On iconia, with the table and FUKA 3.0's resolution-11 solution from `data_recipe/` (`WORK=$HOME/frontier-bns`,
+`FUKA_VERSION=3`). The run files' paths are relative to `studies/frontier-bns/`; `data/` is not in the repository
+(`.gitignore`).
+
+```sh
+cd ~/git/tensor && git pull && cargo build --release -p roemer
+export PATH=$PWD/target/release:$PATH
+cd studies/frontier-bns && mkdir -p data
+ln -s $HOME/frontier-bns/tables/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5 data/   # the table, 1.1 GB
+(cd data_recipe && ./04_solve_bns.sh export)       # reader.txt and centres.toml in $HOME/frontier-bns/fuka3_bns_0000/res11
+# copy centres.toml's two positions into [[initial_data.star_centre]] of runs/bns_apr_0000_coarse.toml
+ID=$(ls -t $HOME/frontier-bns/fuka3_bns_0000/res11/BNS_ECC_RED.*.r11.info | head -1)
+roemer fuka-points runs/bns_apr_0000_coarse.toml --out data/fuka_apr_0000_coarse.points        # 5.99 M points
+$HOME/frontier-bns/bin/fuka-export-v3 -j 16 "$ID" data/fuka_apr_0000_coarse.points data/fuka_apr_0000_coarse.values
+roemer check --data runs/bns_apr_0000_coarse.toml  # the data set, the EOS comparison (FUKA's pressure within 1 %), memory
+roemer run --out $HOME/frontier-bns/runs runs/bns_apr_0000_coarse.toml    # on the RTX 4090; output outside the repository (D22)
+```
+
+Medium and fine: the same with `medium` or `fine` in place of `coarse`, after the gate.
+
+## Layout
+
+| Folder | What |
+|---|---|
+| `data_recipe/` | how the table and the FUKA data are made (scripts, inputs, checks, the FUKA comparisons) |
+| `runs/` | `bns_apr_0000_coarse.toml`, `bns_apr_0000_medium.toml`, `bns_apr_0000_fine.toml` |
+| `data/` | the table and the values `fuka-export-v3` writes for each run file (not in the repository) |
