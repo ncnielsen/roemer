@@ -342,7 +342,7 @@ fn build(rf: &RunFile, name: &str, reg: &crate::registry::Registry, log: &mut dy
     }
     // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
     // leaves the data untouched
-    let fluid = Fluid3d::with_atmosphere(eos, &grid, rho_atm, rf.evolution.atmosphere, |x| {
+    let fluid = Fluid3d::new(&grid, rf.evolution.fluid_options(eos, rho_atm), |x| {
         if let Some((_, d)) = &lorene {
             return d.primitive(x);
         }
@@ -365,7 +365,6 @@ fn build(rf: &RunFile, name: &str, reg: &crate::registry::Registry, log: &mut dy
     // hydro-excision inside a black hole formed by collapse (fluid3d::DEFAULT_EXCISION_LAPSE): where the lapse is
     // below the threshold inside the apparent horizon, once a horizon observer has found one
     fz.fluid.excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
-    fz.fluid.scheme = rf.evolution.fluid_scheme;
     let star_note = match &lorene {
         Some((_, d)) => {
             // the imported stars on the grid against the data set's own masses (roadmap 5g)

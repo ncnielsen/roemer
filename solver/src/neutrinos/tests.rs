@@ -5,6 +5,7 @@ use crate::fluid_tree::FluidTree;
 use crate::refinement_tree::RefinedTree;
 use crate::z4c::Z4cParams;
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+use crate::fluid_options::FluidOptions;
 
 const FLAT: ([f64; 6], [f64; 6], f64, [f64; 3]) = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
 
@@ -288,7 +289,7 @@ fn optical_depth_of_a_uniform_sphere() {
     let kx = cell_rates(&p, rho_s, crate::eos::ln(t_s), ye, &tb.composition_at(rho_s, crate::eos::ln(t_s), ye), &[0.0; 6], true).kappa[NUX];
     for levels in [1, 2] {
         let boxes = if levels == 1 { vec![vec![(41, 0.1, [0.0; 3])]] } else { vec![vec![(41, 0.1, [0.0; 3])], vec![(25, 0.05, [0.8, 0.0, 0.0])]] };
-        let mut ft = FluidTree::new(flat_tree(&boxes), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, true).unwrap();
+        let mut ft = FluidTree::new(flat_tree(&boxes), FluidOptions::new(leak_eos(), 1e-10), prim, Z4cParams::default(), 0.1, true).unwrap();
         let (its, change) = ft.enable_leakage(Leakage::default()).unwrap();
         let (mut axis_err, mut worst_ratio) = (0.0f64, 0.0f64);
         let finest = ft.fluids.len() - 1;
@@ -361,7 +362,7 @@ fn an_optically_thin_gas_cools_as_the_one_zone_equations() {
         let run = |steps: usize| -> (f64, f64) {
             let boxes = vec![vec![(9, 0.1, [0.0; 3])]];
             let pr = tb.pressure_at(rho, 0.0, tb.cold_ye(rho));
-            let mut ft = FluidTree::new(flat_tree(&boxes), Eos::Tabulated(crate::eos::Tabulated::new(tb, 1e-3, ye0)), 1e-14, |_| [rho, 0.0, 0.0, 0.0, pr], Z4cParams::default(), 0.1, true).unwrap();
+            let mut ft = FluidTree::new(flat_tree(&boxes), FluidOptions::new(Eos::Tabulated(crate::eos::Tabulated::new(tb, 1e-3, ye0)), 1e-14), |_| [rho, 0.0, 0.0, 0.0, pr], Z4cParams::default(), 0.1, true).unwrap();
             ft.set_ye(|_| ye0).unwrap();
             ft.enable_leakage(Leakage::default()).unwrap();
             let f = &mut ft.fluids[0][0];
@@ -404,7 +405,7 @@ fn hot_sphere(levels: usize, leakage: Option<Leakage>) -> FluidTree {
         if rho > 1.6e-6 { [rho, 0.0, 0.0, 0.0, pressure(rho, 8.0)] } else { [1e-11, 0.0, 0.0, 0.0, 0.0] }
     };
     let boxes = if levels == 1 { vec![vec![(33, 0.1, [0.0; 3])]] } else { vec![vec![(33, 0.1, [0.0; 3])], vec![(25, 0.05, [0.2, 0.0, 0.0])]] };
-    let mut ft = FluidTree::new(flat_tree(&boxes), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, true).unwrap();
+    let mut ft = FluidTree::new(flat_tree(&boxes), FluidOptions::new(leak_eos(), 1e-10), prim, Z4cParams::default(), 0.1, true).unwrap();
     ft.set_ye_with(|_, rho, lt| model_beta_ye(rho, lt.exp())).unwrap();
     if let Some(lk) = leakage {
         ft.enable_leakage(lk).unwrap();
@@ -541,7 +542,7 @@ fn leakage_with_a_real_table() {
         let boxes = if levels == 1 { vec![vec![(41, 0.6, [0.0; 3])]] } else { vec![vec![(41, 0.6, [0.0; 3])], vec![(41, 0.3, [0.0; 3])]] };
         let mut tree = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
         tree.fill_from_adm(|x| tov.at(x).0);
-        let mut ft = FluidTree::new(tree, eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+        let mut ft = FluidTree::new(tree, FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
         let hot = crate::eos::ln(10.0);
         for f in ft.fluids.iter_mut().flatten() {
             for q in 0..f.u.len() {

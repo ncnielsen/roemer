@@ -5,10 +5,11 @@
 //!
 //!     cargo run --release -p numerical-relativity --example tov_oscillation -- \
 //!         [cowling|z4c|ccz4] [n] [h] [t_end] [every]
-use numerical_relativity::fluid::GammaLaw;
+use numerical_relativity::eos::GammaLaw;
 use numerical_relativity::fluid3d::{Fluid3d, FluidZ4c, Tov};
 use numerical_relativity::z4c::{Formulation, Z4cParams, Z_ALPHA};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::fluid_options::FluidOptions;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -19,7 +20,7 @@ fn main() {
     let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
     g.fill_from_adm(|x| tov.at(x).0);
     let eos = GammaLaw { gamma: 2.0 };
-    let fluid = Fluid3d::new(eos, &g, 1e-10, |x| tov.at(x).1);
+    let fluid = Fluid3d::new(&g, FluidOptions::new(eos, 1e-10), |x| tov.at(x).1);
     let c = (n - 1) / 2;
     let dt = 0.25 * h;
     println!("# TOV K=100 Gamma=2 rho_c=1.28e-3 (M = {:.4}, R = {:.3}), {mode}, n = {n}, h = {h}, dt = {dt}", tov.mass, tov.radius);

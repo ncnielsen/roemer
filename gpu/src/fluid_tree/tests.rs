@@ -1,10 +1,11 @@
 use super::*;
 use crate::gpu_available;
-use numerical_relativity::fluid::GammaLaw;
+use numerical_relativity::eos::GammaLaw;
 use numerical_relativity::fluid3d::{Prim5, Tov};
 use numerical_relativity::fluid_tree::stars::MovingStar;
 use numerical_relativity::refinement_tree::{FollowTarget, RefinedTree};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::fluid_options::FluidOptions;
 
 type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 const FLAT: Adm = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
@@ -86,7 +87,7 @@ fn gpu_refined_tov_matches_cpu() {
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
     for cowling in [false, true] {
-        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
         let (mut cpu, mut mirror) = (make(), make());
         let mut gpu = GpuFluidTree::new(&mirror).unwrap();
         let mut total = 0;
@@ -121,7 +122,7 @@ fn gpu_refined_sly_star_matches_cpu() {
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 0.7, o)], vec![(25, 0.35, o)]];
     for cowling in [false, true] {
-        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
         let (mut cpu, mut mirror) = (make(), make());
         let mut gpu = GpuFluidTree::new(&mirror).unwrap();
         let mut total = 0;
@@ -158,7 +159,7 @@ fn gpu_atmosphere_options_match_cpu() {
     let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.3, 0.0, 0.0], velocity: [0.2, 0.0, 0.0] };
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
-    let make = |a: Atmosphere| FluidTree::with_atmosphere(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, rho_atm, a, |x| star.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+    let make = |a: Atmosphere| FluidTree::new(tree(&boxes, |x| star.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, rho_atm).with_atmosphere(a).with_scheme(scheme), |x| star.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
     // the same without the profile (the default treatment fails at this floor: the processor's test
     // low_floor_needs_the_fallback_densities)
     let flat_floor = Atmosphere { profile: None, ..atm };
@@ -182,8 +183,7 @@ fn gpu_atmosphere_options_match_cpu() {
     let one = |a: Atmosphere| {
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| star.at(x).0);
-        let mut f = numerical_relativity::fluid3d::Fluid3d::with_atmosphere(GammaLaw { gamma: 2.0 }, &g, rho_atm, a, |x| star.at(x).1);
-        f.scheme = scheme;
+        let f = numerical_relativity::fluid3d::Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, rho_atm).with_atmosphere(a).with_scheme(scheme), |x| star.at(x).1);
         FluidZ4c { grid: g, fluid: f, params: Z4cParams::default(), eps_ko: 0.1 }
     };
     let (mut fz, mut fz0) = (one(atm), one(flat_floor));
@@ -216,7 +216,7 @@ fn gpu_refined_star_follows_and_matches_cpu() {
     let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.3, 0.0, 0.0], velocity: [0.2, 0.0, 0.0] };
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(17, 0.25, o)]];
-    let make = || FluidTree::new(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| star.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+    let make = || FluidTree::new(tree(&boxes, |x| star.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| star.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
     let (mut cpu, mut mirror) = (make(), make());
     let mut gpu = GpuFluidTree::new(&mirror).unwrap();
     let mut centre = star.position;
@@ -261,7 +261,7 @@ fn gpu_refluxing_matches_cpu() {
     let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
     for reflux in [true, false] {
         let make = || {
-            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
             f.reflux = reflux;
             f
         };
@@ -299,7 +299,7 @@ fn gpu_refined_excision_matches_cpu() {
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
     let make = || {
-        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
         f.set_excision(0.6, 0.0, o);
         f
     };
@@ -884,7 +884,7 @@ fn gpu_refined_schemes_match_cpu() {
     for scheme in every_scheme() {
         let coupled = scheme.riemann == Riemann::Hllc && scheme.positivity;
         for cowling in if coupled { vec![true, false] } else { vec![true] } {
-            let make = || FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling, scheme).unwrap();
+            let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
             let (mut cpu, mut mirror) = (make(), make());
             let mut gpu = GpuFluidTree::new(&mirror).unwrap();
             let mut total = 0;
@@ -900,7 +900,7 @@ fn gpu_refined_schemes_match_cpu() {
     let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
     let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.3, 0.0, 0.0], velocity: [0.2, 0.0, 0.0] };
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(21, 0.25, o)]];
-    let make = || FluidTree::with_scheme(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| star.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+    let make = || FluidTree::new(tree(&boxes, |x| star.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| star.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
     let (mut cpu, mut mirror) = (make(), make());
     let mut gpu = GpuFluidTree::new(&mirror).unwrap();
     let mut centre = star.position;
@@ -939,7 +939,7 @@ fn gpu_covered_cell_reset_matches_cpu() {
     let o = [0.0; 3];
     let boxes = vec![vec![(41, 0.5, o)], vec![(65, 0.25, o)]];
     let make = |cell: [usize; 3]| {
-        let mut f = FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
         let p = f.fluids[0][0].idx(cell[0], cell[1], cell[2]);
         f.fluids[0][0].u[p] = [f64::NAN; 5];
         f
@@ -979,7 +979,7 @@ fn gpu_strong_field_reset_matches_cpu() {
     // cell (3, 20, 20) of level 0 at (−8.25, 0.25, 0.25), uncovered; the excision centre 1.25 from it
     let centre = [-9.5, 0.25, 0.25];
     let make = |radius: f64, strong: Option<f64>| {
-        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
         f.set_excision(0.2, radius, centre);
         if let Some(s) = strong {
             for b in f.fluids.iter_mut().flatten() {
@@ -1025,7 +1025,7 @@ fn gpu_superluminal_faces_and_failure_ring_match_cpu() {
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
     let make = || {
-        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default().with_shift(numerical_relativity::z4c::Shift::gamma_driver(0.25)), 0.5, false).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default().with_shift(numerical_relativity::z4c::Shift::gamma_driver(0.25)), 0.5, false).unwrap();
         f.ring = Some(numerical_relativity::failure::FailureRing::new(3));
         // cell (6, 12, 12) of the finest box at (−1.375, 0.125, 0.125), moving in +x with W = 10: ρ = 1e-4, p = 1e-6
         let b = &mut f.fluids[2][0];
@@ -1120,7 +1120,7 @@ fn gpu_keep_density_matches_cpu_on_one_level() {
         let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), failed_recovery: failed, ..Atmosphere::default() };
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| tov.at(x).0);
-        let mut f = numerical_relativity::fluid3d::Fluid3d::with_atmosphere(GammaLaw { gamma: 2.0 }, &g, 1e-10, atm, |x| tov.at(x).1);
+        let mut f = numerical_relativity::fluid3d::Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_atmosphere(atm), |x| tov.at(x).1);
         // unrecoverable points (|S| ten times τ + D) at D = 5e-7, just outside the star (radius about 8: 10 points
         // from the centre)
         for (ix, iy, iz) in [(26usize, 16usize, 16usize), (16, 6, 16), (23, 23, 16)] {
@@ -1198,7 +1198,7 @@ fn gpu_failure_ring_switches_off_when_a_copy_fails() {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)]];
-    let f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+    let f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
     let mut gpu = GpuFluidTree::new(&f).unwrap();
     gpu.set_failure_ring(3);
     gpu.step(0.25).unwrap();
@@ -1229,7 +1229,7 @@ fn gpu_refined_table_star_matches_cpu() {
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 0.7, o)], vec![(25, 0.35, o)]];
     for cowling in [false, true] {
-        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
         let (mut cpu, mut mirror) = (make(), make());
         let mut gpu = GpuFluidTree::new(&mirror).unwrap();
         let mut total = 0;
@@ -1273,7 +1273,7 @@ fn gpu_ye_refluxing_matches_cpu() {
         let n = if scheme.ghost() > 2 { 21 } else { 17 };
         let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(n, 0.05, [0.2, 0.0, 0.0])]];
         let make = || {
-            let mut f = FluidTree::with_scheme(tree(&boxes, |_| FLAT), eos, 1e-10, &prim, Z4cParams::default(), 0.1, true, scheme).unwrap();
+            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme), &prim, Z4cParams::default(), 0.1, true).unwrap();
             f.set_ye(ye).unwrap();
             f
         };
@@ -1303,8 +1303,7 @@ fn hot_leaking_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, leakag
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
     let mut f = FluidTree::new(
         tree(boxes, |x| tov.at(x).0),
-        eos,
-        1e-10,
+        FluidOptions::new(eos, 1e-10),
         |x| {
             let mut q = tov.at(x).1;
             q[4] *= 1.1;
@@ -1422,8 +1421,7 @@ fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, m1: numeric
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
     let mut f = FluidTree::new(
         tree(boxes, |x| tov.at(x).0),
-        eos,
-        1e-10,
+        FluidOptions::new(eos, 1e-10),
         |x| {
             let mut q = tov.at(x).1;
             q[4] *= 1.1;
@@ -1613,7 +1611,7 @@ fn gpu_magnetised_blob_matches_cpu() {
         [1.0 + bump, 0.4, 0.05, 0.0, 1.0]
     };
     let make = || {
-        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob, Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob, Z4cParams::default(), 0.1, true).unwrap();
         f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.025), twisted(c0, 0.15)).unwrap();
         f
     };
@@ -1644,7 +1642,7 @@ fn gpu_magnetised_tov_matches_cpu() {
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)]];
     let scheme = numerical_relativity::fluid_scheme::FluidScheme { reconstruction: numerical_relativity::fluid_scheme::Reconstruction::Ppm, ..Default::default() };
     let make = || {
-        let mut f = FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
         f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.25), star_field(pc, 4.0)).unwrap();
         f
     };
@@ -1680,7 +1678,7 @@ fn gpu_strongly_magnetised_sly_star_matches_cpu() {
     for (boxes, rec, pos) in [(vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)]], Reconstruction::WenoZ, true), (vec![vec![(33, 0.5, o)]], Reconstruction::Mp5, false)] {
         let scheme = FluidScheme { reconstruction: rec, positivity: pos, ..Default::default() };
         let make = |a_b: f64| {
-            let mut f = FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true, scheme).unwrap();
+            let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
             f.enable_mhd(numerical_relativity::mhd::MhdParams::new(3.0), star_field(pc, a_b)).unwrap();
             f
         };
@@ -1777,7 +1775,7 @@ fn gpu_magnetised_table_matches_cpu() {
     let boxes = vec![vec![(25, 0.7, o)], vec![(25, 0.35, o)]];
     let scheme = FluidScheme { reconstruction: Reconstruction::Ppm, ..Default::default() };
     let make = || {
-        let mut f = FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false, scheme).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
         f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
         f
     };
@@ -1807,7 +1805,7 @@ fn gpu_magnetised_table_matches_cpu() {
     let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, positivity: true, ..Default::default() };
     let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(21, 0.05, [0.2, 0.0, 0.0])]];
     let make = || {
-        let mut f = FluidTree::with_scheme(tree(&boxes, |_| FLAT), eos, 1e-10, &prim, Z4cParams::default(), 0.1, true, scheme).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme), &prim, Z4cParams::default(), 0.1, true).unwrap();
         f.set_ye(ye).unwrap();
         f.enable_mhd(numerical_relativity::mhd::MhdParams::new(1.5 / 0.025), twisted(c0, 1.5e-3)).unwrap();
         f
@@ -1843,8 +1841,7 @@ fn gpu_magnetised_m1_star_matches_cpu() {
         let pc = tov.at([0.0; 3]).1[4];
         let mut f = FluidTree::new(
             tree(&boxes, |x| tov.at(x).0),
-            eos,
-            1e-10,
+            FluidOptions::new(eos, 1e-10),
             |x| {
                 let mut q = tov.at(x).1;
                 q[4] *= 1.1;
@@ -1891,7 +1888,7 @@ fn gpu_neutrino_limits_leave_the_magnetic_energy_alone() {
             let eos = crate::leakage::tests::leak_eos();
             let Eos::Tabulated(t) = &eos else { unreachable!() };
             let p = t.table.pressure_at(1e-4, 10f64.ln(), t.table.cold_ye(1e-4));
-            let mut f = FluidTree::new(tree(&[vec![(17, 0.1, [0.0; 3])]], |_| FLAT), eos, 1e-10, move |_| [1e-4, 0.0, 0.0, 0.0, p], Z4cParams::default(), 0.1, true).unwrap();
+            let mut f = FluidTree::new(tree(&[vec![(17, 0.1, [0.0; 3])]], |_| FLAT), FluidOptions::new(eos, 1e-10), move |_| [1e-4, 0.0, 0.0, 0.0, p], Z4cParams::default(), 0.1, true).unwrap();
             f.set_ye_with(|_, rho, lt| numerical_relativity::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
             let b0 = (20.0 * p).sqrt();
             f.enable_mhd(numerical_relativity::mhd::MhdParams::new(30.0), move |x: [f64; 3], _| [-0.5 * b0 * x[1], 0.5 * b0 * x[0], 0.0]).unwrap();
@@ -1933,7 +1930,7 @@ fn gpu_magnetised_recovery_resets_match_cpu() {
     for covered in [true, false] {
         let boxes = if covered { vec![vec![(41, 0.1, [0.0; 3])], vec![(65, 0.05, [0.0; 3])]] } else { vec![vec![(41, 0.1, [0.0; 3])]] };
         let make = || {
-            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
             field(&mut f);
             if !covered {
                 f.set_excision(0.2, 0.6, [0.0; 3]);

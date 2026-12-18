@@ -449,6 +449,7 @@ use crate::fluid3d::Prim5;
 use crate::fluid_tree::FluidTree;
 use crate::neutrinos::tests::{flat_tree, leak_eos, leak_table, pressure};
 use crate::z4c::Z4cParams;
+use crate::fluid_options::FluidOptions;
 
 /// Hot matter filling a flat box (ρ = 10⁻⁴, about 6 × 10¹³ g/cm³; T = 5 MeV with a hot spot of 10 MeV about the
 /// origin; Y_e in β-equilibrium of the composition), on one level (h = 0.1) or two (a box of h = 0.05 at
@@ -460,7 +461,7 @@ fn hot_box(levels: usize, cowling: bool, m1: Option<M1>) -> FluidTree {
         [1e-4, 0.0, 0.0, 0.0, pressure(1e-4, t)]
     };
     let boxes = if levels == 1 { vec![vec![(33, 0.1, [0.0; 3])]] } else { vec![vec![(33, 0.1, [0.0; 3])], vec![(25, 0.05, [0.2, 0.0, 0.0])]] };
-    let mut ft = FluidTree::new(flat_tree(&boxes), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, cowling).unwrap();
+    let mut ft = FluidTree::new(flat_tree(&boxes), FluidOptions::new(leak_eos(), 1e-10), prim, Z4cParams::default(), 0.1, cowling).unwrap();
     ft.set_ye_with(|_, rho, lt| crate::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
     let _ = leak_table();
     if let Some(m) = m1 {
@@ -552,7 +553,7 @@ fn m1_with_zero_rates_gives_the_run_without_neutrinos() {
 fn transport_across_a_refined_box_conserves_with_refluxing() {
     let mut out = Vec::new();
     for reflux in [true, false] {
-        let mut ft = FluidTree::new(flat_tree(&[vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.4, 0.0, 0.0])]]), leak_eos(), 1e-10, |_| [1e-11, 0.0, 0.0, 0.0, 0.0], Z4cParams::default(), 0.1, true).unwrap();
+        let mut ft = FluidTree::new(flat_tree(&[vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.4, 0.0, 0.0])]]), FluidOptions::new(leak_eos(), 1e-10), |_| [1e-11, 0.0, 0.0, 0.0, 0.0], Z4cParams::default(), 0.1, true).unwrap();
         ft.reflux = reflux;
         ft.enable_m1(M1::default()).unwrap();
         for f in ft.fluids.iter_mut().flatten() {
@@ -603,7 +604,7 @@ fn matter_at_the_tables_edge_of_ye_keeps_its_opacities() {
         [1.6e-4, 0.0, 0.0, 0.0, pressure(1.6e-4, t)]
     };
     let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(25, 0.05, [0.2, 0.0, 0.0])]];
-    let mut ft = FluidTree::new(flat_tree(&boxes), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, true).unwrap();
+    let mut ft = FluidTree::new(flat_tree(&boxes), FluidOptions::new(leak_eos(), 1e-10), prim, Z4cParams::default(), 0.1, true).unwrap();
     let ye_min = 0.01;
     ft.set_ye_with(|_, _, _| ye_min).unwrap();
     ft.radiation_only = true;
@@ -693,7 +694,7 @@ fn m1_hot_star_with_a_real_table() {
         let boxes: Vec<Vec<(usize, f64, [f64; 3])>> = if levels == 1 { vec![vec![(41, 0.6, [0.0; 3])]] } else { vec![vec![(41, 0.6, [0.0; 3])], vec![(41, 0.3, [0.0; 3])]] };
         let mut tree = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
         tree.fill_from_adm(|x| tov.at(x).0);
-        let mut ft = FluidTree::new(tree, eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+        let mut ft = FluidTree::new(tree, FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
         let hot = crate::eos::ln(10.0);
         for f in ft.fluids.iter_mut().flatten() {
             for q in 0..f.u.len() {

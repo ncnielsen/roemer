@@ -7,7 +7,7 @@
 
 use super::block::Block;
 use super::*;
-use crate::fluid::GammaLaw;
+use crate::eos::GammaLaw;
 use crate::fluid3d::Atmosphere;
 use crate::fluid_scheme::FluidScheme;
 

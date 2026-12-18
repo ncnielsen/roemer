@@ -373,7 +373,7 @@ impl EosSpec {
 /// part (validated when the run file was read).
 pub fn star_eos(gamma: f64, eos: &Option<EosSpec>) -> crate::eos::Eos {
     match eos {
-        None => crate::eos::Eos::GammaLaw(crate::fluid::GammaLaw { gamma }),
+        None => crate::eos::Eos::GammaLaw(crate::eos::GammaLaw { gamma }),
         Some(e) => e.build().expect("an equation of state checked when the run file was read"),
     }
 }
@@ -749,6 +749,12 @@ pub struct EvolutionSpec {
 }
 
 impl EvolutionSpec {
+    /// The fluid's options of this run: the equation of state `eos` and the atmosphere's density `rho_atm` (of
+    /// `[initial_data]` and `[fluid]`), the atmosphere's treatment of `[fluid.atmosphere]` and the scheme of `[fluid]`.
+    pub fn fluid_options(&self, eos: impl Into<crate::eos::Eos>, rho_atm: f64) -> crate::fluid_options::FluidOptions {
+        crate::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme)
+    }
+
     /// The atmosphere's treatment as release 0.9 read the run file: without `failed_recovery` the treatment of the
     /// releases before 0.10 (`"atmosphere"`). What the checkpoint identity of version 1 and this type's `Debug`
     /// print, so that the 0.9 strings of every run file are unchanged.
@@ -1873,7 +1879,7 @@ radius = 10.0
         let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
         let r = parse(star).unwrap();
         assert_eq!(format!("{:?}", r.initial_data), "Tov { k: 100.0, gamma: 2.0, rho_c: 0.00128, rho_atm: 1e-10, pressure_factor: 1.0, velocity: 0.0 }");
-        assert_eq!(r.initial_data.fluid_eos(), Some(crate::eos::Eos::GammaLaw(crate::fluid::GammaLaw { gamma: 2.0 })));
+        assert_eq!(r.initial_data.fluid_eos(), Some(crate::eos::Eos::GammaLaw(crate::eos::GammaLaw { gamma: 2.0 })));
         assert_eq!(parse(&format!("{star}[fluid]\neos = \"polytrope\"\n")).unwrap(), r);
         let sly = parse(&format!("{}[fluid]\neos = \"sly\"\ngamma_th = 1.8\n", star.replace("1.28e-3", "1.45e-3"))).unwrap();
         match &sly.initial_data {

@@ -16,7 +16,7 @@
 //!   stars ([`complex_scalar`], [`boson_star`]) and the Proca field of Proca stars ([`proca`]) built in. Your own matter (a scalar field, a fluid)
 //!   implements the trait; on the GPU it also supplies device functions (`numerical_relativity_gpu::GpuMatter`).
 //! - **Fluids:** general-relativistic hydrodynamics in the Valencia formulation on one level ([`fluid3d`]) and on
-//!   refined grids ([`fluid_tree`]), with higher-order numerics ([`fluid_scheme`]), piecewise-polytropic equations
+//!   refined grids ([`fluid_tree`]), set up from one [`fluid_options::FluidOptions`], with higher-order numerics ([`fluid_scheme`]), piecewise-polytropic equations
 //!   of state ([`eos`]), the atmosphere, hydro-excision and tracer particles ([`tracers`]).
 //! - **Initial data:** [`punctures`] and [`two_punctures`]: black holes (Brill–Lindquist, Bowen–York); [`xcts`]:
 //!   the extended conformal thin-sandwich equations for black holes and stars; TOV stars, boosted and superposed;
@@ -68,6 +68,8 @@ pub mod fluid;
 pub mod fluid3d;
 pub mod fluid_budget;
 pub mod fluid_cells;
+/// The fluid's options: equation of state, atmosphere and numerical scheme in one value ([`fluid_options::FluidOptions`]).
+pub mod fluid_options;
 pub mod fluid_scheme;
 pub mod fluid_tree;
 /// Binary-neutron-star initial data imported from FUKA (evaluated by the external tool `fuka-export`; roadmap 0.10).

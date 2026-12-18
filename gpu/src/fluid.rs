@@ -399,9 +399,10 @@ impl StarStepper for GpuFluidZ4c {
 
 #[cfg(test)]
 mod tests {
+    use numerical_relativity::fluid_options::FluidOptions;
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::fluid::GammaLaw;
+    use numerical_relativity::eos::GammaLaw;
     use numerical_relativity::fluid3d::Tov;
     use numerical_relativity::z4c_grid::Z4cBoundary;
 
@@ -410,7 +411,7 @@ mod tests {
         let tov = Tov::solve(100.0, 2.0, 1.28e-3);
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| tov.at(x).0);
-        let f = Fluid3d::new(GammaLaw { gamma: 2.0 }, &g, 1e-10, |x| tov.at(x).1);
+        let f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1);
         (g, f)
     }
 
@@ -480,7 +481,7 @@ mod tests {
         let make = || {
             let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             g.fill_from_adm(|x| tov.at(x).0);
-            let mut f = Fluid3d::new(GammaLaw { gamma: 2.0 }, &g, 1e-10, |x| tov.at(x).1);
+            let mut f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1);
             f.excision_lapse = 0.6;
             (g, f)
         };
@@ -527,7 +528,8 @@ mod tests {
 pub(crate) mod scheme_tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::fluid::GammaLaw;
+    use numerical_relativity::eos::GammaLaw;
+    use numerical_relativity::fluid_options::FluidOptions;
     use numerical_relativity::fluid3d::Tov;
     use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
     use numerical_relativity::z4c_grid::Z4cBoundary;
@@ -568,8 +570,7 @@ pub(crate) mod scheme_tests {
         let make = |scheme: FluidScheme| {
             let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             g.fill_from_adm(|x| tov.at(x).0);
-            let mut f = Fluid3d::new(GammaLaw { gamma: 2.0 }, &g, 1e-10, |x| tov.at(x).1);
-            f.scheme = scheme;
+            let f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| tov.at(x).1);
             (g, f)
         };
         let dt = 0.25 * h;
@@ -610,8 +611,7 @@ pub(crate) mod scheme_tests {
             let run_cpu = |pp: bool| {
                 let mut g = Z4cGrid::new(n, 0.1, Z4cBoundary::Sommerfeld);
                 g.fill_from_adm(flat);
-                let mut f = Fluid3d::new(GammaLaw { gamma: 5.0 / 3.0 }, &g, 1e-12, slab);
-                f.scheme = FluidScheme { reconstruction, riemann: Riemann::Hllc, positivity: pp };
+                let f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-12).with_scheme(FluidScheme { reconstruction, riemann: Riemann::Hllc, positivity: pp }), slab);
                 (g, f)
             };
             let (g, mut f) = run_cpu(true);

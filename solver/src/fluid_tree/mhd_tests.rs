@@ -3,10 +3,11 @@
 //! levels, the field turned off reproducing the hydrodynamics bit for bit, and a magnetised TOV star.
 
 use super::*;
-use crate::fluid::GammaLaw;
+use crate::eos::GammaLaw;
 use crate::fluid3d::Tov;
 use crate::mhd::MhdParams;
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+use crate::fluid_options::FluidOptions;
 
 const FLAT: ([f64; 6], [f64; 6], f64, [f64; 3]) = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
 
@@ -98,7 +99,7 @@ fn interface_flux_mismatch(f: &FluidTree, l: usize, c: usize) -> f64 {
 fn a_magnetised_blob_crosses_a_refined_box() {
     let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
     let c0 = [-0.4, 0.0, 0.0];
-    let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob(c0, [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+    let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob(c0, [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
     f.enable_mhd(MhdParams::new(1.5 / 0.025), twisted(c0, 0.15)).unwrap();
     let (e0, d0, _, bmax0) = f.magnetic_diagnostics();
     println!("initial: E_mag {e0:.4e}, max|div B| {d0:.1e}, max|B| {bmax0:.3}");
@@ -128,7 +129,7 @@ fn a_magnetised_blob_crosses_a_refined_box() {
 fn a_zero_field_is_the_hydrodynamics_bit_for_bit() {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
     let boxes = vec![vec![(25, 1.0, [0.0; 3])], vec![(25, 0.5, [0.0; 3])]];
-    let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+    let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
     let mut a = make();
     let mut b = make();
     b.enable_mhd(MhdParams::new(1.5 / 0.25), |_, _| [0.0; 3]).unwrap();
@@ -164,7 +165,7 @@ fn star_field(tov: &Tov, a_b: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync 
 fn a_magnetised_tov_star_stays_in_equilibrium() {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
     let boxes = vec![vec![(41, 0.5, [0.0; 3])], vec![(41, 0.25, [0.0; 3])]];
-    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
     let dt = 0.125;
     let params = MhdParams::new(1.5 / dt);
     // the amplitude for a largest b²/(2p) of 10⁻³ (b² ∝ A_b², so one trial fixes it)
@@ -181,7 +182,7 @@ fn a_magnetised_tov_star_stays_in_equilibrium() {
         }
         r
     };
-    let mut trial = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+    let mut trial = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
     trial.enable_mhd(params, star_field(&tov, 1.0)).unwrap();
     let a_b = (1e-3 / ratio(&trial)).sqrt();
     f.enable_mhd(params, star_field(&tov, a_b)).unwrap();
@@ -247,7 +248,7 @@ fn a_magnetised_star_from_an_ideal_gas_table_is_the_gamma_law_star() {
         let dt = 0.25 * h;
         let params = MhdParams::new(1.5 / dt);
         let make = |eos: crate::eos::Eos, a_b: f64| {
-            let mut f = FluidTree::with_scheme(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true, scheme).unwrap();
+            let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
             f.enable_mhd(params, star_field(&tov, a_b)).unwrap();
             f
         };
@@ -330,7 +331,7 @@ fn d_ye_with_the_field_is_conserved_on_refined_levels() {
     for (scheme, uniform) in [(FluidScheme::default(), false), (FluidScheme { reconstruction: Reconstruction::WenoZ, positivity: true, ..Default::default() }, false), (FluidScheme::default(), true)] {
         let n = if scheme.ghost() > 2 { 21 } else { 17 };
         let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(n, 0.05, [0.2, 0.0, 0.0])]];
-        let mut f = FluidTree::with_scheme(tree(&boxes, |_| FLAT), eos, 1e-10, &prim, Z4cParams::default(), 0.1, true, scheme).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme), &prim, Z4cParams::default(), 0.1, true).unwrap();
         f.set_ye(|x| {
             if uniform {
                 return 0.3;
@@ -466,7 +467,7 @@ fn a_magnetised_hot_star_with_m1_neutrinos() {
             q[4] *= 1.1;
             q
         };
-        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, prim, Z4cParams::default(), 0.1, false).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10), prim, Z4cParams::default(), 0.1, false).unwrap();
         f.set_ye_with(|_, rho, lt| crate::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
         if let Some(a) = a_b {
             f.enable_mhd(MhdParams::new(1.5 / dt), move |x: [f64; 3], p: f64| {
@@ -569,7 +570,7 @@ fn magnetised_hot_box(beta_inv: f64, neutrinos: impl FnOnce(&mut FluidTree)) -> 
     use crate::neutrinos::tests::{flat_tree, leak_eos, pressure};
     let p = pressure(1e-4, 10.0);
     let prim = move |_: [f64; 3]| -> Prim5 { [1e-4, 0.0, 0.0, 0.0, p] };
-    let mut f = FluidTree::new(flat_tree(&[vec![(17, 0.1, [0.0; 3])]]), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, true).unwrap();
+    let mut f = FluidTree::new(flat_tree(&[vec![(17, 0.1, [0.0; 3])]]), FluidOptions::new(leak_eos(), 1e-10), prim, Z4cParams::default(), 0.1, true).unwrap();
     f.set_ye_with(|_, rho, lt| crate::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
     if beta_inv > 0.0 {
         // b² = B² at rest: B = √(2 p beta_inv); A = B (−y, x, 0)/2
@@ -653,7 +654,7 @@ fn leakage_cooling_leaves_the_magnetic_energy_alone() {
 fn a_failed_magnetised_recovery_in_a_covered_cell_is_reset_not_fatal() {
     let boxes = vec![vec![(41, 0.1, [0.0; 3])], vec![(65, 0.05, [0.0; 3])]];
     let make = || {
-        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
         f.enable_mhd(MhdParams::new(1.5 / 0.025), twisted([0.0; 3], 0.15)).unwrap();
         f
     };
@@ -697,7 +698,7 @@ fn a_failed_magnetised_recovery_in_the_strong_field_is_reset_not_fatal() {
     let boxes = vec![vec![(41, 0.1, [0.0; 3])]];
     let r_exc = 0.6;
     let run = |i: usize, strong: Option<f64>| -> (Result<(), String>, u64) {
-        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
         f.enable_mhd(MhdParams::new(1.5 / 0.025), twisted([0.0; 3], 0.15)).unwrap();
         f.set_excision(0.2, r_exc, [0.0; 3]);
         if let Some(s) = strong {
@@ -744,7 +745,7 @@ fn the_magnetised_recovery_after_the_neutrino_exchange_fails_no_more_often() {
     let p_min = (0..64).map(|k| prim([(k % 4) as f64 * 0.1 - 0.15, ((k / 4) % 4) as f64 * 0.1 - 0.15, 0.0])[4]).fold(f64::INFINITY, f64::min);
     let b0 = (20.0 * p_min).sqrt();
     let make = |nu: u8| {
-        let mut f = FluidTree::new(flat_tree(&[vec![(9, 0.1, [0.0; 3])]]), leak_eos(), 1e-10, prim, Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(flat_tree(&[vec![(9, 0.1, [0.0; 3])]]), FluidOptions::new(leak_eos(), 1e-10), prim, Z4cParams::default(), 0.1, true).unwrap();
         f.set_ye_with(|_, rho, lt| crate::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
         f.enable_mhd(MhdParams::new(30.0), move |x: [f64; 3], _| [-0.5 * b0 * x[1], 0.5 * b0 * x[0], 0.0]).unwrap();
         match nu {
