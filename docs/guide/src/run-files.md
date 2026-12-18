@@ -221,6 +221,8 @@ reset_below = 1e-6       # failed recoveries below this density become atmospher
 cold_below = 1e-4        # ... below this one take the cold recovery (default 1e6 rho_atm)
 pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
 profile = { r0 = 60.0, power = 3 }   # a floor falling off beyond r0 (default: none)
+rho_floor = "table"      # 0.10: the profile never below this density ("table": the table's lowest; default: none)
+temperature_power = 0.4  # 0.10, a table: T_atm (r0/r)^this beyond r0, never below the table's lowest (default: none)
 failed_recovery = "keep_density"     # below reset_below: "keep_density" (D kept; the default since 0.10)
                                      # or "atmosphere" (the default before 0.10)
 ```

@@ -338,6 +338,27 @@ failed_recovery = "keep_density"     # below reset_below: "keep_density" (defaul
   `rho_atm` within `r0`, `rho_atm` (r0/r)^power beyond, as the Einstein Toolkit's GRHydro does with
   `atmo_falloff_radius` and `atmo_falloff_power`. A power above 3 keeps the atmosphere's mass finite however large
   the grid; with a power of 3 it grows only with the logarithm of the grid's size.
+- `rho_floor` (*new in 0.10*) bounds the profile below: beyond `r0` the floor is max(`rho_atm` (r0/r)^power,
+  `rho_floor`). With a tabulated equation of state `rho_floor = "table"` takes the table's lowest density, as Wen et
+  al. 2026 (arXiv:2605.30548, eq. 4) write ρ_atm = max(ρ* (r*/r)⁶, min ρ_EOS). With a table, a profile that falls
+  below the table's lowest density inside level 0 (at its farthest corner) and has no `rho_floor` is refused: the
+  equation of state would be evaluated off its edge there. Default: no bound, as before.
+- `temperature_power` (*new in 0.10*, a table only) lowers the atmosphere's temperature with the profile:
+  T_atm (r0/r)^temperature_power beyond `r0`, never below the table's lowest temperature (Wen et al. 2026, eq. 6,
+  with 0.4). `[fluid.eos] atm_temperature` is T_atm within `r0`. The atmosphere's pressure, the cold recovery and
+  the keep-density correction all take the local temperature. Why: at fixed T a table's trapped photons give
+  ε_rad = 4σT⁴/(cρ), which grows without bound as the floor falls. Default: T_atm everywhere.
+
+```toml
+[fluid.atmosphere]                     # the paper's atmosphere (Wen et al. 2026, eqs. 4 and 6)
+rho_atm = 9.99e-14                     # rho* = 6.17e4 g/cm³
+profile = { r0 = 50.11, power = 6.0 }  # r* = 74 km
+rho_floor = "table"
+temperature_power = 0.4                # with [fluid.eos] atm_temperature = 0.01 (T* in MeV)
+```
+
+  Both are the same operations on the processor and the GPU (`fl_atm_rho`, `fl_atm_lt`), bit for bit; files
+  without the keys give the numbers they gave before and keep their checkpoint identities.
 - `threshold` is the factor of the reset. GR-Athena++ uses 1, BAM 100.
 - `failed_recovery` (*since 0.9.3; default `"keep_density"` since 0.10*) says what a failed recovery below
   `reset_below` gives. `"atmosphere"`, the default of the releases before 0.10, resets the cell to the atmosphere at

@@ -14,10 +14,9 @@ freely to the paper's authors (D16).
 **Status (18 Dec 2026).** Planned; nothing has been evolved. The inputs are being made (`data_recipe/`): the table
 (`data_recipe/README.md`, steps 1–2) and FUKA 3.0's resolution-11 solution of the binary (step 4; FUKA 3.0 is used
 since the Author's decision of 18 Dec 2026 unless it is off by more than 10⁻⁴ at resolution 11,
-`data_recipe/FUKA3_COMPARISON.md`). The run files are in `runs/`. **Two things in the software must change before the
-coarse run** (see [Before the coarse run](#before-the-coarse-run)): `roemer` refuses `[neutrinos]` with FUKA data
-(so the run files do not pass `roemer check` yet), and the atmosphere's fall-off has no lower bound at the table's
-lowest density.
+`data_recipe/FUKA3_COMPARISON.md`). The run files are in `runs/`. The software gaps found when the files were written (`[neutrinos]` refused with FUKA data, no lower bound of the
+atmosphere's fall-off) are closed (18 Dec 2026); the run files take the paper's atmosphere and pass `roemer check`
+without data (see [Before the coarse run](#before-the-coarse-run)).
 
 ## The paper
 
@@ -88,17 +87,12 @@ Deviations, and why:
 3. **Time stepping.** The fluid, the field and M1 take the cell-centred fluid's third-order TVD Runge–Kutta step with
    Berger–Colella refluxing (Courant 0.25), the spacetime RK4; the paper takes RK4 on Carpet's vertex grids with CFL
    0.35, and a second-order semi-implicit step for M1.
-4. **The atmosphere's lower bound.** Our table has no Timmes extension (it ends at 114 g/cm³; the extension is
-   `data_recipe/README.md`, "The low-density extension", not yet scripted), and `[fluid.atmosphere] profile` falls as
-   ρ*(r*/r)ⁿ without stopping at the table's lowest density (`Atmosphere::rho_at`, `solver/src/fluid3d.rs`). With
-   n = 6 the floor would leave the table at 211 km and the EOS would then be evaluated at its edge. So the run files
-   take the largest power that keeps the floor inside the table out to the grid's corner: n = 1.76 (coarse), 1.67
-   (medium), 1.78 (fine). The floor is then higher than the paper's beyond 74 km: at 740 km about 10³ g/cm³ against
-   the paper's 6×10⁻² g/cm³. It holds about 10⁻⁵ M☉ of rest mass on the whole grid (the paper's ejecta: about
-   10⁻² M☉), but it is denser in front of the outflow. With a lower bound in the software the files take n = 6.
-5. **The atmosphere's temperature** is a constant 0.01 MeV (`[fluid.eos] atm_temperature`), not T*(r*/r)^0.4: the
-   fall-off has no key. Our floor's higher density keeps ε_rad = 4σT⁴/(cρ), the paper's reason for the fall-off,
-   small.
+4. **The atmosphere** is the paper's (eqs. 4 and 6): `profile = { r0 = 50.11, power = 6.0 }`, `rho_floor = "table"`,
+   `temperature_power = 0.4`. Our table has no Timmes extension (it ends at 114 g/cm³; the extension is
+   `data_recipe/README.md`, "The low-density extension", not yet scripted), so the floor stops at 114 g/cm³ from
+   211 km on where the paper's continues to 10⁻³ g/cm³ (at 740 km: 114 against the paper's 6×10⁻² g/cm³); the
+   temperature reaches the table's lowest only beyond the grid.
+5. *(was: the atmosphere's temperature; now as the paper's, deviation 4.)*
 6. **The recovery** has no Newman & Hamlin fallback (the cold recovery takes its place; the magnetic-field chapter,
    "Not yet"); a failed low-density recovery is reset to the atmosphere (`keep_density` is not available with the
    field).
@@ -185,24 +179,14 @@ merger and of the polar outflow.
 
 ## Before the coarse run
 
-1. **`[neutrinos]` with FUKA data** (blocker). `NeutrinoPiece::check` (`solver/src/neutrinos/piece.rs`) accepts a
-   table only from `kind = "tov"` or `"stars"`, so every file here fails `roemer check` and `roemer fuka-points` with
-   "[neutrinos] m1 needs a tabulated equation of state … (with initial_data kind = "tov" or "stars")", although
-   `[fluid.eos] kind = "tabulated"` with FUKA data is accepted elsewhere (`solver/src/runfile.rs`: "FUKA data are").
-   The check should also accept `initial_data.imported()` with `fuka.eos.table` set, with a test that a FUKA binary
-   with a table and M1 runs (processor and GPU). Without `[neutrinos]` the three files pass `roemer check` (checked
-   18 Dec 2026 on the laptop with another table in the APRLDP file's place: memory as in the table above; the coarse
-   file's boxes were laid out and nest, the medium and fine files' were not, for lack of memory there (26 and 46 GB):
-   `roemer check` on iconia lays them out).
-2. **The atmosphere's lower bound** (deviation 4): `max(ρ*(r*/r)ⁿ, min ρ_table)` as the paper's eq. 4, on the
-   processor and the GPU (`fl_atm_rho`); then `power = 6`. Optional: T_atm's fall-off (eq. 6).
+1. *Done (18 Dec 2026):* `[neutrinos]` with FUKA data and a table (processor test and GR33, emulated).
+2. *Done (18 Dec 2026):* the atmosphere's lower bound and T_atm's fall-off (`rho_floor`, `temperature_power`, processor
+   and GPU); the files take power 6.
 3. **The GPU tests of the field, the table and M1 on the card** (GF16–GF25, GR23–GR27 have run only emulated, the
    chapters' "on the card still to run").
 4. The star centres from `fuka-export-v3 --centres` into the run file (the files hold ±15.2374, 22.5 km, the values
    before eccentricity reduction).
-5. Minor: `roemer check` describes a field set by `e_mag` as "B = 0" (`solver/src/runner.rs`, the description
-   matches only `a_b` and `b_max`); the amplitude itself is set from `e_mag` when the run starts (magnetic-field
-   chapter).
+5. *Done (18 Dec 2026):* `roemer check` describes a field set by `e_mag`.
 
 ## Running it
 
