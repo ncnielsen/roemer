@@ -147,7 +147,7 @@ pub fn check_keys(t: &toml::Table, sec: &str, what: &str, keys: &[KeySpec], skip
 /// The run-file values an extension's initial data are filled with ([`InitialData::fill_tree`]).
 pub struct FillCx<'a> {
     pub rf: &'a RunFile,
-    /// `[gauge] initial_lapse`: one, or pre-collapsed (ψ⁻²) where the data have a conformal factor.
+    /// `[gauge] initial`: one, or pre-collapsed (ψ⁻²) where the data have a conformal factor.
     pub lapse: InitialLapse,
 }
 
@@ -160,7 +160,7 @@ pub trait InitialData: Send + Sync {
     fn matter(&self) -> Option<Arc<dyn Matter>> {
         None
     }
-    /// The objects' positions, for chains of boxes (`[grid] chains_from`); empty when there are none.
+    /// The objects' positions, for chains of boxes (`[grid.chains]`); empty when there are none.
     fn positions(&self) -> Vec<[f64; 3]> {
         Vec::new()
     }
@@ -239,7 +239,7 @@ pub struct InitialDataEntry {
     pub keys: &'static [KeySpec],
     /// The systems that evolve these data (an extension's: [`SystemKind::VacuumTree`] in 0.10).
     pub systems: &'static [SystemKind],
-    /// The GPU backend can evolve them (`[evolution] device = "gpu"` allowed): their matter is one the GPU crate
+    /// The GPU backend can evolve them (`[device] kind = "gpu"` allowed): their matter is one the GPU crate
     /// knows (vacuum, `Maxwell`, `MaxwellCleaning`, `ComplexScalarField`, `ProcaField`).
     pub gpu: bool,
     pub doc: &'static str,
@@ -271,7 +271,7 @@ pub struct SectionEntry {
     pub keys: &'static [KeySpec],
     /// The systems it applies to.
     pub systems: &'static [SystemKind],
-    /// The GPU backend can evolve what it sets up (`[evolution] device = "gpu"` allowed): the matter it supplies, if
+    /// The GPU backend can evolve what it sets up (`[device] kind = "gpu"` allowed): the matter it supplies, if
     /// any, is one the GPU crate knows (`Maxwell`, `MaxwellCleaning`).
     pub gpu: bool,
     pub doc: &'static str,
@@ -560,7 +560,7 @@ impl Registry {
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
             if rf.evolution.device == "gpu" && !e.gpu {
-                return Err(format!("[evolution] device = \"gpu\": initial data kind \"{kind}\" run on the processor only (its entry does not declare GPU support)"));
+                return Err(format!("[device] kind = \"gpu\": initial data kind \"{kind}\" run on the processor only (its entry does not declare GPU support)"));
             }
         }
         for (name, p) in self.physics_of(rf)? {
@@ -569,7 +569,7 @@ impl Registry {
         for name in rf.sections.keys() {
             let e = self.section_entry(name).ok_or_else(|| self.unknown_section(name))?;
             if rf.evolution.device == "gpu" && !e.gpu {
-                return Err(format!("[evolution] device = \"gpu\": [{name}] runs on the processor only (its entry does not declare GPU support)"));
+                return Err(format!("[device] kind = \"gpu\": [{name}] runs on the processor only (its entry does not declare GPU support)"));
             }
             if !e.systems.contains(&system) {
                 return Err(format!("[{name}] applies to {} runs, and this file runs as {}", systems_text(e.systems), system.name()));

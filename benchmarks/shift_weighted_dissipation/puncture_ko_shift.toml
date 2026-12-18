@@ -14,7 +14,7 @@
 # M_irr agrees to 2e-5 at every time. No gain here: our advection is upwinded, which already carries the same
 # amount of shift-proportional dissipation (the paper's Eq. 71), so the weight doubles it rather than adding it to a
 # centred stencil as in the paper.
-format = 2
+format = 3
 [grid]
 spacing = 0.5
 points = 33
@@ -25,7 +25,7 @@ kind = "punctures"
 mass = 1.0
 position = [0.03125, 0.03125, 0.03125]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre-collapsed"
 [evolution]
 t_end = 12.0
 dissipation = 0.1

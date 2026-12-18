@@ -35,7 +35,7 @@ fn run_files() -> Vec<PathBuf> {
     for s in std::fs::read_dir(root().join("studies")).unwrap().flatten() {
         walk(&s.path().join("runs"), &mut files);
     }
-    files.retain(|f| numerical_relativity::runfile::is_format_2(&std::fs::read_to_string(f).unwrap()));
+    files.retain(|f| numerical_relativity::runfile::is_run_file(&std::fs::read_to_string(f).unwrap()));
     files.sort();
     files
 }
@@ -101,12 +101,24 @@ fn fluid_file(name: &str, fl: &str) -> RunFile {
         text = text.replace("[evolution]\n", "[evolution]\ncowling = true\n");
     }
     text += fl;
-    numerical_relativity::runfile::parse(&text).unwrap_or_else(|e| panic!("{text}\n{e}"))
+    parse_both(&text)
 }
 
 fn gauge_file(g: &str, ev: &str) -> RunFile {
     let text = BASE.replace("[evolution]\n", &format!("[gauge]\n{g}[evolution]\n{ev}"));
-    numerical_relativity::runfile::parse(&text).unwrap_or_else(|e| panic!("{text}\n{e}"))
+    parse_both(&text)
+}
+
+/// A format-2 text parsed, and its upgrade to format 3 (cleanup B8) parsed too: the same run file (and so the same
+/// identities).
+fn parse_both(text: &str) -> RunFile {
+    let rf = numerical_relativity::runfile::parse(text).unwrap_or_else(|e| panic!("{text}\n{e}"));
+    let up = numerical_relativity::runfile::upgrade::upgrade_2_to_3(text).unwrap();
+    assert!(up.notes.is_empty(), "{text}: {:?}", up.notes);
+    let rf3 = numerical_relativity::runfile::parse(&up.text).unwrap_or_else(|e| panic!("{}\n{e}", up.text));
+    assert_eq!(rf3, rf, "{text}\nupgraded:\n{}", up.text);
+    assert_eq!(line(&rf3, true), line(&rf, true));
+    rf
 }
 
 fn record_path() -> PathBuf {
@@ -131,7 +143,16 @@ fn current() -> Vec<(String, String)> {
     let mut out = Vec::new();
     for f in run_files() {
         let name = f.strip_prefix(root()).unwrap().display().to_string();
-        let rf = numerical_relativity::runfile::parse(&std::fs::read_to_string(&f).unwrap()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        // A run file whose external data (an EOS table, say) are not in the repository can't be parsed here:
+        // skip it with a note (the frontier study's table is 1.1 GB and lives outside the repository).
+        let rf = match numerical_relativity::runfile::parse(&std::fs::read_to_string(&f).unwrap()) {
+            Ok(rf) => rf,
+            Err(e) if e.contains("No such file or directory") => {
+                println!("{name}: skipped, its data are not in the repository ({e})");
+                continue;
+            }
+            Err(e) => panic!("{name}: {e}"),
+        };
         out.push((name, line(&rf, false)));
     }
     for (name, g, ev) in gauges() {

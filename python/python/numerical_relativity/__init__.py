@@ -1,7 +1,7 @@
 """Numerical relativity from Python.
 
 The Python interface to Roemer, the numerical-relativity software (https://numericalsolution.com): check and run
-format-2 run files, read their results as NumPy arrays, and analyse gravitational waveforms. The simulations
+format-3 run files (format 2 too), read their results as NumPy arrays, and analyse gravitational waveforms. The simulations
 themselves run in the compiled Rust code, on the processor or on a GPU (CUDA or HIP), exactly as with the
 ``roemer`` program; the results are the same bit for bit.
 
@@ -133,7 +133,7 @@ def version() -> str:
 def extensions() -> list:
     """The extensions built in, as a list of ``(name, description)`` pairs.
 
-    Extensions add pieces to format-2 run files or read run files of other formats (another program's); the Python module is built without them unless built with their cargo features. Boson and Proca stars, FUKA data, tabulated equations of state and ``[neutrinos]`` are
+    Extensions add pieces to format-3 run files or read run files of other formats (another program's); the Python module is built without them unless built with their cargo features. Boson and Proca stars, FUKA data, tabulated equations of state and ``[neutrinos]`` are
     built in and need none.
     """
     return _core.extensions()
@@ -181,7 +181,7 @@ def _read_run_file(path, text: Optional[str], name: Optional[str], caller: str) 
 
 @dataclass(frozen=True)
 class Grid:
-    """The ``[grid]`` of a format-2 run file, as :func:`check` reports it.
+    """The ``[grid]`` of a run file, as :func:`check` reports it.
 
     ``levels`` levels of ``points`` points per side, the coarsest with ``spacing``, the finest with
     ``finest_spacing``; ``centre``; ``periodic``; whether the refined boxes ``follow`` the punctures or stars, are
@@ -208,7 +208,7 @@ class Check:
     name:
         The run's name (the file name without extension, or ``name=``).
     format:
-        ``"format 2"``, or the name of the extension that reads the file.
+        ``"format 3"`` (``"format 2"`` for a file of that format), or the name of the extension that reads the file.
     kind:
         The initial data's ``kind`` (``"tov"``, ``"punctures"``, ``"boson_star"``, …; ``None`` for an extension's
         file).
@@ -220,7 +220,7 @@ class Check:
     memory_gb, available_gb:
         The processor memory the run needs, and what this machine has available (Linux), in GB.
     device:
-        The run file's ``[evolution] device``.
+        The run file's ``[device] kind``.
     observers, sections:
         The observers' kinds, in order, and the tables of the run file's extensions and modules (``neutrinos``, …).
     warnings:
@@ -314,17 +314,17 @@ def run(
     *,
     text: Optional[str] = None,
 ) -> Path:
-    """Run a format-2 run file, as ``roemer run`` does, and return the path of its HDF5 output.
+    """Run a run file (format 3, or format 2), as ``roemer run`` does, and return the path of its HDF5 output.
 
     Parameters
     ----------
     path:
-        The run file (``format = 2``). :class:`FileNotFoundError` when there is no such file.
+        The run file (``format = 3``; ``format = 2`` is read as its upgrade). :class:`FileNotFoundError` when there is no such file.
     out:
         The output folder: the results go to ``out/<name>.h5``, checkpoints to ``out/checkpoints/``. A run
         started again with the same run file resumes from its checkpoint.
     device:
-        ``None`` (the run file's ``[evolution] device``; a GPU run falls back to the processor, with a progress
+        ``None`` (the run file's ``[device] kind``; a GPU run falls back to the processor, with a progress
         line, when no GPU is present), ``"cpu"`` or ``"gpu"`` (:class:`DeviceError` without a GPU). The results
         are the same on both, bit for bit.
     progress:

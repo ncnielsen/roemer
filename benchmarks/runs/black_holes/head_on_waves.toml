@@ -3,7 +3,7 @@
 #   roemer waves head_on_waves.h5 --mass 1 --out head_on_waves.csv
 # (radiated energy per radius and extrapolated to infinity, the strain). The psi4 observer at r = 10 gives
 # the energy from the flux through the sphere, for comparison.
-format = 2
+format = 3
 [grid]
 spacing = 0.5
 points = 65
@@ -17,10 +17,11 @@ position = [0.03125, 0.03125, 1.03125]
 mass = 0.5
 position = [0.03125, 0.03125, -0.96875]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre-collapsed"
 [evolution]
 t_end = 40.0
-device = "gpu"
+[device]
+kind = "gpu"
 [[observe]]
 kind = "waves"
 every = 0.25

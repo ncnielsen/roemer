@@ -274,7 +274,7 @@ pub const Z_ALPHA: usize = 18;
 pub const Z_BETA: usize = 19;
 
 /// The formulation of the Einstein equations (roadmap 1g; design note `02_design/ccz4_option.md`; run-file key
-/// `[gauge] scheme`, which format 3 renames). Z4c, CCZ4 and Z4cc evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ,
+/// `[evolution] formulation`, `[gauge] scheme` in run-file format 2). Z4c, CCZ4 and Z4cc evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ,
 /// Γ̂, α, β) and agree wherever the Z4 constraints Θ = 0, Γ̂ = Γ̃ hold; they differ in the constraint terms they keep.
 /// BSSN (roadmap 2g-b) keeps the same 22 fields with Θ held at 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -322,7 +322,7 @@ impl Formulation {
 #[deprecated(since = "0.10.0", note = "renamed to `Formulation`")]
 pub type Scheme = Formulation;
 
-/// Constraint damping of the Z4 formulations (Gundlach et al. 2005; run-file keys `[gauge] kappa1`, `kappa2`):
+/// Constraint damping of the Z4 formulations (Gundlach et al. 2005; run-file keys `[evolution.damping] kappa1`, `kappa2`):
 /// κ₁ ≥ 0 damps the constraints at the rate of about κ₁, κ₂ adjusts the Θ equation. BSSN has none (both 0).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Damping {

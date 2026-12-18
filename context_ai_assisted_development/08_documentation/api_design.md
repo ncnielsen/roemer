@@ -423,3 +423,23 @@ vector potential from the pressure, the leakage's optical depths from sweeps, M1
 `enable_mhd`, `enable_leakage`, `enable_m1`, and the hydro-excision is set while the run goes (`set_excision`).
 Until 0.9: `new`/`with_scheme`/`with_atmosphere` ladders of up to nine positional arguments (the `with_*` remain one
 release, deprecated) and `fluid::GammaLaw` (a deprecated alias for one release). Run-file keys unchanged (B8).
+
+### Run files, format 3 (cleanup B8, release 0.10)
+
+Format 3 is format 2 with its keys where they belong; nothing added or removed, and the parsed `RunFile` is the
+same, so the checkpoint identities (computed from the parse) are the same. Format 2 is read through its upgrade
+(`runfile::upgrade::upgrade_2_to_3`, on the text with `toml_edit`, comments kept); `roemer upgrade` writes it.
+
+| Format 2 | Format 3 |
+|---|---|
+| `[gauge] scheme`, `kappa1`, `kappa2` | `[evolution] formulation`, `[evolution.damping] kappa1`, `kappa2` |
+| `[gauge] initial_lapse`, `[initial_data] initial_gauge` | `[gauge] initial` = `"one"`, `"pre-collapsed"`, `"from-data"` |
+| `rho_atm` in `[initial_data]` (or the XCTS star's table) | `[fluid.atmosphere] rho_atm` |
+| `[grid] adaptive = true` + keys; `chains_from`, `chain_points`, `common_points` | `[grid.adaptive]` (`every`, `from`, …); `[grid.chains]` (`from`, `points`, `common_points`) |
+| tov `velocity`; xcts `[[initial_data.black_hole]]` | `radial_velocity`; `[[initial_data.puncture]]` |
+| `[evolution] device` | `[device] kind` (outside the identity) |
+
+`runfile::upgrade::MOVES` lists every move (data, for the messages that name a key's new place); the registry's
+built-in tables list format 3's keys. Two format-2 combinations without meaning that were part of the identity
+(`initial_lapse = "pre-collapsed"` with the data's gauge, `chain_points` without `chains_from`) are kept when a
+format-2 file is read (`upgrade::Compat`) and left out of the upgraded text with a note.

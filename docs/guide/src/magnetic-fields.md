@@ -122,7 +122,7 @@ parent edge, Φ̃ by injection. Because the child's boundary edges were moved by
 restriction is the refluxing of the induction equation (the parent's boundary edges get the time integral of the
 fine electric fields, as the corrected EMFs of constrained-transport refinement do), and B̃ on both sides of the
 interface agrees to round-off (test below). D, S_i and τ are refluxed with Berger & Colella's registers as before,
-now with the magnetised fluxes. Boxes that move (`follow`, `chains_from`) keep the magnetic state of the cells they
+now with the magnetised fluxes. Boxes that move (`follow`, `[grid.chains]`) keep the magnetic state of the cells they
 held and prolong the rest from the new parent.
 
 On level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active region after every stage, as
@@ -164,7 +164,7 @@ as the star is resolved.
 The `fields` observer writes the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells'
 ∇·B̃), averaged to the points as the fluid's fields ([Output reference](outputs.md#3d-output-and-films-the-fields-observer));
 asking for them without `mhd = true` is refused. `mhd = true` needs stars (`tov`, `stars`, `lorene`) and the HLLE Riemann solver (HLLC
-remains for hydrodynamics); it runs on the processor and, with `device = "gpu"`, on the card. A one-level `tov` run with `mhd = true` runs on
+remains for hydrodynamics); it runs on the processor and, with `[device] kind = "gpu"`, on the card. A one-level `tov` run with `mhd = true` runs on
 the cell-centred fluid (one box) instead of the vertex-centred one, so its hydrodynamics differs from the one-level
 run without the field at truncation level.
 
@@ -174,7 +174,7 @@ active cells not covered by a finer box).
 
 ## On the GPU
 
-With `device = "gpu"` the field runs on the card (`gpu/src/mhd.cu`, compiled after the fluid's kernels), every
+With `[device] kind = "gpu"` the field runs on the card (`gpu/src/mhd.cu`, compiled after the fluid's kernels), every
 operation as on the processor (no fused multiply-add), so the output equals a processor run's bit for bit: the
 curl and the cell fields, the recovery with Brent's method, the faces with the field, the electric fields at the
 edges, the gauge, the prolongation and restriction of A and Φ̃ between levels. Boxes that move are rebuilt on the

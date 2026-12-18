@@ -4,13 +4,14 @@
 # merger at roughly 160 M. One chain of boxes per black hole (roadmap 2i), horizons with spin (2k), Ψ₄ modes at three
 # radii (2j), on the GPU. Observers as learned from binary_p13808: the individual horizons on level 6 (they outgrow
 # the finest box), constraints in a shell outside the black holes.
-format = 2
+format = 3
 [grid]
 spacing = 2.0
 points = 81
 levels = 7
-chains_from = 4
-chain_points = 45
+[grid.chains]
+from = 4
+points = 45
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
@@ -22,10 +23,11 @@ mass = 0.483
 position = [-3.257, 0.0, 0.0]
 momentum = [0.0, -0.133, 0.0]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre-collapsed"
 [evolution]
 t_end = 250.0
-device = "gpu"
+[device]
+kind = "gpu"
 [[observe]]
 kind = "track"
 every = 1.0

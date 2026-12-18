@@ -32,29 +32,14 @@ const GRID: &[KeySpec] = &[
     k("boundary", Text, "\"radiative\" or \"periodic\""),
     k("follow", Text, "a puncture number or \"mean\": the boxes follow"),
     k("follow_from", Integer, "first level that follows"),
-    k("chains_from", Integer, "first level with one box per object"),
-    k("chain_points", Integer, "points per side of a chain's box"),
-    k("common_points", Integer, "points of the last single box above the chains"),
-    k("adaptive", Bool, "adaptive refinement"),
-    k("regrid_every", Integer, ""),
-    k("criterion", Text, ""),
-    k("threshold", Number, ""),
-    k("regrid_from", Integer, ""),
-    k("buffer", Integer, ""),
-    k("min_box", Integer, ""),
-    k("max_box", Integer, ""),
-    k("max_boxes", Integer, ""),
-    k("efficiency", Number, ""),
-    k("puncture_points", Integer, ""),
+    k("chains", Table, "[grid.chains]: from (first level with one box per object), points, common_points"),
+    k("adaptive", Table, "[grid.adaptive]: adaptive refinement (every, criterion, threshold, from, buffer, min_box, max_box, max_boxes, efficiency, puncture_points)"),
 ];
 const GAUGE: &[KeySpec] = &[
     k("lapse", Text, "\"1+log\", \"harmonic\", \"frozen\""),
     k("shift", Text, "\"gamma-driver\", \"harmonic\", \"frozen\""),
     k("eta", Number, ""),
-    k("kappa1", Number, ""),
-    k("kappa2", Number, ""),
-    k("initial_lapse", Text, "\"one\" or \"pre-collapsed\""),
-    k("scheme", Text, "\"z4c\", \"ccz4\", \"z4cc\", \"bssn\""),
+    k("initial", Text, "\"one\", \"pre-collapsed\" or \"from-data\" (xcts, lorene, fuka: the default)"),
 ];
 const EVOLUTION: &[KeySpec] = &[
     k("t_end", Number, ""),
@@ -62,9 +47,10 @@ const EVOLUTION: &[KeySpec] = &[
     k("dissipation", Number, ""),
     k("dissipation_shift_weight", Number, "c_p, or \"8/3\""),
     k("cowling", Bool, ""),
-    k("device", Text, "\"cpu\" or \"gpu\""),
-    k("fluid_excision_lapse", Number, "older name of [fluid] excision_lapse"),
+    k("formulation", Text, "\"z4c\", \"ccz4\", \"z4cc\", \"bssn\""),
+    k("damping", Table, "[evolution.damping]: kappa1, kappa2"),
 ];
+const DEVICE: &[KeySpec] = &[k("kind", Text, "\"cpu\" or \"gpu\"")];
 const FLUID: &[KeySpec] = &[
     k("eos", Text, "\"polytrope\", a built-in name, or a [fluid.eos] table"),
     k("gamma_th", Number, ""),
@@ -72,7 +58,7 @@ const FLUID: &[KeySpec] = &[
     k("riemann", Text, ""),
     k("positivity", Bool, ""),
     k("excision_lapse", Number, ""),
-    k("atmosphere", Table, ""),
+    k("atmosphere", Table, "[fluid.atmosphere]: rho_atm, threshold, reset_below, cold_below, pressure_floor, profile, failed_recovery"),
     k("mhd", Bool, "the magnetic field (ideal GRMHD)"),
     k("a_b", Number, "the field's amplitude"),
     k("b_max", Number, "... or the largest |B|"),
@@ -88,17 +74,18 @@ const FLUID: &[KeySpec] = &[
 const ID_TABLE: &[KeySpec] = &[k("kind", Text, "")];
 const OBSERVE: &[KeySpec] = &[k("kind", Text, ""), k("every", Number, "")];
 const PUNCTURES: &[KeySpec] = &[k("puncture", Tables, "mass, position, momentum, spin"), k("solver", Text, "\"finite-difference\" or \"spectral\""), k("n_a", Integer, ""), k("n_b", Integer, ""), k("n_phi", Integer, "")];
-const TOV: &[KeySpec] = &[k("k", Number, ""), k("gamma", Number, ""), k("rho_c", Number, ""), k("rho_atm", Number, ""), k("pressure_factor", Number, ""), k("velocity", Number, "")];
-const STARS: &[KeySpec] = &[k("gamma", Number, ""), k("rho_atm", Number, ""), k("star", Tables, "k, rho_c, position, velocity")];
-const XCTS: &[KeySpec] = &[k("black_hole", Tables, ""), k("star", Table, ""), k("omega", Vec3, ""), k("lapse_at_puncture", Number, ""), k("tolerance", Number, ""), k("initial_gauge", Text, "")];
-const LORENE: &[KeySpec] = &[k("file", Text, ""), k("rho_atm", Number, ""), k("initial_gauge", Text, ""), k("star_centre", Tables, "")];
+const TOV: &[KeySpec] = &[k("k", Number, ""), k("gamma", Number, ""), k("rho_c", Number, ""), k("pressure_factor", Number, ""), k("radial_velocity", Number, "a·r/R inside the star")];
+const STARS: &[KeySpec] = &[k("gamma", Number, ""), k("star", Tables, "k, rho_c, position, velocity")];
+const XCTS: &[KeySpec] = &[k("puncture", Tables, "black holes: mass, position, momentum, spin"), k("star", Table, "k, gamma, rho_c"), k("omega", Vec3, ""), k("lapse_at_puncture", Number, ""), k("tolerance", Number, "")];
+const LORENE: &[KeySpec] = &[k("file", Text, ""), k("star_centre", Tables, "")];
 
 fn sections(r: &mut Registry) -> Result<(), String> {
     let s = |table, keys, systems, doc| SectionEntry { table, keys, systems, gpu: true, doc, build: None };
     r.section(s("grid", GRID, ALL, "the boxes"))?;
     r.section(s("initial_data", ID_TABLE, ALL, "the initial data (kind and its keys)"))?;
-    r.section(s("gauge", GAUGE, ALL, "the gauge and the formulation"))?;
-    r.section(s("evolution", EVOLUTION, ALL, "time, Courant factor, dissipation, device"))?;
+    r.section(s("gauge", GAUGE, ALL, "the gauge and the initial gauge"))?;
+    r.section(s("evolution", EVOLUTION, ALL, "time, Courant factor, dissipation, the formulation and its damping"))?;
+    r.section(s("device", DEVICE, ALL, "where the run is computed (not part of the checkpoint identity)"))?;
     r.section(s("fluid", FLUID, FLUIDS, "the fluid's numerics and equation of state"))?;
     r.section(s("observe", OBSERVE, ALL, "the observers ([[observe]])"))
 }

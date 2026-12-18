@@ -7,13 +7,14 @@
 # Resolution series: every spacing of binary_r1.toml divided by 1.5 (coarsest 4/3, finest 4/3/64), same
 # outer boundary and levels; chain boxes of 69 points (half-width at the finest level 0.708; binary_r1: 0.688;
 # the box sizes cannot match exactly with points = 1 mod 4).
-format = 2
+format = 3
 [grid]
 spacing = 1.3333333333333333
 points = 121
 levels = 7
-chains_from = 4
-chain_points = 69
+[grid.chains]
+from = 4
+points = 69
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
@@ -25,10 +26,11 @@ mass = 0.483
 position = [-3.257, 0.0, 0.0]
 momentum = [0.0, -0.133, 0.0]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre-collapsed"
 [evolution]
 t_end = 250.0
-device = "gpu"
+[device]
+kind = "gpu"
 [[observe]]
 kind = "track"
 every = 1.0

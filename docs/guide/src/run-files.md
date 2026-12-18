@@ -3,10 +3,12 @@
 This is the chapter you'll keep coming back to. A run file is a short TOML file that tells `roemer` what to
 set up, how to evolve it and what to measure. This chapter lists the keys it can contain, with their defaults.
 
-> **Two formats.** Format 2 describes any evolution the software can do (grids and refinement
-> levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 2](#format-2)
-> below. If you're starting something new, that's the one you want. Format 1 is **frozen**: it keeps working for reproducing the
-> study, but gets no new features; new runs use format 2. See [Format versions](#format-versions).
+> **Formats.** Format 3 describes any evolution the software can do (grids and refinement
+> levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 3](#format-3)
+> below. If you're starting something new, that's the one you want. Format 2, its predecessor (releases
+> 0.4 to 0.9), is still read: as its upgrade to format 3, the same run with the same checkpoints, and
+> `roemer upgrade` rewrites a file in format 3 ([From format 2](#from-format-2)). Format 1 is **frozen**: it keeps working for reproducing the
+> study, but gets no new features; new runs use format 3. See [Format versions](#format-versions).
 
 A format 1 run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
 times are in the same unit L (for example, L = 1 m). The defaults are the baseline protocol of
@@ -69,13 +71,14 @@ roemer convert old.run      # writes old.toml
 The conversion is lossless: both files give the same configuration. The repository's own files were converted
 this way in 0.10.
 
-## Format 2
+## Format 3
 
-Format 2 is the general format, and the one to use for anything new. Here's a complete example, a single
-black hole on three nested levels with a horizon finder, with the main options noted in comments:
+Format 3 is the general format, and the one to use for anything new (since 0.10; before, format 2: [From format
+2](#from-format-2)). Here's a complete example, a single black hole on three nested levels with a horizon finder,
+with the main options noted in comments:
 
 ```toml
-format = 2
+format = 3
 
 [grid]
 spacing = 0.5            # coarsest spacing
@@ -86,22 +89,23 @@ boundary = "radiative"   # or "periodic" (one level only)
 follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
 follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
-# chains_from = 2        # levels from this one on hold one box per puncture, each following it
-# chain_points = 33      # points per side of those boxes (default: points)
-# common_points = 81     # optional, with chains_from ≥ 2: points per side of the last single box above the chains,
-#                        # the common region that holds them and where they merge (default: points)
+# [grid.chains]
+# from = 2               # levels from this one on hold one box per puncture, each following it
+# points = 33            # points per side of those boxes (default: [grid] points)
+# common_points = 81     # optional, with from ≥ 2: points per side of the last single box above the chains,
+#                        # the common region that holds them and where they merge (default: [grid] points)
 # or adaptive refinement: the boxes of the finer levels rebuilt from an error criterion and tags
-# adaptive = true
-# regrid_every = 4       # coarse steps between regrids
+# [grid.adaptive]        # the table turns it on
+# every = 4              # coarse steps between regrids
 # criterion = "chi_gradient"   # "chi_gradient", "lapse_gradient", "chi_second", "lapse_second" or "none"
 # threshold = 0.02       # a point whose undivided difference exceeds this needs the next finer level
-# regrid_from = 1        # the coarsest level rebuilt (default: chains_from, else 1)
+# from = 1               # the coarsest level rebuilt (default: [grid.chains] from, else 1)
 # buffer = 2             # parent cells added around every cluster of tagged points
 # min_box = 9            # fewest points per side of a box (≡ 1 mod 4)
 # max_box = 0            # most points per side of a cluster before it is cut (0: no limit)
 # max_boxes = 8          # most boxes per level
 # efficiency = 0.7       # least fraction of tagged points in a box (Berger–Rigoutsos)
-# puncture_points = 17   # each puncture also tags a box of this many points (default: chain_points with chains_from)
+# puncture_points = 17   # each puncture also tags a box of this many points (default: the chains' points)
 
 [initial_data]
 kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene" or "fuka" (imported), "boson_star" or "proca_star", below
@@ -119,15 +123,22 @@ spin = [0.0, 0.0, 0.0]
 lapse = "1+log"          # "1+log", "harmonic", "frozen"
 shift = "gamma-driver"   # "gamma-driver", "harmonic", "frozen"
 eta = 2.0
-kappa1 = 0.02
-initial_lapse = "pre-collapsed"    # or "one"
+initial = "pre-collapsed"    # or "one" (the default here); "from-data": the data's own lapse and shift
+                             # (xcts, lorene, fuka; the default there)
 
 [evolution]
 t_end = 40.0
 courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1
 # dissipation_shift_weight = "8/3"   # optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); off when not given
-device = "cpu"           # or "gpu": the same results bit for bit, through roemer
+formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
+
+[evolution.damping]      # the Z4 formulations' constraint damping (none with bssn)
+kappa1 = 0.02
+kappa2 = 0.0
+
+[device]                 # where the run is computed; not part of the run's identity: a checkpoint resumes on either
+kind = "cpu"             # or "gpu": the same results bit for bit, through roemer
 
 [[observe]]
 kind = "horizon"
@@ -163,9 +174,8 @@ kind = "tov"
 k = 100.0
 gamma = 2.0
 rho_c = 1.28e-3
-rho_atm = 1e-10          # the atmosphere's density
 pressure_factor = 1.0    # the initial pressure times this (e.g. 0.995: a perturbation that starts a collapse)
-velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
+radial_velocity = 0.0    # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
 
 [evolution]
 cowling = false          # true: the spacetime stays fixed, only the fluid evolves
@@ -183,6 +193,7 @@ excision_lapse = 0.2     # inside a black hole formed by collapse: the fluid is 
                          # where the lapse is below this, inside the apparent horizon; 0 turns it off
 
 [fluid.atmosphere]       # optional (since 0.9)
+rho_atm = 1e-10          # the atmosphere's density (default 1e-10), for every kind of star
 threshold = 100          # D at or below this × rho_atm is reset
 reset_below = 1e-6       # failed recoveries below this density become atmosphere (default 1e4 rho_atm)
 cold_below = 1e-4        # ... below this one take the cold recovery (default 1e6 rho_atm)
@@ -301,7 +312,7 @@ run and its checkpoints are what they were. The radiation is in the checkpoint s
 
 **Stars on refined levels** (since release 0.9). A `tov` star with `levels > 1` runs on every refinement box, and
 `kind = "stars"` sets up one or more stars, each at a position and moving with a velocity (a Lorentz-boosted TOV
-star; several are superposed). Both work with `follow` (a star's number, or `"mean"`) and `chains_from` (one chain
+star; several are superposed). Both work with `follow` (a star's number, or `"mean"`) and `[grid.chains]` (one chain
 of boxes per star, following its centre of rest mass, merged when they meet). [Neutron stars](fluids.md#stars-on-refined-grids)
 explains how the fluid is kept conserved across the levels.
 
@@ -309,7 +320,6 @@ explains how the fluid is kept conserved across the levels.
 [initial_data]
 kind = "stars"
 gamma = 2.0              # shared by all stars (or [fluid] eos = "sly", and no gamma here and no k in the stars)
-rho_atm = 1e-10
 [[initial_data.star]]
 k = 100.0
 rho_c = 1.28e-3
@@ -326,7 +336,7 @@ Every star must lie inside level 0 with a margin of 0.2 of its radius, and the s
 are `constraints`, `adm`, `fluid`, `horizon` (first about its `centre`, default the grid centre, then about the centroid of the horizon found last; the fluid's excision follows it), `track`, `fields`,
 `tracers` and, with `[neutrinos]`, `neutrinos`.
 `roemer check` adds the fluid's memory to its estimate. On refined levels the fluid runs on the processor only so far,
-`adaptive` is not available with fluids yet, and an `xcts` star stays on one level.
+`[grid.adaptive]` is not available with fluids yet, and an `xcts` star stays on one level.
 
 **When a star collapses.** Once a `horizon` observer has found an apparent horizon, the fluid inside it is held at
 the atmosphere wherever the lapse is below `[fluid] excision_lapse` (default 0.2), and wherever its primitive
@@ -351,8 +361,7 @@ kind = "xcts"
 omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r far away (corotation)
 lapse_at_puncture = 0.0  # α at the punctures, 0 to 1 (0: α vanishes there)
 tolerance = 1e-10        # Newton: largest update
-initial_gauge = "xcts"   # lapse and shift from the solve; "standard": [gauge] initial_lapse and zero shift
-[[initial_data.black_hole]]          # as [[initial_data.puncture]]; works with follow and chains_from
+[[initial_data.puncture]]            # the black holes, as for kind = "punctures"; works with follow and [grid.chains]
 mass = 0.5
 position = [3.0, 0.03, 0.03]
 momentum = [0.0, 0.1, 0.0]
@@ -362,12 +371,12 @@ spin = [0.0, 0.0, 0.0]
 # k = 100.0
 # gamma = 2.0
 # rho_c = 1.28e-3
-# rho_atm = 1e-10
-# (or [fluid] eos = "sly" and gamma_th instead of k and gamma, as for kind = "tov")
+# (the atmosphere: [fluid.atmosphere] rho_atm; or [fluid] eos = "sly" and gamma_th instead of k and gamma, as for kind = "tov")
 ```
 
-With refinement, every level is solved in turn, with boundary values from its parent. `roemer check` describes
-the data and solves them.
+The lapse and shift are those of the solve (`[gauge] initial = "from-data"`, the default for this kind), or with
+`initial = "one"` or `"pre-collapsed"` that lapse and zero shift. With refinement, every level is solved in turn,
+with boundary values from its parent. `roemer check` describes the data and solves them.
 
 **Boson stars** (`kind = "boson_star"`, since release 0.11): equilibrium stars of a complex scalar field, placed,
 boosted and superposed; every box carries the field. [Boson stars](boson-stars.md) gives the conventions and the
@@ -389,7 +398,7 @@ phase = 0.0
 ```
 
 A single star starts with its own lapse and shift; several start with α = (det γ)^(−1/6) and zero shift
-(`[gauge] initial_lapse` does not apply).
+(`[gauge] initial` does not apply).
 
 **Proca stars** (`kind = "proca_star"`, since release 0.11): equilibrium stars of a complex massive vector field,
 placed, boosted and superposed (plainly); every box carries the field. [Proca stars](proca-stars.md) gives the
@@ -417,13 +426,14 @@ LORENE, evaluated at the run's grid points by the external program `lorene-expor
 [initial_data]
 kind = "lorene"
 file = "bns.values"      # written by lorene-export at the points of `roemer lorene-points` (relative to where roemer runs)
-rho_atm = 1e-10          # the atmosphere's density
-initial_gauge = "lorene" # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
 ```
+
+The lapse and shift are the data set's (`[gauge] initial = "from-data"`, the default; `"one"` or `"pre-collapsed"`:
+that lapse and zero shift), the atmosphere's density `[fluid.atmosphere] rho_atm`.
 
 **Binary neutron stars from FUKA** (`kind = "fuka"`, in development for 0.10): a data set of FUKA, evaluated at
 the run's points by the external program `fuka-export` (`roemer fuka-points` writes them). The keys are LORENE's
-(`file`, `rho_atm`, `initial_gauge` = `"fuka"` or `"standard"`, `[[initial_data.star_centre]]`), plus the
+(`file`, `[[initial_data.star_centre]]`, and `[fluid.atmosphere] rho_atm`, `[gauge] initial`), plus the
 evolution's equation of state, which FUKA's data must match: a piecewise polytrope in `[fluid]` (`eos`, `gamma_th`),
 or `gamma` in `[initial_data]` (a single polytrope evolved as a Γ-law gas); `eos_tolerance` bounds the difference.
 See [Importing FUKA data](fuka.md).
@@ -432,8 +442,6 @@ See [Importing FUKA data](fuka.md).
 [initial_data]
 kind = "fuka"
 file = "bns.values"      # written by fuka-export at the points of `roemer fuka-points`
-rho_atm = 1e-11
-initial_gauge = "fuka"   # lapse and shift from the data set; "standard": [gauge] initial_lapse and zero shift
 eos_tolerance = 0.01     # refuse data whose pressure differs from the evolution EOS's by more (relative; default 0.01)
 [[initial_data.star_centre]]
 position = [-15.2, 0.0, 0.0]   # as `fuka-export --centres ID.info` prints them
@@ -442,13 +450,15 @@ position = [15.2, 0.0, 0.0]
 [fluid]
 eos = "sly"              # FUKA's Cold_PWPoly with the same pieces
 gamma_th = 1.8
+[fluid.atmosphere]
+rho_atm = 1e-11
 ```
 
-**Other `[gauge]` keys:** `kappa2` (0) for constraint damping, and `scheme` = `"z4c"` (default), `"ccz4"`,
-`"z4cc"` or `"bssn"`, as in the [benchmarks](benchmarks.md). BSSN is there to compare with published runs that
-used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no constraint damping, which is why a run file
-with `scheme = "bssn"` can't also set `kappa1` or `kappa2`: you'd get an error rather than a setting that silently
-does nothing.
+**The formulation:** `[evolution] formulation` = `"z4c"` (default), `"ccz4"`, `"z4cc"` or `"bssn"`, as in the
+[benchmarks](benchmarks.md), with the constraint damping `[evolution.damping] kappa1` (0.02) and `kappa2` (0). BSSN is
+there to compare with published runs that used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no
+constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1` or `kappa2`: you'd
+get an error rather than a setting that silently does nothing.
 
 The notes below explain the behaviours that don't fit in a table.
 
@@ -465,15 +475,15 @@ it is searched at every output.
 puncture (as tracked by `track`). If a moved box would leave its parent, `roemer check` and the run stop with
 an error, not a crash.
 
-**Chains of boxes.** For several black holes, `chains_from = k` gives each puncture its own boxes: the levels
+**Chains of boxes.** For several black holes, `[grid.chains] from = k` gives each puncture its own boxes: the levels
 from k on (k = 1 is the first refined level) hold one box per puncture, centred on it and following it, while
 the coarser levels stay single boxes centred on `centre`. As the black holes approach, two boxes of a level
 that would overlap are merged into one box covering both (the log says when), and their finer boxes merge in
 turn once they meet. A `horizon` observer with `puncture` searches in that puncture's box; without `puncture`,
 the common horizon is searched in a box holding every puncture, i.e. once the boxes have merged.
 
-**Adaptive refinement.** With `adaptive = true`, the boxes of the levels from `regrid_from` on are rebuilt every
-`regrid_every` coarse steps (and on the initial data, which are then set up again on the final boxes). A point of
+**Adaptive refinement.** With a `[grid.adaptive]` table, the boxes of the levels from its `from` on are rebuilt every
+`every` coarse steps (and on the initial data, which are then set up again on the final boxes). A point of
 level l − 1 is *tagged*, i.e. level l must cover it, when the criterion exceeds `threshold`: the undivided centred
 difference of χ or the lapse, |u(i+1) − u(i−1)|/2 (`*_gradient`) or |u(i+1) − 2u(i) + u(i−1)| (`*_second`), the
 largest over the three axes. Because the differences are undivided they shrink with the spacing, so one threshold
@@ -482,14 +492,14 @@ tags (`RunOptions::tagger` in Rust). The tags are clustered into boxes (Berger�
 made into cubes with their centres on parent points, merged where they overlap and kept within `max_boxes`; every
 box lies inside its parent with the four parent cells the interpolation needs. New boxes take the old boxes'
 values where these cover them and are interpolated from their parent elsewhere; a regrid that changes nothing
-changes nothing. With `chains_from`, the chains are the initial layout and the levels from `chains_from` on are
+changes nothing. With `[grid.chains]`, the chains are the initial layout and the levels from the chains' `from` on are
 rebuilt (`criterion = "none"` with `puncture_points` then gives the chains' boxes again, regridded instead of
 moved); without it, a binary gets boxes around both black holes from the χ criterion alone, merged when they meet.
-`adaptive` excludes `follow`. Checkpoints store the layout, so a resumed run equals a straight one bit for bit.
+`[grid.adaptive]` excludes `follow`. Checkpoints store the layout, so a resumed run equals a straight one bit for bit.
 On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
 when the boxes changed); stepping stays on the GPU and the results equal the processor's bit for bit.
 
-**GPU.** `device = "gpu"` runs flat, puncture, TOV, XCTS, boson-star and Proca-star runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
+**GPU.** `[device] kind = "gpu"` runs flat, puncture, TOV, XCTS, boson-star and Proca-star runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
 Every observer, checkpoint and resume gives the processor's results to the last bit. An extension's initial-data
 kinds run on the processor unless their entry declares GPU support.
 
@@ -512,7 +522,7 @@ collision, where only m = 0 radiates, give it).
 
 **Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` refuses a file
 whose horizon search cannot fit its level, or a puncture on a grid point. With the initial lapse 1
-(`initial_lapse = "one"`) it also refuses a puncture closer than half a cell (of the finest box holding it) to a grid
+(`[gauge] initial = "one"`) it also refuses a puncture closer than half a cell (of the finest box holding it) to a grid
 point: the huge values next to it blow the gauge up in the first steps (a puncture of mass 1 at 0.30 or 0.45 cells
 from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
 
@@ -578,13 +588,13 @@ The branch starts from the checkpoint's state at its time and evolves with the n
 available for every kind of run: black holes (vacuum runs), stars on one level and stars on refined levels, on the
 processor and the GPU alike.
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `courant`, `t_end` and `device`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `courant` and `t_end`, and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
-  `[fluid.atmosphere]` table; and the gauge's parameters (`lapse`, `shift`, `eta`, `kappa1`, `kappa2`). Observers
+  `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on
   the processor and the other way round.
 - **What must be the same:** everything that defines the state and its layout. That is `[grid]`, `[initial_data]`
-  (with `[fluid] eos` and `gamma_th`), the formulation (`[gauge] scheme`) and `cowling`. The reconstruction may change between `wenoz`, `ppm` and
+  (with `[fluid] eos` and `gamma_th`, `[fluid.atmosphere] rho_atm` and `[gauge] initial`), the formulation (`[evolution] formulation`) and `cowling`. The reconstruction may change between `wenoz`, `ppm` and
   `mp5`, but not to or from `mc`, because that changes the fluid's ghost cells. A branch that breaks one of these
   rules is refused, and the message names what differs.
 - **Output:** a fresh `<name>.h5` that starts at the checkpoint's time. Its root attributes record where it came
@@ -616,20 +626,55 @@ A branch is checkpointed like any run: run the same command again and it resumes
 `--from`. A run keeps only its latest checkpoint and the one before it (`.prev`). To branch from several times, copy
 the checkpoint while the original runs.
 
+## From format 2
+
+Format 3 (release 0.10) is format 2 with its keys put where they belong: the formulation with the evolution, the
+atmosphere's density with the atmosphere, one key for the initial gauge, a table each for chains of boxes and for
+adaptive refinement, and the device in a table of its own, outside what defines the run. Nothing was added or taken
+away: every format-2 file says the same thing in format 3.
+
+| Format 2 | Format 3 |
+|---|---|
+| `[gauge] scheme` | `[evolution] formulation` |
+| `[gauge] kappa1`, `kappa2` | `[evolution.damping] kappa1`, `kappa2` |
+| `[gauge] initial_lapse` (`"one"`, `"pre-collapsed"`) and `[initial_data] initial_gauge` (`"xcts"`, `"lorene"`, `"fuka"` or `"standard"`) | one key, `[gauge] initial`: `"one"`, `"pre-collapsed"` or `"from-data"` (the data's lapse and shift; the default of xcts, lorene and fuka) |
+| `[initial_data] rho_atm` (tov, stars, lorene, fuka), `[initial_data.star] rho_atm` (the XCTS star) | `[fluid.atmosphere] rho_atm` |
+| `[grid] adaptive = true`, `regrid_every`, `regrid_from`, `criterion`, `threshold`, `buffer`, `min_box`, `max_box`, `max_boxes`, `efficiency`, `puncture_points` | the table `[grid.adaptive]` (its presence turns adaptive refinement on) with `every`, `from` and the other keys under their names |
+| `[grid] chains_from`, `chain_points`, `common_points` | `[grid.chains] from`, `points`, `common_points` |
+| `[initial_data] velocity` (tov) | `[initial_data] radial_velocity` |
+| `[[initial_data.black_hole]]` (xcts) | `[[initial_data.puncture]]`, as for `kind = "punctures"` |
+| `[evolution] device` | `[device] kind` |
+| `[evolution] fluid_excision_lapse` (the name of 0.7 and 0.8) | `[fluid] excision_lapse` |
+
+**Format-2 files keep working.** A format-2 file is upgraded as it is read: it is the same run, with the same
+checkpoint identity, so its checkpoints resume and its finished outputs are recognised (`roemer run` skips a run whose
+output holds the format-2 text of the same run). `roemer check` and `roemer run` add a note that the file is format 2.
+
+**`roemer upgrade FILE...`** rewrites format-2 files in format 3, in place, with their comments (a comment above a
+moved key goes with it). Each upgraded file is read again and checked to be the same run before it is written;
+`--stdout` prints the format-3 text instead. Two combinations of format 2 mean nothing and have no format-3
+spelling: `[gauge] initial_lapse = "pre-collapsed"` with the data's own lapse and shift (xcts, lorene, fuka without
+`initial_gauge = "standard"`), and `chain_points` without `chains_from`. The upgrade leaves them out and says so;
+because format 2 counted them in the checkpoint identity, a checkpoint of such a file resumes only with the
+format-2 file (which still reads as before).
+
+A key in its format-2 place in a format-3 file is refused, naming its place in format 3:
+`[grid]: unknown key 'chains_from' (…); format 3 has it as [grid.chains] from`.
+
 ## Format versions
 
 The run-file format will change as the software grows, and you'll want your old files to keep working when it
-does. Every run file states its format (`format = 2`), and a reader refuses formats it does not know. The
+does. Every run file states its format (`format = 3`), and a reader refuses formats it does not know. The
 policy for changes:
 
 - **Old files keep working.** When a new format N appears, each release ships an upgrade step from N − 1 to N.
   An older file is upgraded in memory when it is read, step by step, so a file written for any earlier format
-  still runs; only the newest format has a runner.
-- **`roemer convert`** writes the upgraded file next to the old one, so it can be edited in the new format
-  them, after the repository's files were converted).
+  still runs; only the newest format has a runner. (0.10: format 2 → 3, [above](#from-format-2).)
+- **`roemer upgrade`** rewrites a file in the newest format, so it can be edited there (0.10: format 2 → 3).
+  `roemer convert` writes the files an extension converts (roemer 0.9 converted the older `key = value` files to
 - **The repository moves first.** A release that introduces format N converts the repository's own run files,
-  and a test checks that every run file in the repository parses with the current reader.
+  and a test checks that every run file in the repository is in the current format and parses with the current
+  reader.
 - **Results are not rewritten.** The copy of a run file stored with its results records what actually ran and
   stays in the format it was run with.
   decided after its production runs end.
-
