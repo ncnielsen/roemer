@@ -1,6 +1,6 @@
 # FUKA contribution: issue and pull request (drafts, 17 Dec 2026)
 
-Status: **approved by the Author 18 Dec 2026 (night); he sends the email in the morning.** The Author reads, edits and sends both himself (D13: every outreach by hand).
+Status: **sent by the Author by email, 18 Dec 2026, ~07:05** (to the FUKA maintainer, cc Kadath's). Await their reply before any pull request. The Author reads, edits and sends both himself (D13: every outreach by hand).
 Send the issue first; open the pull request only if the maintainers want it.
 Where: **by email** (18 Dec: FUKA's Bitbucket issue tracker is not public: the issues page answers 404 and the
 issues API 410). FUKA's README names Samuel D. Tootle (tootle@itp.uni-frankfurt.de) as FUKA's maintainer and Philippe
