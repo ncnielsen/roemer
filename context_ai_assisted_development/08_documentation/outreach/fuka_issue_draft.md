@@ -5,8 +5,10 @@ Send the issue first; open the pull request only if the maintainers want it.
 Where: bitbucket.org/fukaws/fuka (issues and pull requests). Upstream HEAD on 17 Dec 2026 is still 34513e8,
 the version the patch was made and tested against.
 
-Open before sending: the res-9 validation numbers marked **[VALIDATION]** (stock vs patched, same inputs,
-running on iconia since 17 Dec, ~21:00).
+Validation filled in 18 Dec, 01:50 (patched res 9 of 18 Dec against the stock res 9 of 16 Dec, same inputs).
+Open: a stock rerun with OpenBLAS (17 Dec, 23:46) crashed with a segfault at the first linear solve (exit 139,
+5 s in); the cause is unknown, so it isn't mentioned in the issue. Look into it before sending, in case it's
+something the maintainers should hear about too.
 
 ---
 
@@ -70,8 +72,9 @@ of the matrix differs.
 - Per Newton step at res 11: building the Jacobian 5,030–5,260 s, `pdgesv` 1,360–1,420 s.
 - Result at res 11: Ω = 0.0091146833 (res 9: 0.0091171601), quasi-local M_ADM = 1.4916586 per star (res 9:
   1.4916868), M_b = 1.6251970.
-- Stock against patched at res 9, same inputs, both with OpenBLAS: **[VALIDATION: Ω, M_ADM, M_b, the
-  largest relative difference; peak memory of each]**.
+- Stock against patched (1d) at res 9, same inputs: Ω = 0.0091171600727 against 0.0091171600721 (relative
+  difference 6·10⁻¹¹), quasi-local M_ADM 1.49168675994 against 1.49168675995 (5·10⁻¹²), M_ADM and M_b equal to
+  all printed digits. That is round-off; the stock run used the reference BLAS, the patched run OpenBLAS.
 
 I haven't measured the 2D chunked mode at res 11 (it needs ~150 GB).
 
@@ -106,7 +109,8 @@ The numerics are unchanged: same Jacobian, same right-hand side, same LU with pa
 
 **Tested:**
 
-- Res 9, stock against patched (1d), same inputs: **[VALIDATION]**.
+- Res 9, stock against patched (1d), same inputs: Ω agrees to 6·10⁻¹¹ relative, the quasi-local ADM mass to
+  5·10⁻¹², M_ADM and M_b to all printed digits.
 - The BNS res 9 → 11 run, 1d mode, 16 ranks: completes at 88 GiB peak. The stock code needs about 338 GB.
 
 **Not tested:**
