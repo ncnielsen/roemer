@@ -94,7 +94,7 @@ pub struct CellFluid {
     zero_step_min: Option<usize>,
     /// Δt of the current Runge–Kutta step (the positivity limiter's Δt/Δx), set by the tree's steps.
     pub(crate) stage_dt: f64,
-    metric: Vec<Metric>,
+    pub(crate) metric: Vec<Metric>,
     pub u: Vec<Cons5>,
     pub q: Vec<Prim5>,
     /// With a tabulated EOS (roadmap 0.10): the conserved D Y_e (densitized as D) and the primitive Y_e of every
@@ -103,6 +103,9 @@ pub struct CellFluid {
     pub ye: Vec<f64>,
     /// With a tabulated EOS: y = ln(T/MeV) of every cell (from the recovery: T(ρ, ε, Y_e)); empty otherwise.
     pub temp: Vec<f64>,
+    /// With neutrino leakage ([`crate::neutrinos`]): the optical depths of every cell, [ν_e, ν̄_e, ν_x] for the
+    /// number, then for the energy; empty otherwise.
+    pub tau: Vec<[f64; crate::neutrinos::NTAU]>,
 }
 
 /// The value of a child cell of a scalar (D Y_e) from its parent cell, as [`prolong`] does for the conserved
@@ -249,6 +252,7 @@ impl CellFluid {
             dye: Vec::new(),
             ye: Vec::new(),
             temp: Vec::new(),
+            tau: Vec::new(),
         };
         let val = f.val();
         let tab = f.eos.is_tabulated();

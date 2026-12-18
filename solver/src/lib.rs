@@ -82,6 +82,7 @@ pub mod extension;
 pub mod failure;
 pub mod maxwell;
 pub mod multigrid;
+pub mod neutrinos;
 pub mod poisson;
 /// A complex massive vector (Proca) field as built-in matter, its Noether charge, and Proca stars ([`proca::star`]).
 pub mod proca;

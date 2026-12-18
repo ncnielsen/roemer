@@ -54,9 +54,23 @@ pub struct FluidTreeSystem {
     t_end: f64,
     name: String,
     out_dir: PathBuf,
+    /// The run's physics from registry tables (`[neutrinos]`; [`crate::registry::Physics`]): switched on in the tree
+    /// after the initial data, their state in named checkpoint sections.
+    physics: Vec<(String, Box<dyn crate::registry::Physics>)>,
 }
 
 impl FluidTreeSystem {
+    /// Whether the stars evolve on the GPU (the processor objects are then brought up to date when the loop
+    /// synchronises).
+    pub fn on_gpu(&self) -> bool {
+        self.gpu.is_some()
+    }
+
+    /// The physics of registry tables in this run ([`crate::registry::Physics`]).
+    pub fn physics(&self) -> impl Iterator<Item = (&str, &dyn crate::registry::Physics)> {
+        self.physics.iter().map(|(n, p)| (n.as_str(), &**p))
+    }
+
     /// The rest-mass budget since the start of the run (on the GPU, the stepper's).
     pub fn budget(&self) -> FluidBudget {
         self.gpu.as_ref().map_or_else(|| self.ft.budget.clone(), |g| g.budget())
@@ -166,6 +180,9 @@ impl System for FluidTreeSystem {
             v.push(Section::f64("fluid.temp", 1, cat(|c| &c.temp)));
         }
         v.push(Section::bytes("fluid.budget", 1, self.budget().to_text().into_bytes()));
+        for (_, p) in &self.physics {
+            v.extend(p.save_fluid(&self.ft));
+        }
         Ok(v)
     }
     fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> Result<(), String> {
@@ -207,6 +224,9 @@ impl System for FluidTreeSystem {
             return Err("checkpoint: box sizes differ".into());
         }
         self.ft.fluids = fluids;
+        for (_, p) in &self.physics {
+            p.restore_fluid(&mut self.ft, ck)?;
+        }
         match mode {
             Restore::Resume => {
                 if let Some(b) = ck.section("fluid.budget").and_then(|s| s.as_bytes()) {
@@ -244,6 +264,9 @@ impl System for FluidTreeSystem {
                 env.log(&format!("{name}: the state at the failure could not be downloaded: {d}"));
             }
             self.snapshot(env, &e);
+            for (_, p) in &self.physics {
+                p.note_fluid(&self.ft, &mut env.out);
+            }
             let fin = self.budget();
             env.out.set_attr(FLUID_INTERVENTIONS, &fin.summary());
             env.log(&format!("{name}: rest-mass budget to t = {t}: {}", fin.summary()));
@@ -275,6 +298,9 @@ impl System for FluidTreeSystem {
         Ok(())
     }
     fn finish(&mut self, env: &mut Env) {
+        for (_, p) in &self.physics {
+            p.note_fluid(&self.ft, &mut env.out);
+        }
         let fin = self.budget();
         env.out.set_attr(FLUID_INTERVENTIONS, &fin.summary());
         env.log(&format!("{}: rest-mass budget to t = {}: {}", self.name, self.t_end, fin.summary()));
@@ -799,11 +825,23 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let (_, rho_atm, stars, _, _) = rfl::stars_of(rf, lorene.as_ref())?;
     let followed = rfl::tracked_stars(rf, lorene.as_ref(), &stars)?;
     let mut ft = rfl::build_fluid_tree_with(rf, lorene.as_ref())?;
+    // the physics of registry tables (`[neutrinos]`), switched on in the tree before a checkpoint is restored
+    let physics = reg.physics_of(rf)?;
+    let mut notes = Vec::new();
+    for (table, p) in &physics {
+        if let Some(note) = p.setup_fluid(&mut ft, rf).map_err(|e| format!("[{table}] {e}"))? {
+            log(&format!("{name}: {note}"));
+            notes.push((table.clone(), note));
+        }
+    }
     let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
     let centre = rf.grid.centre;
     let mut out = crate::output::RunOutput::new();
     for (k, v) in attrs {
         out.set_attr(k, v);
+    }
+    for (table, note) in &notes {
+        out.set_attr(table, note);
     }
     let mut desc: Vec<String> = stars
         .iter()
@@ -835,7 +873,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     ft.set_excision(excision_lapse, 0.0, centre);
     let follow_from = rf.grid.chains_from.or(rf.grid.follow.map(|_| rf.grid.follow_from));
     let horizons: Vec<bool> = rf.observe.iter().map(|o| o.kind == "horizon").collect();
-    let mut sys = FluidTreeSystem { ft, gpu: None, make_gpu: None, first: 0, centre, excision_lapse, r_exc: 0.0, path_logged: Vec::new(), zero_logged: false, t_end: rf.evolution.t_end, name: name.to_string(), out_dir: out_dir.to_path_buf() };
+    let mut sys = FluidTreeSystem { ft, gpu: None, make_gpu: None, first: 0, centre, excision_lapse, r_exc: 0.0, path_logged: Vec::new(), zero_logged: false, t_end: rf.evolution.t_end, name: name.to_string(), out_dir: out_dir.to_path_buf(), physics };
     // the stars' centres are needed by the boxes following them and by the `track` observer
     let tracking = follow_from.is_some() || rf.observe.iter().any(|o| o.kind == "track");
     let mut ctrls: Vec<Box<dyn Controller<FluidTreeSystem>>> = vec![

@@ -516,6 +516,23 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       every value equal. Open: GF16, GF17, GR23 on the RTX 4090; FUKA/LORENE and XCTS data with a table; Ye and T in
       the `fields` output and the tracers; the APR table of the study (SROEOS, to be generated or obtained);
       neutrino sources (leakage, M1) for Ye.*
+      *15 Dec 2026 (0.10, neutrino leakage; helper worktree branch on feat/tabulated-eos 42a6c40, not merged). Read in
+      the sources: Wen et al. 2026 sec. II use THC_M1 (gray, three species) with THC's WeakRates citing Galeazzi et al.
+      2013 and Radice et al. 2016, both after Ruffert, Janka & Schäfer 1996 app. A/B; IllinoisGRMHD's NRPyLeakage
+      (Werneck et al. 2023 sec. II.B, III.B; GRHayL source read) the same rates + bremsstrahlung (Burrows et al.
+      2006) and the optical depths of Neilsen et al. 2014. Done: module `neutrinos` (Ruffert A1–A21, B1–B23 with
+      NRPyLeakage's guards and D = 6; Takahashi Fermi integrals; path-of-least-resistance sweeps, converged at the
+      start over all levels, one per box step, ghost depths from the parent, restriction by means), operator split
+      at each box step (Radice et al. 2016 app. B: τ, D Ye semi-implicit), table composition block (mu_e, mu_p,
+      mu_n, Xn, Xp), `[neutrinos]` keys, `neutrinos` observer (L, N, ⟨E⟩), checkpoints. Results: rates vs Ruffert
+      written out independently 4e-14 (450 states); Fermi integrals within 2.3e-3; uniform sphere depth next to the
+      axes within 0.28 κh (two levels 0.21 κh_coarse), off-axis ≤ 1.44× (city-block); optically thin gas vs
+      one-zone RK4, first order (3.3e-3 in ε at 100 steps); zero rates bit for bit the run without neutrinos;
+      energy/lepton budget vs luminosities 3.3 %/2.6 % (first order); LS220 hot star (1.5 M☉, 10 MeV): L = 1.6e52,
+      1.7e52, 4.9e51 erg/s, two levels within 9 % of one. GPU (emulated): GF22 (4500 values, also as C++), GF23
+      (one level), GR26 (two levels; zero rates), coupled and Cowling, every value equal. Open: GF22, GF23, GR26 on
+      the RTX 4090; absorption/heating (M1), redshifted luminosities, heavy-nuclei scattering; M1 will take the
+      opacities (κ₀, κ₁ per species) and the free emission rates from `neutrinos::cell_rates`.*
 - [x] 5f. Fluids with mesh refinement: conservative interpolation and flux correction at level interfaces.
       *14 Dec 2026 (branch on the 0.8 integration branch b853985, processor only): the fluid on every box of the
       refinement tree, coupled to Z4c with Berger–Oliger sub-cycling (TVD RK3 on every box, as the one-level star).
@@ -1037,6 +1054,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 15 Dec 2026, 21:15: name Roemer on the website (Home, Software, About "The name", news); logo NR kept, no domains (user). For the 0.9 release: README and guide title "Roemer", crates.io/PyPI descriptions starting "Roemer: …", a CHANGELOG line; crate names unchanged.
 - 15 Dec 2026, 21:13: user decision D17: the software's name is Roemer (Rømer), crate names unchanged. Fine run on the H100 slowed after the box merger (11.6 s/M), done ~12:00 16 Dec; automatic stop moved to 16 Dec 20:00 local (cap ~$110).
 - 15 Dec 2026, 20:46: H100 pod: automatic stop moved to 16 Dec 14:00 local (run expected ~07:00; cap now ~$82); iconia pulls the fine run's results (without checkpoints) every 20 min to ~/runs/bns_n128_h100, independent of the laptop; the pod's own RunPod key can't stop it (Unauthorized), so no in-pod watchdog. Neutrino leakage done (feat/leakage 7d0bdd9: Ruffert rates as THC/NRPyLeakage, Neilsen optical depths, GPU GF22/GF23/GR26 bit for bit emulated; in the 4090 test queue). M1 helper started on feat/leakage.
+- 15 Dec 2026, 20:44: 0.10 neutrino leakage done on a helper worktree branch (on feat/tabulated-eos 42a6c40; not merged): module `neutrinos` (Ruffert et al. 1996 rates as NRPyLeakage, Neilsen et al. 2014 optical depths, operator split as THC), `[neutrinos] scheme = "leakage"`, `neutrinos` observer, checkpoints; GPU `leakage.cu`. CPU suite 374 passed, 0 failed (32 ignored); GPU crate emulated 53 passed (new GF22, GF23, GR26), 2 ignored; hip check, clippy (no new warnings in the touched files), mdbook pass; LS220 leakage test passed (ignored test, scratchpad table). Next: GF22, GF23, GR26 on the RTX 4090; then M1.
 - 15 Dec 2026, 19:43: fine benchmark run (bns_g2_45km_n128, dissipation 0.5, release-0.9-rc da50411) started on a rented H100 SXM: RunPod pod peavt194v7uuj5 (EUR-NO-2, $4.39/h, stop at 17 Dec 19:16 local, at most $211), 26.8 GB of the card in use; SSH key for rental pods ~/.ssh/runpod_nr (registered with RunPod). Coarse run on the RTX 4090 at t = 600.
 - 15 Dec 2026, 19:26: user: 6x-g step 2 (plugins that add pieces to format-2 run files: an initial-data kind, a source, an observer) goes into 1.0 with the stable interface.
 - 15 Dec 2026, 19:19: hardware split (user): 0.10's frontier study runs at home on the RTX 4090 (commodity hardware); 0.11's runs in parallel on rented GPUs (each rental approved with price and stop time), GPU tests of new code on short rentals or at checkpoint pauses. Claims: 0.10 "run on commodity hardware"; 0.11 "run on rented data-centre GPUs; bit for bit the same on an RTX 4090, which reproduces it in N days" (N measured).

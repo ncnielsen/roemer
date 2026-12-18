@@ -159,7 +159,7 @@ atm_temperature = 0.01   # MeV: the atmosphere's temperature (default 0.01)
 - *Y_e* is evolved: the conserved D Y_e is carried with the fluid. Its flux is the flux of D times the upwind face
   value of Y_e (the consistent advection of a mass fraction, Plewa & Müller 1999), with Y_e reconstructed as the
   density is; on refined grids it is prolonged, restricted and refluxed like D, so ∫ D Y_e d³x is conserved to
-  round-off. There is no source yet: neutrinos (leakage, then M1) come later in 0.10. The cell's Y_e is
+  round-off. Its source is the neutrinos' ([Neutrinos](neutrinos.md): leakage; M1 transport comes later in 0.10). The cell's Y_e is
   D Y_e / D clamped to the table's range; the atmosphere has its own Y_e.
 - *Initial data*: a TOV star of the table's cold slice: at the temperature `cold_temperature` and at every density
   node the Y_e where μ_ν = μ_e + μ_p − μ_n vanishes (the first sign change along Y_e, solved linearly, as GRHayL's

@@ -126,7 +126,12 @@ pub(crate) fn check_refined_stars(rf: &RunFile) -> Result<(), String> {
 /// The boxes of a refined fluid run (`refined_fluid_run`) with the stars' spacetime and fluid on every box.
 pub fn build_fluid_tree(rf: &RunFile) -> Result<crate::fluid_tree::FluidTree, String> {
     refined_fluid::check_stars(rf)?;
-    refined_fluid::build_fluid_tree(rf)
+    let mut ft = refined_fluid::build_fluid_tree(rf)?;
+    // the physics of the built-in registry tables (`[neutrinos]`), as a run sets them up
+    for (table, p) in builtin().physics_of(rf)? {
+        p.setup_fluid(&mut ft, rf).map_err(|e| format!("[{table}] {e}"))?;
+    }
+    Ok(ft)
 }
 
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
@@ -597,7 +602,9 @@ fn fields_per_point(rf: &RunFile, reg: &Registry) -> f64 {
 pub(crate) fn memory_estimate_gb_in(rf: &RunFile, reg: &Registry) -> f64 {
     let pts = total_points(rf, reg) as f64;
     let fluid = if refined_fluid_run(rf) { pts * refined_fluid::FLUID_DOUBLES_PER_CELL * 8.0 / 1e9 } else { 0.0 };
-    pts * fields_per_point(rf, reg) * 8.0 * 9.0 / 1e9 + fluid
+    // the physics of registry tables (`[neutrinos]`: optical depths, radiation)
+    let physics: f64 = reg.physics_of(rf).map_or(0.0, |ps| ps.iter().map(|(_, p)| p.memory_doubles_per_point()).sum());
+    pts * fields_per_point(rf, reg) * 8.0 * 9.0 / 1e9 + fluid + pts * physics * 8.0 / 1e9
 }
 
 /// What `roemer check` checks without setting up the initial data: [`validate`], the stars' places, the boxes'
@@ -755,6 +762,10 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
         Ok(ps) => {
             for (name, p) in ps {
                 s += &format!("; [{name}]: {}", p.describe());
+                let m = p.memory_doubles_per_point();
+                if m > 0.0 {
+                    s += &format!(", about {:.2} GB more", pts as f64 * m * 8.0 / 1e9);
+                }
             }
         }
         Err(e) => s += &format!("; {e}"),

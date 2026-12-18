@@ -191,7 +191,12 @@ const BUILTIN_OBSERVER_KEYS: [(&str, &[KeySpec]); 9] = [
 /// The built-in registry.
 pub(super) fn registry() -> Registry {
     let mut r = Registry::empty();
-    sections(&mut r).and_then(|_| initial_data(&mut r)).and_then(|_| observers(&mut r)).and_then(|_| fields(&mut r)).expect("the built-in entries are distinct");
+    sections(&mut r)
+        .and_then(|_| initial_data(&mut r))
+        .and_then(|_| observers(&mut r))
+        .and_then(|_| fields(&mut r))
+        .and_then(|_| crate::neutrinos::piece::register(&mut r))
+        .expect("the built-in entries are distinct");
     r
 }
 

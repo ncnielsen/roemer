@@ -278,6 +278,28 @@ EOS_FN double eos_tb_lt_recovered(double d, double tau, double rho, double p, do
     return eos_tb_y_of_eps(rho, eps, ye);
 }
 
+// Table::comp_bxz: composition value c linear in (x, z) at the temperature node j (the block at EOS_TB[14],
+// 5 values per node: μ_e, μ_p, μ_n, X_n, X_p)
+EOS_FN double eos_tb_cbxz(int c, long i, double fx, long j, long k, double fz) {
+    long nr = (long)EOS_TB[0], nt = (long)EOS_TB[1];
+    const double* o = EOS_TB + (long)EOS_TB[14];
+#define EOS_CAT(ii, kk) o[5 * ((ii) + nr * (j + nt * (kk))) + c]
+    double a = eos_lerp(EOS_CAT(i, k), EOS_CAT(i + 1, k), fx);
+    double b = eos_lerp(EOS_CAT(i, k + 1), EOS_CAT(i + 1, k + 1), fx);
+#undef EOS_CAT
+    return eos_lerp(a, b, fz);
+}
+
+// Table::composition_at: μ_e, μ_p, μ_n (MeV), X_n, X_p at (ρ, y = ln T, Y_e) (the neutrino leakage, leakage.cu)
+EOS_FN void eos_tb_comp(double rho, double y, double ye, double* out) {
+    long i, j, k;
+    double fx, fy, fz;
+    eos_tb_locate(0, eos_tb_lnpos(rho), &i, &fx);
+    eos_tb_locate(1, y, &j, &fy);
+    eos_tb_locate(2, ye, &k, &fz);
+    for (int c = 0; c < 5; c++) out[c] = eos_lerp(eos_tb_cbxz(c, i, fx, j, k, fz), eos_tb_cbxz(c, i, fx, j + 1, k, fz), fy);
+}
+
 // Tabulated::atm_ye
 EOS_FN double eos_atm_ye(double rho_atm) { return EOS_TAB[2] >= 0.0 ? EOS_TAB[2] : eos_tb_cold_ye(rho_atm); }
 

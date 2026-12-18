@@ -48,6 +48,8 @@ fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
             count(&f.dye, &g.dye);
             count(&f.ye, &g.ye);
             count(&f.temp, &g.temp);
+            // neutrino leakage: the optical depths (empty otherwise)
+            count(&f.tau.iter().flatten().copied().collect::<Vec<_>>(), &g.tau.iter().flatten().copied().collect::<Vec<_>>());
         }
     }
     (diff, total, max)
@@ -1182,4 +1184,127 @@ fn gpu_ye_refluxing_matches_cpu() {
         assert!(mirror.fluids[1][0].ye.iter().any(|y| *y > 0.3), "the blob's Ye has entered the box");
         assert!(drift < 1e-13, "{drift:e}");
     }
+}
+
+/// A hot star with neutrino leakage (roadmap 0.10): a TOV star of the leakage tests' synthetic table (the ideal
+/// model with the closed-form composition, `numerical_relativity::neutrinos::model_composition`) heated by raising
+/// its pressure 10 % (T from the pressure), Y_e in the composition's β-equilibrium at each cell's ρ and T, the
+/// optical depths swept to convergence; `boxes`
+/// as in the other tests.
+fn hot_leaking_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, leakage: numerical_relativity::neutrinos::Leakage) -> FluidTree {
+    let eos = crate::leakage::tests::leak_eos();
+    let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    let mut f = FluidTree::new(
+        tree(boxes, |x| tov.at(x).0),
+        eos,
+        1e-10,
+        |x| {
+            let mut q = tov.at(x).1;
+            q[4] *= 1.1;
+            q
+        },
+        Z4cParams::default(),
+        0.1,
+        cowling,
+    )
+    .unwrap();
+    // Y_e in β-equilibrium of the composition at each cell's density and temperature
+    f.set_ye_with(|_, rho, lt| numerical_relativity::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+    f.enable_leakage(leakage).unwrap();
+    f
+}
+
+/// GF23 (roadmap 0.10): neutrino leakage on one level: the hot star of `hot_leaking_star` on one box (h = 0.7),
+/// coupled to Z4c and Cowling, two sweeps per step: after every step every value (spacetime, fluid, D Y_e, Y_e, T and
+/// the six optical depths of every cell) equals the processor's bit for bit; and the luminosities computed from the
+/// downloaded state equal the processor's.
+#[test]
+fn gpu_leakage_one_level_matches_cpu() {
+    if !gpu_available() {
+        println!("GF23 skipped: no GPU device");
+        return;
+    }
+    let lk = numerical_relativity::neutrinos::Leakage { sweeps: 2, ..Default::default() };
+    let boxes = vec![vec![(25, 0.7, [0.0; 3])]];
+    for cowling in [false, true] {
+        let (mut cpu, mut mirror) = (hot_leaking_star(&boxes, cowling, lk), hot_leaking_star(&boxes, cowling, lk));
+        let ye0 = cpu.total_ye();
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.175).unwrap();
+            gpu.step(0.175).unwrap();
+            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        let (a, b) = (cpu.luminosities(false), mirror.luminosities(true));
+        assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()), "luminosities {a:?} vs {b:?}");
+        println!(
+            "GF23 hot star with leakage, one level, {}, 3 steps: 0 of {total} values differ (optical depths included); L_nue, L_anue, L_nux = {:.4e}, {:.4e}, {:.4e} erg/s; integral of D Ye {:.6e} -> {:.6e}",
+            if cowling { "Cowling" } else { "coupled to Z4c" },
+            a[0],
+            a[1],
+            a[2],
+            ye0,
+            cpu.total_ye()
+        );
+        assert!(a[0] > 0.0 && a[1] > 0.0 && a[2] > 0.0);
+    }
+}
+
+/// GR26 (roadmap 0.10): neutrino leakage on refined levels: the hot star of `hot_leaking_star` on two levels (h =
+/// 0.7, 0.35; the fine box's ghost cells take the parent's optical depths, the parent cells under it the mean of
+/// their children), coupled to Z4c and Cowling: every value, the optical depths included, equals the processor's
+/// after every coarse step; with all processes off (zero rates) the run equals the one without neutrinos bit for bit.
+#[test]
+fn gpu_leakage_refined_matches_cpu() {
+    if !gpu_available() {
+        println!("GR26 skipped: no GPU device");
+        return;
+    }
+    let lk = numerical_relativity::neutrinos::Leakage::default();
+    let boxes = vec![vec![(25, 0.7, [0.0; 3])], vec![(25, 0.35, [0.0; 3])]];
+    for cowling in [false, true] {
+        let (mut cpu, mut mirror) = (hot_leaking_star(&boxes, cowling, lk), hot_leaking_star(&boxes, cowling, lk));
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.175).unwrap();
+            gpu.step(0.175).unwrap();
+            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        let l = cpu.luminosities(false);
+        println!(
+            "GR26 hot star with leakage on 2 levels, {}, 3 coarse steps: 0 of {total} values differ (optical depths included); L_nue, L_anue, L_nux = {:.4e}, {:.4e}, {:.4e} erg/s",
+            if cowling { "Cowling" } else { "coupled to Z4c" },
+            l[0],
+            l[1],
+            l[2]
+        );
+    }
+    // zero rates: the GPU run with leakage switched on but every process off equals the GPU run without neutrinos
+    let off = numerical_relativity::neutrinos::Leakage { beta: false, pair: false, plasmon: false, bremsstrahlung: false, ..Default::default() };
+    let with = hot_leaking_star(&boxes, false, off);
+    let mut without = hot_leaking_star(&boxes, false, off);
+    without.leakage = None;
+    for f in without.fluids.iter_mut().flatten() {
+        f.tau.clear();
+    }
+    let (mut g1, mut g2) = (GpuFluidTree::new(&with).unwrap(), GpuFluidTree::new(&without).unwrap());
+    let (mut m1, mut m2) = (hot_leaking_star(&boxes, false, off), hot_leaking_star(&boxes, false, off));
+    for _ in 0..3 {
+        g1.step(0.175).unwrap();
+        g2.step(0.175).unwrap();
+    }
+    g1.download_into(&mut m1).unwrap();
+    m2.leakage = None;
+    for f in m2.fluids.iter_mut().flatten() {
+        f.tau.clear();
+    }
+    g2.download_into(&mut m2).unwrap();
+    for f in m1.fluids.iter_mut().flatten() {
+        f.tau.clear();
+    }
+    let (diff, total, _) = differing(&m1, &m2);
+    println!("GR26 zero rates on the GPU: {diff} of {total} values differ from the run without neutrinos");
+    assert_eq!(diff, 0);
 }

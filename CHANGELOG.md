@@ -33,6 +33,12 @@ All notable changes are recorded here. The format follows
   and the table is one of the checkpoint identity's inputs (size and SHA-256: a changed table refuses resume and
   branch). `[fluid.atmosphere] failed_recovery = "keep_density"` is refused with a table (its correction takes a
   polytrope's cold ε, on the processor and the GPU alike).
+- The registry's built-in entries include `[neutrinos]` (a `SectionEntry` with a build function, for stars on
+  refinement boxes) and the observer `neutrinos`: an extension that registers either name is refused at start
+  (both owners named). `registry::Physics` has more methods, all with defaults (`check`, `memory_doubles_per_point`,
+  `setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `fields`), so extensions' tables are unaffected;
+  `ObserverEntry::requires` may name a table as `"[name]"`. `runner::build_fluid_tree` sets up the built-in tables'
+  physics (the leakage's initial sweeps) as a run does.
 
 ### Added
 - An observer can end a run cleanly: `Observer::stop_request` returning a reason makes the loop record `result` =
@@ -155,7 +161,32 @@ All notable changes are recorded here. The format follows
   with refluxing). The other equations of state are unchanged bit for bit (`Eos::Tabulated`, `Tabulated`,
   `Table`, `Eos::enthalpy_t`, `CellFluid::dye`/`ye`/`temp`, `FluidTree::set_ye`/`total_ye`,
   `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. Not yet:
-  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output, neutrino sources.
+  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output.
+- Neutrino leakage (roadmap 0.10, the source layer of the M1 transport): `[neutrinos] scheme = "leakage"` (keys
+  `sweeps`, `initial_sweeps`, `initial_tolerance`, `diffusion_factor`, `processes`) with a tabulated EOS, and the
+  `neutrinos` observer (L, N and mean energy of ν_e, ν̄_e, ν_x). `[neutrinos]` is a built-in table of the extension
+  registry (a `SectionEntry` with a build function, `neutrinos::piece`) and `neutrinos` a built-in `ObserverEntry`;
+  the run loop, the runner and the run-file reader have no neutrino code (0.10 step 2, design section 4). The
+  physics is switched on in the fluid tree through `Physics::setup_fluid` (its note in the output's attribute
+  `neutrinos`), and the optical depths are the checkpoint section `leakage.tau`. Module `neutrinos`: the scheme of
+  the 0.10 reference study's code family (THC's rates after Galeazzi et al. 2013 and Radice et al. 2016;
+  IllinoisGRMHD's NRPyLeakage, Werneck et al. 2023): Ruffert, Janka & Schäfer 1996 (A&A 311, 532) appendices A and
+  B for the opacities and the β-process, pair-annihilation and plasmon-decay rates with their blocking factors,
+  bremsstrahlung after Burrows et al. 2006 as NRPyLeakage, Fermi integrals of Takahashi et al. 1978, effective rates
+  with t_diff = 6 τ²/(cκ), optical depths by the path of least resistance of Neilsen et al. 2014 (face neighbours,
+  Jacobi sweeps; converged over all levels at the start, one sweep per box step; ghost cells from the parent,
+  restriction by means). Coupling operator split at the start of each box step as THC (Radice et al. 2016, app. B):
+  τ and D Y_e semi-implicit, S_i explicit; refluxing untouched; the leaked neutrinos are not in the stress-energy.
+  The nucleons' phase-space factors Y_np, Y_pn (A13–A14) take η_n − η_p = (μ̂ − Q)/T, the table's μ̂ = μ_n − μ_p
+  containing Q = m_n − m_p (review of 16 Dec 2026, item 4.1, by the author with the assistance of an AI; capped at
+  the free fractions as NRPyLeakage). The table's composition block (`mu_e`, `mu_p`, `mu_n`, `Xn`, `Xp`,
+  interpolated trilinearly: `Table::composition_at`, `Table::set_composition`). Without the section runs and
+  checkpoints are unchanged. GPU: `leakage.cu` (the same operations; exponentials by `eos_exp`, the constants from
+  the host), the composition in `eos.cu`, bit for bit (emulated: device functions, one level, refined, coupled and
+  Cowling). Tests: rates against Ruffert et al. written out independently (4 × 10⁻¹⁴), Fermi integrals against
+  quadrature, a uniform sphere's optical depth, NRPyLeakage's optically thin gas against the one-zone equations,
+  zero rates bit for bit, the energy and lepton budget against the luminosities, a run file stopped and resumed,
+  LS220 (ignored test). Guide: new page "Neutrinos: leakage".
 
 ### Added (fundamental fields; planned for 0.11, shipped in 0.10 by the Author's decision of 18 Dec 2026)
 - The run-file pieces of boson and Proca stars are entries of the registry (0.10 step 2: the branches written against
