@@ -1058,10 +1058,10 @@ mod tests {
         let gpu = crate::runfile::parse(&text.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
         let (ic, ig) = (checkpoint_identities(&cpu), checkpoint_identities(&gpu));
         assert_eq!(ic, ig);
-        assert!(same_run(format!("{cpu:?}").as_bytes(), &ig), "a processor checkpoint of an earlier release");
-        assert!(same_run(format!("{gpu:?}").as_bytes(), &ic), "a GPU checkpoint of an earlier release");
+        assert!(same_run(crate::checkpoint::identity_v1::run_file(&cpu).as_bytes(), &ig), "a processor checkpoint of an earlier release");
+        assert!(same_run(crate::checkpoint::identity_v1::run_file(&gpu).as_bytes(), &ic), "a GPU checkpoint of an earlier release");
         let other = crate::runfile::parse(&text.replace("t_end = 1.0", "t_end = 2.0")).unwrap();
-        assert!(!same_run(format!("{other:?}").as_bytes(), &ic));
+        assert!(!same_run(crate::checkpoint::identity_v1::run_file(&other).as_bytes(), &ic));
     }
 
     /// A small single-black-hole run file runs end to end and writes every observer.
