@@ -1036,6 +1036,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 18 Dec 2026, 16:05: B7 merged (one FluidOptions for every fluid, GammaLaw in eos, deprecated wrappers for one release; new golden records: 30 fluid identities and 66 fluid-state hashes, all unchanged). On merged main: golden 20/20, run_loop 5/5, identity v2 and fluid-options goldens pass. Next: B8 (run-file format 3 with automatic 2→3 upgrade), then B9 (module groups), B5 (error type).
 - 18 Dec 2026, 15:46: branch docs/proposal-p9-gw-turbulence (study proposals P9 gravitational-wave turbulence and P10 the memory of a light pump; roadmap items 8t–8aa; P10 as 0.12's first memory case) applied to main as a patch (no model names found); the branch deleted.
 - 18 Dec 2026, 15:45: study proposal P10 added at the Author's request (the displacement, spin and gyroscopic memory a light pump leaves far away), tied to 0.12's memory study as its first case; requirements R10.1–R10.3 as roadmap items 8y–8aa (R10.4 is 2m).
 - 18 Dec 2026, 15:40: study proposal P9 added at the Author's request (gravitational-wave turbulence in full GR, periodic box; first question whether the box's own expansion preempts the cascade) with requirements R9.1–R9.5 as roadmap items 8t–8x.
