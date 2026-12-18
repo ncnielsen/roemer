@@ -121,6 +121,14 @@ struct FBox {
     /// placeholders otherwise.
     tau: CudaSlice<f64>,
     tau2: CudaSlice<f64>,
+    /// With M1: the radiation (15 per cell) and χ (3 per cell); before and after the step (boxes with children);
+    /// the flux registers ([axis][cell][15]); one-value placeholders otherwise.
+    rad: CudaSlice<f64>,
+    chi: CudaSlice<f64>,
+    rad_old: Option<CudaSlice<f64>>,
+    rad_new: Option<CudaSlice<f64>>,
+    own_rad: Option<CudaSlice<f64>>,
+    up_rad: Option<CudaSlice<f64>>,
 }
 
 impl FBox {
@@ -157,6 +165,15 @@ struct Kernels {
     lk_kappa: CudaFunction,
     lk_sweep: CudaFunction,
     lk_source: CudaFunction,
+    /// The M1 transport's kernels (m1.cu).
+    m1_closures: CudaFunction,
+    m1_coef: CudaFunction,
+    m1_faces: CudaFunction,
+    m1_update: CudaFunction,
+    m1_outflow: CudaFunction,
+    m1_limit_ghosts: CudaFunction,
+    m1_left: CudaFunction,
+    m1_stress_add: CudaFunction,
     /// `rf_fill_band` and `rf_restrict` (not in a Cowling run).
     band: Option<(CudaFunction, CudaFunction)>,
 }
@@ -186,6 +203,13 @@ struct Work {
     faces_ye: CudaSlice<f64>,
     /// With neutrino leakage: the cells' opacities (6 per cell; a placeholder otherwise).
     kap: CudaSlice<f64>,
+    /// With M1: the closures (42 per cell), the coefficients (15), the face fluxes (45), the first substep's state
+    /// and the second's (15 each).
+    mo: CudaSlice<f64>,
+    co: CudaSlice<f64>,
+    rf: CudaSlice<f64>,
+    star: CudaSlice<f64>,
+    rad2: CudaSlice<f64>,
 }
 
 /// A refined fluid run on the GPU.
@@ -235,6 +259,12 @@ pub struct GpuFluidTree {
     _table: Option<CudaSlice<f64>>,
     /// Neutrino leakage (`FluidTree::leakage`): the sweeps per box step and the rates' constants on the device.
     leak: Option<(usize, CudaSlice<f64>)>,
+    /// The M1 transport (`FluidTree::m1`): its constants on the device and whether the closure is Eddington's; the
+    /// boundary's budget (`FluidTree::m1_left`) and the counts of fallbacks and failures (`FluidTree::m1_fallbacks`,
+    /// `FluidTree::m1_failures`) on the device.
+    m1: Option<(CudaSlice<f64>, i32)>,
+    m1_left: CudaSlice<f64>,
+    m1_fallbacks: CudaSlice<i32>,
 }
 
 /// A finest box's state after one of its fine steps, kept on the device for the failure snapshot.
@@ -348,8 +378,16 @@ impl GpuFluidTree {
             "lk_kappa",
             "lk_sweep",
             "lk_source",
+            "m1_closures",
+            "m1_coef",
+            "m1_faces",
+            "m1_update",
+            "m1_outflow",
+            "m1_limit_ghosts",
+            "m1_left",
+            "m1_stress_add",
         ];
-        let f = gpu.load(&format!("{}\n{FLUID_CELLS_SRC}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC), &names)?;
+        let f = gpu.load(&format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), &names)?;
         // (each kernel by its name in `names`, so that a kernel added to the list cannot shift the others)
         let at = |n: &str| f[names.iter().position(|x| *x == n).expect("a kernel of the list")].clone();
         // the equation of state's table (roadmap 5e): fluid_cells.cu calls fluid.cu's helpers, which call eos.cu's
@@ -387,6 +425,14 @@ impl GpuFluidTree {
             lk_kappa: at("lk_kappa"),
             lk_sweep: at("lk_sweep"),
             lk_source: at("lk_source"),
+            m1_closures: at("m1_closures"),
+            m1_coef: at("m1_coef"),
+            m1_faces: at("m1_faces"),
+            m1_update: at("m1_update"),
+            m1_outflow: at("m1_outflow"),
+            m1_limit_ghosts: at("m1_limit_ghosts"),
+            m1_left: at("m1_left"),
+            m1_stress_add: at("m1_stress_add"),
             band,
         };
         let s = gpu.stream.clone();
@@ -405,6 +451,15 @@ impl GpuFluidTree {
             kye: s.alloc_zeros::<f64>(1).map_err(err)?,
             faces_ye: s.alloc_zeros::<f64>(1).map_err(err)?,
             kap: s.alloc_zeros::<f64>(1).map_err(err)?,
+            mo: s.alloc_zeros::<f64>(1).map_err(err)?,
+            co: s.alloc_zeros::<f64>(1).map_err(err)?,
+            rf: s.alloc_zeros::<f64>(1).map_err(err)?,
+            star: s.alloc_zeros::<f64>(1).map_err(err)?,
+            rad2: s.alloc_zeros::<f64>(1).map_err(err)?,
+        };
+        let m1 = match &ft.m1 {
+            Some((m, prm)) => Some((crate::m1::upload_params(&gpu, prm)?, (m.closure == numerical_relativity::m1::ClosureKind::Eddington) as i32)),
+            None => None,
         };
         let leak = match &ft.leakage {
             Some((lk, params)) => Some((lk.sweeps, crate::leakage::upload_params(&gpu, params)?)),
@@ -440,6 +495,9 @@ impl GpuFluidTree {
             tab: f0.eos.is_tabulated(),
             _table: table,
             leak,
+            m1,
+            m1_left: s.alloc_zeros::<f64>(5).map_err(err)?,
+            m1_fallbacks: s.alloc_zeros::<i32>(2).map_err(err)?,
         };
         let root = me.alloc_box(ft, 0, 0, root_space)?;
         me.boxes.push(vec![root]);
@@ -459,6 +517,7 @@ impl GpuFluidTree {
         let cells = nc * nc * nc;
         let yl = if self.tab { cells } else { 1 };
         let tl = if self.leak.is_some() { 6 * cells } else { 1 };
+        let rl = if self.m1.is_some() { cells } else { 1 };
         let space = if self.cowling {
             None
         } else {
@@ -511,6 +570,12 @@ impl GpuFluidTree {
             up_ye: None,
             tau: s.alloc_zeros::<f64>(tl).map_err(err)?,
             tau2: s.alloc_zeros::<f64>(tl).map_err(err)?,
+            rad: s.alloc_zeros::<f64>(15 * rl).map_err(err)?,
+            chi: s.alloc_zeros::<f64>(3 * rl).map_err(err)?,
+            rad_old: None,
+            rad_new: None,
+            own_rad: None,
+            up_rad: None,
         })
     }
 
@@ -577,6 +642,13 @@ impl GpuFluidTree {
                     }
                     s.memcpy_htod(&fl.tau.iter().flatten().copied().collect::<Vec<_>>(), &mut b.tau).map_err(err)?;
                 }
+                if self.m1.is_some() {
+                    if fl.rad.len() != fl.u.len() {
+                        return Err(format!("box ({l}, {i}): the fluid has no radiation (FluidTree::enable_m1)"));
+                    }
+                    s.memcpy_htod(&fl.rad.iter().flatten().copied().collect::<Vec<_>>(), &mut b.rad).map_err(err)?;
+                    s.memcpy_htod(&fl.chi.iter().flatten().copied().collect::<Vec<_>>(), &mut b.chi).map_err(err)?;
+                }
                 b.own_on = false;
                 b.up_on = false;
                 max_pts = max_pts.max(b.points());
@@ -605,6 +677,7 @@ impl GpuFluidTree {
         let w = &mut self.w;
         let yc = if self.tab { max_cells } else { 1 };
         let kc = if self.leak.is_some() { 6 * max_cells } else { 1 };
+        let mc = if self.m1.is_some() { max_cells } else { 1 };
         for (buf, len) in [
             (&mut w.k, 5 * max_cells),
             (&mut w.faces, 15 * max_cells),
@@ -617,6 +690,11 @@ impl GpuFluidTree {
             (&mut w.kye, yc),
             (&mut w.faces_ye, 3 * yc),
             (&mut w.kap, kc),
+            (&mut w.mo, 42 * mc),
+            (&mut w.co, 15 * mc),
+            (&mut w.rf, 45 * mc),
+            (&mut w.star, 15 * mc),
+            (&mut w.rad2, 15 * mc),
         ] {
             if buf.len() < len {
                 *buf = s.alloc_zeros::<f64>(len).map_err(err)?;
@@ -626,6 +704,10 @@ impl GpuFluidTree {
             w.code = s.alloc_zeros::<i32>(max_cells).map_err(err)?;
         }
         self.t = ft.tree.t;
+        if self.m1.is_some() {
+            s.memcpy_htod(&ft.m1_left, &mut self.m1_left).map_err(err)?;
+            s.memcpy_htod(&[ft.m1_fallbacks as i32, ft.m1_failures as i32], &mut self.m1_fallbacks).map_err(err)?;
+        }
         let f0 = &ft.fluids[0][0];
         self.excised |= ft.excised();
         self.resets_covered = ft.covered_resets();
@@ -677,8 +759,23 @@ impl GpuFluidTree {
                         f.refresh_metric(&ft.tree.levels[l][i].grid);
                     }
                 }
+                if self.m1.is_some() {
+                    f.rad = s.clone_dtoh(&b.rad).map_err(err)?.chunks_exact(15).map(|v| std::array::from_fn(|k| v[k])).collect();
+                    f.chi = s.clone_dtoh(&b.chi).map_err(err)?.chunks_exact(3).map(|v| std::array::from_fn(|k| v[k])).collect();
+                    // the cells' metric of this state (the `neutrinos` observer's spheres and the `fields` observer's
+                    // radiation read it)
+                    if b.space.is_some() {
+                        f.refresh_metric(&ft.tree.levels[l][i].grid);
+                    }
+                }
                 f.excised = self.excised;
             }
+        }
+        if self.m1.is_some() {
+            let left = s.clone_dtoh(&self.m1_left).map_err(err)?;
+            ft.m1_left = std::array::from_fn(|k| left[k]);
+            let counts = s.clone_dtoh(&self.m1_fallbacks).map_err(err)?;
+            (ft.m1_fallbacks, ft.m1_failures) = (counts[0] as usize, counts[1] as usize);
         }
         ft.tree.t = self.t;
         ft.resets_covered = self.resets_covered;
@@ -903,6 +1000,12 @@ impl GpuFluidTree {
             let mut kb = s.launch_builder(&k.stress_cells);
             kb.arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc).arg(&gamma).arg(&b.ye).arg(&b.lt).arg(&tab);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+            if self.m1.is_some() {
+                // the neutrinos' stress-energy (CellFluid::stress_energy_points with M1)
+                let mut kb = s.launch_builder(&k.m1_stress_add);
+                kb.arg(&b.rad).arg(&b.chi).arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc);
+                unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+            }
             let src = Z4C_FIELDS as i32;
             let mut kb = s.launch_builder(&k.stress_points);
             kb.arg(&w.cs).arg(&mut sp.z.u).arg(&nc).arg(&src);
@@ -1112,6 +1215,115 @@ impl GpuFluidTree {
         unsafe { kb.launch(blocks(cells)) }.map(|_| ()).map_err(err)
     }
 
+    /// The ghost cells of box (l, i)'s radiation in `which` (its own state, or the shared substep state) at the
+    /// fraction `frac` of its step, as `FluidTree`'s `fill` of `m1_box`: on level 0 the outer boundary
+    /// (`m1_outflow`); on a refined box from the parent's radiation before and after its step, linear in time at
+    /// s0 + frac·ds (`fc_ghosts` with 15 values), then the limits (`m1_limit_ghosts`).
+    fn fill_rad(&mut self, l: usize, i: usize, star: bool, frac: f64, s0: f64, ds: f64) -> Result<(), String> {
+        let s = self.stream();
+        let (lo, hi) = self.boxes.split_at_mut(l);
+        let c = &mut hi[0][i];
+        let (nc, ghost, cells, parent) = (c.nc as i32, c.ghost as i32, c.cells(), c.parent);
+        let off = c.off.map(|v| v as i32);
+        let buf = if star { &mut self.w.star } else { &mut c.rad };
+        if l == 0 {
+            let mut kb = s.launch_builder(&self.k.m1_outflow);
+            kb.arg(buf).arg(&nc).arg(&ghost);
+            return unsafe { kb.launch(blocks(cells)) }.map(|_| ()).map_err(err);
+        }
+        let p = &lo[l - 1][parent];
+        let sp = s0 + frac * ds;
+        let (w_old, w_new) = (1.0 - sp, sp);
+        let pnc = p.nc as i32;
+        let nv = 15i32;
+        let mut kb = s.launch_builder(&self.k.ghosts);
+        kb.arg(&mut *buf).arg(&nc).arg(p.rad_old.as_ref().unwrap()).arg(p.rad_new.as_ref().unwrap()).arg(&pnc);
+        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv);
+        unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        let mut kb = s.launch_builder(&self.k.m1_limit_ghosts);
+        kb.arg(buf).arg(&c.met).arg(&nc).arg(&ghost);
+        unsafe { kb.launch(blocks(cells)) }.map(|_| ()).map_err(err)
+    }
+
+    /// The radiation's step of box (l, i) over `dt` and the exchange with its fluid, as `FluidTree`'s `m1_box` and
+    /// `m1::step`: the cells' metric (unless Cowling); ghosts at 0, the closures, the coefficients, the faces, the
+    /// first substep into the shared state, its ghosts at ½, its closures and faces, the second substep (the
+    /// exchange applied to the fluid), the new state's ghosts at 1 and χ; the fluxes into the registers that are on
+    /// and, on level 0, the boundary's budget.
+    fn m1_box(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> Result<(), String> {
+        let Some(m1) = self.m1.take() else { return Ok(()) };
+        let r = self.m1_box_with(l, i, dt, s0, ds, &m1.0, m1.1);
+        self.m1 = Some(m1);
+        r
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn m1_box_with(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64, prm: &CudaSlice<f64>, edd: i32) -> Result<(), String> {
+        let s = self.stream();
+        {
+            let b = &mut self.boxes[l][i];
+            if let Some(sp) = &b.space {
+                cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
+            }
+        }
+        self.fill_rad(l, i, false, 0.0, s0, ds)?;
+        let (k, w) = (&self.k, &mut self.w);
+        let b = &mut self.boxes[l][i];
+        let (nc, ghost, h, cells) = (b.nc as i32, b.ghost as i32, b.h, b.cells());
+        let [ox, oy, oz] = b.origin;
+        let (one, zero) = (1i32, 0i32);
+        let mut kb = s.launch_builder(&k.m1_closures);
+        kb.arg(&b.rad).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(&edd).arg(&one).arg(&zero);
+        unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        let mut kb = s.launch_builder(&k.m1_coef);
+        kb.arg(&b.rad).arg(&w.mo).arg(&b.q).arg(&b.ye).arg(&b.lt).arg(&b.met).arg(&mut w.co).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&w.fp).arg(prm).arg(&dt);
+        unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        let mut kb = s.launch_builder(&k.m1_faces);
+        kb.arg(&b.rad).arg(&w.mo).arg(&w.co).arg(&b.q).arg(&b.met).arg(&mut w.rf).arg(&nc).arg(&ghost).arg(&h);
+        unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
+        let half = 0.5 * dt;
+        let mut kb = s.launch_builder(&k.m1_update);
+        kb.arg(&b.rad).arg(&b.rad).arg(&w.mo).arg(&w.rf).arg(&w.co).arg(&b.q).arg(&b.met).arg(&mut w.star).arg(&nc).arg(&ghost).arg(&h).arg(&half).arg(prm).arg(&zero);
+        kb.arg(&mut b.u).arg(&mut b.dye).arg(&mut self.m1_fallbacks);
+        unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        self.fill_rad(l, i, true, 0.5, s0, ds)?;
+        let (k, w) = (&self.k, &mut self.w);
+        let b = &mut self.boxes[l][i];
+        let mut kb = s.launch_builder(&k.m1_closures);
+        kb.arg(&w.star).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(&edd).arg(&one).arg(&zero);
+        unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        let mut kb = s.launch_builder(&k.m1_faces);
+        kb.arg(&w.star).arg(&w.mo).arg(&w.co).arg(&b.q).arg(&b.met).arg(&mut w.rf).arg(&nc).arg(&ghost).arg(&h);
+        unsafe { kb.launch(blocks(3 * cells)) }.map_err(err)?;
+        // the second substep into the shared second state, then into the box's radiation
+        let mut kb = s.launch_builder(&k.m1_update);
+        kb.arg(&b.rad).arg(&w.star).arg(&w.mo).arg(&w.rf).arg(&w.co).arg(&b.q).arg(&b.met);
+        kb.arg(&mut w.rad2).arg(&nc).arg(&ghost).arg(&h).arg(&dt).arg(prm).arg(&one);
+        kb.arg(&mut b.u).arg(&mut b.dye).arg(&mut self.m1_fallbacks);
+        unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        s.memcpy_dtod(&w.rad2.slice(0..15 * cells), &mut b.rad).map_err(err)?;
+        self.fill_rad(l, i, false, 1.0, s0, ds)?;
+        let (k, w) = (&self.k, &mut self.w);
+        let b = &mut self.boxes[l][i];
+        let mut kb = s.launch_builder(&k.m1_closures);
+        kb.arg(&b.rad).arg(&b.q).arg(&b.met).arg(&mut w.mo).arg(&mut b.chi).arg(&nc).arg(&edd).arg(&zero).arg(&one);
+        unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        let rlen = 45 * cells as i64;
+        for (reg, on) in [(&mut b.own_rad, b.own_on), (&mut b.up_rad, b.up_on)] {
+            if on {
+                let mut kb = s.launch_builder(&k.acc);
+                kb.arg(reg.as_mut().unwrap()).arg(&w.rf).arg(&dt).arg(&rlen);
+                unsafe { kb.launch(blocks(rlen as usize)) }.map_err(err)?;
+            }
+        }
+        if l == 0 {
+            let mut kb = s.launch_builder(&k.m1_left);
+            kb.arg(&w.rf).arg(&nc).arg(&ghost).arg(&h).arg(&dt).arg(&mut self.m1_left);
+            unsafe { kb.launch(blocks(1)) }.map_err(err)?;
+        }
+        Ok(())
+    }
+
     /// Advance box (l, i) and its subtree by `dt`, as `FluidTree`'s `advance`: its step, its children's two
     /// steps each, then per child (in index order) the time history, the restriction of spacetime and fluid,
     /// and the refluxing; then the box's primitives.
@@ -1122,6 +1334,22 @@ impl GpuFluidTree {
         }
         let kids = self.children(l, i);
         let has_kids = !kids.is_empty();
+        if self.m1.is_some() {
+            {
+                let b = &mut self.boxes[l][i];
+                let cells = b.cells();
+                if has_kids {
+                    s.memcpy_dtod(&b.rad, ensure(&s, &mut b.rad_old, 15 * cells)?).map_err(err)?;
+                }
+                // the radiation's own register is on while the fluid's is (the fluid's is switched on below)
+                b.own_on = self.reflux && has_kids;
+                if b.own_on {
+                    let own = ensure(&s, &mut b.own_rad, 45 * cells)?;
+                    s.memset_zeros(own).map_err(err)?;
+                }
+            }
+            self.m1_box(l, i, dt, s0, ds).map_err(|e| format!("box ({l}, {i}), M1: {e}"))?;
+        }
         {
             let b = &mut self.boxes[l][i];
             let cells = b.cells();
@@ -1163,6 +1391,9 @@ impl GpuFluidTree {
             if self.tab {
                 s.memcpy_dtod(&b.dye, ensure(&s, &mut b.y_new, cells)?).map_err(err)?;
             }
+            if self.m1.is_some() {
+                s.memcpy_dtod(&b.rad, ensure(&s, &mut b.rad_new, 15 * cells)?).map_err(err)?;
+            }
         }
         for c in kids {
             {
@@ -1174,6 +1405,10 @@ impl GpuFluidTree {
                     s.memset_zeros(up).map_err(err)?;
                     if self.tab {
                         let up = ensure(&s, &mut ch.up_ye, 3 * cells)?;
+                        s.memset_zeros(up).map_err(err)?;
+                    }
+                    if self.m1.is_some() {
+                        let up = ensure(&s, &mut ch.up_rad, 45 * cells)?;
                         s.memset_zeros(up).map_err(err)?;
                     }
                 }
@@ -1205,6 +1440,13 @@ impl GpuFluidTree {
                 kb.arg(&mut p.tau).arg(&ch.tau).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv6);
                 unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
             }
+            if self.m1.is_some() {
+                for (pb, cb, nv) in [(&mut p.rad, &ch.rad, 15i32), (&mut p.chi, &ch.chi, 3i32)] {
+                    let mut kb = s.launch_builder(&self.k.restrict);
+                    kb.arg(pb).arg(cb).arg(&pnc).arg(&cnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&ghost).arg(&nv);
+                    unsafe { kb.launch(blocks(ch.m.pow(3))) }.map_err(err)?;
+                }
+            }
             if self.reflux {
                 let hp = p.h;
                 let mut kb = s.launch_builder(&self.k.reflux);
@@ -1215,6 +1457,13 @@ impl GpuFluidTree {
                     let mut kb = s.launch_builder(&self.k.reflux);
                     kb.arg(&mut p.dye).arg(p.own_ye.as_ref().unwrap()).arg(ch.up_ye.as_ref().unwrap()).arg(&pnc).arg(&cnc);
                     kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost).arg(&nv1);
+                    unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
+                }
+                if self.m1.is_some() {
+                    let nv15 = 15i32;
+                    let mut kb = s.launch_builder(&self.k.reflux);
+                    kb.arg(&mut p.rad).arg(p.own_rad.as_ref().unwrap()).arg(ch.up_rad.as_ref().unwrap()).arg(&pnc).arg(&cnc);
+                    kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&m).arg(&hp).arg(&ghost).arg(&nv15);
                     unsafe { kb.launch(blocks(6 * ch.m * ch.m)) }.map_err(err)?;
                 }
             }

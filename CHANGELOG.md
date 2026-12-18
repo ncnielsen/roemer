@@ -187,6 +187,32 @@ All notable changes are recorded here. The format follows
   quadrature, a uniform sphere's optical depth, NRPyLeakage's optically thin gas against the one-zone equations,
   zero rates bit for bit, the energy and lepton budget against the luminosities, a run file stopped and resumed,
   LS220 (ignored test). Guide: new page "Neutrinos: leakage".
+- Two-moment (M1) neutrino transport (roadmap 0.10), after THC_M1 (Radice et al. 2022, arXiv:2111.14858, the
+  scheme of the 0.10 reference study Wen et al. 2026): `[neutrinos] scheme = "m1"` (keys `processes`, `closure`,
+  `opacity_correction`, `correction_max`, `tolerance`, `iterations`, `initial`, `weak_equilibrium`), the
+  `neutrinos` observer with `radii`/`n_theta` (luminosity, number rate and mean energy per species through spheres,
+  then the counts `m1_fallbacks` and `m1_failures`), `fields` `nu_E` and `nu_flux_factor`. On the registry as the
+  second scheme of the built-in `[neutrinos]` (`neutrinos::piece::NeutrinoSpec`): `Physics::setup_fluid` switches it
+  on, the radiation is in the checkpoint sections `m1.rad`, `m1.chi`, `m1.boundary` (what left through the outer
+  boundary) and `m1.counters` (the fallbacks and failed implicit solves, also the output's attributes), and
+  `Physics::fields` names the radiation's fields for the `fields` observer. Module `m1`: gray E, F_i and N of ν_e,
+  ν̄_e, ν_x (lab frame, densitized), the Minerbo closure with the flux factor of the fluid frame (bracketed root,
+  Illinois method), the two-substep IMEX scheme of R22 eq. 23 with the collisional sources implicit per cell (Newton
+  with R22's Jacobian, eqs. 33–48; χ = 1/3 fallback; where that fails too, R22's fluid-frame estimate, counted apart
+  as `m1_failures`: review 4.3), N by eq. 31, the asymptotic-preserving flux (eqs. 24–30, with the odd–even fix),
+  metric terms; opacities and emissivities from the leakage's rates with equilibrium neutrinos, Kirchhoff's law, the
+  opacity correction (ε/ε_eq)², R22's second blackbody at the weak equilibrium of matter and trapped neutrinos
+  (sec. 3.2.2 ii–iii, eqs. 90–91: review 4.4); exchange with τ, S_i, D Y_e conservative to round-off (where τ would
+  go negative the changes of E and F are scaled down, where Y_e would leave the table those of N_νe and N_ν̄e,
+  apart); the radiation's stress-energy in Z4c's source; on refined grids prolongation with limits, restriction,
+  refluxing; `FluidTree::enable_m1`, `radiation_total`, `conserved_with_radiation`, `m1_left`, `m1_luminosities`,
+  `m1_crossing`. GPU: `m1.cu` (the same operations), bit for bit (emulated: device functions, also as C++; one level;
+  refined, coupled and Cowling, zero rates); a run on the GPU refreshes the processor's cells' metric when it
+  downloads the state with M1 or leakage (off Cowling), so the observers read the downloaded state's metric. Tests
+  (R22 sec. 4): closure limits, Jacobian, equilibration, diffusion (static, moving), a beam through a velocity jump,
+  shadow, homogeneous sphere, conservation, refluxing, zero rates, matter at the table's edge of Y_e on two levels,
+  a failed implicit solve, the weak equilibrium in one long step, LS220 hot star on one and two levels to t = 60
+  (ignored test). Not yet: explicit thin-limit sources, redshifted luminosities.
 
 ### Added (fundamental fields; planned for 0.11, shipped in 0.10 by the Author's decision of 18 Dec 2026)
 - The run-file pieces of boson and Proca stars are entries of the registry (0.10 step 2: the branches written against
