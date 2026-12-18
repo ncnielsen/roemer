@@ -64,9 +64,13 @@ formula pushed to its edge; order of magnitude only) **[checked]**.
 | P6 | Where the recoil goes (`emitter-recoil`) | angular momentum of the machine itself | pump crate | R6.1, R6.2 | medium |
 | P7 | Radiation in a perfect cavity (`cavity-collapse`) | how long a mirror can store gravitating radiation before it collapses | new 1D code in the study | R7.1 | small |
 | P8 | Gravitational waves to light (`gw-photon-conversion`) | does the code reproduce Gertsenshtein conversion | Maxwell | R8.1–R8.3 | medium |
+| P9 | Gravitational-wave turbulence in full GR (`gw-turbulence`) | does the dual cascade survive in full GR; does the box's expansion preempt it; coherent structures | periodic boxes (testbeds, 7g) | R9.1–R9.5 | medium |
+| P10 | The memory a light pump leaves far away (`light-memory`) | displacement, spin and gyroscopic memory of light bursts, against flux balance | Ψ₄ waves, R3.1; 0.12 (2m) | R10.1–R10.4 | medium |
 
 Suggested order: the rotating-light study (with P2 riding on its stage 5), then P1. P3 whenever a machine is free. Then P4
-for original science, or P7 → P5 towards a device. P6 and P8 last.
+for original science, or P7 → P5 towards a device. P6 and P8 last. P9 (added later) is independent of the others and
+novel; it can go whenever the Author wants a study outside confinement. P10 is the first case of version 0.12's
+memory study.
 
 ---
 
@@ -368,6 +372,122 @@ quadratic in B·L.
 
 ---
 
+## P9. Gravitational-wave turbulence in full GR (`gw-turbulence`)
+
+Added 18 Dec 2026, 15:30, at the Author's request. Not a confinement mechanism (see below), but an open question
+roemer is well placed to answer.
+
+### Question
+Weak gravitational waves interact by four-wave resonances (three-wave resonances are absent); the theory predicts a
+direct cascade of energy to small scales and an inverse cascade of wave action to large scales (Galtier &
+Nazarenko, PRL 119, 221101, 2017, arXiv:1703.09069) **[read]**. Every simulation so far uses a reduced metric: a
+diagonal g_ij(x, y, t) in a periodic box with a dissipative term (Galtier & Nazarenko, PRL 127, 131101, 2021,
+arXiv:2108.09158), and the Hadad–Zakharov diagonal metric with one Killing vector (Gay, Babichev, Galtier & Noui,
+arXiv:2603.29699, 2026), whose authors call their system an approximation to Einstein's equations and report
+intermittent, long-lived coherent structures **[read]**. Nobody seems to have done it with the full equations, both
+polarisations, in three dimensions **[guess: Stage 0 checks]**.
+
+**Why it is not confinement:** "inverse" means towards the largest scales the box allows, which spreads action out
+in space; and the cascade needs a box (periodic) to keep the waves interacting. Turbulence presupposes confinement.
+
+### A problem to settle first (Q0) **[checked: estimate]**
+A periodic box with gravitational waves is a closed universe (a 3-torus). On it the Lichnerowicz equation with a
+flat conformal metric, 8Δψ = (2/3)K²ψ⁵ − ĀᵢⱼĀⁱʲψ⁻⁷, integrated over the box gives 0 = (2/3)K²∫ψ⁵ − ∫ĀᵢⱼĀⁱʲψ⁻⁷:
+**with waves present, K cannot vanish**. The box must expand or contract. With the waves' energy density
+ρ ≈ ω²h²/32π, Friedmann gives H ≈ ωh/√12 ≈ 0.29·ωh, an e-folding in about 5 wave periods at h = 0.1, while
+four-wave transfer takes of order h⁻⁴ periods (10⁴ at h = 0.1). So in full GR the expansion (or contraction) may
+preempt the weak cascade entirely; the reduced models may hide this in the mean of their diagonal metric or in the
+dissipation. That is the first question, and possibly the main result.
+
+| | Question | Measure | Rule |
+|---|---|---|---|
+| Q0 | Does the mean expansion or contraction preempt the cascade? | H(t) = −K/3 against the spectral transfer rate (flux through k₀) | preempted if the energy at k ≠ k₀ stays below 1% of the total by the time the comoving amplitude has halved |
+| Q1 | Dual cascade in full GR? | shell-averaged spectra E(k), N(k) = E/ω in comoving wavenumbers; frequency–wavenumber spectrum | slopes with errors against the Kolmogorov–Zakharov predictions (inverse: wave action ∝ k^(−2/3), as confirmed in the reduced model; direct: the reduced model's k^(−3/2) against the predicted k⁰) |
+| Q2 | Long-lived coherent structures? | box maxima, positions and PDF of the Weyl invariant I_W; structures tracked in time | a structure counts if it keeps ≥ 5 × the box's RMS of I_W for ≥ 10 linear periods, on three grids |
+| Q3 | Strong amplitude, contracting box: condensate, black holes, or crunch? | horizons searched at the maxima of Q2; α_min; spectra | collapse by the rotating-light study's rule (its plan, section 3) |
+| Q4 | Does the second polarisation matter? | Q1–Q2 with "+" only, against both | difference beyond 3 × error |
+
+### Software
+
+| | What | Accepted when |
+|---|---|---|
+| R9.1 | Initial data `gw_random`: a random transverse-traceless field in a periodic box (spectrum: a band about k₀ with width and amplitude; polarisation content "both" or "plus"; seed; "expanding" or "contracting"); conformal metric δ + h^TT, Ā from ∂ₜh^TT made transverse-traceless with respect to the conformal metric (periodic vector solve), constant K from the averaged Hamiltonian constraint, ψ from the periodic Lichnerowicz equation. Reuse the cosmology item's Gaussian random field (7g, rustfft) | constraints converge at fourth order; at h = 10⁻⁶ the data equal the sum of plane waves to 10⁻¹⁰; the same seed gives the same data bit for bit, CPU and GPU |
+| R9.2 | Observer `spectra`: 3D FFT of the conformal metric's TT part and its time derivative, shell-averaged E(k) and N(k) in comoving k (with the scale factor from the mean of det γ), every `every`; time windows kept for a frequency–wavenumber spectrum; HDF5 output | one plane wave: a single spike at its k with its energy to 1%; Parseval to 10⁻¹²; CPU = GPU |
+| R9.3 | Observer `extremes`: over the whole box the largest I_W (R2.1 extended to the box), its position, a histogram of I_W, α_min and its position | as R2.1's tests; positions exact on a planted Gaussian bump |
+| R9.4 | Horizon search in a periodic box at given candidate centres (from R9.3, once α_min < 0.3), interpolating across the faces | a Brill–Lindquist hole far from the faces found as without periodicity; the same hole shifted across a face found with the same mass to 10⁻⁶ |
+| R9.5 | The small-scale sink documented: Kreiss–Oliger dissipation as the "dissipative term" of the reduced models, optionally a stronger high-k filter (`[evolution] filter`) | the decay of a single linear wave equals the dissipation's analytic damping to 1% |
+
+Periodic boxes exist (one level only, CPU and GPU: the standard testbeds and the cosmology item 7g) **[read]**.
+
+### Stages and runs
+
+| Stage | Runs | Grid |
+|---|---|---|
+| 0 | Literature check: citations of the three papers above; how the reduced models treat the mean expansion; any full-GR attempt | — |
+| 1 | Validation: R9.1–R9.5 tests; one plane wave for 100 periods (dispersion, damping); the Q0 estimate checked at h = 10⁻³ | 128³ |
+| 2 | Q0: band at k₀ = 16 (box units), h = 0.03, 0.1, 0.3, expanding and contracting | 128³, 192³, 256³ (points only) |
+| 3 | Q1, Q2, Q4: where Stage 2 shows transfer; "+" only against both | as stage 2 |
+| 4 | Q3: contracting, h = 0.3 and above, to collapse or crunch | 256³ |
+
+Cost: 256³ ≈ 1.7·10⁷ points at about 13 ns per point and right-hand side (the 4090's figure in the rotating-light
+plan, section 6), four evaluations per step and 64 steps per period at k₀ = 16: about one minute per period. Fits
+the RTX 4090 (about 15 GB at 256³ with 22 fields); measure before Stage 2.
+
+### Predictions
+**[guess]** Q0: at h ≤ 0.1 the expansion wins and the spectrum only redshifts; in a contracting box the waves
+blueshift, the amplitude grows, and transfer appears before the crunch. Q2: structures appear only in the
+contracting runs. Q3: black holes form at the strongest maxima before the crunch for h ≳ 0.3.
+
+---
+
+## P10. The memory a light pump leaves far away (`light-memory`)
+
+Added 18 Dec 2026, 15:35, at the Author's request. Planned as the first case of the gravitational-wave memory study
+of version 0.12 (Studies: "Gravitational-wave memory"), so it waits for that version's extraction at null infinity
+(2m), or runs earlier at finite radii with extrapolation and a stated error.
+
+### Question
+After a burst has passed, spacetime is flat again; what remains is a permanent offset, the memory: displacement
+memory for initially comoving observers, spin memory from the radiated angular momentum (Pasterski, Strominger &
+Zhiboedov, arXiv:1502.06120), and the orientation memory of a gyroscope far away, whose linear part is the spin
+memory and whose quadratic part measures the burst's net helicity (Seraj & Oblak, arXiv:2112.04535, JHEP 11 (2023)
+057) **[read]**. Electromagnetic radiation that reaches null infinity makes nonlinear (null) memory as gravitational
+waves do (Bieri & Garfinkle); the linear and null memories are distinct effects **[read]**. Study 1's pump sends
+light to infinity, so it must leave all three memories there, adding up with every burst: the far-field relative of
+Study 1's gyroscope angle at the centre. Memory has not been observed (no evidence in the third LVK catalogue,
+arXiv:2404.11919; population evidence expected after about 2000 events, Mitman, Isi & Farr, PRD 114, 064016, 2026)
+**[read]**. Numerical memory has been computed for binary black holes (Mitman et al., arXiv:2007.11562); for light
+sources it seems to have been treated only analytically **[guess: Stage 0 checks]**.
+
+| | Question | Measure | Rule |
+|---|---|---|---|
+| Q1 | Displacement memory of the pump and of a rotating-light burst | ΔC_AB on the sphere at infinity (from h = ∫∫Ψ₄), its l = 2…6 modes | equal to the flux-balance prediction from the energy flux of light plus gravitational waves to 5%, on three grids |
+| Q2 | Spin memory | the curl part, from the angular-momentum flux | as Q1 |
+| Q3 | Gyroscopic memory | far gyroscopes (R3.1) at r = 60, 90, 120 on several directions, angle × r extrapolated | equal to Seraj & Oblak's formula (linear + helicity term) to 5% |
+| Q4 | Does it add up per burst? | Q1–Q3 after K = 1, 2, 3 turns | linear in K within 3 × error |
+| Q5 | Light against gravity | the share of the memory from the light's flux against the gravitational waves' | reported with errors; the light dominates at weak ε **[guess]** |
+
+### Software
+
+| | What | Accepted when |
+|---|---|---|
+| R10.1 | Memory from Ψ₄: strain by double time integration with drift control (fixed-frequency integration, or matching to the flux-balance value at late times as in the binary-black-hole literature), modes l ≤ 6, at each extraction radius and extrapolated in 1/r | a Teukolsky wave (R8.1) gives zero memory to its error; a binary-black-hole run of Study 3 gives the published memory to 10% (finite radii) |
+| R10.2 | Flux-balance prediction: the memory from the energy and angular-momentum flux through the extraction spheres, light included (the light's stress tensor from the light extension) | on a weak light pulse, the prediction from the light alone equals the linear-theory memory of the pulse to 1% |
+| R10.3 | `gyroscope` (R3.1) at large radius, many at once, with the triad tied to the distant stars | as R3.1; for a weak pulse, the angle × r equals Seraj & Oblak's linear term to 5% |
+| R10.4 | (0.12) Cauchy-characteristic extraction (2m), for the final numbers | per 2m |
+
+### Runs
+Study 1's baseline pump (K = 1, 2, 3) and two rotating-light bursts below threshold (the rotating-light study's
+data, κ = 1 and 0), with extraction spheres out to r = 120 (box and refinement extended accordingly), three grids.
+Weak ε first (ε ≈ 10⁻³, linear regime), then the strongest below collapse.
+
+### Predictions
+**[guess]** Memories linear in the radiated fluxes, adding per turn without gain; the gyroscopic memory's helicity
+term follows the light's circular polarisation (zero for linear polarisation, opposite for κ → −κ); everything of
+order ε, tiny in SI units (as Study 1's angle).
+
+---
+
 ## 3. Requirements in one table
 
 | R | Piece | Studies | Core or extension | Size |
@@ -391,6 +511,15 @@ quadratic in B·L.
 | R8.1 | `teukolsky_wave` as a run-file kind (the wave exists as test Z4) | P8 (and validation) | core initial data | S |
 | R8.2 | Maxwell without back-reaction | P8 | core option | S |
 | R8.3 | Static current source | P8 | core, shares R6.1 | S |
+| R9.1 | `gw_random` initial data in a periodic box (CMC, Lichnerowicz) | P9 | core initial data | M |
+| R9.2 | `spectra` observer (FFT, shell averages, k–ω) | P9 | core observer | M |
+| R9.3 | `extremes` observer (box maxima, PDF of I_W) | P9 | core observer, shares R2.1 | S |
+| R9.4 | Horizon search in a periodic box | P9 | core (horizons) | S |
+| R9.5 | Small-scale sink documented, optional filter | P9 | core option | S |
+| R10.1 | Memory from Ψ₄ (double integral, drift control) | P10 | core (waves) | M |
+| R10.2 | Flux-balance memory prediction, light included | P10 | light extension + core | M |
+| R10.3 | Many far gyroscopes, triad tied to distant stars | P10 | core, shares R3.1 | S |
+| R10.4 | Cauchy-characteristic extraction | P10 | roadmap 2m (0.12) | L |
 
 Does **not** exist today **[read, 18 Dec, main 488eaa6]**: reflecting boundaries (`Z4cBoundary` has `Periodic` and
 `Sommerfeld` only), a cosmological constant, a gyroscope, gravitational-wave initial data in run files (a Teukolsky wave exists only inside test Z4),
@@ -407,4 +536,4 @@ self-interacting, solitonic), XCTS, the pump crate's nonlinear and linear runner
   P2 measures how long the nearest thing lasts.
 
 ## 5. On the roadmap
-The requirements are open items 8a–8s of `roadmap_progress.md` (section 8, after 1.0; added 18 Dec 2026 at the Author's request).
+The requirements are open items 8a–8aa of `roadmap_progress.md` (section 8, after 1.0; added 18 Dec 2026 at the Author's request).

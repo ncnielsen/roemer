@@ -733,7 +733,7 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       on the laptop); format 2 no longer marked "in development".*
 
 ## 8. Software for the study proposals — after 1.0 (added 18 Dec 2026 at the Author's request)
-Requirements R1.1–R8.3 of `study_proposals_2026-12-18.md` (P1–P8, ideas for later; none started). Each item's
+Requirements R1.1–R10.4 of `study_proposals_2026-12-18.md` (P1–P10, ideas for later; none started). Each item's
 acceptance test is in that file. Order and versions are open; nothing here starts before the Author says so.
 
 - [ ] 8a. (R1.1) `light_pulse` with several pulses (`[[initial_data.pulse]]`), one constraint solve for the sum. P1.
@@ -755,6 +755,14 @@ acceptance test is in that file. Order and versions are open; nothing here start
 - [ ] 8q. (R8.1) Initial data `teukolsky_wave` in run files: the wave of test Z4 (`z4c_grid.rs`, `teukolsky_h`) exposed as a kind. P8, validation.
 - [ ] 8r. (R8.2) Maxwell without back-reaction (`[light] backreaction = false`). P8.
 - [ ] 8s. (R8.3) A static current source giving a region of uniform B (shares 8n). P8.
+- [ ] 8t. (R9.1) Initial data `gw_random`: random TT gravitational waves in a periodic box, CMC slice, periodic Lichnerowicz solve. P9.
+- [ ] 8u. (R9.2) Observer `spectra`: shell-averaged energy and wave-action spectra in comoving k, frequency–wavenumber windows. P9.
+- [ ] 8v. (R9.3) Observer `extremes`: box maxima and PDF of the Weyl invariant, α_min and positions. P9.
+- [ ] 8w. (R9.4) Horizon search in a periodic box at candidate centres. P9.
+- [ ] 8x. (R9.5) The small-scale sink documented (Kreiss–Oliger), optional high-k filter. P9.
+- [ ] 8y. (R10.1) Memory from Ψ₄: strain by double time integration with drift control, modes l ≤ 6, extrapolated in 1/r. P10.
+- [ ] 8z. (R10.2) Flux-balance memory prediction from the energy and angular-momentum flux, light included. P10.
+- [ ] 8aa. (R10.3) Many gyroscopes at large radius (shares 8d), triad tied to the distant stars. P10. (R10.4 is item 2m.)
 
 ## 6. A general run-file format
 - [~] 6x-a. HDF5 run output (`output::RunOutput`, `hdf5-pure` 0.48.0 pinned): series per observer, attributes,
@@ -959,10 +967,10 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - **0.11 Fundamental fields and beyond general relativity** — items 5k, 7g (5i boson stars and 5j Proca stars moved to 0.10 by the Author's decision of 18 Dec 2026). Complex scalar and massive vector fields as built-in matter, scalar–Gauss–Bonnet type gravity, expanding cosmological backgrounds.
   Studies: Boson-star stability and collisions; superradiance around spinning black holes; scalarised black holes; inhomogeneous cosmology.
 - **0.12 Waveforms at null infinity** — items 2m, 2n, 2o, 7j. Cauchy-characteristic extraction and matching, black-hole excision, hyperboloidal slices with moving excision.
-  Studies: Gravitational-wave memory; long ringdowns and tails measured at null infinity.
+  Studies: Gravitational-wave memory (first case: P10 of `study_proposals_2026-12-18.md`, the memory of a light pump, added 18 Dec 2026); long ringdowns and tails measured at null infinity.
 - **1.0 Scale and new methods** — items 4a, 4b, 4c, 3y-6, 7e, 7a, 7b, 7c. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
   Studies: Long, high-accuracy binary waveforms for many orbits; a parameter survey run across volunteer machines.
-- **After 1.0: confining curvature** — items 8a–8s (added 18 Dec 2026 at the Author's request; versions open). Observers (gyroscope, Weyl at the centre, shell energy, source torque), several light pulses, thin-shell and perturbed boson stars, conducting walls and currents for Maxwell, Teukolsky-wave initial data.
+- **After 1.0: confining curvature** — items 8a–8aa (added 18 Dec 2026 at the Author's request; versions open). Observers (gyroscope, Weyl at the centre, shell energy, source torque), several light pulses, thin-shell and perturbed boson stars, conducting walls and currents for Maxwell, Teukolsky-wave initial data.
   Studies: P1–P8 of `study_proposals_2026-12-18.md` (pumping a black hole; how long light holds itself; the gyroscope's angle in full GR; waves at a light ring; light in a cavity; recoil; radiation in a perfect cavity; gravitational waves to light).
 
 ## 6. Releases
@@ -1028,6 +1036,9 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 18 Dec 2026, 15:46: branch docs/proposal-p9-gw-turbulence (study proposals P9 gravitational-wave turbulence and P10 the memory of a light pump; roadmap items 8t–8aa; P10 as 0.12's first memory case) applied to main as a patch (no model names found); the branch deleted.
+- 18 Dec 2026, 15:45: study proposal P10 added at the Author's request (the displacement, spin and gyroscopic memory a light pump leaves far away), tied to 0.12's memory study as its first case; requirements R10.1–R10.3 as roadmap items 8y–8aa (R10.4 is 2m).
+- 18 Dec 2026, 15:40: study proposal P9 added at the Author's request (gravitational-wave turbulence in full GR, periodic box; first question whether the box's own expansion preempts the cascade) with requirements R9.1–R9.5 as roadmap items 8t–8x.
 - 18 Dec 2026, 15:16: fuka-export adapted to FUKA 3.0 and merged (exporter-only library via find_package(Kadath); origin at FUKA 3.0's centre of mass, the comy sign as 3.0 defines it; values format NRFVAL02 with FUKA's version; solver/src/fuka.rs checks the convention; recipe: FUKA_VERSION=3 default, pin c428d62). Built on iconia (~/frontier-bns/bin/fuka-export-v3: GRHayL linked, no MPI); on 3.0's APR res-9 ECC_RED solution it places the stars at ±15.2375 (±22.5 km), com 1e-9, comy −9e-10. The 2.4.5 res-11 run's own recipe copy is untouched.
 - 18 Dec 2026, 14:44: **the Author's decision: FUKA 3.0 going forward, unless it is significantly off.** Test: the APR model at res 11 with 2.4.5 + patch (running) against 3.0; switch if Ω, M_ADM and M_b agree within 1e-4 relative (criterion fixed before the result). Then the frontier study's data come from 3.0 (pinned commit, res 11 production, res 13 convergence check), with 2.4.5 as an independent cross-check. Meanwhile fuka-export is adapted to 3.0's exporter library and origin convention.
 - 18 Dec 2026, 14:37: branch docs/roadmap-study-software (roadmap section 8: items 8a–8s, the study proposals' generic software, after 1.0; R8.1 corrected to size S) applied to main as a patch; the branch deleted.
