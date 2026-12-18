@@ -96,12 +96,24 @@ GRHayL reads it.
    secant; linear in log T): Y_e, p, ε, h = 1 + ε + p/ρ at 10³ … 2×10¹⁵ g/cm³; p(ρ) monotone; density nodes with no
    sign change (GRHayL then takes Y_e,min, the software the node of smallest |μ_ν|; any such node is a place where
    the two initial Y_e differ).
-5. TOV mass–radius of that slice against Schneider et al. 2019, Table III (cold, β-equilibrated APRLDP):
-   R₁.₄ = 12.18 km, β₁.₄ = 0.17, n_c = 2.85 n_sat, P_c = 67.9 MeV fm⁻³, y_c = 0.110; M_max = 2.212 M⊙ at
-   R = 9.88 km, n_c = 7.11 n_sat, y_c = 0.129 (text: "APRLDP … M_max = 2.21 M⊙", "R₁.₄ = 12.2 km"). The script flags
-   more than 0.1 km in R₁.₄ or 0.01 M⊙ in M_max. It also prints the 1.35 M⊙ star (radius, baryon mass, central density)
-   to compare with FUKA's isolated solution in the BNS log. The paper itself gives no TOV numbers. (The TOV integrator
-   was checked on a Γ = 2, K = 100 polytrope: M_max = 1.637, R(1.4) = 14.15 km, the known values.)
+5. TOV mass–radius of that slice, in two conventions (investigation of 18 Dec 2026):
+   - **The paper's convention.** Schneider et al. 2019 (arXiv:1901.09652 v1), Table III, matches the table only with
+     the table's `energy_shift` (20 MeV per baryon) left inside the energy density: then M_max = 2.212 M⊙,
+     n_c(1.4) = 2.85 n_sat, P_c(1.4) = 67.6 MeV fm⁻³, y_c = 0.110 and R₁.₄ = 12.18–12.26 km (depending on where the
+     surface is put, which the paper doesn't say), all as in Table III. Fitting the shift to M_max alone gives
+     20.6 ± 0.3 MeV. Table III's APRLDP R_max (9.88 km) is swapped with the APR column: the paper's own figure
+     (mr_M.pdf, read from its vector paths) peaks at 2.212 M⊙ and 10.41 km. The script checks this convention (it tests
+     that our EOS is the paper's EOS).
+   - **The physical TOV** (shift subtracted, as it must be: ε is then measured from the neutron mass, and E/A − m_n =
+     −9.35 MeV at 10⁴–10⁶ g/cm³, as for iron-group nuclei): M_max = 2.248 M⊙ at 10.63 km, R₁.₄ = 12.478 km,
+     R(1.35) = 12.50 km with M_b = 1.490 M⊙. Wen et al. 2026 support these: their Ω_K ≈ 1.02 kHz and f₀ ≈ 2.37 kHz
+     for the 1.35 M⊙ star (Doneva et al. relations) correspond to R(1.35) = 12.44–12.56 km; the shifted EOS would
+     give 12.20–12.28 km. Checked with an independent integrator (DOP853, rtol 10⁻¹⁰) as well as the script's own.
+   The script flags more than 0.05 km in R₁.₄ or 0.01 M⊙ in M_max from these numbers. It also prints the 1.35 M⊙ star
+   (radius, baryon mass, central density) to compare with FUKA's isolated solution in the BNS log. (The TOV integrator
+   was checked on a Γ = 2, K = 100 polytrope: M_max = 1.637, R(1.4) = 14.15 km, the known values.) The published
+   APRLDP tables on stellarcollapse.org could not be downloaded on 18 Dec (their links answer 404), so ours was not
+   compared with them directly.
 6. The software's own reader: `NR_EOS_TABLE=… cargo test --release -p numerical-relativity --lib real_table --
    --ignored --nocapture` (on `feat/tabulated-eos`): ranges, cold slice, TOV stars, non-monotone ε(T) nodes,
    primitive-recovery round trips.
