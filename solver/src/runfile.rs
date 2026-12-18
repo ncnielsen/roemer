@@ -45,7 +45,7 @@
 //! courant = 0.25
 //! dissipation = 0.1
 //! [[observe]]
-//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "noether"
+//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether"
 //! every = 1.0
 //! [[observe]]
 //! kind = "fields"          # 3D output for ParaView/VisIt (XDMF + HDF5), crate::fields_output
@@ -727,6 +727,8 @@ pub struct EvolutionSpec {
     /// Fluids only: the atmosphere's treatment (`[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`,
     /// `profile`, `pressure_floor`; [`crate::fluid3d::Atmosphere`]). The default is that of earlier releases.
     pub atmosphere: crate::fluid3d::Atmosphere,
+    /// Fluids only: the magnetic field (`[fluid] mhd = true` and its keys; [`crate::mhd`]). None: hydrodynamics.
+    pub mhd: Option<crate::mhd::MhdSpec>,
 }
 
 impl std::fmt::Debug for EvolutionSpec {
@@ -742,6 +744,9 @@ impl std::fmt::Debug for EvolutionSpec {
         }
         if !self.atmosphere.is_default() {
             d.field("atmosphere", &self.atmosphere);
+        }
+        if let Some(m) = &self.mhd {
+            d.field("mhd", m);
         }
         d.finish()
     }
@@ -781,14 +786,14 @@ impl std::fmt::Debug for RunFile {
     }
 }
 
-pub const OBSERVER_KINDS: [&str; 9] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers"];
+pub const OBSERVER_KINDS: [&str; 10] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic"];
 
 /// The type of a run-file key (moved to [`crate::registry`] in 0.10; re-exported here).
 pub use crate::registry::KeyType;
 
 /// The keys each observer kind takes besides `kind` and `every`, with their types (the same order as
 /// [`OBSERVER_KINDS`]). A key not listed, or of another type, is refused when the run file is read.
-pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 9] = {
+pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 10] = {
     use KeyType::*;
     [
         ("constraints", &[("level", Integer), ("r_in", Number), ("r_out", Number)]),
@@ -813,6 +818,7 @@ pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 9] = {
                 ("unbound", Text),
             ],
         ),
+        ("magnetic", &[]),
     ]
 };
 
@@ -926,7 +932,7 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
 
 /// The keys of `[fluid]` (release 0.9). 0.10 adds the magnetic field's keys (`mhd`, `a_b`, …); the tabulated
 /// equation of state is a kind of `[fluid.eos]` ([`table_eos`]).
-const FLUID_KEYS: [&str; 7] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "excision_lapse", "atmosphere"];
+const FLUID_KEYS: [&str; 17] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
 
 /// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`
 /// ([`crate::fluid3d::Atmosphere`]); left out, the treatment of the releases before 0.9.
@@ -983,6 +989,60 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<crate::fluid3d::Atmosphere, Stri
     Ok(crate::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery })
 }
 
+/// The magnetic field's keys of `[fluid]` (0.10).
+const MHD_KEYS: [&str; 10] = ["mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
+
+/// `[fluid]`'s magnetic field (roadmap 0.10): `mhd = true` turns it on ([`crate::mhd`]), with the initial field
+/// `a_b`, `b_max` or `e_mag` (none: B = 0), `p_cut` (fraction of the central pressure, default 0.04), `n_s` (default
+/// 2), the gauge damping `xi` (default 1.5/Δt of the coarsest level), the recovery's Lorentz-factor cap `w_max`
+/// (default 10; 0: none), `p_limits` (IllinoisGRMHD's pressure limits, default true) and `a_outer` (the vector
+/// potential's outer boundary, "extrapolate" or "fixed").
+fn fluid_mhd(t: &toml::Table) -> Result<Option<crate::mhd::MhdSpec>, String> {
+    let mhd = match t.get("mhd") {
+        None => false,
+        Some(v) => v.as_bool().ok_or("[fluid] mhd: true or false")?,
+    };
+    if !mhd {
+        if t.keys().any(|k| MHD_KEYS.contains(&k.as_str()) && k != "mhd") {
+            return Err("[fluid] a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits and a_outer need mhd = true".into());
+        }
+        return Ok(None);
+    }
+    let opt = |k: &str| -> Result<Option<f64>, String> { if t.contains_key(k) { Ok(Some(num(t, "fluid", k, None)?)) } else { Ok(None) } };
+    let (a_b, b_max, e_mag) = (opt("a_b")?, opt("b_max")?, opt("e_mag")?);
+    if [a_b, b_max, e_mag].iter().filter(|v| v.is_some()).count() > 1 {
+        return Err("[fluid] give one of a_b, b_max and e_mag".into());
+    }
+    if e_mag.is_some_and(|e| e.is_nan() || e < 0.0) {
+        return Err("[fluid] e_mag: the initial magnetic energy (code units, M_sun c² = 1.787e54 erg) must be 0 or more".into());
+    }
+    if b_max.is_some_and(|b| b.is_nan() || b < 0.0) {
+        return Err("[fluid] b_max: the largest field (code units, B_i B^i under the square root) must be 0 or more".into());
+    }
+    let p_cut = num(t, "fluid", "p_cut", Some(0.04))?;
+    if !(0.0..1.0).contains(&p_cut) {
+        return Err(format!("[fluid] p_cut = {p_cut}: a fraction of the central pressure, from 0 to below 1"));
+    }
+    let n_s = num(t, "fluid", "n_s", Some(2.0))?;
+    if n_s.is_nan() || n_s < 1.0 {
+        return Err(format!("[fluid] n_s = {n_s}: 1 or more (A_phi ∝ max(P − P_cut, 0)^n_s)"));
+    }
+    let w_max = num(t, "fluid", "w_max", Some(10.0))?;
+    if w_max.is_nan() || (w_max != 0.0 && w_max <= 1.0) {
+        return Err(format!("[fluid] w_max = {w_max}: the largest Lorentz factor, above 1 (0: no cap)"));
+    }
+    let p_limits = match t.get("p_limits") {
+        None => true,
+        Some(v) => v.as_bool().ok_or("[fluid] p_limits: true or false")?,
+    };
+    let outer_extrapolate = match t.get("a_outer").map(|v| v.as_str()) {
+        None | Some(Some("extrapolate")) => true,
+        Some(Some("fixed")) => false,
+        _ => return Err("[fluid] a_outer: \"extrapolate\" (linear, as IllinoisGRMHD) or \"fixed\" (the initial values)".into()),
+    };
+    Ok(Some(crate::mhd::MhdSpec { field: crate::mhd::InitialField { a_b, b_max, e_mag, p_cut, n_s }, xi: opt("xi")?, w_max, p_limits, outer_extrapolate }))
+}
+
 /// Notes on a run file that parses: older key names that are still accepted (each a line for the user).
 pub fn notes(text_in: &str) -> Vec<String> {
     let mut n = Vec::new();
@@ -998,6 +1058,7 @@ pub fn notes(text_in: &str) -> Vec<String> {
 /// alongside them, [`no_polytrope_keys`]). The table is read here, so that `roemer check` finds a wrong file and
 /// temperatures outside it; the stars' densities are checked against it with the initial data ([`table_densities`]).
 fn table_eos(fl: &toml::Table, e: &toml::Table) -> Result<EosSpec, String> {
+
     check_keys(e, "fluid.eos", &["kind", "table", "cold_temperature", "atm_temperature", "atm_ye"])?;
     if fl.contains_key("gamma_th") {
         return Err("[fluid] gamma_th applies to a piecewise-polytropic eos only (a table has its own thermal part)".into());
@@ -1498,6 +1559,7 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         fluid_excision_lapse: excision_lapse,
         fluid_scheme,
         atmosphere,
+        mhd: fluid_mhd(fl)?,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
     // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
@@ -1519,6 +1581,17 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         }
         if ev.contains_key("fluid_excision_lapse") {
             return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only".into());
+        }
+    }
+    if let Some(m) = &evolution.mhd {
+        if !(matches!(initial_data, InitialDataSpec::Tov { .. } | InitialDataSpec::Stars { .. } | InitialDataSpec::Lorene(_)) || initial_data.is_fuka()) {
+            return Err("[fluid] mhd = true needs stars evolved with the cell-centred fluid: initial_data kind = \"tov\", \"stars\", \"lorene\" or \"fuka\"".into());
+        }
+        if evolution.fluid_scheme.riemann != crate::fluid_scheme::Riemann::Hlle {
+            return Err("[fluid] mhd = true takes the HLLE Riemann solver (as IllinoisGRMHD, Etienne et al. 2015, eq. 25): remove [fluid] riemann = \"hllc\" (HLLC is for hydrodynamics)".into());
+        }
+        if m.xi.is_some_and(|x| x.is_nan() || x < 0.0) {
+            return Err("[fluid] xi: the gauge damping (1/length) must be 0 or more".into());
         }
     }
     if eos.as_ref().is_some_and(|e| e.table.is_none()) && matches!(initial_data, InitialDataSpec::Lorene(_)) {
@@ -1781,7 +1854,9 @@ radius = 10.0
         assert_eq!(parse(&format!("{star}[fluid]\neos = \"polytrope\"\n")).unwrap(), r);
         let sly = parse(&format!("{}[fluid]\neos = \"sly\"\ngamma_th = 1.8\n", star.replace("1.28e-3", "1.45e-3"))).unwrap();
         match &sly.initial_data {
-            InitialDataSpec::Tov { eos: Some(e), .. } => assert_eq!((e.name.as_str(), e.gamma_th), ("sly", 1.8)),
+            InitialDataSpec::Tov { eos: Some(e), .. } => {
+                assert_eq!((e.name.as_str(), e.gamma_th), ("sly", 1.8))
+            }
             other => panic!("{other:?}"),
         }
         assert!(format!("{:?}", sly.initial_data).contains("eos: EosSpec { name: \"sly\""));
@@ -1789,7 +1864,9 @@ radius = 10.0
         assert!(d.contains("equation of state: piecewise polytrope with 7 piece(s)") && d.contains("Gamma_th = 1.8"), "{d}");
         let pieces = parse(&format!("{star}[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0, 2.5]\ndensities = [1e-3]\n")).unwrap();
         match pieces.initial_data.fluid_eos() {
-            Some(crate::eos::Eos::Hybrid(h)) => assert_eq!((h.cold.n, h.gamma_th, h.cold.k[0]), (2, 1.75, 100.0)),
+            Some(crate::eos::Eos::Hybrid(h)) => {
+                assert_eq!((h.cold.n, h.gamma_th, h.cold.k[0]), (2, 1.75, 100.0))
+            }
             other => panic!("{other:?}"),
         }
         // the inline form is the same table
@@ -1884,6 +1961,42 @@ radius = 10.0
         // the 0.9 release candidate's names under [evolution] are gone (never released)
         assert!(parse(&star.replace("[fluid]\n", "fluid_riemann = \"hllc\"\n")).unwrap_err().contains("unknown key 'fluid_riemann'"));
         assert!(parse(&format!("{EXAMPLE}[fluid]\nriemann = \"hllc\"\n")).unwrap_err().contains("applies to fluids"));
+    }
+
+    /// `[fluid]` (roadmap 0.10): `mhd = true` with its keys parses into the magnetic field's spec (printed in the
+    /// checkpoint identity only when given, on the processor and the GPU); wrong values, keys without `mhd = true`, HLLC
+    /// and non-fluid runs are refused.
+    #[test]
+    fn fluid_section_with_the_magnetic_field() {
+        let star = "format = 2\n[grid]\nspacing = 1.0\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
+        assert!(parse(star).unwrap().evolution.mhd.is_none());
+        assert!(!format!("{:?}", parse(star).unwrap().evolution).contains("mhd"));
+        let r = parse(&format!("{star}[fluid]\nmhd = true\nb_max = 1e-4\nn_s = 1\np_cut = 0.4\nxi = 3.0\n")).unwrap();
+        let m = r.evolution.mhd.unwrap();
+        assert_eq!((m.field.b_max, m.field.a_b, m.field.n_s, m.field.p_cut, m.xi), (Some(1e-4), None, 1.0, 0.4, Some(3.0)));
+        let d = parse(&format!("{star}[fluid]\nmhd = true\n")).unwrap().evolution.mhd.unwrap();
+        assert_eq!((d.field.a_b, d.field.b_max, d.field.n_s, d.field.p_cut, d.xi), (None, None, 2.0, 0.04, None));
+        assert!(parse(&format!("{star}[fluid]\nmhd = false\n")).unwrap().evolution.mhd.is_none());
+        for (bad, msg) in [
+            ("mhd = true\na_b = 1.0\nb_max = 1.0", "one of a_b, b_max and e_mag"),
+            ("mhd = true\ne_mag = 1e-5\nb_max = 1.0", "one of a_b, b_max and e_mag"),
+            ("mhd = true\ne_mag = -1.0", "e_mag"),
+            ("mhd = true\nw_max = 0.5", "w_max"),
+            ("mhd = true\np_limits = 1", "true or false"),
+            ("mhd = true\na_outer = \"copy\"", "a_outer"),
+            ("mhd = true\np_cut = 1.5", "p_cut"),
+            ("mhd = true\nn_s = 0.5", "n_s"),
+            ("mhd = true\nxi = -1.0", "xi"),
+            ("mhd = true\nbeta = 1.0", "unknown key"),
+            ("a_b = 1.0", "need mhd = true"),
+            ("mhd = 1", "true or false"),
+        ] {
+            let e = parse(&format!("{star}[fluid]\n{bad}\n")).unwrap_err();
+            assert!(e.contains(msg), "{bad}: {e}");
+        }
+        assert!(parse(&format!("{star}[fluid]\nmhd = true\nriemann = \"hllc\"\n")).unwrap_err().contains("HLLE"));
+        assert!(parse(&format!("{star}device = \"gpu\"\n[fluid]\nmhd = true\n")).unwrap().evolution.mhd.is_some());
+        assert!(parse(&format!("{EXAMPLE}\n[fluid]\nmhd = true\n")).unwrap_err().contains("applies to fluids"));
     }
 
     /// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `profile`, `pressure_floor`: the default

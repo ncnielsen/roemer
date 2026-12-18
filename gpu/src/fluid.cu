@@ -50,6 +50,23 @@ __device__ __forceinline__ void fl_lower(const double* g, const double* v, doubl
     }
 }
 
+// mhd::tau_em: the electromagnetic part of a cell's densitized τ, √γ (½B² + ½(B²v² − (B·v)²)) (the sums from +0.0
+// as the Rust's loops in mhd::invariants); the neutrinos' τ ≥ 0 limits apply to τ less this (review 4.5)
+__device__ __forceinline__ double fl_tau_em(const double* m, const double* q, const double* b) {
+    double v[3] = {q[1], q[2], q[3]};
+    double vl[3], bl[3];
+    fl_lower(m + MG, v, vl);
+    double v2 = 0.0;
+    for (int i = 0; i < 3; i++) v2 += v[i] * vl[i];
+    fl_lower(m + MG, b, bl);
+    double b2 = 0.0, bv = 0.0;
+    for (int i = 0; i < 3; i++) {
+        b2 += b[i] * bl[i];
+        bv += b[i] * vl[i];
+    }
+    return m[MSQ] * (0.5 * b2 + 0.5 * (b2 * v2 - bv * bv));
+}
+
 // The equation of state: eos.cu (prepended by the host), with `gamma` the Γ-law's index. A tabulated EOS
 // (EOS_TAB[0] = 2, the cell-centred fluid only) needs each state's Y_e and y = ln T: such states carry them in
 // q[5], q[6] (seven values; Valencia's ye and lt on the processor).
