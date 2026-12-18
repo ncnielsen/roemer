@@ -166,6 +166,77 @@ fn reads_a_synthetic_fuka_binary() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// The evolution's origin (FUKA 3.0: the centre of mass; the exporter's point (x, y, z) is Kadath's
+/// (x − com, y + comy, z), 2.x's (x − com, y − comy, z)). A synthetic binary whose stars lie at y = −0.7 with
+/// comy = 0.7 and com = 0.4 (FUKA's stars on Kadath's x axis) is read as FUKA 3.0.0 data, its centres in the
+/// points' frame, so the run file's centres are the exporter's and the stars are found there; the same header
+/// stated as 2.x (the other sign) is refused, and a file of format `NRFVAL01` (no version: the 2.x exporter)
+/// whose centres follow 2.x's convention (y = +comy) is read.
+#[test]
+fn fuka_origin_follows_the_exporter_version() {
+    let dir = scratch("origin");
+    let values = dir.join("bns.values");
+    let (y, com, comy) = (-0.7, 0.4, 0.7);
+    let file = |y: f64| {
+        format!(
+            "{GRID}[initial_data]\nkind = \"fuka\"\nfile = \"{}\"\n[[initial_data.star_centre]]\nposition = [-9.0, {y}, 0.0]\n[[initial_data.star_centre]]\nposition = [9.0, {y}, 0.0]\n{SLY}{REST}",
+            values.display()
+        )
+    };
+    let rf = crate::runfile::parse(&file(y)).unwrap();
+    let spec = rf.initial_data.imported().unwrap();
+    let eos = sly();
+    let mut stars = two_stars(&eos, 0.0);
+    stars[0].position[1] = y;
+    stars[1].position[1] = y;
+    let mut raw = write_values(&rf, &dir, &values, &stars, &eos, "Cold_PWPoly");
+    let lam = FUKA_LENGTH_CM / (km_per_unit() * 1e5);
+    // the synthetic header: FUKA 3.0.0, comy = −y; then com as well (the exporter's centres: Kadath's x + com)
+    assert_eq!(raw.scalars[26], 30000.0);
+    assert!((raw.scalars[3] - (-y / lam)).abs() < 1e-15);
+    raw.scalars[2] = com / lam;
+    raw.scalars[3] = comy / lam;
+    raw.write(&values).unwrap();
+    assert_eq!(RawFuka::read(&values).unwrap().scalars.map(f64::to_bits), raw.scalars.map(f64::to_bits));
+    let (d, _) = LoreneData::load(&spec).unwrap();
+    let f = d.info.fuka.as_ref().unwrap();
+    assert!(origin_at_centre_of_mass(f.version) && version_text(f.version) == "3.0.0");
+    let c = d.info.centres.unwrap();
+    for (k, x) in [(0, -9.0), (1, 9.0)] {
+        assert!((c[k][0] - x).abs() < 1e-12 && (c[k][1] - y).abs() < 1e-12 && c[k][2] == 0.0, "{c:?}");
+        // in Kadath's frame: on the x axis, com to the left of the points' frame
+        let q = kadath_point(c[k], f.com[0], f.com[1], f.version);
+        assert!((q[0] - (x - com)).abs() < 1e-12 && q[1].abs() < 1e-12 && q[2] == 0.0, "{q:?}");
+    }
+    // the centre of mass, the origin, is Kadath's (−com, comy)
+    let o = kadath_point([0.0; 3], f.com[0], f.com[1], f.version);
+    assert!((o[0] + com).abs() < 1e-12 && (o[1] - comy).abs() < 1e-12);
+    let desc = d.describe();
+    assert!(desc.contains("FUKA 3.0.0, origin at the centre of mass"), "{desc}");
+    // the run file's centres (as fuka-export --centres prints them) are the data set's: the tracked stars
+    let tol = 0.5;
+    let tracked = d.stars_at(&spec.star_centres, tol).unwrap();
+    assert!(tracked.iter().all(|t| t.rho_c > 0.0));
+    // the same header stated as FUKA 2.x: its centres are not on Kadath's x axis with 2.x's sign
+    let mut v2 = raw.clone();
+    v2.scalars[26] = 20000.0;
+    v2.write(&values).unwrap();
+    let e = LoreneData::load(&spec).unwrap_err();
+    assert!(e.contains("not on FUKA's x axis") && e.contains("FUKA 2.x"), "{e}");
+    // a file of the 2.x exporter (NRFVAL01, no version) with 2.x's centres (y = +comy): read, as 2.x
+    let mut v1 = raw.clone();
+    v1.scalars[26] = f64::NAN;
+    v1.scalars[3] = -comy / lam;
+    v1.write(&values).unwrap();
+    assert_eq!(&std::fs::read(&values).unwrap()[..8], b"NRFVAL01");
+    let back = RawFuka::read(&values).unwrap();
+    assert!(back.scalars[26].is_nan() && back.scalars[..26].iter().zip(&v1.scalars[..26]).all(|(a, b)| a.to_bits() == b.to_bits()));
+    let (d1, _) = LoreneData::load(&spec).unwrap();
+    let f1 = d1.info.fuka.as_ref().unwrap();
+    assert!(!origin_at_centre_of_mass(f1.version) && d1.describe().contains("FUKA 2.x (a values file without the version), origin at Kadath's"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// The run file's keys for `kind = "fuka"`: a registry entry with a build function (its table kept, `[fluid] eos`
 /// and `gamma_th` copied into it); an equation of state is required (a piecewise polytrope in `[fluid]`, or a Γ-law),
 /// `gamma` is refused beside `[fluid] eos`, the tolerance and the gauge are checked, and a LORENE spec prints as

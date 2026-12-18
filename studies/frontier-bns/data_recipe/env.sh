@@ -14,19 +14,42 @@ export OMP_NUM_THREADS
 # NSE nuclide list (SROEOS NSE/tables/list_N): 3335 as the published APRLDP_3335 table.
 : "${NSE_LIST:=3335}"
 
-# FUKA and GRHayL (on iconia: FUKA built without GRHayL at ~/fuka/fuka, commit 34513e8).
-: "${HOME_KADATH:=$HOME/fuka/fuka}"
-export HOME_KADATH
+# FUKA: version 3 (default since the Author's decision of 18 Dec 2026, FUKA3_COMPARISON.md) or 2 (2.4.5 with our
+# low-memory patch, the cross-check). FUKA_VERSION=2 ./04_solve_bns.sh ... selects 2.4.5 for one command.
+: "${FUKA_VERSION:=3}"
+# FUKA 3.0 release candidate: FUKA-ID/fuka pull request #19, branch release/v3.0.0, pinned at c428d62 (10 Dec 2026).
+# FUKA3_DIR: the normal (MPI, MUMPS, GRHayL) library and the BNS solver; FUKA3_EXPORT_DIR: a git worktree of it at the
+# same commit with the exporter-only library (no MPI/ScaLAPACK/MUMPS, DEFAULT_KAD_MEM) for fuka-export. The solvers
+# need the normal library (its memory pools), so the two live in separate trees.
+: "${FUKA3_URL:=https://github.com/FUKA-ID/fuka}"
+: "${FUKA3_PR:=19}"
+: "${FUKA3_COMMIT:=c428d62}"
+: "${FUKA3_DIR:=$HOME/fuka/fuka3}"
+: "${FUKA3_EXPORT_DIR:=$HOME/fuka/fuka3-export}"
+# MUMPS and its 64-bit orderings, ScaLAPACK and OpenBLAS from spack (FUKA3_COMPARISON.md, "Building it"); each
+# *_ROOT may be given instead (03 asks spack for the ones not set).
+: "${SPACK_ROOT:=$HOME/spack}"
+# FUKA 2.4.5 (on iconia: ~/fuka/fuka, commit 34513e8, with fuka/do_newton_lowmem.patch).
+: "${FUKA2_DIR:=$HOME/fuka/fuka}"
 : "${FUKA_COMMIT:=34513e8}"
+# HOME_KADATH follows FUKA_VERSION (a HOME_KADATH from the login shell is not used: set FUKA3_DIR / FUKA2_DIR).
+case $FUKA_VERSION in
+  3) HOME_KADATH=$FUKA3_DIR; FUKA_EXPORT_HOME=$FUKA3_EXPORT_DIR ;;
+  2) HOME_KADATH=$FUKA2_DIR; FUKA_EXPORT_HOME=$FUKA2_DIR ;;
+  *) printf 'FUKA_VERSION=%s: 3 or 2\n' "$FUKA_VERSION" >&2; exit 1 ;;
+esac
+export HOME_KADATH FUKA_VERSION
 : "${GRHAYL_SRC:=$HOME/fuka/GRHayL}"
 : "${GRHAYL_URL:=https://github.com/samueltootle/GRHayL}"
 : "${GRHAYL_BRANCH:=additional_eos_tools}"
 : "${GRHAYL_COMMIT:=3ffdd51}"          # branch tip, 15 May 2025
 : "${GRHAYL_ROOT:=$HOME/fuka/grhayl-install}"
 export GRHAYL_ROOT
-# The software's repository (for tools/fuka-export, on origin/feat/fuka-import until merged).
+# The software's repository (for tools/fuka-export).
 : "${TENSOR_DIR:=$HOME/git/tensor}"
 : "${FUKA_EXPORT_REF:=origin/main}"
+# fuka-export of each FUKA version (03 builds it, 04 export runs it); the values file states the version.
+: "${FUKA_EXPORT_BIN:=$WORK/bin/fuka-export-v$FUKA_VERSION}"
 
 # HDF5 (Debian/Ubuntu serial build).
 : "${HDF5_INC:=/usr/include/hdf5/serial}"
@@ -35,7 +58,7 @@ export GRHAYL_ROOT
 # The table (written by 02) and the FUKA run directory (04).
 : "${TABLE_DIR:=$WORK/tables}"
 : "${TABLE:=$TABLE_DIR/APRLDP.h5}"
-: "${BNS_DIR:=$WORK/fuka_bns_0000}"
+: "${BNS_DIR:=$WORK/fuka$([ "$FUKA_VERSION" = 3 ] && echo 3)_bns_0000}"   # 2.4.5: fuka_bns_0000, 3.0: fuka3_bns_0000
 
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
 die() { printf '[%s] ERROR: %s\n' "$(date '+%F %T')" "$*" >&2; exit 1; }

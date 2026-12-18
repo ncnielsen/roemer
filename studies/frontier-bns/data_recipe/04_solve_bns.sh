@@ -6,7 +6,15 @@
 #   ./04_solve_bns.sh prod      resolution 9 -> 11 (initial_resolution 9, res 11), in $BNS_DIR/res11
 #   ./04_solve_bns.sh export    fuka-export --centres and the reader on the newest solution of res11
 #
-# Settings (environment): NP (MPI ranks), MPIRUN_ARGS (extra mpirun options).
+# Settings (environment): FUKA_VERSION (env.sh: 3, default, or 2), NP (MPI ranks), MPIRUN_ARGS (extra mpirun
+# options). The runs go to $BNS_DIR (fuka3_bns_0000 for 3.0, fuka_bns_0000 for 2.4.5).
+#
+# FUKA 3.0 (FUKA3_COMPARISON.md): sparse Newton-Krylov with MUMPS, measured on iconia with 16 ranks of one thread:
+# APRLDP res 9 in 392 s at 28 GB, Gamma = 2 res 9 -> 11 in 272 s at 26 GB. Defaults: NP=16, OMP_NUM_THREADS=1,
+# OPENBLAS_NUM_THREADS=1; KADATH_LINSOLVE is FUKA 3.0's own switch (krylov, the default; mumps; scalapack): our
+# 2.4.5 patch's value 1d is not one of them (3.0 stops on unknown KADATH_* values), so the script drops it. Files are
+# named ...q<q>.r<res> (e.g. BNS_ECC_RED.<eos>.<dist>.<chi1>.<chi2>.<Mtot>.q1.r11.info). The rest of this header is
+# about 2.4.5.
 #
 # Memory (the deciding constraint at resolution 11). Measured: 21 GB per rank with 6 ranks on iconia
 # (~126 GB in all, more than iconia's 122 GB), and ScaLAPACK's redistribution of the Jacobian ran out
@@ -31,6 +39,8 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 MODE=${1:-}
+# the final solution's suffix at resolution r: 3.0 ".r09.info"/".r11.info", 2.4.5 ".09.info"/".11.info"
+res_suffix() { if [ "$FUKA_VERSION" = 3 ]; then printf '.r%02d.info' "$1"; else printf '.%02d.info' "$1"; fi; }
 SOLVE="$HOME_KADATH/codes/FUKA/BNS/bin/Release/solve"
 READER="$HOME_KADATH/codes/FUKA/BNS/bin/Release/reader"
 NCORES=$(nproc)
@@ -61,9 +71,15 @@ prepare() {  # dir res
 run_solver() {  # np
   local np=$1
   export OMP_NUM_THREADS=1
-  export OPENBLAS_NUM_THREADS=${OPENBLAS_NUM_THREADS:-$(( NCORES / np > 0 ? NCORES / np : 1 ))}
-  log "solve with $np ranks (OPENBLAS_NUM_THREADS=$OPENBLAS_NUM_THREADS) in $PWD; log: solve.log, memory: mem.log"
-  ldd "$SOLVE" | grep -E "blas|lapack|scalapack" | sed 's/^/  /'
+  if [ "$FUKA_VERSION" = 3 ]; then
+    # one thread per rank (as measured); KADATH_LINSOLVE=1d is our 2.4.5 patch's and unknown to 3.0
+    export OPENBLAS_NUM_THREADS=1
+    if [ "${KADATH_LINSOLVE:-}" = 1d ]; then log "KADATH_LINSOLVE=1d is for the patched 2.4.5: unset for FUKA 3.0"; unset KADATH_LINSOLVE; fi
+  else
+    export OPENBLAS_NUM_THREADS=${OPENBLAS_NUM_THREADS:-$(( NCORES / np > 0 ? NCORES / np : 1 ))}
+  fi
+  log "FUKA $FUKA_VERSION ($HOME_KADATH): solve with $np ranks (OMP_NUM_THREADS=1, OPENBLAS_NUM_THREADS=$OPENBLAS_NUM_THREADS${KADATH_LINSOLVE:+, KADATH_LINSOLVE=$KADATH_LINSOLVE}) in $PWD; log: solve.log, memory: mem.log"
+  ldd "$SOLVE" | grep -E "blas|lapack|scalapack|mumps" | sed 's/^/  /'
   local timer=(); [ -x /usr/bin/time ] && timer=(/usr/bin/time -v)
   "${timer[@]}" "${MPIRUN[@]}" -np "$np" ${MPIRUN_ARGS:-} "$SOLVE" initial_bns.info > solve.log 2>&1 &
   local pid=$!
@@ -80,27 +96,28 @@ run_solver() {  # np
 case $MODE in
 test9)
   prepare "$BNS_DIR/res9" 9
-  run_solver "${NP:-8}"
-  ls -t BNS_ECC_RED.*.info 2>/dev/null | head -1 | xargs -r "$READER" | tee reader.txt
+  run_solver "${NP:-$([ "$FUKA_VERSION" = 3 ] && echo 16 || echo 8)}"
+  ls -t BNS_ECC_RED.*"$(res_suffix 9)" 2>/dev/null | head -1 | xargs -r "$READER" | tee reader.txt
   ;;
 prod)
   prepare "$BNS_DIR/res11" 11
-  run_solver "${NP:-8}"
-  ls -t BNS_ECC_RED.*.info 2>/dev/null | head -1 | xargs -r "$READER" | tee reader.txt
+  run_solver "${NP:-$([ "$FUKA_VERSION" = 3 ] && echo 16 || echo 8)}"
+  ls -t BNS_ECC_RED.*"$(res_suffix 11)" 2>/dev/null | head -1 | xargs -r "$READER" | tee reader.txt
   ;;
 export)
   cd "$BNS_DIR/res11"
-  ID=$(ls -t BNS_ECC_RED.*.11.info 2>/dev/null | head -1)
-  [ -n "$ID" ] || die "no resolution-11 solution in $BNS_DIR/res11"
+  ID=$(ls -t BNS_ECC_RED.*"$(res_suffix 11)" 2>/dev/null | head -1)
+  [ -n "$ID" ] || die "no resolution-11 solution (BNS_ECC_RED.*$(res_suffix 11)) in $BNS_DIR/res11"
+  [ -x "$FUKA_EXPORT_BIN" ] || die "no $FUKA_EXPORT_BIN: run 03_build_grhayl_fuka.sh with FUKA_VERSION=$FUKA_VERSION"
   "$READER" "$ID" | tee reader.txt
-  "$WORK/bin/fuka-export" --centres "$ID" | tee centres.toml
+  "$FUKA_EXPORT_BIN" --centres "$ID" | tee centres.toml
   cat <<EOF
 
 Next (the software, see the guide's FUKA chapter): put centres.toml into the run file
 ([[initial_data.star_centre]]), table = "$TABLE_ABS", cold_temperature = 0.01, then
   roemer fuka-points bns.toml
-  $WORK/bin/fuka-export -j $NCORES $BNS_DIR/res11/$ID bns.points bns.values
-  nr-run check bns.toml
+  $FUKA_EXPORT_BIN -j $NCORES $BNS_DIR/res11/$ID bns.points bns.values
+  roemer check bns.toml
 EOF
   ;;
 *) die "usage: $0 test9|prod|export";;

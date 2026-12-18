@@ -1,14 +1,21 @@
 //! Binary-neutron-star initial data imported from FUKA (roadmap 0.10): `[initial_data] kind = "fuka"`.
 //!
 //! FUKA (Papenfort, Tootle, Grandclément, Most & Rezzolla 2021, PRD 104, 024057, arXiv:2103.09911;
-//! <https://bitbucket.org/fukaws/fuka>, branch `fuka`) solves the XCTS equations with the KADATH spectral library
-//! and keeps its solutions as spectral coefficients (an `ID.info` configuration and an `ID.dat` of fields). Its
-//! exporters evaluate them at any Cartesian points for evolution codes (the Einstein Toolkit's `KadathImporter`
-//! thorn, the Python tools): `Kadath::FUKA_Solvers::CFMS_BNS_Exporter::export_pointwise(x, y, z)` in
-//! `include/Solvers/bns_xcts/bns_exporter.hpp` gives α, β^i, γ_ij = ψ⁴δ_ij, K_ij = ψ⁴Ã_ij (maximal slicing, K = 0),
-//! ρ, ε, p (from the log-enthalpy through FUKA's EOS) and the Eulerian velocity v^i (Valencia), in FUKA's units
-//! (G = c = M_sun = 1 with the Cactus constants of `include/EOS/standalone/margherita.hh`), the coordinates centred
-//! on the binary's axis of rotation (FUKA's `com`, `comy`). The import follows LORENE's ([`crate::lorene`]):
+//! <https://github.com/FUKA-ID/fuka>, 3.0; 2.4.5 at <https://bitbucket.org/fukaws/fuka>) solves the XCTS equations
+//! with the KADATH spectral library and keeps its solutions as spectral coefficients (an `ID.info` configuration
+//! and an `ID.dat` of fields). Its exporters evaluate them at any Cartesian points for evolution codes (the
+//! Einstein Toolkit's `KadathImporter` thorn, the Python tools):
+//! `Kadath::FUKA_Solvers::CFMS_BNS_Exporter::export_pointwise(x, y, z)` in
+//! `include/FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp` (3.0; `include/Solvers/bns_xcts/bns_exporter.hpp`
+//! in 2.4.5) gives α, β^i, γ_ij = ψ⁴δ_ij, K_ij = ψ⁴Ã_ij (maximal slicing, K = 0), ρ, ε, p (from the log-enthalpy
+//! through FUKA's EOS) and the Eulerian velocity v^i (Valencia), in FUKA's units
+//! (G = c = M_sun = 1 with the Cactus constants of `include/EOS/standalone/margherita.hh`), at points in the
+//! evolution's coordinates, whose origin the exporter fixes ([`kadath_point`]): FUKA 3.0's is the binary's centre
+//! of mass, the evolution point (x, y, z) being Kadath's (x − com, y + comy, z); 2.x's exporter took
+//! (x − com, y − comy, z) (the sign of the y shift was wrong there, FUKA 3.0's release notes, "Exporter origin").
+//! The software's origin is the exporter's: the points of the run are the evolution points, and the stars' centres
+//! in the values file and from `fuka-export --centres` are in the same frame. The import follows LORENE's
+//! ([`crate::lorene`]):
 //!
 //! 1. `roemer fuka-points FILE.toml` writes every grid point (and cell centre) of the run's initial boxes, in km
 //!    with the IAU's G M_sun ([`km_per_unit`]);
@@ -24,8 +31,9 @@
 //! equilibrium. A table's cells then take Y_e of its cold slice in β-equilibrium and T from the pressure, as the
 //! TOV stars of a table do ([`crate::fluid_cells`]).
 //!
-//! The values file (`NRFVAL01`, little-endian): the magic, u64 n, f64 km per unit of the points file (echoed),
-//! FUKA's units (3 × f64: length [cm], time [s], density [g/cm³]), [`N_SCALARS`] scalars (see [`RawFuka`]), three
+//! The values file (`NRFVAL02`, little-endian): the magic, u64 n, f64 km per unit of the points file (echoed),
+//! FUKA's units (3 × f64: length [cm], time [s], density [g/cm³]), [`N_SCALARS`] scalars (see [`RawFuka`]; files
+//! `NRFVAL01` of the first exporter have the first 26, without FUKA's version, and are still read), three
 //! strings (u64 length + bytes: FUKA's EOS type, its EOS file, the ID's .info file), then [`N_ARRAYS`] arrays of n
 //! f64: x, y, z [km, as in the points file], α, β^x, β^y, β^z, γ_xx, γ_xy, γ_xz, γ_yy, γ_yz, γ_zz, K_xx, K_xy, K_xz,
 //! K_yy, K_yz, K_zz [1/FUKA's length], ρ, ε, p [FUKA's density unit; ε in c²], v^x, v^y, v^z, Y_e (NaN where FUKA
@@ -35,10 +43,42 @@ use crate::eos::Eos;
 use crate::lorene::{read_points, Cursor, LoreneData, LoreneInfo, Sample};
 use std::path::Path;
 
-const VALUES_MAGIC: &[u8; 8] = b"NRFVAL01";
+const VALUES_MAGIC: &[u8; 8] = b"NRFVAL02";
+/// The values files before FUKA's version was in the header (the 2.x exporter; still read).
+const VALUES_MAGIC_01: &[u8; 8] = b"NRFVAL01";
 
 /// The scalars of a values file.
-pub const N_SCALARS: usize = 26;
+pub const N_SCALARS: usize = 27;
+/// The scalars of a values file of format `NRFVAL01` (no version).
+const N_SCALARS_01: usize = 26;
+
+/// FUKA's version as the values file states it: major × 10000 + minor × 100 + patch (`FUKA_VERSION_*` of
+/// `fuka_version.hpp`, FUKA 3.0 and later); 20000 for the 2.x series (no version macros), NaN for files of
+/// format `NRFVAL01` (written by the exporter built against 2.4.5).
+pub fn version_text(code: f64) -> String {
+    if !code.is_finite() {
+        return "2.x (a values file without the version)".into();
+    }
+    let c = code as u64;
+    match (c / 10000, (c / 100) % 100, c % 100) {
+        (2, 0, 0) => "2.x".into(),
+        (a, b, p) => format!("{a}.{b}.{p}"),
+    }
+}
+
+/// Whether the exporter of FUKA `version` (as [`version_text`]) puts the evolution's origin at the centre of mass
+/// (3.0 and later), rather than at Kadath's (−com, −comy) (2.x, whose files may not state the version).
+pub fn origin_at_centre_of_mass(version: f64) -> bool {
+    version.is_finite() && version >= 30000.0
+}
+
+/// The point of Kadath's frame (FUKA's solution) at the evolution point `x` (the points' frame), as the exporter of
+/// FUKA `version` evaluates it: (x − com, y + comy, z) from 3.0, (x − com, y − comy, z) before
+/// (`CFMS_BNS_Exporter::interpolate_pointwise`). FUKA's stars lie on Kadath's x axis.
+pub fn kadath_point(x: [f64; 3], com: f64, comy: f64, version: f64) -> [f64; 3] {
+    let sy = if origin_at_centre_of_mass(version) { 1.0 } else { -1.0 };
+    [x[0] - com, x[1] + sy * comy, x[2]]
+}
 /// The arrays of a values file.
 pub const N_ARRAYS: usize = 26;
 
@@ -65,8 +105,11 @@ pub struct FukaInfo {
     pub isolated_adm: [f64; 2],
     /// The stars' dimensionless spins.
     pub chi: [f64; 2],
-    /// The binary's axis of rotation in FUKA's frame (`com`, `comy`): the software's origin.
+    /// FUKA's `com` and `comy` (NaN `comy` read as 0): the evolution point (x, y, z) is Kadath's
+    /// [`kadath_point`]; with FUKA 3.0 the software's origin is the binary's centre of mass, Kadath's (−com, comy).
     pub com: [f64; 2],
+    /// FUKA's version (as [`version_text`]), which fixes the origin's convention.
+    pub version: f64,
     /// The temperature of FUKA's β-equilibrated slice (`T_beta` of a stellarcollapse table), MeV; NaN otherwise.
     pub t_beta: f64,
     /// Whether the values carry Y_e (FUKA with GRHayL and a stellarcollapse table).
@@ -87,8 +130,9 @@ pub struct RawFuka {
     /// distance, global_omega, com, comy, madm1, madm2 (isolated), mb1, mb2 (baryon masses), chi1, chi2, the
     /// binary's ADM mass (the surface integral at infinity; NaN if not computed), T_beta [MeV] (NaN unless a
     /// stellarcollapse table), the centres x, y, z of star 1 and of star 2, the coordinate radii of star 1
-    /// (towards the companion, along y, along z, away from it) and of star 2; FUKA's units, the centres in the
-    /// frame of the points (the axis of rotation at the origin).
+    /// (towards the companion, along y, along z, away from it) and of star 2, FUKA's version ([`version_text`];
+    /// NaN in files of format `NRFVAL01`); FUKA's units, the centres in the frame of the points (the exporter's
+    /// evolution coordinates, [`kadath_point`]).
     pub scalars: [f64; N_SCALARS],
     pub eos_type: String,
     pub eos_file: String,
@@ -101,17 +145,19 @@ pub struct RawFuka {
 pub fn is_fuka_values(path: &Path) -> bool {
     use std::io::Read;
     let mut m = [0u8; 8];
-    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut m)).is_ok() && &m == VALUES_MAGIC
+    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut m)).is_ok() && (&m == VALUES_MAGIC || &m == VALUES_MAGIC_01)
 }
 
 impl RawFuka {
-    /// Write in `fuka-export`'s format.
+    /// Write in `fuka-export`'s format (`NRFVAL01`, without the version, when the version is NaN).
     pub fn write(&self, path: &Path) -> Result<(), String> {
         let n = self.arrays[0].len();
+        let old = self.scalars[N_SCALARS - 1].is_nan();
         let mut b = Vec::new();
-        b.extend_from_slice(VALUES_MAGIC);
+        b.extend_from_slice(if old { VALUES_MAGIC_01 } else { VALUES_MAGIC });
         b.extend_from_slice(&(n as u64).to_le_bytes());
-        for v in [self.km_per_unit].iter().chain(&self.units).chain(&self.scalars) {
+        let scalars = &self.scalars[..if old { N_SCALARS_01 } else { N_SCALARS }];
+        for v in [self.km_per_unit].iter().chain(&self.units).chain(scalars) {
             b.extend_from_slice(&v.to_le_bytes());
         }
         for s in [&self.eos_type, &self.eos_file, &self.info_file] {
@@ -133,17 +179,19 @@ impl RawFuka {
         let bytes = std::fs::read(path).map_err(|e| format!("{}: {e} (make it with roemer fuka-points and fuka-export: see the guide)", path.display()))?;
         let bad = format!("{}: truncated or not a values file of fuka-export", path.display());
         let mut c = Cursor { bytes: &bytes, at: 0 };
-        if c.take(8).ok_or_else(|| bad.clone())? != VALUES_MAGIC {
-            return Err(bad);
-        }
+        let n_scalars = match c.take(8).ok_or_else(|| bad.clone())? {
+            m if m == VALUES_MAGIC => N_SCALARS,
+            m if m == VALUES_MAGIC_01 => N_SCALARS_01,
+            _ => return Err(bad),
+        };
         let n = c.u64().ok_or_else(|| bad.clone())? as usize;
         let km_per_unit = c.f64().ok_or_else(|| bad.clone())?;
         let mut units = [0.0; 3];
         for v in units.iter_mut() {
             *v = c.f64().ok_or_else(|| bad.clone())?;
         }
-        let mut scalars = [0.0; N_SCALARS];
-        for v in scalars.iter_mut() {
+        let mut scalars = [f64::NAN; N_SCALARS];
+        for v in scalars.iter_mut().take(n_scalars) {
             *v = c.f64().ok_or_else(|| bad.clone())?;
         }
         let mut text = || -> Option<String> {
@@ -184,6 +232,25 @@ impl RawFuka {
         let rho_r = d_f / crate::eos::DENSITY_UNIT_CGS;
         let mass_r = rho_r * lam * lam * lam;
         let s = &self.scalars;
+        let (com, comy, version) = (s[2], if s[3].is_nan() { 0.0 } else { s[3] }, s[26]);
+        // the centres in Kadath's frame lie on its x axis: the header's frame is the exporter's of that version
+        for k in 0..2 {
+            let q = kadath_point([s[12 + 3 * k], s[13 + 3 * k], s[14 + 3 * k]], com, comy, version);
+            if q[1].abs().max(q[2].abs()) > 1e-9 * s[0].abs().max(1.0) {
+                return Err(format!(
+                    "{}: the centre of star {} ({}, {}, {}) is not on FUKA's x axis with com = {com}, comy = {comy} and the origin of FUKA {}'s exporter (Kadath point ({}, {}, {})): the header's centres and the version disagree",
+                    self.info_file,
+                    k + 1,
+                    s[12 + 3 * k],
+                    s[13 + 3 * k],
+                    s[14 + 3 * k],
+                    version_text(version),
+                    q[0],
+                    q[1],
+                    q[2]
+                ));
+            }
+        }
         let centres = [[s[12] * lam, s[13] * lam, s[14] * lam], [s[15] * lam, s[16] * lam, s[17] * lam]];
         let has_ye = self.arrays[25].iter().any(|y| y.is_finite());
         let info = LoreneInfo {
@@ -204,7 +271,8 @@ impl RawFuka {
                 eos_file: self.eos_file.clone(),
                 isolated_adm: [s[4] * mass_r, s[5] * mass_r],
                 chi: [s[8], s[9]],
-                com: [s[2] * lam, s[3] * lam],
+                com: [com * lam, comy * lam],
+                version,
                 t_beta: s[11],
                 has_ye,
                 unit_ratios: [lam, rho_r, mass_r],
@@ -241,7 +309,9 @@ impl RawFuka {
     /// them up, [`crate::fluid_tree::stars::superposed`]), in FUKA's units and conventions: ρ, ε and p of the
     /// cold slice, Y_e of its β-equilibrium for a table (as FUKA with GRHayL states it). The header: the stars'
     /// separation, rest masses, isolated masses (the TOV masses), centres and isotropic radii, Ω = 0; the ADM mass
-    /// the sum of the stars' masses; `eos_type` and the table's cold temperature as FUKA would state them.
+    /// the sum of the stars' masses; `eos_type` and the table's cold temperature as FUKA would state them; FUKA
+    /// 3.0.0 with `com` = 0 and `comy` = −y of the stars (on a line parallel to the x axis, as FUKA's stars lie on
+    /// Kadath's x axis, [`kadath_point`]).
     pub fn synthetic_binary(points: &Path, stars: &[crate::fluid_tree::stars::MovingStar], eos: &Eos, eos_type: &str) -> Result<Self, String> {
         if stars.len() != 2 {
             return Err("a synthetic binary: two stars".into());
@@ -280,7 +350,7 @@ impl RawFuka {
         let (m1, m2) = (stars[0].tov.mass / mass_r, stars[1].tov.mass / mass_r);
         let t_beta = cold_temperature(eos).unwrap_or(f64::NAN);
         let mut scalars = [0.0; N_SCALARS];
-        let head = [d, 0.0, 0.0, 0.0, m1, m2, stars[0].tov.rest_mass / mass_r, stars[1].tov.rest_mass / mass_r, 0.0, 0.0, m1 + m2, t_beta];
+        let head = [d, 0.0, 0.0, 0.0 - a[1] / lam, m1, m2, stars[0].tov.rest_mass / mass_r, stars[1].tov.rest_mass / mass_r, 0.0, 0.0, m1 + m2, t_beta];
         scalars[..12].copy_from_slice(&head);
         for k in 0..3 {
             scalars[12 + k] = a[k] / lam;
@@ -288,6 +358,7 @@ impl RawFuka {
         }
         scalars[18..22].fill(r1);
         scalars[22..26].fill(r2);
+        scalars[26] = 30000.0;
         Ok(RawFuka {
             km_per_unit: km,
             units: [FUKA_LENGTH_CM, FUKA_TIME_S, FUKA_DENSITY_CGS],
@@ -421,8 +492,14 @@ pub fn describe(d: &LoreneData) -> String {
     let f = i.fuka.as_ref().expect("FUKA data");
     let c = i.centres.unwrap_or_default();
     format!(
-        "FUKA binary neutron star from '{}': EOS {} ({}{}), separation {:.4} ({:.2} km), centres ({:.5}, {:.5}, {:.5}) and ({:.5}, {:.5}, {:.5}), Omega = {:.6}, baryon masses {:.5} + {:.5}, isolated ADM masses {:.5} + {:.5} (M_inf {:.5}), M_ADM = {:.5}, spins {} and {}, {} points{}",
+        "FUKA binary neutron star from '{}' (FUKA {}, origin {}): EOS {} ({}{}), separation {:.4} ({:.2} km), centres ({:.5}, {:.5}, {:.5}) and ({:.5}, {:.5}, {:.5}), Omega = {:.6}, baryon masses {:.5} + {:.5}, isolated ADM masses {:.5} + {:.5} (M_inf {:.5}), M_ADM = {:.5}, spins {} and {}, {} points{}",
         i.data_file,
+        version_text(f.version),
+        if origin_at_centre_of_mass(f.version) {
+            format!("at the centre of mass, Kadath's ({:.5}, {:.5})", -f.com[0], f.com[1])
+        } else {
+            format!("at Kadath's ({:.5}, {:.5})", -f.com[0], -f.com[1])
+        },
         f.eos_type,
         f.eos_file,
         if f.t_beta.is_finite() { format!(", T_beta = {:.6} MeV", f.t_beta) } else { String::new() },
