@@ -33,7 +33,7 @@ fn run_files() -> Vec<PathBuf> {
     for s in std::fs::read_dir(root().join("studies")).unwrap().flatten() {
         walk(&s.path().join("runs"), &mut files);
     }
-    files.retain(|f| numerical_relativity::runfile::is_format_2(&std::fs::read_to_string(f).unwrap()));
+    files.retain(|f| numerical_relativity::runfile::is_run_file(&std::fs::read_to_string(f).unwrap()));
     files.sort();
     files
 }

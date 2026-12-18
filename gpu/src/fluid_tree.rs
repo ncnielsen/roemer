@@ -1764,7 +1764,7 @@ impl RefinedFluidStepper for GpuFluidTree {
     }
 }
 
-/// The GPU stepper of the run-file runner for stars on refined levels (`[evolution] device = "gpu"` with
+/// The GPU stepper of the run-file runner for stars on refined levels (`[device] kind = "gpu"` with
 /// `kind = "tov"` and levels > 1, or `kind = "stars"`; [`crate::GpuBackend`]).
 pub(crate) fn fluid_tree_stepper(ft: &FluidTree) -> Result<Box<dyn RefinedFluidStepper>, String> {
     Ok(Box::new(GpuFluidTree::new(ft)?))

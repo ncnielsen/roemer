@@ -39,7 +39,7 @@ million points. The price is speed, which is set by the PCIe link. On PCIe Gen 3
 
 ## Choosing
 
-In practice, choosing is a matter of a key or two. In format 2 run files the GPU is one key, `[evolution] device = "gpu"` (see [Run files](run-files.md#format-2)).
+In practice, choosing is a matter of a key or two. In format 2 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-2)).
 
 
 | Grid | Use |
@@ -49,7 +49,7 @@ In practice, choosing is a matter of a key or two. In format 2 run files the GPU
 | Larger than the GPU | `gpu = true`, `integrator = "lsrk"`, `out_of_core = "auto"` |
 
 If you're not sure which row you're in, `roemer check` prints the grid size, so you can estimate the memory
-before running. For stars on refined grids with `device = "gpu"` it also prints the card's memory the run needs
+before running. For stars on refined grids with `[device] kind = "gpu"` it also prints the card's memory the run needs
 (see [Refined stars on the GPU](fluids.md#refined-stars-on-the-gpu)).
 
 ## Checking kernels without a card

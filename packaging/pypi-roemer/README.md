@@ -23,7 +23,7 @@ is used when an NVIDIA card with its driver is present; otherwise the processor.
 A neutron star coupled to Einstein's equations, about two and a half minutes on a laptop. Save as `first.toml`:
 
 ```toml
-format = 2
+format = 3
 
 [grid]
 spacing = 0.5

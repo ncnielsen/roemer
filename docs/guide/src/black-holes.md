@@ -162,7 +162,7 @@ for _ in 0..320 {
 ```
 
 How well does it work? A pulse crossing a refinement interface agrees with a uniform fine grid, converging
-at 4th order. Refinement also runs on the GPU (`device = "gpu"` in run files, or
+at 4th order. Refinement also runs on the GPU (`[device] kind = "gpu"` in run files, or
 `numerical_relativity_gpu::refine::GpuRefined` in code), equal to the processor bit for bit and 40–50 times
 faster than eight processor threads on an RTX 4090.
 

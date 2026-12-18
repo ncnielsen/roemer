@@ -15,7 +15,7 @@
 //! | `fields` | `fields` (alpha, chi, K, H; + rho for stars; + nu_E, nu_flux_factor with M1), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
-//! ([`RunOptions`]). On the GPU with `[evolution] device = "gpu"` through a program that supplies
+//! ([`RunOptions`]). On the GPU with `[device] kind = "gpu"` through a program that supplies
 //! the steppers (roemer), bit for bit.
 
 #[cfg(test)]
@@ -40,7 +40,7 @@ pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
 }
 
 /// A run's checkpoint identity, and the identities of earlier releases' checkpoints of the same run that are
-/// accepted when resuming: the run file's `Debug` form with `[evolution] device` set to "cpu" (the processor and the
+/// accepted when resuming: the run file's `Debug` form with `[device] kind` set to "cpu" (the processor and the
 /// GPU give the same results bit for bit, so a checkpoint written on one resumes on the other), and the form with
 /// "gpu" that runs on the GPU wrote before 0.9. The first is written.
 ///
@@ -641,7 +641,7 @@ pub(crate) fn check_layout_in(rf: &RunFile, reg: &Registry) -> Result<(), String
 }
 
 /// The punctures' places on the boxes of `r` for a run of `rf` ([`punctures_off_grid`], with the near-point limit
-/// where the initial lapse is 1 at the punctures: `[gauge] initial_lapse = "one"`; the XCTS solve's own lapse is not).
+/// where the initial lapse is 1 at the punctures: `[gauge] initial = "one"`; the XCTS solve's own lapse is not).
 pub(crate) fn punctures_placed(rf: &RunFile, r: &RefinedTree) -> Result<(), String> {
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
@@ -761,7 +761,7 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
         }
     }
     if let InitialDataSpec::Lorene(spec) = &rf.initial_data {
-        let gauge = if spec.gauge_from_data { "lapse and shift from the data set" } else { "standard initial gauge ([gauge] initial_lapse, zero shift)" };
+        let gauge = if spec.gauge_from_data { "lapse and shift from the data set" } else { "standard initial gauge ([gauge] initial, zero shift)" };
         s += &match crate::lorene::LoreneData::read(std::path::Path::new(&spec.file)) {
             Ok(d) => format!("; initial data: {}; ideal gas with that Γ in the evolution, ρ_max = {:.4e}, atmosphere {:e}; {gauge}", d.describe(), d.rho_max(), spec.rho_atm),
             Err(e) => format!("; initial data: imported from LORENE ({e})"),
@@ -782,7 +782,7 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             x.omega,
             x.tolerance,
             if x.star.is_none() && g.levels > 1 { ", level by level with boundary values from the parent" } else { "" },
-            if x.solved_gauge { "from the solve" } else { "standard ([gauge] initial_lapse, zero shift)" }
+            if x.solved_gauge { "from the solve" } else { "standard ([gauge] initial, zero shift)" }
         );
     }
     match reg.initial_data_of(rf) {
@@ -827,10 +827,10 @@ pub struct RunOptions {
     pub checkpoint_minutes: f64,
     /// Stop (with a checkpoint) after this many coarse steps: for tests of stop and resume.
     pub stop_after_steps: Option<usize>,
-    /// The GPU backend for `[evolution] device = "gpu"` ([`Backend`]), supplied by a program that links the GPU
+    /// The GPU backend for `[device] kind = "gpu"` ([`Backend`]), supplied by a program that links the GPU
     /// crate (`roemer`: `numerical_relativity_gpu::GpuBackend`).
     pub backend: Option<std::sync::Arc<dyn Backend>>,
-    /// Tags for adaptive refinement (`[grid] adaptive = true`) set by a study or a matter model (roadmap
+    /// Tags for adaptive refinement (`[grid.adaptive]`) set by a study or a matter model (roadmap
     /// 7f), added to the criterion's and the punctures'.
     pub tagger: Option<SharedTagger>,
     /// Branch from this checkpoint of another run (`roemer run --from CHECKPOINT FILE`): the state at the
@@ -886,9 +886,9 @@ impl RunOptions {
         self.registry.as_deref().unwrap_or_else(|| Registry::builtin())
     }
 
-    /// The backend for `[evolution] device = "gpu"`, or the error that this program has none.
+    /// The backend for `[device] kind = "gpu"`, or the error that this program has none.
     pub(crate) fn gpu(&self) -> Result<&dyn Backend, String> {
-        self.backend.as_deref().ok_or_else(|| "[evolution] device = \"gpu\": this program has no GPU stepper (use roemer)".to_string())
+        self.backend.as_deref().ok_or_else(|| "[device] kind = \"gpu\": this program has no GPU stepper (use roemer)".to_string())
     }
 }
 
@@ -1373,7 +1373,7 @@ t_end = 1.0
     }
 
     /// `[grid] common_points`: the last single box above the chains (the common region) has its own size, the
-    /// coarser single boxes `points`; `check` counts it; refused without chains_from ≥ 2 and when not ≡ 1 (mod 4);
+    /// coarser single boxes `points`; `check` counts it; refused without chains from ≥ 2 and when not ≡ 1 (mod 4);
     /// absent, the run file's identity (its `Debug` form, in checkpoints) is as before.
     #[test]
     fn a_common_region_of_its_own_size() {
@@ -1387,7 +1387,7 @@ t_end = 1.0
         assert!(format!("{rf:?}").contains("common_points: 33"));
         assert!(!format!("{:?}", crate::runfile::parse(&text.replace("common_points = 33\n", "")).unwrap()).contains("common_points"));
         assert!(crate::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("≡ 1 (mod 4)"));
-        assert!(crate::runfile::parse(&text.replace("chains_from = 3", "chains_from = 1")).unwrap_err().contains("chains_from ≥ 2"));
+        assert!(crate::runfile::parse(&text.replace("chains_from = 3", "chains_from = 1")).unwrap_err().contains("from ≥ 2"));
     }
 
     /// A run file with one chain of boxes per puncture (`chains_from`): the layout as asked, the punctures
@@ -1454,7 +1454,7 @@ max_separation = 5.0
             }
         }
         // chains and follow exclude each other; chains need punctures
-        assert!(crate::runfile::parse(&text.replace("chain_points = 17", "chain_points = 17\nfollow = 1")).unwrap_err().contains("leave out follow"));
+        assert!(crate::runfile::parse(&text.replace("chain_points = 17", "chain_points = 17\nfollow = 1")).unwrap_err().contains("leave out [grid] follow"));
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1544,8 +1544,8 @@ r_out = 6.0
             assert!((0..3).all(|k| (nd.origin[k] - p[k]).abs() <= 0.4 + 1e-9), "{:?} vs {p:?}", nd.origin);
         }
         // the keys check
-        assert!(crate::runfile::parse(&text.replace("adaptive = true", "adaptive = true\nfollow = 1")).unwrap_err().contains("leave out follow"));
-        assert!(crate::runfile::parse(&text.replace("adaptive = true\n", "")).unwrap_err().contains("applies to adaptive = true only"));
+        assert!(crate::runfile::parse(&text.replace("adaptive = true", "adaptive = true\nfollow = 1")).unwrap_err().contains("leave out [grid] follow"));
+        assert!(crate::runfile::parse(&text.replace("adaptive = true\n", "")).unwrap_err().contains("format 3 has it as [grid.adaptive]"));
         assert!(crate::runfile::parse(&text.replace("lapse_gradient", "curl")).unwrap_err().contains("criterion"));
         std::fs::remove_dir_all(&base).ok();
     }
@@ -1604,7 +1604,7 @@ radius = 3.5
         std::fs::remove_dir_all(&base).ok();
     }
 
-    /// BSSN from a run file (`[gauge] scheme = "bssn"`, roadmap 2g-b): the scheme is read, κ₁ = κ₂ = 0 and a κ key is
+    /// BSSN from a run file (`[evolution] formulation = "bssn"`, `[gauge] scheme` in format 2; roadmap 2g-b): the scheme is read, κ₁ = κ₂ = 0 and a κ key is
     /// refused; on a binary with chains of boxes Θ stays exactly 0 on every box (BSSN does not evolve it) while the
     /// other fields move away from the Z4c evolution of the same data.
     #[test]
@@ -1778,7 +1778,7 @@ r0 = 0.9
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\nlapse_at_puncture = 2.0").contains("lapse_at_puncture"));
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\ninitial_gauge = \"zero\"").contains("initial_gauge"));
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\n[initial_data.star]\nrho_c = 1e-3").contains("together"));
-        assert!(bad("mass = 0.5", "mass = 0.0").contains("[initial_data.black_hole 1] mass"));
+        assert!(bad("mass = 0.5", "mass = 0.0").contains("[initial_data.puncture 1] mass"));
         assert!(crate::runfile::parse(&text("xcts", "").replace("[[initial_data.black_hole]]", "[[initial_data.hole]]")).unwrap_err().contains("unknown key 'hole'"));
     }
 

@@ -93,7 +93,7 @@ every = 1.0
 Every box of the run carries the field, also boxes that move, merge or are regridded. A single star starts with its
 own lapse and shift (boosted for a moving star); several stars are superposed plainly, γ = Σ γ_A − (n − 1) δ, with
 the fields added, α = (det γ)^(−1/6) and β = 0 (an approximation: the constraints are violated where the stars
-overlap). `device = "gpu"` runs them on the graphics card with the same results to the last bit.
+overlap). `[device] kind = "gpu"` runs them on the graphics card with the same results to the last bit.
 
 ## Validation in 3D
 

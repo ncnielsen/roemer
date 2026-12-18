@@ -642,7 +642,8 @@ pub fn scratch(tag: &str) -> PathBuf {
     d
 }
 
-/// The case's run file on the GPU (`[evolution] device = "gpu"`) or as it is.
+/// The case's run file on the GPU (`[evolution] device = "gpu"`: the corpus is format 2, read through its upgrade) or as
+/// it is.
 pub fn text_for(c: &Case, gpu: bool) -> String {
     if gpu { c.text.replace("[evolution]\n", "[evolution]\ndevice = \"gpu\"\n") } else { c.text.clone() }
 }
