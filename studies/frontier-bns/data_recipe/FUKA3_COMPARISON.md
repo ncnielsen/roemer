@@ -55,3 +55,10 @@ still a release candidate. **The Author's decision (18 Dec 2026):** the study's 
 model at res 11 is solved with both versions, and 3.0 is adopted if Ω, M_ADM and M_b agree within 10⁻⁴ relative
 (criterion set before the result). The study's data then come from 3.0 (pinned commit; res 11 production, res 13 as a
 convergence check), with 2.4.5 as a cross-check.
+
+**Result (18 Dec 2026, evening):** APRLDP model 0000 at res 11, TOTAL stage, 3.0 against 2.4.5 + patch: Ω 0.0087041089 vs
+0.0087041072 (1.9·10⁻⁷ relative), M_ADM to 5·10⁻¹¹, M_b to 1.5·10⁻⁹: far inside the 10⁻⁴ criterion. **FUKA 3.0 is adopted.**
+3.0 then also solved ECC_RED at res 11 (Ω 0.0087643732), in 35 minutes in all, beside the 2.4.5 run. Like-for-like needs the
+stars and the binary at the same resolution: with res-11 stars and the binary starting at res 9, 3.0's first binary
+Newton step has a non-finite residual (2.4.5 runs that configuration); with res-9 stars the baryon mass is the res-9
+star's (1.48594 instead of 1.48977).
