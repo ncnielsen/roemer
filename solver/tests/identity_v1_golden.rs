@@ -34,6 +34,15 @@ fn run_files() -> Vec<PathBuf> {
         walk(&s.path().join("runs"), &mut files);
     }
     files.retain(|f| numerical_relativity::runfile::is_run_file(&std::fs::read_to_string(f).unwrap()));
+    // a run file whose external data (the frontier study's table, outside the repository) are missing can't be
+    // parsed here, nor did it exist at 0.9: skipped with a note, as identity_v2_golden does
+    files.retain(|f| match numerical_relativity::runfile::parse(&std::fs::read_to_string(f).unwrap()) {
+        Err(e) if e.contains("No such file or directory") => {
+            println!("{}: skipped, its data are not in the repository ({e})", f.display());
+            false
+        }
+        _ => true,
+    });
     files.sort();
     files
 }
