@@ -153,11 +153,17 @@ step (`Need::All`; the loop's step is the coarsest level's, Δt = 1 on the plan'
 
 ### S4. The watch
 
-`em_constraints` calls `maxwell::em_constraints` on the boxes from the finest level whose box holds the ball (keys
-`radius` 12, `centre`) inward, and reports the largest |div E|, |div B| and |E| over them, the RMS over their points,
-and `relative` = max divergence × σ / max |E| (σ from the light pulse, or the key `sigma`). The first time
-`relative` exceeds `limit` (10⁻²) the output's attribute named after the observer records it; with `stop = true`
-the run ends there (the mechanism of S5).
+`em_constraints` measures the ball (keys `radius` 12, `centre`) with each point counted once, on the finest box that
+holds its stencil (the Author's decision of 18 Dec 2026): a box measures its points at least two of its spacings
+inside its faces (the fourth-order divergence's stencil), and a coarser box leaves out the points a finer box
+measures, as the volume integrals leave out what a finer box covers (so a finer box's two outer layers are measured
+on its parent). `maxwell::em_constraints_where` takes the box's rule. It reports the largest |div E|, |div B| and |E|
+over those points, the RMS over them, `relative` = max divergence × σ / max |E| (σ from the light pulse, or the key
+`sigma`) and `level`, the coarsest level with points counted. The first time `relative` exceeds `limit` (10⁻²) the
+output's attribute named after the observer records it; with `stop = true` the run ends there (the mechanism of
+S5). The columns kept their names; until 18 Dec the measure took every box from the finest level whose box holds the
+ball inward, each over the whole ball, so a coarser box's own stencil error where a finer box resolves the field
+counted as a violation.
 
 ### S5. The stop condition
 
@@ -203,6 +209,11 @@ three boxes of half-width 24, 12, 6:
   output written, the checkpoint removed; on the hole with the pre-collapsed lapse, α < 0.2 (only inside r ≈ 0.81)
   is enclosed by trapped spheres and the run completes, α < 0.45 (out to r ≈ 2) ends it; `em_constraints` with
   `stop = true` ends a run too.
+- **S4 on the finest box**: on the exact data (A = 10⁻³, t = 0, √γE^i = Ē^i, so the measure is the stencil error
+  alone), in the ball r < 8, which reaches beyond the finest box (half-width 6) into the next: 1.00·10⁻² with the
+  finest spacing 0.25 and 7.56·10⁻⁴ with 0.125 (ratio 13.3; fourth order is 16), against 5.37·10⁻² and 4.11·10⁻³
+  for the measure until 18 Dec (every box from the half-width 12 one inward over the whole ball); each point of the
+  ball counted once (93 643 points against 107 375 on all the boxes that hold them).
 - **Resume**: stopped after three steps and resumed, a run with every observer equals the straight run bit for bit,
   plain and with cleaning (the accumulated fluxes and proper time included).
 - **GPU** (`--features numerical-relativity-gpu/emulate`, or a card): the same runs on the device equal the
@@ -249,23 +260,27 @@ times below the box's RMS, which the light region and the box's own spacing set.
 at r < 16 and 0.25 at r < 8, to t = 14; 39 minutes of four threads, all but 0.1% of it the evolution; all eight
 boxes take about four times longer, `LIGHT_V2_LEVELS=8`), from `light_budget` and `em_constraints`:
 
-| t | U / U_flat | J / J_flat | r = 6: in + out | r = 10: in + out | r = 12: in + out | div measure (S4) |
-|---|---|---|---|---|---|---|
-| 0 | 1.0013 | 1.0014 | 0.098 + 0.000 | 0.884 + 0.000 | 0.994 + 0.000 | 1.2·10⁻² |
-| 2 | 1.0092 | 1.0089 | 0.473 − 0.369 | 1.002 − 0.117 | 1.009 − 0.009 | 2.3·10⁻² |
-| 4 | 1.0127 | 1.0122 | 0.883 − 0.770 | 1.013 − 0.126 | 1.013 − 0.009 | 8.5·10⁻³ |
-| 8 | 1.0130 | 1.0123 | 1.013 − 0.907 | 1.013 − 0.126 | 1.013 − 0.009 | 5.0·10⁻³ |
-| 12 | 1.0127 | 1.0121 | 0.891 − 0.778 | 1.013 − 0.125 | 1.013 − 0.009 | 9.0·10⁻³ |
-| 14 | 1.0097 | 1.0098 | 0.487 − 0.383 | 1.003 − 0.117 | 1.010 − 0.008 | 2.9·10⁻² |
+| t | U / U_flat | J / J_flat | r = 6: in + out | r = 10: in + out | r = 12: in + out | div measure (S4), finest box | until 18 Dec |
+|---|---|---|---|---|---|---|---|
+| 0 | 1.0013 | 1.0014 | 0.098 + 0.000 | 0.884 + 0.000 | 0.994 + 0.000 | 1.16·10⁻² | 1.2·10⁻² |
+| 2 | 1.0092 | 1.0089 | 0.473 − 0.369 | 1.002 − 0.117 | 1.009 − 0.009 | 2.30·10⁻² | 2.3·10⁻² |
+| 4 | 1.0127 | 1.0122 | 0.883 − 0.770 | 1.013 − 0.126 | 1.013 − 0.009 | 7.56·10⁻³ | 8.5·10⁻³ |
+| 8 | 1.0130 | 1.0123 | 1.013 − 0.907 | 1.013 − 0.126 | 1.013 − 0.009 | 4.48·10⁻³ | 5.0·10⁻³ |
+| 12 | 1.0127 | 1.0121 | 0.891 − 0.778 | 1.013 − 0.125 | 1.013 − 0.009 | 9.01·10⁻³ | 9.0·10⁻³ |
+| 14 | 1.0097 | 1.0098 | 0.487 − 0.383 | 1.003 − 0.117 | 1.010 − 0.008 | 2.87·10⁻² | 2.9·10⁻² |
 
 (energies in units of U; J behaves the same to 0.01.) U and J are kept to 1.32% (the plan asks 2%; S1 measured
 1.3% on three boxes). The budgets in + out move by at most 1.5% of U while the light crosses the spheres, about the
-coarse grid's own growth of U. **The divergence measure exceeds the plan's 10⁻² on this grid**: 1.2·10⁻² at t = 0,
-where the field is the exact one (so the measure there is the fourth-order divergence's own error at spacing 0.5,
-on the box of half-width 16, the finest that holds the ball r < 12), and up to 2.9·10⁻² while the pulse crosses the
-coarser parts. By the rule of item S4 the coarse grid's runs would need the cleaning (`[light] cleaning = true`), or
-the measure should be taken box by box on the finest box at each point; that is for the Author to decide. The
-medium and fine grids should lower it by (5/4)⁴ and (3/2)⁴.
+coarse grid's own growth of U. **The divergence measure exceeds the plan's 10⁻² on this grid, also on the finest box at each point.** Measured
+that way (the Author's decision of 18 Dec 2026, the column before last; the same run, which only the observer changed,
+so the last column stands for the old measure) it hardly moves: the ball r < 12 reaches beyond the box of half-width
+8 (spacing 0.25, measured out to 7.5), and the pulse (r0 = 8, σ = 2) lies mostly in 7.5 < r < 12, where the box of
+half-width 16 (spacing 0.5) is the finest. At t = 0, where the field is exact, 1.16·10⁻² is that box's
+fourth-order stencil error; in r < 7, all on the boxes of spacing 0.25 and finer, the measure is 7.9·10⁻⁴ at t = 0
+(about (1/2)⁴ of it: the stencil error at spacing 0.25), and 4.3·10⁻³ and 6.2·10⁻³ at t = 1 and 2 while the light
+comes in (a run to t = 2 with a second `em_constraints`, `radius = 7`). During the crossing the measure in r < 12
+(2.3·10⁻² at t = 2, 2.9·10⁻² at t = 14) is set where the light crosses the spacing 0.5. By the rule of item S4 the
+coarse grid's runs would need the cleaning (`[light] cleaning = true`); the medium and fine grids should lower it by (5/4)⁴ and (3/2)⁴.
 
 ### What remains before the V-runs
 

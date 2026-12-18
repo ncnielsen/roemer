@@ -212,6 +212,15 @@ All notable changes are recorded here. The format follows
   chapter "Boson stars".
 
 ### Changed
+- The rotating-light study's `em_constraints` observer (S4, new in this release) measures each point of the ball
+  once, on the finest box that holds its stencil (the Author's decision of 18 Dec 2026): a coarser box's own stencil
+  error where a finer box resolves the field is no longer counted as a constraint violation. Before, every box from
+  the finest level whose box holds the ball inward measured the whole ball. The columns keep their names; `level` is
+  the coarsest level with points counted. New `maxwell::em_constraints_where` (the ball's points a predicate keeps;
+  `em_constraints` is unchanged).On the exact data it now converges at fourth order with the
+  finest spacing (1.00·10⁻² → 7.56·10⁻⁴ when the spacings halve, ball r < 8 over two boxes); on the plan's coarse
+  grid (V2) it barely changes (1.16·10⁻² at t = 0, at most 2.9·10⁻² to t = 14), because most of the pulse in
+  r < 12 lies where the box of spacing 0.5 is already the finest.
 - Checkpoints are now the 0.10 container (`checkpoint`) for every run: `<out>/checkpoints/<name>.ckpt` (and
   `Simulation`'s path), written atomically with fsync, the previous one kept as `.prev`; a damaged current file falls
   back to `.prev` (the runners did not before). The header holds the identity (version 2, with the input files'

@@ -383,3 +383,50 @@ fn gpu_equals_processor() {
         println!("{tag}: the GPU run equals the processor's bit for bit");
     }
 }
+
+/// The measure of S4 as it was before the Author's decision of 18 Dec 2026: every box from the finest level whose
+/// box holds the ball inward, each over the whole ball (a point counted on every box that holds it).
+fn measure_holding_the_ball(r: &numerical_relativity::refinement_tree::RefinedTree, radius: f64) -> f64 {
+    use numerical_relativity::maxwell::em_constraints;
+    let holds = |n: &numerical_relativity::refinement_tree::Node| (0..3).all(|a| n.origin[a].abs() + radius <= n.half_width() - 2.0 * n.grid.h());
+    let l0 = (0..r.levels.len()).rev().find(|&l| r.levels[l].iter().any(holds)).unwrap_or(0);
+    let (mut d, mut e) = (0.0f64, 0.0f64);
+    for n in r.levels[l0..].iter().flatten() {
+        let c = em_constraints(&n.grid, n.origin.map(|o| -o), radius);
+        d = d.max(c.div_e_max).max(c.div_b_max);
+        e = e.max(c.e_max);
+    }
+    d / e
+}
+
+/// S4 on the finest box at each point (the Author's decision of 18 Dec 2026): on the exact data (A = 10⁻³, t = 0:
+/// √γE^i = Ē^i, divergence-free, so the measure is the divergence's own stencil error) the measure falls at fourth
+/// order with the boxes' spacings, and below the old measure, which a coarser box's stencil error sets where the
+/// finer box resolves the field; every point of the ball is counted once.
+#[test]
+fn em_measure_on_the_finest_box() {
+    use numerical_relativity_light::observers::EmWatch;
+    let reg = registry();
+    // the ball reaches beyond the finest box (half-width 6) into the next (half-width 12), where the pulse's outer
+    // flank lies (r0 = 4, σ = 1)
+    let radius = 8.0;
+    let mut rows = Vec::new();
+    for (points, spacing) in [(49, 1.0), (97, 0.5)] {
+        let text = small(points, spacing, 1e-3, "", 1.0, "");
+        let tree = reg.build(&parse_with(&text, &reg).unwrap()).unwrap();
+        let (c, l0) = EmWatch::measure(&tree, [0.0; 3], radius);
+        let new = c.relative_to(1.0);
+        let old = measure_holding_the_ball(&tree, radius);
+        // every grid point of the ball (but the boxes' two outer layers, and the finer boxes' second layer, which
+        // no box measures) once: at most the points of the ball on the boxes that hold it, and more than the finest
+        // box's alone
+        let h = tree.levels.last().unwrap()[0].grid.h();
+        let finest = numerical_relativity::maxwell::em_constraints(&tree.levels.last().unwrap()[0].grid, [0.0; 3], radius).points;
+        let total: usize = tree.levels.iter().flatten().map(|n| numerical_relativity::maxwell::em_constraints(&n.grid, n.origin.map(|o| -o), radius).points).sum();
+        println!("finest spacing {h}: measure on the finest box {new:.3e} (coarsest level counted {}), holding the ball {old:.3e}; {} points (finest box {finest}, all boxes {total})", l0 + 1, c.points);
+        assert!(new <= old && c.points > finest && c.points < total);
+        rows.push(new);
+    }
+    println!("ratio {:.1} (fourth order: 16)", rows[0] / rows[1]);
+    assert!(rows[0] / rows[1] > 10.0, "{rows:?}");
+}
