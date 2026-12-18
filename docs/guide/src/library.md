@@ -53,7 +53,7 @@ let slow_driver = Z4cParams::default().with_shift(Shift::gamma_driver(0.5));
 
 Until 0.9 the gauge was five booleans (`evolve_lapse`, `harmonic`, `evolve_shift`, `harmonic_shift`,
 `driver_unit`) beside `kappa1`, `kappa2`, `eta` and `scheme`; `z4c::Scheme` remains for one release as a deprecated
-name of `Formulation`. Run files keep their keys (`[gauge] lapse`, `shift`, `eta`, `kappa1`, `kappa2`, `scheme`).
+name of `Formulation`. Run files keep their meaning (format 3: `[gauge] lapse`, `shift`, `eta`; `[evolution] formulation`; `[evolution.damping] kappa1`, `kappa2`).
 
 ## Fluids
 
@@ -175,7 +175,7 @@ cannot read the new format.
 
 `numerical_relativity::runner::run_with` runs a parsed run file as `roemer run` does. Its options are built from
 `RunOptions::default()` with setters (`checkpoint_minutes`, `stop_after_steps`, `branch_from`, `tagger`, `backend`, `registry`);
-for `[evolution] device = "gpu"` pass a GPU backend, `numerical_relativity_gpu::GpuBackend` (or
+for `[device] kind = "gpu"` pass a GPU backend, `numerical_relativity_gpu::GpuBackend` (or
 `numerical_relativity_gpu::gpu_options()`, which is `RunOptions::default()` with it). The backend is one trait,
 `runner::Backend`, that makes the GPU stepper of each system from the processor objects and the run file.
 

@@ -48,7 +48,7 @@ the A = 0.1 gauge wave passes with damped CCZ4 (as in the paper) and, at ρ ≥ 
 ## CCZ4 and Z4cc
 
 Z4c is the default formulation, but there are two others you can switch to. `Z4cParams::formulation` (run files:
-`[gauge] scheme = "ccz4"`) selects the covariant conformal Z4 system (CCZ4, Alic et al. 2012) or the hybrid
+`[evolution] formulation = "ccz4"`) selects the covariant conformal Z4 system (CCZ4, Alic et al. 2012) or the hybrid
 Z4cc (Daverio et al.) instead of Z4c. All three evolve the same variables, so initial data, output and the
 GPU layout are the same; what differs is the constraint terms they keep. Where the Z4 constraints hold (Θ = 0, Γ̂ = Γ̃) they give the Z4c right-hand side to
 round-off, and they damp Θ and Z at the rates of the damped Z4 equations (both are tests in the
@@ -56,7 +56,7 @@ repository). Damping follows Alic et al.: −κ₁(2 + κ₂)Θ in the Θ equati
 
 ## BSSN
 
-There's a fourth formulation, BSSN (`--scheme bssn`, run files `[gauge] scheme = "bssn"`), mainly so that you can
+There's a fourth formulation, BSSN (`--scheme bssn`, run files `[evolution] formulation = "bssn"`), mainly so that you can
 compare with published runs that used it. It is the moving-puncture BSSN in its χ form, as Brügmann et al. 2008
 (Phys. Rev. D 77, 024027, Sec. II) wrote it down: the same variables with Θ held at zero, no constraint damping,
 and Γ̃ⁱ computed from the conformal metric wherever it appears undifferentiated. Compared with Z4c, that leaves

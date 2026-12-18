@@ -503,7 +503,7 @@ r_out = 2.2
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// GR8: an adaptive binary from a run file (`[grid] adaptive = true`, roadmap 3d): the GPU regrids through
+    /// GR8: an adaptive binary from a run file (`[grid.adaptive]`, roadmap 3d): the GPU regrids through
     /// the processor and writes the same series as the processor, bit for bit.
     #[test]
     fn gpu_adaptive_run_file_matches_cpu() {

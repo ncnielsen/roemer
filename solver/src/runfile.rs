@@ -1,7 +1,8 @@
-//! Run files, format 2 (api_design §10): any evolution the library can do, described in TOML.
+//! Run files, format 3 (api_design §10; format 2 is read through [`upgrade`]): any evolution the library can do,
+//! described in TOML.
 //!
 //! ```toml
-//! format = 2
+//! format = 3
 //! [grid]
 //! spacing = 0.5            # coarsest spacing
 //! points = 49              # per side (n ≡ 1 mod 4 when levels > 1)
@@ -9,22 +10,23 @@
 //! centre = [0.0, 0.0, 0.0]
 //! follow = 1               # optional: levels follow_from.. follow puncture 1 (or "mean": the punctures' mean)
 //! follow_from = 1          # the coarsest level that moves
-//! chains_from = 3          # optional: levels 3.. hold one box per puncture, following it (merged when they meet)
-//! chain_points = 33        # points per side of those boxes (default: points)
-//! common_points = 81       # optional, with chains_from ≥ 2: points per side of the last single box (level chains_from), the
-//!                          # common region that holds the chains and where they merge (default: points)
-//! adaptive = true          # optional: rebuild the boxes of levels regrid_from.. from an error criterion and tags
-//! regrid_every = 4         # coarse steps between regrids
+//! boundary = "radiative"   # or "periodic"
+//! [grid.chains]            # optional: levels from.. hold one box per puncture, following it (merged when they meet)
+//! from = 3
+//! points = 33              # points per side of those boxes (default: [grid] points)
+//! common_points = 81       # optional, with from ≥ 2: points per side of the last single box (level from), the
+//!                          # common region that holds the chains and where they merge (default: [grid] points)
+//! [grid.adaptive]          # optional: rebuild the boxes of levels from.. from an error criterion and tags
+//! every = 4                # coarse steps between regrids
 //! criterion = "chi_gradient"   # "chi_gradient", "lapse_gradient", "chi_second", "lapse_second", "none"
 //! threshold = 0.02         # undivided difference above which a point is tagged for the next finer level
-//! regrid_from = 1          # the coarsest level rebuilt (default: chains_from, else 1)
+//! from = 1                 # the coarsest level rebuilt (default: [grid.chains] from, else 1)
 //! buffer = 2               # parent cells added around every cluster of tags
 //! min_box = 9              # fewest points per side of a box (≡ 1 mod 4)
 //! max_box = 0              # most points per side of a cluster before it is cut (0: no limit)
 //! max_boxes = 8            # most boxes per level
 //! efficiency = 0.7         # Berger–Rigoutsos: least fraction of tagged cells in a box
-//! puncture_points = 17     # each puncture also tags a box of this many points around it (default: chain_points with chains_from, else 0)
-//! boundary = "radiative"   # or "periodic"
+//! puncture_points = 17     # each puncture also tags a box of this many points around it (default: the chains' points, else 0)
 //! [initial_data]
 //! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", or a kind an extension provides (its keys kept as a table)
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
@@ -38,12 +40,17 @@
 //! lapse = "1+log"          # "1+log", "harmonic", "frozen"
 //! shift = "gamma-driver"   # "gamma-driver", "harmonic", "frozen"
 //! eta = 2.0
-//! kappa1 = 0.02
-//! initial_lapse = "pre-collapsed"   # or "one"
+//! initial = "pre-collapsed"   # or "one"; "from-data" (the default of xcts, lorene, fuka): the data's lapse and shift
 //! [evolution]
 //! t_end = 40.0
 //! courant = 0.25
 //! dissipation = 0.1
+//! formulation = "z4c"      # "z4c", "ccz4", "z4cc", "bssn"
+//! [evolution.damping]      # the Z4 formulations' constraint damping (not with bssn)
+//! kappa1 = 0.02
+//! kappa2 = 0.0
+//! [device]                 # where the run is computed: not part of the checkpoint identity
+//! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), bit for bit
 //! [[observe]]
 //! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether"
 //! every = 1.0
@@ -63,12 +70,10 @@
 //! k = 100.0
 //! gamma = 2.0
 //! rho_c = 1.28e-3
-//! rho_atm = 1e-10          # the atmosphere's density
 //! pressure_factor = 1.0    # the initial pressure times this (e.g. 0.995: a perturbation that starts a collapse)
-//! velocity = 0.0           # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
+//! radial_velocity = 0.0    # a radial velocity a·r/R inside the star (R its isotropic radius); a < 0 inward
 //! [evolution]
 //! cowling = false          # true: the spacetime stays fixed, only the fluid evolves
-//! device = "cpu"           # "gpu": evolve on the graphics card (through roemer), bit for bit
 //! [fluid]                  # optional, for every fluid run (tov, stars, lorene, the XCTS star)
 //! eos = "polytrope"        # the default: the polytrope of k and gamma, evolved as a Γ-law gas; or a piecewise
 //!                          # polytrope with a thermal part ([`crate::eos`]): a built-in name ("sly", …, fits of
@@ -79,8 +84,8 @@
 //! riemann = "hlle"         # "hlle" (default) or "hllc"
 //! positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
 //! excision_lapse = 0.2     # inside an apparent horizon, the fluid where α < this is held at the atmosphere
-//!                          # (also read under its older name, [evolution] fluid_excision_lapse)
 //! [fluid.atmosphere]       # optional ([`crate::fluid3d::Atmosphere`]); left out: the treatment before 0.9
+//! rho_atm = 1e-10          # the atmosphere's density, of every star (tov, stars, xcts, lorene, fuka)
 //! threshold = 100          # D at or below this × rho_atm(x) is reset to the atmosphere
 //! reset_below = 1e-6       # a failed recovery with D below this becomes atmosphere (default 1e4 rho_atm)
 //! cold_below = 1e-4        # ... below this takes the cold recovery (default 1e6 rho_atm)
@@ -90,18 +95,19 @@
 //! ```
 //! `[fluid]` is laid out for what 0.10 adds: the tabulated nuclear equation of state as one more kind of
 //! `[fluid.eos]` (`kind = "tabulated"`, `table`, `cold_temperature`, …) and the magnetic field's keys in `[fluid]`
-//! itself (`mhd = true`, `b_max`, …). Only the reader changed with the move to `[fluid]`: the parsed structures,
-//! and so a run's checkpoint identity, are those of the same physics written in the earlier keys.
+//! itself (`mhd = true`, `b_max`, …). Only the reader changed with the move to `[fluid]`, and again with format 3:
+//! the parsed structures, and so a run's checkpoint identity, are those of the same physics written in the earlier
+//! keys.
 //!
 //! Stars on refined levels (a `tov` star with `levels > 1`, or several moving stars; [`crate::fluid_tree`]):
 //! ```toml
 //! [grid]
 //! levels = 3
-//! chains_from = 1          # one chain of boxes per star, following its centre of rest mass (or follow = 1)
+//! [grid.chains]
+//! from = 1                 # one chain of boxes per star, following its centre of rest mass (or [grid] follow = 1)
 //! [initial_data]
 //! kind = "stars"
 //! gamma = 2.0              # shared by all stars
-//! rho_atm = 1e-10
 //! [[initial_data.star]]
 //! k = 100.0
 //! rho_c = 1.28e-3
@@ -116,15 +122,14 @@
 //! omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r far away (corotation)
 //! lapse_at_puncture = 0.0  # α at the punctures, 0 to 1
 //! tolerance = 1e-10        # Newton: largest update
-//! initial_gauge = "xcts"   # lapse and shift from the solve; "standard": [gauge] initial_lapse, zero shift
-//! [[initial_data.black_hole]]
+//! [[initial_data.puncture]]    # the black holes ([gauge] initial = "from-data", the default: α and β from the solve)
 //! mass = 0.5
 //! position = [3.0, 0.0, 0.0]
 //! momentum = [0.0, 0.1, 0.0]
 //! spin = [0.0, 0.0, 0.0]
 //! # or, instead of black holes, a TOV star as the matter source (one level):
 //! # [initial_data.star]
-//! # k = 100.0, gamma = 2.0, rho_c = 1.28e-3, rho_atm = 1e-10
+//! # k = 100.0, gamma = 2.0, rho_c = 1.28e-3   (the atmosphere: [fluid.atmosphere] rho_atm)
 //! ```
 //!
 //! A binary neutron star imported from LORENE (roadmap 5g; one level, or refined with fixed boxes or boxes that
@@ -133,19 +138,19 @@
 //! [initial_data]
 //! kind = "lorene"
 //! file = "bns_45km.values"  # written by lorene-export at the points of `roemer lorene-points` (relative to where roemer runs)
-//! rho_atm = 1e-10           # the atmosphere's density
-//! initial_gauge = "lorene"  # lapse and shift from the data set; "standard": [gauge] initial_lapse, zero shift
-//! # the stars' centres, for boxes that follow them (chains_from, follow) and the track observer: as
+//! # the stars' centres, for boxes that follow them ([grid.chains], follow) and the track observer: as
 //! # `lorene-export --centres RESU.d` prints them; checked against the data set's when the run starts
 //! [[initial_data.star_centre]]
 //! position = [-15.23681, 0.0, 0.0]
 //! [[initial_data.star_centre]]
 //! position = [15.23681, 0.0, 0.0]
 //! ```
-//! The equation of state is the data set's polytrope (Γ and K from the file), evolved as a Γ-law gas.
+//! The equation of state is the data set's polytrope (Γ and K from the file), evolved as a Γ-law gas. The lapse and
+//! shift are the data set's (`[gauge] initial = "from-data"`, the default; `"one"` or `"pre-collapsed"`: those, with zero
+//! shift), the atmosphere's density `[fluid.atmosphere] rho_atm`.
 //!
 //! A binary neutron star imported from FUKA (0.10; see [`crate::fuka`]): the same keys with `kind = "fuka"`,
-//! `initial_gauge = "fuka"`, the values of `fuka-export` at the points of `roemer fuka-points`, and the evolution's
+//! the values of `fuka-export` at the points of `roemer fuka-points`, and the evolution's
 //! equation of state, which the data must match (`eos_tolerance`, default 0.01, on the pressure). The kind is a
 //! registry entry with a build function (kept as [`InitialDataSpec::Other`], read by [`InitialDataSpec::imported`]):
 //! ```toml
@@ -184,14 +189,18 @@
 //! position = [0.0, 0.0, 0.0]
 //! ```
 //!
-//! Format 1 files are not read.
+//! Format 2 files are read through their upgrade to format 3 ([`upgrade`]: the same parsed file, the same checkpoint
+//! identities); `roemer upgrade` rewrites them. Format 1 files are not read.
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
 //! of their parent at a time).
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const FORMAT: i64 = 2;
+/// The format this reader writes and reads as it is (format 2 is upgraded to it as it is read: [`upgrade`]).
+pub const FORMAT: i64 = 3;
+
+pub mod upgrade;
 
 /// The `[grid]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by hand:
 /// without `adaptive` it prints as before 3d.
@@ -250,7 +259,7 @@ impl std::fmt::Debug for GridSpec {
     }
 }
 
-/// `[grid] adaptive = true`: every `regrid_every` coarse steps the boxes of levels `settings.from`.. are
+/// `[grid.adaptive]`: every `every` coarse steps the boxes of levels `settings.from`.. are
 /// rebuilt ([`crate::refinement_tree::RefinedTree::regrid`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AdaptiveSpec {
@@ -448,12 +457,12 @@ pub(crate) fn imported_spec(id: &toml::Table, kind: &str) -> Result<LoreneSpec, 
     }
     let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
     if rho_atm <= 0.0 {
-        return Err(format!("[initial_data] rho_atm = {rho_atm}: use a positive density"));
+        return Err(format!("[fluid.atmosphere] rho_atm = {rho_atm}: use a positive density"));
     }
     let gauge_from_data = match text(id, "initial_data", "initial_gauge", kind)? {
         g if g == kind => true,
         "standard" => false,
-        g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"{kind}\" (lapse and shift from the data set) or \"standard\" ([gauge] initial_lapse, zero shift)")),
+        g => return Err(format!("initial_gauge = \"{g}\": use \"{kind}\" (lapse and shift from the data set) or \"standard\" ([gauge] initial = \"one\" or \"pre-collapsed\", zero shift)")),
     };
     let mut star_centres = Vec::new();
     match id.get("star_centre") {
@@ -518,7 +527,8 @@ pub struct XctsSpec {
     pub lapse_at_puncture: f64,
     /// Newton tolerance (largest update).
     pub tolerance: f64,
-    /// The initial lapse and shift: from the solve (true), or `[gauge] initial_lapse` and zero shift (false).
+    /// The initial lapse and shift: from the solve (true, `[gauge] initial = "from-data"`), or `[gauge] initial` one or
+    /// pre-collapsed and zero shift (false).
     pub solved_gauge: bool,
 }
 
@@ -540,7 +550,8 @@ pub struct LoreneSpec {
     /// The values file of `lorene-export` (or `fuka-export`).
     pub file: String,
     pub rho_atm: f64,
-    /// The initial lapse and shift: from the data set (true), or `[gauge] initial_lapse` and zero shift (false).
+    /// The initial lapse and shift: from the data set (true, `[gauge] initial = "from-data"`), or `[gauge] initial` one
+    /// or pre-collapsed and zero shift (false).
     pub gauge_from_data: bool,
     /// The stars' centres (`[[initial_data.star_centre]] position`), needed before the values are evaluated by
     /// boxes that follow the stars and by the `track` observer; empty when not given.
@@ -793,7 +804,7 @@ pub struct ObserveSpec {
     pub keys: BTreeMap<String, toml::Value>,
 }
 
-/// A parsed format-2 run file.
+/// A parsed run file (format 3, or format 2 read through its upgrade).
 #[derive(Clone, PartialEq)]
 pub struct RunFile {
     pub grid: GridSpec,
@@ -884,7 +895,7 @@ fn table<'a>(root: &'a toml::Table, name: &str) -> Result<&'a toml::Table, Strin
 pub(crate) fn check_keys(t: &toml::Table, section: &str, allowed: &[&str]) -> Result<(), String> {
     for k in t.keys() {
         if !allowed.contains(&k.as_str()) {
-            return Err(format!("[{section}]: unknown key '{k}' (allowed: {})", allowed.join(", ")));
+            return Err(format!("[{section}]: unknown key '{k}' (allowed: {}){}", allowed.join(", "), upgrade::hint(section, k)));
         }
     }
     Ok(())
@@ -979,7 +990,7 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<(crate::fluid3d::Atmosphere, boo
         Some(toml::Value::Table(t)) => t,
         Some(_) => return Err("[fluid.atmosphere] must be a table".into()),
     };
-    check_keys(at, SEC, &["threshold", "reset_below", "cold_below", "pressure_floor", "profile", "failed_recovery"])?;
+    check_keys(at, SEC, &["rho_atm", "threshold", "reset_below", "cold_below", "pressure_floor", "profile", "failed_recovery"])?;
     let d = crate::fluid3d::Atmosphere::default();
     let threshold = num(at, SEC, "threshold", Some(d.threshold))?;
     if threshold.is_nan() || threshold < 1.0 {
@@ -1078,12 +1089,16 @@ fn fluid_mhd(t: &toml::Table) -> Result<Option<crate::mhd::MhdSpec>, String> {
     Ok(Some(crate::mhd::MhdSpec { field: crate::mhd::InitialField { a_b, b_max, e_mag, p_cut, n_s }, xi: opt("xi")?, w_max, p_limits, outer_extrapolate }))
 }
 
-/// Notes on a run file that parses: older key names that are still accepted (each a line for the user).
+/// Notes on a run file that parses (each a line for the user): a format-2 file is read as its upgrade to format 3,
+/// and what the upgrade leaves out (see [`upgrade`]).
 pub fn notes(text_in: &str) -> Vec<String> {
     let mut n = Vec::new();
-    let Ok(root) = text_in.parse::<toml::Table>() else { return n };
-    if root.get("evolution").and_then(|e| e.as_table()).is_some_and(|e| e.contains_key("fluid_excision_lapse")) {
-        n.push("[evolution] fluid_excision_lapse is the older name of [fluid] excision_lapse (read as that; the run is the same)".into());
+    if format_of(text_in) != Some(2) {
+        return n;
+    }
+    n.push("format 2 is read as its upgrade to format 3 (the same run, the same checkpoint identity); `roemer upgrade FILE` rewrites the file in format 3, with its comments".into());
+    if let Ok(up) = upgrade::upgrade_2_to_3(text_in) {
+        n.extend(up.notes);
     }
     n
 }
@@ -1138,7 +1153,7 @@ fn table_densities(eos: &Option<EosSpec>, initial_data: &InitialDataSpec) -> Res
     let u = crate::eos::DENSITY_UNIT_CGS;
     let check_rho = |rho_atm: f64, rho_c: &[f64]| -> Result<(), String> {
         if rho_atm < r0 * (1.0 - 1e-12) {
-            return Err(format!("[initial_data] rho_atm = {rho_atm:e} lies below the table's lowest density {r0:.4e} ({:.4e} g/cm^3)", r0 * u));
+            return Err(format!("[fluid.atmosphere] rho_atm = {rho_atm:e} lies below the table's lowest density {r0:.4e} ({:.4e} g/cm^3)", r0 * u));
         }
         if let Some(c) = rho_c.iter().find(|c| **c > r1) {
             return Err(format!("[initial_data] rho_c = {c:e} lies above the table's highest density {r1:.4e} ({:.4e} g/cm^3)", r1 * u));
@@ -1154,25 +1169,41 @@ fn table_densities(eos: &Option<EosSpec>, initial_data: &InitialDataSpec) -> Res
     }
 }
 
-/// Parse a format-2 run file with the built-in pieces ([`crate::registry::Registry::builtin`]).
+/// Parse a run file (format 3, or format 2 upgraded as it is read) with the built-in pieces
+/// ([`crate::registry::Registry::builtin`]).
 pub fn parse(text_in: &str) -> Result<RunFile, String> {
     parse_with(text_in, crate::registry::Registry::builtin())
 }
 
-/// Parse a format-2 run file with the pieces of `reg`: the built-in ones and those of a program's extensions
-/// (initial-data kinds, top-level tables, observers; [`crate::registry`]). A file without an extension's pieces reads
-/// the same as with [`parse`].
+/// Parse a run file with the pieces of `reg`: the built-in ones and those of a program's extensions (initial-data
+/// kinds, top-level tables, observers; [`crate::registry`]). A file without an extension's pieces reads the same as
+/// with [`parse`]. Format 3 is read as it is; format 2 is first upgraded to format 3 ([`upgrade::upgrade_2_to_3`]),
+/// and gives the same parsed file, and so the same checkpoint identities, as before.
 pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunFile, String> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
     match root.get("format") {
-        Some(toml::Value::Integer(2)) => {}
-        Some(v) => return Err(format!("format = {v}: this reader handles format 2")),
-        None => return Err("format = 2 is missing".into()),
+        Some(toml::Value::Integer(3)) => parse_table(&root, reg, &upgrade::Compat::default()),
+        Some(toml::Value::Integer(2)) => {
+            let up = upgrade::upgrade_2_to_3(text_in)?;
+            let root: toml::Table = up.text.parse().map_err(|e| format!("TOML (format 2 upgraded to 3): {e}"))?;
+            parse_table(&root, reg, &up.compat)
+        }
+        Some(v) => Err(format!("format = {v}: this reader handles format 3 and format 2 (upgraded as it is read)")),
+        None => Err(format!("format = {FORMAT} is missing")),
     }
+}
+
+/// The format of a run file's text (`format = …`), if it is TOML and says.
+pub fn format_of(text_in: &str) -> Option<i64> {
+    text_in.parse::<toml::Table>().ok().and_then(|t| t.get("format").and_then(|v| v.as_integer()))
+}
+
+/// A format-3 file's table, read (`compat`: what its format-2 original said that format 3 cannot).
+fn parse_table(root: &toml::Table, reg: &crate::registry::Registry, compat: &upgrade::Compat) -> Result<RunFile, String> {
     // the extensions' tables: checked against their keys and built (checks only), kept unparsed
     let mut sections = BTreeMap::new();
-    for (k, v) in &root {
-        if ["format", "grid", "initial_data", "gauge", "evolution", "fluid", "observe"].contains(&k.as_str()) {
+    for (k, v) in root {
+        if ["format", "grid", "initial_data", "gauge", "evolution", "device", "fluid", "observe"].contains(&k.as_str()) {
             continue;
         }
         match reg.section_entry(k).and_then(|e| e.build.map(|b| (e, b))) {
@@ -1195,11 +1226,30 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
     check_keys(fl, "fluid", &FLUID_KEYS)?;
     let eos = fluid_eos(fl)?;
     // grid
-    let g = table(&root, "grid")?;
-    const ADAPTIVE_KEYS: [&str; 10] = ["regrid_every", "criterion", "threshold", "regrid_from", "buffer", "min_box", "max_box", "max_boxes", "efficiency", "puncture_points"];
-    let mut grid_keys = vec!["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains_from", "chain_points", "common_points", "adaptive"];
-    grid_keys.extend(ADAPTIVE_KEYS);
-    check_keys(g, "grid", &grid_keys)?;
+    // the atmosphere's density (of every star) and the initial gauge, which the initial data take
+    let rho_atm = match fl.get("atmosphere").and_then(|a| a.as_table()) {
+        Some(at) if at.contains_key("rho_atm") => Some(num(at, "fluid.atmosphere", "rho_atm", None)?),
+        _ => None,
+    };
+    let empty = toml::Table::new();
+    let ga = match root.get("gauge") {
+        Some(toml::Value::Table(t)) => t,
+        Some(_) => return Err("[gauge] must be a table".into()),
+        None => &empty,
+    };
+    let g = table(root, "grid")?;
+    check_keys(g, "grid", &["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains", "adaptive"])?;
+    let sub = |name: &str| -> Result<Option<&toml::Table>, String> {
+        match g.get(name) {
+            None => Ok(None),
+            Some(toml::Value::Table(t)) => Ok(Some(t)),
+            Some(_) => Err(format!("[grid] {name}: a table [grid.{name}] (its presence turns {} on)", if name == "adaptive" { "adaptive refinement" } else { "the chains of boxes" })),
+        }
+    };
+    let (chains, adaptive) = (sub("chains")?, sub("adaptive")?);
+    if let Some(c) = chains {
+        check_keys(c, "grid.chains", &["from", "points", "common_points"])?;
+    }
     let follow = match g.get("follow") {
         None => None,
         Some(v) => match (v.as_integer(), v.as_str()) {
@@ -1222,86 +1272,87 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         periodic,
         follow,
         follow_from: int(g, "grid", "follow_from", Some(1))?,
-        chains_from: match g.get("chains_from") {
+        chains_from: match chains {
             None => None,
-            Some(_) => Some(int(g, "grid", "chains_from", None)?),
+            Some(c) => Some(int(c, "grid.chains", "from", None)?),
         },
         chain_points: 0,
         common_points: 0,
         adaptive: None,
     };
     let mut grid = grid;
-    grid.chain_points = int(g, "grid", "chain_points", Some(grid.points))?;
-    grid.common_points = int(g, "grid", "common_points", Some(grid.points))?;
-    if g.contains_key("common_points") {
+    grid.chain_points = match chains {
+        Some(c) => int(c, "grid.chains", "points", Some(grid.points))?,
+        // a format-2 file's chain_points without chains_from (no effect; part of the identity)
+        None => compat.chain_points.unwrap_or(grid.points),
+    };
+    grid.common_points = match chains {
+        Some(c) => int(c, "grid.chains", "common_points", Some(grid.points))?,
+        None => grid.points,
+    };
+    if chains.is_some_and(|c| c.contains_key("common_points")) {
         match grid.chains_from {
             Some(c) if c >= 2 => {}
-            _ => return Err("[grid] common_points applies to chains_from ≥ 2 (the last single box above the chains; with chains_from = 1 that is level 1: use points)".into()),
+            _ => return Err("[grid.chains] common_points applies to from ≥ 2 (the last single box above the chains; with from = 1 that is level 1: use [grid] points)".into()),
         }
         if grid.common_points < 9 || grid.common_points % 4 != 1 {
-            return Err(format!("[grid] common_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.common_points));
+            return Err(format!("[grid.chains] common_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.common_points));
         }
     }
     if let Some(c) = grid.chains_from {
         if grid.follow.is_some() {
-            return Err("[grid] chains_from: the chains follow their punctures; leave out follow".into());
+            return Err("[grid.chains]: the chains follow their punctures; leave out [grid] follow".into());
         }
         if c < 1 || c >= grid.levels {
-            return Err(format!("[grid] chains_from = {c}: use 1 ≤ chains_from < levels (levels = {})", grid.levels));
+            return Err(format!("[grid.chains] from = {c}: use 1 ≤ from < levels (levels = {})", grid.levels));
         }
         if grid.chain_points < 9 || grid.chain_points % 4 != 1 {
-            return Err(format!("[grid] chain_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points));
+            return Err(format!("[grid.chains] points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points));
         }
     }
-    let adaptive = match g.get("adaptive") {
-        None => false,
-        Some(v) => v.as_bool().ok_or("[grid] adaptive: true or false")?,
-    };
-    if !adaptive {
-        if let Some(k) = ADAPTIVE_KEYS.iter().find(|k| g.contains_key(**k)) {
-            return Err(format!("[grid] {k} applies to adaptive = true only"));
-        }
-    } else {
+    if let Some(a) = adaptive {
+        const SEC: &str = "grid.adaptive";
+        check_keys(a, SEC, &["every", "criterion", "threshold", "from", "buffer", "min_box", "max_box", "max_boxes", "efficiency", "puncture_points"])?;
         if grid.levels < 2 {
-            return Err("[grid] adaptive needs levels ≥ 2".into());
+            return Err("[grid.adaptive] needs [grid] levels ≥ 2".into());
         }
         if grid.follow.is_some() {
-            return Err("[grid] adaptive: the boxes are rebuilt around what is tagged; leave out follow".into());
+            return Err("[grid.adaptive]: the boxes are rebuilt around what is tagged; leave out [grid] follow".into());
         }
-        let from = int(g, "grid", "regrid_from", Some(grid.chains_from.unwrap_or(1)))?;
+        let from = int(a, SEC, "from", Some(grid.chains_from.unwrap_or(1)))?;
         if from < 1 || from >= grid.levels {
-            return Err(format!("[grid] regrid_from = {from}: use 1 ≤ regrid_from < levels (levels = {})", grid.levels));
+            return Err(format!("[grid.adaptive] from = {from}: use 1 ≤ from < levels (levels = {})", grid.levels));
         }
-        let criterion = crate::refinement_tree::Criterion::parse(text(g, "grid", "criterion", "chi_gradient")?).map_err(|e| format!("[grid] {e}"))?;
+        let criterion = crate::refinement_tree::Criterion::parse(text(a, SEC, "criterion", "chi_gradient")?).map_err(|e| format!("[grid.adaptive] {e}"))?;
         let settings = crate::refinement_tree::RegridSettings {
             from,
             criterion,
-            threshold: num(g, "grid", "threshold", Some(0.02))?,
-            buffer: int(g, "grid", "buffer", Some(2))?,
-            min_box: int(g, "grid", "min_box", Some(9))?,
-            max_box: int(g, "grid", "max_box", Some(0))?,
-            max_boxes: int(g, "grid", "max_boxes", Some(8))?,
-            efficiency: num(g, "grid", "efficiency", Some(0.7))?,
+            threshold: num(a, SEC, "threshold", Some(0.02))?,
+            buffer: int(a, SEC, "buffer", Some(2))?,
+            min_box: int(a, SEC, "min_box", Some(9))?,
+            max_box: int(a, SEC, "max_box", Some(0))?,
+            max_boxes: int(a, SEC, "max_boxes", Some(8))?,
+            efficiency: num(a, SEC, "efficiency", Some(0.7))?,
         };
         let spec = AdaptiveSpec {
-            regrid_every: int(g, "grid", "regrid_every", Some(4))?,
+            regrid_every: int(a, SEC, "every", Some(4))?,
             settings,
-            puncture_points: int(g, "grid", "puncture_points", Some(if grid.chains_from.is_some() { grid.chain_points } else { 0 }))?,
+            puncture_points: int(a, SEC, "puncture_points", Some(if grid.chains_from.is_some() { grid.chain_points } else { 0 }))?,
         };
         let s = &spec.settings;
         if spec.regrid_every == 0 || s.max_boxes == 0 {
-            return Err("[grid] regrid_every and max_boxes must be at least 1".into());
+            return Err("[grid.adaptive] every and max_boxes must be at least 1".into());
         }
         if s.threshold <= 0.0 || !(s.efficiency > 0.0 && s.efficiency <= 1.0) {
-            return Err("[grid] adaptive needs threshold > 0 and 0 < efficiency ≤ 1".into());
+            return Err("[grid.adaptive] needs threshold > 0 and 0 < efficiency ≤ 1".into());
         }
         for (k, v) in [("min_box", s.min_box), ("puncture_points", spec.puncture_points)] {
             if (k == "min_box" || v > 0) && (v < 9 || v % 4 != 1) {
-                return Err(format!("[grid] {k} = {v}: use at least 9 and ≡ 1 (mod 4)"));
+                return Err(format!("[grid.adaptive] {k} = {v}: use at least 9 and ≡ 1 (mod 4)"));
             }
         }
         if s.max_box > 0 && s.max_box < s.min_box {
-            return Err(format!("[grid] max_box = {} is below min_box = {}", s.max_box, s.min_box));
+            return Err(format!("[grid.adaptive] max_box = {} is below min_box = {}", s.max_box, s.min_box));
         }
         grid.adaptive = Some(spec);
     }
@@ -1318,8 +1369,43 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         return Err("[grid] refinement needs the radiative boundary".into());
     }
     // initial data
-    let id = table(&root, "initial_data")?;
+    let id = table(root, "initial_data")?;
     let kind = text(id, "initial_data", "kind", "")?;
+    // keys of format 2 that format 3 moved out of [initial_data] (the built-in kinds' and FUKA's)
+    if reg.initial_data_entry(kind).is_some_and(|e| e.build.is_none()) || kind == crate::fuka::KIND {
+        for k in ["rho_atm", "initial_gauge"].into_iter().chain((kind == "tov").then_some("velocity")).chain((kind == "xcts").then_some("black_hole")) {
+            if id.contains_key(k) {
+                return Err(format!("[initial_data] kind = \"{kind}\": unknown key '{k}'{}", upgrade::hint("initial_data", k)));
+            }
+        }
+    }
+    // the one initial-gauge key, [gauge] initial: the data's lapse and shift (kinds that have them: the default), or
+    // the lapse one or pre-collapsed with zero shift
+    let data_gauge = matches!(kind, "xcts" | "lorene") || kind == crate::fuka::KIND;
+    let (gauge_from_data, pre_collapsed) = match text(ga, "gauge", "initial", "")? {
+        "" => (data_gauge, false),
+        "from-data" if data_gauge => (true, false),
+        "from-data" => return Err(format!("[gauge] initial = \"from-data\": the initial data of kind = \"{kind}\" have no lapse and shift of their own; use \"one\" or \"pre-collapsed\"")),
+        "one" => (false, false),
+        "pre-collapsed" => (false, true),
+        v => return Err(format!("[gauge] initial: '{v}' (\"one\", \"pre-collapsed\"{})", if data_gauge { ", or \"from-data\": the data's lapse and shift, the default here" } else { "" })),
+    };
+    // a format-2 file's initial_lapse = "pre-collapsed" with the data's gauge (no effect; part of the identity)
+    let pre_collapsed = pre_collapsed || compat.pre_collapsed_with_data_gauge;
+    let atm = rho_atm.unwrap_or(1e-10);
+    // imported data (lorene, fuka) are read from their table with the keys of format 2 (FUKA's table, kept, is part of
+    // the identity: the keys go in only as the file gives them)
+    let imported_table = |id: &toml::Table| -> toml::Table {
+        let mut t = id.clone();
+        // the value as written (an integer stays one: the kept table is part of FUKA's identity)
+        if let Some(r) = fl.get("atmosphere").and_then(|a| a.get("rho_atm")) {
+            t.insert("rho_atm".into(), r.clone());
+        }
+        if ga.contains_key("initial") {
+            t.insert("initial_gauge".into(), toml::Value::String(if gauge_from_data { kind.to_string() } else { "standard".into() }));
+        }
+        t
+    };
     let initial_data = match kind {
         "flat" => {
             check_keys(id, "initial_data", &["kind"])?;
@@ -1357,35 +1443,35 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
             InitialDataSpec::Punctures(ps, solver)
         }
         "tov" => {
-            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "rho_atm", "pressure_factor", "velocity"])?;
+            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "pressure_factor", "radial_velocity"])?;
             no_polytrope_keys(id, "initial_data", &["k", "gamma"], &eos)?;
             let t = InitialDataSpec::Tov {
                 k: num(id, "initial_data", "k", Some(100.0))?,
                 gamma: num(id, "initial_data", "gamma", Some(2.0))?,
                 rho_c: num(id, "initial_data", "rho_c", None)?,
-                rho_atm: num(id, "initial_data", "rho_atm", Some(1e-10))?,
+                rho_atm: atm,
                 pressure_factor: num(id, "initial_data", "pressure_factor", Some(1.0))?,
-                velocity: num(id, "initial_data", "velocity", Some(0.0))?,
+                velocity: num(id, "initial_data", "radial_velocity", Some(0.0))?,
                 eos: eos.clone(),
             };
             if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, .. } = t {
                 if velocity.abs() >= 0.5 {
-                    return Err(format!("[initial_data] tov: velocity = {velocity}: use |velocity| < 0.5"));
+                    return Err(format!("[initial_data] tov: radial_velocity = {velocity}: use |radial_velocity| < 0.5"));
                 }
                 if !(pressure_factor > 0.5 && pressure_factor < 1.5) {
                     return Err(format!("[initial_data] tov: pressure_factor = {pressure_factor}: use a value near 1 (0.5 to 1.5)"));
                 }
                 if !(k > 0.0 && gamma > 1.0 && rho_c > 0.0 && rho_atm > 0.0 && rho_atm < rho_c) {
-                    return Err(format!("[initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {k}, gamma = {gamma}, rho_c = {rho_c}, rho_atm = {rho_atm})"));
+                    return Err(format!("[initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {k}, gamma = {gamma}, rho_c = {rho_c}, [fluid.atmosphere] rho_atm = {rho_atm})"));
                 }
             }
             t
         }
         "stars" => {
-            check_keys(id, "initial_data", &["kind", "gamma", "rho_atm", "star"])?;
+            check_keys(id, "initial_data", &["kind", "gamma", "star"])?;
             no_polytrope_keys(id, "initial_data", &["gamma"], &eos)?;
             let gamma = num(id, "initial_data", "gamma", Some(2.0))?;
-            let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
+            let rho_atm = atm;
             let list = match id.get("star") {
                 Some(toml::Value::Array(a)) if !a.is_empty() => a,
                 _ => return Err("[initial_data] kind = \"stars\" needs at least one [[initial_data.star]]".into()),
@@ -1412,38 +1498,41 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
                 stars.push(st);
             }
             if !(gamma > 1.0 && rho_atm > 0.0) {
-                return Err(format!("[initial_data] stars: need gamma > 1 and rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})"));
+                return Err(format!("[initial_data] stars: need gamma > 1 and [fluid.atmosphere] rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})"));
             }
             InitialDataSpec::Stars { gamma, rho_atm, stars, eos: eos.clone() }
         }
         "xcts" => {
-            check_keys(id, "initial_data", &["kind", "black_hole", "star", "omega", "lapse_at_puncture", "tolerance", "initial_gauge"])?;
-            let black_holes = match id.get("black_hole") {
+            check_keys(id, "initial_data", &["kind", "puncture", "star", "omega", "lapse_at_puncture", "tolerance"])?;
+            let black_holes = match id.get("puncture") {
                 None => Vec::new(),
-                Some(toml::Value::Array(a)) => puncture_list(a, "black_hole")?,
-                Some(_) => return Err("[initial_data] black_hole must be [[initial_data.black_hole]] tables".into()),
+                Some(toml::Value::Array(a)) => puncture_list(a, "puncture")?,
+                Some(_) => return Err("[initial_data] puncture must be [[initial_data.puncture]] tables".into()),
             };
             let star = match id.get("star") {
                 None => None,
                 Some(toml::Value::Table(t)) => {
-                    check_keys(t, "initial_data.star", &["k", "gamma", "rho_c", "rho_atm"])?;
+                    if t.contains_key("rho_atm") {
+                        return Err(format!("[initial_data.star]: unknown key 'rho_atm'{}", upgrade::hint("initial_data.star", "rho_atm")));
+                    }
+                    check_keys(t, "initial_data.star", &["k", "gamma", "rho_c"])?;
                     no_polytrope_keys(t, "initial_data.star", &["k", "gamma"], &eos)?;
                     let st = XctsStarSpec {
                         eos: eos.clone(),
                         k: num(t, "initial_data.star", "k", Some(100.0))?,
                         gamma: num(t, "initial_data.star", "gamma", Some(2.0))?,
                         rho_c: num(t, "initial_data.star", "rho_c", None)?,
-                        rho_atm: num(t, "initial_data.star", "rho_atm", Some(1e-10))?,
+                        rho_atm: atm,
                     };
                     if !(st.k > 0.0 && st.gamma > 1.0 && st.rho_c > 0.0 && st.rho_atm > 0.0 && st.rho_atm < st.rho_c) {
-                        return Err(format!("[initial_data.star] need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {}, gamma = {}, rho_c = {}, rho_atm = {})", st.k, st.gamma, st.rho_c, st.rho_atm));
+                        return Err(format!("[initial_data.star] need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {}, gamma = {}, rho_c = {}, [fluid.atmosphere] rho_atm = {})", st.k, st.gamma, st.rho_c, st.rho_atm));
                     }
                     Some(st)
                 }
                 Some(_) => return Err("[initial_data.star] must be a table".into()),
             };
             match (black_holes.is_empty(), star.is_some()) {
-                (true, false) => return Err("[initial_data] kind = \"xcts\" needs [[initial_data.black_hole]] entries or an [initial_data.star]".into()),
+                (true, false) => return Err("[initial_data] kind = \"xcts\" needs [[initial_data.puncture]] entries (black holes) or an [initial_data.star]".into()),
                 (false, true) => return Err("[initial_data] kind = \"xcts\": black holes and a star together are not available yet".into()),
                 _ => {}
             }
@@ -1455,20 +1544,15 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
             if !(tolerance > 0.0 && tolerance < 1e-3) {
                 return Err(format!("[initial_data] tolerance = {tolerance}: use 0 < tolerance < 1e-3"));
             }
-            let solved_gauge = match text(id, "initial_data", "initial_gauge", "xcts")? {
-                "xcts" => true,
-                "standard" => false,
-                g => return Err(format!("[initial_data] initial_gauge = \"{g}\": use \"xcts\" (lapse and shift from the solve) or \"standard\" ([gauge] initial_lapse, zero shift)")),
-            };
-            InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge })
+            InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge: gauge_from_data })
         }
-        "lorene" => InitialDataSpec::Lorene(imported_spec(id, "lorene")?),
+        "lorene" => InitialDataSpec::Lorene(imported_spec(&imported_table(id), "lorene")?),
         "" => return Err("[initial_data] kind is required".into()),
         // an extension's kind: its keys checked against its entry, then built (checks only); kept unparsed
         other => {
             let (e, build) = reg.initial_data_entry(other).and_then(|e| e.build.map(|b| (e, b))).ok_or_else(|| reg.unknown_initial_data(other))?;
             crate::registry::check_keys(id, "initial_data", other, e.keys, &["kind"])?;
-            let mut t = id.clone();
+            let mut t = if other == crate::fuka::KIND { imported_table(id) } else { id.clone() };
             t.remove("kind");
             // FUKA's data are checked against the evolution's equation of state, which `[fluid]` gives: kept with
             // the data's table (so its parsed form, and the checkpoint identity, hold it)
@@ -1483,14 +1567,10 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
             InitialDataSpec::Other { kind: other.to_string(), table: t }
         }
     };
-    // gauge
-    let empty = toml::Table::new();
-    let ga = match root.get("gauge") {
-        Some(toml::Value::Table(t)) => t,
-        Some(_) => return Err("[gauge] must be a table".into()),
-        None => &empty,
-    };
-    check_keys(ga, "gauge", &["lapse", "shift", "eta", "kappa1", "kappa2", "initial_lapse", "scheme"])?;
+    // gauge, and the formulation of [evolution]
+    check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
+    let ev = table(root, "evolution")?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping"])?;
     use crate::z4c::{Damping, Formulation, Gauge, Lapse, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
@@ -1500,20 +1580,22 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         "frozen" => Shift::Frozen,
         s => return Err(format!("[gauge] shift: '{s}' (gamma-driver, harmonic, frozen)")),
     };
-    let pre = match text(ga, "gauge", "initial_lapse", "one")? {
-        "one" => false,
-        "pre-collapsed" => true,
-        v => return Err(format!("[gauge] initial_lapse: '{v}' (one, pre-collapsed)")),
+    let pre = pre_collapsed;
+    let formulation = text(ev, "evolution", "formulation", "z4c")?;
+    let formulation = Formulation::parse(formulation).ok_or_else(|| format!("[evolution] formulation: '{formulation}' (z4c, ccz4, z4cc, bssn)"))?;
+    let dt = match ev.get("damping") {
+        None => &empty,
+        Some(toml::Value::Table(t)) => t,
+        Some(_) => return Err("[evolution.damping] must be a table (kappa1, kappa2)".into()),
     };
-    let formulation = text(ga, "gauge", "scheme", "z4c")?;
-    let formulation = Formulation::parse(formulation).ok_or_else(|| format!("[gauge] scheme: '{formulation}' (z4c, ccz4, z4cc, bssn)"))?;
+    check_keys(dt, "evolution.damping", &["kappa1", "kappa2"])?;
     let damping = if formulation.has_damping() {
         let d = Damping::default();
-        Damping { kappa1: num(ga, "gauge", "kappa1", Some(d.kappa1))?, kappa2: num(ga, "gauge", "kappa2", Some(d.kappa2))? }
+        Damping { kappa1: num(dt, "evolution.damping", "kappa1", Some(d.kappa1))?, kappa2: num(dt, "evolution.damping", "kappa2", Some(d.kappa2))? }
     } else {
         // BSSN has no Θ and so no constraint damping: a κ would be silently ignored
-        if let Some(k) = ["kappa1", "kappa2"].into_iter().find(|k| ga.contains_key(*k)) {
-            return Err(format!("[gauge] {k}: BSSN (scheme = \"bssn\") has no constraint damping"));
+        if let Some(k) = ["kappa1", "kappa2"].into_iter().find(|k| dt.contains_key(*k)) {
+            return Err(format!("[evolution.damping] {k}: BSSN (formulation = \"bssn\") has no constraint damping"));
         }
         Damping::NONE
     };
@@ -1528,8 +1610,6 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         unused_eta,
     };
     // evolution
-    let ev = table(&root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "device", "fluid_excision_lapse"])?;
     // the shift-weighted dissipation σ_a = σ₀ + c_p |β^a| (arXiv:2612.25040); it lives in the gauge parameters, which
     // every right-hand side receives, so the steppers need no new argument
     gauge.params.ko_shift_weight = dissipation_shift_weight(ev)?;
@@ -1560,19 +1640,25 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         }
         atmosphere.failed_recovery = crate::fluid3d::FailedRecovery::Atmosphere;
     }
-    // `[evolution] fluid_excision_lapse` (0.7) is the older name of `[fluid] excision_lapse` (see `notes`)
-    let excision_lapse = match (fl.contains_key("excision_lapse"), ev.contains_key("fluid_excision_lapse")) {
-        (true, true) => return Err("[fluid] excision_lapse and [evolution] fluid_excision_lapse (its older name) are both given: keep [fluid] excision_lapse".into()),
-        (true, false) => Some(num(fl, "fluid", "excision_lapse", None)?),
-        (false, true) => Some(num(ev, "evolution", "fluid_excision_lapse", None)?),
-        (false, false) => None,
+    let excision_lapse = match fl.contains_key("excision_lapse") {
+        true => Some(num(fl, "fluid", "excision_lapse", None)?),
+        false => None,
     };
-    let device = match ev.get("device") {
+    // [device]: where the run is computed, not what it computes (outside the checkpoint identity: a checkpoint resumes
+    // on either device)
+    let device = match root.get("device") {
         None => "cpu".to_string(),
-        Some(v) => match v.as_str() {
-            Some(d @ ("cpu" | "gpu")) => d.to_string(),
-            _ => return Err("[evolution] device: \"cpu\" or \"gpu\"".into()),
-        },
+        Some(toml::Value::Table(d)) => {
+            check_keys(d, "device", &["kind"])?;
+            match d.get("kind") {
+                None => "cpu".to_string(),
+                Some(v) => match v.as_str() {
+                    Some(d @ ("cpu" | "gpu")) => d.to_string(),
+                    _ => return Err("[device] kind: \"cpu\" or \"gpu\"".into()),
+                },
+            }
+        }
+        Some(_) => return Err("[device] must be a table (kind = \"cpu\" or \"gpu\")".into()),
     };
     let cowling = match ev.get("cowling") {
         None => false,
@@ -1606,9 +1692,6 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
     if !initial_data.is_star() {
         if let Some(k) = fl.keys().next() {
             return Err(format!("[fluid] {k}: the [fluid] table applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only"));
-        }
-        if ev.contains_key("fluid_excision_lapse") {
-            return Err("[evolution] fluid_excision_lapse applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only".into());
         }
     }
     if let Some(m) = &evolution.mhd {
@@ -1649,10 +1732,10 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
     }
     if let Some(a) = &grid.adaptive {
         if a.puncture_points > 0 && initial_data.puncture_positions().is_empty() {
-            return Err("[grid] puncture_points needs punctures (initial_data kind = \"punctures\", or \"xcts\" with black holes)".into());
+            return Err("[grid.adaptive] puncture_points needs punctures (initial_data kind = \"punctures\", or \"xcts\" with black holes)".into());
         }
         if a.settings.criterion == crate::refinement_tree::Criterion::None && a.puncture_points == 0 {
-            return Err("[grid] adaptive with criterion = \"none\" needs puncture_points (or nothing would be tagged)".into());
+            return Err("[grid.adaptive] criterion = \"none\" needs puncture_points (or nothing would be tagged)".into());
         }
     }
     if cowling && !initial_data.is_star() {
@@ -1668,7 +1751,7 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
             return Err(format!("[grid] levels = {}: an XCTS star runs on one level (its solve is on one grid); kind = \"tov\" or \"stars\" run on refined levels", grid.levels));
         }
         if grid.adaptive.is_some() {
-            return Err("[grid] adaptive: adaptive refinement with fluids is planned; use fixed or moving boxes (follow, chains_from)".into());
+            return Err("[grid.adaptive]: adaptive refinement with fluids is planned; use fixed or moving boxes (follow, chains_from)".into());
         }
     }
     if !(evolution.courant > 0.0 && evolution.courant <= 0.5) {
@@ -1722,9 +1805,16 @@ pub fn check_evolution(e: &EvolutionSpec) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `text` is a format-2 file (so callers can dispatch format 1 to a study's reader).
+/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch format 1 to a study's
+/// reader).
+pub fn is_run_file(text_in: &str) -> bool {
+    matches!(format_of(text_in), Some(2 | 3))
+}
+
+/// The name before 0.10 of [`is_run_file`] (which also accepts format 3).
+#[deprecated(since = "0.10.0", note = "use is_run_file: format 3 and format 2")]
 pub fn is_format_2(text_in: &str) -> bool {
-    text_in.parse::<toml::Table>().ok().and_then(|t| t.get("format").and_then(|v| v.as_integer())) == Some(FORMAT)
+    is_run_file(text_in)
 }
 
 #[cfg(test)]
@@ -1777,7 +1867,7 @@ radius = 10.0
         assert_eq!(r.observe.len(), 2);
         assert_eq!(r.observe[1].every, 1.0);
         assert_eq!(r.observe[0].keys.get("level").and_then(|v| v.as_integer()), Some(3));
-        assert!(is_format_2(EXAMPLE));
+        assert!(is_run_file(EXAMPLE));
     }
 
     /// Values that make no sense are refused when the file is read (review 5.4): t_end ≤ 0, every ≤ 0, dissipation
@@ -1855,17 +1945,21 @@ radius = 10.0
         let r = parse(star).unwrap();
         assert_eq!(r.evolution.fluid_excision_lapse, None);
         assert_eq!(format!("{:?}", r.evolution), "EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: \"cpu\" }");
-        assert!(notes(star).is_empty());
+        // a format-2 file has the note that it is read as its upgrade; format 3 none
+        assert_eq!(notes(star).len(), 1);
+        assert!(notes(star)[0].contains("roemer upgrade"));
+        assert!(notes(&star.replace("format = 2", "format = 3")).is_empty());
         let r = parse(&format!("{star}[fluid]\nexcision_lapse = 0.1\n")).unwrap();
         assert_eq!(r.evolution.fluid_excision_lapse, Some(0.1));
         assert!(format!("{:?}", r.evolution).ends_with("fluid_excision_lapse: 0.1 }"));
         let old = format!("{star}fluid_excision_lapse = 0.1\n");
         assert_eq!(format!("{:?}", parse(&old).unwrap()), format!("{r:?}"));
-        assert_eq!(notes(&old).len(), 1);
-        assert!(notes(&old)[0].contains("older name of [fluid] excision_lapse"));
+        // format 3 has the key in [fluid] only
+        let e = parse(&old.replace("format = 2", "format = 3")).unwrap_err();
+        assert!(e.contains("unknown key 'fluid_excision_lapse'") && e.contains("[fluid] excision_lapse"), "{e}");
         assert_eq!(parse(&format!("{star}[fluid]\nexcision_lapse = 0\n")).unwrap().evolution.fluid_excision_lapse, Some(0.0));
         assert!(parse(&format!("{star}[fluid]\nexcision_lapse = 1.5\n")).unwrap_err().contains("excision_lapse = 1.5"));
-        assert!(parse(&format!("{star}fluid_excision_lapse = 0.2\n[fluid]\nexcision_lapse = 0.2\n")).unwrap_err().contains("both given"));
+        assert!(parse(&format!("{star}fluid_excision_lapse = 0.2\n[fluid]\nexcision_lapse = 0.2\n")).unwrap_err().contains("format 3 has it as [fluid] excision_lapse"));
         assert!(parse(&EXAMPLE.replacen("t_end = 60.0", "t_end = 60.0\nfluid_excision_lapse = 0.2", 1)).unwrap_err().contains("applies to fluids"));
         assert!(parse(&format!("{EXAMPLE}[fluid]\nexcision_lapse = 0.2\n")).unwrap_err().contains("applies to fluids"));
     }
@@ -2234,8 +2328,9 @@ threshold = 10
         }
     }
 
-    /// Format policy (roadmap 6x-f): every format-2 run file in the repository parses with the current reader,
-    /// so a format change cannot silently break the repository's own runs. Skipped outside the repository
+    /// Format policy (roadmap 6x-f): every run file of the package's formats in the repository is in the current
+    /// format (3) and parses with the current reader, so a format change cannot silently break the repository's own
+    /// runs. Skipped outside the repository
     /// (e.g. in the crate published on crates.io).
     #[test]
     fn every_repository_run_file_parses() {
@@ -2264,14 +2359,18 @@ threshold = 10
         let mut bad = Vec::new();
         for f in &files {
             let text = std::fs::read_to_string(f).unwrap();
-            if is_format_2(&text) {
+            if is_run_file(&text) {
                 n += 1;
                 if let Err(e) = parse(&text) {
                     bad.push(format!("{}: {e}", f.display()));
                 }
+                // the repository moves first: its run files are in the current format (`roemer upgrade`)
+                if format_of(&text) != Some(FORMAT) {
+                    bad.push(format!("{}: format {:?}, not {FORMAT} (roemer upgrade converts it)", f.display(), format_of(&text)));
+                }
             }
         }
-        assert!(n > 0, "no format-2 run files found");
+        assert!(n > 0, "no run files found");
         assert!(bad.is_empty(), "run files that no longer parse:\n{}", bad.join("\n"));
     }
 

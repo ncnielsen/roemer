@@ -529,13 +529,13 @@ pub fn describe(d: &LoreneData) -> String {
 pub const KIND: &str = "fuka";
 
 /// The keys of `[initial_data] kind = "fuka"` (the registry's entry, [`crate::registry::builtin`]): LORENE's, the
-/// Γ-law's `gamma` and the tolerance of the EOS comparison. The evolution's EOS otherwise comes from `[fluid]`.
+/// Γ-law's `gamma` and the tolerance of the EOS comparison. The evolution's EOS otherwise comes from `[fluid]`, the
+/// atmosphere's density from `[fluid.atmosphere] rho_atm` and the initial gauge from `[gauge] initial` (format 3; the
+/// parser puts them into the kept table under their format-2 names, `rho_atm` and `initial_gauge`, as given).
 pub const KEYS: &[crate::registry::KeySpec] = {
     use crate::registry::{KeySpec, KeyType::*};
     &[
         KeySpec { name: "file", ty: Text, doc: "the values of fuka-export (at the points of roemer fuka-points)" },
-        KeySpec { name: "rho_atm", ty: Number, doc: "the atmosphere's density (default 1e-10)" },
-        KeySpec { name: "initial_gauge", ty: Text, doc: "\"fuka\" (lapse and shift from the data set, default) or \"standard\"" },
         KeySpec { name: "star_centre", ty: Tables, doc: "the stars' centres (position), as fuka-export --centres prints them" },
         KeySpec { name: "gamma", ty: Number, doc: "a single polytrope as a Γ-law gas (else [fluid] eos)" },
         KeySpec { name: "eos_tolerance", ty: Number, doc: "the largest relative difference of FUKA's pressure from the evolution's (default 0.01)" },
@@ -560,7 +560,7 @@ impl crate::registry::InitialData for FukaImport {
     /// The data set read and checked against the evolution's EOS (as `roemer check` reports it).
     fn describe(&self) -> String {
         let spec = &self.0;
-        let gauge = if spec.gauge_from_data { "lapse and shift from the data set" } else { "standard initial gauge ([gauge] initial_lapse, zero shift)" };
+        let gauge = if spec.gauge_from_data { "lapse and shift from the data set" } else { "standard initial gauge ([gauge] initial, zero shift)" };
         match LoreneData::load(spec) {
             Ok((d, _)) => format!("{}; ρ_max = {:.4e}, atmosphere {:e}; {gauge}", d.describe(), d.rho_max(), spec.rho_atm),
             Err(e) => format!("imported from FUKA ({e})"),

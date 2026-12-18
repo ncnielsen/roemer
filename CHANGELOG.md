@@ -58,6 +58,35 @@ All notable changes are recorded here. The format follows
   combinations (`solver/tests/identity_v2_golden.rs`), and the fluid's states for 66 combinations of equation of
   state, atmosphere, scheme, Cowling or coupled, magnetic field and leakage are recorded bit for bit
   (`solver/tests/fluid_options_golden.rs`).
+- **Run-file format 3** (interface cleanup B8): the keys of format 2 put where they belong. `[gauge] scheme` is
+  `[evolution] formulation`, `[gauge] kappa1`/`kappa2` are `[evolution.damping] kappa1`/`kappa2`; `[gauge]
+  initial_lapse` and `[initial_data] initial_gauge` are one key, `[gauge] initial` (`"one"`, `"pre-collapsed"` or
+  `"from-data"`, the default of xcts, lorene and fuka); `rho_atm` moved from `[initial_data]` (and the XCTS star's
+  `[initial_data.star]`) to `[fluid.atmosphere]`; adaptive refinement is the table `[grid.adaptive]` (`every`, `from`,
+  `criterion`, …; its presence turns it on) and chains of boxes `[grid.chains]` (`from`, `points`,
+  `common_points`); the TOV star's `velocity` is `radial_velocity`; the XCTS black holes are
+  `[[initial_data.puncture]]`, as for `kind = "punctures"`; `[evolution] device` is `[device] kind`, a table outside
+  the run's identity; the old name `[evolution] fluid_excision_lapse` is gone (`[fluid] excision_lapse`). The full
+  table is in the guide's run-file reference, "From format 2".
+  - **Format-2 files keep working**: they are upgraded to format 3 as they are read (`runfile::upgrade`), with a note
+    in `roemer check` and `roemer run`. A format-2 file and its upgrade parse to the same `RunFile`, so the checkpoint
+    identities (v1 and v2, computed from the parse) are the same and checkpoints keep resuming: every repository run
+    file, the gauge and fluid combinations of `identity_v2_golden`, the frozen 0.9 strings of `identity_v1_golden`,
+    the BNS benchmark's hashes and the golden runs' digests are unchanged. `roemer run` also skips a finished run
+    whose output holds the format-2 text of the same run.
+  - **`roemer upgrade [--stdout] FILE...`** rewrites format-2 files in format 3 in place, with their comments, after
+    checking that the result reads as the same run. Two format-2 combinations without meaning (`initial_lapse =
+    "pre-collapsed"` with the data's own gauge, `chain_points` without `chains_from`) have no format-3 spelling: the
+    upgrade leaves them out with a note (format 2 still reads them as before). Every run file of the repository
+    (`benchmarks/`, `studies/*/runs/`) was converted with it.
+  - A key in its format-2 place in a format-3 file is refused naming its new place ("format 3 has it as [grid.chains]
+    from"). `runfile::FORMAT` is 3; `runfile::is_format_2` is renamed `is_run_file` (formats 2 and 3; the old name
+    stays one release, deprecated), and `runfile::format_of` gives a text's format. The output's `format` attribute
+    is the run file's format. The registry's built-in tables list format 3's keys and a `[device]` table; FUKA's
+    entry no longer lists `rho_atm` and `initial_gauge` (its kept table still holds them, under those names, as the
+    file gives them, so that its identity is unchanged). Messages name the format-3 keys (`[device] kind = "gpu"`,
+    `[grid.chains] from`, …). The parsed structures are unchanged (`EvolutionSpec::device` is still where the
+    device is read into).
 - `Z4cParams` has a new public field, `ko_shift_weight` (0 for the earlier behaviour): code that builds it with every
   field named must add it (or use `..Z4cParams::default()`).
 - An `[initial_data] kind` that no registered piece provides is refused when the file is read, with the kinds there

@@ -149,7 +149,7 @@ that (and in ParaView you can show one level at a time, or put the finer blocks 
 ```
 
 Each block is a uniform grid (XDMF `3DCoRectMesh`, geometry `ORIGIN_DXDYDZ` in the global coordinates), so
-nested levels and boxes that move or merge (`follow`, `chains_from`) appear exactly as they were. The run's main
+nested levels and boxes that move or merge (`follow`, `[grid.chains]`) appear exactly as they were. The run's main
 file `<name>.h5` records the outputs too: series `fields` (t, blocks) and `fields_blocks` (output, level, box,
 origin x0/y0/z0, spacing dx, points nx/ny/nz).
 
@@ -175,7 +175,7 @@ It needs numpy, h5py and matplotlib. The run file `studies/orbiting-binary/runs/
 binary with such an observer.
 
 **Disk space.** `roemer check` tells you the size of one output and of all of them (for the boxes as laid out
-at the start; with `chains_from`, boxes that merge later make it smaller). Per box it is (points per side /
+at the start; with `[grid.chains]`, boxes that merge later make it smaller). Per box it is (points per side /
 stride)³ values per field, or (points per side / stride)² on a plane, at 8 bytes each (4 in single
 precision). For example, 5 levels of 129³ with the four default fields are 340 MB per output. If that's too
 much, thin with `plane`, `stride`, `levels`, fewer `fields` or `precision = "single"`.

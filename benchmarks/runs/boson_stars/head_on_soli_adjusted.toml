@@ -7,7 +7,7 @@
 # M/45.9; 10.7 M points, `roemer check` estimates 25 GB on the processor, the GPU need not measured yet); the
 # benchmark still needs boxes that follow the stars (star tracking for boson
 # stars), a resolution series and the extraction radii's extrapolation (see the roadmap's 5i note).
-format = 2
+format = 3
 [grid]
 spacing = 5.6
 points = 129
@@ -26,11 +26,13 @@ central_amplitude = 0.17
 position = [16.0, 0.0, 0.0]
 velocity = [-0.1, 0.0, 0.0]
 [gauge]
-kappa1 = 0.1
 eta = 0.7                # η M ≈ 1 (Helfer et al. eq. 18), and η·Δt ≤ 2 on the coarsest level
 [evolution]
 t_end = 400.0
-device = "gpu"
+[evolution.damping]
+kappa1 = 0.1
+[device]
+kind = "gpu"
 [[observe]]
 kind = "noether"
 every = 2.0
