@@ -273,12 +273,12 @@ pub const Z_GAM: usize = 15;
 pub const Z_ALPHA: usize = 18;
 pub const Z_BETA: usize = 19;
 
-/// The formulation of the Einstein equations (roadmap 1g; design note `02_design/ccz4_option.md`).
-/// Z4c, CCZ4 and Z4cc evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ, Γ̂, α, β) and agree wherever the Z4
-/// constraints Θ = 0, Γ̂ = Γ̃ hold; they differ in the constraint terms they keep. BSSN (roadmap 2g-b) keeps the
-/// same 22 fields with Θ held at 0.
+/// The formulation of the Einstein equations (roadmap 1g; design note `02_design/ccz4_option.md`; run-file key
+/// `[gauge] scheme`, which format 3 renames). Z4c, CCZ4 and Z4cc evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ,
+/// Γ̂, α, β) and agree wherever the Z4 constraints Θ = 0, Γ̂ = Γ̃ hold; they differ in the constraint terms they keep.
+/// BSSN (roadmap 2g-b) keeps the same 22 fields with Θ held at 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Scheme {
+pub enum Formulation {
     /// Z4c (Bernuzzi & Hilditch 2010; Hilditch et al. 2013), [`z4c_rhs`]. The default.
     #[default]
     Z4c,
@@ -293,30 +293,177 @@ pub enum Scheme {
     Bssn,
 }
 
-/// Parameters of the Z4c system and gauge.
-#[derive(Clone, Copy, PartialEq)]
-pub struct Z4cParams {
-    /// Constraint damping κ₁ (≥ 0).
+impl Formulation {
+    /// Every formulation, in the order of the run-file names.
+    pub const ALL: [Formulation; 4] = [Formulation::Z4c, Formulation::Ccz4, Formulation::Z4cc, Formulation::Bssn];
+
+    /// The run-file name: "z4c", "ccz4", "z4cc", "bssn".
+    pub fn name(self) -> &'static str {
+        match self {
+            Formulation::Z4c => "z4c",
+            Formulation::Ccz4 => "ccz4",
+            Formulation::Z4cc => "z4cc",
+            Formulation::Bssn => "bssn",
+        }
+    }
+
+    /// The formulation of a run-file name ([`Self::name`]).
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.name() == s)
+    }
+
+    /// Whether the formulation has the Z4 constraint damping κ₁, κ₂ (all but BSSN).
+    pub fn has_damping(self) -> bool {
+        self != Formulation::Bssn
+    }
+}
+
+/// The formulation's old name (until 0.9).
+#[deprecated(since = "0.10.0", note = "renamed to `Formulation`")]
+pub type Scheme = Formulation;
+
+/// Constraint damping of the Z4 formulations (Gundlach et al. 2005; run-file keys `[gauge] kappa1`, `kappa2`):
+/// κ₁ ≥ 0 damps the constraints at the rate of about κ₁, κ₂ adjusts the Θ equation. BSSN has none (both 0).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Damping {
     pub kappa1: f64,
-    /// Constraint damping κ₂.
     pub kappa2: f64,
-    /// Gamma-driver damping η.
-    pub eta: f64,
-    /// Evolve α (1+log slicing unless `harmonic`; else α frozen).
-    pub evolve_lapse: bool,
-    /// Harmonic slicing ∂_t α = −α² K̂ instead of 1+log ∂_t α = −2α K̂
-    /// (the standard gauge-wave test problem needs it).
-    pub harmonic: bool,
-    /// Evolve β with the Gamma-driver (else β frozen).
-    pub evolve_shift: bool,
-    /// With `evolve_shift`: the harmonic shift condition (harmonic coordinates together with
-    /// `harmonic` slicing) instead of the Gamma driver.
-    pub harmonic_shift: bool,
-    /// Gamma driver with the coefficient 1 instead of ¾: ∂_t β^i = Γ̃^i − ηβ^i (in the notation of
-    /// Cao & Hilditch 2012, ∂_t β^i = μ_S α² Γ̃^i − ηβ^i with μ_S = 1/α²).
-    pub driver_unit: bool,
-    /// The formulation: Z4c (default), CCZ4, Z4cc or BSSN.
-    pub scheme: Scheme,
+}
+
+impl Damping {
+    /// No damping (κ₁ = κ₂ = 0), as BSSN.
+    pub const NONE: Damping = Damping { kappa1: 0.0, kappa2: 0.0 };
+}
+
+impl Default for Damping {
+    /// κ₁ = 0.02, κ₂ = 0.
+    fn default() -> Self {
+        Damping { kappa1: 0.02, kappa2: 0.0 }
+    }
+}
+
+/// The lapse condition (run-file key `[gauge] lapse`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Lapse {
+    /// 1+log slicing, ∂_t α = −2α K̂ (+ advection). The default.
+    #[default]
+    OnePlusLog,
+    /// Harmonic slicing, ∂_t α = −α² K̂ (+ advection); the standard gauge-wave test problem needs it.
+    Harmonic,
+    /// The lapse is not evolved.
+    Frozen,
+}
+
+impl Lapse {
+    /// The run-file name: "1+log", "harmonic", "frozen".
+    pub fn name(self) -> &'static str {
+        match self {
+            Lapse::OnePlusLog => "1+log",
+            Lapse::Harmonic => "harmonic",
+            Lapse::Frozen => "frozen",
+        }
+    }
+
+    /// The lapse condition of a run-file name ([`Self::name`]).
+    pub fn parse(s: &str) -> Option<Self> {
+        [Lapse::OnePlusLog, Lapse::Harmonic, Lapse::Frozen].into_iter().find(|l| l.name() == s)
+    }
+}
+
+/// The coefficient of Γ̃^i in the Gamma driver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DriverCoefficient {
+    /// ∂_t β^i = ¾ Γ̃^i − η β^i (the moving-puncture gauge). The default.
+    #[default]
+    ThreeQuarters,
+    /// ∂_t β^i = Γ̃^i − η β^i (in the notation of Cao & Hilditch 2012, ∂_t β^i = μ_S α² Γ̃^i − ηβ^i with
+    /// μ_S = 1/α², as they ran Z4c).
+    One,
+}
+
+/// The default Gamma-driver damping η.
+pub const DEFAULT_ETA: f64 = 2.0;
+
+/// The shift condition (run-file keys `[gauge] shift`, `eta`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Shift {
+    /// The integrated Gamma driver ∂_t β^i = c Γ̃^i − η β^i (+ advection), c from `coefficient`.
+    GammaDriver { eta: f64, coefficient: DriverCoefficient },
+    /// The harmonic shift condition (with harmonic slicing: harmonic coordinates).
+    Harmonic,
+    /// The shift is not evolved.
+    Frozen,
+}
+
+impl Shift {
+    /// The Gamma driver ∂_t β^i = ¾ Γ̃^i − η β^i.
+    pub const fn gamma_driver(eta: f64) -> Self {
+        Shift::GammaDriver { eta, coefficient: DriverCoefficient::ThreeQuarters }
+    }
+
+    /// The Gamma driver's η, `None` for the other conditions.
+    pub fn eta(&self) -> Option<f64> {
+        match *self {
+            Shift::GammaDriver { eta, .. } => Some(eta),
+            Shift::Harmonic | Shift::Frozen => None,
+        }
+    }
+
+    /// The run-file name: "gamma-driver", "harmonic", "frozen" (the coefficient is not part of the name).
+    pub fn name(&self) -> &'static str {
+        match self {
+            Shift::GammaDriver { .. } => "gamma-driver",
+            Shift::Harmonic => "harmonic",
+            Shift::Frozen => "frozen",
+        }
+    }
+}
+
+impl Default for Shift {
+    /// The Gamma driver with ¾ and η = 2.
+    fn default() -> Self {
+        Shift::gamma_driver(DEFAULT_ETA)
+    }
+}
+
+/// The coordinate conditions: lapse and shift. The default is the moving-puncture gauge (1+log slicing and the
+/// Gamma driver with ¾ and η = 2).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Gauge {
+    pub lapse: Lapse,
+    pub shift: Shift,
+}
+
+impl Gauge {
+    /// The moving-puncture gauge (the default).
+    pub fn moving_puncture() -> Self {
+        Self::default()
+    }
+
+    /// Harmonic slicing and harmonic shift (harmonic coordinates).
+    pub fn harmonic() -> Self {
+        Gauge { lapse: Lapse::Harmonic, shift: Shift::Harmonic }
+    }
+
+    /// Lapse and shift not evolved.
+    pub fn frozen() -> Self {
+        Gauge { lapse: Lapse::Frozen, shift: Shift::Frozen }
+    }
+}
+
+/// Parameters of the Einstein evolution: formulation, constraint damping, gauge, and the shift-weighted dissipation.
+/// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no shift weight.
+///
+/// `Debug` prints these fields; the checkpoint identities print the gauge as before 0.10 (with five booleans), from
+/// hand-written printers ([`crate::checkpoint::identity_v1`], [`crate::checkpoint::identity`]).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Z4cParams {
+    /// Z4c (default), CCZ4, Z4cc or BSSN.
+    pub formulation: Formulation,
+    /// κ₁, κ₂ (BSSN ignores them; the run-file reader sets 0 for it).
+    pub damping: Damping,
+    /// Lapse and shift conditions.
+    pub gauge: Gauge,
     /// Shift-weighted Kreiss–Oliger dissipation (run-file key `[evolution] dissipation_shift_weight`): with
     /// c_p ≠ 0 the dissipation along axis a has the strength σ_a = σ₀ + c_p |β^a| at each point and Runge–Kutta
     /// stage, σ₀ being the `eps_ko` of the right-hand side (Carroll et al. 2026, arXiv:2612.25040, Eq. 45 and
@@ -325,22 +472,41 @@ pub struct Z4cParams {
     pub ko_shift_weight: f64,
 }
 
-impl Default for Z4cParams {
-    fn default() -> Self {
-        Self { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 }
+impl Z4cParams {
+    /// With this formulation.
+    pub fn with_formulation(self, formulation: Formulation) -> Self {
+        Self { formulation, ..self }
     }
-}
 
-// Written by hand: `ko_shift_weight` prints only when not 0, so the `Debug` form of earlier parameters is unchanged.
-impl std::fmt::Debug for Z4cParams {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut d = f.debug_struct("Z4cParams");
-        d.field("kappa1", &self.kappa1).field("kappa2", &self.kappa2).field("eta", &self.eta).field("evolve_lapse", &self.evolve_lapse).field("harmonic", &self.harmonic);
-        d.field("evolve_shift", &self.evolve_shift).field("harmonic_shift", &self.harmonic_shift).field("driver_unit", &self.driver_unit).field("scheme", &self.scheme);
-        if self.ko_shift_weight != 0.0 {
-            d.field("ko_shift_weight", &self.ko_shift_weight);
-        }
-        d.finish()
+    /// With the damping κ₁, κ₂.
+    pub fn with_damping(self, kappa1: f64, kappa2: f64) -> Self {
+        Self { damping: Damping { kappa1, kappa2 }, ..self }
+    }
+
+    /// With this gauge.
+    pub fn with_gauge(self, gauge: Gauge) -> Self {
+        Self { gauge, ..self }
+    }
+
+    /// With this lapse condition.
+    pub fn with_lapse(self, lapse: Lapse) -> Self {
+        Self { gauge: Gauge { lapse, ..self.gauge }, ..self }
+    }
+
+    /// With this shift condition.
+    pub fn with_shift(self, shift: Shift) -> Self {
+        Self { gauge: Gauge { shift, ..self.gauge }, ..self }
+    }
+
+    /// With the shift weight of the dissipation.
+    pub fn with_ko_shift_weight(self, ko_shift_weight: f64) -> Self {
+        Self { ko_shift_weight, ..self }
+    }
+
+    /// The Gamma driver's η, or [`DEFAULT_ETA`] for a shift that has none (the kernels take a number either way and
+    /// use it only for the Gamma driver).
+    pub fn eta_or_default(&self) -> f64 {
+        self.gauge.shift.eta().unwrap_or(DEFAULT_ETA)
     }
 }
 
@@ -390,7 +556,7 @@ pub struct Z4cDerivs {
 /// plus advection on every field. Γ̃^i_d = γ̃^jk Γ̃^i_jk; R_ij from
 /// [`ricci_conformal`] with the evolved Γ̃^i; R = χ γ̃^ij R_ij.
 ///
-/// With `scheme = Scheme::Bssn` the same function gives BSSN in the χ form of Brügmann et al. 2008 (Phys. Rev. D
+/// With `formulation = Formulation::Bssn` the same function gives BSSN in the χ form of Brügmann et al. 2008 (Phys. Rev. D
 /// 77, 024027, Eqs. 14–20 and 24, "BAMχ"): Θ is taken as 0 and not evolved (∂_t Θ = 0, so K̂ = K), κ₁ = κ₂ = 0,
 /// and, as the paper says, "wherever Γ̃^i appears undifferentiated, we explicitly use Γ̃^i = −∂_j γ̃^ij instead of
 /// the evolved variable": the Ricci tensor's term Γ̃^k Γ̃_(ij)k takes Γ̃^k_d (Eq. 19; the term γ̃_k(i ∂_j) Γ̃^k keeps
@@ -400,11 +566,11 @@ pub struct Z4cDerivs {
 /// `bssn_differs_from_z4c_only_in_theta_damping_and_ricci` test checks exactly that. Γ̃^i_d is γ̃^jk Γ̃^i_jk,
 /// which is −∂_j γ̃^ij when det γ̃ = 1.
 pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
-    if p.scheme == Scheme::Ccz4 || p.scheme == Scheme::Z4cc {
+    if p.formulation == Formulation::Ccz4 || p.formulation == Formulation::Z4cc {
         return z4_sc_rhs(u, d, adv, m, p);
     }
     // BSSN: Θ = 0, κ₁ = 0 and Γ̃_d in the Ricci tensor; for Z4c these are the stored values, so Z4c is unchanged
-    let bssn = p.scheme == Scheme::Bssn;
+    let bssn = p.formulation == Formulation::Bssn;
     use std::f64::consts::PI;
     // the floor matters only next to a black-hole puncture, where χ = ψ⁻⁴ → 0 (and a
     // finite-difference undershoot could make it negative); above it nothing changes
@@ -414,7 +580,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);
     at.copy_from_slice(&u[Z_AT..Z_AT + 6]);
     let (khat, theta, alpha) = (u[Z_KHAT], if bssn { 0.0 } else { u[Z_THETA] }, u[Z_ALPHA]);
-    let (kappa1, dtheta) = if bssn { (0.0, [0.0; 3]) } else { (p.kappa1, d.dtheta) };
+    let (kappa1, dtheta) = if bssn { (0.0, [0.0; 3]) } else { (p.damping.kappa1, d.dtheta) };
     let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
     let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
     let ktr = khat + 2.0 * theta;
@@ -495,10 +661,10 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         r[Z_AT + c] = chi * (x[c] - g(i, j) * x_tr / 3.0) + alpha * (ktr * a(i, j) - 2.0 * aak) + lie_a
             - 2.0 / 3.0 * a(i, j) * div_beta;
     }
-    r[Z_KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - p.kappa2) * alpha * theta
+    r[Z_KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - p.damping.kappa2) * alpha * theta
         + 4.0 * PI * alpha * (m.s + m.rho);
     if !bssn {
-        r[Z_THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * kappa1 * (2.0 + p.kappa2) * theta - 16.0 * PI * m.rho);
+        r[Z_THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * kappa1 * (2.0 + p.damping.kappa2) * theta - 16.0 * PI * m.rho);
     }
     for i in 0..3 {
         let mut v = 0.0;
@@ -516,10 +682,12 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         v -= 2.0 * alpha * kappa1 * (gam[i] - gam_d[i]);
         r[Z_GAM + i] = v;
     }
-    if p.evolve_lapse {
-        r[Z_ALPHA] = if p.harmonic { -alpha * alpha * khat } else { -2.0 * alpha * khat };
+    match p.gauge.lapse {
+        Lapse::OnePlusLog => r[Z_ALPHA] = -2.0 * alpha * khat,
+        Lapse::Harmonic => r[Z_ALPHA] = -alpha * alpha * khat,
+        Lapse::Frozen => {}
     }
-    if p.evolve_shift && p.harmonic_shift {
+    if p.gauge.shift == Shift::Harmonic {
         // harmonic shift: ∂_t β^i = β^j∂_jβ^i − α γ^ij ∂_jα + α² Γ^i, with γ^ij = χγ̃^ij and
         // Γ^i = γ^jk Γ^i_jk = χΓ̃^i + ½γ̃^ij ∂_jχ (advection added below); same order as z4c.cu
         for i in 0..3 {
@@ -530,17 +698,16 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
             }
             r[Z_BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * gam[i] + 0.5 * gc);
         }
-    } else if p.evolve_shift && p.driver_unit {
+    } else if let Shift::GammaDriver { eta, coefficient } = p.gauge.shift {
         for i in 0..3 {
-            r[Z_BETA + i] = gam[i] - p.eta * beta[i];
-        }
-    } else if p.evolve_shift {
-        for i in 0..3 {
-            r[Z_BETA + i] = 0.75 * gam[i] - p.eta * beta[i];
+            r[Z_BETA + i] = match coefficient {
+                DriverCoefficient::One => gam[i] - eta * beta[i],
+                DriverCoefficient::ThreeQuarters => 0.75 * gam[i] - eta * beta[i],
+            };
         }
     }
     for f in 0..Z4C_FIELDS {
-        let frozen = (f == Z_ALPHA && !p.evolve_lapse) || (f >= Z_BETA && !p.evolve_shift) || (f == Z_THETA && bssn);
+        let frozen = (f == Z_ALPHA && p.gauge.lapse == Lapse::Frozen) || (f >= Z_BETA && p.gauge.shift == Shift::Frozen) || (f == Z_THETA && bssn);
         if !frozen {
             r[f] += adv[f];
         }
@@ -560,11 +727,11 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
 /// With Θ = 0 and Γ̂ = Γ̃ (the Z4 constraints) it equals [`z4c_rhs`] for every scheme; the unit test
 /// `schemes_agree_where_the_z4_constraints_hold` checks that at a generic point.
 pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
-    let (s, c) = match p.scheme {
-        Scheme::Ccz4 => (0.0, 1.0),
-        Scheme::Z4cc => (1.0, 1.0),
-        Scheme::Z4c => (1.0, 0.0),
-        Scheme::Bssn => panic!("z4_sc_rhs: BSSN is z4c_rhs"),
+    let (s, c) = match p.formulation {
+        Formulation::Ccz4 => (0.0, 1.0),
+        Formulation::Z4cc => (1.0, 1.0),
+        Formulation::Z4c => (1.0, 0.0),
+        Formulation::Bssn => panic!("z4_sc_rhs: BSSN is z4c_rhs"),
     };
     z4_sc_rhs_with(u, d, adv, m, p, s, c)
 }
@@ -661,7 +828,7 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
     }
     let aa: f64 = (0..3).map(|i| (0..3).map(|j| a(i, j) * a_up[i][j]).sum::<f64>()).sum();
     let div_beta = d.dbeta[0][0] + d.dbeta[1][1] + d.dbeta[2][2];
-    let (k1, k2) = (p.kappa1, p.kappa2);
+    let (k1, k2) = (p.damping.kappa1, p.damping.kappa2);
 
     let mut r = [0.0; Z4C_FIELDS];
     r[Z_CHI] = 2.0 / 3.0 * chi * (alpha * (kd + 2.0 * s * theta) - div_beta);
@@ -726,10 +893,12 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
         r[Z_GAM + i] = v;
     }
     // gauge: as in z4c_rhs (the slicing uses K − 2(1 − s)Θ = K̂ in both cases)
-    if p.evolve_lapse {
-        r[Z_ALPHA] = if p.harmonic { -alpha * alpha * khat } else { -2.0 * alpha * khat };
+    match p.gauge.lapse {
+        Lapse::OnePlusLog => r[Z_ALPHA] = -2.0 * alpha * khat,
+        Lapse::Harmonic => r[Z_ALPHA] = -alpha * alpha * khat,
+        Lapse::Frozen => {}
     }
-    if p.evolve_shift && p.harmonic_shift {
+    if p.gauge.shift == Shift::Harmonic {
         for i in 0..3 {
             let (mut ga, mut gc) = (0.0, 0.0);
             for j in 0..3 {
@@ -738,17 +907,16 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
             }
             r[Z_BETA + i] = -alpha * chi * ga + alpha * alpha * (chi * ghat[i] + 0.5 * gc);
         }
-    } else if p.evolve_shift && p.driver_unit {
+    } else if let Shift::GammaDriver { eta, coefficient } = p.gauge.shift {
         for i in 0..3 {
-            r[Z_BETA + i] = ghat[i] - p.eta * beta[i];
-        }
-    } else if p.evolve_shift {
-        for i in 0..3 {
-            r[Z_BETA + i] = 0.75 * ghat[i] - p.eta * beta[i];
+            r[Z_BETA + i] = match coefficient {
+                DriverCoefficient::One => ghat[i] - eta * beta[i],
+                DriverCoefficient::ThreeQuarters => 0.75 * ghat[i] - eta * beta[i],
+            };
         }
     }
     for f in 0..Z4C_FIELDS {
-        let frozen = (f == Z_ALPHA && !p.evolve_lapse) || (f >= Z_BETA && !p.evolve_shift);
+        let frozen = (f == Z_ALPHA && p.gauge.lapse == Lapse::Frozen) || (f >= Z_BETA && p.gauge.shift == Shift::Frozen);
         if !frozen {
             r[f] += adv[f];
         }
@@ -865,14 +1033,14 @@ mod tests {
         let fluid = Z4cMatter { rho: 0.03, s_i: [0.004, -0.002, 0.001], s_ij: [0.01, 0.001, -0.002, 0.012, 0.0005, 0.009], s: 0.031 };
         for (m, base) in [
             (vacuum, Z4cParams::default()),
-            (vacuum, Z4cParams { harmonic: true, harmonic_shift: true, kappa1: 0.3, kappa2: 0.1, ..Z4cParams::default() }),
+            (vacuum, Z4cParams::default().with_gauge(Gauge::harmonic()).with_damping(0.3, 0.1)),
             (fluid, Z4cParams::default()),
-            (fluid, Z4cParams { harmonic: true, kappa1: 0.3, kappa2: 0.1, ..Z4cParams::default() }),
+            (fluid, Z4cParams::default().with_lapse(Lapse::Harmonic).with_damping(0.3, 0.1)),
         ] {
             let reference = z4c_rhs(&u, &d, &adv, &m, &base);
             let scale = reference.iter().fold(0.0f64, |a, v| a.max(v.abs()));
-            for (name, scheme) in [("CCZ4", Scheme::Ccz4), ("Z4cc", Scheme::Z4cc)] {
-                let r = z4c_rhs(&u, &d, &adv, &m, &Z4cParams { scheme, ..base });
+            for (name, scheme) in [("CCZ4", Formulation::Ccz4), ("Z4cc", Formulation::Z4cc)] {
+                let r = z4c_rhs(&u, &d, &adv, &m, &base.with_formulation(scheme));
                 let diff = r.iter().zip(&reference).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
                 println!("{name} vs Z4c where the Z4 constraints hold (ρ = {}): max |Δ| = {diff:.2e} (scale {scale:.2e})", m.rho);
                 assert!(diff < 1e-6 * scale, "{name}: {diff:e} (scale {scale:e}); field-wise {:?}", r.iter().zip(&reference).map(|(a, b)| a - b).collect::<Vec<_>>());
@@ -884,7 +1052,7 @@ mod tests {
             let mut v = u;
             v[Z_THETA] = 0.05;
             v[Z_GAM] += 0.01;
-            let (z, cc) = (z4c_rhs(&v, &d, &adv, &m, &base), z4c_rhs(&v, &d, &adv, &m, &Z4cParams { scheme: Scheme::Ccz4, ..base }));
+            let (z, cc) = (z4c_rhs(&v, &d, &adv, &m, &base), z4c_rhs(&v, &d, &adv, &m, &base.with_formulation(Formulation::Ccz4)));
             assert!(z.iter().zip(&cc).any(|(a, b)| (a - b).abs() > 1e-6), "CCZ4 terms inactive");
         }
     }
@@ -925,15 +1093,15 @@ mod tests {
         });
         let (chi, alpha) = (u[Z_CHI], u[Z_ALPHA]);
         for base in [
-            Z4cParams { kappa1: 0.3, kappa2: 0.1, ..Z4cParams::default() },
-            Z4cParams { harmonic: true, harmonic_shift: true, kappa1: 0.02, ..Z4cParams::default() },
-            Z4cParams { driver_unit: true, evolve_lapse: false, ..Z4cParams::default() },
+            Z4cParams::default().with_damping(0.3, 0.1),
+            Z4cParams::default().with_gauge(Gauge::harmonic()).with_damping(0.02, 0.0),
+            Z4cParams::default().with_lapse(Lapse::Frozen).with_shift(Shift::GammaDriver { eta: DEFAULT_ETA, coefficient: DriverCoefficient::One }),
         ] {
-            let b = z4c_rhs(&u, &d, &adv, &fluid, &Z4cParams { scheme: Scheme::Bssn, ..base });
+            let b = z4c_rhs(&u, &d, &adv, &fluid, &base.with_formulation(Formulation::Bssn));
             let (mut uz, mut dz) = (u, d);
             uz[Z_THETA] = 0.0;
             dz.dtheta = [0.0; 3];
-            let z = z4c_rhs(&uz, &dz, &adv, &fluid, &Z4cParams { kappa1: 0.0, kappa2: 0.0, ..base });
+            let z = z4c_rhs(&uz, &dz, &adv, &fluid, &base.with_damping(0.0, 0.0));
             for f in (0..Z4C_FIELDS).filter(|f| !(Z_AT..Z_AT + 6).contains(f) && *f != Z_THETA) {
                 assert_eq!(b[f].to_bits(), z[f].to_bits(), "field {f}: BSSN {} Z4c {}", b[f], z[f]);
             }
@@ -955,8 +1123,8 @@ mod tests {
             let (mut ub, mut uz2) = (u, uz);
             ub[Z_GAM..Z_GAM + 3].copy_from_slice(&gd);
             uz2[Z_GAM..Z_GAM + 3].copy_from_slice(&gd);
-            let b = z4c_rhs(&ub, &d, &adv, &fluid, &Z4cParams { scheme: Scheme::Bssn, ..base });
-            let z = z4c_rhs(&uz2, &dz, &adv, &fluid, &Z4cParams { kappa1: 0.0, kappa2: 0.0, ..base });
+            let b = z4c_rhs(&ub, &d, &adv, &fluid, &base.with_formulation(Formulation::Bssn));
+            let z = z4c_rhs(&uz2, &dz, &adv, &fluid, &base.with_damping(0.0, 0.0));
             let scale = z.iter().fold(0.0f64, |a, v| a.max(v.abs()));
             for f in (0..Z4C_FIELDS).filter(|f| *f != Z_THETA) {
                 assert!((b[f] - z[f]).abs() < 1e-13 * scale, "Γ̂ = Γ̃_d, field {f}: {} vs {}", b[f], z[f]);
@@ -975,8 +1143,8 @@ mod tests {
         let d = Z4cDerivs::default();
         let adv = [0.0; Z4C_FIELDS];
         let m = Z4cMatter::default();
-        for scheme in [Scheme::Ccz4, Scheme::Z4cc] {
-            let p = Z4cParams { kappa1: k1, kappa2: k2, evolve_lapse: false, evolve_shift: false, scheme, ..Z4cParams::default() };
+        for scheme in [Formulation::Ccz4, Formulation::Z4cc] {
+            let p = Z4cParams::default().with_damping(k1, k2).with_gauge(Gauge::frozen()).with_formulation(scheme);
             let mut u = [0.0; Z4C_FIELDS];
             u[Z_CHI] = 1.0;
             u[Z_GT..Z_GT + 6].copy_from_slice(&[1.0, 0.0, 0.0, 1.0, 0.0, 1.0]);
@@ -1229,7 +1397,7 @@ mod tests {
     /// - Θ̇ = ½ α H with H = R + K² − K_ij K^ij;
     /// - Γ̃̇^i = −∂_j(γ̃̇^ij) + 2α γ̃^ij M_j, M_j = D_k K^k_j − ∂_j K.
     ///
-    /// BSSN (`Scheme::Bssn`, roadmap 2g-b) is checked at the same instant against the same ADM rates: χ̇, γ̃̇_ij,
+    /// BSSN (`Formulation::Bssn`, roadmap 2g-b) is checked at the same instant against the same ADM rates: χ̇, γ̃̇_ij,
     /// Ã̇_ij and Γ̃̇^i as above, K̇ = γ^ij K̇_ij − K^ij γ̇_ij − αH (the Hamiltonian constraint substituted, as in the
     /// BSSN equation for K) and Θ̇ = 0.
     #[test]
@@ -1392,9 +1560,9 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: crate::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
+        let params = Z4cParams { formulation: Formulation::Z4c, damping: Damping::NONE, gauge: Gauge::frozen(), ko_shift_weight: 0.0 };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
-        let rb = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &Z4cParams { scheme: Scheme::Bssn, ..params });
+        let rb = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params.with_formulation(Formulation::Bssn));
 
         let (chidot, gtdot, ktrdot, atdot) = z4c_from_adm_rates(x);
         let close = |a: f64, b: f64, what: &str| {

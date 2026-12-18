@@ -120,7 +120,7 @@ that our upwinded advection already carries an equal amount of the same kind of 
 
 Our black holes are evolved with Z4c, but much of the published work on binaries used BSSN, and when you compare
 with such a paper it can help to run its own formulation. So BSSN is there as an option: put
-`scheme = "bssn"` under `[gauge]` (in code, `Z4cParams { scheme: Scheme::Bssn, .. }`). It is the moving-puncture
+`scheme = "bssn"` under `[gauge]` (in code, `Z4cParams::default().with_formulation(Formulation::Bssn)`). It is the moving-puncture
 BSSN with the conformal factor χ = ψ⁻⁴ of Brügmann et al. 2008 (Phys. Rev. D 77, 024027, Sec. II.B–C):
 - Θ is not evolved. It stays zero in the state, so K̂ is K, and initial data, output, checkpoints and the GPU work
   as before.
