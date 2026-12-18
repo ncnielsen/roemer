@@ -143,7 +143,16 @@ fn current() -> Vec<(String, String)> {
     let mut out = Vec::new();
     for f in run_files() {
         let name = f.strip_prefix(root()).unwrap().display().to_string();
-        let rf = numerical_relativity::runfile::parse(&std::fs::read_to_string(&f).unwrap()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        // A run file whose external data (an EOS table, say) are not in the repository can't be parsed here:
+        // skip it with a note (the frontier study's table is 1.1 GB and lives outside the repository).
+        let rf = match numerical_relativity::runfile::parse(&std::fs::read_to_string(&f).unwrap()) {
+            Ok(rf) => rf,
+            Err(e) if e.contains("No such file or directory") => {
+                println!("{name}: skipped, its data are not in the repository ({e})");
+                continue;
+            }
+            Err(e) => panic!("{name}: {e}"),
+        };
         out.push((name, line(&rf, false)));
     }
     for (name, g, ev) in gauges() {
