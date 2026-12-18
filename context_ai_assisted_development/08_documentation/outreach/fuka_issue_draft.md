@@ -2,7 +2,10 @@
 
 Status: **draft, not sent.** The Author reads, edits and sends both himself (D13: every outreach by hand).
 Send the issue first; open the pull request only if the maintainers want it.
-Where: bitbucket.org/fukaws/fuka (issues and pull requests). Upstream HEAD on 17 Dec 2026 is still 34513e8,
+Where: **by email** (18 Dec: FUKA's Bitbucket issue tracker is not public: the issues page answers 404 and the
+issues API 410). FUKA's README names Samuel D. Tootle (tootle@itp.uni-frankfurt.de) as FUKA's maintainer and Philippe
+Grandclément (philippe.grandclement@obspm.fr) as Kadath's; `do_newton` is Kadath code, so To: Tootle, Cc: Grandclément,
+with the patch attached. A pull request on Bitbucket only if they ask for one. Upstream HEAD on 17 Dec 2026 is still 34513e8,
 the version the patch was made and tested against.
 
 Validation filled in 18 Dec, 01:50 (patched res 9 of 18 Dec against the stock res 9 of 16 Dec, same inputs).
@@ -45,14 +48,14 @@ at the same time:
 That's 5 × 8N² = **338 GB at res 11** (94 GB at res 9, 973 GB at res 13). The total doesn't depend on the
 number of ranks, only how it's split.
 
-There is also a second effect. `col_J`, `J_in` and `J` are `Array`s, so their memory comes from
+There is also a second effect (I saw in the README that the pools can be turned off with `-DDEFAULT_KAD_MEM`,
+which would avoid this one, but not the five copies). `col_J`, `J_in` and `J` are `Array`s, so their memory comes from
 `MemoryMapper`, which keeps freed blocks by size and never returns them. When the next stage or resolution has a
 different N, its matrices are allocated anew while the old ones stay resident. I believe this is also why a
 res-9 run of ours once aborted at the start of TOTAL on a 122 GB machine: about 41 GB still held from the
 fixed-Ω stage plus 94 GB for TOTAL.
 
-**A fix that keeps the numerics.** A change to `System_of_eqs::do_newton` only (patch attached / in the pull
-request):
+**A fix that keeps the numerics.** A change to `System_of_eqs::do_newton` only (patch attached):
 
 - Each column from `do_col_J` is written straight into `J_in`, so there's no `col_J`. `J_in` and `J` are plain
   `std::vector<double>` (the same column-major layout), so their memory goes back to the system after the step.
@@ -78,7 +81,7 @@ of the matrix differs.
 
 I haven't measured the 2D chunked mode at res 11 (it needs ~150 GB).
 
-Would you be interested in this as a pull request? I'm happy to change it to fit your conventions, for example
+Would you be interested in this as a pull request on Bitbucket? I'm happy to change it to fit your conventions, for example
 a key in the config file instead of an environment variable, or the 1d path as an automatic fallback when the
 matrix wouldn't fit.
 
