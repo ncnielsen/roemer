@@ -442,6 +442,14 @@ EOS_FN double eos_cold_recovery_pressure(double gamma, double d) {
     return eos_cold(d, &ec, &i);
 }
 
+// Eos::cold_recovery_enthalpy_y: h at the cold recovery's pressure (a table, `gamma` the Y_e: ε(ρ, T_atm, Y_e)
+// without an inversion)
+EOS_FN double eos_cold_recovery_enthalpy(double gamma, double rho) {
+    double p = eos_cold_recovery_pressure(gamma, rho);
+    if (EOS_TAB[0] == 2.0) return 1.0 + (eos_exp(eos_tb_interp(EOS_Q_LNE, eos_tb_lnpos(rho), EOS_TAB[1], gamma)) - EOS_TB[12]) + p / rho;
+    return eos_enthalpy(gamma, rho, p);
+}
+
 // Eos::residual: P(ρ, ε) − p, and the derivative v² c_s² − 1 (in *df)
 EOS_FN double eos_residual(double gamma, double rho, double eps, double p, double h, double v, double* df) {
     if (EOS_TAB[0] == 0.0) {

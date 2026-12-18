@@ -228,7 +228,9 @@ fn branch_tip_digests() {
     for (tag, grid, id, fluid, eos, k, series, rest) in cases {
         let dir = scratch(tag);
         let values = dir.join("bns.values");
-        let rf = crate::runfile::parse(&fuka_file(grid, &values, id, fluid, rest)).unwrap();
+        // (the branch tip's treatment of a failed recovery, "atmosphere": keep_density is the default since 0.10)
+        let text = fuka_file(grid, &values, id, fluid, rest).replace("[evolution]\n", "[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n[evolution]\n");
+        let rf = crate::runfile::parse(&text).unwrap();
         write_values(&rf, &dir, &values, &two_stars(&eos, k), &eos, "Cold_PWPoly");
         let a = dir.join("out");
         crate::runner::run(&rf, "bns", &a, &[], |_| {}).unwrap();

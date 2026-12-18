@@ -153,7 +153,8 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
         *lt_out = atm_lt;
     } else {
         *ye_out = ye;
-        *lt_out = tab ? eos_tb_lt_recovered(u[0] / m[MSQ], u[4] / m[MSQ], q[0], q[4], ye) : 0.0;
+        // (keep_density, PATH_RESET with matter: the atmosphere's temperature, fl_kept_density; CellFluid::recover_path)
+        *lt_out = tab ? (*why == PATH_RESET ? atm_lt : eos_tb_lt_recovered(u[0] / m[MSQ], u[4] / m[MSQ], q[0], q[4], ye)) : 0.0;
     }
     return 0;
 }

@@ -22,8 +22,10 @@ fn the_canonical_text_of_a_star() {
     );
     assert_eq!(
         i.numerics,
-        "[evolution]\nt_end = 1.5\ncourant = 0.25\ndissipation = 0.1\n[gauge]\nkappa1 = 0.02\nkappa2 = 0.0\neta = 2.0\nevolve_lapse = true\nharmonic = false\nevolve_shift = true\nharmonic_shift = false\ndriver_unit = false\n[fluid]\nreconstruction = \"mc\"\nriemann = \"hlle\"\npositivity = false\nexcision_lapse = \"default\"\n[fluid.atmosphere]\nthreshold = 100.0\nreset_below = \"default\"\ncold_below = \"default\"\nprofile = \"none\"\npressure_floor = \"default\"\nfailed_recovery = \"atmosphere\"\n"
+        "[evolution]\nt_end = 1.5\ncourant = 0.25\ndissipation = 0.1\n[gauge]\nkappa1 = 0.02\nkappa2 = 0.0\neta = 2.0\nevolve_lapse = true\nharmonic = false\nevolve_shift = true\nharmonic_shift = false\ndriver_unit = false\n[fluid]\nreconstruction = \"mc\"\nriemann = \"hlle\"\npositivity = false\nexcision_lapse = \"default\"\n[fluid.atmosphere]\nthreshold = 100.0\nreset_below = \"default\"\ncold_below = \"default\"\nprofile = \"none\"\npressure_floor = \"default\"\nfailed_recovery = \"keep_density\"\n"
     );
+    // (the file gives no failed_recovery: the default since 0.10, keep_density, Breaking; its identity names the
+    // treatment, so a checkpoint of the earlier default is told apart, run::resume::as_started)
     assert_eq!(i.observers, ["kind = \"fluid\", every = 0.25", "kind = \"tracers\", every = 0.5, \"count\" = 4"]);
 }
 

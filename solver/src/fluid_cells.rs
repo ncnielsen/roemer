@@ -142,7 +142,7 @@ pub(crate) fn prolong_scalar(pu: &dyn Fn(usize) -> f64, pnc: usize, pc: [usize; 
 
 /// What a cell's recovery did.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Recovered {
+pub(crate) enum Recovered {
     /// The primitives of its conserved variables.
     Ok,
     /// The atmosphere of the hydro-excision.
@@ -537,7 +537,7 @@ impl CellFluid {
     #[allow(clippy::type_complexity)]
     /// The last value: with the field, whether IllinoisGRMHD's limits changed the primitives
     /// ([`crate::mhd::MhdParams`]; false otherwise).
-    fn recover_path(&self, p: usize, u: &Cons5, dye: f64, guess: &Prim5) -> Result<(Prim5, Recovered, Option<Path>, bool, f64, f64, bool), String> {
+    pub(crate) fn recover_path(&self, p: usize, u: &Cons5, dye: f64, guess: &Prim5) -> Result<(Prim5, Recovered, Option<Path>, bool, f64, f64, bool), String> {
         let ye = match &self.eos {
             Eos::Tabulated(t) => t.clamp_ye(if u[0] > 0.0 { dye / u[0] } else { 0.0 }),
             _ => 0.0,
@@ -580,7 +580,15 @@ impl CellFluid {
         };
         let capped = val.momentum_capped(&self.metric[p], u);
         match val.to_prim_path(&self.metric[p], u, guess) {
-            Ok((q, why)) => Ok(if is_atm(&q) { (q, Recovered::Ok, why, capped, atm_ye, atm_lt, false) } else { (q, Recovered::Ok, why, capped, ye, lt_of(&q), false) }),
+            // (failed_recovery = "keep_density": a failed recovery below reset_below corrected with D kept takes the
+            // atmosphere's temperature, Valencia::kept_density; its τ is what was too small)
+            Ok((q, why)) => Ok(if is_atm(&q) {
+                (q, Recovered::Ok, why, capped, atm_ye, atm_lt, false)
+            } else if why == Some(Path::ResetBelow) {
+                (q, Recovered::Ok, why, capped, ye, self.eos.atm_lt(), false)
+            } else {
+                (q, Recovered::Ok, why, capped, ye, lt_of(&q), false)
+            }),
             Err(_) if inside => Ok((atm, Recovered::Excised, Some(Path::Excised), capped, atm_ye, atm_lt, false)),
             Err(_) if self.covered.get(p).copied().unwrap_or(false) => Ok((atm, Recovered::Covered, Some(Path::Covered), capped, atm_ye, atm_lt, false)),
             Err(_) if self.strong_field(p) => Ok((atm, Recovered::Strong, Some(Path::Strong), capped, atm_ye, atm_lt, false)),

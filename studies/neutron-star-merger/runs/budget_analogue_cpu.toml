@@ -40,6 +40,9 @@ excision_lapse = 0.2
 reset_below = 1e-6
 cold_below = 1e-4
 pressure_floor = 1e-22
+# the treatment of its recorded measurement (CHANGELOG 0.9.3, "Today's default"); the default since 0.10 is
+# "keep_density", measured with that key
+failed_recovery = "atmosphere"
 [[observe]]
 kind = "fluid"
 every = 4

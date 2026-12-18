@@ -11,6 +11,10 @@ gamma = 2.0
 rho_c = 7.993e-3
 rho_atm = 1e-10
 velocity = -0.01
+[fluid.atmosphere]
+# the treatment this run was studied and recorded with (the release integration test's star case,
+# benchmarks/regression/reference.toml); the default since 0.10 is "keep_density"
+failed_recovery = "atmosphere"
 [evolution]
 t_end = 80.0
 device = "gpu"
