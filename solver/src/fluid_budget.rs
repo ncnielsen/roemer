@@ -421,7 +421,7 @@ pub mod scenario {
             adm
         });
         let atm = Atmosphere { reset_below: Some(1e-6), cold_below: Some(1e-4), failed_recovery: failed, ..Atmosphere::default() };
-        let params = Z4cParams { eta: 0.25, ..Z4cParams::default() };
+        let params = Z4cParams::default().with_shift(crate::z4c::Shift::gamma_driver(0.25));
         FluidTree::with_atmosphere(t, crate::fluid::GammaLaw { gamma: 2.0 }, 1e-10, atm, |x| tov.at(x).1, params, 0.5, cowling, crate::fluid_scheme::FluidScheme::default()).unwrap()
     }
 

@@ -700,8 +700,19 @@ impl std::fmt::Debug for InitialDataSpec {
 /// The `[gauge]` section.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GaugeSpec {
+    /// Formulation, damping, gauge (and the shift weight of `[evolution] dissipation_shift_weight`).
     pub params: crate::z4c::Z4cParams,
     pub pre_collapsed_lapse: bool,
+    /// `eta` given with a shift that has none (harmonic, frozen): not used by the evolution, kept only because the
+    /// checkpoint identities (v1 and v2) print η for every shift, so that those of such runs stay as they were.
+    pub unused_eta: Option<f64>,
+}
+
+impl GaugeSpec {
+    /// The η the checkpoint identities print: the Gamma driver's, else the `eta` given, else the default.
+    pub fn identity_eta(&self) -> f64 {
+        self.params.gauge.shift.eta().or(self.unused_eta).unwrap_or(crate::z4c::DEFAULT_ETA)
+    }
 }
 
 /// The `[evolution]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by
@@ -1456,18 +1467,13 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         None => &empty,
     };
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "kappa1", "kappa2", "initial_lapse", "scheme"])?;
+    use crate::z4c::{Damping, Formulation, Gauge, Lapse, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
-    let shift = text(ga, "gauge", "shift", "gamma-driver")?;
-    let (evolve_lapse, harmonic) = match lapse {
-        "1+log" => (true, false),
-        "harmonic" => (true, true),
-        "frozen" => (false, false),
-        l => return Err(format!("[gauge] lapse: '{l}' (1+log, harmonic, frozen)")),
-    };
-    let (evolve_shift, harmonic_shift) = match shift {
-        "gamma-driver" => (true, false),
-        "harmonic" => (true, true),
-        "frozen" => (false, false),
+    let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
+    let shift = match text(ga, "gauge", "shift", "gamma-driver")? {
+        "gamma-driver" => Shift::gamma_driver(DEFAULT_ETA),
+        "harmonic" => Shift::Harmonic,
+        "frozen" => Shift::Frozen,
         s => return Err(format!("[gauge] shift: '{s}' (gamma-driver, harmonic, frozen)")),
     };
     let pre = match text(ga, "gauge", "initial_lapse", "one")? {
@@ -1475,35 +1481,27 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
         "pre-collapsed" => true,
         v => return Err(format!("[gauge] initial_lapse: '{v}' (one, pre-collapsed)")),
     };
-    let scheme = match text(ga, "gauge", "scheme", "z4c")? {
-        "z4c" => crate::z4c::Scheme::Z4c,
-        "ccz4" => crate::z4c::Scheme::Ccz4,
-        "z4cc" => crate::z4c::Scheme::Z4cc,
-        "bssn" => crate::z4c::Scheme::Bssn,
-        v => return Err(format!("[gauge] scheme: '{v}' (z4c, ccz4, z4cc, bssn)")),
-    };
-    let bssn = scheme == crate::z4c::Scheme::Bssn;
-    if bssn {
+    let formulation = text(ga, "gauge", "scheme", "z4c")?;
+    let formulation = Formulation::parse(formulation).ok_or_else(|| format!("[gauge] scheme: '{formulation}' (z4c, ccz4, z4cc, bssn)"))?;
+    let damping = if formulation.has_damping() {
+        let d = Damping::default();
+        Damping { kappa1: num(ga, "gauge", "kappa1", Some(d.kappa1))?, kappa2: num(ga, "gauge", "kappa2", Some(d.kappa2))? }
+    } else {
         // BSSN has no Θ and so no constraint damping: a κ would be silently ignored
         if let Some(k) = ["kappa1", "kappa2"].into_iter().find(|k| ga.contains_key(*k)) {
             return Err(format!("[gauge] {k}: BSSN (scheme = \"bssn\") has no constraint damping"));
         }
-    }
-    let d = crate::z4c::Z4cParams::default();
+        Damping::NONE
+    };
+    let eta = num(ga, "gauge", "eta", Some(DEFAULT_ETA))?;
+    let (shift, unused_eta) = match shift {
+        Shift::GammaDriver { coefficient, .. } => (Shift::GammaDriver { eta, coefficient }, None),
+        other => (other, ga.contains_key("eta").then_some(eta)),
+    };
     let mut gauge = GaugeSpec {
-        params: crate::z4c::Z4cParams {
-            kappa1: if bssn { 0.0 } else { num(ga, "gauge", "kappa1", Some(d.kappa1))? },
-            kappa2: if bssn { 0.0 } else { num(ga, "gauge", "kappa2", Some(d.kappa2))? },
-            eta: num(ga, "gauge", "eta", Some(d.eta))?,
-            evolve_lapse,
-            harmonic,
-            evolve_shift,
-            harmonic_shift,
-            driver_unit: false,
-            scheme,
-            ko_shift_weight: 0.0,
-        },
+        params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ko_shift_weight: 0.0 },
         pre_collapsed_lapse: pre,
+        unused_eta,
     };
     // evolution
     let ev = table(&root, "evolution")?;
@@ -1565,13 +1563,12 @@ pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunF
     // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
     // coarsest step must stay below that, or β grows by a large factor every coarse step (a binary-neutron-star
     // run with η = 2 and a coarsest step of 6 failed at its second step, 15 Dec 2026)
-    let p = &gauge.params;
-    if p.evolve_shift && !p.harmonic_shift && p.eta * evolution.courant * grid.spacing > 2.0 {
+    if let Some(eta) = gauge.params.gauge.shift.eta().filter(|eta| eta * evolution.courant * grid.spacing > 2.0) {
         return Err(format!(
             "[gauge] eta = {} with a coarsest time step of {} (courant × spacing): η·Δt = {:.2} makes the Gamma driver's damping unstable on the coarsest level; keep η·Δt ≤ 2 (eta ≤ {:.3} here)",
-            p.eta,
+            eta,
             evolution.courant * grid.spacing,
-            p.eta * evolution.courant * grid.spacing,
+            eta * evolution.courant * grid.spacing,
             2.0 / (evolution.courant * grid.spacing)
         ));
     }
@@ -1769,13 +1766,14 @@ radius = 10.0
 
     /// `[evolution] dissipation_shift_weight` (arXiv:2612.25040): off (0) when not given, a number or "8/3", in
     /// [0, 10]; it goes to the gauge parameters' `ko_shift_weight`, which every right-hand side receives, and the
-    /// `Debug` form of a file without it is unchanged.
+    /// checkpoint identities of a file without it are unchanged.
     #[test]
     fn dissipation_shift_weight_is_read() {
         let with = |v: &str| parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\ndissipation_shift_weight = {v}"), 1));
         let base = parse(EXAMPLE).unwrap();
         assert_eq!(base.gauge.params.ko_shift_weight, 0.0);
-        assert!(!format!("{:?}", base).contains("ko_shift_weight"));
+        assert!(!crate::checkpoint::identity_v1::run_file(&base).contains("ko_shift_weight"));
+        assert!(!crate::checkpoint::identity::numerics(&base).contains("shift_weight"));
         assert_eq!(with("\"8/3\"").unwrap().gauge.params.ko_shift_weight, 8.0 / 3.0);
         assert_eq!(with("2").unwrap().gauge.params.ko_shift_weight, 2.0);
         assert_eq!(with("0.0").unwrap(), base);
@@ -2109,7 +2107,7 @@ profile = { r0 = 60.0, power = 3 }
 kind = "fluid"
 every = 0.5
 "#;
-        assert_eq!(format!("{:?}", parse(tov).unwrap()), r#"RunFile { grid: GridSpec { spacing: 0.5, points: 41, levels: 1, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 41 }, initial_data: Tov { k: 100.0, gamma: 2.0, rho_c: 0.00145, rho_atm: 1e-10, pressure_factor: 1.0, velocity: 0.0, eos: EosSpec { name: "sly", k0: 0.0, gammas: [], densities: [], gamma_th: 1.8 } }, gauge: GaugeSpec { params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: Z4c }, pre_collapsed_lapse: false }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "gpu", fluid_excision_lapse: 0.3, fluid_scheme: FluidScheme { reconstruction: WenoZ, riemann: Hllc, positivity: true }, atmosphere: Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(0.0001), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22) } }, observe: [ObserveSpec { kind: "fluid", every: 0.5, keys: {} }] }"#);
+        assert_eq!(format!("{:?}", parse(tov).unwrap()), r#"RunFile { grid: GridSpec { spacing: 0.5, points: 41, levels: 1, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 41 }, initial_data: Tov { k: 100.0, gamma: 2.0, rho_c: 0.00145, rho_atm: 1e-10, pressure_factor: 1.0, velocity: 0.0, eos: EosSpec { name: "sly", k0: 0.0, gammas: [], densities: [], gamma_th: 1.8 } }, gauge: GaugeSpec { params: Z4cParams { formulation: Z4c, damping: Damping { kappa1: 0.02, kappa2: 0.0 }, gauge: Gauge { lapse: OnePlusLog, shift: GammaDriver { eta: 2.0, coefficient: ThreeQuarters } }, ko_shift_weight: 0.0 }, pre_collapsed_lapse: false, unused_eta: None }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "gpu", fluid_excision_lapse: 0.3, fluid_scheme: FluidScheme { reconstruction: WenoZ, riemann: Hllc, positivity: true }, atmosphere: Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(0.0001), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22) } }, observe: [ObserveSpec { kind: "fluid", every: 0.5, keys: {} }] }"#);
         let stars = r#"format = 2
 [grid]
 spacing = 0.5
@@ -2135,7 +2133,7 @@ densities = [1e-3]
 [fluid.atmosphere]
 cold_below = 1e-4
 "#;
-        assert_eq!(format!("{:?}", parse(stars).unwrap()), r#"RunFile { grid: GridSpec { spacing: 0.5, points: 41, levels: 2, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 41 }, initial_data: Stars { gamma: 2.0, rho_atm: 1e-10, stars: [StarSpec { k: 100.0, rho_c: 0.00128, position: [-5.0, 0.0, 0.0], velocity: [0.0, 0.0, 0.0] }, StarSpec { k: 100.0, rho_c: 0.00128, position: [5.0, 0.0, 0.0], velocity: [0.0, 0.0, 0.0] }], eos: EosSpec { name: "", k0: 100.0, gammas: [2.0, 2.5], densities: [0.001], gamma_th: 1.75 } }, gauge: GaugeSpec { params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: Z4c }, pre_collapsed_lapse: false }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "cpu", fluid_scheme: FluidScheme { reconstruction: Mc, riemann: Hllc, positivity: false }, atmosphere: Atmosphere { threshold: 100.0, reset_below: None, cold_below: Some(0.0001), profile: None, pressure_floor: None } }, observe: [] }"#);
+        assert_eq!(format!("{:?}", parse(stars).unwrap()), r#"RunFile { grid: GridSpec { spacing: 0.5, points: 41, levels: 2, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 41 }, initial_data: Stars { gamma: 2.0, rho_atm: 1e-10, stars: [StarSpec { k: 100.0, rho_c: 0.00128, position: [-5.0, 0.0, 0.0], velocity: [0.0, 0.0, 0.0] }, StarSpec { k: 100.0, rho_c: 0.00128, position: [5.0, 0.0, 0.0], velocity: [0.0, 0.0, 0.0] }], eos: EosSpec { name: "", k0: 100.0, gammas: [2.0, 2.5], densities: [0.001], gamma_th: 1.75 } }, gauge: GaugeSpec { params: Z4cParams { formulation: Z4c, damping: Damping { kappa1: 0.02, kappa2: 0.0 }, gauge: Gauge { lapse: OnePlusLog, shift: GammaDriver { eta: 2.0, coefficient: ThreeQuarters } }, ko_shift_weight: 0.0 }, pre_collapsed_lapse: false, unused_eta: None }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "cpu", fluid_scheme: FluidScheme { reconstruction: Mc, riemann: Hllc, positivity: false }, atmosphere: Atmosphere { threshold: 100.0, reset_below: None, cold_below: Some(0.0001), profile: None, pressure_floor: None } }, observe: [] }"#);
         let xcts = r#"format = 2
 [grid]
 spacing = 0.5
@@ -2150,7 +2148,7 @@ t_end = 1.0
 eos = "apr4"
 positivity = true
 "#;
-        assert_eq!(format!("{:?}", parse(xcts).unwrap()), r#"RunFile { grid: GridSpec { spacing: 0.5, points: 41, levels: 1, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 41 }, initial_data: Xcts(XctsSpec { black_holes: [], star: Some(XctsStarSpec { k: 100.0, gamma: 2.0, rho_c: 0.00145, rho_atm: 1e-10, eos: EosSpec { name: "apr4", k0: 0.0, gammas: [], densities: [], gamma_th: 1.75 } }), omega: [0.0, 0.0, 0.0], lapse_at_puncture: 0.0, tolerance: 1e-10, solved_gauge: true }), gauge: GaugeSpec { params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: Z4c }, pre_collapsed_lapse: false }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "cpu", fluid_scheme: FluidScheme { reconstruction: Mc, riemann: Hlle, positivity: true } }, observe: [] }"#);
+        assert_eq!(format!("{:?}", parse(xcts).unwrap()), r#"RunFile { grid: GridSpec { spacing: 0.5, points: 41, levels: 1, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 41 }, initial_data: Xcts(XctsSpec { black_holes: [], star: Some(XctsStarSpec { k: 100.0, gamma: 2.0, rho_c: 0.00145, rho_atm: 1e-10, eos: EosSpec { name: "apr4", k0: 0.0, gammas: [], densities: [], gamma_th: 1.75 } }), omega: [0.0, 0.0, 0.0], lapse_at_puncture: 0.0, tolerance: 1e-10, solved_gauge: true }), gauge: GaugeSpec { params: Z4cParams { formulation: Z4c, damping: Damping { kappa1: 0.02, kappa2: 0.0 }, gauge: Gauge { lapse: OnePlusLog, shift: GammaDriver { eta: 2.0, coefficient: ThreeQuarters } }, ko_shift_weight: 0.0 }, pre_collapsed_lapse: false, unused_eta: None }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "cpu", fluid_scheme: FluidScheme { reconstruction: Mc, riemann: Hlle, positivity: true } }, observe: [] }"#);
         let lorene = r#"format = 2
 [grid]
 spacing = 1.0
@@ -2166,7 +2164,7 @@ reconstruction = "mp5"
 [fluid.atmosphere]
 threshold = 10
 "#;
-        assert_eq!(format!("{:?}", parse(lorene).unwrap()), r#"RunFile { grid: GridSpec { spacing: 1.0, points: 61, levels: 1, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 61 }, initial_data: Lorene(LoreneSpec { file: "b.values", rho_atm: 1e-10, gauge_from_data: true, star_centres: [] }), gauge: GaugeSpec { params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: Z4c }, pre_collapsed_lapse: false }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "cpu", fluid_excision_lapse: 0.2, fluid_scheme: FluidScheme { reconstruction: Mp5, riemann: Hlle, positivity: false }, atmosphere: Atmosphere { threshold: 10.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None } }, observe: [] }"#);
+        assert_eq!(format!("{:?}", parse(lorene).unwrap()), r#"RunFile { grid: GridSpec { spacing: 1.0, points: 61, levels: 1, centre: [0.0, 0.0, 0.0], periodic: false, follow: None, follow_from: 1, chains_from: None, chain_points: 61 }, initial_data: Lorene(LoreneSpec { file: "b.values", rho_atm: 1e-10, gauge_from_data: true, star_centres: [] }), gauge: GaugeSpec { params: Z4cParams { formulation: Z4c, damping: Damping { kappa1: 0.02, kappa2: 0.0 }, gauge: Gauge { lapse: OnePlusLog, shift: GammaDriver { eta: 2.0, coefficient: ThreeQuarters } }, ko_shift_weight: 0.0 }, pre_collapsed_lapse: false, unused_eta: None }, evolution: EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: "cpu", fluid_excision_lapse: 0.2, fluid_scheme: FluidScheme { reconstruction: Mp5, riemann: Hlle, positivity: false }, atmosphere: Atmosphere { threshold: 10.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None } }, observe: [] }"#);
         // the older name of excision_lapse reads as the new one
         let alias = lorene.replace("[fluid]\nexcision_lapse = 0.2\n", "fluid_excision_lapse = 0.2\n[fluid]\n");
         assert_eq!(parse(&alias).unwrap(), parse(lorene).unwrap());

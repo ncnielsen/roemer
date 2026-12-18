@@ -112,7 +112,7 @@ fn run(p: Packet, n: usize, h0: f64, levels: usize, t_end: f64, every: f64) -> V
     let mut tree = RefinedTree::new(RefinedTree::layout_with_matter(layout, Arc::new(Maxwell))).unwrap();
     tree.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
     tree.fill_em(|x| p.fields(0.0, x));
-    let params = Z4cParams { kappa1: 0.02, eta: 2.0, ..Z4cParams::default() };
+    let params = Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::z4c::Shift::gamma_driver(2.0));
     let (u_exact, j_exact) = p.energy_and_spin();
     let dt = 0.25 * h0;
     let (steps, each) = ((t_end / dt).round() as usize, (every / dt).round() as usize);

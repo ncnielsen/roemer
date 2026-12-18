@@ -761,7 +761,7 @@ mod tests {
         println!("GR11: {} on the tree: {on_device} follows on the GPU, {merges} merges, {regrids} regrids: 0 values differ over 60 steps", m.name());
     }
 
-    /// GR10 (roadmap 2g-b): GR6 with BSSN (`Scheme::Bssn`, the moving-puncture gauge): the boxes follow on the
+    /// GR10 (roadmap 2g-b): GR6 with BSSN (`Formulation::Bssn`, the moving-puncture gauge): the boxes follow on the
     /// GPU, merge through the processor, and every value equals the processor tree's bit for bit after every step.
     #[test]
     fn gpu_tree_bssn_matches_cpu() {
@@ -769,7 +769,7 @@ mod tests {
             println!("GR10 skipped: no GPU device");
             return;
         }
-        let params = Z4cParams { scheme: numerical_relativity::z4c::Scheme::Bssn, ..Z4cParams::default() };
+        let params = Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Bssn);
         let mut cpu = two_chains();
         let mut mirror = two_chains();
         let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
@@ -814,7 +814,7 @@ mod tests {
             println!("GR11 skipped: no GPU device");
             return;
         }
-        let params = Z4cParams { ko_shift_weight: 8.0 / 3.0, ..Z4cParams::default() };
+        let params = Z4cParams::default().with_ko_shift_weight(8.0 / 3.0);
         let mut cpu = two_chains();
         let mut plain = two_chains();
         let mut mirror = two_chains();

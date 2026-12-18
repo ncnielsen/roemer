@@ -12,7 +12,7 @@ fn main() {
     cfg.half = *a.get(1).unwrap_or(&12.0);
     let t_end = *a.get(2).unwrap_or(&6.0);
     if a.get(4) == Some(&1.0) {
-        cfg.params.evolve_shift = false;
+        cfg.params.gauge.shift = numerical_relativity::z4c::Shift::Frozen;
         println!("shift frozen");
     }
     let (mut g, m_ctt, _) = initial_grid(&cfg);

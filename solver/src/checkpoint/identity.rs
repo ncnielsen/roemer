@@ -314,7 +314,7 @@ pub fn state(rf: &RunFile) -> String {
     }
     initial_data(&mut t, &rf.initial_data);
     t.section("formulation");
-    t.kv("scheme", q(scheme(rf.gauge.params.scheme)));
+    t.kv("scheme", q(scheme(rf.gauge.params.formulation)));
     t.kv("initial_lapse", q(if rf.gauge.pre_collapsed_lapse { "pre-collapsed" } else { "one" }));
     t.kv("cowling", rf.evolution.cowling);
     t.section("physics");
@@ -355,14 +355,8 @@ fn criterion(c: crate::refinement_tree::Criterion) -> &'static str {
     }
 }
 
-fn scheme(s: crate::z4c::Scheme) -> &'static str {
-    use crate::z4c::Scheme::*;
-    match s {
-        Z4c => "z4c",
-        Ccz4 => "ccz4",
-        Z4cc => "z4cc",
-        Bssn => "bssn",
-    }
+fn scheme(s: crate::z4c::Formulation) -> &'static str {
+    s.name()
 }
 
 fn punctures(t: &mut Text, name: &str, ps: &[PunctureSpec]) {
@@ -503,15 +497,17 @@ pub fn numerics(rf: &RunFile) -> String {
         t.kv("dissipation_shift_weight", f(rf.gauge.params.ko_shift_weight));
     }
     t.section("gauge");
+    // the gauge as the booleans of 0.9 (cleanup B6 changed the types, not the identity)
     let p = &rf.gauge.params;
-    t.kv("kappa1", f(p.kappa1));
-    t.kv("kappa2", f(p.kappa2));
-    t.kv("eta", f(p.eta));
-    t.kv("evolve_lapse", p.evolve_lapse);
-    t.kv("harmonic", p.harmonic);
-    t.kv("evolve_shift", p.evolve_shift);
-    t.kv("harmonic_shift", p.harmonic_shift);
-    t.kv("driver_unit", p.driver_unit);
+    let [evolve_lapse, harmonic, evolve_shift, harmonic_shift, driver_unit] = crate::checkpoint::identity_v1::gauge_flags(&p.gauge);
+    t.kv("kappa1", f(p.damping.kappa1));
+    t.kv("kappa2", f(p.damping.kappa2));
+    t.kv("eta", f(rf.gauge.identity_eta()));
+    t.kv("evolve_lapse", evolve_lapse);
+    t.kv("harmonic", harmonic);
+    t.kv("evolve_shift", evolve_shift);
+    t.kv("harmonic_shift", harmonic_shift);
+    t.kv("driver_unit", driver_unit);
     if rf.initial_data.is_star() {
         t.section("fluid");
         let s = &e.fluid_scheme;

@@ -57,82 +57,9 @@ impl From<std::io::Error> for Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Lapse condition.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Lapse {
-    /// 1+log slicing, ∂_t α = −2α K̂ (+ advection).
-    OnePlusLog,
-    /// Harmonic slicing, ∂_t α = −α² K̂ (+ advection).
-    Harmonic,
-    /// The lapse is not evolved.
-    Frozen,
-}
-
-/// Shift condition.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Shift {
-    /// Integrated Gamma-driver with damping η.
-    GammaDriver { eta: f64 },
-    /// The shift is not evolved.
-    Frozen,
-    /// Harmonic shift (with harmonic slicing: harmonic coordinates).
-    Harmonic,
-}
-
-/// Gauge and constraint damping of the Z4c evolution.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Gauge {
-    pub lapse: Lapse,
-    pub shift: Shift,
-    /// Z4c constraint damping κ₁, κ₂.
-    pub kappa1: f64,
-    pub kappa2: f64,
-}
-
-impl Default for Gauge {
-    /// 1+log slicing, Gamma-driver shift, and the default damping of [`Z4cParams`].
-    fn default() -> Self {
-        let p = Z4cParams::default();
-        Self::from_params(&p)
-    }
-}
-
-impl Gauge {
-    pub fn from_params(p: &Z4cParams) -> Self {
-        let lapse = if !p.evolve_lapse {
-            Lapse::Frozen
-        } else if p.harmonic {
-            Lapse::Harmonic
-        } else {
-            Lapse::OnePlusLog
-        };
-        let shift = match (p.evolve_shift, p.harmonic_shift) {
-            (false, _) => Shift::Frozen,
-            (true, true) => Shift::Harmonic,
-            (true, false) => Shift::GammaDriver { eta: p.eta },
-        };
-        Self { lapse, shift, kappa1: p.kappa1, kappa2: p.kappa2 }
-    }
-
-    /// The solver's parameter set.
-    pub fn params(&self) -> Z4cParams {
-        Z4cParams {
-            kappa1: self.kappa1,
-            kappa2: self.kappa2,
-            eta: match self.shift {
-                Shift::GammaDriver { eta } => eta,
-                Shift::Frozen | Shift::Harmonic => Z4cParams::default().eta,
-            },
-            evolve_lapse: self.lapse != Lapse::Frozen,
-            harmonic: self.lapse == Lapse::Harmonic,
-            evolve_shift: self.shift != Shift::Frozen,
-            harmonic_shift: self.shift == Shift::Harmonic,
-            driver_unit: false,
-            scheme: crate::z4c::Scheme::Z4c,
-            ko_shift_weight: 0.0,
-        }
-    }
-}
+/// The gauge types live in [`crate::z4c`] since 0.10 (with the damping in [`crate::z4c::Damping`], no longer in
+/// `Gauge`); re-exported here.
+pub use crate::z4c::{Gauge, Lapse, Shift};
 
 /// Time integrator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -265,9 +192,10 @@ pub struct CpuZ4c {
 }
 
 impl CpuZ4c {
-    /// `eps_ko`: Kreiss–Oliger dissipation strength.
+    /// `eps_ko`: Kreiss–Oliger dissipation strength. Z4c with the default damping and `gauge`; [`Self::from_params`] for
+    /// every parameter.
     pub fn new(grid: Z4cGrid, gauge: Gauge, integrator: Integrator, eps_ko: f64) -> Self {
-        Self::from_params(grid, gauge.params(), integrator, eps_ko)
+        Self::from_params(grid, Z4cParams::default().with_gauge(gauge), integrator, eps_ko)
     }
 
     /// As [`Self::new`] with the solver's parameter set.

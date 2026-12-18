@@ -262,7 +262,7 @@ fn a_boosted_star_is_followed_by_its_box() {
     let boxes = vec![vec![(49, 0.5, [0.0; 3])], vec![(33, 0.25, [0.0; 3])]];
     let t_end = 5.0;
     for frozen in [true, false] {
-        let params = if frozen { Z4cParams { evolve_lapse: false, evolve_shift: false, ..Default::default() } } else { Z4cParams::default() };
+        let params = if frozen { Z4cParams::default().with_gauge(crate::z4c::Gauge::frozen()) } else { Z4cParams::default() };
         let mut f = FluidTree::new(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| star.at(x).1, params, 0.1, false).unwrap();
         let (m0, rho0) = (f.rest_mass(), f.max_density());
         let dt = 0.125;
@@ -350,7 +350,7 @@ fn a_boosted_star_with_the_higher_order_schemes() {
     let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.0; 3], velocity: [v, 0.0, 0.0] };
     let boxes = vec![vec![(49, 0.5, [0.0; 3])], vec![(41, 0.25, [0.0; 3])]];
     let t_end = 5.0;
-    let params = Z4cParams { evolve_lapse: false, evolve_shift: false, ..Default::default() };
+    let params = Z4cParams::default().with_gauge(crate::z4c::Gauge::frozen());
     let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
     let mut f = FluidTree::with_scheme(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| star.at(x).1, params, 0.1, false, scheme).unwrap();
     let (m0, rho0) = (f.rest_mass(), f.max_density());
@@ -530,7 +530,7 @@ fn a_cell_faster_than_light_at_a_face_does_not_stop_the_run() {
     let tov = Tov::solve(100.0, 2.0, 7.993e-3);
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
-    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams { eta: 0.25, ..Z4cParams::default() }, 0.5, false).unwrap();
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default().with_shift(crate::z4c::Shift::gamma_driver(0.25)), 0.5, false).unwrap();
     let b = &mut f.fluids[2][0];
     let (p, inner) = (b.idx(6, 12, 12), b.idx(7, 12, 12));
     let sg = b.sqrt_gamma(p);

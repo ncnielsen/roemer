@@ -83,14 +83,16 @@ impl RunSpec {
         let _ = writeln!(s, "half = {}", c.half);
         let _ = writeln!(s, "t_end = {}", c.t_end);
         let _ = writeln!(s, "eps_ko = {}", c.eps_ko);
-        let _ = writeln!(s, "kappa1 = {}", c.params.kappa1);
-        let _ = writeln!(s, "kappa2 = {}", c.params.kappa2);
-        let _ = writeln!(s, "eta = {}", c.params.eta);
-        let _ = writeln!(s, "evolve_lapse = {}", c.params.evolve_lapse);
-        if c.params.harmonic {
+        // the gauge in the keys of format 0 (booleans; format 1 translates its lapse and shift names to them)
+        use numerical_relativity::z4c::{Lapse, Shift};
+        let _ = writeln!(s, "kappa1 = {}", c.params.damping.kappa1);
+        let _ = writeln!(s, "kappa2 = {}", c.params.damping.kappa2);
+        let _ = writeln!(s, "eta = {}", c.identity_eta());
+        let _ = writeln!(s, "evolve_lapse = {}", c.params.gauge.lapse != Lapse::Frozen);
+        if c.params.gauge.lapse == Lapse::Harmonic {
             let _ = writeln!(s, "harmonic = true");
         }
-        let _ = writeln!(s, "evolve_shift = {}", c.params.evolve_shift);
+        let _ = writeln!(s, "evolve_shift = {}", c.params.gauge.shift != Shift::Frozen);
         let _ = writeln!(s, "radpower = {}", c.radpower.map_or("none".to_string(), |v| format!("{v}")));
         let _ = writeln!(s, "# diagnostics");
         let _ = writeln!(s, "radii = {}", list(&c.radii));
@@ -125,6 +127,8 @@ impl RunSpec {
         // missing keys keep the Phase C baseline; the amplitude (which sets ε)
         // must be given
         let mut spec = RunSpec { cfg: PhaseCConfig::baseline(f64::NAN), nonlinear: true, linear: false };
+        // the gauge's keys, combined into the gauge after the loop (the keys may come in any order)
+        let (mut evolve_lapse, mut harmonic, mut evolve_shift, mut eta) = (true, false, true, None);
         for (no, raw) in text.lines().enumerate() {
             let line = raw.split('#').next().unwrap().trim();
             if line.is_empty() {
@@ -174,13 +178,13 @@ impl RunSpec {
                 "half" => c.half = f()?,
                 "t_end" => c.t_end = f()?,
                 "eps_ko" => c.eps_ko = f()?,
-                "kappa1" => c.params.kappa1 = f()?,
-                "kappa2" => c.params.kappa2 = f()?,
-                "eta" => c.params.eta = f()?,
-                "evolve_lapse" => c.params.evolve_lapse = b()?,
+                "kappa1" => c.params.damping.kappa1 = f()?,
+                "kappa2" => c.params.damping.kappa2 = f()?,
+                "eta" => eta = Some(f()?),
+                "evolve_lapse" => evolve_lapse = b()?,
                 // harmonic slicing ∂_t α = −α² K̂ instead of 1+log (review A8)
-                "harmonic" => c.params.harmonic = b()?,
-                "evolve_shift" => c.params.evolve_shift = b()?,
+                "harmonic" => harmonic = b()?,
+                "evolve_shift" => evolve_shift = b()?,
                 "radpower" => c.radpower = if val == "none" { None } else { Some(f()?) },
                 "radii" => c.radii = l()?,
                 "n_theta" => c.n_theta = u()?,
@@ -218,6 +222,14 @@ impl RunSpec {
                 "checkpoint_minutes" => c.checkpoint_minutes = f()?,
                 _ => return Err(format!("line {}: unknown key {key}", no + 1)),
             }
+        }
+        {
+            use numerical_relativity::z4c::{Lapse, Shift, DEFAULT_ETA};
+            // (format 1 writes `harmonic` only with an evolved lapse)
+            let c = &mut spec.cfg;
+            c.params.gauge.lapse = if !evolve_lapse { Lapse::Frozen } else if harmonic { Lapse::Harmonic } else { Lapse::OnePlusLog };
+            c.params.gauge.shift = if evolve_shift { Shift::gamma_driver(eta.unwrap_or(DEFAULT_ETA)) } else { Shift::Frozen };
+            c.unused_eta = if evolve_shift { None } else { eta };
         }
         let c = &spec.cfg;
         if c.protocol.amplitude.is_nan() {
