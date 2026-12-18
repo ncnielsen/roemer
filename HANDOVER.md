@@ -6,7 +6,7 @@ integration test 17/17). Next: 0.9.1 starts with a clean resolution series for S
 investigation, review list B); 0.10 (merge the branches, review list C first: one run loop, one checkpoint format,
 the extension registry, the neutrino-rate error 4.1 on feat/leakage and feat/m1).
 
-State of 13 December 2026, afternoon, written by Claude Opus 5.5 before the user switches to a second Claude account
+State of 13 December 2026, afternoon, written by the AI assistant before the user switched to a second account
 (same laptop). Where this file and the code disagree, the code wins; say so to the user. Earlier handovers:
 `context_ai_assisted_development/08_documentation/handover_2026-12-10.md`.
 
@@ -105,7 +105,7 @@ started, Features (`data/capabilities.json`), Comparison (`data/comparison.json`
 (`gpu/devices.json`), Releases and citing. Studies overview generated from `data/studies.json` with a faceted tag
 filter (any within a group, all across groups). Stylesheet links carry a content fingerprint (cache busting).
 Privacy policy and terms cover only the websites (the user's Google-sign-in app is personal: no mention). About:
-Claude's share updated (390 of 438 commits); "Digital sovereignty" reworded by the user's choice (free software
+the AI's share updated (390 of 438 commits); "Digital sovereignty" reworded by the user's choice (free software
 wherever we can, proprietary services named).
 
 ## Open questions for the user
