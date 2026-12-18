@@ -1,7 +1,8 @@
 use super::*;
-use crate::fluid::GammaLaw;
+use crate::eos::GammaLaw;
 use crate::fluid3d::Tov;
 use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+use crate::fluid_options::FluidOptions;
 
 const FLAT: ([f64; 6], [f64; 6], f64, [f64; 3]) = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
 
@@ -43,7 +44,7 @@ fn refluxing_conserves_mass_momentum_and_energy_in_flat_space() {
     // x = −0.4 (outside the box) and moves through it
     let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
     let run = |reflux: bool| {
-        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
         f.reflux = reflux;
         let t0 = totals(&f);
         for _ in 0..16 {
@@ -76,7 +77,7 @@ fn refluxing_conserves_rest_mass_on_a_curved_spacetime() {
     };
     let boxes = vec![vec![(49, 0.1, [0.0; 3])], vec![(17, 0.05, [0.3, 0.0, 0.0])]];
     let run = |reflux: bool| {
-        let mut f = FluidTree::new(tree(&boxes, well), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([-0.35, 0.05, 0.0], [0.5, 0.0, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, well), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob([-0.35, 0.05, 0.0], [0.5, 0.0, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
         f.reflux = reflux;
         let m0 = f.rest_mass();
         for _ in 0..16 {
@@ -97,7 +98,7 @@ fn refluxing_conserves_rest_mass_on_a_curved_spacetime() {
 #[test]
 fn boxes_following_a_blob_conserve_mass_momentum_and_energy() {
     let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(21, 0.05, [-0.5, 0.0, 0.0])], vec![(13, 0.025, [-0.5, 0.0, 0.0])]];
-    let mut f = FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([-0.5, 0.0, 0.0], [0.5, 0.0, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+    let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob([-0.5, 0.0, 0.0], [0.5, 0.0, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
     let t0 = totals(&f);
     let mut centre = [-0.5, 0.0, 0.0];
     let mut moves = 0;
@@ -130,7 +131,7 @@ fn a_shock_tube_crosses_a_refined_box() {
     let refined = vec![vec![(n0, h0, [0.0; 3])], vec![(17, h0 / 2.0, [0.25, 0.0, 0.0])]];
     let (dt, steps) = (0.25 * h0, 32);
     let evolve = |boxes: &[Vec<(usize, f64, [f64; 3])>]| {
-        let mut f = FluidTree::new(tree(boxes, |_| FLAT), eos, 1e-12, left, Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(tree(boxes, |_| FLAT), FluidOptions::new(eos, 1e-12), left, Z4cParams::default(), 0.1, true).unwrap();
         for _ in 0..steps {
             f.step(dt).unwrap();
         }
@@ -187,7 +188,7 @@ fn tov_drift(boxes: &[Vec<(usize, f64, [f64; 3])>], t_end: f64) -> (f64, f64, f6
 
 fn tov_drift_with(boxes: &[Vec<(usize, f64, [f64; 3])>], t_end: f64, scheme: crate::fluid_scheme::FluidScheme) -> (f64, f64, f64) {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
-    let mut f = FluidTree::with_scheme(tree(boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true, scheme).unwrap();
+    let mut f = FluidTree::new(tree(boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
     let (rho0, m0) = (f.density_at([0.0; 3]), f.rest_mass());
     let dt = 0.25 * boxes[0][0].1;
     let mut dev = 0.0f64;
@@ -232,7 +233,7 @@ fn a_sly_star_on_refined_levels_stays_in_equilibrium() {
     let eos = Eos::Hybrid(Hybrid { cold, gamma_th: 1.75 });
     let o = [0.0; 3];
     let boxes = [vec![(41, 0.5, o)], vec![(41, 0.25, o)]];
-    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
     let (rho0, m0) = (f.density_at([0.0; 3]), f.rest_mass());
     let (t_end, dt) = (2.0, 0.125);
     let mut dev = 0.0f64;
@@ -263,7 +264,7 @@ fn a_boosted_star_is_followed_by_its_box() {
     let t_end = 5.0;
     for frozen in [true, false] {
         let params = if frozen { Z4cParams::default().with_gauge(crate::z4c::Gauge::frozen()) } else { Z4cParams::default() };
-        let mut f = FluidTree::new(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| star.at(x).1, params, 0.1, false).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |x| star.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| star.at(x).1, params, 0.1, false).unwrap();
         let (m0, rho0) = (f.rest_mass(), f.max_density());
         let dt = 0.125;
         let mut centre = [0.0; 3];
@@ -326,7 +327,7 @@ fn refluxing_is_exact_with_the_higher_order_schemes() {
     let boxes = vec![vec![(25, 0.1, [0.0; 3])], vec![(25, 0.05, [0.2, 0.0, 0.0])]];
     for rec in [Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
         let scheme = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: true };
-        let mut f = FluidTree::with_scheme(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true, scheme).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10).with_scheme(scheme), blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
         assert_eq!(f.fluids[1][0].ghost(), 4);
         let a = totals(&f);
         for _ in 0..12 {
@@ -352,7 +353,7 @@ fn a_boosted_star_with_the_higher_order_schemes() {
     let t_end = 5.0;
     let params = Z4cParams::default().with_gauge(crate::z4c::Gauge::frozen());
     let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
-    let mut f = FluidTree::with_scheme(tree(&boxes, |x| star.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| star.at(x).1, params, 0.1, false, scheme).unwrap();
+    let mut f = FluidTree::new(tree(&boxes, |x| star.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| star.at(x).1, params, 0.1, false).unwrap();
     let (m0, rho0) = (f.rest_mass(), f.max_density());
     let dt = 0.125;
     let mut centre = [0.0; 3];
@@ -386,9 +387,9 @@ fn a_failed_recovery_in_a_covered_cell_is_reset_not_fatal() {
         let (boxes, h0) = if coupled { (vec![vec![(41, 0.5, [0.0; 3])], vec![(65, 0.25, [0.0; 3])]], 0.5) } else { (vec![vec![(41, 0.1, [0.0; 3])], vec![(65, 0.05, [0.0; 3])]], 0.1) };
         let make = || {
             if coupled {
-                FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap()
+                FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap()
             } else {
-                FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap()
+                FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap()
             }
         };
         let (mut clean, mut broken) = (make(), make());
@@ -440,7 +441,7 @@ fn a_failed_recovery_in_a_covered_cell_is_reset_not_fatal() {
 fn a_failed_recovery_in_the_strong_field_is_reset_not_fatal() {
     use crate::fluid_cells::NEAR_HORIZON;
     let boxes = vec![vec![(41, 0.1, [0.0; 3])]];
-    let make = || FluidTree::new(tree(&boxes, |_| FLAT), GammaLaw { gamma: 5.0 / 3.0 }, 1e-10, blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+    let make = || FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob([0.0; 3], [0.2, 0.1, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
     let r_exc = 0.6;
     // cell (i, 20, 20) at x = (i + 0.5 − 20) · 0.1: i = 26 at x = 0.65 (R < r < 1.2 R = 0.72), i = 28 at 0.85 (> 1.2 R)
     let run = |i: usize, strong: Option<f64>| -> (Result<(), String>, u64) {
@@ -480,7 +481,7 @@ fn a_failure_snapshot_holds_the_box_its_parent_and_the_last_fine_steps() {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)]];
-    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
     f.ring = Some(FailureRing::new(3));
     let dt = 0.25;
     for _ in 0..2 {
@@ -530,7 +531,7 @@ fn a_cell_faster_than_light_at_a_face_does_not_stop_the_run() {
     let tov = Tov::solve(100.0, 2.0, 7.993e-3);
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
-    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default().with_shift(crate::z4c::Shift::gamma_driver(0.25)), 0.5, false).unwrap();
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default().with_shift(crate::z4c::Shift::gamma_driver(0.25)), 0.5, false).unwrap();
     let b = &mut f.fluids[2][0];
     let (p, inner) = (b.idx(6, 12, 12), b.idx(7, 12, 12));
     let sg = b.sqrt_gamma(p);
@@ -629,7 +630,7 @@ fn table_blob(centre: [f64; 3], v: [f64; 3]) -> impl Fn([f64; 3]) -> Prim5 + Syn
 fn ye_advection_conserves_d_ye_on_refined_levels() {
     let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
     let run = |reflux: bool, uniform: bool| {
-        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), ideal_gas_eos(5.0 / 3.0), 1e-10, table_blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(ideal_gas_eos(5.0 / 3.0), 1e-10), table_blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
         f.reflux = reflux;
         if uniform {
             f.set_ye(|_| 0.3).unwrap();
@@ -674,7 +675,7 @@ fn a_tov_star_from_a_table_stays_in_equilibrium() {
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
     let o = [0.0; 3];
     let boxes = [vec![(41, 0.5, o)], vec![(41, 0.25, o)]];
-    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), eos, 1e-10, |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+    let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
     let (rho0, m0, y0) = (f.density_at([0.0; 3]), f.rest_mass(), f.total_ye());
     let (t_end, dt) = (2.0, 0.125);
     let mut dev = 0.0f64;

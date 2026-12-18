@@ -11,11 +11,9 @@
 
 use crate::eos::Eos;
 
-/// Equation of state p = (Γ − 1) ρ₀ ε (the other equations of state: [`crate::eos`]).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GammaLaw {
-    pub gamma: f64,
-}
+/// The Γ-law moved to [`crate::eos::GammaLaw`] in 0.10 (cleanup B7), with the other equations of state.
+#[deprecated(since = "0.10.0", note = "use numerical_relativity::eos::GammaLaw")]
+pub type GammaLaw = crate::eos::GammaLaw;
 
 /// Primitive variables: rest-mass density, velocity, pressure.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,7 +31,8 @@ pub struct Cons {
     pub tau: f64,
 }
 
-impl GammaLaw {
+/// The one-dimensional fluid's physics with a Γ-law.
+impl crate::eos::GammaLaw {
     /// Conserved from primitive variables.
     pub fn to_cons(&self, q: &Prim) -> Cons {
         Eos::GammaLaw(*self).to_cons(q)
@@ -162,6 +161,7 @@ impl Fluid1d {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::eos::GammaLaw;
 
     /// The characteristic speeds are the relativistic velocity sums λ± = (v ± c_s)/(1 ± v c_s).
     #[test]

@@ -601,7 +601,7 @@ impl LoreneData {
                 self.info.data_file, self.info.gamma, self.info.k
             ));
         }
-        Ok(crate::eos::Eos::GammaLaw(crate::fluid::GammaLaw { gamma: self.info.gamma }))
+        Ok(crate::eos::Eos::GammaLaw(crate::eos::GammaLaw { gamma: self.info.gamma }))
     }
 
     /// The fluid's primitives (ρ, v^i, p) at grid point `x`: LORENE's with p = (Γ − 1) ρ ε (the ideal gas the
@@ -764,6 +764,7 @@ pub fn adm_mass_conformally_flat(grid: &crate::z4c_grid::Z4cGrid, radius: f64, n
 
 #[cfg(test)]
 mod tests {
+    use crate::fluid_options::FluidOptions;
     use super::*;
     use crate::fluid3d::Tov;
 
@@ -835,7 +836,7 @@ mod tests {
         // on a grid: the TOV star's rest mass (1.506; Font et al. 2002) to about 1% at this resolution
         let mut grid = crate::z4c_grid::Z4cGrid::new(n, h, crate::z4c_grid::Z4cBoundary::Sommerfeld);
         grid.fill_from_adm(d.adm(None));
-        let fluid = crate::fluid3d::Fluid3d::new(crate::fluid::GammaLaw { gamma: 2.0 }, &grid, 1e-10, |x| {
+        let fluid = crate::fluid3d::Fluid3d::new(&grid, FluidOptions::new(crate::eos::GammaLaw { gamma: 2.0 }, 1e-10), |x| {
             let mut q = d.primitive(x);
             q[1..4].fill(0.0);
             q
@@ -1071,7 +1072,7 @@ mod tests {
         let tov = Tov::solve(100.0, 2.0, 1.28e-3);
         let (path, _) = synthetic(&dir, 21, 1.0, &tov);
         let d = LoreneData::read(&path).unwrap();
-        assert_eq!(d.eos().unwrap(), crate::eos::Eos::GammaLaw(crate::fluid::GammaLaw { gamma: 2.0 }));
+        assert_eq!(d.eos().unwrap(), crate::eos::Eos::GammaLaw(crate::eos::GammaLaw { gamma: 2.0 }));
         let pp = dir.join("points.bin");
         let mut raw = RawValues::synthetic_tov(&pp, &tov).unwrap();
         for e in raw.arrays[20].iter_mut() {
@@ -1115,7 +1116,7 @@ mod tests {
             let grid = &r.levels[0][0].grid;
             let (n, h) = (grid.n(), grid.h());
             let half = (n - 1) as f64 / 2.0 * h;
-            let fluid = crate::fluid3d::Fluid3d::new(crate::fluid::GammaLaw { gamma: d.info.gamma }, grid, spec.rho_atm, |x| d.primitive(x));
+            let fluid = crate::fluid3d::Fluid3d::new(grid, FluidOptions::new(crate::eos::GammaLaw { gamma: d.info.gamma }, spec.rho_atm), |x| d.primitive(x));
             let u = &fluid.u;
             let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
                 let w = u[(ix * n + iy) * n + iz];

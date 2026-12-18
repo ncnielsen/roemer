@@ -32,6 +32,7 @@
 use crate::eos::Eos;
 use crate::fluid3d::{lower, Atmosphere, Cons5, Metric, Prim5, Valencia, SYM};
 use crate::fluid_budget::{FluidBudget, Path};
+use crate::fluid_options::FluidOptions;
 use crate::fluid_scheme::{FluidScheme, Reconstruction};
 use crate::mhd::block::Block;
 use crate::mhd::{Field3, MhdParams, VMetric};
@@ -222,21 +223,11 @@ struct Vertex {
 }
 
 impl CellFluid {
-    /// The fluid on the cells of `grid` (a box centred on the global point `origin`), primitives from `prim` at
-    /// the cells' centres (global coordinates); below `rho_atm` the atmosphere.
-    pub fn new(eos: impl Into<Eos>, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync) -> Self {
-        Self::with_scheme(eos, grid, origin, rho_atm, prim, FluidScheme::default())
-    }
-
-    /// As [`CellFluid::new`], with the numerical scheme `scheme`.
-    pub fn with_scheme(eos: impl Into<Eos>, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, scheme: FluidScheme) -> Self {
-        Self::with_atmosphere(eos, grid, origin, rho_atm, Atmosphere::default(), prim, scheme)
-    }
-
-    /// As [`CellFluid::with_scheme`], with the atmosphere's treatment `atm` (below the local floor ρ_atm(x): the
-    /// atmosphere).
-    pub fn with_atmosphere(eos: impl Into<Eos>, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5 + Sync, scheme: FluidScheme) -> Self {
-        let eos = eos.into();
+    /// The fluid on the cells of `grid` (a box centred on the global point `origin`) with the options `opts`
+    /// (equation of state, atmosphere, scheme and its ghost cells), primitives from `prim` at the cells' centres
+    /// (global coordinates); below the local floor ρ_atm(x) the atmosphere.
+    pub fn new(grid: &Z4cGrid, origin: [f64; 3], opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync) -> Self {
+        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme } = opts;
         let nc = grid.n() - 1;
         assert!(nc > 2 * scheme.ghost(), "a box of {} points is too small for {} ghost cells", nc + 1, scheme.ghost());
         let mut f = Self {
@@ -320,6 +311,24 @@ impl CellFluid {
             }
         }
         f
+    }
+
+    /// As [`CellFluid::new`] with the numerical scheme `scheme`.
+    #[deprecated(since = "0.10.0", note = "use CellFluid::new(grid, origin, FluidOptions::new(eos, rho_atm).with_scheme(scheme), prim)")]
+    pub fn with_scheme(eos: impl Into<Eos>, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, scheme: FluidScheme) -> Self {
+        Self::new(grid, origin, FluidOptions::new(eos, rho_atm).with_scheme(scheme), prim)
+    }
+
+    /// As [`CellFluid::new`] with the atmosphere's treatment `atm` and the numerical scheme `scheme`.
+    #[deprecated(since = "0.10.0", note = "use CellFluid::new(grid, origin, FluidOptions::new(eos, rho_atm).with_atmosphere(atm).with_scheme(scheme), prim)")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_atmosphere(eos: impl Into<Eos>, grid: &Z4cGrid, origin: [f64; 3], rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5 + Sync, scheme: FluidScheme) -> Self {
+        Self::new(grid, origin, FluidOptions::new(eos, rho_atm).with_atmosphere(atm).with_scheme(scheme), prim)
+    }
+
+    /// The options this fluid was set up with (its equation of state, atmosphere and scheme as they are now).
+    pub fn options(&self) -> FluidOptions {
+        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme }
     }
 
     /// The initial Y_e at density ρ for a tabulated EOS: the β-equilibrium of its cold slice.
@@ -1201,7 +1210,7 @@ mod tests {
             let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();
             [1.0 + if r < 0.5 { (std::f64::consts::FRAC_PI_2 * r / 0.5).cos().powi(2) } else { 0.0 }, 0.2, 0.1, 0.0, 1.0]
         };
-        let mut f = CellFluid::new(crate::fluid::GammaLaw { gamma: 5.0 / 3.0 }, &g, [0.0; 3], 1e-10, blob);
+        let mut f = CellFluid::new(&g, [0.0; 3], FluidOptions::new(crate::eos::GammaLaw { gamma: 5.0 / 3.0 }, 1e-10), blob);
         let mass = |f: &CellFluid| f.u.iter().map(|u| u[0]).sum::<f64>();
         let m0 = mass(&f);
         for _ in 0..10 {

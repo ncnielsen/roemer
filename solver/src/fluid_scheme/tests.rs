@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::eos::Eos;
-use crate::fluid::GammaLaw;
+use crate::eos::GammaLaw;
 
 /// The Γ-law gas as the fluids' equation of state (roadmap 5e).
 fn gas(gamma: f64) -> Eos {

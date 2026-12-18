@@ -807,7 +807,7 @@ pub fn synthetic(m: model::IdealModel, n: [usize; 3], t_cold: f64) -> Table {
 
 /// A synthetic table of the ideal gas p = (Γ − 1) ρ ε with ε = a T e^{Y_e} (T in MeV): ln p and ln ε are linear in
 /// (ln ρ, ln T, Y_e), so the trilinear interpolation of both is exact (to round-off) and the table must reproduce
-/// the Γ-law EOS of [`crate::fluid::GammaLaw`]. ρ from 10⁻¹⁴ to 10⁻², T from 10⁻³ to 100 MeV, Y_e from 0.01 to 0.6.
+/// the Γ-law EOS of [`crate::eos::GammaLaw`]. ρ from 10⁻¹⁴ to 10⁻², T from 10⁻³ to 100 MeV, Y_e from 0.01 to 0.6.
 pub fn ideal_gas(gamma: f64, a: f64, n: [usize; 3]) -> Table {
     let axes = [((1e-14f64).ln(), (1e-2f64).ln(), n[0]), ((1e-3f64).ln(), (100f64).ln(), n[1]), (0.01, 0.6, n[2])];
     Table::from_fn(axes, 0.0, 1e-3, "synthetic ideal gas (Gamma-law)", |rho, t, ye| {
@@ -822,7 +822,8 @@ pub fn ideal_gas(gamma: f64, a: f64, n: [usize; 3]) -> Table {
 mod tests {
     use super::*;
     use crate::eos::{Eos, Tabulated};
-    use crate::fluid::{GammaLaw, Prim};
+    use crate::eos::GammaLaw;
+    use crate::fluid::Prim;
 
     fn leak(t: Table) -> &'static Table {
         Box::leak(Box::new(t))
@@ -1052,7 +1053,7 @@ mod real {
         let tov = crate::fluid3d::Tov::solve_eos(&eos, 0.0, 8e14 / DENSITY_UNIT_CGS);
         let mut tree = RefinedTree::new(vec![vec![(Z4cGrid::new(41, 0.6, Z4cBoundary::Sommerfeld), [0.0; 3])], vec![(Z4cGrid::new(41, 0.3, Z4cBoundary::Sommerfeld), [0.0; 3])]]).unwrap();
         tree.fill_from_adm(|x| tov.at(x).0);
-        let mut f = FluidTree::new(tree, eos, 1e-10, |x| tov.at(x).1, crate::z4c::Z4cParams::default(), 0.1, true).unwrap();
+        let mut f = FluidTree::new(tree, crate::fluid_options::FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, crate::z4c::Z4cParams::default(), 0.1, true).unwrap();
         let (rho0, m0, y0) = (f.density_at([0.0; 3]), f.rest_mass(), f.total_ye());
         let t1 = std::time::Instant::now();
         let mut dev = 0.0f64;

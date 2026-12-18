@@ -208,7 +208,7 @@ impl System for FluidTreeSystem {
                 let nd = &self.ft.tree.levels[l][i];
                 // (with the run's scheme and atmosphere: its ghost cells, 4 with the higher-order reconstructions,
                 // decide which cells are active)
-                let mut f = CellFluid::with_atmosphere(template.eos, &nd.grid, nd.origin, template.rho_atm, template.atm, |_| atm, template.scheme);
+                let mut f = CellFluid::new(&nd.grid, nd.origin, template.options(), |_| atm);
                 f.excision_lapse = template.excision_lapse;
                 f.excision_centre = template.excision_centre;
                 if let Some(params) = template.mhd {

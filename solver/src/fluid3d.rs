@@ -14,6 +14,7 @@
 #![allow(clippy::needless_range_loop)] // index loops follow the tensor notation
 
 use crate::eos::Eos;
+use crate::fluid_options::FluidOptions;
 use crate::fluid_scheme::FluidScheme;
 use crate::z4c_grid::Z4cGrid;
 
@@ -238,18 +239,14 @@ pub(crate) fn lower(g: &[f64; 6], v: [f64; 3]) -> [f64; 3] {
 }
 
 impl Fluid3d {
-    /// The fluid on the metric of `grid` (interior points; the outer 3 layers are left at the
-    /// atmosphere), with primitives from `prim(x)`.
-    pub fn new(eos: impl Into<Eos>, grid: &Z4cGrid, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
-        Self::with_atmosphere(eos, grid, rho_atm, Atmosphere::default(), prim)
-    }
-
-    /// As [`Fluid3d::new`], with the atmosphere's treatment `atm` (below the local floor ρ_atm(x): the atmosphere).
-    pub fn with_atmosphere(eos: impl Into<Eos>, grid: &Z4cGrid, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
-        let eos = eos.into();
+    /// The fluid on the metric of `grid` (interior points; the outer 3 layers are left at the atmosphere) with the
+    /// options `opts` (equation of state, atmosphere, scheme), primitives from `prim(x)`; below the local floor
+    /// ρ_atm(x): the atmosphere.
+    pub fn new(grid: &Z4cGrid, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
+        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme } = opts;
         let (n, h) = (grid.n(), grid.h());
         let metric = Self::metric_from(grid);
-        let mut f = Self { eos, n, h, rho_atm, atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, scheme: FluidScheme::default(), stage_dt: 0.0, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
+        let mut f = Self { eos, n, h, rho_atm, atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, scheme, stage_dt: 0.0, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
         for ix in 0..n {
             for iy in 0..n {
                 for iz in 0..n {
@@ -265,6 +262,17 @@ impl Fluid3d {
             }
         }
         f
+    }
+
+    /// As [`Fluid3d::new`] with the options of the releases before 0.10 (the default scheme).
+    #[deprecated(since = "0.10.0", note = "use Fluid3d::new(grid, FluidOptions::new(eos, rho_atm).with_atmosphere(atm), prim)")]
+    pub fn with_atmosphere(eos: impl Into<Eos>, grid: &Z4cGrid, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
+        Self::new(grid, FluidOptions::new(eos, rho_atm).with_atmosphere(atm), prim)
+    }
+
+    /// The options this fluid was set up with (its equation of state, atmosphere and scheme as they are now).
+    pub fn options(&self) -> FluidOptions {
+        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme }
     }
 
     /// The metric quantities the fluid needs at every point of `grid` (flat in the outer two
@@ -1039,7 +1047,7 @@ impl Tov {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fluid::GammaLaw;
+    use crate::eos::GammaLaw;
     use crate::z4c_grid::Z4cBoundary;
 
     /// The classic test star (K = 100, Γ = 2, ρ_c = 1.28e-3): gravitational mass ≈ 1.400 and areal
@@ -1107,7 +1115,7 @@ mod tests {
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| tov.at(x).0);
         let eos = GammaLaw { gamma: 2.0 };
-        let mut f = Fluid3d::new(eos, &g, 1e-10, |x| tov.at(x).1);
+        let mut f = Fluid3d::new(&g, FluidOptions::new(eos, 1e-10), |x| tov.at(x).1);
         let (rho0, m0) = (f.central_density(), f.rest_mass());
         // the published rest mass of this star is 1.506 (Font et al. 2002); 1% at this coarse grid
         assert!((m0 / 1.506 - 1.0).abs() < 0.01, "rest mass {m0}");
@@ -1137,7 +1145,7 @@ mod tests {
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| tov.at(x).0);
         let eos = GammaLaw { gamma: 2.0 };
-        let fluid = Fluid3d::new(eos, &g, 1e-10, |x| tov.at(x).1);
+        let fluid = Fluid3d::new(&g, FluidOptions::new(eos, 1e-10), |x| tov.at(x).1);
         let c = (n - 1) / 2;
         let alpha0 = g.get(c, c, c, crate::z4c::Z_ALPHA);
         let mut fz = FluidZ4c { grid: g, fluid, params: crate::z4c::Z4cParams::default(), eps_ko: 0.1 };
@@ -1165,7 +1173,7 @@ mod tests {
         let (n, h) = (25, 0.5);
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| tov.at(x).0);
-        let mut fluid = Fluid3d::new(GammaLaw { gamma: 2.0 }, &g, 1e-10, |x| tov.at(x).1);
+        let mut fluid = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1);
         fluid.excision_lapse = excision_lapse;
         fluid.excision_radius = excision_radius;
         FluidZ4c { grid: g, fluid, params: crate::z4c::Z4cParams::default(), eps_ko: 0.1 }
@@ -1255,8 +1263,7 @@ mod tests {
         let run = |scheme: FluidScheme| {
             let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             g.fill_from_adm(|x| tov.at(x).0);
-            let mut f = Fluid3d::new(GammaLaw { gamma: 2.0 }, &g, 1e-10, |x| tov.at(x).1);
-            f.scheme = scheme;
+            let mut f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| tov.at(x).1);
             let (rho0, m0) = (f.central_density(), f.rest_mass());
             let dt = 0.25 * h;
             let (mut dev, mut dmin) = (0.0f64, f64::INFINITY);
@@ -1296,7 +1303,7 @@ mod tests {
         g.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
         let eos = GammaLaw { gamma: 5.0 / 3.0 };
         let left = |x: [f64; 3]| if x[0] < 0.0 { [10.0, 0.0, 0.0, 0.0, 13.33] } else { [1.0, 0.0, 0.0, 0.0, 1e-6] };
-        let mut f = Fluid3d::new(eos, &g, 1e-12, left);
+        let mut f = Fluid3d::new(&g, FluidOptions::new(eos, 1e-12), left);
         let dt = 0.25 * h;
         for _ in 0..40 {
             f.step(dt).unwrap();
@@ -1494,8 +1501,7 @@ mod tests {
         let run = |atm: Atmosphere| {
             let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             g.fill_from_adm(|x| tov.at(x).0);
-            let mut f = Fluid3d::with_atmosphere(GammaLaw { gamma: 2.0 }, &g, 1e-14, atm, boost);
-            f.scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+            let f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-14).with_atmosphere(atm).with_scheme(FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }), boost);
             let mut fz = FluidZ4c { grid: g, fluid: f, params: crate::z4c::Z4cParams::default(), eps_ko: 0.1 };
             let m0 = fz.fluid.rest_mass();
             for _ in 0..8 {

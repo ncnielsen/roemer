@@ -33,10 +33,12 @@ pub fn set_table(gpu: &Gpu, f_set_table: &CudaFunction, eos: &Eos) -> Result<Opt
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use numerical_relativity::fluid_options::FluidOptions;
     use super::*;
     use crate::gpu_available;
     use numerical_relativity::eos::{self, Hybrid, PiecewisePolytrope, EOS_TABLE_LEN};
-    use numerical_relativity::fluid::{Cons, GammaLaw, Prim};
+    use numerical_relativity::eos::GammaLaw;
+    use numerical_relativity::fluid::{Cons, Prim};
 
     /// Every EOS function at one input, shared by the C++ build and the GPU kernel: in = (ρ, p, D, S, τ, p_guess),
     /// out = (h, c_s², p_atm(ρ), p_cold-recovery(ρ), ρ^Γ_th, ln ρ, exp(−p/ρ), recovered ρ, v, p, status, h_cold-recovery(ρ)).
@@ -287,7 +289,7 @@ int main() {
         let star = || {
             let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             g.fill_from_adm(|x| tov.at(x).0);
-            let f = Fluid3d::new(e, &g, 1e-10, |x| tov.at(x).1);
+            let f = Fluid3d::new(&g, FluidOptions::new(e, 1e-10), |x| tov.at(x).1);
             (g, f)
         };
         let diff = |a: &[[f64; 5]], b: &[[f64; 5]]| a.iter().flatten().zip(b.iter().flatten()).filter(|(x, y)| x.to_bits() != y.to_bits()).count();

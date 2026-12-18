@@ -29,7 +29,7 @@ fn sly() -> Eos {
 
 /// The Γ = 2 Γ-law.
 fn gamma2() -> Eos {
-    Eos::GammaLaw(crate::fluid::GammaLaw { gamma: 2.0 })
+    Eos::GammaLaw(crate::eos::GammaLaw { gamma: 2.0 })
 }
 
 /// Two stars of `eos` (K for the Γ-law), ρ_c = 1.28e-3, at x = ∓9 moving with v_y = ±0.3 (as LORENE's follow test).
