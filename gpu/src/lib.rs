@@ -182,18 +182,36 @@ impl NamedKernels {
 
 /// The formulation in the kernels' flag word (`harmonic + 2 × scheme`): 0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN.
 fn scheme_code(p: &numerical_relativity::z4c::Z4cParams) -> i32 {
-    match p.scheme {
-        numerical_relativity::z4c::Scheme::Z4c => 0,
-        numerical_relativity::z4c::Scheme::Ccz4 => 1,
-        numerical_relativity::z4c::Scheme::Z4cc => 2,
-        numerical_relativity::z4c::Scheme::Bssn => 3,
+    use numerical_relativity::z4c::Formulation;
+    match p.formulation {
+        Formulation::Z4c => 0,
+        Formulation::Ccz4 => 1,
+        Formulation::Z4cc => 2,
+        Formulation::Bssn => 3,
     }
 }
 
-/// The gauge flags of the Z4c kernels: (evolve_lapse, harmonic + 2 × scheme, shift mode).
+/// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation, shift mode: 0 frozen,
+/// 1 Gamma driver with ¾, 2 harmonic, 3 Gamma driver with 1).
 fn gauge_flags(p: &numerical_relativity::z4c::Z4cParams) -> [i32; 3] {
-    let shift = p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 };
-    [p.evolve_lapse as i32, p.harmonic as i32 + 2 * scheme_code(p), shift]
+    use numerical_relativity::z4c::{DriverCoefficient, Lapse, Shift};
+    let (evolve_lapse, harmonic) = match p.gauge.lapse {
+        Lapse::OnePlusLog => (1, 0),
+        Lapse::Harmonic => (1, 1),
+        Lapse::Frozen => (0, 0),
+    };
+    let shift = match p.gauge.shift {
+        Shift::Frozen => 0,
+        Shift::GammaDriver { coefficient: DriverCoefficient::ThreeQuarters, .. } => 1,
+        Shift::Harmonic => 2,
+        Shift::GammaDriver { coefficient: DriverCoefficient::One, .. } => 3,
+    };
+    [evolve_lapse, harmonic + 2 * scheme_code(p), shift]
+}
+
+/// The kernels' numbers: shift weight of the dissipation, κ₁, κ₂, η (the Gamma driver's, else the default, unused).
+fn kernel_numbers(p: &numerical_relativity::z4c::Z4cParams) -> [f64; 4] {
+    [p.ko_shift_weight, p.damping.kappa1, p.damping.kappa2, p.eta_or_default()]
 }
 
 /// One thread per interior point of an n³ grid (the band excluded), 128 per block.
@@ -939,11 +957,12 @@ impl GpuZ4c {
     pub fn rhs_interior(&mut self, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = gauge_flags(p);
+        let kn = kernel_numbers(p);
         let mut b = self.gpu.stream.launch_builder(&self.rhs_fn);
         b.arg(&self.u);
         b.arg(&mut self.r);
         b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
-        b.arg(&p.ko_shift_weight).arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+        b.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
         b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
         unsafe { b.launch(interior_blocks(self.n)) }.map(|_| ()).map_err(|e| format!("{e:?}"))
     }
@@ -986,13 +1005,14 @@ impl GpuZ4c {
         }
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = gauge_flags(p);
+        let kn = kernel_numbers(p);
         let (st, kf, newrad) = (stage as i32, keep_faces as i32, self.radpower.is_some() as i32);
         let y0 = if stage == RkStage::First { &self.u } else { self.y0.as_ref().unwrap() };
         {
             let mut b = self.gpu.stream.launch_builder(&self.rk4_interior_fn);
             b.arg(&self.u).arg(y0).arg(&mut self.r).arg(self.acc.as_mut().unwrap()).arg(self.face.as_mut().unwrap()).arg(&kf);
             b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
-            b.arg(&p.ko_shift_weight).arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+            b.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
             b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
             b.arg(&st).arg(&c_out).arg(&c_acc);
             unsafe { b.launch(interior_blocks(self.n)) }.map_err(e)?;
@@ -1124,7 +1144,8 @@ impl GpuZ4c {
         let e = |e: device::DriverError| format!("{e:?}");
         let npts = self.n * self.n * self.n;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32 + 2 * scheme_code(p), p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
+        let flags = gauge_flags(p);
+        let kn = kernel_numbers(p);
         let newrad = self.radpower.is_some() as i32;
         let l = (self.nf * npts) as i64;
         for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
@@ -1132,7 +1153,7 @@ impl GpuZ4c {
             let mut k = self.gpu.stream.launch_builder(&self.lsrk_fn);
             k.arg(&self.u).arg(&mut *du).arg(&self.w);
             k.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
-            k.arg(&p.ko_shift_weight).arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+            k.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
             k.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&newrad).arg(a).arg(&dt);
             unsafe { k.launch(LaunchConfig { grid_dim: (npts.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
             let mut k = self.gpu.stream.launch_builder(&self.axpy_inplace);
@@ -1406,7 +1427,8 @@ impl OutOfCoreZ4c {
         let e = |e: device::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, self.nf, self.n * self.n);
         let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
-        let flags = [p.evolve_lapse as i32, p.harmonic as i32 + 2 * scheme_code(p), p.evolve_shift as i32 * if p.harmonic_shift { 2 } else if p.driver_unit { 3 } else { 1 }];
+        let flags = gauge_flags(p);
+        let kn = kernel_numbers(p);
         let newrad = self.radpower.is_some() as i32;
         let slabs = self.slabs();
         let (up, down, comp) = (self.up.clone(), self.down.clone(), self.gpu.stream.clone());
@@ -1430,7 +1452,7 @@ impl OutOfCoreZ4c {
                 let mut l = comp.launch_builder(&self.stage_fn);
                 l.arg(&self.ubuf[kb]).arg(&ux0).arg(&unx).arg(&mut self.dubuf[kb]).arg(&dx0).arg(&dnx).arg(&self.w);
                 l.arg(&ni).arg(&band).arg(&nfi).arg(&self.h).arg(&eps_ko);
-                l.arg(&p.ko_shift_weight).arg(&p.kappa1).arg(&p.kappa2).arg(&p.eta);
+                l.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
                 l.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&newrad).arg(a).arg(&dt);
                 unsafe { l.launch(LaunchConfig { grid_dim: (npd.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
                 let mut l = comp.launch_builder(&self.update_fn);
@@ -2109,12 +2131,12 @@ mod z4c_tests {
         let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
         let variants = [
             ("1+log, Gamma-driver", Z4cParams::default(), 0.1),
-            ("harmonic, frozen shift", Z4cParams { kappa2: 0.3, harmonic: true, evolve_shift: false, ..Z4cParams::default() }, 0.0),
-            ("frozen lapse", Z4cParams { evolve_lapse: false, ..Z4cParams::default() }, 0.2),
-            ("harmonic lapse and shift", Z4cParams { harmonic: true, harmonic_shift: true, ..Z4cParams::default() }, 0.1),
-            ("Gamma driver, coefficient 1", Z4cParams { driver_unit: true, ..Z4cParams::default() }, 0.1),
-            ("CCZ4, damped", Z4cParams { scheme: numerical_relativity::z4c::Scheme::Ccz4, kappa1: 0.5, kappa2: 0.2, ..Z4cParams::default() }, 0.1),
-            ("Z4cc, harmonic lapse and shift", Z4cParams { scheme: numerical_relativity::z4c::Scheme::Z4cc, harmonic: true, harmonic_shift: true, ..Z4cParams::default() }, 0.1),
+            ("harmonic, frozen shift", Z4cParams::default().with_damping(0.02, 0.3).with_lapse(numerical_relativity::z4c::Lapse::Harmonic).with_shift(numerical_relativity::z4c::Shift::Frozen), 0.0),
+            ("frozen lapse", Z4cParams::default().with_lapse(numerical_relativity::z4c::Lapse::Frozen), 0.2),
+            ("harmonic lapse and shift", Z4cParams::default().with_gauge(numerical_relativity::z4c::Gauge::harmonic()), 0.1),
+            ("Gamma driver, coefficient 1", Z4cParams::default().with_shift(numerical_relativity::z4c::Shift::GammaDriver { eta: numerical_relativity::z4c::DEFAULT_ETA, coefficient: numerical_relativity::z4c::DriverCoefficient::One }), 0.1),
+            ("CCZ4, damped", Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Ccz4).with_damping(0.5, 0.2), 0.1),
+            ("Z4cc, harmonic lapse and shift", Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Z4cc).with_gauge(numerical_relativity::z4c::Gauge::harmonic()), 0.1),
         ];
         for (name, p, eps) in variants {
             let cpu = g.rhs(&p, eps);
@@ -2505,7 +2527,7 @@ mod z4c_tests {
         let (d, s) = verify_matter(&numerical_relativity::matter::ScalarField, &g, &p, eps_ko).unwrap();
         println!("GP13a verify_matter (scalar field, user code): max |CPU − GPU| = {d:.2e} (scale {s:.2e})");
         // the same with CCZ4 (its matter terms on CPU and GPU)
-        let pc = Z4cParams { scheme: numerical_relativity::z4c::Scheme::Ccz4, kappa1: 0.5, ..p };
+        let pc = p.with_formulation(numerical_relativity::z4c::Formulation::Ccz4).with_damping(0.5, p.damping.kappa2);
         let (dc, sc) = verify_matter(&numerical_relativity::matter::ScalarField, &g, &pc, eps_ko).unwrap();
         println!("GP13a verify_matter with CCZ4 (scalar field): max |CPU − GPU| = {dc:.2e} (scale {sc:.2e})");
         assert_eq!(dc, 0.0, "CCZ4 with matter: GPU differs from CPU");
@@ -2646,7 +2668,7 @@ mod z4c_tests {
             return;
         }
         let (n, h) = (25, 0.3);
-        let ccz4 = Z4cParams { scheme: numerical_relativity::z4c::Scheme::Ccz4, kappa1: 0.5, kappa2: 0.2, ..Z4cParams::default() };
+        let ccz4 = Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Ccz4).with_damping(0.5, 0.2);
         let cases: [(&str, Z4cGrid, Z4cParams); 4] = [
             ("vacuum, Sommerfeld", test_grid(n, h), Z4cParams::default()),
             ("vacuum, NewRad", { let mut g = test_grid(n, h); g.set_radpower(Some(4.0)); g }, Z4cParams::default()),
@@ -2679,7 +2701,7 @@ mod z4c_tests {
         }
     }
 
-    /// GP19 (roadmap 2g-b): BSSN (`Scheme::Bssn`) on the GPU equals the processor bit for bit: (a) the whole
+    /// GP19 (roadmap 2g-b): BSSN (`Formulation::Bssn`) on the GPU equals the processor bit for bit: (a) the whole
     /// right-hand side, interior and band, every value, for the moving-puncture gauge (Sommerfeld and NewRad),
     /// harmonic lapse and shift, the driver with coefficient 1, a frozen lapse, χ below the floor at some points,
     /// and Einstein–Maxwell; (b) four fused RK4 steps; (c) four LSRK steps in-core and out-of-core, against each
@@ -2691,7 +2713,7 @@ mod z4c_tests {
             println!("GP19 skipped: no GPU device");
             return;
         }
-        let bssn = Z4cParams { scheme: numerical_relativity::z4c::Scheme::Bssn, ..Z4cParams::default() };
+        let bssn = Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Bssn);
         let (n, h) = (25, 0.3);
         let floor = || {
             let mut g = test_grid(n, h);
@@ -2702,10 +2724,10 @@ mod z4c_tests {
         };
         let cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); 7] = [
             ("1+log, Gamma driver, Sommerfeld", test_grid(n, h), bssn, 0.1, None),
-            ("1+log, Gamma driver, η = 1.3, NewRad", test_grid(n, h), Z4cParams { eta: 1.3, kappa1: 0.5, kappa2: 0.2, ..bssn }, 0.05, Some(4.0)),
-            ("harmonic lapse and shift, NewRad", test_grid(n, h), Z4cParams { harmonic: true, harmonic_shift: true, ..bssn }, 0.1, Some(2.0)),
-            ("driver coefficient 1", test_grid(n, h), Z4cParams { driver_unit: true, ..bssn }, 0.1, None),
-            ("frozen lapse, no dissipation", test_grid(n, h), Z4cParams { evolve_lapse: false, ..bssn }, 0.0, None),
+            ("1+log, Gamma driver, η = 1.3, NewRad", test_grid(n, h), bssn.with_damping(0.5, 0.2).with_shift(numerical_relativity::z4c::Shift::gamma_driver(1.3)), 0.05, Some(4.0)),
+            ("harmonic lapse and shift, NewRad", test_grid(n, h), bssn.with_gauge(numerical_relativity::z4c::Gauge::harmonic()), 0.1, Some(2.0)),
+            ("driver coefficient 1", test_grid(n, h), bssn.with_shift(numerical_relativity::z4c::Shift::GammaDriver { eta: numerical_relativity::z4c::DEFAULT_ETA, coefficient: numerical_relativity::z4c::DriverCoefficient::One }), 0.1, None),
+            ("frozen lapse, no dissipation", test_grid(n, h), bssn.with_lapse(numerical_relativity::z4c::Lapse::Frozen), 0.0, None),
             ("χ below the floor at some points", floor(), bssn, 0.1, Some(1.0)),
             ("Einstein–Maxwell, NewRad", em_grid(n, h), bssn, 0.05, Some(1.0)),
         ];
@@ -2786,15 +2808,15 @@ mod z4c_tests {
             return;
         }
         let w = 8.0 / 3.0;
-        let z4c = Z4cParams { ko_shift_weight: w, ..Z4cParams::default() };
+        let z4c = Z4cParams::default().with_ko_shift_weight(w);
         let (n, h) = (25, 0.3);
         let cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); 6] = [
             ("Z4c, Sommerfeld", test_grid(n, h), z4c, 0.1, None),
             ("Z4c, NewRad", test_grid(n, h), z4c, 0.1, Some(4.0)),
             ("Z4c, σ₀ = 0", test_grid(n, h), z4c, 0.0, None),
-            ("CCZ4, NewRad", test_grid(n, h), Z4cParams { scheme: numerical_relativity::z4c::Scheme::Ccz4, kappa1: 0.5, kappa2: 0.2, ..z4c }, 0.05, Some(2.0)),
-            ("BSSN", test_grid(n, h), Z4cParams { scheme: numerical_relativity::z4c::Scheme::Bssn, ..z4c }, 0.1, None),
-            ("Einstein–Maxwell, NewRad", em_grid(n, h), Z4cParams { ko_shift_weight: 32.0 / 15.0, ..z4c }, 0.05, Some(1.0)),
+            ("CCZ4, NewRad", test_grid(n, h), z4c.with_formulation(numerical_relativity::z4c::Formulation::Ccz4).with_damping(0.5, 0.2), 0.05, Some(2.0)),
+            ("BSSN", test_grid(n, h), z4c.with_formulation(numerical_relativity::z4c::Formulation::Bssn), 0.1, None),
+            ("Einstein–Maxwell, NewRad", em_grid(n, h), z4c.with_ko_shift_weight(32.0 / 15.0), 0.05, Some(1.0)),
         ];
         let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
         for (name, mut g, p, eps, rp) in cases {
@@ -2806,7 +2828,7 @@ mod z4c_tests {
             gz.rhs(&p, eps).unwrap();
             let gpu = gz.download_rhs().unwrap();
             let cpu = g.rhs(&p, eps);
-            let plain = g.rhs(&Z4cParams { ko_shift_weight: 0.0, ..p }, eps);
+            let plain = g.rhs(&p.with_ko_shift_weight(0.0), eps);
             let (nd, changed) = (count(&cpu, &gpu), count(&cpu, &plain));
             println!("GP20a {name}: right-hand side, {nd} of {} values differ (the weight changes {changed})", cpu.len());
             assert_eq!(nd, 0, "{name}: right-hand side");

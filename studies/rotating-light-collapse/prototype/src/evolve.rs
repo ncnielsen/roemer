@@ -36,7 +36,7 @@ pub fn run(a: &[f64]) {
         ([p4, 0.0, 0.0, p4, 0.0, p4], k.map(|v| v / (s * s)), 1.0 / (s * s), [0.0; 3])
     });
     for g in r.levels.iter_mut() { g.fill_em(|x| { let p6 = psi(x).powi(6); let (e, b) = p.fields(0.0, x); (e.map(|v| v / p6), b.map(|v| v / p6)) }); }
-    let params = Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 1.0 / m, ..Z4cParams::default() };
+    let params = Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::z4c::Shift::gamma_driver(1.0 / m));
     let dt = 0.25 * h0;
     let (steps, every) = ((t_end / dt).round() as usize, (0.5 / dt).round().max(1.0) as usize);
     let half = |l: usize, r: &Refined| 0.5 * (r.levels[l].n() as f64 - 1.0) * r.levels[l].h();

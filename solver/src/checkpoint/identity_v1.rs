@@ -19,7 +19,7 @@ use crate::fluid3d::{Atmosphere, FailedRecovery};
 use crate::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
 use crate::refinement_tree::{Criterion, RegridSettings};
 use crate::runfile::{AdaptiveSpec, EosSpec, EvolutionSpec, Follow, GaugeSpec, GridSpec, InitialDataSpec, LoreneSpec, ObserveSpec, PunctureSolver, PunctureSpec, RunFile, StarSpec, XctsSpec, XctsStarSpec};
-use crate::z4c::{Scheme, Z4cParams};
+use crate::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cParams};
 
 /// A run's version-1 identities: the run file's form with `[evolution] device = "cpu"` (written, and accepted on
 /// either device: the processor and the GPU give the same results bit for bit) and the form with "gpu" that runs on
@@ -183,27 +183,42 @@ fn initial_data(d: &InitialDataSpec) -> String {
     }
 }
 
-fn scheme(s: Scheme) -> String {
+fn scheme(s: Formulation) -> String {
     match s {
-        Scheme::Z4c => "Z4c",
-        Scheme::Ccz4 => "Ccz4",
-        Scheme::Z4cc => "Z4cc",
-        Scheme::Bssn => "Bssn",
+        Formulation::Z4c => "Z4c",
+        Formulation::Ccz4 => "Ccz4",
+        Formulation::Z4cc => "Z4cc",
+        Formulation::Bssn => "Bssn",
     }
     .into()
 }
 
-fn z4c_params(p: &Z4cParams) -> String {
+/// The gauge as the five booleans of the parameters until 0.9 (cleanup B6 made them [`Gauge`]): evolve_lapse,
+/// harmonic, evolve_shift, harmonic_shift, driver_unit. Identity v2 prints them too.
+pub(crate) fn gauge_flags(g: &Gauge) -> [bool; 5] {
+    let shift_flags = match g.shift {
+        Shift::GammaDriver { coefficient: DriverCoefficient::ThreeQuarters, .. } => [true, false, false],
+        Shift::GammaDriver { coefficient: DriverCoefficient::One, .. } => [true, false, true],
+        Shift::Harmonic => [true, true, false],
+        Shift::Frozen => [false, false, false],
+    };
+    [g.lapse != Lapse::Frozen, g.lapse == Lapse::Harmonic, shift_flags[0], shift_flags[1], shift_flags[2]]
+}
+
+/// The parameters' `Debug` form until 0.9, with η printed as `eta` (for a run file [`GaugeSpec::identity_eta`]). The
+/// pump study's checkpoint identity (the `Debug` form of its configuration) prints its parameters with it too.
+pub fn z4c_params_form(p: &Z4cParams, eta: f64) -> String {
+    let [evolve_lapse, harmonic, evolve_shift, harmonic_shift, driver_unit] = gauge_flags(&p.gauge);
     let mut s = Struct::new("Z4cParams")
-        .field("kappa1", f(p.kappa1))
-        .field("kappa2", f(p.kappa2))
-        .field("eta", f(p.eta))
-        .field("evolve_lapse", b(p.evolve_lapse))
-        .field("harmonic", b(p.harmonic))
-        .field("evolve_shift", b(p.evolve_shift))
-        .field("harmonic_shift", b(p.harmonic_shift))
-        .field("driver_unit", b(p.driver_unit))
-        .field("scheme", scheme(p.scheme));
+        .field("kappa1", f(p.damping.kappa1))
+        .field("kappa2", f(p.damping.kappa2))
+        .field("eta", f(eta))
+        .field("evolve_lapse", b(evolve_lapse))
+        .field("harmonic", b(harmonic))
+        .field("evolve_shift", b(evolve_shift))
+        .field("harmonic_shift", b(harmonic_shift))
+        .field("driver_unit", b(driver_unit))
+        .field("scheme", scheme(p.formulation));
     // (only when not 0, as the hand-written Debug of 0.10; earlier releases had no such field)
     if p.ko_shift_weight != 0.0 {
         s = s.field("ko_shift_weight", f(p.ko_shift_weight));
@@ -212,7 +227,7 @@ fn z4c_params(p: &Z4cParams) -> String {
 }
 
 fn gauge(g: &GaugeSpec) -> String {
-    Struct::new("GaugeSpec").field("params", z4c_params(&g.params)).field("pre_collapsed_lapse", b(g.pre_collapsed_lapse)).finish()
+    Struct::new("GaugeSpec").field("params", z4c_params_form(&g.params, g.identity_eta())).field("pre_collapsed_lapse", b(g.pre_collapsed_lapse)).finish()
 }
 
 fn fluid_scheme(s: &FluidScheme) -> String {

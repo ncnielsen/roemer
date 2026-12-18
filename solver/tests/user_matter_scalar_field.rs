@@ -149,7 +149,7 @@ fn wave_check(matter: Arc<dyn Matter>, label: &str) -> (f64, f64) {
             }
         }
         // frozen gauge: the field is weak, so the test is the matter evolution itself
-        let p = Z4cParams { kappa1: 0.0, kappa2: 0.0, eta: 0.0, evolve_lapse: false, harmonic: false, evolve_shift: false, harmonic_shift: false, driver_unit: false, scheme: numerical_relativity::z4c::Scheme::Z4c, ko_shift_weight: 0.0 };
+        let p = Z4cParams::default().with_damping(0.0, 0.0).with_gauge(numerical_relativity::z4c::Gauge::frozen());
         let dt = 0.25 * h;
         let steps = (t_end / dt).round() as usize;
         for _ in 0..steps {

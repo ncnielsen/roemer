@@ -1025,7 +1025,7 @@ fn gpu_superluminal_faces_and_failure_ring_match_cpu() {
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
     let make = || {
-        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams { eta: 0.25, ..Z4cParams::default() }, 0.5, false).unwrap();
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), GammaLaw { gamma: 2.0 }, 1e-10, |x| tov.at(x).1, Z4cParams::default().with_shift(numerical_relativity::z4c::Shift::gamma_driver(0.25)), 0.5, false).unwrap();
         f.ring = Some(numerical_relativity::failure::FailureRing::new(3));
         // cell (6, 12, 12) of the finest box at (−1.375, 0.125, 0.125), moving in +x with W = 10: ρ = 1e-4, p = 1e-6
         let b = &mut f.fluids[2][0];

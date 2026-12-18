@@ -505,7 +505,7 @@ fn testbed(args: &[String]) -> ExitCode {
     };
     let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
     let mut gauge = TestbedGauge::Specified;
-    let mut scheme = numerical_relativity::z4c::Scheme::Z4c;
+    let mut formulation = numerical_relativity::z4c::Formulation::Z4c;
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
         let Some(v) = it.next() else { return usage() };
@@ -516,13 +516,7 @@ fn testbed(args: &[String]) -> ExitCode {
             "--ko" => v.parse().map(|x| eps_ko = x).is_ok(),
             "--kappa1" => v.parse().map(|x| kappa1 = x).is_ok(),
             "--gauge" => TestbedGauge::parse(v).map(|g| gauge = g).is_some(),
-            "--scheme" => match v.as_str() {
-                "z4c" => { scheme = numerical_relativity::z4c::Scheme::Z4c; true }
-                "ccz4" => { scheme = numerical_relativity::z4c::Scheme::Ccz4; true }
-                "z4cc" => { scheme = numerical_relativity::z4c::Scheme::Z4cc; true }
-                "bssn" => { scheme = numerical_relativity::z4c::Scheme::Bssn; true }
-                _ => false,
-            },
+            "--scheme" => numerical_relativity::z4c::Formulation::parse(v).map(|f| formulation = f).is_some(),
             "--out" => {
                 out = PathBuf::from(v);
                 true
@@ -539,15 +533,10 @@ fn testbed(args: &[String]) -> ExitCode {
     }
     let mut status = ExitCode::SUCCESS;
     for rho in rhos {
-        // the scheme appears in the name only when it is not the default, so Z4c names are unchanged
-        let sname = match scheme {
-            numerical_relativity::z4c::Scheme::Z4c => String::new(),
-            numerical_relativity::z4c::Scheme::Ccz4 => "_ccz4".into(),
-            numerical_relativity::z4c::Scheme::Z4cc => "_z4cc".into(),
-            numerical_relativity::z4c::Scheme::Bssn => "_bssn".into(),
-        };
+        // the formulation appears in the name only when it is not the default, so Z4c names are unchanged
+        let sname = if formulation == numerical_relativity::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
         let name = format!("{}_{}{sname}_rho{rho}", test.name(), gauge.name());
-        let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge, scheme };
+        let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge, formulation };
         let partial = out.join(format!("{name}.csv.partial"));
         let mut f = match std::fs::File::create(&partial) {
             Ok(f) => std::io::BufWriter::new(f),
@@ -575,7 +564,7 @@ fn testbed(args: &[String]) -> ExitCode {
         println!("== {name}: {end} in {secs:.0} s");
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
-            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {scheme:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
+            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {formulation:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
             env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
         );
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);

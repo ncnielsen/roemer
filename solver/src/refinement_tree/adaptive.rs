@@ -872,7 +872,7 @@ mod tests {
     /// the largest χ error on the fine level within 0.8 of the feature, the fine level's points at the end, and the number of
     /// regrids that moved boxes.
     fn moving_feature(h0: f64, adaptive: bool) -> (f64, usize, usize) {
-        let params = Z4cParams { evolve_shift: false, ..Default::default() };
+        let params = Z4cParams::default().with_shift(crate::z4c::Shift::Frozen);
         let n0 = (5.6 / h0).round() as usize * 2 + 1;
         let h1 = 0.5 * h0;
         let fixed_n = (4.0 * (2.8 / h0).ceil()) as usize + 1; // half-width ≥ 2.8 around x = 0

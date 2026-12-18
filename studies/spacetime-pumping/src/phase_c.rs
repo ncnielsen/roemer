@@ -19,8 +19,9 @@ use numerical_relativity::sphere::SphereQuadrature;
 use numerical_relativity::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 
-/// Settings of one Phase C run.
-#[derive(Debug, Clone)]
+/// Settings of one Phase C run. Its `Debug` form is the run's checkpoint identity, so it is written by hand: the
+/// parameters print as before 0.10 ([`numerical_relativity::checkpoint::identity_v1::z4c_params_form`]).
+#[derive(Clone)]
 pub struct PhaseCConfig {
     pub protocol: PumpProtocol,
     pub h: f64,
@@ -65,6 +66,49 @@ pub struct PhaseCConfig {
     /// chooses the slab from an 18 GB budget, `Some(k)` uses k planes.
     /// Bitwise the same as the in-core GPU run (test GP10).
     pub out_of_core: Option<usize>,
+    /// `eta` given with a frozen shift (run-file key `eta` with `shift = "frozen"`): not used, kept for the checkpoint
+    /// identity, which prints η for every shift.
+    pub unused_eta: Option<f64>,
+}
+
+impl PhaseCConfig {
+    /// The η the identity and the run-file text print: the Gamma driver's, else the `eta` given, else the default.
+    pub fn identity_eta(&self) -> f64 {
+        self.params.gauge.shift.eta().or(self.unused_eta).unwrap_or(numerical_relativity::z4c::DEFAULT_ETA)
+    }
+}
+
+impl std::fmt::Debug for PhaseCConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        struct Verbatim(String);
+        impl std::fmt::Debug for Verbatim {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(&self.0)
+            }
+        }
+        let params = Verbatim(numerical_relativity::checkpoint::identity_v1::z4c_params_form(&self.params, self.identity_eta()));
+        f.debug_struct("PhaseCConfig")
+            .field("protocol", &self.protocol)
+            .field("h", &self.h)
+            .field("half", &self.half)
+            .field("t_end", &self.t_end)
+            .field("radii", &self.radii)
+            .field("n_theta", &self.n_theta)
+            .field("cap_cos", &self.cap_cos)
+            .field("adm_radius", &self.adm_radius)
+            .field("inner_radii", &self.inner_radii)
+            .field("eps_ko", &self.eps_ko)
+            .field("params", &params)
+            .field("radpower", &self.radpower)
+            .field("checkpoint", &self.checkpoint)
+            .field("checkpoint_minutes", &self.checkpoint_minutes)
+            .field("sample_every", &self.sample_every)
+            .field("gpu", &self.gpu)
+            .field("lsrk", &self.lsrk)
+            .field("komar", &self.komar)
+            .field("out_of_core", &self.out_of_core)
+            .finish()
+    }
 }
 
 impl PhaseCConfig {
@@ -83,13 +127,14 @@ impl PhaseCConfig {
             adm_radius: 9.5,
             inner_radii: vec![1.0, 2.0],
             eps_ko: 0.05,
-            params: Z4cParams { kappa1: 0.02, kappa2: 0.0, eta: 2.0, evolve_lapse: true, harmonic: false, evolve_shift: true, harmonic_shift: false, driver_unit: false, scheme: numerical_relativity::z4c::Scheme::Z4c, ko_shift_weight: 0.0 },
+            params: Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::z4c::Shift::gamma_driver(2.0)),
             radpower: Some(4.0),
             sample_every: 4,
             gpu: false,
             lsrk: false,
             komar: false,
             out_of_core: None,
+            unused_eta: None,
             checkpoint: None,
             checkpoint_minutes: 15.0,
         }
@@ -652,6 +697,28 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The checkpoint identity and the format-0 text of every pump run file (`runs/phase_d`) and of the baseline
+    /// with each gauge the pump's run files can set, as one SHA-256 recorded before cleanup B6 (the gauge's
+    /// booleans became `Gauge { lapse, shift }`): type changes must leave the identities of existing runs as they are.
+    #[test]
+    fn checkpoint_identities_are_unchanged() {
+        use numerical_relativity::checkpoint::sha256::{hex, sha256};
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("runs/phase_d");
+        let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
+        files.sort();
+        assert_eq!(files.len(), 124);
+        let mut specs: Vec<crate::phase_d::RunSpec> = files.iter().map(|f| crate::runfile::parse_any(&std::fs::read_to_string(f).unwrap()).unwrap()).collect();
+        for g in ["lapse = \"harmonic\"", "lapse = \"frozen\"", "shift = \"frozen\"", "kappa1 = 0.1\nkappa2 = -0.3\neta = 0.75", "lapse = \"frozen\"\nshift = \"frozen\"\neta = 3.0"] {
+            specs.push(crate::runfile::parse_any(&format!("format = 1\n[pump]\namplitude = 0.04\n[gauge]\n{g}\n")).unwrap());
+        }
+        let mut all = String::new();
+        for s in &specs {
+            all += &checkpoint_identity(&s.cfg, "nonlinear");
+            all += &s.to_text();
+        }
+        assert_eq!(hex(&sha256(all.as_bytes())), "0fe3c8bd8dde9fd3ae337b79e88323a5131364101ae12f56a45a81ea31b1618e");
+    }
 
     /// Rotation and guards: save keeps the previous checkpoint, refuses NaN,
     /// and load falls back to `.prev` when the latest file is damaged.

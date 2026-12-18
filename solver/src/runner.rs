@@ -1069,10 +1069,10 @@ mod tests {
         let gpu = crate::runfile::parse(&text.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
         let (ic, ig) = (checkpoint_identities(&cpu), checkpoint_identities(&gpu));
         assert_eq!(ic, ig);
-        assert!(same_run(format!("{cpu:?}").as_bytes(), &ig), "a processor checkpoint of an earlier release");
-        assert!(same_run(format!("{gpu:?}").as_bytes(), &ic), "a GPU checkpoint of an earlier release");
+        assert!(same_run(crate::checkpoint::identity_v1::run_file(&cpu).as_bytes(), &ig), "a processor checkpoint of an earlier release");
+        assert!(same_run(crate::checkpoint::identity_v1::run_file(&gpu).as_bytes(), &ic), "a GPU checkpoint of an earlier release");
         let other = crate::runfile::parse(&text.replace("t_end = 1.0", "t_end = 2.0")).unwrap();
-        assert!(!same_run(format!("{other:?}").as_bytes(), &ic));
+        assert!(!same_run(crate::checkpoint::identity_v1::run_file(&other).as_bytes(), &ic));
     }
 
     /// A small single-black-hole run file runs end to end and writes every observer.
@@ -1612,7 +1612,7 @@ radius = 3.5
         let text = "format = 2\n[grid]\nspacing = 0.8\npoints = 29\nlevels = 3\nchains_from = 2\nchain_points = 17\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-1.95, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [1.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\n[gauge]\ninitial_lapse = \"pre-collapsed\"\nscheme = \"bssn\"\neta = 2.0\n[evolution]\nt_end = 1.0\n";
         let rf = crate::runfile::parse(text).unwrap();
         let p = rf.gauge.params;
-        assert!(p.scheme == crate::z4c::Scheme::Bssn && p.kappa1 == 0.0 && p.kappa2 == 0.0 && p.eta == 2.0);
+        assert!(p.formulation == crate::z4c::Formulation::Bssn && p.damping == crate::z4c::Damping::NONE && p.gauge.shift.eta() == Some(2.0));
         for k in ["kappa1 = 0.02", "kappa2 = 0.0"] {
             let e = crate::runfile::parse(&text.replace("eta = 2.0", k)).unwrap_err();
             assert!(e.contains("no constraint damping"), "{e}");

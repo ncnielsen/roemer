@@ -47,7 +47,7 @@ the A = 0.1 gauge wave passes with damped CCZ4 (as in the paper) and, at ρ ≥ 
 
 ## CCZ4 and Z4cc
 
-Z4c is the default formulation, but there are two others you can switch to. `Z4cParams::scheme` (run files:
+Z4c is the default formulation, but there are two others you can switch to. `Z4cParams::formulation` (run files:
 `[gauge] scheme = "ccz4"`) selects the covariant conformal Z4 system (CCZ4, Alic et al. 2012) or the hybrid
 Z4cc (Daverio et al.) instead of Z4c. All three evolve the same variables, so initial data, output and the
 GPU layout are the same; what differs is the constraint terms they keep. Where the Z4 constraints hold (Θ = 0, Γ̂ = Γ̃) they give the Z4c right-hand side to

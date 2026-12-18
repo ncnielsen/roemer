@@ -206,6 +206,6 @@ mod tests {
         assert!(parse_toml("format = 1\n[pump]\nh = 0.1\n").unwrap_err().contains("no key `h`"));
         assert!(parse_toml("format = 1\n[pumps]\n").unwrap_err().contains("unknown section"));
         let s = parse_toml("format = 1\n[pump]\namplitude = 0.04\n[gauge]\nlapse = \"harmonic\"\n").unwrap();
-        assert!(s.cfg.params.harmonic && s.cfg.params.evolve_lapse);
+        assert_eq!(s.cfg.params.gauge.lapse, numerical_relativity::z4c::Lapse::Harmonic);
     }
 }
