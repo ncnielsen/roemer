@@ -153,4 +153,4 @@ went through. So stock started 5 times and went through once, while the patched 
 
 
 ## GRHayL interpolation note (sent by the Author, 19 Dec 2026)
-The Author emailed the FUKA maintainer that GRHayL's  (additional_eos_tools 3ffdd51) returns the nearest node instead of the left one, with the effect on the APRLDP crust–core kink (up to 4.3 % in P, 1.8e-3 in Ye at 1.02–1.10e14 g/cm³) and a one-line fix. Awaiting a reply.
+The Author emailed the FUKA maintainer that GRHayL's `find_left_index_uniform_array` (additional_eos_tools 3ffdd51) returns the nearest node instead of the left one, with the effect on the APRLDP crust–core kink (up to 4.3 % in P, 1.8e-3 in Ye at 1.02–1.10e14 g/cm³) and a one-line fix. Awaiting a reply.
