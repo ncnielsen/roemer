@@ -46,7 +46,22 @@ fn load(path: &str, tree: &mut GhTree) -> Option<()> {
     Some(())
 }
 
+/// Advances the tree by (dt, steps) and leaves the result in it.
+pub type Stepper = Box<dyn FnMut(&mut GhTree, f64, usize) -> Result<(), String>>;
+
+#[allow(dead_code)] // the GPU driver includes this file and has its own main
 fn main() {
+    run(|_, kernel| {
+        let k = *kernel;
+        Ok(Box::new(move |tree: &mut GhTree, dt, steps| {
+            (0..steps).for_each(|_| tree.step_kernel_with(dt, &k, 0.1, &|_, _| {}));
+            Ok(())
+        }))
+    });
+}
+
+/// The run, with the stepping (dissipation 0.1) left to the caller: `make` gets the tree it starts from.
+pub fn run(make: impl Fn(&GhTree, &grid::SgbKernel) -> Result<Stepper, String>) {
     let a: Vec<String> = std::env::args().collect();
     assert!(a.len() == 9, "usage: sgb_hair OUT SPIN LAMBDA H_FINEST POINTS LEVELS T_END EXCISION_RADIUS");
     let f = |i: usize| a[i].parse::<f64>().expect("a number");
@@ -112,16 +127,19 @@ fn main() {
     if !resumed {
         observe(&tree);
     }
-    for s in done + 1..=steps {
-        tree.step_kernel_with(dt, &kernel, 0.1, &|_, _| {});
+    let mut step = make(&tree, &kernel).expect("the stepper");
+    let mut s = done;
+    while s < steps {
+        // to the next measurement (every second step)
+        let m = (2 - s % 2).min(steps - s);
+        step(&mut tree, dt, m).expect("a step");
+        s += m;
         tree.t = s as f64 * dt;
         if !tree.finite() {
             println!("FAILED: not finite at t = {}", tree.t);
             std::process::exit(2);
         }
-        if s % 2 == 0 || s == steps {
-            observe(&tree);
-        }
+        observe(&tree);
         if s % 10 == 0 || s == steps {
             save(&ckpt, &tree).expect("the checkpoint");
         }

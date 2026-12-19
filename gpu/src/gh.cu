@@ -7,7 +7,10 @@
 // Every point carries an availability code (solver::gh::stencils): per axis the evolved points on the left and
 // right (0..3, two bits each) and bit 12 for an evolved point.
 
+// (another system on these grids defines its own count before including this file: sgb.cu)
+#ifndef GH_NF
 #define GH_NF 24
+#endif
 #define GH_G 0
 #define GH_Q 10
 #define GH_H 20
