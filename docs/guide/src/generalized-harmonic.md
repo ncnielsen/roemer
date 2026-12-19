@@ -48,6 +48,29 @@ moves off starts from them. On refined grids the same sphere is excised on every
 by whole parent cells, and with `from_horizon = true` the sphere follows the horizon the `horizon` observer finds
 (radius = `buffer` × its mean radius).
 
+**At h = 0.1M and finer set `shift_term = true`.** Inside the horizon the shift of Kerr–Schild coordinates exceeds the
+speed of light. Calabrese 2004 (arXiv:gr-qc/0410062) showed that the usual centred differences of a second-order system
+are then unstable for any time integrator: the second difference that multiplies β^iβ^i is larger at short wavelengths
+than the square of the first difference in 2β^i∂_i∂_t, and the shortest waves grow at a rate ∝ 1/h. At h = 0.4M
+dissipation hides it. The term adds (β^i)² δ_i⁶u/(12h²) to ∂_t²g_ab, which vanishes like h⁴ and makes that second
+difference never larger than the square of the first; Calabrese's own cure (his Method 3) uses the first difference applied twice there,
+on a wider stencil. With it a point needs three evolved points on every side, not two, to be evolved and not copied. It is
+off by default, so that earlier runs repeat bit for bit.
+
+The wider layer is part of the cure. In a 1D model (the shifted wave equation with constant shift w, light speed 1, an excised
+region at an outflow surface; `cargo run --release -p numerical-relativity --example excision_1d`), the growth per step
+with dissipation 0.1 on 256 points is
+
+| w | no shift term | shift term, two evolved points needed | shift term, three needed (the run files' choice) |
+|---|---|---|---|
+| −1.05 | 1.10 | 1.02 | 1.0000 |
+| −1.5 | 1.43 | 1.19 | 1.0000 |
+| −2 | 1.73 | 1.35 | 1.0000 |
+
+Without dissipation the last column still grows slowly. In Kerr–Schild coordinates of a hole without spin the shift is 2M/r times the radial light
+speed, 1.33 at r = 1.5M and 2 at r = M. `scheme = "one_sided"` is refused with the shift term:
+the two have not been tested together, and one-sided differences grow in the 3D runs without it (above).
+
 ## Run files
 
 ```toml
@@ -73,6 +96,7 @@ gamma0 = 1.0             # constraint damping, about 1/M
 gauge_source = "initial" # or "harmonic"
 mu_l = 0.0               # damped-wave gauge
 mu_s = 0.0
+shift_term = false       # true for excision at h = 0.1M and finer
 [excision]
 radius = 1.5
 from_horizon = true
@@ -96,7 +120,7 @@ measured by the Z4c code's own measurements on the same spacetime (the GH state 
 
 `[device] kind = "gpu"` runs every step on the card (kernels `gh.cu`): right-hand side with the excision stencils,
 the radiative band, RK4, the refill, the band of refined boxes and their restriction. The results equal the
-processor's bit for bit (tests GH1–GH3, checked without a card with `--features emulate`). A box move or a new
+processor's bit for bit (tests GH1–GH4, checked without a card with `--features emulate`). A box move or a new
 excision mask is made on the processor and uploaded.
 
 ## What the tests show
@@ -115,7 +139,24 @@ Tests in `solver/src/gh/tests.rs` (run with `cargo test --release -p numerical-r
 | Boosted Schwarzschild, v = 0.1, moving excision, one-sided differences, t = 5M | error 2.0·10⁻⁴ → 1.1·10⁻⁵ (order 4.2), ‖C‖ order 4.2 |
 | A run file end to end (two levels, excision following the horizon) | horizon found, M_irr = 1 to 1% |
 | Another kernel (scalar wave) on the same grids | order 4 |
-| GPU (GH1–GH3, `--features emulate`): channel, excised boosted Kerr (both excision schemes, damped-wave gauge), three-level tree with a box move | bit for bit |
+| The shift term, h = 0.4M, 0.2M, 0.1M, dissipation 0.5, t = 5M | error 4.3·10⁻⁵ → 8.3·10⁻⁶ → 5.8·10⁻⁷ (order 2.4, 3.8), ‖C‖ 1.5·10⁻³ → 7.5·10⁻⁵ → 4.4·10⁻⁶ (4.3, 4.1) |
+| GPU (GH1–GH4, `--features emulate`): channel, excised boosted Kerr (both excision schemes, damped-wave gauge), three-level tree with a box move | bit for bit |
+
+**Long runs at fine spacing** (GPU run files, three levels of 65³ points with h on the finest, four of 97³ at 0.05M;
+γ₀ = 1/M; ‖C‖ is the RMS of C_a outside the horizon):
+
+| Hole | h | r_ex | shift term | dissipation | Result |
+|---|---|---|---|---|---|
+| Schwarzschild | 0.1M | 1.5M | no | 0.1 | not finite at t = 8M |
+| Schwarzschild | 0.1M | 1.5M | no | 0.5 | not finite at t = 14M |
+| Schwarzschild | 0.1M | 1.5M | yes | 0.1, 0.3, 0.5 | to 100M: ‖C‖ at most 1.6·10⁻⁵, 1.4·10⁻⁵ at the end; M_irr = 0.99997, 0.99997, 0.99996 |
+| Schwarzschild | 0.1M | 1.2M | yes | 0.5 | to 100M: ‖C‖ at most 1.5·10⁻⁵, 1.4·10⁻⁵ at the end; M_irr = 0.99996 |
+| Schwarzschild | 0.05M | 1.5M | yes | 0.5 | to 100M: ‖C‖ 3.2·10⁻⁶ at 10M, 3.3·10⁻⁶ at the end; M_irr = 0.999997 |
+| Kerr, a = 0.7M | 0.1M | 1.3M | yes | 0.5 | to 300M: ‖C‖ 1.8·10⁻⁵, 2.0·10⁻⁵, 2.3·10⁻⁵, 2.6·10⁻⁵ at 20M, 100M, 200M, 300M; M_irr = 0.92593 (0.92580 at the start) |
+
+The spinning hole is not stationary: its constraint drifts upwards about linearly in time, a little more slowly towards the
+end, and the Hamiltonian constraint grows from 5.7·10⁻⁵ at 20M to 2.7·10⁻⁴ at 300M. It is not the fast growth of the shortest waves.
+Its cause has not been found (the outer boundary, held fixed at 12.8M, is one candidate).
 
 **Moving black holes are open.** Simple excision copies time derivatives, which for a moving hole are wrong by
 O(h v ∂²g): the boosted hole then converges at first to second order only. One-sided differences converge at

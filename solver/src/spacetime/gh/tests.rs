@@ -272,12 +272,22 @@ pub(super) fn run_black_hole(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn run_black_hole_with(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end: f64, gamma0: f64, copy: bool, eps_ko: f64, verbose: bool) -> (f64, f64, f64, f64) {
+    run_black_hole_full(ks, half, h, r_ex, t_end, gamma0, copy, eps_ko, verbose, false)
+}
+
+/// With `shift_term`: [`super::grid::GhGrid::set_shift_term`] and a copy reach of 3, as the run files set them.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn run_black_hole_full(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end: f64, gamma0: f64, copy: bool, eps_ko: f64, verbose: bool, shift_term: bool) -> (f64, f64, f64, f64) {
     use super::excision::Excision;
     use super::grid::{GhBoundary, GhGrid, BAND};
     let n = (2.0 * half / h).round() as usize + 1;
     let mut g = GhGrid::new(n, h, GhBoundary::Fixed, [0.0; 3]);
     g.fill(|x| data::fields(&ks, 0.0, x));
     g.set_copy_rhs(copy).unwrap();
+    if shift_term {
+        g.set_copy_reach(3).unwrap();
+        g.set_shift_term(true);
+    }
     g.set_excision(Some(Excision { centre: ks.centre(0.0), radius: r_ex })).unwrap();
     let p = GhParams { gamma0, velocity: ks.velocity, ..GhParams::default() };
     let dt = 0.25 * h;
@@ -379,6 +389,22 @@ fn excised_black_holes_converge() {
     }
 }
 
+/// The static hole of [`excised_black_holes_converge`] with the shift term (and dissipation 0.5): it still converges at
+/// fourth order (h = 0.2M, 0.1M; on the larger cube of that test the error's order is 2.4 from 0.4M to 0.2M, too coarse, and 3.8 from
+/// 0.2M to 0.1M, the constraint's 4.3 and 4.1). Without the term the hole at h = 0.1M is not finite at t = 8M (dissipation 0.1) or 14M (0.5).
+#[test]
+fn excised_schwarzschild_converges_with_the_shift_term() {
+    let (mut err, mut cons) = (Vec::new(), Vec::new());
+    for h in [0.2, 0.1] {
+        let (e, c, _, _) = run_black_hole_full(KerrSchild::schwarzschild(1.0), 3.2, h, 1.5, 5.0, 1.0, true, 0.5, false, true);
+        err.push(e);
+        cons.push(c);
+    }
+    let (oe, oc) = (orders(&err), orders(&cons));
+    eprintln!("shift term: error {err:?} order {oe:?}; |C| {cons:?} order {oc:?}");
+    assert!(oe.iter().chain(&oc).all(|o| *o > 3.5), "orders {oe:?} {oc:?}");
+}
+
 /// A kernel other than GH on the same grids ([`super::grid::PointKernel`], as scalar–Gauss–Bonnet plugs in): the
 /// scalar wave φ_tt = ∇²φ (fields φ, π = φ_t) on the periodic channel, a plane wave, converging at fourth order.
 #[test]
@@ -465,30 +491,7 @@ fn excised_static_off_centre() {
     eprintln!("off centre: error {err:?} {:?}; |C| {cons:?} {:?}", orders(&err), orders(&cons));
 }
 
-/// Diagnostic: the stability of the excision schemes (simple excision, one-sided stencils) and dissipation.
-#[test]
-#[ignore = "diagnostic"]
-fn excision_schemes_stability() {
-    let which: Vec<String> = std::env::var("GH_SCHEMES").unwrap_or("copy:0.1,onesided:0.1".into()).split(',').map(String::from).collect();
-    for w in which {
-        let (s, e) = w.split_once(':').unwrap();
-        eprintln!("scheme {s}, dissipation {e}:");
-        let rex: f64 = std::env::var("GH_REX").map(|v| v.parse().unwrap()).unwrap_or(1.5);
-        let g0: f64 = std::env::var("GH_GAMMA0").map(|v| v.parse().unwrap()).unwrap_or(1.0);
-        let h: f64 = std::env::var("GH_H").map(|v| v.parse().unwrap()).unwrap_or(0.4);
-        let half: f64 = std::env::var("GH_HALF").map(|v| v.parse().unwrap()).unwrap_or(4.8);
-        let v: f64 = std::env::var("GH_V").map(|v| v.parse().unwrap()).unwrap_or(0.0);
-        let t_end: f64 = std::env::var("GH_T").map(|v| v.parse().unwrap()).unwrap_or(40.0);
-        let ks = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2 * (v != 0.0) as u8 as f64, 0.0, 0.0], velocity: [v, 0.0, 0.0] };
-        let r = run_black_hole_with(ks, half, h, rex, t_end, g0, s == "copy", e.parse().unwrap(), true);
-        eprintln!("scheme {s} {e}: {r:?}");
-    }
-}
-/// A GH run file end to end: Schwarzschild (M = 1) on two levels with excision following the horizon, observed by
-/// `constraints` and `horizon`; the horizon is found with M_irr = 1 (to 1%) and the output names the formulation.
-#[test]
-fn a_gh_run_file_runs() {
-    let text = r#"format = 3
+const GH_RUN_FILE: &str = r#"format = 3
 [grid]
 spacing = 0.4
 points = 33
@@ -516,6 +519,31 @@ every = 0.5
 kind = "horizon"
 every = 0.5
 "#;
+
+/// Diagnostic: the stability of the excision schemes (simple excision, one-sided stencils) and dissipation.
+#[test]
+#[ignore = "diagnostic"]
+fn excision_schemes_stability() {
+    let which: Vec<String> = std::env::var("GH_SCHEMES").unwrap_or("copy:0.1,onesided:0.1".into()).split(',').map(String::from).collect();
+    for w in which {
+        let (s, e) = w.split_once(':').unwrap();
+        eprintln!("scheme {s}, dissipation {e}:");
+        let rex: f64 = std::env::var("GH_REX").map(|v| v.parse().unwrap()).unwrap_or(1.5);
+        let g0: f64 = std::env::var("GH_GAMMA0").map(|v| v.parse().unwrap()).unwrap_or(1.0);
+        let h: f64 = std::env::var("GH_H").map(|v| v.parse().unwrap()).unwrap_or(0.4);
+        let half: f64 = std::env::var("GH_HALF").map(|v| v.parse().unwrap()).unwrap_or(4.8);
+        let v: f64 = std::env::var("GH_V").map(|v| v.parse().unwrap()).unwrap_or(0.0);
+        let t_end: f64 = std::env::var("GH_T").map(|v| v.parse().unwrap()).unwrap_or(40.0);
+        let ks = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2 * (v != 0.0) as u8 as f64, 0.0, 0.0], velocity: [v, 0.0, 0.0] };
+        let r = run_black_hole_with(ks, half, h, rex, t_end, g0, s == "copy", e.parse().unwrap(), true);
+        eprintln!("scheme {s} {e}: {r:?}");
+    }
+}
+/// A GH run file end to end: Schwarzschild (M = 1) on two levels with excision following the horizon, observed by
+/// `constraints` and `horizon`; the horizon is found with M_irr = 1 (to 1%) and the output names the formulation.
+#[test]
+fn a_gh_run_file_runs() {
+    let text = GH_RUN_FILE;
     assert!(super::runfile::is_gh(text));
     let rf = super::runfile::parse(text).unwrap();
     assert_eq!(rf.levels, 2);
@@ -536,6 +564,34 @@ every = 0.5
     assert!(super::runfile::parse(&text.replace("kind = \"horizon\"", "kind = \"psi4\"")).is_err());
     assert!(!super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).unwrap().excision.unwrap().copy);
     assert!(super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"ghost\"")).is_err());
+    let with_term = text.replace("gamma0 = 1.0", "gamma0 = 1.0\nshift_term = true");
+    assert!(super::runfile::parse(&with_term).unwrap().shift_term);
+    assert!(super::runfile::parse(&with_term.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+
+/// A run stopped half-way and started again from its checkpoint gives the uninterrupted run's output bit for bit.
+#[test]
+fn a_stopped_run_resumes_bit_for_bit() {
+    let text = GH_RUN_FILE;
+    let dir = std::env::temp_dir().join(format!("gh_resume_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    super::run::run(text, "whole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    super::run::run_until(text, "parts", &dir, &[], None, 1e9, Some(5), &mut |_| {}).unwrap();
+    let mut log = Vec::new();
+    super::run::run(text, "parts", &dir, &[], None, 1e9, &mut |l| log.push(l.to_string())).unwrap();
+    assert!(log.iter().any(|l| l.contains("resuming at step")), "{log:?}");
+    let read = |n: &str| crate::run::output::RunOutput::read(&dir.join(format!("{n}.h5"))).unwrap();
+    let (a, b) = (read("whole"), read("parts"));
+    for s in ["constraints", "horizon"] {
+        let (x, y) = (&a.series(s).unwrap().rows, &b.series(s).unwrap().rows);
+        assert_eq!(x.len(), y.len(), "{s}");
+        assert!(x.iter().flatten().zip(y.iter().flatten()).all(|(u, v)| u.to_bits() == v.to_bits()), "{s}: {x:?} {y:?}");
+    }
+    // another run file of the same name does not resume from it
+    super::run::run_until(text, "other", &dir, &[], None, 1e9, Some(1), &mut |_| {}).unwrap();
+    let e = super::run::run(&text.replace("mass = 1.0", "mass = 1.01"), "other", &dir, &[], None, 1e9, &mut |_| {}).unwrap_err();
+    assert!(e.contains("another run file"), "{e}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
