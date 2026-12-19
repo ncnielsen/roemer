@@ -10,7 +10,7 @@ documents, kept apart from the software and from other studies.
 | 3. Orbiting black-hole binary | [`orbiting-binary/`](orbiting-binary/) | Does the software reproduce an equal-mass binary's merger, remnant and waveform? (benchmark) | Under way |
 | 4. Binary neutron-star merger | [`neutron-star-merger/`](neutron-star-merger/) | Does the software reproduce what established codes find for a standard equal-mass binary: merger time, waveform, the remnant's collapse? (benchmark) | Under way |
 | 5. Frontier: a magnetised merger with neutrinos | [`frontier-bns/`](frontier-bns/) | Does the software reproduce Wen et al. 2026 (model 0000: APRLDP table, FUKA data, GRMHD, M1 neutrinos): merger time, f₂, field amplification, neutrino luminosities, outflow? (0.10's release gate) | Planned: inputs being made, run files written |
-| Moving excision (methods, 2n-b) | [`moving-excision/`](moving-excision/) | Can moving black holes be excised on Cartesian grids stably and accurately through a binary's merger? (numerical methods) | Planned, 19 Dec 2026: stages 0–2 start on a processor |
+| Moving excision (methods, 2n-b) | [`moving-excision/`](moving-excision/) | Can moving black holes be excised on Cartesian grids stably and accurately through a binary's merger? (numerical methods) | Stages 0–2a done, 19 Dec 2026: gate 2a by the rule gives the fallback (comoving shells); E1c narrowly short of order 3 |
 
 ## Layout of a study
 
