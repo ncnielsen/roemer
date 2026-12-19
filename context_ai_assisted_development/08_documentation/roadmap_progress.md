@@ -249,6 +249,8 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       (4) only then the implementation, its convergence tests (D30) and a published comparison (D33).
       Predictions and decision rules written down before the tests, as in the studies. Version: after 0.12 (alongside
       1.0's work); the Author decides when it starts.
+      *19 Dec 2026, 15:18 (the Author): starts now, plain GR first, the Cartesian route with comoving spherical shells as
+      fallback. Plan: `studies/moving-excision/docs/plan.md` (criteria C1–C3, stages 0–4 with gates; stages 0–2 on a processor).*
 - [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
       out to null infinity.
 - [x] 2g. *Done 13 Dec for 0.6: the R1 series at three resolutions (studies/orbiting-binary/results/README.md; Study 3):
@@ -1055,6 +1057,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 19 Dec 2026, 15:25: 2n-b moving excision started as a study (the Author's decisions 15:18: plain GR first; the Cartesian route with comoving spherical shells as fallback; start now): plan in `studies/moving-excision/docs/plan.md` — outflow mask from local speeds, fill methods compared, grow-only merger; criteria C1 boosted Kerr–Schild, C2 head-on, C3 orbit; stages 0–2 on a processor, no solver code before stage 3.
 - 19 Dec 2026, 13:57: 2n-b reframed (the Author): moving excision is a numerical-methods study (literature, characteristic and stability analysis, 1D/2D model problems, then implementation), not a coding task.
 - 19 Dec 2026, 13:57: roadmap item 2n-b added at the Author's request: a moving-excision scheme (stable and accurate for moving holes and through merger), after 0.12; 0.11 keeps excision for holes at rest / slowly moving.
 - 19 Dec 2026, 13:19: the Author's reply to the FUKA maintainer (use case, horizon finder and AKV spin with Study 3's numbers, resolution and speed, the roadmap link, his background) — promise recorded under 1.0: black holes at ~0.004 M with performance measurements, January.
