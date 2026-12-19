@@ -5,10 +5,12 @@
 //!
 //! - [`equations`]: the equations at a point, from the fields and their derivatives.
 //! - [`linear`]: the 11 × 11 solve.
+//! - [`horizon`]: the scalar averaged over the apparent horizon.
 //! - [`grid`]: the fields and the kernel on the grids, refinement and excision of [`crate::gh`].
 
 pub mod equations;
 pub mod grid;
+pub mod horizon;
 pub mod linear;
 
 #[cfg(test)]
