@@ -30,12 +30,14 @@ mod hip;
 mod emulate;
 pub mod fluid;
 pub mod fluid_tree;
+pub mod gh;
 pub mod leakage;
 pub mod m1;
 pub mod poisson;
 pub mod proca;
 pub mod refine;
 pub mod refine_tree;
+pub mod sgb;
 /// Convergence on the GPU on problems with known answers (D30).
 #[cfg(test)]
 mod convergence_tests;

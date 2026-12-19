@@ -143,6 +143,8 @@ pub enum SystemView<'a> {
     Star(&'a super::systems::point_star::PointStar),
     FluidTree(&'a super::systems::fluid_tree::FluidTreeSystem),
     Grid(super::systems::single_grid::GridView<'a>),
+    /// A system defined outside `run/` (the GH system of 0.11, `crate::spacetime::gh::run`): observers downcast it.
+    Ext(&'a dyn std::any::Any),
 }
 
 /// The evolved system. The loop ([`super::drive::drive`]) calls these in a fixed order (see there).

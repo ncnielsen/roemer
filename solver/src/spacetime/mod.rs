@@ -9,10 +9,14 @@
 //!   and massless scalar field.
 //! - [`boundary`]: outer boundary conditions; [`linear`]: Maxwell plus linearised gravity on flat space;
 //!   [`testbeds`]: the "Apples with Apples" testbeds.
+//! - [`gh`]: the generalized harmonic formulation and black-hole excision (release 0.11).
+//! - [`sgb`]: scalar–Gauss–Bonnet gravity in modified harmonic gauge (release 0.11).
 
 pub mod boundary;
+pub mod gh;
 pub mod linear;
 pub mod matter;
+pub mod sgb;
 pub mod testbeds;
 pub mod z4c;
 pub mod z4c_grid;

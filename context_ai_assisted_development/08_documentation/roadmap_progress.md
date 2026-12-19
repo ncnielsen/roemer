@@ -231,6 +231,12 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
 - [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
       punctures (needed with formulations that do not tolerate the puncture).
+      *19 Dec, branch feat/gh-excision (0.11, with 7b): module `gh::excision`: a sphere inside the horizon not evolved,
+      fourth-order one-sided/biased stencils at its surface, the excised shell refilled by extrapolation, the sphere
+      following the horizon finder (`[excision] from_horizon`) and the boxes following the hole; GPU bit for bit.
+      Open: merging boxes (binaries), excision with Z4c.
+      19 Dec: stable at fine spacing for a hole at rest with the shift term (`[evolution.gh] shift_term`; Calabrese 2004): to 100M
+      at h = 0.1M and 0.05M, where without it the run at 0.1M failed at 8–14M. Open: at spin 0.7 a slow drift of the constraint to 300M.*
 - [ ] 2n-b. **Moving excision — a numerical-methods study, not a coding task** (the Author, 19 Dec 2026): develop the
       numerical method for excising moving black holes, stable and accurate through a binary's merger, for generalized
       harmonic (and sGB). 0.11 ships excision for holes at rest and slowly moving ones only (simple excision of
@@ -667,6 +673,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 7a. Discontinuous Galerkin discretisation (exponential convergence for smooth fields) with a finite-volume
       fallback where shocks form; long, accurate waveforms.
 - [ ] 7b. Generalized harmonic formulation as an option next to Z4c and CCZ4.
+      *19 Dec, branch feat/gh-excision (0.11): module `gh`, second-order GH with constraint damping (Lindblom et al.
+      2006 Eq. 18 = East & Ripley 2021 App. C, the form sGB in modified harmonic gauge extends), damped-wave gauge,
+      refinement with moving boxes, run files `formulation = "gh"`, GPU bit for bit. Gauge wave order 4.00, Gundlach
+      et al. 2005 damping rates reproduced to 6 digits (D33). See the guide chapter.*
 - [ ] 7c. Constraint-preserving, absorbing outer boundary conditions (Z4c and generalized harmonic).
       *14 Dec: first attempt (Hilditch et al. 2013 conditions on the cubic boundary, radial normal, extrapolated ghosts) on
       branch exp/cpbc-7c: consistent (1.7%/0.76%/0.29% against the exact ∂ₜÃ), but 2–4× more constraint violation than
