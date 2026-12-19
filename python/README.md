@@ -52,8 +52,8 @@ res = nr.load(nr.run("first.toml", out="results"))
 print(res.series["fluid"]["rho_c"])           # the central density over time, as a NumPy array
 ```
 
-`res.attrs` holds the code version and the run file, so every result says how it was made. Add `device = "gpu"`
-under `[evolution]` to run on the graphics card, with the same results to the last bit.
+`res.attrs` holds the code version and the run file, so every result says how it was made. Add `[device]` with
+`kind = "gpu"` to run on the graphics card, with the same results to the last bit.
 
 ## What you can do
 

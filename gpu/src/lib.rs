@@ -5,10 +5,10 @@
 //! in-core or **out-of-core** (state in pinned host memory, streamed through the card in slabs), every path bit for
 //! bit equal to the CPU code.
 //!
-//! - Run files with `[device] kind = "gpu"`: [`GpuBackend`], the `numerical_relativity::runner::Backend` that
-//!   `numerical_relativity::runner::RunOptions::backend` takes (it makes the steppers [`GpuFluid`], [`GpuFluidZ4c`],
+//! - Run files with `[device] kind = "gpu"`: [`GpuBackend`], the `numerical_relativity::run::runner::Backend` that
+//!   `numerical_relativity::run::runner::RunOptions::backend` takes (it makes the steppers [`GpuFluid`], [`GpuFluidZ4c`],
 //!   [`GpuRefinedTree`] and [`GpuFluidTree`]).
-//! - Evolvers for `numerical_relativity::simulation::Simulation`: [`evolvers`].
+//! - Evolvers for `numerical_relativity::run::simulation::Simulation`: [`evolvers`].
 //! - Your own matter on the GPU: implement [`GpuMatter`] (device functions in C) and check it against the Rust
 //!   implementation with [`verify_matter`].
 //! - The initial-data (CTT) solve with its Poisson iterations on the GPU: [`poisson`].
@@ -45,27 +45,27 @@ pub use fluid::{GpuFluid, GpuFluidZ4c};
 pub use fluid_tree::GpuFluidTree;
 
 /// The GPU backend of the run-file runner (`[device] kind = "gpu"`): pass it as
-/// `numerical_relativity::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
+/// `numerical_relativity::run::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
 /// [`GpuFluidZ4c`]; vacuum trees (one box per level or chains of boxes): [`GpuRefinedTree`]; stars on refined levels:
 /// [`GpuFluidTree`]. Each equals the processor bit for bit.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GpuBackend;
 
-impl numerical_relativity::runner::Backend for GpuBackend {
-    fn star(&self, fz: &numerical_relativity::fluid3d::FluidZ4c, rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::StarStepper>, String> {
-        fluid::star_stepper(fz, rf.evolution.cowling)
+impl numerical_relativity::run::runner::Backend for GpuBackend {
+    fn star(&self, fz: &numerical_relativity::hydro::fluid3d::FluidZ4c, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::StarStepper>> {
+        fluid::star_stepper(fz, rf.evolution.cowling).map_err(numerical_relativity::Error::device)
     }
-    fn tree(&self, r: &numerical_relativity::refinement_tree::RefinedTree, _rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedStepper>, String> {
-        refine_tree::tree_stepper(r)
+    fn tree(&self, r: &numerical_relativity::mesh::refinement_tree::RefinedTree, _rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedStepper>> {
+        refine_tree::tree_stepper(r).map_err(numerical_relativity::Error::device)
     }
-    fn fluid_tree(&self, ft: &numerical_relativity::fluid_tree::FluidTree, _rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedFluidStepper>, String> {
-        fluid_tree::fluid_tree_stepper(ft)
+    fn fluid_tree(&self, ft: &numerical_relativity::hydro::fluid_tree::FluidTree, _rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedFluidStepper>> {
+        fluid_tree::fluid_tree_stepper(ft).map_err(numerical_relativity::Error::device)
     }
 }
 
 /// [`GpuBackend`] as the options of a run (for tests and programs).
-pub fn gpu_options() -> numerical_relativity::runner::RunOptions {
-    numerical_relativity::runner::RunOptions::default().backend(std::sync::Arc::new(GpuBackend))
+pub fn gpu_options() -> numerical_relativity::run::runner::RunOptions {
+    numerical_relativity::run::runner::RunOptions::default().backend(std::sync::Arc::new(GpuBackend))
 }
 
 use device::{CudaContext, CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg};
@@ -184,8 +184,8 @@ impl NamedKernels {
 }
 
 /// The formulation in the kernels' flag word (`harmonic + 2 × scheme`): 0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN.
-fn scheme_code(p: &numerical_relativity::z4c::Z4cParams) -> i32 {
-    use numerical_relativity::z4c::Formulation;
+fn scheme_code(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> i32 {
+    use numerical_relativity::spacetime::z4c::Formulation;
     match p.formulation {
         Formulation::Z4c => 0,
         Formulation::Ccz4 => 1,
@@ -196,8 +196,8 @@ fn scheme_code(p: &numerical_relativity::z4c::Z4cParams) -> i32 {
 
 /// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation, shift mode: 0 frozen,
 /// 1 Gamma driver with ¾, 2 harmonic, 3 Gamma driver with 1).
-fn gauge_flags(p: &numerical_relativity::z4c::Z4cParams) -> [i32; 3] {
-    use numerical_relativity::z4c::{DriverCoefficient, Lapse, Shift};
+fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] {
+    use numerical_relativity::spacetime::z4c::{DriverCoefficient, Lapse, Shift};
     let (evolve_lapse, harmonic) = match p.gauge.lapse {
         Lapse::OnePlusLog => (1, 0),
         Lapse::Harmonic => (1, 1),
@@ -213,7 +213,7 @@ fn gauge_flags(p: &numerical_relativity::z4c::Z4cParams) -> [i32; 3] {
 }
 
 /// The kernels' numbers: shift weight of the dissipation, κ₁, κ₂, η (the Gamma driver's, else the default, unused).
-fn kernel_numbers(p: &numerical_relativity::z4c::Z4cParams) -> [f64; 4] {
+fn kernel_numbers(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [f64; 4] {
     [p.ko_shift_weight, p.damping.kappa1, p.damping.kappa2, p.eta_or_default()]
 }
 
@@ -377,7 +377,7 @@ pub fn cpu_wave_rk4(n: usize, h: f64, phi: &mut [f64], pi: &mut [f64], dt: f64, 
     pi.copy_from_slice(&acc[npts..]);
 }
 
-/// CUDA device functions of [`numerical_relativity::matter::ScalarField`], operation for operation
+/// CUDA device functions of [`numerical_relativity::spacetime::matter::ScalarField`], operation for operation
 /// like its Rust implementation, so that CPU and GPU agree bit for bit.
 pub const SCALAR_FIELD_CUDA: &str = r#"
 __device__ int ssym(int i, int j) { const int t[3][3] = {{0,1,2},{1,3,4},{2,4,5}}; return t[i][j]; }
@@ -429,7 +429,7 @@ __device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* 
 __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
 "#;
 
-impl GpuMatter for numerical_relativity::matter::ScalarField {
+impl GpuMatter for numerical_relativity::spacetime::matter::ScalarField {
     fn cuda_source(&self) -> String {
         SCALAR_FIELD_CUDA.to_string()
     }
@@ -515,7 +515,7 @@ mod tests {
 pub const Z4C_SRC: &str = include_str!("z4c.cu");
 
 /// Maxwell's matter functions for the GPU kernels: the same operations as the CPU's
-/// `numerical_relativity::matter::Maxwell`, so results agree bit for bit.
+/// `numerical_relativity::spacetime::matter::Maxwell`, so results agree bit for bit.
 pub const MAXWELL_CUDA: &str = r#"
 __device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
     double e[3] = {p->f[0], p->f[1], p->f[2]}, b[3] = {p->f[3], p->f[4], p->f[5]};
@@ -538,7 +538,7 @@ __device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* 
 __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
 "#;
 
-/// CUDA device functions of [`numerical_relativity::matter::MaxwellCleaning`] (Maxwell with divergence
+/// CUDA device functions of [`numerical_relativity::spacetime::matter::MaxwellCleaning`] (Maxwell with divergence
 /// cleaning, `solver::maxwell::cleaning_terms`), operation for operation like the Rust code, so that CPU and
 /// GPU agree bit for bit. `CLEAN_KAPPA` is replaced by κ, written so that it parses back to the same double.
 pub const MAXWELL_CLEANING_CUDA: &str = r#"
@@ -598,7 +598,7 @@ __device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* 
 __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0.0; *speed = 1.0; }
 "#;
 
-impl GpuMatter for numerical_relativity::matter::MaxwellCleaning {
+impl GpuMatter for numerical_relativity::spacetime::matter::MaxwellCleaning {
     fn cuda_source(&self) -> String {
         assert!(self.kappa.is_finite() && self.kappa >= 0.0, "cleaning rate κ must be finite and ≥ 0");
         // `{:e}` is Rust's shortest round-trip form; a C compiler reads it back to the same double.
@@ -629,14 +629,14 @@ pub fn default_z4c_source() -> String {
 /// `MatterPoint` gives the matter fields (`f`), the physical metric, lapse, shift, trace K
 /// and coordinates; `MatterDerivs` gives ∂γ, ∂α, ∂β and ∂ of each matter field (`df[f][k]`).
 /// Check the CUDA against the Rust implementation with [`verify_matter`].
-pub trait GpuMatter: numerical_relativity::matter::Matter {
+pub trait GpuMatter: numerical_relativity::spacetime::matter::Matter {
     fn cuda_source(&self) -> String;
 }
 
 /// Check a matter model's CUDA against its Rust implementation: the full right-hand side
 /// of `grid` (Z4c plus this matter, interior and boundary) on the CPU and on the GPU.
 /// Returns (largest |difference|, largest |value|); run it in your tests.
-pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::z4c_grid::Z4cGrid, params: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(f64, f64), String> {
+pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, params: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(f64, f64), String> {
     let cpu = grid.rhs(params, eps_ko);
     let mut g = GpuZ4c::with_matter(grid.n(), grid.h(), grid.raw(), Storage::Rk4, matter)?;
     g.set_radpower(grid.radpower())?;
@@ -651,18 +651,18 @@ pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::z4c_gr
 /// `Matter::as_any`: Maxwell with divergence cleaning, the complex scalar field of boson stars and the Proca field of
 /// Proca stars. `None` for vacuum, Maxwell and matter this crate does not know; built-in models with kernels of their
 /// own are added here.
-pub fn builtin_gpu_matter(m: &dyn numerical_relativity::matter::Matter) -> Option<Box<dyn GpuMatter>> {
+pub fn builtin_gpu_matter(m: &dyn numerical_relativity::spacetime::matter::Matter) -> Option<Box<dyn GpuMatter>> {
     let any = m.as_any()?;
-    if let Some(c) = any.downcast_ref::<numerical_relativity::matter::MaxwellCleaning>() {
+    if let Some(c) = any.downcast_ref::<numerical_relativity::spacetime::matter::MaxwellCleaning>() {
         return Some(Box::new(*c));
     }
-    if let Some(p) = any.downcast_ref::<numerical_relativity::proca::ProcaField>() {
+    if let Some(p) = any.downcast_ref::<numerical_relativity::fields::proca::ProcaField>() {
         return Some(Box::new(*p));
     }
-    any.downcast_ref::<numerical_relativity::complex_scalar::ComplexScalarField>().map(|c| Box::new(*c) as Box<dyn GpuMatter>)
+    any.downcast_ref::<numerical_relativity::fields::complex_scalar::ComplexScalarField>().map(|c| Box::new(*c) as Box<dyn GpuMatter>)
 }
 
-impl GpuMatter for numerical_relativity::matter::Maxwell {
+impl GpuMatter for numerical_relativity::spacetime::matter::Maxwell {
     fn cuda_source(&self) -> String {
         MAXWELL_CUDA.to_string()
     }
@@ -670,10 +670,10 @@ impl GpuMatter for numerical_relativity::matter::Maxwell {
 
 /// Field counts.
 mod solver_fields {
-    pub const Z4C: usize = numerical_relativity::z4c::Z4C_FIELDS;
+    pub const Z4C: usize = numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 }
 
-/// Width of the Sommerfeld band (as in `numerical_relativity::z4c_grid`).
+/// Width of the Sommerfeld band (as in `numerical_relativity::spacetime::z4c_grid`).
 pub const BAND: usize = 3;
 
 /// Point-major (`p * nf + f`, as in `Z4cGrid::raw`) → field-major (`f * npts + p`).
@@ -838,7 +838,7 @@ impl GpuZ4c {
 
     /// The GPU grid of a processor grid, with the kernels of its matter: vacuum and Maxwell built in, and the
     /// built-in matter models found by [`builtin_gpu_matter`] (the complex scalar field of boson stars, the Proca field of Proca stars).
-    pub fn for_grid(g: &numerical_relativity::z4c_grid::Z4cGrid, storage: Storage) -> Result<Self, String> {
+    pub fn for_grid(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage) -> Result<Self, String> {
         match g.matter().and_then(builtin_gpu_matter) {
             Some(m) => Self::with_matter(g.n(), g.h(), g.raw(), storage, &*m),
             None => Self::with_storage(g.n(), g.h(), g.raw().len() / g.n().pow(3), g.raw(), storage),
@@ -922,13 +922,13 @@ impl GpuZ4c {
         self.radpower = power;
         if let Some(pw) = power {
             let (n, h) = (self.n, self.h);
-            let c = |i: usize| numerical_relativity::boundary::coord(i, n, h);
+            let c = |i: usize| numerical_relativity::spacetime::boundary::coord(i, n, h);
             let clamp = |i: usize| i.clamp(BAND, n - BAND - 1);
             let mut w = vec![0.0; n * n * n];
             for ix in 0..n {
                 for iy in 0..n {
                     for iz in 0..n {
-                        if !numerical_relativity::boundary::in_band(ix, iy, iz, n, BAND) {
+                        if !numerical_relativity::spacetime::boundary::in_band(ix, iy, iz, n, BAND) {
                             continue;
                         }
                         let r = (c(ix).powi(2) + c(iy).powi(2) + c(iz).powi(2)).sqrt();
@@ -944,7 +944,7 @@ impl GpuZ4c {
     }
 
     /// The full right-hand side r = rhs(u): interior, then the boundary band.
-    pub fn rhs(&mut self, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn rhs(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.rhs_interior(p, eps_ko)?;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let newrad = self.radpower.is_some() as i32;
@@ -957,7 +957,7 @@ impl GpuZ4c {
     }
 
     /// r = rhs(u) at interior points (band points are left as they are).
-    pub fn rhs_interior(&mut self, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn rhs_interior(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = gauge_flags(p);
         let kn = kernel_numbers(p);
@@ -974,7 +974,7 @@ impl GpuZ4c {
     /// (`rk4_stage`), each computing the right-hand side k of its state and, at the same point,
     /// the next stage y + c·k and the sum acc = k₁ + 2k₂ + 2k₃ + k₄ (built left to right); the last
     /// stage writes the new state y + (dt/6)·acc.
-    pub fn step_rk4(&mut self, dt: f64, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step_rk4(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         use RkStage::{First, Last, Middle};
         self.rk4_stage(First, 0.5 * dt, 0.0, true, p, eps_ko)?;
         self.rk4_stage(Middle, 0.5 * dt, 2.0, true, p, eps_ko)?;
@@ -989,7 +989,7 @@ impl GpuZ4c {
     /// kernels. The first stage keeps the step's start state as y0 by swapping buffers, not copying.
     /// `with_band`: the boundary band too (a uniform grid, refinement level 0); otherwise the interior
     /// only (a refined box, whose band the caller fills from its parent after the stage).
-    pub(crate) fn rk4_stage(&mut self, stage: RkStage, c_out: f64, c_acc: f64, with_band: bool, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub(crate) fn rk4_stage(&mut self, stage: RkStage, c_out: f64, c_acc: f64, with_band: bool, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         if self.storage != Storage::Rk4 {
             return Err("step_rk4 needs Storage::Rk4".into());
         }
@@ -1099,14 +1099,14 @@ impl GpuZ4c {
     }
 
     /// Register sphere nodes for [`Self::sample_sphere`]; the interpolation
-    /// stencils are computed here with `numerical_relativity::sphere::axis_stencil`.
+    /// stencils are computed here with `numerical_relativity::analysis::sphere::axis_stencil`.
     pub fn register_sphere(&mut self, nodes: &[[f64; 3]]) -> Result<usize, String> {
         let (n, h) = (self.n, self.h);
         let mut base = Vec::with_capacity(3 * nodes.len());
         let mut wts = Vec::with_capacity(12 * nodes.len());
         for x in nodes {
             for c in x {
-                let (b, w) = numerical_relativity::sphere::axis_stencil(*c, n, h).ok_or("sphere outside the grid")?;
+                let (b, w) = numerical_relativity::analysis::sphere::axis_stencil(*c, n, h).ok_or("sphere outside the grid")?;
                 base.push(b as i32);
                 wts.extend_from_slice(&w);
             }
@@ -1120,7 +1120,7 @@ impl GpuZ4c {
     }
 
     /// The 12 Weyl components interpolated to the nodes of sphere `id`
-    /// (after [`Self::weyl`]), bitwise as `numerical_relativity::sphere::interpolate`.
+    /// (after [`Self::weyl`]), bitwise as `numerical_relativity::analysis::sphere::interpolate`.
     pub fn sample_sphere(&mut self, id: usize) -> Result<Vec<[f64; 12]>, String> {
         let npts = self.n * self.n * self.n;
         let Self { gpu, sample_fn, n, storage, scratch, du, spheres, .. } = self;
@@ -1140,7 +1140,7 @@ impl GpuZ4c {
 
     /// One step of the 5-stage 4th-order low-storage RK ([`LSRK_A`], [`LSRK_B`]);
     /// needs [`Storage::LowStorage`]. Overwrites the Weyl scratch.
-    pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         if self.storage != Storage::LowStorage {
             return Err("step_lsrk needs Storage::LowStorage".into());
         }
@@ -1370,13 +1370,13 @@ impl OutOfCoreZ4c {
         self.radpower = power;
         if let Some(pw) = power {
             let (n, h) = (self.n, self.h);
-            let c = |i: usize| numerical_relativity::boundary::coord(i, n, h);
+            let c = |i: usize| numerical_relativity::spacetime::boundary::coord(i, n, h);
             let clamp = |i: usize| i.clamp(BAND, n - BAND - 1);
             let mut w = vec![0.0; n * n * n];
             for ix in 0..n {
                 for iy in 0..n {
                     for iz in 0..n {
-                        if !numerical_relativity::boundary::in_band(ix, iy, iz, n, BAND) {
+                        if !numerical_relativity::spacetime::boundary::in_band(ix, iy, iz, n, BAND) {
                             continue;
                         }
                         let r = (c(ix).powi(2) + c(iy).powi(2) + c(iz).powi(2)).sqrt();
@@ -1426,7 +1426,7 @@ impl OutOfCoreZ4c {
     /// between streams). One ordering is on the host: the new u of slab s goes
     /// back only after slab s+1 has uploaded its halo (an event). Each stage ends
     /// with all streams synchronised, so the next stage reads the finished u, du.
-    pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let e = |e: device::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, self.nf, self.n * self.n);
         let (ni, band, nfi) = (n as i32, BAND as i32, nf as i32);
@@ -1534,13 +1534,13 @@ impl OutOfCoreZ4c {
 
 /// NewRad weights (r_int/r)^power at the band points of an n³ grid, as `Z4cGrid::set_radpower`.
 fn newrad_weights(n: usize, h: f64, pw: f64) -> Vec<f64> {
-    let c = |i: usize| numerical_relativity::boundary::coord(i, n, h);
+    let c = |i: usize| numerical_relativity::spacetime::boundary::coord(i, n, h);
     let clamp = |i: usize| i.clamp(BAND, n - BAND - 1);
     let mut w = vec![0.0; n * n * n];
     for ix in 0..n {
         for iy in 0..n {
             for iz in 0..n {
-                if !numerical_relativity::boundary::in_band(ix, iy, iz, n, BAND) {
+                if !numerical_relativity::spacetime::boundary::in_band(ix, iy, iz, n, BAND) {
                     continue;
                 }
                 let r = (c(ix).powi(2) + c(iy).powi(2) + c(iz).powi(2)).sqrt();
@@ -1604,7 +1604,7 @@ impl OutOfCoreLinear {
         let f = gpu.load(&src, &["lin_lsrk_stage_slab", "lsrk_update_slab", "lin_to_z4c_slab", "gamma_tilde_slab", "kphys_slab", "weyl_slab"])?;
         let e = |e: device::DriverError| format!("{e:?}");
         let planes = smax + 2 * LIN_IMAGE_HALO;
-        let zf = numerical_relativity::z4c::Z4C_FIELDS;
+        let zf = numerical_relativity::spacetime::z4c::Z4C_FIELDS;
         let mut u = Pinned::new(&gpu, nf * n * nn)?;
         u.as_mut().copy_from_slice(&to_field_major(point_major, nf));
         let du = Pinned::new(&gpu, nf * n * nn)?;
@@ -1638,7 +1638,7 @@ impl OutOfCoreLinear {
 
     /// GPU bytes needed for slabs of `slab` planes.
     pub fn gpu_bytes(n: usize, slab: usize) -> usize {
-        let (nn, s, zf) = (n * n, slab + 3, numerical_relativity::z4c::Z4C_FIELDS);
+        let (nn, s, zf) = (n * n, slab + 3, numerical_relativity::spacetime::z4c::Z4C_FIELDS);
         let planes = s + 2 * LIN_IMAGE_HALO;
         8 * nn * (2 * LIN_NF * planes + 4 * LIN_NF * s + zf * planes + 6 * planes + 12 * s + n)
     }
@@ -1714,7 +1714,7 @@ impl OutOfCoreLinear {
     /// the image ([`Self::download_image`]) if `with_image`. As `GpuLinear::to_z4c` + `weyl`.
     pub fn image_and_weyl(&mut self, with_image: bool) -> Result<(), String> {
         let e = |e: device::DriverError| format!("{e:?}");
-        let (n, nn, zf) = (self.n, self.n * self.n, numerical_relativity::z4c::Z4C_FIELDS);
+        let (n, nn, zf) = (self.n, self.n * self.n, numerical_relativity::spacetime::z4c::Z4C_FIELDS);
         if self.weyl.len() != 12 * n * nn {
             self.weyl = Pinned::new(&self.gpu, 12 * n * nn)?;
         }
@@ -1776,30 +1776,30 @@ impl OutOfCoreLinear {
 
     /// The Z4c image, point-major (as `Z4cGrid::raw`), after `image_and_weyl(true)`.
     pub fn download_image(&self, out: &mut [f64]) -> Result<(), String> {
-        transpose_to_point_major(self.image.as_ref(), numerical_relativity::z4c::Z4C_FIELDS, out);
+        transpose_to_point_major(self.image.as_ref(), numerical_relativity::spacetime::z4c::Z4C_FIELDS, out);
         Ok(())
     }
 }
 
 // ---------------------------------------------------------------------------
-// Evolvers for numerical_relativity::simulation::Simulation
+// Evolvers for numerical_relativity::run::simulation::Simulation
 // ---------------------------------------------------------------------------
 
 pub mod evolvers {
-    //! GPU evolvers for [`Simulation`](numerical_relativity::simulation::Simulation):
+    //! GPU evolvers for [`Simulation`](numerical_relativity::run::simulation::Simulation):
     //! Z4c (+ matter) and the linear code, in-core or out-of-core. The state stays on the
     //! GPU (or streams through it); the host view is updated only on sample steps, and the
     //! Weyl fields are sampled on the registered spheres every step, as in the runner.
     use super::*;
-    use numerical_relativity::linear::{LinearGrid, OFF_B, OFF_E};
-    use numerical_relativity::psi4::{psi4_from_eb, sample_psi4};
-    use numerical_relativity::simulation::{Error, Evolver, Integrator, Result};
-    use numerical_relativity::sphere::SphereQuadrature;
-    use numerical_relativity::z4c::Z4cParams;
-    use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
+    use numerical_relativity::spacetime::linear::{LinearGrid, OFF_B, OFF_E};
+    use numerical_relativity::analysis::psi4::{psi4_from_eb, sample_psi4};
+    use numerical_relativity::run::simulation::{Error, Evolver, Integrator, Result};
+    use numerical_relativity::analysis::sphere::SphereQuadrature;
+    use numerical_relativity::spacetime::z4c::Z4cParams;
+    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
 
     fn be(e: String) -> Error {
-        Error::Backend(e)
+        numerical_relativity::run::simulation::backend_error(e)
     }
 
     fn psi4_of(sphere: &SphereQuadrature, v: &[[f64; 12]]) -> Vec<[f64; 2]> {
@@ -1807,7 +1807,7 @@ pub mod evolvers {
     }
 
     fn key(s: &SphereQuadrature) -> u64 {
-        numerical_relativity::simulation::sphere_key(s)
+        numerical_relativity::run::simulation::sphere_key(s)
     }
 
     fn em_of(g: &Z4cGrid, ix: usize, iy: usize, iz: usize) -> ([f64; 3], [f64; 3]) {
@@ -1867,7 +1867,7 @@ pub mod evolvers {
             self.z.weyl().map_err(be)
         }
         fn psi4(&mut self, s: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::Config("sphere not registered".into()))?.1;
+            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::config("sphere not registered"))?.1;
             let v = self.z.sample_sphere(id).map_err(be)?;
             Ok(psi4_of(s, &v))
         }
@@ -1994,7 +1994,7 @@ pub mod evolvers {
             self.gl.weyl().map_err(be)
         }
         fn psi4(&mut self, s: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::Config("sphere not registered".into()))?.1;
+            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::config("sphere not registered"))?.1;
             let v = self.gl.sample_sphere(id).map_err(be)?;
             Ok(psi4_of(s, &v))
         }
@@ -2073,8 +2073,8 @@ pub mod evolvers {
 #[cfg(test)]
 mod z4c_tests {
     use super::*;
-    use numerical_relativity::z4c::{Z4C_FIELDS, Z4cParams};
-    use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+    use numerical_relativity::spacetime::z4c::{Z4C_FIELDS, Z4cParams};
+    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
     /// A curved, non-stationary vacuum-like state with lapse, shift and every
     /// field perturbed (constraints violated on purpose, so every term of
@@ -2134,12 +2134,12 @@ mod z4c_tests {
         let mut gz = GpuZ4c::new(n, h, Z4C_FIELDS, g.raw()).unwrap();
         let variants = [
             ("1+log, Gamma-driver", Z4cParams::default(), 0.1),
-            ("harmonic, frozen shift", Z4cParams::default().with_damping(0.02, 0.3).with_lapse(numerical_relativity::z4c::Lapse::Harmonic).with_shift(numerical_relativity::z4c::Shift::Frozen), 0.0),
-            ("frozen lapse", Z4cParams::default().with_lapse(numerical_relativity::z4c::Lapse::Frozen), 0.2),
-            ("harmonic lapse and shift", Z4cParams::default().with_gauge(numerical_relativity::z4c::Gauge::harmonic()), 0.1),
-            ("Gamma driver, coefficient 1", Z4cParams::default().with_shift(numerical_relativity::z4c::Shift::GammaDriver { eta: numerical_relativity::z4c::DEFAULT_ETA, coefficient: numerical_relativity::z4c::DriverCoefficient::One }), 0.1),
-            ("CCZ4, damped", Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Ccz4).with_damping(0.5, 0.2), 0.1),
-            ("Z4cc, harmonic lapse and shift", Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Z4cc).with_gauge(numerical_relativity::z4c::Gauge::harmonic()), 0.1),
+            ("harmonic, frozen shift", Z4cParams::default().with_damping(0.02, 0.3).with_lapse(numerical_relativity::spacetime::z4c::Lapse::Harmonic).with_shift(numerical_relativity::spacetime::z4c::Shift::Frozen), 0.0),
+            ("frozen lapse", Z4cParams::default().with_lapse(numerical_relativity::spacetime::z4c::Lapse::Frozen), 0.2),
+            ("harmonic lapse and shift", Z4cParams::default().with_gauge(numerical_relativity::spacetime::z4c::Gauge::harmonic()), 0.1),
+            ("Gamma driver, coefficient 1", Z4cParams::default().with_shift(numerical_relativity::spacetime::z4c::Shift::GammaDriver { eta: numerical_relativity::spacetime::z4c::DEFAULT_ETA, coefficient: numerical_relativity::spacetime::z4c::DriverCoefficient::One }), 0.1),
+            ("CCZ4, damped", Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Ccz4).with_damping(0.5, 0.2), 0.1),
+            ("Z4cc, harmonic lapse and shift", Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Z4cc).with_gauge(numerical_relativity::spacetime::z4c::Gauge::harmonic()), 0.1),
         ];
         for (name, p, eps) in variants {
             let cpu = g.rhs(&p, eps);
@@ -2153,7 +2153,7 @@ mod z4c_tests {
         let mut gf = test_grid(n, h);
         let st = gf.raw().len() / (n * n * n);
         for p in (0..n * n * n).step_by(97) {
-            gf.raw_mut()[p * st + numerical_relativity::z4c::Z_CHI] = 1e-9;
+            gf.raw_mut()[p * st + numerical_relativity::spacetime::z4c::Z_CHI] = 1e-9;
         }
         let mut gzf = GpuZ4c::new(n, h, Z4C_FIELDS, gf.raw()).unwrap();
         let p = Z4cParams::default();
@@ -2276,14 +2276,14 @@ mod z4c_tests {
                 ndiff += 1;
             }
         }
-        let sphere = numerical_relativity::sphere::SphereQuadrature::new(2.0, 8);
+        let sphere = numerical_relativity::analysis::sphere::SphereQuadrature::new(2.0, 8);
         let nodes: Vec<[f64; 3]> = sphere.nodes.iter().map(|q| q.x).collect();
         let id = gz.register_sphere(&nodes).unwrap();
         let sg = gz.sample_sphere(id).unwrap();
         let mut sdiff = 0usize;
         for (q, v) in nodes.iter().zip(&sg) {
             for c in 0..12 {
-                if numerical_relativity::sphere::interpolate(&wc, n, h, 12, c, *q).unwrap() != v[c] {
+                if numerical_relativity::analysis::sphere::interpolate(&wc, n, h, 12, c, *q).unwrap() != v[c] {
                     sdiff += 1;
                 }
             }
@@ -2380,7 +2380,7 @@ mod z4c_tests {
         println!("GP9b |LSRK − RK4| at t = {t_end}: dt = 0.075, 0.0375, 0.01875 → {:.2e}, {:.2e}, {:.2e} (ratios {:.1}, {:.1})", dist[0], dist[1], dist[2], dist[0] / dist[1], dist[1] / dist[2]);
         assert!(dist[0] / dist[1] > 12.0 && dist[1] / dist[2] > 12.0);
         // (c) Weyl and spheres from the work array
-        let sphere = numerical_relativity::sphere::SphereQuadrature::new(2.0, 8);
+        let sphere = numerical_relativity::analysis::sphere::SphereQuadrature::new(2.0, 8);
         let nodes: Vec<[f64; 3]> = sphere.nodes.iter().map(|q| q.x).collect();
         let mut rk = GpuZ4c::new(n, h, st, &out).unwrap();
         rk.weyl().unwrap();
@@ -2506,7 +2506,7 @@ mod z4c_tests {
         let (n, h, eps_ko) = (25, 0.3, 0.05);
         let p = Z4cParams::default();
         let base = test_grid(n, h);
-        let mut g = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(numerical_relativity::matter::ScalarField));
+        let mut g = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(numerical_relativity::spacetime::matter::ScalarField));
         let st = Z4C_FIELDS + 5;
         {
             let (src, dst) = (base.raw(), g.raw_mut());
@@ -2527,23 +2527,23 @@ mod z4c_tests {
             }
         }
         g.set_radpower(Some(4.0));
-        let (d, s) = verify_matter(&numerical_relativity::matter::ScalarField, &g, &p, eps_ko).unwrap();
+        let (d, s) = verify_matter(&numerical_relativity::spacetime::matter::ScalarField, &g, &p, eps_ko).unwrap();
         println!("GP13a verify_matter (scalar field, user code): max |CPU − GPU| = {d:.2e} (scale {s:.2e})");
         // the same with CCZ4 (its matter terms on CPU and GPU)
-        let pc = p.with_formulation(numerical_relativity::z4c::Formulation::Ccz4).with_damping(0.5, p.damping.kappa2);
-        let (dc, sc) = verify_matter(&numerical_relativity::matter::ScalarField, &g, &pc, eps_ko).unwrap();
+        let pc = p.with_formulation(numerical_relativity::spacetime::z4c::Formulation::Ccz4).with_damping(0.5, p.damping.kappa2);
+        let (dc, sc) = verify_matter(&numerical_relativity::spacetime::matter::ScalarField, &g, &pc, eps_ko).unwrap();
         println!("GP13a verify_matter with CCZ4 (scalar field): max |CPU − GPU| = {dc:.2e} (scale {sc:.2e})");
         assert_eq!(dc, 0.0, "CCZ4 with matter: GPU differs from CPU");
         assert!(d <= 1e-12 * s, "user matter CPU/GPU differ: {d:.2e}");
         let (dt, steps) = (0.25 * h, 4);
-        let mut gz = GpuZ4c::with_matter(n, h, g.raw(), Storage::LowStorage, &numerical_relativity::matter::ScalarField).unwrap();
+        let mut gz = GpuZ4c::with_matter(n, h, g.raw(), Storage::LowStorage, &numerical_relativity::spacetime::matter::ScalarField).unwrap();
         gz.set_radpower(Some(4.0)).unwrap();
         for _ in 0..steps {
             gz.step_lsrk(dt, &p, eps_ko).unwrap();
         }
         let mut a = vec![0.0; g.raw().len()];
         gz.download_state(&mut a).unwrap();
-        let mut oc = OutOfCoreZ4c::with_matter(n, h, g.raw(), 6, &numerical_relativity::matter::ScalarField).unwrap();
+        let mut oc = OutOfCoreZ4c::with_matter(n, h, g.raw(), 6, &numerical_relativity::spacetime::matter::ScalarField).unwrap();
         oc.set_radpower(Some(4.0)).unwrap();
         for _ in 0..steps {
             oc.step_lsrk(dt, &p, eps_ko).unwrap();
@@ -2585,7 +2585,7 @@ mod z4c_tests {
         let (n, h, eps_ko) = (25, 0.3, 0.05);
         let p = Z4cParams::default();
         let kappa = 0.7300000000000001; // not a short decimal: the literal must round-trip
-        let m = numerical_relativity::matter::MaxwellCleaning { kappa };
+        let m = numerical_relativity::spacetime::matter::MaxwellCleaning { kappa };
         assert!(m.cuda_source().contains(&format!("{:e}", kappa)));
         assert_eq!(format!("{:e}", kappa).parse::<f64>().unwrap().to_bits(), kappa.to_bits());
         let base = test_grid(n, h);
@@ -2671,7 +2671,7 @@ mod z4c_tests {
             return;
         }
         let (n, h) = (25, 0.3);
-        let ccz4 = Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Ccz4).with_damping(0.5, 0.2);
+        let ccz4 = Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Ccz4).with_damping(0.5, 0.2);
         let cases: [(&str, Z4cGrid, Z4cParams); 4] = [
             ("vacuum, Sommerfeld", test_grid(n, h), Z4cParams::default()),
             ("vacuum, NewRad", { let mut g = test_grid(n, h); g.set_radpower(Some(4.0)); g }, Z4cParams::default()),
@@ -2716,21 +2716,21 @@ mod z4c_tests {
             println!("GP19 skipped: no GPU device");
             return;
         }
-        let bssn = Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Bssn);
+        let bssn = Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Bssn);
         let (n, h) = (25, 0.3);
         let floor = || {
             let mut g = test_grid(n, h);
             for p in (0..n * n * n).step_by(97) {
-                g.raw_mut()[p * Z4C_FIELDS + numerical_relativity::z4c::Z_CHI] = 1e-9;
+                g.raw_mut()[p * Z4C_FIELDS + numerical_relativity::spacetime::z4c::Z_CHI] = 1e-9;
             }
             g
         };
         let cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); 7] = [
             ("1+log, Gamma driver, Sommerfeld", test_grid(n, h), bssn, 0.1, None),
-            ("1+log, Gamma driver, η = 1.3, NewRad", test_grid(n, h), bssn.with_damping(0.5, 0.2).with_shift(numerical_relativity::z4c::Shift::gamma_driver(1.3)), 0.05, Some(4.0)),
-            ("harmonic lapse and shift, NewRad", test_grid(n, h), bssn.with_gauge(numerical_relativity::z4c::Gauge::harmonic()), 0.1, Some(2.0)),
-            ("driver coefficient 1", test_grid(n, h), bssn.with_shift(numerical_relativity::z4c::Shift::GammaDriver { eta: numerical_relativity::z4c::DEFAULT_ETA, coefficient: numerical_relativity::z4c::DriverCoefficient::One }), 0.1, None),
-            ("frozen lapse, no dissipation", test_grid(n, h), bssn.with_lapse(numerical_relativity::z4c::Lapse::Frozen), 0.0, None),
+            ("1+log, Gamma driver, η = 1.3, NewRad", test_grid(n, h), bssn.with_damping(0.5, 0.2).with_shift(numerical_relativity::spacetime::z4c::Shift::gamma_driver(1.3)), 0.05, Some(4.0)),
+            ("harmonic lapse and shift, NewRad", test_grid(n, h), bssn.with_gauge(numerical_relativity::spacetime::z4c::Gauge::harmonic()), 0.1, Some(2.0)),
+            ("driver coefficient 1", test_grid(n, h), bssn.with_shift(numerical_relativity::spacetime::z4c::Shift::GammaDriver { eta: numerical_relativity::spacetime::z4c::DEFAULT_ETA, coefficient: numerical_relativity::spacetime::z4c::DriverCoefficient::One }), 0.1, None),
+            ("frozen lapse, no dissipation", test_grid(n, h), bssn.with_lapse(numerical_relativity::spacetime::z4c::Lapse::Frozen), 0.0, None),
             ("χ below the floor at some points", floor(), bssn, 0.1, Some(1.0)),
             ("Einstein–Maxwell, NewRad", em_grid(n, h), bssn, 0.05, Some(1.0)),
         ];
@@ -2817,8 +2817,8 @@ mod z4c_tests {
             ("Z4c, Sommerfeld", test_grid(n, h), z4c, 0.1, None),
             ("Z4c, NewRad", test_grid(n, h), z4c, 0.1, Some(4.0)),
             ("Z4c, σ₀ = 0", test_grid(n, h), z4c, 0.0, None),
-            ("CCZ4, NewRad", test_grid(n, h), z4c.with_formulation(numerical_relativity::z4c::Formulation::Ccz4).with_damping(0.5, 0.2), 0.05, Some(2.0)),
-            ("BSSN", test_grid(n, h), z4c.with_formulation(numerical_relativity::z4c::Formulation::Bssn), 0.1, None),
+            ("CCZ4, NewRad", test_grid(n, h), z4c.with_formulation(numerical_relativity::spacetime::z4c::Formulation::Ccz4).with_damping(0.5, 0.2), 0.05, Some(2.0)),
+            ("BSSN", test_grid(n, h), z4c.with_formulation(numerical_relativity::spacetime::z4c::Formulation::Bssn), 0.1, None),
             ("Einstein–Maxwell, NewRad", em_grid(n, h), z4c.with_ko_shift_weight(32.0 / 15.0), 0.05, Some(1.0)),
         ];
         let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
@@ -2946,10 +2946,10 @@ mod z4c_tests {
 /// CUDA source of the linear code (compiled together with [`Z4C_SRC`]).
 pub const LINEAR_SRC: &str = include_str!("linear.cu");
 
-/// Fields per point of `numerical_relativity::linear::LinearGrid`.
+/// Fields per point of `numerical_relativity::spacetime::linear::LinearGrid`.
 pub const LIN_NF: usize = 26;
 
-/// The linear code on the GPU: `numerical_relativity::linear::linear_step_rk4` (Sommerfeld
+/// The linear code on the GPU: `numerical_relativity::spacetime::linear::linear_step_rk4` (Sommerfeld
 /// or NewRad band, EM source, no current), and the map of its metric to Z4c
 /// variables (as the linear runner), held in [`Self::z`], whose Weyl
 /// and sphere kernels then give Ψ₄. The evolution is bitwise equal to the CPU;
@@ -2987,7 +2987,7 @@ impl GpuLinear {
     pub fn with_storage(n: usize, h: f64, point_major: &[f64], low_storage: bool) -> Result<Self, String> {
         assert_eq!(point_major.len(), n * n * n * LIN_NF);
         let zs = if low_storage { Storage::StateOnly } else { Storage::Rk4 };
-        let z = GpuZ4c::with_storage(n, h, numerical_relativity::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * numerical_relativity::z4c::Z4C_FIELDS], zs)?;
+        let z = GpuZ4c::with_storage(n, h, numerical_relativity::spacetime::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * numerical_relativity::spacetime::z4c::Z4C_FIELDS], zs)?;
         let src = format!("{}\n{LINEAR_SRC}", default_z4c_source());
         let f = z.gpu.load(&src, &["lin_rhs_interior", "lin_rhs_band", "lin_to_z4c", "gamma_tilde_direct", "lin_lsrk_stage"])?;
         let e = |e: device::DriverError| format!("{e:?}");
@@ -3157,7 +3157,7 @@ impl GpuLinear {
 #[cfg(test)]
 mod linear_tests {
     use super::*;
-    use numerical_relativity::linear::{linear_rhs, linear_step_rk4, GravitySource, LinearBoundary, LinearConfig, LinearGrid, LIN_FIELDS};
+    use numerical_relativity::spacetime::linear::{linear_rhs, linear_step_rk4, GravitySource, LinearBoundary, LinearConfig, LinearGrid, LIN_FIELDS};
 
     /// Smooth, non-trivial fields everywhere (every term contributes).
     fn test_grid(n: usize, h: f64) -> LinearGrid {
@@ -3257,7 +3257,7 @@ mod linear_tests {
         let mut want = vec![0.0; g.raw().len()];
         gl.download_state(&mut want).unwrap();
         gl.to_z4c().unwrap();
-        let zf = numerical_relativity::z4c::Z4C_FIELDS;
+        let zf = numerical_relativity::spacetime::z4c::Z4C_FIELDS;
         let mut img_want = vec![0.0; n * n * n * zf];
         gl.z.download_state(&mut img_want).unwrap();
         gl.weyl().unwrap();
@@ -3318,13 +3318,13 @@ mod linear_tests {
             assert_eq!(nd, 0);
         }
         let g = test_grid(n, h);
-        let sphere = numerical_relativity::sphere::SphereQuadrature::new(2.0, 8);
+        let sphere = numerical_relativity::analysis::sphere::SphereQuadrature::new(2.0, 8);
         let nodes: Vec<[f64; 3]> = sphere.nodes.iter().map(|q| q.x).collect();
         let mut res = Vec::new();
         for low in [false, true] {
             let mut gl = GpuLinear::with_storage(n, h, g.raw(), low).unwrap();
             gl.to_z4c().unwrap();
-            let mut zs = vec![0.0; n * n * n * numerical_relativity::z4c::Z4C_FIELDS];
+            let mut zs = vec![0.0; n * n * n * numerical_relativity::spacetime::z4c::Z4C_FIELDS];
             gl.z.download_state(&mut zs).unwrap();
             gl.weyl().unwrap();
             let id = gl.z.register_sphere(&nodes).unwrap();
@@ -3336,8 +3336,8 @@ mod linear_tests {
     }
 
     /// The CPU map of the linear runner (copied, as that closure is private).
-    fn cpu_z4c_image(lin: &LinearGrid) -> numerical_relativity::z4c_grid::Z4cGrid {
-        use numerical_relativity::linear::{sym_index, OFF_H, OFF_P};
+    fn cpu_z4c_image(lin: &LinearGrid) -> numerical_relativity::spacetime::z4c_grid::Z4cGrid {
+        use numerical_relativity::spacetime::linear::{sym_index, OFF_H, OFF_P};
         let (n, h) = (lin.n(), lin.h());
         let raw = lin.raw();
         let lower = |p: usize, off: usize| -> [f64; 10] {
@@ -3375,7 +3375,7 @@ mod linear_tests {
                 0.0
             }
         };
-        let mut g = numerical_relativity::z4c_grid::Z4cGrid::new(n, h, numerical_relativity::z4c_grid::Z4cBoundary::Sommerfeld);
+        let mut g = numerical_relativity::spacetime::z4c_grid::Z4cGrid::new(n, h, numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| {
             let p = idx(x);
             let mut gam = [0.0; 6];

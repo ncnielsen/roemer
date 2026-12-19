@@ -13,9 +13,9 @@
 //!
 //! `cargo test --release -p numerical-relativity --test convergence_formulations -- --nocapture`
 
-use numerical_relativity::testbeds::{run, Testbed, TestbedGauge, TestbedRun};
-use numerical_relativity::z4c::{Formulation, Gauge, Z4cParams, Z_CHI, Z_GT};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::spacetime::testbeds::{run, Testbed, TestbedGauge, TestbedRun};
+use numerical_relativity::spacetime::z4c::{Formulation, Gauge, Z4cParams, Z_CHI, Z_GT};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// The error of the last output (T = 1) of a testbed run.
 fn testbed_error(test: Testbed, rho: usize, formulation: Formulation, kappa1: f64) -> f64 {

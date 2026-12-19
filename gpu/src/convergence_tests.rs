@@ -23,11 +23,11 @@
 use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;
 use crate::refine_tree::GpuRefinedTree;
-use numerical_relativity::fluid_options::FluidOptions;
-use numerical_relativity::fluid_tree::FluidTree;
-use numerical_relativity::refinement_tree::RefinedTree;
-use numerical_relativity::z4c::{Gauge, Z4cParams, Z_CHI, Z_GT};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::hydro::fluid_options::FluidOptions;
+use numerical_relativity::hydro::fluid_tree::FluidTree;
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::spacetime::z4c::{Gauge, Z4cParams, Z_CHI, Z_GT};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 #[path = "../../solver/tests/common/teukolsky.rs"]
 mod teukolsky;
@@ -161,7 +161,7 @@ fn gpu_teukolsky_wave_through_a_refinement_interface_converges() {
 /// The free-streaming pulse on the fluid tree: one box of `n` points (half-width 1.2), a static fluid at ρ = 10⁻⁸
 /// in flat space (Cowling), M1 with every process off; the pulse in ν_e.
 fn m1_pulse_tree(n: usize) -> FluidTree {
-    use numerical_relativity::m1::{Initial, M1};
+    use numerical_relativity::hydro::m1::{Initial, M1};
     let h = 2.4 / (n - 1) as f64;
     let mut t = RefinedTree::new(vec![vec![(Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), [0.0; 3])]]).unwrap();
     t.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
@@ -169,14 +169,14 @@ fn m1_pulse_tree(n: usize) -> FluidTree {
     let rho = 1e-8;
     // the table's cold part p = K ρ² (K = 100) with a little heat
     let mut f = FluidTree::new(t, FluidOptions::new(eos, 1e-10), |_| [rho, 0.0, 0.0, 0.0, 1.1 * 100.0 * rho * rho], Z4cParams::default(), 0.1, true).unwrap();
-    f.set_ye_with(|_, rho, lt| numerical_relativity::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
-    let off = numerical_relativity::neutrinos::Leakage { beta: false, pair: false, plasmon: false, bremsstrahlung: false, ..Default::default() };
+    f.set_ye_with(|_, rho, lt| numerical_relativity::hydro::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+    let off = numerical_relativity::hydro::neutrinos::Leakage { beta: false, pair: false, plasmon: false, bremsstrahlung: false, ..Default::default() };
     f.enable_m1(M1 { initial: Initial::Zero, rates: off, ..Default::default() }).unwrap();
     let fl = &mut f.fluids[0][0];
     for p in 0..fl.rad.len() {
         let e = m1_pulse_exact(fl.centre_of(p), 0.0);
         let r = &mut fl.rad[p];
-        *r = [0.0; numerical_relativity::m1::NR];
+        *r = [0.0; numerical_relativity::hydro::m1::NR];
         r[0] = e;
         r[1] = e;
         r[2] = e * std::f64::consts::FRAC_1_SQRT_2;

@@ -55,7 +55,7 @@ impl Drop for Cluster {
 /// A series: name, column names, the data by column.
 type Series = (String, Vec<String>, Vec<Vec<f64>>);
 
-/// An HDF5 file in the layout of `numerical_relativity::output::RunOutput` (a group per series with a "columns"
+/// An HDF5 file in the layout of `numerical_relativity::run::output::RunOutput` (a group per series with a "columns"
 /// attribute, a float64 dataset per column).
 fn write_h5(path: &Path, series: &[Series]) {
     use hdf5_pure::{AttrValue, FileBuilder};

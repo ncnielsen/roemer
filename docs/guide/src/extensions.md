@@ -29,7 +29,7 @@ Before you write one, check whether you need to. Often you don't:
 
 ## The interface
 
-The whole interface is one trait. An extension implements `numerical_relativity::extension::Extension`:
+The whole interface is one trait. An extension implements `numerical_relativity::run::extension::Extension`:
 
 | Method | What it does |
 |---|---|
@@ -65,7 +65,7 @@ connects them to `roemer`:
 #     pub fn parse(_text: &str) -> Result<Spec, String> { todo!() }
 #     pub fn run(_spec: &Spec, _out: &std::path::Path, _name: &str, _log: impl FnMut(&str)) -> Result<(), String> { todo!() }
 # }
-use numerical_relativity::extension::Extension;
+use numerical_relativity::run::extension::Extension;
 use std::path::Path;
 
 pub struct MyStudy;
@@ -96,7 +96,7 @@ To use your extension, you build your own copy of `roemer` with it. That's easie
 ```rust,no_run
 # mod my_study {
 #     pub struct MyStudy;
-#     impl numerical_relativity::extension::Extension for MyStudy {
+#     impl numerical_relativity::run::extension::Extension for MyStudy {
 #         fn name(&self) -> &'static str { "my-study" }
 #         fn about(&self) -> &'static str { "" }
 #         fn claims(&self, _text: &str) -> bool { false }
@@ -147,7 +147,7 @@ Often a study needs only one new piece in otherwise ordinary runs: its own initi
 measurement. Since 0.10 an extension adds such pieces to format-2 run files, which then check, run, checkpoint,
 resume and branch like any other: there is one run loop, and the pieces plug into it.
 
-The pieces a program knows are held in a **registry** (`numerical_relativity::registry::Registry`). The built-in
+The pieces a program knows are held in a **registry** (`numerical_relativity::run::registry::Registry`). The built-in
 ones (the tables `[grid]`, `[gauge]`, …, the initial-data kinds `flat`, `punctures`, `tov`, …, the observers
 `constraints`, `horizon`, …) are entries in it too. An extension adds its own in `register`; a name that the
 package or another extension already registered stops the program at start with both owners named:
@@ -173,10 +173,10 @@ needs is written there as `"[name]"`, as the built-in `neutrinos` observer requi
 Here is a complete extension that registers a table, an initial-data kind and an observer:
 
 ```rust,no_run
-use numerical_relativity::extension::Extension;
-use numerical_relativity::matter::{Matter, Maxwell};
-use numerical_relativity::refinement_tree::RefinedTree;
-use numerical_relativity::registry::*;
+use numerical_relativity::run::extension::Extension;
+use numerical_relativity::spacetime::matter::{Matter, Maxwell};
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::run::registry::*;
 use numerical_relativity::run::{ObserveCx, Observer, SystemView};
 use std::sync::Arc;
 
@@ -207,7 +207,7 @@ struct DivE { radius: f64 }
 impl Observer for DivE {
     fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
         let SystemView::Tree(v) = cx.view else { return Err("div_e observes refinement boxes".into()) };
-        let c = numerical_relativity::maxwell::em_constraints(&v.r.levels[0][0].grid, [0.0; 3], self.radius);
+        let c = numerical_relativity::fields::maxwell::em_constraints(&v.r.levels[0][0].grid, [0.0; 3], self.radius);
         Ok(Some(vec![cx.t, c.div_e_rms, c.div_e_max]))
     }
 }
@@ -218,7 +218,7 @@ pub struct MyLight;
 impl Extension for MyLight {
     fn name(&self) -> &'static str { "my-light" }
     fn about(&self) -> &'static str { "light on the boxes of format-2 runs" }
-    fn register(&self, r: &mut Registry) -> Result<(), String> {
+    fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         r.section(SectionEntry { table: "light", keys: &[], systems: VACUUM, gpu: true, doc: "Maxwell on every box",
                                  build: Some(|_t| Ok(Box::new(Light))) })?;
         r.initial_data(InitialDataEntry {
@@ -296,11 +296,11 @@ for bit.
 From your own Rust code, parse with the program's registry and pass it to the runner:
 
 ```rust,no_run
-# fn f(text: &str, exts: &[&dyn numerical_relativity::extension::Extension]) -> Result<(), String> {
-use numerical_relativity::registry::Registry;
-use numerical_relativity::runner::{run_with, RunOptions};
+# fn f(text: &str, exts: &[&dyn numerical_relativity::run::extension::Extension]) -> numerical_relativity::Result<()> {
+use numerical_relativity::run::registry::Registry;
+use numerical_relativity::run::runner::{run_with, RunOptions};
 let reg = std::sync::Arc::new(Registry::with(exts)?);
-let rf = numerical_relativity::runfile::parse_with(text, &reg)?;
+let rf = numerical_relativity::run::runfile::parse_with(text, &reg)?;
 println!("{}", reg.describe(&rf));
 run_with(&rf, "run", std::path::Path::new("results"), &[], &RunOptions::default().registry(reg.clone()), |l| println!("{l}"))?;
 # Ok(())
