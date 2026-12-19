@@ -490,23 +490,27 @@ cargo run --release -p numerical-relativity --example tov_oscillation -- cowling
 python3 benchmarks/tools/tov_frequency.py cowling.txt 50
 ```
 
-Reference values for this star (mode calculations): F-mode 2.706 kHz and first overtone H1 4.547 kHz
-with the spacetime fixed, F-mode 1.458 kHz coupled to Einstein's equations.
+Reference values for this star with the spacetime fixed: F-mode 2.686 kHz and first overtone H1 4.549 kHz, from the linear equation of
+its radial modes (`benchmarks/tools/tov_cowling_modes.py` solves it; no simulation). Values in the literature differ from it by up to 0.7%:
+2.701 and 2.696 (Font et al. 2002, Table I, nonlinear codes), 2.684 (arXiv:1011.3010, a 3D code; it cites 2.706, which this guide used before). Coupled to Einstein's equations: F-mode 1.458 kHz (arXiv:1011.3010).
 
 | Grid spacing h | F, spacetime fixed | H1, spacetime fixed | F, coupled to Z4c |
 |---|---|---|---|
-| 0.5 | 2.567 kHz (−5.1%) | 4.271 kHz (−6.1%) | 1.457 kHz (−0.1%) |
-| 0.375 | 2.624 kHz (−3.0%) | 4.362 kHz (−4.1%) | 1.472 kHz (+1.0%) |
-| 0.25 | 2.686 kHz (−0.7%) | 4.463 kHz (−1.8%) | — |
+| 0.5 | 2.567 kHz (−4.4%) | 4.271 kHz (−6.1%) | 1.457 kHz (−0.1%) |
+| 0.375 | 2.624 kHz (−2.3%) | 4.362 kHz (−4.1%) | 1.472 kHz (+1.0%) |
+| 0.25 | 2.686 kHz (0.0%) | 4.463 kHz (−1.9%) | — |
 
-The fixed-spacetime frequencies approach the reference values monotonically as the grid is refined, and
-at the finest grids both cases are within 1%, as for the established 3D codes (2.684 and 1.440 kHz as
+The fixed-spacetime frequencies rise towards the reference values as the grid is refined, and
+at the finest grids the F-mode is within 1% in both cases, as for the established 3D codes (2.684 and 1.440 kHz as
 measured in arXiv:1011.3010). With CCZ4 instead of Z4c (`[evolution] formulation = "ccz4"`), the coupled star at
 h = 0.5 gives F = 1.439 kHz (Z4c: 1.457), so the two formulations agree within the truncation error of the
 grid.
 
-The convergence is about first order. That's not a flaw peculiar to this software: the star's surface, where
-the density drops to the atmosphere, limits it, as in every finite-volume code.
+These uniform-grid values come from the spectrum of a small excitation by the truncation error; that the F-mode at h = 0.25 equals the reference is
+partly luck, since the three values do not yet level off. The convergence test excites the mode on purpose, on two refinement levels, and fits F and H1
+together over five periods: 2.360, 2.617 and 2.671 kHz at finest spacing 1, 0.5 and 0.25, second order, extrapolated 2.685 kHz (see
+[Validation](validation.md)). Two things bias such a measurement: over a few periods the overtones pull a fit of one sinusoid (0.55 % low over two periods), and the
+reference must be this star's linear mode.
 
 ## When the star collapses to a black hole
 
