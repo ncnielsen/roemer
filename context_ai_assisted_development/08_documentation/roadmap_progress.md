@@ -970,6 +970,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 19 Dec 2026, 08:01: 0.11 generalized harmonic + excision done (feat/gh-excision 3c16340): second-order GH with damping, gauge wave 4.00, excised Schwarzschild stable to 100M, Gundlach et al. damping rates reproduced (D33), CPU = GPU (GH1–GH3); open: moving excision, D33 for excised Kerr–Schild only qualitative — for the Author. 0.12 CCE gate run done on the 4090 (series-name mismatch worked around with --series). B5 + B9 and the first D30 set merged into main.
 - 19 Dec 2026, 07:15: the Author approved: (1) sGB's D33 validation reproduces East & Ripley Fig. 2 within 2 % of the horizon-averaged scalar; (2) MC prolongation as the run-file default from 0.10 (Breaking; `prolongation = "minmod"` keeps the old numerics; old checkpoints resume as started; the merger benchmark moves to MC).
 - 19 Dec 2026, 06:32: D38 (the Author): iconia hosts coding going forward (a second session there runs the heavy coding helpers by the handover's rules; the laptop session coordinates). Handover written (handover_iconia_session.md) and the coordination file created; the Author starts the iconia session in a few hours.
 - 19 Dec 2026, 06:25: D36 extended (the Author): every ETA/status report ends with a releases table, after the coding and computing tables.
