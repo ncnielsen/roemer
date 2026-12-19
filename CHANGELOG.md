@@ -36,6 +36,69 @@ Work for release 0.11, merged after 0.10 is published.
 ## [Unreleased]
 
 ### Breaking
+- **Module groups and a prelude** (interface cleanup B9): the core crate's 50 top-level modules are grouped into
+  seven, the files moved with their history. `use numerical_relativity::prelude::*;` brings the common types
+  (`Error`, `Result`, `Z4cGrid`, `Z4cBoundary`, `Z4cParams`, `Formulation`, `Gauge`, `Lapse`, `Shift`, `Matter`,
+  `StressEnergy`, `RefinedTree`, `Fluid3d`, `Tov`, `FluidTree`, `FluidOptions`, `Eos`, `Puncture`, `BowenYork`,
+  `RunFile`, `RunOptions`, `Registry`, `Extension`, `RunOutput`, `Simulation`, `Evolver`, `CheckpointConfig`). The
+  old paths keep working for this release and go in 0.11 (each old module is a deprecated alias of its new place,
+  hidden from the documentation; the compiler cannot warn on items reached through a deprecated module, so check
+  this list):
+
+  | 0.9 path | 0.10 path |
+  |---|---|
+  | `z4c`, `z4c_grid`, `matter`, `boundary`, `linear`, `testbeds` | `spacetime::…` |
+  | `refinement_tree`, `refinement` | `mesh::…` |
+  | `fluid`, `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_scheme`, `fluid_options`, `fluid_budget`, `eos`, `mhd`, `m1`, `neutrinos`, `tracers`, `failure` | `hydro::…` |
+  | `maxwell`, `complex_scalar`, `proca` | `fields::…` |
+  | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `poisson`, `multigrid` | `initial_data::…` |
+  | `initial_data::{solve_with_momentum, solve_with_momentum_using, solve_time_symmetric, conformal_energy_density, MomentumData, TimeSymmetricData}` | `initial_data::einstein_maxwell::…` (the old paths still resolve) |
+  | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` | `analysis::…` |
+  | `runfile`, `runner`, `registry`, `checkpoint`, `simulation`, `output`, `extension` | `run::…` |
+
+  - **Renamed, the old names deprecated aliases until 0.11** (the names clashed between modules):
+    `refinement_tree::Criterion` → `mesh::refinement_tree::RefineCriterion`; `tracers::Criterion` →
+    `hydro::tracers::UnboundCriterion`; `tracers::Sample` → `hydro::tracers::TracerSample`; `lorene::Sample` →
+    `initial_data::lorene::ImportedPoint`; `refinement_tree::Shift` (a box's move) → `mesh::refinement_tree::BoxMove`;
+    `xcts::ScalarField` (a free-data function) → `initial_data::xcts::ScalarFn`. The gauge's `z4c::Shift` and the
+    matter `matter::ScalarField` keep their names.
+  - The facade crate `roemer` re-exports the new layout (`roemer::spacetime::…`, `roemer::prelude`); the GPU crate,
+    `roemer`, the Python package, the cluster tool and the two studies' crates use the new paths. Behaviour, run files,
+    checkpoints and outputs are unchanged (the golden digests are the same).
+- **One error type, `numerical_relativity::Error`** (interface cleanup B5), in place of `Result<_, String>` on the
+  public surface. A `#[non_exhaustive]` enum with a variant per kind: `RunFile`, `InitialData`, `Eos`, `Checkpoint`,
+  `Device`, `Output`, `Waveform`, `Numerics { message, offending_box }`, `Extension`, `Io`, `Config`,
+  `Unsupported`, `Other(String)`; `numerical_relativity::Result<T>`. `Display` prints the message exactly as the
+  `String` before (every output's `result` attribute, the logs and the golden digests are unchanged); `prefixed`,
+  `or_kind`, `message`, `offending_box`; `From<String>` (as `Other`) and `From<Error> for String`, so code on
+  `String` errors still calls the functions with `?`. See the guide, *Using the library*, *Errors*.
+  - Migrated: `runfile::{parse, parse_with, check_observer, check_evolution}`, `EosSpec::build`; the registry's
+    `validate`, `check_layout`, `build`, `check_pieces`, `check_observer`, `initial_data_of`, `physics_of`,
+    `matter_of`, `with`, `as_owner` and the registration functions (`Extension::register` returns
+    `numerical_relativity::Result<()>`); `runner::{run, run_with, validate, check_layout, build, build_with,
+    build_fluid_tree}`; the `runner::Backend` trait and the `StarStepper`, `RefinedStepper`, `RefinedFluidStepper`
+    traits; the run loop (`run::drive`, `launch`, `save_checkpoint`, `run::resume::{open, check_resume,
+    restore_all, branch}`, `Opened::{f64s, output, check_system}`; `StepFailure` holds an `error: Error` in place of
+    `message: String`, and `System::on_non_finite` returns an `Error`); `output::RunOutput::{read, write}`,
+    `waveforms::analyse`; `FluidTree::step`; the initial-data solvers `BowenYorkData::{solve,
+    solve_with_boundary}`, `TwoPunctures::solve`, `xcts::solve`, `BosonStar::solve`, `ProcaStar::{solve,
+    with_frequency}`, `LoreneData::{read, load}`, `fuka::RawFuka::read`; `PiecewisePolytrope::builtin`,
+    `eos::tabulated::{load, Table::read}`; the GPU crate's `GpuBackend`, its steppers and `GpuFluidTree::step`;
+    `roemer::cli::run_format_2{,_from,_with}` (exit codes unchanged). `checkpoint::Error` stays as the container's
+    detail and converts with `From`.
+  - `simulation::Error` is now `numerical_relativity::Error` (re-exported): `Error::Config(m)` is
+    `Error::config(m)` (`Config { message }`), `Backend` is `Device` (`simulation::backend_error`), `Checkpoint(m)`
+    is `Checkpoint { message }`; the texts are as before.
+  - The failure snapshot names the failing box from the error (`Error::in_box`, `StepFailure::offending_box` now
+    filled), no longer by parsing `box (l, i)` out of the message: `failure::offending_box(ft, named)` and
+    `failure::snapshot_failure(…, message, named, …)` take the box.
+  - Python: the exception class comes from the error's variant (`_core.kind_of`), no longer from its message
+    (`classify_run_error` is gone). A GPU stepper that cannot be made is now a `DeviceError` (was `RunError`), an
+    output that cannot be written an `OutputError`.
+  - Still on `String` (internal or next): the solvers' inner functions, `FluidTree`'s other methods, the
+    `InitialData` and `Physics` traits of extensions, `Extension::{check, run, convert, prepare}`, the GPU crate's
+    driver-level functions, `checkpoint::identity`, `lorene`/`fuka` helpers besides `read`/`load`, the `to_prim`
+    recoveries.
 - **`fluid3d::Atmosphere` has two new public fields**, `rho_floor` and `temperature_power` (both `Option<f64>`, None
   by default): struct literals need them or `..Atmosphere::default()`; `Atmosphere::gpu_params` returns nine values
   (the GPU's `ATM_LEN` is 9). With a tabulated EOS, a `profile` that falls below the table's lowest density within
@@ -60,6 +123,35 @@ Work for release 0.11, merged after 0.10 is published.
     star case (`studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml`; its references unchanged) and
     the CPU analogue of the benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`, whose recorded
     "today's default" was the reset). The benchmark's run files already set `"keep_density"`.
+- **`[fluid] prolongation = "mc"` is the default of refined fluid runs** (a change of the numerics; D30 finding of
+  19 Dec 2026). The ghost cells of a refined box (at every Runge–Kutta stage) and the cells a box gains when it
+  moves or is rebuilt are filled from the parent with monotonized-central (MC) slopes, scaled down together by one
+  factor so that no child leaves the range of the parent cell and its 26 neighbours: the conservative linear
+  interpolation of AMReX (`AMReX_MFInterp_3D_C.H`, `mf_cell_cons_lin_interp_mcslope`). The minmod slopes before
+  (Athena++'s prolongation) are one-sided wherever the two differences differ, which left an O(h²) error with a
+  large, non-smooth coefficient in the ghost cells: an oblique wave through a refined box converged at 1.45 with
+  WENO-Z (`convergence_fluid_wave`), now 2.21. Still conservative (the eight children average to the parent, so
+  refluxing and ∫ D, ∫ D Y_e, S_i, τ stay exact to round-off) and positive (no child below the smallest
+  neighbour). The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. Fluids on one
+  level are unaffected. `[fluid] prolongation = "minmod"` gives the earlier numerics bit for bit.
+  - The library's default is unchanged (`fluid_options::FluidOptions::new` keeps minmod, as for the atmosphere);
+    `FluidOptions` has a new public field `prolongation` (`fluid_cells::Prolongation::{Minmod, Mc}`, re-exported as
+    `fluid_options::Prolongation`) and the builder `with_prolongation`; `CellFluid` and `Fluid3d` a public field
+    `prolongation`. `runfile::EvolutionSpec` has new public fields `prolongation` and `prolongation_given` and the
+    method `prolongation_0_9`. The GPU's `fc_ghosts` kernel takes the mode (its last argument) and computes MC with
+    the processor's operations in their order (bit for bit, emulated tests).
+  - Checkpoint identity: version 2 names `prolongation = "mc"` of a refined fluid run only (the identities of runs
+    with minmod, all those before 0.10, are unchanged); version 1 and `EvolutionSpec`'s `Debug` read the file as
+    0.9 did. `solver/tests/golden/identity_v2.txt` is re-recorded for the refined star files without the key and the
+    `fluid:*` files (two levels), and only for them (the hash of each with minmod is the recorded one).
+  - Resuming: a run file without the key that resumes its own checkpoint written with minmod (a 0.9 checkpoint, or
+    one of a 0.10 build whose identity has no `prolongation`) continues with minmod, with a line in the log
+    (`run::resume::as_started`, which now handles both changed defaults).
+  - Run files that must keep their recorded numbers set `prolongation = "minmod"`: the golden corpus's five refined
+    star cases (`solver/tests/golden/mod.rs`; digests and fixtures unchanged) and the CPU analogue of the merger
+    benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`). The release integration test has no
+    refined fluid case. The merger benchmark's run files (`bns_g2_45km_*.toml`) don't name the key and
+    take MC; a checkpoint of theirs written before continues with minmod.
 - **Einstein parameters as types** (interface cleanup B6): `z4c::Z4cParams` is now `{ formulation, damping, gauge,
   ko_shift_weight }`. `Scheme` is renamed `Formulation` (`z4c::Scheme` stays one release as a deprecated alias), κ₁
   and κ₂ are `Damping { kappa1, kappa2 }`, and the five booleans `evolve_lapse`, `harmonic`, `evolve_shift`,
@@ -182,6 +274,80 @@ Work for release 0.11, merged after 0.10 is published.
     passes the registry to the run loop (`roemer::cli::run_format_2_with`), the reader's notes are progress lines, and
     a GPU file on a machine without a GPU is a warning of `check`.
 ### Added
+- **Convergence tests on problems with known answers (D30, the convergence audit's gaps 2, 3, 5, 6, 8, 9)**, regular
+  unless noted, orders measured on 4 threads (guide, "What the tests guarantee"):
+  - `solver/tests/convergence_formulations.rs`: the gauge wave (also damped, κ₁ = 0.1), the shifted gauge wave, the
+    linear wave, polarised Gowdy (both directions), the Teukolsky wave and robust stability for **all four
+    formulations** (Z4c, CCZ4, Z4cc, BSSN; CCZ4 and Z4cc had only pointwise identities): 3.99, 3.94–3.99, 3.89
+    against 4 (the linear wave 3.1–3.5 at round-off).
+  - `solver/tests/convergence_boson_star.rs`: the complex scalar field's right-hand side on the exact stationary
+    boson star (∂ₜφ = iωφ, the port of Proca's test) 3.81, a massive Klein–Gordon plane wave 3.98, against 4.
+  - `m1::convergence_tests`: the homogeneous sphere against the exact transport solution (inside the sphere, Δx =
+    0.2/0.1) 1.10 against 1, with the cells' volume fraction inside the sphere (three grids and self-convergence:
+    ignored, ~15 min); free-streaming pulses along an axis (1.55 → 1.84 from 6 to 51 cells per width, 2
+    asymptotically: the limiter takes the first-order flux at extrema) and oblique (1.53).
+  - `solver/tests/convergence_refinement.rs`: the exact moving feature through a fixed refined box, measured
+    on both levels as it crosses the box: 2.60–3.68 at h0 = 0.4/0.2 (pre-asymptotic on the fine level; asserted > 2.5)
+    and 3.39–3.66 at h0 = 0.2/0.1 (ignored, ~20 min; asserted > 3).
+  - `solver/tests/convergence_puncture.rs` (ignored; M/8 took 12 min on 4 threads under load, the M/16 run some
+    hours on the laptop: for the 32-thread machine): a single moving puncture, M_irr at t = 15 M with finest M/8,
+    M/12, M/16, asserted order > 2.5 (the recorded run: 3.5).
+  - `gpu/src/convergence_tests.rs`: the Teukolsky wave (3.91), the Teukolsky wave through a refinement interface
+    (5.00, the coarse grid pre-asymptotic) and an oblique free-streaming M1 pulse through a fluid box (1.48) on the
+    GPU path, each also equal to the processor bit for bit on the coarser grid (emulated; on a card:
+    `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib convergence_tests`).
+  - The ignored refinement tests assert order > 3 instead of a factor 4 (nested boxes measured 4.60, moving box
+    5.94, two chains 3.24).
+- **Convergence tests on problems with known answers for the 0.10 modules** (decision D30, the convergence audit's
+  gaps 1, 4, 7, 10 and 13; D31 for the TOV star). Regular tests, each asserting the measured order (orders and
+  findings in the guide's chapter "What the tests guarantee"):
+  - the production 3D fluid updates on an oblique density wave (`Fluid3d`, `FluidTree` on one level and through a
+    refined box; MC 2.1, WENO-Z 5.3–5.9; through a refined box WENO-Z only 1.47, a finding: the minmod-limited ghost
+    prolongation) and Michel accretion onto a Schwarzschild black hole in Kerr–Schild coordinates (spacetime fixed,
+    hydro-excision; 2.04);
+  - GRMHD: the circularly polarised Alfvén wave along (1, 2, 0)/√5, periodic in 2D and on the refinement tree in 3D;
+  - the tabulated EOS on synthetic tables that trilinear interpolation does not reproduce exactly (interpolation and
+    temperature inversion: 2.0);
+  - shock tubes at 100–800 cells (L1 rates 0.5–0.94; MB1 with WENO-Z at 0.5, a finding);
+  - the stable TOV star's radial F-mode against Font et al. 2002 (coarse grid regular, the convergence runs ignored);
+  - the horizon finder's orders asserted (Schwarzschild M_irr 3.96; Kerr J₃, M₄), and the cause of the 3.28 of the
+    puncture data with matter recorded (the coarse grid; 3.72 from n = 49 to 97).
+  - GPU (emulated or a card): the same problems through `GpuFluid`, `GpuFluidTree` (hydrodynamics, Michel, the
+    Alfvén wave, the TOV star) and the EOS device functions: equal to the processor bit for bit on the coarsest grid,
+    the order measured on the GPU (`gpu/src/convergence_tests.rs`, `gpu/src/eos/tests/convergence.rs`).
+  - New public module `convergence`: the exact solutions (entropy wave, Michel flow, Kerr–Schild Schwarzschild,
+    Alfvén wave, the synthetic table, the TOV layout and the frequency fit), shared by the processor's and the GPU's
+    tests.
+- **Out-of-core refinement trees for stars on the GPU** (roadmap 0.10: "large merger runs fit one graphics card and an
+  ordinary PC's memory"; ported from the unmerged branch `feat/out-of-core-trees` onto the one run loop and the
+  refined fluid tree with the magnetic field, the table's Y_e and temperature, leakage and M1). `[device]
+  out_of_core = "auto"` (format 3; with `kind = "gpu"`, stars on refinement trees) pools the Runge–Kutta work arrays,
+  the states boxes keep for their children's ghost cells, the flux registers and the evolving spacetime's cell
+  metric, so they exist once per level instead of once per box, and when the tree still does not fit the card keeps
+  its coarse boxes in pinned host memory: a plan (module `run::residency`) keeps the boxes that step most often on the
+  card, the finest level first, while its estimate fits the budget (the card's free memory less 1 GB, or
+  `memory_budget_gb`), and is made again whenever boxes move or merge. A box in host memory is copied onto the card
+  for its step, for its children's steps (its states before and after its step), for the restriction and refluxing
+  into it and for its primitives; only what changed goes back. Same kernels in the same order: the results equal
+  in-core and the processor's bit for bit, and checkpoints are unchanged (the keys are outside the checkpoint
+  identity), so a run resumes with or without them. Without the key every run is as before. `roemer check` reports
+  the plan at the start and after the chains' boxes merge, with the streaming it estimates per coarse step; the
+  run's log names the plan at the start and whenever it changes, and at the end what was streamed. Vacuum trees
+  (`GpuRefinedTree`) are not yet ported (the key is refused for them). Tests: GR34 (the frontier physics, table, M1
+  and the field coupled to Z4c, on three levels whose chain boxes move and merge: in-core, out of core with every box
+  on the card, a mixed plan and every box in host memory, every value equal to the processor's after every step),
+  GR35 (the memory estimate equals what the emulated card allocates, before and after the merger; out of core the
+  peak stays within the plan), GR36 (the frontier combination from a run file with the key, three budgets, stopped
+  and resumed, output equal to the processor's), the planner and the run-file keys. The `emulate` feature now models
+  copies to and from pinned host memory as asynchronous (a download reaches host memory only at a synchronize) and
+  fills the pool's buffers with NaN, and counts the bytes the emulated card holds.
+- **`roemer check`'s GPU memory of refined fluid runs counts every buffer** (it missed the table's Y_e and
+  temperature, the M1 radiation, its registers and work arrays, the field's vertex metric, the table itself and the
+  driver's context): for the frontier study's coarse run it said 11.5 GB where the RTX 4090 showed 16.4 GB at the
+  start; it now says 16.4 GB (16.0 GB of buffers and table, 0.4 GB context), and 23.7 GB after the stars' finest
+  boxes merge into one of 137³ (24.2 GB at the merger itself, where in-core the old boxes still exist while the new
+  one is made), close to the card's 24 GiB; that run stopped there (t = 2792), out of the card's memory. With `out_of_core = "auto"` the merged layout needs about
+  20.35 GB of buffers with every box on the card and nothing streamed (see the guide's "Refinement trees larger than the card").
 - **The frontier study's gaps** (`studies/frontier-bns`, Wen et al. 2026, arXiv:2605.30548):
   - `[neutrinos]` (M1 and leakage) with `[initial_data] kind = "fuka"` and a tabulated `[fluid.eos]` (refused
     before: only `tov` and `stars` were accepted). The cells start in the table's cold β-equilibrium at its
@@ -561,6 +727,13 @@ Work for release 0.11, merged after 0.10 is published.
   so (comments only; no key changed). The entries below are left as written.
 
 ### Fixed
+- Refined fluids: the coarse–fine interface converges at second order with the fifth-order reconstructions (the
+  MC prolongation, now the run files' default; see Breaking). With the minmod prolongation an oblique wave through
+  a refined box converged at 1.45–1.47 with WENO-Z, below the 2 of the interface's operators (D30 finding of
+  19 Dec 2026). The convergence test now starts the tree's cells with the wave's cell means and measures against
+  them (`convergence::wave_tree`, `wave_error_tree`, `EntropyWave::cell_mean`): with centre values the restriction
+  (the mean of eight children) is itself an O(h²) step and set the order whatever the prolongation (1.68–1.83 for
+  every prolongation tried). Measured: WENO-Z 2.21 (asserted above 1.8), MC 2.19 (was 2.11).
 - GPU: the cell a failed primitive recovery names ("con2prim failed inside the matter …, first at (x, y, z)") is
   now the one the processor names on a real card too. The kernels kept whichever failing thread wrote first, so a
   card running cells in parallel could name another failing cell than the processor and the emulator, which meet

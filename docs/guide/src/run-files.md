@@ -139,6 +139,8 @@ kappa2 = 0.0
 
 [device]                 # where the run is computed; not part of the run's identity: a checkpoint resumes on either
 kind = "cpu"             # or "gpu": the same results bit for bit, through roemer
+# out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
+# memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 
 [[observe]]
 kind = "horizon"
@@ -189,6 +191,8 @@ gamma_th = 1.75          # with an eos: the thermal part p_th = (gamma_th − 1)
 reconstruction = "mc"    # "mc" (default), "wenoz", "ppm" or "mp5"
 riemann = "hlle"         # "hlle" (default) or "hllc"
 positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
+prolongation = "mc"      # refined grids: how a box's ghost cells come from its parent; "mc" (default since
+                         # 0.10) or "minmod" (the releases before, bit for bit); see the fluids page
 excision_lapse = 0.2     # inside a black hole formed by collapse: the fluid is held at the atmosphere
                          # where the lapse is below this, inside the apparent horizon; 0 turns it off
 
@@ -503,7 +507,10 @@ when the boxes changed); stepping stays on the GPU and the results equal the pro
 
 **GPU.** `[device] kind = "gpu"` runs flat, puncture, TOV, XCTS, boson-star and Proca-star runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
 Every observer, checkpoint and resume gives the processor's results to the last bit. An extension's initial-data
-kinds run on the processor unless their entry declares GPU support.
+kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, `out_of_core = "auto"` pools
+the work arrays and lets a tree that is larger than the card keep its coarse boxes in host memory, with the same
+results; `memory_budget_gb` sets the card's memory to plan the tree for (see
+[GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)).
 
 **Pieces from extensions** (since 0.10). A program built with extensions reads more than the tables, kinds and
 observers listed here: an extension can register an `[initial_data] kind`, a top-level table of its own (for

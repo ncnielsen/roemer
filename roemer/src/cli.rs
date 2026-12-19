@@ -49,12 +49,12 @@
 //!                                    compare NAME | compare DIR DIR (crate `numerical-relativity-cluster`)
 //! ```
 //!
-//! Run files: format 3 (any evolution the package can do, `numerical_relativity::runfile`; format 2 is read as its
-//! upgrade to format 3, with a note), one HDF5 output per run. Other run files are read by extensions (`numerical_relativity::extension::Extension`),
+//! Run files: format 3 (any evolution the package can do, `numerical_relativity::run::runfile`; format 2 is read as its
+//! upgrade to format 3, with a note), one HDF5 output per run. Other run files are read by extensions (`numerical_relativity::run::extension::Extension`),
 //! compiled in: `roemer` has each of the repository's extensions behind a cargo feature, and any program can call
 //! [`main_with`] with its own list.
-pub use numerical_relativity::extension::{Extension, Prepared};
-pub use numerical_relativity::registry::Registry;
+pub use numerical_relativity::run::extension::{Extension, Prepared};
+pub use numerical_relativity::run::registry::Registry;
 use std::path::{Path, PathBuf};
 
 /// The git commit this binary was built from (build.rs), for the outputs' provenance.
@@ -96,46 +96,47 @@ fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads:
 
 /// Run one parsed format-2 run file as `roemer run` does: `out/<name>.h5` with the provenance attributes (format,
 /// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `device = "gpu"`),
-/// resumable from `out/checkpoints/`. Progress lines go to `log`.
-pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String> {
+/// resumable from `out/checkpoints/`. Progress lines go to `log`. The error says its kind
+/// ([`numerical_relativity::Error`]); its text is what `roemer run` prints.
+pub fn run_format_2(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
     run_format_2_from(rf, text, name, out, None, log)
 }
 
 /// [`run_format_2`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when
 /// the run has no checkpoint of its own, else it resumes from that).
-pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<(), String> {
+pub fn run_format_2_from(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
     run_format_2_with(rf, text, name, out, from, None, log)
 }
 
 /// [`run_format_2_from`] with the pieces of a program's extensions (`registry`: the registry the file was parsed
-/// with, [`numerical_relativity::runfile::parse_with`]; `None`: the built-in pieces).
-pub fn run_format_2_with(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> Result<(), String> {
+/// with, [`numerical_relativity::run::runfile::parse_with`]; `None`: the built-in pieces).
+pub fn run_format_2_with(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
     if rf.evolution.device == "gpu" && !gpu_usable() {
-        return Err(NO_GPU.into());
+        return Err(numerical_relativity::Error::device(NO_GPU));
     }
     if GIT_COMMIT == "unknown" {
         log(UNKNOWN_COMMIT);
     }
     let version = env!("CARGO_PKG_VERSION");
-    let format = numerical_relativity::runfile::format_of(text).unwrap_or(numerical_relativity::runfile::FORMAT).to_string();
+    let format = numerical_relativity::run::runfile::format_of(text).unwrap_or(numerical_relativity::run::runfile::FORMAT).to_string();
     let attrs = [("format", format.as_str()), ("version", version), ("git_commit", GIT_COMMIT), ("run_file", text)];
     let mut opts = numerical_relativity_gpu::gpu_options().branch_from(from.map(Path::to_path_buf));
     if let Some(r) = registry {
         opts = opts.registry(r);
     }
-    numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
+    numerical_relativity::run::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
 /// Run a GH run file (`[evolution] formulation = "gh"`, release 0.11) as `roemer run` does: `out/<name>.h5` with the
 /// provenance attributes, resumable from `out/checkpoints/`, on the GPU when the file says so.
 pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> Result<(), String> {
-    let gpu = numerical_relativity::gh::runfile::parse(text)?.device == "gpu";
+    let gpu = numerical_relativity::spacetime::gh::runfile::parse(text)?.device == "gpu";
     if gpu && !gpu_usable() {
         return Err(NO_GPU.into());
     }
     let attrs = [("format", "3"), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)];
-    let device: std::sync::Arc<dyn numerical_relativity::gh::run::GhDevice> = std::sync::Arc::new(numerical_relativity_gpu::gh::GhGpu);
-    numerical_relativity::gh::run::run(text, name, out, &attrs, Some(device), 30.0, &mut log)
+    let device: std::sync::Arc<dyn numerical_relativity::spacetime::gh::run::GhDevice> = std::sync::Arc::new(numerical_relativity_gpu::gh::GhGpu);
+    numerical_relativity::spacetime::gh::run::run(text, name, out, &attrs, Some(device), 30.0, &mut log)
 }
 
 /// The warning of a run made by a program that does not know its git commit (built from a copy without git and
@@ -175,22 +176,22 @@ fn skip_reason(out: &Path, name: &str, text: &str, rerun: bool, branching: bool,
 
 fn already_completed(out: &Path, name: &str, text: &str, registry: &Registry) -> Option<String> {
     let path = out.join(format!("{name}.h5"));
-    let o = numerical_relativity::output::RunOutput::read(&path).ok()?;
+    let o = numerical_relativity::run::output::RunOutput::read(&path).ok()?;
     let result = o.attr("result")?;
     let same = |old: &str| {
         old == text || {
-            let parse = |t: &str| numerical_relativity::runfile::parse_with(t, registry).ok();
+            let parse = |t: &str| numerical_relativity::run::runfile::parse_with(t, registry).ok();
             parse(old).is_some_and(|a| parse(text).is_some_and(|b| a == b))
         }
     };
     (result.starts_with("completed") && o.attr("run_file").is_some_and(same)).then(|| format!("{} {result} with this run file: skipped (roemer run --rerun computes it again)", path.display()))
 }
 
-/// `roemer upgrade`: each format-2 file's text in format 3 ([`numerical_relativity::runfile::upgrade`]), checked to read
+/// `roemer upgrade`: each format-2 file's text in format 3 ([`numerical_relativity::run::runfile::upgrade`]), checked to read
 /// as the same run as the original (the same parsed file, so the same checkpoint identities) unless the upgrade left
 /// something out (its notes say what); written in place, or printed with `stdout`. Format-3 files are left as they are.
 fn upgrade(files: &[PathBuf], stdout: bool, registry: &Registry) -> ExitCode {
-    use numerical_relativity::runfile;
+    use numerical_relativity::run::runfile;
     let mut failed = false;
     for f in files {
         let r = (|| -> Result<String, String> {
@@ -346,7 +347,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     }
     // parse everything first: a bad file is found before hours of computing (review C5)
     let mut specs: Vec<(PathBuf, String, &dyn Extension)> = Vec::new();
-    let mut specs2: Vec<(PathBuf, String, numerical_relativity::runfile::RunFile)> = Vec::new();
+    let mut specs2: Vec<(PathBuf, String, numerical_relativity::run::runfile::RunFile)> = Vec::new();
     let mut specs_gh: Vec<(PathBuf, String)> = Vec::new();
     let mut bad = Vec::new();
     for f in &files {
@@ -358,23 +359,23 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 continue;
             }
         };
-        if numerical_relativity::gh::runfile::is_gh(&text) {
+        if numerical_relativity::spacetime::gh::runfile::is_gh(&text) {
             // the GH formulation (0.11) has run files of its own
-            match numerical_relativity::gh::runfile::parse(&text) {
+            match numerical_relativity::spacetime::gh::runfile::parse(&text) {
                 Ok(_) => specs_gh.push((f.clone(), text)),
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
-        } else if numerical_relativity::runfile::is_run_file(&text) {
-            match numerical_relativity::runfile::parse_with(&text, &registry) {
+        } else if numerical_relativity::run::runfile::is_run_file(&text) {
+            match numerical_relativity::run::runfile::parse_with(&text, &registry) {
                 Ok(rf) => {
-                    for n in numerical_relativity::runfile::notes(&text) {
+                    for n in numerical_relativity::run::runfile::notes(&text) {
                         eprintln!("{}: note: {n}", f.display());
                     }
                     specs2.push((f.clone(), text, rf))
                 }
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
-        } else if let Some(p) = match numerical_relativity::extension::claimant(extensions, &text) {
+        } else if let Some(p) = match numerical_relativity::run::extension::claimant(extensions, &text) {
             Ok(p) => p,
             Err(e) => {
                 bad.push(format!("{}: {e}", f.display()));
@@ -408,7 +409,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             let gpu_here = if specs2.iter().any(|(_, _, rf)| rf.evolution.device == "gpu") { Some(gpu_usable()) } else { None };
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
-                println!("{name}: format {}: {}", numerical_relativity::runfile::format_of(text).unwrap_or(3), registry.describe(rf));
+                println!("{name}: format {}: {}", numerical_relativity::run::runfile::format_of(text).unwrap_or(3), registry.describe(rf));
                 // the layout is allocated (not filled) to be checked, the initial data only with --data: a file meant
                 // for a larger machine can be checked here
                 let need = registry.memory_estimate_gb(rf);
@@ -556,7 +557,7 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
     }
     let file = file.ok_or(format!("usage: roemer {cmd} FILE.toml [--out POINTS]"))?;
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-    let rf = numerical_relativity::runfile::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    let rf = numerical_relativity::run::runfile::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
     let Some(spec) = rf.initial_data.imported() else {
         return Err(format!("{}: [initial_data] kind is not \"{kind}\"", file.display()));
     };
@@ -564,11 +565,11 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
         return Err(format!("{}: [initial_data] kind = \"{}\": use roemer {}-points", file.display(), spec.kind(), spec.kind()));
     }
     let out = out.unwrap_or_else(|| Path::new(&spec.file).with_extension("points"));
-    let pts = numerical_relativity::lorene::points_of(&rf)?;
+    let pts = numerical_relativity::initial_data::lorene::points_of(&rf)?;
     if fuka {
-        numerical_relativity::lorene::write_points_in(&out, &pts, numerical_relativity::fuka::km_per_unit())?;
+        numerical_relativity::initial_data::lorene::write_points_in(&out, &pts, numerical_relativity::initial_data::fuka::km_per_unit())?;
     } else {
-        numerical_relativity::lorene::write_points(&out, &pts)?;
+        numerical_relativity::initial_data::lorene::write_points(&out, &pts)?;
     }
     println!("{}: {} points written to {}", name_of(&file), pts.len(), out.display());
     if fuka {
@@ -583,7 +584,7 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
 /// DIR/<test>_rho<ρ>.csv (atomically, at the end; `.partial` while running) and a
 /// `.provenance.txt` with the settings.
 fn testbed(args: &[String]) -> ExitCode {
-    use numerical_relativity::testbeds::{run, Testbed, TestbedGauge, TestbedRow, TestbedRun};
+    use numerical_relativity::spacetime::testbeds::{run, Testbed, TestbedGauge, TestbedRow, TestbedRun};
     use std::io::Write;
     let Some(test) = args.first().and_then(|a| Testbed::parse(a)) else {
         eprintln!("unknown testbed; use robust-stability, linear-wave, gauge-wave-A, shifted-gauge-wave-A (e.g. 0.01), gowdy-expanding or gowdy-collapsing");
@@ -591,7 +592,7 @@ fn testbed(args: &[String]) -> ExitCode {
     };
     let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
     let mut gauge = TestbedGauge::Specified;
-    let mut formulation = numerical_relativity::z4c::Formulation::Z4c;
+    let mut formulation = numerical_relativity::spacetime::z4c::Formulation::Z4c;
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
         let Some(v) = it.next() else { return usage() };
@@ -602,7 +603,7 @@ fn testbed(args: &[String]) -> ExitCode {
             "--ko" => v.parse().map(|x| eps_ko = x).is_ok(),
             "--kappa1" => v.parse().map(|x| kappa1 = x).is_ok(),
             "--gauge" => TestbedGauge::parse(v).map(|g| gauge = g).is_some(),
-            "--scheme" => numerical_relativity::z4c::Formulation::parse(v).map(|f| formulation = f).is_some(),
+            "--scheme" => numerical_relativity::spacetime::z4c::Formulation::parse(v).map(|f| formulation = f).is_some(),
             "--out" => {
                 out = PathBuf::from(v);
                 true
@@ -620,7 +621,7 @@ fn testbed(args: &[String]) -> ExitCode {
     let mut status = ExitCode::SUCCESS;
     for rho in rhos {
         // the formulation appears in the name only when it is not the default, so Z4c names are unchanged
-        let sname = if formulation == numerical_relativity::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
+        let sname = if formulation == numerical_relativity::spacetime::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
         let name = format!("{}_{}{sname}_rho{rho}", test.name(), gauge.name());
         let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge, formulation };
         let partial = out.join(format!("{name}.csv.partial"));
@@ -658,7 +659,7 @@ fn testbed(args: &[String]) -> ExitCode {
     status
 }
 
-/// `roemer waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::waveforms::analyse`).
+/// `roemer waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::analysis::waveforms::analyse`).
 fn waves(args: &[String]) -> Result<(), String> {
     let mut file = None;
     let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
@@ -677,9 +678,9 @@ fn waves(args: &[String]) -> Result<(), String> {
     }
     let file = file.ok_or("usage: roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]")?;
     let mass = mass.ok_or("--mass M (the total mass, for the areal radius and the retarded time) is required")?;
-    let o = numerical_relativity::output::RunOutput::read(Path::new(&file))?;
+    let o = numerical_relativity::run::output::RunOutput::read(Path::new(&file))?;
     let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
-    let w = numerical_relativity::waveforms::analyse(s, mass, order, omega0)?;
+    let w = numerical_relativity::analysis::waveforms::analyse(s, mass, order, omega0)?;
     if w.resampled {
         println!("{file}: uneven sample times, resampled to an even grid (4-point Lagrange)");
     }
@@ -731,7 +732,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let text = "format = 3\n# a run file\n";
         let reg = Registry::builtin();
-        let mut o = numerical_relativity::output::RunOutput::new();
+        let mut o = numerical_relativity::run::output::RunOutput::new();
         o.set_attr("run_file", text);
         o.set_attr("result", "completed to t = 1");
         o.write(&dir.join("a.h5")).unwrap();
@@ -742,7 +743,7 @@ mod tests {
         assert!(skip_reason(&dir, "b", text, false, false, reg).is_none());
         // a format-2 run file and its upgrade are the same run (the output of 0.9 holds the format-2 text)
         let v2 = "format = 2\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\nkappa1 = 0.1\n[evolution]\nt_end = 1.0\n";
-        let v3 = numerical_relativity::runfile::upgrade::upgrade_2_to_3(v2).unwrap().text;
+        let v3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(v2).unwrap().text;
         o.set_attr("run_file", v2);
         o.write(&dir.join("a.h5")).unwrap();
         assert!(skip_reason(&dir, "a", &v3, false, false, reg).is_some());

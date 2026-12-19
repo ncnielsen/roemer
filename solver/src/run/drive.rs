@@ -23,7 +23,7 @@ use super::controller::Controller;
 use super::observer::{ObserveCx, ObserverSlot};
 use super::system::{NanAtCheckpoint, Need, Progress, StepFailure, System};
 use super::Env;
-use crate::checkpoint::{self, Checkpoint, Section};
+use crate::run::checkpoint::{self, Checkpoint, Section};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -59,7 +59,7 @@ pub enum Ending {
     EndedByObserver,
 }
 
-fn write_output(env: &Env, spec: &DriveSpec) -> Result<(), String> {
+fn write_output(env: &Env, spec: &DriveSpec) -> crate::Result<()> {
     match &spec.output {
         Some(p) => env.out.write(p),
         None => Ok(()),
@@ -67,18 +67,22 @@ fn write_output(env: &Env, spec: &DriveSpec) -> Result<(), String> {
 }
 
 /// End on a failure: record it if it asks to, and return its error.
-fn fail(f: StepFailure, env: &mut Env, spec: &DriveSpec) -> String {
+fn fail(f: StepFailure, env: &mut Env, spec: &DriveSpec) -> crate::Error {
     if let Some(r) = &f.result {
         env.out.set_attr("result", r);
         if let Err(e) = write_output(env, spec) {
             return e;
         }
     }
-    f.message
+    f.error
 }
 
-/// Write a checkpoint at step `s`.
-pub fn save_checkpoint<S: System + ?Sized>(sys: &mut S, slots: &[ObserverSlot], ctrls: &[Box<dyn Controller<S> + '_>], env: &Env, ck: &CkSpec, with_output: bool, s: usize) -> Result<(), String> {
+/// Write a checkpoint at step `s` (an error is a [`crate::Error::Checkpoint`]).
+pub fn save_checkpoint<S: System + ?Sized>(sys: &mut S, slots: &[ObserverSlot], ctrls: &[Box<dyn Controller<S> + '_>], env: &Env, ck: &CkSpec, with_output: bool, s: usize) -> crate::Result<()> {
+    save_checkpoint_s(sys, slots, ctrls, env, ck, with_output, s).map_err(crate::Error::checkpoint)
+}
+
+fn save_checkpoint_s<S: System + ?Sized>(sys: &mut S, slots: &[ObserverSlot], ctrls: &[Box<dyn Controller<S> + '_>], env: &Env, ck: &CkSpec, with_output: bool, s: usize) -> Result<(), String> {
     let mut header = ck.header.clone();
     header.insert("clock".into(), toml::Value::Table(env.clock.header(s)));
     if let Some(toml::Value::Table(w)) = header.get_mut("writer") {
@@ -98,7 +102,7 @@ pub fn save_checkpoint<S: System + ?Sized>(sys: &mut S, slots: &[ObserverSlot], 
 }
 
 /// Run the system from `env.clock.first` to `env.clock.steps` (see the module's description).
-pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env, spec: &DriveSpec) -> Result<Ending, String> {
+pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env, spec: &DriveSpec) -> crate::Result<Ending> {
     let policy = sys.policy();
     let clock = env.clock;
     let (first, steps) = (clock.first, clock.steps);
@@ -137,7 +141,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
                 }
                 (Some(_), NanAtCheckpoint::Error) => {
                     let p = spec.checkpoint.as_ref().map(|c| c.path.display().to_string()).unwrap_or_default();
-                    return Err(format!("checkpoint: state not finite before step {s}: checkpoint refused, {p} and its .prev kept"));
+                    return Err(crate::Error::checkpoint(format!("checkpoint: state not finite before step {s}: checkpoint refused, {p} and its .prev kept")));
                 }
             }
         };
@@ -215,10 +219,10 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             _ => {}
         }
         if fresh && !sys.quick_finite() {
-            let msg = sys.on_non_finite(env);
-            env.out.set_attr("result", &msg);
+            let e = sys.on_non_finite(env);
+            env.out.set_attr("result", e.message());
             write_output(env, spec)?;
-            return Err(msg);
+            return Err(e);
         }
         if spec.output.is_some() && last_write.elapsed().as_secs() > 300 {
             let t0 = Instant::now();
@@ -245,7 +249,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
 
 /// The end of a run (the runners, [`Policy::finish`]): `timing`, [`System::finish`], `result`, the output written,
 /// the checkpoints removed and the closing line (`stopped`: the reason an observer gave).
-fn finish<S: System + ?Sized>(sys: &mut S, env: &mut Env, spec: &DriveSpec, result: &str, stopped: Option<&str>) -> Result<(), String> {
+fn finish<S: System + ?Sized>(sys: &mut S, env: &mut Env, spec: &DriveSpec, result: &str, stopped: Option<&str>) -> crate::Result<()> {
     let policy = sys.policy();
     if policy.finish {
         if policy.timing {
@@ -272,7 +276,7 @@ fn finish<S: System + ?Sized>(sys: &mut S, env: &mut Env, spec: &DriveSpec, resu
 }
 
 /// Start the controllers and the system ([`Controller::start`], [`System::start`]), then [`drive`].
-pub fn launch<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env, spec: &DriveSpec) -> Result<Ending, String> {
+pub fn launch<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env, spec: &DriveSpec) -> crate::Result<Ending> {
     for c in ctrls.iter_mut() {
         c.start(sys, env)?;
     }
