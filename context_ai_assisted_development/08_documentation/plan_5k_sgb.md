@@ -1,0 +1,76 @@
+# Plan for 5k: scalar–Gauss–Bonnet gravity in modified harmonic gauge (0.11, branch feat/sgb)
+
+19 Dec 2026, iconia session. Sources read: East & Ripley 2021 (arXiv:2011.03547, "ER"), and feat/gh-excision at 96665c8
+(intermediate). Code starts when the coordination file says that branch is done; feat/gh-excision is then merged in here.
+Still to read: Kovács & Reall 2020 (arXiv:2003.08398), for the conditions on the auxiliary metrics.
+
+## Theory and equations
+
+Shift-symmetric theory first: V = α = 0, β(φ) = λφ (ER Eq. 5; λ has dimension length²). General β(φ) costs only β′ and β″
+at a point, so the kernel takes them as inputs. In ER's normalization (no factor 8π in front of the scalar):
+
+- □φ + β′𝒢 = 0 (ER Eq. 7); the trace-reversed tensor equation with the constraint terms (ER Eqs. 9–10).
+- C^c = H^c + g̃^ab Γ^c_ab (Eq. 1); g̃^ab = g^ab − Ã n^a n^b, ĝ^ab = g^ab − Â n^a n^b (Eq. 12), default (Ã, Â) = (0.2, 0.4),
+  κ = −1/M, ρ = 0 (the GH branch's γ₀ = −κ).
+- Evolved: the GH branch's 24 fields plus φ and ∂_tφ = 26. ER evolve the same variables (Sec. III A).
+
+## The kernel
+
+The equations are linear in the 11 unknowns (∂_t²g_ab, ∂_t²φ): no products of them occur (ER App. A c, App. B). Each point
+solves the 11 × 11 system of ER Eq. 11 by Gaussian elimination with partial pivoting.
+
+- The matrix and the source are assembled from Riemann split as R = R₀ + R₁[∂_t²g] and the analytic blocks
+  ER A9, A23–A25, A28–A29, with the double dual of Riemann in place of the generalized Kronecker deltas.
+- Independent check: the residual itself, evaluated with the unknowns zero and with each unit vector, gives the same matrix by
+  differences. It shares no algebra with the analytic blocks, so a wrong sign or factor shows.
+- λ = 0 with Ã = Â = 0 must reproduce `gh::equations::rhs_point` to round-off.
+
+New code in new files (D29): `solver/src/sgb/{equations,linear,grid,data,tests}.rs`, `gpu/src/sgb.{cu,rs}`. Needed from the
+GH branch: its stencils, excision and refill, refinement tree and Kerr–Schild data, with the field count as a parameter (`NF`
+is a constant of 24 there). **Question for the laptop helper: can grid and tree take the point kernel and the field count
+generically?** Otherwise both are copied.
+
+## Risks
+
+- Excision: the theory can turn elliptic just inside the horizon. ER shrink the excision ellipsoid by 15–25 % and need smaller
+  buffers as λ grows (Sec. III C). Refilled points need second-order extrapolation or better; the GH branch uses cubic.
+- The scalar overshoots its final value while it grows, so λ near the static limit fails although the end state exists
+  (ER Sec. IV B). λ/M² = 0.07 works at a₀ ≤ 0.9 in the paper.
+- The GH branch's radiative outer boundary replaces ER's compactified domain. The scalar falls off as 1/r, so the boundary
+  radius needs its own check.
+
+## Tests with known answers (D30)
+
+| test | answer |
+|---|---|
+| S1 matrix | analytic blocks = differences of the residual, random smooth data |
+| S2 general relativity | λ = 0, Ã = Â = 0: the GH right-hand side to round-off |
+| S3 Gauss–Bonnet scalar | 48M²/r⁶ on Schwarzschild, the Kerr expression with spin; 4th order |
+| S4 gauge wave with (Ã, Â) = (0.2, 0.4), λ = 0 | the exact wave, H_a = −g̃^bc Γ_abc from it; 4th order |
+| S5 decoupling limit on Schwarzschild | φ = (2λ/Mr)(1 + M/r + 4M²/3r²), charge 2λ/M, 11λ/6M² at the horizon; λ → 0 |
+| S6 hyperbolicity | ER Fig. 1: growth with resolution for (0, 0), none for (0.2, 0.4) |
+
+S5 follows from r²(1 − 2M/r)φ′ = 16λM²/r³ − 2λ/M, the constant fixed by regularity at r = 2M.
+
+## Reproduction (D33): ER Fig. 2, λ/M² = 0.07
+
+Kerr initial data with φ = ∂_tφ = 0 solve the constraints exactly (ER Sec. III D), so no new initial-data solver is needed.
+Read from the PDF's vector curves; Δm/M at t = 100M:
+
+| a₀ | peak of ⟨φ⟩_AH | ⟨φ⟩_AH at 100M | Δm/M |
+|---|---|---|---|
+| 0 | 0.1381 | 0.1308 | −0.0066 |
+| 0.3 | 0.1369 | 0.1295 | −0.0068 |
+| 0.5 | 0.1337 | 0.1262 | −0.0073 |
+| 0.7 | 0.1244 | 0.1166 | −0.0088 |
+| 0.9 | 0.0858 | 0.0756 | −0.0203 |
+
+The decoupling limit gives 0.1283 at a₀ = 0; the full theory's value is 2 % above it. Runs: a₀ = 0 and a₀ = 0.7, coarse.
+ER give no error bar for Fig. 2, so the tolerance has to be agreed before the runs. **Proposal: 2 % on ⟨φ⟩_AH at 100M for
+both spins.** That is as large as the non-linear part at a₀ = 0, so the a₀ = 0 value must also lie above 0.1283.
+A head-on collision (ER Figs. 5–8) waits for merging boxes in the GH branch and for binary initial data.
+
+## Order of work
+
+1. S1–S3 (pointwise, no grid). 2. Grid, S4, S5. 3. S6. 4. Excised black hole on refined boxes, a₀ = 0 and then 0.7.
+5. GPU kernel, bit for bit. 6. Run file, guide chapter, CHANGELOG.
