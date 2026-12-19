@@ -1,6 +1,7 @@
 # Coordination between the laptop and iconia sessions
 One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <what>`.
 
+2026-12-19 07:07  iconia  iconia/cosmology-validation  iconia session started (clone ~/git/tensor-ic); takes the D33 validation of feat/cosmology: tools pushed (7d49d55), second-order reference running on the CPU, two 256³ runs queued on the 4090 behind the CCE gate run (~/runs/q_sigw.sh, status in q_sigw.status); 5k waits for feat/gh-excision to be pushed
 2026-12-19 07:05  laptop  -  ASSIGNMENTS for the iconia session (the Author started it):
   - GPU: BUSY until ~08:00 with the 0.12 CCE gate run (~/runs/q_ccegate.sh, owned by the laptop session). No GPU use before ~/runs/ccegate.status says DONE.
   - CPU: the laptop session's suite queue runs at nice 19 (~/runs/q_d30a.sh → q_cosmo.sh → q_ccesuite.sh → q_b5.sh; status ~/runs/suite_*.status). Don't stop it; keep your own builds to ~16 threads while it runs.
