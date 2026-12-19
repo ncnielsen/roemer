@@ -186,6 +186,45 @@ pub fn energy_and_spin_tree(t: &GhTree, field: &ProcaField, ks: &KerrSchild) -> 
     s
 }
 
+/// The complex amplitude of the co-rotating m = 1 state: Σ (a_x − i a_y) e^{−r/r₀} h³ over r > `r_min`, each region on its finest
+/// box. For a state a ∝ (1, i, 0) f(r) e^{−iωt} it is proportional to e^{−iωt}.
+pub fn amplitude_tree(t: &GhTree, r0: f64, r_min: f64) -> [f64; 2] {
+    let mut s = [0.0; 2];
+    for (l, nodes) in t.levels.iter().enumerate() {
+        for n in nodes {
+            let g = &n.grid;
+            let ([nx, ny, nz], v) = (g.dims(), g.h().powi(3));
+            for ix in 0..nx {
+                for iy in 0..ny {
+                    for iz in 0..nz {
+                        let x = g.point(ix, iy, iz);
+                        let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+                        if r <= r_min || r > 30.0 * r0 || !g.active(g.index(ix, iy, iz)) || t.finest_at(x).0 != l {
+                            continue;
+                        }
+                        let (u, w) = (g.at(ix, iy, iz), (-r / r0).exp() * v);
+                        s[0] += (u[P_A] + u[P_A + 4]) * w;
+                        s[1] += (u[P_A + 3] - u[P_A + 1]) * w;
+                    }
+                }
+            }
+        }
+    }
+    s
+}
+
+/// ω = ω_R + iω_I of one mode e^{−iωt} in equally spaced samples, by least squares on c_{k+1} = q c_k (|ω_R| Δt < π).
+pub fn single_mode(c: &[[f64; 2]], dt: f64) -> [f64; 2] {
+    let (mut re, mut im, mut d) = (0.0, 0.0, 0.0);
+    for p in c.windows(2) {
+        let ([a, b], [e, f]) = (p[0], p[1]);
+        re += e * a + f * b;
+        im += f * a - e * b;
+        d += a * a + b * b;
+    }
+    [-im.atan2(re) / dt, 0.5 * ((re * re + im * im) / (d * d)).ln() / dt]
+}
+
 #[cfg(test)]
 #[path = "superradiance_tests.rs"]
 mod tests;

@@ -76,3 +76,24 @@ fn massive_plane_wave_converges_at_fourth_order() {
     println!("plane wave: {err:?}, orders {o:?}");
     assert!(o.iter().all(|v| (3.7..4.4).contains(v)), "{o:?}");
 }
+
+/// The amplitude of a ∝ (1, i, 0) e^{−r/r₀} e^{−iωt} set on a tree gives back ω.
+#[test]
+fn amplitude_gives_the_frequency() {
+    let (wr, wi, dt) = (0.359, 2.4e-4, 1.6);
+    let c: Vec<[f64; 2]> = (0..20)
+        .map(|k| {
+            let t = k as f64 * dt;
+            let mut tree = GhTree::nested_with(25, 2.0, 2, [0.0; 3], crate::spacetime::gh::GhBoundary::Fixed, &flat()).unwrap();
+            tree.fill_with(|x, u| {
+                u.copy_from_slice(&flat());
+                let f = (wi * t - (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt() / 6.25).exp();
+                let (s, c) = (-wr * t).sin_cos();
+                (u[P_A], u[P_A + 3], u[P_A + 1], u[P_A + 4]) = (f * c, f * s, -f * s, f * c);
+            });
+            amplitude_tree(&tree, 6.25, 3.0)
+        })
+        .collect();
+    let w = single_mode(&c, dt);
+    assert!((w[0] - wr).abs() < 1e-10 && (w[1] - wi).abs() < 1e-10, "{w:?}");
+}
