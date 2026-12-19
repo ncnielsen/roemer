@@ -41,3 +41,16 @@ a mirror round the hole, whose rates are in the same paper (Fig. 10).
 - **3D or reduced.** An e-folding takes 4.2e3 M and other modes must die out first, so runs of about 1e4 M or longer at h ≈ 0.025M. The cost in full
   3D is to be measured with a first prototype before choosing between 3D and the azimuthal reduction East used.
 - **Tolerance**, for the Author to approve. Proposal: ω_I within 5 % (East's own truncation error), ω_R within 0.5 %.
+
+## Prototype, 19 December 2026
+
+Code: `solver/src/fields/superradiance.rs` (Proca field on a stored Kerr–Schild background, on the GH grids), `gpu/src/superradiance.{rs,cu}`,
+driver `gpu/examples/superradiance.rs`, `Excision::spheroid` (surface of constant Kerr radius, needed near spin M).
+
+- Flat-space massive plane wave: orders 3.98, 4.00. SR1: GPU = processor bit for bit (on the card with the sphere; with the
+  spheroid emulated only so far).
+- Spin 0.7M, Mμ = 0.4, sphere of radius 1.1M, KO 0.1: blows up by 6.4M at h = 0.1M and by 4.8M at h = 0.05M (a grid-scale
+  instability; its cause is **not known**). KO 0.5: stable to 200M at h = 0.1M; at h = 0.05M the energy at 16M is 0.8028, at h = 0.1M 0.8038.
+  So the expectation that a fully first-order system needs no special care at the excision surface is not borne out at low dissipation.
+- Not measured yet: a frequency or growth rate round a hole, anything at spin 0.99M, and what KO 0.5 does to a growth rate of 1e-4/M.
+- Cost on the laptop's card: 1.7 s per M (six boxes of 65³, h = 0.1M), 10 s per M (seven of 97³, h = 0.05M).
