@@ -562,6 +562,9 @@ every = 0.5
     assert!(super::runfile::parse(&text.replace("kind = \"horizon\"", "kind = \"psi4\"")).is_err());
     assert!(!super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).unwrap().excision.unwrap().copy);
     assert!(super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"ghost\"")).is_err());
+    let with_term = text.replace("gamma0 = 1.0", "gamma0 = 1.0\nshift_term = true");
+    assert!(super::runfile::parse(&with_term).unwrap().shift_term);
+    assert!(super::runfile::parse(&with_term.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

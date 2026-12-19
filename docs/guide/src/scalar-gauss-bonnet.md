@@ -84,9 +84,31 @@ area element is uniform in cos θ, so only the l = 0 part of the source contribu
 
 For a = 0 it is (11/6) λ/M²; for a = 0.7M it is 1.627 λ/M². A run with λ = 0.001M², a = 0.7M and h = 0.1M gives 1.613 λ/M² at 60M (−0.9 %).
 
+## Comparison with a published result
+
+East & Ripley 2021, Fig. 2: the scalar averaged over the horizon against time, λ = 0.07M², from φ = 0 on a Kerr hole. They give
+no error bar; a tolerance of 2 % on the value at 100M was agreed before the runs. Their values were read off the figure's vector
+graphics.
+
+| Spin | h | ⟨φ⟩ at 100M | paper | difference | peak | paper | change of M | paper |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0.1M | 0.1299 | 0.1308 | −0.7 % | 0.1373 | 0.1381 | −0.0073 | −0.0066 |
+| 0.7M | 0.05M | 0.1162 | 0.1166 | −0.4 % | 0.1244 | 0.1244 | −0.0080 | −0.0088 |
+
+The result must not depend on where inside the horizon the coupling is switched off. At spin 0.7 that needs h = 0.05M
+(`switch_off` in Kerr–Schild radii; the horizon is at 1.714M):
+
+| h | ⟨φ⟩ at 60M, `[1.15, 1.5]` | `[1.2, 1.6]` | difference |
+|---|---|---|---|
+| 0.067M | 0.1173 | 0.1142 | −2.7 % |
+| 0.05M | 0.1160 | 0.1160 | +0.06 % |
+
+At h = 0.1M, 0.067M and 0.05M the first zone gives 0.1151, 0.1173 and 0.1160 at 60M: not a monotonic sequence, so no
+order of convergence and no error bar can be taken from it.
+
 ## What the tests show
 
-Tests in `solver/src/sgb/` (run with `cargo test --release -p numerical-relativity sgb::`):
+Tests in `solver/src/spacetime/sgb/` (run with `cargo test --release -p numerical-relativity sgb::`):
 
 | Test | Result |
 |---|---|
