@@ -247,3 +247,9 @@ Medium and fine: the same with `medium` or `fine` in place of `coarse`, after th
 | `data_recipe/` | how the table and the FUKA data are made (scripts, inputs, checks, the FUKA comparisons) |
 | `runs/` | `bns_apr_0000_coarse.toml`, `bns_apr_0000_medium.toml`, `bns_apr_0000_fine.toml` |
 | `data/` | the table and the values `fuka-export-v3` writes for each run file (not in the repository) |
+
+
+## Resolutions (the Author's decision, 19 Dec 2026)
+Coarse and medium only. Our medium (221 m) is close to the paper's low resolution (223 m); the paper itself compares two
+resolutions (LR, SR). The fine run (177 m, the paper's SR) is made only if coarse and medium disagree by more than the
+paper's LR and SR do, or if the gate or the medium run shows something unexpected.
