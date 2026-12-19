@@ -259,3 +259,5 @@ paper's LR and SR do, or if the gate or the medium run shows something unexpecte
 The coarse run on a rented L40S stops at its cost cap at t ≈ 6700 (about 15 ms after the merger) instead of 9800. The gate
 is judged on that window: G1 (to the cap), G2 merger time, G3 f₂ over [0.5, 15] ms after the merger, G4 E_mag growth;
 G5 uses the luminosity peak; the 30 ms luminosity point is left for a later run.
+
+**Revised (2026-12-19 23:04, the Author):** the run moved to a rented H100 (secure, $4.39/h). The 0.10 gate is judged at the checkpoint at t ≈ 6700 (15 ms after the merger); the run then continues without stopping to t = 9800 (30 ms), and the study, website and films are updated with the 30 ms numbers (G5's 30 ms luminosity point included).
