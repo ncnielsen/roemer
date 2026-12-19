@@ -464,7 +464,9 @@ mod tests {
         };
         let (d1, d2) = (run(17, 0.5), run(33, 0.25));
         println!("moving box vs uniform: max diff {d1:.2e} → {d2:.2e} (order {:.2})", (d1 / d2).log2());
-        assert!(d2 < 0.25 * d1 && d2 < 1e-4, "{d1:e} → {d2:e}");
+        // measured 5.94 (19 Dec 2026), pre-asymptotic at n = 17/33; the scheme's order at the interface is between 2 (time)
+        // and 4 (space), and the difference to a uniform grid cancels shared error: assert 3 (D30), not 2
+        assert!((d1 / d2).log2() > 3.0 && d2 < 1e-4, "{d1:e} → {d2:e}");
     }
 
     /// A lapse pulse crossing the refinement interface: the fine level agrees with a uniform
@@ -502,6 +504,8 @@ mod tests {
         };
         let (d1, d2) = (run(17, 0.5), run(33, 0.25));
         println!("refined vs uniform (lapse pulse 0.02, t = 2): max diff {d1:.2e} → {d2:.2e} (order {:.2})", (d1 / d2).log2());
-        assert!(d2 < 0.25 * d1 && d2 < 1e-4, "{d1:e} → {d2:e}");
+        // measured 4.60 (19 Dec 2026); 4th order in space, 2nd in time at the interface, and the difference to a uniform
+        // grid cancels shared error: assert 3 (D30), not 2
+        assert!((d1 / d2).log2() > 3.0 && d2 < 1e-4, "{d1:e} → {d2:e}");
     }
 }
