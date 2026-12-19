@@ -22,3 +22,6 @@ Schwarzschild it survives at every speed (a cube with corners at 2M/3).
   Side findings: the GH second-order closure is unstable at an outflow surface where the shift exceeds light speed (cure:
   the ββ term as a product of first differences next to the mask); superposed boosted Kerr–Schild data are not
   Lorentzian between the holes (r₁r₂ < 16M² on the axis), so P4 and R6 need another background.
+
+
+**Gate 1 review (2026-12-19 16:39):** supported with conditions — the per-axis outflow set (M1) is empty for Kerr a ≳ 0.15, confirmed independently; but item 3's closure instability is withdrawn (an artefact of the test window's far end), and item 2 is reworded (with a per-hole lapse the superposed binary metric is Lorentzian and an M1 mask exists at d = 10M). Alternatives to weigh before the fallback: normal-direction ghost fill, the embedded-boundary + comoving-band hybrid, buffered staircase judged by convergence. Review: [`docs/review_gate1_2026-12-19.md`](docs/review_gate1_2026-12-19.md). The Author decides gate 1.
