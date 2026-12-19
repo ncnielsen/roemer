@@ -40,7 +40,7 @@ a mirror round the hole, whose rates are in the same paper (Fig. 10).
 ## Open
 - **3D or reduced.** An e-folding takes 4.2e3 M and other modes must die out first, so runs of about 1e4 M or longer at h ≈ 0.025M. The cost in full
   3D is to be measured with a first prototype before choosing between 3D and the azimuthal reduction East used.
-- **Tolerance**, for the Author to approve. Proposal: ω_I within 5 % (East's own truncation error), ω_R within 0.5 %.
+- **Tolerance**: ω_I within 5 % (East's own truncation error): approved by the Author on 19 December 2026, before any growth rate was measured. ω_R within 0.5 %: proposed, not yet confirmed.
 
 ## Prototype, 19 December 2026
 
