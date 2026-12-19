@@ -8,7 +8,7 @@
 //! The outer band must be held fixed ([`crate::spacetime::gh::grid::GhBoundary::Fixed`]): a bound state falls off exponentially, and the radiative
 //! condition would let the background drift.
 
-use super::proca::{ProcaField, P_A, P_B, P_FIELDS};
+use super::proca::{ProcaField, P_A, P_B, P_FIELDS, P_PHI, P_Z};
 use crate::spacetime::gh::data::{KerrSchild, Spacetime};
 use crate::spacetime::gh::grid::{GhGrid, PointDerivs, PointKernel};
 use crate::spacetime::gh::tree::GhTree;
@@ -211,6 +211,84 @@ pub fn amplitude_tree(t: &GhTree, r0: f64, r_min: f64) -> [f64; 2] {
         }
     }
     s
+}
+
+/// Where the field is: for the shells between the Kerr radii `edges` (the first from the horizon on) energy, angular momentum and the root mean square
+/// of the Gauss-constraint field Z; each region on its finest box.
+pub fn shells(t: &GhTree, field: &ProcaField, ks: &KerrSchild, edges: &[f64]) -> Vec<[f64; 3]> {
+    let mut s = vec![[0.0; 3]; edges.len() - 1];
+    let mut vol = vec![0.0; edges.len() - 1];
+    let a2 = ks.spin * ks.spin;
+    for (l, nodes) in t.levels.iter().enumerate() {
+        for n in nodes {
+            let g = &n.grid;
+            let ([nx, ny, nz], v) = (g.dims(), g.h().powi(3));
+            for p in 0..nx * ny * nz {
+                let (ix, iy, iz) = (p / (ny * nz), (p / nz) % ny, p % nz);
+                let x = g.point(ix, iy, iz);
+                let b = x[0] * x[0] + x[1] * x[1] + x[2] * x[2] - a2;
+                let r = (0.5 * b + (0.25 * b * b + a2 * x[2] * x[2]).sqrt()).sqrt();
+                let Some(k) = (0..edges.len() - 1).find(|&k| edges[k] <= r && r < edges[k + 1]) else { continue };
+                if !g.active(p) || t.finest_at(x).0 != l {
+                    continue;
+                }
+                let u = g.at(ix, iy, iz);
+                let bg = Background::new(&u[P_FIELDS..NF], &[[0.0; 10]; 3]);
+                let m = field.stress_energy(&MatterPoint { fields: &u[..P_FIELDS], gamma: bg.gamma, alpha: bg.alpha, beta: bg.beta, ktr: 0.0, x });
+                let bs: f64 = (0..3).map(|i| bg.beta[i] * m.s_i[i]).sum();
+                let w = v * bg.sqrt_gamma;
+                s[k][0] += (bg.alpha * m.rho - bs) * w;
+                s[k][1] += (x[0] * m.s_i[1] - x[1] * m.s_i[0]) * w;
+                s[k][2] += (u[P_Z] * u[P_Z] + u[P_Z + 1] * u[P_Z + 1]) * w;
+                vol[k] += w;
+            }
+        }
+    }
+    for (q, v) in s.iter_mut().zip(vol) {
+        q[2] = (q[2] / v).sqrt();
+    }
+    s
+}
+
+/// |Φ_m| for m = −4 … 4 on the circle of radius `rho` at height `z`, from the complex scalar Φ at 32 points (trilinear, finest box).
+pub fn azimuthal(t: &GhTree, rho: f64, z: f64) -> [f64; 9] {
+    let mut c = [[0.0; 2]; 9];
+    for q in 0..32 {
+        let ph = q as f64 * std::f64::consts::PI / 16.0;
+        let x = [rho * ph.cos(), rho * ph.sin(), z];
+        let (l, i) = t.finest_at(x);
+        let g = &t.levels[l][i].grid;
+        let o = g.point(0, 0, 0);
+        let y: [f64; 3] = std::array::from_fn(|a| (x[a] - o[a]) / g.h());
+        let f = y.map(f64::floor);
+        let mut v = [0.0; 2];
+        for k in 0..8usize {
+            let d = [k & 1, (k >> 1) & 1, k >> 2];
+            let w: f64 = (0..3).map(|a| if d[a] == 1 { y[a] - f[a] } else { 1.0 - y[a] + f[a] }).product();
+            let u = g.at(f[0] as usize + d[0], f[1] as usize + d[1], f[2] as usize + d[2]);
+            v = [v[0] + w * u[P_PHI], v[1] + w * u[P_PHI + 1]];
+        }
+        for (m, e) in c.iter_mut().enumerate() {
+            let (s, k) = ((m as f64 - 4.0) * ph).sin_cos();
+            e[0] += (v[0] * k + v[1] * s) / 32.0;
+            e[1] += (v[1] * k - v[0] * s) / 32.0;
+        }
+    }
+    c.map(|e| e[0].hypot(e[1]))
+}
+
+/// A Gaussian a_z = e^{−|x − c|²/2s²} (1 + i/2), everything else zero but b = curl a: every m at once, and the Gauss constraint holds.
+pub fn blob(ks: &KerrSchild, c: [f64; 3], width: f64, x: [f64; 3], u: &mut [f64]) {
+    u.fill(0.0);
+    let d: [f64; 3] = std::array::from_fn(|k| x[k] - c[k]);
+    let w2 = width * width;
+    let a = (-0.5 * (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / w2).exp();
+    for (p, q) in [(0, 1.0), (3, 0.5)] {
+        u[P_A + p + 2] = q * a;
+        u[P_B + p] = -q * d[1] / w2 * a;
+        u[P_B + p + 1] = q * d[0] / w2 * a;
+    }
+    u[P_FIELDS..NF].copy_from_slice(&metric(ks, x));
 }
 
 /// ω = ω_R + iω_I of one mode e^{−iωt} in equally spaced samples, by least squares on c_{k+1} = q c_k (|ω_R| Δt < π).
