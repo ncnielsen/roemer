@@ -66,5 +66,14 @@ driver `gpu/examples/superradiance.rs`, `Excision::spheroid` (surface of constan
   they hold the co-rotating state e^{-iωt} and the counter-rotating one, and a one-mode fit is meaningless at first. Linear
   prediction with 4 to 6 modes over t ≥ 16M or 24M: co-rotating Mω_R 0.354 to 0.356 (Dolan 2018: 0.3592; overtones still present),
   counter-rotating -0.37 to -0.38, decaying. No growth rate yet: 60M is far too short.
-- Next: a longer exploratory run of the same case (600M), then the resolution and the dissipation (0.5 against 0.7) varied.
+- The 600M run of that case (19 Dec, 20:59; stopped at 322M): Mω_R 0.3590 to 0.3600 from t ≥ 70M (Dolan 0.3592), then spoilt from about 250M by a growing
+  field with negative energy and angular momentum. No growth rate.
+- **Where it sits** (`SR_BLOB=1`: a Gaussian with every m; h = 0.05M, 81 points, 5 boxes): between the horizon and 1.5M, with the Gauss-constraint field Z there,
+  mostly m = 0, so not superradiance. Growth of rms Z in that shell per M, 93 to 125M and 125 to 157M: r_ex 0.6M 0.024, 0.029; r_ex 0.8M 0.007, 0.011 (KO 1.0: 0.005 over the
+  last 60M); r_ex 0.9M 0.0033, 0.0030, with the angular momentum's growth slowing (0.033, 0.017, 0.012 per M).
+- **A mistake in the set-up found by this:** at spin 0.99M the inner horizon is at Kerr radius 0.859M. On a surface inside it the characteristics no longer all run inwards, so excision
+  there (0.8M) is not well-posed. The surface must lie between 0.859 and 1.141M. (Spin 0.7M: inner horizon 0.286M, those runs are not affected.)
+- At 0.9M a slower growth remains at h = 0.05M. There the layer with copied time derivatives (up to 3 points along the diagonal, 0.26M) reaches past the
+  horizon at the poles, which are only 0.24M from the surface. Being tested with h = 0.025M (32 s per M, 121 points, 5 boxes, 19.5 GB of the card's 24).
+- Cost, if that cures it: 32 s per M is 9 h per 1000M; an e-folding (4200M) 37 h.
 - Cost on the laptop's card: 1.7 s per M (six boxes of 65³, h = 0.1M), 10 s per M (seven of 97³, h = 0.05M).

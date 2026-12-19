@@ -260,7 +260,7 @@ pub fn azimuthal(t: &GhTree, rho: f64, z: f64) -> [f64; 9] {
         let g = &t.levels[l][i].grid;
         let o = g.point(0, 0, 0);
         let y: [f64; 3] = std::array::from_fn(|a| (x[a] - o[a]) / g.h());
-        let f = y.map(f64::floor);
+        let f = y.map(|v| v.floor().min((g.n() - 2) as f64)); // a point on the box's far face belongs to the last cell
         let mut v = [0.0; 2];
         for k in 0..8usize {
             let d = [k & 1, (k >> 1) & 1, k >> 2];
