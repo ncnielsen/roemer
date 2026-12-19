@@ -271,6 +271,9 @@ pub struct Fluid3d {
     /// The numerics at the faces: reconstruction, Riemann solver, positivity limiter ([`crate::hydro::fluid_scheme`]);
     /// the default is the MC–HLLE scheme of the releases before 0.9.
     pub scheme: FluidScheme,
+    /// The prolongation of the refined fluid ([`crate::hydro::fluid_cells::Prolongation`]): kept with the options only, a
+    /// fluid on one level has no coarse–fine interface.
+    pub prolongation: crate::hydro::fluid_cells::Prolongation,
     /// Δt of the current Runge–Kutta step (the positivity limiter's Δt/Δx), set by the steps.
     pub(crate) stage_dt: f64,
     metric: Vec<Metric>,
@@ -287,10 +290,10 @@ impl Fluid3d {
     /// options `opts` (equation of state, atmosphere, scheme), primitives from `prim(x)`; below the local floor
     /// ρ_atm(x): the atmosphere.
     pub fn new(grid: &Z4cGrid, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
-        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme } = opts;
+        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme, prolongation } = opts;
         let (n, h) = (grid.n(), grid.h());
         let metric = Self::metric_from(grid);
-        let mut f = Self { eos, n, h, rho_atm, atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, scheme, stage_dt: 0.0, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
+        let mut f = Self { eos, n, h, rho_atm, atm, excision_lapse: 0.0, excision_radius: 0.0, excised: false, scheme, prolongation, stage_dt: 0.0, metric, u: vec![[0.0; 5]; n * n * n], q: vec![[0.0; 5]; n * n * n] };
         for ix in 0..n {
             for iy in 0..n {
                 for iz in 0..n {
@@ -316,7 +319,7 @@ impl Fluid3d {
 
     /// The options this fluid was set up with (its equation of state, atmosphere and scheme as they are now).
     pub fn options(&self) -> FluidOptions {
-        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme }
+        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme, prolongation: self.prolongation }
     }
 
     /// The metric quantities the fluid needs at every point of `grid` (flat in the outer two

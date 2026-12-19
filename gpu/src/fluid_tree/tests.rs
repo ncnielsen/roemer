@@ -5,7 +5,7 @@ use numerical_relativity::hydro::fluid3d::{Prim5, Tov};
 use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use numerical_relativity::hydro::fluid_options::FluidOptions;
+use numerical_relativity::hydro::fluid_options::{FluidOptions, Prolongation};
 
 type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 const FLAT: Adm = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
@@ -86,19 +86,21 @@ fn gpu_refined_tov_matches_cpu() {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
-    for cowling in [false, true] {
-        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+    // (the prolongation of the releases before 0.10, and MC, the run files' default since 0.10: fc_ghosts' two modes)
+    for (cowling, how) in [(false, Prolongation::Minmod), (true, Prolongation::Minmod), (false, Prolongation::Mc)] {
+        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_prolongation(how), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
         let (mut cpu, mut mirror) = (make(), make());
         let mut gpu = GpuFluidTree::new(&mirror).unwrap();
         let mut total = 0;
         for step in 0..3 {
             cpu.step(0.25).unwrap();
             gpu.step(0.25).unwrap();
-            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+            total = assert_equal(&format!("{how:?}, step {step}"), &cpu, &gpu, &mut mirror);
         }
         println!(
-            "GF6 static TOV on 3 levels, {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, rest mass {:.6}",
+            "GF6 static TOV on 3 levels, {}, prolongation {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, rest mass {:.6}",
             if cowling { "Cowling" } else { "coupled to Z4c" },
+            how.name(),
             cpu.density_at([0.0; 3]),
             cpu.rest_mass()
         );
@@ -732,24 +734,14 @@ r_out = 4.0
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// GR33: the frontier study's combination (0.10; Wen et al. 2026's binary, reduced): FUKA's import with a
-    /// table (a synthetic one with the neutrino rates' composition), the M1 transport, the magnetic field set by its
-    /// energy (`e_mag`), and the paper's atmosphere: ρ_atm (r0/r)^6 bounded below by the table's lowest density
-    /// (`rho_floor = "table"`, eq. 4) and T_atm falling off (`temperature_power`, eq. 6) to the table's lowest
-    /// temperature, both reached inside the grid; one chain of boxes per star, coupled to Z4c, tracked. The GPU run,
-    /// straight and stopped and resumed, writes the processor's series bit for bit.
-    #[test]
-    fn gpu_frontier_combination_matches_cpu() {
+    /// GR33's run file in `base` (format 2): a synthetic FUKA binary with a table, M1, the field set by `e_mag` and the
+    /// bounded atmosphere, two levels with one chain box per star; the data files written there.
+    fn frontier_run_file(base: &Path) -> String {
         use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic};
         use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
         use numerical_relativity::initial_data::fuka::{km_per_unit, RawFuka};
         use numerical_relativity::initial_data::lorene::{points_of, write_points_in};
-        if !gpu_available() {
-            println!("GR33 skipped: no GPU device");
-            return;
-        }
-        let base = std::env::temp_dir().join(format!("nr_gpu_frontier_{}", std::process::id()));
-        std::fs::create_dir_all(&base).unwrap();
+        std::fs::create_dir_all(base).unwrap();
         let (values, table) = (base.join("bns.values"), base.join("synthetic_m1.h5"));
         let mut t = synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 31, 21], 1e-3);
         t.set_composition(numerical_relativity::hydro::neutrinos::model_composition);
@@ -814,6 +806,23 @@ r_out = 4.0
         let tov = || numerical_relativity::hydro::fluid3d::Tov::solve_eos(&eos, 0.0, 1.28e-3);
         let stars = [MovingStar { tov: tov(), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.3, 0.0] }, MovingStar { tov: tov(), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }];
         RawFuka::synthetic_binary(&pp, &stars, &eos, "grhayl_eos_tabulated").unwrap().write(&values).unwrap();
+        text
+    }
+
+    /// GR33: the frontier study's combination (0.10; Wen et al. 2026's binary, reduced): FUKA's import with a
+    /// table (a synthetic one with the neutrino rates' composition), the M1 transport, the magnetic field set by its
+    /// energy (`e_mag`), and the paper's atmosphere: ρ_atm (r0/r)^6 bounded below by the table's lowest density
+    /// (`rho_floor = "table"`, eq. 4) and T_atm falling off (`temperature_power`, eq. 6) to the table's lowest
+    /// temperature, both reached inside the grid; one chain of boxes per star, coupled to Z4c, tracked. The GPU run,
+    /// straight and stopped and resumed, writes the processor's series bit for bit.
+    #[test]
+    fn gpu_frontier_combination_matches_cpu() {
+        if !gpu_available() {
+            println!("GR33 skipped: no GPU device");
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("nr_gpu_frontier_{}", std::process::id()));
+        let text = frontier_run_file(&base);
         let o = compare_runs(&text, &base.join("run"), &["fluid", "track", "magnetic", "neutrinos", "constraints"], &[], Some(2));
         let (tr, mg, nu) = (o.series("track").unwrap().rows.last().unwrap().clone(), o.series("magnetic").unwrap().rows.clone(), o.series("neutrinos").unwrap().rows.last().unwrap().clone());
         println!(
@@ -826,6 +835,69 @@ r_out = 4.0
         );
         assert!(o.attr("star").unwrap().contains("FUKA binary neutron star"));
         assert!((mg[0][1] / 1e-6 - 1.0).abs() < 1e-6, "E_mag at the start {:e}", mg[0][1]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// GR36 (roadmap 0.10): `[device] out_of_core = "auto"` from a run file: GR33's frontier combination (FUKA data
+    /// with a table, M1, the field, chains following, coupled) on the GPU with every box on the card (the work arrays
+    /// pooled) and every box in host memory (`memory_budget_gb`; stopped and resumed too), and a mixed plan when the
+    /// layout has one: every series equals the processor's bit for bit, and the log names the plan.
+    #[test]
+    fn gpu_out_of_core_run_file_matches_cpu() {
+        use numerical_relativity::run::residency::{fluid_bytes, FluidPhysics};
+        if !gpu_available() {
+            println!("GR36 skipped: no GPU device");
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("nr_gpu_out_of_core_{}", std::process::id()));
+        let text = frontier_run_file(&base);
+        let f3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap().text;
+        assert!(f3.contains("[device]\nkind = \"gpu\""), "{f3}");
+        let ph = FluidPhysics { cowling: false, reflux: true, mhd: true, table: true, leakage: false, m1: true };
+        let (bytes, shared) = fluid_bytes(&vec![vec![(41, 0)], vec![(21, 0), (21, 0)]], &ph);
+        // every box in host memory, and a mixed plan if this small layout has one (the chain boxes on the card)
+        let least = numerical_relativity::run::residency::least_budget(&bytes, shared);
+        let full = numerical_relativity::run::residency::plan(&bytes, shared, u64::MAX).device_bytes;
+        let on = |b: u64| numerical_relativity::run::residency::plan(&bytes, shared, b).resident.iter().flatten().filter(|&&r| r).count();
+        let mixed = (1..400u64).map(|k| full - (full - least) * k / 400).find(|&b| (1..3).contains(&on(b)));
+        println!("GR36 budgets: every box on the card from {full} bytes, a mixed plan {mixed:?}, every box in host memory {least}");
+        let cpu_rf = numerical_relativity::run::runfile::parse(&text).unwrap();
+        let dc = base.join("cpu");
+        run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
+        let c = RunOutput::read(&dc.join("star.h5")).unwrap();
+        let series = ["fluid", "track", "magnetic", "neutrinos", "constraints"];
+        for (k, budget) in [None, Some(least), mixed].into_iter().enumerate() {
+            if k == 2 && budget.is_none() {
+                break;
+            }
+            let keys = match budget {
+                None => "out_of_core = \"auto\"".to_string(),
+                Some(b) => format!("out_of_core = \"auto\"\nmemory_budget_gb = {:?}", b as f64 / 1e9),
+            };
+            let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\n{keys}"))).unwrap();
+            assert!(rf.evolution.gpu_memory.out_of_core);
+            let opts = crate::gpu_options();
+            let (dg, dr) = (base.join(format!("gpu{k}")), base.join(format!("resumed{k}")));
+            let mut lines = Vec::new();
+            run_with(&rf, "star", &dg, &[], &opts, |l| lines.push(l.to_string())).unwrap();
+            let plan: Vec<&String> = lines.iter().filter(|l| l.contains("out-of-core:")).collect();
+            println!("GR36 budget {budget:?}: {plan:?}");
+            assert!(plan.len() >= 2, "the log names the plan at the start and what was streamed at the end: {lines:?}");
+            let mut dirs = vec![dg];
+            if k == 1 {
+                run_with(&rf, "star", &dr, &[], &opts.clone().stop_after_steps(Some(2)).checkpoint_minutes(1e9), |_| {}).unwrap();
+                run_with(&rf, "star", &dr, &[], &opts, |_| {}).unwrap();
+                dirs.push(dr);
+            }
+            for d in dirs {
+                let g = RunOutput::read(&d.join("star.h5")).unwrap();
+                for s in series {
+                    assert_eq!(bits(&c.series(s).unwrap().rows), bits(&g.series(s).unwrap().rows), "{s}: {} differs from the processor", d.display());
+                }
+                assert_eq!(c.attr("result"), g.attr("result"));
+            }
+        }
+        println!("GR36 the frontier combination out of core from a run file (every box on the card, every box in host memory and resumed{}): every series equals the processor's", if mixed.is_some() { ", a mixed plan" } else { "" });
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -1366,11 +1438,12 @@ fn gpu_ye_refluxing_matches_cpu() {
         let r: f64 = (0..3).map(|a| (x[a] - [-0.4, 0.0, 0.0][a]).powi(2)).sum::<f64>().sqrt();
         0.1 + if r < 0.3 { 0.35 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 }
     };
-    for scheme in [FluidScheme::default(), FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }] {
+    // (the second with the MC prolongation: D Y_e's ghost cells through fc_ghosts' mode 1)
+    for (scheme, how) in [(FluidScheme::default(), Prolongation::Minmod), (FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }, Prolongation::Mc)] {
         let n = if scheme.ghost() > 2 { 21 } else { 17 };
         let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(n, 0.05, [0.2, 0.0, 0.0])]];
         let make = || {
-            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme), &prim, Z4cParams::default(), 0.1, true).unwrap();
+            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme).with_prolongation(how), &prim, Z4cParams::default(), 0.1, true).unwrap();
             f.set_ye(ye).unwrap();
             f
         };
@@ -1398,9 +1471,11 @@ fn gpu_ye_refluxing_matches_cpu() {
 fn hot_leaking_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, leakage: numerical_relativity::hydro::neutrinos::Leakage) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    // (Cowling with the MC prolongation: the optical depths' ghost cells through fc_ghosts' mode 1)
+    let how = if cowling { Prolongation::Mc } else { Prolongation::Minmod };
     let mut f = FluidTree::new(
         tree(boxes, |x| tov.at(x).0),
-        FluidOptions::new(eos, 1e-10),
+        FluidOptions::new(eos, 1e-10).with_prolongation(how),
         |x| {
             let mut q = tov.at(x).1;
             q[4] *= 1.1;
@@ -1516,9 +1591,11 @@ fn gpu_leakage_refined_matches_cpu() {
 fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, m1: numerical_relativity::hydro::m1::M1) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    // (Cowling with the MC prolongation: the radiation's ghost cells through fc_ghosts' mode 1)
+    let how = if cowling { Prolongation::Mc } else { Prolongation::Minmod };
     let mut f = FluidTree::new(
         tree(boxes, |x| tov.at(x).0),
-        FluidOptions::new(eos, 1e-10),
+        FluidOptions::new(eos, 1e-10).with_prolongation(how),
         |x| {
             let mut q = tov.at(x).1;
             q[4] *= 1.1;
@@ -2049,4 +2126,154 @@ fn gpu_magnetised_recovery_resets_match_cpu() {
         assert!(c > 0);
         assert_eq!(c, g);
     }
+}
+/// The frontier study's physics on a small tree with chains (roadmap 0.10, out-of-core): a hot star with a tabulated
+/// EOS (D Y_e, Y_e, T), the M1 radiation and a magnetic field, coupled to Z4c, on a coarse box, a common region and
+/// two chain boxes of 13³ (h = 0.175) at x = ±2.1, which `chains_meet` moves toward each other until they merge.
+fn frontier_tree() -> FluidTree {
+    let eos = crate::leakage::tests::leak_eos();
+    let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    let pc = tov.at([0.0; 3]).1[4];
+    let boxes = vec![vec![(25, 0.7, [0.0; 3])], vec![(33, 0.35, [0.0; 3])], vec![(13, 0.175, [-2.1, 0.0, 0.0]), (13, 0.175, [2.1, 0.0, 0.0])]];
+    let mut f = FluidTree::new(
+        tree(&boxes, |x| tov.at(x).0),
+        FluidOptions::new(eos, 1e-10),
+        |x| {
+            let mut q = tov.at(x).1;
+            q[4] *= 1.1;
+            q
+        },
+        Z4cParams::default(),
+        0.1,
+        false,
+    )
+    .unwrap();
+    f.set_ye_with(|_, rho, lt| numerical_relativity::hydro::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+    f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
+    f.enable_m1(numerical_relativity::hydro::m1::M1::default()).unwrap();
+    f
+}
+
+/// The targets the chain boxes follow after coarse step `step`: points moving toward each other by one cell of the
+/// common region per step, so that the boxes move, then merge.
+fn chains_meet(step: usize) -> [[f64; 3]; 2] {
+    let x = (2.1 - 0.35 * (step + 1) as f64).max(0.35);
+    [[-x, 0.0, 0.0], [x, 0.0, 0.0]]
+}
+
+/// GR34 (roadmap 0.10): out-of-core refinement trees equal the in-core run bit for bit. The frontier physics
+/// (`frontier_tree`: table, M1, the field, coupled to Z4c) on three levels whose chain boxes move and merge
+/// (through the processor: download, follow, upload, the plan made again for the new layout): the processor, the
+/// GPU in-core, and out of core with every box on the card (the work arrays pooled), a mixed plan (the coarse
+/// levels in pinned host memory) and every box in host memory: after every coarse step every value of every box
+/// (spacetime, time history, fluid, D Y_e, Y_e, T, radiation, χ, the vector potential, the boundary's budget)
+/// equals the processor's. The emulated card copies to and from pinned memory asynchronously and fills the pool's
+/// buffers with NaN, so a value read before it was written, or read from a stale copy, shows.
+#[test]
+fn gpu_out_of_core_frontier_physics_matches_cpu() {
+    if !gpu_available() {
+        println!("GR34 skipped: no GPU device");
+        return;
+    }
+    let ft = frontier_tree();
+    let (bytes, shared) = residency::fluid_bytes(&GpuFluidTree::layout(&ft), &GpuFluidTree::physics(&ft));
+    let (least, mixed) = tiers::test_budgets(&bytes, shared);
+    let budgets = [None, Some(u64::MAX / 2), Some(mixed), Some(least)];
+    let mut cpu = frontier_tree();
+    let mut runs: Vec<(GpuFluidTree, FluidTree)> = budgets
+        .iter()
+        .map(|b| {
+            let mirror = frontier_tree();
+            let mem = match b {
+                None => GpuMemory::default(),
+                Some(x) => GpuMemory { out_of_core: true, budget: Some(*x) },
+            };
+            (GpuFluidTree::with_memory(&mirror, mem).unwrap(), mirror)
+        })
+        .collect();
+    assert!(runs[0].0.plan().is_none() && runs[1].0.plan().unwrap().all_resident());
+    let on = |p: &residency::Plan| p.resident.iter().flatten().filter(|&&r| r).count();
+    let p = runs[2].0.plan().unwrap();
+    assert!(on(p) > 0 && !p.all_resident(), "a mixed plan: {}", p.describe());
+    assert_eq!(on(runs[3].0.plan().unwrap()), 0);
+    let (mut merged, mut total) = (false, 0);
+    for step in 0..5 {
+        cpu.step(0.175).unwrap();
+        let target = chains_meet(step);
+        cpu.follow_to(2, FollowTarget::Punctures(&target)).unwrap();
+        for (k, (gpu, mirror)) in runs.iter_mut().enumerate() {
+            gpu.step(0.175).unwrap();
+            RefinedFluidStepper::follow(gpu, mirror, 2, FollowTarget::Punctures(&target)).unwrap();
+            total = assert_equal_mhd(&format!("step {step}, run {k}"), &cpu, gpu, mirror);
+        }
+        merged |= cpu.tree.levels[2].len() == 1;
+    }
+    assert!(merged, "the chain boxes did not merge: {:?}", cpu.tree.levels[2].iter().map(|nd| nd.origin).collect::<Vec<_>>());
+    for (k, (gpu, _)) in runs.iter().enumerate().skip(1) {
+        let st = gpu.tier_stats().unwrap();
+        println!("GR34 run {k}: {}", gpu.memory_report(true).unwrap());
+        if k == 1 {
+            assert_eq!(st.to_device + st.to_host, 0, "every box on the card: nothing streamed");
+        } else {
+            assert!(st.to_device > 0 && st.to_host > 0);
+        }
+    }
+    println!("GR34 frontier physics (table, M1, field, coupled) on 3 levels, the chain boxes merged ({}³): in-core and out of core (all on the card, mixed, all in host memory) 0 of {total} values differ over 5 coarse steps", cpu.tree.levels[2][0].grid.n());
+}
+
+/// GR35 (roadmap 0.10): the memory estimate of `roemer check` (`residency::fluid_box`, `fluid_shared`) is what the GPU
+/// allocates: in emulation the bytes held by the frontier tree in-core, before and after its chain boxes merge,
+/// equal the estimate plus the table to within the one-value placeholders; out of core the peak stays within the
+/// plan's estimate.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn fluid_memory_is_the_allocations() {
+    use crate::emulate::{device_bytes, reset_device_peak};
+    let ft = frontier_tree();
+    let ph = GpuFluidTree::physics(&ft);
+    let table = match &ft.fluids[0][0].eos {
+        numerical_relativity::hydro::eos::Eos::Tabulated(t) => 8 * t.table.data.len() as u64,
+        _ => unreachable!(),
+    };
+    let estimate = |f: &FluidTree| {
+        let (b, s) = residency::fluid_bytes(&GpuFluidTree::layout(f), &ph);
+        residency::in_core_bytes(&b, s)
+    };
+    let held = |base: u64| device_bytes().0 - base;
+    // in-core: every buffer, the windows and registers once each box has stepped
+    let base = device_bytes().0;
+    let mut mirror = frontier_tree();
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    gpu.step(0.175).unwrap();
+    let (got, want) = (held(base), estimate(&mirror) + table);
+    println!("GR35 in-core at the start: {got} bytes held, estimate {want} ({:+} bytes)", got as i64 - want as i64);
+    assert!(got.abs_diff(want) < 20_000, "in-core at the start: {got} bytes held, estimate {want}");
+    let mut step = 0;
+    while mirror.tree.levels[2].len() > 1 {
+        RefinedFluidStepper::follow(&mut gpu, &mut mirror, 2, FollowTarget::Punctures(&chains_meet(step))).unwrap();
+        step += 1;
+    }
+    gpu.step(0.175).unwrap();
+    let (got, want) = (held(base), estimate(&mirror) + table);
+    println!("GR35 in-core after the merger ({}³): {got} bytes held, estimate {want} ({:+} bytes)", mirror.tree.levels[2][0].grid.n(), got as i64 - want as i64);
+    assert!(got.abs_diff(want) < 20_000, "in-core after the merger: {got} bytes held, estimate {want}");
+    drop(gpu);
+    // out of core with a mixed plan: the peak within the plan's estimate (and the table)
+    let mirror = frontier_tree();
+    let (bytes, shared) = residency::fluid_bytes(&GpuFluidTree::layout(&mirror), &ph);
+    let (_, mixed) = tiers::test_budgets(&bytes, shared);
+    let base = device_bytes().0;
+    reset_device_peak();
+    let mut gpu = GpuFluidTree::with_memory(&mirror, GpuMemory { out_of_core: true, budget: Some(mixed) }).unwrap();
+    for _ in 0..2 {
+        gpu.step(0.175).unwrap();
+    }
+    let peak = device_bytes().1 - base;
+    let plan = gpu.plan().unwrap();
+    println!("GR35 out of core, mixed plan: peak {peak} bytes, the plan's estimate {} with the table {table}; {}", plan.device_bytes, plan.describe());
+    // (a box is made with its state on the card before it goes to the pool or the host: one box's state more, for a
+    // moment, when boxes are made)
+    let state = GpuFluidTree::layout(&mirror).iter().flatten().map(|b| NF * b.0.pow(3)).max().unwrap() as u64 * 8;
+    assert!(peak <= plan.device_bytes + table + state, "out of core: peak {peak} bytes over the plan's {} (one box's state {state})", plan.device_bytes);
+    assert_eq!(gpu.tier_stats().unwrap().over, 0);
 }

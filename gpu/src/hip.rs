@@ -47,6 +47,7 @@ struct Lib {
     stream_synchronize: unsafe extern "C" fn(Stream) -> Err,
     malloc: unsafe extern "C" fn(*mut *mut c_void, usize) -> Err,
     free: unsafe extern "C" fn(*mut c_void) -> Err,
+    mem_get_info: unsafe extern "C" fn(*mut usize, *mut usize) -> Err,
     host_malloc: unsafe extern "C" fn(*mut *mut c_void, usize, c_uint) -> Err,
     host_free: unsafe extern "C" fn(*mut c_void) -> Err,
     memset_async: unsafe extern "C" fn(*mut c_void, c_int, usize, Stream) -> Err,
@@ -95,6 +96,7 @@ impl Lib {
             stream_synchronize: sym!(rt, "hipStreamSynchronize"),
             malloc: sym!(rt, "hipMalloc"),
             free: sym!(rt, "hipFree"),
+            mem_get_info: sym!(rt, "hipMemGetInfo"),
             host_malloc: sym!(rt, "hipHostMalloc"),
             host_free: sym!(rt, "hipHostFree"),
             memset_async: sym!(rt, "hipMemsetAsync"),
@@ -168,6 +170,13 @@ impl CudaContext {
     /// The same stream (see the module notes on ordering).
     pub fn new_stream(&self) -> Result<Arc<CudaStream>, DriverError> {
         Ok(self.stream.clone())
+    }
+
+    /// The device's free and total memory in bytes (`hipMemGetInfo`).
+    pub fn mem_get_info(&self) -> Result<(usize, usize), DriverError> {
+        let (mut free, mut total) = (0usize, 0usize);
+        self.lib.check("hipMemGetInfo", unsafe { (self.lib.mem_get_info)(&mut free, &mut total) })?;
+        Ok((free, total))
     }
 
     /// Page-locked host memory (`hipHostMalloc`).

@@ -51,6 +51,8 @@
 //! kappa2 = 0.0
 //! [device]                 # where the run is computed: not part of the checkpoint identity
 //! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), bit for bit
+//! # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
+//! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 //! [[observe]]
 //! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether"
 //! every = 1.0
@@ -83,6 +85,7 @@
 //! reconstruction = "mc"    # "mc" (default), "wenoz", "ppm" or "mp5" (crate::hydro::fluid_scheme)
 //! riemann = "hlle"         # "hlle" (default) or "hllc"
 //! positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
+//! prolongation = "mc"      # refined fluids: "mc" (default since 0.10) or "minmod" (before), crate::hydro::fluid_cells::Prolongation
 //! excision_lapse = 0.2     # inside an apparent horizon, the fluid where α < this is held at the atmosphere
 //! [fluid.atmosphere]       # optional ([`crate::hydro::fluid3d::Atmosphere`]); left out: the treatment before 0.9
 //! rho_atm = 1e-10          # the atmosphere's density, of every star (tov, stars, xcts, lorene, fuka)
@@ -401,6 +404,34 @@ impl InitialDataSpec {
             _ => None,
         }
     }
+}
+
+/// `[device] out_of_core` and `memory_budget_gb` ([`crate::run::residency::GpuMemory`]): `"auto"` (or false, the default)
+/// and a positive number of GB, only with `kind = "gpu"`.
+fn gpu_memory(d: Option<&toml::Table>, device: &str) -> Result<crate::run::residency::GpuMemory, String> {
+    let Some(d) = d else { return Ok(Default::default()) };
+    let out_of_core = match d.get("out_of_core") {
+        None | Some(toml::Value::Boolean(false)) => false,
+        Some(toml::Value::String(v)) if v == "auto" => true,
+        Some(_) => return Err("[device] out_of_core: \"auto\" (the work arrays pooled, and the coarse boxes of a refinement tree in host memory when the tree does not fit the card) or false".into()),
+    };
+    let budget = match d.get("memory_budget_gb") {
+        None => None,
+        Some(_) => {
+            let gb = num(d, "device", "memory_budget_gb", None)?;
+            if gb.is_nan() || gb <= 0.0 {
+                return Err(format!("[device] memory_budget_gb = {gb}: use a positive number of GB"));
+            }
+            if !out_of_core {
+                return Err("[device] memory_budget_gb needs out_of_core = \"auto\"".into());
+            }
+            Some((gb * 1e9) as u64)
+        }
+    };
+    if out_of_core && device != "gpu" {
+        return Err("[device] out_of_core needs kind = \"gpu\"".into());
+    }
+    Ok(crate::run::residency::GpuMemory { out_of_core, budget })
 }
 
 /// `[fluid] eos` and `gamma_th`: the stars' equation of state (None: the polytrope of `k`, `gamma` in
@@ -762,13 +793,33 @@ pub struct EvolutionSpec {
     pub failed_recovery_given: bool,
     /// Fluids only: the magnetic field (`[fluid] mhd = true` and its keys; [`crate::hydro::mhd`]). None: hydrodynamics.
     pub mhd: Option<crate::hydro::mhd::MhdSpec>,
+    /// Refined fluids only: the prolongation into the ghost cells of a refined box and the cells a box gains
+    /// (`[fluid] prolongation`: "mc", the default since 0.10 (Breaking), or "minmod", that of the releases before;
+    /// [`crate::hydro::fluid_cells::Prolongation`]).
+    pub prolongation: crate::hydro::fluid_cells::Prolongation,
+    /// Whether the run file gives `[fluid] prolongation` (0.10): without it a refined fluid run takes "mc", and a
+    /// resume of a checkpoint written before that (0.9, or a 0.10 build whose identity has no `prolongation`)
+    /// continues with "minmod", the prolongation it was started with ([`crate::run::resume::as_started`]). The
+    /// checkpoint identity of version 1 and this type's `Debug` read the file as 0.9 did (without the key: minmod).
+    pub prolongation_given: bool,
+    /// GPU runs of stars on refinement trees (`[device] out_of_core = "auto"`, `memory_budget_gb`): the work arrays
+    /// pooled and the coarse boxes in host memory when the tree does not fit the card ([`crate::run::residency`]). Not
+    /// part of the checkpoint identity (nor of this type's `Debug`): the results are the same bit for bit either way,
+    /// so a run may resume with or without it.
+    pub gpu_memory: crate::run::residency::GpuMemory,
 }
 
 impl EvolutionSpec {
     /// The fluid's options of this run: the equation of state `eos` and the atmosphere's density `rho_atm` (of
     /// `[initial_data]` and `[fluid]`), the atmosphere's treatment of `[fluid.atmosphere]` and the scheme of `[fluid]`.
     pub fn fluid_options(&self, eos: impl Into<crate::hydro::eos::Eos>, rho_atm: f64) -> crate::hydro::fluid_options::FluidOptions {
-        crate::hydro::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme)
+        crate::hydro::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme).with_prolongation(self.prolongation)
+    }
+
+    /// The prolongation as release 0.9 read the run file: minmod unless the file names "mc" (what the checkpoint
+    /// identity of version 1 and this type's `Debug` print).
+    pub fn prolongation_0_9(&self) -> crate::hydro::fluid_cells::Prolongation {
+        if self.prolongation_given { self.prolongation } else { crate::hydro::fluid_cells::Prolongation::Minmod }
     }
 
     /// The atmosphere's treatment as release 0.9 read the run file: without `failed_recovery` the treatment of the
@@ -796,6 +847,10 @@ impl std::fmt::Debug for EvolutionSpec {
         }
         if let Some(m) = &self.mhd {
             d.field("mhd", m);
+        }
+        // (0.10; as 0.9 read the file, printed only when "mc" is named)
+        if self.prolongation_0_9() != crate::hydro::fluid_cells::Prolongation::Minmod {
+            d.field("prolongation", &self.prolongation_0_9());
         }
         d.finish()
     }
@@ -981,7 +1036,7 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
 
 /// The keys of `[fluid]` (release 0.9). 0.10 adds the magnetic field's keys (`mhd`, `a_b`, …); the tabulated
 /// equation of state is a kind of `[fluid.eos]` ([`table_eos`]).
-const FLUID_KEYS: [&str; 17] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
+const FLUID_KEYS: [&str; 18] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "prolongation", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
 
 /// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`,
 /// `failed_recovery` ([`crate::hydro::fluid3d::Atmosphere`]); left out, the treatment of the releases before 0.9, except
@@ -1705,6 +1760,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         };
         FluidScheme { reconstruction, riemann, positivity }
     };
+    // the refined fluid's prolongation: MC by default since 0.10 (Breaking), minmod before
+    let (prolongation, prolongation_given) = match fl.get("prolongation") {
+        None => (crate::hydro::fluid_cells::Prolongation::Mc, false),
+        Some(v) => (v.as_str().and_then(crate::hydro::fluid_cells::Prolongation::parse).ok_or("[fluid] prolongation: \"mc\" or \"minmod\"")?, true),
+    };
     let (mut atmosphere, failed_recovery_given) = fluid_atmosphere(fl)?;
     atmosphere_bounds(&mut atmosphere, &eos, &initial_data, &grid)?;
     let mhd = fluid_mhd(fl)?;
@@ -1726,7 +1786,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let device = match root.get("device") {
         None => "cpu".to_string(),
         Some(toml::Value::Table(d)) => {
-            check_keys(d, "device", &["kind"])?;
+            check_keys(d, "device", &["kind", "out_of_core", "memory_budget_gb"])?;
             match d.get("kind") {
                 None => "cpu".to_string(),
                 Some(v) => match v.as_str() {
@@ -1737,6 +1797,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         Some(_) => return Err("[device] must be a table (kind = \"cpu\" or \"gpu\")".into()),
     };
+    let gpu_memory = gpu_memory(root.get("device").and_then(|d| d.as_table()), &device)?;
     let cowling = match ev.get("cowling") {
         None => false,
         Some(v) => v.as_bool().ok_or("[evolution] cowling: true or false")?,
@@ -1752,6 +1813,9 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         atmosphere,
         failed_recovery_given,
         mhd,
+        prolongation,
+        prolongation_given,
+        gpu_memory,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
     // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
@@ -1928,6 +1992,26 @@ level = 3
 kind = "psi4"
 radius = 10.0
 "#;
+
+    /// `[device] out_of_core = "auto"` and `memory_budget_gb` (roadmap 0.10): parsed, checked, and left out of the
+    /// checkpoint identity and of `EvolutionSpec`'s `Debug` (the results are the same either way, so a run may resume
+    /// with or without them).
+    #[test]
+    fn out_of_core_keys() {
+        let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
+        let with = |keys: &str| parse(&format!("{f3}\n[device]\n{keys}\n"));
+        let r = with("kind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = 1.5").unwrap();
+        assert_eq!(r.evolution.gpu_memory, crate::run::residency::GpuMemory { out_of_core: true, budget: Some(1_500_000_000) });
+        let plain = with("kind = \"gpu\"").unwrap();
+        assert_eq!(plain.evolution.gpu_memory, Default::default());
+        assert_eq!(format!("{:?}", r.evolution), format!("{:?}", plain.evolution));
+        assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&r), crate::run::checkpoint::identity::Identity::without_inputs(&plain));
+        assert_eq!(with("kind = \"gpu\"\nout_of_core = false").unwrap().evolution.gpu_memory, Default::default());
+        assert!(with("kind = \"gpu\"\nout_of_core = true").unwrap_err().contains("out_of_core: \"auto\""));
+        assert!(with("out_of_core = \"auto\"").unwrap_err().contains("needs kind = \"gpu\""));
+        assert!(with("kind = \"gpu\"\nmemory_budget_gb = 2").unwrap_err().contains("needs out_of_core"));
+        assert!(with("kind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = 0").unwrap_err().contains("positive"));
+    }
 
     #[test]
     fn parses_the_example() {
@@ -2201,6 +2285,39 @@ radius = 10.0
         assert!(parse(&format!("{star}[fluid]\nmhd = true\nriemann = \"hllc\"\n")).unwrap_err().contains("HLLE"));
         assert!(parse(&format!("{star}device = \"gpu\"\n[fluid]\nmhd = true\n")).unwrap().evolution.mhd.is_some());
         assert!(parse(&format!("{EXAMPLE}\n[fluid]\nmhd = true\n")).unwrap_err().contains("applies to fluids"));
+    }
+
+    /// `[fluid] prolongation` (0.10): "mc" by default (Breaking), "minmod" the releases' before; the fluid's
+    /// options take it; the version-2 identity names "mc" of a refined fluid run only (the identities of the runs
+    /// before, all minmod, unchanged; one level has no prolongation); the version-1 identity and the `Debug` form
+    /// read the file as 0.9 did (without the key: minmod); bad values refused.
+    #[test]
+    fn prolongation_key() {
+        use crate::run::checkpoint::{identity, identity_v1};
+        use crate::hydro::fluid_cells::Prolongation;
+        let one = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
+        let refined = one.replace("points = 41\n", "points = 41\nlevels = 2\n");
+        let with = |text: &str, v: &str| parse(&format!("{text}[fluid]\nprolongation = \"{v}\"\n")).unwrap();
+        let (unnamed, minmod, mc) = (parse(&refined).unwrap(), with(&refined, "minmod"), with(&refined, "mc"));
+        assert_eq!((unnamed.evolution.prolongation, unnamed.evolution.prolongation_given), (Prolongation::Mc, false));
+        assert_eq!((minmod.evolution.prolongation, minmod.evolution.prolongation_given), (Prolongation::Minmod, true));
+        assert_eq!(mc.evolution.fluid_options(crate::hydro::eos::GammaLaw::new(2.0), 1e-10).prolongation, Prolongation::Mc);
+        // version 2: "mc" named or by default in the identity, minmod not (the identity of the runs before 0.10)
+        assert!(identity::numerics(&unnamed).contains("prolongation = \"mc\""));
+        assert_eq!(identity::numerics(&unnamed), identity::numerics(&mc));
+        assert!(!identity::numerics(&minmod).contains("prolongation"));
+        let mut before = unnamed.clone();
+        before.evolution.prolongation = Prolongation::Minmod;
+        assert_eq!(identity::numerics(&minmod), identity::numerics(&before));
+        // one level: the key changes nothing there, and no identity names it
+        assert_eq!(identity::numerics(&parse(one).unwrap()), identity::numerics(&with(one, "minmod")));
+        assert!(!identity::numerics(&parse(one).unwrap()).contains("prolongation"));
+        // version 1 and Debug: as 0.9 read the file (minmod without the key); "mc" named shows
+        assert_eq!(identity_v1::forms(&unnamed), identity_v1::forms(&minmod));
+        assert_ne!(identity_v1::forms(&unnamed), identity_v1::forms(&mc));
+        assert!(!format!("{:?}", unnamed.evolution).contains("prolongation") && format!("{:?}", mc.evolution).contains("prolongation: Mc"));
+        let e = parse(&format!("{refined}[fluid]\nprolongation = \"weno\"\n")).unwrap_err();
+        assert!(e.contains("\"mc\" or \"minmod\""), "{e}");
     }
 
     /// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `profile`, `pressure_floor`: the default

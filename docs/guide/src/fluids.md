@@ -709,9 +709,24 @@ higher-order reconstructions).
 Stepping is Berger–Oliger, as for black holes: a box takes two steps for each step of its parent, the spacetime and
 the fluid together with the third-order Runge–Kutta scheme of the one-level star. At every stage the box's boundary
 points come from its parent (as for black holes) and its ghost cells from the parent's cells, interpolated linearly
-in time and then with a limited linear slope in space (the prolongation of Athena++, Stone et al. 2020). That
-prolongation is conservative, the eight children averaging to their parent, and it can't make a density negative.
-After the two fine steps the parent cells under the box take the mean of their children (restriction).
+in time and then with a limited linear slope in space. That prolongation is conservative, the eight children
+averaging to their parent, and it can't make a density negative. After the two fine steps the parent cells under
+the box take the mean of their children (restriction).
+
+The slope is set by `[fluid] prolongation`. Since release 0.10 the default is `"mc"`: monotonized-central slopes
+(the central difference, at most twice either one-sided difference, zero at an extremum), all three scaled down
+together by one factor where needed so that no child lies outside the range of its parent cell and the parent's 26
+neighbours. This is the conservative linear interpolation of AMReX (`mf_cell_cons_lin_interp_mcslope` in
+`AMReX_MFInterp_3D_C.H`). Where the flow is smooth it takes the central slopes, so the children are second-order
+accurate with a smooth error. `"minmod"`, the default before 0.10, is the prolongation of Athena++ (Stone et al.
+2020; `ProlongateCellCenteredValues`, "calculate 3D gradients using the minmod limiter"). It takes the smaller
+one-sided difference, a one-sided slope almost everywhere, and with the fifth-order schemes the coarse–fine
+interface then converged at 1.45 instead of 2 (oblique wave through a refined box, see
+[Validation](validation.md); with MC 2.21). Both are conservative and positive, and the change is Breaking: a run
+file without the key gives different numbers on refined grids. `prolongation = "minmod"` reproduces the earlier
+runs bit for bit, and a run that resumes its own checkpoint written with minmod continues with minmod, with a note
+in the log. The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. The
+staggered magnetic potential has a prolongation of its own (third order).
 
 The one thing a finite-volume code must add on refined grids is **refluxing** (Berger & Colella 1989). The coarse
 cell just outside a fine box was updated with the coarse flux through their common face; the fine cells on the other
@@ -844,6 +859,11 @@ g.download_into(&mut ft)?;               // every box's spacetime, time history 
 points, then the fluid on the cells with its metric, states and flux registers) and 0.9 kB with the spacetime
 fixed. On a 24 GB card that's around 8 million points coupled, for example two stars with chains of 97³ boxes on
 three levels below a 129³ root.
+The magnetic field, a table's Y_e and temperature, and M1 neutrinos add their own buffers (M1 alone about 1.2 kB
+per cell with its registers and work arrays); `roemer check` counts each of them, the table and the driver's
+context, at the start and after the chains' boxes merge. `[device] out_of_core = "auto"` shares the work arrays
+between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
+[GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)).
 
 These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
 
@@ -860,6 +880,7 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GF16 | a NaN in a covered cell (two levels, coupled, WENO-Z, HLLC and the limiter): the same resets, counted the same |
 | GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
 | GF18–GF20, GR24 | the magnetic field (since 0.10): see [Magnetic fields](magnetic-fields.md#on-the-gpu) |
+| GR34–GR36 | out-of-core (since 0.10, see [GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)): the frontier physics (table, M1, the field, coupled) on three levels whose chain boxes move and merge, in-core and with every box on the card, a mixed plan and every box in host memory; the memory estimate against what the card allocates; the frontier combination from a run file with the key, straight and resumed |
 
 On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
 reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a
