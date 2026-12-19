@@ -491,30 +491,7 @@ fn excised_static_off_centre() {
     eprintln!("off centre: error {err:?} {:?}; |C| {cons:?} {:?}", orders(&err), orders(&cons));
 }
 
-/// Diagnostic: the stability of the excision schemes (simple excision, one-sided stencils) and dissipation.
-#[test]
-#[ignore = "diagnostic"]
-fn excision_schemes_stability() {
-    let which: Vec<String> = std::env::var("GH_SCHEMES").unwrap_or("copy:0.1,onesided:0.1".into()).split(',').map(String::from).collect();
-    for w in which {
-        let (s, e) = w.split_once(':').unwrap();
-        eprintln!("scheme {s}, dissipation {e}:");
-        let rex: f64 = std::env::var("GH_REX").map(|v| v.parse().unwrap()).unwrap_or(1.5);
-        let g0: f64 = std::env::var("GH_GAMMA0").map(|v| v.parse().unwrap()).unwrap_or(1.0);
-        let h: f64 = std::env::var("GH_H").map(|v| v.parse().unwrap()).unwrap_or(0.4);
-        let half: f64 = std::env::var("GH_HALF").map(|v| v.parse().unwrap()).unwrap_or(4.8);
-        let v: f64 = std::env::var("GH_V").map(|v| v.parse().unwrap()).unwrap_or(0.0);
-        let t_end: f64 = std::env::var("GH_T").map(|v| v.parse().unwrap()).unwrap_or(40.0);
-        let ks = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2 * (v != 0.0) as u8 as f64, 0.0, 0.0], velocity: [v, 0.0, 0.0] };
-        let r = run_black_hole_with(ks, half, h, rex, t_end, g0, s == "copy", e.parse().unwrap(), true);
-        eprintln!("scheme {s} {e}: {r:?}");
-    }
-}
-/// A GH run file end to end: Schwarzschild (M = 1) on two levels with excision following the horizon, observed by
-/// `constraints` and `horizon`; the horizon is found with M_irr = 1 (to 1%) and the output names the formulation.
-#[test]
-fn a_gh_run_file_runs() {
-    let text = r#"format = 3
+const GH_RUN_FILE: &str = r#"format = 3
 [grid]
 spacing = 0.4
 points = 33
@@ -542,6 +519,31 @@ every = 0.5
 kind = "horizon"
 every = 0.5
 "#;
+
+/// Diagnostic: the stability of the excision schemes (simple excision, one-sided stencils) and dissipation.
+#[test]
+#[ignore = "diagnostic"]
+fn excision_schemes_stability() {
+    let which: Vec<String> = std::env::var("GH_SCHEMES").unwrap_or("copy:0.1,onesided:0.1".into()).split(',').map(String::from).collect();
+    for w in which {
+        let (s, e) = w.split_once(':').unwrap();
+        eprintln!("scheme {s}, dissipation {e}:");
+        let rex: f64 = std::env::var("GH_REX").map(|v| v.parse().unwrap()).unwrap_or(1.5);
+        let g0: f64 = std::env::var("GH_GAMMA0").map(|v| v.parse().unwrap()).unwrap_or(1.0);
+        let h: f64 = std::env::var("GH_H").map(|v| v.parse().unwrap()).unwrap_or(0.4);
+        let half: f64 = std::env::var("GH_HALF").map(|v| v.parse().unwrap()).unwrap_or(4.8);
+        let v: f64 = std::env::var("GH_V").map(|v| v.parse().unwrap()).unwrap_or(0.0);
+        let t_end: f64 = std::env::var("GH_T").map(|v| v.parse().unwrap()).unwrap_or(40.0);
+        let ks = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2 * (v != 0.0) as u8 as f64, 0.0, 0.0], velocity: [v, 0.0, 0.0] };
+        let r = run_black_hole_with(ks, half, h, rex, t_end, g0, s == "copy", e.parse().unwrap(), true);
+        eprintln!("scheme {s} {e}: {r:?}");
+    }
+}
+/// A GH run file end to end: Schwarzschild (M = 1) on two levels with excision following the horizon, observed by
+/// `constraints` and `horizon`; the horizon is found with M_irr = 1 (to 1%) and the output names the formulation.
+#[test]
+fn a_gh_run_file_runs() {
+    let text = GH_RUN_FILE;
     assert!(super::runfile::is_gh(text));
     let rf = super::runfile::parse(text).unwrap();
     assert_eq!(rf.levels, 2);
@@ -568,3 +570,28 @@ every = 0.5
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+
+/// A run stopped half-way and started again from its checkpoint gives the uninterrupted run's output bit for bit.
+#[test]
+fn a_stopped_run_resumes_bit_for_bit() {
+    let text = GH_RUN_FILE;
+    let dir = std::env::temp_dir().join(format!("gh_resume_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    super::run::run(text, "whole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    super::run::run_until(text, "parts", &dir, &[], None, 1e9, Some(5), &mut |_| {}).unwrap();
+    let mut log = Vec::new();
+    super::run::run(text, "parts", &dir, &[], None, 1e9, &mut |l| log.push(l.to_string())).unwrap();
+    assert!(log.iter().any(|l| l.contains("resuming at step")), "{log:?}");
+    let read = |n: &str| crate::run::output::RunOutput::read(&dir.join(format!("{n}.h5"))).unwrap();
+    let (a, b) = (read("whole"), read("parts"));
+    for s in ["constraints", "horizon"] {
+        let (x, y) = (&a.series(s).unwrap().rows, &b.series(s).unwrap().rows);
+        assert_eq!(x.len(), y.len(), "{s}");
+        assert!(x.iter().flatten().zip(y.iter().flatten()).all(|(u, v)| u.to_bits() == v.to_bits()), "{s}: {x:?} {y:?}");
+    }
+    // another run file of the same name does not resume from it
+    super::run::run_until(text, "other", &dir, &[], None, 1e9, Some(1), &mut |_| {}).unwrap();
+    let e = super::run::run(&text.replace("mass = 1.0", "mass = 1.01"), "other", &dir, &[], None, 1e9, &mut |_| {}).unwrap_err();
+    assert!(e.contains("another run file"), "{e}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

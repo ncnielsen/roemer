@@ -66,3 +66,28 @@ fn bad_files_are_refused_with_a_reason() {
         assert!(e.contains(why), "{b}: {e}");
     }
 }
+
+/// A run stopped half-way and started again from its checkpoint gives the uninterrupted run's output bit for bit.
+#[test]
+fn a_stopped_run_resumes_bit_for_bit() {
+    let text = TEXT;
+    let dir = std::env::temp_dir().join(format!("sgb_resume_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    super::run::run(text, "whole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    super::run::run_until(text, "parts", &dir, &[], None, 1e9, Some(5), &mut |_| {}).unwrap();
+    let mut log = Vec::new();
+    super::run::run(text, "parts", &dir, &[], None, 1e9, &mut |l| log.push(l.to_string())).unwrap();
+    assert!(log.iter().any(|l| l.contains("resuming at step")), "{log:?}");
+    let read = |n: &str| crate::run::output::RunOutput::read(&dir.join(format!("{n}.h5"))).unwrap();
+    let (a, b) = (read("whole"), read("parts"));
+    for s in ["horizon", "constraint"] {
+        let (x, y) = (&a.series(s).unwrap().rows, &b.series(s).unwrap().rows);
+        assert_eq!(x.len(), y.len(), "{s}");
+        assert!(x.iter().flatten().zip(y.iter().flatten()).all(|(u, v)| u.to_bits() == v.to_bits()), "{s}: {x:?} {y:?}");
+    }
+    // another run file of the same name does not resume from it
+    super::run::run_until(text, "other", &dir, &[], None, 1e9, Some(1), &mut |_| {}).unwrap();
+    let e = super::run::run(&text.replace("mass = 1.0", "mass = 1.01"), "other", &dir, &[], None, 1e9, &mut |_| {}).unwrap_err();
+    assert!(e.contains("another run file"), "{e}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

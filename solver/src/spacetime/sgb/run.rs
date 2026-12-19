@@ -205,6 +205,12 @@ impl Observer for HorizonObs {
 /// Run the file `text` as `name` in `out_dir`: output `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it
 /// exists and was written for the same text). `device`: the GPU, when `[device] kind = "gpu"`.
 pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn SgbDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+    run_until(text, name, out_dir, attrs, device, checkpoint_minutes, None, log)
+}
+
+/// [`run`], stopped with a checkpoint before step `stop_after` when given (for the tests of the resume).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn SgbDevice>>, checkpoint_minutes: f64, stop_after: Option<usize>, log: &mut dyn FnMut(&str)) -> Result<(), String> {
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let rf = super::runfile::parse(text)?;
@@ -238,12 +244,10 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
     let steps = (rf.t_end / dt).round() as usize;
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
     env.out = out;
-    let mut identity = toml::Table::new();
-    identity.insert("run_file".into(), toml::Value::String(text.to_string()));
     let mut lineage = resume::started(attrs);
     if let Some(op) = resume::open(&ck_path, None, false, env.logger())? {
         op.check_system(KIND)?;
-        let same = op.ck.header.get("identity").and_then(|i| i.get("run_file")).and_then(|v| v.as_str()) == Some(text);
+        let same = op.ck.header.get("identity").and_then(|i| i.get("state")).and_then(|v| v.as_str()) == Some(text);
         if !same {
             return Err(format!("{}: a checkpoint of another run file (remove it to start again)", ck_path.display()));
         }
@@ -257,8 +261,8 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
         lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
     }
     let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, identity, None, lineage, attrs) }),
-        stop_after: None,
+        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, crate::spacetime::gh::run::identity(text), None, lineage, attrs) }),
+        stop_after,
         output: Some(path),
         t_end: rf.t_end,
     };
