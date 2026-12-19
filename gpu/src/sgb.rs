@@ -25,6 +25,16 @@ pub fn tree(t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<GpuGhTree, St
     GpuGhTree::with_source(t, &source(kernel, eps_ko, t.levels[0][0].grid.shift_term()))
 }
 
+/// The GPU for scalar–Gauss–Bonnet run files (`[device] kind = "gpu"`): pass to `numerical_relativity::sgb::run::run`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SgbGpu;
+
+impl numerical_relativity::sgb::run::SgbDevice for SgbGpu {
+    fn stepper(&self, t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<Box<dyn numerical_relativity::gh::run::GhStepper>, String> {
+        Ok(Box::new(tree(t, kernel, eps_ko)?))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

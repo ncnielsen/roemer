@@ -138,6 +138,17 @@ pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> 
     numerical_relativity::gh::run::run(text, name, out, &attrs, Some(device), 30.0, &mut log)
 }
 
+/// Run a scalar–Gauss–Bonnet run file (`[evolution] formulation = "sgb"`, release 0.11) as [`run_gh`] does.
+pub fn run_sgb(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> Result<(), String> {
+    let gpu = numerical_relativity::sgb::runfile::parse(text)?.device == "gpu";
+    if gpu && !gpu_usable() {
+        return Err(NO_GPU.into());
+    }
+    let attrs = [("format", "3"), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)];
+    let device: std::sync::Arc<dyn numerical_relativity::sgb::run::SgbDevice> = std::sync::Arc::new(numerical_relativity_gpu::sgb::SgbGpu);
+    numerical_relativity::sgb::run::run(text, name, out, &attrs, Some(device), 30.0, &mut log)
+}
+
 /// The warning of a run made by a program that does not know its git commit (built from a copy without git and
 /// without `ROEMER_GIT_COMMIT`): its output would not say which program made it (review 3.5).
 pub const UNKNOWN_COMMIT: &str = "warning: this roemer does not know the git commit it was built from (git_commit = \"unknown\" in the output, so the results cannot say which program made them); for a study run, build it with ROEMER_GIT_COMMIT=<commit> set (e.g. ROEMER_GIT_COMMIT=$(git rev-parse --short=12 HEAD) where the repository is)";
@@ -364,6 +375,11 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 Ok(_) => specs_gh.push((f.clone(), text)),
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
+        } else if numerical_relativity::sgb::runfile::is_sgb(&text) {
+            match numerical_relativity::sgb::runfile::parse(&text) {
+                Ok(_) => specs_gh.push((f.clone(), text)),
+                Err(e) => bad.push(format!("{}: {e}", f.display())),
+            }
         } else if numerical_relativity::runfile::is_run_file(&text) {
             match numerical_relativity::runfile::parse_with(&text, &registry) {
                 Ok(rf) => {
@@ -473,7 +489,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             let mut failed = Vec::new();
             for (f, text) in &specs_gh {
                 let name = name_of(f);
-                if let Err(e) = run_gh(text, &name, &out, |l| println!("{l}")) {
+                let say = |l: &str| println!("{l}");
+                let done = if numerical_relativity::sgb::runfile::is_sgb(text) { run_sgb(text, &name, &out, say) } else { run_gh(text, &name, &out, say) };
+                if let Err(e) = done {
                     println!("== {name} failed: {e}");
                     failed.push(name);
                 }

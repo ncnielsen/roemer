@@ -116,9 +116,9 @@ pub fn is_gh(text: &str) -> bool {
     text.parse::<toml::Table>().ok().and_then(|t| t.get("evolution").and_then(|e| e.get("formulation")).and_then(|f| f.as_str().map(|s| s == "gh"))).unwrap_or(false)
 }
 
-type Table = toml::Table;
+pub(crate) type Table = toml::Table;
 
-fn table<'a>(root: &'a Table, name: &str) -> Result<Option<&'a Table>, String> {
+pub(crate) fn table<'a>(root: &'a Table, name: &str) -> Result<Option<&'a Table>, String> {
     match root.get(name) {
         None => Ok(None),
         Some(toml::Value::Table(t)) => Ok(Some(t)),
@@ -126,7 +126,7 @@ fn table<'a>(root: &'a Table, name: &str) -> Result<Option<&'a Table>, String> {
     }
 }
 
-fn check_keys(t: &Table, name: &str, allowed: &[&str]) -> Result<(), String> {
+pub(crate) fn check_keys(t: &Table, name: &str, allowed: &[&str]) -> Result<(), String> {
     for k in t.keys() {
         if !allowed.contains(&k.as_str()) {
             return Err(format!("[{name}] {k}: unknown key (known: {})", allowed.join(", ")));
@@ -135,7 +135,7 @@ fn check_keys(t: &Table, name: &str, allowed: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-fn num(t: &Table, name: &str, k: &str, default: Option<f64>) -> Result<f64, String> {
+pub(crate) fn num(t: &Table, name: &str, k: &str, default: Option<f64>) -> Result<f64, String> {
     match t.get(k) {
         Some(toml::Value::Float(v)) => Ok(*v),
         Some(toml::Value::Integer(v)) => Ok(*v as f64),
@@ -144,7 +144,7 @@ fn num(t: &Table, name: &str, k: &str, default: Option<f64>) -> Result<f64, Stri
     }
 }
 
-fn vec3(t: &Table, name: &str, k: &str) -> Result<[f64; 3], String> {
+pub(crate) fn vec3(t: &Table, name: &str, k: &str) -> Result<[f64; 3], String> {
     match t.get(k) {
         None => Ok([0.0; 3]),
         Some(toml::Value::Array(a)) if a.len() == 3 => {
@@ -158,7 +158,7 @@ fn vec3(t: &Table, name: &str, k: &str) -> Result<[f64; 3], String> {
     }
 }
 
-fn text<'a>(t: &'a Table, name: &str, k: &str, default: &'a str) -> Result<&'a str, String> {
+pub(crate) fn text<'a>(t: &'a Table, name: &str, k: &str, default: &'a str) -> Result<&'a str, String> {
     match t.get(k) {
         None => Ok(default),
         Some(toml::Value::String(s)) => Ok(s),
@@ -166,7 +166,7 @@ fn text<'a>(t: &'a Table, name: &str, k: &str, default: &'a str) -> Result<&'a s
     }
 }
 
-fn boolean(t: &Table, name: &str, k: &str, default: bool) -> Result<bool, String> {
+pub(crate) fn boolean(t: &Table, name: &str, k: &str, default: bool) -> Result<bool, String> {
     match t.get(k) {
         None => Ok(default),
         Some(toml::Value::Boolean(b)) => Ok(*b),
