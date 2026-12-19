@@ -132,7 +132,14 @@ agreement was partly luck; at h = 0.05M the two zones differ by 0.06 % at 60M. T
 
 **Run files on the GPU (17:31).** The guide's example gives the validated driver's numbers. The first try of a resume was refused (the checkpoint's
 identity lacked the common tables; the GH run files had the same fault); corrected in both, with tests. A run killed after a
-checkpoint and started again gives the uninterrupted run's output. Still to come: weak coupling at h = 0.067M.
+checkpoint and started again gives the uninterrupted run's output. Weak coupling at h = 0.067M (18:05): 0.0016134 at 60M,
+−0.8 % from the exact value (h = 0.1M: −0.9 %), so the difference is not from the spacing; its cause is not known.
+
+**S6, first try (19:04): against the paper, cause found.** With KO 0.1 (the paper does not give its value) the shortest waves grew in
+the modified gauge, faster on the finer grid, to NaN at t = 3.4 (N = 256 against 512), and only mildly in harmonic gauge. The linear symbol of our
+differences in flat space with λ = 0 (`solver/examples/mgh_symbol.rs`) has growing modes: rate × h = 0.25 (KO 0), 0.018 (KO 0.1), none
+from KO 0.15; none at any KO if ∂_a² is also taken as the first difference twice, nor in harmonic gauge. At h = 1/512, 0.018/h = 9 per unit of time. So it is the
+differences, not the equations. All runs round holes used KO 0.5, the run files' default. S6 is repeated with KO 0.2 in both gauges.
 
 ## Order of work
 
