@@ -138,18 +138,18 @@ fn recorded_worldtube_matches_analytic() {
 
 /// The `cce_worldtube` observer through a run file: a Schwarzschild puncture (Brill–Lindquist, M = 0.5, isotropic
 /// coordinates) recorded on a sphere of coordinate radius 6. At t = 0 the Bondi radius of the worldtube is the areal
-/// radius r(1 + M/2r)² = 6.5104, J and U vanish, and e^{2β} = 1/∂_λ r; the record converges to these at 4th order.
+/// radius r(1 + M/2r)² = 6.5104 and J and U vanish; the record converges to these at 4th order.
 #[test]
 fn worldtube_observer_records_a_puncture() {
     let text = |spacing: f64, points: usize| {
         format!(
-            "format = 2\n[grid]\nspacing = {spacing}\npoints = {points}\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [0.0, 0.0, 0.125]\n[evolution]\nt_end = {}\n[[observe]]\nkind = \"cce_worldtube\"\nevery = {}\nradius = 6.0\nl_max = 8\ncentre = [0.0, 0.0, 0.125]\n",
+            "format = 2\n[grid]\nspacing = {spacing}\npoints = {points}\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [0.0, 0.0, 0.125]\n[gauge]\ninitial_lapse = \"pre-collapsed\"\n[evolution]\nt_end = {}\n[[observe]]\nkind = \"cce_worldtube\"\nevery = {}\nradius = 6.0\nl_max = 8\ncentre = [0.0, 0.0, 0.125]\n",
             2.0 * spacing,
             spacing
         )
     };
     let areal = 6.0 * (1.0f64 + 0.5 / 12.0).powi(2);
-    let mut errs = Vec::new();
+    let (mut errs, mut ejs) = (Vec::new(), Vec::new());
     for (h, n) in [(0.5, 33usize), (0.25, 65)] {
         let rf = crate::runfile::parse(&text(h, n)).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_cce_obs_{}_{n}", std::process::id()));
@@ -166,10 +166,11 @@ fn worldtube_observer_records_a_puncture() {
         let ej = bb.j.iter().chain(&bb.u).map(|v| v.abs()).fold(0.0, f64::max);
         println!("puncture worldtube h = {h}: max |R − {areal:.5}| = {er:.2e}, max |J|, |U| = {ej:.2e}");
         errs.push(er);
-        assert!(ej < 1e-6, "J, U {ej:e}");
+        ejs.push(ej);
         let _ = std::fs::remove_dir_all(&dir);
     }
     assert!(errs[1] < 2e-4 && errs[0] / errs[1] > 8.0, "Bondi radius errors {errs:?}");
+    assert!(ejs[1] < 1e-6 && ejs[0] / ejs[1] > 8.0, "J, U {ejs:?}");
 }
 
 /// The whole pipeline on a wave whose waveform at null infinity is known: the Teukolsky wave regular at the origin
@@ -180,7 +181,8 @@ fn worldtube_observer_records_a_puncture() {
 fn teukolsky_cauchy_pipeline(h: f64) -> (f64, f64, f64) {
     use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
     let (amp, rad, half, t_end) = (1e-6, 4.0, 7.0, 9.0);
-    let n = (2.0 * half / h).round() as usize + 1;
+    // an even number of points keeps the origin (where the formula is 0/0) off the grid
+    let n = 2 * (half / h).round() as usize;
     let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
     z.fill_from_adm(|x| {
         let (g, _, _) = teukolsky_metric(amp, 1.0, 0.0, x, true);
@@ -200,11 +202,16 @@ fn teukolsky_cauchy_pipeline(h: f64) -> (f64, f64, f64) {
     let dt = 0.25 * h;
     let rec = Grid::new(10);
     let (mut times, mut rows) = (Vec::new(), Vec::new());
+    // Ψ₄ (2,0) on the worldtube sphere as the `waves` observer measures it, for the sign convention
+    let sphere = crate::sphere::SphereQuadrature::new(rad, 12);
+    let mut waves = Vec::new();
     let steps = (t_end / dt).round() as usize;
     for s in 0..=steps {
         if s % 2 == 0 {
             times.push(s as f64 * dt);
             rows.push(super::worldtube::pack(&rec, &super::observer::sample_grid(&z, [0.0; 3], [0.0; 3], rad, &rec)));
+            let p4 = crate::psi4::sample_psi4(&z.weyl_fields(), n, h, &sphere);
+            waves.push(rad * crate::psi4::psi4_mode(&sphere, &p4, 2, 0)[0]);
         }
         if s < steps {
             z.step_rk4(dt, &params, 0.0);
@@ -212,11 +219,23 @@ fn teukolsky_cauchy_pipeline(h: f64) -> (f64, f64, f64) {
     }
     let wt = super::worldtube::ModalWorldtube { radius: rad, l_max: 10, times, rows, order: 8 };
     let mut cce = Cce::new(CceParams::new(10, 10, 0.05, 0.0, t_end - 0.5), &wt).unwrap();
-    let m = scri_modes(&cce.grid, &cce.run().unwrap(), 0.05, 4, 8);
+    let samples = cce.run().unwrap();
+    let m = scri_modes(&cce.grid, &samples, 0.05, 4, 8);
     let hx = move |u: f64, t: f64, _: f64| teukolsky_strain(amp, 1.0, u - rad, t);
     let px = move |u: f64, t: f64, _: f64| C64::real(-0.75 * t.sin().powi(2) * gaussian_derivative(amp, 1.0, u - rad, 6));
     let (eh, sh) = mode_error(&m, &m.strain, &hx, 0);
     let (ep, _) = mode_error(&m, &m.psi4, &px, 4);
+    // r Ψ₄ of `waves` at r = 4 against Ψ₄ of CCE at the same time (û = t at the worldtube): the sign of the conventions
+    let k20 = super::evolve::mode_list(4).iter().position(|&lm| lm == (2, 0)).unwrap();
+    let (mut ab, mut aa, mut bb) = (0.0, 0.0, 0.0);
+    for (i, &t) in m.u.iter().enumerate().skip(4) {
+        let j = ((t / (2.0 * dt)).round() as usize).min(waves.len() - 1);
+        let (a, b) = (waves[j], m.psi4[i][k20].re);
+        ab += a * b;
+        aa += a * a;
+        bb += b * b;
+    }
+    println!("correlation of r Ψ₄ (waves, r = {rad}) with Ψ₄ (CCE), (2,0) mode: {:.3}", ab / (aa * bb).sqrt());
     println!("Teukolsky wave through Z4c and CCE, h = {h}: |Δh| = {eh:.3e} (peak {sh:.3e}), |ΔΨ₄| = {ep:.3e}");
     (eh, ep, sh)
 }
@@ -238,4 +257,43 @@ fn teukolsky_pipeline_converges() {
     let (oh, op) = ((e1 / e2).log2(), (p1 / p2).log2());
     println!("convergence orders: strain {oh:.2}, Ψ₄ {op:.2}");
     assert!(oh > 3.3 && op > 3.0, "orders {oh} {op}");
+}
+
+/// `roemer cce` end to end on a file with a recorded worldtube (the Teukolsky wave of Barkett et al., α = 10⁻⁴): the
+/// output's strain series carries the (2,0) mode ¾√(32π/15) F⁽⁴⁾(u − 5) (∮ sin²θ ₋₂Y₂₀ dΩ = √(32π/15)).
+#[test]
+fn roemer_cce_command_end_to_end() {
+    let amp = 1e-4;
+    let src = AnalyticWorldtube { radius: 5.0, metric: teukolsky_outgoing(amp, 1.0), t_range: (0.0, 10.0), fd: 0.005 };
+    let rec = Grid::new(8);
+    let mut o = crate::output::RunOutput::new();
+    let cols = super::worldtube::columns(8);
+    o.declare("cce_worldtube", &cols.iter().map(String::as_str).collect::<Vec<_>>());
+    o.set_attr("cce_worldtube.radius", "5");
+    for i in 0..=90 {
+        let t = i as f64 * 0.1;
+        let mut row = vec![t];
+        row.extend(src.record_row(t, &rec));
+        o.push("cce_worldtube", &row);
+    }
+    let dir = std::env::temp_dir().join(format!("nr_cce_cli_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (input, output) = (dir.join("run.h5"), dir.join("run_cce.h5"));
+    o.write(&input).unwrap();
+    let args: Vec<String> = [input.to_str().unwrap(), "--l-max", "8", "--radial", "8", "--dt", "0.1", "--l-out", "4"].iter().map(|s| s.to_string()).collect();
+    super::cli::run(&args).unwrap();
+    let r = crate::output::RunOutput::read(&output).unwrap();
+    let s = r.series("strain").unwrap();
+    let k = s.columns.iter().position(|c| c == "l2m0_re").unwrap();
+    let factor = 0.75 * (32.0 * std::f64::consts::PI / 15.0).sqrt();
+    let (mut err, mut peak) = (0.0f64, 0.0f64);
+    for row in &s.rows {
+        let exact = factor * gaussian_derivative(amp, 1.0, row[0] - 5.0, 4);
+        err = err.max((row[k] - exact).abs());
+        peak = peak.max(exact.abs());
+    }
+    println!("roemer cce: {} rows, h20 error {err:.2e} of {peak:.2e}", s.rows.len());
+    assert!(r.series("news").is_some() && r.series("psi4").is_some());
+    assert!(err < 1e-3 * peak, "h20 error {err:e}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

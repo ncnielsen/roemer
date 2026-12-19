@@ -1,0 +1,133 @@
+# Waveforms at null infinity: Cauchy-characteristic extraction
+
+*New in 0.12 (roadmap item 2m).*
+
+The `waves` observer measures Ψ₄ on spheres at finite radius and extrapolates in 1/r. That works well for the
+dominant modes, but it assumes things about the gauge far out, and it loses the slowly growing parts of the strain
+(the memory). Cauchy-characteristic extraction (CCE) avoids both: it takes the metric on one sphere, the
+*worldtube*, and solves Einstein's equations again on outgoing null cones from that sphere out to future null
+infinity, where the waveform is defined without ambiguity (up to the BMS freedom). Roemer does this in two steps.
+
+1. During the run, the observer `cce_worldtube` records the metric and its radial derivatives on the worldtube.
+2. Afterwards, `roemer cce RUN.h5` runs the characteristic evolution and writes the strain h, the news N and Ψ₄
+   at null infinity, mode by mode.
+
+## Recording the worldtube
+
+```toml
+[[observe]]
+kind = "cce_worldtube"
+every = 0.5          # time between samples (the characteristic evolution interpolates in time)
+radius = 50.0        # the worldtube's coordinate radius
+l_max = 16           # angular resolution of the record (default 16)
+# centre = [0.0, 0.0, 0.0]   # default: [grid] centre
+```
+
+The observer works on refinement boxes of vacuum spacetime (black holes, the fundamental fields) and of stars. It
+takes the finest level that has one box holding the whole sphere with the margin of its stencils, interpolates
+γ_ij, α, β^i and their gradients to a Gauss–Legendre grid on the sphere, and writes the spherical-harmonic
+coefficients of twenty functions per sample: γ_ij, ∂_r γ_ij, β^i, ∂_r β^i, α and ∂_r α. Time derivatives are not
+recorded: `roemer cce` interpolates the coefficients in time (an 8-point Lagrange polynomial) and differentiates
+that polynomial, so any gauge and any formulation can supply data. Sample often enough to resolve the waves in
+time: `every` at most about a tenth of the shortest period you care about.
+
+Choose a radius that is outside the strong field and well inside the outer boundary, with a few cells of margin
+on the level that holds it. Larger is not always better: the level holding a large sphere is coarse. For the R1
+binary (outer boundary at 80 M), radii of 30–50 M on levels 0–1 are reasonable; record two radii (two observers)
+to check that the result does not depend on the choice.
+
+## Running the extraction
+
+```
+roemer cce RUN.h5 [--series cce_worldtube] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2]
+                  [--t-start T] [--t-end T] [--l-out 8] [--out FILE.h5]
+```
+
+| Option | Meaning |
+|---|---|
+| `--series` | The observer's series (`cce_worldtube`, or `cce_worldtube_2` … when there are several) |
+| `--radius` | The worldtube radius; read from the file's attribute `<series>.radius` when not given |
+| `--l-max` | Angular resolution of the characteristic evolution (spin-weighted harmonics up to l_max) |
+| `--radial` | Gauss–Lobatto points from the worldtube to null infinity |
+| `--dt` | Time step (classical 4th-order Runge–Kutta), also the spacing of the output |
+| `--t-start`, `--t-end` | The retarded times evolved (default: the whole record) |
+| `--l-out` | Modes written, 2 ≤ l ≤ l_out |
+| `--out` | Output file (default `RUN_cce.h5`) |
+
+The output has three series, `strain`, `news` and `psi4`, each with the column `u` (the asymptotically inertial
+retarded time) and `l{l}m{m}_re`, `l{l}m{m}_im` for every mode.
+
+CCE is post-processing on the processor: each null hypersurface holds a few hundred angular points times a dozen
+radial ones, so a binary's worth of data takes minutes. No GPU is needed or used.
+
+## Conventions
+
+The modes are those of spin-weighted spherical harmonics of spin weight −2 (Goldberg et al., the convention of
+`waves`). The strain is h = h₊ − i h× times the Bondi radius at null infinity, the news is N = ∂_u h, and in the
+linear regime Ψ₄ = −∂²_u h. These are the conventions of the SpECTRE characteristic code and of the SXS catalogue's
+CCE waveforms, so the two compare directly. The test with the Teukolsky wave fixes them: for its outgoing ℓ = 2,
+m = 0 wave, h = ¾ sin²θ F⁽⁴⁾(u) and Ψ₄ = −¾ sin²θ F⁽⁶⁾(u).
+
+Against the `waves` observer: its Ψ₄ has the same sign as this Ψ₄ (in the test through the Z4c code, r Ψ₄ of
+`waves` at r = 4 and Ψ₄ of CCE correlate at +0.98 in the (2,0) mode), but `roemer waves` defines its strain as
+∬Ψ₄ dt dt, which is −h in the convention here.
+
+The memory is in the strain: CCE gives h itself (no integration of Ψ₄ twice in time), so the slowly growing m = 0
+modes, h₂₀ above all, keep the memory that fixed-frequency integration of Ψ₄ filters out.
+
+The time coordinate u of the output starts at the Cauchy time of the first hypersurface; the BMS frame is the one
+of the first hypersurface (the angular coordinates are those of the Cauchy evolution there). Comparing with
+another code's waveform therefore needs the usual time and phase alignment (and, for precise work, a BMS frame
+fixing).
+
+## The method
+
+Roemer follows the regularity-preserving formulation of Moxon, Scheel & Teukolsky (Phys. Rev. D 102, 044052, 2020;
+arXiv:2007.01339) as implemented and tested in SpECTRE (Moxon et al., Phys. Rev. D 107, 064013, 2023;
+arXiv:2110.08635):
+
+- **Worldtube to Bondi-like boundary values**: the null generator l^a = (n^a + s^a)/(α − γ_ij β^i s^j), null
+  coordinates with affine parameter, the areal radius and the spin-weighted scalars β, U, Q, W, J, ∂_r J and ∂_u J
+  (Bishop et al. 1998; Barkett et al. 2019, arXiv:1910.09677, Sec. II).
+- **The partially flat gauge**: the angular coordinates are evolved so that they stay asymptotically inertial
+  (∂_u x^A = −U⁽⁰⁾ᴬ ∂_A x^A), and the boundary values are transformed with the spin-weighted Jacobians and the conformal
+  factor ω. This keeps the solution free of the pure-gauge logarithms that spoil spectral convergence in a general
+  Bondi-like gauge, and gives h, N and Ψ₄ in simple closed forms.
+- **The hierarchy**: β, Q, U, W, H are integrated along each ray from the worldtube to null infinity at every step;
+  only J is evolved in time (∂_u J = H).
+- **Numerics**: spin-weighted spherical harmonics on a Gauss–Legendre × equiangular grid (l_max + 1 rings of 2l_max + 1
+  points), angular derivatives spectrally (ð, ð̄ as multipliers on the modes), the compactified radius
+  y = 1 − 2R/r on Legendre–Gauss–Lobatto points, the radial equations by collocation, the classical Runge–Kutta
+  scheme in time, and SpECTRE's filters (modes above l_max − 2 removed from H, an exponential filter on the top radial
+  mode).
+- **First hypersurface**: J = A(1 − y) + B(1 − y)³ matched to J and ∂_r J at the worldtube (SpECTRE's default).
+  Like every CCE code, the result carries a transient from this choice over roughly the first light-crossing times;
+  discard the beginning of the waveform as you would the junk radiation of the Cauchy run.
+
+Why this scheme: spectral in angle because the worldtube data and the waves are smooth on the sphere (exponential
+convergence, exact ð operators, and the angular coordinate transformation of the partially flat gauge needs spectral
+interpolation); a compactified radial grid because it reaches null infinity in a finite domain; and the partially
+flat gauge because without it spectral radial convergence is lost to logarithms. The finite-difference schemes of
+PITTNull (Bishop et al. 1997; Reisswig et al. 2010) solve the same equations, but converge only algebraically and
+need the inertial coordinates at null infinity reconstructed afterwards.
+
+## What the tests show
+
+| Test | Known answer | Result |
+|---|---|---|
+| Teukolsky wave, exact worldtube (Barkett et al. VI B: r = 5, τ = 1) | h = ¾ sin²θ F⁽⁴⁾(u) | ΔN = 1.6e-5, 1.6e-7 at α = 1e-3, 1e-4: ∝ α² (the nonlinear terms the linear solution lacks), as their Fig. 4; at α = 1e-6, 4th order in the time step |
+| Linearized Bondi–Sachs, ℓ = 2, 3 (Barkett et al. VI A) | h = conj(lim r J) | Δh relative 2e-5 (α = 1e-4), 6e-7 (α = 1e-6): ∝ α² |
+| Rotating Schwarzschild (Barkett et al. VI C) | no radiation | h 1.4e-9, N 7e-11, Ψ₄ 3e-11 at du = 0.05; 4th order in du, independent of l_max |
+| Teukolsky wave through the Z4c code and CCE | h = ¾ sin²θ F⁽⁴⁾(u) | 2.2 % at spacing 0.25 (worldtube r = 4) |
+| Puncture worldtube (M = 0.5, r = 6) | Bondi radius = areal radius r(1 + M/2r)² | 1.6e-5 → 1.4e-6 as the spacing halves |
+
+## The gate run
+
+The release gate (decision D28) is the R1 binary (`studies/orbiting-binary/runs/binary_r1.toml`) with two
+worldtubes added, at r = 30 (level 1, spacing 1) and r = 50 (level 0, spacing 2), `every = 0.5`, `l_max = 16`;
+then `roemer cce` on each, and the (2,2) strain and news at null infinity compared, after time and phase alignment,
+with the SpECTRE CCE waveform of the equal-mass non-spinning SXS simulation SXS:BBH_ExtCCE:0001 over merger and
+ringdown (R1 has only about 1.8 orbits, so the comparison is of the late inspiral, merger and ringdown), and with the
+extrapolated `waves` result of the same run. Both radii should agree within the Cauchy run's own error.
+
+The tests are in `solver/src/cce/tests.rs`; the numbers of the last test run are in the changelog.

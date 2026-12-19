@@ -228,7 +228,13 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       and momenta, half width 8): 2.3e-3 (n = 33) → 3.8e-4 (n = 65), its own error. BL limit u = 0 exactly. Run
       files: `solver = "spectral"` with `n_a`, `n_b`, `n_phi` (default 40, 40, 16, at most 64; about 2 s); default
       stays finite-difference, and its checkpoint identity is unchanged.*
-- [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
+- [~] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
+      *19 Dec 2026, branch feat/cce (0.12, D29): `numerical_relativity::cce`: observer `cce_worldtube`, `roemer cce`,
+      the regularity-preserving formulation of Moxon, Scheel & Teukolsky 2020 as in SpECTRE (partially flat gauge,
+      spin-weighted harmonics, Gauss–Lobatto radius, RK4). Barkett et al. 2019 Sec. VI reproduced (Teukolsky wave and
+      linearized Bondi–Sachs: errors ∝ α² as their Figs. 3–4; rotating Schwarzschild ~1e-8 falling at 4th order in
+      du); the Teukolsky wave through Z4c and CCE within 2.2 % at h = 0.25. Open: the gate run (R1 with two
+      worldtubes, r = 30 and 50, against SXS:BBH_ExtCCE:0001), the pipeline convergence run at h = 0.125.*
 - [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
       punctures (needed with formulations that do not tolerate the puncture).
 - [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
@@ -970,6 +976,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 19 Dec 2026, 05:14: 2m (CCE) on feat/cce: observer `cce_worldtube`, `roemer cce`, SpECTRE-style regularity-preserving CCE; Barkett et al. 2019 Sec. VI tests reproduced (α² scaling, 4th order in du); Teukolsky wave through Z4c + CCE within 2.2 %. Gate run described (R1 vs SXS:BBH_ExtCCE:0001), not run.
 - 19 Dec 2026, 03:14: 0.12 plan approved (the Author): F — Cauchy-characteristic matching (2o) moved after 1.0; G — CCE (2m) the standard route, hyperboloidal (7j) an experimental option not blocking the release; H — CCE starts now on a branch (D29), as it does not depend on 0.11. Convergence tests (D30): linearised Bondi–Sachs and Schwarzschild worldtube (CCE), scalar wave on Schwarzschild with known QNMs and tail (hyperboloidal), Kerr QNMs (superradiance). Gate runs (D28, community, parallel): BBH waveform at scri vs SXS CCE; superradiance growth rate vs the literature; memory of a Teukolsky burst. ETA 23–24 Dec.
 - 19 Dec 2026, 03:10: the Author approved D28–D32: gate runs rented on community cards in parallel (D28); the next version on branches in parallel with the current release (D29); convergence tests on known problems for a version's new modules are part of its release gate (D30); Study 2's resolution run replaced by TOV and fluid convergence tests (D31); estimates in agent time (D32).
 - 19 Dec 2026, 03:07: 0.11 started on branches in parallel with 0.10's cleanup (new code in new files, merged after 0.10 is published): feat/gh-excision (7b generalized harmonic, chosen to extend to sGB in modified harmonic gauge, + 2n excision) and feat/cosmology (7g, from feat/cosmology-sigw ported onto the registry and run loop). sGB (5k) starts on top of GH. Gate runs to be rented on community cards in parallel (D23/D26/D27). B5 (error enum) running on main.
