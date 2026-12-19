@@ -40,6 +40,7 @@ pub mod refine_tree;
 /// Convergence on the GPU on problems with known answers (D30).
 #[cfg(test)]
 mod convergence_tests;
+pub mod superradiance;
 pub mod tiers;
 pub use refine::GpuRefined;
 pub use refine_tree::GpuRefinedTree;
