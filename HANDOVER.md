@@ -26,6 +26,10 @@ state in `~/.roemer-cluster`); the older names below refer to them.
 
 ## Start here
 
+**Promise due January 2027 (check at every session start):** once multi-GPU support works, run isolated and binary
+black holes at finest spacing ~0.004 M and send the performance measurements to the FUKA maintainer (the Author sends;
+roadmap 1.0 line; outreach/fuka_issue_draft.md). Remind the Author in the first week of January if it isn't done.
+
 1. Read the memory index (`~/.claude/projects/-home-ncn-git-tensor/memory/MEMORY.md`, loaded automatically in this
    project directory): machines, the user's decisions, strategy, study ideas, website structure. Private machine
    details live only there, never in this public repository. (If the new account uses its own config directory,
