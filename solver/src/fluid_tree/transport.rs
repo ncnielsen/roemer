@@ -72,7 +72,7 @@ impl FluidTree {
             }
             let pc: [usize; 3] = std::array::from_fn(|a| p.off[a] + c[a] / 2);
             let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
-            let mut r: Rad = std::array::from_fn(|v| prolong_scalar(&|k: usize| w_old * p.rad_old[k][v] + w_new * p.rad_new[k][v], p.pnc, pc, side));
+            let mut r: Rad = std::array::from_fn(|v| prolong_scalar(&|k: usize| w_old * p.rad_old[k][v] + w_new * p.rad_new[k][v], p.pnc, pc, side, fluid.prolongation));
             m1::limit_cell(&mut r, &fluid.metric[q].gi);
             u[q] = r;
         }
@@ -245,7 +245,7 @@ impl FluidTree {
 
 /// Rebuilt boxes (moved or merged): the radiation of a new cell from the parent (prolongation, then limits), χ = 1/3.
 pub(super) fn prolong_radiation(pf: &CellFluid, f: &mut CellFluid, q: usize, pc: [usize; 3], side: [usize; 3]) {
-    let mut r: Rad = std::array::from_fn(|v| prolong_scalar(&|k: usize| pf.rad[k][v], pf.nc, pc, side));
+    let mut r: Rad = std::array::from_fn(|v| prolong_scalar(&|k: usize| pf.rad[k][v], pf.nc, pc, side, f.prolongation));
     m1::limit_cell(&mut r, &f.metric[q].gi);
     f.rad[q] = r;
     f.chi[q] = [1.0 / 3.0; NS];

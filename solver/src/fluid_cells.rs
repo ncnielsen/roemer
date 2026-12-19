@@ -85,6 +85,8 @@ pub struct CellFluid {
     pub strong_resets: u64,
     /// The numerics at the faces ([`crate::fluid_scheme`]); fixes the ghost layers ([`CellFluid::ghost`]).
     pub scheme: FluidScheme,
+    /// How the ghost cells of a refined box and the cells a box gains are filled from its parent ([`prolong`]).
+    pub prolongation: Prolongation,
     /// The cells on the composite grid (set by [`crate::fluid_tree::FluidTree`] before each step; empty: every
     /// cell): where the end-of-step recovery's rest mass is counted ([`crate::fluid_budget`]).
     pub composite: Vec<bool>,
@@ -124,21 +126,111 @@ pub struct CellFluid {
     pub chi: Vec<[f64; crate::m1::NS]>,
 }
 
-/// The value of a child cell of a scalar (D Y_e) from its parent cell, as [`prolong`] does for the conserved
-/// variables (the same operations on one component).
-pub(crate) fn prolong_scalar(pu: &dyn Fn(usize) -> f64, pnc: usize, pc: [usize; 3], side: [usize; 3]) -> f64 {
+/// The value of a child cell of a scalar (D Y_e, the optical depths, a radiation component) from its parent cell,
+/// as [`prolong`] does for the conserved variables (the same operations on one component).
+pub(crate) fn prolong_scalar(pu: &dyn Fn(usize) -> f64, pnc: usize, pc: [usize; 3], side: [usize; 3], how: Prolongation) -> f64 {
     let at = |c: [usize; 3]| pu((c[0] * pnc + c[1]) * pnc + c[2]);
+    prolong_one(&at, pc, side, how)
+}
+
+/// The prolongation of the cell fluid: how a child cell's value comes from its parent cell and the parent's
+/// neighbours, in the ghost cells of a refined box (every stage) and in the cells a box gains when it moves or is
+/// rebuilt (`[fluid] prolongation`; [`prolong`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Prolongation {
+    /// The parent value plus ±¼ of the minmod-limited slope along each axis (the releases before 0.10, and the
+    /// library's default: [`crate::fluid_options::FluidOptions`]). Athena++'s prolongation (`mesh_refinement.cpp`,
+    /// `ProlongateCellCenteredValues`: "calculate 3D gradients using the minmod limiter"). It takes the smaller of
+    /// the two one-sided differences, so its slope is one-sided (first-order accurate) wherever they differ: with a
+    /// fifth-order scheme the coarse–fine interface then converges at 1.45 (oblique wave, `convergence_fluid_wave`).
+    #[default]
+    Minmod,
+    /// Monotonized-central slopes (van Leer's MC limiter: the central difference, at most twice either one-sided
+    /// difference, zero at an extremum) scaled down together by one factor α ≤ 1 so that no child value leaves the
+    /// range of the parent cell and its 26 neighbours: the conservative linear interpolation of AMReX
+    /// (`AMReX_MFInterp_3D_C.H`, `mf_cell_cons_lin_interp_mcslope`). Central slopes where the solution is smooth
+    /// (α = 1 there), so the children are second-order accurate with a smooth error; conservative (the eight
+    /// children average to the parent: one α for all of them); and positive where the parent and its neighbours
+    /// are (the range check). The run files' default since 0.10 (Breaking).
+    Mc,
+}
+
+impl Prolongation {
+    /// The run file's name: "minmod" or "mc".
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Minmod => "minmod",
+            Self::Mc => "mc",
+        }
+    }
+
+    /// From the run file's name.
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "minmod" => Some(Self::Minmod),
+            "mc" => Some(Self::Mc),
+            _ => None,
+        }
+    }
+}
+
+/// One component's child value (see [`prolong`]); `at` reads the parent's cells by index triple.
+#[inline]
+fn prolong_one(at: &dyn Fn([usize; 3]) -> f64, pc: [usize; 3], side: [usize; 3], how: Prolongation) -> f64 {
     let c = at(pc);
-    let mut out = c;
+    let mut d = [0.0; 3];
     for a in 0..3 {
         let (mut lo, mut hi) = (pc, pc);
         lo[a] -= 1;
         hi[a] += 1;
         let (l, r) = (at(lo), at(hi));
-        let d = minmod(c - l, r - c);
-        out += if side[a] == 1 { 0.25 * d } else { -0.25 * d };
+        d[a] = match how {
+            Prolongation::Minmod => minmod(c - l, r - c),
+            Prolongation::Mc => mc_slope(l, c, r),
+        };
+    }
+    if how == Prolongation::Mc {
+        let dumax = 0.25 * (d[0].abs() + d[1].abs() + d[2].abs());
+        if dumax > 0.0 {
+            let (mut umin, mut umax) = (c, c);
+            for i in 0..3 {
+                for j in 0..3 {
+                    for k in 0..3 {
+                        let v = at([pc[0] + i - 1, pc[1] + j - 1, pc[2] + k - 1]);
+                        umin = umin.min(v);
+                        umax = umax.max(v);
+                    }
+                }
+            }
+            let mut alpha: f64 = 1.0;
+            if c + dumax > umax {
+                alpha = alpha.min((umax - c) / dumax);
+            }
+            if c - dumax < umin {
+                alpha = alpha.min((c - umin) / dumax);
+            }
+            for x in d.iter_mut() {
+                *x *= alpha;
+            }
+        }
+    }
+    let mut out = c;
+    for a in 0..3 {
+        out += if side[a] == 1 { 0.25 * d[a] } else { -0.25 * d[a] };
     }
     out
+}
+
+/// The MC-limited slope of cells l, c, r (AMReX's `mf_cell_cons_lin_interp_mcslope`): zero where the one-sided
+/// differences differ in sign, else the central difference (r − l)/2 limited to twice the smaller one-sided one.
+#[inline]
+fn mc_slope(l: f64, c: f64, r: f64) -> f64 {
+    let (df, db, dc) = (2.0 * (r - c), 2.0 * (c - l), 0.5 * (r - l));
+    if df * db <= 0.0 {
+        return 0.0;
+    }
+    let m = df.abs().min(db.abs()).min(dc.abs());
+    if dc < 0.0 { -m } else { m }
 }
 
 /// What a cell's recovery did.
@@ -168,7 +260,6 @@ pub const STRONG_FIELD_SQRT_GAMMA: f64 = 30.0;
 /// (the horizon grows as it accretes between searches; the cells just outside it are in the strong field).
 pub const NEAR_HORIZON: f64 = 1.2;
 
-/// minmod of two differences (the limiter of the prolongation).
 /// The cells' results in index order, or the error of the lowest failing cell: the one a sequential scan meets first,
 /// however many threads ran (rayon's `collect` into a `Result` keeps whichever error a thread found first), and the
 /// cell the GPU's recovery kernels name.
@@ -176,6 +267,7 @@ fn lowest_error<T>(r: Vec<Result<T, String>>) -> Result<Vec<T>, String> {
     r.into_iter().collect()
 }
 
+/// minmod of two differences (the limiter of [`Prolongation::Minmod`]).
 fn minmod(a: f64, b: f64) -> f64 {
     if a * b <= 0.0 {
         0.0
@@ -187,27 +279,33 @@ fn minmod(a: f64, b: f64) -> f64 {
 }
 
 /// The value of a child cell from its parent cell `pc` (index triple in a box of `pnc` cells per side) and the
-/// parent's face neighbours, `side[a]` = 0 for the child in the parent's lower half along axis a, 1 for the upper:
-/// the parent value plus the minmod-limited slope along each axis times ±¼ (the child's centre lies a quarter
-/// parent cell from the parent's). Second order and conservative: the eight children of a cell average to it
-/// (the ± terms cancel); positive where the parent and its neighbours are (each term is at most a quarter of the
-/// parent value), so it creates no negative density. This is the limited linear prolongation of Athena++
-/// (Stone, Tomida, White & Felker 2020, ApJS 249, 4, sec. 2.1) used by GR-Athena++ for the fluid.
-pub(crate) fn prolong(pu: &dyn Fn(usize) -> Cons5, pnc: usize, pc: [usize; 3], side: [usize; 3]) -> Cons5 {
+/// parent's neighbours, `side[a]` = 0 for the child in the parent's lower half along axis a, 1 for the upper:
+/// the parent value plus ±¼ of a limited slope along each axis (the child's centre lies a quarter parent cell from
+/// the parent's), the slopes those of `how` ([`Prolongation`]: minmod, or MC with AMReX's range limiter).
+/// Conservative: the eight children of a cell average to it (the ± terms cancel); positive where the parent and its
+/// neighbours are (minmod: each term at most a quarter of the parent value; MC: every child within the range of
+/// the parent and its 26 neighbours), so it creates no negative density. Each component is prolonged on its own.
+pub(crate) fn prolong(pu: &dyn Fn(usize) -> Cons5, pnc: usize, pc: [usize; 3], side: [usize; 3], how: Prolongation) -> Cons5 {
     let at = |c: [usize; 3]| pu((c[0] * pnc + c[1]) * pnc + c[2]);
-    let c = at(pc);
-    let mut out = c;
-    for a in 0..3 {
-        let (mut lo, mut hi) = (pc, pc);
-        lo[a] -= 1;
-        hi[a] += 1;
-        let (l, r) = (at(lo), at(hi));
-        for v in 0..5 {
-            let d = minmod(c[v] - l[v], r[v] - c[v]);
-            out[v] += if side[a] == 1 { 0.25 * d } else { -0.25 * d };
+    if how == Prolongation::Minmod {
+        // (the operations of the releases before 0.10, in their order)
+        let c = at(pc);
+        let mut out = c;
+        for a in 0..3 {
+            let (mut lo, mut hi) = (pc, pc);
+            lo[a] -= 1;
+            hi[a] += 1;
+            let (l, r) = (at(lo), at(hi));
+            for v in 0..5 {
+                let d = minmod(c[v] - l[v], r[v] - c[v]);
+                out[v] += if side[a] == 1 { 0.25 * d } else { -0.25 * d };
+            }
         }
+        return out;
     }
-    out
+    // the 27 parent cells around pc once (index (i·3 + j)·3 + k for offsets i − 1, j − 1, k − 1)
+    let nb: [Cons5; 27] = std::array::from_fn(|q| at([pc[0] + q / 9 - 1, pc[1] + (q / 3) % 3 - 1, pc[2] + q % 3 - 1]));
+    std::array::from_fn(|v| prolong_one(&|c: [usize; 3]| nb[((c[0] + 1 - pc[0]) * 3 + c[1] + 1 - pc[1]) * 3 + c[2] + 1 - pc[2]][v], pc, side, how))
 }
 
 /// The vertex quantities a cell's metric is averaged from.
@@ -227,7 +325,7 @@ impl CellFluid {
     /// (equation of state, atmosphere, scheme and its ghost cells), primitives from `prim` at the cells' centres
     /// (global coordinates); below the local floor ρ_atm(x) the atmosphere.
     pub fn new(grid: &Z4cGrid, origin: [f64; 3], opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync) -> Self {
-        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme } = opts;
+        let FluidOptions { eos, rho_atm, atmosphere: atm, scheme, prolongation } = opts;
         let nc = grid.n() - 1;
         assert!(nc > 2 * scheme.ghost(), "a box of {} points is too small for {} ghost cells", nc + 1, scheme.ghost());
         let mut f = Self {
@@ -246,6 +344,7 @@ impl CellFluid {
             strong_sqrt_gamma: STRONG_FIELD_SQRT_GAMMA,
             strong_resets: 0,
             scheme,
+            prolongation,
             composite: Vec::new(),
             budget: FluidBudget::default(),
             zero_fluxes: 0,
@@ -328,7 +427,7 @@ impl CellFluid {
 
     /// The options this fluid was set up with (its equation of state, atmosphere and scheme as they are now).
     pub fn options(&self) -> FluidOptions {
-        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme }
+        FluidOptions { eos: self.eos, rho_atm: self.rho_atm, atmosphere: self.atm, scheme: self.scheme, prolongation: self.prolongation }
     }
 
     /// The initial Y_e at density ρ for a tabulated EOS: the β-equilibrium of its cold slice.
@@ -1174,9 +1273,16 @@ mod tests {
     use crate::z4c_grid::Z4cBoundary;
 
     /// The prolongation is conservative (eight children average to their parent, to round-off) and positive
-    /// next to a jump of ten orders of magnitude (the star's surface against the atmosphere).
+    /// next to a jump of ten orders of magnitude (the star's surface against the atmosphere), with either limiter;
+    /// with MC every child lies within the range of the parent and its 26 neighbours.
     #[test]
     fn prolongation_is_conservative_and_positive() {
+        for how in [Prolongation::Minmod, Prolongation::Mc] {
+            conservative_and_positive(how);
+        }
+    }
+
+    fn conservative_and_positive(how: Prolongation) {
         let pnc = 6;
         let vals: Vec<Cons5> = (0..pnc * pnc * pnc)
             .map(|p| {
@@ -1189,17 +1295,54 @@ mod tests {
         for pc in [[2, 2, 2], [3, 2, 3], [2, 3, 1]] {
             let mut sum = [0.0; 5];
             for d in 0..8 {
-                let ch = prolong(&pu, pnc, pc, [d >> 2, (d >> 1) & 1, d & 1]);
-                assert!(ch[0] > 0.0 && ch[4] > 0.0, "{ch:?}");
+                let side = [d >> 2, (d >> 1) & 1, d & 1];
+                let ch = prolong(&pu, pnc, pc, side, how);
+                assert!(ch[0] > 0.0 && ch[4] > 0.0, "{how:?}: {ch:?}");
+                for v in 0..5 {
+                    assert_eq!(ch[v], prolong_scalar(&|p: usize| vals[p][v], pnc, pc, side, how), "{how:?}: the scalar form");
+                    if how == Prolongation::Mc {
+                        let nb = (0..27).map(|q| vals[((pc[0] + q / 9 - 1) * pnc + pc[1] + (q / 3) % 3 - 1) * pnc + pc[2] + q % 3 - 1][v]);
+                        let (lo, hi) = nb.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
+                        let tol = 1e-15 * lo.abs().max(hi.abs());
+                        assert!(ch[v] >= lo - tol && ch[v] <= hi + tol, "{v}: {} outside [{lo}, {hi}]", ch[v]);
+                    }
+                }
                 for v in 0..5 {
                     sum[v] += ch[v];
                 }
             }
             let parent = vals[(pc[0] * pnc + pc[1]) * pnc + pc[2]];
             for v in 0..5 {
-                assert!((sum[v] / 8.0 - parent[v]).abs() <= 1e-15 * parent[v].abs().max(1e-300), "{v}: {} vs {}", sum[v] / 8.0, parent[v]);
+                assert!((sum[v] / 8.0 - parent[v]).abs() <= 1e-15 * parent[v].abs().max(1e-300), "{how:?} {v}: {} vs {}", sum[v] / 8.0, parent[v]);
             }
         }
+    }
+
+    /// MC takes the central slopes where the data are smooth (the range limiter idle): the children of a linear
+    /// field are exact, and those of a smooth oblique wave are second-order accurate with the cross term the only
+    /// error left (minmod's one-sided slopes leave a larger error); at an extremum both limiters give zero slopes.
+    #[test]
+    fn mc_prolongation_takes_central_slopes_where_smooth() {
+        let pnc = 5;
+        let field = |f: &dyn Fn([f64; 3]) -> f64| -> Vec<f64> { (0..pnc * pnc * pnc).map(|p| f([(p / 25) as f64, ((p / 5) % 5) as f64, (p % 5) as f64])).collect() };
+        let lin = field(&|x| 2.0 + 0.3 * x[0] - 0.2 * x[1] + 0.1 * x[2]);
+        for d in 0..8 {
+            let side = [d >> 2, (d >> 1) & 1, d & 1];
+            let exact = 2.0 + 0.3 * (2.0 + (side[0] as f64 - 0.5) * 0.5) - 0.2 * (2.0 + (side[1] as f64 - 0.5) * 0.5) + 0.1 * (2.0 + (side[2] as f64 - 0.5) * 0.5);
+            let mc = prolong_scalar(&|p| lin[p], pnc, [2, 2, 2], side, Prolongation::Mc);
+            assert!((mc - exact).abs() < 1e-14, "{side:?}: {mc} vs {exact}");
+        }
+        // an extremum along x: both give a zero x slope
+        let ext = field(&|x| 1.0 + (x[0] - 2.0).powi(2) + 0.1 * x[1]);
+        for how in [Prolongation::Minmod, Prolongation::Mc] {
+            let (a, b) = (prolong_scalar(&|p| ext[p], pnc, [2, 2, 2], [0, 0, 0], how), prolong_scalar(&|p| ext[p], pnc, [2, 2, 2], [1, 0, 0], how));
+            assert_eq!(a, b, "{how:?}");
+        }
+        // a convex monotone profile: minmod takes the smaller one-sided difference, MC the central one
+        let cvx = field(&|x| (0.4 * x[0]).exp());
+        let (l, c, r) = ((0.4f64).exp(), (0.8f64).exp(), (1.2f64).exp());
+        assert_eq!(prolong_scalar(&|p| cvx[p], pnc, [2, 2, 2], [1, 0, 0], Prolongation::Minmod), c + 0.25 * (c - l));
+        assert_eq!(prolong_scalar(&|p| cvx[p], pnc, [2, 2, 2], [1, 0, 0], Prolongation::Mc), c + 0.25 * (0.5 * (r - l)));
     }
 
     /// On one box the cell-centred fluid conserves the rest mass of a blob moving through a flat background to

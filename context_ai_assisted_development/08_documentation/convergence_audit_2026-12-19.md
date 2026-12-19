@@ -69,7 +69,7 @@ same problem) — "eq." — or "none".
 | Refinement tree, two chains | `two_boxes_converge_to_a_uniform_grid` (`solver/src/refinement_tree.rs`) | lapse pulse through two boxes vs uniform grid | 3.24 (9.25·10⁻⁵ → 9.77·10⁻⁶) vs 2–4 | CPU; GPU eq. (`gpu_follow_with_merges_matches_cpu`) | ignored (~1 min) | not regular |
 | Adaptive regridding | `moving_feature_converges` (`solver/src/refinement_tree/adaptive.rs`) | exact moving feature (flat space, uniform shift), χ error | 3.49 adaptive, 3.54 fixed *(doc, 14 Dec)* vs 2–4; asserts > 3 | CPU; GPU eq. (`gpu_adaptive_regrid_matches_cpu`) | ignored (~5 min) | not regular |
 | Maxwell on the tree | `light_on_the_tree_converges` (`solver/tests/tree_light.rs`) | exact focusing light pulse, spacing 0.5/0.4 | ratio > 2 asserted (≈ (5/4)⁴ = 2.4 expected) | CPU; GPU eq. (`gpu_tree_maxwell_matches_cpu`) | ignored (~20 min) | — (quick non-convergence version is regular) |
-| Fluid refinement (cell-centred) | `prolongation_is_conservative_and_positive` (`solver/src/fluid_cells.rs`), `refluxing_*`, `a_shock_tube_crosses_a_refined_box` (`solver/src/fluid_tree/tests.rs`) | conservation to round-off; shock tube | no order | CPU; GPU eq. (`gpu_refluxing_matches_cpu`, …) | regular | **no smooth-flow convergence across a refined box** |
+| Fluid refinement (cell-centred) | `prolongation_is_conservative_and_positive` (`solver/src/fluid_cells.rs`), `refluxing_*`, `a_shock_tube_crosses_a_refined_box` (`solver/src/fluid_tree/tests.rs`) | conservation to round-off; shock tube | no order | CPU; GPU eq. (`gpu_refluxing_matches_cpu`, …) | regular | **no smooth-flow convergence across a refined box** (since 1(a): 2.19 MC, 2.21 WENO-Z with the MC prolongation) |
 | Magnetic prolongation (staggered A) | `the_magnetic_prolongation_is_third_order_and_the_extrapolation_linear` (`solver/src/fluid_tree/mhd_tests.rs`) | polynomial exactness (cubic / quadratic) | exact to 8.5·10⁻¹⁴ (3rd order by construction) | CPU | regular | — |
 
 ### Fluid, equations of state
@@ -313,7 +313,7 @@ on the GPU (`gpu/src/convergence_tests.rs`, `gpu/src/eos/tests/convergence.rs`).
 
 | gap | test | problem | measured vs expected | GPU |
 |---|---|---|---|---|
-| 1(a) | `solver/tests/convergence_fluid_wave.rs` | oblique density wave, n = 17, 33, 65 on [−1, 1]³ | Fluid3d MC (1.71) 2.10, WENO-Z (8.21) 5.33; FluidTree one level MC (1.47) 2.10, WENO-Z (10.2) 5.92; through a refined box MC (1.64) 2.11, **WENO-Z (4.10) 1.47** vs 2/5/2 | GC1 (GpuFluid MC), GC2 (refined MC), GC3 (WENO-Z) |
+| 1(a) | `solver/tests/convergence_fluid_wave.rs` | oblique density wave, n = 17, 33, 65 on [−1, 1]³ | Fluid3d MC (1.71) 2.10, WENO-Z (8.21) 5.33; FluidTree one level MC (1.47) 2.10, WENO-Z (10.2) 5.92; through a refined box MC (1.64) 2.11, **WENO-Z (4.10) 1.47** vs 2/5/2; after the fix (MC prolongation, cell means): one level MC (1.46) 2.10, WENO-Z (10.2) 5.92, refined box MC (1.70) 2.19, WENO-Z (6.05) 2.21 | GC1 (GpuFluid MC), GC2 (refined MC), GC3 (WENO-Z) |
 | 1(b) | `solver/tests/convergence_michel.rs` | Michel accretion, Kerr–Schild, Cowling, excision inside 1.5 M, h = M/2, M/4, M/8, t = 1 M (ignored: 20 M) | (2.26) 2.04 vs 2 | GC5 |
 | 4(a) | `mhd::tests::oblique` | Alfvén wave along (1, 2, 0)/√5, periodic 2D, half a period, N = 12, 24, 48 | (2.61) 2.19 vs 2 (at N = 16, 32, 64: half a period (2.46) 2.15, a whole period (2.48) 2.24) | — (no periodic box on the GPU) |
 | 4(a) | `solver/tests/convergence_alfven_tree.rs` | the same in 3D on the tree, n = 17, 33, 65, t = 0.2 | (2.65) 2.35 vs 2 | GC4 |
@@ -326,5 +326,15 @@ on the GPU (`gpu/src/convergence_tests.rs`, `gpu/src/eos/tests/convergence.rs`).
 
 Findings: (1) WENO-Z through a refined box converges at 1.47, not 2: the interface error dominates once the wave is
 resolved; likely the minmod-limited ghost prolongation (first order at extrema); MC hides it at these resolutions.
+**Resolved 19 Dec 2026** (branch fix/fluid-prolong-order): diagnosed by replacing one operator at a time with the
+exact solution. (a) The minmod prolongation (Athena++'s) leaves an O(h²) error with a large, non-smooth coefficient
+(one-sided slopes): 1.45 with cell-mean data; MC slopes, 1D central, tensor-product quadratic gave 2.21, 2.19,
+2.69. (b) The test started the cells from centre values; with those the restriction (mean of eight) is an O(h²)
+step (h_f²/8 ∇²ρ), and the coarse cells next to the covered region converged at about 0.9 pointwise even with exact
+fine ghost values, holding the order at 1.68–1.83 for every prolongation. Fix: `[fluid] prolongation = "mc"`
+(AMReX's `mf_cell_cons_lin_interp_mcslope`: MC slopes, one range factor over the 27 parent cells; conservative,
+positive), the run files' default since 0.10 (Breaking; library default and `"minmod"` keep the old numerics bit for
+bit, resumes of minmod checkpoints continue with minmod); the test uses cell means. WENO-Z refined box 2.21
+(asserted > 1.8).
 (2) MB1 with WENO-Z converges at 0.51 in L1 (MC 0.71). (3) MM2 is not asymptotic at 800 cells. (4) The TOV F-mode
 at the coarsest grid is 20 % low (1.3 % at half the spacing). The tests assert the findings at what they show, so a further loss fails.
