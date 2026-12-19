@@ -254,6 +254,9 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
                 s => return Err(format!("[excision] scheme: '{s}' (copy, one_sided)")),
             };
             let spec = ExcisionSpec { radius: num(e, "excision", "radius", None)?, copy, from_horizon: boolean(e, "excision", "from_horizon", false)?, buffer: num(e, "excision", "buffer", Some(0.75))? };
+            if shift_term && !copy {
+                return Err("[evolution.gh] shift_term needs [excision] scheme = \"copy\": one-sided differences are unstable next to the excised region where the shift exceeds the speed of light".into());
+            }
             if data.black_hole().is_none() {
                 return Err("[excision] needs a black hole (initial_data kind = \"kerr_schild\")".into());
             }
