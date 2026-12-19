@@ -57,6 +57,9 @@ pub mod checkpoint;
 pub mod boson_star;
 /// A complex scalar field as built-in matter (roadmap 5i), its potentials and its Noether charge.
 pub mod complex_scalar;
+/// Problems with known answers for the convergence tests (D26, D30): exact solutions shared by the processor's and
+/// the GPU's tests.
+pub mod convergence;
 /// Equations of state: the Γ-law ideal gas and piecewise polytropes with a thermal part (roadmap 5e).
 pub mod eos;
 /// 3D output for ParaView and VisIt (XDMF + HDF5): the `fields` observer.

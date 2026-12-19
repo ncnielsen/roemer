@@ -1640,6 +1640,9 @@ mod tests {
         for k in 0..4 {
             assert!(eb[k].abs() < ea[k].abs(), "error {k} grows: {ea:?} → {eb:?}");
         }
+        // J_3 and M_4 converge at about the 4th order (measured 3.5, 4.1); J and M_2 (errors near 10⁻⁶, the
+        // finder's tolerance) only fall
+        assert!(order[2] > 3.0 && order[3] > 3.5, "orders of J_3 and M_4 {:.2}, {:.2}, expected 4", order[2], order[3]);
         assert!((ab.angular_momentum - sb.angular_momentum[2]).abs() < 1e-6);
         assert!(ab.lambda[0].abs() < 1e-5 && ab.lambda[1] > 0.02, "lambda {:?}", ab.lambda);
         assert!(ab.axis[2] > 0.999999);
@@ -1707,7 +1710,11 @@ mod tests {
         println!("Schwarzschild horizon: M_irr {:.6} → {:.6}, radius {:.5} → {:.5}, residual max|Θ| {:.1e} → {:.1e}, {} / {} iterations",
             a.irreducible_mass, b.irreducible_mass, a.mean_radius, b.mean_radius, a.max_expansion, b.max_expansion, a.iterations, b.iterations);
         assert!((b.irreducible_mass - 1.0).abs() < 1e-3, "M_irr {}", b.irreducible_mass);
-        assert!((b.irreducible_mass - 1.0).abs() < (a.irreducible_mass - 1.0).abs());
+        // the spacing halves (n = 41 → 81): the error of M_irr falls at the 4th order of the finite differences
+        // (measured 3.9: 5.1e-4 → 3.3e-5)
+        let order = ((a.irreducible_mass - 1.0).abs() / (b.irreducible_mass - 1.0).abs()).log2();
+        println!("Schwarzschild horizon: order of M_irr {order:.2} (expected 4)");
+        assert!(order > 3.5, "order of M_irr {order:.2}, expected 4");
         assert!((b.mean_radius - 0.5).abs() < 2e-3, "radius {}", b.mean_radius);
     }
 
