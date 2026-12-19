@@ -9,6 +9,7 @@ use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;
 use numerical_relativity::convergence::{self, wave_steps, wave_time};
 use numerical_relativity::fluid_scheme::Reconstruction;
+use numerical_relativity::hydro::fluid_options::Prolongation;
 use numerical_relativity::fluid_tree::FluidTree;
 
 const NS: [usize; 3] = [17, 33, 65];
@@ -73,7 +74,7 @@ fn tree_errors_on_the_gpu(what: &str, rec: Reconstruction, refined: bool) -> Vec
     let t_end = wave_time(rec);
     let mut errs = Vec::new();
     for (k, &n) in NS.iter().enumerate() {
-        let (mut cpu, mut mirror) = (convergence::wave_tree(n, rec, refined), convergence::wave_tree(n, rec, refined));
+        let (mut cpu, mut mirror) = (convergence::wave_tree(n, rec, refined, Prolongation::Mc), convergence::wave_tree(n, rec, refined, Prolongation::Mc));
         let mut gpu = GpuFluidTree::new(&mirror).unwrap();
         let (steps, dt) = wave_steps(2.0 / (n - 1) as f64, rec, t_end);
         for _ in 0..steps {

@@ -37,6 +37,8 @@ reconstruction = "wenoz"
 riemann = "hllc"
 positivity = true
 excision_lapse = 0.2
+# the prolongation this analogue was recorded with (the default since 0.10 is "mc")
+prolongation = "minmod"
 [fluid.atmosphere]
 rho_atm = 1e-16
 reset_below = 1e-6
