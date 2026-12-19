@@ -4,7 +4,9 @@
 //! runs' digests were recorded at the branch tip with the same run files (test rule 9 of the step-1 design) and are
 //! checked here: [`TIP_DIGESTS`]. The branch's own table run gave `8cdee8bd2050471a` (series fluid, track,
 //! constraints of `a_fuka_run_equals_superposed_table_stars`); with the tabulated EOS ported (0.10 step 2) its three
-//! table tests are restored at the end of this file, and that run gives the same digest.
+//! table tests are restored at the end of this file, and that run gives the same digest. The run files' defaults
+//! that changed since the branch tip (0.10: `failed_recovery = "keep_density"`, `[fluid] prolongation = "mc"`) are
+//! pinned to the tip's in the runs compared with its digests ([`tip_numerics`]).
 
 use super::*;
 use crate::hydro::fluid3d::Tov;
@@ -16,8 +18,12 @@ use crate::run::runfile::InitialDataSpec;
 /// loops): FNV-1a over each series' name, columns and every value's bits ([`series_digest`]).
 const TIP_DIGESTS: [(&str, &str); 3] = [("gamma_chains", "4f530b8333833da9"), ("gamma_one_level", "dc845349e2a25ac3"), ("sly_chains", "70f626da97627677")];
 
+/// A fresh scratch directory: emptied first, since the runs resume a checkpoint they find in their output directory
+/// (one left by an earlier test process of the same process id, whose run was started with other defaults, would be
+/// continued with them: `run::resume::as_started`).
 fn scratch(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("nr-fuka-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -295,6 +301,19 @@ fn fuka_run_file_keys() {
     assert_eq!(format!("{:?}", l.initial_data), "Lorene(LoreneSpec { file: \"x.values\", rho_atm: 1e-10, gauge_from_data: true, star_centres: [] })");
 }
 
+/// The branch tip's numerics where the run files' defaults have changed since: a failed recovery reset to the
+/// atmosphere (`failed_recovery = "keep_density"` is the default since 0.10, also with a table) and the minmod
+/// prolongation of the refined fluid (`[fluid] prolongation = "mc"` is the default since 0.10). `text` must have
+/// `[evolution]` once; a `[fluid]` table, if it has one, takes the prolongation.
+fn tip_numerics(text: &str) -> String {
+    let atm = "[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n[evolution]\n";
+    if text.contains("[fluid]\n") {
+        text.replacen("[fluid]\n", "[fluid]\nprolongation = \"minmod\"\n", 1).replacen("[evolution]\n", atm, 1)
+    } else {
+        text.replacen("[evolution]\n", &format!("[fluid]\nprolongation = \"minmod\"\n{atm}"), 1)
+    }
+}
+
 /// Test rule 9: the runs of the branch's import with the piecewise polytrope (chains on two levels, tracked) and the
 /// Γ-law (chains, and one level on the point-star system), through the run loop, equal the branch tip's bit for bit
 /// ([`TIP_DIGESTS`]).
@@ -311,8 +330,7 @@ fn branch_tip_digests() {
     for (tag, grid, id, fluid, eos, k, series, rest) in cases {
         let dir = scratch(tag);
         let values = dir.join("bns.values");
-        // (the branch tip's treatment of a failed recovery, "atmosphere": keep_density is the default since 0.10)
-        let text = fuka_file(grid, &values, id, fluid, rest).replace("[evolution]\n", "[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n[evolution]\n");
+        let text = tip_numerics(&fuka_file(grid, &values, id, fluid, rest));
         let rf = crate::run::runfile::parse(&text).unwrap();
         write_values(&rf, &dir, &values, &two_stars(&eos, k), &eos, "Cold_PWPoly");
         let a = dir.join("out");
@@ -519,7 +537,8 @@ fn fuka_run_file_keys_with_a_table() {
 fn a_fuka_run_equals_superposed_table_stars() {
     let (dir, table) = table_dir("run-table");
     let values = dir.join("bns.values");
-    let rf = crate::run::runfile::parse(&fuka_file(GRID, &values, "", &table_fluid(&table), TABLE_REST)).unwrap();
+    // (both runs with the branch tip's numerics, [`tip_numerics`]: the digest was recorded with them)
+    let rf = crate::run::runfile::parse(&tip_numerics(&fuka_file(GRID, &values, "", &table_fluid(&table), TABLE_REST))).unwrap();
     let eos = table_eos_of(&rf);
     let stars = two_stars(&eos, 0.0);
     write_values(&rf, &dir, &values, &stars, &eos, "grhayl_eos_tabulated");
@@ -534,7 +553,7 @@ fn a_fuka_run_equals_superposed_table_stars() {
     );
     let (a, b) = (dir.join("fuka"), dir.join("stars"));
     crate::run::runner::run(&rf, "bns", &a, &[], |_| {}).unwrap();
-    crate::run::runner::run(&crate::run::runfile::parse(&st).unwrap(), "bns", &b, &[], |_| {}).unwrap();
+    crate::run::runner::run(&crate::run::runfile::parse(&tip_numerics(&st)).unwrap(), "bns", &b, &[], |_| {}).unwrap();
     let read = |p: &Path| crate::run::output::RunOutput::read(&p.join("bns.h5")).unwrap();
     let (oa, ob) = (read(&a), read(&b));
     let mut worst = 0.0f64;
