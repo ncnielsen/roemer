@@ -100,6 +100,19 @@ pub struct RhsCopy {
     pub w: [f64; 2],
 }
 
+/// β^i from the ten components of g_ab.
+fn shift(g: &[f64]) -> [f64; 3] {
+    let (gxx, gxy, gxz, gyy, gyz, gzz) = (g[4], g[5], g[6], g[7], g[8], g[9]);
+    let cxx = gyy * gzz - gyz * gyz;
+    let cxy = gxz * gyz - gxy * gzz;
+    let cxz = gxy * gyz - gxz * gyy;
+    let cyy = gxx * gzz - gxz * gxz;
+    let cyz = gxy * gxz - gxx * gyz;
+    let czz = gxx * gyy - gxy * gxy;
+    let idet = 1.0 / (gxx * cxx + gxy * cxy + gxz * cxz);
+    [(cxx * g[1] + cxy * g[2] + cxz * g[3]) * idet, (cxy * g[1] + cyy * g[2] + cyz * g[3]) * idet, (cxz * g[1] + cyz * g[2] + czz * g[3]) * idet]
+}
+
 /// A grid of the GH fields.
 #[derive(Clone)]
 pub struct GhGrid {
@@ -119,6 +132,12 @@ pub struct GhGrid {
     /// sides along some axis) take the time derivatives of the first point with centred stencils along their outward
     /// diagonal. The default; false: one-sided differences there.
     copy_rhs: bool,
+    /// The points a full point needs on both sides along every axis: 2 (the centred stencils), or 3, which the dissipation
+    /// reaches too (with 2, the points next to the copied ones have none along some axis).
+
+    copy_reach: u32,
+    /// [`Self::set_shift_term`].
+    shift_term: bool,
     /// The copies.
     copies: Vec<RhsCopy>,
     /// Availability codes (with an excision), see [`stencils`].
@@ -130,12 +149,12 @@ impl GhGrid {
     /// A cubic grid of n³ points with spacing h centred on `origin` (n > 2·BAND + 4).
     pub fn new(n: usize, h: f64, boundary: GhBoundary, origin: [f64; 3]) -> Self {
         assert!(boundary == GhBoundary::Periodic || n > 2 * BAND + 4, "a GH grid needs more than {} points", 2 * BAND + 4);
-        Self { dims: [n; 3], h, boundary, origin, data: vec![0.0; n * n * n * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copies: Vec::new(), codes: None, refills: Vec::new() }
+        Self { dims: [n; 3], h, boundary, origin, data: vec![0.0; n * n * n * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copy_reach: 2, shift_term: false, copies: Vec::new(), codes: None, refills: Vec::new() }
     }
 
     /// A periodic box of `dims` points (the testbeds' channel: [50ρ, 1, 1]); point 0 at the origin.
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
-        Self { dims, h, boundary: GhBoundary::Periodic, origin: [0.0; 3], data: vec![0.0; dims[0] * dims[1] * dims[2] * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copies: Vec::new(), codes: None, refills: Vec::new() }
+        Self { dims, h, boundary: GhBoundary::Periodic, origin: [0.0; 3], data: vec![0.0; dims[0] * dims[1] * dims[2] * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copy_reach: 2, shift_term: false, copies: Vec::new(), codes: None, refills: Vec::new() }
     }
 
     /// The same grid holding `nf` fields per point with flat values `flat` (zeroed): for another [`PointKernel`].
@@ -145,6 +164,24 @@ impl GhGrid {
         self.data = vec![0.0; self.npts() * self.nf];
         self.flat = flat;
         self
+    }
+
+    /// Adds (β^i)² δ_i⁶u/(12h²) to ∂_t²u of the fields with second derivatives (off by default; it vanishes like h⁴).
+    ///
+    /// In ∂_t²u = 2β^i∂_i∂_t u + (α²γ^ij − β^iβ^j)∂_i∂_j u the centred second difference has the symbol −4s(1 + s/3)/h²,
+    /// s = sin²(kh/2), the square of the first difference −4s(1 − s)(1 + 2s/3)²/h². Where the shift exceeds the speed of
+    /// light their difference makes the shortest waves grow like 1/h, which only the dissipation opposes. The term turns
+    /// the second difference that multiplies β^iβ^i into −4s(1 + s/3 − 4s²/3)/h², never larger than the square of the first,
+    /// so that the frequencies of the shifted wave equation stay real at every wavelength.
+    ///
+    /// The instability is Calabrese's (2004, gr-qc/0410062): it comes from the space discretization alone, for any time integrator, and
+    /// dissipation cures it only in large amounts. The cure is his Method 3 (Eq. 10), β²D₀² for the shift's part and D₊D₋ for the
+    /// wave operator's, with a stencil of seven points in place of the nine of the first difference applied twice.
+    pub fn set_shift_term(&mut self, on: bool) {
+        self.shift_term = on;
+    }
+    pub fn shift_term(&self) -> bool {
+        self.shift_term
     }
 
     /// Fields per point.
@@ -259,13 +296,14 @@ impl GhGrid {
                 self.copies.clear();
                 if self.copy_rhs {
                     let [_, ny, nz] = self.dims;
-                    let full = |c: u32| c & ACTIVE != 0 && (0..3).all(|a| stencils::left(c, a) >= 2 && stencils::right(c, a) >= 2);
+                    let reach = self.copy_reach;
+                    let full = |c: u32| c & ACTIVE != 0 && (0..3).all(|a| stencils::left(c, a) >= reach && stencils::right(c, a) >= reach);
                     for p in 0..self.npts() {
                         let c = codes[p];
                         if c & ACTIVE == 0 || full(c) {
                             continue;
                         }
-                        let s: [i64; 3] = std::array::from_fn(|a| if stencils::left(c, a) < 2 { 1 } else if stencils::right(c, a) < 2 { -1 } else { 0 });
+                        let s: [i64; 3] = std::array::from_fn(|a| if stencils::left(c, a) < reach { 1 } else if stencils::right(c, a) < reach { -1 } else { 0 });
                         let idx = [p / (ny * nz), (p / nz) % ny, p % nz];
                         let at = |k: i64| -> Option<usize> {
                             let j: [i64; 3] = std::array::from_fn(|a| idx[a] as i64 + k * s[a]);
@@ -290,6 +328,18 @@ impl GhGrid {
     /// Choose simple excision (copied time derivatives at the surface's points) or one-sided differences.
     pub fn set_copy_rhs(&mut self, on: bool) -> Result<(), String> {
         self.copy_rhs = on;
+        let e = self.excision;
+        if e.is_some() {
+            self.set_excision(e)?;
+        }
+        Ok(())
+    }
+
+    /// Choose how many evolved points on both sides (2 or 3) a point needs not to be copied. The modified harmonic gauge
+    /// of scalar–Gauss–Bonnet needs 3: with 2 an excised black hole blows up at h = 0.2M.
+    pub fn set_copy_reach(&mut self, reach: u32) -> Result<(), String> {
+        assert!(reach == 2 || reach == 3, "a copy reach of 2 or 3");
+        self.copy_reach = reach;
         let e = self.excision;
         if e.is_some() {
             self.set_excision(e)?;
@@ -406,6 +456,7 @@ impl GhGrid {
         let ranges = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
         let mut rhs = vec![0.0; self.data.len()];
         let scale = eps_ko / (64.0 * self.h);
+        let i12h2 = 1.0 / (12.0 * self.h * self.h);
         rhs.par_chunks_mut(ny * nz * nf).enumerate().for_each(|(ix, slab)| {
             if !ranges[0].contains(&ix) {
                 return;
@@ -420,6 +471,20 @@ impl GhGrid {
                     let d = self.point_derivs(ix, iy, iz, second);
                     let row = &mut slab[(iy * nz + iz) * nf..(iy * nz + iz + 1) * nf];
                     kernel.rhs(&self.data[p * nf..p * nf + nf], &d, row);
+                    if self.shift_term {
+                        let idx = [ix, iy, iz];
+                        let b = shift(&self.data[p * nf..p * nf + 10]);
+                        for f in 0..second {
+                            let mut s = 0.0;
+                            for a in 0..3 {
+                                if stencils::left(code, a) == 3 && stencils::right(code, a) == 3 {
+                                    let v = |k: i32| self.data[self.nb(idx, a, k) * nf + f];
+                                    s += b[a] * b[a] * (v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3));
+                                }
+                            }
+                            row[second + f] += i12h2 * s;
+                        }
+                    }
                     if eps_ko != 0.0 {
                         let idx = [ix, iy, iz];
                         // σ h⁵ (D₊D₋)³/64 along the axes with three evolved points on both sides; ψ and Q only
