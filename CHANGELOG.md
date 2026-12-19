@@ -4,6 +4,34 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased — 0.11]
+
+Work for release 0.11, merged after 0.10 is published.
+
+### Added
+- **The generalized harmonic (GH) formulation** (roadmap 7b), module `gh`: the second-order GH system with
+  constraint damping (Lindblom et al. 2006, Eq. 18; East & Ripley 2021, Appendix C) evolving g_ab and ∂_t g_ab with
+  fourth-order differences, RK4 and Kreiss–Oliger dissipation; gauge source = the data's own (frozen, or advected with
+  a boosted black hole), zero (harmonic), plus the damped-wave gauge of Lindblom & Szilágyi 2009. Chosen over the
+  first-order reduction because scalar–Gauss–Bonnet in modified harmonic gauge (East & Ripley 2021, Kovács & Reall
+  2020) is evolved in exactly this form (see the guide's chapter). `gh::GhGrid` (periodic, radiative or fixed band),
+  `gh::tree::GhTree` (Berger–Oliger refinement, boxes following the black hole), `gh::data` (gauge wave, linear wave,
+  robust stability, Kerr–Schild black holes at rest or boosted), `gh::testbeds`.
+- **Black-hole excision** (roadmap 2n), `gh::excision`: the inside of a sphere within the apparent horizon is not
+  evolved; fourth-order biased/one-sided differences at its surface, the excised shell refilled by extrapolation (the
+  values a point starts from when the sphere moves off it); the sphere follows the horizon found by the existing
+  finder (`[excision] from_horizon`).
+- **Run files** with `[evolution] formulation = "gh"`, `[evolution.gh]` (gamma0, gauge_source, mu_l, mu_s,
+  exponent) and an `[excision]` table (radius, from_horizon, buffer), read by `gh::runfile` and run through the run
+  loop by `gh::run` (output, checkpoints and resume; observers `constraints` and `horizon`); `roemer run` and
+  `roemer check` send such files there. A new `run::SystemView::Ext` lets systems outside `run/` show themselves to
+  their observers.
+- **GPU**: `numerical_relativity_gpu::gh` (`GpuGhGrid`, `GpuGhTree`, `GhGpu` for run files; kernels `gh.cu`), every
+  step on the card and bit for bit the processor's (tests GH1–GH3, also emulated).
+- Tests: the equations against Kerr–Schild (static, spinning, boosted) and the gauge wave, with the damped-wave gauge;
+  fourth-order convergence of the gauge and linear waves; robust stability; excised Schwarzschild static and boosted
+  converging; the constraint-damping rates of Gundlach et al. 2005 reproduced (decision D33); a run file end to end.
+
 ## [Unreleased]
 
 ### Breaking
