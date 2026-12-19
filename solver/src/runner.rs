@@ -658,6 +658,9 @@ pub fn describe(rf: &RunFile) -> String {
 
 /// [`describe`] with the pieces of `reg`: an extension's initial data and tables add their lines.
 pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
+    if crate::cosmology::run::is_cosmological(rf) {
+        return crate::cosmology::run::describe(rf);
+    }
     let g = &rf.grid;
     let n_punct = follow_positions_in(rf, reg).map_or(0, |p| p.len());
     let pts = total_points(rf, reg);
@@ -903,6 +906,10 @@ pub trait Backend: Send + Sync + std::fmt::Debug {
     fn tree(&self, r: &RefinedTree, rf: &RunFile) -> Result<Box<dyn RefinedStepper>, String>;
     /// Stars on refined levels.
     fn fluid_tree(&self, ft: &crate::fluid_tree::FluidTree, rf: &RunFile) -> Result<Box<dyn RefinedFluidStepper>, String>;
+    /// A radiation universe on a periodic box (roadmap 7g, 0.11).
+    fn cosmology(&self, _ev: &crate::cosmology::CosmoEvolver) -> Result<Box<dyn crate::cosmology::CosmoStepper>, String> {
+        Err("[device] kind = \"gpu\": this GPU backend has no cosmological stepper".into())
+    }
 }
 
 /// A [`RefinementTagger`] shared with the runner ([`RunOptions::tagger`]).
@@ -1045,6 +1052,9 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         }
         None => rf,
     };
+    if crate::cosmology::run::is_cosmological(rf) {
+        return crate::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log);
+    }
     if rf.initial_data.is_star() {
         // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred
         // fluid on every box (roadmap 5f)

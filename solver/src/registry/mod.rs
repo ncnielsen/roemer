@@ -529,6 +529,9 @@ impl Registry {
 
     /// The system that runs `rf`.
     pub fn system_of(rf: &RunFile) -> SystemKind {
+        if crate::cosmology::run::is_cosmological(rf) {
+            return SystemKind::Cosmology;
+        }
         if rf.initial_data.is_star() {
             if crate::runner::refined_fluid_run(rf) { SystemKind::FluidTree } else { SystemKind::PointStar }
         } else {
@@ -557,6 +560,9 @@ impl Registry {
     /// extension observer's system and required initial data, each table's system.
     pub fn check_pieces(&self, rf: &RunFile) -> Result<(), String> {
         let system = Self::system_of(rf);
+        if system == SystemKind::Cosmology {
+            crate::cosmology::run::check(rf)?;
+        }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
             if rf.evolution.device == "gpu" && !e.gpu {
