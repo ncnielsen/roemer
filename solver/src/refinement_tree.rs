@@ -964,6 +964,8 @@ mod tests {
         };
         let (d1, d2) = (run(21, 0.5), run(41, 0.25));
         println!("two boxes vs uniform: max diff {d1:.2e} → {d2:.2e} (order {:.2})", (d1 / d2).log2());
-        assert!(d2 < 0.25 * d1 && d2 < 1e-4, "{d1:e} → {d2:e}");
+        // measured 3.24 (19 Dec 2026); the interface is 4th order in space and 2nd in time, and the difference to a uniform
+        // grid cancels the error both share, so the order is not the scheme's: assert 3 (D30), not 2
+        assert!((d1 / d2).log2() > 3.0 && d2 < 1e-4, "{d1:e} → {d2:e}");
     }
 }

@@ -52,7 +52,7 @@ same problem) — "eq." — or "none".
 | Z4c robust stability | `robust_stability_noise_does_not_grow` (z4c_grid.rs) | noise on flat space: no exponential growth | growth < 5× from t = 1 to 10 (not an order test) | CPU | regular | the 1000-crossing version is `roemer testbed` *(rec)* |
 | Z4c and BSSN, testbeds | `short_runs_converge` (`solver/src/testbeds.rs`) | gauge wave A = 0.1, shifted gauge wave A = 0.1, linear wave, T = 1, ρ = 1/2 | Z4c 3.99, 3.99, 3.12 (round-off); BSSN 3.99, 3.99, 3.44 vs 4 | CPU | regular | — |
 | Z4c, Gowdy | `gowdy_converges` (testbeds.rs) | polarised Gowdy, expanding and collapsing | 3.95, 3.99 vs 4 (H at t₀ 3.99) | CPU | regular | Z4c only |
-| **CCZ4, Z4cc** | `schemes_agree_where_the_z4_constraints_hold`, `ccz4_damps_the_z4_constraints_at_the_z4_rates` (z4c.rs) | pointwise identities (equal to Z4c where Θ = 0; damping rates) | no order | CPU | regular | **no convergence test**; the 4th-order gauge wave to T = 1000 is a recorded benchmark *(rec, guide benchmarks.md)* |
+| **CCZ4, Z4cc** | `schemes_agree_where_the_z4_constraints_hold`, `ccz4_damps_the_z4_constraints_at_the_z4_rates` (z4c.rs) | pointwise identities (equal to Z4c where Θ = 0; damping rates) | no order | CPU | regular | closed (gap 3): 3.89–3.99 with all four formulations |
 | BSSN vs ADM | `z4c_rhs_consistent_with_adm`, `bssn_differs_from_z4c_only_…` | ADM rates at a point | identity | CPU; GPU eq. (`gpu_bssn_matches_cpu`, `gpu_tree_bssn_matches_cpu`) | regular | — |
 | Linear gravity + Maxwell (flat) | `plane_waves_converge_at_fourth_order` (`solver/src/linear.rs`) | EM and GW plane waves, n = 16/32 | 3.97, 3.94 vs 4 | CPU; GPU eq. (`gpu_linear_matches_cpu`) | regular | — |
 | Time integration on the GPU | `gpu_lsrk_matches_reference_and_rk4` (`gpu/src/lib.rs`) | distance LSRK–RK4 per halving of dt | ≥ 12× (4th order in time) | GPU | regular where a card is found | — |
@@ -104,8 +104,8 @@ same problem) — "eq." — or "none".
 |---|---|---|---|---|---|---|
 | M1, diffusion | `diffusion_limit` (`solver/src/m1/tests.rs`) | Gaussian in a scattering medium, analytic diffusion solution, Δx = 0.04/0.02 | 0.88 vs 1 (R22 find 1st order) | CPU; GPU eq. (`gpu_m1_functions_match_cpu`, `gpu_m1_one_level_matches_cpu`) | regular | — |
 | M1, moving diffusion, beam, shadow | `diffusion_in_a_moving_medium`, `thin_beam_through_a_velocity_jump`, `shadow_of_an_absorbing_cylinder` | R22 tests | one resolution, positions/plateaus | CPU | regular | no order |
-| M1, homogeneous sphere | `homogeneous_sphere` (m1/tests.rs) | exact transport solution (Smit et al. 1997) | one resolution: centre within 0.01 | CPU | regular | **no rate** |
-| M1, streaming | `transport_without_matter` | beam at c, conservation | front within 0.01 | CPU | regular | no smooth streaming order |
+| M1, homogeneous sphere | `homogeneous_sphere` (m1/tests.rs) | exact transport solution (Smit et al. 1997) | one resolution: centre within 0.01 | CPU | regular | closed (gap 8): 1.10 |
+| M1, streaming | `transport_without_matter` | beam at c, conservation | front within 0.01 | CPU | regular | closed (gap 8): 1.55–1.84 (axis), 1.53 (oblique) |
 | M1, implicit source | `homogeneous_medium_equilibrates` | backward-Euler recursion; exponential relaxation | 10⁻¹⁴ to the recursion | CPU | regular | — |
 | Leakage | `an_optically_thin_gas_cools_as_the_one_zone_equations` (`solver/src/neutrinos/tests.rs`) | one-zone ODE (Werneck et al. 2023) | halving dt: ×2.1–2.9 (1st order, operator split) vs 1 | CPU; GPU eq. (`gpu_leakage_rates_match_cpu`, `gpu_leakage_one_level_matches_cpu`) | regular | — |
 | Leakage, optical depth | `optical_depth_of_a_uniform_sphere` | straight-ray depth κ(R − r) | within κh/2 on axis; ≤ √3 off axis (geometric, not convergent by design) | CPU | regular | — |
@@ -119,7 +119,7 @@ same problem) — "eq." — or "none".
 | Divergence cleaning | `divergent_field_is_damped_at_the_expected_rate` (maxwell_cleaning.rs) | exact semi-discrete solution a(t) | within 10⁻⁶ A (sharper than an order test) | CPU; GPU eq. (`gpu_maxwell_cleaning_matches_cpu`) | regular | — |
 | Real scalar field (Matter trait) | `user_scalar_field_…`, `built_in_scalar_field_follows_the_flat_space_wave_equation` (`solver/tests/user_matter_scalar_field.rs`) | exact spherical wave, n = 33/49 | > 3 asserted vs 4 | CPU; GPU eq. (`gpu_user_matter_scalar_field`) | regular | — |
 | Complex scalar / boson star, initial data | `initial_data_constraints_converge` (`solver/src/boson_star/tests.rs`) | H, M of solved data (at rest, v = 0.3) | 3.91, 3.91 vs 4 | CPU | regular | — |
-| Complex scalar, evolution | `stable_star_stays_in_equilibrium` (regular, one resolution); `stable_star_converges` (ignored, ~3 min) | static star | drift falls with resolution (asserts ×1.7 for 4/3 refinement) | CPU; GPU eq. (`gpu_complex_scalar_rhs_matches_cpu`, `…_evolution_…`) | partly ignored | **no RHS check on the exact stationary star** (Proca has one); no flat-space Klein–Gordon test |
+| Complex scalar, evolution | `stable_star_stays_in_equilibrium` (regular, one resolution); `stable_star_converges` (ignored, ~3 min) | static star | drift falls with resolution (asserts ×1.7 for 4/3 refinement) | CPU; GPU eq. (`gpu_complex_scalar_rhs_matches_cpu`, `…_evolution_…`) | partly ignored | closed (gap 5): RHS 3.81, Klein–Gordon 3.98 |
 | Proca, initial data | `initial_data_constraints_converge` (`solver/src/proca/tests.rs`) | H, M, Gauss | 3.96, 3.95, 3.97 vs 4 | CPU | regular | — |
 | Proca, field equations | `right_hand_side_rotates_the_star` (proca/tests.rs) | ∂_t X = rotation by ω on the exact star | 3.96 vs 4 | CPU; GPU eq. (`gpu_proca_rhs_matches_cpu`) | regular | — |
 | Proca, evolution | `stable_star_converges` (proca/tests.rs) | static star drift | 3.9 *(doc)* | CPU | ignored (~20 min) | — |
@@ -173,6 +173,16 @@ Proposals (both Cowling, so the spacetime solver plays no part):
 
 ### 2. Every convergence result is CPU-only; the GPU is covered only through equivalence on other data, and not in CI
 
+**Closed 19 Dec 2026 (in part)**: `gpu/src/convergence_tests.rs` (GC1–GC3) runs the Teukolsky wave on one box
+(n = 25/49: 3.91), the Teukolsky wave through a refinement interface (h0 = 0.25/0.125: 5.00, the coarse grid
+pre-asymptotic) and an oblique free-streaming M1 pulse through a fluid box (h = 0.1/0.05: 1.48, as the processor at
+this resolution) on the GPU path; each also equals the processor bit for bit on the coarser grid (emulated, 15 s,
+177 s and 115 s under load). Not covered: the M1 diffusion limit (the GPU computes the opacities from the table; a
+fixed scattering opacity can only be set in the processor's test harness), Ψ₄, the smooth fluid wave and the 3D
+Alfvén wave (the other helper's tests of gaps 1 and 4). On the card:
+`NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib convergence_tests -- --nocapture --test-threads 1`.
+Weekly emulated runs in CI remain the Author's decision.
+
 No GPU test measures an order, and equivalence tests use generic data; in CI all GPU tests skip (no card, no
 `emulate`). A kernel bug that only shows on exact-solution data (a boundary branch, a term that vanishes on the test
 data) would pass.
@@ -185,6 +195,14 @@ smooth fluid wave of gap 1(a) (expected 2/5), the Alfvén wave of gap 4 once it 
 Running the emulated set weekly in CI (the weekly trigger already exists) is a decision for the Author (CI limits).
 
 ### 3. CCZ4 and Z4cc: no convergence test
+
+**Closed 19 Dec 2026**: `solver/tests/convergence_formulations.rs` runs the gauge wave (undamped and κ₁ = 0.1),
+the shifted gauge wave, the linear wave, Gowdy (both directions), the Teukolsky wave and robust stability for all
+four formulations. Measured: gauge waves 3.99 for all four; Gowdy expanding 3.95/3.96/3.96/3.94 (Z4c/CCZ4/Z4cc/BSSN),
+collapsing 3.99; Teukolsky 3.89 for all four; linear wave 3.12/3.11/3.48/3.44 (round-off at ρ = 2); robust
+stability bounded (×3.1 Z4c, CCZ4, Z4cc; ×1.6 BSSN from t = 1 to 10). CCZ4 and Z4cc equal Z4c to the printed digits
+on the gauge waves, Gowdy and the Teukolsky wave (the extra terms act at truncation level of the Z4 constraints).
+The Teukolsky runs are one test per formulation (about a minute each under load).
 
 They are checked only by pointwise identities (equal to Z4c where the Z4 constraints hold; damping rates). The
 4th-order gauge wave to T = 1000 is a recorded benchmark, not a test.
@@ -209,6 +227,11 @@ Proposals:
 
 ### 5. Complex scalar field (boson stars): the evolution equations have no exact-solution check
 
+**Closed 19 Dec 2026**: `solver/tests/convergence_boson_star.rs`: the right-hand side on the exact stationary mini
+star A_ctr = 0.07 (∂ₜφ = iωφ in the code's convention, φ ∝ e^{iωt}; every field φ, Π, Ψ_i), n = 41/61: 3.81
+(2 s); the massive Klein–Gordon plane wave on a periodic cube, n = 16/32, a quarter period: 3.98 (73 s under
+load; the 3D cube is needed, so the run is short).
+
 Proca has `right_hand_side_rotates_the_star` (4th order on the exact stationary star); the complex scalar has only
 initial-data constraints and a drift test (regular at one resolution, the convergence version ignored and asserting
 only a 1.7× fall).
@@ -218,6 +241,19 @@ Klein–Gordon plane wave on flat periodic space, ω² = k² + μ² (mini potent
 one period (expected 4, seconds).
 
 ### 6. Mesh refinement: every convergence test is ignored, and the asserts are weaker than the claims
+
+**Closed 19 Dec 2026 (with a finding)**: `solver/tests/convergence_refinement.rs`: the exact moving feature (flat
+space in distorted coordinates, frozen shift) crosses a fixed refined box (its centre from 0.1 inside one face to
+0.1 beyond the opposite one), χ error on the coarse level outside the box and on the fine level, in the box and at
+the end. **Finding**: the proposal's ≈ 30 s regular test cannot show order > 3: at h0 = 0.4/0.2 the feature is
+pre-asymptotic on the fine level. Regular test (w = 0.7, half-width 3.6; 172 s on 4 threads under load 22, about a
+minute on an idle laptop): (coarse, fine) in the box (3.68, 2.83), at the end (3.19, 2.60), asserted > 2.5 as a
+regression guard. Ignored three-grid test (w = 0.5, half-width 3.2; 1272 s under load): 0.4/0.2 gives (2.95, 1.92),
+(1.59, 2.10); 0.2/0.1 gives (3.39, 3.66), (3.61, 3.38), asserted > 3. So a feature crossing the interfaces converges
+at better than 3 once resolved, although the band's time interpolation is second order: its error is below the
+interior's at these spacings. The ignored nested, moving and two-chain tests now assert order > 3 (measured 4.60,
+5.94, 3.24) instead of a factor 4; not rerun after the change (only the assertion changed), the adaptive test
+already asserted > 3.
 
 Measured today against a uniform fine grid: nested boxes 4.60, moving box 5.94, two chains 3.24; adaptive
 regridding against the exact solution 3.49 (recorded 14 Dec). The scheme is 4th order in space and 2nd order in time
@@ -243,6 +279,17 @@ the cold slice against the analytic piecewise TOV mass. Expected 2. Laptop: seco
 
 ### 8. M1: only the diffusion limit has a rate
 
+**Closed 19 Dec 2026**: `m1::convergence_tests`: the homogeneous sphere with each cell's volume fraction inside the
+sphere (B = 1 kept), error against the exact transport solution for r < 0.8, Δx = 0.2/0.1: 1.10 (41 s under load);
+the three grids and the self-convergence are ignored (not rerun with the volume fractions: about 15 min on 4 threads, left to the 32-thread machine). Counting a cell inside when its centre is
+gave an erratic order (interior 0.97 then 2.77, self-convergence 0.67): the discrete sphere's volume jumps from grid
+to grid. Outside the sphere the error also falls at these resolutions (3.4·10⁻² → 1.4·10⁻²), but its limit is the
+closure's error, not zero. Free streaming: along an axis 1.55, 1.60, 1.84 for N = 64 … 512 (6–51 cells per width),
+oblique (1, 1, 0)/√2 in 2D 1.53 at N = 64/128. **Finding**: the order approaches 2 only slowly, because the R22 flux
+limiter takes the first-order flux at an extremum; at a few cells per feature (production resolutions) M1 free
+streaming is a 1.5-order scheme. A first version of the pulse test lost convergence (2.5 % floor) because the pulse
+reached the outflow boundary, whose ghost cells admit no radiation: the pulse now stays 4σ inside.
+
 The homogeneous sphere has an exact solution but is checked at one resolution; streaming is checked by a front
 position.
 
@@ -252,6 +299,12 @@ discontinuity of the source), ~2–5 min on the laptop at 0.05, seconds on the G
 2D or 3D, about a minute.
 
 ### 9. Moving-puncture single black hole: no convergence test
+
+**Test added 19 Dec 2026, not yet measured**: `solver/tests/convergence_puncture.rs` (ignored): the proposal as
+written (Z4c, five levels, half-width 24 M, finest M/8, M/12, M/16, M_irr at t = 15 M, order of |M_irr − 1| asserted
+> 2.5, the three-run self-convergence order printed). On the loaded laptop the M/8 run took 12 min and the M/12 run
+more than 50 min, so the M/16 run (about 3× M/12) is left to the 32-thread machine:
+`cargo test --release -p numerical-relativity --test convergence_puncture -- --ignored --nocapture`.
 
 The website's order 3.5 for the horizon mass is from a recorded run. The black-hole chain (puncture data, 1+log and
 Gamma driver, nested boxes, horizon finder) is otherwise only integration-tested by Study 3 and the head-on case.

@@ -1220,3 +1220,6 @@ pub fn eval_reference(prm: &[f64], table: &crate::eos::tabulated::Table, x: &[f6
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod convergence_tests;
