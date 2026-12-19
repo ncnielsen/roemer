@@ -150,3 +150,7 @@ went through. So stock started 5 times and went through once, while the patched 
 - Timings with reference BLAS (before OpenBLAS was installed) aren't quoted. They were 1,850 s per
   factorisation at res 9, which would mislead about FUKA's speed.
 - Licence: FUKA is GPL-3.0; a contribution falls under it. Fine for a patch to their code.
+
+
+## GRHayL interpolation note (sent by the Author, 19 Dec 2026)
+The Author emailed the FUKA maintainer that GRHayL's  (additional_eos_tools 3ffdd51) returns the nearest node instead of the left one, with the effect on the APRLDP crust–core kink (up to 4.3 % in P, 1.8e-3 in Ye at 1.02–1.10e14 g/cm³) and a one-line fix. Awaiting a reply.

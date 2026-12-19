@@ -1041,6 +1041,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 19 Dec 2026, 03:11: the Author sent the GRHayL note to the FUKA maintainer (find_left_index_uniform_array rounds to the nearest node; effect at the crust–core kink; one-line fix).
 - 19 Dec 2026, 03:10: the Author approved D28–D32: gate runs rented on community cards in parallel (D28); the next version on branches in parallel with the current release (D29); convergence tests on known problems for a version's new modules are part of its release gate (D30); Study 2's resolution run replaced by TOV and fluid convergence tests (D31); estimates in agent time (D32).
 - 19 Dec 2026, 03:07: 0.11 started on branches in parallel with 0.10's cleanup (new code in new files, merged after 0.10 is published): feat/gh-excision (7b generalized harmonic, chosen to extend to sGB in modified harmonic gauge, + 2n excision) and feat/cosmology (7g, from feat/cosmology-sigw ported onto the registry and run loop). sGB (5k) starts on top of GH. Gate runs to be rented on community cards in parallel (D23/D26/D27). B5 (error enum) running on main.
 - 19 Dec 2026, 02:53: D27 (the Author): RunPod community cards wherever possible by default (secure only when no community card fits, approved per run); the balance isn't topped up. With D25/D26 the balance is expected to last much longer.
