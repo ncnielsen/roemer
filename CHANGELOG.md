@@ -156,6 +156,30 @@ All notable changes are recorded here. The format follows
     a GPU file on a machine without a GPU is a warning of `check`. The Python crate has the feature `light` beside
     `pump` (the extensions as in the program).
 ### Added
+- **Convergence tests on problems with known answers (D30, the convergence audit's gaps 2, 3, 5, 6, 8, 9)**, regular
+  unless noted, orders measured on 4 threads (guide, "What the tests guarantee"):
+  - `solver/tests/convergence_formulations.rs`: the gauge wave (also damped, κ₁ = 0.1), the shifted gauge wave, the
+    linear wave, polarised Gowdy (both directions), the Teukolsky wave and robust stability for **all four
+    formulations** (Z4c, CCZ4, Z4cc, BSSN; CCZ4 and Z4cc had only pointwise identities): 3.99, 3.94–3.99, 3.89
+    against 4 (the linear wave 3.1–3.5 at round-off).
+  - `solver/tests/convergence_boson_star.rs`: the complex scalar field's right-hand side on the exact stationary
+    boson star (∂ₜφ = iωφ, the port of Proca's test) 3.81, a massive Klein–Gordon plane wave 3.98, against 4.
+  - `m1::convergence_tests`: the homogeneous sphere against the exact transport solution (inside the sphere, Δx =
+    0.2/0.1) 1.10 against 1, with the cells' volume fraction inside the sphere (three grids and self-convergence:
+    ignored, ~15 min); free-streaming pulses along an axis (1.55 → 1.84 from 6 to 51 cells per width, 2
+    asymptotically: the limiter takes the first-order flux at extrema) and oblique (1.53).
+  - `solver/tests/convergence_refinement.rs`: the exact moving feature through a fixed refined box, measured
+    on both levels as it crosses the box: 2.60–3.68 at h0 = 0.4/0.2 (pre-asymptotic on the fine level; asserted > 2.5)
+    and 3.39–3.66 at h0 = 0.2/0.1 (ignored, ~20 min; asserted > 3).
+  - `solver/tests/convergence_puncture.rs` (ignored; M/8 took 12 min on 4 threads under load, the M/16 run some
+    hours on the laptop: for the 32-thread machine): a single moving puncture, M_irr at t = 15 M with finest M/8,
+    M/12, M/16, asserted order > 2.5 (the recorded run: 3.5).
+  - `gpu/src/convergence_tests.rs`: the Teukolsky wave (3.91), the Teukolsky wave through a refinement interface
+    (5.00, the coarse grid pre-asymptotic) and an oblique free-streaming M1 pulse through a fluid box (1.48) on the
+    GPU path, each also equal to the processor bit for bit on the coarser grid (emulated; on a card:
+    `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib convergence_tests`).
+  - The ignored refinement tests assert order > 3 instead of a factor 4 (nested boxes measured 4.60, moving box
+    5.94, two chains 3.24).
 - **The frontier study's gaps** (`studies/frontier-bns`, Wen et al. 2026, arXiv:2605.30548):
   - `[neutrinos]` (M1 and leakage) with `[initial_data] kind = "fuka"` and a tabulated `[fluid.eos]` (refused
     before: only `tov` and `stars` were accepted). The cells start in the table's cold β-equilibrium at its
