@@ -340,6 +340,8 @@ pub struct GpuFluidTree {
     fail_ring_copies: bool,
     /// A tabulated EOS: the fluid carries D Y_e; its table on the device (kept alive for the module).
     tab: bool,
+    /// The prolongation of the ghost cells (`fc_ghosts`' mode: 0 minmod, 1 MC; `CellFluid::prolongation`).
+    prolong_mode: i32,
     _table: Option<CudaSlice<f64>>,
     /// Neutrino leakage (`FluidTree::leakage`): the sweeps per box step and the rates' constants on the device.
     leak: Option<(usize, CudaSlice<f64>)>,
@@ -552,6 +554,10 @@ impl GpuFluidTree {
             #[cfg(test)]
             fail_ring_copies: false,
             tab: f0.eos.is_tabulated(),
+            prolong_mode: match f0.prolongation {
+                numerical_relativity::hydro::fluid_cells::Prolongation::Minmod => 0,
+                numerical_relativity::hydro::fluid_cells::Prolongation::Mc => 1,
+            },
             _table: table,
             leak,
             m1,
@@ -1206,7 +1212,7 @@ impl GpuFluidTree {
         let nv5 = 5i32;
         let mut kb = s.launch_builder(&self.k.ghosts);
         kb.arg(&mut c.u).arg(&nc).arg(p.u_old.as_ref().unwrap()).arg(p.u_new.as_ref().unwrap()).arg(&pnc);
-        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv5);
+        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv5).arg(&self.prolong_mode);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let pts = c.points();
         if let (Some(mk), Some(cm), Some(pm)) = (self.k.mhd.as_ref(), c.mag.as_mut(), p.mag.as_ref()) {
@@ -1219,7 +1225,7 @@ impl GpuFluidTree {
             let nv1 = 1i32;
             let mut kb = s.launch_builder(&self.k.ghosts);
             kb.arg(&mut c.dye).arg(&nc).arg(p.y_old.as_ref().unwrap()).arg(p.y_new.as_ref().unwrap()).arg(&pnc);
-            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv1);
+            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv1).arg(&self.prolong_mode);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         }
         Ok(())
@@ -1409,7 +1415,7 @@ impl GpuFluidTree {
             let cells = c.cells();
             let mut kb = s.launch_builder(&self.k.ghosts);
             kb.arg(&mut c.tau).arg(&nc).arg(&p.tau).arg(&p.tau).arg(&pnc);
-            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv6);
+            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv6).arg(&self.prolong_mode);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         }
         let b = &mut self.boxes[l][i];
@@ -1466,7 +1472,7 @@ impl GpuFluidTree {
         let nv = 15i32;
         let mut kb = s.launch_builder(&self.k.ghosts);
         kb.arg(&mut *buf).arg(&nc).arg(p.rad_old.as_ref().unwrap()).arg(p.rad_new.as_ref().unwrap()).arg(&pnc);
-        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv);
+        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv).arg(&self.prolong_mode);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&self.k.m1_limit_ghosts);
         kb.arg(buf).arg(&c.met).arg(&nc).arg(&ghost);

@@ -112,3 +112,46 @@ fn fixtures_without_the_key_resume_as_started() {
     assert_ne!(d.output, recorded("refined_collapse").0, "keep_density did not act in refined_collapse");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `[fluid] prolongation = "mc"` became the default of refined fluid runs in 0.10 (Breaking; the minmod
+/// prolongation before). The refined star cases name "minmod", the prolongation they were recorded with. Their
+/// fixtures are 0.9 checkpoints of the files without the key: resumed with both changed keys left out
+/// (failed_recovery too), the run continues with what it was started with (`run::resume::as_started`) and gives
+/// the straight run's recorded digest. A checkpoint of the new container written from the file naming "minmod"
+/// (the identity a 0.10 build before the change wrote) resumed without the key: the same. And a run of the file
+/// without the key from the start takes MC (a different output).
+#[test]
+fn refined_fixtures_without_the_prolongation_key_resume_as_started() {
+    const PROLONG: &str = "[fluid]\nprolongation = \"minmod\"\n";
+    const FAILED: &str = "[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n";
+    let mut c = the_case("branch_courant");
+    assert!(c.text.contains(PROLONG) && c.text.contains(FAILED));
+    c.text = c.text.replace(PROLONG, "").replace(FAILED, "");
+    let dir = scratch("branch_courant_noprolong");
+    let d = resume_fixture(&c, &dir, &RunOptions::default(), false);
+    let (output, _, result) = recorded("branch_courant");
+    assert_eq!(d.result, result, "branch_courant: the outcome");
+    assert_eq!(d.output, output, "branch_courant: resumed without the keys, the run differs from the straight run with \"minmod\"");
+    let _ = std::fs::remove_dir_all(&dir);
+    let c = the_case("refined_tov");
+    let dir = scratch("refined_tov_v2_noprolong");
+    let stopped = run_case(&c, &dir, &RunOptions::default(), false, Some(3));
+    assert_eq!(stopped.result, "completed");
+    let nokey = c.text.replace(PROLONG, "");
+    let out = dir.join("out");
+    let mut log = Vec::new();
+    let rf = numerical_relativity::run::runfile::parse(&nokey).unwrap();
+    numerical_relativity::run::runner::run_with(&rf, c.name, &out, &[], &RunOptions::default().checkpoint_minutes(1e9), |l| log.push(l.to_string())).unwrap();
+    let d = golden::digest_dir(&out, c.name, "completed", &golden::RESUME_ONLY_ATTRS);
+    assert!(log.iter().any(|l| l.contains("an earlier 0.10 build") && l.contains("prolongation = \"minmod\"") && l.contains("continues with it")), "{log:?}");
+    assert_eq!(d.output, recorded("refined_tov").0, "refined_tov: resumed without the key from a version-2 checkpoint of \"minmod\"");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut c = the_case("refined_tov");
+    c.text = c.text.replace(PROLONG, "");
+    let dir = scratch("refined_tov_mc");
+    let d = run_case(&c, &dir, &RunOptions::default(), false, None);
+    println!("refined_tov without the key from the start (MC prolongation): {}\n  {}", d.result, d.summary.join("\n  "));
+    assert_eq!(d.result, "completed");
+    assert_ne!(d.output, recorded("refined_tov").0, "the MC prolongation did not act in refined_tov");
+    let _ = std::fs::remove_dir_all(&dir);
+}

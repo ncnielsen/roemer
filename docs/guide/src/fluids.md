@@ -709,9 +709,24 @@ higher-order reconstructions).
 Stepping is Berger–Oliger, as for black holes: a box takes two steps for each step of its parent, the spacetime and
 the fluid together with the third-order Runge–Kutta scheme of the one-level star. At every stage the box's boundary
 points come from its parent (as for black holes) and its ghost cells from the parent's cells, interpolated linearly
-in time and then with a limited linear slope in space (the prolongation of Athena++, Stone et al. 2020). That
-prolongation is conservative, the eight children averaging to their parent, and it can't make a density negative.
-After the two fine steps the parent cells under the box take the mean of their children (restriction).
+in time and then with a limited linear slope in space. That prolongation is conservative, the eight children
+averaging to their parent, and it can't make a density negative. After the two fine steps the parent cells under
+the box take the mean of their children (restriction).
+
+The slope is set by `[fluid] prolongation`. Since release 0.10 the default is `"mc"`: monotonized-central slopes
+(the central difference, at most twice either one-sided difference, zero at an extremum), all three scaled down
+together by one factor where needed so that no child lies outside the range of its parent cell and the parent's 26
+neighbours. This is the conservative linear interpolation of AMReX (`mf_cell_cons_lin_interp_mcslope` in
+`AMReX_MFInterp_3D_C.H`). Where the flow is smooth it takes the central slopes, so the children are second-order
+accurate with a smooth error. `"minmod"`, the default before 0.10, is the prolongation of Athena++ (Stone et al.
+2020; `ProlongateCellCenteredValues`, "calculate 3D gradients using the minmod limiter"). It takes the smaller
+one-sided difference, a one-sided slope almost everywhere, and with the fifth-order schemes the coarse–fine
+interface then converged at 1.45 instead of 2 (oblique wave through a refined box, see
+[Validation](validation.md); with MC 2.21). Both are conservative and positive, and the change is Breaking: a run
+file without the key gives different numbers on refined grids. `prolongation = "minmod"` reproduces the earlier
+runs bit for bit, and a run that resumes its own checkpoint written with minmod continues with minmod, with a note
+in the log. The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. The
+staggered magnetic potential has a prolongation of its own (third order).
 
 The one thing a finite-volume code must add on refined grids is **refluxing** (Berger & Colella 1989). The coarse
 cell just outside a fine box was updated with the coarse flux through their common face; the fine cells on the other

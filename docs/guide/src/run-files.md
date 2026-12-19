@@ -189,6 +189,8 @@ gamma_th = 1.75          # with an eos: the thermal part p_th = (gamma_th − 1)
 reconstruction = "mc"    # "mc" (default), "wenoz", "ppm" or "mp5"
 riemann = "hlle"         # "hlle" (default) or "hllc"
 positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
+prolongation = "mc"      # refined grids: how a box's ghost cells come from its parent; "mc" (default since
+                         # 0.10) or "minmod" (the releases before, bit for bit); see the fluids page
 excision_lapse = 0.2     # inside a black hole formed by collapse: the fluid is held at the atmosphere
                          # where the lapse is below this, inside the apparent horizon; 0 turns it off
 

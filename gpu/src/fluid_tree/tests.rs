@@ -5,7 +5,7 @@ use numerical_relativity::hydro::fluid3d::{Prim5, Tov};
 use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use numerical_relativity::hydro::fluid_options::FluidOptions;
+use numerical_relativity::hydro::fluid_options::{FluidOptions, Prolongation};
 
 type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 const FLAT: Adm = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
@@ -86,19 +86,21 @@ fn gpu_refined_tov_matches_cpu() {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(25, 0.25, o)]];
-    for cowling in [false, true] {
-        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
+    // (the prolongation of the releases before 0.10, and MC, the run files' default since 0.10: fc_ghosts' two modes)
+    for (cowling, how) in [(false, Prolongation::Minmod), (true, Prolongation::Minmod), (false, Prolongation::Mc)] {
+        let make = || FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_prolongation(how), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap();
         let (mut cpu, mut mirror) = (make(), make());
         let mut gpu = GpuFluidTree::new(&mirror).unwrap();
         let mut total = 0;
         for step in 0..3 {
             cpu.step(0.25).unwrap();
             gpu.step(0.25).unwrap();
-            total = assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+            total = assert_equal(&format!("{how:?}, step {step}"), &cpu, &gpu, &mut mirror);
         }
         println!(
-            "GF6 static TOV on 3 levels, {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, rest mass {:.6}",
+            "GF6 static TOV on 3 levels, {}, prolongation {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, rest mass {:.6}",
             if cowling { "Cowling" } else { "coupled to Z4c" },
+            how.name(),
             cpu.density_at([0.0; 3]),
             cpu.rest_mass()
         );
@@ -1366,11 +1368,12 @@ fn gpu_ye_refluxing_matches_cpu() {
         let r: f64 = (0..3).map(|a| (x[a] - [-0.4, 0.0, 0.0][a]).powi(2)).sum::<f64>().sqrt();
         0.1 + if r < 0.3 { 0.35 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 }
     };
-    for scheme in [FluidScheme::default(), FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }] {
+    // (the second with the MC prolongation: D Y_e's ghost cells through fc_ghosts' mode 1)
+    for (scheme, how) in [(FluidScheme::default(), Prolongation::Minmod), (FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }, Prolongation::Mc)] {
         let n = if scheme.ghost() > 2 { 21 } else { 17 };
         let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(n, 0.05, [0.2, 0.0, 0.0])]];
         let make = || {
-            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme), &prim, Z4cParams::default(), 0.1, true).unwrap();
+            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme).with_prolongation(how), &prim, Z4cParams::default(), 0.1, true).unwrap();
             f.set_ye(ye).unwrap();
             f
         };
@@ -1398,9 +1401,11 @@ fn gpu_ye_refluxing_matches_cpu() {
 fn hot_leaking_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, leakage: numerical_relativity::hydro::neutrinos::Leakage) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    // (Cowling with the MC prolongation: the optical depths' ghost cells through fc_ghosts' mode 1)
+    let how = if cowling { Prolongation::Mc } else { Prolongation::Minmod };
     let mut f = FluidTree::new(
         tree(boxes, |x| tov.at(x).0),
-        FluidOptions::new(eos, 1e-10),
+        FluidOptions::new(eos, 1e-10).with_prolongation(how),
         |x| {
             let mut q = tov.at(x).1;
             q[4] *= 1.1;
@@ -1516,9 +1521,11 @@ fn gpu_leakage_refined_matches_cpu() {
 fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, m1: numerical_relativity::hydro::m1::M1) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    // (Cowling with the MC prolongation: the radiation's ghost cells through fc_ghosts' mode 1)
+    let how = if cowling { Prolongation::Mc } else { Prolongation::Minmod };
     let mut f = FluidTree::new(
         tree(boxes, |x| tov.at(x).0),
-        FluidOptions::new(eos, 1e-10),
+        FluidOptions::new(eos, 1e-10).with_prolongation(how),
         |x| {
             let mut q = tov.at(x).1;
             q[4] *= 1.1;

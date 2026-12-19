@@ -28,6 +28,10 @@
 //! the baseline. Their fixtures were written by 0.9 from the same files without the key; `golden_runs.rs` also
 //! resumes them with the key left out (a 0.9 checkpoint continues with the treatment it was started with).
 //!
+//! **prolongation.** The refined star cases set `[fluid] prolongation = "minmod"`, the prolongation they were
+//! recorded with: since 0.10 the default is `"mc"` (Breaking). Their fixtures were written without the key;
+//! `golden_runs.rs` also resumes them with the key left out (they continue with minmod).
+//!
 //! **Resumes.** A run resumed from a fixture must give the straight run's output digest, except for
 //! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output).
 #![allow(dead_code)]
@@ -439,6 +443,8 @@ follow = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]
@@ -483,6 +489,8 @@ velocity = [0.0, 0.05, 0.0]
 rho_c = 1.28e-3
 position = [10.0, 0.0, 0.0]
 velocity = [0.0, -0.05, 0.0]
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]
@@ -516,6 +524,8 @@ gamma = 2.0
 rho_c = 7.993e-3
 rho_atm = 1e-10
 velocity = -0.3
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]
@@ -546,6 +556,8 @@ follow = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]
@@ -589,6 +601,8 @@ gamma = 2.0
 rho_c = 7.993e-3
 rho_atm = 1e-10
 velocity = -0.3
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]

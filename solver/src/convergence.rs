@@ -37,6 +37,15 @@ impl EntropyWave {
         let ph: f64 = (0..3).map(|a| self.k[a] * (x[a] - self.v[a] * t)).sum();
         [self.rho0 * (1.0 + self.amp * ph.sin()), self.v[0], self.v[1], self.v[2], self.p]
     }
+
+    /// The same with ρ replaced by its mean over the cube of side `h` centred at `x`: the sine's amplitude times
+    /// Π_a sinc(k_a h/2).
+    pub fn cell_mean(&self, x: [f64; 3], t: f64, h: f64) -> [f64; 5] {
+        let sinc = |z: f64| if z == 0.0 { 1.0 } else { z.sin() / z };
+        let fac: f64 = (0..3).map(|a| sinc(0.5 * self.k[a] * h)).product();
+        let ph: f64 = (0..3).map(|a| self.k[a] * (x[a] - self.v[a] * t)).sum();
+        [self.rho0 * (1.0 + self.amp * fac * ph.sin()), self.v[0], self.v[1], self.v[2], self.p]
+    }
 }
 
 /// The half-width of the oblique wave's box (the grid spans [−1, 1]³).
@@ -92,8 +101,14 @@ pub fn wave_error_points(grid: &crate::z4c_grid::Z4cGrid, q: &[[f64; 5]], t: f64
 
 /// The oblique wave on the refinement-tree fluid ([`crate::fluid_tree::FluidTree`], cell-centred, Cowling): level 0
 /// of `n0` points per side on [−1, 1]³, and if `refined` a box of half its spacing and half-width 0.375 centred at
-/// (0.125, 0.125, 0), so that its faces cross the measured region and the wave runs through them.
-pub fn wave_tree(n0: usize, rec: crate::fluid_scheme::Reconstruction, refined: bool) -> crate::fluid_tree::FluidTree {
+/// (0.125, 0.125, 0), so that its faces cross the measured region and the wave runs through them; the prolongation
+/// `how`. Every cell starts with the wave's mean over the cell ([`EntropyWave::cell_mean`]), not its value at the
+/// centre: the tree's cells hold cell averages, for which the restriction (the mean of eight children) and the
+/// prolongation are built; with centre values the restriction is itself an O(h²) step (the mean of eight centre
+/// values differs from the coarse centre value by h_fine²/8 ∇²ρ), which then sets the interface's order whatever the
+/// prolongation (measured 19 Dec 2026: with exact ghost values on the fine side, the coarse cells next to the covered
+/// region still converged at about 0.9 pointwise).
+pub fn wave_tree(n0: usize, rec: crate::fluid_scheme::Reconstruction, refined: bool, how: crate::hydro::fluid_cells::Prolongation) -> crate::fluid_tree::FluidTree {
     use crate::fluid_options::FluidOptions;
     use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
     let h0 = 2.0 * WAVE_HALF / (n0 - 1) as f64;
@@ -104,15 +119,35 @@ pub fn wave_tree(n0: usize, rec: crate::fluid_scheme::Reconstruction, refined: b
     }
     let mut t = crate::refinement_tree::RefinedTree::new(boxes).expect("a valid tree");
     t.fill_from_adm(|_| FLAT);
-    crate::fluid_tree::FluidTree::new(t, FluidOptions::new(crate::eos::GammaLaw { gamma: 5.0 / 3.0 }, 1e-10).with_reconstruction(rec), |x| EntropyWave::OBLIQUE.prim(x, 0.0), crate::z4c::Z4cParams::default(), 0.1, true).expect("the fluid")
+    let opts = FluidOptions::new(crate::eos::GammaLaw { gamma: 5.0 / 3.0 }, 1e-10).with_reconstruction(rec).with_prolongation(how);
+    let mut f = crate::fluid_tree::FluidTree::new(t, opts, |x| EntropyWave::OBLIQUE.prim(x, 0.0), crate::z4c::Z4cParams::default(), 0.1, true).expect("the fluid");
+    // the cell means (flat space: the conserved variables are linear in ρ at fixed v and p, so the mean of the
+    // conserved variables is that of ρ's means); every box, so that the covered cells hold their children's mean
+    for fl in f.fluids.iter_mut().flatten() {
+        for q in 0..fl.u.len() {
+            let pr = EntropyWave::OBLIQUE.cell_mean(fl.centre_of(q), 0.0, fl.h);
+            fl.u[q] = flat_cons(pr, 5.0 / 3.0);
+            fl.q[q] = pr;
+        }
+    }
+    f
 }
 
-/// The mean |ρ − ρ_exact| at time `t` over the composite grid's cells in the measured region (volume-weighted).
+/// The conserved variables (D, S_i, τ) of the primitives `q` of a Γ-law gas in flat space.
+fn flat_cons(q: [f64; 5], gamma: f64) -> [f64; 5] {
+    let w2 = 1.0 / (1.0 - (q[1] * q[1] + q[2] * q[2] + q[3] * q[3]));
+    let rhw2 = (q[0] + gamma / (gamma - 1.0) * q[4]) * w2;
+    let d = q[0] * w2.sqrt();
+    [d, rhw2 * q[1], rhw2 * q[2], rhw2 * q[3], rhw2 - q[4] - d]
+}
+
+/// The mean |ρ − ρ̄_exact| at time `t` over the composite grid's cells in the measured region (volume-weighted),
+/// ρ̄_exact the exact solution's mean over each cell ([`EntropyWave::cell_mean`]).
 pub fn wave_error_tree(f: &crate::fluid_tree::FluidTree, t: f64) -> f64 {
     let inside = |x: [f64; 3]| x.iter().all(|v| v.abs() <= WAVE_REGION);
     let num = f.composite_sum(|fl, q, vol| {
         let x = fl.centre_of(q);
-        if inside(x) { (fl.q[q][0] - EntropyWave::OBLIQUE.prim(x, t)[0]).abs() * vol } else { 0.0 }
+        if inside(x) { (fl.q[q][0] - EntropyWave::OBLIQUE.cell_mean(x, t, fl.h)[0]).abs() * vol } else { 0.0 }
     });
     let den = f.composite_sum(|fl, q, vol| if inside(fl.centre_of(q)) { vol } else { 0.0 });
     num / den

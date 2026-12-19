@@ -515,6 +515,11 @@ pub fn numerics(rf: &RunFile) -> String {
         t.kv("riemann", q(s.riemann.name()));
         t.kv("positivity", s.positivity);
         t.kv("excision_lapse", e.fluid_excision_lapse.map_or(q("default"), f));
+        // (0.10: the refined fluid's prolongation, only when it is MC, so that the identities of the runs before,
+        // all minmod, are unchanged; a fluid on one level has no prolongation)
+        if e.prolongation == crate::hydro::fluid_cells::Prolongation::Mc && crate::run::runner::refined_fluid_run(rf) {
+            t.kv("prolongation", q(e.prolongation.name()));
+        }
         t.section("fluid.atmosphere");
         let a = &e.atmosphere;
         let opt = |x: Option<f64>| x.map_or(q("default"), f);
