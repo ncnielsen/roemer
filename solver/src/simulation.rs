@@ -21,41 +21,20 @@ use crate::z4c::Z4cParams;
 use crate::z4c_grid::{Z4cGrid, Z_B, Z_E};
 use std::path::{Path, PathBuf};
 
-/// Errors at the public boundary.
-#[derive(Debug)]
-pub enum Error {
-    /// The configuration is inconsistent.
-    Config(String),
-    /// The chosen backend cannot run this system or matter.
-    Unsupported(String),
-    /// The backend failed (GPU driver, memory, kernel compilation).
-    Backend(String),
-    /// A checkpoint could not be read or written, or belongs to another run.
-    Checkpoint(String),
-    Io(std::io::Error),
+/// Errors at the public boundary: the crate's [`crate::Error`] (since 0.10; before, an enum of this module with
+/// `Config`, `Unsupported`, `Backend`, `Checkpoint` and `Io`, whose texts the variants keep: `configuration: …`,
+/// `unsupported: …`, `backend: …` ([`crate::Error::Device`]), `checkpoint: …`).
+pub use crate::error::{Error, Result};
+
+/// A checkpoint error of a Simulation: `checkpoint: <m>`.
+pub(crate) fn checkpoint_error(m: impl std::fmt::Display) -> Error {
+    Error::checkpoint(format!("checkpoint: {m}"))
 }
 
-impl std::fmt::Display for Error {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Error::Config(m) => write!(f, "configuration: {m}"),
-            Error::Unsupported(m) => write!(f, "unsupported: {m}"),
-            Error::Backend(m) => write!(f, "backend: {m}"),
-            Error::Checkpoint(m) => write!(f, "checkpoint: {m}"),
-            Error::Io(e) => write!(f, "I/O: {e}"),
-        }
-    }
+/// A backend error (the GPU driver, memory, kernel compilation): `backend: <m>`.
+pub fn backend_error(m: impl std::fmt::Display) -> Error {
+    Error::device(format!("backend: {m}"))
 }
-
-impl std::error::Error for Error {}
-
-impl From<std::io::Error> for Error {
-    fn from(e: std::io::Error) -> Self {
-        Error::Io(e)
-    }
-}
-
-pub type Result<T> = std::result::Result<T, Error>;
 
 /// The gauge types live in [`crate::z4c`] since 0.10 (with the damping in [`crate::z4c::Damping`], no longer in
 /// `Gauge`); re-exported here.
@@ -254,7 +233,7 @@ impl Evolver for CpuZ4c {
     }
     fn restore(&mut self, data: &[f64]) -> Result<()> {
         if data.len() != self.grid.raw().len() {
-            return Err(Error::Checkpoint("grid size differs".into()));
+            return Err(checkpoint_error("grid size differs"));
         }
         self.grid.raw_mut().copy_from_slice(data);
         Ok(())
@@ -308,7 +287,7 @@ impl Evolver for CpuLinear {
     }
     fn restore(&mut self, data: &[f64]) -> Result<()> {
         if data.len() != self.lin.raw().len() {
-            return Err(Error::Checkpoint("grid size differs".into()));
+            return Err(checkpoint_error("grid size differs"));
         }
         self.lin.raw_mut().copy_from_slice(data);
         Ok(())
@@ -366,29 +345,29 @@ impl Simulation {
     /// ([`crate::checkpoint`], system `single_grid`); a version-3 checkpoint of 0.9 is read
     /// ([`crate::checkpoint::legacy`]) and, at its first resume, kept as `<path>.v09`.
     pub fn checkpoint(&mut self, cfg: CheckpointConfig, log: &mut dyn FnMut(&str)) -> Result<&mut Self> {
-        if let Some(op) = crate::run::resume::open(&cfg.path, None, true, log).map_err(Error::Checkpoint)? {
+        if let Some(op) = crate::run::resume::open(&cfg.path, None, true, log).map_err(checkpoint_error)? {
             use crate::run::resume::SavedIdentity;
             let config = match &op.identity {
                 SavedIdentity::V1(t) | SavedIdentity::Config(t) => t.as_str(),
-                SavedIdentity::V2(_) => return Err(Error::Checkpoint(format!("{}: a checkpoint of a run file, not of a Simulation", cfg.path.display()))),
+                SavedIdentity::V2(_) => return Err(checkpoint_error(format!("{}: a checkpoint of a run file, not of a Simulation", cfg.path.display()))),
             };
             if config != cfg.config {
-                return Err(Error::Checkpoint(format!("{} was written by a different configuration", cfg.path.display())));
+                return Err(checkpoint_error(format!("{} was written by a different configuration", cfg.path.display())));
             }
             if op.clock.steps != self.steps {
-                return Err(Error::Checkpoint("checkpoint from a run with a different number of steps".into()));
+                return Err(checkpoint_error("checkpoint from a run with a different number of steps"));
             }
-            let data = op.f64s("grid.data").map_err(Error::Checkpoint)?;
+            let data = op.f64s("grid.data").map_err(checkpoint_error)?;
             self.evolver.restore(data)?;
             let states: Vec<&[f64]> = (0..).map_while(|i| op.ck.section(&format!("observer/{i}/simulation")).and_then(|s| s.as_f64())).collect();
             if states.len() != self.observers.len() {
-                return Err(Error::Checkpoint("observer count differs".into()));
+                return Err(checkpoint_error("observer count differs"));
             }
             for (o, st) in self.observers.iter_mut().zip(states) {
                 o.restore(st);
             }
             self.first_step = op.clock.step;
-            self.resumed_meta = Some(op.f64s("simulation.meta").map_err(Error::Checkpoint)?.to_vec());
+            self.resumed_meta = Some(op.f64s("simulation.meta").map_err(checkpoint_error)?.to_vec());
             self.lineage = Some(crate::run::resume::resumed(&op, &[], self.first_step as f64 * self.dt));
             log(&format!("resumed from checkpoint at step {}/{}", self.first_step, self.steps));
         }
@@ -453,7 +432,10 @@ impl Simulation {
         match drive(&mut sys, &mut slots, &mut [], &mut env, &spec) {
             Ok(Ending::Completed | Ending::EndedByObserver) => Ok(true),
             Ok(Ending::Stopped) => Ok(false),
-            Err(m) => Err(sys.error.take().unwrap_or(Error::Checkpoint(m.strip_prefix("checkpoint: ").unwrap_or(&m).to_string()))),
+            Err(e) => Err(sys.error.take().unwrap_or_else(|| {
+                let m = e.to_string();
+                checkpoint_error(m.strip_prefix("checkpoint: ").unwrap_or(&m))
+            })),
         }
     }
 
@@ -546,7 +528,7 @@ mod tests {
         assert!(!a.run_until(&mut log, Some(2)).unwrap());
         let mut b = Simulation::new(Box::new(CpuZ4c::new(grid(), Gauge::default(), Integrator::Rk4, 0.0)), 1.0, 0.25);
         let r = b.checkpoint(CheckpointConfig { path: path.clone(), minutes: 1e9, config: "B".into(), meta: vec![] }, &mut log);
-        assert!(matches!(r, Err(Error::Checkpoint(m)) if m.contains("different configuration")));
+        assert!(matches!(r, Err(Error::Checkpoint { message: m }) if m.contains("different configuration")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

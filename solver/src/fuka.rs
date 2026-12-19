@@ -176,7 +176,12 @@ impl RawFuka {
     }
 
     /// Read a values file of `fuka-export`.
-    pub fn read(path: &Path) -> Result<Self, String> {
+    /// An error is a [`crate::Error::InitialData`].
+    pub fn read(path: &Path) -> crate::Result<Self> {
+        Self::read_s(path).map_err(crate::Error::initial_data)
+    }
+
+    fn read_s(path: &Path) -> Result<Self, String> {
         let bytes = std::fs::read(path).map_err(|e| format!("{}: {e} (make it with roemer fuka-points and fuka-export: see the guide)", path.display()))?;
         let bad = format!("{}: truncated or not a values file of fuka-export", path.display());
         let mut c = Cursor { bytes: &bytes, at: 0 };

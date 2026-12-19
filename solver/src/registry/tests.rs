@@ -50,7 +50,7 @@ fn suggestions_for_misspelt_names() {
     let e = parse(&FLAT.replace("\"flat\"", "\"puncture\"")).unwrap_err();
     assert!(e.contains("did you mean 'punctures'?") && e.contains("kinds: flat, punctures"), "{e}");
     let e = parse(&FLAT.replace("[evolution]", "[evolutoin]")).unwrap_err();
-    assert!(e.starts_with("unknown section or key 'evolutoin'; did you mean 'evolution'?"), "{e}");
+    assert!(e.to_string().starts_with("unknown section or key 'evolutoin'; did you mean 'evolution'?"), "{e}");
     let e = parse(&format!("{FLAT}[[observe]]\nkind = \"constraint\"\n")).unwrap_err();
     assert!(e.contains("[[observe 1]] kind: 'constraint'; did you mean 'constraints'? (one of constraints, adm"), "{e}");
     let e = parse(&format!("{FLAT}[[observe]]\nkind = \"adm\"\nradiu = 3.0\n")).unwrap_err();

@@ -525,8 +525,9 @@ impl FluidTree {
         self.resets_strong
     }
 
-    /// One step of the coarsest level by `dt` (level l takes 2^l steps).
-    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+    /// One step of the coarsest level by `dt` (level l takes 2^l steps). A failure in a box names it
+    /// ([`crate::Error::in_box`]).
+    pub fn step(&mut self, dt: f64) -> crate::Result<()> {
         if self.own.len() != self.fluids.len() || self.own.iter().zip(&self.fluids).any(|(a, b)| a.len() != b.len()) {
             self.reset_registers();
         }
@@ -736,7 +737,7 @@ impl FluidTree {
     }
 
     /// Advance box (l, i) and its subtree by `dt`.
-    fn advance(&mut self, l: usize, i: usize, dt: f64, parent: Option<&Parent>) -> Result<(), String> {
+    fn advance(&mut self, l: usize, i: usize, dt: f64, parent: Option<&Parent>) -> crate::Result<()> {
         let kids = self.children(l, i);
         let nc3 = self.fluids[l][i].u.len();
         self.own[l][i] = (self.reflux && !kids.is_empty()).then(|| zero_faces(nc3));
@@ -758,7 +759,7 @@ impl FluidTree {
         if self.radiation_only {
             self.fluids[l][i].update_primitives()?;
         } else {
-            self.rk3_box(l, i, dt, parent).map_err(|e| format!("box ({l}, {i}): {e}"))?;
+            self.rk3_box(l, i, dt, parent).map_err(|e| crate::Error::in_box(l, i, e))?;
         }
         if l + 1 == self.fluids.len() {
             self.keep_in_ring(l, i, dt);
@@ -801,7 +802,7 @@ impl FluidTree {
         self.own[l][i] = None;
         self.own_ye[l][i] = None;
         self.own_rad[l][i] = None;
-        self.fluids[l][i].update_primitives().map_err(|e| format!("box ({l}, {i}): {e}"))
+        self.fluids[l][i].update_primitives().map_err(|e| crate::Error::in_box(l, i, e))
     }
 
     /// Box (l, i) of the finest level after a step of `dt`, into the ring (if it is on).

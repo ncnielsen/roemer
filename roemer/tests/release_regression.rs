@@ -269,7 +269,7 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
                 let r = roemer::cli::run_format_2(&rf, &text, &stem, &dir, |l| log(l));
                 match (r, c.end.as_str()) {
                     (Ok(()), "completed") => {}
-                    (Err(e), "non-finite") if e.starts_with("non-finite state") => log(&format!("== {}: ended as expected: {e}", c.name)),
+                    (Err(e), "non-finite") if e.message().starts_with("non-finite state") => log(&format!("== {}: ended as expected: {e}", c.name)),
                     (Ok(()), _) => return Err("the run completed, but the reference expects a non-finite end".into()),
                     (Err(e), _) => return Err(format!("the run failed: {e}")),
                 }

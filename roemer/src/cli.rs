@@ -96,22 +96,23 @@ fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads:
 
 /// Run one parsed format-2 run file as `roemer run` does: `out/<name>.h5` with the provenance attributes (format,
 /// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `device = "gpu"`),
-/// resumable from `out/checkpoints/`. Progress lines go to `log`.
-pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String> {
+/// resumable from `out/checkpoints/`. Progress lines go to `log`. The error says its kind
+/// ([`numerical_relativity::Error`]); its text is what `roemer run` prints.
+pub fn run_format_2(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
     run_format_2_from(rf, text, name, out, None, log)
 }
 
 /// [`run_format_2`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when
 /// the run has no checkpoint of its own, else it resumes from that).
-pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<(), String> {
+pub fn run_format_2_from(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
     run_format_2_with(rf, text, name, out, from, None, log)
 }
 
 /// [`run_format_2_from`] with the pieces of a program's extensions (`registry`: the registry the file was parsed
 /// with, [`numerical_relativity::runfile::parse_with`]; `None`: the built-in pieces).
-pub fn run_format_2_with(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> Result<(), String> {
+pub fn run_format_2_with(rf: &numerical_relativity::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
     if rf.evolution.device == "gpu" && !gpu_usable() {
-        return Err(NO_GPU.into());
+        return Err(numerical_relativity::Error::device(NO_GPU));
     }
     if GIT_COMMIT == "unknown" {
         log(UNKNOWN_COMMIT);

@@ -213,7 +213,12 @@ impl Table {
     }
 
     /// Read a stellarcollapse.org table (HDF5; the module notes), the cold slice at `t_cold` MeV.
-    pub fn read(path: &std::path::Path, t_cold: f64) -> Result<Self, String> {
+    /// An error is a [`crate::Error::Eos`].
+    pub fn read(path: &std::path::Path, t_cold: f64) -> crate::Result<Self> {
+        Self::read_s(path, t_cold).map_err(crate::Error::eos)
+    }
+
+    fn read_s(path: &std::path::Path, t_cold: f64) -> Result<Self, String> {
         let src = path.display().to_string();
         let f = hdf5_pure::File::open(path).map_err(|e| format!("{src}: HDF5: {e}"))?;
         let ds = |name: &str| f.dataset(name).map_err(|e| format!("{src}: dataset {name}: {e}"));
@@ -762,7 +767,12 @@ pub fn brent(f: &dyn Fn(f64) -> f64, a: f64, b: f64, fa: f64, fb: f64, tol: f64)
 }
 
 /// Tables read once per (path, T_cold) and kept for the life of the program (the fluids hold a `&'static`).
-pub fn load(path: &std::path::Path, t_cold: f64) -> Result<&'static Table, String> {
+/// An error is a [`crate::Error::Eos`].
+pub fn load(path: &std::path::Path, t_cold: f64) -> crate::Result<&'static Table> {
+    load_s(path, t_cold).map_err(crate::Error::eos)
+}
+
+fn load_s(path: &std::path::Path, t_cold: f64) -> Result<&'static Table, String> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
     static CACHE: OnceLock<Mutex<HashMap<(std::path::PathBuf, u64), &'static Table>>> = OnceLock::new();

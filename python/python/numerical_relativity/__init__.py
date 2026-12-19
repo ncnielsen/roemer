@@ -77,7 +77,8 @@ class RunFileError(RoemerError, ValueError):
 
 
 class DeviceError(RoemerError, ValueError):
-    """A device that cannot be used: ``device="gpu"`` without a GPU, or an unknown device."""
+    """A device that cannot be used: ``device="gpu"`` without a GPU, an unknown device, or a GPU stepper that cannot be
+    made (memory, the driver)."""
 
 
 class InitialDataError(RoemerError, RuntimeError):
@@ -100,8 +101,9 @@ class WaveformError(RoemerError, ValueError):
     """A ``waves`` series that cannot be analysed."""
 
 
-# The compiled core raises one exception, _core.CoreError(kind, message). Until the core has an error type (interface
-# review B5) the kind of a failed run is read from its message (checkpoint, initial data, device; the rest RunError).
+# The compiled core raises one exception, _core.CoreError(kind, message); the kind is that of the core's error
+# (numerical_relativity::Error, one per variant: RunFile and Eos "run_file", InitialData, Checkpoint, Device, Output,
+# Waveform, Extension "extensions"; Numerics and the rest "run"). Kinds without a class here raise RoemerError.
 _ERRORS = {
     "run_file": RunFileError,
     "device": DeviceError,

@@ -408,12 +408,12 @@ pub fn register(r: &mut Registry) -> Result<(), String> {
         doc: "neutrinos: leakage or M1 transport (a tabulated equation of state)",
         build: Some(|t| Ok(Box::new(Neutrinos { spec: parse(t)? }))),
     })?;
-    r.observer(ObserverEntry {
+    Ok(r.observer(ObserverEntry {
         kind: "neutrinos",
         keys: OBSERVER_KEYS,
         systems: FLUID_TREE,
         requires: &["[neutrinos]"],
         doc: "the neutrino luminosities, number rates and mean energies",
         build: Some(observer),
-    })
+    })?)
 }

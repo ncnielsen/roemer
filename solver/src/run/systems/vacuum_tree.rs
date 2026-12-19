@@ -499,7 +499,7 @@ impl Controller<VacuumTree> for TrackPunctures {
                         p,
                         x.map_or("outside every box".to_string(), |x| format!("{x:?}"))
                     );
-                    return Err(StepFailure::recorded(e.clone(), format!("failed: {e}")));
+                    return Err(StepFailure::recorded(crate::Error::numerics(e.clone()), format!("failed: {e}")));
                 }
             }
         }
@@ -553,9 +553,9 @@ impl Controller<VacuumTree> for FollowPunctures {
             let before = sys.levels();
             match sys.gpu.as_mut() {
                 Some(g) => g.follow(&mut sys.r, from, target),
-                None => sys.r.follow_to(from, target),
+                None => sys.r.follow_to(from, target).map_err(crate::Error::from),
             }
-            .map_err(|e| StepFailure::raw(format!("t = {t_now}: {e}")))?;
+            .map_err(|e| StepFailure::raw(e.prefixed(format!("t = {t_now}"))))?;
             let after = sys.levels();
             if after != before {
                 env.log(&format!("{}: t = {t_now:.3}: boxes merged, now {after:?} per level", env.name));
@@ -590,9 +590,9 @@ impl Controller<VacuumTree> for Regrid {
         let mut regrid = |r: &mut RefinedTree| crate::runner::regrid_run(spec, r, tracked, tagger);
         let report = match sys.gpu.as_mut() {
             Some(g) => g.regrid(&mut sys.r, &mut regrid),
-            None => regrid(&mut sys.r),
+            None => regrid(&mut sys.r).map_err(crate::Error::from),
         }
-        .map_err(|e| StepFailure::raw(format!("t = {t_now}: {e}")))?;
+        .map_err(|e| StepFailure::raw(e.prefixed(format!("t = {t_now}"))))?;
         if report.changed {
             let what = if report.boxes != before { "boxes per level now" } else { "boxes moved or resized," };
             env.log(&format!("{}: t = {t_now:.3}: regridded, {what} {:?}{}", env.name, report.boxes, if report.clipped > 0 { format!(" ({} clipped to fit the fixed levels)", report.clipped) } else { String::new() }));
@@ -604,20 +604,21 @@ impl Controller<VacuumTree> for Regrid {
 }
 
 /// Run the vacuum run file `rf` (the vacuum branch of [`crate::runner::run_with`]).
-pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
+    use crate::error::ResultExt;
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let reg = opts.pieces();
     crate::runner::validate_in(rf, reg)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
     let path = out_dir.join(format!("{name}.h5"));
     let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
+    std::fs::create_dir_all(&ck_dir).map_err(|e| crate::Error::checkpoint(format!("{}: {e}", ck_dir.display())))?;
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
     let identity = crate::checkpoint::identity::Identity::of(rf)?;
     let tagger: Option<&dyn crate::refinement_tree::RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
-    let mut r = crate::runner::build_in(rf, tagger, reg)?;
-    crate::runner::punctures_placed(rf, &r)?;
+    let mut r = crate::runner::build_in(rf, tagger, reg).or_kind(crate::Error::initial_data)?;
+    crate::runner::punctures_placed(rf, &r).or_kind(crate::Error::initial_data)?;
     let mut out = crate::output::RunOutput::new();
     for (k, v) in attrs {
         out.set_attr(k, v);

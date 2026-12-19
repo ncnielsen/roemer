@@ -730,7 +730,7 @@ pub fn run_text(text: &str, name: &str, dir: &Path, opts: &RunOptions) -> String
     let rf = numerical_relativity::runfile::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
     match run_with(&rf, name, dir, &[], opts, |_| {}) {
         Ok(()) => "completed".into(),
-        Err(e) => format!("error: {}", e.replace(&dir.display().to_string(), "<out>")),
+        Err(e) => format!("error: {}", e.to_string().replace(&dir.display().to_string(), "<out>")),
     }
 }
 

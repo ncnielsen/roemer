@@ -59,6 +59,9 @@ pub mod boson_star;
 pub mod complex_scalar;
 /// Equations of state: the Γ-law ideal gas and piecewise polytropes with a thermal part (roadmap 5e).
 pub mod eos;
+/// The crate's error type, [`Error`] (interface review B5).
+pub mod error;
+pub use error::{Error, Result};
 /// 3D output for ParaView and VisIt (XDMF + HDF5): the `fields` observer.
 pub mod fields_output;
 pub mod flux;

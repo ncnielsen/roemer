@@ -87,7 +87,7 @@ fn sections(r: &mut Registry) -> Result<(), String> {
     r.section(s("evolution", EVOLUTION, ALL, "time, Courant factor, dissipation, the formulation and its damping"))?;
     r.section(s("device", DEVICE, ALL, "where the run is computed (not part of the checkpoint identity)"))?;
     r.section(s("fluid", FLUID, FLUIDS, "the fluid's numerics and equation of state"))?;
-    r.section(s("observe", OBSERVE, ALL, "the observers ([[observe]])"))
+    Ok(r.section(s("observe", OBSERVE, ALL, "the observers ([[observe]])"))?)
 }
 
 fn initial_data(r: &mut Registry) -> Result<(), String> {
@@ -115,13 +115,13 @@ fn initial_data(r: &mut Registry) -> Result<(), String> {
         true,
         "extended conformal thin sandwich: black holes or a star",
     ))?;
-    r.initial_data(d(
+    Ok(r.initial_data(d(
         "lorene",
         LORENE,
         FLUIDS,
         true,
         "a binary neutron star imported from LORENE",
-    ))
+    ))?)
 }
 
 fn observers(r: &mut Registry) -> Result<(), String> {
@@ -240,14 +240,14 @@ fn fields(r: &mut Registry) -> Result<(), String> {
         doc: "Proca stars of a complex massive vector field: solved, boosted and superposed",
         build: Some(|t| Ok(Box::new(crate::proca::star::ProcaStarSpec::from_table(t)?))),
     })?;
-    r.observer(ObserverEntry {
+    Ok(r.observer(ObserverEntry {
         kind: "noether",
         keys: &[],
         systems: VACUUM,
         requires: &["boson_star", "proca_star"],
         doc: "the Noether charge of the complex scalar field (N, max |φ|) or the Proca field (Q, max |Φ|)",
         build: Some(noether),
-    })
+    })?)
 }
 
 /// The `noether` observer: t, the Noether charge on the boxes and the field's largest amplitude.
@@ -278,12 +278,12 @@ fn noether(a: &super::ObserverArgs) -> Result<super::BuiltObserver, String> {
 /// about them and follow them), evolved by the fluid systems on LORENE's import path (one level, or refined with
 /// fixed boxes or boxes that follow the stars), on the processor and the GPU.
 fn imported(r: &mut Registry) -> Result<(), String> {
-    r.initial_data(InitialDataEntry {
+    Ok(r.initial_data(InitialDataEntry {
         kind: crate::fuka::KIND,
         keys: crate::fuka::KEYS,
         systems: FLUIDS,
         gpu: true,
         doc: "a binary neutron star imported from FUKA (evaluated by fuka-export), checked against the evolution's equation of state",
         build: Some(|t| Ok(Box::new(crate::fuka::FukaImport::from_table(t)?))),
-    })
+    })?)
 }

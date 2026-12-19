@@ -172,7 +172,12 @@ const SQRT_4PI: f64 = 3.5449077018110318;
 
 impl ProcaStar {
     /// Solve for the fundamental star of central scalar potential `phi_c` (physical units).
-    pub fn solve(phi_c: f64, o: SolveOptions) -> Result<Self, String> {
+    /// An error is a [`crate::Error::InitialData`].
+    pub fn solve(phi_c: f64, o: SolveOptions) -> crate::Result<Self> {
+        Self::solve_s(phi_c, o).map_err(crate::Error::initial_data)
+    }
+
+    fn solve_s(phi_c: f64, o: SolveOptions) -> Result<Self, String> {
         if !(phi_c > 0.0 && phi_c.is_finite()) {
             return Err(format!("Proca star: central potential {phi_c} must be positive"));
         }
@@ -368,7 +373,12 @@ impl ProcaStar {
     /// The fundamental star of frequency `omega` on the branch that starts at the Newtonian limit (ω → 1): the first
     /// star with this frequency as the central potential grows from zero (ω falls monotonically along it to its
     /// minimum, past the maximum mass).
-    pub fn with_frequency(omega: f64, o: SolveOptions) -> Result<Self, String> {
+    /// An error is a [`crate::Error::InitialData`].
+    pub fn with_frequency(omega: f64, o: SolveOptions) -> crate::Result<Self> {
+        Self::with_frequency_s(omega, o).map_err(crate::Error::initial_data)
+    }
+
+    fn with_frequency_s(omega: f64, o: SolveOptions) -> Result<Self, String> {
         if !(omega > 0.0 && omega < 1.0) {
             return Err(format!("Proca star: frequency {omega} must lie in (0, 1)"));
         }

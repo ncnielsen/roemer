@@ -32,7 +32,7 @@ pub trait Extension: Sync {
     /// Add the extension's pieces of format-2 run files to the registry (0.10): initial-data kinds, top-level tables,
     /// observers ([`crate::registry`]). A name another extension (or the package) already registered is an error.
     /// Default: none.
-    fn register(&self, _r: &mut crate::registry::Registry) -> Result<(), String> {
+    fn register(&self, _r: &mut crate::registry::Registry) -> crate::Result<()> {
         Ok(())
     }
     /// Whether this extension reads a whole run file with this text. Called only for files that are not format 2;

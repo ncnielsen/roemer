@@ -218,7 +218,7 @@ pub struct MyLight;
 impl Extension for MyLight {
     fn name(&self) -> &'static str { "my-light" }
     fn about(&self) -> &'static str { "light on the boxes of format-2 runs" }
-    fn register(&self, r: &mut Registry) -> Result<(), String> {
+    fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         r.section(SectionEntry { table: "light", keys: &[], systems: VACUUM, gpu: true, doc: "Maxwell on every box",
                                  build: Some(|_t| Ok(Box::new(Light))) })?;
         r.initial_data(InitialDataEntry {
@@ -296,7 +296,7 @@ for bit.
 From your own Rust code, parse with the program's registry and pass it to the runner:
 
 ```rust,no_run
-# fn f(text: &str, exts: &[&dyn numerical_relativity::extension::Extension]) -> Result<(), String> {
+# fn f(text: &str, exts: &[&dyn numerical_relativity::extension::Extension]) -> numerical_relativity::Result<()> {
 use numerical_relativity::registry::Registry;
 use numerical_relativity::runner::{run_with, RunOptions};
 let reg = std::sync::Arc::new(Registry::with(exts)?);

@@ -72,15 +72,17 @@ software are subclasses of `RoemerError`:
 | Exception | When | Also a |
 |---|---|---|
 | `RunFileError` | the run file cannot be read or fails its checks | `ValueError` |
-| `DeviceError` | `device="gpu"` without a GPU, or an unknown device | `ValueError` |
+| `DeviceError` | `device="gpu"` without a GPU, an unknown device, or a GPU stepper that cannot be made | `ValueError` |
 | `InitialDataError` | the initial data cannot be set up (a solver that does not converge, a data file that is missing or does not fit) | `RuntimeError` |
 | `CheckpointError` | a checkpoint that cannot be resumed (another run file's) or written | `RuntimeError` |
 | `RunError` | the run failed while evolving | `RuntimeError` |
 | `OutputError` | an output file that cannot be read, or a series it does not have | `ValueError` |
 | `WaveformError` | a `waves` series that cannot be analysed | `ValueError` |
 
-A missing file is `FileNotFoundError`. Until the core has its own error type, the kind of a failed run is read from
-its message (a checkpoint's path, the initial data's section, the GPU); anything else is a `RunError`.
+A missing file is `FileNotFoundError`. The class is the kind of the core's error (`numerical_relativity::Error`, see
+[Using the library](library.md#errors)), not read from its message: `RunFile` (and `Eos`) is `RunFileError`,
+`InitialData` `InitialDataError`, `Checkpoint` `CheckpointError`, `Device` `DeviceError`, `Output` `OutputError`,
+`Waveform` `WaveformError`; a failure while evolving (`Numerics`) and anything else is a `RunError`.
 
 **Devices.** With `device=None` a run uses the run file's `[evolution] device`. A run file that asks for the GPU
 runs on the processor when no GPU is present (a progress line says so; the results are the same, only slower).
