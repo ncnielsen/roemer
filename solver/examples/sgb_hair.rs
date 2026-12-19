@@ -54,28 +54,46 @@ fn main() {
     run(|_, kernel| {
         let k = *kernel;
         Ok(Box::new(move |tree: &mut GhTree, dt, steps| {
-            (0..steps).for_each(|_| tree.step_kernel_with(dt, &k, 0.1, &|_, _| {}));
+            (0..steps).for_each(|_| tree.step_kernel_with(dt, &k, eps_ko(), &|_, _| {}));
             Ok(())
         }))
     });
 }
 
-/// The run, with the stepping (dissipation 0.1) left to the caller: `make` gets the tree it starts from.
+/// The dissipation (SGB_KO, 0.1 unless given).
+pub fn eps_ko() -> f64 {
+    std::env::var("SGB_KO").map_or(0.1, |v| v.parse().expect("a number"))
+}
+
+/// The run, with the stepping (dissipation [`eps_ko`]) left to the caller: `make` gets the tree it starts from.
 pub fn run(make: impl Fn(&GhTree, &grid::SgbKernel) -> Result<Stepper, String>) {
     let a: Vec<String> = std::env::args().collect();
     assert!(a.len() == 9, "usage: sgb_hair OUT SPIN LAMBDA H_FINEST POINTS LEVELS T_END EXCISION_RADIUS");
     let f = |i: usize| a[i].parse::<f64>().expect("a number");
     let (out, spin, lambda, hf, n, levels, t_end, rex) = (&a[1], f(2), f(3), f(4), f(5) as usize, f(6) as usize, f(7), f(8));
-    let params = MghParams { kappa: -1.0, ..Default::default() };
+    let mut params = MghParams { kappa: -1.0, ..Default::default() };
+    if let Ok(v) = std::env::var("SGB_MGH") {
+        let v: Vec<f64> = v.split(',').map(|x| x.parse().expect("A_TILDE,A_HAT,KAPPA")).collect();
+        (params.a_tilde, params.a_hat, params.kappa) = (v[0], v[1], v[2]);
+    }
     let kernel = grid::SgbKernel { lambda, params, velocity: [0.0; 3] };
     let ks = KerrSchild { spin, ..KerrSchild::schwarzschild(1.0) };
     let h0 = hf * (1u64 << (levels - 1)) as f64;
     let mut tree = GhTree::nested_with(n, h0, levels, [0.0; 3], GhBoundary::Radiative, &grid::flat()).unwrap();
+    // SGB_OFF=inner,outer: the coupling falls to zero between these radii (inside the horizon)
+    let off = std::env::var("SGB_OFF").ok().map(|v| {
+        let (i, o) = v.split_once(',').expect("inner,outer");
+        (i.parse::<f64>().expect("a radius"), o.parse::<f64>().expect("a radius"))
+    });
+    println!("the coupling is switched off between {off:?}");
     tree.fill_with(|x, row| {
         let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
         // inside the excision nothing evolved reads the data; keep away from the ring
-        let y = if r > 1.2 { x } else if r > 0.0 { x.map(|v| v * 1.2 / r) } else { [1.2, 0.0, 0.0] };
+        let y = if r > 0.75 { x } else if r > 0.0 { x.map(|v| v * 0.75 / r) } else { [0.75, 0.0, 0.0] };
         row.copy_from_slice(&grid::fields(&ks, 0.0, y, [0.0; 2], params.a_tilde));
+        if let Some((inner, outer)) = off {
+            row[grid::W] = grid::switch_off(r, inner, outer);
+        }
     });
     // simple excision with a copy reach of 3, or (SGB_ONE_SIDED=1) one-sided differences at the surface
     if std::env::var("SGB_ONE_SIDED").is_ok_and(|v| v == "1") {

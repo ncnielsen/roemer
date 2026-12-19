@@ -99,6 +99,14 @@ the same rate at all copied points. A static field (S5) does not show this. The 
 reach. A smaller radius is no way out: at λ = 0.07M² radii of 1.0 and 1.2M blow up within 2.4M of time (h = 0.2 and 0.13M), and
 so do one-sided stencils at 1.2M; ER excise 15–25 % inside the horizon. So the spacing must be 0.1M or finer.
 
+**Excision at finer spacing (19 Dec, 10:30–10:55).** With dissipation 0.1 the runs at h = 0.1, 0.067 and 0.05M blew up after 11, 2
+and 1.6M, with a sawtooth from point to point at the surface. Controls at h = 0.1M, excision 1.2M, copy reach 3, **no coupling**: the
+modified gauge fails at 7.6M, Ã = Â = 0 (the GH system) at 15.6M; so it is the excision scheme, not Gauss–Bonnet. Likely cause (not
+proved): where the shift exceeds the light speed, the centred second derivative lets the shortest waves grow, and only the
+dissipation stops them. Dissipation 0.3 fails at 18.4M; 0.5 is stable to 20M (the end of the test), |M_irr − 1| = 7e-5. The coupling is
+also switched off smoothly inside the horizon (field w, between 1.5 and 1.9M), an alternative ER name in Sec. III C. With both,
+⟨φ⟩ follows ER within about 1 % to 20M.
+
 ## Order of work
 
 1. S1–S3 (pointwise, no grid). 2. Grid, S4, S5. 3. S6. 4. Excised black hole on refined boxes, a₀ = 0 and then 0.7.

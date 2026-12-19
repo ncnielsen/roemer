@@ -7,8 +7,8 @@ use numerical_relativity::gh::tree::GhTree;
 use numerical_relativity::gh::GhGrid;
 use numerical_relativity::sgb::grid::{SgbKernel, NF};
 
-/// The kernel source: gh.cu for 26 fields, then the right-hand side.
-pub const SGB_SRC: &str = concat!("#define GH_NF 26\n", include_str!("gh.cu"), include_str!("sgb.cu"));
+/// The kernel source: gh.cu for 27 fields, then the right-hand side.
+pub const SGB_SRC: &str = concat!("#define GH_NF 27\n#define GH_FLAT_ONE 26\n", include_str!("gh.cu"), include_str!("sgb.cu"));
 
 fn source(k: &SgbKernel, eps_ko: f64) -> Source<'static> {
     let (p, v) = (&k.params, k.velocity);
@@ -55,6 +55,7 @@ mod tests {
         let y = if r > 1.2 { x } else if r > 0.0 { x.map(|v| v * 1.2 / r) } else { [1.2, 0.0, 0.0] };
         let g = (-0.1 * r * r).exp();
         out.copy_from_slice(&sg::fields(&ks, 0.0, y, [0.05 * (1.0 + 0.3 * x[0] * x[1]) * g, 0.01 * x[2] * g], 0.2));
+        out[sg::W] = sg::switch_off(r, 1.6, 2.2);
     }
 
     fn kernel() -> SgbKernel {

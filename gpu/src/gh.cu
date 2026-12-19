@@ -289,6 +289,9 @@ extern "C" __global__ void gh_rhs(const double* __restrict__ u, double* __restri
 __device__ __forceinline__ double gh_flat(int f) {
     if (f == 0) return -1.0;
     if (f == 4 || f == 7 || f == 9) return 1.0;
+#ifdef GH_FLAT_ONE
+    if (f == GH_FLAT_ONE) return 1.0;  // a further field with the flat value 1
+#endif
     return 0.0;
 }
 

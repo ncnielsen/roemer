@@ -9,13 +9,15 @@ use crate::gh::data::{metric_derivatives, Spacetime};
 use crate::gh::equations::SYM4;
 use crate::gh::grid::{GhGrid, PointDerivs, PointKernel};
 
-/// Fields per point: g_ab (10), φ, ∂_t g_ab (10), ∂_t φ, the gauge source H_a (4).
-pub const NF: usize = 26;
+/// Fields per point: g_ab (10), φ, ∂_t g_ab (10), ∂_t φ, the gauge source H_a (4), the coupling's factor w.
+pub const NF: usize = 27;
 pub const G: usize = 0;
 pub const PHI: usize = 10;
 pub const Q: usize = 11;
 pub const DPHI: usize = 21;
 pub const H: usize = 22;
+/// w, constant in time: the coupling is w λ. 1 everywhere, or falling to 0 inside a horizon ([`switch_off`]).
+pub const W: usize = 26;
 
 /// The flat values of the fields.
 pub fn flat() -> Vec<f64> {
@@ -24,6 +26,7 @@ pub fn flat() -> Vec<f64> {
     for k in [4, 7, 9] {
         v[k] = 1.0;
     }
+    v[W] = 1.0;
     v
 }
 
@@ -68,7 +71,7 @@ impl SgbKernel {
 
     /// C_a = H_a + g̃^bc Γ_abc at a point.
     pub fn constraint(&self, u: &[f64], d: &PointDerivs) -> [f64; 4] {
-        system(&self.jet(u, d), self.lambda, 0.0, &self.params).constraint
+        system(&self.jet(u, d), self.lambda * u[W], 0.0, &self.params).constraint
     }
 }
 
@@ -86,11 +89,12 @@ impl PointKernel for SgbKernel {
     fn rhs(&self, u: &[f64], d: &PointDerivs, out: &mut [f64]) {
         let j = self.jet(u, d);
         out[..Q].copy_from_slice(&u[Q..H]);
-        match second_time_derivatives(&j, self.lambda, 0.0, &self.params) {
+        match second_time_derivatives(&j, self.lambda * u[W], 0.0, &self.params) {
             Some(x) => out[Q..H].copy_from_slice(&x),
             None => out[Q..H].fill(f64::NAN),
         }
         out[H..H + 4].copy_from_slice(&j.dh[0]);
+        out[W] = 0.0;
     }
 }
 
@@ -104,6 +108,7 @@ pub fn fields(st: &dyn Spacetime, t: f64, x: [f64; 3], phi: [f64; 2], a_tilde: f
     u[PHI] = phi[0];
     u[Q..Q + 10].copy_from_slice(&d[0]);
     u[DPHI] = phi[1];
+    u[W] = 1.0;
     let mut g = [[0.0; 4]; 4];
     for (k, &(a, b)) in PAIRS.iter().enumerate() {
         g[a][b] = psi[k];
@@ -118,6 +123,14 @@ pub fn fields(st: &dyn Spacetime, t: f64, x: [f64; 3], phi: [f64; 2], a_tilde: f
         }
     }
     u
+}
+
+/// The factor of the coupling at radius r: 1 from `outer` on, 0 up to `inner`, between them the polynomial of degree 5 with
+/// two continuous derivatives. With both radii inside the horizon the excision surface lies in general relativity with
+/// a free scalar, and nothing outside the horizon sees the change (East & Ripley 2021, Sec. III C, name this way).
+pub fn switch_off(r: f64, inner: f64, outer: f64) -> f64 {
+    let s = ((r - inner) / (outer - inner)).clamp(0.0, 1.0);
+    s * s * s * (10.0 - 15.0 * s + 6.0 * s * s)
 }
 
 /// The static scalar of a Schwarzschild black hole in the decoupling limit, φ = (2λ/Mr)(1 + M/r + 4M²/3r²), regular at the

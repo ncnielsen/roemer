@@ -5,7 +5,7 @@ mod sgb_hair;
 
 fn main() {
     sgb_hair::run(|tree, kernel| {
-        let mut gpu = numerical_relativity_gpu::sgb::tree(tree, kernel, 0.1)?;
+        let mut gpu = numerical_relativity_gpu::sgb::tree(tree, kernel, sgb_hair::eps_ko())?;
         Ok(Box::new(move |tree: &mut _, dt, steps| {
             for _ in 0..steps {
                 gpu.step(dt)?;
