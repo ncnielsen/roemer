@@ -36,6 +36,9 @@ pub mod poisson;
 pub mod proca;
 pub mod refine;
 pub mod refine_tree;
+/// Convergence on the GPU on problems with known answers (D30).
+#[cfg(test)]
+mod convergence_tests;
 pub use refine::GpuRefined;
 pub use refine_tree::GpuRefinedTree;
 pub use fluid::{GpuFluid, GpuFluidZ4c};

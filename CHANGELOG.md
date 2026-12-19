@@ -153,6 +153,26 @@ All notable changes are recorded here. The format follows
     passes the registry to the run loop (`roemer::cli::run_format_2_with`), the reader's notes are progress lines, and
     a GPU file on a machine without a GPU is a warning of `check`.
 ### Added
+- **Convergence tests on problems with known answers for the 0.10 modules** (decision D30, the convergence audit's
+  gaps 1, 4, 7, 10 and 13; D31 for the TOV star). Regular tests, each asserting the measured order (orders and
+  findings in the guide's chapter "What the tests guarantee"):
+  - the production 3D fluid updates on an oblique density wave (`Fluid3d`, `FluidTree` on one level and through a
+    refined box; MC 2.1, WENO-Z 5.3–5.9; through a refined box WENO-Z only 1.47, a finding: the minmod-limited ghost
+    prolongation) and Michel accretion onto a Schwarzschild black hole in Kerr–Schild coordinates (spacetime fixed,
+    hydro-excision; 2.04);
+  - GRMHD: the circularly polarised Alfvén wave along (1, 2, 0)/√5, periodic in 2D and on the refinement tree in 3D;
+  - the tabulated EOS on synthetic tables that trilinear interpolation does not reproduce exactly (interpolation and
+    temperature inversion: 2.0);
+  - shock tubes at 100–800 cells (L1 rates 0.5–0.94; MB1 with WENO-Z at 0.5, a finding);
+  - the stable TOV star's radial F-mode against Font et al. 2002 (coarse grid regular, the convergence runs ignored);
+  - the horizon finder's orders asserted (Schwarzschild M_irr 3.96; Kerr J₃, M₄), and the cause of the 3.28 of the
+    puncture data with matter recorded (the coarse grid; 3.72 from n = 49 to 97).
+  - GPU (emulated or a card): the same problems through `GpuFluid`, `GpuFluidTree` (hydrodynamics, Michel, the
+    Alfvén wave, the TOV star) and the EOS device functions: equal to the processor bit for bit on the coarsest grid,
+    the order measured on the GPU (`gpu/src/convergence_tests.rs`, `gpu/src/eos/tests/convergence.rs`).
+  - New public module `convergence`: the exact solutions (entropy wave, Michel flow, Kerr–Schild Schwarzschild,
+    Alfvén wave, the synthetic table, the TOV layout and the frequency fit), shared by the processor's and the GPU's
+    tests.
 - **The frontier study's gaps** (`studies/frontier-bns`, Wen et al. 2026, arXiv:2605.30548):
   - `[neutrinos]` (M1 and leakage) with `[initial_data] kind = "fuka"` and a tabulated `[fluid.eos]` (refused
     before: only `tov` and `stars` were accepted). The cells start in the table's cold β-equilibrium at its

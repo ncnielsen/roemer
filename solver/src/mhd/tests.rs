@@ -731,3 +731,6 @@ fn a_superluminal_cell_leaves_the_fluxes_and_the_field_finite() {
     assert!(val.to_prim_mhd(&m, &[f64::NAN, u[1], u[2], u[3], u[4]], &[1e-4, 0.0, 0.0], &q).is_err());
     assert!(val.to_prim_mhd(&m, &u, &[1e-4, 0.0, 0.0], &q).is_ok());
 }
+
+/// The Alfvén wave along an oblique direction.
+mod oblique;

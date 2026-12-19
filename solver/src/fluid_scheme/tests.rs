@@ -556,3 +556,6 @@ fn faces_and_recoveries_next_to_a_young_black_hole_stay_finite() {
     let e_src = q[0] * eos.enthalpy(q[0], q[4]) * wq * wq - q[4];
     assert!(e_src < 11.0 * (tau + d), "{e_src:e} against {:e}", tau + d);
 }
+
+/// The shock tubes at four resolutions: their L1 convergence rates.
+mod rates;
