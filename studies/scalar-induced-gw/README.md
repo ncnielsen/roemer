@@ -36,8 +36,20 @@ The paper's random realization is not published, so single shells also differ by
 E(3k⋆) is the integral over ln k up to 3k⋆; no criterion was set for it. At 10⁻⁶ the shells from k/k⋆ = 0.95 to 1.35 agree within
 3.2 %; at 10⁻³ those beside the peak are up to 12 % below the paper's N = 256 curve, which accounts for the lower E, and
 closer to its N = 512 and 1024 curves. The cause is not established (the realizations differ). Every shell:
-`reference/comparison_n256.csv`. The comparison with the realization-matched second-order reference at N = 256 is still
-to come (it is being computed).
+`reference/comparison_n256.csv`.
+
+**Against second-order theory** (the same random field on the same grid, `sigw_second_order 256 1`, about 6 hours on the CPU; all shells in
+`reference/second_order_n256.csv`): its peak is 2.613 at k/k⋆ = 1.15, E(3k⋆) = 0.879.
+
+| A_ζ | R_p = peak / second-order peak | R_E = E / second-order E |
+|---|---|---|
+| 10⁻⁶ | 1.096 | 1.132 |
+| 10⁻³ | 0.946 | 1.003 |
+
+At 10⁻⁶ the theory should hold, so we read the excess of 9.6 % as the grid's error at N = 256: the paper's curves at this amplitude
+fall from 2.853 (N = 256) to 2.591 (N = 1024), within 0.8 % of our second-order peak (for another realization). We have not run a finer
+grid ourselves. The ratios at 10⁻³ contain the same kind of error and are not a measurement of the suppression by themselves; relative to
+10⁻⁶, on the same grid and field, the peak is lower by 13.7 % (paper, N = 256: 12.7 %).
 
     cargo run --release -p numerical-relativity --example sigw_second_order -- 256 1 > second_order_n256.csv
     cargo run --release -p numerical-relativity --example sigw_compare -- RUN.h5 1e-6 second_order_n256.csv reference/fig_s2.csv

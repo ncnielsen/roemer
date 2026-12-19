@@ -239,8 +239,9 @@ paper's shell, its height within the paper's own spread between N = 256 and 1024
 | 10⁻³ | 1.15 (1.15) | 2.471 | 2.490 | −0.75 % | 7.5 % |
 
 Away from the peak single shells differ more (at 10⁻³ up to 12 % beside it): the paper's random realization is not
-published. The study's README has the details. The comparison with second-order theory has been made at reduced size only
-(32³, above), and the papers' 512³ and 1024³ runs have not been repeated.
+published. The study's README has the details. Against second-order theory for the same random field, the peak
+at A_ζ = 10⁻⁶ is 9.6 % too high. The paper's N = 256 curve has the same excess, and its N = 1024 curve does not, so we take it for the grid's
+error; the papers' 512³ and 1024³ runs have not been repeated.
 
 ## Not yet
 
