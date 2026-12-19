@@ -30,6 +30,7 @@ mod hip;
 mod emulate;
 pub mod fluid;
 pub mod fluid_tree;
+pub mod gh;
 pub mod leakage;
 pub mod m1;
 pub mod poisson;

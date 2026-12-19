@@ -16,6 +16,7 @@
 - [Design](design.md)
 - [Standard benchmarks](benchmarks.md)
 - [Black holes and mesh refinement](black-holes.md)
+- [The generalized harmonic formulation and excision](generalized-harmonic.md)
 - [Initial data: the extended conformal thin sandwich](initial-data.md)
 - [Neutron stars: the perfect fluid](fluids.md)
 - [Neutrinos: leakage and M1 transport](neutrinos.md)
