@@ -338,7 +338,7 @@ __device__ __forceinline__ bool sg_second(const SgJet* j, double b1, double b2, 
     return sg_solve(m, src, xout);
 }
 
-// GhGrid::rhs_kernel with SgbKernel for one point. prm: λ, Ã, Â, κ, ρ, v_x, v_y, v_z, ε_KO.
+// GhGrid::rhs_kernel with SgbKernel for one point. prm: λ, Ã, Â, κ, ρ, v_x, v_y, v_z, ε_KO, the shift term (GhGrid::set_shift_term) on or off.
 extern "C" __global__ void sgb_rhs(const double* __restrict__ u, double* __restrict__ rhs, const unsigned* __restrict__ codes,
                                    int nx, int ny, int nz, int periodic, int band, double h, const double* __restrict__ prm) {
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -417,6 +417,29 @@ extern "C" __global__ void sgb_rhs(const double* __restrict__ u, double* __restr
     for (int f = 0; f < SG_NU; f++) row[SG_Q + f] = ok ? x[f] : __longlong_as_double(0x7ff8000000000000LL);
     for (int a = 0; a < 4; a++) row[SG_H + a] = j.dh[0][a];
     row[SG_W] = 0.0;
+    if (prm[9] != 0.0) {
+        double gxx = up[4], gxy = up[5], gxz = up[6], gyy = up[7], gyz = up[8], gzz = up[9];
+        double cxx = gyy * gzz - gyz * gyz;
+        double cxy = gxz * gyz - gxy * gzz;
+        double cxz = gxy * gyz - gxz * gyy;
+        double cyy = gxx * gzz - gxz * gxz;
+        double cyz = gxy * gxz - gxx * gyz;
+        double czz = gxx * gyy - gxy * gxy;
+        double idet = 1.0 / (gxx * cxx + gxy * cxy + gxz * cxz);
+        double b[3] = {(cxx * up[1] + cxy * up[2] + cxz * up[3]) * idet, (cxy * up[1] + cyy * up[2] + cyz * up[3]) * idet,
+                       (cxz * up[1] + cyz * up[2] + czz * up[3]) * idet};
+        for (int f = 0; f < SG_SECOND; f++) {
+            double s = 0.0;
+            for (int a = 0; a < 3; a++) {
+                if (gh_left(code, a) == 3 && gh_right(code, a) == 3) {
+#define V(k) u[gh_nb(d, ix, iy, iz, a, k) * GH_NF + f]
+                    s += b[a] * b[a] * (V(3) - 6.0 * V(2) + 15.0 * V(1) - 20.0 * V(0) + 15.0 * V(-1) - 6.0 * V(-2) + V(-3));
+#undef V
+                }
+            }
+            row[SG_SECOND + f] += i12h2 * s;
+        }
+    }
     double eps_ko = prm[8];
     if (eps_ko != 0.0) {
         double scale = eps_ko / (64.0 * h);

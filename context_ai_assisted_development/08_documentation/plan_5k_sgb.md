@@ -107,6 +107,13 @@ dissipation stops them. Dissipation 0.3 fails at 18.4M; 0.5 is stable to 20M (th
 also switched off smoothly inside the horizon (field w, between 1.5 and 1.9M), an alternative ER name in Sec. III C. With both,
 ⟨φ⟩ follows ER within about 1 % to 20M.
 
+**The shift term (19 Dec, 11:10).** Dissipation 0.5 alone was marginal: a₀ = 0 at h = 0.1M, excision 1.2M, ran to 100M (⟨φ⟩ 0.1314, ER
+0.1308, +0.5 %; peak 0.1394, ER 0.1381; Δm/M −0.0078, ER −0.0066), but excision at 1.1M failed at 3.2M, a₀ = 0.7 (1.0M) at 1.6M and a₀ = 0
+at h = 0.067M at 2.1M. `GhGrid::set_shift_term` adds (β^i)² δ_i⁶u/(12h²), which vanishes like h⁴ and keeps the frequencies of the shifted
+wave equation real at every wavelength (derivation at the function; exact for Ã = Â = 0, λ = 0). With it and dissipation 0.5: a₀ = 0.7
+stable to 12M (0.3 fails at 5.2M), a₀ = 0 at h = 0.067M to 6M, the ends of those tests. It does not replace the dissipation: a₀ = 0 with
+0.1 fails at 5.6M. Off by default; on the GPU only for the sGB kernel.
+
 ## Order of work
 
 1. S1–S3 (pointwise, no grid). 2. Grid, S4, S5. 3. S6. 4. Excised black hole on refined boxes, a₀ = 0 and then 0.7.

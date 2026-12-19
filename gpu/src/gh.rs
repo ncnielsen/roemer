@@ -93,6 +93,9 @@ impl DevGrid {
         if g.nf() != nf {
             return Err(format!("these GPU kernels evolve {nf} fields, the grid has {}", g.nf()));
         }
+        if nf == NF && g.shift_term() {
+            return Err("the GH kernels have no shift term yet (GhGrid::set_shift_term)".into());
+        }
         let s = &gpu.stream;
         let len = g.raw().len();
         let codes: Vec<u32> = g.codes().map_or_else(|| vec![FULL; g.npts()], |c| c.to_vec());

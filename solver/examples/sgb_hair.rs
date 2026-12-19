@@ -95,6 +95,8 @@ pub fn run(make: impl Fn(&GhTree, &grid::SgbKernel) -> Result<Stepper, String>) 
             row[grid::W] = grid::switch_off(r, inner, outer);
         }
     });
+    // SGB_SHIFT=0 leaves the shift term out
+    tree.set_shift_term(std::env::var("SGB_SHIFT").map_or(true, |v| v != "0"));
     // simple excision with a copy reach of 3, or (SGB_ONE_SIDED=1) one-sided differences at the surface
     if std::env::var("SGB_ONE_SIDED").is_ok_and(|v| v == "1") {
         tree.set_copy_rhs(false).unwrap();

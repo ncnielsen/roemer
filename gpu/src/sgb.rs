@@ -10,19 +10,19 @@ use numerical_relativity::sgb::grid::{SgbKernel, NF};
 /// The kernel source: gh.cu for 27 fields, then the right-hand side.
 pub const SGB_SRC: &str = concat!("#define GH_NF 27\n#define GH_FLAT_ONE 26\n", include_str!("gh.cu"), include_str!("sgb.cu"));
 
-fn source(k: &SgbKernel, eps_ko: f64) -> Source<'static> {
+fn source(k: &SgbKernel, eps_ko: f64, shift_term: bool) -> Source<'static> {
     let (p, v) = (&k.params, k.velocity);
-    Source { src: SGB_SRC, rhs: "sgb_rhs", prm: vec![k.lambda, p.a_tilde, p.a_hat, p.kappa, p.rho, v[0], v[1], v[2], eps_ko], nf: NF }
+    Source { src: SGB_SRC, rhs: "sgb_rhs", prm: vec![k.lambda, p.a_tilde, p.a_hat, p.kappa, p.rho, v[0], v[1], v[2], eps_ko, f64::from(u8::from(shift_term))], nf: NF }
 }
 
 /// One grid stepped on the GPU (`GhGrid::step_kernel_with` with the [`SgbKernel`]).
 pub fn grid(g: &GhGrid, kernel: &SgbKernel, eps_ko: f64) -> Result<GpuGhGrid, String> {
-    GpuGhGrid::with_source(g, &source(kernel, eps_ko))
+    GpuGhGrid::with_source(g, &source(kernel, eps_ko, g.shift_term()))
 }
 
 /// A refinement tree stepped on the GPU (`GhTree::step_kernel_with` with the [`SgbKernel`]).
 pub fn tree(t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<GpuGhTree, String> {
-    GpuGhTree::with_source(t, &source(kernel, eps_ko))
+    GpuGhTree::with_source(t, &source(kernel, eps_ko, t.levels[0][0].grid.shift_term()))
 }
 
 #[cfg(test)]
@@ -79,6 +79,7 @@ mod tests {
                 cpu.set_copy_reach(reach).unwrap();
             }
             cpu.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.4 })).unwrap();
+            cpu.set_shift_term(reach != 2);
             let mut gpu = grid(&cpu, &k, 0.1).unwrap();
             same("SG1 rhs", &cpu.rhs_kernel(&k, 0.1), &gpu.rhs().unwrap());
             for _ in 0..3 {
@@ -103,6 +104,7 @@ mod tests {
             let mut t = GhTree::nested_with(33, 0.8, 3, [0.0; 3], GhBoundary::Radiative, &sg::flat()).unwrap();
             t.fill_with(row);
             t.set_copy_reach(3).unwrap();
+            t.set_shift_term(true);
             t.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.5 })).unwrap();
             t
         };
