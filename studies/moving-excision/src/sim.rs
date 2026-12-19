@@ -63,8 +63,11 @@ pub const GHOST: u8 = 2;
 pub const BOUNDARY: u8 = 3;
 pub const MIRROR: u8 = 4;
 const NB: usize = 3;
-/// Points nearer the centre than this have no background (the ring singularity is at R = a); never read.
-const R_MIN: f64 = 0.75;
+/// Points nearer the centre than this have no background (the ring singularity is at R = a, Schwarzschild's at 0);
+/// never read.
+fn r_min(kerr: &Kerr) -> f64 {
+    if kerr.a == 0.0 { 0.2 } else { 0.75 }
+}
 /// Full availability: three usable points on both sides along every axis.
 const FULLC: u16 = 0xfff;
 
@@ -126,8 +129,9 @@ pub struct Sim {
 impl Sim {
     pub fn new(p: Params) -> Sim {
         let h = 1.0 / p.n_per_m as f64;
-        let n = (2.0 * p.half * p.n_per_m as f64).round() as usize + 1;
-        let nz = (p.half * p.n_per_m as f64).round() as usize + 1 + NB;
+        // the evolved box is |x|, |y| ≤ half, 0 ≤ z ≤ half on every grid; the boundary layers lie outside it
+        let n = (2.0 * p.half * p.n_per_m as f64).round() as usize + 1 + 2 * NB;
+        let nz = (p.half * p.n_per_m as f64).round() as usize + 1 + 2 * NB;
         let np = n * n * nz;
         let dt = p.courant * h;
         let mut s = Sim {
@@ -200,7 +204,7 @@ impl Sim {
         s.psi.par_iter_mut().zip(s.pi.par_iter_mut()).enumerate().for_each(|(q, (ps, pp))| {
             let x = pos[q];
             let xi = [x[0] - c[0], x[1] - c[1], x[2] - c[2]];
-            if (xi[0] * xi[0] + xi[1] * xi[1] + xi[2] * xi[2]).sqrt() < R_MIN {
+            if (xi[0] * xi[0] + xi[1] * xi[1] + xi[2] * xi[2]).sqrt() < r_min(&kerr) {
                 return;
             }
             let (e, ep) = kerr.exact(xi[0], xi[1], xi[2]);
@@ -226,8 +230,15 @@ impl Sim {
     pub fn pos(&self, q: usize) -> [f64; 3] {
         let (n, nz) = (self.n, self.nz);
         let (i, j, k) = (q / (n * nz), (q / nz) % n, q % nz);
-        let x0 = -self.p.half;
-        [x0 + i as f64 * self.h, x0 + j as f64 * self.h, (k as f64 - NB as f64) * self.h]
+        let o = self.origin();
+        [o[0] + i as f64 * self.h, o[1] + j as f64 * self.h, o[2] + k as f64 * self.h]
+    }
+
+    /// Position of the point (0, 0, 0).
+    #[inline]
+    pub fn origin(&self) -> [f64; 3] {
+        let e = NB as f64 * self.h;
+        [-self.p.half - e, -self.p.half - e, -e]
     }
 
     pub fn centre(&self, t: f64) -> [f64; 3] {
@@ -257,7 +268,7 @@ impl Sim {
         let st = self.strides();
         let r_ex = self.p.r_ex;
         let ghost_depth = 3.5 * h;
-        let origin = [-self.p.half, -self.p.half, -(NB as f64) * h];
+        let origin = self.origin();
         let reach = r_ex + 6.0 * h;
         let (mut lo, mut hi) = ([0usize; 3], [n - 1, n - 1, nz - 1]);
         if !all {
@@ -374,8 +385,9 @@ impl Sim {
         let c = self.centre(t);
         let u = self.velocity(t);
         let kerr = self.p.kerr;
+        let rmin = r_min(&kerr);
         let (n, nz, h) = (self.n, self.nz, self.h);
-        let origin = [-self.p.half, -self.p.half, -(NB as f64) * h];
+        let origin = self.origin();
         let xi_of = move |q: usize| {
             let (i, j, k) = (q / (n * nz), (q / nz) % n, q % nz);
             [origin[0] + i as f64 * h - c[0], origin[1] + j as f64 * h - c[1], origin[2] + k as f64 * h - c[2]]
@@ -383,7 +395,7 @@ impl Sim {
         self.coef.par_chunks_mut(n * nz).enumerate().for_each(|(i, slab)| {
             for (jk, cf) in slab.iter_mut().enumerate() {
                 let xi = xi_of(i * n * nz + jk);
-                if xi[0] * xi[0] + xi[1] * xi[1] + xi[2] * xi[2] < R_MIN * R_MIN {
+                if xi[0] * xi[0] + xi[1] * xi[1] + xi[2] * xi[2] < rmin * rmin {
                     *cf = [0.0; 10];
                     continue;
                 }
@@ -437,6 +449,7 @@ impl Sim {
     fn prepare_inner(&mut self, which: u8, t: f64) {
         self.background_at(t);
         let st = self.strides();
+        let origin = self.origin();
         let (psi, pi) = if which == 0 { (&mut self.psi, &mut self.pi) } else { (&mut self.s_psi, &mut self.s_pi) };
         for (m, &q) in self.boundary.iter().enumerate() {
             psi[q] = self.boundary_target[m].0;
@@ -451,7 +464,6 @@ impl Sim {
                 _ => panic!("k = {k} not supported"),
             };
             let (n, nz, h) = (self.n, self.nz, self.h);
-            let origin = [-self.p.half, -self.p.half, -(NB as f64) * h];
             for &q in &self.ghosts {
                 let (i, j, kk) = (q / (n * nz), (q / nz) % n, q % nz);
                 let xi = [origin[0] + i as f64 * h - c[0], origin[1] + j as f64 * h - c[1], origin[2] + kk as f64 * h - c[2]];
@@ -729,13 +741,13 @@ impl Sim {
     /// ψ, P and the kind at the points shared by all grids (multiples of 1/common, z ≥ 0): (counts mx, mz, values).
     pub fn common(&self) -> (usize, usize, Vec<f64>) {
         let s = self.p.n_per_m / self.p.common;
-        let mx = (self.n - 1) / s + 1;
-        let mz = (self.nz - 1 - NB) / s + 1;
+        let mx = (self.n - 1 - 2 * NB) / s + 1;
+        let mz = (self.nz - 1 - 2 * NB) / s + 1;
         let mut out = Vec::with_capacity(3 * mx * mx * mz);
         for i in 0..mx {
             for j in 0..mx {
                 for k in 0..mz {
-                    let q = self.idx(i * s, j * s, NB + k * s);
+                    let q = self.idx(NB + i * s, NB + j * s, NB + k * s);
                     out.push(self.psi[q]);
                     out.push(self.pi[q]);
                     out.push(self.kind[q] as f64);
@@ -871,9 +883,9 @@ mod tests {
     #[test]
     fn grid_layout() {
         let s = Sim::new(params(8, Closure::E3));
-        assert_eq!(s.n, 65);
-        assert_eq!(s.nz, 33 + 3);
-        let q = s.idx(32, 32, 3);
+        assert_eq!(s.n, 65 + 6);
+        assert_eq!(s.nz, 33 + 6);
+        let q = s.idx(35, 35, 3);
         assert_eq!(s.pos(q), [0.0, 0.0, 0.0]);
     }
 }

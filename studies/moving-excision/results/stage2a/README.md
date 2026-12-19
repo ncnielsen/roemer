@@ -128,3 +128,106 @@ moving-band rule (consistent stage histories in the band) and its boundary CFL c
 4. **Gate 2a outcome:** the Cartesian route goes on with E1 (E1q or E1c), with v = 0.3 the harder case.
 5. The moving runs have errors 2–5 times larger than the runs at rest on the same grid, dominated by the uncovered
    points.
+
+## What was run (and what changed after the predictions)
+
+Set 2's runs are listed in `run_all.sh` and `run_set2b.sh` (set 1 ran the 18 combinations of closure, speed and grid with
+the original set-up through an earlier version of `run_all.sh`); per run a CSV of the diagnostics every 1M (`runs*/`); the analysis
+is `tools/stage2a_orders.py` (its tables in `runs*/tables.md`, plots `*_error.png`, `*_energy.png`). Wall times on one
+thread: 40 min (M/12 at rest) to 75–125 min (M/12 moving).
+
+- **Set 1 (withdrawn, kept in `runs_set1/`).** The set-up as written above. E1q and E1c agreed to three digits and their
+  self-convergence orders were 1.1–1.9 at every time. The differences between grids were spread evenly over the whole box,
+  not concentrated at the excision. Cause: the three boundary layers were the outermost grid points, so the edge of the
+  evolved region sat at 5M − 3h, a different place on each grid, and the sponge (rate 2) was too weak to absorb the shell
+  before it reached that wall; the reflected remnant then converged at first order. Not a property of any closure.
+- **Set 2 (the results below).** Changed: the boundary layers lie outside the box (the evolved region is |x|, |y| ≤ 5M,
+  z ≤ 5M on every grid), sponge rate 20 Σ_a s_a⁶, shell 0.5 exp(−(R − 3)²/1²)(1 + 0.3(x + y)/R) (wider, to be resolved
+  on M/6). A three-grid check of E1q to 50M with the narrower shell (w = 0.7) gave grid differences 1.7×10⁻⁴ and 5.2×10⁻⁵
+  instead of 3.6×10⁻³ and 1.3×10⁻³ (order 2.3); with w = 1.0, 1.4×10⁻⁴ and 6.2×10⁻⁵, the differences now largest next to
+  the excision and of opposite sign between the two pairs (not yet asymptotic).
+- **Added: the stationary field alone** (shell amplitude 0) for E1q, E1c and E3, both motions, three grids, to 200M. The
+  exact solution is then the reference at every time and every point, so this is the cleanest test of the closures.
+- **Shell runs of set 2:** E1c and E3 only. E1q's error did not converge on the stationary field (below), so its shell
+  runs were stopped (they would not change the outcome) to give the threads to E1c.
+- **Sanity check of the staircase code** (`runs_e3check/`): Schwarzschild (a = 0) with a sphere of radius 0.6M, which lies
+  inside the per-axis outflow cube of stage 1 (corners at 2M/3), stationary field, to 50M.
+
+## Results [checked]
+
+Full tables: `runs_stationary/tables.md`, `runs/tables.md`, `runs_set1/tables.md`. Plots: `runs_stationary_error.png`,
+`runs_stationary_energy.png`, `runs_error.png`, `runs_energy.png`. "Energy" below is √E of the energy-like norm (so that
+its order is that of the error). Orders: per pair (M/6–M/9, M/9–M/12) and the least-squares slope over the three grids.
+
+### Stability
+
+| closure | v = 0 | v = 0.3 |
+|---|---|---|
+| E1q | stable on all three grids (E(200)/E(100) = 1.00, stationary) | stable (ratio 1.17–1.18; 23 000–182 000 points uncovered, none short of a fill stencil) |
+| E1c | stable (1.00; shell runs: error falls by 100× between 100M and 200M) | stable (1.23–1.38 stationary, oscillating with the motion, no trend; shell: falls) |
+| E3 | **unstable on every grid**: error above 10³ at t = 12, 7, 5M (M/6, M/9, M/12), with or without the shell | **unstable**: t = 16–17, 9–10, 5M |
+
+E3 blows up faster on finer grids (growth rate ∝ 1/h), the signature of a boundary instability. The staircase code itself
+is sound: on Schwarzschild with the sphere inside the per-axis outflow cube (R = 0.6M) it is stable to 50M and converges
+at order 4.95 / 4.35 (error outside 2.5M, per pair) **[checked]**.
+
+### Convergence, stationary field (exact reference at every time)
+
+| closure | v | error outside 2.5M at 200M: M/6, M/9, M/12 | order (pairs; LSQ) | energy at 200M | order (pairs; LSQ) | self-convergence at 50, 100, 200M |
+|---|---|---|---|---|---|---|
+| E1q | 0 | 4.6, 8.6, 6.3 ×10⁻⁶ | −1.6, 1.1; −0.5 | 4.5, 2.4, 1.4 ×10⁻³ | 1.51, 1.83; 1.63 | not monotone |
+| E1q | 0.3 | 20, 12, 6.8 ×10⁻⁶ | 1.2, 2.1; 1.5 | 4.8, 2.4, 1.4 ×10⁻³ | 1.69, 2.03; 1.83 | not monotone; 0.37 at 200M |
+| E1c | 0 | 11, 0.93, 0.55 ×10⁻⁶ | 6.1, 1.8; 4.4 | 1.46, 0.45, 0.24 ×10⁻³ | 2.89, 2.27; 2.65 | 6.6, 7.2, 7.2 |
+| E1c | 0.3 | 11, 2.6, 0.83 ×10⁻⁶ | 3.6, 3.9; 3.7 | 1.77, 0.54, 0.24 ×10⁻³ | 2.92, 2.81; 2.87 | 3.90, 3.05, 2.90 |
+
+The errors reach a steady level within about 20M and stay there to 200M. Outside 2.5M the error is a smooth, nearly
+spherical offset (a small static "monopole" sustained by the closure: mean ≈ max on shells, falling outwards). Its sign
+changes from grid to grid (for E1q: −3.5, +1.6, −0.7 ×10⁻⁴ on the shell next to the sphere at M/6, M/9, M/12), so it
+depends on how the grid points sit against the sphere and does not converge regularly. It is 9–11 times smaller with
+the cubic fill (E1c) than with the quadratic (E1q) on M/9 and M/12 (the energy norm 3–6 times). The moving runs' errors are 1–1.5 times those at rest.
+
+### Convergence, the shell (set 2; reference = the finest grid)
+
+The error against ψ_s carries the shell's physical remnant, the same on all grids (3.1×10⁻³ at 50M, 3.6×10⁻⁴ at 100M,
+2×10⁻⁵ at 200M at rest), so the self-convergence decides:
+
+| closure | v | \|u₆ − u₉\|, \|u₉ − u₁₂\| at 50M | p (50M) | p (100M) | p (200M) |
+|---|---|---|---|---|---|
+| E1c | 0 | 4.7, 1.5 ×10⁻⁵ | 2.31 | 4.24 | 7.04 |
+| E1c | 0.3 | 19.7, 5.5 ×10⁻⁵ | 2.64 | 2.97 | 2.92 |
+
+### Gate 2a: the outcome by the rule
+
+Read as fixed before the runs (both orders ≥ 3 at 100 and 200M where they are meaningful, self-convergence ≥ 3 at 50M):
+
+- **E3:** unstable on all three grids at both speeds. Fails.
+- **E1q:** stable, but its error does not converge regularly (energy norm order 1.6–1.8; the error outside 2.5M not at
+  all). Fails.
+- **E1c:** stable on all three grids at both speeds, but its orders lie between 2.3 and 3.0 on the measures that decide
+  (energy norm 2.65 and 2.87; self-convergence 2.31 and 2.64 at 50M, 2.97 and 2.92 at 100 and 200M when moving), with
+  only the error outside 2.5M on the stationary field above 3 (LSQ 4.4 and 3.7, the finest pair at rest 1.8). Fails,
+  narrowly.
+- **E2:** not implemented (reasons above); for black holes it is the fallback's comoving shell plus an embedded-boundary
+  closure.
+
+**No closure is stable on all three grids with order ≥ 3 → the fallback (comoving shells)**, by the Author's rule.
+
+For the Author, what the rule does not weigh:
+- E1c misses by little, on grids of M/6–M/12; whether its order rises above 3 on finer grids (M/16, M/24) is untested
+  here. The irregular, grid-placement-dependent static error is the part that would have to fall.
+- E1 used Szilágyi et al.'s axis-weighted form of the normal fill. A fill along the true normal with interpolation
+  (East & Ripley's description, not read here) is untested.
+- The decisive negative result is robust: the per-axis (one-sided) staircase of the plan's M1 and of Pretorius' practice,
+  E3, is violently unstable on a spinning Kerr–Schild hole even at rest, exactly where stage 1 found the per-axis outflow
+  set empty, and stable at order ≈ 4–5 where that set exists (Schwarzschild, R = 0.6M).
+
+### The predictions, judged
+
+1. E1q stable at both speeds — **confirmed**; order about 3 — **refuted** (1.5–2.1).
+2. E1c stable at v = 0 — **confirmed**, and also at v = 0.3; order 3–4 — **refuted** on the deciding measures (2.3–3.0),
+   met only by the error outside 2.5M on the stationary field (LSQ 3.7–4.4).
+3. E3 unstable on at least the finest grid at v = 0 — **confirmed**, on every grid and both speeds, growth ∝ 1/h.
+4. Gate outcome "Cartesian route with E1" — **refuted**: the rule gives the fallback (E1c narrowly).
+5. Moving errors 2–5 times those at rest — **refuted**: 1–1.5 times; the uncovered points are not the dominant error.
+   Also against stage 1's 1D finding, the higher fill order was here both stable and more accurate (E1c's errors 3–11 times
+   smaller than E1q's).

@@ -6,7 +6,7 @@
 //! 200 (ψ, P and the kind at the points shared by all grids, multiples of M/3, z ≥ 0; header: mx, mz, t; then for
 //! i, j, k (k fastest) the triple ψ, P, kind). n_per_m must be a multiple of 3 (the study uses 6, 9, 12).
 //! Set-up: Kerr a = 0.7, M = 1, box |x|, |y| ≤ 5M, 0 ≤ z ≤ 5M (mirror plane z = 0), excised sphere R_ex = 1.3M,
-//! sponge in the outer 1.5M, Gaussian shell 0.5 exp(−(R − 2.8)²/0.7²)(1 + 0.3 (x + y)/R) on the stationary field.
+//! sponge in the outer 1.5M (rate 20 Σ_a s_a⁶), boundary layers outside the box, Gaussian shell 0.5 exp(−(R − 3)²/1²)(1 + 0.3 (x + y)/R) on the stationary field.
 
 use moving_excision::kerr::Kerr;
 use moving_excision::sim::{Closure, Params, Sim};
@@ -16,7 +16,7 @@ use std::time::Instant;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.len() < 6 {
-        eprintln!("usage: stage2a <e1q|e1c|e3> <v> <n_per_m> <t_end> <out_dir> [sigma_ko] [r_ex]");
+        eprintln!("usage: stage2a <e1q|e1c|e3> <v> <n_per_m> <t_end> <out_dir> [sigma_ko] [r_ex] [spin] [pulse amplitude]");
         std::process::exit(2);
     }
     let closure = match a[1].as_str() {
@@ -32,11 +32,13 @@ fn main() {
     let out = std::path::PathBuf::from(&a[5]);
     let sigma_ko: f64 = a.get(6).map(|s| s.parse().unwrap()).unwrap_or(0.1);
     let r_ex: f64 = a.get(7).map(|s| s.parse().unwrap()).unwrap_or(1.3);
+    let spin: f64 = a.get(8).map(|s| s.parse().unwrap()).unwrap_or(0.7);
+    let pulse: f64 = a.get(9).map(|s| s.parse().unwrap()).unwrap_or(0.5);
     std::fs::create_dir_all(&out).unwrap();
     // the moving hole: x_c = A sin(ωt) with peak speed Aω = v, A = 1M
     let (amp, omega) = if v == 0.0 { (0.0, 0.0) } else { (1.0, v) };
     let p = Params {
-        kerr: Kerr { m: 1.0, a: 0.7 },
+        kerr: Kerr { m: 1.0, a: spin },
         n_per_m: n,
         common: 3,
         half: 5.0,
@@ -46,15 +48,21 @@ fn main() {
         sigma_ko,
         courant: 0.25,
         closure,
-        pulse_amp: 0.5,
-        pulse_r0: 2.8,
-        pulse_w: 0.7,
+        pulse_amp: pulse,
+        pulse_r0: 3.0,
+        pulse_w: 1.0,
         sponge_w: 1.5,
-        sponge_sigma: 2.0,
+        sponge_sigma: 20.0,
     };
     let mut tag = format!("{}_v{}_n{}", a[1], a[2], n);
     if a.len() > 6 {
         tag = format!("{tag}_s{sigma_ko}_r{r_ex}");
+    }
+    if a.len() > 8 {
+        tag = format!("{tag}_a{spin}");
+    }
+    if a.len() > 9 {
+        tag = format!("{tag}_p{pulse}");
     }
     let mut sim = Sim::new(p);
     let speed = sim.max_speed_sum();
