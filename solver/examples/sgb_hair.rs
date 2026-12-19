@@ -80,7 +80,7 @@ pub fn run(make: impl Fn(&GhTree, &grid::SgbKernel) -> Result<Stepper, String>) 
     let ks = KerrSchild { spin, ..KerrSchild::schwarzschild(1.0) };
     let h0 = hf * (1u64 << (levels - 1)) as f64;
     let mut tree = GhTree::nested_with(n, h0, levels, [0.0; 3], GhBoundary::Radiative, &grid::flat()).unwrap();
-    // SGB_OFF=inner,outer: the coupling falls to zero between these radii (inside the horizon)
+    // SGB_OFF=inner,outer: the coupling falls to zero between these Kerr–Schild radii (inside the horizon, 1 + √(1 − a²))
     let off = std::env::var("SGB_OFF").ok().map(|v| {
         let (i, o) = v.split_once(',').expect("inner,outer");
         (i.parse::<f64>().expect("a radius"), o.parse::<f64>().expect("a radius"))
@@ -92,7 +92,10 @@ pub fn run(make: impl Fn(&GhTree, &grid::SgbKernel) -> Result<Stepper, String>) 
         let y = if r > 0.75 { x } else if r > 0.0 { x.map(|v| v * 0.75 / r) } else { [0.75, 0.0, 0.0] };
         row.copy_from_slice(&grid::fields(&ks, 0.0, y, [0.0; 2], params.a_tilde));
         if let Some((inner, outer)) = off {
-            row[grid::W] = grid::switch_off(r, inner, outer);
+            // the Kerr–Schild radius, constant on the horizon: (x² + y²)/(R² + a²) + z²/R² = 1
+            let q = 0.5 * (r * r - spin * spin);
+            let big_r = (q + (q * q + (spin * x[2]).powi(2)).sqrt()).sqrt();
+            row[grid::W] = grid::switch_off(big_r, inner, outer);
         }
     });
     // SGB_SHIFT=0 leaves the shift term out
