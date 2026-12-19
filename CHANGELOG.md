@@ -33,8 +33,9 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
     0.5M): max |h| = 2.1e-8 → 1.4e-9, |N| 1.1e-9 → 6.8e-11, |Ψ₄| 1.9e-10 → 2.6e-11 as du halves (order 3.99),
     independent of l_max (8, 12, 16); they report news below 1e-12 over their 0.5M.
   - The Teukolsky wave evolved by the Z4c code (frozen gauge) and extracted from the observer's sampling at
-    r = 4: strain within 2.2 % at h = 0.25 (`teukolsky_wave_through_cauchy_and_cce`); the convergence of the
-    pipeline with the spacing is an ignored long test (`teukolsky_pipeline_converges`). `waves`' Ψ₄ at r = 4 and
+    r = 4: strain within 2.2 % at h = 0.25 and 0.20 % at h = 0.125, orders 3.48 (strain) and 3.92 (Ψ₄) against the
+    analytic waveform (the Cauchy code's 4th order; the h = 0.125 case is the ignored long test
+    `teukolsky_pipeline_converges`, 81 min on the laptop). `waves`' Ψ₄ at r = 4 and
     CCE's Ψ₄ correlate at +0.98: same sign convention (the strain of `roemer waves`, ∬Ψ₄, is −h here).
   - The observer on a Schwarzschild puncture (M = 0.5, r = 6): Bondi radius minus the areal radius 1.6e-5 → 1.4e-6,
     |J|, |U| 1.6e-6 → 9.4e-8 as the spacing halves (orders 3.5, 4.1).

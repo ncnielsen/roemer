@@ -233,8 +233,8 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       the regularity-preserving formulation of Moxon, Scheel & Teukolsky 2020 as in SpECTRE (partially flat gauge,
       spin-weighted harmonics, Gauss–Lobatto radius, RK4). Barkett et al. 2019 Sec. VI reproduced (Teukolsky wave and
       linearized Bondi–Sachs: errors ∝ α² as their Figs. 3–4; rotating Schwarzschild ~1e-8 falling at 4th order in
-      du); the Teukolsky wave through Z4c and CCE within 2.2 % at h = 0.25. Open: the gate run (R1 with two
-      worldtubes, r = 30 and 50, against SXS:BBH_ExtCCE:0001), the pipeline convergence run at h = 0.125.*
+      du); the Teukolsky wave through Z4c and CCE within 2.2 % (h = 0.25) and 0.20 % (h = 0.125), orders 3.5/3.9.
+      Open: the gate run (R1 with two worldtubes, r = 30 and 50, against SXS:BBH_ExtCCE:0001).*
 - [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
       punctures (needed with formulations that do not tolerate the puncture).
 - [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
