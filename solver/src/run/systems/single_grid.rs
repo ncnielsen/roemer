@@ -1,16 +1,16 @@
-//! `SingleGrid`: one grid behind an [`Evolver`] (the library's [`crate::simulation::Simulation`], on the processor
-//! or a GPU backend). Its observers are Simulation's own ([`crate::simulation::Observer`]), each wrapped as an
+//! `SingleGrid`: one grid behind an [`Evolver`] (the library's [`crate::run::simulation::Simulation`], on the processor
+//! or a GPU backend). Its observers are Simulation's own ([`crate::run::simulation::Observer`]), each wrapped as an
 //! observer of the loop that is due at every step; Ψ₄ is sampled on their spheres before they observe.
 //!
 //! Checkpoint sections: `grid.data` (the evolved state), `simulation.meta` (the caller's numbers),
 //! `observer/<i>/simulation` (each observer's state). The configuration text is the identity (`[identity] config`).
 
-use crate::checkpoint::{Checkpoint, Section};
+use crate::run::checkpoint::{Checkpoint, Section};
 use crate::run::observer::{ObserveCx, Observer};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
-use crate::simulation::{sphere_key, Error, Evolver, View};
-use crate::sphere::SphereQuadrature;
+use crate::run::simulation::{sphere_key, Error, Evolver, View};
+use crate::analysis::sphere::SphereQuadrature;
 
 /// What Simulation's observers see: the evolver after `before_observe`, the Ψ₄ samples of the step.
 #[derive(Clone, Copy)]
@@ -43,7 +43,7 @@ impl<'e> SingleGrid<'e> {
         Self { evolver, spheres, samples: Vec::new(), sample_every, steps, step: 0, sample_step: false, meta, ck_path, error: None }
     }
 
-    fn keep<T>(&mut self, r: crate::simulation::Result<T>) -> Result<T, String> {
+    fn keep<T>(&mut self, r: crate::run::simulation::Result<T>) -> Result<T, String> {
         r.map_err(|e| {
             let m = e.to_string();
             self.error = Some(e);
@@ -103,7 +103,7 @@ impl System for SingleGrid<'_> {
 }
 
 /// One of Simulation's observers as an observer of the loop: due at every step.
-pub struct SimObserver<'o>(pub &'o mut Box<dyn crate::simulation::Observer>);
+pub struct SimObserver<'o>(pub &'o mut Box<dyn crate::run::simulation::Observer>);
 
 fn with_view<R>(g: &GridView, t: f64, dt: f64, f: impl FnOnce(&View, &mut dyn FnMut(&SphereQuadrature) -> Vec<[f64; 2]>) -> R) -> R {
     let ev = g.evolver;

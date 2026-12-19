@@ -1,12 +1,12 @@
 //! Opening a checkpoint to resume or branch from (the 0.10 container, or a 0.9 format through
-//! [`crate::checkpoint::legacy`]), and the header the loop writes.
+//! [`crate::run::checkpoint::legacy`]), and the header the loop writes.
 
 use super::clock::SavedClock;
 use super::system::SystemKind;
-use crate::checkpoint::identity::Identity;
-use crate::checkpoint::legacy::{self, Format};
-use crate::checkpoint::{self, Checkpoint, Source};
-use crate::runfile::RunFile;
+use crate::run::checkpoint::identity::Identity;
+use crate::run::checkpoint::legacy::{self, Format};
+use crate::run::checkpoint::{self, Checkpoint, Source};
+use crate::run::runfile::RunFile;
 use std::path::{Path, PathBuf};
 
 /// The identity a checkpoint holds.
@@ -44,9 +44,9 @@ impl Opened {
     }
 
     /// The run output it holds.
-    pub fn output(&self) -> crate::Result<crate::output::RunOutput> {
+    pub fn output(&self) -> crate::Result<crate::run::output::RunOutput> {
         let b = self.ck.section("output").and_then(|s| s.as_bytes()).ok_or_else(|| crate::Error::checkpoint(format!("{}: no output section", self.path.display())))?;
-        crate::output::RunOutput::from_bytes(b.to_vec()).map_err(crate::Error::checkpoint)
+        crate::run::output::RunOutput::from_bytes(b.to_vec()).map_err(crate::Error::checkpoint)
     }
 
     /// Check that it belongs to the system `kind`.
@@ -242,7 +242,7 @@ fn check_resume_s(opened: &Opened, rf: &RunFile, identity: &Identity) -> Result<
     match &opened.identity {
         SavedIdentity::V2(saved) => identity.may_resume(saved).map_err(|e| format!("{}: {e}", opened.path.display())),
         SavedIdentity::V1(text) => {
-            if crate::checkpoint::identity_v1::matches(text.as_bytes(), rf) {
+            if crate::run::checkpoint::identity_v1::matches(text.as_bytes(), rf) {
                 Ok(())
             } else {
                 Err(format!("{}: written by a different run file; remove it to start again (or resume with roemer 0.9.x)", opened.path.display()))
@@ -292,7 +292,7 @@ pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
 /// with `failed_recovery = "atmosphere"` and a note for the log, or None (the run file as it is: no checkpoint, the
 /// key given, not a fluid, or a checkpoint of the new default).
 pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
-    use crate::fluid3d::FailedRecovery;
+    use crate::hydro::fluid3d::FailedRecovery;
     if !rf.initial_data.is_star() || rf.evolution.failed_recovery_given || rf.evolution.atmosphere.failed_recovery == FailedRecovery::Atmosphere {
         return None;
     }
@@ -300,7 +300,7 @@ pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
     old.evolution.atmosphere.failed_recovery = FailedRecovery::Atmosphere;
     let (from, by) = match peek_identity(ck_path)? {
         SavedIdentity::V1(_) => ("release 0.9", true),
-        SavedIdentity::V2(saved) => ("an earlier 0.10 build", saved.numerics == crate::checkpoint::identity::numerics(&old) && saved.numerics != crate::checkpoint::identity::numerics(rf)),
+        SavedIdentity::V2(saved) => ("an earlier 0.10 build", saved.numerics == crate::run::checkpoint::identity::numerics(&old) && saved.numerics != crate::run::checkpoint::identity::numerics(rf)),
         SavedIdentity::Config(_) => return None,
     };
     by.then(|| {
@@ -340,14 +340,14 @@ struct Original {
 }
 
 impl Original {
-    fn same_observer(&self, i: usize, o: &crate::runfile::ObserveSpec) -> bool {
-        let mine = if self.v1 { crate::checkpoint::identity_v1::observe(o) } else { crate::checkpoint::identity::observer(o) };
+    fn same_observer(&self, i: usize, o: &crate::run::runfile::ObserveSpec) -> bool {
+        let mine = if self.v1 { crate::run::checkpoint::identity_v1::observe(o) } else { crate::run::checkpoint::identity::observer(o) };
         self.observers.get(i).is_some_and(|s| *s == mine)
     }
 }
 
 /// Branch from `from` (`roemer run --from`): the state at the checkpoint's time with this run file's numerics (the
-/// state's identity equal: version 2 [`Identity::may_branch`], version 1 [`crate::checkpoint::identity_v1::check_branch`]).
+/// state's identity equal: version 2 [`Identity::may_branch`], version 1 [`crate::run::checkpoint::identity_v1::check_branch`]).
 /// An observer unchanged at the same place continues (its next time, horizon radius and, with the same time step,
 /// its tracers); the others start at the checkpoint's time; a changed horizon observer keeps the original's radius and
 /// centre at its place (finding 1.13), and the controllers take their state over (the tracked positions, the excised
@@ -361,17 +361,17 @@ pub fn branch<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &
 #[allow(clippy::too_many_arguments)]
 fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> Result<(f64, usize, toml::Table), String> {
     use super::Restore;
-    use crate::runfile::ObserveSpec;
+    use crate::run::runfile::ObserveSpec;
     if !from.exists() {
         return Err(format!("--from {}: no such checkpoint", from.display()));
     }
     // a 0.9 checkpoint is read with the original's observers and time step (from its identity)
-    let legacy_rf = match crate::checkpoint::legacy::detect(&std::fs::read(from).map_err(|e| format!("--from {}: {e}", from.display()))?) {
+    let legacy_rf = match crate::run::checkpoint::legacy::detect(&std::fs::read(from).map_err(|e| format!("--from {}: {e}", from.display()))?) {
         Some(_) => {
             let bytes = std::fs::read(from).map_err(|e| format!("--from {}: {e}", from.display()))?;
             let n = u64::from_le_bytes(bytes.get(8..16).ok_or("--from: truncated")?.try_into().unwrap()) as usize;
             let id = String::from_utf8_lossy(bytes.get(16..16 + n).ok_or("--from: truncated")?).into_owned();
-            let original = crate::checkpoint::identity_v1::check_branch(&id, rf).map_err(|e| format!("{}: {e}", from.display()))?;
+            let original = crate::run::checkpoint::identity_v1::check_branch(&id, rf).map_err(|e| format!("{}: {e}", from.display()))?;
             let mut o = rf.clone();
             o.evolution.courant = original.courant;
             o.observe = original.observe.iter().map(|t| ObserveSpec { kind: v1_kind(t), every: 0.0, keys: Default::default() }).collect();
@@ -383,7 +383,7 @@ fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Pa
     op.check_system(kind)?;
     let (original, original_identity) = match &op.identity {
         SavedIdentity::V1(text) => {
-            let o = crate::checkpoint::identity_v1::check_branch(text, rf).map_err(|e| format!("{}: {e}", from.display()))?;
+            let o = crate::run::checkpoint::identity_v1::check_branch(text, rf).map_err(|e| format!("{}: {e}", from.display()))?;
             (Original { dt: o.courant * rf.grid.spacing, t0: op.clock.t0.unwrap_or(0.0), step: op.clock.step, observers: o.observe.clone(), v1: true }, text.clone())
         }
         SavedIdentity::V2(saved) => {

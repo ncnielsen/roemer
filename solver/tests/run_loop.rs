@@ -3,9 +3,9 @@
 
 mod golden;
 
-use numerical_relativity::checkpoint::{self, legacy};
+use numerical_relativity::run::checkpoint::{self, legacy};
 use numerical_relativity::run::resume::{self, SavedIdentity};
-use numerical_relativity::runner::{run_with, RunOptions};
+use numerical_relativity::run::runner::{run_with, RunOptions};
 
 fn case(name: &str) -> golden::Case {
     golden::cases().into_iter().find(|c| c.name == name).unwrap()
@@ -22,7 +22,7 @@ fn resume_keeps_a_v09_copy(name: &str, system: &str, format: &str) {
     let ck = out.join(format!("checkpoints/{name}.ckpt"));
     std::fs::create_dir_all(ck.parent().unwrap()).unwrap();
     std::fs::copy(golden::fixture_path(name), &ck).unwrap();
-    let rf = numerical_relativity::runfile::parse(&c.text).unwrap();
+    let rf = numerical_relativity::run::runfile::parse(&c.text).unwrap();
     let opts = RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(Some(step + 1));
     let attrs = [("version", "TEST"), ("git_commit", "c0ffee")];
     golden::in_pool(c.serial, || run_with(&rf, name, &out, &attrs, &opts, |l| println!("{l}"))).unwrap();
@@ -64,7 +64,7 @@ fn a_refined_resume_from_0_9_keeps_a_copy() {
 /// steps counted from the checkpoint's time.
 fn branch_equals_the_straight_run(name: &str, step: usize, series: &[&str]) {
     let c = case(name);
-    let rf = numerical_relativity::runfile::parse(&c.text).unwrap();
+    let rf = numerical_relativity::run::runfile::parse(&c.text).unwrap();
     let dir = golden::scratch(&format!("branch_{name}"));
     let (a, b) = (dir.join("straight"), dir.join("stopped"));
     golden::in_pool(c.serial, || {
@@ -75,7 +75,7 @@ fn branch_equals_the_straight_run(name: &str, step: usize, series: &[&str]) {
     std::fs::rename(b.join(format!("checkpoints/{name}.ckpt")), &ck).unwrap();
     let same = dir.join("same");
     golden::in_pool(c.serial, || run_with(&rf, name, &same, &[], &RunOptions::default().branch_from(Some(ck.clone())), |l| println!("{l}"))).unwrap();
-    let (oa, os) = (numerical_relativity::output::RunOutput::read(&a.join(format!("{name}.h5"))).unwrap(), numerical_relativity::output::RunOutput::read(&same.join(format!("{name}.h5"))).unwrap());
+    let (oa, os) = (numerical_relativity::run::output::RunOutput::read(&a.join(format!("{name}.h5"))).unwrap(), numerical_relativity::run::output::RunOutput::read(&same.join(format!("{name}.h5"))).unwrap());
     let dt = rf.evolution.courant * rf.grid.spacing;
     let t_ck = step as f64 * dt;
     assert_eq!(os.attr("branch_time"), Some(format!("{t_ck}").as_str()));
@@ -91,15 +91,15 @@ fn branch_equals_the_straight_run(name: &str, step: usize, series: &[&str]) {
     }
     assert_eq!(os.attr("result"), oa.attr("result"));
     // another Courant factor: the steps count from the checkpoint's time
-    let other = numerical_relativity::runfile::parse(&c.text.replace("[evolution]\n", "[evolution]\ncourant = 0.2\n")).unwrap();
+    let other = numerical_relativity::run::runfile::parse(&c.text.replace("[evolution]\n", "[evolution]\ncourant = 0.2\n")).unwrap();
     let br = dir.join("other");
     golden::in_pool(c.serial, || run_with(&other, name, &br, &[], &RunOptions::default().branch_from(Some(ck.clone())), |l| println!("{l}"))).unwrap();
-    let ob = numerical_relativity::output::RunOutput::read(&br.join(format!("{name}.h5"))).unwrap();
+    let ob = numerical_relativity::run::output::RunOutput::read(&br.join(format!("{name}.h5"))).unwrap();
     assert_eq!(ob.attr("branch_t0"), Some(format!("{t_ck}").as_str()));
     assert!(ob.attr("result").unwrap().starts_with("completed"), "{:?}", ob.attr("result"));
     // another grid: refused, naming what differs
     let n: usize = c.text.lines().find_map(|l| l.strip_prefix("points = ")).unwrap().trim().parse().unwrap();
-    let grid = numerical_relativity::runfile::parse(&c.text.replacen(&format!("points = {n}"), &format!("points = {}", n + 4), 1)).unwrap();
+    let grid = numerical_relativity::run::runfile::parse(&c.text.replacen(&format!("points = {n}"), &format!("points = {}", n + 4), 1)).unwrap();
     let e = run_with(&grid, name, &dir.join("grid"), &[], &RunOptions::default().branch_from(Some(ck.clone())), |_| {}).unwrap_err();
     assert!(e.contains("cannot branch from this checkpoint") && e.contains("[grid]"), "{e}");
     let _ = std::fs::remove_dir_all(&dir);

@@ -4,9 +4,9 @@
 //! the horizon, which settles near r ≈ 0.8–1 in these coordinates).
 //!
 //!     cargo run --release -p numerical-relativity --example schwarzschild_puncture -- [n] [half] [t_end]
-use numerical_relativity::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
-use numerical_relativity::z4c::{Z4cParams, Z_ALPHA};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z_ALPHA};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 fn main() {
     let a: Vec<f64> = std::env::args().skip(1).filter_map(|s| s.parse().ok()).collect();

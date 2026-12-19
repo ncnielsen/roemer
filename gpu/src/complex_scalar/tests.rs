@@ -1,8 +1,8 @@
 use crate::{gpu_available, verify_matter, GpuZ4c, Storage};
-use numerical_relativity::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
-use numerical_relativity::complex_scalar::{ComplexScalarField, Potential};
-use numerical_relativity::z4c::Z4cParams;
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
+use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
+use numerical_relativity::spacetime::z4c::Z4cParams;
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 /// A boosted boson star of `potential` and amplitude `a`, off centre and with a phase, on a grid of n points (spacing
@@ -31,7 +31,7 @@ fn gpu_complex_scalar_rhs_matches_cpu() {
     }
     for (pot, a) in potentials() {
         let g = star_grid(pot, a, 21, 0.6);
-        for (label, p) in [("Z4c", Z4cParams::default()), ("CCZ4", Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Ccz4).with_damping(0.1, 0.0))] {
+        for (label, p) in [("Z4c", Z4cParams::default()), ("CCZ4", Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Ccz4).with_damping(0.1, 0.0))] {
             let (d, s) = verify_matter(&ComplexScalarField::new(pot), &g, &p, 0.1).unwrap();
             println!("GF26 {} ({label}): max |CPU − GPU| right-hand side = {d:.1e} (scale {s:.2e})", pot.name());
             assert_eq!(d, 0.0, "{} ({label}): the GPU right-hand side differs from the processor's", pot.name());
@@ -61,7 +61,7 @@ fn gpu_complex_scalar_evolution_matches_cpu() {
         let mut out = vec![0.0; g.raw().len()];
         gz.download_state(&mut out).unwrap();
         let nd = g.raw().iter().zip(&out).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
-        let n_charge = numerical_relativity::complex_scalar::noether_charge(&g);
+        let n_charge = numerical_relativity::fields::complex_scalar::noether_charge(&g);
         println!("GF27 {}: {steps} RK4 steps, {nd} of {} values differ (N = {n_charge:.6})", pot.name(), out.len());
         assert_eq!(nd, 0, "{}: the GPU evolution differs from the processor's", pot.name());
     }
@@ -72,8 +72,8 @@ fn gpu_complex_scalar_evolution_matches_cpu() {
 /// resumed on the GPU.
 #[test]
 fn gpu_boson_star_run_file_matches_cpu() {
-    use numerical_relativity::output::RunOutput;
-    use numerical_relativity::runner::{run_with, RunOptions};
+    use numerical_relativity::run::output::RunOutput;
+    use numerical_relativity::run::runner::{run_with, RunOptions};
     if !gpu_available() {
         println!("GR28 skipped: no GPU device");
         return;
@@ -106,8 +106,8 @@ every = 0.4
 radius = 6.0
 "#;
     let base = std::env::temp_dir().join(format!("nr_gpu_boson_{}", std::process::id()));
-    let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
-    let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 1.2", "t_end = 1.2\ndevice = \"gpu\"")).unwrap();
+    let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
+    let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 1.2", "t_end = 1.2\ndevice = \"gpu\"")).unwrap();
     let opts = crate::gpu_options();
     let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
     run_with(&cpu_rf, "bs", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

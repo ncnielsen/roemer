@@ -8,26 +8,31 @@
 //! harmonic lapse, Gamma-driver or harmonic shift) with fixed, moving and adaptive mesh refinement, black holes and
 //! neutron stars, the standard measurements, and run files that describe any of it.
 //!
-//! - **Evolution:** [`z4c_grid::Z4cGrid`] (fourth-order finite differences, Kreiss–Oliger dissipation,
-//!   Sommerfeld/NewRad boundaries); [`linear`] is Maxwell plus linearised gravity, the linear partner of a run.
-//! - **Mesh refinement:** [`refinement_tree`]: nested boxes, boxes that follow punctures or stars, one chain of
+//! - **Evolution:** [`spacetime::z4c_grid::Z4cGrid`] (fourth-order finite differences, Kreiss–Oliger dissipation,
+//!   Sommerfeld/NewRad boundaries); [`spacetime::linear`] is Maxwell plus linearised gravity, the linear partner of a run.
+//! - **Mesh refinement:** [`mesh::refinement_tree`]: nested boxes, boxes that follow punctures or stars, one chain of
 //!   boxes per object merged when they meet, and adaptive regridding from an error criterion.
-//! - **Matter:** [`matter::Matter`], with [`matter::Maxwell`], a real scalar field and the complex scalar field of boson
-//!   stars ([`complex_scalar`], [`boson_star`]) and the Proca field of Proca stars ([`proca`]) built in. Your own matter (a scalar field, a fluid)
+//! - **Matter:** [`spacetime::matter::Matter`], with [`spacetime::matter::Maxwell`], a real scalar field and the complex scalar field of boson
+//!   stars ([`fields::complex_scalar`], [`initial_data::boson_star`]) and the Proca field of Proca stars ([`fields::proca`]) built in. Your own matter (a scalar field, a fluid)
 //!   implements the trait; on the GPU it also supplies device functions (`numerical_relativity_gpu::GpuMatter`).
-//! - **Fluids:** general-relativistic hydrodynamics in the Valencia formulation on one level ([`fluid3d`]) and on
-//!   refined grids ([`fluid_tree`]), set up from one [`fluid_options::FluidOptions`], with higher-order numerics ([`fluid_scheme`]), piecewise-polytropic equations
-//!   of state ([`eos`]), the atmosphere, hydro-excision and tracer particles ([`tracers`]).
-//! - **Initial data:** [`punctures`] and [`two_punctures`]: black holes (Brill–Lindquist, Bowen–York); [`xcts`]:
+//! - **Fluids:** general-relativistic hydrodynamics in the Valencia formulation on one level ([`hydro::fluid3d`]) and on
+//!   refined grids ([`hydro::fluid_tree`]), set up from one [`hydro::fluid_options::FluidOptions`], with higher-order
+//!   numerics ([`hydro::fluid_scheme`]), equations of state ([`hydro::eos`]: piecewise polytropes, tables), magnetic
+//!   fields ([`hydro::mhd`]), neutrinos ([`hydro::neutrinos`], [`hydro::m1`]), the atmosphere, hydro-excision and tracer
+//!   particles ([`hydro::tracers`]).
+//! - **Initial data:** [`initial_data::punctures`] and [`initial_data::two_punctures`]: black holes (Brill–Lindquist, Bowen–York); [`initial_data::xcts`]:
 //!   the extended conformal thin-sandwich equations for black holes and stars; TOV stars, boosted and superposed;
-//!   binary neutron stars imported from LORENE ([`lorene`]); [`initial_data`]: the conformal constraint solve for
+//!   binary neutron stars imported from LORENE ([`initial_data::lorene`]) and FUKA ([`initial_data::fuka`]);
+//!   [`initial_data::einstein_maxwell`]: the conformal constraint solve for
 //!   given electromagnetic fields.
-//! - **Measuring:** apparent horizons with their spin and multipoles ([`horizon`]); Ψ₄ and its modes on spheres,
-//!   radiated energy and angular momentum ([`psi4`], [`sphere`], [`waveforms`]); ADM mass and angular momentum and
-//!   the Hamiltonian and momentum constraints (methods of [`z4c_grid::Z4cGrid`]); 3D output ([`fields_output`]).
-//! - **Running:** a run file ([`runfile`], TOML) run by [`runner`] (resumable from checkpoints; on the GPU through
-//!   `numerical-relativity-gpu`, bit for bit the processor's results), or [`simulation::Simulation`] advancing an
-//!   [`simulation::Evolver`] with [`simulation::Observer`]s from your own code.
+//! - **Measuring:** apparent horizons with their spin and multipoles ([`analysis::horizon`]); Ψ₄ and its modes on spheres,
+//!   radiated energy and angular momentum ([`analysis::psi4`], [`analysis::sphere`],
+//!   [`analysis::waveforms`]); ADM mass and angular momentum and
+//!   the Hamiltonian and momentum constraints (methods of [`spacetime::z4c_grid::Z4cGrid`]); 3D output
+//!   ([`analysis::fields_output`]).
+//! - **Running:** a run file ([`run::runfile`], TOML) run by [`run::runner`] (resumable from checkpoints; on the GPU through
+//!   `numerical-relativity-gpu`, bit for bit the processor's results), or [`run::simulation::Simulation`]
+//!   advancing an [`run::simulation::Evolver`] with [`run::simulation::Observer`]s from your own code.
 //!
 //! Units: G = c = 1 (Gaussian electromagnetic units).
 //!
@@ -43,78 +48,86 @@
 //! | Γ̃^i (`Z_GAM`) | conformal connection | `Xt1 Xt2 Xt3` |
 //! | α (`Z_ALPHA`), β^i (`Z_BETA`) | lapse, shift | `alp`, `betax …` (ADMBase); `alpha`, `beta1 …` (ML) |
 //! | γ_ij, K_ij (derived) | physical metric, extrinsic curvature | `gxx … gzz`, `kxx … kzz` (ADMBase) |
-//! | [`matter::StressEnergy`] | ρ, S_i, S_ij, S | `eTtt eTtx … eTzz` (TmunuBase, the 4-tensor) |
-//! | [`z4c_grid::ConstraintReport`] | Hamiltonian, momentum constraints | `H`, `M1 M2 M3` |
+//! | [`spacetime::matter::StressEnergy`] | ρ, S_i, S_ij, S | `eTtt eTtx … eTzz` (TmunuBase, the 4-tensor) |
+//! | [`spacetime::z4c_grid::ConstraintReport`] | Hamiltonian, momentum constraints | `H`, `M1 M2 M3` |
 //!
-//! Not yet: magnetic fields and tabulated nuclear equations of state (planned for release 0.10), and one run across
-//! several GPUs. See <https://numericalsolution.com> for the roadmap.
+//! Not yet: one run across several GPUs. See <https://numericalsolution.com> for the roadmap.
 
+//!
+//! ## The modules
+//!
+//! The crate is grouped into a few modules (since 0.10, interface review B9); [`prelude`] brings the common types
+//! into scope with one `use numerical_relativity::prelude::*;`.
+//!
+//! | Module | What is in it |
+//! |---|---|
+//! | [`spacetime`] | the Z4c formulation and gauge ([`spacetime::z4c`]), the grid ([`spacetime::z4c_grid`]), matter coupling ([`spacetime::matter`]), boundaries, linear partner, testbeds |
+//! | [`mesh`] | refinement boxes ([`mesh::refinement_tree`], adaptive regridding), fixed nested boxes ([`mesh::refinement`]) |
+//! | [`hydro`] | fluids on one level and on boxes, equations of state, MHD, neutrinos (leakage, M1), tracers, the rest-mass budget, failure snapshots |
+//! | [`fields`] | Maxwell on a curved slice, the complex scalar field, the Proca field and Proca stars |
+//! | [`initial_data`] | punctures, TwoPunctures, XCTS, boson stars, LORENE and FUKA imports, Einstein–Maxwell data, the Poisson and multigrid solvers |
+//! | [`analysis`] | horizons, Ψ₄, spheres, waveforms, fluxes, wave-zone radiation, 3D output |
+//! | [`run`] | the run loop, run files, the runner and its GPU-facing traits ([`run::runner::Backend`] and the steppers), the registry and extensions, checkpoints, the output file, [`run::simulation`] |
+//! | [`error`] | the crate's [`Error`] |
+//!
+//! **The paths of 0.9 keep working for one release.** `numerical_relativity::z4c_grid::Z4cGrid` still names the same
+//! type as `numerical_relativity::spacetime::z4c_grid::Z4cGrid`: every old top-level module is a deprecated alias of
+//! its new place (hidden from these pages), and goes in 0.11. The four types whose names clashed were renamed, the old
+//! names kept as deprecated aliases: `refinement_tree::Criterion` → [`mesh::refinement_tree::RefineCriterion`],
+//! `tracers::Criterion` → [`hydro::tracers::UnboundCriterion`], `tracers::Sample` → [`hydro::tracers::TracerSample`],
+//! `lorene::Sample` → [`initial_data::lorene::ImportedPoint`], `refinement_tree::Shift` →
+//! [`mesh::refinement_tree::BoxMove`] (the gauge's [`spacetime::z4c::Shift`] keeps its name) and `xcts::ScalarField` →
+//! [`initial_data::xcts::ScalarFn`] (the matter [`spacetime::matter::ScalarField`] keeps its name).
+//!
+//! | 0.9 path | 0.10 path |
+//! |---|---|
+//! | `z4c`, `z4c_grid`, `matter`, `boundary`, `linear`, `testbeds` | `spacetime::…` |
+//! | `refinement_tree`, `refinement` | `mesh::…` |
+//! | `fluid`, `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_scheme`, `fluid_options`, `fluid_budget`, `eos`, `mhd`, `m1`, `neutrinos`, `tracers`, `failure` | `hydro::…` |
+//! | `maxwell`, `complex_scalar`, `proca` | `fields::…` |
+//! | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `poisson`, `multigrid` | `initial_data::…` |
+//! | `initial_data::solve_with_momentum` and the other items of 0.9's `initial_data` | `initial_data::einstein_maxwell::…` |
+//! | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` | `analysis::…` |
+//! | `runfile`, `runner`, `registry`, `checkpoint`, `simulation`, `output`, `extension` | `run::…` |
 
-pub mod boundary;
-/// The checkpoint container of 0.10 (not yet used by the runners).
-pub mod checkpoint;
-/// Boson stars (roadmap 5i): equilibrium solutions, boosted and superposed initial data for the complex scalar field.
-pub mod boson_star;
-/// A complex scalar field as built-in matter (roadmap 5i), its potentials and its Noether charge.
-pub mod complex_scalar;
-/// Equations of state: the Γ-law ideal gas and piecewise polytropes with a thermal part (roadmap 5e).
-pub mod eos;
-/// The crate's error type, [`Error`] (interface review B5).
+pub mod analysis;
 pub mod error;
-pub use error::{Error, Result};
-/// 3D output for ParaView and VisIt (XDMF + HDF5): the `fields` observer.
-pub mod fields_output;
-pub mod flux;
-/// Relativistic perfect fluid, 1D special relativity: the Riemann-problem tests of the numerics.
-pub mod fluid;
-/// Relativistic perfect fluid on a curved slice (Valencia formulation), coupled to Z4c; TOV stars.
-pub mod fluid3d;
-pub mod fluid_budget;
-pub mod fluid_cells;
-/// The fluid's options: equation of state, atmosphere and numerical scheme in one value ([`fluid_options::FluidOptions`]).
-pub mod fluid_options;
-pub mod fluid_scheme;
-pub mod fluid_tree;
-/// Binary-neutron-star initial data imported from FUKA (evaluated by the external tool `fuka-export`; roadmap 0.10).
-pub mod fuka;
-pub mod horizon;
+pub mod fields;
+pub mod hydro;
 pub mod initial_data;
-pub mod linear;
-/// Binary-neutron-star initial data imported from LORENE (evaluated by the external tool `lorene-export`).
-pub mod lorene;
-pub mod m1;
-pub mod matter;
-pub mod output;
-pub mod extension;
-/// The failure snapshot of a stopped refined fluid run: the offending box's state, its parent's and the last fine steps'.
-pub mod failure;
-pub mod maxwell;
-pub mod mhd;
-pub mod multigrid;
-pub mod neutrinos;
-pub mod poisson;
-/// A complex massive vector (Proca) field as built-in matter, its Noether charge, and Proca stars ([`proca::star`]).
-pub mod proca;
-pub mod psi4;
-pub mod punctures;
-pub mod radiation;
-pub mod refinement;
-pub mod refinement_tree;
-pub mod waveforms;
-pub mod registry;
-pub mod runfile;
+pub mod mesh;
+pub mod prelude;
 pub mod run;
-pub mod runner;
-pub mod simulation;
-pub mod sphere;
-pub mod testbeds;
-/// Tracer particles carried by the fluid, with their histories (the `tracers` observer).
-pub mod tracers;
-pub mod two_punctures;
-/// Initial data in the extended conformal thin-sandwich formulation: Newton–Krylov on the coupled system, punctures, matter.
-pub mod xcts;
-pub mod z4c;
-pub mod z4c_grid;
+pub mod spacetime;
+
+pub use error::{Error, Result};
+
+/// The 0.9 top-level modules, each a deprecated alias of its 0.10 place, kept for one release (interface review B9).
+macro_rules! moved {
+    ($($old:ident => $group:ident),* $(,)?) => {$(
+        #[doc(hidden)]
+        #[deprecated(since = "0.10.0", note = "moved into a module group (`spacetime`, `mesh`, `hydro`, `fields`, `initial_data`, `analysis` or `run`; interface review B9): see the crate's documentation; the old path goes in 0.11")]
+        pub mod $old {
+            pub use crate::$group::$old::*;
+        }
+    )*};
+}
+
+moved! {
+    boundary => spacetime, linear => spacetime, matter => spacetime, testbeds => spacetime, z4c => spacetime,
+    z4c_grid => spacetime,
+    refinement => mesh, refinement_tree => mesh,
+    eos => hydro, failure => hydro, fluid => hydro, fluid3d => hydro, fluid_budget => hydro, fluid_cells => hydro,
+    fluid_options => hydro, fluid_scheme => hydro, fluid_tree => hydro, m1 => hydro, mhd => hydro, neutrinos => hydro,
+    tracers => hydro,
+    complex_scalar => fields, maxwell => fields, proca => fields,
+    boson_star => initial_data, fuka => initial_data, lorene => initial_data, multigrid => initial_data,
+    poisson => initial_data, punctures => initial_data, two_punctures => initial_data, xcts => initial_data,
+    fields_output => analysis, flux => analysis, horizon => analysis, psi4 => analysis, radiation => analysis,
+    sphere => analysis, waveforms => analysis,
+    checkpoint => run, extension => run, output => run, registry => run, runfile => run, runner => run,
+    simulation => run,
+}
 
 /// The guide's Rust examples, compiled (and the light ones run) by `cargo test --doc`: the chapters whose examples
 /// use this crate alone (those with the GPU crate are in `numerical-relativity-gpu`, the extension chapter in `roemer`).

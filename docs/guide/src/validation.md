@@ -99,4 +99,4 @@ quantity it cannot measure, and on a quantity without a reference. After an inte
 the new values with `NR_REGRESSION_RECORD=1` (the file keeps its comments), check them, and run once more
 without recording: the second run shows the run-to-run variation the tolerances must cover. With
 `NR_REGRESSION_OUTPUTS=dir1:dir2` the test measures existing outputs (`<run file name>.h5`) instead of running.
-The quantities are computed with the code of the tools (`numerical_relativity::waveforms::analyse` is `roemer waves`).
+The quantities are computed with the code of the tools (`numerical_relativity::analysis::waveforms::analyse` is `roemer waves`).

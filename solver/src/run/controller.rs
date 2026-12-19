@@ -3,7 +3,7 @@
 
 use super::system::{Restore, StepFailure};
 use super::Env;
-use crate::checkpoint::{Checkpoint, Section};
+use crate::run::checkpoint::{Checkpoint, Section};
 
 /// A controller of systems of type `S`.
 pub trait Controller<S: ?Sized> {

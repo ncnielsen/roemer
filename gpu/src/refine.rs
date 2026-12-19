@@ -1,5 +1,5 @@
 //! Mesh refinement on the GPU (release 0.5): [`GpuRefined`] evolves the levels of a
-//! `numerical_relativity::refinement::Refined` hierarchy on the graphics card, equal to the processor
+//! `numerical_relativity::mesh::refinement::Refined` hierarchy on the graphics card, equal to the processor
 //! bit for bit (kernels in `refine.cu`).
 //!
 //! Every level is a [`GpuZ4c`] on one stream, sharing the compiled Z4c kernels: level 0 with its outer
@@ -14,11 +14,11 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
-use numerical_relativity::refinement::{Refined, RESTRICT_MARGIN};
-use numerical_relativity::refinement_tree::RefinedTree;
-use numerical_relativity::runner::RefinedStepper;
-use numerical_relativity::sphere::axis_stencil;
-use numerical_relativity::z4c::Z4cParams;
+use numerical_relativity::mesh::refinement::{Refined, RESTRICT_MARGIN};
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::run::runner::RefinedStepper;
+use numerical_relativity::analysis::sphere::axis_stencil;
+use numerical_relativity::spacetime::z4c::Z4cParams;
 
 /// The kernel source.
 pub const REFINE_SRC: &str = include_str!("refine.cu");
@@ -263,7 +263,7 @@ impl RefinedStepper for GpuRefined {
         self.levels[l].download_state(r.levels[l][0].grid.raw_mut()).map_err(Into::into)
     }
     fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
-        use numerical_relativity::z4c::Z_BETA;
+        use numerical_relativity::spacetime::z4c::Z_BETA;
         for (z, lev) in self.levels.iter().zip(r.levels.iter_mut()) {
             let npts = z.n * z.n * z.n;
             let v = z.gpu.stream.clone_dtoh(&z.u.slice(Z_BETA * npts..(Z_BETA + 3) * npts)).map_err(err)?;
@@ -286,7 +286,7 @@ impl RefinedStepper for GpuRefined {
 mod tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::refinement::nested_cubes;
+    use numerical_relativity::mesh::refinement::nested_cubes;
 
     fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
         let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
@@ -357,8 +357,8 @@ mod tests {
 #[cfg(test)]
 mod run_file_tests {
     use crate::gpu_available;
-    use numerical_relativity::output::RunOutput;
-    use numerical_relativity::runner::{run_with, RunOptions};
+    use numerical_relativity::run::output::RunOutput;
+    use numerical_relativity::run::runner::{run_with, RunOptions};
 
     /// GR2: a black-hole run file with every observer (constraints, horizon, track, adm, psi4 with its
     /// flux) and `device = "gpu"` writes the same series as on the processor, bit for bit, also when
@@ -407,8 +407,8 @@ every = 0.2
 radius = 3.0
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_bh_{}", std::process::id()));
-        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 0.8", "t_end = 0.8\ndevice = \"gpu\"")).unwrap();
+        let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
+        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 0.8", "t_end = 0.8\ndevice = \"gpu\"")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
         run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
@@ -441,8 +441,8 @@ radius = 3.0
 #[cfg(test)]
 mod follow_tests {
     use crate::gpu_available;
-    use numerical_relativity::output::RunOutput;
-    use numerical_relativity::runner::{run_with, RunOptions};
+    use numerical_relativity::run::output::RunOutput;
+    use numerical_relativity::run::runner::{run_with, RunOptions};
 
     /// GR3: boxes that follow a puncture placed off their centre (`follow = 1`): the processor and the
     /// GPU write the same series, bit for bit; the horizon is found around the moved boxes.
@@ -483,8 +483,8 @@ r_in = 1.5
 r_out = 2.2
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_follow_{}", std::process::id()));
-        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 0.6", "t_end = 0.6\ndevice = \"gpu\"")).unwrap();
+        let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
+        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 0.6", "t_end = 0.6\ndevice = \"gpu\"")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg) = (base.join("cpu"), base.join("gpu"));
         run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
@@ -543,8 +543,8 @@ level = 1
 r_out = 6.0
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_adaptive_{}", std::process::id()));
-        let cpu_rf = numerical_relativity::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::runfile::parse(&text.replace("t_end = 1.6", "t_end = 1.6\ndevice = \"gpu\"")).unwrap();
+        let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
+        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 1.6", "t_end = 1.6\ndevice = \"gpu\"")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg) = (base.join("cpu"), base.join("gpu"));
         run_with(&cpu_rf, "bbh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

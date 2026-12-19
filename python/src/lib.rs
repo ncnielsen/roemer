@@ -12,10 +12,10 @@
 //! ([`registry`]), as `roemer` reads them: boson and Proca stars, FUKA data, tabulated equations of state and
 //! `[neutrinos]` parse from Python as from the program.
 use numerical_relativity::Error;
-use numerical_relativity::output::RunOutput;
-use numerical_relativity::registry::Registry;
-use numerical_relativity::runfile::{RunFile, is_run_file, notes, parse_with};
-use numerical_relativity::waveforms::analyse;
+use numerical_relativity::run::output::RunOutput;
+use numerical_relativity::run::registry::Registry;
+use numerical_relativity::run::runfile::{RunFile, is_run_file, notes, parse_with};
+use numerical_relativity::analysis::waveforms::analyse;
 use numpy::{Complex64, PyArray1};
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
@@ -144,7 +144,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
         }
         let g = &rf.grid;
         return Ok(CheckInfo {
-            format: format!("format {}", numerical_relativity::runfile::format_of(text).unwrap_or(numerical_relativity::runfile::FORMAT)),
+            format: format!("format {}", numerical_relativity::run::runfile::format_of(text).unwrap_or(numerical_relativity::run::runfile::FORMAT)),
             kind: initial_data_kind(text),
             description: reg.describe(&rf),
             grid: Some(GridInfo {
@@ -170,7 +170,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
         });
     }
     let extensions = roemer::cli::builtin_extensions();
-    match numerical_relativity::extension::claimant(&extensions, text).map_err(|e| ("run_file", e))? {
+    match numerical_relativity::run::extension::claimant(&extensions, text).map_err(|e| ("run_file", e))? {
         Some(p) => {
             let d = p.check(name, text).map_err(|e| ("run_file", e))?;
             Ok(CheckInfo {
@@ -493,11 +493,11 @@ mod tests {
         let ck = dir.join("checkpoints");
         std::fs::create_dir_all(&ck).unwrap();
         std::fs::write(ck.join("star.ckpt"), b"not a checkpoint").unwrap();
-        let rf = numerical_relativity::runfile::parse(STAR).unwrap();
-        let e = numerical_relativity::runner::run(&rf, "star", &dir, &[], |_| {}).unwrap_err();
+        let rf = numerical_relativity::run::runfile::parse(STAR).unwrap();
+        let e = numerical_relativity::run::runner::run(&rf, "star", &dir, &[], |_| {}).unwrap_err();
         assert_eq!(kind_of(&e), "checkpoint", "{e}");
-        let gpu = numerical_relativity::runfile::parse(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
-        let e = numerical_relativity::runner::run(&gpu, "gpu_star", &dir, &[], |_| {}).unwrap_err();
+        let gpu = numerical_relativity::run::runfile::parse(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
+        let e = numerical_relativity::run::runner::run(&gpu, "gpu_star", &dir, &[], |_| {}).unwrap_err();
         assert_eq!(kind_of(&e), "device", "{e}");
         std::fs::remove_dir_all(&dir).ok();
     }

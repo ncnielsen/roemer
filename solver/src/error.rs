@@ -40,7 +40,7 @@ pub enum Error {
     Numerics { message: String, offending_box: Option<(usize, usize)> },
     /// The operating system refused (a file or folder that cannot be made, read or written).
     Io { message: String, kind: std::io::ErrorKind },
-    /// An inconsistent configuration of a library [`crate::simulation::Simulation`] (`configuration: …`).
+    /// An inconsistent configuration of a library [`crate::run::simulation::Simulation`] (`configuration: …`).
     Config { message: String },
     /// A system or matter the chosen backend cannot run (`unsupported: …`).
     Unsupported { message: String },
@@ -222,8 +222,8 @@ impl From<std::io::Error> for Error {
     }
 }
 
-impl From<crate::checkpoint::Error> for Error {
-    fn from(e: crate::checkpoint::Error) -> Self {
+impl From<crate::run::checkpoint::Error> for Error {
+    fn from(e: crate::run::checkpoint::Error) -> Self {
         Error::Checkpoint { message: e.to_string() }
     }
 }

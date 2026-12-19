@@ -7,15 +7,15 @@
 //!
 //! Record with `ROEMER_GOLDEN_RECORD=1`; an interface change must leave the record as it is.
 
-use numerical_relativity::checkpoint::sha256::{hex, sha256};
-use numerical_relativity::eos::{Eos, Hybrid, PiecewisePolytrope, Tabulated};
-use numerical_relativity::fluid3d::{Atmosphere, FailedRecovery, Fluid3d, Prim5, Tov};
-use numerical_relativity::fluid_options::FluidOptions;
-use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
-use numerical_relativity::fluid_tree::FluidTree;
-use numerical_relativity::refinement_tree::RefinedTree;
-use numerical_relativity::z4c::Z4cParams;
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::run::checkpoint::sha256::{hex, sha256};
+use numerical_relativity::hydro::eos::{Eos, Hybrid, PiecewisePolytrope, Tabulated};
+use numerical_relativity::hydro::fluid3d::{Atmosphere, FailedRecovery, Fluid3d, Prim5, Tov};
+use numerical_relativity::hydro::fluid_options::FluidOptions;
+use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+use numerical_relativity::hydro::fluid_tree::FluidTree;
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::spacetime::z4c::Z4cParams;
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::{Path, PathBuf};
 
 fn record_path() -> PathBuf {
@@ -55,9 +55,9 @@ fn digest_tree(t: &FluidTree) -> String {
 
 /// The equations of state of the record: the Γ-law, a piecewise polytrope with a thermal part, a synthetic table.
 fn eoses() -> Vec<(&'static str, Eos)> {
-    let table: &'static numerical_relativity::eos::tabulated::Table = Box::leak(Box::new(numerical_relativity::eos::tabulated::ideal_gas(2.0, 1e-2, [61, 41, 13])));
+    let table: &'static numerical_relativity::hydro::eos::tabulated::Table = Box::leak(Box::new(numerical_relativity::hydro::eos::tabulated::ideal_gas(2.0, 1e-2, [61, 41, 13])));
     vec![
-        ("gamma2", Eos::from(numerical_relativity::eos::GammaLaw { gamma: 2.0 })),
+        ("gamma2", Eos::from(numerical_relativity::hydro::eos::GammaLaw { gamma: 2.0 })),
         ("hybrid", Eos::from(Hybrid { cold: PiecewisePolytrope::new(100.0, &[2.0], &[]).unwrap(), gamma_th: 1.75 })),
         ("table", Eos::from(Tabulated::new(table, 1e-3, -1.0))),
     ]
@@ -155,12 +155,12 @@ fn tree_cases() -> Vec<(String, String)> {
         let opts = FluidOptions::new(eos, 1e-10).with_reconstruction(Reconstruction::WenoZ).with_failed_recovery(FailedRecovery::KeepDensity);
         run(format!("tree:{en}/coupled"), opts, false, &mut out, &|_| {});
     }
-    let gamma = FluidOptions::new(numerical_relativity::eos::GammaLaw::new(2.0), 1e-10);
-    run("tree:gamma2/mhd".into(), gamma, true, &mut out, &|f| f.enable_mhd(numerical_relativity::mhd::MhdParams::new(0.5), |x, p| [-x[1] * 1e-3 * p, x[0] * 1e-3 * p, 0.0]).unwrap());
-    run("tree:gamma2/mhd/coupled".into(), gamma.with_scheme(schemes()[1].1), false, &mut out, &|f| f.enable_mhd(numerical_relativity::mhd::MhdParams::plain(0.5), |x, p| [-x[1] * 1e-3 * p, x[0] * 1e-3 * p, 0.0]).unwrap());
+    let gamma = FluidOptions::new(numerical_relativity::hydro::eos::GammaLaw::new(2.0), 1e-10);
+    run("tree:gamma2/mhd".into(), gamma, true, &mut out, &|f| f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(0.5), |x, p| [-x[1] * 1e-3 * p, x[0] * 1e-3 * p, 0.0]).unwrap());
+    run("tree:gamma2/mhd/coupled".into(), gamma.with_scheme(schemes()[1].1), false, &mut out, &|f| f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::plain(0.5), |x, p| [-x[1] * 1e-3 * p, x[0] * 1e-3 * p, 0.0]).unwrap());
     let table = eoses()[2].1;
     run("tree:table/leakage".into(), FluidOptions::new(table, 1e-10), true, &mut out, &|f| {
-        f.enable_leakage(numerical_relativity::neutrinos::Leakage { initial_sweeps: 16, ..Default::default() }).unwrap();
+        f.enable_leakage(numerical_relativity::hydro::neutrinos::Leakage { initial_sweeps: 16, ..Default::default() }).unwrap();
     });
     out
 }

@@ -1,7 +1,7 @@
 //! What the loop evolves: the [`System`] trait and what it hands to observers and controllers.
 
 use super::Env;
-use crate::checkpoint::{Checkpoint, Section};
+use crate::run::checkpoint::{Checkpoint, Section};
 
 /// The kinds of system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
