@@ -18,3 +18,4 @@ One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <w
 2026-12-19 07:06  laptop  feat/gh-excision  intermediate state pushed (96665c8, GH + excision, helper still working) so the iconia session can read it for Task A; don't build on it until the 'done' line
 2026-12-19 07:12  laptop  fix/fluid-prolong-order  done (e1cf02f): MC prolongation as the run-file default (Breaking), WENO-Z at refinement boundaries 1.47 → 2.21; suite queued
 2026-12-19 07:13  laptop  feat/gh-excision  relayed the iconia question to the GH helper (generic point kernel + field count for sGB's 26 fields); the tolerance question goes to the Author
+2026-12-19 07:50  laptop  port/out-of-core  done (f4c6381): out-of-core star trees on the new loop incl. MHD/M1/tables; memory model fixed (16.43 GB vs 16 388 MiB measured = 17.2 GB: model ~0.8 GB low); suite queued
