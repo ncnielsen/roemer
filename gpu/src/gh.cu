@@ -381,3 +381,13 @@ extern "C" __global__ void gh_restrict(double* __restrict__ parent, const double
     int f = (int)(t % GH_NF);
     parent[dst[i] * GH_NF + f] = child[src[i] * GH_NF + f];
 }
+
+// Simple excision (GhGrid::rhs): rhs(pts[i]) = w[2i]·rhs(src[2i]) + w[2i+1]·rhs(src[2i+1]) (all fields). The
+// sources are points with centred stencils, never copied themselves.
+extern "C" __global__ void gh_copy(double* __restrict__ rhs, const long* __restrict__ pts, const long* __restrict__ src, const double* __restrict__ w, long count) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= count * GH_NF) return;
+    long i = t / GH_NF;
+    int f = (int)(t % GH_NF);
+    rhs[pts[i] * GH_NF + f] = w[2 * i] * rhs[src[2 * i] * GH_NF + f] + w[2 * i + 1] * rhs[src[2 * i + 1] * GH_NF + f];
+}

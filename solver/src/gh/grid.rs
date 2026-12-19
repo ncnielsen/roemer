@@ -6,6 +6,73 @@
 //! at `origin + (i − (n−1)/2)·h`.
 
 use super::equations::{rhs_point, GhDerivs, GhParams, G, H, NF, Q};
+
+/// The most fields per point a grid holds ([`PointKernel::nf`]).
+pub const MAX_FIELDS: usize = 32;
+/// The most fields with second derivatives ([`PointKernel::second_order`]).
+pub const MAX_SECOND: usize = 12;
+
+/// The derivatives a [`PointKernel`] gets at a point: the first derivatives of every field (`d1[axis][field]`) and the
+/// second derivatives of the leading [`PointKernel::second_order`] fields (`d2[pair][field]`, pairs xx, xy, xz, yy, yz,
+/// zz), by the grid's stencils (centred, or biased/one-sided at the excision surface).
+#[derive(Clone, Copy, Debug)]
+pub struct PointDerivs {
+    pub d1: [[f64; MAX_FIELDS]; 3],
+    pub d2: [[f64; MAX_SECOND]; 6],
+}
+
+/// What a grid evolves: the right-hand side at a point. The GH system is [`GhKernel`]; another system on the same
+/// grids, refinement and excision (scalar–Gauss–Bonnet: the metric fields first, then its own) implements this.
+pub trait PointKernel: Sync {
+    /// Fields per point (at most [`MAX_FIELDS`]); the grid's must match.
+    fn nf(&self) -> usize;
+    /// The leading fields whose second derivatives the kernel needs (at most [`MAX_SECOND`]).
+    fn second_order(&self) -> usize;
+    /// The leading fields that get Kreiss–Oliger dissipation.
+    fn dissipated(&self) -> usize;
+    /// The time derivatives at a point (`out`: nf values).
+    fn rhs(&self, u: &[f64], d: &PointDerivs, out: &mut [f64]);
+}
+
+/// The GH system as a [`PointKernel`]: 24 fields, second derivatives of the 10 metric components, dissipation on ψ and Q.
+pub struct GhKernel<'a>(pub &'a GhParams);
+
+impl GhKernel<'_> {
+    /// The GH derivatives from the generic ones.
+    pub fn derivs(d: &PointDerivs) -> GhDerivs {
+        let mut g = GhDerivs::default();
+        for a in 0..3 {
+            for c in 0..10 {
+                g.dg[a][c] = d.d1[a][G + c];
+                g.dq[a][c] = d.d1[a][Q + c];
+            }
+            for c in 0..4 {
+                g.dh[a][c] = d.d1[a][H + c];
+            }
+        }
+        for k in 0..6 {
+            for c in 0..10 {
+                g.ddg[k][c] = d.d2[k][G + c];
+            }
+        }
+        g
+    }
+}
+
+impl PointKernel for GhKernel<'_> {
+    fn nf(&self) -> usize {
+        NF
+    }
+    fn second_order(&self) -> usize {
+        10
+    }
+    fn dissipated(&self) -> usize {
+        H
+    }
+    fn rhs(&self, u: &[f64], d: &PointDerivs, out: &mut [f64]) {
+        out.copy_from_slice(&rhs_point(u, &Self::derivs(d), self.0));
+    }
+}
 use super::excision::{self, Excision, Geometry, Refill};
 use super::stencils::{self, Stencil, ACTIVE, FULL};
 use rayon::prelude::*;
@@ -25,6 +92,14 @@ pub enum GhBoundary {
     Fixed,
 }
 
+/// One copied time derivative of simple excision: rhs(point) = w[0]·rhs(src[0]) + w[1]·rhs(src[1]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RhsCopy {
+    pub point: usize,
+    pub src: [usize; 2],
+    pub w: [f64; 2],
+}
+
 /// A grid of the GH fields.
 #[derive(Clone)]
 pub struct GhGrid {
@@ -34,7 +109,18 @@ pub struct GhGrid {
     /// Global position of the centre (non-periodic) or of point 0 (periodic).
     pub origin: [f64; 3],
     data: Vec<f64>,
+    /// Fields per point (24 for GH) and their flat values (radiative band, deep excised points).
+    nf: usize,
+    flat: Vec<f64>,
     excision: Option<Excision>,
+    /// "Simple excision" (Alcubierre & Brügmann 2001, PRD 63, 104006, gr-qc/0008067, Sec. III: "copies the time
+    /// derivative of every field at the boundary from its value one grid-point out along the normal direction ... at
+    /// edges and corners ... the diagonal"): the points next to the sphere (those without two evolved points on both
+    /// sides along some axis) take the time derivatives of the first point with centred stencils along their outward
+    /// diagonal. The default; false: one-sided differences there.
+    copy_rhs: bool,
+    /// The copies.
+    copies: Vec<RhsCopy>,
     /// Availability codes (with an excision), see [`stencils`].
     codes: Option<Vec<u32>>,
     refills: Vec<Refill>,
@@ -44,12 +130,26 @@ impl GhGrid {
     /// A cubic grid of n³ points with spacing h centred on `origin` (n > 2·BAND + 4).
     pub fn new(n: usize, h: f64, boundary: GhBoundary, origin: [f64; 3]) -> Self {
         assert!(boundary == GhBoundary::Periodic || n > 2 * BAND + 4, "a GH grid needs more than {} points", 2 * BAND + 4);
-        Self { dims: [n; 3], h, boundary, origin, data: vec![0.0; n * n * n * NF], excision: None, codes: None, refills: Vec::new() }
+        Self { dims: [n; 3], h, boundary, origin, data: vec![0.0; n * n * n * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copies: Vec::new(), codes: None, refills: Vec::new() }
     }
 
     /// A periodic box of `dims` points (the testbeds' channel: [50ρ, 1, 1]); point 0 at the origin.
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
-        Self { dims, h, boundary: GhBoundary::Periodic, origin: [0.0; 3], data: vec![0.0; dims[0] * dims[1] * dims[2] * NF], excision: None, codes: None, refills: Vec::new() }
+        Self { dims, h, boundary: GhBoundary::Periodic, origin: [0.0; 3], data: vec![0.0; dims[0] * dims[1] * dims[2] * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copies: Vec::new(), codes: None, refills: Vec::new() }
+    }
+
+    /// The same grid holding `nf` fields per point with flat values `flat` (zeroed): for another [`PointKernel`].
+    pub fn with_fields(mut self, flat: Vec<f64>) -> Self {
+        assert!(!flat.is_empty() && flat.len() <= MAX_FIELDS, "at most {MAX_FIELDS} fields");
+        self.nf = flat.len();
+        self.data = vec![0.0; self.npts() * self.nf];
+        self.flat = flat;
+        self
+    }
+
+    /// Fields per point.
+    pub fn nf(&self) -> usize {
+        self.nf
     }
 
     pub fn dims(&self) -> [usize; 3] {
@@ -112,15 +212,22 @@ impl GhGrid {
 
     /// The values at a point.
     pub fn at(&self, ix: usize, iy: usize, iz: usize) -> &[f64] {
-        let b = self.index(ix, iy, iz) * NF;
-        &self.data[b..b + NF]
+        let b = self.index(ix, iy, iz) * self.nf;
+        &self.data[b..b + self.nf]
     }
 
     /// Set every point from `f(x)` (global coordinates) = the [`NF`] fields.
     pub fn fill(&mut self, f: impl Fn([f64; 3]) -> [f64; NF] + Sync) {
+        assert_eq!(self.nf, NF, "fill takes the GH fields; use fill_with");
+        self.fill_with(|x, row| row.copy_from_slice(&f(x)));
+    }
+
+    /// Set every point: `f(x, row)` writes the nf fields at x (global coordinates).
+    pub fn fill_with(&mut self, f: impl Fn([f64; 3], &mut [f64]) + Sync) {
         let [_, ny, nz] = self.dims;
         let pts: Vec<[f64; 3]> = (0..self.npts()).map(|p| self.point(p / (ny * nz), (p / nz) % ny, p % nz)).collect();
-        self.data.par_chunks_mut(NF).zip(pts.par_iter()).for_each(|(row, x)| row.copy_from_slice(&f(*x)));
+        let nf = self.nf;
+        self.data.par_chunks_mut(nf).zip(pts.par_iter()).for_each(|(row, x)| f(*x, row));
     }
 
     /// Excise the sphere (or stop excising with None); refills the excised shell from the evolved points.
@@ -131,6 +238,7 @@ impl GhGrid {
                 self.excision = None;
                 self.codes = None;
                 self.refills.clear();
+                self.copies.clear();
             }
             Some(e) => {
                 let geo = self.geometry();
@@ -143,8 +251,31 @@ impl GhGrid {
                 }
                 for p in 0..self.npts() {
                     if codes[p] & ACTIVE == 0 && !refilled[p] {
-                        for f in 0..NF {
-                            self.data[p * NF + f] = Self::flat(f);
+                        for f in 0..self.nf {
+                            self.data[p * self.nf + f] = self.flat[f];
+                        }
+                    }
+                }
+                self.copies.clear();
+                if self.copy_rhs {
+                    let [_, ny, nz] = self.dims;
+                    let full = |c: u32| c & ACTIVE != 0 && (0..3).all(|a| stencils::left(c, a) >= 2 && stencils::right(c, a) >= 2);
+                    for p in 0..self.npts() {
+                        let c = codes[p];
+                        if c & ACTIVE == 0 || full(c) {
+                            continue;
+                        }
+                        let s: [i64; 3] = std::array::from_fn(|a| if stencils::left(c, a) < 2 { 1 } else if stencils::right(c, a) < 2 { -1 } else { 0 });
+                        let idx = [p / (ny * nz), (p / nz) % ny, p % nz];
+                        let at = |k: i64| -> Option<usize> {
+                            let j: [i64; 3] = std::array::from_fn(|a| idx[a] as i64 + k * s[a]);
+                            (0..3).all(|a| j[a] >= BAND as i64 && j[a] + (BAND as i64) < self.dims[a] as i64).then(|| self.index(j[0] as usize, j[1] as usize, j[2] as usize))
+                        };
+                        let src = (1..=4i64).find(|&k| at(k).is_some_and(|q| full(codes[q])));
+                        let cp = src.and_then(|k| at(k)).map(|q1| RhsCopy { point: p, src: [q1, q1], w: [1.0, 0.0] });
+                        match cp {
+                            Some(c) => self.copies.push(c),
+                None => return Err(format!("excision: no full point inward of {:?}", self.point(idx[0], idx[1], idx[2]))),
                         }
                     }
                 }
@@ -156,10 +287,29 @@ impl GhGrid {
         Ok(())
     }
 
+    /// Choose simple excision (copied time derivatives at the surface's points) or one-sided differences.
+    pub fn set_copy_rhs(&mut self, on: bool) -> Result<(), String> {
+        self.copy_rhs = on;
+        let e = self.excision;
+        if e.is_some() {
+            self.set_excision(e)?;
+        }
+        Ok(())
+    }
+
+    pub fn copy_rhs(&self) -> bool {
+        self.copy_rhs
+    }
+
+    /// The copied time derivatives of simple excision.
+    pub fn copy_list(&self) -> &[RhsCopy] {
+        &self.copies
+    }
+
     /// Refill the excised shell (after a step).
     pub fn refill(&mut self) {
         let r = std::mem::take(&mut self.refills);
-        excision::apply_refills(&mut self.data, NF, &r);
+        excision::apply_refills(&mut self.data, self.nf, &r);
         self.refills = r;
     }
 
@@ -182,7 +332,7 @@ impl GhGrid {
     fn apply(&self, s: &Stencil, idx: [usize; 3], a: usize, f: usize) -> f64 {
         let mut v = 0.0;
         for k in 0..s.len {
-            v += s.w[k] * self.data[self.nb(idx, a, s.off[k]) * NF + f];
+            v += s.w[k] * self.data[self.nb(idx, a, s.off[k]) * self.nf + f];
         }
         v
     }
@@ -192,43 +342,46 @@ impl GhGrid {
         self.codes.as_ref().map_or(FULL, |c| c[p])
     }
 
-    /// The derivatives at an evolved point.
-    pub fn derivs(&self, ix: usize, iy: usize, iz: usize) -> GhDerivs {
+    /// The derivatives at an evolved point: first derivatives of every field, second derivatives of the leading
+    /// `second` fields (mixed ones as the first derivative along a, stencil of this point, of the first derivative
+    /// along b, stencil of each point it reaches).
+    pub fn point_derivs(&self, ix: usize, iy: usize, iz: usize, second: usize) -> PointDerivs {
         let idx = [ix, iy, iz];
         let p = self.index(ix, iy, iz);
         let code = self.code(p);
         let i12h = 1.0 / (12.0 * self.h);
         let i12h2 = 1.0 / (12.0 * self.h * self.h);
-        let mut d = GhDerivs::default();
+        let mut d = PointDerivs { d1: [[0.0; MAX_FIELDS]; 3], d2: [[0.0; MAX_SECOND]; 6] };
         for a in 0..3 {
             let s1 = stencils::first(stencils::left(code, a), stencils::right(code, a));
             let s2 = stencils::second(stencils::left(code, a), stencils::right(code, a));
-            for c in 0..10 {
-                d.dg[a][c] = self.apply(s1, idx, a, G + c) * i12h;
-                d.dq[a][c] = self.apply(s1, idx, a, Q + c) * i12h;
-                d.ddg[super::equations::SYM3[a][a]][c] = self.apply(s2, idx, a, G + c) * i12h2;
+            for c in 0..self.nf {
+                d.d1[a][c] = self.apply(s1, idx, a, c) * i12h;
             }
-            for c in 0..4 {
-                d.dh[a][c] = self.apply(s1, idx, a, H + c) * i12h;
+            for c in 0..second {
+                d.d2[super::equations::SYM3[a][a]][c] = self.apply(s2, idx, a, c) * i12h2;
             }
         }
-        // mixed: the first derivative along a (stencil of this point) of the first derivative along b (stencil of
-        // each point it reaches)
         for (a, b) in [(0usize, 1usize), (0, 2), (1, 2)] {
             let sa = stencils::first(stencils::left(code, a), stencils::right(code, a));
-            for c in 0..10 {
+            for c in 0..second {
                 let mut v = 0.0;
                 for k in 0..sa.len {
                     let q = self.nb(idx, a, sa.off[k]);
                     let qi = [q / (self.dims[1] * self.dims[2]), (q / self.dims[2]) % self.dims[1], q % self.dims[2]];
                     let cq = self.code(q);
                     let sb = stencils::first(stencils::left(cq, b), stencils::right(cq, b));
-                    v += sa.w[k] * (self.apply(sb, qi, b, G + c) * i12h);
+                    v += sa.w[k] * (self.apply(sb, qi, b, c) * i12h);
                 }
-                d.ddg[super::equations::SYM3[a][b]][c] = v * i12h;
+                d.d2[super::equations::SYM3[a][b]][c] = v * i12h;
             }
         }
         d
+    }
+
+    /// The GH derivatives at an evolved point.
+    pub fn derivs(&self, ix: usize, iy: usize, iz: usize) -> GhDerivs {
+        GhKernel::derivs(&self.point_derivs(ix, iy, iz, 10))
     }
 
     /// Evolved index range along an axis.
@@ -239,13 +392,21 @@ impl GhGrid {
         }
     }
 
-    /// The right-hand side (point-major, like the data). Public as the reference for the GPU port.
+    /// The right-hand side of the GH system (point-major, like the data). Public as the reference for the GPU port.
     pub fn rhs(&self, params: &GhParams, eps_ko: f64) -> Vec<f64> {
+        self.rhs_kernel(&GhKernel(params), eps_ko)
+    }
+
+    /// The right-hand side of any [`PointKernel`] (its nf must be the grid's).
+    pub fn rhs_kernel(&self, kernel: &dyn PointKernel, eps_ko: f64) -> Vec<f64> {
+        let nf = self.nf;
+        assert_eq!(kernel.nf(), nf, "the kernel's field count is not the grid's");
+        let (second, dissipated) = (kernel.second_order(), kernel.dissipated());
         let [_, ny, nz] = self.dims;
         let ranges = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
         let mut rhs = vec![0.0; self.data.len()];
         let scale = eps_ko / (64.0 * self.h);
-        rhs.par_chunks_mut(ny * nz * NF).enumerate().for_each(|(ix, slab)| {
+        rhs.par_chunks_mut(ny * nz * nf).enumerate().for_each(|(ix, slab)| {
             if !ranges[0].contains(&ix) {
                 return;
             }
@@ -256,18 +417,17 @@ impl GhGrid {
                     if code & ACTIVE == 0 {
                         continue;
                     }
-                    let d = self.derivs(ix, iy, iz);
-                    let r = rhs_point(&self.data[p * NF..p * NF + NF], &d, params);
-                    let row = &mut slab[(iy * nz + iz) * NF..(iy * nz + iz + 1) * NF];
-                    row.copy_from_slice(&r);
+                    let d = self.point_derivs(ix, iy, iz, second);
+                    let row = &mut slab[(iy * nz + iz) * nf..(iy * nz + iz + 1) * nf];
+                    kernel.rhs(&self.data[p * nf..p * nf + nf], &d, row);
                     if eps_ko != 0.0 {
                         let idx = [ix, iy, iz];
                         // σ h⁵ (D₊D₋)³/64 along the axes with three evolved points on both sides; ψ and Q only
-                        for (f, rv) in row.iter_mut().enumerate().take(H) {
+                        for (f, rv) in row.iter_mut().enumerate().take(dissipated) {
                             let mut s = 0.0;
                             for a in 0..3 {
                                 if stencils::left(code, a) == 3 && stencils::right(code, a) == 3 {
-                                    let v = |k: i32| self.data[self.nb(idx, a, k) * NF + f];
+                                    let v = |k: i32| self.data[self.nb(idx, a, k) * nf + f];
                                     s += v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
                                 }
                             }
@@ -277,6 +437,11 @@ impl GhGrid {
                 }
             }
         });
+        for c in &self.copies {
+            for f in 0..nf {
+                rhs[c.point * nf + f] = c.w[0] * rhs[c.src[0] * nf + f] + c.w[1] * rhs[c.src[1] * nf + f];
+            }
+        }
         if self.boundary == GhBoundary::Radiative {
             self.radiative_rhs(&mut rhs);
         }
@@ -306,7 +471,7 @@ impl GhGrid {
                     let x: [f64; 3] = std::array::from_fn(|a| (idx[a] as f64 - 0.5 * (self.dims[a] as f64 - 1.0)) * self.h);
                     let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
                     let p = self.index(ix, iy, iz);
-                    for f in 0..NF {
+                    for f in 0..self.nf {
                         let mut adv = 0.0;
                         for a in 0..3 {
                             let l = idx[a].min(3) as u32;
@@ -314,7 +479,7 @@ impl GhGrid {
                             let s = stencils::first(l, rr);
                             adv += x[a] / r * (self.apply(s, idx, a, f) * i12h);
                         }
-                        rhs[p * NF + f] = -adv - (self.data[p * NF + f] - Self::flat(f)) / r;
+                        rhs[p * self.nf + f] = -adv - (self.data[p * self.nf + f] - self.flat[f]) / r;
                     }
                 }
             }
@@ -323,19 +488,24 @@ impl GhGrid {
 
     /// One RK4 step; `stage(grid, frac)` sets values from outside after each stage (frac of the step: ½, ½, 1, 1),
     /// e.g. a refined box's band from its parent. The excised shell is refilled at the end.
-    pub fn step_rk4_with(&mut self, dt: f64, params: &GhParams, eps_ko: f64, mut stage: impl FnMut(&mut GhGrid, f64)) {
+    pub fn step_rk4_with(&mut self, dt: f64, params: &GhParams, eps_ko: f64, stage: impl FnMut(&mut GhGrid, f64)) {
+        self.step_kernel_with(dt, &GhKernel(params), eps_ko, stage);
+    }
+
+    /// [`Self::step_rk4_with`] for any [`PointKernel`].
+    pub fn step_kernel_with(&mut self, dt: f64, kernel: &dyn PointKernel, eps_ko: f64, mut stage: impl FnMut(&mut GhGrid, f64)) {
         let y0 = self.data.clone();
         let set = |g: &mut GhGrid, k: &[f64], c: f64| g.data.par_iter_mut().zip(y0.par_iter()).zip(k.par_iter()).for_each(|((v, y), k)| *v = y + c * k);
-        let k1 = self.rhs(params, eps_ko);
+        let k1 = self.rhs_kernel(kernel, eps_ko);
         set(self, &k1, 0.5 * dt);
         stage(self, 0.5);
-        let k2 = self.rhs(params, eps_ko);
+        let k2 = self.rhs_kernel(kernel, eps_ko);
         set(self, &k2, 0.5 * dt);
         stage(self, 0.5);
-        let k3 = self.rhs(params, eps_ko);
+        let k3 = self.rhs_kernel(kernel, eps_ko);
         set(self, &k3, dt);
         stage(self, 1.0);
-        let k4 = self.rhs(params, eps_ko);
+        let k4 = self.rhs_kernel(kernel, eps_ko);
         self.data.par_iter_mut().enumerate().for_each(|(i, v)| *v = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
         stage(self, 1.0);
         self.refill();
@@ -346,7 +516,8 @@ impl GhGrid {
         self.step_rk4_with(dt, params, eps_ko, |_, _| {});
     }
 
-    /// The constraint C_a = H_a + Γ_a at every evolved interior point (NaN elsewhere): 4 values per point.
+    /// The constraint C_a = H_a + Γ_a at every evolved interior point (NaN elsewhere): 4 values per point. (On a
+    /// grid of another kernel the first 24 fields must be the GH ones, as for [`Self::adm_all`] and [`Self::to_z4c`].)
     pub fn constraint_field(&self, params: &GhParams) -> Vec<f64> {
         let [_, ny, nz] = self.dims;
         let ranges = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
@@ -362,7 +533,7 @@ impl GhGrid {
                         continue;
                     }
                     let d = self.derivs(ix, iy, iz);
-                    let c = super::equations::constraint(&self.data[p * NF..p * NF + NF], &d, params);
+                    let c = super::equations::constraint(&self.data[p * self.nf..p * self.nf + self.nf], &d, params);
                     slab[(iy * nz + iz) * 4..(iy * nz + iz) * 4 + 4].copy_from_slice(&c);
                 }
             }
@@ -428,7 +599,7 @@ impl GhGrid {
             .map(|p| {
                 let (ix, iy, iz) = (p / (ny * nz), (p / nz) % ny, p % nz);
                 let d = self.derivs_anywhere(ix, iy, iz);
-                super::equations::adm(&self.data[p * NF..p * NF + NF], &d)
+                super::equations::adm(&self.data[p * self.nf..p * self.nf + self.nf], &d)
             })
             .collect()
     }

@@ -231,7 +231,7 @@ fn constraint_damping_rates_of_gundlach_et_al() {
     let omega = 2.0 * std::f64::consts::PI;
     let gamma0 = 20.0;
     let (slow_n, slow_0) = (10.0 - (100.0 - omega * omega).sqrt(), 20.0 - (400.0 - omega * omega).sqrt());
-    for (comp, ccomp, exact) in [(5usize, 2usize, slow_n), (4, 1, slow_n), (1, 0, slow_0)] {
+    for (comp, ccomp, exact, window) in [(5usize, 2usize, slow_n, [4.0, 6.0]), (4, 1, slow_n, [4.0, 6.0]), (1, 0, slow_0, [9.0, 12.0])] {
         let rho = 2;
         let n = 50 * rho;
         let mut g = GhGrid::new_box([n, 1, 1], 1.0 / n as f64);
@@ -248,14 +248,15 @@ fn constraint_damping_rates_of_gundlach_et_al() {
         };
         let mut t = 0.0;
         let mut at = Vec::new();
-        for target in [4.0, 6.0] {
+        for target in window {
             while t < target - 1e-12 {
                 g.step_rk4(dt, &p, 0.0);
                 t += dt;
             }
             at.push(rms(&g));
         }
-        let rate = (at[0] / at[1]).ln() / 2.0;
+        // C_t is also driven by C_x (Gundlach et al.'s κiω entry), which decays faster: a later window for it
+        let rate = (at[0] / at[1]).ln() / (window[1] - window[0]);
         eprintln!("component {comp}: |C| {at:?}, rate {rate} (Gundlach et al.: {exact})");
         assert!((rate - exact).abs() < 2e-3 * exact, "component {comp}: rate {rate} vs {exact}");
     }
@@ -263,13 +264,20 @@ fn constraint_damping_rates_of_gundlach_et_al() {
 
 /// A Kerr–Schild black hole on one cube of half-width `half` and spacing h, excised inside radius `r_ex` about its
 /// (moving) centre, the outer band set to the exact solution at every stage, evolved to `t_end`: (RMS of
-/// ψ − exact over the evolved points outside r = 2M, RMS of |C| there, the largest |C| RMS seen).
-pub(super) fn run_black_hole(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end: f64, gamma0: f64) -> (f64, f64, f64) {
+/// ψ − exact over the evolved points outside r = 2M, RMS of |C| there, the largest |C| RMS seen, the first |C| RMS
+/// sampled at t ≥ 5M).
+pub(super) fn run_black_hole(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end: f64, gamma0: f64) -> (f64, f64, f64, f64) {
+    run_black_hole_with(ks, half, h, r_ex, t_end, gamma0, true, 0.1, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn run_black_hole_with(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end: f64, gamma0: f64, copy: bool, eps_ko: f64, verbose: bool) -> (f64, f64, f64, f64) {
     use super::excision::Excision;
     use super::grid::{GhBoundary, GhGrid, BAND};
     let n = (2.0 * half / h).round() as usize + 1;
     let mut g = GhGrid::new(n, h, GhBoundary::Fixed, [0.0; 3]);
     g.fill(|x| data::fields(&ks, 0.0, x));
+    g.set_copy_rhs(copy).unwrap();
     g.set_excision(Some(Excision { centre: ks.centre(0.0), radius: r_ex })).unwrap();
     let p = GhParams { gamma0, velocity: ks.velocity, ..GhParams::default() };
     let dt = 0.25 * h;
@@ -290,16 +298,43 @@ pub(super) fn run_black_hole(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end
     };
     let outside = |c: [f64; 3]| move |x: [f64; 3]| (0..3).map(|a| (x[a] - c[a]).powi(2)).sum::<f64>() > 4.0;
     let mut worst = 0.0f64;
+    let mut early = f64::NAN;
     let moving = ks.velocity != [0.0; 3];
     for s in 0..steps {
         let t0 = s as f64 * dt;
-        g.step_rk4_with(dt, &p, 0.1, |g, frac| if moving { band(g, t0 + frac * dt) });
+        g.step_rk4_with(dt, &p, eps_ko, |g, frac| if moving { band(g, t0 + frac * dt) });
         if moving {
             g.set_excision(Some(Excision { centre: ks.centre(t0 + dt), radius: r_ex })).unwrap();
         }
         if s % 20 == 19 {
-            worst = worst.max(g.constraint_rms(&p, outside(ks.centre(t0 + dt))));
-            assert!(g.finite(), "not finite at t = {}", t0 + dt);
+            let c = g.constraint_rms(&p, outside(ks.centre(t0 + dt)));
+            if verbose {
+                // where |C| is largest
+                let cf = g.constraint_field(&p);
+                let [_, ny, nz] = g.dims();
+                let (mut best, mut at) = (0.0f64, [0.0; 3]);
+                for q in 0..g.npts() {
+                    let v = &cf[q * 4..q * 4 + 4];
+                    let m = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]).sqrt();
+                    if m > best {
+                        best = m;
+                        at = g.point(q / (ny * nz), (q / nz) % ny, q % nz);
+                    }
+                }
+                let r = (at[0] * at[0] + at[1] * at[1] + at[2] * at[2]).sqrt();
+                eprintln!("  t = {:.2}: |C| {c:e}, max {best:e} at {at:?} (r = {r:.2})", t0 + dt);
+            }
+            worst = worst.max(c);
+            if early.is_nan() && t0 + dt >= 5.0 {
+                early = c;
+            }
+            if !g.finite() {
+                if verbose {
+                    eprintln!("  not finite at t = {}", t0 + dt);
+                    return (f64::NAN, f64::NAN, f64::NAN, f64::NAN);
+                }
+                panic!("not finite at t = {}", t0 + dt);
+            }
         }
     }
     let t = steps as f64 * dt;
@@ -319,41 +354,140 @@ pub(super) fn run_black_hole(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end
         k += 1;
     }
     let cons = g.constraint_rms(&p, keep);
-    ((e2 / (10 * k) as f64).sqrt(), cons, worst.max(cons))
+    ((e2 / (10 * k) as f64).sqrt(), cons, worst.max(cons), early)
 }
 
-/// Schwarzschild in Kerr–Schild coordinates, excised inside r = 1.5M, stays static: the error and the constraint
-/// converge (h = 0.4M, 0.2M, to t = 5M); and a black hole boosted with v = 0.1 through the grid (the excision moving
-/// with it, unexcised points repopulated from the shell) converges too.
+/// Schwarzschild in Kerr–Schild coordinates, excised inside r = 1.5M with simple excision, stays static: the error
+/// and the constraint converge (h = 0.4M, 0.2M, to t = 5M). A black hole boosted with v = 0.1 through the grid (the
+/// excision moving with it, unexcised points repopulated from the shell) converges at fourth order with one-sided
+/// differences over this short time; with simple excision its copied time derivatives are wrong by O(h v ∂²g) and
+/// it converges at first to second order only (documented in the guide).
 #[test]
 fn excised_black_holes_converge() {
-    for ks in [KerrSchild::schwarzschild(1.0), KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2, 0.0, 0.0], velocity: [0.1, 0.0, 0.0] }] {
+    let ks0 = KerrSchild::schwarzschild(1.0);
+    let ks1 = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2, 0.0, 0.0], velocity: [0.1, 0.0, 0.0] };
+    for (ks, copy, min_order) in [(ks0, true, 3.0), (ks1, false, 3.5)] {
         let (mut err, mut cons) = (Vec::new(), Vec::new());
         for h in [0.4, 0.2] {
-            let (e, c, _) = run_black_hole(ks, 4.8, h, 1.5, 5.0, 1.0);
+            let (e, c, _, _) = run_black_hole_with(ks, 4.8, h, 1.5, 5.0, 1.0, copy, 0.1, false);
             err.push(e);
             cons.push(c);
         }
         let (oe, oc) = (orders(&err), orders(&cons));
-        eprintln!("{ks:?}: error {err:?} order {oe:?}; |C| {cons:?} order {oc:?}");
-        assert!(oe[0] > 3.0 && oc[0] > 1.5, "orders {oe:?} {oc:?}");
+        eprintln!("{ks:?} (simple excision {copy}): error {err:?} order {oe:?}; |C| {cons:?} order {oc:?}");
+        assert!(oe[0] > min_order && oc[0] > min_order, "orders {oe:?} {oc:?}");
     }
 }
 
-/// Long-time stability: the excised Schwarzschild black hole (h = 0.4M) to t = 100M with constraint damping γ₀ = 1/M:
-/// the constraint stays bounded (Lindblom et al. 2006, Sec. 5, Fig. 1: stable with damping).
+/// A kernel other than GH on the same grids ([`super::grid::PointKernel`], as scalar–Gauss–Bonnet plugs in): the
+/// scalar wave φ_tt = ∇²φ (fields φ, π = φ_t) on the periodic channel, a plane wave, converging at fourth order.
 #[test]
-#[ignore = "about two minutes"]
-fn excised_schwarzschild_is_stable_for_long_times() {
-    let (e, c, worst) = run_black_hole(KerrSchild::schwarzschild(1.0), 4.8, 0.4, 1.5, 100.0, 1.0);
-    eprintln!("t = 100M: error {e:e}, |C| {c:e}, largest |C| {worst:e}");
-    assert!(c <= 1.5 * worst && worst < 1e-2);
+fn another_point_kernel_on_the_grids() {
+    use super::grid::{GhGrid, PointDerivs, PointKernel};
+    struct Wave;
+    impl PointKernel for Wave {
+        fn nf(&self) -> usize {
+            2
+        }
+        fn second_order(&self) -> usize {
+            1
+        }
+        fn dissipated(&self) -> usize {
+            2
+        }
+        fn rhs(&self, u: &[f64], d: &PointDerivs, out: &mut [f64]) {
+            out[0] = u[1];
+            out[1] = d.d2[0][0] + d.d2[3][0] + d.d2[5][0];
+        }
+    }
+    let k = 2.0 * std::f64::consts::PI;
+    let mut err = Vec::new();
+    for n in [25usize, 50, 100] {
+        let mut g = GhGrid::new_box([n, 1, 1], 1.0 / n as f64).with_fields(vec![0.0, 0.0]);
+        g.fill_with(|x, row| {
+            row[0] = (k * x[0]).sin();
+            row[1] = -k * (k * x[0]).cos();
+        });
+        let dt = 0.25 / n as f64;
+        let steps = (1.0 / dt).round() as usize;
+        for _ in 0..steps {
+            g.step_kernel_with(dt, &Wave, 0.0, |_, _| {});
+        }
+        let t = steps as f64 * dt;
+        err.push((0..n).map(|i| (g.at(i, 0, 0)[0] - (k * (g.point(i, 0, 0)[0] - t)).sin()).abs()).fold(0.0, f64::max));
+    }
+    let o = orders(&err);
+    eprintln!("scalar wave on the GH grid: errors {err:?}, orders {o:?}");
+    assert!(o.iter().all(|v| (3.7..4.4).contains(v)), "{o:?}");
 }
 
+/// Long-time stability: the excised Schwarzschild black hole (h = 0.4M, simple excision inside r = 1.5M) to t = 100M
+/// with constraint damping γ₀ = 1/M: the constraint does not grow (Lindblom et al. 2006, Sec. 5, Fig. 1: with
+/// damping the Kerr–Schild evolutions are stable; Alcubierre & Brügmann 2001: simple excision long-term stable).
+/// One-sided differences at the surface are not: at a point whose outward direction is not along an axis, one of
+/// the characteristic speeds along that axis, −β^x ± N√γ^xx, points into the evolved region from the excised side
+/// in Kerr–Schild coordinates unless r < 2M/3 (they blow up by t ≈ 10M here; `excision_schemes_stability`).
+#[test]
+fn excised_schwarzschild_is_stable_for_long_times() {
+    let (e, c, worst, early) = run_black_hole(KerrSchild::schwarzschild(1.0), 4.8, 0.4, 1.5, 100.0, 1.0);
+    eprintln!("t = 100M: error {e:e}, |C| {c:e} (at t = 5M {early:e}, largest {worst:e})");
+    assert!(c < 1.2 * early && worst < 1.5 * early, "the constraint grew: {early:e} → {c:e} (largest {worst:e})");
+}
+
+/// The convergence measurement of the excised black holes at three resolutions (h = 0.4M, 0.2M, 0.1M, to t = 5M),
+/// printed; the numbers of the guide's table.
+#[test]
+#[ignore = "about an hour"]
+fn excised_black_holes_three_resolutions() {
+    for ks in [KerrSchild::schwarzschild(1.0), KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2, 0.0, 0.0], velocity: [0.1, 0.0, 0.0] }] {
+        let (mut err, mut cons) = (Vec::new(), Vec::new());
+        for h in [0.4, 0.2, 0.1] {
+            let (e, c, _, _) = run_black_hole(ks, 4.8, h, 1.5, 5.0, 1.0);
+            eprintln!("{ks:?} h = {h}: error {e:e}, |C| {c:e}");
+            err.push(e);
+            cons.push(c);
+        }
+        eprintln!("{ks:?}: error orders {:?}; |C| orders {:?}", orders(&err), orders(&cons));
+    }
+}
+
+/// Diagnostic: the static hole with its centre off the grid's points (no symmetry), two resolutions.
+#[test]
+#[ignore = "diagnostic"]
+fn excised_static_off_centre() {
+    let ks = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.13, 0.07, 0.03], velocity: [0.0; 3] };
+    let (mut err, mut cons) = (Vec::new(), Vec::new());
+    for h in [0.4, 0.2] {
+        let (e, c, _, _) = run_black_hole(ks, 4.8, h, 1.5, 5.0, 1.0);
+        err.push(e);
+        cons.push(c);
+    }
+    eprintln!("off centre: error {err:?} {:?}; |C| {cons:?} {:?}", orders(&err), orders(&cons));
+}
+
+/// Diagnostic: the stability of the excision schemes (simple excision, one-sided stencils) and dissipation.
+#[test]
+#[ignore = "diagnostic"]
+fn excision_schemes_stability() {
+    let which: Vec<String> = std::env::var("GH_SCHEMES").unwrap_or("copy:0.1,onesided:0.1".into()).split(',').map(String::from).collect();
+    for w in which {
+        let (s, e) = w.split_once(':').unwrap();
+        eprintln!("scheme {s}, dissipation {e}:");
+        let rex: f64 = std::env::var("GH_REX").map(|v| v.parse().unwrap()).unwrap_or(1.5);
+        let g0: f64 = std::env::var("GH_GAMMA0").map(|v| v.parse().unwrap()).unwrap_or(1.0);
+        let h: f64 = std::env::var("GH_H").map(|v| v.parse().unwrap()).unwrap_or(0.4);
+        let half: f64 = std::env::var("GH_HALF").map(|v| v.parse().unwrap()).unwrap_or(4.8);
+        let v: f64 = std::env::var("GH_V").map(|v| v.parse().unwrap()).unwrap_or(0.0);
+        let t_end: f64 = std::env::var("GH_T").map(|v| v.parse().unwrap()).unwrap_or(40.0);
+        let ks = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2 * (v != 0.0) as u8 as f64, 0.0, 0.0], velocity: [v, 0.0, 0.0] };
+        let r = run_black_hole_with(ks, half, h, rex, t_end, g0, s == "copy", e.parse().unwrap(), true);
+        eprintln!("scheme {s} {e}: {r:?}");
+    }
+}
 /// A GH run file end to end: Schwarzschild (M = 1) on two levels with excision following the horizon, observed by
 /// `constraints` and `horizon`; the horizon is found with M_irr = 1 (to 1%) and the output names the formulation.
 #[test]
-fn a_gh_run_file_runs_and_resumes() {
+fn a_gh_run_file_runs() {
     let text = r#"format = 3
 [grid]
 spacing = 0.4
@@ -400,36 +534,8 @@ every = 0.5
     // bad files are refused with a reason
     assert!(super::runfile::parse(&text.replace("[excision]\nradius = 1.4", "[excision]\nradius = -1.0")).is_err());
     assert!(super::runfile::parse(&text.replace("kind = \"horizon\"", "kind = \"psi4\"")).is_err());
+    assert!(!super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).unwrap().excision.unwrap().copy);
+    assert!(super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"ghost\"")).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The convergence measurement of the excised black holes at three resolutions (h = 0.4M, 0.2M, 0.1M, to t = 5M),
-/// printed; the numbers of the guide's table.
-#[test]
-#[ignore = "about an hour"]
-fn excised_black_holes_three_resolutions() {
-    for ks in [KerrSchild::schwarzschild(1.0), KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2, 0.0, 0.0], velocity: [0.1, 0.0, 0.0] }] {
-        let (mut err, mut cons) = (Vec::new(), Vec::new());
-        for h in [0.4, 0.2, 0.1] {
-            let (e, c, _) = run_black_hole(ks, 4.8, h, 1.5, 5.0, 1.0);
-            eprintln!("{ks:?} h = {h}: error {e:e}, |C| {c:e}");
-            err.push(e);
-            cons.push(c);
-        }
-        eprintln!("{ks:?}: error orders {:?}; |C| orders {:?}", orders(&err), orders(&cons));
-    }
-}
-
-/// Diagnostic: the static hole with its centre off the grid's points (no symmetry), two resolutions.
-#[test]
-#[ignore = "diagnostic"]
-fn excised_static_off_centre() {
-    let ks = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.13, 0.07, 0.03], velocity: [0.0; 3] };
-    let (mut err, mut cons) = (Vec::new(), Vec::new());
-    for h in [0.4, 0.2] {
-        let (e, c, _) = run_black_hole(ks, 4.8, h, 1.5, 5.0, 1.0);
-        err.push(e);
-        cons.push(c);
-    }
-    eprintln!("off centre: error {err:?} {:?}; |C| {cons:?} {:?}", orders(&err), orders(&cons));
-}
