@@ -30,6 +30,7 @@
 //! radius = 1.5             # the excised sphere about the black hole
 //! from_horizon = false     # true: radius = buffer × the horizon's mean radius, centre its centroid, at each search
 //! buffer = 0.75
+//! scheme = "copy"         # simple excision (Alcubierre & Brügmann 2001); "one_sided": one-sided differences
 //! [device]
 //! kind = "cpu"             # or "gpu"
 //! [[observe]]
@@ -75,6 +76,8 @@ impl GhData {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ExcisionSpec {
     pub radius: f64,
+    /// Simple excision (copied time derivatives, the default) or one-sided differences (`scheme = "one_sided"`).
+    pub copy: bool,
     pub from_horizon: bool,
     pub buffer: f64,
 }
@@ -239,8 +242,13 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     let excision = match table(&root, "excision")? {
         None => None,
         Some(e) => {
-            check_keys(e, "excision", &["radius", "from_horizon", "buffer"])?;
-            let spec = ExcisionSpec { radius: num(e, "excision", "radius", None)?, from_horizon: boolean(e, "excision", "from_horizon", false)?, buffer: num(e, "excision", "buffer", Some(0.75))? };
+            check_keys(e, "excision", &["radius", "from_horizon", "buffer", "scheme"])?;
+            let copy = match text(e, "excision", "scheme", "copy")? {
+                "copy" => true,
+                "one_sided" => false,
+                s => return Err(format!("[excision] scheme: '{s}' (copy, one_sided)")),
+            };
+            let spec = ExcisionSpec { radius: num(e, "excision", "radius", None)?, copy, from_horizon: boolean(e, "excision", "from_horizon", false)?, buffer: num(e, "excision", "buffer", Some(0.75))? };
             if data.black_hole().is_none() {
                 return Err("[excision] needs a black hole (initial_data kind = \"kerr_schild\")".into());
             }

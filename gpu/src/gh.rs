@@ -22,7 +22,7 @@ use numerical_relativity::sphere::axis_stencil;
 
 /// The kernel source.
 pub const GH_SRC: &str = include_str!("gh.cu");
-const KERNELS: [&str; 7] = ["gh_rhs", "gh_radiative", "gh_stage", "gh_final", "gh_refill", "gh_band", "gh_restrict"];
+const KERNELS: [&str; 8] = ["gh_rhs", "gh_radiative", "gh_stage", "gh_final", "gh_refill", "gh_band", "gh_restrict", "gh_copy"];
 
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
@@ -42,11 +42,12 @@ struct Kernels {
     refill: CudaFunction,
     band: CudaFunction,
     restrict: CudaFunction,
+    copy: CudaFunction,
 }
 
 fn kernels(gpu: &Gpu) -> Result<Kernels, String> {
     let k = gpu.load_named(GH_SRC, &KERNELS)?;
-    Ok(Kernels { rhs: k.get("gh_rhs")?, radiative: k.get("gh_radiative")?, stage: k.get("gh_stage")?, fin: k.get("gh_final")?, refill: k.get("gh_refill")?, band: k.get("gh_band")?, restrict: k.get("gh_restrict")? })
+    Ok(Kernels { rhs: k.get("gh_rhs")?, radiative: k.get("gh_radiative")?, stage: k.get("gh_stage")?, fin: k.get("gh_final")?, refill: k.get("gh_refill")?, band: k.get("gh_band")?, restrict: k.get("gh_restrict")?, copy: k.get("gh_copy")? })
 }
 
 /// One grid on the device: its state, the RK4 buffers, the availability codes and the refill lists.
@@ -62,10 +63,18 @@ struct DevGrid {
     refill_src: CudaSlice<i64>,
     refill_w: CudaSlice<f64>,
     refills: usize,
+    /// Simple excision: (point, source) of the copied time derivatives.
+    copy_pts: CudaSlice<i64>,
+    copy_src: CudaSlice<i64>,
+    copy_w: CudaSlice<f64>,
+    copies: usize,
 }
 
 impl DevGrid {
     fn new(gpu: &Gpu, g: &GhGrid) -> Result<Self, String> {
+        if g.nf() != NF {
+            return Err(format!("the GPU kernels evolve the GH system's {NF} fields, the grid has {}", g.nf()));
+        }
         let s = &gpu.stream;
         let len = g.raw().len();
         let codes: Vec<u32> = g.codes().map_or_else(|| vec![FULL; g.npts()], |c| c.to_vec());
@@ -73,6 +82,9 @@ impl DevGrid {
         let pts: Vec<i64> = r.iter().map(|x| x.point as i64).collect();
         let src: Vec<i64> = r.iter().flat_map(|x| x.src.iter().map(|&v| v as i64)).collect();
         let w: Vec<f64> = r.iter().flat_map(|x| x.w).collect();
+        let cp: Vec<i64> = g.copy_list().iter().map(|c| c.point as i64).collect();
+        let cs: Vec<i64> = g.copy_list().iter().flat_map(|c| c.src.map(|v| v as i64)).collect();
+        let cw: Vec<f64> = g.copy_list().iter().flat_map(|c| c.w).collect();
         let up_i = |v: &[i64]| if v.is_empty() { s.alloc_zeros::<i64>(1) } else { s.clone_htod(v) };
         Ok(Self {
             dims: g.dims(),
@@ -86,6 +98,10 @@ impl DevGrid {
             refill_src: up_i(&src).map_err(err)?,
             refill_w: if w.is_empty() { s.alloc_zeros::<f64>(1) } else { s.clone_htod(&w) }.map_err(err)?,
             refills: r.len(),
+            copy_pts: up_i(&cp).map_err(err)?,
+            copy_src: up_i(&cs).map_err(err)?,
+            copy_w: if cw.is_empty() { s.alloc_zeros::<f64>(1) } else { s.clone_htod(&cw) }.map_err(err)?,
+            copies: cp.len(),
         })
     }
 
@@ -113,6 +129,17 @@ impl DevGrid {
             b.arg(prm);
             unsafe { b.launch(blocks(npts)) }.map_err(err)?;
         }
+        if self.copies > 0 {
+            let n = self.copies;
+            let count = n as i64;
+            let mut b = gpu.stream.launch_builder(&kr.copy);
+            b.arg(&mut self.k[which]);
+            b.arg(&self.copy_pts);
+            b.arg(&self.copy_src);
+            b.arg(&self.copy_w);
+            b.arg(&count);
+            unsafe { b.launch(blocks(n * NF)) }.map_err(err)?;
+        }
         if self.boundary == GhBoundary::Radiative {
             let mut b = gpu.stream.launch_builder(&kr.radiative);
             b.arg(&self.y);
@@ -129,18 +156,20 @@ impl DevGrid {
 
     /// y = y0 + c·k[which].
     fn stage(&mut self, gpu: &Gpu, kr: &Kernels, which: usize, c: f64) -> Result<(), String> {
-        let len = self.len() as i64;
+        let n = self.len();
+        let len = n as i64;
         let mut b = gpu.stream.launch_builder(&kr.stage);
         b.arg(&self.y0);
         b.arg(&self.k[which]);
         b.arg(&mut self.y);
         b.arg(&c);
         b.arg(&len);
-        unsafe { b.launch(blocks(self.len())) }.map(|_| ()).map_err(err)
+        unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
     }
 
     fn finish(&mut self, gpu: &Gpu, kr: &Kernels, dt: f64) -> Result<(), String> {
-        let len = self.len() as i64;
+        let n = self.len();
+        let len = n as i64;
         let mut b = gpu.stream.launch_builder(&kr.fin);
         b.arg(&self.y0);
         b.arg(&self.k[0]);
@@ -150,21 +179,22 @@ impl DevGrid {
         b.arg(&mut self.y);
         b.arg(&dt);
         b.arg(&len);
-        unsafe { b.launch(blocks(self.len())) }.map(|_| ()).map_err(err)
+        unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
     }
 
     fn refill(&mut self, gpu: &Gpu, kr: &Kernels) -> Result<(), String> {
         if self.refills == 0 {
             return Ok(());
         }
-        let count = self.refills as i64;
+        let n = self.refills;
+        let count = n as i64;
         let mut b = gpu.stream.launch_builder(&kr.refill);
         b.arg(&mut self.y);
         b.arg(&self.refill_pts);
         b.arg(&self.refill_src);
         b.arg(&self.refill_w);
         b.arg(&count);
-        unsafe { b.launch(blocks(self.refills)) }.map(|_| ()).map_err(err)
+        unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
     }
 
     /// One RK4 step ([`GhGrid::step_rk4_with`]); `stage(self, frac)` after each stage.
@@ -518,8 +548,8 @@ mod tests {
         same("GH1 state", cpu.raw(), back.raw());
     }
 
-    /// GH2: a boosted, spinning Kerr–Schild black hole on a radiative cube with excision (one-sided stencils, the
-    /// refilled shell), constraint damping, the damped-wave gauge (the logarithm) and an advected source, 6 steps:
+    /// GH2: a boosted, spinning Kerr–Schild black hole on a radiative cube with excision (one-sided stencils, and
+    /// simple excision), constraint damping, the damped-wave gauge (the logarithm) and an advected source, 6 steps:
     /// bit for bit.
     #[test]
     fn gh2_excised_black_hole_bit_for_bit() {
@@ -529,18 +559,21 @@ mod tests {
         }
         let ks = KerrSchild { mass: 1.0, spin: 0.5, position: [0.0; 3], velocity: [0.1, 0.05, 0.0] };
         let p = GhParams { gamma0: 1.0, mu_l: 0.2, mu_s: 0.3, exponent: 0.5, velocity: ks.velocity };
-        let mut cpu = GhGrid::new(25, 0.3, GhBoundary::Radiative, [0.0; 3]);
-        cpu.fill(|x| data::fields(&ks, 0.0, x));
-        cpu.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.2 })).unwrap();
-        let mut gpu = GpuGhGrid::new(&cpu, &p, 0.2).unwrap();
-        same("GH2 rhs", &cpu.rhs(&p, 0.2), &gpu.rhs().unwrap());
-        for _ in 0..6 {
-            cpu.step_rk4(0.075, &p, 0.2);
-            gpu.step(0.075).unwrap();
+        for copy in [false, true] {
+            let mut cpu = GhGrid::new(25, 0.3, GhBoundary::Radiative, [0.0; 3]);
+            cpu.fill(|x| data::fields(&ks, 0.0, x));
+            cpu.set_copy_rhs(copy).unwrap();
+            cpu.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.2 })).unwrap();
+            let mut gpu = GpuGhGrid::new(&cpu, &p, 0.2).unwrap();
+            same("GH2 rhs", &cpu.rhs(&p, 0.2), &gpu.rhs().unwrap());
+            for _ in 0..6 {
+                cpu.step_rk4(0.075, &p, 0.2);
+                gpu.step(0.075).unwrap();
+            }
+            let mut back = cpu.clone();
+            gpu.download(&mut back).unwrap();
+            same(if copy { "GH2 state, simple excision" } else { "GH2 state, one-sided" }, cpu.raw(), back.raw());
         }
-        let mut back = cpu.clone();
-        gpu.download(&mut back).unwrap();
-        same("GH2 state", cpu.raw(), back.raw());
     }
 
     /// GH3: a refinement tree (three levels, the finest following nothing; excision on all) with a Schwarzschild

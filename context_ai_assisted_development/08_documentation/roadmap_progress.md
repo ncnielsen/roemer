@@ -235,6 +235,10 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
 - [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
       punctures (needed with formulations that do not tolerate the puncture).
+      *19 Dec, branch feat/gh-excision (0.11, with 7b): module `gh::excision`: a sphere inside the horizon not evolved,
+      fourth-order one-sided/biased stencils at its surface, the excised shell refilled by extrapolation, the sphere
+      following the horizon finder (`[excision] from_horizon`) and the boxes following the hole; GPU bit for bit.
+      Open: merging boxes (binaries), excision with Z4c.*
 - [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
       out to null infinity.
 - [x] 2g. *Done 13 Dec for 0.6: the R1 series at three resolutions (studies/orbiting-binary/results/README.md; Study 3):
@@ -656,6 +660,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 7a. Discontinuous Galerkin discretisation (exponential convergence for smooth fields) with a finite-volume
       fallback where shocks form; long, accurate waveforms.
 - [ ] 7b. Generalized harmonic formulation as an option next to Z4c and CCZ4.
+      *19 Dec, branch feat/gh-excision (0.11): module `gh`, second-order GH with constraint damping (Lindblom et al.
+      2006 Eq. 18 = East & Ripley 2021 App. C, the form sGB in modified harmonic gauge extends), damped-wave gauge,
+      refinement with moving boxes, run files `formulation = "gh"`, GPU bit for bit. Gauge wave order 4.00, Gundlach
+      et al. 2005 damping rates reproduced to 6 digits (D33). See the guide chapter.*
 - [ ] 7c. Constraint-preserving, absorbing outer boundary conditions (Z4c and generalized harmonic).
       *14 Dec: first attempt (Hilditch et al. 2013 conditions on the cubic boundary, radial normal, extrapolated ghosts) on
       branch exp/cpbc-7c: consistent (1.7%/0.76%/0.29% against the exact ∂ₜÃ), but 2–4× more constraint violation than

@@ -65,6 +65,7 @@ pub fn build(rf: &GhRunFile) -> Result<GhTree, String> {
         u
     });
     if let (Some(e), Some(ks)) = (rf.excision, rf.data.black_hole()) {
+        tree.set_copy_rhs(e.copy)?;
         tree.set_excision(Some(Excision { centre: ks.centre(0.0), radius: e.radius }))?;
     }
     Ok(tree)

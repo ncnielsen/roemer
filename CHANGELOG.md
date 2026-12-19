@@ -18,11 +18,12 @@ Work for release 0.11, merged after 0.10 is published.
   `gh::tree::GhTree` (Berger–Oliger refinement, boxes following the black hole), `gh::data` (gauge wave, linear wave,
   robust stability, Kerr–Schild black holes at rest or boosted), `gh::testbeds`.
 - **Black-hole excision** (roadmap 2n), `gh::excision`: the inside of a sphere within the apparent horizon is not
-  evolved; fourth-order biased/one-sided differences at its surface, the excised shell refilled by extrapolation (the
-  values a point starts from when the sphere moves off it); the sphere follows the horizon found by the existing
-  finder (`[excision] from_horizon`).
+  evolved; the points at its surface take copied time derivatives ("simple excision", Alcubierre & Brügmann 2001; the
+  default) or one-sided differences (`scheme = "one_sided"`, unstable on Kerr–Schild slices: documented); the excised
+  shell refilled by extrapolation (the values a point starts from when the sphere moves off it); the sphere follows
+  the horizon found by the existing finder (`[excision] from_horizon`).
 - **Run files** with `[evolution] formulation = "gh"`, `[evolution.gh]` (gamma0, gauge_source, mu_l, mu_s,
-  exponent) and an `[excision]` table (radius, from_horizon, buffer), read by `gh::runfile` and run through the run
+  exponent) and an `[excision]` table (radius, from_horizon, buffer, scheme), read by `gh::runfile` and run through the run
   loop by `gh::run` (output, checkpoints and resume; observers `constraints` and `horizon`); `roemer run` and
   `roemer check` send such files there. A new `run::SystemView::Ext` lets systems outside `run/` show themselves to
   their observers.

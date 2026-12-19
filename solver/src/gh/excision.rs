@@ -1,11 +1,19 @@
 //! Black-hole excision (roadmap 2n): the points inside a sphere within the apparent horizon are not evolved.
 //!
 //! Every point carries an availability code ([`super::stencils`]): per axis how many evolved points lie on each
-//! side (up to 3). The evolved points next to the sphere take biased or one-sided fourth-order differences that do
-//! not reach into it, and Kreiss–Oliger dissipation only along axes with three evolved points on both sides. Inside
-//! the horizon every characteristic of the GH system leaves the evolved region through the excision surface
-//! (Pretorius 2005, gr-qc/0407110, Sec. on excision; East & Ripley 2021, Sec. III C), so it needs no boundary
-//! condition.
+//! side (up to 3). Two treatments of the evolved points next to the sphere (those without two evolved points on
+//! both sides along some axis):
+//!
+//! - **simple excision** (the default; Alcubierre & Brügmann 2001, PRD 63, 104006, gr-qc/0008067, Sec. III): their
+//!   time derivatives are copied from the first point with centred stencils along their outward diagonal;
+//! - **one-sided differences**: fourth-order biased or one-sided stencils that do not reach into the sphere.
+//!   Inside the horizon every characteristic leaves through the excision surface *along its normal* (Pretorius 2005,
+//!   East & Ripley 2021, Sec. III C), but a one-sided stencil along a grid axis also needs both characteristic speeds
+//!   along that axis, −β^x ± N√γ^xx, to point into the sphere; on Kerr–Schild slices that fails for points of the
+//!   jagged surface whose normal is far from the axis unless r < 2M/3, and those evolutions blow up (test
+//!   `excised_schwarzschild_is_stable_for_long_times` and the diagnostic `excision_schemes_stability`).
+//!
+//! Kreiss–Oliger dissipation acts only along axes with three evolved points on both sides.
 //!
 //! The excised points nearest the surface (a shell 4√3 h deep) are refilled after every step by cubic
 //! extrapolation along the grid line that points most nearly away from the centre, from the first four evolved

@@ -8,6 +8,7 @@
 //! binary black holes in GH need it).
 
 use super::equations::{GhParams, NF};
+use super::grid::{GhKernel, PointKernel};
 use super::excision::Excision;
 use super::grid::{GhBoundary, GhGrid, BAND};
 use crate::refinement::RESTRICT_MARGIN;
@@ -103,6 +104,12 @@ impl GhTree {
         Self::new(levels)
     }
 
+    /// [`Self::nested`] with boxes of another field count (`flat`: the fields' flat values; [`GhGrid::with_fields`]).
+    pub fn nested_with(n: usize, h0: f64, n_levels: usize, centre: [f64; 3], boundary: GhBoundary, flat: &[f64]) -> Result<Self, String> {
+        let levels = (0..n_levels).map(|l| vec![GhGrid::new(n, h0 / (1u64 << l) as f64, if l == 0 { boundary } else { GhBoundary::Fixed }, centre).with_fields(flat.to_vec())]).collect();
+        Self::new(levels)
+    }
+
     /// Set every box from `f(x)` (global coordinates).
     pub fn fill(&mut self, f: impl Fn([f64; 3]) -> [f64; NF] + Sync) {
         for node in self.levels.iter_mut().flatten() {
@@ -113,8 +120,27 @@ impl GhTree {
         }
     }
 
+    /// Set every box: `f(x, row)` writes the fields at x (for another [`PointKernel`]; the boxes made with
+    /// [`GhGrid::with_fields`]).
+    pub fn fill_with(&mut self, f: impl Fn([f64; 3], &mut [f64]) + Sync) {
+        for node in self.levels.iter_mut().flatten() {
+            node.grid.fill_with(&f);
+        }
+        if let Some(e) = self.excision {
+            self.set_excision(Some(e)).expect("excision fitted before");
+        }
+    }
+
     pub fn excision(&self) -> Option<Excision> {
         self.excision
+    }
+
+    /// Simple excision (copied time derivatives) or one-sided differences on every box ([`GhGrid::set_copy_rhs`]).
+    pub fn set_copy_rhs(&mut self, on: bool) -> Result<(), String> {
+        for node in self.levels.iter_mut().flatten() {
+            node.grid.set_copy_rhs(on)?;
+        }
+        Ok(())
     }
 
     /// Excise the sphere on every box it meets (or stop with None). Deep excised points are set to flat space.
@@ -155,9 +181,10 @@ impl GhTree {
                     }
                     let xg = child.point(ix, iy, iz);
                     let x = [xg[0] - porigin[0], xg[1] - porigin[1], xg[2] - porigin[2]];
-                    let b = child.index(ix, iy, iz) * NF;
-                    for f in 0..NF {
-                        let at = |state: &[f64]| interpolate(state, pn, ph, NF, f, x).expect("a refined box must lie inside its parent");
+                    let nf = child.nf();
+                    let b = child.index(ix, iy, iz) * nf;
+                    for f in 0..nf {
+                        let at = |state: &[f64]| interpolate(state, pn, ph, nf, f, x).expect("a refined box must lie inside its parent");
                         let mut v = w_old * at(old) + w_new * at(new);
                         if let Some(o) = older {
                             v += w_older * at(o);
@@ -177,10 +204,10 @@ impl GhTree {
         for cx in (lo..nc - lo).step_by(2) {
             for cy in (lo..nc - lo).step_by(2) {
                 for cz in (lo..nc - lo).step_by(2) {
-                    let bc = child.index(cx, cy, cz) * NF;
-                    let bp = parent.index(off[0] + cx / 2, off[1] + cy / 2, off[2] + cz / 2) * NF;
-                    let vals: [f64; NF] = std::array::from_fn(|f| child.raw()[bc + f]);
-                    parent.raw_mut()[bp..bp + NF].copy_from_slice(&vals);
+                    let nf = child.nf();
+                    let bc = child.index(cx, cy, cz) * nf;
+                    let bp = parent.index(off[0] + cx / 2, off[1] + cy / 2, off[2] + cz / 2) * nf;
+                    parent.raw_mut()[bp..bp + nf].copy_from_slice(&child.raw()[bc..bc + nf]);
                 }
             }
         }
@@ -188,16 +215,16 @@ impl GhTree {
 
     /// Advance box (l, i) and its subtree by `dt`; `outer(grid, t)` sets level 0's band at time t when its boundary
     /// is fixed.
-    fn advance(&mut self, l: usize, i: usize, dt: f64, p: &GhParams, eps_ko: f64, parent: Option<ParentData>, t0: f64, outer: &dyn Fn(&mut GhGrid, f64)) {
+    fn advance(&mut self, l: usize, i: usize, dt: f64, p: &dyn PointKernel, eps_ko: f64, parent: Option<ParentData>, t0: f64, outer: &dyn Fn(&mut GhGrid, f64)) {
         let old = self.levels[l][i].grid.raw().to_vec();
         {
             let g = &mut self.levels[l][i].grid;
             match parent {
                 Some(pd) => {
                     let (s0, ds) = (pd.3, pd.4);
-                    g.step_rk4_with(dt, p, eps_ko, |g, frac| Self::fill_band(g, pd, s0 + frac * ds));
+                    g.step_kernel_with(dt, p, eps_ko, |g, frac| Self::fill_band(g, pd, s0 + frac * ds));
                 }
-                None => g.step_rk4_with(dt, p, eps_ko, |g, frac| outer(g, t0 + frac * dt)),
+                None => g.step_kernel_with(dt, p, eps_ko, |g, frac| outer(g, t0 + frac * dt)),
             }
         }
         let kids = self.children(l, i);
@@ -219,6 +246,11 @@ impl GhTree {
 
     /// One step of level 0 by `dt` (level l takes 2^l steps); `outer(grid, t)` sets level 0's band when it is fixed.
     pub fn step_with(&mut self, dt: f64, p: &GhParams, eps_ko: f64, outer: &dyn Fn(&mut GhGrid, f64)) {
+        self.step_kernel_with(dt, &GhKernel(p), eps_ko, outer);
+    }
+
+    /// [`Self::step_with`] for any [`PointKernel`] (boxes made with its field count).
+    pub fn step_kernel_with(&mut self, dt: f64, p: &dyn PointKernel, eps_ko: f64, outer: &dyn Fn(&mut GhGrid, f64)) {
         let t0 = self.t;
         self.advance(0, 0, dt, p, eps_ko, None, t0, outer);
         self.t += dt;
@@ -281,16 +313,17 @@ impl GhTree {
         for ix in 0..n {
             for iy in 0..n {
                 for iz in 0..n {
-                    let b = node.grid.index(ix, iy, iz) * NF;
+                    let nf = node.grid.nf();
+                    let b = node.grid.index(ix, iy, iz) * nf;
                     let src = [ix as i64 + 2 * cells[0], iy as i64 + 2 * cells[1], iz as i64 + 2 * cells[2]];
                     if src.iter().all(|&v| v >= 0 && (v as usize) < n) {
-                        let sb = ((src[0] as usize * n + src[1] as usize) * n + src[2] as usize) * NF;
-                        node.grid.raw_mut()[b..b + NF].copy_from_slice(&old[sb..sb + NF]);
+                        let sb = ((src[0] as usize * n + src[1] as usize) * n + src[2] as usize) * nf;
+                        node.grid.raw_mut()[b..b + nf].copy_from_slice(&old[sb..sb + nf]);
                     } else {
                         let xg = node.grid.point(ix, iy, iz);
                         let x = [xg[0] - porigin[0], xg[1] - porigin[1], xg[2] - porigin[2]];
-                        for f in 0..NF {
-                            node.grid.raw_mut()[b + f] = interpolate(&parent, pn, hp, NF, f, x).map_err(|e| format!("shift: {e:?}"))?;
+                        for f in 0..nf {
+                            node.grid.raw_mut()[b + f] = interpolate(&parent, pn, hp, nf, f, x).map_err(|e| format!("shift: {e:?}"))?;
                         }
                     }
                 }

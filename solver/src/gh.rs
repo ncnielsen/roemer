@@ -20,8 +20,10 @@
 //!
 //! - [`equations`]: the right-hand side at a point, the constraint C_a = H_a + Γ_a, the gauge source (stored
 //!   H_a, frozen or advected, plus the damped-wave gauge of Lindblom & Szilágyi 2009), ADM data.
-//! - [`grid::GhGrid`]: one grid (periodic, radiative or fixed outer band), RK4, dissipation, excision.
-//! - [`excision`]: the mask, the one-sided stencils' availability, the refilled shell.
+//! - [`grid::GhGrid`]: one grid (periodic, radiative or fixed outer band), RK4, dissipation, excision; generic over
+//!   the point right-hand side ([`grid::PointKernel`], GH is [`grid::GhKernel`]) and the field count, so that
+//!   scalar–Gauss–Bonnet reuses the grids, refinement and excision.
+//! - [`excision`]: the mask, simple excision (Alcubierre & Brügmann 2001) or one-sided stencils, the refilled shell.
 //! - [`tree::GhTree`]: Berger–Oliger refinement with boxes that follow a target (the black hole).
 //! - [`data`]: gauge wave, linear wave, robust stability, Kerr–Schild black holes at rest or boosted.
 //! - [`testbeds`]: the Apples-with-Apples runs for GH.
