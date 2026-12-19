@@ -7,13 +7,18 @@
 //! - [`linear`]: the 11 × 11 solve.
 //! - [`horizon`]: the scalar averaged over the apparent horizon.
 //! - [`grid`]: the fields and the kernel on the grids, refinement and excision of [`crate::gh`].
+//! - [`runfile`] and [`run`]: run files with `[evolution] formulation = "sgb"`.
 
 pub mod equations;
 pub mod grid;
 pub mod horizon;
 pub mod linear;
+pub mod run;
+pub mod runfile;
 
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod grid_tests;
+#[cfg(test)]
+mod run_tests;
