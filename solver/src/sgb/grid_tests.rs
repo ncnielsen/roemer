@@ -64,7 +64,7 @@ fn gauge_wave_in_the_modified_gauge_converges_at_fourth_order() {
         let h = 1.0 / n as f64;
         let mut g = GhGrid::new_box([n, 1, 1], h).with_fields(flat());
         g.fill_with(|x, row| row.copy_from_slice(&fields(&st, 0.0, x, [0.0; 2], p.a_tilde)));
-        assert!(g.raw().chunks(NF).any(|u| u[H..].iter().any(|v| v.abs() > 1e-3)), "H_a is not trivial in this gauge");
+        assert!(g.raw().chunks(NF).any(|u| u[H..W].iter().any(|v| v.abs() > 1e-3)), "H_a is not trivial in this gauge");
         let steps = 4 * n;
         for _ in 0..steps {
             g.step_kernel_with(0.25 * h, &k, 0.0, |_, _| {});

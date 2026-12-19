@@ -1,14 +1,15 @@
 // Scalar–Gauss–Bonnet gravity in modified harmonic gauge on the GPU (roadmap 5k; release 0.11): the right-hand side of
 // solver::gh::grid::GhGrid::rhs_kernel with solver::sgb::grid::SgbKernel, operation by operation as on the processor (no
-// fused multiply-add), so that the results agree bit for bit. Compiled after gh.cu with GH_NF = 26, whose stencils,
+// fused multiply-add), so that the results agree bit for bit. Compiled after gh.cu with GH_NF = 27, whose stencils,
 // radiative band, RK4 updates, refill, refinement and copy kernels it uses.
 //
-// Fields per point: g_ab (10), φ, ∂_t g_ab (10), ∂_t φ, H_a (4).
+// Fields per point: g_ab (10), φ, ∂_t g_ab (10), ∂_t φ, H_a (4), w (the coupling is w λ).
 
 #define SG_PHI 10
 #define SG_Q 11
 #define SG_DPHI 21
 #define SG_H 22
+#define SG_W 26
 #define SG_SECOND 11
 #define SG_NU 11
 
@@ -411,10 +412,11 @@ extern "C" __global__ void sgb_rhs(const double* __restrict__ u, double* __restr
         }
     }
     double x[SG_NU];
-    bool ok = sg_second(&j, prm[0], 0.0, prm[1], prm[2], prm[3], prm[4], x);
+    bool ok = sg_second(&j, prm[0] * up[SG_W], 0.0, prm[1], prm[2], prm[3], prm[4], x);
     for (int f = 0; f < SG_Q; f++) row[f] = up[SG_Q + f];
     for (int f = 0; f < SG_NU; f++) row[SG_Q + f] = ok ? x[f] : __longlong_as_double(0x7ff8000000000000LL);
     for (int a = 0; a < 4; a++) row[SG_H + a] = j.dh[0][a];
+    row[SG_W] = 0.0;
     double eps_ko = prm[8];
     if (eps_ko != 0.0) {
         double scale = eps_ko / (64.0 * h);
