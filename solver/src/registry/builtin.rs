@@ -200,6 +200,7 @@ pub(super) fn registry() -> Registry {
         .and_then(|_| fields(&mut r))
         .and_then(|_| imported(&mut r))
         .and_then(|_| crate::neutrinos::piece::register(&mut r))
+        .and_then(|_| crate::cce::observer::register(&mut r))
         .expect("the built-in entries are distinct");
     r
 }

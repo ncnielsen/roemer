@@ -34,6 +34,7 @@
 //!                                    the same for `[initial_data] kind = "fuka"` (0.10): the points at
 //!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
 //! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
+//! roemer cce RUN.h5 [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] [--l-out 8] [--out FILE.h5]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
 //!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
 //!                                    and R h_lm at infinity
@@ -294,6 +295,15 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("roemer waves: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if cmd == "cce" {
+        return match numerical_relativity::cce::cli::run(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("roemer cce: {e}");
                 ExitCode::FAILURE
             }
         };
