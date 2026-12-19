@@ -115,19 +115,6 @@ pub(crate) fn check_stars(rf: &RunFile) -> Result<(), String> {
 /// and flux registers).
 pub(super) const FLUID_DOUBLES_PER_CELL: f64 = 10.0 + 54.0 + 25.0 + 15.0 + 30.0;
 
-/// The GPU memory of a refined fluid run (`numerical_relativity_gpu::GpuFluidTree`) in doubles: per point of its
-/// boxes, and per point of the largest box (work arrays shared by all boxes). The spacetime (unless Cowling): the
-/// Z4c fields with the fluid's 11 stress-energy fields (33) as the state, its right-hand side, two Runge–Kutta
-/// states, the state before and after the step (boxes with children) and the parent's earlier state (refined
-/// boxes): 7 × 33, and the NewRad weights. The fluid per cell: conserved and primitive variables (10), the
-/// cells' metric (53), two Runge–Kutta states (10), the state before and after the step (10), two flux registers
-/// (30), the covered and composite masks (two 4-byte integers: 1). Shared: the vertex quantities (46), the cells'
-/// stress-energy (11), the face fluxes (15), the rates (5) and the budget's per-cell path and change of D (1.5).
-pub(super) fn gpu_doubles(cowling: bool) -> (f64, f64) {
-    let space = if cowling { 0.0 } else { 7.0 * 33.0 + 1.0 };
-    (space + 10.0 + 53.0 + 10.0 + 10.0 + 30.0 + 1.0, 46.0 + 11.0 + 15.0 + 5.0 + 1.5)
-}
-
 /// The GPU memory of the failure ring ([`crate::failure::FAILURE_RING_STEPS`] copies of every finest box's spacetime
 /// with its source fields, 33 per point unless Cowling, and its conserved variables, 5 per cell), in doubles, for
 /// finest boxes of `n` points each (`boxes` of them). It is switched on when a horizon exists; a copy the card has no
@@ -137,12 +124,10 @@ pub(super) fn gpu_ring_doubles(cowling: bool, n: usize, boxes: usize) -> f64 {
     crate::failure::FAILURE_RING_STEPS as f64 * boxes as f64 * (space + 5.0 * ((n - 1) * (n - 1) * (n - 1)) as f64)
 }
 
-/// The magnetic field's memory (roadmap 0.10) per point of the boxes, in doubles: on the processor the state
+/// The magnetic field's memory (roadmap 0.10) per point of the boxes on the processor, in doubles: the state
 /// [A | Φ̃] (4), its Runge–Kutta states and rates (about 4 × 4), the points' metric (11), the face and cell fields
-/// (6); on the GPU per point the state, two Runge–Kutta states, before and after the step (20) and the points'
-/// metric (11), shared by all boxes the face and cell fields, face data, gauge scalar and rates (35).
+/// (6). (On the GPU: `residency::fluid_box`.)
 pub(super) const MHD_DOUBLES_PER_POINT: f64 = 4.0 + 16.0 + 11.0 + 6.0;
-pub(super) const MHD_GPU_DOUBLES: (f64, f64) = (31.0, 35.0);
 
 /// Build the tree of `rf` with the stars' spacetime and fluid.
 pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {

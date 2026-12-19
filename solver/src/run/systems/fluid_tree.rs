@@ -51,6 +51,8 @@ pub struct FluidTreeSystem {
     /// The budget's paths already named in the log, the first zero flux logged.
     path_logged: Vec<bool>,
     zero_logged: bool,
+    /// Out of core on the GPU: the plan last named in the log (it changes when boxes merge).
+    memory_logged: Option<String>,
     t_end: f64,
     name: String,
     out_dir: PathBuf,
@@ -60,6 +62,17 @@ pub struct FluidTreeSystem {
 }
 
 impl FluidTreeSystem {
+    /// Out of core on the GPU (`[device] out_of_core`): the plan in the log at the start and whenever it changes
+    /// (boxes merged), at time `t`.
+    fn log_memory(&mut self, env: &mut Env, t: Option<f64>) {
+        let Some(m) = self.gpu.as_ref().and_then(|g| g.memory_report(false)) else { return };
+        if self.memory_logged.as_ref() != Some(&m) {
+            let at = t.map_or(String::new(), |t| format!("t = {t:.3}: "));
+            env.log(&format!("{}: {at}{m}", self.name));
+            self.memory_logged = Some(m);
+        }
+    }
+
     /// Whether the stars evolve on the GPU (the processor objects are then brought up to date when the loop
     /// synchronises).
     pub fn on_gpu(&self) -> bool {
@@ -137,6 +150,7 @@ impl System for FluidTreeSystem {
         if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving the stars on the GPU", self.name));
             self.gpu = Some(b.fluid_tree(&self.ft, &rf)?);
+            self.log_memory(env, None);
         }
         Ok(())
     }
@@ -290,6 +304,7 @@ impl System for FluidTreeSystem {
             env.log(&format!("{name}: t = {t:.3}: {n}"));
             env.out.set_attr("failure_ring", &format!("{n} (t = {t})"));
         }
+        self.log_memory(env, Some(t));
         // the budget's paths, each named in the log the first time it acts (fluid_budget)
         let cur = self.budget();
         for p in crate::fluid_budget::Path::ALL {
@@ -312,6 +327,9 @@ impl System for FluidTreeSystem {
         Ok(())
     }
     fn finish(&mut self, env: &mut Env) {
+        if let Some(m) = self.gpu.as_ref().and_then(|g| g.memory_report(true)) {
+            env.log(&format!("{}: {m}", self.name));
+        }
         for (_, p) in &self.physics {
             p.note_fluid(&self.ft, &mut env.out);
         }
@@ -910,7 +928,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     ft.set_excision(excision_lapse, 0.0, centre);
     let follow_from = rf.grid.chains_from.or(rf.grid.follow.map(|_| rf.grid.follow_from));
     let horizons: Vec<bool> = rf.observe.iter().map(|o| o.kind == "horizon").collect();
-    let mut sys = FluidTreeSystem { ft, gpu: None, make_gpu: None, first: 0, centre, excision_lapse, r_exc: 0.0, path_logged: Vec::new(), zero_logged: false, t_end: rf.evolution.t_end, name: name.to_string(), out_dir: out_dir.to_path_buf(), physics };
+    let mut sys = FluidTreeSystem { ft, gpu: None, make_gpu: None, first: 0, centre, excision_lapse, r_exc: 0.0, path_logged: Vec::new(), zero_logged: false, memory_logged: None, t_end: rf.evolution.t_end, name: name.to_string(), out_dir: out_dir.to_path_buf(), physics };
     // the stars' centres are needed by the boxes following them and by the `track` observer
     let tracking = follow_from.is_some() || rf.observe.iter().any(|o| o.kind == "track");
     let mut ctrls: Vec<Box<dyn Controller<FluidTreeSystem>>> = vec![

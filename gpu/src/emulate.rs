@@ -52,13 +52,134 @@ impl CudaContext {
         Ok(self.stream.clone())
     }
 
+    /// The "card's" free and total memory: `NR_EMULATE_GPU_MEMORY_GB` (default 24, an RTX 4090's), all free.
+    pub fn mem_get_info(&self) -> Result<(usize, usize), DriverError> {
+        let gb = std::env::var("NR_EMULATE_GPU_MEMORY_GB").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(24.0);
+        let b = (gb * 1e9) as usize;
+        Ok((b, b))
+    }
+
     /// Host memory (zeroed).
     ///
     /// # Safety
     /// As in CUDA (here the memory is zeroed).
     pub unsafe fn alloc_pinned_with_flags<T: Copy>(&self, len: usize, _flags: u32) -> Result<PinnedHostSlice<T>, DriverError> {
-        Ok(PinnedHostSlice { ptr: zeroed(len * std::mem::size_of::<T>()) as *mut T, len })
+        let bytes = len * std::mem::size_of::<T>();
+        let ptr = zeroed(bytes);
+        PENDING.lock().unwrap().pinned.push((ptr as usize, bytes.max(1)));
+        Ok(PinnedHostSlice { ptr: ptr as *mut T, len })
     }
+}
+
+/// Copies between the "device" and page-locked host memory run asynchronously on a card: the call returns before the
+/// bytes have moved, the stream orders the copy against the work before and after it, and the host sees the bytes
+/// only after it synchronizes. The emulation keeps that:
+/// - an upload from page-locked memory waits until the next operation on the stream, so host writes to its source
+///   after the call (a race on a card) change what arrives;
+/// - a download into page-locked memory takes its bytes from the "device" at once (in stream order) but hands them
+///   to the host memory only at `synchronize` (or before a later upload reads that memory, which the stream orders
+///   after it), so host code that reads the memory before synchronizing sees what a card would show it, stale bytes.
+///
+/// Copies from or to ordinary host memory happen at once (a card stages them and returns when they are done).
+struct Pending {
+    /// Page-locked allocations (address, bytes).
+    pinned: Vec<(usize, usize)>,
+    /// Uploads not yet done: (device destination, page-locked source, bytes).
+    uploads: Vec<(usize, usize, usize)>,
+    /// Downloads not yet visible to the host: (page-locked destination, the bytes).
+    downloads: Vec<(usize, Vec<u8>)>,
+}
+
+static PENDING: std::sync::Mutex<Pending> = std::sync::Mutex::new(Pending { pinned: Vec::new(), uploads: Vec::new(), downloads: Vec::new() });
+
+/// Whether [a, a + bytes) lies in page-locked memory.
+fn is_pinned(p: &Pending, a: usize, bytes: usize) -> bool {
+    p.pinned.iter().any(|&(s, n)| a >= s && a + bytes <= s + n)
+}
+
+/// Hand the downloads that touch [a, a + n) to the host memory (all of them with `n` = usize::MAX).
+fn deliver(p: &mut Pending, a: usize, n: usize) {
+    let (now, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut p.downloads).into_iter().partition(|(d, v)| n == usize::MAX || (*d < a.saturating_add(n) && a < d + v.len()));
+    p.downloads = keep;
+    for (d, v) in now {
+        copy(d as *mut c_void, v.as_ptr() as *const c_void, v.len());
+    }
+}
+
+/// The stream reaches its next operation: the uploads that wait are done first.
+fn flush() {
+    let mut p = PENDING.lock().unwrap();
+    let ups = std::mem::take(&mut p.uploads);
+    for (d, s, n) in ups {
+        // a download into this source that the stream ordered before the upload lands first
+        deliver(&mut p, s, n);
+        copy(d as *mut c_void, s as *const c_void, n);
+    }
+}
+
+/// `synchronize`: everything done, every download visible.
+fn sync_all() {
+    flush();
+    deliver(&mut PENDING.lock().unwrap(), 0, usize::MAX);
+}
+
+/// An upload in stream order.
+fn upload(dst: *mut c_void, src: *const c_void, bytes: usize) {
+    flush();
+    let mut p = PENDING.lock().unwrap();
+    if is_pinned(&p, src as usize, bytes) {
+        p.uploads.push((dst as usize, src as usize, bytes));
+    } else {
+        copy(dst, src, bytes);
+    }
+}
+
+/// A download in stream order.
+fn download(dst: *mut c_void, src: *const c_void, bytes: usize) {
+    flush();
+    let mut p = PENDING.lock().unwrap();
+    if is_pinned(&p, dst as usize, bytes) {
+        let v = unsafe { std::slice::from_raw_parts(src as *const u8, bytes) }.to_vec();
+        p.downloads.push((dst as usize, v));
+    } else {
+        // ordinary memory: the card returns when the bytes are there (and earlier downloads have landed)
+        drop(p);
+        sync_all();
+        copy(dst, src, bytes);
+    }
+}
+
+thread_local! {
+    /// The "device" memory this thread holds and its peak, in bytes (for the tests of the memory estimate).
+    static DEVICE_BYTES: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+fn count_device(bytes: usize, alloc: bool) {
+    DEVICE_BYTES.with(|c| {
+        let (now, peak) = c.get();
+        let now = if alloc { now + bytes as u64 } else { now.saturating_sub(bytes as u64) };
+        c.set((now, peak.max(now)));
+    });
+}
+
+/// The "device" memory this thread holds now and its peak since the last [`reset_device_peak`], in bytes.
+pub fn device_bytes() -> (u64, u64) {
+    DEVICE_BYTES.with(|c| c.get())
+}
+
+/// Start a new peak of [`device_bytes`] at the memory held now.
+pub fn reset_device_peak() {
+    DEVICE_BYTES.with(|c| {
+        let (now, _) = c.get();
+        c.set((now, now));
+    });
+}
+
+/// For the out-of-core pool: fill a buffer handed out with NaN, as a card would hold whatever its last user left
+/// (never zeros to rely on), so that a read of undefined values shows in the emulated tests.
+pub fn poison(buf: &mut CudaSlice<f64>) {
+    flush();
+    unsafe { std::ptr::write_bytes(buf.ptr as *mut u8, 0xff, buf.len * 8) };
 }
 
 fn zeroed(bytes: usize) -> *mut c_void {
@@ -244,6 +365,9 @@ unsafe impl<T> Sync for CudaSlice<T> {}
 
 impl<T> Drop for CudaSlice<T> {
     fn drop(&mut self) {
+        // freed in stream order (after the copies that wait)
+        flush();
+        count_device(self.len * std::mem::size_of::<T>(), false);
         unsafe { libc_free(self.ptr) };
     }
 }
@@ -374,6 +498,13 @@ impl<T> PinnedHostSlice<T> {
 
 impl<T> Drop for PinnedHostSlice<T> {
     fn drop(&mut self) {
+        let mut p = PENDING.lock().unwrap();
+        let (a, n) = (self.ptr as usize, (self.len * std::mem::size_of::<T>()).max(1));
+        // on a card, freeing page-locked memory that a copy still uses is undefined: the emulation refuses it
+        let meets = |x: usize, b: usize| x < a + n && a < x + b;
+        assert!(!p.uploads.iter().any(|&(_, s, b)| meets(s, b)) && !p.downloads.iter().any(|(d, v)| meets(*d, v.len())), "emulation: page-locked memory freed while a copy to or from it is in flight (synchronize first)");
+        p.pinned.retain(|&(s, _)| s != a);
+        drop(p);
         unsafe { libc_free(self.ptr as *mut c_void) };
     }
 }
@@ -385,14 +516,18 @@ fn copy(dst: *mut c_void, src: *const c_void, bytes: usize) {
 
 impl CudaStream {
     pub fn synchronize(&self) -> Result<(), DriverError> {
+        sync_all();
         Ok(())
     }
 
     pub fn alloc_zeros<T: Copy>(&self, len: usize) -> Result<CudaSlice<T>, DriverError> {
+        flush();
+        count_device(len * std::mem::size_of::<T>(), true);
         Ok(CudaSlice { ptr: zeroed(len * std::mem::size_of::<T>()), len, _t: PhantomData })
     }
 
     pub fn memset_zeros<T, D: DeviceMem<T> + ?Sized>(&self, dst: &mut D) -> Result<(), DriverError> {
+        flush();
         unsafe { std::ptr::write_bytes(dst.dptr() as *mut u8, 0, dst.dlen() * std::mem::size_of::<T>()) };
         Ok(())
     }
@@ -407,14 +542,14 @@ impl CudaStream {
     pub fn memcpy_htod<T: Copy, S: AsRef<[T]> + ?Sized, D: DeviceMem<T> + ?Sized>(&self, src: &S, dst: &mut D) -> Result<(), DriverError> {
         let src = src.as_ref();
         assert!(src.len() <= dst.dlen(), "upload of {} values into {}", src.len(), dst.dlen());
-        copy(dst.dptr(), src.as_ptr() as *const c_void, std::mem::size_of_val(src));
+        upload(dst.dptr(), src.as_ptr() as *const c_void, std::mem::size_of_val(src));
         Ok(())
     }
 
     pub fn memcpy_dtoh<T: Copy, S: DeviceMem<T> + ?Sized, D: AsMut<[T]> + ?Sized>(&self, src: &S, dst: &mut D) -> Result<(), DriverError> {
         let dst = dst.as_mut();
         assert!(dst.len() <= src.dlen(), "download of {} values from {}", dst.len(), src.dlen());
-        copy(dst.as_mut_ptr() as *mut c_void, src.dptr(), std::mem::size_of_val(dst));
+        download(dst.as_mut_ptr() as *mut c_void, src.dptr(), std::mem::size_of_val(dst));
         Ok(())
     }
 
@@ -426,6 +561,7 @@ impl CudaStream {
 
     pub fn memcpy_dtod<T, S: DeviceMem<T> + ?Sized, D: DeviceMem<T> + ?Sized>(&self, src: &S, dst: &mut D) -> Result<(), DriverError> {
         assert!(src.dlen() <= dst.dlen(), "device copy of {} values into {}", src.dlen(), dst.dlen());
+        flush();
         copy(dst.dptr(), src.dptr(), src.dlen() * std::mem::size_of::<T>());
         Ok(())
     }
@@ -512,6 +648,7 @@ impl LaunchArgs<'_> {
     /// # Safety
     /// As in CUDA: the arguments must match the kernel's parameters.
     pub unsafe fn launch(&mut self, cfg: LaunchConfig) -> Result<(), DriverError> {
+        flush();
         let mut ptrs: Vec<*mut c_void> = self.args.iter_mut().map(|a| a as *mut u64 as *mut c_void).collect();
         let (g, b) = (cfg.grid_dim, cfg.block_dim);
         unsafe { (self.f.launch)(ptrs.as_mut_ptr(), g.0, g.1, g.2, b.0, b.1, b.2) };
