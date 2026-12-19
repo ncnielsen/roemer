@@ -130,7 +130,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: the chains' points)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene" or "fuka" (imported), "boson_star" or "proca_star", below
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene" or "fuka" (imported), "boson_star" or "proca_star", "curvature_perturbation", "curvature_bump" or "flrw" (cosmology), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -442,6 +442,34 @@ phase = 0.0                  # A = e^{−i(ωt + phase)} (f dt + i g dr)
 
 A single star starts with its own lapse and shift; several start with α = (det γ)^(−1/6) and zero shift.
 
+<a id="cosmology"></a>**Cosmology** (`kind = "curvature_perturbation"`, `"curvature_bump"` or `"flrw"`, since release
+0.11): a radiation-dominated universe on one periodic box, evolved by the system `cosmology`. The lapse and shift
+are the cosmological ones (leave `[gauge] lapse`, `shift`, `eta` out), there is no `[fluid]` table (the matter is
+the radiation fluid p = ρ/3), and the observers are `gw_spectrum`, `flrw` and `constraints` (no keys). See
+[Cosmology](cosmology.md) for the physics.
+
+```toml
+[grid]
+points = 256                     # N per side of the cube
+spacing = 0.02454369260617026    # Δx; the side is L = N Δx (here 2π)
+boundary = "periodic"            # required
+[initial_data]
+kind = "curvature_perturbation"  # a Gaussian ζ; "curvature_bump": amplitude, width; "flrw": only h0
+h0 = 100.0                       # H₀ at τ_ini = 1/H₀, where a_ref = 1
+a_zeta = 1e-6                    # A_ζ of the lognormal spectrum
+sigma = 0.05                     # its width σ_ζ (default 0.05)
+k_star = 20.0                    # its peak k⋆
+seed = 1                         # the realization (default 1)
+[cosmology]                      # optional
+mu_l = 4.0                       # μ_L of ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref) (default 4)
+hubble_courant = 0.01            # C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref) (default 0.01)
+exterior = "periodic"            # or "flrw": the outer three layers held at the exact background (processor only)
+[evolution]
+t_end = 6.283185307179586        # the final conformal time τ
+dissipation = 0.0                # the papers use none (the reader's default is 0.1)
+formulation = "bssn"             # the papers' choice
+```
+
 **Binary neutron stars from LORENE** (`kind = "lorene"`, since release 0.9): a data set of the Meudon group's
 LORENE, evaluated at the run's grid points by the external program `lorene-export` (one level). See
 [Binary neutron stars](lorene.md) for the three steps.
@@ -523,7 +551,7 @@ moved); without it, a binary gets boxes around both black holes from the χ crit
 On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
 when the boxes changed); stepping stays on the GPU and the results equal the processor's bit for bit.
 
-**GPU.** `[device] kind = "gpu"` runs flat, puncture, TOV, XCTS, boson-star and Proca-star runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
+**GPU.** `[device] kind = "gpu"` runs flat, puncture, TOV, XCTS, boson-star, Proca-star and cosmological runs (refined or not) on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
 Every observer, checkpoint and resume gives the processor's results to the last bit. An extension's initial-data
 kinds run on the processor unless their entry declares GPU support.
 

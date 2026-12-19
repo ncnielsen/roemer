@@ -680,6 +680,15 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       surface, test: 2552 tags at R = 8.125, all covered), `RunOptions::tagger` for a study's own tags in run-file
       runs. Fluids on refined grids in run files are not part of this item (fluid runs have one level).*
 - [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
+      *19 Dec 2026 (branch feat/cosmology, for 0.11): the SIGW branch (feat/cosmology-sigw, 16–17 Dec) ported onto 0.10's
+      registry (built-in entries `curvature_perturbation`, `curvature_bump`, `flrw`, `[cosmology]`, observers `flrw`,
+      `gw_spectrum`; `constraints` measured on the box) and the one run loop (system `cosmology`, 0.10 checkpoints,
+      `System::time_at` for the growing Δτ), run-file format 3; GPU through `Backend::cosmology`, GF31–GF33 bit for bit
+      (emulated). Convergence (D26): K1 FLRW radiation through the run loop orders 3.98–4.00, K2 tensor mode
+      ε j₀(kτ) cos kx orders 3.91/3.98 (expected 4). Beyond the box: `[cosmology] exterior = "flrw"` (Dirichlet layers
+      at the background, CPU, experimental; K3 measures its error at 2.5× the true departure at the layers, isolation
+      at useful size not shown). Open: dust/other w (fluid is p = ρ/3 only), outgoing-wave FLRW boundary, branching,
+      the papers' numbers at 256³–512³ (D33: GPU rental, the Author decides).*
 - [x] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
       *Done 13 Dec (branch); moved into 0.7 by user decision 14 Dec 2026 (visualisations of study results). Observer `kind = "fields"` (keys fields, levels, stride, precision) writes
       XDMF 2 + HDF5 (hdf5-pure, no new dependency): `<name>_<series>.xmf`, a temporal collection rebuilt atomically at
@@ -1041,6 +1050,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 19 Dec 2026, 04:58: 7g ported onto 0.10 on branch feat/cosmology (merge of feat/cosmology-sigw into main): registry entries, system `cosmology` in the one run loop, format 3, GPU GF31–GF33 emulated; convergence K1 (FLRW, orders 3.98–4.00), K2 (tensor j₀, 3.91/3.98); FLRW exterior experimental (K3); CHANGELOG [Unreleased — 0.11], guide chapter Cosmology updated. Paper reproduction (D33) of the SIGW spectra needs 256³–512³ on a GPU: for the Author.
 - 19 Dec 2026, 02:53: D27 (the Author): RunPod community cards wherever possible by default (secure only when no community card fits, approved per run); the balance isn't topped up. With D25/D26 the balance is expected to last much longer.
 - 19 Dec 2026, 02:49: D26 applied to the running work (the Author): Study 4's medium run stopped — its coarse run is within the reference's own spread (merger 8.01 ms vs 7.80/7.83 ms; GR-Athena++'s own coarse at 7.28 ms); pod su1c0cg7oze281 terminated (it had just started the run), no pods remain; RunPod balance $896.47 (tonight's two pods ≈ $2.50 so far billed). Study 2's resolution run replaced by the convergence audit's known-answer tests. The frontier coarse run (own RTX 4090) continues as the integration test.
 - 19 Dec 2026, 02:47: **D26 (the Author): the primary goal is to verify the code**, not to prove the papers right: convergence at the expected order on cheap problems with known answers for every physics module; paper reproductions as integration tests (coarse, passed within the reference's own spread); medium only when coarse misses; fine never by default; rentals only for runs that test the code. Consequences: Study 5 medium only if the coarse run fails its gate; Study 4 medium kept (tests whether 0.9's non-convergence came from the set-up); Study 2's resolution run kept; a helper audits which modules lack a convergence test on a known problem.

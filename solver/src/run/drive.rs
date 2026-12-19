@@ -80,7 +80,11 @@ fn fail(f: StepFailure, env: &mut Env, spec: &DriveSpec) -> String {
 /// Write a checkpoint at step `s`.
 pub fn save_checkpoint<S: System + ?Sized>(sys: &mut S, slots: &[ObserverSlot], ctrls: &[Box<dyn Controller<S> + '_>], env: &Env, ck: &CkSpec, with_output: bool, s: usize) -> Result<(), String> {
     let mut header = ck.header.clone();
-    header.insert("clock".into(), toml::Value::Table(env.clock.header(s)));
+    let mut clock = env.clock.header(s);
+    if let Some(t) = sys.time_at(s) {
+        clock.insert("t".into(), toml::Value::String(format!("{:016x}", t.to_bits())));
+    }
+    header.insert("clock".into(), toml::Value::Table(clock));
     if let Some(toml::Value::Table(w)) = header.get_mut("writer") {
         w.insert("time_utc".into(), toml::Value::String(super::utc_now()));
     }
@@ -106,7 +110,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
     let any_every_step = slots.iter().any(|sl| sl.obs.has_every_step());
     let (mut last_write, mut last_ck) = (Instant::now(), Instant::now());
     for s in first..=steps {
-        let t = clock.t(s);
+        let t = sys.time_at(s).unwrap_or_else(|| clock.t(s));
         env.t = t;
         env.s = s;
         // checkpoint at the start of a step (before its observations), so a resume repeats nothing

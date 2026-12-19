@@ -4,6 +4,48 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased — 0.11]
+
+Work for 0.11 on the branch `feat/cosmology`, merged into the main line after 0.10 is published.
+
+### Breaking
+- `run::SystemKind` and `run::SystemView` have a new variant `Cosmology`; `run::System` a new provided method
+  `time_at` (the time of a step when the steps are not of one size); `runner::Backend` a new provided method
+  `cosmology`. Exhaustive matches on the two enums outside the crate need an arm.
+
+### Added
+- Cosmology in full GR (roadmap 7g), ported from the branch `feat/cosmology-sigw` (16–17 Dec, written for the 0.9
+  runner) onto 0.10's registry and its one run loop. Module `cosmology`: the ultra-relativistic fluid p = ρ/3
+  (densitized (Ẽ, S̃_i), analytic recovery, WENO-Z5 with exponent 2 and ε = 1e-12, HLLE; SM Eqs. S5–S13 of Ning,
+  Zeng, Cai & Wang 2026, arXiv:2612.13329, companion arXiv:2612.13345); the FLRW reference a_ref = H₀τ and the
+  conformal-time 1+log lapse ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref) with zero shift; Δτ = min(C_CFL Δx, C_H/ℋ_ref);
+  Gaussian curvature perturbations with the lognormal spectrum by FFT (`rustfft`, pure Rust; each mode drawn from
+  the seed and its wave vector); the long-wavelength CMC initial data of arXiv:2608.13206 (Eqs. 16–17) with the fluid
+  from the constraints; Ω_GW(k) (metric and Ã_ij estimators); the realization-matched second-order reference.
+- Run files (format 3), all through the registry as built-in entries (`cosmology::piece`): initial-data kinds
+  `curvature_perturbation` (keys `h0`, `a_zeta`, `sigma`, `k_star`, `seed`), `curvature_bump` (a compact
+  ζ = A exp(−r²/2w²): `h0`, `amplitude`, `width`) and `flrw` (`h0`); the table `[cosmology]` (`mu_l`,
+  `hubble_courant`, `exterior`); observers `flrw` and `gw_spectrum` (and the built-in `constraints`, measured on the
+  periodic box). `[grid] boundary = "periodic"`, `[evolution] formulation`, `dissipation`, `[device] kind` as for every
+  run; `[gauge]` takes no lapse or shift (the cosmological ones), there is no `[fluid]` table. The system
+  `cosmology` (`cosmology::run::CosmoSystem`) runs in the one loop with the 0.10 checkpoint container
+  (`cosmology.state`), resume on either device; `roemer check` describes the box, steps and memory, `--data` builds
+  the initial state. Branching (`--from`) is refused for now.
+- The FLRW exterior ("beyond the periodic box", experimental): `[cosmology] exterior = "flrw"`
+  (`cosmology::FlrwShell`) holds the box's outer three layers (the stencils' reach) at the exact background at every
+  Runge–Kutta stage, cutting the box off from its periodic images (a Dirichlet condition: exact while the true
+  solution there is the background, reflecting otherwise). On the processor only (the GPU refuses it). Test K3
+  measures its error at 2.5 times the true solution's departure at the layers; isolation at a useful box size is not
+  yet shown.
+- GPU: `numerical_relativity_gpu::cosmology` (periodic ghost layers, `cosmology.cu`) through
+  `GpuBackend::cosmology`; GF31 (periodic Z4c in vacuum), GF32 (the radiation universe) and GF33 (a cosmological
+  run file, also stopped on the GPU and resumed on the processor): every value equal to the processor's (emulated).
+- Convergence tests (decision D26, `cosmology::convergence`): K1 the radiation universe through the run file
+  (a ∝ t^{1/2}, H = 1/2t; orders 3.98–4.00 for a, H, ρ, expected 4), K2 a linear tensor mode h₊ = ε j₀(kτ) cos kx
+  (orders 3.91, 3.98, expected 4), K3 the FLRW exterior against a periodic box twice the size. Dust is not tested
+  (the fluid is p = ρ/3 only).
+- Study run files `studies/scalar-induced-gw/runs/` in format 3.
+
 ## [Unreleased]
 
 ### Breaking

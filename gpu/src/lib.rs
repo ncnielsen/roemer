@@ -22,6 +22,7 @@
 //! stencils and RK4) is the CPU reference of the infrastructure's own check.
 
 pub mod complex_scalar;
+pub mod cosmology;
 pub mod device;
 pub mod eos;
 #[cfg(feature = "hip")]
@@ -57,6 +58,9 @@ impl numerical_relativity::runner::Backend for GpuBackend {
     }
     fn fluid_tree(&self, ft: &numerical_relativity::fluid_tree::FluidTree, _rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedFluidStepper>, String> {
         fluid_tree::fluid_tree_stepper(ft)
+    }
+    fn cosmology(&self, ev: &numerical_relativity::cosmology::CosmoEvolver) -> Result<Box<dyn numerical_relativity::cosmology::CosmoStepper>, String> {
+        cosmology::cosmo_stepper(ev)
     }
 }
 

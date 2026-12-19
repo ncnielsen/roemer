@@ -14,6 +14,8 @@ pub enum SystemKind {
     FluidTree,
     /// One grid behind an `Evolver` (the library's `Simulation`).
     SingleGrid,
+    /// A radiation universe on a periodic box (roadmap 7g, 0.11): `crate::cosmology::run::CosmoSystem`.
+    Cosmology,
     /// A system an extension provides.
     Ext(&'static str),
 }
@@ -26,6 +28,7 @@ impl SystemKind {
             SystemKind::PointStar => "point_star".into(),
             SystemKind::FluidTree => "fluid_tree".into(),
             SystemKind::SingleGrid => "single_grid".into(),
+            SystemKind::Cosmology => "cosmology".into(),
             SystemKind::Ext(n) => format!("ext:{n}"),
         }
     }
@@ -134,12 +137,18 @@ pub enum SystemView<'a> {
     Star(&'a super::systems::point_star::PointStar),
     FluidTree(&'a super::systems::fluid_tree::FluidTreeSystem),
     Grid(super::systems::single_grid::GridView<'a>),
+    Cosmology(&'a crate::cosmology::run::CosmoSystem),
 }
 
 /// The evolved system. The loop ([`super::drive::drive`]) calls these in a fixed order (see there).
 pub trait System {
     fn kind(&self) -> SystemKind;
     fn policy(&self) -> Policy;
+    /// The time of step `s` when the system's steps are not of one size (the cosmological Δτ grows with τ), else
+    /// `None`: the clock's `t0 + s·dt`.
+    fn time_at(&self, _s: usize) -> Option<f64> {
+        None
+    }
     /// Evolved elsewhere than in the processor objects (the GPU): those are brought up to date by [`Self::sync`].
     fn on_device(&self) -> bool {
         false
