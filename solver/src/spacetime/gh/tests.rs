@@ -272,12 +272,22 @@ pub(super) fn run_black_hole(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn run_black_hole_with(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end: f64, gamma0: f64, copy: bool, eps_ko: f64, verbose: bool) -> (f64, f64, f64, f64) {
+    run_black_hole_full(ks, half, h, r_ex, t_end, gamma0, copy, eps_ko, verbose, false)
+}
+
+/// With `shift_term`: [`super::grid::GhGrid::set_shift_term`] and a copy reach of 3, as the run files set them.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn run_black_hole_full(ks: KerrSchild, half: f64, h: f64, r_ex: f64, t_end: f64, gamma0: f64, copy: bool, eps_ko: f64, verbose: bool, shift_term: bool) -> (f64, f64, f64, f64) {
     use super::excision::Excision;
     use super::grid::{GhBoundary, GhGrid, BAND};
     let n = (2.0 * half / h).round() as usize + 1;
     let mut g = GhGrid::new(n, h, GhBoundary::Fixed, [0.0; 3]);
     g.fill(|x| data::fields(&ks, 0.0, x));
     g.set_copy_rhs(copy).unwrap();
+    if shift_term {
+        g.set_copy_reach(3).unwrap();
+        g.set_shift_term(true);
+    }
     g.set_excision(Some(Excision { centre: ks.centre(0.0), radius: r_ex })).unwrap();
     let p = GhParams { gamma0, velocity: ks.velocity, ..GhParams::default() };
     let dt = 0.25 * h;
@@ -377,6 +387,22 @@ fn excised_black_holes_converge() {
         eprintln!("{ks:?} (simple excision {copy}): error {err:?} order {oe:?}; |C| {cons:?} order {oc:?}");
         assert!(oe[0] > min_order && oc[0] > min_order, "orders {oe:?} {oc:?}");
     }
+}
+
+/// The static hole of [`excised_black_holes_converge`] with the shift term (and dissipation 0.5): it still converges at
+/// fourth order (h = 0.2M, 0.1M; on the larger cube of that test the error's order is 2.4 from 0.4M to 0.2M, too coarse, and 3.8 from
+/// 0.2M to 0.1M, the constraint's 4.3 and 4.1). Without the term the hole at h = 0.1M is not finite at t = 8M (dissipation 0.1) or 14M (0.5).
+#[test]
+fn excised_schwarzschild_converges_with_the_shift_term() {
+    let (mut err, mut cons) = (Vec::new(), Vec::new());
+    for h in [0.2, 0.1] {
+        let (e, c, _, _) = run_black_hole_full(KerrSchild::schwarzschild(1.0), 3.2, h, 1.5, 5.0, 1.0, true, 0.5, false, true);
+        err.push(e);
+        cons.push(c);
+    }
+    let (oe, oc) = (orders(&err), orders(&cons));
+    eprintln!("shift term: error {err:?} order {oe:?}; |C| {cons:?} order {oc:?}");
+    assert!(oe.iter().chain(&oc).all(|o| *o > 3.5), "orders {oe:?} {oc:?}");
 }
 
 /// A kernel other than GH on the same grids ([`super::grid::PointKernel`], as scalar–Gauss–Bonnet plugs in): the
