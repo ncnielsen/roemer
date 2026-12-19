@@ -143,6 +143,11 @@ impl GhTree {
         Ok(())
     }
 
+    /// [`GhGrid::set_shift_term`] on every grid.
+    pub fn set_shift_term(&mut self, on: bool) {
+        self.levels.iter_mut().flatten().for_each(|n| n.grid.set_shift_term(on));
+    }
+
     /// [`GhGrid::set_copy_reach`] on every box.
     pub fn set_copy_reach(&mut self, reach: u32) -> Result<(), String> {
         for node in self.levels.iter_mut().flatten() {
