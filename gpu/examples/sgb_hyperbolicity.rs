@@ -5,6 +5,8 @@
 //!
 //!     sgb_hyperbolicity A_TILDE A_HAT DISSIPATION T_END N0 GRIDS [cpu]
 //!
+//! The environment variable SGB_LAMBDA sets another λ (0: the gauge alone).
+//!
 //! Prints t and the norm of each successive difference over its value at t = 0.
 use numerical_relativity::spacetime::gh::GhGrid;
 use numerical_relativity::spacetime::sgb::equations::MghParams;
@@ -58,7 +60,7 @@ fn main() {
     assert!(a.len() >= 7, "usage: sgb_hyperbolicity A_TILDE A_HAT DISSIPATION T_END N0 GRIDS [cpu]");
     let f = |i: usize| a[i].parse::<f64>().expect("a number");
     let (eps, t_end, n0, grids) = (f(3), f(4), f(5) as usize, f(6) as usize);
-    let k = SgbKernel { lambda: 0.025, params: MghParams { a_tilde: f(1), a_hat: f(2), kappa: 0.0, rho: 0.0 }, velocity: [0.0; 3] };
+    let k = SgbKernel { lambda: std::env::var("SGB_LAMBDA").map_or(0.025, |v| v.parse().expect("a number")), params: MghParams { a_tilde: f(1), a_hat: f(2), kappa: 0.0, rho: 0.0 }, velocity: [0.0; 3] };
     let runs: Vec<Vec<Vec<f64>>> = (0..grids).map(|i| evolve(n0 << i, n0, 5e-6 * (128.0 / (n0 << i) as f64).powi(4), &k, eps, t_end, a.len() > 7)).collect();
     println!("# (A_tilde, A_hat) = ({}, {}), dissipation {eps}; t, then |difference| / |difference at 0| for h = {}", a[1], a[2], (0..grids - 1).map(|i| format!("1/{}", n0 << i)).collect::<Vec<_>>().join(", "));
     let norm = |i: usize, j: usize| runs[i][j].iter().zip(&runs[i + 1][j]).map(|(x, y)| (x - y).powi(2)).sum::<f64>().sqrt();

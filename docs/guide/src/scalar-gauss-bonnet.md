@@ -28,7 +28,10 @@ Three things differ from the generalized harmonic runs:
 - **A term against the shortest waves** (`shift_term`). Inside the horizon the shift exceeds the speed of light, and the centred
   second difference then lets waves of a few grid points grow. The term (β^i)² δ_i⁶u/(12h²), which vanishes like h⁴, removes
   that growth from the shifted wave equation.
-- **More dissipation**: 0.5 by default. With 0.1 the runs fail within a few M at h = 0.1M, also without any coupling.
+- **More dissipation**: 0.5 by default. The modified gauge keeps mixed second derivatives that cancel in harmonic gauge, and the centred
+  differences treat ∂_x² and ∂_x∂_y differently at wavelengths of a few grid points. In flat space without any coupling these
+  waves then grow at a rate of up to 0.25/h for (Ã, Â) = (0.2, 0.4), and of 0.018/h with dissipation 0.1; from 0.15 on none
+  grows (`solver/examples/mgh_symbol.rs`). Do not go below 0.2. Around a hole, runs with 0.1 fail within a few M at h = 0.1M.
 
 The zone between `outer` and the horizon must be resolved. At spin 0.7 and h = 0.1M, a zone that ended 0.06M inside
 the horizon at the poles changed the scalar on the horizon by 5 %. Repeat a run with other radii to see their effect.
@@ -82,7 +85,7 @@ area element is uniform in cos θ, so only the l = 0 part of the source contribu
 ⟨φ⟩ = λ ∫_{r₊}^∞ dr/Δ(r) ∫_{r₊}^r dr′ ½ ∫ (r′² + a² cos²θ) 𝒢(r′, θ) d cos θ,   Δ = r² − 2Mr + a²
 ```
 
-For a = 0 it is (11/6) λ/M²; for a = 0.7M it is 1.627 λ/M². A run with λ = 0.001M², a = 0.7M and h = 0.1M gives 1.613 λ/M² at 60M (−0.9 %).
+For a = 0 it is (11/6) λ/M²; for a = 0.7M it is 1.627 λ/M². A run with λ = 0.001M², a = 0.7M and h = 0.1M gives 1.613 λ/M² at 60M (−0.9 %), and one with h = 0.067M the same (−0.8 %).
 
 ## Comparison with a published result
 
