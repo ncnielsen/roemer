@@ -303,7 +303,13 @@ discontinuity of the source), ~2–5 min on the laptop at 0.05, seconds on the G
 **Test added 19 Dec 2026, not yet measured**: `solver/tests/convergence_puncture.rs` (ignored): the proposal as
 written (Z4c, five levels, half-width 24 M, finest M/8, M/12, M/16, M_irr at t = 15 M, order of |M_irr − 1| asserted
 > 2.5, the three-run self-convergence order printed). On the loaded laptop the M/8 run took 12 min and the M/12 run
-more than 50 min, so the M/16 run (about 3× M/12) is left to the 32-thread machine:
+59 min (4 threads, load 15), so the M/16 run (about 3× M/12) is left to the 32-thread machine. **Finding from the
+two runs**: M_irr(15 M) = 0.999711 at M/8 and 0.998183 at M/12, so |M_irr − 1| = 2.9·10⁻⁴ then 1.8·10⁻³ grows with
+resolution: the M/8 value lies near 1 by a crossing, not by accuracy, and the horizon's mean coordinate radius
+differs by 5 % (1.126 vs 1.185) while it should converge. The order of |M_irr − 1| from these runs is meaningless
+(negative), and the test's assertion (order > 2.5 from M/8 to M/16) may fail for the same reason; the printed
+three-run self-convergence order is the measure to read. The horizon is found on level 3 (spacing 4× the finest),
+whose resolution may dominate; worth measuring on level 4 as well. Command:
 `cargo test --release -p numerical-relativity --test convergence_puncture -- --ignored --nocapture`.
 
 The website's order 3.5 for the horizon mass is from a recorded run. The black-hole chain (puncture data, 1+log and
