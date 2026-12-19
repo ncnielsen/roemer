@@ -32,9 +32,9 @@
 //! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output).
 #![allow(dead_code)]
 
-use numerical_relativity::checkpoint::sha256::{hex, Sha256};
-use numerical_relativity::output::RunOutput;
-use numerical_relativity::runner::{run_with, RunOptions};
+use numerical_relativity::run::checkpoint::sha256::{hex, Sha256};
+use numerical_relativity::run::output::RunOutput;
+use numerical_relativity::run::runner::{run_with, RunOptions};
 use std::path::{Path, PathBuf};
 
 /// One run of the corpus.
@@ -727,10 +727,10 @@ pub fn digest_files(dir: &Path, name: &str) -> (String, Vec<String>) {
 
 /// Run `rf` text as case `name` into `dir` with `opts`; the outcome as text.
 pub fn run_text(text: &str, name: &str, dir: &Path, opts: &RunOptions) -> String {
-    let rf = numerical_relativity::runfile::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let rf = numerical_relativity::run::runfile::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
     match run_with(&rf, name, dir, &[], opts, |_| {}) {
         Ok(()) => "completed".into(),
-        Err(e) => format!("error: {}", e.replace(&dir.display().to_string(), "<out>")),
+        Err(e) => format!("error: {}", e.to_string().replace(&dir.display().to_string(), "<out>")),
     }
 }
 

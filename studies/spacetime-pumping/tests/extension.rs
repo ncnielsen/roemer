@@ -1,6 +1,6 @@
 //! The pumping study as a `roemer` extension (roadmap 6x-g), tested through roemer's library, so the extension and
 //! roemer cannot drift apart even though `roemer` builds it only with `--features pump`.
-use numerical_relativity::extension::Extension;
+use numerical_relativity::run::extension::Extension;
 use numerical_relativity_pump::extension::Pump;
 use std::path::PathBuf;
 

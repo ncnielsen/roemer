@@ -7,6 +7,69 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Breaking
+- **Module groups and a prelude** (interface cleanup B9): the core crate's 50 top-level modules are grouped into
+  seven, the files moved with their history. `use numerical_relativity::prelude::*;` brings the common types
+  (`Error`, `Result`, `Z4cGrid`, `Z4cBoundary`, `Z4cParams`, `Formulation`, `Gauge`, `Lapse`, `Shift`, `Matter`,
+  `StressEnergy`, `RefinedTree`, `Fluid3d`, `Tov`, `FluidTree`, `FluidOptions`, `Eos`, `Puncture`, `BowenYork`,
+  `RunFile`, `RunOptions`, `Registry`, `Extension`, `RunOutput`, `Simulation`, `Evolver`, `CheckpointConfig`). The
+  old paths keep working for this release and go in 0.11 (each old module is a deprecated alias of its new place,
+  hidden from the documentation; the compiler cannot warn on items reached through a deprecated module, so check
+  this list):
+
+  | 0.9 path | 0.10 path |
+  |---|---|
+  | `z4c`, `z4c_grid`, `matter`, `boundary`, `linear`, `testbeds` | `spacetime::…` |
+  | `refinement_tree`, `refinement` | `mesh::…` |
+  | `fluid`, `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_scheme`, `fluid_options`, `fluid_budget`, `eos`, `mhd`, `m1`, `neutrinos`, `tracers`, `failure` | `hydro::…` |
+  | `maxwell`, `complex_scalar`, `proca` | `fields::…` |
+  | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `poisson`, `multigrid` | `initial_data::…` |
+  | `initial_data::{solve_with_momentum, solve_with_momentum_using, solve_time_symmetric, conformal_energy_density, MomentumData, TimeSymmetricData}` | `initial_data::einstein_maxwell::…` (the old paths still resolve) |
+  | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` | `analysis::…` |
+  | `runfile`, `runner`, `registry`, `checkpoint`, `simulation`, `output`, `extension` | `run::…` |
+
+  - **Renamed, the old names deprecated aliases until 0.11** (the names clashed between modules):
+    `refinement_tree::Criterion` → `mesh::refinement_tree::RefineCriterion`; `tracers::Criterion` →
+    `hydro::tracers::UnboundCriterion`; `tracers::Sample` → `hydro::tracers::TracerSample`; `lorene::Sample` →
+    `initial_data::lorene::ImportedPoint`; `refinement_tree::Shift` (a box's move) → `mesh::refinement_tree::BoxMove`;
+    `xcts::ScalarField` (a free-data function) → `initial_data::xcts::ScalarFn`. The gauge's `z4c::Shift` and the
+    matter `matter::ScalarField` keep their names.
+  - The facade crate `roemer` re-exports the new layout (`roemer::spacetime::…`, `roemer::prelude`); the GPU crate,
+    `roemer`, the Python package, the cluster tool and the two studies' crates use the new paths. Behaviour, run files,
+    checkpoints and outputs are unchanged (the golden digests are the same).
+- **One error type, `numerical_relativity::Error`** (interface cleanup B5), in place of `Result<_, String>` on the
+  public surface. A `#[non_exhaustive]` enum with a variant per kind: `RunFile`, `InitialData`, `Eos`, `Checkpoint`,
+  `Device`, `Output`, `Waveform`, `Numerics { message, offending_box }`, `Extension`, `Io`, `Config`,
+  `Unsupported`, `Other(String)`; `numerical_relativity::Result<T>`. `Display` prints the message exactly as the
+  `String` before (every output's `result` attribute, the logs and the golden digests are unchanged); `prefixed`,
+  `or_kind`, `message`, `offending_box`; `From<String>` (as `Other`) and `From<Error> for String`, so code on
+  `String` errors still calls the functions with `?`. See the guide, *Using the library*, *Errors*.
+  - Migrated: `runfile::{parse, parse_with, check_observer, check_evolution}`, `EosSpec::build`; the registry's
+    `validate`, `check_layout`, `build`, `check_pieces`, `check_observer`, `initial_data_of`, `physics_of`,
+    `matter_of`, `with`, `as_owner` and the registration functions (`Extension::register` returns
+    `numerical_relativity::Result<()>`); `runner::{run, run_with, validate, check_layout, build, build_with,
+    build_fluid_tree}`; the `runner::Backend` trait and the `StarStepper`, `RefinedStepper`, `RefinedFluidStepper`
+    traits; the run loop (`run::drive`, `launch`, `save_checkpoint`, `run::resume::{open, check_resume,
+    restore_all, branch}`, `Opened::{f64s, output, check_system}`; `StepFailure` holds an `error: Error` in place of
+    `message: String`, and `System::on_non_finite` returns an `Error`); `output::RunOutput::{read, write}`,
+    `waveforms::analyse`; `FluidTree::step`; the initial-data solvers `BowenYorkData::{solve,
+    solve_with_boundary}`, `TwoPunctures::solve`, `xcts::solve`, `BosonStar::solve`, `ProcaStar::{solve,
+    with_frequency}`, `LoreneData::{read, load}`, `fuka::RawFuka::read`; `PiecewisePolytrope::builtin`,
+    `eos::tabulated::{load, Table::read}`; the GPU crate's `GpuBackend`, its steppers and `GpuFluidTree::step`;
+    `roemer::cli::run_format_2{,_from,_with}` (exit codes unchanged). `checkpoint::Error` stays as the container's
+    detail and converts with `From`.
+  - `simulation::Error` is now `numerical_relativity::Error` (re-exported): `Error::Config(m)` is
+    `Error::config(m)` (`Config { message }`), `Backend` is `Device` (`simulation::backend_error`), `Checkpoint(m)`
+    is `Checkpoint { message }`; the texts are as before.
+  - The failure snapshot names the failing box from the error (`Error::in_box`, `StepFailure::offending_box` now
+    filled), no longer by parsing `box (l, i)` out of the message: `failure::offending_box(ft, named)` and
+    `failure::snapshot_failure(…, message, named, …)` take the box.
+  - Python: the exception class comes from the error's variant (`_core.kind_of`), no longer from its message
+    (`classify_run_error` is gone). A GPU stepper that cannot be made is now a `DeviceError` (was `RunError`), an
+    output that cannot be written an `OutputError`.
+  - Still on `String` (internal or next): the solvers' inner functions, `FluidTree`'s other methods, the
+    `InitialData` and `Physics` traits of extensions, `Extension::{check, run, convert, prepare}`, the GPU crate's
+    driver-level functions, `checkpoint::identity`, `lorene`/`fuka` helpers besides `read`/`load`, the `to_prim`
+    recoveries.
 - **`fluid3d::Atmosphere` has two new public fields**, `rho_floor` and `temperature_power` (both `Option<f64>`, None
   by default): struct literals need them or `..Atmosphere::default()`; `Atmosphere::gpu_params` returns nine values
   (the GPU's `ATM_LEN` is 9). With a tabulated EOS, a `profile` that falls below the table's lowest density within

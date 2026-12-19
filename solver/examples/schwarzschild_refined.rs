@@ -7,10 +7,10 @@
 //!
 //! The constraint shell defaults to 1.2 < r ≤ 2.4 on the finest level; the settled horizon sits near
 //! r ≈ 1.2, so use e.g. 1.6 3.0 and a level that contains the shell.
-use numerical_relativity::horizon::{find_horizon, HorizonSettings};
-use numerical_relativity::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
-use numerical_relativity::refinement::{nested_cubes, Refined};
-use numerical_relativity::z4c::{Z4cParams, Z_ALPHA};
+use numerical_relativity::analysis::horizon::{find_horizon, HorizonSettings};
+use numerical_relativity::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
+use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z_ALPHA};
 
 fn main() {
     let a: Vec<f64> = std::env::args().skip(1).filter_map(|s| s.parse().ok()).collect();

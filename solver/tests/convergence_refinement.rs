@@ -10,9 +10,9 @@
 //!
 //! `cargo test --release -p numerical-relativity --test convergence_refinement -- --nocapture`
 
-use numerical_relativity::refinement_tree::RefinedTree;
-use numerical_relativity::z4c::{Shift, Z4cParams, Z_CHI};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::spacetime::z4c::{Shift, Z4cParams, Z_CHI};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// The feature: x = y + f(y) e_x with f = A exp(−|y − y₀|²/w²), α = 1, K = 0, β = (v, 0, 0) frozen. The exact
 /// solution is the initial metric carried along −β: χ(t, y) = (1 + ∂ₓf)^(−2/3) at y + v t e_x.

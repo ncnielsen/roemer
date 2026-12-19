@@ -1,11 +1,11 @@
 //! The fluid's equation of state on the GPU (roadmap 5e): the device functions of `eos.cu`, the same operations as
-//! `numerical_relativity::eos` (written line by line from the Rust). The fluid kernels call them; a piecewise
-//! polytrope reaches them as a table ([`numerical_relativity::eos::Eos::table`]) that [`set_eos`] writes into the
+//! `numerical_relativity::hydro::eos` (written line by line from the Rust). The fluid kernels call them; a piecewise
+//! polytrope reaches them as a table ([`numerical_relativity::hydro::eos::Eos::table`]) that [`set_eos`] writes into the
 //! module once after loading. A module whose table was never written evaluates the Γ-law, as before 0.9.
 
 use crate::device::{CudaFunction, CudaSlice, PushKernelArg};
 use crate::Gpu;
-use numerical_relativity::eos::Eos;
+use numerical_relativity::hydro::eos::Eos;
 
 /// The device functions (prepended to the fluid kernels' source).
 pub const EOS_SRC: &str = include_str!("eos.cu");
@@ -33,12 +33,12 @@ pub fn set_table(gpu: &Gpu, f_set_table: &CudaFunction, eos: &Eos) -> Result<Opt
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use numerical_relativity::fluid_options::FluidOptions;
+    use numerical_relativity::hydro::fluid_options::FluidOptions;
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::eos::{self, Hybrid, PiecewisePolytrope, EOS_TABLE_LEN};
-    use numerical_relativity::eos::GammaLaw;
-    use numerical_relativity::fluid::{Cons, Prim};
+    use numerical_relativity::hydro::eos::{self, Hybrid, PiecewisePolytrope, EOS_TABLE_LEN};
+    use numerical_relativity::hydro::eos::GammaLaw;
+    use numerical_relativity::hydro::fluid::{Cons, Prim};
 
     /// Every EOS function at one input, shared by the C++ build and the GPU kernel: in = (ρ, p, D, S, τ, p_guess),
     /// out = (h, c_s², p_atm(ρ), p_cold-recovery(ρ), ρ^Γ_th, ln ρ, exp(−p/ρ), recovered ρ, v, p, status, h_cold-recovery(ρ)).
@@ -115,7 +115,7 @@ EOS_FN void eos_eval_one(double gamma, const double* in, double* out) {
     /// A synthetic table (roadmap 0.10, GF16): the cold polytrope K = 100, Γ = 2 with an ideal-gas thermal part and a
     /// β-equilibrium of its own ([`eos::tabulated::synthetic`]), the atmosphere at 0.01 MeV in β-equilibrium.
     pub(crate) fn table_eos() -> Eos {
-        use numerical_relativity::eos::tabulated::{model::IdealModel, synthetic};
+        use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic};
         use std::sync::OnceLock;
         static T: OnceLock<&'static eos::tabulated::Table> = OnceLock::new();
         let t = *T.get_or_init(|| Box::leak(Box::new(synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [97, 37, 23], 1e-3))));
@@ -275,9 +275,9 @@ int main() {
     #[test]
     fn gpu_piecewise_star_matches_cpu() {
         use crate::fluid::{GpuFluid, GpuFluidZ4c};
-        use numerical_relativity::fluid3d::{Fluid3d, FluidZ4c, Tov};
-        use numerical_relativity::z4c::Z4cParams;
-        use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+        use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c, Tov};
+        use numerical_relativity::spacetime::z4c::Z4cParams;
+        use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
         if !gpu_available() {
             println!("GF13 skipped: no GPU device");
             return;

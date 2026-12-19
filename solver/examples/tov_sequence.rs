@@ -3,7 +3,7 @@
 //! same rest mass as a given unstable one (the target of the "migration test").
 //!
 //!     cargo run --release -p numerical-relativity --example tov_sequence -- [K] [Gamma] [rho_c of the unstable star]
-use numerical_relativity::fluid3d::Tov;
+use numerical_relativity::hydro::fluid3d::Tov;
 
 fn main() {
     let a: Vec<f64> = std::env::args().skip(1).filter_map(|s| s.parse().ok()).collect();

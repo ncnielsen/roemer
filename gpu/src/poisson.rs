@@ -2,7 +2,7 @@
 //! problems in the conformal transverse-traceless (CTT) solve run on the graphics card, equal to the
 //! processor's bit for bit (kernels in `poisson.cu`).
 //!
-//! Where the time goes: a CTT solve ([`numerical_relativity::initial_data::solve_with_momentum`]) is four
+//! Where the time goes: a CTT solve ([`numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum`]) is four
 //! linear Poisson solves for the momentum constraint and one per fixed-point step of the Hamiltonian
 //! constraint, each by plain conjugate gradients with hundreds of iterations (about 1 200 on 339³ points);
 //! every iteration is a Laplacian, two dot products and three vector updates over the whole grid. The work
@@ -12,19 +12,19 @@
 //!
 //! Bit for bit:
 //! - the kernels do the processor's operations in its order, compiled without fused multiply-add;
-//! - the dot products are summed in the fixed order of [`numerical_relativity::poisson::dot`]: every kernel
+//! - the dot products are summed in the fixed order of [`numerical_relativity::initial_data::poisson::dot`]: every kernel
 //!   runs [`DOT_PARTIALS`] threads, thread k visits the points k, k + K, k + 2K, … and adds its products
 //!   in that order; the partial sums are copied to the host and added there by [`sum_partials`], the
 //!   processor's own function;
 //! - the scalars α and β, and the stopping test, are computed on the host as on the processor.
 //!
-//! Only plain conjugate gradients ([`numerical_relativity::poisson::PoissonMethod::ConjugateGradient`], which the spacetime-pumping
+//! Only plain conjugate gradients ([`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`], which the spacetime-pumping
 //! study uses) is on the card; the multigrid-preconditioned method stays on the processor.
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
 use crate::Gpu;
 use numerical_relativity::initial_data::{solve_with_momentum_using, MomentumData};
-use numerical_relativity::poisson::{free_space_boundary, laplacian_scale, sum_partials, DirichletSystem, PoissonSolution, DOT_PARTIALS};
+use numerical_relativity::initial_data::poisson::{free_space_boundary, laplacian_scale, sum_partials, DirichletSystem, PoissonSolution, DOT_PARTIALS};
 
 /// The kernel source.
 pub const POISSON_SRC: &str = include_str!("poisson.cu");
@@ -130,8 +130,8 @@ impl GpuPoisson {
     }
 
     /// Solve the system to relative residual `tol` (or `max_iter` iterations) by plain conjugate
-    /// gradients: [`numerical_relativity::poisson::solve_dirichlet`] with
-    /// [`numerical_relativity::poisson::PoissonMethod::ConjugateGradient`], bit for bit.
+    /// gradients: [`numerical_relativity::initial_data::poisson::solve_dirichlet`] with
+    /// [`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`], bit for bit.
     pub fn solve(&mut self, system: &DirichletSystem, tol: f64, max_iter: usize) -> Result<PoissonSolution, String> {
         assert_eq!((system.n, system.h), (self.n, self.h), "the system belongs to another grid");
         let s = self.gpu.stream.clone();
@@ -139,7 +139,7 @@ impl GpuPoisson {
         s.memset_zeros(&mut self.u).map_err(err)?;
         s.memcpy_htod(&system.b[..], &mut self.r).map_err(err)?;
         s.memcpy_dtod(&self.r, &mut self.p).map_err(err)?;
-        let mut rr = numerical_relativity::poisson::dot(&system.b, &system.b);
+        let mut rr = numerical_relativity::initial_data::poisson::dot(&system.b, &system.b);
         let mut iterations = 0;
         while iterations < max_iter && rr.sqrt() / system.bnorm > tol {
             let alpha = rr / self.apply_dot()?;
@@ -155,7 +155,7 @@ impl GpuPoisson {
         Ok(system.solution(&u, iterations, rr))
     }
 
-    /// [`numerical_relativity::poisson::solve_free_space`] with plain conjugate gradients, on the GPU.
+    /// [`numerical_relativity::initial_data::poisson::solve_free_space`] with plain conjugate gradients, on the GPU.
     pub fn solve_free_space(&mut self, f: &[f64], tol: f64, max_iter: usize) -> Result<PoissonSolution, String> {
         let system = DirichletSystem::new(f, self.n, self.h, free_space_boundary(f, self.n, self.h));
         self.solve(&system, tol, max_iter)
@@ -163,8 +163,8 @@ impl GpuPoisson {
 }
 
 /// The CTT solve with its Poisson iterations on the GPU: equal bit for bit to
-/// [`numerical_relativity::initial_data::solve_with_momentum`] with
-/// [`numerical_relativity::poisson::PoissonMethod::ConjugateGradient`] (the spacetime-pumping study's choice).
+/// [`numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum`] with
+/// [`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`] (the spacetime-pumping study's choice).
 pub fn solve_with_momentum(n: usize, h: f64, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]), tol: f64, max_iter: usize) -> Result<MomentumData, String> {
     let mut gpu = GpuPoisson::new(n, h)?;
     // The tolerance and iteration limit of every linear solve, as in initial_data.
@@ -175,7 +175,7 @@ pub fn solve_with_momentum(n: usize, h: f64, em: impl Fn([f64; 3]) -> ([f64; 3],
 mod tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::poisson::{solve_free_space, PoissonMethod};
+    use numerical_relativity::initial_data::poisson::{solve_free_space, PoissonMethod};
 
     /// Conformal fields with momentum, as in the CTT test I3: Ē = ∇ × (ẑ g), B̄ = ∇ × (x̂ g),
     /// g = A e^{−r²/s²}.
@@ -204,7 +204,7 @@ mod tests {
         }
         let (n, half, s) = (65, 6.0, 0.7);
         let h = 2.0 * half / (n - 1) as f64;
-        let c = |i: usize| numerical_relativity::boundary::coord(i, n, h);
+        let c = |i: usize| numerical_relativity::spacetime::boundary::coord(i, n, h);
         let f: Vec<f64> = (0..n * n * n)
             .map(|p| {
                 let x = [c(p / (n * n)), c((p / n) % n) - 0.4, c(p % n) + 0.3];
@@ -227,7 +227,7 @@ mod tests {
     fn ctt_both(n: usize) -> (MomentumData, MomentumData, f64, f64) {
         let h = 12.0 / (n - 1) as f64;
         let t = std::time::Instant::now();
-        let cpu = numerical_relativity::initial_data::solve_with_momentum(n, h, moving_pulse, 1e-12, 100, PoissonMethod::ConjugateGradient);
+        let cpu = numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum(n, h, moving_pulse, 1e-12, 100, PoissonMethod::ConjugateGradient);
         let t_cpu = t.elapsed().as_secs_f64();
         let t = std::time::Instant::now();
         let gpu = solve_with_momentum(n, h, moving_pulse, 1e-12, 100).unwrap();

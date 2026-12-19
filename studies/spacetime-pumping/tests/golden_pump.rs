@@ -11,7 +11,7 @@
 #[allow(dead_code)]
 mod golden;
 
-use numerical_relativity::checkpoint::sha256::{hex, sha256};
+use numerical_relativity::run::checkpoint::sha256::{hex, sha256};
 use numerical_relativity_pump::phase_c::{run_linear_until, run_until, PhaseCConfig, PhaseCResult};
 
 /// The tiny configuration: the baseline train at amplitude 0.05 on 17³ points (h = 1), to t = 1.6.

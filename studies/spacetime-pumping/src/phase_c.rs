@@ -3,7 +3,7 @@
 //!
 //! * Every packet is present at t = 0, set back along its path by its firing
 //!   time ([`PumpProtocol::shots`]); one CTT solve
-//!   ([`numerical_relativity::initial_data::solve_with_momentum`]) gives constraint-
+//!   ([`numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum`]) gives constraint-
 //!   satisfying data for the whole train.
 //! * Z4c + Maxwell evolution (1+log, Gamma-driver, κ₁ = 0.02, Sommerfeld).
 //! * Observables: Ψ₄ on spheres (full sphere and polar caps) with radiated
@@ -13,14 +13,14 @@
 
 use crate::pump::PumpProtocol;
 use numerical_relativity::initial_data::{solve_with_momentum, MomentumData};
-use numerical_relativity::poisson::PoissonMethod;
-use numerical_relativity::psi4::{ffi_flux, Psi4Flux};
-use numerical_relativity::sphere::SphereQuadrature;
-use numerical_relativity::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::initial_data::poisson::PoissonMethod;
+use numerical_relativity::analysis::psi4::{ffi_flux, Psi4Flux};
+use numerical_relativity::analysis::sphere::SphereQuadrature;
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z_ALPHA, Z_THETA};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// Settings of one Phase C run. Its `Debug` form is the run's checkpoint identity, so it is written by hand: the
-/// parameters print as before 0.10 ([`numerical_relativity::checkpoint::identity_v1::z4c_params_form`]).
+/// parameters print as before 0.10 ([`numerical_relativity::run::checkpoint::identity_v1::z4c_params_form`]).
 #[derive(Clone)]
 pub struct PhaseCConfig {
     pub protocol: PumpProtocol,
@@ -74,7 +74,7 @@ pub struct PhaseCConfig {
 impl PhaseCConfig {
     /// The η the identity and the run-file text print: the Gamma driver's, else the `eta` given, else the default.
     pub fn identity_eta(&self) -> f64 {
-        self.params.gauge.shift.eta().or(self.unused_eta).unwrap_or(numerical_relativity::z4c::DEFAULT_ETA)
+        self.params.gauge.shift.eta().or(self.unused_eta).unwrap_or(numerical_relativity::spacetime::z4c::DEFAULT_ETA)
     }
 }
 
@@ -86,7 +86,7 @@ impl std::fmt::Debug for PhaseCConfig {
                 f.write_str(&self.0)
             }
         }
-        let params = Verbatim(numerical_relativity::checkpoint::identity_v1::z4c_params_form(&self.params, self.identity_eta()));
+        let params = Verbatim(numerical_relativity::run::checkpoint::identity_v1::z4c_params_form(&self.params, self.identity_eta()));
         f.debug_struct("PhaseCConfig")
             .field("protocol", &self.protocol)
             .field("h", &self.h)
@@ -127,7 +127,7 @@ impl PhaseCConfig {
             adm_radius: 9.5,
             inner_radii: vec![1.0, 2.0],
             eps_ko: 0.05,
-            params: Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::z4c::Shift::gamma_driver(2.0)),
+            params: Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::spacetime::z4c::Shift::gamma_driver(2.0)),
             radpower: Some(4.0),
             sample_every: 4,
             gpu: false,
@@ -348,12 +348,12 @@ impl Recorder {
                         let (e, b) = em(ix, iy, iz);
                         u += (e.iter().map(|v| v * v).sum::<f64>() + b.iter().map(|v| v * v).sum::<f64>()) * h * h * h / (8.0 * std::f64::consts::PI);
                         // φ^i S_i √γ d³x, φ = (−y, x, 0), with the momentum density
-                        // S_i = √γ ε_ijk E^j B^k / 4π (numerical_relativity::maxwell::em_matter) and
+                        // S_i = √γ ε_ijk E^j B^k / 4π (numerical_relativity::fields::maxwell::em_matter) and
                         // √γ = χ^(−3/2) in the nonlinear run; flat (E × B / 4π) in the linear run
                         let dl = if self.curved_em {
-                            let chi = g.get(ix, iy, iz, numerical_relativity::z4c::Z_CHI);
-                            let gamma: [f64; 6] = std::array::from_fn(|c| g.get(ix, iy, iz, numerical_relativity::z4c::Z_GT + c) / chi);
-                            let (_, s_i, _, _) = numerical_relativity::maxwell::em_matter(&e, &b, &gamma);
+                            let chi = g.get(ix, iy, iz, numerical_relativity::spacetime::z4c::Z_CHI);
+                            let gamma: [f64; 6] = std::array::from_fn(|c| g.get(ix, iy, iz, numerical_relativity::spacetime::z4c::Z_GT + c) / chi);
+                            let (_, s_i, _, _) = numerical_relativity::fields::maxwell::em_matter(&e, &b, &gamma);
                             (x[0] * s_i[1] - x[1] * s_i[0]) * chi.powf(-1.5) * h * h * h
                         } else {
                             let (sx, sy) = (e[1] * b[2] - e[2] * b[1], e[2] * b[0] - e[0] * b[2]);
@@ -509,7 +509,7 @@ impl Recorder {
     }
 }
 
-/// Execute a run (checkpoints: `numerical_relativity::simulation::Simulation::checkpoint`). `log` receives progress lines.
+/// Execute a run (checkpoints: `numerical_relativity::run::simulation::Simulation::checkpoint`). `log` receives progress lines.
 pub fn run(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
     run_until(cfg, log, None).expect("run halted")
 }
@@ -536,7 +536,7 @@ impl InitialData {
 /// [`run_until`] with initial data solved ahead ([`InitialData::solve`] of the same configuration), so the CTT
 /// solve is not repeated; they are ignored when the run resumes from a checkpoint (as the solve is then).
 pub fn run_until_prepared(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>, prepared: Option<InitialData>) -> Option<PhaseCResult> {
-    use numerical_relativity::simulation::{CheckpointConfig, CpuZ4c, Integrator, Simulation};
+    use numerical_relativity::run::simulation::{CheckpointConfig, CpuZ4c, Integrator, Simulation};
     use numerical_relativity_gpu::evolvers::{GpuZ4cEvolver, OutOfCoreZ4cEvolver};
     // On a resume the initial data come from the checkpoint: skip the CTT solve.
     let resuming = cfg.checkpoint.as_ref().is_some_and(|p| p.exists() || checkpoint_prev(p).exists());
@@ -563,7 +563,7 @@ pub fn run_until_prepared(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at
         initial_grid(cfg)
     };
     let (n, h) = (g.n(), g.h());
-    let evolver: Box<dyn numerical_relativity::simulation::Evolver> = match (cfg.gpu, cfg.out_of_core) {
+    let evolver: Box<dyn numerical_relativity::run::simulation::Evolver> = match (cfg.gpu, cfg.out_of_core) {
         (true, Some(planes)) => {
             assert!(cfg.lsrk, "out-of-core needs the low-storage RK");
             let e = OutOfCoreZ4cEvolver::new(g, cfg.params, cfg.eps_ko, planes, None).expect("GPU out-of-core evolution");
@@ -615,21 +615,21 @@ fn checkpoint_prev(path: &std::path::Path) -> std::path::PathBuf {
     p.into()
 }
 
-/// The [`Recorder`] as an observer of a [`numerical_relativity::simulation::Simulation`].
+/// The [`Recorder`] as an observer of a [`numerical_relativity::run::simulation::Simulation`].
 struct RecorderObserver {
     cfg: PhaseCConfig,
     rec: std::rc::Rc<std::cell::RefCell<Recorder>>,
 }
 
-impl numerical_relativity::simulation::Observer for RecorderObserver {
+impl numerical_relativity::run::simulation::Observer for RecorderObserver {
     fn spheres(&self) -> Vec<SphereQuadrature> {
         let r = self.rec.borrow();
         r.full.iter().chain(r.caps.iter()).map(|f| f.sphere.clone()).collect()
     }
-    fn observe(&mut self, v: &numerical_relativity::simulation::View, psi4: &mut dyn FnMut(&SphereQuadrature) -> Vec<[f64; 2]>) {
+    fn observe(&mut self, v: &numerical_relativity::run::simulation::View, psi4: &mut dyn FnMut(&SphereQuadrature) -> Vec<[f64; 2]>) {
         self.rec.borrow_mut().record(&self.cfg, v.grid, v.em, psi4, v.step, v.steps, v.t, v.dt);
     }
-    fn log_line(&self, v: &numerical_relativity::simulation::View) -> Option<String> {
+    fn log_line(&self, v: &numerical_relativity::run::simulation::View) -> Option<String> {
         Some(self.rec.borrow().log_line(v.step, v.steps, v.t))
     }
     fn checkpoint_state(&self) -> Vec<f64> {
@@ -643,7 +643,7 @@ impl numerical_relativity::simulation::Observer for RecorderObserver {
 /// The same train in the linear code (Gate C comparison): Maxwell plus
 /// linearized gravity in Lorenz gauge with the total-field source and
 /// consistent gravity data, observed through its Z4c image
-/// ([`numerical_relativity::linear::z4c_image`]), so that Ψ₄ and the ADM integrals are
+/// ([`numerical_relativity::spacetime::linear::z4c_image`]), so that Ψ₄ and the ADM integrals are
 /// measured exactly as in the nonlinear run. Θ is reported as 0.
 pub fn run_linear(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
     run_linear_until(cfg, log, None).expect("run halted")
@@ -651,8 +651,8 @@ pub fn run_linear(cfg: &PhaseCConfig, log: impl FnMut(&str)) -> PhaseCResult {
 
 /// [`run_linear`] with checkpoints, as [`run_until`].
 pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: Option<usize>) -> Option<PhaseCResult> {
-    use numerical_relativity::linear::{set_consistent_gravity_data, GravitySource, LinearBoundary, LinearGrid};
-    use numerical_relativity::simulation::{CheckpointConfig, CpuLinear, Simulation};
+    use numerical_relativity::spacetime::linear::{set_consistent_gravity_data, GravitySource, LinearBoundary, LinearGrid};
+    use numerical_relativity::run::simulation::{CheckpointConfig, CpuLinear, Simulation};
     use numerical_relativity_gpu::evolvers::{GpuLinearEvolver, OutOfCoreLinearEvolver};
     let (n, h) = (cfg.n(), cfg.spacing());
     let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
@@ -663,7 +663,7 @@ pub fn run_linear_until(cfg: &PhaseCConfig, mut log: impl FnMut(&str), halt_at: 
         let residual = set_consistent_gravity_data(&mut lin, 0.0, GravitySource::Electromagnetic);
         log(&format!("linear: n = {n}, h = {h:.4}, consistent data (Poisson residual {residual:.1e})"));
     }
-    let evolver: Box<dyn numerical_relativity::simulation::Evolver> = match (cfg.gpu, cfg.out_of_core) {
+    let evolver: Box<dyn numerical_relativity::run::simulation::Evolver> = match (cfg.gpu, cfg.out_of_core) {
         (true, Some(planes)) => {
             assert!(cfg.lsrk, "out-of-core needs the low-storage RK");
             log("linear code out-of-core on the GPU (low-storage RK)");
@@ -703,7 +703,7 @@ mod tests {
     /// booleans became `Gauge { lapse, shift }`): type changes must leave the identities of existing runs as they are.
     #[test]
     fn checkpoint_identities_are_unchanged() {
-        use numerical_relativity::checkpoint::sha256::{hex, sha256};
+        use numerical_relativity::run::checkpoint::sha256::{hex, sha256};
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("runs/phase_d");
         let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
         files.sort();
@@ -784,7 +784,7 @@ mod tests {
             let resumed = go(&c2, None).unwrap();
             // the runner keeps the checkpoint until the caller has written the results (review C2)
             assert!(c2.checkpoint.as_ref().unwrap().exists(), "checkpoint removed before the results were written");
-            numerical_relativity::simulation::remove_checkpoint(c2.checkpoint.as_ref().unwrap());
+            numerical_relativity::run::simulation::remove_checkpoint(c2.checkpoint.as_ref().unwrap());
             assert!(!c2.checkpoint.as_ref().unwrap().exists());
             assert_eq!(straight.samples.len(), resumed.samples.len());
             for (a, b) in straight.samples.iter().zip(&resumed.samples) {

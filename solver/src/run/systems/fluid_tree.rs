@@ -2,7 +2,7 @@
 //! Z4c or on the fixed spacetime, on the processor or through a GPU [`RefinedFluidStepper`].
 //!
 //! Observers: `constraints`, `adm`, `fluid` (the first one also writes the rest-mass budget's rows,
-//! [`crate::fluid_budget`]), `horizon` (about its `centre` until it finds a horizon, then about the centroid of the
+//! [`crate::hydro::fluid_budget`]), `horizon` (about its `centre` until it finds a horizon, then about the centroid of the
 //! last one found; a faster cadence in a collapse, [`horizon_cadence`]), `track`, `fields`, `waves`, `tracers`.
 //! Controllers, after the observations: [`FailureRingOn`] (once a horizon exists the finest boxes' last fine steps
 //! are kept for a failure snapshot), [`ExcisionLargest`] (the fluid is excised inside the largest horizon radius
@@ -11,7 +11,7 @@
 //! there is one). A failure (a step that fails, a state that is not finite) writes a failure snapshot.
 //!
 //! Checkpoint sections: the tree's ([`super::tree`]); `fluid.u`, `fluid.q` (box by box); `fluid.budget` (bytes: the
-//! budget's counters, [`crate::fluid_budget::FluidBudget::to_text`]); `controller/tracking` (x y z per star);
+//! budget's counters, [`crate::hydro::fluid_budget::FluidBudget::to_text`]); `controller/tracking` (x y z per star);
 //! `controller/excision` (version 2: the radius and the centre; version 1, from a 0.9 file: the radius);
 //! `controller/horizon_centres` (x y z per observer); `controller/budget` (bytes: the counters and rest mass of the
 //! budget's last row); `observer/<i>/<kind>`: `next, horizon radius`, then a tracer observer's state.
@@ -21,20 +21,20 @@
 
 use super::point_star::Tracers;
 use super::tree;
-use crate::checkpoint::{Checkpoint, Section};
-use crate::fluid_budget::FluidBudget;
-use crate::fluid_cells::CellFluid;
-use crate::fluid_tree::stars::TrackedStar;
-use crate::fluid_tree::FluidTree;
-use crate::horizon::{find_horizon, HorizonSettings};
-use crate::refinement_tree::FollowTarget;
+use crate::run::checkpoint::{Checkpoint, Section};
+use crate::hydro::fluid_budget::FluidBudget;
+use crate::hydro::fluid_cells::CellFluid;
+use crate::hydro::fluid_tree::stars::TrackedStar;
+use crate::hydro::fluid_tree::FluidTree;
+use crate::analysis::horizon::{find_horizon, HorizonSettings};
+use crate::mesh::refinement_tree::FollowTarget;
 use crate::run::controller::Controller;
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
-use crate::runfile::{ObserveSpec, RunFile};
-use crate::runner::refined_fluid::{first_non_finite, follow_targets, horizon_cadence, non_finite_anywhere, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
-use crate::runner::{box_at, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedFluidStepper};
+use crate::run::runfile::{ObserveSpec, RunFile};
+use crate::run::runner::refined_fluid::{first_non_finite_at, follow_targets, horizon_cadence, non_finite_anywhere, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
+use crate::run::runner::{box_at, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedFluidStepper};
 use std::path::{Path, PathBuf};
 
 /// The system.
@@ -54,9 +54,9 @@ pub struct FluidTreeSystem {
     t_end: f64,
     name: String,
     out_dir: PathBuf,
-    /// The run's physics from registry tables (`[neutrinos]`; [`crate::registry::Physics`]): switched on in the tree
+    /// The run's physics from registry tables (`[neutrinos]`; [`crate::run::registry::Physics`]): switched on in the tree
     /// after the initial data, their state in named checkpoint sections.
-    physics: Vec<(String, Box<dyn crate::registry::Physics>)>,
+    physics: Vec<(String, Box<dyn crate::run::registry::Physics>)>,
 }
 
 impl FluidTreeSystem {
@@ -66,8 +66,8 @@ impl FluidTreeSystem {
         self.gpu.is_some()
     }
 
-    /// The physics of registry tables in this run ([`crate::registry::Physics`]).
-    pub fn physics(&self) -> impl Iterator<Item = (&str, &dyn crate::registry::Physics)> {
+    /// The physics of registry tables in this run ([`crate::run::registry::Physics`]).
+    pub fn physics(&self) -> impl Iterator<Item = (&str, &dyn crate::run::registry::Physics)> {
         self.physics.iter().map(|(n, p)| (n.as_str(), &**p))
     }
 
@@ -90,20 +90,21 @@ impl FluidTreeSystem {
     }
 
     /// The failure ring's states (on the GPU, the stepper's).
-    fn ring(&mut self) -> Vec<crate::failure::BoxState> {
+    fn ring(&mut self) -> Vec<crate::hydro::failure::BoxState> {
         match self.gpu.as_mut() {
             Some(g) => g.failure_ring().unwrap_or_default(),
             None => self.ft.ring.as_ref().map_or(Vec::new(), |r| r.entries.iter().cloned().collect()),
         }
     }
 
-    /// The failure snapshot ([`crate::failure::snapshot_failure`]) of a run that stopped at `t` with `message`; its
+    /// The failure snapshot ([`crate::hydro::failure::snapshot_failure`]) of a run that stopped at `t` with `message` in the
+    /// box `named` (if known); its
     /// file is named in the output's `failure_snapshot` attribute. A snapshot that cannot be written is logged, not
     /// an error (the failure is reported either way).
-    fn snapshot(&mut self, env: &mut Env, message: &str) {
+    fn snapshot(&mut self, env: &mut Env, message: &str, named: Option<(usize, usize)>) {
         let ring = self.ring();
         let (t, name) = (env.t, self.name.clone());
-        let r = crate::failure::snapshot_failure(&self.out_dir, &name, t, message, &self.ft, &ring, env.logger());
+        let r = crate::hydro::failure::snapshot_failure(&self.out_dir, &name, t, message, named, &self.ft, &ring, env.logger());
         match r {
             Ok(Some(p)) => env.out.set_attr("failure_snapshot", &p.display().to_string()),
             Ok(None) => env.log(&format!("{name}: no box named by the failure and none non-finite: no failure snapshot")),
@@ -158,10 +159,14 @@ impl System for FluidTreeSystem {
         // variables): a state that is not finite is never written
         non_finite_anywhere(&self.ft)
     }
-    fn on_non_finite(&mut self, env: &mut Env) -> String {
-        let wh = first_non_finite(&self.ft);
-        self.snapshot(env, &wh);
-        format!("non-finite state at t = {}: {wh}", env.t)
+    fn on_non_finite(&mut self, env: &mut Env) -> crate::Error {
+        let (wh, named) = first_non_finite_at(&self.ft);
+        self.snapshot(env, &wh, named);
+        let message = format!("non-finite state at t = {}: {wh}", env.t);
+        match named {
+            Some((l, i)) => crate::Error::numerics_in(l, i, message),
+            None => crate::Error::numerics(message),
+        }
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
         let mut v = tree::save(&self.ft.tree);
@@ -277,14 +282,15 @@ impl System for FluidTreeSystem {
             {
                 env.log(&format!("{name}: the state at the failure could not be downloaded: {d}"));
             }
-            self.snapshot(env, &e);
+            self.snapshot(env, &e.to_string(), e.offending_box());
             for (_, p) in &self.physics {
                 p.note_fluid(&self.ft, &mut env.out);
             }
             let fin = self.budget();
             env.out.set_attr(FLUID_INTERVENTIONS, &fin.summary());
             env.log(&format!("{name}: rest-mass budget to t = {t}: {}", fin.summary()));
-            return Err(StepFailure::recorded(format!("t = {t}: {e}"), format!("failed at t = {t}: {e}")));
+            let result = format!("failed at t = {t}: {e}");
+            return Err(StepFailure::recorded(e.or_kind(crate::Error::numerics).prefixed(format!("t = {t}")), result));
         }
         if let Some(n) = self.gpu.as_mut().and_then(|g| g.take_note()) {
             env.log(&format!("{name}: t = {t:.3}: {n}"));
@@ -292,7 +298,7 @@ impl System for FluidTreeSystem {
         }
         // the budget's paths, each named in the log the first time it acts (fluid_budget)
         let cur = self.budget();
-        for p in crate::fluid_budget::Path::ALL {
+        for p in crate::hydro::fluid_budget::Path::ALL {
             let k = p as usize;
             if !self.path_logged[k] && cur.cells[k] > 0 {
                 self.path_logged[k] = true;
@@ -331,7 +337,7 @@ fn tree_of<'a>(cx: &ObserveCx<'a>) -> &'a FluidTreeSystem {
 /// An observer of stars on refinement boxes.
 struct FluidTreeObserver {
     spec: ObserveSpec,
-    fields: Option<crate::fields_output::FieldsObserver>,
+    fields: Option<crate::analysis::fields_output::FieldsObserver>,
     /// The first `fluid` observer writes the budget's rows (its last row in [`crate::run::Shared::budget_rows`]).
     budget: bool,
     dt: f64,
@@ -376,7 +382,7 @@ impl Observer for FluidTreeObserver {
                         mags.push(f.mhd.is_some().then(|| f.at_points(&f.magnetic_cells())));
                     }
                 }
-                let closures: Vec<Box<crate::z4c_grid::ExternalSource>> = srcs
+                let closures: Vec<Box<crate::spacetime::z4c_grid::ExternalSource>> = srcs
                     .iter()
                     .zip(&prims)
                     .map(|(sp, (l, b, _))| {
@@ -384,17 +390,17 @@ impl Observer for FluidTreeObserver {
                         Box::new(move |ix: usize, iy: usize, iz: usize, sg: f64| {
                             let w = sp[(ix * n + iy) * n + iz];
                             ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
-                        }) as Box<crate::z4c_grid::ExternalSource>
+                        }) as Box<crate::spacetime::z4c_grid::ExternalSource>
                     })
                     .collect();
-                let views: Vec<crate::fields_output::BoxView> = prims
+                let views: Vec<crate::analysis::fields_output::BoxView> = prims
                     .iter()
                     .zip(&closures)
                     .zip(&rads)
                     .zip(&mags)
                     .map(|((((l, b, q), src), r), mg)| {
                         let nd = &ft.tree.levels[*l][*b];
-                        crate::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src), rad: (!r.is_empty()).then_some(r.as_slice()), magnetic: mg.as_deref() }
+                        crate::analysis::fields_output::BoxView { level: *l, index: *b, grid: &nd.grid, origin: nd.origin, fluid: Some(q), source: Some(&**src), rad: (!r.is_empty()).then_some(r.as_slice()), magnetic: mg.as_deref() }
                     })
                     .collect();
                 self.fields.as_ref().expect("a fields observer").observe(cx.out, t, &views)?;
@@ -438,8 +444,8 @@ impl Observer for FluidTreeObserver {
                 if self.budget {
                     let (last, m_last) = cx.shared.budget_rows.get_or_insert_with(Default::default);
                     let cur = v.budget();
-                    let d = crate::fluid_budget::interval(&cur, last);
-                    cx.out.push(FLUID_INTERVENTIONS, &crate::fluid_budget::row(t, m, m_last.unwrap_or(m), &d));
+                    let d = crate::hydro::fluid_budget::interval(&cur, last);
+                    cx.out.push(FLUID_INTERVENTIONS, &crate::hydro::fluid_budget::row(t, m, m_last.unwrap_or(m), &d));
                     *last = cur;
                     *m_last = Some(m);
                 }
@@ -472,20 +478,20 @@ fn horizon_centre(o: &ObserveSpec, centre: [f64; 3]) -> [f64; 3] {
 
 /// The observers of stars on refinement boxes, with their series declared in `out` (the 3D output's first, the
 /// tracers' when they are placed, the budget's last).
-pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft: &FluidTree, out: &mut crate::output::RunOutput, ext: Vec<Option<crate::registry::BuiltObserver>>) -> Result<Vec<ObserverSlot<'static>>, String> {
+pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft: &FluidTree, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>) -> Result<Vec<ObserverSlot<'static>>, String> {
     let names = crate::run::observer::series_names(&rf.observe);
     let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
-    let fobs: Vec<Option<crate::fields_output::FieldsObserver>> = rf
+    let fobs: Vec<Option<crate::analysis::fields_output::FieldsObserver>> = rf
         .observe
         .iter()
         .zip(&names)
-        .map(|(o, n)| (o.kind == "fields").then(|| crate::fields_output::FieldsObserver::new(o, n, name, out_dir, rf.grid.levels, true, rf.grid.centre)).transpose())
+        .map(|(o, n)| (o.kind == "fields").then(|| crate::analysis::fields_output::FieldsObserver::new(o, n, name, out_dir, rf.grid.levels, true, rf.grid.centre)).transpose())
         .collect::<Result<_, _>>()?;
     for f in fobs.iter().flatten() {
         f.declare(out);
     }
     let dt = rf.evolution.courant * rf.grid.spacing;
-    let tobs = crate::tracers::observers(&rf.observe, &names, dt)?;
+    let tobs = crate::hydro::tracers::observers(&rf.observe, &names, dt)?;
     for ((o, n), x) in rf.observe.iter().zip(&names).zip(&ext) {
         let cols: Vec<String> = match o.kind.as_str() {
             _ if x.is_some() => x.as_ref().map(|b| b.columns.clone()).unwrap_or_default(),
@@ -504,7 +510,7 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft:
     // the rest-mass budget (fluid_budget): a row at each output of the first `fluid` observer
     let budget_obs = rf.observe.iter().position(|o| o.kind == "fluid");
     if budget_obs.is_some() {
-        let cols = crate::fluid_budget::columns();
+        let cols = crate::hydro::fluid_budget::columns();
         out.declare(FLUID_INTERVENTIONS, &cols.iter().map(|c| c.as_str()).collect::<Vec<_>>());
     }
     Ok(rf
@@ -562,7 +568,7 @@ impl Controller<FluidTreeSystem> for BudgetRows {
         }
         // a 0.9 checkpoint: the budget's state at the checkpoint (the run's counters, those of the last row and its
         // rest mass) in the output's `fluid_budget_pending` (older ones lack it: their runs count from the resume)
-        let out = ck.section("output").and_then(|s| s.as_bytes()).map(|b| crate::output::RunOutput::from_bytes(b.to_vec())).transpose()?;
+        let out = ck.section("output").and_then(|s| s.as_bytes()).map(|b| crate::run::output::RunOutput::from_bytes(b.to_vec())).transpose()?;
         if let Some((cur, last, m)) = out.as_ref().and_then(|o| o.attr(BUDGET_PENDING)).and_then(parse_pending) {
             sys.ft.budget = cur;
             env.shared.budget_rows = Some((last, m));
@@ -583,11 +589,11 @@ impl Controller<FluidTreeSystem> for FailureRingOn {
     fn after_observe(&mut self, sys: &mut FluidTreeSystem, env: &mut Env) -> Result<(), StepFailure> {
         if !self.on && env.shared.horizon_r.iter().any(|r| *r > 0.0) {
             self.on = true;
-            sys.ft.ring = Some(crate::failure::FailureRing::new(crate::failure::FAILURE_RING_STEPS));
+            sys.ft.ring = Some(crate::hydro::failure::FailureRing::new(crate::hydro::failure::FAILURE_RING_STEPS));
             if let Some(g) = sys.gpu.as_mut() {
-                g.set_failure_ring(crate::failure::FAILURE_RING_STEPS);
+                g.set_failure_ring(crate::hydro::failure::FAILURE_RING_STEPS);
             }
-            env.log(&format!("{}: t = {:.3}: a horizon exists: the finest boxes' last {} fine steps are kept for a failure snapshot", env.name, env.t, crate::failure::FAILURE_RING_STEPS));
+            env.log(&format!("{}: t = {:.3}: a horizon exists: the finest boxes' last {} fine steps are kept for a failure snapshot", env.name, env.t, crate::hydro::failure::FAILURE_RING_STEPS));
         }
         Ok(())
     }
@@ -652,8 +658,8 @@ impl Controller<FluidTreeSystem> for ExcisionLargest {
                     c_new[0],
                     c_new[1],
                     c_new[2],
-                    crate::fluid_cells::NEAR_HORIZON * r_new.max(r_exc),
-                    crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA
+                    crate::hydro::fluid_cells::NEAR_HORIZON * r_new.max(r_exc),
+                    crate::hydro::fluid_cells::STRONG_FIELD_SQRT_GAMMA
                 ));
             }
             self.r = r_new.max(r_exc);
@@ -720,13 +726,13 @@ impl Controller<FluidTreeSystem> for Resets {
             if self.strong == 0 {
                 let r_exc = sys.r_exc;
                 let where_ = if r_exc > 0.0 {
-                    format!("√γ > {} or r < {:.3}, 1.2 horizon radii", crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA, crate::fluid_cells::NEAR_HORIZON * r_exc)
+                    format!("√γ > {} or r < {:.3}, 1.2 horizon radii", crate::hydro::fluid_cells::STRONG_FIELD_SQRT_GAMMA, crate::hydro::fluid_cells::NEAR_HORIZON * r_exc)
                 } else {
-                    format!("√γ > {}; no horizon yet", crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA)
+                    format!("√γ > {}; no horizon yet", crate::hydro::fluid_cells::STRONG_FIELD_SQRT_GAMMA)
                 };
                 env.log(&format!("{name}: t = {t:.3}: a failed recovery in the strong field ({where_}), reset to the atmosphere; counted from here"));
             }
-            env.out.set_attr("strong_field_resets", &format!("{strong} failed recoveries in the strong field (√γ > {}, or within {} horizon radii) reset to the atmosphere (to t = {t}, counted since the run or its resume started)", crate::fluid_cells::STRONG_FIELD_SQRT_GAMMA, crate::fluid_cells::NEAR_HORIZON));
+            env.out.set_attr("strong_field_resets", &format!("{strong} failed recoveries in the strong field (√γ > {}, or within {} horizon radii) reset to the atmosphere (to t = {t}, counted since the run or its resume started)", crate::hydro::fluid_cells::STRONG_FIELD_SQRT_GAMMA, crate::hydro::fluid_cells::NEAR_HORIZON));
         }
         self.covered = resets;
         self.strong = strong;
@@ -785,7 +791,7 @@ impl Controller<FluidTreeSystem> for TrackStars {
 pub struct FollowStars {
     pub from: usize,
     pub chains_from: Option<usize>,
-    pub follow: Option<crate::runfile::Follow>,
+    pub follow: Option<crate::run::runfile::Follow>,
     pub horizons: Vec<bool>,
     pub horizon_followed: bool,
 }
@@ -806,7 +812,7 @@ impl Controller<FluidTreeSystem> for FollowStars {
         let target = match (self.chains_from, self.follow, horizon) {
             (Some(_), _, _) => FollowTarget::Punctures(&targets),
             (None, _, Some(c)) => FollowTarget::Point(c),
-            (None, Some(crate::runfile::Follow::Puncture(k)), None) => FollowTarget::Point(targets[k - 1]),
+            (None, Some(crate::run::runfile::Follow::Puncture(k)), None) => FollowTarget::Point(targets[k - 1]),
             _ => {
                 let k = targets.len() as f64;
                 FollowTarget::Point(std::array::from_fn(|a| targets.iter().map(|p| p[a]).sum::<f64>() / k))
@@ -815,9 +821,9 @@ impl Controller<FluidTreeSystem> for FollowStars {
         let before = sys.levels();
         match sys.gpu.as_mut() {
             Some(g) => g.follow(&mut sys.ft, self.from, target),
-            None => sys.ft.follow_to(self.from, target),
+            None => sys.ft.follow_to(self.from, target).map_err(crate::Error::from),
         }
-        .map_err(|e| StepFailure::raw(format!("t = {t_now}: {e}")))?;
+        .map_err(|e| StepFailure::raw(e.prefixed(format!("t = {t_now}"))))?;
         let after = sys.levels();
         if after != before {
             env.log(&format!("{}: t = {t_now:.3}: boxes merged, now {after:?} per level", env.name));
@@ -826,42 +832,43 @@ impl Controller<FluidTreeSystem> for FollowStars {
     }
 }
 
-/// Run the stars on refinement boxes of `rf` (the refined fluid branch of [`crate::runner::run_with`]).
-pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+/// Run the stars on refinement boxes of `rf` (the refined fluid branch of [`crate::run::runner::run_with`]).
+pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::run::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
+    use crate::error::ResultExt;
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
-    use crate::runner::refined_fluid as rfl;
+    use crate::run::runner::refined_fluid as rfl;
     let reg = opts.pieces();
     for o in &rf.observe {
         let ext = reg.observer_entry(&o.kind).is_some_and(|e| e.build.is_some());
         if !ext && !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves", "magnetic"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves, magnetic)", o.kind));
+            return Err(crate::Error::other(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves, magnetic)", o.kind)));
         }
         if o.kind == "magnetic" && rf.evolution.mhd.is_none() {
-            return Err("observer 'magnetic' needs the magnetic field ([fluid] mhd = true)".into());
+            return Err(crate::Error::other("observer 'magnetic' needs the magnetic field ([fluid] mhd = true)"));
         }
     }
-    crate::runner::validate_in(rf, reg)?;
+    crate::run::runner::validate_in(rf, reg)?;
     rfl::check_stars(rf)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
     let path = out_dir.join(format!("{name}.h5"));
     let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
+    std::fs::create_dir_all(&ck_dir).map_err(|e| crate::Error::checkpoint(format!("{}: {e}", ck_dir.display())))?;
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
     // (the identity reads the input files: their sizes, hashes and LORENE's Γ and K, finding 1.14)
-    let identity = crate::checkpoint::identity::Identity::of(rf)?;
-    let lorene = rfl::lorene_of(rf)?;
-    let (_, rho_atm, stars, _, _) = rfl::stars_of(rf, lorene.as_ref())?;
-    let followed = rfl::tracked_stars(rf, lorene.as_ref(), &stars)?;
-    let mut ft = rfl::build_fluid_tree_with(rf, lorene.as_ref())?;
+    let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
+    let lorene = rfl::lorene_of(rf).or_kind(crate::Error::initial_data)?;
+    let (_, rho_atm, stars, _, _) = rfl::stars_of(rf, lorene.as_ref()).or_kind(crate::Error::initial_data)?;
+    let followed = rfl::tracked_stars(rf, lorene.as_ref(), &stars).or_kind(crate::Error::initial_data)?;
+    let mut ft = rfl::build_fluid_tree_with(rf, lorene.as_ref()).or_kind(crate::Error::initial_data)?;
     // the physics of registry tables (`[neutrinos]`), switched on in the tree before a checkpoint is restored
     let physics = reg.physics_of(rf)?;
     // the `fields` observer's names that only a table's physics provides (the M1 radiation)
     for o in rf.observe.iter().filter(|o| o.kind == "fields") {
         let names = o.keys.get("fields").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|f| f.as_str()).collect::<Vec<_>>()).unwrap_or_default();
-        if let Some(f) = names.iter().find(|f| crate::fields_output::PHYSICS_FIELDS.iter().any(|(n, _)| n == *f) && !physics.iter().any(|(_, p)| p.fields().contains(*f))) {
-            let by = crate::fields_output::PHYSICS_FIELDS.iter().find(|(n, _)| n == f).map_or("", |(_, b)| *b);
-            return Err(format!("fields observer: {f} needs {by}"));
+        if let Some(f) = names.iter().find(|f| crate::analysis::fields_output::PHYSICS_FIELDS.iter().any(|(n, _)| n == *f) && !physics.iter().any(|(_, p)| p.fields().contains(*f))) {
+            let by = crate::analysis::fields_output::PHYSICS_FIELDS.iter().find(|(n, _)| n == f).map_or("", |(_, b)| *b);
+            return Err(crate::Error::other(format!("fields observer: {f} needs {by}")));
         }
     }
     let mut notes = Vec::new();
@@ -871,9 +878,9 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
             notes.push((table.clone(), note));
         }
     }
-    let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::fluid3d::DEFAULT_EXCISION_LAPSE);
+    let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::hydro::fluid3d::DEFAULT_EXCISION_LAPSE);
     let centre = rf.grid.centre;
-    let mut out = crate::output::RunOutput::new();
+    let mut out = crate::run::output::RunOutput::new();
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
@@ -892,7 +899,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         // taken at the outer two)
         let half0 = (g0.n() - 1) as f64 / 2.0 * g0.h();
         let r_m = (0.9 * half0).min(half0 - 4.0 * g0.h());
-        let m_adm = crate::lorene::adm_mass_conformally_flat(g0, r_m, 24);
+        let m_adm = crate::initial_data::lorene::adm_mass_conformally_flat(g0, r_m, 24);
         let note = format!(
             "{}; on this grid: baryon mass {:.5} (data set {:.5}), ADM mass {m_adm:.5} (conformally flat, level 0, r = {r_m:.2}; data set {:.5})",
             d.describe(),
@@ -934,7 +941,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     // the time of step 0: 0, except in a run branched from a checkpoint with another time step, whose steps count
     // from the checkpoint's time
     let (mut t0, mut first) = (0.0, 0usize);
-    let own = ck_path.exists() || crate::checkpoint::prev_path(&ck_path).exists();
+    let own = ck_path.exists() || crate::run::checkpoint::prev_path(&ck_path).exists();
     match (own, &opts.branch_from) {
         (false, Some(from)) => {
             (t0, first, lineage) = resume::branch(SystemKind::FluidTree, rf, from, &identity, &mut sys, &mut slots, &mut ctrls, &mut env, attrs)?;
@@ -960,7 +967,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
     let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::FluidTree, &identity, Some(crate::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs) }),
+        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::FluidTree, &identity, Some(crate::run::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs) }),
         stop_after: opts.stop_after_steps,
         output: Some(path),
         t_end: rf.evolution.t_end,

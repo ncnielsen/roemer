@@ -830,7 +830,7 @@ not every step. And observers and checkpoints read a copy of the state, as for e
 In code, `numerical_relativity_gpu::GpuFluidTree` does the same for a `FluidTree` you've set up yourself:
 
 ```rust,no_run
-# fn evolve(mut ft: numerical_relativity::fluid_tree::FluidTree, steps: usize, dt: f64) -> Result<(), String> {
+# fn evolve(mut ft: numerical_relativity::hydro::fluid_tree::FluidTree, steps: usize, dt: f64) -> Result<(), String> {
 use numerical_relativity_gpu::GpuFluidTree;
 let mut g = GpuFluidTree::new(&ft)?;      // ft: a FluidTree as on the processor
 for _ in 0..steps { g.step(dt)?; }
@@ -950,7 +950,7 @@ the same star on the graphics card, equal to `Fluid3d` and `FluidZ4c` bit for bi
 processor objects and return the same arrays.
 
 ```rust,no_run
-# fn evolve(fz: numerical_relativity::fluid3d::FluidZ4c, steps: usize, dt: f64) -> Result<(), String> {
+# fn evolve(fz: numerical_relativity::hydro::fluid3d::FluidZ4c, steps: usize, dt: f64) -> Result<(), String> {
 use numerical_relativity_gpu::GpuFluidZ4c;
 let mut gz = GpuFluidZ4c::new(&fz)?;      // fz: a FluidZ4c set up as on the processor
 for _ in 0..steps { gz.step(dt)?; }

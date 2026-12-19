@@ -3,10 +3,10 @@
 //! flat-space grids coupled to Z4c. Amplitudes are 10⁻⁶ so that the field's back-reaction on the metric
 //! (of order A² ≈ 10⁻¹²) stays far below the tolerances.
 
-use numerical_relativity::matter::{Matter, Maxwell, MaxwellCleaning};
-use numerical_relativity::maxwell::em_constraints;
-use numerical_relativity::z4c::{Z4cParams, Z4C_FIELDS};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::spacetime::matter::{Matter, Maxwell, MaxwellCleaning};
+use numerical_relativity::fields::maxwell::em_constraints;
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::f64::consts::PI;
 use std::sync::Arc;
 

@@ -2,7 +2,7 @@
 
 *Since release 0.8.*
 
-`numerical_relativity::xcts` solves the constraint equations in the extended conformal thin-sandwich (XCTS)
+`numerical_relativity::initial_data::xcts` solves the constraint equations in the extended conformal thin-sandwich (XCTS)
 formulation (Pfeiffer & York 2003). You give the free data and the objects; the solver returns the conformal
 factor, the lapse and the shift that go with them. Unlike the puncture solvers of
 [Black holes](black-holes.md), it accepts general free data and matter.
@@ -114,9 +114,9 @@ Black holes and a star together are not available yet. `roemer check` describes 
 
 ```rust,no_run
 # fn main() -> Result<(), String> {
-use numerical_relativity::punctures::{staggered, BowenYork};
-use numerical_relativity::xcts::{solve, XctsGrid, XctsOptions, XctsProblem};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::initial_data::punctures::{staggered, BowenYork};
+use numerical_relativity::initial_data::xcts::{solve, XctsGrid, XctsOptions, XctsProblem};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 let (n, h) = (97, 1.0 / 6.0);
 let bh = BowenYork { mass: 1.0, position: staggered([0.0; 3], h), momentum: [0.0; 3], spin: [0.0, 0.0, 0.2] };

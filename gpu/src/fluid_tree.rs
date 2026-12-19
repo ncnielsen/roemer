@@ -1,5 +1,5 @@
 //! Stars on refined grids on the GPU (roadmap 5f, release 0.9): [`GpuFluidTree`] evolves a
-//! `numerical_relativity::fluid_tree::FluidTree` (the cell-centred fluid on every box of a refinement tree, coupled
+//! `numerical_relativity::hydro::fluid_tree::FluidTree` (the cell-centred fluid on every box of a refinement tree, coupled
 //! to Z4c on the box's points, or on a fixed spacetime) on the graphics card, equal to the processor bit for bit.
 //!
 //! **Built from the existing paths.** Each box's spacetime is a [`GpuZ4c`] with the 11 stress-energy fields of
@@ -34,10 +34,10 @@ use crate::fluid::{failed_point, kernel_source, SourceFields, SOURCE_FIELDS};
 use crate::refine::REFINE_SRC;
 use crate::refine_tree::{band_stencil, fill_band, restrict_into};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
-use numerical_relativity::fluid_budget::{FluidBudget, PATHS};
-use numerical_relativity::fluid_tree::{cell_offset, FluidTree};
-use numerical_relativity::runner::RefinedFluidStepper;
-use numerical_relativity::z4c::{Z4cParams, Z4C_FIELDS};
+use numerical_relativity::hydro::fluid_budget::{FluidBudget, PATHS};
+use numerical_relativity::hydro::fluid_tree::{cell_offset, FluidTree};
+use numerical_relativity::run::runner::RefinedFluidStepper;
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Arc;
 
 /// The kernel source of the cells (compiled after `fluid.cu`).
@@ -517,7 +517,7 @@ impl GpuFluidTree {
             rad2: s.alloc_zeros::<f64>(1).map_err(err)?,
         };
         let m1 = match &ft.m1 {
-            Some((m, prm)) => Some((crate::m1::upload_params(&gpu, prm)?, (m.closure == numerical_relativity::m1::ClosureKind::Eddington) as i32)),
+            Some((m, prm)) => Some((crate::m1::upload_params(&gpu, prm)?, (m.closure == numerical_relativity::hydro::m1::ClosureKind::Eddington) as i32)),
             None => None,
         };
         let leak = match &ft.leakage {
@@ -974,7 +974,7 @@ impl GpuFluidTree {
     }
 
     /// The ring's states, downloaded (oldest first; the spacetime without the source fields, no primitives).
-    pub fn failure_ring(&self) -> Result<Vec<numerical_relativity::failure::BoxState>, String> {
+    pub fn failure_ring(&self) -> Result<Vec<numerical_relativity::hydro::failure::BoxState>, String> {
         let s = self.stream();
         let mut v = Vec::new();
         for e in &self.ring {
@@ -983,7 +983,7 @@ impl GpuFluidTree {
                 None => vec![f64::NAN; Z4C_FIELDS * e.n * e.n * e.n],
             };
             let u = chunk(&s.clone_dtoh(&e.u).map_err(err)?);
-            v.push(numerical_relativity::failure::BoxState { level: e.l, index: e.i, t: e.t, origin: e.origin, h: e.h, n: e.n, z, nc: e.nc, u, q: Vec::new() });
+            v.push(numerical_relativity::hydro::failure::BoxState { level: e.l, index: e.i, t: e.t, origin: e.origin, h: e.h, n: e.n, z, nc: e.nc, u, q: Vec::new() });
         }
         Ok(v)
     }
@@ -1003,8 +1003,9 @@ impl GpuFluidTree {
         self.budget.clone()
     }
 
-    /// One step of the coarsest level by `dt` (level l takes 2^l steps), as `FluidTree::step`.
-    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+    /// One step of the coarsest level by `dt` (level l takes 2^l steps), as `FluidTree::step` (a failure in a box
+    /// names it: `numerical_relativity::Error::in_box`).
+    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
         self.ring_steps = vec![0; self.boxes.last().map_or(0, |l| l.len())];
         self.advance(0, 0, dt, 0.0, 0.0)?;
         // the boxes' budgets into the run's, in (level, index) order (FluidTree's collect_budget)
@@ -1013,7 +1014,7 @@ impl GpuFluidTree {
             let mut acc = std::mem::take(&mut b.acc);
             acc.first_zero_flux = b.zero_first.take().map(|k| {
                 let n3 = b.cells();
-                let x = numerical_relativity::fluid_budget::face_centre(b.nc, b.h, b.origin, k / n3, k % n3);
+                let x = numerical_relativity::hydro::fluid_budget::face_centre(b.nc, b.h, b.origin, k / n3, k % n3);
                 [t, x[0], x[1], x[2]]
             });
             self.budget.add(&acc);
@@ -1260,7 +1261,7 @@ impl GpuFluidTree {
                 kb.arg(&self.w.faces).arg(&mut self.w.rows).arg(&nc).arg(&ghost);
                 unsafe { kb.launch(blocks(6 * m)) }.map_err(err)?;
                 let rows = s.clone_dtoh(&self.w.rows.slice(0..6 * m)).map_err(err)?;
-                self.budget.outflow += numerical_relativity::fluid_budget::stage_outflow(&rows, weights[stage], b.h);
+                self.budget.outflow += numerical_relativity::hydro::fluid_budget::stage_outflow(&rows, weights[stage], b.h);
             }
             let (k, w) = (&self.k, &self.w);
             let b = &mut self.boxes[l][i];
@@ -1565,10 +1566,10 @@ impl GpuFluidTree {
     /// Advance box (l, i) and its subtree by `dt`, as `FluidTree`'s `advance`: its step, its children's two
     /// steps each, then per child (in index order) the time history, the restriction of spacetime and fluid,
     /// and the refluxing; then the box's primitives.
-    fn advance(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> Result<(), String> {
+    fn advance(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> numerical_relativity::Result<()> {
         let s = self.stream();
         if self.leak.is_some() {
-            self.leak_box(l, i, dt).map_err(|e| format!("box ({l}, {i}), leakage: {e}"))?;
+            self.leak_box(l, i, dt).map_err(|e| numerical_relativity::Error::numerics_in(l, i, format!("box ({l}, {i}), leakage: {e}")))?;
         }
         let kids = self.children(l, i);
         let has_kids = !kids.is_empty();
@@ -1586,7 +1587,7 @@ impl GpuFluidTree {
                     s.memset_zeros(own).map_err(err)?;
                 }
             }
-            self.m1_box(l, i, dt, s0, ds).map_err(|e| format!("box ({l}, {i}), M1: {e}"))?;
+            self.m1_box(l, i, dt, s0, ds).map_err(|e| numerical_relativity::Error::numerics_in(l, i, format!("box ({l}, {i}), M1: {e}")))?;
         }
         {
             let b = &mut self.boxes[l][i];
@@ -1615,7 +1616,7 @@ impl GpuFluidTree {
                 }
             }
         }
-        self.rk3_box(l, i, dt, s0, ds).map_err(|e| format!("box ({l}, {i}): {e}"))?;
+        self.rk3_box(l, i, dt, s0, ds).map_err(|e| numerical_relativity::Error::in_box(l, i, e))?;
         if l + 1 == self.boxes.len() {
             self.keep_in_ring(l, i, dt)?;
         }
@@ -1721,22 +1722,22 @@ impl GpuFluidTree {
             ch.up_on = false;
         }
         self.boxes[l][i].own_on = false;
-        self.update_primitives(l, i).map_err(|e| format!("box ({l}, {i}): {e}"))
+        self.update_primitives(l, i).map_err(|e| numerical_relativity::Error::in_box(l, i, e))
     }
 }
 
 impl RefinedFluidStepper for GpuFluidTree {
-    fn step(&mut self, dt: f64) -> Result<(), String> {
+    fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
         GpuFluidTree::step(self, dt)
     }
-    fn download_into(&mut self, ft: &mut FluidTree) -> Result<(), String> {
-        GpuFluidTree::download_into(self, ft)
+    fn download_into(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+        GpuFluidTree::download_into(self, ft).map_err(Into::into)
     }
-    fn download_density(&mut self, ft: &mut FluidTree) -> Result<(), String> {
-        GpuFluidTree::download_density(self, ft)
+    fn download_density(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+        GpuFluidTree::download_density(self, ft).map_err(Into::into)
     }
-    fn upload_from(&mut self, ft: &FluidTree) -> Result<(), String> {
-        GpuFluidTree::upload_from(self, ft)
+    fn upload_from(&mut self, ft: &FluidTree) -> numerical_relativity::Result<()> {
+        GpuFluidTree::upload_from(self, ft).map_err(Into::into)
     }
     fn excised(&self) -> bool {
         self.excised
@@ -1759,8 +1760,8 @@ impl RefinedFluidStepper for GpuFluidTree {
     fn set_failure_ring(&mut self, depth: usize) {
         GpuFluidTree::set_failure_ring(self, depth)
     }
-    fn failure_ring(&mut self) -> Result<Vec<numerical_relativity::failure::BoxState>, String> {
-        GpuFluidTree::failure_ring(self)
+    fn failure_ring(&mut self) -> numerical_relativity::Result<Vec<numerical_relativity::hydro::failure::BoxState>> {
+        GpuFluidTree::failure_ring(self).map_err(Into::into)
     }
 }
 
