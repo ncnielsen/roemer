@@ -68,8 +68,8 @@ with dissipation 0.1 on 256 points is
 | −2 | 1.73 | 1.35 | 1.0000 |
 
 Without dissipation the last column still grows slowly. In Kerr–Schild coordinates of a hole without spin the shift is 2M/r times the radial light
-speed, 1.33 at r = 1.5M and 2 at r = M. `scheme = "one_sided"` is refused with the shift term: its boundary rows are
-unstable in the same model (the study `studies/moving-excision`, stage 1).
+speed, 1.33 at r = 1.5M and 2 at r = M. `scheme = "one_sided"` is refused with the shift term:
+the two have not been tested together, and one-sided differences grow in the 3D runs without it (above).
 
 ## Run files
 
