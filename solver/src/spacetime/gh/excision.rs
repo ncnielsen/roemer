@@ -23,11 +23,39 @@
 
 use super::stencils::{ACTIVE, FULL};
 
-/// The excised sphere, in global coordinates.
+/// The excised region, in global coordinates: a sphere, or for `spin` ≠ 0 the spheroid on which Kerr's radial coordinate
+/// is `radius`, (x² + y²)/(radius² + spin²) + z²/radius² < 1 about the centre (in Kerr–Schild coordinates the horizon is the
+/// spheroid of radius M + √(M² − spin²), the ring singularity the one of radius 0: near spin M no sphere fits between them).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Excision {
     pub centre: [f64; 3],
     pub radius: f64,
+    /// J/M of the spheroid, the axis along z; 0: a sphere.
+    pub spin: f64,
+}
+
+impl Excision {
+    pub fn sphere(centre: [f64; 3], radius: f64) -> Self {
+        Self { centre, radius, spin: 0.0 }
+    }
+    /// The surface on which Kerr's radial coordinate is `radius`.
+    pub fn spheroid(centre: [f64; 3], radius: f64, spin: f64) -> Self {
+        Self { centre, radius, spin }
+    }
+    /// The largest distance of the surface from the centre.
+    pub fn reach(&self) -> f64 {
+        if self.spin == 0.0 { self.radius } else { (self.radius * self.radius + self.spin * self.spin).sqrt() }
+    }
+    /// Whether x is excised.
+    pub fn contains(&self, x: [f64; 3]) -> bool {
+        let d = [x[0] - self.centre[0], x[1] - self.centre[1], x[2] - self.centre[2]];
+        let r2 = self.radius * self.radius;
+        if self.spin == 0.0 {
+            d[0].powi(2) + d[1].powi(2) + d[2].powi(2) < r2
+        } else {
+            (d[0] * d[0] + d[1] * d[1]) / (r2 + self.spin * self.spin) + d[2] * d[2] / r2 < 1.0
+        }
+    }
 }
 
 /// What the mask of a grid needs to know about it.
@@ -56,9 +84,7 @@ pub fn mask(geo: &Geometry, ex: &Excision, band: usize) -> Result<Vec<u32>, Stri
     let active: Vec<bool> = (0..geo.npts())
         .map(|p| {
             let (ix, iy, iz) = (p / (ny * nz), (p / nz) % ny, p % nz);
-            let x = geo.point(ix, iy, iz);
-            let r2 = (x[0] - ex.centre[0]).powi(2) + (x[1] - ex.centre[1]).powi(2) + (x[2] - ex.centre[2]).powi(2);
-            r2 >= ex.radius * ex.radius
+            !ex.contains(geo.point(ix, iy, iz))
         })
         .collect();
     let mut codes = vec![FULL; geo.npts()];
@@ -144,7 +170,8 @@ pub fn refills(geo: &Geometry, ex: &Excision, codes: &[u32]) -> Vec<Refill> {
         let x = geo.point(idx[0], idx[1], idx[2]);
         let d = [x[0] - ex.centre[0], x[1] - ex.centre[1], x[2] - ex.centre[2]];
         let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-        if r <= ex.radius - depth {
+        // (a spheroid: every excised point with sources within reach)
+        if ex.spin == 0.0 && r <= ex.radius - depth {
             continue;
         }
         let mut a = 0;
@@ -181,3 +208,7 @@ pub fn apply_refills(data: &mut [f64], stride: usize, refills: &[Refill]) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "excision_tests.rs"]
+mod tests;

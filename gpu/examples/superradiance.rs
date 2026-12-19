@@ -1,6 +1,8 @@
 //! A Proca test field round a Kerr hole (release 0.12, in development): energy and angular momentum outside the horizon against time.
 //!
-//!     superradiance OUT.csv SPIN MU H_FINEST POINTS LEVELS T_END EXCISION_RADIUS DISSIPATION EVERY   (EVERY: measure each so many M)
+//!     superradiance OUT.csv SPIN MU H_FINEST POINTS LEVELS T_END EXCISION_RADIUS DISSIPATION EVERY
+//!
+//! EXCISION_RADIUS is Kerr's radial coordinate on the excised spheroid; EVERY: measure each so many M.
 use numerical_relativity::fields::proca::ProcaField;
 use numerical_relativity::fields::superradiance::{energy_and_spin_tree, flat, initial_data, ProcaKernel};
 use numerical_relativity::spacetime::gh::data::KerrSchild;
@@ -19,7 +21,7 @@ fn main() {
     let mut tree = GhTree::nested_with(n, h0, levels, [0.0; 3], GhBoundary::Fixed, &flat()).unwrap();
     tree.fill_with(|x, u| initial_data(&ks, 1.0, 1.0 / (mu * mu), [x[0], x[1], x[2]], u));
     tree.set_copy_reach(3).unwrap();
-    tree.set_excision(Some(Excision { centre: [0.0; 3], radius: rex })).unwrap();
+    tree.set_excision(Some(Excision::spheroid([0.0; 3], rex, spin))).unwrap();
     let field = ProcaField::new(mu, 1.0);
     let kernel = ProcaKernel(field.clone());
     let mut out = std::fs::File::create(&a[1]).unwrap();

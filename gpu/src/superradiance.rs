@@ -54,7 +54,7 @@ mod tests {
                 }
             });
             t.set_copy_reach(3).unwrap();
-            t.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.2 })).unwrap();
+            t.set_excision(Some(Excision::spheroid([0.0; 3], 0.9, ks.spin))).unwrap();
             t
         };
         let kernel = ProcaKernel(ProcaField::new(0.4, 1.0));
