@@ -3398,3 +3398,6 @@ mod guide_examples {
     #[doc = include_str!("../../docs/guide/src/matter.md")]
     mod matter {}
 }
+
+#[cfg(test)]
+mod convergence_tests;

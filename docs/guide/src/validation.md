@@ -18,6 +18,57 @@ The longer benchmarks (1000 crossing times) are not part of the test suite; they
 `roemer testbed`. See
 [Standard benchmarks](benchmarks.md).
 
+## Convergence on problems with known answers
+
+The first line of evidence is convergence: on a problem whose answer is known (an exact solution, or a
+high-precision reference), the error must fall at the order the scheme promises as the grid is refined. Every
+physics module has such a test, and convergence tests of a version's new modules are part of its release gate.
+These were added in 0.10 (orders are log₂ of the error ratio per halving of the spacing, measured on the laptop,
+4 threads, release build):
+
+| module | test | problem | measured | expected |
+|---|---|---|---|---|
+| Z4c, CCZ4, Z4cc, BSSN | `convergence_formulations` | gauge wave A = 0.1 (also with damping κ₁ = 0.1), shifted gauge wave, T = 1 | 3.99 for all four | 4 |
+| | | polarised Gowdy, expanding / collapsing | 3.94–3.96 / 3.99 | 4 |
+| | | Teukolsky wave, Sommerfeld box, n = 30/60 | 3.89 for all four | 4 |
+| | | linear wave A = 10⁻⁸ (error at round-off at the finer grid) | 3.11–3.48 | 4, flattened by round-off |
+| | | robust stability (noise on flat space, T = 10) | no growth (×1.6–3.1 from t = 1 to 10) | bounded |
+| complex scalar field | `convergence_boson_star` | right-hand side on the exact stationary boson star, ∂ₜφ = iωφ, n = 41/61 | 3.81 | 4 |
+| | | massive Klein–Gordon plane wave, ω² = k² + 1 | 3.98 | 4 |
+| M1 neutrino transport | `m1::convergence_tests` | homogeneous sphere (Smit et al. 2000), error against the exact transport solution inside the sphere, Δx = 0.2/0.1 | 1.10 | 1 (the source jumps at the surface) |
+| | | free-streaming pulse along an axis, 6–51 cells per width | 1.55, 1.60, 1.84 | 2 asymptotically (see below) |
+| | | oblique free-streaming pulse, n = (1, 1, 0)/√2, 2D | 1.53 | as along an axis: 1.55 |
+| mesh refinement | `convergence_refinement` | exact moving feature crossing a refined box, error on both levels, h0 = 0.4/0.2 | 2.60–3.68 (pre-asymptotic) | 2–4 |
+| | | the same, h0 = 0.2/0.1 (ignored, ~20 min) | 3.39–3.66 | 2–4 |
+| GPU path | `numerical-relativity-gpu`, `convergence_tests` | Teukolsky wave on one box, n = 25/49 | 3.91, and equal to the processor bit for bit | 4 |
+| | | Teukolsky wave through a refinement interface | 5.00 (coarse grid pre-asymptotic), bit for bit | 2–4 |
+| | | oblique free-streaming M1 pulse through a fluid box | 1.48, bit for bit | as on the processor |
+
+What the numbers say, beyond "it converges":
+
+- **CCZ4 and Z4cc** give the same errors as Z4c to the printed digits on the gauge waves, Gowdy and the Teukolsky
+  wave: their extra terms act only where the Z4 constraints are violated, which on these exact solutions is at
+  truncation level and does not change the leading error.
+- **M1 free streaming** converges at second order only asymptotically. The scheme blends the central flux with the
+  dissipative one through a minmod-type limiter, which takes the first-order flux at an extremum; at the
+  resolutions of a production run (a few cells across a feature) the order is about 1.5.
+- **The homogeneous sphere**'s exact solution is that of the transport equation, not of the M1 closure: outside the
+  sphere the M1 solution differs from it by the closure's own error. Inside, the error falls at first order. The
+  test gives each cell the fraction of its volume inside the sphere; counting a cell as inside when its centre is
+  makes the discrete sphere's volume jump from grid to grid and the measured order erratic (0.97, then 2.77).
+- **The GPU** runs these problems and equals the processor bit for bit on the coarser grid, so every processor
+  convergence result on the same code path holds on the card.
+
+The tests are regular (`cargo test` runs them, each under about two minutes on 4 threads); the longer versions
+(three resolutions) are `#[ignore]`d:
+
+```sh
+cargo test --release -p numerical-relativity --test convergence_formulations --test convergence_boson_star --test convergence_refinement
+cargo test --release -p numerical-relativity --lib m1::convergence_tests
+cargo test --release -p numerical-relativity --test convergence_puncture -- --ignored   # single black hole, hours on 4 threads
+cargo test --release -p numerical-relativity-gpu --lib convergence_tests                 # on a card (or --features emulate)
+```
+
 ## Before each release: the integration test
 
 Unit tests check the parts; before every release a few real simulations are also run end to end — run file,
