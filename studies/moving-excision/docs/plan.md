@@ -192,6 +192,12 @@ grids on the RTX 4090 (cost estimated in stage 1). Comparison against SXS as Stu
   where one-sided stencils sit relative to that region.
 - **Superposed data** carry junk and constraint violation; constraint damping must remove it before the excision is judged.
 
+- **The fallback's own costs** (an experienced NR researcher, private correspondence, 19 Dec 2026): spherical shells
+  restrict the time step (the angular spacing r·Δθ at small r is far below the Cartesian h), and curvilinear block
+  elements bring problems that box-in-box Cartesian refinement does not have (interfaces, refinement, load balance).
+  Stage 2a's Cartesian alternatives are therefore worth exhausting first; if the fallback is chosen, gate 2's cost
+  estimate must include the shells' time step (or local time stepping).
+
 ## 6. Coordination
 
 The iconia session owns the at-rest excision stability (coordination, 19 Dec 12:55). This study starts with stages 0–2 on a
