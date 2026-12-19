@@ -231,16 +231,20 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
 - [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
       punctures (needed with formulations that do not tolerate the puncture).
-- [ ] 2n-b. **Moving excision** (the Author, 19 Dec 2026): an excision scheme for generalized harmonic (and sGB) that stays
-      stable and accurate for moving black holes and through a binary's merger, so excised binaries become possible.
-      0.11 ships excision for holes at rest and slowly moving ones only (simple excision of Alcubierre & Brügmann 2001;
-      first to second order for a moving hole; the iconia session is fixing its fine-resolution stability). Candidates
-      to study first (D33: validate against a paper): extrapolation along the surface normal when repopulating points
-      with an excision buffer (East & Ripley 2021 use 15–25 % buffers and second- or higher-order extrapolation);
-      a gauge in which every grid axis is an outflow direction at the excision surface; the approaches of the
-      published Cartesian finite-difference excision codes (Pretorius 2005; Szilágyi et al.; others to find). The
-      known difficulty (SpEC/SpECTRE: excision through merger, control systems for the excision surface) is the reason
-      it is its own item. Version: after 0.12 (with 1.0's work), the Author decides when.
+- [ ] 2n-b. **Moving excision — a numerical-methods study, not a coding task** (the Author, 19 Dec 2026): develop the
+      numerical method for excising moving black holes, stable and accurate through a binary's merger, for generalized
+      harmonic (and sGB). 0.11 ships excision for holes at rest and slowly moving ones only (simple excision of
+      Alcubierre & Brügmann 2001, first to second order for a moving hole). Steps, as for a study:
+      (1) literature: what is known to work and why (Pretorius 2005; Szilágyi et al.; the SpEC/SpECTRE excision
+      control systems; East & Ripley 2021's buffers and extrapolation; others to find);
+      (2) analysis: the characteristic structure at a moving, jagged Cartesian excision surface (which speeds leave the
+      evolved region where; the 0.11 work found one-sided stencils need both axis speeds outgoing, true only for
+      r < 2M/3 at the corners), and stability (energy estimates or von Neumann analysis of the boundary closure);
+      (3) model problems first: 1D and 2D wave equations with a moving excised region, where stability and order can be
+      shown cleanly, before 3D;
+      (4) only then the implementation, its convergence tests (D30) and a published comparison (D33).
+      Predictions and decision rules written down before the tests, as in the studies. Version: after 0.12 (alongside
+      1.0's work); the Author decides when it starts.
 - [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
       out to null infinity.
 - [x] 2g. *Done 13 Dec for 0.6: the R1 series at three resolutions (studies/orbiting-binary/results/README.md; Study 3):
@@ -980,6 +984,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 19 Dec 2026, 13:57: 2n-b reframed (the Author): moving excision is a numerical-methods study (literature, characteristic and stability analysis, 1D/2D model problems, then implementation), not a coding task.
 - 19 Dec 2026, 13:57: roadmap item 2n-b added at the Author's request: a moving-excision scheme (stable and accurate for moving holes and through merger), after 0.12; 0.11 keeps excision for holes at rest / slowly moving.
 - 19 Dec 2026, 13:01: the Author: the frontier coarse run stops at its cap (Sunday 20 Dec 13:16 CET, t ≈ 6700, ~15 ms after the merger); the gate is judged on that window (merger time, f₂ over the first 15 ms, E_mag growth, the neutrino peak); the 30 ms luminosity point is left for later. L40S speed after the merger ~25 s per unit of time.
 - 19 Dec 2026, 08:53: the Author approved: (1) 0.11 ships excision for black holes at rest and slowly moving ones, marked as such; a proper moving-excision scheme (extrapolation along the surface normal, as East & Ripley) follows as a separate item; (2) D33 for excised black holes: the qualitative comparisons (Babiuc et al. 2008, Lindblom et al. 2006, Alcubierre & Brügmann 2001) plus the quantitative Gundlach et al. damping rates, with the quantitative validation of the machinery through sGB's East & Ripley reproduction.
