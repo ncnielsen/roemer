@@ -1,0 +1,43 @@
+# Plan: superradiance of scalar and Proca fields around Kerr (0.12, task C)
+
+19 Dec 2026. Status: PLAN, nothing coded. Branch `feat/superradiance`, off `iconia/gh-shift-term` (it needs 0.11's excision).
+
+## What is computed
+A massive test field on a fixed Kerr background in Cartesian Kerr–Schild coordinates with the hole excised: a bound state with
+0 < ω_R < mΩ_H grows as e^{ω_I t}, its energy as e^{2ω_I t}. Backreaction (the hole spinning down) is a later step, not part of this plan.
+
+## Published numbers (D33), read in the papers
+**Proca, the main target.** Dolan 2018 (arXiv:1806.01604), Table I, frequency domain; a = 0.99M, Mμ = 0.4, m = 1:
+
+| S | overtone | Mω_R | Mω_I | e-folding time 1/ω_I |
+|---|---|---|---|---|
+| −1 | 0 | 0.35920565 | 2.36943e-4 | 4.2e3 M |
+| −1 | 1 | 0.38814529 | 5.996892e-5 | 1.7e4 M |
+| −1 | 2 | 0.39509028 | 1.781747e-5 | 5.6e4 M |
+| 0 | 0 | 0.38959049 | 2.15992e-6 | 4.6e5 M |
+| +1 | 0 | 0.39606600 | 2.565202e-10 | 3.9e9 M |
+
+**Proca in the time domain, the same method as ours.** East 2017 (arXiv:1705.01544): Kerr–Schild coordinates, fourth order in space
+and time, 7 levels of 96 × 192 points using the azimuthal symmetry, finest spacing 0.0256M or better; truncation error of ω_I at most
+about 5 %; Mω_I ≈ 7e-5, 2e-4, 3e-4 at Mμ = 0.3, 0.4, 0.5 for a = 0.99. Start: χ_x = −iχ_y = A e^{−r/r₀}/√γ, the rest zero.
+
+**Scalar.** Dolan 2013 (arXiv:1212.1477): the growth is at most Mω_I ≈ 1.72e-7 (a ≈ 0.997M), 1.5e-7 at a = 0.99M and Mμ ≈ 0.42: an
+e-folding time of 6e6 M, out of reach of a 3D run. The scalar can be validated by its real frequency, or by the faster instability with
+a mirror round the hole, whose rates are in the same paper (Fig. 10).
+
+## How
+1. **Field equations**: `fields::proca` as it is (Φ, a_i, E^i, the curl b^i, Z, for two real parts) and `fields::complex_scalar`, with a
+   fixed background in place of the evolved metric. They use first derivatives only; Calabrese 2004 (gr-qc/0410062) finds the
+   instability of a shift faster than light in second-order systems and not in fully first-order ones, so no shift term is expected
+   to be needed. To be tested, not assumed.
+2. **Excision** from `spacetime::gh` (copied time derivatives), boxes as in `gh::tree`.
+3. **Measurement**: energy and angular momentum outside the horizon, their fluxes through it, ω_I from the slope of ln E, ω_R from E/J
+   and from the phase at a point.
+4. **Tests** (D30): convergence on a known solution of the Proca equations on flat space and on Kerr–Schild; the energy balance
+   dE/dt = flux; processor and GPU bit for bit.
+5. **Validation** (D33): the S = −1 fundamental mode of the table, three resolutions.
+
+## Open
+- **3D or reduced.** An e-folding takes 4.2e3 M and other modes must die out first, so runs of about 1e4 M or longer at h ≈ 0.025M. The cost in full
+  3D is to be measured with a first prototype before choosing between 3D and the azimuthal reduction East used.
+- **Tolerance**, for the Author to approve. Proposal: ω_I within 5 % (East's own truncation error), ω_R within 0.5 %.
