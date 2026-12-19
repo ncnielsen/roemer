@@ -5,9 +5,13 @@
 //!
 //! - [`equations`]: the equations at a point, from the fields and their derivatives.
 //! - [`linear`]: the 11 × 11 solve.
+//! - [`grid`]: the fields and the kernel on the grids, refinement and excision of [`crate::gh`].
 
 pub mod equations;
+pub mod grid;
 pub mod linear;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod grid_tests;
