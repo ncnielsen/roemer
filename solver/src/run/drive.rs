@@ -23,7 +23,7 @@ use super::controller::Controller;
 use super::observer::{ObserveCx, ObserverSlot};
 use super::system::{NanAtCheckpoint, Need, Progress, StepFailure, System};
 use super::Env;
-use crate::checkpoint::{self, Checkpoint, Section};
+use crate::run::checkpoint::{self, Checkpoint, Section};
 use std::path::PathBuf;
 use std::time::Instant;
 

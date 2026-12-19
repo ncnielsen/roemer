@@ -100,9 +100,9 @@ generalisation of Evstafyeva et al. 2023 is an open item).
 ## In code
 
 ```rust,no_run
-use numerical_relativity::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
-use numerical_relativity::complex_scalar::{ComplexScalarField, Potential, noether_charge};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
+use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential, noether_charge};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 let star = Arc::new(BosonStar::solve(Potential::Mini, 0.05, SolveOptions::default()).unwrap());

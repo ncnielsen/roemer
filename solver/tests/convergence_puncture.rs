@@ -10,7 +10,7 @@
 //!
 //! `cargo test --release -p numerical-relativity --test convergence_puncture -- --ignored --nocapture`
 
-use numerical_relativity::output::RunOutput;
+use numerical_relativity::run::output::RunOutput;
 
 /// The run file at coarse spacing `h0` with `points` per side (half-width 24 M).
 fn run_file(h0: f64, points: usize) -> String {
@@ -42,9 +42,9 @@ r0 = 0.9
 /// M_irr at t = 15 M of the run with finest spacing h0/16.
 fn horizon_mass(h0: f64, points: usize) -> f64 {
     let clock = std::time::Instant::now();
-    let rf = numerical_relativity::runfile::parse(&run_file(h0, points)).unwrap();
+    let rf = numerical_relativity::run::runfile::parse(&run_file(h0, points)).unwrap();
     let dir = std::env::temp_dir().join(format!("nr_puncture_convergence_{points}_{}", std::process::id()));
-    numerical_relativity::runner::run(&rf, "bh", &dir, &[], |_| {}).unwrap();
+    numerical_relativity::run::runner::run(&rf, "bh", &dir, &[], |_| {}).unwrap();
     let o = RunOutput::read(&dir.join("bh.h5")).unwrap();
     let rows = o.series("horizon").unwrap().rows.clone();
     for r in &rows {

@@ -8,8 +8,8 @@
 //! records the printers' own output. Since cleanup B6 the types' `Debug` is no longer the 0.9 form, so recording no
 //! longer reads it; the recorded strings of the existing files must come out unchanged.
 
-use numerical_relativity::checkpoint::identity_v1;
-use numerical_relativity::checkpoint::sha256::{hex, sha256};
+use numerical_relativity::run::checkpoint::identity_v1;
+use numerical_relativity::run::checkpoint::sha256::{hex, sha256};
 use std::path::{Path, PathBuf};
 
 fn root() -> PathBuf {
@@ -33,10 +33,10 @@ fn run_files() -> Vec<PathBuf> {
     for s in std::fs::read_dir(root().join("studies")).unwrap().flatten() {
         walk(&s.path().join("runs"), &mut files);
     }
-    files.retain(|f| numerical_relativity::runfile::is_run_file(&std::fs::read_to_string(f).unwrap()));
+    files.retain(|f| numerical_relativity::run::runfile::is_run_file(&std::fs::read_to_string(f).unwrap()));
     // a run file whose external data (the frontier study's table, outside the repository) are missing can't be
     // parsed here, nor did it exist at 0.9: skipped with a note, as identity_v2_golden does
-    files.retain(|f| match numerical_relativity::runfile::parse(&std::fs::read_to_string(f).unwrap()) {
+    files.retain(|f| match numerical_relativity::run::runfile::parse(&std::fs::read_to_string(f).unwrap()) {
         Err(e) if e.contains("No such file or directory") => {
             println!("{}: skipped, its data are not in the repository ({e})", f.display());
             false
@@ -63,7 +63,7 @@ fn identity_v1_equals_the_0_9_strings_for_every_run_file() {
     if recording {
         let mut out = String::from("# checkpoint identity v1: SHA-256 of the 0.9 strings (Debug form, device cpu, device gpu) per run file; solver/tests/identity_v1_golden.rs\n");
         for f in &files {
-            let rf = numerical_relativity::runfile::parse(&std::fs::read_to_string(f).unwrap()).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+            let rf = numerical_relativity::run::runfile::parse(&std::fs::read_to_string(f).unwrap()).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
             let [cpu, gpu] = identity_v1::forms(&rf);
             out += &format!("{} {} {}\n", rel(f), hex(&sha256(cpu.as_bytes())), hex(&sha256(gpu.as_bytes())));
         }
@@ -81,7 +81,7 @@ fn identity_v1_equals_the_0_9_strings_for_every_run_file() {
     let (mut checked, mut missing, mut changed) = (0, Vec::new(), Vec::new());
     for f in &files {
         let name = rel(f);
-        let rf = numerical_relativity::runfile::parse(&std::fs::read_to_string(f).unwrap()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let rf = numerical_relativity::run::runfile::parse(&std::fs::read_to_string(f).unwrap()).unwrap_or_else(|e| panic!("{name}: {e}"));
         let [cpu, gpu] = identity_v1::forms(&rf);
         match table.iter().find(|(n, _, _)| *n == name) {
             None => missing.push(name),

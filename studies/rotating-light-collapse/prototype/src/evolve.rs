@@ -1,6 +1,6 @@
 //! A scouting evolution: constraint-solved pulse on nested boxes about the origin, full Einstein–Maxwell equations (Z4c).
 use crate::{packet::{density, Packet}, trapped::expansion};
-use numerical_relativity::{horizon::*, initial_data::solve_with_momentum, poisson::PoissonMethod, refinement::Refined, z4c::*, z4c_grid::*};
+use numerical_relativity::{analysis::horizon::*, initial_data::einstein_maxwell::solve_with_momentum, initial_data::poisson::PoissonMethod, mesh::refinement::Refined, spacetime::z4c::*, spacetime::z4c_grid::*};
 
 /// Six-point Lagrange interpolation in each direction of `f` on a centred grid of n³ points.
 fn interpolate<const K: usize>(f: &(dyn Fn(usize) -> [f64; K] + Sync), n: usize, h: f64, x: [f64; 3]) -> [f64; K] {
@@ -36,7 +36,7 @@ pub fn run(a: &[f64]) {
         ([p4, 0.0, 0.0, p4, 0.0, p4], k.map(|v| v / (s * s)), 1.0 / (s * s), [0.0; 3])
     });
     for g in r.levels.iter_mut() { g.fill_em(|x| { let p6 = psi(x).powi(6); let (e, b) = p.fields(0.0, x); (e.map(|v| v / p6), b.map(|v| v / p6)) }); }
-    let params = Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::z4c::Shift::gamma_driver(1.0 / m));
+    let params = Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::spacetime::z4c::Shift::gamma_driver(1.0 / m));
     let dt = 0.25 * h0;
     let (steps, every) = ((t_end / dt).round() as usize, (0.5 / dt).round().max(1.0) as usize);
     let half = |l: usize, r: &Refined| 0.5 * (r.levels[l].n() as f64 - 1.0) * r.levels[l].h();

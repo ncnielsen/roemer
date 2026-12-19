@@ -9,10 +9,10 @@
 //!   eight with `LIGHT_V2_LEVELS=8`, about three hours of four threads) to t = 14, U and J kept to 2% (measured by
 //!   `light_budget`), and the divergence measure of S4 (reported).
 
-use numerical_relativity::output::RunOutput;
-use numerical_relativity::registry::Registry;
-use numerical_relativity::runfile::parse_with;
-use numerical_relativity::runner::{run_with, RunOptions};
+use numerical_relativity::run::output::RunOutput;
+use numerical_relativity::run::registry::Registry;
+use numerical_relativity::run::runfile::parse_with;
+use numerical_relativity::run::runner::{run_with, RunOptions};
 use numerical_relativity_light::extension::Light;
 use numerical_relativity_light::pulse::LightPulse;
 use std::sync::Arc;

@@ -7,6 +7,35 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Breaking
+- **Module groups and a prelude** (interface cleanup B9): the core crate's 50 top-level modules are grouped into
+  seven, the files moved with their history. `use numerical_relativity::prelude::*;` brings the common types
+  (`Error`, `Result`, `Z4cGrid`, `Z4cBoundary`, `Z4cParams`, `Formulation`, `Gauge`, `Lapse`, `Shift`, `Matter`,
+  `StressEnergy`, `RefinedTree`, `Fluid3d`, `Tov`, `FluidTree`, `FluidOptions`, `Eos`, `Puncture`, `BowenYork`,
+  `RunFile`, `RunOptions`, `Registry`, `Extension`, `RunOutput`, `Simulation`, `Evolver`, `CheckpointConfig`). The
+  old paths keep working for this release and go in 0.11 (each old module is a deprecated alias of its new place,
+  hidden from the documentation; the compiler cannot warn on items reached through a deprecated module, so check
+  this list):
+
+  | 0.9 path | 0.10 path |
+  |---|---|
+  | `z4c`, `z4c_grid`, `matter`, `boundary`, `linear`, `testbeds` | `spacetime::…` |
+  | `refinement_tree`, `refinement` | `mesh::…` |
+  | `fluid`, `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_scheme`, `fluid_options`, `fluid_budget`, `eos`, `mhd`, `m1`, `neutrinos`, `tracers`, `failure` | `hydro::…` |
+  | `maxwell`, `complex_scalar`, `proca` | `fields::…` |
+  | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `poisson`, `multigrid` | `initial_data::…` |
+  | `initial_data::{solve_with_momentum, solve_with_momentum_using, solve_time_symmetric, conformal_energy_density, MomentumData, TimeSymmetricData}` | `initial_data::einstein_maxwell::…` (the old paths still resolve) |
+  | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` | `analysis::…` |
+  | `runfile`, `runner`, `registry`, `checkpoint`, `simulation`, `output`, `extension` | `run::…` |
+
+  - **Renamed, the old names deprecated aliases until 0.11** (the names clashed between modules):
+    `refinement_tree::Criterion` → `mesh::refinement_tree::RefineCriterion`; `tracers::Criterion` →
+    `hydro::tracers::UnboundCriterion`; `tracers::Sample` → `hydro::tracers::TracerSample`; `lorene::Sample` →
+    `initial_data::lorene::ImportedPoint`; `refinement_tree::Shift` (a box's move) → `mesh::refinement_tree::BoxMove`;
+    `xcts::ScalarField` (a free-data function) → `initial_data::xcts::ScalarFn`. The gauge's `z4c::Shift` and the
+    matter `matter::ScalarField` keep their names.
+  - The facade crate `roemer` re-exports the new layout (`roemer::spacetime::…`, `roemer::prelude`); the GPU crate,
+    `roemer`, the Python package, the cluster tool and the two studies' crates use the new paths. Behaviour, run files,
+    checkpoints and outputs are unchanged (the golden digests are the same).
 - **One error type, `numerical_relativity::Error`** (interface cleanup B5), in place of `Result<_, String>` on the
   public surface. A `#[non_exhaustive]` enum with a variant per kind: `RunFile`, `InitialData`, `Eos`, `Checkpoint`,
   `Device`, `Output`, `Waveform`, `Numerics { message, offending_box }`, `Extension`, `Io`, `Config`,

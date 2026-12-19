@@ -2,8 +2,8 @@
 //! light`, or [`Light`] in a program's extension list).
 
 use crate::{light, observers as obs, pulse};
-use numerical_relativity::extension::Extension;
-use numerical_relativity::registry::{InitialDataEntry, ObserverEntry, Registry, SectionEntry, SystemKind};
+use numerical_relativity::run::extension::Extension;
+use numerical_relativity::run::registry::{InitialDataEntry, ObserverEntry, Registry, SectionEntry, SystemKind};
 
 const TREE: &[SystemKind] = &[SystemKind::VacuumTree];
 
@@ -28,7 +28,7 @@ impl Extension for Light {
             build: Some(pulse::build),
         })?;
         let entries = [
-            ("light_budget", obs::BUDGET_KEYS, "energy and J of the light inside spheres and on the grid, and their outflow (every step)", obs::build_budget as numerical_relativity::registry::ObserverBuild),
+            ("light_budget", obs::BUDGET_KEYS, "energy and J of the light inside spheres and on the grid, and their outflow (every step)", obs::build_budget as numerical_relativity::run::registry::ObserverBuild),
             ("light_centre", obs::CENTRE_KEYS, "energy density, E² − B², lapse and proper time at the centre; largest density, smallest lapse", obs::build_centre),
             ("trapped", obs::TRAPPED_KEYS, "the direct test for trapped surfaces about a box's centre", obs::build_trapped),
             ("em_constraints", obs::EM_KEYS, "div E and div B in a ball against |E|/σ (limit 1e-2)", obs::build_em),

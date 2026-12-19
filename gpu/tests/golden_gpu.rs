@@ -10,7 +10,7 @@
 mod golden;
 
 use golden::*;
-use numerical_relativity::runner::RunOptions;
+use numerical_relativity::run::runner::RunOptions;
 
 fn gpu_options() -> RunOptions {
     numerical_relativity_gpu::gpu_options()

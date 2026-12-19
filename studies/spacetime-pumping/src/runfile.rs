@@ -1,7 +1,7 @@
 //! Run files in TOML (format 1).
 //!
 //! **Frozen** (user decision 13 Dec 2026): format 1 keeps working unchanged for reproducing the
-//! spacetime-pumping study, but gets no new features; new runs use format 2 (`numerical_relativity::runfile`).
+//! spacetime-pumping study, but gets no new features; new runs use format 2 (`numerical_relativity::run::runfile`).
 //!
 //! **Breaking (0.10):** the older `key = value` files (format 0) are no longer read. Convert them with roemer 0.9
 //! (`cargo install roemer --version 0.9.1 --features pump`, then `roemer convert FILE.run`, which writes
@@ -206,6 +206,6 @@ mod tests {
         assert!(parse_toml("format = 1\n[pump]\nh = 0.1\n").unwrap_err().contains("no key `h`"));
         assert!(parse_toml("format = 1\n[pumps]\n").unwrap_err().contains("unknown section"));
         let s = parse_toml("format = 1\n[pump]\namplitude = 0.04\n[gauge]\nlapse = \"harmonic\"\n").unwrap();
-        assert_eq!(s.cfg.params.gauge.lapse, numerical_relativity::z4c::Lapse::Harmonic);
+        assert_eq!(s.cfg.params.gauge.lapse, numerical_relativity::spacetime::z4c::Lapse::Harmonic);
     }
 }

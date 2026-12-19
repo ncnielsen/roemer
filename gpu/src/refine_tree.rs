@@ -1,5 +1,5 @@
 //! Mesh refinement with several boxes per level on the GPU (roadmap 2i): [`GpuRefinedTree`] evolves a
-//! `numerical_relativity::refinement_tree::RefinedTree` on the graphics card, equal to the processor bit for
+//! `numerical_relativity::mesh::refinement_tree::RefinedTree` on the graphics card, equal to the processor bit for
 //! bit, with the kernels of [`crate::refine`].
 //!
 //! Every box is a [`GpuZ4c`] on one stream sharing the compiled Z4c kernels; the steps are those of
@@ -19,11 +19,11 @@
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::refine::REFINE_SRC;
 use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
-use numerical_relativity::refinement::RESTRICT_MARGIN;
-use numerical_relativity::refinement_tree::{FollowTarget, RefinedTree, Shift};
-use numerical_relativity::runner::RefinedStepper;
-use numerical_relativity::sphere::axis_stencil;
-use numerical_relativity::z4c::Z4cParams;
+use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
+use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
+use numerical_relativity::run::runner::RefinedStepper;
+use numerical_relativity::analysis::sphere::axis_stencil;
+use numerical_relativity::spacetime::z4c::Z4cParams;
 
 const BAND: usize = 3;
 
@@ -201,7 +201,7 @@ impl GpuRefinedTree {
     /// band from now on. Its children's time history is reset and their stencils recomputed (their offset
     /// from it changed). Shifts run in `plan_follow`'s order, so a parent has moved before its children
     /// interpolate from it, as on the processor.
-    fn shift_box(&mut self, sh: &Shift) -> Result<(), String> {
+    fn shift_box(&mut self, sh: &BoxMove) -> Result<(), String> {
         let (l, i) = (sh.level, sh.index);
         self.set_stencil(l, i, true)?;
         let (lo, hi) = self.levels.split_at_mut(l);
@@ -401,7 +401,7 @@ impl RefinedStepper for GpuRefinedTree {
         Ok(())
     }
     fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
-        use numerical_relativity::z4c::Z_BETA;
+        use numerical_relativity::spacetime::z4c::Z_BETA;
         for (l, level) in self.levels.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
                 let z = &b.z;
@@ -436,7 +436,7 @@ pub(crate) fn tree_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, S
 mod tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
     fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
         let r2a = (x[0] + 4.8) * (x[0] + 4.8) + x[1] * x[1] + x[2] * x[2];
@@ -584,7 +584,7 @@ mod tests {
     /// and every box and time history equals the processor tree's bit for bit after every step.
     #[test]
     fn gpu_adaptive_regrid_matches_cpu() {
-        use numerical_relativity::refinement_tree::{Criterion, RegridSettings};
+        use numerical_relativity::mesh::refinement_tree::{RefineCriterion, RegridSettings};
         if !gpu_available() {
             println!("GR7 skipped: no GPU device");
             return;
@@ -601,7 +601,7 @@ mod tests {
             t.fill_from_adm(pulse);
             t
         };
-        let s = RegridSettings { from: 1, criterion: Criterion::LapseGradient, threshold: 0.004, buffer: 1, ..Default::default() };
+        let s = RegridSettings { from: 1, criterion: RefineCriterion::LapseGradient, threshold: 0.004, buffer: 1, ..Default::default() };
         // two tagged points that approach each other along x
         let pts = |step: usize| {
             let x = 4.0 - 0.15 * step as f64;
@@ -688,7 +688,7 @@ mod tests {
             println!("GR11 skipped: no GPU device");
             return;
         }
-        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::matter::Maxwell));
+        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::spacetime::matter::Maxwell));
     }
 
     /// GR11 with Maxwell plus divergence cleaning (S4's `MaxwellCleaning`, eight fields: its kernels come through
@@ -699,11 +699,11 @@ mod tests {
             println!("GR11 (cleaning) skipped: no GPU device");
             return;
         }
-        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::matter::MaxwellCleaning { kappa: 1.0 }));
+        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::spacetime::matter::MaxwellCleaning { kappa: 1.0 }));
     }
 
-    fn tree_with_light_matches_cpu(m: std::sync::Arc<dyn numerical_relativity::matter::Matter>) {
-        use numerical_relativity::refinement_tree::{Criterion, RegridSettings};
+    fn tree_with_light_matches_cpu(m: std::sync::Arc<dyn numerical_relativity::spacetime::matter::Matter>) {
+        use numerical_relativity::mesh::refinement_tree::{RefineCriterion, RegridSettings};
         let params = Z4cParams::default();
         let em = |x: [f64; 3]| {
             let g = 1e-2 * (-((x[0] - 1.0) * (x[0] - 1.0) + x[1] * x[1] + x[2] * x[2]) / 8.0).exp();
@@ -724,7 +724,7 @@ mod tests {
         let mut cpu = make();
         let mut mirror = make();
         let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
-        let s = RegridSettings { from: 1, criterion: Criterion::LapseGradient, threshold: 0.004, buffer: 1, ..Default::default() };
+        let s = RegridSettings { from: 1, criterion: RefineCriterion::LapseGradient, threshold: 0.004, buffer: 1, ..Default::default() };
         let mut x = 4.8;
         let (mut on_device, mut merges, mut regrids) = (0, 0, 0);
         for step in 0..60 {
@@ -751,7 +751,7 @@ mod tests {
                 regrids += a.changed as usize;
             }
             gpu.download_into(&mut mirror).unwrap();
-            let st = numerical_relativity::z4c::Z4C_FIELDS + m.field_names().len();
+            let st = numerical_relativity::spacetime::z4c::Z4C_FIELDS + m.field_names().len();
             assert!(mirror.levels.iter().flatten().all(|n| n.grid.has_maxwell() && n.grid.raw().len() == st * n.grid.n().pow(3)));
             let (diff, total) = differing(&cpu, &mirror);
             assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
@@ -769,7 +769,7 @@ mod tests {
             println!("GR10 skipped: no GPU device");
             return;
         }
-        let params = Z4cParams::default().with_formulation(numerical_relativity::z4c::Formulation::Bssn);
+        let params = Z4cParams::default().with_formulation(numerical_relativity::spacetime::z4c::Formulation::Bssn);
         let mut cpu = two_chains();
         let mut mirror = two_chains();
         let mut gpu = GpuRefinedTree::new(&mirror).unwrap();

@@ -6,7 +6,7 @@
 mod golden;
 
 use golden::*;
-use numerical_relativity::runner::RunOptions;
+use numerical_relativity::run::runner::RunOptions;
 
 fn the_case(name: &str) -> Case {
     cases().into_iter().find(|c| c.name == name).unwrap_or_else(|| panic!("no case {name}"))
@@ -98,8 +98,8 @@ fn fixtures_without_the_key_resume_as_started() {
     let nokey = c.text.replace("[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n", "");
     let out = dir.join("out");
     let mut log = Vec::new();
-    let rf = numerical_relativity::runfile::parse(&nokey).unwrap();
-    numerical_relativity::runner::run_with(&rf, c.name, &out, &[], &RunOptions::default().checkpoint_minutes(1e9), |l| log.push(l.to_string())).unwrap();
+    let rf = numerical_relativity::run::runfile::parse(&nokey).unwrap();
+    numerical_relativity::run::runner::run_with(&rf, c.name, &out, &[], &RunOptions::default().checkpoint_minutes(1e9), |l| log.push(l.to_string())).unwrap();
     let d = golden::digest_dir(&out, c.name, "completed", &golden::RESUME_ONLY_ATTRS);
     assert!(log.iter().any(|l| l.contains("an earlier 0.10 build") && l.contains("continues with it")), "{log:?}");
     assert_eq!(d.output, recorded("refined_tov").0, "refined_tov: resumed without the key from a version-2 checkpoint of \"atmosphere\"");

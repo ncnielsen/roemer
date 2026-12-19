@@ -7,11 +7,11 @@
 #![cfg(feature = "cli")]
 
 use roemer::cli::{extensions_listing, main_with, Extension, Registry};
-use roemer::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, StressEnergy};
-use roemer::refinement_tree::RefinedTree;
-use roemer::registry::{BuiltObserver, FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, ObserverArgs, ObserverEntry, Physics, SectionEntry, SystemKind};
+use roemer::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, StressEnergy};
+use roemer::mesh::refinement_tree::RefinedTree;
+use roemer::run::registry::{BuiltObserver, FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, ObserverArgs, ObserverEntry, Physics, SectionEntry, SystemKind};
 use roemer::run::{ObserveCx, Observer, SystemView};
-use roemer::z4c_grid::{Z_B, Z_E};
+use roemer::spacetime::z4c_grid::{Z_B, Z_E};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -42,7 +42,7 @@ impl Physics for Light {
     fn matter(&self) -> Option<Arc<dyn Matter>> {
         Some(if self.0 { Arc::new(OwnLight) } else { Arc::new(Maxwell) })
     }
-    fn setup_tree(&self, _r: &mut RefinedTree, _rf: &roemer::runfile::RunFile) -> Result<Option<String>, String> {
+    fn setup_tree(&self, _r: &mut RefinedTree, _rf: &roemer::run::runfile::RunFile) -> Result<Option<String>, String> {
         Ok(Some(self.describe()))
     }
 }
@@ -128,7 +128,7 @@ impl Observer for Budget {
             }
         }
         u *= g.h().powi(3) / (8.0 * std::f64::consts::PI);
-        let c = roemer::maxwell::em_constraints(g, [0.0; 3], self.radius);
+        let c = roemer::fields::maxwell::em_constraints(g, [0.0; 3], self.radius);
         self.rows += 1.0;
         Ok(Some(vec![cx.t, u, c.div_e_rms, self.rows]))
     }
@@ -230,7 +230,7 @@ fn roemer(args: &[&str], exts: &[&dyn Extension]) -> ExitCode {
 }
 
 fn series(out: &Path, name: &str, s: &str) -> Vec<Vec<f64>> {
-    let o = roemer::output::RunOutput::read(&out.join(format!("{name}.h5"))).unwrap();
+    let o = roemer::run::output::RunOutput::read(&out.join(format!("{name}.h5"))).unwrap();
     o.series(s).unwrap_or_else(|| panic!("no series {s}")).rows.clone()
 }
 
@@ -252,12 +252,12 @@ fn the_registry_lists_and_refuses() {
     assert_eq!(roemer(&["extensions"], &[&LightTest, &Clash]), ExitCode::from(2));
     // without the extension the file is not read; with it, its pieces are checked
     let text = FILE.replace("MATTER", "own");
-    assert!(roemer::runfile::parse(&text).unwrap_err().contains("unknown section or key 'light'"));
-    let rf = roemer::runfile::parse_with(&text, &reg).unwrap();
+    assert!(roemer::run::runfile::parse(&text).unwrap_err().contains("unknown section or key 'light'"));
+    let rf = roemer::run::runfile::parse_with(&text, &reg).unwrap();
     let d = reg.describe(&rf);
     assert!(d.contains("; initial data: a toroidal electric field, A = 0.001, width 1.5; matter on every box: own-light (6 fields); [light]: electromagnetic field (the extension's own matter)"), "{d}");
     // the memory counts the matter's six fields per point
-    let vacuum = roemer::runner::memory_estimate_gb(&roemer::runfile::parse(&FILE.replace("toroidal_pulse\"\namplitude = 1e-3\nwidth = 1.5", "flat\"").replace("[light]\nmatter = \"MATTER\"\n", "").replace("[[observe]]\nkind = \"em_budget\"\nevery = 0.25\nradius = 3.0\n", "")).unwrap());
+    let vacuum = roemer::run::runner::memory_estimate_gb(&roemer::run::runfile::parse(&FILE.replace("toroidal_pulse\"\namplitude = 1e-3\nwidth = 1.5", "flat\"").replace("[light]\nmatter = \"MATTER\"\n", "").replace("[[observe]]\nkind = \"em_budget\"\nevery = 0.25\nradius = 3.0\n", "")).unwrap());
     assert!((reg.memory_estimate_gb(&rf) / vacuum - 28.0 / 22.0).abs() < 1e-12);
     for (bad, msg) in [
         (text.replace("matter = \"own\"", "matter = \"plasma\""), "[light] matter = \"plasma\": \"maxwell\" or \"own\""),
@@ -268,12 +268,12 @@ fn the_registry_lists_and_refuses() {
         (text.replace("kind = \"toroidal_pulse\"\namplitude = 1e-3\nwidth = 1.5", "kind = \"flat\""), "[[observe 1]] em_budget: needs [initial_data] kind = \"toroidal_pulse\""),
         (text.replace("t_end = 1.5", "t_end = 1.5\ndevice = \"gpu\""), "initial data kind \"toroidal_pulse\" run on the processor only"),
     ] {
-        let e = roemer::runfile::parse_with(&bad, &reg).unwrap_err();
+        let e = roemer::run::runfile::parse_with(&bad, &reg).unwrap_err();
         assert!(e.contains(msg), "{e}\n  expected: {msg}");
     }
     // a table on a fluid run
     let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[light]\n[evolution]\nt_end = 1.0\n";
-    assert!(roemer::runfile::parse_with(star, &reg).unwrap_err().contains("[light] applies to vacuum_tree runs, and this file runs as point_star"));
+    assert!(roemer::run::runfile::parse_with(star, &reg).unwrap_err().contains("[light] applies to vacuum_tree runs, and this file runs as point_star"));
 }
 
 /// Checked and run by `roemer` itself; the extension's own matter gives the built-in Maxwell's bits; a run stopped
@@ -289,7 +289,7 @@ fn an_extension_runs_in_a_format_2_file() {
     assert_eq!(roemer(&["check", own.to_str().unwrap()], &[]), ExitCode::FAILURE);
     let out = dir.join("out");
     assert_eq!(roemer(&["run", "--out", out.to_str().unwrap(), own.to_str().unwrap(), maxwell.to_str().unwrap()], exts), ExitCode::SUCCESS);
-    let o = roemer::output::RunOutput::read(&out.join("own.h5")).unwrap();
+    let o = roemer::run::output::RunOutput::read(&out.join("own.h5")).unwrap();
     assert_eq!(o.attr("result"), Some("completed to t = 1.5"));
     assert_eq!(o.attr("light"), Some("electromagnetic field (the extension's own matter)"));
     let b = series(&out, "own", "em_budget");
@@ -305,15 +305,15 @@ fn an_extension_runs_in_a_format_2_file() {
     // stopped after 3 steps and resumed: the straight run's bits, the observer's state carried
     let reg = Arc::new(Registry::with(exts).unwrap());
     let text = std::fs::read_to_string(&own).unwrap();
-    let rf = roemer::runfile::parse_with(&text, &reg).unwrap();
+    let rf = roemer::run::runfile::parse_with(&text, &reg).unwrap();
     let split = dir.join("split");
-    let opts = roemer::runner::RunOptions::default().registry(reg.clone());
-    roemer::runner::run_with(&rf, "own", &split, &[], &opts.clone().stop_after_steps(Some(3)), |_| {}).unwrap();
+    let opts = roemer::run::runner::RunOptions::default().registry(reg.clone());
+    roemer::run::runner::run_with(&rf, "own", &split, &[], &opts.clone().stop_after_steps(Some(3)), |_| {}).unwrap();
     assert!(split.join("checkpoints/own.ckpt").exists());
-    roemer::runner::run_with(&rf, "own", &split, &[], &opts, |_| {}).unwrap();
+    roemer::run::runner::run_with(&rf, "own", &split, &[], &opts, |_| {}).unwrap();
     assert_eq!(bits(&series(&split, "own", "em_budget")), bits(&b));
     assert_eq!(bits(&series(&split, "own", "constraints")), bits(&series(&out, "own", "constraints")));
     // the runner without the registry: the kind is the extension's
-    let e = roemer::runner::run(&rf, "own", &dir.join("bare"), &[], |_| {}).unwrap_err();
+    let e = roemer::run::runner::run(&rf, "own", &dir.join("bare"), &[], |_| {}).unwrap_err();
     assert!(e.contains("not a kind this program knows"), "{e}");
 }

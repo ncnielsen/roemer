@@ -5,7 +5,7 @@ use crate::phase_c::InitialData;
 use crate::phase_d::{needs_initial_data, run_spec, run_spec_prepared};
 use crate::pump::Focus;
 use crate::runfile::{is_toml, parse_any};
-use numerical_relativity::extension::{Extension, Prepared};
+use numerical_relativity::run::extension::{Extension, Prepared};
 use std::path::Path;
 
 /// The extension; register it as `&numerical_relativity_pump::extension::Pump`.

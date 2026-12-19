@@ -6,8 +6,8 @@ library. The idea is simple: a simulation is an **evolver** (a system on a backe
 **observers** measuring it. Here's a complete program that sets one up and runs it:
 
 ```rust,no_run
-use numerical_relativity::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::run::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 fn main() -> numerical_relativity::Result<()> {
     // 1. The grid and its initial data: here a small lapse perturbation of flat space.
@@ -32,6 +32,38 @@ fn main() -> numerical_relativity::Result<()> {
 }
 ```
 
+## Where things are
+
+Since 0.10 the library is grouped into a few modules. The short paths on this page (`z4c::Z4cParams`,
+`eos::Eos`, `runfile::parse`) are relative to their group:
+
+| Module | What is in it |
+|---|---|
+| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds` |
+| `mesh` | `refinement_tree` (boxes, moving boxes, `adaptive` regridding), `refinement` |
+| `hydro` | `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_options`, `fluid_scheme`, `eos`, `mhd`, `neutrinos`, `m1`, `tracers`, `fluid_budget`, `failure`, `fluid` |
+| `fields` | `maxwell`, `complex_scalar`, `proca` |
+| `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `einstein_maxwell`, `poisson`, `multigrid` |
+| `analysis` | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` |
+| `run` | the run loop, `runfile`, `runner`, `registry`, `extension`, `checkpoint`, `output`, `simulation` |
+
+The common types come in one import, the prelude:
+
+```rust
+use numerical_relativity::prelude::*;
+
+let params = Z4cParams::default().with_gauge(Gauge { lapse: Lapse::Harmonic, shift: Shift::Frozen });
+let grid = Z4cGrid::new(17, 0.5, Z4cBoundary::Sommerfeld);
+# let _ = (params, grid);
+```
+
+The paths of 0.9 (`numerical_relativity::z4c_grid::Z4cGrid`, `numerical_relativity::runfile::parse`) still work in
+0.10 and go in 0.11. Four names that clashed were renamed, the old ones kept as deprecated aliases for a release:
+the refinement criterion is `refinement_tree::RefineCriterion`, the tracers' `UnboundCriterion` and `TracerSample`,
+a point of imported LORENE or FUKA data `lorene::ImportedPoint`, a box's move `refinement_tree::BoxMove` (the
+gauge's `z4c::Shift` keeps its name), and a free-data function of XCTS `xcts::ScalarFn` (the matter
+`matter::ScalarField` keeps its name).
+
 ## Parameters of the Einstein evolution
 
 `z4c::Z4cParams` holds what the right-hand side needs besides the state: the **formulation** (`Formulation::Z4c`,
@@ -42,7 +74,7 @@ the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { k
 ∂ₜβⁱ = Γ̃ⁱ − ηβⁱ), `Harmonic` or `Frozen`. The `with_*` methods change one part:
 
 ```rust
-use numerical_relativity::z4c::{Formulation, Gauge, Lapse, Shift, Z4cParams};
+use numerical_relativity::spacetime::z4c::{Formulation, Gauge, Lapse, Shift, Z4cParams};
 
 let moving_puncture = Z4cParams::default();
 let ccz4 = Z4cParams::default().with_formulation(Formulation::Ccz4).with_damping(0.1, 0.0);
@@ -68,14 +100,14 @@ fluid of one level (`fluid3d::Fluid3d`), the cell fluid of a box (`fluid_cells::
 (`fluid_tree::FluidTree`, which also takes the spacetime's parameters and whether it stays fixed):
 
 ```rust
-use numerical_relativity::eos::GammaLaw;
-use numerical_relativity::fluid3d::{FailedRecovery, Fluid3d, Tov};
-use numerical_relativity::fluid_options::FluidOptions;
-use numerical_relativity::fluid_scheme::{Reconstruction, Riemann};
-use numerical_relativity::fluid_tree::FluidTree;
-use numerical_relativity::refinement_tree::RefinedTree;
-use numerical_relativity::z4c::Z4cParams;
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::hydro::eos::GammaLaw;
+use numerical_relativity::hydro::fluid3d::{FailedRecovery, Fluid3d, Tov};
+use numerical_relativity::hydro::fluid_options::FluidOptions;
+use numerical_relativity::hydro::fluid_scheme::{Reconstruction, Riemann};
+use numerical_relativity::hydro::fluid_tree::FluidTree;
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::spacetime::z4c::Z4cParams;
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 # fn main() -> Result<(), String> {
 let tov = Tov::solve(100.0, 2.0, 1.28e-3);
@@ -146,8 +178,8 @@ Long runs get interrupted, so it's worth turning checkpoints on. A checkpoint le
 stopped:
 
 ```rust
-# fn resume(mut sim: numerical_relativity::simulation::Simulation, my_config_text: String) -> numerical_relativity::Result<()> {
-use numerical_relativity::simulation::CheckpointConfig;
+# fn resume(mut sim: numerical_relativity::run::simulation::Simulation, my_config_text: String) -> numerical_relativity::Result<()> {
+use numerical_relativity::run::simulation::CheckpointConfig;
 sim.checkpoint(CheckpointConfig {
     path: "run.ckpt".into(),
     minutes: 15.0,
@@ -156,7 +188,7 @@ sim.checkpoint(CheckpointConfig {
 }, &mut |l| println!("{l}"))?;
 sim.run(|l| println!("{l}"))?;
 // write your results, then:
-numerical_relativity::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));
+numerical_relativity::run::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));
 # Ok(())
 # }
 ```
@@ -174,7 +206,7 @@ cannot read the new format.
 
 ### Run files from Rust
 
-`numerical_relativity::runner::run_with` runs a parsed run file as `roemer run` does. Its options are built from
+`numerical_relativity::run::runner::run_with` runs a parsed run file as `roemer run` does. Its options are built from
 `RunOptions::default()` with setters (`checkpoint_minutes`, `stop_after_steps`, `branch_from`, `tagger`, `backend`, `registry`);
 for `[device] kind = "gpu"` pass a GPU backend, `numerical_relativity_gpu::GpuBackend` (or
 `numerical_relativity_gpu::gpu_options()`, which is `RunOptions::default()` with it). The backend is one trait,
@@ -211,7 +243,7 @@ message, and its exit codes are as before; the Python package maps each kind to 
 
 ```rust,no_run
 use numerical_relativity::Error;
-match numerical_relativity::runfile::parse("format = 3\n[grid]\npoints = \"many\"\n") {
+match numerical_relativity::run::runfile::parse("format = 3\n[grid]\npoints = \"many\"\n") {
     Err(Error::RunFile { message }) => eprintln!("fix the run file: {message}"),
     Err(e) => eprintln!("{e}"),
     Ok(_) => {}

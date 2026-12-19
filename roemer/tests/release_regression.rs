@@ -13,11 +13,11 @@
 //! ```
 //!
 //! `benchmarks/regression/run.sh` runs it on the GPU machine and keeps the log. The quantities are computed from
-//! the HDF5 output with the code paths of the tools (`numerical_relativity::waveforms::analyse` is `roemer waves`). The test that is
+//! the HDF5 output with the code paths of the tools (`numerical_relativity::analysis::waveforms::analyse` is `roemer waves`). The test that is
 //! not ignored, `plumbing_on_a_tiny_cpu_run`, proves the running, measuring, comparing and recording on a run of
 //! a few steps on the processor.
 #![cfg(feature = "cli")]
-use numerical_relativity::output::RunOutput;
+use numerical_relativity::run::output::RunOutput;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -147,7 +147,7 @@ fn measure(o: &RunOutput, q: &Quantity) -> Result<f64, String> {
             let series = q.table.get("series").and_then(|v| v.as_str()).unwrap_or("waves");
             let order = q.table.get("order").and_then(|v| v.as_integer()).unwrap_or(2) as usize;
             let s = o.series(series).ok_or(format!("{}: no series '{series}'", q.name))?;
-            let a = numerical_relativity::waveforms::analyse(s, f("mass")?, order, None)?;
+            let a = numerical_relativity::analysis::waveforms::analyse(s, f("mass")?, order, None)?;
             let x = a.extrapolated.ok_or(format!("{}: extrapolation of order {order} needs more radii", q.name))?;
             Ok(if q.measure == "waves_extrapolated_energy" { x.e_rad } else { x.j_z })
         }
@@ -256,7 +256,7 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
         let started = std::time::Instant::now();
         let got: Result<RunOutput, String> = (|| {
             let text = std::fs::read_to_string(&run_file).map_err(|e| format!("{}: {e}", run_file.display()))?;
-            let rf = numerical_relativity::runfile::parse(&text).map_err(|e| format!("{}: {e}", run_file.display()))?;
+            let rf = numerical_relativity::run::runfile::parse(&text).map_err(|e| format!("{}: {e}", run_file.display()))?;
             if c.gpu != (rf.evolution.device == "gpu") {
                 return Err(format!("the reference says gpu = {}, the run file device = \"{}\"", c.gpu, rf.evolution.device));
             }
@@ -403,7 +403,7 @@ fn plumbing_on_a_tiny_cpu_run() {
     assert!(v("m_mean") > 0.5 && v("m_mean") < 1.5 && v("m_last") > 0.5);
     // the waves measures are `roemer waves`: the same numbers as the library function on the same file
     let o = RunOutput::read(&dir.join("out1/tiny/tiny.h5")).unwrap();
-    let a = numerical_relativity::waveforms::analyse(o.series("waves").unwrap(), 1.0, 1, None).unwrap();
+    let a = numerical_relativity::analysis::waveforms::analyse(o.series("waves").unwrap(), 1.0, 1, None).unwrap();
     assert_eq!(v("e_rad"), a.extrapolated.as_ref().unwrap().e_rad);
     assert_eq!(v("j_rad"), a.extrapolated.as_ref().unwrap().j_z);
     let e = verdict(&rows, &ref_path, false).unwrap_err();
@@ -486,7 +486,7 @@ fn the_reference_file_is_well_formed() {
     assert!(cases.len() >= 3);
     for c in &cases {
         let text = std::fs::read_to_string(base.join(&c.run_file)).unwrap_or_else(|e| panic!("{}: {e}", c.run_file));
-        let rf = numerical_relativity::runfile::parse(&text).unwrap();
+        let rf = numerical_relativity::run::runfile::parse(&text).unwrap();
         assert_eq!(c.gpu, rf.evolution.device == "gpu", "{}", c.name);
         for q in &c.quantities {
             assert!(q.tolerance > 0.0, "{}.{}", c.name, q.name);

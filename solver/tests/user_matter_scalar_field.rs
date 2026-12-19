@@ -2,9 +2,9 @@
 //! public `Matter` trait only. At weak amplitude it must follow the flat-space wave
 //! equation: compared against the exact regular spherical wave
 //! φ = [F(t − r) − F(t + r)]/r, F Gaussian, with the error falling at high order.
-use numerical_relativity::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
-use numerical_relativity::z4c::Z4cParams;
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+use numerical_relativity::spacetime::z4c::Z4cParams;
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 /// Massless scalar field, first-order form: φ, Π = (∂_t φ − β^i ∂_i φ)/α, Ψ_i = ∂_i φ.
@@ -149,7 +149,7 @@ fn wave_check(matter: Arc<dyn Matter>, label: &str) -> (f64, f64) {
             }
         }
         // frozen gauge: the field is weak, so the test is the matter evolution itself
-        let p = Z4cParams::default().with_damping(0.0, 0.0).with_gauge(numerical_relativity::z4c::Gauge::frozen());
+        let p = Z4cParams::default().with_damping(0.0, 0.0).with_gauge(numerical_relativity::spacetime::z4c::Gauge::frozen());
         let dt = 0.25 * h;
         let steps = (t_end / dt).round() as usize;
         for _ in 0..steps {
@@ -190,10 +190,10 @@ fn user_scalar_field_follows_the_flat_space_wave_equation() {
     assert!(order > 3.0, "convergence order {order}");
 }
 
-/// The built-in model (`numerical_relativity::matter::ScalarField`) passes the same check.
+/// The built-in model (`numerical_relativity::spacetime::matter::ScalarField`) passes the same check.
 #[test]
 fn built_in_scalar_field_follows_the_flat_space_wave_equation() {
-    let (e, order) = wave_check(Arc::new(numerical_relativity::matter::ScalarField), "built-in scalar field");
+    let (e, order) = wave_check(Arc::new(numerical_relativity::spacetime::matter::ScalarField), "built-in scalar field");
     assert!(e < 2e-2, "error {e}");
     assert!(order > 3.0, "convergence order {order}");
 }
