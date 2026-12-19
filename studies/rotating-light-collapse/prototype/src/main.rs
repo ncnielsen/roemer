@@ -5,7 +5,7 @@
 mod evolve;
 mod packet;
 mod trapped;
-use numerical_relativity::{initial_data::solve_with_momentum, poisson::PoissonMethod, refinement::Refined, z4c::*, z4c_grid::*};
+use numerical_relativity::{initial_data::einstein_maxwell::solve_with_momentum, initial_data::poisson::PoissonMethod, mesh::refinement::Refined, spacetime::z4c::*, spacetime::z4c_grid::*};
 use packet::Packet;
 
 fn main() {
@@ -36,7 +36,7 @@ fn flat(n: usize, h0: f64, levels: usize) {
     let mut r = Refined::new((0..levels).map(|l| Z4cGrid::new_with_maxwell(n, h0 / (1 << l) as f64, Z4cBoundary::Sommerfeld)).collect());
     r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
     for g in r.levels.iter_mut() { g.fill_em(|x| p.fields(0.0, x)); }
-    let params = Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::z4c::Shift::gamma_driver(2.0));
+    let params = Z4cParams::default().with_damping(0.02, 0.0).with_shift(numerical_relativity::spacetime::z4c::Shift::gamma_driver(2.0));
     let (u, j) = p.energy_and_spin();
     let dt = 0.25 * h0;
     let (steps, every) = ((14.0 / dt).round() as usize, (2.0 / dt).round() as usize);

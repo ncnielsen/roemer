@@ -18,6 +18,119 @@ The longer benchmarks (1000 crossing times) are not part of the test suite; they
 `roemer testbed`. See
 [Standard benchmarks](benchmarks.md).
 
+## Convergence on problems with known answers
+
+The first line of evidence is convergence: on a problem whose answer is known (an exact solution, or a
+high-precision reference), the error must fall at the order the scheme promises as the grid is refined. Every
+physics module has such a test, and convergence tests of a version's new modules are part of its release gate.
+These were added in 0.10 (orders are log₂ of the error ratio per halving of the spacing, measured on the laptop,
+4 threads, release build):
+
+| module | test | problem | measured | expected |
+|---|---|---|---|---|
+| Z4c, CCZ4, Z4cc, BSSN | `convergence_formulations` | gauge wave A = 0.1 (also with damping κ₁ = 0.1), shifted gauge wave, T = 1 | 3.99 for all four | 4 |
+| | | polarised Gowdy, expanding / collapsing | 3.94–3.96 / 3.99 | 4 |
+| | | Teukolsky wave, Sommerfeld box, n = 30/60 | 3.89 for all four | 4 |
+| | | linear wave A = 10⁻⁸ (error at round-off at the finer grid) | 3.11–3.48 | 4, flattened by round-off |
+| | | robust stability (noise on flat space, T = 10) | no growth (×1.6–3.1 from t = 1 to 10) | bounded |
+| complex scalar field | `convergence_boson_star` | right-hand side on the exact stationary boson star, ∂ₜφ = iωφ, n = 41/61 | 3.81 | 4 |
+| | | massive Klein–Gordon plane wave, ω² = k² + 1 | 3.98 | 4 |
+| M1 neutrino transport | `m1::convergence_tests` | homogeneous sphere (Smit et al. 2000), error against the exact transport solution inside the sphere, Δx = 0.2/0.1 | 1.10 | 1 (the source jumps at the surface) |
+| | | free-streaming pulse along an axis, 6–51 cells per width | 1.55, 1.60, 1.84 | 2 asymptotically (see below) |
+| | | oblique free-streaming pulse, n = (1, 1, 0)/√2, 2D | 1.53 | as along an axis: 1.55 |
+| mesh refinement | `convergence_refinement` | exact moving feature crossing a refined box, error on both levels, h0 = 0.4/0.2 | 2.60–3.68 (pre-asymptotic) | 2–4 |
+| | | the same, h0 = 0.2/0.1 (ignored, ~20 min) | 3.39–3.66 | 2–4 |
+| GPU path | `numerical-relativity-gpu`, `convergence_tests` | Teukolsky wave on one box, n = 25/49 | 3.91, and equal to the processor bit for bit | 4 |
+| | | Teukolsky wave through a refinement interface | 5.00 (coarse grid pre-asymptotic), bit for bit | 2–4 |
+| | | oblique free-streaming M1 pulse through a fluid box | 1.48, bit for bit | as on the processor |
+
+What the numbers say, beyond "it converges":
+
+- **CCZ4 and Z4cc** give the same errors as Z4c to the printed digits on the gauge waves, Gowdy and the Teukolsky
+  wave: their extra terms act only where the Z4 constraints are violated, which on these exact solutions is at
+  truncation level and does not change the leading error.
+- **M1 free streaming** converges at second order only asymptotically. The scheme blends the central flux with the
+  dissipative one through a minmod-type limiter, which takes the first-order flux at an extremum; at the
+  resolutions of a production run (a few cells across a feature) the order is about 1.5.
+- **The homogeneous sphere**'s exact solution is that of the transport equation, not of the M1 closure: outside the
+  sphere the M1 solution differs from it by the closure's own error. Inside, the error falls at first order. The
+  test gives each cell the fraction of its volume inside the sphere; counting a cell as inside when its centre is
+  makes the discrete sphere's volume jump from grid to grid and the measured order erratic (0.97, then 2.77).
+- **The GPU** runs these problems and equals the processor bit for bit on the coarser grid, so every processor
+  convergence result on the same code path holds on the card.
+
+The tests are regular (`cargo test` runs them, each under about two minutes on 4 threads); the longer versions
+(three resolutions) are `#[ignore]`d:
+
+```sh
+cargo test --release -p numerical-relativity --test convergence_formulations --test convergence_boson_star --test convergence_refinement
+cargo test --release -p numerical-relativity --lib m1::convergence_tests
+cargo test --release -p numerical-relativity --test convergence_puncture -- --ignored   # single black hole, hours on 4 threads
+cargo test --release -p numerical-relativity-gpu --lib convergence_tests                 # on a card (or --features emulate)
+```
+Since release 0.10, every new physics module has a convergence test on a problem with a known answer, and these
+tests are part of the release gate (decisions D26 and D30). Each runs the module at three resolutions, measures the
+error against the exact solution, and asserts the order the scheme should give. Where the GPU has the code path,
+the same problem runs on the GPU too: on the coarsest grid every value must equal the processor's bit for bit, and
+the GPU's own errors must show the same order. Measured on 19 December 2026 (laptop, release build):
+
+| module | problem with a known answer | resolutions | measured order | expected | test |
+|---|---|---|---|---|---|
+| single-grid fluid (`Fluid3d`), MC | oblique density wave, ρ = 1 + 0.2 sin(π(x + y − 0.5t)), v = (0.3, 0.2, 0.1) | 17, 33, 65 points per side | 1.71, 2.10 | 2 | `solver/tests/convergence_fluid_wave.rs` |
+| single-grid fluid, WENO-Z | the same, Δt ∝ h^5/3 | 17, 33, 65 | 8.21, 5.33 | 5 | the same |
+| refinement-tree fluid (`FluidTree`), one level, MC / WENO-Z | the same, from the cell means and against them | 17, 33, 65 | 1.46, 2.10 / 10.2, 5.92 | 2 / 5 | the same |
+| refinement-tree fluid through a refined box, MC | the same, the wave crossing the box's faces (MC prolongation) | 17, 33, 65 | 1.70, 2.19 | 2 | the same |
+| refinement-tree fluid through a refined box, WENO-Z | the same | 17, 33, 65 | 6.05, 2.21 (minmod prolongation: **1.45**) | 2 (the interface) | the same |
+| curved-spacetime fluxes and sources | Michel accretion onto a Schwarzschild black hole (Kerr–Schild, spacetime fixed, excision inside 1.5 M), ρ in 2.2 M ≤ r ≤ 3.6 M | h = M/2, M/4, M/8 | 2.26, 2.04 | 2 | `solver/tests/convergence_michel.rs` |
+| GRMHD, constrained transport | circularly polarised Alfvén wave (Del Zanna et al. 2007) along (1, 2, 0)/√5, periodic, half a period | 24×12, 48×24, 96×48 cells | 2.61, 2.19 | 2 | `mhd::tests::oblique` |
+| GRMHD on the refinement tree | the same wave in 3D, to t = 0.2 | 17, 33, 65 | 2.65, 2.35 | 2 | `solver/tests/convergence_alfven_tree.rs` |
+| tabulated EOS | a table of a polytrope plus a thermal part (not exact under trilinear interpolation): p, ε, T(ρ, p), T(ρ, ε), c_s² | Δ ln ρ = 0.144, 0.072, 0.036 | 2.01–1.96 (all five) | 2 | `solver/tests/convergence_tabulated_eos.rs` |
+| shock tubes, MC + HLLE | Mignone–Bodo 1, 2, Martí–Müller blast waves 1, 2 (exact Riemann solution), L1 of ρ | 100, 200, 400, 800 cells | 0.71, 0.88, 0.86, 0.45 (blast wave 2: 0.58 from 400 to 800) | 2/3 to 1 | `fluid_scheme::tests::rates` |
+| shock tubes, WENO-Z + HLLC | the same | 100 … 800 | **0.51**, 0.94, 0.90, 0.65 (0.77) | 5/6 to 1 | the same |
+| stable TOV star, F-mode, spacetime fixed | K = 100, Γ = 2, M = 1.4: 2.701 kHz (Font et al. 2002, Table I) | finest h = 1, 0.5 (0.25 not run: hours on a laptop) | 2.149 kHz (−20.5 %), 2.666 kHz (−1.3 %): 3.98 | 1 to 2 (the surface) | `solver/tests/convergence_tov_fmode.rs` |
+| horizon finder | Schwarzschild M_irr = 1; Kerr a = 0.6 multipoles | n = 41, 81; h = 0.108, 0.072 | 3.96; J₃ 3.50, M₄ 4.10 | 4 | `horizon::tests` |
+
+On the GPU (emulated, `--features emulate`; `gpu/src/convergence_tests.rs`, `gpu/src/eos/tests/convergence.rs`): the
+oblique wave through `GpuFluid` (MC) and `GpuFluidTree` (refined box, MC; one level, WENO-Z), Michel accretion, the
+Alfvén wave on the tree, the tabulated EOS at three table spacings and the TOV star's F-mode at the coarse grid:
+every value equal to the processor's on the coarsest grid, and the same errors and orders on the GPU as in the
+table (the tabulated EOS: ε and c_s² at second order, 2.01 and 2.00). On a card these take seconds; emulated, about
+nine minutes together.
+
+What the table shows that was not known before (findings of these tests):
+
+- **Through a refined box, WENO-Z converged at 1.5, not 2** (fixed in 0.10). Once the grids resolve the wave the
+  error is the coarse–fine interface's (at 65 points 6.7 × 10⁻⁶, against 4.1 × 10⁻⁹ on one level). Two causes,
+  found by replacing one operator at a time with the exact solution. First, the minmod prolongation into the box's
+  ghost cells: its slopes are one-sided wherever the two differences differ, which leaves an O(h²) error with a
+  large, non-smooth coefficient (with the cells started from their means: 1.45). The MC prolongation with AMReX's
+  range limiter, the run files' default since 0.10 (`[fluid] prolongation`, see [Fluids](fluids.md)), gives 2.21
+  and an error five times smaller (L1 at 65 points 9.9 × 10⁻⁷, against 5.0 × 10⁻⁶ with minmod). Second, the test itself: it started the
+  cells from the wave's value at their centres, and for centre values the restriction (the mean of eight children)
+  is itself an O(h²) step, which held the order at 1.7–1.8 whatever the prolongation; the tree's cells hold cell
+  means, and the test now starts and measures them so. With MC the interior error, ten times larger at these
+  resolutions, hid the interface.
+  Nothing got worse elsewhere: the shock tube into a refined box (`a_shock_tube_crosses_a_refined_box`) has half
+  the error in the box with MC (mean |ρ − ρ_1D| 0.038 against 0.073), the shock where the fine 1D solution has it
+  (one fine cell ahead with minmod), and a reflection upstream at 3 % of the coarse run's own error (1 % with
+  minmod); the static TOV star on two levels to t = 5 keeps its central density and rest mass the same to four
+  digits with either prolongation (`a_tov_star_on_refined_levels_with_the_mc_prolongation`).
+- **Mignone–Bodo problem 1 with WENO-Z converges at 0.5 in L1**, below the 5/6 of a contact: the fifth-order
+  reconstruction oscillates behind the two strong shocks, and the start-up error where the flows collide decays
+  slowly. MC converges at 0.71.
+- **Martí–Müller blast wave 2** is not yet in its asymptotic range at 800 cells: the shell is 0.004 wide, 3 cells.
+- The F-mode on the coarsest grid (the star 8 cells in radius) is 20 % low; at half the spacing it is 1.3 % low.
+  The error falls faster between these two grids (3.98) than the surface lets a finite-volume code converge
+  asymptotically (first to second order), so the coarsest grid is not yet in the asymptotic range; the run at
+  spacing 0.25 (about an hour and a half on a laptop, minutes on a card) is the ignored test's third grid.
+- The Hamiltonian-constraint residual of the puncture data with matter converges at 3.28 between n = 25 and 49
+  because the coarse grid samples the source with two points per width: from 49 to 97 the order is 3.72, rising
+  towards 4.
+
+The tests assert these orders with a margin (and the findings at what they show, so that a further loss fails).
+The longer versions (Michel accretion to 20 M, the F-mode at finer grids and coupled to Einstein's equations) are
+`#[ignore]`d.
+
 ## Before each release: the integration test
 
 Unit tests check the parts; before every release a few real simulations are also run end to end — run file,
@@ -48,4 +161,4 @@ quantity it cannot measure, and on a quantity without a reference. After an inte
 the new values with `NR_REGRESSION_RECORD=1` (the file keeps its comments), check them, and run once more
 without recording: the second run shows the run-to-run variation the tolerances must cover. With
 `NR_REGRESSION_OUTPUTS=dir1:dir2` the test measures existing outputs (`<run file name>.h5`) instead of running.
-The quantities are computed with the code of the tools (`numerical_relativity::waveforms::analyse` is `roemer waves`).
+The quantities are computed with the code of the tools (`numerical_relativity::analysis::waveforms::analyse` is `roemer waves`).

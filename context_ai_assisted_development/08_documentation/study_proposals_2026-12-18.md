@@ -657,3 +657,11 @@ self-interacting, solitonic), XCTS, the pump crate's nonlinear and linear runner
 
 ## 5. On the roadmap
 The requirements are open items 8a–8af of `roadmap_progress.md` (section 8, after 1.0; added 18 Dec 2026 at the Author's request).
+
+
+## Validation papers (decision D33, 19 Dec 2026)
+Every new physics element these studies need (requirements R1.1–R11.5) is to be validated against a published paper's
+results by default. Before a study starts, list each requirement with its validation paper; where none can be found
+(likely candidates: conducting walls and apertures for Maxwell in GR, R5.1; the walls' stress as a source, R5.2;
+prescribed currents and their supports' stress, R6.1; the driving term for the complex scalar, R4.5), the Author decides
+about that element (validate otherwise, defer, or drop).

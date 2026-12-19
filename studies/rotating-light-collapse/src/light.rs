@@ -2,8 +2,8 @@
 //! damped divergence cleaning of Komissarov (2007) in the 3+1 form of Palenzuela, Lehner and Yoshida (2010)
 //! (`MaxwellCleaning { kappa }`, plan item S4). Both run on the GPU.
 
-use numerical_relativity::matter::{Matter, Maxwell, MaxwellCleaning};
-use numerical_relativity::registry::{KeySpec, KeyType, Physics};
+use numerical_relativity::spacetime::matter::{Matter, Maxwell, MaxwellCleaning};
+use numerical_relativity::run::registry::{KeySpec, KeyType, Physics};
 use std::sync::Arc;
 
 pub const KEYS: &[KeySpec] = &[

@@ -14,11 +14,11 @@
 
 use crate::pulse::{summary_of, LightPulseData};
 use crate::tree::{ball_weight, box_for, integrate, light_at, values_at, Light};
-use numerical_relativity::refinement_tree::RefinedTree;
-use numerical_relativity::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs};
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::run::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs};
 use numerical_relativity::run::{Need, ObserveCx, Observer, Restore, SystemView};
-use numerical_relativity::sphere::SphereQuadrature;
-use numerical_relativity::z4c::Z_ALPHA;
+use numerical_relativity::analysis::sphere::SphereQuadrature;
+use numerical_relativity::spacetime::z4c::Z_ALPHA;
 use rayon::prelude::*;
 
 fn tree<'a>(cx: &ObserveCx<'a>) -> Result<&'a RefinedTree, String> {
@@ -396,8 +396,8 @@ impl EmWatch {
     /// (the divergence's stencil); a point a finer box measures is left out on the coarser ones (as the volume
     /// integrals of [`crate::tree::integrate`] leave out what a finer box covers, here with the stencil's margin, so
     /// that the finer box's two outer layers are measured on its parent).
-    pub fn measure(r: &RefinedTree, centre: [f64; 3], radius: f64) -> (numerical_relativity::maxwell::EmConstraints, usize) {
-        use numerical_relativity::maxwell::{em_constraints_where, EmConstraints};
+    pub fn measure(r: &RefinedTree, centre: [f64; 3], radius: f64) -> (numerical_relativity::fields::maxwell::EmConstraints, usize) {
+        use numerical_relativity::fields::maxwell::{em_constraints_where, EmConstraints};
         let mut all = EmConstraints::default();
         let (mut se, mut sb) = (0.0, 0.0);
         let mut l0 = None;

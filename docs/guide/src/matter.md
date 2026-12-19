@@ -5,10 +5,10 @@ yourself. Gravity sees matter only through its stress-energy in
 the 3+1 split: ρ, S_i, S_ij and S. So a matter model provides that, plus its own evolution equations on the
 curved slice.
 
-A massless scalar field is built in: `numerical_relativity::matter::ScalarField` (CPU) with
+A massless scalar field is built in: `numerical_relativity::spacetime::matter::ScalarField` (CPU) with
 its CUDA in `numerical_relativity_gpu::SCALAR_FIELD_CUDA` (GPU, bit for bit), and so is a complex scalar field with
-a potential, the matter of boson stars (`numerical_relativity::complex_scalar`, see [Boson stars](boson-stars.md)),
-and a complex massive vector field, the matter of Proca stars (`numerical_relativity::proca`, see
+a potential, the matter of boson stars (`numerical_relativity::fields::complex_scalar`, see [Boson stars](boson-stars.md)),
+and a complex massive vector field, the matter of Proca stars (`numerical_relativity::fields::proca`, see
 [Proca stars](proca-stars.md)).
 The rest of this
 chapter shows how to write your own model, first for the processor and then for the graphics card, using
@@ -20,7 +20,7 @@ On the processor, a matter model is a Rust type that implements `Matter`. You na
 write two functions: its stress-energy at a point, and the right-hand side of its evolution equations.
 
 ```rust
-use numerical_relativity::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
 
 struct ScalarField; // fields: φ, Π, Ψ_x, Ψ_y, Ψ_z
 
@@ -41,7 +41,7 @@ impl Matter for ScalarField {
 Then hand it to the grid:
 
 ```rust
-# use numerical_relativity::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+# use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
 # struct ScalarField;
 # impl Matter for ScalarField {
 #     fn name(&self) -> &str { "scalar-field" }
@@ -49,7 +49,7 @@ Then hand it to the grid:
 #     fn stress_energy(&self, _p: &MatterPoint) -> StressEnergy { todo!() }
 #     fn rhs(&self, _p: &MatterPoint, _d: &MatterDerivs, _out: &mut [f64]) { todo!() }
 # }
-# use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+# use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 # let (n, h) = (9, 1.0);
 let grid = Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, std::sync::Arc::new(ScalarField));
 ```
@@ -83,7 +83,7 @@ __device__ void matter_radiative(int f, double* asym, double* speed);
 The same struct is used in-core and out-of-core.
 
 ```rust,no_run
-# use numerical_relativity::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+# use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
 # struct ScalarField;
 # impl Matter for ScalarField {
 #     fn name(&self) -> &str { "scalar-field" }
@@ -99,7 +99,7 @@ impl GpuMatter for ScalarField {
     fn cuda_source(&self) -> String { SCALAR_FIELD_CU.to_string() }
 }
 
-# fn check(grid: &numerical_relativity::z4c_grid::Z4cGrid, params: &numerical_relativity::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+# fn check(grid: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, params: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
 // in your tests: CPU and GPU right-hand sides on a test state
 let (max_diff, scale) = verify_matter(&ScalarField, &grid, &params, eps_ko)?;
 assert!(max_diff <= 1e-12 * scale);

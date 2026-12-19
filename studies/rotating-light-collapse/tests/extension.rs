@@ -2,10 +2,10 @@
 //! observers against the exact pulse and a known horizon, the stop conditions, resuming and the GPU (emulated:
 //! `cargo test --release -p numerical-relativity-light --features numerical-relativity-gpu/emulate`).
 
-use numerical_relativity::output::RunOutput;
-use numerical_relativity::registry::Registry;
-use numerical_relativity::runfile::parse_with;
-use numerical_relativity::runner::{run_with, RunOptions};
+use numerical_relativity::run::output::RunOutput;
+use numerical_relativity::run::registry::Registry;
+use numerical_relativity::run::runfile::parse_with;
+use numerical_relativity::run::runner::{run_with, RunOptions};
 use numerical_relativity_light::extension::Light;
 use numerical_relativity_light::packet::{density, Packet};
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ fn run(text: &str, dir: &Path, opts: RunOptions) -> (Result<(), String>, RunOutp
     let rf = parse_with(text, &reg).unwrap();
     let r = run_with(&rf, "run", dir, &[], &opts.registry(reg.clone()), |l| println!("{l}"));
     let out = RunOutput::read(&dir.join("run.h5")).unwrap();
-    (r, out)
+    (r.map_err(String::from), out)
 }
 
 fn col(o: &RunOutput, series: &str, c: &str) -> Vec<f64> {
@@ -159,7 +159,7 @@ fn initial_data_satisfy_the_constraints() {
 
 /// The exact energy and J of the flat pulse inside the ball of radius `radius` at time t.
 fn exact_inside(p: &Packet, t: f64, radius: f64) -> (f64, f64) {
-    let q = numerical_relativity::sphere::SphereQuadrature::new(1.0, 16);
+    let q = numerical_relativity::analysis::sphere::SphereQuadrature::new(1.0, 16);
     let n = 1200;
     let dr = radius / n as f64;
     let (mut e, mut j) = (0.0, 0.0);
@@ -386,9 +386,9 @@ fn gpu_equals_processor() {
 
 /// The measure of S4 as it was before the Author's decision of 18 Dec 2026: every box from the finest level whose
 /// box holds the ball inward, each over the whole ball (a point counted on every box that holds it).
-fn measure_holding_the_ball(r: &numerical_relativity::refinement_tree::RefinedTree, radius: f64) -> f64 {
-    use numerical_relativity::maxwell::em_constraints;
-    let holds = |n: &numerical_relativity::refinement_tree::Node| (0..3).all(|a| n.origin[a].abs() + radius <= n.half_width() - 2.0 * n.grid.h());
+fn measure_holding_the_ball(r: &numerical_relativity::mesh::refinement_tree::RefinedTree, radius: f64) -> f64 {
+    use numerical_relativity::fields::maxwell::em_constraints;
+    let holds = |n: &numerical_relativity::mesh::refinement_tree::Node| (0..3).all(|a| n.origin[a].abs() + radius <= n.half_width() - 2.0 * n.grid.h());
     let l0 = (0..r.levels.len()).rev().find(|&l| r.levels[l].iter().any(holds)).unwrap_or(0);
     let (mut d, mut e) = (0.0f64, 0.0f64);
     for n in r.levels[l0..].iter().flatten() {
@@ -421,8 +421,8 @@ fn em_measure_on_the_finest_box() {
         // no box measures) once: at most the points of the ball on the boxes that hold it, and more than the finest
         // box's alone
         let h = tree.levels.last().unwrap()[0].grid.h();
-        let finest = numerical_relativity::maxwell::em_constraints(&tree.levels.last().unwrap()[0].grid, [0.0; 3], radius).points;
-        let total: usize = tree.levels.iter().flatten().map(|n| numerical_relativity::maxwell::em_constraints(&n.grid, n.origin.map(|o| -o), radius).points).sum();
+        let finest = numerical_relativity::fields::maxwell::em_constraints(&tree.levels.last().unwrap()[0].grid, [0.0; 3], radius).points;
+        let total: usize = tree.levels.iter().flatten().map(|n| numerical_relativity::fields::maxwell::em_constraints(&n.grid, n.origin.map(|o| -o), radius).points).sum();
         println!("finest spacing {h}: measure on the finest box {new:.3e} (coarsest level counted {}), holding the ball {old:.3e}; {} points (finest box {finest}, all boxes {total})", l0 + 1, c.points);
         assert!(new <= old && c.points > finest && c.points < total);
         rows.push(new);

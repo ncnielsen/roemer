@@ -5,13 +5,16 @@
 //! given with a shift that has none, the shift-weighted dissipation, the pre-collapsed lapse); for those it also
 //! holds the version-1 strings, since the corpus has few gauges other than the default. Before cleanup B7 (one
 //! `FluidOptions`) run files of a star with the fluid's option combinations were added the same way (`fluid:*`).
+//! Re-recorded once on purpose (0.10, `[fluid] prolongation = "mc"` the default of refined fluid runs, Breaking):
+//! the refined star files without the key and the `fluid:*` files (two levels) now name `prolongation = "mc"`; with
+//! the prolongation set to minmod every one of them gave the recorded hash before (checked when re-recording).
 //!
 //! Record with `ROEMER_GOLDEN_RECORD=1`; a type change must leave the record as it is (identities of existing runs
 //! never change).
 
-use numerical_relativity::checkpoint::sha256::{hex, sha256};
-use numerical_relativity::checkpoint::{identity, identity_v1};
-use numerical_relativity::runfile::RunFile;
+use numerical_relativity::run::checkpoint::sha256::{hex, sha256};
+use numerical_relativity::run::checkpoint::{identity, identity_v1};
+use numerical_relativity::run::runfile::RunFile;
 use std::path::{Path, PathBuf};
 
 fn root() -> PathBuf {
@@ -35,7 +38,7 @@ fn run_files() -> Vec<PathBuf> {
     for s in std::fs::read_dir(root().join("studies")).unwrap().flatten() {
         walk(&s.path().join("runs"), &mut files);
     }
-    files.retain(|f| numerical_relativity::runfile::is_run_file(&std::fs::read_to_string(f).unwrap()));
+    files.retain(|f| numerical_relativity::run::runfile::is_run_file(&std::fs::read_to_string(f).unwrap()));
     files.sort();
     files
 }
@@ -92,6 +95,10 @@ fn fluids() -> Vec<(String, String)> {
     out.push(("fluid:mhd".into(), "[fluid]\nmhd = true\nb_max = 1e-4\n".into()));
     out.push(("fluid:mhd/all".into(), "[fluid]\nmhd = true\na_b = 0.5\np_cut = 0.04\nn_s = 1\nxi = 0.3\nw_max = 20\np_limits = false\na_outer = \"fixed\"\nreconstruction = \"ppm\"\n[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n".into()));
     out.push(("fluid:cowling".into(), "[fluid]\npositivity = true\n".into()));
+    // (0.10: the refined fluid's prolongation; without the key "mc", named in the identity of these two-level files)
+    for p in ["minmod", "mc"] {
+        out.push((format!("fluid:prolongation/{p}"), format!("[fluid]\nprolongation = \"{p}\"\n")));
+    }
     out
 }
 
@@ -112,10 +119,10 @@ fn gauge_file(g: &str, ev: &str) -> RunFile {
 /// A format-2 text parsed, and its upgrade to format 3 (cleanup B8) parsed too: the same run file (and so the same
 /// identities).
 fn parse_both(text: &str) -> RunFile {
-    let rf = numerical_relativity::runfile::parse(text).unwrap_or_else(|e| panic!("{text}\n{e}"));
-    let up = numerical_relativity::runfile::upgrade::upgrade_2_to_3(text).unwrap();
+    let rf = numerical_relativity::run::runfile::parse(text).unwrap_or_else(|e| panic!("{text}\n{e}"));
+    let up = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(text).unwrap();
     assert!(up.notes.is_empty(), "{text}: {:?}", up.notes);
-    let rf3 = numerical_relativity::runfile::parse(&up.text).unwrap_or_else(|e| panic!("{}\n{e}", up.text));
+    let rf3 = numerical_relativity::run::runfile::parse(&up.text).unwrap_or_else(|e| panic!("{}\n{e}", up.text));
     assert_eq!(rf3, rf, "{text}\nupgraded:\n{}", up.text);
     assert_eq!(line(&rf3, true), line(&rf, true));
     rf
@@ -145,7 +152,7 @@ fn current() -> Vec<(String, String)> {
         let name = f.strip_prefix(root()).unwrap().display().to_string();
         // A run file whose external data (an EOS table, say) are not in the repository can't be parsed here:
         // skip it with a note (the frontier study's table is 1.1 GB and lives outside the repository).
-        let rf = match numerical_relativity::runfile::parse(&std::fs::read_to_string(&f).unwrap()) {
+        let rf = match numerical_relativity::run::runfile::parse(&std::fs::read_to_string(&f).unwrap()) {
             Ok(rf) => rf,
             Err(e) if e.contains("No such file or directory") => {
                 println!("{name}: skipped, its data are not in the repository ({e})");

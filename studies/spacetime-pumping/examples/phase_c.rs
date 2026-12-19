@@ -42,9 +42,9 @@ fn config(name: &str) -> PhaseCConfig {
         } else if p == "gpu" {
             cfg.gpu = true;
         } else if p == "frozen" {
-            cfg.params.gauge = numerical_relativity::z4c::Gauge::frozen();
+            cfg.params.gauge = numerical_relativity::spacetime::z4c::Gauge::frozen();
         } else if p == "frozenshift" {
-            cfg.params.gauge.shift = numerical_relativity::z4c::Shift::Frozen;
+            cfg.params.gauge.shift = numerical_relativity::spacetime::z4c::Shift::Frozen;
         } else if let Some(v) = num("half") {
             cfg.half = v;
         } else if let Some(v) = num("te") {

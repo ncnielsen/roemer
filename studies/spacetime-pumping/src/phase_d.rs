@@ -84,7 +84,7 @@ impl RunSpec {
         let _ = writeln!(s, "t_end = {}", c.t_end);
         let _ = writeln!(s, "eps_ko = {}", c.eps_ko);
         // the gauge in the keys of format 0 (booleans; format 1 translates its lapse and shift names to them)
-        use numerical_relativity::z4c::{Lapse, Shift};
+        use numerical_relativity::spacetime::z4c::{Lapse, Shift};
         let _ = writeln!(s, "kappa1 = {}", c.params.damping.kappa1);
         let _ = writeln!(s, "kappa2 = {}", c.params.damping.kappa2);
         let _ = writeln!(s, "eta = {}", c.identity_eta());
@@ -224,7 +224,7 @@ impl RunSpec {
             }
         }
         {
-            use numerical_relativity::z4c::{Lapse, Shift, DEFAULT_ETA};
+            use numerical_relativity::spacetime::z4c::{Lapse, Shift, DEFAULT_ETA};
             // (format 1 writes `harmonic` only with an evolved lapse)
             let c = &mut spec.cfg;
             c.params.gauge.lapse = if !evolve_lapse { Lapse::Frozen } else if harmonic { Lapse::Harmonic } else { Lapse::OnePlusLog };
@@ -426,7 +426,7 @@ pub fn run_spec_prepared(spec: &RunSpec, dir: &Path, name: &str, mut prepared: O
         write_outputs(dir, &job, &cfg, &r, secs, |l| log(&format!("   [{job}] {l}")))?;
         write_atomic(&dir.join(format!("{job}.provenance.txt")), provenance(spec).as_bytes())?;
         // only now, with the outputs on disk, the checkpoint goes (review C2)
-        numerical_relativity::simulation::remove_checkpoint(&ckpt);
+        numerical_relativity::run::simulation::remove_checkpoint(&ckpt);
         log(&format!("== {job} done in {secs:.0} s"));
     }
     Ok(())

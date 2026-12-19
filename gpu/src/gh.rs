@@ -12,13 +12,13 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
 use crate::Gpu;
-use numerical_relativity::gh::equations::NF;
-use numerical_relativity::gh::grid::BAND;
-use numerical_relativity::gh::stencils::FULL;
-use numerical_relativity::gh::tree::GhTree;
-use numerical_relativity::gh::{GhBoundary, GhGrid, GhParams};
-use numerical_relativity::refinement::RESTRICT_MARGIN;
-use numerical_relativity::sphere::axis_stencil;
+use numerical_relativity::spacetime::gh::equations::NF;
+use numerical_relativity::spacetime::gh::grid::BAND;
+use numerical_relativity::spacetime::gh::stencils::FULL;
+use numerical_relativity::spacetime::gh::tree::GhTree;
+use numerical_relativity::spacetime::gh::{GhBoundary, GhGrid, GhParams};
+use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
+use numerical_relativity::analysis::sphere::axis_stencil;
 
 /// The kernel source.
 pub const GH_SRC: &str = include_str!("gh.cu");
@@ -518,7 +518,7 @@ impl GpuGhTree {
     }
 }
 
-impl numerical_relativity::gh::run::GhStepper for GpuGhTree {
+impl numerical_relativity::spacetime::gh::run::GhStepper for GpuGhTree {
     fn step(&mut self, dt: f64) -> Result<(), String> {
         GpuGhTree::step(self, dt)
     }
@@ -530,12 +530,12 @@ impl numerical_relativity::gh::run::GhStepper for GpuGhTree {
     }
 }
 
-/// The GPU for GH run files (`[device] kind = "gpu"`): pass to `numerical_relativity::gh::run::run`.
+/// The GPU for GH run files (`[device] kind = "gpu"`): pass to `numerical_relativity::spacetime::gh::run::run`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GhGpu;
 
-impl numerical_relativity::gh::run::GhDevice for GhGpu {
-    fn stepper(&self, tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Box<dyn numerical_relativity::gh::run::GhStepper>, String> {
+impl numerical_relativity::spacetime::gh::run::GhDevice for GhGpu {
+    fn stepper(&self, tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Box<dyn numerical_relativity::spacetime::gh::run::GhStepper>, String> {
         Ok(Box::new(GpuGhTree::new(tree, params, eps_ko)?))
     }
 }
@@ -544,9 +544,9 @@ impl numerical_relativity::gh::run::GhDevice for GhGpu {
 mod tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::gh::data::{self, KerrSchild};
-    use numerical_relativity::gh::testbeds::{initial_grid, GhTestbed};
-    use numerical_relativity::gh::Excision;
+    use numerical_relativity::spacetime::gh::data::{self, KerrSchild};
+    use numerical_relativity::spacetime::gh::testbeds::{initial_grid, GhTestbed};
+    use numerical_relativity::spacetime::gh::Excision;
 
     fn same(label: &str, a: &[f64], b: &[f64]) {
         let bad = a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();

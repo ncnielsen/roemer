@@ -1,7 +1,7 @@
 //! A direct test for trapped surfaces, independent of the horizon finder: the outgoing expansion
 //! Θ = D_i s^i + K_ij s^i s^j − K on the spheroids ρ² = x² + y² + (z/q)² about a box's centre.
 //! Checked on a Brill–Lindquist hole of mass 2 (horizon at r = 1): the mean of Θ changes sign in the shell next to r = 1.
-use numerical_relativity::{z4c::*, z4c_grid::*};
+use numerical_relativity::{spacetime::z4c::*, spacetime::z4c_grid::*};
 use rayon::prelude::*;
 const S: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 
