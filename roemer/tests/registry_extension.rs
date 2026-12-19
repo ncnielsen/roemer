@@ -157,7 +157,7 @@ impl Extension for LightTest {
     fn about(&self) -> &'static str {
         "test: light on the boxes of a format-2 run"
     }
-    fn register(&self, r: &mut Registry) -> Result<(), String> {
+    fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         const VACUUM: &[SystemKind] = &[SystemKind::VacuumTree];
         r.section(SectionEntry { table: "light", keys: &[KeySpec { name: "matter", ty: KeyType::Text, doc: "\"maxwell\" or \"own\"" }], systems: VACUUM, gpu: false, doc: "electromagnetic field on every box", build: Some(light) })?;
         r.initial_data(InitialDataEntry { kind: "toroidal_pulse", keys: PULSE_KEYS, systems: VACUUM, gpu: false, doc: "a weak toroidal electric field", build: Some(pulse) })?;
@@ -181,7 +181,7 @@ impl Extension for Clash {
     fn about(&self) -> &'static str {
         ""
     }
-    fn register(&self, r: &mut Registry) -> Result<(), String> {
+    fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         r.initial_data(InitialDataEntry { kind: "toroidal_pulse", keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(pulse) })
     }
 }

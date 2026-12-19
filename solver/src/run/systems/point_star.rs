@@ -118,11 +118,12 @@ impl System for PointStar {
         let (t, dt) = (env.t, env.clock.dt);
         let r = match self.gpu.as_mut() {
             Some(g) => g.step(dt),
-            None if self.cowling => self.fz.fluid.step(dt),
-            None => self.fz.step(dt),
+            None if self.cowling => self.fz.fluid.step(dt).map_err(crate::Error::from),
+            None => self.fz.step(dt).map_err(crate::Error::from),
         };
         if let Err(e) = r {
-            return Err(StepFailure::recorded(format!("t = {t}: {e}"), format!("failed at t = {t}: {e}")));
+            let result = format!("failed at t = {t}: {e}");
+            return Err(StepFailure::recorded(e.or_kind(crate::Error::numerics).prefixed(format!("t = {t}")), result));
         }
         // the first step in which the excision acted: logged once, and kept as an attribute (which also travels in
         // the checkpoint, so a resumed run does not report it again)
@@ -444,15 +445,16 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::outp
 }
 
 /// Run the star on one level of `rf` (the one-level fluid branch of [`crate::runner::run_with`]).
-pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
+    use crate::error::ResultExt;
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let reg = opts.pieces();
-    let (fz, star, half) = build(rf, name, reg, log)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    let (fz, star, half) = build(rf, name, reg, log).or_kind(crate::Error::initial_data)?;
+    std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
     let path = out_dir.join(format!("{name}.h5"));
     let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
+    std::fs::create_dir_all(&ck_dir).map_err(|e| crate::Error::checkpoint(format!("{}: {e}", ck_dir.display())))?;
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
     let identity = crate::checkpoint::identity::Identity::of(rf)?;
     let mut out = crate::output::RunOutput::new();

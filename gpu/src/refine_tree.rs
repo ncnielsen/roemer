@@ -388,19 +388,19 @@ pub(crate) fn restrict_into(f: &CudaFunction, p: &mut GpuZ4c, porigin: [f64; 3],
 }
 
 impl RefinedStepper for GpuRefinedTree {
-    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
-        GpuRefinedTree::step(self, dt, params, eps_ko)
+    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        GpuRefinedTree::step(self, dt, params, eps_ko).map_err(Into::into)
     }
-    fn download_into(&mut self, r: &mut RefinedTree) -> Result<(), String> {
-        GpuRefinedTree::download_into(self, r)
+    fn download_into(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+        GpuRefinedTree::download_into(self, r).map_err(Into::into)
     }
-    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> Result<(), String> {
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
         for (i, b) in self.levels[l].iter().enumerate() {
             b.z.download_state(r.levels[l][i].grid.raw_mut())?;
         }
         Ok(())
     }
-    fn download_shift(&mut self, r: &mut RefinedTree) -> Result<(), String> {
+    fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
         use numerical_relativity::z4c::Z_BETA;
         for (l, level) in self.levels.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
@@ -418,11 +418,11 @@ impl RefinedStepper for GpuRefinedTree {
         }
         Ok(())
     }
-    fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
-        GpuRefinedTree::upload_from(self, r)
+    fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
+        GpuRefinedTree::upload_from(self, r).map_err(Into::into)
     }
-    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
-        GpuRefinedTree::follow(self, r, from, target)
+    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> numerical_relativity::Result<bool> {
+        GpuRefinedTree::follow(self, r, from, target).map_err(Into::into)
     }
 }
 

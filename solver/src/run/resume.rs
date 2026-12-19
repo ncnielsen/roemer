@@ -39,22 +39,22 @@ impl Opened {
     }
 
     /// The f64 values of section `name`.
-    pub fn f64s(&self, name: &str) -> Result<&[f64], String> {
-        self.ck.section(name).and_then(|s| s.as_f64()).ok_or_else(|| format!("{}: no section {name}", self.path.display()))
+    pub fn f64s(&self, name: &str) -> crate::Result<&[f64]> {
+        self.ck.section(name).and_then(|s| s.as_f64()).ok_or_else(|| crate::Error::checkpoint(format!("{}: no section {name}", self.path.display())))
     }
 
     /// The run output it holds.
-    pub fn output(&self) -> Result<crate::output::RunOutput, String> {
-        let b = self.ck.section("output").and_then(|s| s.as_bytes()).ok_or_else(|| format!("{}: no output section", self.path.display()))?;
-        crate::output::RunOutput::from_bytes(b.to_vec())
+    pub fn output(&self) -> crate::Result<crate::output::RunOutput> {
+        let b = self.ck.section("output").and_then(|s| s.as_bytes()).ok_or_else(|| crate::Error::checkpoint(format!("{}: no output section", self.path.display())))?;
+        crate::output::RunOutput::from_bytes(b.to_vec()).map_err(crate::Error::checkpoint)
     }
 
     /// Check that it belongs to the system `kind`.
-    pub fn check_system(&self, kind: SystemKind) -> Result<(), String> {
+    pub fn check_system(&self, kind: SystemKind) -> crate::Result<()> {
         match self.system() {
             Some(s) if s == kind.name() => Ok(()),
-            Some(s) => Err(format!("{}: a checkpoint of a {} run, not of a {} run", self.path.display(), s.replace('_', " "), kind.name().replace('_', " "))),
-            None => Err(format!("{}: the checkpoint names no system", self.path.display())),
+            Some(s) => Err(crate::Error::checkpoint(format!("{}: a checkpoint of a {} run, not of a {} run", self.path.display(), s.replace('_', " "), kind.name().replace('_', " ")))),
+            None => Err(crate::Error::checkpoint(format!("{}: the checkpoint names no system", self.path.display()))),
         }
     }
 }
@@ -78,7 +78,12 @@ fn identity_of(header: &toml::Table, path: &Path) -> Result<SavedIdentity, Strin
 /// Open the checkpoint at `path` (or its `.prev` when the current file is damaged or missing): `None` when there is
 /// none. A 0.9 checkpoint is converted ([`legacy::read`], which needs the run file `rf` for the runner formats);
 /// with `keep_v09` a copy of it is kept as `<path>.v09` (once: an existing copy is left as it is).
-pub fn open(path: &Path, rf: Option<&RunFile>, keep_v09: bool, log: &mut dyn FnMut(&str)) -> Result<Option<Opened>, String> {
+/// An error is a [`crate::Error::Checkpoint`].
+pub fn open(path: &Path, rf: Option<&RunFile>, keep_v09: bool, log: &mut dyn FnMut(&str)) -> crate::Result<Option<Opened>> {
+    open_s(path, rf, keep_v09, log).map_err(crate::Error::checkpoint)
+}
+
+fn open_s(path: &Path, rf: Option<&RunFile>, keep_v09: bool, log: &mut dyn FnMut(&str)) -> Result<Option<Opened>, String> {
     let prev = checkpoint::prev_path(path);
     let file = if path.exists() {
         path.to_path_buf()
@@ -229,7 +234,11 @@ pub fn run_file_header(kind: SystemKind, identity: &Identity, v1_text: Option<St
 
 /// Check a resume: the saved identity against the run file's (version 2: everything equal, inputs included,
 /// [`Identity::may_resume`]; version 1: one of the run file's 0.9 forms).
-pub fn check_resume(opened: &Opened, rf: &RunFile, identity: &Identity) -> Result<(), String> {
+pub fn check_resume(opened: &Opened, rf: &RunFile, identity: &Identity) -> crate::Result<()> {
+    check_resume_s(opened, rf, identity).map_err(crate::Error::checkpoint)
+}
+
+fn check_resume_s(opened: &Opened, rf: &RunFile, identity: &Identity) -> Result<(), String> {
     match &opened.identity {
         SavedIdentity::V2(saved) => identity.may_resume(saved).map_err(|e| format!("{}: {e}", opened.path.display())),
         SavedIdentity::V1(text) => {
@@ -304,7 +313,11 @@ pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
 }
 
 /// Take a checkpoint over: the system's sections, each observer's (`observer/<i>/<kind>`) and each controller's.
-pub fn restore_all<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, mode: super::Restore) -> Result<(), String> {
+pub fn restore_all<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, mode: super::Restore) -> crate::Result<()> {
+    restore_all_s(op, sys, slots, ctrls, env, mode).map_err(crate::Error::checkpoint)
+}
+
+fn restore_all_s<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, mode: super::Restore) -> Result<(), String> {
     sys.restore(&op.ck, mode).map_err(|e| format!("{}: {e}", op.path.display()))?;
     for (i, sl) in slots.iter_mut().enumerate() {
         let v = op.f64s(&sl.section_name(i)).map_err(|_| format!("{}: the observers differ from the run file's (no section {})", op.path.display(), sl.section_name(i)))?;
@@ -339,8 +352,14 @@ impl Original {
 /// its tracers); the others start at the checkpoint's time; a changed horizon observer keeps the original's radius and
 /// centre at its place (finding 1.13), and the controllers take their state over (the tracked positions, the excised
 /// region). Returns the clock's (t0, first) and the lineage.
+/// An error is a [`crate::Error::Checkpoint`].
 #[allow(clippy::too_many_arguments)]
-pub fn branch<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> Result<(f64, usize, toml::Table), String> {
+pub fn branch<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> crate::Result<(f64, usize, toml::Table)> {
+    branch_s(kind, rf, from, identity, sys, slots, ctrls, env, attrs).map_err(crate::Error::checkpoint)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> Result<(f64, usize, toml::Table), String> {
     use super::Restore;
     use crate::runfile::ObserveSpec;
     if !from.exists() {

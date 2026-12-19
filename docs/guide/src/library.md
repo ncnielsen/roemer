@@ -9,7 +9,7 @@ library. The idea is simple: a simulation is an **evolver** (a system on a backe
 use numerical_relativity::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
 use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
 
-fn main() -> Result<(), numerical_relativity::simulation::Error> {
+fn main() -> numerical_relativity::Result<()> {
     // 1. The grid and its initial data: here a small lapse perturbation of flat space.
     let mut grid = Z4cGrid::new(65, 0.2, Z4cBoundary::Sommerfeld);
     grid.set_radpower(Some(4.0)); // NewRad outer boundary
@@ -146,7 +146,7 @@ Long runs get interrupted, so it's worth turning checkpoints on. A checkpoint le
 stopped:
 
 ```rust
-# fn resume(mut sim: numerical_relativity::simulation::Simulation, my_config_text: String) -> Result<(), numerical_relativity::simulation::Error> {
+# fn resume(mut sim: numerical_relativity::simulation::Simulation, my_config_text: String) -> numerical_relativity::Result<()> {
 use numerical_relativity::simulation::CheckpointConfig;
 sim.checkpoint(CheckpointConfig {
     path: "run.ckpt".into(),
@@ -185,6 +185,38 @@ registry, `runfile::parse_with(text, &registry)`, and run with `RunOptions::defa
 registry also checks and describes the file (`registry.validate(&rf)`, `registry.describe(&rf)`). `runfile::parse`
 and the runner's functions without one know the built-in pieces. See
 [Extending the software](extensions.md#pieces-of-format-2-run-files-the-registry).
+
+## Errors
+
+The public functions return `numerical_relativity::Result<T>`, whose error is one type, `numerical_relativity::Error`,
+with a variant for each kind of problem (since 0.10; before, most returned `Result<_, String>`):
+
+| Variant | When |
+|---|---|
+| `RunFile` | a run file that cannot be read or fails its checks (`runfile::parse`, `runner::validate`, `check_layout`, the registry's checks) |
+| `InitialData` | initial data that cannot be set up (`runner::build`, `registry.build`, the solvers `punctures`, `two_punctures`, `xcts`, boson and Proca stars, LORENE and FUKA data) |
+| `Eos` | an equation of state that cannot be built or read (a table, piecewise-polytropic parameters) |
+| `Checkpoint` | a checkpoint that cannot be read, resumed, branched from or written |
+| `Device` | a GPU that cannot be used (none, the driver, memory, the backend's steppers) |
+| `Output`, `Waveform` | an output that cannot be read or written; a `waves` series that cannot be analysed |
+| `Numerics` | a run that failed while evolving (a failed recovery, a state that is not finite), with the box `(level, index)` where it failed when known (`offending_box()`) |
+| `Extension` | an extension that cannot be registered (a kind registered twice) |
+| `Io`, `Config`, `Unsupported`, `Other` | the operating system; a library `Simulation`'s configuration; a system a backend cannot run; code that still returns `String` |
+
+The enum is `#[non_exhaustive]`: match it with a `_` arm. `Display` gives the message, the same text as before 0.10
+(`e.to_string()`, also `e.message()`); `e.prefixed("name")` puts `name: ` before it and keeps the kind. `From`
+conversions go both ways with `String`, so code that still uses `Result<_, String>` can call the functions with `?`
+(an `Error` that passes through a `String` loses its kind; a `String` becomes `Error::Other`). `roemer run` prints the
+message, and its exit codes are as before; the Python package maps each kind to an exception class.
+
+```rust,no_run
+use numerical_relativity::Error;
+match numerical_relativity::runfile::parse("format = 3\n[grid]\npoints = \"many\"\n") {
+    Err(Error::RunFile { message }) => eprintln!("fix the run file: {message}"),
+    Err(e) => eprintln!("{e}"),
+    Ok(_) => {}
+}
+```
 
 ## Measurements on a grid
 

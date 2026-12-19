@@ -368,8 +368,13 @@ impl std::fmt::Debug for EosSpec {
 }
 
 impl EosSpec {
-    /// The fluid's equation of state (a table is read once per program run and kept).
-    pub fn build(&self) -> Result<crate::eos::Eos, String> {
+    /// The fluid's equation of state (a table is read once per program run and kept). An error is a
+    /// [`crate::Error::Eos`].
+    pub fn build(&self) -> crate::Result<crate::eos::Eos> {
+        self.build_s().map_err(crate::Error::eos)
+    }
+
+    fn build_s(&self) -> Result<crate::eos::Eos, String> {
         if let Some(t) = &self.table {
             let table = crate::eos::tabulated::load(Path::new(&t.path), t.cold_temperature)?;
             return Ok(crate::eos::Eos::Tabulated(crate::eos::Tabulated::new(table, t.atm_temperature, t.atm_ye.unwrap_or(-1.0))));
@@ -869,7 +874,7 @@ pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 10] = {
 
 /// Check an observer's keys against the built-in registry's entries ([`OBSERVER_KEYS`]; see
 /// [`crate::registry::Registry::check_observer`] for a program's registry): `sec` names it in errors (e.g. "observe 2").
-pub fn check_observer(o: &ObserveSpec, sec: &str) -> Result<(), String> {
+pub fn check_observer(o: &ObserveSpec, sec: &str) -> crate::Result<()> {
     crate::registry::Registry::builtin().check_observer(o, sec)
 }
 
@@ -1237,7 +1242,8 @@ fn table_densities(eos: &Option<EosSpec>, initial_data: &InitialDataSpec) -> Res
 
 /// Parse a run file (format 3, or format 2 upgraded as it is read) with the built-in pieces
 /// ([`crate::registry::Registry::builtin`]).
-pub fn parse(text_in: &str) -> Result<RunFile, String> {
+/// An error is a [`crate::Error::RunFile`].
+pub fn parse(text_in: &str) -> crate::Result<RunFile> {
     parse_with(text_in, crate::registry::Registry::builtin())
 }
 
@@ -1245,7 +1251,12 @@ pub fn parse(text_in: &str) -> Result<RunFile, String> {
 /// kinds, top-level tables, observers; [`crate::registry`]). A file without an extension's pieces reads the same as
 /// with [`parse`]. Format 3 is read as it is; format 2 is first upgraded to format 3 ([`upgrade::upgrade_2_to_3`]),
 /// and gives the same parsed file, and so the same checkpoint identities, as before.
-pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> Result<RunFile, String> {
+/// An error is a [`crate::Error::RunFile`].
+pub fn parse_with(text_in: &str, reg: &crate::registry::Registry) -> crate::Result<RunFile> {
+    parse_with_s(text_in, reg).map_err(crate::Error::run_file)
+}
+
+fn parse_with_s(text_in: &str, reg: &crate::registry::Registry) -> Result<RunFile, String> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
     match root.get("format") {
         Some(toml::Value::Integer(3)) => parse_table(&root, reg, &upgrade::Compat::default()),
@@ -1857,7 +1868,11 @@ fn parse_table(root: &toml::Table, reg: &crate::registry::Registry, compat: &upg
 /// choices are 0.1 to 0.5, and at ε = 1 the shortest wave on the grid is already damped at a rate of 3/h. (Above
 /// about 0.93/courant the fourth-order Runge–Kutta step itself is unstable for that wave, 0.84/courant with the
 /// third-order one of refined fluids.)
-pub fn check_evolution(e: &EvolutionSpec) -> Result<(), String> {
+pub fn check_evolution(e: &EvolutionSpec) -> crate::Result<()> {
+    check_evolution_s(e).map_err(crate::Error::run_file)
+}
+
+fn check_evolution_s(e: &EvolutionSpec) -> Result<(), String> {
     if !(e.t_end > 0.0 && e.t_end.is_finite()) {
         return Err(format!("[evolution] t_end = {}: the run must end at a positive time", e.t_end));
     }

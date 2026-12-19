@@ -171,7 +171,7 @@ fn run_file_keys() {
         let t = format!("format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"tracers\"\n{extra}\n");
         crate::runfile::parse(&t).and_then(|rf| {
             crate::runner::validate(&rf)?;
-            TracerSpec::parse(&rf.observe[0])
+            TracerSpec::parse(&rf.observe[0]).map_err(crate::Error::from)
         })
     };
     assert_eq!(spec("count = 10").unwrap().placement, Placement::Mass { count: 10, rho_min: None });

@@ -464,7 +464,12 @@ pub struct TwoPunctures {
 
 impl TwoPunctures {
     /// Solve for one or two punctures (positions distinct) to round-off.
-    pub fn solve(punctures: &[BowenYork], res: SpectralResolution) -> Result<Self, String> {
+    /// An error is a [`crate::Error::InitialData`].
+    pub fn solve(punctures: &[BowenYork], res: SpectralResolution) -> crate::Result<Self> {
+        Self::solve_s(punctures, res).map_err(crate::Error::initial_data)
+    }
+
+    fn solve_s(punctures: &[BowenYork], res: SpectralResolution) -> Result<Self, String> {
         if punctures.is_empty() || punctures.len() > 2 {
             return Err(format!("two punctures: 1 or 2 punctures, not {}", punctures.len()));
         }

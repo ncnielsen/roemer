@@ -128,21 +128,14 @@ pub fn tree_diagnostics(ft: &crate::fluid_tree::FluidTree) -> Vec<String> {
     v
 }
 
-/// The box a failure message names (`box (l, i)`, the first such), else the first box with a non-finite value
-/// (spacetime or fluid), else None.
-pub fn offending_box(ft: &crate::fluid_tree::FluidTree, message: &str) -> Option<(usize, usize)> {
-    let mut rest = message;
-    while let Some(k) = rest.find("box (") {
-        let tail = &rest[k + 5..];
-        if let Some(e) = tail.find(')') {
-            let mut it = tail[..e].split(',').map(|s| s.trim().parse::<usize>());
-            if let (Some(Ok(l)), Some(Ok(i)), None) = (it.next(), it.next(), it.next()) {
-                if l < ft.tree.levels.len() && i < ft.tree.levels[l].len() {
-                    return Some((l, i));
-                }
-            }
-        }
-        rest = tail;
+/// The box a failure names (`named`, [`crate::Error::offending_box`], when it is a box of `ft`), else the first box
+/// with a non-finite value (spacetime or fluid), else None.
+pub fn offending_box(ft: &crate::fluid_tree::FluidTree, named: Option<(usize, usize)>) -> Option<(usize, usize)> {
+    if let Some((l, i)) = named
+        && l < ft.tree.levels.len()
+        && i < ft.tree.levels[l].len()
+    {
+        return Some((l, i));
     }
     for (l, level) in ft.tree.levels.iter().enumerate() {
         for i in 0..level.len() {
@@ -250,14 +243,15 @@ pub fn write_snapshot(dir: &Path, name: &str, t: f64, message: &str, states: &[(
     Ok(h5)
 }
 
-/// The snapshot of a failed refined fluid run: the offending box ([`offending_box`]) and its parent from `ft` (the
-/// state at the failure), and the `ring`'s states (most recent first); the boxes' summaries ([`tree_diagnostics`])
+/// The snapshot of a failed refined fluid run: the offending box ([`offending_box`] of the box the failure names,
+/// `named`) and its parent from `ft` (the state at the failure), and the `ring`'s states (most recent first); the boxes' summaries ([`tree_diagnostics`])
 /// go to `log`. Returns the file written, or None if no box could be named.
-pub fn snapshot_failure(dir: &Path, name: &str, t: f64, message: &str, ft: &crate::fluid_tree::FluidTree, ring: &[BoxState], log: &mut dyn FnMut(&str)) -> Result<Option<PathBuf>, String> {
+#[allow(clippy::too_many_arguments)]
+pub fn snapshot_failure(dir: &Path, name: &str, t: f64, message: &str, named: Option<(usize, usize)>, ft: &crate::fluid_tree::FluidTree, ring: &[BoxState], log: &mut dyn FnMut(&str)) -> Result<Option<PathBuf>, String> {
     for line in tree_diagnostics(ft) {
         log(&format!("{name}: at the failure, {line}"));
     }
-    let Some((l, i)) = offending_box(ft, message) else {
+    let Some((l, i)) = offending_box(ft, named) else {
         return Ok(None);
     };
     let mut states = vec![("failed".to_string(), BoxState::of(ft, l, i, t))];

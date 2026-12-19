@@ -361,10 +361,10 @@ pub(crate) fn star_stepper(fz: &FluidZ4c, cowling: bool) -> Result<Box<dyn StarS
 }
 
 impl StarStepper for GpuFluid {
-    fn step(&mut self, dt: f64) -> Result<(), String> {
-        GpuFluid::step(self, dt)
+    fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+        GpuFluid::step(self, dt).map_err(Into::into)
     }
-    fn download_into(&mut self, fz: &mut FluidZ4c) -> Result<(), String> {
+    fn download_into(&mut self, fz: &mut FluidZ4c) -> numerical_relativity::Result<()> {
         (fz.fluid.u, fz.fluid.q) = self.download()?;
         fz.fluid.excised = self.core.excised;
         Ok(())
@@ -378,10 +378,10 @@ impl StarStepper for GpuFluid {
 }
 
 impl StarStepper for GpuFluidZ4c {
-    fn step(&mut self, dt: f64) -> Result<(), String> {
-        GpuFluidZ4c::step(self, dt)
+    fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+        GpuFluidZ4c::step(self, dt).map_err(Into::into)
     }
-    fn download_into(&mut self, fz: &mut FluidZ4c) -> Result<(), String> {
+    fn download_into(&mut self, fz: &mut FluidZ4c) -> numerical_relativity::Result<()> {
         (fz.fluid.u, fz.fluid.q) = self.download_fluid()?;
         fz.grid.raw_mut().copy_from_slice(&self.download_z4c()?);
         // the fluid's metric follows the grid, as after a processor step

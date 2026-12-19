@@ -329,11 +329,12 @@ impl Registry {
 
     /// The built-in pieces and those of `exts`, registered in order ([`crate::extension::Extension::register`]).
     /// A kind or table registered twice is an error naming both owners.
-    pub fn with(exts: &[&dyn crate::extension::Extension]) -> Result<Registry, String> {
+    /// An error is a [`crate::Error::Extension`].
+    pub fn with(exts: &[&dyn crate::extension::Extension]) -> crate::Result<Registry> {
         let mut r = Registry::builtin().clone();
         for e in exts {
             r.owner = e.name();
-            e.register(&mut r).map_err(|err| format!("extension {}: {err}", e.name()))?;
+            e.register(&mut r).map_err(|err| crate::Error::extension(format!("extension {}: {err}", e.name())))?;
         }
         r.owner = BUILTIN;
         Ok(r)
@@ -346,7 +347,7 @@ impl Registry {
 
     /// Register entries under `owner` (code that extends a registry by hand rather than through
     /// [`Registry::with`]).
-    pub fn as_owner(&mut self, owner: &'static str, f: impl FnOnce(&mut Registry) -> Result<(), String>) -> Result<(), String> {
+    pub fn as_owner(&mut self, owner: &'static str, f: impl FnOnce(&mut Registry) -> crate::Result<()>) -> crate::Result<()> {
         let before = std::mem::replace(&mut self.owner, owner);
         let r = f(self);
         self.owner = before;
@@ -358,7 +359,12 @@ impl Registry {
     }
 
     /// Add an initial-data kind.
-    pub fn initial_data(&mut self, e: InitialDataEntry) -> Result<(), String> {
+    /// An error is a [`crate::Error::Extension`].
+    pub fn initial_data(&mut self, e: InitialDataEntry) -> crate::Result<()> {
+        self.initial_data_s(e).map_err(crate::Error::extension)
+    }
+
+    fn initial_data_s(&mut self, e: InitialDataEntry) -> Result<(), String> {
         if let Some((o, _)) = self.initial_data.iter().find(|(_, x)| x.kind == e.kind) {
             return Err(Self::taken("initial data kind", e.kind, o, self.owner));
         }
@@ -375,7 +381,12 @@ impl Registry {
     }
 
     /// Add an observer kind.
-    pub fn observer(&mut self, e: ObserverEntry) -> Result<(), String> {
+    /// An error is a [`crate::Error::Extension`].
+    pub fn observer(&mut self, e: ObserverEntry) -> crate::Result<()> {
+        self.observer_s(e).map_err(crate::Error::extension)
+    }
+
+    fn observer_s(&mut self, e: ObserverEntry) -> Result<(), String> {
         if let Some((o, _)) = self.observers.iter().find(|(_, x)| x.kind == e.kind) {
             return Err(Self::taken("observer kind", e.kind, o, self.owner));
         }
@@ -391,7 +402,12 @@ impl Registry {
     }
 
     /// Add a top-level table.
-    pub fn section(&mut self, e: SectionEntry) -> Result<(), String> {
+    /// An error is a [`crate::Error::Extension`].
+    pub fn section(&mut self, e: SectionEntry) -> crate::Result<()> {
+        self.section_s(e).map_err(crate::Error::extension)
+    }
+
+    fn section_s(&mut self, e: SectionEntry) -> Result<(), String> {
         if let Some((o, _)) = self.sections.iter().find(|(_, x)| x.table == e.table) {
             return Err(Self::taken("run-file table", e.table, o, self.owner));
         }
@@ -450,7 +466,11 @@ impl Registry {
 
     /// Check an observer's keys (`sec` names it in errors, e.g. "observe 2"); unknown kinds get the list and a
     /// suggestion.
-    pub fn check_observer(&self, o: &ObserveSpec, sec: &str) -> Result<(), String> {
+    pub fn check_observer(&self, o: &ObserveSpec, sec: &str) -> crate::Result<()> {
+        self.check_observer_s(o, sec).map_err(crate::Error::run_file)
+    }
+
+    fn check_observer_s(&self, o: &ObserveSpec, sec: &str) -> Result<(), String> {
         let Some(e) = self.observer_entry(&o.kind) else {
             return Err(format!("[[{sec}]] kind: '{}'{} (one of {})", o.kind, suggestion(&o.kind, self.observer_kinds().into_iter()), self.observer_kinds().join(", ")));
         };
@@ -486,7 +506,11 @@ impl Registry {
     }
 
     /// The extension's initial data of `rf`, built ([`InitialDataEntry::build`]); `None` for a built-in kind.
-    pub fn initial_data_of(&self, rf: &RunFile) -> Result<Option<Box<dyn InitialData>>, String> {
+    pub fn initial_data_of(&self, rf: &RunFile) -> crate::Result<Option<Box<dyn InitialData>>> {
+        self.initial_data_of_s(rf).map_err(crate::Error::run_file)
+    }
+
+    fn initial_data_of_s(&self, rf: &RunFile) -> Result<Option<Box<dyn InitialData>>, String> {
         let InitialDataSpec::Other { kind, table } = &rf.initial_data else { return Ok(None) };
         let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
         match e.build {
@@ -496,7 +520,11 @@ impl Registry {
     }
 
     /// The extensions' physics of `rf` (its extension tables, built), in the file's order.
-    pub fn physics_of(&self, rf: &RunFile) -> Result<Vec<(String, Box<dyn Physics>)>, String> {
+    pub fn physics_of(&self, rf: &RunFile) -> crate::Result<Vec<(String, Box<dyn Physics>)>> {
+        self.physics_of_s(rf).map_err(crate::Error::run_file)
+    }
+
+    fn physics_of_s(&self, rf: &RunFile) -> Result<Vec<(String, Box<dyn Physics>)>, String> {
         rf.sections
             .iter()
             .map(|(name, t)| {
@@ -508,7 +536,11 @@ impl Registry {
     }
 
     /// The matter of `rf`'s boxes: from its initial data or one of its extension tables (at most one supplies it).
-    pub fn matter_of(&self, rf: &RunFile) -> Result<Option<Arc<dyn Matter>>, String> {
+    pub fn matter_of(&self, rf: &RunFile) -> crate::Result<Option<Arc<dyn Matter>>> {
+        self.matter_of_s(rf).map_err(crate::Error::run_file)
+    }
+
+    fn matter_of_s(&self, rf: &RunFile) -> Result<Option<Arc<dyn Matter>>, String> {
         let mut found: Vec<(String, Arc<dyn Matter>)> = Vec::new();
         if let Some(d) = self.initial_data_of(rf)?
             && let Some(m) = d.matter()
@@ -555,7 +587,11 @@ impl Registry {
 
     /// The checks of the extensions' pieces on a parsed file (also made by [`crate::runfile::parse_with`]): each
     /// extension observer's system and required initial data, each table's system.
-    pub fn check_pieces(&self, rf: &RunFile) -> Result<(), String> {
+    pub fn check_pieces(&self, rf: &RunFile) -> crate::Result<()> {
+        self.check_pieces_s(rf).map_err(crate::Error::run_file)
+    }
+
+    fn check_pieces_s(&self, rf: &RunFile) -> Result<(), String> {
         let system = Self::system_of(rf);
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
@@ -599,16 +635,16 @@ impl Registry {
 /// names use the built-in registry).
 impl Registry {
     /// [`crate::runner::validate`].
-    pub fn validate(&self, rf: &RunFile) -> Result<(), String> {
-        crate::runner::validate_in(rf, self)
+    pub fn validate(&self, rf: &RunFile) -> crate::Result<()> {
+        crate::runner::validate_in(rf, self).map_err(crate::Error::run_file)
     }
     /// [`crate::runner::describe`], with the lines of an extension's initial data and tables.
     pub fn describe(&self, rf: &RunFile) -> String {
         crate::runner::describe_in(rf, self)
     }
     /// [`crate::runner::check_layout`].
-    pub fn check_layout(&self, rf: &RunFile) -> Result<(), String> {
-        crate::runner::check_layout_in(rf, self)
+    pub fn check_layout(&self, rf: &RunFile) -> crate::Result<()> {
+        crate::runner::check_layout_in(rf, self).map_err(crate::Error::run_file)
     }
     /// [`crate::runner::memory_estimate_gb`], with the matter's fields.
     pub fn memory_estimate_gb(&self, rf: &RunFile) -> f64 {
@@ -616,10 +652,11 @@ impl Registry {
     }
     /// [`crate::runner::build`] (a vacuum tree's boxes with their initial data), then each extension table's
     /// [`Physics::setup_tree`].
-    pub fn build(&self, rf: &RunFile) -> Result<RefinedTree, String> {
-        let mut r = crate::runner::build_in(rf, None, self)?;
+    /// An error is a [`crate::Error::InitialData`] (or the kind it has, e.g. a table that is not known).
+    pub fn build(&self, rf: &RunFile) -> crate::Result<RefinedTree> {
+        let mut r = crate::runner::build_in(rf, None, self).map_err(crate::Error::initial_data)?;
         for (_, p) in self.physics_of(rf)? {
-            p.setup_tree(&mut r, rf)?;
+            p.setup_tree(&mut r, rf).map_err(crate::Error::initial_data)?;
         }
         Ok(r)
     }

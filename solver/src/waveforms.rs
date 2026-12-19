@@ -226,8 +226,12 @@ pub struct WaveAnalysis {
 /// Analyse a `waves` observer's series (columns `t`, then `r<R>_l<l>m<m>_re/_im`): radiated energy and J_z per
 /// radius, the modes extrapolated to infinity at polynomial order `order`, their strain and radiated energy and
 /// J_z. `mass` is the total mass (areal radius, retarded time); `omega0` the fixed-frequency cut-off (None: a
-/// quarter of the (2,2) mode's mean frequency at the outermost radius).
-pub fn analyse(s: &crate::output::Series, mass: f64, order: usize, omega0: Option<f64>) -> Result<WaveAnalysis, String> {
+/// quarter of the (2,2) mode's mean frequency at the outermost radius). An error is a [`crate::Error::Waveform`].
+pub fn analyse(s: &crate::output::Series, mass: f64, order: usize, omega0: Option<f64>) -> crate::Result<WaveAnalysis> {
+    analyse_s(s, mass, order, omega0).map_err(crate::Error::waveform)
+}
+
+fn analyse_s(s: &crate::output::Series, mass: f64, order: usize, omega0: Option<f64>) -> Result<WaveAnalysis, String> {
     // columns r<R>_l<l>m<m>_re / _im: the radii and l_max
     let mut radii: Vec<f64> = Vec::new();
     let mut l_max = 2i64;

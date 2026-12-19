@@ -92,17 +92,19 @@ impl RunOutput {
     }
 
     /// Write atomically to `path` (a `.tmp` next to it, then rename).
-    pub fn write(&self, path: &Path) -> Result<(), String> {
-        let bytes = self.to_bytes()?;
+    /// An error is a [`crate::Error::Output`].
+    pub fn write(&self, path: &Path) -> crate::Result<()> {
+        let bytes = self.to_bytes().map_err(crate::Error::output)?;
         let tmp = path.with_extension("h5.tmp");
-        std::fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
-        std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+        std::fs::write(&tmp, bytes).map_err(|e| crate::Error::output(format!("{}: {e}", tmp.display())))?;
+        std::fs::rename(&tmp, path).map_err(|e| crate::Error::output(format!("{}: {e}", path.display())))
     }
 
     /// Read a file written by [`RunOutput::write`] (attributes and series).
-    pub fn read(path: &Path) -> Result<Self, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        Self::from_bytes(bytes)
+    /// An error is a [`crate::Error::Output`].
+    pub fn read(path: &Path) -> crate::Result<Self> {
+        let bytes = std::fs::read(path).map_err(|e| crate::Error::output(format!("{}: {e}", path.display())))?;
+        Self::from_bytes(bytes).map_err(crate::Error::output)
     }
 
     /// Parse an HDF5 file image written by [`RunOutput::to_bytes`].

@@ -1032,7 +1032,12 @@ impl Ops<'_> {
 }
 
 /// Solve the XCTS equations for `problem` on `grid`.
-pub fn solve(problem: &XctsProblem, grid: &XctsGrid, opts: &XctsOptions) -> Result<XctsSolution, String> {
+/// An error is a [`crate::Error::InitialData`].
+pub fn solve(problem: &XctsProblem, grid: &XctsGrid, opts: &XctsOptions) -> crate::Result<XctsSolution> {
+    solve_s(problem, grid, opts).map_err(crate::Error::initial_data)
+}
+
+fn solve_s(problem: &XctsProblem, grid: &XctsGrid, opts: &XctsOptions) -> Result<XctsSolution, String> {
     let bg = Background::new(problem, grid)?;
     let (n, h) = (bg.n, bg.h);
     let big = n * n * n;

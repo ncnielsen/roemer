@@ -243,7 +243,12 @@ impl PiecewisePolytrope {
 
     /// A built-in EOS by name ([`builtin_names`]): the fits of Read et al. 2009 (Table III, with the SLy crust), and
     /// `gamma2`, the single polytrope K = 100, Γ = 2 of the standard test stars.
-    pub fn builtin(name: &str) -> Result<Self, String> {
+    /// An error is a [`crate::Error::Eos`].
+    pub fn builtin(name: &str) -> crate::Result<Self> {
+        Self::builtin_s(name).map_err(crate::Error::eos)
+    }
+
+    fn builtin_s(name: &str) -> Result<Self, String> {
         if name == "gamma2" {
             return Self::new(100.0, &[2.0], &[]);
         }

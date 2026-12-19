@@ -301,7 +301,7 @@ pub(crate) fn point_source(f: &CellFluid) -> Vec<[f64; 5]> {
     f.at_points(&f.u)
 }
 
-pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
+pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> crate::Result<()> {
     crate::run::systems::fluid_tree::run(rf, name, out_dir, attrs, opts, &mut log)
 }
 
@@ -402,6 +402,11 @@ pub(crate) fn parse_centres(v: &str, n: usize) -> Option<Vec<[f64; 3]>> {
 /// Where the state is first not finite (for the message of a stopped run): the box, the spacetime's point and
 /// field (with the lapse there) or the fluid's cell, its position and radius from the origin.
 pub(crate) fn first_non_finite(ft: &FluidTree) -> String {
+    first_non_finite_at(ft).0
+}
+
+/// [`first_non_finite`] and the box it names.
+pub(crate) fn first_non_finite_at(ft: &FluidTree) -> (String, Option<(usize, usize)>) {
     for (l, level) in ft.tree.levels.iter().enumerate() {
         for (i, nd) in level.iter().enumerate() {
             let raw = nd.grid.raw();
@@ -414,7 +419,7 @@ pub(crate) fn first_non_finite(ft: &FluidTree) -> String {
                 let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();
                 let bad = raw.chunks_exact(stride).filter(|v| v.iter().any(|w| !w.is_finite())).count();
                 let alpha = raw[p * stride + crate::z4c::Z_ALPHA];
-                return format!("spacetime of box ({l}, {i}), field {f} at ({:.3}, {:.3}, {:.3}), r = {r:.3}, lapse {alpha:.4}; {bad} points not finite in that box", x[0], x[1], x[2]);
+                return (format!("spacetime of box ({l}, {i}), field {f} at ({:.3}, {:.3}, {:.3}), r = {r:.3}, lapse {alpha:.4}; {bad} points not finite in that box", x[0], x[1], x[2]), Some((l, i)));
             }
         }
     }
@@ -424,9 +429,9 @@ pub(crate) fn first_non_finite(ft: &FluidTree) -> String {
                 let x = f.centre_of(p);
                 let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();
                 let bad = f.u.iter().filter(|v| v.iter().any(|w| !w.is_finite())).count();
-                return format!("fluid of box ({l}, {i}) at ({:.3}, {:.3}, {:.3}), r = {r:.3}, lapse {:.4}, sqrt(gamma) {:.4}; {bad} cells not finite in that box", x[0], x[1], x[2], f.lapse(p), f.sqrt_gamma(p));
+                return (format!("fluid of box ({l}, {i}) at ({:.3}, {:.3}, {:.3}), r = {r:.3}, lapse {:.4}, sqrt(gamma) {:.4}; {bad} cells not finite in that box", x[0], x[1], x[2], f.lapse(p), f.sqrt_gamma(p)), Some((l, i)));
             }
         }
     }
-    "nowhere (finite again)".into()
+    ("nowhere (finite again)".into(), None)
 }

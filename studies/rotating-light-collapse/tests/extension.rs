@@ -28,7 +28,7 @@ fn run(text: &str, dir: &Path, opts: RunOptions) -> (Result<(), String>, RunOutp
     let rf = parse_with(text, &reg).unwrap();
     let r = run_with(&rf, "run", dir, &[], &opts.registry(reg.clone()), |l| println!("{l}"));
     let out = RunOutput::read(&dir.join("run.h5")).unwrap();
-    (r, out)
+    (r.map_err(String::from), out)
 }
 
 fn col(o: &RunOutput, series: &str, c: &str) -> Vec<f64> {

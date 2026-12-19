@@ -17,7 +17,7 @@ impl Extension for Light {
     fn about(&self) -> &'static str {
         "rotating light that collapses to a spinning black hole: the light pulse, [light], light budgets, trapped surfaces, stop conditions"
     }
-    fn register(&self, r: &mut Registry) -> Result<(), String> {
+    fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         r.section(SectionEntry { table: "light", keys: light::KEYS, systems: TREE, gpu: true, doc: "electromagnetic fields on every box (Maxwell, or with damped divergence cleaning)", build: Some(light::build) })?;
         r.initial_data(InitialDataEntry {
             kind: "light_pulse",

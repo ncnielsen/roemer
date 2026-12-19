@@ -708,7 +708,7 @@ fn a_failed_magnetised_recovery_in_the_strong_field_is_reset_not_fatal() {
         }
         let p = f.fluids[0][0].idx(i, 20, 20);
         f.fluids[0][0].u[p] = [f64::NAN; 5];
-        let r = f.step(0.025);
+        let r = f.step(0.025).map_err(String::from);
         (r, f.strong_field_resets())
     };
     // cell (i, 20, 20) at x = (i + 0.5 − 20) · 0.1: i = 26 at 0.65 (R < r < 1.2 R = 0.72), i = 28 at 0.85 (> 1.2 R)

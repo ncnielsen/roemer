@@ -33,7 +33,7 @@ use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::runfile::{ObserveSpec, RunFile};
-use crate::runner::refined_fluid::{first_non_finite, follow_targets, horizon_cadence, non_finite_anywhere, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
+use crate::runner::refined_fluid::{first_non_finite_at, follow_targets, horizon_cadence, non_finite_anywhere, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
 use crate::runner::{box_at, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedFluidStepper};
 use std::path::{Path, PathBuf};
 
@@ -97,13 +97,14 @@ impl FluidTreeSystem {
         }
     }
 
-    /// The failure snapshot ([`crate::failure::snapshot_failure`]) of a run that stopped at `t` with `message`; its
+    /// The failure snapshot ([`crate::failure::snapshot_failure`]) of a run that stopped at `t` with `message` in the
+    /// box `named` (if known); its
     /// file is named in the output's `failure_snapshot` attribute. A snapshot that cannot be written is logged, not
     /// an error (the failure is reported either way).
-    fn snapshot(&mut self, env: &mut Env, message: &str) {
+    fn snapshot(&mut self, env: &mut Env, message: &str, named: Option<(usize, usize)>) {
         let ring = self.ring();
         let (t, name) = (env.t, self.name.clone());
-        let r = crate::failure::snapshot_failure(&self.out_dir, &name, t, message, &self.ft, &ring, env.logger());
+        let r = crate::failure::snapshot_failure(&self.out_dir, &name, t, message, named, &self.ft, &ring, env.logger());
         match r {
             Ok(Some(p)) => env.out.set_attr("failure_snapshot", &p.display().to_string()),
             Ok(None) => env.log(&format!("{name}: no box named by the failure and none non-finite: no failure snapshot")),
@@ -158,10 +159,14 @@ impl System for FluidTreeSystem {
         // variables): a state that is not finite is never written
         non_finite_anywhere(&self.ft)
     }
-    fn on_non_finite(&mut self, env: &mut Env) -> String {
-        let wh = first_non_finite(&self.ft);
-        self.snapshot(env, &wh);
-        format!("non-finite state at t = {}: {wh}", env.t)
+    fn on_non_finite(&mut self, env: &mut Env) -> crate::Error {
+        let (wh, named) = first_non_finite_at(&self.ft);
+        self.snapshot(env, &wh, named);
+        let message = format!("non-finite state at t = {}: {wh}", env.t);
+        match named {
+            Some((l, i)) => crate::Error::numerics_in(l, i, message),
+            None => crate::Error::numerics(message),
+        }
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
         let mut v = tree::save(&self.ft.tree);
@@ -277,14 +282,15 @@ impl System for FluidTreeSystem {
             {
                 env.log(&format!("{name}: the state at the failure could not be downloaded: {d}"));
             }
-            self.snapshot(env, &e);
+            self.snapshot(env, &e.to_string(), e.offending_box());
             for (_, p) in &self.physics {
                 p.note_fluid(&self.ft, &mut env.out);
             }
             let fin = self.budget();
             env.out.set_attr(FLUID_INTERVENTIONS, &fin.summary());
             env.log(&format!("{name}: rest-mass budget to t = {t}: {}", fin.summary()));
-            return Err(StepFailure::recorded(format!("t = {t}: {e}"), format!("failed at t = {t}: {e}")));
+            let result = format!("failed at t = {t}: {e}");
+            return Err(StepFailure::recorded(e.or_kind(crate::Error::numerics).prefixed(format!("t = {t}")), result));
         }
         if let Some(n) = self.gpu.as_mut().and_then(|g| g.take_note()) {
             env.log(&format!("{name}: t = {t:.3}: {n}"));
@@ -815,9 +821,9 @@ impl Controller<FluidTreeSystem> for FollowStars {
         let before = sys.levels();
         match sys.gpu.as_mut() {
             Some(g) => g.follow(&mut sys.ft, self.from, target),
-            None => sys.ft.follow_to(self.from, target),
+            None => sys.ft.follow_to(self.from, target).map_err(crate::Error::from),
         }
-        .map_err(|e| StepFailure::raw(format!("t = {t_now}: {e}")))?;
+        .map_err(|e| StepFailure::raw(e.prefixed(format!("t = {t_now}"))))?;
         let after = sys.levels();
         if after != before {
             env.log(&format!("{}: t = {t_now:.3}: boxes merged, now {after:?} per level", env.name));
@@ -827,7 +833,8 @@ impl Controller<FluidTreeSystem> for FollowStars {
 }
 
 /// Run the stars on refinement boxes of `rf` (the refined fluid branch of [`crate::runner::run_with`]).
-pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
+    use crate::error::ResultExt;
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     use crate::runner::refined_fluid as rfl;
@@ -835,25 +842,25 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     for o in &rf.observe {
         let ext = reg.observer_entry(&o.kind).is_some_and(|e| e.build.is_some());
         if !ext && !["constraints", "adm", "fluid", "horizon", "fields", "track", "tracers", "waves", "magnetic"].contains(&o.kind.as_str()) {
-            return Err(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves, magnetic)", o.kind));
+            return Err(crate::Error::other(format!("observer '{}' is not available for stars (constraints, adm, fluid, horizon, fields, track, tracers, waves, magnetic)", o.kind)));
         }
         if o.kind == "magnetic" && rf.evolution.mhd.is_none() {
-            return Err("observer 'magnetic' needs the magnetic field ([fluid] mhd = true)".into());
+            return Err(crate::Error::other("observer 'magnetic' needs the magnetic field ([fluid] mhd = true)"));
         }
     }
     crate::runner::validate_in(rf, reg)?;
     rfl::check_stars(rf)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
     let path = out_dir.join(format!("{name}.h5"));
     let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
+    std::fs::create_dir_all(&ck_dir).map_err(|e| crate::Error::checkpoint(format!("{}: {e}", ck_dir.display())))?;
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
     // (the identity reads the input files: their sizes, hashes and LORENE's Γ and K, finding 1.14)
     let identity = crate::checkpoint::identity::Identity::of(rf)?;
-    let lorene = rfl::lorene_of(rf)?;
-    let (_, rho_atm, stars, _, _) = rfl::stars_of(rf, lorene.as_ref())?;
-    let followed = rfl::tracked_stars(rf, lorene.as_ref(), &stars)?;
-    let mut ft = rfl::build_fluid_tree_with(rf, lorene.as_ref())?;
+    let lorene = rfl::lorene_of(rf).or_kind(crate::Error::initial_data)?;
+    let (_, rho_atm, stars, _, _) = rfl::stars_of(rf, lorene.as_ref()).or_kind(crate::Error::initial_data)?;
+    let followed = rfl::tracked_stars(rf, lorene.as_ref(), &stars).or_kind(crate::Error::initial_data)?;
+    let mut ft = rfl::build_fluid_tree_with(rf, lorene.as_ref()).or_kind(crate::Error::initial_data)?;
     // the physics of registry tables (`[neutrinos]`), switched on in the tree before a checkpoint is restored
     let physics = reg.physics_of(rf)?;
     // the `fields` observer's names that only a table's physics provides (the M1 radiation)
@@ -861,7 +868,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         let names = o.keys.get("fields").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|f| f.as_str()).collect::<Vec<_>>()).unwrap_or_default();
         if let Some(f) = names.iter().find(|f| crate::fields_output::PHYSICS_FIELDS.iter().any(|(n, _)| n == *f) && !physics.iter().any(|(_, p)| p.fields().contains(*f))) {
             let by = crate::fields_output::PHYSICS_FIELDS.iter().find(|(n, _)| n == f).map_or("", |(_, b)| *b);
-            return Err(format!("fields observer: {f} needs {by}"));
+            return Err(crate::Error::other(format!("fields observer: {f} needs {by}")));
         }
     }
     let mut notes = Vec::new();

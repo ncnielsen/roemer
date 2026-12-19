@@ -49,14 +49,14 @@ pub use fluid_tree::GpuFluidTree;
 pub struct GpuBackend;
 
 impl numerical_relativity::runner::Backend for GpuBackend {
-    fn star(&self, fz: &numerical_relativity::fluid3d::FluidZ4c, rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::StarStepper>, String> {
-        fluid::star_stepper(fz, rf.evolution.cowling)
+    fn star(&self, fz: &numerical_relativity::fluid3d::FluidZ4c, rf: &numerical_relativity::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::runner::StarStepper>> {
+        fluid::star_stepper(fz, rf.evolution.cowling).map_err(numerical_relativity::Error::device)
     }
-    fn tree(&self, r: &numerical_relativity::refinement_tree::RefinedTree, _rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedStepper>, String> {
-        refine_tree::tree_stepper(r)
+    fn tree(&self, r: &numerical_relativity::refinement_tree::RefinedTree, _rf: &numerical_relativity::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::runner::RefinedStepper>> {
+        refine_tree::tree_stepper(r).map_err(numerical_relativity::Error::device)
     }
-    fn fluid_tree(&self, ft: &numerical_relativity::fluid_tree::FluidTree, _rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedFluidStepper>, String> {
-        fluid_tree::fluid_tree_stepper(ft)
+    fn fluid_tree(&self, ft: &numerical_relativity::fluid_tree::FluidTree, _rf: &numerical_relativity::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::runner::RefinedFluidStepper>> {
+        fluid_tree::fluid_tree_stepper(ft).map_err(numerical_relativity::Error::device)
     }
 }
 
@@ -1796,7 +1796,7 @@ pub mod evolvers {
     use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
 
     fn be(e: String) -> Error {
-        Error::Backend(e)
+        numerical_relativity::simulation::backend_error(e)
     }
 
     fn psi4_of(sphere: &SphereQuadrature, v: &[[f64; 12]]) -> Vec<[f64; 2]> {
@@ -1864,7 +1864,7 @@ pub mod evolvers {
             self.z.weyl().map_err(be)
         }
         fn psi4(&mut self, s: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::Config("sphere not registered".into()))?.1;
+            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::config("sphere not registered"))?.1;
             let v = self.z.sample_sphere(id).map_err(be)?;
             Ok(psi4_of(s, &v))
         }
@@ -1991,7 +1991,7 @@ pub mod evolvers {
             self.gl.weyl().map_err(be)
         }
         fn psi4(&mut self, s: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::Config("sphere not registered".into()))?.1;
+            let id = self.spheres.iter().find(|(k, _)| *k == key(s)).ok_or(Error::config("sphere not registered"))?.1;
             let v = self.gl.sample_sphere(id).map_err(be)?;
             Ok(psi4_of(s, &v))
         }

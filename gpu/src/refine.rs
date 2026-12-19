@@ -238,10 +238,10 @@ pub fn chain_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String>
 }
 
 impl RefinedStepper for GpuRefined {
-    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
-        GpuRefined::step(self, dt, params, eps_ko)
+    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        GpuRefined::step(self, dt, params, eps_ko).map_err(Into::into)
     }
-    fn download_into(&mut self, r: &mut RefinedTree) -> Result<(), String> {
+    fn download_into(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
         for (l, z) in self.levels.iter().enumerate() {
             z.download_state(r.levels[l][0].grid.raw_mut())?;
             r.levels[l][0].origin = self.origins[l];
@@ -259,10 +259,10 @@ impl RefinedStepper for GpuRefined {
         r.t = self.t;
         Ok(())
     }
-    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> Result<(), String> {
-        self.levels[l].download_state(r.levels[l][0].grid.raw_mut())
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+        self.levels[l].download_state(r.levels[l][0].grid.raw_mut()).map_err(Into::into)
     }
-    fn download_shift(&mut self, r: &mut RefinedTree) -> Result<(), String> {
+    fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
         use numerical_relativity::z4c::Z_BETA;
         for (z, lev) in self.levels.iter().zip(r.levels.iter_mut()) {
             let npts = z.n * z.n * z.n;
@@ -277,8 +277,8 @@ impl RefinedStepper for GpuRefined {
         }
         Ok(())
     }
-    fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
-        GpuRefined::upload_from(self, &chain_of(r)?)
+    fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
+        GpuRefined::upload_from(self, &chain_of(r)?).map_err(Into::into)
     }
 }
 

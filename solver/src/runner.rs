@@ -128,7 +128,11 @@ pub(crate) fn check_refined_stars(rf: &RunFile) -> Result<(), String> {
 }
 
 /// The boxes of a refined fluid run (`refined_fluid_run`) with the stars' spacetime and fluid on every box.
-pub fn build_fluid_tree(rf: &RunFile) -> Result<crate::fluid_tree::FluidTree, String> {
+pub fn build_fluid_tree(rf: &RunFile) -> crate::Result<crate::fluid_tree::FluidTree> {
+    build_fluid_tree_s(rf).map_err(crate::Error::initial_data)
+}
+
+fn build_fluid_tree_s(rf: &RunFile) -> Result<crate::fluid_tree::FluidTree, String> {
     refined_fluid::check_stars(rf)?;
     let mut ft = refined_fluid::build_fluid_tree(rf)?;
     // the physics of the built-in registry tables (`[neutrinos]`), as a run sets them up
@@ -140,7 +144,7 @@ pub fn build_fluid_tree(rf: &RunFile) -> Result<crate::fluid_tree::FluidTree, St
 
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
 /// `chains_from`, single boxes down to that level and one box per puncture below.
-pub fn build(rf: &RunFile) -> Result<RefinedTree, String> {
+pub fn build(rf: &RunFile) -> crate::Result<RefinedTree> {
     build_with(rf, None)
 }
 
@@ -152,8 +156,8 @@ fn builtin() -> &'static Registry {
 /// [`build`], with the tags of `tagger` (users, matter models: roadmap 7f) for an adaptive run: the boxes are
 /// regridded on the initial data (up to four passes, until the layout settles) and the data are then set up
 /// again on the final boxes.
-pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> Result<RefinedTree, String> {
-    build_in(rf, tagger, builtin())
+pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> crate::Result<RefinedTree> {
+    build_in(rf, tagger, builtin()).map_err(crate::Error::initial_data)
 }
 
 /// [`build_with`] with the pieces of `reg` (an extension's initial data and tables).
@@ -434,7 +438,7 @@ fn xcts_star_tov(spec: &crate::runfile::XctsSpec) -> crate::fluid3d::Tov {
 pub(crate) fn solve_xcts_star(spec: &crate::runfile::XctsSpec, tov: &crate::fluid3d::Tov, n: usize, h: f64) -> Result<crate::xcts::XctsSolution, String> {
     let matter = crate::xcts::TovMatter(tov);
     let problem = crate::xcts::XctsProblem { matter: Some(&matter), omega: spec.omega, ..Default::default() };
-    crate::xcts::solve(&problem, &crate::xcts::XctsGrid::new(n, h, [0.0; 3]), &xcts_options(spec))
+    Ok(crate::xcts::solve(&problem, &crate::xcts::XctsGrid::new(n, h, [0.0; 3]), &xcts_options(spec))?)
 }
 
 /// XCTS black holes, level by level: the coarsest box with far-field boundary values, every finer box with
@@ -472,8 +476,8 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::runfile::XctsSpec, 
 
 /// Checks that need the levels' geometry: every horizon search must start inside its level, with
 /// the four cells of margin the finder's stencils need (the start is 1.3 × r0 about its centre).
-pub fn validate(rf: &RunFile) -> Result<(), String> {
-    validate_in(rf, builtin())
+pub fn validate(rf: &RunFile) -> crate::Result<()> {
+    validate_in(rf, builtin()).map_err(crate::Error::run_file)
 }
 
 /// [`validate`] with the pieces of `reg` (an extension's observers, initial data and tables).
@@ -627,8 +631,8 @@ pub(crate) fn memory_estimate_gb_in(rf: &RunFile, reg: &Registry) -> f64 {
 /// What `roemer check` checks without setting up the initial data: [`validate`], the stars' places, the boxes'
 /// layout (allocated, not filled: call it only when [`memory_estimate_gb`] fits the machine) and the punctures'
 /// places relative to the grid points. [`build`] checks all of that and the initial data themselves.
-pub fn check_layout(rf: &RunFile) -> Result<(), String> {
-    check_layout_in(rf, builtin())
+pub fn check_layout(rf: &RunFile) -> crate::Result<()> {
+    check_layout_in(rf, builtin()).map_err(crate::Error::run_file)
 }
 
 /// [`check_layout`] with the pieces of `reg`.
@@ -888,8 +892,8 @@ impl RunOptions {
     }
 
     /// The backend for `[device] kind = "gpu"`, or the error that this program has none.
-    pub(crate) fn gpu(&self) -> Result<&dyn Backend, String> {
-        self.backend.as_deref().ok_or_else(|| "[device] kind = \"gpu\": this program has no GPU stepper (use roemer)".to_string())
+    pub(crate) fn gpu(&self) -> crate::Result<&dyn Backend> {
+        self.backend.as_deref().ok_or_else(|| crate::Error::device("[device] kind = \"gpu\": this program has no GPU stepper (use roemer)"))
     }
 }
 
@@ -898,11 +902,11 @@ impl RunOptions {
 /// [`RunOptions::backend`]; the results equal the processor's bit for bit.
 pub trait Backend: Send + Sync + std::fmt::Debug {
     /// A star on one level: the fluid alone on the fixed spacetime (`[evolution] cowling`) or coupled to Z4c.
-    fn star(&self, fz: &crate::fluid3d::FluidZ4c, rf: &RunFile) -> Result<Box<dyn StarStepper>, String>;
+    fn star(&self, fz: &crate::fluid3d::FluidZ4c, rf: &RunFile) -> crate::Result<Box<dyn StarStepper>>;
     /// A vacuum tree (black holes, flat runs): one box per level or chains of boxes.
-    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> Result<Box<dyn RefinedStepper>, String>;
+    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedStepper>>;
     /// Stars on refined levels.
-    fn fluid_tree(&self, ft: &crate::fluid_tree::FluidTree, rf: &RunFile) -> Result<Box<dyn RefinedFluidStepper>, String>;
+    fn fluid_tree(&self, ft: &crate::fluid_tree::FluidTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedFluidStepper>>;
 }
 
 /// A [`RefinementTagger`] shared with the runner ([`RunOptions::tagger`]).
@@ -918,10 +922,10 @@ impl std::fmt::Debug for SharedTagger {
 /// A star evolved elsewhere than in the processor objects (on the GPU), equal to them bit for bit.
 pub trait StarStepper {
     /// One TVD RK3 step (coupled, or the fluid alone for a Cowling run).
-    fn step(&mut self, dt: f64) -> Result<(), String>;
+    fn step(&mut self, dt: f64) -> crate::Result<()>;
     /// Copy the current state into the processor objects (grid and fluid), for observers and
     /// checkpoints.
-    fn download_into(&mut self, fz: &mut crate::fluid3d::FluidZ4c) -> Result<(), String>;
+    fn download_into(&mut self, fz: &mut crate::fluid3d::FluidZ4c) -> crate::Result<()>;
     /// Whether the fluid's excision has acted since the stepper was made, as `Fluid3d::excised`.
     fn excised(&self) -> bool;
     /// Set the radius of the excised region, as `Fluid3d::excision_radius`.
@@ -933,20 +937,20 @@ pub trait StarStepper {
 /// level 0 at every step when a Ψ₄ flux is accumulated, everything for observers and checkpoints.
 pub trait RefinedStepper {
     /// One coarse step (finer levels take 2^l steps), as `RefinedTree::step`.
-    fn step(&mut self, dt: f64, params: &crate::z4c::Z4cParams, eps_ko: f64) -> Result<(), String>;
+    fn step(&mut self, dt: f64, params: &crate::z4c::Z4cParams, eps_ko: f64) -> crate::Result<()>;
     /// Copy the whole state into `r` (fields of every box, time, time history).
-    fn download_into(&mut self, r: &mut RefinedTree) -> Result<(), String>;
+    fn download_into(&mut self, r: &mut RefinedTree) -> crate::Result<()>;
     /// Copy the fields of the boxes of level `l` into `r.levels[l]`.
-    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> Result<(), String>;
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> crate::Result<()>;
     /// Copy the shift β^i of every box into `r` (the other fields stay as they are).
-    fn download_shift(&mut self, r: &mut RefinedTree) -> Result<(), String>;
+    fn download_shift(&mut self, r: &mut RefinedTree) -> crate::Result<()>;
     /// Replace the state by `r`'s (after moving or merging boxes on the processor).
-    fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String>;
+    fn upload_from(&mut self, r: &RefinedTree) -> crate::Result<()>;
     /// Move the boxes of levels `from`.. toward `target` as `r.follow_to(from, target)` would, keeping `r`'s
     /// layout (centres, parents, time history) in step; `r`'s fields may be left stale (the runner downloads
     /// before it reads them). Returns whether anything moved. This default goes through the processor:
     /// download everything, follow there, upload everything.
-    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
+    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> crate::Result<bool> {
         self.download_into(r)?;
         let changed = r.follow_to(from, target)?;
         self.upload_from(r)?;
@@ -956,7 +960,7 @@ pub trait RefinedStepper {
     /// download everything, regrid `r`, upload when the layout changed. The default goes through the
     /// processor, so the result equals the processor's bit for bit; it costs a whole-state download every
     /// regrid and an upload when the boxes change.
-    fn regrid(&mut self, r: &mut RefinedTree, regrid: &mut dyn FnMut(&mut RefinedTree) -> Result<crate::refinement_tree::RegridReport, String>) -> Result<crate::refinement_tree::RegridReport, String> {
+    fn regrid(&mut self, r: &mut RefinedTree, regrid: &mut dyn FnMut(&mut RefinedTree) -> Result<crate::refinement_tree::RegridReport, String>) -> crate::Result<crate::refinement_tree::RegridReport> {
         self.download_into(r)?;
         let report = regrid(r)?;
         if report.changed {
@@ -973,19 +977,19 @@ pub trait RefinedStepper {
 /// order), everything for observers and checkpoints; box moves go through the processor objects.
 pub trait RefinedFluidStepper {
     /// One coarse step (finer levels take 2^l steps), as `FluidTree::step`.
-    fn step(&mut self, dt: f64) -> Result<(), String>;
+    fn step(&mut self, dt: f64) -> crate::Result<()>;
     /// Copy the whole state into `ft` (every box's spacetime, time history, conserved and primitive variables, the
     /// time); its layout must be the stepper's.
-    fn download_into(&mut self, ft: &mut crate::fluid_tree::FluidTree) -> Result<(), String>;
+    fn download_into(&mut self, ft: &mut crate::fluid_tree::FluidTree) -> crate::Result<()>;
     /// Copy only D and ρ of every cell (`u[·][0]`, `q[·][0]`) into `ft`, for `FluidTree::centre_of_mass`; the
     /// other values of `ft` are left as they were (stale until the next [`Self::download_into`]).
-    fn download_density(&mut self, ft: &mut crate::fluid_tree::FluidTree) -> Result<(), String>;
+    fn download_density(&mut self, ft: &mut crate::fluid_tree::FluidTree) -> crate::Result<()>;
     /// Replace the state by `ft`'s (layout included, after boxes moved or merged on the processor).
-    fn upload_from(&mut self, ft: &crate::fluid_tree::FluidTree) -> Result<(), String>;
+    fn upload_from(&mut self, ft: &crate::fluid_tree::FluidTree) -> crate::Result<()>;
     /// Move the boxes of levels `from`.. toward `target` as `ft.follow_to(from, target)` would and keep `ft`'s
     /// layout in step. Returns whether anything moved. This default goes through the processor: when boxes move,
     /// download everything, follow and rebuild the fluids there, upload everything.
-    fn follow(&mut self, ft: &mut crate::fluid_tree::FluidTree, from: usize, target: FollowTarget) -> Result<bool, String> {
+    fn follow(&mut self, ft: &mut crate::fluid_tree::FluidTree, from: usize, target: FollowTarget) -> crate::Result<bool> {
         if !ft.tree.needs_follow_to(from, target) {
             return Ok(false);
         }
@@ -1019,21 +1023,22 @@ pub trait RefinedFluidStepper {
     /// snapshot, as `FluidTree::ring` ([`crate::failure::FailureRing`]).
     fn set_failure_ring(&mut self, _depth: usize) {}
     /// The ring's states, oldest first ([`Self::set_failure_ring`]).
-    fn failure_ring(&mut self) -> Result<Vec<crate::failure::BoxState>, String> {
+    fn failure_ring(&mut self) -> crate::Result<Vec<crate::failure::BoxState>> {
         Ok(Vec::new())
     }
 }
 
 
 /// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
-pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> Result<(), String> {
+pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> crate::Result<()> {
     run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)
 }
 
 /// Run `rf`, writing `out_dir/<name>.h5`; resumes from `out_dir/checkpoints/<name>.ckpt` if a
 /// checkpoint of the same run file exists (written on either device: [`checkpoint_identities`]), and removes it
-/// when the run is complete.
-pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> Result<(), String> {
+/// when the run is complete. The error says its kind ([`crate::Error`]): the initial data, the checkpoint, the GPU,
+/// the output, or a failure while evolving ([`crate::Error::Numerics`]).
+pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, mut log: impl FnMut(&str)) -> crate::Result<()> {
     // a run file without [fluid.atmosphere] failed_recovery resuming a checkpoint started before keep_density became
     // the default (0.10) continues with "atmosphere" (crate::run::resume::as_started)
     let started;

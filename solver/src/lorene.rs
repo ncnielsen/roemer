@@ -433,7 +433,12 @@ impl RawValues {
 impl LoreneData {
     /// Read a values file of `lorene-export` (or of `fuka-export`: [`crate::fuka`]) and convert it to
     /// G = c = M_sun = 1.
-    pub fn read(path: &Path) -> Result<Self, String> {
+    /// An error is a [`crate::Error::InitialData`].
+    pub fn read(path: &Path) -> crate::Result<Self> {
+        Self::read_s(path).map_err(crate::Error::initial_data)
+    }
+
+    fn read_s(path: &Path) -> Result<Self, String> {
         if crate::fuka::is_fuka_values(path) {
             return crate::fuka::RawFuka::read(path)?.to_data().map_err(|e| format!("{}: {e}", path.display()));
         }
@@ -443,7 +448,12 @@ impl LoreneData {
     /// The data of a `kind = "lorene"` or `"fuka"` run and the fluid's equation of state: LORENE's polytrope as a
     /// Γ-law gas ([`Self::eos`]); for FUKA the run file's, the data checked against it and the pressures taken
     /// from it ([`crate::fuka::adopt_eos`]). The values file must be of the run file's kind.
-    pub fn load(spec: &crate::runfile::LoreneSpec) -> Result<(Self, crate::eos::Eos), String> {
+    /// An error is a [`crate::Error::InitialData`].
+    pub fn load(spec: &crate::runfile::LoreneSpec) -> crate::Result<(Self, crate::eos::Eos)> {
+        Self::load_s(spec).map_err(crate::Error::initial_data)
+    }
+
+    fn load_s(spec: &crate::runfile::LoreneSpec) -> Result<(Self, crate::eos::Eos), String> {
         let mut d = Self::read(Path::new(&spec.file))?;
         match (&spec.fuka, d.info.fuka.is_some()) {
             (None, false) => {

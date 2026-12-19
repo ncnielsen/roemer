@@ -454,7 +454,7 @@ fn a_failed_recovery_in_the_strong_field_is_reset_not_fatal() {
         }
         let p = f.fluids[0][0].idx(i, 20, 20);
         f.fluids[0][0].u[p] = [1e-3, 10.0, 0.0, 0.0, 1e-3];
-        let r = f.step(0.025);
+        let r = f.step(0.025).map_err(String::from);
         (r, f.strong_field_resets())
     };
     assert!(0.65 > r_exc && 0.65 < NEAR_HORIZON * r_exc && 0.85 > NEAR_HORIZON * r_exc);
@@ -494,14 +494,14 @@ fn a_failure_snapshot_holds_the_box_its_parent_and_the_last_fine_steps() {
     let st = f.tree.levels[1][0].grid.raw().len() / (n * n * n);
     let p = (ix * n + iy) * n + iz;
     f.tree.levels[1][0].grid.raw_mut()[p * st + crate::z4c::Z_ALPHA] = f64::NAN;
-    let msg = match f.step(dt) {
-        Err(e) => e,
-        Ok(()) => "non-finite state".to_string(),
+    let (msg, named) = match f.step(dt) {
+        Err(e) => (e.to_string(), e.offending_box()),
+        Ok(()) => ("non-finite state".to_string(), None),
     };
     let dir = std::env::temp_dir().join(format!("nr_failure_snapshot_{}", std::process::id()));
     let ring: Vec<_> = f.ring.as_ref().unwrap().entries.iter().cloned().collect();
     let mut lines = Vec::new();
-    let path = snapshot_failure(&dir, "star", 0.5, &msg, &f, &ring, &mut |l| lines.push(l.to_string())).unwrap().expect("a box named");
+    let path = snapshot_failure(&dir, "star", 0.5, &msg, named, &f, &ring, &mut |l| lines.push(l.to_string())).unwrap().expect("a box named");
     println!("{msg}\n{}", lines.join("\n"));
     assert!(lines.iter().any(|l| l.contains("box (1, 0)") && l.contains("min alpha")), "{lines:?}");
     let h = hdf5_pure::File::open(&path).unwrap();

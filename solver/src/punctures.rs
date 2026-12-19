@@ -121,7 +121,8 @@ pub struct BowenYorkData {
 }
 
 impl BowenYorkData {
-    pub fn solve(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64) -> Result<Self, String> {
+    /// An error is a [`crate::Error::InitialData`].
+    pub fn solve(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64) -> crate::Result<Self> {
         Self::solve_with_boundary(punctures, n, h, tol, None)
     }
 
@@ -130,7 +131,12 @@ impl BowenYorkData {
     /// solved this way, with u from its parent's solution: the far-field expansion of only the source inside a
     /// small box around one black hole misses the rest of the solution (the other black hole, the source outside
     /// the box) and gives initial data that depend on the box's size.
-    pub fn solve_with_boundary(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64, boundary: Option<&(dyn Fn([f64; 3]) -> f64 + Sync)>) -> Result<Self, String> {
+    /// An error is a [`crate::Error::InitialData`].
+    pub fn solve_with_boundary(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64, boundary: Option<&(dyn Fn([f64; 3]) -> f64 + Sync)>) -> crate::Result<Self> {
+        Self::solve_with_boundary_s(punctures, n, h, tol, boundary).map_err(crate::Error::initial_data)
+    }
+
+    fn solve_with_boundary_s(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64, boundary: Option<&(dyn Fn([f64; 3]) -> f64 + Sync)>) -> Result<Self, String> {
         use crate::boundary::coord;
         let npts = n * n * n;
         let mut inv_a = vec![0.0; npts];

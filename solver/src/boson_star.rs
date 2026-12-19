@@ -155,7 +155,12 @@ fn lagrange(x: f64, d: f64, len: usize, even: bool, col: impl Fn(usize) -> f64) 
 
 impl BosonStar {
     /// Solve for the ground state of central amplitude `a_ctr`.
-    pub fn solve(potential: Potential, a_ctr: f64, o: SolveOptions) -> Result<Self, String> {
+    /// An error is a [`crate::Error::InitialData`].
+    pub fn solve(potential: Potential, a_ctr: f64, o: SolveOptions) -> crate::Result<Self> {
+        Self::solve_s(potential, a_ctr, o).map_err(crate::Error::initial_data)
+    }
+
+    fn solve_s(potential: Potential, a_ctr: f64, o: SolveOptions) -> Result<Self, String> {
         if !(a_ctr > 0.0 && a_ctr.is_finite()) {
             return Err(format!("boson star: central amplitude {a_ctr} must be positive"));
         }
