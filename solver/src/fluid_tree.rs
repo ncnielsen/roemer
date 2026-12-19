@@ -573,7 +573,7 @@ impl FluidTree {
     fn fill_ghosts(fluid: &mut CellFluid, p: &Parent, s: f64) -> Result<(), String> {
         let (w_old, w_new) = (1.0 - s, s);
         let pu = |q: usize| -> Cons5 { std::array::from_fn(|v| w_old * p.u_old[q][v] + w_new * p.u_new[q][v]) };
-        let nc = fluid.nc;
+        let (nc, how) = (fluid.nc, fluid.prolongation);
         for i in 0..nc {
             for j in 0..nc {
                 for k in 0..nc {
@@ -584,10 +584,10 @@ impl FluidTree {
                     let pc: [usize; 3] = std::array::from_fn(|a| p.off[a] + c[a] / 2);
                     let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
                     let idx = fluid.idx(i, j, k);
-                    fluid.u[idx] = prolong(&pu, p.pnc, pc, side);
+                    fluid.u[idx] = prolong(&pu, p.pnc, pc, side, how);
                     if !p.dye_old.is_empty() {
                         let py = |q: usize| -> f64 { w_old * p.dye_old[q] + w_new * p.dye_new[q] };
-                        fluid.dye[idx] = prolong_scalar(&py, p.pnc, pc, side);
+                        fluid.dye[idx] = prolong_scalar(&py, p.pnc, pc, side, how);
                     }
                 }
             }
@@ -1226,7 +1226,7 @@ impl FluidTree {
             }
             let pc: [usize; 3] = std::array::from_fn(|a| off[a] + c[a] / 2);
             let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
-            f.tau[q] = std::array::from_fn(|v| prolong_scalar(&|r: usize| pf.tau[r][v], pf.nc, pc, side));
+            f.tau[q] = std::array::from_fn(|v| prolong_scalar(&|r: usize| pf.tau[r][v], pf.nc, pc, side, f.prolongation));
         }
     }
 
@@ -1466,13 +1466,14 @@ impl FluidTree {
                         None => {
                             let pc: [usize; 3] = std::array::from_fn(|a| off[a] + c[a] / 2);
                             let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
-                            f.u[q] = prolong(&pu, pf.nc, pc, side);
+                            let how = f.prolongation;
+                            f.u[q] = prolong(&pu, pf.nc, pc, side, how);
                             if !f.dye.is_empty() {
                                 let py = |q: usize| pf.dye[q];
-                                f.dye[q] = prolong_scalar(&py, pf.nc, pc, side);
+                                f.dye[q] = prolong_scalar(&py, pf.nc, pc, side, how);
                             }
                             if !pf.tau.is_empty() {
-                                f.tau[q] = std::array::from_fn(|v| prolong_scalar(&|r: usize| pf.tau[r][v], pf.nc, pc, side));
+                                f.tau[q] = std::array::from_fn(|v| prolong_scalar(&|r: usize| pf.tau[r][v], pf.nc, pc, side, how));
                             }
                             if !pf.rad.is_empty() {
                                 transport::prolong_radiation(pf, &mut f, q, pc, side);

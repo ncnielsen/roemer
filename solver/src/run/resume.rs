@@ -276,31 +276,66 @@ pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
     }
 }
 
-/// `[fluid.atmosphere] failed_recovery` became `"keep_density"` by default in 0.10 (Breaking). A fluid run file
-/// that does not give the key and resumes its own checkpoint written before that continues with the treatment the
-/// run was started with: `"atmosphere"`, for a checkpoint of release 0.9 (identity version 1: 0.9 had no other
-/// default) or of a 0.10 development build whose identity names `"atmosphere"` (version 2). Returns the run file
-/// with `failed_recovery = "atmosphere"` and a note for the log, or None (the run file as it is: no checkpoint, the
-/// key given, not a fluid, or a checkpoint of the new default).
+/// Two defaults of fluid runs changed in 0.10 (Breaking): `[fluid.atmosphere] failed_recovery` became
+/// `"keep_density"` (it was `"atmosphere"`), and the refined fluid's `[fluid] prolongation` became `"mc"` (it was
+/// `"minmod"`). A run file that does not give such a key and resumes its own checkpoint written before the change
+/// continues with the treatment the run was started with: the old default, for a checkpoint of release 0.9
+/// (identity version 1: 0.9 had no other) or of a 0.10 development build whose identity is that of the run file with
+/// the old default (version 2). Returns the run file with the old defaults the checkpoint was started with and a
+/// note for the log, or None (the run file as it is: no checkpoint, the keys given, not a fluid, or a checkpoint of
+/// the new defaults).
 pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
     use crate::fluid3d::FailedRecovery;
-    if !rf.initial_data.is_star() || rf.evolution.failed_recovery_given || rf.evolution.atmosphere.failed_recovery == FailedRecovery::Atmosphere {
+    use crate::fluid_cells::Prolongation;
+    if !rf.initial_data.is_star() {
         return None;
     }
-    let mut old = rf.clone();
-    old.evolution.atmosphere.failed_recovery = FailedRecovery::Atmosphere;
-    let (from, by) = match peek_identity(ck_path)? {
-        SavedIdentity::V1(_) => ("release 0.9", true),
-        SavedIdentity::V2(saved) => ("an earlier 0.10 build", saved.numerics == crate::checkpoint::identity::numerics(&old) && saved.numerics != crate::checkpoint::identity::numerics(rf)),
+    // the defaults this file takes that a checkpoint may have been started without
+    let fr = !rf.evolution.failed_recovery_given && rf.evolution.atmosphere.failed_recovery != FailedRecovery::Atmosphere;
+    let pr = !rf.evolution.prolongation_given && rf.evolution.prolongation != Prolongation::Minmod && crate::runner::refined_fluid_run(rf);
+    if !fr && !pr {
+        return None;
+    }
+    let with_old = |f: bool, p: bool| {
+        let mut old = rf.clone();
+        if f {
+            old.evolution.atmosphere.failed_recovery = FailedRecovery::Atmosphere;
+        }
+        if p {
+            old.evolution.prolongation = Prolongation::Minmod;
+        }
+        (old, f, p)
+    };
+    let ((old, f, p), from) = match peek_identity(ck_path)? {
+        SavedIdentity::V1(_) => (with_old(fr, pr), "release 0.9"),
+        SavedIdentity::V2(saved) => {
+            let now = crate::checkpoint::identity::numerics(rf);
+            let found = [(fr, pr), (fr, false), (false, pr)].into_iter().filter(|&(f, p)| f || p).map(|(f, p)| with_old(f, p)).find(|(o, _, _)| {
+                let n = crate::checkpoint::identity::numerics(o);
+                n == saved.numerics && n != now
+            })?;
+            (found, "an earlier 0.10 build")
+        }
         SavedIdentity::Config(_) => return None,
     };
-    by.then(|| {
-        let note = format!(
-            "{}: a checkpoint of {from}, started with [fluid.atmosphere] failed_recovery = \"atmosphere\" (the default before 0.10): the run continues with it; the run file does not give the key, whose default is now \"keep_density\" (set it to say which)",
-            ck_path.display()
-        );
-        (old, note)
-    })
+    let mut started = Vec::new();
+    let mut now = Vec::new();
+    if f {
+        started.push("[fluid.atmosphere] failed_recovery = \"atmosphere\"");
+        now.push("\"keep_density\"");
+    }
+    if p {
+        started.push("[fluid] prolongation = \"minmod\"");
+        now.push("\"mc\"");
+    }
+    let (it, keys, is) = if started.len() == 1 { ("it", "the key", "is") } else { ("them", "the keys", "are") };
+    let note = format!(
+        "{}: a checkpoint of {from}, started with {} (the default before 0.10): the run continues with {it}; the run file does not give {keys}, whose default {is} now {} (set it to say which)",
+        ck_path.display(),
+        started.join(" and "),
+        now.join(" and ")
+    );
+    Some((old, note))
 }
 
 /// Take a checkpoint over: the system's sections, each observer's (`observer/<i>/<kind>`) and each controller's.
