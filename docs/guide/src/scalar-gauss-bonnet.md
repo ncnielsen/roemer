@@ -31,7 +31,10 @@ Three things differ from the generalized harmonic runs:
 - **More dissipation**: 0.5 by default. The modified gauge keeps mixed second derivatives that cancel in harmonic gauge, and the centred
   differences treat ∂_x² and ∂_x∂_y differently at wavelengths of a few grid points. In flat space without any coupling these
   waves then grow at a rate of up to 0.25/h for (Ã, Â) = (0.2, 0.4), and of 0.018/h with dissipation 0.1; from 0.15 on none
-  grows (`solver/examples/mgh_symbol.rs`). Do not go below 0.2. Around a hole, runs with 0.1 fail within a few M at h = 0.1M.
+  grows. The coupling raises the need: in flat space with a constant ∂_i∂_jφ, dissipation 0.5 keeps all waves from growing up to
+  λ |∂_i∂_jφ| ≈ 0.01 and 1.0 up to 0.02, while with exact derivatives nothing grows there (`solver/examples/mgh_symbol.rs`). For
+  λ = 0.07M² without spin, λ ∂_r²φ is about 0.011 on the horizon (decoupling limit), so such runs are close to that limit: if
+  one fails at a strong coupling, try `dissipation = 1.0` (not yet tried around a hole). Around a hole, runs with 0.1 fail within a few M at h = 0.1M.
 
 The zone between `outer` and the horizon must be resolved. At spin 0.7 and h = 0.1M, a zone that ended 0.06M inside
 the horizon at the poles changed the scalar on the horizon by 5 %. Repeat a run with other radii to see their effect.
