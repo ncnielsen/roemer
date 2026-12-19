@@ -45,13 +45,33 @@ struct Kernels {
     copy: CudaFunction,
 }
 
-fn kernels(gpu: &Gpu) -> Result<Kernels, String> {
-    let k = gpu.load_named(GH_SRC, &KERNELS)?;
-    Ok(Kernels { rhs: k.get("gh_rhs")?, radiative: k.get("gh_radiative")?, stage: k.get("gh_stage")?, fin: k.get("gh_final")?, refill: k.get("gh_refill")?, band: k.get("gh_band")?, restrict: k.get("gh_restrict")?, copy: k.get("gh_copy")? })
+/// A system evolved on these grids: its kernel source (gh.cu with the system's field count, and its right-hand side),
+/// the name of the right-hand side, its parameter block and the number of fields.
+pub(crate) struct Source<'a> {
+    pub src: &'a str,
+    pub rhs: &'a str,
+    pub prm: Vec<f64>,
+    pub nf: usize,
+}
+
+impl Source<'_> {
+    fn gh(p: &GhParams, eps_ko: f64, shift_term: bool) -> Self {
+        let mut prm = packed(p, eps_ko).to_vec();
+        prm.push(f64::from(u8::from(shift_term)));
+        Self { src: GH_SRC, rhs: KERNELS[0], prm, nf: NF }
+    }
+}
+
+fn kernels(gpu: &Gpu, sys: &Source) -> Result<Kernels, String> {
+    let mut names = KERNELS;
+    names[0] = sys.rhs;
+    let k = gpu.load_named(sys.src, &names)?;
+    Ok(Kernels { rhs: k.get(sys.rhs)?, radiative: k.get("gh_radiative")?, stage: k.get("gh_stage")?, fin: k.get("gh_final")?, refill: k.get("gh_refill")?, band: k.get("gh_band")?, restrict: k.get("gh_restrict")?, copy: k.get("gh_copy")? })
 }
 
 /// One grid on the device: its state, the RK4 buffers, the availability codes and the refill lists.
 struct DevGrid {
+    nf: usize,
     dims: [usize; 3],
     h: f64,
     boundary: GhBoundary,
@@ -71,9 +91,9 @@ struct DevGrid {
 }
 
 impl DevGrid {
-    fn new(gpu: &Gpu, g: &GhGrid) -> Result<Self, String> {
-        if g.nf() != NF {
-            return Err(format!("the GPU kernels evolve the GH system's {NF} fields, the grid has {}", g.nf()));
+    fn new(gpu: &Gpu, g: &GhGrid, nf: usize) -> Result<Self, String> {
+        if g.nf() != nf {
+            return Err(format!("these GPU kernels evolve {nf} fields, the grid has {}", g.nf()));
         }
         let s = &gpu.stream;
         let len = g.raw().len();
@@ -87,6 +107,7 @@ impl DevGrid {
         let cw: Vec<f64> = g.copy_list().iter().flat_map(|c| c.w).collect();
         let up_i = |v: &[i64]| if v.is_empty() { s.alloc_zeros::<i64>(1) } else { s.clone_htod(v) };
         Ok(Self {
+            nf,
             dims: g.dims(),
             h: g.h(),
             boundary: g.boundary(),
@@ -106,7 +127,7 @@ impl DevGrid {
     }
 
     fn len(&self) -> usize {
-        self.dims[0] * self.dims[1] * self.dims[2] * NF
+        self.dims[0] * self.dims[1] * self.dims[2] * self.nf
     }
 
     /// k[which] = rhs(y).
@@ -138,7 +159,7 @@ impl DevGrid {
             b.arg(&self.copy_src);
             b.arg(&self.copy_w);
             b.arg(&count);
-            unsafe { b.launch(blocks(n * NF)) }.map_err(err)?;
+            unsafe { b.launch(blocks(n * self.nf)) }.map_err(err)?;
         }
         if self.boundary == GhBoundary::Radiative {
             let mut b = gpu.stream.launch_builder(&kr.radiative);
@@ -230,23 +251,24 @@ pub struct GpuGhGrid {
     kr: Kernels,
     g: DevGrid,
     prm: CudaSlice<f64>,
-    params: [f64; 8],
 }
 
 impl GpuGhGrid {
     /// Upload the grid (state, excision mask and refill lists).
     pub fn new(grid: &GhGrid, params: &GhParams, eps_ko: f64) -> Result<Self, String> {
+        Self::with_source(grid, &Source::gh(params, eps_ko, grid.shift_term()))
+    }
+
+    pub(crate) fn with_source(grid: &GhGrid, sys: &Source) -> Result<Self, String> {
         let gpu = Gpu::new()?;
-        let kr = kernels(&gpu)?;
-        let g = DevGrid::new(&gpu, grid)?;
-        let pv = packed(params, eps_ko);
-        let prm = gpu.stream.clone_htod(&pv).map_err(err)?;
-        Ok(Self { gpu, kr, g, prm, params: pv })
+        let kr = kernels(&gpu, sys)?;
+        let g = DevGrid::new(&gpu, grid, sys.nf)?;
+        let prm = gpu.stream.clone_htod(&sys.prm).map_err(err)?;
+        Ok(Self { gpu, kr, g, prm })
     }
 
     /// One RK4 step by dt (the parameters given at [`Self::new`]).
     pub fn step(&mut self, dt: f64) -> Result<(), String> {
-        let _ = self.params;
         self.g.step(&self.gpu, &self.kr, dt, &self.prm, |_, _| Ok(()))
     }
 
@@ -291,6 +313,7 @@ struct DevNode {
 pub struct GpuGhTree {
     gpu: Gpu,
     kr: Kernels,
+    nf: usize,
     nodes: Vec<Vec<DevNode>>,
     prm: CudaSlice<f64>,
     pub t: f64,
@@ -342,10 +365,14 @@ fn restriction_tables(parent: &GhGrid, child: &GhGrid) -> (Vec<i64>, Vec<i64>) {
 impl GpuGhTree {
     /// Upload the tree (states, older states, masks, band and restriction tables).
     pub fn new(tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Self, String> {
+        Self::with_source(tree, &Source::gh(params, eps_ko, tree.levels[0][0].grid.shift_term()))
+    }
+
+    pub(crate) fn with_source(tree: &GhTree, sys: &Source) -> Result<Self, String> {
         let gpu = Gpu::new()?;
-        let kr = kernels(&gpu)?;
-        let prm = gpu.stream.clone_htod(&packed(params, eps_ko)).map_err(err)?;
-        let mut me = Self { gpu, kr, nodes: Vec::new(), prm, t: tree.t };
+        let kr = kernels(&gpu, sys)?;
+        let prm = gpu.stream.clone_htod(&sys.prm).map_err(err)?;
+        let mut me = Self { gpu, kr, nf: sys.nf, nodes: Vec::new(), prm, t: tree.t };
         me.upload(tree)?;
         Ok(me)
     }
@@ -357,7 +384,7 @@ impl GpuGhTree {
         for (l, level) in tree.levels.iter().enumerate() {
             let mut out = Vec::new();
             for node in level {
-                let g = DevGrid::new(&self.gpu, &node.grid)?;
+                let g = DevGrid::new(&self.gpu, &node.grid, self.nf)?;
                 let older = match node.older() {
                     Some(o) => Some(s.clone_htod(o).map_err(err)?),
                     None => None,
@@ -430,7 +457,7 @@ impl GpuGhTree {
         b.arg(&w_old);
         b.arg(&w_new);
         b.arg(&count);
-        unsafe { b.launch(blocks(band.count * NF)) }.map(|_| ()).map_err(err)
+        unsafe { b.launch(blocks(band.count * child.nf)) }.map(|_| ()).map_err(err)
     }
 
     #[allow(clippy::type_complexity)]
@@ -478,7 +505,7 @@ impl GpuGhTree {
             b.arg(&r.dst);
             b.arg(&r.src);
             b.arg(&count);
-            unsafe { b.launch(blocks(r.count * NF)) }.map_err(err)?;
+            unsafe { b.launch(blocks(r.count * self.nf)) }.map_err(err)?;
         }
         Ok(())
     }
@@ -613,5 +640,37 @@ mod tests {
             same(&format!("GH3 level {l}"), cpu.levels[l][0].grid.raw(), mirror.levels[l][0].grid.raw());
             assert_eq!(cpu.levels[l][0].grid.origin, mirror.levels[l][0].grid.origin);
         }
+    }
+
+    /// GH4: GH2's hole and GH3's tree with the shift term and a copy reach of 3: bit for bit.
+    #[test]
+    fn gh4_shift_term_bit_for_bit() {
+        if !gpu_available() {
+            println!("GH4 skipped: no GPU device");
+            return;
+        }
+        let ks = KerrSchild { mass: 1.0, spin: 0.5, position: [0.0; 3], velocity: [0.1, 0.05, 0.0] };
+        let p = GhParams { gamma0: 1.0, mu_l: 0.2, mu_s: 0.3, exponent: 0.5, velocity: ks.velocity };
+        let make = || {
+            let mut t = GhTree::nested(33, 0.8, 3, [0.0; 3], GhBoundary::Radiative).unwrap();
+            t.fill(|x| data::fields(&ks, 0.0, x));
+            t.set_copy_reach(3).unwrap();
+            t.set_shift_term(true);
+            t.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.2 })).unwrap();
+            t
+        };
+        let (mut cpu, mut back, mut off) = (make(), make(), make());
+        off.set_shift_term(false);
+        let mut gpu = GpuGhTree::new(&cpu, &p, 0.3).unwrap();
+        for _ in 0..3 {
+            cpu.step(0.2, &p, 0.3);
+            off.step(0.2, &p, 0.3);
+            gpu.step(0.2).unwrap();
+        }
+        gpu.download(&mut back).unwrap();
+        for l in 0..3 {
+            same(&format!("GH4 level {l}"), cpu.levels[l][0].grid.raw(), back.levels[l][0].grid.raw());
+        }
+        assert!(cpu.levels[2][0].grid.raw() != off.levels[2][0].grid.raw(), "the term does nothing");
     }
 }

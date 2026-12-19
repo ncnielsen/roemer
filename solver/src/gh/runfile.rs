@@ -26,6 +26,7 @@
 //! mu_l = 0.0               # damped-wave gauge (Lindblom & Szilágyi 2009) added to the source
 //! mu_s = 0.0
 //! exponent = 0.5
+//! shift_term = false       # true: against the growth of the shortest waves inside the horizon (GhGrid::set_shift_term)
 //! [excision]
 //! radius = 1.5             # the excised sphere about the black hole
 //! from_horizon = false     # true: radius = buffer × the horizon's mean radius, centre its centroid, at each search
@@ -105,6 +106,8 @@ pub struct GhRunFile {
     pub params: GhParams,
     /// "initial" or "harmonic".
     pub gauge_source: String,
+    /// [`super::grid::GhGrid::set_shift_term`], with a copy reach of 3.
+    pub shift_term: bool,
     pub excision: Option<ExcisionSpec>,
     pub device: String,
     pub observe: Vec<GhObserve>,
@@ -220,8 +223,10 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     check_keys(ev, "evolution", &["formulation", "t_end", "courant", "dissipation", "gh"])?;
     let mut params = GhParams::default();
     let mut gauge_source = "initial".to_string();
+    let mut shift_term = false;
     if let Some(g) = table(ev, "gh")? {
-        check_keys(g, "evolution.gh", &["gamma0", "gauge_source", "mu_l", "mu_s", "exponent"])?;
+        check_keys(g, "evolution.gh", &["gamma0", "gauge_source", "mu_l", "mu_s", "exponent", "shift_term"])?;
+        shift_term = boolean(g, "evolution.gh", "shift_term", false)?;
         params.gamma0 = num(g, "evolution.gh", "gamma0", Some(0.0))?;
         params.mu_l = num(g, "evolution.gh", "mu_l", Some(0.0))?;
         params.mu_s = num(g, "evolution.gh", "mu_s", Some(0.0))?;
@@ -298,6 +303,7 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         params,
         gauge_source,
+        shift_term,
         excision,
         device,
         observe,
