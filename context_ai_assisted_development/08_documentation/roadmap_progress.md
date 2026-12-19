@@ -235,6 +235,16 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
 - [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
       punctures (needed with formulations that do not tolerate the puncture).
+- [ ] 2n-b. **Moving excision** (the Author, 19 Dec 2026): an excision scheme for generalized harmonic (and sGB) that stays
+      stable and accurate for moving black holes and through a binary's merger, so excised binaries become possible.
+      0.11 ships excision for holes at rest and slowly moving ones only (simple excision of Alcubierre & Brügmann 2001;
+      first to second order for a moving hole; the iconia session is fixing its fine-resolution stability). Candidates
+      to study first (D33: validate against a paper): extrapolation along the surface normal when repopulating points
+      with an excision buffer (East & Ripley 2021 use 15–25 % buffers and second- or higher-order extrapolation);
+      a gauge in which every grid axis is an outflow direction at the excision surface; the approaches of the
+      published Cartesian finite-difference excision codes (Pretorius 2005; Szilágyi et al.; others to find). The
+      known difficulty (SpEC/SpECTRE: excision through merger, control systems for the excision surface) is the reason
+      it is its own item. Version: after 0.12 (with 1.0's work), the Author decides when.
 - [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
       out to null infinity.
 - [x] 2g. *Done 13 Dec for 0.6: the R1 series at three resolutions (studies/orbiting-binary/results/README.md; Study 3):
@@ -1041,6 +1051,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 19 Dec 2026, 13:57: roadmap item 2n-b added at the Author's request: a moving-excision scheme (stable and accurate for moving holes and through merger), after 0.12; 0.11 keeps excision for holes at rest / slowly moving.
 - 19 Dec 2026, 13:19: the Author's reply to the FUKA maintainer (use case, horizon finder and AKV spin with Study 3's numbers, resolution and speed, the roadmap link, his background) — promise recorded under 1.0: black holes at ~0.004 M with performance measurements, January.
 - 19 Dec 2026, 13:01: the Author: the frontier coarse run stops at its cap (Sunday 20 Dec 13:16 CET, t ≈ 6700, ~15 ms after the merger); the gate is judged on that window (merger time, f₂ over the first 15 ms, E_mag growth, the neutrino peak); the 30 ms luminosity point is left for later. L40S speed after the merger ~25 s per unit of time.
 - 19 Dec 2026, 08:53: the Author approved: (1) 0.11 ships excision for black holes at rest and slowly moving ones, marked as such; a proper moving-excision scheme (extrapolation along the surface normal, as East & Ripley) follows as a separate item; (2) D33 for excised black holes: the qualitative comparisons (Babiuc et al. 2008, Lindblom et al. 2006, Alcubierre & Brügmann 2001) plus the quantitative Gundlach et al. damping rates, with the quantitative validation of the machinery through sGB's East & Ripley reproduction.
