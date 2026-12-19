@@ -451,8 +451,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     eprintln!("{}", bad.last().unwrap());
                 }
             }
-            for (f, _) in &specs_gh {
-                println!("{}: format 3: generalized harmonic run file", name_of(f));
+            for (f, text) in &specs_gh {
+                let kind = if numerical_relativity::spacetime::sgb::runfile::is_sgb(text) { "scalar–Gauss–Bonnet" } else { "generalized harmonic" };
+                println!("{}: format 3: {kind} run file", name_of(f));
             }
             for (f, text, p) in &specs {
                 // checked while reading; print the extension's description
