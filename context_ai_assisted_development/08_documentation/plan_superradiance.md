@@ -57,6 +57,11 @@ driver `gpu/examples/superradiance.rs`, `Excision::spheroid` (surface of constan
   1.1M): KO 0.1, 0.2 and 0.3 all unstable, ever more slowly; on the tree KO 0.3 fails at 22M. Copy reach 2 instead of 3: no better.
   One-sided differences: much worse, also with KO 0.5. So it is the closure, and KO 0.5 is the working value; why the copied closure is
   unstable for this system is not derived. KO 0.5 at h = 0.05M and 0.1M (spin 0.7M): energies at 59.2M 0.2785 and 0.2793.
+- The cause narrowed down (21:30). The equations as coded are strongly hyperbolic: at fixed coefficients the growth rate of short waves tends to a constant
+  (at most 1.6/M at r = 1.1M, a lower-order effect; `solver/examples/proca_symbol.rs`). The instability's rate rises almost as 1/h (spin 0, r_ex 1.1M, KO 0.1:
+  2.6/M at h = 0.1M, 4.8/M at 0.05M), so it is the surface's closure. **A prediction that failed**: that it comes from waves running outwards along a grid axis, and so
+  would vanish for r_ex < 2M/3 (spin 0); r_ex 0.6 and 0.45M blow up faster than 1.1M. Other closures tried (not in the code), rates at KO 0.1: copying
+  from the evolved point nearest to the outward normal 2.1/M, linear extrapolation along the diagonal 6.5/M and more. None is stable at KO 0.1. KO 0.5 stays.
 - Spin 0.99M, spheroid of Kerr radius 0.8M, h = 0.05M, 81 points, 7 boxes, KO 0.5: stable to 60M (6 s per M). The data start with E = 0, so
   they hold the co-rotating state e^{-iωt} and the counter-rotating one, and a one-mode fit is meaningless at first. Linear
   prediction with 4 to 6 modes over t ≥ 16M or 24M: co-rotating Mω_R 0.354 to 0.356 (Dolan 2018: 0.3592; overtones still present),
