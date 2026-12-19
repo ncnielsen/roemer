@@ -196,10 +196,45 @@ fn gpu_michel_accretion_converges() {
     assert!((1.8..2.5).contains(&o[1]), "order {:.2}", o[1]);
 }
 
+/// The TOV star's F and H1 with the spacetime fixed at finest spacings 1, 0.5, 0.25 (or NR_FMODE_SPACINGS) on the card alone, five F periods
+/// (`solver/tests/convergence_tov_fmode.rs` on the processor). NR_FMODE_SERIES=DIR writes the central density.
+#[test]
+#[ignore = "long: run with --ignored on a card"]
+fn gpu_tov_fmode_converges() {
+    assert!(gpu_available(), "no GPU device");
+    let f_ref = convergence::TOV_F_COWLING_KHZ * 1e3 * convergence::TIME_UNIT_S;
+    let hs: Vec<f64> = std::env::var("NR_FMODE_SPACINGS").map_or(vec![1.0, 0.5, 0.25], |v| v.split(',').map(|x| x.trim().parse().expect("a spacing")).collect());
+    let mut errs = Vec::new();
+    for &hf in &hs {
+        let t0 = std::time::Instant::now();
+        let mut mirror = convergence::tov_tree(hf, true, -0.005);
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let dt = 0.5 * hf;
+        let (mut ts, mut rho) = (vec![0.0], vec![mirror.density_at([0.0; 3])]);
+        for k in 1..=(5.0 / f_ref / dt).ceil() as usize {
+            gpu.step(dt).unwrap();
+            gpu.download_density(&mut mirror).unwrap();
+            ts.push(k as f64 * dt);
+            rho.push(mirror.density_at([0.0; 3]));
+        }
+        if let Ok(dir) = std::env::var("NR_FMODE_SERIES") {
+            let rows: String = ts.iter().zip(&rho).map(|(t, r)| format!("{t} {r:e}\n")).collect();
+            std::fs::write(format!("{dir}/gpu_central_density_{hf}.txt"), rows).expect("the series");
+        }
+        let [f, h1] = convergence::fundamental_and_overtone(&ts, &rho, f_ref, convergence::H1_OVER_F_COWLING).map(convergence::to_khz);
+        errs.push(f / convergence::TOV_F_COWLING_KHZ - 1.0);
+        println!("finest h = {hf}: F {f:.4} kHz ({:+.2} %), H1 {h1:.4} kHz ({:+.2} %), {:.0} s", 100.0 * errs[errs.len() - 1], 100.0 * (h1 / convergence::TOV_OVERTONES_COWLING_KHZ[0] - 1.0), t0.elapsed().as_secs_f64());
+    }
+    for w in errs.windows(2) {
+        println!("order {:.2}", (w[0].abs() / w[1].abs()).log2());
+    }
+    assert!(errs[errs.len() - 1].abs() < errs[0].abs(), "{errs:?}");
+}
+
 /// GF-C6: the stable TOV star's F-mode on the GPU (two levels, finest spacing 1, Cowling; [`convergence::tov_tree`]),
-/// two periods: the central density equals the processor's bit for bit at every coarse step, and the frequency is
-/// the processor's test's (`tov_fmode_cowling_coarse`). The convergence runs (finer grids) are ignored processor
-/// tests; on a card they take minutes.
+/// five periods: the central density equals the processor's bit for bit at every coarse step, and the frequency is
+/// the processor's test's (`tov_fmode_cowling_coarse`). The convergence runs are ignored: `gpu_tov_fmode_converges` here,
+/// and the processor's.
 #[test]
 fn gpu_tov_fmode_matches_cpu() {
     if !gpu_available() {
@@ -209,7 +244,8 @@ fn gpu_tov_fmode_matches_cpu() {
     let hf = 1.0;
     let (mut cpu, mut mirror) = (convergence::tov_tree(hf, true, -0.005), convergence::tov_tree(hf, true, -0.005));
     let mut gpu = GpuFluidTree::new(&mirror).unwrap();
-    let t_end = 2.0 / (convergence::TOV_F_COWLING_KHZ * 1e3 * convergence::TIME_UNIT_S);
+    let f_ref = convergence::TOV_F_COWLING_KHZ * 1e3 * convergence::TIME_UNIT_S;
+    let t_end = 5.0 / f_ref;
     let dt = 0.5 * hf;
     let steps = (t_end / dt).ceil() as usize;
     let (mut ts, mut rho) = (vec![0.0], vec![cpu.density_at([0.0; 3])]);
@@ -224,7 +260,7 @@ fn gpu_tov_fmode_matches_cpu() {
     }
     gpu.download_into(&mut mirror).unwrap();
     let d = differ_tree(&cpu, &mirror);
-    let khz = convergence::to_khz(convergence::dominant_frequency(&ts, &rho));
+    let khz = convergence::to_khz(convergence::fundamental_and_overtone(&ts, &rho, f_ref, convergence::H1_OVER_F_COWLING)[0]);
     println!("GF-C6 TOV F-mode on the GPU, finest h = {hf}, Cowling: {khz:.4} kHz (reference {}), {steps} steps; at the end {d} values differ from the processor", convergence::TOV_F_COWLING_KHZ);
     assert_eq!(d, 0);
     assert!((khz / convergence::TOV_F_COWLING_KHZ - 1.0).abs() < 0.25, "{khz} kHz");

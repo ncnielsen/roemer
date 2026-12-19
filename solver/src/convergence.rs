@@ -459,9 +459,16 @@ pub fn alfven_error_tree(f: &crate::fluid_tree::FluidTree, t: f64) -> f64 {
 }
 
 /// The radial F-mode of the standard TOV star (K = 100, Γ = 2, ρ_c = 1.28 × 10⁻³: M = 1.400, M/R = 0.15) with the
-/// spacetime fixed (Cowling), in kHz: 2.701 from the 2D code of Font et al. 2002 (Phys. Rev. D 65, 084024, Table I;
-/// their 3D code 2.696); the mode calculation cited in arXiv:1011.3010 gives 2.706.
-pub const TOV_F_COWLING_KHZ: f64 = 2.701;
+/// spacetime fixed (Cowling), in kHz, from the linear equation of its radial modes (`benchmarks/tools/tov_cowling_modes.py`).
+/// Nonlinear codes: 2.701 (2D) and 2.696 (3D) in Font et al. 2002 (Phys. Rev. D 65, 084024, Table I), 2.684 in arXiv:1011.3010, which cites 2.706.
+pub const TOV_F_COWLING_KHZ: f64 = 2.6861;
+
+/// The first overtones H1, H2, H3 of the same star in kHz, spacetime fixed, from the same calculation.
+pub const TOV_OVERTONES_COWLING_KHZ: [f64; 3] = [4.5494, 6.3411, 8.1078];
+
+/// Where the test star's H1/F is sought: 1.69 with the spacetime fixed; about 2.7 coupled to Einstein's equations.
+pub const H1_OVER_F_COWLING: [f64; 2] = [1.3, 2.1];
+pub const H1_OVER_F_COUPLED: [f64; 2] = [2.2, 3.2];
 
 /// The same star's F-mode coupled to Einstein's equations, in kHz: 1.442 from linear perturbation theory (Font et al.
 /// 2002, Table II; their 3D code 1.450). arXiv:1011.3010 cites 1.458.
@@ -497,61 +504,83 @@ pub fn tov_tree(hf: f64, cowling: bool, amp: f64) -> crate::fluid_tree::FluidTre
     crate::fluid_tree::FluidTree::new(t, FluidOptions::new(crate::eos::GammaLaw { gamma: 2.0 }, 1e-10), prim, crate::z4c::Z4cParams::default(), 0.1, cowling).expect("the fluid")
 }
 
+/// The squared residual of the least-squares fit of a polynomial of degree `drift` in time plus Σ_k (c_k cos ω_k t + d_k sin ω_k t).
+fn sinusoid_residual(t: &[f64], y: &[f64], w: &[f64], drift: usize) -> f64 {
+    let n = drift + 1 + 2 * w.len();
+    let span = t[t.len() - 1];
+    let basis = |tk: f64| {
+        let mut f: Vec<f64> = (0..=drift).map(|p| (tk / span).powi(p as i32)).collect();
+        for &wk in w {
+            f.push((wk * tk).cos());
+            f.push((wk * tk).sin());
+        }
+        f
+    };
+    // normal equations, then Gaussian elimination with partial pivoting
+    let mut m = vec![vec![0.0f64; n]; n];
+    let mut r = vec![0.0f64; n];
+    for (&tk, &yk) in t.iter().zip(y) {
+        let f = basis(tk);
+        for i in 0..n {
+            r[i] += f[i] * yk;
+            for j in 0..n {
+                m[i][j] += f[i] * f[j];
+            }
+        }
+    }
+    for c in 0..n {
+        let piv = (c..n).max_by(|&i, &j| m[i][c].abs().total_cmp(&m[j][c].abs())).unwrap();
+        m.swap(c, piv);
+        r.swap(c, piv);
+        for i in c + 1..n {
+            let f = m[i][c] / m[c][c];
+            for j in c..n {
+                m[i][j] -= f * m[c][j];
+            }
+            r[i] -= f * r[c];
+        }
+    }
+    let mut x = vec![0.0; n];
+    for i in (0..n).rev() {
+        x[i] = (r[i] - (i + 1..n).map(|j| m[i][j] * x[j]).sum::<f64>()) / m[i][i];
+    }
+    t.iter().zip(y).map(|(&tk, &yk)| (yk - basis(tk).iter().zip(&x).map(|(f, x)| f * x).sum::<f64>()).powi(2)).sum()
+}
+
+/// The minimum of `f` on [a, b]: a scan of n + 1 points, then golden-section refinement around the best.
+fn scan_minimum(f: impl Fn(f64) -> f64, lo: f64, hi: f64, n: usize) -> f64 {
+    let best = (0..=n).map(|i| lo + (hi - lo) * i as f64 / n as f64).min_by(|&a, &b| f(a).total_cmp(&f(b))).unwrap();
+    let step = (hi - lo) / n as f64;
+    let (mut a, mut b) = (best - step, best + step);
+    let g = 0.5 * (5f64.sqrt() - 1.0);
+    for _ in 0..60 {
+        let (c, d) = (b - g * (b - a), a + g * (b - a));
+        if f(c) < f(d) { b = d } else { a = c }
+    }
+    0.5 * (a + b)
+}
+
 /// The frequency (in the code's units, cycles per unit time) of the dominant oscillation of the series (t_k, y_k):
 /// the ω that minimises the least-squares residual of y ≈ a + b t + c cos ωt + d sin ωt (a linear drift allowed), by
 /// a scan over ω from 0.5 to 6 cycles over the series followed by golden-section refinement.
 pub fn dominant_frequency(t: &[f64], y: &[f64]) -> f64 {
-    let resid = |w: f64| -> f64 {
-        // normal equations of the four basis functions
-        let basis = |tk: f64| [1.0, tk, (w * tk).cos(), (w * tk).sin()];
-        let mut a = [[0.0f64; 4]; 4];
-        let mut b = [0.0f64; 4];
-        for (&tk, &yk) in t.iter().zip(y) {
-            let f = basis(tk);
-            for i in 0..4 {
-                b[i] += f[i] * yk;
-                for j in 0..4 {
-                    a[i][j] += f[i] * f[j];
-                }
-            }
-        }
-        // Gaussian elimination with partial pivoting
-        let mut m = a;
-        let mut r = b;
-        for c in 0..4 {
-            let piv = (c..4).max_by(|&i, &j| m[i][c].abs().total_cmp(&m[j][c].abs())).unwrap();
-            m.swap(c, piv);
-            r.swap(c, piv);
-            for i in c + 1..4 {
-                let f = m[i][c] / m[c][c];
-                for j in c..4 {
-                    m[i][j] -= f * m[c][j];
-                }
-                r[i] -= f * r[c];
-            }
-        }
-        let mut x = [0.0; 4];
-        for i in (0..4).rev() {
-            x[i] = (r[i] - (i + 1..4).map(|j| m[i][j] * x[j]).sum::<f64>()) / m[i][i];
-        }
-        t.iter().zip(y).map(|(&tk, &yk)| {
-            let f = basis(tk);
-            (yk - (0..4).map(|i| x[i] * f[i]).sum::<f64>()).powi(2)
-        }).sum()
-    };
     let span = t[t.len() - 1] - t[0];
     let two_pi = 2.0 * std::f64::consts::PI;
-    let (lo, hi) = (0.5 * two_pi / span, 6.0 * two_pi / span);
-    let n = 400;
-    let best = (0..=n).map(|i| lo + (hi - lo) * i as f64 / n as f64).min_by(|&a, &b| resid(a).total_cmp(&resid(b))).unwrap();
-    let step = (hi - lo) / n as f64;
-    let (mut a, mut b) = (best - step, best + step);
-    let g = 0.5 * (5f64.sqrt() - 1.0);
-    for _ in 0..100 {
-        let (c, d) = (b - g * (b - a), a + g * (b - a));
-        if resid(c) < resid(d) { b = d } else { a = c }
+    scan_minimum(|w| sinusoid_residual(t, y, &[w], 1), 0.5 * two_pi / span, 6.0 * two_pi / span, 400) / two_pi
+}
+
+/// The frequencies (cycles per unit time) of a fundamental and its first overtone fitted together with a cubic drift, the
+/// fundamental sought within 40 % of `guess` (a coarse star's drift is larger than its oscillation and not linear), the
+/// overtone between `ratio` times the fundamental ([`H1_OVER_F_COWLING`], [`H1_OVER_F_COUPLED`]). One sinusoid alone is pulled off the fundamental by the overtone (by 0.55 % over two periods of the star of [`tov_tree`]).
+pub fn fundamental_and_overtone(t: &[f64], y: &[f64], guess: f64, ratio: [f64; 2]) -> [f64; 2] {
+    let two_pi = 2.0 * std::f64::consts::PI;
+    let mut w = [scan_minimum(|v| sinusoid_residual(t, y, &[v], 3), 0.6 * two_pi * guess, 1.4 * two_pi * guess, 160), 0.0];
+    for round in 0..40 {
+        let (lo, hi, n) = if round == 0 { (ratio[0] * w[0], ratio[1] * w[0], 160) } else { (0.97 * w[1], 1.03 * w[1], 12) };
+        w[1] = scan_minimum(|v| sinusoid_residual(t, y, &[w[0], v], 3), lo, hi, n);
+        w[0] = scan_minimum(|v| sinusoid_residual(t, y, &[v, w[1]], 3), 0.97 * w[0], 1.03 * w[0], 12);
     }
-    0.5 * (a + b) / two_pi
+    w.map(|v| v / two_pi)
 }
 
 /// A frequency in the code's units (per G M_sun/c³) in kHz.
@@ -601,6 +630,31 @@ mod tests {
             let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
             assert!((tr - 2.0 * a.powi(3) * (1.0 + 3.0 / r) / (r * r)).abs() < 1e-14, "{tr}");
             assert!((a * a * (1.0 + 2.0 / r) - 1.0).abs() < 1e-14 && (b[0] * x[1] - b[1] * x[0]).abs() < 1e-14);
+        }
+    }
+
+    /// The limit of the F-mode test's fit: the exact modes of the star (F, H1, H2, H3; amplitudes of the central density as a velocity
+    /// v ∝ r excites them, from `tov_cowling_modes.py`) over five periods, undamped and with the overtones damped within three periods.
+    #[test]
+    fn the_fmode_fit_on_the_exact_modes() {
+        let khz = |f: f64| f * 1e3 * TIME_UNIT_S;
+        let modes = [(TOV_F_COWLING_KHZ, 1.0), (TOV_OVERTONES_COWLING_KHZ[0], 0.310), (TOV_OVERTONES_COWLING_KHZ[1], 0.071), (TOV_OVERTONES_COWLING_KHZ[2], 0.013)];
+        let period = 1.0 / khz(TOV_F_COWLING_KHZ);
+        // the two modes of the fit alone: exact
+        for periods in [2.0, 3.0, 5.0] {
+            let t: Vec<f64> = (0..).map(|k| 0.25 * k as f64).take_while(|&t| t <= periods * period).collect();
+            let y: Vec<f64> = t.iter().map(|&t| 1.0 + 1e-3 * t + modes[..2].iter().map(|(f, a)| a * (2.0 * std::f64::consts::PI * khz(*f) * t).sin()).sum::<f64>()).collect();
+            let f = fundamental_and_overtone(&t, &y, 1.1 / period, H1_OVER_F_COWLING).map(to_khz);
+            println!("two modes, {periods} periods: {f:?}, one sinusoid {:.4}", to_khz(dominant_frequency(&t, &y)));
+            assert!((f[0] / modes[0].0 - 1.0).abs() < 1e-5 && (f[1] / modes[1].0 - 1.0).abs() < 1e-5, "{f:?}");
+        }
+        for tau in [f64::INFINITY, 3.0 * period] {
+            let t: Vec<f64> = (0..).map(|k| 0.25 * k as f64).take_while(|&t| t <= 5.0 * period).collect();
+            let y: Vec<f64> = t.iter().map(|&t| modes.iter().enumerate().map(|(i, (f, a))| a * (2.0 * std::f64::consts::PI * khz(*f) * t).sin() * if i > 0 { (-t / tau).exp() } else { 1.0 }).sum()).collect();
+            let f = fundamental_and_overtone(&t, &y, 1.1 / period, H1_OVER_F_COWLING).map(to_khz);
+            let one = to_khz(dominant_frequency(&t, &y));
+            println!("exact modes, overtones damped over {tau:.0}: F {:.4} ({:+.2} %), H1 {:.4} ({:+.2} %); one sinusoid {one:.4} ({:+.2} %)", f[0], 100.0 * (f[0] / modes[0].0 - 1.0), f[1], 100.0 * (f[1] / modes[1].0 - 1.0), 100.0 * (one / modes[0].0 - 1.0));
+            assert!((f[0] / modes[0].0 - 1.0).abs() < 4e-3 && (f[1] / modes[1].0 - 1.0).abs() < 4e-3, "{f:?}");
         }
     }
 
