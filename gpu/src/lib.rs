@@ -39,10 +39,12 @@ pub mod refine_tree;
 /// Convergence on the GPU on problems with known answers (D30).
 #[cfg(test)]
 mod convergence_tests;
+pub mod tiers;
 pub use refine::GpuRefined;
 pub use refine_tree::GpuRefinedTree;
 pub use fluid::{GpuFluid, GpuFluidZ4c};
 pub use fluid_tree::GpuFluidTree;
+pub use tiers::TierStats;
 
 /// The GPU backend of the run-file runner (`[device] kind = "gpu"`): pass it as
 /// `numerical_relativity::run::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
@@ -58,8 +60,8 @@ impl numerical_relativity::run::runner::Backend for GpuBackend {
     fn tree(&self, r: &numerical_relativity::mesh::refinement_tree::RefinedTree, _rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedStepper>> {
         refine_tree::tree_stepper(r).map_err(numerical_relativity::Error::device)
     }
-    fn fluid_tree(&self, ft: &numerical_relativity::hydro::fluid_tree::FluidTree, _rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedFluidStepper>> {
-        fluid_tree::fluid_tree_stepper(ft).map_err(numerical_relativity::Error::device)
+    fn fluid_tree(&self, ft: &numerical_relativity::hydro::fluid_tree::FluidTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedFluidStepper>> {
+        fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory).map_err(numerical_relativity::Error::device)
     }
 }
 

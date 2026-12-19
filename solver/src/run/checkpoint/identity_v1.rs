@@ -283,6 +283,10 @@ fn evolution(e: &EvolutionSpec) -> String {
     if !a.is_default() {
         s = s.field("atmosphere", atmosphere(&a));
     }
+    // (0.10's prolongation, as the hand-written Debug: only when "mc" is named; 0.9 had minmod only)
+    if e.prolongation_0_9() == crate::hydro::fluid_cells::Prolongation::Mc {
+        s = s.field("prolongation", "Mc".into());
+    }
     s.finish()
 }
 

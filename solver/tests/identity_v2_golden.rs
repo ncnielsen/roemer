@@ -5,6 +5,9 @@
 //! given with a shift that has none, the shift-weighted dissipation, the pre-collapsed lapse); for those it also
 //! holds the version-1 strings, since the corpus has few gauges other than the default. Before cleanup B7 (one
 //! `FluidOptions`) run files of a star with the fluid's option combinations were added the same way (`fluid:*`).
+//! Re-recorded once on purpose (0.10, `[fluid] prolongation = "mc"` the default of refined fluid runs, Breaking):
+//! the refined star files without the key and the `fluid:*` files (two levels) now name `prolongation = "mc"`; with
+//! the prolongation set to minmod every one of them gave the recorded hash before (checked when re-recording).
 //!
 //! Record with `ROEMER_GOLDEN_RECORD=1`; a type change must leave the record as it is (identities of existing runs
 //! never change).
@@ -92,6 +95,10 @@ fn fluids() -> Vec<(String, String)> {
     out.push(("fluid:mhd".into(), "[fluid]\nmhd = true\nb_max = 1e-4\n".into()));
     out.push(("fluid:mhd/all".into(), "[fluid]\nmhd = true\na_b = 0.5\np_cut = 0.04\nn_s = 1\nxi = 0.3\nw_max = 20\np_limits = false\na_outer = \"fixed\"\nreconstruction = \"ppm\"\n[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n".into()));
     out.push(("fluid:cowling".into(), "[fluid]\npositivity = true\n".into()));
+    // (0.10: the refined fluid's prolongation; without the key "mc", named in the identity of these two-level files)
+    for p in ["minmod", "mc"] {
+        out.push((format!("fluid:prolongation/{p}"), format!("[fluid]\nprolongation = \"{p}\"\n")));
+    }
     out
 }
 

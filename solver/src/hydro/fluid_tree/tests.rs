@@ -2,7 +2,7 @@ use super::*;
 use crate::hydro::eos::GammaLaw;
 use crate::hydro::fluid3d::Tov;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use crate::hydro::fluid_options::FluidOptions;
+use crate::hydro::fluid_options::{FluidOptions, Prolongation};
 
 const FLAT: ([f64; 6], [f64; 6], f64, [f64; 3]) = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
 
@@ -130,53 +130,57 @@ fn a_shock_tube_crosses_a_refined_box() {
     let (h0, n0) = (0.025, 41);
     let refined = vec![vec![(n0, h0, [0.0; 3])], vec![(17, h0 / 2.0, [0.25, 0.0, 0.0])]];
     let (dt, steps) = (0.25 * h0, 32);
-    let evolve = |boxes: &[Vec<(usize, f64, [f64; 3])>]| {
-        let mut f = FluidTree::new(tree(boxes, |_| FLAT), FluidOptions::new(eos, 1e-12), left, Z4cParams::default(), 0.1, true).unwrap();
-        for _ in 0..steps {
-            f.step(dt).unwrap();
+    // (with either prolongation: minmod, the releases' before 0.10, and MC, the run files' default since)
+    for how in [Prolongation::Minmod, Prolongation::Mc] {
+        let evolve = |boxes: &[Vec<(usize, f64, [f64; 3])>]| {
+            let mut f = FluidTree::new(tree(boxes, |_| FLAT), FluidOptions::new(eos, 1e-12).with_prolongation(how), left, Z4cParams::default(), 0.1, true).unwrap();
+            for _ in 0..steps {
+                f.step(dt).unwrap();
+            }
+            f
+        };
+        let (r, c) = (evolve(&refined), evolve(&refined[..1]));
+        // the 1D reference on the fine cells of the coarse box's x range
+        let hf = h0 / 2.0;
+        let nf = 2 * (n0 - 1);
+        let xs: Vec<f64> = (0..nf).map(|i| (i as f64 + 0.5 - 0.5 * nf as f64) * hf).collect();
+        let mut one = Fluid1d::new(eos, hf, false, xs.iter().map(|&x| { let q = left([x, 0.0, 0.0]); Prim { rho: q[0], v: q[1], p: q[4] } }).collect());
+        for _ in 0..2 * steps {
+            one.step(0.5 * dt).unwrap();
         }
-        f
-    };
-    let (r, c) = (evolve(&refined), evolve(&refined[..1]));
-    // the 1D reference on the fine cells of the coarse box's x range
-    let hf = h0 / 2.0;
-    let nf = 2 * (n0 - 1);
-    let xs: Vec<f64> = (0..nf).map(|i| (i as f64 + 0.5 - 0.5 * nf as f64) * hf).collect();
-    let mut one = Fluid1d::new(eos, hf, false, xs.iter().map(|&x| { let q = left([x, 0.0, 0.0]); Prim { rho: q[0], v: q[1], p: q[4] } }).collect());
-    for _ in 0..2 * steps {
-        one.step(0.5 * dt).unwrap();
+        let reference = |x: f64| one.q[((x / hf + 0.5 * nf as f64).floor() as usize).min(nf - 1)].rho;
+        // along the row of cells just above the axis
+        let row = |f: &CellFluid| -> Vec<(f64, f64)> {
+            let j = f.nc / 2;
+            (f.ghost()..f.nc - f.ghost()).map(|i| { let q = f.idx(i, j, j); (f.centre_of(q)[0], f.q[q][0]) }).collect()
+        };
+        let fine_row = row(&r.fluids[1][0]);
+        let err = |pts: &[(f64, f64)], from: f64, to: f64| {
+            let sel: Vec<f64> = pts.iter().filter(|(x, _)| *x > from && *x < to).map(|(x, v)| (v - reference(*x)).abs()).collect();
+            sel.iter().sum::<f64>() / sel.len() as f64
+        };
+        let (lo, hi) = (fine_row[0].0, fine_row.last().unwrap().0);
+        // the coarse run compared at the fine cells' positions (its cell holding each)
+        let coarse_at = |x: f64| { let f = &c.fluids[0][0]; f.q[f.cell_at([x, 0.5 * f.h, 0.5 * f.h]).unwrap()][0] };
+        let coarse_pts: Vec<(f64, f64)> = fine_row.iter().map(|(x, _)| (*x, coarse_at(*x))).collect();
+        let (e_ref, e_coarse) = (err(&fine_row, lo, hi), err(&coarse_pts, lo, hi));
+        // the shock: the first cell from the right whose density exceeds the mean of the states on either side
+        // the shock: the rightmost cell above the mean of the pre-shock density (1) and the density on the box's left edge
+        let shock = |pts: &[(f64, f64)]| pts.iter().rev().find(|(_, v)| *v > 0.5 * (1.0 + pts[0].1)).map(|p| p.0);
+        let ref_pts: Vec<(f64, f64)> = fine_row.iter().map(|(x, _)| (*x, reference(*x))).collect();
+        let (s_ref, s_one) = (shock(&fine_row).unwrap(), shock(&ref_pts).unwrap());
+        // upstream of the box: refined against one level
+        // (left of the box's active cells, where the shocked gas flows in and a reflection would run back)
+        let up_r = row(&r.fluids[0][0]).into_iter().filter(|(x, _)| *x < lo).collect::<Vec<_>>();
+        let up_c = row(&c.fluids[0][0]).into_iter().filter(|(x, _)| *x < lo).collect::<Vec<_>>();
+        let refl = up_r.iter().zip(&up_c).map(|(a, b)| (a.1 - b.1).abs()).sum::<f64>() / up_r.len() as f64;
+        let e_up = err(&up_c, -1.0, lo);
+        println!("shock tube into a refined box, prolongation {}: mean |ρ − ρ_1D| in the box {e_ref:.4} refined, {e_coarse:.4} one coarse level; shock at x = {s_ref:.4} (1D fine: {s_one:.4}); upstream: refined − coarse {refl:.2e}, coarse error {e_up:.4}", how.name());
+        assert!(e_ref < 0.75 * e_coarse, "{e_ref} vs {e_coarse}");
+        assert!((s_ref - s_one).abs() <= 1.5 * hf, "shock at {s_ref}, 1D {s_one}");
+        assert!(refl < 0.2 * e_up, "{refl} vs {e_up}");
+        assert!(r.fluids.iter().flatten().all(|f| f.q.iter().all(|q| q[0] > 0.0 && q[4] > 0.0)), "positive density and pressure");
     }
-    let reference = |x: f64| one.q[((x / hf + 0.5 * nf as f64).floor() as usize).min(nf - 1)].rho;
-    // along the row of cells just above the axis
-    let row = |f: &CellFluid| -> Vec<(f64, f64)> {
-        let j = f.nc / 2;
-        (f.ghost()..f.nc - f.ghost()).map(|i| { let q = f.idx(i, j, j); (f.centre_of(q)[0], f.q[q][0]) }).collect()
-    };
-    let fine_row = row(&r.fluids[1][0]);
-    let err = |pts: &[(f64, f64)], from: f64, to: f64| {
-        let sel: Vec<f64> = pts.iter().filter(|(x, _)| *x > from && *x < to).map(|(x, v)| (v - reference(*x)).abs()).collect();
-        sel.iter().sum::<f64>() / sel.len() as f64
-    };
-    let (lo, hi) = (fine_row[0].0, fine_row.last().unwrap().0);
-    // the coarse run compared at the fine cells' positions (its cell holding each)
-    let coarse_at = |x: f64| { let f = &c.fluids[0][0]; f.q[f.cell_at([x, 0.5 * f.h, 0.5 * f.h]).unwrap()][0] };
-    let coarse_pts: Vec<(f64, f64)> = fine_row.iter().map(|(x, _)| (*x, coarse_at(*x))).collect();
-    let (e_ref, e_coarse) = (err(&fine_row, lo, hi), err(&coarse_pts, lo, hi));
-    // the shock: the first cell from the right whose density exceeds the mean of the states on either side
-    // the shock: the rightmost cell above the mean of the pre-shock density (1) and the density on the box's left edge
-    let shock = |pts: &[(f64, f64)]| pts.iter().rev().find(|(_, v)| *v > 0.5 * (1.0 + pts[0].1)).map(|p| p.0);
-    let ref_pts: Vec<(f64, f64)> = fine_row.iter().map(|(x, _)| (*x, reference(*x))).collect();
-    let (s_ref, s_one) = (shock(&fine_row).unwrap(), shock(&ref_pts).unwrap());
-    // upstream of the box: refined against one level
-    // (left of the box's active cells, where the shocked gas flows in and a reflection would run back)
-    let up_r = row(&r.fluids[0][0]).into_iter().filter(|(x, _)| *x < lo).collect::<Vec<_>>();
-    let up_c = row(&c.fluids[0][0]).into_iter().filter(|(x, _)| *x < lo).collect::<Vec<_>>();
-    let refl = up_r.iter().zip(&up_c).map(|(a, b)| (a.1 - b.1).abs()).sum::<f64>() / up_r.len() as f64;
-    let e_up = err(&up_c, -1.0, lo);
-    println!("shock tube into a refined box: mean |ρ − ρ_1D| in the box {e_ref:.4} refined, {e_coarse:.4} one coarse level; shock at x = {s_ref:.4} (1D fine: {s_one:.4}); upstream: refined − coarse {refl:.2e}, coarse error {e_up:.4}");
-    assert!(e_ref < 0.75 * e_coarse, "{e_ref} vs {e_coarse}");
-    assert!((s_ref - s_one).abs() <= 1.5 * hf, "shock at {s_ref}, 1D {s_one}");
-    assert!(refl < 0.2 * e_up, "{refl} vs {e_up}");
 }
 
 /// A TOV star (K = 100, Γ = 2, ρ_c = 1.28e-3) on fixed boxes centred on it, Cowling, to `t_end`: the largest
@@ -187,8 +191,12 @@ fn tov_drift(boxes: &[Vec<(usize, f64, [f64; 3])>], t_end: f64) -> (f64, f64, f6
 }
 
 fn tov_drift_with(boxes: &[Vec<(usize, f64, [f64; 3])>], t_end: f64, scheme: crate::hydro::fluid_scheme::FluidScheme) -> (f64, f64, f64) {
+    tov_drift_prolonged(boxes, t_end, scheme, Prolongation::Minmod)
+}
+
+fn tov_drift_prolonged(boxes: &[Vec<(usize, f64, [f64; 3])>], t_end: f64, scheme: crate::hydro::fluid_scheme::FluidScheme, how: Prolongation) -> (f64, f64, f64) {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
-    let mut f = FluidTree::new(tree(boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+    let mut f = FluidTree::new(tree(boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme).with_prolongation(how), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
     let (rho0, m0) = (f.density_at([0.0; 3]), f.rest_mass());
     let dt = 0.25 * boxes[0][0].1;
     let mut dev = 0.0f64;
@@ -316,6 +324,30 @@ fn a_tov_star_on_refined_levels_with_the_higher_order_schemes() {
         devs.push(d);
     }
     assert!(devs[1] < devs[0] && devs[3] < devs[0], "{devs:?}");
+}
+
+/// The MC prolongation (`[fluid] prolongation = "mc"`, the run files' default since 0.10) against minmod (before) on
+/// the static TOV star (Cowling) on two levels (h = 0.5, 0.25 at the centre) to t = 5, MC–HLLE and WENO-Z–HLLC with
+/// the positivity limiter: the star stays in equilibrium (central density within 5 %, rest mass to 10⁻³) and its
+/// central density drifts no more than with minmod (within 10 %). Measured 19 Dec 2026: the same to four digits
+/// with either (MC–HLLE 8.077e-4, rest mass −3.6e-6; WENO-Z 2.715e-4, −8.2e-5): the box's faces lie inside the star
+/// at r = 5, but nothing changes near the centre by t = 5. About three minutes with 4 threads.
+#[test]
+#[ignore = "about three minutes; run with --ignored"]
+fn a_tov_star_on_refined_levels_with_the_mc_prolongation() {
+    use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    let o = [0.0; 3];
+    let boxes = vec![vec![(41, 0.5, o)], vec![(41, 0.25, o)]];
+    for scheme in [FluidScheme::default(), FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }] {
+        let mut devs = Vec::new();
+        for how in [Prolongation::Minmod, Prolongation::Mc] {
+            let (d, m0, m1) = tov_drift_prolonged(&boxes, 5.0, scheme, how);
+            println!("TOV Cowling, two levels h = 0.5, 0.25, to t = 5, {}+{}, prolongation {}: max |ρ_c/ρ_c(0) − 1| = {d:.3e}, rest mass {m0:.6} → {m1:.6} ({:.1e})", scheme.reconstruction.name(), scheme.riemann.name(), how.name(), m1 / m0 - 1.0);
+            assert!(d < 0.05 && (m1 / m0 - 1.0).abs() < 1e-3);
+            devs.push(d);
+        }
+        assert!(devs[1] <= 1.1 * devs[0], "{}: MC {} against minmod {}", scheme.reconstruction.name(), devs[1], devs[0]);
+    }
 }
 
 /// Refluxing stays exact with the 4 ghost layers of the higher-order schemes: on flat space a blob crossing a fine

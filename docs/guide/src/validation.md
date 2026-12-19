@@ -78,9 +78,9 @@ the GPU's own errors must show the same order. Measured on 19 December 2026 (lap
 |---|---|---|---|---|---|
 | single-grid fluid (`Fluid3d`), MC | oblique density wave, ρ = 1 + 0.2 sin(π(x + y − 0.5t)), v = (0.3, 0.2, 0.1) | 17, 33, 65 points per side | 1.71, 2.10 | 2 | `solver/tests/convergence_fluid_wave.rs` |
 | single-grid fluid, WENO-Z | the same, Δt ∝ h^5/3 | 17, 33, 65 | 8.21, 5.33 | 5 | the same |
-| refinement-tree fluid (`FluidTree`), one level, MC / WENO-Z | the same | 17, 33, 65 | 1.47, 2.10 / 10.2, 5.92 | 2 / 5 | the same |
-| refinement-tree fluid through a refined box, MC | the same, the wave crossing the box's faces | 17, 33, 65 | 1.64, 2.11 | 2 | the same |
-| refinement-tree fluid through a refined box, WENO-Z | the same | 17, 33, 65 | 4.10, **1.47** | 2 (the interface) | the same |
+| refinement-tree fluid (`FluidTree`), one level, MC / WENO-Z | the same, from the cell means and against them | 17, 33, 65 | 1.46, 2.10 / 10.2, 5.92 | 2 / 5 | the same |
+| refinement-tree fluid through a refined box, MC | the same, the wave crossing the box's faces (MC prolongation) | 17, 33, 65 | 1.70, 2.19 | 2 | the same |
+| refinement-tree fluid through a refined box, WENO-Z | the same | 17, 33, 65 | 6.05, 2.21 (minmod prolongation: **1.45**) | 2 (the interface) | the same |
 | curved-spacetime fluxes and sources | Michel accretion onto a Schwarzschild black hole (Kerr–Schild, spacetime fixed, excision inside 1.5 M), ρ in 2.2 M ≤ r ≤ 3.6 M | h = M/2, M/4, M/8 | 2.26, 2.04 | 2 | `solver/tests/convergence_michel.rs` |
 | GRMHD, constrained transport | circularly polarised Alfvén wave (Del Zanna et al. 2007) along (1, 2, 0)/√5, periodic, half a period | 24×12, 48×24, 96×48 cells | 2.61, 2.19 | 2 | `mhd::tests::oblique` |
 | GRMHD on the refinement tree | the same wave in 3D, to t = 0.2 | 17, 33, 65 | 2.65, 2.35 | 2 | `solver/tests/convergence_alfven_tree.rs` |
@@ -99,10 +99,22 @@ nine minutes together.
 
 What the table shows that was not known before (findings of these tests):
 
-- **Through a refined box, WENO-Z converges at 1.5, not 2.** Once the grids resolve the wave the error is the
-  coarse–fine interface's (at 65 points 6.7 × 10⁻⁶, against 4.1 × 10⁻⁹ on one level). The likely cause is the minmod
-  limiter of the prolongation into the box's ghost cells, which flattens the slopes near the wave's extrema (first
-  order there). With MC the interior error, ten times larger at these resolutions, hides it.
+- **Through a refined box, WENO-Z converged at 1.5, not 2** (fixed in 0.10). Once the grids resolve the wave the
+  error is the coarse–fine interface's (at 65 points 6.7 × 10⁻⁶, against 4.1 × 10⁻⁹ on one level). Two causes,
+  found by replacing one operator at a time with the exact solution. First, the minmod prolongation into the box's
+  ghost cells: its slopes are one-sided wherever the two differences differ, which leaves an O(h²) error with a
+  large, non-smooth coefficient (with the cells started from their means: 1.45). The MC prolongation with AMReX's
+  range limiter, the run files' default since 0.10 (`[fluid] prolongation`, see [Fluids](fluids.md)), gives 2.21
+  and an error five times smaller (L1 at 65 points 9.9 × 10⁻⁷, against 5.0 × 10⁻⁶ with minmod). Second, the test itself: it started the
+  cells from the wave's value at their centres, and for centre values the restriction (the mean of eight children)
+  is itself an O(h²) step, which held the order at 1.7–1.8 whatever the prolongation; the tree's cells hold cell
+  means, and the test now starts and measures them so. With MC the interior error, ten times larger at these
+  resolutions, hid the interface.
+  Nothing got worse elsewhere: the shock tube into a refined box (`a_shock_tube_crosses_a_refined_box`) has half
+  the error in the box with MC (mean |ρ − ρ_1D| 0.038 against 0.073), the shock where the fine 1D solution has it
+  (one fine cell ahead with minmod), and a reflection upstream at 3 % of the coarse run's own error (1 % with
+  minmod); the static TOV star on two levels to t = 5 keeps its central density and rest mass the same to four
+  digits with either prolongation (`a_tov_star_on_refined_levels_with_the_mc_prolongation`).
 - **Mignone–Bodo problem 1 with WENO-Z converges at 0.5 in L1**, below the 5/6 of a contact: the fifth-order
   reconstruction oscillates behind the two strong shocks, and the start-up error where the flows collide decays
   slowly. MC converges at 0.71.

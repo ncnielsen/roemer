@@ -94,6 +94,35 @@ All notable changes are recorded here. The format follows
     star case (`studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml`; its references unchanged) and
     the CPU analogue of the benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`, whose recorded
     "today's default" was the reset). The benchmark's run files already set `"keep_density"`.
+- **`[fluid] prolongation = "mc"` is the default of refined fluid runs** (a change of the numerics; D30 finding of
+  19 Dec 2026). The ghost cells of a refined box (at every Runge–Kutta stage) and the cells a box gains when it
+  moves or is rebuilt are filled from the parent with monotonized-central (MC) slopes, scaled down together by one
+  factor so that no child leaves the range of the parent cell and its 26 neighbours: the conservative linear
+  interpolation of AMReX (`AMReX_MFInterp_3D_C.H`, `mf_cell_cons_lin_interp_mcslope`). The minmod slopes before
+  (Athena++'s prolongation) are one-sided wherever the two differences differ, which left an O(h²) error with a
+  large, non-smooth coefficient in the ghost cells: an oblique wave through a refined box converged at 1.45 with
+  WENO-Z (`convergence_fluid_wave`), now 2.21. Still conservative (the eight children average to the parent, so
+  refluxing and ∫ D, ∫ D Y_e, S_i, τ stay exact to round-off) and positive (no child below the smallest
+  neighbour). The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. Fluids on one
+  level are unaffected. `[fluid] prolongation = "minmod"` gives the earlier numerics bit for bit.
+  - The library's default is unchanged (`fluid_options::FluidOptions::new` keeps minmod, as for the atmosphere);
+    `FluidOptions` has a new public field `prolongation` (`fluid_cells::Prolongation::{Minmod, Mc}`, re-exported as
+    `fluid_options::Prolongation`) and the builder `with_prolongation`; `CellFluid` and `Fluid3d` a public field
+    `prolongation`. `runfile::EvolutionSpec` has new public fields `prolongation` and `prolongation_given` and the
+    method `prolongation_0_9`. The GPU's `fc_ghosts` kernel takes the mode (its last argument) and computes MC with
+    the processor's operations in their order (bit for bit, emulated tests).
+  - Checkpoint identity: version 2 names `prolongation = "mc"` of a refined fluid run only (the identities of runs
+    with minmod, all those before 0.10, are unchanged); version 1 and `EvolutionSpec`'s `Debug` read the file as
+    0.9 did. `solver/tests/golden/identity_v2.txt` is re-recorded for the refined star files without the key and the
+    `fluid:*` files (two levels), and only for them (the hash of each with minmod is the recorded one).
+  - Resuming: a run file without the key that resumes its own checkpoint written with minmod (a 0.9 checkpoint, or
+    one of a 0.10 build whose identity has no `prolongation`) continues with minmod, with a line in the log
+    (`run::resume::as_started`, which now handles both changed defaults).
+  - Run files that must keep their recorded numbers set `prolongation = "minmod"`: the golden corpus's five refined
+    star cases (`solver/tests/golden/mod.rs`; digests and fixtures unchanged) and the CPU analogue of the merger
+    benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`). The release integration test has no
+    refined fluid case. The merger benchmark's run files (`bns_g2_45km_*.toml`) don't name the key and
+    take MC; a checkpoint of theirs written before continues with minmod.
 - **Einstein parameters as types** (interface cleanup B6): `z4c::Z4cParams` is now `{ formulation, damping, gauge,
   ko_shift_weight }`. `Scheme` is renamed `Formulation` (`z4c::Scheme` stays one release as a deprecated alias), κ₁
   and κ₂ are `Damping { kappa1, kappa2 }`, and the five booleans `evolve_lapse`, `harmonic`, `evolve_shift`,
@@ -263,6 +292,36 @@ All notable changes are recorded here. The format follows
   - New public module `convergence`: the exact solutions (entropy wave, Michel flow, Kerr–Schild Schwarzschild,
     Alfvén wave, the synthetic table, the TOV layout and the frequency fit), shared by the processor's and the GPU's
     tests.
+- **Out-of-core refinement trees for stars on the GPU** (roadmap 0.10: "large merger runs fit one graphics card and an
+  ordinary PC's memory"; ported from the unmerged branch `feat/out-of-core-trees` onto the one run loop and the
+  refined fluid tree with the magnetic field, the table's Y_e and temperature, leakage and M1). `[device]
+  out_of_core = "auto"` (format 3; with `kind = "gpu"`, stars on refinement trees) pools the Runge–Kutta work arrays,
+  the states boxes keep for their children's ghost cells, the flux registers and the evolving spacetime's cell
+  metric, so they exist once per level instead of once per box, and when the tree still does not fit the card keeps
+  its coarse boxes in pinned host memory: a plan (module `run::residency`) keeps the boxes that step most often on the
+  card, the finest level first, while its estimate fits the budget (the card's free memory less 1 GB, or
+  `memory_budget_gb`), and is made again whenever boxes move or merge. A box in host memory is copied onto the card
+  for its step, for its children's steps (its states before and after its step), for the restriction and refluxing
+  into it and for its primitives; only what changed goes back. Same kernels in the same order: the results equal
+  in-core and the processor's bit for bit, and checkpoints are unchanged (the keys are outside the checkpoint
+  identity), so a run resumes with or without them. Without the key every run is as before. `roemer check` reports
+  the plan at the start and after the chains' boxes merge, with the streaming it estimates per coarse step; the
+  run's log names the plan at the start and whenever it changes, and at the end what was streamed. Vacuum trees
+  (`GpuRefinedTree`) are not yet ported (the key is refused for them). Tests: GR34 (the frontier physics, table, M1
+  and the field coupled to Z4c, on three levels whose chain boxes move and merge: in-core, out of core with every box
+  on the card, a mixed plan and every box in host memory, every value equal to the processor's after every step),
+  GR35 (the memory estimate equals what the emulated card allocates, before and after the merger; out of core the
+  peak stays within the plan), GR36 (the frontier combination from a run file with the key, three budgets, stopped
+  and resumed, output equal to the processor's), the planner and the run-file keys. The `emulate` feature now models
+  copies to and from pinned host memory as asynchronous (a download reaches host memory only at a synchronize) and
+  fills the pool's buffers with NaN, and counts the bytes the emulated card holds.
+- **`roemer check`'s GPU memory of refined fluid runs counts every buffer** (it missed the table's Y_e and
+  temperature, the M1 radiation, its registers and work arrays, the field's vertex metric, the table itself and the
+  driver's context): for the frontier study's coarse run it said 11.5 GB where the RTX 4090 showed 16.4 GB at the
+  start; it now says 16.4 GB (16.0 GB of buffers and table, 0.4 GB context), and 23.7 GB after the stars' finest
+  boxes merge into one of 137³ (24.2 GB at the merger itself, where in-core the old boxes still exist while the new
+  one is made), close to the card's 24 GiB; that run stopped there (t = 2792), out of the card's memory. With `out_of_core = "auto"` the merged layout needs about
+  20.35 GB of buffers with every box on the card and nothing streamed (see the guide's "Refinement trees larger than the card").
 - **The frontier study's gaps** (`studies/frontier-bns`, Wen et al. 2026, arXiv:2605.30548):
   - `[neutrinos]` (M1 and leakage) with `[initial_data] kind = "fuka"` and a tabulated `[fluid.eos]` (refused
     before: only `tov` and `stars` were accepted). The cells start in the table's cold β-equilibrium at its
@@ -679,6 +738,13 @@ All notable changes are recorded here. The format follows
   so (comments only; no key changed). The entries below are left as written.
 
 ### Fixed
+- Refined fluids: the coarse–fine interface converges at second order with the fifth-order reconstructions (the
+  MC prolongation, now the run files' default; see Breaking). With the minmod prolongation an oblique wave through
+  a refined box converged at 1.45–1.47 with WENO-Z, below the 2 of the interface's operators (D30 finding of
+  19 Dec 2026). The convergence test now starts the tree's cells with the wave's cell means and measures against
+  them (`convergence::wave_tree`, `wave_error_tree`, `EntropyWave::cell_mean`): with centre values the restriction
+  (the mean of eight children) is itself an O(h²) step and set the order whatever the prolongation (1.68–1.83 for
+  every prolongation tried). Measured: WENO-Z 2.21 (asserted above 1.8), MC 2.19 (was 2.11).
 - GPU: the cell a failed primitive recovery names ("con2prim failed inside the matter …, first at (x, y, z)") is
   now the one the processor names on a real card too. The kernels kept whichever failing thread wrote first, so a
   card running cells in parallel could name another failing cell than the processor and the emulator, which meet
