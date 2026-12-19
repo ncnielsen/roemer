@@ -1,7 +1,7 @@
 //! What the loop evolves: the [`System`] trait and what it hands to observers and controllers.
 
 use super::Env;
-use crate::checkpoint::{Checkpoint, Section};
+use crate::run::checkpoint::{Checkpoint, Section};
 
 /// The kinds of system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,30 +56,39 @@ impl Need {
 }
 
 /// A step or a controller that failed. `result`, when given, is written as the output's `result` attribute (and
-/// the output written) before the loop returns `message` as its error; without it the error is returned as it is.
+/// the output written) before the loop returns `error`; without it the error is returned as it is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StepFailure {
-    pub message: String,
+    pub error: crate::Error,
     pub result: Option<String>,
-    /// The box named by the failure, when the system knows it (not parsed from the message).
+    /// The box named by the failure, when the system knows it ([`crate::Error::offending_box`], not parsed from
+    /// the message).
     pub offending_box: Option<(usize, usize)>,
 }
 
 impl StepFailure {
     /// An error returned as it is (no `result` attribute, the output not written).
-    pub fn raw(message: impl Into<String>) -> Self {
-        Self { message: message.into(), result: None, offending_box: None }
+    pub fn raw(error: impl Into<crate::Error>) -> Self {
+        let error = error.into();
+        Self { offending_box: error.offending_box(), error, result: None }
     }
 
     /// An error recorded in the output's `result` attribute.
-    pub fn recorded(message: impl Into<String>, result: impl Into<String>) -> Self {
-        Self { message: message.into(), result: Some(result.into()), offending_box: None }
+    pub fn recorded(error: impl Into<crate::Error>, result: impl Into<String>) -> Self {
+        let error = error.into();
+        Self { offending_box: error.offending_box(), error, result: Some(result.into()) }
     }
 }
 
 impl From<String> for StepFailure {
     fn from(m: String) -> Self {
         Self::raw(m)
+    }
+}
+
+impl From<crate::Error> for StepFailure {
+    fn from(e: crate::Error) -> Self {
+        Self::raw(e)
     }
 }
 
@@ -134,7 +143,7 @@ pub enum SystemView<'a> {
     Star(&'a super::systems::point_star::PointStar),
     FluidTree(&'a super::systems::fluid_tree::FluidTreeSystem),
     Grid(super::systems::single_grid::GridView<'a>),
-    /// A system defined outside `run/` (the GH system of 0.11, `crate::gh::run`): observers downcast it.
+    /// A system defined outside `run/` (the GH system of 0.11, `crate::spacetime::gh::run`): observers downcast it.
     Ext(&'a dyn std::any::Any),
 }
 
@@ -157,10 +166,10 @@ pub trait System {
     fn quick_finite(&self) -> bool;
     /// Where the state a checkpoint holds is not finite: `Some(where)` (may be empty), else `None`.
     fn non_finite(&self) -> Option<String>;
-    /// The message (and the output's `result`) when [`Self::quick_finite`] fails, after anything the system records
+    /// The error (its message also the output's `result`) when [`Self::quick_finite`] fails, after anything the system records
     /// for it (a failure snapshot).
-    fn on_non_finite(&mut self, env: &mut Env) -> String {
-        format!("non-finite state at t = {}", env.t)
+    fn on_non_finite(&mut self, env: &mut Env) -> crate::Error {
+        crate::Error::numerics(format!("non-finite state at t = {}", env.t))
     }
     /// The checkpoint sections of the state (`tree.*`, `fluid.*`, `grid.*`).
     fn save(&mut self) -> Result<Vec<Section>, String>;

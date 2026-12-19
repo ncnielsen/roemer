@@ -11,10 +11,10 @@
 //!
 //! `cargo test --release -p numerical-relativity --test convergence_boson_star -- --nocapture`
 
-use numerical_relativity::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
-use numerical_relativity::complex_scalar::{ComplexScalarField, Potential, CS_FIELDS, CS_PHI, CS_PI, CS_PSI};
-use numerical_relativity::z4c::{Z4cParams, Z4C_FIELDS};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
+use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential, CS_FIELDS, CS_PHI, CS_PI, CS_PSI};
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::f64::consts::PI;
 use std::sync::Arc;
 
@@ -94,7 +94,7 @@ fn plane_wave_error(n: usize) -> f64 {
             }
         }
     }
-    let params = Z4cParams::default().with_damping(0.0, 0.0).with_gauge(numerical_relativity::z4c::Gauge::frozen());
+    let params = Z4cParams::default().with_damping(0.0, 0.0).with_gauge(numerical_relativity::spacetime::z4c::Gauge::frozen());
     let dt = 0.25 * h;
     let steps = (0.5 * PI / w / dt).round() as usize;
     for _ in 0..steps {

@@ -26,7 +26,7 @@ Any matter fields follow them at every grid point.
 ## Names, and their Einstein Toolkit counterparts
 
 Every quantity has a symbol (as in the equations) and a name in the code: a field index
-constant in `numerical_relativity::z4c` for evolved variables, otherwise the function or struct
+constant in `numerical_relativity::spacetime::z4c` for evolved variables, otherwise the function or struct
 field that provides it. If you're used to the Einstein Toolkit's names, the last column gives them; they
 were checked against the thorns' `interface.ccl` files (McLachlan `ML_BSSN` and `ML_CCZ4`,
 `ADMBase`, `TmunuBase`).

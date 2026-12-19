@@ -12,7 +12,7 @@ massive they are. Each section shows the library calls; in a run file the same t
 
 ## Initial data: punctures
 
-Black holes start out as punctures. `numerical_relativity::punctures` provides conformally flat black-hole
+Black holes start out as punctures. `numerical_relativity::initial_data::punctures` provides conformally flat black-hole
 data for the moving-puncture method, in two kinds:
 
 - **Brill–Lindquist** (`brill_lindquist`): black holes at rest, γ_ij = ψ⁴δ_ij with
@@ -30,8 +30,8 @@ Here's a single spinning black hole, solved and loaded onto a grid:
 
 ```rust,no_run
 # fn main() -> Result<(), String> {
-use numerical_relativity::punctures::{BowenYork, BowenYorkData, InitialLapse, staggered};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::initial_data::punctures::{BowenYork, BowenYorkData, InitialLapse, staggered};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 let (n, h) = (97, 1.0 / 6.0);
 let p = vec![BowenYork { mass: 1.0, position: staggered([0.0; 3], h), momentum: [0.0; 3], spin: [0.0, 0.0, 0.2] }];
@@ -54,7 +54,7 @@ A few things are worth knowing when you set up your own:
 
 > On the 0.7 branch; not yet released.
 
-`numerical_relativity::two_punctures::TwoPunctures` solves the same puncture equation for one or
+`numerical_relativity::initial_data::two_punctures::TwoPunctures` solves the same puncture equation for one or
 two Bowen–York punctures (any masses, momenta and spins) once, on all of space, to round-off,
 independently of the evolution grid. It follows Ansorg, Brügmann & Tichy 2004 (the "TwoPunctures"
 method):
@@ -73,9 +73,9 @@ method):
 
 ```rust,no_run
 # fn main() -> Result<(), String> {
-# let mut tree = numerical_relativity::z4c_grid::Z4cGrid::new(33, 1.0, numerical_relativity::z4c_grid::Z4cBoundary::Sommerfeld);
-use numerical_relativity::punctures::{BowenYork, InitialLapse};
-use numerical_relativity::two_punctures::{SpectralResolution, TwoPunctures};
+# let mut tree = numerical_relativity::spacetime::z4c_grid::Z4cGrid::new(33, 1.0, numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
+use numerical_relativity::initial_data::punctures::{BowenYork, InitialLapse};
+use numerical_relativity::initial_data::two_punctures::{SpectralResolution, TwoPunctures};
 
 let p = [
     BowenYork { mass: 0.483, position: [3.257, 0.0, 0.0], momentum: [0.0, 0.133, 0.0], spin: [0.0; 3] },
@@ -94,7 +94,7 @@ the optional keys `n_a`, `n_b`, `n_phi` set the resolution (4–64 each; the pre
 
 ### Thin-sandwich data (`xcts`)
 
-`numerical_relativity::xcts` (since release 0.8) solves the extended conformal thin-sandwich equations for the
+`numerical_relativity::initial_data::xcts` (since release 0.8) solves the extended conformal thin-sandwich equations for the
 same punctures, or for general free data and matter. It returns the lapse and shift of a quasi-equilibrium
 slice together with the constraint-satisfying data. See [Initial data](initial-data.md).
 
@@ -142,7 +142,7 @@ runs the R1 binary of that paper this way.
 ## Mesh refinement
 
 Nested boxes let the grid be fine near the black holes and coarse far away.
-`numerical_relativity::refinement::Refined` evolves them:
+`numerical_relativity::mesh::refinement::Refined` evolves them:
 - **Geometry:** concentric cubes, each with half its parent's spacing and n ≡ 1 (mod 4) points.
   The coarsest level has the outer radiative boundary.
 - **Time stepping (Berger–Oliger):** a level takes two steps per parent step.
@@ -151,8 +151,8 @@ Nested boxes let the grid be fine near the black holes and coarse far away.
   they overlap.
 
 ```rust,no_run
-use numerical_relativity::refinement::{nested_cubes, Refined};
-use numerical_relativity::punctures::{brill_lindquist, InitialLapse, Puncture};
+use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
+use numerical_relativity::initial_data::punctures::{brill_lindquist, InitialLapse, Puncture};
 
 let mut r = Refined::new(nested_cubes(49, 0.5, 3)); // h = 0.5, 0.25, 0.125
 r.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: [0.0625; 3] }], InitialLapse::PreCollapsed));
@@ -167,7 +167,7 @@ at 4th order. Refinement also runs on the GPU (`[device] kind = "gpu"` in run fi
 faster than eight processor threads on an RTX 4090.
 
 For several black holes, you'll want boxes around each one, and that's what
-`numerical_relativity::refinement_tree::RefinedTree` does: it holds several boxes per level.
+`numerical_relativity::mesh::refinement_tree::RefinedTree` does: it holds several boxes per level.
 `RefinedTree::puncture_layout` builds single boxes down to a chosen level and one chain of boxes per puncture
 below it, and `follow` moves each box toward the punctures it contains and merges boxes that would overlap.
 Stepping is the same Berger–Oliger scheme (a tree with one box per level steps to the same bits as `Refined`), and the
@@ -194,10 +194,10 @@ from tags (`[grid] adaptive = true` in run files, see "Run files"):
   are interpolated from their parent elsewhere (as when boxes move or merge).
 
 ```rust
-# fn regrid(tree: &mut numerical_relativity::refinement_tree::RefinedTree) -> Result<(), String> {
-use numerical_relativity::refinement_tree::{Criterion, RegridSettings};
+# fn regrid(tree: &mut numerical_relativity::mesh::refinement_tree::RefinedTree) -> Result<(), String> {
+use numerical_relativity::mesh::refinement_tree::{RefineCriterion, RegridSettings};
 
-let s = RegridSettings { criterion: Criterion::ChiGradient, threshold: 0.05, ..Default::default() };
+let s = RegridSettings { criterion: RefineCriterion::ChiGradient, threshold: 0.05, ..Default::default() };
 let star = |_level: usize, x: [f64; 3], _h: f64| x[0].hypot(x[1]).hypot(x[2]) < 2.0; // a user's tags
 tree.regrid(&s, Some(&star))?; // every few coarse steps
 # Ok(())
@@ -213,7 +213,7 @@ through the processor (the state is copied there and back), so the results equal
 ## Apparent horizons
 
 The apparent horizon is how you know a black hole is there, and how big it is.
-`numerical_relativity::horizon::find_horizon(grid, centre, r0, settings)` finds the outermost
+`numerical_relativity::analysis::horizon::find_horizon(grid, centre, r0, settings)` finds the outermost
 surface of zero expansion around `centre`. Start it outside the horizon, with radius `r0`.
 - **Method:** the surface is star-shaped and expanded in spherical harmonics up to `l_max`; a
   simplified fast flow finds it, and where the flow does not converge, Newton's method on the

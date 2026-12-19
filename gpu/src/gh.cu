@@ -222,8 +222,34 @@ __device__ void gh_rhs_point(const double* u, const double dg[3][10], const doub
     }
 }
 
+// GhGrid::set_shift_term at one point: + (β^i)² δ_i⁶u/(12h²) to ∂_t² of the first `second` fields (their ∂_t follow them).
+__device__ void gh_shift_term(const double* u, double* row, GhDims d, unsigned code, int ix, int iy, int iz, double i12h2, int second) {
+    const double* up = u + gh_nb(d, ix, iy, iz, 0, 0) * GH_NF;
+    double gxx = up[4], gxy = up[5], gxz = up[6], gyy = up[7], gyz = up[8], gzz = up[9];
+    double cxx = gyy * gzz - gyz * gyz;
+    double cxy = gxz * gyz - gxy * gzz;
+    double cxz = gxy * gyz - gxz * gyy;
+    double cyy = gxx * gzz - gxz * gxz;
+    double cyz = gxy * gxz - gxx * gyz;
+    double czz = gxx * gyy - gxy * gxy;
+    double idet = 1.0 / (gxx * cxx + gxy * cxy + gxz * cxz);
+    double b[3] = {(cxx * up[1] + cxy * up[2] + cxz * up[3]) * idet, (cxy * up[1] + cyy * up[2] + cyz * up[3]) * idet,
+                   (cxz * up[1] + cyz * up[2] + czz * up[3]) * idet};
+    for (int f = 0; f < second; f++) {
+        double s = 0.0;
+        for (int a = 0; a < 3; a++) {
+            if (gh_left(code, a) == 3 && gh_right(code, a) == 3) {
+#define V(k) u[gh_nb(d, ix, iy, iz, a, k) * GH_NF + f]
+                s += b[a] * b[a] * (V(3) - 6.0 * V(2) + 15.0 * V(1) - 20.0 * V(0) + 15.0 * V(-1) - 6.0 * V(-2) + V(-3));
+#undef V
+            }
+        }
+        row[second + f] += i12h2 * s;
+    }
+}
+
 // GhGrid::rhs for one point: zero on the band of a non-periodic grid (`band` points) and on excised points; the
-// radiative band is set by gh_radiative afterwards. prm[7] = ε_KO.
+// radiative band is set by gh_radiative afterwards. prm[7] = ε_KO, prm[8]: the shift term on or off.
 extern "C" __global__ void gh_rhs(const double* __restrict__ u, double* __restrict__ rhs, const unsigned* __restrict__ codes,
                                   int nx, int ny, int nz, int periodic, int band, double h, const double* __restrict__ prm) {
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -268,6 +294,7 @@ extern "C" __global__ void gh_rhs(const double* __restrict__ u, double* __restri
         }
     }
     gh_rhs_point(u + p * GH_NF, dg, ddg, dq, dhs, prm, row);
+    if (prm[8] != 0.0) gh_shift_term(u, row, d, code, ix, iy, iz, i12h2, 10);
     double eps_ko = prm[7];
     if (eps_ko != 0.0) {
         double scale = eps_ko / (64.0 * h);

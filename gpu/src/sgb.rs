@@ -1,11 +1,11 @@
 //! Scalar–Gauss–Bonnet gravity on the GPU (roadmap 5k; release 0.11): the grids and the refinement tree of
-//! [`crate::gh`] with the right-hand side of `numerical_relativity::sgb` (kernel in `sgb.cu`), equal to the processor's
+//! [`crate::gh`] with the right-hand side of `numerical_relativity::spacetime::sgb` (kernel in `sgb.cu`), equal to the processor's
 //! bit for bit.
 
 use crate::gh::{GpuGhGrid, GpuGhTree, Source};
-use numerical_relativity::gh::tree::GhTree;
-use numerical_relativity::gh::GhGrid;
-use numerical_relativity::sgb::grid::{SgbKernel, NF};
+use numerical_relativity::spacetime::gh::tree::GhTree;
+use numerical_relativity::spacetime::gh::GhGrid;
+use numerical_relativity::spacetime::sgb::grid::{SgbKernel, NF};
 
 /// The kernel source: gh.cu for 27 fields, then the right-hand side.
 pub const SGB_SRC: &str = concat!("#define GH_NF 27\n#define GH_FLAT_ONE 26\n", include_str!("gh.cu"), include_str!("sgb.cu"));
@@ -25,12 +25,12 @@ pub fn tree(t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<GpuGhTree, St
     GpuGhTree::with_source(t, &source(kernel, eps_ko, t.levels[0][0].grid.shift_term()))
 }
 
-/// The GPU for scalar–Gauss–Bonnet run files (`[device] kind = "gpu"`): pass to `numerical_relativity::sgb::run::run`.
+/// The GPU for scalar–Gauss–Bonnet run files (`[device] kind = "gpu"`): pass to `numerical_relativity::spacetime::sgb::run::run`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SgbGpu;
 
-impl numerical_relativity::sgb::run::SgbDevice for SgbGpu {
-    fn stepper(&self, t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<Box<dyn numerical_relativity::gh::run::GhStepper>, String> {
+impl numerical_relativity::spacetime::sgb::run::SgbDevice for SgbGpu {
+    fn stepper(&self, t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<Box<dyn numerical_relativity::spacetime::gh::run::GhStepper>, String> {
         Ok(Box::new(tree(t, kernel, eps_ko)?))
     }
 }
@@ -39,10 +39,10 @@ impl numerical_relativity::sgb::run::SgbDevice for SgbGpu {
 mod tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::gh::data::KerrSchild;
-    use numerical_relativity::gh::{Excision, GhBoundary};
-    use numerical_relativity::sgb::equations::MghParams;
-    use numerical_relativity::sgb::grid as sg;
+    use numerical_relativity::spacetime::gh::data::KerrSchild;
+    use numerical_relativity::spacetime::gh::{Excision, GhBoundary};
+    use numerical_relativity::spacetime::sgb::equations::MghParams;
+    use numerical_relativity::spacetime::sgb::grid as sg;
 
     fn same(label: &str, a: &[f64], b: &[f64]) {
         assert!(a.iter().all(|v| v.is_finite()), "{label}: the processor's values are not finite");

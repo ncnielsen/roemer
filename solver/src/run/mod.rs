@@ -2,23 +2,36 @@
 //!
 //! - [`drive::drive`] is **the** loop: checkpoints, GPU synchronisation, observers, controllers, the finiteness
 //!   checks, the output and the end of a run happen there, in one order, for every system.
-//! - [`System`] is what it evolves: [`systems::single_grid`] (the library's [`crate::simulation::Simulation`]),
+//! - [`System`] is what it evolves: [`systems::single_grid`] (the library's [`crate::run::simulation::Simulation`]),
 //!   [`systems::vacuum_tree`] (black holes on refinement boxes), [`systems::point_star`] (a star on one level) and
 //!   [`systems::fluid_tree`] (stars on refinement boxes).
 //! - [`Observer`]s measure (one per `[[observe]]`), [`Controller`]s act between steps (tracking, moving boxes,
 //!   regridding, excision, counters). Both keep their state in named checkpoint sections.
 //! - [`Clock`]: step `s` is at `t0 + s·dt`.
-//! - Checkpoints are the 0.10 container ([`crate::checkpoint`]); checkpoints of 0.9 are read through
-//!   [`crate::checkpoint::legacy`] ([`resume::open`]), and the first resume from one keeps a copy of it as
+//! - Checkpoints are the 0.10 container ([`crate::run::checkpoint`]); checkpoints of 0.9 are read through
+//!   [`crate::run::checkpoint::legacy`] ([`resume::open`]), and the first resume from one keeps a copy of it as
 //!   `<name>.ckpt.v09` (0.9 cannot read the new format).
 //!
 //! The behaviours that differed between the 0.9 loops are kept as each system's [`Policy`].
+//!
+//! Since 0.10 (interface review B9) this module also holds everything else about running: run files
+//! ([`runfile`], TOML), running one ([`runner`]), the extension registry ([`registry`], [`extension`]), checkpoints
+//! ([`checkpoint`]), the output file ([`output`]) and the library's own loop for your code
+//! ([`simulation::Simulation`] advancing an [`simulation::Evolver`]).
 
+pub mod checkpoint;
 pub mod clock;
 pub mod controller;
 pub mod drive;
+pub mod extension;
 pub mod observer;
+pub mod output;
+pub mod registry;
+pub mod residency;
 pub mod resume;
+pub mod runfile;
+pub mod runner;
+pub mod simulation;
 pub mod system;
 pub mod systems;
 
@@ -28,7 +41,7 @@ pub use drive::{drive, CkSpec, DriveSpec, Ending};
 pub use observer::{ObserveCx, Observer, ObserverSlot, Shared, SlotLayout};
 pub use system::{Need, Policy, Restore, StepFailure, System, SystemKind, SystemView};
 
-use crate::output::RunOutput;
+use crate::run::output::RunOutput;
 use std::path::PathBuf;
 use std::time::Instant;
 

@@ -12,13 +12,13 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
 use crate::Gpu;
-use numerical_relativity::gh::equations::NF;
-use numerical_relativity::gh::grid::BAND;
-use numerical_relativity::gh::stencils::FULL;
-use numerical_relativity::gh::tree::GhTree;
-use numerical_relativity::gh::{GhBoundary, GhGrid, GhParams};
-use numerical_relativity::refinement::RESTRICT_MARGIN;
-use numerical_relativity::sphere::axis_stencil;
+use numerical_relativity::spacetime::gh::equations::NF;
+use numerical_relativity::spacetime::gh::grid::BAND;
+use numerical_relativity::spacetime::gh::stencils::FULL;
+use numerical_relativity::spacetime::gh::tree::GhTree;
+use numerical_relativity::spacetime::gh::{GhBoundary, GhGrid, GhParams};
+use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
+use numerical_relativity::analysis::sphere::axis_stencil;
 
 /// The kernel source.
 pub const GH_SRC: &str = include_str!("gh.cu");
@@ -55,8 +55,10 @@ pub(crate) struct Source<'a> {
 }
 
 impl Source<'_> {
-    fn gh(p: &GhParams, eps_ko: f64) -> Self {
-        Self { src: GH_SRC, rhs: KERNELS[0], prm: packed(p, eps_ko).to_vec(), nf: NF }
+    fn gh(p: &GhParams, eps_ko: f64, shift_term: bool) -> Self {
+        let mut prm = packed(p, eps_ko).to_vec();
+        prm.push(f64::from(u8::from(shift_term)));
+        Self { src: GH_SRC, rhs: KERNELS[0], prm, nf: NF }
     }
 }
 
@@ -92,9 +94,6 @@ impl DevGrid {
     fn new(gpu: &Gpu, g: &GhGrid, nf: usize) -> Result<Self, String> {
         if g.nf() != nf {
             return Err(format!("these GPU kernels evolve {nf} fields, the grid has {}", g.nf()));
-        }
-        if nf == NF && g.shift_term() {
-            return Err("the GH kernels have no shift term yet (GhGrid::set_shift_term)".into());
         }
         let s = &gpu.stream;
         let len = g.raw().len();
@@ -257,7 +256,7 @@ pub struct GpuGhGrid {
 impl GpuGhGrid {
     /// Upload the grid (state, excision mask and refill lists).
     pub fn new(grid: &GhGrid, params: &GhParams, eps_ko: f64) -> Result<Self, String> {
-        Self::with_source(grid, &Source::gh(params, eps_ko))
+        Self::with_source(grid, &Source::gh(params, eps_ko, grid.shift_term()))
     }
 
     pub(crate) fn with_source(grid: &GhGrid, sys: &Source) -> Result<Self, String> {
@@ -366,7 +365,7 @@ fn restriction_tables(parent: &GhGrid, child: &GhGrid) -> (Vec<i64>, Vec<i64>) {
 impl GpuGhTree {
     /// Upload the tree (states, older states, masks, band and restriction tables).
     pub fn new(tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Self, String> {
-        Self::with_source(tree, &Source::gh(params, eps_ko))
+        Self::with_source(tree, &Source::gh(params, eps_ko, tree.levels[0][0].grid.shift_term()))
     }
 
     pub(crate) fn with_source(tree: &GhTree, sys: &Source) -> Result<Self, String> {
@@ -519,7 +518,7 @@ impl GpuGhTree {
     }
 }
 
-impl numerical_relativity::gh::run::GhStepper for GpuGhTree {
+impl numerical_relativity::spacetime::gh::run::GhStepper for GpuGhTree {
     fn step(&mut self, dt: f64) -> Result<(), String> {
         GpuGhTree::step(self, dt)
     }
@@ -531,12 +530,12 @@ impl numerical_relativity::gh::run::GhStepper for GpuGhTree {
     }
 }
 
-/// The GPU for GH run files (`[device] kind = "gpu"`): pass to `numerical_relativity::gh::run::run`.
+/// The GPU for GH run files (`[device] kind = "gpu"`): pass to `numerical_relativity::spacetime::gh::run::run`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GhGpu;
 
-impl numerical_relativity::gh::run::GhDevice for GhGpu {
-    fn stepper(&self, tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Box<dyn numerical_relativity::gh::run::GhStepper>, String> {
+impl numerical_relativity::spacetime::gh::run::GhDevice for GhGpu {
+    fn stepper(&self, tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Box<dyn numerical_relativity::spacetime::gh::run::GhStepper>, String> {
         Ok(Box::new(GpuGhTree::new(tree, params, eps_ko)?))
     }
 }
@@ -545,9 +544,9 @@ impl numerical_relativity::gh::run::GhDevice for GhGpu {
 mod tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::gh::data::{self, KerrSchild};
-    use numerical_relativity::gh::testbeds::{initial_grid, GhTestbed};
-    use numerical_relativity::gh::Excision;
+    use numerical_relativity::spacetime::gh::data::{self, KerrSchild};
+    use numerical_relativity::spacetime::gh::testbeds::{initial_grid, GhTestbed};
+    use numerical_relativity::spacetime::gh::Excision;
 
     fn same(label: &str, a: &[f64], b: &[f64]) {
         let bad = a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
@@ -641,5 +640,37 @@ mod tests {
             same(&format!("GH3 level {l}"), cpu.levels[l][0].grid.raw(), mirror.levels[l][0].grid.raw());
             assert_eq!(cpu.levels[l][0].grid.origin, mirror.levels[l][0].grid.origin);
         }
+    }
+
+    /// GH4: GH2's hole and GH3's tree with the shift term and a copy reach of 3: bit for bit.
+    #[test]
+    fn gh4_shift_term_bit_for_bit() {
+        if !gpu_available() {
+            println!("GH4 skipped: no GPU device");
+            return;
+        }
+        let ks = KerrSchild { mass: 1.0, spin: 0.5, position: [0.0; 3], velocity: [0.1, 0.05, 0.0] };
+        let p = GhParams { gamma0: 1.0, mu_l: 0.2, mu_s: 0.3, exponent: 0.5, velocity: ks.velocity };
+        let make = || {
+            let mut t = GhTree::nested(33, 0.8, 3, [0.0; 3], GhBoundary::Radiative).unwrap();
+            t.fill(|x| data::fields(&ks, 0.0, x));
+            t.set_copy_reach(3).unwrap();
+            t.set_shift_term(true);
+            t.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.2 })).unwrap();
+            t
+        };
+        let (mut cpu, mut back, mut off) = (make(), make(), make());
+        off.set_shift_term(false);
+        let mut gpu = GpuGhTree::new(&cpu, &p, 0.3).unwrap();
+        for _ in 0..3 {
+            cpu.step(0.2, &p, 0.3);
+            off.step(0.2, &p, 0.3);
+            gpu.step(0.2).unwrap();
+        }
+        gpu.download(&mut back).unwrap();
+        for l in 0..3 {
+            same(&format!("GH4 level {l}"), cpu.levels[l][0].grid.raw(), back.levels[l][0].grid.raw());
+        }
+        assert!(cpu.levels[2][0].grid.raw() != off.levels[2][0].grid.raw(), "the term does nothing");
     }
 }
