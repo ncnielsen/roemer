@@ -13,6 +13,9 @@
 //! - [`sgb`]: scalar–Gauss–Bonnet gravity in modified harmonic gauge (release 0.11).
 
 pub mod boundary;
+/// Cosmology in full GR: radiation, the FLRW gauge, Gaussian curvature perturbations and their induced
+/// gravitational waves on a periodic box (roadmap 7g).
+pub mod cosmology;
 pub mod gh;
 pub mod linear;
 pub mod matter;
