@@ -141,6 +141,14 @@ differences in flat space with λ = 0 (`solver/examples/mgh_symbol.rs`) has grow
 from KO 0.15; none at any KO if ∂_a² is also taken as the first difference twice, nor in harmonic gauge. At h = 1/512, 0.018/h = 9 per unit of time. So it is the
 differences, not the equations. All runs round holes used KO 0.5, the run files' default. S6 is repeated with KO 0.2 in both gauges.
 
+**S6, outcome (21:00).** With KO 0.2 no blow-up, but the modified gauge still grew with resolution (256 against 512: 0.82 to 1.02 from t = 1 to 3); with
+λ = 0 neither gauge does. The symbol with a constant ∂_i∂_jφ = 0.395 and λ = 0.025: exact derivatives, no growth; our differences, growth at KO 0.2, 0.25
+and 0.3, none at 0.4 and 0.5; at KO 0.5 growth starts at λ|∂∂φ| between 0.010 and 0.0125, at KO 1.0 between 0.02 and 0.03. Runs, 256 against 512, t = 1 and 3: KO 0.5 harmonic
+0.392, 0.503, modified 0.667, 0.714; KO 1.0 harmonic 0.291, 0.330, modified 0.5691, 0.5697. The criterion set before the KO 1.0 run (modified: no
+rise from t = 1 to 3) is **missed by 0.1 %**, within the curve's own fluctuations (0.560 to 0.574); whether that counts as reproduced is the Author's decision. Not
+tried: finer grids (the paper goes to 1/2048 against 1/4096), ∂_a² as the first difference twice, which has no growing modes in the symbol at any KO.
+The hole a₀ = 0, h = 0.1M at KO 1.0 against 0.5: ⟨φ⟩ differs by at most 0.33 % from 10M to 60M, the mass by 2e-5.
+
 ## Order of work
 
 1. S1–S3 (pointwise, no grid). 2. Grid, S4, S5. 3. S6. 4. Excised black hole on refined boxes, a₀ = 0 and then 0.7.

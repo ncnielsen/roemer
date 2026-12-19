@@ -34,7 +34,7 @@ Three things differ from the generalized harmonic runs:
   grows. The coupling raises the need: in flat space with a constant ∂_i∂_jφ, dissipation 0.5 keeps all waves from growing up to
   λ |∂_i∂_jφ| ≈ 0.01 and 1.0 up to 0.02, while with exact derivatives nothing grows there (`solver/examples/mgh_symbol.rs`). For
   λ = 0.07M² without spin, λ ∂_r²φ is about 0.011 on the horizon (decoupling limit), so such runs are close to that limit: if
-  one fails at a strong coupling, try `dissipation = 1.0` (not yet tried around a hole). Around a hole, runs with 0.1 fail within a few M at h = 0.1M.
+  one fails at a strong coupling, try `dissipation = 1.0`. At λ = 0.07M² without spin and h = 0.1M that changed the scalar on the horizon by at most 0.33 % between 10M and 60M. Around a hole, runs with 0.1 fail within a few M at h = 0.1M.
 
 The zone between `outer` and the horizon must be resolved. At spin 0.7 and h = 0.1M, a zone that ended 0.06M inside
 the horizon at the poles changed the scalar on the horizon by 5 %. Repeat a run with other radii to see their effect.
@@ -113,6 +113,22 @@ The result must not depend on where inside the horizon the coupling is switched 
 
 At h = 0.1M, 0.067M and 0.05M the first zone gives 0.1151, 0.1173 and 0.1160 at 60M: not a monotonic sequence, so no
 order of convergence and no error bar can be taken from it.
+
+## Growth of the shortest waves
+
+East & Ripley's Fig. 1 asks whether noise on flat space with a scalar wave (λ = 0.025 L²) grows faster on finer grids. The table gives the difference of
+∂_t g_ab between the grids L/256 and L/512 over its value at t = 0 (`gpu/examples/sgb_hyperbolicity.rs`); the paper does not state its dissipation.
+
+| Dissipation | harmonic gauge, t = L | t = 3L | modified gauge (0.2, 0.4), t = L | t = 3L |
+|---|---|---|---|---|
+| 0.1 | 0.880 | 1.764 | 7.45 | 2710 |
+| 0.2 | 0.607 | 0.961 | 0.817 | 1.020 |
+| 0.5 | 0.392 | 0.503 | 0.667 | 0.714 |
+| 1.0 | 0.291 | 0.330 | 0.569 | 0.570 |
+
+At 1.0 the paper's finding is reproduced: growth in harmonic gauge, practically none in the modified gauge. The paper's curves (read off its plot)
+lie lower, about 0.35 in the modified gauge at t = 3L, and fall slowly where ours stay level. At the default 0.5 a slow growth remains in the
+modified gauge. It comes from the differences at the shortest waves (see "More dissipation" above), not from the equations.
 
 ## What the tests show
 
