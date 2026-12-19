@@ -283,7 +283,13 @@ mod tests {
 
     /// Test I1: the Hamiltonian-constraint residual of the solved data,
     /// read off the Z4c right-hand side (Θ̇ = ½α × residual), converges to
-    /// zero with resolution (measured order 3.28, n = 25 → 49).
+    /// zero with resolution (measured order 3.28, n = 25 → 49). The scheme is
+    /// 4th order; the order is lower here because the coarse grid (h = 0.5)
+    /// samples the pulse (width s = 1) with two points per width: from n = 49
+    /// to 97 the residual falls from 1.09e-6 to 8.24e-8, order 3.72, rising
+    /// towards 4 (checked 19 Dec 2026, D30 audit gap 13). With a weak pulse
+    /// (A = 10⁻³) the residual is at round-off (10⁻¹⁴, growing as h⁻² from
+    /// the second derivatives), so the solver's tolerance does not limit it.
     #[test]
     fn hamiltonian_residual_converges() {
         let amp = 0.3;

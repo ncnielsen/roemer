@@ -148,7 +148,7 @@ Ordered by how much of the production physics lacks a convergence test on a know
 studies (neutron stars and mergers first) and by cost. Runtimes are estimates for one laptop core set (4C/8T, 3
 threads) or one RTX 4090.
 
-### 1. The production 3D fluid update has no smooth convergence test (Fluid3d, FluidTree; metric source terms)
+### 1. The production 3D fluid update has no smooth convergence test (Fluid3d, FluidTree; metric source terms) — **closed 19 Dec 2026** (see the end)
 
 The only smooth-flow orders (MC 2, PPM 2.3, WENO-Z/MP5 5) come from a 1D flat-space test harness (`Line` in
 `fluid_scheme/tests.rs`) that calls the same reconstruction and flux functions but has its own update loop. The 3D
@@ -171,7 +171,7 @@ Proposals (both Cowling, so the spacetime solver plays no part):
   PPM; WENO-Z limited to 2–3 by the RK3 time step unless Δt is shrunk. Laptop: ~5 min for the two coarser grids;
   GPU: under a minute for all three.
 
-### 2. Every convergence result is CPU-only; the GPU is covered only through equivalence on other data, and not in CI
+### 2. Every convergence result is CPU-only; the GPU is covered only through equivalence on other data, and not in CI — **partly closed 19 Dec 2026** (the fluid, Michel, Alfvén, table and TOV problems on the GPU; the spacetime problems not yet)
 
 **Closed 19 Dec 2026 (in part)**: `gpu/src/convergence_tests.rs` (GC1–GC3) runs the Teukolsky wave on one box
 (n = 25/49: 3.91), the Teukolsky wave through a refinement interface (h0 = 0.25/0.125: 5.00, the coarse grid
@@ -212,7 +212,7 @@ Proposal: loop `short_runs_converge` and `gowdy_converges` over `Formulation::AL
 the Teukolsky wave and the shifted gauge wave produce at truncation level; the gauge wave with κ₁ ≠ 0 adds the damping
 terms). Expected 4. Laptop: a few seconds per formulation.
 
-### 4. GRMHD: only a 1D Alfvén wave along a grid axis
+### 4. GRMHD: only a 1D Alfvén wave along a grid axis — **closed 19 Dec 2026** (oblique wave; magnetised Michel not done)
 
 The smooth MHD order (2.24, 2.09) comes from a wave along x, where the constrained-transport edge EMFs reduce to a
 1D update; the 2D/3D EMF averaging, the oblique field and curved spacetime are not in any smooth test, and the
@@ -267,7 +267,7 @@ exact χ) or the linear wave through a fixed box — with the coarsest grid smal
 on a half-width 3 domain), asserting order > 3.0; keep the longer versions ignored. And raise the ignored tests'
 asserts to order > 3.0 to match what they measure. Laptop: 30 s for the regular one.
 
-### 7. Tabulated EOS: interpolation and temperature inversion order never measured
+### 7. Tabulated EOS: interpolation and temperature inversion order never measured — **closed 19 Dec 2026**
 
 The only table tests use an ideal-gas table, for which trilinear interpolation in (ln ρ, ln T, Y_e) of ln p is exact,
 so an interpolation error of any order would pass; real tables are gated on a file.
@@ -319,7 +319,7 @@ Proposal: Schwarzschild puncture M = 1, Z4c, five nested levels, finest M/8, M/1
 M_irr = 1 (and the trumpet's areal radius); expected about 3–4 (time interpolation at the interfaces). GPU: about
 5–10 min for the three; laptop: about an hour (keep it ignored or run it as a GPU test).
 
-### 10. Shock tubes are not error-norm convergence tests
+### 10. Shock tubes are not error-norm convergence tests — **closed 19 Dec 2026**
 
 All four Riemann problems are checked at 400 cells only.
 
@@ -343,7 +343,7 @@ Proposal: commit one small real export per code (a single isolated star from eac
 the release pipeline), and check that H and M inside the stars fall at about 2 (surface) to 4 (interior) on two
 grids, and the baryon and ADM masses equal the file's. Laptop: a minute once the files exist.
 
-### 13. Small strengthening of existing tests (no new problems)
+### 13. Small strengthening of existing tests (no new problems) — **first two items closed 19 Dec 2026**
 
 - Horizon finder: assert the measured order (Schwarzschild M_irr 3.9; Kerr M₄ 4.1) instead of "the error decreases".
 - `hamiltonian_residual_converges` (puncture data with matter) measures 3.28 against 4: worth understanding (the
@@ -362,3 +362,28 @@ Z4c and BSSN (gauge waves, linear wave, Teukolsky wave, Gowdy, constraint monito
 (data and field equations), boson-star data, 1D reconstructions and the 1D fluid, the 1D Alfvén wave, the M1
 diffusion limit, the leakage step, divergence cleaning, tracers and the waveform tools: each has a regular test on a
 known answer at (or within round-off limits of) the expected order.
+
+## Closed by the D30 tests, 19 Dec 2026
+
+Regular tests unless marked; orders between the two finer resolutions (the first in brackets). GPU: the same problem
+through the GPU's code path (emulated), equal to the processor bit for bit on the coarsest grid, the order measured
+on the GPU (`gpu/src/convergence_tests.rs`, `gpu/src/eos/tests/convergence.rs`). Exact solutions in the new module
+`solver/src/convergence.rs`.
+
+| gap | test | problem | measured vs expected | GPU |
+|---|---|---|---|---|
+| 1(a) | `solver/tests/convergence_fluid_wave.rs` | oblique density wave, n = 17, 33, 65 on [−1, 1]³ | Fluid3d MC (1.71) 2.10, WENO-Z (8.21) 5.33; FluidTree one level MC (1.47) 2.10, WENO-Z (10.2) 5.92; through a refined box MC (1.64) 2.11, **WENO-Z (4.10) 1.47** vs 2/5/2 | GC1 (GpuFluid MC), GC2 (refined MC), GC3 (WENO-Z) |
+| 1(b) | `solver/tests/convergence_michel.rs` | Michel accretion, Kerr–Schild, Cowling, excision inside 1.5 M, h = M/2, M/4, M/8, t = 1 M (ignored: 20 M) | (2.26) 2.04 vs 2 | GC5 |
+| 4(a) | `mhd::tests::oblique` | Alfvén wave along (1, 2, 0)/√5, periodic 2D, half a period, N = 12, 24, 48 | (2.61) 2.19 vs 2 (at N = 16, 32, 64: half a period (2.46) 2.15, a whole period (2.48) 2.24) | — (no periodic box on the GPU) |
+| 4(a) | `solver/tests/convergence_alfven_tree.rs` | the same in 3D on the tree, n = 17, 33, 65, t = 0.2 | (2.65) 2.35 vs 2 | GC4 |
+| 4(b) | — | magnetised Michel | not done: a monopole field needs a split (current sheet at the equator) or a Dirac string; not cheap | — |
+| 7 | `solver/tests/convergence_tabulated_eos.rs` | polytrope + thermal table, Δ ln ρ = 0.144, 0.072, 0.036: p, ε, T(ρ, p), T(ρ, ε), c_s² | 1.96–2.01 vs 2 | GF16 convergence (ε, c_s²) |
+| 10 | `fluid_scheme::tests::rates` | MB1, MB2, MM1, MM2 at 100–800 cells | see the test's notes; MC+HLLE 0.71, 0.88, 0.86, 0.45 (MM2 0.58 last); WENO-Z+HLLC **0.51**, 0.94, 0.90, 0.65 vs 2/3–1 | — |
+| D31 | `solver/tests/convergence_tov_fmode.rs` | F-mode of the K = 100, Γ = 2 star (Font et al. 2002: 2.701 kHz Cowling, 1.442 kHz coupled) | coarse (finest h = 1) regular: 2.149 kHz, −20.5 %; ignored convergence run: 2.666 kHz (−1.3 %) at 0.5, order 3.98 between the two (0.25 and the coupled star not run: hours on the laptop) | GC6 (coarse, bit for bit) |
+| 13 | `horizon::tests` | Schwarzschild M_irr; Kerr J₃, M₄ | 3.96 asserted > 3.5; 3.50, 4.10 asserted > 3.0, 3.5 | — |
+| 13 | `initial_data::tests::hamiltonian_residual_converges` | puncture data with matter | 3.28 (25 → 49) is the coarse grid: 3.72 from 49 to 97 (the source has two points per width at h = 0.5); with A = 10⁻³ the residual is round-off | — |
+
+Findings: (1) WENO-Z through a refined box converges at 1.47, not 2: the interface error dominates once the wave is
+resolved; likely the minmod-limited ghost prolongation (first order at extrema); MC hides it at these resolutions.
+(2) MB1 with WENO-Z converges at 0.51 in L1 (MC 0.71). (3) MM2 is not asymptotic at 800 cells. (4) The TOV F-mode
+at the coarsest grid is 20 % low (1.3 % at half the spacing). The tests assert the findings at what they show, so a further loss fails.
