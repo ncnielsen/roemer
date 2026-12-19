@@ -27,6 +27,7 @@ pub mod extension;
 pub mod observer;
 pub mod output;
 pub mod registry;
+pub mod residency;
 pub mod resume;
 pub mod runfile;
 pub mod runner;

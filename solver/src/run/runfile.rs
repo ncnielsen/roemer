@@ -51,6 +51,8 @@
 //! kappa2 = 0.0
 //! [device]                 # where the run is computed: not part of the checkpoint identity
 //! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), bit for bit
+//! # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
+//! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 //! [[observe]]
 //! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether"
 //! every = 1.0
@@ -403,6 +405,34 @@ impl InitialDataSpec {
             _ => None,
         }
     }
+}
+
+/// `[device] out_of_core` and `memory_budget_gb` ([`crate::run::residency::GpuMemory`]): `"auto"` (or false, the default)
+/// and a positive number of GB, only with `kind = "gpu"`.
+fn gpu_memory(d: Option<&toml::Table>, device: &str) -> Result<crate::run::residency::GpuMemory, String> {
+    let Some(d) = d else { return Ok(Default::default()) };
+    let out_of_core = match d.get("out_of_core") {
+        None | Some(toml::Value::Boolean(false)) => false,
+        Some(toml::Value::String(v)) if v == "auto" => true,
+        Some(_) => return Err("[device] out_of_core: \"auto\" (the work arrays pooled, and the coarse boxes of a refinement tree in host memory when the tree does not fit the card) or false".into()),
+    };
+    let budget = match d.get("memory_budget_gb") {
+        None => None,
+        Some(_) => {
+            let gb = num(d, "device", "memory_budget_gb", None)?;
+            if gb.is_nan() || gb <= 0.0 {
+                return Err(format!("[device] memory_budget_gb = {gb}: use a positive number of GB"));
+            }
+            if !out_of_core {
+                return Err("[device] memory_budget_gb needs out_of_core = \"auto\"".into());
+            }
+            Some((gb * 1e9) as u64)
+        }
+    };
+    if out_of_core && device != "gpu" {
+        return Err("[device] out_of_core needs kind = \"gpu\"".into());
+    }
+    Ok(crate::run::residency::GpuMemory { out_of_core, budget })
 }
 
 /// `[fluid] eos` and `gamma_th`: the stars' equation of state (None: the polytrope of `k`, `gamma` in
@@ -773,6 +803,11 @@ pub struct EvolutionSpec {
     /// continues with "minmod", the prolongation it was started with ([`crate::run::resume::as_started`]). The
     /// checkpoint identity of version 1 and this type's `Debug` read the file as 0.9 did (without the key: minmod).
     pub prolongation_given: bool,
+    /// GPU runs of stars on refinement trees (`[device] out_of_core = "auto"`, `memory_budget_gb`): the work arrays
+    /// pooled and the coarse boxes in host memory when the tree does not fit the card ([`crate::run::residency`]). Not
+    /// part of the checkpoint identity (nor of this type's `Debug`): the results are the same bit for bit either way,
+    /// so a run may resume with or without it.
+    pub gpu_memory: crate::run::residency::GpuMemory,
 }
 
 impl EvolutionSpec {
@@ -1752,7 +1787,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let device = match root.get("device") {
         None => "cpu".to_string(),
         Some(toml::Value::Table(d)) => {
-            check_keys(d, "device", &["kind"])?;
+            check_keys(d, "device", &["kind", "out_of_core", "memory_budget_gb"])?;
             match d.get("kind") {
                 None => "cpu".to_string(),
                 Some(v) => match v.as_str() {
@@ -1763,6 +1798,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         Some(_) => return Err("[device] must be a table (kind = \"cpu\" or \"gpu\")".into()),
     };
+    let gpu_memory = gpu_memory(root.get("device").and_then(|d| d.as_table()), &device)?;
     let cowling = match ev.get("cowling") {
         None => false,
         Some(v) => v.as_bool().ok_or("[evolution] cowling: true or false")?,
@@ -1780,6 +1816,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         mhd,
         prolongation,
         prolongation_given,
+        gpu_memory,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
     // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
@@ -1956,6 +1993,26 @@ level = 3
 kind = "psi4"
 radius = 10.0
 "#;
+
+    /// `[device] out_of_core = "auto"` and `memory_budget_gb` (roadmap 0.10): parsed, checked, and left out of the
+    /// checkpoint identity and of `EvolutionSpec`'s `Debug` (the results are the same either way, so a run may resume
+    /// with or without them).
+    #[test]
+    fn out_of_core_keys() {
+        let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
+        let with = |keys: &str| parse(&format!("{f3}\n[device]\n{keys}\n"));
+        let r = with("kind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = 1.5").unwrap();
+        assert_eq!(r.evolution.gpu_memory, crate::run::residency::GpuMemory { out_of_core: true, budget: Some(1_500_000_000) });
+        let plain = with("kind = \"gpu\"").unwrap();
+        assert_eq!(plain.evolution.gpu_memory, Default::default());
+        assert_eq!(format!("{:?}", r.evolution), format!("{:?}", plain.evolution));
+        assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&r), crate::run::checkpoint::identity::Identity::without_inputs(&plain));
+        assert_eq!(with("kind = \"gpu\"\nout_of_core = false").unwrap().evolution.gpu_memory, Default::default());
+        assert!(with("kind = \"gpu\"\nout_of_core = true").unwrap_err().contains("out_of_core: \"auto\""));
+        assert!(with("out_of_core = \"auto\"").unwrap_err().contains("needs kind = \"gpu\""));
+        assert!(with("kind = \"gpu\"\nmemory_budget_gb = 2").unwrap_err().contains("needs out_of_core"));
+        assert!(with("kind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = 0").unwrap_err().contains("positive"));
+    }
 
     #[test]
     fn parses_the_example() {
