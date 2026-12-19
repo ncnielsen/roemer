@@ -132,7 +132,7 @@ pub fn run(make: impl Fn(&GhTree, &grid::SgbKernel) -> Result<Stepper, String>) 
     let observe = |tree: &GhTree| {
         let g = &tree.levels[levels - 1][0].grid;
         let z = grid::gh_view(g).unwrap().to_z4c();
-        let row = match find_horizon(&z, [0.0; 3], 2.6, &HorizonSettings::default()) {
+        let row = match find_horizon(&z, [0.0; 3], 2.6f64.min(0.85 * 0.5 * (n - 1) as f64 * hf), &HorizonSettings::default()) {
             Some(h) => {
                 let j = if spin == 0.0 { 0.0 } else { horizon_spin(&z, &h, 24).map_or(f64::NAN, |s| s.angular_momentum[2]) };
                 let mi = h.irreducible_mass;
