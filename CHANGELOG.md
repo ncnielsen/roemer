@@ -33,6 +33,14 @@ Work for release 0.11, merged after 0.10 is published.
   fourth-order convergence of the gauge and linear waves; robust stability; excised Schwarzschild static and boosted
   converging; the constraint-damping rates of Gundlach et al. 2005 reproduced (decision D33); a run file end to end.
 
+- **Scalar–Gauss–Bonnet gravity** (roadmap 5k), module `sgb`: the full equations of the shift-symmetric theory in the modified
+  harmonic gauge (Kovács & Reall 2020; East & Ripley 2021), with a linear solve for the second time derivatives at every point,
+  on the GH grids; the coupling switched off smoothly inside the horizon; the scalar averaged over the apparent horizon.
+  Run files with `[evolution] formulation = "sgb"` (`sgb::runfile`, `sgb::run`; observers `horizon` and `constraint`). On the GPU
+  (`numerical_relativity_gpu::sgb`) bit for bit the processor's (tests SG1, SG2).
+- `GhGrid::set_shift_term` and `GhTree::set_shift_term` (off by default): a term of order h⁴ against the growth of the shortest
+  waves where the shift exceeds the speed of light. `set_copy_reach`: how many neighbours simple excision asks for.
+
 ## [Unreleased]
 
 ### Breaking
