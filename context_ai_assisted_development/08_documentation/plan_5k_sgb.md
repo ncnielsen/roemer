@@ -114,6 +114,16 @@ wave equation real at every wavelength (derivation at the function; exact for Ã
 stable to 12M (0.3 fails at 5.2M), a₀ = 0 at h = 0.067M to 6M, the ends of those tests. It does not replace the dissipation: a₀ = 0 with
 0.1 fails at 5.6M. Off by default; on the GPU only for the sGB kernel.
 
+**First results with the shift term (19 Dec, 12:00; h = 0.1M, λ = 0.07M²).** a₀ = 0 at 100M: 0.1299, ER 0.1308 (−0.7 %); Δm/M −0.0073, ER −0.0066.
+a₀ = 0.7, coupling switched off between the coordinate radii 1.25 and 1.65M (a sphere, 0.06M inside the horizon at the poles): 0.1209 at
+100M, ER 0.1166, **+3.7 %, outside the tolerance**. With the zone in the Kerr–Schild radius, 1.15 to 1.5M (horizon 1.714M): 0.1151 at 60M.
+The zone moves the result by 5 %, so h = 0.1M does not decide this case; h = 0.067M with two zones does (running). Zone 1.1 to 1.5M (sphere)
+with excision at 0.9M blew up at 1.6M, at λ = 0.001M² it was stable to 6.4M (stopped).
+
+**An exact check.** At weak coupling the horizon average on Kerr is the l = 0 mode alone (the horizon's area element is uniform in cos θ):
+⟨φ⟩ = λ ∫_{r₊}^∞ dr/Δ ∫_{r₊}^r S₀ dr′, S₀ = ½ ∫ Σ 𝒢 d cos θ. For λ = 0.07M²: 0.1283, 0.1270, 0.1237, 0.1139 at a = 0, 0.3, 0.5, 0.7; ER's
+values at 100M are 1.9 to 2.4 % higher, smoothly. Our run with λ = 0.001M², a₀ = 0.7, at 60M: 0.0016132 against 0.0016270 (−0.9 %).
+
 ## Order of work
 
 1. S1–S3 (pointwise, no grid). 2. Grid, S4, S5. 3. S6. 4. Excised black hole on refined boxes, a₀ = 0 and then 0.7.
