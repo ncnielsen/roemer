@@ -253,3 +253,9 @@ Medium and fine: the same with `medium` or `fine` in place of `coarse`, after th
 Coarse and medium only. Our medium (221 m) is close to the paper's low resolution (223 m); the paper itself compares two
 resolutions (LR, SR). The fine run (177 m, the paper's SR) is made only if coarse and medium disagree by more than the
 paper's LR and SR do, or if the gate or the medium run shows something unexpected.
+
+
+## Coarse run window (the Author's decision, 19 Dec 2026)
+The coarse run on a rented L40S stops at its cost cap at t ≈ 6700 (about 15 ms after the merger) instead of 9800. The gate
+is judged on that window: G1 (to the cap), G2 merger time, G3 f₂ over [0.5, 15] ms after the merger, G4 E_mag growth;
+G5 uses the luminosity peak; the 30 ms luminosity point is left for a later run.

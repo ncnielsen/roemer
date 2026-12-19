@@ -154,3 +154,7 @@ went through. So stock started 5 times and went through once, while the patched 
 
 ## GRHayL interpolation note (sent by the Author, 19 Dec 2026)
 The Author emailed the FUKA maintainer that GRHayL's `find_left_index_uniform_array` (additional_eos_tools 3ffdd51) returns the nearest node instead of the left one, with the effect on the APRLDP crust–core kink (up to 4.3 % in P, 1.8e-3 in Ye at 1.02–1.10e14 g/cm³) and a one-line fix. Awaiting a reply.
+
+
+## Exchange of 19 Dec 2026 (the Author)
+The maintainer asked about the use case; the Author replied that Roemer is built with an AI assistant doing a large share of the analysis and coding under his direction (the maintainer: v3 is mostly AI too). Second reply: horizon finder and quasi-local spin (Study 3's numbers), resolutions run so far (M/32–M/48), speed (13 ns/point on the 4090, ~5 on an H100), the roadmap, the Author's background. **Promise:** once multi-GPU support works, run isolated and binary black holes at ~0.004 M and send the performance measurements (January 2027).
