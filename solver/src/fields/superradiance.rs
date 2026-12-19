@@ -1,0 +1,191 @@
+//! A Proca test field round a Kerr black hole: the superradiant instability (release 0.12, in development).
+//!
+//! The field equations are those of [`super::proca`] (first derivatives only) on a fixed background in Cartesian Kerr–Schild
+//! coordinates, evolved on the grids, boxes and excision of [`crate::spacetime::gh`]. A [`PointKernel`] sees the fields at a point and
+//! their derivatives, not the point's position, so the background's g_ab is stored after the Proca fields as ten fields that
+//! are constant in time. The lapse, the shift, γ_ij and K follow from g_ab and its differences.
+//!
+//! The outer band must be held fixed ([`crate::spacetime::gh::grid::GhBoundary::Fixed`]): a bound state falls off exponentially, and the radiative
+//! condition would let the background drift.
+
+use super::proca::{ProcaField, P_A, P_B, P_FIELDS};
+use crate::spacetime::gh::data::{KerrSchild, Spacetime};
+use crate::spacetime::gh::grid::{GhGrid, PointDerivs, PointKernel};
+use crate::spacetime::gh::tree::GhTree;
+use crate::spacetime::matter::{Matter, MatterDerivs, MatterPoint};
+
+/// Fields per point: the Proca fields, then g_tt, g_tx, g_ty, g_tz, g_xx, g_xy, g_xz, g_yy, g_yz, g_zz.
+pub const NF: usize = P_FIELDS + 10;
+
+/// The fields' values far away (the Minkowski metric), as the grids want them.
+pub fn flat() -> Vec<f64> {
+    let mut f = vec![0.0; NF];
+    f[P_FIELDS] = -1.0;
+    for i in [4, 7, 9] {
+        f[P_FIELDS + i] = 1.0;
+    }
+    f
+}
+
+const S3: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
+
+/// The 3+1 quantities of a stationary metric at a point, and their first derivatives.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Background {
+    pub gamma: [f64; 6],
+    pub alpha: f64,
+    pub beta: [f64; 3],
+    pub ktr: f64,
+    pub sqrt_gamma: f64,
+    pub dgamma: [[f64; 6]; 3],
+    pub dalpha: [f64; 3],
+    pub dbeta: [[f64; 3]; 3],
+}
+
+impl Background {
+    /// From g_ab (ten components) and ∂_k g_ab, ∂_t g_ab = 0: K = D_i β^i/α.
+    pub fn new(g: &[f64], dg: &[[f64; 10]; 3]) -> Self {
+        let mut b = Background::default();
+        b.gamma.copy_from_slice(&g[4..10]);
+        for k in 0..3 {
+            b.dgamma[k].copy_from_slice(&dg[k][4..10]);
+        }
+        let [xx, xy, xz, yy, yz, zz] = b.gamma;
+        let det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
+        b.sqrt_gamma = det.sqrt();
+        let gi = [(yy * zz - yz * yz) / det, (xz * yz - xy * zz) / det, (xy * yz - xz * yy) / det, (xx * zz - xz * xz) / det, (xy * xz - xx * yz) / det, (xx * yy - xy * xy) / det];
+        for i in 0..3 {
+            for j in 0..3 {
+                b.beta[i] += gi[S3[i][j]] * g[1 + j];
+            }
+        }
+        b.alpha = ((0..3).map(|i| b.beta[i] * g[1 + i]).sum::<f64>() - g[0]).sqrt();
+        let mut div = 0.0;
+        for k in 0..3 {
+            // ∂_k β^i = γ^ij (∂_k β_j − ∂_k γ_jl β^l)
+            let mut low = [0.0; 3];
+            for j in 0..3 {
+                low[j] = dg[k][1 + j];
+                for l in 0..3 {
+                    low[j] -= b.dgamma[k][S3[j][l]] * b.beta[l];
+                }
+            }
+            let mut da2 = -dg[k][0];
+            let mut tr = 0.0;
+            for i in 0..3 {
+                for j in 0..3 {
+                    b.dbeta[k][i] += gi[S3[i][j]] * low[j];
+                    tr += gi[S3[i][j]] * b.dgamma[k][S3[i][j]];
+                }
+                da2 += b.dbeta[k][i] * g[1 + i] + b.beta[i] * dg[k][1 + i];
+            }
+            b.dalpha[k] = 0.5 * da2 / b.alpha;
+            div += b.dbeta[k][k] + 0.5 * b.beta[k] * tr;
+        }
+        b.ktr = div / b.alpha;
+        b
+    }
+}
+
+/// The Proca equations on the stored background.
+pub struct ProcaKernel(pub ProcaField);
+
+fn background(u: &[f64], d: &PointDerivs) -> Background {
+    let dg: [[f64; 10]; 3] = std::array::from_fn(|k| std::array::from_fn(|c| d.d1[k][P_FIELDS + c]));
+    Background::new(&u[P_FIELDS..NF], &dg)
+}
+
+impl PointKernel for ProcaKernel {
+    fn nf(&self) -> usize {
+        NF
+    }
+    fn second_order(&self) -> usize {
+        0
+    }
+    fn dissipated(&self) -> usize {
+        P_FIELDS
+    }
+    fn rhs(&self, u: &[f64], d: &PointDerivs, out: &mut [f64]) {
+        let b = background(u, d);
+        let df: [[f64; 3]; P_FIELDS] = std::array::from_fn(|f| std::array::from_fn(|k| d.d1[k][f]));
+        let p = MatterPoint { fields: &u[..P_FIELDS], gamma: b.gamma, alpha: b.alpha, beta: b.beta, ktr: b.ktr, x: [0.0; 3] };
+        self.0.rhs(&p, &MatterDerivs { dgamma: b.dgamma, dalpha: b.dalpha, dbeta: b.dbeta, dfields: &df }, &mut out[..P_FIELDS]);
+        out[P_FIELDS..NF].fill(0.0);
+    }
+}
+
+/// The background g_ab of a hole at rest.
+pub fn metric(ks: &KerrSchild, x: [f64; 3]) -> [f64; 10] {
+    ks.metric(0.0, x)
+}
+
+/// East 2017 (arXiv:1705.01544), Sec. III A: a_x = −i a_y = A e^{−r/r₀}/√γ, everything else zero, which satisfies the Gauss
+/// constraint. The curl b^i is taken from sixth-order differences of this function.
+pub fn initial_data(ks: &KerrSchild, amplitude: f64, r0: f64, x: [f64; 3], u: &mut [f64]) {
+    let a = |x: [f64; 3]| {
+        let g = metric(ks, x);
+        let b = Background::new(&g, &[[0.0; 10]; 3]);
+        amplitude * (-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt() / r0).exp() / b.sqrt_gamma
+    };
+    u.fill(0.0);
+    let a0 = a(x);
+    u[P_A] = a0; // real part along x
+    u[P_A + 4] = a0; // imaginary part along y: a_y = i a_x
+    let e = 1e-3;
+    let d: [f64; 3] = std::array::from_fn(|k| {
+        let at = |s: f64| {
+            let mut y = x;
+            y[k] += s * e;
+            a(y)
+        };
+        (45.0 * (at(1.0) - at(-1.0)) - 9.0 * (at(2.0) - at(-2.0)) + (at(3.0) - at(-3.0))) / (60.0 * e)
+    });
+    // curl (a, 0, 0) = (0, ∂_z a, −∂_y a); curl (0, a, 0) = (−∂_z a, 0, ∂_x a)
+    u[P_B + 1] = d[2];
+    u[P_B + 2] = -d[1];
+    u[P_B + 3] = -d[2];
+    u[P_B + 5] = d[0];
+    u[P_FIELDS..NF].copy_from_slice(&metric(ks, x));
+}
+
+/// Energy −∫T^t_t √−g d³x = ∫(αρ − β^i S_i)√γ d³x and angular momentum ∫S_φ √γ d³x of the field at the points `keep` of one grid.
+pub fn energy_and_spin(g: &GhGrid, field: &ProcaField, keep: impl Fn([f64; 3]) -> bool) -> [f64; 2] {
+    let [nx, ny, nz] = g.dims();
+    let mut s = [0.0; 2];
+    for ix in 0..nx {
+        for iy in 0..ny {
+            for iz in 0..nz {
+                let x = g.point(ix, iy, iz);
+                if !g.active(g.index(ix, iy, iz)) || !keep(x) {
+                    continue;
+                }
+                let u = g.at(ix, iy, iz);
+                let b = Background::new(&u[P_FIELDS..NF], &[[0.0; 10]; 3]);
+                let t = field.stress_energy(&MatterPoint { fields: &u[..P_FIELDS], gamma: b.gamma, alpha: b.alpha, beta: b.beta, ktr: 0.0, x });
+                let bs: f64 = (0..3).map(|i| b.beta[i] * t.s_i[i]).sum();
+                s[0] += (b.alpha * t.rho - bs) * b.sqrt_gamma;
+                s[1] += (x[0] * t.s_i[1] - x[1] * t.s_i[0]) * b.sqrt_gamma;
+            }
+        }
+    }
+    let v = g.h().powi(3);
+    [s[0] * v, s[1] * v]
+}
+
+/// [`energy_and_spin`] on a tree of nested boxes, every region on its finest box, outside the horizon of `ks`.
+pub fn energy_and_spin_tree(t: &GhTree, field: &ProcaField, ks: &KerrSchild) -> [f64; 2] {
+    let rp = ks.mass + (ks.mass * ks.mass - ks.spin * ks.spin).sqrt();
+    let outside = |x: [f64; 3]| (x[0] * x[0] + x[1] * x[1]) / (rp * rp + ks.spin * ks.spin) + x[2] * x[2] / (rp * rp) > 1.0;
+    let mut s = [0.0; 2];
+    for (l, nodes) in t.levels.iter().enumerate() {
+        for n in nodes {
+            let v = energy_and_spin(&n.grid, field, |x| outside(x) && t.finest_at(x).0 == l);
+            s = [s[0] + v[0], s[1] + v[1]];
+        }
+    }
+    s
+}
+
+#[cfg(test)]
+#[path = "superradiance_tests.rs"]
+mod tests;
