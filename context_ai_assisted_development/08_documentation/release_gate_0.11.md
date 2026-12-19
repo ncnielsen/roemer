@@ -31,7 +31,7 @@ Merge commit 858bc5c. `cargo build --release --workspace --all-targets`: no erro
 `spacetime::cosmology` 11 (3 ignored: the long SIGW diagnostics), `every_repository_run_file_parses` 1, `registry` 7,
 `spacetime::sgb::run_tests` 3, `spacetime::sgb::tests` 5, the sGB gauge wave in the modified gauge (orders 3.96,
 3.99), `spacetime::gh::tests::a_*` 2 (run file, resume bit for bit), `golden_runs` 21, `run_loop` 5,
-`identity_v1_golden` 1, `identity_v2_golden` 1; 0 failed. Not run here (unchanged by the merge, green on
+`identity_v1_golden` 1, `identity_v2_golden` 1, and the `run::` unit tests (96, 4 ignored); 0 failed. Not run here (unchanged by the merge, green on
 `feat/sgb` f8c0793): the long GH and sGB grid tests; the emulated GPU suite. The full suites (item 1 below) remain
 a gate condition.
 
