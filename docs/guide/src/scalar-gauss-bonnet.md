@@ -93,8 +93,10 @@ graphics.
 | Spin | h | ⟨φ⟩ at 100M | paper | difference | peak | paper | change of M | paper |
 |---|---|---|---|---|---|---|---|---|
 | 0 | 0.1M | 0.1299 | 0.1308 | −0.7 % | 0.1373 | 0.1381 | −0.0073 | −0.0066 |
+| 0 | 0.067M | 0.1304 | 0.1308 | −0.3 % | 0.1381 | 0.1381 | −0.0069 | −0.0066 |
 | 0.7M | 0.05M | 0.1162 | 0.1166 | −0.4 % | 0.1244 | 0.1244 | −0.0080 | −0.0088 |
 
+Without spin, at h = 0.1M, moving the zone and the excised sphere inwards (`[1.4, 1.8]`, radius 1.0) changed the scalar by 0.4 % at 24M.
 The result must not depend on where inside the horizon the coupling is switched off. At spin 0.7 that needs h = 0.05M
 (`switch_off` in Kerr–Schild radii; the horizon is at 1.714M):
 
@@ -119,6 +121,7 @@ Tests in `solver/src/spacetime/sgb/` (run with `cargo test --release -p numerica
 | The gauge wave in the modified gauge | order 3.96, 3.99 |
 | The static scalar at weak coupling on an excised Schwarzschild hole, r > 2.5M | order 4.5 |
 | A run file end to end, and the files that are refused | passes |
+| A run stopped half-way and resumed | bit for bit the uninterrupted run |
 | GPU (SG1, SG2): an excised spinning hole, and a tree of three levels | bit for bit the processor's |
 
 ## Not yet
