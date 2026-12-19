@@ -6,7 +6,7 @@ integration test 17/17). Next: 0.9.1 starts with a clean resolution series for S
 investigation, review list B); 0.10 (merge the branches, review list C first: one run loop, one checkpoint format,
 the extension registry, the neutrino-rate error 4.1 on feat/leakage and feat/m1).
 
-**Goal (D26, 19 Dec 2026): verify the code, not prove the papers right** — convergence on cheap problems with known answers for every module; paper reproductions are integration tests at coarse resolution, medium only when coarse misses, fine never by default. **Resolutions (D25, 19 Dec 2026):** coarse + medium by default; a fine run only when needed (convergence is the question, coarse and medium disagree more than expected, something unexpected, or a measured convergence order is required), each decided by the Author.
+**Rentals (D27, 19 Dec 2026):** RunPod community cards by default (secure only when nothing fits, approved per run); balance $896.47, no top-up; beyond it Nebius spot. **Goal (D26, 19 Dec 2026): verify the code, not prove the papers right** — convergence on cheap problems with known answers for every module; paper reproductions are integration tests at coarse resolution, medium only when coarse misses, fine never by default. **Resolutions (D25, 19 Dec 2026):** coarse + medium by default; a fine run only when needed (convergence is the question, coarse and medium disagree more than expected, something unexpected, or a measured convergence order is required), each decided by the Author.
 
 State of 13 December 2026, afternoon, written by the AI assistant before the user switched to a second account
 (same laptop). Where this file and the code disagree, the code wins; say so to the user. Earlier handovers:
