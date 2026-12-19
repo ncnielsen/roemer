@@ -124,6 +124,12 @@ with excision at 0.9M blew up at 1.6M, at λ = 0.001M² it was stable to 6.4M (s
 ⟨φ⟩ = λ ∫_{r₊}^∞ dr/Δ ∫_{r₊}^r S₀ dr′, S₀ = ½ ∫ Σ 𝒢 d cos θ. For λ = 0.07M²: 0.1283, 0.1270, 0.1237, 0.1139 at a = 0, 0.3, 0.5, 0.7; ER's
 values at 100M are 1.9 to 2.4 % higher, smoothly. Our run with λ = 0.001M², a₀ = 0.7, at 60M: 0.0016132 against 0.0016270 (−0.9 %).
 
+**Fig. 2 result (19 Dec, 16:23).** Both spins are within the agreed 2 % at 100M: a₀ = 0 (h = 0.1M, zone 1.5–1.9) 0.12985 against 0.1308
+(−0.7 %, above the decoupling limit 0.1283); a₀ = 0.7 (h = 0.05M, zone r_KS 1.15–1.5) 0.11616 against 0.1166 (−0.4 %), peak 0.1244
+against 0.1244. At h = 0.067M the value was 0.1175 (+0.8 %), but moving the zone to 1.2–1.6 lowered it by 2.7 %, so that
+agreement was partly luck; at h = 0.05M the two zones differ by 0.06 % at 60M. The sequence in h (0.1151, 0.1173, 0.1160 at
+60M) is not monotonic: no error bar from it. Still to come: the zone and h = 0.067M at a₀ = 0, weak coupling at h = 0.067M.
+
 ## Order of work
 
 1. S1–S3 (pointwise, no grid). 2. Grid, S4, S5. 3. S6. 4. Excised black hole on refined boxes, a₀ = 0 and then 0.7.

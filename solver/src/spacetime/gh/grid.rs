@@ -177,6 +177,9 @@ impl GhGrid {
     /// The instability is Calabrese's (2004, gr-qc/0410062): it comes from the space discretization alone, for any time integrator, and
     /// dissipation cures it only in large amounts. The cure is his Method 3 (Eq. 10), β²D₀² for the shift's part and D₊D₋ for the
     /// wave operator's, with a stencil of seven points in place of the nine of the first difference applied twice.
+    ///
+    /// **Next to an excised region it needs [`Self::set_copy_reach`]`(3)`**, simple excision and some dissipation: with a reach of 2
+    /// the first evolved points lack the term and stay unstable (the 1D model of `examples/excision_1d.rs`).
     pub fn set_shift_term(&mut self, on: bool) {
         self.shift_term = on;
     }
