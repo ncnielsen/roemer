@@ -52,5 +52,14 @@ driver `gpu/examples/superradiance.rs`, `Excision::spheroid` (surface of constan
 - Spin 0.7M, Mμ = 0.4, sphere of radius 1.1M, KO 0.1: blows up by 6.4M at h = 0.1M and by 4.8M at h = 0.05M (a grid-scale
   instability; its cause is **not known**). KO 0.5: stable to 200M at h = 0.1M; at h = 0.05M the energy at 16M is 0.8028, at h = 0.1M 0.8038.
   So the expectation that a fully first-order system needs no special care at the excision surface is not borne out at low dissipation.
-- Not measured yet: a frequency or growth rate round a hole, anything at spin 0.99M, and what KO 0.5 does to a growth rate of 1e-4/M.
+- Where the instability sits (`solver/examples/superradiance_stability.rs`, one box, h = 0.1M): at the points next to the excision surface, in
+  the diagonal directions, whatever the radius (r_ex 0.85 to 1.6M), the shape or the spin (0, 0.7M). Growth over 20M (spin 0.7M, sphere
+  1.1M): KO 0.1, 0.2 and 0.3 all unstable, ever more slowly; on the tree KO 0.3 fails at 22M. Copy reach 2 instead of 3: no better.
+  One-sided differences: much worse, also with KO 0.5. So it is the closure, and KO 0.5 is the working value; why the copied closure is
+  unstable for this system is not derived. KO 0.5 at h = 0.05M and 0.1M (spin 0.7M): energies at 59.2M 0.2785 and 0.2793.
+- Spin 0.99M, spheroid of Kerr radius 0.8M, h = 0.05M, 81 points, 7 boxes, KO 0.5: stable to 60M (6 s per M). The data start with E = 0, so
+  they hold the co-rotating state e^{-iωt} and the counter-rotating one, and a one-mode fit is meaningless at first. Linear
+  prediction with 4 to 6 modes over t ≥ 16M or 24M: co-rotating Mω_R 0.354 to 0.356 (Dolan 2018: 0.3592; overtones still present),
+  counter-rotating -0.37 to -0.38, decaying. No growth rate yet: 60M is far too short.
+- Next: a longer exploratory run of the same case (600M), then the resolution and the dissipation (0.5 against 0.7) varied.
 - Cost on the laptop's card: 1.7 s per M (six boxes of 65³, h = 0.1M), 10 s per M (seven of 97³, h = 0.05M).
