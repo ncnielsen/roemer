@@ -1041,6 +1041,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 19 Dec 2026, 04:41: D34 (the Author): heavy test suites on iconia as a general rule (helpers push their branch; the main session runs ~/runs/suite.sh before merging).
 - 19 Dec 2026, 04:41: (the Author) helpers' full test suites move to iconia (32 threads): helpers run fast checks on the laptop and push their own branches; the main session runs ~/runs/suite.sh BRANCH on iconia (CPU suite + emulated GPU suite, nice 19, CPU only beside the frontier run) before merging.
 - 19 Dec 2026, 03:37: D33 clarified (the Author): up to 1.0 the validation papers are already chosen; D33 matters most for the post-1.0 confinement studies' new physics. The proposals file now asks for a validation paper per requirement before a study starts, and names the likely cases without one (R4.5, R5.1, R5.2, R6.1).
 - 19 Dec 2026, 03:34: D33 (the Author): every new physics element (matter, EOS, evolution method, initial data, extraction, …) is by default validated against a published paper's results; if none can be found, the Author decides about that element. The running 0.11/0.12 helpers were told to include a paper comparison.
