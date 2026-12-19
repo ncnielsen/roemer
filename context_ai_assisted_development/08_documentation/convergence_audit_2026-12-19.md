@@ -315,16 +315,16 @@ on the GPU (`gpu/src/convergence_tests.rs`, `gpu/src/eos/tests/convergence.rs`).
 |---|---|---|---|---|
 | 1(a) | `solver/tests/convergence_fluid_wave.rs` | oblique density wave, n = 17, 33, 65 on [−1, 1]³ | Fluid3d MC (1.71) 2.10, WENO-Z (8.21) 5.33; FluidTree one level MC (1.47) 2.10, WENO-Z (10.2) 5.92; through a refined box MC (1.64) 2.11, **WENO-Z (4.10) 1.47** vs 2/5/2 | GC1 (GpuFluid MC), GC2 (refined MC), GC3 (WENO-Z) |
 | 1(b) | `solver/tests/convergence_michel.rs` | Michel accretion, Kerr–Schild, Cowling, excision inside 1.5 M, h = M/2, M/4, M/8, t = 1 M (ignored: 20 M) | (2.26) 2.04 vs 2 | GC5 |
-| 4(a) | `mhd::tests::oblique` | Alfvén wave along (1, 2, 0)/√5, periodic 2D, half a period, N = 12, 24, 48 | at N = 16, 32, 64: (2.46) 2.15 (whole period (2.48) 2.24) vs 2 | — (no periodic box on the GPU) |
+| 4(a) | `mhd::tests::oblique` | Alfvén wave along (1, 2, 0)/√5, periodic 2D, half a period, N = 12, 24, 48 | (2.61) 2.19 vs 2 (at N = 16, 32, 64: half a period (2.46) 2.15, a whole period (2.48) 2.24) | — (no periodic box on the GPU) |
 | 4(a) | `solver/tests/convergence_alfven_tree.rs` | the same in 3D on the tree, n = 17, 33, 65, t = 0.2 | (2.65) 2.35 vs 2 | GC4 |
 | 4(b) | — | magnetised Michel | not done: a monopole field needs a split (current sheet at the equator) or a Dirac string; not cheap | — |
 | 7 | `solver/tests/convergence_tabulated_eos.rs` | polytrope + thermal table, Δ ln ρ = 0.144, 0.072, 0.036: p, ε, T(ρ, p), T(ρ, ε), c_s² | 1.96–2.01 vs 2 | GF16 convergence (ε, c_s²) |
-| 10 | `fluid_scheme::tests::rates` | MB1, MB2, MM1, MM2 at 100–800 cells | see the test's notes; MC+HLLE 0.71, 0.88, 0.86, 0.45 (MM2 0.58 last); WENO-Z+HLLC **0.51**, 0.94, 0.90, 0.66 vs 2/3–1 | — |
-| D31 | `solver/tests/convergence_tov_fmode.rs` | F-mode of the K = 100, Γ = 2 star (Font et al. 2002: 2.701 kHz Cowling, 1.442 kHz coupled) | coarse (finest h = 1) regular: −20.5 %; convergence runs ignored (see below) | GC6 (coarse, bit for bit) |
+| 10 | `fluid_scheme::tests::rates` | MB1, MB2, MM1, MM2 at 100–800 cells | see the test's notes; MC+HLLE 0.71, 0.88, 0.86, 0.45 (MM2 0.58 last); WENO-Z+HLLC **0.51**, 0.94, 0.90, 0.65 vs 2/3–1 | — |
+| D31 | `solver/tests/convergence_tov_fmode.rs` | F-mode of the K = 100, Γ = 2 star (Font et al. 2002: 2.701 kHz Cowling, 1.442 kHz coupled) | coarse (finest h = 1) regular: 2.149 kHz, −20.5 %; ignored convergence run: 2.666 kHz (−1.3 %) at 0.5, order 3.98 between the two (0.25 and the coupled star not run: hours on the laptop) | GC6 (coarse, bit for bit) |
 | 13 | `horizon::tests` | Schwarzschild M_irr; Kerr J₃, M₄ | 3.96 asserted > 3.5; 3.50, 4.10 asserted > 3.0, 3.5 | — |
 | 13 | `initial_data::tests::hamiltonian_residual_converges` | puncture data with matter | 3.28 (25 → 49) is the coarse grid: 3.72 from 49 to 97 (the source has two points per width at h = 0.5); with A = 10⁻³ the residual is round-off | — |
 
 Findings: (1) WENO-Z through a refined box converges at 1.47, not 2: the interface error dominates once the wave is
 resolved; likely the minmod-limited ghost prolongation (first order at extrema); MC hides it at these resolutions.
 (2) MB1 with WENO-Z converges at 0.51 in L1 (MC 0.71). (3) MM2 is not asymptotic at 800 cells. (4) The TOV F-mode
-at the coarsest grid is 20 % low. The tests assert the findings at what they show, so a further loss fails.
+at the coarsest grid is 20 % low (1.3 % at half the spacing). The tests assert the findings at what they show, so a further loss fails.
