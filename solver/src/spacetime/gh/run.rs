@@ -334,6 +334,18 @@ impl Controller<GhSystem> for Follow {
 /// `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it exists and was written for the same run-file
 /// text). `device`: the GPU, when `[device] kind = "gpu"`.
 pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+    run_until(text, name, out_dir, attrs, device, checkpoint_minutes, None, log)
+}
+
+/// The `[identity]` of these runs' checkpoints: the run file's text, as the state, in the tables the common reader expects.
+pub(crate) fn identity(text: &str) -> toml::Table {
+    let id = crate::run::checkpoint::identity::Identity { state: text.to_string(), numerics: String::new(), observers: Vec::new(), inputs: Vec::new() };
+    id.to_header().0
+}
+
+/// [`run`], stopped with a checkpoint before step `stop_after` when given (for the tests of the resume).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, stop_after: Option<usize>, log: &mut dyn FnMut(&str)) -> Result<(), String> {
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let rf = super::runfile::parse(text)?;
@@ -376,12 +388,10 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
     env.out = out;
     env.shared.horizon_r = vec![0.0; rf.observe.len()];
     env.shared.horizon_centre = vec![[0.0; 3]; rf.observe.len()];
-    let mut identity = toml::Table::new();
-    identity.insert("run_file".into(), toml::Value::String(text.to_string()));
     let mut lineage = resume::started(attrs);
     if let Some(op) = resume::open(&ck_path, None, false, env.logger())? {
         op.check_system(KIND)?;
-        let same = op.ck.header.get("identity").and_then(|i| i.get("run_file")).and_then(|v| v.as_str()) == Some(text);
+        let same = op.ck.header.get("identity").and_then(|i| i.get("state")).and_then(|v| v.as_str()) == Some(text);
         if !same {
             return Err(format!("{}: a checkpoint of another run file (remove it to start again)", ck_path.display()));
         }
@@ -395,8 +405,8 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
         lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
     }
     let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, identity, None, lineage, attrs) }),
-        stop_after: None,
+        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, identity(text), None, lineage, attrs) }),
+        stop_after,
         output: Some(path),
         t_end: rf.t_end,
     };
