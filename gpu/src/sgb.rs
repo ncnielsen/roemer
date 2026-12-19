@@ -1,0 +1,119 @@
+//! Scalar–Gauss–Bonnet gravity on the GPU (roadmap 5k; release 0.11): the grids and the refinement tree of
+//! [`crate::gh`] with the right-hand side of `numerical_relativity::sgb` (kernel in `sgb.cu`), equal to the processor's
+//! bit for bit.
+
+use crate::gh::{GpuGhGrid, GpuGhTree, Source};
+use numerical_relativity::gh::tree::GhTree;
+use numerical_relativity::gh::GhGrid;
+use numerical_relativity::sgb::grid::{SgbKernel, NF};
+
+/// The kernel source: gh.cu for 26 fields, then the right-hand side.
+pub const SGB_SRC: &str = concat!("#define GH_NF 26\n", include_str!("gh.cu"), include_str!("sgb.cu"));
+
+fn source(k: &SgbKernel, eps_ko: f64) -> Source<'static> {
+    let (p, v) = (&k.params, k.velocity);
+    Source { src: SGB_SRC, rhs: "sgb_rhs", prm: vec![k.lambda, p.a_tilde, p.a_hat, p.kappa, p.rho, v[0], v[1], v[2], eps_ko], nf: NF }
+}
+
+/// One grid stepped on the GPU (`GhGrid::step_kernel_with` with the [`SgbKernel`]).
+pub fn grid(g: &GhGrid, kernel: &SgbKernel, eps_ko: f64) -> Result<GpuGhGrid, String> {
+    GpuGhGrid::with_source(g, &source(kernel, eps_ko))
+}
+
+/// A refinement tree stepped on the GPU (`GhTree::step_kernel_with` with the [`SgbKernel`]).
+pub fn tree(t: &GhTree, kernel: &SgbKernel, eps_ko: f64) -> Result<GpuGhTree, String> {
+    GpuGhTree::with_source(t, &source(kernel, eps_ko))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gpu_available;
+    use numerical_relativity::gh::data::KerrSchild;
+    use numerical_relativity::gh::{Excision, GhBoundary};
+    use numerical_relativity::sgb::equations::MghParams;
+    use numerical_relativity::sgb::grid as sg;
+
+    fn same(label: &str, a: &[f64], b: &[f64]) {
+        assert!(a.iter().all(|v| v.is_finite()), "{label}: the processor's values are not finite");
+        let bad = a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+        if bad > 0 {
+            for f in 0..NF {
+                let w = a.chunks(NF).zip(b.chunks(NF)).map(|(x, y)| (x[f] - y[f]).abs()).fold(0.0, f64::max);
+                let n = a.chunks(NF).zip(b.chunks(NF)).filter(|(x, y)| x[f].to_bits() != y[f].to_bits()).count();
+                let m = a.chunks(NF).map(|x| x[f].abs()).fold(0.0, f64::max);
+                println!("{label}: field {f}: {n} differ, at most by {w:.2e} of {m:.2e}");
+            }
+        }
+        assert_eq!(bad, 0, "{label}: {bad} of {} values differ", a.len());
+    }
+
+    /// A spinning hole with a scalar that is neither static nor spherical, so that every term of the equations is used.
+    fn row(x: [f64; 3], out: &mut [f64]) {
+        let ks = KerrSchild { mass: 1.0, spin: 0.5, position: [0.0; 3], velocity: [0.1, 0.05, 0.0] };
+        let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+        let y = if r > 1.2 { x } else if r > 0.0 { x.map(|v| v * 1.2 / r) } else { [1.2, 0.0, 0.0] };
+        let g = (-0.1 * r * r).exp();
+        out.copy_from_slice(&sg::fields(&ks, 0.0, y, [0.05 * (1.0 + 0.3 * x[0] * x[1]) * g, 0.01 * x[2] * g], 0.2));
+    }
+
+    fn kernel() -> SgbKernel {
+        SgbKernel { lambda: 0.07, params: MghParams { kappa: -1.0, rho: 0.1, ..Default::default() }, velocity: [0.1, 0.05, 0.0] }
+    }
+
+    /// SG1: one radiative grid with excision (one-sided stencils; copied time derivatives of reach 2 and 3).
+    #[test]
+    fn sg1_excised_hole_bit_for_bit() {
+        if !gpu_available() {
+            println!("SG1 skipped: no GPU device");
+            return;
+        }
+        let k = kernel();
+        for reach in [0, 2, 3] {
+            let mut cpu = GhGrid::new(25, 0.3, GhBoundary::Radiative, [0.0; 3]).with_fields(sg::flat());
+            cpu.fill_with(row);
+            if reach == 0 {
+                cpu.set_copy_rhs(false).unwrap();
+            } else {
+                cpu.set_copy_reach(reach).unwrap();
+            }
+            cpu.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.4 })).unwrap();
+            let mut gpu = grid(&cpu, &k, 0.1).unwrap();
+            same("SG1 rhs", &cpu.rhs_kernel(&k, 0.1), &gpu.rhs().unwrap());
+            for _ in 0..3 {
+                cpu.step_kernel_with(0.03, &k, 0.1, |_, _| {});
+                gpu.step(0.03).unwrap();
+            }
+            let mut back = cpu.clone();
+            gpu.download(&mut back).unwrap();
+            same(&format!("SG1 state, reach {reach}"), cpu.raw(), back.raw());
+        }
+    }
+
+    /// SG2: the refinement tree of the hair runs (three levels, copy reach 3), 3 coarse steps.
+    #[test]
+    fn sg2_tree_bit_for_bit() {
+        if !gpu_available() {
+            println!("SG2 skipped: no GPU device");
+            return;
+        }
+        let k = kernel();
+        let make = || {
+            let mut t = GhTree::nested_with(33, 0.8, 3, [0.0; 3], GhBoundary::Radiative, &sg::flat()).unwrap();
+            t.fill_with(row);
+            t.set_copy_reach(3).unwrap();
+            t.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.5 })).unwrap();
+            t
+        };
+        let (mut cpu, mut back) = (make(), make());
+        let mut gpu = tree(&cpu, &k, 0.1).unwrap();
+        for _ in 0..3 {
+            cpu.step_kernel_with(0.2, &k, 0.1, &|_, _| {});
+            gpu.step(0.2).unwrap();
+        }
+        gpu.download(&mut back).unwrap();
+        for l in 0..3 {
+            same(&format!("SG2 level {l}"), cpu.levels[l][0].grid.raw(), back.levels[l][0].grid.raw());
+        }
+    }
+}
