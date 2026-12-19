@@ -102,6 +102,8 @@ pub mod registry;
 pub mod runfile;
 pub mod run;
 pub mod runner;
+/// Scalar–Gauss–Bonnet gravity in modified harmonic gauge (roadmap 5k): the equations at a point.
+pub mod sgb;
 pub mod simulation;
 pub mod sphere;
 pub mod testbeds;

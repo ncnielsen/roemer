@@ -66,9 +66,22 @@ Read from the PDF's vector curves; Δm/M at t = 100M:
 | 0.9 | 0.0858 | 0.0756 | −0.0203 |
 
 The decoupling limit gives 0.1283 at a₀ = 0; the full theory's value is 2 % above it. Runs: a₀ = 0 and a₀ = 0.7, coarse.
-ER give no error bar for Fig. 2, so the tolerance has to be agreed before the runs. **Proposal: 2 % on ⟨φ⟩_AH at 100M for
-both spins.** That is as large as the non-linear part at a₀ = 0, so the a₀ = 0 value must also lie above 0.1283.
+ER give no error bar for Fig. 2, so the tolerance was agreed before the runs: **2 % on ⟨φ⟩_AH at 100M for both spins**
+(approved by the Author, 19 Dec 2026). That is as large as the non-linear part at a₀ = 0, so the a₀ = 0 value must also lie above 0.1283.
 A head-on collision (ER Figs. 5–8) waits for merging boxes in the GH branch and for binary initial data.
+
+## State
+
+19 Dec 2026: step 1 is done (`solver/src/sgb/{equations,linear,tests}.rs`), without any code from the GH branch.
+
+- The matrix needs no differences: with τ_a = ∂_a t the dependence of Riemann on X_ab = ∂_t²g_ab is
+  δR_abcd = −½(τ_aτ_c X_bd − τ_bτ_c X_ad − τ_aτ_d X_bc + τ_bτ_d X_ac), contracted by hand.
+- S1 passes (matrix, source and linearity to 2·10⁻¹⁰), S3 at order 3.99 (a = 0) and 4.00 (a = 0.7).
+- S5 at a point, ahead of the grid: the decoupled scalar is static at order 3.99, the metric's response scales as λ^2.00.
+- Added: the Bianchi identity ∇^a E_ab + E_φ∇_bφ = 0 for arbitrary fields (order 4), which checks the factors and signs
+  of the Gauss–Bonnet terms independently of the paper.
+- S2 was run once against a copy of `gh::equations::rhs_point` at 96665c8: equal to 2.4·10⁻¹⁵ on 50 random states. The
+  test is committed after the GH branch is merged in.
 
 ## Order of work
 
