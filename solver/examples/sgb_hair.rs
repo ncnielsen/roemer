@@ -62,8 +62,19 @@ fn main() {
         let y = if r > 1.2 { x } else if r > 0.0 { x.map(|v| v * 1.2 / r) } else { [1.2, 0.0, 0.0] };
         row.copy_from_slice(&grid::fields(&ks, 0.0, y, [0.0; 2], params.a_tilde));
     });
-    tree.set_copy_reach(3).unwrap();
+    // simple excision with a copy reach of 3, or (SGB_ONE_SIDED=1) one-sided differences at the surface
+    if std::env::var("SGB_ONE_SIDED").is_ok_and(|v| v == "1") {
+        tree.set_copy_rhs(false).unwrap();
+    } else {
+        tree.set_copy_reach(3).unwrap();
+    }
     tree.set_excision(Some(Excision { centre: [0.0; 3], radius: rex })).unwrap();
+    let g = &tree.levels[levels - 1][0].grid;
+    let reach = g.copy_list().iter().map(|c| {
+        let x = g.point(c.point / (n * n), (c.point / n) % n, c.point % n);
+        (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt()
+    });
+    println!("points with copied time derivatives reach r = {:.3} (they must stay well inside the horizon)", reach.fold(0.0, f64::max));
     let (csv, ckpt) = (format!("{out}.csv"), format!("{out}.ckpt"));
     let resumed = load(&ckpt, &mut tree).is_some();
     let t0 = tree.t;

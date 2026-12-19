@@ -93,6 +93,12 @@ Step 2 is done too, on feat/gh-excision (3c16340, merged in): `sgb/grid.rs` impl
   stays 2) is stable to 20M, with a 4× smaller error. Cost: the copied zone reaches 3h beyond the surface, so h ≤ 0.2M
   for an excision radius of 1.5M. One-sided stencils: unstable at 1.5M, stable to 16M at 1.2M.
 
+**First try of ER Fig. 2 (a₀ = 0, h = 0.2M, excision 1.5M): invalid, stopped at t = 27M.** ⟨φ⟩_AH was 12 % below the paper at
+1.6M and 30 % at 27M (peak 0.098 against 0.138). The copied time derivatives reached r = 2.1M, outside the horizon, so φ grew at
+the same rate at all copied points. A static field (S5) does not show this. The driver now prints how far the copies
+reach. A smaller radius is no way out: at λ = 0.07M² radii of 1.0 and 1.2M blow up within 2.4M of time (h = 0.2 and 0.13M), and
+so do one-sided stencils at 1.2M; ER excise 15–25 % inside the horizon. So the spacing must be 0.1M or finer.
+
 ## Order of work
 
 1. S1–S3 (pointwise, no grid). 2. Grid, S4, S5. 3. S6. 4. Excised black hole on refined boxes, a₀ = 0 and then 0.7.
