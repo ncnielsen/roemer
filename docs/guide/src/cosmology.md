@@ -228,11 +228,19 @@ over the run (128³ and more), not tested yet.
 
 ## Validation against the papers
 
-The comparison with published results so far is the papers' Fig. 1 comparison at reduced size (32³, above): same
-shape and peak as the realization-matched second-order reference, the 22 % excess explained as truncation error.
-The papers' own numbers (their spectra at 256³ to 512³, SM Eq. S17 parameters) have not been reproduced: that
-needs the production resolution on a GPU (256³ fits a 24 GB card, 512³ needs about 121 GB). The run files are in
-`studies/scalar-induced-gw/runs/`.
+The spectra of Fig. S2 of the Letter's Supplemental Material, full general relativity at N = 256 and k⋆τ = 40π, are
+reproduced at both amplitudes shown there (run files `studies/scalar-induced-gw/runs/sigw_n256_a1e-6.toml` and
+`sigw_n256_a1e-3.toml`, about an hour each on an RTX 4090). The criterion was fixed before the runs: the main peak in the
+paper's shell, its height within the paper's own spread between N = 256 and 1024.
+
+| A_ζ | peak k/k⋆ (paper) | peak Ω_GW/A_ζ² | paper, N = 256 | difference | allowed |
+|---|---|---|---|---|---|
+| 10⁻⁶ | 1.15 (1.15) | 2.863 | 2.853 | +0.33 % | 10.1 % |
+| 10⁻³ | 1.15 (1.15) | 2.471 | 2.490 | −0.75 % | 7.5 % |
+
+Away from the peak single shells differ more (at 10⁻³ up to 12 % beside it): the paper's random realization is not
+published. The study's README has the details. The comparison with second-order theory has been made at reduced size only
+(32³, above), and the papers' 512³ and 1024³ runs have not been repeated.
 
 ## Not yet
 
