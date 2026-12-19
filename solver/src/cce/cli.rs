@@ -31,7 +31,7 @@ pub fn modes_output(m: &ScriModes) -> RunOutput {
             out.push(name, &row);
         }
     }
-    out.set_attr("conventions", "spin weight -2 modes; h = h+ - i hx (r h at null infinity), N = dh/du, Psi4 = dN/du up to sign: SXS/SpECTRE CCE conventions (Psi4 = -d2 conj... see the guide)");
+    out.set_attr("conventions", "spin-weight -2 modes; h = r (h+ - i hx) at null infinity, N = dh/du, Psi4 = -d2h/du2 in the linear regime (the SXS and SpECTRE CCE conventions); u = the asymptotically inertial retarded time");
     out
 }
 

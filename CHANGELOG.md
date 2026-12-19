@@ -4,6 +4,43 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased — 0.12]
+
+Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.10 and 0.11 are published).
+
+### Added
+- **Cauchy-characteristic extraction (roadmap 2m): waveforms at future null infinity.** The observer
+  `cce_worldtube` (keys `radius`, `l_max`, `centre`; on refinement boxes of vacuum spacetime and of stars) records the
+  3+1 metric and its radial derivatives on a worldtube as spherical-harmonic coefficients; `roemer cce RUN.h5`
+  runs the characteristic (Bondi–Sachs) evolution from the worldtube to null infinity and writes the strain h, the
+  news N and Ψ₄ per (l, m) (series `strain`, `news`, `psi4`; SXS/SpECTRE conventions; the strain keeps the memory).
+  The formulation is the regularity-preserving one of Moxon, Scheel & Teukolsky 2020 (arXiv:2007.01339) as in the
+  SpECTRE characteristic code (Moxon et al., arXiv:2110.08635): Bondi-like worldtube data (Bishop et al. 1998;
+  Barkett et al. 2019), the partially flat gauge with evolved angular coordinates, spin-weighted harmonics in angle,
+  Gauss–Lobatto points in the compactified radius, classical Runge–Kutta in time. Post-processing on the processor
+  (no GPU needed). Library: `numerical_relativity::cce` (`Cce`, `CceParams`, `WorldtubeSource`, `ModalWorldtube`,
+  `scri_modes`). Guide chapter "Waveforms at null infinity".
+- Tests on known answers (`solver/src/cce/tests.rs`), reproducing the published tests of Barkett et al. 2019
+  Sec. VI:
+  - Teukolsky wave, exact worldtube (their VI B: r = 5, τ = 1): the difference from the linear solution is
+    1.64e-5, 1.64e-7 of the news (of 6.3e-2, 6.3e-3) at α = 1e-3, 1e-4, falling as α² as in their Fig. 4 (their
+    |ΔN₂₀| ~1e-5, 1e-7 in their normalisation, half ours); strain and Ψ₄ likewise; at α = 1e-6 the time step's error
+    falls at order 4.12 (du = 0.2 → 0.1).
+  - Linearized Bondi–Sachs, ℓ = 2 and 3 (their VI A, exact first hypersurface): |Δh| = 2.9e-9 (α = 1e-4) and
+    8.2e-13 (α = 1e-6), relative 2e-5 and 6e-7: ∝ α² down to the round-off and time-step floor (theirs ~1e-14 at
+    α = 1e-6 with adaptive steps to a tolerance of 1e-8).
+  - Rotating Schwarzschild (their VI C, M = 1, ω = 0.1, r = 3M, here in Kerr–Schild form and to u = 10M instead of
+    0.5M): max |h| = 2.1e-8 → 1.4e-9, |N| 1.1e-9 → 6.8e-11, |Ψ₄| 1.9e-10 → 2.6e-11 as du halves (order 3.99),
+    independent of l_max (8, 12, 16); they report news below 1e-12 over their 0.5M.
+  - The Teukolsky wave evolved by the Z4c code (frozen gauge) and extracted from the observer's sampling at
+    r = 4: strain within 2.2 % at h = 0.25 (`teukolsky_wave_through_cauchy_and_cce`); the convergence of the
+    pipeline with the spacing is an ignored long test (`teukolsky_pipeline_converges`). `waves`' Ψ₄ at r = 4 and
+    CCE's Ψ₄ correlate at +0.98: same sign convention (the strain of `roemer waves`, ∬Ψ₄, is −h here).
+  - The observer on a Schwarzschild puncture (M = 0.5, r = 6): Bondi radius minus the areal radius 1.6e-5 → 1.4e-6,
+    |J|, |U| 1.6e-6 → 9.4e-8 as the spacing halves (orders 3.5, 4.1).
+  - Spin-weighted harmonics against the Goldberg formula and orthonormal to 1e-12 at l = 40; ð, ð̄ against their
+    definition; radial integrals exact for polynomials; `roemer cce` end to end.
+
 ## [Unreleased]
 
 ### Breaking
