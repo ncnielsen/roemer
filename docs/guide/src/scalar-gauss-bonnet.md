@@ -1,0 +1,104 @@
+# Scalar–Gauss–Bonnet gravity
+
+*Release 0.11 (in development on its branch).* Roemer evolves a theory beyond general relativity: a scalar field φ
+coupled to the Gauss–Bonnet curvature 𝒢 = R_abcd R^abcd − 4 R_ab R^ab + R², in which black holes grow scalar hair. The full,
+non-linear equations are solved, not an expansion in the coupling.
+
+## The theory and the formulation
+
+The shift-symmetric theory, β(φ) = λφ, in the normalization of East & Ripley 2021 (PRD 103, 044040, arXiv:2011.03547; their
+V = α = 0). The coupling λ has the dimension of length². The scalar obeys □φ + λ𝒢 = 0; the metric equation contains
+second derivatives of φ multiplied by the curvature.
+
+The equations are evolved in the **modified harmonic gauge** of Kovács & Reall 2020 (arXiv:2003.08398), in which they are
+well-posed at weak coupling: the gauge condition uses g̃^ab = g^ab − Ã n^a n^b and the constraint terms ĝ^ab = g^ab − Â n^a n^b,
+with (Ã, Â) = (0.2, 0.4) by default as in East & Ripley. The fields are g_ab, ∂_t g_ab, φ, ∂_t φ and the gauge source H_a. The second
+time derivatives enter the equations linearly but not diagonally, so an 11 × 11 linear system is solved at every point;
+where it has no solution (too strong a coupling) the run stops. Grids, refinement, dissipation and excision are those of
+[the generalized harmonic formulation](generalized-harmonic.md).
+
+## Excision in this theory
+
+Three things differ from the generalized harmonic runs:
+
+- **The coupling is switched off inside the horizon.** It falls smoothly to zero between two radii (`switch_off`), both
+  inside the horizon, so that the excised surface lies in general relativity with a free scalar. For a spinning hole
+  the radii are Kerr–Schild radii, constant on the horizon. East & Ripley (Sec. III C) name this as an alternative to
+  excising close to the horizon.
+- **A term against the shortest waves** (`shift_term`). Inside the horizon the shift exceeds the speed of light, and the centred
+  second difference then lets waves of a few grid points grow. The term (β^i)² δ_i⁶u/(12h²), which vanishes like h⁴, removes
+  that growth from the shifted wave equation.
+- **More dissipation**: 0.5 by default. With 0.1 the runs fail within a few M at h = 0.1M, also without any coupling.
+
+The zone between `outer` and the horizon must be resolved. At spin 0.7 and h = 0.1M, a zone that ended 0.06M inside
+the horizon at the poles changed the scalar on the horizon by 5 %. Repeat a run with other radii to see their effect.
+
+## Run files
+
+```toml
+format = 3
+[grid]
+spacing = 3.2            # level 0; the finest of 6 levels has 0.1
+points = 65
+levels = 6
+[initial_data]
+kind = "kerr_schild"     # a hole at rest at the origin, the scalar zero
+mass = 1.0
+spin = 0.0
+[evolution]
+formulation = "sgb"
+t_end = 100.0
+dissipation = 0.5
+[evolution.sgb]
+lambda = 0.07
+a_tilde = 0.2
+a_hat = 0.4
+kappa = -1.0             # constraint damping; default −1/mass
+shift_term = true
+[excision]
+radius = 1.1
+switch_off = [1.5, 1.9]
+[device]
+kind = "gpu"             # or "cpu"
+[[observe]]
+kind = "horizon"
+every = 1.6
+[[observe]]
+kind = "constraint"
+every = 1.6
+```
+
+The scalar starts at zero, which solves the constraints of this theory for Kerr data (East & Ripley, Sec. III D), and grows
+to its static profile in about 25M to 50M. The observer `horizon` writes the scalar averaged over the area of the apparent
+horizon, the area, the irreducible mass, the angular momentum and the mass (the area may shrink in this theory);
+`constraint` writes the RMS of the gauge constraint. The run above takes about 12 minutes on an RTX 4090.
+
+## A check without another code
+
+At weak coupling the average of the static scalar over the horizon of a Kerr hole of mass M and spin parameter a is an integral. The horizon's
+area element is uniform in cos θ, so only the l = 0 part of the source contributes:
+
+```text
+⟨φ⟩ = λ ∫_{r₊}^∞ dr/Δ(r) ∫_{r₊}^r dr′ ½ ∫ (r′² + a² cos²θ) 𝒢(r′, θ) d cos θ,   Δ = r² − 2Mr + a²
+```
+
+For a = 0 it is (11/6) λ/M²; for a = 0.7M it is 1.627 λ/M². A run with λ = 0.001M², a = 0.7M and h = 0.1M gives 1.613 λ/M² at 60M (−0.9 %).
+
+## What the tests show
+
+Tests in `solver/src/sgb/` (run with `cargo test --release -p numerical-relativity sgb::`):
+
+| Test | Result |
+|---|---|
+| The linear system against the metric and scalar equations written with generalized Kronecker deltas | equal to 2·10⁻¹⁰ |
+| The Bianchi identity of the Gauss–Bonnet terms | order 3.99 |
+| 𝒢 on Schwarzschild and Kerr | order 3.99, 4.00 |
+| λ = 0 and Ã = Â = 0: the generalized harmonic right-hand side | equal to 2·10⁻¹⁵ |
+| The gauge wave in the modified gauge | order 3.96, 3.99 |
+| The static scalar at weak coupling on an excised Schwarzschild hole, r > 2.5M | order 4.5 |
+| A run file end to end, and the files that are refused | passes |
+| GPU (SG1, SG2): an excised spinning hole, and a tree of three levels | bit for bit the processor's |
+
+## Not yet
+
+Couplings other than β = λφ, a potential, moving and binary black holes, scalar and gravitational radiation at large radii.
