@@ -51,6 +51,7 @@
 
 
 pub mod boundary;
+pub mod cce;
 /// The checkpoint container of 0.10 (not yet used by the runners).
 pub mod checkpoint;
 /// Boson stars (roadmap 5i): equilibrium solutions, boosted and superposed initial data for the complex scalar field.

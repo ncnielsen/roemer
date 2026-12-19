@@ -52,7 +52,7 @@
 //! [device]                 # where the run is computed: not part of the checkpoint identity
 //! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), bit for bit
 //! [[observe]]
-//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether"
+//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether", "cce_worldtube"
 //! every = 1.0
 //! [[observe]]
 //! kind = "fields"          # 3D output for ParaView/VisIt (XDMF + HDF5), crate::fields_output
