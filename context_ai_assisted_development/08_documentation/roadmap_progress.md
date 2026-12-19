@@ -904,7 +904,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Boson-star stability and collisions; superradiance around spinning black holes; scalarised black holes; inhomogeneous cosmology.
 - **0.12 Waveforms at null infinity** — items 2m, 7j, superradiance (from 5j), memory (8y/8z first parts); 2n moved to 0.11, **2o (matching) moved after 1.0** (the Author, 19 Dec 2026). Cauchy-characteristic extraction as the standard route to null infinity; hyperboloidal slices with moving excision as an experimental option that does not block the release; superradiance of scalar and Proca fields around spinning black holes; memory from Ψ₄ and the news.
   Studies: Gravitational-wave memory; long ringdowns and tails measured at null infinity.
-- **1.0 Scale and new methods** — items 4a, 4b, 4c, 3y-6, 7e, 7a, 7b, 7c. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
+- **1.0 Scale and new methods** — **Performance of isolated and binary black holes at a finest spacing of about 0.004 M, measured once several GPUs work (January 2027).** items 4a, 4b, 4c, 3y-6, 7e, 7a, 7b, 7c. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
   Studies: Long, high-accuracy binary waveforms for many orbits; a parameter survey run across volunteer machines.
 
 ## 6. Releases
