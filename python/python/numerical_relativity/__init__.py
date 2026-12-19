@@ -218,7 +218,7 @@ class Check:
         file).
     description:
         The description ``roemer check`` prints: levels, points, memory, time step, observers. ``str(check)`` is
-        ``"format 2: " + description``, the string :func:`check` returned before 0.10.
+        ``format + ": " + description`` (``"format 3: …"``), the string :func:`check` returned before 0.10.
     grid:
         A :class:`Grid` (``None`` for an extension's file).
     memory_gb, available_gb:
