@@ -1,12 +1,14 @@
 //! Convergence of the M1 transport on problems with known answers (D30; convergence audit of 19 Dec 2026, gap 8):
 //!
 //! - the homogeneous sphere (Smit, van den Horn & Bludman 2000, the test of Radice et al. 2022 sec. 4.5, Weih et al.
-//!   2020 and Foucart's M1 papers): radius 1, η = κ_a = 10 (B = 1), no scattering, in 3D at Δx = 0.2, 0.1, 0.05 to
-//!   steady state. The exact solution of the *transport* equation, E/B = ½ ∫ (1 − e^{−κ_a s(r, μ)}) dμ, is not the
+//!   2020 and Foucart's M1 papers): radius 1, η = κ_a = κ (B = 1), no scattering, in 3D at Δx = 0.2, 0.1, 0.05 to
+//!   steady state, with κ = 10 (their value) and κ = 2. The exact solution of the *transport* equation, E/B = ½ ∫ (1 − e^{−κ_a s(r, μ)}) dμ, is not the
 //!   M1 system's solution (the closure is approximate, most visibly outside the sphere), so the order is measured as
 //!   self-convergence on the nested cell-centred grids; the error against the exact solution is reported inside the
-//!   sphere, where the radiation is nearly isotropic and the closure nearly exact. Expected ≈ 1: the source jumps at
-//!   the sphere's surface.
+//!   sphere at κ = 10, where the radiation is nearly isotropic and the closure nearly exact. Expected ≈ 1: the source
+//!   jumps at the sphere's surface. The radiation leaves the sphere from a layer of thickness 1/κ, which the grids must
+//!   resolve for the order to show: at κ = 10 (0.1) Δx = 0.2 and 0.1 do not, and the self-convergence order is 0.70
+//!   (0.57 with the boundary moving with Δx, as these tests first had it); at κ = 2 (0.5) it is 0.92.
 //! - a free-streaming pulse in vacuum: E a Gaussian, F = E n, which the M1 equations advect exactly at the speed of
 //!   light (χ = 1, P = E n n); against the exact solution in L1, along a grid axis at N = 64 … 512 and oblique, n =
 //!   (1, 1, 0)/√2, at N = 64, 128 in 2D. Expected 2 asymptotically; the scheme's limiter takes the first-order flux at
@@ -91,13 +93,14 @@ fn sphere_exact(k: f64, r: f64) -> f64 {
     sum / n as f64
 }
 
-/// The homogeneous sphere at spacing h (box [−2.2, 2.2]³ including the two ghost layers), CFL 0.3, to t = 4 (steady).
-fn sphere(h: f64) -> Box3 {
+/// The homogeneous sphere, η = κ_a = `k`, at spacing h, to t = 4 (steady), CFL 0.25 (a whole number of steps at every h
+/// used). The evolved box is [−2.2, 2.2]³ at every spacing, with the two ghost layers outside it, so that the outflow
+/// boundary stays in place.
+fn sphere(h: f64, k: f64) -> Box3 {
     let prm = plain_params(ClosureKind::Minerbo);
-    let n = (4.4 / h).round() as usize;
+    let n = (4.4 / h).round() as usize + 4;
     let mut s = Box3::new([n, n, n], h);
-    let k = 10.0;
-    let dt = 0.3 * h;
+    let dt = 0.25 * h;
     // η and κ_a times the fraction of the cell inside the sphere (B = η/κ_a = 1 stays): a cell counted inside when
     // its centre is would make the discrete sphere's volume jump with the spacing and the error erratic
     s.run(&prm, &|x| inside_fraction(x, h).map_or([0.0; NCOEF], emitter_scaled(k)), dt, (4.0 / dt).round() as usize);
@@ -124,13 +127,16 @@ fn emitter_scaled(k: f64) -> impl Fn(f64) -> Coef {
     move |f| emitter(k * f)
 }
 
-/// The fine box's E restricted to the coarse box (the average of the 2 × 2 × 2 fine cells in each coarse cell); the
-/// grids nest because both span [−2.2, 2.2].
+/// The fine box's E restricted to the coarse box's evolved cells (the average of the 2 × 2 × 2 fine cells in each; 0 in
+/// its ghost cells); the evolved cells nest because both span [−2.2, 2.2].
 fn restrict(fine: &Box3, coarse: &Box3) -> Vec<f64> {
     let [_, ny, nz] = fine.dims;
     (0..coarse.len())
         .map(|p| {
-            let c = coarse.coords(p);
+            if !coarse.cells().active(p) {
+                return 0.0;
+            }
+            let c = coarse.coords(p).map(|i| i - 1); // 2 (i − 2) + 2 = 2 (i − 1)
             let mut s = 0.0;
             for d in 0..8 {
                 let f = [2 * c[0] + (d & 1), 2 * c[1] + ((d >> 1) & 1), 2 * c[2] + ((d >> 2) & 1)];
@@ -173,20 +179,14 @@ fn exact_error(s: &Box3, r_min: f64, r_max: f64) -> f64 {
     sum / vol
 }
 
-fn sphere_orders(hs: [f64; 3]) -> (f64, f64) {
+/// The self-convergence order of the sphere on three nested grids (L1, r < 2), and the grids.
+fn sphere_self_order(hs: [f64; 3], k: f64) -> (f64, Vec<Box3>) {
     let t = std::time::Instant::now();
-    let b: Vec<Box3> = hs.iter().map(|&h| sphere(h)).collect();
+    let b: Vec<Box3> = hs.iter().map(|&h| sphere(h, k)).collect();
     let (d01, d12) = (self_difference(&b[0], &b[1], 2.0), self_difference(&b[1], &b[2], 2.0));
-    let self_order = (d01 / d12).log2();
-    let inside: Vec<f64> = b.iter().map(|s| exact_error(s, 0.0, 0.8)).collect();
-    let outside: Vec<f64> = b.iter().map(|s| exact_error(s, 1.2, 2.0)).collect();
-    let exact_order = (inside[1] / inside[2]).log2();
-    println!(
-        "homogeneous sphere, dx = {hs:?}: self-convergence |E_h - E_h/2| (L1, r < 2) {d01:.3e} -> {d12:.3e}, order {self_order:.2} (expected ~1); \
-         error vs the exact transport solution for r < 0.8: {:.3e}, {:.3e}, {:.3e} (order {exact_order:.2}), for 1.2 < r < 2 (the closure's error, not convergent): {:.3e}, {:.3e}, {:.3e}; {:.1} s",
-        inside[0], inside[1], inside[2], outside[0], outside[1], outside[2], t.elapsed().as_secs_f64()
-    );
-    (self_order, exact_order)
+    let order = (d01 / d12).log2();
+    println!("homogeneous sphere, kappa = {k}, dx = {hs:?}: self-convergence |E_h - E_h/2| (L1, r < 2) {d01:.3e} -> {d12:.3e}, order {order:.2} (expected ~1 once dx resolves 1/kappa); {:.1} s", t.elapsed().as_secs_f64());
+    (order, b)
 }
 
 /// The homogeneous sphere at Δx = 0.2, 0.1 (under a minute on 4 threads): the error against the exact solution
@@ -194,7 +194,7 @@ fn sphere_orders(hs: [f64; 3]) -> (f64, f64) {
 #[test]
 fn homogeneous_sphere_converges_at_first_order() {
     let t = std::time::Instant::now();
-    let b: Vec<Box3> = [0.2, 0.1].iter().map(|&h| sphere(h)).collect();
+    let b: Vec<Box3> = [0.2, 0.1].iter().map(|&h| sphere(h, 10.0)).collect();
     let inside: Vec<f64> = b.iter().map(|s| exact_error(s, 0.0, 0.8)).collect();
     let outside: Vec<f64> = b.iter().map(|s| exact_error(s, 1.2, 2.0)).collect();
     let order = (inside[0] / inside[1]).log2();
@@ -205,14 +205,20 @@ fn homogeneous_sphere_converges_at_first_order() {
     assert!(order > 0.8, "order of the error inside the sphere {order:.2}");
 }
 
-/// The homogeneous sphere at Δx = 0.2, 0.1, 0.05: self-convergence on the nested grids and the error inside the
-/// sphere, both at first order. About 15 minutes on 4 threads (the 88³ grid).
+/// The homogeneous sphere at Δx = 0.2, 0.1, 0.05 (a few minutes on 8 threads): first-order self-convergence at κ = 2,
+/// where every grid resolves the surface layer; at κ = 10 the error against the exact solution inside the sphere at first
+/// order or better (the self-convergence order there, not asymptotic on these grids, is printed).
 #[test]
-#[ignore = "about 15 minutes on 4 threads; run with --ignored"]
+#[ignore = "several minutes on 8 threads; run with --ignored"]
 fn homogeneous_sphere_converges_at_first_order_on_three_grids() {
-    let (so, eo) = sphere_orders([0.2, 0.1, 0.05]);
-    assert!(so > 0.8, "self-convergence order {so:.2}");
-    assert!(eo > 0.8, "order of the error inside the sphere {eo:.2}");
+    let hs = [0.2, 0.1, 0.05];
+    let (so, _) = sphere_self_order(hs, 2.0);
+    let (_, b) = sphere_self_order(hs, 10.0);
+    let inside: Vec<f64> = b.iter().map(|s| exact_error(s, 0.0, 0.8)).collect();
+    let eo = [(inside[0] / inside[1]).log2(), (inside[1] / inside[2]).log2()];
+    println!("kappa = 10, error vs the exact transport solution for r < 0.8: {:.3e}, {:.3e}, {:.3e}, orders {eo:.2?}", inside[0], inside[1], inside[2]);
+    assert!(so > 0.8 && so < 1.3, "self-convergence order {so:.2} at kappa = 2");
+    assert!(eo.iter().all(|&o| o > 0.8), "orders of the error inside the sphere {eo:.2?}");
 }
 
 /// A free-streaming pulse at N cells across [−1, 1] along x (and along y for an oblique `dir`; one active cell along

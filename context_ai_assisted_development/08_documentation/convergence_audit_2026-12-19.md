@@ -293,6 +293,13 @@ reached the outflow boundary, whose ghost cells admit no radiation: the pulse no
 The homogeneous sphere has an exact solution but is checked at one resolution; streaming is checked by a front
 position.
 
+**Three grids, resolved 19 Dec 2026 (branch fix/d30-findings)**: self-convergence 0.57 at κ = 10 although the volume
+fractions were in use. (1) The box's ghost layers lay inside [−2.2, 2.2], so the outflow boundary moved with Δx (1.8,
+2.0, 2.1): fixed, 0.70. (2) The radiation leaves from a layer of thickness 1/κ = 0.1, not resolved at Δx = 0.2 and
+0.1; most of the difference sits at 1.0 < r < 1.2. At κ = 2 (layer 0.5) the same grids give 0.92, which the test now
+asserts. At κ = 10 the error inside (r < 0.8) is 1.64·10⁻², 7.55·10⁻³, 8.1·10⁻⁴ (orders 1.12, 3.23): the last is
+above first order because the M1 solution passes close to the exact one there, not a higher order of the scheme.
+
 Proposals: the homogeneous sphere at Δx = 0.2, 0.1, 0.05 (expected ≈ 1 in L1, the sphere's surface is a
 discontinuity of the source), ~2–5 min on the laptop at 0.05, seconds on the GPU; a smooth free-streaming pulse along
 (1, 1, 0) in vacuum against exact advection at the speed of light (expected 2 in the smooth region), N = 32/64/128 in
@@ -311,6 +318,20 @@ differs by 5 % (1.126 vs 1.185) while it should converge. The order of |M_irr �
 three-run self-convergence order is the measure to read. The horizon is found on level 3 (spacing 4× the finest),
 whose resolution may dominate; worth measuring on level 4 as well. Command:
 `cargo test --release -p numerical-relativity --test convergence_puncture -- --ignored --nocapture`.
+
+**Resolved 19 Dec 2026 (branch fix/d30-findings): the finder's level, not the evolution.** The three runs had equal
+box sizes, levels and outer boundary; the horizon on level 3 was found at spacings M/2, M/3, M/4 (coordinate radius
+1.19 M). The same runs measured on level 4 (M/4, M/6, M/8), t = 15 M:
+
+| finest | M_irr, level 3 | M_irr, level 4 | error, level 4 | order |
+|---|---|---|---|---|
+| M/8 | 0.9997113 | 0.9990979 | 9.02·10⁻⁴ | |
+| M/12 | 0.9980988 | 0.9997617 | 2.38·10⁻⁴ | 3.28 |
+| M/16 | 0.9991282 | 0.9999267 | 7.33·10⁻⁵ | 4.10 |
+
+From M/8 to M/16: 3.62. Level 3 at M/8 swings between 0.9979 and 1.0022 from 10 to 15 M: its value at 15 M is a
+crossing. The puncture's fixed offset (0.05 M: 0.4, 0.6, 0.8 of the finest spacing) changed M_irr at M/12 by 1.3·10⁻⁵
+only; the test now scales it with the spacing. Level 5 cannot hold the horizon's search after about 7 M.
 
 The website's order 3.5 for the horizon mass is from a recorded run. The black-hole chain (puncture data, 1+log and
 Gamma driver, nested boxes, horizon finder) is otherwise only integration-tested by Study 3 and the head-on case.

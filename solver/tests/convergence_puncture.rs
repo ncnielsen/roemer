@@ -5,6 +5,12 @@
 //! M_irr = 1. The order mixes the interior's 4th order with the interfaces' 2nd-order time interpolation and the
 //! puncture's non-smoothness; expected about 3–4 (the website's recorded run: 3.5 from M/8 to M/16).
 //!
+//! The runs differ in the spacing only: the five boxes have the same half-widths (24, 12, 6, 3 and 1.5 M), and the
+//! puncture sits at 0.4 of the finest spacing from a grid point along every axis. The horizon (coordinate radius 1.19 M
+//! at the end) is found on level 4 (spacing twice the finest: M/4, M/6, M/8), the finest whose box holds the search.
+//! On level 3 (M/2, M/3, M/4) the finder's interpolation dominates: M_irr = 0.99971, 0.99810 there, the first near 1
+//! by a crossing (it swings between 0.9979 and 1.0022 from t = 10 to 15 M).
+//!
 //! Ignored: on the laptop (4 threads, under load) the M/8 run took 12 min and the M/12 run more than 50; the M/16 run
 //! takes some hours there, so the test is for a many-core machine.
 //!
@@ -14,6 +20,7 @@ use numerical_relativity::run::output::RunOutput;
 
 /// The run file at coarse spacing `h0` with `points` per side (half-width 24 M).
 fn run_file(h0: f64, points: usize) -> String {
+    let offset = 0.4 * h0 / 16.0;
     format!(
         r#"format = 2
 [grid]
@@ -24,7 +31,7 @@ levels = 5
 kind = "punctures"
 [[initial_data.puncture]]
 mass = 1.0
-position = [0.05, 0.05, 0.05]
+position = [{offset}, {offset}, {offset}]
 [gauge]
 initial_lapse = "pre-collapsed"
 [evolution]
@@ -33,7 +40,7 @@ t_end = 15.0
 kind = "horizon"
 every = 5.0
 puncture = 1
-level = 3
+level = 4
 r0 = 0.9
 "#
     )
