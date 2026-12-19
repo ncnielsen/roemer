@@ -318,4 +318,7 @@ int main() {
         println!("GF13 SLy star, coupled to Z4c, n = {n}, {steps} steps: fluid u {du} differ, q {dq} differ; Z4c {dz} of {} differ", z.len());
         assert_eq!((du, dq, dz), (0, 0, 0));
     }
+
+    /// The tabulated EOS at three table spacings (D30).
+    mod convergence;
 }
