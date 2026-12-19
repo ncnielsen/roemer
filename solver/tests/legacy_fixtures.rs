@@ -4,14 +4,14 @@
 
 mod golden;
 
-use numerical_relativity::checkpoint::legacy::{self, Format};
-use numerical_relativity::checkpoint::{identity_v1, Checkpoint};
-use numerical_relativity::output::RunOutput;
-use numerical_relativity::runfile::RunFile;
+use numerical_relativity::run::checkpoint::legacy::{self, Format};
+use numerical_relativity::run::checkpoint::{identity_v1, Checkpoint};
+use numerical_relativity::run::output::RunOutput;
+use numerical_relativity::run::runfile::RunFile;
 
 fn case_rf(name: &str) -> RunFile {
     let c = golden::cases().into_iter().find(|c| c.name == name).unwrap();
-    numerical_relativity::runfile::parse(&c.text).unwrap()
+    numerical_relativity::run::runfile::parse(&c.text).unwrap()
 }
 
 fn clock(ck: &Checkpoint, k: &str) -> f64 {

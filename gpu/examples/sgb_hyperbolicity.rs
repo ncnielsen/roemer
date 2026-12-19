@@ -6,9 +6,9 @@
 //!     sgb_hyperbolicity A_TILDE A_HAT DISSIPATION T_END N0 GRIDS [cpu]
 //!
 //! Prints t and the norm of each successive difference over its value at t = 0.
-use numerical_relativity::gh::GhGrid;
-use numerical_relativity::sgb::equations::MghParams;
-use numerical_relativity::sgb::grid::{self, SgbKernel, DPHI, G, NF, PHI, Q};
+use numerical_relativity::spacetime::gh::GhGrid;
+use numerical_relativity::spacetime::sgb::equations::MghParams;
+use numerical_relativity::spacetime::sgb::grid::{self, SgbKernel, DPHI, G, NF, PHI, Q};
 
 const OUT: usize = 50; // samples per unit of time
 

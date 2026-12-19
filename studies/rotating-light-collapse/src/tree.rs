@@ -1,11 +1,11 @@
 //! Reading the light and the geometry off the refinement boxes: the 3+1 quantities at a point, interpolation to
 //! any point, and volume integrals over the whole tree (each region counted once, by its finest box).
 
-use numerical_relativity::maxwell::em_matter;
-use numerical_relativity::refinement_tree::{Node, RefinedTree};
-use numerical_relativity::sphere::interpolate;
-use numerical_relativity::z4c::{inverse, sym6, Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
-use numerical_relativity::z4c_grid::{floored_chi, Z_B, Z_E};
+use numerical_relativity::fields::maxwell::em_matter;
+use numerical_relativity::mesh::refinement_tree::{Node, RefinedTree};
+use numerical_relativity::analysis::sphere::interpolate;
+use numerical_relativity::spacetime::z4c::{inverse, sym6, Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
+use numerical_relativity::spacetime::z4c_grid::{floored_chi, Z_B, Z_E};
 use rayon::prelude::*;
 
 /// The fields a point needs: χ, γ̃_ij (6), α, β^i (3), E^i (3), B^i (3), in this order.
@@ -43,7 +43,7 @@ impl Light {
         let lower = |u: [f64; 3]| -> [f64; 3] { std::array::from_fn(|i| (0..3).map(|j| gamma[sym6(i, j)] * u[j]).sum()) };
         let (el, bl) = (lower(e), lower(b));
         let e2_minus_b2 = (0..3).map(|i| e[i] * el[i] - b[i] * bl[i]).sum();
-        let sqrt_g = numerical_relativity::z4c::det(&gamma).max(0.0).sqrt();
+        let sqrt_g = numerical_relativity::spacetime::z4c::det(&gamma).max(0.0).sqrt();
         Self { alpha: v[7], beta: [v[8], v[9], v[10]], gamma, sqrt_g, rho, e2_minus_b2, s_low, s_up, s_mixed }
     }
 

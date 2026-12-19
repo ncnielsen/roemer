@@ -11,11 +11,11 @@
 //! `MaxwellCleaning` with `cleaning = true`).
 
 use crate::packet::Packet;
-use numerical_relativity::initial_data::MomentumData;
-use numerical_relativity::poisson::PoissonMethod;
-use numerical_relativity::punctures::InitialLapse;
-use numerical_relativity::refinement_tree::RefinedTree;
-use numerical_relativity::registry::{FillCx, InitialData, KeySpec, KeyType};
+use numerical_relativity::initial_data::einstein_maxwell::MomentumData;
+use numerical_relativity::initial_data::poisson::PoissonMethod;
+use numerical_relativity::initial_data::punctures::InitialLapse;
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::run::registry::{FillCx, InitialData, KeySpec, KeyType};
 use std::sync::{Arc, Mutex};
 
 /// The keys of `[initial_data] kind = "light_pulse"`.
@@ -179,8 +179,8 @@ impl LightPulse {
     /// the puncture solver nests its boxes), so that the two solves differ by their discretisation only and the
     /// blend between them converges. With `keep`, the solutions are returned too (for a solve inside this one).
     pub fn solve_on(&self, g: SolveGrid, outer: Option<&Outer>, keep: bool) -> Result<(Solved, Option<Outer>), String> {
-        use numerical_relativity::initial_data::solve_with_momentum_using;
-        use numerical_relativity::poisson::{free_space_boundary, solve_dirichlet, DirichletSystem};
+        use numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum_using;
+        use numerical_relativity::initial_data::poisson::{free_space_boundary, solve_dirichlet, DirichletSystem};
         let (n, h, p) = (g.points(), g.spacing, self.packet);
         let em = move |x: [f64; 3]| p.fields(0.0, x);
         let mut gpu = match self.solver {
@@ -348,7 +348,7 @@ impl LightPulse {
     /// solve's cube), from solve `s`: independent of ψ (K_ij = ψ⁻²Ā_ij, s^j = ψ⁻²n^j, dA = ψ⁴ r² dΩ), and equal
     /// to the flat J of the light by the momentum constraint.
     pub fn surface_spin(sv: &Solved, radius: f64, n_theta: usize) -> f64 {
-        let q = numerical_relativity::sphere::SphereQuadrature::new(radius, n_theta);
+        let q = numerical_relativity::analysis::sphere::SphereQuadrature::new(radius, n_theta);
         q.nodes
             .iter()
             .map(|node| {
@@ -359,7 +359,7 @@ impl LightPulse {
                 let mut s = 0.0;
                 for i in 0..3 {
                     for j in 0..3 {
-                        s += a[numerical_relativity::z4c::sym6(i, j)] * ph[i] * n[j];
+                        s += a[numerical_relativity::spacetime::z4c::sym6(i, j)] * ph[i] * n[j];
                     }
                 }
                 node.weight * s * radius * radius

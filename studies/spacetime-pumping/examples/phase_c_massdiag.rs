@@ -3,7 +3,7 @@
 //! J_z on several spheres with several angular resolutions.
 //! Usage: phase_c_massdiag [h] [half] [t_end] [amplitude] [frozen shift 0/1] [radpower]
 use numerical_relativity_pump::phase_c::{initial_grid, PhaseCConfig};
-use numerical_relativity::z4c_grid::{Z_B, Z_E};
+use numerical_relativity::spacetime::z4c_grid::{Z_B, Z_E};
 
 fn main() {
     let a: Vec<f64> = std::env::args().skip(1).map(|s| s.parse().unwrap()).collect();
@@ -12,7 +12,7 @@ fn main() {
     cfg.half = *a.get(1).unwrap_or(&12.0);
     let t_end = *a.get(2).unwrap_or(&6.0);
     if a.get(4) == Some(&1.0) {
-        cfg.params.gauge.shift = numerical_relativity::z4c::Shift::Frozen;
+        cfg.params.gauge.shift = numerical_relativity::spacetime::z4c::Shift::Frozen;
         println!("shift frozen");
     }
     let (mut g, m_ctt, _) = initial_grid(&cfg);

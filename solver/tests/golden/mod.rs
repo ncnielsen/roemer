@@ -28,13 +28,17 @@
 //! the baseline. Their fixtures were written by 0.9 from the same files without the key; `golden_runs.rs` also
 //! resumes them with the key left out (a 0.9 checkpoint continues with the treatment it was started with).
 //!
+//! **prolongation.** The refined star cases set `[fluid] prolongation = "minmod"`, the prolongation they were
+//! recorded with: since 0.10 the default is `"mc"` (Breaking). Their fixtures were written without the key;
+//! `golden_runs.rs` also resumes them with the key left out (they continue with minmod).
+//!
 //! **Resumes.** A run resumed from a fixture must give the straight run's output digest, except for
 //! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output).
 #![allow(dead_code)]
 
-use numerical_relativity::checkpoint::sha256::{hex, Sha256};
-use numerical_relativity::output::RunOutput;
-use numerical_relativity::runner::{run_with, RunOptions};
+use numerical_relativity::run::checkpoint::sha256::{hex, Sha256};
+use numerical_relativity::run::output::RunOutput;
+use numerical_relativity::run::runner::{run_with, RunOptions};
 use std::path::{Path, PathBuf};
 
 /// One run of the corpus.
@@ -439,6 +443,8 @@ follow = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]
@@ -483,6 +489,8 @@ velocity = [0.0, 0.05, 0.0]
 rho_c = 1.28e-3
 position = [10.0, 0.0, 0.0]
 velocity = [0.0, -0.05, 0.0]
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]
@@ -516,6 +524,8 @@ gamma = 2.0
 rho_c = 7.993e-3
 rho_atm = 1e-10
 velocity = -0.3
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]
@@ -546,6 +556,8 @@ follow = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]
@@ -589,6 +601,8 @@ gamma = 2.0
 rho_c = 7.993e-3
 rho_atm = 1e-10
 velocity = -0.3
+[fluid]
+prolongation = "minmod"
 [fluid.atmosphere]
 failed_recovery = "atmosphere"
 [evolution]
@@ -727,10 +741,10 @@ pub fn digest_files(dir: &Path, name: &str) -> (String, Vec<String>) {
 
 /// Run `rf` text as case `name` into `dir` with `opts`; the outcome as text.
 pub fn run_text(text: &str, name: &str, dir: &Path, opts: &RunOptions) -> String {
-    let rf = numerical_relativity::runfile::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let rf = numerical_relativity::run::runfile::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
     match run_with(&rf, name, dir, &[], opts, |_| {}) {
         Ok(()) => "completed".into(),
-        Err(e) => format!("error: {}", e.replace(&dir.display().to_string(), "<out>")),
+        Err(e) => format!("error: {}", e.to_string().replace(&dir.display().to_string(), "<out>")),
     }
 }
 
