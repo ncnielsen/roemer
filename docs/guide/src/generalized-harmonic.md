@@ -57,6 +57,20 @@ difference never larger than the square of the first; Calabrese's own cure (his 
 on a wider stencil. With it a point needs three evolved points on every side, not two, to be evolved and not copied. It is
 off by default, so that earlier runs repeat bit for bit.
 
+The wider layer is part of the cure. In a 1D model (the shifted wave equation with constant shift w, light speed 1, an excised
+region at an outflow surface; `cargo run --release -p numerical-relativity --example excision_1d`), the growth per step
+with dissipation 0.1 on 256 points is
+
+| w | no shift term | shift term, two evolved points needed | shift term, three needed (the run files' choice) |
+|---|---|---|---|
+| −1.05 | 1.10 | 1.02 | 1.0000 |
+| −1.5 | 1.43 | 1.19 | 1.0000 |
+| −2 | 1.73 | 1.35 | 1.0000 |
+
+Without dissipation the last column still grows slowly. In Kerr–Schild coordinates of a hole without spin the shift is 2M/r times the radial light
+speed, 1.33 at r = 1.5M and 2 at r = M. `scheme = "one_sided"` is refused with the shift term: its boundary rows are
+unstable in the same model (the study `studies/moving-excision`, stage 1).
+
 ## Run files
 
 ```toml
