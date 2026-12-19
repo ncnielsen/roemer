@@ -255,7 +255,7 @@ fn constraint_damping_rates_of_gundlach_et_al() {
             }
             at.push(rms(&g));
         }
-        let rate = (at[0] / at[1]).ln();
+        let rate = (at[0] / at[1]).ln() / 2.0;
         eprintln!("component {comp}: |C| {at:?}, rate {rate} (Gundlach et al.: {exact})");
         assert!((rate - exact).abs() < 2e-3 * exact, "component {comp}: rate {rate} vs {exact}");
     }
