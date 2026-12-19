@@ -128,7 +128,11 @@ values at 100M are 1.9 to 2.4 % higher, smoothly. Our run with λ = 0.001M², a�
 (−0.7 %, above the decoupling limit 0.1283); a₀ = 0.7 (h = 0.05M, zone r_KS 1.15–1.5) 0.11616 against 0.1166 (−0.4 %), peak 0.1244
 against 0.1244. At h = 0.067M the value was 0.1175 (+0.8 %), but moving the zone to 1.2–1.6 lowered it by 2.7 %, so that
 agreement was partly luck; at h = 0.05M the two zones differ by 0.06 % at 60M. The sequence in h (0.1151, 0.1173, 0.1160 at
-60M) is not monotonic: no error bar from it. Still to come: the zone and h = 0.067M at a₀ = 0, weak coupling at h = 0.067M.
+60M) is not monotonic: no error bar from it. a₀ = 0 at h = 0.067M (17:21): 0.13044 against 0.1308 (−0.3 %). The zone moved inwards at a₀ = 0, h = 0.1M: 0.4 % at 24M.
+
+**Run files on the GPU (17:31).** The guide's example gives the validated driver's numbers. The first try of a resume was refused (the checkpoint's
+identity lacked the common tables; the GH run files had the same fault); corrected in both, with tests. A run killed after a
+checkpoint and started again gives the uninterrupted run's output. Still to come: weak coupling at h = 0.067M.
 
 ## Order of work
 
