@@ -14,3 +14,4 @@ One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <w
 2026-12-19 06:50  laptop  feat/cce  CCE done (0172ab5): published tests reproduce, pipeline 4th order; suite queued on iconia; gate run (R1 + cce_worldtube) starting on the free 4090
 2026-12-19 07:00  laptop  worktree-agent-ae349aef885a50e0e  B5 (Error enum) done, pushed (810cec4), suite queued on iconia; B9 started on top of it (branch b9-modules, laptop helper) incl. 4 Python test fixes
 2026-12-19 07:06  laptop  feat/gh-excision  intermediate state pushed (96665c8, GH + excision, helper still working) so the iconia session can read it for Task A; don't build on it until the 'done' line
+2026-12-19 07:12  laptop  fix/fluid-prolong-order  done (e1cf02f): MC prolongation as the run-file default (Breaking), WENO-Z at refinement boundaries 1.47 → 2.21; suite queued
