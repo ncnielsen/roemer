@@ -118,7 +118,7 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 | Teukolsky wave, exact worldtube (Barkett et al. VI B: r = 5, τ = 1) | h = ¾ sin²θ F⁽⁴⁾(u) | ΔN = 1.6e-5, 1.6e-7 at α = 1e-3, 1e-4: ∝ α² (the nonlinear terms the linear solution lacks), as their Fig. 4; at α = 1e-6, 4th order in the time step |
 | Linearized Bondi–Sachs, ℓ = 2, 3 (Barkett et al. VI A) | h = conj(lim r J) | Δh relative 2e-5 (α = 1e-4), 6e-7 (α = 1e-6): ∝ α² |
 | Rotating Schwarzschild (Barkett et al. VI C) | no radiation | h 1.4e-9, N 7e-11, Ψ₄ 3e-11 at du = 0.05; 4th order in du, independent of l_max |
-| Teukolsky wave through the Z4c code and CCE | h = ¾ sin²θ F⁽⁴⁾(u) | 2.2 % at spacing 0.25 (worldtube r = 4) |
+| Teukolsky wave through the Z4c code and CCE | h = ¾ sin²θ F⁽⁴⁾(u) | 2.2 % at spacing 0.25, 0.20 % at 0.125 (worldtube r = 4): order 3.5 (strain), 3.9 (Ψ₄) |
 | Puncture worldtube (M = 0.5, r = 6) | Bondi radius = areal radius r(1 + M/2r)² | 1.6e-5 → 1.4e-6 as the spacing halves |
 
 ## The gate run
