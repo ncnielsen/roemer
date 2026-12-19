@@ -1,0 +1,401 @@
+//! Running a GH run file ([`super::runfile`]) through **the** run loop ([`crate::run::drive`]): the GH tree as a
+//! [`System`] (checkpoints, resumes, the output, the progress lines and the finiteness checks of every other system),
+//! its observers (`constraints`, `horizon`) and one controller (the boxes follow the black hole; the excision follows
+//! the horizon).
+//!
+//! On the GPU (`[device] kind = "gpu"`) the steps run on the card through a [`GhDevice`] (the GPU crate's
+//! `GhGpu`); the processor's tree is brought up to date when an observer, a checkpoint or the controller needs it.
+
+use super::equations::GhParams;
+use super::excision::Excision;
+use super::grid::GhGrid;
+use super::runfile::{ExcisionSpec, GhRunFile};
+use super::tree::GhTree;
+use crate::checkpoint::{Checkpoint, Section};
+use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
+use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
+use crate::run::{Controller, Env};
+use std::sync::Arc;
+
+/// A GH tree stepped elsewhere (the GPU).
+pub trait GhStepper {
+    fn step(&mut self, dt: f64) -> Result<(), String>;
+    /// Copy the device's state into `tree` (same layout).
+    fn download(&mut self, tree: &mut GhTree) -> Result<(), String>;
+    /// Take `tree` over (after a change of layout or excision on the processor).
+    fn upload(&mut self, tree: &GhTree) -> Result<(), String>;
+}
+
+/// Makes [`GhStepper`]s (the GPU crate provides one).
+pub trait GhDevice: Send + Sync {
+    fn stepper(&self, tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Box<dyn GhStepper>, String>;
+}
+
+/// The system's kind (checkpoint headers: `system = "ext:gh"`).
+pub const KIND: SystemKind = SystemKind::Ext("gh");
+
+/// The GH tree as a system of the run loop.
+pub struct GhSystem {
+    pub tree: GhTree,
+    pub params: GhParams,
+    pub eps_ko: f64,
+    pub dt: f64,
+    pub rf: GhRunFile,
+    device: Option<Arc<dyn GhDevice>>,
+    stepper: Option<Box<dyn GhStepper>>,
+    /// The processor's tree holds the current state.
+    synced: bool,
+}
+
+/// The tree of a run file with its initial data and excision.
+pub fn build(rf: &GhRunFile) -> Result<GhTree, String> {
+    let st = rf.data.spacetime();
+    let mut tree = GhTree::nested(rf.points, rf.spacing, rf.levels, rf.centre, rf.boundary)?;
+    if let Some(ks) = rf.data.black_hole() {
+        if rf.follow {
+            tree.follow_target(1, ks.centre(0.0))?;
+        }
+    }
+    let harmonic = rf.gauge_source == "harmonic";
+    tree.fill(|x| {
+        let mut u = super::data::fields(st.as_ref(), 0.0, x);
+        if harmonic {
+            u[super::equations::H..].fill(0.0);
+        }
+        u
+    });
+    if let (Some(e), Some(ks)) = (rf.excision, rf.data.black_hole()) {
+        tree.set_copy_rhs(e.copy)?;
+        tree.set_excision(Some(Excision { centre: ks.centre(0.0), radius: e.radius }))?;
+    }
+    Ok(tree)
+}
+
+impl GhSystem {
+    pub fn new(rf: &GhRunFile, tree: GhTree, device: Option<Arc<dyn GhDevice>>) -> Self {
+        Self { tree, params: rf.params, eps_ko: rf.dissipation, dt: rf.courant * rf.spacing, rf: rf.clone(), device, stepper: None, synced: true }
+    }
+
+    /// Change the processor's tree (layout, excision) with the device kept in step.
+    pub fn modify<R>(&mut self, f: impl FnOnce(&mut GhTree) -> Result<R, String>) -> Result<R, String> {
+        self.bring_back()?;
+        let r = f(&mut self.tree)?;
+        if let Some(s) = self.stepper.as_mut() {
+            s.upload(&self.tree)?;
+        }
+        Ok(r)
+    }
+
+    fn bring_back(&mut self) -> Result<(), String> {
+        if !self.synced {
+            if let Some(s) = self.stepper.as_mut() {
+                s.download(&mut self.tree)?;
+            }
+            self.synced = true;
+        }
+        Ok(())
+    }
+
+    /// The box observed around the black hole (the finest containing its excision centre, else level 0).
+    pub fn observed_box(&self) -> &GhGrid {
+        let c = self.tree.excision().map_or(self.rf.centre, |e| e.centre);
+        let (l, i) = self.tree.finest_at(c);
+        &self.tree.levels[l][i].grid
+    }
+}
+
+impl System for GhSystem {
+    fn kind(&self) -> SystemKind {
+        KIND
+    }
+    fn policy(&self) -> Policy {
+        Policy { nan_at_checkpoint: NanAtCheckpoint::Skip, progress: Progress::Runner(10), timing: false, scan_observers: false, finish: true, closing_lines: true }
+    }
+    fn on_device(&self) -> bool {
+        self.stepper.is_some()
+    }
+    fn start(&mut self, _env: &mut Env) -> Result<(), String> {
+        if let Some(d) = &self.device {
+            self.stepper = Some(d.stepper(&self.tree, &self.params, self.eps_ko)?);
+            self.synced = true;
+        }
+        Ok(())
+    }
+    fn sync(&mut self, _s: usize, fresh: bool, need: Need) -> Result<(), String> {
+        if fresh || need != Need::Nothing {
+            self.bring_back()?;
+        }
+        Ok(())
+    }
+    fn quick_finite(&self) -> bool {
+        !self.synced || self.tree.finite()
+    }
+    fn non_finite(&self) -> Option<String> {
+        for (l, level) in self.tree.levels.iter().enumerate() {
+            for (i, n) in level.iter().enumerate() {
+                if !n.grid.finite() {
+                    return Some(format!("box {i} of level {l}"));
+                }
+            }
+        }
+        None
+    }
+    fn save(&mut self) -> Result<Vec<Section>, String> {
+        self.bring_back()?;
+        let mut layout = Vec::new();
+        let mut out = Vec::new();
+        for (l, level) in self.tree.levels.iter().enumerate() {
+            for (i, n) in level.iter().enumerate() {
+                layout.extend_from_slice(&[l as f64, i as f64, n.grid.origin[0], n.grid.origin[1], n.grid.origin[2], n.older().is_some() as u8 as f64]);
+                out.push(Section::f64(format!("gh.box/{l}/{i}"), 1, n.grid.raw().to_vec()));
+                if let Some(o) = n.older() {
+                    out.push(Section::f64(format!("gh.older/{l}/{i}"), 1, o.to_vec()));
+                }
+            }
+        }
+        let ex = self.tree.excision().map_or(vec![0.0; 5], |e| vec![1.0, e.centre[0], e.centre[1], e.centre[2], e.radius]);
+        out.push(Section::f64("gh.layout", 1, layout));
+        out.push(Section::f64("gh.excision", 1, ex));
+        Ok(out)
+    }
+    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
+        let f = |name: &str| ck.section(name).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {name}"));
+        let layout = f("gh.layout")?.to_vec();
+        for row in layout.chunks(6) {
+            let (l, i) = (row[0] as usize, row[1] as usize);
+            let node = self.tree.levels.get_mut(l).and_then(|v| v.get_mut(i)).ok_or("checkpoint: another layout of boxes")?;
+            node.grid.origin = [row[2], row[3], row[4]];
+            let data = f(&format!("gh.box/{l}/{i}"))?;
+            if data.len() != node.grid.raw().len() {
+                return Err("checkpoint: boxes of another size".into());
+            }
+            node.grid.raw_mut().copy_from_slice(data);
+            node.set_older(if row[5] != 0.0 { Some(f(&format!("gh.older/{l}/{i}"))?.to_vec()) } else { None });
+        }
+        let ex = f("gh.excision")?;
+        self.tree.set_excision(if ex[0] != 0.0 { Some(Excision { centre: [ex[1], ex[2], ex[3]], radius: ex[4] }) } else { None })?;
+        self.synced = true;
+        Ok(())
+    }
+    fn view(&self) -> SystemView<'_> {
+        SystemView::Ext(self)
+    }
+    fn step(&mut self, env: &mut Env) -> Result<(), StepFailure> {
+        match self.stepper.as_mut() {
+            Some(s) => {
+                s.step(self.dt).map_err(StepFailure::raw)?;
+                self.synced = false;
+            }
+            None => self.tree.step(self.dt, &self.params, self.eps_ko),
+        }
+        self.tree.t = env.t + self.dt;
+        Ok(())
+    }
+}
+
+fn sys_of<'a>(cx: &ObserveCx<'a>) -> &'a GhSystem {
+    match cx.view {
+        SystemView::Ext(a) => a.downcast_ref::<GhSystem>().expect("a GH observer on another system"),
+        _ => unreachable!("a GH observer on another system"),
+    }
+}
+
+/// `constraints`: on the box around the black hole, outside the horizon (r > 2M, or r > the excision radius + 4h
+/// when larger) and inside the box (4 points from its faces): the RMS of |C_a|, and the Hamiltonian and momentum
+/// constraints of its ADM data (computed by the Z4c measurement on the same spacetime).
+struct Constraints;
+
+impl Observer for Constraints {
+    fn needs(&self) -> Need {
+        Need::All
+    }
+    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+        let sys = sys_of(cx);
+        let g = sys.observed_box();
+        let (centre, r_in) = match (sys.tree.excision(), sys.rf.data.black_hole()) {
+            (Some(e), Some(ks)) => (e.centre, (2.0 * ks.mass).max(e.radius + 4.0 * g.h())),
+            _ => (g.origin, 0.0),
+        };
+        let r_out = (g.n() as f64 - 1.0) / 2.0 * g.h() - 4.0 * g.h();
+        let local = [centre[0] - g.origin[0], centre[1] - g.origin[1], centre[2] - g.origin[2]];
+        let keep = |x: [f64; 3]| {
+            let r2 = (0..3).map(|a| (x[a] - centre[a]).powi(2)).sum::<f64>();
+            r2 > r_in * r_in && (0..3).all(|a| (x[a] - g.origin[a]).abs() <= r_out)
+        };
+        let c = g.constraint_rms(&sys.params, keep);
+        let z = g.to_z4c().constraints_in_shell(local, r_in, r_out);
+        Ok(Some(vec![cx.t, c, z.hamiltonian_rms, z.momentum_rms]))
+    }
+}
+
+/// `horizon`: the apparent horizon on the box around the black hole (flow and Newton of [`crate::horizon`], started
+/// from a sphere of radius 3M or 1.2 × the last mean radius, inside the box); found, area, irreducible mass, mean radius, centroid.
+struct HorizonObs {
+    last_r: f64,
+}
+
+impl Observer for HorizonObs {
+    fn needs(&self) -> Need {
+        Need::All
+    }
+    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+        let sys = sys_of(cx);
+        let Some(ks) = sys.rf.data.black_hole() else { return Ok(Some(vec![cx.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])) };
+        let g = sys.observed_box();
+        let centre = sys.tree.excision().map_or(ks.centre(cx.t), |e| e.centre);
+        let local = [centre[0] - g.origin[0], centre[1] - g.origin[1], centre[2] - g.origin[2]];
+        // the starting sphere must fit the box (interpolation stencils 2h from its faces)
+        let fit = 0.9 * ((g.n() as f64 - 1.0) / 2.0 * g.h() - 2.0 * g.h());
+        let r0 = (if self.last_r > 0.0 { 1.2 * self.last_r } else { 3.0 * ks.mass }).min(fit);
+        let found = crate::horizon::find_horizon(&g.to_z4c(), local, r0, &crate::horizon::HorizonSettings::default());
+        Ok(Some(match found {
+            Some(h) => {
+                self.last_r = h.mean_radius;
+                let c = h.centroid();
+                let cg = [c[0] + g.origin[0], c[1] + g.origin[1], c[2] + g.origin[2]];
+                if let (Some(r), Some(cc)) = (cx.shared.horizon_r.get_mut(cx.index), cx.shared.horizon_centre.get_mut(cx.index)) {
+                    *r = h.mean_radius;
+                    *cc = cg;
+                }
+                vec![cx.t, 1.0, h.area, h.irreducible_mass, h.mean_radius, cg[0], cg[1], cg[2]]
+            }
+            None => vec![cx.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        }))
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.last_r]
+    }
+    fn restore(&mut self, v: &[f64], _mode: Restore) -> Result<(), String> {
+        self.last_r = v.first().copied().unwrap_or(0.0);
+        Ok(())
+    }
+}
+
+/// The controller: after each step, the black hole's centre (the last horizon's centroid when the excision follows
+/// the horizon, else the initial data's uniform motion) moves the excised sphere and, with `[grid] follow`, the
+/// boxes; with `from_horizon` a new horizon also sets the radius (buffer × its mean radius).
+struct Follow {
+    spec: ExcisionSpec,
+    seen_r: f64,
+}
+
+impl Controller<GhSystem> for Follow {
+    fn name(&self) -> &'static str {
+        "gh_follow"
+    }
+    fn after_step(&mut self, sys: &mut GhSystem, env: &mut Env) -> Result<(), StepFailure> {
+        let Some(ks) = sys.rf.data.black_hole() else { return Ok(()) };
+        let Some(ex) = sys.tree.excision() else { return Ok(()) };
+        let t = env.t + env.clock.dt;
+        let mut target = ks.centre(t);
+        let mut radius = ex.radius;
+        if self.spec.from_horizon {
+            let found = env.shared.horizon_r.iter().zip(&env.shared.horizon_centre).find(|(r, _)| **r > 0.0);
+            match found {
+                Some((r, c)) => {
+                    target = *c;
+                    if *r != self.seen_r {
+                        self.seen_r = *r;
+                        radius = self.spec.buffer * *r;
+                    }
+                }
+                None => target = ex.centre,
+            }
+        }
+        // move when the centre has gone a quarter of the finest spacing (or the radius changed)
+        let h_fine = sys.tree.levels.last().map_or(1.0, |l| l[0].grid.h());
+        let far = (0..3).any(|k| (target[k] - ex.centre[k]).abs() >= 0.25 * h_fine);
+        if far || radius != ex.radius {
+            let follow = sys.rf.follow;
+            sys.modify(|tree| {
+                if follow {
+                    tree.follow_target(1, target)?;
+                }
+                tree.set_excision(Some(Excision { centre: target, radius }))
+            })
+            .map_err(StepFailure::raw)?;
+        }
+        Ok(())
+    }
+    fn save(&self, _env: &Env) -> Vec<Section> {
+        vec![Section::f64("controller/gh_follow", 1, vec![self.seen_r])]
+    }
+    fn restore(&mut self, ck: &Checkpoint, _sys: &mut GhSystem, _env: &mut Env, _mode: Restore) -> Result<(), String> {
+        self.seen_r = ck.section("controller/gh_follow").and_then(|s| s.as_f64()).and_then(|v| v.first().copied()).unwrap_or(0.0);
+        Ok(())
+    }
+}
+
+/// Run the GH run file `text` (already checked with [`super::runfile::parse`]) as `name` in `out_dir`: output
+/// `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it exists and was written for the same run-file
+/// text). `device`: the GPU, when `[device] kind = "gpu"`.
+pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+    use crate::run::resume;
+    use crate::run::{CkSpec, Clock, DriveSpec};
+    let rf = super::runfile::parse(text)?;
+    if rf.device == "gpu" && device.is_none() {
+        return Err("[device] kind = \"gpu\": this program has no GPU backend for the GH system".into());
+    }
+    let device = if rf.device == "gpu" { device } else { None };
+    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    let path = out_dir.join(format!("{name}.h5"));
+    let ck_dir = out_dir.join("checkpoints");
+    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
+    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let tree = build(&rf)?;
+    let mut out = crate::output::RunOutput::new();
+    for (k, v) in attrs {
+        out.set_attr(k, v);
+    }
+    out.set_attr("formulation", "gh");
+    let names = {
+        let kinds: Vec<&str> = rf.observe.iter().map(|o| o.kind.as_str()).collect();
+        rf.observe.iter().enumerate().map(|(i, o)| if kinds.iter().filter(|k| **k == o.kind).count() > 1 { format!("{}_{}", o.kind, i + 1) } else { o.kind.clone() }).collect::<Vec<_>>()
+    };
+    let mut slots: Vec<ObserverSlot> = Vec::new();
+    for (o, series) in rf.observe.iter().zip(&names) {
+        let (obs, cols): (Box<dyn Observer>, &[&str]) = match o.kind.as_str() {
+            "constraints" => (Box::new(Constraints), &["t", "gh_constraint", "hamiltonian", "momentum"]),
+            _ => (Box::new(HorizonObs { last_r: 0.0 }), &["t", "found", "area", "irreducible_mass", "mean_radius", "x", "y", "z"]),
+        };
+        out.declare(series, cols);
+        slots.push(ObserverSlot { kind: o.kind.clone(), series: series.clone(), every: o.every, next: 0.0, layout: SlotLayout::Next, obs });
+    }
+    let mut sys = GhSystem::new(&rf, tree, device);
+    let mut ctrls: Vec<Box<dyn Controller<GhSystem>>> = Vec::new();
+    if let Some(e) = rf.excision {
+        ctrls.push(Box::new(Follow { spec: e, seen_r: 0.0 }));
+    }
+    let dt = sys.dt;
+    let steps = (rf.t_end / dt).round() as usize;
+    let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
+    env.out = out;
+    env.shared.horizon_r = vec![0.0; rf.observe.len()];
+    env.shared.horizon_centre = vec![[0.0; 3]; rf.observe.len()];
+    let mut identity = toml::Table::new();
+    identity.insert("run_file".into(), toml::Value::String(text.to_string()));
+    let mut lineage = resume::started(attrs);
+    if let Some(op) = resume::open(&ck_path, None, false, env.logger())? {
+        op.check_system(KIND)?;
+        let same = op.ck.header.get("identity").and_then(|i| i.get("run_file")).and_then(|v| v.as_str()) == Some(text);
+        if !same {
+            return Err(format!("{}: a checkpoint of another run file (remove it to start again)", ck_path.display()));
+        }
+        resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
+        let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
+        env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
+        env.out = op.output()?;
+        crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
+        env.clock = Clock { t0, dt, first, steps };
+        sys.tree.t = t0 + first as f64 * dt;
+        lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+    }
+    let spec = DriveSpec {
+        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, identity, None, lineage, attrs) }),
+        stop_after: None,
+        output: Some(path),
+        t_end: rf.t_end,
+    };
+    crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
+    Ok(())
+}
