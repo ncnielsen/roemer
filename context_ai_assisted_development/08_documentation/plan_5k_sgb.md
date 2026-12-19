@@ -83,6 +83,16 @@ A head-on collision (ER Figs. 5–8) waits for merging boxes in the GH branch an
 - S2 was run once against a copy of `gh::equations::rhs_point` at 96665c8: equal to 2.4·10⁻¹⁵ on 50 random states. The
   test is committed after the GH branch is merged in.
 
+Step 2 is done too, on feat/gh-excision (3c16340, merged in): `sgb/grid.rs` implements the GH branch's `PointKernel`.
+
+- S2 (now a committed test): 2.4·10⁻¹⁵. S4: order 3.96, 3.99. S5 on an excised hole: order 4.46 for r > 2.5M.
+- **Finding: simple excision as the GH code has it is unstable in the modified gauge.** With (Ã, Â) = (0.2, 0.4), λ = 0,
+  h = 0.2M the hole blows up by t = 10M; Â alone is enough, Ã alone is stable, κ and more dissipation don't help, and at
+  h = 0.4M nothing shows. The growth starts at the points next to the copied ones, which have two neighbours on one side,
+  so the dissipation (three) is missing along that axis. Copying them too (`GhGrid::set_copy_reach(3)`; the GH default
+  stays 2) is stable to 20M, with a 4× smaller error. Cost: the copied zone reaches 3h beyond the surface, so h ≤ 0.2M
+  for an excision radius of 1.5M. One-sided stencils: unstable at 1.5M, stable to 16M at 1.2M.
+
 ## Order of work
 
 1. S1–S3 (pointwise, no grid). 2. Grid, S4, S5. 3. S6. 4. Excised black hole on refined boxes, a₀ = 0 and then 0.7.

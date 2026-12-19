@@ -143,6 +143,14 @@ impl GhTree {
         Ok(())
     }
 
+    /// [`GhGrid::set_copy_reach`] on every box.
+    pub fn set_copy_reach(&mut self, reach: u32) -> Result<(), String> {
+        for node in self.levels.iter_mut().flatten() {
+            node.grid.set_copy_reach(reach)?;
+        }
+        Ok(())
+    }
+
     /// Excise the sphere on every box it meets (or stop with None). Deep excised points are set to flat space.
     pub fn set_excision(&mut self, ex: Option<Excision>) -> Result<(), String> {
         for node in self.levels.iter_mut().flatten() {

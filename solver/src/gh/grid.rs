@@ -119,6 +119,9 @@ pub struct GhGrid {
     /// sides along some axis) take the time derivatives of the first point with centred stencils along their outward
     /// diagonal. The default; false: one-sided differences there.
     copy_rhs: bool,
+    /// The points a full point needs on both sides along every axis: 2 (the centred stencils), or 3, which the dissipation
+    /// reaches too (with 2, the points next to the copied ones have none along some axis).
+    copy_reach: u32,
     /// The copies.
     copies: Vec<RhsCopy>,
     /// Availability codes (with an excision), see [`stencils`].
@@ -130,12 +133,12 @@ impl GhGrid {
     /// A cubic grid of n³ points with spacing h centred on `origin` (n > 2·BAND + 4).
     pub fn new(n: usize, h: f64, boundary: GhBoundary, origin: [f64; 3]) -> Self {
         assert!(boundary == GhBoundary::Periodic || n > 2 * BAND + 4, "a GH grid needs more than {} points", 2 * BAND + 4);
-        Self { dims: [n; 3], h, boundary, origin, data: vec![0.0; n * n * n * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copies: Vec::new(), codes: None, refills: Vec::new() }
+        Self { dims: [n; 3], h, boundary, origin, data: vec![0.0; n * n * n * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copy_reach: 2, copies: Vec::new(), codes: None, refills: Vec::new() }
     }
 
     /// A periodic box of `dims` points (the testbeds' channel: [50ρ, 1, 1]); point 0 at the origin.
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
-        Self { dims, h, boundary: GhBoundary::Periodic, origin: [0.0; 3], data: vec![0.0; dims[0] * dims[1] * dims[2] * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copies: Vec::new(), codes: None, refills: Vec::new() }
+        Self { dims, h, boundary: GhBoundary::Periodic, origin: [0.0; 3], data: vec![0.0; dims[0] * dims[1] * dims[2] * NF], nf: NF, flat: (0..NF).map(Self::flat).collect(), excision: None, copy_rhs: true, copy_reach: 2, copies: Vec::new(), codes: None, refills: Vec::new() }
     }
 
     /// The same grid holding `nf` fields per point with flat values `flat` (zeroed): for another [`PointKernel`].
@@ -259,13 +262,14 @@ impl GhGrid {
                 self.copies.clear();
                 if self.copy_rhs {
                     let [_, ny, nz] = self.dims;
-                    let full = |c: u32| c & ACTIVE != 0 && (0..3).all(|a| stencils::left(c, a) >= 2 && stencils::right(c, a) >= 2);
+                    let reach = self.copy_reach;
+                    let full = |c: u32| c & ACTIVE != 0 && (0..3).all(|a| stencils::left(c, a) >= reach && stencils::right(c, a) >= reach);
                     for p in 0..self.npts() {
                         let c = codes[p];
                         if c & ACTIVE == 0 || full(c) {
                             continue;
                         }
-                        let s: [i64; 3] = std::array::from_fn(|a| if stencils::left(c, a) < 2 { 1 } else if stencils::right(c, a) < 2 { -1 } else { 0 });
+                        let s: [i64; 3] = std::array::from_fn(|a| if stencils::left(c, a) < reach { 1 } else if stencils::right(c, a) < reach { -1 } else { 0 });
                         let idx = [p / (ny * nz), (p / nz) % ny, p % nz];
                         let at = |k: i64| -> Option<usize> {
                             let j: [i64; 3] = std::array::from_fn(|a| idx[a] as i64 + k * s[a]);
@@ -290,6 +294,18 @@ impl GhGrid {
     /// Choose simple excision (copied time derivatives at the surface's points) or one-sided differences.
     pub fn set_copy_rhs(&mut self, on: bool) -> Result<(), String> {
         self.copy_rhs = on;
+        let e = self.excision;
+        if e.is_some() {
+            self.set_excision(e)?;
+        }
+        Ok(())
+    }
+
+    /// Choose how many evolved points on both sides (2 or 3) a point needs not to be copied. The modified harmonic gauge
+    /// of scalar–Gauss–Bonnet needs 3: with 2 an excised black hole blows up at h = 0.2M.
+    pub fn set_copy_reach(&mut self, reach: u32) -> Result<(), String> {
+        assert!(reach == 2 || reach == 3, "a copy reach of 2 or 3");
+        self.copy_reach = reach;
         let e = self.excision;
         if e.is_some() {
             self.set_excision(e)?;
