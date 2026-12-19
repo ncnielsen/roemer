@@ -127,6 +127,18 @@ pub fn run_format_2_with(rf: &numerical_relativity::runfile::RunFile, text: &str
     numerical_relativity::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
+/// Run a GH run file (`[evolution] formulation = "gh"`, release 0.11) as `roemer run` does: `out/<name>.h5` with the
+/// provenance attributes, resumable from `out/checkpoints/`, on the GPU when the file says so.
+pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> Result<(), String> {
+    let gpu = numerical_relativity::gh::runfile::parse(text)?.device == "gpu";
+    if gpu && !gpu_usable() {
+        return Err(NO_GPU.into());
+    }
+    let attrs = [("format", "3"), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)];
+    let device: std::sync::Arc<dyn numerical_relativity::gh::run::GhDevice> = std::sync::Arc::new(numerical_relativity_gpu::gh::GhGpu);
+    numerical_relativity::gh::run::run(text, name, out, &attrs, Some(device), 30.0, &mut log)
+}
+
 /// The warning of a run made by a program that does not know its git commit (built from a copy without git and
 /// without `ROEMER_GIT_COMMIT`): its output would not say which program made it (review 3.5).
 pub const UNKNOWN_COMMIT: &str = "warning: this roemer does not know the git commit it was built from (git_commit = \"unknown\" in the output, so the results cannot say which program made them); for a study run, build it with ROEMER_GIT_COMMIT=<commit> set (e.g. ROEMER_GIT_COMMIT=$(git rev-parse --short=12 HEAD) where the repository is)";
@@ -340,6 +352,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     // parse everything first: a bad file is found before hours of computing (review C5)
     let mut specs: Vec<(PathBuf, String, &dyn Extension)> = Vec::new();
     let mut specs2: Vec<(PathBuf, String, numerical_relativity::runfile::RunFile)> = Vec::new();
+    let mut specs_gh: Vec<(PathBuf, String)> = Vec::new();
     let mut bad = Vec::new();
     for f in &files {
         // format 2 (any evolution) is read by the package; other formats by the first extension that claims them
@@ -350,7 +363,13 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 continue;
             }
         };
-        if numerical_relativity::runfile::is_run_file(&text) {
+        if numerical_relativity::gh::runfile::is_gh(&text) {
+            // the GH formulation (0.11) has run files of its own
+            match numerical_relativity::gh::runfile::parse(&text) {
+                Ok(_) => specs_gh.push((f.clone(), text)),
+                Err(e) => bad.push(format!("{}: {e}", f.display())),
+            }
+        } else if numerical_relativity::runfile::is_run_file(&text) {
             match numerical_relativity::runfile::parse_with(&text, &registry) {
                 Ok(rf) => {
                     for n in numerical_relativity::runfile::notes(&text) {
@@ -415,6 +434,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     eprintln!("{}", bad.last().unwrap());
                 }
             }
+            for (f, _) in &specs_gh {
+                println!("{}: format 3: generalized harmonic run file", name_of(f));
+            }
             for (f, text, p) in &specs {
                 // checked while reading; print the extension's description
                 if let Ok(d) = p.check(&name_of(f), text) {
@@ -454,6 +476,13 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 return ExitCode::FAILURE;
             }
             let mut failed = Vec::new();
+            for (f, text) in &specs_gh {
+                let name = name_of(f);
+                if let Err(e) = run_gh(text, &name, &out, |l| println!("{l}")) {
+                    println!("== {name} failed: {e}");
+                    failed.push(name);
+                }
+            }
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
                 if let Some(why) = skip_reason(&out, &name, text, rerun, from.is_some(), &registry) {
