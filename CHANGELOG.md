@@ -153,6 +153,36 @@ All notable changes are recorded here. The format follows
     passes the registry to the run loop (`roemer::cli::run_format_2_with`), the reader's notes are progress lines, and
     a GPU file on a machine without a GPU is a warning of `check`.
 ### Added
+- **Out-of-core refinement trees for stars on the GPU** (roadmap 0.10: "large merger runs fit one graphics card and an
+  ordinary PC's memory"; ported from the unmerged branch `feat/out-of-core-trees` onto the one run loop and the
+  refined fluid tree with the magnetic field, the table's Y_e and temperature, leakage and M1). `[device]
+  out_of_core = "auto"` (format 3; with `kind = "gpu"`, stars on refinement trees) pools the Runge–Kutta work arrays,
+  the states boxes keep for their children's ghost cells, the flux registers and the evolving spacetime's cell
+  metric, so they exist once per level instead of once per box, and when the tree still does not fit the card keeps
+  its coarse boxes in pinned host memory: a plan (module `residency`) keeps the boxes that step most often on the
+  card, the finest level first, while its estimate fits the budget (the card's free memory less 1 GB, or
+  `memory_budget_gb`), and is made again whenever boxes move or merge. A box in host memory is copied onto the card
+  for its step, for its children's steps (its states before and after its step), for the restriction and refluxing
+  into it and for its primitives; only what changed goes back. Same kernels in the same order: the results equal
+  in-core and the processor's bit for bit, and checkpoints are unchanged (the keys are outside the checkpoint
+  identity), so a run resumes with or without them. Without the key every run is as before. `roemer check` reports
+  the plan at the start and after the chains' boxes merge, with the streaming it estimates per coarse step; the
+  run's log names the plan at the start and whenever it changes, and at the end what was streamed. Vacuum trees
+  (`GpuRefinedTree`) are not yet ported (the key is refused for them). Tests: GR34 (the frontier physics, table, M1
+  and the field coupled to Z4c, on three levels whose chain boxes move and merge: in-core, out of core with every box
+  on the card, a mixed plan and every box in host memory, every value equal to the processor's after every step),
+  GR35 (the memory estimate equals what the emulated card allocates, before and after the merger; out of core the
+  peak stays within the plan), GR36 (the frontier combination from a run file with the key, three budgets, stopped
+  and resumed, output equal to the processor's), the planner and the run-file keys. The `emulate` feature now models
+  copies to and from pinned host memory as asynchronous (a download reaches host memory only at a synchronize) and
+  fills the pool's buffers with NaN, and counts the bytes the emulated card holds.
+- **`roemer check`'s GPU memory of refined fluid runs counts every buffer** (it missed the table's Y_e and
+  temperature, the M1 radiation, its registers and work arrays, the field's vertex metric, the table itself and the
+  driver's context): for the frontier study's coarse run it said 11.5 GB where the RTX 4090 showed 16.4 GB at the
+  start; it now says 16.4 GB (16.0 GB of buffers and table, 0.4 GB context), and 23.7 GB after the stars' finest
+  boxes merge into one of 137³ (24.2 GB at the merger itself, where in-core the old boxes still exist while the new
+  one is made), close to the card's 24 GiB; that run stopped there (t = 2792), out of the card's memory. With `out_of_core = "auto"` the merged layout needs about
+  20.35 GB of buffers with every box on the card and nothing streamed (see the guide's "Refinement trees larger than the card").
 - **The frontier study's gaps** (`studies/frontier-bns`, Wen et al. 2026, arXiv:2605.30548):
   - `[neutrinos]` (M1 and leakage) with `[initial_data] kind = "fuka"` and a tabulated `[fluid.eos]` (refused
     before: only `tov` and `stars` were accepted). The cells start in the table's cold β-equilibrium at its

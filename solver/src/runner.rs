@@ -479,6 +479,9 @@ pub fn validate(rf: &RunFile) -> Result<(), String> {
 /// [`validate`] with the pieces of `reg` (an extension's observers, initial data and tables).
 pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
     let g = &rf.grid;
+    if rf.evolution.gpu_memory.out_of_core && !refined_fluid_run(rf) {
+        return Err("[device] out_of_core applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
+    }
     // the observers' keys and their types (as when read; again here for run files built in code)
     reg.check_pieces(rf)?;
     reg.physics_of(rf)?;
@@ -624,6 +627,108 @@ pub(crate) fn memory_estimate_gb_in(rf: &RunFile, reg: &Registry) -> f64 {
     pts * fields_per_point(rf, reg) * 8.0 * 9.0 / 1e9 + fluid + pts * physics * 8.0 / 1e9
 }
 
+/// The boxes of `rf` as laid out at the start (per level: points per side and parent index), from the grid section:
+/// single boxes up to the common region, then one chain box per star or puncture; with `merged` the chains' boxes of
+/// each level merged into one, as when the stars meet: a cube of 2n − 1 points (`RefinedTree`'s merge of two boxes
+/// of n points side by side).
+fn grid_layout(rf: &RunFile, n_obj: usize, merged: bool) -> crate::residency::Layout {
+    let g = &rf.grid;
+    (0..g.levels)
+        .map(|l| match g.chains_from {
+            Some(c) if l >= c && merged => vec![(2 * g.chain_points - 1, 0)],
+            Some(c) if l >= c => (0..n_obj).map(|k| (g.chain_points, if l == c { 0 } else { k })).collect(),
+            _ => vec![(g.points_of_level(l), 0)],
+        })
+        .collect()
+}
+
+/// What a refined fluid run of `rf` evolves, for its memory on the GPU.
+fn fluid_physics(rf: &RunFile) -> crate::residency::FluidPhysics {
+    let scheme = rf.sections.get("neutrinos").and_then(|t| t.get("scheme")).and_then(|v| v.as_str());
+    crate::residency::FluidPhysics {
+        cowling: rf.evolution.cowling,
+        reflux: true,
+        mhd: rf.evolution.mhd.is_some(),
+        table: table_spec(rf).is_some(),
+        leakage: scheme == Some("leakage"),
+        m1: scheme == Some("m1"),
+    }
+}
+
+/// The tabulated equation of state of `rf`'s stars, if any (`[fluid.eos] kind = "tabulated"`, also with FUKA data).
+fn table_spec(rf: &RunFile) -> Option<crate::runfile::EosSpec> {
+    match &rf.initial_data {
+        InitialDataSpec::Tov { eos: Some(e), .. } | InitialDataSpec::Stars { eos: Some(e), .. } if e.table.is_some() => Some(e.clone()),
+        d => d.imported().and_then(|x| x.fuka).and_then(|f| f.eos).filter(|e| e.table.is_some()),
+    }
+}
+
+/// `roemer check`'s line on the card's memory of a refined fluid run on the GPU ([`crate::residency`]): every buffer
+/// the GPU allocates, at the start and after the chains' boxes merge (the stars meeting: one box of 2n − 1 points per
+/// chain level, and the shared work arrays sized for it), the table, the driver's context; the failure ring once a
+/// horizon exists; with `[device] out_of_core = "auto"` the plan for both layouts.
+fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
+    use crate::residency::{fluid_bytes, in_core_bytes, plan, CONTEXT_BYTES};
+    let g = &rf.grid;
+    let ph = fluid_physics(rf);
+    let gb = |b: u64| b as f64 / 1e9;
+    let table = table_spec(rf).and_then(|e| e.build().ok()).map_or(0, |e| match e {
+        crate::eos::Eos::Tabulated(t) => 8 * t.table.data.len() as u64,
+        _ => 0,
+    });
+    let layouts = match g.chains_from {
+        Some(c) if c < g.levels && n_punct > 1 => vec![grid_layout(rf, n_punct, false), grid_layout(rf, n_punct, true)],
+        _ => vec![grid_layout(rf, n_punct.max(1), false)],
+    };
+    let bytes: Vec<_> = layouts.iter().map(|l| fluid_bytes(l, &ph)).collect();
+    let in_core: Vec<u64> = bytes.iter().map(|(b, sh)| in_core_bytes(b, *sh)).collect();
+    let extra = table + CONTEXT_BYTES;
+    let mut s = format!(
+        "; on the GPU about {:.2} GB of its memory at the start ({:.2} GB of buffers{}, {:.2} GB the driver's context)",
+        gb(in_core[0] + extra),
+        gb(in_core[0]),
+        if table > 0 { format!(", {:.2} GB the table", gb(table)) } else { String::new() },
+        gb(CONTEXT_BYTES)
+    );
+    if let Some(&m) = in_core.get(1) {
+        // in-core the merged boxes are made while the old ones still exist (with the old work arrays), then each work
+        // array grows for the merged box while its old one still exists
+        let c = g.chains_from.unwrap();
+        let old: u64 = bytes[0].0[c..].iter().flatten().map(|b| b.in_core).sum();
+        let new_boxes = m - bytes[1].1;
+        let largest_old = layouts[0].iter().flatten().map(|b| b.0).max().unwrap_or(2);
+        let peak = (new_boxes + old + bytes[0].1).max(m + crate::residency::largest_shared_buffer(largest_old, &ph));
+        s += &format!(
+            ", {:.2} GB after the stars' finest boxes merge into one of {}³ (about {:.2} GB at the merger itself, while the old boxes still exist)",
+            gb(m + extra),
+            2 * g.chain_points - 1,
+            gb(peak + extra)
+        );
+    }
+    // the failure ring, once a horizon exists: the finest boxes (one per star with chains, before they merge)
+    let (fine_n, fine_boxes) = match g.chains_from {
+        Some(c) if c < g.levels => (g.chain_points, n_punct.max(1)),
+        _ => (g.points_of_level(g.levels - 1), 1),
+    };
+    let ring = (refined_fluid::gpu_ring_doubles(rf.evolution.cowling, fine_n, fine_boxes) * 8.0) as u64;
+    s += &format!("; {:.2} GB more with the failure ring kept once a horizon exists (switched off, with a line in the log, if the card lacks it)", gb(ring));
+    let mem = &rf.evolution.gpu_memory;
+    if mem.out_of_core {
+        let (budget, whose) = match mem.budget {
+            Some(b) => (b, "the run file's memory_budget_gb".to_string()),
+            None => (mem.budget_for(CARD_BYTES - extra), "a 24 GB card (24 GiB) less its context, the table and 1 GB; at run time its free memory decides".to_string()),
+        };
+        let names = ["at the start", "after the merger"];
+        for (k, (b, sh)) in bytes.iter().enumerate() {
+            s += &format!("; {} {} (planned for {whose})", names[k], plan(b, *sh, budget).describe());
+        }
+    }
+    s
+}
+
+/// The memory of the card `roemer check` plans for without a budget: an RTX 4090's 24 GiB.
+const CARD_BYTES: u64 = 24 * 1024 * 1024 * 1024;
+
 /// What `roemer check` checks without setting up the initial data: [`validate`], the stars' places, the boxes'
 /// layout (allocated, not filled: call it only when [`memory_estimate_gb`] fits the machine) and the punctures'
 /// places relative to the grid points. [`build`] checks all of that and the initial data themselves.
@@ -693,20 +798,7 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             s += &format!("; magnetic field about {:.2} GB more", pts as f64 * refined_fluid::MHD_DOUBLES_PER_POINT * 8.0 / 1e9);
         }
         if rf.evolution.device == "gpu" {
-            let (mut per_point, mut shared) = refined_fluid::gpu_doubles(rf.evolution.cowling);
-            if rf.evolution.mhd.is_some() {
-                per_point += refined_fluid::MHD_GPU_DOUBLES.0;
-                shared += refined_fluid::MHD_GPU_DOUBLES.1;
-            }
-            let largest = g.points.max(if g.chains_from.is_some() { g.chain_points.max(g.common_points) } else { 0 }).pow(3);
-            let gb = (pts as f64 * per_point + largest as f64 * shared) * 8.0 / 1e9;
-            // the failure ring, once a horizon exists: the finest boxes (one per star with chains, before they merge)
-            let (fine_n, fine_boxes) = match g.chains_from {
-                Some(c) if c < g.levels => (g.chain_points, n_punct.max(1)),
-                _ => (g.points_of_level(g.levels - 1), 1),
-            };
-            let ring = refined_fluid::gpu_ring_doubles(rf.evolution.cowling, fine_n, fine_boxes) * 8.0 / 1e9;
-            s += &format!("; on the GPU about {gb:.2} GB of its memory, {:.2} GB with the failure ring kept once a horizon exists (switched off, with a line in the log, if the card lacks it)", gb + ring);
+            s += &gpu_memory_line(rf, reg, n_punct);
         }
     }
     if let Some(a) = &g.adaptive {
@@ -1011,6 +1103,11 @@ pub trait RefinedFluidStepper {
     }
     /// A note for the run's log, once (e.g. the failure ring switched off for lack of device memory).
     fn take_note(&mut self) -> Option<String> {
+        None
+    }
+    /// Out of core (`[device] out_of_core = "auto"`, [`crate::residency`]): which boxes stay on the card, and with
+    /// `traffic` what was streamed so far, for the run's log; None in-core.
+    fn memory_report(&self, _traffic: bool) -> Option<String> {
         None
     }
     /// Set the hydro-excision of every box, as `FluidTree::set_excision`.

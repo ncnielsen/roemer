@@ -97,6 +97,7 @@ pub mod punctures;
 pub mod radiation;
 pub mod refinement;
 pub mod refinement_tree;
+pub mod residency;
 pub mod waveforms;
 pub mod registry;
 pub mod runfile;

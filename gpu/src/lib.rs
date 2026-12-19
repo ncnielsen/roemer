@@ -36,10 +36,12 @@ pub mod poisson;
 pub mod proca;
 pub mod refine;
 pub mod refine_tree;
+pub mod tiers;
 pub use refine::GpuRefined;
 pub use refine_tree::GpuRefinedTree;
 pub use fluid::{GpuFluid, GpuFluidZ4c};
 pub use fluid_tree::GpuFluidTree;
+pub use tiers::TierStats;
 
 /// The GPU backend of the run-file runner (`[device] kind = "gpu"`): pass it as
 /// `numerical_relativity::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
@@ -55,8 +57,8 @@ impl numerical_relativity::runner::Backend for GpuBackend {
     fn tree(&self, r: &numerical_relativity::refinement_tree::RefinedTree, _rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedStepper>, String> {
         refine_tree::tree_stepper(r)
     }
-    fn fluid_tree(&self, ft: &numerical_relativity::fluid_tree::FluidTree, _rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedFluidStepper>, String> {
-        fluid_tree::fluid_tree_stepper(ft)
+    fn fluid_tree(&self, ft: &numerical_relativity::fluid_tree::FluidTree, rf: &numerical_relativity::runfile::RunFile) -> Result<Box<dyn numerical_relativity::runner::RefinedFluidStepper>, String> {
+        fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory)
     }
 }
 
