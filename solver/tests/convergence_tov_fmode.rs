@@ -4,8 +4,9 @@
 //! velocity (v^i = −0.005 x^i/R), the central density sampled every coarse step for two F periods, the frequency
 //! the best fit of a drifting sinusoid ([`convergence::dominant_frequency`]). Reference values: 2.701 kHz with the
 //! spacetime fixed (Font et al. 2002, Phys. Rev. D 65, 084024, Table I, 2D code; mode calculation 2.706) and 1.442
-//! kHz coupled to Einstein's equations (Table II, perturbation code). The frequency converges at about first order:
-//! the star's surface, where the density falls to the atmosphere, limits every finite-volume code.
+//! kHz coupled to Einstein's equations (Table II, perturbation code). Asymptotically the frequency converges at first
+//! to second order: the star's surface, where the density falls to the atmosphere, limits every finite-volume code.
+//! Measured (19 Dec 2026, Cowling): 2.149 kHz (−20.5 %) at finest spacing 1, 2.666 kHz (−1.3 %) at 0.5 (11 min).
 //!
 //! Two F periods on the finest grid take hours on a laptop, so the convergence runs are ignored (run them with
 //! `--ignored`, or on a GPU); the regular test is the coarsest grid only.

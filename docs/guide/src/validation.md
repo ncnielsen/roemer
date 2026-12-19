@@ -34,18 +34,20 @@ the GPU's own errors must show the same order. Measured on 19 December 2026 (lap
 | refinement-tree fluid through a refined box, MC | the same, the wave crossing the box's faces | 17, 33, 65 | 1.64, 2.11 | 2 | the same |
 | refinement-tree fluid through a refined box, WENO-Z | the same | 17, 33, 65 | 4.10, **1.47** | 2 (the interface) | the same |
 | curved-spacetime fluxes and sources | Michel accretion onto a Schwarzschild black hole (Kerr–Schild, spacetime fixed, excision inside 1.5 M), ρ in 2.2 M ≤ r ≤ 3.6 M | h = M/2, M/4, M/8 | 2.26, 2.04 | 2 | `solver/tests/convergence_michel.rs` |
-| GRMHD, constrained transport | circularly polarised Alfvén wave (Del Zanna et al. 2007) along (1, 2, 0)/√5, periodic, half a period | 32×16, 64×32, 128×64 cells | ALFVEN2D | 2 | `mhd::tests::oblique` |
-| GRMHD on the refinement tree | the same wave in 3D, to t = 0.2 | 17, 33, 65 | ALFVEN3D | 2 | `solver/tests/convergence_alfven_tree.rs` |
+| GRMHD, constrained transport | circularly polarised Alfvén wave (Del Zanna et al. 2007) along (1, 2, 0)/√5, periodic, half a period | 24×12, 48×24, 96×48 cells | 2.61, 2.19 | 2 | `mhd::tests::oblique` |
+| GRMHD on the refinement tree | the same wave in 3D, to t = 0.2 | 17, 33, 65 | 2.65, 2.35 | 2 | `solver/tests/convergence_alfven_tree.rs` |
 | tabulated EOS | a table of a polytrope plus a thermal part (not exact under trilinear interpolation): p, ε, T(ρ, p), T(ρ, ε), c_s² | Δ ln ρ = 0.144, 0.072, 0.036 | 2.01–1.96 (all five) | 2 | `solver/tests/convergence_tabulated_eos.rs` |
 | shock tubes, MC + HLLE | Mignone–Bodo 1, 2, Martí–Müller blast waves 1, 2 (exact Riemann solution), L1 of ρ | 100, 200, 400, 800 cells | 0.71, 0.88, 0.86, 0.45 (blast wave 2: 0.58 from 400 to 800) | 2/3 to 1 | `fluid_scheme::tests::rates` |
-| shock tubes, WENO-Z + HLLC | the same | 100 … 800 | **0.51**, 0.94, 0.90, 0.66 (0.77) | 5/6 to 1 | the same |
-| stable TOV star, F-mode, spacetime fixed | K = 100, Γ = 2, M = 1.4: 2.701 kHz (Font et al. 2002, Table I) | finest h = 1, 0.5 | TOVF | about 1 (the surface) | `solver/tests/convergence_tov_fmode.rs` |
+| shock tubes, WENO-Z + HLLC | the same | 100 … 800 | **0.51**, 0.94, 0.90, 0.65 (0.77) | 5/6 to 1 | the same |
+| stable TOV star, F-mode, spacetime fixed | K = 100, Γ = 2, M = 1.4: 2.701 kHz (Font et al. 2002, Table I) | finest h = 1, 0.5 (0.25 not run: hours on a laptop) | 2.149 kHz (−20.5 %), 2.666 kHz (−1.3 %): 3.98 | 1 to 2 (the surface) | `solver/tests/convergence_tov_fmode.rs` |
 | horizon finder | Schwarzschild M_irr = 1; Kerr a = 0.6 multipoles | n = 41, 81; h = 0.108, 0.072 | 3.96; J₃ 3.50, M₄ 4.10 | 4 | `horizon::tests` |
 
 On the GPU (emulated, `--features emulate`; `gpu/src/convergence_tests.rs`, `gpu/src/eos/tests/convergence.rs`): the
 oblique wave through `GpuFluid` (MC) and `GpuFluidTree` (refined box, MC; one level, WENO-Z), Michel accretion, the
 Alfvén wave on the tree, the tabulated EOS at three table spacings and the TOV star's F-mode at the coarse grid:
-GPUNOTE
+every value equal to the processor's on the coarsest grid, and the same errors and orders on the GPU as in the
+table (the tabulated EOS: ε and c_s² at second order, 2.01 and 2.00). On a card these take seconds; emulated, about
+nine minutes together.
 
 What the table shows that was not known before (findings of these tests):
 
@@ -57,8 +59,10 @@ What the table shows that was not known before (findings of these tests):
   reconstruction oscillates behind the two strong shocks, and the start-up error where the flows collide decays
   slowly. MC converges at 0.71.
 - **Martí–Müller blast wave 2** is not yet in its asymptotic range at 800 cells: the shell is 0.004 wide, 3 cells.
-- The F-mode on the coarsest grid (the star 8 cells in radius) is 20 % low; the frequency approaches the published
-  value as the grid is refined, at about first order, which the star's surface limits.
+- The F-mode on the coarsest grid (the star 8 cells in radius) is 20 % low; at half the spacing it is 1.3 % low.
+  The error falls faster between these two grids (3.98) than the surface lets a finite-volume code converge
+  asymptotically (first to second order), so the coarsest grid is not yet in the asymptotic range; the run at
+  spacing 0.25 (about an hour and a half on a laptop, minutes on a card) is the ignored test's third grid.
 - The Hamiltonian-constraint residual of the puncture data with matter converges at 3.28 between n = 25 and 49
   because the coarse grid samples the source with two points per width: from 49 to 97 the order is 3.72, rising
   towards 4.
