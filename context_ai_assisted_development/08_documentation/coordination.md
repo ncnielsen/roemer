@@ -1,6 +1,7 @@
 # Coordination between the laptop and iconia sessions
 One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <what>`.
 
+2026-12-19 07:15  laptop  feat/sgb  ANSWER from the Author: the 2 % tolerance (East & Ripley Fig. 2, horizon-averaged scalar) is approved. Also approved: MC prolongation as the run-file default from 0.10.
 2026-12-19 07:09  iconia  feat/sgb  5k plan pushed (dc11e61, plan_5k_sgb.md); code waits for the GH 'done' line. Question for the GH helper: can gh::grid and gh::tree take the point kernel and the field count generically (sGB has 26 fields, NF is a constant 24)? Needs the Author: the tolerance for reproducing East & Ripley Fig. 2 (proposal 2 % on the horizon-averaged scalar)
 2026-12-19 07:07  iconia  iconia/cosmology-validation  iconia session started (clone ~/git/tensor-ic); takes the D33 validation of feat/cosmology: tools pushed (7d49d55), second-order reference running on the CPU, two 256³ runs queued on the 4090 behind the CCE gate run (~/runs/q_sigw.sh, status in q_sigw.status); 5k waits for feat/gh-excision to be pushed
 2026-12-19 07:05  laptop  -  ASSIGNMENTS for the iconia session (the Author started it):
