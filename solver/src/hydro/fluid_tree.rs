@@ -58,7 +58,8 @@ use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::{Atmosphere, Cons5, Prim5};
 use crate::hydro::fluid_budget::FluidBudget;
 use crate::hydro::fluid_options::FluidOptions;
-use crate::hydro::fluid_cells::{prolong, prolong_scalar, CellFluid, Faces, FacesYe};
+use crate::hydro::prolong_fallback::ParentCells;
+use crate::hydro::fluid_cells::{prolong, prolong_scalar, CellFluid, Faces, FacesYe, Prolongation};
 use crate::hydro::fluid_scheme::FluidScheme;
 use crate::mesh::refinement::Refined;
 use crate::mesh::refinement_tree::{FollowTarget, RefinedTree};
@@ -549,7 +550,7 @@ impl FluidTree {
     fn rates(&mut self, l: usize, i: usize) -> Result<(Vec<f64>, Vec<Cons5>, Vec<f64>, Faces, Vec<f64>, FacesYe), String> {
         let grid = &mut self.tree.levels[l][i].grid;
         let fluid = &mut self.fluids[l][i];
-        if !self.cowling {
+        if !self.cowling && !Self::fill_takes_metric(l, fluid) {
             fluid.refresh_metric(grid);
         }
         let u = fluid.u.clone();
@@ -570,11 +571,26 @@ impl FluidTree {
         Ok((kz, kf, km, faces, ky, faces_ye))
     }
 
+    /// Whether the ghost filling of a box of level `l` refreshes its cells' metric: with the MC prolongation, whose
+    /// fall-back tries the children in it ([`crate::hydro::prolong_fallback`]). The stage or the recovery after it has
+    /// the same spacetime and takes that metric.
+    fn fill_takes_metric(l: usize, f: &CellFluid) -> bool {
+        l > 0 && f.prolongation == Prolongation::Mc
+    }
+
+    /// The cells' metric of box (l, i) from its current spacetime, where the ghost filling takes it.
+    fn metric_for_fill(&mut self, l: usize, i: usize) {
+        if !self.cowling && Self::fill_takes_metric(l, &self.fluids[l][i]) {
+            self.fluids[l][i].refresh_metric(&self.tree.levels[l][i].grid);
+        }
+    }
+
     /// Fill box (l, i)'s ghost cells from the parent at parent-step fraction `s`.
     fn fill_ghosts(fluid: &mut CellFluid, p: &Parent, s: f64) -> Result<(), String> {
         let (w_old, w_new) = (1.0 - s, s);
         let pu = |q: usize| -> Cons5 { std::array::from_fn(|v| w_old * p.u_old[q][v] + w_new * p.u_new[q][v]) };
         let (nc, how) = (fluid.nc, fluid.prolongation);
+        let mut filled = Vec::new();
         for i in 0..nc {
             for j in 0..nc {
                 for k in 0..nc {
@@ -585,6 +601,7 @@ impl FluidTree {
                     let pc: [usize; 3] = std::array::from_fn(|a| p.off[a] + c[a] / 2);
                     let side: [usize; 3] = std::array::from_fn(|a| c[a] % 2);
                     let idx = fluid.idx(i, j, k);
+                    filled.push(idx);
                     fluid.u[idx] = prolong(&pu, p.pnc, pc, side, how);
                     if !p.dye_old.is_empty() {
                         let py = |q: usize| -> f64 { w_old * p.dye_old[q] + w_new * p.dye_new[q] };
@@ -608,6 +625,13 @@ impl FluidTree {
                 }
             }
         }
+        if how == Prolongation::Mc {
+            // where a child has no primitives, its parent's children fall back (crate::hydro::prolong_fallback)
+            let bc = fluid.mhd.is_some().then(|| fluid.cell_fields_now());
+            let py = |q: usize| -> f64 { w_old * p.dye_old[q] + w_new * p.dye_new[q] };
+            let cells = ParentCells { u: &pu, dye: (!p.dye_old.is_empty()).then_some(&py), nc: p.pnc, off: p.off };
+            fluid.fall_back(&filled, &cells, bc.as_deref(), |f, q| f.q[q][4]);
+        }
         Ok(())
     }
 
@@ -627,6 +651,7 @@ impl FluidTree {
                 if !cowling {
                     Refined::fill_band(&mut ft.tree.levels[l][i].grid, p.pn, p.ph, offset, p.z_old, p.z_new, p.z_older, s);
                 }
+                ft.metric_for_fill(l, i);
                 Self::fill_ghosts(&mut ft.fluids[l][i], p, s)?;
             } else if ft.fluids[l][i].mhd.is_some_and(|m| m.outer_extrapolate) {
                 let f = &mut ft.fluids[l][i];
@@ -637,6 +662,7 @@ impl FluidTree {
         };
         // the ghosts at the start of the step (the parent may have been corrected since the last fill)
         if let Some(p) = parent {
+            self.metric_for_fill(l, i);
             Self::fill_ghosts(&mut self.fluids[l][i], p, p.s0)?;
         }
         let comb = |a: f64, x: &[f64], b: f64, y: &[f64], c: f64, k: &[f64], out: &mut [f64]| {
@@ -729,7 +755,7 @@ impl FluidTree {
                 }
             }
         }
-        if !cowling {
+        if !cowling && !Self::fill_takes_metric(l, &self.fluids[l][i]) {
             let (g, f) = (&self.tree.levels[l][i].grid, &mut self.fluids[l][i]);
             f.refresh_metric(g);
         }
@@ -1437,6 +1463,7 @@ impl FluidTree {
                     }
                     f.refresh_fields();
                 }
+                let mut gained = Vec::new();
                 for q in 0..f.u.len() {
                     let c = [q / (nc * nc), (q / nc) % nc, q % nc];
                     let x = f.centre_of(q);
@@ -1479,10 +1506,19 @@ impl FluidTree {
                             if !pf.rad.is_empty() {
                                 transport::prolong_radiation(pf, &mut f, q, pc, side);
                             }
-                            let guess = pf.q[pf.idx(pc[0], pc[1], pc[2])];
-                            f.recover_cell(q, guess)?;
+                            gained.push(q);
                         }
                     }
+                }
+                // the cells the box gained: the fall-back where one has no primitives (crate::hydro::prolong_fallback),
+                // then their primitives
+                let guess = |q: usize| pf.q[pf.idx(off[0] + q / (nc * nc) / 2, off[1] + (q / nc) % nc / 2, off[2] + q % nc / 2)];
+                let bc = f.mhd.is_some().then(|| f.bc.clone());
+                let py = |q: usize| pf.dye[q];
+                let cells = ParentCells { u: &pu, dye: (!f.dye.is_empty()).then_some(&py), nc: pf.nc, off };
+                f.fall_back(&gained, &cells, bc.as_deref(), |_, q| guess(q)[4]);
+                for q in gained {
+                    f.recover_cell(q, guess(q))?;
                 }
                 level.push(f);
             }

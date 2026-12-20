@@ -284,7 +284,8 @@ fn minmod(a: f64, b: f64) -> f64 {
 /// the parent's), the slopes those of `how` ([`Prolongation`]: minmod, or MC with AMReX's range limiter).
 /// Conservative: the eight children of a cell average to it (the ± terms cancel); positive where the parent and its
 /// neighbours are (minmod: each term at most a quarter of the parent value; MC: every child within the range of
-/// the parent and its 26 neighbours), so it creates no negative density. Each component is prolonged on its own.
+/// the parent and its 26 neighbours), so it creates no negative density. Each component is prolonged on its own; what
+/// happens where the components together have no primitives: [`crate::hydro::prolong_fallback`].
 pub(crate) fn prolong(pu: &dyn Fn(usize) -> Cons5, pnc: usize, pc: [usize; 3], side: [usize; 3], how: Prolongation) -> Cons5 {
     let at = |c: [usize; 3]| pu((c[0] * pnc + c[1]) * pnc + c[2]);
     if how == Prolongation::Minmod {
@@ -482,6 +483,16 @@ impl CellFluid {
         } else {
             self.atm.valencia_lt(&self.eos, self.rho_atm_at(p), self.atm.lt_at(&self.eos, self.centre_of(p)))
         }
+    }
+
+    /// The physics at cell `p` for the state `u` with D Y_e `dye` (a table's Y_e = D Y_e / D, clamped to it): what
+    /// [`CellFluid::recover_path`] recovers with.
+    pub(crate) fn val_for(&self, p: usize, u: &Cons5, dye: f64) -> Valencia<'_> {
+        let ye = match &self.eos {
+            Eos::Tabulated(t) => t.clamp_ye(if u[0] > 0.0 { dye / u[0] } else { 0.0 }),
+            _ => 0.0,
+        };
+        self.val_at(p).with_state(ye, 0.0, ye, 0.0)
     }
 
     /// The atmosphere's primitives at cell `p` (the local floor at rest, its pressure).
@@ -1163,6 +1174,11 @@ impl CellFluid {
     /// apply to; only the fluid's energy can be radiated away).
     pub fn tau_fluid(&self, p: usize) -> f64 {
         if self.mhd.is_some() { self.u[p][4] - crate::hydro::mhd::tau_em(&self.metric[p], &self.q[p], &self.bc[p]) } else { self.u[p][4] }
+    }
+
+    /// The cells' field of the magnetic state as it stands (`bc` left as it is).
+    pub(crate) fn cell_fields_now(&self) -> Vec<Field3> {
+        self.block().cell_fields(&self.face_fields())
     }
 
     /// The cells' field from the magnetic state.

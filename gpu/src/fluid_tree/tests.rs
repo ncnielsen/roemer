@@ -990,6 +990,47 @@ plane = "xy"
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// GF10's star for its first four coarse steps with the default prolongation, without and with a magnetic field: the
+    /// ghost cells in which MC leaves no primitives fall back (solver::prolong_fallback; without that the first step
+    /// stops on the processor, with a field too), and the GPU equals the processor's output bit for bit.
+    #[test]
+    fn gpu_prolongation_fall_back_matches_cpu() {
+        if !gpu_available() {
+            println!("GF34 skipped: no GPU device");
+            return;
+        }
+        let star = r#"
+format = 2
+[grid]
+spacing = 0.5
+points = 25
+levels = 3
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+velocity = -0.15
+[evolution]
+t_end = 1.0
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.25
+r_out = 4.0
+"#;
+        for (name, extra) in [("no field", ""), ("b_max 1e-3", "[fluid]\nmhd = true\nb_max = 1e-3\nn_s = 1\n")] {
+            let base = std::env::temp_dir().join(format!("nr_gpu_fall_back_{}_{}", extra.len(), std::process::id()));
+            let o = compare_runs(&format!("{star}{extra}"), &base, &["fluid", "constraints"], &[], None);
+            let rows = &o.series("fluid").unwrap().rows;
+            println!("GF34 a moving star across a box edge, default prolongation, {name}: GPU equal to the processor over {} rows; rho_max {:.6e} -> {:.6e}", rows.len(), rows[0][2], rows.last().unwrap()[2]);
+            let _ = std::fs::remove_dir_all(&base);
+        }
+    }
+
     /// GF10: a refined collapse to a black hole on the GPU (the processor's test 6, to t = 30: the horizon forms at
     /// t = 26, then the hydro-excision acts inside it): the fluid and horizon series and the excision note equal the
     /// processor's bit for bit. Several minutes for the processor's run.

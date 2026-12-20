@@ -120,6 +120,10 @@ changed, so some fluid runs give different numbers (see Migrating from 0.9).
   refluxing and ∫ D, ∫ D Y_e, S_i, τ stay exact to round-off) and positive (no child below the smallest
   neighbour). The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. Fluids on one
   level are unaffected. `[fluid] prolongation = "minmod"` gives the earlier numerics bit for bit.
+  - Where a child cell has no primitives (D, S_i and τ are prolonged one by one, and at a moving star's surface a child
+    can get more momentum than its energy allows), all the prolonged children of that parent cell take the minmod
+    slopes, and if one still has none, the parent's value (`hydro::prolong_fallback`; the GPU's `fc_ghost_check`,
+    `mh_ghost_check` and `fc_ghosts`). Conservative cell by cell; nothing changes where every child has primitives.
   - The library's default is unchanged (`fluid_options::FluidOptions::new` keeps minmod, as for the atmosphere);
     `FluidOptions` has a new public field `prolongation` (`fluid_cells::Prolongation::{Minmod, Mc}`, re-exported as
     `fluid_options::Prolongation`) and the builder `with_prolongation`; `CellFluid` and `Fluid3d` a public field
@@ -795,6 +799,9 @@ this release. Details: `studies/frontier-bns/README.md`.
   them (`convergence::wave_tree`, `wave_error_tree`, `EntropyWave::cell_mean`): with centre values the restriction
   (the mean of eight children) is itself an O(h²) step and set the order whatever the prolongation (1.68–1.83 for
   every prolongation tried). Measured: WENO-Z 2.21 (asserted above 1.8), MC 2.19 (was 2.11).
+- Refined fluids: a star moving across a box's edge no longer stops in its first step with the MC prolongation ("con2prim
+  did not converge"; found before the release by the GPU test of a moving star's collapse, GF10, in which the processor
+  failed as well). See the fall-back under Breaking.
 - GPU: the cell a failed primitive recovery names ("con2prim failed inside the matter …, first at (x, y, z)") is
   now the one the processor names on a real card too. The kernels kept whichever failing thread wrote first, so a
   card running cells in parallel could name another failing cell than the processor and the emulator, which meet

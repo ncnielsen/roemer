@@ -565,6 +565,35 @@ extern "C" __global__ void mh_to_prim_cells(const double* __restrict__ u, double
     }
 }
 
+// fc_ghost_check with the field (Valencia::recovers with `b`)
+extern "C" __global__ void mh_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, int nc,
+                                          double h, double ox, double oy, double oz, const double* __restrict__ fp, int ghost,
+                                          const double* __restrict__ dye, int tab, int* code, int bit) {
+    long ncells = (long)nc * nc * nc;
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= ncells) return;
+    if (!fc_try_ghost(p, nc, ghost, code, bit)) return;
+    const double *up = u + p * 5, *b = bc + p * 3, *m = met + p * MSZ;
+    double gamma = tab ? eos_clamp_ye(up[0] > 0.0 ? dye[p] / up[0] : 0.0) : fp[FP_GAMMA];
+    double rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp);
+    double bl[3], b2 = 0.0, bs = 0.0;
+    fl_lower(m + MG, b, bl);
+    for (int i = 0; i < 3; i++) b2 += b[i] * bl[i];
+    bool ok;
+    if (b2 != 0.0) {
+        double d, tau, s[3], s2, rho, eps, pr, x;
+        int r = fl_recovers_first(rho_atm, fp + FP_ATM, m, up, &d, &tau, s, &s2);
+        ok = r == 1;
+        if (r == 2) {
+            for (int i = 0; i < 3; i++) bs += b[i] * s[i];
+            ok = mh_palenzuela(gamma, 0, 0.0, d, tau, s2, b2, bs, &rho, &eps, &pr, &x) == 0 && pr > 0.0 && (eps >= 0.0 || EOS_TAB[0] != 0.0);
+        }
+    } else {
+        ok = fl_recovers(gamma, rho_atm, fp + FP_ATM, m, up, q[p * 5 + 4]);
+    }
+    if (!ok) code[p] |= bit;
+}
+
 // fc_update_prim with the field (atmosphere cells made consistent with their field)
 extern "C" __global__ void mh_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
