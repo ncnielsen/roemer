@@ -18,7 +18,55 @@ The longer benchmarks (1000 crossing times) are not part of the test suite; they
 `roemer testbed`. See
 [Standard benchmarks](benchmarks.md).
 
+## Known limitations of release 0.11
+
+Release 0.11 adds the [generalized harmonic formulation and excision](generalized-harmonic.md),
+[scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md) and [cosmology](cosmology.md). This section says what does not work, what failed,
+and what has not been tested.
+
+- **Black-hole excision works for holes at rest only.** Simple excision makes time derivatives wrong for a moving hole, and
+  such runs blow up on fine grids: at v = 0.1 a run stops with non-finite values at t = 39M on a spacing of 0.2M and at
+  15M on 0.1M; at v = 0.02 it stops at 49M on 0.1M. Only on the coarse grid of 0.4M did it complete 50M. `roemer run` and `roemer check`
+  warn about a hole with a velocity. Binary black holes cannot be excised; use punctures for them.
+- **Spinning holes are tested only as listed.** In the generalized harmonic formulation: spin a = 0.7M at h = 0.1M, to
+  300M. Its constraint grows slowly and about linearly the whole time (1.8 × 10⁻⁵ at 20M, 2.6 × 10⁻⁵ at 300M), and the
+  cause is not known. In scalar–Gauss–Bonnet gravity: a = 0 and 0.7M, to 100M, at one coupling (λ = 0.07M²) against the paper.
+  Higher spins and longer runs are untested.
+- **Scalar–Gauss–Bonnet gravity agrees with the published run, but without an error bar.** The scalar on the horizon is within 0.7 %
+  of East & Ripley 2021 (2 % allowed). At a = 0.7M the values at three spacings do not approach a limit in order, so no error can be
+  derived from them. The coupling must be weak: a run stops where the equations have no solution. One hole at rest is all
+  that is supported.
+- **Cosmology: one comparison with the paper was missed.** The height of the gravitational-wave spectrum's peak on our 256³ grid was to agree with
+  the curve of Ning et al. 2026 on the same grid size. At A_ζ = 10⁻⁶ it is 9.9 % lower (10.1 % allowed: pass). **At A_ζ = 10⁻³ it is 10.1 % lower
+  (7.5 % allowed): FAILED.** Both runs had passed before we corrected an error of our own in the fluid's coupling to the metric. At 10⁻⁶ the old agreement was
+  probably for the most part a grid error that both codes had: second-order theory for the same random field now agrees to 1.6 % (9.6 % before). At 10⁻³ we have no
+  such independent value.
+- **A new criterion for cosmology replaces the old one.** It was fixed before its runs: the peak against the paper's finest curves (N = 1024:
+  2.591 at 10⁻⁶ and 2.316 at 10⁻³), the tolerances unchanged (10.1 % and 7.5 %), the peak in the paper's shell k/k⋆ = 1.15, and new
+  runs with another random field (seed 2, chosen beforehand, one try). The old runs do not count; they are known to lie 0.7 % and 3.3 % below those curves, so
+  the new criterion was chosen with that knowledge. The miss above stays. Result: **TODO-COSMO11**
+- **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Planes of the
+  density and of the waves are planned for 0.12. Also missing: refined grids, dust, branching from a checkpoint.
+  The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
+- **A fast, compact star crossing a box's edge can still stop the run**, also with the new last step of the `mc` prolongation's
+  fall-back ([Fluids](fluids.md)). What falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
+  table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
+- **What ran on a real card, and what did not.** On an RTX 4090 a development build (git 52fe2fb) passed the generalized harmonic and
+  cosmology tests (GH1–GH4, GF31–GF33). The release's whole GPU suite, with the new fall-back (GF34): **TODO-CARD11**. None of the new kernels (`gh.cu`, `sgb.cu`,
+  `cosmology.cu`) has run on an AMD card. The fall-back's last step has no test on AMD either.
+- **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files.** Use the program `roemer`; `nr.load`
+  reads its output.
+- **The magnetised merger of 0.10 still fails two of its five criteria.** The coarse run of Wen et al. 2026's model 0000
+  (arXiv:2605.30548) merges too late (G2: 18.85 ms, 17.6 ± 0.5 ms allowed), and its magnetic energy is too small (G4: it grows by ×2.8, at least ×4
+  asked; 1.2 × 10⁴⁹ erg at 4 ms, 0.7–6 × 10⁵⁰ asked). The cause is not established. A rerun with a cut-off of the initial field that
+  gives the paper's peak field started on 20 December 2026 and has no result yet. 0.11 changes nothing here: do not rely on the magnetic energy of a merger.
+- **Collisions of boson stars are still not validated**, and the coarse run file of 0.10 fails because its grid is too coarse. A
+  comparison at the published run's resolution is planned for 0.12.
+
 ## Known limitations of release 0.10
+
+*Of the points below, 0.11 corrects the refusal of FUKA data with a nuclear table and one cause of the stops at a box's
+edge. The rest is open.*
 
 Release 0.10 was published although it **failed two of the five criteria of its own reproduction test**, and a
 follow-up test after that. This section says what failed and what is known about it.

@@ -7,3 +7,4 @@ Formal LaTeX documents, each with its compiled PDF next to it.
 - [distribution_plan.md](distribution_plan.md) — living plan for releasing the code: packaging (crates, features, stable build), versioning (SemVer, file formats, provenance, citation), documentation (rustdoc, mdBook guide on numericalsolution.com/docs), decisions log to fill in
 - [api_design.md](api_design.md) — draft public API for release 0.1 (traits System/Matter/InitialData/Observer, Simulation builder with CPU/GPU/out-of-core backends, crate renames, TOML run files, tensor crate on stable); for review
 - [release_0.10_checklist.md](release_0.10_checklist.md) — release 0.10.0: what must hold before publishing, release tests, exact publish commands in order, website and guide steps, checks afterwards
+- [release_0.11_checklist.md](release_0.11_checklist.md) — release 0.11.0: the same for 0.11, with the two placeholders to fill (cosmology, card tests)

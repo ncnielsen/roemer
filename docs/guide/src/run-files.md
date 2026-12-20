@@ -246,7 +246,7 @@ without the key gives different numbers from 0.9; `failed_recovery = "atmosphere
 for bit, and a resume of a checkpoint started before 0.10 continues with it; with `[fluid] mhd = true` the default
 stays `"atmosphere"`).
 
-**A tabulated nuclear equation of state** (in development for 0.10) is one more kind of `[fluid.eos]`; it replaces
+**A tabulated nuclear equation of state** (since 0.10) is one more kind of `[fluid.eos]`; it replaces
 `k` and `gamma` of `tov` and `stars`. The stars are then the table's cold slice in β-equilibrium, and the fluid also
 evolves the electron fraction; such runs use the cell-centred fluid, also on one level. [Neutron
 stars](fluids.md#tabulated-nuclear-equations-of-state) explains it.
@@ -266,7 +266,7 @@ its highest, temperatures outside it, and `k` or `gamma` in `[initial_data]` and
 temperature). Imported LORENE data and the
 XCTS star cannot take a table yet.
 
-**Neutrinos** (in development for 0.10). With a table, the matter can lose energy and lepton number to neutrinos by
+**Neutrinos** (since 0.10). With a table, the matter can lose energy and lepton number to neutrinos by
 a leakage scheme, or exchange them with neutrinos evolved by a two-moment (M1) transport. The leakage uses the
 rates of Ruffert et al. 1996 as NRPyLeakage writes them, three species, optical depths by the path of least
 resistance. [Neutrinos](neutrinos.md) explains both.
@@ -384,7 +384,7 @@ The lapse and shift are those of the solve (`[gauge] initial = "from-data"`, the
 `initial = "one"` or `"pre-collapsed"` that lapse and zero shift. With refinement, every level is solved in turn,
 with boundary values from its parent. `roemer check` describes the data and solves them.
 
-**Boson stars** (`kind = "boson_star"`, since release 0.11): equilibrium stars of a complex scalar field, placed,
+**Boson stars** (`kind = "boson_star"`, since release 0.10): equilibrium stars of a complex scalar field, placed,
 boosted and superposed; every box carries the field. [Boson stars](boson-stars.md) gives the conventions and the
 validation.
 
@@ -406,7 +406,7 @@ phase = 0.0
 A single star starts with its own lapse and shift; several start with α = (det γ)^(−1/6) and zero shift
 (`[gauge] initial` does not apply).
 
-**Proca stars** (`kind = "proca_star"`, since release 0.11): equilibrium stars of a complex massive vector field,
+**Proca stars** (`kind = "proca_star"`, since release 0.10): equilibrium stars of a complex massive vector field,
 placed, boosted and superposed (plainly); every box carries the field. [Proca stars](proca-stars.md) gives the
 equations and the validation.
 
@@ -465,7 +465,7 @@ file = "bns.values"      # written by lorene-export at the points of `roemer lor
 The lapse and shift are the data set's (`[gauge] initial = "from-data"`, the default; `"one"` or `"pre-collapsed"`:
 that lapse and zero shift), the atmosphere's density `[fluid.atmosphere] rho_atm`.
 
-**Binary neutron stars from FUKA** (`kind = "fuka"`, in development for 0.10): a data set of FUKA, evaluated at
+**Binary neutron stars from FUKA** (`kind = "fuka"`, since release 0.10): a data set of FUKA, evaluated at
 the run's points by the external program `fuka-export` (`roemer fuka-points` writes them). The keys are LORENE's
 (`file`, `[[initial_data.star_centre]]`, and `[fluid.atmosphere] rho_atm`, `[gauge] initial`), plus the
 evolution's equation of state, which FUKA's data must match: a piecewise polytrope in `[fluid]` (`eos`, `gamma_th`),
@@ -607,7 +607,7 @@ each controller, each with its own checksum. A checkpoint is written to `<name>.
 into place; if the current file is damaged (a checksum or length is wrong), the run resumes from `.ckpt.prev` and says
 so in the log.
 
-Checkpoints written by 0.9 still resume, for the whole 0.10 series. At the first resume the old file is copied to
+Checkpoints written by 0.9 still resume. At the first resume the old file is copied to
 `<name>.ckpt.v09`: 0.9 cannot read the new format, so the copy is what you would go back to with roemer 0.9. Remove
 it once you no longer need that.
 

@@ -49,8 +49,26 @@ E(3k⋆) is now 0.908 (10⁻⁶) and 0.820 (10⁻³). Against second-order theor
 with the paper's N = 256 curve was largely a shared error of the grid. The criterion was not changed. Every shell: `reference/comparison_n256_face.csv`. The tables above and below are
 the runs before the change.
 
-**Against second-order theory** (the same random field on the same grid, `sigw_second_order 256 1`, about 6 hours on the CPU; all shells in
-`reference/second_order_n256.csv`): its peak is 2.613 at k/k⋆ = 1.15, E(3k⋆) = 0.879.
+## The new criterion (release 0.11)
+
+Decided by the Author on 20 December 2026, after the miss above and before the runs it judges. The curves of the paper at N = 256 carry an error of the
+grid that the corrected code no longer shares, so they are the wrong reference; its curves at N = 1024 are the
+best published ones.
+
+- Reference: the paper's N = 1024 curves of Fig. S2, peak 2.591 at A_ζ = 10⁻⁶ and 2.316 at 10⁻³.
+- Measured: the largest Ω_GW/A_ζ² over the shells at k⋆τ = 40π (metric estimator), N = 256, in **new** runs with another random field:
+  `runs/sigw_n256_a1e-6_seed2.toml` and `runs/sigw_n256_a1e-3_seed2.toml` (seed 2; the runs above have seed 1). Nothing else changed.
+- Passed if the height is within 10.1 % (10⁻⁶) and 7.5 % (10⁻³), the tolerances unchanged, with the peak in the paper's shell
+  k/k⋆ = 1.15. One seed, no second try.
+- The runs with seed 1 do not count for it. They were known to lie 0.7 % and 3.3 % below these curves when the criterion was chosen. Their miss
+  against the N = 256 curve stays.
+
+**Result: TODO-COSMO11**
+
+## Against second-order theory
+
+For the same random field on the same grid (`sigw_second_order 256 1`, about 6 hours on the CPU; all shells in
+`reference/second_order_n256.csv`): the theory's peak is 2.613 at k/k⋆ = 1.15, E(3k⋆) = 0.879.
 
 | A_ζ | R_p = peak / second-order peak | R_E = E / second-order E |
 |---|---|---|

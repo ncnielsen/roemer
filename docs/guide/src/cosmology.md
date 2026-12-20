@@ -1,7 +1,7 @@
 # Cosmology: radiation, curvature perturbations and their gravitational waves
 
-*Since release 0.11 (roadmap 7g), on the processor and on the GPU (NVIDIA and AMD), equal bit for bit (the FLRW
-exterior on the processor only).*
+*Since release 0.11 (roadmap 7g), on the processor and on the GPU (kernels for NVIDIA and AMD), equal bit for bit (the FLRW
+exterior on the processor only). Not yet run on an AMD card. See the [known limitations](validation.md#known-limitations-of-release-011).*
 
 Large primordial curvature perturbations make gravitational waves when they re-enter the Hubble horizon during
 radiation domination: the *scalar-induced* gravitational waves. The standard calculation treats the perturbations
@@ -258,9 +258,16 @@ grid. At 10⁻⁶ second-order theory for the same random field gives 2.613: the
 N = 256 was, at least at 10⁻⁶, agreement in the grid's error. At 10⁻³ there is no such independent value; the peak is 3.3 % below the paper's finest curve. The paper's random
 realization is not published, and the papers' 512³ and 1024³ runs have not been repeated.
 
+**The new criterion** (decided on 20 December 2026, before its runs) compares with the paper's finest curves, N = 1024, because the curves at
+N = 256 carry an error of the grid that the corrected code no longer shares. The peak must be 2.591 within 10.1 % at
+10⁻⁶ and 2.316 within 7.5 % at 10⁻³, in the paper's shell; the tolerances are unchanged. It is judged by new
+runs at N = 256 with another random field (`sigw_n256_a1e-6_seed2.toml` and `sigw_n256_a1e-3_seed2.toml`), the seed chosen beforehand and tried
+once. The runs in the table don't count for it, and their miss stays. The result is in the
+[known limitations of release 0.11](validation.md#known-limitations-of-release-011).
+
 ## Not yet
 
-Refined grids for cosmology; dust and other equations of state (the fluid, its analytic recovery, the reference
+Pictures: a cosmological run takes the observers `gw_spectrum`, `flrw` and `constraints` only, not `fields` (planned for 0.12). Refined grids for cosmology; dust and other equations of state (the fluid, its analytic recovery, the reference
 a_ref = H₀τ and the GPU kernels are those of p = ρ/3, so a ∝ t^{2/3} cannot be tested yet); branching from a
 checkpoint; the papers' other gauges (cosmic-time lapse, Gamma-driver shift) and the PBH
 abundance estimate. The peak structure at k/k⋆ = n/√3 and the suppression at A_ζ ≳ 10⁻² need the production

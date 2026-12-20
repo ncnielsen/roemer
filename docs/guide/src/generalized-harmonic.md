@@ -1,6 +1,7 @@
 # The generalized harmonic formulation and excision
 
-*Release 0.11 (in development on its branch).* Next to Z4c, CCZ4, Z4cc and BSSN, Roemer evolves the Einstein
+*Since release 0.11, for black holes at rest (see the
+[known limitations](validation.md#known-limitations-of-release-011)).* Next to Z4c, CCZ4, Z4cc and BSSN, Roemer evolves the Einstein
 equations in the generalized harmonic (GH) formulation, with black holes excised instead of punctured. It is the
 form the scalar–Gauss–Bonnet theory of 0.11 builds on (modified harmonic gauge).
 
@@ -125,7 +126,7 @@ excision mask is made on the processor and uploaded.
 
 ## What the tests show
 
-Tests in `solver/src/gh/tests.rs` (run with `cargo test --release -p numerical-relativity gh::`):
+Tests in `solver/src/spacetime/gh/tests.rs` (run with `cargo test --release -p numerical-relativity gh::`):
 
 | Test | Result |
 |---|---|
