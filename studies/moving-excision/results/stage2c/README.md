@@ -191,7 +191,7 @@ energy-like norm at that time.
 | E1c (reference) | shell | stopped by us at 7M (12) | stopped by us at 14M (2.5) | stopped by us at 2M (28) |
 
 - E1c + F3', E5 and E5 + F3' are many orders of magnitude worse on each finer grid at the same time (stationary field, 2M).
-- E5h on M/12 was stopped at E = 0.17, three million times E1c's value and growing a hundredfold per M; the trial, identical
+- E5h on M/12 was stopped at E = 0.17, three million times E1c's value and up 300-fold in the last M; the trial, identical
   up to there, passed the criterion at 15M (E = 36). In the judged set its failure rests on M/16, where both fields blew up.
 - On M/24 neither E5h nor E5h + F3' was decided.
 
@@ -241,8 +241,8 @@ round, so this is **binding**; there are no further rounds on the Cartesian rout
 must include the shells' time step: the angular spacing r·Δθ at small r is far below the Cartesian h and limits the step, so
 the cost estimate must include that step or local time stepping (plan, Sec. 5, "The fallback's own costs").
 
-For the record: E1c with the kept ghost value is the only closure of stages 2a–2c that has not failed by instability when
-moving (stage 2b: 200M on M/12 and M/16, 30M on M/24). It failed on its order (2.5–2.9).
+For the record: of all closures of stages 2a–2c only the axis-weighted ghost fills that keep the ghost value, E1q and E1c, have
+not failed by instability when moving (E1c: 200M on M/12 and M/16, 30M on M/24). They failed on their order (E1c 2.5–2.9).
 
 ### The predictions, judged
 
