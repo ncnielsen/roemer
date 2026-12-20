@@ -229,3 +229,36 @@ growth. It bears on the rule only in that T = 60 had one radius; T = 40 and 80 f
   of φ points, or dealiased products, must keep the odd-m modes at round-off for π-symmetric data. Fixes go in with
   a test that fails today (the odd-m norm of a π-symmetric long evolution).
 - Then stage 0 again (t = 0 and the later starts), then stage A on our own card with the start time the rule picks.
+
+## 9. Diagnosis (decided 20 Dec 2026: section 8 as proposed). Predictions written before each step is run
+
+Record: `binary_r1_cce.h5` (copied to the laptop). Monitors for every extraction: the odd-m norm of h (all l ≤ 8,
+m odd; it must vanish by the binary's symmetry under a rotation by π about z) and the all-mode norm of h, at
+u = 50, 100, 150, 200, 240.
+
+Seen before the predictions (23:20, read from the record, no extraction): the record's own symmetry-violating
+content. Each function's spherical-harmonic modes of the wrong m-parity (odd m for γ_xx, γ_yy, γ_zz, γ_xy, α, β^z;
+even m for γ_xz, γ_yz, β^x, β^y) are 1e-8 at t = 5 and about 1e-4 absolute at t = 125 and 250 at r = 30 (γ_xx: 1.4e-4
+against 3.2e-2 of right parity; α: 1.1e-4 against 9.5e-4). That level fits the observer's 4×4×4 Lagrange
+interpolation of the waves at spacing 1 (kh ≈ 0.55 for the ringdown; the sphere's points are not π-symmetric with
+33 points in φ), so the data carry errors of order 1e-3 relative in their non-spherical part, of which the wrong
+parity is the visible share.
+
+**Step 1 (du, l_max, radial; from t = 0 and from t = 80, r = 30).** Runs: the default (du 0.2, l_max 16, radial 12)
+against du 0.1; l_max 12 and 20 (the record holds l ≤ 16, so 20 only refines the evolution); radial 8 and 16.
+Prediction: from t = 0 the odd-m and all-mode norms change by less than 30 % between these settings (the error comes
+with the data and is converged in the evolution); from t = 80 the growth is a property of the evolution and its rate
+changes with l_max (faster with more modes if it is driven by the angular nonlinear terms) and hardly with du or
+radial points. If instead from t = 0 the norms also change strongly with l_max, the drift of the first comparison is
+the evolution's, not the data's.
+
+**Step 2 (long known-data tests to u = 300).** The rotating Schwarzschild worldtube (Barkett et al. VI C,
+Kerr–Schild, r = 3M, ω = 0.1) and the Teukolsky wave (α = 1e-4) to u = 300 at du 0.2, l_max 16. Prediction: both stay
+bounded (h of rotating Schwarzschild below 1e-6, the Teukolsky wave's odd-m modes at round-off and its error not
+growing after the pulse has left): the evolution is not unstable on smooth data; the growth needs dynamic,
+non-band-limited worldtube data.
+
+**Step 3 (aliasing).** (a) An even number of φ points (2 l_max + 2) in the evolution grid; (b) the record
+symmetrised (wrong-parity modes removed). Prediction: with the record symmetrised and an even φ grid the output's
+odd-m norm stays at round-off (≤ 1e-12) at all u; with the record symmetrised and the odd grid it grows from round-off
+(aliasing seeds it); the all-mode growth of the later starts is not cured by either (it is not a parity effect).
