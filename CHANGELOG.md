@@ -46,7 +46,23 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 ### Migrating from 0.10
 - **Run files and checkpoints:** nothing has to change. Files of format 2 and 3 are read as before, and checkpoints of 0.10 (and 0.9) resume.
 - **Rust:** an old path is now a compile error. Put the module's group in front (`z4c_grid` → `spacetime::z4c_grid`), or start
-  with `use numerical_relativity::prelude::*;`. The compiler did not warn about the old modules in 0.10.
+  with `use numerical_relativity::prelude::*;`. The compiler did not warn about the old modules in 0.10. Every old path and its
+  new place, the renamed types after it (the same list serves an AI assistant that adapts your code):
+
+  | Old path (gone) | Path in 0.11 |
+  |---|---|
+  | `z4c`, `z4c_grid`, `matter`, `boundary`, `linear`, `testbeds` | `spacetime::…` |
+  | `refinement_tree`, `refinement` | `mesh::…` |
+  | `fluid`, `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_scheme`, `fluid_options`, `fluid_budget`, `eos`, `mhd`, `m1`, `neutrinos`, `tracers`, `failure` | `hydro::…` |
+  | `maxwell`, `complex_scalar`, `proca` | `fields::…` |
+  | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `poisson`, `multigrid` | `initial_data::…` |
+  | `initial_data::{solve_with_momentum, solve_with_momentum_using, solve_time_symmetric, conformal_energy_density, MomentumData, TimeSymmetricData}` | `initial_data::einstein_maxwell::…` (the old paths still resolve) |
+  | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` | `analysis::…` |
+  | `runfile`, `runner`, `registry`, `checkpoint`, `simulation`, `output`, `extension` | `run::…` |
+  | `refinement_tree::Criterion`, `refinement_tree::Shift` | `mesh::refinement_tree::{RefineCriterion, BoxMove}` |
+  | `tracers::Criterion`, `tracers::Sample` | `hydro::tracers::{UnboundCriterion, TracerSample}` |
+  | `lorene::Sample`, `xcts::ScalarField` | `initial_data::lorene::ImportedPoint`, `initial_data::xcts::ScalarFn` |
+
 - **Python:** run your scripts under 0.10 with `python -W error::DeprecationWarning`; what passes there runs with 0.11.
 - **The numbers of 0.10 for a refined fluid run** in which the fall-back's last step acts cannot be had with 0.11. `[fluid]
   prolongation = "minmod"` is the same in both.
