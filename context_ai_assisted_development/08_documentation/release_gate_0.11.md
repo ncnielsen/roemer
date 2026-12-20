@@ -236,6 +236,11 @@ for item 2 if the 4090 is held by a production run.
 3. *(Answered: the Author made gaps 4 and 5 binding under D30. Gap 4 met; gap 5 open, see item 4.)* Whether gaps 4 and 5 (sGB coupled convergence, cosmology scalar mode) are gate conditions under D30, as this audit
    reads D30 ("convergence tests on problems with known answers for the version's new modules"), or whether the
    existing tests (λ = 0 / decoupling limit; homogeneous and tensor modes) are accepted.
-4. **Cosmology K4 (20 Dec):** the fluid–gravity coupling converges at second order with the present face
+5. **Cosmology D33 after the face-value change (20 Dec, iconia, 52fe2fb): one passed, one MISSED.** A_ζ = 10⁻⁶: peak 2.572 against the paper's N = 256 curve 2.853, −9.9 %
+   (allowed 10.1 %): passed. A_ζ = 10⁻³: 2.239 against 2.490, −10.1 % (allowed 7.5 %): **missed**. Against the paper's N = 1024 curves −0.7 % and −3.3 %; at 10⁻⁶ against second-order theory for
+   the same field −1.6 % (+9.6 % before). The criterion, fixed before the first runs, compares with the paper at the same N, whose curves carry an excess of the grid like ours before the
+   change. The Author decides: (a) accept 0.11 with the miss stated; (b) a new criterion against the paper's N = 1024 curve, judged by a new run (another seed or N), not by these two;
+   (c) return to the old face values, second order for the fluid–gravity coupling. GF31–GF33 and GH1–GH4 passed on the RTX 4090 at 52fe2fb, bit for bit.
+4. *(Adopted by the Author, 20 Dec 05:32.)* **Cosmology K4 (20 Dec):** the fluid–gravity coupling converges at second order with the present face
    interpolation of the metric; adopt (−1, 7, 7, −1)/12 (measured 4.13 on the processor; CPU + GPU kernel, GF31–GF33,
    the D33 runs again) or ship 0.11 with second order for that coupling, stated in the guide and release notes.

@@ -218,16 +218,16 @@ Each module is checked on cheap problems with known answers (tests in `cosmology
 | C3 | a linear sound wave in the radiation fluid (flat space) | N = 16, 32, 64 | 2.8e-4, 8.8e-6, 6.1e-7 | 4.96, 3.86 | 4 |
 | K4 | the linear scalar (density) mode in the radiation era, the gauge-invariant Bardeen potential Ψ = 3Ψ_P (sin x − x cos x)/x³, x = kτ/√3 (Piattella, *Lecture Notes in Cosmology*, Eq. 10.69), Ψ_P = 10⁻⁶, x from 1.81 to 10.9; data in Newtonian gauge on the first slice, Ψ = ψ + ℋE′ measured in the code's zero-shift gauge | N = 12, 16, 24, 32, 48 | max \|Ψ − closed form\|/Ψ_P: 2.85e-3, 9.54e-4, 2.45e-4, 1.09e-4, 4.12e-5 | **3.81, 3.35, 2.80, 2.41: second order** (ignored test; see below) | 4 |
 
-**K4 fails: the fluid–gravity coupling converges at second order.** K1, K2, C2 and C3 never perturb the metric
+**K4 found the fluid–gravity coupling converging at second order; corrected in 0.11.** K1, K2, C2 and C3 never perturb the metric
 inside the fluid's flux; K4 does, and the error, though it converges to the closed form, falls at second order. The
 fluid's flux difference is in the conservative (Shu–Osher) form: WENO reconstructs (ρ, v^i) at the faces as if the
 point values were cell averages, but χ, γ̃_ij, α, β^i are interpolated to the faces as point values,
 (−u₋₁ + 9u₀ + 9u₁ − u₂)/16. The difference of point-interpolated face values over Δx is g′ + (Δx²/24)g‴: a
 second-order error in every term where the metric's perturbation enters the flux (p̄ ∂_i δ(α√γ) and the like). With
 the Shu–Osher-consistent face value (−u₋₁ + 7u₀ + 7u₁ − u₂)/12, whose flux difference is the fourth-order centred
-derivative, K4 converges at fourth order (processor only, not adopted yet): orders 4.13, 4.13 (N = 12, 16, 24)
-and 4.11, 4.00 (N = 24, 32, 48: 1.50e-4, 4.60e-5, 9.09e-6). Whether to change the stencil (CPU and GPU kernels, then the D33 runs again) is the
-Author's decision; the papers interpolate the metric to the faces "at fourth order" (SM Eqs. S12–S13, as read for this module), which does not say in which sense. The 22 % excess of the reduced-size
+derivative, K4 converges at fourth order: orders 4.13, 4.13 (N = 12, 16, 24)
+and 4.11, 4.00 (N = 24, 32, 48: 1.50e-4, 4.60e-5, 9.09e-6). Version 0.11 uses these face values, on the processor and the GPU; the errors in the table's row are those before the change.
+The papers interpolate the metric to the faces "at fourth order" (SM Eqs. S12–S13, as read for this module), which does not say in which sense. The 22 % excess of the reduced-size
 SIGW test over second order, which falls at about second order in Δx (`sigw_excess_is_truncation`), may be the same
 error; not checked.
 
@@ -243,19 +243,20 @@ over the run (128³ and more), not tested yet.
 ## Validation against the papers
 
 The spectra of Fig. S2 of the Letter's Supplemental Material, full general relativity at N = 256 and k⋆τ = 40π, are
-reproduced at both amplitudes shown there (run files `studies/scalar-induced-gw/runs/sigw_n256_a1e-6.toml` and
+compared at both amplitudes shown there (run files `studies/scalar-induced-gw/runs/sigw_n256_a1e-6.toml` and
 `sigw_n256_a1e-3.toml`, about an hour each on an RTX 4090). The criterion was fixed before the runs: the main peak in the
 paper's shell, its height within the paper's own spread between N = 256 and 1024.
 
-| A_ζ | peak k/k⋆ (paper) | peak Ω_GW/A_ζ² | paper, N = 256 | difference | allowed |
-|---|---|---|---|---|---|
-| 10⁻⁶ | 1.15 (1.15) | 2.863 | 2.853 | +0.33 % | 10.1 % |
-| 10⁻³ | 1.15 (1.15) | 2.471 | 2.490 | −0.75 % | 7.5 % |
+| A_ζ | peak Ω_GW/A_ζ² before | now | paper, N = 256 | difference | allowed | | paper, N = 1024 | difference |
+|---|---|---|---|---|---|---|---|---|
+| 10⁻⁶ | 2.863 | 2.572 | 2.853 | −9.9 % | 10.1 % | passed | 2.591 | −0.7 % |
+| 10⁻³ | 2.471 | 2.239 | 2.490 | −10.1 % | 7.5 % | **missed** | 2.316 | −3.3 % |
 
-Away from the peak single shells differ more (at 10⁻³ up to 12 % beside it): the paper's random realization is not
-published. The study's README has the details. Against second-order theory for the same random field, the peak
-at A_ζ = 10⁻⁶ is 9.6 % too high. The paper's N = 256 curve has the same excess, and its N = 1024 curve does not, so we take it for the grid's
-error; the papers' 512³ and 1024³ runs have not been repeated.
+The peak is at k/k⋆ = 1.15 as in the paper. "Before" is with the metric's point values at the faces (K4 above); those runs agreed with the paper's N = 256 curves to
++0.33 % and −0.75 % and passed. **With the corrected face values the run at 10⁻³ misses the criterion**, which compares with the paper's curve on the same coarse
+grid. At 10⁻⁶ second-order theory for the same random field gives 2.613: the peak was 9.6 % above it and is now 1.6 % below. So the former agreement at
+N = 256 was, at least at 10⁻⁶, agreement in the grid's error. At 10⁻³ there is no such independent value; the peak is 3.3 % below the paper's finest curve. The paper's random
+realization is not published, and the papers' 512³ and 1024³ runs have not been repeated.
 
 ## Not yet
 
