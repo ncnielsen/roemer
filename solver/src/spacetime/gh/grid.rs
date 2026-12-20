@@ -308,11 +308,13 @@ impl GhGrid {
                         }
                         let s: [i64; 3] = std::array::from_fn(|a| if stencils::left(c, a) < reach { 1 } else if stencils::right(c, a) < reach { -1 } else { 0 });
                         let idx = [p / (ny * nz), (p / nz) % ny, p % nz];
+                        // a spinning hole: along the null direction, which runs more slantwise, so farther to a full point
+                        let (s, most) = e.upstream(self.point(idx[0], idx[1], idx[2])).map_or((s, 4i64), |u| (u, 12));
                         let at = |k: i64| -> Option<usize> {
                             let j: [i64; 3] = std::array::from_fn(|a| idx[a] as i64 + k * s[a]);
                             (0..3).all(|a| j[a] >= BAND as i64 && j[a] + (BAND as i64) < self.dims[a] as i64).then(|| self.index(j[0] as usize, j[1] as usize, j[2] as usize))
                         };
-                        let src = (1..=4i64).find(|&k| at(k).is_some_and(|q| full(codes[q])));
+                        let src = (1..=most).find(|&k| at(k).is_some_and(|q| full(codes[q])));
                         let cp = src.and_then(|k| at(k)).map(|q1| RhsCopy { point: p, src: [q1, q1], w: [1.0, 0.0] });
                         match cp {
                             Some(c) => self.copies.push(c),

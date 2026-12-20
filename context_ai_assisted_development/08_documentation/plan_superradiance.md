@@ -81,7 +81,7 @@ driver `gpu/examples/superradiance.rs`, `Excision::spheroid` (surface of constan
 - **Likely cause:** time derivatives are copied along the grid diagonal, but on Kerr–Schild slices the light cones lean along the ingoing null direction l. A direction s is
   one-way only if 2H(l·s)² > 1. At spin 0.99M, r_ex 0.9M that fails for 69 % of the copied points (spin 0.7M: 28 %; 0: none). Not a proof: the point where the growth was largest
   passes along its diagonal, and fails along one axis.
-- **Cure (temporary switch `NR_COPY_L`, not committed): copy along l, rounded to the nearest of the 26 grid directions.** One box, h = 0.03M, t = 64M: largest field 230, rising linearly
+- **Cure (`Excision::upstream`, used for every spheroid; the runs below used the same rule behind a temporary switch): copy along l, rounded to the nearest of the 26 grid directions.** It leaves 16 % of the points, within about 30° of the poles, where 2H is about 1.005 and the rounding makes 2H(l·s)² − 1 as low as −0.1 (spin 0.7M: none); whether they cause the slow growth left at h = 0.05M is not tested. One box, h = 0.03M, t = 64M: largest field 230, rising linearly
   (the box's fixed wall), against 3.9·10⁴. Five boxes, h = 0.03M: to 96M with rms Z near the horizon 1.7 to 2.0·10⁻⁴, against 0.19 and rising at 61M.
 - **Start data with m = 1, h = 0.05M, to 600M (completed):** four damped or growing exponentials fitted from t₀ = 80 to 320M, ends 500 and 600M: Mω_R = 0.3590 to 0.3594
   (Dolan 0.35921), **Mω_I = 1.3 to 6.4·10⁻⁴** (Dolan 2.37·10⁻⁴): right sign and size, far from the 5 % mark. A second mode at 0.392 (about 0.3 of the amplitude) beats with the
