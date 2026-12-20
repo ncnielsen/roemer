@@ -21,8 +21,8 @@ Two extensions are not part of the plain installation. Each is switched on by a 
 |---|---|---|
 
 Everything else, including magnetic fields, neutrinos and neutron stars, needs no feature. `roemer extensions` lists what
-your installation has. To add an extension later, run the command again with all the features you want: the new
-program replaces the old one. The Python packages on PyPI come without the extensions
+your installation has. To add an extension later, run the command again with all the features you want: the
+program just built replaces the installed one. The Python packages on PyPI come without the extensions
 ([Python](python.md)).
 
 ## The libraries
@@ -74,7 +74,7 @@ If you'd rather build from the repository, to run the tests or work on the code 
 
 ```sh
 git clone https://github.com/ncnielsen/roemer
-cd tensor
+cd roemer
 cargo test --release            # GPU tests are skipped without a GPU
 cargo build --release -p roemer # the program: target/release/roemer
 ```

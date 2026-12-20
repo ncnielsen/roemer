@@ -18,11 +18,11 @@ The longer benchmarks (1000 crossing times) are not part of the test suite; they
 `roemer testbed`. See
 [Standard benchmarks](benchmarks.md).
 
-## Known limitations of release 0.11
+<a id="known-limitations-of-release-011"></a>
 
-Release 0.11 adds the [generalized harmonic formulation and excision](generalized-harmonic.md),
-[scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md) and [cosmology](cosmology.md). This section says what does not work, what failed,
-and what has not been tested.
+## Known limitations
+
+This section says what does not work, what failed, and what has not been tested.
 
 - **Black-hole excision works for holes at rest only.** Simple excision makes time derivatives wrong for a moving hole, and
   such runs blow up on fine grids: at v = 0.1 a run stops with non-finite values at t = 39M on a spacing of 0.2M and at
@@ -48,10 +48,9 @@ and what has not been tested.
   RTX 4090, git 52fe2fb): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
   the N = 256 curves, the old criterion, these runs would have missed as well (11.0 % and 11.3 % lower). All four runs, of both
   seeds, lie below the finest curves.
-- **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Planes of the
-  density and of the waves are planned for 0.12. Also missing: refined grids, dust, branching from a checkpoint.
+- **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Also missing: refined grids, dust, branching from a checkpoint.
   The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
-- **A fast, compact star crossing a box's edge can still stop the run**, also with the new last step of the `mc` prolongation's
+- **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
   fall-back ([Fluids](fluids.md)). What falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
 - **What ran on a real card, and what did not.** On an RTX 4090 a development build (git 52fe2fb) passed the generalized harmonic and
@@ -59,26 +58,26 @@ and what has not been tested.
   `cosmology.cu`) has run on an AMD card. The fall-back's last step has no test on AMD either.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files.** Use the program `roemer`; `nr.load`
   reads its output.
-- **The magnetised merger of 0.10 still fails two of its five criteria.** The coarse run of Wen et al. 2026's model 0000
+- **The magnetised merger fails two of its five criteria** ([below](#known-limitations-of-release-010)). The coarse run of Wen et al. 2026's model 0000
   (arXiv:2605.30548) merges too late (G2: 18.85 ms, 17.6 ± 0.5 ms allowed), and its magnetic energy is too small (G4: it grows by ×2.8, at least ×4
   asked; 1.2 × 10⁴⁹ erg at 4 ms, 0.7–6 × 10⁵⁰ asked). The cause is not established. A rerun with a cut-off of the initial field that
-  gives the paper's peak field started on 20 December 2026 and has no result yet. 0.11 changes nothing here: do not rely on the magnetic energy of a merger.
-- **Collisions of boson stars are still not validated**, and the coarse run file of 0.10 fails because its grid is too coarse. A
-  comparison at the published run's resolution is planned for 0.12.
+  gives the paper's peak field started on 20 December 2026 and has no result yet. Do not rely on the magnetic energy of a merger.
+- **Collisions of boson stars are not validated**, and the coarse run file fails because its grid is too coarse
+  ([Boson stars](boson-stars.md)). No comparison at the published run's resolution has been made.
 
-## Known limitations of release 0.10
+<a id="known-limitations-of-release-010"></a>
 
-*Of the points below, 0.11 corrects the refusal of FUKA data with a nuclear table and one cause of the stops at a box's
-edge. The rest is open.*
+## The magnetised merger: a failed reproduction test
 
-Release 0.10 was published although it **failed two of the five criteria of its own reproduction test**, and a
-follow-up test after that. This section says what failed and what is known about it.
+The software **failed two of the five criteria of its own reproduction test** of a magnetised merger, and a
+follow-up test after that. It is published with these failures, and they are open. This section says what failed and
+what is known about it.
 
-The release's reproduction test is the coarse run (finest spacing 369 m; the paper's are 223 m and 177 m) of model
+The reproduction test is the coarse run (finest spacing 369 m; the paper's are 223 m and 177 m) of model
 0000 of Wen et al. 2026, [arXiv:2605.30548](https://arxiv.org/abs/2605.30548): two neutron stars of 1.35 M☉ with a nuclear table, magnetic fields and
 neutrinos. The five criteria were fixed before the run. They are judged on the whole run, to 29.4 ms
-after the merger. The run was made with a development build (git 381255d), not with the released code;
-that build still used the `minmod` prolongation on refined grids.
+after the merger. The run was made with a development build of 0.10 (git 381255d), not with released code;
+that build used the `minmod` prolongation on refined grids, where the default is `mc`.
 
 | | Criterion | Found | Result |
 |---|---|---|---|
@@ -106,20 +105,20 @@ that build still used the `minmod` prolongation on refined grids.
   started on 20 December 2026 and has no result yet.
 - **The single star with the cut-off 0.04** (the same two grids, 369 m and 221 m; peak field at t = 0: 3.6 × 10¹⁶ G on
   both) lost 6.5 % and 7.1 % of its magnetic energy by 2.5 ms, where 0.4 gave 24.2 % and 21.5 %. That meets the
-  condition set before the runs for this release (at most 12 % and 11 %, and the paper's peak field within 5 %). The
+  condition set before the runs for release 0.10 (at most 12 % and 11 %, and the paper's peak field within 5 %). The
   loss does **not** shrink with resolution here either: the finer grid loses slightly more. It is smaller, not gone,
   and it says nothing yet about the binary (`studies/frontier-bns/results/emag_pcut004/`).
 
 What this means for you: the magnetic-field module passes its tests against exact solutions, but its one full
 comparison with a published magnetised merger failed. Do not rely on the magnetic energy of a merger computed with
-this release. Details: [the study](https://github.com/ncnielsen/roemer/blob/main/studies/frontier-bns/README.md).
+the software. Details: [the study](https://github.com/ncnielsen/roemer/blob/main/studies/frontier-bns/README.md).
 
 ## Convergence on problems with known answers
 
 The first line of evidence is convergence: on a problem whose answer is known (an exact solution, or a
 high-precision reference), the error must fall at the order the scheme promises as the grid is refined. Every
-physics module has such a test, and convergence tests of a version's new modules are part of its release gate.
-These were added in 0.10 (orders are log₂ of the error ratio per halving of the spacing, measured on the laptop,
+physics module has such a test, and a release is made only when they pass.
+A first set (orders are log₂ of the error ratio per halving of the spacing, measured on the laptop,
 4 threads, release build):
 
 | module | test | problem | measured | expected |
@@ -164,8 +163,8 @@ cargo test --release -p numerical-relativity --lib m1::convergence_tests
 cargo test --release -p numerical-relativity --test convergence_puncture -- --ignored   # single black hole, hours on 4 threads
 cargo test --release -p numerical-relativity-gpu --lib convergence_tests                 # on a card (or --features emulate)
 ```
-Since release 0.10, every new physics module has a convergence test on a problem with a known answer, and these
-tests are part of the release gate (decisions D26 and D30). Each runs the module at three resolutions, measures the
+
+A second set covers the fluids, the magnetic field, the tables and the horizon finder. Each runs the module at three resolutions, measures the
 error against the exact solution, and asserts the order the scheme should give. Where the GPU has the code path,
 the same problem runs on the GPU too: on the coarsest grid every value must equal the processor's bit for bit, and
 the GPU's own errors must show the same order. Measured on 19 December 2026 (laptop, release build):
@@ -195,12 +194,12 @@ nine minutes together.
 
 What the table shows that was not known before (findings of these tests):
 
-- **Through a refined box, WENO-Z converged at 1.5, not 2** (fixed in 0.10). Once the grids resolve the wave the
+- **Through a refined box, WENO-Z converged at 1.5, not 2** (corrected). Once the grids resolve the wave the
   error is the coarse–fine interface's (at 65 points 6.7 × 10⁻⁶, against 4.1 × 10⁻⁹ on one level). Two causes,
   found by replacing one operator at a time with the exact solution. First, the minmod prolongation into the box's
   ghost cells: its slopes are one-sided wherever the two differences differ, which leaves an O(h²) error with a
   large, non-smooth coefficient (with the cells started from their means: 1.45). The MC prolongation with AMReX's
-  range limiter, the run files' default since 0.10 (`[fluid] prolongation`, see [Fluids](fluids.md)), gives 2.21
+  range limiter, the run files' default (`[fluid] prolongation`, see [Fluids](fluids.md)), gives 2.21
   and an error five times smaller (L1 at 65 points 9.9 × 10⁻⁷, against 5.0 × 10⁻⁶ with minmod). Second, the test itself: it started the
   cells from the wave's value at their centres, and for centre values the restriction (the mean of eight children)
   is itself an O(h²) step, which held the order at 1.7–1.8 whatever the prolongation; the tree's cells hold cell
@@ -215,7 +214,7 @@ What the table shows that was not known before (findings of these tests):
   reconstruction oscillates behind the two strong shocks, and the start-up error where the flows collide decays
   slowly. MC converges at 0.71.
 - **Martí–Müller blast wave 2** is not yet in its asymptotic range at 800 cells: the shell is 0.004 wide, 3 cells.
-- **The F-mode's stall at −1.3 % was the test's, not the solver's** (corrected in 0.10). The test fitted one sinusoid over two periods, which the
+- **The F-mode's stall at −1.3 % was the test's, not the solver's** (corrected). The test fitted one sinusoid over two periods, which the
   overtones pull 0.55 % low, and compared with 2.701 kHz, a nonlinear code's value (Font et al. 2002, Table I), 0.55 % above the star's
   linear mode. Fitting F and H1 together over five periods against the linear mode, the error falls at orders 2.24 and 2.20, and the
   extrapolated frequency is 2.685 kHz (−0.03 %). On the exact modes' signal the new fit itself is 0.06 % low, 0.3 % if the overtones are damped.

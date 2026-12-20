@@ -1,6 +1,6 @@
 # Scalar–Gauss–Bonnet gravity
 
-*Since release 0.11 (see the [known limitations](validation.md#known-limitations-of-release-011)).* Roemer evolves a theory beyond general relativity: a scalar field φ
+*See also the [known limitations](validation.md#known-limitations-of-release-011).* Roemer evolves a theory beyond general relativity: a scalar field φ
 coupled to the Gauss–Bonnet curvature 𝒢 = R_abcd R^abcd − 4 R_ab R^ab + R², in which black holes grow scalar hair. The full,
 non-linear equations are solved, not an expansion in the coupling.
 

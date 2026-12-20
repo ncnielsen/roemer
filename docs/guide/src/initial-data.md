@@ -1,7 +1,5 @@
 # Initial data: the extended conformal thin sandwich
 
-*Since release 0.8.*
-
 `numerical_relativity::initial_data::xcts` solves the constraint equations in the extended conformal thin-sandwich (XCTS)
 formulation (Pfeiffer & York 2003). You give the free data and the objects; the solver returns the conformal
 factor, the lapse and the shift that go with them. Unlike the puncture solvers of

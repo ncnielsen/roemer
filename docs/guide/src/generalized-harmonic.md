@@ -1,9 +1,9 @@
 # The generalized harmonic formulation and excision
 
-*Since release 0.11, for black holes at rest (see the
+*For black holes at rest (see the
 [known limitations](validation.md#known-limitations-of-release-011)).* Next to Z4c, CCZ4, Z4cc and BSSN, Roemer evolves the Einstein
 equations in the generalized harmonic (GH) formulation, with black holes excised instead of punctured. It is the
-form the scalar–Gauss–Bonnet theory of 0.11 builds on (modified harmonic gauge).
+form [scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md) builds on (modified harmonic gauge).
 
 ## The equations
 
@@ -134,7 +134,7 @@ Tests in `solver/src/spacetime/gh/tests.rs` (run with `cargo test --release -p n
 | Gauge wave, A = 0.1, ρ = 1, 2, 4, two crossing times | error 5.6·10⁻⁶, 3.5·10⁻⁷, 2.2·10⁻⁸: order 4.00, 4.00; the constraints stay at round-off (10⁻¹³), as Babiuc et al. 2008 (CQG 25, 125012, Fig. 5) report for harmonic codes |
 | Linear wave, ρ = 1, 2 | order 3.7 (at ρ = 4 the error, 10⁻¹⁴, is round-off) |
 | Robust stability, ρ = 1, 2, 20 crossing times | no growth (‖C‖ 6·10⁻⁹ → 1·10⁻⁹; with γ₀ = 1 → 6·10⁻¹⁴) |
-| **Paper reproduction** (decision D33): constraint-damping rates of Gundlach et al. 2005 (CQG 22, 3767, Sec. III, matrix 19, Eqs. 20–21), ω = 2π, γ₀ = 20 | C_y: 2.22044 (paper 2.22044); C_x: 2.22069 (2.22044); C_t: 1.01252 (1.01259) |
+| **Paper reproduction**: constraint-damping rates of Gundlach et al. 2005 (CQG 22, 3767, Sec. III, matrix 19, Eqs. 20–21), ω = 2π, γ₀ = 20 | C_y: 2.22044 (paper 2.22044); C_x: 2.22069 (2.22044); C_t: 1.01252 (1.01259) |
 | Excised Schwarzschild (Kerr–Schild, r_ex = 1.5M, simple excision), h = 0.4M, 0.2M, t = 5M | error 8.5·10⁻⁵ → 9.6·10⁻⁶ (order 3.2), ‖C‖ 1.4·10⁻³ → 1.2·10⁻⁴ (3.5); at t = 35M ‖C‖ 1.38·10⁻³ / 1.13·10⁻⁴ (3.6) |
 | The same to t = 100M (h = 0.4M) | ‖C‖ 1.374·10⁻³ at 5M, 1.385·10⁻³ at 100M: no growth |
 | Boosted Schwarzschild, v = 0.1, moving excision, one-sided differences, t = 5M | error 2.0·10⁻⁴ → 1.1·10⁻⁵ (order 4.2), ‖C‖ order 4.2 |
@@ -189,6 +189,6 @@ such kernel with the same stencils, excision, refinement and RK4. Scalar–Gauss
 
 ## Not yet
 
-Moving excision for moving black holes (above), merging boxes (binary black holes need it), constraint-preserving outer boundaries (roadmap 7c), adaptive
+Moving excision for moving black holes (above), merging boxes (binary black holes need it), constraint-preserving outer boundaries, adaptive
 refinement, initial data other than the built-in kinds, Ψ₄ extraction from GH runs, and the coalesced (structure of
 arrays) layout on the GPU.

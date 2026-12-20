@@ -1,4 +1,4 @@
-//! Tracer particles (roadmap 5l): massless markers carried by the fluid, whose histories (position, density,
+//! Tracer particles: massless markers carried by the fluid, whose histories (position, density,
 //! specific internal energy, velocity, whether the matter they ride on is unbound) show where the matter of a star
 //! goes: ejecta, mixing, the fall-back onto a remnant. The observer `kind = "tracers"` of run files.
 //!
@@ -36,8 +36,9 @@
 //! −u_t > 1 (eq. 1: matter on geodesics of a stationary, asymptotically flat spacetime, cold ejecta) and the
 //! *Bernoulli* criterion −h u_t > h_∞ (eqs. 2–3, h = 1 + ε + p/ρ: h u_t is constant along the streamlines of a
 //! steady flow, so thermal energy can still turn into motion). h_∞ is the enthalpy of the cold matter at low
-//! density (ibid.: below 1 for nuclear tables with a binding energy). With the software's equations of state
-//! ([`crate::hydro::eos::Eos`]) h_∞ = 1: the Γ-law gas has h → 1 as the matter expands and cools, and the hybrid piecewise
+//! density (ibid.: below 1 for nuclear tables with a binding energy). The software takes
+//! h_∞ = 1, which is right for the Γ-law gas and the piecewise polytrope (with a nuclear table the criterion then counts
+//! slightly too little): the Γ-law gas has h → 1 as the matter expands and cools, and the hybrid piecewise
 //! polytrope's cold part has ε_cold → a_0 = 0 and p_cold/ρ → 0 as ρ → 0 (its first piece's constant is 0 by
 //! construction), so the same threshold −h u_t > 1 holds for both; ε is the equation of state's at the state's
 //! (ρ, p), the thermal part included. The Bernoulli criterion is the default (`unbound = "bernoulli"`, "probably the

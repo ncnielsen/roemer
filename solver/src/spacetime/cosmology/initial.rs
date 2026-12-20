@@ -1,4 +1,4 @@
-//! Initial data of a cosmological run (roadmap 7g): the growing-mode long-wavelength solution in constant-mean-
+//! Initial data of a cosmological run: the growing-mode long-wavelength solution in constant-mean-
 //! curvature slicing with normal threading, and the fluid from the constraints.
 //!
 //! The papers (Letter arXiv:2612.13329, SM Sec. I; companion arXiv:2612.13345, Sec. II.B) build the geometry from ζ(x)

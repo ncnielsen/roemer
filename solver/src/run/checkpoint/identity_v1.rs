@@ -1,19 +1,16 @@
-//! Checkpoint identity, version 1: the run file's `Debug` form as releases up to 0.9 wrote it into their
-//! checkpoints (NRCKPT02–05, NRCKFL01, NRCKFT01), frozen here as hand-written printers (0.10 step 1, C1.2; design
-//! `design_0.10_step1.md`, section 3, "Migration").
+//! Checkpoint identity, version 1, read so that checkpoints of 0.9 resume: the run file's `Debug` form as it stands in
+//! those checkpoints (NRCKPT02–05, NRCKFL01, NRCKFT01), frozen here as hand-written printers.
 //!
 //! Each printer writes exactly what `#[derive(Debug)]` (or the hand-written `Debug` of [`crate::run::runfile`]) printed
-//! for its type at 0.9, field by field, so that later changes of the run-file types (cleanup B6, B8) cannot change
+//! for its type at 0.9, field by field, so that changes of the run-file types cannot change
 //! the identity of an existing checkpoint. Only the formatting of the primitive values (`f64`, integers, `bool`,
 //! strings) is taken from the standard library's `Debug`, which is what wrote them; TOML date-times (not used by any
 //! run-file key) keep the `toml` crate's `Debug`.
 //!
 //! The golden-strings test (`solver/tests/identity_v1_golden.rs`) checks every run file of the repository against
-//! the strings recorded at 0.9. Version 1 is still read in 0.11 (B2 had planned its removal
-//! there); the identity written from 0.10 on is [`super::identity`] (version 2).
+//! the strings recorded at 0.9. The identity written into checkpoints is [`super::identity`] (version 2).
 //!
-//! The branch check (`roemer run --from`) of 0.9 reads a version-1 identity field by field ([`check_branch`],
-//! moved here from `runner/branch.rs`, behaviour unchanged).
+//! The branch check (`roemer run --from`) reads a version-1 identity field by field ([`check_branch`]).
 
 use crate::hydro::fluid3d::{Atmosphere, FailedRecovery};
 use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};

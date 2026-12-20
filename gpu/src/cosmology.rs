@@ -1,4 +1,4 @@
-//! Cosmology on the GPU (roadmap 7g, release 0.11): periodic Z4c grids, and the radiation-filled universe of
+//! Cosmology on the GPU: periodic Z4c grids, and the radiation-filled universe of
 //! `numerical_relativity::spacetime::cosmology` (the radiation fluid, the cosmological lapse), bit for bit as the processor.
 //!
 //! Periodic boundaries by ghost points: the state lives on a padded box of (n + 6)³ points, the periodic box's n³

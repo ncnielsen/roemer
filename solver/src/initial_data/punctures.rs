@@ -1,4 +1,4 @@
-//! Black-hole initial data for the moving-puncture method (roadmap item 2).
+//! Black-hole initial data for the moving-puncture method.
 //!
 //! # Brill–Lindquist data
 //!

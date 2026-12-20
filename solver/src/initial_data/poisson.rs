@@ -22,7 +22,7 @@
 //! the preconditioned one needs a few iterations where plain CG needs hundreds.
 //!
 //! Dot products are summed in a fixed order ([`dot`]), so a solve gives the same bits on any
-//! number of threads, and the GPU's plain CG (crate `numerical-relativity-gpu`, roadmap 3w-b)
+//! number of threads, and the GPU's plain CG (crate `numerical-relativity-gpu`)
 //! gives the same bits as this one.
 
 use crate::spacetime::boundary::coord;

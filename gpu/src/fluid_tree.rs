@@ -1,4 +1,4 @@
-//! Stars on refined grids on the GPU (roadmap 5f, release 0.9): [`GpuFluidTree`] evolves a
+//! Stars on refined grids on the GPU: [`GpuFluidTree`] evolves a
 //! `numerical_relativity::hydro::fluid_tree::FluidTree` (the cell-centred fluid on every box of a refinement tree, coupled
 //! to Z4c on the box's points, or on a fixed spacetime) on the graphics card, equal to the processor bit for bit.
 //!
@@ -29,7 +29,7 @@
 //! metric, two Runge–Kutta states, the states before and after the step and two flux registers. The vertex
 //! quantities, the cells' stress-energy, the face fluxes and the rates are work arrays shared by all boxes.
 //!
-//! **Out of core** ([`crate::tiers`], roadmap 0.10): with `[device] out_of_core = "auto"` the Runge–Kutta work
+//! **Out of core** ([`crate::tiers`]): with `[device] out_of_core = "auto"` the Runge–Kutta work
 //! arrays, the states before and after a step, the flux registers and the evolving spacetime's cell metric are lent
 //! from a pool shared by all boxes for as long as they are used, and a tree larger than the card keeps its coarse
 //! boxes in pinned host memory. Each part of a step brings onto the card what it uses (the box's own step: its

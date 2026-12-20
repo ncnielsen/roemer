@@ -1,4 +1,4 @@
-//! The common types in one import: `use numerical_relativity::prelude::*;` (interface review B9).
+//! The common types in one import: `use numerical_relativity::prelude::*;`.
 //!
 //! A vacuum or matter evolution on one grid, the refinement tree, the fluids, run files and the library's own loop.
 //! Everything else is a `use` of its module away; the prelude holds no functions and no names that clash.

@@ -38,7 +38,7 @@ Licence: MIT OR Apache-2.0 (your choice of either).
 
 ```sh
 cargo test --release        # stable Rust; GPU tests are skipped without a CUDA device
-cargo run --release -p roemer -- run --out results FILE.toml   # the program roemer (until 0.9: nr-run)
+cargo run --release -p roemer -- run --out results FILE.toml   # the program roemer
 ```
 
 ## Citing
@@ -50,7 +50,3 @@ See [`CITATION.cff`](https://github.com/ncnielsen/roemer/blob/main/CITATION.cff)
 Issues and pull requests are welcome. Unless you state otherwise, any contribution you
 intentionally submit for inclusion in this work, as defined in the Apache-2.0 licence, is
 dual licensed as above, without additional terms or conditions.
-
-The first generation of the code (the general tensor crate `numerical-relativity-tensor` and the ADM evolution with
-Enzyme automatic differentiation) is kept with its history in the branches `archive/tensor-core` and
-`archive/legacy` (tag `legacy-final`); nothing in Roemer uses it.

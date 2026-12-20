@@ -1,4 +1,4 @@
-//! A complex massive vector field (Proca field) as built-in matter (roadmap 0.11): the matter of Proca stars
+//! A complex massive vector field (Proca field) as built-in matter: the matter of Proca stars
 //! ([`star`]). Self-contained: the field ([`ProcaField`]), its Noether charge, and the stars in the submodule.
 //!
 //! **Conventions** (Brito, Cardoso, Herdeiro & Radu 2016, arXiv:1508.05395, "Proca stars"): the action

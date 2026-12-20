@@ -1,16 +1,16 @@
 # Magnetic fields: ideal GRMHD
 
-Since 0.10 the cell-centred fluid of [refined runs](fluids.md#stars-on-refined-grids) can carry a magnetic field:
+The cell-centred fluid of [refined runs](fluids.md#stars-on-refined-grids) can carry a magnetic field:
 ideal general-relativistic magnetohydrodynamics (GRMHD), with the field kept divergence-free to round-off on every
 box of the refinement tree. It is turned on in the run file with `[fluid] mhd = true`.
 
 **Read this first:** in the one full comparison with a published magnetised merger, the growth and the size of the
-magnetic energy did **not** agree with the paper. See [Known limitations of release
-0.10](validation.md#known-limitations-of-release-010).
+magnetic energy did **not** agree with the paper. See [The magnetised
+merger](validation.md#known-limitations-of-release-010).
 
 ## Why these methods
 
-The frontier study of 0.10 reproduces the magnetised binary neutron star of Wen, Kalinani, Chabanov, Campanelli,
+The frontier study sets out to reproduce the magnetised binary neutron star of Wen, Kalinani, Chabanov, Campanelli,
 Ciolfi & Zlochower 2026 ([arXiv:2605.30548](https://arxiv.org/abs/2605.30548), model 0000). They evolve the matter
 with IllinoisGRMHD (Etienne, Paschalidis, Haas, Mösta & Shapiro 2015, Class. Quantum Grav. 32, 175009,
 [arXiv:1501.07276](https://arxiv.org/abs/1501.07276)), and their section II names its methods: PPM reconstruction,
@@ -125,8 +125,8 @@ parent's edges and vertices under its active region take the child's: A_k the me
 parent edge, Φ̃ by injection. Because the child's boundary edges were moved by the fine electric fields, this
 restriction is the refluxing of the induction equation (the parent's boundary edges get the time integral of the
 fine electric fields, as the corrected EMFs of constrained-transport refinement do), and B̃ on both sides of the
-interface agrees to round-off (test below). D, S_i and τ are refluxed with Berger & Colella's registers as before,
-now with the magnetised fluxes. Boxes that move (`follow`, `[grid.chains]`) keep the magnetic state of the cells they
+interface agrees to round-off (test below). D, S_i and τ are refluxed with Berger & Colella's registers as without the field,
+with the magnetised fluxes. Boxes that move (`follow`, `[grid.chains]`) keep the magnetic state of the cells they
 held and prolong the rest from the new parent.
 
 On level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active region after every stage, as
@@ -153,7 +153,7 @@ kind = "magnetic"   # t, E_mag, divB_max, divB_L2, B_max
 every = 1.0
 ```
 
-The field is laid out about each star's centre (TOV stars: their positions; LORENE data: the
+The field is laid out about each star's centre (TOV stars: their positions; LORENE and FUKA data: the
 `[[initial_data.star_centre]]` entries, which are then required), the potential of the nearest star, P the pressure
 at the edge (the mean of its four cells) and P_cut a fraction of the pressure at the star's centre. Without `a_b`,
 `b_max` or `e_mag` the field is zero.
@@ -166,7 +166,7 @@ as the star is resolved.
 
 The `fields` observer writes the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells'
 ∇·B̃), averaged to the points as the fluid's fields ([Output reference](outputs.md#3d-output-and-films-the-fields-observer));
-asking for them without `mhd = true` is refused. `mhd = true` needs stars (`tov`, `stars`, `lorene`) and the HLLE Riemann solver (HLLC
+asking for them without `mhd = true` is refused. `mhd = true` needs stars (`tov`, `stars`, `lorene`, `fuka`) and the HLLE Riemann solver (HLLC
 remains for hydrodynamics); it runs on the processor and, with `[device] kind = "gpu"`, on the card. A one-level `tov` run with `mhd = true` runs on
 the cell-centred fluid (one box) instead of the vertex-centred one, so its hydrodynamics differs from the one-level
 run without the field at truncation level.
@@ -222,8 +222,7 @@ those are checked as well.
 **Why the table star is not the Γ-law star to round-off.** Pointwise the magnetised physics of the ideal-gas table
 equals the Γ-law's to round-off (above), except the characteristic speeds, whose c_s² the table takes from χ and κ
 interpolated on its own grid (a few 10⁻³ here). The evolution differs more, at the level of the truncation error: a
-table's face states carry their own temperature, reconstructed as the density is (as the hydrodynamic table runs
-do since the tabulated EOS was added), so ε at a face is ε(ρ_f, T_f, Y_e,f), while the Γ-law's is
+table's face states carry their own temperature, reconstructed as the density is (as in the hydrodynamic table runs), so ε at a face is ε(ρ_f, T_f, Y_e,f), while the Γ-law's is
 p_f/((Γ − 1)ρ_f) from the reconstructed pressure; and the speeds change the HLLE dissipation. The density, pressure
 and E_mag differences fall with the grid spacing; the velocity difference (2 × 10⁻⁴) stays, set by the table's
 resolution.

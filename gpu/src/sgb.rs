@@ -1,4 +1,4 @@
-//! Scalar–Gauss–Bonnet gravity on the GPU (roadmap 5k; release 0.11): the grids and the refinement tree of
+//! Scalar–Gauss–Bonnet gravity on the GPU: the grids and the refinement tree of
 //! [`crate::gh`] with the right-hand side of `numerical_relativity::spacetime::sgb` (kernel in `sgb.cu`), equal to the processor's
 //! bit for bit.
 

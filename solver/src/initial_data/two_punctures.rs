@@ -1,4 +1,4 @@
-//! Spectral-accuracy Bowen–York puncture data for one or two black holes (roadmap item 2l), after
+//! Spectral-accuracy Bowen–York puncture data for one or two black holes, after
 //! Ansorg, Brügmann & Tichy, *A single-domain spectral method for black hole puncture data*,
 //! PRD 70, 064011 (2004), arXiv:gr-qc/0404056 (the "TwoPunctures" method).
 //!

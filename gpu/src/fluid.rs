@@ -1,4 +1,4 @@
-//! The relativistic perfect fluid on the GPU (release 0.4): [`GpuFluid`] on a fixed spacetime
+//! The relativistic perfect fluid on the GPU: [`GpuFluid`] on a fixed spacetime
 //! (Cowling) and [`GpuFluidZ4c`] coupled to Z4c, equal to `numerical_relativity::hydro::fluid3d::Fluid3d`
 //! and `FluidZ4c` bit for bit (kernels in `fluid.cu`, written line by line from the Rust).
 //!

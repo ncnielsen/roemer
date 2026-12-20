@@ -65,6 +65,21 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   | `lorene::Sample`, `xcts::ScalarField` | `initial_data::lorene::ImportedPoint`, `initial_data::xcts::ScalarFn` |
 
 - **Python:** run your scripts under 0.10 with `python -W error::DeprecationWarning`; what passes there runs with 0.11.
+- **Run files of format 2**, if you edit them: `roemer upgrade FILE...` rewrites them. Every key that moves (the guide no longer lists them):
+
+  | Format 2 | Format 3 |
+  |---|---|
+  | `[gauge] scheme` | `[evolution] formulation` |
+  | `[gauge] kappa1`, `kappa2` | `[evolution.damping] kappa1`, `kappa2` |
+  | `[gauge] initial_lapse` (`"one"`, `"pre-collapsed"`) and `[initial_data] initial_gauge` (`"xcts"`, `"lorene"`, `"fuka"` or `"standard"`) | one key, `[gauge] initial`: `"one"`, `"pre-collapsed"` or `"from-data"` (the data's lapse and shift; the default of xcts, lorene and fuka) |
+  | `[initial_data] rho_atm` (tov, stars, lorene, fuka), `[initial_data.star] rho_atm` (the XCTS star) | `[fluid.atmosphere] rho_atm` |
+  | `[grid] adaptive = true`, `regrid_every`, `regrid_from`, `criterion`, `threshold`, `buffer`, `min_box`, `max_box`, `max_boxes`, `efficiency`, `puncture_points` | the table `[grid.adaptive]` (its presence turns adaptive refinement on) with `every`, `from` and the other keys under their names |
+  | `[grid] chains_from`, `chain_points`, `common_points` | `[grid.chains] from`, `points`, `common_points` |
+  | `[initial_data] velocity` (tov) | `[initial_data] radial_velocity` |
+  | `[[initial_data.black_hole]]` (xcts) | `[[initial_data.puncture]]`, as for `kind = "punctures"` |
+  | `[evolution] device` | `[device] kind` |
+  | `[evolution] fluid_excision_lapse` (the name of 0.7 and 0.8) | `[fluid] excision_lapse` |
+
 - **The numbers of 0.10 for a refined fluid run** in which the fall-back's last step acts cannot be had with 0.11. `[fluid]
   prolongation = "minmod"` is the same in both.
 

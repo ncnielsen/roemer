@@ -1,4 +1,4 @@
-//! Adaptive refinement (roadmap 3d) with tags set by users and matter models (roadmap 7f): the boxes of the
+//! Adaptive refinement with tags set by users and matter models: the boxes of the
 //! levels `from`.. are rebuilt from an error indicator and from tags, every few coarse steps.
 //!
 //! **Indicator.** On every box of level l − 1 the undivided centred difference of one field, the largest over

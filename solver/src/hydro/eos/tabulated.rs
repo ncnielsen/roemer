@@ -1,4 +1,4 @@
-//! Tabulated nuclear equations of state (roadmap 0.10): pressure and energy as functions of the rest-mass density
+//! Tabulated nuclear equations of state: pressure and energy as functions of the rest-mass density
 //! ρ, the temperature T and the electron fraction Y_e, read from the tables of stellarcollapse.org (O'Connor & Ott
 //! 2010, Class. Quantum Grav. 27, 114103, arXiv:0912.2393) or built from closed forms (tests).
 //!
@@ -9,7 +9,7 @@
 //! fixed ρ, g/cm³) and the chemical potentials `mu_e`, `mu_p`, `mu_n` (MeV). The layout, the units and the names are
 //! those read by GRHayL's reader (`NRPyEOS_stellarcollapse.c`, `NRPyEOS_stellarcollapse_to_ghl.c`, github.com/GRHayL,
 //! the tabulated-EOS support of IllinoisGRMHD, Werneck et al. 2023, Phys. Rev. D 107, 044037, arXiv:2208.14487),
-//! the code family of the 0.10 reference study (Wen et al. 2026, arXiv:2605.30548, sec. II.1). The axes are uniform.
+//! the code family of the frontier study's reference (Wen et al. 2026, arXiv:2605.30548, sec. II.1). The axes are uniform.
 //! β-equilibrium uses μ_e + μ_p − μ_n (stellarcollapse.org's note: the `munu` column carries a shift in the LS
 //! tables' high-density region; μ_ν = μ_e + μ_p − μ_n is what the note prescribes).
 //!

@@ -1,4 +1,4 @@
-//! Initial data in the extended conformal thin-sandwich (XCTS) formulation (roadmap item 7d).
+//! Initial data in the extended conformal thin-sandwich (XCTS) formulation.
 //!
 //! # The equations
 //!

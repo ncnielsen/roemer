@@ -1,6 +1,6 @@
 # Cosmology: radiation, curvature perturbations and their gravitational waves
 
-*Since release 0.11 (roadmap 7g), on the processor and on the GPU (kernels for NVIDIA and AMD), equal bit for bit (the FLRW
+*Runs on the processor and on the GPU (kernels for NVIDIA and AMD), equal bit for bit (the FLRW
 exterior on the processor only). Not yet run on an AMD card. See the [known limitations](validation.md#known-limitations-of-release-011).*
 
 Large primordial curvature perturbations make gravitational waves when they re-enter the Hubble horizon during
@@ -195,7 +195,7 @@ then reads across the box. It is a Dirichlet condition: the solution is that of 
 perturbation's signals reach the layers (the coordinate light speed is 1 in conformal time; the lapse's gauge
 speed √(μ_L a α) is about 2 at the start), after which they reflect, so a run must end before that. The kind
 `curvature_bump` (ζ = A exp(−r²/2w²) about the box's centre, in the same long-wavelength geometry with the fluid
-from the constraints) is the initial data it is meant for. It runs on the processor (the GPU refuses it for now).
+from the constraints) is the initial data it is meant for. It runs on the processor (the GPU refuses it).
 It is experimental: test K3 below measures it, and its error is set by how far the true solution at the layers
 is from the background, so the box must be large enough that the perturbation's influence there stays negligible
 over the run; that has not yet been shown at a useful size.
@@ -205,7 +205,7 @@ condition is about flat space) or a matched exterior (an FLRW region joined to a
 condition for the fluid and for the spacetime about a time-dependent background; that waits for a study that needs
 long runs of an isolated perturbation.
 
-## Convergence (decision D26)
+## Convergence
 
 Each module is checked on cheap problems with known answers (tests in `cosmology::convergence` and
 `cosmology::tests`, the measured orders printed):
@@ -218,7 +218,7 @@ Each module is checked on cheap problems with known answers (tests in `cosmology
 | C3 | a linear sound wave in the radiation fluid (flat space) | N = 16, 32, 64 | 2.8e-4, 8.8e-6, 6.1e-7 | 4.96, 3.86 | 4 |
 | K4 | the linear scalar (density) mode in the radiation era, the gauge-invariant Bardeen potential Ψ = 3Ψ_P (sin x − x cos x)/x³, x = kτ/√3 (Piattella, *Lecture Notes in Cosmology*, Eq. 10.69), Ψ_P = 10⁻⁶, x from 1.81 to 10.9; data in Newtonian gauge on the first slice, Ψ = ψ + ℋE′ measured in the code's zero-shift gauge | N = 12, 16, 24, 32, 48 | max \|Ψ − closed form\|/Ψ_P: 2.85e-3, 9.54e-4, 2.45e-4, 1.09e-4, 4.12e-5 | **3.81, 3.35, 2.80, 2.41: second order** (ignored test; see below) | 4 |
 
-**K4 found the fluid–gravity coupling converging at second order; corrected in 0.11.** K1, K2, C2 and C3 never perturb the metric
+**K4 found the fluid–gravity coupling converging at second order; it has been corrected.** K1, K2, C2 and C3 never perturb the metric
 inside the fluid's flux; K4 does, and the error, though it converges to the closed form, falls at second order. The
 fluid's flux difference is in the conservative (Shu–Osher) form: WENO reconstructs (ρ, v^i) at the faces as if the
 point values were cell averages, but χ, γ̃_ij, α, β^i are interpolated to the faces as point values,
@@ -226,7 +226,7 @@ point values were cell averages, but χ, γ̃_ij, α, β^i are interpolated to t
 second-order error in every term where the metric's perturbation enters the flux (p̄ ∂_i δ(α√γ) and the like). With
 the Shu–Osher-consistent face value (−u₋₁ + 7u₀ + 7u₁ − u₂)/12, whose flux difference is the fourth-order centred
 derivative, K4 converges at fourth order: orders 4.13, 4.13 (N = 12, 16, 24)
-and 4.11, 4.00 (N = 24, 32, 48: 1.50e-4, 4.60e-5, 9.09e-6). Version 0.11 uses these face values, on the processor and the GPU; the errors in the table's row are those before the change.
+and 4.11, 4.00 (N = 24, 32, 48: 1.50e-4, 4.60e-5, 9.09e-6). The software uses these face values, on the processor and the GPU; the errors in the table's row are those before the change.
 The papers interpolate the metric to the faces "at fourth order" (SM Eqs. S12–S13, as read for this module), which does not say in which sense. The 22 % excess of the reduced-size
 SIGW test over second order, which falls at about second order in Δx (`sigw_excess_is_truncation`), may be the same
 error; not checked.
@@ -263,11 +263,11 @@ N = 256 carry an error of the grid that the corrected code no longer shares. The
 10⁻⁶ and 2.316 within 7.5 % at 10⁻³, in the paper's shell; the tolerances are unchanged. It is judged by new
 runs at N = 256 with another random field (`sigw_n256_a1e-6_seed2.toml` and `sigw_n256_a1e-3_seed2.toml`), the seed chosen beforehand and tried
 once. The runs in the table don't count for it, and their miss stays. The result is in the
-[known limitations of release 0.11](validation.md#known-limitations-of-release-011).
+[known limitations](validation.md#known-limitations-of-release-011).
 
 ## Not yet
 
-Pictures: a cosmological run takes the observers `gw_spectrum`, `flrw` and `constraints` only, not `fields` (planned for 0.12). Refined grids for cosmology; dust and other equations of state (the fluid, its analytic recovery, the reference
+Pictures: a cosmological run takes the observers `gw_spectrum`, `flrw` and `constraints` only, not `fields`. Refined grids for cosmology; dust and other equations of state (the fluid, its analytic recovery, the reference
 a_ref = H₀τ and the GPU kernels are those of p = ρ/3, so a ∝ t^{2/3} cannot be tested yet); branching from a
 checkpoint; the papers' other gauges (cosmic-time lapse, Gamma-driver shift) and the PBH
 abundance estimate. The peak structure at k/k⋆ = n/√3 and the suppression at A_ζ ≳ 10⁻² need the production

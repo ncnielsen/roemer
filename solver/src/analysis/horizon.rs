@@ -1,4 +1,4 @@
-//! Apparent-horizon finder (roadmap item 2d).
+//! Apparent-horizon finder.
 //!
 //! An apparent horizon is a closed surface of vanishing outgoing null expansion,
 //! Θ = (γ^ij − s^i s^j)(D_i s_j − K_ij) = 0, with s the outward unit normal. For a surface

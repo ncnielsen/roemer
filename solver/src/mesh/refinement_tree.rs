@@ -1,4 +1,4 @@
-//! Mesh refinement with several boxes per level (roadmap 2i): one chain of boxes per black hole below a
+//! Mesh refinement with several boxes per level: one chain of boxes per black hole below a
 //! shared trunk, each box following its puncture, two boxes merged into one when they would overlap.
 //!
 //! The levels form a tree. Level 0 is one box with the outer boundary; every box of level l ≥ 1 has half
@@ -12,12 +12,12 @@
 //! cube covering both, filled from the old boxes where they cover it and from the parent elsewhere; their
 //! children move to the merged box (and merge in turn when they would overlap).
 //!
-//! Following can also be split for a device that holds the fields (roadmap 3v-e): [`RefinedTree::plan_follow`]
+//! Following can also be split for a device that holds the fields: [`RefinedTree::plan_follow`]
 //! lists the moves when no boxes would merge, [`RefinedTree::move_layout`] applies them to the layout only, and
 //! the device moves the data itself (as [`RefinedTree::follow`] would: kept values copied, new layers from the
 //! parent).
 //!
-//! Adaptive refinement (roadmap 3d, 7f): [`RefinedTree::regrid`] rebuilds the boxes of the finer levels from an
+//! Adaptive refinement: [`RefinedTree::regrid`] rebuilds the boxes of the finer levels from an
 //! error indicator and from tags set by users and matter models; see [`adaptive`].
 //!
 //! Not yet: boxes that are not cubes.

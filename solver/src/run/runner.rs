@@ -1,4 +1,4 @@
-//! Running a format-2 run file ([`crate::run::runfile`]) on the CPU, with output to one HDF5 file
+//! Running a format-3 run file ([`crate::run::runfile`]) on the CPU, with output to one HDF5 file
 //! ([`crate::run::output`]).
 //!
 //! The levels are nested boxes centred on `[grid] centre` (one level is a plain grid). Observers:

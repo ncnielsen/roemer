@@ -5,9 +5,9 @@ software to carry on: it's built to be extended without changing it. Two extensi
 
 - **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
   ([Your own matter](matter.md)).
-- **Your own code** plugs into the `roemer` program as an *extension*. Since 0.10 an extension can add **pieces
+- **Your own code** plugs into the `roemer` program as an *extension*. An extension can add **pieces
   to ordinary format-3 run files** (an initial-data kind, a top-level table that puts matter on the boxes, an
-  observer) through the *registry*, and it can still bring **whole run files** of its own (its own format, runner
+  observer) through the *registry*, and it can bring **whole run files** of its own (its own format, runner
   and measurements). This chapter describes both.
 
 An extension adds to Roemer without changing Roemer: a study's experiment, new physics, an importer of initial
@@ -144,13 +144,13 @@ of its own.
 ## Pieces of run files: the registry
 
 Often a study needs only one new piece in otherwise ordinary runs: its own initial data, matter on the boxes, or a
-measurement. Since 0.10 an extension adds such pieces to format-3 run files, which then check, run, checkpoint,
+measurement. An extension adds such pieces to format-3 run files, which then check, run, checkpoint,
 resume and branch like any other: there is one run loop, and the pieces plug into it.
 
 The pieces a program knows are held in a **registry** (`numerical_relativity::run::registry::Registry`). The built-in
 ones (the tables `[grid]`, `[gauge]`, …, the initial-data kinds `flat`, `punctures`, `tov`, …, the observers
 `constraints`, `horizon`, …) are entries in it too. An extension adds its own in `register`; a name that the
-package or another extension already registered stops the program at start with both owners named:
+software or another extension already registered stops the program at start with both owners named:
 
 ```text
 roemer: extension clash: initial data kind 'light_pulse' is registered twice: by light and by clash
@@ -308,13 +308,13 @@ run_with(&rf, "run", std::path::Path::new("results"), &[], &RunOptions::default(
 ```
 
 `runfile::parse` and the runner's functions without a registry know the built-in pieces only, and so do the Python
-module and `roemer cluster`.
+packages on PyPI.
 
 ### Built-in pieces with build functions: boson and Proca stars
 
-The registry's built-in entries are of two sorts. The older pieces (`flat`, `punctures`, `tov`, …, and the observers
+The registry's built-in entries are of two sorts. Most pieces (`flat`, `punctures`, `tov`, …, and the observers
 `constraints` to `tracers`) are read by the parser and made by the systems themselves; their entries list keys and
-documentation only. The fundamental fields (0.10) are built-in entries *with* build functions, written exactly as
+documentation only. The fundamental fields are built-in entries *with* build functions, written exactly as
 an extension writes its own: `kind = "boson_star"` and `kind = "proca_star"` are `InitialDataEntry`s whose
 `InitialData` (`boson_star::BosonStarSpec`, `proca::star::ProcaStarSpec`) gives the boxes' matter
 (`ComplexScalarField`, `ProcaField`), the stars' positions (for `[grid.chains]`), the description and `fill_tree`;
@@ -324,7 +324,7 @@ their matter lives in the core crates, where the GPU crate knows its device func
 list of extensions. Their code (`solver/src/run/registry/builtin.rs`, `fields`) is a good second example after the one
 above.
 
-FUKA's binary-neutron-star data (`kind = "fuka"`, 0.10) are the one built-in entry with a build function that is
+FUKA's binary-neutron-star data (`kind = "fuka"`) are the one built-in entry with a build function that is
 not vacuum: `fuka::FukaImport` parses the table (with the evolution's equation of state, which the parser copies
 from `[fluid]` into it), describes the data set and gives the stars' centres as its `positions`, so that chains of
 boxes are laid out about them; the fluid systems (`point_star`, `fluid_tree`) fill the boxes from the data on
@@ -333,8 +333,8 @@ LORENE's import path (`runfile::InitialDataSpec::imported`), and the values file
 
 ### A built-in table with state: `[neutrinos]`
 
-The neutrino physics of 0.10 (leakage and the M1 transport, [Neutrinos](neutrinos.md)) is the first table moved
-onto the registry (design of 0.10, section 4): `[neutrinos]` is a built-in `SectionEntry` with a build function
+The neutrino physics (leakage and the M1 transport, [Neutrinos](neutrinos.md)) is a table on the registry too:
+`[neutrinos]` is a built-in `SectionEntry` with a build function
 and `neutrinos` a built-in `ObserverEntry` with one (`solver/src/hydro/neutrinos/piece.rs`), and the run loop, the runner
 and the run-file reader contain no neutrino code. Its `Physics`:
 
@@ -347,10 +347,10 @@ and the run-file reader contain no neutrino code. Its `Physics`:
 | `note_fluid` | M1's counters `m1_fallbacks`, `m1_failures` in the output's attributes |
 | `fields` | `nu_E`, `nu_flux_factor` for the `fields` observer (M1) |
 
-The operator-split sources still act inside the core crates' fluid tree and the GPU's fluid-tree stepper, which is
-why the entries are built in (with `gpu: true`): a plug-in with processor and GPU halves comes with the C interface.
+The operator-split sources act inside the core crates' fluid tree and the GPU's fluid-tree stepper, which is
+why the entries are built in (with `gpu: true`): a plug-in cannot yet bring a processor and a GPU half of its own.
 
-**Limits in 0.10.**
+**Limits.**
 
 - An extension's initial data and tables run on refinement boxes of vacuum spacetime (the `vacuum_tree` system:
   any matter, no fluid). Observers may also be registered for the fluid systems (`point_star`, `fluid_tree`).
@@ -362,7 +362,7 @@ why the entries are built in (with `gpu: true`): a plug-in with processor and GP
   boxes (`[grid.chains]`) at their `positions`, which stay where they started.
 - An extension's `Physics` on vacuum boxes keeps no state of its own in checkpoints (the matter's fields are part of
   the boxes' state). The hooks for stars on refinement boxes (`setup_fluid`, `save_fluid`, `restore_fluid`,
-  `note_fluid`) are used by the built-in `[neutrinos]` (below); sources that act inside a step stay in the core
-  crates' fluid tree and GPU stepper until the C interface (1.0).
-- The entries are plain data and function pointers, and the traits are object-safe, so that a C interface for
-  extensions loaded at run time can wrap them in 1.0 without changing them.
+  `note_fluid`) are used by the built-in `[neutrinos]` (above); sources that act inside a step are part of the core
+  crates' fluid tree and GPU stepper.
+- Extensions cannot be loaded at run time (see [Why compiled in](#why-compiled-in)). The entries are plain data and
+  function pointers, and the traits are object-safe, so that a C interface could wrap them without changing them.

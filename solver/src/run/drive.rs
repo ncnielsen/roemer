@@ -1,6 +1,6 @@
 //! **The** run loop: every system steps through this one function.
 //!
-//! Each step `s` (time `t = clock.t(s)`), in the order of the 0.9 loops:
+//! Each step `s` (time `t = clock.t(s)`), in this order:
 //! 1. decide whether to stop or to checkpoint (`s > first`);
 //! 2. [`System::sync`] (the GPU: everything on the first and last step, at a checkpoint or when an observer is
 //!    due; otherwise what the per-step observers need);

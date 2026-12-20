@@ -1,7 +1,7 @@
-//! The fluid's equation of state on the GPU (roadmap 5e): the device functions of `eos.cu`, the same operations as
+//! The fluid's equation of state on the GPU: the device functions of `eos.cu`, the same operations as
 //! `numerical_relativity::hydro::eos` (written line by line from the Rust). The fluid kernels call them; a piecewise
 //! polytrope reaches them as a table ([`numerical_relativity::hydro::eos::Eos::table`]) that [`set_eos`] writes into the
-//! module once after loading. A module whose table was never written evaluates the Γ-law, as before 0.9.
+//! module once after loading. A module whose table was never written evaluates the Γ-law.
 
 use crate::device::{CudaFunction, CudaSlice, PushKernelArg};
 use crate::Gpu;

@@ -3,7 +3,7 @@
 The software can be used from Python and from notebooks: check and run run files, read their results as NumPy
 arrays, and analyse gravitational waveforms. The simulations run in the same compiled code as with `roemer`, on
 the processor or on a GPU, and give the same results bit for bit. Setting up a simulation in Python itself (an
-evolver, its grid and observers as Python objects) is planned for a later release; today a simulation is
+evolver, its grid and observers as Python objects) is not available: a simulation is
 described by a [run file](run-files.md) (format 3; format 2 is read too).
 
 ## Installation
@@ -48,9 +48,10 @@ import numerical_relativity as nr
 
 **Run files.** A run file is given as a path (a `str` or a `pathlib.Path`) or as its text with `text=`; the run's
 name is the file name without extension, `"run"` for text, or `name=`. The module reads run files as `roemer`
-does, with every built-in kind and table: black holes, stars, LORENE and FUKA data, boson and Proca stars, tabulated
-equations of state, `[neutrinos]`. A string that holds the text itself is refused as the first argument
-(0.10 still took it).
+does, with the built-in kinds and tables: black holes, stars, LORENE and FUKA data, boson and Proca stars, tabulated
+equations of state, `[neutrinos]`. The exception: it cannot check or run generalized harmonic and scalar–Gauss–Bonnet
+files; run those with the program `roemer` (`nr.load` reads their output). A string that holds the text itself is
+refused as the first argument.
 
 **What `check` returns.** A `Check` with
 
@@ -61,10 +62,9 @@ equations of state, `[neutrinos]`. A string that holds the text itself is refuse
 - `memory_gb`: the processor memory the run needs, and `available_gb`, what this machine has;
 - `device`, `observers` (their kinds in order), `sections` (tables such as `neutrinos`);
 - `warnings`: problems that do not stop the check (more memory than the machine has, then the boxes are not laid
-  out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor); `notes`: older key names
-  read as the newer ones;
-- `description`: what `roemer check` prints; `str(c)` is `"format 3: "` (or `"format 2: "`) and the description (the string `check`
-  returned before 0.10; since 0.11 the `Check` itself no longer answers to a string's methods). `c.as_dict()` gives every field as a `dict`.
+  out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor); `notes`: what the
+  reader says about the file (that it is format 2, for example);
+- `description`: what `roemer check` prints; `str(c)` is `"format 3: "` (or `"format 2: "`) and the description. `c.as_dict()` gives every field as a `dict`.
 
 **Errors.** A wrong run file raises `RunFileError` with the parser's or the checks' message. The errors of the
 software are subclasses of `RoemerError`:
@@ -84,7 +84,7 @@ A missing file is `FileNotFoundError`. The class is the kind of the core's error
 `InitialData` `InitialDataError`, `Checkpoint` `CheckpointError`, `Device` `DeviceError`, `Output` `OutputError`,
 `Waveform` `WaveformError`; a failure while evolving (`Numerics`) and anything else is a `RunError`.
 
-**Devices.** With `device=None` a run uses the run file's `[evolution] device`. A run file that asks for the GPU
+**Devices.** With `device=None` a run uses the run file's `[device] kind`. A run file that asks for the GPU
 runs on the processor when no GPU is present (a progress line says so; the results are the same, only slower).
 `device="cpu"` or `device="gpu"` overrides the file; `"gpu"` without a GPU is an error.
 
