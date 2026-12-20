@@ -121,7 +121,7 @@ finding 3). The hole-frame copy E5h removes the fast growth but grows in steps a
 
 Every judged case on M/12, M/16, M/24, at rest and moving, the stationary field (`runs_stationary/`, exact reference at
 every time) and the shell (`runs/`), **to 200M on every grid** (the run lengths are fixed here, before any judged run);
-runs that blow up stop at max |e_ψ| > 10³ or an energy-like norm E > 1 (the second added because the trial of E5h + F3'
+runs that blow up stop at max |e_ψ| > 10³ or an energy-like norm E > max(1, 1000 E(0)) (E(0) is the shell's own norm in the shell runs; the second added because the trial of E5h + F3'
 saturated at E ≈ 10⁵ with max |e_ψ| ≈ 40 and would have held a thread to 200M). Default 24 threads, one per run, longest first, `nice -n 19`, CPU only; binaries
 built with `RUSTFLAGS="-C target-cpu=native"`. Per run a CSV of the diagnostics every 1M (stage 2b's columns, then the
 copies, the copies not one way at the last mask update, the F3' fills so far) and snapshots at 50, 100, 200M.

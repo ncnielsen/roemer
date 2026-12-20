@@ -75,6 +75,7 @@ fn main() {
     let total = (t_end / sim.dt).round() as usize;
     let snaps = [50usize, 100, 200];
     let mut status = "completed";
+    let mut e_stop = 1.0f64;
     for s in 0..=total {
         if s > 0 {
             sim.step();
@@ -97,10 +98,14 @@ fn main() {
                     f.write_all(&f64::to_le_bytes(v)).unwrap();
                 }
             }
-            // stage 2c also stops at an energy-like error norm above 1 (the stationary error is ~1e-8; a blown-up run can
-            // saturate below max |e| = 1e3, as the trial of E5h + F3' did at E ~ 1e5, and would hold a thread to 200M)
-            if !d.out_max.is_finite() || d.out_max > 1e3 || !d.energy.is_finite() || d.energy > 1.0 {
-                status = "stopped: error above 1e3, energy-like norm above 1, or not finite";
+            // stage 2c also stops at an energy-like error norm above max(1, 1000 E(0)) (the stationary error is ~1e-8; the
+            // shell's own E(0) against the stationary field is of order 10; a blown-up run can saturate below max |e| =
+            // 1e3, as the trial of E5h + F3' did at E ~ 1e5, and would hold a thread to 200M)
+            if s == 0 {
+                e_stop = (1000.0 * d.energy).max(1.0);
+            }
+            if !d.out_max.is_finite() || d.out_max > 1e3 || !d.energy.is_finite() || d.energy > e_stop {
+                status = "stopped: error above 1e3, energy-like norm above max(1, 1000 E(0)), or not finite";
                 break;
             }
         }
