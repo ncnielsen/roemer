@@ -52,8 +52,11 @@ that build still used the `minmod` prolongation on refined grids.
 - **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
   stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
   gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: the binary has not been run with it.
-- **The single star with the cut-off 0.04:** TODO-PCUT004 (result of the two runs, 369 m and 221 m, at 2.5 ms: loss of
-  magnetic energy, peak field at t = 0, and whether the Author's condition of 20 December 2026 is met).
+- **The single star with the cut-off 0.04** (the same two grids, 369 m and 221 m; peak field at t = 0: 3.6 × 10¹⁶ G on
+  both) lost 6.5 % and 7.1 % of its magnetic energy by 2.5 ms, where 0.4 gave 24.2 % and 21.5 %. That meets the
+  condition set before the runs for this release (at most 12 % and 11 %, and the paper's peak field within 5 %). The
+  loss does **not** shrink with resolution here either: the finer grid loses slightly more. It is smaller, not gone,
+  and it says nothing yet about the binary (`studies/frontier-bns/results/emag_pcut004/`).
 
 What this means for you: the magnetic-field module passes its tests against exact solutions, but its one full
 comparison with a published magnetised merger failed. Do not rely on the magnetic energy of a merger computed with
