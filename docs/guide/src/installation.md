@@ -25,12 +25,6 @@ your installation has. To add an extension later, run the command again with all
 program replaces the old one. The Python packages on PyPI come without the extensions
 ([Python](python.md)).
 
-### Coming from an older version
-
-Until 0.9 the program was called `nr-run`; the commands and flags are the same (`nr-run run` is now
-`roemer run`), and the run farm nr-farm is now `roemer cluster` ([Running on several machines](cluster.md)). If you
-have the old programs installed, `cargo uninstall nr-run nr-farm` removes them.
-
 ## The libraries
 
 To use the software from your own program, add it to your `Cargo.toml`:
