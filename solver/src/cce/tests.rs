@@ -528,3 +528,13 @@ fn off_centre_inertial_time_rate() {
         }
     }
 }
+
+#[test]
+#[ignore]
+fn scratch_dbg_off_centre() {
+    let base = schwarzschild(1.0, 0.0);
+    let metric: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - 0.5, x[1], x[2]]));
+    let src = AnalyticWorldtube { radius: 10.0, metric, t_range: (0.0, 45.0), fd: 0.01 };
+    let mut cce = Cce::new(CceParams::new(10, 8, 0.5, 0.0, 30.0), &src).unwrap();
+    cce.run().unwrap();
+}

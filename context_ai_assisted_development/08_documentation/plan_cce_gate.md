@@ -392,3 +392,34 @@ Schwarzschild test (`off_centre_inertial_time_rate`) has a known answer (the spr
 isolates it from resolution; check β on the worldtube and the conformal factor in β̂ and in the inertial time's rate
 against Moxon et al. 2020 Sec. III and SpECTRE's boundary-value code; a fix comes with that test turned into a pass
 mark; (2) then stage 0 again; (3) make the even φ grid the default if (1) leaves the parity witness useful.
+
+## 10. The second defect (decided 21 Dec 2026: section 9's proposal). Checks and predictions before the test
+
+**Formulas checked against the sources (01:00–01:15, 21 Dec).** Moxon et al. 2020 (arXiv:2007.01339): β̂ = β − ½ log ω̂
+(eq. 33a); ∂_u x̂ = −∂_A x̂ U⁽⁰⁾ᴬ (eq. 28); ů⁽⁰⁾ = ∫ e^{2β̂} dû (eq. 35), i.e. the inertial time's rate is e^{2β̂} at
+I⁺. SpECTRE (sxs-collaboration/spectre, develop, read only): `src/Evolution/Systems/Cce/BoundaryData.cpp` line 904,
+β = −½ log ∂_λ r on the worldtube; `GaugeTransformBoundaryData.cpp` lines 105–114 (β̂ = β(x̂) − ½ log ω),
+lines 428–540 (∂_u x from Re(Ū⁽⁰⁾ ð x^i), ∂_u ω = ¼(ð̄U⁽⁰⁾ + c.c.)ω + ½(U⁽⁰⁾ ð̄ω + c.c.)); `ScriPlusValues.cpp` lines
+328–346 (h = conj(−2R ∂_y J + ð²ů) at I⁺) and 357–365 (∂_u ů = e^{2β} at I⁺). Roemer's `boundary.rs` and
+`evolve.rs` do the same in each of these.
+
+**What the instrumentation shows** (off-centre static Schwarzschild, d = 0.5M, R = 10M, l_max 10): β on the worldtube
+has a dipole (l = 1 coefficient norm 2.6e-2) and a smaller l = 2 part (2.3e-3). Through e^{2β̂} the dipole gives ů a
+direction-dependent rate; the l = 2 part of β̂ falls (2.3e-3 → 1.2e-4 by u = 30) while ω picks up a dipole
+(4.4e-3 by u = 30) and U⁽⁰⁾ decays (2e-4 → 4e-5). The linear growth of the "spread" measured in section 9 is mostly
+this dipole: an l = 1 rate is a boost of the frame (the first hypersurface's cut at I⁺ is aberrated by the mass seen
+off-centre, by ∝ M d/R²), and ð² removes l = 1 exactly, so it does not enter h directly. The l ≥ 2 part, which does
+enter h through ð²ů, is the part the partially flat gauge drives out.
+
+**Revised reading (before the test):** this is probably not a coding error but the CCE's BMS frame: the frame of the
+first hypersurface, boosted and supertranslated relative to the black hole's rest frame by amounts ∝ M d/R², the
+same in the paper's construction and in SpECTRE's code. The known answer for a stationary spacetime is then: the
+l ≥ 2 part of ů − û (and so ð²ů and h) settles to a constant as the gauge transient dies; the l = 1 part may grow
+linearly (a constant boost of the frame).
+
+**Test and pass mark, fixed before it runs** (`off_centre_inertial_time_rate` becomes a regular test): d = 0.5M,
+R = 10M, l_max 10, 8 radial points, du 0.5, to u = 100. Pass: the l ≥ 2 part of ů − û changes over [80, 100] by less
+than 2 % of its change over [0, 20], and max |h| changes over [80, 100] by less than 2 % of max |h| at u = 100. Not
+round-off and not the scheme's order: the settling is set by the decay of the first hypersurface's gauge transient
+(an e-fold in about 10–12 M from the instrumentation), so by u = 80–100 its rate should be below 1 % of the initial
+one. Prediction: pass. If it fails, the off-centre case is a real defect and the search goes on in the boundary terms.
