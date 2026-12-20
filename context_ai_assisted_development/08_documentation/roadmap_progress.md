@@ -986,6 +986,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-20 13:32: the Author: the boson-star head-on moves from 0.11's gate to 0.12, at the resolution of Helfer et al.'s coarsest run (M/22.9), with a pass mark fixed before the run and a film. This morning's run (M/4) failed because single stars already fell apart on that grid (0.12 % against about 3 % loss of boson number at M/6 against M/4); the paper finds a black hole (m_irr = 0.99 M) at the merger, which M/6 to M/8 grids could not resolve.
 - 2026-12-20 13:28: the Author: the film rule (D40) applies to benchmarks too.
 - 2026-12-20 13:27: the Author (D40): every study gets at least one film where it makes sense; frames are planned into the run files before the runs.
 - 2026-12-20 13:25: the Author (D39): every study gets its own page on the website and an entry in the studies list. Pages being written.
