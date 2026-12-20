@@ -415,3 +415,113 @@ fn long_evolutions_on_smooth_data() {
     assert!(w1 < 1e-6 && w2 < 1e-6, "{w1:e} {w2:e}");
     assert!(w3.is_finite());
 }
+
+/// A static metric seen from coordinates rotating with angular velocity `omega` about the z axis through the origin
+/// (x = R_z(Ωt) X), as `schwarzschild` does about its own centre.
+fn rotating_about_origin(base: Box<super::worldtube::AdmFn>, omega: f64) -> Box<super::worldtube::AdmFn> {
+    Box::new(move |t, x| {
+        let (c, s) = ((omega * t).cos(), (omega * t).sin());
+        let xx = [c * x[0] + s * x[1], -s * x[0] + c * x[1], x[2]];
+        let dxdt = [omega * (-s * x[0] + c * x[1]), omega * (-c * x[0] - s * x[1]), 0.0];
+        let rot = [[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]];
+        let (gam, alpha, beta) = base(t, xx);
+        let gm = |i: usize, j: usize| gam[crate::spacetime::z4c::sym6(i, j)];
+        let beta_low: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| gm(i, j) * beta[j]).sum());
+        let mut g = [[0.0; 4]; 4];
+        g[0][0] = -alpha * alpha + (0..3).map(|i| beta[i] * beta_low[i]).sum::<f64>();
+        for i in 0..3 {
+            g[0][i + 1] = beta_low[i];
+            g[i + 1][0] = beta_low[i];
+            for j in 0..3 {
+                g[i + 1][j + 1] = gm(i, j);
+            }
+        }
+        let mut lam = [[0.0; 4]; 4];
+        lam[0][0] = 1.0;
+        for i in 0..3 {
+            lam[i + 1][0] = dxdt[i];
+            for j in 0..3 {
+                lam[i + 1][j + 1] = rot[i][j];
+            }
+        }
+        let mut gp = [[0.0; 4]; 4];
+        for m in 0..4 {
+            for n in 0..4 {
+                gp[m][n] = (0..4).map(|a| (0..4).map(|b| lam[a][m] * lam[b][n] * g[a][b]).sum::<f64>()).sum();
+            }
+        }
+        adm_from_4metric(&gp)
+    })
+}
+
+/// The CCE gate's defect (plan_cce_gate.md, section 9) on known data: a static Schwarzschild black hole off the
+/// worldtube's centre, seen from coordinates rotating about that centre, so that the worldtube data are time
+/// dependent and carry every l while the worldtube sphere does not move. With only H filtered (`filter_state` off, the
+/// first version) J keeps its first hypersurface's modes above l_filter while everything else moves, and the evolution
+/// runs away (not finite at u = 60.5 here); with the whole state filtered it stays finite to the end. The strain does
+/// not stay at zero: an off-centre mass gives the inertial time a direction-dependent rate ∝ M d/R², independent of
+/// resolution (|h| of order 4–7 here, with d = 2M at R = 10M), a separate open defect (plan_cce_gate.md section 9);
+/// hence only finiteness and a loose bound are asserted. Also: the evolved J has no modes above l_filter.
+#[test]
+fn off_centre_schwarzschild_in_a_rotating_frame_stays_bounded() {
+    fn p_lf(c: &Cce) -> usize {
+        c.params.l_filter
+    }
+    let base = schwarzschild(1.0, 0.0);
+    let shifted: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - 2.0, x[1], x[2]]));
+    let src = AnalyticWorldtube { radius: 10.0, metric: rotating_about_origin(shifted, 0.05), t_range: (0.0, 125.0), fd: 0.01 };
+    let largest = |filter_state: bool| {
+        let mut p = CceParams::new(10, 8, 0.5, 0.0, 120.0);
+        p.filter_state = filter_state;
+        let mut cce = Cce::new(p, &src).unwrap();
+        if filter_state {
+            for _ in 0..3 {
+                cce.step().unwrap();
+            }
+            let (g, na) = (&cce.grid, cce.grid.size());
+            let top = cce.state.j.chunks(na).map(|sh| {
+                let a = g.forward(2, sh);
+                ((p_lf(&cce) + 1)..=g.l_max).flat_map(|l| (-(l as i64)..=l as i64).map(move |m| (l, m))).map(|(l, m)| a[mode_index(l, m)].abs()).fold(0.0, f64::max)
+            }).fold(0.0, f64::max);
+            assert!(top < 1e-14, "J has modes above l_filter: {top:e}");
+        }
+        let samples = match cce.run() {
+            Ok(s) => s,
+            Err(e) => return (f64::NAN, f64::INFINITY, e),
+        };
+        let m = scri_modes(&cce.grid, &samples, 0.5, 4, 8);
+        let at = |u0: f64| m.u.iter().zip(&m.strain).filter(|(u, _)| (**u - u0).abs() < 5.0).map(|(_, v)| v.iter().map(|c| c.norm_sqr()).sum::<f64>().sqrt()).fold(0.0, f64::max);
+        (at(30.0), at(110.0), String::new())
+    };
+    let (early, late, err) = largest(true);
+    println!("off-centre Schwarzschild, rotating frame, whole state filtered: |h| {early:.2e} near u = 30, {late:.2e} near u = 110 {err}");
+    let (early0, late0, err0) = largest(false);
+    println!("  only H filtered (the first version): |h| {early0:.2e} near u = 30, {late0:.2e} near u = 110 {err0}");
+    assert!(late.is_finite() && late < 20.0, "the evolution runs away: {early:e} → {late:e} {err}");
+    assert!(!(late0 < 10.0 * late), "the first version's runaway is not reproduced: {late0:e} against {late:e}");
+}
+
+/// Diagnosis of the open defect (plan_cce_gate.md, section 9): a static Schwarzschild black hole off the worldtube's
+/// centre by d gives the inertial time a direction-dependent rate (the spread of ů − û grows linearly), ∝ M d/R² and
+/// independent of l_max and of the radial points; in a stationary spacetime it must stay constant. Prints the spread,
+/// |h| and |ð²ů| at u = 20 and 40. Ignored: a diagnostic, not yet a test with a pass mark.
+#[test]
+#[ignore]
+fn off_centre_inertial_time_rate() {
+    for (off, rad, lm, nr) in [(0.5, 10.0, 10usize, 8usize), (0.5, 10.0, 16, 12), (0.5, 20.0, 10, 8), (0.5, 40.0, 10, 8), (1.0, 20.0, 10, 8)] {
+        let base = schwarzschild(1.0, 0.0);
+        let metric: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - off, x[1], x[2]]));
+        let src = AnalyticWorldtube { radius: rad, metric, t_range: (0.0, 45.0), fd: 0.01 };
+        let mut cce = Cce::new(CceParams::new(lm, nr, 0.5, 0.0, 40.0), &src).unwrap();
+        let samples = cce.run().unwrap();
+        for k in [40usize, 80] {
+            let s = &samples[k];
+            let uin: Vec<C64> = s.u_inertial.iter().map(|&v| C64::real(v)).collect();
+            let e2 = cce.grid.eths(0, &[1, 1], &uin);
+            let (lo, hi) = s.u_inertial.iter().fold((f64::MAX, f64::MIN), |(l, h), &v| (l.min(v), h.max(v)));
+            let hmax = s.strain.iter().map(|c| c.abs()).fold(0.0, f64::max);
+            let emax = e2.iter().map(|c| c.abs()).fold(0.0, f64::max);
+            println!("off {off} R {rad} l {lm} N {nr} u = {:.1}: u_in − u {:.4} … {:.4}; max |h| at points {hmax:.3e}; max |ð²u_in| {emax:.3e}", s.u, lo - s.u, hi - s.u);
+        }
+    }
+}

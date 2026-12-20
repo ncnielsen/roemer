@@ -49,16 +49,17 @@ pub struct CceParams {
     pub t_end: f64,
     /// Points per ring of the angular grid (default 2 l_max + 1).
     pub n_phi: usize,
-    /// Filter the evolved angular coordinates x^A and the inertial time to l ≤ `l_filter` after every step
-    /// (default off).
-    pub gauge_filter: bool,
-    /// Filter the evolved J itself to l ≤ `l_filter` (initially and after every step), not only its time derivative H.
-    pub j_filter: bool,
+    /// Filter the whole evolved state, J, the angular coordinates x^A and the inertial time, to l ≤ `l_filter` (J
+    /// also on the first hypersurface), not only H = ∂_u J (default on). Off reproduces the first version, in which J
+    /// kept modes above `l_filter` from its first hypersurface that H, filtered, never changed again while the other
+    /// fields did have content there: on a binary's worldtube data the mismatch grew without bound (CCE gate,
+    /// plan_cce_gate.md section 9).
+    pub filter_state: bool,
 }
 
 impl CceParams {
     pub fn new(l_max: usize, n_radial: usize, dt: f64, t_start: f64, t_end: f64) -> Self {
-        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 1, gauge_filter: false, j_filter: false }
+        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 1, filter_state: true }
     }
 }
 
@@ -77,9 +78,9 @@ pub struct ScriSample {
 
 /// The evolved state.
 #[derive(Clone)]
-struct State {
+pub(crate) struct State {
     /// J on the volume (n_radial × n_angular).
-    j: Vec<C64>,
+    pub(crate) j: Vec<C64>,
     /// The Cauchy coordinates of the evolution grid's points, as Cartesian unit vectors x^i(x̂).
     x: Vec<[f64; 3]>,
     /// The inertial retarded time at null infinity.
@@ -98,7 +99,7 @@ pub struct Cce<'a> {
     pub grid: Grid,
     pub radial: Radial,
     source: &'a dyn WorldtubeSource,
-    state: State,
+    pub(crate) state: State,
     t: f64,
 }
 
@@ -181,7 +182,7 @@ impl<'a> Cce<'a> {
                 j[i * n + p] = a * omy + b * omy.powi(3);
             }
         }
-        if params.j_filter && params.l_filter < grid.l_max {
+        if params.filter_state && params.l_filter < grid.l_max {
             j.par_chunks_mut(n).for_each(|sh| grid.filter(2, sh, params.l_filter));
         }
         let x = grid.unit_vectors();
@@ -453,12 +454,9 @@ impl<'a> Cce<'a> {
             }
             self.state.u_in[p] += (k1.u_in[p] + 2.0 * (k2.u_in[p] + k3.u_in[p]) + k4.u_in[p]) * dt / 6.0;
         }
-        if self.params.j_filter && self.params.l_filter < self.grid.l_max {
+        if self.params.filter_state && self.params.l_filter < self.grid.l_max {
             let (grid, lf, na) = (&self.grid, self.params.l_filter, self.grid.size());
             self.state.j.par_chunks_mut(na).for_each(|sh| grid.filter(2, sh, lf));
-        }
-        if self.params.gauge_filter && self.params.l_filter < self.grid.l_max {
-            let (grid, lf) = (&self.grid, self.params.l_filter);
             for i in 0..3 {
                 let mut f: Vec<C64> = self.state.x.iter().map(|v| C64::real(v[i])).collect();
                 grid.filter(0, &mut f, lf);
@@ -484,20 +482,7 @@ impl<'a> Cce<'a> {
     /// Evolve to `t_end`, returning the values at null infinity at every step (and at the end).
     pub fn run(&mut self) -> Result<Vec<ScriSample>, String> {
         let mut out = Vec::new();
-        let debug = std::env::var_os("ROEMER_CCE_DEBUG").is_some();
-        let x0 = self.grid.unit_vectors();
-        let mut next = self.t;
         while self.t < self.params.t_end - 1e-12 {
-            if debug && self.t >= next - 1e-9 {
-                next += 10.0;
-                let g = GaugeMap::new(&self.grid, &self.state.x);
-                let dx = self.state.x.iter().zip(&x0).map(|(a, b)| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()).fold(0.0, f64::max);
-                let (wl, wh) = g.omega.iter().fold((f64::MAX, f64::MIN), |(l, h), &w| (l.min(w), h.max(w)));
-                let (ul, uh) = self.state.u_in.iter().fold((f64::MAX, f64::MIN), |(l, h), &w| (l.min(w), h.max(w)));
-                let jmax = self.state.j.iter().map(|v| v.abs()).fold(0.0, f64::max);
-                let jscri = self.state.j[(self.radial.n - 1) * self.grid.size()..].iter().map(|v| v.abs()).fold(0.0, f64::max);
-                eprintln!("debug t = {:.1}: max |x - x0| {dx:.3e}, omega {wl:.4} … {wh:.4}, u_in − t {:.3} … {:.3}, max |J| {jmax:.3e} (at scri {jscri:.3e})", self.t, ul - self.t, uh - self.t);
-            }
             out.push(self.step()?);
         }
         out.push(self.sample()?);

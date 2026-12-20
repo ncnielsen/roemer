@@ -9,7 +9,7 @@ use crate::run::output::RunOutput;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "usage: roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] \
-[--t-start T] [--t-end T] [--l-out 8] [--out FILE.h5]";
+[--t-start T] [--t-end T] [--l-out 8] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N]";
 
 /// The modes as an output file: series `strain`, `news`, `psi4`, each with columns u, l{l}m{m}_re, l{l}m{m}_im.
 pub fn modes_output(m: &ScriModes) -> RunOutput {
@@ -111,7 +111,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut series: Option<String> = None;
     let (mut radius, mut t_start, mut t_end, mut out) = (None, None, None, None);
     let (mut l_max, mut n_radial, mut dt, mut l_out) = (16usize, 12usize, 0.2f64, 8usize);
-    let (mut n_phi, mut gauge_filter, mut l_record, mut l_filter, mut j_filter) = (None, false, None, None, false);
+    let (mut n_phi, mut l_record, mut l_filter) = (None, None, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
@@ -126,8 +126,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--t-end" => t_end = Some(num(val()?)?),
             "--l-out" => l_out = num(val()?)? as usize,
             "--n-phi" => n_phi = Some(num(val()?)? as usize),
-            "--gauge-filter" => gauge_filter = true,
-            "--filter-j" => j_filter = true,
             "--l-record" => l_record = Some(num(val()?)? as usize),
             "--l-filter" => l_filter = Some(num(val()?)? as usize),
             "--out" => out = Some(PathBuf::from(val()?)),
@@ -159,8 +157,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
         params.n_phi = n;
     }
-    params.gauge_filter = gauge_filter;
-    params.j_filter = j_filter;
     if let Some(l) = l_filter {
         params.l_filter = l;
     }

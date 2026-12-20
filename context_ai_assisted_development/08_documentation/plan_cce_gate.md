@@ -336,3 +336,35 @@ with this record (l ≤ 16) the default filter (18) is above every recorded mode
 **Step 1d predictions (written before the runs):** filtering J itself to l ≤ l_filter (its first hypersurface and
 after every step, `--filter-j`) removes the growth at the default l_max 16 / l_filter 14 and also at 24 / 14 (u_in
 spread below 0.3, J at scri below 1e-4 to u = 200), with or without the gauge filter.
+
+### Step 1d result and the fix (00:25, 21 Dec)
+
+From t = 80 at r = 30 to u = 200 with J filtered too (`--filter-j`, a temporary option): l_max 16 / l_filter 14:
+u_in − u within −0.09 … 0.27, J at scri 5e-5 (odd-m 0.11, all-mode 0.76 at u = 150); with the gauge filtered as well:
+0.04 … 0.18, 3e-5, as with no filter at all; l_max 20 / 14 and 24 / 14 with J filtered: bounded (−0.35 … 0.36,
+J at scri ≤ 1.2e-4). The prediction holds.
+
+**Cause found: the angular filter was applied to H = ∂_u J only.** J's first hypersurface (from the worldtube data,
+unfiltered) keeps modes above l_filter that H, filtered, never changes again, while β, Q, U, W and the angular gauge,
+computed from J and the boundary data, have content there; the frozen top modes fall out of step and the inertial
+time and J at null infinity run away. **Fix** (solver/src/cce/evolve.rs, `CceParams::filter_state`, default on):
+the whole evolved state, J (also on the first hypersurface), the angular coordinates x^A and the inertial time, is
+filtered to l ≤ l_filter after every step. CCE is post-processing on the processor only: no GPU path. Test
+`off_centre_schwarzschild_in_a_rotating_frame_stays_bounded` (Schwarzschild 2M off the worldtube's centre, R = 10M,
+coordinates rotating at 0.05 about the centre): the first version is not finite at u = 60.5, the fixed one is finite to
+u = 120 and its J has no modes above l_filter (< 1e-14). All 16 CCE tests pass in release (Barkett et al. VI A–C,
+Teukolsky through Z4c, the observer, the command).
+
+**A second defect, found by that test and not fixed:** for a static Schwarzschild off the worldtube's centre by d
+(no rotation) the spread of ů − û grows linearly in time, at a rate ∝ M d/R² (d = 0.5: 0.05 per M at R = 10, 0.011 at
+20, 0.0026 at 40; d = 1 at R = 20: 0.022), the same at l_max 10 and 16 and at 8 and 12 radial points; through the
+strain's ð²ů it makes |h| of 0.1 at d = 0.5, R = 10 and 2–7 at d = 2. In a stationary spacetime the inertial time's
+rate must be the same in every direction, so this is an error of the formulation's boundary terms or of the
+conformal factor's treatment (candidates: β on the worldtube, and the −½ ln ω̂ of β̂ against the conformal factor of
+the asymptotic angular metric), not of resolution. For the binary at r = 30 the masses sit about 3.3 from the
+centre; the effect there is not yet measured on its own. Diagnostic: the ignored test `off_centre_inertial_time_rate`.
+
+**Stage 0 again, predictions (written before the runs):** with the fix the later starts no longer run away (all-mode
+norm of h below 1.5 to the end of the record at both radii, odd-m below 0.2); whether the rule passes depends on the
+second defect: I expect r = 50 to pass for some start and r = 30 to stay marginal on G4 (the r = 30 drift of the first
+comparison was mostly the filter defect, but not all of it).
