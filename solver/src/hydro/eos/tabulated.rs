@@ -600,6 +600,27 @@ impl Table {
         let (x0, dvi, xl) = (self.data[H_X0], self.data[H_DXI], self.data[H_XL]);
         let x = Self::ln_pos(rho).max(x0).min(xl);
         let near = (((x - x0) * dvi + 0.5) as i64).clamp(0, self.nr as i64 - 2) as usize;
+        self.cold_grhayl_from(x, near)
+    }
+
+    /// [`Table::cold_grhayl_lookup`] with the other of the two nodes that are equally near, where ρ lies within `tol`
+    /// cells of a density cell's middle (None elsewhere): there round-off in ρ decides which node GRHayL takes, and
+    /// the two lines differ at a kink of the slice.
+    pub fn cold_grhayl_other_node(&self, rho: f64, tol: f64) -> Option<(f64, f64, f64)> {
+        let (x0, dvi, xl) = (self.data[H_X0], self.data[H_DXI], self.data[H_XL]);
+        let x = Self::ln_pos(rho).max(x0).min(xl);
+        let s = (x - x0) * dvi + 0.5;
+        let upper = s.round();
+        if (s - upper).abs() > tol || upper < 1.0 || upper as usize > self.nr - 2 {
+            return None;
+        }
+        let upper = upper as usize;
+        Some(self.cold_grhayl_from(x, if s as usize == upper { upper - 1 } else { upper }))
+    }
+
+    /// The lookup of [`Table::cold_grhayl_lookup`] at x = ln ρ with the node `near` for p and Y_e.
+    fn cold_grhayl_from(&self, x: f64, near: usize) -> (f64, f64, f64) {
+        let dvi = self.data[H_DXI];
         let (a, b) = (self.cold_node(near), self.cold_node(near + 1));
         let f = (x - self.axis(0, near)) * dvi;
         let (left, fl) = self.locate(0, x);
@@ -1032,8 +1053,22 @@ mod tests {
             let (p, e, y) = t.cold_grhayl_lookup(rho);
             assert!((p / t.cold_pressure(rho) - 1.0).abs() < 1e-12 && (e / t.cold_eps(rho) - 1.0).abs() < 1e-12 && (y - t.cold_ye(rho)).abs() < 1e-14);
         }
+        // at a cell's middle: just below and just above it the lookup takes different nodes, and the other node's value
+        // is that of the other side; away from the middle, and at the table's ends, there is no other node
+        let mut jump = 0.0f64;
+        for i in 0..t.nr - 2 {
+            let at = |f: f64| (xs[i] + f * (xs[i + 1] - xs[i])).exp();
+            let (below, above) = (at(0.5 - 1e-11), at(0.5 + 1e-11));
+            let (pb, pa) = (t.cold_grhayl_lookup(below), t.cold_grhayl_lookup(above));
+            let (ob, oa) = (t.cold_grhayl_other_node(below, 1e-9).unwrap(), t.cold_grhayl_other_node(above, 1e-9).unwrap());
+            assert!((ob.0 / pa.0 - 1.0).abs() < 1e-9 && (oa.0 / pb.0 - 1.0).abs() < 1e-9 && (ob.2 - pa.2).abs() < 1e-9 && (oa.2 - pb.2).abs() < 1e-9, "cell {i}");
+            jump = jump.max((pa.0 / pb.0 - 1.0).abs());
+            assert!([0.0, 0.3, 0.5 - 1e-8, 0.5 + 1e-8, 0.9].iter().all(|&f| t.cold_grhayl_other_node(at(f), 1e-9).is_none()), "cell {i}");
+        }
+        assert!(jump > 0.01, "{jump}");
         // the ends: clamped to the table and to its last cell
         let (r0, r1) = t.ranges()[0];
+        assert!(t.cold_grhayl_other_node(r0 * 0.5, 1e-9).is_none() && t.cold_grhayl_other_node(r1 * 2.0, 1e-9).is_none());
         assert_eq!(t.cold_grhayl_lookup(r0 * 0.5), t.cold_grhayl_lookup(r0));
         assert!((t.cold_grhayl_lookup(r1).0 / t.cold_pressure(r1) - 1.0).abs() < 1e-12);
     }
