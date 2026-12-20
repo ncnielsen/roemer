@@ -78,6 +78,13 @@ Work for release 0.11 on the branches `feat/gh-excision`, `feat/sgb` and `feat/c
   (the fluid is p = ρ/3 only).
 - Study run files `studies/scalar-induced-gw/runs/` in format 3.
 
+### Fixed
+- FUKA import with a table: data of `grhayl_eos_tabulated` could be refused ("not the same equation of state") though the
+  tables agree. GRHayL's lookup takes the nearest density node, and at the middle of a density cell round-off in FUKA's
+  density decides which; at a kink of the slice the two differ by several per cent in p, and many points lie exactly
+  there. Within 1e-9 cells of the middle either node is now accepted. In the frontier study's data (APRLDP) these were
+  312 of 279 222 points, all within 2.5e-11 cells of a middle; the largest difference is now 3.0e-7 (it was 4.3e-2).
+
 ## [Unreleased]
 
 ### Breaking
