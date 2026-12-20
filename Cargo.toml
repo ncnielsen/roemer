@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "solver",
+    "studies/moving-excision",
     "gpu",
     "roemer",
     "cluster",

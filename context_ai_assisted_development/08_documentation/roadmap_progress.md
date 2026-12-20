@@ -235,6 +235,22 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       fourth-order one-sided/biased stencils at its surface, the excised shell refilled by extrapolation, the sphere
       following the horizon finder (`[excision] from_horizon`) and the boxes following the hole; GPU bit for bit.
       Open: merging boxes (binaries), excision with Z4c.*
+- [ ] 2n-b. **Moving excision — a numerical-methods study, not a coding task** (the Author, 19 Dec 2026): develop the
+      numerical method for excising moving black holes, stable and accurate through a binary's merger, for generalized
+      harmonic (and sGB). 0.11 ships excision for holes at rest and slowly moving ones only (simple excision of
+      Alcubierre & Brügmann 2001, first to second order for a moving hole). Steps, as for a study:
+      (1) literature: what is known to work and why (Pretorius 2005; Szilágyi et al.; the SpEC/SpECTRE excision
+      control systems; East & Ripley 2021's buffers and extrapolation; others to find);
+      (2) analysis: the characteristic structure at a moving, jagged Cartesian excision surface (which speeds leave the
+      evolved region where; the 0.11 work found one-sided stencils need both axis speeds outgoing, true only for
+      r < 2M/3 at the corners), and stability (energy estimates or von Neumann analysis of the boundary closure);
+      (3) model problems first: 1D and 2D wave equations with a moving excised region, where stability and order can be
+      shown cleanly, before 3D;
+      (4) only then the implementation, its convergence tests (D30) and a published comparison (D33).
+      Predictions and decision rules written down before the tests, as in the studies. Version: after 0.12 (alongside
+      1.0's work); the Author decides when it starts.
+      *19 Dec 2026, 15:18 (the Author): starts now, plain GR first, the Cartesian route with comoving spherical shells as
+      fallback. Plan: `studies/moving-excision/docs/plan.md` (criteria C1–C3, stages 0–4 with gates; stages 0–2 on a processor).*
 - [ ] 2o. Cauchy-characteristic matching: two-way coupling of the interior evolution to a characteristic evolution
       out to null infinity.
 - [x] 2g. *Done 13 Dec for 0.6: the R1 series at three resolutions (studies/orbiting-binary/results/README.md; Study 3):
@@ -912,7 +928,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
   Studies: Boson-star stability and collisions; superradiance around spinning black holes; scalarised black holes; inhomogeneous cosmology.
 - **0.12 Waveforms at null infinity** — items 2m, 7j, superradiance (from 5j), memory (8y/8z first parts); 2n moved to 0.11, **2o (matching) moved after 1.0** (the Author, 19 Dec 2026). Cauchy-characteristic extraction as the standard route to null infinity; hyperboloidal slices with moving excision as an experimental option that does not block the release; superradiance of scalar and Proca fields around spinning black holes; memory from Ψ₄ and the news.
   Studies: Gravitational-wave memory; long ringdowns and tails measured at null infinity.
-- **1.0 Scale and new methods** — items 4a, 4b, 4c, 3y-6, 7e, 7a, 7b, 7c. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
+- **1.0 Scale and new methods** — **Performance of isolated and binary black holes at a finest spacing of about 0.004 M, measured once several GPUs work (January 2027).** items 4a, 4b, 4c, 3y-6, 7e, 7a, 7b, 7c. Several GPUs and machines in one run, task-based parallelism with load balancing, a discontinuous Galerkin discretisation, the generalized harmonic formulation, scaling measurements; a stable interface.
   Studies: Long, high-accuracy binary waveforms for many orbits; a parameter survey run across volunteer machines.
 
 ## 6. Releases
@@ -978,6 +994,15 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-20 00:24: the Author: (1) the GH binary-black-hole benchmark moves to moving excision (2n-b); 0.11 ships excision marked 'holes at rest and slowly moving'; (2) the boson-star head-on benchmark goes into the 0.11 gate (coarse, RTX 4090), not 0.10's; (3) the two D30 gaps are binding for 0.11: sGB self-convergence with the coupling on, cosmology convergence with structure (linear scalar mode in the radiation era, closed form checked against a source); moving excision stage 2b (finer grids M/16, M/24 for the normal fill; the fill along the true normal) before the fallback; H100 stop time Sunday 17:00 CET.
+- 2026-12-19 21:51: the Author pre-approves publishing 0.10 and 0.11 once each passes its release gate; no further approval needed for those two publishes.
+- 2026-12-19 23:50: 2n-b stage 2a done (branch study/moving-excision-s2a): scalar field on Kerr–Schild a = 0.7 (at rest and moving at up to 0.3, exact stationary reference), three grids to 200M. Staircase with one-sided stencils (E3) unstable on every grid in 5–17M (stable, order 4–5, on Schwarzschild inside the outflow cube); Szilágyi normal ghost fill stable everywhere, order 1.5–2.1 (quadratic) and 2.3–3.0 (cubic); the DZB hybrid not built (for black holes it is the fallback's shell). By the rule: the fallback (comoving shells); E1c narrowly short — for the review and the Author.
+- 2026-12-19 16:48: moving excision gate 1 (the Author): option A — test the Cartesian alternatives on a spinning hole (a = 0.7) in stage 2 before choosing the route; independent review: supported with conditions.
+- 19 Dec 2026, 16:01: 2n-b stages 0 and 1 done (branch study/moving-excision-s01): literature check (no proof of stability for moving jagged excision anywhere; fill orders in use 1st–4th; SpEC controls the characteristic speed relative to the moving boundary; Sperhake et al. merge masks grow-only) and the analysis (`studies/moving-excision/results/stage1`). Schwarzschild's outflow set is a cube with corners at 2M/3 and hardly changes with speed (prediction refuted); for Kerr a = 0.7 it is empty at every v and μ, for any spin above ~0.15M even at rest, so gate 1's rule recommends the fallback (comoving spherical shells), for the review and the Author. Side findings: the GH second-order closure is unstable at an outflow surface where the shift exceeds light speed (cure: ββ term as D₁D₁ there); superposed boosted Kerr–Schild data are not Lorentzian where r₁r₂ < 16M² between the holes; low-order fills are the safe ones in 1D, F3 is not distinct from F1.
+- 19 Dec 2026, 15:25: 2n-b moving excision started as a study (the Author's decisions 15:18: plain GR first; the Cartesian route with comoving spherical shells as fallback; start now): plan in `studies/moving-excision/docs/plan.md` — outflow mask from local speeds, fill methods compared, grow-only merger; criteria C1 boosted Kerr–Schild, C2 head-on, C3 orbit; stages 0–2 on a processor, no solver code before stage 3.
+- 19 Dec 2026, 13:57: 2n-b reframed (the Author): moving excision is a numerical-methods study (literature, characteristic and stability analysis, 1D/2D model problems, then implementation), not a coding task.
+- 19 Dec 2026, 13:57: roadmap item 2n-b added at the Author's request: a moving-excision scheme (stable and accurate for moving holes and through merger), after 0.12; 0.11 keeps excision for holes at rest / slowly moving.
+- 19 Dec 2026, 13:01: the Author: the frontier coarse run stops at its cap (Sunday 20 Dec 13:16 CET, t ≈ 6700, ~15 ms after the merger); the gate is judged on that window (merger time, f₂ over the first 15 ms, E_mag growth, the neutrino peak); the 30 ms luminosity point is left for later. L40S speed after the merger ~25 s per unit of time.
 - 19 Dec 2026, 08:53: the Author approved: (1) 0.11 ships excision for black holes at rest and slowly moving ones, marked as such; a proper moving-excision scheme (extrapolation along the surface normal, as East & Ripley) follows as a separate item; (2) D33 for excised black holes: the qualitative comparisons (Babiuc et al. 2008, Lindblom et al. 2006, Alcubierre & Brügmann 2001) plus the quantitative Gundlach et al. damping rates, with the quantitative validation of the machinery through sGB's East & Ripley reproduction.
 - 19 Dec 2026, 08:01: 0.11 generalized harmonic + excision done (feat/gh-excision 3c16340): second-order GH with damping, gauge wave 4.00, excised Schwarzschild stable to 100M, Gundlach et al. damping rates reproduced (D33), CPU = GPU (GH1–GH3); open: moving excision, D33 for excised Kerr–Schild only qualitative — for the Author. 0.12 CCE gate run done on the 4090 (series-name mismatch worked around with --series). B5 + B9 and the first D30 set merged into main.
 - 19 Dec 2026, 07:15: the Author approved: (1) sGB's D33 validation reproduces East & Ripley Fig. 2 within 2 % of the horizon-averaged scalar; (2) MC prolongation as the run-file default from 0.10 (Breaking; `prolongation = "minmod"` keeps the old numerics; old checkpoints resume as started; the merger benchmark moves to MC).

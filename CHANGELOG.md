@@ -309,7 +309,7 @@ Work for release 0.11, merged after 0.10 is published.
   - the tabulated EOS on synthetic tables that trilinear interpolation does not reproduce exactly (interpolation and
     temperature inversion: 2.0);
   - shock tubes at 100–800 cells (L1 rates 0.5–0.94; MB1 with WENO-Z at 0.5, a finding);
-  - the stable TOV star's radial F-mode against Font et al. 2002 (coarse grid regular, the convergence runs ignored);
+  - the stable TOV star's radial F-mode against its linear mode (coarse grid regular, the convergence runs ignored);
   - the horizon finder's orders asserted (Schwarzschild M_irr 3.96; Kerr J₃, M₄), and the cause of the 3.28 of the
     puncture data with matter recorded (the coarse grid; 3.72 from n = 49 to 97).
   - GPU (emulated or a card): the same problems through `GpuFluid`, `GpuFluidTree` (hydrodynamics, Michel, the
@@ -716,6 +716,10 @@ Work for release 0.11, merged after 0.10 is published.
 ### Removed
 
 ### Fixed (a claim in the documentation)
+- **The TOV star's F-mode test: the reference and the fit corrected, no solver change.** With the spacetime fixed the star's linear mode is 2.686 kHz
+  (`benchmarks/tools/tov_cowling_modes.py`), not the 2.701 kHz of a nonlinear code, and the fit of one sinusoid over two periods read 0.55 % low. With F and H1
+  fitted together over five periods (`convergence::fundamental_and_overtone`) the frequency converges at orders 2.24 and 2.20 (−12.1, −2.6, −0.56 % at finest spacing 1, 0.5,
+  0.25); the stall at −1.3 % was the test's. New ignored GPU test `gpu_tov_fmode_converges` (3 minutes on a card).
 - Study 3: the R1 binary's merger is **not** 7 M later than in Brügmann et al. 2008, as the entries for 0.7.0 and
   0.8.1 below say (roadmap 2g-b, now closed). The paper's t_max = 203.9 M, "extracted at 40M" in its text, was
   measured at r = 30: its Fig. 7 (file `tMaxRad_BAMchi2_r30`) shows 201.05 M, and the text's numbers are most likely

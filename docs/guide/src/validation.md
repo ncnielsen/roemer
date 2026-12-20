@@ -87,7 +87,7 @@ the GPU's own errors must show the same order. Measured on 19 December 2026 (lap
 | tabulated EOS | a table of a polytrope plus a thermal part (not exact under trilinear interpolation): p, ε, T(ρ, p), T(ρ, ε), c_s² | Δ ln ρ = 0.144, 0.072, 0.036 | 2.01–1.96 (all five) | 2 | `solver/tests/convergence_tabulated_eos.rs` |
 | shock tubes, MC + HLLE | Mignone–Bodo 1, 2, Martí–Müller blast waves 1, 2 (exact Riemann solution), L1 of ρ | 100, 200, 400, 800 cells | 0.71, 0.88, 0.86, 0.45 (blast wave 2: 0.58 from 400 to 800) | 2/3 to 1 | `fluid_scheme::tests::rates` |
 | shock tubes, WENO-Z + HLLC | the same | 100 … 800 | **0.51**, 0.94, 0.90, 0.65 (0.77) | 5/6 to 1 | the same |
-| stable TOV star, F-mode, spacetime fixed | K = 100, Γ = 2, M = 1.4: 2.701 kHz (Font et al. 2002, Table I) | finest h = 1, 0.5 (0.25 not run: hours on a laptop) | 2.149 kHz (−20.5 %), 2.666 kHz (−1.3 %): 3.98 | 1 to 2 (the surface) | `solver/tests/convergence_tov_fmode.rs` |
+| stable TOV star, F-mode, spacetime fixed | K = 100, Γ = 2, M = 1.4: 2.686 kHz (the linear equation of its radial modes, `benchmarks/tools/tov_cowling_modes.py`) | finest h = 1, 0.5, 0.25 | 2.360, 2.617, 2.671 kHz (−12.1, −2.6, −0.56 %): 2.24, 2.20 | 1 to 2 (the surface) | `solver/tests/convergence_tov_fmode.rs` |
 | horizon finder | Schwarzschild M_irr = 1; Kerr a = 0.6 multipoles | n = 41, 81; h = 0.108, 0.072 | 3.96; J₃ 3.50, M₄ 4.10 | 4 | `horizon::tests` |
 
 On the GPU (emulated, `--features emulate`; `gpu/src/convergence_tests.rs`, `gpu/src/eos/tests/convergence.rs`): the
@@ -119,10 +119,10 @@ What the table shows that was not known before (findings of these tests):
   reconstruction oscillates behind the two strong shocks, and the start-up error where the flows collide decays
   slowly. MC converges at 0.71.
 - **Martí–Müller blast wave 2** is not yet in its asymptotic range at 800 cells: the shell is 0.004 wide, 3 cells.
-- The F-mode on the coarsest grid (the star 8 cells in radius) is 20 % low; at half the spacing it is 1.3 % low.
-  The error falls faster between these two grids (3.98) than the surface lets a finite-volume code converge
-  asymptotically (first to second order), so the coarsest grid is not yet in the asymptotic range; the run at
-  spacing 0.25 (about an hour and a half on a laptop, minutes on a card) is the ignored test's third grid.
+- **The F-mode's stall at −1.3 % was the test's, not the solver's** (corrected in 0.10). The test fitted one sinusoid over two periods, which the
+  overtones pull 0.55 % low, and compared with 2.701 kHz, a nonlinear code's value (Font et al. 2002, Table I), 0.55 % above the star's
+  linear mode. Fitting F and H1 together over five periods against the linear mode, the error falls at orders 2.24 and 2.20, and the
+  extrapolated frequency is 2.685 kHz (−0.03 %). On the exact modes' signal the new fit itself is 0.06 % low, 0.3 % if the overtones are damped.
 - The Hamiltonian-constraint residual of the puncture data with matter converges at 3.28 between n = 25 and 49
   because the coarse grid samples the source with two points per width: from 49 to 97 the order is 3.72, rising
   towards 4.
