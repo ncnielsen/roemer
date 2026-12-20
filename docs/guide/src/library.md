@@ -39,7 +39,7 @@ Since 0.10 the library is grouped into a few modules. The short paths on this pa
 
 | Module | What is in it |
 |---|---|
-| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds` |
+| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`; since 0.11 `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` |
 | `mesh` | `refinement_tree` (boxes, moving boxes, `adaptive` regridding), `refinement` |
 | `hydro` | `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_options`, `fluid_scheme`, `eos`, `mhd`, `neutrinos`, `m1`, `tracers`, `fluid_budget`, `failure`, `fluid` |
 | `fields` | `maxwell`, `complex_scalar`, `proca` |
@@ -57,9 +57,9 @@ let grid = Z4cGrid::new(17, 0.5, Z4cBoundary::Sommerfeld);
 # let _ = (params, grid);
 ```
 
-The paths of 0.9 (`numerical_relativity::z4c_grid::Z4cGrid`, `numerical_relativity::runfile::parse`) still work in
-0.10 and go in 0.11. Four names that clashed were renamed, the old ones kept as deprecated aliases for a release:
-the refinement criterion is `refinement_tree::RefineCriterion`, the tracers' `UnboundCriterion` and `TracerSample`,
+The paths of 0.9 (`numerical_relativity::z4c_grid::Z4cGrid`, `numerical_relativity::runfile::parse`) are gone since
+0.11: put the module's group in front. Six names that clashed were renamed in 0.10, and the old ones are gone too: the
+refinement criterion is `refinement_tree::RefineCriterion`, the tracers' `UnboundCriterion` and `TracerSample`,
 a point of imported LORENE or FUKA data `lorene::ImportedPoint`, a box's move `refinement_tree::BoxMove` (the
 gauge's `z4c::Shift` keeps its name), and a free-data function of XCTS `xcts::ScalarFn` (the matter
 `matter::ScalarField` keeps its name).
@@ -84,7 +84,7 @@ let slow_driver = Z4cParams::default().with_shift(Shift::gamma_driver(0.5));
 ```
 
 Until 0.9 the gauge was five booleans (`evolve_lapse`, `harmonic`, `evolve_shift`, `harmonic_shift`,
-`driver_unit`) beside `kappa1`, `kappa2`, `eta` and `scheme`; `z4c::Scheme` remains for one release as a deprecated
+`driver_unit`) beside `kappa1`, `kappa2`, `eta` and `scheme`; `z4c::Scheme` is still there as a deprecated
 name of `Formulation`. Run files keep their meaning (format 3: `[gauge] lapse`, `shift`, `eta`; `[evolution] formulation`; `[evolution.damping] kappa1`, `kappa2`).
 
 ## Fluids
@@ -140,7 +140,7 @@ The magnetic field, the neutrino leakage and M1 radiation are switched on afterw
 `runfile::EvolutionSpec::fluid_options(eos, rho_atm)` gives a run file's.
 
 Until 0.9 the fluids had constructor ladders (`new`, `with_scheme`, `with_atmosphere`, up to nine positional
-arguments) and the Γ-law was `fluid::GammaLaw`; the `with_*` constructors and `fluid::GammaLaw` remain for one release
+arguments) and the Γ-law was `fluid::GammaLaw`; the `with_*` constructors and `fluid::GammaLaw` are still there
 as deprecated names.
 
 ## Evolvers

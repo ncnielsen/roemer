@@ -23,7 +23,7 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
 use crate::Gpu;
-use numerical_relativity::initial_data::{solve_with_momentum_using, MomentumData};
+use numerical_relativity::initial_data::einstein_maxwell::{solve_with_momentum_using, MomentumData};
 use numerical_relativity::initial_data::poisson::{free_space_boundary, laplacian_scale, sum_partials, DirichletSystem, PoissonSolution, DOT_PARTIALS};
 
 /// The kernel source.

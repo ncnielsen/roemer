@@ -72,10 +72,6 @@ pub struct TracerSample {
     pub g: [f64; 6],
 }
 
-/// The 0.9 name of [`TracerSample`].
-#[deprecated(since = "0.10.0", note = "renamed to `TracerSample` (interface review B9); the old name goes in 0.11")]
-pub type Sample = TracerSample;
-
 impl TracerSample {
     /// The coordinate velocity dx^i/dt = α v^i − β^i.
     pub fn coordinate_velocity(&self) -> [f64; 3] {
@@ -317,10 +313,6 @@ pub enum UnboundCriterion {
     /// −u_t > 1.
     Geodesic,
 }
-
-/// The 0.9 name of [`UnboundCriterion`].
-#[deprecated(since = "0.10.0", note = "renamed to `UnboundCriterion` (interface review B9); the old name goes in 0.11")]
-pub type Criterion = UnboundCriterion;
 
 /// The settings of one `kind = "tracers"` observer.
 #[derive(Clone, Debug, PartialEq)]

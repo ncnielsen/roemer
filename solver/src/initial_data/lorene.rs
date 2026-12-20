@@ -112,10 +112,6 @@ pub struct ImportedPoint {
     pub ye: f64,
 }
 
-/// The 0.9 name of [`ImportedPoint`].
-#[deprecated(since = "0.10.0", note = "renamed to `ImportedPoint` (interface review B9); the old name goes in 0.11")]
-pub type Sample = ImportedPoint;
-
 /// The evaluated data set at the points of `roemer lorene-points`, converted to the software's units.
 pub struct LoreneData {
     pub info: LoreneInfo,

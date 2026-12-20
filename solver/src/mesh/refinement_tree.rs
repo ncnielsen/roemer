@@ -23,8 +23,6 @@
 //! Not yet: boxes that are not cubes.
 
 pub mod adaptive;
-#[allow(deprecated)]
-pub use adaptive::Criterion;
 pub use adaptive::{RefineCriterion, PunctureTags, RefinementTagger, RegridReport, RegridSettings};
 
 use crate::spacetime::matter::Matter;
@@ -82,10 +80,6 @@ pub struct BoxMove {
     pub index: usize,
     pub cells: [i64; 3],
 }
-
-/// The 0.9 name of [`BoxMove`].
-#[deprecated(since = "0.10.0", note = "renamed to `BoxMove` (interface review B9); the old name goes in 0.11")]
-pub type Shift = BoxMove;
 
 /// A tree of refined boxes; `levels[0]` holds exactly one box.
 pub struct RefinedTree {

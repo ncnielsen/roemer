@@ -59,10 +59,6 @@ pub enum RefineCriterion {
     LapseSecond,
 }
 
-/// The 0.9 name of [`RefineCriterion`].
-#[deprecated(since = "0.10.0", note = "renamed to `RefineCriterion` (interface review B9); the old name goes in 0.11")]
-pub type Criterion = RefineCriterion;
-
 impl RefineCriterion {
     /// From the run-file name: "chi_gradient", "lapse_gradient", "chi_second", "lapse_second", "none".
     pub fn parse(s: &str) -> Result<Self, String> {

@@ -9,8 +9,8 @@
 //! run-file key) keep the `toml` crate's `Debug`.
 //!
 //! The golden-strings test (`solver/tests/identity_v1_golden.rs`) checks every run file of the repository against
-//! the strings recorded at 0.9. Version 1 is read for the whole 0.10 series and removed in 0.11 (Breaking, as B2
-//! says); the identity written from 0.10 on is [`super::identity`] (version 2).
+//! the strings recorded at 0.9. Version 1 is still read in 0.11 (B2 had planned its removal
+//! there); the identity written from 0.10 on is [`super::identity`] (version 2).
 //!
 //! The branch check (`roemer run --from`) of 0.9 reads a version-1 identity field by field ([`check_branch`],
 //! moved here from `runner/branch.rs`, behaviour unchanged).

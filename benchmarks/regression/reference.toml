@@ -14,7 +14,7 @@
 #   peak_time     time of the maximum of |`column` + i `column_im`|: vertex of the parabola through the largest
 #                 sample and its two neighbours
 #   waves_extrapolated_energy / _jz   E_rad / J_z,rad extrapolated to infinity, exactly as
-#                 `roemer waves FILE --mass M --order K` computes them (numerical_relativity::waveforms::analyse)
+#                 `roemer waves FILE --mass M --order K` computes them (numerical_relativity::analysis::waveforms::analyse)
 # `reference = "to be recorded"`: no current reference yet; `proposed` is the value of an older output, shown in
 # the table but not compared. After an intended change (or to fill these in), record on the GPU with
 # NR_REGRESSION_RECORD=1, check the new values, then run once more without recording: that second run measures

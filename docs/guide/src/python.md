@@ -49,8 +49,8 @@ import numerical_relativity as nr
 **Run files.** A run file is given as a path (a `str` or a `pathlib.Path`) or as its text with `text=`; the run's
 name is the file name without extension, `"run"` for text, or `name=`. The module reads run files as `roemer`
 does, with every built-in kind and table: black holes, stars, LORENE and FUKA data, boson and Proca stars, tabulated
-equations of state, `[neutrinos]`. Until 0.11 a string that holds the text itself is still accepted as the first
-argument, with a `DeprecationWarning`.
+equations of state, `[neutrinos]`. A string that holds the text itself is refused as the first argument
+(0.10 still took it).
 
 **What `check` returns.** A `Check` with
 
@@ -64,7 +64,7 @@ argument, with a `DeprecationWarning`.
   out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor); `notes`: older key names
   read as the newer ones;
 - `description`: what `roemer check` prints; `str(c)` is `"format 3: "` (or `"format 2: "`) and the description (the string `check`
-  returned before 0.10). `c.as_dict()` gives every field as a `dict`.
+  returned before 0.10; since 0.11 the `Check` itself no longer answers to a string's methods). `c.as_dict()` gives every field as a `dict`.
 
 **Errors.** A wrong run file raises `RunFileError` with the parser's or the checks' message. The errors of the
 software are subclasses of `RoemerError`:
