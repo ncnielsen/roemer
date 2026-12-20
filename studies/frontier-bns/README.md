@@ -366,13 +366,45 @@ The same with `[neutrinos] scheme = "m1"` added: E_mag, B_max, ρ_c and the rest
 t = 8 (1697 s, 1.40 times the time), so leaving M1 out does not change E_mag. For comparison, the binary's coarse run
 (`gate_snapshot.h5`) at t = 8: E_mag −1.10 %, B_max 6.258 × 10⁻⁴ → 5.998 × 10⁻⁴ (−4.2 %).
 
+## Film
+
+`tools/render_film.py` draws the two planes of the `fields` output, ρ and b = √(b²), on fixed logarithmic scales
+(density in g/cm³, field in gauss through `mhd::B_UNIT_GAUSS`): density left, field right, the orbital plane z = 0
+above, the meridional plane y = 0 below, each 60 M☉ (89 km) wide. From the repository root, with h5py, numpy,
+matplotlib, Pillow and ffmpeg:
+
+```sh
+python3 studies/frontier-bns/tools/render_film.py OUT RUNDIR [RUNDIR ...]        # OUT.mp4, OUT.webm, OUT_poster.png/.webp
+python3 studies/frontier-bns/tools/render_film.py OUT RUNDIR --stills 3840 4848  # single pictures only
+```
+
+RUNDIR holds `bns_apr_0000_coarse_fields_9/` (z = 0) and `_fields_10/` (y = 0). The coarse run was copied in two
+pieces (outputs 0–58 and 58–204); give both folders, the doubled output is used once and the times are checked to be
+evenly spaced.
+
+**What it shows** (the coarse run with p_cut = 0.4: 205 outputs, t = 0 to 9792, 18.85 ms before to 29.38 ms after the
+merger, 28 s, slowed down from −1.5 to +3 ms): the inspiral, the stars touching, spiral arms, and a dense core in a
+thick disc with an evacuated funnel along the axis; the field, at first a knot inside each star, is stretched along
+the shear layer and wound into rings. **This run failed G2 and G4** (`results/gate_t9800/README.md`): the merger is
+1.25 ms late and the magnetic energy far too low, so the film shows how the field is wound, not its true strength.
+
+Read it with care:
+- An output every 0.24 ms is too coarse for the remnant, whose bar repeats itself every 1/f₂ = 0.35 ms: its apparent
+  rate and sense of rotation are stroboscopic.
+- The y = 0 plane stands still while the stars orbit, so before the merger it is often empty.
+- Around the merger a thin shell of 10¹² to 10¹³ G lies on the outer edge of the thin gas around the stars, where the
+  density drops to the atmosphere's (6 × 10⁴ g/cm³), with less field inside it. Whether it is physical or made at that
+  edge by the numerics has not been investigated. The colour scale starts at 10¹³ G, so little of it is seen.
+
+The video files are not in the repository; they are on the study's page of the website.
+
 ## Layout
 
 | Folder | What |
 |---|---|
 | `data_recipe/` | how the table and the FUKA data are made (scripts, inputs, checks, the FUKA comparisons) |
 | `runs/` | `bns_apr_0000_coarse.toml`, `bns_apr_0000_medium.toml`, `bns_apr_0000_fine.toml`; the magnetised-star test `emag_star_{coarse,medium,fine}.toml` and `emag_star_coarse_moving.toml` |
-| `tools/` | `gate_check.py` (the gate, G1–G5), `emag_convergence.py` (the magnetised-star test) |
+| `tools/` | `gate_check.py` (the gate, G1–G5), `emag_convergence.py` (the magnetised-star test), `render_film.py` (the film) |
 | `data/` | the table and the values `fuka-export-v3` writes for each run file (not in the repository) |
 
 
