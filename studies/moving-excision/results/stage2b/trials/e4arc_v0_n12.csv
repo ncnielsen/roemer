@@ -1,0 +1,7 @@
+# e4arc_v0_n12: grid 127^2 x 67, h = M/12, dt = 0.020833333333333332, max over evolved points of sum_a |lambda_a| = 2.942 (dt * that / h = 0.736)
+t,far_rms,far_max,far_rms_p,energy,out_max,out_psi_max,near_max,uncovered,fill_short,wall_s
+0.0000,0.000000e0,0.000000e0,0.000000e0,2.702791e-10,0.000000e0,8.123500e0,0.000000e0,0,0,0.1
+1.0000,1.681439e-7,8.449213e-7,3.752978e-7,2.853333e-3,2.437533e-3,8.123500e0,7.204506e-1,0,0,25.7
+2.0000,1.346102e-4,7.275604e-3,6.230097e-3,8.642903e5,6.027390e1,6.131970e1,4.097871e4,0,0,51.9
+3.0000,3.089906e0,1.589788e2,1.503028e2,6.762061e14,1.540743e6,1.540742e6,1.306593e9,0,0,77.8
+# stopped: error above 1e3 or not finite at t = 3.00, wall 77.8 s; E4: largest s0 at the last mask update 1.75 h, ghosts without a full stencil 0
