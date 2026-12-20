@@ -30,6 +30,24 @@ pub enum Closure {
     E1 { k: u32 },
     /// Buffered staircase with one-sided stencils and cubic extrapolation into uncovered points.
     E3,
+    /// Stage 2b: ghost fill along the true surface normal with interpolation. For a ghost point g at distance d from
+    /// the centre (unit normal n = ξ_g/d), the field is interpolated at k points on the normal line g + s n and
+    /// extrapolated back to g by the Lagrange polynomial of degree k − 1 through them (k = 4: cubic, the order of
+    /// E1c); ghosts are filled from the outermost inwards and every node used must be an evolved point or a ghost
+    /// filled before g.
+    ///
+    /// - `planes = true` (E4, the closure judged in stage 2b): the k points are the intersections of the normal with
+    ///   the grid planes x_a = x_{g,a} + j h sgn(n_a), j = 1..k, a the axis of the largest |n_a| (so s_j = j h/|n_a|);
+    ///   on each plane bicubic Lagrange interpolation on 4 × 4 nodes biased outwards by the signs of the other two
+    ///   components (every node then lies farther from the centre than g, by at least h(1/|n_a| − |n_b| − |n_c|) > 0).
+    ///   The higher-order form of the interpolated normal copy of Yo, Baumgarte & Shapiro (gr-qc/0209066).
+    /// - `planes = false` (the first design, unstable in trials; kept for the record): the k points at s = s₀ + jh,
+    ///   tricubic interpolation on 4 × 4 × 4 nodes biased outwards, s₀ the smallest multiple of h/4 from h/2 for which
+    ///   the nodes are available (up to 1.75h).
+    ///
+    /// `cubic = true`: (bi/tri)cubic interpolation as above (E4); `false`: (bi/tri)linear on the two nodes enclosing
+    /// the point (trials only).
+    E4 { k: u32, planes: bool, cubic: bool },
 }
 
 #[derive(Clone, Debug)]
@@ -112,6 +130,15 @@ pub struct Sim {
     boundary_target: Vec<(f64, f64)>,
     mirror: Vec<(usize, usize)>,
     ghosts: Vec<usize>,
+    /// E4: per ghost (in fill order) the range of its terms in `e4_terms`; the terms (point, weight); the fill order of
+    /// every ghost point (u32::MAX elsewhere).
+    e4_range: Vec<(u32, u32)>,
+    e4_terms: Vec<(usize, f64)>,
+    grank: Vec<u32>,
+    /// E4: the largest s₀/h used at the last mask update, and ghosts for which no s₀ ≤ 4h worked (then filled by the
+    /// last s₀ tried with whatever nodes it has: counted, never expected).
+    pub e4_s0_max: f64,
+    pub e4_fail: usize,
     centre_mask: [f64; 3],
     pub uncovered: usize,
     pub fill_short: usize,
@@ -154,6 +181,11 @@ impl Sim {
             boundary_target: Vec::new(),
             mirror: Vec::new(),
             ghosts: Vec::new(),
+            e4_range: Vec::new(),
+            e4_terms: Vec::new(),
+            grank: Vec::new(),
+            e4_s0_max: 0.0,
+            e4_fail: 0,
             centre_mask: [0.0; 3],
             uncovered: 0,
             fill_short: 0,
@@ -255,9 +287,14 @@ impl Sim {
 
     fn usable(&self, kd: u8) -> bool {
         match self.p.closure {
-            Closure::E1 { .. } => kd != EXCISED,
+            Closure::E1 { .. } | Closure::E4 { .. } => kd != EXCISED,
             Closure::E3 => kd != EXCISED && kd != GHOST,
         }
+    }
+
+    /// Closures with ghost points inside the sphere (E1, E4).
+    fn has_ghosts(&self) -> bool {
+        matches!(self.p.closure, Closure::E1 { .. } | Closure::E4 { .. })
     }
 
     /// Recompute the kinds and availability codes around the centre `c` (everywhere if `all`); fills uncovered points
@@ -292,7 +329,7 @@ impl Sim {
                     let d = ((x[0] - c[0]).powi(2) + (x[1] - c[1]).powi(2) + (x[2] - c[2]).powi(2)).sqrt();
                     let nk = if d >= r_ex {
                         EVOLVED
-                    } else if matches!(self.p.closure, Closure::E1 { .. }) && d > r_ex - ghost_depth {
+                    } else if self.has_ghosts() && d > r_ex - ghost_depth {
                         GHOST
                     } else {
                         EXCISED
@@ -365,11 +402,146 @@ impl Sim {
                 }
             }
         }
-        if matches!(self.p.closure, Closure::E1 { .. }) {
+        if self.has_ghosts() {
+            if self.grank.len() == self.kind.len() {
+                for &q in &self.ghosts {
+                    self.grank[q] = u32::MAX;
+                }
+            }
             ghosts.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
             self.ghosts = ghosts.into_iter().map(|v| v.1).collect();
         }
+        if let Closure::E4 { k, planes, cubic } = self.p.closure {
+            self.e4_stencils(c, k as usize, planes, cubic);
+        }
         self.centre_mask = c;
+    }
+
+    /// E4: the fill stencils of the ghosts (in fill order) about the centre c; see `Closure::E4`.
+    fn e4_stencils(&mut self, c: [f64; 3], k: usize, planes: bool, cubic: bool) {
+        let np = self.kind.len();
+        if self.grank.len() != np {
+            self.grank = vec![u32::MAX; np];
+        }
+        for (o, &q) in self.ghosts.iter().enumerate() {
+            self.grank[q] = o as u32;
+        }
+        let (n, nz, h) = (self.n, self.nz, self.h);
+        let dims = [n as isize, n as isize, nz as isize];
+        let st = self.strides();
+        let origin = self.origin();
+        self.e4_range.clear();
+        self.e4_terms.clear();
+        self.e4_s0_max = 0.0;
+        let mut terms: Vec<(usize, f64)> = Vec::with_capacity(64 * k);
+        // tricubic Lagrange weights on the nodes 0, 1, 2, 3 at t ∈ [0, 1)
+        let lin = !cubic;
+        let lag = |t: f64| if lin { [1.0 - t, t, 0.0, 0.0] } else { [-(t - 1.0) * (t - 2.0) * (t - 3.0) / 6.0, t * (t - 2.0) * (t - 3.0) / 2.0, -t * (t - 1.0) * (t - 3.0) / 2.0, t * (t - 1.0) * (t - 2.0) / 6.0] };
+        for o in 0..self.ghosts.len() {
+            let g = self.ghosts[o];
+            let xg = self.pos(g);
+            let xi = [xg[0] - c[0], xg[1] - c[1], xg[2] - c[2]];
+            let d = (xi[0] * xi[0] + xi[1] * xi[1] + xi[2] * xi[2]).sqrt();
+            let nrm = [xi[0] / d, xi[1] / d, xi[2] / d];
+            let gi = [(g / (n * nz)) as isize, ((g / nz) % n) as isize, (g % nz) as isize];
+            let ad = (0..3).max_by(|&u, &v| nrm[u].abs().partial_cmp(&nrm[v].abs()).unwrap()).unwrap();
+            let sd: isize = if nrm[ad] >= 0.0 { 1 } else { -1 };
+            let mut s0q = 2usize; // s₀ in units of h/4 (first design)
+            let mut ok = false;
+            while s0q <= 16 {
+                terms.clear();
+                let s0 = s0q as f64 * 0.25 * h;
+                let nodes: Vec<f64> = if planes { (1..=k).map(|j| j as f64 * h / nrm[ad].abs()).collect() } else { (0..k).map(|j| s0 + j as f64 * h).collect() };
+                let mut good = true;
+                'samples: for j in 0..k {
+                    // extrapolation weight of sample j to distance 0
+                    let mut we = 1.0;
+                    for m in 0..k {
+                        if m != j {
+                            we *= (0.0 - nodes[m]) / (nodes[j] - nodes[m]);
+                        }
+                    }
+                    let p = [xg[0] + nodes[j] * nrm[0], xg[1] + nodes[j] * nrm[1], xg[2] + nodes[j] * nrm[2]];
+                    let mut base = [0isize; 3];
+                    let mut sgn = [1isize; 3];
+                    let mut wa = [[0.0; 4]; 3];
+                    for a in 0..3 {
+                        if planes && a == ad {
+                            base[a] = gi[a] + (j as isize + 1) * sd;
+                            sgn[a] = sd;
+                            wa[a] = [1.0, 0.0, 0.0, 0.0];
+                            continue;
+                        }
+                        let f = (p[a] - origin[a]) / h;
+                        if nrm[a] >= 0.0 {
+                            let b = f.floor();
+                            base[a] = b as isize;
+                            sgn[a] = 1;
+                            wa[a] = lag(f - b);
+                        } else {
+                            let b = f.ceil();
+                            base[a] = b as isize;
+                            sgn[a] = -1;
+                            wa[a] = lag(b - f);
+                        }
+                    }
+                    for i0 in 0..4 {
+                        let wi = wa[0][i0];
+                        if wi.abs() < 1e-14 {
+                            continue;
+                        }
+                        for i1 in 0..4 {
+                            let wj = wa[1][i1];
+                            if wj.abs() < 1e-14 {
+                                continue;
+                            }
+                            for i2 in 0..4 {
+                                let wk = wa[2][i2];
+                                if wk.abs() < 1e-14 {
+                                    continue;
+                                }
+                                let ii = [base[0] + sgn[0] * i0 as isize, base[1] + sgn[1] * i1 as isize, base[2] + sgn[2] * i2 as isize];
+                                if (0..3).any(|a| ii[a] < 0 || ii[a] >= dims[a]) {
+                                    good = false;
+                                    break 'samples;
+                                }
+                                let q = ii[0] as usize * st[0] + ii[1] as usize * st[1] + ii[2] as usize;
+                                let kd = self.kind[q];
+                                let avail = kd == EVOLVED || kd == BOUNDARY || (kd == GHOST && self.grank[q] < o as u32);
+                                if !avail {
+                                    good = false;
+                                    break 'samples;
+                                }
+                                terms.push((q, we * wi * wj * wk));
+                            }
+                        }
+                    }
+                }
+                if good {
+                    ok = true;
+                    break;
+                }
+                if planes {
+                    break;
+                }
+                s0q += 1;
+            }
+            if !ok {
+                self.e4_fail += 1;
+                self.fill_short += 1;
+            }
+            self.e4_s0_max = self.e4_s0_max.max(if planes { 1.0 / nrm[ad].abs() } else { s0q as f64 * 0.25 });
+            terms.sort_by_key(|t| t.0);
+            let start = self.e4_terms.len() as u32;
+            for &(q, w) in &terms {
+                let len = self.e4_terms.len() as u32;
+                match self.e4_terms.last_mut() {
+                    Some(last) if last.0 == q && len > start => last.1 += w,
+                    _ => self.e4_terms.push((q, w)),
+                }
+            }
+            self.e4_range.push((start, self.e4_terms.len() as u32));
+        }
     }
 
     /// Background coefficients, sponge and boundary targets at time t.
@@ -486,6 +658,18 @@ impl Sim {
                 }
                 psi[q] = np / den;
                 pi[q] = nq / den;
+            }
+        }
+        if let Closure::E4 { .. } = self.p.closure {
+            for (o, &g) in self.ghosts.iter().enumerate() {
+                let (a, b) = self.e4_range[o];
+                let (mut vp, mut vq) = (0.0, 0.0);
+                for &(q, w) in &self.e4_terms[a as usize..b as usize] {
+                    vp += w * psi[q];
+                    vq += w * pi[q];
+                }
+                psi[g] = vp;
+                pi[g] = vq;
             }
         }
         for &(q, src) in &self.mirror {
@@ -876,6 +1060,30 @@ mod tests {
             eprintln!("{closure:?}: residual (far, near) {res:?}: orders {pf:.2}, {pn:.2}");
             assert!(pf > 3.5, "far order {pf}");
             assert!(pn > 1.0, "near order {pn}");
+        }
+    }
+
+    /// Stage 2b: the ghost fills of E1c and E4 reproduce the exact field at the ghost points at fourth order (cubic
+    /// extrapolation; E4 also tricubic interpolation), and E4 finds its stencils with s₀ ≤ 4h for every ghost.
+    #[test]
+    fn ghost_fill_order() {
+        for closure in [Closure::E1 { k: 4 }, Closure::E4 { k: 4, planes: true, cubic: true }, Closure::E4 { k: 4, planes: false, cubic: true }] {
+            let mut errs = Vec::new();
+            for n in [8usize, 16, 32] {
+                let mut s = Sim::new(params(n, closure));
+                let exact: Vec<(usize, f64, f64)> = s.ghosts.iter().map(|&q| (q, s.psi[q], s.pi[q])).collect();
+                s.prepare(0, 0.0);
+                let e = exact.iter().map(|&(q, a, b)| (s.psi[q] - a).abs().max((s.pi[q] - b).abs())).fold(0.0f64, f64::max);
+                assert_eq!(s.fill_short, 0);
+                errs.push(e);
+                if let Closure::E4 { .. } = closure {
+                    eprintln!("E4 n = {n}: {} ghosts, largest s0 = {} h, {} terms", s.ghosts.len(), s.e4_s0_max, s.e4_terms.len());
+                }
+            }
+            let p1 = (errs[0] / errs[1]).log2();
+            let p2 = (errs[1] / errs[2]).log2();
+            eprintln!("{closure:?}: max ghost error {errs:?}: orders {p1:.2}, {p2:.2}");
+            assert!(p1 > 3.0 && p2 > 3.0, "orders {p1}, {p2}");
         }
     }
 
