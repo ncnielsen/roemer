@@ -333,6 +333,12 @@ that build still used the `minmod` prolongation on refined grids.
   condition set before the runs for this release (at most 12 % and 11 %, and the paper's peak field within 5 %). The
   loss does **not** shrink with resolution here either: the finer grid loses slightly more. It is smaller, not gone,
   and it says nothing yet about the binary (`studies/frontier-bns/results/emag_pcut004/`).
+- **Collisions of boson stars are not validated, and the coarse run file fails.** On 20 December 2026
+  `benchmarks/runs/boson_stars/head_on_soli_adjusted.toml` (finest spacing 0.35, about 11 times coarser than the
+  published run it follows) lost its boson number by t = 63 and stopped with a non-finite state at t = 100.8 of 400.
+  One such star alone, moving at v = 0.1 on the same spacing, does the same, so the collision is not the cause. Whether
+  the grid is to blame is being tested. These runs used the development branch of 0.11, not this release's program.
+  What has been tested of boson stars is their equilibrium and the field equations.
 
 **The release integration test passes** (RTX 4090, 20 December 2026; log `benchmarks/regression/logs/release_0.10.0.log`):
 all 17 quantities are within tolerance. The star collapse (7) and the head-on of two black holes (3) equal their
