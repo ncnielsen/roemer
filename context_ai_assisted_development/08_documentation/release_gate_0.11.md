@@ -241,6 +241,12 @@ for item 2 if the 4090 is held by a production run.
    the same field −1.6 % (+9.6 % before). The criterion, fixed before the first runs, compares with the paper at the same N, whose curves carry an excess of the grid like ours before the
    change. The Author decides: (a) accept 0.11 with the miss stated; (b) a new criterion against the paper's N = 1024 curve, judged by a new run (another seed or N), not by these two;
    (c) return to the old face values, second order for the fluid–gravity coupling. GF31–GF33 and GH1–GH4 passed on the RTX 4090 at 52fe2fb, bit for bit.
+   **Decided by the Author (20 Dec, 09:57): (b). The new criterion, written and pushed before its runs:**
+   - reference: the paper's N = 1024 curves of Fig. S2 (`studies/scalar-induced-gw/reference/fig_s2.csv`), peak 2.591 at A_ζ = 10⁻⁶ and 2.316 at 10⁻³;
+   - measured: the largest Ω_GW/A_ζ² over the shells at k⋆τ = 40π (metric estimator), N = 256, program 52fe2fb, run files `runs/sigw_n256_a1e-6_seed2.toml` and
+     `sigw_n256_a1e-3_seed2.toml`: the old run files with **seed 2** (the next integer; the old runs have seed 1), nothing else changed;
+   - passed if its height is within **10.1 %** (10⁻⁶) and **7.5 %** (10⁻³) of the reference, the tolerances unchanged, and the peak is in the paper's shell k/k⋆ = 1.15, as before;
+   - one seed, no second try. The two runs with seed 1 do not count; their miss stays recorded here, in the guide and in the study's README.
 4. *(Adopted by the Author, 20 Dec 05:32.)* **Cosmology K4 (20 Dec):** the fluid–gravity coupling converges at second order with the present face
    interpolation of the metric; adopt (−1, 7, 7, −1)/12 (measured 4.13 on the processor; CPU + GPU kernel, GF31–GF33,
    the D33 runs again) or ship 0.11 with second order for that coupling, stated in the guide and release notes.
