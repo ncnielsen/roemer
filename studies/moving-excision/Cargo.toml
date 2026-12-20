@@ -1,0 +1,13 @@
+[package]
+name = "moving-excision"
+description = "Moving-excision study (roadmap 2n-b), stages 2a–2c: a massless scalar field on a fixed Kerr–Schild hole (at rest and moving) with excision closures; a model problem, not part of the solver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+rayon = "1"

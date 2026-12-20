@@ -287,7 +287,7 @@ every = 1.0
 
 `roemer check` describes the leakage and its memory, and refuses it without a table, and the `neutrinos` observer
 without it. Without the section a run and its checkpoints are what they were. `[neutrinos]` is a table of the
-[registry](extensions.md#pieces-of-format-2-run-files-the-registry) built into the program (`roemer extensions`
+[registry](extensions.md#pieces-of-run-files-the-registry) built into the program (`roemer extensions`
 lists it with its keys); its state, the optical depths, is the checkpoint section `leakage.tau`.
 Or the two-moment transport (`scheme = "m1"`, after THC_M1; [Neutrinos](neutrinos.md#the-m1-transport)), which
 takes `processes` and its own keys (the leakage's optical-depth keys are refused with it, and the other way round):
@@ -543,7 +543,7 @@ results; `memory_budget_gb` sets the card's memory to plan the tree for (see
 **Pieces from extensions** (since 0.10). A program built with extensions reads more than the tables, kinds and
 observers listed here: an extension can register an `[initial_data] kind`, a top-level table of its own (for
 example one that puts electromagnetic fields on every box) and `[[observe]]` kinds, each with its keys
-([Extending the software](extensions.md#pieces-of-format-2-run-files-the-registry)). `roemer extensions` lists them.
+([Extending the software](extensions.md#pieces-of-run-files-the-registry)). `roemer extensions` lists them.
 Such a file checks, runs, checkpoints, resumes and branches like any other; the extension's tables and initial-data
 keys are part of the checkpoint's identity. A kind, table or key that no piece of the program provides is refused
 when the file is read, with the nearest name: `kind = "puncture"` gives "did you mean 'punctures'?". (Up to 0.9 an

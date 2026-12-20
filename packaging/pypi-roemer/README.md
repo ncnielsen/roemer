@@ -51,17 +51,17 @@ res = nr.load(nr.run("first.toml", out="results"))
 print(res.series["fluid"]["rho_c"])           # the central density over time, as a NumPy array
 ```
 
-`res.attrs` holds the code version and the run file, so every result says how it was made. Add `device = "gpu"`
-under `[evolution]` to run on the graphics card, with the same results to the last bit.
+`res.attrs` holds the code version and the run file, so every result says how it was made. Add `[device]` with
+`kind = "gpu"` to run on the graphics card, with the same results to the last bit.
 
 ## What you can do
 
 | | |
 |---|---|
-| `nr.check(path_or_text)` | check a run file and describe it (levels, points, memory, time step, observers) |
+| `nr.check(path)` | check a run file and describe it: kind, grid, memory, warnings (a `Check`) |
 | `nr.run(path, out="results", device=None)` | run it; started again, it continues from its checkpoint |
 | `nr.load(path)` | read a run's output: `.series` (NumPy arrays) and `.attrs` |
-| `nr.waves(path, mass)` | gravitational waveforms: radiated energy and angular momentum, extrapolated modes and strain |
+| `nr.waves(res, mass)` | gravitational waveforms of a loaded output: radiated energy and angular momentum, extrapolated modes and strain |
 | `nr.version()`, `nr.gpu_available()` | the version, and whether a graphics card can be used |
 
 Run files cover black holes, neutron stars, mesh refinement that follows them, and observers for constraints, waves,

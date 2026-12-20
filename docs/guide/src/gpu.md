@@ -120,7 +120,7 @@ arrays of a step and two boxes at a time), the plan says so and every box stream
 
 ## Choosing
 
-In practice, choosing is a matter of a key or two. In format 2 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-2)).
+In practice, choosing is a matter of a key or two. In format 3 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-3)).
 
 
 | Grid | Use |
@@ -191,5 +191,5 @@ The details:
   beside processor runs (tests use it), `--prepare-ahead never` turns it off; the default is `auto`.
 - A run that resumes from its checkpoint, or is already finished, needs no initial data and gets none prepared.
   An error while preparing a file is reported as that file's failure when its turn comes; the current run goes on.
-- Today this applies to run files read by extensions; format-2 runs solve their (much cheaper) puncture
+- Today this applies to run files read by extensions; format-3 runs solve their (much cheaper) puncture
   data themselves. Extensions opt in through `prepare` and `run_prepared` ([Extensions](extensions.md)).

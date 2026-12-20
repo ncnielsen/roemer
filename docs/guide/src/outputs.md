@@ -59,7 +59,7 @@ These two files let you tell, long afterwards, exactly what produced a result.
   0.10 have `<name>.run` instead, the same in the older `key = value` form.
 - `<name>.provenance.txt` records the program version, the git commit it was built from
   (`-modified` if the source had uncommitted changes) and the run file.
-  The HDF5 outputs of format-2 runs keep the same in their attributes `version` and `git_commit`. A program built
+  The HDF5 outputs of format-3 (and format-2) runs keep the same in their attributes `version` and `git_commit`. A program built
   from a copy without git (a rented machine) does not know its commit: build it with `ROEMER_GIT_COMMIT=<commit>`
   set (since 0.9.1), else `git_commit` is "unknown" and `roemer run` warns when the run starts.
 
@@ -91,7 +91,7 @@ attribute `fluid_budget_pending` holds the counters of the last checkpoint, for 
 ## 3D output and films: the `fields` observer
 
 Numbers tell you what happened; pictures let you see it. A `fields` observer in a
-[format-2 run file](run-files.md#format-2) writes chosen fields on the grid, every refinement box, at regular
+[format-3 run file](run-files.md#format-3) writes chosen fields on the grid, every refinement box, at regular
 times, in a form ParaView and VisIt open directly (XDMF + HDF5). Here is one with every key:
 
 ```toml

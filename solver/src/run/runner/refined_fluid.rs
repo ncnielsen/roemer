@@ -291,6 +291,8 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
 }
 
 #[cfg(test)]
+mod emag_diagnosis;
+#[cfg(test)]
 mod tests;
 
 /// The positions the boxes follow: the stars' tracked centres, the one nearest to the horizon's centroid replaced by

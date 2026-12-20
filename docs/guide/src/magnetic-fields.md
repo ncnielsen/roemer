@@ -4,6 +4,10 @@ Since 0.10 the cell-centred fluid of [refined runs](fluids.md#stars-on-refined-g
 ideal general-relativistic magnetohydrodynamics (GRMHD), with the field kept divergence-free to round-off on every
 box of the refinement tree. It is turned on in the run file with `[fluid] mhd = true`.
 
+**Read this first:** in the one full comparison with a published magnetised merger, the growth and the size of the
+magnetic energy did **not** agree with the paper. See [Known limitations of release
+0.10](validation.md#known-limitations-of-release-010).
+
 ## Why these methods
 
 The frontier study of 0.10 reproduces the magnetised binary neutron star of Wen, Kalinani, Chabanov, Campanelli,
@@ -114,7 +118,7 @@ and halfway between two the cubic Lagrange polynomial through the four nearest p
 along an edge's own direction the edge values are line averages, and the two child edges take A(pc) ∓ ⅛(A(pc + 1) −
 A(pc − 1)), the averages over the two halves of the parabola through the three parent averages (exact for
 quadratics). The two child edges along a parent edge average to it, so the flux through every parent face is the sum
-over the child faces tiling it. Before 0.10.x the vertex directions were linear (the mean of two); where the four
+over the child faces tiling it. Where the four
 parent vertices would leave the parent box the linear weights are kept. ∇·B̃ = 0 on the child to round-off does not
 depend on these weights (B̃ is the curl of A), and the interface flux is set by the restriction. After the child's two steps the
 parent's edges and vertices under its active region take the child's: A_k the mean of the two child edges along the
@@ -128,8 +132,7 @@ held and prolong the rest from the new parent.
 On level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active region after every stage, as
 IllinoisGRMHD does (Etienne et al. 2015, sec. 3.5, eqs. 39–40: E_{i+1} = 2E_i − E_{i−1}, the innermost ghost layer
 first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `a_outer = "fixed"` holds them at their initial
-values instead (the behaviour before 0.10.x; the fluid's ghost cells on level 0 are held at the atmosphere either
-way).
+values instead (the fluid's ghost cells on level 0 are held at the atmosphere either way).
 
 ## In a run file
 
