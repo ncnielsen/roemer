@@ -84,21 +84,17 @@ Work for release 0.11 on the branches `feat/gh-excision`, `feat/sgb` and `feat/c
 - Study run files `studies/scalar-induced-gw/runs/` in format 3.
 
 ### Fixed
-- FUKA import with a table: data of `grhayl_eos_tabulated` could be refused ("not the same equation of state") though the
-  tables agree. GRHayL's lookup takes the nearest density node, and at the middle of a density cell round-off in FUKA's
-  density decides which; at a kink of the slice the two differ by several per cent in p, and many points lie exactly
-  there. Within 1e-9 cells of the middle either node is now accepted. In the frontier study's data (APRLDP) these were
-  312 of 279 222 points, all within 2.5e-11 cells of a middle; the largest difference is now 3.0e-7 (it was 4.3e-2).
-
-## [Unreleased]
-
-### Fixed
 - Refined fluids: the MC prolongation's fall-back has one more step. Where the parent's value leaves a child without
   primitives too (in the child's metric), all the prolonged children of that parent go back to their minmod values,
   and the recovery's own rules act on them as with `prolongation = "minmod"`. The run of 0.10.0's known limitation, a
   compact star at v = 0.15 with `rho_atm = 1e-12`, stopped at t = 0 and now runs. Processor and GPU bit for bit.
   Runs with the MC prolongation in which this happens give slightly different numbers from 0.10.0, also where 0.10.0
   ran through, because a repaired parent value is replaced by repaired minmod values.
+- FUKA import with a table: data of `grhayl_eos_tabulated` could be refused ("not the same equation of state") though the
+  tables agree. GRHayL's lookup takes the nearest density node, and at the middle of a density cell round-off in FUKA's
+  density decides which; at a kink of the slice the two differ by several per cent in p, and many points lie exactly
+  there. Within 1e-9 cells of the middle either node is now accepted. In the frontier study's data (APRLDP) these were
+  312 of 279 222 points, all within 2.5e-11 cells of a middle; the largest difference is now 3.0e-7 (it was 4.3e-2).
 
 ## [0.10.0] — 2026-12-20
 
