@@ -10,6 +10,8 @@ Niels Christian Nielsen, the sole author; call him "the Author" in study texts.
 - The laptop has 8 threads; helpers there wait on compiling and testing. iconia has 32 threads and 122 GB.
 - **This (iconia) session hosts the heavy coding helpers**: physics modules, ports, convergence tests — work whose
   time goes to `cargo build` and tests.
+- **Every study has its own website page and at least one film where it makes sense** (D39, D40): give a study's run
+  files a `fields` observer before the first run. The laptop session renders films and writes pages.
 - **Questions to the Author go through the main session** (the Author, 20 Dec 2026). Do not ask the Author in your own
   session, and do not wait there for a yes. Post the question in `coordination.md` with "QUESTION FOR THE AUTHOR", the
   options, your recommendation, and what is blocked until the answer; go on with other work. The main session asks and

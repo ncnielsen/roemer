@@ -31,7 +31,8 @@ studies/<name>/
 2. Put user-facing material on the website under Studies (`studies.html`), with its own tab strip: every study has
    its own page and an entry in the studies list, from its start, whatever its kind or status (the Author, 20 Dec
    2026, D39).
-3. Plan films: where it makes sense and is possible, a study's runs include plane or 3D output for animations, rendered
+3. At least one film per study where it makes sense (D40, the Author, 20 Dec 2026); if none does, say why in the
+   study's README. Plan it before the first run: the runs include plane or 3D output for animations, rendered
    for the website with a caption that says what the viewer sees (as Studies 2 and 3).
 4. A study never changes the software's behaviour: software changes go through the software's tests
    and the bit-for-bit regression gate.
