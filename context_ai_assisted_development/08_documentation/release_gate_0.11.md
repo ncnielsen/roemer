@@ -84,7 +84,7 @@ marked as such; moving excision is the study 2n-b, after 0.12.
 - **CPU = GPU.** GH2–GH4 exercise excision (both schemes; the shift term in GH4).
 - **Gaps.**
   1. **Run 20 Dec (iconia).** `excised_black_holes_three_resolutions` now uses the shift term (dissipation 0.5); h = 0.4, 0.2, 0.1M, t = 5M.
-     At rest: error orders 2.4, 3.8, ‖C‖ 4.3, 4.1. Moving, v = 0.1: error 2.5, 2.6, ‖C‖ 0.6, 1.8 (simple excision is first to second order for a moving hole).
+     At rest: error orders 2.4, 3.8, ‖C‖ 4.3, 4.1. At rest with h = 0.2, 0.1, 0.05M (half-width 3.2M): 3.6, 3.9, ‖C‖ 4.2, 4.1. Moving, v = 0.1: error 2.5, 2.6, ‖C‖ 0.6, 1.8 (simple excision is first to second order for a moving hole).
      **A moving hole is not stable at fine spacing, with the term either:** to 50M on the card it is not finite at 39M (h = 0.2M, v = 0.1), 15M (0.1M, v = 0.1),
      33M (v = 0.05), 49M (v = 0.02); v = 0 completes; h = 0.4M completes. In the test (exact outer band, exact centre) h = 0.05M is not finite at 4.25M,
      so it is not the following of the horizon or the outer boundary. Table in the guide, "Moving black holes are open". The scope

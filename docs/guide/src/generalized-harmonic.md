@@ -140,6 +140,7 @@ Tests in `solver/src/gh/tests.rs` (run with `cargo test --release -p numerical-r
 | A run file end to end (two levels, excision following the horizon) | horizon found, M_irr = 1 to 1% |
 | Another kernel (scalar wave) on the same grids | order 4 |
 | The shift term, h = 0.4M, 0.2M, 0.1M, dissipation 0.5, t = 5M | error 4.3·10⁻⁵ → 8.3·10⁻⁶ → 5.8·10⁻⁷ (order 2.4, 3.8), ‖C‖ 1.5·10⁻³ → 7.5·10⁻⁵ → 4.4·10⁻⁶ (4.3, 4.1) |
+| The same at rest on a cube of half-width 3.2M, h = 0.2M, 0.1M, 0.05M | error 1.2·10⁻⁵ → 9.7·10⁻⁷ → 6.4·10⁻⁸ (order 3.6, 3.9), ‖C‖ 1.6·10⁻⁴ → 9.1·10⁻⁶ → 5.1·10⁻⁷ (4.2, 4.1) |
 | The same for a hole moving with v = 0.1 (simple excision, shift term, dissipation 0.5) | error 8.8·10⁻³ → 1.6·10⁻³ → 2.6·10⁻⁴ (order 2.5, 2.6), ‖C‖ 3.9·10⁻² → 2.5·10⁻² → 6.9·10⁻³ (0.6, 1.8); on a smaller cube at h = 0.05M not finite at t = 4.25M |
 | GPU (GH1–GH4, `--features emulate`): channel, excised boosted Kerr (both excision schemes, damped-wave gauge), three-level tree with a box move | bit for bit |
 
