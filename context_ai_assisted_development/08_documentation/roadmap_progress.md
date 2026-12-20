@@ -991,6 +991,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-20 17:50: 0.11 cosmology, judged run 2 (A = 1e-3, seed 2): PASSED, peak 2.209 against 2.316, -4.6 % (7.5 % allowed). Both judged runs pass the new criterion (N = 1024 curves); against the old one (N = 256) they would miss by -11.0 % and -11.3 %. All four runs lie below the finest curves. 0.11 waits for the card queue of tonight only (GF34, golden_gpu, the whole GPU suite, the integration test on b9208f8).
 - 2026-12-20 16:39: 0.11: the first judged cosmology run (A = 1e-6, seed 2) passes the criterion fixed beforehand: peak 2.539 against the paper's N = 1024 curve 2.591, -2.0 % (10.1 % allowed). Against the old reference (N = 256) it would miss: -11.0 %. release-0.11 (b9208f8) prepared and pushed, its suites started.
 - 2026-12-20 16:27: the Author: adaptive refinement with fluids goes on the roadmap (3d-b) with no special priority.
 - 2026-12-20 15:35: **0.10.0 PUBLISHED** (crates.io 15:30, six crates; PyPI numerical-relativity and roemer; tag v0.10.0; guide and website live, film of the merger included). Installed from scratch with cargo and pip: both report 0.10.0. The fix's card tests: GF10 1/1, fluid_tree 40/40, golden 19/19. The release says plainly that G2 and G4 failed (the Author's decision of today).
