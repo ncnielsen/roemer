@@ -2,7 +2,7 @@
 # Stage 2c judged runs (README, "Runs"), for the 32-thread machine. Every judged closure on M/12, M/16, M/24 at v = 0
 # and v = 0.3, the stationary field (runs_stationary/) and the shell (runs/), to T_END (default 200M on every grid);
 # E1c moving as a reference. At rest F3' never acts and E5h is E5, so the at-rest runs are e1c-f3 and e5 only.
-# Runs that blow up stop at error > 1e3 and free their slot.
+# Runs that blow up stop (max error > 1e3 or energy-like norm > 1) and free their slot.
 #
 #   sh studies/moving-excision/results/stage2c/run_all.sh [THREADS] [THREADS_PER_RUN] [T_END]
 #

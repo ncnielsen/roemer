@@ -97,8 +97,10 @@ fn main() {
                     f.write_all(&f64::to_le_bytes(v)).unwrap();
                 }
             }
-            if !d.out_max.is_finite() || d.out_max > 1e3 {
-                status = "stopped: error above 1e3 or not finite";
+            // stage 2c also stops at an energy-like error norm above 1 (the stationary error is ~1e-8; a blown-up run can
+            // saturate below max |e| = 1e3, as the trial of E5h + F3' did at E ~ 1e5, and would hold a thread to 200M)
+            if !d.out_max.is_finite() || d.out_max > 1e3 || !d.energy.is_finite() || d.energy > 1.0 {
+                status = "stopped: error above 1e3, energy-like norm above 1, or not finite";
                 break;
             }
         }
