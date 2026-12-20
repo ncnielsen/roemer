@@ -19,6 +19,11 @@ shortest grid's run, at least 30M) both stationary orders (L2 outside 2.5M and e
 and the shell self-convergence >= 3 at 50M and later where all three grids reached that time. The L2 error outside
 2.5M is read at the three-grid times as the time-RMS over the window [t - 10M, t] (the far error is small and
 noisy: stage 2b's finest grid was still settling at 25M); the energy norm both pointwise and as that RMS.
+
+Four states of a run, from the runner's closing line in the CSV: completed; blew up ("stopped: ..."); stopped by us (no
+closing line: the process was ended from outside, so the run is neither stable to that time nor a failure); not run.
+A closure fails if any run of it blew up, or completed with growth or an order below 3; it passes only if every run
+completed and met the measures; otherwise it is undecided.
 """
 import os
 
@@ -134,10 +139,13 @@ def rms_window(d, idx, t, w=10.0):
 
 
 def stability(d, st):
+    """(True stable / False failed / None undecided, text)."""
     if d is None:
         return None, "not run"
+    if st.startswith("stopped"):
+        return False, f"blew up at {d[-1, 0]:.0f}M"
     if not st.startswith("completed"):
-        return False, st.split(";")[0]
+        return None, f"stopped by us at {d[-1, 0]:.0f}M"
     T = round(d[-1, 0])
     a, b = at(d, T / 2), at(d, T)
     ok = b[4] <= 2 * a[4] and b[5] <= 2 * a[5]
@@ -163,7 +171,9 @@ def main():
                         continue
                     if not st.startswith("completed"):
                         last = d[-1]
-                        print(f"| {tag} | {v} | M/{n} | **{st.split(';')[0]}** (E = {last[4]:.2e}) | | | | | | | | | | |")
+                        txt = stab[(kind, c, v, n)][1]
+                        txt = f"**{txt}**" if st.startswith("stopped") else txt
+                        print(f"| {tag} | {v} | M/{n} | {txt} (E = {last[4]:.2e}, max e_psi {last[5]:.2e}) | | | | | | | | {int(last[8])} | {int(last[9])} | {int(last[12])} |")
                         continue
                     T = round(d[-1, 0])
                     a, b = at(d, T / 2), at(d, T)
@@ -212,19 +222,21 @@ def main():
                 print(f"| {c} | {v} | {t} | {r[0]:.2e} | {r[1]:.2e} | {fmtp(r[2])} |")
     print()
     print("## Outcome by the rule (judged closures; stable on all three grids at both speeds with order >= 3)\n")
-    passed = []
+    verdict = {}
     for c in JUDGED:
-        why = []
-        for v in VS:
-            for n in NS:
-                ok, txt = stab[("stationary", c, v, n)]
-                if not ok:
-                    why.append(f"v = {v}, M/{n}: {txt}")
+        why, open_ = [], []
+        for kind in ["stationary", "shell"]:
+            for v in VS:
+                for n in NS:
+                    ok, txt = stab[(kind, c, v, n)]
+                    if ok is False:
+                        why.append(f"{kind}, v = {v}, M/{n}: {txt}")
+                    elif ok is None:
+                        open_.append(f"{kind}, v = {v}, M/{n}: {txt}")
         for v in VS:
             ts = sorted(t for (i, cc, vv, t) in orders_at if i == 4 and cc == c and vv == v and t >= 30)
             if not ts:
-                why.append(f"v = {v}: no three-grid time >= 30M")
-                continue
+                open_.append(f"v = {v}: no three-grid time >= 30M, orders not tested")
             for t in ts:
                 p_e = orders_at[(4, c, v, t)]
                 p_l = orders_at.get((1, c, v, t))
@@ -232,18 +244,21 @@ def main():
                 if not all(np.isfinite(x) and x >= 3.0 for x in need):
                     why.append(f"v = {v}, t = {t}: orders (energy finest, LSQ, RMS finest, RMS LSQ; L2 RMS finest, LSQ) = " + ", ".join(fmtp(x) for x in need))
             for t in [50, 100, 200]:
-                if (c, v, t) in sc and not (np.isfinite(sc[(c, v, t)]) and sc[(c, v, t)] >= 3.0):
+                if (c, v, t) not in sc:
+                    open_.append(f"v = {v}: no shell self-convergence at {t}M")
+                elif not (np.isfinite(sc[(c, v, t)]) and sc[(c, v, t)] >= 3.0):
                     why.append(f"v = {v}: shell self-convergence {fmtp(sc[(c, v, t)])} at {t}M")
-        if why:
-            print(f"- **{c}: fails** — " + "; ".join(why[:6]) + (f"; and {len(why) - 6} more" if len(why) > 6 else ""))
-        else:
-            print(f"- **{c}: passes**")
-            passed.append(c)
+        verdict[c] = "fails" if why else "undecided" if open_ else "passes"
+        print(f"- **{c}: {verdict[c]}** - " + "; ".join(why if why else open_))
     print()
+    passed = [c for c in JUDGED if verdict[c] == "passes"]
+    undecided = [c for c in JUDGED if verdict[c] == "undecided"]
     if passed:
         print(f"**Outcome: the Cartesian route** ({', '.join(passed)} stable on all three grids at both speeds with order >= 3).")
+    elif undecided:
+        print(f"**Outcome: open** ({', '.join(undecided)} undecided: runs missing or stopped by us).")
     else:
-        print("**Outcome: the fallback (comoving shells)** — no judged closure is stable on all three grids at both speeds with order >= 3.")
+        print("**Outcome: the fallback (comoving shells)**: every judged closure failed.")
     plot(data)
 
 

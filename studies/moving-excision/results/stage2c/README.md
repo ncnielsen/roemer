@@ -98,7 +98,7 @@ E1c moving (`e1c`) is run again to the longer end times as a reference, not judg
 | run | energy-like norm E at 1, 2, 3M | outcome |
 |---|---|---|
 | E1c, v = 0.3 (reference; stage 2a's numbers to every digit) | 1.5, 2.0, 3.0 ×10⁻⁸ | steady (stage 2a: stable to 200M) |
-| E5, v = 0 | 6.9, 7.6, 5.5 ×10⁻¹⁰ | steady, 20–50 times below E1c (the copy is exact for a stationary field at rest) |
+| E5, v = 0 | 6.9, 7.6, 5.5 ×10⁻¹⁰ | steady; 8, 18 and 41 times below E1c at rest in E, so 3–6 times in √E (the copy is exact for a stationary field at rest). *Corrected after the runs: this said 20–50 times, against E1c moving* |
 | E5, v = 0.03 | 3.3×10⁻⁶, 3.1×10⁻⁵, 1.5×10⁻⁴ | growing |
 | E5, v = 0.1 | 5.0×10⁻⁵, 8.5×10⁻⁴, 1.6×10⁻² | growing |
 | E5, v = 0.2 | 4.6×10⁻⁴, 0.27, 1.1×10² | blowing up |
@@ -154,6 +154,106 @@ copies, the copies not one way at the last mask update, the F3' fills so far) an
 5. **Gate 2c outcome: the fallback (comoving shells)**, now binding. Chance that any judged closure passes: under one in
    twenty (every judged combination blew up moving in an M/12 trial).
 
-## Results
+## Results [checked]
 
-(The runs are made on the 32-thread machine; results, plots and the gate follow here.)
+Run 20 Dec 2026 from 06:56 (`run_all.sh` at 31f834c, 24 single-threaded runs at a time). **The Author had the remaining
+runs stopped shortly after 08:00**, because every judged closure had by then blown up with the moving hole on at least one
+grid and no further run could change the outcome. M/24 took 1050 s per M at rest and about 1400 s per M moving, so the
+planned 200M would have taken two to three days more. 44 of the 48 runs had started: 20 blew up, 24 were stopped by us,
+none reached 200M. "Stopped by us at t" below says only that the run was ended from outside at that time: it is neither
+stable to t nor a failure.
+
+Analysis: `python3 tools/stage2c_orders.py` (full output in `tables.md`; plots `stationary_energy.png`,
+`stationary_error.png`). The script first counted a run without a closing line as failed; corrected before this write-up, it
+now keeps "blew up", "stopped by us" and "not run" apart, and calls a closure failed only for a blow-up, growth or a
+measured order below 3. Fed stage 2b's E1c runs it still gives stage 2b's orders. The 20 blow-ups in the CSVs are the 20 in
+`log.txt`. Where a run repeats an earlier one (E1c of stages 2a and 2b at rest and moving on all three grids; the M/12
+trials of E5 and E5h), the diagnostics agree in every printed digit over the common times.
+
+### Moving hole (v = 0.3): where each closure blew up
+
+Time of the stop by the runner's criterion (max |e_ψ| > 10³ or E > max(1, 1000 E(0)), tested every 1M); E is the
+energy-like norm at that time.
+
+| closure | field | M/12 | M/16 | M/24 |
+|---|---|---|---|---|
+| E1c + F3' | stationary | **blew up, 2M** (E = 15) | **blew up, 2M** (2.7×10⁴) | **blew up, 2M** (6.1×10¹²) |
+| E1c + F3' | shell | stopped by us at 0M | **blew up, 3M** (9.8×10¹²) | **blew up, 2M** (6.8×10¹²) |
+| E5 | stationary | **blew up, 2M** (44) | **blew up, 2M** (2.3×10³) | **blew up, 2M** (2.1×10⁷) |
+| E5 | shell | not run | **blew up, 3M** (2.6×10⁸) | **blew up, 2M** (1.1×10⁸) |
+| E5 + F3' | stationary | **blew up, 2M** (3.3×10²) | **blew up, 2M** (7.3×10⁴) | **blew up, 2M** (1.4×10¹⁰) |
+| E5 + F3' | shell | not run | **blew up, 2M** (1.7×10⁵) | **blew up, 2M** (1.7×10¹⁰) |
+| E5h | stationary | stopped by us at 14M (0.17) | **blew up, 13M** (90) | stopped by us at 2M (5.8×10⁻¹⁰) |
+| E5h | shell | stopped by us at 11M (85) | **blew up, 6M** (8.6×10⁴) | stopped by us at 2M (28) |
+| E5h + F3' | stationary | **blew up, 14M** (1.8) | **blew up, 10M** (2.4) | stopped by us at 2M (1.9×10⁻⁸) |
+| E5h + F3' | shell | stopped by us at 11M (5.0×10³) | **blew up, 6M** (8.7×10⁴) | stopped by us at 2M (28) |
+| E1c (reference) | stationary | stopped by us at 14M (5.7×10⁻⁸) | stopped by us at 16M (7.4×10⁻⁹) | stopped by us at 2M (4.5×10⁻¹⁰) |
+| E1c (reference) | shell | stopped by us at 7M (12) | stopped by us at 14M (2.5) | stopped by us at 2M (28) |
+
+- E1c + F3', E5 and E5 + F3' are many orders of magnitude worse on each finer grid at the same time (stationary field, 2M).
+- E5h on M/12 was stopped at E = 0.17, three million times E1c's value and growing a hundredfold per M; the trial, identical
+  up to there, passed the criterion at 15M (E = 36). In the judged set its failure rests on M/16, where both fields blew up.
+- On M/24 neither E5h nor E5h + F3' was decided.
+
+### At rest (v = 0)
+
+F3' never acts and E5h is E5, so two closures were run. All were stopped by us; none blew up.
+
+| closure | field | M/12 | M/16 | M/24 |
+|---|---|---|---|---|
+| E1c (+ F3') | stationary | to 16M (E = 5.4×10⁻⁸) | to 20M (8.3×10⁻⁹) | to 3M (1.4×10⁻¹⁰) |
+| E1c (+ F3') | shell | not run | to 6M | to 3M |
+| E5 | stationary | to 15M (8.2×10⁻¹⁰) | to 20M, **growing** (3.3×10⁻⁷) | to 3M (1.8×10⁻¹²) |
+| E5 | shell | not run | to 6M | to 3M |
+
+**E5 also grows at rest on M/16**, which no trial had shown. E stays near 7×10⁻¹¹ to 9M, then rises from 8.6×10⁻¹¹ at
+10M to 6.8×10⁻¹⁰ at 14M and 3.3×10⁻⁷ at 20M: a steady exponential of rate about 1.0/M in E (0.5/M in the field) over the
+last 6M, with no sign of levelling. From 17M on it is above E1c's. On M/12 the trial was steady to 30M, so the growth appears
+on refinement. On M/24 the run ended at 3M, too early to see it. Before the growth, E5's error is 3 to 8 times below E1c's in
+√E.
+
+This is the scalar testbed (a = 0.7, a sphere at 1.3M), not the solver, whose copies are used at spin 0.99M with a
+spheroid. But it is the same copy rule at rest, steady on one grid and growing on the next finer one after more than 10M,
+so short runs or a single grid can't show that the rule is stable.
+
+### Orders
+
+**None measured.** The measures start at the three-grid time 30M (25M for the table) and the M/24 runs ended at 2–3M; no
+shell run reached 50M. The at-rest order of E1c (3.3–3.4) is stage 2b's, whose runs these repeat digit for digit.
+
+### Gate 2c: the outcome by the rule
+
+The rule asks for a closure stable on all three grids at both speeds with order ≥ 3, so one blow-up on one grid decides
+against a closure, whatever the stopped runs would have done.
+
+| closure | decided by | outcome |
+|---|---|---|
+| E1c + F3' | blow-up moving on M/12, M/16, M/24 | fails |
+| E5 | blow-up moving on M/12, M/16, M/24 | fails |
+| E5 + F3' | blow-up moving on M/12, M/16, M/24 | fails |
+| E5h | blow-up moving on M/16 (both fields) | fails |
+| E5h + F3' | blow-up moving on M/12 (stationary) and M/16 (both fields) | fails |
+
+**No closure is stable on all three grids with order ≥ 3 → the fallback: comoving spherical shells.** Stage 2c was the last
+round, so this is **binding**; there are no further rounds on the Cartesian route.
+
+**Next step:** draft 2 of [`docs/plan.md`](../../docs/plan.md), the plan of the comoving shells (not written here). Its risks
+must include the shells' time step: the angular spacing r·Δθ at small r is far below the Cartesian h and limits the step, so
+the cost estimate must include that step or local time stepping (plan, Sec. 5, "The fallback's own costs").
+
+For the record: E1c with the kept ghost value is the only closure of stages 2a–2c that has not failed by instability when
+moving (stage 2b: 200M on M/12 and M/16, 30M on M/24). It failed on its order (2.5–2.9).
+
+### The predictions, judged
+
+1. E1c + F3' blows up moving on all three grids, faster on finer ones: **confirmed** (2M on each, stationary field; E at 2M
+   rising from 15 to 6×10¹²). At rest it is E1c: **confirmed** (identical to stages 2a and 2b as far as run); the order at
+   rest was **not tested** anew.
+2. E5 and E5 + F3' blow up moving on all three grids within 5M, faster on finer ones: **confirmed** (2M). E5 stable at rest
+   on all three grids: **refuted on M/16** in substance (exponential growth from about 10M; the run was stopped at 20M, so
+   the formal measure at 200M was not taken), **not tested** on M/24. Errors far below E1c's at rest: **confirmed only
+   before the growth**. Order ≥ 3 at rest: **not tested**.
+3. E5h and E5h + F3' blow up moving on all three grids before 50M, finer grids earlier: **confirmed on M/12 and M/16** (14M
+   then 10M with F3'; for E5h, 15M in the M/12 trial then 13M), **not tested on M/24**.
+4. E1c moving stable to 200M on all three grids, finest-pair energy order below 3: **not tested** (stopped at 14, 16 and 2M).
+5. Gate 2c gives the fallback: **confirmed**.
