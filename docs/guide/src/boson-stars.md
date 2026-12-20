@@ -1,9 +1,17 @@
 # Boson stars: the complex scalar field
 
-Since release 0.10 (roadmap 5i) a complex scalar field is built-in matter, and boson stars, its self-gravitating
+A complex scalar field is built-in matter, and boson stars, its self-gravitating
 equilibrium solutions, are a kind of initial data: single stars, boosted stars and binaries, on the processor
 and on the graphics card (bit for bit). The run-file kind `boson_star` and the observer `noether` are entries of the
 run-file registry, built in ([Extending the software](extensions.md#built-in-pieces-with-build-functions-boson-and-proca-stars)).
+
+> **Known limitation.** Collisions of boson stars are not validated, and the coarse run file fails. On 20 December 2026
+> `benchmarks/runs/boson_stars/head_on_soli_adjusted.toml` (finest spacing 0.35, about 11 times coarser than the
+> published run it follows) lost its boson number by t = 63 and stopped with a non-finite state at t = 100.8 of 400.
+> One such star alone, moving at v = 0.1 on the same spacing, does the same, so the collision is not the cause. The
+> grid is: at a spacing of 0.233 the lone star loses 0.12 % of its boson number by t = 42, against about 3 % at 0.35.
+> No comparison at the published run's own resolution has been made. These runs used a development build of 0.11.
+> What has been tested of boson stars is their equilibrium and the field equations.
 
 ## Conventions
 
@@ -100,9 +108,9 @@ generalisation of Evstafyeva et al. 2023 is an open item).
 ## In code
 
 ```rust,no_run
-use numerical_relativity::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
-use numerical_relativity::complex_scalar::{ComplexScalarField, Potential, noether_charge};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
+use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential, noether_charge};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
 
 let star = Arc::new(BosonStar::solve(Potential::Mini, 0.05, SolveOptions::default()).unwrap());

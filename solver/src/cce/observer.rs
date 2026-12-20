@@ -10,8 +10,8 @@
 
 use super::swsh::Grid;
 use super::worldtube::{columns, pack};
-use crate::refinement_tree::RefinedTree;
-use crate::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs, ObserverEntry, Registry, SystemKind};
+use crate::mesh::refinement_tree::RefinedTree;
+use crate::run::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs, ObserverEntry, Registry, SystemKind};
 use crate::run::{ObserveCx, Observer, SystemView};
 
 const KEYS: &[KeySpec] = &[
@@ -22,14 +22,14 @@ const KEYS: &[KeySpec] = &[
 
 /// Register the observer (in the built-in registry).
 pub fn register(r: &mut Registry) -> Result<(), String> {
-    r.observer(ObserverEntry {
+    Ok(r.observer(ObserverEntry {
         kind: "cce_worldtube",
         keys: KEYS,
         systems: &[SystemKind::VacuumTree, SystemKind::FluidTree],
         requires: &[],
         doc: "the metric on a worldtube for Cauchy-characteristic extraction (roemer cce)",
         build: Some(build),
-    })
+    })?)
 }
 
 struct CceWorldtube {
@@ -79,7 +79,7 @@ impl Observer for CceWorldtube {
 pub fn sample_tree(tree: &RefinedTree, centre: [f64; 3], radius: f64, grid: &Grid) -> Result<[Vec<f64>; 20], String> {
     let pts: Vec<[f64; 3]> = grid.unit_vectors().iter().map(|n| [centre[0] + radius * n[0], centre[1] + radius * n[1], centre[2] + radius * n[2]]).collect();
     // the finest box that holds every point with the margin of the stencils (interpolation ±2, differences ±2)
-    let fits = |g: &crate::z4c_grid::Z4cGrid, origin: [f64; 3]| {
+    let fits = |g: &crate::spacetime::z4c_grid::Z4cGrid, origin: [f64; 3]| {
         let (n, h) = (g.n(), g.h());
         g.dims() == [n, n, n]
             && pts.iter().all(|x| {
@@ -100,7 +100,7 @@ pub fn sample_tree(tree: &RefinedTree, centre: [f64; 3], radius: f64, grid: &Gri
 }
 
 /// [`sample_tree`] on one box (centred at `origin`).
-pub fn sample_grid(g: &crate::z4c_grid::Z4cGrid, origin: [f64; 3], centre: [f64; 3], radius: f64, grid: &Grid) -> [Vec<f64>; 20] {
+pub fn sample_grid(g: &crate::spacetime::z4c_grid::Z4cGrid, origin: [f64; 3], centre: [f64; 3], radius: f64, grid: &Grid) -> [Vec<f64>; 20] {
     use rayon::prelude::*;
     let (n, h) = (g.n(), g.h());
     let units = grid.unit_vectors();
@@ -108,7 +108,7 @@ pub fn sample_grid(g: &crate::z4c_grid::Z4cGrid, origin: [f64; 3], centre: [f64;
         .par_iter()
         .map(|nv| {
             let x: [f64; 3] = std::array::from_fn(|a| centre[a] + radius * nv[a] - origin[a]);
-            let st: Vec<(usize, [f64; 4])> = (0..3).map(|a| crate::sphere::axis_stencil(x[a], n, h).expect("checked")).collect();
+            let st: Vec<(usize, [f64; 4])> = (0..3).map(|a| crate::analysis::sphere::axis_stencil(x[a], n, h).expect("checked")).collect();
             let mut acc = [0.0; 20];
             for i in 0..4 {
                 for j in 0..4 {

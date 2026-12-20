@@ -26,7 +26,6 @@ from __future__ import annotations
 import dataclasses
 import logging
 import os
-import warnings
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -77,7 +76,8 @@ class RunFileError(RoemerError, ValueError):
 
 
 class DeviceError(RoemerError, ValueError):
-    """A device that cannot be used: ``device="gpu"`` without a GPU, or an unknown device."""
+    """A device that cannot be used: ``device="gpu"`` without a GPU, an unknown device, or a GPU stepper that cannot be
+    made (memory, the driver)."""
 
 
 class InitialDataError(RoemerError, RuntimeError):
@@ -100,8 +100,9 @@ class WaveformError(RoemerError, ValueError):
     """A ``waves`` series that cannot be analysed."""
 
 
-# The compiled core raises one exception, _core.CoreError(kind, message). Until the core has an error type (interface
-# review B5) the kind of a failed run is read from its message (checkpoint, initial data, device; the rest RunError).
+# The compiled core raises one exception, _core.CoreError(kind, message); the kind is that of the core's error
+# (numerical_relativity::Error, one per variant: RunFile and Eos "run_file", InitialData, Checkpoint, Device, Output,
+# Waveform, Extension "extensions"; Numerics and the rest "run"). Kinds without a class here raise RoemerError.
 _ERRORS = {
     "run_file": RunFileError,
     "device": DeviceError,
@@ -126,7 +127,7 @@ def _errors() -> Iterator[None]:
 
 
 def version() -> str:
-    """The software's version, e.g. ``"0.10.0"``."""
+    """The software's version, e.g. ``"0.11.0"``."""
     return _core.version()
 
 
@@ -151,8 +152,8 @@ def _missing(p: Path) -> FileNotFoundError:
 def _read_run_file(path, text: Optional[str], name: Optional[str], caller: str) -> Tuple[str, str]:
     """``(text, name)`` of a run file given as a path or with ``text=``.
 
-    A string as the path that holds the text itself (a newline, or an ``=`` and no such file) is still read as the
-    text, with a :class:`DeprecationWarning` (until 0.11).
+    A string as the path that holds the text itself (a newline, or an ``=`` and no such file) raises a
+    :class:`TypeError` that names ``text=`` (until 0.10 it was read as the text).
     """
     if text is not None:
         if path is not None:
@@ -169,13 +170,7 @@ def _read_run_file(path, text: Optional[str], name: Optional[str], caller: str) 
     if "\n" not in s and Path(s).is_file():
         return Path(s).read_text(), name or Path(s).stem
     if "\n" in s or "=" in s:
-        warnings.warn(
-            f"{caller}(): a run file's text as the first argument is deprecated (removed in 0.11); "
-            f"use {caller}(text=...)",
-            DeprecationWarning,
-            stacklevel=3,
-        )
-        return s, name or "run"
+        raise TypeError(f"{caller}(): the first argument is a path; give a run file's text with {caller}(text=...)")
     raise _missing(Path(s))
 
 
@@ -214,7 +209,7 @@ class Check:
         file).
     description:
         The description ``roemer check`` prints: levels, points, memory, time step, observers. ``str(check)`` is
-        ``"format 2: " + description``, the string :func:`check` returned before 0.10.
+        ``format + ": " + description`` (``"format 3: …"``), the string :func:`check` returned before 0.10.
     grid:
         A :class:`Grid` (``None`` for an extension's file).
     memory_gb, available_gb:
@@ -253,21 +248,6 @@ class Check:
     def as_dict(self) -> dict:
         """The fields as a ``dict`` (``grid`` a ``dict`` too)."""
         return dataclasses.asdict(self)
-
-    # Until 0.11: check() returned a str; its methods (startswith, splitlines, …) and `in` still work, with a warning.
-    def __getattr__(self, attr: str):
-        if attr.startswith("_") or not hasattr(str, attr):
-            raise AttributeError(f"'Check' object has no attribute {attr!r}")
-        warnings.warn(
-            f"check() returns a Check since 0.10; use str(c).{attr} (the string form is removed in 0.11)",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return getattr(str(self), attr)
-
-    def __contains__(self, s: str) -> bool:
-        warnings.warn("check() returns a Check since 0.10; use `... in str(c)`", DeprecationWarning, stacklevel=2)
-        return s in str(self)
 
 
 def check(
@@ -437,8 +417,6 @@ def waves(
     order: int = 2,
     series: str = "waves",
     omega0: Optional[float] = None,
-    *,
-    path: Optional[PathLike] = None,
 ) -> Waves:
     """Analyse the Ψ₄ modes of a ``waves`` observer, as ``roemer waves`` does (the same numbers).
 
@@ -455,18 +433,11 @@ def waves(
     omega0:
         The cut-off frequency of the fixed-frequency integration; default a quarter of the (2,2) mode's mean
         frequency at the outermost radius.
-    path:
-        The keyword of the output's path before 0.10 (``waves(path=..., mass=...)``): deprecated, removed in 0.11.
 
     The analysis reads the series from the file (``results.path`` for a :class:`Results`). Raises
     :class:`FileNotFoundError` when there is no such file, :class:`OutputError` when it cannot be read or has no
     such series, :class:`WaveformError` when the series cannot be analysed.
     """
-    if path is not None:
-        if results is not None:
-            raise TypeError("waves(): give the output as the first argument, not also path=")
-        warnings.warn("waves(path=...) is deprecated (removed in 0.11); pass the path or a Results as the first argument", DeprecationWarning, stacklevel=2)
-        results = path
     if results is None:
         raise TypeError("waves(): give a run's output (a Results or the path of its HDF5 file)")
     if mass is None:

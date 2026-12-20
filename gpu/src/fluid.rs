@@ -1,5 +1,5 @@
-//! The relativistic perfect fluid on the GPU (release 0.4): [`GpuFluid`] on a fixed spacetime
-//! (Cowling) and [`GpuFluidZ4c`] coupled to Z4c, equal to `numerical_relativity::fluid3d::Fluid3d`
+//! The relativistic perfect fluid on the GPU: [`GpuFluid`] on a fixed spacetime
+//! (Cowling) and [`GpuFluidZ4c`] coupled to Z4c, equal to `numerical_relativity::hydro::fluid3d::Fluid3d`
 //! and `FluidZ4c` bit for bit (kernels in `fluid.cu`, written line by line from the Rust).
 //!
 //! The coupling uses the matter interface of the Z4c kernels unchanged: the fluid's stress-energy
@@ -9,11 +9,11 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};
-use numerical_relativity::fluid3d::{Cons5, Fluid3d, FluidZ4c, Prim5};
-use numerical_relativity::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
-use numerical_relativity::runner::StarStepper;
-use numerical_relativity::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
-use numerical_relativity::z4c_grid::Z4cGrid;
+use numerical_relativity::hydro::fluid3d::{Cons5, Fluid3d, FluidZ4c, Prim5};
+use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+use numerical_relativity::run::runner::StarStepper;
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
+use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
 
 /// The kernel source.
 pub const FLUID_SRC: &str = include_str!("fluid.cu");
@@ -361,10 +361,10 @@ pub(crate) fn star_stepper(fz: &FluidZ4c, cowling: bool) -> Result<Box<dyn StarS
 }
 
 impl StarStepper for GpuFluid {
-    fn step(&mut self, dt: f64) -> Result<(), String> {
-        GpuFluid::step(self, dt)
+    fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+        GpuFluid::step(self, dt).map_err(Into::into)
     }
-    fn download_into(&mut self, fz: &mut FluidZ4c) -> Result<(), String> {
+    fn download_into(&mut self, fz: &mut FluidZ4c) -> numerical_relativity::Result<()> {
         (fz.fluid.u, fz.fluid.q) = self.download()?;
         fz.fluid.excised = self.core.excised;
         Ok(())
@@ -378,10 +378,10 @@ impl StarStepper for GpuFluid {
 }
 
 impl StarStepper for GpuFluidZ4c {
-    fn step(&mut self, dt: f64) -> Result<(), String> {
-        GpuFluidZ4c::step(self, dt)
+    fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+        GpuFluidZ4c::step(self, dt).map_err(Into::into)
     }
-    fn download_into(&mut self, fz: &mut FluidZ4c) -> Result<(), String> {
+    fn download_into(&mut self, fz: &mut FluidZ4c) -> numerical_relativity::Result<()> {
         (fz.fluid.u, fz.fluid.q) = self.download_fluid()?;
         fz.grid.raw_mut().copy_from_slice(&self.download_z4c()?);
         // the fluid's metric follows the grid, as after a processor step
@@ -399,12 +399,12 @@ impl StarStepper for GpuFluidZ4c {
 
 #[cfg(test)]
 mod tests {
-    use numerical_relativity::fluid_options::FluidOptions;
+    use numerical_relativity::hydro::fluid_options::FluidOptions;
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::eos::GammaLaw;
-    use numerical_relativity::fluid3d::Tov;
-    use numerical_relativity::z4c_grid::Z4cBoundary;
+    use numerical_relativity::hydro::eos::GammaLaw;
+    use numerical_relativity::hydro::fluid3d::Tov;
+    use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
 
     /// The standard star (K = 100, Γ = 2, ρ_c = 1.28e-3) on a coarse grid that holds it.
     fn star(n: usize, h: f64) -> (Z4cGrid, Fluid3d) {
@@ -528,11 +528,11 @@ mod tests {
 pub(crate) mod scheme_tests {
     use super::*;
     use crate::gpu_available;
-    use numerical_relativity::eos::GammaLaw;
-    use numerical_relativity::fluid_options::FluidOptions;
-    use numerical_relativity::fluid3d::Tov;
-    use numerical_relativity::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
-    use numerical_relativity::z4c_grid::Z4cBoundary;
+    use numerical_relativity::hydro::eos::GammaLaw;
+    use numerical_relativity::hydro::fluid_options::FluidOptions;
+    use numerical_relativity::hydro::fluid3d::Tov;
+    use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+    use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
 
     fn count_diff(a: &[[f64; 5]], b: &[[f64; 5]]) -> usize {
         a.iter().flatten().zip(b.iter().flatten()).filter(|(x, y)| x.to_bits() != y.to_bits()).count()
@@ -635,8 +635,8 @@ pub(crate) mod scheme_tests {
 #[cfg(test)]
 mod run_file_tests {
     use crate::gpu_available;
-    use numerical_relativity::output::RunOutput;
-    use numerical_relativity::runner::{run_with, RunOptions};
+    use numerical_relativity::run::output::RunOutput;
+    use numerical_relativity::run::runner::{run_with, RunOptions};
 
     /// GF3: a star run file with `device = "gpu"` writes the same series as on the processor, bit for
     /// bit, coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU. With tracers
@@ -678,8 +678,8 @@ integrate_every = 3
         let base = std::env::temp_dir().join(format!("nr_gpu_star_{}", std::process::id()));
         for cowling in [false, true] {
             let t = if cowling { text.replace("t_end = 2.0", "t_end = 2.0\ncowling = true") } else { text.to_string() };
-            let cpu_rf = numerical_relativity::runfile::parse(&t).unwrap();
-            let gpu_rf = numerical_relativity::runfile::parse(&t.replace("t_end = 2.0", "t_end = 2.0\ndevice = \"gpu\"")).unwrap();
+            let cpu_rf = numerical_relativity::run::runfile::parse(&t).unwrap();
+            let gpu_rf = numerical_relativity::run::runfile::parse(&t.replace("t_end = 2.0", "t_end = 2.0\ndevice = \"gpu\"")).unwrap();
             let opts = crate::gpu_options();
             let (dc, dg, dr) = (base.join(format!("cpu{cowling}")), base.join(format!("gpu{cowling}")), base.join(format!("resume{cowling}")));
             run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

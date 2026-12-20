@@ -1,9 +1,9 @@
-//! The complex scalar field (roadmap 5i, `numerical_relativity::complex_scalar`) on the GPU: CUDA device functions
+//! The complex scalar field on the GPU: CUDA device functions
 //! that repeat the processor's Rust operation for operation (fmad off), so boson stars evolve on the card bit for bit
 //! as on the processor. The potential's parameters are compiled in as exact bit patterns.
 
 use crate::GpuMatter;
-use numerical_relativity::complex_scalar::{ComplexScalarField, Potential};
+use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 
 /// The CUDA of the field's matter functions, operation for operation as `ComplexScalarField`'s Rust.
 pub const COMPLEX_SCALAR_FIELD_CUDA: &str = r#"

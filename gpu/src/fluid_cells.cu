@@ -448,14 +448,51 @@ extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, doubl
     for (int k = 0; k < 11; k++) zu[(long)(src + k) * npts + p] = 0.125 * s[k];
 }
 
+// Whether one of the eight children of cell c's parent cell has `bit` in `code` (solver::prolong_fallback's groups)
+__device__ __forceinline__ bool fc_group_has(const int* code, const int* c, int nc, int bit) {
+    for (int d = 0; d < 8; d++) {
+        long q = ((long)(c[0] / 2 * 2 + (d >> 2)) * nc + c[1] / 2 * 2 + ((d >> 1) & 1)) * nc + c[2] / 2 * 2 + (d & 1);
+        if ((code[q] & bit) != 0) return true;
+    }
+    return false;
+}
+
+// Whether cell p is to be tried for `bit` (1: every ghost cell, the others' code cleared; 2: the ghost cells of the
+// parent cells that fell back to minmod; 4: those that took the parent's value)
+__device__ __forceinline__ bool fc_try_ghost(long p, int nc, int ghost, int* code, int bit) {
+    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    if (bit == 1) code[p] = 0;
+    bool active = true;
+    for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
+    return !active && (bit == 1 || fc_group_has(code, c, nc, bit >> 1));
+}
+
+// solver::prolong_fallback, first half: sets `bit` in code[p] for a ghost cell that has no primitives without a repair
+// (CellFluid::val_for, Valencia::recovers; the pressure's first guess the cell's)
+extern "C" __global__ void fc_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, int nc,
+                                          double h, double ox, double oy, double oz, const double* __restrict__ fp, int ghost,
+                                          const double* __restrict__ dye, int tab, int* code, int bit) {
+    long ncells = (long)nc * nc * nc;
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= ncells) return;
+    if (!fc_try_ghost(p, nc, ghost, code, bit)) return;
+    const double* up = u + p * 5;
+    double gamma = tab ? eos_clamp_ye(up[0] > 0.0 ? dye[p] / up[0] : 0.0) : fp[FP_GAMMA];
+    if (!fl_recovers(gamma, fc_atm_rho(p, nc, h, ox, oy, oz, fp), fp + FP_ATM, met + p * MSZ, up, q[p * 5 + 4])) code[p] |= bit;
+}
+
 // FluidTree::fill_ghosts: every ghost cell of a refined box from its parent's cells at the time weights
-// (w_old, w_new), by the limited linear prolongation of fluid_cells::prolong (the parent cell's value plus
-// ±¼ of the minmod slope along each axis). The parent cell of child cell c is off + c/2 per axis. nv values per
-// cell: 5 (u), 1 (D Y_e: fluid_cells::prolong_scalar, the same operations on one component), 6 (the optical
-// depths of the neutrino leakage, with w_old = 1, w_new = 0: the parent's values as they are) or 15 (the M1
-// radiation; at most 15).
+// (w_old, w_new), by the limited linear prolongation of fluid_cells::prolong (the parent cell's value plus ±¼ of a
+// limited slope along each axis): mode 0 the minmod slopes (Prolongation::Minmod, the releases before 0.10), mode 1
+// the MC slopes scaled by one factor α so that no child leaves the range of the parent cell and its 26 neighbours
+// (Prolongation::Mc; AMReX's mf_cell_cons_lin_interp_mcslope), the operations of fluid_cells::prolong_one in its
+// order. The parent cell of child cell c is off + c/2 per axis. nv values per cell: 5 (u), 1 (D Y_e:
+// fluid_cells::prolong_scalar, the same operations on one component), 6 (the optical depths of the neutrino
+// leakage, with w_old = 1, w_new = 0: the parent's values as they are) or 15 (the M1 radiation; at most 15).
+// bit 0: every ghost cell. Else the fall-back of solver::prolong_fallback: only the ghost cells of a parent cell one of
+// whose children has `bit` in `code` (fc_ghost_check, mh_ghost_check); mode 2 gives the parent's value.
 extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const double* __restrict__ u_old, const double* __restrict__ u_new,
-                                     int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv) {
+                                     int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv, int mode, const int* __restrict__ code, int bit) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -463,27 +500,61 @@ extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const doubl
     bool active = true;
     for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
     if (active) return;
+    if (bit != 0 && !fc_group_has(code, c, nc, bit)) return;
     int off[3] = {offx, offy, offz};
     int pc[3];
     for (int a = 0; a < 3; a++) pc[a] = off[a] + c[a] / 2;
 #define PIDX(x) ((((long)(x)[0] * pnc + (x)[1]) * pnc + (x)[2]) * nv)
-    double cv[15], out[15];
-    long ic = PIDX(pc);
-    for (int v = 0; v < nv; v++) cv[v] = w_old * u_old[ic + v] + w_new * u_new[ic + v];
-    for (int v = 0; v < nv; v++) out[v] = cv[v];
-    for (int a = 0; a < 3; a++) {
-        int lo[3] = {pc[0], pc[1], pc[2]}, hi[3] = {pc[0], pc[1], pc[2]};
-        lo[a] -= 1;
-        hi[a] += 1;
-        long il = PIDX(lo), ih = PIDX(hi);
-        for (int v = 0; v < nv; v++) {
-            double l = w_old * u_old[il + v] + w_new * u_new[il + v];
-            double r = w_old * u_old[ih + v] + w_new * u_new[ih + v];
-            double x = cv[v] - l, y = r - cv[v];
-            double d = x * y <= 0.0 ? 0.0 : (fabs(x) < fabs(y) ? x : y);
-            out[v] += c[a] % 2 == 1 ? 0.25 * d : -0.25 * d;
+#define PAT(x, v) (w_old * u_old[PIDX(x) + (v)] + w_new * u_new[PIDX(x) + (v)])
+    double out[15];
+    for (int v = 0; v < nv; v++) {
+        double cv = PAT(pc, v);
+        if (mode == 2) {
+            out[v] = cv;
+            continue;
         }
+        double d[3];
+        for (int a = 0; a < 3; a++) {
+            int lo[3] = {pc[0], pc[1], pc[2]}, hi[3] = {pc[0], pc[1], pc[2]};
+            lo[a] -= 1;
+            hi[a] += 1;
+            double l = PAT(lo, v), r = PAT(hi, v);
+            if (mode == 0) {
+                double x = cv - l, y = r - cv;
+                d[a] = x * y <= 0.0 ? 0.0 : (fabs(x) < fabs(y) ? x : y);
+            } else {
+                double df = 2.0 * (r - cv), db = 2.0 * (cv - l), dc = 0.5 * (r - l);
+                if (df * db <= 0.0) {
+                    d[a] = 0.0;
+                } else {
+                    double m = fmin(fmin(fabs(df), fabs(db)), fabs(dc));
+                    d[a] = dc < 0.0 ? -m : m;
+                }
+            }
+        }
+        if (mode != 0) {
+            double dumax = 0.25 * (fabs(d[0]) + fabs(d[1]) + fabs(d[2]));
+            if (dumax > 0.0) {
+                double umin = cv, umax = cv;
+                for (int i = 0; i < 3; i++)
+                    for (int j = 0; j < 3; j++)
+                        for (int k = 0; k < 3; k++) {
+                            int q[3] = {pc[0] + i - 1, pc[1] + j - 1, pc[2] + k - 1};
+                            double x = PAT(q, v);
+                            umin = fmin(umin, x);
+                            umax = fmax(umax, x);
+                        }
+                double alpha = 1.0;
+                if (cv + dumax > umax) alpha = fmin(alpha, (umax - cv) / dumax);
+                if (cv - dumax < umin) alpha = fmin(alpha, (cv - umin) / dumax);
+                for (int a = 0; a < 3; a++) d[a] *= alpha;
+            }
+        }
+        double o = cv;
+        for (int a = 0; a < 3; a++) o += c[a] % 2 == 1 ? 0.25 * d[a] : -0.25 * d[a];
+        out[v] = o;
     }
+#undef PAT
 #undef PIDX
     for (int v = 0; v < nv; v++) u[p * nv + v] = out[v];
 }

@@ -1,12 +1,16 @@
 # Handover
 
+**0.11.0 published 20 Dec 2026, 21:38** (six crates, PyPI both, tag v0.11.0 = 5384f1f, guide-release moved, website live with all 8 studies). Gate: GH, excision (holes at rest), sGB and cosmology D30/D33 met (cosmology by the new criterion, the old miss stated); processor 702 + 134, card 111/111 + golden 19/19 + GF34, integration 17/17. Next: 0.12 (CCE vs SXS, superradiance, hyperboloidal experimental, cosmology fields ec395da, boson-star head-on at M/23).
+
+**0.10.0 published 20 Dec 2026, 15:30**. Tests: processor 654, emulated GPU 125, card 100 of 101 plus the fix's 1 + 40 + 19, integration test 17/17. **Known failures stated in the release: the magnetised merger's G2 and G4.** A rerun with p_cut = 0.04 runs on a rented H100 (log in roadmap_progress.md). Next: 0.11 (branch release-0.11-rc with fix/gh-three-resolutions and fix/mc-fall-back-last-step; two cosmology runs decide D33), website commit ca2e402 in the worktree NumericalSolutionWWW-010 holds Study 6's page for 0.11.
+
 **0.9.3 published 17 Dec 2026, ~16:05** (keep_density option; five crates, PyPI both, tag v0.9.3, guide-release at v0.9.3, integration test 17/17). **0.9.0 published 16 Dec 2026, evening** (crates: numerical-relativity-tensor, numerical-relativity, -gpu,
 -cluster, roemer; PyPI numerical-relativity and roemer; nr-run and nr-farm yanked; tag v0.9.0; guide-release at v0.9.0;
 integration test 17/17). Next: 0.9.1 starts with a clean resolution series for Study 4 (then the rest-mass
 investigation, review list B); 0.10 (merge the branches, review list C first: one run loop, one checkpoint format,
 the extension registry, the neutrino-rate error 4.1 on feat/leakage and feat/m1).
 
-**Decisions D28–D32 (19 Dec 2026):** gate runs rented on community cards in parallel; the next version on branches while the current one is released; convergence tests on known problems for new modules gate each release; Study 2's resolution run replaced by TOV/fluid convergence tests; estimates in agent time. **Rentals (D27, 19 Dec 2026):** RunPod community cards by default (secure only when nothing fits, approved per run); balance $896.47, no top-up; beyond it Nebius spot. **Goal (D26, 19 Dec 2026): verify the code, not prove the papers right** — convergence on cheap problems with known answers for every module; paper reproductions are integration tests at coarse resolution, medium only when coarse misses, fine never by default. **Resolutions (D25, 19 Dec 2026):** coarse + medium by default; a fine run only when needed (convergence is the question, coarse and medium disagree more than expected, something unexpected, or a measured convergence order is required), each decided by the Author.
+**D38 (19 Dec 2026): iconia also hosts coding — a second session there runs the heavy coding helpers by `context_ai_assisted_development/08_documentation/handover_iconia_session.md`; coordination in `coordination.md`; the laptop session coordinates.** **D37 (19 Dec 2026): usage limit above 95 % while rented compute runs → alert the Author (what, price, stop time, checkpoint); the Author decides.** **D35 (19 Dec 2026): every long run has a watchdog (restart from checkpoint after a failure, log the cause, stop after repeats); nothing else on a GPU beside a running job; check running jobs regularly.** **D34 (19 Dec 2026): helpers' full test suites run on iconia via ~/runs/suite.sh BRANCH (main session); helpers run fast checks and push their own branch.** **D33 (19 Dec 2026): every new physics element is validated against a published paper by default; no paper → the Author decides about the element.** **Decisions D28–D32 (19 Dec 2026):** gate runs rented on community cards in parallel; the next version on branches while the current one is released; convergence tests on known problems for new modules gate each release; Study 2's resolution run replaced by TOV/fluid convergence tests; estimates in agent time. **Rentals (D27, 19 Dec 2026):** RunPod community cards by default (secure only when nothing fits, approved per run); balance $896.47, no top-up; beyond it Nebius spot. **Goal (D26, 19 Dec 2026): verify the code, not prove the papers right** — convergence on cheap problems with known answers for every module; paper reproductions are integration tests at coarse resolution, medium only when coarse misses, fine never by default. **Resolutions (D25, 19 Dec 2026):** coarse + medium by default; a fine run only when needed (convergence is the question, coarse and medium disagree more than expected, something unexpected, or a measured convergence order is required), each decided by the Author.
 
 State of 13 December 2026, afternoon, written by the AI assistant before the user switched to a second account
 (same laptop). Where this file and the code disagree, the code wins; say so to the user. Earlier handovers:
@@ -18,6 +22,9 @@ now the subcommand `roemer cluster …` (same commands; library crate `numerical
 state in `~/.roemer-cluster`); the older names below refer to them.
 
 ## Start here
+
+**Performance numbers due January 2027 (check at every session start):** once several GPUs work, measure black holes at a finest
+spacing of about 0.004 M (D56). Remind the Author in the first week of January if it isn't done.
 
 1. Read the memory index (`~/.claude/projects/-home-ncn-git-tensor/memory/MEMORY.md`, loaded automatically in this
    project directory): machines, the user's decisions, strategy, study ideas, website structure. Private machine

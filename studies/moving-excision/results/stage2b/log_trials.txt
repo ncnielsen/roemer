@@ -1,0 +1,27 @@
+e4q_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4l_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4_v0_n12: stopped: error above 1e3 or not finite at t = 4.00, wall 97.7 s (rhs 87.2 s, prepare 2.8 s, mask 0.0 s)
+e4-bl_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4q_v0_n12: stopped: error above 1e3 or not finite at t = 5.00, wall 122.6 s (rhs 109.7 s, prepare 3.3 s, mask 0.0 s)
+e4q-bl_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4l_v0_n12: stopped: error above 1e3 or not finite at t = 8.00, wall 204.4 s (rhs 183.3 s, prepare 4.9 s, mask 0.0 s)
+e4l-bl_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4-bl_v0_n12: stopped: error above 1e3 or not finite at t = 9.00, wall 238.8 s (rhs 214.5 s, prepare 5.4 s, mask 0.0 s)
+e4arc_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4q-bl_v0_n12 t = 10.0 far_max 2.443e-5 out_max 7.516e-5 energy 5.685e-6 wall 264 s
+e4q-bl_v0_n12: completed at t = 10.00, wall 264.2 s (rhs 237.5 s, prepare 5.7 s, mask 0.0 s)
+e4arcq_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4arc_v0_n12: stopped: error above 1e3 or not finite at t = 3.00, wall 77.8 s (rhs 68.8 s, prepare 3.0 s, mask 0.0 s)
+e4arcl_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4arcq_v0_n12: stopped: error above 1e3 or not finite at t = 3.00, wall 90.9 s (rhs 80.9 s, prepare 2.9 s, mask 0.0 s)
+e4arc0_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4l-bl_v0_n12 t = 10.0 far_max 3.238e-4 out_max 2.107e-3 energy 9.606e-4 wall 276 s
+e4l-bl_v0_n12: completed at t = 10.00, wall 275.9 s (rhs 248.4 s, prepare 5.6 s, mask 0.0 s)
+e1c_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+e4arcl_v0_n12: stopped: error above 1e3 or not finite at t = 5.00, wall 143.9 s (rhs 128.5 s, prepare 4.2 s, mask 0.0 s)
+e1q_v0_n12 t = 0.0 far_max 0.000e0 out_max 0.000e0 energy 2.703e-10 wall 0 s
+Terminated
+Terminated
+e4arc0_v0_n12 t = 10.0 far_max 1.521e-3 out_max 8.309e-3 energy 1.421e-2 wall 230 s
+e4arc0_v0_n12: completed at t = 10.00, wall 229.8 s (rhs 204.8 s, prepare 6.9 s, mask 0.0 s)

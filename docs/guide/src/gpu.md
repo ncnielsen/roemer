@@ -33,13 +33,94 @@ in slabs of x-planes:
 
 The results equal the in-core results bit for bit.
 
-Now the limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
+Out-of-core the limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
 million points. The price is speed, which is set by the PCIe link. On PCIe Gen 3 the transfers reach about
 18.5 GB/s, and a step takes about 2.7 times the in-core time (measured at n = 201).
 
+### Refinement trees larger than the card
+
+Stars on refinement trees (two neutron stars with their chains of boxes, a star on refined grids) can go out-of-core
+too. Add one key to `[device]`:
+
+```toml
+[device]
+kind = "gpu"
+out_of_core = "auto"
+```
+
+It does two things. The first needs no host memory at all. In-core, every box keeps its own Runge–Kutta work arrays,
+the states before and after its step that its children read for their ghost cells, its flux registers and the
+cells' metric of its spacetime, for the whole run, although a box needs them only while it and its children step.
+With the key they come from one pool shared by all boxes, so they exist once per level instead of once per box. For
+the frontier study's coarse run (`studies/frontier-bns`: the field, the table and M1 neutrinos, eight levels, chains
+from level 7) the layout after the merger needs about 23.7 GB in-core by `roemer check`'s count (24.2 GB while the
+merged box is made), close to an RTX 4090's 24 GiB (25.8 GB), and the run did stop there, out of the card's memory.
+Pooled it needs about 21.1 GB (20.35 GB of buffers, the table and the driver's context), with every box on the card
+and nothing copied to or from host memory.
+
+The second is for a tree that doesn't fit even then. Some boxes move to the host. Which ones is easy to guess once
+you know that a finer level takes twice as many steps as the one above it. The finest level steps most often, so its
+boxes stay on the card, then the next coarser, and so on while the estimate fits the budget (the card's free memory
+less 1 GB); the coarse boxes, which step rarely, live in pinned host memory. Each time one of them is needed, it's
+copied onto the card:
+
+- for its own step, with its parent's states for its boundary points and ghost cells;
+- for each step of its children, which read its states before and after its step;
+- for the restriction of each child into it, and the refluxing;
+- for its primitives at the end of its step.
+
+Afterwards only what changed is copied back. The plan is made again whenever boxes move or merge. The kernels are
+the in-core ones in the same order; only where the values wait between uses has changed, so the results equal the
+in-core results, and the processor's, bit for bit. Checkpoints are the same files too: the key is not part of a
+run's identity, so you can resume a run with or without it.
+
+`roemer check` tells you what a run would do, at the start and after the chains' boxes merge (a cube of 2n − 1
+points per chain level). For the frontier coarse file with the key:
+
+```text
+on the GPU about 16.43 GB of its memory at the start (15.70 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
+context), 23.74 GB after the stars' finest boxes merge into one of 137³ (about 24.17 GB at the merger itself, while
+the old boxes still exist); 0.79 GB more with the failure ring kept once a horizon exists (...); at the start
+out-of-core: every box on the card, the work arrays pooled: about 13.19 GB of a budget of 24.04 GB (in-core
+15.70 GB), nothing streamed (...); after the merger out-of-core: every box on the card, the work arrays pooled:
+about 20.35 GB of a budget of 24.04 GB (in-core 23.01 GB), nothing streamed (...)
+```
+
+Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
+run's log names the plan at the start and whenever it changes, and at the end what was streamed. To plan for a
+smaller card, to leave room for something else on it, or to test the streaming on a card that's big enough, set
+the budget for the tree yourself:
+
+```toml
+out_of_core = "auto"
+memory_budget_gb = 16
+```
+
+What does streaming cost? It depends on how many levels go to the host, because each level down steps twice as
+often. `roemer check` estimates the bytes per coarse step (on the high side: every buffer a box brings for an
+operation counts in full). For the frontier run after the merger:
+
+| Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
+|---|---|---|---|
+| 24 GB (an RTX 4090 alone) | nothing | 0 | 0 |
+| 20 GB | levels 1–3 | 13.9 GB, 9.0 GB | 0.9 s, 1.9 s |
+| 18 GB | levels 1–5 | 63.5 GB, 41.2 GB | 4.2 s, 8.7 s |
+| 16 GB | levels 1–8 (every box) | 1181 GB, 1178 GB | 94 s, 197 s |
+
+(Copies at 25 GB/s on PCIe 4 and 12 GB/s on PCIe 3, not yet overlapped with the kernels.) Compare the copy time with
+the run's own seconds per coarse step: the first two rows cost a few per cent; streaming the finest level, which
+steps 128 times per coarse step, costs as much as the computing.
+
+These are estimates, not yet measured on a card. On the RTX 4090 with nothing else on it the run doesn't stream at
+all.
+
+If the budget is too small even for streaming every box (it needs room for the shared work arrays, the largest work
+arrays of a step and two boxes at a time), the plan says so and every box streams; the run goes on. Vacuum trees
+(black holes) don't take the key yet.
+
 ## Choosing
 
-In practice, choosing is a matter of a key or two. In format 2 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-2)).
+In practice, choosing is a matter of a key or two. In format 3 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-3)).
 
 
 | Grid | Use |
@@ -64,8 +145,10 @@ cargo test --release -p numerical-relativity-gpu --features emulate
 ```
 
 That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, bit for bit.
-It doesn't check the device compilers themselves, or races that only real parallel threads show, so the tests on a
-card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
+It also behaves like a card where the host can get it wrong: copies to and from pinned host memory are
+asynchronous (a download lands in host memory only when the stream is synchronized), and buffers handed out by the
+out-of-core pool are filled with NaN rather than zeros. It doesn't check the device compilers themselves, or races
+that only real parallel threads show, so the tests on a card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
 the tests then fail at the first step.
 
 ## Initial data on the GPU
@@ -73,14 +156,13 @@ the tests then fail at the first step.
 You don't need to change anything in your run files, and the results don't change either: the GPU solve
 gives the same numbers as the processor's, bit for bit. The card does the iterations with the same
 operations in the same order, and the dot products are added up in one fixed order that both follow. The
-setting up around the iterations (sources, boundary values, the extrinsic curvature) stays on the processor,
-in the same code as before.
+setting up around the iterations (sources, boundary values, the extrinsic curvature) stays on the processor.
 
 A few things worth knowing:
 
 - The log says `initial data solved on the GPU` when it happened there.
 - If you'd rather keep the GPU out of it, set the environment variable `NR_CTT_ON_CPU` (any value) and the
-  run solves its initial data on the processor, as before:
+  run solves its initial data on the processor:
   ```sh
   NR_CTT_ON_CPU=1 roemer run --out results a.toml
   ```
@@ -108,5 +190,5 @@ The details:
   beside processor runs (tests use it), `--prepare-ahead never` turns it off; the default is `auto`.
 - A run that resumes from its checkpoint, or is already finished, needs no initial data and gets none prepared.
   An error while preparing a file is reported as that file's failure when its turn comes; the current run goes on.
-- Today this applies to run files read by extensions; format-2 runs solve their (much cheaper) puncture
+- This applies to run files read by extensions; format-3 runs solve their (much cheaper) puncture
   data themselves. Extensions opt in through `prepare` and `run_prepared` ([Extensions](extensions.md)).

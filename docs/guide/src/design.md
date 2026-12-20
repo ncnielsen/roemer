@@ -12,28 +12,14 @@ holds in one coordinate system holds in all of them. For most problems this is a
 For Einstein's equations it is a necessity, because the geometry itself changes as the
 simulation runs, and no single fixed coordinate system can describe it.
 
-That's why the software started from tensors. Its first generation, the crate `numerical-relativity-tensor` (archived in
-0.10: branch `archive/tensor-core`), provided tensors of general rank, together with the operations of differential
-geometry:
-- the metric and its inverse;
-- raising and lowering indices, and contraction;
-- Christoffel symbols and covariant derivatives;
-- the Riemann, Ricci and Einstein tensors.
-
-It was tested against exact solutions such as the Schwarzschild black hole. Today's evolution works in the 3+1 form
-(Z4c, BSSN) and computes the same geometry component by component inside its right-hand sides, on the processor and the
-GPU; nothing in Roemer uses the general tensor crate any more.
+The software works with those tensors component by component. The evolution takes the equations in the 3+1 form (Z4c and
+its relatives) or in the generalized harmonic form, and its right-hand sides compute the geometry they need at every
+point, on the processor and the GPU: the inverse metric, the Christoffel symbols, and the Ricci tensor or its
+generalized harmonic counterpart. The equations are tested against exact solutions such as the Schwarzschild black hole.
 
 ## Derivatives
 
-Every simulation is built on derivatives.
-
-**Automatic differentiation, in the first generation.** The archived tensor crate differentiated exact formulas
-automatically: first with the project's own automatic adjoint differentiation library, which recorded expressions at run
-time, later with [Enzyme](https://enzyme.mit.edu), which differentiates compiled code inside the LLVM compiler (nightly
-Rust). Today's evolution doesn't need it: its derivatives are of fields on a grid.
-
-**Finite differences for grid fields.** In a simulation, fields are known only at grid points,
+Every simulation is built on derivatives. In a simulation, fields are known only at grid points,
 not as formulas, so spatial derivatives are approximated from neighbouring values with 4th-order
 stencils. Automated convergence tests check their accuracy: halving the grid spacing must reduce
 the error by the predicted factor.
@@ -43,13 +29,14 @@ the error by the predicted factor.
 In brief, these are the methods the evolution is built from:
 
 - **Formulation:** Z4c (conformal variables χ, γ̃_ij, K̂, Ã_ij, Θ, Γ̃ⁱ), with constraint damping
-  κ₁. CCZ4, Z4cc and BSSN (in its χ form, with Θ held at zero) are options on the same variables. The lapse is 1+log or harmonic; the shift is the Gamma driver, harmonic, or frozen. All have
+  κ₁. CCZ4, Z4cc and BSSN (in its χ form, with Θ held at zero) are options on the same variables, and
+  the [generalized harmonic formulation](generalized-harmonic.md) with excised black holes is a second evolution system. The lapse is 1+log or harmonic; the shift is the Gamma driver, harmonic, or frozen. All have
   advection terms, as the moving-puncture method needs.
 - **Space:** uniform Cartesian grids with 4th-order centred differences:
   - upwinded advection;
   - 6th-order Kreiss–Oliger dissipation, optionally weighted by the shift (σ₀ + c_p|βⁱ| along xⁱ);
-  - fixed mesh refinement as nested boxes (Berger–Oliger), boxes that follow the black holes, on the
-    processor and the GPU.
+  - mesh refinement (Berger–Oliger) with nested boxes, boxes that follow the black holes or the stars, or boxes
+    rebuilt from an error criterion, on the processor and the GPU.
 - **Time:** the method of lines with classical RK4, or the low-storage 5-stage 4th-order scheme
   of Carpenter and Kennedy, which halves the memory.
 - **Boundaries:** periodic, or a Sommerfeld radiative condition with the NewRad correction.
@@ -57,7 +44,8 @@ In brief, these are the methods the evolution is built from:
   solved with the same 4th-order Laplacian by conjugate gradients preconditioned with one multigrid
   V-cycle of the 2nd-order Laplacian, which works on any grid size; it stops at the same residual as
   plain conjugate gradients, in a few iterations instead of hundreds (`poisson::PoissonMethod`).
-- **Matter:** coupled through its stress-energy (the `Matter` trait); built in: Maxwell, a scalar field and a relativistic perfect fluid.
+- **Matter:** coupled through its stress-energy (the `Matter` trait); built in: Maxwell, a real and a complex
+  scalar field, a complex vector (Proca) field and a relativistic fluid.
 - **Measurements:**
   - Ψ₄ on spheres (Gauss–Legendre quadrature), radiated energy and angular momentum in the time
     domain and by fixed-frequency integration;
@@ -88,8 +76,8 @@ These are the rules the code is held to. They explain a lot of the choices you'l
 - **Language:** Rust and plain 64-bit arithmetic throughout.
 - **Hot loops:** no memory allocation per grid point. Flat arrays and per-thread scratch buffers,
   parallelised over all cores with Rayon.
-- **Every fast path has a slow twin:** the GPU code must equal the CPU code bit for bit, and the
-  readable tensor implementation is kept as a test oracle.
+- **Every GPU path has a processor twin:** the GPU code must equal the CPU code bit for bit, and the tests compare
+  them.
 - **Test first:** a feature is done when its test passes, including the measured convergence
   order.
 - **Precision at small amplitudes:** store deviations from flat space where possible.

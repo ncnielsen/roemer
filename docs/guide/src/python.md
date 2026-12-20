@@ -3,12 +3,12 @@
 The software can be used from Python and from notebooks: check and run run files, read their results as NumPy
 arrays, and analyse gravitational waveforms. The simulations run in the same compiled code as with `roemer`, on
 the processor or on a GPU, and give the same results bit for bit. Setting up a simulation in Python itself (an
-evolver, its grid and observers as Python objects) is planned for a later release; today a simulation is
-described by a [run file](run-files.md) (format 2).
+evolver, its grid and observers as Python objects) is not available: a simulation is
+described by a [run file](run-files.md) (format 3; format 2 is read too).
 
 ## Installation
 
-Once published, the Python module installs with pip (Linux, Python 3.9 or newer; one wheel for every Python
+The Python module installs with pip (Linux, Python 3.9 or newer; one wheel for every Python
 version):
 
 ```text
@@ -18,7 +18,7 @@ pip install numerical-relativity
 `pip install roemer` installs the same package under the software's name. Either way the module can be imported
 as `numerical_relativity` or as `roemer` (the same module).
 
-Until then, build it from the repository with [maturin](https://www.maturin.rs) (needs Rust, see
+To build it yourself from the repository, use [maturin](https://www.maturin.rs) (needs Rust, see
 [Installation](installation.md)):
 
 ```text
@@ -41,30 +41,30 @@ import numerical_relativity as nr
 | Function | What it does |
 |---|---|
 | `nr.check(path)`, `nr.check(text=...)` | Parses and checks a run file as `roemer check` does, without running it, and returns a `Check` (below). `data=True` also sets up the initial data, as `roemer check --data`. |
-| `nr.run(path, out="results", device=None, progress=None, name=None)`, `nr.run(text=..., name=...)` | Runs a format-2 run file as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
+| `nr.run(path, out="results", device=None, progress=None, name=None)`, `nr.run(text=..., name=...)` | Runs a run file (format 3, or 2) as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
 | `nr.load(path)` | Reads a run's output into a `Results`: `.series` (series name → column name → NumPy array), `.attrs` (version, git commit, the run file's text, the result). |
 | `nr.waves(results, mass, order=2, series="waves", omega0=None)` | The waveform analysis of `roemer waves`, with the same numbers, of a `Results` or an output's path: radiated energy and J_z per radius and extrapolated to infinity, and the extrapolated modes and strain. |
 | `nr.version()`, `nr.extensions()`, `nr.gpu_available()` | The software's version, the extensions built in, whether a GPU can be opened. |
 
 **Run files.** A run file is given as a path (a `str` or a `pathlib.Path`) or as its text with `text=`; the run's
 name is the file name without extension, `"run"` for text, or `name=`. The module reads run files as `roemer`
-does, with every built-in kind and table: black holes, stars, LORENE and FUKA data, boson and Proca stars, tabulated
-equations of state, `[neutrinos]`. Until 0.11 a string that holds the text itself is still accepted as the first
-argument, with a `DeprecationWarning`.
+does, with the built-in kinds and tables: black holes, stars, LORENE and FUKA data, boson and Proca stars, tabulated
+equations of state, `[neutrinos]`. The exception: it cannot check or run generalized harmonic and scalar–Gauss–Bonnet
+files; run those with the program `roemer` (`nr.load` reads their output). A string that holds the text itself is
+refused as the first argument.
 
 **What `check` returns.** A `Check` with
 
-- `kind`: the initial data's kind (`"tov"`, `"punctures"`, `"boson_star"`, …); `format`: `"format 2"` or the
+- `kind`: the initial data's kind (`"tov"`, `"punctures"`, `"boson_star"`, …); `format`: `"format 3"`, `"format 2"` or the
   extension that reads the file;
 - `grid`: levels, points, spacing (coarsest and finest), centre, and whether the boxes follow the punctures, are
   adaptive or hold chains;
 - `memory_gb`: the processor memory the run needs, and `available_gb`, what this machine has;
 - `device`, `observers` (their kinds in order), `sections` (tables such as `neutrinos`);
 - `warnings`: problems that do not stop the check (more memory than the machine has, then the boxes are not laid
-  out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor); `notes`: older key names
-  read as the newer ones;
-- `description`: what `roemer check` prints; `str(c)` is `"format 2: "` and the description (the string `check`
-  returned before 0.10). `c.as_dict()` gives every field as a `dict`.
+  out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor); `notes`: what the
+  reader says about the file (that it is format 2, for example);
+- `description`: what `roemer check` prints; `str(c)` is `"format 3: "` (or `"format 2: "`) and the description. `c.as_dict()` gives every field as a `dict`.
 
 **Errors.** A wrong run file raises `RunFileError` with the parser's or the checks' message. The errors of the
 software are subclasses of `RoemerError`:
@@ -72,17 +72,19 @@ software are subclasses of `RoemerError`:
 | Exception | When | Also a |
 |---|---|---|
 | `RunFileError` | the run file cannot be read or fails its checks | `ValueError` |
-| `DeviceError` | `device="gpu"` without a GPU, or an unknown device | `ValueError` |
+| `DeviceError` | `device="gpu"` without a GPU, an unknown device, or a GPU stepper that cannot be made | `ValueError` |
 | `InitialDataError` | the initial data cannot be set up (a solver that does not converge, a data file that is missing or does not fit) | `RuntimeError` |
 | `CheckpointError` | a checkpoint that cannot be resumed (another run file's) or written | `RuntimeError` |
 | `RunError` | the run failed while evolving | `RuntimeError` |
 | `OutputError` | an output file that cannot be read, or a series it does not have | `ValueError` |
 | `WaveformError` | a `waves` series that cannot be analysed | `ValueError` |
 
-A missing file is `FileNotFoundError`. Until the core has its own error type, the kind of a failed run is read from
-its message (a checkpoint's path, the initial data's section, the GPU); anything else is a `RunError`.
+A missing file is `FileNotFoundError`. The class is the kind of the core's error (`numerical_relativity::Error`, see
+[Using the library](library.md#errors)), not read from its message: `RunFile` (and `Eos`) is `RunFileError`,
+`InitialData` `InitialDataError`, `Checkpoint` `CheckpointError`, `Device` `DeviceError`, `Output` `OutputError`,
+`Waveform` `WaveformError`; a failure while evolving (`Numerics`) and anything else is a `RunError`.
 
-**Devices.** With `device=None` a run uses the run file's `[evolution] device`. A run file that asks for the GPU
+**Devices.** With `device=None` a run uses the run file's `[device] kind`. A run file that asks for the GPU
 runs on the processor when no GPU is present (a progress line says so; the results are the same, only slower).
 `device="cpu"` or `device="gpu"` overrides the file; `"gpu"` without a GPU is an error.
 

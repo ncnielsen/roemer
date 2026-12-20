@@ -91,7 +91,7 @@ pub struct ModalWorldtube {
 
 impl ModalWorldtube {
     /// From a series with [`columns`] (t first) and the sphere's radius.
-    pub fn from_series(series: &crate::output::Series, radius: f64) -> Result<Self, String> {
+    pub fn from_series(series: &crate::run::output::Series, radius: f64) -> Result<Self, String> {
         let nc = series.columns.len();
         let per = (nc - 1) / 20;
         let l_max = (0..64).find(|&l| values_per_function(l) == per).ok_or_else(|| format!("{nc} columns are not a worldtube record"))?;

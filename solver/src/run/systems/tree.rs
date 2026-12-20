@@ -1,14 +1,14 @@
 //! The checkpoint sections of a refinement tree, shared by the vacuum and the fluid trees (the layout of
-//! [`crate::checkpoint::legacy`], so that a 0.9 checkpoint and a 0.10 one restore the same way).
+//! [`crate::run::checkpoint::legacy`], so that a checkpoint of 0.9 restores the same way).
 //!
 //! `tree.layout` (bytes: per level per box the points per side, origin and parent, [`legacy::layout`]),
 //! `tree.fields` (every box's values, level by level), `tree.older` (the boxes' earlier states that exist, same
 //! order; each its parent's size), `tree.older.present` (bytes: 1 or 0 per box), `tree.time` (the tree's own time, `RefinedTree::t`; a 0.9
 //! checkpoint keeps it as the clock's `t`).
 
-use crate::checkpoint::legacy;
-use crate::checkpoint::{Checkpoint, Section};
-use crate::refinement_tree::RefinedTree;
+use crate::run::checkpoint::legacy;
+use crate::run::checkpoint::{Checkpoint, Section};
+use crate::mesh::refinement_tree::RefinedTree;
 
 /// The tree's sections.
 pub fn save(r: &RefinedTree) -> Vec<Section> {

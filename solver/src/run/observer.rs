@@ -1,7 +1,7 @@
 //! Observers: measure the system at their times and push rows into the output.
 
 use super::system::{Need, Restore, SystemView};
-use crate::output::RunOutput;
+use crate::run::output::RunOutput;
 
 /// What observers share with each other and with the controllers: the tracked punctures or stars, and the
 /// horizons the observers found (per observer index: radius 0 for none, and the centre).
@@ -12,7 +12,7 @@ pub struct Shared {
     pub horizon_centre: Vec<[f64; 3]>,
     /// The rest-mass budget's last row (its counters and rest mass), for the next row's differences (stars on
     /// refinement boxes).
-    pub budget_rows: Option<(crate::fluid_budget::FluidBudget, Option<f64>)>,
+    pub budget_rows: Option<(crate::hydro::fluid_budget::FluidBudget, Option<f64>)>,
 }
 
 /// What an observer sees at one step.
@@ -153,6 +153,6 @@ impl<'a> ObserverSlot<'a> {
 }
 
 /// The series names of the observers of a run file: the kind, or `kind_i` when a kind repeats.
-pub fn series_names(observe: &[crate::runfile::ObserveSpec]) -> Vec<String> {
+pub fn series_names(observe: &[crate::run::runfile::ObserveSpec]) -> Vec<String> {
     observe.iter().enumerate().map(|(i, o)| if observe.iter().filter(|p| p.kind == o.kind).count() > 1 { format!("{}_{}", o.kind, i + 1) } else { o.kind.clone() }).collect()
 }

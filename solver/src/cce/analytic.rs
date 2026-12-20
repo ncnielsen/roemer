@@ -17,7 +17,7 @@
 use super::complex::{C64, I};
 use super::swsh::swsh;
 use super::worldtube::AdmFn;
-use crate::z4c::{inverse, sym6};
+use crate::spacetime::z4c::{inverse, sym6};
 
 /// The 3+1 split of a 4-metric g_μν (t, x, y, z).
 pub fn adm_from_4metric(g: &[[f64; 4]; 4]) -> ([f64; 6], f64, [f64; 3]) {

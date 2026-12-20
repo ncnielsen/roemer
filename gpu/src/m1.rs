@@ -1,4 +1,4 @@
-//! The M1 neutrino transport on the GPU (roadmap 0.10): the kernels of `numerical_relativity::m1` (`m1.cu`), compiled
+//! The M1 neutrino transport on the GPU: the kernels of `numerical_relativity::hydro::m1` (`m1.cu`), compiled
 //! after `fluid.cu`, `fluid_cells.cu` and `leakage.cu` and used by [`crate::fluid_tree::GpuFluidTree`]: the closures,
 //! the opacities and emissivities, the face fluxes, the two substeps with the implicit sources (Newton's method with
 //! the 4 × 4 solve per species and cell), the outer boundary, the ghost cells' limits, the exchange with the fluid,
@@ -23,8 +23,8 @@ pub(crate) mod tests {
     use super::*;
     use crate::device::PushKernelArg;
     use crate::leakage::tests::{leak_eos, leak_table};
-    use numerical_relativity::eos;
-    use numerical_relativity::m1::{eval_reference, ClosureKind, M1, EVAL_IN, EVAL_OUT, GPU_MSZ};
+    use numerical_relativity::hydro::eos;
+    use numerical_relativity::hydro::m1::{eval_reference, ClosureKind, M1, EVAL_IN, EVAL_OUT, GPU_MSZ};
 
     /// The evaluation of one state, as `m1::eval_reference`.
     const EVAL_SRC: &str = r#"
@@ -152,7 +152,7 @@ EOS_FN void m1_eval_one(const double* prm, const double* x, double* out) {
 
     fn params(closure: ClosureKind) -> Vec<f64> {
         let t = leak_table();
-        M1 { closure, ..Default::default() }.params((t.data[numerical_relativity::eos::tabulated::H_Z0], t.data[numerical_relativity::eos::tabulated::H_ZL]))
+        M1 { closure, ..Default::default() }.params((t.data[numerical_relativity::hydro::eos::tabulated::H_Z0], t.data[numerical_relativity::hydro::eos::tabulated::H_ZL]))
     }
 
     fn hex(v: f64) -> String {
@@ -238,8 +238,8 @@ int main() {
             let text = String::from_utf8(res.stdout).unwrap();
             for (x, line) in xs.iter().zip(text.lines()) {
                 let want = eval_reference(&p, leak_table(), x);
-                fallbacks += (want[EVAL_OUT - 8] as u8 & numerical_relativity::m1::FELL_BACK != 0) as usize;
-                failures += (want[EVAL_OUT - 8] as u8 & numerical_relativity::m1::FAILED != 0) as usize;
+                fallbacks += (want[EVAL_OUT - 8] as u8 & numerical_relativity::hydro::m1::FELL_BACK != 0) as usize;
+                failures += (want[EVAL_OUT - 8] as u8 & numerical_relativity::hydro::m1::FAILED != 0) as usize;
                 for (j, (w, got)) in want.iter().zip(line.split_whitespace()).enumerate() {
                     total += 1;
                     if hex(*w) != got {

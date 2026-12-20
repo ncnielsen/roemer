@@ -13,7 +13,7 @@ import numerical_relativity as nr
 REPO = Path(__file__).resolve().parents[2]
 BINARY = REPO / "studies" / "orbiting-binary" / "results" / "binary_r1m.h5"
 
-BASE = """format = 2
+BASE = """format = 3
 [grid]
 spacing = 1.0
 points = 21
@@ -48,27 +48,30 @@ def test_check_structured(tmp_path):
     f.write_text(STAR)
     for c in (nr.check(f), nr.check(str(f)), nr.check(text=STAR, name="star")):
         assert isinstance(c, nr.Check)
-        assert c.name == "star" and c.format == "format 2" and c.kind == "tov" and c.device == "cpu"
+        assert c.name == "star" and c.format == "format 3" and c.kind == "tov" and c.device == "cpu"
         assert c.grid == nr.Grid(levels=1, points=21, spacing=1.0, finest_spacing=1.0, centre=(0.0, 0.0, 0.0), periodic=False, follow=False, adaptive=False, chains_from=None)
         assert c.observers == ["fluid"] and c.sections == [] and c.notes == []
         assert c.memory_gb > 0 and c.layout_checked and not c.data_checked
-        assert str(c).startswith("format 2: 1 level(s) of 21³") and c.description in str(c)
+        assert str(c).startswith("format 3: 1 level(s) of 21³") and c.description in str(c)
         assert c.as_dict()["grid"]["points"] == 21
     assert nr.check(text=STAR).name == "run"
     assert nr.check(f, data=True).data_checked
 
 
-def test_check_compatibility(tmp_path):
-    # the text as the first argument, and the string methods of the old result: still working, with a warning
-    with pytest.warns(DeprecationWarning, match="text="):
-        c = nr.check(STAR)
-    with pytest.warns(DeprecationWarning, match="Check"):
-        assert c.startswith("format 2: ")
-    with pytest.warns(DeprecationWarning):
-        assert "21³" in c
+def test_forms_of_0_9_are_gone(tmp_path):
+    # 0.10 still took these with a DeprecationWarning; 0.11 refuses them
+    with pytest.raises(TypeError, match="text="):
+        nr.check(STAR)
+    with pytest.raises(TypeError, match="text="):
+        nr.run(STAR, out=tmp_path)
+    c = nr.check(text=STAR)
     with pytest.raises(AttributeError):
-        c.no_such_attribute
-    # a path gives no warning
+        c.startswith("format 3: ")
+    with pytest.raises(TypeError):
+        "21³" in c
+    with pytest.raises(TypeError):
+        nr.waves(path=BINARY, mass=1.01)
+    # a path and text= give no warning
     f = tmp_path / "star.toml"
     f.write_text(STAR)
     with warnings.catch_warnings():
@@ -96,7 +99,7 @@ def test_missing_files_and_arguments(tmp_path):
 def test_check_errors_are_typed():
     with pytest.raises(nr.RunFileError, match="points"):
         nr.check(text=STAR.replace("points = 21", 'points = "many"'))
-    with pytest.raises(nr.RunFileError, match="not a format-2 run file"):
+    with pytest.raises(nr.RunFileError, match="not a run file of format 3 or 2"):
         nr.check(text="a = 1")
     with pytest.raises(nr.RunFileError, match="not a kind this program knows"):
         nr.check(text=STAR.replace('kind = "tov"', 'kind = "nothing"'))
@@ -105,7 +108,7 @@ def test_check_errors_are_typed():
 def test_gpu_file_without_gpu_is_a_warning():
     if nr.gpu_available():
         pytest.skip("a GPU is present")
-    c = nr.check(text=STAR.replace("t_end = 1.0", 't_end = 1.0\ndevice = "gpu"'))
+    c = nr.check(text=STAR + '[device]\nkind = "gpu"\n')
     assert c.device == "gpu" and any("no usable graphics card" in w for w in c.warnings), c.warnings
 
 
@@ -166,8 +169,5 @@ def test_waves_of_results(tmp_path):
         pytest.skip("needs the repository's Study 3 results")
     a = nr.waves(nr.load(BINARY), mass=1.01, order=1)
     b = nr.waves(BINARY, mass=1.01, order=1)
-    with pytest.warns(DeprecationWarning, match="path="):
-        c = nr.waves(path=BINARY, mass=1.01, order=1)
-    for w in (b, c):
-        np.testing.assert_array_equal(a.e_rad, w.e_rad)
-        np.testing.assert_array_equal(a.strain[(2, 2)], w.strain[(2, 2)])
+    np.testing.assert_array_equal(a.e_rad, b.e_rad)
+    np.testing.assert_array_equal(a.strain[(2, 2)], b.strain[(2, 2)])

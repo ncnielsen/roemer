@@ -55,20 +55,20 @@ name, omega0, radius, E_ffi, J_ffi, E_caps_ffi, J_caps_ffi
 
 These two files let you tell, long afterwards, exactly what produced a result.
 
-- `<name>.toml` is the run file as read, with every value explicit (format 1). Result folders written before
-  0.10 have `<name>.run` instead, the same in the older `key = value` form.
+- `<name>.toml` is the run file as read, with every value explicit (format 1). The study's result folders in
+  the repository hold `<name>.run` instead, the same in a `key = value` form.
 - `<name>.provenance.txt` records the program version, the git commit it was built from
   (`-modified` if the source had uncommitted changes) and the run file.
-  The HDF5 outputs of format-2 runs keep the same in their attributes `version` and `git_commit`. A program built
+  The HDF5 outputs of format-3 (and format-2) runs keep the same in their attributes `version` and `git_commit`. A program built
   from a copy without git (a rented machine) does not know its commit: build it with `ROEMER_GIT_COMMIT=<commit>`
-  set (since 0.9.1), else `git_commit` is "unknown" and `roemer run` warns when the run starts.
+  set, else `git_commit` is "unknown" and `roemer run` warns when the run starts.
 
 Every file is written atomically: it is complete or absent, never half-written, so a run that's interrupted
 never leaves you a truncated file.
 
 ## The rest-mass budget: the `fluid_interventions` series
 
-*Since release 0.9.1.* A star run on refined levels with a `fluid` observer writes, at each of that observer's
+A star run on refined levels with a `fluid` observer writes, at each of that observer's
 outputs, one row of the series `fluid_interventions` in its HDF5 file: what changed the rest mass in the interval
 since the row before (the first row: zeros). The terms are explained in [Neutron stars](fluids.md), "Interventions".
 
@@ -91,7 +91,7 @@ attribute `fluid_budget_pending` holds the counters of the last checkpoint, for 
 ## 3D output and films: the `fields` observer
 
 Numbers tell you what happened; pictures let you see it. A `fields` observer in a
-[format-2 run file](run-files.md#format-2) writes chosen fields on the grid, every refinement box, at regular
+[format-3 run file](run-files.md#format-3) writes chosen fields on the grid, every refinement box, at regular
 times, in a form ParaView and VisIt open directly (XDMF + HDF5). Here is one with every key:
 
 ```toml
@@ -120,7 +120,7 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
   components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).
-- in magnetised runs (`[fluid] mhd = true`, since 0.10), `B` (B^i, a vector, code units of 8.35 × 10¹⁹ G), `b2`
+- in magnetised runs (`[fluid] mhd = true`), `B` (B^i, a vector, code units of 8.35 × 10¹⁹ G), `b2`
   (b² = b^μ b_μ of the comoving field, twice the magnetic pressure) and `divB` (the discrete ∇·B̃ of the cells, to
   check that it stays at round-off), each the mean of the eight cells about a point.
 
@@ -227,7 +227,7 @@ that ran straight through, and a GPU run the same as the processor's.
 
 ## When a run fails: the failure snapshot
 
-*Since release 0.9, for stars on refined grids, on the processor and the GPU.*
+*For stars on refined grids, on the processor and the GPU.*
 
 When a refined star run stops, on a failed primitive recovery or because a value is no longer finite, it writes
 what it was doing before it exits:

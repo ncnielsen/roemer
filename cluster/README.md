@@ -31,11 +31,6 @@ roemer cluster status            # with the verdict of each verified job
 roemer cluster verify NAME 60    # a one-hour duplicate of a job on another worker
 ```
 
-Until 0.9 this was the run farm `nr-farm`; each command is now the same after `roemer cluster`
-(`nr-farm run 120` → `roemer cluster run 120`). Its state folder is now `~/.roemer-cluster`
-(`$ROEMER_CLUSTER_DIR`); the old `~/.nr-farm` (`$NR_FARM_DIR`) is still read, with a notice, while the new one
-does not exist.
-
-The machines (`~/.roemer-cluster/workers.toml`) and the job format are described at the top of `src/lib.rs`
+Its state folder is `~/.roemer-cluster` (or `$ROEMER_CLUSTER_DIR`). The machines (`workers.toml` there) and the job format are described at the top of `src/lib.rs`
 and in the guide chapter "Running on several machines" of
 [numerical-relativity](https://numericalsolution.com/docs/). Licence: MIT OR Apache-2.0.

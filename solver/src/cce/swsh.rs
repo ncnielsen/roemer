@@ -2,7 +2,7 @@
 //! filtering and evaluation at arbitrary points.
 //!
 //! **Convention.** ₛY_lm(θ, φ) of Goldberg et al. (J. Math. Phys. 8, 2155, 1967), the convention of numerical
-//! relativity and of [`crate::psi4::spin_weighted_ylm`] (₋₂Y₂₀ = ¼√(15/2π) sin²θ), evaluated stably through Wigner's
+//! relativity and of [`crate::analysis::psi4::spin_weighted_ylm`] (₋₂Y₂₀ = ¼√(15/2π) sin²θ), evaluated stably through Wigner's
 //! d-functions, ₛY_lm(θ, φ) = (−1)^m √((2l+1)/4π) d^l_{m,−s}(θ) e^{imφ}, with d^l from Jacobi polynomials and their
 //! three-term recurrence (DLMF 18.9.2) instead of the alternating Goldberg sum (whose cancellations lose every digit
 //! by l ≈ 30). The unit test checks the two against each other.
@@ -128,7 +128,7 @@ impl Grid {
         assert!(l_max >= 2, "l_max ≥ 2");
         let n_theta = l_max + 1;
         let n_phi = 2 * l_max + 1;
-        let (x, w) = crate::sphere::gauss_legendre(n_theta);
+        let (x, w) = crate::analysis::sphere::gauss_legendre(n_theta);
         // θ ascending from the north pole: cos θ descending
         let theta_rings: Vec<f64> = x.iter().rev().map(|c| c.acos()).collect();
         let w_rings: Vec<f64> = w.iter().rev().copied().collect();
@@ -355,7 +355,7 @@ mod tests {
                 for m in -(l as i64)..=(l as i64) {
                     for &(t, p) in &[(0.3, 0.7), (1.2, 2.5), (2.9, 5.1), (1.5707, 0.0)] {
                         let a = swsh(s, l, m, t, p);
-                        let b = crate::psi4::spin_weighted_ylm(s, l as i64, m, t, p);
+                        let b = crate::analysis::psi4::spin_weighted_ylm(s, l as i64, m, t, p);
                         worst = worst.max((a.re - b[0]).abs()).max((a.im - b[1]).abs());
                     }
                 }

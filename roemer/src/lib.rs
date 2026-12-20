@@ -6,14 +6,14 @@
 //!
 //! This crate is the program `roemer` (`cargo install roemer`; run files, resumable queues, checks, format
 //! conversion) and a facade: it re-exports the core crate [`numerical_relativity`] unchanged, so
-//! `roemer::simulation::Simulation` and `numerical_relativity::simulation::Simulation` are the same item. Its version
+//! `roemer::run::simulation::Simulation` and `numerical_relativity::run::simulation::Simulation` are the same item. Its version
 //! always equals the core crate's. The program's library is [`cli`] (feature `cli`, on by default; it brings in the
 //! GPU crate `numerical-relativity-gpu`); `roemer cluster …`, runs on several machines, is the crate
 //! `numerical-relativity-cluster` (feature `cluster`, also on by default). For the bare library facade, without
 //! the program, the cluster and the GPU crate:
 //!
 //! ```toml
-//! roemer = { version = "0.8", default-features = false }
+//! roemer = { version = "0.11", default-features = false }
 //! ```
 #![doc(html_logo_url = "https://numericalsolution.com/img/roemer/roemer-mark.svg", html_favicon_url = "https://numericalsolution.com/img/roemer/roemer-mark.ico")]
 

@@ -5,7 +5,7 @@
 
 use super::evolve::{mode_list, scri_modes, Cce, CceParams, ScriModes};
 use super::worldtube::ModalWorldtube;
-use crate::output::RunOutput;
+use crate::run::output::RunOutput;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "usage: roemer cce RUN.h5 [--series cce_worldtube] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] \

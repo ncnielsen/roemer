@@ -151,10 +151,10 @@ fn worldtube_observer_records_a_puncture() {
     let areal = 6.0 * (1.0f64 + 0.5 / 12.0).powi(2);
     let (mut errs, mut ejs) = (Vec::new(), Vec::new());
     for (h, n) in [(0.5, 33usize), (0.25, 65)] {
-        let rf = crate::runfile::parse(&text(h, n)).unwrap();
+        let rf = crate::run::runfile::parse(&text(h, n)).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_cce_obs_{}_{n}", std::process::id()));
-        crate::runner::run_with(&rf, "bh", &dir, &[], &crate::runner::RunOptions::default(), |_| {}).unwrap();
-        let o = crate::output::RunOutput::read(&dir.join("bh.h5")).unwrap();
+        crate::run::runner::run_with(&rf, "bh", &dir, &[], &crate::run::runner::RunOptions::default(), |_| {}).unwrap();
+        let o = crate::run::output::RunOutput::read(&dir.join("bh.h5")).unwrap();
         let s = o.series("cce_worldtube").unwrap();
         assert_eq!(o.attr("cce_worldtube.radius"), Some("6"));
         assert!(s.rows.len() >= 3, "{} rows", s.rows.len());
@@ -179,7 +179,7 @@ fn worldtube_observer_records_a_puncture() {
 /// sampling, then extracted. At null infinity h = ¾ sin²θ F⁽⁴⁾(ů − 4) in the (2,0) mode. Returns the largest
 /// error of h and of Ψ₄ over the modes l ≤ 4 and the peak of h.
 fn teukolsky_cauchy_pipeline(h: f64) -> (f64, f64, f64) {
-    use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
     let (amp, rad, half, t_end) = (1e-6, 4.0, 7.0, 9.0);
     // an even number of points keeps the origin (where the formula is 0/0) off the grid
     let n = 2 * (half / h).round() as usize;
@@ -198,20 +198,20 @@ fn teukolsky_cauchy_pipeline(h: f64) -> (f64, f64, f64) {
         }
         (g, k, 1.0, [0.0; 3])
     });
-    let params = crate::z4c::Z4cParams::default().with_damping(0.0, 0.0).with_gauge(crate::z4c::Gauge::frozen());
+    let params = crate::spacetime::z4c::Z4cParams::default().with_damping(0.0, 0.0).with_gauge(crate::spacetime::z4c::Gauge::frozen());
     let dt = 0.25 * h;
     let rec = Grid::new(10);
     let (mut times, mut rows) = (Vec::new(), Vec::new());
     // Ψ₄ (2,0) on the worldtube sphere as the `waves` observer measures it, for the sign convention
-    let sphere = crate::sphere::SphereQuadrature::new(rad, 12);
+    let sphere = crate::analysis::sphere::SphereQuadrature::new(rad, 12);
     let mut waves = Vec::new();
     let steps = (t_end / dt).round() as usize;
     for s in 0..=steps {
         if s % 2 == 0 {
             times.push(s as f64 * dt);
             rows.push(super::worldtube::pack(&rec, &super::observer::sample_grid(&z, [0.0; 3], [0.0; 3], rad, &rec)));
-            let p4 = crate::psi4::sample_psi4(&z.weyl_fields(), n, h, &sphere);
-            waves.push(rad * crate::psi4::psi4_mode(&sphere, &p4, 2, 0)[0]);
+            let p4 = crate::analysis::psi4::sample_psi4(&z.weyl_fields(), n, h, &sphere);
+            waves.push(rad * crate::analysis::psi4::psi4_mode(&sphere, &p4, 2, 0)[0]);
         }
         if s < steps {
             z.step_rk4(dt, &params, 0.0);
@@ -266,7 +266,7 @@ fn roemer_cce_command_end_to_end() {
     let amp = 1e-4;
     let src = AnalyticWorldtube { radius: 5.0, metric: teukolsky_outgoing(amp, 1.0), t_range: (0.0, 10.0), fd: 0.005 };
     let rec = Grid::new(8);
-    let mut o = crate::output::RunOutput::new();
+    let mut o = crate::run::output::RunOutput::new();
     let cols = super::worldtube::columns(8);
     o.declare("cce_worldtube", &cols.iter().map(String::as_str).collect::<Vec<_>>());
     o.set_attr("cce_worldtube.radius", "5");
@@ -282,7 +282,7 @@ fn roemer_cce_command_end_to_end() {
     o.write(&input).unwrap();
     let args: Vec<String> = [input.to_str().unwrap(), "--l-max", "8", "--radial", "8", "--dt", "0.1", "--l-out", "4"].iter().map(|s| s.to_string()).collect();
     super::cli::run(&args).unwrap();
-    let r = crate::output::RunOutput::read(&output).unwrap();
+    let r = crate::run::output::RunOutput::read(&output).unwrap();
     let s = r.series("strain").unwrap();
     let k = s.columns.iter().position(|c| c == "l2m0_re").unwrap();
     let factor = 0.75 * (32.0 * std::f64::consts::PI / 15.0).sqrt();

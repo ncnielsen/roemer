@@ -1,0 +1,7 @@
+# e5_v0.03_n12: grid 127^2 x 67, h = M/12, dt = 0.020833333333333332, max over evolved points of sum_a |lambda_a| = 2.972 (dt * that / h = 0.743)
+t,far_rms,far_max,far_rms_p,energy,out_max,out_psi_max,near_max,uncovered,fill_short,wall_s,copies,copies_twoway,null_fills
+0.0000,0.000000e0,0.000000e0,0.000000e0,2.702791e-10,0.000000e0,8.123500e0,0.000000e0,0,0,0.1,2822,48,0
+1.0000,1.694417e-7,1.798449e-6,9.459803e-7,3.312835e-6,1.093758e-4,8.123441e0,3.284730e-3,136,0,34.0,2854,40,0
+2.0000,8.118311e-7,2.625766e-5,2.301654e-5,3.129444e-5,3.732799e-4,8.123464e0,7.373441e-3,274,0,80.0,2854,39,0
+3.0000,2.199340e-6,5.697231e-5,5.573224e-5,1.486148e-4,8.018757e-4,8.123497e0,9.911154e-3,436,0,113.6,2818,47,0
+# completed at t = 3.00, wall 113.6 s; E5: largest source step 3, most copies not one way at a mask update 48; F3' fills 0

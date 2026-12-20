@@ -1,19 +1,21 @@
-//! `numerical_relativity._core`: the compiled part of the Python interface (roadmap 7i, layer 1).
+//! `numerical_relativity._core`: the compiled part of the Python interface.
 //!
 //! The Python package `numerical_relativity` (python/python/numerical_relativity/) wraps these functions in a
 //! documented, Pythonic API: `check`, `run`, `load`, `waves`, `version`, `extensions` and typed exceptions. This
 //! module keeps to plain values (strings, dicts, NumPy arrays). Its errors are one exception, `_core.CoreError`, with
 //! the arguments `(kind, message)`; the package raises the exception class of `kind` (`"run_file"`: RunFileError,
-//! `"initial_data"`: InitialDataError, …). The pure-Rust parts ([`check_info`], [`classify_run_error`],
-//! [`resolve_device`], [`device_note`]) are tested with `cargo test -p numerical-relativity-python`.
+//! `"initial_data"`: InitialDataError, …): the kind of the core's [`Error`] variant ([`kind_of`]). The pure-Rust parts
+//! ([`check_info`], [`kind_of`], [`resolve_device`], [`device_note`]) are tested with
+//! `cargo test -p numerical-relativity-python`.
 //!
 //! Run files are read with the registry of the built-in pieces and the built-in extensions'
 //! ([`registry`]), as `roemer` reads them: boson and Proca stars, FUKA data, tabulated equations of state and
 //! `[neutrinos]` parse from Python as from the program.
-use numerical_relativity::output::RunOutput;
-use numerical_relativity::registry::Registry;
-use numerical_relativity::runfile::{RunFile, is_run_file, notes, parse_with};
-use numerical_relativity::waveforms::analyse;
+use numerical_relativity::Error;
+use numerical_relativity::run::output::RunOutput;
+use numerical_relativity::run::registry::Registry;
+use numerical_relativity::run::runfile::{RunFile, is_run_file, notes, parse_with};
+use numerical_relativity::analysis::waveforms::analyse;
 use numpy::{Complex64, PyArray1};
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
@@ -32,26 +34,32 @@ fn core_err((kind, msg): Failure) -> PyErr {
     CoreError::new_err((kind, msg))
 }
 
-/// The pieces of format-3 run files: the built-in ones and those of the extensions built in (made once).
-pub fn registry() -> Result<Arc<Registry>, String> {
-    static R: OnceLock<Result<Arc<Registry>, String>> = OnceLock::new();
-    R.get_or_init(|| Registry::with(&roemer::cli::builtin_extensions()).map(Arc::new)).clone()
+/// The kind (the package's exception class) of each variant of the core's [`Error`]: a run file (or its equation of
+/// state) "run_file", initial data "initial_data", a checkpoint "checkpoint", the GPU "device", a run's output
+/// "output", a waveform "waveform", an extension "extensions"; a run that failed while evolving and everything else
+/// "run".
+pub fn kind_of(e: &Error) -> &'static str {
+    match e {
+        Error::RunFile { .. } | Error::Eos { .. } => "run_file",
+        Error::InitialData { .. } => "initial_data",
+        Error::Checkpoint { .. } => "checkpoint",
+        Error::Device { .. } => "device",
+        Error::Output { .. } => "output",
+        Error::Waveform { .. } => "waveform",
+        Error::Extension { .. } => "extensions",
+        _ => "run",
+    }
 }
 
-/// The kind of a failed run's message (the core's errors are strings until its error type, review item B5; the
-/// kinds are read from the messages): "checkpoint" for a checkpoint that cannot be resumed or written, "initial_data"
-/// for initial data that cannot be set up, "device" for a GPU that cannot be used, "run" for everything else.
-pub fn classify_run_error(msg: &str) -> &'static str {
-    let m = msg.to_ascii_lowercase();
-    if m.contains(".ckpt") || m.contains("checkpoint") {
-        "checkpoint"
-    } else if m.contains("[initial_data]") || m.contains("initial data") || m.contains("bowen–york") || m.contains("lies on a grid point") || m.contains("lorene-points") || m.contains("fuka-points") {
-        "initial_data"
-    } else if m.contains("device = \"gpu\"") || m.contains("[device]") || m.contains("graphics card") {
-        "device"
-    } else {
-        "run"
-    }
+/// The core's error with its kind ([`kind_of`]).
+pub fn with_kind(e: Error) -> Failure {
+    (kind_of(&e), e.to_string())
+}
+
+/// The pieces of format-3 run files: the built-in ones and those of the extensions built in (made once).
+pub fn registry() -> Result<Arc<Registry>, Error> {
+    static R: OnceLock<Result<Arc<Registry>, Error>> = OnceLock::new();
+    R.get_or_init(|| Registry::with(&roemer::cli::builtin_extensions()).map(Arc::new)).clone()
 }
 
 /// The `[grid]` of a run file, as `check` reports it.
@@ -114,9 +122,9 @@ fn initial_data_kind(text: &str) -> Option<String> {
 /// layout checked (when the memory fits `available`) and, with `data`, the initial data set up. `gpu_present` is
 /// asked only for a file that says `device = "gpu"`.
 pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gpu_present: impl FnOnce() -> bool) -> Result<CheckInfo, Failure> {
-    let reg = registry().map_err(|e| ("extensions", e))?;
+    let reg = registry().map_err(with_kind)?;
     if is_run_file(text) {
-        let rf = parse_with(text, &reg).map_err(|e| ("run_file", e))?;
+        let rf = parse_with(text, &reg).map_err(with_kind)?;
         let need = reg.memory_estimate_gb(&rf);
         let fits = available.is_none_or(|a| need <= a);
         let mut warnings = Vec::new();
@@ -127,16 +135,16 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
             warnings.push("[device] kind = \"gpu\": no usable graphics card here; nr.run runs it on the processor (same results, slower), roemer run stops".to_string());
         }
         match (fits, data) {
-            (false, _) => reg.validate(&rf).map_err(|e| ("run_file", e))?,
-            (true, false) => reg.check_layout(&rf).map_err(|e| ("run_file", e))?,
+            (false, _) => reg.validate(&rf).map_err(with_kind)?,
+            (true, false) => reg.check_layout(&rf).map_err(with_kind)?,
             (true, true) => {
-                reg.check_layout(&rf).map_err(|e| ("run_file", e))?;
-                reg.build(&rf).map(|_| ()).map_err(|e| (classify_build_error(&e), e))?
+                reg.check_layout(&rf).map_err(with_kind)?;
+                reg.build(&rf).map(|_| ()).map_err(with_kind)?
             }
         }
         let g = &rf.grid;
         return Ok(CheckInfo {
-            format: format!("format {}", numerical_relativity::runfile::format_of(text).unwrap_or(numerical_relativity::runfile::FORMAT)),
+            format: format!("format {}", numerical_relativity::run::runfile::format_of(text).unwrap_or(numerical_relativity::run::runfile::FORMAT)),
             kind: initial_data_kind(text),
             description: reg.describe(&rf),
             grid: Some(GridInfo {
@@ -162,7 +170,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
         });
     }
     let extensions = roemer::cli::builtin_extensions();
-    match numerical_relativity::extension::claimant(&extensions, text).map_err(|e| ("run_file", e))? {
+    match numerical_relativity::run::extension::claimant(&extensions, text).map_err(|e| ("run_file", e))? {
         Some(p) => {
             let d = p.check(name, text).map_err(|e| ("run_file", e))?;
             Ok(CheckInfo {
@@ -182,15 +190,6 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
             })
         }
         None => Err(("run_file", not_format_2(text, extensions.is_empty()))),
-    }
-}
-
-/// Setting up the initial data (`check(data=True)`) fails for the data (the default) or for a checkpoint-like
-/// reason only by accident: everything not a device problem is an initial-data error.
-fn classify_build_error(msg: &str) -> &'static str {
-    match classify_run_error(msg) {
-        "device" => "device",
-        _ => "initial_data",
     }
 }
 
@@ -309,7 +308,7 @@ struct Stop;
 
 /// Read and check a run file's text for `run`: format 3 (or 2), parsed with [`registry`] and validated.
 pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), Failure> {
-    let reg = registry().map_err(|e| ("extensions", e))?;
+    let reg = registry().map_err(with_kind)?;
     if !is_run_file(text) {
         let ext = roemer::cli::builtin_extensions();
         return Err((
@@ -320,7 +319,7 @@ pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), F
             ),
         ));
     }
-    let rf = parse_with(text, &reg).and_then(|rf| reg.validate(&rf).map(|_| rf)).map_err(|e| ("run_file", format!("{name}: {e}")))?;
+    let rf = parse_with(text, &reg).and_then(|rf| reg.validate(&rf).map(|_| rf)).map_err(|e| with_kind(e.prefixed(name)))?;
     Ok((rf, reg))
 }
 
@@ -353,7 +352,7 @@ fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<
     });
     match result {
         Ok(Ok(())) => Ok(out.join(format!("{name}.h5"))),
-        Ok(Err(e)) => Err(core_err((classify_run_error(&e), format!("{name}: {e}")))),
+        Ok(Err(e)) => Err(core_err(with_kind(e.prefixed(&name)))),
         Err(p) if p.is::<Stop>() => Err(failure.take().unwrap_or_else(|| core_err(("run", "run stopped".into())))),
         Err(p) => {
             let msg = p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
@@ -366,7 +365,7 @@ fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<
 /// columns in the file's order.
 #[pyfunction]
 fn load<'py>(py: Python<'py>, path: PathBuf) -> PyResult<(Bound<'py, PyDict>, Bound<'py, PyDict>)> {
-    let o = py.detach(|| RunOutput::read(&path)).map_err(|e| core_err(("output", e)))?;
+    let o = py.detach(|| RunOutput::read(&path)).map_err(|e| core_err(with_kind(e)))?;
     let attrs = PyDict::new(py);
     for (k, v) in o.attrs() {
         attrs.set_item(k, v)?;
@@ -395,9 +394,9 @@ fn complex<'py>(py: Python<'py>, v: &[[f64; 2]]) -> Bound<'py, PyArray1<Complex6
 fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: String, omega0: Option<f64>) -> PyResult<Bound<'py, PyDict>> {
     let w = py
         .detach(|| -> Result<_, Failure> {
-            let o = RunOutput::read(&path).map_err(|e| ("output", e))?;
+            let o = RunOutput::read(&path).map_err(with_kind)?;
             let s = o.series(&series).ok_or(("output", format!("{}: no series '{series}'", path.display())))?;
-            analyse(s, mass, order, omega0).map_err(|e| ("waveform", format!("{}: {e}", path.display())))
+            analyse(s, mass, order, omega0).map_err(|e| with_kind(e.prefixed(path.display())))
         })
         .map_err(core_err)?;
     let d = PyDict::new(py);
@@ -472,16 +471,35 @@ mod tests {
         assert_eq!(check_info("hello", "x", false, None, || false).unwrap_err().0, "run_file");
     }
 
-    /// The kinds of a run's errors, read from the messages until the core has an error type.
+    /// The kinds of the core's errors: one per variant, whatever the message says.
     #[test]
-    fn run_error_kinds() {
-        assert_eq!(classify_run_error("results/checkpoints/a.ckpt: written by a different run file; remove it"), "checkpoint");
-        assert_eq!(classify_run_error("checkpoint: state not finite before step 3"), "checkpoint");
-        assert_eq!(classify_run_error("[initial_data] boson_star: the shooting did not converge"), "initial_data");
-        assert_eq!(classify_run_error("initial data kind 'nothing' is provided by an extension, which this program does not have"), "initial_data");
-        assert_eq!(classify_run_error("bns.values: No such file or directory (os error 2) (make it with roemer lorene-points and lorene-export: see the guide)"), "initial_data");
-        assert_eq!(classify_run_error("[device] kind = \"gpu\": no usable graphics card found"), "device");
-        assert_eq!(classify_run_error("state not finite at t = 3"), "run");
+    fn error_kinds() {
+        assert_eq!(kind_of(&Error::checkpoint("results/checkpoints/a.ckpt: written by a different run file; remove it")), "checkpoint");
+        assert_eq!(kind_of(&Error::initial_data("[initial_data] boson_star: the shooting did not converge")), "initial_data");
+        assert_eq!(kind_of(&Error::device("[device] kind = \"gpu\": no usable graphics card found")), "device");
+        assert_eq!(kind_of(&Error::run_file("[grid] points: must be a whole number")), "run_file");
+        assert_eq!(kind_of(&Error::numerics("non-finite state at t = 3")), "run");
+        assert_eq!(kind_of(&Error::in_box(1, 0, "con2prim failed")), "run");
+        assert_eq!(kind_of(&Error::other("a checkpoint mentioned in passing")), "run");
+        assert_eq!(kind_of(&Error::output("a.h5: not HDF5")), "output");
+        // the message's prefix keeps the kind
+        assert_eq!(with_kind(Error::checkpoint("x.ckpt: damaged").prefixed("star")), ("checkpoint", "star: x.ckpt: damaged".to_string()));
+    }
+
+    /// The kinds the core gives a failed run: a damaged checkpoint, missing FUKA data, a missing GPU stepper.
+    #[test]
+    fn run_failures_have_their_kinds() {
+        let dir = std::env::temp_dir().join(format!("nr_python_kinds_{}", std::process::id()));
+        let ck = dir.join("checkpoints");
+        std::fs::create_dir_all(&ck).unwrap();
+        std::fs::write(ck.join("star.ckpt"), b"not a checkpoint").unwrap();
+        let rf = numerical_relativity::run::runfile::parse(STAR).unwrap();
+        let e = numerical_relativity::run::runner::run(&rf, "star", &dir, &[], |_| {}).unwrap_err();
+        assert_eq!(kind_of(&e), "checkpoint", "{e}");
+        let gpu = numerical_relativity::run::runfile::parse(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
+        let e = numerical_relativity::run::runner::run(&gpu, "gpu_star", &dir, &[], |_| {}).unwrap_err();
+        assert_eq!(kind_of(&e), "device", "{e}");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// The device: the file's unless requested; a GPU file without a GPU falls back to the processor.

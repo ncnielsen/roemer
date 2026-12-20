@@ -4,12 +4,12 @@
 //!
 //!     cargo run --release -p numerical-relativity-gpu --example tov_oscillation_gpu -- \
 //!         [cowling|z4c|ccz4] [n] [h] [t_end] [every]
-use numerical_relativity::eos::GammaLaw;
-use numerical_relativity::fluid3d::{Fluid3d, FluidZ4c, Tov};
-use numerical_relativity::z4c::{Formulation, Z4cParams, Z_ALPHA, Z4C_FIELDS};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::hydro::eos::GammaLaw;
+use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c, Tov};
+use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams, Z_ALPHA, Z4C_FIELDS};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use numerical_relativity_gpu::{GpuFluid, GpuFluidZ4c};
-use numerical_relativity::fluid_options::FluidOptions;
+use numerical_relativity::hydro::fluid_options::FluidOptions;
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();

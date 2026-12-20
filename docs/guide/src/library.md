@@ -6,10 +6,10 @@ library. The idea is simple: a simulation is an **evolver** (a system on a backe
 **observers** measuring it. Here's a complete program that sets one up and runs it:
 
 ```rust,no_run
-use numerical_relativity::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::run::simulation::{ConstraintNorms, CpuZ4c, Gauge, Integrator, Simulation};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
-fn main() -> Result<(), numerical_relativity::simulation::Error> {
+fn main() -> numerical_relativity::Result<()> {
     // 1. The grid and its initial data: here a small lapse perturbation of flat space.
     let mut grid = Z4cGrid::new(65, 0.2, Z4cBoundary::Sommerfeld);
     grid.set_radpower(Some(4.0)); // NewRad outer boundary
@@ -32,6 +32,31 @@ fn main() -> Result<(), numerical_relativity::simulation::Error> {
 }
 ```
 
+## Where things are
+
+The library is grouped into a few modules. The short paths on this page (`z4c::Z4cParams`,
+`eos::Eos`, `runfile::parse`) are relative to their group:
+
+| Module | What is in it |
+|---|---|
+| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`, `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` |
+| `mesh` | `refinement_tree` (boxes, moving boxes, `adaptive` regridding), `refinement` |
+| `hydro` | `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_options`, `fluid_scheme`, `eos`, `mhd`, `neutrinos`, `m1`, `tracers`, `fluid_budget`, `failure`, `fluid` |
+| `fields` | `maxwell`, `complex_scalar`, `proca` |
+| `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `einstein_maxwell`, `poisson`, `multigrid` |
+| `analysis` | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` |
+| `run` | the run loop, `runfile`, `runner`, `registry`, `extension`, `checkpoint`, `output`, `simulation` |
+
+The common types come in one import, the prelude:
+
+```rust
+use numerical_relativity::prelude::*;
+
+let params = Z4cParams::default().with_gauge(Gauge { lapse: Lapse::Harmonic, shift: Shift::Frozen });
+let grid = Z4cGrid::new(17, 0.5, Z4cBoundary::Sommerfeld);
+# let _ = (params, grid);
+```
+
 ## Parameters of the Einstein evolution
 
 `z4c::Z4cParams` holds what the right-hand side needs besides the state: the **formulation** (`Formulation::Z4c`,
@@ -42,7 +67,7 @@ the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { k
 ∂ₜβⁱ = Γ̃ⁱ − ηβⁱ), `Harmonic` or `Frozen`. The `with_*` methods change one part:
 
 ```rust
-use numerical_relativity::z4c::{Formulation, Gauge, Lapse, Shift, Z4cParams};
+use numerical_relativity::spacetime::z4c::{Formulation, Gauge, Lapse, Shift, Z4cParams};
 
 let moving_puncture = Z4cParams::default();
 let ccz4 = Z4cParams::default().with_formulation(Formulation::Ccz4).with_damping(0.1, 0.0);
@@ -51,9 +76,8 @@ let slow_driver = Z4cParams::default().with_shift(Shift::gamma_driver(0.5));
 # let _ = (moving_puncture, ccz4, gauge_wave, slow_driver);
 ```
 
-Until 0.9 the gauge was five booleans (`evolve_lapse`, `harmonic`, `evolve_shift`, `harmonic_shift`,
-`driver_unit`) beside `kappa1`, `kappa2`, `eta` and `scheme`; `z4c::Scheme` remains for one release as a deprecated
-name of `Formulation`. Run files keep their meaning (format 3: `[gauge] lapse`, `shift`, `eta`; `[evolution] formulation`; `[evolution.damping] kappa1`, `kappa2`).
+In a run file these are `[gauge] lapse`, `shift`, `eta`, `[evolution] formulation` and `[evolution.damping] kappa1`,
+`kappa2`. `z4c::Scheme` is deprecated: use `Formulation`.
 
 ## Fluids
 
@@ -62,20 +86,21 @@ Every fluid is set up from one `fluid_options::FluidOptions`: the **equation of 
 **atmosphere's density** ρ_atm and its **treatment** (`fluid3d::Atmosphere`: the reset threshold, the failed
 recovery's fallbacks and `FailedRecovery`, a radial profile, the pressure floor), and the **scheme** at the faces
 (`fluid_scheme::FluidScheme`: reconstruction, Riemann solver, positivity limiter). `FluidOptions::new(eos, rho_atm)`
-leaves the atmosphere and the scheme at their defaults (those of the releases before 0.9: MC, HLLE, a failed
-recovery reset to the atmosphere), and the `with_*` methods change one part. The same options set up the point
+leaves the rest at the library's defaults (MC, HLLE, a failed recovery reset to the atmosphere, the minmod
+prolongation on refined grids; a run file's defaults differ in the last two: `"keep_density"` and `"mc"`), and the
+`with_*` methods change one part. The same options set up the point
 fluid of one level (`fluid3d::Fluid3d`), the cell fluid of a box (`fluid_cells::CellFluid`) and the refined fluid
 (`fluid_tree::FluidTree`, which also takes the spacetime's parameters and whether it stays fixed):
 
 ```rust
-use numerical_relativity::eos::GammaLaw;
-use numerical_relativity::fluid3d::{FailedRecovery, Fluid3d, Tov};
-use numerical_relativity::fluid_options::FluidOptions;
-use numerical_relativity::fluid_scheme::{Reconstruction, Riemann};
-use numerical_relativity::fluid_tree::FluidTree;
-use numerical_relativity::refinement_tree::RefinedTree;
-use numerical_relativity::z4c::Z4cParams;
-use numerical_relativity::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::hydro::eos::GammaLaw;
+use numerical_relativity::hydro::fluid3d::{FailedRecovery, Fluid3d, Tov};
+use numerical_relativity::hydro::fluid_options::FluidOptions;
+use numerical_relativity::hydro::fluid_scheme::{Reconstruction, Riemann};
+use numerical_relativity::hydro::fluid_tree::FluidTree;
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::spacetime::z4c::Z4cParams;
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 # fn main() -> Result<(), String> {
 let tov = Tov::solve(100.0, 2.0, 1.28e-3);
@@ -104,12 +129,11 @@ assert_eq!(refined.options(), opts);
 
 The magnetic field, the neutrino leakage and M1 radiation are switched on afterwards (`FluidTree::enable_mhd`,
 `enable_leakage`, `enable_m1`): they need the fluid already set up. In a run file the options are `[fluid]`
-(`eos`, `reconstruction`, `riemann`, `positivity`) and `[fluid.atmosphere]`, with ρ_atm in `[initial_data]`;
+(`eos`, `reconstruction`, `riemann`, `positivity`, `prolongation`) and `[fluid.atmosphere]` (`rho_atm` and the treatment);
 `runfile::EvolutionSpec::fluid_options(eos, rho_atm)` gives a run file's.
 
-Until 0.9 the fluids had constructor ladders (`new`, `with_scheme`, `with_atmosphere`, up to nine positional
-arguments) and the Γ-law was `fluid::GammaLaw`; the `with_*` constructors and `fluid::GammaLaw` remain for one release
-as deprecated names.
+The constructors `with_scheme` and `with_atmosphere` of the fluids and `fluid::GammaLaw` are deprecated: use `new` with
+`FluidOptions`, and `eos::GammaLaw`.
 
 ## Evolvers
 
@@ -145,8 +169,8 @@ Long runs get interrupted, so it's worth turning checkpoints on. A checkpoint le
 stopped:
 
 ```rust
-# fn resume(mut sim: numerical_relativity::simulation::Simulation, my_config_text: String) -> Result<(), numerical_relativity::simulation::Error> {
-use numerical_relativity::simulation::CheckpointConfig;
+# fn resume(mut sim: numerical_relativity::run::simulation::Simulation, my_config_text: String) -> numerical_relativity::Result<()> {
+use numerical_relativity::run::simulation::CheckpointConfig;
 sim.checkpoint(CheckpointConfig {
     path: "run.ckpt".into(),
     minutes: 15.0,
@@ -155,7 +179,7 @@ sim.checkpoint(CheckpointConfig {
 }, &mut |l| println!("{l}"))?;
 sim.run(|l| println!("{l}"))?;
 // write your results, then:
-numerical_relativity::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));
+numerical_relativity::run::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));
 # Ok(())
 # }
 ```
@@ -164,16 +188,16 @@ A checkpoint is written atomically, and the previous one is kept as `.prev`. A s
 has blown up (NaN or infinity) is never written. The one thing to get right is the order: remove the
 checkpoint only after your results are on disk. Then a kill at any moment loses nothing.
 
-Since 0.10, `Simulation` steps through the same run loop as the run-file runners (`numerical_relativity::run`: one
+`Simulation` steps through the same run loop as the run-file runners (`numerical_relativity::run`: one
 loop for every system, with observers and controllers), and its checkpoints are the same container: a short text
 header (your `config` text as the identity, the step reached, the lineage) and named sections (`grid.data`,
 `simulation.meta` with your `meta` numbers, one per observer), each with a checksum. A damaged checkpoint falls back
-to `.prev`. A checkpoint written by 0.9 still resumes; at that first resume it is copied to `<path>.v09`, because 0.9
-cannot read the new format.
+to `.prev`. Checkpoints written by 0.9 resume too; at the first resume such a file is copied to
+`<path>.v09`.
 
 ### Run files from Rust
 
-`numerical_relativity::runner::run_with` runs a parsed run file as `roemer run` does. Its options are built from
+`numerical_relativity::run::runner::run_with` runs a parsed run file as `roemer run` does. Its options are built from
 `RunOptions::default()` with setters (`checkpoint_minutes`, `stop_after_steps`, `branch_from`, `tagger`, `backend`, `registry`);
 for `[device] kind = "gpu"` pass a GPU backend, `numerical_relativity_gpu::GpuBackend` (or
 `numerical_relativity_gpu::gpu_options()`, which is `RunOptions::default()` with it). The backend is one trait,
@@ -183,7 +207,39 @@ A run file that uses an extension's pieces (its initial data, tables or observer
 registry, `runfile::parse_with(text, &registry)`, and run with `RunOptions::default().registry(registry)`; the
 registry also checks and describes the file (`registry.validate(&rf)`, `registry.describe(&rf)`). `runfile::parse`
 and the runner's functions without one know the built-in pieces. See
-[Extending the software](extensions.md#pieces-of-format-2-run-files-the-registry).
+[Extending the software](extensions.md#pieces-of-run-files-the-registry).
+
+## Errors
+
+The public functions return `numerical_relativity::Result<T>`, whose error is one type, `numerical_relativity::Error`,
+with a variant for each kind of problem:
+
+| Variant | When |
+|---|---|
+| `RunFile` | a run file that cannot be read or fails its checks (`runfile::parse`, `runner::validate`, `check_layout`, the registry's checks) |
+| `InitialData` | initial data that cannot be set up (`runner::build`, `registry.build`, the solvers `punctures`, `two_punctures`, `xcts`, boson and Proca stars, LORENE and FUKA data) |
+| `Eos` | an equation of state that cannot be built or read (a table, piecewise-polytropic parameters) |
+| `Checkpoint` | a checkpoint that cannot be read, resumed, branched from or written |
+| `Device` | a GPU that cannot be used (none, the driver, memory, the backend's steppers) |
+| `Output`, `Waveform` | an output that cannot be read or written; a `waves` series that cannot be analysed |
+| `Numerics` | a run that failed while evolving (a failed recovery, a state that is not finite), with the box `(level, index)` where it failed when known (`offending_box()`) |
+| `Extension` | an extension that cannot be registered (a kind registered twice) |
+| `Io`, `Config`, `Unsupported`, `Other` | the operating system; a library `Simulation`'s configuration; a system a backend cannot run; code that returns `String` |
+
+The enum is `#[non_exhaustive]`: match it with a `_` arm. `Display` gives the message
+(`e.to_string()`, also `e.message()`); `e.prefixed("name")` puts `name: ` before it and keeps the kind. `From`
+conversions go both ways with `String`, so code that uses `Result<_, String>` can call the functions with `?`
+(an `Error` that passes through a `String` loses its kind; a `String` becomes `Error::Other`). `roemer run` prints the
+message; the Python package maps each kind to an exception class.
+
+```rust,no_run
+use numerical_relativity::Error;
+match numerical_relativity::run::runfile::parse("format = 3\n[grid]\npoints = \"many\"\n") {
+    Err(Error::RunFile { message }) => eprintln!("fix the run file: {message}"),
+    Err(e) => eprintln!("{e}"),
+    Ok(_) => {}
+}
+```
 
 ## Measurements on a grid
 

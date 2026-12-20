@@ -19,7 +19,7 @@
 
 use super::complex::{C64, I};
 use super::swsh::Grid;
-use crate::z4c::{inverse, sym6};
+use crate::spacetime::z4c::{inverse, sym6};
 
 /// The 3+1 metric on the worldtube at one time, in Cartesian components, at the points of a [`Grid`].
 #[derive(Clone, Debug, Default)]
