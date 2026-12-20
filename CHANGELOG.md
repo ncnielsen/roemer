@@ -85,6 +85,14 @@ Work for release 0.11 on the branches `feat/gh-excision`, `feat/sgb` and `feat/c
 
 ## [Unreleased]
 
+### Fixed
+- Refined fluids: the MC prolongation's fall-back has one more step. Where the parent's value leaves a child without
+  primitives too (in the child's metric), all the prolonged children of that parent go back to their minmod values,
+  and the recovery's own rules act on them as with `prolongation = "minmod"`. The run of 0.10.0's known limitation, a
+  compact star at v = 0.15 with `rho_atm = 1e-12`, stopped at t = 0 and now runs. Processor and GPU bit for bit.
+  Runs with the MC prolongation in which this happens give slightly different numbers from 0.10.0, also where 0.10.0
+  ran through, because a repaired parent value is replaced by repaired minmod values.
+
 ## [0.10.0] — 2026-12-20
 
 Magnetic fields, neutrinos, tabulated nuclear equations of state, FUKA initial data, boson and Proca stars. Inside, one run loop, one

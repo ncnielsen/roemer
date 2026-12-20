@@ -458,13 +458,13 @@ __device__ __forceinline__ bool fc_group_has(const int* code, const int* c, int 
 }
 
 // Whether cell p is to be tried for `bit` (1: every ghost cell, the others' code cleared; 2: the ghost cells of the
-// parent cells that fell back to minmod)
+// parent cells that fell back to minmod; 4: those that took the parent's value)
 __device__ __forceinline__ bool fc_try_ghost(long p, int nc, int ghost, int* code, int bit) {
     int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
     if (bit == 1) code[p] = 0;
     bool active = true;
     for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
-    return !active && (bit == 1 || fc_group_has(code, c, nc, 1));
+    return !active && (bit == 1 || fc_group_has(code, c, nc, bit >> 1));
 }
 
 // solver::prolong_fallback, first half: sets `bit` in code[p] for a ghost cell that has no primitives without a repair

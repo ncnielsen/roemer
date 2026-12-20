@@ -1718,7 +1718,7 @@ impl GpuFluidTree {
         }
         if self.prolong_mode == 1 {
             // where a child has no primitives, its parent's children fall back to the minmod slopes (mode 0), then to
-            // the parent's value (mode 2): solver::prolong_fallback
+            // the parent's value (mode 2), and where that has none either to minmod again: solver::prolong_fallback
             let [ox, oy, oz] = c.origin;
             let (h, tab) = (c.h, self.tab as i32);
             // the cells' metric of the state just filled (FluidTree::metric_for_fill; the stage or the recovery after
@@ -1732,7 +1732,7 @@ impl GpuFluidTree {
             if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_mut()) {
                 fields(&s, mk, c, &mut mw.bt, &mut mw.bc)?;
             }
-            for (bit, mode) in [(1i32, 0i32), (2, 2)] {
+            for (bit, mode) in [(1i32, 0i32), (2, 2), (4, 0)] {
                 if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
                     let mut kb = s.launch_builder(&mk.ghost_check);
                     kb.arg(&c.u).arg(&c.q).arg(&c.met).arg(&mw.bc).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&ghost).arg(&c.dye).arg(&tab).arg(&mut self.w.code).arg(&bit);

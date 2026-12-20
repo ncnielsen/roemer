@@ -734,10 +734,10 @@ in the log.
 D, S_i and τ are prolonged one by one. At the surface of a moving star a child cell can so get more momentum than its
 energy allows, and then it has no density, velocity and pressure at all. With `"mc"` every child is therefore tried
 with the primitive recovery. If one child of a parent cell fails, all the prolonged children of that parent take the
-minmod slopes; if one still fails, they all take the parent's value. The eight children average to their parent in
-each case, and where every child recovers, as in smooth flow, nothing changes. This isn't a guarantee: the parent's
-value can fail too, and a fast, compact star at a box's edge can still stop the run, above all with a low floor
-(`rho_atm` about 1e-12). `prolongation = "minmod"` helps in some of these cases.
+minmod slopes; if one still fails, they all take the parent's value. If one fails even then, they all go back to
+the minmod values (*since 0.11*), and the recovery treats the failure by its own rules, as with `"minmod"`. The eight
+children average to their parent in each case, and where every child recovers, as in smooth flow, nothing changes.
+This isn't a guarantee: a fast, compact star at a box's edge can still stop the run, as it can with `"minmod"`.
 
 The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. The
 staggered magnetic potential has a prolongation of its own (third order).
