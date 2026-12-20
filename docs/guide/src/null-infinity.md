@@ -39,20 +39,20 @@ to check that the result does not depend on the choice.
 ## Running the extraction
 
 ```
-roemer cce RUN.h5 [--series cce_worldtube] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2]
+roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2]
                   [--t-start T] [--t-end T] [--l-out 8] [--out FILE.h5]
 ```
 
 | Option | Meaning |
 |---|---|
-| `--series` | The observer's series (`cce_worldtube`, or `cce_worldtube_2` … when there are several) |
-| `--radius` | The worldtube radius; read from the file's attribute `<series>.radius` when not given |
+| `--series` | The observer's series: `cce_worldtube`, or `cce_worldtube_N` when the run has several observers (N = the observer's place in the run file). Without it the file's single worldtube series is taken; of several, the one recorded at `--radius`; otherwise the command lists them with their radii |
+| `--radius` | The worldtube radius; read from the file's attribute `<series>.radius` when not given (and, without `--series`, it picks the series recorded at that radius) |
 | `--l-max` | Angular resolution of the characteristic evolution (spin-weighted harmonics up to l_max) |
 | `--radial` | Gauss–Lobatto points from the worldtube to null infinity |
 | `--dt` | Time step (classical 4th-order Runge–Kutta), also the spacing of the output |
 | `--t-start`, `--t-end` | The retarded times evolved (default: the whole record) |
 | `--l-out` | Modes written, 2 ≤ l ≤ l_out |
-| `--out` | Output file (default `RUN_cce.h5`) |
+| `--out` | Output file (default `RUN_cce.h5`, or `RUN_cce_N.h5` for the series `cce_worldtube_N`) |
 
 The output has three series, `strain`, `news` and `psi4`, each with the column `u` (the asymptotically inertial
 retarded time) and `l{l}m{m}_re`, `l{l}m{m}_im` for every mode.
@@ -121,13 +121,27 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 | Teukolsky wave through the Z4c code and CCE | h = ¾ sin²θ F⁽⁴⁾(u) | 2.2 % at spacing 0.25, 0.20 % at 0.125 (worldtube r = 4): order 3.5 (strain), 3.9 (Ψ₄) |
 | Puncture worldtube (M = 0.5, r = 6) | Bondi radius = areal radius r(1 + M/2r)² | 1.6e-5 → 1.4e-6 as the spacing halves |
 
-## The gate run
+## The gate run against the catalogue
 
-The release gate (decision D28) is the R1 binary (`studies/orbiting-binary/runs/binary_r1.toml`) with two
-worldtubes added, at r = 30 (level 1, spacing 1) and r = 50 (level 0, spacing 2), `every = 0.5`, `l_max = 16`;
-then `roemer cce` on each, and the (2,2) strain and news at null infinity compared, after time and phase alignment,
-with the SpECTRE CCE waveform of the equal-mass non-spinning SXS simulation SXS:BBH_ExtCCE:0001 over merger and
-ringdown (R1 has only about 1.8 orbits, so the comparison is of the late inspiral, merger and ringdown), and with the
-extrapolated `waves` result of the same run. Both radii should agree within the Cauchy run's own error.
+The release gate (decisions D28, D33) compares the R1 binary (`studies/orbiting-binary/runs/binary_r1.toml`) with two
+worldtubes, r = 30 (level 1, spacing 1) and r = 50 (level 0, spacing 2), `every = 0.5`, `l_max = 16`, with the
+SpECTRE CCE waveform of the equal-mass non-spinning SXS simulation SXS:BBH_ExtCCE:0001 (Lev5, worldtube R = 292).
+The two binaries start differently (Bowen–York at separation 6.5 against conformal-thin-sandwich data at 16 M with
+20.8 orbits), so only merger and ringdown are compared: the (2,2) strain over [−50, +80] M about its peak after
+time and phase alignment, the ringdown, and the memory's growth in h₂₀. The criterion was written and committed
+before the comparison: `context_ai_assisted_development/08_documentation/plan_cce_gate.md`.
+
+**First result (20 Dec 2026): provisional, and failing as written.** The first gate run ended at t = 250, 41 M after
+the peak at r = 50, so the window was cut to [−50, +36] M, which by the criterion does not decide the gate. On it the
+(2,2) strain mismatch is 0.30 (r = 30) and 0.25 (r = 50) against a pass mark of 1.0e-2, and the memory's growth at
+r = 30 is 0.11 of the reference's (0.92 at r = 50). The cause is the strain's slow, non-oscillating part: the
+reference carries a constant offset of about 0.03 in h₂₂ (its BMS frame), ours an offset of 0.1–0.2 that drifts,
+most at r = 30. The oscillating part agrees closely: the (2,2) news matches the reference to a mismatch of 1.1e-4
+(r = 30) and 1.4e-4 (r = 50) over merger and ringdown, and strains rebuilt from the news on both sides the same way
+agree to 6e-4 – 3e-3. Details, plot and the next steps (a re-extraction with a later start, then a run to t = 320 on
+our own card): `studies/orbiting-binary/results/cce/README.md`.
+
+Until the gate passes, treat the strain's slowly varying part (the offset of h₂₂ and the memory in h₂₀) from a
+short run as unverified; the (2,2) news is the output this comparison supports.
 
 The tests are in `solver/src/cce/tests.rs`; the numbers of the last test run are in the changelog.

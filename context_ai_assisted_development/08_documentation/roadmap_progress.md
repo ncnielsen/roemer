@@ -1016,6 +1016,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-20 22:42: 2m (CCE) gate on feat/cce-gate: criterion against SXS:BBH_ExtCCE:0001 committed first (f9f1deb, 22:34); the first gate run's comparison (22:37) is provisional (records end 41 M after the peak) and fails as written (strain (2,2) 0.30 / 0.25: slow h₂₂ offsets, the reference's frame and our drift; memory at r = 30 0.11) while the news agrees to 1.1e-4. Proposed: stage 0 re-extraction with a later start (CPU), the Author to choose how the next comparison treats the BMS frame, then stage A to t = 320 on our card. `roemer cce` finds `cce_worldtube_N` by itself.
 - 2026-12-20 22:16: the Author pre-accepts the main session's recommendations for 0.12's open decisions (the CCE pass mark against SXS first). Each is written down with its reasons before the run or comparison it judges, and reported to the Author.
 - 2026-12-20 22:07: the Author: stage A of the finer-grid G2 test (295 m, no field, no M1, to t = 2400, stopping rule fixed in studies/frontier-bns/docs/plan_finer_g2.md) runs free on iconia's card after superradiance; stage B only after asking.
 - 2026-12-20 22:02: the Author (D42): every long or paid run is planned around its question, with stopping rules fixed beforehand, the cheapest physics, our own card where possible, and costs per stage.

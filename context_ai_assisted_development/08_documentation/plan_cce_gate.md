@@ -167,3 +167,35 @@ RUN.h5` for each worldtube (l_max 16, radial 12, dt 0.2: the settings of the fir
 - After stage B: pass if G1 at M/48 is ≤ 1.0e-2 at both radii **and** the r = 30 mismatch falls monotonically
   M/32 → M/38 → M/48; otherwise the gate fails and goes to the Author. Stage B is not extended beyond these two runs
   without asking.
+
+## 6. After the first comparison (written 20 Dec 2026, 22:41 CET, after it; sections 1–5 unchanged)
+
+A correction of times only: the clock times written into sections 1 and 5 ("22:32–22:50", "22:45", "22:30") were
+estimates written ahead; the file was committed at 22:34:00 CET (f9f1deb), the `roemer check`s ran just before that,
+the reference-only numbers of section 1 at about 22:26. The commit time is the authority.
+
+The comparison (`studies/orbiting-binary/results/cce/README.md`, computed 22:37 with the criterion as committed in
+f9f1deb at 22:34) was **provisional** (records end 62 M and 41 M after the peak; window [−50, +36] M) and **failed as
+written**: G1 0.30 / 0.25, G4 0.11 at r = 30. Diagnosis (reported, not judged): both strains carry a slow,
+non-oscillating part in h₂₂: the reference a constant of about 0.03 (its BMS frame), ours 0.1–0.2 with a drift
+(largest at r = 30, also in h₂₀); the peak alignment breaks on it. The news agrees to 1.1e-4 / 1.4e-4, and strains
+rebuilt from the news on both sides the same way agree to 6e-4 – 3e-3. The criterion did not foresee the frame
+offset in the reference itself; that is the main session's mistake in this plan, named here.
+
+Nothing above is changed. **Proposed for the Author (not decided; it applies only to data that do not yet exist):**
+
+- **Stage 0 (new, before stage A; CPU, minutes, $0):** `roemer cce` again on the existing worldtube record
+  (`binary_r1_cce.h5`, 32-thread machine) with `--t-start` 40, 60, 80, the rest as before. Stopping rule: if some
+  start time gives at both radii a G4 ratio in [0.8, 1.2] and a mean |h₂₂| over the last 10 M of the record at most
+  twice the reference's level over the same times after its peak, stage A uses that start time; otherwise stop and
+  look for the drift in the code (the strain's slow part), with no run.
+- **The criterion for stage A, options:**
+  (A) keep section 4 as written: G1 then fails on the reference's own frame offset even for a perfect waveform;
+  (B, recommended) G1 judged on the strains rebuilt from each side's news by fixed-frequency integration with the
+  same cut-off ω₀ = 0.067 (Study 3's), with the same marks (≤ 1.0e-2 pass, > 2.3e-2 fail), plus the news (2,2)
+  mismatch aligned at its own peak with the same marks; G2, G3 (ω and γ fitted on the rebuilt strain) and G4 (on
+  the raw h₂₀, which keeps the drift honest) as written. Caveat for the Author: the present data already give
+  6e-4 – 3e-3 on that measure, so (B)'s G1 is not a blind test on these data; G4 and the full window of stage A are;
+  (C, after 0.12) fix the BMS frame on both sides (superrest frame, Mitman et al.); it needs Ψ₀–Ψ₃ from our CCE,
+  which writes only h, N and Ψ₄ today.
+- Stages A and B, their files, costs and stopping rule: as section 5, with stage 0's start time.
