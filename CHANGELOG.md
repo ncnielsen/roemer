@@ -338,6 +338,11 @@ that build still used the `minmod` prolongation on refined grids.
   condition set before the runs for this release (at most 12 % and 11 %, and the paper's peak field within 5 %). The
   loss does **not** shrink with resolution here either: the finer grid loses slightly more. It is smaller, not gone,
   and it says nothing yet about the binary (`studies/frontier-bns/results/emag_pcut004/`).
+- **A fast, compact star crossing a box's edge can still stop the run.** The new default prolongation falls back where a
+  cell has no primitives (see Breaking), but this isn't a guarantee. An independent review found runs that stop: a
+  compact star at v = 0.15 with a low floor (`rho_atm` about 1e-12), where `prolongation = "minmod"` runs, and stars
+  at v = 0.45 to 0.6, where minmod mostly stops as well. If a run ends with "con2prim did not converge" at a box's
+  edge, try `[fluid] prolongation = "minmod"`.
 - **Collisions of boson stars are not validated, and the coarse run file fails.** On 20 December 2026
   `benchmarks/runs/boson_stars/head_on_soli_adjusted.toml` (finest spacing 0.35, about 11 times coarser than the
   published run it follows) lost its boson number by t = 63 and stopped with a non-finite state at t = 100.8 of 400.
@@ -800,7 +805,8 @@ this release. Details: `studies/frontier-bns/README.md`.
   them (`convergence::wave_tree`, `wave_error_tree`, `EntropyWave::cell_mean`): with centre values the restriction
   (the mean of eight children) is itself an O(h²) step and set the order whatever the prolongation (1.68–1.83 for
   every prolongation tried). Measured: WENO-Z 2.21 (asserted above 1.8), MC 2.19 (was 2.11).
-- Refined fluids: a star moving across a box's edge no longer stops in its first step with the MC prolongation ("con2prim
+- Refined fluids: a star moving across a box's edge could stop in its first step with the MC prolongation; in the case
+  found it no longer does ("con2prim
   did not converge"; found before the release by the GPU test of a moving star's collapse, GF10, in which the processor
   failed as well). See the fall-back under Breaking.
 - GPU: the cell a failed primitive recovery names ("con2prim failed inside the matter …, first at (x, y, z)") is
