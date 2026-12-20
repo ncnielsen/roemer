@@ -63,7 +63,14 @@ best published ones.
 - The runs with seed 1 do not count for it. They were known to lie 0.7 % and 3.3 % below these curves when the criterion was chosen. Their miss
   against the N = 256 curve stays.
 
-**Result: TODO-COSMO11**
+**Result: both runs passed** (20 December 2026, RTX 4090, git 52fe2fb, about 65 minutes each; peaks in the shell k/k⋆ = 1.15).
+
+| A_ζ | Peak (seed 2) | Paper, N = 1024 | Difference | Allowed | | Against the paper's N = 256 (old criterion) |
+|---|---|---|---|---|---|---|
+| 10⁻⁶ | 2.539 | 2.591 | −2.0 % | 10.1 % | **passed** | 2.853: −11.0 %, would miss |
+| 10⁻³ | 2.209 | 2.316 | −4.6 % | 7.5 % | **passed** | 2.490: −11.3 %, would miss |
+
+All four runs (seed 1: −0.7 % and −3.3 %) lie below the finest curves; whether that is chance, our grid or a small bias is open.
 
 ## Against second-order theory
 

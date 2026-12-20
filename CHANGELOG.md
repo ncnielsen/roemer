@@ -12,8 +12,9 @@ Einstein's equations in the generalized harmonic formulation with excised black 
 relativity (scalar–Gauss–Bonnet gravity), and an expanding radiation-filled universe with its gravitational waves. Each
 runs from a run file, on the processor and on the graphics card, and each has been compared with a published result.
 
-**One of those comparisons failed.** Of the two cosmological runs compared with the paper, the one with the larger perturbations missed
-its criterion (10.1 % off, 7.5 % allowed). A new criterion was fixed for new runs; both are explained under **Known limitations**. Excision works
+**One of those comparisons failed at first.** Of the two cosmological runs compared with the paper, the one with the larger perturbations missed
+its criterion (10.1 % off, 7.5 % allowed). New runs passed a new criterion, the paper's finest curves instead of its coarse ones, fixed before
+they ran; both are explained under **Known limitations**. Excision works
 for black holes at rest only. The two failed criteria of 0.10's magnetised merger are still open.
 
 The old names that 0.10 kept as aliases are gone. Run files and checkpoints need no change.
@@ -88,7 +89,10 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 - **A new criterion for cosmology replaces the old one.** It was fixed before its runs: the peak against the paper's finest curves (N = 1024:
   2.591 at 10⁻⁶ and 2.316 at 10⁻³), the tolerances unchanged (10.1 % and 7.5 %), the peak in the paper's shell k/k⋆ = 1.15, and new
   runs with another random field (seed 2, chosen beforehand, one try). The old runs do not count; they are known to lie 0.7 % and 3.3 % below those curves, so
-  the new criterion was chosen with that knowledge. The miss above stays. Result: **TODO-COSMO11**
+  the new criterion was chosen with that knowledge. The miss above stays. **Both new runs passed** (20 December 2026,
+  RTX 4090, git 52fe2fb): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
+  the N = 256 curves, the old criterion, these runs would have missed as well (11.0 % and 11.3 % lower). All four runs, of both
+  seeds, lie below the finest curves.
 - **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Planes of the
   density and of the waves are planned for 0.12. Also missing: refined grids, dust, branching from a checkpoint.
   The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
