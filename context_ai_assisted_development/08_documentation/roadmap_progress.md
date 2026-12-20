@@ -1010,6 +1010,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-20 22:18: the Author pre-approves the run the CCE comparison may need (if the existing data can't give a fair comparison), with a cost limit of $70 in total, planned by D42 (stages, stopping rule, own card first; community or secure rental within the limit).
 - 2026-12-20 22:16: the Author pre-accepts the main session's recommendations for 0.12's open decisions (the CCE pass mark against SXS first). Each is written down with its reasons before the run or comparison it judges, and reported to the Author.
 - 2026-12-20 22:07: the Author: stage A of the finer-grid G2 test (295 m, no field, no M1, to t = 2400, stopping rule fixed in studies/frontier-bns/docs/plan_finer_g2.md) runs free on iconia's card after superradiance; stage B only after asking.
 - 2026-12-20 22:02: the Author (D42): every long or paid run is planned around its question, with stopping rules fixed beforehand, the cheapest physics, our own card where possible, and costs per stage.
