@@ -1,11 +1,9 @@
 # Binary neutron stars: importing FUKA data
 
-*In development for 0.10. The software's side is done and tested with synthetic data in FUKA's format, on the
-processor and (emulated) on the GPU. The exporter, `tools/fuka-export`, is written against FUKA's own exporter; it
-has been built and run once with FUKA 2.4.5, on a Γ = 2 binary without GRHayL (16 December 2026, see
-[How well it works](#how-well-it-works)), and builds against FUKA 3.0's exporter-only library (18 December 2026;
-not yet run on 3.0 data). With a stellarcollapse table it waits for the tabulated equation of state
-(see [What is not there yet](#what-is-not-there-yet)).*
+*Since release 0.10, on the processor and the GPU. The exporter, `tools/fuka-export`, builds against FUKA 3.0's
+exporter-only library (a release candidate when 0.10 was made) and against FUKA 2.4.5. The frontier study's coarse
+run (`studies/frontier-bns`) starts from FUKA 3.0 data at resolution 11 with a nuclear table; that run missed two of
+its five criteria (see [Known limitations of release 0.10](validation.md#known-limitations-of-release-010)).*
 
 [FUKA](https://github.com/FUKA-ID/fuka) (Frankfurt University/KADATH; Papenfort, Tootle, Grandclément, Most and
 Rezzolla 2021, [arXiv:2103.09911](https://arxiv.org/abs/2103.09911)) computes initial data for binaries of neutron
@@ -75,7 +73,7 @@ checks that FUKA's data agree with it. The choices, matching FUKA's `eostype`:
 | --- | --- |
 | `Cold_PWPoly` (a piecewise polytrope) | `[fluid] eos = "…"` (a built-in fit) or `[fluid.eos] kind = "piecewise"` with `k0`, `gammas`, `densities`; `[fluid] gamma_th` |
 | `Cold_PWPoly` with one piece | `gamma` in `[initial_data]` (a Γ-law gas) |
-| `grhayl_eos_tabulated` (a stellarcollapse table, FUKA built with GRHayL) | `[fluid.eos] kind = "tabulated"` with the same table, `cold_temperature` = FUKA's `T_beta`: once the tabulated equation of state is on this release line (it is being ported for 0.10; the import was first written and tested with it) |
+| `grhayl_eos_tabulated` (a stellarcollapse table, FUKA built with GRHayL) | `[fluid.eos] kind = "tabulated"` with the same table, `cold_temperature` = FUKA's `T_beta` |
 
 FUKA's `Cold_Table` (a cold, one-dimensional table in LORENE's format, e.g. `togashi.lorene`) has no counterpart
 here. Use the 3D table it was cut from instead, through GRHayL; FUKA's `eos/README.md` reports "excellent agreement"
@@ -181,8 +179,7 @@ rho_atm = 1e-11
 t_end = 5000.0
 ```
 
-With FUKA's `grhayl_eos_tabulated` data (the frontier study's), `[fluid]` names the table instead, once the tabulated
-equation of state is on this release line:
+With FUKA's `grhayl_eos_tabulated` data (the frontier study's), `[fluid]` names the table instead:
 
 ```toml
 [fluid.eos]
@@ -232,21 +229,17 @@ read (`fuka::tests::fuka_origin_follows_the_exporter_version`). On the GPU (emul
 chains that follow the stars equals the processor bit for bit, straight and resumed (GR32). The import was first
 written with a synthetic stellarcollapse table: there the comparison found 10⁻¹⁴ in the pressure and nothing in ε
 and Y_e, a `T_beta` different from the cold slice was refused, and the run matched `kind = "stars"` with the table
-to 2 × 10⁻¹⁴; that test returns with the tabulated equation of state.
+to 2 × 10⁻¹⁴.
 
 The first real FUKA data (16 December 2026): our own FUKA Γ = 2 binary (the benchmark's, resolution 9), exported to
 the coarse benchmark grid's 7.8 M points and compared at t = 0 with LORENE's binary on the same grid: rest mass
 3.24840 against 3.24801, ρ_max 9.5512 × 10⁻⁴ against 9.5466 × 10⁻⁴, FUKA's EOS equal to the evolution's to
 4 × 10⁻¹⁶. The constraints at t = 0 were larger than LORENE's (H_rms 5.6 × 10⁻⁴ against 9.9 × 10⁻⁵ on the common
-level): FUKA's solution was at its starting resolution; resolution 11 is solved, its comparison next.
+level): FUKA's solution was at its starting resolution; a comparison of the constraints at resolution 11 is
+still to be made.
 
 ## What is not there yet
 
-- Tables: `[fluid.eos] kind = "tabulated"` with FUKA's `grhayl_eos_tabulated` data waits for the tabulated
-  equation of state on this release line; the import's four questions to an equation of state (its cold pressure
-  and ε, Y_e of its β-equilibrium, the cold slice's temperature, its highest density; `solver/src/fuka.rs`) each
-  get the table's answer then, and `fuka-export` is built with GRHayL (`-DGRHAYL_EOS=ON`) to give Y_e.
-- A short evolution from real FUKA data, and the constraints at resolution 11.
 - The data set of Wen et al. 2026 (model 0000) and its APRLDP table (SROEOS with the Timmes electrons): we make
   both (the frontier study's `data_recipe`).
 - FUKA's `Cold_Table` (one-dimensional tables in LORENE's format) and the hybrid `grhayl_eos_hybrid`.

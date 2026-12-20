@@ -8,7 +8,7 @@ A black-hole simulation has four parts, and this chapter takes them in order: in
 black holes on the grid, an evolution with a gauge that copes with them, mesh refinement so the grid is fine
 near the holes and coarse far away, and a horizon finder that tells you where the black holes are and how
 massive they are. Each section shows the library calls; in a run file the same things are a few keys (see
-[Format 2](run-files.md#format-2)).
+[Format 3](run-files.md#format-3)).
 
 ## Initial data: punctures
 

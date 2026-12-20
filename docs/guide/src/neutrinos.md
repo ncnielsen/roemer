@@ -1,6 +1,6 @@
 # Neutrinos: leakage and M1 transport
 
-*New in 0.10 (in development).*
+*Since release 0.10.*
 
 Hot, dense matter after a merger cools by emitting neutrinos, and the electron neutrinos and antineutrinos change
 its electron fraction Y_e as they go. Both matter for what a merger ejects: how much, how fast, and which elements
@@ -27,7 +27,7 @@ kind = "neutrinos"
 every = 1.0
 ```
 
-The other keys and the observer's columns are in the [run-file reference](run-files.md#format-2).
+The other keys and the observer's columns are in the [run-file reference](run-files.md#format-3).
 
 ## Which scheme, and why
 
@@ -58,7 +58,7 @@ Radice et al. 2016 also name for THC. That is the scheme here, equation for equa
   there can come out up to √3 too large (the test below measures it).
 
 The equations with their numbers, the constants and the choices where the paper leaves one are written out at the
-top of the source, `solver/src/neutrinos.rs`.
+top of the source, `solver/src/hydro/neutrinos.rs`.
 
 ## How it couples to the fluid and the spacetime
 
@@ -104,7 +104,7 @@ included, as in NRPyLeakage.
 
 ## The M1 transport
 
-*New in 0.10 (in development).*
+*Since release 0.10.*
 
 ```toml
 [neutrinos]
@@ -119,7 +119,7 @@ radii = [50.0, 100.0]     # luminosities through these spheres
 
 The 0.10 reference study (Wen et al. 2026) evolves its neutrinos with THC_M1 (Radice, Bernuzzi, Perego & Haas
 2022, MNRAS 512, 1499, arXiv:2111.14858; "R22" below). The software implements that scheme; the equations, with
-R22's numbers, are written out at the top of `solver/src/m1.rs`.
+R22's numbers, are written out at the top of `solver/src/hydro/m1.rs`.
 
 - **What is evolved.** For each of ν_e, ν̄_e and ν_x (the four heavy-lepton species together) the energy-integrated
   moments in the lab frame, densitized: √γ E, √γ F_i and √γ N with N = nΓ the number density (R22 eqs. 4, 15–18).

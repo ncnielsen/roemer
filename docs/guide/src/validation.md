@@ -18,6 +18,47 @@ The longer benchmarks (1000 crossing times) are not part of the test suite; they
 `roemer testbed`. See
 [Standard benchmarks](benchmarks.md).
 
+## Known limitations of release 0.10
+
+Release 0.10 was published although it **failed two of the five criteria of its own reproduction test**, and a
+follow-up test after that. This section says what failed and what is known about it.
+
+The release's reproduction test is the coarse run (finest spacing 369 m; the paper's are 223 m and 177 m) of model
+0000 of Wen et al. 2026, [arXiv:2605.30548](https://arxiv.org/abs/2605.30548): two neutron stars of 1.35 M☉ with a nuclear table, magnetic fields and
+neutrinos. The five criteria were fixed before the run. They are judged on the run up to 14.6 ms after the merger,
+not the 30 ms planned at first. The run was made with a development build (git 381255d), not with the released code;
+that build still used the `minmod` prolongation on refined grids.
+
+| | Criterion | Found | Result |
+|---|---|---|---|
+| G1 | stable, no horizon, constraints bounded | so to the end of the window | pass |
+| G2 | merger at 17.6 ± 0.5 ms, after 5–6 orbits | 18.85 ms, 6.8 orbits | **FAILED** |
+| G3 | f₂ = 2.84 ± 0.10 kHz | 2.820 kHz | pass |
+| G4 | magnetic energy grows at least ×4 within 3 ms of the merger, to 0.7–6 × 10⁵⁰ erg at 4 ms | ×2.8; 1.2 × 10⁴⁹ erg | **FAILED** |
+| G5 | neutrino luminosity within a factor 2 of the paper's at 10 and 25 ms; the species in the paper's order at the end | 3.5 × 10⁵³ erg/s at 10 ms (paper 3–4 × 10⁵³) | passes so far; 25 ms and the order not reached |
+
+- **G2, the merger is late. The cause is not established.** In the paper, too, the lower of its two resolutions merges
+  later, so the sign of our difference is what low resolution would give. Nothing more than the sign has been shown:
+  no finer run of ours has been made.
+- **G4, the magnetic energy is wrong in growth and in size.** It falls 6.6 times during the inspiral, where the paper's
+  stays nearly constant, and at 4 ms after the merger it is about 6 times below the lower end of the accepted range.
+  No error has been found in the code; that is not proof that there is none.
+- **The follow-up test failed as well.** A single magnetised star at rest, on two grids, was to show that the loss
+  shrinks with resolution at an order of at least 1.5. At 2.5 ms it lost 24.2 % (369 m) and 21.5 % (221 m): order 0.22.
+  By the rule fixed before the runs this means "suspect the code". The diagnosis made since
+  ([its report](https://github.com/ncnielsen/roemer/blob/main/studies/frontier-bns/results/emag_diagnosis/README.md)) finds two causes for most of this loss: work, because the
+  initial field is not in balance with the star and its force sets the matter in motion, and numerical diffusion at
+  the start, which does converge. The rule had assumed there would be no such work.
+- **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
+  stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
+  gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: the binary has not been run with it.
+- **The single star with the cut-off 0.04:** TODO-PCUT004 (result of the two runs, 369 m and 221 m, at 2.5 ms: loss of
+  magnetic energy, peak field at t = 0, and whether the Author's condition of 20 December 2026 is met).
+
+What this means for you: the magnetic-field module passes its tests against exact solutions, but its one full
+comparison with a published magnetised merger failed. Do not rely on the magnetic energy of a merger computed with
+this release. Details: [the study](https://github.com/ncnielsen/roemer/blob/main/studies/frontier-bns/README.md).
+
 ## Convergence on problems with known answers
 
 The first line of evidence is convergence: on a problem whose answer is known (an exact solution, or a
