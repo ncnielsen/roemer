@@ -1,4 +1,4 @@
-//! The extension registry (0.10 step 1, phase 3; design `design_0.10_step1.md`, section 4): the pieces a format-2 run
+//! The extension registry: the pieces a format-3 run
 //! file can name, built in or added by extensions.
 //!
 //! Three kinds of piece, each an *entry*: plain data (names, keys, documentation) and function pointers, so that a
@@ -18,9 +18,9 @@
 //! program's extensions ([`crate::run::extension::Extension::register`]). A name registered twice is an error naming both
 //! owners. [`crate::run::runfile::parse_with`] reads a run file against a registry, and the runner finds the extension's
 //! pieces through [`crate::run::runner::RunOptions::registry`]; [`crate::run::runfile::parse`] and the runner's functions
-//! without a registry use the built-in one (so do the Python module and the cluster).
+//! without a registry use the built-in one.
 //!
-//! In 0.10 an extension's initial data, sections and observers run on refinement boxes of vacuum spacetime
+//! An extension's initial data, tables and observers run on refinement boxes of vacuum spacetime
 //! ([`SystemKind::VacuumTree`]); observers may also be registered for the fluid systems. On the GPU an extension's
 //! initial data run only when their entry says so ([`InitialDataEntry::gpu`]: the GPU crate knows the matter).
 
@@ -561,6 +561,9 @@ impl Registry {
 
     /// The system that runs `rf`.
     pub fn system_of(rf: &RunFile) -> SystemKind {
+        if crate::spacetime::cosmology::run::is_cosmological(rf) {
+            return SystemKind::Cosmology;
+        }
         if rf.initial_data.is_star() {
             if crate::run::runner::refined_fluid_run(rf) { SystemKind::FluidTree } else { SystemKind::PointStar }
         } else {
@@ -593,6 +596,9 @@ impl Registry {
 
     fn check_pieces_s(&self, rf: &RunFile) -> Result<(), String> {
         let system = Self::system_of(rf);
+        if system == SystemKind::Cosmology {
+            crate::spacetime::cosmology::run::check(rf)?;
+        }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
             if rf.evolution.device == "gpu" && !e.gpu {

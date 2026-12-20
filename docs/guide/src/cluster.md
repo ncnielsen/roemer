@@ -1,6 +1,6 @@
 # Running on several machines
 
-*Since release 0.5.* A parameter scan or a convergence test is often many independent runs, and if you have
+A parameter scan or a convergence test is often many independent runs, and if you have
 more than one computer, there's no reason to run them one after another on a single machine. `roemer cluster`
 sends such runs, the points of a parameter scan or the resolutions of a convergence test, to the machines that
 are free, and brings the results back. It runs on your own machine (the coordinator) and reaches the others over
@@ -13,12 +13,8 @@ rented graphics card, joined over SSH (and a VPN, if they are in different place
 cargo install roemer     # `roemer cluster …` is part of the program
 ```
 
-Until 0.9 this was its own program, the run farm `nr-farm`; each of its commands is now the same command after
-`roemer cluster` (`nr-farm add job.toml` → `roemer cluster add job.toml`, `nr-farm run 120` →
-`roemer cluster run 120`, and so on for `status`, `dispatch`, `collect`, `cancel`, `retry`, `migrate`, `verify`
-and `compare`, with the same arguments). Its state folder is now `~/.roemer-cluster` (`$ROEMER_CLUSTER_DIR`); an
-old `~/.nr-farm` (or `$NR_FARM_DIR`) is still read, with a notice, while the new one does not exist, so renaming
-the folder is all it takes. Its code is the library crate `numerical-relativity-cluster`.
+Its state folder is `~/.roemer-cluster` (or `$ROEMER_CLUSTER_DIR`), and its code is the library crate
+`numerical-relativity-cluster`.
 
 ## How it works
 
@@ -93,7 +89,7 @@ was stopped (or moved with `migrate`) continues where it was, so you can take a 
 
 ## Checking results on a second machine
 
-*Since release 0.8.* A run can be done twice, on two different workers, and the two results compared value by
+A run can be done twice, on two different workers, and the two results compared value by
 value. On one platform the software's results are identical bit for bit (the GPU equals the processor, a resumed
 run equals a straight one), so a duplicate that differs points at a faulty machine, a broken installation or a
 bug. Between operating systems the maths library can differ in the last bits (the initial data of one run
@@ -154,7 +150,7 @@ on one platform, or raise `verify_tolerance` for that job and say so.
 folder, with its latest checkpoint, to another worker, and the duplicate continues from there: the rows that came
 with the copy are skipped, so several such checks verify a long run piece by piece. The checkpoints themselves are
 not compared: they are written by wall-clock time (every 15 minutes), so two machines write them at different
-steps; the output series, which both runs write at the same simulation times, are compared instead. A format-2 run
+steps; the output series, which both runs write at the same simulation times, are compared instead. A run
 writes its HDF5 file every 5 minutes and at each checkpoint, so a segment should be longer than that (shorter ones
 come out inconclusive).
 

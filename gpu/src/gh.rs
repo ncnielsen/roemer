@@ -1,0 +1,676 @@
+//! The generalized harmonic (GH) formulation on the GPU: [`GpuGhGrid`] steps one
+//! [`GhGrid`] (periodic, radiative or fixed band, with excision) and [`GpuGhTree`] a [`GhTree`] (Berger–Oliger
+//! refinement with the band filled and the children restricted on the device), each step on the card and equal to
+//! the processor's bit for bit (kernels in `gh.cu`: the processor's operations in its order, no fused multiply-add).
+//!
+//! What stays on the processor: the layout (moving a box, a new excision mask), done on the host tree and uploaded
+//! again (rare events: a box moves by a whole parent cell). The interpolation weights of the bands and the refill
+//! weights of the excised shells are computed on the host with the processor's own functions and uploaded.
+//!
+//! Layout: point-major as on the processor (24 values per point), not the structure of arrays of the Z4c kernels:
+//! simpler to keep equal; the coalescing of the Z4c layout is left for later.
+
+use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
+use crate::Gpu;
+use numerical_relativity::spacetime::gh::equations::NF;
+use numerical_relativity::spacetime::gh::grid::BAND;
+use numerical_relativity::spacetime::gh::stencils::FULL;
+use numerical_relativity::spacetime::gh::tree::GhTree;
+use numerical_relativity::spacetime::gh::{GhBoundary, GhGrid, GhParams};
+use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
+use numerical_relativity::analysis::sphere::axis_stencil;
+
+/// The kernel source.
+pub const GH_SRC: &str = include_str!("gh.cu");
+const KERNELS: [&str; 8] = ["gh_rhs", "gh_radiative", "gh_stage", "gh_final", "gh_refill", "gh_band", "gh_restrict", "gh_copy"];
+
+fn err(e: device::DriverError) -> String {
+    format!("{e:?}")
+}
+
+fn blocks(len: usize) -> LaunchConfig {
+    let threads = 128u32;
+    LaunchConfig { grid_dim: (len.div_ceil(threads as usize).max(1) as u32, 1, 1), block_dim: (threads, 1, 1), shared_mem_bytes: 0 }
+}
+
+/// The compiled kernels.
+struct Kernels {
+    rhs: CudaFunction,
+    radiative: CudaFunction,
+    stage: CudaFunction,
+    fin: CudaFunction,
+    refill: CudaFunction,
+    band: CudaFunction,
+    restrict: CudaFunction,
+    copy: CudaFunction,
+}
+
+/// A system evolved on these grids: its kernel source (gh.cu with the system's field count, and its right-hand side),
+/// the name of the right-hand side, its parameter block and the number of fields.
+pub(crate) struct Source<'a> {
+    pub src: &'a str,
+    pub rhs: &'a str,
+    pub prm: Vec<f64>,
+    pub nf: usize,
+}
+
+impl Source<'_> {
+    fn gh(p: &GhParams, eps_ko: f64, shift_term: bool) -> Self {
+        let mut prm = packed(p, eps_ko).to_vec();
+        prm.push(f64::from(u8::from(shift_term)));
+        Self { src: GH_SRC, rhs: KERNELS[0], prm, nf: NF }
+    }
+}
+
+fn kernels(gpu: &Gpu, sys: &Source) -> Result<Kernels, String> {
+    let mut names = KERNELS;
+    names[0] = sys.rhs;
+    let k = gpu.load_named(sys.src, &names)?;
+    Ok(Kernels { rhs: k.get(sys.rhs)?, radiative: k.get("gh_radiative")?, stage: k.get("gh_stage")?, fin: k.get("gh_final")?, refill: k.get("gh_refill")?, band: k.get("gh_band")?, restrict: k.get("gh_restrict")?, copy: k.get("gh_copy")? })
+}
+
+/// One grid on the device: its state, the RK4 buffers, the availability codes and the refill lists.
+struct DevGrid {
+    nf: usize,
+    dims: [usize; 3],
+    h: f64,
+    boundary: GhBoundary,
+    y: CudaSlice<f64>,
+    y0: CudaSlice<f64>,
+    k: [CudaSlice<f64>; 4],
+    codes: CudaSlice<u32>,
+    refill_pts: CudaSlice<i64>,
+    refill_src: CudaSlice<i64>,
+    refill_w: CudaSlice<f64>,
+    refills: usize,
+    /// Simple excision: (point, source) of the copied time derivatives.
+    copy_pts: CudaSlice<i64>,
+    copy_src: CudaSlice<i64>,
+    copy_w: CudaSlice<f64>,
+    copies: usize,
+}
+
+impl DevGrid {
+    fn new(gpu: &Gpu, g: &GhGrid, nf: usize) -> Result<Self, String> {
+        if g.nf() != nf {
+            return Err(format!("these GPU kernels evolve {nf} fields, the grid has {}", g.nf()));
+        }
+        let s = &gpu.stream;
+        let len = g.raw().len();
+        let codes: Vec<u32> = g.codes().map_or_else(|| vec![FULL; g.npts()], |c| c.to_vec());
+        let r = g.refill_list();
+        let pts: Vec<i64> = r.iter().map(|x| x.point as i64).collect();
+        let src: Vec<i64> = r.iter().flat_map(|x| x.src.iter().map(|&v| v as i64)).collect();
+        let w: Vec<f64> = r.iter().flat_map(|x| x.w).collect();
+        let cp: Vec<i64> = g.copy_list().iter().map(|c| c.point as i64).collect();
+        let cs: Vec<i64> = g.copy_list().iter().flat_map(|c| c.src.map(|v| v as i64)).collect();
+        let cw: Vec<f64> = g.copy_list().iter().flat_map(|c| c.w).collect();
+        let up_i = |v: &[i64]| if v.is_empty() { s.alloc_zeros::<i64>(1) } else { s.clone_htod(v) };
+        Ok(Self {
+            nf,
+            dims: g.dims(),
+            h: g.h(),
+            boundary: g.boundary(),
+            y: s.clone_htod(g.raw()).map_err(err)?,
+            y0: s.alloc_zeros::<f64>(len).map_err(err)?,
+            k: [s.alloc_zeros::<f64>(len).map_err(err)?, s.alloc_zeros::<f64>(len).map_err(err)?, s.alloc_zeros::<f64>(len).map_err(err)?, s.alloc_zeros::<f64>(len).map_err(err)?],
+            codes: s.clone_htod(&codes).map_err(err)?,
+            refill_pts: up_i(&pts).map_err(err)?,
+            refill_src: up_i(&src).map_err(err)?,
+            refill_w: if w.is_empty() { s.alloc_zeros::<f64>(1) } else { s.clone_htod(&w) }.map_err(err)?,
+            refills: r.len(),
+            copy_pts: up_i(&cp).map_err(err)?,
+            copy_src: up_i(&cs).map_err(err)?,
+            copy_w: if cw.is_empty() { s.alloc_zeros::<f64>(1) } else { s.clone_htod(&cw) }.map_err(err)?,
+            copies: cp.len(),
+        })
+    }
+
+    fn len(&self) -> usize {
+        self.dims[0] * self.dims[1] * self.dims[2] * self.nf
+    }
+
+    /// k[which] = rhs(y).
+    fn rhs(&mut self, gpu: &Gpu, kr: &Kernels, which: usize, prm: &CudaSlice<f64>) -> Result<(), String> {
+        let [nx, ny, nz] = self.dims.map(|v| v as i32);
+        let periodic = (self.boundary == GhBoundary::Periodic) as i32;
+        let band = BAND as i32;
+        let npts = self.dims[0] * self.dims[1] * self.dims[2];
+        {
+            let mut b = gpu.stream.launch_builder(&kr.rhs);
+            b.arg(&self.y);
+            b.arg(&mut self.k[which]);
+            b.arg(&self.codes);
+            b.arg(&nx);
+            b.arg(&ny);
+            b.arg(&nz);
+            b.arg(&periodic);
+            b.arg(&band);
+            b.arg(&self.h);
+            b.arg(prm);
+            unsafe { b.launch(blocks(npts)) }.map_err(err)?;
+        }
+        if self.copies > 0 {
+            let n = self.copies;
+            let count = n as i64;
+            let mut b = gpu.stream.launch_builder(&kr.copy);
+            b.arg(&mut self.k[which]);
+            b.arg(&self.copy_pts);
+            b.arg(&self.copy_src);
+            b.arg(&self.copy_w);
+            b.arg(&count);
+            unsafe { b.launch(blocks(n * self.nf)) }.map_err(err)?;
+        }
+        if self.boundary == GhBoundary::Radiative {
+            let mut b = gpu.stream.launch_builder(&kr.radiative);
+            b.arg(&self.y);
+            b.arg(&mut self.k[which]);
+            b.arg(&nx);
+            b.arg(&ny);
+            b.arg(&nz);
+            b.arg(&band);
+            b.arg(&self.h);
+            unsafe { b.launch(blocks(npts)) }.map_err(err)?;
+        }
+        Ok(())
+    }
+
+    /// y = y0 + c·k[which].
+    fn stage(&mut self, gpu: &Gpu, kr: &Kernels, which: usize, c: f64) -> Result<(), String> {
+        let n = self.len();
+        let len = n as i64;
+        let mut b = gpu.stream.launch_builder(&kr.stage);
+        b.arg(&self.y0);
+        b.arg(&self.k[which]);
+        b.arg(&mut self.y);
+        b.arg(&c);
+        b.arg(&len);
+        unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
+    }
+
+    fn finish(&mut self, gpu: &Gpu, kr: &Kernels, dt: f64) -> Result<(), String> {
+        let n = self.len();
+        let len = n as i64;
+        let mut b = gpu.stream.launch_builder(&kr.fin);
+        b.arg(&self.y0);
+        b.arg(&self.k[0]);
+        b.arg(&self.k[1]);
+        b.arg(&self.k[2]);
+        b.arg(&self.k[3]);
+        b.arg(&mut self.y);
+        b.arg(&dt);
+        b.arg(&len);
+        unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
+    }
+
+    fn refill(&mut self, gpu: &Gpu, kr: &Kernels) -> Result<(), String> {
+        if self.refills == 0 {
+            return Ok(());
+        }
+        let n = self.refills;
+        let count = n as i64;
+        let mut b = gpu.stream.launch_builder(&kr.refill);
+        b.arg(&mut self.y);
+        b.arg(&self.refill_pts);
+        b.arg(&self.refill_src);
+        b.arg(&self.refill_w);
+        b.arg(&count);
+        unsafe { b.launch(blocks(n)) }.map(|_| ()).map_err(err)
+    }
+
+    /// One RK4 step ([`GhGrid::step_rk4_with`]); `stage(self, frac)` after each stage.
+    fn step(&mut self, gpu: &Gpu, kr: &Kernels, dt: f64, prm: &CudaSlice<f64>, mut stage: impl FnMut(&mut DevGrid, f64) -> Result<(), String>) -> Result<(), String> {
+        std::mem::swap(&mut self.y, &mut self.y0);
+        gpu.stream.memcpy_dtod(&self.y0, &mut self.y).map_err(err)?;
+        self.rhs(gpu, kr, 0, prm)?;
+        self.stage(gpu, kr, 0, 0.5 * dt)?;
+        stage(self, 0.5)?;
+        self.rhs(gpu, kr, 1, prm)?;
+        self.stage(gpu, kr, 1, 0.5 * dt)?;
+        stage(self, 0.5)?;
+        self.rhs(gpu, kr, 2, prm)?;
+        self.stage(gpu, kr, 2, dt)?;
+        stage(self, 1.0)?;
+        self.rhs(gpu, kr, 3, prm)?;
+        self.finish(gpu, kr, dt)?;
+        stage(self, 1.0)?;
+        self.refill(gpu, kr)
+    }
+}
+
+/// The kernels' parameter block: [`GhParams::packed`] with ε_KO in the last slot.
+fn packed(p: &GhParams, eps_ko: f64) -> [f64; 8] {
+    let mut v = p.packed();
+    v[7] = eps_ko;
+    v
+}
+
+/// One GH grid stepped on the GPU ([`GhGrid::step_rk4`] bit for bit).
+pub struct GpuGhGrid {
+    gpu: Gpu,
+    kr: Kernels,
+    g: DevGrid,
+    prm: CudaSlice<f64>,
+}
+
+impl GpuGhGrid {
+    /// Upload the grid (state, excision mask and refill lists).
+    pub fn new(grid: &GhGrid, params: &GhParams, eps_ko: f64) -> Result<Self, String> {
+        Self::with_source(grid, &Source::gh(params, eps_ko, grid.shift_term()))
+    }
+
+    pub(crate) fn with_source(grid: &GhGrid, sys: &Source) -> Result<Self, String> {
+        let gpu = Gpu::new()?;
+        let kr = kernels(&gpu, sys)?;
+        let g = DevGrid::new(&gpu, grid, sys.nf)?;
+        let prm = gpu.stream.clone_htod(&sys.prm).map_err(err)?;
+        Ok(Self { gpu, kr, g, prm })
+    }
+
+    /// One RK4 step by dt (the parameters given at [`Self::new`]).
+    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+        self.g.step(&self.gpu, &self.kr, dt, &self.prm, |_, _| Ok(()))
+    }
+
+    /// The right-hand side of the current state ([`GhGrid::rhs`]), copied to the host.
+    pub fn rhs(&mut self) -> Result<Vec<f64>, String> {
+        self.g.rhs(&self.gpu, &self.kr, 0, &self.prm)?;
+        self.gpu.stream.clone_dtoh(&self.g.k[0]).map_err(err)
+    }
+
+    /// Copy the state into `grid` (same layout).
+    pub fn download(&self, grid: &mut GhGrid) -> Result<(), String> {
+        self.gpu.stream.memcpy_dtoh(&self.g.y, grid.raw_mut()).map_err(err)?;
+        self.gpu.stream.synchronize().map_err(err)
+    }
+}
+
+/// A child's band: its points, the parent's interpolation bases and weights.
+struct Band {
+    pt: CudaSlice<i64>,
+    base: CudaSlice<i64>,
+    wt: CudaSlice<f64>,
+    count: usize,
+}
+
+/// A child's restriction into its parent: parent and child point indices.
+struct Restriction {
+    dst: CudaSlice<i64>,
+    src: CudaSlice<i64>,
+    count: usize,
+}
+
+struct DevNode {
+    g: DevGrid,
+    parent: usize,
+    older: Option<CudaSlice<f64>>,
+    band: Option<Band>,
+    restriction: Option<Restriction>,
+}
+
+/// A GH refinement tree stepped on the GPU ([`GhTree::step`] bit for bit). Level 0's band evolves by its own
+/// condition (radiative, or fixed values left as they are).
+pub struct GpuGhTree {
+    gpu: Gpu,
+    kr: Kernels,
+    nf: usize,
+    nodes: Vec<Vec<DevNode>>,
+    prm: CudaSlice<f64>,
+    pub t: f64,
+}
+
+/// The band of a child (in the order of [`GhTree::fill_band`]).
+fn band_tables(child: &GhGrid, parent: &GhGrid) -> (Vec<i64>, Vec<i64>, Vec<f64>) {
+    let n = child.n();
+    let (mut pt, mut base, mut wt) = (Vec::new(), Vec::new(), Vec::new());
+    for ix in 0..n {
+        for iy in 0..n {
+            for iz in 0..n {
+                let edge = ix < BAND || iy < BAND || iz < BAND || ix >= n - BAND || iy >= n - BAND || iz >= n - BAND;
+                if !edge {
+                    continue;
+                }
+                let xg = child.point(ix, iy, iz);
+                pt.push(child.index(ix, iy, iz) as i64);
+                let mut w = [0.0; 12];
+                for a in 0..3 {
+                    let (b, wa) = axis_stencil(xg[a] - parent.origin[a], parent.n(), parent.h()).expect("a refined box must lie inside its parent");
+                    base.push(b as i64);
+                    w[4 * a..4 * a + 4].copy_from_slice(&wa);
+                }
+                wt.extend_from_slice(&w);
+            }
+        }
+    }
+    (pt, base, wt)
+}
+
+/// The restriction of a child into its parent (as [`GhTree::restrict`]).
+fn restriction_tables(parent: &GhGrid, child: &GhGrid) -> (Vec<i64>, Vec<i64>) {
+    let (nc, np) = (child.n(), parent.n());
+    let off: [usize; 3] = std::array::from_fn(|a| (((np - 1) / 2) as i64 + ((child.origin[a] - parent.origin[a]) / parent.h()).round() as i64 - ((nc - 1) / 4) as i64) as usize);
+    let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
+    let (mut dst, mut src) = (Vec::new(), Vec::new());
+    for cx in (lo..nc - lo).step_by(2) {
+        for cy in (lo..nc - lo).step_by(2) {
+            for cz in (lo..nc - lo).step_by(2) {
+                src.push(child.index(cx, cy, cz) as i64);
+                dst.push(parent.index(off[0] + cx / 2, off[1] + cy / 2, off[2] + cz / 2) as i64);
+            }
+        }
+    }
+    (dst, src)
+}
+
+impl GpuGhTree {
+    /// Upload the tree (states, older states, masks, band and restriction tables).
+    pub fn new(tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Self, String> {
+        Self::with_source(tree, &Source::gh(params, eps_ko, tree.levels[0][0].grid.shift_term()))
+    }
+
+    pub(crate) fn with_source(tree: &GhTree, sys: &Source) -> Result<Self, String> {
+        let gpu = Gpu::new()?;
+        let kr = kernels(&gpu, sys)?;
+        let prm = gpu.stream.clone_htod(&sys.prm).map_err(err)?;
+        let mut me = Self { gpu, kr, nf: sys.nf, nodes: Vec::new(), prm, t: tree.t };
+        me.upload(tree)?;
+        Ok(me)
+    }
+
+    /// Upload the whole tree again (after the host moved a box or changed the excision).
+    pub fn upload(&mut self, tree: &GhTree) -> Result<(), String> {
+        let s = self.gpu.stream.clone();
+        let mut nodes = Vec::new();
+        for (l, level) in tree.levels.iter().enumerate() {
+            let mut out = Vec::new();
+            for node in level {
+                let g = DevGrid::new(&self.gpu, &node.grid, self.nf)?;
+                let older = match node.older() {
+                    Some(o) => Some(s.clone_htod(o).map_err(err)?),
+                    None => None,
+                };
+                let (band, restriction) = if l == 0 {
+                    (None, None)
+                } else {
+                    let parent = &tree.levels[l - 1][node.parent].grid;
+                    let (pt, base, wt) = band_tables(&node.grid, parent);
+                    let (dst, src) = restriction_tables(parent, &node.grid);
+                    (
+                        Some(Band { count: pt.len(), pt: s.clone_htod(&pt).map_err(err)?, base: s.clone_htod(&base).map_err(err)?, wt: s.clone_htod(&wt).map_err(err)? }),
+                        Some(Restriction { count: dst.len(), dst: s.clone_htod(&dst).map_err(err)?, src: s.clone_htod(&src).map_err(err)? }),
+                    )
+                };
+                out.push(DevNode { g, parent: node.parent, older, band, restriction });
+            }
+            nodes.push(out);
+        }
+        self.nodes = nodes;
+        self.t = tree.t;
+        Ok(())
+    }
+
+    /// Copy states and older states into `tree` (same layout).
+    pub fn download(&self, tree: &mut GhTree) -> Result<(), String> {
+        let s = &self.gpu.stream;
+        for (l, level) in self.nodes.iter().enumerate() {
+            for (i, node) in level.iter().enumerate() {
+                let host = &mut tree.levels[l][i];
+                s.memcpy_dtoh(&node.g.y, host.grid.raw_mut()).map_err(err)?;
+                host.set_older(match &node.older {
+                    Some(o) => Some(s.clone_dtoh(o).map_err(err)?),
+                    None => None,
+                });
+            }
+        }
+        s.synchronize().map_err(err)?;
+        tree.t = self.t;
+        Ok(())
+    }
+
+    fn children(&self, l: usize, i: usize) -> Vec<usize> {
+        match self.nodes.get(l + 1) {
+            Some(next) => (0..next.len()).filter(|&c| next[c].parent == i).collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// The band of `child` from the parent states at time fraction s.
+    #[allow(clippy::too_many_arguments)]
+    fn fill_band(gpu: &Gpu, kr: &Kernels, child: &mut DevGrid, band: &Band, old: &CudaSlice<f64>, new: &CudaSlice<f64>, older: Option<&CudaSlice<f64>>, pn: usize, s: f64) -> Result<(), String> {
+        let (w_older, w_old, w_new) = match older {
+            Some(_) => (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)),
+            None => (0.0, 1.0 - s, s),
+        };
+        let has_older = older.is_some() as i32;
+        let (pn, count) = (pn as i64, band.count as i64);
+        let mut b = gpu.stream.launch_builder(&kr.band);
+        b.arg(&mut child.y);
+        b.arg(&band.pt);
+        b.arg(&band.base);
+        b.arg(&band.wt);
+        b.arg(old);
+        b.arg(new);
+        b.arg(older.unwrap_or(old));
+        b.arg(&has_older);
+        b.arg(&pn);
+        b.arg(&w_older);
+        b.arg(&w_old);
+        b.arg(&w_new);
+        b.arg(&count);
+        unsafe { b.launch(blocks(band.count * child.nf)) }.map(|_| ()).map_err(err)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn advance(&mut self, l: usize, i: usize, dt: f64, parent: Option<(&CudaSlice<f64>, &CudaSlice<f64>, Option<&CudaSlice<f64>>, f64, f64, usize)>) -> Result<(), String> {
+        let kids = self.children(l, i);
+        let s = self.gpu.stream.clone();
+        let old = if kids.is_empty() {
+            None
+        } else {
+            let mut o = s.alloc_zeros::<f64>(self.nodes[l][i].g.len()).map_err(err)?;
+            s.memcpy_dtod(&self.nodes[l][i].g.y, &mut o).map_err(err)?;
+            Some(o)
+        };
+        {
+            let (gpu, kr, prm) = (&self.gpu, &self.kr, &self.prm);
+            let node = &mut self.nodes[l][i];
+            let band = node.band.as_ref();
+            match parent {
+                Some((pold, pnew, polder, s0, ds, pn)) => {
+                    let band = band.expect("a refined box has a band");
+                    node.g.step(gpu, kr, dt, prm, |g, frac| Self::fill_band(gpu, kr, g, band, pold, pnew, polder, pn, s0 + frac * ds))?;
+                }
+                None => node.g.step(gpu, kr, dt, prm, |_, _| Ok(()))?,
+            }
+        }
+        let Some(old) = old else { return Ok(()) };
+        let mut new = s.alloc_zeros::<f64>(self.nodes[l][i].g.len()).map_err(err)?;
+        s.memcpy_dtod(&self.nodes[l][i].g.y, &mut new).map_err(err)?;
+        let pn = self.nodes[l][i].g.dims[0];
+        for &c in &kids {
+            let older = self.nodes[l + 1][c].older.take();
+            for half in 0..2 {
+                self.advance(l + 1, c, 0.5 * dt, Some((&old, &new, older.as_ref(), 0.5 * half as f64, 0.5, pn)))?;
+            }
+            let mut keep = s.alloc_zeros::<f64>(old.len()).map_err(err)?;
+            s.memcpy_dtod(&old, &mut keep).map_err(err)?;
+            self.nodes[l + 1][c].older = Some(keep);
+            let (lo, hi) = self.nodes.split_at_mut(l + 1);
+            let (pnode, cnode) = (&mut lo[l][i], &hi[0][c]);
+            let r = cnode.restriction.as_ref().expect("a refined box restricts");
+            let count = r.count as i64;
+            let mut b = s.launch_builder(&self.kr.restrict);
+            b.arg(&mut pnode.g.y);
+            b.arg(&cnode.g.y);
+            b.arg(&r.dst);
+            b.arg(&r.src);
+            b.arg(&count);
+            unsafe { b.launch(blocks(r.count * self.nf)) }.map_err(err)?;
+        }
+        Ok(())
+    }
+
+    /// One step of level 0 by dt ([`GhTree::step`]).
+    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+        self.advance(0, 0, dt, None)?;
+        self.t += dt;
+        Ok(())
+    }
+}
+
+impl numerical_relativity::spacetime::gh::run::GhStepper for GpuGhTree {
+    fn step(&mut self, dt: f64) -> Result<(), String> {
+        GpuGhTree::step(self, dt)
+    }
+    fn download(&mut self, tree: &mut GhTree) -> Result<(), String> {
+        GpuGhTree::download(self, tree)
+    }
+    fn upload(&mut self, tree: &GhTree) -> Result<(), String> {
+        GpuGhTree::upload(self, tree)
+    }
+}
+
+/// The GPU for GH run files (`[device] kind = "gpu"`): pass to `numerical_relativity::spacetime::gh::run::run`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct GhGpu;
+
+impl numerical_relativity::spacetime::gh::run::GhDevice for GhGpu {
+    fn stepper(&self, tree: &GhTree, params: &GhParams, eps_ko: f64) -> Result<Box<dyn numerical_relativity::spacetime::gh::run::GhStepper>, String> {
+        Ok(Box::new(GpuGhTree::new(tree, params, eps_ko)?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gpu_available;
+    use numerical_relativity::spacetime::gh::data::{self, KerrSchild};
+    use numerical_relativity::spacetime::gh::testbeds::{initial_grid, GhTestbed};
+    use numerical_relativity::spacetime::gh::Excision;
+
+    fn same(label: &str, a: &[f64], b: &[f64]) {
+        let bad = a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+        assert_eq!(bad, 0, "{label}: {bad} of {} values differ", a.len());
+    }
+
+    /// GH1: the gauge wave on the periodic channel (constraint damping on), 20 steps: the GPU equals the processor
+    /// bit for bit (right-hand side and state).
+    #[test]
+    fn gh1_gauge_wave_channel_bit_for_bit() {
+        if !gpu_available() {
+            println!("GH1 skipped: no GPU device");
+            return;
+        }
+        let p = GhParams { gamma0: 0.5, ..GhParams::default() };
+        let mut cpu = initial_grid(GhTestbed::GaugeWave { amplitude: 0.1 }, 1);
+        let mut gpu = GpuGhGrid::new(&cpu, &p, 0.1).unwrap();
+        same("GH1 rhs", &cpu.rhs(&p, 0.1), &gpu.rhs().unwrap());
+        let dt = 0.25 / 50.0;
+        for _ in 0..20 {
+            cpu.step_rk4(dt, &p, 0.1);
+            gpu.step(dt).unwrap();
+        }
+        let mut back = cpu.clone();
+        gpu.download(&mut back).unwrap();
+        same("GH1 state", cpu.raw(), back.raw());
+    }
+
+    /// GH2: a boosted, spinning Kerr–Schild black hole on a radiative cube with excision (one-sided stencils, and
+    /// simple excision), constraint damping, the damped-wave gauge (the logarithm) and an advected source, 6 steps:
+    /// bit for bit.
+    #[test]
+    fn gh2_excised_black_hole_bit_for_bit() {
+        if !gpu_available() {
+            println!("GH2 skipped: no GPU device");
+            return;
+        }
+        let ks = KerrSchild { mass: 1.0, spin: 0.5, position: [0.0; 3], velocity: [0.1, 0.05, 0.0] };
+        let p = GhParams { gamma0: 1.0, mu_l: 0.2, mu_s: 0.3, exponent: 0.5, velocity: ks.velocity };
+        for copy in [false, true] {
+            let mut cpu = GhGrid::new(25, 0.3, GhBoundary::Radiative, [0.0; 3]);
+            cpu.fill(|x| data::fields(&ks, 0.0, x));
+            cpu.set_copy_rhs(copy).unwrap();
+            cpu.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.2 })).unwrap();
+            let mut gpu = GpuGhGrid::new(&cpu, &p, 0.2).unwrap();
+            same("GH2 rhs", &cpu.rhs(&p, 0.2), &gpu.rhs().unwrap());
+            for _ in 0..6 {
+                cpu.step_rk4(0.075, &p, 0.2);
+                gpu.step(0.075).unwrap();
+            }
+            let mut back = cpu.clone();
+            gpu.download(&mut back).unwrap();
+            same(if copy { "GH2 state, simple excision" } else { "GH2 state, one-sided" }, cpu.raw(), back.raw());
+        }
+    }
+
+    /// GH3: a refinement tree (three levels, the finest following nothing; excision on all) with a Schwarzschild
+    /// black hole, 3 coarse steps (bands from the parents, quadratic in time after the first, restriction): bit for
+    /// bit on every box.
+    #[test]
+    fn gh3_tree_bit_for_bit() {
+        if !gpu_available() {
+            println!("GH3 skipped: no GPU device");
+            return;
+        }
+        let ks = KerrSchild { mass: 1.0, spin: 0.0, position: [0.05, 0.0, 0.0], velocity: [0.1, 0.0, 0.0] };
+        let p = GhParams { gamma0: 0.5, velocity: ks.velocity, ..GhParams::default() };
+        let make = || {
+            let mut t = GhTree::nested(33, 0.8, 3, [0.0; 3], GhBoundary::Radiative).unwrap();
+            t.fill(|x| data::fields(&ks, 0.0, x));
+            t.set_excision(Some(Excision { centre: ks.position, radius: 1.3 })).unwrap();
+            t
+        };
+        let (mut cpu, mut mirror) = (make(), make());
+        let mut gpu = GpuGhTree::new(&mirror, &p, 0.1).unwrap();
+        for _ in 0..3 {
+            cpu.step(0.2, &p, 0.1);
+            gpu.step(0.2).unwrap();
+        }
+        // the fine boxes move (on the host, as a run does: download, move, upload), then two more steps
+        cpu.follow_target(1, [0.4, 0.0, 0.0]).unwrap();
+        gpu.download(&mut mirror).unwrap();
+        mirror.follow_target(1, [0.4, 0.0, 0.0]).unwrap();
+        gpu.upload(&mirror).unwrap();
+        for _ in 0..2 {
+            cpu.step(0.2, &p, 0.1);
+            gpu.step(0.2).unwrap();
+        }
+        gpu.download(&mut mirror).unwrap();
+        for l in 0..3 {
+            same(&format!("GH3 level {l}"), cpu.levels[l][0].grid.raw(), mirror.levels[l][0].grid.raw());
+            assert_eq!(cpu.levels[l][0].grid.origin, mirror.levels[l][0].grid.origin);
+        }
+    }
+
+    /// GH4: GH2's hole and GH3's tree with the shift term and a copy reach of 3: bit for bit.
+    #[test]
+    fn gh4_shift_term_bit_for_bit() {
+        if !gpu_available() {
+            println!("GH4 skipped: no GPU device");
+            return;
+        }
+        let ks = KerrSchild { mass: 1.0, spin: 0.5, position: [0.0; 3], velocity: [0.1, 0.05, 0.0] };
+        let p = GhParams { gamma0: 1.0, mu_l: 0.2, mu_s: 0.3, exponent: 0.5, velocity: ks.velocity };
+        let make = || {
+            let mut t = GhTree::nested(33, 0.8, 3, [0.0; 3], GhBoundary::Radiative).unwrap();
+            t.fill(|x| data::fields(&ks, 0.0, x));
+            t.set_copy_reach(3).unwrap();
+            t.set_shift_term(true);
+            t.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.2 })).unwrap();
+            t
+        };
+        let (mut cpu, mut back, mut off) = (make(), make(), make());
+        off.set_shift_term(false);
+        let mut gpu = GpuGhTree::new(&cpu, &p, 0.3).unwrap();
+        for _ in 0..3 {
+            cpu.step(0.2, &p, 0.3);
+            off.step(0.2, &p, 0.3);
+            gpu.step(0.2).unwrap();
+        }
+        gpu.download(&mut back).unwrap();
+        for l in 0..3 {
+            same(&format!("GH4 level {l}"), cpu.levels[l][0].grid.raw(), back.levels[l][0].grid.raw());
+        }
+        assert!(cpu.levels[2][0].grid.raw() != off.levels[2][0].grid.raw(), "the term does nothing");
+    }
+}

@@ -1,7 +1,6 @@
-//! The fluid's options (release 0.10, cleanup B7): one value that sets up every fluid, the point fluid of one level
+//! The fluid's options: one value that sets up every fluid, the point fluid of one level
 //! ([`crate::hydro::fluid3d::Fluid3d`]), the cell fluid of a box ([`crate::hydro::fluid_cells::CellFluid`]) and the refined fluid
-//! ([`crate::hydro::fluid_tree::FluidTree`]), in place of the constructor ladders `new`, `with_scheme` and
-//! `with_atmosphere` of the releases before.
+//! ([`crate::hydro::fluid_tree::FluidTree`]).
 //!
 //! ```
 //! use numerical_relativity::hydro::eos::GammaLaw;
@@ -20,10 +19,9 @@
 //! What it holds: the equation of state ([`crate::hydro::eos::Eos`]: the Γ-law, a piecewise polytrope with a thermal part,
 //! or a table), the atmosphere's density ρ_atm and its treatment ([`Atmosphere`], the failed recovery's included),
 //! the numerics at the faces ([`FluidScheme`]: reconstruction, Riemann solver, positivity limiter) and the refined
-//! fluid's prolongation ([`Prolongation`]). The defaults are those of the releases before 0.9, operation for
-//! operation: MC, HLLE, no limiter, the atmosphere of [`Atmosphere::default`] (a failed recovery reset to the
-//! atmosphere; run files default to keeping D since 0.10), the minmod prolongation (run files default to MC since
-//! 0.10).
+//! fluid's prolongation ([`Prolongation`]). The defaults are MC, HLLE,
+//! no limiter, the atmosphere of [`Atmosphere::default`] (a failed recovery reset to the
+//! atmosphere; run files default to keeping D) and the minmod prolongation (run files default to MC).
 //!
 //! What it does not hold: the magnetic field, the neutrino leakage and the M1 radiation are switched on after the
 //! construction (`FluidTree::enable_mhd`, `enable_leakage`, `enable_m1`), since they need the fluid already set up

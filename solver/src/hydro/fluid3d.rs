@@ -1,4 +1,4 @@
-//! Relativistic perfect fluid in 3D on a curved slice (roadmap 5b-2, first part): the Valencia
+//! Relativistic perfect fluid in 3D on a curved slice (coupled to Z4c by [`FluidZ4c`]): the Valencia
 //! formulation on a *fixed* spacetime (Cowling approximation), and TOV stars as initial data.
 //!
 //! Conserved variables, densitized by √γ: D = √γ ρW, S_j = √γ ρhW² v_j, τ = √γ (ρhW² − p) − D, with

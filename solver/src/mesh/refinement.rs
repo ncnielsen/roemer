@@ -1,4 +1,4 @@
-//! Fixed mesh refinement: nested boxes, each with half the spacing of its parent (roadmap 3a).
+//! Fixed mesh refinement: nested boxes, each with half the spacing of its parent.
 //!
 //! Levels are concentric cubic grids centred on the origin; level l has spacing h₀/2^l and an
 //! odd point count, so every second point of a fine level coincides with a point of its parent.

@@ -22,6 +22,8 @@ toml = "0.8"
 # format-preserving TOML (comments kept) for `roemer upgrade`, the run-file upgrade from format 2 to 3; already a
 # dependency of `toml`
 toml_edit = "0.22"
+# the FFT of the cosmological initial data and gravitational-wave spectrum (roadmap 7g): pure Rust, any size
+rustfft = "6"
 
 [dev-dependencies]
 mimalloc = "0.1"

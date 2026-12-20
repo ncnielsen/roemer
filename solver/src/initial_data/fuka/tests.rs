@@ -505,6 +505,26 @@ fn grhayl_lookup_data_pass_the_check_at_a_kink() {
     for s in d2.samples.iter().filter(|s| s.rho > 0.0) {
         assert!((s.p / t.table.cold_pressure(s.rho) - 1.0).abs() < 1e-14);
     }
+    // a point at the middle of the density cell with the largest jump, its pressure from the other node (round-off in
+    // FUKA's density decides between the two): accepted; the same pressure a little off the middle: not
+    let (r0, r1) = t.table.ranges()[0];
+    let x = |i: usize, f: f64| (r0.ln() + (i as f64 + f) * (r1 / r0).ln() / 120.0).exp();
+    let jump = |i: &usize| (t.table.cold_grhayl_other_node(x(*i, 0.5 + 1e-11), 1e-9).unwrap().0 / t.table.cold_grhayl_lookup(x(*i, 0.5 + 1e-11)).0 - 1.0).abs();
+    let rho_max = d.rho_max();
+    let i = (1..118).filter(|&i| x(i, 1.0) < rho_max && x(i, 0.0) > 1e-2 * rho_max).max_by(|a, b| jump(a).total_cmp(&jump(b))).unwrap();
+    assert!(jump(&i) > 0.01, "{}", jump(&i));
+    let mut tie = LoreneData::read(&values).unwrap();
+    let k = tie.samples.iter().position(|s| s.rho == rho_max).unwrap();
+    let k = if k == 0 { 1 } else { k - 1 };
+    let mut put = |f: f64| {
+        let rho = x(i, f);
+        let (p, _, ye) = t.table.cold_grhayl_other_node(x(i, 0.5 + 1e-11), 1e-9).unwrap();
+        (tie.samples[k].rho, tie.samples[k].p, tie.samples[k].eps, tie.samples[k].ye) = (rho, p, t.table.cold_grhayl_lookup(rho).1, ye);
+        eos_mismatch(&tie, &eos)
+    };
+    let (on, off) = (put(0.5 + 1e-11), put(0.5 + 1e-6));
+    println!("a point at a cell's middle with the other node's pressure: |dp/p| {:.2e}, |d Ye| {:.2e}; 1e-6 cells off it {:.2e}", on.0, on.2, off.0);
+    assert!(on.0 < 1e-9 && on.1 < 1e-12 && on.2 < 1e-9 && off.0 > 0.01);
     // the same data checked as another EOS type (compared with the slice itself): refused
     let mut other = RawFuka::read(&values).unwrap();
     other.eos_type = "Cold_Table".into();

@@ -8,9 +8,9 @@ use crate::fluid::GpuFluid;
 use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;
 use numerical_relativity::convergence::{self, wave_steps, wave_time};
-use numerical_relativity::fluid_scheme::Reconstruction;
+use numerical_relativity::hydro::fluid_scheme::Reconstruction;
 use numerical_relativity::hydro::fluid_options::Prolongation;
-use numerical_relativity::fluid_tree::FluidTree;
+use numerical_relativity::hydro::fluid_tree::FluidTree;
 
 const NS: [usize; 3] = [17, 33, 65];
 

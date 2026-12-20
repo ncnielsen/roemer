@@ -3,7 +3,7 @@
 //! ```text
 //! roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE...
 //!                                    run each file (nonlinear and/or linear code); resumable:
-//!                                    a format-2 run whose output DIR/NAME.h5 says it completed, with
+//!                                    a run whose output DIR/NAME.h5 says it completed, with
 //!                                    the same run file, is skipped (--rerun: computed again, its output
 //!                                    replaced; a branch, --from, is never skipped); interrupted ones continue
 //!                                    from their checkpoint (DIR/checkpoints/); while an extension
@@ -22,8 +22,8 @@
 //! roemer upgrade [--stdout] FILE...  rewrite each format-2 run file in format 3, its comments kept (--stdout:
 //!                                    print the format-3 text instead); the upgraded file is checked to read as
 //!                                    the same run (the same checkpoint identities) before it is written
-//! roemer convert FILE...             write FILE.toml next to each run file an extension converts (none built in
-//!                                    since 0.10)
+//! roemer convert FILE...             write FILE.toml next to each run file an extension converts (no built-in
+//!                                    extension does)
 //! roemer extensions                  list the extensions built in
 //! roemer lorene-points FILE.toml [--out POINTS]
 //!                                    for `[initial_data] kind = "lorene"`: write the grid points of the
@@ -31,7 +31,7 @@
 //!                                    the values file's name with .points), for
 //!                                    lorene-export to evaluate the LORENE data set at
 //! roemer fuka-points FILE.toml [--out POINTS]
-//!                                    the same for `[initial_data] kind = "fuka"` (0.10): the points at
+//!                                    the same for `[initial_data] kind = "fuka"`: the points at
 //!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
 //! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
@@ -43,13 +43,13 @@
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
 //!                                    --every 10 --ko 0 --kappa1 0
 //!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc|bssn] --out DIR
-//! roemer cluster COMMAND ...         runs on several machines (feature `cluster`, on by default; nr-farm until 0.9):
+//! roemer cluster COMMAND ...         runs on several machines (feature `cluster`, on by default):
 //!                                    add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME |
 //!                                    retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] |
 //!                                    compare NAME | compare DIR DIR (crate `numerical-relativity-cluster`)
 //! ```
 //!
-//! Run files: format 3 (any evolution the package can do, `numerical_relativity::run::runfile`; format 2 is read as its
+//! Run files: format 3 (any evolution the software can do, `numerical_relativity::run::runfile`; format 2 is read as its
 //! upgrade to format 3, with a note), one HDF5 output per run. Other run files are read by extensions (`numerical_relativity::run::extension::Extension`),
 //! compiled in: `roemer` has each of the repository's extensions behind a cargo feature, and any program can call
 //! [`main_with`] with its own list.
@@ -125,6 +125,29 @@ pub fn run_format_2_with(rf: &numerical_relativity::run::runfile::RunFile, text:
         opts = opts.registry(r);
     }
     numerical_relativity::run::runner::run_with(rf, name, out, &attrs, &opts, log)
+}
+
+/// Run a GH run file (`[evolution] formulation = "gh"`, release 0.11) as `roemer run` does: `out/<name>.h5` with the
+/// provenance attributes, resumable from `out/checkpoints/`, on the GPU when the file says so.
+pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> Result<(), String> {
+    let gpu = numerical_relativity::spacetime::gh::runfile::parse(text)?.device == "gpu";
+    if gpu && !gpu_usable() {
+        return Err(NO_GPU.into());
+    }
+    let attrs = [("format", "3"), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)];
+    let device: std::sync::Arc<dyn numerical_relativity::spacetime::gh::run::GhDevice> = std::sync::Arc::new(numerical_relativity_gpu::gh::GhGpu);
+    numerical_relativity::spacetime::gh::run::run(text, name, out, &attrs, Some(device), 30.0, &mut log)
+}
+
+/// Run a scalar–Gauss–Bonnet run file (`[evolution] formulation = "sgb"`, release 0.11) as [`run_gh`] does.
+pub fn run_sgb(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> Result<(), String> {
+    let gpu = numerical_relativity::spacetime::sgb::runfile::parse(text)?.device == "gpu";
+    if gpu && !gpu_usable() {
+        return Err(NO_GPU.into());
+    }
+    let attrs = [("format", "3"), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)];
+    let device: std::sync::Arc<dyn numerical_relativity::spacetime::sgb::run::SgbDevice> = std::sync::Arc::new(numerical_relativity_gpu::sgb::SgbGpu);
+    numerical_relativity::spacetime::sgb::run::run(text, name, out, &attrs, Some(device), 30.0, &mut log)
 }
 
 /// The warning of a run made by a program that does not know its git commit (built from a copy without git and
@@ -336,6 +359,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     // parse everything first: a bad file is found before hours of computing (review C5)
     let mut specs: Vec<(PathBuf, String, &dyn Extension)> = Vec::new();
     let mut specs2: Vec<(PathBuf, String, numerical_relativity::run::runfile::RunFile)> = Vec::new();
+    let mut specs_gh: Vec<(PathBuf, String)> = Vec::new();
     let mut bad = Vec::new();
     for f in &files {
         // format 2 (any evolution) is read by the package; other formats by the first extension that claims them
@@ -346,7 +370,18 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 continue;
             }
         };
-        if numerical_relativity::run::runfile::is_run_file(&text) {
+        if numerical_relativity::spacetime::gh::runfile::is_gh(&text) {
+            // the GH formulation (0.11) has run files of its own
+            match numerical_relativity::spacetime::gh::runfile::parse(&text) {
+                Ok(_) => specs_gh.push((f.clone(), text)),
+                Err(e) => bad.push(format!("{}: {e}", f.display())),
+            }
+        } else if numerical_relativity::spacetime::sgb::runfile::is_sgb(&text) {
+            match numerical_relativity::spacetime::sgb::runfile::parse(&text) {
+                Ok(_) => specs_gh.push((f.clone(), text)),
+                Err(e) => bad.push(format!("{}: {e}", f.display())),
+            }
+        } else if numerical_relativity::run::runfile::is_run_file(&text) {
             match numerical_relativity::run::runfile::parse_with(&text, &registry) {
                 Ok(rf) => {
                     for n in numerical_relativity::run::runfile::notes(&text) {
@@ -411,6 +446,13 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     eprintln!("{}", bad.last().unwrap());
                 }
             }
+            for (f, text) in &specs_gh {
+                let kind = if numerical_relativity::spacetime::sgb::runfile::is_sgb(text) { "scalar–Gauss–Bonnet" } else { "generalized harmonic" };
+                println!("{}: format 3: {kind} run file", name_of(f));
+                if let Ok(rf) = numerical_relativity::spacetime::gh::runfile::parse(text) {
+                    rf.warnings().iter().for_each(|w| println!("{}: {w}", name_of(f)));
+                }
+            }
             for (f, text, p) in &specs {
                 // checked while reading; print the extension's description
                 if let Ok(d) = p.check(&name_of(f), text) {
@@ -450,6 +492,15 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 return ExitCode::FAILURE;
             }
             let mut failed = Vec::new();
+            for (f, text) in &specs_gh {
+                let name = name_of(f);
+                let say = |l: &str| println!("{l}");
+                let done = if numerical_relativity::spacetime::sgb::runfile::is_sgb(text) { run_sgb(text, &name, &out, say) } else { run_gh(text, &name, &out, say) };
+                if let Err(e) = done {
+                    println!("== {name} failed: {e}");
+                    failed.push(name);
+                }
+            }
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
                 if let Some(why) = skip_reason(&out, &name, text, rerun, from.is_some(), &registry) {

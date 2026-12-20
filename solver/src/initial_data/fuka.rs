@@ -1,4 +1,4 @@
-//! Binary-neutron-star initial data imported from FUKA (roadmap 0.10): `[initial_data] kind = "fuka"`.
+//! Binary-neutron-star initial data imported from FUKA: `[initial_data] kind = "fuka"`.
 //!
 //! FUKA (Papenfort, Tootle, Grandclément, Most & Rezzolla 2021, PRD 104, 024057, arXiv:2103.09911;
 //! <https://github.com/FUKA-ID/fuka>, 3.0; 2.4.5 at <https://bitbucket.org/fukaws/fuka>) solves the XCTS equations
@@ -435,13 +435,20 @@ fn grhayl_lookup(d: &LoreneData, eos: &Eos) -> bool {
     matches!(eos, Eos::Tabulated(_)) && d.info.fuka.as_ref().is_some_and(|f| f.eos_type == "grhayl_eos_tabulated")
 }
 
+/// Closer than this to a density cell's middle (in cells) round-off in FUKA's density decides which of the two nodes
+/// GRHayL's lookup takes. At a kink of the slice the pressure jumps there, so FUKA's inversion to the density puts
+/// many points onto the middle: in the frontier study's data (APRLDP, 20 Dec 2026) 312 of 279 222 points, all within
+/// 2.5e-11 cells, differed by 4.3e-2 in p from the one node's line and by 7e-9 from the other's.
+const NODE_TIE: f64 = 1e-9;
+
 /// The comparison of the data with the evolution's EOS over the points above 10⁻³ of the largest density (near
 /// the surfaces a table's interpolation and FUKA's enthalpy cut differ more, and the mass there is negligible):
 /// the largest relative difference of the pressures, the largest |Δε| (c²) and, when the data state it, |ΔY_e|.
 /// The EOS is evaluated as FUKA evaluates it: for `grhayl_eos_tabulated` with a table, FUKA's p, ε and Y_e come
 /// from GRHayL's 1D lookup of the cold slice (p and Y_e from the nearest density node's right-hand cell, an
 /// extrapolation over up to half a cell; [`crate::hydro::eos::tabulated::Table::cold_grhayl_lookup`]), here of the
-/// evolution table's slice; otherwise the EOS's own cold slice ([`eos_mismatch_raw`]).
+/// evolution table's slice; otherwise the EOS's own cold slice ([`eos_mismatch_raw`]). Within [`NODE_TIE`] of a
+/// density cell's middle either of the two nodes is accepted.
 pub fn eos_mismatch(d: &LoreneData, eos: &Eos) -> (f64, f64, f64) {
     mismatch(d, eos, grhayl_lookup(d, eos))
 }
@@ -458,7 +465,11 @@ fn mismatch(d: &LoreneData, eos: &Eos, grhayl: bool) -> (f64, f64, f64) {
     for s in d.samples.iter().filter(|s| s.rho > 1e-3 * rho_max) {
         let (p, e, ye) = match (grhayl, eos) {
             (true, Eos::Tabulated(t)) => {
-                let (p, e, ye) = t.table.cold_grhayl_lookup(s.rho);
+                let one = t.table.cold_grhayl_lookup(s.rho);
+                let (p, e, ye) = match t.table.cold_grhayl_other_node(s.rho, NODE_TIE) {
+                    Some(other) if (s.p - other.0).abs() < (s.p - one.0).abs() => other,
+                    _ => one,
+                };
                 (p, e, Some(ye))
             }
             _ => match cold_of(eos, s.rho) {

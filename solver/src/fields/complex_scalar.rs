@@ -1,4 +1,4 @@
-//! A complex scalar field as built-in matter (roadmap 5i): the matter of boson stars.
+//! A complex scalar field as built-in matter: the matter of boson stars.
 //!
 //! **Conventions** (those of Liebling & Palenzuela, Living Rev. Relativ. 2023, eqs. (7)–(11), and of Helfer et al.
 //! 2021, eqs. (1)–(4)): the action is S = ∫ √−g [R/(16π) − ½(g^ab ∇_a φ̄ ∇_b φ + V(|φ|²))] d⁴x with G = c = 1, so

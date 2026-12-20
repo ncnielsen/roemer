@@ -231,6 +231,12 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
 - [ ] 2m. Cauchy-characteristic extraction: waveforms at future null infinity instead of finite radii.
 - [ ] 2n. Black-hole excision: the interior removed from the grid behind the apparent horizon, an alternative to
       punctures (needed with formulations that do not tolerate the puncture).
+      *19 Dec, branch feat/gh-excision (0.11, with 7b): module `gh::excision`: a sphere inside the horizon not evolved,
+      fourth-order one-sided/biased stencils at its surface, the excised shell refilled by extrapolation, the sphere
+      following the horizon finder (`[excision] from_horizon`) and the boxes following the hole; GPU bit for bit.
+      Open: merging boxes (binaries), excision with Z4c.
+      19 Dec: stable at fine spacing for a hole at rest with the shift term (`[evolution.gh] shift_term`; Calabrese 2004): to 100M
+      at h = 0.1M and 0.05M, where without it the run at 0.1M failed at 8–14M. Open: at spin 0.7 a slow drift of the constraint to 300M.*
 - [ ] 2n-b. **Moving excision — a numerical-methods study, not a coding task** (the Author, 19 Dec 2026): develop the
       numerical method for excising moving black holes, stable and accurate through a binary's merger, for generalized
       harmonic (and sGB). 0.11 ships excision for holes at rest and slowly moving ones only (simple excision of
@@ -672,6 +678,10 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
 - [ ] 7a. Discontinuous Galerkin discretisation (exponential convergence for smooth fields) with a finite-volume
       fallback where shocks form; long, accurate waveforms.
 - [ ] 7b. Generalized harmonic formulation as an option next to Z4c and CCZ4.
+      *19 Dec, branch feat/gh-excision (0.11): module `gh`, second-order GH with constraint damping (Lindblom et al.
+      2006 Eq. 18 = East & Ripley 2021 App. C, the form sGB in modified harmonic gauge extends), damped-wave gauge,
+      refinement with moving boxes, run files `formulation = "gh"`, GPU bit for bit. Gauge wave order 4.00, Gundlach
+      et al. 2005 damping rates reproduced to 6 digits (D33). See the guide chapter.*
 - [ ] 7c. Constraint-preserving, absorbing outer boundary conditions (Z4c and generalized harmonic).
       *14 Dec: first attempt (Hilditch et al. 2013 conditions on the cubic boundary, radial normal, extrapolated ghosts) on
       branch exp/cpbc-7c: consistent (1.7%/0.76%/0.29% against the exact ∂ₜÃ), but 2–4× more constraint violation than
@@ -696,6 +706,15 @@ machines; tier 2 (one machine or LAN): one run on several devices (with 4a). Nev
       surface, test: 2552 tags at R = 8.125, all covered), `RunOptions::tagger` for a study's own tags in run-file
       runs. Fluids on refined grids in run files are not part of this item (fluid runs have one level).*
 - [ ] 7g. Cosmology: expanding (FLRW) backgrounds, cosmological initial data, beyond the periodic box.
+      *19 Dec 2026 (branch feat/cosmology, for 0.11): the SIGW branch (feat/cosmology-sigw, 16–17 Dec) ported onto 0.10's
+      registry (built-in entries `curvature_perturbation`, `curvature_bump`, `flrw`, `[cosmology]`, observers `flrw`,
+      `gw_spectrum`; `constraints` measured on the box) and the one run loop (system `cosmology`, 0.10 checkpoints,
+      `System::time_at` for the growing Δτ), run-file format 3; GPU through `Backend::cosmology`, GF31–GF33 bit for bit
+      (emulated). Convergence (D26): K1 FLRW radiation through the run loop orders 3.98–4.00, K2 tensor mode
+      ε j₀(kτ) cos kx orders 3.91/3.98 (expected 4). Beyond the box: `[cosmology] exterior = "flrw"` (Dirichlet layers
+      at the background, CPU, experimental; K3 measures its error at 2.5× the true departure at the layers, isolation
+      at useful size not shown). Open: dust/other w (fluid is p = ρ/3 only), outgoing-wave FLRW boundary, branching,
+      the papers' numbers at 256³–512³ (D33: GPU rental, the Author decides).*
 - [x] 7h. Standard 3D output for visualisation (VTK / XDMF), readable by ParaView and VisIt.
       *Done 13 Dec (branch); moved into 0.7 by user decision 14 Dec 2026 (visualisations of study results). Observer `kind = "fields"` (keys fields, levels, stride, precision) writes
       XDMF 2 + HDF5 (hdf5-pure, no new dependency): `<name>_<series>.xmf`, a temporal collection rebuilt atomically at
@@ -1034,6 +1053,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
 - 19 Dec 2026, 05:59: **the frontier coarse run ran out of GPU memory at t = 2792 (05:07)** — caused by my test suite of main on iconia (04:43–05:26), whose GPU-crate tests used the real card beside it (my error); it sat stopped for 49 min until I noticed; restarted from the checkpoint at t = 2744 (05:56). Fixes: the suite script hides the GPU (CUDA_VISIBLE_DEVICES=), a watchdog (~/runs/fr_watch.sh) restarts the run from its checkpoint after a failure. D35 (the Author): a watchdog on every long run, nothing else on a GPU beside a running job, regular checks.
 - 19 Dec 2026, 05:44: D30 tests (first set) on branch worktree-agent-a7c38f0c84cfbbfdb (pushed by the main session; helpers' pushes are blocked in their mode): 3D fluid MC 2.10 / WENO-Z 5.33–5.92, Michel 2.04, Alfvén 2.19–2.35, tables 1.96–2.01, shock tubes 0.45–0.94, TOV F-mode Cowling 2.666 kHz at h = 0.5 (Font et al. 2002: 2.701, −1.3 %), horizon finder 3.5–4.1; GPU bit for bit. **Findings:** WENO-Z through a refined box 1.47 (expected 2; minmod in the fluid prolongation suspected — fix in a helper, fix/fluid-prolong-order); MB1 with WENO-Z 0.51; puncture-with-matter 3.28 explained (coarse source, 3.72 when resolved). Full suites and F-mode convergence runs queued on iconia.
 - 19 Dec 2026, 05:29: main's full suites on iconia (3aa5660, 43 min): CPU 592 passed, emulated GPU 111 passed, 0 failed. D30 tests (second set) on branch worktree-agent-a7d14cfd4c8d31429: all four formulations at order 3.89–3.99 (CCZ4 and Z4cc equal Z4c's errors on these problems), boson star 3.81, Klein–Gordon 3.98, M1 sphere 1.10, M1 free streaming 1.5–1.8 (limiter at extrema), refinement crossing 3.4–3.7 when resolved, GPU GC1–GC3 orders and bit for bit. **Finding: single puncture's M_irr moves further from 1 from M/8 (0.99971) to M/12 (0.99818)** — M/16 and the M1 three-grid sphere queued on iconia after the branch's full suites.
+- 19 Dec 2026, 04:58: 7g ported onto 0.10 on branch feat/cosmology (merge of feat/cosmology-sigw into main): registry entries, system `cosmology` in the one run loop, format 3, GPU GF31–GF33 emulated; convergence K1 (FLRW, orders 3.98–4.00), K2 (tensor j₀, 3.91/3.98); FLRW exterior experimental (K3); CHANGELOG [Unreleased — 0.11], guide chapter Cosmology updated. Paper reproduction (D33) of the SIGW spectra needs 256³–512³ on a GPU: for the Author.
 - 19 Dec 2026, 04:41: D34 (the Author): heavy test suites on iconia as a general rule (helpers push their branch; the main session runs ~/runs/suite.sh before merging).
 - 19 Dec 2026, 04:41: (the Author) helpers' full test suites move to iconia (32 threads): helpers run fast checks on the laptop and push their own branches; the main session runs ~/runs/suite.sh BRANCH on iconia (CPU suite + emulated GPU suite, nice 19, CPU only beside the frontier run) before merging.
 - 19 Dec 2026, 03:34: D33 (the Author): every new physics element (matter, EOS, evolution method, initial data, extraction, …) is by default validated against a published paper's results; if none can be found, the Author decides about that element. The running 0.11/0.12 helpers were told to include a paper comparison.

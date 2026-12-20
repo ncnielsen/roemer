@@ -6,6 +6,203 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-20
+
+Einstein's equations in the generalized harmonic formulation with excised black holes, a theory beyond general
+relativity (scalar–Gauss–Bonnet gravity), and an expanding radiation-filled universe with its gravitational waves. Each
+runs from a run file, on the processor and on the graphics card, and each has been compared with a published result.
+
+**One of those comparisons failed at first.** Of the two cosmological runs compared with the paper, the one with the larger perturbations missed
+its criterion (10.1 % off, 7.5 % allowed). New runs passed a new criterion, the paper's finest curves instead of its coarse ones, fixed before
+they ran; both are explained under **Known limitations**. Excision works
+for black holes at rest only. The two failed criteria of 0.10's magnetised merger are still open.
+
+The old names that 0.10 kept as aliases are gone. Run files and checkpoints need no change.
+
+### Breaking
+- **The module paths of 0.9 are gone**, as 0.10 announced: `numerical_relativity::z4c_grid` is
+  `numerical_relativity::spacetime::z4c_grid`, and so on for all 46 old top-level modules (the same through `roemer::…`). 0.10's
+  changelog and the crate's front page have the table. `initial_data::{solve_with_momentum, solve_with_momentum_using,
+  solve_time_symmetric, conformal_energy_density, MomentumData, TimeSymmetricData}` are only in
+  `initial_data::einstein_maxwell` now.
+- **The renamed types' old names are gone**: `mesh::refinement_tree::Criterion` (now `RefineCriterion`) and `Shift`
+  (`BoxMove`), `hydro::tracers::Criterion` (`UnboundCriterion`) and `Sample` (`TracerSample`), `initial_data::lorene::Sample`
+  (`ImportedPoint`), `initial_data::xcts::ScalarField` (`ScalarFn`).
+- **Python: the forms of 0.9 are gone.** A run file's text as the first argument of `check` or `run` raises a `TypeError`
+  (use `text=...`); a `Check` is no longer a string (use `str(c)`); `waves(path=...)` is `waves(results_or_path, ...)`.
+- `run::SystemKind` has a new variant `Cosmology`, and `run::SystemView` two, `Cosmology` and `Ext`. Exhaustive matches on
+  them outside the crate need the arms. (`run::System::time_at` and `runner::Backend::cosmology` are new methods with defaults: existing
+  implementations compile unchanged.)
+- The registry's built-in entries include the initial-data kinds `curvature_perturbation`, `curvature_bump` and `flrw`, the table
+  `[cosmology]` and the observers `flrw` and `gw_spectrum`. An extension that registers one of these names is refused at start.
+- **Some refined fluid runs give slightly different numbers** from 0.10.0: those with the `mc` prolongation where a parent cell's value had no
+  primitives of its own (see Fixed). Where the new step does not act, nothing changes.
+- Only for run files written for 0.11's development branches: `[evolution.gh] shift_term` is on by default with simple excision (`[excision]
+  scheme = "copy"`), and three evolved points are then needed on every side; `shift_term = false` switches it off. Without it an
+  excised hole at rest is not finite at t = 8M to 14M at h = 0.1M. No release had the formulation. The library's `GhGrid` leaves the term off.
+
+Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `runfile::is_format_2`, `Fluid3d::with_atmosphere`,
+`CellFluid::with_scheme`/`with_atmosphere`, `FluidTree::with_scheme`/`with_atmosphere`. They go in a later release. Checkpoints of 0.9 still resume.
+
+### Migrating from 0.10
+- **Run files and checkpoints:** nothing has to change. Files of format 2 and 3 are read as before, and checkpoints of 0.10 (and 0.9) resume.
+- **Rust:** an old path is now a compile error. Put the module's group in front (`z4c_grid` → `spacetime::z4c_grid`), or start
+  with `use numerical_relativity::prelude::*;`. The compiler did not warn about the old modules in 0.10. Every old path and its
+  new place, the renamed types after it (the same list serves an AI assistant that adapts your code):
+
+  | Old path (gone) | Path in 0.11 |
+  |---|---|
+  | `z4c`, `z4c_grid`, `matter`, `boundary`, `linear`, `testbeds` | `spacetime::…` |
+  | `refinement_tree`, `refinement` | `mesh::…` |
+  | `fluid`, `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_scheme`, `fluid_options`, `fluid_budget`, `eos`, `mhd`, `m1`, `neutrinos`, `tracers`, `failure` | `hydro::…` |
+  | `maxwell`, `complex_scalar`, `proca` | `fields::…` |
+  | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `poisson`, `multigrid` | `initial_data::…` |
+  | `initial_data::{solve_with_momentum, solve_with_momentum_using, solve_time_symmetric, conformal_energy_density, MomentumData, TimeSymmetricData}` | `initial_data::einstein_maxwell::…` |
+  | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` | `analysis::…` |
+  | `runfile`, `runner`, `registry`, `checkpoint`, `simulation`, `output`, `extension` | `run::…` |
+  | `refinement_tree::Criterion`, `refinement_tree::Shift` | `mesh::refinement_tree::{RefineCriterion, BoxMove}` |
+  | `tracers::Criterion`, `tracers::Sample` | `hydro::tracers::{UnboundCriterion, TracerSample}` |
+  | `lorene::Sample`, `xcts::ScalarField` | `initial_data::lorene::ImportedPoint`, `initial_data::xcts::ScalarFn` |
+
+- **Python:** run your scripts under 0.10 with `python -W error::DeprecationWarning`; what passes there runs with 0.11.
+- **Run files of format 2**, if you edit them: `roemer upgrade FILE...` rewrites them. Every key that moves (the guide no longer lists them):
+
+  | Format 2 | Format 3 |
+  |---|---|
+  | `[gauge] scheme` | `[evolution] formulation` |
+  | `[gauge] kappa1`, `kappa2` | `[evolution.damping] kappa1`, `kappa2` |
+  | `[gauge] initial_lapse` (`"one"`, `"pre-collapsed"`) and `[initial_data] initial_gauge` (`"xcts"`, `"lorene"`, `"fuka"` or `"standard"`) | one key, `[gauge] initial`: `"one"`, `"pre-collapsed"` or `"from-data"` (the data's lapse and shift; the default of xcts, lorene and fuka) |
+  | `[initial_data] rho_atm` (tov, stars, lorene, fuka), `[initial_data.star] rho_atm` (the XCTS star) | `[fluid.atmosphere] rho_atm` |
+  | `[grid] adaptive = true`, `regrid_every`, `regrid_from`, `criterion`, `threshold`, `buffer`, `min_box`, `max_box`, `max_boxes`, `efficiency`, `puncture_points` | the table `[grid.adaptive]` (its presence turns adaptive refinement on) with `every`, `from` and the other keys under their names |
+  | `[grid] chains_from`, `chain_points`, `common_points` | `[grid.chains] from`, `points`, `common_points` |
+  | `[initial_data] velocity` (tov) | `[initial_data] radial_velocity` |
+  | `[[initial_data.black_hole]]` (xcts) | `[[initial_data.puncture]]`, as for `kind = "punctures"` |
+  | `[evolution] device` | `[device] kind` |
+  | `[evolution] fluid_excision_lapse` (the name of 0.7 and 0.8) | `[fluid] excision_lapse` |
+
+- **The numbers of 0.10 for a refined fluid run** in which the fall-back's last step acts cannot be had with 0.11. `[fluid]
+  prolongation = "minmod"` is the same in both.
+
+### Known limitations
+- **Black-hole excision works for holes at rest only.** Simple excision makes time derivatives wrong for a moving hole, and
+  such runs blow up on fine grids: at v = 0.1 a run stops with non-finite values at t = 39M on a spacing of 0.2M and at
+  15M on 0.1M; at v = 0.02 it stops at 49M on 0.1M. Only on the coarse grid of 0.4M did it complete 50M. `roemer run` and `roemer check`
+  warn about a hole with a velocity. Binary black holes cannot be excised; use punctures for them.
+- **Spinning holes are tested only as listed.** In the generalized harmonic formulation: spin a = 0.7M at h = 0.1M, to
+  300M. Its constraint grows slowly and about linearly the whole time (1.8 × 10⁻⁵ at 20M, 2.6 × 10⁻⁵ at 300M), and the
+  cause is not known. In scalar–Gauss–Bonnet gravity: a = 0 and 0.7M, to 100M, at one coupling (λ = 0.07M²) against the paper.
+  Higher spins and longer runs are untested.
+- **Scalar–Gauss–Bonnet gravity agrees with the published run, but without an error bar.** The scalar on the horizon is within 0.7 %
+  of East & Ripley 2021 (2 % allowed). At a = 0.7M the values at three spacings do not approach a limit in order, so no error can be
+  derived from them. The coupling must be weak: a run stops where the equations have no solution. One hole at rest is all
+  that is supported.
+- **Cosmology: one comparison with the paper was missed.** The height of the gravitational-wave spectrum's peak on our 256³ grid was to agree with
+  the curve of Ning et al. 2026 on the same grid size. At A_ζ = 10⁻⁶ it is 9.9 % lower (10.1 % allowed: pass). **At A_ζ = 10⁻³ it is 10.1 % lower
+  (7.5 % allowed): FAILED.** Both runs had passed before we corrected an error of our own in the fluid's coupling to the metric. At 10⁻⁶ the old agreement was
+  probably for the most part a grid error that both codes had: second-order theory for the same random field now agrees to 1.6 % (9.6 % before). At 10⁻³ we have no
+  such independent value.
+- **A new criterion for cosmology replaces the old one.** It was fixed before its runs: the peak against the paper's finest curves (N = 1024:
+  2.591 at 10⁻⁶ and 2.316 at 10⁻³), the tolerances unchanged (10.1 % and 7.5 %), the peak in the paper's shell k/k⋆ = 1.15, and new
+  runs with another random field (seed 2, chosen beforehand, one try). The old runs do not count; they are known to lie 0.7 % and 3.3 % below those curves, so
+  the new criterion was chosen with that knowledge. The miss above stays. **Both new runs passed** (20 December 2026,
+  RTX 4090, git 52fe2fb): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
+  the N = 256 curves, the old criterion, these runs would have missed as well (11.0 % and 11.3 % lower). All four runs, of both
+  seeds, lie below the finest curves.
+- **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Planes of the
+  density and of the waves are planned for 0.12. Also missing: refined grids, dust, branching from a checkpoint.
+  The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
+- **A fast, compact star crossing a box's edge can still stop the run**, also with the new last step of the `mc` prolongation's
+  fall-back (see Fixed). What falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
+  table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
+- **What ran on a real card, and what did not.** On an RTX 4090 a development build (git 52fe2fb) passed the generalized harmonic and
+  cosmology tests (GH1–GH4, GF31–GF33). The release's whole GPU suite, with the new fall-back (GF34): passed, 111 of 111 tests, the golden
+  runs 19 of 19 (20 December 2026, git b9208f8; only texts and comments have changed since); the release integration test 17 of 17, log `benchmarks/regression/logs/release_0.11.0.log`). None of the new kernels (`gh.cu`, `sgb.cu`,
+  `cosmology.cu`) has run on an AMD card. The fall-back's last step has no test on AMD either.
+- **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files.** Use the program `roemer`; `nr.load`
+  reads its output.
+- **The magnetised merger of 0.10 still fails two of its five criteria.** The coarse run of Wen et al. 2026's model 0000
+  (arXiv:2605.30548) merges too late (G2: 18.85 ms, 17.6 ± 0.5 ms allowed), and its magnetic energy is too small (G4: it grows by ×2.8, at least ×4
+  asked; 1.2 × 10⁴⁹ erg at 4 ms, 0.7–6 × 10⁵⁰ asked). The cause is not established. A rerun with a cut-off of the initial field that
+  gives the paper's peak field started on 20 December 2026 and has no result yet. 0.11 changes nothing here: do not rely on the magnetic energy of a merger.
+- **Collisions of boson stars are still not validated**, and the coarse run file of 0.10 fails because its grid is too coarse. A
+  comparison at the published run's resolution is planned for 0.12.
+
+### Added
+- **The generalized harmonic (GH) formulation** (roadmap 7b), module `spacetime::gh`: the second-order GH system with
+  constraint damping (Lindblom et al. 2006, Eq. 18; East & Ripley 2021, Appendix C) evolving g_ab and ∂_t g_ab with
+  fourth-order differences, RK4 and Kreiss–Oliger dissipation; gauge source = the data's own (frozen, or advected with
+  a boosted black hole), zero (harmonic), plus the damped-wave gauge of Lindblom & Szilágyi 2009. Chosen over the
+  first-order reduction because scalar–Gauss–Bonnet in modified harmonic gauge (East & Ripley 2021, Kovács & Reall
+  2020) is evolved in exactly this form (see the guide's chapter). `gh::GhGrid` (periodic, radiative or fixed band),
+  `gh::tree::GhTree` (Berger–Oliger refinement, boxes following the black hole), `gh::data` (gauge wave, linear wave,
+  robust stability, Kerr–Schild black holes at rest or boosted), `gh::testbeds`.
+- **Black-hole excision** (roadmap 2n), `gh::excision`: the inside of a sphere within the apparent horizon is not
+  evolved; the points at its surface take copied time derivatives ("simple excision", Alcubierre & Brügmann 2001; the
+  default) or one-sided differences (`scheme = "one_sided"`, unstable on Kerr–Schild slices: documented); the excised
+  shell refilled by extrapolation (the values a point starts from when the sphere moves off it); the sphere follows
+  the horizon found by the existing finder (`[excision] from_horizon`).
+- **Run files** with `[evolution] formulation = "gh"`, `[evolution.gh]` (gamma0, gauge_source, mu_l, mu_s,
+  exponent) and an `[excision]` table (radius, from_horizon, buffer, scheme), read by `gh::runfile` and run through the run
+  loop by `gh::run` (output, checkpoints and resume; observers `constraints` and `horizon`); `roemer run` and
+  `roemer check` send such files there. A new `run::SystemView::Ext` lets systems outside `run/` show themselves to
+  their observers.
+- **GPU**: `numerical_relativity_gpu::gh` (`GpuGhGrid`, `GpuGhTree`, `GhGpu` for run files; kernels `gh.cu`), every
+  step on the card and bit for bit the processor's (tests GH1–GH3, also emulated).
+- Tests: the equations against Kerr–Schild (static, spinning, boosted) and the gauge wave, with the damped-wave gauge;
+  fourth-order convergence of the gauge and linear waves; robust stability; excised Schwarzschild static and boosted
+  converging; the constraint-damping rates of Gundlach et al. 2005 reproduced (decision D33); a run file end to end.
+- **Scalar–Gauss–Bonnet gravity** (roadmap 5k), module `spacetime::sgb`: the full equations of the shift-symmetric theory in the modified
+  harmonic gauge (Kovács & Reall 2020; East & Ripley 2021), with a linear solve for the second time derivatives at every point,
+  on the GH grids; the coupling switched off smoothly inside the horizon; the scalar averaged over the apparent horizon.
+  Run files with `[evolution] formulation = "sgb"` (`sgb::runfile`, `sgb::run`; observers `horizon` and `constraint`). On the GPU
+  (`numerical_relativity_gpu::sgb`) bit for bit the processor's (tests SG1, SG2).
+- `GhGrid::set_shift_term` and `GhTree::set_shift_term` (off by default in the library, on in run files with simple excision): a term of order h⁴ against the growth of the shortest
+  waves where the shift exceeds the speed of light. `set_copy_reach`: how many neighbours simple excision asks for.
+- Cosmology in full GR (roadmap 7g), ported from the branch `feat/cosmology-sigw` (16–17 Dec, written for the 0.9
+  runner) onto 0.10's registry and its one run loop. Module `spacetime::cosmology`: the ultra-relativistic fluid p = ρ/3
+  (densitized (Ẽ, S̃_i), analytic recovery, WENO-Z5 with exponent 2 and ε = 1e-12, HLLE; SM Eqs. S5–S13 of Ning,
+  Zeng, Cai & Wang 2026, arXiv:2612.13329, companion arXiv:2612.13345); the FLRW reference a_ref = H₀τ and the
+  conformal-time 1+log lapse ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref) with zero shift; Δτ = min(C_CFL Δx, C_H/ℋ_ref);
+  Gaussian curvature perturbations with the lognormal spectrum by FFT (`rustfft`, pure Rust; each mode drawn from
+  the seed and its wave vector); the long-wavelength CMC initial data of arXiv:2608.13206 (Eqs. 16–17) with the fluid
+  from the constraints; Ω_GW(k) (metric and Ã_ij estimators); the realization-matched second-order reference.
+- Run files (format 3), all through the registry as built-in entries (`cosmology::piece`): initial-data kinds
+  `curvature_perturbation` (keys `h0`, `a_zeta`, `sigma`, `k_star`, `seed`), `curvature_bump` (a compact
+  ζ = A exp(−r²/2w²): `h0`, `amplitude`, `width`) and `flrw` (`h0`); the table `[cosmology]` (`mu_l`,
+  `hubble_courant`, `exterior`); observers `flrw` and `gw_spectrum` (and the built-in `constraints`, measured on the
+  periodic box). `[grid] boundary = "periodic"`, `[evolution] formulation`, `dissipation`, `[device] kind` as for every
+  run; `[gauge]` takes no lapse or shift (the cosmological ones), there is no `[fluid]` table. The system
+  `cosmology` (`cosmology::run::CosmoSystem`) runs in the one loop with the 0.10 checkpoint container
+  (`cosmology.state`), resume on either device; `roemer check` describes the box, steps and memory, `--data` builds
+  the initial state. Branching (`--from`) is refused for now.
+- The FLRW exterior ("beyond the periodic box", experimental): `[cosmology] exterior = "flrw"`
+  (`cosmology::FlrwShell`) holds the box's outer three layers (the stencils' reach) at the exact background at every
+  Runge–Kutta stage, cutting the box off from its periodic images (a Dirichlet condition: exact while the true
+  solution there is the background, reflecting otherwise). On the processor only (the GPU refuses it). Test K3
+  measures its error at 2.5 times the true solution's departure at the layers; isolation at a useful box size is not
+  yet shown.
+- GPU: `numerical_relativity_gpu::cosmology` (periodic ghost layers, `cosmology.cu`) through
+  `GpuBackend::cosmology`; GF31 (periodic Z4c in vacuum), GF32 (the radiation universe) and GF33 (a cosmological
+  run file, also stopped on the GPU and resumed on the processor): every value equal to the processor's (emulated).
+- Convergence tests (decision D26, `cosmology::convergence`): K1 the radiation universe through the run file
+  (a ∝ t^{1/2}, H = 1/2t; orders 3.98–4.00 for a, H, ρ, expected 4), K2 a linear tensor mode h₊ = ε j₀(kτ) cos kx
+  (orders 3.91, 3.98, expected 4), K3 the FLRW exterior against a periodic box twice the size. Dust is not tested
+  (the fluid is p = ρ/3 only).
+- Study run files `studies/scalar-induced-gw/runs/` in format 3.
+
+### Fixed
+- Refined fluids: the MC prolongation's fall-back has one more step. Where the parent's value leaves a child without
+  primitives too (in the child's metric), all the prolonged children of that parent go back to their minmod values,
+  and the recovery's own rules act on them as with `prolongation = "minmod"`. The run of 0.10.0's known limitation, a
+  compact star at v = 0.15 with `rho_atm = 1e-12`, stopped at t = 0 and now runs. Processor and GPU bit for bit.
+  Runs with the MC prolongation in which this happens give slightly different numbers from 0.10.0, also where 0.10.0
+  ran through, because a repaired parent value is replaced by repaired minmod values.
+- FUKA import with a table: data of `grhayl_eos_tabulated` could be refused ("not the same equation of state") though the
+  tables agree. GRHayL's lookup takes the nearest density node, and at the middle of a density cell round-off in FUKA's
+  density decides which; at a kink of the slice the two differ by several per cent in p, and many points lie exactly
+  there. Within 1e-9 cells of the middle either node is now accepted. In the frontier study's data (APRLDP) these were
+  312 of 279 222 points, all within 2.5e-11 cells of a middle; the largest difference is now 3.0e-7 (it was 4.3e-2).
+
 ## [0.10.0] — 2026-12-20
 
 Magnetic fields, neutrinos, tabulated nuclear equations of state, FUKA initial data, boson and Proca stars. Inside, one run loop, one

@@ -1,4 +1,4 @@
-//! The upgrade of run files from format 2 to format 3 (interface cleanup B8): key renames and moves, done on the
+//! The upgrade of run files from format 2 to format 3: key renames and moves, done on the
 //! text with its comments kept ([`upgrade_2_to_3`]). The parser reads a format-2 file through it ([`super::parse_with`]),
 //! so a format-2 file and its upgrade are the same run: the same parsed [`super::RunFile`], and so the same checkpoint
 //! identities (versions 1 and 2), which are computed from the parsed meaning, never from the text.

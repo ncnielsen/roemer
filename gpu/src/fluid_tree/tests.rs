@@ -990,16 +990,26 @@ plane = "xy"
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// GF10's star for its first four coarse steps with the default prolongation, without and with a magnetic field: the
-    /// ghost cells in which MC leaves no primitives fall back (solver::prolong_fallback; without that the first step
-    /// stops on the processor, with a field too), and the GPU equals the processor's output bit for bit.
+    /// GF34: GF10's star for its first coarse steps with the default prolongation: the ghost cells in which MC leaves no
+    /// primitives fall back (solver::prolong_fallback; without that the first step stops on the processor). With a
+    /// floor so low that the parent's value fails too, a faster star, a field that reaches the surface (the recovery
+    /// with a field decides), WENO-Z with HLLC, the "atmosphere" treatment and a table (D Y_e falls back too): the GPU,
+    /// straight, stopped and resumed, and with every box in host memory, equals the processor's output bit for bit.
     #[test]
     fn gpu_prolongation_fall_back_matches_cpu() {
+        use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic};
+        use numerical_relativity::run::residency::{fluid_bytes, least_budget, FluidPhysics};
         if !gpu_available() {
             println!("GF34 skipped: no GPU device");
             return;
         }
-        let star = r#"
+        let base = std::env::temp_dir().join(format!("nr_gpu_fall_back_{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let table = base.join("synthetic.h5");
+        synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [121, 31, 21], 1e-3).write_stellarcollapse(&table, 0.0).unwrap();
+        let star = |floor: &str, v: f64, eos: &str, rest: &str| {
+            format!(
+                r#"
 format = 2
 [grid]
 spacing = 0.5
@@ -1007,11 +1017,10 @@ points = 25
 levels = 3
 [initial_data]
 kind = "tov"
-k = 100.0
-gamma = 2.0
+{eos}
 rho_c = 7.993e-3
-rho_atm = 1e-10
-velocity = -0.15
+velocity = -{v:?}
+{rest}
 [evolution]
 t_end = 1.0
 [[observe]]
@@ -1021,14 +1030,44 @@ every = 0.25
 kind = "constraints"
 every = 0.25
 r_out = 4.0
-"#;
-        for (name, extra) in [("no field", ""), ("b_max 1e-3", "[fluid]\nmhd = true\nb_max = 1e-3\nn_s = 1\n")] {
-            let base = std::env::temp_dir().join(format!("nr_gpu_fall_back_{}_{}", extra.len(), std::process::id()));
-            let o = compare_runs(&format!("{star}{extra}"), &base, &["fluid", "constraints"], &[], None);
+"#
+            )
+            .replace("[fluid.atmosphere]", &format!("[fluid.atmosphere]\nrho_atm = {floor}"))
+        };
+        let poly = "k = 100.0\ngamma = 2.0";
+        let atmo = "[fluid.atmosphere]";
+        let surface = "[fluid]\nmhd = true\nb_max = 1e-2\nn_s = 2\np_cut = 0.0\n[fluid.atmosphere]";
+        let tabulated = format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.01\n[fluid.atmosphere]", table.display());
+        let cases = [
+            ("as GF10", star("1e-10", 0.15, poly, atmo)),
+            ("floor 1e-12", star("1e-12", 0.15, poly, atmo)),
+            ("v = 0.45", star("1e-10", 0.45, poly, atmo)),
+            ("field at the surface", star("1e-10", 0.15, poly, surface)),
+            ("WENO-Z, HLLC", star("1e-10", 0.15, poly, "[fluid]\nreconstruction = \"wenoz\"\nriemann = \"hllc\"\n[fluid.atmosphere]")),
+            ("atmosphere", star("1e-10", 0.15, poly, "[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"")),
+            ("table", star("1e-10", 0.15, "", &tabulated)),
+        ];
+        for (k, (name, text)) in cases.iter().enumerate() {
+            let dir = base.join(format!("{k}"));
+            let o = compare_runs(text, &dir, &["fluid", "constraints"], &[], Some(1));
+            // every box in host memory
+            let ph = FluidPhysics { cowling: false, reflux: true, mhd: text.contains("mhd"), table: text.contains("tabulated"), leakage: false, m1: false };
+            let (bytes, shared) = fluid_bytes(&vec![vec![(25, 0)]; 3], &ph);
+            let gb = least_budget(&bytes, shared) as f64 / 1e9;
+            let f3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap().text;
+            let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = {gb:?}"))).unwrap();
+            assert!(rf.evolution.gpu_memory.out_of_core);
+            let mut streamed = false;
+            run_with(&rf, "star", &dir.join("host"), &[], &crate::gpu_options(), |l| streamed |= l.contains("out-of-core:")).unwrap();
+            assert!(streamed, "{name}: nothing was streamed");
+            let h = RunOutput::read(&dir.join("host/star.h5")).unwrap();
+            for s in ["fluid", "constraints"] {
+                assert_eq!(bits(&o.series(s).unwrap().rows), bits(&h.series(s).unwrap().rows), "{name}: {s} out of core differs from the processor");
+            }
             let rows = &o.series("fluid").unwrap().rows;
-            println!("GF34 a moving star across a box edge, default prolongation, {name}: GPU equal to the processor over {} rows; rho_max {:.6e} -> {:.6e}", rows.len(), rows[0][2], rows.last().unwrap()[2]);
-            let _ = std::fs::remove_dir_all(&base);
+            println!("GF34 a moving star across a box edge, default prolongation, {name}: GPU, resumed and out of core, equal to the processor over {} rows; rho_max {:.6e} -> {:.6e}", rows.len(), rows[0][2], rows.last().unwrap()[2]);
         }
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// GF10: a refined collapse to a black hole on the GPU (the processor's test 6, to t = 30: the horizon forms at

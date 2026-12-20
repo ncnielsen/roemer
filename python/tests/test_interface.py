@@ -58,17 +58,20 @@ def test_check_structured(tmp_path):
     assert nr.check(f, data=True).data_checked
 
 
-def test_check_compatibility(tmp_path):
-    # the text as the first argument, and the string methods of the old result: still working, with a warning
-    with pytest.warns(DeprecationWarning, match="text="):
-        c = nr.check(STAR)
-    with pytest.warns(DeprecationWarning, match="Check"):
-        assert c.startswith("format 3: ")
-    with pytest.warns(DeprecationWarning):
-        assert "21³" in c
+def test_forms_of_0_9_are_gone(tmp_path):
+    # 0.10 still took these with a DeprecationWarning; 0.11 refuses them
+    with pytest.raises(TypeError, match="text="):
+        nr.check(STAR)
+    with pytest.raises(TypeError, match="text="):
+        nr.run(STAR, out=tmp_path)
+    c = nr.check(text=STAR)
     with pytest.raises(AttributeError):
-        c.no_such_attribute
-    # a path gives no warning
+        c.startswith("format 3: ")
+    with pytest.raises(TypeError):
+        "21³" in c
+    with pytest.raises(TypeError):
+        nr.waves(path=BINARY, mass=1.01)
+    # a path and text= give no warning
     f = tmp_path / "star.toml"
     f.write_text(STAR)
     with warnings.catch_warnings():
@@ -166,8 +169,5 @@ def test_waves_of_results(tmp_path):
         pytest.skip("needs the repository's Study 3 results")
     a = nr.waves(nr.load(BINARY), mass=1.01, order=1)
     b = nr.waves(BINARY, mass=1.01, order=1)
-    with pytest.warns(DeprecationWarning, match="path="):
-        c = nr.waves(path=BINARY, mass=1.01, order=1)
-    for w in (b, c):
-        np.testing.assert_array_equal(a.e_rad, w.e_rad)
-        np.testing.assert_array_equal(a.strain[(2, 2)], w.strain[(2, 2)])
+    np.testing.assert_array_equal(a.e_rad, b.e_rad)
+    np.testing.assert_array_equal(a.strain[(2, 2)], b.strain[(2, 2)])

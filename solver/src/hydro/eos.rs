@@ -1,5 +1,5 @@
-//! Equations of state for the relativistic fluid (roadmap 5e): the Γ-law ideal gas p = (Γ − 1)ρε of the earlier
-//! releases, and piecewise polytropes with a thermal Γ-law part, the standard of binary-neutron-star merger
+//! Equations of state for the relativistic fluid: the Γ-law ideal gas p = (Γ − 1)ρε, nuclear tables
+//! ([`tabulated`]), and piecewise polytropes with a thermal Γ-law part, the standard of binary-neutron-star merger
 //! benchmarks.
 //!
 //! **Piecewise polytropes** (Read, Lackey, Owen & Friedman 2009, Phys. Rev. D 79, 124032, arXiv:0812.2163, sec.

@@ -12,7 +12,7 @@
 //! asymptotic range for every scheme).
 use numerical_relativity::convergence::{self, wave_steps, wave_time};
 use numerical_relativity::hydro::fluid_options::Prolongation;
-use numerical_relativity::fluid_scheme::Reconstruction;
+use numerical_relativity::hydro::fluid_scheme::Reconstruction;
 
 const NS: [usize; 3] = [17, 33, 65];
 

@@ -69,13 +69,14 @@ roemer extensions                        # the extensions built in
 
 Run files cover black holes (punctures, binaries, horizons), neutron stars (TOV stars, LORENE and FUKA binaries,
 piecewise polytropes and nuclear tables, magnetic fields, neutrinos), boson and Proca stars, mesh refinement that follows them, and observers for constraints, waves, horizons, fluids, tracers
-and fields. Every key: [Run files](https://numericalsolution.com/docs/run-files.html).
+and fields; excised black holes at rest in general relativity and in scalar–Gauss–Bonnet gravity; and a
+radiation-filled expanding universe. Every key: [Run files](https://numericalsolution.com/docs/run-files.html).
 
 ## As a library
 
 ```toml
 [dependencies]
-roemer = { version = "0.10", default-features = false }   # the library only, without the program
+roemer = { version = "0.11", default-features = false }   # the library only, without the program
 ```
 
 This crate re-exports the core crate [`numerical-relativity`](https://crates.io/crates/numerical-relativity)
@@ -102,5 +103,4 @@ print(res.series["fluid"]["rho_c"])
 - [Studies](https://numericalsolution.com/studies.html): questions answered with Roemer
 - Source: <https://github.com/ncnielsen/roemer> · Licence: MIT OR Apache-2.0
 
-The name honours Ole Rømer, who showed in 1676 that light takes time to travel. Until 0.9 the program was called
-`nr-run`.
+The name honours Ole Rømer, who showed in 1676 that light takes time to travel.

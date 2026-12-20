@@ -1,7 +1,7 @@
 # Neutron stars: the perfect fluid
 
-*Since release 0.3 on the processor; on the GPU (NVIDIA and AMD) from 0.4, equal to the processor bit for bit. On
-refined grids, with boxes that follow the stars, from 0.9, on the processor and the GPU.*
+*On the processor and the GPU (NVIDIA and AMD), equal bit for bit, on one level and on refined grids with boxes that
+follow the stars.*
 
 Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
 models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
@@ -23,15 +23,15 @@ the extrinsic curvature) follow from ∇_μT^{μν} = 0.
 
 The numerical choices are these:
 
-- **Equation of state:** a Γ-law gas, p = (Γ − 1)ρε, with stars that start on the polytrope p = Kρ^Γ; or, since
-  release 0.9, a piecewise polytrope with a thermal part (next section).
+- **Equation of state:** a Γ-law gas, p = (Γ − 1)ρε, with stars that start on the polytrope p = Kρ^Γ; a
+  piecewise polytrope with a thermal part; or a nuclear table (next sections).
 - **Shock capturing:** by default second-order PLM reconstruction of (ρ, v^i, p) with the MC limiter, the HLLE
   approximate Riemann solver with the characteristic speeds on the curved slice, third-order TVD
-  Runge–Kutta in time. Since 0.9 you can choose fifth-order WENO-Z or MP5, or PPM, the HLLC solver and a
+  Runge–Kutta in time. You can choose fifth-order WENO-Z or MP5, or PPM, the HLLC solver and a
   positivity-preserving limiter instead (see [Higher-order numerics](#higher-order-numerics)).
 - **Primitive variables** are recovered from the conserved ones by Newton's method on the pressure.
 - **Atmosphere:** outside the star a floor density `rho_atm`; cells within a factor 100 of it are reset
-  to a cold atmosphere at rest (since 0.9 with options for low floors and large grids: see
+  to a cold atmosphere at rest (with options for low floors and large grids: see
   [Atmosphere](#atmosphere)).
 - **Inside a black hole:** once an apparent horizon has been found, the fluid inside it where the lapse is below
   0.2, or where the recovery fails, is held at the atmosphere (see below).
@@ -40,8 +40,6 @@ The numerical choices are these:
   `cowling = true` the spacetime stays fixed.
 
 ## Equations of state
-
-*Since release 0.9.*
 
 A single polytrope is a fine test star, but real neutron-star matter is stiffer in some density ranges than in
 others. The standard way to capture that in merger simulations is a **piecewise polytrope** (Read, Lackey, Owen &
@@ -62,8 +60,8 @@ as in the CoRe database's piecewise-polytropic runs (Bernuzzi & Dietrich 2016 us
 here). The thermal energy is never allowed below zero, so the pressure never drops under the cold curve.
 
 Built in are the fits `sly`, `apr4`, `fps`, `wff1`, `eng`, `mpa1`, `ms1`, `ms1b`, `h4` and `alf2` of Read et al.,
-each with the SLy crust, and `gamma2`, the single polytrope K = 100, Γ = 2 of the test stars (now with a thermal
-part). You can also give the pieces yourself, in units G = c = M_☉ = 1, where a density of 1 is 6.176 × 10¹⁷ g/cm³:
+each with the SLy crust, and `gamma2`, the single polytrope K = 100, Γ = 2 of the test stars, with a thermal
+part. You can also give the pieces yourself, in units G = c = M_☉ = 1, where a density of 1 is 6.176 × 10¹⁷ g/cm³:
 
 ```toml
 [initial_data]
@@ -85,8 +83,7 @@ densities = [1e-3]       # one fewer than gammas
 ```
 
 Leave `eos` out (or write `eos = "polytrope"`) and you get the single polytrope with `k` and `gamma` of
-`[initial_data]`, evolved as a Γ-law gas exactly as before: such runs give the same numbers, bit for bit, as in
-release 0.8. With an `eos` leave `k` and `gamma` out. `[fluid]` holds the equation of state of every fluid run:
+`[initial_data]`, evolved as a Γ-law gas. With an `eos` leave `k` and `gamma` out. `[fluid]` holds the equation of state of every fluid run:
 the star of `kind = "tov"`, all stars of `kind = "stars"`, and the XCTS star. `roemer check` lists the pieces.
 
 What the software checks for you:
@@ -112,15 +109,13 @@ the residual can keep it just above the stricter test (see the blast waves under
 
 ## Tabulated nuclear equations of state
 
-*Since release 0.10.*
-
 Hot, neutron-rich matter after a merger needs more than a cold curve with a thermal part: the pressure and the
 energy depend on the density ρ, the temperature T and the electron fraction Y_e, the number of electrons (and so of
 protons) per baryon. Nuclear physics provides them as tables. The software reads the tables of
 [stellarcollapse.org](https://stellarcollapse.org/equationofstate.html) (O'Connor & Ott 2010, Class. Quantum Grav.
 27, 114103): HDF5 files with log₁₀ ρ (g/cm³), log₁₀ T (MeV) and Y_e on uniform axes, and on the grid of all three
 log₁₀ p, log₁₀(ε + energy_shift), ∂p/∂ρ|_ε, ∂p/∂ε|_ρ and the chemical potentials μ_e, μ_p, μ_n (the layout and units
-as GRHayL's reader, the code family of the 0.10 reference study). The 0.10 frontier study (Wen et al. 2026,
+as GRHayL's reader, the code family of the frontier study). The frontier study (Wen et al. 2026,
 arXiv:2605.30548) uses the APR equation of state as a table made with SROEOS (Schneider et al. 2017, 2019), extended
 to low densities with the Timmes EOS; any table in this layout can be used.
 
@@ -200,11 +195,11 @@ What the software checks for you:
 | A star through a run file (`[fluid.eos]`, one level) | the keys checked (table read, ranges, refusals); h = 0.8, central density within 0.9 % to t = 2 |
 | LS220 (stellarcollapse.org; `NR_EOS_TABLE=… cargo test … real_table -- --ignored`) | read in 0.2 s; TOV M = 1.50 M_☉, R = 12.6 km at 8 × 10¹⁴ g/cm³; 138 recoveries (ρ 10⁹ … 8 × 10¹⁴ g/cm³, T 0.05 … 50 MeV, Y_e 0.05 … 0.45, v up to 0.8) within 3.2 × 10⁻¹²; a 1.50 M_☉ star on two levels, spacetime fixed, to t = 3: central density within 8.3 × 10⁻⁴ |
 | Hot stars at constant entropy and Y_e, SFHo (stellarcollapse.org; `NR_EOS_TABLE=… cargo test … sfho_hot_stars -- --ignored`), against Cheong & Rosswog 2026 (arXiv:2612.07422) | ρ_c = 10¹¹ g/cm³, Y_e = 0.05, T_c 1.0 to 5.0 MeV: rest masses 0.260 to 3.862 M_☉, within 0.5 % of their twelve values except at 1.0 MeV (0.260 against 0.25); smallest rest mass of their scan 0.2601 M_☉ against their ≈ 0.254; T_c = 2.6 MeV: 1.3264 M_☉, 400.5 km against 1.3244 M_☉, 387 km |
-| GPU (emulated; on the card still to run) | the table's device functions give the processor's values bit for bit, also compiled as C++ (GF16, 1056 values); a table star on two levels, coupled and Cowling (GF17), and Y_e across a refined box with refluxing (GR23), every value equal, D Y_e, Y_e and T included |
+| GPU (emulated, and on an RTX 4090 with a development build, git 7d0bdd9, 16 December 2026) | the table's device functions give the processor's values bit for bit, also compiled as C++ (GF16, 1056 values); a table star on two levels, coupled and Cowling (GF17), and Y_e across a refined box with refluxing (GR23), every value equal, D Y_e, Y_e and T included |
 
 ## Higher-order numerics
 
-*Since release 0.9 (roadmap 5d), on the processor and the GPU, on one level and on refined grids.*
+*On the processor and the GPU, on one level and on refined grids.*
 
 The default scheme is robust and simple, and it is second order at best: the MC limiter flattens every smooth
 maximum, and HLLE smears contact discontinuities, where the density jumps but the pressure doesn't. A neutron-star
@@ -216,9 +211,6 @@ reconstruction = "wenoz"   # "mc" (default), "wenoz", "ppm" or "mp5"
 riemann = "hllc"           # "hlle" (default) or "hllc"
 positivity = true          # the positivity-preserving limiter (default false)
 ```
-
-Leave the keys out and you get the scheme of earlier releases, operation for operation, so existing runs and their
-checkpoints are unchanged.
 
 **Reconstruction.** Each scheme builds the left and right states at a face from three cells on each side,
 component by component on (ρ, v^i, p):
@@ -234,7 +226,7 @@ component by component on (ρ, v^i, p):
   steepening, and each cell's flattening comes from its own row along the axis, so the stencil stays three cells.
 
 A face state with a negative density or pressure, or (for these three) faster than light, falls back to the cell's
-own value, as before.
+own value.
 
 **HLLC.** The HLLC solver of Mignone & Bodo 2005 adds the contact wave to HLLE's two outer waves, so a contact stays
 a few cells wide instead of spreading. Their solver is for special relativity; on the curved slice the software
@@ -257,7 +249,7 @@ reasonable extent"), and the floor still acts where it does not suffice. Only th
 **On refined grids** the higher-order schemes need three cells on each side of a face, so their boxes keep four
 layers of ghost cells instead of two (a box's active cells must start on a parent cell's edge, two fine cells to a
 parent cell). The active part of each box is therefore a little smaller for the same box; everything else,
-refluxing included, works as before, and D, S_i and τ stay conserved across the levels to round-off.
+refluxing included, works as with MC, and D, S_i and τ stay conserved across the levels to round-off.
 
 These are the checks (`fluid_scheme` tests; the shock tubes run in one dimension through the same face function as
 the 3D fluids, against the exact solution of Martí & Müller in the form of Pons, Martí & Müller 2000):
@@ -286,15 +278,16 @@ with HLLC and the positivity limiter is the combination closest to what WhiskyTH
 
 ## Atmosphere
 
-*The options since release 0.9, on the processor and the GPU, on one level and on refined grids.*
+*On the processor and the GPU, on one level and on refined grids.*
 
 A finite-volume code can't hold true vacuum: the density and pressure would be zero, and the primitive variables
 can't be recovered from zero conserved ones. So outside the stars there's an artificial atmosphere, a floor density
 `rho_atm` with the fluid at rest. A cell whose D falls to within a factor 100 of the floor is reset to that
 atmosphere, and the recovery of the primitive variables has two fallbacks for the low-density cells where Newton's
-method finds no pressure: below 10⁴ `rho_atm` such a cell becomes atmosphere, below 10⁶ `rho_atm` it keeps its D and
-S and takes a cold pressure instead (the "cold recovery"). This is the treatment of BAM (Thierfelder, Bernuzzi &
-Brügmann 2011, arXiv:1104.4751, sec. IV.C, with their threshold of 100), and it is still the default.
+method finds no pressure: below 10⁴ `rho_atm` such a cell becomes atmosphere or, by default, keeps its D with the rest
+of its state corrected (`failed_recovery` below); below 10⁶ `rho_atm` it keeps its D and
+S and takes a cold pressure instead (the "cold recovery"). The reset and the cold recovery are the treatment of BAM
+(Thierfelder, Bernuzzi & Brügmann 2011, arXiv:1104.4751, sec. IV.C, with their threshold of 100).
 
 **Why the floor matters on a large grid.** The atmosphere carries rest mass. At `rho_atm = 1e-10` the coarse
 binary-neutron-star benchmark, with its outer boundary at about 1050 M☉ (1560 km), holds 0.95 M☉ of atmosphere,
@@ -303,7 +296,7 @@ it. The merger codes use far lower floors: GR-Athena++ takes ρ_atm between 10�
 density (Cook et al. 2023, arXiv:2311.04989, sec. 3.5; Daszuta & Cook 2024, arXiv:2406.05126, sec. 1.3); AthenaK ran
 this very binary at ρ_atm = 1.28 × 10⁻²¹, about 10⁻¹⁸ of it (Fields, Zhu et al. 2024, arXiv:2409.10384, sec. 6).
 
-**Why a lower floor used to fail.** At `rho_atm = 1e-11` the binary's runs on a coarse grid stopped after a time
+**Why a lower floor needs fallbacks of its own.** At `rho_atm = 1e-11` the binary's runs on a coarse grid stopped after a time
 unit or two, at 10⁻¹² and below in their first step. Every failure we found (about 43 000 of them, in runs of the imported binary on one level at h = 1 with floors
 from 10⁻¹⁰ to 10⁻¹⁶, with the default numerics and with WENO-Z, HLLC and the positivity limiter) was the same kind
 of cell: in the stars' surface layer, moving at v ≈ 0.12 to 0.14, with an energy τ smaller than its motion alone
@@ -319,17 +312,17 @@ down to 10⁻¹⁴, but at 10⁻¹⁶ they failed too, in the first step.
 
 ```toml
 [fluid.atmosphere]
-rho_atm = 1e-10              # the floor density (default 1e-10; [initial_data] rho_atm in format 2)
+rho_atm = 1e-10              # the floor density (default 1e-10)
 threshold = 100              # D at or below this × rho_atm(x): reset to the atmosphere at rest (default 100)
 reset_below = 1e-6           # a failed recovery with D below this density becomes atmosphere (default 1e4 rho_atm)
 cold_below = 1e-4            # ... below this one takes the cold recovery (default 1e6 rho_atm)
 pressure_floor = 1e-22       # the recovery's lowest pressure (default 1e-16)
 profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
-failed_recovery = "keep_density"     # below reset_below: "keep_density" (default since 0.10) or "atmosphere"
+failed_recovery = "keep_density"     # below reset_below: "keep_density" (default) or "atmosphere"
 ```
 
 - `reset_below` and `cold_below` give the fallbacks as densities of their own, so they stay where the star's
-  surface needs them whatever the floor. The values above are the ones a run at `rho_atm = 1e-10` had all along.
+  surface needs them whatever the floor. The values above are the defaults of a run at `rho_atm = 1e-10`.
 - `pressure_floor` is the lowest pressure the recovery's Newton iteration may reach. Its default, 10⁻¹⁶, is the
   atmosphere's own pressure at `rho_atm = 1e-10` for Γ = 2 (the Γ-law atmosphere is cold, ε = 10⁻⁶), so below that
   floor a cell near the atmosphere couldn't be recovered at all and was simply reset. Set it to the atmosphere's
@@ -338,12 +331,12 @@ failed_recovery = "keep_density"     # below reset_below: "keep_density" (defaul
   `rho_atm` within `r0`, `rho_atm` (r0/r)^power beyond, as the Einstein Toolkit's GRHydro does with
   `atmo_falloff_radius` and `atmo_falloff_power`. A power above 3 keeps the atmosphere's mass finite however large
   the grid; with a power of 3 it grows only with the logarithm of the grid's size.
-- `rho_floor` (*new in 0.10*) bounds the profile below: beyond `r0` the floor is max(`rho_atm` (r0/r)^power,
+- `rho_floor` bounds the profile below: beyond `r0` the floor is max(`rho_atm` (r0/r)^power,
   `rho_floor`). With a tabulated equation of state `rho_floor = "table"` takes the table's lowest density, as Wen et
   al. 2026 (arXiv:2605.30548, eq. 4) write ρ_atm = max(ρ* (r*/r)⁶, min ρ_EOS). With a table, a profile that falls
   below the table's lowest density inside level 0 (at its farthest corner) and has no `rho_floor` is refused: the
-  equation of state would be evaluated off its edge there. Default: no bound, as before.
-- `temperature_power` (*new in 0.10*, a table only) lowers the atmosphere's temperature with the profile:
+  equation of state would be evaluated off its edge there. Default: no bound.
+- `temperature_power` (a table only) lowers the atmosphere's temperature with the profile:
   T_atm (r0/r)^temperature_power beyond `r0`, never below the table's lowest temperature (Wen et al. 2026, eq. 6,
   with 0.4). `[fluid.eos] atm_temperature` is T_atm within `r0`. The atmosphere's pressure, the cold recovery and
   the keep-density correction all take the local temperature. Why: at fixed T a table's trapped photons give
@@ -357,11 +350,10 @@ rho_floor = "table"
 temperature_power = 0.4                # with [fluid.eos] atm_temperature = 0.01 (T* in MeV)
 ```
 
-  Both are the same operations on the processor and the GPU (`fl_atm_rho`, `fl_atm_lt`), bit for bit; files
-  without the keys give the numbers they gave before and keep their checkpoint identities.
+  Both are the same operations on the processor and the GPU (`fl_atm_rho`, `fl_atm_lt`), bit for bit.
 - `threshold` is the factor of the reset. GR-Athena++ uses 1, BAM 100.
-- `failed_recovery` (*since 0.9.3; default `"keep_density"` since 0.10*) says what a failed recovery below
-  `reset_below` gives. `"atmosphere"`, the default of the releases before 0.10, resets the cell to the atmosphere at
+- `failed_recovery` (default `"keep_density"`) says what a failed recovery below
+  `reset_below` gives. `"atmosphere"` resets the cell to the atmosphere at
   rest and so deletes its rest mass. `"keep_density"` keeps D and corrects the rest of the state, as RePrimAnd does for what its authors call "typical harmless" violations (a star's
   surface moving through vacuum; Kastaun, Kalinani & Ciolfi 2021, PRD 103, 023018, sec. III.A). The specific internal
   energy goes to its minimum (the cold recovery's pressure at ρ = D/W), and the velocity comes from S and D alone,
@@ -372,16 +364,14 @@ temperature_power = 0.4                # with [fluid.eos] atm_temperature = 0.01
   below the floor's threshold (100 `rho_atm`), and every such failure takes the cold recovery, which keeps D, S and
   τ and changes only the primitives. The comparison is under [Interventions](#interventions).
 
-  *Since 0.10 `"keep_density"` is the default* (a breaking change of the numerics, the Author's decision of 17 Dec
-  2026, after the merger benchmark's coarse run: the rest mass lost to the merger 275 times smaller,
-  `studies/neutron-star-merger/results/README.md`). A run file without the key gives different numbers from 0.9;
-  `failed_recovery = "atmosphere"` gives the earlier treatment bit for bit. Checkpoints: a run file without the key
-  that resumes a checkpoint started before 0.10 (a 0.9 checkpoint, which had no other default) continues with
+  `"keep_density"` is the default because of the merger benchmark's coarse run: with it the rest mass lost to the
+  merger is 275 times smaller (`studies/neutron-star-merger/results/README.md`). A run file without the key
+  that resumes a checkpoint of 0.9 continues with
   `"atmosphere"`, the treatment it was started with, and says so in the log; `roemer run --from` (a branch) takes
-  the run file's treatment, the new default. With the magnetic field (`[fluid] mhd = true`) the default stays
+  the run file's treatment. With the magnetic field (`[fluid] mhd = true`) the default is
   `"atmosphere"` and `"keep_density"` is refused: the magnetised recovery has no such correction yet.
 
-  With a tabulated equation of state (*since 0.10*) the correction is the same at the cell's own Y_e: ε and p of the
+  With a tabulated equation of state the correction is the same at the cell's own Y_e: ε and p of the
   table at ρ = D/W, the atmosphere's temperature (`[fluid.eos] atm_temperature`, default 0.01 MeV, clamped into the
   table; the same temperature the cold recovery and the atmosphere take) and Y_e = (D Y_e)/D. D Y_e is kept with D, so the cell
   keeps its lepton number, and its temperature becomes the atmosphere's. The table's recovery (Palenzuela et al.,
@@ -389,8 +379,7 @@ temperature_power = 0.4                # with [fluid.eos] atm_temperature = 0.01
   the table's lowest temperature instead, and one whose |S| was capped recovers with W of order 10⁵ and meets the
   floor. So with a table this option seldom acts.
 
-Leave the keys out and you get the treatment of earlier releases, operation for operation, so existing runs and
-their checkpoints are unchanged. The GPU applies the same rules in the same order (test GF15).
+The GPU applies the same rules in the same order (test GF15).
 
 **What it does on one level.** The imported binary (`kind = "lorene"`, 61³ points at h = 1, coupled to Z4c) to
 t = 10, with each floor, the default numerics (MC–HLLE) and WENO-Z with HLLC and the positivity limiter. "Fixed
@@ -413,10 +402,10 @@ ten in the floor: at 10⁻¹⁰ it is mostly the reset of the stars' thin outer 
 loss. With MC–HLLE on this coarse grid the loss is the scheme's own, whatever the floor.
 
 **What it does on a large grid.** The coarse benchmark file of `studies/neutron-star-merger` (seven levels, finest
-spacing 0.375, outer boundary at 1056), on the processor to t = 12, at the old floor and at two new settings, all
+spacing 0.375, outer boundary at 1056), on the processor to t = 12, at the default floor and at two lower ones, all
 with the fallbacks at the densities above. (These runs used η = 0.2 for the Gamma driver; with the default η = 2 that
 file stops in its second coarse step at any floor: η times the coarsest step must stay at or below 2, which run
-files are now checked for. The study's README has the details and the choice η = 0.25.)
+files are checked for. The study's README has the details and the choice η = 0.25.)
 
 | | ρ_atm = 10⁻¹⁰ | 10⁻¹⁶, `pressure_floor = 1e-22` | 10⁻¹³ with `profile = { r0 = 60, power = 3 }` |
 |---|---|---|---|
@@ -426,9 +415,9 @@ files are now checked for. The study's README has the details and the choice η 
 | ρ_max at t = 12 | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ | 9.53666 × 10⁻⁴ |
 | Hamiltonian constraint at t = 12 (rms, common region) | 7.75 × 10⁻⁵ | 7.74 × 10⁻⁵ | 7.74 × 10⁻⁵ |
 
-At the old floor the atmosphere held almost a third as much rest mass as the stars; at either new setting it holds
+At the default floor the atmosphere holds almost a third as much rest mass as the stars; at either lower one it holds
 a millionth of a solar mass, and the stars themselves evolve the same way (ρ_max equal to six digits, the
-constraint to 0.1%). A flat floor of 10⁻¹⁶ is the simpler choice and the one the benchmark files now use; the
+constraint to 0.1%). A flat floor of 10⁻¹⁶ is the simpler choice and the one the benchmark files use; the
 profile is there for when you want a higher floor near the stars and a negligible one far out.
 
 ## A star in a run file
@@ -518,13 +507,13 @@ An unstable star pushed inward collapses: the lapse falls towards zero at the ce
 appears, and the matter disappears into it. The moving-puncture gauge handles the spacetime on its own, but the
 fluid needs help. Right next to the centre of the young black hole the metric changes by a factor of ten or more
 from one grid point to the next, and a fluid state that is fine at its own point moves faster than light when
-the scheme puts it on the face between two points. Those fluxes are not numbers, and the run used to stop a few
-M after the horizon formed. That's where the problem starts: the spacetime itself was still well behaved (lapse
+the scheme puts it on the face between two points. Those fluxes are not numbers, and without a remedy the run stops a few
+M after the horizon forms. That's where the problem starts: the spacetime itself is still well behaved then (lapse
 about 0.04 at the centre, no large fields).
 
 The software uses the standard remedy, called hydro-excision. Once a `horizon` observer has found an apparent
 horizon, the fluid inside it wherever the lapse is below `excision_lapse` (under `[fluid]`, default
-0.2; release 0.7 named it `[evolution] fluid_excision_lapse`, which is still read) is held at the atmosphere: there it neither moves nor acts as a source for the spacetime. Inside the
+0.2) is held at the atmosphere: there it neither moves nor acts as a source for the spacetime. Inside the
 horizon, a point whose primitive variables can't be recovered (matter rushing into the emptied core) is reset
 to the atmosphere too, instead of stopping the run, as GR-Athena++ does (Daszuta & Cook 2024,
 arXiv:2406.05126). The threshold
@@ -560,10 +549,10 @@ stencil): in a test where the central covered cell is made NaN, every value of e
 of the run without the NaN, bit for bit. The margin does not isolate a reset at the edge of the covered region,
 though: a child reads its parent again after the parent's three stages, and within those a reset spreads by up to
 two cells per stage (MC) or three (the other reconstructions). With a NaN in a covered cell right at the margin's
-edge the independent review of 16 Dec 2026 measured, after one step of the unstable star on two levels coupled to
+edge we measured, after one step of the unstable star on two levels coupled to
 Z4c, changes in the child of up to 2.6 × 10⁻⁵ of D (MC) and 1.1 × 10⁻⁵ (WENO-Z, HLLC and the limiter), in the parent
 up to 9.9 × 10⁻⁵ and 2.7 × 10⁻⁵: small, but not bit for bit. A wider margin (about 7 cells with MC, 10 with the
-others) would need the benchmark and the GPU tests repeated and is planned for after 0.9. A failure that none of
+others) would isolate it; the margin is four. A failure that none of
 the rules in this section covers still stops the run (every rule that acts is counted: "Interventions" below). The log says when this first happens ("a failed recovery in cells
 covered by a finer box, reset to the atmosphere"), the progress lines count the resets, and the output keeps the
 count as the attribute `covered_resets`. The Einstein Toolkit's GRHydro does the same: its check of failed recoveries
@@ -578,7 +567,7 @@ level of spacing 12, at (−18, 6, −6), deep under the levels of spacing 6 to 
 its horizon are in the strong field: there the lapse is barely above the excision lapse and √γ is tens. The medium
 merger benchmark stopped at t = 3960, 536 M after the horizon was found, with a failed recovery at r ≈ 1.98 from the
 centre (horizon radius 1.270), lapse 0.2018, √γ = 41. With the excision on, a failed recovery where √γ > 30 (several
-times anything in a neutron star) or within 1.2 times the latest horizon's radius is now reset to the atmosphere
+times anything in a neutron star) or within 1.2 times the latest horizon's radius is reset to the atmosphere
 instead of stopping the run. This reset is the software's own choice, without a precedent we know of. IllinoisGRMHD
 has a similar test, but uses it differently: where ψ⁶ (√γ) exceeds its `Psi6threshold` "we assume we're inside the
 horizon in the primitives solver, and certain limits are relaxed or imposed", which changes only its limits on the
@@ -587,12 +576,12 @@ inside the horizon as well; IllinoisGRMHD never turns such a cell into atmospher
 The √γ test needs no horizon: once the excision is on, √γ > 30 alone is enough, whether or not a horizon has been
 found (the log line names both criteria). And between 1 and 1.2 horizon radii the cells lie outside the horizon, so
 matter removed there changes the exterior and violates the constraints where the violation can travel outwards. The
-resets are counted, and since 0.9.1 so is the rest mass they remove ("Interventions" below). The log says when this first happens ("a failed recovery in the strong field near the
+resets are counted, and so is the rest mass they remove ("Interventions" below). The log says when this first happens ("a failed recovery in the strong field near the
 horizon"), the progress lines count the resets, and the output keeps the count as the attribute
 `strong_field_resets`. A failure that none of these rules covers still stops the run. The excised radius follows every
 later horizon find, and only grows: a search that finds a smaller horizon, or none, leaves it as it was. Checkpoints
-keep the largest radius (the output's attribute `excision_radius`, since 0.9), so a resumed run excises the same sphere
-as one run straight through; checkpoints of earlier builds lack it and resume from the radius last found. There are no new keys; a
+keep the largest radius (the output's attribute `excision_radius`), so a resumed run excises the same sphere
+as one run straight through. A
 run without such a failure is the same bit for bit.
 
 **Following the hole.** A black hole formed from a merger's remnant need not stay where it formed: on the medium
@@ -600,38 +589,38 @@ benchmark the lapse minimum moved 0.75 along y within 540 M of the horizon's app
 therefore searches about the centroid of the horizon it found last (its `centre`, default the grid centre, only
 for the first search), and the excised region is a sphere about that centroid, its radius the largest horizon
 radius found so far. The log says when the excised region grows or moves, and the output's attribute
-`horizon_centres` keeps the centres (so a resumed run goes on from them). Since 0.9.1 the boxes that follow the
+`horizon_centres` keeps the centres (so a resumed run goes on from them). The boxes that follow the
 stars (`follow`, `[grid.chains]`) follow the hole too once a horizon has been found: the tracked star nearest to its
 centroid is replaced by the centroid (with `follow`, the boxes go to the centroid), so that the finest boxes stay
-on the black hole instead of following the centre of rest mass of the matter left over (review 1.12; the log says
-"the finest boxes follow the horizon's centroid from here"). Before a horizon is found nothing changes. Before release 0.9 both stayed at the
-grid centre, and the medium benchmark stopped with the spacetime NaN at a point 1.78 from the drifted hole's centre,
+on the black hole instead of following the centre of rest mass of the matter left over (the log says
+"the finest boxes follow the horizon's centroid from here"). Before a horizon is found nothing changes. With both held at the
+grid centre the medium benchmark stopped with the spacetime NaN at a point 1.78 from the drifted hole's centre,
 inside its horizon (radius 1.86), but 2.33 from the grid centre: outside the excised sphere and outside the resets
 described above.
 
 **Fluxes and recoveries next to the black hole.** Three more things keep a NaN from being made there, or from
-travelling unseen (release 0.9). A cell's state that is subluminal at its own centre can be faster than light in
+travelling unseen. A cell's state that is subluminal at its own centre can be faster than light in
 the metric averaged to the face with its neighbour nearer the hole, where √γ changes by a factor of several from
-cell to cell; the face's flux was then NaN. Now a face flux that is not finite is zero, as BAM sets "the numerical
+cell to cell; the face's flux is then NaN. A face flux that is not finite is therefore set to zero, as BAM sets "the numerical
 fluxes to zero whenever the velocity becomes larger than the speed of light" (Thierfelder, Bernuzzi & Brügmann
 2011, Phys. Rev. D 84, 044012, arXiv:1104.4751, sec. IV.D). This applies to every face, at any density and lapse, not
-only next to the hole: a degenerate state inside a star would also lose the pressure on that face. Since 0.9.1 these
-faces are counted, and the log names the first one's position ("Interventions" below). Conserved variables that are not finite are a failed recovery: before,
-inside a collapse (lapse below 0.2) the recovery's cold fallback returned NaN primitives as a success, and they
-reached the spacetime as its source, so the spacetime went NaN and the run stopped only where the resets above no
-longer apply, just beyond 1.2 times the horizon's radius. And the cold fallback (surface layers below `cold_below`,
-or inside a collapse) caps its velocity at a Lorentz factor of 10, IllinoisGRMHD's `GAMMA_SPEED_LIMIT`: before, a
-state that failed with |S| near τ + D moved with W of several hundred, and its stress-energy, D h W, was hundreds of
-times the cell's energy. Where a cell's metric itself is not finite, the run now stops there, whatever the excision
+only next to the hole: a degenerate state inside a star would also lose the pressure on that face. These
+faces are counted, and the log names the first one's position ("Interventions" below). Conserved variables that are not finite are a failed recovery:
+if the cold fallback inside a collapse (lapse below 0.2) returned NaN primitives as a success, they would
+reach the spacetime as its source, and the run would stop only where the resets above do not
+apply, just beyond 1.2 times the horizon's radius (as it once did). And the cold fallback (surface layers below `cold_below`,
+or inside a collapse) caps its velocity at a Lorentz factor of 10, IllinoisGRMHD's `GAMMA_SPEED_LIMIT`: without the cap a
+state that fails with |S| near τ + D moves with W of several hundred, and its stress-energy, D h W, is hundreds of
+times the cell's energy. Where a cell's metric itself is not finite, the run stops there, whatever the excision
 or the resets would do, and the physical metric the fluid sees takes χ no smaller than 10⁻⁶ (the floor the Z4c
 right-hand side uses; Brügmann et al. 2008, sec. II.C: χ "consistently replaced … by max(χ, ε) … wherever divisions
-by χ occur"). A finite flux, a finite state and a recovery that converges are unchanged bit for bit.
+by χ occur"). A finite flux, a finite state and a recovery that converges are not touched.
 
 ## Interventions
 
-*Since release 0.9.1.* Every rule above that changes the fluid is counted, with the rest mass it adds or removes, so
-that a run can say where its rest mass went. The 0.9 merger benchmark lost about 10⁻³ of its rest mass by the merger
-and its outputs could not tell which rule, or the outer boundary, took it (the independent review of 16 Dec 2026).
+Every rule above that changes the fluid is counted, with the rest mass it adds or removes, so
+that a run can say where its rest mass went. The need showed in the merger benchmark: a run lost about 10⁻³ of its rest
+mass by the merger, and its outputs could not tell which rule, or the outer boundary, took it.
 
 The rest mass M = Σ D h³ over the composite grid (every box's cells that no finer box covers) changes only where
 something replaces the conserved variables. Each such thing is a term of its budget:
@@ -656,7 +645,7 @@ How they are counted. The end-of-step recovery of every cell decides what the ce
 that give the atmosphere) counts where it changed the cell, the cold recovery and the cap count whenever they act.
 Each counts only cells of the composite grid, except the covered-cell resets, whose cells are by definition under a
 finer box. The recoveries at the Runge–Kutta stages are not counted (the attributes `covered_resets` and
-`strong_field_resets` keep counting those, as before). Face fluxes set to zero (above) are counted at every stage in
+`strong_field_resets` count those). Face fluxes set to zero (above) are counted at every stage in
 `zero_fluxes`; both cells see the same zero, so they change no rest mass, and the log names the first one's position.
 
 The restriction and the refluxing move rest mass between levels and keep it on the composite grid, so they have no
@@ -672,14 +661,14 @@ interval since the row before; see [Output reference](outputs.md)), a line in th
 output's attribute `fluid_interventions`. Checkpoints keep the counters (the output's attribute
 `fluid_budget_pending`), so a resumed run writes the rows of one run straight through.
 
-**Keeping the rest mass of failed surface recoveries** (*since 0.9.3*). A small CPU analogue of the merger
+**Keeping the rest mass of failed surface recoveries.** A small CPU analogue of the merger
 benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`): two Γ = 2 stars on an orbit, the
 benchmark's `[fluid]` settings, finest spacing 1, run to t = 300. Rest mass is given as a fraction of its initial
 value:
 
 | `[fluid.atmosphere]` | ΔM/M | interventions | outflow | of which `reset_below` | ρ_max at t = 300 | H (rms) at t = 300 |
 |---|---|---|---|---|---|---|
-| `reset_below = 1e-6` (today's default treatment) | −3.06 × 10⁻⁴ | −2.60 × 10⁻⁴ | −4.6 × 10⁻⁵ | −2.59 × 10⁻⁴ (1.4 × 10⁵ resets) | 3.6615 × 10⁻⁴ | 9.008 × 10⁻⁶ |
+| `reset_below = 1e-6`, `failed_recovery = "atmosphere"` | −3.06 × 10⁻⁴ | −2.60 × 10⁻⁴ | −4.6 × 10⁻⁵ | −2.59 × 10⁻⁴ (1.4 × 10⁵ resets) | 3.6615 × 10⁻⁴ | 9.008 × 10⁻⁶ |
 | `reset_below = 1e-15` (every failure takes the cold recovery) | −7.2 × 10⁻⁵ | −1.2 × 10⁻⁵ (τ ≤ 0) | −6.0 × 10⁻⁵ | none | 3.6628 × 10⁻⁴ | 8.976 × 10⁻⁶ |
 | `reset_below = 1e-6`, `failed_recovery = "keep_density"` | −6.1 × 10⁻⁵ | −4.3 × 10⁻⁷ | −6.0 × 10⁻⁵ | 0 (4.0 × 10⁵ corrections) | 3.6627 × 10⁻⁴ | 8.990 × 10⁻⁶ |
 
@@ -689,14 +678,13 @@ remove 20 to 600 times less rest mass through interventions. What they keep part
 later, so the outflow grows by about 30 %. The cold recovery changes only the primitives. Its cells keep their
 too-small τ, so some of them later meet τ ≤ 0 and are reset there. `keep_density` raises τ to the cold value,
 which leaves almost nothing for those resets. The same cell is corrected again in many steps: at ε = 10⁻⁶ the Newton
-recovery of the corrected state is at its round-off. That is why there are more corrections than resets. In 0.9.3
-neither variant was the default, because both change a run's numbers; since 0.10 `keep_density` is (above). The
+recovery of the corrected state is at its round-off. That is why there are more corrections than resets. `keep_density` is the default (above). The
 merger benchmark's coarse run with it lost 275 times less rest mass to the merger
 (`studies/neutron-star-merger/results/README.md`).
 
 ## Stars on refined grids
 
-*Since release 0.9 (roadmap 5f), on the processor and the GPU.*
+*On the processor and the GPU.*
 
 A star wants fine cells where its matter is and coarse ones far away, where only the spacetime's waves travel.
 Two stars of a merger want that twice, and the fine cells have to move with them. So the fluid runs on every box of
@@ -717,27 +705,26 @@ in time and then with a limited linear slope in space. That prolongation is cons
 averaging to their parent, and it can't make a density negative. After the two fine steps the parent cells under
 the box take the mean of their children (restriction).
 
-The slope is set by `[fluid] prolongation`. Since release 0.10 the default is `"mc"`: monotonized-central slopes
+The slope is set by `[fluid] prolongation`. The default is `"mc"`: monotonized-central slopes
 (the central difference, at most twice either one-sided difference, zero at an extremum), all three scaled down
 together by one factor where needed so that no child lies outside the range of its parent cell and the parent's 26
 neighbours. This is the conservative linear interpolation of AMReX (`mf_cell_cons_lin_interp_mcslope` in
 `AMReX_MFInterp_3D_C.H`). Where the flow is smooth it takes the central slopes, so the children are second-order
-accurate with a smooth error. `"minmod"`, the default before 0.10, is the prolongation of Athena++ (Stone et al.
+accurate with a smooth error. `"minmod"` is the prolongation of Athena++ (Stone et al.
 2020; `ProlongateCellCenteredValues`, "calculate 3D gradients using the minmod limiter"). It takes the smaller
 one-sided difference, a one-sided slope almost everywhere, and with the fifth-order schemes the coarse–fine
-interface then converged at 1.45 instead of 2 (oblique wave through a refined box, see
-[Validation](validation.md); with MC 2.21). Both are conservative and positive, and the change is Breaking: a run
-file without the key gives different numbers on refined grids. `prolongation = "minmod"` reproduces the earlier
-runs bit for bit, and a run that resumes its own checkpoint written with minmod continues with minmod, with a note
+interface then converges at 1.45 instead of 2 (oblique wave through a refined box, see
+[Validation](validation.md); with MC 2.21). Both are conservative and positive. A run
+file without the key that resumes a checkpoint written with minmod continues with minmod, with a note
 in the log.
 
 D, S_i and τ are prolonged one by one. At the surface of a moving star a child cell can so get more momentum than its
 energy allows, and then it has no density, velocity and pressure at all. With `"mc"` every child is therefore tried
 with the primitive recovery. If one child of a parent cell fails, all the prolonged children of that parent take the
-minmod slopes; if one still fails, they all take the parent's value. The eight children average to their parent in
-each case, and where every child recovers, as in smooth flow, nothing changes. This isn't a guarantee: the parent's
-value can fail too, and a fast, compact star at a box's edge can still stop the run, above all with a low floor
-(`rho_atm` about 1e-12). `prolongation = "minmod"` helps in some of these cases.
+minmod slopes; if one still fails, they all take the parent's value. If one fails even then, they all go back to
+the minmod values, and the recovery treats the failure by its own rules, as with `"minmod"`. The eight
+children average to their parent in each case, and where every child recovers, as in smooth flow, nothing changes.
+This isn't a guarantee: a fast, compact star at a box's edge can still stop the run, as it can with `"minmod"`.
 
 The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. The
 staggered magnetic potential has a prolongation of its own (third order).
@@ -893,16 +880,14 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GF14 | a SLy star (piecewise polytrope with a thermal part) on two levels, coupled to Z4c and with the spacetime fixed |
 | GF16 | a NaN in a covered cell (two levels, coupled, WENO-Z, HLLC and the limiter): the same resets, counted the same |
 | GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
-| GF18–GF20, GR24 | the magnetic field (since 0.10): see [Magnetic fields](magnetic-fields.md#on-the-gpu) |
-| GR34–GR36 | out-of-core (since 0.10, see [GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)): the frontier physics (table, M1, the field, coupled) on three levels whose chain boxes move and merge, in-core and with every box on the card, a mixed plan and every box in host memory; the memory estimate against what the card allocates; the frontier combination from a run file with the key, straight and resumed |
+| GF18–GF20, GR24 | the magnetic field: see [Magnetic fields](magnetic-fields.md#on-the-gpu) |
+| GR34–GR36 | out-of-core (see [GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)): the frontier physics (table, M1, the field, coupled) on three levels whose chain boxes move and merge, in-core and with every box on the card, a mixed plan and every box in host memory; the memory estimate against what the card allocates; the frontier combination from a run file with the key, straight and resumed |
 
 On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
 reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a
 card, `cargo test --release -p numerical-relativity-gpu --features emulate -- schemes_match` runs both.
 
 ## Tracer particles
-
-*Since release 0.9 (roadmap 5l).*
 
 The fluid is a field: it tells you how much matter is where, but not where a given piece of matter came from or
 where it goes. Tracers answer that. They are massless markers carried along by the fluid, and each one keeps a
@@ -929,10 +914,10 @@ step with every coarse step; `integrate_every = k` makes it every k-th step, and
 et al. 2021 (Phys. Rev. D 104, 123010, arXiv:2109.00565, sec. II): the *geodesic* criterion −u_t > 1 (matter
 coasting on geodesics of a stationary spacetime; right for cold ejecta) and the *Bernoulli* criterion
 −h u_t > 1, with h = 1 + ε + p/ρ the specific enthalpy (h u_t is constant along the streamlines of a steady flow,
-so heat can still turn into motion). The threshold is the enthalpy of cold matter far away, h_∞; for both of the software's
-equations of state it is 1: the Γ-law gas has h → 1 as it expands and cools, and the piecewise polytrope's cold
-part has ε → 0 and p/ρ → 0 at low density (nuclear tables with a binding energy, not available here, would give
-slightly less than 1). With a piecewise polytrope ε includes the thermal part. Bernoulli is the
+so heat can still turn into motion). The threshold is the enthalpy of cold matter far away, h_∞; the software
+takes 1. That is right for the Γ-law gas, whose h → 1 as it expands and cools, and for the piecewise polytrope, whose cold
+part has ε → 0 and p/ρ → 0 at low density; for a nuclear table with a binding energy h_∞ is
+slightly less than 1, so there the criterion counts slightly too little. With a piecewise polytrope ε includes the thermal part. Bernoulli is the
 default, being the most widely used; it tends to count somewhat too much matter as unbound, and the geodesic
 criterion too little, which is why every tracer's history carries both values and you can choose afterwards.
 Both assume the spacetime is nearly stationary, so read them well away from a merger's remnant and after the

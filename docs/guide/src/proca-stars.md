@@ -1,6 +1,6 @@
 # Proca stars: the complex massive vector field
 
-Since release 0.10 a complex massive vector field (a Proca field) is built-in matter, and Proca stars, its
+A complex massive vector field (a Proca field) is built-in matter, and Proca stars, its
 self-gravitating equilibrium solutions, are a kind of initial data: single stars, boosted stars and superposed
 stars, on the processor and on the graphics card (bit for bit). The code is one module, `numerical_relativity::fields::proca`
 (the field and its charge) with `proca::star` (the stars). The run-file kind `proca_star` and the observer `noether`
@@ -133,5 +133,5 @@ On the GPU the field's kernels come with the grid (`numerical_relativity_gpu::Gp
 ## Open items
 
 Rotating Proca stars (Brito et al.'s m ≥ 1 families) need an axisymmetric elliptic solver; boxes that follow the
-stars, binaries with an adjusted superposition, and superradiance around spinning black holes (planned for 0.12) are
+stars, binaries with an adjusted superposition, and superradiance around spinning black holes are
 not done yet.

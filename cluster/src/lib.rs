@@ -1,4 +1,4 @@
-//! Roemer's cluster, run as `roemer cluster …` (the run farm nr-farm until 0.9; this crate,
+//! Roemer's cluster, run as `roemer cluster …` (this crate,
 //! `numerical-relativity-cluster`, is its library, [`main_with`]): runs of numerical-relativity studies (or any
 //! batch of independent runs built from a git repository) on the machines one has, joined over SSH. A coordinator (this program, on the development machine)
 //! hands independent jobs to workers and brings the results back. **Push model:** the coordinator does everything
@@ -51,7 +51,7 @@
 //! [--from-checkpoint]` (a duplicate of a job on another worker), `compare NAME` (compare a job with its
 //! duplicate again), `compare DIR DIR` (two result folders).
 //!
-//! **Verification by duplicates** (roadmap 3y-5, module `verify`): a job with `verify = true` (or `roemer
+//! **Verification by duplicates**: a job with `verify = true` (or `roemer
 //! cluster verify NAME`) gets a twin `NAME.verify` that runs the same command on a different worker. When both
 //! have finished, their outputs are compared value by value: HDF5 series and CSV files, not the checkpoints. The verdict
 //! (identical, round-off, differs, inconclusive) is in `status`, in `jobs/NAME/verify.txt` (with the first

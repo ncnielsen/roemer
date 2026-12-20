@@ -1,13 +1,13 @@
 # Binary neutron stars: importing LORENE data
 
-*Since release 0.9 (roadmap 5g). On one grid level and on refined grids (5f), with fixed boxes or with boxes that
+*On one grid level and on refined grids, with fixed boxes or with boxes that
 follow the stars, on the processor and the GPU.*
 
 The standard starting point for a binary-neutron-star merger is a quasi-equilibrium solution of the constraint
 equations computed by a dedicated spectral solver. The software imports such solutions from
 [LORENE](https://lorene.obspm.fr), the Meudon group's library, which also publishes a set of ready-made binaries.
 This chapter shows how to bring one of them onto your grid: building LORENE, evaluating the data set at the grid's
-points, and running it. It also gives the checks we made on the 0.9 benchmark, so you know what to expect.
+points, and running it. It also gives the checks we made on a benchmark binary, so you know what to expect.
 
 ## How it works
 
@@ -138,8 +138,7 @@ p = (Γ − 1)ρε (the `GammaLaw` case of the software's equation of state, wit
 data sets whose two stars have different equations of state, whose equation of state is not a single polytrope,
 or whose values depart from the stated polytrope (the pressure (Γ − 1)ρε against Kρ^Γ, by more than 10⁻⁴ of the
 central pressure: a thermal part, or another equation of state than the header says). A run file's `[fluid] eos` is
-refused for imported data. Piecewise-polytropic LORENE data sets would map onto the piecewise polytropes of
-5e; they are not imported yet.
+refused for imported data. Piecewise-polytropic LORENE data sets are not imported.
 
 Then:
 
@@ -205,14 +204,14 @@ every = 6.0
 ```
 
 `roemer lorene-points` then lays the chains out about those centres and writes every box's points and cell
-centres; `lorene-export` evaluates them as before. From then on it all works as for any other stars: each star is
+centres; `lorene-export` evaluates them in the same way. From then on it all works as for any other stars: each star is
 tracked by its centre of rest mass (the matter above 10⁻³ of its central density within its radius of the last
 centre), its chain follows it after every coarse step, and the chains merge into one box when they meet, inside
 the common region. The `track` observer writes the centres.
 
-When the run starts, it checks your centres against the data. Since 0.9 `lorene-export` writes the stars' centres
+When the run starts, it checks your centres against the data. `lorene-export` writes the stars' centres
 into the values file too; each centre in the run file must lie within one cell of the finest level of one of them,
-or the run stops and says by how much it missed. (Values files written before that have no centres; then the
+or the run stops and says by how much it missed. (For a values file without centres, from an early `lorene-export`, the
 check uses the largest density evaluated near each centre instead.) For tracking, each star's radius is its largest
 coordinate radius in the data set, and its central density the largest value evaluated within that radius.
 
@@ -282,7 +281,7 @@ central lapse stays at 0.81–0.82, the largest density falls from 9.55 × 10⁻
 largest density stays within 1.5% and the constraint at 8 × 10⁻⁶; the rest mass falls by the same 1.2% by t = 60
 as on the small grid, so the loss is not matter leaving through the outer boundary but the stars' surfaces at
 this coarse spacing (and the atmosphere's resets around them). These runs show the import works end to end; a
-merger needs the finer grids that refinement with fluids (5f) will bring.
+merger needs finer grids: refined boxes that follow the stars (above).
 
 **Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more (the default): the recovery's fallbacks
 for the moving stars' surface layer sit at 10⁴ and 10⁶ ρ_atm, and with `rho_atm = 1e-11` a surface cell at
@@ -297,8 +296,8 @@ D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as dens
   says so). Adaptive refinement isn't available with imported data. A synthetic data set (a TOV star in
   lorene-export's format) runs on two fixed levels on the processor and, bit for bit the same, on the GPU (tests
   `lorene::tests::a_refined_run_from_imported_data` and GR15); a synthetic binary with chains likewise (GR16).
-- Piecewise-polytropic and tabulated equations of state (5d, 5e) for LORENE's data. FUKA's data, with a
-  piecewise polytrope or a Γ-law, are imported since 0.10: see [Importing FUKA data](fuka.md).
+- Piecewise-polytropic and tabulated equations of state for LORENE's data. FUKA's data are imported with a
+  piecewise polytrope, a Γ-law or a nuclear table: see [Importing FUKA data](fuka.md).
 - `[device] kind = "gpu"`: refined runs from imported data are checked against the processor bit for bit (GR15, run
   without a card through the GPU crate's `emulate` feature); one-level runs set up the same objects as on the
   processor and haven't been tried on a card with imported data yet.

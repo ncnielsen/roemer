@@ -1,4 +1,4 @@
-//! One run loop for every system (0.10 step 1, phase 2; design `design_0.10_step1.md`, sections 1 and 2).
+//! One run loop for every system.
 //!
 //! - [`drive::drive`] is **the** loop: checkpoints, GPU synchronisation, observers, controllers, the finiteness
 //!   checks, the output and the end of a run happen there, in one order, for every system.
@@ -8,13 +8,13 @@
 //! - [`Observer`]s measure (one per `[[observe]]`), [`Controller`]s act between steps (tracking, moving boxes,
 //!   regridding, excision, counters). Both keep their state in named checkpoint sections.
 //! - [`Clock`]: step `s` is at `t0 + s·dt`.
-//! - Checkpoints are the 0.10 container ([`crate::run::checkpoint`]); checkpoints of 0.9 are read through
+//! - Checkpoints are one container format ([`crate::run::checkpoint`]); checkpoints of 0.9 are read through
 //!   [`crate::run::checkpoint::legacy`] ([`resume::open`]), and the first resume from one keeps a copy of it as
-//!   `<name>.ckpt.v09` (0.9 cannot read the new format).
+//!   `<name>.ckpt.v09`.
 //!
-//! The behaviours that differed between the 0.9 loops are kept as each system's [`Policy`].
+//! The behaviours in which the systems differ are each system's [`Policy`].
 //!
-//! Since 0.10 (interface review B9) this module also holds everything else about running: run files
+//! This module also holds everything else about running: run files
 //! ([`runfile`], TOML), running one ([`runner`]), the extension registry ([`registry`], [`extension`]), checkpoints
 //! ([`checkpoint`]), the output file ([`output`]) and the library's own loop for your code
 //! ([`simulation::Simulation`] advancing an [`simulation::Evolver`]).

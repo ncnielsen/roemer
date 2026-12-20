@@ -1,4 +1,4 @@
-//! Binary-neutron-star initial data imported from LORENE (roadmap 5g): `[initial_data] kind = "lorene"`.
+//! Binary-neutron-star initial data imported from LORENE: `[initial_data] kind = "lorene"`.
 //!
 //! LORENE (Gourgoulhon et al., <https://lorene.obspm.fr>) keeps its solutions as spectral coefficients on its
 //! own multi-domain grids; its `Bin_NS` export class evaluates them at any Cartesian points. The software does
@@ -111,10 +111,6 @@ pub struct ImportedPoint {
     pub p: f64,
     pub ye: f64,
 }
-
-/// The 0.9 name of [`ImportedPoint`].
-#[deprecated(since = "0.10.0", note = "renamed to `ImportedPoint` (interface review B9); the old name goes in 0.11")]
-pub type Sample = ImportedPoint;
 
 /// The evaluated data set at the points of `roemer lorene-points`, converted to the software's units.
 pub struct LoreneData {

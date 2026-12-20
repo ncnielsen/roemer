@@ -1,4 +1,4 @@
-//! The card's memory of a refined fluid run on the GPU, and out-of-core refinement trees (roadmap 0.10): which boxes
+//! The card's memory of a refined fluid run on the GPU, and out-of-core refinement trees: which boxes
 //! of the tree stay on the card and which live in the host's memory when the tree does not fit the card.
 //!
 //! This module is plain arithmetic, so that `roemer check` can estimate the memory and report a plan without a card,

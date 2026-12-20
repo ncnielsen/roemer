@@ -1,5 +1,5 @@
 //! The GPU programming interface the crate uses, in one place, so that a second vendor can sit
-//! behind it (roadmap 3x: AMD through HIP, next to CUDA).
+//! behind it.
 //!
 //! The rest of the crate uses only the names exported here. With CUDA (the default) they are the
 //! `cudarc` types themselves, so the CUDA path is the same code as before this module existed. A
