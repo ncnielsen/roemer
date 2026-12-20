@@ -1,0 +1,91 @@
+# The frontier study, stage A of docs/plan_finer_g2.md (decision D42): is the late merger of the coarse runs (G2) the
+# grid? Model 0000 of Wen, Kalinani, Chabanov, Campanelli, Ciolfi & Zlochower 2026 (arXiv:2605.30548v2) as
+# bns_apr_0000_coarse.toml, the same layout scaled to the finest spacing 0.2 (295 m; coarse 0.25, 369 m): 8 levels,
+# spacing 25.6 … 0.2, the levels' half-widths as the coarse file's. WITHOUT the magnetic field and WITHOUT M1
+# neutrinos (the plan: neither moves the merger; about 40 % cheaper). To t = 2400 (11.8 ms), where the rule fixed in
+# the plan before the run decides: the separation of the stars' centres against the coarse run's 25.42; a difference
+# below 0.15: stop; above it, with a smaller separation: stage B (the Author decides).
+#
+# Paths are relative to studies/frontier-bns/, where roemer runs (cd there first). data/ is not in the repository:
+#   data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5   the table (1.1 GB), from data_recipe/ step 2
+#   data/fuka_apr_0000_g2_0p20.values                             fuka-export-v3 at this file's points (the coarse
+#                                                                 file's FUKA 3.0 res-11 solution)
+format = 3
+[grid]
+spacing = 25.6
+points = 81             # levels 1–6: half-width 40 × spacing (1024, 512, …, 32), as the coarse file
+levels = 8
+[grid.chains]
+from = 7         # level 8 (the finest) holds one box per star; level 7 is the common region
+common_points = 133     # half-width 26.4 (spacing 0.4; the coarse file 26; ≡ 1 mod 4)
+points = 85       # half-width 8.4 (spacing 0.2; the coarse file 8.5)
+[initial_data]
+kind = "fuka"
+file = "data/fuka_apr_0000_g2_0p20.values"
+eos_tolerance = 0.05   # as the merger runs had (plan_finer_g2.md, the laptop session 20 Dec 22:07)
+[[initial_data.star_centre]]
+position = [-15.237452, 0.0, 0.0]   # fuka-export-v3 --centres, FUKA 3.0 res 11 ECC_RED (18 Dec 2026)
+[[initial_data.star_centre]]
+position = [15.237452, 0.0, 0.0]
+[gauge]
+initial = "from-data"  # FUKA's lapse and shift
+eta = 0.2               # η·Δt = 1.28 on the coarsest level (Δt = 6.4; roemer check requires ≤ 2)
+[evolution]
+dissipation = 0.5       # Kreiss–Oliger as Study 4 (its coarse run failed with 0.1 after the merger)
+t_end = 2400.0          # 11.8 ms: stage A of docs/plan_finer_g2.md (the stars' separation here against the coarse run's 25.42)
+[evolution.damping]
+kappa1 = 0.02           # Z4c's damping as Study 4 (Cook et al. 2023); the paper does not state its gauge parameters
+kappa2 = 0.0
+[device]
+kind = "gpu"
+[fluid]
+reconstruction = "ppm"  # IllinoisGRMHD's (sec. II.1)
+riemann = "hlle"        # HLL (sec. II.1), as the coarse file
+excision_lapse = 0.2    # only if the remnant collapses, which it does not in the paper (sec. IV: long-lived to 63 ms)
+[fluid.eos]
+kind = "tabulated"
+table = "data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
+cold_temperature = 0.01 # MeV: FUKA's T_beta, the paper's β-equilibrated slice at T = 0.01 MeV (sec. II.2)
+atm_temperature = 0.01  # MeV: the paper's T* (eq. 6); its fall-off: [fluid.atmosphere] temperature_power
+[fluid.atmosphere]
+rho_atm = 9.99e-14      # the paper's rho* = 6.17e4 g/cm³ (sec. II.3.1, eq. 4) in units of M☉/(G M☉/c²)³ = 6.176e17 g/cm³
+# The paper (sec. II.3.1): rho* within r* = 74 km (50.11), rho*(r*/r)^6 beyond, never below the table's lowest
+# density (eq. 4; our table, without the Timmes extension, ends at 114 g/cm³ = 1.852e-16, which the fall-off reaches at
+# 211 km); T* = 0.01 MeV within r*, T*(r*/r)^0.4 beyond, never below the table's lowest temperature (eq. 6).
+profile = { r0 = 50.11, power = 6.0 }
+rho_floor = "table"
+temperature_power = 0.4
+[[observe]]
+kind = "track"
+every = 8.0
+[[observe]]
+kind = "fluid"          # rest mass, rho_max, rho and alpha at the centre
+every = 8.0
+[[observe]]
+kind = "waves"          # Psi_4 up to l = 4; the paper extracts at 740 km (501.1), here closer (README, deviations)
+every = 8.0
+radii = [100.0, 150.0, 200.0, 300.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 48.0
+level = 7               # the common region
+[[observe]]
+kind = "horizon"        # the paper's remnant does not collapse within 63 ms after the merger: a check
+every = 96.0
+r0 = 2.0
+[[observe]]
+kind = "tracers"        # ejecta by the Bernoulli criterion (eq. A2); the paper places 96 000 by density
+every = 24.0
+count = 10000
+unbound = "bernoulli"
+[[observe]]
+kind = "fields"         # the orbital plane, for films
+every = 48.0
+fields = ["rho", "b2"]
+plane = "xy"
+[[observe]]
+kind = "fields"         # the meridional plane: the polar outflow, for films (cf. Figs. 1, 11)
+every = 48.0
+fields = ["rho", "b2"]
+plane = "xz"
