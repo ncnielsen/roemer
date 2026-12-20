@@ -86,5 +86,16 @@ driver `gpu/examples/superradiance.rs`, `Excision::spheroid` (surface of constan
 - **Start data with m = 1, h = 0.05M, to 600M (completed):** four damped or growing exponentials fitted from t₀ = 80 to 320M, ends 500 and 600M: Mω_R = 0.3590 to 0.3594
   (Dolan 0.35921), **Mω_I = 1.3 to 6.4·10⁻⁴** (Dolan 2.37·10⁻⁴): right sign and size, far from the 5 % mark. A second mode at 0.392 (about 0.3 of the amplitude) beats with the
   first every 190M and limits the fit. Near the horizon a slow growth is left at this spacing: angular momentum in r₊ to 1.5M from −0.014 (256M) to −0.12 (544M).
-- Running: the same at h = 0.03M. For 5 % in ω_I the start data need less of the overtone, or a longer run.
+- That run at h = 0.03M was stopped at about 120M (near the hole rms Z 5 to 7 times below h = 0.05M, the fields agree) for **filtered start data** (`SR_FILTER`): the field averaged
+  in time with e^{iΩt}, Ω = 0.3592, and Hann's window from 80 to 480M solves the same equations (linear, fixed background) and holds almost only the mode wanted.
+- **h = 0.05M with filtered data, to 400M (complete; spin 0.99M, Mμ = 0.4, 81 points, 5 boxes, r_ex 0.9M, KO 0.5):**
+
+  | | measured | Dolan 2018, Table I | difference | pass mark |
+  |---|---|---|---|---|
+  | Mω_I from the energy | 2.196·10⁻⁴ | 2.36943·10⁻⁴ | −7.3 % | 5 % |
+  | Mω_I from the angular momentum | 2.197·10⁻⁴ | | −7.3 % | |
+  | Mω_R | 0.35921 | 0.35920565 | +0.002 % | 0.5 % |
+
+  Windows of 50M: energy 2.18 to 2.22·10⁻⁴. The second mode is 0.3 % of the first. ω_R J/E = 0.9993 (1 for m = 1). Near the horizon every quantity grows with the mode, no more.
+  Predicted before the run: second mode below 1 %, ω_I within 20 %. **The 5 % mark is missed at this spacing**; h = 0.03M with the same data is running (about 12:00).
 - Cost on the laptop's card: 1.7 s per M (six boxes of 65³, h = 0.1M), 10 s per M (seven of 97³, h = 0.05M).
