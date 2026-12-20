@@ -337,7 +337,7 @@ with this record (l ≤ 16) the default filter (18) is above every recorded mode
 after every step, `--filter-j`) removes the growth at the default l_max 16 / l_filter 14 and also at 24 / 14 (u_in
 spread below 0.3, J at scri below 1e-4 to u = 200), with or without the gauge filter.
 
-### Step 1d result and the fix (00:25, 21 Dec)
+### Step 1d result and the fix (00:22, 21 Dec)
 
 From t = 80 at r = 30 to u = 200 with J filtered too (`--filter-j`, a temporary option): l_max 16 / l_filter 14:
 u_in − u within −0.09 … 0.27, J at scri 5e-5 (odd-m 0.11, all-mode 0.76 at u = 150); with the gauge filtered as well:
@@ -368,3 +368,27 @@ centre; the effect there is not yet measured on its own. Diagnostic: the ignored
 norm of h below 1.5 to the end of the record at both radii, odd-m below 0.2); whether the rule passes depends on the
 second defect: I expect r = 50 to pass for some start and r = 30 to stay marginal on G4 (the r = 30 drift of the first
 comparison was mostly the filter defect, but not all of it).
+
+### Steps 2 and 3, and stage 0 again (00:50, 21 Dec)
+
+**Step 2 (long runs on smooth data, to u = 300, l_max 16, 12 radial points, du 0.2; ignored test
+`long_evolutions_on_smooth_data`):** the Teukolsky wave (α = 1e-4) stays at |h| 1.5e-8 after the pulse, no growth;
+rotating Schwarzschild's |h| grows linearly, about 1.4e-7 per M at r = 3M and 4.7e-8 per M at r = 30M (4.2e-5 and
+1.4e-5 at u = 300), odd m below 1e-9. The prediction (below 1e-6) was wrong for rotating Schwarzschild; the growth is
+slow and linear, not an instability, and may be the time step's truncation error accumulating (not yet checked).
+
+**Step 3 (aliasing), from t = 0 at r = 30, with the fix:** the record symmetrised (wrong-parity modes removed): with
+33 points in φ the odd-m norm grows from 1.6e-3 (u = 50) to 4.6e-2 (u = 240); with 34 points it stays at 5e-10 …
+1.2e-8. The all-mode norm is the same in both (0.52 at u = 240; 0.54 with the unsymmetrised record). The prediction
+holds: the odd φ grid seeds the symmetry-forbidden modes by aliasing (m → m ± 33), but they are a witness of the
+error and not the strain's slow part. An even φ grid (`--n-phi 34`) is a cheap improvement; not made the default yet.
+
+**Stage 0 again (results README, "Stage 0 again, after the fix"):** no runaway any more at any start or radius, but
+**the rule still fails at every start time** (late |h22| 2–15× the reference's level, G4 at r = 30 between 0.01 and
+0.61). As predicted for r = 30; wrong for r = 50 (it fails too, on the late level: 2.1–7.0).
+
+**Proposal (not decided):** still no stage A. Next on the processor, $0: (1) find the second defect: the off-centre
+Schwarzschild test (`off_centre_inertial_time_rate`) has a known answer (the spread of ů − û constant in time) and
+isolates it from resolution; check β on the worldtube and the conformal factor in β̂ and in the inertial time's rate
+against Moxon et al. 2020 Sec. III and SpECTRE's boundary-value code; a fix comes with that test turned into a pass
+mark; (2) then stage 0 again; (3) make the even φ grid the default if (1) leaves the parity witness useful.

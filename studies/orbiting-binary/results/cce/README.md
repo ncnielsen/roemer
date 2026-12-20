@@ -118,3 +118,25 @@ only the first hypersurface's transient. The published tests (Barkett et al. Sec
 to u = 10 M on smooth data; nothing tested a long evolution on dynamic data. One possible seed, a hypothesis only:
 the angular grid has 2 l_max + 1 = 33 points in φ, an odd number, so aliasing in the nonlinear products maps m to
 m ± 33 and turns even m into odd m; that would explain where odd m comes from, not why it grows.
+
+## Stage 0 again, after the fix (21 Dec 2026, 00:23–00:40, on the laptop)
+
+The cause of the growth was found (plan section 9): the angular filter acted on H = ∂_u J only, so J kept its first
+hypersurface's modes above l_filter, frozen, while everything else moved. Fixed in c06e12d (the whole evolved state
+is filtered). The same eight extractions (T = 0, 40, 60, 80; r = 30, 50; l_max 16, 12 radial points, du 0.2) on the
+same record:
+
+| t_start | r = 30: G4 / late level ÷ ref | r = 50: G4 / late level ÷ ref | rule |
+|---|---|---|---|
+| 0 | 0.53 / 4.7 | 0.92 / 2.1 | fail |
+| 40 | 0.43 / 15 | 0.75 / 4.2 | fail |
+| 60 | 0.61 / 5.3 | 0.86 / 7.0 | fail |
+| 80 | 0.01 / 13 | 0.82 / 2.9 | fail |
+
+**No runaway any more** (all eight finish, T = 60 at r = 30 included; the all-mode norm of h stays below 0.91 and
+the odd-m norm below 0.24 to the end, against 10–58 and 9–20 before), **but the rule still fails at every start**:
+the strain's slow part is still several times the reference's level after the merger, and the memory's growth at
+r = 30 is half the reference's or less. A later start makes it worse, not better. The remaining candidate is the
+second defect found while testing the fix (plan section 9): a mass off the worldtube's centre gives the inertial
+time a direction-dependent rate ∝ M d/R², independent of resolution, which enters h through ð²ů; the binary's black
+holes sit about 3.3 from the centre, more so relative to r = 30 than to r = 50, which fits r = 30 being worse.

@@ -141,12 +141,19 @@ most at r = 30. The oscillating part agrees closely: the (2,2) news matches the 
 agree to 6e-4 – 3e-3. Details, plot and the next steps (a re-extraction with a later start, then a run to t = 320 on
 our own card): `studies/orbiting-binary/results/cce/README.md`.
 
-**Stage 0 (20 Dec 2026): a known defect.** Re-extracting with a later start (`--t-start` 40, 60, 80) made things
-worse, and showed why: on the binary's data the characteristic evolution carries an error that grows with u
-(odd-m modes, which the binary's symmetry forbids, grow from 1e-4 to 0.29 by u = 240 from t = 0 at r = 30, and to
-10–20 for later starts; one run stopped at u = 243). The published tests pass because they are short. Until this
-is fixed, use CCE output from long or dynamic worldtube records with care, and check the odd-m content where the
-configuration's symmetry says it vanishes.
+**Stage 0 (20–21 Dec 2026): one defect fixed, one open.** Re-extracting with a later start (`--t-start` 40, 60, 80)
+first made things worse and showed a runaway: the angular filter acted on ∂_u J only, so J kept modes above the
+filter's l from its first hypersurface that never changed again while the other fields did. Since 21 Dec the whole
+evolved state (J, the angular coordinates, the inertial time) is filtered, and the runaway is gone. The strain's
+slow part is still too large after the merger: a second defect, found with a test of a black hole off the
+worldtube's centre, gives the inertial time a direction-dependent rate ∝ M d/R² (d the offset, R the worldtube
+radius); it is being investigated. Until it is fixed, use CCE output from long or dynamic worldtube records with care,
+prefer a worldtube centred on the system's mass and large compared with the offsets inside it, and check the odd-m
+content where the configuration's symmetry says it vanishes.
+
+Diagnostic options of `roemer cce` (for checks, not routine use): `--l-filter L` (default l_max − 2), `--l-record L`
+(drop the recorded modes above L), `--n-phi N` (points per ring of the angular grid, default 2 l_max + 1; an even
+number keeps the parity of m exact for data with that symmetry).
 
 Until the gate passes, treat the strain's slowly varying part (the offset of h₂₂ and the memory in h₂₀) from a
 short run as unverified; the (2,2) news is the output this comparison supports.

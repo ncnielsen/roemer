@@ -50,9 +50,17 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   at T itself, interpolated in time), with the first hypersurface set there as at the record's start; the default (the
   record's start) is unchanged, bit for bit (test `roemer_cce_t_start`). For the CCE gate's stage 0: a start after the
   junk radiation has passed the worldtube.
-- Known defect (CCE gate stage 0): on a binary's worldtube data the characteristic evolution's error grows with u
+- Fixed (CCE gate stage 0): on a binary's worldtube data the characteristic evolution's error grew with u
   (symmetry-forbidden odd-m modes from 1e-4 to 0.29 of the strain by u = 240 at r = 30; much faster with a later
-  start; one run not finite at u = 243). Under investigation; see `studies/orbiting-binary/results/cce/README.md`.
+  start; one run not finite at u = 243). Cause: the angular filter acted on H = ∂_u J only, so J kept its first
+  hypersurface's modes above l_filter, frozen, while the other fields moved. Now the whole evolved state (J, the
+  angular coordinates, the inertial time) is filtered (`CceParams::filter_state`, default on). Test
+  `off_centre_schwarzschild_in_a_rotating_frame_stays_bounded` (the old scheme not finite at u = 60.5).
+- Known defect, open: a mass off the worldtube's centre by d gives the inertial time a direction-dependent rate ∝
+  M d/R², independent of resolution, which enters the strain through ð²ů (ignored diagnostic
+  `off_centre_inertial_time_rate`); the CCE gate's strain still fails its stage 0 rule after the fix above.
+- `roemer cce` diagnostic options `--l-filter`, `--l-record`, `--n-phi` (an even number of points per ring keeps
+  the parity of m exact; with 33 points aliasing seeds odd m from even-m data).
 - Paper check (D33) against SXS:BBH_ExtCCE:0001, criterion fixed beforehand (`plan_cce_gate.md`): the first gate
   run's result is provisional (its records end 41 M after the peak) and fails as written: the (2,2) strain
   mismatch is 0.30 / 0.25 (r = 30 / 50) because of a slow offset in h₂₂ on both sides (the reference's BMS frame;
