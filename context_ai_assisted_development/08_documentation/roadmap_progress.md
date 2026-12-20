@@ -986,6 +986,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-20 13:28: the Author: the film rule (D40) applies to benchmarks too.
 - 2026-12-20 13:27: the Author (D40): every study gets at least one film where it makes sense; frames are planned into the run files before the runs.
 - 2026-12-20 13:25: the Author (D39): every study gets its own page on the website and an entry in the studies list. Pages being written.
 - 2026-12-20 13:23: films: 0.10, the neutron-star merger (density and magnetic field, orbital and meridional plane, frames every 0.24 ms from t = 0: 0-58 on the laptop and iconia in fr_xfer/runs and frontier-bns/runs, 58 on from the H100), rendered after the run ends with studies/neutron-star-merger/tools/render_merger_film.py as the start; 0.11, the boson-star head-on and, if the output exists, cosmology.
