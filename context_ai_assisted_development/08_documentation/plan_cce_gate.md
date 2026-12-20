@@ -1,0 +1,169 @@
+# 0.12 gate: Cauchy-characteristic extraction against SXS:BBH_ExtCCE:0001 (D33, D42)
+
+Written 20 Dec 2026, 22:32–22:50 CET, **before any comparison of our CCE output with the reference was computed**.
+The Author has pre-accepted the main session's recommendation for this criterion (log, 20 Dec 22:16); what follows
+is that recommendation with its reasons. The pass marks below are not to be changed after the comparison; anything
+learned from the comparison goes into a later section headed as such.
+
+## 1. The reference: what SXS:BBH_ExtCCE:0001 is (read from the sources, 20 Dec 2026)
+
+- Catalogue page (data.black-holes.org/waveforms/extcce_catalog.html, marked there as an older catalogue page): the
+  ExtCCE catalogue exists "to allow for rigorous testing between Cauchy characteristic extraction (CCE) code in
+  SpECTRE and the extrapolation code in scri". Row: SXS:BBH_ExtCCE:0001, alternative name `q1_nospin`, mass ratio
+  1.0, spins (0, 0, 0) and (0, 0, 0), 20.78 orbits, data at doi:10.5281/zenodo.4734835. Strain and all five Weyl
+  scalars; worldtube data at four radii, "the waveforms from the second smallest worldtube radius are recommended".
+  Methods to cite: Moxon et al. 2020 (arXiv:2007.01339, the CCE scheme), Mitman et al. 2021 (arXiv:2011.01309,
+  memory), Woodford et al. 2019 (arXiv:1904.04842, centre of mass), Iozzo et al. 2021 (arXiv:2010.15200,
+  extrapolation).
+- Zenodo record (resolves to record 10783245, published 2024-03-05, licence CC0): "Simulation of a black-hole
+  binary system evolved by the SpEC code, with CCE extraction by the SpECTRE code, and additional post-processing by
+  the scri module". Three resolutions Lev3–Lev5; CCE strain files `LevN:rhOverM_BondiCce_R{0070,0292,0513,0735}.h5`
+  (worldtube radii 70, 292, 513, 735 M); extrapolated strain `LevN/rhOverM_Extrapolated_N{3,4,5}_CoM_Mem.h5`.
+- `Lev5/metadata.json`: SpEC, initial data `BBH_SHK` (superposed harmonic Kerr, conformal thin sandwich),
+  initial separation 16.022, initial orbital frequency 0.014383, ADM energy 0.99304, J_ADM 1.13269, masses 0.5 +
+  0.5, spins < 1e-8, reference time 132.5 M, reference eccentricity < 2.4e-3, common horizon at t = 5973.4,
+  20.78 orbits, **remnant mass 0.951619, remnant spin χ = 0.686442**.
+- Files downloaded (only these, from the Zenodo record, to the scratch area, not into the repository):
+  `Lev5:rhOverM_BondiCce_R0292.h5` (the reference), `Lev5:rhOverM_BondiCce_R0513.h5`,
+  `Lev4:rhOverM_BondiCce_R0292.h5`, `Lev5/rhOverM_Extrapolated_N3_CoM_Mem.h5`, their JSON sidecars, `Lev4/5
+  metadata.json`, `common-metadata.txt`. Read with the `sxs` Python package (2026.0.8). The BondiCce files carry no
+  BMS frame fixing beyond what the record states; they are in the frame of their worldtube data.
+
+**The reference's own spread, measured from the reference alone (20 Dec, 22:30; no Roemer data involved)**, (2,2)
+strain mismatch over [−50, +80] M about the |h₂₂| peak, aligned as in section 4:
+
+| Lev5 R0292 against | mismatch | peak \|h₂₂\| |
+|---|---|---|
+| (itself) | | 0.40395 |
+| Lev4 R0292 (resolution) | 1.2e-6 | 0.40382 |
+| Lev5 R0513 (worldtube radius) | 1.8e-3 | 0.39304 |
+| Lev5 extrapolated N = 3, CoM, memory-corrected | 8.1e-3 (shift at +4.7 M, near the ±5 M edge) | 0.39416 |
+
+Re h₂₀ of the reference changes by 0.0626 over the window (0.0252 at −50 M, 0.0878 at +80 M; final 0.0878); the
+other three files give 0.0626–0.0635. So the reference's resolution error is negligible here, but its own
+worldtube-radius dependence is 1.8e-3 in mismatch and 2.7 % in peak amplitude; that is the floor of any
+agreement we can claim.
+
+Literature on CCE against extrapolation (Mitman et al. 2021, Phys. Rev. D 103, 024031, for this very system,
+q1_nospin): the difference between the two methods is mostly in the m = 0 modes (the memory); their Fig. 7/8
+mismatches are dominated by h₂₀, and the (2,2) mode is the same in both to well below our resolution error. Hence
+**CCE does not make our (2,2) strain more accurate than the Cauchy run allows; what it must do is not make it worse,
+give h without double time integration, and give the memory.** The SpECTRE CCE paper (Moxon et al. 2023,
+arXiv:2110.08635) shows its BBH test (SXS:BBH:2096) at worldtubes 239–830 M; no CCE-vs-extrapolation (2,2)
+mismatch number is given there.
+
+## 2. Our run against it
+
+Our gate run `binary_r1_cce` (4090, 19 Dec, 3901 s) is `studies/orbiting-binary/runs/binary_r1.toml` with two
+`cce_worldtube` observers (r = 30 and 50, every 0.5, l_max 16), t_end = 250: Brügmann et al. 2008's R1 Bowen–York
+binary (punctures m = 0.483 at ±3.257, momenta ±0.133; M₁ = M₂ = 0.505, E_ADM = 0.996), finest spacing M/32,
+outer boundary 80. CCE outputs: `cce_r30.h5`, `cce_r50.h5` (l_max 16, 12 radial points, du = 0.2; modes l = 2…8;
+u = 0…250).
+
+| | SXS:BBH_ExtCCE:0001 | R1 (ours) |
+|---|---|---|
+| initial data | SHK conformal thin sandwich, eccentricity-reduced | Bowen–York punctures (junk radiation, eccentricity ~1e-2 class) |
+| initial separation | 16.0 M | 6.5 coordinate units |
+| orbits before merger | 20.8 | about 1.8 |
+| worldtube radii | 70, 292, 513, 735 M | 30, 50 (outer boundary 80) |
+| resolution | spectral, Lev3–5 | M/32 finite differences (M/38, M/48 exist without CCE) |
+| remnant | 0.95162, χ 0.68644 | horizon: 0.9506, χ 0.6874 (M/32) |
+
+Different separation, initial-data method and eccentricity mean **the inspirals cannot be compared**: the phase
+evolution before the last ~2 orbits is not the same physical system. What can be compared fairly, because for an
+equal-mass non-spinning binary the late inspiral, merger and ringdown are fixed by the masses alone (the residual
+eccentricity of both is radiated away by then; Study 3's bump of ~0.05 rad 60 M before the peak shows the scale of
+the difference that remains): the (2,2) merger–ringdown after time and phase alignment, the remnant through its
+ringdown, and the memory's growth across merger in h₂₀ (our code produces h₂₀ directly).
+
+Units: ours in M = M₁ + M₂ = 1.010 (u/M, r h/M), the reference in its own M (masses 0.5 + 0.5). The strain
+conventions are the same by construction (spin weight −2, h = h₊ − i h×, the SXS/SpECTRE convention: guide page
+"Conventions"), so **no conjugation is allowed** in the alignment: a wrong convention must show as a failure.
+
+## 3. Numbers the marks are based on
+
+- Study 3 (`studies/orbiting-binary/results/README.md`): our finite-radius-extrapolated (2,2) strain of the same
+  binary at M/32, M/38, M/48 against SXS:BBH:1132 had mismatch 2.3e-2, 2.4e-2, 2.5e-2 over [−150, 80] M (first
+  table; later replaced in that README by 1.7e-2 over [−150, +30] M with a better peak estimate). That strain comes
+  from double time integration of Ψ₄ and does not converge; it is the number CCE must not be worse than.
+- Study 3's Ψ₄ (2,2) mismatch, which converges: 3.5e-3 (M/32), 1.7e-3, 8.5e-4 over [−150, +30] M; ringdown
+  frequency within 0.1–0.6 % and damping rate within 1.5–5 % of SXS (16 M fit window). This is what the Cauchy run
+  supports at M/32; a clean strain (CCE needs no integration) should land near it, a few 1e-3.
+- The reference's own worldtube spread: 1.8e-3 (section 1).
+- Mitman et al. 2021: the (2,2) mode does not distinguish CCE from extrapolation at our level; m = 0 does.
+
+## 4. The criterion (the recommendation, pre-accepted)
+
+**Waveforms.** Ours: `strain` l2m2 (and l2m0) of `roemer cce` on each worldtube, divided by M = 1.010, u / 1.010.
+Reference: Lev5 R0292 (the catalogue's recommended radius). Both interpolated (linear, on real and imaginary parts)
+to a 0.1 M grid.
+
+**Peak and window.** t = 0 at the maximum of |h₂₂| (parabola fitted to |h₂₂| over ±4 M about the largest sample,
+as `benchmarks/tools/compare_catalogue.py`), separately for each waveform. **Window W = [−50, +80] M.**
+
+**Alignment and mismatch.** M(a, b) = 1 − max over shift s ∈ [−5, +5] M (step 0.025 M) and constant phase φ of
+|Σ a(t) b*(t + s) e^{iφ}| / (‖a‖ ‖b(·+s)‖), sums over the window's grid points of a (flat noise). No conjugation.
+
+**Data sufficiency.** The full window needs both records to reach the peak + 80 M + a 5 M margin (the end of the
+time interpolation). If they do not, the same marks are evaluated on the common window [−50, T], T = min over the
+two radii of (end of record − 5 M), rounded down to a whole M, and the result is **provisional: it is reported but it
+does not decide the gate**; stage A below provides the full window. (Expected from Study 3's peak times, not from the
+CCE output: the |h₂₂| peak at u ≈ 191 (r = 30) and ≈ 212 (r = 50) in code units, so the existing records end about
+58 M and 37 M after it, T ≈ 32 M.)
+
+**G1: the (2,2) strain against the reference** (judged), for each radius separately:
+- pass: M ≤ 1.0e-2 at both radii;
+- fail: M > 2.3e-2 at either radius (worse than Study 3's finite-radius extrapolation);
+- in between: undecided; stage B decides (section 5).
+
+**G2: worldtube independence** (judged): pass if M(r = 30, r = 50) < min(M(r = 30, ref), M(r = 50, ref)), or if
+M(r = 30, r = 50) ≤ 1.8e-3 (the reference's own R0292–R0513 spread over the same window); fail otherwise.
+
+**G3: the remnant through its ringdown** (judged when the record reaches +45 M after the peak at both radii, else
+reported only): straight-line fits of the unwrapped phase and of log |h₂₂| over [+10, +40] M after the peak give ω
+and γ, the same fit on the reference. Pass: |ω/ω_ref − 1| ≤ 2 % and |γ/γ_ref − 1| ≤ 10 % at both radii. (Reported,
+not judged: M_f and χ_f from ω and γ by inverting Berti, Cardoso & Will 2006 (gr-qc/0512160) Table II, l = m = 2,
+n = 0, cubic interpolation in j; against the reference's metadata remnant 0.95162, 0.68644 and our horizon
+values.)
+
+**G4: the memory** (judged): Δh₂₀ = mean Re h₂₀ over [+70, +80] M − mean Re h₂₀ over [−50, −40] M (in the
+provisional case [T − 10, T] for the first); pass if Δh₂₀(ours) / Δh₂₀(ref) ∈ [0.8, 1.2] at both radii. The memory
+accumulated before the window differs (20.8 orbits against 1.8) and is not compared; the growth across merger is
+the same physics. A supertranslation between the frames shifts h₂₀ by a constant and does not change Δh₂₀.
+
+**The gate passes** when G1–G4 all pass on the full window. Any fail → the gate fails and goes to the Author (no
+rented run). G1 undecided with G2 passed → stage B.
+
+**Reported, not judged:** the whole records and their plot; the peak |h₂₂| ratio and the frequency at the peak;
+the shift and phase found; the news and Ψ₄ (2,2) mismatches over the same window; the (3,3), (4,4) and (2,1)
+strain mismatches (same alignment, shift and phase taken from (2,2), phase scaled by m/2); the comparison with Lev5
+R0513, Lev4 R0292 and the extrapolated N3 reference; our CCE against our own extrapolated `waves` strain of the
+coarse R1 run where they overlap; G1 for r = 30 on its own longer window in the provisional case; the early
+transient of the first hypersurface; the BMS frame (not fixed on either side).
+
+## 5. Runs, stages and stopping rule (D42)
+
+The first gate run ends at t = 250, which (section 4) does not reach 80 M after the peak. The Author pre-approved a
+run for this comparison with a total limit of $70 (20 Dec). Run files (all `roemer check`ed 20 Dec, 22:45, memory
+from the check; times scaled from the measured runs by points × steps):
+
+| Stage | Run file | Spacing | Memory (check) | Where | Time | Cost |
+|---|---|---|---|---|---|---|
+| A | `studies/orbiting-binary/runs/binary_r1_cce_long.toml` | M/32 | 4.2 GB, 2.67 M points | our RTX 4090 | about 1.4 h (3901 s for t = 250 → ×1.28) | $0 |
+| B1 | `studies/orbiting-binary/runs/binary_r1m_cce.toml` | M/38 | 7.5 GB, 4.76 M points | our 4090 (about 3 h) or a rented H100 | H100: about 1.9 h (Study 3: 5313 s for t = 250) | ≈ $5–6 (H100 SXM community $2.69/h, read 20 Dec) |
+| B2 | `studies/orbiting-binary/runs/binary_r1f_cce.toml` | M/48 | 14.4 GB, 9.06 M points | our 4090 (about 7 h) or a rented H100 | H100: about 3.6 h (10124 s → ×1.28) | ≈ $10–11 |
+
+All three fit the 24 GB card, so D42's "own card first" applies to stage B too; renting B1 and B2 in parallel (D28)
+only saves the 10 h of card time, for about $16 plus setup, well inside the $70.
+
+Each run is the Study 3 run file with t_end 320 (instead of 250) and the two worldtubes. After each: `roemer cce
+RUN.h5` for each worldtube (l_max 16, radial 12, dt 0.2: the settings of the first gate run), then the criterion.
+
+**Stopping rule, fixed now:**
+- After stage A: all of G1–G4 pass → gate passed, stop. G2 fails, or G1 fails (> 2.3e-2), or G4 fails → stop,
+  gate failed, to the Author with the numbers; no stage B (resolution does not cure a worldtube or extraction
+  fault). G1 undecided (1.0e-2 < M ≤ 2.3e-2) with G2 passed → stage B. G3 failing alone → to the Author before
+  stage B.
+- After stage B: pass if G1 at M/48 is ≤ 1.0e-2 at both radii **and** the r = 30 mismatch falls monotonically
+  M/32 → M/38 → M/48; otherwise the gate fails and goes to the Author. Stage B is not extended beyond these two runs
+  without asking.
