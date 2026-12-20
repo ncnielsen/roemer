@@ -42,7 +42,7 @@ a gate condition.
 | Generalized harmonic | `testbed_waves_converge_at_fourth_order` (gauge wave, linear wave), `solver/src/spacetime/gh/tests.rs` | gauge wave 4.00, 4.00; linear wave 3.7 / 4 | Gundlach et al. 2005 rates: C_y 2.22044 (2.22044), C_x 2.22069 (2.22044), C_t 1.01252 (1.01259) | GH1–GH4 bit for bit (emulated in the suites; on the card per coordination 14:26) | **met** |
 | Excision (holes at rest) | `excised_black_holes_converge`, `excised_schwarzschild_converges_with_the_shift_term`, same file | static: error 3.2, ‖C‖ 3.5 (h 0.4→0.2M); with shift term 3.8, ‖C‖ 4.1 (0.2→0.1M) / 4 | qualitative + Gundlach rates + via sGB Fig. 2 (passed, below) | GH1–GH4 cover excision (both schemes, shift term in GH4) | **met for holes at rest**, two-grid orders only |
 | Scalar–Gauss–Bonnet | `gauge_wave_in_the_modified_gauge_converges_at_fourth_order`, `the_decoupled_scalar_stays_on_a_black_hole` (`sgb/grid_tests.rs`); `gauss_bonnet_scalar_of_black_holes`, divergence identity (`sgb/tests.rs`) | gauge wave 3.96, 3.99; static scalar 4.5; 𝒢 3.99, 4.00; identity 3.99 / 4 | East & Ripley Fig. 2 at 100M: a₀ = 0, h = 0.067M 0.1304 vs 0.1308 (−0.3 %); a₀ = 0.7, h = 0.05M 0.1162 vs 0.1166 (−0.4 %); 2 % allowed | SG1, SG2 bit for bit | D33 **met**; D30 **met** (20 Dec, 3ec815d): coupling on, self-convergence 3.78 (solution), 3.73 (coupling's part) |
-| Cosmology | K1 `flrw_radiation_converges_through_the_run_loop`, K2 `tensor_mode_converges_to_j0` (`cosmology/convergence.rs`); C2, C3 (`cosmology/tests.rs`) | K1 3.98–4.00; K2 3.91, 3.98 (3.97); C2 3.99; C3 4.96, 3.86 / 4 | Ning et al. Fig. S2 at N = 256: peak +0.33 % at A_ζ = 10⁻⁶ (10.1 % allowed), −0.75 % at 10⁻³ (7.5 % allowed) | GF31–GF33 equal (emulated) | D33 **met**; D30 **not met** (20 Dec, COMMIT_K4): K4 scalar mode converges to the closed form at **second order** (2.80, 2.41 at N = 24→32→48); cause found (face interpolation of the metric), fix measured at 4.13, 4.13, Author decides; GPU on a card not recorded |
+| Cosmology | K1 `flrw_radiation_converges_through_the_run_loop`, K2 `tensor_mode_converges_to_j0` (`cosmology/convergence.rs`); C2, C3 (`cosmology/tests.rs`) | K1 3.98–4.00; K2 3.91, 3.98 (3.97); C2 3.99; C3 4.96, 3.86 / 4 | Ning et al. Fig. S2 at N = 256: peak +0.33 % at A_ζ = 10⁻⁶ (10.1 % allowed), −0.75 % at 10⁻³ (7.5 % allowed) | GF31–GF33 equal (emulated) | D33 **met**; D30 **not met** (20 Dec, 052e165): K4 scalar mode converges to the closed form at **second order** (2.80, 2.41 at N = 24→32→48); cause found (face interpolation of the metric), fix measured at 4.13, 4.13, Author decides; GPU on a card not recorded |
 
 ## Per module
 
@@ -163,7 +163,7 @@ marked as such; moving excision is the study 2n-b, after 0.12.
   the GPU and resumed on the processor): every value equal, **emulated** (CHANGELOG 0.11; guide). The D33 runs ran
   on the RTX 4090, but no on-card run of GF31–GF33 is recorded.
 - **Gaps.**
-  1. **Test written 20 Dec (COMMIT_K4); it fails, cause found.** `scalar_mode_converges_to_the_radiation_era_potential`
+  1. **Test written 20 Dec (052e165); it fails, cause found.** `scalar_mode_converges_to_the_radiation_era_potential`
      (K4, `cosmology/convergence.rs`, ignored until the Author decides). Closed form checked against the source's
      text: Piattella, *Lecture Notes in Cosmology* (Springer 2018, arXiv:1803.00070), Sec. 10.3, Eq. 10.69,
      Φ = 3Φ_P [sin x − x cos x]/x³, x = kη/√3, the regular solution of Φ″ + (4/η)Φ′ + (k²/3)Φ = 0 (Eq. 10.64), radiation,
@@ -213,7 +213,7 @@ marked as such; moving excision is the study 2n-b, after 0.12.
 | 2 | GPU crate tests on a real card for GH1–GH4, SG1–SG2, GF31–GF33 (with the whole GPU suite, as for 0.10's release tests) | a GPU, minutes | home RTX 4090 (no rental needed) | < 1 h of card time; must not run beside a production run (no-GPU-beside-production rule) |
 | 3 | `excised_black_holes_three_resolutions` (ignored), record the orders in the guide | processor | iconia | ~1 h |
 | 4 | ~~New D30 test: sGB self-convergence with the coupling on~~ **done 20 Dec (3ec815d): orders 3.78, 3.73** | — | laptop | 22 s |
-| 5 | New D30 test: cosmology linear scalar mode in the radiation era: **written 20 Dec (COMMIT_K4), fails at second order** (2.80, 2.41); fix measured at 4.13; Author decides on the stencil | processor; then the GPU kernel and the D33 runs again if adopted | laptop; RTX 4090 | K4 ~1 min (12, 16, 24); 24 min (24, 32, 48) on a loaded laptop |
+| 5 | New D30 test: cosmology linear scalar mode in the radiation era: **written 20 Dec (052e165), fails at second order** (2.80, 2.41); fix measured at 4.13; Author decides on the stencil | processor; then the GPU kernel and the D33 runs again if adopted | laptop; RTX 4090 | K4 ~1 min (12, 16, 24); 24 min (24, 32, 48) on a loaded laptop |
 | 6 | Boson-star head-on coarse benchmark, if it stays in the 0.11 gate | a GPU | home RTX 4090, or a community rental under D27/D28 with the Author's approval of card, price and cap | Author decides (see below) |
 
 No run of the gate needs a rental as things stand: the D33 runs that needed a card are done on the RTX 4090, and items
