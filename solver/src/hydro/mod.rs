@@ -17,4 +17,5 @@ pub mod fluid_tree;
 pub mod m1;
 pub mod mhd;
 pub mod neutrinos;
+mod prolong_fallback;
 pub mod tracers;

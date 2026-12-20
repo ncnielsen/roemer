@@ -448,6 +448,39 @@ extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, doubl
     for (int k = 0; k < 11; k++) zu[(long)(src + k) * npts + p] = 0.125 * s[k];
 }
 
+// Whether one of the eight children of cell c's parent cell has `bit` in `code` (solver::prolong_fallback's groups)
+__device__ __forceinline__ bool fc_group_has(const int* code, const int* c, int nc, int bit) {
+    for (int d = 0; d < 8; d++) {
+        long q = ((long)(c[0] / 2 * 2 + (d >> 2)) * nc + c[1] / 2 * 2 + ((d >> 1) & 1)) * nc + c[2] / 2 * 2 + (d & 1);
+        if ((code[q] & bit) != 0) return true;
+    }
+    return false;
+}
+
+// Whether cell p is to be tried for `bit` (1: every ghost cell, the others' code cleared; 2: the ghost cells of the
+// parent cells that fell back to minmod)
+__device__ __forceinline__ bool fc_try_ghost(long p, int nc, int ghost, int* code, int bit) {
+    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    if (bit == 1) code[p] = 0;
+    bool active = true;
+    for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
+    return !active && (bit == 1 || fc_group_has(code, c, nc, 1));
+}
+
+// solver::prolong_fallback, first half: sets `bit` in code[p] for a ghost cell that has no primitives without a repair
+// (CellFluid::val_for, Valencia::recovers; the pressure's first guess the cell's)
+extern "C" __global__ void fc_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, int nc,
+                                          double h, double ox, double oy, double oz, const double* __restrict__ fp, int ghost,
+                                          const double* __restrict__ dye, int tab, int* code, int bit) {
+    long ncells = (long)nc * nc * nc;
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= ncells) return;
+    if (!fc_try_ghost(p, nc, ghost, code, bit)) return;
+    const double* up = u + p * 5;
+    double gamma = tab ? eos_clamp_ye(up[0] > 0.0 ? dye[p] / up[0] : 0.0) : fp[FP_GAMMA];
+    if (!fl_recovers(gamma, fc_atm_rho(p, nc, h, ox, oy, oz, fp), fp + FP_ATM, met + p * MSZ, up, q[p * 5 + 4])) code[p] |= bit;
+}
+
 // FluidTree::fill_ghosts: every ghost cell of a refined box from its parent's cells at the time weights
 // (w_old, w_new), by the limited linear prolongation of fluid_cells::prolong (the parent cell's value plus ±¼ of a
 // limited slope along each axis): mode 0 the minmod slopes (Prolongation::Minmod, the releases before 0.10), mode 1
@@ -456,8 +489,10 @@ extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, doubl
 // order. The parent cell of child cell c is off + c/2 per axis. nv values per cell: 5 (u), 1 (D Y_e:
 // fluid_cells::prolong_scalar, the same operations on one component), 6 (the optical depths of the neutrino
 // leakage, with w_old = 1, w_new = 0: the parent's values as they are) or 15 (the M1 radiation; at most 15).
+// bit 0: every ghost cell. Else the fall-back of solver::prolong_fallback: only the ghost cells of a parent cell one of
+// whose children has `bit` in `code` (fc_ghost_check, mh_ghost_check); mode 2 gives the parent's value.
 extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const double* __restrict__ u_old, const double* __restrict__ u_new,
-                                     int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv, int mode) {
+                                     int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv, int mode, const int* __restrict__ code, int bit) {
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
@@ -465,6 +500,7 @@ extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const doubl
     bool active = true;
     for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
     if (active) return;
+    if (bit != 0 && !fc_group_has(code, c, nc, bit)) return;
     int off[3] = {offx, offy, offz};
     int pc[3];
     for (int a = 0; a < 3; a++) pc[a] = off[a] + c[a] / 2;
@@ -473,6 +509,10 @@ extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const doubl
     double out[15];
     for (int v = 0; v < nv; v++) {
         double cv = PAT(pc, v);
+        if (mode == 2) {
+            out[v] = cv;
+            continue;
+        }
         double d[3];
         for (int a = 0; a < 3; a++) {
             int lo[3] = {pc[0], pc[1], pc[2]}, hi[3] = {pc[0], pc[1], pc[2]};
