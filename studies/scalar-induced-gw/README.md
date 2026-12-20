@@ -38,6 +38,17 @@ E(3k⋆) is the integral over ln k up to 3k⋆; no criterion was set for it. At 
 closer to its N = 512 and 1024 curves. The cause is not established (the realizations differ). Every shell:
 `reference/comparison_n256.csv`.
 
+**Repeated 20 Dec 2026 with the metric's consistent face values (0.11; guide, test K4), RTX 4090, 4351 s and 3707 s: passed at 10⁻⁶, missed at 10⁻³.**
+
+| A_ζ | peak Ω_GW/A_ζ² before | now | paper, N = 256 | difference | allowed | | paper, N = 1024 | difference |
+|---|---|---|---|---|---|---|---|---|
+| 10⁻⁶ | 2.863 | 2.572 | 2.853 | −9.9 % | 10.1 % | passed | 2.591 | −0.7 % |
+| 10⁻³ | 2.471 | 2.239 | 2.490 | −10.1 % | 7.5 % | **missed** | 2.316 | −3.3 % |
+
+E(3k⋆) is now 0.908 (10⁻⁶) and 0.820 (10⁻³). Against second-order theory for the same field the peak at 10⁻⁶ is 1.6 % low (9.6 % high before), so the earlier agreement
+with the paper's N = 256 curve was largely a shared error of the grid. The criterion was not changed. Every shell: `reference/comparison_n256_face.csv`. The tables above and below are
+the runs before the change.
+
 **Against second-order theory** (the same random field on the same grid, `sigw_second_order 256 1`, about 6 hours on the CPU; all shells in
 `reference/second_order_n256.csv`): its peak is 2.613 at k/k⋆ = 1.15, E(3k⋆) = 0.879.
 

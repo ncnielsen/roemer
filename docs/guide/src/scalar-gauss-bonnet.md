@@ -142,6 +142,7 @@ Tests in `solver/src/spacetime/sgb/` (run with `cargo test --release -p numerica
 | λ = 0 and Ã = Â = 0: the generalized harmonic right-hand side | equal to 2·10⁻¹⁵ |
 | The gauge wave in the modified gauge | order 3.96, 3.99 |
 | The static scalar at weak coupling on an excised Schwarzschild hole, r > 2.5M | order 4.5 |
+| **The coupling on** (`coupled_system_self_converges_at_fourth_order`): self-convergence of the full system at λ = 0.002 L², a smooth horizonless lumpy metric (ε = 0.01 in every component, depending on x, y and t) with a scalar of amplitude 0.1 on the periodic unit square, to t = 0.5 L, n = 16, 32, 64; max \|𝒢\| ≈ 9 L⁻⁴ at t = 0 | solution: Q = 13.7, **order 3.78**; the coupling's part u(λ) − u(0) (size 1.0·10⁻³): Q = 13.3, **order 3.73** |
 | A run file end to end, and the files that are refused | passes |
 | A run stopped half-way and resumed | bit for bit the uninterrupted run |
 | GPU (SG1, SG2): an excised spinning hole, and a tree of three levels | bit for bit the processor's |

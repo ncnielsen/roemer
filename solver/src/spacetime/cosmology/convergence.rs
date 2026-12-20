@@ -7,11 +7,14 @@
 //! - K2: a linear tensor mode on that universe, h₊ = ε j₀(kτ) cos(kx) (the radiation-era solution of
 //!   h″ + 2ℋh′ + k²h = 0 with ℋ = 1/τ), at three resolutions: fourth order in Δx (fourth-order differences, RK4
 //!   with Δτ ∝ Δx).
+//! - K4: the linear scalar (density) mode in the radiation era: the gauge-invariant Bardeen potential
+//!   Ψ = 3Ψ_P (sin x − x cos x)/x³, x = kτ/√3 (Piattella, *Lecture Notes in Cosmology*, Eq. 10.69), at three
+//!   resolutions: the inhomogeneous coupling of the fluid and gravity, fourth order in Δx.
 //! - K3: the FLRW exterior ([`super::FlrwShell`]) measured against a periodic box twice the size: its error is set by
 //!   the true solution's departure from the background at the held layers.
 
 use super::*;
-use crate::spacetime::z4c::{Formulation, Z_CHI, Z_GT};
+use crate::spacetime::z4c::{Formulation, Z_ALPHA, Z_AT, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
 use std::f64::consts::PI;
 
 fn run_file(points: usize, spacing: f64) -> String {
@@ -219,4 +222,113 @@ fn flrw_exterior_isolates_a_compact_perturbation() {
     assert!(shell_err < 1e-15, "the layers hold the background");
     assert!(w_int < 100.0 * at_layers, "the exterior's error is set by the solution's departure at the layers: {w_int:.2e} vs {at_layers:.2e}");
     assert!(w_core < w_int);
+}
+
+/// 3(sin x − x cos x)/x³ and its derivative: the radiation-era potential over its primordial value.
+fn bardeen_profile(x: f64) -> (f64, f64) {
+    let n = x.sin() - x * x.cos();
+    (3.0 * n / x.powi(3), 3.0 * (x * x * x.sin() - 3.0 * n) / x.powi(4))
+}
+
+/// The radiation universe with the linear scalar mode of wave number k along x on n³ points, set up on the initial slice
+/// τ_ini = 1/H₀ in conformal Newtonian gauge, ds² = a²[−(1 + 2Ψ)dτ² + (1 − 2Ψ)δ_ij dx^i dx^j] (no anisotropic stress:
+/// both potentials equal), with Ψ = Ψ_P f(kτ/√3) cos kx and f = [`bardeen_profile`]: γ_ij = a²(1 − 2Ψ)δ_ij,
+/// K_ij = −∂_τγ_ij/(2α) with the Newtonian lapse α = a(1 + Ψ), and the fluid (δρ and the velocity of the growing mode)
+/// from the constraints. The evolution then keeps the code's gauge (zero shift, the 1+log lapse), not Newtonian gauge.
+fn scalar_mode(n: usize, length: f64, psi_p: f64, gauge: CosmoGauge) -> CosmoEvolver {
+    let tau = gauge.tau_ini();
+    let k = 2.0 * PI / length;
+    let (f, df) = bardeen_profile(k * tau / 3f64.sqrt());
+    initial::constrained(n, length, cosmo_params(Formulation::Bssn, 0.0, 0.0), 0.0, gauge, |x| {
+        let c = (k * x[0]).cos();
+        let (psi, dpsi) = (psi_p * f * c, psi_p * df * k / 3f64.sqrt() * c);
+        let (a, da) = (gauge.a_ref(tau), gauge.h0);
+        let gd = a * a * (1.0 - 2.0 * psi);
+        let dgd = 2.0 * a * da * (1.0 - 2.0 * psi) - 2.0 * a * a * dpsi;
+        let alpha = a * (1.0 + psi);
+        let kd = -dgd / (2.0 * alpha);
+        ([gd, 0.0, 0.0, gd, 0.0, gd], [kd, 0.0, 0.0, kd, 0.0, kd], alpha)
+    })
+}
+
+/// The gauge-invariant Ψ of the cos kx mode on a slice of the zero-shift evolution. With
+/// γ_ij = a²[(1 − 2ψ)δ_ij + 2∂_i∂_jE] (a = a_ref) and B = 0, Ψ = ψ − ℋ(B − E′) = ψ + ℋE′ (invariant under
+/// τ → τ + T, x^i → x^i + ∂^iL). ψ comes from γ_yy, ∂_x²E from D = γ_xx − γ_yy = 2a²∂_x²E, and E′ from
+/// ∂_τD = −2α(K_xx − K_yy) (zero shift). Each is projected on cos kx over the box: the quadratic terms of the solution
+/// live in the modes 0 and 2k, so the projection is Ψ's linear amplitude up to O(Ψ_P³).
+fn bardeen_amplitude(ev: &CosmoEvolver, length: f64) -> f64 {
+    let d = ev.grid.raw();
+    let n = ev.grid.dims()[0];
+    let h = ev.grid.h();
+    let k = 2.0 * PI / length;
+    let a = ev.gauge.a_ref(ev.tau);
+    let hc = 1.0 / ev.tau;
+    let (mut psi, mut dd, mut ddot) = (0.0, 0.0, 0.0);
+    for p in 0..ev.layout().points() {
+        let b = p * COSMO_FIELDS;
+        let c = (k * (p / (n * n)) as f64 * h).cos();
+        let chi = d[b + Z_CHI];
+        let ktr = d[b + Z_KHAT] + 2.0 * d[b + Z_THETA];
+        let g = |i: usize| d[b + Z_GT + i] / chi;
+        let kk = |i: usize| d[b + Z_AT + i] / chi + g(i) * ktr / 3.0;
+        psi += c * (1.0 - g(3) / (a * a)) / 2.0;
+        dd += c * (g(0) - g(3));
+        ddot += c * (-2.0 * d[b + Z_ALPHA] * (kk(0) - kk(3)));
+    }
+    let norm = 2.0 / ev.layout().points() as f64;
+    let (psi, dd, ddot) = (psi * norm, dd * norm, ddot * norm);
+    // ∂_τD = 2a²(2ℋ ∂_x²E + ∂_x²E′), ∂_x² → −k²
+    let e_prime = -(ddot / (2.0 * a * a) - hc * dd / (a * a)) / (k * k);
+    psi + hc * e_prime
+}
+
+/// K4: the linear scalar mode of the radiation era, against its closed form. Ψ_P = 10⁻⁶, one wavelength in the box
+/// (L = 1), H₀ = 2: x = kτ/√3 from 1.81 (τ = 0.5) to 10.9 (τ = 3), through the horizon entry and two oscillations
+/// in which Ψ falls to 3 % of Ψ_P; N = 12, 16, 24 with Δτ = Δx/4 (the Hubble limit off); the largest error of the
+/// gauge-invariant Ψ over the run, relative to Ψ_P, falls at fourth order. The closed form, Piattella, *Lecture Notes
+/// in Cosmology* (Springer 2018, arXiv:1803.00070), Sec. 10.3, Eq. 10.69: Φ = 3Φ_P [sin(kη/√3) − (kη/√3)
+/// cos(kη/√3)]/(kη/√3)³, the solution regular at η = 0 of Φ″ + (4/η)Φ′ + (k²/3)Φ = 0 (Eq. 10.64), for radiation
+/// (w = c_s² = 1/3, a ∝ η) without anisotropic stress; his metric (Eq. 5.189) has g_ij = a²(1 + 2Φ)δ_ij, so his Φ is
+/// −Ψ here, and the equation is linear. The fluid is perturbed at linear order (δρ, v ∝ Ψ_P), so this is the test
+/// of the inhomogeneous fluid–gravity coupling that K1 (homogeneous), K2 (tensor mode, fluid unperturbed) and C3 (the
+/// fluid on flat space) do not make. The nonlinear part is O(Ψ_P³) relative after the projection on cos kx (Ψ_P = 10⁻⁸
+/// gives the same errors to four digits).
+///
+/// **Failed with the former face interpolation** (19–20 Dec 2026, gate 0.11): the error converges to the closed
+/// form, but at second order. N = 12, 16, 24, 32, 48: relative errors 2.85e-3, 9.54e-4, 2.45e-4, 1.09e-4, 4.12e-5,
+/// orders 3.81, 3.35, 2.80, 2.41. Cause: the fluid's flux is a finite difference of face values in the conservative
+/// (Shu–Osher) form, where WENO reconstructs the primitive variables as if the point values were cell averages, but
+/// the metric is interpolated to the faces as point values, (−u₋₁ + 9u₀ + 9u₁ − u₂)/16;
+/// the flux difference of point-interpolated values is g′ + (Δx²/24) g‴, second order in the metric's perturbation
+/// (p̄ ∂_i δ(α√γ) and the like). The Shu–Osher-consistent face value (−u₋₁ + 7u₀ + 7u₁ − u₂)/12 makes the flux
+/// difference the fourth-order centred derivative, now [`super::fluid::midpoint4`]: with it this test gives orders
+/// 4.13, 4.13 (N = 12, 16, 24) and 4.11, 4.00 (N = 24, 32, 48); see `release_gate_0.11.md`.
+#[test]
+fn scalar_mode_converges_to_the_radiation_era_potential() {
+    const NS: [usize; 3] = [12, 16, 24];
+    let gauge = CosmoGauge { h0: 2.0, mu_l: 4.0 };
+    let (length, psi_p, tau_end) = (1.0, 1e-6, 3.0);
+    let k = 2.0 * PI / length;
+    let exact = |tau: f64| psi_p * bardeen_profile(k * tau / 3f64.sqrt()).0;
+    let mut errs = Vec::new();
+    for n in NS {
+        let mut ev = scalar_mode(n, length, psi_p, gauge);
+        let e0 = (bardeen_amplitude(&ev, length) - exact(ev.tau)).abs() / psi_p;
+        let (_, dts) = run::schedule(&gauge, ev.grid.h(), 0.25, 100.0, tau_end);
+        let (mut e, mut last) = (0.0f64, 0.0);
+        for (s, dt) in dts.iter().enumerate() {
+            ev.step(*dt);
+            if s % 4 == 3 || s + 1 == dts.len() {
+                last = bardeen_amplitude(&ev, length);
+                e = e.max((last - exact(ev.tau)).abs() / psi_p);
+            }
+        }
+        let (hc, mc) = run::constraint_norms(&ev);
+        println!("K4 N = {n}: {} steps to τ = {}, Ψ/Ψ_P at the end {:.5} (closed form {:.5}), max |Ψ − closed form|/Ψ_P = {e:.3e} (initial slice {e0:.1e}), ‖H‖₂ {hc:.1e}, ‖M‖₂ {mc:.1e}", dts.len(), ev.tau, last / psi_p, exact(ev.tau) / psi_p);
+        errs.push(e);
+    }
+    let order = |i: usize| (errs[i] / errs[i + 1]).ln() / (NS[i + 1] as f64 / NS[i] as f64).ln();
+    let (o1, o2) = (order(0), order(1));
+    println!("K4 scalar mode Ψ = 3Ψ_P (sin x − x cos x)/x³ on radiation FLRW, N = {NS:?}: relative errors {:.2e} {:.2e} {:.2e}, orders {o1:.2} {o2:.2}; expected 4", errs[0], errs[1], errs[2]);
+    assert!(o2 >= 3.5 && o2 < 4.8, "orders {o1} {o2}");
 }

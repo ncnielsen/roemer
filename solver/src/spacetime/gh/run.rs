@@ -360,6 +360,7 @@ pub(crate) fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let rf = super::runfile::parse(text)?;
+    rf.warnings().iter().for_each(|w| log(w));
     if rf.device == "gpu" && device.is_none() {
         return Err("[device] kind = \"gpu\": this program has no GPU backend for the GH system".into());
     }
