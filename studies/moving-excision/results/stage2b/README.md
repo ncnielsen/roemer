@@ -103,6 +103,12 @@ laptop is shared (other sessions' jobs slowed the trials 3×). Hence, as allowed
   stationary measures — if it fails them the rule already fails and the shell cannot change the outcome. Self-convergence
   at 25M (shell still on the grid) and 50M where reached.
 
+**Changed after the predictions were committed, before any judged run had produced a number** (20 Dec, 01:10): the
+first minutes of the runs ran 2.5–3 times slower than on a quiet machine (another session's 4-thread job shares the
+laptop): M/16 moving 131 s per M, M/24 above 300 s per M. To finish within the night: **M/24 to 30M** (three-grid orders
+at 25M and 30M; stability on M/24 is then shown only to 30M), and E1c M/16 **at rest to 100M** (stage 2a's runs at rest
+had E(200)/E(100) = 1.00 on every grid); E1c M/16 moving and E4 on M/12 and M/16 stay at 200M.
+
 ## Measures and their reading (as stage 2a)
 
 - **Stable:** finite to the end time with the energy-like error norm and max |e_ψ| outside the horizon at the end no
@@ -111,7 +117,8 @@ laptop is shared (other sessions' jobs slowed the trials 3×). Hence, as allowed
   horizon, per pair (12–16, 16–24) and the least-squares slope over the three grids; the three-grid self-convergence order
   of the shell runs on the shared points.
 - **Order ≥ 3** reads, as in stage 2a: both stationary orders (L2 and energy, LSQ over the three grids and the finest pair)
-  ≥ 3 at the three-grid time(s), the M/12–M/16 pair ≥ 3 at 100 and 200M, and (if run) the shell self-convergence ≥ 3.
+  ≥ 3 at the three-grid time(s), the M/12–M/16 pair ≥ 3 at 100M (and 200M where run), and (if run) the shell
+  self-convergence ≥ 3.
 
 ## Predictions [guess], written before the runs
 
