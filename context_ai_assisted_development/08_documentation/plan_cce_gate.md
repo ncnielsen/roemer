@@ -199,3 +199,10 @@ Nothing above is changed. **Proposed for the Author (not decided; it applies onl
   (C, after 0.12) fix the BMS frame on both sides (superrest frame, Mitman et al.); it needs Ψ₀–Ψ₃ from our CCE,
   which writes only h, N and Ψ₄ today.
 - Stages A and B, their files, costs and stopping rule: as section 5, with stage 0's start time.
+
+## 7. Decision (2026-12-20 22:56 CET; the Author had pre-accepted the main session's recommendations for 0.12)
+
+Option **(B)** for every comparison from now on, as written in section 6, with its caveat stated wherever the result
+is reported: on the present data (B)'s G1 is not blind; G4 on the raw h20 and stage A's full window are. Stage 0
+first, then stage A on our own RTX 4090 when the card is free, stage B only if section 5's rule sends us there
+(rentals within the Author's limit of $70).
