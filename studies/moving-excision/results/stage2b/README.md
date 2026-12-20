@@ -134,3 +134,83 @@ had E(200)/E(100) = 1.00 on every grid); E1c M/16 moving and E4 on M/12 and M/16
 4. **Gate 2b outcome: the fallback (comoving shells)**, unless prediction 2 is wrong.
 5. If E1c does reach 3 at M/16–M/24, the moving runs reach it later than those at rest (stage 2a: moving orders 2.8–2.9
    on the energy norm against 2.3–2.9 at rest, so perhaps the reverse); low confidence.
+
+## Results [checked]
+
+Run 20 Dec 2026, 01:09–06:06 (`run_all.sh`; per run a CSV of the diagnostics every 1M in `runs_stationary/` and `runs/`,
+`log.txt`). Analysis: `python3 tools/stage2b_orders.py` (its full output in `tables.md`); plots `stationary_error.png`,
+`stationary_energy.png` (dashed: the finer grids scaled by (12/n)⁻³, so order 3 puts them on the M/12 curve). E1c's M/12
+stationary runs are stage 2a's. "Energy" is √E of the energy-like norm (so that its order is that of the error).
+
+### Stability
+
+| closure | v | M/12 | M/16 | M/24 |
+|---|---|---|---|---|
+| E1c | 0 | stable to 200M (stage 2a; E(200)/E(100) = 1.00) | stable to 100M (1.00) | stable to 30M (E(30)/E(15) = 1.00) |
+| E1c | 0.3 | stable to 200M (1.27) | stable to 200M (1.37; 427 146 points uncovered, none short of a stencil) | to 30M, ratio 1.93 (oscillating with the motion, see below; shown only to 30M) |
+| E4 | 0 | **blew up** at 4M | **blew up** at 3M | **blew up** at 2M |
+| E4 | 0.3 | **blew up** at 2M | **blew up** at 2M | **blew up** at 1M |
+
+E4 grows faster on finer grids (the signature of a boundary instability, rate ∝ 1/h), as in the trials. The shell runs
+(to 50M, M/12 and M/16) agree: E1c stable, E4 blown up within 2–3M (`tables.md`).
+
+### Convergence of E1c, stationary field (exact reference at every time)
+
+| v | measure | t | M/12 | M/16 | M/24 | order 12–16 | order 16–24 | LSQ |
+|---|---|---|---|---|---|---|---|---|
+| 0 | energy | 25 | 2.40×10⁻⁴ | 9.20×10⁻⁵ | 2.31×10⁻⁵ | 3.34 | 3.41 | 3.38 |
+| 0 | energy | 30 | 2.38×10⁻⁴ | 9.19×10⁻⁵ | 2.31×10⁻⁵ | 3.31 | 3.40 | 3.37 |
+| 0 | energy | 100 | 2.35×10⁻⁴ | 9.14×10⁻⁵ | – | 3.29 | – | – |
+| 0 | L2 outside 2.5M | 25 | 5.82×10⁻⁷ | 8.24×10⁻⁸ | 3.78×10⁻⁸ | 6.80 | **1.92** | 3.81 |
+| 0 | L2 outside 2.5M | 30 | 9.34×10⁻⁷ | 1.97×10⁻⁷ | 1.15×10⁻⁸ | 5.42 | 7.01 | 6.39 |
+| 0 | L2 outside 2.5M | 100 | 5.51×10⁻⁷ | 1.11×10⁻⁷ | – | 5.56 | – | – |
+| 0.3 | energy | 25 | 2.33×10⁻⁴ | 9.60×10⁻⁵ | 3.01×10⁻⁵ | 3.08 | **2.86** | **2.94** |
+| 0.3 | energy | 30 | 2.40×10⁻⁴ | 9.99×10⁻⁵ | 3.64×10⁻⁵ | 3.04 | **2.49** | **2.70** |
+| 0.3 | energy | 100, 200 | 2.14, 2.41 ×10⁻⁴ | 0.86, 1.00 ×10⁻⁴ | – | 3.19, 3.05 | – | – |
+| 0.3 | L2 outside 2.5M | 25 | 9.38×10⁻⁷ | 2.52×10⁻⁷ | 5.02×10⁻⁸ | 4.56 | 3.98 | 4.21 |
+| 0.3 | L2 outside 2.5M | 30 | 9.48×10⁻⁷ | 3.54×10⁻⁷ | 6.05×10⁻⁸ | 3.43 | 4.36 | 4.00 |
+| 0.3 | L2 outside 2.5M | 100, 200 | 1.02, 0.83 ×10⁻⁶ | 2.58, 2.53 ×10⁻⁷ | – | 4.80, 4.15 | – | – |
+
+- **At rest** the energy norm now converges at order 3.3–3.4 on both pairs and is steady in time; the L2 error outside
+  2.5M is above 3 at 30M but not at 25M (finest pair 1.92): on M/24 it was still settling between 20 and 30M (3.8×10⁻⁸ →
+  1.2×10⁻⁸; the coarser grids are steady), so the 25M value is a transient of the finest grid, not a property of the
+  closure — a reading, since M/24 could not be run longer.
+- **Moving** the finest pair falls short on the energy norm, and not at one instant only. Every 1M from 5 to 30M the
+  order M/16–M/24 swings between 1.8 and 3.4 with the motion: it drops at the moments of peak speed (t ≈ 10, 20–24, 30M,
+  where M/24's error spikes to 1.4–2.2 times its value in between) and recovers in between; M/12–M/16 stays at
+  2.7–3.3. The error's time RMS over 10–30M gives orders 3.06 (12–16) and **2.51 (16–24)**. The error that fails to
+  converge is therefore tied to the moving surface (points uncovered fastest), not to the static offset that limited
+  E1c in stage 2a; the static part converges at 3.3–3.4 (the rest runs).
+- **Self-convergence of the shell runs** was not computed: by the rule written before the runs, the M/24 shell runs ran
+  only if E1c passed the stationary measures, and it did not (moving energy norm).
+
+### Gate 2b: the outcome by the rule
+
+- **E4** (true normal, interpolated): unstable on all three grids at both speeds within 1–4M. Fails.
+- **E1c**: stable on all three grids at both speeds (M/24 shown to 30M only); order ≥ 3 at rest on the energy norm
+  (3.4) and on the L2 error at 30M, but **below 3 when moving** on the energy norm's finest pair (2.86 at 25M, 2.49 at 30M,
+  2.51 time-averaged; LSQ 2.94, 2.70). Fails, narrowly, on the moving case.
+
+**No closure is stable on all three grids with order ≥ 3 → the fallback (comoving shells)**, by the Author's rule, as at
+gate 2a.
+
+For the Author, what the rule does not weigh:
+- E1c's static error now converges at above 3; what fails is the error added when the surface moves (peak speed 0.3,
+  uncovered points keep their ghost values). A fill of the freshly uncovered points better than "keep the ghost value"
+  (e.g. one extra fill or a characteristic/semi-Lagrangian step, the plan's F3) is untested and might lift the moving
+  order; the margin is small (2.5–2.9 against 3).
+- M/24 ran only to 30M (the shared laptop), so its long-time stability and late-time orders are not shown.
+- The fill along the true normal with interpolation, the idea the review recommended first, is not viable here in any
+  form of the order needed: every variant above first order with cubic interpolation blew up, while the axis-weighted
+  form (Szilágyi et al.) is stable; East & Ripley's text does not describe a normal fill at all.
+
+### The predictions, judged
+
+1. E1c stable on M/16 and M/24 at both speeds — **confirmed** (M/24 to 30M only; moving ratio 1.93, near the limit of 2).
+2. E1c's order not reaching 3 on the energy norm — **refuted at rest** (3.3–3.4), **confirmed moving** (finest pair 2.5–2.9);
+   the L2 error scattering per pair — **confirmed** (1.9 to 7.0); chance of passing "one in four" — it did not pass.
+3. E4 unstable on all three grids at both speeds within 10M, faster on finer grids — **confirmed** (1–4M, 4 → 3 → 2M at
+   rest and 2 → 2 → 1M moving).
+4. Gate 2b outcome the fallback — **confirmed**.
+5. Moving runs reaching 3 later than those at rest (low confidence) — **confirmed** in that sense: at rest the order is
+   above 3, moving it is not yet (the stage-2a hint of the reverse did not hold).

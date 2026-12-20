@@ -141,7 +141,7 @@ def main():
         print("|---|---|---|---|---|---|---|---|---|")
         for c in CLOSURES:
             for v in VS:
-                for t in [25, 50, 100, 200]:
+                for t in [25, 30, 50, 100, 200]:
                     e = []
                     for n in NS:
                         r = at(data[("stationary", c, v, n)], t)
@@ -173,8 +173,8 @@ def plot(data):
     import matplotlib.pyplot as plt
 
     cols = {12: "#257de0", 16: "#f47230", 24: "#00b894"}
-    for key, idx, label in [("error", 1, "L2 error of ψ outside 2.5M"), ("energy", 4, "sqrt of the energy-like error norm outside the horizon")]:
-        fig, axs = plt.subplots(len(VS), len(CLOSURES), figsize=(10, 6.5), sharex=True, sharey=True)
+    for key, idx, label in [("error", 1, "L2 error of ψ outside 2.5M"), ("energy", 4, "√E, energy-like error norm")]:
+        fig, axs = plt.subplots(len(VS), len(CLOSURES), figsize=(10, 6.5), sharex=True, sharey="col")
         for i, v in enumerate(VS):
             for j, c in enumerate(CLOSURES):
                 ax = axs[i, j]

@@ -4,13 +4,13 @@ A numerical-methods study (roadmap item 2n-b): develop and test a way of excisin
 grids that stays stable and accurate through a binary's merger, in generalized harmonic form (plain general relativity first,
 scalar–Gauss–Bonnet afterwards).
 
-**Status:** stages 0, 1 and 2a done, 19 Dec 2026. **Gate 2a (by the Author's rule): the fallback (comoving shells)** —
-on a spinning hole (Kerr a = 0.7, Kerr–Schild, at rest and moving at up to 0.3) no Cartesian closure was stable on all
-three grids with order ≥ 3: the staircase with one-sided stencils (E3) blows up on every grid within 5–17M; the
-normal-direction ghost fill of Szilágyi et al. is stable to 200M on all grids at both speeds, but converges at order
-1.5–2.1 with the quadratic fill (E1q) and 2.3–3.0 with the cubic fill (E1c, narrowly short); the embedded-boundary +
-comoving-band hybrid (E2) is the fallback's shell plus an embedded closure for black holes and was not built. For the
-Author: whether E1c reaches order 3 on finer grids is untested.
+**Status:** stages 0, 1, 2a and 2b done, 20 Dec 2026. **Gate 2b (by the Author's rule): the fallback (comoving
+shells)**, as at gate 2a. On finer grids (M/12, M/16, M/24) the cubic normal-direction ghost fill (E1c) is stable at
+both speeds and converges at order 3.3–3.4 at rest, but moving at up to 0.3 its finest-pair order on the energy norm is
+2.5–2.9 (the error added at peak speed, where points are uncovered fastest); the fill along the true normal with
+interpolation (E4, after Yo, Baumgarte & Shapiro) is unstable on every grid within 1–4M, as is every variant of it above
+first order in trials. East & Ripley 2021 do not describe a normal fill (their text, read from the TeX source). Earlier,
+stage 2a: the staircase with one-sided stencils (E3) blows up on every grid; E1q converges at 1.5–2.1.
 
 - Plan: [`docs/plan.md`](docs/plan.md) — the three problems (outflow on a moving jagged surface, uncovered points, the
   merger's topology change), the success criteria C1–C3 fixed before any test, stages 0–4 with gates, the fallback
@@ -20,6 +20,9 @@ Author: whether E1c reaches order 3 on finer grids is untested.
 - Stage 0: [`docs/literature_check_2026-12-19.md`](docs/literature_check_2026-12-19.md) — no proof of stability for a moving
   jagged excision exists, and fill methods have been compared only by experiment; fill orders in use range from first to
   fourth; a recent hybrid (a comoving shell that fills a Cartesian band, arXiv:2612.12985).
+- Stage 2b: [`results/stage2b/README.md`](results/stage2b/README.md), runner `examples/stage2b.rs`, analysis
+  `tools/stage2b_orders.py` — E1c on M/12, M/16, M/24 and E4 (fill along the true normal, interpolated), at rest and
+  moving; design trials of E4; predictions committed before the runs.
 - Stage 2a: [`results/stage2a/README.md`](results/stage2a/README.md), code in `src/` and `examples/stage2a.rs` (crate
   `moving-excision`), analysis `tools/stage2a_orders.py` — a massless scalar field on Kerr–Schild a = 0.7 with an exact
   stationary solution, closures E1q, E1c, E3, three grids, to 200M; predictions committed before the runs.
@@ -38,3 +41,7 @@ Author: whether E1c reaches order 3 on finer grids is untested.
 the rule; E3 unstable everywhere (stable at order 4–5 only where stage 1's per-axis outflow set exists, Schwarzschild,
 R = 0.6M); E1c stable, order 2.3–3.0. Results: [`results/stage2a/README.md`](results/stage2a/README.md). For the
 independent review and the Author.
+
+**Gate 2b (2026-12-20 06:06):** no closure stable on all three grids with order ≥ 3 → the fallback (comoving shells) by
+the rule. E1c: stable, order 3.3–3.4 at rest, 2.5–2.9 (finest pair, energy norm) moving; E4 unstable everywhere.
+Results: [`results/stage2b/README.md`](results/stage2b/README.md). For the independent review and the Author.

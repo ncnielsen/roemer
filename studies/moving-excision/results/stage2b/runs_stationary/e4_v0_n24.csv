@@ -1,0 +1,6 @@
+# e4_v0_n24: grid 247^2 x 127, h = M/24, dt = 0.010416666666666666, max over evolved points of sum_a |lambda_a| = 2.942 (dt * that / h = 0.736)
+t,far_rms,far_max,far_rms_p,energy,out_max,out_psi_max,near_max,uncovered,fill_short,wall_s
+0.0000,0.000000e0,0.000000e0,0.000000e0,1.058877e-12,0.000000e0,8.123500e0,0.000000e0,0,0,0.4
+1.0000,1.054893e-8,5.230800e-8,1.878474e-8,1.163751e-1,2.197737e-2,8.123500e0,1.517914e2,0,0,227.9
+2.0000,9.523155e-5,6.358006e-3,9.831610e-3,6.300087e11,3.447563e4,3.447467e4,1.076533e10,0,0,454.8
+# stopped: error above 1e3 or not finite at t = 2.00, wall 454.8 s; E4: largest s0 at the last mask update 1.7320508075688774 h, ghosts without a full stencil 0
