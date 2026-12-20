@@ -292,3 +292,22 @@ filter (l ≤ l_max − 2 = 14) removes from H the modes 15–16 that the bounda
 (b) the gauge (x^A, inertial time) filtered every step (`--gauge-filter`): no change, if (a) is the cause;
 (c) an even φ grid (`--n-phi 34`): the odd-m norm drops in the first 20 M (no aliasing seed from the grid) but the
 growth stays.
+
+### Step 1b result (23:45) and what the instrumentation shows
+
+t80, r = 30, at u = 100/150/200/240 (odd-m / all-mode): `--l-record 14` 8.4e-2/0.41, 1.8/2.0, 8.0/8.6, 17/19;
+`--gauge-filter` 6.9e-2/0.41, 0.72/1.1, 3.1/3.8, 7.3/8.7; `--n-phi 34` 6.7e-2/0.43, 1.4/4.9, 6.3/23, 15/52; t0 with
+`--l-record 14`: 0.18/0.43 at 240 (default 0.28/0.67). None cures the growth; (a) and (b) slow it, (c) hardly. All
+three predictions of step 1b are wrong in the part that mattered: neither the data above the filter nor the
+gauge's unfiltered modes nor the odd φ grid is the cause on its own.
+
+Instrumented (a temporary `ROEMER_CCE_DEBUG` line every 10 M): at l_max 16 from t = 80 the inertial time's spread
+over the sphere grows steadily (u_in − u from −0.04 … 0.05 at 90 to −1.7 … 1.3 at 190) and J at null infinity grows
+from 5e-6 to 4e-3; the strain's term ð²u_in (a factor √24 ≈ 4.9 on l = 2) then dominates h (h₂₀ reaches −14). At
+l_max 20 from t = 80 the spread stays within −0.03 … 0.15 and J at null infinity at 1e-5. From t = 0 at l_max 16 the
+spread stays within 0.06 … 0.19 to u = 120. So the growth sits in the outermost radial point's angular dynamics, and
+it depends on the angular grid's size relative to the content of the fields.
+
+**Step 1c predictions (written before the runs):** the angular aliasing of nonlinear products is the mechanism.
+Then at fixed filter l_filter = 14 the growth from t = 80 falls as the grid grows: l_max 16 (default) grows,
+l_max 20 and 24 stay bounded; and at l_max 16 a lower filter (12) slows it while no filter (16) makes it worse.

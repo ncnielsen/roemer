@@ -475,7 +475,20 @@ impl<'a> Cce<'a> {
     /// Evolve to `t_end`, returning the values at null infinity at every step (and at the end).
     pub fn run(&mut self) -> Result<Vec<ScriSample>, String> {
         let mut out = Vec::new();
+        let debug = std::env::var_os("ROEMER_CCE_DEBUG").is_some();
+        let x0 = self.grid.unit_vectors();
+        let mut next = self.t;
         while self.t < self.params.t_end - 1e-12 {
+            if debug && self.t >= next - 1e-9 {
+                next += 10.0;
+                let g = GaugeMap::new(&self.grid, &self.state.x);
+                let dx = self.state.x.iter().zip(&x0).map(|(a, b)| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()).fold(0.0, f64::max);
+                let (wl, wh) = g.omega.iter().fold((f64::MAX, f64::MIN), |(l, h), &w| (l.min(w), h.max(w)));
+                let (ul, uh) = self.state.u_in.iter().fold((f64::MAX, f64::MIN), |(l, h), &w| (l.min(w), h.max(w)));
+                let jmax = self.state.j.iter().map(|v| v.abs()).fold(0.0, f64::max);
+                let jscri = self.state.j[(self.radial.n - 1) * self.grid.size()..].iter().map(|v| v.abs()).fold(0.0, f64::max);
+                eprintln!("debug t = {:.1}: max |x - x0| {dx:.3e}, omega {wl:.4} … {wh:.4}, u_in − t {:.3} … {:.3}, max |J| {jmax:.3e} (at scri {jscri:.3e})", self.t, ul - self.t, uh - self.t);
+            }
             out.push(self.step()?);
         }
         out.push(self.sample()?);
