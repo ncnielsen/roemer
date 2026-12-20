@@ -89,3 +89,20 @@ grid ourselves. The ratios at 10⁻³ contain the same kind of error and are not
 
     cargo run --release -p numerical-relativity --example sigw_second_order -- 256 1 > second_order_n256.csv
     cargo run --release -p numerical-relativity --example sigw_compare -- RUN.h5 1e-6 second_order_n256.csv reference/fig_s2.csv
+
+## Film
+
+`tools/render_film.py` draws the plane z = L/2 of the film run `runs/sigw_n256_a1e-3_film.toml` (on branch
+`feat/cosmology-fields`: the judged run `sigw_n256_a1e-3_seed2.toml` with a `fields` observer, its spectra equal bit
+for bit): the density contrast δ left on a fixed scale (±0.25), the wave component h_xy^TT right, and below them the
+spectrum Ω_GW(k)/A_ζ² measured so far. The waves' r.m.s. falls by about 14 from k⋆τ ≈ 6 to the end, so the scale
+of h steps down with them (±2×10⁻³ to ±10⁻⁴, four steps, each marked in yellow); each panel is the whole box,
+L = 2π (comoving), with a bar of 2π/k⋆. Clock: k⋆τ and the scale factor. 201 outputs, about 29 s. From the
+repository root, with h5py, numpy, matplotlib, Pillow and ffmpeg:
+
+```sh
+python3 studies/scalar-induced-gw/tools/render_film.py OUT RUN.h5                    # OUT.mp4, OUT.webm, OUT_poster.png/.webp
+python3 studies/scalar-induced-gw/tools/render_film.py OUT RUN.h5 --stills 0.33 6.28  # single pictures only (times τ)
+```
+
+RUN.h5 is the run's output file; the planes are read from `RUN_fields/NNNNNN.h5` beside it (or `--fields DIR`).
