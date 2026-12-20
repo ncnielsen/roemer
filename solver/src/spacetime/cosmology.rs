@@ -20,6 +20,7 @@
 //!
 //! Units G = c = 1; the coordinate time τ is conformal time in the homogeneous limit (where α = a_ref).
 
+pub mod fields;
 pub mod fluid;
 pub mod gw;
 pub mod initial;

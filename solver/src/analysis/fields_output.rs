@@ -75,6 +75,11 @@ fn field_info(name: &str) -> Option<(usize, bool)> {
     FIELDS.iter().find(|f| f.0 == name).map(|f| (f.1, f.2))
 }
 
+/// The components of a field: those of [`FIELDS`], 1 for another system's own fields (cosmology's).
+fn components_of(name: &str) -> usize {
+    field_info(name).map_or(1, |i| i.0)
+}
+
 /// The columns of the `<series>_blocks` series.
 pub const BLOCK_COLUMNS: [&str; 10] = ["output", "level", "box", "x0", "y0", "z0", "dx", "nx", "ny", "nz"];
 
@@ -97,19 +102,24 @@ impl FieldsSpec {
     /// Parse the observer's keys for a run of `n_levels` levels (`star`: a fluid run, which adds `rho` to the
     /// default fields and allows the fluid's).
     pub fn parse(o: &ObserveSpec, n_levels: usize, star: bool) -> Result<Self, String> {
+        let default: &[&str] = if star { &["alpha", "chi", "K", "H", "rho"] } else { &["alpha", "chi", "K", "H"] };
+        Self::parse_with(o, n_levels, default, &|f| match field_info(f) {
+            None => Err(format!("fields observer: unknown field '{f}' (one of {})", FIELDS.iter().map(|f| f.0).collect::<Vec<_>>().join(", "))),
+            Some((_, true)) if !star => Err(format!("fields observer: '{f}' needs a fluid (initial_data kind = \"tov\")")),
+            _ => Ok(()),
+        })
+    }
+
+    /// [`FieldsSpec::parse`] for a system with its own fields: `default` without the key `fields`, `known` refuses a
+    /// name.
+    pub(crate) fn parse_with(o: &ObserveSpec, n_levels: usize, default: &[&str], known: &dyn Fn(&str) -> Result<(), String>) -> Result<Self, String> {
         for k in o.keys.keys() {
             if !["fields", "levels", "stride", "precision", "plane", "plane_at"].contains(&k.as_str()) {
                 return Err(format!("fields observer: unknown key '{k}' (fields, levels, stride, precision, plane, plane_at)"));
             }
         }
         let fields: Vec<String> = match o.keys.get("fields") {
-            None => {
-                let mut f = vec!["alpha", "chi", "K", "H"];
-                if star {
-                    f.push("rho");
-                }
-                f.into_iter().map(String::from).collect()
-            }
+            None => default.iter().map(|f| f.to_string()).collect(),
             Some(toml::Value::Array(a)) => a.iter().map(|v| v.as_str().map(String::from).ok_or("fields observer: fields must be a list of names")).collect::<Result<_, _>>()?,
             Some(_) => return Err("fields observer: fields must be a list of names, e.g. [\"alpha\", \"chi\"]".into()),
         };
@@ -117,11 +127,7 @@ impl FieldsSpec {
             return Err("fields observer: the list of fields is empty".into());
         }
         for (i, f) in fields.iter().enumerate() {
-            match field_info(f) {
-                None => return Err(format!("fields observer: unknown field '{f}' (one of {})", FIELDS.iter().map(|f| f.0).collect::<Vec<_>>().join(", "))),
-                Some((_, true)) if !star => return Err(format!("fields observer: '{f}' needs a fluid (initial_data kind = \"tov\")")),
-                _ => {}
-            }
+            known(f)?;
             if fields[..i].contains(f) {
                 return Err(format!("fields observer: '{f}' is listed twice"));
             }
@@ -178,7 +184,7 @@ impl FieldsSpec {
 
     /// Values per point (vectors count three).
     pub fn components(&self) -> usize {
-        self.fields.iter().map(|f| field_info(f).map_or(1, |i| i.0)).sum()
+        self.fields.iter().map(|f| components_of(f)).sum()
     }
 
     /// Points kept along an axis of `n` points.
@@ -210,13 +216,13 @@ pub struct BoxView<'a> {
 }
 
 /// One block's data: per field its values, z slowest ([nz][ny][nx], a vector's three components innermost).
-struct Block {
-    level: usize,
-    index: usize,
-    x0: [f64; 3],
-    dx: f64,
-    dims: [usize; 3],
-    data: Vec<(String, Vec<f64>)>,
+pub(crate) struct Block {
+    pub(crate) level: usize,
+    pub(crate) index: usize,
+    pub(crate) x0: [f64; 3],
+    pub(crate) dx: f64,
+    pub(crate) dims: [usize; 3],
+    pub(crate) data: Vec<(String, Vec<f64>)>,
 }
 
 /// The `fields` observer: writes one HDF5 file per output and keeps the XDMF file up to date.
@@ -234,7 +240,12 @@ pub struct FieldsObserver {
 
 impl FieldsObserver {
     pub fn new(o: &ObserveSpec, series: &str, run_name: &str, out_dir: &Path, n_levels: usize, star: bool, centre: [f64; 3]) -> Result<Self, String> {
-        Ok(Self { spec: FieldsSpec::parse(o, n_levels, star)?, series: series.to_string(), stem: format!("{run_name}_{series}"), out_dir: out_dir.to_path_buf(), centre })
+        Ok(Self::with_spec(FieldsSpec::parse(o, n_levels, star)?, series, run_name, out_dir, centre))
+    }
+
+    /// The observer with keys already read.
+    pub(crate) fn with_spec(spec: FieldsSpec, series: &str, run_name: &str, out_dir: &Path, centre: [f64; 3]) -> Self {
+        Self { spec, series: series.to_string(), stem: format!("{run_name}_{series}"), out_dir: out_dir.to_path_buf(), centre }
     }
 
     /// Declare the two series that describe the outputs.
@@ -260,13 +271,18 @@ impl FieldsObserver {
     /// Write output at time `t` from `boxes` (those of the chosen levels are kept), record it in `out` and
     /// rewrite the XDMF file.
     pub fn observe(&self, out: &mut RunOutput, t: f64, boxes: &[BoxView]) -> Result<(), String> {
-        let k = out.series(&self.series).map_or(0, |s| s.rows.len());
         let blocks: Vec<Block> = boxes.iter().filter(|b| self.spec.levels.contains(&b.level)).filter_map(|b| self.sample(b)).collect();
+        self.write(out, t, &blocks)
+    }
+
+    /// Write output at time `t` from sampled blocks: the HDF5 file, the two series and the XDMF file.
+    pub(crate) fn write(&self, out: &mut RunOutput, t: f64, blocks: &[Block]) -> Result<(), String> {
+        let k = out.series(&self.series).map_or(0, |s| s.rows.len());
         let dir = self.out_dir.join(&self.stem);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        write_atomic(&self.out_dir.join(self.h5_name(k)), &self.h5_bytes(t, &blocks)?)?;
+        write_atomic(&self.out_dir.join(self.h5_name(k)), &self.h5_bytes(t, blocks)?)?;
         out.push(&self.series, &[t, blocks.len() as f64]);
-        for b in &blocks {
+        for b in blocks {
             out.push(&self.blocks_series(), &[k as f64, (b.level + 1) as f64, (b.index + 1) as f64, b.x0[0], b.x0[1], b.x0[2], b.dx, b.dims[0] as f64, b.dims[1] as f64, b.dims[2] as f64]);
         }
         write_atomic(&self.xdmf_path(), self.xdmf(out).as_bytes())
@@ -361,7 +377,7 @@ impl FieldsObserver {
             g.set_attr("origin_xyz", AttrValue::F64Array(b.x0.to_vec()));
             g.set_attr("spacing", AttrValue::F64(b.dx));
             for (name, v) in &b.data {
-                let nc = field_info(name).unwrap().0;
+                let nc = components_of(name);
                 let mut shape = vec![b.dims[2] as u64, b.dims[1] as u64, b.dims[0] as u64];
                 if nc > 1 {
                     shape.push(nc as u64);
@@ -400,7 +416,7 @@ impl FieldsObserver {
                 x += &format!("      <DataItem Name=\"Spacing\" Dimensions=\"3\" NumberType=\"Float\" Precision=\"8\" Format=\"XML\">{:?} {:?} {:?}</DataItem>\n", b[6], b[6], b[6]);
                 x += "     </Geometry>\n";
                 for f in &self.spec.fields {
-                    let nc = field_info(f).unwrap().0;
+                    let nc = components_of(f);
                     let (kind, d) = if nc == 1 { ("Scalar", dims.clone()) } else { ("Vector", format!("{dims} {nc}")) };
                     x += &format!("     <Attribute Name=\"{f}\" AttributeType=\"{kind}\" Center=\"Node\">\n");
                     x += &format!("      <DataItem Dimensions=\"{d}\" NumberType=\"Float\" Precision=\"{prec}\" Format=\"HDF\">{file}:/{name}/{f}</DataItem>\n");

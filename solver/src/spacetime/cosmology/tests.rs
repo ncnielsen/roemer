@@ -563,6 +563,7 @@ fn study_run_files_parse() {
         include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n256_a1e-6.toml"),
         include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n256_a1e-3.toml"),
         include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n512_a1e-6.toml"),
+        include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml"),
     ] {
         let rf = crate::run::runfile::parse(text).unwrap();
         println!("C9 {}", crate::run::runner::describe(&rf));

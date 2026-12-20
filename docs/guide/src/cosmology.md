@@ -115,7 +115,7 @@ every = 0.1
 
 The pieces are entries of the registry like any other (`roemer extensions` lists them under `roemer`): the
 initial-data kinds `curvature_perturbation`, `curvature_bump` and `flrw`, the table `[cosmology]` and the observers
-`gw_spectrum` and `flrw`; the built-in observer `constraints` is measured on the periodic box. They run on the system
+`gw_spectrum` and `flrw`; the built-in observers `constraints` and `fields` are measured on the periodic box. They run on the system
 `cosmology` of the one run loop, with its checkpoints (resumed on either device) and output. The lapse and the shift
 are the cosmological ones, so `[gauge]` takes no `lapse`, `shift` or `eta`; there is no `[fluid]` table.
 `[evolution] dissipation` defaults to 0.1 as in every run file: the papers use none, so write 0.
@@ -127,6 +127,14 @@ steps and the memory. The observers write:
 - `flrw`: `t`, `a_V`, `H_V`, `alpha_V`, `rho_V` (the volume average of ρ), and the reference's `a_ref`, `H_ref`,
   `rho_ref`.
 - `constraints`: `t`, `H_l2`, `M_l2`, the norms of SM Eq. S32 (‖M‖ with δ^ij).
+- `fields` (*since 0.12*): 3D data or a plane for films, with the keys and files of the
+  [`fields` observer](outputs.md#3d-output-and-films-the-fields-observer) and fields of its own: `delta`, the density
+  contrast ρ/⟨ρ⟩_V − 1; `hTT_xx`, `hTT_xy`, `hTT_xz`, `hTT_yy`, `hTT_yz`, `hTT_zz`, the transverse-traceless part of
+  γ_ij/a_V² − δ_ij, projected as the spectrum's rate is (SM Eqs. S27 and S28); `rho`, `alpha`, `chi` and `K`. The default
+  is `["delta", "hTT_xy"]`. The plane passes through the box's centre unless `plane_at` is given. The wave's projection
+  takes six Fourier transforms of the whole box per output, also for a plane. At second order the tensor part depends
+  on the slicing, so the picture shows the waves in the run's gauge. The run
+  file `studies/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml` writes 200 planes.
 
 **Cost.** One RK4 step updates 26 values per point. On the GPU the box is padded with three ghost layers (the
 periodic boundary) and needs 872 bytes per padded point: 256³ takes 15.7 GB (an RTX 4090 holds it), the papers'
