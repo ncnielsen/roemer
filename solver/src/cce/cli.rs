@@ -111,6 +111,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut series: Option<String> = None;
     let (mut radius, mut t_start, mut t_end, mut out) = (None, None, None, None);
     let (mut l_max, mut n_radial, mut dt, mut l_out) = (16usize, 12usize, 0.2f64, 8usize);
+    let (mut n_phi, mut gauge_filter, mut l_record) = (None, false, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
@@ -124,6 +125,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--t-start" => t_start = Some(num(val()?)?),
             "--t-end" => t_end = Some(num(val()?)?),
             "--l-out" => l_out = num(val()?)? as usize,
+            "--n-phi" => n_phi = Some(num(val()?)? as usize),
+            "--gauge-filter" => gauge_filter = true,
+            "--l-record" => l_record = Some(num(val()?)? as usize),
             "--out" => out = Some(PathBuf::from(val()?)),
             f if file.is_none() && !f.starts_with("--") => file = Some(f.to_string()),
             f => return Err(format!("unexpected argument {f}\n{USAGE}")),
@@ -137,13 +141,23 @@ pub fn run(args: &[String]) -> Result<(), String> {
         Some(r) => r,
         None => o.attr(&format!("{series}.radius")).and_then(|v| v.parse().ok()).ok_or("the worldtube radius is not in the file: give --radius")?,
     };
-    let wt = ModalWorldtube::from_series(s, radius)?;
+    let mut wt = ModalWorldtube::from_series(s, radius)?;
+    if let Some(l) = l_record {
+        wt.truncate(l);
+    }
     let (t0, t1) = (wt.times[0], *wt.times.last().unwrap());
     let start = start_time(&wt.times, t_start)?;
     if start >= t_end.unwrap_or(t1) {
         return Err(format!("the evolution would start at {start}, not before its end {}", t_end.unwrap_or(t1)));
     }
-    let params = CceParams::new(l_max, n_radial, dt, start, t_end.unwrap_or(t1));
+    let mut params = CceParams::new(l_max, n_radial, dt, start, t_end.unwrap_or(t1));
+    if let Some(n) = n_phi {
+        if n < 2 * l_max + 1 {
+            return Err(format!("--n-phi {n}: at least 2 l_max + 1 = {}", 2 * l_max + 1));
+        }
+        params.n_phi = n;
+    }
+    params.gauge_filter = gauge_filter;
     println!(
         "{file}: series {series}, worldtube r = {radius}, record l ≤ {}, {} samples, t = {t0} … {t1}; evolving u = {} … {} with l_max = {l_max}, {n_radial} radial points, du = {dt}",
         wt.l_max,

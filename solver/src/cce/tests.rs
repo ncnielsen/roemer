@@ -380,3 +380,38 @@ fn roemer_cce_finds_the_worldtube_series() {
     assert_eq!(default_output("run.h5", "cce_worldtube"), std::path::PathBuf::from("run_cce.h5"));
     assert_eq!(default_output("run.h5", "cce_worldtube_7"), std::path::PathBuf::from("run_cce_7.h5"));
 }
+
+/// Diagnosis of the CCE gate (plan_cce_gate.md, section 9, step 2): long evolutions on smooth analytic worldtube data
+/// to u = 300 at the gate's settings (l_max 16, 12 radial points, du 0.2). Prints the largest |h| over all modes and the
+/// odd-m part at u = 50 … 300. Ignored: about a minute per case in release.
+#[test]
+#[ignore]
+fn long_evolutions_on_smooth_data() {
+    let report = |name: &str, m: &ScriModes| {
+        let modes = super::evolve::mode_list(m.l_max);
+        let mut line = String::new();
+        let mut worst = 0.0f64;
+        for (ti, &u) in m.u.iter().enumerate() {
+            let all = m.strain[ti].iter().map(|c| c.norm_sqr()).sum::<f64>().sqrt();
+            worst = worst.max(all);
+            if [50.0, 100.0, 150.0, 200.0, 250.0, 299.0].iter().any(|t| (u - t).abs() < 0.099) {
+                let odd = modes.iter().zip(&m.strain[ti]).filter(|((_, mm), _)| mm % 2 != 0).map(|(_, c)| c.norm_sqr()).sum::<f64>().sqrt();
+                line += &format!(" u={u:.0}: {all:.2e} (odd m {odd:.2e});");
+            }
+        }
+        println!("{name}: largest |h| {worst:.2e};{line}");
+        worst
+    };
+    let p = CceParams::new(16, 12, 0.2, 0.0, 300.0);
+    let rs = AnalyticWorldtube { radius: 3.0, metric: schwarzschild(1.0, 0.1), t_range: (0.0, 310.0), fd: 0.01 };
+    let m = run(p.clone(), &rs, None);
+    let w1 = report("rotating Schwarzschild, r = 3M", &m);
+    let rs30 = AnalyticWorldtube { radius: 30.0, metric: schwarzschild(1.0, 0.1), t_range: (0.0, 310.0), fd: 0.01 };
+    let m = run(p.clone(), &rs30, None);
+    let w2 = report("rotating Schwarzschild, r = 30M", &m);
+    let tk = AnalyticWorldtube { radius: 5.0, metric: teukolsky_outgoing(1e-4, 1.0), t_range: (0.0, 310.0), fd: 0.005 };
+    let m = run(p, &tk, None);
+    let w3 = report("Teukolsky wave α = 1e-4", &m);
+    assert!(w1 < 1e-6 && w2 < 1e-6, "{w1:e} {w2:e}");
+    assert!(w3.is_finite());
+}

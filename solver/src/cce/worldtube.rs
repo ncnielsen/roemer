@@ -113,6 +113,25 @@ impl ModalWorldtube {
         }
         Ok(Self { radius, l_max, times, rows, order: 8 })
     }
+
+    /// Zero the recorded modes above `l` (all twenty functions, every sample).
+    pub fn truncate(&mut self, l: usize) {
+        let nv = values_per_function(self.l_max);
+        for row in &mut self.rows {
+            for f in 0..20 {
+                let mut k = f * nv;
+                for ll in 0..=self.l_max {
+                    for _m in 0..=ll {
+                        if ll > l {
+                            row[k] = 0.0;
+                            row[k + 1] = 0.0;
+                        }
+                        k += 2;
+                    }
+                }
+            }
+        }
+    }
 }
 
 impl WorldtubeSource for ModalWorldtube {

@@ -262,3 +262,33 @@ non-band-limited worldtube data.
 symmetrised (wrong-parity modes removed). Prediction: with the record symmetrised and an even φ grid the output's
 odd-m norm stays at round-off (≤ 1e-12) at all u; with the record symmetrised and the odd grid it grows from round-off
 (aliasing seeds it); the all-mode growth of the later starts is not cured by either (it is not a parity effect).
+
+### Step 1 result (23:28)
+
+Odd-m norm / all-mode norm of h at u = 50, 100, 150, 200, 240, r = 30:
+
+| run | 50 | 100 | 150 | 200 | 240 |
+|---|---|---|---|---|---|
+| t0 default (l16, N 12, du 0.2) | 1.1e-2/0.31 | 3.8e-2/0.30 | 6.0e-2/0.47 | 0.15/0.67 | 0.28/0.67 |
+| t0 du 0.1 | same to the digits shown | | | | |
+| t0 radial 8 / 16 | 1.1e-2/0.31 | 3.5e-2 / 4.3e-2 | 5.6e-2 / 6.6e-2 | 0.14 / 0.17 | 0.27/0.67 / 0.31/0.70 |
+| t0 l_max 12 | 1.2e-2/0.31 | 3.7e-2/0.30 | 7.1e-2/0.46 | 9.2e-2/0.56 | 0.12/0.28 |
+| t0 l_max 20 | 1.2e-2/0.31 | 1.6e-2/0.29 | 1.7e-2/0.44 | 4.9e-2/0.55 | 0.14/0.29 |
+| t80 default | | 0.12/0.44 | 2.6/5.4 | 9.1/24 | 17/53 |
+| t80 du 0.1 | same | | | | |
+| t80 radial 8 / 16 | | 0.10 / 0.14 | 2.0 / 3.1 | 8.2 / 10 | 17/50 / 19/60 |
+| t80 l_max 12 | | 6.5e-2/0.41 | 0.78/1.5 | 4.0/6.7 | 9.8/16 |
+| t80 l_max 20 | | 5.8e-2/0.40 | 5.8e-2/0.74 | 6.2e-2/0.87 | 0.12/0.62 |
+
+Against the prediction: du and the radial points indeed hardly matter (the time integration and the radial
+collocation are not the cause), but l_max matters at both start times, and not monotonically: the growth is worst at
+l_max 16, slower at 12, and nearly gone at 20. The early odd-m level (1.1e-2 at u = 50 from t = 0) is the same at all
+settings: that part comes with the data. What distinguishes l_max 20 from 16 for this record (l ≤ 16): at 16 the
+filter (l ≤ l_max − 2 = 14) removes from H the modes 15–16 that the boundary data still carry, at 20 the filter
+(l ≤ 18) is above every recorded mode.
+
+**Step 1b predictions (written before the runs):** t80 at l_max 16 with (a) the record truncated to l ≤ 14
+(`--l-record 14`): the growth disappears as at l_max 20, if the cause is boundary data above the filter;
+(b) the gauge (x^A, inertial time) filtered every step (`--gauge-filter`): no change, if (a) is the cause;
+(c) an even φ grid (`--n-phi 34`): the odd-m norm drops in the first 20 M (no aliasing seed from the grid) but the
+growth stays.

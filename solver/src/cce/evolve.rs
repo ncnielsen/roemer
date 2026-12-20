@@ -47,11 +47,16 @@ pub struct CceParams {
     pub radial_filter_half_power: u32,
     pub t_start: f64,
     pub t_end: f64,
+    /// Points per ring of the angular grid (default 2 l_max + 1).
+    pub n_phi: usize,
+    /// Filter the evolved angular coordinates x^A and the inertial time to l ≤ `l_filter` after every step
+    /// (default off).
+    pub gauge_filter: bool,
 }
 
 impl CceParams {
     pub fn new(l_max: usize, n_radial: usize, dt: f64, t_start: f64, t_end: f64) -> Self {
-        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end }
+        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 1, gauge_filter: false }
     }
 }
 
@@ -161,7 +166,7 @@ impl<'a> Cce<'a> {
         if params.t_start < t0 - 1e-12 || params.t_end > t1 + 1e-12 {
             return Err(format!("the evolution [{}, {}] lies outside the worldtube data [{t0}, {t1}]", params.t_start, params.t_end));
         }
-        let grid = Grid::new(params.l_max);
+        let grid = Grid::with_n_phi(params.l_max, params.n_phi);
         let radial = Radial::new(params.n_radial, params.radial_filter_alpha, params.radial_filter_half_power);
         let n = grid.size();
         let bb = bondi_boundary(&grid, &source.slice(params.t_start, &grid));
@@ -442,6 +447,21 @@ impl<'a> Cce<'a> {
                 self.state.x[p][i] += (k1.x[p][i] + 2.0 * (k2.x[p][i] + k3.x[p][i]) + k4.x[p][i]) * dt / 6.0;
             }
             self.state.u_in[p] += (k1.u_in[p] + 2.0 * (k2.u_in[p] + k3.u_in[p]) + k4.u_in[p]) * dt / 6.0;
+        }
+        if self.params.gauge_filter && self.params.l_filter < self.grid.l_max {
+            let (grid, lf) = (&self.grid, self.params.l_filter);
+            for i in 0..3 {
+                let mut f: Vec<C64> = self.state.x.iter().map(|v| C64::real(v[i])).collect();
+                grid.filter(0, &mut f, lf);
+                for (v, w) in self.state.x.iter_mut().zip(&f) {
+                    v[i] = w.re;
+                }
+            }
+            let mut f: Vec<C64> = self.state.u_in.iter().map(|&v| C64::real(v)).collect();
+            grid.filter(0, &mut f, lf);
+            for (v, w) in self.state.u_in.iter_mut().zip(&f) {
+                *v = w.re;
+            }
         }
         self.t += dt;
         Ok(sample.expect("asked for the values at null infinity"))

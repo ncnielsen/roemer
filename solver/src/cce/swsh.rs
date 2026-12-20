@@ -125,9 +125,15 @@ pub struct Grid {
 
 impl Grid {
     pub fn new(l_max: usize) -> Self {
+        Self::with_n_phi(l_max, 2 * l_max + 1)
+    }
+
+    /// A grid with `n_phi` ≥ 2 l_max + 1 points per ring (an even number keeps φ + π on the grid, so the aliasing of
+    /// nonlinear products, m → m ± n_φ, keeps the parity of m).
+    pub fn with_n_phi(l_max: usize, n_phi: usize) -> Self {
         assert!(l_max >= 2, "l_max ≥ 2");
+        assert!(n_phi >= 2 * l_max + 1, "n_phi ≥ 2 l_max + 1");
         let n_theta = l_max + 1;
-        let n_phi = 2 * l_max + 1;
         let (x, w) = crate::analysis::sphere::gauss_legendre(n_theta);
         // θ ascending from the north pole: cos θ descending
         let theta_rings: Vec<f64> = x.iter().rev().map(|c| c.acos()).collect();
