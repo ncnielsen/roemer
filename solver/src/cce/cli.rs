@@ -8,7 +8,7 @@ use super::worldtube::ModalWorldtube;
 use crate::run::output::RunOutput;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "usage: roemer cce RUN.h5 [--series cce_worldtube] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] \
+pub const USAGE: &str = "usage: roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] \
 [--t-start T] [--t-end T] [--l-out 8] [--out FILE.h5]";
 
 /// The modes as an output file: series `strain`, `news`, `psi4`, each with columns u, l{l}m{m}_re, l{l}m{m}_im.
@@ -35,10 +35,64 @@ pub fn modes_output(m: &ScriModes) -> RunOutput {
     out
 }
 
+/// The worldtube series to evolve. A run names its observers' series `cce_worldtube`, or `cce_worldtube_N` when it
+/// has several observers (N = the observer's place in the run file), so with no `--series` the file's worldtube
+/// series are listed: a single one is taken; of several, the one whose recorded radius is `--radius`; otherwise the
+/// error names them all with their radii.
+pub fn pick_series(o: &RunOutput, requested: Option<&str>, radius: Option<f64>) -> Result<String, String> {
+    let radius_of = |name: &str| o.attr(&format!("{name}.radius")).and_then(|v| v.parse::<f64>().ok());
+    let found: Vec<String> = o
+        .all_series()
+        .map(|(name, _)| name)
+        .filter(|n| *n == "cce_worldtube" || n.strip_prefix("cce_worldtube_").is_some_and(|k| !k.is_empty() && k.chars().all(|c| c.is_ascii_digit())))
+        .map(str::to_string)
+        .collect();
+    let listing = || {
+        found
+            .iter()
+            .map(|n| match radius_of(n) {
+                Some(r) => format!("{n} (r = {r})"),
+                None => n.clone(),
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    if let Some(name) = requested {
+        return match o.series(name) {
+            Some(_) => Ok(name.to_string()),
+            None if found.is_empty() => Err(format!("no series '{name}', and no worldtube series in the file (a run with a [[observe]] kind = \"cce_worldtube\" writes one)")),
+            None => Err(format!("no series '{name}'; the worldtube series in the file: {}", listing())),
+        };
+    }
+    match found.len() {
+        0 => Err("no worldtube series in the file (a run with a [[observe]] kind = \"cce_worldtube\" writes one)".to_string()),
+        1 => Ok(found[0].clone()),
+        _ => {
+            if let Some(r) = radius {
+                let at: Vec<&String> = found.iter().filter(|n| radius_of(n).is_some_and(|x| (x - r).abs() <= 1e-9 * r.abs().max(1.0))).collect();
+                if at.len() == 1 {
+                    return Ok(at[0].clone());
+                }
+            }
+            Err(format!("{} worldtube series in the file: {}; choose one with --series NAME (or --radius R)", found.len(), listing()))
+        }
+    }
+}
+
+/// The default output: `RUN_cce.h5` for the series `cce_worldtube`, `RUN_cce_N.h5` for `cce_worldtube_N` (so that the
+/// worldtubes of one run do not overwrite each other's result).
+pub fn default_output(file: &str, series: &str) -> PathBuf {
+    let stem = file.strip_suffix(".h5").unwrap_or(file);
+    match series.strip_prefix("cce_worldtube") {
+        Some(rest) => PathBuf::from(format!("{stem}_cce{rest}.h5")),
+        None => PathBuf::from(format!("{stem}_{series}.h5")),
+    }
+}
+
 /// Run `roemer cce` with its arguments (without the command).
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut file = None;
-    let mut series = "cce_worldtube".to_string();
+    let mut series: Option<String> = None;
     let (mut radius, mut t_start, mut t_end, mut out) = (None, None, None, None);
     let (mut l_max, mut n_radial, mut dt, mut l_out) = (16usize, 12usize, 0.2f64, 8usize);
     let mut it = args.iter();
@@ -46,7 +100,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
         let num = |s: String| s.parse::<f64>().map_err(|e| format!("{a}: {e}"));
         match a.as_str() {
-            "--series" => series = val()?,
+            "--series" => series = Some(val()?),
             "--radius" => radius = Some(num(val()?)?),
             "--l-max" => l_max = num(val()?)? as usize,
             "--radial" => n_radial = num(val()?)? as usize,
@@ -61,7 +115,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let file = file.ok_or(USAGE)?;
     let o = RunOutput::read(Path::new(&file))?;
-    let s = o.series(&series).ok_or(format!("{file}: no series '{series}' (a run with a [[observe]] kind = \"cce_worldtube\" writes it)"))?;
+    let series = pick_series(&o, series.as_deref(), radius).map_err(|e| format!("{file}: {e}"))?;
+    let s = o.series(&series).expect("picked from the file");
     let radius = match radius {
         Some(r) => r,
         None => o.attr(&format!("{series}.radius")).and_then(|v| v.parse().ok()).ok_or("the worldtube radius is not in the file: give --radius")?,
@@ -70,7 +125,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let (t0, t1) = (wt.times[0], *wt.times.last().unwrap());
     let params = CceParams::new(l_max, n_radial, dt, t_start.unwrap_or(t0), t_end.unwrap_or(t1));
     println!(
-        "{file}: worldtube r = {radius}, record l ≤ {}, {} samples, t = {t0} … {t1}; evolving u = {} … {} with l_max = {l_max}, {n_radial} radial points, du = {dt}",
+        "{file}: series {series}, worldtube r = {radius}, record l ≤ {}, {} samples, t = {t0} … {t1}; evolving u = {} … {} with l_max = {l_max}, {n_radial} radial points, du = {dt}",
         wt.l_max,
         wt.times.len(),
         params.t_start,
@@ -80,7 +135,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut cce = Cce::new(params, &wt)?;
     let samples = cce.run()?;
     let modes = scri_modes(&cce.grid, &samples, dt, l_out.min(l_max), 8);
-    let path = out.unwrap_or_else(|| PathBuf::from(file.trim_end_matches(".h5").to_string() + "_cce.h5"));
+    let path = out.unwrap_or_else(|| default_output(&file, &series));
     let mut output = modes_output(&modes);
     output.set_attr("source", &file);
     output.set_attr("worldtube_radius", &format!("{radius}"));

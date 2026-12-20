@@ -297,3 +297,29 @@ fn roemer_cce_command_end_to_end() {
     assert!(err < 1e-3 * peak, "h20 error {err:e}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `roemer cce` without `--series`: a run's single worldtube series is found whatever its number; of several, the one
+/// at `--radius`; otherwise the error lists them with their radii (the first gate run had `cce_worldtube_6` and `_7`
+/// while the command looked for `cce_worldtube`).
+#[test]
+fn roemer_cce_finds_the_worldtube_series() {
+    use super::cli::{default_output, pick_series};
+    use crate::run::output::RunOutput;
+    let mut o = RunOutput::new();
+    o.declare("waves", &["t", "x"]);
+    o.declare("cce_worldtube_6", &["t", "x"]);
+    o.set_attr("cce_worldtube_6.radius", "30");
+    assert_eq!(pick_series(&o, None, None).unwrap(), "cce_worldtube_6");
+    o.declare("cce_worldtube_7", &["t", "x"]);
+    o.set_attr("cce_worldtube_7.radius", "50");
+    let e = pick_series(&o, None, None).unwrap_err();
+    assert!(e.contains("cce_worldtube_6 (r = 30)") && e.contains("cce_worldtube_7 (r = 50)"), "{e}");
+    assert_eq!(pick_series(&o, None, Some(50.0)).unwrap(), "cce_worldtube_7");
+    assert!(pick_series(&o, None, Some(40.0)).is_err());
+    assert_eq!(pick_series(&o, Some("cce_worldtube_6"), None).unwrap(), "cce_worldtube_6");
+    let e = pick_series(&o, Some("cce_worldtube"), None).unwrap_err();
+    assert!(e.contains("cce_worldtube_6 (r = 30)"), "{e}");
+    assert!(pick_series(&RunOutput::new(), None, None).is_err());
+    assert_eq!(default_output("run.h5", "cce_worldtube"), std::path::PathBuf::from("run_cce.h5"));
+    assert_eq!(default_output("run.h5", "cce_worldtube_7"), std::path::PathBuf::from("run_cce_7.h5"));
+}
