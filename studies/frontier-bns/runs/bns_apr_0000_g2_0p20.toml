@@ -82,10 +82,10 @@ unbound = "bernoulli"
 [[observe]]
 kind = "fields"         # the orbital plane, for films
 every = 48.0
-fields = ["rho", "b2"]
+fields = ["rho"]       # no magnetic field in this run
 plane = "xy"
 [[observe]]
 kind = "fields"         # the meridional plane: the polar outflow, for films (cf. Figs. 1, 11)
 every = 48.0
-fields = ["rho", "b2"]
+fields = ["rho"]       # no magnetic field in this run
 plane = "xz"
