@@ -48,6 +48,39 @@ pub enum Closure {
     /// `cubic = true`: (bi/tri)cubic interpolation as above (E4); `false`: (bi/tri)linear on the two nodes enclosing
     /// the point (trials only).
     E4 { k: u32, planes: bool, cubic: bool },
+    /// Stage 2c: the scalar analogue of the solver's simple excision with copies along Kerr's ingoing null direction
+    /// (`feat/superradiance`, ff510b2, `Excision::upstream` and `GhGrid::set_excision`). The points inside the sphere are
+    /// not used (no ghosts); an evolved point without two evolved points on both sides along some axis does not compute
+    /// its own right-hand side: its time derivatives (of ψ and P) are copied from the first point with two evolved points
+    /// on both sides along every axis on the line q + k s, k = 1..12, s the grid direction (one of 26) nearest to where
+    /// what reaches q comes from: the spatial part of minus Kerr's ingoing principal null vector, l (Kerr–Schild), and
+    /// for the moving hole l − ċ (in the grid's coordinates x = ξ + c(t) an ingoing ray has dx/dt = −l + ċ). Every
+    /// other evolved point uses centred stencils (one-sided ones only at its neighbours for the mixed derivatives, as the
+    /// GH branch); dissipation only along axes with three evolved points on both sides. The excised shell 4√3 h deep is
+    /// refilled after every step by cubic extrapolation along the grid axis most nearly away from the centre from the
+    /// first four evolved points on it (the GH branch's `refills`); nothing evolved reads it, and a point the sphere
+    /// uncovers starts from that value (with `Uncover::Keep`).
+    E5,
+    /// Design trial of stage 2c: E5 with the copy made in the hole's frame, where the field is stationary: the time
+    /// derivative along the hole's worldline, ∂_t|_ξ = ∂_t|_x + ċ·∇, is copied along the rest-frame direction l, i.e.
+    /// ∂_tu(q) = ∂_tu(src) + ċ·(∇u(src) − ∇u(q)) for u = ψ, P (gradients by the point's own stencils). At rest it is E5.
+    E5h,
+}
+
+/// What a point uncovered by the moving sphere starts from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Uncover {
+    /// The closure's own value: E1 the ghost value, E5 the refilled value, E3 its cubic fill along the grid line.
+    Keep,
+    /// Stage 2c, F3' (judged): quartic extrapolation (nodes 1..5 along an axis, weights 5, −10, 10, −5, 1) along the
+    /// upstream null direction v = l − ċ in Szilágyi's axis-weighted form (as E1 approximates the normal): the average of
+    /// the quartic extrapolations along each axis in the direction sgn(v_a), weighted by |v_a|³, over the axes whose
+    /// five nodes are evolved; from evolved points at the same time. Uncovered points are filled from the farthest from
+    /// the centre inwards, so one filled before may serve as a source.
+    Null5,
+    /// Design trial: the same quartic extrapolation along the grid direction (one of 26) nearest to v, as E5's copies
+    /// (nodes spaced |s| h, up to √3 h).
+    Null5Grid,
 }
 
 #[derive(Clone, Debug)]
@@ -73,6 +106,8 @@ pub struct Params {
     pub pulse_w: f64,
     pub sponge_w: f64,
     pub sponge_sigma: f64,
+    /// The fill of uncovered points (E1, E5).
+    pub uncover: Uncover,
 }
 
 pub const EXCISED: u8 = 0;
@@ -142,6 +177,18 @@ pub struct Sim {
     centre_mask: [f64; 3],
     pub uncovered: usize,
     pub fill_short: usize,
+    /// E5: the copies (point, source), the refills of the excised shell (point, sources, weights), and at the last mask
+    /// update: the copies, the largest k of a source, and the copies along whose direction signals do not travel one
+    /// way (both characteristic speeds of the line, −β̃·ŝ ± α√γ^ss with β̃ = β − ċ, pointing from the source to the
+    /// point); the largest such count over all updates.
+    copies: Vec<(usize, usize)>,
+    refills: Vec<(usize, [usize; 4], [f64; 4])>,
+    pub copy_n: usize,
+    pub copy_kmax: usize,
+    pub copy_twoway: usize,
+    pub copy_twoway_max: usize,
+    /// F3': uncovered points filled along the null direction so far.
+    pub null_fills: usize,
     s_psi: Vec<f64>,
     s_pi: Vec<f64>,
     k_psi: Vec<f64>,
@@ -189,6 +236,13 @@ impl Sim {
             centre_mask: [0.0; 3],
             uncovered: 0,
             fill_short: 0,
+            copies: Vec::new(),
+            refills: Vec::new(),
+            copy_n: 0,
+            copy_kmax: 0,
+            copy_twoway: 0,
+            copy_twoway_max: 0,
+            null_fills: 0,
             s_psi: vec![0.0; np],
             s_pi: vec![0.0; np],
             k_psi: vec![0.0; np],
@@ -229,7 +283,7 @@ impl Sim {
         s.sponge_target = vec![(0.0, 0.0); s.sponge.len()];
         s.boundary_target = vec![(0.0, 0.0); s.boundary.len()];
         let c = s.centre(0.0);
-        s.set_mask(c, true);
+        s.set_mask(c, true, 0.0);
         let kerr = s.p.kerr;
         let (amp, r0, pw) = (s.p.pulse_amp, s.p.pulse_r0, s.p.pulse_w);
         let pos: Vec<[f64; 3]> = (0..np).map(|q| s.pos(q)).collect();
@@ -287,9 +341,13 @@ impl Sim {
 
     fn usable(&self, kd: u8) -> bool {
         match self.p.closure {
-            Closure::E1 { .. } | Closure::E4 { .. } => kd != EXCISED,
+            Closure::E1 { .. } | Closure::E4 { .. } | Closure::E5 | Closure::E5h => kd != EXCISED,
             Closure::E3 => kd != EXCISED && kd != GHOST,
         }
+    }
+
+    fn is_e5(&self) -> bool {
+        matches!(self.p.closure, Closure::E5 | Closure::E5h)
     }
 
     /// Closures with ghost points inside the sphere (E1, E4).
@@ -299,7 +357,7 @@ impl Sim {
 
     /// Recompute the kinds and availability codes around the centre `c` (everywhere if `all`); fills uncovered points
     /// (E3) and rebuilds the ghost list (E1).
-    fn set_mask(&mut self, c: [f64; 3], all: bool) {
+    fn set_mask(&mut self, c: [f64; 3], all: bool, t: f64) {
         let (n, nz, h) = (self.n, self.nz, self.h);
         let dims = [n, n, nz];
         let st = self.strides();
@@ -414,7 +472,186 @@ impl Sim {
         if let Closure::E4 { k, planes, cubic } = self.p.closure {
             self.e4_stencils(c, k as usize, planes, cubic);
         }
+        let u = self.velocity(t);
+        if self.is_e5() {
+            let uc = if self.p.closure == Closure::E5h { [0.0; 3] } else { u };
+            self.e5_lists(c, uc, lo, hi);
+        }
+        if self.p.uncover != Uncover::Keep && !newly.is_empty() {
+            assert!(self.p.closure != Closure::E3, "F3' is for E1 and E5");
+            self.fill_null(&newly, c, u, self.p.uncover == Uncover::Null5Grid);
+        }
         self.centre_mask = c;
+    }
+
+    /// The grid direction (one of 26) nearest to l − u at ξ (relative to the hole): where what reaches the point comes
+    /// from (see `Closure::E5`).
+    pub fn upstream(&self, xi: [f64; 3], u: [f64; 3]) -> [isize; 3] {
+        let (_, _, l) = self.p.kerr.hl(xi[0], xi[1], xi[2]);
+        let v = [l[0] - u[0], l[1] - u[1], l[2] - u[2]];
+        let (mut best, mut s) = (f64::NEG_INFINITY, [0isize; 3]);
+        for j in (0..27isize).filter(|j| *j != 13) {
+            let t = [j / 9 - 1, (j / 3) % 3 - 1, j % 3 - 1];
+            let cs = (0..3).map(|q| t[q] as f64 * v[q]).sum::<f64>() / ((t[0] * t[0] + t[1] * t[1] + t[2] * t[2]) as f64).sqrt();
+            if cs > best {
+                (best, s) = (cs, t);
+            }
+        }
+        s
+    }
+
+    /// Whether signals travel one way along s at ξ (towards −s, from q + s to q): both speeds of the line, −β̃·ŝ ± α√γ^ss,
+    /// negative, β̃ = β − u.
+    fn one_way(&self, xi: [f64; 3], u: [f64; 3], s: [isize; 3]) -> bool {
+        let bg = self.p.kerr.background(xi[0], xi[1], xi[2]);
+        let nn = ((s[0] * s[0] + s[1] * s[1] + s[2] * s[2]) as f64).sqrt();
+        let e = [s[0] as f64 / nn, s[1] as f64 / nn, s[2] as f64 / nn];
+        let b: f64 = (0..3).map(|a| (bg.beta[a] - u[a]) * e[a]).sum();
+        let g = &bg.gup;
+        let gss = g[0] * e[0] * e[0] + g[3] * e[1] * e[1] + g[5] * e[2] * e[2] + 2.0 * (g[1] * e[0] * e[1] + g[2] * e[0] * e[2] + g[4] * e[1] * e[2]);
+        -b + (bg.a0 * gss).sqrt() < 0.0
+    }
+
+    /// E5: the copies and the refills of the excised shell for the mask about c (velocity u), rebuilt in the box lo..hi
+    /// (which holds every copy and refilled point).
+    fn e5_lists(&mut self, c: [f64; 3], u: [f64; 3], lo: [usize; 3], hi: [usize; 3]) {
+        let (n, nz, h) = (self.n, self.nz, self.h);
+        let dims = [n as isize, n as isize, nz as isize];
+        let st = self.strides();
+        let full2 = |code: u16| (0..3).all(|a| left(code as u32, a) >= 2 && right(code as u32, a) >= 2);
+        self.copies.clear();
+        self.refills.clear();
+        let (mut kmax, mut twoway) = (0usize, 0usize);
+        let depth = 4.0 * 3f64.sqrt() * h;
+        for i in lo[0]..=hi[0] {
+            for j in lo[1]..=hi[1] {
+                for k in lo[2]..=hi[2] {
+                    let q = self.idx(i, j, k);
+                    let x = self.pos(q);
+                    let xi = [x[0] - c[0], x[1] - c[1], x[2] - c[2]];
+                    let ijk = [i as isize, j as isize, k as isize];
+                    let at = |s: [isize; 3], m: isize| -> Option<usize> {
+                        let jj: [isize; 3] = std::array::from_fn(|a| ijk[a] + m * s[a]);
+                        (0..3).all(|a| jj[a] >= 0 && jj[a] < dims[a]).then(|| jj[0] as usize * st[0] + jj[1] as usize * st[1] + jj[2] as usize)
+                    };
+                    if self.kind[q] == EVOLVED {
+                        let code = self.code[q];
+                        if full2(code) {
+                            continue;
+                        }
+                        // l and r < 2 on one axis cannot happen for this sphere and these spacings (checked in the tests)
+                        let s = self.upstream(xi, u);
+                        let src = (1..=12isize).find(|&m| at(s, m).is_some_and(|p| self.kind[p] == EVOLVED && full2(self.code[p])));
+                        match src {
+                            Some(m) => {
+                                self.copies.push((q, at(s, m).unwrap()));
+                                kmax = kmax.max(m as usize);
+                                if !self.one_way(xi, u, s) {
+                                    twoway += 1;
+                                }
+                            }
+                            None => panic!("E5: no full point along {s:?} from {x:?}"),
+                        }
+                    } else if self.kind[q] == EXCISED {
+                        let d = (xi[0] * xi[0] + xi[1] * xi[1] + xi[2] * xi[2]).sqrt();
+                        if d <= self.p.r_ex - depth {
+                            continue;
+                        }
+                        let a = (0..3).max_by(|&p, &r| xi[p].abs().partial_cmp(&xi[r].abs()).unwrap()).unwrap();
+                        let mut s = [0isize; 3];
+                        s[a] = if xi[a] >= 0.0 { 1 } else { -1 };
+                        let Some(k0) = (1..=8isize).find(|&m| at(s, m).is_some_and(|p| self.kind[p] == EVOLVED)) else { continue };
+                        let src: Option<Vec<usize>> = (0..4).map(|m| at(s, k0 + m).filter(|&p| self.kind[p] == EVOLVED)).collect();
+                        if let Some(src) = src {
+                            let xs: [f64; 4] = std::array::from_fn(|m| (k0 + m as isize) as f64);
+                            let w: [f64; 4] = std::array::from_fn(|m| (0..4).filter(|&l| l != m).map(|l| (0.0 - xs[l]) / (xs[m] - xs[l])).product());
+                            self.refills.push((q, [src[0], src[1], src[2], src[3]], w));
+                        }
+                    }
+                }
+            }
+        }
+        self.copy_n = self.copies.len();
+        self.copy_kmax = kmax;
+        self.copy_twoway = twoway;
+        self.copy_twoway_max = self.copy_twoway_max.max(twoway);
+    }
+
+    /// E5: refill the excised shell of the main state (after a step).
+    fn apply_refills(&mut self) {
+        for &(q, src, w) in &self.refills {
+            self.psi[q] = w[0] * self.psi[src[0]] + w[1] * self.psi[src[1]] + w[2] * self.psi[src[2]] + w[3] * self.psi[src[3]];
+            self.pi[q] = w[0] * self.pi[src[0]] + w[1] * self.pi[src[1]] + w[2] * self.pi[src[2]] + w[3] * self.pi[src[3]];
+        }
+    }
+
+    /// F3': the points just uncovered (main state, kinds already updated) by quartic extrapolation along the upstream
+    /// null direction, from the farthest from the centre inwards.
+    fn fill_null(&mut self, newly: &[usize], c: [f64; 3], u: [f64; 3], grid_dir: bool) {
+        let (n, nz) = (self.n, self.nz);
+        let dims = [n as isize, n as isize, nz as isize];
+        let st = self.strides();
+        let dist = |x: [f64; 3]| ((x[0] - c[0]).powi(2) + (x[1] - c[1]).powi(2) + (x[2] - c[2]).powi(2)).sqrt();
+        let mut order: Vec<(f64, usize)> = newly.iter().map(|&q| (dist(self.pos(q)), q)).collect();
+        order.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+        let mut pending: std::collections::HashSet<usize> = newly.iter().copied().collect();
+        const W: [f64; 5] = [5.0, -10.0, 10.0, -5.0, 1.0];
+        for &(_, q) in &order {
+            let x = self.pos(q);
+            let xi = [x[0] - c[0], x[1] - c[1], x[2] - c[2]];
+            let ijk = [(q / (n * nz)) as isize, ((q / nz) % n) as isize, (q % nz) as isize];
+            let line = |s: [isize; 3]| -> Option<Vec<usize>> {
+                (1..=5isize)
+                    .map(|m| {
+                        let jj: [isize; 3] = std::array::from_fn(|a| ijk[a] + m * s[a]);
+                        if (0..3).any(|a| jj[a] < 0 || jj[a] >= dims[a]) {
+                            return None;
+                        }
+                        let p = jj[0] as usize * st[0] + jj[1] as usize * st[1] + jj[2] as usize;
+                        ((self.kind[p] == EVOLVED || self.kind[p] == BOUNDARY) && !pending.contains(&p)).then_some(p)
+                    })
+                    .collect()
+            };
+            let extrap = |src: &[usize]| -> (f64, f64) {
+                let (mut vp, mut vq) = (0.0, 0.0);
+                for m in 0..5 {
+                    vp += W[m] * self.psi[src[m]];
+                    vq += W[m] * self.pi[src[m]];
+                }
+                (vp, vq)
+            };
+            let val = if grid_dir {
+                line(self.upstream(xi, u)).map(|src| extrap(&src))
+            } else {
+                let (_, _, l) = self.p.kerr.hl(xi[0], xi[1], xi[2]);
+                let v = [l[0] - u[0], l[1] - u[1], l[2] - u[2]];
+                let (mut np, mut nq, mut den) = (0.0, 0.0, 0.0);
+                for a in 0..3 {
+                    if v[a].abs() < 1e-12 {
+                        continue;
+                    }
+                    let mut s = [0isize; 3];
+                    s[a] = if v[a] > 0.0 { 1 } else { -1 };
+                    if let Some(src) = line(s) {
+                        let (vp, vq) = extrap(&src);
+                        let wt = v[a].abs().powi(3);
+                        np += wt * vp;
+                        nq += wt * vq;
+                        den += wt;
+                    }
+                }
+                (den > 0.0).then(|| (np / den, nq / den))
+            };
+            match val {
+                Some((vp, vq)) => {
+                    self.psi[q] = vp;
+                    self.pi[q] = vq;
+                    self.null_fills += 1;
+                }
+                None => self.fill_short += 1,
+            }
+            pending.remove(&q);
+        }
     }
 
     /// E4: the fill stencils of the ghosts (in fill order) about the centre c; see `Closure::E4`.
@@ -790,6 +1027,34 @@ impl Sim {
                 self.k_pi[q] -= sig * (pi[q] - tq);
             }
         }
+        if self.p.closure == Closure::E5h && self.moving() {
+            let u = self.velocity(self.coef_t);
+            let grad = |f: &[f64], q: usize| -> f64 {
+                let c = code[q] as u32;
+                let mut g = 0.0;
+                for (a, &ua) in u.iter().enumerate() {
+                    if ua == 0.0 {
+                        continue;
+                    }
+                    let s1 = first(left(c, a), right(c, a));
+                    let mut d = 0.0;
+                    for m in 0..s1.len {
+                        d += s1.w[m] * f[(q as isize + s1.off[m] as isize * strides[a]) as usize];
+                    }
+                    g += ua * d * i12h;
+                }
+                g
+            };
+            for &(q, src) in &self.copies {
+                self.k_psi[q] = self.k_psi[src] + grad(psi, src) - grad(psi, q);
+                self.k_pi[q] = self.k_pi[src] + grad(pi, src) - grad(pi, q);
+            }
+        } else {
+            for &(q, src) in &self.copies {
+                self.k_psi[q] = self.k_psi[src];
+                self.k_pi[q] = self.k_pi[src];
+            }
+        }
     }
 
     /// One RK4 step; the mask is updated afterwards.
@@ -835,10 +1100,13 @@ impl Sim {
         let tn = self.t;
         // ghosts of the new state with the old mask (newly uncovered points keep their extrapolated values), then the mask
         self.prepare(0, tn);
+        if self.is_e5() {
+            self.apply_refills();
+        }
         if self.moving() {
             let c = self.centre(tn);
             let t0 = std::time::Instant::now();
-            self.set_mask(c, false);
+            self.set_mask(c, false, tn);
             self.timing[2] += t0.elapsed().as_secs_f64();
             self.prepare(0, tn);
         }
@@ -1025,6 +1293,7 @@ mod tests {
             pulse_w: 0.6,
             sponge_w: 1.0,
             sponge_sigma: 0.0,
+            uncover: Uncover::Keep,
         }
     }
 
@@ -1033,7 +1302,7 @@ mod tests {
     /// faster than second order at these spacings. Run for both closures (E1's ghosts carry the extrapolated field).
     #[test]
     fn residual_of_the_exact_field() {
-        for closure in [Closure::E3, Closure::E1 { k: 4 }] {
+        for closure in [Closure::E3, Closure::E1 { k: 4 }, Closure::E5] {
             let mut res = Vec::new();
             for n in [8usize, 16] {
                 let mut s = Sim::new(params(n, closure));
@@ -1084,6 +1353,97 @@ mod tests {
             let p2 = (errs[1] / errs[2]).log2();
             eprintln!("{closure:?}: max ghost error {errs:?}: orders {p1:.2}, {p2:.2}");
             assert!(p1 > 3.0 && p2 > 3.0, "orders {p1}, {p2}");
+        }
+    }
+
+    /// Stage 2c, E5: every evolved point without two evolved points on both sides along some axis has a copy source
+    /// with two on both sides along every axis, none has fewer than two on both sides of one axis, and the copies'
+    /// directions are counted where signals do not travel one way along them (at rest, and with the hole's velocity
+    /// 0.3 along x as at peak speed). The right-hand side of the exact field is then exact at fourth order away from
+    /// the excision, as for the other closures.
+    #[test]
+    fn e5_copies() {
+        for (amp, om) in [(0.0, 0.0), (1.0, 0.3)] {
+            for n in [12usize, 16, 24] {
+                let mut p = params(n, Closure::E5);
+                p.osc_amp = amp;
+                p.osc_omega = om;
+                let s = Sim::new(p);
+                let mut short = 0;
+                for q in 0..s.kind.len() {
+                    if s.kind[q] != EVOLVED {
+                        continue;
+                    }
+                    let c = s.code[q] as u32;
+                    assert!((0..3).all(|a| left(c, a) >= 2 || right(c, a) >= 2), "a point with fewer than two on both sides");
+                    if !(0..3).all(|a| left(c, a) >= 2 && right(c, a) >= 2) {
+                        short += 1;
+                    }
+                }
+                assert_eq!(short, s.copies.len());
+                for &(_, src) in &s.copies {
+                    let c = s.code[src] as u32;
+                    assert!(s.kind[src] == EVOLVED && (0..3).all(|a| left(c, a) >= 2 && right(c, a) >= 2));
+                }
+                eprintln!("E5 n = {n}, velocity {}: {} copies, largest step {}, not one way {}", amp * om, s.copy_n, s.copy_kmax, s.copy_twoway);
+            }
+        }
+    }
+
+    /// Stage 2c, F3': the quartic extrapolation along the upstream null direction reproduces a smooth field at the
+    /// points the sphere uncovers when it moves by 0.3 h along x, at order about 5 (n = 12, 24, 48 in a smaller box; the
+    /// coarsest pair is not yet asymptotic: the five nodes along a body diagonal span 0.7M at n = 12), for both closures.
+    #[test]
+    fn null_fill_order() {
+        for closure in [Closure::E1 { k: 4 }, Closure::E5] {
+            let (mut errs, mut keep, mut grid) = (Vec::new(), Vec::new(), Vec::new());
+            for n in [12usize, 24, 48] {
+                let mut row = [0.0f64; 3];
+                for (o, uncover) in [Uncover::Null5, Uncover::Keep, Uncover::Null5Grid].into_iter().enumerate() {
+                    let mut p = params(n, closure);
+                    (p.half, p.sponge_w) = (2.75, 0.5);
+                    p.uncover = uncover;
+                    p.osc_amp = 1.0;
+                    p.osc_omega = 0.3;
+                    let mut s = Sim::new(p);
+                    let exact: Vec<(f64, f64)> = s.psi.iter().zip(&s.pi).map(|(a, b)| (*a, *b)).collect();
+                    let before = s.kind.clone();
+                    for q in 0..s.kind.len() {
+                        if s.kind[q] == GHOST || s.kind[q] == EXCISED {
+                            s.psi[q] = 0.0;
+                            s.pi[q] = 0.0;
+                        }
+                    }
+                    // the closure's own values first (E1: the ghosts; E5: the refilled shell), as in a step
+                    s.prepare(0, 0.0);
+                    if closure == Closure::E5 {
+                        s.apply_refills();
+                    }
+                    s.set_mask([0.3 * s.h, 0.0, 0.0], false, 0.0);
+                    let (mut e, mut m) = (0.0f64, 0);
+                    for q in 0..s.kind.len() {
+                        if s.kind[q] == EVOLVED && before[q] != EVOLVED {
+                            e = e.max((s.psi[q] - exact[q].0).abs()).max((s.pi[q] - exact[q].1).abs());
+                            m += 1;
+                        }
+                    }
+                    assert!(m > 0 && s.fill_short == 0, "{m} uncovered, {} short", s.fill_short);
+                    if uncover != Uncover::Keep {
+                        assert_eq!(s.null_fills, m);
+                    }
+                    row[o] = e;
+                }
+                errs.push(row[0]);
+                keep.push(row[1]);
+                grid.push(row[2]);
+            }
+            let p1 = (errs[0] / errs[1]).log2();
+            let p2 = (errs[1] / errs[2]).log2();
+            let k1 = (keep[0] / keep[1]).log2();
+            let k2 = (keep[1] / keep[2]).log2();
+            eprintln!("{closure:?}: max error at uncovered points, F3' {errs:?}: orders {p1:.2}, {p2:.2}; kept values {keep:?}: orders {k1:.2}, {k2:.2}; along the grid direction {grid:?}");
+            assert!(p1 > 3.0 && p2 > 4.0, "orders {p1}, {p2}");
+            assert!(errs[2] < keep[2], "F3' less accurate than the kept value on the finest grid");
         }
     }
 
