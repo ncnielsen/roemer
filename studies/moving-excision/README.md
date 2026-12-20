@@ -4,7 +4,12 @@ A numerical-methods study (roadmap item 2n-b): develop and test a way of excisin
 grids that stays stable and accurate through a binary's merger, in generalized harmonic form (plain general relativity first,
 scalar–Gauss–Bonnet afterwards).
 
-**Status:** stages 0, 1, 2a and 2b done, 20 Dec 2026. **Gate 2b (by the Author's rule): the fallback (comoving
+**Status:** stages 0–2c done, 20 Dec 2026. **Gate 2c, the last round: the fallback (comoving spherical shells), by the
+Author's rule, now binding.** Every closure judged in stage 2c (E1c with a quartic fill of uncovered points; copies of the
+time derivatives along Kerr's ingoing null direction, in the grid's and in the hole's frame, with and without that fill)
+blew up with the moving hole. Next: draft 2 of the plan, for the shells.
+
+Before that, **Gate 2b (by the Author's rule): the fallback (comoving
 shells)**, as at gate 2a. On finer grids (M/12, M/16, M/24) the cubic normal-direction ghost fill (E1c) is stable at
 both speeds and converges at order 3.3–3.4 at rest, but moving at up to 0.3 its finest-pair order on the energy norm is
 2.5–2.9 (the error added at peak speed, where points are uncovered fastest); the fill along the true normal with
@@ -20,6 +25,11 @@ stage 2a: the staircase with one-sided stencils (E3) blows up on every grid; E1q
 - Stage 0: [`docs/literature_check_2026-12-19.md`](docs/literature_check_2026-12-19.md) — no proof of stability for a moving
   jagged excision exists, and fill methods have been compared only by experiment; fill orders in use range from first to
   fourth; a recent hybrid (a comoving shell that fills a Cartesian band, arXiv:2612.12985).
+- Stage 2c (the last round): [`results/stage2c/README.md`](results/stage2c/README.md), runner `examples/stage2c.rs`, runs
+  `results/stage2c/run_all.sh`, analysis `tools/stage2c_orders.py` — E5 (the solver's copies of the time derivatives along
+  Kerr's ingoing null direction, adapted to the scalar and to the motion), F3' (quartic fill of uncovered points along the
+  null direction), E1c + F3', E5, E5 + F3', and the hole-frame copy E5h (± F3'); design trials at M/12; predictions
+  committed before the judged runs; all five blew up moving.
 - Stage 2b: [`results/stage2b/README.md`](results/stage2b/README.md), runner `examples/stage2b.rs`, analysis
   `tools/stage2b_orders.py` — E1c on M/12, M/16, M/24 and E4 (fill along the true normal, interpolated), at rest and
   moving; design trials of E4; predictions committed before the runs.
@@ -45,3 +55,13 @@ independent review and the Author.
 **Gate 2b (2026-12-20 06:06):** no closure stable on all three grids with order ≥ 3 → the fallback (comoving shells) by
 the rule. E1c: stable, order 3.3–3.4 at rest, 2.5–2.9 (finest pair, energy norm) moving; E4 unstable everywhere.
 Results: [`results/stage2b/README.md`](results/stage2b/README.md). For the independent review and the Author.
+
+**Stage 2c (2026-12-20 06:54): the last round, chosen by the Author; after it the rule is binding.** Code, tests, M/12
+design trials and predictions were committed before the judged runs.
+
+**Gate 2c (2026-12-20 08:05):** no closure stable on all three grids with order ≥ 3 → **the fallback (comoving spherical shells),
+binding; no further rounds.** With the hole moving at up to 0.3, E1c + F3', E5 and E5 + F3' blew up at 2M on all three grids,
+E5h at 13M on M/16 and E5h + F3' at 14M on M/12 and 10M on M/16. The Author had the remaining runs stopped once this was
+settled, so no orders were measured and E5h on M/24 is undecided. E5 also grows at rest on M/16, from about 10M, after a
+steady M/12 trial. Next step: draft 2 of [`docs/plan.md`](docs/plan.md) (not yet written), with the shells' time step among
+its risks. Results: [`results/stage2c/README.md`](results/stage2c/README.md).
