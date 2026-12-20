@@ -13,6 +13,11 @@ Work for release 0.11 on the branches `feat/gh-excision`, `feat/sgb` and `feat/c
 - `run::SystemKind` and `run::SystemView` have a new variant `Cosmology`; `run::System` a new provided method
   `time_at` (the time of a step when the steps are not of one size); `runner::Backend` a new provided method
   `cosmology`. Exhaustive matches on the two enums outside the crate need an arm.
+- `[evolution.gh] shift_term` is on by default with simple excision (`[excision] scheme = "copy"`), with three evolved points needed on every
+  side; `shift_term = false` switches it off. Without it an excised hole at rest is not finite at t = 8M to 14M at h = 0.1M. This
+  changes the results of run files written for the development branch (no release had the formulation).
+- Excision is supported for black holes **at rest**. A run file that gives an excised hole a velocity runs, with a warning: at h = 0.2M and
+  finer such runs have stopped with non-finite values, with the term too (table in the guide).
 
 ### Added
 - **The generalized harmonic (GH) formulation** (roadmap 7b), module `gh`: the second-order GH system with
@@ -44,7 +49,7 @@ Work for release 0.11 on the branches `feat/gh-excision`, `feat/sgb` and `feat/c
   on the GH grids; the coupling switched off smoothly inside the horizon; the scalar averaged over the apparent horizon.
   Run files with `[evolution] formulation = "sgb"` (`sgb::runfile`, `sgb::run`; observers `horizon` and `constraint`). On the GPU
   (`numerical_relativity_gpu::sgb`) bit for bit the processor's (tests SG1, SG2).
-- `GhGrid::set_shift_term` and `GhTree::set_shift_term` (off by default): a term of order h⁴ against the growth of the shortest
+- `GhGrid::set_shift_term` and `GhTree::set_shift_term` (off by default in the library, on in run files with simple excision): a term of order h⁴ against the growth of the shortest
   waves where the shift exceeds the speed of light. `set_copy_reach`: how many neighbours simple excision asks for.
 - Cosmology in full GR (roadmap 7g), ported from the branch `feat/cosmology-sigw` (16–17 Dec, written for the 0.9
   runner) onto 0.10's registry and its one run loop. Module `spacetime::cosmology`: the ultra-relativistic fluid p = ρ/3

@@ -48,14 +48,14 @@ moves off starts from them. On refined grids the same sphere is excised on every
 by whole parent cells, and with `from_horizon = true` the sphere follows the horizon the `horizon` observer finds
 (radius = `buffer` × its mean radius).
 
-**At h = 0.1M and finer set `shift_term = true`.** Inside the horizon the shift of Kerr–Schild coordinates exceeds the
+**The shift term** (`shift_term`, on by default with `scheme = "copy"`) is needed at h = 0.1M and finer. Inside the horizon the shift of Kerr–Schild coordinates exceeds the
 speed of light. Calabrese 2004 (arXiv:gr-qc/0410062) showed that the usual centred differences of a second-order system
 are then unstable for any time integrator: the second difference that multiplies β^iβ^i is larger at short wavelengths
 than the square of the first difference in 2β^i∂_i∂_t, and the shortest waves grow at a rate ∝ 1/h. At h = 0.4M
 dissipation hides it. The term adds (β^i)² δ_i⁶u/(12h²) to ∂_t²g_ab, which vanishes like h⁴ and makes that second
 difference never larger than the square of the first; Calabrese's own cure (his Method 3) uses the first difference applied twice there,
-on a wider stencil. With it a point needs three evolved points on every side, not two, to be evolved and not copied. It is
-off by default, so that earlier runs repeat bit for bit.
+on a wider stencil. With it a point needs three evolved points on every side, not two, to be evolved and not copied.
+`shift_term = false` switches it off; in the library (`GhGrid`) it is off unless set.
 
 The wider layer is part of the cure. In a 1D model (the shifted wave equation with constant shift w, light speed 1, an excised
 region at an outflow surface; `cargo run --release -p numerical-relativity --example excision_1d`), the growth per step
@@ -85,7 +85,7 @@ follow = true
 kind = "kerr_schild"     # also "flat", "gauge_wave", "linear_wave" (amplitude)
 mass = 1.0
 spin = 0.0
-velocity = [0.1, 0.0, 0.0]
+velocity = [0.0, 0.0, 0.0] # excision is supported for holes at rest; a moving one gives a warning (below)
 [evolution]
 formulation = "gh"
 t_end = 50.0
@@ -96,7 +96,7 @@ gamma0 = 1.0             # constraint damping, about 1/M
 gauge_source = "initial" # or "harmonic"
 mu_l = 0.0               # damped-wave gauge
 mu_s = 0.0
-shift_term = false       # true for excision at h = 0.1M and finer
+shift_term = true        # the default with scheme = "copy"; needed at h = 0.1M and finer
 [excision]
 radius = 1.5
 from_horizon = true
@@ -160,7 +160,7 @@ The spinning hole is not stationary: its constraint drifts upwards about linearl
 end, and the Hamiltonian constraint grows from 5.7·10⁻⁵ at 20M to 2.7·10⁻⁴ at 300M. It is not the fast growth of the shortest waves.
 Its cause has not been found (the outer boundary, held fixed at 12.8M, is one candidate).
 
-**Moving black holes are open.** Simple excision copies time derivatives, which for a moving hole are wrong by
+**Moving black holes are open: excision is supported for holes at rest only.** A run file with an excised hole and a velocity runs with a warning. Simple excision copies time derivatives, which for a moving hole are wrong by
 O(h v ∂²g): the boosted hole then converges at first to second order only. It is also **unstable at fine spacing, with the shift term too**.
 Runs to 50M on the card (three levels, h on the finest, r_ex = 1.5M following the horizon, the term with dissipation 0.5):
 

@@ -575,6 +575,16 @@ fn a_gh_run_file_runs() {
     assert!(super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"ghost\"")).is_err());
     let with_term = text.replace("gamma0 = 1.0", "gamma0 = 1.0\nshift_term = true");
     assert!(super::runfile::parse(&with_term).unwrap().shift_term);
+    // the default: on with simple excision, off with one-sided differences and without excision; an explicit false is kept
+    assert!(rf.shift_term);
+    assert!(!super::runfile::parse(&text.replace("gamma0 = 1.0", "gamma0 = 1.0\nshift_term = false")).unwrap().shift_term);
+    assert!(!super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).unwrap().shift_term);
+    let wave = "format = 3\n[grid]\nspacing = 0.1\npoints = 33\nlevels = 1\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n";
+    assert!(!super::runfile::parse(wave).unwrap().shift_term);
+    // a moving hole is accepted with a warning
+    assert!(rf.warnings().is_empty());
+    let moving = super::runfile::parse(&text.replace("mass = 1.0", "mass = 1.0\nvelocity = [0.1, 0.0, 0.0]")).unwrap();
+    assert!(moving.warnings().len() == 1 && moving.warnings()[0].contains("moving black hole"));
     assert!(super::runfile::parse(&with_term.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
