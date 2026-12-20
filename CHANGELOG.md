@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.11.0] — 2026-12-21
+## [0.11.0] — 2026-12-20
 
 Einstein's equations in the generalized harmonic formulation with excised black holes, a theory beyond general
 relativity (scalar–Gauss–Bonnet gravity), and an expanding radiation-filled universe with its gravitational waves. Each
