@@ -240,12 +240,139 @@ roemer run --out $HOME/frontier-bns/runs runs/bns_apr_0000_coarse.toml    # on t
 
 Medium and fine: the same with `medium` or `fine` in place of `coarse`, after the gate.
 
+## Magnetised-star convergence test (G4: code or resolution? D26)
+
+**Why.** The coarse run fails G4 (`results/gate_provisional_t4960/`): E_mag falls ×1/6.6 during the inspiral,
+2.5 × 10⁴⁹ erg at t = 0 to 3.8 × 10⁴⁸ at the merger (17.6–18.9 ms), before any amplification; the paper keeps it. In
+ideal MHD an isolated star in equilibrium keeps its field over these times, so a star evolved with exactly the
+frontier run's numerics tells whether the loss is numerical diffusion that converges away with resolution, or a code
+error. The test is cheap: one star, no FUKA data, no neutrinos.
+
+**The runs** (`runs/`, `kind = "stars"` with one star, on the GPU):
+
+| file | finest spacing | levels (coarsest spacing) | level above the finest | finest box | points | GPU memory (`roemer check`) |
+|---|---|---|---|---|---|---|
+| `emag_star_coarse.toml` | 0.25 (369 m) | 8 (32) | 49³, half-width 12 | 69³, half-width 8.5 | 2.09 M | 7.1 GB |
+| `emag_star_medium.toml` | 0.15 (221 m) | 9 (38.4) | 81³, half-width 12 | 117³, half-width 8.7 | 4.06 M | 13.0 GB |
+| `emag_star_fine.toml` | 0.12 (177 m) | 9 (30.72) | 101³, half-width 12 | 145³, half-width 8.64 | 6.00 M | 18.8 GB |
+| `emag_star_coarse_moving.toml` (optional) | 0.25 (369 m) | 8 (32), chains from level 6 | 113³ at spacing 2, half-width 112 | 69³ at 1, 0.5, 0.25 | 3.53 M | 12.6 GB |
+
+The same as the binary's files: `[fluid]` (PPM, HLLE, `mhd`, `n_s = 2`, `p_cut = 0.4`, IllinoisGRMHD's limits and
+the generalized Lorenz gauge's damping ξ = 1.5/Δt₀ by default, as there: the frontier files set no ξ), `[fluid.eos]`
+(the APRLDP table, cold slice at 0.01 MeV), `[fluid.atmosphere]` (the paper's ρ* with its r⁻⁶ fall-off, the table's
+floor, T fall-off), `[gauge] eta`, `[evolution]` dissipation 0.5 and Z4c damping, the coarse levels' spacings and the
+finest box about the star (the binary's chain box). Different: a TOV star of the table's cold slice,
+ρ_c = 1.173917 × 10⁻³ (M = 1.3500 M☉, M_b = 1.4896 M☉, areal radius 8.461 = 12.49 km, isotropic 7.047;
+`Tov::solve_table`), at rest at the origin; `e_mag = 6.995e-6` (1.25 × 10⁴⁹ erg, the binary's per star); the level
+above the finest box has half-width 12, not the binary's common region of about 25 (one star needs no room for two
+chains; the field and the star lie inside the finest box); no `[neutrinos]`: the stars are cold (0.01 MeV), M1 does not
+enter the induction equation and only exchanges energy and lepton number with the fluid, so it cannot remove field
+energy except through the fluid's (equilibrium) motion (the smoke runs below: E_mag equal to all digits with and
+without it); it would add 40 % to the time. `t_end = 2000` (9.85 ms); the
+comparison is made at fixed times, so runs stopped at t = 1015 (5 ms) still decide.
+
+The optional moving file: the binary's stars move through the grid (0.15 c at t = 0) and cross about 2000 cells of
+their finest level before the merger; a star at rest crosses none, and boxes that move re-make their field from the
+parent at every move. That file boosts the same star to |v| = 0.141 c diagonally across the grid with its chain of
+boxes following it, coarse only, to 5 ms.
+
+**What the pod needs.** The `roemer` binary of this branch (or `main` after the merge), and in `studies/frontier-bns/`:
+`runs/emag_star_{coarse,medium,fine}.toml` (and `runs/emag_star_coarse_moving.toml` if run) and
+`data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5` (1 152 211 962 bytes, the table of `data_recipe/` step 2; on the
+laptop at `~/fr_xfer/`; sha256 6afac58b7a62986d29372392333e518560d479e9105ac8ea27407a206a0e52cf). No FUKA files. For the analysis: `h5py`,
+`numpy`, `matplotlib`.
+
+```sh
+cd studies/frontier-bns
+for r in coarse medium fine; do roemer run --out $HOME/emag runs/emag_star_$r.toml; done
+python3 tools/emag_convergence.py $HOME/emag/emag_star_coarse.h5:0.25 $HOME/emag/emag_star_medium.h5:0.15 \
+    $HOME/emag/emag_star_fine.h5:0.12 --out results/emag_star
+```
+
+Without h5py, `cargo run --release -p numerical-relativity --example h5dump -- FILE.h5 magnetic` prints the series as
+CSV (`magnetic` added to the example's series on this branch).
+
+**Cost** (estimates, 20 Dec 2026). Point-steps per unit of time: every level's points over its time step (each level
+twice its parent's, Δt = 0.25 h): 8.36 × 10⁶ (coarse), 5.34 × 10⁷ (medium), 1.23 × 10⁸ (fine), 1.26 × 10⁷ (moving).
+The cost per point-step with the field and the table but without M1 has not been measured on a card. Measured with
+M1: the coarse binary on the RTX 4090 wrote its `fields` output (every 48) every 6.2 min, 2.19 × 10⁷ point-steps per
+unit of time: about 360 ns per point-step; on the H100 (the resumed run, after the merger) about 190 ns. On the
+processor (4 threads, the smoke runs below) one coarse step of `emag_star_coarse.toml` took 1135 s without M1 and
+1.40 times as long with it, so without M1 about 0.7 of those: 255 ns on the 4090, 135 ns on an H100 (the GP4 Z4c
+figure is 2.9 times faster on an H100, `gpu/devices.json`, so 135 ns is on the cautious side):
+
+| run | to 5 ms (t = 1015), 4090 / H100 | to 9.85 ms (t = 2000), 4090 / H100 |
+|---|---|---|
+| coarse | 0.6 h / 0.3 h | 1.2 h / 0.6 h |
+| medium | 3.8 h / 2.0 h | 7.6 h / 4.0 h |
+| fine | 8.9 h / 4.7 h | 17.5 h / 9.3 h |
+| moving (optional, to 5 ms) | 0.9 h / 0.5 h | — |
+
+Only the coarse run is under the 1.5 h aimed for on a 4090-class card; the medium and fine runs cannot be made much
+cheaper without changing what is tested (the finest box already holds just the star, R_iso = 7.05 inside half-width
+8.5–8.7). Suggested order, as for the binary (the Author's decision of 19 Dec 2026): coarse and medium to 5 ms on an
+H100 (about 2.3 h together; all three fit at once on an 80 GB card, 39 GB together), the script with the two runs (two-point order,
+the continuum loss taken as zero), and the fine run only if that verdict is within a factor 1.5 of either threshold.
+
+**Expected order.** The frontier files reconstruct with PPM (IllinoisGRMHD's), not MC or WENO-Z; the field is the curl
+of a vector potential on the edges (constrained transport to round-off, ∇·B̃ ≈ 10⁻¹⁶), the electric fields are
+HLL's at the edges, RK3 in time. In smooth regions PPM gives order 2–3; the limiter clips at the field's extrema and
+where the field ends: A_φ ∝ (P − P_cut)² makes B continuous but its gradient (the current) discontinuous at the
+surface P = 0.4 P_c, which lies well inside the star [estimate: about half its radius], so the stellar surface does
+not touch the field. The code's own field loop (a field with a jump, advected one crossing) loses 20 % and 8.4 % at
+64 and 128 cells with PPM: order 1.25. For this continuous field at rest, the loss of E_mag should converge at order
+about 2 (1.5–2.5).
+
+**Predictions** [guess], written before the runs (after the smoke runs' first step, below, which changed them):
+
+- E_mag(0) = 1.25 × 10⁴⁹ erg in all three by construction (`e_mag` sets the grid's energy); ∇·B̃ at round-off;
+  B_max(0) 5.2 × 10¹⁶ G at the coarse spacing (the binary's coarse run too), falling towards the paper's 3.6 × 10¹⁶ G
+  as h falls (the same energy, a peak less sharp than the grid's).
+- The star at rest loses its field much as the binary did: in the first coarse step (t = 8, 0.04 ms) the smoke
+  run lost 0.94 % of E_mag and 4.3 % of B_max, the binary's coarse run 1.10 % and 4.2 %. The binary's loss is front-
+  loaded (12.8 % by 0.8 ms, 24 % by 1.5 ms, 51 % by 4.9 ms, 69 % by 9.85 ms, 85 % by the merger), as the smoothing of
+  the initial field's sharpest parts (its peak and the kink at P = P_cut) would be. So the binary's inspiral loss is
+  mostly not from the motion. Coarse loss at 5 ms 35–50 %, at 9.85 ms 50–65 %; medium about 0.4 of the coarse, fine
+  about 0.27 (order 1.5–2.5); continued to 17.6 ms at 177 m: 15–30 %, close to the rule's 30 %.
+- The moving file (if run) loses somewhat more than the static coarse one: 40–60 % at 5 ms.
+
+**Decision rule** (fixed now, before any run; applied by `tools/emag_convergence.py`):
+
+1. The losses 1 − E_mag(t)/E_mag(0) at the fixed times (half of and the last common time, each a mean over ±0.25 ms)
+   shrink with resolution at an order ≥ 1.5, **and** the loss continued to 17.6 ms at 177 m (the decay rate of the
+   fine run, or extrapolated to h = 0.12 from the two finest with their measured order) is below 30 %:
+   **resolution**. Otherwise: **suspect the code** and investigate before any finer binary run.
+2. Added here, not part of the rule above: if 1 says resolution but the coarse static star's e-folding time is more
+   than twice the binary's 9.3 ms, the static test does not account for the binary's loss; then run the moving file.
+   If it loses at about the binary's rate (within a factor 2), the loss is the moving star's (advection across the
+   grid or the moving boxes' re-made field): a medium moving run gives its order and the same rule applies to it.
+   If not, the loss lies in what only the binary has (the FUKA import of the field, the orbit's tides), and that is
+   looked at next.
+
+**Validated (20 Dec 2026).** `roemer check --data` passes all four files on the processor (memory as in the table;
+ξ = 0.1875, 0.156, 0.195, as the binary's files; E_mag 1.250 × 10⁴⁹ erg). Smoke runs on the processor (4 threads,
+GPU hidden) of `emag_star_coarse.toml` with `kind = "cpu"` and `t_end = 8`: one coarse step, 128 steps of the
+finest level, 1135 s, completed:
+
+| | t = 0 | t = 8 |
+|---|---|---|
+| E_mag (M☉c²) | 6.995000 × 10⁻⁶ (1.250 × 10⁴⁹ erg) | 6.929376 × 10⁻⁶ (−0.94 %) |
+| B_max (code units; G) | 6.238879 × 10⁻⁴ (5.21 × 10¹⁶) | 5.972144 × 10⁻⁴ (−4.3 %) |
+| ∇·B̃ max, L2 | 4.3 × 10⁻¹⁹, 8.2 × 10⁻¹⁹ | 1.3 × 10⁻¹⁸, 1.3 × 10⁻¹⁸ |
+| ρ_c, rest mass, α_c | 1.172762 × 10⁻³, 1.489118, 0.67041 | 1.171786 × 10⁻³ (−8.3 × 10⁻⁴), 1.489007, 0.67060 |
+| H_rms (finest level) | 2.94 × 10⁻⁴ | |
+
+The same with `[neutrinos] scheme = "m1"` added: E_mag, B_max, ρ_c and the rest mass equal to all printed digits at
+t = 8 (1697 s, 1.40 times the time), so leaving M1 out does not change E_mag. For comparison, the binary's coarse run
+(`gate_snapshot.h5`) at t = 8: E_mag −1.10 %, B_max 6.258 × 10⁻⁴ → 5.998 × 10⁻⁴ (−4.2 %).
+
 ## Layout
 
 | Folder | What |
 |---|---|
 | `data_recipe/` | how the table and the FUKA data are made (scripts, inputs, checks, the FUKA comparisons) |
-| `runs/` | `bns_apr_0000_coarse.toml`, `bns_apr_0000_medium.toml`, `bns_apr_0000_fine.toml` |
+| `runs/` | `bns_apr_0000_coarse.toml`, `bns_apr_0000_medium.toml`, `bns_apr_0000_fine.toml`; the magnetised-star test `emag_star_{coarse,medium,fine}.toml` and `emag_star_coarse_moving.toml` |
+| `tools/` | `gate_check.py` (the gate, G1–G5), `emag_convergence.py` (the magnetised-star test) |
 | `data/` | the table and the values `fuka-export-v3` writes for each run file (not in the repository) |
 
 
