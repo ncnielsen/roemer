@@ -6,14 +6,16 @@
 //! primitives fails. The minmod slopes, smaller, met this less often, but have no guarantee either. So after an MC
 //! prolongation every child is tried with the plain recovery (below, no repair: no reset, no cold pressure, no capped
 //! momentum). Where one child of a parent cell fails, **all** the prolonged children of that parent take the minmod
-//! slopes, for every component (D Y_e too); where one still fails, all take the parent's value. Either way the eight
+//! slopes, for every component (D Y_e too); where one still fails, all take the parent's value; and where one fails even
+//! with that, all go back to their minmod values. Either way the eight
 //! children average to the parent, so conservation holds cell by cell, and where every child recovers (every smooth
-//! flow) nothing changes, bit for bit. The last step is the parent's own state: if that has no primitives in the
-//! child's metric, the recovery's own rules act, as before.
+//! flow) nothing changes, bit for bit. The parent's state can lack primitives too, in the child's metric: a thin, cold
+//! surface with no energy to spare. Then no step gives primitives to every child, and the minmod values, the
+//! prolongation before 0.10, are left to the recovery's own rules.
 //!
 //! The metric and the magnetic field are those of the state just filled, so what is tried here is what the next recovery
 //! does; the pressure's first guess is the child's last one. The GPU's kernels
-//! `fc_ghost_check`, `mh_ghost_check` and `fc_ghost_fallback` do the same operations.
+//! `fc_ghost_check` and `mh_ghost_check` (the trials) and `fc_ghosts` with `bit` (the steps) do the same operations.
 
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid::Cons;
@@ -73,7 +75,7 @@ pub(crate) struct ParentCells<'a> {
 impl CellFluid {
     /// Try the children `cells` (just prolonged with MC from `p`; `bc` the cells' field of a magnetised fluid,
     /// `guess` a cell's first guess of the pressure) and fall back by whole parent cells (module text). Returns how
-    /// many children took the minmod slopes or less, and how many of those the parent's value.
+    /// many children fell back at all, and how many of those hold the parent's value at the end.
     pub(crate) fn fall_back(&mut self, cells: &[usize], p: &ParentCells, bc: Option<&[Field3]>, guess: impl Fn(&Self, usize) -> f64 + Sync) -> (usize, usize) {
         if self.prolongation != Prolongation::Mc {
             return (0, 0);
@@ -108,17 +110,27 @@ impl CellFluid {
         }
         // (only cells of the groups that fell back can fail now; without a failure there the set is empty)
         let hit = groups(&failing(self, &minmod));
-        let mut constant = 0;
-        for &q in minmod.iter().filter(|&&q| hit.contains(&parent(q))) {
+        let constant: Vec<usize> = minmod.iter().copied().filter(|&q| hit.contains(&parent(q))).collect();
+        let kept: Vec<(Cons5, f64)> = constant.iter().map(|&q| (self.u[q], if self.dye.is_empty() { 0.0 } else { self.dye[q] })).collect();
+        for &q in &constant {
             let c = pc(q);
             let i = (c[0] * p.nc + c[1]) * p.nc + c[2];
             self.u[q] = (p.u)(i);
             if let Some(py) = p.dye {
                 self.dye[q] = py(i);
             }
-            constant += 1;
         }
-        (minmod.len(), constant)
+        // where the parent's value has no primitives either, the minmod values again
+        let hit = groups(&failing(self, &constant));
+        let mut back = 0;
+        for (&q, (u, dye)) in constant.iter().zip(kept).filter(|(q, _)| hit.contains(&parent(**q))) {
+            self.u[q] = u;
+            if p.dye.is_some() {
+                self.dye[q] = dye;
+            }
+            back += 1;
+        }
+        (minmod.len(), constant.len() - back)
     }
 }
 
@@ -186,9 +198,9 @@ mod tests {
     }
 
     /// Where the minmod slopes leave a child without primitives as well (S linear, D and τ uniform, the parent just
-    /// inside S² = τ(τ + 2D)), all eight children take the parent's value.
+    /// inside S² = τ(τ + 2D)), all eight children take the parent's value; where that is outside as well, minmod's.
     #[test]
-    fn the_last_step_is_the_parents_value() {
+    fn the_parents_value_then_minmod_again() {
         let opts = || FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_prolongation(Prolongation::Mc);
         let gas = |_: [f64; 3]| -> Prim5 { [1e-3, 0.0, 0.0, 0.0, 1e-5] };
         let parent = CellFluid::new(&flat(13, 0.5), [0.0; 3], opts(), gas);
@@ -196,15 +208,22 @@ mod tests {
         let (nc, pnc, off, pc) = (f.nc, parent.nc, [3; 3], [6, 6, 6]);
         let (d, tau) = (1e-3, 1e-5f64);
         let limit = (tau * (tau + 2.0 * d)).sqrt();
-        let pu = |q: usize| -> Cons5 { [d, limit * (0.99 + 0.1 * ((q / (pnc * pnc)) as f64 - pc[0] as f64)), 0.0, 0.0, tau] };
         let children: Vec<usize> = (0..8).map(|c| f.idx(6 + (c >> 2), 6 + ((c >> 1) & 1), 6 + (c & 1))).collect();
-        for &q in &children {
-            let c = [q / (nc * nc), (q / nc) % nc, q % nc];
-            f.u[q] = prolong(&pu, pnc, pc, c.map(|c| c % 2), Prolongation::Mc);
+        for (of_limit, expected) in [(0.99, (8, 8)), (1.01, (8, 0))] {
+            let pu = |q: usize| -> Cons5 { [d, limit * (of_limit + 0.1 * ((q / (pnc * pnc)) as f64 - pc[0] as f64)), 0.0, 0.0, tau] };
+            let child = |q: usize, how| prolong(&pu, pnc, pc, [q / (nc * nc), (q / nc) % nc, q % nc].map(|c| c % 2), how);
+            for &q in &children {
+                f.u[q] = child(q, Prolongation::Mc);
+            }
+            assert_eq!(f.fall_back(&children, &ParentCells { u: &pu, dye: None, nc: pnc, off }, None, |f, q| f.q[q][4]), expected);
+            let p = pu((pc[0] * pnc + pc[1]) * pnc + pc[2]);
+            let recovers = |q: usize| f.val_for(q, &f.u[q], 0.0).recovers(f.metric_at(q), &f.u[q], None, f.q[q][4]);
+            if expected.1 == 8 {
+                assert!(children.iter().all(|&q| f.u[q] == p && recovers(q)));
+            } else {
+                assert!(children.iter().all(|&q| f.u[q] == child(q, Prolongation::Minmod)) && children.iter().any(|&q| recovers(q)));
+            }
         }
-        assert_eq!(f.fall_back(&children, &ParentCells { u: &pu, dye: None, nc: pnc, off }, None, |f, q| f.q[q][4]), (8, 8));
-        let p = pu((pc[0] * pnc + pc[1]) * pnc + pc[2]);
-        assert!(children.iter().all(|&q| f.u[q] == p && f.val_for(q, &f.u[q], 0.0).recovers(f.metric_at(q), &f.u[q], None, f.q[q][4])));
     }
 
     /// [`Valencia::recovers`] says yes exactly where the recovery itself works without a repair, with and without a
@@ -240,6 +259,7 @@ mod tests {
 
     /// The run file that stopped with the MC default before the fall-back (the GPU test GF10's): a star moving at
     /// 0.15, its surface across the edge of the middle box. Its first recovery failed at t = 0 (S² = 1.16 τ(τ + 2D)).
+    /// With the floor at 1e-12 it stopped after the fall-back too, as long as that ended with the parent's value.
     #[test]
     fn a_moving_star_across_a_box_edge_runs_with_the_default_prolongation() {
         let text = r#"
@@ -261,13 +281,15 @@ t_end = 0.5
 kind = "fluid"
 every = 0.25
 "#;
-        let rf = crate::run::runfile::parse(text).unwrap();
-        assert_eq!(rf.evolution.prolongation, Prolongation::Mc, "the default");
-        let dir = std::env::temp_dir().join(format!("nr_prolong_fallback_{}", std::process::id()));
-        crate::run::runner::run_with(&rf, "star", &dir, &[], &crate::run::runner::RunOptions::default(), |_| {}).unwrap();
-        let o = crate::run::output::RunOutput::read(&dir.join("star.h5")).unwrap();
-        let rows = &o.series("fluid").unwrap().rows;
-        assert!(rows.len() >= 3 && rows.iter().flatten().all(|v| v.is_finite()));
-        let _ = std::fs::remove_dir_all(&dir);
+        for floor in ["1e-10", "1e-12"] {
+            let rf = crate::run::runfile::parse(&text.replace("rho_atm = 1e-10", &format!("rho_atm = {floor}"))).unwrap();
+            assert_eq!(rf.evolution.prolongation, Prolongation::Mc, "the default");
+            let dir = std::env::temp_dir().join(format!("nr_prolong_fallback_{floor}_{}", std::process::id()));
+            crate::run::runner::run_with(&rf, "star", &dir, &[], &crate::run::runner::RunOptions::default(), |_| {}).unwrap();
+            let o = crate::run::output::RunOutput::read(&dir.join("star.h5")).unwrap();
+            let rows = &o.series("fluid").unwrap().rows;
+            assert!(rows.len() >= 3 && rows.iter().flatten().all(|v| v.is_finite()));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 }
