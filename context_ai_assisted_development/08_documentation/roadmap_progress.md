@@ -1010,6 +1010,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-20 22:16: the Author pre-accepts the main session's recommendations for 0.12's open decisions (the CCE pass mark against SXS first). Each is written down with its reasons before the run or comparison it judges, and reported to the Author.
 - 2026-12-20 22:07: the Author: stage A of the finer-grid G2 test (295 m, no field, no M1, to t = 2400, stopping rule fixed in studies/frontier-bns/docs/plan_finer_g2.md) runs free on iconia's card after superradiance; stage B only after asking.
 - 2026-12-20 22:02: the Author (D42): every long or paid run is planned around its question, with stopping rules fixed beforehand, the cheapest physics, our own card where possible, and costs per stage.
 - 2026-12-20 21:53: the frontier rerun with p_cut = 0.04 (0.10.0's code) judged to 4.75 ms after the merger: G2 FAILED again (18.89 ms, 6.76 orbits: the field and the prolongation don't move the merger), G4 FAILED but much closer (E_mag 1.45e49 erg at the merger, x3.3 in 3 ms against x4, 5.6e49 erg at 4 ms against at least 7e49). results/gate_pcut004_t4800. The H100 was terminated after the data were copied (rented 19 Dec 21:37 to 20 Dec 21:55); balance $771.37.
