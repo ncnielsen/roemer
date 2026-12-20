@@ -65,7 +65,7 @@ cd REPO                                                     # the release commit
 V=/home/ncn/rel010venv; export PATH=$V/bin:$PATH
 rm -rf target/wheels011
 (cd python && maturin sdist --out ../target/wheels011 && maturin build --release --out ../target/wheels011)
-python -m build --installer uv --outdir target/wheels011 packaging/pypi-roemer
+python -m build --no-isolation --outdir target/wheels011 packaging/pypi-roemer
 ls target/wheels011      # 2 wheels, 2 sdists: numerical_relativity-0.11.0…, roemer-0.11.0…
 twine check target/wheels011/*
 python3 -m venv --without-pip /tmp/rel011
@@ -76,7 +76,12 @@ python3 -m venv --without-pip /tmp/rel011
 ```
 
 Not `maturin build --sdist` (it leaves the two optional extension crates out of the source distribution; see 0.10's checklist). Check the
-wheel's glibc tag before uploading (0.9.3: `manylinux_2_34`). PYTHON-RESULT
+wheel's glibc tag before uploading (0.9.3: `manylinux_2_34`). `--no-isolation`: the environment has
+setuptools, and `build` cannot make its own there (no ensurepip). It leaves `*.egg-info` in `packaging/pypi-roemer`: remove it.
+
+Done on 20 Dec on the laptop with the text as prepared (no upload): two wheels and two sdists built (`cp39-abi3-manylinux_2_34_x86_64`), `twine
+check` passed, both installed in a new environment, 17 Python tests passed. **Build them again from the release commit**: these
+files hold the text with the placeholders.
 
 ## 4. Publish (the main session, after sections 1–3)
 
@@ -88,7 +93,7 @@ git tag -a v0.11.0 -m "Roemer 0.11.0: excision, scalar-Gauss-Bonnet gravity and 
 
 Once more before the first real one, all six verified against each other without uploading:
 
-DRYRUN-RESULT
+Passed on 20 Dec on the laptop (cargo 1.92, no upload). The same commands built the workspace without warnings from our crates.
 
 Crates, **in this order** (each needs the ones before it on the index; `cargo publish` waits until a crate is there). All six names exist
 on crates.io since 0.10.0:
