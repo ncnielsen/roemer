@@ -89,6 +89,22 @@ pub fn default_output(file: &str, series: &str) -> PathBuf {
     }
 }
 
+/// The retarded time of the first hypersurface: the record's first sample by default; with `--t-start T`, the first
+/// worldtube sample at or after T (the initial hypersurface is then set there exactly as it is at the record's start,
+/// from a recorded sample rather than an interpolated one). Starting later lets the Cauchy run's junk radiation and
+/// its gauge's first adjustment pass the worldtube before the characteristic evolution begins.
+pub fn start_time(times: &[f64], requested: Option<f64>) -> Result<f64, String> {
+    let first = *times.first().ok_or("the worldtube record is empty")?;
+    match requested {
+        None => Ok(first),
+        Some(t) => times
+            .iter()
+            .copied()
+            .find(|&s| s >= t - 1e-9 * t.abs().max(1.0))
+            .ok_or(format!("--t-start {t} is after the record's last sample {}", times.last().unwrap())),
+    }
+}
+
 /// Run `roemer cce` with its arguments (without the command).
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut file = None;
@@ -123,7 +139,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let wt = ModalWorldtube::from_series(s, radius)?;
     let (t0, t1) = (wt.times[0], *wt.times.last().unwrap());
-    let params = CceParams::new(l_max, n_radial, dt, t_start.unwrap_or(t0), t_end.unwrap_or(t1));
+    let start = start_time(&wt.times, t_start)?;
+    if start >= t_end.unwrap_or(t1) {
+        return Err(format!("the evolution would start at {start}, not before its end {}", t_end.unwrap_or(t1)));
+    }
+    let params = CceParams::new(l_max, n_radial, dt, start, t_end.unwrap_or(t1));
     println!(
         "{file}: series {series}, worldtube r = {radius}, record l ≤ {}, {} samples, t = {t0} … {t1}; evolving u = {} … {} with l_max = {l_max}, {n_radial} radial points, du = {dt}",
         wt.l_max,

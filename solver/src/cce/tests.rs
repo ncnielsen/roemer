@@ -261,6 +261,63 @@ fn teukolsky_pipeline_converges() {
 
 /// `roemer cce` end to end on a file with a recorded worldtube (the Teukolsky wave of Barkett et al., α = 10⁻⁴): the
 /// output's strain series carries the (2,0) mode ¾√(32π/15) F⁽⁴⁾(u − 5) (∮ sin²θ ₋₂Y₂₀ dΩ = √(32π/15)).
+/// A file with the Teukolsky wave's worldtube (r = 5, α = `amp`) recorded every 0.1 for t = 0 … 9, for the command's tests.
+fn teukolsky_record(amp: f64, dir: &std::path::Path) -> std::path::PathBuf {
+    let src = AnalyticWorldtube { radius: 5.0, metric: teukolsky_outgoing(amp, 1.0), t_range: (0.0, 10.0), fd: 0.005 };
+    let rec = Grid::new(8);
+    let mut o = crate::run::output::RunOutput::new();
+    let cols = super::worldtube::columns(8);
+    o.declare("cce_worldtube", &cols.iter().map(String::as_str).collect::<Vec<_>>());
+    o.set_attr("cce_worldtube.radius", "5");
+    for i in 0..=90 {
+        let t = i as f64 * 0.1;
+        let mut row = vec![t];
+        row.extend(src.record_row(t, &rec));
+        o.push("cce_worldtube", &row);
+    }
+    std::fs::create_dir_all(dir).unwrap();
+    let input = dir.join("run.h5");
+    o.write(&input).unwrap();
+    input
+}
+
+/// `roemer cce --t-start T`: the evolution starts at the first recorded sample at or after T. Without the option, or
+/// with T at the record's start, the output is the same bit for bit as before the option (the default path is
+/// unchanged); a later T starts the output at that sample.
+#[test]
+fn roemer_cce_t_start() {
+    use super::cli::start_time;
+    let times: Vec<f64> = (0..=90).map(|i| i as f64 * 0.1).collect();
+    assert_eq!(start_time(&times, None).unwrap(), 0.0);
+    assert_eq!(start_time(&times, Some(-3.0)).unwrap(), 0.0);
+    assert_eq!(start_time(&times, Some(4.0)).unwrap(), times[40]);
+    assert_eq!(start_time(&times, Some(4.05)).unwrap(), times[41]);
+    assert!(start_time(&times, Some(9.5)).is_err());
+    let dir = std::env::temp_dir().join(format!("nr_cce_tstart_{}", std::process::id()));
+    let input = teukolsky_record(1e-4, &dir);
+    let run = |extra: &[&str], out: &str| {
+        let mut args: Vec<String> = [input.to_str().unwrap(), "--l-max", "8", "--radial", "8", "--dt", "0.1", "--l-out", "4", "--t-end", "3"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        args.extend(extra.iter().map(|s| s.to_string()));
+        args.extend(["--out".to_string(), dir.join(out).to_str().unwrap().to_string()]);
+        super::cli::run(&args).unwrap();
+        crate::run::output::RunOutput::read(&dir.join(out)).unwrap()
+    };
+    let (a, b, c) = (run(&[], "a.h5"), run(&["--t-start", "0"], "b.h5"), run(&["--t-start", "1.05"], "c.h5"));
+    for name in ["strain", "news", "psi4"] {
+        let (sa, sb) = (a.series(name).unwrap(), b.series(name).unwrap());
+        assert_eq!(sa.rows.len(), sb.rows.len());
+        for (x, y) in sa.rows.iter().zip(&sb.rows) {
+            assert!(x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()), "{name}: default and --t-start 0 differ");
+        }
+    }
+    let u0 = c.series("strain").unwrap().rows[0][0];
+    assert!((u0 - 1.1).abs() < 1e-12, "the evolution starts at {u0}, not at the sample 1.1");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn roemer_cce_command_end_to_end() {
     let amp = 1e-4;

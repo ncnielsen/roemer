@@ -50,7 +50,7 @@ roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 
 | `--l-max` | Angular resolution of the characteristic evolution (spin-weighted harmonics up to l_max) |
 | `--radial` | Gauss–Lobatto points from the worldtube to null infinity |
 | `--dt` | Time step (classical 4th-order Runge–Kutta), also the spacing of the output |
-| `--t-start`, `--t-end` | The retarded times evolved (default: the whole record) |
+| `--t-start`, `--t-end` | The retarded times evolved (default: the whole record). The evolution starts at the first recorded sample at or after `--t-start`, and the first hypersurface is set there as it is at the record's start; a later start lets the Cauchy run's junk radiation and the gauge's first adjustment pass the worldtube first (see the transient under "First hypersurface") |
 | `--l-out` | Modes written, 2 ≤ l ≤ l_out |
 | `--out` | Output file (default `RUN_cce.h5`, or `RUN_cce_N.h5` for the series `cce_worldtube_N`) |
 

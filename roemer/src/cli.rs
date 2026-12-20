@@ -34,7 +34,7 @@
 //!                                    the same for `[initial_data] kind = "fuka"`: the points at
 //!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
 //! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
-//! roemer cce RUN.h5 [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] [--l-out 8] [--out FILE.h5]
+//! roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--out FILE.h5]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
 //!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
 //!                                    and R h_lm at infinity

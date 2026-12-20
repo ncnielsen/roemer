@@ -46,6 +46,10 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   One series is taken; of several, the one recorded at `--radius`; otherwise the error lists them with their radii.
   The default output is `RUN_cce_N.h5` for `cce_worldtube_N`, so two worldtubes no longer overwrite each other's
   result (test `roemer_cce_finds_the_worldtube_series`).
+- `roemer cce --t-start T` starts the characteristic evolution at the first worldtube sample at or after T (before:
+  at T itself, interpolated in time), with the first hypersurface set there as at the record's start; the default (the
+  record's start) is unchanged, bit for bit (test `roemer_cce_t_start`). For the CCE gate's stage 0: a start after the
+  junk radiation has passed the worldtube.
 - Paper check (D33) against SXS:BBH_ExtCCE:0001, criterion fixed beforehand (`plan_cce_gate.md`): the first gate
   run's result is provisional (its records end 41 M after the peak) and fails as written: the (2,2) strain
   mismatch is 0.30 / 0.25 (r = 30 / 50) because of a slow offset in h₂₂ on both sides (the reference's BMS frame;
