@@ -83,8 +83,17 @@ marked as such; moving excision is the study 2n-b, after 0.12.
   Ripley Fig. 2 (passed, below), which runs on excised Kerr holes at a₀ = 0 and 0.7.
 - **CPU = GPU.** GH2–GH4 exercise excision (both schemes; the shift term in GH4).
 - **Gaps.**
-  1. The three-resolution measurement `excised_black_holes_three_resolutions` (ignored, "about an hour", CPU) has no
-     recorded result: the guide quotes two-grid orders only. Recommended to run once and record (iconia, CPU).
+  1. **Run 20 Dec (iconia).** `excised_black_holes_three_resolutions` now uses the shift term (dissipation 0.5); h = 0.4, 0.2, 0.1M, t = 5M.
+     At rest: error orders 2.4, 3.8, ‖C‖ 4.3, 4.1. Moving, v = 0.1: error 2.5, 2.6, ‖C‖ 0.6, 1.8 (simple excision is first to second order for a moving hole).
+     **A moving hole is not stable at fine spacing, with the term either:** to 50M on the card it is not finite at 39M (h = 0.2M, v = 0.1), 15M (0.1M, v = 0.1),
+     33M (v = 0.05), 49M (v = 0.02); v = 0 completes; h = 0.4M completes. In the test (exact outer band, exact centre) h = 0.05M is not finite at 4.25M,
+     so it is not the following of the horizon or the outer boundary. Table in the guide, "Moving black holes are open". The scope
+     "at rest and slowly moving" does not hold at h ≤ 0.2M.
+     **Recommendations (the Author decides):** (i) `shift_term` on by default in run files whenever `[excision]` has `scheme = "copy"`, with copy reach 3, and an
+     explicit `false` still honoured; off with `one_sided` (refused together) and without excision. Reasons: at rest h = 0.1M is not finite at 8 to 14M without it and
+     stable to 100M with it; it vanishes like h⁴; at h = 0.2M the error at 5M is 8.3·10⁻⁶ with it (dissipation 0.5) against 9.6·10⁻⁶ without (0.1).
+     Against: results of existing excision run files change. The library's `GhGrid` default can stay off. Not implemented.
+     (ii) 0.11 supports excision for holes **at rest** only; a run file with excision and a velocity prints a warning that points to the table. Moving holes: study 2n-b.
   2. Kerr a = 0.7M: the constraint drifts up about linearly to 300M (1.8·10⁻⁵ → 2.6·10⁻⁵), cause not found (guide;
      coordination 14:26). Not a gate condition as decided, but it should be named in the release notes with the
      "holes at rest" limitation.

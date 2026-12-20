@@ -460,20 +460,29 @@ fn excised_schwarzschild_is_stable_for_long_times() {
     assert!(c < 1.2 * early && worst < 1.5 * early, "the constraint grew: {early:e} → {c:e} (largest {worst:e})");
 }
 
-/// The convergence measurement of the excised black holes at three resolutions (h = 0.4M, 0.2M, 0.1M, to t = 5M),
-/// printed; the numbers of the guide's table.
+/// The convergence measurement of the excised black holes with the shift term and dissipation 0.5, at rest and moving with
+/// v = 0.1, simple excision, to t = 5M, printed; the numbers of the guide's table. `NR_GH_SPACINGS` (0.4,0.2,0.1), `NR_GH_HALF`
+/// (the cube's half-width, 4.8), `NR_GH_HOLE` (rest or moving; both).
 #[test]
-#[ignore = "about an hour"]
+#[ignore = "minutes to an hour"]
 fn excised_black_holes_three_resolutions() {
-    for ks in [KerrSchild::schwarzschild(1.0), KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2, 0.0, 0.0], velocity: [0.1, 0.0, 0.0] }] {
+    let var = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.into());
+    let spacings: Vec<f64> = var("NR_GH_SPACINGS", "0.4,0.2,0.1").split(',').map(|v| v.parse().expect("a spacing")).collect();
+    let half: f64 = var("NR_GH_HALF", "4.8").parse().expect("a length");
+    let which = var("NR_GH_HOLE", "both");
+    let moving = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2, 0.0, 0.0], velocity: [0.1, 0.0, 0.0] };
+    for (name, ks) in [("rest", KerrSchild::schwarzschild(1.0)), ("moving", moving)] {
+        if which != "both" && which != name {
+            continue;
+        }
         let (mut err, mut cons) = (Vec::new(), Vec::new());
-        for h in [0.4, 0.2, 0.1] {
-            let (e, c, _, _) = run_black_hole(ks, 4.8, h, 1.5, 5.0, 1.0);
-            eprintln!("{ks:?} h = {h}: error {e:e}, |C| {c:e}");
+        for &h in &spacings {
+            let (e, c, _, _) = run_black_hole_full(ks, half, h, 1.5, 5.0, 1.0, true, 0.5, false, true);
+            eprintln!("{name}, half-width {half}, h = {h}: error {e:e}, |C| {c:e}");
             err.push(e);
             cons.push(c);
         }
-        eprintln!("{ks:?}: error orders {:?}; |C| orders {:?}", orders(&err), orders(&cons));
+        eprintln!("{name}: error orders {:?}; |C| orders {:?}", orders(&err), orders(&cons));
     }
 }
 

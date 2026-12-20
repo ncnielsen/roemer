@@ -140,6 +140,7 @@ Tests in `solver/src/gh/tests.rs` (run with `cargo test --release -p numerical-r
 | A run file end to end (two levels, excision following the horizon) | horizon found, M_irr = 1 to 1% |
 | Another kernel (scalar wave) on the same grids | order 4 |
 | The shift term, h = 0.4M, 0.2M, 0.1M, dissipation 0.5, t = 5M | error 4.3·10⁻⁵ → 8.3·10⁻⁶ → 5.8·10⁻⁷ (order 2.4, 3.8), ‖C‖ 1.5·10⁻³ → 7.5·10⁻⁵ → 4.4·10⁻⁶ (4.3, 4.1) |
+| The same for a hole moving with v = 0.1 (simple excision, shift term, dissipation 0.5) | error 8.8·10⁻³ → 1.6·10⁻³ → 2.6·10⁻⁴ (order 2.5, 2.6), ‖C‖ 3.9·10⁻² → 2.5·10⁻² → 6.9·10⁻³ (0.6, 1.8); on a smaller cube at h = 0.05M not finite at t = 4.25M |
 | GPU (GH1–GH4, `--features emulate`): channel, excised boosted Kerr (both excision schemes, damped-wave gauge), three-level tree with a box move | bit for bit |
 
 **Long runs at fine spacing** (GPU run files, three levels of 65³ points with h on the finest, four of 97³ at 0.05M;
@@ -159,7 +160,19 @@ end, and the Hamiltonian constraint grows from 5.7·10⁻⁵ at 20M to 2.7·10�
 Its cause has not been found (the outer boundary, held fixed at 12.8M, is one candidate).
 
 **Moving black holes are open.** Simple excision copies time derivatives, which for a moving hole are wrong by
-O(h v ∂²g): the boosted hole then converges at first to second order only. One-sided differences converge at
+O(h v ∂²g): the boosted hole then converges at first to second order only. It is also **unstable at fine spacing, with the shift term too**.
+Runs to 50M on the card (three levels, h on the finest, r_ex = 1.5M following the horizon, the term with dissipation 0.5):
+
+| v | h | shift term | Result |
+|---|---|---|---|
+| 0.1 | 0.4M | yes; no (dissipation 0.1) | both complete 50M |
+| 0.1 | 0.2M | yes; no (dissipation 0.1) | not finite at t = 39M; 13M |
+| 0.1 | 0.1M | yes; no (dissipation 0.5) | not finite at t = 15M; 4M |
+| 0.05 | 0.1M | yes | not finite at t = 33M |
+| 0.02 | 0.1M | yes | not finite at t = 49M |
+| 0 | 0.1M | yes | completes 50M |
+
+One-sided differences converge at
 fourth order but grow on Kerr–Schild slices after ~10M (above). A treatment for moving holes (extrapolation along the
 surface normal, or coordinates in which the shift makes every axis an outflow direction at the surface, as in the
 harmonic-type gauges East & Ripley use) is the next step.
