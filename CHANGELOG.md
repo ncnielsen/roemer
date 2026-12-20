@@ -124,6 +124,7 @@ changed, so some fluid runs give different numbers (see Migrating from 0.9).
     can get more momentum than its energy allows), all the prolonged children of that parent cell take the minmod
     slopes, and if one still has none, the parent's value (`hydro::prolong_fallback`; the GPU's `fc_ghost_check`,
     `mh_ghost_check` and `fc_ghosts`). Conservative cell by cell; nothing changes where every child has primitives.
+    Known gap: the fall-backs are not counted in the fluid's diagnostics or the log.
   - The library's default is unchanged (`fluid_options::FluidOptions::new` keeps minmod, as for the atmosphere);
     `FluidOptions` has a new public field `prolongation` (`fluid_cells::Prolongation::{Minmod, Mc}`, re-exported as
     `fluid_options::Prolongation`) and the builder `with_prolongation`; `CellFluid` and `Fluid3d` a public field
