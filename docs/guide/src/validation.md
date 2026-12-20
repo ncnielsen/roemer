@@ -76,7 +76,7 @@ These were added in 0.10 (orders are log₂ of the error ratio per halving of th
 | | | robust stability (noise on flat space, T = 10) | no growth (×1.6–3.1 from t = 1 to 10) | bounded |
 | complex scalar field | `convergence_boson_star` | right-hand side on the exact stationary boson star, ∂ₜφ = iωφ, n = 41/61 | 3.81 | 4 |
 | | | massive Klein–Gordon plane wave, ω² = k² + 1 | 3.98 | 4 |
-| M1 neutrino transport | `m1::convergence_tests` | homogeneous sphere (Smit et al. 2000), error against the exact transport solution inside the sphere, Δx = 0.2/0.1 | 1.10 | 1 (the source jumps at the surface) |
+| M1 neutrino transport | `m1::convergence_tests` | homogeneous sphere (Smit et al. 2000), error against the exact transport solution inside the sphere, Δx = 0.2/0.1 | 1.12 | 1 (the source jumps at the surface) |
 | | | free-streaming pulse along an axis, 6–51 cells per width | 1.55, 1.60, 1.84 | 2 asymptotically (see below) |
 | | | oblique free-streaming pulse, n = (1, 1, 0)/√2, 2D | 1.53 | as along an axis: 1.55 |
 | mesh refinement | `convergence_refinement` | exact moving feature crossing a refined box, error on both levels, h0 = 0.4/0.2 | 2.60–3.68 (pre-asymptotic) | 2–4 |

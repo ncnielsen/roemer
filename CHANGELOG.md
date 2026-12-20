@@ -345,15 +345,15 @@ this release. Details: `studies/frontier-bns/README.md`.
   - `solver/tests/convergence_boson_star.rs`: the complex scalar field's right-hand side on the exact stationary
     boson star (∂ₜφ = iωφ, the port of Proca's test) 3.81, a massive Klein–Gordon plane wave 3.98, against 4.
   - `m1::convergence_tests`: the homogeneous sphere against the exact transport solution (inside the sphere, Δx =
-    0.2/0.1) 1.10 against 1, with the cells' volume fraction inside the sphere (three grids and self-convergence:
-    ignored, ~15 min); free-streaming pulses along an axis (1.55 → 1.84 from 6 to 51 cells per width, 2
+    0.2/0.1) 1.12 against 1, with the cells' volume fraction inside the sphere (three grids, ignored, ~15 min:
+    self-convergence 0.92 at κ = 2, and only 0.70 at κ = 10, whose radiating layer these grids do not resolve); free-streaming pulses along an axis (1.55 → 1.84 from 6 to 51 cells per width, 2
     asymptotically: the limiter takes the first-order flux at extrema) and oblique (1.53).
   - `solver/tests/convergence_refinement.rs`: the exact moving feature through a fixed refined box, measured
     on both levels as it crosses the box: 2.60–3.68 at h0 = 0.4/0.2 (pre-asymptotic on the fine level; asserted > 2.5)
     and 3.39–3.66 at h0 = 0.2/0.1 (ignored, ~20 min; asserted > 3).
   - `solver/tests/convergence_puncture.rs` (ignored; M/8 took 12 min on 4 threads under load, the M/16 run some
     hours on the laptop: for the 32-thread machine): a single moving puncture, M_irr at t = 15 M with finest M/8,
-    M/12, M/16, asserted order > 2.5 (the recorded run: 3.5).
+    M/12, M/16, asserted order > 2.5 (measured with the horizon on level 4: 3.62 from M/8 to M/16).
   - `gpu/src/convergence_tests.rs`: the Teukolsky wave (3.91), the Teukolsky wave through a refinement interface
     (5.00, the coarse grid pre-asymptotic) and an oblique free-streaming M1 pulse through a fluid box (1.48) on the
     GPU path, each also equal to the processor bit for bit on the coarser grid (emulated; on a card:
