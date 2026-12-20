@@ -294,18 +294,16 @@ fn bardeen_amplitude(ev: &CosmoEvolver, length: f64) -> f64 {
 /// fluid on flat space) do not make. The nonlinear part is O(Ψ_P³) relative after the projection on cos kx (Ψ_P = 10⁻⁸
 /// gives the same errors to four digits).
 ///
-/// **Fails with the fluid's present face interpolation** (19–20 Dec 2026, gate 0.11): the error converges to the closed
+/// **Failed with the former face interpolation** (19–20 Dec 2026, gate 0.11): the error converges to the closed
 /// form, but at second order. N = 12, 16, 24, 32, 48: relative errors 2.85e-3, 9.54e-4, 2.45e-4, 1.09e-4, 4.12e-5,
 /// orders 3.81, 3.35, 2.80, 2.41. Cause: the fluid's flux is a finite difference of face values in the conservative
 /// (Shu–Osher) form, where WENO reconstructs the primitive variables as if the point values were cell averages, but
-/// the metric is interpolated to the faces as point values, (−u₋₁ + 9u₀ + 9u₁ − u₂)/16 ([`super::fluid::midpoint4`]);
+/// the metric is interpolated to the faces as point values, (−u₋₁ + 9u₀ + 9u₁ − u₂)/16;
 /// the flux difference of point-interpolated values is g′ + (Δx²/24) g‴, second order in the metric's perturbation
 /// (p̄ ∂_i δ(α√γ) and the like). The Shu–Osher-consistent face value (−u₋₁ + 7u₀ + 7u₁ − u₂)/12 makes the flux
-/// difference the fourth-order centred derivative: with it (processor only, not committed here) this test gives orders
-/// 4.13, 4.13 (N = 12, 16, 24) and 4.11, 4.00 (N = 24, 32, 48); see `release_gate_0.11.md`. Ignored until the Author decides on the change (it changes
-/// the GPU kernel `rad_mid` too and the D33 numbers).
+/// difference the fourth-order centred derivative, now [`super::fluid::midpoint4`]: with it this test gives orders
+/// 4.13, 4.13 (N = 12, 16, 24) and 4.11, 4.00 (N = 24, 32, 48); see `release_gate_0.11.md`.
 #[test]
-#[ignore = "fails at second order with the present face interpolation of the metric; see the doc comment and release_gate_0.11.md"]
 fn scalar_mode_converges_to_the_radiation_era_potential() {
     const NS: [usize; 3] = [12, 16, 24];
     let gauge = CosmoGauge { h0: 2.0, mu_l: 4.0 };
