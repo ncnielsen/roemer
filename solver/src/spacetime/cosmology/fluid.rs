@@ -19,7 +19,7 @@
 //! component by component with WENO-Z5 — ideal weights d = (1/10, 6/10, 3/10), Jiang–Shu smoothness indicators β_r,
 //! τ₅ = |β₀ − β₂|, weights ŵ_r = d_r (1 + (τ₅/(β_r + ε))^p) with p = 2 and ε = 10⁻¹² (the papers' values; the
 //! Valencia fluid's `wenoz` uses p = 1, ε = 10⁻⁴⁰) — the right state by reflecting the stencil; χ, γ̃_ij, α and β^i
-//! are interpolated to the face with the fourth-order midpoint stencil (−u₋₁ + 9u₀ + 9u₁ − u₂)/16; the HLLE flux
+//! are interpolated to the face with (−u₋₁ + 7u₀ + 7u₁ − u₂)/12 (consistent with the flux difference; see [`midpoint4`]); the HLLE flux
 //! F̂ = [s₊F_L − s₋F_R + s₊s₋(U_R − U_L)]/(s₊ − s₋) with s₋ ≤ 0 ≤ s₊ bounding the relativistic acoustic speeds
 //! (c_s = 1/√3) of both states. A reconstructed state with ρ ≤ 0 or v² ≥ 1 falls back to its cell's value (first
 //! order; not reached in the tests). The update is −(F̂_{i+½} − F̂_{i−½})/Δx summed over the axes plus Q, whose
@@ -144,10 +144,13 @@ pub fn weno_z5(f: [f64; 5]) -> f64 {
     (a0 * p0 + a1 * p1 + a2 * p2) / (a0 + a1 + a2)
 }
 
-/// Fourth-order midpoint interpolation: the value half-way between u[1] and u[2] of u[0..4].
+/// The face value half-way between u[1] and u[2] of u[0..4] in the sense of the conservative (Shu–Osher) flux
+/// difference, as WENO reconstructs the fluid: (−u₋₁ + 7u₀ + 7u₁ − u₂)/12, whose difference over Δx is the fourth-order
+/// centred derivative. (The point-value midpoint (−1, 9, 9, −1)/16 made the fluid–gravity coupling second order:
+/// test K4.)
 #[inline]
 pub fn midpoint4(u: [f64; 4]) -> f64 {
-    (-u[0] + 9.0 * u[1] + 9.0 * u[2] - u[3]) / 16.0
+    (-u[0] + 7.0 * u[1] + 7.0 * u[2] - u[3]) / 12.0
 }
 
 /// The geometry a face needs: χ, γ̃_ij (6), α, β^i (3), interpolated to the face.

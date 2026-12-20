@@ -151,3 +151,117 @@ fn an_excised_black_hole_is_stable_in_the_modified_gauge() {
     assert!(late < 1.5 * early, "{early} {late}");
 }
 
+
+const EPS: f64 = 0.01;
+const AMP: f64 = 0.1;
+
+/// A smooth, horizonless, periodic metric that is not a solution: flat space plus ε times a different travelling
+/// wave in each of the ten components, depending on x, y and t. Only the initial data are taken from it.
+struct Lumpy {
+    eps: f64,
+}
+
+impl Spacetime for Lumpy {
+    fn metric(&self, t: f64, x: [f64; 3]) -> [f64; 10] {
+        let tau = 2.0 * std::f64::consts::PI;
+        let mut g = [-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0];
+        for (i, v) in g.iter_mut().enumerate() {
+            let c = i as f64;
+            let (kx, ky) = (1.0, if i % 2 == 0 { 1.0 } else { -1.0 });
+            *v += self.eps * (0.5 + 0.05 * c) * (tau * (kx * x[0] - ky * x[1]) + 0.7 * c - 0.3 * tau * t).sin() * (tau * x[1] + 0.4 * c).cos();
+        }
+        g
+    }
+}
+
+/// The lumpy metric with the scalar φ = A sin 2πx sin 2πy + ½A cos 2π(x + 2y), ∂_t φ = A cos 2π(x − y), in the
+/// modified gauge on the periodic unit square (n × n points, one in z), evolved with coupling λ to `t`.
+fn lumpy(n: usize, lambda: f64, t: f64) -> GhGrid {
+    let p = MghParams::default();
+    let k = SgbKernel { lambda, params: p, velocity: [0.0; 3] };
+    let st = Lumpy { eps: EPS };
+    let a = AMP;
+    let tau = 2.0 * std::f64::consts::PI;
+    let h = 1.0 / n as f64;
+    let mut g = GhGrid::new_box([n, n, 1], h).with_fields(flat());
+    g.fill_with(|x, row| {
+        let phi = a * (tau * x[0]).sin() * (tau * x[1]).sin() + 0.5 * a * (tau * (x[0] + 2.0 * x[1])).cos();
+        row.copy_from_slice(&fields(&st, 0.0, x, [phi, a * (tau * (x[0] - x[1])).cos()], p.a_tilde));
+    });
+    let steps = (t / (0.25 * h)).round() as usize;
+    for _ in 0..steps {
+        g.step_kernel_with(t / steps as f64, &k, 0.0, |_, _| {});
+    }
+    g
+}
+
+/// The largest |𝒢| and |φ| on a grid, 𝒢 with the second time derivatives the system gives.
+fn largest_gauss_bonnet(g: &GhGrid, lambda: f64) -> (f64, f64) {
+    let k = SgbKernel { lambda, params: MghParams::default(), velocity: [0.0; 3] };
+    let [nx, ny, _] = g.dims();
+    let (mut gb, mut phi) = (0.0f64, 0.0f64);
+    for ix in 0..nx {
+        for iy in 0..ny {
+            let u = g.at(ix, iy, 0);
+            let d = g.point_derivs(ix, iy, 0, PHI + 1);
+            let mut j = k.jet(u, &d);
+            let x = second_time_derivatives(&j, lambda, 0.0, &k.params).unwrap();
+            for (c, &(a, b)) in super::equations::PAIRS.iter().enumerate() {
+                j.ddg[0][0][a][b] = x[c];
+                j.ddg[0][0][b][a] = x[c];
+            }
+            j.ddphi[0][0] = x[10];
+            gb = gb.max(super::equations::curvature(&j).gauss_bonnet().0.abs());
+            phi = phi.max(u[PHI].abs());
+        }
+    }
+    (gb, phi)
+}
+
+/// The largest difference of g_ab and φ between grid c and grid f with twice its points, at the coarse points, of
+/// (c − c0) − (f − f0) when the grids without the coupling are given (the coupling's part of the solution).
+fn coarse_difference(c: &GhGrid, f: &GhGrid, zero: Option<(&GhGrid, &GhGrid)>) -> f64 {
+    let [n, _, _] = c.dims();
+    let mut m = 0.0f64;
+    for ix in 0..n {
+        for iy in 0..n {
+            let (a, b) = (c.at(ix, iy, 0), f.at(2 * ix, 2 * iy, 0));
+            for k in 0..=PHI {
+                let z = zero.map_or(0.0, |(c0, f0)| c0.at(ix, iy, 0)[k] - f0.at(2 * ix, 2 * iy, 0)[k]);
+                let v = a[k] - b[k] - z;
+                assert!(v.is_finite());
+                m = m.max(v.abs());
+            }
+        }
+    }
+    m
+}
+
+/// D30, the coupling on: self-convergence of the full sGB system at λ = 0.002 L² (L = 1, the box) on a smooth,
+/// horizonless, constraint-violating configuration: a 2D lumpy metric (ε = 0.01 in every component, depending on x,
+/// y and t) with a scalar of amplitude 0.1, periodic, to t = 0.5 L, at n = 16, 32, 64 (h = L/16 to L/64). The data
+/// exercise every coupling term: 𝒢 is nonzero (max |𝒢| ≈ 9 L⁻⁴ at t = 0: the curvature is not that of a plane wave,
+/// whose invariants vanish) and drives φ, and the Gauss–Bonnet terms of the metric equation, linear in the curvature
+/// times ∇∇φ, enter at order ε A λ. Weak coupling: λ|∇∇φ| ≈ 0.02. Two orders are measured from
+/// Q = |u_h − u_{h/2}| / |u_{h/2} − u_{h/4}| → 2⁴, max over g_ab and φ at the coarse points: that of the solution, and
+/// that of the coupling's part of it, u(λ) − u(0) (the same runs at λ = 0 subtracted), so that the order is the
+/// coupled terms' own and not hidden behind the λ = 0 system's error.
+#[test]
+fn coupled_system_self_converges_at_fourth_order() {
+    let lambda = 0.002;
+    let (t, ns) = (0.5, [16usize, 32, 64]);
+    let (gb, phi) = largest_gauss_bonnet(&lumpy(32, lambda, 0.0), lambda);
+    let g: Vec<GhGrid> = ns.iter().map(|&n| lumpy(n, lambda, t)).collect();
+    let g0: Vec<GhGrid> = ns.iter().map(|&n| lumpy(n, 0.0, t)).collect();
+    let d = [coarse_difference(&g[0], &g[1], None), coarse_difference(&g[1], &g[2], None)];
+    let dc = [coarse_difference(&g[0], &g[1], Some((&g0[0], &g0[1]))), coarse_difference(&g[1], &g[2], Some((&g0[1], &g0[2])))];
+    let effect = g[2].raw().chunks(NF).zip(g0[2].raw().chunks(NF)).flat_map(|(x, y)| (0..=PHI).map(move |k| (x[k] - y[k]).abs())).fold(0.0, f64::max);
+    let (order, order_c) = ((d[0] / d[1]).log2(), (dc[0] / dc[1]).log2());
+    println!(
+        "sGB coupled, lambda = {lambda}: max |G| = {gb:.3e}, max |phi| = {phi:.3e} at t = 0; solution: differences {:.3e} {:.3e}, Q = {:.2}, order {order:.2}; coupling's part u(lambda) - u(0): size {effect:.3e}, differences {:.3e} {:.3e}, Q = {:.2}, order {order_c:.2}",
+        d[0], d[1], d[0] / d[1], dc[0], dc[1], dc[0] / dc[1]
+    );
+    assert!(gb > 1.0, "{gb}");
+    assert!(effect > 50.0 * dc[1], "{effect} {dc:?}");
+    assert!(order >= 3.5 && order_c >= 3.5, "{d:?} {dc:?}");
+}

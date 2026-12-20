@@ -216,6 +216,20 @@ Each module is checked on cheap problems with known answers (tests in `cosmology
 | K2 | a linear tensor mode on that universe, h₊ = ε j₀(kτ) cos kx (the radiation-era solution of h″ + 2ℋh′ + k²h = 0), ε = 10⁻⁶, kτ from 7.9 to 14.1 | N = 10, 14, 20 (and 12, 24) | max \|h₊ − ε j₀ cos kx\|/ε: 3.1e-4, 8.4e-5, 2.0e-5 (1.5e-4, 9.8e-6) | 3.91, 3.98 (3.97) | 4 |
 | C2 | the radiation universe from a = 1 to 100 with the papers' Hubble-limited step | C_H = 0.01, 0.005 | \|ρa⁴/ρ₀ − 1\| 1.4e-5, 8.7e-7 (BSSN) | 3.99 (BSSN and Z4c) | 4 |
 | C3 | a linear sound wave in the radiation fluid (flat space) | N = 16, 32, 64 | 2.8e-4, 8.8e-6, 6.1e-7 | 4.96, 3.86 | 4 |
+| K4 | the linear scalar (density) mode in the radiation era, the gauge-invariant Bardeen potential Ψ = 3Ψ_P (sin x − x cos x)/x³, x = kτ/√3 (Piattella, *Lecture Notes in Cosmology*, Eq. 10.69), Ψ_P = 10⁻⁶, x from 1.81 to 10.9; data in Newtonian gauge on the first slice, Ψ = ψ + ℋE′ measured in the code's zero-shift gauge | N = 12, 16, 24, 32, 48 | max \|Ψ − closed form\|/Ψ_P: 2.85e-3, 9.54e-4, 2.45e-4, 1.09e-4, 4.12e-5 | **3.81, 3.35, 2.80, 2.41: second order** (ignored test; see below) | 4 |
+
+**K4 fails: the fluid–gravity coupling converges at second order.** K1, K2, C2 and C3 never perturb the metric
+inside the fluid's flux; K4 does, and the error, though it converges to the closed form, falls at second order. The
+fluid's flux difference is in the conservative (Shu–Osher) form: WENO reconstructs (ρ, v^i) at the faces as if the
+point values were cell averages, but χ, γ̃_ij, α, β^i are interpolated to the faces as point values,
+(−u₋₁ + 9u₀ + 9u₁ − u₂)/16. The difference of point-interpolated face values over Δx is g′ + (Δx²/24)g‴: a
+second-order error in every term where the metric's perturbation enters the flux (p̄ ∂_i δ(α√γ) and the like). With
+the Shu–Osher-consistent face value (−u₋₁ + 7u₀ + 7u₁ − u₂)/12, whose flux difference is the fourth-order centred
+derivative, K4 converges at fourth order (processor only, not adopted yet): orders 4.13, 4.13 (N = 12, 16, 24)
+and 4.11, 4.00 (N = 24, 32, 48: 1.50e-4, 4.60e-5, 9.09e-6). Whether to change the stencil (CPU and GPU kernels, then the D33 runs again) is the
+Author's decision; the papers interpolate the metric to the faces "at fourth order" (SM Eqs. S12–S13, as read for this module), which does not say in which sense. The 22 % excess of the reduced-size
+SIGW test over second order, which falls at about second order in Δx (`sigw_excess_is_truncation`), may be the same
+error; not checked.
 
 Dust (a ∝ t^{2/3}) is not tested: the fluid is p = ρ/3 only (see "Not yet").
 

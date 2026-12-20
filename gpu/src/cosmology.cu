@@ -96,7 +96,7 @@ __device__ bool rad_physical(const double* q, const double* g) {
 }
 
 __device__ __forceinline__ double rad_mid(const double* u, long q, long s) {
-    return (-u[q - s] + 9.0 * u[q] + 9.0 * u[q + s] - u[q + 2 * s]) / 16.0;
+    return (-u[q - s] + 7.0 * u[q] + 7.0 * u[q + s] - u[q + 2 * s]) / 12.0;
 }
 
 // cosmology::fluid::face_flux for the face between padded points b and b + s (s: the axis' point stride)
