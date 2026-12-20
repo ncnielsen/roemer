@@ -215,7 +215,7 @@ A run file that uses an extension's pieces (its initial data, tables or observer
 registry, `runfile::parse_with(text, &registry)`, and run with `RunOptions::default().registry(registry)`; the
 registry also checks and describes the file (`registry.validate(&rf)`, `registry.describe(&rf)`). `runfile::parse`
 and the runner's functions without one know the built-in pieces. See
-[Extending the software](extensions.md#pieces-of-format-2-run-files-the-registry).
+[Extending the software](extensions.md#pieces-of-run-files-the-registry).
 
 ## Errors
 

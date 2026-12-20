@@ -6,6 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-20
+
+Magnetic fields, neutrinos, tabulated nuclear equations of state, FUKA initial data, boson and Proca stars. Inside, one run loop, one
+checkpoint format, a registry of run-file pieces, one error type and a library grouped into modules. The new physics
+modules have convergence tests on problems with known answers (guide, *What the tests guarantee*).
+
+**This release failed two of the five criteria of its own reproduction test.** The coarse run of a published
+magnetised neutron-star merger merges too late (G2), and its magnetic energy neither grows as much nor becomes as
+large as the paper's (G4). A follow-up test of a single magnetised star failed the rule fixed for it beforehand. The
+software is published with these failures stated, not resolved: read **Known limitations** below before you use the
+magnetic fields for science.
+
+Many interfaces changed. Run files of format 2 and checkpoints of 0.9 still work; two defaults of the fluid's numerics
+changed, so some fluid runs give different numbers (see Migrating from 0.9).
+
 ### Breaking
 - **Module groups and a prelude** (interface cleanup B9): the core crate's 50 top-level modules are grouped into
   seven, the files moved with their history. `use numerical_relativity::prelude::*;` brings the common types
@@ -105,6 +120,11 @@ All notable changes are recorded here. The format follows
   refluxing and ∫ D, ∫ D Y_e, S_i, τ stay exact to round-off) and positive (no child below the smallest
   neighbour). The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. Fluids on one
   level are unaffected. `[fluid] prolongation = "minmod"` gives the earlier numerics bit for bit.
+  - Where a child cell has no primitives (D, S_i and τ are prolonged one by one, and at a moving star's surface a child
+    can get more momentum than its energy allows), all the prolonged children of that parent cell take the minmod
+    slopes, and if one still has none, the parent's value (`hydro::prolong_fallback`; the GPU's `fc_ghost_check`,
+    `mh_ghost_check` and `fc_ghosts`). Conservative cell by cell; nothing changes where every child has primitives.
+    Known gap: the fall-backs are not counted in the fluid's diagnostics or the log.
   - The library's default is unchanged (`fluid_options::FluidOptions::new` keeps minmod, as for the atmosphere);
     `FluidOptions` has a new public field `prolongation` (`fluid_cells::Prolongation::{Minmod, Mc}`, re-exported as
     `fluid_options::Prolongation`) and the builder `with_prolongation`; `CellFluid` and `Fluid3d` a public field
@@ -193,8 +213,8 @@ All notable changes are recorded here. The format follows
 - `runfile::RunFile` has a new public field, `sections` (the extensions' top-level tables; empty without
   extensions): code that builds a `RunFile` with every field named must add it. Its `Debug` form is unchanged for
   files without such tables.
-- `runfile::KeyType` moved to `registry::KeyType` (re-exported from `runfile`), is `#[non_exhaustive]` and has three
-  more variants (`Bool`, `Table`, `Tables`): a `match` on it needs a wildcard arm. `runner::RunOptions` has a new field,
+- `runfile::KeyType` moved to `registry::KeyType` (re-exported from `runfile`), is `#[non_exhaustive]` and has four
+  more variants (`Bool`, `Table`, `Tables`, `Any`): a `match` on it needs a wildcard arm. `runner::RunOptions` has a new field,
   `registry` (it is `#[non_exhaustive]`, so only code inside the crate is affected).
 - `run::systems::{vacuum_tree, point_star, fluid_tree}::observers` take one more argument: the extensions'
   observers of the run (`Vec::new()` for none).
@@ -202,12 +222,16 @@ All notable changes are recorded here. The format follows
   form is unchanged for LORENE), `lorene::LoreneInfo` one, `fuka`, and `lorene::Sample` two, `p` (the pressure the
   fluid starts with) and `ye`: code that builds them with every field named must add them. LORENE's runs, their
   results and their checkpoint identities are unchanged.
+- `runfile::EvolutionSpec` has one more new public field, `gpu_memory` (`[device] out_of_core` and
+  `memory_budget_gb`, see Added): code that builds it with every field named must add it. With `mhd`, `prolongation`,
+  `prolongation_given` and `failed_recovery_given` (above and below) it has five new fields in all.
 - `run::Ending` has a new variant, `EndedByObserver` (a run an observer ended, see Added): a `match` on it needs
   the arm.
 - Tabulated equations of state (0.10 step 2, the port of feat/tabulated-eos): `eos::Eos` has a new variant,
   `Tabulated` (a `match` on it needs the arm); `runfile::EosSpec` has a new public field, `table` (code that builds it
   with every field named adds `table: None`; its `Debug` form, part of the 0.9 checkpoint identity, is unchanged
-  without a table); `fluid3d::Tov` has a new public field, `table`. `[fluid.eos] kind` accepts `"tabulated"`, and
+  without a table); `fluid3d::Tov` has two new public fields, `table` and
+  `isentrope` (hot stars, see Added). `[fluid.eos] kind` accepts `"tabulated"`, and
   the message for another kind names both. A star with a tabulated EOS runs on the cell-centred fluid also on one
   level (`runner::refined_fluid_run`); its checkpoints carry the sections `fluid.dye`, `fluid.ye` and `fluid.temp`,
   and the table is one of the checkpoint identity's inputs (size and SHA-256: a changed table refuses resume and
@@ -230,9 +254,8 @@ All notable changes are recorded here. The format follows
   (`check(..., data=True)` does, as `roemer check --data`), and a run that needs more memory than the machine has is
   a warning, not a layout. Errors are `RoemerError` and its subclasses: `RunFileError` and `DeviceError` (both
   `ValueError`), `InitialDataError`, `CheckpointError` and `RunError` (all `RuntimeError`), `OutputError` and
-  `WaveformError` (`ValueError`), so code that caught the 0.9 classes keeps working. Until the core's error type
-  (review B5) the kind of a failed run is read from its message (a checkpoint's path or "checkpoint", the initial
-  data's section or the data file's hint, the GPU device); the rest is `RunError`. An unknown initial-data kind is
+  `WaveformError` (`ValueError`), so code that caught the 0.9 classes keeps working. The class of a failed
+  run follows the core's error kind (see *One error type* above); the rest is `RunError`. An unknown initial-data kind is
   now a `RunFileError` (`ValueError`) when the file is read, no longer a `RuntimeError` of the run (the 0.10 reader).
   - The run file is a path or text: `check(path)` / `check(text=...)`, `run(path, ...)` / `run(text=..., name=...)`
     (default name `"run"`). A string as the first argument that holds the text (a newline, or an `=` and no such
@@ -244,6 +267,103 @@ All notable changes are recorded here. The format follows
     boson and Proca stars, FUKA data, tabulated equations of state and `[neutrinos]` check and run from Python, a run
     passes the registry to the run loop (`roemer::cli::run_format_2_with`), the reader's notes are progress lines, and
     a GPU file on a machine without a GPU is a warning of `check`.
+- **`runner::RunOptions` takes one GPU backend**, `RunOptions::backend` (the trait `runner::Backend` with
+  `star`, `tree` and `fluid_tree`, each given the processor objects and the run file; interface review B3), in place of
+  the three function-pointer fields `star_gpu`, `refined_gpu` and `refined_fluid_gpu` and their factory types
+  (`StarStepperFactory`, `RefinedStepperFactory`, `RefinedFluidStepperFactory`). `RunOptions` is `#[non_exhaustive]`:
+  build it from `RunOptions::default()` with the setters `checkpoint_minutes`, `stop_after_steps`, `backend`,
+  `tagger` and `branch_from`. The GPU crate exports `GpuBackend` (and `gpu_options()`, the default options with it)
+  in place of the free functions `star_stepper`, `refined_stepper`, `tree_stepper` and `fluid_tree_stepper`.
+- **Checkpoints have a new format, which 0.9 cannot read**: the 0.10 container (`checkpoint`) for every run, `<out>/checkpoints/<name>.ckpt` (and
+  `Simulation`'s path), written atomically with fsync, the previous one kept as `.prev`; a damaged current file falls
+  back to `.prev` (the runners did not before). The header holds the identity (version 2, with the input files'
+  hashes: a changed LORENE file refuses resume and branch, review 1.14), the clock and the lineage (`started_by`,
+  `resumed_by`, `branched_from`); the control state the 0.9 refined loop kept in output attributes (`horizon_centres`,
+  `excision_radius`, `branch_t0`, `fluid_budget_pending`, review 5.7) is in sections now, and the attributes
+  `horizon_centres` and `excision_radius` are still written for people. Checkpoints of 0.9 (NRCKPT02–05, NRCKFL01,
+  NRCKFT01, Simulation v3) still resume (identity version 1, through `checkpoint::legacy`, for the 0.10 series); the
+  first resume keeps the old file as `<name>.ckpt.v09`, because 0.9 cannot read the new format. Code
+  that read the old files directly must change.
+
+### Migrating from 0.9
+- **Run files:** nothing has to change. Format-2 files are read as before; `roemer upgrade FILE...` rewrites them in
+  format 3, comments kept.
+- **The numbers of 0.9 again:** for a fluid run, write `failed_recovery = "atmosphere"` under `[fluid.atmosphere]`, and
+  on refined grids also `prolongation = "minmod"` under `[fluid]`. The two together give 0.9's numerics bit for bit.
+- **Checkpoints of 0.9 resume**, with the treatments they were started with; the first resume keeps the old file as
+  `<name>.ckpt.v09`. There is no way back: 0.9 cannot read a checkpoint written by 0.10. Finish a run with 0.9 if you
+  may need 0.9 for it again.
+- **Rust:** start with `use numerical_relativity::prelude::*;`. The old module paths compile in 0.10 and go in 0.11
+  (the compiler does not warn about them: use the table above). Errors are `numerical_relativity::Error`; `?` in a
+  function that returns `Result<_, String>` still works. Build gauges with `Z4cParams::default().with_lapse(..)
+  .with_shift(..)`, fluids with `FluidOptions::new(eos, rho_atm)`, and run options from `RunOptions::default()` with
+  its setters; the GPU is `numerical_relativity_gpu::gpu_options()`.
+- **Extensions:** an extension that reads its own files usually needs only the new error type and module paths. One
+  that adds initial data, matter or measurements to ordinary runs can now register them (`Extension::register`).
+- **Python:** `nr.check(path)` returns a `Check` (`str(c)` is the old text); pass a file's text as `text=...`, and give
+  `nr.waves` the loaded results. The old forms work until 0.11 with a `DeprecationWarning`.
+
+### Known limitations
+The release's reproduction test is the coarse run (finest spacing 369 m; the paper's are 223 m and 177 m) of model
+0000 of Wen et al. 2026, arXiv:2605.30548: two neutron stars of 1.35 M☉ with a nuclear table, magnetic fields and
+neutrinos. The five criteria were fixed before the run. They are judged on the whole run, to 29.4 ms
+after the merger. The run was made with a development build (git 381255d), not with the released code;
+that build still used the `minmod` prolongation on refined grids.
+
+| | Criterion | Found | Result |
+|---|---|---|---|
+| G1 | stable, no horizon, constraints bounded | so to the end of the window | pass |
+| G2 | merger at 17.6 ± 0.5 ms, after 5–6 orbits | 18.85 ms, 6.8 orbits | **FAILED** |
+| G3 | f₂ = 2.84 ± 0.10 kHz | 2.828 kHz | pass |
+| G4 | magnetic energy grows at least ×4 within 3 ms of the merger, to 0.7–6 × 10⁵⁰ erg at 4 ms | ×2.8; 1.2 × 10⁴⁹ erg | **FAILED** |
+| G5 | neutrino luminosity within a factor 2 of the paper's at 10 and 25 ms; the species in the paper's order at the end | 3.5 × 10⁵³ erg/s at 10 ms (paper 3–4 × 10⁵³), 2.25 × 10⁵³ at 25 ms (2.5 × 10⁵³); the paper's order | pass |
+
+- **G2, the merger is late. The cause is not established.** In the paper, too, the lower of its two resolutions merges
+  later, so the sign of our difference is what low resolution would give. Nothing more than the sign has been shown:
+  no finer run of ours has been made.
+- **G4, the magnetic energy is wrong in growth and in size.** It falls 6.6 times during the inspiral, where the paper's
+  stays nearly constant, and at 4 ms after the merger it is about 6 times below the lower end of the accepted range.
+  No error has been found in the code; that is not proof that there is none.
+- **The follow-up test failed as well.** A single magnetised star at rest, on two grids, was to show that the loss
+  shrinks with resolution at an order of at least 1.5. At 2.5 ms it lost 24.2 % (369 m) and 21.5 % (221 m): order 0.22.
+  By the rule fixed before the runs this means "suspect the code". The diagnosis made since
+  (`studies/frontier-bns/results/emag_diagnosis/README.md`) finds two causes for most of this loss: work, because the
+  initial field is not in balance with the star and its force sets the matter in motion, and numerical diffusion at
+  the start, which does converge. The rule had assumed there would be no such work.
+- **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
+  stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
+  gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: that run was
+  started on 20 December 2026 and has no result yet.
+- **The single star with the cut-off 0.04** (the same two grids, 369 m and 221 m; peak field at t = 0: 3.6 × 10¹⁶ G on
+  both) lost 6.5 % and 7.1 % of its magnetic energy by 2.5 ms, where 0.4 gave 24.2 % and 21.5 %. That meets the
+  condition set before the runs for this release (at most 12 % and 11 %, and the paper's peak field within 5 %). The
+  loss does **not** shrink with resolution here either: the finer grid loses slightly more. It is smaller, not gone,
+  and it says nothing yet about the binary (`studies/frontier-bns/results/emag_pcut004/`).
+- **FUKA data with a nuclear table can be refused at the import.** The check of FUKA's pressure against the table's can
+  report up to a few per cent at single points next to a kink of the table, and stop with "not the same equation of
+  state", as it does for the merger study's own data. If ε agrees (the message says so), set `[initial_data]
+  eos_tolerance = 0.05`. The check only compares: the evolution takes the pressure from its own table.
+- **A fast, compact star crossing a box's edge can still stop the run.** The new default prolongation falls back where a
+  cell has no primitives (see Breaking), but this isn't a guarantee. An independent review found runs that stop: a
+  compact star at v = 0.15 with a low floor (`rho_atm` about 1e-12), where `prolongation = "minmod"` runs, and stars
+  at v = 0.45 to 0.6, where minmod mostly stops as well. If a run ends with "con2prim did not converge" at a box's
+  edge, try `[fluid] prolongation = "minmod"`.
+- **Collisions of boson stars are not validated, and the coarse run file fails.** On 20 December 2026
+  `benchmarks/runs/boson_stars/head_on_soli_adjusted.toml` (finest spacing 0.35, about 11 times coarser than the
+  published run it follows) lost its boson number by t = 63 and stopped with a non-finite state at t = 100.8 of 400.
+  One such star alone, moving at v = 0.1 on the same spacing, does the same, so the collision is not the cause. The
+  grid is: at a spacing of 0.233 the lone star loses 0.12 % of its boson number by t = 42, against about 3 % at 0.35.
+  A comparison at the published run's own resolution is planned for 0.12. These runs used the development branch of 0.11, not this release's program.
+  What has been tested of boson stars is their equilibrium and the field equations.
+
+**The release integration test passes** (RTX 4090, 20 December 2026; log `benchmarks/regression/logs/release_0.10.0.log`):
+all 17 quantities are within tolerance. The star collapse (7) and the head-on of two black holes (3) equal their
+references in every digit; the binary R1 (7) differs by at most 2.1 × 10⁻¹⁰ (allowed 10⁻⁵).
+
+What this means for you: the magnetic-field module passes its tests against exact solutions, but its one full
+comparison with a published magnetised merger failed. Do not rely on the magnetic energy of a merger computed with
+this release. Details: `studies/frontier-bns/README.md`.
+
 ### Added
 - **Convergence tests on problems with known answers (D30, the convergence audit's gaps 2, 3, 5, 6, 8, 9)**, regular
   unless noted, orders measured on 4 threads (guide, "What the tests guarantee"):
@@ -254,15 +374,15 @@ All notable changes are recorded here. The format follows
   - `solver/tests/convergence_boson_star.rs`: the complex scalar field's right-hand side on the exact stationary
     boson star (∂ₜφ = iωφ, the port of Proca's test) 3.81, a massive Klein–Gordon plane wave 3.98, against 4.
   - `m1::convergence_tests`: the homogeneous sphere against the exact transport solution (inside the sphere, Δx =
-    0.2/0.1) 1.10 against 1, with the cells' volume fraction inside the sphere (three grids and self-convergence:
-    ignored, ~15 min); free-streaming pulses along an axis (1.55 → 1.84 from 6 to 51 cells per width, 2
+    0.2/0.1) 1.12 against 1, with the cells' volume fraction inside the sphere (three grids, ignored, ~15 min:
+    self-convergence 0.92 at κ = 2, and only 0.70 at κ = 10, whose radiating layer these grids do not resolve); free-streaming pulses along an axis (1.55 → 1.84 from 6 to 51 cells per width, 2
     asymptotically: the limiter takes the first-order flux at extrema) and oblique (1.53).
   - `solver/tests/convergence_refinement.rs`: the exact moving feature through a fixed refined box, measured
     on both levels as it crosses the box: 2.60–3.68 at h0 = 0.4/0.2 (pre-asymptotic on the fine level; asserted > 2.5)
     and 3.39–3.66 at h0 = 0.2/0.1 (ignored, ~20 min; asserted > 3).
   - `solver/tests/convergence_puncture.rs` (ignored; M/8 took 12 min on 4 threads under load, the M/16 run some
     hours on the laptop: for the 32-thread machine): a single moving puncture, M_irr at t = 15 M with finest M/8,
-    M/12, M/16, asserted order > 2.5 (the recorded run: 3.5).
+    M/12, M/16, asserted order > 2.5 (measured with the horizon on level 4: 3.62 from M/8 to M/16).
   - `gpu/src/convergence_tests.rs`: the Teukolsky wave (3.91), the Teukolsky wave through a refinement interface
     (5.00, the coarse grid pre-asymptotic) and an oblique free-streaming M1 pulse through a fluid box (1.48) on the
     GPU path, each also equal to the processor bit for bit on the coarser grid (emulated; on a card:
@@ -273,8 +393,8 @@ All notable changes are recorded here. The format follows
   gaps 1, 4, 7, 10 and 13; D31 for the TOV star). Regular tests, each asserting the measured order (orders and
   findings in the guide's chapter "What the tests guarantee"):
   - the production 3D fluid updates on an oblique density wave (`Fluid3d`, `FluidTree` on one level and through a
-    refined box; MC 2.1, WENO-Z 5.3–5.9; through a refined box WENO-Z only 1.47, a finding: the minmod-limited ghost
-    prolongation) and Michel accretion onto a Schwarzschild black hole in Kerr–Schild coordinates (spacetime fixed,
+    refined box; MC 2.1, WENO-Z 5.3–5.9; through a refined box WENO-Z gave only 1.47 with the minmod-limited ghost
+    prolongation, a finding, fixed in this release: 2.21, see Fixed) and Michel accretion onto a Schwarzschild black hole in Kerr–Schild coordinates (spacetime fixed,
     hydro-excision; 2.04);
   - GRMHD: the circularly polarised Alfvén wave along (1, 2, 0)/√5, periodic in 2D and on the refinement tree in 3D;
   - the tabulated EOS on synthetic tables that trilinear interpolation does not reproduce exactly (interpolation and
@@ -432,7 +552,7 @@ All notable changes are recorded here. The format follows
   refined levels. A changed horizon observer of a branch keeps the original's horizon radius and centre at its place,
   and the excised region always carries over (review 1.13: before, a branch that changed its horizon observer ran
   without excision until that observer's next output).
-- Automatic checks on GitHub (`.github/workflows/ci.yml`, review 5.8), on every push and pull request: the CPU test
+- Automatic checks on GitHub (`.github/workflows/ci.yml`, review 5.8), for version tags and pull requests, weekly and by hand: the CPU test
   suite (release build, the Python crate excepted, split into five jobs that run side by side so the suite takes
   about a quarter of its hour), clippy (report-only: errors fail, the existing warnings are counted in the job
   summary) and the user guide's `mdbook build`.
@@ -485,8 +605,8 @@ All notable changes are recorded here. The format follows
   (emulated: GF16 EOS values, GF17 a table star on two levels coupled and Cowling, GR23 Y_e across a refined box
   with refluxing). The other equations of state are unchanged bit for bit (`Eos::Tabulated`, `Tabulated`,
   `Table`, `Eos::enthalpy_t`, `CellFluid::dye`/`ye`/`temp`, `FluidTree::set_ye`/`total_ye`,
-  `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. Not yet:
-  LORENE/FUKA or XCTS data with a table, Y_e and T in the `fields` output.
+  `Table::write_stellarcollapse`). Guide: "Tabulated nuclear equations of state" in the fluids chapter. FUKA
+  data with a table: below. Not yet: LORENE or XCTS data with a table, Y_e and T in the `fields` output.
 - Neutrino leakage (roadmap 0.10, the source layer of the M1 transport): `[neutrinos] scheme = "leakage"` (keys
   `sweeps`, `initial_sweeps`, `initial_tolerance`, `diffusion_factor`, `processes`) with a tabulated EOS, and the
   `neutrinos` observer (L, N and mean energy of ν_e, ν̄_e, ν_x). `[neutrinos]` is a built-in table of the extension
@@ -662,29 +782,10 @@ All notable changes are recorded here. The format follows
   `FukaInfo::version`; `fuka::N_SCALARS` is 27. Test: `fuka::tests::fuka_origin_follows_the_exporter_version`. The
   frontier study's data recipe builds and runs FUKA 3.0 by default (`FUKA_VERSION` in `env.sh`; 2.4.5 with
   `FUKA_VERSION=2`).
-- Checkpoints are now the 0.10 container (`checkpoint`) for every run: `<out>/checkpoints/<name>.ckpt` (and
-  `Simulation`'s path), written atomically with fsync, the previous one kept as `.prev`; a damaged current file falls
-  back to `.prev` (the runners did not before). The header holds the identity (version 2, with the input files'
-  hashes: a changed LORENE file refuses resume and branch, review 1.14), the clock and the lineage (`started_by`,
-  `resumed_by`, `branched_from`); the control state the 0.9 refined loop kept in output attributes (`horizon_centres`,
-  `excision_radius`, `branch_t0`, `fluid_budget_pending`, review 5.7) is in sections now, and the attributes
-  `horizon_centres` and `excision_radius` are still written for people. Checkpoints of 0.9 (NRCKPT02–05, NRCKFL01,
-  NRCKFT01, Simulation v3) still resume (identity version 1, through `checkpoint::legacy`, for the 0.10 series); the
-  first resume keeps the old file as `<name>.ckpt.v09`, because 0.9 cannot read the new format. **Breaking** for
-  anyone who read the old files directly: 0.9 cannot resume a checkpoint written by 0.10.
 - The `timing` attribute of vacuum runs counts the regridding time once (0.9 added it twice).
-- **Breaking:** `runner::RunOptions` takes one GPU backend, `RunOptions::backend` (the trait `runner::Backend` with
-  `star`, `tree` and `fluid_tree`, each given the processor objects and the run file; interface review B3), in place of
-  the three function-pointer fields `star_gpu`, `refined_gpu` and `refined_fluid_gpu` and their factory types
-  (`StarStepperFactory`, `RefinedStepperFactory`, `RefinedFluidStepperFactory`). `RunOptions` is `#[non_exhaustive]`:
-  build it from `RunOptions::default()` with the setters `checkpoint_minutes`, `stop_after_steps`, `backend`,
-  `tagger` and `branch_from`. The GPU crate exports `GpuBackend` (and `gpu_options()`, the default options with it)
-  in place of the free functions `star_stepper`, `refined_stepper`, `tree_stepper` and `fluid_tree_stepper`.
 - Vacuum runs on the GPU: per-step observers that need all boxes (`Need::All`, also what two per-step observers on
   different levels combine to) now get every box copied back at every step; before, only a single level's request
   was served between observations (no built-in observer asked for more, so every output is unchanged).
-
-### Removed
 
 ### Fixed (a claim in the documentation)
 - **The TOV star's F-mode test: the reference and the fit corrected, no solver change.** With the spacetime fixed the star's linear mode is 2.686 kHz
@@ -709,6 +810,10 @@ All notable changes are recorded here. The format follows
   them (`convergence::wave_tree`, `wave_error_tree`, `EntropyWave::cell_mean`): with centre values the restriction
   (the mean of eight children) is itself an O(h²) step and set the order whatever the prolongation (1.68–1.83 for
   every prolongation tried). Measured: WENO-Z 2.21 (asserted above 1.8), MC 2.19 (was 2.11).
+- Refined fluids: a star moving across a box's edge could stop in its first step with the MC prolongation; in the case
+  found it no longer does ("con2prim
+  did not converge"; found before the release by the GPU test of a moving star's collapse, GF10, in which the processor
+  failed as well). See the fall-back under Breaking.
 - GPU: the cell a failed primitive recovery names ("con2prim failed inside the matter …, first at (x, y, z)") is
   now the one the processor names on a real card too. The kernels kept whichever failing thread wrote first, so a
   card running cells in parallel could name another failing cell than the processor and the emulator, which meet
@@ -731,8 +836,6 @@ All notable changes are recorded here. The format follows
   evolution is unchanged: it starts on the table's own cold pressure and β-equilibrium Y_e, as before.
   `RawFuka::synthetic_binary` with `grhayl_eos_tabulated` and a table writes p, ε and Y_e as FUKA computes them.
   The frontier study's run files are back at `eos_tolerance = 0.01`; its README records the finding.
-
-### Changed
 
 ## [0.9.3] — 2026-12-17
 

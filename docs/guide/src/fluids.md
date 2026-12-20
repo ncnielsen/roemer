@@ -112,7 +112,7 @@ the residual can keep it just above the stricter test (see the blast waves under
 
 ## Tabulated nuclear equations of state
 
-*New in 0.10 (in development).*
+*Since release 0.10.*
 
 Hot, neutron-rich matter after a merger needs more than a cold curve with a thermal part: the pressure and the
 energy depend on the density ρ, the temperature T and the electron fraction Y_e, the number of electrons (and so of
@@ -161,14 +161,14 @@ atm_temperature = 0.01   # MeV: the atmosphere's temperature (default 0.01)
 - *Y_e* is evolved: the conserved D Y_e is carried with the fluid. Its flux is the flux of D times the upwind face
   value of Y_e (the consistent advection of a mass fraction, Plewa & Müller 1999), with Y_e reconstructed as the
   density is; on refined grids it is prolonged, restricted and refluxed like D, so ∫ D Y_e d³x is conserved to
-  round-off. Its source is the neutrinos' ([Neutrinos](neutrinos.md): leakage; M1 transport comes later in 0.10). The cell's Y_e is
+  round-off. Its source is the neutrinos' ([Neutrinos](neutrinos.md): leakage or M1 transport). The cell's Y_e is
   D Y_e / D clamped to the table's range; the atmosphere has its own Y_e.
 - *Initial data*: a TOV star of the table's cold slice: at the temperature `cold_temperature` and at every density
   node the Y_e where μ_ν = μ_e + μ_p − μ_n vanishes (the first sign change along Y_e, solved linearly, as GRHayL's
   routine; stellarcollapse.org advises μ_e + μ_p − μ_n over the `munu` column), linear in ln ρ between the nodes.
   Wen et al. start from such a slice at T = 0.01 MeV.
 - *Where it runs*: on the cell-centred fluid ([stars on refined grids](#stars-on-refined-grids)), also with one
-  level, on the processor and the GPU, bit for bit. Not yet: LORENE or FUKA data with a table, the XCTS star with a
+  level, on the processor and the GPU, bit for bit. FUKA binaries start from a table too ([FUKA](fuka.md)). Not yet: LORENE data or the XCTS star with a
   table, Y_e and T in the `fields` output.
 
 **Hot stars** (`eos::isentrope`, `Tov::solve_isentrope`; from Rust, not yet from a run file). A hot clump is
@@ -729,7 +729,17 @@ interface then converged at 1.45 instead of 2 (oblique wave through a refined bo
 [Validation](validation.md); with MC 2.21). Both are conservative and positive, and the change is Breaking: a run
 file without the key gives different numbers on refined grids. `prolongation = "minmod"` reproduces the earlier
 runs bit for bit, and a run that resumes its own checkpoint written with minmod continues with minmod, with a note
-in the log. The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. The
+in the log.
+
+D, S_i and τ are prolonged one by one. At the surface of a moving star a child cell can so get more momentum than its
+energy allows, and then it has no density, velocity and pressure at all. With `"mc"` every child is therefore tried
+with the primitive recovery. If one child of a parent cell fails, all the prolonged children of that parent take the
+minmod slopes; if one still fails, they all take the parent's value. The eight children average to their parent in
+each case, and where every child recovers, as in smooth flow, nothing changes. This isn't a guarantee: the parent's
+value can fail too, and a fast, compact star at a box's edge can still stop the run, above all with a low floor
+(`rho_atm` about 1e-12). `prolongation = "minmod"` helps in some of these cases.
+
+The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. The
 staggered magnetic potential has a prolongation of its own (third order).
 
 The one thing a finite-volume code must add on refined grids is **refluxing** (Berger & Colella 1989). The coarse

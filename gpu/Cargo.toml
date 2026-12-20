@@ -11,10 +11,12 @@ readme = "../README.md"
 rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
+# the golden runs need the core crate's golden corpus, which stays in the repository
+exclude = ["tests/golden_gpu.rs"]
 
 [dependencies]
 rayon = "1"
-numerical-relativity = { path = "../solver", version = "0.9.3" }
+numerical-relativity = { path = "../solver", version = "0.10.0" }
 cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
 libloading = { version = "0.8", optional = true }
 

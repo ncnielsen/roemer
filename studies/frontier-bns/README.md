@@ -11,12 +11,61 @@ fine runs are started; those come afterwards, never in parallel with it. The stu
 of RAM (commodity hardware), which the announcement is to say (the Author, 14 Dec 2026). Each reproduction is offered
 freely to the paper's authors (D16).
 
-**Status (18 Dec 2026).** Planned; nothing has been evolved. The inputs are being made (`data_recipe/`): the table
-(`data_recipe/README.md`, steps 1–2) and FUKA 3.0's resolution-11 solution of the binary (step 4; FUKA 3.0 is used
-since the Author's decision of 18 Dec 2026 unless it is off by more than 10⁻⁴ at resolution 11,
-`data_recipe/FUKA3_COMPARISON.md`). The run files are in `runs/`. The software gaps found when the files were written (`[neutrinos]` refused with FUKA data, no lower bound of the
-atmosphere's fall-off) are closed (18 Dec 2026); the run files take the paper's atmosphere and pass `roemer check`
-without data (see [Before the coarse run](#before-the-coarse-run)).
+**Status (20 Dec 2026): the release gate FAILED on two of five criteria.** The coarse run (369 m) has been judged on the
+whole run, 29.4 ms after the merger: G1, G3 and G5 pass, **G2 and G4 failed**. The magnetised-star test
+made to explain G4 failed its own rule, fixed beforehand. See [What failed](#what-failed-known-limitations-of-release-010).
+The inputs (`data_recipe/`: the table, and FUKA 3.0's resolution-11 solution of the binary) are made; the medium and
+fine runs of the binary have not been started.
+
+## What failed: known limitations of release 0.10
+
+The release's reproduction test is the coarse run (finest spacing 369 m; the paper's are 223 m and 177 m) of model
+0000 of Wen et al. 2026, arXiv:2605.30548: two neutron stars of 1.35 M☉ with a nuclear table, magnetic fields and
+neutrinos. The five criteria were fixed before the run. They are judged on the whole run, to 29.4 ms
+after the merger. The run was made with a development build (git 381255d), not with the released code;
+that build still used the `minmod` prolongation on refined grids.
+
+| | Criterion | Found | Result |
+|---|---|---|---|
+| G1 | stable, no horizon, constraints bounded | so to the end of the window | pass |
+| G2 | merger at 17.6 ± 0.5 ms, after 5–6 orbits | 18.85 ms, 6.8 orbits | **FAILED** |
+| G3 | f₂ = 2.84 ± 0.10 kHz | 2.828 kHz | pass |
+| G4 | magnetic energy grows at least ×4 within 3 ms of the merger, to 0.7–6 × 10⁵⁰ erg at 4 ms | ×2.8; 1.2 × 10⁴⁹ erg | **FAILED** |
+| G5 | neutrino luminosity within a factor 2 of the paper's at 10 and 25 ms; the species in the paper's order at the end | 3.5 × 10⁵³ erg/s at 10 ms (paper 3–4 × 10⁵³), 2.25 × 10⁵³ at 25 ms (2.5 × 10⁵³); the paper's order | pass |
+
+- **G2, the merger is late. The cause is not established.** In the paper, too, the lower of its two resolutions merges
+  later, so the sign of our difference is what low resolution would give. Nothing more than the sign has been shown:
+  no finer run of ours has been made.
+- **G4, the magnetic energy is wrong in growth and in size.** It falls 6.6 times during the inspiral, where the paper's
+  stays nearly constant, and at 4 ms after the merger it is about 6 times below the lower end of the accepted range.
+  No error has been found in the code; that is not proof that there is none.
+- **The follow-up test failed as well.** A single magnetised star at rest, on two grids, was to show that the loss
+  shrinks with resolution at an order of at least 1.5. At 2.5 ms it lost 24.2 % (369 m) and 21.5 % (221 m): order 0.22.
+  By the rule fixed before the runs this means "suspect the code". The diagnosis made since
+  ([`results/emag_diagnosis/README.md`](results/emag_diagnosis/README.md)) finds two causes for most of this loss: work, because the
+  initial field is not in balance with the star and its force sets the matter in motion, and numerical diffusion at
+  the start, which does converge. The rule had assumed there would be no such work.
+- **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
+  stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
+  gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: that run was
+  started on 20 December 2026 and has no result yet.
+- **The single star with the cut-off 0.04** (the same two grids, 369 m and 221 m; peak field at t = 0: 3.6 × 10¹⁶ G on
+  both) lost 6.5 % and 7.1 % of its magnetic energy by 2.5 ms, where 0.4 gave 24.2 % and 21.5 %. That meets the
+  condition set before the runs for this release (at most 12 % and 11 %, and the paper's peak field within 5 %). The
+  loss does **not** shrink with resolution here either: the finer grid loses slightly more. It is smaller, not gone,
+  and it says nothing yet about the binary (`studies/frontier-bns/results/emag_pcut004/`).
+
+What this means for you: the magnetic-field module passes its tests against exact solutions, but its one full
+comparison with a published magnetised merger failed. Do not rely on the magnetic energy of a merger computed with
+this release.
+
+The measurements: [`results/gate_t6720/`](results/gate_t6720/README.md) (the gate),
+[`results/emag_diagnosis/`](results/emag_diagnosis/README.md) (where the single star's magnetic energy goes). The
+criteria are in [The gate for the coarse run](#the-gate-for-the-coarse-run-d23), the single star's rule in
+[Magnetised-star convergence test](#magnetised-star-convergence-test-g4-code-or-resolution-d26). On 20 December 2026 the
+Author decided that 0.10 may be published with G2 and G4 stated as failed, a departure from the single star's rule, if the
+stars with the cut-off 0.04 behave as laid down beforehand (at 2.5 ms a loss of at most 0.12 at 369 m and 0.11 at 221 m;
+a peak field of 3.6 × 10¹⁶ G within 5 % on both). The binary is run again afterwards.
 
 ## The paper
 

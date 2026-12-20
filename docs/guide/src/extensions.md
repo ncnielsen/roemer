@@ -6,7 +6,7 @@ software to carry on: it's built to be extended without changing it. Two extensi
 - **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
   ([Your own matter](matter.md)).
 - **Your own code** plugs into the `roemer` program as an *extension*. Since 0.10 an extension can add **pieces
-  to ordinary format-2 run files** (an initial-data kind, a top-level table that puts matter on the boxes, an
+  to ordinary format-3 run files** (an initial-data kind, a top-level table that puts matter on the boxes, an
   observer) through the *registry*, and it can still bring **whole run files** of its own (its own format, runner
   and measurements). This chapter describes both.
 
@@ -21,8 +21,8 @@ Before you write one, check whether you need to. Often you don't:
 
 | Your runs need | Use |
 |---|---|
-| Grids, black holes, stars, the built-in observers | a format-2 run file; no extension |
-| Your own initial data, matter on the boxes, or measurements, in otherwise ordinary runs | an extension that registers pieces of format-2 files ([below](#pieces-of-format-2-run-files-the-registry)) |
+| Grids, black holes, stars, the built-in observers | a format-3 run file; no extension |
+| Your own initial data, matter on the boxes, or measurements, in otherwise ordinary runs | an extension that registers pieces of format-3 files ([below](#pieces-of-run-files-the-registry)) |
 | A new kind of matter in your own program | the `Matter` trait ([Your own matter](matter.md)) |
 | Their own run files, runner or measurements, run by `roemer` like any other file | an extension that claims its files |
 | Full control in your own program | the library directly ([Using the library](library.md)) |
@@ -35,8 +35,8 @@ The whole interface is one trait. An extension implements `numerical_relativity:
 |---|---|
 | `name()` | a short name, the same as the cargo feature that enables it |
 | `about()` | one line for `roemer extensions` |
-| `register(registry)` | optional: add pieces of format-2 run files ([the registry](#pieces-of-format-2-run-files-the-registry)) |
-| `claims(text)` | optional: whether the extension reads a whole run file with this text; asked only for files that are not format 2. Two extensions that claim the same file are an error |
+| `register(registry)` | optional: add pieces of format-3 run files ([the registry](#pieces-of-run-files-the-registry)) |
+| `claims(text)` | optional: whether the extension reads a whole run file with this text; asked only for files that are not format 3 or 2. Two extensions that claim the same file are an error |
 | `check(name, text)` | parse and check the file: a one-line description, or what is wrong |
 | `run(name, text, out, log)` | run the file, write the results into the folder `out`, report progress through `log` |
 | `convert(text)` | optional: the file rewritten in the extension's current format, for `roemer convert` |
@@ -45,7 +45,7 @@ The whole interface is one trait. An extension implements `numerical_relativity:
 | `run_prepared(name, text, out, prepared, log)` | optional: `run` with those data; by default it ignores them and calls `run` |
 
 Only `name` and `about` are required. An extension that reads its own files implements `claims`, `check` and
-`run`; one that adds pieces of format-2 files implements `register`. The last three are there for speed: they let `roemer` solve the next
+`run`; one that adds pieces of format-3 files implements `register`. The last three are there for speed: they let `roemer` solve the next
 file's initial data on the processor while the GPU evolves the current one
 ([GPU: several runs in a row](gpu.md#several-runs-in-a-row-initial-data-prepared-ahead)). `prepare` must compute
 exactly what `run` would compute itself, so the results do not change.
@@ -141,10 +141,10 @@ Both run with `cargo test --workspace`. If you're adding a new extension to the 
 `roemer/Cargo.toml` (the feature, the `extensions` list) and one line in `builtin_extensions()`, and brings a test
 of its own.
 
-## Pieces of format-2 run files: the registry
+## Pieces of run files: the registry
 
 Often a study needs only one new piece in otherwise ordinary runs: its own initial data, matter on the boxes, or a
-measurement. Since 0.10 an extension adds such pieces to format-2 run files, which then check, run, checkpoint,
+measurement. Since 0.10 an extension adds such pieces to format-3 run files, which then check, run, checkpoint,
 resume and branch like any other: there is one run loop, and the pieces plug into it.
 
 The pieces a program knows are held in a **registry** (`numerical_relativity::run::registry::Registry`). The built-in
@@ -217,7 +217,7 @@ const VACUUM: &[SystemKind] = &[SystemKind::VacuumTree];
 pub struct MyLight;
 impl Extension for MyLight {
     fn name(&self) -> &'static str { "my-light" }
-    fn about(&self) -> &'static str { "light on the boxes of format-2 runs" }
+    fn about(&self) -> &'static str { "light on the boxes of format-3 runs" }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         r.section(SectionEntry { table: "light", keys: &[], systems: VACUUM, gpu: true, doc: "Maxwell on every box",
                                  build: Some(|_t| Ok(Box::new(Light))) })?;
@@ -321,7 +321,7 @@ an extension writes its own: `kind = "boson_star"` and `kind = "proca_star"` are
 `noether` is one `ObserverEntry` that `requires` either kind. They are built in rather than an extension because
 their matter lives in the core crates, where the GPU crate knows its device functions (so the entries say
 `gpu: true`), and because every program, the Python module and `roemer cluster` should read these files without a
-list of extensions. Their code (`solver/src/registry/builtin.rs`, `fields`) is a good second example after the one
+list of extensions. Their code (`solver/src/run/registry/builtin.rs`, `fields`) is a good second example after the one
 above.
 
 FUKA's binary-neutron-star data (`kind = "fuka"`, 0.10) are the one built-in entry with a build function that is
@@ -335,7 +335,7 @@ LORENE's import path (`runfile::InitialDataSpec::imported`), and the values file
 
 The neutrino physics of 0.10 (leakage and the M1 transport, [Neutrinos](neutrinos.md)) is the first table moved
 onto the registry (design of 0.10, section 4): `[neutrinos]` is a built-in `SectionEntry` with a build function
-and `neutrinos` a built-in `ObserverEntry` with one (`solver/src/neutrinos/piece.rs`), and the run loop, the runner
+and `neutrinos` a built-in `ObserverEntry` with one (`solver/src/hydro/neutrinos/piece.rs`), and the run loop, the runner
 and the run-file reader contain no neutrino code. Its `Physics`:
 
 | Hook | `[neutrinos]` |
