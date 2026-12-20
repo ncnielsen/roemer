@@ -41,8 +41,8 @@ a gate condition.
 |---|---|---|---|---|---|
 | Generalized harmonic | `testbed_waves_converge_at_fourth_order` (gauge wave, linear wave), `solver/src/spacetime/gh/tests.rs` | gauge wave 4.00, 4.00; linear wave 3.7 / 4 | Gundlach et al. 2005 rates: C_y 2.22044 (2.22044), C_x 2.22069 (2.22044), C_t 1.01252 (1.01259) | GH1–GH4 bit for bit (emulated in the suites; on the card per coordination 14:26) | **met** |
 | Excision (holes at rest) | `excised_black_holes_converge`, `excised_schwarzschild_converges_with_the_shift_term`, same file | static: error 3.2, ‖C‖ 3.5 (h 0.4→0.2M); with shift term 3.8, ‖C‖ 4.1 (0.2→0.1M) / 4 | qualitative + Gundlach rates + via sGB Fig. 2 (passed, below) | GH1–GH4 cover excision (both schemes, shift term in GH4) | **met for holes at rest**, two-grid orders only |
-| Scalar–Gauss–Bonnet | `gauge_wave_in_the_modified_gauge_converges_at_fourth_order`, `the_decoupled_scalar_stays_on_a_black_hole` (`sgb/grid_tests.rs`); `gauss_bonnet_scalar_of_black_holes`, divergence identity (`sgb/tests.rs`) | gauge wave 3.96, 3.99; static scalar 4.5; 𝒢 3.99, 4.00; identity 3.99 / 4 | East & Ripley Fig. 2 at 100M: a₀ = 0, h = 0.067M 0.1304 vs 0.1308 (−0.3 %); a₀ = 0.7, h = 0.05M 0.1162 vs 0.1166 (−0.4 %); 2 % allowed | SG1, SG2 bit for bit | D33 **met**; D30 **gap**: no grid convergence with the coupling on |
-| Cosmology | K1 `flrw_radiation_converges_through_the_run_loop`, K2 `tensor_mode_converges_to_j0` (`cosmology/convergence.rs`); C2, C3 (`cosmology/tests.rs`) | K1 3.98–4.00; K2 3.91, 3.98 (3.97); C2 3.99; C3 4.96, 3.86 / 4 | Ning et al. Fig. S2 at N = 256: peak +0.33 % at A_ζ = 10⁻⁶ (10.1 % allowed), −0.75 % at 10⁻³ (7.5 % allowed) | GF31–GF33 equal (emulated) | D33 **met**; D30 **gap**: no inhomogeneous fluid–gravity test; GPU on a card not recorded |
+| Scalar–Gauss–Bonnet | `gauge_wave_in_the_modified_gauge_converges_at_fourth_order`, `the_decoupled_scalar_stays_on_a_black_hole` (`sgb/grid_tests.rs`); `gauss_bonnet_scalar_of_black_holes`, divergence identity (`sgb/tests.rs`) | gauge wave 3.96, 3.99; static scalar 4.5; 𝒢 3.99, 4.00; identity 3.99 / 4 | East & Ripley Fig. 2 at 100M: a₀ = 0, h = 0.067M 0.1304 vs 0.1308 (−0.3 %); a₀ = 0.7, h = 0.05M 0.1162 vs 0.1166 (−0.4 %); 2 % allowed | SG1, SG2 bit for bit | D33 **met**; D30 **met** (20 Dec, 3ec815d): coupling on, self-convergence 3.78 (solution), 3.73 (coupling's part) |
+| Cosmology | K1 `flrw_radiation_converges_through_the_run_loop`, K2 `tensor_mode_converges_to_j0` (`cosmology/convergence.rs`); C2, C3 (`cosmology/tests.rs`) | K1 3.98–4.00; K2 3.91, 3.98 (3.97); C2 3.99; C3 4.96, 3.86 / 4 | Ning et al. Fig. S2 at N = 256: peak +0.33 % at A_ζ = 10⁻⁶ (10.1 % allowed), −0.75 % at 10⁻³ (7.5 % allowed) | GF31–GF33 equal (emulated) | D33 **met**; D30 **not met** (20 Dec, COMMIT_K4): K4 scalar mode converges to the closed form at **second order** (2.80, 2.41 at N = 24→32→48); cause found (face interpolation of the metric), fix measured at 4.13, 4.13, Author decides; GPU on a card not recorded |
 
 ## Per module
 
@@ -117,7 +117,19 @@ marked as such; moving excision is the study 2n-b, after 0.12.
 - **CPU = GPU.** SG1 (excised spinning hole), SG2 (three-level tree), bit for bit (coordination 10:31, 9294e2b;
   suites at f8c0793 with GPU emulated 130 passed). `a_stopped_run_resumes_bit_for_bit` (resume).
 - **Gaps.**
-  1. **No grid convergence test with the coupling on.** Every measured order above is at λ = 0, in the decoupling
+  1. **Closed 20 Dec (3ec815d, D30 binding per the Author):** `coupled_system_self_converges_at_fourth_order`
+     (`sgb/grid_tests.rs`, in the suite, 22 s release on 4 threads). Problem: a smooth, horizonless, constraint-violating
+     configuration on the periodic unit square (2D, n × n × 1): flat space plus ε = 0.01 times a different travelling
+     wave in each of the ten metric components (depending on x, y, t), H_a set so that C_a = 0, a scalar of amplitude
+     0.1 with ∂_tφ ≠ 0, λ = 0.002 L², (Ã, Â) = (0.2, 0.4), no dissipation, to t = 0.5 L at n = 16, 32, 64 (Δt = h/4).
+     Why it exercises the coupling: the curvature is not a plane wave's, so 𝒢 ≠ 0 (max |𝒢| = 9.4 L⁻⁴ at t = 0, with
+     the solved ∂_t²g) and drives φ; the Gauss–Bonnet terms of the metric equation, linear in the curvature times
+     ∇∇φ, enter at order ε A λ; weak coupling (λ|∇∇φ| ≈ 0.02). Measured, max over g_ab and φ at the coarse points:
+     solution differences 7.50e-4, 5.48e-5, **Q = 13.7, order 3.78**; the coupling's part u(λ) − u(0) (the same runs
+     at λ = 0 subtracted; size 1.05e-3, 19 times the finest difference of the solution) differences 1.29e-4, 9.70e-6,
+     **Q = 13.3, order 3.73**. Expected 4, pass ≥ 3.5: **met**. (The S6 or Schwarzschild proposals below were not
+     needed.) Original note:
+     **No grid convergence test with the coupling on.** Every measured order above is at λ = 0, in the decoupling
      limit, or pointwise (𝒢, the identity). The full evolution at λ ≠ 0 has no measured order: the Fig. 2 values at
      h = 0.1M, 0.067M, 0.05M (a₀ = 0.7, first zone, 60M: 0.1151, 0.1173, 0.1160) are not monotonic, "so no order of
      convergence and no error bar can be taken from it" (guide). Proposal: a self-convergence test of the coupled
@@ -151,7 +163,29 @@ marked as such; moving excision is the study 2n-b, after 0.12.
   the GPU and resumed on the processor): every value equal, **emulated** (CHANGELOG 0.11; guide). The D33 runs ran
   on the RTX 4090, but no on-card run of GF31–GF33 is recorded.
 - **Gaps.**
-  1. **No convergence test of the inhomogeneous fluid–gravity coupling.** K1 and C2 are homogeneous, K2 is a tensor
+  1. **Test written 20 Dec (COMMIT_K4); it fails, cause found.** `scalar_mode_converges_to_the_radiation_era_potential`
+     (K4, `cosmology/convergence.rs`, ignored until the Author decides). Closed form checked against the source's
+     text: Piattella, *Lecture Notes in Cosmology* (Springer 2018, arXiv:1803.00070), Sec. 10.3, Eq. 10.69,
+     Φ = 3Φ_P [sin x − x cos x]/x³, x = kη/√3, the regular solution of Φ″ + (4/η)Φ′ + (k²/3)Φ = 0 (Eq. 10.64), radiation,
+     no anisotropic stress; his metric (Eq. 5.189) has g_ij = a²(1 + 2Φ)δ_ij. The code's gauge (zero shift, 1+log
+     conformal lapse) has no closed form of its own, so the test measures the gauge-invariant Bardeen potential
+     Ψ = ψ − ℋ(B − E′) = ψ + ℋE′ (B = 0) from γ_ij and K_ij, projected on cos kx (the O(A²) parts live in the modes 0
+     and 2k, so the projection's nonlinear error is O(A³); Ψ_P = 10⁻⁶ and 10⁻⁸ give the same errors to four digits).
+     Data: Newtonian gauge on the first slice (γ_ij = a²(1 − 2Ψ)δ_ij, K_ij from ∂_τγ_ij and α = a(1 + Ψ), the fluid
+     from the constraints), L = 1, one wavelength, H₀ = 2, x from 1.81 to 10.9, Δτ = Δx/4. Measured, max over the run
+     of |Ψ − closed form|/Ψ_P: N = 12, 16, 24, 32, 48: 2.85e-3, 9.54e-4, 2.45e-4, 1.09e-4, 4.12e-5, orders **3.81,
+     3.35, 2.80, 2.41**: convergent to the closed form, but **second order**, below the 3.5 required. Cause: the
+     fluid's flux difference is in the Shu–Osher conservative form (WENO treats the point values of (ρ, v) as cell
+     averages), but the metric is interpolated to the faces as point values, (−1, 9, 9, −1)/16 (`fluid::midpoint4`,
+     GPU `rad_mid`); the difference of point-interpolated face values is g′ + (Δx²/24)g‴, second order wherever the
+     metric's perturbation enters the flux. K1, K2, C2, C3 never perturb the metric inside the flux, hence their
+     fourth order. With the consistent face value (−1, 7, 7, −1)/12 (processor only, uncommitted, a one-line change in
+     `midpoint4` and in `rad_mid`): orders **4.13, 4.13** (N = 12, 16, 24; errors 2.63e-3, 8.00e-4, 1.50e-4) and
+     4.11, 4.00 (N = 24, 32, 48; errors 1.50e-4, 4.60e-5, 9.09e-6). **Decision for the Author:** adopt the stencil (CPU and GPU kernels, GF31–GF33 again, the two D33
+     runs again, about 2 h on the RTX 4090) or accept second order for the fluid–gravity coupling in 0.11 and say so.
+     The reduced-size SIGW excess over second order (22 %, falling at about second order in Δx,
+     `sigw_excess_is_truncation`) may be the same error; not checked. Original note:
+     **No convergence test of the inhomogeneous fluid–gravity coupling.** K1 and C2 are homogeneous, K2 is a tensor
      mode (the fluid is not perturbed at linear order), C3 is the fluid on flat space. The SIGW excess over second
      order falls "at about second order" in Δx (`sigw_excess_is_truncation`, diagnostics), not a test with a known
      answer and an asserted order. Proposal: the linear scalar mode in the radiation era, whose Bardeen potential
@@ -178,8 +212,8 @@ marked as such; moving excision is the study 2n-b, after 0.12.
 | 1 | Full suites of `release-0.11-rc` after this merge (CPU suite + emulated GPU suite) | processor | iconia, `~/runs/suite.sh release-0.11-rc` | ~45 min (main's suite: 43 min, coordination 05:29) |
 | 2 | GPU crate tests on a real card for GH1–GH4, SG1–SG2, GF31–GF33 (with the whole GPU suite, as for 0.10's release tests) | a GPU, minutes | home RTX 4090 (no rental needed) | < 1 h of card time; must not run beside a production run (no-GPU-beside-production rule) |
 | 3 | `excised_black_holes_three_resolutions` (ignored), record the orders in the guide | processor | iconia | ~1 h |
-| 4 | New D30 test: sGB self-convergence with the coupling on (gap above) | coding first; then processor (small box) or GPU | iconia; the 4090 if around a hole at three spacings | coding ~1 h agent time; run minutes (CPU, small box) to ~2 h (GPU) |
-| 5 | New D30 test: cosmology linear scalar mode in the radiation era (gap above) | coding first, then processor | laptop or iconia | coding ~1 h agent time; run minutes |
+| 4 | ~~New D30 test: sGB self-convergence with the coupling on~~ **done 20 Dec (3ec815d): orders 3.78, 3.73** | — | laptop | 22 s |
+| 5 | New D30 test: cosmology linear scalar mode in the radiation era: **written 20 Dec (COMMIT_K4), fails at second order** (2.80, 2.41); fix measured at 4.13; Author decides on the stencil | processor; then the GPU kernel and the D33 runs again if adopted | laptop; RTX 4090 | K4 ~1 min (12, 16, 24); 24 min (24, 32, 48) on a loaded laptop |
 | 6 | Boson-star head-on coarse benchmark, if it stays in the 0.11 gate | a GPU | home RTX 4090, or a community rental under D27/D28 with the Author's approval of card, price and cap | Author decides (see below) |
 
 No run of the gate needs a rental as things stand: the D33 runs that needed a card are done on the RTX 4090, and items
@@ -191,6 +225,9 @@ for item 2 if the 4090 is held by a production run.
 1. **GH binary-black-hole benchmark** (0.11 plan): drop it from the 0.11 gate (it needs moving excision, 2n-b), or
    replace it with a single-hole GH benchmark (e.g. the Kerr a = 0.7M run against Z4c), or defer 0.11 until 2n-b.
 2. **Boson-star head-on**: boson stars shipped in 0.10; is its benchmark still part of 0.11's gate, or of 0.10's?
-3. Whether gaps 4 and 5 (sGB coupled convergence, cosmology scalar mode) are gate conditions under D30, as this audit
+3. *(Answered: the Author made gaps 4 and 5 binding under D30. Gap 4 met; gap 5 open, see item 4.)* Whether gaps 4 and 5 (sGB coupled convergence, cosmology scalar mode) are gate conditions under D30, as this audit
    reads D30 ("convergence tests on problems with known answers for the version's new modules"), or whether the
    existing tests (λ = 0 / decoupling limit; homogeneous and tensor modes) are accepted.
+4. **Cosmology K4 (20 Dec):** the fluid–gravity coupling converges at second order with the present face
+   interpolation of the metric; adopt (−1, 7, 7, −1)/12 (measured 4.13 on the processor; CPU + GPU kernel, GF31–GF33,
+   the D33 runs again) or ship 0.11 with second order for that coupling, stated in the guide and release notes.
