@@ -332,7 +332,8 @@ that build still used the `minmod` prolongation on refined grids.
   the start, which does converge. The rule had assumed there would be no such work.
 - **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
   stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
-  gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: the binary has not been run with it.
+  gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: that run was
+  started on 20 December 2026 and has no result yet.
 - **The single star with the cut-off 0.04** (the same two grids, 369 m and 221 m; peak field at t = 0: 3.6 × 10¹⁶ G on
   both) lost 6.5 % and 7.1 % of its magnetic energy by 2.5 ms, where 0.4 gave 24.2 % and 21.5 %. That meets the
   condition set before the runs for this release (at most 12 % and 11 %, and the paper's peak field within 5 %). The
