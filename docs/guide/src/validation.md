@@ -25,17 +25,17 @@ follow-up test after that. This section says what failed and what is known about
 
 The release's reproduction test is the coarse run (finest spacing 369 m; the paper's are 223 m and 177 m) of model
 0000 of Wen et al. 2026, [arXiv:2605.30548](https://arxiv.org/abs/2605.30548): two neutron stars of 1.35 M☉ with a nuclear table, magnetic fields and
-neutrinos. The five criteria were fixed before the run. They are judged on the run up to 14.6 ms after the merger,
-not the 30 ms planned at first. The run was made with a development build (git 381255d), not with the released code;
+neutrinos. The five criteria were fixed before the run. They are judged on the whole run, to 29.4 ms
+after the merger. The run was made with a development build (git 381255d), not with the released code;
 that build still used the `minmod` prolongation on refined grids.
 
 | | Criterion | Found | Result |
 |---|---|---|---|
 | G1 | stable, no horizon, constraints bounded | so to the end of the window | pass |
 | G2 | merger at 17.6 ± 0.5 ms, after 5–6 orbits | 18.85 ms, 6.8 orbits | **FAILED** |
-| G3 | f₂ = 2.84 ± 0.10 kHz | 2.820 kHz | pass |
+| G3 | f₂ = 2.84 ± 0.10 kHz | 2.828 kHz | pass |
 | G4 | magnetic energy grows at least ×4 within 3 ms of the merger, to 0.7–6 × 10⁵⁰ erg at 4 ms | ×2.8; 1.2 × 10⁴⁹ erg | **FAILED** |
-| G5 | neutrino luminosity within a factor 2 of the paper's at 10 and 25 ms; the species in the paper's order at the end | 3.5 × 10⁵³ erg/s at 10 ms (paper 3–4 × 10⁵³) | passes so far; 25 ms and the order not reached |
+| G5 | neutrino luminosity within a factor 2 of the paper's at 10 and 25 ms; the species in the paper's order at the end | 3.5 × 10⁵³ erg/s at 10 ms (paper 3–4 × 10⁵³), 2.25 × 10⁵³ at 25 ms (2.5 × 10⁵³); the paper's order | pass |
 
 - **G2, the merger is late. The cause is not established.** In the paper, too, the lower of its two resolutions merges
   later, so the sign of our difference is what low resolution would give. Nothing more than the sign has been shown:
