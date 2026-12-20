@@ -48,14 +48,23 @@ On the RTX 4090, with nothing else on the card, in a checkout of the release com
 cd REPO                                                     # the release commit, clean
 python3 -m venv /tmp/rel010 && . /tmp/rel010/bin/activate    # without python3-venv: see the note below
 pip install 'maturin>=1.9,<2' build twine numpy pytest
-(cd python && maturin build --release --sdist --out ../target/wheels010)
-python -m build --outdir target/wheels010 packaging/pypi-roemer
+rm -rf target/wheels010
+(cd python && maturin sdist --out ../target/wheels010 && maturin build --release --out ../target/wheels010)
+python -m build --outdir target/wheels010 packaging/pypi-roemer    # leaves build/ and *.egg-info there: remove them
 ls target/wheels010      # 2 wheels, 2 sdists: numerical_relativity-0.10.0…, roemer-0.10.0…
 twine check target/wheels010/*
 pip install target/wheels010/numerical_relativity-0.10.0-*.whl
 pip install --no-index --no-deps target/wheels010/roemer-0.10.0-py3-none-any.whl
 python -m pytest python/tests
 ```
+
+**Not `maturin build --sdist`:** with maturin 1.16.0 that leaves the two optional extension crates out of
+the source distribution, which then does not build. `maturin sdist` includes them (checked 20 Dec: the source unpacked
+on its own passes `cargo check --locked`).
+
+Done on 20 Dec on the laptop with the text as prepared (no upload): two wheels and two sdists built, `twine check` passed,
+both installed in a virtual environment, the README's first run (shortened) ran, 17 Python tests passed. **Build them
+again from the release commit**; the files in the worktree hold the placeholder's version of the tree.
 
 The wheel of 0.9.3 was `cp39-abi3-manylinux_2_34_x86_64`. A wheel built on another machine may carry a higher glibc
 tag: check it before uploading. Where `python3 -m venv` fails for want of `ensurepip`: `python3 -m venv --without-pip DIR`
@@ -68,6 +77,8 @@ git checkout release-0.10 && git status --short              # the tested commit
 git push origin release-0.10
 git tag -a v0.10.0 -m "Roemer 0.10.0: magnetic fields and neutrinos" && git push origin v0.10.0   # starts the CI run
 ```
+
+Once more before the first real one, all six verified against each other without uploading (passed 20 Dec, cargo 1.92):
 
 Crates, **in this order** (each needs the ones before it on the index; `cargo publish` waits until a crate is there):
 
