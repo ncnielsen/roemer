@@ -206,3 +206,26 @@ Option **(B)** for every comparison from now on, as written in section 6, with i
 is reported: on the present data (B)'s G1 is not blind; G4 on the raw h20 and stage A's full window are. Stage 0
 first, then stage A on our own RTX 4090 when the card is free, stage B only if section 5's rule sends us there
 (rentals within the Author's limit of $70).
+
+## 8. Stage 0 result and proposal (20 Dec 2026, 23:11 CET)
+
+Stage 0 ran on the 32-thread machine (4c27b50; T = 40, 60, 80 at r = 30 and 50; T = 60 at r = 30 stopped at u =
+243.2, not finite). **By section 6's rule no start time passes** (table and numbers:
+`studies/orbiting-binary/results/cce/README.md`, "Stage 0"): **stop, look for the drift in the code, no run.**
+
+Finding: on the binary's worldtube data the characteristic evolution has an error that grows with u for every start
+time, much faster for later starts (all-mode norm of h up to 10–58 by u = 245, against 0.3–0.7), witnessed by the
+odd-m modes that the binary's symmetry forbids (8e-10 relative in the Cauchy run's Ψ₄; in our strain 1e-4 at the
+start, 0.29 at u = 240 from t = 0 at r = 30, 9–20 for the later starts). The T = 60 blow-up is the end of the same
+growth. It bears on the rule only in that T = 60 had one radius; T = 40 and 80 fail at both radii anyway.
+
+**Proposed (not decided):**
+- No stage A until the growth is understood: a longer Cauchy run would only give the error more time.
+- Diagnosis on the processor, $0, no card: (1) on the existing record, `roemer cce` from t = 0 with du 0.1, l_max
+  12 and 24, radial 8 and 16, watching the odd-m norm: growth that changes with du or l_max is numerical, growth that
+  does not points at the data or the equations; (2) a long test on known data: the rotating Schwarzschild worldtube
+  (Barkett et al. VI C, now to u = 10) and the Teukolsky wave to u = 300, with the odd-m norm and the all-mode norm
+  as the monitored quantities; (3) the aliasing hypothesis (33 φ points, m → m ± 33 flips parity): an even number
+  of φ points, or dealiased products, must keep the odd-m modes at round-off for π-symmetric data. Fixes go in with
+  a test that fails today (the odd-m norm of a π-symmetric long evolution).
+- Then stage 0 again (t = 0 and the later starts), then stage A on our own card with the start time the rule picks.

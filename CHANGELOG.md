@@ -50,6 +50,9 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   at T itself, interpolated in time), with the first hypersurface set there as at the record's start; the default (the
   record's start) is unchanged, bit for bit (test `roemer_cce_t_start`). For the CCE gate's stage 0: a start after the
   junk radiation has passed the worldtube.
+- Known defect (CCE gate stage 0): on a binary's worldtube data the characteristic evolution's error grows with u
+  (symmetry-forbidden odd-m modes from 1e-4 to 0.29 of the strain by u = 240 at r = 30; much faster with a later
+  start; one run not finite at u = 243). Under investigation; see `studies/orbiting-binary/results/cce/README.md`.
 - Paper check (D33) against SXS:BBH_ExtCCE:0001, criterion fixed beforehand (`plan_cce_gate.md`): the first gate
   run's result is provisional (its records end 41 M after the peak) and fails as written: the (2,2) strain
   mismatch is 0.30 / 0.25 (r = 30 / 50) because of a slow offset in h₂₂ on both sides (the reference's BMS frame;

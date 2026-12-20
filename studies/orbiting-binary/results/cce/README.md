@@ -74,3 +74,47 @@ hypersurface leaves a transient over the first light-crossing times.
    $0.
 3. **A decision by the Author** on how the next comparison treats the BMS frame (plan, section 6): as written,
    G1 can fail on frame offsets even for a perfect waveform, since the reference itself carries one.
+
+## Stage 0: re-extraction with a later start (20 Dec 2026, 23:01–23:09 run, 23:11 evaluated)
+
+`roemer cce --t-start T` (4c27b50) on the same worldtube record, T = 40, 60, 80, r = 30 (`cce_worldtube_6`) and
+r = 50 (`_7`), otherwise as before (l_max 16, 12 radial points, du 0.2). Check: the run without `--t-start`
+reproduces `cce_r30.h5` exactly (465 datasets, all equal value for value). T = 60 at r = 30 stopped with "the
+characteristic evolution is not finite at u = 243.2". Tool: `benchmarks/tools/cce_stage0.py`.
+
+**The stopping rule of plan section 6, as written: no start time passes; stage 0 says stop and look for the drift
+in the code, with no run.**
+
+| t_start | r | record after the \|h₂₂\| maximum | G4 ratio (0.8–1.2) | late \|h₂₂\| / reference's (≤ 2) | |
+|---|---|---|---|---|---|
+| 0 | 30 / 50 | +61.7 / +41.3 M | 0.11 / 0.92 | 5.2 / 2.1 | fail |
+| 40 | 30 / 50 | +4.2 / +37.0 M | −125 / 0.26 | 3.2 / 3.4 | fail |
+| 60 | 50 (30 stopped) | +33.5 M | 26.6 | 12.1 | fail |
+| 80 | 30 / 50 | −4.2 / +4.4 M | −634 / −23 | 8.4 / 1.8 | fail |
+
+(For the later starts the "peak" is not the merger: |h₂₂| grows to the end of the record, so the window falls
+before the merger and these numbers only say that the waveforms are not usable.)
+
+**Finding: the characteristic evolution has a growing error on binary data, and starting later makes it far
+worse.** The norm over all modes of the strain grows steadily from the start, not only near the record's end:
+for T = 40 at r = 30 from 0.26 (u = 41) to 1.1 (100), 6.1 (150), 15 (200) and 27 (245), against 0.3–0.7 from the
+start at 0; for T = 80 at r = 30 to 58 by u = 245; at r = 50 to 10–14. The T = 60, r = 30 blow-up at u = 243 is the end
+point of this growth, not something tied to the record's end. It is present at a smaller level in the original
+extraction from t = 0 too. The clearest witness is the content that symmetry forbids: R1 is symmetric under a
+rotation by π about z, so the odd-m modes vanish, and in the Cauchy run's own Ψ₄ (`binary_r1_waves.csv`) the
+(3,3) and (2,1) peaks are 8e-10 against 0.068 for (2,2). In our CCE strain the norm of the odd-m modes grows:
+
+| odd-m norm of h | u ≈ start + 20 | 100 | 150 | 200 | 240 |
+|---|---|---|---|---|---|
+| t_start 0, r = 30 | 1.2e-4 | 3.8e-2 | 6.0e-2 | 0.16 | 0.29 |
+| t_start 0, r = 50 | 4.3e-4 | 4.8e-2 | 2.3e-2 | 2.6e-2 | 3.2e-2 |
+| t_start 40, r = 30 | 7.1e-2 | 1.1 | 5.6 | 13 | 20 |
+| t_start 80, r = 30 | 0.13 | | 2.6 | 9.1 | 17 |
+| t_start 80, r = 50 | 8.3e-2 | | 0.85 | 4.0 | 9.2 |
+
+By u = 240 the forbidden content at r = 30 (0.29) exceeds the physical h₂₂ of the late ringdown, and the l = 4
+content (0.45) exceeds l = 2 (0.27). So the slow drift of the first comparison is very likely this error and not
+only the first hypersurface's transient. The published tests (Barkett et al. Sec. VI) passed because they run
+to u = 10 M on smooth data; nothing tested a long evolution on dynamic data. One possible seed, a hypothesis only:
+the angular grid has 2 l_max + 1 = 33 points in φ, an odd number, so aliasing in the nonlinear products maps m to
+m ± 33 and turns even m into odd m; that would explain where odd m comes from, not why it grows.
