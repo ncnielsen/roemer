@@ -8,8 +8,9 @@ run-file registry, built in ([Extending the software](extensions.md#built-in-pie
 > **Known limitation of release 0.10.** Collisions of boson stars are not validated, and the coarse run file fails. On 20 December 2026
 > `benchmarks/runs/boson_stars/head_on_soli_adjusted.toml` (finest spacing 0.35, about 11 times coarser than the
 > published run it follows) lost its boson number by t = 63 and stopped with a non-finite state at t = 100.8 of 400.
-> One such star alone, moving at v = 0.1 on the same spacing, does the same, so the collision is not the cause. Whether
-> the grid is to blame is being tested. These runs used the development branch of 0.11, not this release's program.
+> One such star alone, moving at v = 0.1 on the same spacing, does the same, so the collision is not the cause. The
+> grid is: at a spacing of 0.233 the lone star loses 0.12 % of its boson number by t = 42, against about 3 % at 0.35.
+> A comparison at the published run's own resolution is planned for 0.12. These runs used the development branch of 0.11, not this release's program.
 > What has been tested of boson stars is their equilibrium and the field equations.
 
 ## Conventions
