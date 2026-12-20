@@ -10,6 +10,11 @@ Niels Christian Nielsen, the sole author; call him "the Author" in study texts.
 - The laptop has 8 threads; helpers there wait on compiling and testing. iconia has 32 threads and 122 GB.
 - **This (iconia) session hosts the heavy coding helpers**: physics modules, ports, convergence tests — work whose
   time goes to `cargo build` and tests.
+- **Questions to the Author go through the main session** (the Author, 20 Dec 2026). Do not ask the Author in your own
+  session, and do not wait there for a yes. Post the question in `coordination.md` with "QUESTION FOR THE AUTHOR", the
+  options, your recommendation, and what is blocked until the answer; go on with other work. The main session asks and
+  posts the answer. Where it can decide itself (order of work, use of the card, how to test), it just answers. Only
+  if the Author writes to you first do you answer directly; then post any decision made there in `coordination.md`.
 - **The main session (laptop) coordinates**: the Author's decisions, rentals (RunPod/Nebius), merges into main,
   releases (crates.io, PyPI, the website), and the plan. It can see iconia by ssh; you cannot see the laptop.
 - **Merges into main and releases are the main session's.** You commit on your branches and push them
