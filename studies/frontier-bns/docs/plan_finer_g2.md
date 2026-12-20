@@ -35,3 +35,8 @@ merger. So the stars' separation at a fixed time already answers the question, l
 
 Compared with the earlier estimate for the same question (about 16 h, about $70), this is $0 if the answer comes in
 stage A, and about $25 if it doesn't.
+
+## Change of reference (2026-12-21 00:27, before stage A ran)
+The coarse run's 25.42 came from a different build with the field and M1. Stage A is compared instead with a coarse run of
+the same build (19573f8) and the same physics (field and M1 off), run first on our own card. Threshold unchanged (0.15).
+The import resets surface cells with tau <= 0 on both grids alike (9 082 and 17 643 cells, in proportion to the points).
