@@ -5,9 +5,9 @@ software to carry on: it's built to be extended without changing it. Two extensi
 
 - **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
   ([Your own matter](matter.md)).
-- **Your own code** plugs into the `roemer` program as an *extension*. Since 0.10 an extension can add **pieces
-  to ordinary format-2 run files** (an initial-data kind, a top-level table that puts matter on the boxes, an
-  observer) through the *registry*, and it can still bring **whole run files** of its own (its own format, runner
+- **Your own code** plugs into the `roemer` program as an *extension*. An extension can add **pieces
+  to ordinary format-3 run files** (an initial-data kind, a top-level table that puts matter on the boxes, an
+  observer) through the *registry*, and it can bring **whole run files** of its own (its own format, runner
   and measurements). This chapter describes both.
 
 An extension adds to Roemer without changing Roemer: a study's experiment, new physics, an importer of initial
@@ -21,8 +21,8 @@ Before you write one, check whether you need to. Often you don't:
 
 | Your runs need | Use |
 |---|---|
-| Grids, black holes, stars, the built-in observers | a format-2 run file; no extension |
-| Your own initial data, matter on the boxes, or measurements, in otherwise ordinary runs | an extension that registers pieces of format-2 files ([below](#pieces-of-format-2-run-files-the-registry)) |
+| Grids, black holes, stars, the built-in observers | a format-3 run file; no extension |
+| Your own initial data, matter on the boxes, or measurements, in otherwise ordinary runs | an extension that registers pieces of format-3 files ([below](#pieces-of-run-files-the-registry)) |
 | A new kind of matter in your own program | the `Matter` trait ([Your own matter](matter.md)) |
 | Their own run files, runner or measurements, run by `roemer` like any other file | an extension that claims its files |
 | Full control in your own program | the library directly ([Using the library](library.md)) |
@@ -35,8 +35,8 @@ The whole interface is one trait. An extension implements `numerical_relativity:
 |---|---|
 | `name()` | a short name, the same as the cargo feature that enables it |
 | `about()` | one line for `roemer extensions` |
-| `register(registry)` | optional: add pieces of format-2 run files ([the registry](#pieces-of-format-2-run-files-the-registry)) |
-| `claims(text)` | optional: whether the extension reads a whole run file with this text; asked only for files that are not format 2. Two extensions that claim the same file are an error |
+| `register(registry)` | optional: add pieces of format-3 run files ([the registry](#pieces-of-run-files-the-registry)) |
+| `claims(text)` | optional: whether the extension reads a whole run file with this text; asked only for files that are not format 3 or 2. Two extensions that claim the same file are an error |
 | `check(name, text)` | parse and check the file: a one-line description, or what is wrong |
 | `run(name, text, out, log)` | run the file, write the results into the folder `out`, report progress through `log` |
 | `convert(text)` | optional: the file rewritten in the extension's current format, for `roemer convert` |
@@ -45,7 +45,7 @@ The whole interface is one trait. An extension implements `numerical_relativity:
 | `run_prepared(name, text, out, prepared, log)` | optional: `run` with those data; by default it ignores them and calls `run` |
 
 Only `name` and `about` are required. An extension that reads its own files implements `claims`, `check` and
-`run`; one that adds pieces of format-2 files implements `register`. The last three are there for speed: they let `roemer` solve the next
+`run`; one that adds pieces of format-3 files implements `register`. The last three are there for speed: they let `roemer` solve the next
 file's initial data on the processor while the GPU evolves the current one
 ([GPU: several runs in a row](gpu.md#several-runs-in-a-row-initial-data-prepared-ahead)). `prepare` must compute
 exactly what `run` would compute itself, so the results do not change.
@@ -141,16 +141,16 @@ Both run with `cargo test --workspace`. If you're adding a new extension to the 
 `roemer/Cargo.toml` (the feature, the `extensions` list) and one line in `builtin_extensions()`, and brings a test
 of its own.
 
-## Pieces of format-2 run files: the registry
+## Pieces of run files: the registry
 
 Often a study needs only one new piece in otherwise ordinary runs: its own initial data, matter on the boxes, or a
-measurement. Since 0.10 an extension adds such pieces to format-2 run files, which then check, run, checkpoint,
+measurement. An extension adds such pieces to format-3 run files, which then check, run, checkpoint,
 resume and branch like any other: there is one run loop, and the pieces plug into it.
 
 The pieces a program knows are held in a **registry** (`numerical_relativity::run::registry::Registry`). The built-in
 ones (the tables `[grid]`, `[gauge]`, …, the initial-data kinds `flat`, `punctures`, `tov`, …, the observers
 `constraints`, `horizon`, …) are entries in it too. An extension adds its own in `register`; a name that the
-package or another extension already registered stops the program at start with both owners named:
+software or another extension already registered stops the program at start with both owners named:
 
 ```text
 roemer: extension clash: initial data kind 'light_pulse' is registered twice: by light and by clash
@@ -217,7 +217,7 @@ const VACUUM: &[SystemKind] = &[SystemKind::VacuumTree];
 pub struct MyLight;
 impl Extension for MyLight {
     fn name(&self) -> &'static str { "my-light" }
-    fn about(&self) -> &'static str { "light on the boxes of format-2 runs" }
+    fn about(&self) -> &'static str { "light on the boxes of format-3 runs" }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         r.section(SectionEntry { table: "light", keys: &[], systems: VACUUM, gpu: true, doc: "Maxwell on every box",
                                  build: Some(|_t| Ok(Box::new(Light))) })?;
@@ -308,23 +308,23 @@ run_with(&rf, "run", std::path::Path::new("results"), &[], &RunOptions::default(
 ```
 
 `runfile::parse` and the runner's functions without a registry know the built-in pieces only, and so do the Python
-module and `roemer cluster`.
+packages on PyPI.
 
 ### Built-in pieces with build functions: boson and Proca stars
 
-The registry's built-in entries are of two sorts. The older pieces (`flat`, `punctures`, `tov`, …, and the observers
+The registry's built-in entries are of two sorts. Most pieces (`flat`, `punctures`, `tov`, …, and the observers
 `constraints` to `tracers`) are read by the parser and made by the systems themselves; their entries list keys and
-documentation only. The fundamental fields (0.10) are built-in entries *with* build functions, written exactly as
+documentation only. The fundamental fields are built-in entries *with* build functions, written exactly as
 an extension writes its own: `kind = "boson_star"` and `kind = "proca_star"` are `InitialDataEntry`s whose
 `InitialData` (`boson_star::BosonStarSpec`, `proca::star::ProcaStarSpec`) gives the boxes' matter
 (`ComplexScalarField`, `ProcaField`), the stars' positions (for `[grid.chains]`), the description and `fill_tree`;
 `noether` is one `ObserverEntry` that `requires` either kind. They are built in rather than an extension because
 their matter lives in the core crates, where the GPU crate knows its device functions (so the entries say
 `gpu: true`), and because every program, the Python module and `roemer cluster` should read these files without a
-list of extensions. Their code (`solver/src/registry/builtin.rs`, `fields`) is a good second example after the one
+list of extensions. Their code (`solver/src/run/registry/builtin.rs`, `fields`) is a good second example after the one
 above.
 
-FUKA's binary-neutron-star data (`kind = "fuka"`, 0.10) are the one built-in entry with a build function that is
+FUKA's binary-neutron-star data (`kind = "fuka"`) are the one built-in entry with a build function that is
 not vacuum: `fuka::FukaImport` parses the table (with the evolution's equation of state, which the parser copies
 from `[fluid]` into it), describes the data set and gives the stars' centres as its `positions`, so that chains of
 boxes are laid out about them; the fluid systems (`point_star`, `fluid_tree`) fill the boxes from the data on
@@ -333,9 +333,9 @@ LORENE's import path (`runfile::InitialDataSpec::imported`), and the values file
 
 ### A built-in table with state: `[neutrinos]`
 
-The neutrino physics of 0.10 (leakage and the M1 transport, [Neutrinos](neutrinos.md)) is the first table moved
-onto the registry (design of 0.10, section 4): `[neutrinos]` is a built-in `SectionEntry` with a build function
-and `neutrinos` a built-in `ObserverEntry` with one (`solver/src/neutrinos/piece.rs`), and the run loop, the runner
+The neutrino physics (leakage and the M1 transport, [Neutrinos](neutrinos.md)) is a table on the registry too:
+`[neutrinos]` is a built-in `SectionEntry` with a build function
+and `neutrinos` a built-in `ObserverEntry` with one (`solver/src/hydro/neutrinos/piece.rs`), and the run loop, the runner
 and the run-file reader contain no neutrino code. Its `Physics`:
 
 | Hook | `[neutrinos]` |
@@ -347,10 +347,10 @@ and the run-file reader contain no neutrino code. Its `Physics`:
 | `note_fluid` | M1's counters `m1_fallbacks`, `m1_failures` in the output's attributes |
 | `fields` | `nu_E`, `nu_flux_factor` for the `fields` observer (M1) |
 
-The operator-split sources still act inside the core crates' fluid tree and the GPU's fluid-tree stepper, which is
-why the entries are built in (with `gpu: true`): a plug-in with processor and GPU halves comes with the C interface.
+The operator-split sources act inside the core crates' fluid tree and the GPU's fluid-tree stepper, which is
+why the entries are built in (with `gpu: true`): a plug-in cannot yet bring a processor and a GPU half of its own.
 
-**Limits in 0.10.**
+**Limits.**
 
 - An extension's initial data and tables run on refinement boxes of vacuum spacetime (the `vacuum_tree` system:
   any matter, no fluid). Observers may also be registered for the fluid systems (`point_star`, `fluid_tree`).
@@ -362,7 +362,7 @@ why the entries are built in (with `gpu: true`): a plug-in with processor and GP
   boxes (`[grid.chains]`) at their `positions`, which stay where they started.
 - An extension's `Physics` on vacuum boxes keeps no state of its own in checkpoints (the matter's fields are part of
   the boxes' state). The hooks for stars on refinement boxes (`setup_fluid`, `save_fluid`, `restore_fluid`,
-  `note_fluid`) are used by the built-in `[neutrinos]` (below); sources that act inside a step stay in the core
-  crates' fluid tree and GPU stepper until the C interface (1.0).
-- The entries are plain data and function pointers, and the traits are object-safe, so that a C interface for
-  extensions loaded at run time can wrap them in 1.0 without changing them.
+  `note_fluid`) are used by the built-in `[neutrinos]` (above); sources that act inside a step are part of the core
+  crates' fluid tree and GPU stepper.
+- Extensions cannot be loaded at run time (see [Why compiled in](#why-compiled-in)). The entries are plain data and
+  function pointers, and the traits are object-safe, so that a C interface could wrap them without changing them.

@@ -205,6 +205,34 @@ __device__ __forceinline__ void fl_kept_density(double gamma, double lt, double 
     *p = eos_cold_recovery_pressure_t(gamma, *rho, lt);
 }
 
+// Valencia::recovers up to the solve (the state must have primitives without a repair): 0 no, 1 yes, 2 the solve decides,
+// with D, τ, S_i and S² of the cell
+__device__ __forceinline__ int fl_recovers_first(double rho_atm, const double* atm, const double* m, const double* u, double* d, double* tau, double* s, double* s2) {
+    double sg = m[MSQ];
+    for (int i = 0; i < 3; i++) s[i] = u[1 + i] / sg;
+    *d = u[0] / sg;
+    *tau = u[4] / sg;
+    if (!(*d - *d == 0.0 && *tau - *tau == 0.0 && s[0] - s[0] == 0.0 && s[1] - s[1] == 0.0 && s[2] - s[2] == 0.0)) return 0;
+    if (*d <= atm[ATM_THR] * rho_atm) return 1;
+    if (*tau <= 0.0) return 0;
+    double t = -0.0;
+    for (int i = 0; i < 3; i++) {
+        double a = -0.0;
+        for (int j = 0; j < 3; j++) a += m[MGI + SYMF[i][j]] * s[j];
+        t += s[i] * a;
+    }
+    *s2 = t;
+    return sqrt(t) > (1.0 - 1e-10) * (*tau + *d) ? 0 : 2;
+}
+
+// Valencia::recovers without a field (a table: `gamma` the cell's Y_e)
+__device__ __forceinline__ bool fl_recovers(double gamma, double rho_atm, const double* atm, const double* m, const double* u, double p_guess) {
+    double d, tau, s[3], s2, rho, v, p;
+    int r = fl_recovers_first(rho_atm, atm, m, u, &d, &tau, s, &s2);
+    if (r != 2) return r == 1;
+    return fl_eos_to_prim(gamma, d, sqrt(s2), tau, p_guess, atm[ATM_PFLOOR] > 0.0 ? atm[ATM_PFLOOR] : 1e-16, &rho, &v, &p) == 0;
+}
+
 // Fluid3d::to_prim (Valencia::to_prim_path) with the local floor rho_atm and the treatment atm. Returns 0, or 1 for a
 // failed recovery inside the matter (an error on the CPU); *why the path that acted (PATH_.., 0: none).
 __device__ __forceinline__ int fl_to_prim_why_t(double gamma, double rho_atm, double atm_lt, const double* atm, const double* m, const double* u, const double* guess, double* q, int* why) {

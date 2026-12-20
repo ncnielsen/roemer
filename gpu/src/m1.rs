@@ -1,4 +1,4 @@
-//! The M1 neutrino transport on the GPU (roadmap 0.10): the kernels of `numerical_relativity::hydro::m1` (`m1.cu`), compiled
+//! The M1 neutrino transport on the GPU: the kernels of `numerical_relativity::hydro::m1` (`m1.cu`), compiled
 //! after `fluid.cu`, `fluid_cells.cu` and `leakage.cu` and used by [`crate::fluid_tree::GpuFluidTree`]: the closures,
 //! the opacities and emissivities, the face fluxes, the two substeps with the implicit sources (Newton's method with
 //! the 4 × 4 solve per species and cell), the outer boundary, the ghost cells' limits, the exchange with the fluid,

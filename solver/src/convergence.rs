@@ -10,7 +10,7 @@
 //!   oblique direction.
 
 /// The ADM quantities at a point (γ_ij, K_ij in the order xx, xy, xz, yy, yz, zz; α; β^i), as
-/// [`crate::z4c_grid::Z4cGrid::fill_from_adm`] takes them.
+/// [`crate::spacetime::z4c_grid::Z4cGrid::fill_from_adm`] takes them.
 pub type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 
 /// Flat space in Cartesian coordinates.
@@ -54,8 +54,8 @@ pub const WAVE_HALF: f64 = 1.0;
 /// The duration of the oblique-wave runs: long enough for the error to be the scheme's, short enough that nothing
 /// from the outer boundary (held at the initial state: contacts enter at |v| ≤ 0.37, sound at under 0.9) reaches
 /// the measured region |x|, |y|, |z| ≤ [`WAVE_REGION`]: t = 0.1 for MC, 0.05 for the costlier fifth-order runs.
-pub fn wave_time(rec: crate::fluid_scheme::Reconstruction) -> f64 {
-    if rec == crate::fluid_scheme::Reconstruction::Mc { 0.1 } else { 0.05 }
+pub fn wave_time(rec: crate::hydro::fluid_scheme::Reconstruction) -> f64 {
+    if rec == crate::hydro::fluid_scheme::Reconstruction::Mc { 0.1 } else { 0.05 }
 }
 
 /// The measured region of the oblique wave: the cube |x|, |y|, |z| ≤ 0.5.
@@ -63,26 +63,26 @@ pub const WAVE_REGION: f64 = 0.5;
 
 /// The steps of an oblique-wave run on spacing `h` to `t_end`: Δt = 0.25 h for MC; for the fifth-order
 /// reconstructions Δt ∝ h^{5/3} (0.25 h at h = 1/8) so that RK3's error falls as h⁵. Returns (steps, Δt).
-pub fn wave_steps(h: f64, rec: crate::fluid_scheme::Reconstruction, t_end: f64) -> (usize, f64) {
-    let cfl = if rec == crate::fluid_scheme::Reconstruction::Mc { 0.25 } else { 0.25 * (h / 0.125).powf(2.0 / 3.0) };
+pub fn wave_steps(h: f64, rec: crate::hydro::fluid_scheme::Reconstruction, t_end: f64) -> (usize, f64) {
+    let cfl = if rec == crate::hydro::fluid_scheme::Reconstruction::Mc { 0.25 } else { 0.25 * (h / 0.125).powf(2.0 / 3.0) };
     let steps = (t_end / (cfl * h)).ceil() as usize;
     (steps, t_end / steps as f64)
 }
 
-/// The oblique wave ([`EntropyWave::OBLIQUE`], Γ = 5/3) on the single-grid fluid ([`crate::fluid3d::Fluid3d`]) of `n`
+/// The oblique wave ([`EntropyWave::OBLIQUE`], Γ = 5/3) on the single-grid fluid ([`crate::hydro::fluid3d::Fluid3d`]) of `n`
 /// points per side on [−1, 1]³, flat space, the reconstruction `rec` with HLLE: the grid and the fluid.
-pub fn wave_fluid3d(n: usize, rec: crate::fluid_scheme::Reconstruction) -> (crate::z4c_grid::Z4cGrid, crate::fluid3d::Fluid3d) {
-    use crate::fluid_options::FluidOptions;
+pub fn wave_fluid3d(n: usize, rec: crate::hydro::fluid_scheme::Reconstruction) -> (crate::spacetime::z4c_grid::Z4cGrid, crate::hydro::fluid3d::Fluid3d) {
+    use crate::hydro::fluid_options::FluidOptions;
     let h = 2.0 * WAVE_HALF / (n - 1) as f64;
-    let mut g = crate::z4c_grid::Z4cGrid::new(n, h, crate::z4c_grid::Z4cBoundary::Sommerfeld);
+    let mut g = crate::spacetime::z4c_grid::Z4cGrid::new(n, h, crate::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
     g.fill_from_adm(|_| FLAT);
-    let f = crate::fluid3d::Fluid3d::new(&g, FluidOptions::new(crate::eos::GammaLaw { gamma: 5.0 / 3.0 }, 1e-10).with_reconstruction(rec), |x| EntropyWave::OBLIQUE.prim(x, 0.0));
+    let f = crate::hydro::fluid3d::Fluid3d::new(&g, FluidOptions::new(crate::hydro::eos::GammaLaw { gamma: 5.0 / 3.0 }, 1e-10).with_reconstruction(rec), |x| EntropyWave::OBLIQUE.prim(x, 0.0));
     (g, f)
 }
 
 /// The mean |ρ − ρ_exact| at time `t` over the points of `grid` in the measured region, `q` the primitives at the
-/// points (a [`crate::fluid3d::Fluid3d`]'s, or downloaded from the GPU).
-pub fn wave_error_points(grid: &crate::z4c_grid::Z4cGrid, q: &[[f64; 5]], t: f64) -> f64 {
+/// points (a [`crate::hydro::fluid3d::Fluid3d`]'s, or downloaded from the GPU).
+pub fn wave_error_points(grid: &crate::spacetime::z4c_grid::Z4cGrid, q: &[[f64; 5]], t: f64) -> f64 {
     let n = grid.n();
     let (mut s, mut c) = (0.0, 0usize);
     for ix in 0..n {
@@ -99,7 +99,7 @@ pub fn wave_error_points(grid: &crate::z4c_grid::Z4cGrid, q: &[[f64; 5]], t: f64
     s / c as f64
 }
 
-/// The oblique wave on the refinement-tree fluid ([`crate::fluid_tree::FluidTree`], cell-centred, Cowling): level 0
+/// The oblique wave on the refinement-tree fluid ([`crate::hydro::fluid_tree::FluidTree`], cell-centred, Cowling): level 0
 /// of `n0` points per side on [−1, 1]³, and if `refined` a box of half its spacing and half-width 0.375 centred at
 /// (0.125, 0.125, 0), so that its faces cross the measured region and the wave runs through them; the prolongation
 /// `how`. Every cell starts with the wave's mean over the cell ([`EntropyWave::cell_mean`]), not its value at the
@@ -108,19 +108,19 @@ pub fn wave_error_points(grid: &crate::z4c_grid::Z4cGrid, q: &[[f64; 5]], t: f64
 /// values differs from the coarse centre value by h_fine²/8 ∇²ρ), which then sets the interface's order whatever the
 /// prolongation (measured 19 Dec 2026: with exact ghost values on the fine side, the coarse cells next to the covered
 /// region still converged at about 0.9 pointwise).
-pub fn wave_tree(n0: usize, rec: crate::fluid_scheme::Reconstruction, refined: bool, how: crate::hydro::fluid_cells::Prolongation) -> crate::fluid_tree::FluidTree {
-    use crate::fluid_options::FluidOptions;
-    use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+pub fn wave_tree(n0: usize, rec: crate::hydro::fluid_scheme::Reconstruction, refined: bool, how: crate::hydro::fluid_cells::Prolongation) -> crate::hydro::fluid_tree::FluidTree {
+    use crate::hydro::fluid_options::FluidOptions;
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
     let h0 = 2.0 * WAVE_HALF / (n0 - 1) as f64;
     let mut boxes = vec![vec![(Z4cGrid::new(n0, h0, Z4cBoundary::Sommerfeld), [0.0; 3])]];
     if refined {
         let n1 = (0.75 / (0.5 * h0)).round() as usize + 1;
         boxes.push(vec![(Z4cGrid::new(n1, 0.5 * h0, Z4cBoundary::Sommerfeld), [0.125, 0.125, 0.0])]);
     }
-    let mut t = crate::refinement_tree::RefinedTree::new(boxes).expect("a valid tree");
+    let mut t = crate::mesh::refinement_tree::RefinedTree::new(boxes).expect("a valid tree");
     t.fill_from_adm(|_| FLAT);
-    let opts = FluidOptions::new(crate::eos::GammaLaw { gamma: 5.0 / 3.0 }, 1e-10).with_reconstruction(rec).with_prolongation(how);
-    let mut f = crate::fluid_tree::FluidTree::new(t, opts, |x| EntropyWave::OBLIQUE.prim(x, 0.0), crate::z4c::Z4cParams::default(), 0.1, true).expect("the fluid");
+    let opts = FluidOptions::new(crate::hydro::eos::GammaLaw { gamma: 5.0 / 3.0 }, 1e-10).with_reconstruction(rec).with_prolongation(how);
+    let mut f = crate::hydro::fluid_tree::FluidTree::new(t, opts, |x| EntropyWave::OBLIQUE.prim(x, 0.0), crate::spacetime::z4c::Z4cParams::default(), 0.1, true).expect("the fluid");
     // the cell means (flat space: the conserved variables are linear in ρ at fixed v and p, so the mean of the
     // conserved variables is that of ρ's means); every box, so that the covered cells hold their children's mean
     for fl in f.fluids.iter_mut().flatten() {
@@ -143,7 +143,7 @@ fn flat_cons(q: [f64; 5], gamma: f64) -> [f64; 5] {
 
 /// The mean |ρ − ρ̄_exact| at time `t` over the composite grid's cells in the measured region (volume-weighted),
 /// ρ̄_exact the exact solution's mean over each cell ([`EntropyWave::cell_mean`]).
-pub fn wave_error_tree(f: &crate::fluid_tree::FluidTree, t: f64) -> f64 {
+pub fn wave_error_tree(f: &crate::hydro::fluid_tree::FluidTree, t: f64) -> f64 {
     let inside = |x: [f64; 3]| x.iter().all(|v| v.abs() <= WAVE_REGION);
     let num = f.composite_sum(|fl, q, vol| {
         let x = fl.centre_of(q);
@@ -281,24 +281,24 @@ pub fn michel_adm(x: [f64; 3]) -> Adm {
 /// the hole; the spacetime fixed ([`michel_adm`]), the fluid the exact solution at the cells' centres outside
 /// [`MICHEL_EXCISION`] and held at the atmosphere inside it (`set_excision`), the reconstruction `rec` with HLLE,
 /// Γ-law 4/3 (the flow is isentropic). The outer ghost cells stay at the exact solution, which is stationary.
-pub fn michel_tree(h: f64, half: f64, rec: crate::fluid_scheme::Reconstruction) -> crate::fluid_tree::FluidTree {
-    use crate::fluid_options::FluidOptions;
-    use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+pub fn michel_tree(h: f64, half: f64, rec: crate::hydro::fluid_scheme::Reconstruction) -> crate::hydro::fluid_tree::FluidTree {
+    use crate::hydro::fluid_options::FluidOptions;
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
     let mi = michel();
     let n = (2.0 * half / h).round() as usize + 1;
-    let mut t = crate::refinement_tree::RefinedTree::new(vec![vec![(Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), [0.0; 3])]]).expect("a valid tree");
+    let mut t = crate::mesh::refinement_tree::RefinedTree::new(vec![vec![(Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), [0.0; 3])]]).expect("a valid tree");
     t.fill_from_adm(michel_adm);
     let prim = move |x: [f64; 3]| {
         let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
         if r < MICHEL_EXCISION { [1e-10, 0.0, 0.0, 0.0, 1e-14] } else { mi.prim(x) }
     };
-    let mut f = crate::fluid_tree::FluidTree::new(t, FluidOptions::new(crate::eos::GammaLaw { gamma: mi.gamma }, 1e-10).with_reconstruction(rec), prim, crate::z4c::Z4cParams::default(), 0.1, true).expect("the fluid");
+    let mut f = crate::hydro::fluid_tree::FluidTree::new(t, FluidOptions::new(crate::hydro::eos::GammaLaw { gamma: mi.gamma }, 1e-10).with_reconstruction(rec), prim, crate::spacetime::z4c::Z4cParams::default(), 0.1, true).expect("the fluid");
     f.set_excision(10.0, MICHEL_EXCISION, [0.0; 3]);
     f
 }
 
 /// The mean relative error |ρ/ρ_exact − 1| over the cells of the measured shell ([`MICHEL_SHELL`]).
-pub fn michel_error(f: &crate::fluid_tree::FluidTree) -> f64 {
+pub fn michel_error(f: &crate::hydro::fluid_tree::FluidTree) -> f64 {
     let mi = michel();
     let shell = |x: [f64; 3]| {
         let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
@@ -369,7 +369,7 @@ impl AlfvenWave {
 /// The closed form of the tabulated-EOS convergence tests: a cold polytrope p_c = K ρ^Γ_c (K = 100, Γ_c = 2) plus an
 /// ideal-gas thermal part p_th = (Γ_th − 1) ρ ε_th, ε_th = a T (1 + Y_e) (Γ_th = 1.75, a = 10⁻², T in MeV): ln p
 /// and ln ε are not linear in (ln ρ, ln T, Y_e), so the trilinear interpolation of a table of it is not exact.
-pub const EOS_MODEL: crate::eos::tabulated::model::IdealModel = crate::eos::tabulated::model::IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-2 };
+pub const EOS_MODEL: crate::hydro::eos::tabulated::model::IdealModel = crate::hydro::eos::tabulated::model::IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-2 };
 
 /// The ranges of the convergence tables: ρ ∈ [10⁻⁶, 10⁻²], T ∈ [0.1, 10] MeV, Y_e ∈ [0.05, 0.55] (cold and thermal
 /// parts both important).
@@ -377,8 +377,8 @@ pub const EOS_TABLE_RANGES: [(f64, f64); 3] = [(1e-6, 1e-2), (0.1, 10.0), (0.05,
 
 /// A table of [`EOS_MODEL`] with 2^s times the intervals of the coarsest (64 in ln ρ, 32 in ln T, 10 in Y_e:
 /// Δ ln ρ = Δ ln T = 0.144 · 2^−s, ΔY_e = 0.05 · 2^−s), the cold slice at 0.1 MeV.
-pub fn eos_table(s: u32) -> crate::eos::tabulated::Table {
-    use crate::eos::tabulated::{NodeValues, Table};
+pub fn eos_table(s: u32) -> crate::hydro::eos::tabulated::Table {
+    use crate::hydro::eos::tabulated::{NodeValues, Table};
     let m = 1usize << s;
     let [r, t, y] = EOS_TABLE_RANGES;
     let axes = [(r.0.ln(), r.1.ln(), 64 * m + 1), (t.0.ln(), t.1.ln(), 32 * m + 1), (y.0, y.1, 10 * m + 1)];
@@ -434,21 +434,21 @@ pub const ALFVEN_TREE_TIME: f64 = 0.2;
 /// MC + HLLE, Cowling, flat): one level of `n0` points per side on [−1, 1]³, the fluid's outer ghosts held, the
 /// magnetic state's extrapolated linearly (IllinoisGRMHD's outer boundary; held, the field there drifts from the
 /// fluid's and the recovery next to the boundary fails at n = 65), no Φ damping and no limits.
-pub fn alfven_tree(n0: usize) -> crate::fluid_tree::FluidTree {
-    use crate::fluid_options::FluidOptions;
-    use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
+pub fn alfven_tree(n0: usize) -> crate::hydro::fluid_tree::FluidTree {
+    use crate::hydro::fluid_options::FluidOptions;
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
     let w = ALFVEN_TREE;
     let h0 = 2.0 / (n0 - 1) as f64;
-    let mut t = crate::refinement_tree::RefinedTree::new(vec![vec![(Z4cGrid::new(n0, h0, Z4cBoundary::Sommerfeld), [0.0; 3])]]).expect("a valid tree");
+    let mut t = crate::mesh::refinement_tree::RefinedTree::new(vec![vec![(Z4cGrid::new(n0, h0, Z4cBoundary::Sommerfeld), [0.0; 3])]]).expect("a valid tree");
     t.fill_from_adm(|_| FLAT);
-    let mut f = crate::fluid_tree::FluidTree::new(t, FluidOptions::new(crate::eos::GammaLaw { gamma: w.gamma }, 1e-10), move |x| w.prim(x, 0.0), crate::z4c::Z4cParams::default(), 0.1, true).expect("the fluid");
-    let params = crate::mhd::MhdParams { outer_extrapolate: true, ..crate::mhd::MhdParams::plain(0.0) };
+    let mut f = crate::hydro::fluid_tree::FluidTree::new(t, FluidOptions::new(crate::hydro::eos::GammaLaw { gamma: w.gamma }, 1e-10), move |x| w.prim(x, 0.0), crate::spacetime::z4c::Z4cParams::default(), 0.1, true).expect("the fluid");
+    let params = crate::hydro::mhd::MhdParams { outer_extrapolate: true, ..crate::hydro::mhd::MhdParams::plain(0.0) };
     f.enable_mhd(params, move |x, _| w.potential(x)).expect("the field");
     f
 }
 
 /// The mean |v^z − v^z_exact| at time `t` over the cells of a one-level tree in |x|, |y|, |z| ≤ 0.5.
-pub fn alfven_error_tree(f: &crate::fluid_tree::FluidTree, t: f64) -> f64 {
+pub fn alfven_error_tree(f: &crate::hydro::fluid_tree::FluidTree, t: f64) -> f64 {
     let inside = |x: [f64; 3]| x.iter().all(|v| v.abs() <= 0.5);
     let num = f.composite_sum(|fl, q, _| {
         let x = fl.centre_of(q);
@@ -475,21 +475,21 @@ pub const H1_OVER_F_COUPLED: [f64; 2] = [2.2, 3.2];
 pub const TOV_F_COUPLED_KHZ: f64 = 1.442;
 
 /// The unit of time G M_sun/c³ in s.
-pub const TIME_UNIT_S: f64 = crate::eos::LENGTH_UNIT_CGS / crate::eos::C_CGS;
+pub const TIME_UNIT_S: f64 = crate::hydro::eos::LENGTH_UNIT_CGS / crate::hydro::eos::C_CGS;
 
 /// The standard TOV star on two fixed levels centred on it: level 0 of spacing 2`hf` and half-width 20, level 1 of
 /// spacing `hf` and half-width 10 (the star's isotropic radius is 8.1), the fluid Γ = 2 (MC + HLLE, ρ_atm = 10⁻¹⁰)
 /// with a radial velocity v^i = `amp` x^i/R inside the star (R its isotropic radius) to excite the F-mode; the
 /// spacetime fixed if `cowling`, else evolving with Z4c (κ₁ = 0.02 of the defaults, Kreiss–Oliger 0.1).
-pub fn tov_tree(hf: f64, cowling: bool, amp: f64) -> crate::fluid_tree::FluidTree {
-    use crate::fluid_options::FluidOptions;
-    use crate::z4c_grid::{Z4cBoundary, Z4cGrid};
-    let tov = crate::fluid3d::Tov::solve(100.0, 2.0, 1.28e-3);
+pub fn tov_tree(hf: f64, cowling: bool, amp: f64) -> crate::hydro::fluid_tree::FluidTree {
+    use crate::hydro::fluid_options::FluidOptions;
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+    let tov = crate::hydro::fluid3d::Tov::solve(100.0, 2.0, 1.28e-3);
     let r_star = tov.radius_isotropic;
     let n0 = (40.0 / (2.0 * hf)).round() as usize + 1;
     let n1 = (20.0 / hf).round() as usize + 1;
     let boxes = vec![vec![(Z4cGrid::new(n0, 2.0 * hf, Z4cBoundary::Sommerfeld), [0.0; 3])], vec![(Z4cGrid::new(n1, hf, Z4cBoundary::Sommerfeld), [0.0; 3])]];
-    let mut t = crate::refinement_tree::RefinedTree::new(boxes).expect("a valid tree");
+    let mut t = crate::mesh::refinement_tree::RefinedTree::new(boxes).expect("a valid tree");
     t.fill_from_adm(|x| tov.at(x).0);
     let prim = move |x: [f64; 3]| {
         let mut q = tov.at(x).1;
@@ -501,7 +501,7 @@ pub fn tov_tree(hf: f64, cowling: bool, amp: f64) -> crate::fluid_tree::FluidTre
         }
         q
     };
-    crate::fluid_tree::FluidTree::new(t, FluidOptions::new(crate::eos::GammaLaw { gamma: 2.0 }, 1e-10), prim, crate::z4c::Z4cParams::default(), 0.1, cowling).expect("the fluid")
+    crate::hydro::fluid_tree::FluidTree::new(t, FluidOptions::new(crate::hydro::eos::GammaLaw { gamma: 2.0 }, 1e-10), prim, crate::spacetime::z4c::Z4cParams::default(), 0.1, cowling).expect("the fluid")
 }
 
 /// The squared residual of the least-squares fit of a polynomial of degree `drift` in time plus Σ_k (c_k cos ω_k t + d_k sin ω_k t).
@@ -625,7 +625,7 @@ mod tests {
         let adm = kerr_schild_schwarzschild(1.0);
         for x in [[3.0, 0.0, 0.0], [1.2, -2.0, 0.7]] {
             let (g, k, a, b) = adm(x);
-            let gi = crate::z4c::inverse(&g);
+            let gi = crate::spacetime::z4c::inverse(&g);
             let tr: f64 = (0..6).map(|q| gi[q] * k[q] * if [1, 2, 4].contains(&q) { 2.0 } else { 1.0 }).sum();
             let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
             assert!((tr - 2.0 * a.powi(3) * (1.0 + 3.0 / r) / (r * r)).abs() < 1e-14, "{tr}");

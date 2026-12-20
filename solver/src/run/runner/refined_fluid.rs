@@ -1,7 +1,7 @@
-//! The refined fluid branch of [`super::run_with`] (roadmap 5f): stars (`kind = "tov"` or `"lorene"` with `[grid]
+//! The refined fluid branch of [`super::run_with`]: stars (`kind = "tov"`, `"lorene"` or `"fuka"` with `[grid]
 //! levels > 1`, or `kind = "stars"`) evolved with the cell-centred fluid on every box of the refinement tree ([`FluidTree`]), coupled
 //! to Z4c or on the fixed spacetime (`[evolution] cowling = true`). The boxes are those of [`super::layout`]: nested
-//! boxes about `[grid] centre`, moved toward a star with `follow`, or one chain per star with `chains_from`; the
+//! boxes about `[grid] centre`, moved toward a star with `follow`, or one chain per star with `[grid.chains]`; the
 //! stars are tracked by their centres of rest mass ([`FluidTree::centre_of_mass`]) and the boxes follow them after
 //! every coarse step, merging when they meet. Observers: `constraints`, `adm`, `fluid` (t, ρ at the grid centre,
 //! ρ_max, rest mass, α at the centre), `horizon` (about `centre`, default the grid centre, until it finds a horizon, then about
@@ -290,6 +290,8 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
     crate::run::systems::fluid_tree::run(rf, name, out_dir, attrs, opts, &mut log)
 }
 
+#[cfg(test)]
+mod emag_diagnosis;
 #[cfg(test)]
 mod tests;
 

@@ -1,4 +1,4 @@
-//! Adaptive refinement (roadmap 3d) with tags set by users and matter models (roadmap 7f): the boxes of the
+//! Adaptive refinement with tags set by users and matter models: the boxes of the
 //! levels `from`.. are rebuilt from an error indicator and from tags, every few coarse steps.
 //!
 //! **Indicator.** On every box of level l − 1 the undivided centred difference of one field, the largest over
@@ -58,10 +58,6 @@ pub enum RefineCriterion {
     /// h²|∂²α|.
     LapseSecond,
 }
-
-/// The 0.9 name of [`RefineCriterion`].
-#[deprecated(since = "0.10.0", note = "renamed to `RefineCriterion` (interface review B9); the old name goes in 0.11")]
-pub type Criterion = RefineCriterion;
 
 impl RefineCriterion {
     /// From the run-file name: "chi_gradient", "lapse_gradient", "chi_second", "lapse_second", "none".

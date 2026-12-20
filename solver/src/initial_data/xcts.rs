@@ -1,4 +1,4 @@
-//! Initial data in the extended conformal thin-sandwich (XCTS) formulation (roadmap item 7d).
+//! Initial data in the extended conformal thin-sandwich (XCTS) formulation.
 //!
 //! # The equations
 //!
@@ -155,9 +155,6 @@ impl Num for Dual {
 /// A field of the free data: a function of the (global) position.
 pub type ScalarFn<'a> = &'a (dyn Fn([f64; 3]) -> f64 + Sync);
 
-/// The 0.9 name of [`ScalarFn`].
-#[deprecated(since = "0.10.0", note = "renamed to `ScalarFn` (interface review B9); the old name goes in 0.11")]
-pub type ScalarField<'a> = ScalarFn<'a>;
 /// A symmetric tensor field (xx, xy, xz, yy, yz, zz) of the free data.
 pub type TensorField<'a> = &'a (dyn Fn([f64; 3]) -> [f64; 6] + Sync);
 /// Values of the unknowns' regular parts (u, v, β^x, β^y, β^z) at a position, or none.

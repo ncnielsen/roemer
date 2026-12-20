@@ -1,4 +1,4 @@
-//! Stars on refined grids on the GPU (roadmap 5f, release 0.9): [`GpuFluidTree`] evolves a
+//! Stars on refined grids on the GPU: [`GpuFluidTree`] evolves a
 //! `numerical_relativity::hydro::fluid_tree::FluidTree` (the cell-centred fluid on every box of a refinement tree, coupled
 //! to Z4c on the box's points, or on a fixed spacetime) on the graphics card, equal to the processor bit for bit.
 //!
@@ -29,7 +29,7 @@
 //! metric, two Runge–Kutta states, the states before and after the step and two flux registers. The vertex
 //! quantities, the cells' stress-energy, the face fluxes and the rates are work arrays shared by all boxes.
 //!
-//! **Out of core** ([`crate::tiers`], roadmap 0.10): with `[device] out_of_core = "auto"` the Runge–Kutta work
+//! **Out of core** ([`crate::tiers`]): with `[device] out_of_core = "auto"` the Runge–Kutta work
 //! arrays, the states before and after a step, the flux registers and the evolving spacetime's cell metric are lent
 //! from a pool shared by all boxes for as long as they are used, and a tree larger than the card keeps its coarse
 //! boxes in pinned host memory. Each part of a step brings onto the card what it uses (the box's own step: its
@@ -318,6 +318,7 @@ kernel_set! {
         stress_cells = "fc_stress_cells",
         stress_points = "fc_stress_points",
         ghosts = "fc_ghosts",
+        ghost_check = "fc_ghost_check",
         restrict = "fc_restrict",
         reflux = "fc_reflux",
         density = "fc_density",
@@ -367,6 +368,7 @@ kernel_set! {
         phi = "mh_phi",
         stress_cells = "mh_stress_cells",
         ghosts = "mh_ghosts",
+        ghost_check = "mh_ghost_check",
         restrict = "mh_restrict",
         extrapolate = "mh_extrapolate",
     }
@@ -1571,7 +1573,7 @@ impl GpuFluidTree {
         let b = &mut self.boxes[l][i];
         let (nc, cells, h, gamma) = (b.nc as i32, b.cells(), b.h, self.gamma);
         let (ghost, (rec, riemann, pp), lambda) = (b.ghost as i32, self.scheme, dt / b.h);
-        if let Some(sp) = &b.space {
+        if let Some(sp) = b.space.as_ref().filter(|_| !(l > 0 && self.prolong_mode == 1)) {
             cell_metric(&s, k, &mut w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
         }
         let [ox, oy, oz] = b.origin;
@@ -1625,7 +1627,7 @@ impl GpuFluidTree {
         let b = &mut self.boxes[l][i];
         let (nc, cells, h, gamma) = (b.nc as i32, b.cells(), b.h, self.gamma);
         let (ghost, (rec, _, pp), lambda) = (b.ghost as i32, self.scheme, dt / b.h);
-        if let Some(sp) = &b.space {
+        if let Some(sp) = b.space.as_ref().filter(|_| !(l > 0 && self.prolong_mode == 1)) {
             cell_metric(&s, k, &mut w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
             vertex_metric(&s, mk, &w.vert, b.n, &mut b.mag.as_mut().unwrap().vm)?;
         }
@@ -1698,7 +1700,7 @@ impl GpuFluidTree {
         let nv5 = 5i32;
         let mut kb = s.launch_builder(&self.k.ghosts);
         kb.arg(&mut c.u).arg(&nc).arg(p.u_old.as_ref().unwrap()).arg(p.u_new.as_ref().unwrap()).arg(&pnc);
-        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv5).arg(&self.prolong_mode);
+        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv5).arg(&self.prolong_mode).arg(&self.w.code).arg(&0i32);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let pts = c.points();
         if let (Some(mk), Some(cm), Some(pm)) = (self.k.mhd.as_ref(), c.mag.as_mut(), p.mag.as_ref()) {
@@ -1711,8 +1713,46 @@ impl GpuFluidTree {
             let nv1 = 1i32;
             let mut kb = s.launch_builder(&self.k.ghosts);
             kb.arg(&mut c.dye).arg(&nc).arg(p.y_old.as_ref().unwrap()).arg(p.y_new.as_ref().unwrap()).arg(&pnc);
-            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv1).arg(&self.prolong_mode);
+            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv1).arg(&self.prolong_mode).arg(&self.w.code).arg(&0i32);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        }
+        if self.prolong_mode == 1 {
+            // where a child has no primitives, its parent's children fall back to the minmod slopes (mode 0), then to
+            // the parent's value (mode 2), and where that has none either to minmod again: solver::prolong_fallback
+            let [ox, oy, oz] = c.origin;
+            let (h, tab) = (c.h, self.tab as i32);
+            // the cells' metric of the state just filled (FluidTree::metric_for_fill; the stage or the recovery after
+            // this takes it: `rates`, `rk3_box`)
+            if let Some(sp) = &c.space {
+                cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, c.n, c.h, &mut c.met)?;
+                if let Some(mk) = self.k.mhd.as_ref() {
+                    vertex_metric(&s, mk, &self.w.vert, c.n, &mut c.mag.as_mut().unwrap().vm)?;
+                }
+            }
+            if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_mut()) {
+                fields(&s, mk, c, &mut mw.bt, &mut mw.bc)?;
+            }
+            for (bit, mode) in [(1i32, 0i32), (2, 2), (4, 0)] {
+                if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
+                    let mut kb = s.launch_builder(&mk.ghost_check);
+                    kb.arg(&c.u).arg(&c.q).arg(&c.met).arg(&mw.bc).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&ghost).arg(&c.dye).arg(&tab).arg(&mut self.w.code).arg(&bit);
+                    unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+                } else {
+                    let mut kb = s.launch_builder(&self.k.ghost_check);
+                    kb.arg(&c.u).arg(&c.q).arg(&c.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&ghost).arg(&c.dye).arg(&tab).arg(&mut self.w.code).arg(&bit);
+                    unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+                }
+                let mut kb = s.launch_builder(&self.k.ghosts);
+                kb.arg(&mut c.u).arg(&nc).arg(p.u_old.as_ref().unwrap()).arg(p.u_new.as_ref().unwrap()).arg(&pnc);
+                kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv5).arg(&mode).arg(&self.w.code).arg(&bit);
+                unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+                if self.tab {
+                    let mut kb = s.launch_builder(&self.k.ghosts);
+                    kb.arg(&mut c.dye).arg(&nc).arg(p.y_old.as_ref().unwrap()).arg(p.y_new.as_ref().unwrap()).arg(&pnc);
+                    kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&1i32).arg(&mode).arg(&self.w.code).arg(&bit);
+                    unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+                }
+            }
         }
         Ok(())
     }
@@ -1830,7 +1870,7 @@ impl GpuFluidTree {
             }
         }
         let b = &mut self.boxes[l][i];
-        if let Some(sp) = &b.space {
+        if let Some(sp) = b.space.as_ref().filter(|_| !(l > 0 && self.prolong_mode == 1)) {
             cell_metric(&s, &self.k, &mut self.w.vert, &sp.z.u, b.n, b.h, &mut b.met)?;
             if let Some(mk) = self.k.mhd.as_ref() {
                 vertex_metric(&s, mk, &self.w.vert, b.n, &mut b.mag.as_mut().unwrap().vm)?;
@@ -1901,7 +1941,7 @@ impl GpuFluidTree {
             let cells = c.cells();
             let mut kb = s.launch_builder(&self.k.ghosts);
             kb.arg(&mut c.tau).arg(&nc).arg(&p.tau).arg(&p.tau).arg(&pnc);
-            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv6).arg(&self.prolong_mode);
+            kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv6).arg(&self.prolong_mode).arg(&self.w.code).arg(&0i32);
             unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         }
         let b = &mut self.boxes[l][i];
@@ -1958,7 +1998,7 @@ impl GpuFluidTree {
         let nv = 15i32;
         let mut kb = s.launch_builder(&self.k.ghosts);
         kb.arg(&mut *buf).arg(&nc).arg(p.rad_old.as_ref().unwrap()).arg(p.rad_new.as_ref().unwrap()).arg(&pnc);
-        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv).arg(&self.prolong_mode);
+        kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv).arg(&self.prolong_mode).arg(&self.w.code).arg(&0i32);
         unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
         let mut kb = s.launch_builder(&self.k.m1_limit_ghosts);
         kb.arg(buf).arg(&c.met).arg(&nc).arg(&ghost);

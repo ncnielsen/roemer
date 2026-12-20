@@ -1,14 +1,10 @@
 # Black holes and mesh refinement
 
-> Punctures, horizons and mesh refinement are released since 0.2; refinement on the GPU, boxes that follow
-> the black holes and the common horizon since 0.5. What comes next is on the
-> [Roadmap](https://numericalsolution.com/roadmap.html).
-
 A black-hole simulation has four parts, and this chapter takes them in order: initial data that put the
 black holes on the grid, an evolution with a gauge that copes with them, mesh refinement so the grid is fine
 near the holes and coarse far away, and a horizon finder that tells you where the black holes are and how
 massive they are. Each section shows the library calls; in a run file the same things are a few keys (see
-[Format 2](run-files.md#format-2)).
+[Format 3](run-files.md#format-3)).
 
 ## Initial data: punctures
 
@@ -23,8 +19,7 @@ data for the moving-puncture method, in two kinds:
   with u from the puncture equation, solved by fixed-point iteration of the 4th-order Poisson
   solver. On refined grids (run files), the coarsest box is solved with far-field boundary values and every
   finer box with boundary values interpolated from its parent's solution (`BowenYorkData::solve_with_boundary`),
-  so the data do not depend on the boxes' sizes. (Before 0.6 every box used the far-field values of its own
-  source, which changed the data near a black hole with the box size; see the CHANGELOG.)
+  so the data do not depend on the boxes' sizes.
 
 Here's a single spinning black hole, solved and loaded onto a grid:
 
@@ -51,8 +46,6 @@ A few things are worth knowing when you set up your own:
   away from the punctures, and the Komar angular momentum equals S.
 
 ### Spectral puncture data (`two_punctures`)
-
-> On the 0.7 branch; not yet released.
 
 `numerical_relativity::initial_data::two_punctures::TwoPunctures` solves the same puncture equation for one or
 two Bowen–York punctures (any masses, momenta and spins) once, on all of space, to round-off,
@@ -94,7 +87,7 @@ the optional keys `n_a`, `n_b`, `n_phi` set the resolution (4–64 each; the pre
 
 ### Thin-sandwich data (`xcts`)
 
-`numerical_relativity::initial_data::xcts` (since release 0.8) solves the extended conformal thin-sandwich equations for the
+`numerical_relativity::initial_data::xcts` solves the extended conformal thin-sandwich equations for the
 same punctures, or for general free data and matter. It returns the lapse and shift of a quasi-equilibrium
 slice together with the constraint-satisfying data. See [Initial data](initial-data.md).
 
@@ -120,10 +113,10 @@ that our upwinded advection already carries an equal amount of the same kind of 
 
 Our black holes are evolved with Z4c, but much of the published work on binaries used BSSN, and when you compare
 with such a paper it can help to run its own formulation. So BSSN is there as an option: put
-`scheme = "bssn"` under `[gauge]` (in code, `Z4cParams::default().with_formulation(Formulation::Bssn)`). It is the moving-puncture
+`formulation = "bssn"` under `[evolution]` (in code, `Z4cParams::default().with_formulation(Formulation::Bssn)`). It is the moving-puncture
 BSSN with the conformal factor χ = ψ⁻⁴ of Brügmann et al. 2008 (Phys. Rev. D 77, 024027, Sec. II.B–C):
 - Θ is not evolved. It stays zero in the state, so K̂ is K, and initial data, output, checkpoints and the GPU work
-  as before.
+  as with Z4c.
 - There's no constraint damping, so a BSSN run file can't set `kappa1` or `kappa2`.
 - As in their code, where Γ̃ⁱ appears undifferentiated, the one computed from γ̃ is used. In our equations that
   touches a single term of the Ricci tensor; the Γ̃ⁱ equation already takes the computed Γ̃ⁱ in its shift terms.
@@ -177,7 +170,7 @@ boxes merge copy the state to the processor and back. A pulse through
 two fine boxes converges to a uniform fine grid at third order.
 
 **Adaptive refinement.** `RefinedTree::regrid` rebuilds the boxes of the finer levels from an error indicator and
-from tags (`[grid] adaptive = true` in run files, see "Run files"):
+from tags (the table `[grid.adaptive]` in run files, see [Run files](run-files.md#format-3)):
 - **Indicator:** the undivided centred difference of χ or the lapse (first, h|∂u|, or second, h²|∂²u|, the
   largest over the axes) on every box of level l − 1; a point above `threshold` needs level l. χ marks black holes
   whatever the slicing; undivided differences scale with the spacing, so one threshold nests the levels. A

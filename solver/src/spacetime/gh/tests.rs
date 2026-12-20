@@ -460,20 +460,29 @@ fn excised_schwarzschild_is_stable_for_long_times() {
     assert!(c < 1.2 * early && worst < 1.5 * early, "the constraint grew: {early:e} → {c:e} (largest {worst:e})");
 }
 
-/// The convergence measurement of the excised black holes at three resolutions (h = 0.4M, 0.2M, 0.1M, to t = 5M),
-/// printed; the numbers of the guide's table.
+/// The convergence measurement of the excised black holes with the shift term and dissipation 0.5, at rest and moving with
+/// v = 0.1, simple excision, to t = 5M, printed; the numbers of the guide's table. `NR_GH_SPACINGS` (0.4,0.2,0.1), `NR_GH_HALF`
+/// (the cube's half-width, 4.8), `NR_GH_HOLE` (rest or moving; both).
 #[test]
-#[ignore = "about an hour"]
+#[ignore = "minutes to an hour"]
 fn excised_black_holes_three_resolutions() {
-    for ks in [KerrSchild::schwarzschild(1.0), KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2, 0.0, 0.0], velocity: [0.1, 0.0, 0.0] }] {
+    let var = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.into());
+    let spacings: Vec<f64> = var("NR_GH_SPACINGS", "0.4,0.2,0.1").split(',').map(|v| v.parse().expect("a spacing")).collect();
+    let half: f64 = var("NR_GH_HALF", "4.8").parse().expect("a length");
+    let which = var("NR_GH_HOLE", "both");
+    let moving = KerrSchild { mass: 1.0, spin: 0.0, position: [-0.2, 0.0, 0.0], velocity: [0.1, 0.0, 0.0] };
+    for (name, ks) in [("rest", KerrSchild::schwarzschild(1.0)), ("moving", moving)] {
+        if which != "both" && which != name {
+            continue;
+        }
         let (mut err, mut cons) = (Vec::new(), Vec::new());
-        for h in [0.4, 0.2, 0.1] {
-            let (e, c, _, _) = run_black_hole(ks, 4.8, h, 1.5, 5.0, 1.0);
-            eprintln!("{ks:?} h = {h}: error {e:e}, |C| {c:e}");
+        for &h in &spacings {
+            let (e, c, _, _) = run_black_hole_full(ks, half, h, 1.5, 5.0, 1.0, true, 0.5, false, true);
+            eprintln!("{name}, half-width {half}, h = {h}: error {e:e}, |C| {c:e}");
             err.push(e);
             cons.push(c);
         }
-        eprintln!("{ks:?}: error orders {:?}; |C| orders {:?}", orders(&err), orders(&cons));
+        eprintln!("{name}: error orders {:?}; |C| orders {:?}", orders(&err), orders(&cons));
     }
 }
 
@@ -566,6 +575,16 @@ fn a_gh_run_file_runs() {
     assert!(super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"ghost\"")).is_err());
     let with_term = text.replace("gamma0 = 1.0", "gamma0 = 1.0\nshift_term = true");
     assert!(super::runfile::parse(&with_term).unwrap().shift_term);
+    // the default: on with simple excision, off with one-sided differences and without excision; an explicit false is kept
+    assert!(rf.shift_term);
+    assert!(!super::runfile::parse(&text.replace("gamma0 = 1.0", "gamma0 = 1.0\nshift_term = false")).unwrap().shift_term);
+    assert!(!super::runfile::parse(&text.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).unwrap().shift_term);
+    let wave = "format = 3\n[grid]\nspacing = 0.1\npoints = 33\nlevels = 1\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n";
+    assert!(!super::runfile::parse(wave).unwrap().shift_term);
+    // a moving hole is accepted with a warning
+    assert!(rf.warnings().is_empty());
+    let moving = super::runfile::parse(&text.replace("mass = 1.0", "mass = 1.0\nvelocity = [0.1, 0.0, 0.0]")).unwrap();
+    assert!(moving.warnings().len() == 1 && moving.warnings()[0].contains("moving black hole"));
     assert!(super::runfile::parse(&with_term.replace("buffer = 0.7", "buffer = 0.7\nscheme = \"one_sided\"")).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }

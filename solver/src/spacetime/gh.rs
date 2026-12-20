@@ -1,12 +1,12 @@
-//! The generalized harmonic (GH) formulation (roadmap 7b) and black-hole excision (roadmap 2n), release 0.11.
+//! The generalized harmonic (GH) formulation and black-hole excision.
 //!
 //! # Which form, and why
 //!
 //! The second-order GH system with constraint damping, evolving g_ab and Q_ab = ∂_t g_ab with fourth-order finite
 //! differences, RK4 and Kreiss–Oliger dissipation: Lindblom et al. 2006 (CQG 23, S447, gr-qc/0512093), Eq. (18), the
 //! system of Gundlach et al. 2005 and Pretorius 2005 (gr-qc/0407110). It is chosen over the first-order reduction
-//! of Lindblom et al. (fields ψ_ab, Π_ab, Φ_iab, their Eqs. B1–B3 / 35–37) because the scalar–Gauss–Bonnet theory of
-//! 0.11 is evolved in *modified* harmonic gauge (Kovács & Reall 2020, arXiv:2003.08398) exactly in this second-order
+//! of Lindblom et al. (fields ψ_ab, Π_ab, Φ_iab, their Eqs. B1–B3 / 35–37) because the scalar–Gauss–Bonnet theory
+//! ([`crate::spacetime::sgb`]) is evolved in *modified* harmonic gauge (Kovács & Reall 2020, arXiv:2003.08398) exactly in this second-order
 //! form by East & Ripley 2021 (PRD 103, 044040, arXiv:2011.03547): they evolve {g_ab, ∂_0 g_ab, φ, ∂_0 φ}
 //! (Sec. III A), write the equations as A^cd_ab ∂_0² g_cd + … = F_ab (their Eq. 11) and solve the linear system at
 //! every point; with the auxiliary metrics g̃^ab = ĝ^ab = g^ab their Eq. (A5) reduces to this system (their

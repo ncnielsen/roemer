@@ -1,4 +1,4 @@
-//! Black-hole excision (roadmap 2n): the points inside a sphere within the apparent horizon are not evolved.
+//! Black-hole excision: the points inside a sphere within the apparent horizon are not evolved.
 //!
 //! Every point carries an availability code ([`super::stencils`]): per axis how many evolved points lie on each
 //! side (up to 3). Two treatments of the evolved points next to the sphere (those without two evolved points on

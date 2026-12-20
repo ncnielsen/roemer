@@ -108,6 +108,45 @@ impl GhSystem {
     }
 }
 
+/// A tree's boxes, older states and excision as checkpoint sections.
+pub(crate) fn tree_sections(tree: &GhTree) -> Vec<Section> {
+    let mut layout = Vec::new();
+    let mut out = Vec::new();
+    for (l, level) in tree.levels.iter().enumerate() {
+        for (i, n) in level.iter().enumerate() {
+            layout.extend_from_slice(&[l as f64, i as f64, n.grid.origin[0], n.grid.origin[1], n.grid.origin[2], n.older().is_some() as u8 as f64]);
+            out.push(Section::f64(format!("gh.box/{l}/{i}"), 1, n.grid.raw().to_vec()));
+            if let Some(o) = n.older() {
+                out.push(Section::f64(format!("gh.older/{l}/{i}"), 1, o.to_vec()));
+            }
+        }
+    }
+    let ex = tree.excision().map_or(vec![0.0; 6], |e| vec![1.0, e.centre[0], e.centre[1], e.centre[2], e.radius, e.spin]);
+    out.push(Section::f64("gh.layout", 1, layout));
+    out.push(Section::f64("gh.excision", 1, ex));
+    out
+}
+
+/// The inverse of [`tree_sections`], into a tree of the same layout.
+pub(crate) fn restore_tree(tree: &mut GhTree, ck: &Checkpoint) -> Result<(), String> {
+    let f = |name: &str| ck.section(name).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {name}"));
+    let layout = f("gh.layout")?.to_vec();
+    for row in layout.chunks(6) {
+        let (l, i) = (row[0] as usize, row[1] as usize);
+        let node = tree.levels.get_mut(l).and_then(|v| v.get_mut(i)).ok_or("checkpoint: another layout of boxes")?;
+        node.grid.origin = [row[2], row[3], row[4]];
+        let data = f(&format!("gh.box/{l}/{i}"))?;
+        if data.len() != node.grid.raw().len() {
+            return Err("checkpoint: boxes of another size".into());
+        }
+        node.grid.raw_mut().copy_from_slice(data);
+        node.set_older(if row[5] != 0.0 { Some(f(&format!("gh.older/{l}/{i}"))?.to_vec()) } else { None });
+    }
+    let ex = f("gh.excision")?;
+    tree.set_excision(if ex[0] != 0.0 { Some(Excision { centre: [ex[1], ex[2], ex[3]], radius: ex[4], spin: ex.get(5).copied().unwrap_or(0.0) }) } else { None })?;
+    Ok(())
+}
+
 impl System for GhSystem {
     fn kind(&self) -> SystemKind {
         KIND
@@ -146,38 +185,10 @@ impl System for GhSystem {
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
         self.bring_back()?;
-        let mut layout = Vec::new();
-        let mut out = Vec::new();
-        for (l, level) in self.tree.levels.iter().enumerate() {
-            for (i, n) in level.iter().enumerate() {
-                layout.extend_from_slice(&[l as f64, i as f64, n.grid.origin[0], n.grid.origin[1], n.grid.origin[2], n.older().is_some() as u8 as f64]);
-                out.push(Section::f64(format!("gh.box/{l}/{i}"), 1, n.grid.raw().to_vec()));
-                if let Some(o) = n.older() {
-                    out.push(Section::f64(format!("gh.older/{l}/{i}"), 1, o.to_vec()));
-                }
-            }
-        }
-        let ex = self.tree.excision().map_or(vec![0.0; 6], |e| vec![1.0, e.centre[0], e.centre[1], e.centre[2], e.radius, e.spin]);
-        out.push(Section::f64("gh.layout", 1, layout));
-        out.push(Section::f64("gh.excision", 1, ex));
-        Ok(out)
+        Ok(tree_sections(&self.tree))
     }
     fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
-        let f = |name: &str| ck.section(name).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {name}"));
-        let layout = f("gh.layout")?.to_vec();
-        for row in layout.chunks(6) {
-            let (l, i) = (row[0] as usize, row[1] as usize);
-            let node = self.tree.levels.get_mut(l).and_then(|v| v.get_mut(i)).ok_or("checkpoint: another layout of boxes")?;
-            node.grid.origin = [row[2], row[3], row[4]];
-            let data = f(&format!("gh.box/{l}/{i}"))?;
-            if data.len() != node.grid.raw().len() {
-                return Err("checkpoint: boxes of another size".into());
-            }
-            node.grid.raw_mut().copy_from_slice(data);
-            node.set_older(if row[5] != 0.0 { Some(f(&format!("gh.older/{l}/{i}"))?.to_vec()) } else { None });
-        }
-        let ex = f("gh.excision")?;
-        self.tree.set_excision(if ex[0] != 0.0 { Some(Excision { centre: [ex[1], ex[2], ex[3]], radius: ex[4], spin: ex.get(5).copied().unwrap_or(0.0) }) } else { None })?;
+        restore_tree(&mut self.tree, ck)?;
         self.synced = true;
         Ok(())
     }
@@ -349,6 +360,7 @@ pub(crate) fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let rf = super::runfile::parse(text)?;
+    rf.warnings().iter().for_each(|w| log(w));
     if rf.device == "gpu" && device.is_none() {
         return Err("[device] kind = \"gpu\": this program has no GPU backend for the GH system".into());
     }

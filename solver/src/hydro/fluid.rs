@@ -1,13 +1,12 @@
-//! Relativistic perfect fluid, flux-conservative (roadmap 5b, api_design §11): first step,
-//! special relativity in one dimension.
+//! Relativistic perfect fluid, flux-conservative: special relativity in one
+//! dimension, for the Riemann-problem tests.
 //!
 //! Conserved variables (Valencia form on flat space) D = ρ₀W, S = ρ₀hW²v, τ = ρ₀hW² − p − D with
-//! W = 1/√(1 − v²), h = 1 + ε + p/ρ₀, and a Γ-law equation of state p = (Γ − 1)ρ₀ε. The package's
+//! W = 1/√(1 − v²), h = 1 + ε + p/ρ₀, and a Γ-law equation of state p = (Γ − 1)ρ₀ε. The
 //! numerics: PLM reconstruction with the MC limiter on the primitives, the HLLE flux, the
 //! method of lines with RK2 (Heun) or RK3 (Shu–Osher, TVD); periodic or outflow ends. The model's
 //! physics: fluxes, characteristic speeds and con2prim (Newton–Raphson on the pressure).
-//! Coupling to the Einstein equations (sources from the metric, the stress-energy for Z4c) is the
-//! next step.
+//! The fluid on a curved slice, coupled to the Einstein equations, is [`crate::hydro::fluid3d`].
 
 use crate::hydro::eos::Eos;
 

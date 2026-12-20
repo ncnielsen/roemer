@@ -1,4 +1,4 @@
-//! The failure snapshot of a refined fluid run (roadmap 0.9): when a run stops on a failed recovery or a
+//! The failure snapshot of a refined fluid run: when a run stops on a failed recovery or a
 //! non-finite state, the offending box's whole state (every Z4c field at its points, the fluid's conserved and
 //! primitive variables at its cells, with coordinates) and its parent's are written to
 //! `<out>/failure_<name>_t<time>.h5` with an XDMF file beside it, together with the finest boxes' states of the last

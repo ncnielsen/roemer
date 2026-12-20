@@ -1,4 +1,4 @@
-//! Opening a checkpoint to resume or branch from (the 0.10 container, or a 0.9 format through
+//! Opening a checkpoint to resume or branch from (the container of [`crate::run::checkpoint`], or a 0.9 format through
 //! [`crate::run::checkpoint::legacy`]), and the header the loop writes.
 
 use super::clock::SavedClock;

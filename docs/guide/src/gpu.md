@@ -33,14 +33,14 @@ in slabs of x-planes:
 
 The results equal the in-core results bit for bit.
 
-Now the limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
+Out-of-core the limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
 million points. The price is speed, which is set by the PCIe link. On PCIe Gen 3 the transfers reach about
 18.5 GB/s, and a step takes about 2.7 times the in-core time (measured at n = 201).
 
 ### Refinement trees larger than the card
 
 Stars on refinement trees (two neutron stars with their chains of boxes, a star on refined grids) can go out-of-core
-too, since 0.10. Add one key to `[device]`:
+too. Add one key to `[device]`:
 
 ```toml
 [device]
@@ -120,7 +120,7 @@ arrays of a step and two boxes at a time), the plan says so and every box stream
 
 ## Choosing
 
-In practice, choosing is a matter of a key or two. In format 2 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-2)).
+In practice, choosing is a matter of a key or two. In format 3 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-3)).
 
 
 | Grid | Use |
@@ -156,14 +156,13 @@ the tests then fail at the first step.
 You don't need to change anything in your run files, and the results don't change either: the GPU solve
 gives the same numbers as the processor's, bit for bit. The card does the iterations with the same
 operations in the same order, and the dot products are added up in one fixed order that both follow. The
-setting up around the iterations (sources, boundary values, the extrinsic curvature) stays on the processor,
-in the same code as before.
+setting up around the iterations (sources, boundary values, the extrinsic curvature) stays on the processor.
 
 A few things worth knowing:
 
 - The log says `initial data solved on the GPU` when it happened there.
 - If you'd rather keep the GPU out of it, set the environment variable `NR_CTT_ON_CPU` (any value) and the
-  run solves its initial data on the processor, as before:
+  run solves its initial data on the processor:
   ```sh
   NR_CTT_ON_CPU=1 roemer run --out results a.toml
   ```
@@ -191,5 +190,5 @@ The details:
   beside processor runs (tests use it), `--prepare-ahead never` turns it off; the default is `auto`.
 - A run that resumes from its checkpoint, or is already finished, needs no initial data and gets none prepared.
   An error while preparing a file is reported as that file's failure when its turn comes; the current run goes on.
-- Today this applies to run files read by extensions; format-2 runs solve their (much cheaper) puncture
+- This applies to run files read by extensions; format-3 runs solve their (much cheaper) puncture
   data themselves. Extensions opt in through `prepare` and `run_prepared` ([Extensions](extensions.md)).

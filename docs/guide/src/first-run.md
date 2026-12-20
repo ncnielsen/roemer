@@ -34,7 +34,7 @@ every = 5.0
 r_out = 8.0
 ```
 
-Any key you leave out keeps its default (see the [run-file reference](run-files.md#format-2)).
+Any key you leave out keeps its default (see the [run-file reference](run-files.md#format-3)).
 
 ## 2. Check it
 

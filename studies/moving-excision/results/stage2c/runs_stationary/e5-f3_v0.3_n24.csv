@@ -1,0 +1,6 @@
+# e5-f3_v0.3_n24: grid 247^2 x 127, h = M/24, dt = 0.010416666666666666, max over evolved points of sum_a |lambda_a| = 3.242 (dt * that / h = 0.811)
+t,far_rms,far_max,far_rms_p,energy,out_max,out_psi_max,near_max,uncovered,fill_short,wall_s,copies,copies_twoway,null_fills
+0.0000,0.000000e0,0.000000e0,0.000000e0,1.058877e-12,0.000000e0,8.123500e0,0.000000e0,0,0,0.4,10754,1790,0
+1.0000,1.135025e-6,4.386717e-4,7.744221e-5,7.401987e-1,1.696207e-1,8.123499e0,8.124462e2,11073,0,1453.0,10773,1695,11073
+2.0000,1.355026e-1,4.123740e1,9.691674e0,1.352175e10,2.007013e4,2.006921e4,1.816222e8,21139,0,2894.5,10788,1316,21139
+# stopped: error above 1e3, energy-like norm above max(1, 1000 E(0)), or not finite at t = 2.00, wall 2894.5 s; E5: largest source step 4, most copies not one way at a mask update 1799; F3' fills 21139

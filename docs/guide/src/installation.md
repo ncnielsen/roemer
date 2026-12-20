@@ -13,9 +13,17 @@ cargo install roemer
 You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `roemer` runs on the CPU anywhere; for the
 GPU, see below.
 
-Until 0.9 the program was called `nr-run`; the commands and flags are the same (`nr-run run` is now
-`roemer run`), and the run farm nr-farm is now `roemer cluster` ([Running on several machines](cluster.md)). If you
-have the old programs installed, `cargo uninstall nr-run nr-farm` removes them.
+### Optional extensions
+
+Two extensions are not part of the plain installation. Each is switched on by a feature when you install:
+
+| Extension | Command | You need it for |
+|---|---|---|
+
+Everything else, including magnetic fields, neutrinos and neutron stars, needs no feature. `roemer extensions` lists what
+your installation has. To add an extension later, run the command again with all the features you want: the
+program just built replaces the installed one. The Python packages on PyPI come without the extensions
+([Python](python.md)).
 
 ## The libraries
 
@@ -23,8 +31,8 @@ To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-numerical-relativity = "0.8"
-numerical-relativity-gpu = "0.8"     # optional: GPU backend (CUDA and HIP)
+numerical-relativity = "0.11"
+numerical-relativity-gpu = "0.11"     # optional: GPU backend (CUDA and HIP)
 ```
 
 The core crate is also available under the software's name, **Roemer**: the crate `roemer` (the program's
@@ -33,7 +41,7 @@ feature `cli` it is the bare library, without the program and the GPU crate:
 
 ```toml
 [dependencies]
-roemer = { version = "0.8", default-features = false }
+roemer = { version = "0.11", default-features = false }
 ```
 
 With the feature (the default), `roemer::cli::main_with` is the whole program, for building your own copy with
@@ -42,7 +50,7 @@ itself, let Cargo rename it:
 
 ```toml
 [dependencies]
-roemer = { package = "numerical-relativity", version = "0.8" }
+roemer = { package = "numerical-relativity", version = "0.11" }
 ```
 
 ## GPU requirements
@@ -66,7 +74,7 @@ If you'd rather build from the repository, to run the tests or work on the code 
 
 ```sh
 git clone https://github.com/ncnielsen/roemer
-cd tensor
+cd roemer
 cargo test --release            # GPU tests are skipped without a GPU
 cargo build --release -p roemer # the program: target/release/roemer
 ```

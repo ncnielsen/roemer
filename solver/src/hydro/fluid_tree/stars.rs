@@ -1,5 +1,5 @@
-//! Initial data for one or more TOV stars at given positions, each moving with a given velocity (roadmap 5f, for
-//! the binary-neutron-star runs of 0.9).
+//! Initial data for one or more TOV stars at given positions, each moving with a given velocity (the kind
+//! `"stars"` of run files).
 //!
 //! **One moving star** is the static TOV star of [`Tov`] seen from a frame in which it moves with constant
 //! velocity v: the Lorentz-boosted star, an exact solution. On the slice t = 0 of the moving frame the 4-metric is
@@ -15,8 +15,8 @@
 //! β^i = Σ_A β^i_A, the fluid of the star whose matter is at the point (the stars must not touch), its Eulerian
 //! velocity with the superposed lapse and shift. This is approximate: the constraints are violated at the order of
 //! each star's field at the other (M/d), and the stars are not in quasi-equilibrium orbit. The same superposition is
-//! used for boosted black holes before solving the constraints; proper binary-neutron-star data (an XCTS solve with
-//! the stars' matter, or data imported from other codes) are planned for 0.9.
+//! used for boosted black holes before solving the constraints; quasi-equilibrium binary-neutron-star data are
+//! imported from other codes ([`crate::initial_data::lorene`], [`crate::initial_data::fuka`]).
 
 use crate::hydro::fluid3d::{Prim5, Tov};
 

@@ -26,7 +26,8 @@
 //! mu_l = 0.0               # damped-wave gauge (Lindblom & Szilágyi 2009) added to the source
 //! mu_s = 0.0
 //! exponent = 0.5
-//! shift_term = false       # true: against the growth of the shortest waves inside the horizon (GhGrid::set_shift_term)
+//! shift_term = true        # against the growth of the shortest waves inside the horizon (GhGrid::set_shift_term); the default with
+//!                          # [excision] scheme = "copy", otherwise false
 //! [excision]
 //! radius = 1.5             # the excised sphere about the black hole
 //! from_horizon = false     # true: radius = buffer × the horizon's mean radius, centre its centroid, at each search
@@ -106,11 +107,27 @@ pub struct GhRunFile {
     pub params: GhParams,
     /// "initial" or "harmonic".
     pub gauge_source: String,
-    /// [`super::grid::GhGrid::set_shift_term`], with a copy reach of 3.
+    /// [`super::grid::GhGrid::set_shift_term`], with a copy reach of 3. Not given in the file: on with simple excision, off without excision or
+    /// with one-sided differences.
     pub shift_term: bool,
     pub excision: Option<ExcisionSpec>,
     pub device: String,
     pub observe: Vec<GhObserve>,
+}
+
+impl GhRunFile {
+    /// What a user should know before running the file: excision is supported for holes at rest only.
+    pub fn warnings(&self) -> Vec<String> {
+        match self.data.black_hole() {
+            Some(k) if self.excision.is_some() && k.velocity != [0.0; 3] => vec![format!(
+                "warning: excision of a moving black hole (velocity = {:?}) is not supported yet: at a spacing of 0.2 M and finer such runs have stopped with non-finite \
+                 values (v = 0.1 at 0.1 M: at t = 15 M), and they converge at first to second order; see \"Moving black holes are open\" in the guide's chapter on the \
+                 generalized harmonic formulation",
+                k.velocity
+            )],
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// Whether `text` is a GH run file (`[evolution] formulation = "gh"`): such files are read here, not by
@@ -119,9 +136,9 @@ pub fn is_gh(text: &str) -> bool {
     text.parse::<toml::Table>().ok().and_then(|t| t.get("evolution").and_then(|e| e.get("formulation")).and_then(|f| f.as_str().map(|s| s == "gh"))).unwrap_or(false)
 }
 
-type Table = toml::Table;
+pub(crate) type Table = toml::Table;
 
-fn table<'a>(root: &'a Table, name: &str) -> Result<Option<&'a Table>, String> {
+pub(crate) fn table<'a>(root: &'a Table, name: &str) -> Result<Option<&'a Table>, String> {
     match root.get(name) {
         None => Ok(None),
         Some(toml::Value::Table(t)) => Ok(Some(t)),
@@ -129,7 +146,7 @@ fn table<'a>(root: &'a Table, name: &str) -> Result<Option<&'a Table>, String> {
     }
 }
 
-fn check_keys(t: &Table, name: &str, allowed: &[&str]) -> Result<(), String> {
+pub(crate) fn check_keys(t: &Table, name: &str, allowed: &[&str]) -> Result<(), String> {
     for k in t.keys() {
         if !allowed.contains(&k.as_str()) {
             return Err(format!("[{name}] {k}: unknown key (known: {})", allowed.join(", ")));
@@ -138,7 +155,7 @@ fn check_keys(t: &Table, name: &str, allowed: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-fn num(t: &Table, name: &str, k: &str, default: Option<f64>) -> Result<f64, String> {
+pub(crate) fn num(t: &Table, name: &str, k: &str, default: Option<f64>) -> Result<f64, String> {
     match t.get(k) {
         Some(toml::Value::Float(v)) => Ok(*v),
         Some(toml::Value::Integer(v)) => Ok(*v as f64),
@@ -147,7 +164,7 @@ fn num(t: &Table, name: &str, k: &str, default: Option<f64>) -> Result<f64, Stri
     }
 }
 
-fn vec3(t: &Table, name: &str, k: &str) -> Result<[f64; 3], String> {
+pub(crate) fn vec3(t: &Table, name: &str, k: &str) -> Result<[f64; 3], String> {
     match t.get(k) {
         None => Ok([0.0; 3]),
         Some(toml::Value::Array(a)) if a.len() == 3 => {
@@ -161,7 +178,7 @@ fn vec3(t: &Table, name: &str, k: &str) -> Result<[f64; 3], String> {
     }
 }
 
-fn text<'a>(t: &'a Table, name: &str, k: &str, default: &'a str) -> Result<&'a str, String> {
+pub(crate) fn text<'a>(t: &'a Table, name: &str, k: &str, default: &'a str) -> Result<&'a str, String> {
     match t.get(k) {
         None => Ok(default),
         Some(toml::Value::String(s)) => Ok(s),
@@ -169,7 +186,7 @@ fn text<'a>(t: &'a Table, name: &str, k: &str, default: &'a str) -> Result<&'a s
     }
 }
 
-fn boolean(t: &Table, name: &str, k: &str, default: bool) -> Result<bool, String> {
+pub(crate) fn boolean(t: &Table, name: &str, k: &str, default: bool) -> Result<bool, String> {
     match t.get(k) {
         None => Ok(default),
         Some(toml::Value::Boolean(b)) => Ok(*b),
@@ -223,10 +240,12 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     check_keys(ev, "evolution", &["formulation", "t_end", "courant", "dissipation", "gh"])?;
     let mut params = GhParams::default();
     let mut gauge_source = "initial".to_string();
-    let mut shift_term = false;
+    let mut shift_term: Option<bool> = None;
     if let Some(g) = table(ev, "gh")? {
         check_keys(g, "evolution.gh", &["gamma0", "gauge_source", "mu_l", "mu_s", "exponent", "shift_term"])?;
-        shift_term = boolean(g, "evolution.gh", "shift_term", false)?;
+        if g.contains_key("shift_term") {
+            shift_term = Some(boolean(g, "evolution.gh", "shift_term", false)?);
+        }
         params.gamma0 = num(g, "evolution.gh", "gamma0", Some(0.0))?;
         params.mu_l = num(g, "evolution.gh", "mu_l", Some(0.0))?;
         params.mu_s = num(g, "evolution.gh", "mu_s", Some(0.0))?;
@@ -254,7 +273,7 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
                 s => return Err(format!("[excision] scheme: '{s}' (copy, one_sided)")),
             };
             let spec = ExcisionSpec { radius: num(e, "excision", "radius", None)?, copy, from_horizon: boolean(e, "excision", "from_horizon", false)?, buffer: num(e, "excision", "buffer", Some(0.75))? };
-            if shift_term && !copy {
+            if shift_term == Some(true) && !copy {
                 return Err("[evolution.gh] shift_term needs [excision] scheme = \"copy\": the two have not been tested together, and one-sided differences grow on Kerr–Schild slices without it".into());
             }
             if data.black_hole().is_none() {
@@ -269,6 +288,7 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     if data.black_hole().is_some() && excision.is_none() {
         return Err("a Kerr–Schild black hole needs an [excision] table (the singularity is on the grid)".into());
     }
+    let shift_term = shift_term.unwrap_or(excision.as_ref().is_some_and(|e| e.copy));
     let device = match table(&root, "device")? {
         None => "cpu".to_string(),
         Some(d) => {

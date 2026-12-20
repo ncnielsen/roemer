@@ -1,5 +1,9 @@
 # Handover
 
+**0.11.0 published 20 Dec 2026, 21:38** (six crates, PyPI both, tag v0.11.0 = 5384f1f, guide-release moved, website live with all 8 studies). Gate: GH, excision (holes at rest), sGB and cosmology D30/D33 met (cosmology by the new criterion, the old miss stated); processor 702 + 134, card 111/111 + golden 19/19 + GF34, integration 17/17. Next: 0.12 (CCE vs SXS, superradiance, hyperboloidal experimental, cosmology fields ec395da, boson-star head-on at M/23).
+
+**0.10.0 published 20 Dec 2026, 15:30**. Tests: processor 654, emulated GPU 125, card 100 of 101 plus the fix's 1 + 40 + 19, integration test 17/17. **Known failures stated in the release: the magnetised merger's G2 and G4.** A rerun with p_cut = 0.04 runs on a rented H100 (log in roadmap_progress.md). Next: 0.11 (branch release-0.11-rc with fix/gh-three-resolutions and fix/mc-fall-back-last-step; two cosmology runs decide D33), website commit ca2e402 in the worktree NumericalSolutionWWW-010 holds Study 6's page for 0.11.
+
 **0.9.3 published 17 Dec 2026, ~16:05** (keep_density option; five crates, PyPI both, tag v0.9.3, guide-release at v0.9.3, integration test 17/17). **0.9.0 published 16 Dec 2026, evening** (crates: numerical-relativity-tensor, numerical-relativity, -gpu,
 -cluster, roemer; PyPI numerical-relativity and roemer; nr-run and nr-farm yanked; tag v0.9.0; guide-release at v0.9.0;
 integration test 17/17). Next: 0.9.1 starts with a clean resolution series for Study 4 (then the rest-mass

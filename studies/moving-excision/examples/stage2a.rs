@@ -9,7 +9,7 @@
 //! sponge in the outer 1.5M (rate 20 Σ_a s_a⁶), boundary layers outside the box, Gaussian shell 0.5 exp(−(R − 3)²/1²)(1 + 0.3 (x + y)/R) on the stationary field.
 
 use moving_excision::kerr::Kerr;
-use moving_excision::sim::{Closure, Params, Sim};
+use moving_excision::sim::{Closure, Params, Sim, Uncover};
 use std::io::Write;
 use std::time::Instant;
 
@@ -53,6 +53,7 @@ fn main() {
         pulse_w: 1.0,
         sponge_w: 1.5,
         sponge_sigma: 20.0,
+        uncover: Uncover::Keep,
     };
     let mut tag = format!("{}_v{}_n{}", a[1], a[2], n);
     if a.len() > 6 {

@@ -1,8 +1,9 @@
 # The generalized harmonic formulation and excision
 
-*Release 0.11 (in development on its branch).* Next to Z4c, CCZ4, Z4cc and BSSN, Roemer evolves the Einstein
+*For black holes at rest (see the
+[known limitations](validation.md#known-limitations-of-release-011)).* Next to Z4c, CCZ4, Z4cc and BSSN, Roemer evolves the Einstein
 equations in the generalized harmonic (GH) formulation, with black holes excised instead of punctured. It is the
-form the scalar–Gauss–Bonnet theory of 0.11 builds on (modified harmonic gauge).
+form [scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md) builds on (modified harmonic gauge).
 
 ## The equations
 
@@ -48,14 +49,14 @@ moves off starts from them. On refined grids the same sphere is excised on every
 by whole parent cells, and with `from_horizon = true` the sphere follows the horizon the `horizon` observer finds
 (radius = `buffer` × its mean radius).
 
-**At h = 0.1M and finer set `shift_term = true`.** Inside the horizon the shift of Kerr–Schild coordinates exceeds the
+**The shift term** (`shift_term`, on by default with `scheme = "copy"`) is needed at h = 0.1M and finer. Inside the horizon the shift of Kerr–Schild coordinates exceeds the
 speed of light. Calabrese 2004 (arXiv:gr-qc/0410062) showed that the usual centred differences of a second-order system
 are then unstable for any time integrator: the second difference that multiplies β^iβ^i is larger at short wavelengths
 than the square of the first difference in 2β^i∂_i∂_t, and the shortest waves grow at a rate ∝ 1/h. At h = 0.4M
 dissipation hides it. The term adds (β^i)² δ_i⁶u/(12h²) to ∂_t²g_ab, which vanishes like h⁴ and makes that second
 difference never larger than the square of the first; Calabrese's own cure (his Method 3) uses the first difference applied twice there,
-on a wider stencil. With it a point needs three evolved points on every side, not two, to be evolved and not copied. It is
-off by default, so that earlier runs repeat bit for bit.
+on a wider stencil. With it a point needs three evolved points on every side, not two, to be evolved and not copied.
+`shift_term = false` switches it off; in the library (`GhGrid`) it is off unless set.
 
 The wider layer is part of the cure. In a 1D model (the shifted wave equation with constant shift w, light speed 1, an excised
 region at an outflow surface; `cargo run --release -p numerical-relativity --example excision_1d`), the growth per step
@@ -85,7 +86,7 @@ follow = true
 kind = "kerr_schild"     # also "flat", "gauge_wave", "linear_wave" (amplitude)
 mass = 1.0
 spin = 0.0
-velocity = [0.1, 0.0, 0.0]
+velocity = [0.0, 0.0, 0.0] # excision is supported for holes at rest; a moving one gives a warning (below)
 [evolution]
 formulation = "gh"
 t_end = 50.0
@@ -96,7 +97,7 @@ gamma0 = 1.0             # constraint damping, about 1/M
 gauge_source = "initial" # or "harmonic"
 mu_l = 0.0               # damped-wave gauge
 mu_s = 0.0
-shift_term = false       # true for excision at h = 0.1M and finer
+shift_term = true        # the default with scheme = "copy"; needed at h = 0.1M and finer
 [excision]
 radius = 1.5
 from_horizon = true
@@ -125,7 +126,7 @@ excision mask is made on the processor and uploaded.
 
 ## What the tests show
 
-Tests in `solver/src/gh/tests.rs` (run with `cargo test --release -p numerical-relativity gh::`):
+Tests in `solver/src/spacetime/gh/tests.rs` (run with `cargo test --release -p numerical-relativity gh::`):
 
 | Test | Result |
 |---|---|
@@ -133,13 +134,15 @@ Tests in `solver/src/gh/tests.rs` (run with `cargo test --release -p numerical-r
 | Gauge wave, A = 0.1, ρ = 1, 2, 4, two crossing times | error 5.6·10⁻⁶, 3.5·10⁻⁷, 2.2·10⁻⁸: order 4.00, 4.00; the constraints stay at round-off (10⁻¹³), as Babiuc et al. 2008 (CQG 25, 125012, Fig. 5) report for harmonic codes |
 | Linear wave, ρ = 1, 2 | order 3.7 (at ρ = 4 the error, 10⁻¹⁴, is round-off) |
 | Robust stability, ρ = 1, 2, 20 crossing times | no growth (‖C‖ 6·10⁻⁹ → 1·10⁻⁹; with γ₀ = 1 → 6·10⁻¹⁴) |
-| **Paper reproduction** (decision D33): constraint-damping rates of Gundlach et al. 2005 (CQG 22, 3767, Sec. III, matrix 19, Eqs. 20–21), ω = 2π, γ₀ = 20 | C_y: 2.22044 (paper 2.22044); C_x: 2.22069 (2.22044); C_t: 1.01252 (1.01259) |
+| **Paper reproduction**: constraint-damping rates of Gundlach et al. 2005 (CQG 22, 3767, Sec. III, matrix 19, Eqs. 20–21), ω = 2π, γ₀ = 20 | C_y: 2.22044 (paper 2.22044); C_x: 2.22069 (2.22044); C_t: 1.01252 (1.01259) |
 | Excised Schwarzschild (Kerr–Schild, r_ex = 1.5M, simple excision), h = 0.4M, 0.2M, t = 5M | error 8.5·10⁻⁵ → 9.6·10⁻⁶ (order 3.2), ‖C‖ 1.4·10⁻³ → 1.2·10⁻⁴ (3.5); at t = 35M ‖C‖ 1.38·10⁻³ / 1.13·10⁻⁴ (3.6) |
 | The same to t = 100M (h = 0.4M) | ‖C‖ 1.374·10⁻³ at 5M, 1.385·10⁻³ at 100M: no growth |
 | Boosted Schwarzschild, v = 0.1, moving excision, one-sided differences, t = 5M | error 2.0·10⁻⁴ → 1.1·10⁻⁵ (order 4.2), ‖C‖ order 4.2 |
 | A run file end to end (two levels, excision following the horizon) | horizon found, M_irr = 1 to 1% |
 | Another kernel (scalar wave) on the same grids | order 4 |
 | The shift term, h = 0.4M, 0.2M, 0.1M, dissipation 0.5, t = 5M | error 4.3·10⁻⁵ → 8.3·10⁻⁶ → 5.8·10⁻⁷ (order 2.4, 3.8), ‖C‖ 1.5·10⁻³ → 7.5·10⁻⁵ → 4.4·10⁻⁶ (4.3, 4.1) |
+| The same at rest on a cube of half-width 3.2M, h = 0.2M, 0.1M, 0.05M | error 1.2·10⁻⁵ → 9.7·10⁻⁷ → 6.4·10⁻⁸ (order 3.6, 3.9), ‖C‖ 1.6·10⁻⁴ → 9.1·10⁻⁶ → 5.1·10⁻⁷ (4.2, 4.1) |
+| The same for a hole moving with v = 0.1 (simple excision, shift term, dissipation 0.5) | error 8.8·10⁻³ → 1.6·10⁻³ → 2.6·10⁻⁴ (order 2.5, 2.6), ‖C‖ 3.9·10⁻² → 2.5·10⁻² → 6.9·10⁻³ (0.6, 1.8); on a smaller cube at h = 0.05M not finite at t = 4.25M |
 | GPU (GH1–GH4, `--features emulate`): channel, excised boosted Kerr (both excision schemes, damped-wave gauge), three-level tree with a box move | bit for bit |
 
 **Long runs at fine spacing** (GPU run files, three levels of 65³ points with h on the finest, four of 97³ at 0.05M;
@@ -158,8 +161,20 @@ The spinning hole is not stationary: its constraint drifts upwards about linearl
 end, and the Hamiltonian constraint grows from 5.7·10⁻⁵ at 20M to 2.7·10⁻⁴ at 300M. It is not the fast growth of the shortest waves.
 Its cause has not been found (the outer boundary, held fixed at 12.8M, is one candidate).
 
-**Moving black holes are open.** Simple excision copies time derivatives, which for a moving hole are wrong by
-O(h v ∂²g): the boosted hole then converges at first to second order only. One-sided differences converge at
+**Moving black holes are open: excision is supported for holes at rest only.** A run file with an excised hole and a velocity runs with a warning. Simple excision copies time derivatives, which for a moving hole are wrong by
+O(h v ∂²g): the boosted hole then converges at first to second order only. It is also **unstable at fine spacing, with the shift term too**.
+Runs to 50M on the card (three levels, h on the finest, r_ex = 1.5M following the horizon, the term with dissipation 0.5):
+
+| v | h | shift term | Result |
+|---|---|---|---|
+| 0.1 | 0.4M | yes; no (dissipation 0.1) | both complete 50M |
+| 0.1 | 0.2M | yes; no (dissipation 0.1) | not finite at t = 39M; 13M |
+| 0.1 | 0.1M | yes; no (dissipation 0.5) | not finite at t = 15M; 4M |
+| 0.05 | 0.1M | yes | not finite at t = 33M |
+| 0.02 | 0.1M | yes | not finite at t = 49M |
+| 0 | 0.1M | yes | completes 50M |
+
+One-sided differences converge at
 fourth order but grow on Kerr–Schild slices after ~10M (above). A treatment for moving holes (extrapolation along the
 surface normal, or coordinates in which the shift makes every axis an outflow direction at the surface, as in the
 harmonic-type gauges East & Ripley use) is the next step.
@@ -174,6 +189,6 @@ such kernel with the same stencils, excision, refinement and RK4. Scalar–Gauss
 
 ## Not yet
 
-Moving excision for moving black holes (above), merging boxes (binary black holes need it), constraint-preserving outer boundaries (roadmap 7c), adaptive
+Moving excision for moving black holes (above), merging boxes (binary black holes need it), constraint-preserving outer boundaries, adaptive
 refinement, initial data other than the built-in kinds, Ψ₄ extraction from GH runs, and the coalesced (structure of
 arrays) layout on the GPU.

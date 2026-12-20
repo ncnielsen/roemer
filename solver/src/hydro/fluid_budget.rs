@@ -1,8 +1,8 @@
-//! The rest-mass budget of a refined fluid run (release 0.9.1): every intervention of the fluid counted, with the
+//! The rest-mass budget of a refined fluid run: every intervention of the fluid counted, with the
 //! rest mass it removes or adds, the matter that leaves through the outer boundary and what moving boxes change.
 //!
-//! Why. The 0.9 merger benchmark lost about 10⁻³ of its rest mass by the merger and its outputs could not say where
-//! it went (the independent review of 16 Dec 2026, findings 1.7, 1.9, 1.10, 3.4). The rest mass M = Σ D h³ over the
+//! Why. A run of the merger benchmark lost about 10⁻³ of its rest mass by the merger and its outputs could not say where
+//! it went. The rest mass M = Σ D h³ over the
 //! composite grid (every box's cells not under a finer box's active cells; on level 0 its outer layers too,
 //! [`crate::hydro::fluid_tree::FluidTree::rest_mass`]) changes only where something replaces the conserved variables, so
 //! together these terms close its budget:
@@ -19,11 +19,11 @@
 //! when that changed them, and their rest mass changes by the difference of D. The cold recovery (D below
 //! `cold_below`, or any density where α < 0.2) and the cap on |S| change the primitives only (the pressure and the
 //! speed), not D: they are counted, with no rest mass. With `[fluid.atmosphere] failed_recovery = "keep_density"`
-//! (0.9.3) a failure below `reset_below` keeps D and recomputes S and τ from its corrected primitives
+//! a failure below `reset_below` keeps D and recomputes S and τ from its corrected primitives
 //! ([`crate::hydro::fluid3d::FailedRecovery`]): counted under `reset_below`, with no rest mass (D is not touched). The cap is counted apart from the path that follows it (mostly
 //! a failed recovery, so a reset or the cold recovery): such a cell counts under both. Covered cells are counted although they are not on the
 //! composite grid (the restriction replaces them); every other path counts only composite cells. Recoveries at the
-//! Runge–Kutta stages are not counted here (the existing `covered_resets` and `strong_field_resets` count those).
+//! Runge–Kutta stages are not counted here (the attributes `covered_resets` and `strong_field_resets` count those).
 //!
 //! **Zeroed face fluxes** (`Valencia::face_flux`: a flux that is not finite is zero): counted at every stage, with
 //! the first face's position. Both cells see the same zero, so the rest mass is unchanged; the pressure on that face

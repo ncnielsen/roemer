@@ -1,4 +1,4 @@
-//! AMD backend (roadmap 3x-b): the part of the CUDA interface this crate uses, implemented on HIP.
+//! AMD backend: the part of the CUDA interface this crate uses, implemented on HIP.
 //!
 //! The types carry the CUDA names (`CudaContext`, `CudaSlice`, …) so that the rest of the crate is
 //! the same code for both vendors; only [`crate::device`] chooses. HIP's API mirrors CUDA's one to

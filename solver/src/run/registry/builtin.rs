@@ -1,12 +1,12 @@
 //! The built-in entries: the run-file tables, initial-data kinds and observers that [`crate::run::runfile`] and the
 //! systems of [`crate::run`] read and make themselves (`build: None`). Their keys are listed for `roemer
 //! extensions`, the suggestions for misspelt names and the observers' key checks; the parser checks the built-in
-//! tables and initial-data kinds itself, with its messages of earlier releases.
+//! tables and initial-data kinds itself, with its own messages.
 //!
-//! FUKA's binary-neutron-star data (`kind = "fuka"`, 0.10) are a built-in entry with a build function too, run by
+//! FUKA's binary-neutron-star data (`kind = "fuka"`) are a built-in entry with a build function too, run by
 //! the fluid systems on LORENE's import path ([`imported`]).
 //!
-//! The fundamental fields of 0.11 ([`fields`]: boson stars, Proca stars and their `noether` observer) are built-in
+//! The fundamental fields ([`fields`]: boson stars, Proca stars and their `noether` observer) are built-in
 //! entries *with* build functions: they go through the same path as an extension's pieces (the parser keeps their
 //! tables as `InitialDataSpec::Other`, the runner builds them), and they are built in rather than an extension because
 //! their matter lives in the core crates, where the GPU crate's `builtin_gpu_matter` knows it, and every program, the
@@ -204,6 +204,7 @@ pub(super) fn registry() -> Registry {
         .and_then(|_| fields(&mut r))
         .and_then(|_| imported(&mut r))
         .and_then(|_| crate::hydro::neutrinos::piece::register(&mut r))
+        .and_then(|_| crate::spacetime::cosmology::piece::register(&mut r))
         .expect("the built-in entries are distinct");
     r
 }

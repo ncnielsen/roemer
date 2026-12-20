@@ -8,7 +8,7 @@
 //! test runs to t = 1 M (the error then is the departure the truncation error drives); the ignored one to 20 M,
 //! where the error has grown to the discrete solution's.
 use numerical_relativity::convergence;
-use numerical_relativity::fluid_scheme::Reconstruction;
+use numerical_relativity::hydro::fluid_scheme::Reconstruction;
 
 fn errors(t_end: f64) -> Vec<f64> {
     [0.5, 0.25, 0.125]

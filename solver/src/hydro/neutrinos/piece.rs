@@ -1,5 +1,4 @@
-//! `[neutrinos]` on the extension registry (0.10 step 2; design `design_0.10_step1.md`, section 4: "the branch moved
-//! to it as the test"): the table is a built-in [`SectionEntry`] with a build function, the `neutrinos` observer a
+//! `[neutrinos]` on the extension registry: the table is a built-in [`SectionEntry`] with a build function, the `neutrinos` observer a
 //! built-in [`ObserverEntry`] with one. The run loop, the runner and the run-file reader have no neutrino lines: the
 //! table is read here ([`parse`]), checked against the rest of the file ([`Physics::check`]: a tabulated equation of
 //! state), switched on in the fluid tree after the initial data ([`Physics::setup_fluid`]: the leakage's initial

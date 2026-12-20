@@ -1,8 +1,6 @@
-//! The checkpoint container of release 0.10 (design `design_0.10_step1.md`, section 3): one binary format for every
-//! system, with a TOML header and named, versioned, checksummed sections.
-//!
-//! **Not yet used by any runner** (0.10 step 1, commit C1.1): the run loops still write their own formats until
-//! C2 moves them onto this container.
+//! The checkpoint container: one binary format for every
+//! system, with a TOML header and named, versioned, checksummed sections. The run loop writes it
+//! ([`crate::run::drive::drive`]).
 //!
 //! ## Layout (all integers little-endian)
 //!

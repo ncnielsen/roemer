@@ -44,13 +44,12 @@ def test_version_and_extensions():
 def test_check_good_and_bad(tmp_path):
     f = tmp_path / "star.toml"
     f.write_text(STAR)
-    for arg in (f, str(f), STAR):
-        d = nr.check(arg)
-        assert d.startswith("format 3: 1 level(s) of 21³"), d
+    for d in (nr.check(f), nr.check(str(f)), nr.check(text=STAR)):
+        assert str(d).startswith("format 3: 1 level(s) of 21³"), d
     with pytest.raises(ValueError, match="points"):
-        nr.check(STAR.replace("points = 21", 'points = "many"'))
+        nr.check(text=STAR.replace("points = 21", 'points = "many"'))
     with pytest.raises(ValueError, match="not a run file of format 3 or 2"):
-        nr.check("a = 1")
+        nr.check(text="a = 1")
     with pytest.raises(FileNotFoundError):
         nr.check(str(tmp_path / "missing.toml"))
 

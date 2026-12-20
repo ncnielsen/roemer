@@ -1,4 +1,4 @@
-//! The generalized harmonic (GH) formulation on the GPU (roadmap 7b, 2n; release 0.11): [`GpuGhGrid`] steps one
+//! The generalized harmonic (GH) formulation on the GPU: [`GpuGhGrid`] steps one
 //! [`GhGrid`] (periodic, radiative or fixed band, with excision) and [`GpuGhTree`] a [`GhTree`] (Berger–Oliger
 //! refinement with the band filled and the children restricted on the device), each step on the card and equal to
 //! the processor's bit for bit (kernels in `gh.cu`: the processor's operations in its order, no fused multiply-add).

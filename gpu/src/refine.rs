@@ -1,4 +1,4 @@
-//! Mesh refinement on the GPU (release 0.5): [`GpuRefined`] evolves the levels of a
+//! Mesh refinement on the GPU: [`GpuRefined`] evolves the levels of a
 //! `numerical_relativity::mesh::refinement::Refined` hierarchy on the graphics card, equal to the processor
 //! bit for bit (kernels in `refine.cu`).
 //!

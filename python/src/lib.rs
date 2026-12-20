@@ -1,4 +1,4 @@
-//! `numerical_relativity._core`: the compiled part of the Python interface (roadmap 7i, layer 1).
+//! `numerical_relativity._core`: the compiled part of the Python interface.
 //!
 //! The Python package `numerical_relativity` (python/python/numerical_relativity/) wraps these functions in a
 //! documented, Pythonic API: `check`, `run`, `load`, `waves`, `version`, `extensions` and typed exceptions. This

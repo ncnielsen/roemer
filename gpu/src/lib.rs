@@ -22,6 +22,7 @@
 //! stencils and RK4) is the CPU reference of the infrastructure's own check.
 
 pub mod complex_scalar;
+pub mod cosmology;
 pub mod device;
 pub mod eos;
 #[cfg(feature = "hip")]
@@ -37,6 +38,7 @@ pub mod poisson;
 pub mod proca;
 pub mod refine;
 pub mod refine_tree;
+pub mod sgb;
 /// Convergence on the GPU on problems with known answers (D30).
 #[cfg(test)]
 mod convergence_tests;
@@ -64,6 +66,9 @@ impl numerical_relativity::run::runner::Backend for GpuBackend {
     }
     fn fluid_tree(&self, ft: &numerical_relativity::hydro::fluid_tree::FluidTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedFluidStepper>> {
         fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory).map_err(numerical_relativity::Error::device)
+    }
+    fn cosmology(&self, ev: &numerical_relativity::spacetime::cosmology::CosmoEvolver) -> numerical_relativity::Result<Box<dyn numerical_relativity::spacetime::cosmology::CosmoStepper>> {
+        cosmology::cosmo_stepper(ev).map_err(numerical_relativity::Error::device)
     }
 }
 

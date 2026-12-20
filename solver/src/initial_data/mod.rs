@@ -15,7 +15,3 @@ pub mod poisson;
 pub mod punctures;
 pub mod two_punctures;
 pub mod xcts;
-
-// The paths of 0.9 (`initial_data::solve_with_momentum`, ...), kept for one release: use `einstein_maxwell`.
-#[doc(hidden)]
-pub use einstein_maxwell::*;
