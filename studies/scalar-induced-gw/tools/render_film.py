@@ -145,27 +145,22 @@ def main():
     fig.text(x0[1] + pw / 2, yp + ph + 0.006, "gravitational wave h$_{xy}^{TT}$", color=fg, fontsize=20,
              ha="center", va="bottom")
     clock = fig.text(0.5, 0.988, "", color=fg, fontsize=24, ha="center", va="top")
-    sub = fig.text(0.5, 0.943, "", color=fg, fontsize=17, ha="center", va="top", alpha=0.85)
+    sub = fig.text(0.5, 0.943, "", color=fg, fontsize=19, ha="center", va="top", alpha=0.85)
     cy = yp - 0.034
-    cax = [fig.add_axes([x0[j] + 0.10, cy, pw - 0.20, 0.014]) for j in range(2)]
+    cax = [fig.add_axes([x0[j] + 0.13, cy, pw - 0.26, 0.014]) for j in range(2)]
     for j in range(2):
         cb = fig.colorbar(ims[j], cax=cax[j], orientation="horizontal")
         cb.outline.set_visible(False)
-        cax[j].tick_params(colors=fg, labelsize=15, length=0, pad=3)
+        cax[j].tick_params(colors=fg, labelsize=19, length=0, pad=3)
         cbs.append(cb)
     cbs[0].set_ticks([-a.delta, 0, a.delta], labels=[f"−{a.delta:g}", "0", f"+{a.delta:g}"])
 
-    def end_labels(c):
-        lab = c.get_xticklabels()
-        lab[0].set_ha("right")
-        lab[-1].set_ha("left")
-    end_labels(cax[0])
-    hlabel = fig.text(x0[1] + pw / 2, cy - 0.036, "", color=fg, fontsize=15, ha="center", va="top")
-    fig.text(x0[0] + pw / 2, cy - 0.036, "scale fixed · box side L = 2π (comoving)", color=fg, fontsize=15,
+    hlabel = fig.text(x0[1] + pw / 2, cy - 0.040, "", color=fg, fontsize=18, ha="center", va="top")
+    fig.text(x0[0] + pw / 2, cy - 0.040, "fixed scale · box side 2π (comoving)", color=fg, fontsize=18,
              ha="center", va="top", alpha=0.85)
 
     # spectrum
-    sx = fig.add_axes([0.11, 0.062, 0.85, yp - 0.16], facecolor=bg)
+    sx = fig.add_axes([0.125, 0.072, 0.845, yp - 0.175], facecolor=bg)
     kk = d["k"] / ks
     sx.set_xscale("log")
     sx.set_yscale("log")
@@ -173,12 +168,12 @@ def main():
     sx.set_ylim(1e-3, 40)
     for s in sx.spines.values():
         s.set_color("#555a66")
-    sx.tick_params(colors=fg, labelsize=14, which="both")
-    sx.set_xlabel("wave number k/k⋆", color=fg, fontsize=15, labelpad=2)
-    sx.set_ylabel("Ω$_{GW}$ / A$_ζ^2$", color=fg, fontsize=15, labelpad=2)
+    sx.tick_params(colors=fg, labelsize=17, which="both")
+    sx.set_xlabel("wave number k/k⋆", color=fg, fontsize=18, labelpad=2)
+    sx.set_ylabel("Ω$_{GW}$ / A$_ζ^2$", color=fg, fontsize=18, labelpad=2)
     old = [sx.plot([], [], color="#8fd3c7", lw=1, alpha=0.3)[0] for _ in range(len(d["st"]))]
     cur, = sx.plot([], [], color="#8fd3c7", lw=2.4)
-    stext = sx.text(0.015, 0.95, "", transform=sx.transAxes, color=fg, fontsize=15, ha="left", va="top")
+    stext = sx.text(0.015, 0.95, "", transform=sx.transAxes, color=fg, fontsize=18, ha="left", va="top")
 
     def draw(i):
         t = times[i]
@@ -187,9 +182,8 @@ def main():
         s = hs[i]
         ims[1].set_clim(-s, s)
         cbs[1].set_ticks([-s, 0, s], labels=["−" + sci(s), "0", "+" + sci(s)])
-        end_labels(cax[1])
         stepped = i > 0 and any(hs[j] != hs[j - 1] for j in range(max(1, i - 2 * FPS // a.hold), i + 1))
-        hlabel.set_text("scale steps down as the waves fade" if i > 0 else "scale follows the waves")
+        hlabel.set_text("scale steps down as waves fade" if i > 0 else "scale follows the waves")
         hlabel.set_color(hi if stepped else fg)
         for c in cax[1].get_xticklabels():
             c.set_color(hi if stepped else fg)
