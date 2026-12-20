@@ -293,7 +293,7 @@ filter (l ≤ l_max − 2 = 14) removes from H the modes 15–16 that the bounda
 (c) an even φ grid (`--n-phi 34`): the odd-m norm drops in the first 20 M (no aliasing seed from the grid) but the
 growth stays.
 
-### Step 1b result (23:45) and what the instrumentation shows
+### Step 1b result (23:43) and what the instrumentation shows
 
 t80, r = 30, at u = 100/150/200/240 (odd-m / all-mode): `--l-record 14` 8.4e-2/0.41, 1.8/2.0, 8.0/8.6, 17/19;
 `--gauge-filter` 6.9e-2/0.41, 0.72/1.1, 3.1/3.8, 7.3/8.7; `--n-phi 34` 6.7e-2/0.43, 1.4/4.9, 6.3/23, 15/52; t0 with
@@ -311,3 +311,28 @@ it depends on the angular grid's size relative to the content of the fields.
 **Step 1c predictions (written before the runs):** the angular aliasing of nonlinear products is the mechanism.
 Then at fixed filter l_filter = 14 the growth from t = 80 falls as the grid grows: l_max 16 (default) grows,
 l_max 20 and 24 stay bounded; and at l_max 16 a lower filter (12) slows it while no filter (16) makes it worse.
+
+### Step 1c result (23:50): the angular filter is the cause
+
+From t = 80 at r = 30, to u = 200 (u_in spread and J at null infinity from the instrumentation):
+
+| l_max / l_filter | result |
+|---|---|
+| 16 / 16 (no filter) | **bounded**: u_in − u within −0.01 … 0.18, J at scri 2e-5; odd-m 6e-2, all-mode 0.88 at u = 200 |
+| 16 / 14 (default) | grows (24 at u = 200) |
+| 16 / 12 | grows faster, not finite at u = 189.8 |
+| 20 / 18 (default at 20) | bounded (step 1) |
+| 20 / 14 | not finite at u = 156.7 |
+| 24 / 14 | not finite at u = 129.9 |
+
+The prediction (aliasing) was wrong: a larger grid at the same filter makes it worse, no filter cures it. What
+matters is the gap l_max − l_filter: the evolved J keeps modes above l_filter (from its first hypersurface, which is
+not filtered) that never change again, because only H = ∂_u J is filtered, while β, Q, U, W and the gauge computed
+from J and the boundary data do have content there. The frozen top modes of J fall out of step with everything
+else, and the error grows secularly; the larger the gap and the more the worldtube data carry at high l (from t = 80
+rather than from the nearly spherical t = 0), the faster. Step 1's non-monotonic l_max dependence fits: at l_max 20
+with this record (l ≤ 16) the default filter (18) is above every recorded mode.
+
+**Step 1d predictions (written before the runs):** filtering J itself to l ≤ l_filter (its first hypersurface and
+after every step, `--filter-j`) removes the growth at the default l_max 16 / l_filter 14 and also at 24 / 14 (u_in
+spread below 0.3, J at scri below 1e-4 to u = 200), with or without the gauge filter.

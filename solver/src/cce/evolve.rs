@@ -52,11 +52,13 @@ pub struct CceParams {
     /// Filter the evolved angular coordinates x^A and the inertial time to l ≤ `l_filter` after every step
     /// (default off).
     pub gauge_filter: bool,
+    /// Filter the evolved J itself to l ≤ `l_filter` (initially and after every step), not only its time derivative H.
+    pub j_filter: bool,
 }
 
 impl CceParams {
     pub fn new(l_max: usize, n_radial: usize, dt: f64, t_start: f64, t_end: f64) -> Self {
-        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 1, gauge_filter: false }
+        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 1, gauge_filter: false, j_filter: false }
     }
 }
 
@@ -178,6 +180,9 @@ impl<'a> Cce<'a> {
                 let b = (bb.j[p] + bb.dr_j[p] * bb.r[p]) * -0.0625;
                 j[i * n + p] = a * omy + b * omy.powi(3);
             }
+        }
+        if params.j_filter && params.l_filter < grid.l_max {
+            j.par_chunks_mut(n).for_each(|sh| grid.filter(2, sh, params.l_filter));
         }
         let x = grid.unit_vectors();
         let u_in = vec![params.t_start; n];
@@ -447,6 +452,10 @@ impl<'a> Cce<'a> {
                 self.state.x[p][i] += (k1.x[p][i] + 2.0 * (k2.x[p][i] + k3.x[p][i]) + k4.x[p][i]) * dt / 6.0;
             }
             self.state.u_in[p] += (k1.u_in[p] + 2.0 * (k2.u_in[p] + k3.u_in[p]) + k4.u_in[p]) * dt / 6.0;
+        }
+        if self.params.j_filter && self.params.l_filter < self.grid.l_max {
+            let (grid, lf, na) = (&self.grid, self.params.l_filter, self.grid.size());
+            self.state.j.par_chunks_mut(na).for_each(|sh| grid.filter(2, sh, lf));
         }
         if self.params.gauge_filter && self.params.l_filter < self.grid.l_max {
             let (grid, lf) = (&self.grid, self.params.l_filter);
