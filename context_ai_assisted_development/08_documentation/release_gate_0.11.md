@@ -222,7 +222,7 @@ excision is the study 2n-b, after 0.12.
 | 3 | `excised_black_holes_three_resolutions` (ignored), record the orders in the guide | processor | iconia | ~1 h |
 | 4 | ~~New D30 test: sGB self-convergence with the coupling on~~ **done 20 Dec (3ec815d): orders 3.78, 3.73** | — | laptop | 22 s |
 | 5 | New D30 test: cosmology linear scalar mode in the radiation era: **written 20 Dec (052e165), fails at second order** (2.80, 2.41); fix measured at 4.13; Author decides on the stencil | processor; then the GPU kernel and the D33 runs again if adopted | laptop; RTX 4090 | K4 ~1 min (12, 16, 24); 24 min (24, 32, 48) on a loaded laptop |
-| 6 | Boson-star head-on coarse benchmark, if it stays in the 0.11 gate | a GPU | home RTX 4090, or a community rental under D27/D28 with the Author's approval of card, price and cap | Author decides (see below) |
+| 6 | Boson-star head-on: **moved to 0.12 by the Author (20 Dec, 13:32)**, at a finer resolution | – | – | not a condition of 0.11 (see below) |
 
 No run of the gate needs a rental as things stand: the D33 runs that needed a card are done on the RTX 4090, and items
 1–5 are processor runs or minutes on the home card. A rental (D28, community card) is only a fallback for item 6 or
@@ -232,7 +232,10 @@ for item 2 if the 4090 is held by a production run.
 
 1. **GH binary-black-hole benchmark** (0.11 plan): drop it from the 0.11 gate (it needs moving excision, 2n-b), or
    replace it with a single-hole GH benchmark (e.g. the Kerr a = 0.7M run against Z4c), or defer 0.11 until 2n-b.
-2. **Boson-star head-on**: boson stars shipped in 0.10; is its benchmark still part of 0.11's gate, or of 0.10's?
+2. **Boson-star head-on: moved to 0.12 by the Author (20 Dec 2026, 13:32).** The coarse file (`head_on_soli_adjusted.toml`, finest spacing 0.35 = M/4.1) ran on the RTX 4090 at 52fe2fb and
+   failed: non-finite at t = 100.8. Cause: the grid. The stars lose their boson number before they meet (−3.4 % at t = 42, gone by t = 63), and one such star alone does the same at 0.35
+   (−2.6 % at t = 40.6), while at 0.233 it loses 0.12 % to t = 42. Helfer et al. (arXiv:2108.11995) find an apparent horizon with m_irr = 0.99 M at the merger of this configuration and used
+   spacings of M/22.9 to M/68.8. Before, the question was: boson stars shipped in 0.10; is its benchmark still part of 0.11's gate, or of 0.10's?
 3. *(Answered: the Author made gaps 4 and 5 binding under D30. Gap 4 met; gap 5 open, see item 4.)* Whether gaps 4 and 5 (sGB coupled convergence, cosmology scalar mode) are gate conditions under D30, as this audit
    reads D30 ("convergence tests on problems with known answers for the version's new modules"), or whether the
    existing tests (λ = 0 / decoupling limit; homogeneous and tensor modes) are accepted.
