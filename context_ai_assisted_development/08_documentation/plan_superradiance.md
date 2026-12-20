@@ -76,4 +76,15 @@ driver `gpu/examples/superradiance.rs`, `Excision::spheroid` (surface of constan
 - At 0.9M a slower growth remains at h = 0.05M. There the layer with copied time derivatives (up to 3 points along the diagonal, 0.26M) reaches past the
   horizon at the poles, which are only 0.24M from the surface. Being tested with h = 0.025M (32 s per M, 121 points, 5 boxes, 19.5 GB of the card's 24).
 - Cost, if that cures it: 32 s per M is 9 h per 1000M; an e-folding (4200M) 37 h.
+- **20 Dec: the finer runs blew up** (r_ex 0.9M; h = 0.025M with finest half-width 1.5M, h = 0.03M with 1.8M: exponential from about 10 and 40M). In one box the growth
+  (0.15 per M) sat on copied points at the surface, near the equator, at (0.87, 1.05, 0).
+- **Likely cause:** time derivatives are copied along the grid diagonal, but on Kerr–Schild slices the light cones lean along the ingoing null direction l. A direction s is
+  one-way only if 2H(l·s)² > 1. At spin 0.99M, r_ex 0.9M that fails for 69 % of the copied points (spin 0.7M: 28 %; 0: none). Not a proof: the point where the growth was largest
+  passes along its diagonal, and fails along one axis.
+- **Cure (temporary switch `NR_COPY_L`, not committed): copy along l, rounded to the nearest of the 26 grid directions.** One box, h = 0.03M, t = 64M: largest field 230, rising linearly
+  (the box's fixed wall), against 3.9·10⁴. Five boxes, h = 0.03M: to 96M with rms Z near the horizon 1.7 to 2.0·10⁻⁴, against 0.19 and rising at 61M.
+- **Start data with m = 1, h = 0.05M, to 600M (completed):** four damped or growing exponentials fitted from t₀ = 80 to 320M, ends 500 and 600M: Mω_R = 0.3590 to 0.3594
+  (Dolan 0.35921), **Mω_I = 1.3 to 6.4·10⁻⁴** (Dolan 2.37·10⁻⁴): right sign and size, far from the 5 % mark. A second mode at 0.392 (about 0.3 of the amplitude) beats with the
+  first every 190M and limits the fit. Near the horizon a slow growth is left at this spacing: angular momentum in r₊ to 1.5M from −0.014 (256M) to −0.12 (544M).
+- Running: the same at h = 0.03M. For 5 % in ω_I the start data need less of the overtone, or a longer run.
 - Cost on the laptop's card: 1.7 s per M (six boxes of 65³, h = 0.1M), 10 s per M (seven of 97³, h = 0.05M).
