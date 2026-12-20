@@ -33,11 +33,11 @@ fn vacuum_file(magic: &[u8; 8]) -> (Vec<u8>, Vec<u8>) {
     w.f64s(&[0.4]);
     if v4 {
         w.u64(2);
-        for (l, o) in [[0.0; 3], [0.1, 0.0, 0.0]].iter().enumerate() {
+        for o in &[[0.0; 3], [0.1, 0.0, 0.0]] {
             w.u64(1);
             w.u64(9);
             w.f64s(o);
-            w.u64(l as u64 * 0);
+            w.u64(0); // the parent's index: box 0 on both levels
         }
         w.u64(0);
         w.u64(1);
