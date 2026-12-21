@@ -507,10 +507,10 @@ fn off_centre_schwarzschild_in_a_rotating_frame_stays_bounded() {
 /// A static Schwarzschild black hole off the worldtube's centre (d = 0.5M, R = 10M): a stationary spacetime, so the
 /// frame the characteristic evolution settles into must be stationary too. The first hypersurface's cut at I⁺ is
 /// aberrated and supertranslated by the off-centre mass (∝ M d/R²); the l = 1 part of ů − û may grow linearly (a
-/// constant boost, which ð² removes from h), but the l ≥ 2 part, and with it ð²ů and h, must settle to constants as
-/// the gauge transient dies (plan_cce_gate.md section 10; the pass mark was fixed before the test was first run).
-/// Ignored while the defect is open: on 21 Dec 2026 it fails (4.9 % against the 2 % mark, and the l ≥ 2 part grows
-/// again after u ≈ 70; see `off_centre_schwarzschild_long`).
+/// constant boost, which ð² removes from h); h must settle to a constant as the gauge transient dies
+/// (plan_cce_gate.md sections 10 and 12).
+/// The l ≥ 2 part of ů is reported only (section 12: it must grow in the boosted frame); h is judged. Ignored while
+/// the defect is open: on 21 Dec 2026 |h| changes by 3.5 % over [80, 100] (mark 2 %).
 #[test]
 #[ignore]
 fn off_centre_schwarzschild_settles() {
@@ -542,7 +542,8 @@ fn off_centre_schwarzschild_settles() {
     let u_last = *m.u.last().unwrap();
     let (h80, h99) = (hmax(80.0), hmax(u_last));
     println!("off-centre Schwarzschild: l ≥ 2 part of ů − û changes by {early:.3e} over [0, 20], {late:.3e} over [80, 100]; |h| {h80:.4e} at u = 80, {h99:.4e} at u = 99");
-    assert!(late < 0.02 * early, "the l ≥ 2 part of the inertial time does not settle: {early:e} → {late:e}");
+    // 21 Dec 2026 (plan_cce_gate.md section 12): the l ≥ 2 part of ů − û is reported, not judged: in the boosted frame
+    // of an off-centre mass it must grow linearly; only h has to settle.
     assert!((h99 - h80).abs() < 0.02 * h99, "h does not settle: {h80:e} → {h99:e}");
 }
 
@@ -575,5 +576,22 @@ fn off_centre_schwarzschild_long() {
         line += &format!(" [{:.0},{u1:.0}] l1 {:.1e} l2+ {:.1e} h {h:.3e};", samples[k0].u, d(1, 1), d(2, g.l_max));
     }
     println!("{line}");
+    }
+}
+
+/// Diagnosis (plan_cce_gate.md section 12): the late growth of h for the off-centre static Schwarzschild against the
+/// number of radial points. Ignored: prints only.
+#[test]
+#[ignore]
+fn off_centre_schwarzschild_radial_series() {
+    for nr in [8usize, 12, 16, 20] {
+        let base = schwarzschild(1.0, 0.0);
+        let metric: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - 0.5, x[1], x[2]]));
+        let src = AnalyticWorldtube { radius: 10.0, metric, t_range: (0.0, 210.0), fd: 0.01 };
+        let mut cce = Cce::new(CceParams::new(10, nr, 0.5, 0.0, 205.0), &src).unwrap();
+        let samples = cce.run().unwrap();
+        let m = scri_modes(&cce.grid, &samples, 0.5, 4, 8);
+        let h = |u0: f64| m.u.iter().zip(&m.strain).filter(|(u, _)| (**u - u0).abs() < 0.26).map(|(_, v)| v.iter().map(|c| c.norm_sqr()).sum::<f64>().sqrt()).fold(0.0, f64::max);
+        println!("radial points {nr}: |h| 100: {:.5e}, 160: {:.5e}, 200: {:.5e}; growth over [160, 200] {:.4e}", h(100.0), h(160.0), h(200.0), h(200.0) - h(160.0));
     }
 }

@@ -554,3 +554,17 @@ step: a radial convergence series (8, 12, 16, 20 points) of the late h growth.
 
 **A cheaper first step:** implement that analytic worldtube in Roemer (about 1–2 h) and check its pass condition (no
 radiation) without running SpECTRE.
+
+## 12. Proposals 1–3 of section 11 (decided 21 Dec 2026)
+
+**(1) The settling test's mark, changed before it is run again.** `off_centre_schwarzschild_settles` now judges h
+alone: max |h| over the modes changes over [80, 100] by less than 2 % of its value at the end of the output (the last
+output time ≤ 100). The l ≥ 2 part of ů − û is no longer judged, because in the boosted frame that the off-centre mass
+gives the CCE (section 11) it must grow linearly (e^{2β̂} has an l = 2 part ∝ v²); only h, where ð²ů and −2R ∂_y J
+cancel, has to settle. It stays ignored until it passes. On the present code it fails (3.5 % per 20 M, section 11).
+
+**(2) Prediction for the radial series** (8, 12, 16, 20 radial points; l_max 10, du 0.5; d = 0.5M, R = 10M; the
+late h growth measured as the change of max |h| over [160, 200]): the growth falls with the radial points, but
+algebraically, not to zero: 12 points gave −25 % in the late ů rate, which is slower than the spectral convergence
+the radial collocation has on smooth data, so I expect a floor (a defect of the equations at I⁺ or of the boundary
+terms) at about half of the 8-point growth.
