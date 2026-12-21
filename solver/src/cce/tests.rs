@@ -810,3 +810,61 @@ fn kerr_scri_consistency() {
         println!("  ů − û at the end: l=2 {:+.3e}, l=4 {:+.3e}, l=6 {:+.3e}", a[mode_index(2, 0)].re, a[mode_index(4, 0)].re, a[mode_index(6, 0)].re);
     }
 }
+
+/// Diagnostic (plan_memory.md step 1): the binary's stage 0 record at r = 30 (BINARY_RECORD, default
+/// /home/ncn/fr_xfer/ccegate/binary_r1_cce.h5) evolved to BINARY_T (default 150); at each point of null infinity the
+/// news against ∂_ů h from the samples (4th-order differences in û divided by ∂_û ů), and the same with the news'
+/// angular term taken as e^{−2β} ð̄ð̄ e^{2β} instead of 2 ð̄ð̄β + 4 (ð̄β)²; the mismatches' (2,0), (4,0), (6,0) modes
+/// averaged over windows. Prints only.
+#[test]
+#[ignore]
+fn binary_scri_consistency() {
+    let path = std::env::var("BINARY_RECORD").unwrap_or("/home/ncn/fr_xfer/ccegate/binary_r1_cce.h5".into());
+    let t_end: f64 = std::env::var("BINARY_T").ok().and_then(|v| v.parse().ok()).unwrap_or(150.0);
+    let series = std::env::var("BINARY_SERIES").unwrap_or("cce_worldtube_6".into());
+    let o = crate::run::output::RunOutput::read(std::path::Path::new(&path)).unwrap();
+    let radius: f64 = o.attr(&format!("{series}.radius")).unwrap().parse().unwrap();
+    let mut wt = super::worldtube::ModalWorldtube::from_series(o.series(&series).unwrap(), radius).unwrap();
+    let mut p = CceParams::new(16, 12, 0.2, 0.0, t_end);
+    if std::env::var("BINARY_NOFILTER").is_ok() {
+        p.filter_state = false;
+    }
+    wt.truncate(p.l_filter);
+    let clock = std::time::Instant::now();
+    let mut cce = Cce::new(p, &wt).unwrap();
+    let samples = cce.run().unwrap();
+    println!("r = {radius}: {} samples in {:.0} s", samples.len(), clock.elapsed().as_secs_f64());
+    let g = &cce.grid;
+    let na = g.size();
+    let du = 0.2;
+    let modes = [(2usize, 0i64), (4, 0), (6, 0), (2, 2)];
+    let windows = [(40.0, 80.0), (80.0, 120.0), (120.0, t_end - 2.0)];
+    let mut acc = vec![[[C64::ZERO; 4]; 2]; windows.len()];
+    let mut cnt = vec![0usize; windows.len()];
+    for i in 2..samples.len().saturating_sub(3) {
+        let s = &samples[i];
+        let dh: Vec<C64> = (0..na).map(|q| (samples[i - 2].strain[q] - samples[i - 1].strain[q] * 8.0 + samples[i + 1].strain[q] * 8.0 - samples[i + 2].strain[q]) / (12.0 * du)).collect();
+        let beta: Vec<C64> = s.du_inertial.iter().map(|e| C64::real(0.5 * e.ln())).collect();
+        let eb = g.eths(0, &[1], &beta);
+        let eeb = g.eths(0, &[1, 1], &beta);
+        let e2b: Vec<C64> = s.du_inertial.iter().map(|&e| C64::real(e)).collect();
+        let ee2b = g.eths(0, &[1, 1], &e2b);
+        let m1: Vec<C64> = (0..na).map(|q| s.news[q] - dh[q] / s.du_inertial[q]).collect();
+        let m2: Vec<C64> = (0..na).map(|q| m1[q] - (eeb[q] * 2.0 + eb[q] * eb[q] * 4.0).conj() + (ee2b[q] / e2b[q]).conj()).collect();
+        let (a1, a2) = (g.forward(-2, &m1), g.forward(-2, &m2));
+        for (w, &(lo, hi)) in windows.iter().enumerate() {
+            if s.u >= lo && s.u < hi {
+                for (k, &(l, m)) in modes.iter().enumerate() {
+                    acc[w][0][k] += a1[mode_index(l, m)];
+                    acc[w][1][k] += a2[mode_index(l, m)];
+                }
+                cnt[w] += 1;
+            }
+        }
+    }
+    for (w, &(lo, hi)) in windows.iter().enumerate() {
+        let n = cnt[w].max(1) as f64;
+        let f = |v: &[C64; 4]| v.iter().zip(&modes).map(|(c, (l, m))| format!("({l},{m}) {:+.2e}{:+.2e}i", c.re / n, c.im / n)).collect::<Vec<_>>().join(", ");
+        println!("û in [{lo}, {hi}): N − ∂_ů h: {}\n                  with e^-2β ðð e^2β: {}", f(&acc[w][0]), f(&acc[w][1]));
+    }
+}

@@ -71,6 +71,8 @@ pub struct ScriSample {
     pub u: f64,
     /// The asymptotically inertial retarded time ů at each point.
     pub u_inertial: Vec<f64>,
+    /// ∂_û ů = e^{2β} at null infinity at each point.
+    pub du_inertial: Vec<f64>,
     pub strain: Vec<C64>,
     pub news: Vec<C64>,
     /// B, with Ψ₄ = ∂_ů B (SXS convention).
@@ -495,7 +497,7 @@ impl<'a> Cce<'a> {
                 news.push(((-rr * (-beta[k] * 2.0).exp() * dy_du_j[k]) + eth_eth_beta[k] + eth_beta[k] * eth_beta[k] * 2.0).conj() * 2.0);
                 b.push(rr * 2.0 * (eth_dy_u[p].conj() + eth_r[k].conj() * dy_u[k].conj() + dy_du_j[k].conj()) / exp2b[k]);
             }
-            Some(ScriSample { u: t, u_inertial: s.u_in.clone(), strain, news, psi4_integral: b })
+            Some(ScriSample { u: t, u_inertial: s.u_in.clone(), du_inertial: du_in.clone(), strain, news, psi4_integral: b })
         } else {
             None
         };

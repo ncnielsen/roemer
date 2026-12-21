@@ -36,7 +36,9 @@ still fails then, 0.12 claims memory from r = 50 only and says why.
 
 ## Step 1: the r = 30 inconsistency (working log; predictions are written and committed before each run)
 
-### What the stage A outputs show (read-only, 05:45)
+Times: the commits are the authority (clock times first written into this log were estimates, removed).
+
+### What the stage A outputs show (read-only)
 Per mode, h − ∫N du over the whole record: at r = 30 it drifts in the m = 0 modes only, nearly linearly from u ≈ 60:
 (2,0) +0.0098, (4,0) −0.053 by u = 300; (2,2), (2,1), (3,0) stay below 0.003. At r = 50: (2,0) +0.0006, (4,0) −0.0028.
 Behind it, both h and N carry a large slow drift in the even-l, m = 0 modes at r = 30: h40 grows to +0.12 and h60 to
@@ -54,7 +56,7 @@ is above 1e-5 and h40 (or h20) changes linearly over [40, 100] by more than 1e-3
 Kerr is clean (news < 1e-5, h constant within 1e-4) the spin is not the cause and the next candidates are the record at
 r = 30 (refinement level, Cauchy gauge) and the per-point time interpolation.
 
-### Candidate A result (05:58): Kerr is NOT clean
+### Candidate A result: Kerr is NOT clean
 a = 0: max |N| 2.5e-11, h constant to 4e-10. **a = 0.7: max |N| (u ≥ 20) 7.7e-4, Δh20 over [40, 100] −1.02e-2**
 (Δh40 1.2e-6). As predicted in kind (a spinning worldtube radiates spurious m = 0 news), but in (2,0), not (4,0). Here
 N and dh/du agree (∫N = Δh to 4 digits), so the Kerr defect is the spurious drift, not the h/N inconsistency.
@@ -63,14 +65,14 @@ N and dh/du agree (∫N = Δh to 4 digits), so the Kerr defect is the spurious d
 decaying transient: the same over [40, 100] and [100, 200]); it scales as a² (Kerr's quadrupole, the shape of the
 Kerr–Schild sphere) and falls with the worldtube radius at least as 1/R.
 
-### Variants result (06:20): a decaying first-hypersurface transient, plus h drifting without news in l = 6
+### Variants result: a decaying first-hypersurface transient, plus h drifting without news in l = 6
 N20 decays exponentially (e-folding ≈ 23 M at R = 20, ≈ 50 M at R = 40): a transient of the first hypersurface, not a
 steady drift; my prediction of a constant N20 was wrong. Its size scales as a² (a = 0.35: max |N| 1.9e-4, Δh20 −2.8e-3;
 a = 0.7: 7.7e-4, −1.1e-2 over [40, 200]); the total h20 change −0.049 at a = 0.7, R = 20. **But h60 changes without
 news:** Δh60 −3.3e-3 (a = 0.7, R = 20), −6.2e-4 (a = 0.35), −6.1e-4 (a = 0.7, R = 40), with ∫N60 below 1e-6; Δh40
 −2.5e-5 against ∫N40 +1.7e-6. The same h/N inconsistency as the binary's m = 0 modes, now on a known answer.
 
-### A sign error found in reading (06:25), and its known-answer test
+### A sign error found in reading, and its known-answer test
 Reading SpECTRE's `ApplySwshJacobianInplace` against the derivation: its second-derivative formula subtracts
 (1 − y)² (ðR/R)² ∂²_y F but takes ð∂_y F at constant r (the box's derivatives are already converted; its
 `Dy<JbarQMinus2EthBeta>` uses exactly that commutation). Roemer took ð′∂_y F at constant y, so its (1 − y)² term must
@@ -80,7 +82,7 @@ angle-dependent R: at constant r every ð acts on g alone), written with this pr
 (< 1e-9). **Prediction for Kerr after the fix:** the transient and the h60 drift change by less than 1 % (ðR̂/R̂ is
 about a²/R² there, so (ðR̂/R̂)² is about 1e-6): the sign error is real but not the cause.
 
-**Result of the known-answer test (06:40):** with the old sign it fails, relative errors 5e-3 … 1.4e-2 in every second
+**Result of the known-answer test:** with the old sign it fails, relative errors 5e-3 … 1.4e-2 in every second
 derivative (spin 0 and 2), as predicted; with the fix all derivatives agree to 1e-12 relative.
 
 **Prediction for the h/N variants on Kerr (a = 0.7, R = 20, Δh − ∫N over [40, 120]; written before they run):**
@@ -89,3 +91,20 @@ outside the formula for ∂_û ω̂ that the news uses through ∂_u R̂/R̂; th
 `nofilter` (whole-state filter off) and `lfilter_max` (no filter) remove most (> 80 %) of the (6,0) mismatch; `dt01`
 (du 0.1) leaves it within 20 %; `nphi_odd` changes it by less than 20 %. Also run after the Jacobian fix: the Kerr
 transient and the h60 drift within 1 % of before (the earlier prediction).
+
+### Results after the Jacobian fix, and of the h/N variants on Kerr
+Kerr a = 0.7, R = 20 to u = 200 after the fix: max |N| 7.691e-4 and the (2,0) transient unchanged to 4 digits (Δh20
+−1.106e-2 against −1.108e-2), as predicted (the sign error is real but not the cause). The h/N variants to u = 120:
+**in the base run h and N agree** in (2,0), (4,0), (6,0) to 1e-9 … 1e-6 (Δh60 −1.5e-9, ∫N60 −1.3e-9), and so in every
+variant; my x-filter prediction had nothing to act on. The h40/h60 changes without news seen in the runs to u = 200
+(Δh60 −1.5e-3 after the fix, −3.3e-3 before) come from the output's last time only (the run to 120 has none); an end
+effect of the output, noted, not the binary's drift (which grows steadily over the whole record). So Kerr shows a
+first-hypersurface transient ∝ a², and no h/N inconsistency.
+
+### Candidate B: the binary's own samples at null infinity. Prediction before the run
+The stage 0 record (binary_r1_cce.h5, here) at r = 30 shows the same h − ∫N drift (2,0): +0.021 by u = 250. New
+diagnostic `binary_scri_consistency`: at each point of I⁺ the news against ∂_ů h from the raw samples (no output
+interpolation), and with the news' angular term taken as e^{−2β} ð̄ð̄ e^{2β} (what ů integrates) instead of
+2 ð̄ð̄β + 4 (ð̄β)² (equal in the continuum, not under truncation of a β with high-l content). **Prediction:** the
+mismatch is in the raw samples, (2,0) ≈ −3e-5 and (4,0) ≈ +1e-4 averaged over û in [80, 150]; the alternative angular
+term removes more than half of it (the product rule broken by aliasing, the binary's β at I⁺ being noisy in l ≥ 5).
