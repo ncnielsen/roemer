@@ -66,6 +66,12 @@ These two files let you tell, long afterwards, exactly what produced a result.
 Every file is written atomically: it is complete or absent, never half-written, so a run that's interrupted
 never leaves you a truncated file.
 
+## `checkpoints/<name>.ckpt` after the end
+
+A run that completes removes its checkpoints. With `[checkpoint] keep_last = true` in the run file it keeps one,
+`checkpoints/<name>.ckpt`, of its last step (at `t_end`), and its log names it; `roemer run --from` that file with a
+later `t_end` continues the run ([Run files](run-files.md), "Checkpoints").
+
 ## The rest-mass budget: the `fluid_interventions` series
 
 A star run on refined levels with a `fluid` observer writes, at each of that observer's

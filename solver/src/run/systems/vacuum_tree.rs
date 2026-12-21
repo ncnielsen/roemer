@@ -674,7 +674,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
     let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::VacuumTree, &identity, Some(crate::run::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs) }),
+        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::VacuumTree, &identity, Some(crate::run::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs), keep_last: rf.evolution.keep_last_checkpoint }),
         stop_after: opts.stop_after_steps,
         output: Some(path),
         t_end: rf.evolution.t_end,

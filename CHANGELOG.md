@@ -4,6 +4,20 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased — 0.13]
+
+### Added
+- **A completed run can keep its last checkpoint and be continued later.** Run files take `[checkpoint] keep_last =
+  true`: a run that completes writes a checkpoint of its last step (at `t_end`) and keeps it as
+  `checkpoints/<name>.ckpt` (the earlier ones and `.prev` are removed). `roemer run --from` that checkpoint with a run
+  file whose `t_end` is later continues the run; the continued run equals a run straight to the later `t_end` bit for
+  bit (state and rows), on the processor and the GPU (tests for black holes, a star on one level and a star on
+  refined levels; emulated GPU too). The default, `false`, removes the checkpoints as before. The key is not part of
+  the checkpoint identity, so identities and existing checkpoints are unchanged. `roemer run --rerun` of a completed
+  run removes the checkpoint it kept, so it is computed again from the start; `roemer run --from` into the folder
+  where the original run completed and kept its checkpoint is refused with a message (it would resume that checkpoint
+  instead of branching).
+
 ## [Unreleased — 0.12]
 
 ### Added

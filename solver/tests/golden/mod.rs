@@ -845,3 +845,64 @@ pub fn resume_fixture(c: &Case, dir: &Path, base: &RunOptions, gpu: bool) -> Dig
         digest_dir(&out, c.name, &result, &RESUME_ONLY_ATTRS)
     })
 }
+
+/// `[checkpoint] keep_last` for case `name` (its `[evolution] t_end` = `t_end`): a run to `t1` keeps the checkpoint
+/// of its last step (no `.prev`), and a branch from it with the case's own `t_end` (`roemer run --from`) equals the
+/// run straight to `t_end` bit for bit: the state and every observer's state in the checkpoint both keep at `t_end`,
+/// and the observers' rows from `t1` on (the series of time rows). The fluid's rest-mass budget (`fluid_interventions`, `fluid.budget`) is left out: a
+/// branch counts it from its own start, and so does a fields observer's file index. Without the key the checkpoints are
+/// removed. On the GPU through `base`'s steppers when `gpu`.
+pub fn keep_last_continues(name: &str, t_end: &str, t1: &str, base: &RunOptions, gpu: bool) {
+    let c = cases().into_iter().find(|x| x.name == name).unwrap();
+    let text = text_for(&c, gpu);
+    let line = format!("t_end = {t_end}\n");
+    assert!(text.contains(&line), "{name}: t_end = {t_end}");
+    let keep = format!("{text}\n[checkpoint]\nkeep_last = true\n");
+    let short = keep.replace(&line, &format!("t_end = {t1}\n"));
+    let dir = scratch(&format!("keep_last_{name}_{gpu}"));
+    let (first, straight, cont, plain) = (dir.join("first"), dir.join("straight"), dir.join("cont"), dir.join("plain"));
+    let mut opts = base.clone();
+    opts.checkpoint_minutes = 1e9;
+    in_pool(c.serial, || {
+        assert_eq!(run_text(&short, name, &first, &opts), "completed");
+        assert_eq!(run_text(&keep, name, &straight, &opts), "completed");
+        assert_eq!(run_text(&text, name, &plain, &opts), "completed");
+    });
+    let ck = first.join(format!("checkpoints/{name}.ckpt"));
+    assert!(ck.exists(), "{name}: the checkpoint at t1 is kept");
+    assert!(!numerical_relativity::run::checkpoint::prev_path(&ck).exists(), "{name}: only the last checkpoint is kept");
+    let open = |p: &Path| numerical_relativity::run::resume::open(p, None, false, &mut |_| {}).unwrap().unwrap();
+    let rf1 = numerical_relativity::run::runfile::parse(&short).unwrap();
+    let dt = rf1.evolution.courant * rf1.grid.spacing;
+    let at_t1 = open(&ck);
+    assert_eq!(at_t1.clock.step, (rf1.evolution.t_end / dt).round() as usize, "{name}: the kept checkpoint is that of the last step");
+    // the default: no checkpoint left
+    assert!(!plain.join(format!("checkpoints/{name}.ckpt")).exists() && !numerical_relativity::run::checkpoint::prev_path(&plain.join(format!("checkpoints/{name}.ckpt"))).exists(), "{name}: without keep_last the checkpoints are removed");
+    // continued to t_end
+    let mut from = opts.clone();
+    from.branch_from = Some(ck.clone());
+    in_pool(c.serial, || assert_eq!(run_text(&keep, name, &cont, &from), "completed"));
+    let (a, b) = (open(&straight.join(format!("checkpoints/{name}.ckpt"))), open(&cont.join(format!("checkpoints/{name}.ckpt"))));
+    assert_eq!(a.clock.step, b.clock.step, "{name}: both end at the same step");
+    let names = |o: &numerical_relativity::run::resume::Opened| o.ck.sections.iter().map(|s| s.name.clone()).filter(|n| n != "output" && !n.contains("budget")).collect::<Vec<_>>();
+    assert_eq!(names(&a), names(&b), "{name}: the same sections");
+    for n in names(&a) {
+        assert!(a.ck.section(&n) == b.ck.section(&n), "{name}: section {n} differs between the straight and the continued run");
+    }
+    let (oa, ob) = (RunOutput::read(&straight.join(format!("{name}.h5"))).unwrap(), RunOutput::read(&cont.join(format!("{name}.h5"))).unwrap());
+    let t1v: f64 = t1.parse().unwrap();
+    let bits = |r: &[f64]| r.iter().map(|v| if v.is_nan() { 0x7ff8_0000_0000_0000 } else { v.to_bits() }).collect::<Vec<_>>();
+    let mut compared = 0;
+    for s in oa.all_series().filter(|(n, x)| x.columns.first().is_some_and(|c| c == "t") && !n.contains("budget") && *n != "fluid_interventions").map(|(n, _)| n.to_string()).collect::<Vec<_>>() {
+        let after: Vec<&Vec<f64>> = oa.series(&s).unwrap().rows.iter().filter(|r| r[0] >= t1v - 1e-9).collect();
+        let rows = &ob.series(&s).unwrap_or_else(|| panic!("{name}: the continued run has no series {s}")).rows;
+        assert_eq!(after.len(), rows.len(), "{name} {s}");
+        for (x, y) in after.iter().zip(rows) {
+            assert_eq!(bits(x), bits(y), "{name} {s}: {x:?} vs {y:?}");
+        }
+        compared += rows.len();
+    }
+    assert!(compared > 0, "{name}: rows compared");
+    assert_eq!(oa.attr("result"), ob.attr("result"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
