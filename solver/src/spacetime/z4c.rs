@@ -273,10 +273,10 @@ pub const Z_GAM: usize = 15;
 pub const Z_ALPHA: usize = 18;
 pub const Z_BETA: usize = 19;
 
-/// The formulation of the Einstein equations (roadmap 1g; design note `02_design/ccz4_option.md`; run-file key
+/// The formulation of the Einstein equations (design note `02_design/ccz4_option.md`; run-file key
 /// `[evolution] formulation`, `[gauge] scheme` in run-file format 2). Z4c, CCZ4 and Z4cc evolve the same variables (χ, γ̃, K̂ = K − 2Θ, Ã, Θ,
 /// Γ̂, α, β) and agree wherever the Z4 constraints Θ = 0, Γ̂ = Γ̃ hold; they differ in the constraint terms they keep.
-/// BSSN (roadmap 2g-b) keeps the same 22 fields with Θ held at 0.
+/// BSSN keeps the same 22 fields with Θ held at 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Formulation {
     /// Z4c (Bernuzzi & Hilditch 2010; Hilditch et al. 2013), [`z4c_rhs`]. The default.
@@ -288,7 +288,7 @@ pub enum Formulation {
     /// Z4cc (Daverio, Dirian & Mitsou 2018): Z4c variables with the covariant terms, (s, c) = (1, 1).
     Z4cc,
     /// BSSN (BSSNOK) with the conformal factor χ, the moving-puncture form of Brügmann et al. 2008 (Phys. Rev. D
-    /// 77, 024027, Sec. II.B–C, "BAMχ"; roadmap 2g-b), [`z4c_rhs`]: Θ ≡ 0 is not evolved (K̂ = K), there is no
+    /// 77, 024027, Sec. II.B–C, "BAMχ"), [`z4c_rhs`]: Θ ≡ 0 is not evolved (K̂ = K), there is no
     /// constraint damping, and wherever Γ̃^i appears undifferentiated the one computed from γ̃ is used.
     Bssn,
 }
@@ -318,8 +318,8 @@ impl Formulation {
     }
 }
 
-/// The formulation's old name (until 0.9).
-#[deprecated(since = "0.10.0", note = "renamed to `Formulation`")]
+/// Use [`Formulation`].
+#[deprecated(since = "0.10.0", note = "use `Formulation`")]
 pub type Scheme = Formulation;
 
 /// Constraint damping of the Z4 formulations (Gundlach et al. 2005; run-file keys `[evolution.damping] kappa1`, `kappa2`):
@@ -454,7 +454,7 @@ impl Gauge {
 /// Parameters of the Einstein evolution: formulation, constraint damping, gauge, and the shift-weighted dissipation.
 /// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no shift weight.
 ///
-/// `Debug` prints these fields; the checkpoint identities print the gauge as before 0.10 (with five booleans), from
+/// `Debug` prints these fields; the checkpoint identities print the gauge with five booleans, from
 /// hand-written printers ([`crate::run::checkpoint::identity_v1`], [`crate::run::checkpoint::identity`]).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Z4cParams {
@@ -715,7 +715,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     r
 }
 
-/// The CCZ4 / Z4cc right-hand side at one point (roadmap 1g), from the (s, c) system of Daverio,
+/// The CCZ4 / Z4cc right-hand side at one point, from the (s, c) system of Daverio,
 /// Dirian & Mitsou 2018 (sec. 2; CCZ4 = (0, 1), Z4cc = (1, 1)), in our variables: the paper's K is
 /// K̂ for s = 1 and K = K̂ + 2Θ for s = 0, and for s = 0 this returns ∂_t K̂ = ∂_t K − 2∂_t Θ. Damping as
 /// Alic et al. 2012: −κ₁(2 + κ₂)αΘ in Θ, −3κ₁(1 + κ₂)αΘ in K (s = 0) or +κ₁(1 − κ₂)αΘ in K̂ (s = 1, as

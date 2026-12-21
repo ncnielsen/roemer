@@ -21,7 +21,7 @@ use crate::hydro::fluid_cells::CellFluid;
 use crate::hydro::fluid_tree::stars::{superposed, MovingStar, TrackedStar};
 use crate::hydro::fluid_tree::FluidTree;
 
-/// The imported data of a `kind = "lorene"` (roadmap 5g) or `"fuka"` (0.10) run, read once: the parsed keys, the
+/// The imported data of a `kind = "lorene"` or `"fuka"` run, read once: the parsed keys, the
 /// data and the fluid's equation of state ([`crate::initial_data::lorene::LoreneData::load`]: LORENE's polytrope as a Γ-law gas,
 /// or the run file's for FUKA's, checked against the data). Dereferences to the data.
 pub(crate) struct Imported {
@@ -124,7 +124,7 @@ pub(super) fn gpu_ring_doubles(cowling: bool, n: usize, boxes: usize) -> f64 {
     crate::hydro::failure::FAILURE_RING_STEPS as f64 * boxes as f64 * (space + 5.0 * ((n - 1) * (n - 1) * (n - 1)) as f64)
 }
 
-/// The magnetic field's memory (roadmap 0.10) per point of the boxes on the processor, in doubles: the state
+/// The magnetic field's memory per point of the boxes on the processor, in doubles: the state
 /// [A | Φ̃] (4), its Runge–Kutta states and rates (about 4 × 4), the points' metric (11), the face and cell fields
 /// (6). (On the GPU: `residency::fluid_box`.)
 pub(super) const MHD_DOUBLES_PER_POINT: f64 = 4.0 + 16.0 + 11.0 + 6.0;
@@ -137,7 +137,7 @@ pub(super) fn build_fluid_tree(rf: &RunFile) -> Result<FluidTree, String> {
 /// [`build_fluid_tree`] with the imported data already read ([`lorene_of`]). LORENE data: the spacetime at every
 /// box's points and the fluid's primitives at every box's cell centres, both evaluated by LORENE (`roemer
 /// lorene-points` writes both for refined runs), no interpolation.
-/// With `[fluid] mhd = true` the tree of [`build_hydro_tree`] with the magnetic field (roadmap 0.10, [`crate::hydro::mhd`]).
+/// With `[fluid] mhd = true` the tree of [`build_hydro_tree`] with the magnetic field ([`crate::hydro::mhd`]).
 pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree, String> {
     let Some(spec) = rf.evolution.mhd else { return build_hydro_tree(rf, lorene) };
     // the magnetic field (roadmap 0.10): A_φ = A_b ϖ² max(P − P_cut, 0)^n_s about each star's centre (the nearest
@@ -338,8 +338,8 @@ pub(crate) fn parse_pending(v: &str) -> Option<(crate::hydro::fluid_budget::Flui
 pub(crate) const HORIZON_CENTRES: &str = "horizon_centres";
 
 /// The output attribute with the excised region's radius, the largest horizon radius found so far (`{:?}`, so
-/// that a resumed run reads back the same bits). Checkpoints written before 0.9 lack it: they resume from the
-/// last radius found, as before.
+/// that a resumed run reads back the same bits). Checkpoints of roemer 0.8 and earlier lack it: they resume from
+/// the last radius found.
 pub(crate) const EXCISION_RADIUS: &str = "excision_radius";
 
 /// The excised radius of a resumed run: the largest of `from_horizons` (the horizons last found) and the radius

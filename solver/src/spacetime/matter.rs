@@ -152,7 +152,7 @@ impl Matter for MaxwellCleaning {
     }
 }
 
-/// A massless scalar field, built in (roadmap 5a), first-order form: φ, Π = (∂_t φ − β^i ∂_i φ)/α,
+/// A massless scalar field, built in, first-order form: φ, Π = (∂_t φ − β^i ∂_i φ)/α,
 /// Ψ_i = ∂_i φ, with fields `phi`, `pi`, `psi_x`, `psi_y`, `psi_z`:
 ///   ∂_t φ = α Π + β^i Ψ_i,  ∂_t Ψ_i = ∂_i(α Π + β^j Ψ_j),
 ///   ∂_t Π = β^i ∂_i Π + γ^{-1/2} ∂_i(α √γ γ^ij Ψ_j) + α K Π,

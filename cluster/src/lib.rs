@@ -117,7 +117,7 @@ struct Job {
     priority: i64,
     #[serde(default)]
     after: Vec<String>,
-    /// Run a duplicate on another worker and compare the results (roadmap 3y-5).
+    /// Run a duplicate on another worker and compare the results.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     verify: bool,
     /// The duplicate only for this long (a segment).
@@ -183,12 +183,12 @@ fn win_path(p: &str) -> String {
     p.replace('/', "\\")
 }
 
-/// The state folder: `$ROEMER_CLUSTER_DIR`, else `~/.roemer-cluster`. The names before 0.9 (`$NR_FARM_DIR`,
-/// `~/.nr-farm`) are still read, with a one-line notice, when the new ones are not there.
+/// The state folder: `$ROEMER_CLUSTER_DIR`, else `~/.roemer-cluster`. The old names (`$NR_FARM_DIR`, `~/.nr-farm`)
+/// are read, with a one-line notice, when the current ones are not there.
 fn cluster_dir() -> PathBuf {
     static NOTICE: std::sync::Once = std::sync::Once::new();
     let old = |what: &str, p: PathBuf| {
-        NOTICE.call_once(|| eprintln!("roemer cluster: using {what} (the name before 0.9); rename it to {}", if what.starts_with('$') { "$ROEMER_CLUSTER_DIR" } else { "~/.roemer-cluster" }));
+        NOTICE.call_once(|| eprintln!("roemer cluster: using {what}, an old name that is still read; rename it to {}", if what.starts_with('$') { "$ROEMER_CLUSTER_DIR" } else { "~/.roemer-cluster" }));
         p
     };
     if let Some(d) = std::env::var_os("ROEMER_CLUSTER_DIR") {
@@ -378,7 +378,7 @@ fn twin_name(name: &str) -> String {
     format!("{name}.verify")
 }
 
-/// Queue the duplicate of `job` (roadmap 3y-5): the same code, command and inputs, on another worker; with
+/// Queue the duplicate of `job`: the same code, command and inputs, on another worker; with
 /// `minutes`, stopped after that long (a segment). With `seed` (the running job's worker), it starts from a copy
 /// of the job's folder, i.e. from its latest checkpoint, and the rows of that copy are skipped in the comparison.
 fn add_twin(dir: &Path, job: &Job, minutes: Option<f64>, seed: Option<&Worker>) -> Result<(), String> {
@@ -551,7 +551,7 @@ if ($res.ReturnValue -ne 0) {{ throw "WMI start failed: $($res.ReturnValue)" }}
     Ok(())
 }
 
-/// The job a job is compared with (roadmap 3y-5): the original of a duplicate, or the duplicate of a job.
+/// The job a job is compared with: the original of a duplicate, or the duplicate of a job.
 fn partner(all: &[(PathBuf, Job, State)], job: &Job) -> Option<String> {
     job.twin_of.clone().or_else(|| {
         let t = twin_name(&job.name);
@@ -654,7 +654,7 @@ fn compare_ready(dir: &Path, workers: &[Worker]) {
     }
 }
 
-/// Compare a job with its duplicate (roadmap 3y-5): `jobs/NAME/verify.txt` (the verdict, then one line per
+/// Compare a job with its duplicate: `jobs/NAME/verify.txt` (the verdict, then one line per
 /// series) and the cluster's `verify-summary.txt` (one line per verified job).
 fn compare_pair(dir: &Path, workers: &[Worker], name: &str) -> Result<verify::Verdict, String> {
     use verify::Verdict;
@@ -766,7 +766,7 @@ fn cancel(dir: &Path, workers: &[Worker], name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Move a running job to another worker (roadmap 3y-4): stop it, fetch its job folder (checkpoints
+/// Move a running job to another worker: stop it, fetch its job folder (checkpoints
 /// included) and queue it again; the next start, on a different worker, puts the folder back before the
 /// command runs, so a resumable program continues from its last checkpoint.
 fn migrate(dir: &Path, workers: &[Worker], name: &str) -> Result<(), String> {

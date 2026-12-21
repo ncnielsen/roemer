@@ -128,8 +128,7 @@ pub fn solve_with_momentum(
 }
 
 /// [`solve_with_momentum`] with the free-space Poisson solves (∇²φ = f, f on all n³ points, φ
-/// returned) done by `poisson`, for example on the GPU (crate `numerical-relativity-gpu`,
-/// roadmap 3w-b). Everything else is computed here, on the processor; the first error of
+/// returned) done by `poisson`, for example on the GPU (crate `numerical-relativity-gpu`). Everything else is computed here, on the processor; the first error of
 /// `poisson` is returned.
 pub fn solve_with_momentum_using<E>(
     n: usize,

@@ -83,7 +83,7 @@ pub type Field3 = [f64; 3];
 ///   tabulated EOS has no such limits here (its cold slice is not a lower bound of a hot table's pressure);
 /// - `outer_extrapolate`: on level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active
 ///   region after every stage (their eqs. 39–40: E_{i+1} = 2E_i − E_{i−1}, layer by layer outward, +x, +y, +z, then
-///   −x, −y, −z); false: held at their initial values (the releases before 0.10.x).
+///   −x, −y, −z); false: held at their initial values.
 ///
 /// The limits act on magnetised cells only (a cell with B = 0 takes the hydrodynamic recovery and its floors, so that
 /// a run with B = 0 stays the hydrodynamic one bit for bit); a cell whose primitives they changed gets its conserved
@@ -104,7 +104,7 @@ impl MhdParams {
         Self { xi, w_max: 10.0, p_limits: true, k_cold: 0.0, outer_extrapolate: true }
     }
 
-    /// ξ without the limits and with the outer ghosts held (the behaviour before 0.10.x).
+    /// ξ without the limits and with the outer ghosts held at their initial values.
     pub fn plain(xi: f64) -> Self {
         Self { xi, w_max: f64::INFINITY, p_limits: false, k_cold: 0.0, outer_extrapolate: false }
     }
@@ -128,7 +128,7 @@ pub struct InitialField {
     pub n_s: f64,
 }
 
-/// `[fluid]` of a run file: the magnetic field (roadmap 0.10).
+/// `[fluid]` of a run file: the magnetic field.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MhdSpec {
     pub field: InitialField,

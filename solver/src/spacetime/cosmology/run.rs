@@ -569,7 +569,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let reg = opts.pieces();
     reg.check_pieces(rf)?;
     if opts.branch_from.is_some() {
-        return Err("roemer run --from: branching is not yet available for cosmological runs".into());
+        return Err("roemer run --from: branching is not available for cosmological runs; start a new run from the run file".into());
     }
     let mut sys = CosmoSystem::new(rf)?;
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;

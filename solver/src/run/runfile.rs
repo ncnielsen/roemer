@@ -299,8 +299,8 @@ pub enum PunctureSolver {
 }
 
 /// A TOV star as the matter of `kind = "xcts"` (polytrope p = K ρ^Γ, or the equation of state `eos`, at the centre).
-/// Its `Debug` form is part of a run's checkpoint identity, so it is written by hand: without `eos` it prints as
-/// before 0.9.
+/// Its `Debug` form is part of a run's checkpoint identity, so it is written by hand: without `eos` it prints
+/// as the polytrope alone.
 #[derive(Clone, PartialEq)]
 pub struct XctsStarSpec {
     pub k: f64,
@@ -321,13 +321,13 @@ impl std::fmt::Debug for XctsStarSpec {
     }
 }
 
-/// A star's equation of state other than the single polytrope (roadmap 5e): `[fluid] eos = "sly"` (a built-in table,
+/// A star's equation of state other than the single polytrope: `[fluid] eos = "sly"` (a built-in table,
 /// [`crate::hydro::eos::builtin_names`]) or `[fluid.eos] kind = "piecewise", k0 = …, gammas = […], densities = […]` (explicit
 /// pieces, G = c = M_sun = 1), with the thermal index `[fluid] gamma_th` (default 1.75). Left out (or
 /// `eos = "polytrope"`): the polytrope
-/// p = K ρ^Γ evolved as a Γ-law ideal gas, as before 0.9.
+/// p = K ρ^Γ evolved as a Γ-law ideal gas.
 ///
-/// A tabulated nuclear EOS (roadmap 0.10) is given in its own section, `[fluid.eos]` with `kind = "tabulated"`
+/// A tabulated nuclear EOS is given in its own section, `[fluid.eos]` with `kind = "tabulated"`
 /// ([`TableSpec`]); it is then this spec with the name "tabulated".
 #[derive(Clone, PartialEq)]
 pub struct EosSpec {
@@ -606,7 +606,7 @@ impl LoreneSpec {
     }
 }
 
-/// A LORENE spec prints as the derived form before FUKA's import (0.10) did.
+/// A LORENE spec prints its `fuka` field only when it has one (the form is part of the checkpoint identity).
 impl std::fmt::Debug for LoreneSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("LoreneSpec");
@@ -618,7 +618,7 @@ impl std::fmt::Debug for LoreneSpec {
     }
 }
 
-/// `kind = "fuka"` (roadmap 0.10): the fluid's equation of state, which FUKA's data must agree with. FUKA states
+/// `kind = "fuka"`: the fluid's equation of state, which FUKA's data must agree with. FUKA states
 /// its own (a polytrope, a cold 1D table, or a stellarcollapse table through GRHayL) only by name; the run file
 /// gives the evolution's: a piecewise polytrope (`[fluid] eos`, `gamma_th`), or a single polytrope evolved as the
 /// Γ-law gas of `[initial_data] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
@@ -777,27 +777,27 @@ pub struct EvolutionSpec {
     /// [`crate::hydro::fluid3d::DEFAULT_EXCISION_LAPSE`]; 0 turns it off.
     pub fluid_excision_lapse: Option<f64>,
     /// Fluids only: the reconstruction, Riemann solver and positivity limiter (`[fluid] reconstruction`,
-    /// `riemann`, `positivity`; [`crate::hydro::fluid_scheme`]). The default is the scheme of earlier releases.
+    /// `riemann`, `positivity`; [`crate::hydro::fluid_scheme`]). The default: MC–HLLE, no positivity limiter.
     pub fluid_scheme: crate::hydro::fluid_scheme::FluidScheme,
     /// Fluids only: the atmosphere's treatment (`[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`,
-    /// `profile`, `pressure_floor`; [`crate::hydro::fluid3d::Atmosphere`]). The default is that of earlier releases.
+    /// `profile`, `pressure_floor`; [`crate::hydro::fluid3d::Atmosphere`]). The default: [`crate::hydro::fluid3d::Atmosphere::default`].
     pub atmosphere: crate::hydro::fluid3d::Atmosphere,
-    /// Whether the run file gives `[fluid.atmosphere] failed_recovery` (0.10): without it a fluid run takes
-    /// `"keep_density"` (the default since 0.10; `"atmosphere"` with the magnetic field), and a resume of a checkpoint
-    /// written before that (0.9, or a 0.10 development build whose identity names `"atmosphere"`) continues with the
-    /// treatment it was started with ([`crate::run::resume::as_started`]). The checkpoint identity of version 1 and
-    /// this type's `Debug` read the file as 0.9 did ([`EvolutionSpec::atmosphere_0_9`]).
+    /// Whether the run file gives `[fluid.atmosphere] failed_recovery`: without it a fluid run takes
+    /// `"keep_density"` (`"atmosphere"` with the magnetic field), and a resume of a checkpoint started with
+    /// `"atmosphere"` (one of roemer 0.9, or one whose identity names `"atmosphere"`) continues with the treatment it
+    /// was started with ([`crate::run::resume::as_started`]). The checkpoint identity of version 1 and this type's
+    /// `Debug` read the file as roemer 0.9 does ([`EvolutionSpec::atmosphere_0_9`]).
     pub failed_recovery_given: bool,
     /// Fluids only: the magnetic field (`[fluid] mhd = true` and its keys; [`crate::hydro::mhd`]). None: hydrodynamics.
     pub mhd: Option<crate::hydro::mhd::MhdSpec>,
     /// Refined fluids only: the prolongation into the ghost cells of a refined box and the cells a box gains
-    /// (`[fluid] prolongation`: "mc", the default since 0.10 (Breaking), or "minmod", that of the releases before;
+    /// (`[fluid] prolongation`: "mc", the default, or "minmod";
     /// [`crate::hydro::fluid_cells::Prolongation`]).
     pub prolongation: crate::hydro::fluid_cells::Prolongation,
-    /// Whether the run file gives `[fluid] prolongation` (0.10): without it a refined fluid run takes "mc", and a
-    /// resume of a checkpoint written before that (0.9, or a 0.10 build whose identity has no `prolongation`)
-    /// continues with "minmod", the prolongation it was started with ([`crate::run::resume::as_started`]). The
-    /// checkpoint identity of version 1 and this type's `Debug` read the file as 0.9 did (without the key: minmod).
+    /// Whether the run file gives `[fluid] prolongation`: without it a refined fluid run takes "mc", and a
+    /// resume of a checkpoint started with "minmod" (one of roemer 0.9, or one whose identity has no `prolongation`)
+    /// continues with "minmod" ([`crate::run::resume::as_started`]). The checkpoint identity of version 1 and this
+    /// type's `Debug` read the file as roemer 0.9 does (without the key: minmod).
     pub prolongation_given: bool,
     /// GPU runs of stars on refinement trees (`[device] out_of_core = "auto"`, `memory_budget_gb`): the work arrays
     /// pooled and the coarse boxes in host memory when the tree does not fit the card ([`crate::run::residency`]). Not
@@ -813,15 +813,15 @@ impl EvolutionSpec {
         crate::hydro::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme).with_prolongation(self.prolongation)
     }
 
-    /// The prolongation as release 0.9 read the run file: minmod unless the file names "mc" (what the checkpoint
+    /// The prolongation as roemer 0.9 reads the run file: minmod unless the file names "mc" (what the checkpoint
     /// identity of version 1 and this type's `Debug` print).
     pub fn prolongation_0_9(&self) -> crate::hydro::fluid_cells::Prolongation {
         if self.prolongation_given { self.prolongation } else { crate::hydro::fluid_cells::Prolongation::Minmod }
     }
 
-    /// The atmosphere's treatment as release 0.9 read the run file: without `failed_recovery` the treatment of the
-    /// releases before 0.10 (`"atmosphere"`). What the checkpoint identity of version 1 and this type's `Debug`
-    /// print, so that the 0.9 strings of every run file are unchanged.
+    /// The atmosphere's treatment as roemer 0.9 reads the run file: without `failed_recovery`, `"atmosphere"`. What
+    /// the checkpoint identity of version 1 and this type's `Debug` print, so that every run file's identity string
+    /// is that of roemer 0.9.
     pub fn atmosphere_0_9(&self) -> crate::hydro::fluid3d::Atmosphere {
         if self.failed_recovery_given { self.atmosphere } else { crate::hydro::fluid3d::Atmosphere { failed_recovery: crate::hydro::fluid3d::FailedRecovery::Atmosphere, ..self.atmosphere } }
     }
@@ -889,7 +889,7 @@ impl std::fmt::Debug for RunFile {
 
 pub const OBSERVER_KINDS: [&str; 10] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic"];
 
-/// The type of a run-file key (moved to [`crate::run::registry`] in 0.10; re-exported here).
+/// The type of a run-file key ([`crate::run::registry::KeyType`], re-exported here).
 pub use crate::run::registry::KeyType;
 
 /// The keys each observer kind takes besides `kind` and `every`, with their types (the same order as
@@ -1031,13 +1031,13 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
     Ok(ps)
 }
 
-/// The keys of `[fluid]` (release 0.9). 0.10 adds the magnetic field's keys (`mhd`, `a_b`, …); the tabulated
-/// equation of state is a kind of `[fluid.eos]` ([`table_eos`]).
+/// The keys of `[fluid]`, the magnetic field's (`mhd`, `a_b`, …) included; the tabulated equation of state is a kind
+/// of `[fluid.eos]` ([`table_eos`]).
 const FLUID_KEYS: [&str; 18] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "prolongation", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
 
 /// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`,
-/// `failed_recovery` ([`crate::hydro::fluid3d::Atmosphere`]); left out, the treatment of the releases before 0.9, except
-/// `failed_recovery`, whose default is `"keep_density"` since 0.10 (Breaking). Also whether `failed_recovery` was
+/// `failed_recovery` ([`crate::hydro::fluid3d::Atmosphere`]); left out, the defaults of [`crate::hydro::fluid3d::Atmosphere`], except
+/// `failed_recovery`, whose default here is `"keep_density"`. Also whether `failed_recovery` was
 /// given ([`EvolutionSpec::failed_recovery_given`]).
 fn fluid_atmosphere(fl: &toml::Table) -> Result<(crate::hydro::fluid3d::Atmosphere, bool), String> {
     const SEC: &str = "fluid.atmosphere";
@@ -1112,7 +1112,7 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<(crate::hydro::fluid3d::Atmosphe
     Ok((crate::hydro::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery, rho_floor, temperature_power }, at.contains_key("failed_recovery")))
 }
 
-/// The atmosphere's bounds with the equation of state (0.10): `rho_floor = "table"` (parsed as NaN by
+/// The atmosphere's bounds with the equation of state: `rho_floor = "table"` (parsed as NaN by
 /// [`fluid_atmosphere`]) becomes the table's lowest density; a density floor below the table, `temperature_power`
 /// without a table, and with a table a profile that falls below the table's lowest density within level 0 (its
 /// corner farthest from the origin) without `rho_floor`, are refused.
@@ -1157,10 +1157,10 @@ fn atmosphere_bounds(a: &mut crate::hydro::fluid3d::Atmosphere, eos: &Option<Eos
     Ok(())
 }
 
-/// The magnetic field's keys of `[fluid]` (0.10).
+/// The magnetic field's keys of `[fluid]`.
 const MHD_KEYS: [&str; 10] = ["mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
 
-/// `[fluid]`'s magnetic field (roadmap 0.10): `mhd = true` turns it on ([`crate::hydro::mhd`]), with the initial field
+/// `[fluid]`'s magnetic field: `mhd = true` turns it on ([`crate::hydro::mhd`]), with the initial field
 /// `a_b`, `b_max` or `e_mag` (none: B = 0), `p_cut` (fraction of the central pressure, default 0.04), `n_s` (default
 /// 2), the gauge damping `xi` (default 1.5/Δt of the coarsest level), the recovery's Lorentz-factor cap `w_max`
 /// (default 10; 0: none), `p_limits` (IllinoisGRMHD's pressure limits, default true) and `a_outer` (the vector
@@ -1225,7 +1225,7 @@ pub fn notes(text_in: &str) -> Vec<String> {
     n
 }
 
-/// `[fluid.eos]` with `kind = "tabulated"` (roadmap 0.10): `table` (path), and optionally `cold_temperature`,
+/// `[fluid.eos]` with `kind = "tabulated"`: `table` (path), and optionally `cold_temperature`,
 /// `atm_temperature` (MeV) and `atm_ye`; given to the stars of `tov` and `stars` in place of `k`/`gamma` (refused
 /// alongside them, [`no_polytrope_keys`]). The table is read here, so that `roemer check` finds a wrong file and
 /// temperatures outside it; the stars' densities are checked against it with the initial data ([`table_densities`]).
@@ -1287,7 +1287,7 @@ fn table_densities(eos: &Option<EosSpec>, initial_data: &InitialDataSpec) -> Res
         InitialDataSpec::Stars { rho_atm, stars, .. } => check_rho(*rho_atm, &stars.iter().map(|s| s.rho_c).collect::<Vec<_>>()),
         // FUKA data with a table: the data's densities are checked against it when they are read (fuka::adopt_eos)
         d if d.is_fuka() => Ok(()),
-        _ => Err("[fluid.eos] a tabulated equation of state is available for kind = \"tov\" and \"stars\" (the stars from the table's cold, β-equilibrated slice); imported LORENE data and the XCTS star with a table are not yet (FUKA data are)".into()),
+        _ => Err("[fluid.eos] a tabulated equation of state is available for kind = \"tov\" and \"stars\" (the stars from the table's cold, β-equilibrated slice); imported FUKA data are read with one too; imported LORENE data and the XCTS star are not supported with a table".into()),
     }
 }
 
@@ -1889,7 +1889,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             return Err(format!("[grid] levels = {}: an XCTS star runs on one level (its solve is on one grid); kind = \"tov\" or \"stars\" run on refined levels", grid.levels));
         }
         if grid.adaptive.is_some() {
-            return Err("[grid.adaptive]: adaptive refinement with fluids is planned; use fixed or moving boxes (follow, chains_from)".into());
+            return Err("[grid.adaptive]: adaptive refinement is not available with fluids; use fixed or moving boxes (follow, chains_from)".into());
         }
     }
     if !(evolution.courant > 0.0 && evolution.courant <= 0.5) {
@@ -1953,7 +1953,7 @@ pub fn is_run_file(text_in: &str) -> bool {
     matches!(format_of(text_in), Some(2 | 3))
 }
 
-/// The name before 0.10 of [`is_run_file`] (which also accepts format 3).
+/// Use [`is_run_file`] (which also accepts format 3).
 #[deprecated(since = "0.10.0", note = "use is_run_file: format 3 and format 2")]
 pub fn is_format_2(text_in: &str) -> bool {
     is_run_file(text_in)

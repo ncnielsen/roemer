@@ -10,7 +10,7 @@
 
 use crate::hydro::eos::Eos;
 
-/// The Γ-law moved to [`crate::hydro::eos::GammaLaw`] in 0.10 (cleanup B7), with the other equations of state.
+/// Use [`crate::hydro::eos::GammaLaw`], with the other equations of state.
 #[deprecated(since = "0.10.0", note = "use numerical_relativity::hydro::eos::GammaLaw")]
 pub type GammaLaw = crate::hydro::eos::GammaLaw;
 

@@ -51,7 +51,7 @@ pub enum Path {
     /// τ ≤ 0 above the floor's threshold, taken as atmosphere.
     TauNonPositive,
     /// A failed recovery with D below `reset_below`, reset to the atmosphere; with `failed_recovery = "keep_density"`
-    /// (0.9.3) corrected with D kept (S and τ recomputed from the corrected primitives): counted, with no rest mass.
+    /// corrected with D kept (S and τ recomputed from the corrected primitives): counted, with no rest mass.
     ResetBelow,
     /// The cold recovery of a failed recovery with D below `cold_below`.
     Cold,

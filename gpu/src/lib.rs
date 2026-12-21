@@ -39,7 +39,7 @@ pub mod proca;
 pub mod refine;
 pub mod refine_tree;
 pub mod sgb;
-/// Convergence on the GPU on problems with known answers (D30).
+/// Convergence on the GPU on problems with known answers.
 #[cfg(test)]
 mod convergence_tests;
 pub mod superradiance;

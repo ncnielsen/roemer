@@ -48,7 +48,8 @@ pub const COLLAPSED_LAPSE: f64 = 0.2;
 pub const COLD_RECOVERY_MAX_LORENTZ: f64 = 10.0;
 
 /// How the atmosphere is held (run-file keys `threshold`, `reset_below`, `cold_below`, `profile`, `pressure_floor` in
-/// `[fluid.atmosphere]`). The default is the treatment of the releases before 0.9, operation for operation.
+/// `[fluid.atmosphere]`). The default: `threshold` 100, the recovery's fallbacks at 10⁴ and
+/// 10⁶ ρ_atm (tied to the floor), a uniform floor, a failed recovery reset to the atmosphere.
 ///
 /// Why the options: the recovery's two fallbacks were tied to the floor, at 10⁴ and 10⁶ ρ_atm. The cells that need
 /// them are those of a star's surface layer whose energy τ is smaller than their motion needs, τ < D(W − 1) with
@@ -82,7 +83,7 @@ pub struct Atmosphere {
     /// The recovery's lowest pressure (the Newton iteration's floor; default 10⁻¹⁶, above the atmosphere's own
     /// pressure for floors below 10⁻¹⁰, so that cells near such a floor cannot be recovered and are reset).
     pub pressure_floor: Option<f64>,
-    /// What a failed recovery with D below `reset_below` gives (`failed_recovery`, release 0.9.3): the atmosphere
+    /// What a failed recovery with D below `reset_below` gives (`failed_recovery`): the atmosphere
     /// (default), or the cell corrected with its rest mass kept ([`FailedRecovery::KeepDensity`]).
     pub failed_recovery: FailedRecovery,
     /// The profile's lower bound (`rho_floor`, 0.10): ρ_atm(x) = max(ρ_atm (r₀/r)ⁿ, rho_floor) beyond r₀, as Wen et
@@ -108,7 +109,7 @@ pub struct Atmosphere {
 /// other variables left untouched", and resets W above W_max.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FailedRecovery {
-    /// Reset to the atmosphere at rest (D deleted): the treatment of the releases before 0.9.3.
+    /// Reset to the atmosphere at rest (D deleted): the library's default (run files default to `"keep_density"`).
     #[default]
     Atmosphere,
     /// D kept; ε at its minimum (the cold recovery's pressure at ρ = D/W), the velocity from S and D,
@@ -144,7 +145,7 @@ impl Default for Atmosphere {
 }
 
 /// Written by hand: part of a run's checkpoint identity, `failed_recovery` printed only when not the default, so
-/// that checkpoints of runs before 0.9.3 stay valid.
+/// that the identity of a run that does not set it does not name it.
 impl std::fmt::Debug for Atmosphere {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("Atmosphere");
@@ -164,7 +165,7 @@ impl std::fmt::Debug for Atmosphere {
 }
 
 impl Atmosphere {
-    /// Whether this is the default (the treatment before 0.9).
+    /// Whether this is the default ([`Atmosphere::default`]).
     pub fn is_default(&self) -> bool {
         *self == Self::default()
     }
@@ -253,7 +254,7 @@ pub struct Fluid3d {
     pub n: usize,
     pub h: f64,
     pub rho_atm: f64,
-    /// The atmosphere's treatment ([`Atmosphere`]; the default is that of the releases before 0.9).
+    /// The atmosphere's treatment ([`Atmosphere`]).
     pub atm: Atmosphere,
     /// Hydro-excision: where the lapse is below this *and* the point lies within `excision_radius` of the
     /// grid centre, the fluid is held at the atmosphere (the recovery gives the atmosphere whatever the
@@ -269,7 +270,7 @@ pub struct Fluid3d {
     /// was made.
     pub excised: bool,
     /// The numerics at the faces: reconstruction, Riemann solver, positivity limiter ([`crate::hydro::fluid_scheme`]);
-    /// the default is the MC–HLLE scheme of the releases before 0.9.
+    /// the default is MC–HLLE.
     pub scheme: FluidScheme,
     /// The prolongation of the refined fluid ([`crate::hydro::fluid_cells::Prolongation`]): kept with the options only, a
     /// fluid on one level has no coarse–fine interface.
@@ -311,7 +312,7 @@ impl Fluid3d {
         f
     }
 
-    /// As [`Fluid3d::new`] with the options of the releases before 0.10 (the default scheme).
+    /// As [`Fluid3d::new`] with the default scheme; use [`Fluid3d::new`] with [`FluidOptions`] instead.
     #[deprecated(since = "0.10.0", note = "use Fluid3d::new(grid, FluidOptions::new(eos, rho_atm).with_atmosphere(atm), prim)")]
     pub fn with_atmosphere(eos: impl Into<Eos>, grid: &Z4cGrid, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
         Self::new(grid, FluidOptions::new(eos, rho_atm).with_atmosphere(atm), prim)
@@ -733,7 +734,7 @@ impl<'a> Valencia<'a> {
     /// u = W v = |S|/(D h) (S = ρ h W² v = D h W v, τ not used: it is what was too small), W at most
     /// [`COLD_RECOVERY_MAX_LORENTZ`]. The GPU's `fl_kept_density`, the same operations.
     ///
-    /// With a tabulated EOS (0.10) at the cell's Y_e (`self.ye`, so that D Y_e is kept with D): ε(ρ, T_atm, Y_e) and
+    /// With a tabulated EOS at the cell's Y_e (`self.ye`, so that D Y_e is kept with D): ε(ρ, T_atm, Y_e) and
     /// p(ρ, T_atm, Y_e), the atmosphere's temperature that the cold recovery takes ([`Eos::cold_recovery_enthalpy_y`],
     /// [`Eos::cold_recovery_pressure_y`]; T_atm is `[fluid.eos] atm_temperature`, clamped to the table, default
     /// 0.01 MeV); the cell's ln T is then T_atm's ([`crate::hydro::fluid_cells`]). For the others the same operations as
@@ -849,7 +850,7 @@ impl<'a> Valencia<'a> {
 
 }
 
-/// The fluid and Z4c evolved together (roadmap 5b-2): at every stage the fluid takes the metric
+/// The fluid and Z4c evolved together: at every stage the fluid takes the metric
 /// of the current Z4c state and Z4c takes the fluid's stress-energy as its source; both advance
 /// with the same TVD RK3 step.
 pub struct FluidZ4c {
@@ -1060,7 +1061,7 @@ impl Tov {
         Self { k, gamma, cold, table: None, isentrope: None, r: rs, rbar, nu, p: ps, mass, radius, radius_isotropic: rbar_s, rest_mass: y[4] }
     }
 
-    /// Tags for adaptive refinement (roadmap 7f): a matter model asks for finer boxes over its surface, the
+    /// Tags for adaptive refinement: a matter model asks for finer boxes over its surface, the
     /// points within `width` of the isotropic radius (where the density falls to the atmosphere and the
     /// fluid's error is largest). The star is centred on the origin.
     pub fn surface_tags(&self, width: f64) -> impl crate::mesh::refinement_tree::RefinementTagger + use<> {

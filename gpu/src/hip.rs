@@ -12,7 +12,7 @@
 //! once the results are verified on a card). Copies from or to ordinary host memory complete before
 //! they return, as host memory may be reused right after.
 //!
-//! Status: compiled, not yet run on AMD hardware (first test: RX 9070 XT, see `gpu/test_on_amd.sh`).
+//! Status: compiled, not tested on AMD hardware (`gpu/test_on_amd.sh` runs the tests on an AMD card).
 
 use std::ffi::{c_char, c_int, c_uint, c_void, CString};
 use std::marker::PhantomData;

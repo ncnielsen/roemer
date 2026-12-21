@@ -75,14 +75,14 @@ fn name_of(path: &Path) -> String {
 }
 
 /// When `roemer run` prepares the next extension run file's initial data while the current file evolves
-/// (`--prepare-ahead`, roadmap 3w-a).
+/// (`--prepare-ahead`).
 #[derive(Clone, Copy)]
 enum Ahead {
     /// While the current run evolves on the GPU (the extension's `evolves_on_gpu`): the default.
     Auto,
     /// Always, also beside a run on the processor (for tests; results are the same, only the timing differs).
     Always,
-    /// Never: one file after another, as before 0.6.
+    /// Never: one file after another.
     Never,
 }
 
@@ -127,7 +127,7 @@ pub fn run_format_2_with(rf: &numerical_relativity::run::runfile::RunFile, text:
     numerical_relativity::run::runner::run_with(rf, name, out, &attrs, &opts, log)
 }
 
-/// Run a GH run file (`[evolution] formulation = "gh"`, release 0.11) as `roemer run` does: `out/<name>.h5` with the
+/// Run a GH run file (`[evolution] formulation = "gh"`) as `roemer run` does: `out/<name>.h5` with the
 /// provenance attributes, resumable from `out/checkpoints/`, on the GPU when the file says so.
 pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> Result<(), String> {
     let gpu = numerical_relativity::spacetime::gh::runfile::parse(text)?.device == "gpu";
@@ -139,7 +139,7 @@ pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> 
     numerical_relativity::spacetime::gh::run::run(text, name, out, &attrs, Some(device), 30.0, &mut log)
 }
 
-/// Run a scalar–Gauss–Bonnet run file (`[evolution] formulation = "sgb"`, release 0.11) as [`run_gh`] does.
+/// Run a scalar–Gauss–Bonnet run file (`[evolution] formulation = "sgb"`) as [`run_gh`] does.
 pub fn run_sgb(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> Result<(), String> {
     let gpu = numerical_relativity::spacetime::sgb::runfile::parse(text)?.device == "gpu";
     if gpu && !gpu_usable() {
@@ -564,8 +564,8 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
 }
 
 /// `roemer lorene-points FILE.toml [--out POINTS]`: the points at which `lorene-export` evaluates a LORENE data set
-/// for this run file (roadmap 5g); `roemer fuka-points` (`fuka`): those at which `fuka-export` evaluates a FUKA data
-/// set (0.10; the same points, in km with the IAU's G M_sun).
+/// for this run file; `roemer fuka-points` (`fuka`): those at which `fuka-export` evaluates a FUKA data
+/// set (the same points, in km with the IAU's G M_sun).
 fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
     let (cmd, kind) = if fuka { ("fuka-points", "fuka") } else { ("lorene-points", "lorene") };
     let (mut file, mut out) = (None, None);

@@ -51,7 +51,7 @@
 //! | [`spacetime::matter::StressEnergy`] | ρ, S_i, S_ij, S | `eTtt eTtx … eTzz` (TmunuBase, the 4-tensor) |
 //! | [`spacetime::z4c_grid::ConstraintReport`] | Hamiltonian, momentum constraints | `H`, `M1 M2 M3` |
 //!
-//! Not yet: one run across several GPUs. See <https://numericalsolution.com> for the roadmap.
+//! A run uses one GPU at most; one run across several GPUs is not available.
 
 //!
 //! ## The modules

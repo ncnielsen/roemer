@@ -154,7 +154,7 @@ impl Z4cGrid {
         self.radpower = power;
     }
 
-    /// Hamiltonian and momentum constraints inside |x| ≤ `radius` (review A6), from the
+    /// Hamiltonian and momentum constraints inside |x| ≤ `radius`, from the
     /// physical metric and extrinsic curvature by 4th-order differences:
     /// H = R + K² − K_ij K^ij − 16πρ, M_i = D_j K^j_i − D_i K − 8πS_i (ρ, S_i from the
     /// matter, if any). Also (1/8π)∫√γ φ^i M_i d³x, φ = ∂_φ, the residual term of
@@ -216,7 +216,7 @@ impl Z4cGrid {
 
     /// H and the covariant M_i at every point of a periodic grid, in point order (with the grid's matter, as
     /// [`Self::periodic_constraints`]): for constraint-solved initial data and the cosmological constraint norms
-    /// (roadmap 7g, [`crate::spacetime::cosmology`]).
+    /// ([`crate::spacetime::cosmology`]).
     pub fn periodic_constraint_vectors(&self) -> Vec<(f64, [f64; 3])> {
         assert_eq!(self.boundary, Z4cBoundary::Periodic, "periodic_constraint_vectors needs a periodic grid");
         let [nx, ny, nz] = self.dims;

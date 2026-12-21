@@ -1,4 +1,4 @@
-//! The `fields` observer of a cosmological run (roadmap 0.12): the density contrast, the gravitational waves and the
+//! The `fields` observer of a cosmological run: the density contrast, the gravitational waves and the
 //! gauge quantities on the periodic box or on a plane of it, as XDMF + HDF5 files for films
 //! ([`crate::analysis::fields_output`], whose files, keys and plane it shares).
 //!

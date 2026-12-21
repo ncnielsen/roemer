@@ -29,7 +29,7 @@
 //! fluid works in G = c = M_sun = 1, where a density is measured in M_sun/(G M_sun/c²)³ = 6.176 × 10¹⁷ g/cm³
 //! ([`DENSITY_UNIT_CGS`]).
 
-/// Equation of state p = (Γ − 1) ρ₀ ε, the ideal gas of the earlier releases (in [`crate::hydro::fluid`] until 0.9).
+/// Equation of state p = (Γ − 1) ρ₀ ε, the ideal gas.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GammaLaw {
     pub gamma: f64,
@@ -378,11 +378,11 @@ impl Tabulated {
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Eos {
-    /// p = (Γ − 1)ρε, as before 0.9 (bit for bit).
+    /// p = (Γ − 1)ρε, the ideal gas.
     GammaLaw(GammaLaw),
     /// A piecewise polytrope with a thermal part.
     Hybrid(Hybrid),
-    /// A nuclear table in (ρ, T, Y_e) (roadmap 0.10): the fluid then also evolves D Y_e.
+    /// A nuclear table in (ρ, T, Y_e): the fluid then also evolves D Y_e.
     Tabulated(Tabulated),
 }
 
@@ -621,8 +621,8 @@ impl Eos {
         }
     }
 
-    /// The relative change of the pressure at which the recovery's Newton iteration stops: 10⁻¹⁴ for the Γ-law (as
-    /// before 0.9); 10⁻¹² for the piecewise polytrope, whose powers carry a rounding of a few 10⁻¹⁴ that the
+    /// The relative change of the pressure at which the recovery's Newton iteration stops: 10⁻¹⁴ for the Γ-law;
+    /// 10⁻¹² for the piecewise polytrope, whose powers carry a rounding of a few 10⁻¹⁴ that the
     /// iteration amplifies by 1/(1 − v²c_s²) at high velocity (it would wander in the last bits instead of stopping).
     #[inline]
     pub fn recovery_tolerance(&self) -> f64 {
@@ -730,7 +730,7 @@ impl Eos {
 
     /// Primitive from conserved variables (1D): Newton–Raphson on the pressure, starting from `p_guess`; the
     /// derivative of the residual is v² c_s² − 1 (exact for any EOS; for the Γ-law written with c_s² = Γp/(ρh) at the
-    /// iterate, as before 0.9).
+    /// iterate).
     pub fn to_prim(&self, u: &crate::hydro::fluid::Cons, p_guess: f64) -> Result<crate::hydro::fluid::Prim, String> {
         self.to_prim_with_floor(u, p_guess, 1e-16)
     }

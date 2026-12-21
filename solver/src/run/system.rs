@@ -14,7 +14,7 @@ pub enum SystemKind {
     FluidTree,
     /// One grid behind an `Evolver` (the library's `Simulation`).
     SingleGrid,
-    /// A radiation universe on a periodic box (roadmap 7g, 0.11): `crate::spacetime::cosmology::run::CosmoSystem`.
+    /// A radiation universe on a periodic box: `crate::spacetime::cosmology::run::CosmoSystem`.
     Cosmology,
     /// A system an extension provides.
     Ext(&'static str),

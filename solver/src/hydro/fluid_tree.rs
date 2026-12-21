@@ -181,7 +181,7 @@ fn mag_entry(nc: usize, g: usize, c: [usize; 3], k: usize) -> (bool, bool) {
 ///   child's faces tile, Stokes) is kept;
 /// - on vertices a child vertex that is a parent vertex takes its value (even `ci`); a child vertex halfway between
 ///   parent vertices i and i + 1 the cubic Lagrange polynomial through i − 1 … i + 2, weights (−1, 9, 9, −1)/16
-///   (the releases before 0.10.x: linear, (½, ½), which is kept where the four points would leave the parent).
+///   (linear, (½, ½), where the four points would leave the parent).
 fn mag_weights(ci: usize, base: usize, staggered: bool, n: usize) -> ([(usize, f64); 4], usize) {
     let mut w = [(0usize, 0.0f64); 4];
     if staggered {
@@ -1330,7 +1330,7 @@ impl FluidTree {
         std::array::from_fn(|k| self.composite_sum_at(|l, i, q, vol| em[l][i][q][k] * vol))
     }
 
-    /// Turn the magnetic field on in every box (roadmap 0.10, [`crate::hydro::mhd`]): the vector potential `pot(x, p)` (x
+    /// Turn the magnetic field on in every box ([`crate::hydro::mhd`]): the vector potential `pot(x, p)` (x
     /// global, p the pressure at the edge, [`CellFluid::enable_mhd`]) at every box's edges, Φ̃ = 0, the conserved variables recomputed with the field; then, finest
     /// level first, the parents take their children's values where these cover them (as [`FluidTree::new`] does).
     pub fn enable_mhd(&mut self, params: crate::hydro::mhd::MhdParams, pot: impl Fn([f64; 3], f64) -> [f64; 3] + Sync) -> Result<(), String> {
