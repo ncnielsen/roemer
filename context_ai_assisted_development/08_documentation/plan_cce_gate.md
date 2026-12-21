@@ -648,3 +648,27 @@ The record's share: (i) the (2,2) news at r = 30 against r = 50, aligned at the 
 wrong-parity modes, both from t = 0 at r = 30: the late |h22| level and G4 change by less than 10 %, so neither the
 record's high-l content nor its symmetry-violating content explains the r = 30 strain; the remaining suspects are
 the record's low-l content at r = 30 (junk, gauge, outer boundary) and the frame.
+
+### Results (02:35)
+
+**Option (B) on stage 0 (d776d14, t = 0), window [−50, 23] M (provisional):** G1 **pass**: rebuilt strain 8.6e-4
+(r = 30) and 5.4e-4 (r = 50), news 7.0e-5 and 1.3e-4; G2 **pass**: rebuilt strains r = 30 against 50 5.8e-4, news
+8.4e-5; G3 reported only (r = 50's record too short): ω +1.1 % / −2.8 %, γ −9.3 % / −2.7 % (r = 30 / 50; r = 50's fit
+ends at +33 M), would fail on ω at r = 50; G4 **fail**: 0.35 (r = 30), 0.92 (r = 50). As predicted, except that G3 would
+fail narrowly on a shortened fit.
+
+**The record's share:** (i) news r = 30 against r = 50: 8.4e-5, as predicted. (ii) The record truncated to l ≤ 12:
+**G4 becomes 0.99 (r = 30) and 0.98 (r = 50)**; the late |h22| level hardly changes (4.4 and 2.1 times the
+reference's). The prediction (less than 10 % change) was wrong: the recorded modes l = 13–16 spoil the memory at
+r = 30. With l_max 16 and l_filter 14 the record's l = 15–16 lie above the filter, the same kind of inconsistency as
+the first defect (boundary data the filtered volume cannot follow); with the record cut to 12 every recorded mode is
+below the filter. (iii) The copy without wrong-parity modes: no change (G4 0.34 / 0.93, late level the same; odd m
+at 1e-8), as predicted.
+
+**The late |h22| level is a frame quantity:** the raw strains of r = 30 and r = 50, aligned as G1 aligns them, differ by
+a nearly constant 0.065–0.09 over [−50, +30] M while their news agree to 8.4e-5; the reference carries its own 0.03.
+A constant difference in h22 with equal news is what a supertranslation between the two first hypersurfaces' frames
+does.
+
+**Next check, prediction first:** the record cut at the filter (`--l-record 14`, the natural default) gives G4 within
+[0.8, 1.2] at both radii as the cut at 12 does.
