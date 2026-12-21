@@ -11,8 +11,11 @@ Written 21 December 2026, before any run at this resolution. Source: Helfer, Spe
   resolution. Error (Fig. 5 caption): 0.03 %, 0.07 %, 0.6 % for high, medium, coarse. Second-order convergence in
   merger and ringdown.
 - E_rad (Sec. 4.3): extracted at R_ex = 84 M, integrated from t = R_ex + 40 M. **No number is given in the text or a
-  table: E_rad appears only in Fig. 6 (lower panel).** The 6.3·10⁻⁴ M in head_on_soli_adjusted.toml's header is a
-  reading of that figure, not a quoted value.
+  table: E_rad appears only in Fig. 6 (lower panel).** Digitised (21 Dec, before any run) from the figure's own SVG in
+  the paper's HTML version (`reference/helfer2021_fig6_erad.svg`, script `reference/digitise_fig6.py`, result
+  `reference/helfer2021_fig6_soli.csv`): the points' coordinates themselves, not a picture. +soli at d = 22.3 M:
+  **E_rad = 6.280·10⁻⁴ M**, error bar ±4.00 % (their budget, drawn), reading uncertainty 0.01 % (the ticks' departure
+  from even spacing). Plain soli at 22.3 M: 7.210·10⁻⁴ M (14.8 % more, the paper's "∼10 %").
 - Error budget (Sec. 4.2): extraction 0.5 % to 3 %; "a conservative total error budget for discretisation and
   extraction of about 4 %".
 - Horizon (Sec. 4.4): for +soli, "just as the maximum amplitude is reached, the horizon finder first computes an
@@ -40,10 +43,21 @@ checked): still too large.
 
 1. **Horizon.** The finder finds an apparent horizon at the merger, with m_irr within 3 % of 0.99 M (the paper's
    two digits, ±0.5 %, plus the coarse resolution).
-2. **E_rad.** Within 4 % + 0.6 % + u_fig of the value read from Fig. 6 (lower panel, adjusted, d = 22.3 M), where
-   4 % is the paper's total budget, 0.6 % its coarse-resolution error, and u_fig the reading uncertainty of the
-   figure, fixed when the figure is digitised (half the smallest distance that can be told apart on the axis),
-   before the run. Extraction as theirs: 84 M, from t = R_ex + 40 M.
+2. **E_rad.** Within 4 % + 0.6 % + 0.01 % = 4.61 % of 6.280·10⁻⁴ M, that is 5.990 to 6.569·10⁻⁴ M: 4 % the paper's
+   total budget, 0.6 % its coarse-resolution error (Fig. 5), 0.01 % the reading of Fig. 6. Extraction as theirs:
+   f0 + f1/r over the radii, from t = R_ex + 40 M. (Accepted as written by the laptop session, 21 Dec 06:01.)
 3. Boson number conserved to 1 % until the merger (our own check: the coarse files failed by losing it).
 
-If the figure's reading uncertainty makes the mark wider than 10 %, the E_rad item is reported but not used to pass.
+
+## The step at M/11.5 on the 4090 (decided 21 Dec 06:01; marks fixed here before it runs)
+
+`head_on_soli_adjusted_m11.toml`: finest spacing 0.125 = M/11.5, 10.0 M points, about 23.1 GB (processor estimate;
+the GPU's own budget is reported at the start, with out-of-core as the fallback). Not the paper's test: its result
+is reported, and decides whether an 80 GB card is worth renting for M/22.9.
+
+1. **Horizon:** found at the merger; m_irr reported against 0.99 M (no pass mark at this resolution).
+2. **Boson number:** within 1 % of its start until the merger (the coarse files lost it).
+3. **E_rad:** reported against 6.280·10⁻⁴ M (no pass mark at this resolution).
+4. **Film** (D40): lapse and conformal factor in the orbital plane every 1.0 (401 frames, 0.29 GB). The fields
+   observer cannot write the scalar field yet.
+5. Reported with it: time per unit on the RTX 4090, and the cost of M/22.9 on an 80 GB card from it.

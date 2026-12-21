@@ -1,0 +1,67 @@
+# Head-on collision of two equal solitonic boson stars, a STEP at half Helfer et al.'s coarsest resolution
+# (arXiv:2108.11995: h1 = M/22.9; here 0.125 = M/11.5, M = 2 gamma M_BS ~ 1.434), the "+soli" configuration of
+# head_on_soli_adjusted.toml (Table 1: sigma0 = 0.2, A_ctr = 0.17; Table 2: d = 22.3 M, v = 0.1 each, adjusted). Not
+# the paper's test (that is head_on_soli_adjusted_m23.toml, which needs an 80 GB card). Marks fixed before the run in
+# plan_head_on_0.12.md: the horizon at merger (m_irr reported against 0.99 M), the boson number within 1 % until the
+# merger, E_rad reported against Fig. 6 (reference/helfer2021_fig6_soli.csv: 6.280e-4 M at d = 22.3 M).
+# Layout: 6 levels from spacing 4.0; levels 5 and 6 one box of 81 points per star (finest half-width 5); the common
+# region (level 4, spacing 0.5) holds both. roemer check: 10.0 M points, about 23.1 GB.
+format = 3
+[grid]
+spacing = 4.0
+points = 129
+levels = 6
+[grid.chains]
+from = 4
+points = 81
+common_points = 113
+[initial_data]
+kind = "boson_star"
+potential = "solitonic"
+sigma0 = 0.2
+superposition = "adjusted"
+[[initial_data.star]]
+central_amplitude = 0.17
+position = [-16.0, 0.0, 0.0]
+velocity = [0.1, 0.0, 0.0]
+[[initial_data.star]]
+central_amplitude = 0.17
+position = [16.0, 0.0, 0.0]
+velocity = [-0.1, 0.0, 0.0]
+[gauge]
+eta = 0.7                # η M ≈ 1 (Helfer et al. eq. 18), and η·Δt ≤ 2 on the coarsest level
+[evolution]
+t_end = 400.0
+[evolution.damping]
+kappa1 = 0.1
+[device]
+kind = "gpu"
+[[observe]]
+kind = "noether"
+every = 2.0
+[[observe]]
+kind = "constraints"
+every = 2.0
+r_out = 20.0
+[[observe]]
+kind = "adm"
+every = 10.0
+radius = 200.0
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [60.0, 90.0, 120.0]   # E_rad as the paper: f0 + f1/r over the radii (84 M = 120.5)
+l_max = 4
+
+
+[[observe]]
+kind = "horizon"          # the paper: an apparent horizon with m_irr = 0.99 M when the amplitude peaks (Sec. 4.4)
+every = 1.0
+r0 = 0.8
+
+[[observe]]
+kind = "fields"           # the film (D40): the orbital plane, lapse and conformal factor (the scalar field itself
+every = 1.0               # cannot be written by the fields observer yet)
+fields = ["alpha", "chi"]
+plane = "xy"
+precision = "single"

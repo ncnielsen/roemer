@@ -1,0 +1,12 @@
+# reading uncertainty (tick spacing's departure from even): 3.55e-08 (relative to 6.3e-4: 0.01%)
+# series, d/M, E_rad/M, bar low, bar high, bar half-width relative
+soli (plain), 16.70, 7.3399e-04, 7.0468e-04, 7.6338e-04, 4.00%
+soli (plain), 22.30, 7.2104e-04, 6.9216e-04, 7.4986e-04, 4.00%
+soli (plain), 27.90, 7.1500e-04, 6.8639e-04, 7.4360e-04, 4.00%
+soli (plain), 33.50, 7.1798e-04, 6.8931e-04, 7.4673e-04, 4.00%
+soli (plain), 39.10, 7.3200e-04, 7.0276e-04, 7.6131e-04, 4.00%
++soli (adjusted), 16.70, 6.1702e-04, 5.9233e-04, 6.4171e-04, 4.00%
++soli (adjusted), 22.30, 6.2798e-04, 6.0286e-04, 6.5310e-04, 4.00%
++soli (adjusted), 27.90, 6.3602e-04, 6.1055e-04, 6.6142e-04, 4.00%
++soli (adjusted), 33.50, 6.4299e-04, 6.1731e-04, 6.6875e-04, 4.00%
++soli (adjusted), 39.10, 6.5004e-04, 6.2400e-04, 6.7600e-04, 4.00%
