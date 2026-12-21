@@ -23,5 +23,5 @@ ones explain how it is built inside.
 [Verification](https://numericalsolution.com/verification.html), and what comes next on the
 [Roadmap](https://numericalsolution.com/roadmap.html). The API reference is on
 [docs.rs](https://docs.rs/numerical-relativity). Questions and ideas are welcome by email (the address is at the bottom of every page of
-[numericalsolution.com](https://numericalsolution.com/community.html)); reports of anything that doesn't work go to the
+[numericalsolution.com](https://numericalsolution.com/)); reports of anything that doesn't work go to the
 [issues](https://github.com/ncnielsen/roemer/issues).
