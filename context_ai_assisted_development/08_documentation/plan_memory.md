@@ -79,3 +79,13 @@ angle-dependent R: at constant r every ð acts on g alone), written with this pr
 **fails before the fix** with a relative error about 4 (ðR/R)² ≈ 1e-2 in the second derivatives, passes after
 (< 1e-9). **Prediction for Kerr after the fix:** the transient and the h60 drift change by less than 1 % (ðR̂/R̂ is
 about a²/R² there, so (ðR̂/R̂)² is about 1e-6): the sign error is real but not the cause.
+
+**Result of the known-answer test (06:40):** with the old sign it fails, relative errors 5e-3 … 1.4e-2 in every second
+derivative (spin 0 and 2), as predicted; with the fix all derivatives agree to 1e-12 relative.
+
+**Prediction for the h/N variants on Kerr (a = 0.7, R = 20, Δh − ∫N over [40, 120]; written before they run):**
+the per-step filter of the angular coordinates x^A removes their l > l_filter content, which changes ω̂ (from ð̂x^i)
+outside the formula for ∂_û ω̂ that the news uses through ∂_u R̂/R̂; the news then misses a term ≈ δ J⁽¹⁾. So:
+`nofilter` (whole-state filter off) and `lfilter_max` (no filter) remove most (> 80 %) of the (6,0) mismatch; `dt01`
+(du 0.1) leaves it within 20 %; `nphi_odd` changes it by less than 20 %. Also run after the Jacobian fix: the Kerr
+transient and the h60 drift within 1 % of before (the earlier prediction).

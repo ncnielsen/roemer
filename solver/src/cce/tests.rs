@@ -728,7 +728,8 @@ fn kerr_diagnostic() {
 
 /// The angular derivatives at constant Bondi radius ([`super::evolve::BondiEths`]) on a known answer: F = r⁻ⁿ g(x̂)
 /// with r = 2R/(1 − y) and an angle-dependent worldtube radius R(x̂), so that at constant r every ð acts on g alone:
-/// ð…F = r⁻ⁿ ð…g, for spin 0 and spin 2 and every first and second derivative the hypersurface equations use. Before
+/// ð…F = r⁻ⁿ ð…g, for spin 0 and spin 2 and every first and second derivative the hypersurface equations use (ðð
+/// of spin 2 is never taken). Before
 /// 21 Dec 2026 the (1 − y)² term of the second derivatives had the wrong sign (plan_memory.md step 1): off by
 /// 2 (1 − y)² (ðR/R)² ∂²_y F, about 4 (ðR/R)² of F.
 #[test]
@@ -755,7 +756,8 @@ fn angular_derivatives_at_constant_bondi_radius() {
         let g = grid.inverse(s, &a);
         let rinv = |i: usize, p: usize| ((1.0 - rad.y[i]) / (2.0 * r_b[p].re)).powi(power);
         let f: Vec<C64> = (0..rad.n * na).map(|k| g[k % na] * rinv(k / na, k % na)).collect();
-        for ops in [&[1i8][..], &[-1], &[1, 1], &[-1, -1], &[-1, 1]] {
+        let all: &[&[i8]] = if s == 0 { &[&[1], &[-1], &[1, 1], &[-1, -1], &[-1, 1]] } else { &[&[1], &[-1], &[-1, -1], &[-1, 1]] };
+        for &ops in all {
             let got = jac.eths(s, ops, &f);
             let dg = grid.eths(s, ops, &g);
             let (mut err, mut scale) = (0.0f64, 0.0f64);
@@ -769,4 +771,42 @@ fn angular_derivatives_at_constant_bondi_radius() {
         }
     }
     assert!(worst < 1e-9, "derivatives at constant Bondi radius: relative error {worst:e}");
+}
+
+/// Diagnostic (plan_memory.md step 1): Kerr a = 0.7, R = 20 to u = 120, Δh − ∫N du over [40, 120] in (2,0), (4,0),
+/// (6,0) for variants of the evolution (KERR_VARIANT = base, nofilter, lfilter_max, dt01, nphi_odd). Prints only.
+#[test]
+#[ignore]
+fn kerr_scri_consistency() {
+    let variants: Vec<String> = std::env::var("KERR_VARIANT").unwrap_or("base".into()).split(',').map(String::from).collect();
+    for v in variants {
+        let src = AnalyticWorldtube { radius: 20.0, metric: kerr(1.0, 0.7), t_range: (0.0, 125.0), fd: 0.01 };
+        let mut p = CceParams::new(12, 12, 0.2, 0.0, 120.0);
+        match v.as_str() {
+            "nofilter" => p.filter_state = false,
+            "lfilter_max" => p.l_filter = 12,
+            "dt01" => p.dt = 0.1,
+            "nphi_odd" => p.n_phi = 25,
+            _ => {}
+        }
+        let dt = p.dt;
+        let mut cce = Cce::new(p, &src).unwrap();
+        let samples = cce.run().unwrap();
+        let m = scri_modes(&cce.grid, &samples, dt, 6, 8);
+        let modes = super::evolve::mode_list(6);
+        let at = |u0: f64| m.u.iter().position(|u| *u >= u0 - 1e-9).unwrap_or(m.u.len() - 1);
+        let (i0, i1) = (at(40.0), m.u.len() - 1);
+        print!("{v}: u {:.1} … {:.1}:", m.u[i0], m.u[i1]);
+        for l in [2usize, 4, 6] {
+            let kk = modes.iter().position(|&x| x == (l, 0)).unwrap();
+            let dh = m.strain[i1][kk] - m.strain[i0][kk];
+            let int_n: C64 = (i0..i1).map(|i| (m.news[i][kk] + m.news[i + 1][kk]) * (0.5 * (m.u[i + 1] - m.u[i]))).fold(C64::ZERO, |s, x| s + x);
+            print!("  ({l},0) Δh {:+.3e} ∫N {:+.3e};", dh.re, int_n.re);
+        }
+        // the l = 6 part of ů − û at the end
+        let g = &cce.grid;
+        let s = samples.last().unwrap();
+        let a = g.forward(0, &s.u_inertial.iter().map(|&x| C64::real(x - s.u)).collect::<Vec<_>>());
+        println!("  ů − û at the end: l=2 {:+.3e}, l=4 {:+.3e}, l=6 {:+.3e}", a[mode_index(2, 0)].re, a[mode_index(4, 0)].re, a[mode_index(6, 0)].re);
+    }
 }
