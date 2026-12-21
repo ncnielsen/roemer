@@ -1079,31 +1079,51 @@ fn deformed_radially(base: Box<super::worldtube::AdmFn>, c4: f64, c2: f64, eps: 
 #[test]
 #[ignore]
 fn deformed_gauge_diagnostic() {
+    let env = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
     let a_list: Vec<f64> = std::env::var("DEFORM_A").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.0, 0.7]);
-    let tend: f64 = std::env::var("DEFORM_T").ok().and_then(|v| v.parse().ok()).unwrap_or(160.0);
-    let e0: f64 = std::env::var("DEFORM_EPS").ok().and_then(|v| v.parse().ok()).unwrap_or(0.05);
-    let rad: f64 = std::env::var("DEFORM_R").ok().and_then(|v| v.parse().ok()).unwrap_or(20.0);
-    let (lmax, nr, dt) = (12usize, 12usize, 0.2);
-    for a in a_list {
-        for eps in [0.0, e0] {
+    let eps_list: Vec<f64> = std::env::var("DEFORM_EPS").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.0, 0.05]);
+    let (tend, rad, c4, c2) = (env("DEFORM_T", 160.0), env("DEFORM_R", 20.0), env("DEFORM_C4", 1.0), env("DEFORM_C2", 1.0));
+    let (lmax, nr, dt) = (env("DEFORM_LMAX", 12.0) as usize, env("DEFORM_NR", 12.0) as usize, env("DEFORM_DT", 0.2));
+    let filter_state = std::env::var("DEFORM_NOFILTER").is_err();
+    for &a in &a_list {
+        for &eps in &eps_list {
             let w = std::f64::consts::PI / tend;
             let base: Box<super::worldtube::AdmFn> = if a == 0.0 { schwarzschild(1.0, 0.0) } else { kerr(1.0, a) };
-            let metric = deformed_radially(base, 1.0, 1.0, move |t| (eps * 0.5 * (1.0 - (w * t).cos()), eps * 0.5 * w * (w * t).sin()));
+            let metric = deformed_radially(base, c4, c2, move |t| (eps * 0.5 * (1.0 - (w * t).cos()), eps * 0.5 * w * (w * t).sin()));
             let src = AnalyticWorldtube { radius: rad, metric, t_range: (0.0, tend + 5.0), fd: 0.01 };
-            let mut cce = Cce::new(CceParams::new(lmax, nr, dt, 0.0, tend), &src).unwrap();
-            let samples = cce.run().unwrap();
-            let m = scri_modes(&cce.grid, &samples, dt, 6, 8);
-            let modes = super::evolve::mode_list(6);
-            let k = |l: usize, mm: i64| modes.iter().position(|&x| x == (l, mm)).unwrap();
-            let nmax = m.u.iter().zip(&m.news).filter(|(u, _)| **u >= 20.0).flat_map(|(_, v)| v.iter().map(|c| c.abs())).fold(0.0, f64::max);
-            let at = |u0: f64| m.u.iter().position(|u| *u >= u0 - 1e-9).unwrap_or(m.u.len() - 1);
-            let (i0, i1) = (at(40.0), m.u.len() - 1);
-            print!("a = {a}, ε₀ = {eps}, R = {rad}: max |N| (u ≥ 20) {nmax:.3e}; Δh over u {:.1} … {:.1}:", m.u[i0], m.u[i1]);
-            for (l, mm) in [(2usize, 0i64), (4, 0), (4, 4), (6, 0), (6, 4)] {
-                let dh = m.strain[i1][k(l, mm)] - m.strain[i0][k(l, mm)];
-                print!(" ({l},{mm}) {:+.2e}", dh.re);
+            let mut p = CceParams::new(lmax, nr, dt, 0.0, tend);
+            p.filter_state = filter_state;
+            p.bondi_radius_derivatives = std::env::var("DEFORM_NO_JACOBIAN").is_err();
+            if let Ok(v) = std::env::var("DEFORM_LFILTER") {
+                p.l_filter = v.parse().unwrap();
             }
-            println!();
+            let mut cce = Cce::new(p, &src).unwrap();
+            let mut samples = Vec::new();
+            let mut fail = None;
+            while cce.time() < tend - 1e-6 {
+                match cce.step() {
+                    Ok(s) => samples.push(s),
+                    Err(e) => {
+                        fail = Some(e);
+                        break;
+                    }
+                }
+            }
+            let g = &cce.grid;
+            let prof: Vec<String> = samples
+                .iter()
+                .step_by((10.0 / dt) as usize)
+                .map(|s| {
+                    let n = g.forward(-2, &s.news);
+                    let h = g.forward(-2, &s.strain);
+                    let (nm, lm) = (2..=lmax).flat_map(|l| (-(l as i64)..=(l as i64)).map(move |m| (l, m))).map(|(l, m)| (n[mode_index(l, m)].abs(), (l, m))).fold((0.0, (0, 0)), |a, b| if b.0 > a.0 { b } else { a });
+                    format!("{:.0}: |N| {nm:.1e} in {lm:?} h20 {:+.1e} h40 {:+.1e} h44 {:+.1e} h60 {:+.1e}", s.u, h[mode_index(2, 0)].re, h[mode_index(4, 0)].re, h[mode_index(4, 4)].re, h[mode_index(6, 0)].re)
+                })
+                .collect();
+            println!("a = {a}, ε₀ = {eps}, c4 = {c4}, c2 = {c2}, R = {rad}, l_max {lmax}, l_filter {}, {nr} radial, du {dt}, filter_state {filter_state}, volume Jacobian {}: {}", cce.params.l_filter, cce.params.bondi_radius_derivatives, fail.unwrap_or("finite to the end".into()));
+            for l in prof {
+                println!("    {l}");
+            }
         }
     }
 }

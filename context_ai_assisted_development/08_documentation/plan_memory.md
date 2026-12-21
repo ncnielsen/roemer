@@ -256,3 +256,28 @@ of (6,0), (8,0), (8,8) by less than 20 %; with the record cut to l ≤ 6 the (8,
 times (the l = 8 news is the record's l = 8 content carried to null infinity, not made by the evolution), while (6,0)
 stays within 30 %. If instead the l = 8 news stays with the record cut to l ≤ 6, it is made inside the characteristic
 evolution (an instability or a coupling of the lower modes), and the evolution is the suspect.
+
+### Results of tests R and G: the characteristic code is the suspect, not the record
+**Test R** (record diagnostic `record_content_diagnostic`, stage 0 record): the worldtube's rJ (4,0) grows steadily at
+both radii (r = 30: 1e-4 → 4.7e-3 by t = 240; r = 50: −1e-4 → 9.0e-3), but that is in the Cauchy gauge and larger at
+r = 50, the opposite of the drift at null infinity; after the merger the mean of r∂_uJ is not larger at r = 30
+((4,0) −9e-5 against +1.7e-4; (6,0) −1.7e-5 against −2.0e-5), and the cubic ratio cannot be seen under the orbiting
+(4,4) mode. **The prediction failed**: nothing in the record's own content marks r = 30 out. (The rms of r∂_uJ in
+(6,0), (8,0) is 4e-4 … 1e-3 at both radii, while the news at null infinity in those modes is 1e-2: ten to twenty times
+more, where a consistent outgoing field of l = 8 at ωr ≈ 4 would arrive about thirty times weaker.)
+
+**Test G** (`deformed_gauge_diagnostic`, Schwarzschild M = 1, R = 20, l_max 12, ε₀ = 0.05): **fails, far outside the
+prediction.** Undeformed: |N| 4e-11. Cubic deformation alone: |N| grows exponentially from 2.5e-6 at u = 10 (ε only
+5e-4 then) through 8e-3 at u = 40 to O(1) at u = 100, h60 −1e-3 at u = 50, −1 at u = 100; with the l = 2 part as well
+the evolution is not finite at u = 143. The axisymmetric l = 2, m = 0 deformation alone grows too, more slowly:
+|N| 6e-7 at u = 40, 7e-3 at u = 150, with h60 and h40 growing while h20 hardly moves (h60 +9e-4 by u = 150, h20 1e-6):
+the same pattern as the binary's drift (largest in h60, an even-l, m = 0 growth). So the characteristic evolution has
+an instability that a worldtube with an angle-dependent Bondi radius that changes in time sets off, in the high-l
+modes; Kerr (a static R(θ) ∝ a²/R²) and the bouncing black hole (mostly l = 1) were too mild to show it.
+
+**Predictions before the next runs (cubic deformation alone, ε₀ = 0.05 unless stated):** (i) it is a linear instability:
+ε₀ = 0.005 gives |N| ten times smaller at each time up to u = 60, with the same e-folding time (about 5 M over
+[20, 40]); (ii) it lives at the top of the spectrum: the largest |N| is in l ≥ 8 at u = 40, and with the volume's
+constant-Bondi-radius conversion (`BondiEths`, the 0.12 fix of plan_cce_gate.md section 12) switched off for the
+diagnostic the growth is gone (|N| stays below 1e-3 to u = 160, an O(ε) error instead of a growth), so the conversion
+terms, as evaluated on the grid, drive it.
