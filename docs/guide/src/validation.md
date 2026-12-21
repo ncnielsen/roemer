@@ -66,8 +66,7 @@ This section says what does not work, what failed, and what has not been tested.
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
   fall-back ([Fluids](fluids.md)). What falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card, and what did not.** RESULT: TO FILL (on git 62452c1: the GPU suite with the ignored tests and the golden runs on an RTX 4090,
-  with the number of tests, the commit and the date). None of the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu`
+- **What ran on a real card, and what did not.** On an RTX 4090, on git 62452c1, 21 December 2026: the GPU suite with the ignored tests, 113 of 113 passed (among them SR1 and GF36), the golden runs 19 of 19, and the release integration test, all 17 quantities within tolerance (log `benchmarks/regression/logs/release_0.12.0.log`). None of the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu`
   has run on an AMD card. The fall-back's last step has no test on AMD either.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program
   `roemer`; `nr.load` reads its output.

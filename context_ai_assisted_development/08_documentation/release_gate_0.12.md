@@ -2,7 +2,7 @@
 
 Audit of what the 0.12 release gate asks for and what exists, on branch `release/0.12` (from `origin/main` 739406a).
 Read-only for the physics: no number below was measured for this audit unless marked **(today)**; every other number is
-cited from the file or commit it comes from. Places that need the card or a run not yet made are marked `TO FILL`.
+cited from the file or commit it comes from. All places are filled.
 
 ## The gate, from the decisions (distribution plan, decision log)
 
@@ -25,9 +25,9 @@ cited from the file or commit it comes from. Places that need the card or a run 
 |---|---|---|---|---|
 | CCE (`cce`, `roemer cce`) | Barkett et al. 2019 Sec. VI reproduced (`solver/src/cce/tests.rs`): Teukolsky wave α² scaling, time step order 4.12; rotating Schwarzschild order 3.99; Z4c → CCE pipeline orders 3.48 (strain), 3.92 (Ψ₄); bouncing black hole, off-centre Schwarzschild, strain–news consistency 1.7e-8 | SXS:BBH_ExtCCE:0001, criterion `plan_cce_gate.md` §14 committed **9df6c09** before the run: **PASSED** G1–G4 at r = 30 and 50 (table below); recheck on the fixed code passes | post-processing on the processor (no GPU path) | **met** |
 | Memory (`cce::memory`) | `energy_flux_memory_of_a_single_mode` (analytic, 1e-14); `balance_report_reproduces_the_reference` (SXS excerpt, −1.12 % vs −1.1 %) | marks `plan_memory.md` (568abf3, before the code): **FAILED** (M1 17.3 % at r = 30, M2 0.9498 at r = 50) | processor only | **ships EXPERIMENTAL** (605ee5b) |
-| Superradiance (`fields::superradiance`) | (prototype; no convergence order asserted) | Dolan 2018: frequency +0.002 % (0.5 % mark: pass); growth rate **−7.3 % (5 % mark: missed)** | SR1 bit for bit (emulated); on the card: `TO FILL` | **ships EXPERIMENTAL** |
+| Superradiance (`fields::superradiance`) | (prototype; no convergence order asserted) | Dolan 2018: frequency +0.002 % (0.5 % mark: pass); growth rate **−7.3 % (5 % mark: missed)** | SR1 bit for bit (emulated); on the card: passed (62452c1) | **ships EXPERIMENTAL** |
 | Hyperboloidal (`spacetime::hyperboloidal`) | exact wave at null infinity, 100/200/400 intervals: orders 3.98, 4.00 | none claimed | processor only | **experimental**, met as a known-answer module |
-| Cosmology `fields` | output only (no numerics change; every other series unchanged) | — | GF36 byte for byte (emulated); on the card: `TO FILL` | met (emulated) |
+| Cosmology `fields` | output only (no numerics change; every other series unchanged) | — | GF36 byte for byte (emulated); on the card: passed (62452c1) | met (emulated) |
 | Boson-star head-on | — | **not run in 0.12**: the M/11.5 step stopped at t = 158 (boxes do not follow boson stars) | — | moved to 0.13 (tracking), a known limitation |
 
 ## CCE: the D33 check (PASSED)
@@ -95,11 +95,11 @@ boson stars is 0.13's work (coordinator, d1d0be1 on main).
 
 | # | What | Command | Machine | Result |
 |---|---|---|---|---|
-| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.12` | iconia (32 threads, GPU hidden) | `TO FILL` (main at ffbe6b6: CPU 734, GPU emulated 136, 0 failed) |
+| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.12` | iconia (32 threads, GPU hidden) | passed on release/0.12 9817f11: CPU 740, GPU emulated 136, 0 failed (main at ffbe6b6: 734, 136) |
 | 2 | Workspace build without warnings; `cargo test --workspace --release` (CPU, GPU hidden); doc tests | see the checklist, section 2 | laptop, 4 threads | **(today)** passed: 745, 0 failed |
-| 3 | GPU suite on the card with the ignored tests (SR1, GF36, GH1–GH4, SG1–SG2, GF31–GF34 among them), on main 62452c1 | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090, nothing else on the card | `TO FILL` |
-| 4 | Golden runs on the card | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | `TO FILL` |
-| 5 | Release integration test (17 quantities: binary R1, star collapse, head-on) | `benchmarks/regression/run.sh` | RTX 4090 | `TO FILL` (0.11.0: 17/17) |
+| 3 | GPU suite on the card with the ignored tests (SR1, GF36, GH1–GH4, SG1–SG2, GF31–GF34 among them), on main 62452c1 | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090, nothing else on the card | passed: 113 of 113 (62452c1, 13:56–18:20) |
+| 4 | Golden runs on the card | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | passed: 19 of 19 |
+| 5 | Release integration test (17 quantities: binary R1, star collapse, head-on) | `benchmarks/regression/run.sh` | RTX 4090 | passed: 17 of 17 within tolerance, without recording (log release_0.12.0.log) |
 | 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(today)** passed |
 | 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(today)** passed, 17 tests; again on the final commit |
 
@@ -119,4 +119,4 @@ kernels are byte for byte those of 0.11.0. No changed default touches the integr
 
 1. Whether the card results on main 62452c1 stand for the release commit (this branch changes versions and texts only; if main moves on
    with code, the card tests follow it).
-2. CITATION.cff's `date-released` is `2026-12-XX`, and the changelog's date too: set both at publishing.
+2. CITATION.cff's `date-released` and the changelog's date: 2026-12-21.
