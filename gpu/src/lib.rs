@@ -22,15 +22,20 @@
 //!
 //! ## Where things are
 //!
-//! - Evolvers on one card: [`GpuZ4c`] (Z4c + matter, in-core or with [`Storage`] tiers, [`TierStats`]),
-//!   [`GpuLinear`], [`OutOfCoreZ4c`] and [`OutOfCoreLinear`] (state in host memory, streamed in slabs).
-//! - Refinement and fluids: [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`], [`GpuFluidTree`].
-//! - The device: [`Gpu`] (context, stream, kernel compilation), [`gpu_available`], [`gpu_options`], [`GpuBackend`].
-//! - Matter: [`GpuMatter`] (the built-in models implement it; their CUDA through [`GpuMatter::cuda_source`]),
-//!   [`builtin_gpu_matter`], [`verify_matter`].
-//! - Subsystems, one module each: [`complex_scalar`], [`cosmology`], [`eos`], [`fluid`], [`fluid_tree`], [`gh`],
-//!   [`leakage`], [`m1`], [`poisson`], [`proca`], [`refine`], [`refine_tree`], [`sgb`], [`superradiance`],
-//!   [`tiers`], and [`device`] (the driver layer: CUDA, HIP or the emulator).
+//! - **Entry points:** run files through [`GpuBackend`] (or [`gpu_options`], the run options with it); a
+//!   `Simulation` through the [`evolvers`]; the initial-data solve through [`poisson`].
+//! - **Evolvers and steppers:** [`evolvers`] ([`evolvers::GpuZ4cEvolver`], [`evolvers::OutOfCoreZ4cEvolver`],
+//!   [`evolvers::GpuLinearEvolver`], [`evolvers::OutOfCoreLinearEvolver`]); the steppers of run files,
+//!   [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`] and [`GpuFluidTree`] (out-of-core trees:
+//!   [`tiers`], [`TierStats`]); the generalized harmonic grids and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]),
+//!   the Proca field round a Kerr hole ([`superradiance`], *experimental*), cosmology ([`cosmology`]); one grid on
+//!   the card, [`GpuZ4c`] (with its [`Storage`]), [`OutOfCoreZ4c`], [`GpuLinear`], [`OutOfCoreLinear`].
+//! - **Device and backend:** [`gpu_available`], [`Gpu`] (a device; [`Gpu::load`] compiles kernels for it),
+//!   [`device`] (the programming interface behind CUDA and HIP).
+//! - **Matter on the card:** [`GpuMatter`] (the built-in models implement it; their CUDA through
+//!   [`GpuMatter::cuda_source`]), [`verify_matter`], [`builtin_gpu_matter`]; the complex scalar field
+//!   ([`complex_scalar`]), the Proca field ([`proca`]), and the modules that describe the device functions of the
+//!   equation of state ([`eos`]) and of neutrinos ([`leakage`], [`m1`]).
 
 pub mod complex_scalar;
 pub mod cosmology;

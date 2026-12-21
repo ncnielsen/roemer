@@ -31,13 +31,32 @@ Work for 0.13 on the branch `feat/gpu-root-0.13` (decisions D43 and D44: merged 
   - `numerical_relativity_gpu::NamedKernels` and `Gpu::load_named` → private; `Gpu::load` stays public.
   - `numerical_relativity_gpu::GpuWave`, `numerical_relativity_gpu::cpu_wave_rk4` → removed from the library (test code
     of the crate's own check, compiled only in its tests).
+  - The subsystem modules keep their evolvers and entry points; their kernel sources and upload helpers are private:
+    - `numerical_relativity_gpu::complex_scalar::COMPLEX_SCALAR_FIELD_CUDA` → private;
+      `numerical_relativity_gpu::complex_scalar::complex_scalar_cuda(&potential)` (the full CUDA with the potential's
+      constants) or `GpuMatter::cuda_source(&ComplexScalarField { .. })`.
+    - `numerical_relativity_gpu::proca::PROCA_FIELD_CUDA` → private; `numerical_relativity_gpu::proca::proca_cuda(&field)`
+      or `GpuMatter::cuda_source(&field)`.
+    - `numerical_relativity_gpu::cosmology::COSMOLOGY_SRC`, `numerical_relativity_gpu::eos::EOS_SRC`,
+      `numerical_relativity_gpu::fluid::FLUID_SRC`, `numerical_relativity_gpu::fluid_tree::FLUID_CELLS_SRC`,
+      `numerical_relativity_gpu::fluid_tree::MHD_SRC`, `numerical_relativity_gpu::gh::GH_SRC`,
+      `numerical_relativity_gpu::leakage::LEAKAGE_SRC`, `numerical_relativity_gpu::m1::M1_SRC`,
+      `numerical_relativity_gpu::poisson::POISSON_SRC`, `numerical_relativity_gpu::refine::REFINE_SRC`,
+      `numerical_relativity_gpu::sgb::SGB_SRC` → private (kernel sources; the evolvers of each module compile them).
+    - `numerical_relativity_gpu::cosmology::GHOST`, `numerical_relativity_gpu::cosmology::pad`,
+      `numerical_relativity_gpu::cosmology::unpad` → private (the periodic grid's ghost layers; `cosmo_stepper` and
+      `GpuPeriodic` take and return unpadded states).
+    - `numerical_relativity_gpu::eos::set_eos`, `numerical_relativity_gpu::eos::set_table` → private (the fluid
+      evolvers write the equation of state into their kernels).
+    - `numerical_relativity_gpu::leakage::upload_params`, `numerical_relativity_gpu::m1::upload_params` → private.
+    - `numerical_relativity_gpu::fluid::SOURCE_FIELDS` → private (the number of matter-source fields of
+      `numerical_relativity_gpu::fluid::SourceFields`, 11).
+    The modules `eos`, `leakage` and `m1` now hold documentation only.
 
 ## [Unreleased — 0.12]
 
-Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.10 and 0.11 are published).
-
 ### Added
-- **Cauchy-characteristic extraction (roadmap 2m): waveforms at future null infinity.** The observer
+- **Cauchy-characteristic extraction: waveforms at future null infinity.** The observer
   `cce_worldtube` (keys `radius`, `l_max`, `centre`; on refinement boxes of vacuum spacetime and of stars) records the
   3+1 metric and its radial derivatives on a worldtube as spherical-harmonic coefficients; `roemer cce RUN.h5`
   runs the characteristic (Bondi–Sachs) evolution from the worldtube to null infinity and writes the strain h, the
@@ -139,11 +158,7 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   coordinates). Diagnostics (ignored tests): `kerr_diagnostic` (a = 0.7, R = 20: a first-hypersurface transient in
   (2,0), max |N| 7.7e-4, scaling as a², decaying with an e-folding time ∝ R; h and N consistent),
   `kerr_scri_consistency`, `binary_scri_consistency` (the stage 0 record at r = 30, per-point N − ∂_ů h).
-
-## [Unreleased]
-
-### Added
-- **Hyperboloidal slices, experimental** (roadmap 7j, `spacetime::hyperboloidal`): the spherically symmetric wave
+- **Hyperboloidal slices, experimental** (`spacetime::hyperboloidal`): the spherically symmetric wave
   equation in flat spacetime on slices that reach future null infinity, where the wave is read off directly. Known
   answer: fourth-order convergence to the exact wave at null infinity. Processor only, no run file; not coupled to
   Einstein's equations. Guide chapter "Hyperboloidal slices (experimental)".
