@@ -1016,6 +1016,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-21 13:31: decided under the Author's pre-acceptance (0.12): counting the fluid fall-back in the log moves to 0.13 (it touches GPU code and would need new card tests; 0.11's limitation line stays in 0.12). 0.12 release preparation started (branch release/0.12).
 - 2026-12-21 09:37: D44 (the Author): after 0.12, a small 0.13 (D43, memory, superradiance, Study 5 page; about 1.5-2 days of agent time), then multi-GPU for the performance numbers due in January, then moving excision.
 - 2026-12-21 08:50: D43 (the Author): 0.13 tidies numerical-relativity-gpu's root (low-level items into `raw` or private); Breaking, with an old→new list.
 - 2026-12-21 05:18: 0.12's CCE gate PASSED (stage A, full window, criterion fixed beforehand): against SXS:BBH_ExtCCE:0001 the (2,2) mismatch of the strain rebuilt from the news 6.5e-4 / 2.0e-4 (r = 30 / 50), news 8.9e-5 / 1.4e-4, worldtubes agree to 2e-4, ringdown omega +0.01 % / -0.22 %, gamma -4.8 % / -3.8 %, memory growth 0.93 / 0.97. On the way three defects of the characteristic evolution were found and fixed (the filter on H only; the volume's angular derivatives without the Jacobian to constant Bondi radius; record modes above the filter), each with a test that failed before. Merge into main after the branch's suite.
