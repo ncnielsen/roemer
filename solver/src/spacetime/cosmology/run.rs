@@ -46,8 +46,9 @@ use std::path::Path;
 
 /// The initial-data kinds of a cosmological run.
 pub const KINDS: [&str; 3] = ["curvature_perturbation", "curvature_bump", "flrw"];
-/// The observers of a cosmological run (`constraints` is the built-in kind, measured here on the periodic grid).
-pub const OBSERVERS: [&str; 3] = ["constraints", "flrw", "gw_spectrum"];
+/// The observers of a cosmological run (`constraints` and `fields` are the built-in kinds, measured here on the
+/// periodic grid; the latter's fields in [`super::fields`]).
+pub const OBSERVERS: [&str; 4] = ["constraints", "fields", "flrw", "gw_spectrum"];
 /// The top-level table of a cosmological run.
 pub const TABLE: &str = "cosmology";
 
@@ -250,6 +251,9 @@ pub fn check(rf: &RunFile) -> Result<(), String> {
         if o.kind == "constraints" && !o.keys.is_empty() {
             return Err(format!("[[observe {}]] constraints: a cosmological run's constraints take no keys (the whole periodic box)", i + 1));
         }
+        if o.kind == "fields" {
+            super::fields::parse(o).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+        }
     }
     Ok(())
 }
@@ -287,7 +291,7 @@ pub fn describe(rf: &RunFile) -> String {
         (Some(c), None) => format!("Gaussian ζ, A_ζ = {:e}, σ = {}, k⋆ = {}, seed {}", c.spectrum.amplitude, c.spectrum.width, c.spectrum.k_star, c.seed),
     };
     let np = (n + 6) as f64;
-    format!(
+    let mut s = format!(
         "cosmology: periodic {n}³ box of side {:.6} (k⋆L/2π = {:.2}), radiation fluid, {what}; H₀ = {}, μ_L = {}, τ = {:.4} → {:.4} (a_ref 1 → {:.2}), {} RK4 steps; about {:.2} GB on the processor, {:.2} GB on the GPU (872 bytes per point of the box padded by 3 ghost layers)",
         spec.length,
         spec.curvature.map_or(0.0, |c| c.spectrum.k_star * spec.length / (2.0 * std::f64::consts::PI)),
@@ -299,7 +303,14 @@ pub fn describe(rf: &RunFile) -> String {
         dts.len(),
         memory_gb(rf),
         np * np * np * 872.0 / 1e9
-    )
+    );
+    for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "fields") {
+        if let Ok(f) = super::fields::parse(o) {
+            let (bytes, outputs) = crate::analysis::fields_output::disk_estimate(&f, &[(0, n)], o.every, rf.evolution.t_end - g.tau_ini());
+            s += &format!("; field output (observer {}): about {:.1} MB per output × {outputs} outputs = {:.2} GB", i + 1, bytes / 1e6, bytes * outputs as f64 / 1e9);
+        }
+    }
+    s
 }
 
 /// The processor memory of a cosmological run, GB: the state and RK4's five copies, with room for the observers' FFTs.
@@ -449,7 +460,7 @@ fn at_end(t: f64, t_end: f64) -> bool {
 }
 
 /// The step's work of a cosmological observer: when due or at the end.
-fn at_step_or_end(o: &mut dyn Observer, t_end: f64, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+pub(super) fn at_step_or_end(o: &mut dyn Observer, t_end: f64, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
     let due = cx.t + 1e-9 >= *next;
     if !due && !at_end(cx.t, t_end) {
         return Ok(false);
@@ -581,6 +592,12 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         let (columns, obs): (Vec<String>, Box<dyn Observer>) = match (o.kind.as_str(), x) {
             (_, Some(b)) => (b.columns, b.observer),
             ("constraints", None) => (vec!["t".into(), "H_l2".into(), "M_l2".into()], Box::new(Constraints { t_end })),
+            ("fields", None) => {
+                let f = super::fields::Fields::new(o, &series, name, out_dir, rf)?;
+                f.declare(&mut out);
+                slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: tau0, layout: SlotLayout::Next, obs: Box::new(f) });
+                continue;
+            }
             (k, None) => return Err(format!("[[observe]] {k}: not an observer of cosmological runs ({})", OBSERVERS.join(", "))),
         };
         out.declare(&series, &columns.iter().map(|c| c.as_str()).collect::<Vec<_>>());

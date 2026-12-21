@@ -414,4 +414,42 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         println!("GF33 cosmological run file on the GPU (10³, Z4c, KO 0.02): {rows} rows of {} series equal to the processor's, also stopped on the GPU and resumed on the processor", a.all_series().count());
     }
+
+    /// GF36: the `fields` observer of a cosmological run (δ, every component of h^TT, the gauge quantities; a plane and
+    /// the volume): the files of the GPU's run equal the processor's byte for byte, and the other series are those of
+    /// the GPU's run without it.
+    #[test]
+    fn gf36_cosmology_fields_equal_processor() {
+        if !crate::gpu_available() {
+            println!("GF36 skipped: no GPU device");
+            return;
+        }
+        let bare = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.3\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
+        let all = numerical_relativity::spacetime::cosmology::fields::FIELDS.map(|f| format!("\"{f}\"")).join(", ");
+        let text = format!("{bare}[[observe]]\nkind = \"fields\"\nevery = 0.05\nplane = \"xy\"\n[[observe]]\nkind = \"fields\"\nevery = 0.05\nfields = [{all}]\n");
+        let on = |t: &str, gpu: bool| numerical_relativity::run::runfile::parse(&format!("{t}[device]\nkind = \"{}\"\n", if gpu { "gpu" } else { "cpu" })).unwrap();
+        let dir = std::env::temp_dir().join(format!("nr_gf36_{}", std::process::id()));
+        numerical_relativity::run::runner::run(&on(&text, false), "c", &dir.join("cpu"), &[], |_| {}).unwrap();
+        numerical_relativity::run::runner::run_with(&on(&text, true), "c", &dir.join("gpu"), &[], &crate::gpu_options(), |_| {}).unwrap();
+        numerical_relativity::run::runner::run_with(&on(bare, true), "c", &dir.join("bare"), &[], &crate::gpu_options(), |_| {}).unwrap();
+        let read = |d: &str| numerical_relativity::run::output::RunOutput::read(&dir.join(d).join("c.h5")).unwrap();
+        let (a, b, c) = (read("cpu"), read("gpu"), read("bare"));
+        for (name, s) in a.all_series() {
+            assert_eq!(Some(s), b.series(name), "series {name} (GPU)");
+        }
+        for (name, s) in c.all_series() {
+            assert_eq!(Some(s), b.series(name), "series {name} (GPU, without the fields)");
+        }
+        let mut files = 0;
+        for entry in std::fs::read_dir(dir.join("cpu")).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_dir() && p.file_name().unwrap().to_str().unwrap().starts_with("c_fields")) {
+            for f in std::fs::read_dir(&entry).unwrap().map(|e| e.unwrap().path()) {
+                let other = dir.join("gpu").join(entry.file_name().unwrap()).join(f.file_name().unwrap());
+                assert_eq!(std::fs::read(&f).unwrap(), std::fs::read(&other).unwrap(), "{}", other.display());
+                files += 1;
+            }
+        }
+        assert!(files >= 4, "{files}");
+        std::fs::remove_dir_all(&dir).ok();
+        println!("GF36 field output of a cosmological run on the GPU: {files} files equal to the processor's byte for byte, every other series as without it");
+    }
 }

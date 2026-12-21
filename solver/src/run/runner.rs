@@ -548,7 +548,8 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
     }
     let star = rf.initial_data.is_star();
     for (i, o) in rf.observe.iter().enumerate() {
-        if o.kind == "fields" {
+        // (a cosmological run's fields are its own: cosmology::run checks them)
+        if o.kind == "fields" && !crate::spacetime::cosmology::run::is_cosmological(rf) {
             let spec = crate::analysis::fields_output::FieldsSpec::parse(o, g.levels, star).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
             if rf.evolution.mhd.is_none()
                 && let Some(f) = spec.fields.iter().find(|f| crate::analysis::fields_output::MAGNETIC_FIELDS.contains(&f.as_str()))

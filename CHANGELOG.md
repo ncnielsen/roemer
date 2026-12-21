@@ -7,6 +7,11 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Cosmology: the observer `fields` for cosmological runs: the density contrast `delta`, the gravitational waves
+  `hTT_xx` … `hTT_zz` (the transverse-traceless part of the metric perturbation), `rho`, `alpha`, `chi` and `K`, on a plane or
+  in the volume, as XDMF and HDF5 files (`spacetime::cosmology::fields`). Processor and GPU write the same files byte
+  for byte (GF36, emulated), and no other output changes. Film run file
+  `studies/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml`.
 - **Superradiance round a spinning black hole, experimental** (`fields::superradiance`, program
   `gpu/examples/superradiance.rs`): a Proca test field on a fixed Kerr background, with excision along the ingoing null
   direction. Not validated: the growth rate at spin 0.99M, Mμ = 0.4 is 7.3 % below Dolan 2018 (Table I), missing the
