@@ -24,3 +24,24 @@ The CCE gate, re-judged on these new outputs, still passes (G1-G4, `cce_gate_rec
 Decision (main session, under the Author's pre-acceptance for 0.12, the same handling as superradiance): the memory output
 (`roemer cce` series `memory`, `roemer cce memory`) ships as EXPERIMENTAL, not validated, with this result linked.
 Next steps, not in 0.12: find the m = 0 drift (Cauchy data on the r = 30 sphere), and damp the noisy high-l news.
+
+## Second judgement (2026-12-21 15:26 CET): PASSED at r = 30; r = 50 misses M2 narrowly
+
+Stated in plan_memory.md before it was run: the second judgement; the only change since the first is the default l_max 24
+(the characteristic grid now resolves the whole l <= 16 record; test `deformed_worldtube_radiates_no_news`). Same record
+(stage A), same marks, same reference, feat/memory-0.13 79be62a.
+
+| Mark | r = 30 | r = 50 | Mark |
+|---|---|---|---|
+| M0 own strain against own news | 0.0000 pass | 0.0000 pass | <= 1 % |
+| M1 energy-flux balance law | 4.7 % pass | 3.1 % pass | <= 5 % |
+| M2 energy-flux memory against SXS | 0.994 pass | 0.9497 FAIL | [0.95, 1.05] |
+| G4 memory growth against SXS | 0.988 pass | 0.983 pass | [0.8, 1.2] |
+
+By the plan (one worldtube passing every mark carries the claim; fixed before the first judgement): memory is VALIDATED
+at r = 30 on this grid, with the reduced claim of plan_memory.md (growth of h20 across merger and ringdown; the energy-flux
+balance law; the energy-flux memory of SXS:BBH_ExtCCE:0001; BMS frame not fixed; absolute, ordinary and spin memory not
+claimed). r = 50 misses M2 by 0.0003: its record carries Cauchy noise at omega ~ 1.1 in every l >= 6 mode (the l <= 8
+sum of J_E), and its sphere crosses the level-1 box; a cleaner Cauchy run would be needed there.
+The CCE gate re-judged on these outputs still passes (G1-G4; cce_gate_recheck2.json).
+Predictions (plan, before the run): r = 30 passes every mark, r = 50 misses M2 (0.94-0.955): both held.

@@ -210,3 +210,209 @@ r = 50: h40 −0.045, h60 −0.012 (stage A −0.048, −0.012).
   (as noted before), and M2 at r = 50 sits at the edge (0.950 on stage A). The plan judges with l ≤ 8 and reports l ≤ 4.
 - The (2,0) news ringdown fit (reported only) gives 0.404 for the reference (Pollney & Reisswig 0.3940, +2.5 %); on our
   stage A outputs the fit does not converge to the QNM (the drift and noise dominate N20 after +10 M).
+
+## 0.13: memory again (D44). The marks M0, M1, M2, G4 above stay as fixed in 568abf3
+
+Goal (the Author's D44): make memory pass honestly, or show why it cannot on this record. Stopping rule (D42): if after
+the hypothesis tests of step 1 the cause is not in sight, stop and report. Predictions are committed before each run.
+
+### Step 1: the slow drift of the even-l, m = 0 modes. What the first judgement's outputs already show (read-only)
+In `memory_judge_r30.h5` the late drift (u in [240, 300], after the ringdown) is not in m = 0 alone: the slopes of h are
+(4,0) +9.6e-4, (4,±4) +5.9e-4 per M, a ratio 0.61; at r = 50 (4,0) −3.7e-4 … −5.8e-4, (4,±4) −2.5e-4 … −4.2e-4, ratios
+0.66 and 0.73. The l = 4 cubic harmonic (x⁴ + y⁴ + z⁴, the symmetry of the Cartesian boxes) has exactly (4,±4)/(4,0) =
+√(5/14) = 0.598. After the ringdown the spacetime is axisymmetric about z (a Kerr remnant): any steady m = ±4 content is
+not physical, and the characteristic evolution, whose grid is axisymmetric, cannot make m = 4 from m = 0. So at least the
+l = 4 part of the drift has the symmetry of the Cauchy grid. The l = 6 ratio is −0.34 (cubic: −1.87), so l = 6 has a
+further, axisymmetric part. The grid: level 0 spacing 2 to 80 (the outer boundary), level 1 spacing 1 to 40; the
+r = 30 sphere lies 10 from the level-1 faces along the axes, the r = 50 sphere crosses the level-1 box.
+
+**Test G (known answer, the characteristic side). Prediction before the run.** Schwarzschild and Kerr (a = 0.7),
+M = 1, R = 20, l_max 12, 12 radial points, du 0.2, to u = 160, seen from coordinates deformed radially,
+X = x (1 + ε(t) F), F = K₄ + (z²/r² − 1/3) (the cubic l = 4 harmonic and an l = 2, m = 0 part), with ε rising slowly
+from 0 to 0.05 over the whole run (ε₀ (1 − cos(πt/160))/2): pure gauge, so no news and a constant h. Prediction: the
+characteristic evolution passes: max |N| (u ≥ 20) below 1e-5 for Schwarzschild, and for Kerr within 1e-5 of the
+undeformed Kerr run; h's change over [40, 160] in (2,0), (4,0), (4,4), (6,0) within 1e-4 of the undeformed run. If it
+fails at the scale of the binary's drift (1e-3 per M in h40), the cause is in the characteristic code.
+
+**Test R (the record's own content). Prediction before the run.** The stage 0 record (t = 0 … 250, the same set-up as
+stage A), Bondi-like boundary values of the worldtube averaged over 20 M windows: R/R₀₀ − 1, rJ, r∂_uJ, β in (2,0),
+(4,0), (4,4), (6,0), (6,4). Prediction: at r = 30 the (4,0) and (4,4) parts of rJ (or R) carry a steady, slowly changing
+non-orbital part in the cubic ratio ≈ 0.6, and r∂_uJ in (4,0), (6,0) a steady non-zero mean after the merger, larger in
+r ∂_u J at r = 30 than at r = 50 (by more than 3); at r = 50 the same signs as h's drift there.
+
+### Step 2 (read-only first look): the high-l news is not noise at the 1e-4 level, it is 1e-2
+Over the whole first-judgement record, at both radii, the news in the modes the reference has near zero is large:
+rms of N over [−150, −60] M before the peak (r = 30 / r = 50 / reference): (8,0) 2.0e-2 / 1.5e-2 / 3e-9, (6,0) 1.0e-2 /
+7.1e-3 / 6e-9, (8,6) 1.0e-2 / 1.1e-2 / 4e-7, (6,6) 5.3e-3 / 2.8e-3 / 1.2e-4, (7,2) 8e-4 / 1e-3 / 3e-9; (4,4) 2.3e-3 / 2.2e-3
+/ 1.7e-3 (right within 30 %). It starts when the junk reaches the worldtube (u ≈ 10) and lasts to the end, mostly at
+frequencies below 1.5/M. So "l = 7, 8 noisy at r = 50" understated it: every mode with l ≥ 6 carries spurious news of
+order 1e-2 at both radii, and through |N|² it enters J_E (the 4 % change from l ≤ 6 to l ≤ 8 at r = 50).
+
+**Test N (where it comes from). Prediction before the runs.** `roemer cce` on the stage 0 record (same set-up as
+stage A), u = 0 … 120 (the inspiral), at r = 30 and r = 50; measured: rms of N in (4,4), (6,0), (6,6), (8,0), (8,8) over
+[40, 120]. Variants: base (l_max 16, 12 radial points, du 0.2, l_filter 14, record l ≤ 14); 16 radial points; du 0.1;
+record l ≤ 6 (`--l-record 6`). Prediction: the spurious news comes from the record: radial points and du change the rms
+of (6,0), (8,0), (8,8) by less than 20 %; with the record cut to l ≤ 6 the (8,0) and (8,8) news fall by more than ten
+times (the l = 8 news is the record's l = 8 content carried to null infinity, not made by the evolution), while (6,0)
+stays within 30 %. If instead the l = 8 news stays with the record cut to l ≤ 6, it is made inside the characteristic
+evolution (an instability or a coupling of the lower modes), and the evolution is the suspect.
+
+### Results of tests R and G: the characteristic code is the suspect, not the record
+**Test R** (record diagnostic `record_content_diagnostic`, stage 0 record): the worldtube's rJ (4,0) grows steadily at
+both radii (r = 30: 1e-4 → 4.7e-3 by t = 240; r = 50: −1e-4 → 9.0e-3), but that is in the Cauchy gauge and larger at
+r = 50, the opposite of the drift at null infinity; after the merger the mean of r∂_uJ is not larger at r = 30
+((4,0) −9e-5 against +1.7e-4; (6,0) −1.7e-5 against −2.0e-5), and the cubic ratio cannot be seen under the orbiting
+(4,4) mode. **The prediction failed**: nothing in the record's own content marks r = 30 out. (The rms of r∂_uJ in
+(6,0), (8,0) is 4e-4 … 1e-3 at both radii, while the news at null infinity in those modes is 1e-2: ten to twenty times
+more, where a consistent outgoing field of l = 8 at ωr ≈ 4 would arrive about thirty times weaker.)
+
+**Test G** (`deformed_gauge_diagnostic`, Schwarzschild M = 1, R = 20, l_max 12, ε₀ = 0.05): **fails, far outside the
+prediction.** Undeformed: |N| 4e-11. Cubic deformation alone: |N| grows exponentially from 2.5e-6 at u = 10 (ε only
+5e-4 then) through 8e-3 at u = 40 to O(1) at u = 100, h60 −1e-3 at u = 50, −1 at u = 100; with the l = 2 part as well
+the evolution is not finite at u = 143. The axisymmetric l = 2, m = 0 deformation alone grows too, more slowly:
+|N| 6e-7 at u = 40, 7e-3 at u = 150, with h60 and h40 growing while h20 hardly moves (h60 +9e-4 by u = 150, h20 1e-6):
+the same pattern as the binary's drift (largest in h60, an even-l, m = 0 growth). So the characteristic evolution has
+an instability that a worldtube with an angle-dependent Bondi radius that changes in time sets off, in the high-l
+modes; Kerr (a static R(θ) ∝ a²/R²) and the bouncing black hole (mostly l = 1) were too mild to show it.
+
+**Predictions before the next runs (cubic deformation alone, ε₀ = 0.05 unless stated):** (i) it is a linear instability:
+ε₀ = 0.005 gives |N| ten times smaller at each time up to u = 60, with the same e-folding time (about 5 M over
+[20, 40]); (ii) it lives at the top of the spectrum: the largest |N| is in l ≥ 8 at u = 40, and with the volume's
+constant-Bondi-radius conversion (`BondiEths`, the 0.12 fix of plan_cce_gate.md section 12) switched off for the
+diagnostic the growth is gone (|N| stays below 1e-3 to u = 160, an O(ε) error instead of a growth), so the conversion
+terms, as evaluated on the grid, drive it.
+
+**Results.** (i) Wrong: not a linear instability. With ε₀ = 0.005 the news is 1000 times smaller at u = 10 … 40
+(2.4e-9 against 2.4e-6 at u = 10), so |N| ∝ ε³ early, and in time it follows ε(t)³ ∝ t⁶ (×62 from u = 10 to 20,
+t⁶ gives 64); h60 falls faster still (×4e4). The largest news is in (12, 0), the top mode of l_max 12, above
+l_filter = 10: the error sits where the deformation's ε³ content (F³ of an l = 4 pattern reaches l = 12) meets the
+grid's top. (ii) Wrong: without the volume Jacobian the growth is the same (|N| 8.6e-3 at u = 40, not finite at
+u = 145). **Test N** (record, r = 30, u ≤ 120): radial points 16 and du 0.1 leave the rms of the high-l news unchanged
+(as predicted), but with the record cut to l ≤ 6 the (8,0) news only halves (1.9e-2 → 9.7e-3) and (6,6) rises: the
+l = 8 news is made inside the characteristic evolution, not carried from the record (prediction wrong). Together with G:
+**the evolution makes spurious news at the top of its angular spectrum from content that lies above l_filter, and
+on strong enough data it runs away**; the binary's even-l drift and its high-l news are the suspects of the same
+defect.
+
+**Predictions before the next runs (cubic deformation, ε₀ = 0.05):** (iii) a truncation effect at the top: with
+l_max 16 (l_filter 14) the news falls by more than ten times at u = 40 (the ε⁴ content at l = 16 instead of ε³ at
+l = 12); (iv) the per-l spectra show which field carries it: J at null infinity in l ≤ l_filter stays small (J is
+filtered), while e^{2β} at null infinity and ů − û (not filtered: the inertial time was left unfiltered in 0.12,
+plan step 1) carry the growing content at l = 11–12, and the news' term e^{−2β} ð̄ð̄ e^{2β} brings it into N.
+
+**Results (iii), (iv).** (iii) l_max 16: the news at u = 40 falls 14 times (6.0e-4 against 8.3e-3), h40 and h60 at
+u = 60 by 140 and 130 times; the largest news stays in the top mode (16, 0); but it still grows and the evolution is not
+finite at u = 150. Prediction held in number, but the growth is only delayed. (iv) Spectra (l_max 12): the content
+above l_filter that grows is in e^{2β} at null infinity (l = 12: 1e-8 at u = 10 → 4e-3 at u = 90; l = 10: 1e-9 →
+9e-4) and so in ů − û (l = 12: 2e-8 → 6e-2); the news' ð̄ð̄ multiplies it by about l². Partly as predicted. The
+evolved J (filtered) carries none of it; e^{2β} is a pointwise nonlinear function (β integrated from β̂ = β − ½ ln ω̂,
+ω̂ a square root of Jacobian products) and is never filtered.
+
+On the scale: the binary's worldtube is far rounder than this test (R/R₀₀ in l = 4: 1e-6 … 8e-6, against about 1e-2
+here), so the test's runaway is a fragility of the evolution, not yet shown to be the binary's drift.
+
+**Prediction before the runs (binary, stage 0 record, r = 30, u ≤ 120): convergence with the characteristic grid.**
+l_max 20 (l_filter 18) and l_max 24 (l_filter 22), the record whole (l ≤ 16, `--l-record 16`), against the 0.12
+setting (l_max 16, record ≤ 14): if the binary's high-l news and even-l drift are this top-of-spectrum error, they
+fall with l_max: the rms of N(8,0) over [40, 120] from 1.9e-2 to below 5e-3 at l_max 24, and the change of h60 over
+[40, 120] (−3.5e-2) by more than five times, while (2,2) stays within 1e-3 relative.
+
+**Result: the drift is a resolution effect of the characteristic grid; the high-l news is not.** Stage 0 record,
+r = 30, u ≤ 120, means of h over 20 M windows ending at u = 120 (l_max 16 record ≤ 14 / l_max 20 record ≤ 16 /
+l_max 24 record ≤ 16): h40 +0.0162 / +0.0022 / +0.0013; h60 −0.0331 / −0.0015 / +0.0007; h20 −0.0878 / −0.0845 /
+−0.0844; (2,2) unchanged. So the slow growth of h40 and h60 at l_max 16 is gone at l_max 20 and 24, which agree with
+each other within 1e-3: the drift was the characteristic evolution under-resolving the binary's angular content at
+l_max 16 (it changes h20 by 3e-3 by u = 120 too). As predicted for the drift (more than five times). **The rms of the
+high-l news does not change at all** (N(8,0) 1.90e-2, (6,0) 1.09e-2, (8,8) 7.2e-3 at l_max 16, 20 and 24; also with 16
+radial points, du 0.1): that part of the prediction failed, and it is a separate question (step 2).
+
+Prediction before the run: l_max 20 with the record cut to l ≤ 14 gives the same h40, h60 as with the record ≤ 16
+within 2e-3 (the record's l = 15, 16 no longer matter once they lie below the filter, l_filter 18).
+
+### Step 2 result: the high-l news is in the record (Cauchy noise at ω ≈ 1.1), and no characteristic setting removes it
+The spurious news (l_max 20 output, u in [30, 118], r = 30) has no power below ω = 0.6: (8,0) peaks at ω = ±1.14, 100 %
+of its power in 0.6 < |ω| < 3; (6,0), (4,0), (6,6), (8,8) the same (ω 0.9 … 1.7), while (2,2) sits at 0.07 and 0.14.
+Nothing in a q = 1 inspiral oscillates at ω ≈ 1.1 (a period of 5.5 M) in l = 8, m = 0. The record has it: in the
+recorded modes (stage 0 record, both radii, detrended over [30, 118]) the part in 0.8 < ω < 1.8 is nearly all of the
+variation for every l ≥ 4: lapse (8,0) 4.3e-5 of 4.5e-5, (12,0) 8.2e-5 of 8.2e-5; γ_zz (8,0) 7.7e-5 of 8.0e-5; and the
+same at r = 50. Carried to null infinity this is about ωR δg ≈ 2e-3, and the news' ð̄ð̄ on the spin-0 β (√((l−1)l(l+1)
+(l+2)) = 71 at l = 8) brings it to 1e-2, as seen. It does not change with l_max (16, 20, 24), radial points (16) or du
+(0.1), as test N showed, and halves when the record is cut to l ≤ 6 (the lower modes' own noise remains). So the
+answer to step 2 is the record, not the filter, the radial points or the time step; no setting of the characteristic
+evolution removes it, and a low-pass in time would also cut the physical ringdown of the high modes (ω of l = 8 near
+2), so it would not be principled. It has to be removed at its source (the Cauchy evolution: likely a gauge or
+refinement-boundary oscillation; not studied here). Its effect on the memory is through |N|² in J_E (the l ≤ 6 → l ≤ 8
+change at r = 50).
+
+**Result:** l_max 20 with the record ≤ 14 against ≤ 16: h40, h60 within 1.8e-3 by u = 120 (h40 +0.0012 / +0.0022, h60
++0.0003 / −0.0015), closer still to l_max 24. As predicted.
+
+**Predictions before the runs.** (a) Stage 0 record, l_max 20 (defaults otherwise), whole record to u = 250, both
+radii: the means of h40 and h60 stay within ±5e-3 through the merger at both radii (at l_max 16, stage 0: h40 0.076,
+h60 −0.185 at r = 30 by u ≈ 245), and over [−50, +40] M about the news peak Δh20 and Δ∫N20 du agree within 1e-3
+relative. (b) Known answer for the choice of l_max: the deformed Schwarzschild of test G with ε₀ = 0.02 (K₄ and the
+l = 2 part), T = 120, judged in l ≤ 8 (the output's modes): max |N| over u ≥ 20 and the change of h in (2,0), (4,0),
+(6,0) over [40, 120] are more than ten times smaller at l_max 20 than at l_max 16.
+
+**Results.** (b) held: deformed Schwarzschild, ε₀ = 0.02, at u = 110 the news in l ≤ 8 is 2.6e-4 at l_max 16 and 4.5e-6
+at l_max 20 (58 times), h60 −3.2e-3 against −4.3e-5 (74 times); the largest news sits in (l_filter, 0) in both, and it
+still grows at l_max 20, only later and smaller: the evolution remains fragile at the filter's edge on strongly
+non-round worldtubes, and a larger l_max delays it rather than removing it. (a) failed in part: with l_max 20 on the
+stage 0 record at r = 30, h40 stays within 0.006 to u = 250 (l_max 16: 0.068), but h60 still drifts after u ≈ 120,
+to −0.029 by u ≈ 245 (l_max 16: −0.167): six times less, not gone.
+
+**Prediction before the run:** l_max 24 on the stage 0 record at r = 30 to u = 250: h60 within ±0.01 at u ≈ 245
+(converging: the drift at l_max 24 is less than half of that at l_max 20).
+
+**r = 50 at l_max 20 (stage 0 record to u = 250):** h60 and h80 no longer drift (h60 within 0.002, h80 0.0035; at
+l_max 16 −0.010 and +0.032), but h40 still does (−0.050 by u ≈ 245; l_max 16 −0.039), with h44 −0.029: h44/h40 = 0.58,
+the l = 4 cubic harmonic's ratio (0.598). After the ringdown nothing physical has m = ±4 that does not rotate, and the
+characteristic grid cannot make it from m = 0: this part is in the record, the Cartesian boxes' symmetry, and the
+r = 50 sphere crosses the level-1 box (faces at 40). r = 30, inside level 1, has h44 within 0.005.
+
+### Fix and test
+`roemer cce` defaults to l_max 20 (`cce::cli::DEFAULT_L_MAX`; l_filter 18, so the whole record l ≤ 16 is used). Test
+`deformed_worldtube_radiates_no_news` (the deformed Schwarzschild, ε to 0.02 over 120 M, to u = 70, at the default):
+fails at l_max 16 (news in l ≤ 8 8.3e-6, h60 2.8e-5; marks 1e-6), passes at l_max 20 (3.9e-8, 1.3e-7).
+
+**l_max 24 result (stage 0, r = 30, to u = 250):** h60 +0.003 at u ≈ 245 (l_max 20 −0.029, 16 −0.167), h40 +0.005,
+h80 −0.001: the drift is gone, as predicted. But the memory itself moves with l_max: over [−50, +35] M about the news
+peak, Δh20 = 0.05745 / 0.05853 / 0.06038 at l_max 16 / 20 / 24 with ΔJ_E,20 0.0624 throughout, so the balance-law
+residual on this shortened window goes −7.9 % / −6.2 % / −3.3 %; h and ∫N agree to 5e-6 in all. The post-merger N60
+falls −2.0e-3 / −7.3e-4 / −3.3e-4. Not yet converged in Δh20 between 20 and 24 (3 %).
+
+**Prediction before the run:** l_max 28 at r = 30 to u = 250: Δh20 over [−50, +35] within 1 % of l_max 24's (0.0604),
+the residual on that window within ±3 %.
+
+**l_max 28 result:** Δh20 over [−50, +35] M 0.06028 against 0.06038 at l_max 24 (0.17 %), residual −3.4 % against
+−3.3 %; h40, h60, h80 within 5e-4 of l_max 24 to u = 250. As predicted: converged at 24. **The default becomes
+l_max 24** (l_filter 22, the whole record l ≤ 16 used).
+
+**r = 50 at l_max 24 (stage 0, to u = 250):** h60 within 0.0034, h80 −0.006; h40 −0.050 and h44 −0.029 by u ≈ 245,
+the same as at l_max 20 (−0.050, −0.029): the cubic drift at r = 50 does not depend on the characteristic grid; it is
+the record's.
+
+## The second judgement (written before it is run; the marks M0, M1, M2, G4 of 568abf3 unchanged)
+
+**This is the second judgement of the memory claim.** The first (21 Dec 2026, feat/memory bddae49, l_max 16) failed:
+M1 17.3 % at r = 30, M2 0.9498 at r = 50 (studies/orbiting-binary/results/memory/README.md). What changed since:
+1. `roemer cce` evolves at l_max 24 by default (was 16; l_filter 22, so the whole record l ≤ 16 is used). Reason:
+   steps 1 above. The even-l, m = 0 drift at r = 30 was the characteristic grid under-resolving the record (known
+   answer: `deformed_worldtube_radiates_no_news`, fails at 16); the strain converges at 24 (0.2 % from 28).
+2. Nothing else in the code that makes h, N or J_E. The record is the same (stage A, `binary_r1_cce_long.h5`), the
+   tool the same (`benchmarks/tools/memory_gate.py`), the window and the modes (l ≤ 8) the same.
+
+What did not change, and why: the high-l news (order 1e-2 in l ≥ 6, at ω ≈ 1.1) is in the record (step 2) and no
+characteristic setting removes it; the r = 50 h40 drift with the cubic symmetry is in the record too. Both stay.
+
+**Predictions** (from the stage 0 runs; stage A reaches +80 M, stage 0 only +35 M at r = 30): M0 below 1e-4 at both
+radii. r = 30: the balance-law residual on [−50, +35] went from −7.9 % (l_max 16) to −3.3 % (24); on the full window
+the first judgement had −17.3 %, with the post-merger fall of h20 at l_max 16 (N20 after the merger) as the main
+part; I expect M1 at r = 30 between −3 % and −8 %, so passing is likely but not sure; M2 at r = 30 near 0.99 (J_E
+hardly moves with l_max: 0.0624 at 16, 20, 24). r = 50: the change of l_max hardly moves h20 there (the 20 M window
+means of h20 at l_max 16 and 24 differ by a nearly constant 2e-3 from u = 160 to 250, so their changes agree within 5e-4), and J_E's l = 7, 8 noise is the record's: M1 near 4 %
+(pass) and M2 near 0.95, at the edge as before; I expect M2 at r = 50 to fail narrowly again (0.94–0.955). G4 passes
+at both. So the most likely outcome: r = 30 passes all marks, r = 50 fails M2 by the record's noise; as the first
+judgement read the plan (a claim needs one worldtube that passes every mark; "claims memory from r = 50 only and says
+why" above), 0.13 would then claim memory from r = 30 only, saying why r = 50 misses. Whether that reading stands is
+the Author's call.

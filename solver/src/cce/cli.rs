@@ -10,9 +10,16 @@ use super::worldtube::ModalWorldtube;
 use crate::run::output::RunOutput;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "usage: roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] \
+pub const USAGE: &str = "usage: roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] \
 [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N]\n       \
 roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]";
+
+/// The default angular resolution of `roemer cce`. With 16 (before 0.13) the evolution under-resolved the R1 binary's
+/// record (l ≤ 16): the even-l, m = 0 strain drifted (h60 by −0.17 over 250 M at r = 30) and an analytic worldtube with
+/// a slowly deformed, non-round shape grew spurious news (test `deformed_worldtube_radiates_no_news`;
+/// plan_memory.md, 0.13). On that record the strain converges at 24: h20's memory over [−50, +35] M about the news
+/// peak differs by 0.2 % between l_max 24 and 28 (by 3 % between 20 and 24).
+pub const DEFAULT_L_MAX: usize = 24;
 
 /// The modes as an output file: series `strain`, `news`, `psi4`, each with columns u, l{l}m{m}_re, l{l}m{m}_im.
 pub fn modes_output(m: &ScriModes) -> RunOutput {
@@ -233,7 +240,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut file = None;
     let mut series: Option<String> = None;
     let (mut radius, mut t_start, mut t_end, mut out) = (None, None, None, None);
-    let (mut l_max, mut n_radial, mut dt, mut l_out) = (16usize, 12usize, 0.2f64, 8usize);
+    let (mut l_max, mut n_radial, mut dt, mut l_out) = (DEFAULT_L_MAX, 12usize, 0.2f64, 8usize);
     let (mut n_phi, mut l_record, mut l_filter) = (None, None, None);
     let mut mass = 1.0f64;
     let mut it = args.iter();

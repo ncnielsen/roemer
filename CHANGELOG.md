@@ -74,6 +74,28 @@ Work for 0.13 (decision D44).
   Proca stars (`phi_re`, `phi_im`, `abs_phi`), and scalar–Gauss–Bonnet run files accept `fields` observers (`phi`,
   `alpha`; excised points NaN), with the same files and keys as every other `fields` observer. Run files and the
   script for three films are in `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
+- Test `deformed_worldtube_radiates_no_news`: Schwarzschild seen from radially deformed, slowly changing coordinates
+  (the l = 4 cubic harmonic and an l = 2, m = 0 part, ε up to 0.02), pure gauge, at the default resolution: news in
+  l ≤ 8 below 1e-6 and h's (2,0), (4,0), (6,0) constant within 1e-6 to u = 70. Fails at l_max 16 (8.3e-6, h₆₀ 2.8e-5);
+  3.9e-8 and 1.3e-7 at l_max 20.
+- `CceParams::bondi_radius_derivatives` (default on; off only for diagnostics) and the ignored diagnostics
+  `deformed_gauge_diagnostic` and `record_content_diagnostic`.
+
+### Changed
+- **Breaking: `roemer cce` evolves at l_max 24 by default (was 16)** (`cce::cli::DEFAULT_L_MAX`). At 16 the
+  characteristic evolution under-resolved a record of l_max 16: nonlinear products of the gauge fields reach beyond the
+  record's modes and grow at the filter's edge. On the R1 binary's record (stage 0, r = 30) this was the slow drift of
+  the even-l, m = 0 strain (h₆₀ −0.167 by u ≈ 245; −0.029 at l_max 20, +0.003 at 24) and a memory too small: Δh₂₀ over
+  [−50, +35] M about the news peak 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28 (plan_memory.md, 0.13).
+  Outputs change; the time per hypersurface grows about threefold. With l_filter 22 the whole record (l ≤ 16) is used.
+
+### Known limitations
+- On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed case with ε 0.02:
+  news 4.5e-6 in l ≤ 8 by u = 110 at l_max 20).
+- The R1 record carries Cauchy noise at ω ≈ 1.1 in every recorded mode with l ≥ 4 (lapse (8,0) 4e-5); carried to
+  null infinity it is spurious news of order 1e-2 in l ≥ 6 at both worldtubes, independent of every characteristic
+  setting. It enters the energy-flux memory through |N|². At r = 50 the remaining h₄₀ drift has the l = 4 cubic
+  harmonic's ratio (h₄₄/h₄₀ = 0.58, the Cartesian boxes'): the r = 50 sphere crosses the level-1 box.
 
 ## [0.12.0] — 2026-12-21
 
