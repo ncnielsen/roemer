@@ -151,8 +151,11 @@ It is **experimental**: it does not meet its pass mark. For spin 0.99M, Mμ = 0.
 | Mω_I (growth rate) | 2.196·10⁻⁴ | 2.36943·10⁻⁴ | −7.3 % | 5 % (missed) |
 | Mω_R (frequency) | 0.35921 | 0.35920565 | +0.002 % | 0.5 % |
 
-A finer grid, which should bring the growth rate closer, cannot be used yet: at spacing 0.025M the Gauss-constraint
-field near the excision surface grows by itself (0.010 to 0.023 per M from 68M on, against 0.0033 per M at 0.05M).
-Growth that is faster on the finer grid comes from the surface's closure for spinning holes, not from physics; its
-cure belongs with the excision method for spinning and moving holes, a later study. The data of both runs and their
-commands are in `benchmarks/superradiance/`.
+A finer grid, which should bring the growth rate closer, gave a field that grew by itself near the horizon
+(the Gauss-constraint field, 0.010 to 0.023 per M from 68M on at 0.025M). The cause is the layout, not the
+spacing and not the excision: that run's finest box reached only 1.7M from the hole, so its faces cut the
+ergoregion. At 0.05M the same layout grows the same way (0.027 per M from 64M to 144M), while a finest box of
+half-width 2.0M stays flat. Since 0.13 the programs refuse a layout whose finest box does not hold the ergoregion,
+√(4M² + a²) from the hole, and four points beyond it (`fields::superradiance_layout::check`; the message names the
+points per side that would; `SR_ANY_LAYOUT=1` runs such a layout anyway, for diagnostics). The data of the runs
+and their commands are in `benchmarks/superradiance/`.

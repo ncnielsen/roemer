@@ -54,6 +54,10 @@ Work for 0.13 (decision D44).
     The modules `eos`, `leakage` and `m1` now hold documentation only.
 
 ### Added
+- **Superradiance: the layout rule.** The superradiance programs refuse a layout whose finest box does not hold the
+  ergoregion and four points beyond it (`numerical_relativity::fields::superradiance_layout`), and name the points
+  per side that would. The field that grew by itself near the horizon at finest spacing 0.025M in 0.12 came from
+  such a layout (finest half-width 1.7M), not from the spacing or the excision. Superradiance stays experimental.
 - **A completed run can keep its last checkpoint and be continued later.** Run files take `[checkpoint] keep_last =
   true`: a run that completes writes a checkpoint of its last step (at `t_end`) and keeps it as
   `checkpoints/<name>.ckpt` (the earlier ones and `.prev` are removed). `roemer run --from` that checkpoint with a run
