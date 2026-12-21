@@ -414,7 +414,7 @@ impl Simulation {
             id.insert("version".into(), toml::Value::Integer(2));
             id.insert("config".into(), toml::Value::String(ck.config.clone()));
             let lineage = self.lineage.clone().unwrap_or_else(|| crate::run::resume::started(&[]));
-            CkSpec { path: ck.path.clone(), minutes: ck.minutes, header: crate::run::resume::header(SystemKind::SingleGrid, id, None, lineage, &[]) }
+            CkSpec { path: ck.path.clone(), minutes: ck.minutes, header: crate::run::resume::header(SystemKind::SingleGrid, id, None, lineage, &[]), keep_last: false }
         });
         let meta = self.checkpoint.as_ref().map_or(Vec::new(), |c| c.meta.clone());
         let ck_path = self.checkpoint.as_ref().map_or(String::new(), |c| c.path.display().to_string());

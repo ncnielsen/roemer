@@ -261,7 +261,7 @@ pub(crate) fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs
         lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
     }
     let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, crate::spacetime::gh::run::identity(text), None, lineage, attrs) }),
+        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, crate::spacetime::gh::run::identity(text), None, lineage, attrs), keep_last: false }),
         stop_after,
         output: Some(path),
         t_end: rf.t_end,

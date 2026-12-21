@@ -114,3 +114,18 @@ fn a_vacuum_branch() {
 fn a_one_level_star_branch() {
     branch_equals_the_straight_run("tov_tracers_fields", 2, &["fluid", "constraints"]);
 }
+
+#[test]
+fn a_vacuum_run_keeps_its_last_checkpoint_and_continues() {
+    golden::keep_last_continues("bl_single", "0.4", "0.2", &RunOptions::default(), false);
+}
+
+#[test]
+fn a_one_level_star_keeps_its_last_checkpoint_and_continues() {
+    golden::keep_last_continues("tov_tracers_fields", "1.0", "0.5", &RunOptions::default(), false);
+}
+
+#[test]
+fn a_refined_star_keeps_its_last_checkpoint_and_continues() {
+    golden::keep_last_continues("refined_tov", "1.5", "0.625", &RunOptions::default(), false);
+}

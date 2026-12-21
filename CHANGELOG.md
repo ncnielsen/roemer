@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased — 0.13]
 
-Work for 0.13 on the branch `feat/gpu-root-0.13` (decisions D43 and D44: merged into main after 0.12 is published).
+Work for 0.13 (decision D44).
 
 ### Breaking
 - **numerical-relativity-gpu: the crate's root shows only what users need** (the evolvers, `Gpu`, `GpuBackend`,
@@ -52,6 +52,18 @@ Work for 0.13 on the branch `feat/gpu-root-0.13` (decisions D43 and D44: merged 
     - `numerical_relativity_gpu::fluid::SOURCE_FIELDS` → private (the number of matter-source fields of
       `numerical_relativity_gpu::fluid::SourceFields`, 11).
     The modules `eos`, `leakage` and `m1` now hold documentation only.
+
+### Added
+- **A completed run can keep its last checkpoint and be continued later.** Run files take `[checkpoint] keep_last =
+  true`: a run that completes writes a checkpoint of its last step (at `t_end`) and keeps it as
+  `checkpoints/<name>.ckpt` (the earlier ones and `.prev` are removed). `roemer run --from` that checkpoint with a run
+  file whose `t_end` is later continues the run; the continued run equals a run straight to the later `t_end` bit for
+  bit (state and rows), on the processor and the GPU (tests for black holes, a star on one level and a star on
+  refined levels; emulated GPU too). The default, `false`, removes the checkpoints as before. The key is not part of
+  the checkpoint identity, so identities and existing checkpoints are unchanged. `roemer run --rerun` of a completed
+  run removes the checkpoint it kept, so it is computed again from the start; `roemer run --from` into the folder
+  where the original run completed and kept its checkpoint is refused with a message (it would resume that checkpoint
+  instead of branching).
 
 ## [0.12.0] — 2026-12-21
 

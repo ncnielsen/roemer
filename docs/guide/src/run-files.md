@@ -137,6 +137,9 @@ kind = "cpu"             # or "gpu": the same results bit for bit, through roeme
 # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 
+[checkpoint]             # optional; not part of the run's identity either
+keep_last = false        # true: a completed run keeps a checkpoint at t_end, to continue it later (below)
+
 [[observe]]
 kind = "horizon"
 every = 1.0
@@ -585,6 +588,23 @@ at the same path, say): the checkpoint records each input file's size and SHA-25
 started the run in `version` and `git_commit`; each program that resumed it adds its version, commit, the time and
 the run's time to `resumed_by`. Once a run has completed, running the same command again skips it (its output says
 `completed` and holds the same run file); `roemer run --rerun` computes it again.
+
+A completed run removes its checkpoints, unless the run file says `[checkpoint] keep_last = true`: then it keeps one
+checkpoint, of its last step (at `t_end`), as `checkpoints/<name>.ckpt`, and removes the earlier ones. Continue it to a
+later time with a run file whose `t_end` is later, as a branch (below):
+
+```sh
+roemer run --out results bns.toml                          # t_end = 1000, [checkpoint] keep_last = true
+roemer run --out results_2000 --from results/checkpoints/bns.ckpt bns.toml   # the same file with t_end = 2000
+```
+
+The continued run equals a run straight to the later `t_end` bit for bit (its state, and its rows from the first
+run's `t_end` on), on the processor and the GPU. Its output starts at the first run's `t_end`; the first output keeps
+the part before. Two things count from the continued run's own start, as in any branch: the rest-mass budget of
+fluids (`fluid_interventions`) and the numbering of a `fields` observer's files. Give it another `--out` folder or another file name: where the first run's output and kept checkpoint
+are, `roemer run --from` refuses, as it would resume that checkpoint instead. `roemer run --rerun` of a run that kept
+its checkpoint removes the checkpoint first, so the run is computed again from the start. The key is not part of the
+run's identity: a checkpoint resumes and branches with or without it.
 
 Every system writes the same checkpoint format: a binary container with a short text header (which
 system, the run file's identity, the time step and the step reached, the input files, and the run's lineage: which
