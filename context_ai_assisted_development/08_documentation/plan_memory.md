@@ -1,0 +1,35 @@
+# Plan: gravitational-wave memory for 0.12 (D33)
+
+Written 2026-12-21 05:40 CET, before any memory code or run. The Author pre-accepted the main session's recommendations for 0.12.
+
+## Paper
+Mitman et al. 2021, "Adding gravitational memory to waveform catalogs using BMS balance laws", arXiv:2011.01309
+(Phys. Rev. D 103, 024031): the energy-flux term J_E (eqs. 15a/17b) of the balance law (eqs. 13-14). Its system q1_nospin
+(worldtube R0292) is SXS:BBH_ExtCCE:0001, our CCE reference. Expected agreement from Mitman et al. 2020, arXiv:2007.11562,
+Table II (0.9 % between h20 and the balance-law prediction for a q = 1 system).
+
+## Claim (if the marks pass)
+Roemer's CCE gives the displacement-memory growth in h20 across merger and ringdown, [-50, +80] M about the (2,2) news peak;
+it satisfies the energy-flux balance law and matches the energy-flux memory of SXS:BBH_ExtCCE:0001. Not claimed: the BMS
+frame (not fixed), the absolute memory (the run starts late, Favata arXiv:0812.0069 eq. 5.18), ordinary memory, spin memory.
+
+## Pass marks (both worldtubes, r = 30 and 50; window [-50, +80] M about the (2,2) NEWS peak; modes l <= 8, l <= 4 reported)
+- M0 own strain against own news: |Delta h20 - Delta of the integral of N20 du| / Delta h20 <= 1 %.
+- M1 energy-flux balance law: |Delta h20 - Delta J_E,20| / Delta J_E,20 <= 5 % (the reference's own residual 1.1 %).
+- M2 against the paper's data: Delta J_E,20 (ours) / Delta J_E,20 (SXS:BBH_ExtCCE:0001, Lev5 R0292) in [0.95, 1.05].
+- G4 of the CCE gate unchanged.
+Reported, not judged: convergence of J_E with l; the (2,0) news ringdown frequency against Pollney & Reisswig 2011
+(arXiv:1004.4209) 0.3940; the absolute h20.
+
+## Blindness, stated openly
+The marks were chosen after a read-only look at the stage A outputs (r = 50 meets them; r = 30 fails M0 by 10 % and M1).
+So stage A is NOT the test. The test is a new extraction from the stage A record with the code as it will ship (after the
+r = 30 cause is found and fixed, or after it is shown that no fix is needed), judged by these marks unchanged. If r = 30
+still fails then, 0.12 claims memory from r = 50 only and says why.
+
+## Steps
+1. Find why the slow l = 2, m = 0 part at r = 30 is inconsistent between h and the news (on the processor, $0).
+2. Memory output: J_E(u) for every (l, m) from the news (Gauss-Legendre |N|^2, spin-0 projection, cumulative u integral,
+   factor 1/sqrt((l-1)l(l+1)(l+2))), plus a balance-law report (Delta h, Delta of the integral of N, Delta J_E) over a window
+   about the news peak. Tests: the reference's numbers reproduced (Delta J_E,20 = 0.06234, residual -1.1 %).
+3. The judging run (new extraction, both worldtubes), the marks above, a film if it makes sense (D40), a website note.
