@@ -1016,6 +1016,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-21 14:26: D48 (the Author): reproductions move from Studies to Verification; Studies keeps open questions; no study numbers, names only; old addresses redirect.
 - 2026-12-21 14:21: D47 (the Author): the Verification page names the paper(s) behind each piece of physics and gets one subpage per piece with the detailed results; several papers per piece queued for after January 2027; the place of benchmark studies under discussion.
 - 2026-12-21 14:18: the Author pre-approves publishing 0.12 as soon as its tests pass (card tests on 62452c1, the integration test, the release branch's suite).
 - 2026-12-21 14:16: D45 (every passed comparison leaves an automated test; the page says which are covered) and D46 (Verification page opens with independent correctness verification; new Scalability and performance page; 'domain decomposition'), the Author. Drafts after 0.12 is published.
