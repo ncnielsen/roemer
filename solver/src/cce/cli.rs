@@ -142,9 +142,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         None => o.attr(&format!("{series}.radius")).and_then(|v| v.parse().ok()).ok_or("the worldtube radius is not in the file: give --radius")?,
     };
     let mut wt = ModalWorldtube::from_series(s, radius)?;
-    if let Some(l) = l_record {
-        wt.truncate(l);
-    }
+
     let (t0, t1) = (wt.times[0], *wt.times.last().unwrap());
     let start = start_time(&wt.times, t_start)?;
     if start >= t_end.unwrap_or(t1) {
@@ -160,6 +158,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if let Some(l) = l_filter {
         params.l_filter = l;
     }
+    // the recorded modes the filtered evolution can follow: by default l ≤ l_filter (modes above it in the boundary
+    // data spoiled the memory at r = 30 in the CCE gate, plan_cce_gate.md section 13)
+    wt.truncate(l_record.unwrap_or(params.l_filter));
     println!(
         "{file}: series {series}, worldtube r = {radius}, record l ≤ {}, {} samples, t = {t0} … {t1}; evolving u = {} … {} with l_max = {l_max}, {n_radial} radial points, du = {dt}",
         wt.l_max,

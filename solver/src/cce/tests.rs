@@ -671,3 +671,25 @@ fn scratch_bounce_variants() {
         println!("{name}: max |N| {best:.3e} at u = {at:.1} in {lm:?}");
     }
 }
+
+/// `roemer cce` uses the recorded modes up to l_filter by default (plan_cce_gate.md section 13): the default output
+/// equals the one with `--l-record` at l_filter.
+#[test]
+fn roemer_cce_uses_the_record_up_to_the_filter() {
+    let dir = std::env::temp_dir().join(format!("nr_cce_lrec_{}", std::process::id()));
+    let input = teukolsky_record(1e-4, &dir);
+    let run = |extra: &[&str], out: &str| {
+        let mut args: Vec<String> = [input.to_str().unwrap(), "--l-max", "8", "--radial", "8", "--dt", "0.1", "--l-out", "4", "--t-end", "2"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        args.extend(extra.iter().map(|s| s.to_string()));
+        args.extend(["--out".to_string(), dir.join(out).to_str().unwrap().to_string()]);
+        super::cli::run(&args).unwrap();
+        crate::run::output::RunOutput::read(&dir.join(out)).unwrap()
+    };
+    let (a, b) = (run(&[], "a.h5"), run(&["--l-record", "6"], "b.h5"));
+    let (sa, sb) = (a.series("strain").unwrap(), b.series("strain").unwrap());
+    assert!(sa.rows.iter().zip(&sb.rows).all(|(x, y)| x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits())));
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -173,3 +173,13 @@ from the characteristic evolution any more. What is left are the record (the Cau
 its symmetry-violating content of about 1e-4 absolute, the junk and the gauge's early adjustment at r = 30, and the
 outer boundary at 80 in causal contact with both worldtubes) and the BMS frame, which the raw strain measures of the
 rule do not separate. Option (B)'s measures (the news, and strains rebuilt from it) are not affected by either.
+
+## Option (B) and the record's share (21 Dec 2026, 02:12–02:30)
+
+On stage 0's t = 0 outputs after d776d14 (window [−50, +23] M, provisional): G1 passes (strain rebuilt from the news
+8.6e-4 / 5.4e-4, news 7.0e-5 / 1.3e-4 at r = 30 / 50), G2 passes (5.8e-4 / 8.4e-5), G3 is not judged (r = 50's record
+too short), G4 fails at r = 30 (0.35; 0.92 at r = 50). The cause of the G4 failure is the record's modes above the
+evolution's filter: with the record cut at l ≤ 12, G4 is 0.99 / 0.98; cut at the filter (14), 0.95 / 0.97, now the
+default of `roemer cce`. Removing the record's symmetry-violating modes changes nothing. With that default, G1, G2
+and G4 pass under option (B). The late |h22| level still fails (4.4 and 2.1 times the reference's): it is a frame
+offset (r = 30 and r = 50 differ by a nearly constant 0.065–0.09 in h22 while their news agree to 8.4e-5).

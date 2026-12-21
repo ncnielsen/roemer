@@ -152,7 +152,7 @@ which matters whenever the worldtube's Bondi radius depends on the angles, as it
 fixed, with those tests as pass marks. Check the odd-m content where the configuration's symmetry says it vanishes.
 
 Diagnostic options of `roemer cce` (for checks, not routine use): `--l-filter L` (default l_max − 2), `--l-record L`
-(drop the recorded modes above L), `--n-phi N` (points per ring of the angular grid, default 2 l_max + 2 since 21 Dec 2026: an
+(the recorded modes used, default l ≤ l_filter: modes the filtered evolution cannot follow spoil the memory), `--n-phi N` (points per ring of the angular grid, default 2 l_max + 2 since 21 Dec 2026: an
 even number keeps the parity of m exact for data with that symmetry; 2 l_max + 1 reproduces the earlier grid).
 
 Until the gate passes, treat the strain's slowly varying part (the offset of h₂₂ and the memory in h₂₀) from a

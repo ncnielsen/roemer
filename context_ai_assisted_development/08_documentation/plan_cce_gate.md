@@ -649,7 +649,7 @@ wrong-parity modes, both from t = 0 at r = 30: the late |h22| level and G4 chang
 record's high-l content nor its symmetry-violating content explains the r = 30 strain; the remaining suspects are
 the record's low-l content at r = 30 (junk, gauge, outer boundary) and the frame.
 
-### Results (02:35)
+### Results (02:20)
 
 **Option (B) on stage 0 (d776d14, t = 0), window [−50, 23] M (provisional):** G1 **pass**: rebuilt strain 8.6e-4
 (r = 30) and 5.4e-4 (r = 50), news 7.0e-5 and 1.3e-4; G2 **pass**: rebuilt strains r = 30 against 50 5.8e-4, news
@@ -672,3 +672,38 @@ does.
 
 **Next check, prediction first:** the record cut at the filter (`--l-record 14`, the natural default) gives G4 within
 [0.8, 1.2] at both radii as the cut at 12 does.
+
+**Record cut at the filter (02:27):** `--l-record 14`, t = 0: G4 **0.95 (r = 30) and 0.97 (r = 50)**, as predicted;
+the late level unchanged (4.4 and 2.1 times the reference's). Under option (B): G1 pass (rebuilt strain 7.1e-4 /
+5.4e-4, news 6.5e-5 / 1.3e-4), G2 pass, G4 pass; G3 reported only (r = 50's record ends 41 M after the peak). Made the
+default of `roemer cce` (the recorded modes up to l_filter; `--l-record` overrides), with the test
+`roemer_cce_uses_the_record_up_to_the_filter`; 19 CCE tests pass. Not re-run: stage 0's later start times with this
+default (the gate uses t = 0).
+
+### For the Author's point 4 (written 02:30)
+
+(a) **On option (B)'s measures** (provisional window [−50, +23] M): **G1, G2 and G4 pass** at both worldtubes
+(rebuilt strain ≤ 7.1e-4, news ≤ 1.3e-4 against the 1.0e-2 mark; worldtube independence 5.8e-4 / 8.4e-5; memory growth
+0.95 and 0.97 of the reference's). **G3 cannot be judged** on this record (r = 50 ends 41 M after the peak; on the
+shortened fit ω is +1.1 % / −2.8 %, γ −9.3 % / −2.7 %, so it would fail narrowly on ω at r = 50, on a 23 M fit).
+The window is provisional, so the gate is not decided.
+
+(b) **The raw-strain criteria: G4 yes, the late level no.** G4 compares the growth of h₂₀ across the merger; a fixed
+BMS transformation shifts h₂₀ by a constant, which cancels in the difference, and with the record cut at the filter
+G4 passes at both radii without any frame fixing. The late |h22| level does not: it is the size of a constant offset
+in h22 after the ringdown, and a supertranslation sets that offset freely (h → h + ð²α). The evidence that this is
+what we see: our two worldtubes differ by a nearly constant 0.065–0.09 in h22 over the whole window while their news
+agree to 8.4e-5, and the reference carries its own offset of 0.03 (its BMS frame, section 1). No change of the
+evolution can make two frames agree that are set by different first hypersurfaces; only frame fixing (option C:
+Ψ₀–Ψ₃ and a superrest-frame map) or comparing frame-independent quantities can. My recommendation: drop the late
+level from the rule as a pass mark, report it.
+
+(c) **The cheapest step that would settle CCE for 0.12:** stage A on our own RTX 4090,
+`studies/orbiting-binary/runs/binary_r1_cce_long.toml` (t_end 320, worldtubes 30 and 50, 4.2 GB, about 1.4 h, $0),
+then `roemer cce` from t = 0 with the new defaults (whole-state filter, volume Jacobian, even φ grid, record up to
+the filter) and the criterion under option (B) with G4 on the full window [−50, +80] M, G3 judged on [+10, +40], the
+late level reported. Prediction from the present data: G1, G2, G4 pass; G3 is the open question (the r = 30 fit
+already passes; r = 50 was −2.8 % in ω on a 23 M fit). If G3 fails at r = 50 only, the reduced claim would be: CCE
+verified for the news, the strain up to its BMS frame, and the memory, with r = 30 as the recommended worldtube for
+this grid (level 1, spacing 1; r = 50 sits on level 0 at spacing 2, which under-resolves the ringdown, as the stage 0
+news at r = 50 was already worse at the late times).

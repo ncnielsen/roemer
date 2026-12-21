@@ -62,6 +62,9 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   on the angles (an off-centre mass, a moving worldtube, any binary); every earlier test had a uniform R. New tests
   with known answers: `bouncing_black_hole_radiates_no_news` (SpECTRE's analytic worldtube; news 4.5e-2 before,
   2.0e-6 now) and `off_centre_schwarzschild_settles` (|h| changed 3.5 % per 20 M before, 0.09 % now).
+- `roemer cce` uses the worldtube record up to l_filter by default (`--l-record` overrides): the recorded modes above
+  the filter, which the filtered evolution cannot follow, spoiled the memory at r = 30 in the CCE gate (growth of h₂₀
+  across the merger 0.35 of the reference's; 0.95 with the cut). Test `roemer_cce_uses_the_record_up_to_the_filter`.
 - The angular grid of the characteristic evolution has 2 l_max + 2 points per ring (was 2 l_max + 1): aliasing no
   longer turns even m into odd m; outputs change slightly; `--n-phi` sets it.
 - `roemer cce` diagnostic options `--l-filter`, `--l-record`, `--n-phi` (an even number of points per ring keeps
