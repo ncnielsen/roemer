@@ -1,6 +1,6 @@
 //! Convergence on the GPU path (D30; convergence audit of 19 Dec 2026, gap 2): exact-solution problems run through
 //! the GPU code, each checking two things: the order of the error against the exact solution measured from the GPU
-//! runs, and that the GPU run equals the processor's bit for bit on the coarsest grid (so the processor's
+//! runs, and that the GPU run is computationally equivalent to the processor's (identical to the last bit) on the coarsest grid (so the processor's
 //! convergence tests cover the GPU kernels on these data, and the GPU's order is the processor's).
 //!
 //! - GC1: the Teukolsky (1982) ℓ = 2 wave on one box with the Sommerfeld band (`GpuRefinedTree` with one level),
@@ -116,7 +116,7 @@ fn teukolsky_on_gpu(layout: &dyn Fn() -> Vec<Vec<(Z4cGrid, [f64; 3])>>, h0: f64,
 }
 
 /// GC1: the Teukolsky wave on one box on the GPU, n = 25, 49 (half-width 3) to t = 0.5: order > 3.5, and the GPU
-/// equals the processor bit for bit at n = 25.
+/// is computationally equivalent to the processor at n = 25.
 #[test]
 fn gpu_teukolsky_wave_converges() {
     if !gpu_available() {
@@ -136,8 +136,8 @@ fn gpu_teukolsky_wave_converges() {
 }
 
 /// GC2: the Teukolsky wave through a refinement interface on the GPU: coarse half-width 4 at h0 = 0.25, 0.125, a fine
-/// box of half-width 1 at h0/2, to t = 1.5; the error within r ≤ 2.5 on both levels. Order > 3, and the GPU equals the
-/// processor bit for bit at h0 = 0.25.
+/// box of half-width 1 at h0/2, to t = 1.5; the error within r ≤ 2.5 on both levels. Order > 3, and the GPU is computationally equivalent
+/// to the processor at h0 = 0.25.
 #[test]
 fn gpu_teukolsky_wave_through_a_refinement_interface_converges() {
     if !gpu_available() {
@@ -210,7 +210,7 @@ fn m1_pulse_error(f: &FluidTree, t: f64) -> f64 {
 }
 
 /// GC3: the oblique free-streaming M1 pulse on the GPU, h = 0.1, 0.05, to t = 0.5: order > 1.3 (measured 1.48; 2 only
-/// asymptotically, see the module's notes), and the GPU equals the processor bit for bit at h = 0.1 (radiation, fluid and
+/// asymptotically, see the module's notes), and the GPU is computationally equivalent to the processor at h = 0.1 (radiation, fluid and
 /// spacetime of the box).
 #[test]
 fn gpu_m1_free_streaming_pulse_converges() {

@@ -86,7 +86,7 @@ impl Extension for MyStudy {
 ```
 
 Your runner is built on the library like any other program: the evolvers, matter, observers, checkpoints and the
-GPU backend are all available, and the GPU results stay equal to the processor's bit for bit.
+GPU backend are all available, and the GPU results stay computationally equivalent (identical to the last bit) to the processor's.
 
 ## Building a program with extensions
 
@@ -125,7 +125,7 @@ You might wonder why extensions are compiled into the program rather than loaded
 time. The reason is that Rust has no stable binary interface, so a separately compiled extension would have to
 match the program's compiler and every dependency exactly, and loading it would need unsafe code. Compiled in, an
 extension is checked by the compiler against the version of the software it is built with, costs nothing at run
-time, and keeps the guarantees of the rest of the code: GPU support and results that are identical bit for bit.
+time, and keeps the guarantees of the rest of the code: GPU support and computationally equivalent results.
 
 ## Keeping extensions working
 
@@ -283,7 +283,7 @@ its times:
 |---|---|
 | `has_every_step`, `every_step` | work at every step (before the observations), for example a flux accumulated in time |
 | `needs` | what a GPU run copies back on steps without observations, for that work (`Need::Level(l)`, or `Need::All`) |
-| `save`, `restore` | the observer's state (what it accumulated) in the checkpoint, so that a resumed run gives the same rows bit for bit |
+| `save`, `restore` | the observer's state (what it accumulated) in the checkpoint, so that a resumed run gives computationally equivalent rows |
 | `stop_request` | asked after the observations at every step: a reason ends the run cleanly, with `result` = "stopped at t = …: reason", the output written and the checkpoint removed |
 
 A stop condition (a lapse below zero outside every horizon, a constraint over its limit) is an observer whose

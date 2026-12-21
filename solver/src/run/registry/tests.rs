@@ -174,8 +174,8 @@ fn two_extensions_claiming_a_file_is_an_error() {
 }
 
 /// The fundamental fields through the registry: `noether` needs their initial data, `describe` names the field on the
-/// boxes, and a boson-star run with `chains_from` (one chain per star) stopped and resumed equals the straight run bit
-/// for bit.
+/// boxes, and a boson-star run with `chains_from` (one chain per star) stopped and resumed is
+/// computationally equivalent (identical to the last bit) to the straight run.
 #[test]
 fn boson_stars_through_the_registry() {
     let e = parse(&FLAT.replace("t_end = 1.0", "t_end = 1.0\n[[observe]]\nkind = \"noether\"\nevery = 0.5")).unwrap_err();

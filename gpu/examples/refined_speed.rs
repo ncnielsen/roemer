@@ -1,5 +1,5 @@
 //! Time per coarse step of a refined hierarchy on the processor and on the GPU, and a check that
-//! both agree bit for bit. Two punctures (Brill–Lindquist, separation 2) on nested cubes.
+//! both are computationally equivalent (identical to the last bit). Two punctures (Brill–Lindquist, separation 2) on nested cubes.
 //!
 //!     cargo run --release -p numerical-relativity-gpu --example refined_speed -- [n] [levels] [steps] [cpu|gpu|both]
 use numerical_relativity::mesh::refinement::{nested_cubes, Refined};

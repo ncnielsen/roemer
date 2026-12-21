@@ -1,6 +1,6 @@
 //! The relativistic perfect fluid on the GPU: [`GpuFluid`] on a fixed spacetime
-//! (Cowling) and [`GpuFluidZ4c`] coupled to Z4c, equal to `numerical_relativity::hydro::fluid3d::Fluid3d`
-//! and `FluidZ4c` bit for bit (kernels in `fluid.cu`, written line by line from the Rust).
+//! (Cowling) and [`GpuFluidZ4c`] coupled to Z4c, computationally equivalent to `numerical_relativity::hydro::fluid3d::Fluid3d`
+//! and `FluidZ4c` (identical to the last bit; kernels in `fluid.cu`, written line by line from the Rust).
 //!
 //! The coupling uses the matter interface of the Z4c kernels unchanged: the fluid's stress-energy
 //! (ρ, S_i, S_ij, S) is written into 11 extra fields of the GPU Z4c state before every right-hand
@@ -419,7 +419,7 @@ mod tests {
         a.iter().flatten().zip(b.iter().flatten()).fold((0, 0.0f64), |(c, m), (x, y)| (c + (x.to_bits() != y.to_bits()) as usize, m.max((x - y).abs())))
     }
 
-    /// GF1: the fluid on a fixed spacetime, GPU against the processor bit for bit.
+    /// GF1: the fluid on a fixed spacetime, GPU against the processor: computationally equivalent.
     #[test]
     fn gpu_fluid_cowling_matches_cpu() {
         if !gpu_available() {
@@ -441,7 +441,7 @@ mod tests {
         assert_eq!((du, dq), (0, 0));
     }
 
-    /// GF2: the fluid coupled to Z4c, GPU against the processor bit for bit (fluid and spacetime).
+    /// GF2: the fluid coupled to Z4c, GPU against the processor: computationally equivalent (fluid and spacetime).
     #[test]
     fn gpu_fluid_z4c_matches_cpu() {
         if !gpu_available() {
@@ -467,7 +467,7 @@ mod tests {
         assert_eq!((du, dq, dz), (0, 0, 0));
     }
     /// GF4: hydro-excision (the fluid held at the atmosphere where the lapse is low inside a radius), GPU against
-    /// the processor bit for bit, coupled to Z4c and on a fixed spacetime: the unstable star (central lapse 0.27)
+    /// the processor, computationally equivalent, coupled to Z4c and on a fixed spacetime: the unstable star (central lapse 0.27)
     /// with the excision lapse 0.6, first with no radius (nothing excised), then the radius 0.8 set during the
     /// run, so that it acts; both report that it acted.
     #[test]
@@ -557,8 +557,8 @@ pub(crate) mod scheme_tests {
 
     /// GF11: every fluid scheme (4 reconstructions × HLLE/HLLC × positivity limiter off/on) on one level, the
     /// standard star (its surface and atmosphere on the grid): on its fixed spacetime (Cowling) and, for one scheme
-    /// per reconstruction, coupled to Z4c, the GPU's fluid (and spacetime) after the steps equal the processor's bit
-    /// for bit.
+    /// per reconstruction, coupled to Z4c, the GPU's fluid (and spacetime) after the steps are computationally
+    /// equivalent to the processor's.
     #[test]
     fn gpu_fluid_schemes_match_cpu() {
         if !gpu_available() {
@@ -638,10 +638,10 @@ mod run_file_tests {
     use numerical_relativity::run::output::RunOutput;
     use numerical_relativity::run::runner::{run_with, RunOptions};
 
-    /// GF3: a star run file with `device = "gpu"` writes the same series as on the processor, bit for
-    /// bit, coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU. With tracers
+    /// GF3: a star run file with `device = "gpu"` writes series computationally equivalent to the processor's,
+    /// coupled and Cowling, also when stopped and resumed from a checkpoint on the GPU. With tracers
     /// (roadmap 5l): integrated on the processor from the state copied back at their steps, so their histories
-    /// are the same bit for bit too, every step and every third.
+    /// are computationally equivalent too, every step and every third.
     #[test]
     fn gpu_star_run_file_matches_cpu() {
         if !gpu_available() {

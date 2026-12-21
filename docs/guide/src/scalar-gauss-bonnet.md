@@ -88,64 +88,26 @@ area element is uniform in cos θ, so only the l = 0 part of the source contribu
 ⟨φ⟩ = λ ∫_{r₊}^∞ dr/Δ(r) ∫_{r₊}^r dr′ ½ ∫ (r′² + a² cos²θ) 𝒢(r′, θ) d cos θ,   Δ = r² − 2Mr + a²
 ```
 
-For a = 0 it is (11/6) λ/M²; for a = 0.7M it is 1.627 λ/M². A run with λ = 0.001M², a = 0.7M and h = 0.1M gives 1.613 λ/M² at 60M (−0.9 %), and one with h = 0.067M the same (−0.8 %).
+For a = 0 it is (11/6) λ/M²; for a = 0.7M it is 1.627 λ/M². A run at weak coupling (say λ = 0.001M²) should approach
+these values once the scalar has settled.
 
-## Comparison with a published result
+## Verification
 
-East & Ripley 2021, Fig. 2: the scalar averaged over the horizon against time, λ = 0.07M², from φ = 0 on a Kerr hole. They give
-no error bar; a tolerance of 2 % on the value at 100M was agreed before the runs. Their values were read off the figure's vector
-graphics.
+Validated against East & Ripley 2021 (Fig. 2: the scalar averaged over the horizon, λ = 0.07M², spins 0 and 0.7M),
+within the pass mark fixed before the runs but without an error bar. Results:
+[Beyond general relativity](https://numericalsolution.com/verification/beyond-gr.html). The tests are in
+`solver/src/spacetime/sgb/` (`cargo test --release -p numerical-relativity sgb::`).
 
-| Spin | h | ⟨φ⟩ at 100M | paper | difference | peak | paper | change of M | paper |
-|---|---|---|---|---|---|---|---|---|
-| 0 | 0.1M | 0.1299 | 0.1308 | −0.7 % | 0.1373 | 0.1381 | −0.0073 | −0.0066 |
-| 0 | 0.067M | 0.1304 | 0.1308 | −0.3 % | 0.1381 | 0.1381 | −0.0069 | −0.0066 |
-| 0.7M | 0.05M | 0.1162 | 0.1166 | −0.4 % | 0.1244 | 0.1244 | −0.0080 | −0.0088 |
+## What to check in your own run
 
-Without spin, at h = 0.1M, moving the zone and the excised sphere inwards (`[1.4, 1.8]`, radius 1.0) changed the scalar by 0.4 % at 24M.
-The result must not depend on where inside the horizon the coupling is switched off. At spin 0.7 that needs h = 0.05M
-(`switch_off` in Kerr–Schild radii; the horizon is at 1.714M):
-
-| h | ⟨φ⟩ at 60M, `[1.15, 1.5]` | `[1.2, 1.6]` | difference |
-|---|---|---|---|
-| 0.067M | 0.1173 | 0.1142 | −2.7 % |
-| 0.05M | 0.1160 | 0.1160 | +0.06 % |
-
-At h = 0.1M, 0.067M and 0.05M the first zone gives 0.1151, 0.1173 and 0.1160 at 60M: not a monotonic sequence, so no
-order of convergence and no error bar can be taken from it.
-
-## Growth of the shortest waves
-
-East & Ripley's Fig. 1 asks whether noise on flat space with a scalar wave (λ = 0.025 L²) grows faster on finer grids. The table gives the difference of
-∂_t g_ab between the grids L/256 and L/512 over its value at t = 0 (`gpu/examples/sgb_hyperbolicity.rs`); the paper does not state its dissipation.
-
-| Dissipation | harmonic gauge, t = L | t = 3L | modified gauge (0.2, 0.4), t = L | t = 3L |
-|---|---|---|---|---|
-| 0.1 | 0.880 | 1.764 | 7.45 | 2710 |
-| 0.2 | 0.607 | 0.961 | 0.817 | 1.020 |
-| 0.5 | 0.392 | 0.503 | 0.667 | 0.714 |
-| 1.0 | 0.291 | 0.330 | 0.569 | 0.570 |
-
-At 1.0 the paper's finding is reproduced: growth in harmonic gauge, practically none in the modified gauge. The paper's curves (read off its plot)
-lie lower, about 0.35 in the modified gauge at t = 3L, and fall slowly where ours stay level. At the default 0.5 a slow growth remains in the
-modified gauge. It comes from the differences at the shortest waves (see "More dissipation" above), not from the equations.
-
-## What the tests show
-
-Tests in `solver/src/spacetime/sgb/` (run with `cargo test --release -p numerical-relativity sgb::`):
-
-| Test | Result |
-|---|---|
-| The linear system against the metric and scalar equations written with generalized Kronecker deltas | equal to 2·10⁻¹⁰ |
-| The Bianchi identity of the Gauss–Bonnet terms | order 3.99 |
-| 𝒢 on Schwarzschild and Kerr | order 3.99, 4.00 |
-| λ = 0 and Ã = Â = 0: the generalized harmonic right-hand side | equal to 2·10⁻¹⁵ |
-| The gauge wave in the modified gauge | order 3.96, 3.99 |
-| The static scalar at weak coupling on an excised Schwarzschild hole, r > 2.5M | order 4.5 |
-| **The coupling on** (`coupled_system_self_converges_at_fourth_order`): self-convergence of the full system at λ = 0.002 L², a smooth horizonless lumpy metric (ε = 0.01 in every component, depending on x, y and t) with a scalar of amplitude 0.1 on the periodic unit square, to t = 0.5 L, n = 16, 32, 64; max \|𝒢\| ≈ 9 L⁻⁴ at t = 0 | solution: Q = 13.7, **order 3.78**; the coupling's part u(λ) − u(0) (size 1.0·10⁻³): Q = 13.3, **order 3.73** |
-| A run file end to end, and the files that are refused | passes |
-| A run stopped half-way and resumed | bit for bit the uninterrupted run |
-| GPU (SG1, SG2): an excised spinning hole, and a tree of three levels | bit for bit the processor's |
+- **The switch-off zone.** The result must not depend on where inside the horizon the coupling is switched off
+  (`switch_off`, in Kerr–Schild radii) or on the excision radius. Run twice with the zone moved inwards; at a = 0.7M
+  this needs h = 0.05M or finer.
+- **Convergence.** Compare at least two spacings. At a = 0.7M the values at three spacings need not approach a limit in
+  order, so an error bar cannot always be read off them.
+- **Dissipation.** On finer grids the shortest waves can grow (East & Ripley's Fig. 1; `gpu/examples/sgb_hyperbolicity.rs`
+  measures it). With dissipation 1.0 the modified gauge shows practically no growth; at the default 0.5 a slow growth
+  remains, from the differences at the shortest waves, not from the equations (see "More dissipation" above).
 
 ## Not yet
 

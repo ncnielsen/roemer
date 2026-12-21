@@ -1,7 +1,7 @@
 //! The generalized harmonic (GH) formulation on the GPU: [`GpuGhGrid`] steps one
 //! [`GhGrid`] (periodic, radiative or fixed band, with excision) and [`GpuGhTree`] a [`GhTree`] (Berger–Oliger
-//! refinement with the band filled and the children restricted on the device), each step on the card and equal to
-//! the processor's bit for bit (kernels in `gh.cu`: the processor's operations in its order, no fused multiply-add).
+//! refinement with the band filled and the children restricted on the device), each step on the card and computationally equivalent
+//! to the processor's (identical to the last bit; kernels in `gh.cu`: the processor's operations in its order, no fused multiply-add).
 //!
 //! What stays on the processor: the layout (moving a box, a new excision mask), done on the host tree and uploaded
 //! again (rare events: a box moves by a whole parent cell). The interpolation weights of the bands and the refill
@@ -245,7 +245,7 @@ fn packed(p: &GhParams, eps_ko: f64) -> [f64; 8] {
     v
 }
 
-/// One GH grid stepped on the GPU ([`GhGrid::step_rk4`] bit for bit).
+/// One GH grid stepped on the GPU (computationally equivalent to [`GhGrid::step_rk4`]).
 pub struct GpuGhGrid {
     gpu: Gpu,
     kr: Kernels,
@@ -308,7 +308,7 @@ struct DevNode {
     restriction: Option<Restriction>,
 }
 
-/// A GH refinement tree stepped on the GPU ([`GhTree::step`] bit for bit). Level 0's band evolves by its own
+/// A GH refinement tree stepped on the GPU (computationally equivalent to [`GhTree::step`]). Level 0's band evolves by its own
 /// condition (radiative, or fixed values left as they are).
 pub struct GpuGhTree {
     gpu: Gpu,
@@ -553,8 +553,8 @@ mod tests {
         assert_eq!(bad, 0, "{label}: {bad} of {} values differ", a.len());
     }
 
-    /// GH1: the gauge wave on the periodic channel (constraint damping on), 20 steps: the GPU equals the processor
-    /// bit for bit (right-hand side and state).
+    /// GH1: the gauge wave on the periodic channel (constraint damping on), 20 steps: the GPU is computationally equivalent
+    /// to the processor (right-hand side and state).
     #[test]
     fn gh1_gauge_wave_channel_bit_for_bit() {
         if !gpu_available() {
@@ -577,7 +577,7 @@ mod tests {
 
     /// GH2: a boosted, spinning Kerr–Schild black hole on a radiative cube with excision (one-sided stencils, and
     /// simple excision), constraint damping, the damped-wave gauge (the logarithm) and an advected source, 6 steps:
-    /// bit for bit.
+    /// computationally equivalent.
     #[test]
     fn gh2_excised_black_hole_bit_for_bit() {
         if !gpu_available() {
@@ -604,8 +604,8 @@ mod tests {
     }
 
     /// GH3: a refinement tree (three levels, the finest following nothing; excision on all) with a Schwarzschild
-    /// black hole, 3 coarse steps (bands from the parents, quadratic in time after the first, restriction): bit for
-    /// bit on every box.
+    /// black hole, 3 coarse steps (bands from the parents, quadratic in time after the first, restriction):
+    /// computationally equivalent on every box.
     #[test]
     fn gh3_tree_bit_for_bit() {
         if !gpu_available() {
@@ -642,7 +642,7 @@ mod tests {
         }
     }
 
-    /// GH4: GH2's hole and GH3's tree with the shift term and a copy reach of 3: bit for bit.
+    /// GH4: GH2's hole and GH3's tree with the shift term and a copy reach of 3: computationally equivalent.
     #[test]
     fn gh4_shift_term_bit_for_bit() {
         if !gpu_available() {

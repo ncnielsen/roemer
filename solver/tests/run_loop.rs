@@ -60,8 +60,8 @@ fn a_refined_resume_from_0_9_keeps_a_copy() {
 }
 
 /// `--from` for `name`: a branch with the same run file from the checkpoint at `step` writes the straight run's
-/// rows from the checkpoint's time on, bit for bit; a branch with another Courant factor runs to the end with its
-/// steps counted from the checkpoint's time.
+/// rows from the checkpoint's time on, computationally equivalent (identical to the last bit); a branch with another
+/// Courant factor runs to the end with its steps counted from the checkpoint's time.
 fn branch_equals_the_straight_run(name: &str, step: usize, series: &[&str]) {
     let c = case(name);
     let rf = numerical_relativity::run::runfile::parse(&c.text).unwrap();

@@ -1,6 +1,6 @@
 [package]
 name = "numerical-relativity-gpu"
-description = "GPU backend (CUDA and HIP) for Roemer, the numerical-relativity software: Z4c, mesh refinement and fluids on NVIDIA and AMD cards, also out-of-core, bit for bit equal to the CPU code"
+description = "GPU backend (CUDA and HIP) for Roemer, the numerical-relativity software: Z4c, mesh refinement and fluids on NVIDIA and AMD cards, also out-of-core, computationally equivalent to the CPU code (identical to the last bit)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -587,7 +587,8 @@ fn a_cell_faster_than_light_at_a_face_does_not_stop_the_run() {
 /// recovery where α < 0.2, the cap on |S|, the excision, a strong-field and a covered reset, a zeroed face flux,
 /// inflow through the outer boundary, a box moved), coupled to Z4c and in Cowling, each coarse step's change of the
 /// composite rest mass equals −outflow + Σ paths + regrid to round-off, and every path is counted. The counters only
-/// observe: the state is that of a run without them (the existing bit-for-bit tests).
+/// observe: the state is that of a run without them (the existing tests of computational equivalence, results identical
+/// to the last bit).
 ///
 /// With `failed_recovery = "keep_density"` (0.9.3) the same: the failures below `reset_below` are counted under
 /// `reset_below` with no rest mass (D kept, S and τ recomputed), and the budget closes as before.
@@ -730,8 +731,8 @@ fn a_tov_star_from_a_table_stays_in_equilibrium() {
 
 /// `failed_recovery = "keep_density"` with a tabulated EOS (0.10). The correction itself (`Valencia::kept_density`
 /// at the cell's Y_e): ρ = D/W with ε and p of the table at (ρ, T_atm, Y_e), the velocity from S and D; the cell
-/// that takes it keeps D bit for bit (the projection) and D Y_e (not written), its Y_e is D Y_e / D, its T the
-/// atmosphere's, and S and τ recomputed from its primitives give ρW = D again and τ raised.
+/// that takes it keeps D computationally equivalent (the projection) and D Y_e (not written), its Y_e is D Y_e / D, its
+/// T the atmosphere's, and S and τ recomputed from its primitives give ρW = D again and τ raised.
 ///
 /// Then the table star of `fluid_budget::scenario::table_tree` with three cells of |S| ten times τ + D below
 /// `reset_below` (Y_e 0.35), coupled and Cowling, four coarse steps: the rest-mass budget closes and `reset_below`

@@ -1,6 +1,6 @@
 //! Mesh refinement with several boxes per level on the GPU: [`GpuRefinedTree`] evolves a
-//! `numerical_relativity::mesh::refinement_tree::RefinedTree` on the graphics card, equal to the processor bit for
-//! bit, with the kernels of [`crate::refine`].
+//! `numerical_relativity::mesh::refinement_tree::RefinedTree` on the graphics card, computationally equivalent to the processor
+//! (identical to the last bit), with the kernels of [`crate::refine`].
 //!
 //! Every box is a [`GpuZ4c`] on one stream sharing the compiled Z4c kernels; the steps are those of
 //! `RefinedTree::step` (Berger–Oliger RK4, each box's band filled from its parent at every stage, children
@@ -13,8 +13,8 @@
 //! the processor objects: download, `RefinedTree::follow`, upload (the changed layout rebuilds the boxes).
 //!
 //! Adaptive refinement regrids through the processor as well (`RefinedStepper::regrid`'s default:
-//! download, `RefinedTree::regrid`, upload when the layout changed), so the GPU equals the processor bit for
-//! bit; stepping stays on the GPU.
+//! download, `RefinedTree::regrid`, upload when the layout changed), so the GPU is computationally equivalent to the
+//! processor; stepping stays on the GPU.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::refine::REFINE_SRC;
@@ -174,8 +174,8 @@ impl GpuRefinedTree {
         self.transfers.get()
     }
 
-    /// Move the boxes of levels `from`.. toward `target` as `r.follow_to(from, target)` does, equal to it bit
-    /// for bit. When boxes only shift (the common case), the data moves on the GPU (`shift_box`) and
+    /// Move the boxes of levels `from`.. toward `target` as `r.follow_to(from, target)` does, computationally
+    /// equivalent to it. When boxes only shift (the common case), the data moves on the GPU (`shift_box`) and
     /// `r` gets the new layout only (its fields are left stale; download before reading them). When boxes
     /// merge, everything goes through `r`: download, follow, upload. Returns whether anything moved.
     pub fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
@@ -447,7 +447,7 @@ mod tests {
 
     /// GR4: two chains of boxes (one per "puncture") with an asymmetric pulse; the points approach, the
     /// boxes follow and merge (level 1 first, then level 2) through the processor objects, with steps in
-    /// between. Every box equals the processor tree's bit for bit throughout.
+    /// between. Every box is computationally equivalent to the processor tree's throughout.
     #[test]
     fn gpu_tree_matches_cpu() {
         if !gpu_available() {
@@ -540,7 +540,7 @@ mod tests {
 
     /// GR5: two chains whose "punctures" wander in all three directions (up to two cells per move, diagonal
     /// moves, no merge): every move runs on the GPU (`GpuRefinedTree::follow`, kernel `rf_shift`) with no whole-state
-    /// transfer, and every box and time history equals the processor tree's bit for bit after every step.
+    /// transfer, and every box and time history is computationally equivalent to the processor tree's after every step.
     #[test]
     fn gpu_follow_moves_boxes_on_the_device() {
         if !gpu_available() {
@@ -581,7 +581,7 @@ mod tests {
     /// GR7: adaptive refinement (3d) on the GPU: a pulse whose tags (a user tagger, 7f) move across the grid
     /// and the χ/lapse criterion; every few steps the GPU state is regridded through the processor
     /// (`RefinedStepper::regrid`: download, `RefinedTree::regrid`, upload), boxes appear, move, split and merge,
-    /// and every box and time history equals the processor tree's bit for bit after every step.
+    /// and every box and time history is computationally equivalent to the processor tree's after every step.
     #[test]
     fn gpu_adaptive_regrid_matches_cpu() {
         use numerical_relativity::mesh::refinement_tree::{RefineCriterion, RegridSettings};
@@ -634,7 +634,7 @@ mod tests {
 
     /// GR6: GR4 through `GpuRefinedTree::follow`: the boxes shift on the GPU and the two follows that merge
     /// boxes (level 1, then level 2) go through the processor; a whole-state download and upload only for
-    /// those, and every value equals the processor tree's bit for bit throughout.
+    /// those, and every value is computationally equivalent to the processor tree's throughout.
     #[test]
     fn gpu_follow_with_merges_matches_cpu() {
         if !gpu_available() {
@@ -680,8 +680,8 @@ mod tests {
     /// GR11: electromagnetic fields on the tree. Two chains of boxes with Maxwell
     /// matter (`RefinedTree::puncture_layout_with`), a pulse in the metric and a field in every box; the boxes
     /// follow on the GPU, merge through the processor, and then regrid around a moving tag (new boxes, fields
-    /// interpolated from their parents). Every value, the six field components included, equals the processor
-    /// tree's bit for bit after every step.
+    /// interpolated from their parents). Every value, the six field components included, is computationally equivalent to
+    /// the processor tree's after every step.
     #[test]
     fn gpu_tree_maxwell_matches_cpu() {
         if !gpu_available() {
@@ -762,7 +762,7 @@ mod tests {
     }
 
     /// GR10 (roadmap 2g-b): GR6 with BSSN (`Formulation::Bssn`, the moving-puncture gauge): the boxes follow on the
-    /// GPU, merge through the processor, and every value equals the processor tree's bit for bit after every step.
+    /// GPU, merge through the processor, and every value is computationally equivalent to the processor tree's after every step.
     #[test]
     fn gpu_tree_bssn_matches_cpu() {
         if !gpu_available() {
@@ -806,7 +806,7 @@ mod tests {
     }
 
     /// GR11: the shift-weighted dissipation (`Z4cParams::ko_shift_weight` = 8/3, arXiv:2612.25040) on the refined
-    /// tree: every box equals the processor tree's bit for bit after each of 16 steps, and the weight changes the
+    /// tree: every box is computationally equivalent to the processor tree's after each of 16 steps, and the weight changes the
     /// result (the pulse has β ≠ 0).
     #[test]
     fn gpu_tree_shift_weighted_dissipation_matches_cpu() {

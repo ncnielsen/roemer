@@ -16,7 +16,8 @@
 //!   Ã_ij variant).
 //! - [`second_order`]: the realization-matched second-order reference (SM Eqs. S18–S20).
 //! - [`CosmoEvolver`]: Z4c/BSSN coupled to the fluid with classical RK4 on the periodic grid; the GPU crate repeats
-//!   every step bit for bit. Run files: `[initial_data] kind = "curvature_perturbation"` or `"flrw"` ([`run`]).
+//! every step, computationally equivalent (identical to the last bit). Run files: `[initial_data] kind =
+//! "curvature_perturbation"` or `"flrw"` ([`run`]).
 //!
 //! Units G = c = 1; the coordinate time τ is conformal time in the homogeneous limit (where α = a_ref).
 
@@ -241,7 +242,8 @@ impl CosmoEvolver {
     }
 }
 
-/// Something that evolves a [`CosmoEvolver`]'s state elsewhere (on the GPU), bit for bit as [`CosmoEvolver::step`].
+/// Something that evolves a [`CosmoEvolver`]'s state elsewhere (on the GPU), computationally equivalent to
+/// [`CosmoEvolver::step`].
 pub trait CosmoStepper {
     /// One RK4 step of size dt from time τ.
     fn step(&mut self, dt: f64, tau: f64) -> Result<(), String>;

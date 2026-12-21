@@ -156,15 +156,15 @@ for _ in 0..320 {
 
 How well does it work? A pulse crossing a refinement interface agrees with a uniform fine grid, converging
 at 4th order. Refinement also runs on the GPU (`[device] kind = "gpu"` in run files, or
-`numerical_relativity_gpu::refine::GpuRefined` in code), equal to the processor bit for bit and 40–50 times
+`numerical_relativity_gpu::refine::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor and 40–50 times
 faster than eight processor threads on an RTX 4090.
 
 For several black holes, you'll want boxes around each one, and that's what
 `numerical_relativity::mesh::refinement_tree::RefinedTree` does: it holds several boxes per level.
 `RefinedTree::puncture_layout` builds single boxes down to a chosen level and one chain of boxes per puncture
 below it, and `follow` moves each box toward the punctures it contains and merges boxes that would overlap.
-Stepping is the same Berger–Oliger scheme (a tree with one box per level steps to the same bits as `Refined`), and the
-GPU version `numerical_relativity_gpu::GpuRefinedTree` equals it bit for bit, merges included. On the GPU a box
+Stepping is the same Berger–Oliger scheme (a tree with one box per level is computationally equivalent to `Refined`), and the
+GPU version `numerical_relativity_gpu::GpuRefinedTree` is computationally equivalent to it, merges included. On the GPU a box
 that shifts is moved in GPU memory, with only the new layer filled from its parent; only the rare moves in which
 boxes merge copy the state to the processor and back. A pulse through
 two fine boxes converges to a uniform fine grid at third order.
@@ -201,7 +201,7 @@ A flat metric in distorted coordinates carried across the grid by a constant shi
 is followed by the regridded boxes with the error of a fixed box covering its whole path (converging at order 3.5
 like it, with 38% of its fine points); two Brill–Lindquist
 black holes get one box each on the finest level, merged into one as they approach. On the GPU the regrid goes
-through the processor (the state is copied there and back), so the results equal the processor's bit for bit.
+through the processor (the state is copied there and back), so the results are computationally equivalent to the processor's.
 
 ## Apparent horizons
 

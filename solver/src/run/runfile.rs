@@ -50,7 +50,7 @@
 //! kappa1 = 0.02
 //! kappa2 = 0.0
 //! [device]                 # where the run is computed: not part of the checkpoint identity
-//! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), bit for bit
+//! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), computationally equivalent
 //! # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 //! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 //! [checkpoint]             # optional; not part of the checkpoint identity
@@ -804,13 +804,13 @@ pub struct EvolutionSpec {
     pub prolongation_given: bool,
     /// GPU runs of stars on refinement trees (`[device] out_of_core = "auto"`, `memory_budget_gb`): the work arrays
     /// pooled and the coarse boxes in host memory when the tree does not fit the card ([`crate::run::residency`]). Not
-    /// part of the checkpoint identity (nor of this type's `Debug`): the results are the same bit for bit either way,
-    /// so a run may resume with or without it.
+    /// part of the checkpoint identity (nor of this type's `Debug`): the results are computationally equivalent
+    /// (identical to the last bit) either way, so a run may resume with or without it.
     pub gpu_memory: crate::run::residency::GpuMemory,
     /// `[checkpoint] keep_last`: a completed run keeps a checkpoint of its last step (at `t_end`), which a run file
     /// with a later `t_end` continues (`roemer run --from`; [`crate::run::drive::CkSpec::keep_last`]). Default false:
     /// the checkpoints are removed at the end. Not part of the checkpoint identity (nor of this type's `Debug`): the
-    /// results are the same bit for bit either way.
+    /// results are computationally equivalent either way.
     pub keep_last_checkpoint: bool,
 }
 

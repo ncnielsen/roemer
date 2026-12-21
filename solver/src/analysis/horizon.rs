@@ -112,9 +112,10 @@ fn ylm_norm_table() -> &'static [f64] {
     TABLE.get_or_init(|| (0..=NORM_TABLE_L).flat_map(|l| (0..=l).map(move |am| ylm_norm(l, am))).collect())
 }
 
-/// All real harmonics [`real_ylm`] with l ≤ `l_max` at one point, in (l, m) order, m = −l..l. Bit for bit the
-/// values of [`real_ylm`] (the same normalisation, the same Legendre recurrence and the same products, see
-/// `sphere::ylm`), but each recurrence is run once per m instead of once per (l, m).
+/// All real harmonics [`real_ylm`] with l ≤ `l_max` at one point, in (l, m) order, m = −l..l. Computationally
+/// equivalent (identical to the last bit) to the values of [`real_ylm`] (the same normalisation, the same Legendre
+/// recurrence and the same products, see `sphere::ylm`), but each recurrence is run once per m instead of once per
+/// (l, m).
 fn real_ylm_all(l_max: usize, theta: f64, phi: f64) -> Vec<f64> {
     let norms = (l_max <= NORM_TABLE_L).then(ylm_norm_table);
     let x = theta.cos();
@@ -175,7 +176,7 @@ type AdmPoint = ([f64; 6], [f64; 6], [[f64; 6]; 3]);
 /// 3-Ricci tensor R_ij), each computed once per grid point and kept for one search or diagnostic.
 /// A search evaluates the expansion at the same few thousand grid points near the surface hundreds of times;
 /// computing them again each time was most of the finder's cost. The cached values are those the grid gives,
-/// and they are interpolated in the same order as before, so every result is the same bit for bit.
+/// and they are interpolated in the same order as before, so every result is computationally equivalent.
 ///
 /// Use: [`prepare`](Self::prepare) the points about to be interpolated (computes the missing grid values in
 /// parallel), then interpolate with [`fields_at`](Self::fields_at) / [`fields_with_ricci_at`](Self::fields_with_ricci_at)
@@ -1384,7 +1385,8 @@ mod tests {
 
 
     /// Timing of the horizon observer's parts (roadmap 3v-f) at the resolutions of the R1 runs' finest levels,
-    /// and every reported number written to `NR_HORIZON_TIMING_OUT` (if set) for bit-for-bit comparisons.
+    /// and every reported number written to `NR_HORIZON_TIMING_OUT` (if set) for comparisons of computational
+    /// equivalence.
     #[test]
     #[ignore = "timing, a few minutes"]
     fn horizon_observer_timing() {
@@ -1465,7 +1467,8 @@ mod tests {
         }
     }
 
-    /// [`real_ylm_all`] gives the values of [`real_ylm`] bit for bit (the finder's results depend on it).
+    /// [`real_ylm_all`] gives values computationally equivalent to those of [`real_ylm`] (the finder's results depend
+    /// on it).
     #[test]
     fn all_real_harmonics_at_once_are_bit_identical() {
         for k in 0..200 {

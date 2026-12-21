@@ -35,9 +35,9 @@
 //! **Regrid**: the change of M when boxes move, merge or are rebuilt (`FluidTree::follow_to`), measured as M after
 //! minus M before.
 //!
-//! **Bit for bit on the GPU.** Every sum runs in a fixed order the GPU's kernels follow: per box, per path, rows
-//! over the last index, planes over the middle one, the box over the first ([`reduce_box`]); boxes folded into the
-//! run's total in (level, index) order at the end of each coarse step.
+//! **Computational equivalence on the GPU.** Every sum runs in a fixed order the GPU's kernels follow: per box, per
+//! path, rows over the last index, planes over the middle one, the box over the first ([`reduce_box`]); boxes folded
+//! into the run's total in (level, index) order at the end of each coarse step.
 
 /// What acted on a cell's recovery. `code()` is the value of the GPU's `PATH_` constants (0: nothing).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -159,7 +159,8 @@ impl FluidBudget {
         s
     }
 
-    /// The counters as text that reads back bit for bit ([`FluidBudget::parse`]), for checkpoints.
+    /// The counters as text that reads back to values computationally equivalent to them, identical to the last bit
+    /// ([`FluidBudget::parse`]), for checkpoints.
     pub fn to_text(&self) -> String {
         let mut v: Vec<String> = self.cells.iter().map(|c| c.to_string()).collect();
         v.extend(self.mass.iter().map(|m| format!("{:?}", m.to_bits())));

@@ -12,7 +12,8 @@
 //! copied back at those steps, see [`crate::hydro::tracers::TracerObserver::is_step`]).
 //! Imported data (`kind = "lorene"` or `"fuka"`) are tracked from the centres of `[[initial_data.star_centre]]`.
 //! Checkpoints hold the layout, every box's spacetime and time history, every box's conserved and primitive
-//! variables, the stars' positions and the output, so that a resumed run equals an uninterrupted one bit for bit.
+//! variables, the stars' positions and the output, so that a resumed run is computationally equivalent (identical to
+//! the last bit) to an uninterrupted one.
 
 use super::*;
 use crate::hydro::eos::Eos;

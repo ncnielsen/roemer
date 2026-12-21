@@ -19,7 +19,7 @@
 //!   windows = false         # a Windows worker (PowerShell over SSH); then `affinity` instead of `cpus`:
 //!   affinity = "0xFF000000" # CPU mask; with `nice` set the job runs at Idle priority
 //!   platform = "linux"      # optional: default "windows" for a Windows worker, else "linux"; workers
-//!                           # on one platform must give identical results bit for bit
+//!                           # on one platform must give computationally equivalent results (identical to the last bit)
 //!   ```
 //! - `jobs/<name>/job.toml`, its `inputs/`, its `state.toml`, and after collection `result/`.
 //!

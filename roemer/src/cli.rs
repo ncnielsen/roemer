@@ -95,7 +95,7 @@ enum Ahead {
 }
 
 /// An extension's `prepare` on its own thread, in a rayon pool as large as the caller's, so the parallel sums are split
-/// as in the run that would otherwise solve the data itself (the same results; with one thread, bit for bit).
+/// as in the run that would otherwise solve the data itself (the same results; with one thread, computationally equivalent, identical to the last bit).
 /// A pool that cannot be built means no preparation: the run then solves its data itself.
 fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads: usize) -> Option<Result<Prepared, String>> {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok()?;

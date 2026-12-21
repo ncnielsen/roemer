@@ -500,12 +500,12 @@ fn conformal(psi4: f64, alpha: f64) -> Metric {
 /// that is subluminal in its own metric (W = 100) is faster than light in the metric averaged to the face with its
 /// neighbour nearer the hole (√γ 41 against 60): every reconstruction falls back to the cell value, and the flux was
 /// NaN; now it is zero (BAM: "the numerical fluxes to zero whenever the velocity becomes larger than the speed of
-/// light", Thierfelder et al. 2011), for every scheme, and a subluminal face's flux is unchanged bit for bit.
-/// (2) Conserved variables that are not finite have no primitives: the recovery's cold fallback inside a collapse
-/// (α < 0.2) returned NaN primitives as a success, which reached the spacetime as its source; now an error.
-/// (3) The cold fallback's velocity is capped at W = 10 (IllinoisGRMHD's GAMMA_SPEED_LIMIT): a state with |S| ≥ τ + D
-/// got W ≈ 740 before (v^i = S^i/(τ + D + p), p = (Γ − 1) D 10⁻⁶), and a stress-energy D h W some 700 times its
-/// energy τ + D.
+/// light", Thierfelder et al. 2011), for every scheme, and a subluminal face's flux is unchanged, computationally
+/// equivalent (identical to the last bit). (2) Conserved variables that are not finite have no primitives: the
+/// recovery's cold fallback inside a collapse (α < 0.2) returned NaN primitives as a success, which reached the
+/// spacetime as its source; now an error. (3) The cold fallback's velocity is capped at W = 10 (IllinoisGRMHD's
+/// GAMMA_SPEED_LIMIT): a state with |S| ≥ τ + D got W ≈ 740 before (v^i = S^i/(τ + D + p), p = (Γ − 1) D 10⁻⁶), and a
+/// stress-energy D h W some 700 times its energy τ + D.
 #[test]
 fn faces_and_recoveries_next_to_a_young_black_hole_stay_finite() {
     let eos = gas(2.0);

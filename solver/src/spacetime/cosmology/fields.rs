@@ -220,9 +220,10 @@ mod tests {
 
     const RUN: &str = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.4\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
 
-    /// Field output changes nothing else of a run (every series bit for bit, the checkpoint's state too as the run goes
-    /// on from it), a stopped and resumed run writes the same files byte for byte, the plane is the volume's layer, and
-    /// the values are those of the state: δ averages to zero over the proper volume.
+    /// Field output changes nothing else of a run (every series computationally equivalent, identical to the last bit,
+    /// the checkpoint's state too as the run goes on from it), a stopped and resumed run writes the same files byte for
+    /// byte, the plane is the volume's layer, and the values are those of the state: δ averages to zero over the proper
+    /// volume.
     #[test]
     fn output_changes_nothing_and_resumes() {
         let dir = std::env::temp_dir().join(format!("nr_cosmo_fields_{}", std::process::id()));

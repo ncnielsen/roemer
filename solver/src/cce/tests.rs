@@ -282,8 +282,8 @@ fn teukolsky_record(amp: f64, dir: &std::path::Path) -> std::path::PathBuf {
 }
 
 /// `roemer cce --t-start T`: the evolution starts at the first recorded sample at or after T. Without the option, or
-/// with T at the record's start, the output is the same bit for bit as before the option (the default path is
-/// unchanged); a later T starts the output at that sample.
+/// with T at the record's start, the output is computationally equivalent (identical to the last bit) to that before
+/// the option (the default path is unchanged); a later T starts the output at that sample.
 #[test]
 fn roemer_cce_t_start() {
     use super::cli::start_time;

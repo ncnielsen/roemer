@@ -90,7 +90,7 @@ was stopped (or moved with `migrate`) continues where it was, so you can take a 
 ## Checking results on a second machine
 
 A run can be done twice, on two different workers, and the two results compared value by
-value. On one platform the software's results are identical bit for bit (the GPU equals the processor, a resumed
+value. On one platform the software's results are computationally equivalent, identical to the last bit (the GPU equals the processor, a resumed
 run equals a straight one), so a duplicate that differs points at a faulty machine, a broken installation or a
 bug. Between operating systems the maths library can differ in the last bits (the initial data of one run
 file on Linux and on Windows differ there), and the comparison says so instead of calling it an error.
@@ -107,7 +107,7 @@ verify_tolerance = 1e-9     # optional: the round-off allowed between platforms 
 roemer cluster verify NAME [MINUTES]          # a duplicate for a job added without `verify`
 roemer cluster verify NAME [MINUTES] --from-checkpoint   # from the running job's latest checkpoint
 roemer cluster compare NAME                   # compare again (after a retry, or by hand)
-roemer cluster compare DIR DIR                # any two result folders, bit for bit
+roemer cluster compare DIR DIR                # any two result folders, for computational equivalence
 ```
 
 The duplicate `NAME.verify` is an ordinary job: it never runs on the worker of its job, and it appears in
@@ -133,7 +133,7 @@ not the logs, not the HDF5 attributes (they hold the timing). CSV columns with w
 
 | Verdict | Meaning |
 |---|---|
-| identical | every compared value equal bit for bit |
+| identical | every compared value computationally equivalent |
 | round-off | the workers are on different platforms and every difference is at most `verify_tolerance` (default 10⁻⁹) times the largest magnitude in its column: the maths library, not the run |
 | differs | any difference on one platform; between platforms a larger one; or a missing file or series, other columns, another number of rows, another exit code |
 | inconclusive | nothing to compare yet (a segment stopped before its first output) |

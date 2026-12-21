@@ -29,5 +29,5 @@
 - [Cosmology: curvature perturbations and their gravitational waves](cosmology.md)
 - [Waveforms at null infinity: Cauchy-characteristic extraction](null-infinity.md)
 - [Hyperboloidal slices (experimental)](hyperboloidal.md)
-- [What the tests guarantee](validation.md)
+- [Running the tests](validation.md)
 - [Reproducing the study](reproducing.md)

@@ -9,9 +9,9 @@
 //! slopes, for every component (D Y_e too); where one still fails, all take the parent's value; and where one fails even
 //! with that, all go back to their minmod values. Either way the eight
 //! children average to the parent, so conservation holds cell by cell, and where every child recovers (every smooth
-//! flow) nothing changes, bit for bit. The parent's state can lack primitives too, in the child's metric: a thin, cold
-//! surface with no energy to spare. Then no step gives primitives to every child, and the minmod values
-//! are left to the recovery's own rules.
+//! flow) nothing changes: the results are computationally equivalent (identical to the last bit). The parent's state
+//! can lack primitives too, in the child's metric: a thin, cold surface with no energy to spare. Then no step gives
+//! primitives to every child, and the minmod values are left to the recovery's own rules.
 //!
 //! The metric and the magnetic field are those of the state just filled, so what is tried here is what the next recovery
 //! does; the pressure's first guess is the child's last one. The GPU's kernels

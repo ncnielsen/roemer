@@ -8,7 +8,7 @@
 //! from its parameter list that runs all its threads (blocks in parallel with OpenMP, `NR_EMULATE_THREADS`
 //! threads, default 4; the threads of a block in order). Everything else of the crate (host code, buffers, launch
 //! order) is the code that runs on a card, so a GPU test passed with `--features emulate` checks the kernels'
-//! arithmetic and the host code's sequence against the processor's Rust, bit for bit. What it cannot check: the
+//! arithmetic and the host code's sequence against the processor's Rust, requiring computationally equivalent results (identical to the last bit). What it cannot check: the
 //! device compilers themselves (NVRTC, hipRTC), and races that only real parallel threads expose.
 
 use std::ffi::c_void;

@@ -13,7 +13,7 @@ Everything about Roemer is documented once, on the website, and this file links 
 |---|---|
 | Features, status, comparison with other codes, the crates, how to cite, releases | [Software](https://numericalsolution.com/software.html) |
 | Installation, first run, run files, outputs, the library, your own matter, GPU, design | [Docs](https://numericalsolution.com/docs/index.html) (source: `docs/guide/`) |
-| Tests, CPU = GPU bit for bit, standard benchmarks, known failures | [Verification](https://numericalsolution.com/verification.html) |
+| Tests, CPU and GPU computationally equivalent, standard benchmarks, known failures | [Independent Verification](https://numericalsolution.com/verification.html) |
 | Studies done with the software | [Studies](https://numericalsolution.com/studies.html) |
 | What comes next | [Roadmap](https://numericalsolution.com/roadmap.html) |
 | Every change | [`CHANGELOG.md`](https://github.com/ncnielsen/roemer/blob/main/CHANGELOG.md) |

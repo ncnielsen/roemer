@@ -2,18 +2,16 @@
 
 A complex scalar field is built-in matter, and boson stars, its self-gravitating
 equilibrium solutions, are a kind of initial data: single stars, boosted stars and binaries, on the processor
-and on the graphics card (bit for bit). The run-file kind `boson_star` and the observer `noether` are entries of the
+and on the graphics card (computationally equivalent, identical to the last bit). The run-file kind `boson_star` and the observer `noether` are entries of the
 run-file registry, built in ([Extending the software](extensions.md#built-in-pieces-with-build-functions-boson-and-proca-stars)).
 
-> **Known limitation.** Collisions of boson stars are not validated. Refinement boxes follow punctures and neutron stars but
-> not boson stars, so a moving boson star leaves its finest boxes: a head-on collision at half the published run's resolution
-> stopped at t = 158 of 400 for that reason. No comparison with the published run has been made. What has been tested of boson
-> stars is their equilibrium and the field equations.
+> **Known limitation.** Collisions of boson stars are not validated: no comparison with a published run has been made
+> yet. What is validated is the equilibrium of the stars and the field equations
+> ([Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
 
-**Tracking (0.13).** With `[grid.chains]` each star is tracked, and its boxes follow it as boxes follow punctures,
+**Tracking.** With `[grid.chains]` each star is tracked, and its boxes follow it as boxes follow punctures,
 merging when the stars meet. The star's position is the centroid of |φ|² on the common region, the level below the
 chains, where every point counts for the nearest star. The `track` observer writes the positions (`x1 y1 z1` …).
-Before 0.13 the boxes stayed where they were built.
 
 ## Conventions
 
@@ -50,22 +48,12 @@ system in polar-areal coordinates (Helfer et al. eqs. 21–29, L&P eqs. 34–36)
 (no node), continues the field by its exponential tail beyond the radius where the shooting solutions separate,
 and gives the ADM mass M, the boson number N, the frequency ω (lapse → 1 at infinity), the areal radius r₉₉ holding
 99 % of the mass, the compactness max m(r)/r, and the profile in isotropic coordinates (Helfer et al. eqs. 31–34).
-Compared with the published numbers (tests `boson_star::tests`):
+The masses and frequencies agree with the published stars of Helfer et al. and Evstafyeva et al. 2023 (tests
+`boson_star::tests`; the comparison: [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
 
-| model | quantity | here | published |
-|---|---|---|---|
-| mini, A_ctr = 0.0124 (Helfer et al. Table 1) | M, ω, r₉₉, max m/r | 0.39502, 0.97073, 22.310, 0.0249 | 0.395, 0.971, 22.31, 0.0249 |
-| solitonic σ₀ = 0.2, A_ctr = 0.17 (Helfer et al. Table 1; S-170 of Evstafyeva et al. 2023) | M, ω, r₉₉, max m/r | 0.71306, 0.43916, 3.972, 0.2217 | 0.7134, 0.4392, 3.97, 0.222 |
-| solitonic, A_ctr = 0.16 / 0.147 / 0.1 (Evstafyeva et al. Table 1) | M | 0.53657 / 0.36083 / 0.26992 | 0.5368 / 0.3606 / 0.2701 |
-| mini, the most massive star (L&P sec. 2.4) | M_max | 0.6330 | 0.633 |
-| ... at | √(4π) A_ctr (L&P's σ, eq. 45), A_ctr | 0.2711, 0.0765 | ≈ 0.27 (Seidel & Suen 1990) |
-| ... its | ω, N, r₉₉ | 0.8530, 0.6530, 7.86 | 0.853, 0.653, 7.86 (arXiv:2404.07257, Table 2) |
-
-The published values are themselves numerical; the tests hold mass and frequency to 0.1 %, r₉₉ to 0.01 and the
-compactness to 0.001, and the solve is converged in its radial step to 10⁻¹⁰. One remark on the sources: in the
-polar-areal system the radial-pressure term of Φ′ carries the factor X² = (1 − 2m/r)⁻¹ (as in L&P eq. 35 and
+One remark on the sources: in the polar-areal system the radial-pressure term of Φ′ carries the factor X² = (1 − 2m/r)⁻¹ (as in L&P eq. 35 and
 the Tolman–Oppenheimer–Volkoff form Φ′ = (m + 4πr³p)/(r(r − 2m))). Read without it, Helfer et al.'s eq. 25
-gives other stars (the solitonic model above with M = 1.05 instead of 0.713); with it, their Table 1 comes out.
+gives other stars (the solitonic model σ₀ = 0.2, A_ctr = 0.17 with M = 1.05 instead of 0.713); with it, their Table 1 comes out.
 
 The stable branch lies at amplitudes below the maximum mass, the unstable branch above it.
 
@@ -95,7 +83,7 @@ every = 1.0
 
 Every box of the run carries the field; boxes that move, merge or are regridded keep it. A single star starts with
 its own lapse and shift (the boosted ones for a moving star); several stars start with α = (det γ)^(−1/6) and β = 0,
-as in Helfer et al. `[device] kind = "gpu"` runs them on the graphics card with the same results to the last bit.
+as in Helfer et al. `[device] kind = "gpu"` runs them on the graphics card with computationally equivalent results.
 
 ## Binaries: the adjusted superposition
 

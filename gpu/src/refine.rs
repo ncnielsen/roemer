@@ -1,6 +1,6 @@
 //! Mesh refinement on the GPU: [`GpuRefined`] evolves the levels of a
-//! `numerical_relativity::mesh::refinement::Refined` hierarchy on the graphics card, equal to the processor
-//! bit for bit (kernels in `refine.cu`).
+//! `numerical_relativity::mesh::refinement::Refined` hierarchy on the graphics card, computationally equivalent to the
+//! processor (identical to the last bit; kernels in `refine.cu`).
 //!
 //! Every level is a [`GpuZ4c`] on one stream, sharing the compiled Z4c kernels: level 0 with its outer
 //! (Sommerfeld/NewRad) boundary, finer levels with the interior right-hand side only (their band is
@@ -310,7 +310,7 @@ mod tests {
 
     /// GR1: three levels, the coarsest with the NewRad boundary; a pulse through both interfaces; the
     /// finest two boxes moved (follow) every third step; a stop and resume through the processor
-    /// objects. Every level equals the processor's bit for bit, and so do the origins.
+    /// objects. Every level is computationally equivalent to the processor's, and so are the origins.
     #[test]
     fn gpu_refined_matches_cpu() {
         if !gpu_available() {
@@ -361,7 +361,7 @@ mod run_file_tests {
     use numerical_relativity::run::runner::{run_with, RunOptions};
 
     /// GR2: a black-hole run file with every observer (constraints, horizon, track, adm, psi4 with its
-    /// flux) and `device = "gpu"` writes the same series as on the processor, bit for bit, also when
+    /// flux) and `device = "gpu"` writes series computationally equivalent to the processor's, also when
     /// stopped and resumed.
     #[test]
     fn gpu_puncture_run_file_matches_cpu() {
@@ -445,7 +445,7 @@ mod follow_tests {
     use numerical_relativity::run::runner::{run_with, RunOptions};
 
     /// GR3: boxes that follow a puncture placed off their centre (`follow = 1`): the processor and the
-    /// GPU write the same series, bit for bit; the horizon is found around the moved boxes.
+    /// GPU write computationally equivalent series; the horizon is found around the moved boxes.
     #[test]
     fn gpu_follow_run_file_matches_cpu() {
         if !gpu_available() {
@@ -504,7 +504,7 @@ r_out = 2.2
     }
 
     /// GR8: an adaptive binary from a run file (`[grid.adaptive]`, roadmap 3d): the GPU regrids through
-    /// the processor and writes the same series as the processor, bit for bit.
+    /// the processor and writes series computationally equivalent to the processor's.
     #[test]
     fn gpu_adaptive_run_file_matches_cpu() {
         if !gpu_available() {

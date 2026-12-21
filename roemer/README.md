@@ -4,7 +4,7 @@
 
 **Roemer** is open-source numerical-relativity software in Rust. It solves Einstein's equations for black holes,
 neutron stars and gravitational waves, on the processor or on an NVIDIA or AMD graphics card, and every GPU result
-is checked against the processor to the last bit.
+is checked to be computationally equivalent to the processor's (identical to the last bit).
 
 This crate is the program `roemer`. You describe a simulation in a short TOML file; `roemer` checks it, runs it and
 writes one HDF5 file with the results. Website, guide and studies: <https://numericalsolution.com>.
