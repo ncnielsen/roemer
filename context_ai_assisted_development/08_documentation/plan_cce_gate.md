@@ -483,3 +483,22 @@ then (2) and (3). If none of them is it, compare with SpECTRE's standalone CCE o
 `AnalyticTestCharacteristicExtract` executable has a boosted and an off-centre-capable Schwarzschild, read only, to
 be run by the main session if the Author agrees). The gate verdict stands as failed until then; option (B)'s
 news-based measures are unaffected by this defect (the news agreed to 1e-4 in the first comparison).
+
+## 11. Candidates 1–3 for the second defect (decided 21 Dec 2026). Predictions before the runs
+
+Test bed: `off_centre_schwarzschild_long` (d = 0.5M, R = 10M, l_max 10, 8 radial points, du 0.5), to u = 200; the
+monitored quantity is the l ≥ 2 change of ů − û per 20 M, which falls to 2.4e-3 at u ≈ 70 and then grows again
+(4.6e-3 at u = 190), and |h|.
+
+1. **Time discretisation and the per-point time interpolation of the output.** The l ≥ 2 part of ů is read from the
+   evolved state, not through `scri_modes`, so the output's interpolation cannot cause its regrowth; it can only
+   change |h|. Prediction: 4-, 8- and 12-point interpolation give |h| within 1 % of each other, and du 0.25 changes the
+   late l ≥ 2 rate by less than 10 %: not the cause.
+2. **The conformal factor ω.** SpECTRE computes ω from the Jacobian alone too (`GaugeTransformBoundaryData.cpp` line
+   767, ω = ½ √(|d|² − |c|²)), so this is not a difference from the reference implementation. What can still be
+   wrong is that the angular flow does not stop: prediction, from the 30 M instrumentation: U⁽⁰⁾'s l = 1 part does not
+   decay to zero but settles at a small constant, and ω's l = 1 part grows linearly with it; then the frame's boost
+   keeps increasing and the l ≥ 2 rate (∝ boost²) grows, which is the regrowth.
+3. **The first hypersurface.** Prediction: a different ansatz (J linear in 1 − y, matching J but not ∂_r J at the
+   worldtube) changes the early transient but not the late regrowth rate by more than 20 %, if candidate 2's residual
+   flow is driven by the worldtube data rather than by the initial J.
