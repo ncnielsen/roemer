@@ -14,7 +14,7 @@ memory from the news, superradiance round a spinning black hole, and hyperboloid
 **One validation failed.** The memory output misses two of the marks fixed before its code was written (17 % against
 5 % in the balance law at r = 30; 0.9498 against 0.95 at r = 50), so it ships as experimental, and so does superradiance
 (its growth rate is 7.3 % from the published value, 5 % allowed). Both are explained under **Known limitations**.
-The boson-star head-on collision is run as a step at half the paper's resolution, not as the paper's test.
+The boson-star head-on collision is not in this release: refinement boxes do not follow boson stars.
 
 Run files and checkpoints of 0.11 need no change.
 
@@ -47,11 +47,11 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   Proca test field on a fixed Kerr background, run by a program (`gpu/examples/superradiance.rs`), not from a run file.
 - **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the processor, without a
   run file, not coupled to Einstein's equations.
-- **The boson-star head-on collision is a step, not the paper's test.** It runs at a finest spacing of M/11.5, half the resolution
-  of Helfer et al. 2021's coarsest (M/22.9); the paper's resolution needs about 64 GB, more than the 24 GB card it ran on. Its marks,
-  fixed before the run: a horizon at the merger (m_irr reported against 0.99 M), the boson number within 1 % of its start until the
-  merger, the radiated energy reported against the paper's Fig. 6 (6.280 × 10⁻⁴ M).
-  BOSON-STAR RESULT: TO FILL
+- **Refinement boxes do not follow boson stars.** Moving boxes (`[grid] follow`, `[grid.chains]`) follow punctures and, for
+  neutron stars (`tov`, `stars`, LORENE and FUKA data), the stars' centres of rest mass; boson-star data has neither, so its boxes stay
+  where they start and a moving boson star leaves its finest boxes. A head-on collision of boson stars at a finest spacing of M/11.5
+  (half the resolution of Helfer et al. 2021's coarsest) stopped at t = 158 for this reason; the collision is not validated, and no
+  run of it belongs to this release. The published run's resolution (M/22.9) would need about 64 GB of memory.
 - **Black-hole excision works for holes at rest only.** Simple excision makes time derivatives wrong for a moving hole, and
   such runs blow up on fine grids: at v = 0.1 a run stops with non-finite values at t = 39M on a spacing of 0.2M and at
   15M on 0.1M; at v = 0.02 it stops at 49M on 0.1M. `roemer run` and `roemer check` warn about a hole with a velocity. Binary
@@ -70,7 +70,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
   fall-back. What falls back is still not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card, and what did not.** RESULT: TO FILL (the release's GPU suite with the ignored tests, among them SR1 and
+- **What ran on a real card, and what did not.** RESULT: TO FILL (on main 62452c1: the release's GPU suite with the ignored tests, among them SR1 and
   GF36, and the golden runs on the RTX 4090; the release integration test, log `benchmarks/regression/logs/release_0.12.0.log`). None of
   the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu` has run on an AMD card.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program

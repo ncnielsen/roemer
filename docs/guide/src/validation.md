@@ -66,7 +66,7 @@ This section says what does not work, what failed, and what has not been tested.
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
   fall-back ([Fluids](fluids.md)). What falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card, and what did not.** RESULT: TO FILL (the GPU suite with the ignored tests and the golden runs on an RTX 4090,
+- **What ran on a real card, and what did not.** RESULT: TO FILL (on git 62452c1: the GPU suite with the ignored tests and the golden runs on an RTX 4090,
   with the number of tests, the commit and the date). None of the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu`
   has run on an AMD card. The fall-back's last step has no test on AMD either.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program
@@ -75,9 +75,10 @@ This section says what does not work, what failed, and what has not been tested.
   (arXiv:2605.30548) merges too late (G2: 18.85 ms, 17.6 ± 0.5 ms allowed), and its magnetic energy is too small (G4: it grows by ×2.8, at least ×4
   asked; 1.2 × 10⁴⁹ erg at 4 ms, 0.7–6 × 10⁵⁰ asked). A rerun with the initial field's cut-off that gives the paper's peak field fails both
   again, G4 more narrowly. Do not rely on the magnetic energy or the merger time of a merger.
-- **Collisions of boson stars are not validated against the paper.** The head-on collision runs at half the resolution of the published
-  run's coarsest grid; the paper's resolution needs about 64 GB of memory ([Boson stars](boson-stars.md)).
-  BOSON-STAR RESULT: TO FILL
+- **Refinement boxes do not follow boson stars, and collisions of boson stars are not validated.** Moving boxes (`[grid] follow`,
+  `[grid.chains]`) follow punctures and the centres of rest mass of neutron stars (`tov`, `stars`, LORENE and FUKA data); boson-star
+  data has neither, so a moving boson star leaves its finest boxes. A head-on collision at a finest spacing of M/11.5 stopped at
+  t = 158 for this reason ([Boson stars](boson-stars.md)).
 
 <a id="known-limitations-of-release-010"></a>
 

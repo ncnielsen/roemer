@@ -12,8 +12,8 @@ cited from the file or commit it comes from. Places that need the card or a run 
 - **D30**: convergence tests on problems with known answers for the version's new modules: for 0.12 CCE, the memory output,
   hyperboloidal slices, superradiance, the cosmology `fields` observer (output only, no new numerics).
 - **D33**: each new physics element validated against a published paper: CCE → SXS:BBH_ExtCCE:0001; memory → Mitman et al.
-  2021 (arXiv:2011.01309) with the same reference; superradiance → Dolan 2018 Table I; boson-star head-on → Helfer et al. 2021
-  (arXiv:2108.11995). Hyperboloidal: a known answer only (experimental, no paper check claimed).
+  2021 (arXiv:2011.01309) with the same reference; superradiance → Dolan 2018 Table I. (The boson-star head-on, Helfer et al. 2021,
+  is not in 0.12: see below.) Hyperboloidal: a known answer only (experimental, no paper check claimed).
 - **D42**: runs planned around their question, stopping rules and marks fixed beforehand.
 - 0.12's open decisions were pre-accepted by the Author (a9e72d6): an element that fails its marks ships as **experimental** with
   its result stated (superradiance dd2dd1f/d36c619; memory 605ee5b).
@@ -28,7 +28,7 @@ cited from the file or commit it comes from. Places that need the card or a run 
 | Superradiance (`fields::superradiance`) | (prototype; no convergence order asserted) | Dolan 2018: frequency +0.002 % (0.5 % mark: pass); growth rate **−7.3 % (5 % mark: missed)** | SR1 bit for bit (emulated); on the card: `TO FILL` | **ships EXPERIMENTAL** |
 | Hyperboloidal (`spacetime::hyperboloidal`) | exact wave at null infinity, 100/200/400 intervals: orders 3.98, 4.00 | none claimed | processor only | **experimental**, met as a known-answer module |
 | Cosmology `fields` | output only (no numerics change; every other series unchanged) | — | GF36 byte for byte (emulated); on the card: `TO FILL` | met (emulated) |
-| Boson-star head-on | — | step at M/11.5 (plan `plan_head_on_0.12.md` on `feat/boson-head-on`, 3266463): marks below | — | `TO FILL` |
+| Boson-star head-on | — | **not run in 0.12**: the M/11.5 step stopped at t = 158 (boxes do not follow boson stars) | — | moved to 0.13 (tracking), a known limitation |
 
 ## CCE: the D33 check (PASSED)
 
@@ -81,21 +81,15 @@ Dolan 2018 (arXiv:1806.01604) Table I, spin 0.99M, Mμ = 0.4, m = 1, finest spac
 grid cannot be used yet. Pass marks approved beforehand (8a37a94, 6c088db). Shipped experimental by the pre-accepted recommendation
 (dd2dd1f, d36c619).
 
-## Boson-star head-on (step at half the paper's resolution)
+## Boson-star head-on: NOT RUN in 0.12
 
-Plan `benchmarks/runs/boson_stars/plan_head_on_0.12.md` (branch `feat/boson-head-on`, 3266463, marks fixed before any run). The paper's
-coarsest spacing M/22.9 needs about 64 GB (27.8 M points; chains force large boxes): it does not fit the 24 GB card. 0.12 ships the run
-at M/11.5 (`head_on_soli_adjusted_m11.toml`, 10.0 M points, about 23.1 GB) as a step, not as the paper's test (decided 21 Dec 06:01).
-
-| Mark (fixed before the run) | Result |
-|---|---|
-| Horizon found at the merger; m_irr reported against 0.99 M (no pass mark at this resolution) | `TO FILL` |
-| Boson number within 1 % of its start until the merger | `TO FILL` |
-| E_rad reported against 6.280e-4 M (Fig. 6 digitised; no pass mark at this resolution) | `TO FILL` |
-| Film (D40) | `TO FILL` |
-| Time per unit on the RTX 4090; cost of M/22.9 on an 80 GB card | `TO FILL` |
-
-BOSON-STAR RESULT: TO FILL (also in `CHANGELOG.md` and `docs/guide/src/validation.md`).
+Plan `benchmarks/runs/boson_stars/plan_head_on_0.12.md` (branch `feat/boson-head-on`, 3266463, marks fixed before any run): a step at
+M/11.5 on the RTX 4090 (the paper's M/22.9 needs about 64 GB). The step **stopped at t = 158**: the refinement boxes do not follow
+boson stars. Moving boxes (`[grid] follow`, `[grid.chains]`) follow the tracked punctures, else the stars' centres of rest mass for
+neutron-star data (`RunFile::follow_positions` → `puncture_positions` / `star_positions`: `tov`, `stars`, LORENE, FUKA; checked in
+`solver/src/run/runfile.rs`); boson-star data (a registry entry) has neither, so the stars left their finest boxes. None of the step's
+marks was judged. 0.12 states this as a known limitation (changelog, guide) and makes no claim that the head-on was run; tracking of
+boson stars is 0.13's work (coordinator, d1d0be1 on main).
 
 ## Release tests
 
@@ -103,7 +97,7 @@ BOSON-STAR RESULT: TO FILL (also in `CHANGELOG.md` and `docs/guide/src/validatio
 |---|---|---|---|---|
 | 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.12` | iconia (32 threads, GPU hidden) | `TO FILL` (main at ffbe6b6: CPU 734, GPU emulated 136, 0 failed) |
 | 2 | Workspace build without warnings; `cargo test --workspace --release` (CPU, GPU hidden); doc tests | see the checklist, section 2 | laptop, 4 threads | **(today)** see below |
-| 3 | GPU suite on the card with the ignored tests (SR1, GF36, GH1–GH4, SG1–SG2, GF31–GF34 among them) | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090, nothing else on the card | `TO FILL` |
+| 3 | GPU suite on the card with the ignored tests (SR1, GF36, GH1–GH4, SG1–SG2, GF31–GF34 among them), on main 62452c1 | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090, nothing else on the card | `TO FILL` |
 | 4 | Golden runs on the card | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | `TO FILL` |
 | 5 | Release integration test (17 quantities: binary R1, star collapse, head-on) | `benchmarks/regression/run.sh` | RTX 4090 | `TO FILL` (0.11.0: 17/17) |
 | 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(today)** see below |
@@ -116,7 +110,6 @@ kernels are byte for byte those of 0.11.0. No changed default touches the integr
 
 ## Decisions for the Author
 
-1. The boson-star step's result decides only its text: with the marks met, "a step at M/11.5, not validated against the paper"; with the boson
-   number lost before the merger, the head-on is named a failed step in the Known limitations. The M/22.9 run on an 80 GB card is the
-   Author's call (rental).
+1. Whether the card results on main 62452c1 stand for the release commit (this branch changes versions and texts only; if main moves on
+   with code, the card tests follow it).
 2. CITATION.cff's `date-released` is `2026-12-XX`, and the changelog's date too: set both at publishing.

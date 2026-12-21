@@ -5,22 +5,20 @@ uploaded or pushed. Tokens are never written down here: `cargo` and `twine` read
 
 **Do not start section 4 before all three hold:**
 
-1. the boson-star step at M/11.5 has been judged by its marks (`release_gate_0.12.md`, "Boson-star head-on"), and its text filled in;
+1. the card tests of section 2 (run on main 62452c1) have passed and their numbers are filled in;
 2. every release test of section 2 has passed;
 3. the gate's other items are met (`release_gate_0.12.md`, "Release tests").
 
 ## 1. Finish the text
 
-- [ ] Replace `BOSON-STAR RESULT: TO FILL` in **three** files with the same numbers: `CHANGELOG.md`, `docs/guide/src/validation.md`,
-      `context_ai_assisted_development/08_documentation/release_gate_0.12.md` (horizon and m_irr, boson number until the merger, E_rad
-      against 6.280e-4 M, the commit and the date). Bring `docs/guide/src/boson-stars.md`'s "Known limitation" box up to date with it
-      (it still describes the coarse run of 0.11's development build).
+- [ ] The boson-star head-on is not in 0.12 (boxes do not follow boson stars; the M/11.5 step stopped at t = 158). Check that
+      `docs/guide/src/boson-stars.md`'s "Known limitation" box says so (it described 0.11's coarse run) once main's text is merged.
 - [ ] Replace `RESULT: TO FILL` (the card) in **two** files (`CHANGELOG.md`, `docs/guide/src/validation.md`): what the card queue of
       section 2 gave, with the number of tests, the commit and the date; the integration test's log.
 - [ ] `release_gate_0.12.md`: every `TO FILL`.
 - [ ] The release date: `CHANGELOG.md` (`## [0.12.0] — 2026-12-XX`) and `date-released` in `CITATION.cff` (`2026-12-XX`).
 - [ ] Merge what has come to `origin/main` since 739406a, if it belongs in 0.12 (in particular `feat/boson-head-on`'s run file, plan
-      and result). Conflicts in `coordination.md`: keep both.
+      and text). Conflicts in `coordination.md`: keep both.
 - [ ] This prints nothing: `git grep -nE "TO FILL|2026-12-XX" -- . ':!context_ai_assisted_development'`
 
 ## 2. Release tests
@@ -122,7 +120,7 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`):
       limitations (`docs/validation.html#known-limitations-of-release-011`, the anchor the guide keeps).
 - [ ] `data/capabilities.json`: CCE (validated against SXS:BBH_ExtCCE:0001); memory, superradiance, hyperboloidal (experimental); cosmology films.
 - [ ] `data/roadmap.json` and `data/verification.json`: the CCE comparison, the memory failure, Dolan 2018, the boson-star step.
-      `data/studies.json`: Study 6's film; the boson-star head-on page (D39).
+      `data/studies.json`: Study 6's film; the boson-star head-on page (D39), as not run, with the cause.
 - [ ] `./deploy.sh --dry-run`, then `./deploy.sh`.
 
 ## 6. After publishing
