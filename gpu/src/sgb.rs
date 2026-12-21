@@ -8,7 +8,7 @@ use numerical_relativity::spacetime::gh::GhGrid;
 use numerical_relativity::spacetime::sgb::grid::{SgbKernel, NF};
 
 /// The kernel source: gh.cu for 27 fields, then the right-hand side.
-pub const SGB_SRC: &str = concat!("#define GH_NF 27\n#define GH_FLAT_ONE 26\n", include_str!("gh.cu"), include_str!("sgb.cu"));
+pub(crate) const SGB_SRC: &str = concat!("#define GH_NF 27\n#define GH_FLAT_ONE 26\n", include_str!("gh.cu"), include_str!("sgb.cu"));
 
 fn source(k: &SgbKernel, eps_ko: f64, shift_term: bool) -> Source<'static> {
     let (p, v) = (&k.params, k.velocity);

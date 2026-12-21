@@ -22,9 +22,9 @@ use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, Cosmo
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
 
 /// The kernel source.
-pub const COSMOLOGY_SRC: &str = include_str!("cosmology.cu");
+pub(crate) const COSMOLOGY_SRC: &str = include_str!("cosmology.cu");
 /// Ghost layers of the padded box.
-pub const GHOST: usize = 3;
+pub(crate) const GHOST: usize = 3;
 
 /// sym6, det6, inverse6 as in z4c.cu (the cosmology module is compiled on its own).
 const RAD_HELPERS: &str = r#"
@@ -102,7 +102,7 @@ fn err(e: device::DriverError) -> String {
 }
 
 /// Point-major data of an n³ periodic box (nf values per point) → the padded box (ghosts filled periodically).
-pub fn pad(data: &[f64], n: usize, nf: usize) -> Vec<f64> {
+pub(crate) fn pad(data: &[f64], n: usize, nf: usize) -> Vec<f64> {
     let np = n + 2 * GHOST;
     let mut out = vec![0.0; np * np * np * nf];
     for ix in 0..np {
@@ -119,7 +119,7 @@ pub fn pad(data: &[f64], n: usize, nf: usize) -> Vec<f64> {
 }
 
 /// The interior of point-major padded data.
-pub fn unpad(padded: &[f64], n: usize, nf: usize, out: &mut [f64]) {
+pub(crate) fn unpad(padded: &[f64], n: usize, nf: usize, out: &mut [f64]) {
     let np = n + 2 * GHOST;
     for ix in 0..n {
         for iy in 0..n {

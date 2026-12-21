@@ -10,10 +10,10 @@ use crate::device::CudaSlice;
 use crate::Gpu;
 
 /// The kernel source (after `fluid.cu`, `fluid_cells.cu` and `leakage.cu`).
-pub const M1_SRC: &str = include_str!("m1.cu");
+pub(crate) const M1_SRC: &str = include_str!("m1.cu");
 
 /// The constants on the device.
-pub fn upload_params(gpu: &Gpu, params: &[f64]) -> Result<CudaSlice<f64>, String> {
+pub(crate) fn upload_params(gpu: &Gpu, params: &[f64]) -> Result<CudaSlice<f64>, String> {
     gpu.stream.clone_htod(params).map_err(|e| format!("{e:?}"))
 }
 
