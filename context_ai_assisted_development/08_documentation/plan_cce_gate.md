@@ -465,7 +465,7 @@ of the aliasing error); `--n-phi 33` (for l_max 16) reproduces the previous grid
 1e-2 at both radii (from 0.17–0.24, the record's own wrong-parity content remains), and the rule still fails at every
 start (late level and G4 within 10 % of the previous stage 0's values).
 
-### Stage 0 with the even φ grid (01:25)
+### Stage 0 with the even φ grid (01:20)
 
 Rule: **fails at every start** (results README, "Stage 0 with the even φ grid"), as predicted; late level and G4
 within 10 % of the previous stage 0 except G4 at T = 60, r = 30 (0.61 → 0.76). The odd-m prediction was wrong: at

@@ -141,7 +141,7 @@ second defect found while testing the fix (plan section 9): a mass off the world
 time a direction-dependent rate ∝ M d/R², independent of resolution, which enters h through ð²ů; the binary's black
 holes sit about 3.3 from the centre, more so relative to r = 30 than to r = 50, which fits r = 30 being worse.
 
-## Stage 0 with the even φ grid (21 Dec 2026, 01:12–01:24, on the laptop; e283799)
+## Stage 0 with the even φ grid (21 Dec 2026, 01:12–01:20, on the laptop; e283799)
 
 | t_start | r = 30: G4 / late level ÷ ref | r = 50: G4 / late level ÷ ref | rule |
 |---|---|---|---|
