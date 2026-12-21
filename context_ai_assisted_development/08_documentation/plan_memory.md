@@ -353,3 +353,13 @@ h60 −0.185 at r = 30 by u ≈ 245), and over [−50, +40] M about the news pea
 relative. (b) Known answer for the choice of l_max: the deformed Schwarzschild of test G with ε₀ = 0.02 (K₄ and the
 l = 2 part), T = 120, judged in l ≤ 8 (the output's modes): max |N| over u ≥ 20 and the change of h in (2,0), (4,0),
 (6,0) over [40, 120] are more than ten times smaller at l_max 20 than at l_max 16.
+
+**Results.** (b) held: deformed Schwarzschild, ε₀ = 0.02, at u = 110 the news in l ≤ 8 is 2.6e-4 at l_max 16 and 4.5e-6
+at l_max 20 (58 times), h60 −3.2e-3 against −4.3e-5 (74 times); the largest news sits in (l_filter, 0) in both, and it
+still grows at l_max 20, only later and smaller: the evolution remains fragile at the filter's edge on strongly
+non-round worldtubes, and a larger l_max delays it rather than removing it. (a) failed in part: with l_max 20 on the
+stage 0 record at r = 30, h40 stays within 0.006 to u = 250 (l_max 16: 0.068), but h60 still drifts after u ≈ 120,
+to −0.029 by u ≈ 245 (l_max 16: −0.167): six times less, not gone.
+
+**Prediction before the run:** l_max 24 on the stage 0 record at r = 30 to u = 250: h60 within ±0.01 at u ≈ 245
+(converging: the drift at l_max 24 is less than half of that at l_max 20).
