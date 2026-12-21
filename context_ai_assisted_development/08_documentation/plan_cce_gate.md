@@ -617,3 +617,16 @@ written ahead; the commits c604821 (01:49) and the next one are the authority.)
 
 **Stage 0 predictions (written before the runs):** the late |h22| level falls towards the reference's and G4 at
 r = 30 rises: at least one start time passes the rule at both radii (most likely t = 0 or 40).
+
+**Stage 0 after the fix (02:12): fails at every start, against the prediction.** Late levels within 1 % of before,
+G4 at r = 30 lower (0.35, 0.23, 0.16, −0.22), r = 50 unchanged (results README). The second fix was real (the
+known-answer tests) but it is not what limits the binary.
+
+**Proposal (not decided):** the characteristic evolution now passes every known-answer test we have, including
+moving and off-centre worldtubes, so the next suspect is the worldtube record of the binary itself, not CCE. Cheapest
+checks, $0, laptop: (1) the gate's comparison under option (B) (decided 20 Dec; news and strains rebuilt from the
+news) on the stage 0 outputs, to see where we stand on the measures that count; (2) the record's quality: r = 30
+against r = 50 news over the merger (worldtube independence of the news), and the record at a lower l_max (12) and
+with the wrong-parity modes removed, to bound the data's share; (3) only then stage A on our card (t_end 320, a
+longer record with the outer boundary's influence visible in r = 30 against 50). The raw-strain parts of the stage 0
+rule (late level, G4) may need the Author's decision on whether they can be met without a BMS frame fixing.

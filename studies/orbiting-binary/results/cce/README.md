@@ -154,3 +154,22 @@ Verdict unchanged: **every start fails the rule**; all eight finish. The odd-m n
 r = 30 (0.10–0.13, from 0.17–0.24) and is unchanged at r = 50 (0.02–0.11): what remains comes with the record (its
 wrong-parity content), not from the grid. The open defect (plan section 10: an off-centre mass gives the CCE frame a
 boost ∝ M d/R² whose second-order effects grow) remains the leading candidate for the strain's slow part.
+
+## Stage 0 after the second fix (21 Dec 2026, 01:59–02:12, on the laptop; d776d14)
+
+The volume's angular derivatives now carry the Jacobian to constant Bondi radius (plan section 12; the bouncing
+black hole's news fell from 4.5e-2 to 2.0e-6 and the off-centre black hole's h settles). On the binary's record:
+
+| t_start | r = 30: G4 / late level ÷ ref | r = 50: G4 / late level ÷ ref | rule |
+|---|---|---|---|
+| 0 | 0.35 / 4.6 | 0.92 / 2.1 | fail |
+| 40 | 0.23 / 15 | 0.76 / 4.2 | fail |
+| 60 | 0.16 / 5.4 | 0.85 / 7.0 | fail |
+| 80 | −0.22 / 13 | 0.81 / 2.9 | fail |
+
+**Every start still fails, and the binary's numbers hardly move** (late levels within 1 %, G4 at r = 30 lower). The
+fix mattered for the known-answer tests, not for this record: the strain's slow part on the binary does not come
+from the characteristic evolution any more. What is left are the record (the Cauchy run's data on the worldtube:
+its symmetry-violating content of about 1e-4 absolute, the junk and the gauge's early adjustment at r = 30, and the
+outer boundary at 80 in causal contact with both worldtubes) and the BMS frame, which the raw strain measures of the
+rule do not separate. Option (B)'s measures (the news, and strains rebuilt from it) are not affected by either.

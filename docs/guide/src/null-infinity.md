@@ -120,6 +120,8 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 | Rotating Schwarzschild (Barkett et al. VI C) | no radiation | h 1.4e-9, N 7e-11, Ψ₄ 3e-11 at du = 0.05; 4th order in du, independent of l_max |
 | Teukolsky wave through the Z4c code and CCE | h = ¾ sin²θ F⁽⁴⁾(u) | 2.2 % at spacing 0.25, 0.20 % at 0.125 (worldtube r = 4): order 3.5 (strain), 3.9 (Ψ₄) |
 | Puncture worldtube (M = 0.5, r = 6) | Bondi radius = areal radius r(1 + M/2r)² | 1.6e-5 → 1.4e-6 as the spacing halves |
+| Bouncing black hole (Moxon et al. 2023 Sec. V; A = 2, R = 20, P = 40, three periods) | no news | max \|N\| 2.0e-6 |
+| Schwarzschild 0.5M off the worldtube's centre (R = 10M) | h settles | \|h\| changes 0.09 % over [80, 100] M |
 
 ## The gate run against the catalogue
 
@@ -141,15 +143,13 @@ most at r = 30. The oscillating part agrees closely: the (2,2) news matches the 
 agree to 6e-4 – 3e-3. Details, plot and the next steps (a re-extraction with a later start, then a run to t = 320 on
 our own card): `studies/orbiting-binary/results/cce/README.md`.
 
-**Stage 0 (20–21 Dec 2026): one defect fixed, one open.** Re-extracting with a later start (`--t-start` 40, 60, 80)
-first made things worse and showed a runaway: the angular filter acted on ∂_u J only, so J kept modes above the
-filter's l from its first hypersurface that never changed again while the other fields did. Since 21 Dec the whole
-evolved state (J, the angular coordinates, the inertial time) is filtered, and the runaway is gone. The strain's
-slow part is still too large after the merger: a second defect, found with a test of a black hole off the
-worldtube's centre, shows up as a boost of the CCE frame ∝ M d/R² (d the offset, R the worldtube radius) whose
-second-order effects on h grow with time; it is being investigated. Until it is fixed, use CCE output from long or dynamic worldtube records with care,
-prefer a worldtube centred on the system's mass and large compared with the offsets inside it, and check the odd-m
-content where the configuration's symmetry says it vanishes.
+**Stage 0 (20–21 Dec 2026): two defects found and fixed.** Re-extracting with a later start (`--t-start` 40, 60, 80)
+first showed a runaway: the angular filter acted on ∂_u J only, so J kept modes above the filter's l that never
+changed again. Since 21 Dec the whole evolved state is filtered. A second defect was found with known-answer tests
+(a black hole off the worldtube's centre; SpECTRE's bouncing black hole, whose news must vanish): the angular
+derivatives in the volume were taken at constant compactified radius without the Jacobian to constant Bondi radius,
+which matters whenever the worldtube's Bondi radius depends on the angles, as it does for every binary. Both are
+fixed, with those tests as pass marks. Check the odd-m content where the configuration's symmetry says it vanishes.
 
 Diagnostic options of `roemer cce` (for checks, not routine use): `--l-filter L` (default l_max − 2), `--l-record L`
 (drop the recorded modes above L), `--n-phi N` (points per ring of the angular grid, default 2 l_max + 2 since 21 Dec 2026: an

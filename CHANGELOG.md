@@ -56,10 +56,12 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   hypersurface's modes above l_filter, frozen, while the other fields moved. Now the whole evolved state (J, the
   angular coordinates, the inertial time) is filtered (`CceParams::filter_state`, default on). Test
   `off_centre_schwarzschild_in_a_rotating_frame_stays_bounded` (the old scheme not finite at u = 60.5).
-- Known defect, open: a mass off the worldtube's centre by d gives the CCE frame a boost ∝ M d/R² (consistent with
-  the formulation and with SpECTRE's code), but its second-order effects on h grow with time where they must stay
-  constant (ignored tests `off_centre_schwarzschild_settles`, with its pass mark, and `off_centre_schwarzschild_long`);
-  the CCE gate's strain still fails its stage 0 rule.
+- Fixed (CCE gate, second defect): the hypersurface integrands need angular derivatives at constant Bondi radius;
+  the volume took them at constant compactified radius y without the Jacobian ð = ð′ − (1 − y)(ðR/R)∂_y (and its
+  second-derivative terms; SpECTRE's `ApplySwshJacobianInplace`). Wrong whenever the worldtube's Bondi radius depends
+  on the angles (an off-centre mass, a moving worldtube, any binary); every earlier test had a uniform R. New tests
+  with known answers: `bouncing_black_hole_radiates_no_news` (SpECTRE's analytic worldtube; news 4.5e-2 before,
+  2.0e-6 now) and `off_centre_schwarzschild_settles` (|h| changed 3.5 % per 20 M before, 0.09 % now).
 - The angular grid of the characteristic evolution has 2 l_max + 2 points per ring (was 2 l_max + 1): aliasing no
   longer turns even m into odd m; outputs change slightly; `--n-phi` sets it.
 - `roemer cce` diagnostic options `--l-filter`, `--l-record`, `--n-phi` (an even number of points per ring keeps
