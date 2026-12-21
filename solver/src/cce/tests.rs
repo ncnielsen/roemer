@@ -693,3 +693,337 @@ fn roemer_cce_uses_the_record_up_to_the_filter() {
     assert!(sa.rows.iter().zip(&sb.rows).all(|(x, y)| x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits())));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Diagnostic (plan_memory.md step 1, candidate A): Kerr in Kerr–Schild coordinates, M = 1, R = 20, a = 0 and 0.7:
+/// max |N| over u ≥ 20, the change of h20, h40, h60 over [40, 100], and N against dh/du in those modes. Prints only.
+#[test]
+#[ignore]
+fn kerr_diagnostic() {
+    let a_list: Vec<f64> = std::env::var("KERR_A").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.0, 0.7]);
+    let rad: f64 = std::env::var("KERR_R").ok().and_then(|v| v.parse().ok()).unwrap_or(20.0);
+    let (lmax, nr, dt, tend): (usize, usize, f64, f64) = (12, 12, 0.2, std::env::var("KERR_T").ok().and_then(|v| v.parse().ok()).unwrap_or(100.0));
+    for a in a_list {
+        let src = AnalyticWorldtube { radius: rad, metric: kerr(1.0, a), t_range: (0.0, tend + 5.0), fd: 0.01 };
+        let mut cce = Cce::new(CceParams::new(lmax, nr, dt, 0.0, tend), &src).unwrap();
+        let samples = cce.run().unwrap();
+        let m = scri_modes(&cce.grid, &samples, dt, 6, 8);
+        let modes = super::evolve::mode_list(6);
+        let k = |l: usize, mm: i64| modes.iter().position(|&x| x == (l, mm)).unwrap();
+        let nmax = m.u.iter().zip(&m.news).filter(|(u, _)| **u >= 20.0).flat_map(|(_, v)| v.iter().map(|c| c.abs())).fold(0.0, f64::max);
+        let at = |u0: f64| m.u.iter().position(|u| *u >= u0 - 1e-9).unwrap_or(m.u.len() - 1);
+        let (i0, i1) = (at(40.0), m.u.len() - 1);
+        print!("Kerr a = {a}, R = {rad}: max |N| (u ≥ 20) {nmax:.3e}; u {:.1} … {:.1}:", m.u[i0], m.u[i1]);
+        for l in [2usize, 4, 6] {
+            let kk = k(l, 0);
+            let dh = m.strain[i1][kk] - m.strain[i0][kk];
+            let int_n: C64 = (i0..i1).map(|i| (m.news[i][kk] + m.news[i + 1][kk]) * (0.5 * (m.u[i + 1] - m.u[i]))).fold(C64::ZERO, |s, x| s + x);
+            print!("  Δh{l}0 {:+.3e}, ∫N {:+.3e};", dh.re, int_n.re);
+        }
+        println!();
+        let k20 = k(2, 0);
+        let prof: Vec<String> = m.u.iter().zip(&m.news).zip(&m.strain).enumerate().filter(|(i, _)| i % 100 == 0).map(|(_, ((u, n), h))| format!("{u:.0}: N {:+.2e} h {:+.3e}", n[k20].re, h[k20].re)).collect();
+        println!("  (2,0): {}", prof.join(" | "));
+    }
+}
+
+/// The angular derivatives at constant Bondi radius ([`super::evolve::BondiEths`]) on a known answer: F = r⁻ⁿ g(x̂)
+/// with r = 2R/(1 − y) and an angle-dependent worldtube radius R(x̂), so that at constant r every ð acts on g alone:
+/// ð…F = r⁻ⁿ ð…g, for spin 0 and spin 2 and every first and second derivative the hypersurface equations use (ðð
+/// of spin 2 is never taken). Before
+/// 21 Dec 2026 the (1 − y)² term of the second derivatives had the wrong sign (plan_memory.md step 1): off by
+/// 2 (1 − y)² (ðR/R)² ∂²_y F, about 4 (ðR/R)² of F.
+#[test]
+fn angular_derivatives_at_constant_bondi_radius() {
+    use super::radial::Radial;
+    let grid = Grid::new(16);
+    let rad = Radial::new(10, 35.0, 64);
+    let na = grid.size();
+    // R(θ, φ) = 10 (1 + 0.05 cos θ + 0.03 sin²θ cos 2φ + 0.02 sin θ sin φ)
+    let r_b: Vec<C64> = grid.theta.iter().zip(&grid.phi).map(|(t, p)| C64::real(10.0 * (1.0 + 0.05 * t.cos() + 0.03 * t.sin().powi(2) * (2.0 * p).cos() + 0.02 * t.sin() * p.sin()))).collect();
+    let ratio = |v: Vec<C64>| -> Vec<C64> { v.iter().zip(&r_b).map(|(e, r)| *e / *r).collect() };
+    let (eth_r, eth_eth_r, eth_ethbar_r) = (ratio(grid.eth(0, &r_b)), ratio(grid.eths(0, &[1, 1], &r_b)), ratio(grid.eths(0, &[-1, 1], &r_b)));
+    let jac = super::evolve::BondiEths { grid: &grid, rad: &rad, eth_r: &eth_r, eth_eth_r: &eth_eth_r, eth_ethbar_r: &eth_ethbar_r };
+    let mut worst = 0.0f64;
+    for (s, power) in [(0i64, 2i32), (0, 3), (2, 2), (2, 3)] {
+        // g: a few modes of spin s
+        let mut a = vec![C64::ZERO; grid.n_modes()];
+        a[mode_index(2, 0)] = C64::real(1.0);
+        a[mode_index(3, 1)] = C64::new(0.3, -0.2);
+        a[mode_index(4, -2)] = C64::new(-0.1, 0.25);
+        if s == 0 {
+            a[mode_index(0, 0)] = C64::real(2.0);
+        }
+        let g = grid.inverse(s, &a);
+        let rinv = |i: usize, p: usize| ((1.0 - rad.y[i]) / (2.0 * r_b[p].re)).powi(power);
+        let f: Vec<C64> = (0..rad.n * na).map(|k| g[k % na] * rinv(k / na, k % na)).collect();
+        let all: &[&[i8]] = if s == 0 { &[&[1], &[-1], &[1, 1], &[-1, -1], &[-1, 1]] } else { &[&[1], &[-1], &[-1, -1], &[-1, 1]] };
+        for &ops in all {
+            let got = jac.eths(s, ops, &f);
+            let dg = grid.eths(s, ops, &g);
+            let (mut err, mut scale) = (0.0f64, 0.0f64);
+            for k in 0..rad.n * na {
+                let exact = dg[k % na] * rinv(k / na, k % na);
+                err = err.max((got[k] - exact).abs());
+                scale = scale.max(exact.abs());
+            }
+            println!("spin {s}, r^-{power}, ops {ops:?}: max error {:.2e} of {:.2e}", err, scale);
+            worst = worst.max(err / scale);
+        }
+    }
+    assert!(worst < 1e-9, "derivatives at constant Bondi radius: relative error {worst:e}");
+}
+
+/// Diagnostic (plan_memory.md step 1): Kerr a = 0.7, R = 20 to u = 120, Δh − ∫N du over [40, 120] in (2,0), (4,0),
+/// (6,0) for variants of the evolution (KERR_VARIANT = base, nofilter, lfilter_max, dt01, nphi_odd). Prints only.
+#[test]
+#[ignore]
+fn kerr_scri_consistency() {
+    let variants: Vec<String> = std::env::var("KERR_VARIANT").unwrap_or("base".into()).split(',').map(String::from).collect();
+    for v in variants {
+        let src = AnalyticWorldtube { radius: 20.0, metric: kerr(1.0, 0.7), t_range: (0.0, 125.0), fd: 0.01 };
+        let mut p = CceParams::new(12, 12, 0.2, 0.0, 120.0);
+        match v.as_str() {
+            "nofilter" => p.filter_state = false,
+            "lfilter_max" => p.l_filter = 12,
+            "dt01" => p.dt = 0.1,
+            "nphi_odd" => p.n_phi = 25,
+            _ => {}
+        }
+        let dt = p.dt;
+        let mut cce = Cce::new(p, &src).unwrap();
+        let samples = cce.run().unwrap();
+        let m = scri_modes(&cce.grid, &samples, dt, 6, 8);
+        let modes = super::evolve::mode_list(6);
+        let at = |u0: f64| m.u.iter().position(|u| *u >= u0 - 1e-9).unwrap_or(m.u.len() - 1);
+        let (i0, i1) = (at(40.0), m.u.len() - 1);
+        print!("{v}: u {:.1} … {:.1}:", m.u[i0], m.u[i1]);
+        for l in [2usize, 4, 6] {
+            let kk = modes.iter().position(|&x| x == (l, 0)).unwrap();
+            let dh = m.strain[i1][kk] - m.strain[i0][kk];
+            let int_n: C64 = (i0..i1).map(|i| (m.news[i][kk] + m.news[i + 1][kk]) * (0.5 * (m.u[i + 1] - m.u[i]))).fold(C64::ZERO, |s, x| s + x);
+            print!("  ({l},0) Δh {:+.3e} ∫N {:+.3e};", dh.re, int_n.re);
+        }
+        // the l = 6 part of ů − û at the end
+        let g = &cce.grid;
+        let s = samples.last().unwrap();
+        let a = g.forward(0, &s.u_inertial.iter().map(|&x| C64::real(x - s.u)).collect::<Vec<_>>());
+        println!("  ů − û at the end: l=2 {:+.3e}, l=4 {:+.3e}, l=6 {:+.3e}", a[mode_index(2, 0)].re, a[mode_index(4, 0)].re, a[mode_index(6, 0)].re);
+    }
+}
+
+/// Diagnostic (plan_memory.md step 1): the binary's stage 0 record at r = 30 (BINARY_RECORD, default
+/// /home/ncn/fr_xfer/ccegate/binary_r1_cce.h5) evolved to BINARY_T (default 150); at each point of null infinity the
+/// news against ∂_ů h from the samples (4th-order differences in û divided by ∂_û ů), the same with the news' angular
+/// term swapped between e^{−2β} ð̄ð̄ e^{2β} (the code's since 21 Dec 2026) and 2 ð̄ð̄β + 4 (ð̄β)², and the part of
+/// J⁽¹⁾ = conj(h) − ð̄ð̄ů; the mismatches' (2,0), (4,0), (6,0), (2,2) modes averaged over windows. Prints only.
+#[test]
+#[ignore]
+fn binary_scri_consistency() {
+    let path = std::env::var("BINARY_RECORD").unwrap_or("/home/ncn/fr_xfer/ccegate/binary_r1_cce.h5".into());
+    let t_end: f64 = std::env::var("BINARY_T").ok().and_then(|v| v.parse().ok()).unwrap_or(150.0);
+    let series = std::env::var("BINARY_SERIES").unwrap_or("cce_worldtube_6".into());
+    let o = crate::run::output::RunOutput::read(std::path::Path::new(&path)).unwrap();
+    let radius: f64 = o.attr(&format!("{series}.radius")).unwrap().parse().unwrap();
+    let mut wt = super::worldtube::ModalWorldtube::from_series(o.series(&series).unwrap(), radius).unwrap();
+    let mut p = CceParams::new(16, 12, 0.2, 0.0, t_end);
+    if std::env::var("BINARY_NOFILTER").is_ok() {
+        p.filter_state = false;
+    }
+    wt.truncate(p.l_filter);
+    let clock = std::time::Instant::now();
+    let mut cce = Cce::new(p, &wt).unwrap();
+    let samples = cce.run().unwrap();
+    println!("r = {radius}: {} samples in {:.0} s", samples.len(), clock.elapsed().as_secs_f64());
+    let g = &cce.grid;
+    let na = g.size();
+    let du = 0.2;
+    let modes = [(2usize, 0i64), (4, 0), (6, 0), (2, 2)];
+    let windows = [(40.0, 80.0), (80.0, 120.0), (120.0, t_end - 2.0), (80.0, 150.0)];
+    let mut acc = vec![[[C64::ZERO; 4]; 3]; windows.len()];
+    let mut cnt = vec![0usize; windows.len()];
+    for i in 2..samples.len().saturating_sub(3) {
+        let s = &samples[i];
+        let dh: Vec<C64> = (0..na).map(|q| (samples[i - 2].strain[q] - samples[i - 1].strain[q] * 8.0 + samples[i + 1].strain[q] * 8.0 - samples[i + 2].strain[q]) / (12.0 * du)).collect();
+        let beta: Vec<C64> = s.du_inertial.iter().map(|e| C64::real(0.5 * e.ln())).collect();
+        let eb = g.eths(0, &[1], &beta);
+        let eeb = g.eths(0, &[1, 1], &beta);
+        let e2b: Vec<C64> = s.du_inertial.iter().map(|&e| C64::real(e)).collect();
+        let ee2b = g.eths(0, &[1, 1], &e2b);
+        let m1: Vec<C64> = (0..na).map(|q| s.news[q] - dh[q] / s.du_inertial[q]).collect();
+        // the split: J⁽¹⁾ = conj(h) − ððů at the samples; its part of the mismatch, N − conj(ðð-part) − e^{−2β} ∂_û conj(J⁽¹⁾)
+        let j1 = |k: usize| -> Vec<C64> {
+            let ee = g.eths(0, &[1, 1], &samples[k].u_inertial.iter().map(|&v| C64::real(v)).collect::<Vec<_>>());
+            (0..na).map(|q| samples[k].strain[q].conj() - ee[q]).collect()
+        };
+        let (jm2, jm1, jp1, jp2) = (j1(i - 2), j1(i - 1), j1(i + 1), j1(i + 2));
+        let mj: Vec<C64> = (0..na)
+            .map(|q| s.news[q] - (ee2b[q] / e2b[q]).conj() - ((jm2[q] - jm1[q] * 8.0 + jp1[q] * 8.0 - jp2[q]) / (12.0 * du)).conj() / s.du_inertial[q])
+            .collect();
+        let aj = g.forward(-2, &mj);
+        let m2: Vec<C64> = (0..na).map(|q| m1[q] + (eeb[q] * 2.0 + eb[q] * eb[q] * 4.0).conj() - (ee2b[q] / e2b[q]).conj()).collect();
+        let (a1, a2) = (g.forward(-2, &m1), g.forward(-2, &m2));
+        for (w, &(lo, hi)) in windows.iter().enumerate() {
+            if s.u >= lo && s.u < hi {
+                for (k, &(l, m)) in modes.iter().enumerate() {
+                    acc[w][0][k] += a1[mode_index(l, m)];
+                    acc[w][1][k] += a2[mode_index(l, m)];
+                    acc[w][2][k] += aj[mode_index(l, m)];
+                }
+                cnt[w] += 1;
+            }
+        }
+    }
+    for (w, &(lo, hi)) in windows.iter().enumerate() {
+        let n = cnt[w].max(1) as f64;
+        let f = |v: &[C64; 4]| v.iter().zip(&modes).map(|(c, (l, m))| format!("({l},{m}) {:+.2e}{:+.2e}i", c.re / n, c.im / n)).collect::<Vec<_>>().join(", ");
+        println!("û in [{lo}, {hi}): N − ∂_ů h: {}\n                  with 2ððβ + 4(ðβ)²: {}\n                  J⁽¹⁾ part: {}", f(&acc[w][0]), f(&acc[w][1]), f(&acc[w][2]));
+    }
+}
+
+/// The evolution ends at `t_end` exactly with no last step of rounding size (plan_memory.md step 1): accumulating
+/// du = 0.1 for 930 steps falls 1e-12 short of 93, which before 21 Dec 2026 gave a 931st step of that size and two
+/// samples at almost the same time, spoiling the output's interpolation at its end (as in the gate's extractions to
+/// u = 250 and 320.2 with du = 0.2).
+#[test]
+fn the_last_step_ends_at_t_end() {
+    for (dt, t_end) in [(0.1, 93.0), (0.2, 250.0), (0.2, 320.2), (0.2, 120.0)] {
+        let (mut t, mut n) = (0.0f64, 0usize);
+        while t < t_end - 1e-6 * dt {
+            let d = super::evolve::step_size(t, t_end, dt);
+            t = if d == t_end - t { t_end } else { t + d };
+            n += 1;
+        }
+        assert_eq!((n, t), ((t_end / dt).round() as usize, t_end), "du = {dt} to {t_end}");
+    }
+    let src = AnalyticWorldtube { radius: 10.0, metric: schwarzschild(1.0, 0.0), t_range: (0.0, 94.0), fd: 0.01 };
+    let mut cce = Cce::new(CceParams::new(4, 4, 0.1, 0.0, 93.0), &src).unwrap();
+    let samples = cce.run().unwrap();
+    let gap = samples.windows(2).map(|w| w[1].u - w[0].u).fold(f64::MAX, f64::min);
+    assert_eq!(samples.len(), 931, "930 steps and the final sample");
+    assert!(gap > 0.099 && cce.time() == 93.0, "smallest step {gap:e}, end {}", cce.time());
+}
+
+/// The energy-flux memory on a known answer: a constant news N = c ₋₂Y₂₂ has |N|² = |c|² (5/64π)(1 + cos θ)⁴, whose
+/// projections onto Y₂₀ and Y₄₀ are |c|² (4/7)√(5/16π) and |c|²/(84√π); so J_E,₂₀ = |c|² (4/7)√(5/16π) u/√24 and
+/// J_E,₄₀ = |c|² u/(84√π √360), and every m ≠ 0 mode vanishes.
+#[test]
+fn energy_flux_memory_of_a_single_mode() {
+    use super::memory::energy_flux_memory;
+    let c = C64::new(0.3, -0.4);
+    let modes = super::evolve::mode_list(4);
+    let u: Vec<f64> = (0..11).map(|i| i as f64 * 0.5).collect();
+    let news: Vec<Vec<C64>> = u.iter().map(|_| modes.iter().map(|&lm| if lm == (2, 2) { c } else { C64::ZERO }).collect()).collect();
+    let je = energy_flux_memory(&u, &news, 4, 4);
+    let pi = std::f64::consts::PI;
+    let (k20, k40) = (modes.iter().position(|&x| x == (2, 0)).unwrap(), modes.iter().position(|&x| x == (4, 0)).unwrap());
+    let last = je.last().unwrap();
+    let e20 = c.norm_sqr() * 4.0 / 7.0 * (5.0 / (16.0 * pi)).sqrt() * 5.0 / 24f64.sqrt();
+    let e40 = c.norm_sqr() / (84.0 * pi.sqrt()) * 5.0 / 360f64.sqrt();
+    assert!((last[k20] - C64::real(e20)).abs() < 1e-14 && (last[k40] - C64::real(e40)).abs() < 1e-14, "{:?} {e20} {:?} {e40}", last[k20], last[k40]);
+    for (k, &(_, m)) in modes.iter().enumerate() {
+        if m != 0 {
+            assert!(last[k].abs() < 1e-15, "mode {:?}: {:?}", modes[k], last[k]);
+        }
+    }
+}
+
+/// The balance-law report reproduces the reference's numbers (plan_memory.md step 2) on an excerpt of
+/// SXS:BBH_ExtCCE:0001 (Lev5, R0292; even m, l ≤ 8, every 0.5 M; `solver/tests/fixtures/
+/// sxs_extcce0001_memory_excerpt.csv`): about the (2,2) strain peak ΔJ_E,₂₀ = 0.06234 and the residual
+/// (Δh₂₀ − ΔJ_E,₂₀)/ΔJ_E,₂₀ = −1.1 % (the numbers computed from the full reference on its own 0.05 M grid with means of the
+/// samples); with this report's window means of the interpolant 0.062405 and −1.116 %. About the news peak, the window of
+/// the memory marks: 0.062008 and −1.21 %; there h and ∫N agree to 1e-4 (the reference's h and N are consistent).
+#[test]
+fn balance_report_reproduces_the_reference() {
+    use super::memory::*;
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/sxs_extcce0001_memory_excerpt.csv")).unwrap();
+    let mut lines = text.lines().filter(|l| !l.starts_with('#'));
+    let header: Vec<&str> = lines.next().unwrap().split(',').collect();
+    let rows: Vec<Vec<f64>> = lines.map(|l| l.split(',').map(|x| x.parse().unwrap()).collect()).collect();
+    let col = |name: &str| header.iter().position(|h| *h == name).unwrap_or_else(|| panic!("column {name}"));
+    let modes = super::evolve::mode_list(8);
+    let u: Vec<f64> = rows.iter().map(|r| r[0]).collect();
+    let news: Vec<Vec<C64>> = rows
+        .iter()
+        .map(|r| modes.iter().map(|&(l, m)| if m % 2 == 0 { C64::new(r[col(&format!("N_l{l}m{m}_re"))], r[col(&format!("N_l{l}m{m}_im"))]) } else { C64::ZERO }).collect())
+        .collect();
+    let je = energy_flux_memory(&u, &news, 8, 2);
+    let k20 = modes.iter().position(|&x| x == (2, 0)).unwrap();
+    let k22 = modes.iter().position(|&x| x == (2, 2)).unwrap();
+    let je20: Vec<f64> = je.iter().map(|v| v[k20].re).collect();
+    let h20: Vec<f64> = rows.iter().map(|r| r[col("h20_re")]).collect();
+    let n20: Vec<f64> = news.iter().map(|v| v[k20].re).collect();
+    let h22: Vec<C64> = rows.iter().map(|r| C64::new(r[col("h22_re")], r[col("h22_im")])).collect();
+    let n22: Vec<C64> = news.iter().map(|v| v[k22]).collect();
+    let at_strain = balance_report_at(&u, &h20, &n20, &je20, peak_time(&u, &h22, 4.0), 1.0).unwrap();
+    let at_news = balance_report(&u, &h20, &n20, &je20, &n22, 1.0).unwrap();
+    for (name, r) in [("strain peak", at_strain), ("news peak", at_news)] {
+        println!("about the {name} ({:+.3} M): Δh20 {:.6}, Δ∫N20 {:.6}, ΔJ_E,20 {:.6}; h against N {:+.3e}, balance residual {:+.4} %", r.peak, r.dh20, r.d_int_news20, r.d_je20, r.strain_against_news(), 100.0 * r.balance_residual());
+    }
+    assert!((at_strain.d_je20 / 0.06234 - 1.0).abs() < 2e-3 && (at_strain.d_je20 / 0.062405 - 1.0).abs() < 2e-4, "ΔJ_E,20 {}", at_strain.d_je20);
+    assert!((at_strain.balance_residual() + 0.0112).abs() < 5e-4, "residual {}", at_strain.balance_residual());
+    assert!((at_news.d_je20 / 0.062008 - 1.0).abs() < 2e-4 && (at_news.balance_residual() + 0.0121).abs() < 5e-4, "{at_news:?}");
+    assert!(at_news.strain_against_news().abs() < 1e-4, "{at_news:?}");
+}
+
+/// `roemer cce` writes the energy-flux memory (series `memory`, the columns of `strain`), and `roemer cce memory` on its
+/// output computes the same series again from the news.
+#[test]
+fn roemer_cce_writes_the_memory() {
+    let dir = std::env::temp_dir().join(format!("nr_cce_mem_{}", std::process::id()));
+    let input = teukolsky_record(1e-3, &dir);
+    let out = dir.join("out.h5");
+    let args: Vec<String> = [input.to_str().unwrap(), "--l-max", "8", "--radial", "8", "--dt", "0.1", "--l-out", "4", "--t-end", "2", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+    super::cli::run(&args).unwrap();
+    let a = crate::run::output::RunOutput::read(&out).unwrap();
+    let (mem, strain) = (a.series("memory").unwrap(), a.series("strain").unwrap());
+    assert_eq!((&mem.columns, mem.rows.len()), (&strain.columns, strain.rows.len()));
+    let again = dir.join("again.h5");
+    super::cli::run(&["memory".to_string(), out.to_str().unwrap().to_string(), "--out".to_string(), again.to_str().unwrap().to_string()]).unwrap();
+    let b = crate::run::output::RunOutput::read(&again).unwrap();
+    let m2 = b.series("memory").unwrap();
+    assert!(mem.rows.iter().zip(&m2.rows).all(|(x, y)| x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits())));
+    // the Teukolsky wave's (2,0) news gives J_E,20 < 0 (|₋₂Y₂₀|² ∝ sin⁴θ projects negatively onto Y₂₀)
+    let k = mem.columns.iter().position(|c| c == "l2m0_re").unwrap();
+    assert!(mem.rows.last().unwrap()[k] < 0.0 && mem.rows[0][k] == 0.0, "J_E,20 {} … {}", mem.rows[0][k], mem.rows.last().unwrap()[k]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The largest mode (2 ≤ l ≤ 6) over the interior samples of N − ∂_ů h at the points of null infinity, from the raw
+/// samples (4th-order differences in û divided by ∂_û ů), and the largest mode of N, for scale.
+fn strain_news_mismatch(grid: &Grid, samples: &[super::evolve::ScriSample], du: f64, skip: usize) -> (f64, f64) {
+    let na = grid.size();
+    let (mut worst, mut scale) = (0.0f64, 0.0f64);
+    for i in (2 + skip)..samples.len().saturating_sub(3) {
+        let s = &samples[i];
+        let m: Vec<C64> = (0..na)
+            .map(|q| s.news[q] - (samples[i - 2].strain[q] - samples[i - 1].strain[q] * 8.0 + samples[i + 1].strain[q] * 8.0 - samples[i + 2].strain[q]) / (12.0 * du * s.du_inertial[q]))
+            .collect();
+        let (a, n) = (grid.forward(-2, &m), grid.forward(-2, &s.news));
+        for l in 2..=6usize {
+            for mm in -(l as i64)..=(l as i64) {
+                worst = worst.max(a[mode_index(l, mm)].abs());
+                scale = scale.max(n[mode_index(l, mm)].abs());
+            }
+        }
+    }
+    (worst, scale)
+}
+
+/// Strain and news consistent at null infinity: N = ∂_ů h at every point, sample by sample (plan_memory.md step 1), on
+/// the data that exercise every part of the evolution, a static black hole off the worldtube's centre seen from rotating
+/// coordinates (every l in the worldtube data, a moving angular frame, filtering active). Before 21 Dec 2026 the angular
+/// coordinates and the inertial time were filtered every step while the news assumed them unfiltered, and the news'
+/// angular term 2ð̄ð̄β + 4(ð̄β)² differed from the ∂_ů of the strain's ð̄ð̄ů by the aliasing of the product rule: the
+/// binary's h₂₀ and ∫N₂₀ du drifted apart by 10 % of the memory at r = 30.
+#[test]
+fn strain_and_news_are_consistent() {
+    let base = schwarzschild(1.0, 0.0);
+    let shifted: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - 2.0, x[1], x[2]]));
+    let src = AnalyticWorldtube { radius: 10.0, metric: rotating_about_origin(shifted, 0.05), t_range: (0.0, 45.0), fd: 0.01 };
+    let mut cce = Cce::new(CceParams::new(10, 8, 0.25, 0.0, 40.0), &src).unwrap();
+    let samples = cce.run().unwrap();
+    let (worst, scale) = strain_news_mismatch(&cce.grid, &samples, 0.25, 8);
+    println!("off-centre Schwarzschild, rotating frame: max |N − ∂_ů h| over l ≤ 6 {worst:.3e} (max |N| {scale:.3e})");
+    assert!(worst < 1e-6 * scale.max(1e-3), "N − ∂_ů h {worst:e} against |N| {scale:e}");
+}

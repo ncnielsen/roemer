@@ -1,0 +1,212 @@
+# Plan: gravitational-wave memory for 0.12 (D33)
+
+Written 2026-12-21 05:40 CET, before any memory code or run. The Author pre-accepted the main session's recommendations for 0.12.
+
+## Paper
+Mitman et al. 2021, "Adding gravitational memory to waveform catalogs using BMS balance laws", arXiv:2011.01309
+(Phys. Rev. D 103, 024031): the energy-flux term J_E (eqs. 15a/17b) of the balance law (eqs. 13-14). Its system q1_nospin
+(worldtube R0292) is SXS:BBH_ExtCCE:0001, our CCE reference. Expected agreement from Mitman et al. 2020, arXiv:2007.11562,
+Table II (0.9 % between h20 and the balance-law prediction for a q = 1 system).
+
+## Claim (if the marks pass)
+Roemer's CCE gives the displacement-memory growth in h20 across merger and ringdown, [-50, +80] M about the (2,2) news peak;
+it satisfies the energy-flux balance law and matches the energy-flux memory of SXS:BBH_ExtCCE:0001. Not claimed: the BMS
+frame (not fixed), the absolute memory (the run starts late, Favata arXiv:0812.0069 eq. 5.18), ordinary memory, spin memory.
+
+## Pass marks (both worldtubes, r = 30 and 50; window [-50, +80] M about the (2,2) NEWS peak; modes l <= 8, l <= 4 reported)
+- M0 own strain against own news: |Delta h20 - Delta of the integral of N20 du| / Delta h20 <= 1 %.
+- M1 energy-flux balance law: |Delta h20 - Delta J_E,20| / Delta J_E,20 <= 5 % (the reference's own residual 1.1 %).
+- M2 against the paper's data: Delta J_E,20 (ours) / Delta J_E,20 (SXS:BBH_ExtCCE:0001, Lev5 R0292) in [0.95, 1.05].
+- G4 of the CCE gate unchanged.
+Reported, not judged: convergence of J_E with l; the (2,0) news ringdown frequency against Pollney & Reisswig 2011
+(arXiv:1004.4209) 0.3940; the absolute h20.
+
+## Blindness, stated openly
+The marks were chosen after a read-only look at the stage A outputs (r = 50 meets them; r = 30 fails M0 by 10 % and M1).
+So stage A is NOT the test. The test is a new extraction from the stage A record with the code as it will ship (after the
+r = 30 cause is found and fixed, or after it is shown that no fix is needed), judged by these marks unchanged. If r = 30
+still fails then, 0.12 claims memory from r = 50 only and says why.
+
+## Steps
+1. Find why the slow l = 2, m = 0 part at r = 30 is inconsistent between h and the news (on the processor, $0).
+2. Memory output: J_E(u) for every (l, m) from the news (Gauss-Legendre |N|^2, spin-0 projection, cumulative u integral,
+   factor 1/sqrt((l-1)l(l+1)(l+2))), plus a balance-law report (Delta h, Delta of the integral of N, Delta J_E) over a window
+   about the news peak. Tests: the reference's numbers reproduced (Delta J_E,20 = 0.06234, residual -1.1 %).
+3. The judging run (new extraction, both worldtubes), the marks above, a film if it makes sense (D40), a website note.
+
+## Step 1: the r = 30 inconsistency (working log; predictions are written and committed before each run)
+
+Times: the commits are the authority (clock times first written into this log were estimates, removed).
+
+### What the stage A outputs show (read-only)
+Per mode, h − ∫N du over the whole record: at r = 30 it drifts in the m = 0 modes only, nearly linearly from u ≈ 60:
+(2,0) +0.0098, (4,0) −0.053 by u = 300; (2,2), (2,1), (3,0) stay below 0.003. At r = 50: (2,0) +0.0006, (4,0) −0.0028.
+Behind it, both h and N carry a large slow drift in the even-l, m = 0 modes at r = 30: h40 grows to +0.12 and h60 to
+−0.27 by u = 320 (N40 ≈ +1e-3 and N60 ≈ −1.7e-3 long after the ringdown), against a total change of 0.0015 in the
+reference's h40. N falls 20–30 % short of dh/du in those modes. r = 50 has the same kind of drift, smaller (h40 −0.078,
+h60 −0.016), with N and dh/du agreeing within 2 %. So the M0 failure at r = 30 is one face of a spurious axisymmetric
+drift, not a defect of the (2,0) mode alone.
+
+### Candidate A: a spinning (Kerr) worldtube. Prediction before the run
+The binary's spacetime carries angular momentum about z (orbital, then the remnant's spin a ≈ 0.69); no known-answer
+test so far has any (Schwarzschild, off-centre, bouncing, Teukolsky, linearised Bondi–Sachs). SpECTRE's analytic
+`KerrSchild` worldtube (Kerr in Kerr–Schild coordinates) must give zero news and a constant h. New diagnostic: Kerr,
+M = 1, a = 0.7 along z, R = 20, l_max 12, 12 radial points, du 0.2, u = 0 … 100. **Prediction:** max |N| over u ≥ 20
+is above 1e-5 and h40 (or h20) changes linearly over [40, 100] by more than 1e-3, while a = 0 stays below both; if
+Kerr is clean (news < 1e-5, h constant within 1e-4) the spin is not the cause and the next candidates are the record at
+r = 30 (refinement level, Cauchy gauge) and the per-point time interpolation.
+
+### Candidate A result: Kerr is NOT clean
+a = 0: max |N| 2.5e-11, h constant to 4e-10. **a = 0.7: max |N| (u ≥ 20) 7.7e-4, Δh20 over [40, 100] −1.02e-2**
+(Δh40 1.2e-6). As predicted in kind (a spinning worldtube radiates spurious m = 0 news), but in (2,0), not (4,0). Here
+N and dh/du agree (∫N = Δh to 4 digits), so the Kerr defect is the spurious drift, not the h/N inconsistency.
+
+**Prediction for the variants (before the runs):** the spurious N20 is constant in time (a linear h20 drift, not a
+decaying transient: the same over [40, 100] and [100, 200]); it scales as a² (Kerr's quadrupole, the shape of the
+Kerr–Schild sphere) and falls with the worldtube radius at least as 1/R.
+
+### Variants result: a decaying first-hypersurface transient, plus h drifting without news in l = 6
+N20 decays exponentially (e-folding ≈ 23 M at R = 20, ≈ 50 M at R = 40): a transient of the first hypersurface, not a
+steady drift; my prediction of a constant N20 was wrong. Its size scales as a² (a = 0.35: max |N| 1.9e-4, Δh20 −2.8e-3;
+a = 0.7: 7.7e-4, −1.1e-2 over [40, 200]); the total h20 change −0.049 at a = 0.7, R = 20. **But h60 changes without
+news:** Δh60 −3.3e-3 (a = 0.7, R = 20), −6.2e-4 (a = 0.35), −6.1e-4 (a = 0.7, R = 40), with ∫N60 below 1e-6; Δh40
+−2.5e-5 against ∫N40 +1.7e-6. The same h/N inconsistency as the binary's m = 0 modes, now on a known answer.
+
+### A sign error found in reading, and its known-answer test
+Reading SpECTRE's `ApplySwshJacobianInplace` against the derivation: its second-derivative formula subtracts
+(1 − y)² (ðR/R)² ∂²_y F but takes ð∂_y F at constant r (the box's derivatives are already converted; its
+`Dy<JbarQMinus2EthBeta>` uses exactly that commutation). Roemer took ð′∂_y F at constant y, so its (1 − y)² term must
+be +, and was −. Known-answer test `angular_derivatives_at_constant_bondi_radius` (F = r⁻ⁿ g(x̂) with an
+angle-dependent R: at constant r every ð acts on g alone), written with this prediction while its first build ran:
+**fails before the fix** with a relative error about 4 (ðR/R)² ≈ 1e-2 in the second derivatives, passes after
+(< 1e-9). **Prediction for Kerr after the fix:** the transient and the h60 drift change by less than 1 % (ðR̂/R̂ is
+about a²/R² there, so (ðR̂/R̂)² is about 1e-6): the sign error is real but not the cause.
+
+**Result of the known-answer test:** with the old sign it fails, relative errors 5e-3 … 1.4e-2 in every second
+derivative (spin 0 and 2), as predicted; with the fix all derivatives agree to 1e-12 relative.
+
+**Prediction for the h/N variants on Kerr (a = 0.7, R = 20, Δh − ∫N over [40, 120]; written before they run):**
+the per-step filter of the angular coordinates x^A removes their l > l_filter content, which changes ω̂ (from ð̂x^i)
+outside the formula for ∂_û ω̂ that the news uses through ∂_u R̂/R̂; the news then misses a term ≈ δ J⁽¹⁾. So:
+`nofilter` (whole-state filter off) and `lfilter_max` (no filter) remove most (> 80 %) of the (6,0) mismatch; `dt01`
+(du 0.1) leaves it within 20 %; `nphi_odd` changes it by less than 20 %. Also run after the Jacobian fix: the Kerr
+transient and the h60 drift within 1 % of before (the earlier prediction).
+
+### Results after the Jacobian fix, and of the h/N variants on Kerr
+Kerr a = 0.7, R = 20 to u = 200 after the fix: max |N| 7.691e-4 and the (2,0) transient unchanged to 4 digits (Δh20
+−1.106e-2 against −1.108e-2), as predicted (the sign error is real but not the cause). The h/N variants to u = 120:
+**in the base run h and N agree** in (2,0), (4,0), (6,0) to 1e-9 … 1e-6 (Δh60 −1.5e-9, ∫N60 −1.3e-9), and so in every
+variant; my x-filter prediction had nothing to act on. The h40/h60 changes without news seen in the runs to u = 200
+(Δh60 −1.5e-3 after the fix, −3.3e-3 before) come from the output's last time only (the run to 120 has none); an end
+effect of the output, noted, not the binary's drift (which grows steadily over the whole record). So Kerr shows a
+first-hypersurface transient ∝ a², and no h/N inconsistency.
+
+### Candidate B: the binary's own samples at null infinity. Prediction before the run
+The stage 0 record (binary_r1_cce.h5, here) at r = 30 shows the same h − ∫N drift (2,0): +0.021 by u = 250. New
+diagnostic `binary_scri_consistency`: at each point of I⁺ the news against ∂_ů h from the raw samples (no output
+interpolation), and with the news' angular term taken as e^{−2β} ð̄ð̄ e^{2β} (what ů integrates) instead of
+2 ð̄ð̄β + 4 (ð̄β)² (equal in the continuum, not under truncation of a β with high-l content). **Prediction:** the
+mismatch is in the raw samples, (2,0) ≈ −3e-5 and (4,0) ≈ +1e-4 averaged over û in [80, 150]; the alternative angular
+term removes more than half of it (the product rule broken by aliasing, the binary's β at I⁺ being noisy in l ≥ 5).
+
+### Candidate B result: the mismatch is in the raw samples; aliasing of e^{2β} explains about 60 %
+Averaged over û in [80, 150] at r = 30 (stage 0 record, current code): N − ∂_ů h = −2.8e-5 (2,0), +8.3e-5 (4,0),
+−1.3e-4 (6,0); (2,2) below 1e-6. As predicted (−3e-5, +1e-4). With the news' angular term as e^{−2β} ð̄ð̄ e^{2β}:
+−1.3e-5, +2.8e-5, −5.8e-5: 54 %, 67 %, 57 % removed, so "more than half" as predicted, but a remainder of 40 % is
+something else.
+
+**Next, prediction before the runs:** split the mismatch at the samples into the part of J⁽¹⁾ = conj(h) − ð̂ð̂ů
+(N − conj(2ððβ + 4(ðβ)²) − e^{−2β} ∂_û conj(J⁽¹⁾)) and the part of ů. Prediction: the J⁽¹⁾ part equals the remainder
+(−1.3e-5, +2.8e-5, −5.8e-5 within 20 %), and it comes from the per-step filter of the angular coordinates x^A, which
+changes ω̂ = ½√(|d̂|² − |ĉ|²) outside the formula for ∂_û ω̂ in ∂_û R̂/R̂: a run with that filter off (J and ů still
+filtered; a temporary patch, not committed) removes more than 80 % of the J⁽¹⁾ part.
+
+### The split and the x^A filter: cause found
+Averages over û in [80, 150], r = 30, stage 0 record:
+
+| run | N − ∂_ů h (2,0) / (4,0) / (6,0) | J⁽¹⁾ part | with e^{−2β} ð̄ð̄ e^{2β} |
+|---|---|---|---|
+| current code | −2.8e-5 / +8.3e-5 / −1.3e-4 | −9.6e-6 / +3.9e-5 / −5.8e-5 | −1.3e-5 / +2.8e-5 / −5.8e-5 |
+| x^A not filtered (temporary patch) | −3.9e-5 / +6.4e-5 / −7.3e-5 | +0.9e-6 / −1.9e-6 / −3.7e-6 | −2.0e-5 / +0.4e-5 / −2.1e-5 |
+
+The J⁽¹⁾ part equals the remainder within 40 % and the x^A filter is its cause: without it 90–95 % of the J⁽¹⁾ part
+is gone (predicted > 80 %). What is left with the alternative angular term is the part of ů: the inertial time is
+filtered every step too, so ∂_û ů is the filtered e^{2β}, while the news differentiates the unfiltered one (and with
+2ð̄ð̄β + 4(ð̄β)² also the aliasing of the product rule).
+
+**The cause of the M0 failure:** the whole-state filter (21 Dec, plan_cce_gate.md section 9) filters J, the angular
+coordinates x^A and the inertial time ů after every step, but the news formula assumes the unfiltered evolution of x^A
+(through ∂_û ω̂ in ∂_û R̂/R̂) and of ů (through ð̄ð̄ e^{2β}); with the binary's high-l content at r = 30 the filtered parts
+are not small, so h (which follows the filtered state) and N drift apart, in the m = 0 modes, where nothing
+oscillates to average it out. r = 50 has less high-l content (the M0 failure is 0.4 % there).
+
+**The fix (prediction before the runs):** filter only J, as the stability of section 9 needs (the frozen modes were
+J's); leave x^A and ů unfiltered (ů does not act back on the evolution at all; x^A's high modes follow U⁽⁰⁾, nothing
+freezes them); and take the news' angular term as e^{−2β} ð̄ð̄ e^{2β}, the exact ∂_ů of the strain's ð̄ð̄ů term on the
+grid (equal to 2ð̄ð̄β + 4(ð̄β)² in the continuum). Predictions: the per-point mismatch at r = 30 falls below 3e-6 in
+(2,0), (4,0), (6,0) (from −2.8e-5, +8.3e-5, −1.3e-4); a new known-answer test of the per-point consistency fails
+before and passes after; all CCE tests stay green (the stability test of section 9 included). Whether the binary's
+slow m = 0 drift in h and N itself goes away is not predicted: the judging extraction shows it.
+
+### First form of the fix: consistent, but unstable
+x^A and ů unfiltered, news' angular term e^{−2β} ð̄ð̄ e^{2β}: at r = 30 the per-point mismatch over [80, 150] falls to
++0.9e-6 (2,0), −1.9e-6 (4,0), −3.8e-6 (6,0) (97–98 % removed; the prediction "below 3e-6" holds for (2,0) and (4,0),
+not quite for (6,0)). **But `off_centre_schwarzschild_in_a_rotating_frame_stays_bounded` fails: not finite at u = 65.**
+The filter of x^A is needed for stability (my statement above that nothing freezes x^A's high modes was wrong), and
+the new consistency test still fails (2.2e-5 against 4.6e-5 before).
+
+### Second form (prediction before the runs)
+Keep x^A filtered, by filtering its velocity dx inside the right-hand side (so the state's actual velocity is the
+filtered one), and compute ∂_û R̂/R̂ along that actual motion: ∂_û ω̂ as the derivative of ω̂(x) along dx (central
+differences of the same Jacobian formula), and the change of R(n) as ∇R · ṅ with ∇R the gradient of R's spectral
+interpolant at n. ů stays unfiltered (it does not act back) and the news keeps e^{−2β} ð̄ð̄ e^{2β}. The formulas of
+the boundary values in U⁽⁰⁾ (W, H at the worldtube) are left as they are. **Prediction:** all CCE tests pass
+(the rotating off-centre case bounded again), `strain_and_news_are_consistent` passes (< 1e-6 of |N|), and the binary's
+per-point mismatch at r = 30 over [80, 150] is below 3e-6 in (2,0), (4,0), (6,0).
+
+**Result of the second form:** all 25 CCE tests pass in release (the rotating off-centre case bounded, |h| 4.1–4.3 as
+before; bouncing black hole news 2.7e-6, mark 1e-5); `strain_and_news_are_consistent` 1.7e-8 of |N| = 0.12 (4.6e-5
+before the fix); the binary's per-point mismatch at r = 30 over [80, 150]: −4.4e-9 (2,0), +1.1e-8 (4,0), −1.8e-9 (6,0),
+from −2.8e-5, +8.3e-5, −1.3e-4: four orders of magnitude, below the predicted 3e-6. With the old angular term
+(2ð̄ð̄β + 4(ð̄β)²) in the same run the mismatch would be −1.5e-5, +5.6e-5, −7.7e-5: the aliasing part alone.
+
+### Check on the stage 0 record with the fixed code (prediction before the runs)
+`roemer cce binary_r1_cce.h5 --series cce_worldtube_6` (and `_7`), defaults, from t = 0 to 250 (the stage 0 record;
+it ends before +80 M after the news peak, so no balance-law report and no marks; the marks need the stage A record).
+Compared with the stage 0 outputs of the old code (check_default_r30.h5): **prediction:** h20 − ∫N20 du by u = 250 falls
+from +0.021 to below 5e-4 at r = 30; the slow growth of h40 and h60 (and the constant N40, N60 after the merger) is
+reduced by at least half (part of it came from ∂_û R̂/R̂ in H's evolution, not only in the news), but not removed.
+
+### Stage 0 re-extraction with the fixed code: results
+h20 − ∫N20 du stays below 5e-5 to u = 250 at both radii (was +0.021 at r = 30 with the stage 0 output; +0.0098 by
+u = 300 in stage A): **the M0 inconsistency is fixed** (prediction: below 5e-4). Averaged over 30 M windows, N and dh/du
+now agree to 1e-6 … 4e-6 in (2,0), (4,0), (6,0), against differences of 3e-5 … 3e-4 in stage A.
+
+**The slow m = 0 drift itself remains, and my prediction (reduced by at least half) was wrong.** Compared with stage A
+(the code before the fix, the longer record of the same set-up) at r = 30, u in [230, 260]: h40 0.076 (stage A 0.072),
+h60 −0.185 (−0.182), N60 −1.1e-3 (−1.5e-3), N40 +5e-4 (+1.1e-3); h20 −0.032 (−0.030). Against the older stage 0
+output (check_default_r30.h5, an earlier code) the drift was larger (h40 0.44), which misled the first comparison.
+r = 50: h40 −0.045, h60 −0.012 (stage A −0.048, −0.012).
+
+### Conclusion of step 1 (for the Author)
+1. **Cause of the M0 failure found and fixed** (a defect of the characteristic code, not of the record): the filter of
+   the angular coordinates and of the inertial time against a news formula that assumed them unfiltered, and the
+   aliasing of the product rule in the news' angular term. Known-answer test `strain_and_news_are_consistent` fails
+   before (4.6e-5 of |N| = 0.12) and passes after (1.7e-8); on the binary the per-point mismatch fell by four orders.
+   On the stage A outputs (old code) M0 was 9.9 % (r = 30) and 0.39 % (r = 50); the new extraction should give M0
+   well below 1 % at both radii.
+2. **Not fixed: a slow, worldtube-dependent drift in the even-l, m = 0 modes** (h and N alike; at r = 30 about ten
+   times r = 50 in h60), absent from every known-answer test (Kerr with a = 0.7 included: there h and N settle after
+   a first-hypersurface transient). Its dependence on the worldtube radius points at the Cauchy data on the r = 30
+   sphere rather than at the characteristic evolution, but that is not shown. It is the likely reason that at r = 30
+   the balance law fails (M1: stage A −12.3 %; h20 changes little with the fix, so M1 at r = 30 will probably still
+   fail) while r = 50 passes (−4.3 %). By the plan, 0.12 would then claim memory from r = 50 only and say why.
+3. Also found and fixed on the way: the sign of the (1 − y)² term of the second angular derivatives at constant Bondi
+   radius (test `angular_derivatives_at_constant_bondi_radius`, fails before at 5e-3 … 1.4e-2), and the last step's
+   rounding sliver (test `the_last_step_ends_at_t_end`; before, du 0.1 to 93 took 931 steps, the last of 1e-12).
+
+### Observations for the judging run (not marks)
+- J_E,20 at r = 50 (stage A) changes from 0.0615 (l ≤ 6) to 0.0589 (l ≤ 8): our l = 7, 8 news is noisy at r = 50
+  (as noted before), and M2 at r = 50 sits at the edge (0.950 on stage A). The plan judges with l ≤ 8 and reports l ≤ 4.
+- The (2,0) news ringdown fit (reported only) gives 0.404 for the reference (Pollney & Reisswig 0.3940, +2.5 %); on our
+  stage A outputs the fit does not converge to the QNM (the drift and noise dominate N20 after +10 M).

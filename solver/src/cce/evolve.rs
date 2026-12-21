@@ -50,11 +50,12 @@ pub struct CceParams {
     /// Points per ring of the angular grid (default 2 l_max + 2: an even number keeps φ + π on the grid, so the aliasing
     /// of nonlinear products, m → m ± n_φ, keeps the parity of m; with 2 l_max + 1 it seeded odd m from even-m data).
     pub n_phi: usize,
-    /// Filter the whole evolved state, J, the angular coordinates x^A and the inertial time, to l ≤ `l_filter` (J
-    /// also on the first hypersurface), not only H = ∂_u J (default on). Off reproduces the first version, in which J
-    /// kept modes above `l_filter` from its first hypersurface that H, filtered, never changed again while the other
-    /// fields did have content there: on a binary's worldtube data the mismatch grew without bound (CCE gate,
-    /// plan_cce_gate.md section 9).
+    /// Filter the evolved J to l ≤ `l_filter` after every step and on the first hypersurface, not only H = ∂_u J
+    /// (default on). Off reproduces the first version, in which J kept modes above `l_filter` from its first
+    /// hypersurface that H, filtered, never changed again while the other fields did have content there: on a binary's
+    /// worldtube data the mismatch grew without bound (CCE gate, plan_cce_gate.md section 9). The angular coordinates
+    /// are filtered too (through their velocity: without it a rotating off-centre case runs away), with ∂_û R̂ taken
+    /// along the filtered motion; the inertial time is not (plan_memory.md step 1).
     pub filter_state: bool,
 }
 
@@ -71,6 +72,8 @@ pub struct ScriSample {
     pub u: f64,
     /// The asymptotically inertial retarded time ů at each point.
     pub u_inertial: Vec<f64>,
+    /// ∂_û ů = e^{2β} at null infinity at each point.
+    pub du_inertial: Vec<f64>,
     pub strain: Vec<C64>,
     pub news: Vec<C64>,
     /// B, with Ψ₄ = ∂_ů B (SXS convention).
@@ -111,6 +114,99 @@ fn vol_eths(grid: &Grid, s: i64, ops: &[i8], f: &[C64], n_ang: usize) -> Vec<C64
 }
 
 
+/// ð-type derivatives of a volume quantity at constant Bondi radius r = 2R/(1 − y), from the numerical ones at
+/// constant y (SpECTRE's `ApplySwshJacobianInplace`, SwshDerivatives.hpp): with ð′ at constant y and the worldtube's
+/// R(x̂) (`eth_r` = ðR/R, `eth_eth_r` = ððR/R, `eth_ethbar_r` = ðð̄R/R),
+///
+/// ðF = ð′F − (1 − y)(ðR/R) ∂_y F,
+/// ððF = ð′ð′F − (1 − y)(2 (ðR/R) ð′∂_y F + (ððR/R) ∂_y F) + (1 − y)² (ðR/R)² ∂²_y F,
+/// ðð̄F = ð′ð̄′F − (1 − y)((ðR/R) ð̄′∂_y F + (ð̄R/R) ð′∂_y F + (ðð̄R/R) ∂_y F) + (1 − y)² |ðR/R|² ∂²_y F,
+///
+/// and ð̄ð̄ as the conjugate pattern of ðð. SpECTRE writes the second derivatives with −(1 − y)² and ð∂_y F at constant
+/// r (ð∂_y F = ð′∂_y F − (1 − y)(ðR/R) ∂²_y F), which is the same; with ð′∂_y F the (1 − y)² term is +.
+pub(crate) struct BondiEths<'a> {
+    pub grid: &'a Grid,
+    pub rad: &'a Radial,
+    pub eth_r: &'a [C64],
+    pub eth_eth_r: &'a [C64],
+    pub eth_ethbar_r: &'a [C64],
+}
+
+impl BondiEths<'_> {
+    /// The derivative `ops` ([1] = ð, [-1] = ð̄, [1, 1], [-1, -1], [-1, 1] or [1, -1]) of the spin-s volume field `f`
+    /// (n_radial shells of the grid's points) at constant Bondi radius.
+    pub fn eths(&self, s: i64, ops: &[i8], f: &[C64]) -> Vec<C64> {
+        let (grid, rad) = (self.grid, self.rad);
+        let na = grid.size();
+        let omy = rad.one_minus_y();
+        let mut out = vol_eths(grid, s, ops, f, na);
+        let dy = rad.dy(f, na);
+        let er = |k: usize| self.eth_r[k % na];
+        match ops {
+            [1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * er(k) * omy[k / na]),
+            [-1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * er(k).conj() * omy[k / na]),
+            [1, 1] => {
+                let dydy = rad.dy(&dy, na);
+                let eth_dy = vol_eths(grid, s, &[1], &dy, na);
+                out.iter_mut().enumerate().for_each(|(k, o)| {
+                    let (e, w) = (er(k), omy[k / na]);
+                    *o += e * e * dydy[k] * (w * w) - (e * eth_dy[k] * 2.0 + self.eth_eth_r[k % na] * dy[k]) * w;
+                })
+            }
+            [-1, -1] => {
+                let dydy = rad.dy(&dy, na);
+                let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
+                out.iter_mut().enumerate().for_each(|(k, o)| {
+                    let (e, w) = (er(k).conj(), omy[k / na]);
+                    *o += e * e * dydy[k] * (w * w) - (e * ethbar_dy[k] * 2.0 + self.eth_eth_r[k % na].conj() * dy[k]) * w;
+                })
+            }
+            [-1, 1] | [1, -1] => {
+                let dydy = rad.dy(&dy, na);
+                let eth_dy = vol_eths(grid, s, &[1], &dy, na);
+                let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
+                out.iter_mut().enumerate().for_each(|(k, o)| {
+                    let (e, w) = (er(k), omy[k / na]);
+                    *o += e * e.conj() * dydy[k] * (w * w) - (e * ethbar_dy[k] + e.conj() * eth_dy[k] + self.eth_ethbar_r[k % na] * dy[k]) * w;
+                })
+            }
+            _ => unreachable!("derivative {ops:?}"),
+        }
+        out
+    }
+}
+
+/// The spin-weighted Jacobians ĉ, d̂ and the conformal factor ω̂ = ½√(|d̂|² − |ĉ|²) of the map x̂ ↦ x^A(x̂) given by the
+/// Cartesian points `x` (normalised to the unit sphere), and the angles (θ, φ) of those points.
+#[allow(clippy::type_complexity)]
+fn jacobian(grid: &Grid, x: &[[f64; 3]]) -> (Vec<C64>, Vec<C64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+    let n = grid.size();
+    let unit: Vec<[f64; 3]> = x.iter().map(|v| {
+        let r = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        [v[0] / r, v[1] / r, v[2] / r]
+    }).collect();
+    let theta: Vec<f64> = unit.iter().map(|v| (v[0] * v[0] + v[1] * v[1]).sqrt().atan2(v[2])).collect();
+    let phi: Vec<f64> = unit.iter().map(|v| v[1].atan2(v[0])).collect();
+    // ∂_θ̂ x^i and (1/sin θ̂) ∂_φ̂ x^i from ð̂ x^i = −∂_θ̂ x^i − i (1/sin θ̂) ∂_φ̂ x^i
+    let ethx: Vec<Vec<C64>> = (0..3).map(|i| grid.eth(0, &unit.iter().map(|v| C64::real(v[i])).collect::<Vec<_>>())).collect();
+    let mut c = vec![C64::ZERO; n];
+    let mut d = vec![C64::ZERO; n];
+    for p in 0..n {
+        let (st, ct, sp, cp) = (theta[p].sin(), theta[p].cos(), phi[p].sin(), phi[p].cos());
+        // m[i][A]: derivative i ∈ {θ̂, φ̂/sin θ̂} of the source angle A ∈ {θ, sin θ φ}
+        let mut m = [[0.0; 2]; 2];
+        for (i, row) in m.iter_mut().enumerate() {
+            let dx: [f64; 3] = std::array::from_fn(|k| if i == 0 { -ethx[k][p].re } else { -ethx[k][p].im });
+            row[0] = cp * ct * dx[0] + ct * sp * dx[1] - st * dx[2];
+            row[1] = -sp * dx[0] + cp * dx[1];
+        }
+        c[p] = C64::new(m[0][0] - m[1][1], m[1][0] + m[0][1]);
+        d[p] = C64::new(m[0][0] + m[1][1], -m[1][0] + m[0][1]);
+    }
+    let omega: Vec<f64> = (0..n).map(|p| 0.5 * (d[p].norm_sqr() - c[p].norm_sqr()).sqrt()).collect();
+    (c, d, omega, theta, phi)
+}
+
 /// A boundary value of the Cauchy gauge interpolated to the Cauchy coordinates x^A(x̂) of the evolution points.
 struct GaugeMap {
     c: Vec<C64>,
@@ -122,30 +218,7 @@ struct GaugeMap {
 
 impl GaugeMap {
     fn new(grid: &Grid, x: &[[f64; 3]]) -> Self {
-        let n = grid.size();
-        let unit: Vec<[f64; 3]> = x.iter().map(|v| {
-            let r = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-            [v[0] / r, v[1] / r, v[2] / r]
-        }).collect();
-        let theta: Vec<f64> = unit.iter().map(|v| (v[0] * v[0] + v[1] * v[1]).sqrt().atan2(v[2])).collect();
-        let phi: Vec<f64> = unit.iter().map(|v| v[1].atan2(v[0])).collect();
-        // ∂_θ̂ x^i and (1/sin θ̂) ∂_φ̂ x^i from ð̂ x^i = −∂_θ̂ x^i − i (1/sin θ̂) ∂_φ̂ x^i
-        let ethx: Vec<Vec<C64>> = (0..3).map(|i| grid.eth(0, &unit.iter().map(|v| C64::real(v[i])).collect::<Vec<_>>())).collect();
-        let mut c = vec![C64::ZERO; n];
-        let mut d = vec![C64::ZERO; n];
-        for p in 0..n {
-            let (st, ct, sp, cp) = (theta[p].sin(), theta[p].cos(), phi[p].sin(), phi[p].cos());
-            // m[i][A]: derivative i ∈ {θ̂, φ̂/sin θ̂} of the source angle A ∈ {θ, sin θ φ}
-            let mut m = [[0.0; 2]; 2];
-            for (i, row) in m.iter_mut().enumerate() {
-                let dx: [f64; 3] = std::array::from_fn(|k| if i == 0 { -ethx[k][p].re } else { -ethx[k][p].im });
-                row[0] = cp * ct * dx[0] + ct * sp * dx[1] - st * dx[2];
-                row[1] = -sp * dx[0] + cp * dx[1];
-            }
-            c[p] = C64::new(m[0][0] - m[1][1], m[1][0] + m[0][1]);
-            d[p] = C64::new(m[0][0] + m[1][1], -m[1][0] + m[0][1]);
-        }
-        let omega: Vec<f64> = (0..n).map(|p| 0.5 * (d[p].norm_sqr() - c[p].norm_sqr()).sqrt()).collect();
+        let (c, d, omega, theta, phi) = jacobian(grid, x);
         let eth_omega = grid.eth(0, &omega.iter().map(|&w| C64::real(w)).collect::<Vec<_>>());
         let interp = [0i64, 1, 2].map(|s| Interpolator::new(s, grid.l_max, &theta, &phi));
         Self { c, d, omega, eth_omega, interp }
@@ -240,42 +313,8 @@ impl<'a> Cce<'a> {
         // ðF = ð′F − (1 − y)(ðR/R) ∂_y F, and for the second derivatives the (1 − y)² and (1 − y) terms below
         let eth_eth_r_b: Vec<C64> = grid.eths(0, &[1, 1], &r_hat).iter().zip(&r_hat).map(|(e, r)| *e / *r).collect();
         let eth_ethbar_r_b: Vec<C64> = grid.eths(0, &[-1, 1], &r_hat).iter().zip(&r_hat).map(|(e, r)| *e / *r).collect();
-        let omy_v = rad.one_minus_y();
-        let jeths = |s: i64, ops: &[i8], f: &[C64]| -> Vec<C64> {
-            let mut out = vol_eths(grid, s, ops, f, na);
-            let dy = rad.dy(f, na);
-            match ops {
-                [1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * eth_r_b[k % na] * omy_v[k / na]),
-                [-1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * eth_r_b[k % na].conj() * omy_v[k / na]),
-                [1, 1] => {
-                    let dydy = rad.dy(&dy, na);
-                    let eth_dy = vol_eths(grid, s, &[1], &dy, na);
-                    out.iter_mut().enumerate().for_each(|(k, o)| {
-                        let (e, w) = (eth_r_b[k % na], omy_v[k / na]);
-                        *o -= e * e * dydy[k] * (w * w) + (e * eth_dy[k] * 2.0 + eth_eth_r_b[k % na] * dy[k]) * w;
-                    })
-                }
-                [-1, -1] => {
-                    let dydy = rad.dy(&dy, na);
-                    let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
-                    out.iter_mut().enumerate().for_each(|(k, o)| {
-                        let (e, w) = (eth_r_b[k % na].conj(), omy_v[k / na]);
-                        *o -= e * e * dydy[k] * (w * w) + (e * ethbar_dy[k] * 2.0 + eth_eth_r_b[k % na].conj() * dy[k]) * w;
-                    })
-                }
-                [-1, 1] | [1, -1] => {
-                    let dydy = rad.dy(&dy, na);
-                    let eth_dy = vol_eths(grid, s, &[1], &dy, na);
-                    let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
-                    out.iter_mut().enumerate().for_each(|(k, o)| {
-                        let (e, w) = (eth_r_b[k % na], omy_v[k / na]);
-                        *o -= e * e.conj() * dydy[k] * (w * w) + (e * ethbar_dy[k] + e.conj() * eth_dy[k] + eth_ethbar_r_b[k % na] * dy[k]) * w;
-                    })
-                }
-                _ => unreachable!("derivative {ops:?}"),
-            }
-            out
-        };
+        let jac = BondiEths { grid, rad, eth_r: &eth_r_b, eth_eth_r: &eth_eth_r_b, eth_ethbar_r: &eth_ethbar_r_b };
+        let jeths = |s: i64, ops: &[i8], f: &[C64]| -> Vec<C64> { jac.eths(s, ops, f) };
         let j = &s.j;
         let kv: Vec<C64> = j.iter().map(|x| (1.0 + x.norm_sqr()).sqrt().into()).collect();
         let dy_j = rad.dy(j, na);
@@ -330,13 +369,52 @@ impl<'a> Cce<'a> {
         // the gauge's time derivatives
         let ethbar_u0 = grid.ethbar(1, &u0);
         let ethx: Vec<Vec<C64>> = (0..3).map(|i| grid.eth(0, &s.x.iter().map(|v| C64::real(v[i])).collect::<Vec<_>>())).collect();
-        let dx: Vec<[f64; 3]> = (0..na).map(|p| std::array::from_fn(|i| (u0[p].conj() * ethx[i][p]).re)).collect();
+        let mut dx: Vec<[f64; 3]> = (0..na).map(|p| std::array::from_fn(|i| (u0[p].conj() * ethx[i][p]).re)).collect();
+        // filtered as the evolved coordinates are, so that dx is the velocity they actually have
+        if self.params.filter_state && self.params.l_filter < grid.l_max {
+            for i in 0..3 {
+                let mut f: Vec<C64> = dx.iter().map(|v| C64::real(v[i])).collect();
+                grid.filter(0, &mut f, self.params.l_filter);
+                dx.iter_mut().zip(&f).for_each(|(v, w)| v[i] = w.re);
+            }
+        }
         let du_om: Vec<f64> = (0..na).map(|p| 0.25 * (ethbar_u0[p] + ethbar_u0[p].conj()).re * g.omega[p] + 0.5 * (u0[p] * eom[p].conj() + u0[p].conj() * eom[p]).re).collect();
-        // ∂_û R̂ / R̂
+        // ∂_û R̂ / R̂ along the coordinates' actual motion dx (plan_memory.md step 1): R̂ = ω̂(x) R(n(x), û), so
+        // ∂_û R̂/R̂ = (∂_û R)/R + ∇R · ṅ / R + ∂_û ω̂/ω̂, with ∇R the gradient of R's spectral interpolant at n = x/|x| and
+        // ∂_û ω̂ the derivative of ω̂(x) (the formula of `jacobian`) along dx by central differences. Formulas in U⁽⁰⁾
+        // assume dx = Re(conj(U⁽⁰⁾) ð̂x) unfiltered; with the filter they differ, and the news, which uses ∂_û R̂/R̂,
+        // drifted away from ∂_ů of the strain, which uses R̂ itself.
+        let du_om_dx: Vec<f64> = {
+            let big = dx.iter().flat_map(|v| v.iter()).fold(0.0f64, |a, b| a.max(b.abs()));
+            if big > 0.0 {
+                let eps = 1e-4 / big;
+                let at = |sg: f64| -> Vec<f64> {
+                    let xs: Vec<[f64; 3]> = s.x.iter().zip(&dx).map(|(a, b)| std::array::from_fn(|i| a[i] + sg * eps * b[i])).collect();
+                    jacobian(grid, &xs).2
+                };
+                let (wp, wm) = (at(1.0), at(-1.0));
+                (0..na).map(|p| (wp[p] - wm[p]) / (2.0 * eps)).collect()
+            } else {
+                vec![0.0; na]
+            }
+        };
+        let eth_r_at = g.at(grid, 1, &grid.eth(0, &real(&bb.r)));
         let r_plain: Vec<C64> = (0..na).map(|p| r_c[p]).collect();
-        let eth_rp = grid.eth(0, &r_plain);
         let du_r_b: Vec<C64> = (0..na)
-            .map(|p| du_r_over_r_c[p] + (u0[p] * eth_rp[p].conj() + u0[p].conj() * eth_rp[p]) * 0.5 / r_plain[p] + du_om[p] / g.omega[p])
+            .map(|p| {
+                let xv = s.x[p];
+                let len = (xv[0] * xv[0] + xv[1] * xv[1] + xv[2] * xv[2]).sqrt();
+                let nv: [f64; 3] = std::array::from_fn(|i| xv[i] / len);
+                let along: f64 = (0..3).map(|i| nv[i] * dx[p][i]).sum();
+                let nd: [f64; 3] = std::array::from_fn(|i| (dx[p][i] - nv[i] * along) / len);
+                let (th, ph) = ((nv[0] * nv[0] + nv[1] * nv[1]).sqrt().atan2(nv[2]), nv[1].atan2(nv[0]));
+                let e_th = [th.cos() * ph.cos(), th.cos() * ph.sin(), -th.sin()];
+                let e_ph = [-ph.sin(), ph.cos(), 0.0];
+                let dot = |e: [f64; 3]| (0..3).map(|i| e[i] * nd[i]).sum::<f64>();
+                // ðR = −(∂_θ R + i ∂_φ R / sin θ)
+                let grad_r_ndot = -(eth_r_at[p].re * dot(e_th) + eth_r_at[p].im * dot(e_ph));
+                du_r_over_r_c[p] + grad_r_ndot / r_plain[p] + du_om_dx[p] / g.omega[p]
+            })
             .collect();
         let du_r: Vec<C64> = (0..nr * na).map(|k| du_r_b[k % na]).collect();
 
@@ -456,6 +534,11 @@ impl<'a> Cce<'a> {
             let du_j: Vec<C64> = (0..nr * na).map(|k| h[k] - du_r[k] * om_at(k) * dy_j[k]).collect();
             let dy_du_j = rad.dy(&du_j, na);
             let eth_eth_uin = grid.eths(0, &[1, 1], &real(&s.u_in));
+            // the news' angular term e^{−2β} ð̄ð̄ e^{2β} (conjugated below) from the same point values of e^{2β} = ∂_û ů
+            // that the strain's ð̄ð̄ů integrates: then N = ∂_ů h on the grid. SpECTRE expands it as 2 ð̄ð̄β + 4 (ð̄β)²,
+            // equal in the continuum, but not under the truncation of a β with high-l content: the aliasing of the
+            // product rule made h₂₀ and ∫N₂₀ du drift apart on a binary's data (plan_memory.md step 1).
+            let eth_eth_e2b = grid.eths(0, &[1, 1], &real(&du_in));
             let eth_dy_u = vol_eths(grid, 1, &[1], &dy_u[last..], na);
             let mut strain = Vec::with_capacity(na);
             let mut news = Vec::with_capacity(na);
@@ -464,10 +547,10 @@ impl<'a> Cce<'a> {
                 let k = last + p;
                 let rr = r_hat[p];
                 strain.push((dy_j[k] * rr * -2.0 + eth_eth_uin[p]).conj());
-                news.push(((-rr * (-beta[k] * 2.0).exp() * dy_du_j[k]) + eth_eth_beta[k] + eth_beta[k] * eth_beta[k] * 2.0).conj() * 2.0);
+                news.push(((-rr * (-beta[k] * 2.0).exp() * dy_du_j[k]) * 2.0 + eth_eth_e2b[p] / du_in[p]).conj());
                 b.push(rr * 2.0 * (eth_dy_u[p].conj() + eth_r[k].conj() * dy_u[k].conj() + dy_du_j[k].conj()) / exp2b[k]);
             }
-            Some(ScriSample { u: t, u_inertial: s.u_in.clone(), strain, news, psi4_integral: b })
+            Some(ScriSample { u: t, u_inertial: s.u_in.clone(), du_inertial: du_in.clone(), strain, news, psi4_integral: b })
         } else {
             None
         };
@@ -476,7 +559,7 @@ impl<'a> Cce<'a> {
 
     /// One classical Runge–Kutta step; returns the values at null infinity at the step's start.
     pub fn step(&mut self) -> Result<ScriSample, String> {
-        let dt = self.params.dt.min(self.params.t_end - self.t);
+        let dt = step_size(self.t, self.params.t_end, self.params.dt);
         let s0 = self.state.clone();
         let add = |s: &State, d: &Deriv, f: f64| State {
             j: s.j.iter().zip(&d.j).map(|(a, b)| *a + *b * f).collect(),
@@ -495,6 +578,9 @@ impl<'a> Cce<'a> {
             }
             self.state.u_in[p] += (k1.u_in[p] + 2.0 * (k2.u_in[p] + k3.u_in[p]) + k4.u_in[p]) * dt / 6.0;
         }
+        // J and the angular coordinates (whose velocity is filtered already: this removes only round-off); not the
+        // inertial time, which does not act back on the evolution and whose rate e^{2β} the news differentiates
+        // unfiltered (plan_memory.md step 1)
         if self.params.filter_state && self.params.l_filter < self.grid.l_max {
             let (grid, lf, na) = (&self.grid, self.params.l_filter, self.grid.size());
             self.state.j.par_chunks_mut(na).for_each(|sh| grid.filter(2, sh, lf));
@@ -505,13 +591,9 @@ impl<'a> Cce<'a> {
                     v[i] = w.re;
                 }
             }
-            let mut f: Vec<C64> = self.state.u_in.iter().map(|&v| C64::real(v)).collect();
-            grid.filter(0, &mut f, lf);
-            for (v, w) in self.state.u_in.iter_mut().zip(&f) {
-                *v = w.re;
-            }
         }
-        self.t += dt;
+        // the last step ends at t_end exactly (no rounding sliver left for another step)
+        self.t = if dt == self.params.t_end - self.t { self.params.t_end } else { self.t + dt };
         Ok(sample.expect("asked for the values at null infinity"))
     }
 
@@ -523,12 +605,21 @@ impl<'a> Cce<'a> {
     /// Evolve to `t_end`, returning the values at null infinity at every step (and at the end).
     pub fn run(&mut self) -> Result<Vec<ScriSample>, String> {
         let mut out = Vec::new();
-        while self.t < self.params.t_end - 1e-12 {
+        while self.t < self.params.t_end - 1e-6 * self.params.dt {
             out.push(self.step()?);
         }
         out.push(self.sample()?);
         Ok(out)
     }
+}
+
+/// The step from `t` towards `t_end`: `dt`, or the rest when it is at most `dt` (1 + 1e-6). Without the tolerance the
+/// time accumulated by repeated addition of `dt` can fall short of `t_end` by a rounding error (1e-12 after 1000 steps
+/// of 0.2), and a last step of that size gave two samples at almost the same time, which spoiled the output's
+/// interpolation at its end.
+pub fn step_size(t: f64, t_end: f64, dt: f64) -> f64 {
+    let rest = t_end - t;
+    if rest <= dt * (1.0 + 1e-6) { rest } else { dt }
 }
 
 /// The (l, m) modes (2 ≤ l ≤ `l_out`) of h, N and Ψ₄ at null infinity on a uniform grid of the inertial retarded time.
