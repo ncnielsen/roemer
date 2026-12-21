@@ -89,7 +89,7 @@ fn black_hole(h: f64, half: f64, lambda: f64, t: f64, phi: &(dyn Fn(f64) -> f64 
         row.copy_from_slice(&fields(&st, 0.0, y, [phi(r), 0.0], params.a_tilde));
     });
     g.set_copy_reach(3).unwrap();
-    g.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.5 })).unwrap();
+    g.set_excision(Some(Excision::sphere([0.0; 3], 1.5))).unwrap();
     let steps = (t / (0.25 * h)).round() as usize;
     for _ in 0..steps {
         g.step_kernel_with(t / steps as f64, &k, 0.1, |_, _| {});

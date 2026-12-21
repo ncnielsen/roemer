@@ -88,7 +88,7 @@ mod tests {
             } else {
                 cpu.set_copy_reach(reach).unwrap();
             }
-            cpu.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.4 })).unwrap();
+            cpu.set_excision(Some(Excision::sphere([0.0; 3], 1.4))).unwrap();
             cpu.set_shift_term(reach != 2);
             let mut gpu = grid(&cpu, &k, 0.1).unwrap();
             same("SG1 rhs", &cpu.rhs_kernel(&k, 0.1), &gpu.rhs().unwrap());
@@ -115,7 +115,7 @@ mod tests {
             t.fill_with(row);
             t.set_copy_reach(3).unwrap();
             t.set_shift_term(true);
-            t.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.5 })).unwrap();
+            t.set_excision(Some(Excision::sphere([0.0; 3], 1.5))).unwrap();
             t
         };
         let (mut cpu, mut back) = (make(), make());

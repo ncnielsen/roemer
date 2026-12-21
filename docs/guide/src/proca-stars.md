@@ -133,5 +133,26 @@ On the GPU the field's kernels come with the grid (`numerical_relativity_gpu::Gp
 ## Open items
 
 Rotating Proca stars (Brito et al.'s m ≥ 1 families) need an axisymmetric elliptic solver; boxes that follow the
-stars, binaries with an adjusted superposition, and superradiance around spinning black holes are
-not done yet.
+stars and binaries with an adjusted superposition are not done yet.
+
+## Superradiance round a spinning black hole (experimental, not validated)
+
+`numerical_relativity::fields::superradiance` evolves the Proca field as a test field on a fixed Kerr background in
+Cartesian Kerr–Schild coordinates, on the boxes and the excision of the generalized harmonic module (a spheroid
+inside the horizon, its surface points copying time derivatives along the ingoing null direction). The program
+`gpu/examples/superradiance.rs` runs it on the GPU and writes the field's energy and angular momentum outside the
+horizon against time; `SR_FILTER` makes cleaner start data by filtering an earlier run in time.
+
+It is **experimental**: it does not meet its pass mark. For spin 0.99M, Mμ = 0.4 and the m = 1 mode, against Dolan
+2018 (arXiv:1806.01604, Table I), at finest spacing 0.05M to 400M:
+
+| | this software | Dolan 2018 | difference | pass mark |
+|---|---|---|---|---|
+| Mω_I (growth rate) | 2.196·10⁻⁴ | 2.36943·10⁻⁴ | −7.3 % | 5 % (missed) |
+| Mω_R (frequency) | 0.35921 | 0.35920565 | +0.002 % | 0.5 % |
+
+A finer grid, which should bring the growth rate closer, cannot be used yet: at spacing 0.025M the Gauss-constraint
+field near the excision surface grows by itself (0.010 to 0.023 per M from 68M on, against 0.0033 per M at 0.05M).
+Growth that is faster on the finer grid comes from the surface's closure for spinning holes, not from physics; its
+cure belongs with the excision method for spinning and moving holes, a later study. The data of both runs and their
+commands are in `benchmarks/superradiance/`.

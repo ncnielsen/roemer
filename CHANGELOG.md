@@ -6,6 +6,13 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Superradiance round a spinning black hole, experimental** (`fields::superradiance`, program
+  `gpu/examples/superradiance.rs`): a Proca test field on a fixed Kerr background, with excision along the ingoing null
+  direction. Not validated: the growth rate at spin 0.99M, Mμ = 0.4 is 7.3 % below Dolan 2018 (Table I), missing the
+  5 % mark, while the frequency agrees to 0.002 %; on a finer grid the constraint grows near the excision surface
+  (the surface's closure). Data and commands in `benchmarks/superradiance/`; the guide's Proca chapter has the numbers.
+
 ## [0.11.0] — 2026-12-20
 
 Einstein's equations in the generalized harmonic formulation with excised black holes, a theory beyond general

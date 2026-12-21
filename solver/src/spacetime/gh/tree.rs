@@ -161,7 +161,7 @@ impl GhTree {
         for node in self.levels.iter_mut().flatten() {
             let meets = ex.is_some_and(|e| {
                 let hw = node.half_width();
-                (0..3).all(|a| (e.centre[a] - node.grid.origin[a]).abs() <= hw + e.radius)
+                (0..3).all(|a| (e.centre[a] - node.grid.origin[a]).abs() <= hw + e.reach())
             });
             node.grid.set_excision(if meets { ex } else { None })?;
         }

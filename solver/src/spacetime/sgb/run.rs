@@ -53,7 +53,7 @@ pub fn build(rf: &SgbRunFile) -> Result<GhTree, String> {
     });
     tree.set_copy_reach(3)?;
     tree.set_shift_term(rf.shift_term);
-    tree.set_excision(Some(Excision { centre: [0.0; 3], radius: rf.excision_radius }))?;
+    tree.set_excision(Some(Excision::sphere([0.0; 3], rf.excision_radius)))?;
     Ok(tree)
 }
 

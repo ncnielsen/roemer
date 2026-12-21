@@ -590,7 +590,7 @@ mod tests {
             let mut cpu = GhGrid::new(25, 0.3, GhBoundary::Radiative, [0.0; 3]);
             cpu.fill(|x| data::fields(&ks, 0.0, x));
             cpu.set_copy_rhs(copy).unwrap();
-            cpu.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.2 })).unwrap();
+            cpu.set_excision(Some(Excision::sphere([0.0; 3], 1.2))).unwrap();
             let mut gpu = GpuGhGrid::new(&cpu, &p, 0.2).unwrap();
             same("GH2 rhs", &cpu.rhs(&p, 0.2), &gpu.rhs().unwrap());
             for _ in 0..6 {
@@ -617,7 +617,7 @@ mod tests {
         let make = || {
             let mut t = GhTree::nested(33, 0.8, 3, [0.0; 3], GhBoundary::Radiative).unwrap();
             t.fill(|x| data::fields(&ks, 0.0, x));
-            t.set_excision(Some(Excision { centre: ks.position, radius: 1.3 })).unwrap();
+            t.set_excision(Some(Excision::sphere(ks.position, 1.3))).unwrap();
             t
         };
         let (mut cpu, mut mirror) = (make(), make());
@@ -656,7 +656,7 @@ mod tests {
             t.fill(|x| data::fields(&ks, 0.0, x));
             t.set_copy_reach(3).unwrap();
             t.set_shift_term(true);
-            t.set_excision(Some(Excision { centre: [0.0; 3], radius: 1.2 })).unwrap();
+            t.set_excision(Some(Excision::sphere([0.0; 3], 1.2))).unwrap();
             t
         };
         let (mut cpu, mut back, mut off) = (make(), make(), make());

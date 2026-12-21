@@ -106,7 +106,7 @@ pub fn run(make: impl Fn(&GhTree, &grid::SgbKernel) -> Result<Stepper, String>) 
     } else {
         tree.set_copy_reach(3).unwrap();
     }
-    tree.set_excision(Some(Excision { centre: [0.0; 3], radius: rex })).unwrap();
+    tree.set_excision(Some(Excision::sphere([0.0; 3], rex))).unwrap();
     let g = &tree.levels[levels - 1][0].grid;
     let reach = g.copy_list().iter().map(|c| {
         let x = g.point(c.point / (n * n), (c.point / n) % n, c.point % n);
