@@ -707,3 +707,13 @@ already passes; r = 50 was −2.8 % in ω on a 23 M fit). If G3 fails at r = 50 
 verified for the news, the strain up to its BMS frame, and the memory, with r = 30 as the recommended worldtube for
 this grid (level 1, spacing 1; r = 50 sits on level 0 at spacing 2, which under-resolves the ringdown, as the stage 0
 news at r = 50 was already worse at the late times).
+
+## 14. Decision for stage A (2026-12-21 02:33 CET, before stage A runs; the Author pre-accepted the main session's recommendations)
+
+Stage A: `studies/orbiting-binary/runs/binary_r1_cce_long.toml` on our RTX 4090, then `roemer cce` from t = 0 with the
+defaults of 33814b5 (record up to the filter's l, even phi grid), at both worldtubes. Judged by option (B) as in section 7,
+on the full window [-50, +80] M, G3 on [+10, +40] M. The late |h22| level is REPORTED ONLY, no longer a pass mark: it is a
+constant set by the BMS frame (a supertranslation), which our CCE does not fix (section 13 (b)). G4 stays a pass mark (a
+fixed frame cancels in its growth). If G3 fails at r = 50 only, 0.12 makes the reduced claim of section 13 (c): CCE
+verified for the news, for the strain up to its BMS frame, and for the memory, with r = 30 the recommended worldtube on
+this grid; if anything else fails, it comes to the Author.
