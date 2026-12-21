@@ -107,7 +107,7 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   a rounding error (du 0.2 to 250 or 320.2), and a last step of that size gave two samples at almost the same time,
   spoiling the output's last few times. Now the last step ends at t_end exactly (`step_size`; test
   `the_last_step_ends_at_t_end`).
-- `ScriSample::du_inertial` (∂_û ů = e^{2β} at each point); new analytic worldtube `kerr` (Kerr in Kerr–Schild
+- **Breaking:** `ScriSample` has a new public field `du_inertial` (∂_û ů = e^{2β} at each point); new analytic worldtube `kerr` (Kerr in Kerr–Schild
   coordinates). Diagnostics (ignored tests): `kerr_diagnostic` (a = 0.7, R = 20: a first-hypersurface transient in
   (2,0), max |N| 7.7e-4, scaling as a², decaying with an e-folding time ∝ R; h and N consistent),
   `kerr_scri_consistency`, `binary_scri_consistency` (the stage 0 record at r = 30, per-point N − ∂_ů h).
