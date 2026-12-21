@@ -51,10 +51,9 @@ pub struct CceParams {
     /// of nonlinear products, m → m ± n_φ, keeps the parity of m; with 2 l_max + 1 it seeded odd m from even-m data).
     pub n_phi: usize,
     /// Filter the whole evolved state, J, the angular coordinates x^A and the inertial time, to l ≤ `l_filter` (J
-    /// also on the first hypersurface), not only H = ∂_u J (default on). Off reproduces the first version, in which J
-    /// kept modes above `l_filter` from its first hypersurface that H, filtered, never changed again while the other
-    /// fields did have content there: on a binary's worldtube data the mismatch grew without bound (CCE gate,
-    /// plan_cce_gate.md section 9).
+    /// also on the first hypersurface), not only H = ∂_u J (default on). Off filters H alone: J then keeps the modes above
+    /// `l_filter` of its first hypersurface, which H, filtered, never changes, while the other fields have content
+    /// there; on a binary's worldtube data that mismatch grows without bound.
     pub filter_state: bool,
 }
 
