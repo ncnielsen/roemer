@@ -13,6 +13,11 @@ run-file registry, built in ([Extending the software](extensions.md#built-in-pie
 > No comparison at the published run's own resolution has been made. These runs used a development build of 0.11.
 > What has been tested of boson stars is their equilibrium and the field equations.
 
+**Tracking (0.13).** With `[grid.chains]` each star is tracked, and its boxes follow it as boxes follow punctures,
+merging when the stars meet. The star's position is the centroid of |φ|² on the common region, the level below the
+chains, where every point counts for the nearest star. The `track` observer writes the positions (`x1 y1 z1` …).
+Before 0.13 the boxes stayed where they were built.
+
 ## Conventions
 
 The action is that of Liebling & Palenzuela's review (*Dynamical boson stars*, Living Rev. Relativ., 2023

@@ -721,6 +721,10 @@ impl crate::run::registry::InitialData for BosonStarSpec {
     fn positions(&self) -> Vec<[f64; 3]> {
         self.stars.iter().map(|s| s.position).collect()
     }
+    /// |φ|²: the stars are tracked by its centroid.
+    fn tracking_density(&self, matter: &[f64]) -> Option<f64> {
+        Some(matter[0] * matter[0] + matter[1] * matter[1])
+    }
     fn fill_tree(&self, r: &mut RefinedTree, _cx: &crate::run::registry::FillCx) -> Result<(), String> {
         self.data()?.fill_tree(r);
         Ok(())

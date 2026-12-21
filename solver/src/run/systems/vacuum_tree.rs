@@ -59,6 +59,14 @@ impl VacuumTree {
     fn levels(&self) -> Vec<usize> {
         self.r.levels.iter().map(|l| l.len()).collect()
     }
+
+    /// Bring level `l` of the processor's tree up to date (on the GPU a download; on the processor it is current).
+    pub(crate) fn fresh_level(&mut self, l: usize) -> Result<(), String> {
+        match self.gpu.as_mut() {
+            Some(g) => g.download_level(l, &mut self.r).map_err(|e| e.to_string()),
+            None => Ok(()),
+        }
+    }
 }
 
 impl System for VacuumTree {
@@ -423,10 +431,9 @@ impl Observer for VacObserver {
 
 /// The observers of a vacuum run, with their series declared in `out` (the 3D output's last); `ext`: the extensions'
 /// observers ([`crate::run::registry::Registry::ext_observers`]; none: only built-in kinds).
-pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path::Path, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>) -> Result<Vec<ObserverSlot<'static>>, String> {
+pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path::Path, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>, n_tracked: usize) -> Result<Vec<ObserverSlot<'static>>, String> {
     let names = crate::run::observer::series_names(&rf.observe);
     let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
-    let n_tracked = rf.initial_data.puncture_positions().len();
     // 3D output (`fields`): one HDF5 file per output and an XDMF file, described by two series in `out`
     let fobs: Vec<Option<crate::analysis::fields_output::FieldsObserver>> = rf
         .observe
@@ -632,9 +639,20 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     }
     let idata = reg.initial_data_of(rf)?;
     let ext = reg.ext_observers(rf, SystemKind::VacuumTree, name, out_dir, idata.as_deref())?;
-    let mut slots = observers(rf, &r, name, out_dir, &mut out, ext)?;
+    // stars of a field (no punctures) with chains: tracked by their density's centroid on the common region (the
+    // probe asks the initial data whether they have a tracking density at all)
+    let stars = match (rf.initial_data.puncture_positions().is_empty(), rf.grid.chains_from, &idata) {
+        (true, Some(c), Some(d)) if c >= 1 && !d.positions().is_empty() && d.tracking_density(&[0.0; 64]).is_some() => Some((c - 1, d.positions())),
+        _ => None,
+    };
+    let tracked = stars.as_ref().map_or_else(|| rf.initial_data.puncture_positions(), |s| s.1.clone());
+    let mut slots = observers(rf, &r, name, out_dir, &mut out, ext, tracked.len())?;
     let mut sys = VacuumTree::new(rf, r, None, name);
-    let mut ctrls: Vec<Box<dyn Controller<VacuumTree>>> = vec![Box::new(TrackPunctures), Box::new(FollowPunctures { chains_from: rf.grid.chains_from, follow: rf.grid.follow, follow_from: rf.grid.follow_from })];
+    let track: Box<dyn Controller<VacuumTree>> = match (stars, reg.initial_data_of(rf)?) {
+        (Some((level, _)), Some(data)) => Box::new(super::star_tracking::TrackStars { level, data }),
+        _ => Box::new(TrackPunctures),
+    };
+    let mut ctrls: Vec<Box<dyn Controller<VacuumTree>>> = vec![track, Box::new(FollowPunctures { chains_from: rf.grid.chains_from, follow: rf.grid.follow, follow_from: rf.grid.follow_from })];
     if let Some(a) = &rf.grid.adaptive {
         ctrls.push(Box::new(Regrid { spec: a.clone(), tagger: opts.tagger.clone() }));
     }
@@ -642,7 +660,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     let steps = (rf.evolution.t_end / dt).round() as usize;
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
     env.out = out;
-    env.shared.tracked = rf.initial_data.puncture_positions();
+    env.shared.tracked = tracked;
     // the last horizon each `horizon` observer found (radius 0: none yet), for other observers; not in checkpoints
     env.shared.horizon_r = vec![0.0; rf.observe.len()];
     env.shared.horizon_centre = vec![[0.0; 3]; rf.observe.len()];
