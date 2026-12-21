@@ -84,7 +84,9 @@ fixing).
 
 ## The memory and the balance law
 
-*Experimental, not validated:* on the R1 binary the balance-law report misses its marks (the energy-flux balance law by 17 % at r = 30; the energy-flux memory 0.950 of SXS:BBH_ExtCCE:0001 at r = 50, mark 0.95); that judgement used l_max 16, at which the even-l, m = 0 modes drift (an under-resolution of the characteristic grid, gone at r = 30 at the default l_max 24; at r = 50 a drift of h₄₀ with the symmetry of the Cartesian boxes remains, in the record). The R1 record also carries Cauchy noise at ω ≈ 1.1 in every mode with l ≥ 4, which arrives as spurious news of order 1e-2 in l ≥ 6 and enters J_E through |N|². Results: `verification/orbiting-binary/results/memory/`.
+*Experimental, not validated:* the balance-law report misses its marks against SXS:BBH_ExtCCE:0001 (see
+[Waves and null infinity](https://numericalsolution.com/verification/waves.html)). Keep the default `l_max` (24): at
+smaller values the even-l, m = 0 modes drift, and noise in the l ≥ 4 modes of the record enters J_E through |N|².
 
 The displacement memory is in h itself, and the news gives an independent prediction of it: the energy-flux term of
 the BMS balance law for the strain (Mitman et al. 2021, arXiv:2011.01309, eqs. 13–15a),
@@ -153,48 +155,14 @@ flat gauge because without it spectral radial convergence is lost to logarithms.
 PITTNull (Bishop et al. 1997; Reisswig et al. 2010) solve the same equations, but converge only algebraically and
 need the inertial coordinates at null infinity reconstructed afterwards.
 
-## What the tests show
+## Verification
 
-| Test | Known answer | Result |
-|---|---|---|
-| Teukolsky wave, exact worldtube (Barkett et al. VI B: r = 5, τ = 1) | h = ¾ sin²θ F⁽⁴⁾(u) | ΔN = 1.6e-5, 1.6e-7 at α = 1e-3, 1e-4: ∝ α² (the nonlinear terms the linear solution lacks), as their Fig. 4; at α = 1e-6, 4th order in the time step |
-| Linearized Bondi–Sachs, ℓ = 2, 3 (Barkett et al. VI A) | h = conj(lim r J) | Δh relative 2e-5 (α = 1e-4), 6e-7 (α = 1e-6): ∝ α² |
-| Rotating Schwarzschild (Barkett et al. VI C) | no radiation | h 1.4e-9, N 7e-11, Ψ₄ 3e-11 at du = 0.05; 4th order in du, independent of l_max |
-| Teukolsky wave through the Z4c code and CCE | h = ¾ sin²θ F⁽⁴⁾(u) | 2.2 % at spacing 0.25, 0.20 % at 0.125 (worldtube r = 4): order 3.5 (strain), 3.9 (Ψ₄) |
-| Puncture worldtube (M = 0.5, r = 6) | Bondi radius = areal radius r(1 + M/2r)² | 1.6e-5 → 1.4e-6 as the spacing halves |
-| Bouncing black hole (Moxon et al. 2023 Sec. V; A = 2, R = 20, P = 40, three periods) | no news | max \|N\| 2.0e-6 |
-| Schwarzschild 0.5M off the worldtube's centre (R = 10M) | h settles | \|h\| changes 0.09 % over [80, 100] M |
-| Strain against news at every point of null infinity, black hole off-centre in rotating coordinates | N = ∂_ů h | max mode of N − ∂_ů h (l ≤ 6) 1.7e-8 of \|N\| 0.12 |
-| Angular derivatives at constant Bondi radius, F = r⁻ⁿ g with an angle-dependent worldtube radius | ð…F = r⁻ⁿ ð…g | 1e-12 relative (spin 0 and 2, first and second derivatives) |
-| Energy-flux memory of a constant news N = c ₋₂Y₂₂ | J_E,₂₀ = \|c\|² (4/7)√(5/16π) u/√24, J_E,₄₀ = \|c\|² u/(84√π √360) | 1e-14 |
-| Balance law on an excerpt of SXS:BBH_ExtCCE:0001 (Lev5, R0292; l ≤ 8) | ΔJ_E,₂₀ = 0.06234, residual −1.1 % (from the full reference) | 0.062405, −1.12 % about the strain peak; 0.062008, −1.21 % about the news peak |
+Validated against the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary) and the
+known-answer tests of Barkett et al. 2019; the memory is not validated. Results and pass marks:
+[Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
+`solver/src/cce/tests.rs` (`cargo test --release -p numerical-relativity cce::`).
 
-## The comparison with the catalogue
-
-The R1 binary (`verification/orbiting-binary/runs/binary_r1.toml`) is compared with two worldtubes, r = 30 (level 1,
-spacing 1) and r = 50 (level 0, spacing 2), `every = 0.5`, `l_max = 16`, against the SpECTRE CCE waveform of the
-equal-mass non-spinning SXS simulation SXS:BBH_ExtCCE:0001 (Lev5, worldtube R = 292). The two binaries start
-differently (Bowen–York at separation 6.5 against conformal-thin-sandwich data at 16 M with 20.8 orbits), so only
-merger and ringdown are compared, over [−50, +80] M about the (2,2) peak after time and phase alignment. The
-criterion was fixed before the run: `context_ai_assisted_development/08_documentation/plan_cce_gate.md`.
-
-The slow, non-oscillating part of the strain depends on the BMS frame, and the reference carries a constant offset
-of its own in h₂₂. The (2,2) strain is therefore compared as rebuilt from each side's news by fixed-frequency
-integration with the same cut-off. On these data that measure was known before the run, so it is not a blind
-test; the memory (on the raw h₂₀) and the full window are.
-
-Results with the current code (extracted again from the same record after the strain/news consistency fix):
-
-| Test | r = 30 | r = 50 | Result |
-|---|---|---|---|
-| (2,2) strain rebuilt from the news, mismatch (pass ≤ 1.0e-2) | 6.6e-4 | 2.0e-4 | pass |
-| (2,2) news, mismatch (pass ≤ 1.0e-2) | 8.9e-5 | 1.4e-4 | pass |
-| the two worldtubes against each other (pass ≤ 1.8e-3) | 2.2e-4 | | pass |
-| ringdown ω, γ against the reference (pass within 2 %, 10 %) | −0.06 %, −5.0 % | −0.22 %, −3.8 % | pass |
-| memory: growth of h₂₀ across the merger, ratio to the reference's (pass 0.8–1.2) | 0.89 | 0.98 | pass |
-
-Details: `verification/orbiting-binary/results/cce/stageA/README.md` (the gate as first judged) and
-`verification/orbiting-binary/results/memory/cce_gate_recheck.json` (these numbers).
+## Diagnostic options
 
 Diagnostic options of `roemer cce` (for checks, not routine use): `--l-filter L` (default l_max − 2), `--l-record L`
 (the recorded modes used, default l ≤ l_filter: modes the filtered evolution cannot follow spoil the memory), `--n-phi N`
@@ -202,4 +170,3 @@ Diagnostic options of `roemer cce` (for checks, not routine use): `--l-filter L`
 that symmetry; an odd number lets aliasing seed odd m from even-m data). Check the odd-m content where the
 configuration's symmetry says it vanishes.
 
-The tests are in `solver/src/cce/tests.rs`; the numbers of the last test run are in the changelog.

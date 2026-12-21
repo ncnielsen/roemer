@@ -2,7 +2,7 @@
 
 The software can be used from Python and from notebooks: check and run run files, read their results as NumPy
 arrays, and analyse gravitational waveforms. The simulations run in the same compiled code as with `roemer`, on
-the processor or on a GPU, and give the same results bit for bit. Setting up a simulation in Python itself (an
+the processor or on a GPU, and give results that are computationally equivalent (identical to the last bit). Setting up a simulation in Python itself (an
 evolver, its grid and observers as Python objects) is not available: a simulation is
 described by a [run file](run-files.md) (format 3; format 2 is read too).
 

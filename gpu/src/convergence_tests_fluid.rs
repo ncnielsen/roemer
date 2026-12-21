@@ -1,7 +1,7 @@
 //! Convergence on the GPU (decision D30; convergence audit of 19 Dec 2026, gaps 1, 2 and 4): the problems with known
 //! answers of the processor's convergence tests ([`numerical_relativity::convergence`]) run through the GPU's code
 //! paths at three resolutions. On the coarsest grid the processor runs the same problem and every value must be
-//! equal bit for bit; the GPU's own errors must fall at the expected order. With `--features emulate` the kernels
+//! computationally equivalent (identical to the last bit); the GPU's own errors must fall at the expected order. With `--features emulate` the kernels
 //! run as C++ on the processor (minutes), on a card in seconds.
 
 use crate::fluid::GpuFluid;
@@ -232,7 +232,7 @@ fn gpu_tov_fmode_converges() {
 }
 
 /// GF-C6: the stable TOV star's F-mode on the GPU (two levels, finest spacing 1, Cowling; [`convergence::tov_tree`]),
-/// five periods: the central density equals the processor's bit for bit at every coarse step, and the frequency is
+/// five periods: the central density is computationally equivalent to the processor's at every coarse step, and the frequency is
 /// the processor's test's (`tov_fmode_cowling_coarse`). The convergence runs are ignored: `gpu_tov_fmode_converges` here,
 /// and the processor's.
 #[test]

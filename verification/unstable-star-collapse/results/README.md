@@ -116,7 +116,7 @@ horizon forms, when the state inside the black hole becomes NaN (lapse ≈ 0.23 
 ### Why the runs stopped inside the black hole, and the fix (14 Dec)
 
 The h = 0.125 run (`collapse_vm001_h0125_box12`, 193³) stopped the same way at t = 58.5 ("con2prim failed … D =
-NaN … lapse NaN"). Reproduced on the processor with `collapse_vm005_h025` (49³, bit for bit the GPU's numbers),
+NaN … lapse NaN"). Reproduced on the processor with `collapse_vm005_h025` (49³, computationally equivalent to the GPU's numbers, identical to the last bit),
 which stops at t = 54.3125. Diagnosis, step by step from t = 54: the **fluid** goes bad first, not the spacetime.
 No field is large (lapse 0.040 at the centre, χ 8·10⁻⁴, K 0.10); then, within one step, the face fluxes next to
 the centre become NaN. Next to the puncture the metric changes steeply from point to point (√γ 17 300 at the
@@ -134,8 +134,8 @@ central lapse of `collapse_vm001_h025_box12` falls below 0.2 at t ≈ 37, the ho
 
 | | before | after |
 |---|---|---|
-| horizon first found | t = 41, M_irr 1.262019 | the same, bit for bit |
-| every series up to t = 41 | | identical, bit for bit (the excision acts from t = 41) |
+| horizon first found | t = 41, M_irr 1.262019 | computationally equivalent |
+| every series up to t = 41 | | computationally equivalent (the excision acts from t = 41) |
 | M_irr at t = 52 | 1.473579 | 1.473663 |
 | rest mass outside the horizon, t = 52 | 1.9405·10⁻⁴ | 1.9436·10⁻⁴ |
 | end | NaN at t = 54.3125 | completed to t = 80 |

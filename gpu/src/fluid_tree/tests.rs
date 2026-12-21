@@ -76,7 +76,7 @@ fn totals(f: &FluidTree) -> [f64; 5] {
 
 /// GF6: a static TOV star (K = 100, Γ = 2, ρ_c = 1.28e-3) on three levels centred on it (h = 1, 0.5, 0.25), coupled
 /// to Z4c and on its fixed spacetime (Cowling): after every coarse step every value of every box (spacetime, time
-/// history, conserved and primitive variables) equals the processor's bit for bit.
+/// history, conserved and primitive variables) is computationally equivalent to the processor's (identical to the last bit).
 #[test]
 fn gpu_refined_tov_matches_cpu() {
     if !gpu_available() {
@@ -145,7 +145,7 @@ fn gpu_refined_sly_star_matches_cpu() {
 /// GF15: the atmosphere's options ([`numerical_relativity::hydro::fluid3d::Atmosphere`]: the threshold, the fallbacks'
 /// densities and the radial profile) with a low floor (ρ_atm = 10⁻¹⁴, about 10⁻¹¹ ρ_c), WENO-Z, HLLC and the
 /// positivity limiter: a boosted star (v = 0.2) on three levels coupled to Z4c, and the same star on one level
-/// (the vertex-centred fluid, coupled). After every step every value equals the processor's bit for bit; the
+/// (the vertex-centred fluid, coupled). After every step every value is computationally equivalent to the processor's; the
 /// profile lowers the far floor and acts (the processor's run without it differs).
 #[test]
 fn gpu_atmosphere_options_match_cpu() {
@@ -207,7 +207,7 @@ fn gpu_atmosphere_options_match_cpu() {
 
 /// GF7: a boosted star (v = 0.2 along x, starting 0.3 from the boxes' centre) coupled to Z4c, the finer boxes
 /// following its centre of rest mass (summed on the processor from the GPU's D and ρ, `download_density`): the
-/// centres equal the processor's bit for bit, the finest box moves (through the processor: download, follow and
+/// centres are computationally equivalent to the processor's, the finest box moves (through the processor: download, follow and
 /// rebuild, upload), and after every coarse step every value of every box equals the processor's.
 #[test]
 fn gpu_refined_star_follows_and_matches_cpu() {
@@ -251,7 +251,7 @@ fn blob(centre: [f64; 3], v: [f64; 3]) -> impl Fn([f64; 3]) -> Prim5 + Sync {
 }
 
 /// GF8: refluxing on the GPU: a blob crossing the edge of a refined box in flat space (the processor's refluxing
-/// test). With refluxing the conserved totals (D, S_i, τ over the composite grid) equal the processor's bit for bit
+/// test). With refluxing the conserved totals (D, S_i, τ over the composite grid) are computationally equivalent to the processor's
 /// and stay what they were to round-off; without, they equal the processor's leaking ones; every value of every box
 /// equals the processor's after every step, both ways.
 #[test]
@@ -335,7 +335,7 @@ mod run_file_tests {
 
     /// Run `text` on the processor and on the GPU into `base`/cpu and `base`/gpu, and (with `stop`) on the GPU
     /// stopped after `stop` steps and resumed into `base`/resumed; assert that every series of `series` and every
-    /// file of `files` is the same bit for bit.
+    /// file of `files` is computationally equivalent.
     pub(super) fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
@@ -375,7 +375,7 @@ mod run_file_tests {
     }
 
     /// A run stopped after `stop` steps on one device and resumed on the other (interface review A3: the checkpoint
-    /// identity does not hold the device) writes the processor's straight run bit for bit, both ways round.
+    /// identity does not hold the device) writes output computationally equivalent to the processor's straight run, both ways round.
     fn cross_device_resume(text: &str, base: &Path, series: &[&str], stop: usize) {
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
@@ -395,8 +395,8 @@ mod run_file_tests {
         }
     }
 
-    /// GR11: refined fluid runs from run files with `device = "gpu"` write the same output as on the processor, bit
-    /// for bit, also when stopped and resumed from a checkpoint on the GPU: a TOV star on two levels coupled to Z4c
+    /// GR11: refined fluid runs from run files with `device = "gpu"` write output computationally equivalent to the
+    /// processor's, also when stopped and resumed from a checkpoint on the GPU: a TOV star on two levels coupled to Z4c
     /// with the finer box following it (series and 3D output files), and two boosted stars with one chain of boxes
     /// each, Cowling, tracked. Both with tracers (roadmap 5l: integrated on the processor from the state copied back
     /// at their steps, every coarse step and every third), every tracer series compared.
@@ -483,8 +483,8 @@ count = 10
     }
 
     /// GR-branch: a run branched from a checkpoint (`roemer run --from`) on the GPU. The checkpoint written on the
-    /// processor at t = 0.75; the GPU branch with the same numerics writes the processor's straight rows from there
-    /// on bit for bit (the tracers restored); a GPU branch with dissipation 0.3 and Courant 0.2 from a checkpoint
+    /// processor at t = 0.75; the GPU branch with the same numerics writes rows from there on computationally
+    /// equivalent to the processor's straight rows (the tracers restored); a GPU branch with dissipation 0.3 and Courant 0.2 from a checkpoint
     /// written on the GPU runs (its steps counted from the checkpoint's time).
     #[test]
     fn gpu_branch_from_a_checkpoint() {
@@ -547,7 +547,7 @@ count = 6
     /// GR15: imported LORENE data on refined levels on the GPU (roadmaps 5g + 5f): a synthetic data set in
     /// lorene-export's format (a TOV star, K = 100, Γ = 2, with a made-up shift, extrinsic curvature and velocity)
     /// evaluated at the points and cell centres `roemer lorene-points` writes for two fixed levels, coupled to Z4c,
-    /// with tracers: the GPU run, straight and stopped and resumed, writes the processor's series bit for bit.
+    /// with tracers: the GPU run, straight and stopped and resumed, writes series computationally equivalent to the processor's.
     #[test]
     fn gpu_refined_lorene_run_file_matches_cpu() {
         use numerical_relativity::initial_data::lorene::{points_of, write_points, RawValues};
@@ -604,7 +604,7 @@ count = 8
     /// lorene-export's format (two TOV stars, K = 100, Γ = 2, at x = ∓9 moving with v_y = ±0.3, boosted and
     /// superposed), one chain of boxes per star about the run file's `[[initial_data.star_centre]]`, coupled to
     /// Z4c, tracked (the chains move a cell with the stars by t = 3), with Ψ₄'s modes and tracers: the GPU run,
-    /// straight and stopped and resumed, writes the processor's series bit for bit.
+    /// straight and stopped and resumed, writes series computationally equivalent to the processor's.
     #[test]
     fn gpu_lorene_chains_follow_and_match_cpu() {
         use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
@@ -672,8 +672,8 @@ count = 8
     /// GR32: FUKA's import on the GPU (0.10, `kind = "fuka"`, the registry's entry): a synthetic binary in
     /// fuka-export's format (two TOV stars of SLy with Γ_th = 1.8, at x = ∓9 moving with v_y = ±0.3, written in FUKA's
     /// units), the evolution's SLy in `[fluid]` checked against it, one chain of boxes per star about the run file's
-    /// centres, coupled to Z4c, tracked: the GPU run, straight and stopped and resumed, writes the processor's series
-    /// bit for bit.
+    /// centres, coupled to Z4c, tracked: the GPU run, straight and stopped and resumed, writes series computationally
+    /// equivalent to the processor's.
     #[test]
     fn gpu_fuka_chains_follow_and_match_cpu() {
         use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
@@ -814,7 +814,7 @@ r_out = 4.0
     /// energy (`e_mag`), and the paper's atmosphere: ρ_atm (r0/r)^6 bounded below by the table's lowest density
     /// (`rho_floor = "table"`, eq. 4) and T_atm falling off (`temperature_power`, eq. 6) to the table's lowest
     /// temperature, both reached inside the grid; one chain of boxes per star, coupled to Z4c, tracked. The GPU run,
-    /// straight and stopped and resumed, writes the processor's series bit for bit.
+    /// straight and stopped and resumed, writes series computationally equivalent to the processor's.
     #[test]
     fn gpu_frontier_combination_matches_cpu() {
         if !gpu_available() {
@@ -841,7 +841,7 @@ r_out = 4.0
     /// GR36 (roadmap 0.10): `[device] out_of_core = "auto"` from a run file: GR33's frontier combination (FUKA data
     /// with a table, M1, the field, chains following, coupled) on the GPU with every box on the card (the work arrays
     /// pooled) and every box in host memory (`memory_budget_gb`; stopped and resumed too), and a mixed plan when the
-    /// layout has one: every series equals the processor's bit for bit, and the log names the plan.
+    /// layout has one: every series is computationally equivalent to the processor's, and the log names the plan.
     #[test]
     fn gpu_out_of_core_run_file_matches_cpu() {
         use numerical_relativity::run::residency::{fluid_bytes, FluidPhysics};
@@ -905,7 +905,7 @@ r_out = 4.0
     /// lorene-export's format, four levels with a common region of its own size (`common_points`) above one chain
     /// per star, WENO-Z, HLLC and the positivity limiter, the hydro-excision's threshold, and every observer of the
     /// benchmark (track, fluid, constraints on the common region, waves, horizon, tracers, the orbital plane): the
-    /// GPU run, straight and stopped and resumed, writes the processor's output bit for bit.
+    /// GPU run, straight and stopped and resumed, writes output computationally equivalent to the processor's.
     #[test]
     fn gpu_benchmark_combination_matches_cpu() {
         use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
@@ -994,7 +994,7 @@ plane = "xy"
     /// primitives fall back (solver::prolong_fallback; without that the first step stops on the processor). With a
     /// floor so low that the parent's value fails too, a faster star, a field that reaches the surface (the recovery
     /// with a field decides), WENO-Z with HLLC, the "atmosphere" treatment and a table (D Y_e falls back too): the GPU,
-    /// straight, stopped and resumed, and with every box in host memory, equals the processor's output bit for bit.
+    /// straight, stopped and resumed, and with every box in host memory, is computationally equivalent to the processor's output.
     #[test]
     fn gpu_prolongation_fall_back_matches_cpu() {
         use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic};
@@ -1071,8 +1071,8 @@ r_out = 4.0
     }
 
     /// GF10: a refined collapse to a black hole on the GPU (the processor's test 6, to t = 30: the horizon forms at
-    /// t = 26, then the hydro-excision acts inside it): the fluid and horizon series and the excision note equal the
-    /// processor's bit for bit. Several minutes for the processor's run.
+    /// t = 26, then the hydro-excision acts inside it): the fluid and horizon series and the excision note are computationally
+    /// equivalent to the processor's. Several minutes for the processor's run.
     #[test]
     #[ignore = "several minutes (the processor's run); run with --include-ignored"]
     fn gpu_refined_collapse_matches_cpu() {
@@ -1118,7 +1118,7 @@ level = 2
 /// TOV star on three levels (h = 1, 0.5, 0.25), on its fixed spacetime (Cowling) for every combination of
 /// reconstruction, Riemann solver and positivity limiter, coupled to Z4c for one per reconstruction; and a boosted
 /// star whose finest box follows it (the rebuild of a box's fluid with 4 ghost layers) with WENO-Z, HLLC and the
-/// limiter. After every coarse step every value of every box equals the processor's bit for bit.
+/// limiter. After every coarse step every value of every box is computationally equivalent to the processor's.
 #[test]
 fn gpu_refined_schemes_match_cpu() {
     if !gpu_available() {
@@ -1262,7 +1262,7 @@ fn gpu_strong_field_reset_matches_cpu() {
 /// unstable star of the unstable-star reproduction on three levels coupled to Z4c with the benchmark's gauge and dissipation, a cell of the finest
 /// box given W = 10 toward the centre, so that it is faster than light in the metric averaged to the face with its
 /// inner neighbour (the face's flux zero, `Valencia::face_flux` / `fl_face_flux`); the ring on. After every coarse
-/// step every value equals the processor's bit for bit, and so do the ring's states (the finest box after each of
+/// step every value is computationally equivalent to the processor's, and so are the ring's states (the finest box after each of
 /// its last three fine steps, with their times) downloaded.
 #[test]
 fn gpu_superluminal_faces_and_failure_ring_match_cpu() {
@@ -1314,7 +1314,7 @@ fn gpu_superluminal_faces_and_failure_ring_match_cpu() {
 /// `the_rest_mass_budget_closes` scenario (every path forced: τ < 0, failures below `reset_below` and `cold_below`,
 /// the cold recovery where α < 0.2, the cap on |S|, the excision, strong-field and covered resets, a zeroed face flux,
 /// inflow through the outer boundary, the finest box moved after the second step), coupled and Cowling: after every
-/// coarse step every value equals the processor's bit for bit, and so does the budget (every count and every sum).
+/// coarse step every value is computationally equivalent to the processor's, and so is the budget (every count and every sum).
 /// Also with `failed_recovery = "keep_density"` (0.9.3: D kept, S and τ recomputed; its rest mass 0).
 #[test]
 fn gpu_rest_mass_budget_matches_cpu() {
@@ -1355,7 +1355,7 @@ fn gpu_rest_mass_budget_matches_cpu() {
 /// GF24: `failed_recovery = "keep_density"` (0.9.3) on one level (the vertex-centred fluid coupled to Z4c, a star
 /// with the benchmark's fallbacks): points with |S| ten times τ + D at D = 5·10⁻⁷ near the star's surface fail to
 /// recover; their D is kept and S and τ recomputed (the GPU's `fluid_update_prim`). After every step every value
-/// equals the processor's bit for bit, and the treatment acted (the default's run differs).
+/// is computationally equivalent to the processor's, and the treatment acted (the default's run differs).
 #[test]
 fn gpu_keep_density_matches_cpu_on_one_level() {
     use numerical_relativity::hydro::fluid3d::{Atmosphere, FailedRecovery, FluidZ4c};
@@ -1403,9 +1403,9 @@ fn gpu_keep_density_matches_cpu_on_one_level() {
 /// GF25: `failed_recovery = "keep_density"` with a tabulated EOS (0.10; the processor's
 /// `keep_density_with_a_table_keeps_the_rest_mass_and_d_ye`): a table star on two levels with three cells of |S| ten
 /// times τ + D below `reset_below` (Y_e 0.35) in the atmosphere, coupled and Cowling: after every coarse step every
-/// value (D Y_e, Y_e and T included) and the budget equal the processor's bit for bit, `reset_below` removing no rest
+/// value (D Y_e, Y_e and T included) and the budget are computationally equivalent to the processor's, `reset_below` removing no rest
 /// mass. (With the table's recovery these cells are capped and meet the floor rather than fail; the correction's
-/// arithmetic itself is checked bit for bit by GF13/GF16's values, `eos_cold_recovery_enthalpy`.)
+/// arithmetic itself is checked for computational equivalence by GF13/GF16's values, `eos_cold_recovery_enthalpy`.)
 #[test]
 fn gpu_keep_density_with_a_table_matches_cpu() {
     if !gpu_available() {
@@ -1466,7 +1466,7 @@ fn gpu_failure_ring_switches_off_when_a_copy_fails() {
 /// GF17 (roadmap 0.10): a TOV star from a tabulated EOS (the synthetic table of GF16: cold polytrope K = 100, Γ = 2
 /// with an ideal-gas thermal part, its β-equilibrium Y_e(ρ), the cold slice at 10⁻³ MeV) on two levels (h = 0.7,
 /// 0.35), coupled to Z4c and Cowling: after every coarse step every value of every box, D Y_e, Y_e and T included,
-/// equals the processor's bit for bit.
+/// is computationally equivalent to the processor's.
 #[test]
 fn gpu_refined_table_star_matches_cpu() {
     if !gpu_available() {
@@ -1574,7 +1574,7 @@ fn hot_leaking_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, leakag
 
 /// GF23 (roadmap 0.10): neutrino leakage on one level: the hot star of `hot_leaking_star` on one box (h = 0.7),
 /// coupled to Z4c and Cowling, two sweeps per step: after every step every value (spacetime, fluid, D Y_e, Y_e, T and
-/// the six optical depths of every cell) equals the processor's bit for bit; and the luminosities computed from the
+/// the six optical depths of every cell) is computationally equivalent to the processor's; and the luminosities computed from the
 /// downloaded state equal the processor's.
 #[test]
 fn gpu_leakage_one_level_matches_cpu() {
@@ -1612,7 +1612,7 @@ fn gpu_leakage_one_level_matches_cpu() {
 /// GR26 (roadmap 0.10): neutrino leakage on refined levels: the hot star of `hot_leaking_star` on two levels (h =
 /// 0.7, 0.35; the fine box's ghost cells take the parent's optical depths, the parent cells under it the mean of
 /// their children), coupled to Z4c and Cowling: every value, the optical depths included, equals the processor's
-/// after every coarse step; with all processes off (zero rates) the run equals the one without neutrinos bit for bit.
+/// after every coarse step; with all processes off (zero rates) the run is computationally equivalent to the one without neutrinos.
 #[test]
 fn gpu_leakage_refined_matches_cpu() {
     if !gpu_available() {
@@ -1694,7 +1694,7 @@ fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, m1: numeric
 /// GF25 (roadmap 0.10): the M1 transport on one level: the hot star on one box (h = 0.7), coupled to Z4c (the
 /// radiation's stress-energy in the source) and Cowling, from radiation in equilibrium (Minerbo) and from none
 /// (Eddington): after every step every value (spacetime, fluid, D Y_e, Y_e, T, the 15 radiation values and 3 χ of
-/// every cell, the boundary's budget, the count of fallbacks) equals the processor's bit for bit; the luminosities
+/// every cell, the boundary's budget, the count of fallbacks) is computationally equivalent to the processor's; the luminosities
 /// through a sphere computed from the downloaded state equal the processor's.
 #[test]
 fn gpu_m1_one_level_matches_cpu() {
@@ -1850,7 +1850,7 @@ fn star_field(pc: f64, a_b: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
 
 /// GF18: a magnetised blob (a twisted field with all three components) crossing the edge of a refined box in flat
 /// space (Cowling, MC, HLLE): after every coarse step every value of both boxes (conserved and primitive variables,
-/// A_i and Φ̃ on every edge and vertex) equals the processor's bit for bit.
+/// A_i and Φ̃ on every edge and vertex) is computationally equivalent to the processor's.
 #[test]
 fn gpu_magnetised_blob_matches_cpu() {
     if !gpu_available() {
@@ -1883,7 +1883,7 @@ fn gpu_magnetised_blob_matches_cpu() {
 
 /// GF19: a magnetised TOV star (the field of IllinoisGRMHD's test, max b²/2p ≈ 10⁻³) on two levels coupled to Z4c,
 /// with the paper's PPM reconstruction (Wen et al. 2026): after every coarse step every value (spacetime, time
-/// history, fluid, magnetic state) equals the processor's bit for bit.
+/// history, fluid, magnetic state) is computationally equivalent to the processor's.
 #[test]
 fn gpu_magnetised_tov_matches_cpu() {
     if !gpu_available() {
@@ -1915,7 +1915,7 @@ fn gpu_magnetised_tov_matches_cpu() {
 /// GF20: the recovery and the faces in strong fields with the other options: a SLy star (piecewise polytrope with a
 /// thermal part, roadmap 5e) with a field whose magnetic pressure reaches the gas pressure (b²/2p up to about 1),
 /// on two levels, Cowling, WENO-Z with the positivity limiter; and the same with MP5 on one level: every value
-/// equals the processor's bit for bit.
+/// is computationally equivalent to the processor's.
 #[test]
 fn gpu_strongly_magnetised_sly_star_matches_cpu() {
     if !gpu_available() {
@@ -1964,7 +1964,7 @@ fn gpu_strongly_magnetised_sly_star_matches_cpu() {
 /// GR24: a magnetised refined run from a run file with `device = "gpu"` (roadmap 0.10): a TOV star on two levels
 /// coupled to Z4c, the finer box following it (the magnetic state carried through the boxes' moves, which run on
 /// the processor between download and upload), `[fluid] mhd = true` with `b_max`, the `magnetic` observer: the GPU
-/// run and the GPU run stopped with a checkpoint and resumed write the processor's output bit for bit.
+/// run and the GPU run stopped with a checkpoint and resumed write output computationally equivalent to the processor's.
 #[test]
 fn gpu_magnetised_run_file_matches_cpu() {
     if !gpu_available() {
@@ -2013,8 +2013,8 @@ every = 0.25
 /// GF21 (roadmap 0.10): the magnetic field with a tabulated EOS. A magnetised TOV star of the synthetic table of GF16
 /// (the poloidal field, n_s = 1, P_cut 4%) on two levels coupled to Z4c with PPM; and a magnetised blob of the
 /// ideal-gas table with a Y_e of its own crossing the edge of a refined box (flat space, WENO-Z with the positivity
-/// limiter, refluxing): after every coarse step every value (spacetime, fluid, D Y_e, Y_e, T, A_i and Φ̃) equals the
-/// processor's bit for bit.
+/// limiter, refluxing): after every coarse step every value (spacetime, fluid, D Y_e, Y_e, T, A_i and Φ̃) is computationally
+/// equivalent to the processor's.
 #[test]
 fn gpu_magnetised_table_matches_cpu() {
     if !gpu_available() {
@@ -2080,7 +2080,7 @@ fn gpu_magnetised_table_matches_cpu() {
 /// GRMHD and M1 together on the GPU (the scratch branch `try/grmhd-m1`, the first time the two 0.10 branches meet):
 /// the hot star of the M1 tests with IllinoisGRMHD's poloidal field on two levels (h = 0.7, 0.35), coupled to Z4c,
 /// radiation in equilibrium at the start: after every coarse step every value (spacetime, fluid, D Y_e, Y_e, T,
-/// radiation, χ, A_i and Φ̃) equals the processor's bit for bit.
+/// radiation, χ, A_i and Φ̃) is computationally equivalent to the processor's.
 #[test]
 fn gpu_magnetised_m1_star_matches_cpu() {
     if !gpu_available() {
@@ -2128,7 +2128,7 @@ fn gpu_magnetised_m1_star_matches_cpu() {
 /// `mh_cell_fields` on the step's metric). Hot matter in a flat box (17 cells of h = 0.1, ρ = 10⁻⁴, T = 10 MeV,
 /// Cowling) with a uniform field of b²/(2p) = 10, the fluid's τ cut to 10⁻⁶ of itself (the processor's tests
 /// `m1_exchange_leaves_the_magnetic_energy_alone` and `leakage_cooling_leaves_the_magnetic_energy_alone`: the limits
-/// act there), M1 from no radiation and leakage: after a step every value equals the processor's bit for bit.
+/// act there), M1 from no radiation and leakage: after a step every value is computationally equivalent to the processor's.
 #[test]
 fn gpu_neutrino_limits_leave_the_magnetic_energy_alone() {
     if !gpu_available() {
@@ -2172,7 +2172,7 @@ fn gpu_neutrino_limits_leave_the_magnetic_energy_alone() {
 /// the covered cells per box, the strong-field test with fluid_cells.cu's FP_STRONG, the counts in the recovery's
 /// flags): a magnetised blob (twisted field, flat space, Cowling) on two levels with a NaN in a covered parent cell,
 /// and on one level with a NaN just outside a horizon of radius 0.6 (within 1.2 R): after every step every value
-/// equals the processor's bit for bit, and the counts of resets are equal (the processor's tests
+/// is computationally equivalent to the processor's, and the counts of resets are equal (the processor's tests
 /// `a_failed_magnetised_recovery_in_a_covered_cell_is_reset_not_fatal` and `..._in_the_strong_field_...`).
 #[test]
 fn gpu_magnetised_recovery_resets_match_cpu() {
@@ -2241,7 +2241,7 @@ fn chains_meet(step: usize) -> [[f64; 3]; 2] {
     [[-x, 0.0, 0.0], [x, 0.0, 0.0]]
 }
 
-/// GR34 (roadmap 0.10): out-of-core refinement trees equal the in-core run bit for bit. The frontier physics
+/// GR34 (roadmap 0.10): out-of-core refinement trees are computationally equivalent to the in-core run. The frontier physics
 /// (`frontier_tree`: table, M1, the field, coupled to Z4c) on three levels whose chain boxes move and merge
 /// (through the processor: download, follow, upload, the plan made again for the new layout): the processor, the
 /// GPU in-core, and out of core with every box on the card (the work arrays pooled), a mixed plan (the coarse

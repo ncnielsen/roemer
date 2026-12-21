@@ -212,8 +212,8 @@ fn not_format_2(text: &str, no_extensions: bool) -> String {
 }
 
 /// The device a run uses: `requested` (None: the run file's `[device] kind`), with "gpu" from the file
-/// falling back to "cpu" when no GPU is present (the results are the same bit for bit; only the time differs).
-/// An explicit `requested = "gpu"` without a GPU is an error.
+/// falling back to "cpu" when no GPU is present (the results are computationally equivalent, identical to the last bit;
+/// only the time differs). An explicit `requested = "gpu"` without a GPU is an error.
 pub fn resolve_device(file: &str, requested: Option<&str>, gpu_present: impl FnOnce() -> bool) -> Result<String, String> {
     match requested {
         None if file == "gpu" => Ok(if gpu_present() { "gpu" } else { "cpu" }.to_string()),

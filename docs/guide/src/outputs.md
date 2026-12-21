@@ -120,7 +120,7 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - `H` (the Hamiltonian constraint) and `M` (|M| = (γ^ij M_i M_j)^½, the momentum constraint);
 - `psi4_re`, `psi4_im` and `abs_psi4`: the Weyl scalar Ψ₄, computed at each point exactly as the `waves`
   observer computes it (the same Weyl parts and the same tetrad, centred on `[grid] centre`), so at a grid
-  point the field equals, to the last bit, what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
+  point the field is computationally equivalent (identical to the last bit) to what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
   just a curvature component;
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
@@ -233,7 +233,7 @@ f = h5py.File("star.h5")
 t, x, unbound = (f["tracers_0007"][c][...] for c in ("t", "x", "unbound"))
 ```
 
-The tracers' state travels in the checkpoints, so a resumed run writes the same histories, bit for bit, as one
+The tracers' state travels in the checkpoints, so a resumed run writes histories computationally equivalent to one
 that ran straight through, and a GPU run the same as the processor's.
 
 ## When a run fails: the failure snapshot

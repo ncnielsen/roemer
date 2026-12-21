@@ -52,7 +52,7 @@ fn main() {
     if a.len() > 4 {
         b.beta = [0.0; 3];
     }
-    let f = ProcaField::new(0.4, 1.0);
+    let f = ProcaField::new(0.4, std::env::var("PROCA_KAPPA").map_or(1.0, |v| v.parse().unwrap()));
     let rhs = |u: &[f64; N], du: &[[f64; 3]; N]| {
         let mut o = vec![0.0; N];
         let p = MatterPoint { fields: u, gamma: b.gamma, alpha: b.alpha, beta: b.beta, ktr: b.ktr, x };

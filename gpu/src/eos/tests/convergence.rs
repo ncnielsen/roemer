@@ -2,7 +2,7 @@
 //! processor's test (`solver/tests/convergence_tabulated_eos.rs`: a cold polytrope plus a thermal part,
 //! [`numerical_relativity::convergence::eos_table`]); at its 2000 points (at rest, Y_e of the point passed per launch
 //! as the GPU's `gamma`) the device functions give h and c_s² from (ρ, p, Y_e) (the temperature inversion, then
-//! ε, χ, κ interpolated) and the recovery: every value equals the processor's bit for bit, and the errors of
+//! ε, χ, κ interpolated) and the recovery: every value is computationally equivalent to the processor's (identical to the last bit), and the errors of
 //! ε = h − 1 − p/ρ and of c_s² against the closed form fall at second order.
 
 use super::*;

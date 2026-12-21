@@ -221,7 +221,7 @@ With surface-frame inflow at every trailing speed (w = −1.05), sbp_wide stays 
 - Kerr a ≥ 0.15M: no spacing works. The set is empty and gets emptier with resolution.
 
 **Cost on the RTX 4090.** The GH guide on `feat/gh-excision` records no measured speed of the GH kernels: it has the tests,
-the long-run results and the GPU's bit-for-bit agreement, but no timing **[read]**. Two recorded figures bracket the speed:
+the long-run results and the GPU's computational equivalence (identical to the last bit), but no timing **[read]**. Two recorded figures bracket the speed:
 - **Upper:** the sGB guide on `feat/sgb` says its example run "takes about 12 minutes on an RTX 4090" **[read]**: 6 levels
   of 65³ points, finest 0.1M, t = 100M, Courant 0.25, two steps per parent step. That is 83 ns per point and right-hand side,
   including observers, refinement and the 11 × 11 solve that GH does not need **[checked]**.

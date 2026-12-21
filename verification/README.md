@@ -35,6 +35,6 @@ verification/<name>/
    start, whatever its status (D39).
 3. At least one film where it makes sense (D40); if none does, say why in the README.
 4. A reproduction never changes the software's behaviour: software changes go through the software's tests
-   and the bit-for-bit regression gate.
+   and the regression gate of computational equivalence.
 
 Software-level benchmarks (standard testbeds, black-hole tests) are in [`../benchmarks/`](../benchmarks/).

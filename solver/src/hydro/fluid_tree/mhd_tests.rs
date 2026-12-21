@@ -1,6 +1,7 @@
 //! The magnetic field on refined boxes (roadmap 0.10): ∇·B̃ at round-off on every box, the conserved totals kept
 //! by refluxing with the magnetised fluxes, the flux of B̃ through the coarse–fine interface the same on both
-//! levels, the field turned off reproducing the hydrodynamics bit for bit, and a magnetised TOV star.
+//! levels, the field turned off reproducing the hydrodynamics, computationally equivalent (identical to the last bit),
+//! and a magnetised TOV star.
 
 use super::*;
 use crate::hydro::eos::GammaLaw;
@@ -123,8 +124,8 @@ fn a_magnetised_blob_crosses_a_refined_box() {
     assert!(e1 > 0.3 * e0 && e1 < e0, "{e1} against {e0}");
 }
 
-/// The field turned on with A = 0 reproduces the hydrodynamic tree bit for bit: a TOV star on two levels coupled to
-/// Z4c, every conserved and primitive variable and every spacetime value after three coarse steps.
+/// The field turned on with A = 0 reproduces the hydrodynamic tree, computationally equivalent: a TOV star on two
+/// levels coupled to Z4c, every conserved and primitive variable and every spacetime value after three coarse steps.
 #[test]
 fn a_zero_field_is_the_hydrodynamics_bit_for_bit() {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
@@ -445,9 +446,9 @@ fn the_magnetic_prolongation_is_third_order_and_the_extrapolation_linear() {
 /// of the neutrino tests' synthetic table (pressure raised 10 %, Y_e in β-equilibrium) on two levels (h = 0.7,
 /// 0.35), coupled to Z4c, with M1 radiation in equilibrium at the start. (1) With a field of zero the run equals the
 /// unmagnetised M1 run as closely as the magnetised path with a table already follows the hydrodynamic one without
-/// neutrinos (not bit for bit with a table, unlike the Γ-law: 2.5 × 10⁻¹⁰ in the spacetime, 2 × 10⁻⁷ in the fluid
-/// after 3 steps): the magnetised path must hand the spacetime the radiation's stress-energy too, which the merge
-/// left out. (2) With IllinoisGRMHD's poloidal field (largest
+/// neutrinos (not computationally equivalent with a table, unlike the Γ-law: 2.5 × 10⁻¹⁰ in the spacetime, 2 × 10⁻⁷ in
+/// the fluid after 3 steps): the magnetised path must hand the spacetime the radiation's stress-energy too, which the
+/// merge left out. (2) With IllinoisGRMHD's poloidal field (largest
 /// b²/(2p) about 10⁻²), 6 coarse steps: every value finite, ∇·B̃ at round-off on both boxes, no failed implicit
 /// solve; the centre's density, the radiation's energy and the magnetic energy against the runs with only one of
 /// the two (for the record).
@@ -647,9 +648,9 @@ fn leakage_cooling_leaves_the_magnetic_energy_alone() {
 /// Main's covered-cell reset (16 Dec 2026) on the magnetised recovery: a failed recovery in a parent cell deep
 /// under a child's active cells (which the restriction replaces after the child's steps) gives the atmosphere and is
 /// counted, not fatal; after the steps every conserved value, the magnetic state and every primitive outside the
-/// covered cells equal the run without the failure bit for bit. A NaN in an uncovered cell still stops the run.
-/// A magnetised blob with the twisted field in flat space on two levels (40 parent cells of h = 0.1, the child's 60
-/// active cells covering parent cells 5 ..= 34, of which 9 ..= 30 lie at least `COVERED_MARGIN` inside).
+/// covered cells are computationally equivalent to the run without the failure. A NaN in an uncovered cell still stops
+/// the run. A magnetised blob with the twisted field in flat space on two levels (40 parent cells of h = 0.1, the
+/// child's 60 active cells covering parent cells 5 ..= 34, of which 9 ..= 30 lie at least `COVERED_MARGIN` inside).
 #[test]
 fn a_failed_magnetised_recovery_in_a_covered_cell_is_reset_not_fatal() {
     let boxes = vec![vec![(41, 0.1, [0.0; 3])], vec![(65, 0.05, [0.0; 3])]];

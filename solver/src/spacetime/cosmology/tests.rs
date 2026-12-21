@@ -479,8 +479,9 @@ every = 0.1
 "#;
 
 /// A cosmological run file (format 3, the registry's pieces): read, checked, run through the one run loop; stopped
-/// and resumed from its checkpoint it gives the uninterrupted run's output bit for bit, and its state equals the
-/// evolver stepped by hand (the papers' Δτ schedule). Keys and settings outside the cosmological set are refused.
+/// and resumed from its checkpoint it gives output computationally equivalent (identical to the last bit) to the
+/// uninterrupted run's, and its state equals the evolver stepped by hand (the papers' Δτ schedule). Keys and settings
+/// outside the cosmological set are refused.
 #[test]
 fn cosmology_run_file_and_resume() {
     let rf = crate::run::runfile::parse(RUN_FILE).unwrap();

@@ -30,11 +30,12 @@
 //! and merged) until it does. Then, coarsest first, each box gets its parent; a box that does not fit the
 //! fixed levels above `from` is clipped into the parent that holds its centre.
 //!
-//! **Filling.** A new box takes the values of the old boxes of its level where they cover it (bit for bit) and
-//! is prolongated from its new parent elsewhere (the 4th-order Lagrange interpolation of following and merging).
-//! A box that is unchanged keeps its fields and time history; a box whose parent changed starts again with
-//! linear time interpolation (as after a merge). A level whose criterion and taggers tag nothing keeps its boxes
-//! (each level always holds at least one box). A regrid that changes nothing leaves the tree untouched.
+//! **Filling.** A new box takes the values of the old boxes of its level where they cover it (computationally
+//! equivalent, identical to the last bit) and is prolongated from its new parent elsewhere (the 4th-order Lagrange
+//! interpolation of following and merging). A box that is unchanged keeps its fields and time history; a box whose
+//! parent changed starts again with linear time interpolation (as after a merge). A level whose criterion and taggers
+//! tag nothing keeps its boxes (each level always holds at least one box). A regrid that changes nothing leaves the
+//! tree untouched.
 #![allow(clippy::needless_range_loop)] // index loops over axes and levels read as the formulas do
 
 use super::{Node, RefinedTree};
@@ -680,7 +681,7 @@ mod tests {
         assert_eq!(cubes_from_tags(&tags, &s2).len(), 1, "grown by 3 cells the cubes overlap and merge");
     }
 
-    /// The regrid's interpolation equals `sphere::interpolate` bit for bit.
+    /// The regrid's interpolation is computationally equivalent to `sphere::interpolate`.
     #[test]
     fn interpolate_all_equals_interpolate() {
         let mut g = Z4cGrid::new(13, 0.3, Z4cBoundary::Sommerfeld);
@@ -732,8 +733,8 @@ mod tests {
     }
 
     /// User tags (a closure) around two points: the levels are rebuilt into two chains of boxes, aligned,
-    /// nested and covering every tag; values of old boxes are kept bit for bit where the new boxes cover them;
-    /// a second regrid changes nothing.
+    /// nested and covering every tag; values of old boxes are kept, computationally equivalent, where the new boxes
+    /// cover them; a second regrid changes nothing.
     #[test]
     fn regrid_by_user_tags_builds_nested_aligned_boxes() {
         let mut t = concentric(41, 17, 0.4, 4);

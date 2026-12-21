@@ -871,8 +871,9 @@ impl Z4cGrid {
         out
     }
 
-    /// E_ij and B_ij at one point of [`Self::weyl_range`] (in each direction), the same values, bit for bit, as
-    /// [`Self::weyl_fields`] there, without computing the whole box: for output on a plane or a thinned grid.
+    /// E_ij and B_ij at one point of [`Self::weyl_range`] (in each direction), the same values, computationally
+    /// equivalent (identical to the last bit), as [`Self::weyl_fields`] there, without computing the whole box: for
+    /// output on a plane or a thinned grid.
     pub fn weyl_at(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6]) {
         self.weyl_point(ix, iy, iz, |x, y, z| self.k_physical(self.base(x, y, z)))
     }
@@ -2038,10 +2039,10 @@ mod tests {
     }
 
     /// Ψ₄ as a field of the 3D output (`psi4_re`, `psi4_im`; [`crate::analysis::fields_output::psi4_at`]) is the Ψ₄ of the
-    /// wave extraction: on an evolved Teukolsky wave, `weyl_at` equals `weyl_fields` at every point bit for bit,
-    /// and at the grid points of a shell 1 ≤ r ≤ 3 the field equals `sample_psi4` (the `waves` observer's
-    /// interpolation, exact at grid points when h is a power of two) bit for bit, and the analytic Ψ₄ to the
-    /// truncation error.
+    /// wave extraction: on an evolved Teukolsky wave, `weyl_at` is computationally equivalent to `weyl_fields` at every
+    /// point, and at the grid points of a shell 1 ≤ r ≤ 3 the field equals `sample_psi4` (the `waves` observer's
+    /// interpolation, exact at grid points when h is a power of two), computationally equivalent, and the analytic Ψ₄
+    /// to the truncation error.
     #[test]
     fn psi4_field_equals_the_wave_extraction() {
         use crate::analysis::psi4::{psi4_from_eb, sample_psi4};

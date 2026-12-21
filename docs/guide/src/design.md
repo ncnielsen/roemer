@@ -77,11 +77,11 @@ These are the rules the code is held to. They explain a lot of the choices you'l
 - **Language:** Rust and plain 64-bit arithmetic throughout.
 - **Hot loops:** no memory allocation per grid point. Flat arrays and per-thread scratch buffers,
   parallelised over all cores with Rayon.
-- **Every GPU path has a processor twin:** the GPU code must equal the CPU code bit for bit, and the tests compare
+- **Every GPU path has a processor twin:** the GPU code must be computationally equivalent (identical to the last bit) to the CPU code, and the tests compare
   them.
 - **Test first:** a feature is done when its test passes, including the measured convergence
   order.
 - **Precision at small amplitudes:** store deviations from flat space where possible.
 - **Research and reproductions never change the software:** changes to the software pass the full test suite and a
-  bit-for-bit regression check.
+  regression check of computational equivalence.
 - **Openness:** dual-licensed MIT OR Apache-2.0, developed in the open.

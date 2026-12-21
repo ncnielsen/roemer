@@ -9,7 +9,8 @@
 //! α² = β_iβ^i − g_00, and K_ij = (−∂_t γ_ij + D_iβ_j + D_jβ_i)/(2α); the time and space derivatives of the boosted
 //! metric are taken by 4th-order differences of the exact expression (step 10⁻³). The fluid is at rest in the
 //! star's frame: its coordinate velocity is v, so the Eulerian velocity is v^i_E = (v^i + β^i)/α; density and
-//! pressure are the star's at x′. A star at rest is [`Tov::at`] at the shifted position, bit for bit.
+//! pressure are the star's at x′. A star at rest is [`Tov::at`] at the shifted position, computationally equivalent
+//! (identical to the last bit).
 //!
 //! **Several stars** are superposed: γ_ij = δ_ij + Σ_A (γ^A_ij − δ_ij), K_ij = Σ_A K^A_ij, α = 1 + Σ_A (α_A − 1),
 //! β^i = Σ_A β^i_A, the fluid of the star whose matter is at the point (the stars must not touch), its Eulerian
@@ -170,8 +171,8 @@ pub fn superposed(stars: &[MovingStar], x: [f64; 3]) -> (Adm, Prim5) {
 mod tests {
     use super::*;
 
-    /// A boosted star's data: at rest they are the TOV data at the shifted position, bit for bit; moving with v
-    /// along x, the metric, shift and lapse at the centre are those of the boosted 4-metric written out by hand
+    /// A boosted star's data: at rest they are the TOV data at the shifted position, computationally equivalent; moving
+    /// with v along x, the metric, shift and lapse at the centre are those of the boosted 4-metric written out by hand
     /// (g_00 = γ²(−α² + v²ψ⁴), g_0x = γ²v(α² − ψ⁴), g_xx = γ²(ψ⁴ − v²α²)), K_xy and K_xz vanish there by symmetry,
     /// the fluid's coordinate velocity αv_E − β is v, and far away K_ij is small and there is no matter.
     #[test]

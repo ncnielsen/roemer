@@ -1,6 +1,6 @@
 # Neutron stars: the perfect fluid
 
-*On the processor and the GPU (NVIDIA and AMD), equal bit for bit, on one level and on refined grids with boxes that
+*On the processor and the GPU (NVIDIA and AMD), computationally equivalent (identical to the last bit), on one level and on refined grids with boxes that
 follow the stars.*
 
 Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
@@ -86,17 +86,8 @@ Leave `eos` out (or write `eos = "polytrope"`) and you get the single polytrope 
 `[initial_data]`, evolved as a Γ-law gas. With an `eos` leave `k` and `gamma` out. `[fluid]` holds the equation of state of every fluid run:
 the star of `kind = "tov"`, all stars of `kind = "stars"`, and the XCTS star. `roemer check` lists the pieces.
 
-What the software checks for you:
-
-| Test | Result |
-|---|---|
-| Cold EOS across the dividing densities (all built-in tables) | p and ε continuous to 10⁻¹² |
-| SLy against Read et al., Table III | maximum mass 2.0484 M_☉ against 2.0494 for their fit (−0.05%); radius of a 1.4 M_☉ star 11.705 km against 11.711 km (−0.05%); APR4 likewise −0.05% in both |
-| Units | p(10^14.7 g/cm³) of SLy = 10^34.384 dyne/cm², their p₁ |
-| Primitive recovery with SLy and the thermal part | 128 states from the crust to the core, cold to hot, up to v = 0.95: within 3 × 10⁻¹² |
-| Shock tube with Γ_th = 1.75 (a cold part far below the pressures) | the solution of an ideal gas with Γ = 1.75, clearly apart from the Γ = 5/3 one |
-| A SLy star (1.40 M_☉) on two refined levels, spacetime fixed, to t = 2 | central density within 5.3 × 10⁻⁴, rest mass to 5 × 10⁻⁷ |
-| GPU | the EOS device functions give the processor's values bit for bit (checked by compiling them as C++ without fused multiply–adds, and on the card: GF13); a SLy star on one level (GF13) and on refined levels (GF14) evolves on the card as on the processor, bit for bit |
+The equations of state are checked against Read et al.'s tables, and on the GPU against the processor (tests in
+`eos`; results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
 
 One detail matters for the GPU: the powers ρ^Γ are computed by a small power function written with additions,
 multiplications and divisions only (`eos::pow`), the same on the processor and the card, because the library
@@ -163,7 +154,7 @@ atm_temperature = 0.01   # MeV: the atmosphere's temperature (default 0.01)
   routine; stellarcollapse.org advises μ_e + μ_p − μ_n over the `munu` column), linear in ln ρ between the nodes.
   Wen et al. start from such a slice at T = 0.01 MeV.
 - *Where it runs*: on the cell-centred fluid ([stars on refined grids](#stars-on-refined-grids)), also with one
-  level, on the processor and the GPU, bit for bit. FUKA binaries start from a table too ([FUKA](fuka.md)). Not yet: LORENE data or the XCTS star with a
+  level, on the processor and the GPU, computationally equivalent. FUKA binaries start from a table too ([FUKA](fuka.md)). Not yet: LORENE data or the XCTS star with a
   table, Y_e and T in the `fields` output.
 
 **Hot stars** (`eos::isentrope`, `Tov::solve_isentrope`; from Rust, not yet from a run file). A hot clump is
@@ -182,20 +173,9 @@ example LS220 (`https://stellarcollapse.org/EOS/LS220_234r_136t_50y_analmu_20091
 compressed, SHA-256 of the `.h5` d8c4d4f1315942a663e96fc6452f66d90fc87f283e0ed552c8141d1ddba34c19), the tables'
 licence is CC BY-NC-SA 3.0.
 
-What the software checks for you:
-
-| Test | Result |
-|---|---|
-| Interpolation and inversion, synthetic ideal-gas table (p = (Γ − 1)ρε, ε = a T e^{Y_e}: ln p and ln ε linear in the table's variables) | p, ε, T(p), T(ε) to round-off (at most 8 × 10⁻¹⁵) over 150 states across the table |
-| Its recovery against the Γ-law's (Newton on p) | 192 states up to v = 0.99: within 4.4 × 10⁻¹⁰ |
-| β-equilibrium of a model with a known Y_e(ρ) | exact at the density nodes (2 × 10⁻¹⁶) |
-| The stellarcollapse.org layout written and read back | equal at the nodes to the unit conversions' round-off (2 × 10⁻¹²) |
-| Y_e across the edge of a refined box (two levels, flat space) | ∫ D Y_e d³x conserved to 2.5 × 10⁻¹⁴ with refluxing (D, S_i, τ to 6 × 10⁻¹⁴), 8 × 10⁻⁵ without; a uniform Y_e stays uniform to 5 × 10⁻¹⁶ |
-| A star of a synthetic table (cold polytrope K = 100, Γ = 2 with a thermal part) on two levels, spacetime fixed, to t = 2 | M = 1.400, central density within 8.1 × 10⁻⁴, rest mass and ∫ D Y_e to 4 × 10⁻⁶ |
-| A star through a run file (`[fluid.eos]`, one level) | the keys checked (table read, ranges, refusals); h = 0.8, central density within 0.9 % to t = 2 |
-| LS220 (stellarcollapse.org; `NR_EOS_TABLE=… cargo test … real_table -- --ignored`) | read in 0.2 s; TOV M = 1.50 M_☉, R = 12.6 km at 8 × 10¹⁴ g/cm³; 138 recoveries (ρ 10⁹ … 8 × 10¹⁴ g/cm³, T 0.05 … 50 MeV, Y_e 0.05 … 0.45, v up to 0.8) within 3.2 × 10⁻¹²; a 1.50 M_☉ star on two levels, spacetime fixed, to t = 3: central density within 8.3 × 10⁻⁴ |
-| Hot stars at constant entropy and Y_e, SFHo (stellarcollapse.org; `NR_EOS_TABLE=… cargo test … sfho_hot_stars -- --ignored`), against Cheong & Rosswog 2026 (arXiv:2612.07422) | ρ_c = 10¹¹ g/cm³, Y_e = 0.05, T_c 1.0 to 5.0 MeV: rest masses 0.260 to 3.862 M_☉, within 0.5 % of their twelve values except at 1.0 MeV (0.260 against 0.25); smallest rest mass of their scan 0.2601 M_☉ against their ≈ 0.254; T_c = 2.6 MeV: 1.3264 M_☉, 400.5 km against 1.3244 M_☉, 387 km |
-| GPU (emulated, and on an RTX 4090 with a development build, git 7d0bdd9, 16 December 2026) | the table's device functions give the processor's values bit for bit, also compiled as C++ (GF16, 1056 values); a table star on two levels, coupled and Cowling (GF17), and Y_e across a refined box with refluxing (GR23), every value equal, D Y_e, Y_e and T included |
+The tables are checked on synthetic tables with exact answers, on LS220 and on SFHo's hot stars against Cheong & Rosswog
+2026 (the real tables with `NR_EOS_TABLE=… cargo test --release -p numerical-relativity real_table sfho_hot_stars -- --ignored`;
+results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
 
 ## Higher-order numerics
 
@@ -251,24 +231,10 @@ layers of ghost cells instead of two (a box's active cells must start on a paren
 parent cell). The active part of each box is therefore a little smaller for the same box; everything else,
 refluxing included, works as with MC, and D, S_i and τ stay conserved across the levels to round-off.
 
-These are the checks (`fluid_scheme` tests; the shock tubes run in one dimension through the same face function as
-the 3D fluids, against the exact solution of Martí & Müller in the form of Pons, Martí & Müller 2000):
+The schemes are checked (`fluid_scheme` tests) on shock tubes against the exact solution of Martí & Müller, on a
+smooth wave, and on static and boosted stars; results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).
 
-| Test | Result |
-|---|---|
-| Exact Riemann solver | Rankine–Hugoniot conditions to 10⁻⁸; largest Lorentz factors 1.43 and 3.59 in the two blast waves (Mignone & Bodo quote about 1.4 and 3.7) |
-| Smooth density wave, v = 0.5, N = 32 … 256, L1 error of ρ | WENO-Z 5.9 × 10⁻⁶ → 1.8 × 10⁻¹⁰, order 5.00; MP5 the same; PPM 3.2 × 10⁻³ → 3.8 × 10⁻⁵, order 2.3; MC 4.0 × 10⁻³ → 8.2 × 10⁻⁵, order 2.0 |
-| Two rarefactions (Mignone & Bodo problem 2), 400 cells, L1(ρ) | HLLE / HLLC: MC 0.0252 / 0.0213, WENO-Z 0.0165 / 0.0144, PPM 0.0199 / 0.0191, MP5 0.0190 / 0.0174 |
-| Two shocks (problem 1) | MC 0.0325 / 0.0270, WENO-Z 0.0351 / 0.0348, PPM 0.0243 / 0.0224, MP5 0.0387 / 0.0401 |
-| Blast wave 1 (Martí & Müller problem 1) | MC 0.0324 / 0.0322, WENO-Z 0.0214 / 0.0215, PPM 0.0251 / 0.0250, MP5 0.0170 / 0.0172 |
-| Blast wave 2 (Martí & Müller problem 2, a thin shell at W ≈ 3.6) | MC 0.1216 / 0.1216, WENO-Z 0.0946 / 0.0946, PPM 0.1010 / 0.1011, MP5 0.0947 / 0.0945 |
-| Positivity limiter | the blast waves unchanged by it to 0.3%; a slab running into the atmosphere at 0.9 with Δt = 0.6 Δx keeps D positive, and the limiter visibly acts |
-| TOV star, spacetime fixed, one level (h = 0.5), to t = 5: largest change of ρ_c | MC–HLLE 1.5 × 10⁻³; with HLLC and the limiter: MC 2.4 × 10⁻³, WENO-Z 3.1 × 10⁻⁴, PPM 4.7 × 10⁻³, MP5 3.2 × 10⁻⁴; rest mass to 4 × 10⁻⁵ or better, D never below the atmosphere |
-| The same on two levels (h = 0.5, 0.25) | MC–HLLE 8.1 × 10⁻⁴; WENO-Z and MP5 2.7 × 10⁻⁴, PPM 1.5 × 10⁻³ (HLLC and the limiter) |
-| Boosted star (v = 0.2, coupled, frozen gauge), WENO-Z, HLLC and the limiter, box following, to t = 5 | centre at x = 0.990 (vt = 1), rest mass to 2.5 × 10⁻⁵, largest density within 0.07% |
-| Refluxing with four ghost layers | D, S_i and τ conserved across a box edge to 5 × 10⁻¹⁵ (WENO-Z, PPM, MP5) |
-
-What to take from it. The fifth-order schemes earn their keep where the flow is smooth: on the wave they are five
+Which to choose. The fifth-order schemes earn their keep where the flow is smooth: on the wave they are five
 orders of magnitude more accurate than MC at 256 cells, and a star's centre stays five times closer to equilibrium
 at the same spacing. HLLC sharpens contacts (the rarefaction problem, where the contact is the only jump), and costs
 little elsewhere. At strong shocks the differences are small, and MC can even be a little better than WENO-Z or MP5
@@ -350,7 +316,7 @@ rho_floor = "table"
 temperature_power = 0.4                # with [fluid.eos] atm_temperature = 0.01 (T* in MeV)
 ```
 
-  Both are the same operations on the processor and the GPU (`fl_atm_rho`, `fl_atm_lt`), bit for bit.
+  Both are the same operations on the processor and the GPU (`fl_atm_rho`, `fl_atm_lt`), computationally equivalent.
 - `threshold` is the factor of the reset. GR-Athena++ uses 1, BAM 100.
 - `failed_recovery` (default `"keep_density"`) says what a failed recovery below
   `reset_below` gives. `"atmosphere"` resets the cell to the atmosphere at
@@ -449,7 +415,7 @@ every = 10.0
 ```
 
 `roemer check` describes the file, and `roemer run` writes the series into one HDF5 file and checkpoints
-as for every run (a resumed star run equals an uninterrupted one bit for bit).
+as for every run (a resumed star run is computationally equivalent to an uninterrupted one).
 
 The star itself is the solution of the Tolman–Oppenheimer–Volkoff equations, integrated from the centre and
 transformed to isotropic coordinates (`fluid3d::Tov`). For the standard test star (K = 100, Γ = 2,
@@ -458,17 +424,9 @@ rest mass 1.506, as published.
 
 ## Checks
 
-Before trusting a fluid code with a neutron star, you want to see it get simpler problems right. These are
-the tests it passes, from a one-dimensional shock tube up to a star coupled to Z4c:
-
-| Test | Result |
-|---|---|
-| 1D shock tube (Martí & Müller, problem 1) | shell velocity 0.719 on a coarse grid against the exact 0.7139903 (`benchmarks/tools/srhd_riemann_exact.py`) |
-| 3D solver on flat space against the 1D solver | equal to 1.5 × 10⁻¹⁵ |
-| Smooth flow | 2nd-order convergence |
-| TOV star, spacetime fixed, to t = 20 | central density within 0.22% (h = 0.5), rest mass to 3 × 10⁻⁵ |
-| TOV star coupled to Z4c, to t = 20 | central density within 3.2% (h = 0.5), 1.8% (h = 0.25) and 1.24% (h = 0.125): it converges, below first order, which the star's surface limits |
-| Radial oscillation (F-mode) | see below |
+The fluid is validated against Font et al. 2002, Baiotti et al. 2005, Cook et al. 2023 and Bernuzzi et al. 2014, and
+by tests from a one-dimensional shock tube up to a star coupled to Z4c; results:
+[Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html). What you can check in your own run:
 
 **Oscillation frequencies.** Even a star in equilibrium doesn't sit perfectly still on a grid: the
 truncation error excites its radial modes, and their frequencies are a standard test. The example
@@ -481,25 +439,12 @@ python3 benchmarks/tools/tov_frequency.py cowling.txt 50
 
 Reference values for this star with the spacetime fixed: F-mode 2.686 kHz and first overtone H1 4.549 kHz, from the linear equation of
 its radial modes (`benchmarks/tools/tov_cowling_modes.py` solves it; no simulation). Values in the literature differ from it by up to 0.7%:
-2.701 and 2.696 (Font et al. 2002, Table I, nonlinear codes), 2.684 (arXiv:1011.3010, a 3D code; it cites 2.706, which this guide used before). Coupled to Einstein's equations: F-mode 1.458 kHz (arXiv:1011.3010).
+2.701 and 2.696 (Font et al. 2002, Table I, nonlinear codes), 2.684 (arXiv:1011.3010, a 3D code; it cites 2.706). Coupled to Einstein's equations: F-mode 1.458 kHz (arXiv:1011.3010).
 
-| Grid spacing h | F, spacetime fixed | H1, spacetime fixed | F, coupled to Z4c |
-|---|---|---|---|
-| 0.5 | 2.567 kHz (−4.4%) | 4.271 kHz (−6.1%) | 1.457 kHz (−0.1%) |
-| 0.375 | 2.624 kHz (−2.3%) | 4.362 kHz (−4.1%) | 1.472 kHz (+1.0%) |
-| 0.25 | 2.686 kHz (0.0%) | 4.463 kHz (−1.9%) | — |
-
-The fixed-spacetime frequencies rise towards the reference values as the grid is refined, and
-at the finest grids the F-mode is within 1% in both cases, as for the established 3D codes (2.684 and 1.440 kHz as
-measured in arXiv:1011.3010). With CCZ4 instead of Z4c (`[evolution] formulation = "ccz4"`), the coupled star at
-h = 0.5 gives F = 1.439 kHz (Z4c: 1.457), so the two formulations agree within the truncation error of the
-grid.
-
-These uniform-grid values come from the spectrum of a small excitation by the truncation error; that the F-mode at h = 0.25 equals the reference is
-partly luck, since the three values do not yet level off. The convergence test excites the mode on purpose, on two refinement levels, and fits F and H1
-together over five periods: 2.360, 2.617 and 2.671 kHz at finest spacing 1, 0.5 and 0.25, second order, extrapolated 2.685 kHz (see
-[Validation](validation.md)). Two things bias such a measurement: over a few periods the overtones pull a fit of one sinusoid (0.55 % low over two periods), and the
-reference must be this star's linear mode.
+The frequencies rise towards the reference values as the grid is refined; at the finest grids of a production run
+the F-mode should be within about 1 %. Two things bias such a measurement: over a few periods the overtones pull a fit
+of one sinusoid low (0.55 % over two periods), and the reference must be this star's linear mode, so fit F and H1
+together over several periods.
 
 ## When the star collapses to a black hole
 
@@ -524,7 +469,7 @@ well as the lapse because, in a collapse, the lapse at the centre falls below 0.
 (at t ≈ 37 against 55 in the collapse run of the unstable-star reproduction, `collapse_vm001_h025_box12`), and the star must not be touched then.
 
 The excision itself changes nothing outside the horizon. But the resets described below ("Just outside the
-horizon") also act outside it, and without any horizon: a run is the same bit for bit as without them only where
+horizon") also act outside it, and without any horizon: a run is computationally equivalent to one without them only where
 neither the excision nor those resets act. The log and the output's attribute `fluid_excision` say when it first acted. The rest mass inside
 the horizon is removed from the grid, which is what happens anyway as the matter falls in.
 
@@ -536,7 +481,7 @@ fallen below `fast_below_lapse` (default 0.3), the next search comes after `fast
 `every`, at least one coarse step) instead of `every`. The lapse at the centre falls below 0.3 well before a horizon
 exists (in these gauges the horizon appears when the central lapse is about 0.05 to 0.1), so the searches are
 frequent by the time it forms. `fast_below_lapse = 0` keeps the plain `every`. The search changes nothing until it
-finds a horizon, so before that the run is the same bit for bit.
+finds a horizon, so before that the run is computationally equivalent.
 
 **Cells under a finer box.** With mesh refinement the coarse boxes go on evolving their cells under the finer
 boxes (Berger–Oliger), and after the finer boxes' steps the restriction replaces them with the mean of the fine
@@ -546,12 +491,12 @@ be discarded, so on refined grids a failed recovery in a cell at least four cell
 is reset to the atmosphere instead of stopping the run. The four cells keep the reset away from everything the finer
 box reads from its parent in the stage the reset happens (its ghost cells' prolongation and the widest reconstruction
 stencil): in a test where the central covered cell is made NaN, every value of every box after the step equals that
-of the run without the NaN, bit for bit. The margin does not isolate a reset at the edge of the covered region,
+of the run without the NaN: computationally equivalent. The margin does not isolate a reset at the edge of the covered region,
 though: a child reads its parent again after the parent's three stages, and within those a reset spreads by up to
 two cells per stage (MC) or three (the other reconstructions). With a NaN in a covered cell right at the margin's
 edge we measured, after one step of the unstable star on two levels coupled to
 Z4c, changes in the child of up to 2.6 × 10⁻⁵ of D (MC) and 1.1 × 10⁻⁵ (WENO-Z, HLLC and the limiter), in the parent
-up to 9.9 × 10⁻⁵ and 2.7 × 10⁻⁵: small, but not bit for bit. A wider margin (about 7 cells with MC, 10 with the
+up to 9.9 × 10⁻⁵ and 2.7 × 10⁻⁵: small, but not computationally equivalent. A wider margin (about 7 cells with MC, 10 with the
 others) would isolate it; the margin is four. A failure that none of
 the rules in this section covers still stops the run (every rule that acts is counted: "Interventions" below). The log says when this first happens ("a failed recovery in cells
 covered by a finer box, reset to the atmosphere"), the progress lines count the resets, and the output keeps the
@@ -582,7 +527,7 @@ horizon"), the progress lines count the resets, and the output keeps the count a
 later horizon find, and only grows: a search that finds a smaller horizon, or none, leaves it as it was. Checkpoints
 keep the largest radius (the output's attribute `excision_radius`), so a resumed run excises the same sphere
 as one run straight through. A
-run without such a failure is the same bit for bit.
+run without such a failure is computationally equivalent.
 
 **Following the hole.** A black hole formed from a merger's remnant need not stay where it formed: on the medium
 benchmark the lapse minimum moved 0.75 along y within 540 M of the horizon's appearance. The `horizon` observer
@@ -652,7 +597,7 @@ The restriction and the refluxing move rest mass between levels and keep it on t
 column: if they did not, the remainder would show it. On a small refined star with every path forced (the test
 `the_rest_mass_budget_closes`, coupled to Z4c and in Cowling, a box moved) the remainder is about 10⁻¹⁴ of the rest
 mass per coarse step. The GPU counts the same cells and sums the same values in the same order, so its budget equals
-the processor's bit for bit (GPU test GF22). The counters only observe: a run's state is the same bit for bit as
+the processor's: computationally equivalent (GPU test GF22). The counters only observe: a run's state is computationally equivalent to
 without them.
 
 Where to find them: the series `fluid_interventions` (one row at each output of the first `fluid` observer, the
@@ -714,7 +659,7 @@ accurate with a smooth error. `"minmod"` is the prolongation of Athena++ (Stone 
 2020; `ProlongateCellCenteredValues`, "calculate 3D gradients using the minmod limiter"). It takes the smaller
 one-sided difference, a one-sided slope almost everywhere, and with the fifth-order schemes the coarse–fine
 interface then converges at 1.45 instead of 2 (oblique wave through a refined box, see
-[Validation](validation.md); with MC 2.21). Both are conservative and positive. A run
+[Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html); with MC 2.21). Both are conservative and positive. A run
 file without the key that resumes a checkpoint written with minmod continues with minmod, with a note
 in the log.
 
@@ -741,20 +686,8 @@ prolonged from its parent, so the rest mass doesn't change. The stars are tracke
 and the boxes follow them after every coarse step. The atmosphere, the floors and the excision inside a black hole
 are those of the one-level star, on every box.
 
-These are the checks (`fluid_tree` and `runner::refined_fluid` tests):
-
-| Test | Result |
-|---|---|
-| A blob crossing a box edge, flat space | D, S_i and τ conserved to 2 × 10⁻¹⁴; without refluxing the rest mass changes by 1.8 × 10⁻⁵ |
-| The same on a fixed curved spacetime | rest mass conserved to 4 × 10⁻¹⁴ with refluxing, 7 × 10⁻⁶ without |
-| Three levels of boxes following a blob | D, S_i and τ conserved to 4 × 10⁻¹⁵ through six moves of the finest box |
-| Shock tube running into a refined box | in the box closer to the fine 1D solution than one coarse level (mean error 0.073 against 0.111), shock one fine cell ahead of the fine 1D solution, upstream the refined run differs from one level by 1.4 × 10⁻³ against that run's own error 0.15 (no reflections) |
-| Static TOV star on two and three levels, spacetime fixed, to t = 10 | central density within 0.17% (two levels, h = 0.5 and 0.25; three levels, h = 1 to 0.25: 0.17%), as on one level at h = 0.25 (0.17%); refining both levels to 0.25 and 0.125 gives 0.046%, second order |
-| Boosted star (v = 0.2) coupled to Z4c, its box following | with lapse and shift held at the boosted star's it moves 0.988 against v t = 1.0 by t = 5; the box follows; the largest density stays within 0.07%, the rest mass within 0.1% |
-| Stop and resume of a refined, coupled star | bit for bit |
-| Collapse of the unstable star on three levels (h = 0.5 to 0.125, inward kick 0.15) | horizon at t = 26, excision acts inside it, the run goes on; M_irr settles at 1.487 by t = 45, 0.1% of the rest mass left outside |
-| A parent cell under a child's active cells made NaN, the central one (flat space with the spacetime fixed, and the unstable star coupled to Z4c; at the margin's edge the effect is small but not zero, see above) | reset to the atmosphere and counted; after each of three steps every value of every box equals the run without the NaN, bit for bit; a NaN in an uncovered cell still stops the run |
-| The same collapse on four levels from h = 2 (the coarse levels see the core as a cell or two), WENO-Z, HLLC, the limiter, horizon searched every 8 | before: stops at t = 24.5 (NaN on level 0 next to the core); now completes to t = 45, horizon at t = 22 (every 2 once α_c < 0.3) or 24 (every 8), 40 or 24 covered cells reset (release candidate, 16 Dec) |
+Conservation across box edges, moving boxes, stop and resume, and the collapse on refined levels are checked by the
+`fluid_tree` and `runner::refined_fluid` tests (results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
 
 With the usual moving-puncture gauge the boosted star moves more slowly in the coordinates (0.41 by t = 5): the
 Gamma driver's damping removes the shift that comes with the boost, and the coordinate speed depends on the shift.
@@ -831,7 +764,7 @@ What isn't there yet: adaptive refinement with fluids, and XCTS stars on more th
 ### Refined stars on the GPU
 
 `[device] kind = "gpu"` runs stars on refined grids on the graphics card too, through `roemer`, and
-the output and checkpoints are those of a processor run, bit for bit. Everything a step does happens on the card:
+the output and checkpoints are those of a processor run, computationally equivalent. Everything a step does happens on the card:
 every box's Runge–Kutta stages, its boundary points and ghost cells from its parent, the flux registers, the
 restriction and the refluxing. Each sum is done in the processor's order (the eight children of a cell, the four
 fine faces of a coarse face, the stages and fine steps of a register), so no value depends on how the card
@@ -908,7 +841,7 @@ coarse steps: k₁ = V(tₙ, xₙ), a trial position xₙ + Δ k₁, k₂ = V(t�
 Each step needs only the state at its own time, so nothing is stored between steps and nothing reaches into the
 Runge–Kutta stages of the evolution: the tracers sit entirely outside it and never change it. By default they
 step with every coarse step; `integrate_every = k` makes it every k-th step, and the error then grows as k²
-(the tests below measure exactly 4 per doubling).
+(the tests measure exactly 4 per doubling).
 
 **Unbound matter.** Both usual criteria are computed from u_t = W(−α + β^i v_i), following the review of Foucart
 et al. 2021 (Phys. Rev. D 104, 123010, arXiv:2109.00565, sec. II): the *geodesic* criterion −u_t > 1 (matter
@@ -940,23 +873,12 @@ in later rows.
 
 **On the GPU.** The tracers are integrated on the processor by the same code from the state at their steps: a
 GPU run copies the state back at those steps, as it does for any observer. The GPU evolution equals the processor's
-bit for bit, so the tracer histories do too, for the same run file, on one level and on refined levels (tests GF3
+computationally equivalent, so the tracer histories are too, for the same run file, on one level and on refined levels (tests GF3
 and GR11). With every step that is one copy per step; a
 larger `integrate_every` makes the copies rarer at the cost of the accuracy above.
 
-These are the checks (`tracers` tests):
-
-| Test | Result |
-|---|---|
-| A uniformly moving fluid with a lapse and shift | position exact to 6 × 10⁻¹⁶ after t = 5; a tracer reaching the edge stops with status 1 |
-| Rigid rotation, one revolution (circular streamlines) | error 8.3 × 10⁻², 2.1 × 10⁻², 5.2 × 10⁻³, 1.3 × 10⁻³ for 50 … 400 steps: ratios 4.00, second order |
-| A flow changing in time, dx/dt = cos t | error falls by 4.0 per halving of the step |
-| An expanding shell: −u_t and −h u_t | exact; v = 0.5 cold is unbound by both criteria, v = 0.2 with h = 1.13 by Bernoulli only, v = 0.2 cold by neither |
-| Entering the excised region | stops with status 2, also when the region grows over a tracer at rest |
-| Static TOV star, one level, 20 tracers by mass, to t = 2 | largest displacement 9.6 × 10⁻⁴, all near the surface, each within what the star's own numerical velocities (up to 1.1 × 10⁻³) carry it; coupled to Z4c the same to 3 × 10⁻⁸; all bound |
-| Boosted star (v = 0.2), two levels, coupled, 40 tracers by mass, to t = 4 | the tracers' mean moves 0.344, the star's centre of rest mass 0.342 (0.7%) |
-| Stop and resume, one level and refined | every tracer's history bit for bit |
-| Processor against GPU, every step and every third | compared bit for bit by the GPU test GF3 (it needs a graphics card, so it runs on the GPU machine) |
+The integration is checked against exact flows (second order in the step) and on static and boosted stars (`tracers`
+tests; results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
 
 The static star is a fair picture of what tracers can tell you: they stay put exactly as well as the star does.
 The velocities they pick up are the star's own truncation error at its surface, and they shrink as the grid is
@@ -966,7 +888,7 @@ refined.
 
 A long oscillation run is where a graphics card pays off.
 `numerical_relativity_gpu::GpuFluid` (the spacetime fixed) and `GpuFluidZ4c` (coupled to Z4c) evolve
-the same star on the graphics card, equal to `Fluid3d` and `FluidZ4c` bit for bit: they start from the
+the same star on the graphics card, computationally equivalent to `Fluid3d` and `FluidZ4c`: they start from the
 processor objects and return the same arrays.
 
 ```rust,no_run
@@ -993,5 +915,5 @@ interface of the Z4c kernels unchanged: the fluid's stress-energy is written int
 state before every right-hand side.
 
 In a run file, you don't need any of this code: `[device] kind = "gpu"` does the same through
-`roemer`, and the output and the checkpoints are those of a processor run, bit for bit.
+`roemer`, and the output and the checkpoints are those of a processor run, computationally equivalent.
 

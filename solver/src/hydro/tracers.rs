@@ -26,9 +26,9 @@
 //!
 //! **Processor and graphics card.** The tracers are integrated on the processor, by the same code, from the
 //! state at the tracer steps; a GPU run copies the state back at those steps (as it does for any observer), and
-//! since the GPU's evolution equals the processor's bit for bit, so do the tracer histories. A coarser
-//! `integrate_every` trades accuracy for fewer copies on the GPU; the histories still equal the processor run's
-//! with the same run file.
+//! since the GPU's evolution is computationally equivalent (identical to the last bit) to the processor's, so are the
+//! tracer histories. A coarser `integrate_every` trades accuracy for fewer copies on the GPU; the histories still equal
+//! the processor run's with the same run file.
 //!
 //! **Unbound matter.** Two criteria, both from the time component of the four-velocity
 //! u_t = W (−α + β^i v_i) (W the Lorentz factor, v_i = γ_ij v^j), as reviewed by Foucart, Mösta, Ramirez, Wright,
@@ -105,7 +105,7 @@ impl TracerSample {
 }
 
 /// The specific internal energy of the fluid's equation of state at (ρ, p) ([`Eos::eps`]; for the Γ-law
-/// p/((Γ − 1)ρ) as before, bit for bit).
+/// p/((Γ − 1)ρ) as before, computationally equivalent).
 pub fn specific_energy(eos: &Eos, rho: f64, p: f64) -> f64 {
     eos.eps(rho, p)
 }

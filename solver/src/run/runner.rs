@@ -16,7 +16,7 @@
 //!
 //! Every column of every observer is a dataset in the output file. Checkpoints make runs resumable
 //! ([`RunOptions`]). On the GPU with `[device] kind = "gpu"` through a program that supplies
-//! the steppers (roemer), bit for bit.
+//! the steppers (roemer), computationally equivalent (identical to the last bit).
 
 #[cfg(test)]
 use crate::run::output::RunOutput;
@@ -41,7 +41,7 @@ pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
 
 /// A run's checkpoint identity in version 1 (that of roemer 0.9's checkpoints), in the two forms accepted when
 /// resuming: the run file's `Debug` form with `[device] kind` set to "cpu" (the processor and the
-/// GPU give the same results bit for bit, so a checkpoint written on one resumes on the other), and the form with
+/// GPU give computationally equivalent results, so a checkpoint written on one resumes on the other), and the form with
 /// "gpu" that GPU runs of roemer 0.8 and earlier wrote. The first is the one written.
 ///
 /// Written by the frozen printers of [`crate::run::checkpoint::identity_v1`]: the strings of roemer 0.9's run-file
@@ -995,7 +995,7 @@ impl RunOptions {
 
 /// The GPU backend of the runner: makes the stepper of each system from the processor objects
 /// (the state to start from) and the run file. A program that links a GPU crate passes one in
-/// [`RunOptions::backend`]; the results equal the processor's bit for bit.
+/// [`RunOptions::backend`]; the results are computationally equivalent to the processor's.
 pub trait Backend: Send + Sync + std::fmt::Debug {
     /// A star on one level: the fluid alone on the fixed spacetime (`[evolution] cowling`) or coupled to Z4c.
     fn star(&self, fz: &crate::hydro::fluid3d::FluidZ4c, rf: &RunFile) -> crate::Result<Box<dyn StarStepper>>;
@@ -1019,7 +1019,7 @@ impl std::fmt::Debug for SharedTagger {
     }
 }
 
-/// A star evolved elsewhere than in the processor objects (on the GPU), equal to them bit for bit.
+/// A star evolved elsewhere than in the processor objects (on the GPU), computationally equivalent to them.
 pub trait StarStepper {
     /// One TVD RK3 step (coupled, or the fluid alone for a Cowling run).
     fn step(&mut self, dt: f64) -> crate::Result<()>;
@@ -1032,8 +1032,8 @@ pub trait StarStepper {
     fn set_excision_radius(&mut self, r: f64);
 }
 
-/// A refined hierarchy evolved elsewhere than in the processor objects (on the GPU), equal to them bit
-/// for bit. The runner copies back only what it needs: the shift for puncture tracking at every step,
+/// A refined hierarchy evolved elsewhere than in the processor objects (on the GPU), computationally equivalent
+/// to them. The runner copies back only what it needs: the shift for puncture tracking at every step,
 /// level 0 at every step when a Ψ₄ flux is accumulated, everything for observers and checkpoints.
 pub trait RefinedStepper {
     /// One coarse step (finer levels take 2^l steps), as `RefinedTree::step`.
@@ -1058,7 +1058,7 @@ pub trait RefinedStepper {
     }
     /// Regrid with `regrid` (an adaptive run: [`RefinedTree::regrid`] with the run's tags) as on the processor:
     /// download everything, regrid `r`, upload when the layout changed. The default goes through the
-    /// processor, so the result equals the processor's bit for bit; it costs a whole-state download every
+    /// processor, so the result is computationally equivalent to the processor's; it costs a whole-state download every
     /// regrid and an upload when the boxes change.
     fn regrid(&mut self, r: &mut RefinedTree, regrid: &mut dyn FnMut(&mut RefinedTree) -> Result<crate::mesh::refinement_tree::RegridReport, String>) -> crate::Result<crate::mesh::refinement_tree::RegridReport> {
         self.download_into(r)?;
@@ -1072,7 +1072,7 @@ pub trait RefinedStepper {
 
 
 /// Stars on refined levels (a [`crate::hydro::fluid_tree::FluidTree`]) evolved elsewhere than in the processor
-/// objects (on the GPU), equal to them bit for bit. The runner copies back what it needs: every cell's D and ρ
+/// objects (on the GPU), computationally equivalent to them. The runner copies back what it needs: every cell's D and ρ
 /// after every step when the stars are tracked (their centres of rest mass are summed on the processor, in its
 /// order), everything for observers and checkpoints; box moves go through the processor objects.
 pub trait RefinedFluidStepper {
@@ -1351,7 +1351,7 @@ r0 = 0.5
     }
 
     /// A TOV star from a run file (0.3 item 4), coupled and Cowling: the fluid observer, its
-    /// equilibrium over a short run, and a stop-and-resume equal to the straight run bit for bit.
+    /// equilibrium over a short run, and a stop-and-resume computationally equivalent to the straight run.
     #[test]
     fn a_star_from_a_run_file() {
         let text = r#"
@@ -1506,7 +1506,7 @@ t_end = 1.0
 
     /// A run file with one chain of boxes per puncture (`chains_from`): the layout as asked, the punctures
     /// tracked through their boxes, and a stop and resume (checkpoint format 05, the box layout and the
-    /// common-horizon search state included) equal to the straight run bit for bit.
+    /// common-horizon search state included) computationally equivalent to the straight run.
     #[test]
     fn chains_of_boxes_from_a_run_file() {
         let text = r#"
@@ -1589,7 +1589,8 @@ max_separation = 5.0
 
     /// A binary with adaptive refinement (3d): the lapse criterion alone puts one box around each black hole on the
     /// finest level; the run regrids every two steps, and stopping after a regrid and resuming gives the straight
-    /// run's output bit for bit. With the punctures' tags (7f) and no criterion the boxes of `chains_from` come back.
+    /// run's output, computationally equivalent. With the punctures' tags (7f) and no criterion the boxes of
+    /// `chains_from` come back.
     #[test]
     fn adaptive_binary_from_a_run_file() {
         let text = r#"
@@ -1664,7 +1665,7 @@ r_out = 6.0
         std::fs::remove_dir_all(&base).ok();
     }
 
-    /// Stop halfway with a checkpoint, resume: the output equals the straight run's bit for bit,
+    /// Stop halfway with a checkpoint, resume: the output is computationally equivalent to the straight run's,
     /// and the checkpoint is removed at the end. A checkpoint of another run file is refused.
     #[test]
     fn stop_and_resume_equals_a_straight_run() {

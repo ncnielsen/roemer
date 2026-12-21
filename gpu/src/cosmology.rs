@@ -1,5 +1,5 @@
 //! Cosmology on the GPU: periodic Z4c grids, and the radiation-filled universe of
-//! `numerical_relativity::spacetime::cosmology` (the radiation fluid, the cosmological lapse), bit for bit as the processor.
+//! `numerical_relativity::spacetime::cosmology` (the radiation fluid, the cosmological lapse), computationally equivalent (identical to the last bit) to the processor.
 //!
 //! Periodic boundaries by ghost points: the state lives on a padded box of (n + 6)³ points, the periodic box's n³
 //! points inside three ghost layers that a kernel (`cosmo_periodic_fill`) copies from the opposite side before every
@@ -384,8 +384,8 @@ mod tests {
     }
 
     /// GF33: a cosmological run file (format 3, the registry's kinds, the one run loop) on the GPU (`gpu_options`):
-    /// every series of its output (flrw, constraints, gw_spectrum and its _at and _k) equal to the processor's run bit
-    /// for bit; stopped on the GPU and resumed on the processor, the same again. The FLRW exterior is refused on the GPU.
+    /// every series of its output (flrw, constraints, gw_spectrum and its _at and _k) computationally equivalent to the processor's
+    /// run; stopped on the GPU and resumed on the processor, the same again. The FLRW exterior is refused on the GPU.
     #[test]
     fn gf33_cosmology_run_file_equals_processor() {
         if !crate::gpu_available() {

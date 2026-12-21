@@ -54,6 +54,10 @@ Work for 0.13 (decision D44).
     The modules `eos`, `leakage` and `m1` now hold documentation only.
 
 ### Added
+- **Superradiance: the layout rule.** The superradiance programs refuse a layout whose finest box does not hold the
+  ergoregion and four points beyond it (`numerical_relativity::fields::superradiance_layout`), and name the points
+  per side that would. The field that grew by itself near the horizon at finest spacing 0.025M in 0.12 came from
+  such a layout (finest half-width 1.7M), not from the spacing or the excision. Superradiance stays experimental.
 - **A completed run can keep its last checkpoint and be continued later.** Run files take `[checkpoint] keep_last =
   true`: a run that completes writes a checkpoint of its last step (at `t_end`) and keeps it as
   `checkpoints/<name>.ckpt` (the earlier ones and `.prev` are removed). `roemer run --from` that checkpoint with a run
@@ -105,6 +109,13 @@ Work for 0.13 (decision D44).
   the even-l, m = 0 strain (h₆₀ −0.167 by u ≈ 245; −0.029 at l_max 20, +0.003 at 24) and a memory too small: Δh₂₀ over
   [−50, +35] M about the news peak 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28 (plan_memory.md, 0.13).
   Outputs change; the time per hypersurface grows about threefold. With l_filter 22 the whole record (l ≤ 16) is used.
+- **Documentation: the guide is about operating the software; the evidence is on the website.** The chapter "What the
+  tests guarantee" is now "Running the tests" (the test suite, the GPU tests, the golden runs, the testbeds, the release
+  integration test, and the known limitations a user must know before running); the chapters' comparisons with papers
+  and their test tables are reduced to a status line and a link to the matching page of
+  [Independent Verification](https://numericalsolution.com/verification.html). "Bit for bit" is called
+  "computationally equivalent" (identical to the last bit) in the guide, the crate documentation and the READMEs;
+  code identifiers, test names and file formats are unchanged.
 
 ### Known limitations
 - On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed case with ε 0.02:

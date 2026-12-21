@@ -1,6 +1,6 @@
 //! The golden corpus on the GPU (0.10 step 1, P0.1; design `design_0.10_step1.md`, section 7, test 1): every case
 //! of `solver/tests/golden/mod.rs` with `[evolution] device = "gpu"` gives the processor's recorded digests (the GPU
-//! is bit for bit the processor), and every fixture checkpoint written on the processor resumes on the GPU to the
+//! is computationally equivalent (identical to the last bit) to the processor), and every fixture checkpoint written on the processor resumes on the GPU to the
 //! straight run's digest. Without a device (and without `--features emulate`) the tests say so and pass.
 //!
 //! `cargo test --release -p numerical-relativity-gpu --features emulate --test golden_gpu`

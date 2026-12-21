@@ -86,7 +86,8 @@
 //!
 //! **The same arithmetic on the GPU.** Every exponential is [`crate::hydro::eos::exp`] (the GPU's `eos_exp`), the constants
 //! are passed to the kernels from [`Leakage::params`], and the GPU's `gpu/src/leakage.cu` repeats the operations of
-//! this file in the same order (no contraction), so the values are equal bit for bit.
+//! this file in the same order (no contraction), so the values are computationally equivalent (identical to the last
+//! bit).
 
 #![allow(clippy::needless_range_loop, clippy::neg_cmp_op_on_partial_ord)] // index loops over species and moments; !(a > b) keeps NaN on the safe side
 
