@@ -1016,6 +1016,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-21 14:28: D49 (the Author): the website's menu, nine items, 'Independent Verification' with one subpage per piece of physics, 'Scalability and performance' with the Supported GPUs table.
 - 2026-12-21 14:26: D48 (the Author): reproductions move from Studies to Verification; Studies keeps open questions; no study numbers, names only; old addresses redirect.
 - 2026-12-21 14:21: D47 (the Author): the Verification page names the paper(s) behind each piece of physics and gets one subpage per piece with the detailed results; several papers per piece queued for after January 2027; the place of benchmark studies under discussion.
 - 2026-12-21 14:18: the Author pre-approves publishing 0.12 as soon as its tests pass (card tests on 62452c1, the integration test, the release branch's suite).
