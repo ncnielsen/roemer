@@ -281,3 +281,21 @@ modes; Kerr (a static R(θ) ∝ a²/R²) and the bouncing black hole (mostly l =
 constant-Bondi-radius conversion (`BondiEths`, the 0.12 fix of plan_cce_gate.md section 12) switched off for the
 diagnostic the growth is gone (|N| stays below 1e-3 to u = 160, an O(ε) error instead of a growth), so the conversion
 terms, as evaluated on the grid, drive it.
+
+**Results.** (i) Wrong: not a linear instability. With ε₀ = 0.005 the news is 1000 times smaller at u = 10 … 40
+(2.4e-9 against 2.4e-6 at u = 10), so |N| ∝ ε³ early, and in time it follows ε(t)³ ∝ t⁶ (×62 from u = 10 to 20,
+t⁶ gives 64); h60 falls faster still (×4e4). The largest news is in (12, 0), the top mode of l_max 12, above
+l_filter = 10: the error sits where the deformation's ε³ content (F³ of an l = 4 pattern reaches l = 12) meets the
+grid's top. (ii) Wrong: without the volume Jacobian the growth is the same (|N| 8.6e-3 at u = 40, not finite at
+u = 145). **Test N** (record, r = 30, u ≤ 120): radial points 16 and du 0.1 leave the rms of the high-l news unchanged
+(as predicted), but with the record cut to l ≤ 6 the (8,0) news only halves (1.9e-2 → 9.7e-3) and (6,6) rises: the
+l = 8 news is made inside the characteristic evolution, not carried from the record (prediction wrong). Together with G:
+**the evolution makes spurious news at the top of its angular spectrum from content that lies above l_filter, and
+on strong enough data it runs away**; the binary's even-l drift and its high-l news are the suspects of the same
+defect.
+
+**Predictions before the next runs (cubic deformation, ε₀ = 0.05):** (iii) a truncation effect at the top: with
+l_max 16 (l_filter 14) the news falls by more than ten times at u = 40 (the ε⁴ content at l = 16 instead of ε³ at
+l = 12); (iv) the per-l spectra show which field carries it: J at null infinity in l ≤ l_filter stays small (J is
+filtered), while e^{2β} at null infinity and ů − û (not filtered: the inertial time was left unfiltered in 0.12,
+plan step 1) carry the growing content at l = 11–12, and the news' term e^{−2β} ð̄ð̄ e^{2β} brings it into N.

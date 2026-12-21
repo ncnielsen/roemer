@@ -1100,7 +1100,24 @@ fn deformed_gauge_diagnostic() {
             let mut cce = Cce::new(p, &src).unwrap();
             let mut samples = Vec::new();
             let mut fail = None;
+            let spectra = std::env::var("DEFORM_SPECTRA").is_ok();
+            let mut k = 0usize;
             while cce.time() < tend - 1e-6 {
+                if spectra && k % (10.0 / dt) as usize == 0 {
+                    let (g, na) = (&cce.grid, cce.grid.size());
+                    let nrad = cce.radial.n;
+                    let per_l = |a: &[C64]| -> String { (0..=lmax).map(|l| format!("{:.0e}", (-(l as i64)..=(l as i64)).map(|m| a[mode_index(l, m)].abs()).fold(0.0, f64::max))).collect::<Vec<_>>().join(" ") };
+                    let jw = g.forward(2, &cce.state.j[..na]);
+                    let js = g.forward(2, &cce.state.j[(nrad - 1) * na..]);
+                    println!("  u {:.0}: J worldtube by l: {}\n         J scri by l: {}", cce.time(), per_l(&jw), per_l(&js));
+                    if let Some(last) = samples.last() {
+                        let last: &super::evolve::ScriSample = last;
+                        let e = g.forward(0, &last.du_inertial.iter().map(|&v| C64::real(v)).collect::<Vec<_>>());
+                        let ui = g.forward(0, &last.u_inertial.iter().map(|&v| C64::real(v - last.u)).collect::<Vec<_>>());
+                        println!("         e^2β scri by l: {}\n         ů − û by l: {}", per_l(&e), per_l(&ui));
+                    }
+                }
+                k += 1;
                 match cce.step() {
                     Ok(s) => samples.push(s),
                     Err(e) => {
