@@ -3,7 +3,7 @@
 *On the processor and the GPU. The exporter, `tools/fuka-export`, builds against FUKA 3.0's
 exporter-only library and against FUKA 2.4.5. The frontier study's coarse
 run (`studies/frontier-bns`) starts from FUKA 3.0 data at resolution 11 with a nuclear table; that run missed two of
-its five criteria (see [The magnetised merger](validation.md#known-limitations-of-release-010)).*
+its five criteria (see the [known limitations](validation.md#known-limitations-of-release-010)).*
 
 [FUKA](https://github.com/FUKA-ID/fuka) (Frankfurt University/KADATH; Papenfort, Tootle, Grandclément, Most and
 Rezzolla 2021, [arXiv:2103.09911](https://arxiv.org/abs/2103.09911)) computes initial data for binaries of neutron
@@ -215,28 +215,22 @@ centre of mass at the origin, see [The origin](#the-origin)).
 
 ## How well it works
 
-With synthetic data in `fuka-export`'s format (two TOV stars of SLy at x = ∓9, moving at ±0.3, boosted and
-superposed, written in FUKA's units), the reader gives every field back to round-off, the comparison with the
-evolution's SLy finds the data on its cold part, and a run with a chain of boxes per star on two levels, coupled to
-Z4c, to t = 1, matches `kind = "stars"` with the same equation of state and stars to round-off; stopped and resumed
-it is the same bit for bit, and a resume after the values file changed is refused
-(`fuka::tests::a_fuka_run_equals_superposed_stars`). Data 3 % off SLy's pressure are refused (and run with
-`eos_tolerance = 0.05`, starting on SLy's pressure), as are points written in LORENE's unit and values of the other
-exporter (`fuka::tests::reads_a_synthetic_fuka_binary`). A binary off the x axis (both stars at y = −0.7, FUKA 3.0's
-`comy` = 0.7, `com` = 0.4) is found at the run file's centres, its centres map onto Kadath's x axis and its origin
-onto Kadath's (−com, comy); the same header stated as 2.x is refused, and a 2.4.5-format file with 2.x's centres is
-read (`fuka::tests::fuka_origin_follows_the_exporter_version`). On the GPU (emulated without a card) the same binary with
-chains that follow the stars equals the processor bit for bit, straight and resumed (GR32). With a synthetic
-stellarcollapse table the comparison finds 10⁻¹⁴ in the pressure and nothing in ε
-and Y_e, a `T_beta` different from the cold slice is refused, and the run matches `kind = "stars"` with the table
-to 2 × 10⁻¹⁴.
+The reader is checked on synthetic data in `fuka-export`'s format (`fuka::tests`): every field comes back to
+round-off, and a run matches `kind = "stars"` with the same stars and equation of state, on the processor and the GPU,
+straight and resumed. Real FUKA data have been compared with LORENE's binary on the same grid:
+[Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).
 
-The first real FUKA data (16 December 2026): our own FUKA Γ = 2 binary (the benchmark's, resolution 9), exported to
-the coarse benchmark grid's 7.8 M points and compared at t = 0 with LORENE's binary on the same grid: rest mass
-3.24840 against 3.24801, ρ_max 9.5512 × 10⁻⁴ against 9.5466 × 10⁻⁴, FUKA's EOS equal to the evolution's to
-4 × 10⁻¹⁶. The constraints at t = 0 were larger than LORENE's (H_rms 5.6 × 10⁻⁴ against 9.9 × 10⁻⁵ on the common
-level): FUKA's solution was at its starting resolution; a comparison of the constraints at resolution 11 is
-still to be made.
+What the reader refuses, so that you know what a message means:
+
+- data more than `eos_tolerance` off the evolution's equation of state (3 % off SLy is refused by default; with
+  `eos_tolerance = 0.05` it runs, starting on SLy's pressure); with a table, a `T_beta` different from the cold slice;
+- points written in LORENE's unit, and values of the other exporter;
+- a header stated as 2.x with FUKA 3.0's centres (a 2.4.5-format file with 2.x's centres is read; a binary off the x
+  axis is found at the run file's centres, mapped onto Kadath's (−com, comy));
+- a resume after the values file changed.
+
+Compare the constraints at t = 0 with the resolution of your FUKA solution: data at FUKA's starting resolution have
+larger constraints than LORENE's benchmark.
 
 ## What is not there yet
 

@@ -157,7 +157,8 @@ impl Matter for MaxwellCleaning {
 ///   ∂_t φ = α Π + β^i Ψ_i,  ∂_t Ψ_i = ∂_i(α Π + β^j Ψ_j),
 ///   ∂_t Π = β^i ∂_i Π + γ^{-1/2} ∂_i(α √γ γ^ij Ψ_j) + α K Π,
 /// and T_μν = ∂_μφ ∂_νφ − ½ g_μν (∂φ)². On the GPU it runs with the CUDA of
-/// its `numerical_relativity_gpu::GpuMatter::cuda_source`, which equals this code bit for bit.
+/// its `numerical_relativity_gpu::GpuMatter::cuda_source`, which is computationally equivalent (identical to the last
+/// bit) to this code.
 pub struct ScalarField;
 fn sf_inverse(g: &[f64; 6]) -> ([f64; 6], f64) {
     let [xx, xy, xz, yy, yz, zz] = *g;

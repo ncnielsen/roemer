@@ -140,7 +140,7 @@ EOS_FN void eos_eval_one(double gamma, const double* in, double* out) {
     }
 
     /// The device functions of `eos.cu`, compiled as C++ with `-ffp-contract=off` (the GPU's rounding: no fused
-    /// multiply–add), give the Rust's values bit for bit, for SLy with a thermal part, the Γ-law and a table (GF16). Skipped
+    /// multiply–add), give values computationally equivalent to the Rust's (identical to the last bit), for SLy with a thermal part, the Γ-law and a table (GF16). Skipped
     /// when no C++ compiler is found.
     #[test]
     fn eos_cuda_source_matches_the_rust_on_the_processor() {
@@ -229,7 +229,7 @@ int main() {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// GF13 (values): the EOS device functions on the GPU give the processor's values bit for bit (SLy with a thermal
+    /// GF13 (values): the EOS device functions on the GPU give values computationally equivalent to the processor's (SLy with a thermal
     /// part, and the Γ-law); GF16: also for a tabulated EOS (a synthetic table: interpolation, the temperature
     /// inversions, the atmosphere and the Palenzuela et al. recovery with Brent's method, Y_e passed as `gamma`).
     #[test]
@@ -271,7 +271,7 @@ int main() {
     }
 
     /// GF13: a SLy star (Γ_th = 1.75, ρ_c = 1.45e-3, about 1.4 M_sun) on one level, the fluid on a fixed spacetime and
-    /// coupled to Z4c: the GPU's fluid and spacetime equal the processor's bit for bit.
+    /// coupled to Z4c: the GPU's fluid and spacetime are computationally equivalent to the processor's.
     #[test]
     fn gpu_piecewise_star_matches_cpu() {
         use crate::fluid::{GpuFluid, GpuFluidZ4c};

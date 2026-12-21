@@ -3,7 +3,7 @@
 The Python interface to Roemer, the numerical-relativity software (https://numericalsolution.com): check and run
 format-3 run files (format 2 too), read their results as NumPy arrays, and analyse gravitational waveforms. The simulations
 themselves run in the compiled Rust code, on the processor or on a GPU (CUDA or HIP), exactly as with the
-``roemer`` program; the results are the same bit for bit.
+``roemer`` program; the results are computationally equivalent (identical to the last bit).
 
 Typical use::
 
@@ -306,7 +306,7 @@ def run(
     device:
         ``None`` (the run file's ``[device] kind``; a GPU run falls back to the processor, with a progress
         line, when no GPU is present), ``"cpu"`` or ``"gpu"`` (:class:`DeviceError` without a GPU). The results
-        are the same on both, bit for bit.
+        are computationally equivalent on both.
     progress:
         Called with every progress line; by default the lines go to the logger ``"numerical_relativity"`` at
         level INFO. If it raises (or Ctrl-C is pressed), the run stops at its next progress line and the

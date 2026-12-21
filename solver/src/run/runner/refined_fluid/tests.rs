@@ -84,8 +84,8 @@ fn two_stars_with_chains_from_a_run_file() {
 }
 
 /// Test 5: a refined fluid run (a TOV star on two levels, coupled to Z4c, the finer box following it) stopped
-/// with a checkpoint and resumed gives the same output as the run straight through, bit for bit (the series and
-/// the 3D output files).
+/// with a checkpoint and resumed gives the same output as the run straight through, computationally equivalent,
+/// identical to the last bit (the series and the 3D output files).
 #[test]
 fn a_refined_star_stops_and_resumes_bit_for_bit() {
     let text = r#"
@@ -157,9 +157,9 @@ fields = ["rho", "alpha", "H"]
 
 /// Branching (`roemer run --from`): a TOV star on two levels, coupled, following box, with tracers, stopped at
 /// step 3 (t = 0.75) with a checkpoint. A branch with the same run file writes, from the checkpoint's time on, the
-/// straight run's rows bit for bit (the tracers restored); a branch with another dissipation and Courant factor runs
-/// (its steps counted from the checkpoint's time, also across its own stop and resume); a new observer
-/// starts at the checkpoint's time and new tracers are placed there; another grid is refused.
+/// straight run's rows, computationally equivalent (the tracers restored); a branch with another dissipation and
+/// Courant factor runs (its steps counted from the checkpoint's time, also across its own stop and resume); a new
+/// observer starts at the checkpoint's time and new tracers are placed there; another grid is refused.
 #[test]
 fn a_branch_from_a_checkpoint() {
     let text = r#"
@@ -413,8 +413,8 @@ fn the_excised_radius_survives_a_resume() {
     assert_eq!(super::resumed_excision_radius(0.86, Some("garbage")), 0.86);
 }
 
-/// The horizons' centres travel in the output attribute `horizon_centres` (so in checkpoints) bit for bit; a
-/// value of another length (an older checkpoint, other observers) is not used.
+/// The horizons' centres travel in the output attribute `horizon_centres` (so in checkpoints), computationally
+/// equivalent; a value of another length (an older checkpoint, other observers) is not used.
 #[test]
 fn horizon_centres_round_trip() {
     let c: Vec<[f64; 3]> = vec![[0.1 + 1e-17, -0.75000000000000011, 1.0 / 3.0], [0.0, 0.0, 0.0]];
@@ -436,7 +436,8 @@ fn the_boxes_follow_the_horizon_once_there_is_one() {
     assert!(follow_targets(&[], Some([0.0; 3])).is_empty());
 }
 
-/// The budget's state travels in the output attribute `fluid_budget_pending` (so in checkpoints) bit for bit.
+/// The budget's state travels in the output attribute `fluid_budget_pending` (so in checkpoints), computationally
+/// equivalent.
 #[test]
 fn the_budget_pending_round_trip() {
     let mut cur = crate::hydro::fluid_budget::FluidBudget::default();
@@ -519,7 +520,8 @@ every = 0.4
 /// leakage tests' composition) written in the stellarcollapse.org layout, a star heated by `pressure_factor` on two
 /// levels: the keys are checked (scheme, sweeps, processes, the table required, the observer refused without
 /// leakage), `check` describes the leakage, the `neutrinos` observer gives luminosities, and a run stopped with a
-/// checkpoint and resumed (the optical depths in the checkpoint) equals the run straight through bit for bit.
+/// checkpoint and resumed (the optical depths in the checkpoint) is computationally equivalent to the run straight
+/// through.
 #[test]
 fn leakage_from_a_run_file_stops_and_resumes_bit_for_bit() {
     use crate::hydro::eos::tabulated::{model::IdealModel, synthetic};
@@ -613,7 +615,7 @@ every = 0.4
 /// heated by `pressure_factor` on two levels: the keys are checked (closure, initial, tolerance, the leakage's keys
 /// refused), `check` describes M1, the `neutrinos` observer gives luminosities through two spheres, the `fields`
 /// observer writes nu_E and nu_flux_factor, and a run stopped with a checkpoint and resumed (the radiation, χ and the
-/// boundary's budget in the checkpoint) equals the run straight through bit for bit.
+/// boundary's budget in the checkpoint) is computationally equivalent to the run straight through.
 #[test]
 fn m1_from_a_run_file_stops_and_resumes_bit_for_bit() {
     use crate::hydro::eos::tabulated::{model::IdealModel, synthetic};
@@ -752,7 +754,7 @@ fn same_series(a: &RunOutput, b: &RunOutput, names: &[&str]) {
 }
 
 /// Roadmap 0.10: a refined run with the magnetic field turned on and B = 0 (`[fluid] mhd = true` without an
-/// amplitude) gives the output of the hydrodynamic run bit for bit (the field's code paths reduce to the
+/// amplitude) gives output computationally equivalent to the hydrodynamic run's (the field's code paths reduce to the
 /// hydrodynamic operations: the run of test 5, coupled to Z4c, its box following the star).
 #[test]
 fn a_zero_magnetic_field_reproduces_the_refined_run_bit_for_bit() {
@@ -775,7 +777,7 @@ fn a_zero_magnetic_field_reproduces_the_refined_run_bit_for_bit() {
 /// Roadmap 0.10: a magnetised star from a run file (the poloidal field of IllinoisGRMHD's tests, n_s = 1, P_cut 4%,
 /// max |B| = 10⁻⁴ ≈ 8 × 10¹⁵ G, on the refined star of test 5): the `magnetic` observer's ∇·B stays at round-off
 /// against |B|/h, the magnetic energy changes little in this short run, and a run stopped with a checkpoint and
-/// resumed equals the run straight through bit for bit (the magnetic state is in the checkpoint).
+/// resumed is computationally equivalent to the run straight through (the magnetic state is in the checkpoint).
 #[test]
 fn a_magnetised_star_from_a_run_file() {
     let text = format!("{REFINED_STAR}[fluid]\nmhd = true\nb_max = 1e-4\nn_s = 1\np_cut = 0.04\n[[observe]]\nkind = \"magnetic\"\nevery = 0.25\n");

@@ -1,6 +1,6 @@
 //! Stars on refined grids on the GPU: [`GpuFluidTree`] evolves a
 //! `numerical_relativity::hydro::fluid_tree::FluidTree` (the cell-centred fluid on every box of a refinement tree, coupled
-//! to Z4c on the box's points, or on a fixed spacetime) on the graphics card, equal to the processor bit for bit.
+//! to Z4c on the box's points, or on a fixed spacetime) on the graphics card, computationally equivalent to the processor (identical to the last bit).
 //!
 //! **Built from the existing paths.** Each box's spacetime is a [`GpuZ4c`] with the 11 stress-energy fields of
 //! [`SourceFields`] after its 22 Z4c fields, as in the one-level coupled star ([`crate::fluid`]); all boxes are
@@ -35,7 +35,7 @@
 //! boxes in pinned host memory. Each part of a step brings onto the card what it uses (the box's own step: its
 //! spacetime, fluid, magnetic field, Y_e, radiation and time history, its parent's states before and after its step
 //! for the band and ghost cells; per child the restriction and refluxing into it; the box's primitives) and gives it
-//! back after. Same kernels, same order: the same results bit for bit.
+//! back after. Same kernels, same order: computationally equivalent results.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::fluid::{failed_point, kernel_source, SourceFields, SOURCE_FIELDS};

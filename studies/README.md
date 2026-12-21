@@ -36,7 +36,7 @@ studies/<name>/
    study's README. Plan it before the first run: the runs include plane or 3D output for animations, rendered
    for the website with a caption that says what the viewer sees (as Studies 2 and 3).
 4. A study never changes the software's behaviour: software changes go through the software's tests
-   and the bit-for-bit regression gate.
+   and the regression gate of computational equivalence.
 
 Software-level benchmarks (standard testbeds, black-hole tests) are not studies: see
 [`../benchmarks/`](../benchmarks/).

@@ -5,7 +5,7 @@ it either *migrates* to the stable star with the same rest mass, expanding and o
 *collapses* to a black hole. How does each happen, how fast, and what black hole forms? Both are standard
 tests of general-relativistic hydrodynamics (Font et al. 2002, Phys. Rev. D 65, 084024; Baiotti et al. 2005,
 Phys. Rev. D 71, 024035), here run with the package's fluid coupled to Z4c on the GPU, every result
-reproducible bit for bit.
+reproducible: computationally equivalent (identical to the last bit).
 
 **The stars** (polytrope K = 100, Γ = 2, units G = c = M☉ = 1; `cargo run --release -p numerical-relativity
 --example tov_sequence`):

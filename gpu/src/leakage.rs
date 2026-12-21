@@ -1,7 +1,7 @@
 //! Neutrino leakage on the GPU: the kernels of `numerical_relativity::hydro::neutrinos` (`leakage.cu`),
 //! compiled after `fluid.cu` and `fluid_cells.cu` and used by [`crate::fluid_tree::GpuFluidTree`]: the opacities,
 //! the optical-depth sweeps and the sources of every box, with the processor's operations in the processor's order,
-//! so that the evolution equals the processor's bit for bit. The rates' constants come from
+//! so that the evolution is computationally equivalent to the processor's (identical to the last bit). The rates' constants come from
 //! `Leakage::params` (an array on the device), the composition from the table's block (`eos_tb_comp`).
 
 use crate::device::CudaSlice;
@@ -96,8 +96,8 @@ EOS_FN void lk_eval_one(const double* lp, const double* in, double* out) {
         format!("{:016x}", v.to_bits())
     }
 
-    /// GF22, on the processor: the leakage's device functions compiled as C++ (-ffp-contract=off) give the Rust's
-    /// values bit for bit (opacities, free and effective rates, sources, the table's composition).
+    /// GF22, on the processor: the leakage's device functions compiled as C++ (-ffp-contract=off) give values
+    /// computationally equivalent to the Rust's (opacities, free and effective rates, sources, the table's composition).
     #[test]
     fn leakage_cuda_source_matches_the_rust_on_the_processor() {
         let cxx = std::env::var("CXX").unwrap_or_else(|_| "c++".into());

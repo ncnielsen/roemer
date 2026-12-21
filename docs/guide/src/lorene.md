@@ -7,7 +7,7 @@ The standard starting point for a binary-neutron-star merger is a quasi-equilibr
 equations computed by a dedicated spectral solver. The software imports such solutions from
 [LORENE](https://lorene.obspm.fr), the Meudon group's library, which also publishes a set of ready-made binaries.
 This chapter shows how to bring one of them onto your grid: building LORENE, evaluating the data set at the grid's
-points, and running it. It also gives the checks we made on a benchmark binary, so you know what to expect.
+points, and running it, and what to check in your run.
 
 ## How it works
 
@@ -223,8 +223,8 @@ We checked this with a synthetic binary: two TOV stars written in lorene-export'
 x = ∓9, moving at ±0.3 along y, boosted and superposed), with one chain per star on two levels, coupled to Z4c, to
 t = 4. The run matches `kind = "stars"` with the same two stars (which sets up the same superposition, without the
 round trip through LORENE's units) to 2 × 10⁻¹³; the stars move 0.80 along y, and their chains move a cell with
-them; a run stopped and resumed is the same bit for bit (`lorene::tests::boxes_follow_imported_stars`). On the GPU
-the same binary, with tracers and Ψ₄'s modes, gives the processor's output bit for bit, also when stopped and resumed
+them; a run stopped and resumed is computationally equivalent, identical to the last bit (`lorene::tests::boxes_follow_imported_stars`). On the GPU
+the same binary, with tracers and Ψ₄'s modes, gives output computationally equivalent to the processor's, also when stopped and resumed
 (GR16, run without a card through the GPU crate's `emulate` feature).
 
 ## Units and conventions
@@ -249,39 +249,22 @@ For the Γ = 2 data sets κ = 0.0332 gives K = 123.6, the value the papers that 
 
 ## How well it works
 
-We imported the benchmark on grids of spacing 1, 0.75 and 0.5 (61³, 81³ and 121³ points, half-width 30) and on a
-larger grid of spacing 1 (101³, half-width 50). The test `lorene::tests::lorene_benchmark_on_grids` (ignored in the
-suite, as it needs the evaluated files) reproduces the numbers:
+The import is checked on the benchmark binary at three spacings (masses, constraints, conversions, a short
+evolution): [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html). The test `lorene::tests::lorene_benchmark_on_grids` (ignored in the
+suite, as it needs the evaluated files) reproduces those numbers:
 `NR_LORENE_RUNS=bns_h1.0.toml,bns_h0.75.toml,… cargo test --release -p numerical-relativity lorene_benchmark -- --ignored --nocapture`.
 
-**Masses.** The baryon mass ∫D d³x on the grid is 3.25017, 3.24982 and 3.24995 at the three spacings, against
-the data set's 3.25001: within 6 × 10⁻⁵, the truncation error of the stars' surfaces. The ADM mass from the
-conformal factor doesn't depend on the spacing (2.99450 at r = 27 on all three grids) but on the radius, because
-the orbit's extrinsic curvature outside the sphere is left out: on the large grid it is 2.99381, 2.99554,
-2.99657, 2.99716 and 2.99753 at r = 25, 30, 35, 40 and 45. Fitted with M − a/r^p, that gives 2.9988 ± 0.0005
-(p between 2 and 3), against the data set's 2.99844. The `adm` observer's surface integral of the metric reads
-3.56 at r = 27 and 3.31 at r = 45: at these radii it isn't a measure of the mass.
+What to check in your own run:
 
-**Constraints.** With the fluid as the source, the Hamiltonian constraint inside the stars (within 0.7 radii of
-their centres) is 1.14 × 10⁻⁵, 3.9 × 10⁻⁶ and 1.4 × 10⁻⁶ at spacings 1, 0.75 and 0.5, converging at order 3.7
-and then 2.5; for scale, 16πρ at the centres is 0.048. Outside the stars it stays at 7.6 × 10⁻⁷ at every spacing
-(the momentum constraint at 7.3 × 10⁻⁷): that is the accuracy of the data set itself, which our finite
-differences already resolve. Over the whole grid the root mean square, 2.1 × 10⁻⁵, 1.4 × 10⁻⁵ and
-7.7 × 10⁻⁶, converges at about first order, dominated by the stars' surfaces, where the density's slope jumps.
-
-**Conversions.** The pressure from the density and specific energy, (Γ − 1)ρε, agrees with Kρ^Γ to 2 × 10⁻⁶ of
-the central pressure after the conversion, and LORENE's κ = 0.0332278 gives K = 123.641.
-
-**A short evolution.** Z4c and the fluid coupled, 1+log lapse and Gamma-driver shift (η = 0.3) from the data
-set's lapse and shift, spacing 1 (about nine points across a star's radius), on the processor. On the small grid
-(half-width 30, the stars reaching 24.4) to t = 200, about 0.3 of an orbit: the stars stay intact and orbit, the
-central lapse stays at 0.81–0.82, the largest density falls from 9.55 × 10⁻⁴ by 3% by t = 60 and settles at
-7.9 × 10⁻⁴ after t ≈ 100, the Hamiltonian constraint rises from 2.1 × 10⁻⁵ to 8.7 × 10⁻⁵ and falls back to
-3.1 × 10⁻⁵, and the rest mass falls by 5.2% (3.2502 to 3.0797). On the large grid (half-width 50) to t = 60 the
-largest density stays within 1.5% and the constraint at 8 × 10⁻⁶; the rest mass falls by the same 1.2% by t = 60
-as on the small grid, so the loss is not matter leaving through the outer boundary but the stars' surfaces at
-this coarse spacing (and the atmosphere's resets around them). These runs show the import works end to end; a
-merger needs finer grids: refined boxes that follow the stars (above).
+- **Masses.** The baryon mass ∫D d³x on the grid should equal the data set's to the truncation error of the stars'
+  surfaces. The ADM mass from the conformal factor depends on the radius of the sphere, because the orbit's extrinsic
+  curvature outside it is left out: measure it at several radii and extrapolate (M − a/r^p). The `adm` observer's
+  surface integral of the metric is not a measure of the mass at radii of a few tens.
+- **Constraints.** Outside the stars the Hamiltonian constraint stays at the accuracy of the data set itself; inside it
+  converges with the spacing; over the whole grid the stars' surfaces dominate and the convergence is about first order.
+- **Resolution.** About nine points across a star's radius are enough to see the stars orbit, not for a merger: the
+  rest mass falls at the stars' surfaces at such coarse spacing. A merger needs refined boxes that follow the stars
+  (above).
 
 **Atmosphere.** With the default treatment use `rho_atm = 1e-10` or more (the default): the recovery's fallbacks
 for the moving stars' surface layer sit at 10⁴ and 10⁶ ρ_atm, and with `rho_atm = 1e-11` a surface cell at
@@ -294,10 +277,10 @@ D ≈ 10⁻⁵ failed after t = 1.5. For lower floors give the fallbacks as dens
   spacetime is taken at every box's points and the fluid at every box's cell centres, both evaluated by LORENE (so
   evaluate again after changing the boxes; a values file made for one level lacks the cell centres, and the run
   says so). Adaptive refinement isn't available with imported data. A synthetic data set (a TOV star in
-  lorene-export's format) runs on two fixed levels on the processor and, bit for bit the same, on the GPU (tests
+  lorene-export's format) runs on two fixed levels on the processor and, computationally equivalent, on the GPU (tests
   `lorene::tests::a_refined_run_from_imported_data` and GR15); a synthetic binary with chains likewise (GR16).
 - Piecewise-polytropic and tabulated equations of state for LORENE's data. FUKA's data are imported with a
   piecewise polytrope, a Γ-law or a nuclear table: see [Importing FUKA data](fuka.md).
-- `[device] kind = "gpu"`: refined runs from imported data are checked against the processor bit for bit (GR15, run
+- `[device] kind = "gpu"`: refined runs from imported data are checked for computational equivalence with the processor (GR15, run
   without a card through the GPU crate's `emulate` feature); one-level runs set up the same objects as on the
   processor and haven't been tried on a card with imported data yet.

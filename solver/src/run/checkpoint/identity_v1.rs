@@ -19,8 +19,9 @@ use crate::run::runfile::{AdaptiveSpec, EosSpec, EvolutionSpec, Follow, GaugeSpe
 use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cParams};
 
 /// A run's version-1 identities: the run file's form with `[evolution] device = "cpu"` (written, and accepted on
-/// either device: the processor and the GPU give the same results bit for bit) and the form with "gpu" that GPU runs
-/// of roemer 0.8 and earlier wrote (accepted). What roemer 0.9's `runner::checkpoint_identities` returns.
+/// either device: the processor and the GPU give computationally equivalent (identical to the last bit) results) and
+/// the form with "gpu" that GPU runs of roemer 0.8 and earlier wrote (accepted). What roemer 0.9's
+/// `runner::checkpoint_identities` returns.
 pub fn forms(rf: &RunFile) -> [String; 2] {
     let mut r = rf.clone();
     r.evolution.device = "cpu".into();

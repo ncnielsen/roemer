@@ -1142,8 +1142,8 @@ impl CellFluid {
     }
 
     /// The conserved variables of every cell with a field from its primitives and field (a cell without a field
-    /// keeps its own: they are already those of its primitives, and a field of zero then changes nothing, bit for
-    /// bit).
+    /// keeps its own: they are already those of its primitives, and a field of zero then changes nothing: the
+    /// results are computationally equivalent, identical to the last bit).
     pub(crate) fn recompute_conserved(&mut self) {
         let val = self.val();
         let u: Vec<Cons5> = (0..self.q.len())

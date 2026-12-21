@@ -128,24 +128,11 @@ g.fill_from_adm(sol.adm(None)); // None: the XCTS lapse and shift
 
 General free data are functions of position: `conformal_metric`, `conformal_metric_dot`, `mean_curvature`,
 `mean_curvature_dot` and `matter`. `XctsGrid` takes optional boundary values, an initial guess, and points held
-at given values (an excised region with known data, as in the tests below).
+at given values (an excised region with known data).
 
 ## Checks
 
-These tests run with the suite (`cargo test -p numerical-relativity xcts`). Orders are between the two
-resolutions; errors are maxima over the solved points.
-
-| Test | Free data | Result |
-|---|---|---|
-| Schwarzschild, isotropic | flat, K = 0; r < M and the outer layers exact | ψ: 1.9e-4 → 4.6e-6, α: 1.7e-4 → 4.3e-6 (h = 0.25 → 0.125), order 5.4 |
-| Schwarzschild, Kerr–Schild | γ̄ = δ + 2H l l, K of Kerr–Schild, ū = 0; r < 2M and the outer layers exact | ψ, α, β reproduced (ψ = 1, β ≠ 0): 1.4e-5, 2.9e-5, 3.7e-5 → 1.9e-6, 3.4e-6, 5.1e-6 (h = 0.25 → 0.156), orders 4.3, 4.6, 4.2 |
-| TOV star (K = 100, Γ = 2, ρ_c = 1.28e-3) | flat, K = 0, the star's ρ and S | ψ: 5.3e-6 → 6.0e-7, α: 8.2e-6 → 9.3e-7 (h = 0.5 → 0.25), order 3.1. The density has a kink at the surface. With far-field boundary values instead of exact ones: 1.4e-6, 1.8e-6, order 2.7–2.9 |
-| Spinning puncture (m = 1, S = 0.2) | flat, K = 0 | u equals the Bowen–York solve with the same boundary values to 1e-14. Angular-momentum flux 0.200000 at r = 3 and 6, Komar J_z 0.20000. H: 6.0e-5 → 3.6e-6, M: 1.7e-5 → 1.1e-6 in the shell 2 < r < 5 (h = 1/3 → 1/6), orders 4.0, 4.0. Lapse positive, 0 at the puncture |
-| Binary, corotating (m = 0.5 at ±2.5, P = ±0.1, one spin 0.05, Ω = 0.05) | flat, K = 0 | Momentum flux around hole 1 0.100000 (its P); J_z total 0.550000 as input; |β − Ω × r| ≤ 3e-15. H: 1.5e-5 → 8.1e-7, M: 4.6e-6 → 2.5e-7 in 4.5 < r < 6.5, orders 4.2, 4.2 |
-
-Two more tests go through run files:
-- **Black holes on three refined levels:** χ and Ã_ij equal those of `kind = "punctures"` on every level to the
-  difference of the coarsest level's far-field sums (≤ 4e-5 on a small 25³ grid). The lapse lies between 0.24
-  and 0.94, and the shift is Ω × r to 1e-15.
-- **A star from `kind = "xcts"`:** χ and α equal the TOV solution's to 2e-5 at h = 0.5, and the star stays in
-  equilibrium over a short run.
+The solver is checked against exact solutions (Schwarzschild in isotropic and Kerr–Schild coordinates, a TOV star) and
+against the Bowen–York solve, and through run files (`cargo test --release -p numerical-relativity xcts`). In these tests
+the Hamiltonian and momentum constraints fall at fourth order in shells away from the punctures; a star's surface,
+where the density has a kink, lowers the order (3.1 for the TOV star).

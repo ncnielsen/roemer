@@ -1,6 +1,6 @@
 # Cosmology: radiation, curvature perturbations and their gravitational waves
 
-*Runs on the processor and on the GPU (kernels for NVIDIA and AMD), equal bit for bit (the FLRW
+*Runs on the processor and on the GPU (kernels for NVIDIA and AMD), computationally equivalent, identical to the last bit (the FLRW
 exterior on the processor only). Not yet run on an AMD card. See the [known limitations](validation.md#known-limitations-of-release-011).*
 
 Large primordial curvature perturbations make gravitational waves when they re-enter the Hubble horizon during
@@ -141,55 +141,16 @@ periodic boundary) and needs 872 bytes per padded point: 256³ takes 15.7 GB (an
 512³ takes 121 GB, more than an H100's 80 GB; an H200 (141 GB) holds it. The papers' production runs take about
 2300 steps at 512³.
 
-## Checks
+## What to check in your own run
 
-- The recovery inverts the conserved variables to round-off (10⁻¹⁴) for speeds up to 0.99.
-- The homogeneous universe follows a = a_ref, α = a, K = K_ref and ρ ∝ a⁻⁴ from a = 1 to 100 to 1.4 × 10⁻⁵ (BSSN; 3 × 10⁻⁶ Z4c) at C_H = 0.01, with
-  the error falling at fourth order in C_H (BSSN and Z4c).
-- A linear sound wave on a periodic line converges at fourth order (orders 4.96 and 3.86 between 16, 32 and 64
-  points).
-- The TT projector keeps a transverse-traceless lattice wave whole and removes its longitudinal and trace parts to
-  round-off; Ω_GW of a plane wave is the analytic value to 10⁻¹⁵.
-- The initial data satisfy the Hamiltonian and momentum constraints to round-off.
-- The papers' Fig. 1 comparison at reduced size (test `sigw_matches_second_order`, 32³, k⋆L/2π = 2, A_ζ = 10⁻⁴,
-  to k⋆τ = 40π): full GR and the realization-matched second-order reference have the same spectral shape and peak,
-  the metric and Ã_ij estimators agree to 1 %, and full GR lies 22 % above second order in peak height and
-  integrated power. That excess is truncation error of the full-GR run, not physics and not a normalization
-  (test `sigw_excess_is_truncation`, diagnostics `sigw_excess_diagnostics`; R_p − 1 of the metric estimator):
-
-  | box k⋆L/2π | grid | k⋆Δx | A_ζ | k⋆τ = 5π | 10π | 20π |
-  |---|---|---|---|---|---|---|
-  | 1 | 16³ | 0.39 | 10⁻⁴ | 23.5 % | 21.7 % | 21.8 % |
-  | 1 | 24³ | 0.26 | 10⁻⁴ | 7.0 % | 9.0 % | 10.8 % |
-  | 1 | 32³ | 0.20 | 10⁻⁴ | 1.1 % | 4.2 % | 6.4 % |
-  | 1 | 16³ | 0.39 | 2.5 × 10⁻⁵ / 4 × 10⁻⁴ / 1.6 × 10⁻³ | 23.9 / 21.7 / 14.8 % | 21.6 / 21.9 / 21.9 % | – / 27.4 / 47.6 % |
-  | 2 | 32³ | 0.39 | 10⁻⁴ | 13.0 % | 5.4 % | 11.8 % (40π: 22.8 %) |
-  | 2 | 32³ | 0.39 | 5 × 10⁻⁵ | 12.7 % | 6.1 % | 11.7 % (40π: 23.8 %) |
-  | 2 | 32³ | 0.39 | 2.5 × 10⁻⁵ | 12.5 % | 6.4 % | 11.6 % (40π: 24.4 %) |
-  | 2 | 48³ | 0.26 | 10⁻⁴ | 5.9 % | 1.7 % | 5.5 % |
-
-  It falls at about second order in Δx while the second-order reference changes by less than 1 % (its peak 16³ → 32³:
-  0.5 %), it is of the same size in both boxes at the same k⋆Δx, and at A_ζ ≤ 10⁻⁴ it does not depend on A_ζ (a leak
-  of the linear scalar modes would grow with 1/A_ζ, a normalization error would not fall with Δx; at 40π the three
-  amplitudes of the test's box differ by 1.6 points, in proportion to A_ζ: a non-linear correction of about −2 % at
-  10⁻⁴). Above, a part growing with A_ζ appears at late times (16³, k⋆τ = 20π: 21.8, 27.4 and 47.6 % at 10⁻⁴, 4 × 10⁻⁴
-  and 1.6 × 10⁻³, increments in the ratio of the amplitudes): the onset of the non-linear corrections, which the
-  papers see from A_ζ ∼ 10⁻³. Its source is the fluid scheme, the papers' own (SM Eqs. S12–S13): WENO-Z5 reconstructs
-  face values from point values with the finite-volume formula and the update takes the plain difference of the face
-  fluxes; for the linear part of the fluxes the two O(Δx²) errors cancel (the sound wave converges at fourth order),
-  for the quadratic part, the fluid's velocity stress that sources the waves, they do not. A trial on the processor
-  with point values at the faces (the reconstruction plus Δx²q″/24) and the fourth-order staggered difference
-  [27(F_{i+½} − F_{i−½}) − (F_{i+3/2} − F_{i−3/2})]/(24Δx) gave −4.9 % and −2.6 % at 16³ and 24³ (k⋆L/2π = 1, k⋆τ =
-  10π) instead of +21.7 % and +9.0 %, and a momentum constraint 100 times smaller; it is not adopted, since Roemer
-  reproduces the papers' scheme (and the GPU would need a fourth ghost layer). In these small boxes the peak bin holds
-  a few discrete pairs of scalar modes, so the ratio at one instant also moves with the waves' phase (5π to 40π
-  above); how large the papers' 512³ excess is at their peak cannot be read off them. At this size A_ζ = 10⁻⁶ cannot
-  be tested: the linear scalar modes leak into the TT projection on the lattice (the evolution's diagonal second
-  derivatives are not the products of first derivatives the projector assumes), with power relative to the induced
-  waves of about (k⋆Δx)⁸/(324 A_ζ): 30 at 32³ with k⋆L/2π = 4 and A_ζ = 10⁻⁶, 4 % at the papers' 512³.
-- GPU tests GF31 (periodic Z4c in vacuum with the moving-puncture gauge), GF32 (the radiation universe) and GF33 (a
-  cosmological run file through the run loop, also stopped on the GPU and resumed on the processor): every value
-  equal to the processor's.
+- **Resolution of the peak.** On small grids full GR lies above the second-order calculation (22 % in peak height at
+  32³ with k⋆L/2π = 2): truncation error of the fluid scheme, which is the papers' own and falls at about second order
+  in Δx (`k⋆Δx` is the number to watch; at k⋆Δx = 0.26 it is about 5 %). Compare two grids before trusting a peak.
+- **Small amplitudes.** The linear scalar modes leak into the TT projection on the lattice, with power relative to the
+  induced waves of about (k⋆Δx)⁸/(324 A_ζ): 30 at 32³ with k⋆L/2π = 4 and A_ζ = 10⁻⁶, 4 % at 512³. Keep that ratio
+  small.
+- **The peak bin.** In small boxes the peak bin holds a few discrete pairs of scalar modes, so the spectrum at one
+  instant also moves with the waves' phase.
 
 ## Beyond the periodic box: the FLRW exterior
 
@@ -204,7 +165,7 @@ perturbation's signals reach the layers (the coordinate light speed is 1 in conf
 speed √(μ_L a α) is about 2 at the start), after which they reflect, so a run must end before that. The kind
 `curvature_bump` (ζ = A exp(−r²/2w²) about the box's centre, in the same long-wavelength geometry with the fluid
 from the constraints) is the initial data it is meant for. It runs on the processor (the GPU refuses it).
-It is experimental: test K3 below measures it, and its error is set by how far the true solution at the layers
+It is experimental: its error is set by how far the true solution at the layers
 is from the background, so the box must be large enough that the perturbation's influence there stays negligible
 over the run; that has not yet been shown at a useful size.
 
@@ -213,65 +174,13 @@ condition is about flat space) or a matched exterior (an FLRW region joined to a
 condition for the fluid and for the spacetime about a time-dependent background; that waits for a study that needs
 long runs of an isolated perturbation.
 
-## Convergence
+## Verification
 
-Each module is checked on cheap problems with known answers (tests in `cosmology::convergence` and
-`cosmology::tests`, the measured orders printed):
-
-| test | problem, exact answer | resolutions | error | measured order | expected |
-|---|---|---|---|---|---|
-| K1 | the radiation universe through a run file and the run loop: a = H₀τ (a ∝ t^{1/2} in cosmic time t = H₀τ²/2), H = 1/(2t), ρ ∝ a⁻⁴, from a = 1 to 3 | Δx = 0.1, 0.05, 0.025 (Δτ = Δx/4) | max \|a_V/a − 1\|: 6.3e-8, 3.9e-9, 2.5e-10; \|H_V/H − 1\|: 1.0e-7, 6.5e-9, 4.1e-10; \|ρ_V/ρ − 1\|: 2.5e-7, 1.6e-8, 9.9e-10 | 3.99, 4.00; 3.98, 3.99; 3.99, 4.00 | 4 (RK4: the box is homogeneous, its size does not matter) |
-| K2 | a linear tensor mode on that universe, h₊ = ε j₀(kτ) cos kx (the radiation-era solution of h″ + 2ℋh′ + k²h = 0), ε = 10⁻⁶, kτ from 7.9 to 14.1 | N = 10, 14, 20 (and 12, 24) | max \|h₊ − ε j₀ cos kx\|/ε: 3.1e-4, 8.4e-5, 2.0e-5 (1.5e-4, 9.8e-6) | 3.91, 3.98 (3.97) | 4 |
-| C2 | the radiation universe from a = 1 to 100 with the papers' Hubble-limited step | C_H = 0.01, 0.005 | \|ρa⁴/ρ₀ − 1\| 1.4e-5, 8.7e-7 (BSSN) | 3.99 (BSSN and Z4c) | 4 |
-| C3 | a linear sound wave in the radiation fluid (flat space) | N = 16, 32, 64 | 2.8e-4, 8.8e-6, 6.1e-7 | 4.96, 3.86 | 4 |
-| K4 | the linear scalar (density) mode in the radiation era, the gauge-invariant Bardeen potential Ψ = 3Ψ_P (sin x − x cos x)/x³, x = kτ/√3 (Piattella, *Lecture Notes in Cosmology*, Eq. 10.69), Ψ_P = 10⁻⁶, x from 1.81 to 10.9; data in Newtonian gauge on the first slice, Ψ = ψ + ℋE′ measured in the code's zero-shift gauge | N = 12, 16, 24, 32, 48 | max \|Ψ − closed form\|/Ψ_P: 2.85e-3, 9.54e-4, 2.45e-4, 1.09e-4, 4.12e-5 | **3.81, 3.35, 2.80, 2.41: second order** (ignored test; see below) | 4 |
-
-**K4 found the fluid–gravity coupling converging at second order; it has been corrected.** K1, K2, C2 and C3 never perturb the metric
-inside the fluid's flux; K4 does, and the error, though it converges to the closed form, falls at second order. The
-fluid's flux difference is in the conservative (Shu–Osher) form: WENO reconstructs (ρ, v^i) at the faces as if the
-point values were cell averages, but χ, γ̃_ij, α, β^i are interpolated to the faces as point values,
-(−u₋₁ + 9u₀ + 9u₁ − u₂)/16. The difference of point-interpolated face values over Δx is g′ + (Δx²/24)g‴: a
-second-order error in every term where the metric's perturbation enters the flux (p̄ ∂_i δ(α√γ) and the like). With
-the Shu–Osher-consistent face value (−u₋₁ + 7u₀ + 7u₁ − u₂)/12, whose flux difference is the fourth-order centred
-derivative, K4 converges at fourth order: orders 4.13, 4.13 (N = 12, 16, 24)
-and 4.11, 4.00 (N = 24, 32, 48: 1.50e-4, 4.60e-5, 9.09e-6). The software uses these face values, on the processor and the GPU; the errors in the table's row are those before the change.
-The papers interpolate the metric to the faces "at fourth order" (SM Eqs. S12–S13, as read for this module), which does not say in which sense. The 22 % excess of the reduced-size
-SIGW test over second order, which falls at about second order in Δx (`sigw_excess_is_truncation`), may be the same
-error; not checked.
-
-Dust (a ∝ t^{2/3}) is not tested: the fluid is p = ρ/3 only (see "Not yet").
-
-The FLRW exterior is measured, not converged (K3): a compact ζ (A = 10⁻², w = 2Δx) in a 24³ box with the exterior
-against the same ζ in a 48³ periodic box. The layers hold the background exactly, and the exterior's error (24 % of
-the perturbation near the layers, 3.6 % in the central 10³ after 2Δx of conformal time) is 2.5 times the true
-solution's departure from the background at the layers' places (9.5 %): in a box this small the perturbation's
-gauge and fluid response reaches the layers at once. Isolation needs boxes several times the perturbation's size
-over the run (128³ and more), not tested yet.
-
-## Validation against the papers
-
-The spectra of Fig. S2 of the Letter's Supplemental Material, full general relativity at N = 256 and k⋆τ = 40π, are
-compared at both amplitudes shown there (run files `studies/scalar-induced-gw/runs/sigw_n256_a1e-6.toml` and
-`sigw_n256_a1e-3.toml`, about an hour each on an RTX 4090). The criterion was fixed before the runs: the main peak in the
-paper's shell, its height within the paper's own spread between N = 256 and 1024.
-
-| A_ζ | peak Ω_GW/A_ζ² before | now | paper, N = 256 | difference | allowed | | paper, N = 1024 | difference |
-|---|---|---|---|---|---|---|---|---|
-| 10⁻⁶ | 2.863 | 2.572 | 2.853 | −9.9 % | 10.1 % | passed | 2.591 | −0.7 % |
-| 10⁻³ | 2.471 | 2.239 | 2.490 | −10.1 % | 7.5 % | **missed** | 2.316 | −3.3 % |
-
-The peak is at k/k⋆ = 1.15 as in the paper. "Before" is with the metric's point values at the faces (K4 above); those runs agreed with the paper's N = 256 curves to
-+0.33 % and −0.75 % and passed. **With the corrected face values the run at 10⁻³ misses the criterion**, which compares with the paper's curve on the same coarse
-grid. At 10⁻⁶ second-order theory for the same random field gives 2.613: the peak was 9.6 % above it and is now 1.6 % below. So the former agreement at
-N = 256 was, at least at 10⁻⁶, agreement in the grid's error. At 10⁻³ there is no such independent value; the peak is 3.3 % below the paper's finest curve. The paper's random
-realization is not published, and the papers' 512³ and 1024³ runs have not been repeated.
-
-**The new criterion** (decided on 20 December 2026, before its runs) compares with the paper's finest curves, N = 1024, because the curves at
-N = 256 carry an error of the grid that the corrected code no longer shares. The peak must be 2.591 within 10.1 % at
-10⁻⁶ and 2.316 within 7.5 % at 10⁻³, in the paper's shell; the tolerances are unchanged. It is judged by new
-runs at N = 256 with another random field (`sigw_n256_a1e-6_seed2.toml` and `sigw_n256_a1e-3_seed2.toml`), the seed chosen beforehand and tried
-once. The runs in the table don't count for it, and their miss stays. The result is in the
-[known limitations](validation.md#known-limitations-of-release-011).
+Validated against Ning et al. 2026 (Fig. S2 of the Letter's Supplemental Material: the peak of the spectrum at
+A_ζ = 10⁻⁶ and 10⁻³), after a change of criterion that is on record; each module also converges on cheap problems
+with known answers (tests in `cosmology::convergence` and `cosmology::tests`). The FLRW exterior is measured, not
+validated. Results: [Cosmology](https://numericalsolution.com/verification/cosmology.html). The comparison's run files
+are `studies/scalar-induced-gw/runs/sigw_n256_*.toml` (about an hour each on an RTX 4090).
 
 ## Not yet
 

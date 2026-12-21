@@ -6,7 +6,7 @@ the 3+1 split: ρ, S_i, S_ij and S. So a matter model provides that, plus its ow
 curved slice.
 
 A massless scalar field is built in: `numerical_relativity::spacetime::matter::ScalarField` (CPU) with
-its CUDA through `numerical_relativity_gpu::GpuMatter::cuda_source` (GPU, bit for bit), and so is a complex scalar field with
+its CUDA through `numerical_relativity_gpu::GpuMatter::cuda_source` (GPU, computationally equivalent, identical to the last bit), and so is a complex scalar field with
 a potential, the matter of boson stars (`numerical_relativity::fields::complex_scalar`, see [Boson stars](boson-stars.md)),
 and a complex massive vector field, the matter of Proca stars (`numerical_relativity::fields::proca`, see
 [Proca stars](proca-stars.md)).
@@ -108,7 +108,7 @@ assert!(max_diff <= 1e-12 * scale);
 ```
 
 Kernels are compiled without fused multiply-add. That means if your CUDA performs the same operations
-in the same order as your Rust, CPU and GPU agree bit for bit, as they do for the built-in
+in the same order as your Rust, CPU and GPU are computationally equivalent, as they are for the built-in
 Maxwell and for the repository's scalar-field test (GPU test GP13). So write the physics in
 both languages, and let `verify_matter` keep them in step.
 

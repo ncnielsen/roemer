@@ -63,7 +63,7 @@ goes, progress lines report the time and the wall-clock time.
 continues from the last checkpoint (written every 15 minutes by default). A run whose output says it completed,
 made from the same run file, is skipped with a message; `roemer run --rerun` computes it again and replaces its
 output.
-A resumed run gives the same result as an uninterrupted one, to the last bit.
+A resumed run gives a result computationally equivalent (identical to the last bit) to an uninterrupted one's.
 
 ## 4. The results
 
@@ -98,6 +98,6 @@ If you have a suitable graphics card, add a `[device]` table:
 kind = "gpu"
 ```
 
-The results are the same to the last bit, and the run is about 40 times faster than eight processor
+The results are computationally equivalent, and the run is about 40 times faster than eight processor
 threads on an RTX 4090. The same key runs black holes with mesh refinement on the GPU (see
 [Black holes and mesh refinement](black-holes.md)).

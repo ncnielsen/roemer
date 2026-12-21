@@ -39,7 +39,7 @@ The software is six crates. Most programs need only the core, or `roemer`, which
 | Crate | What it is | Main entry points | API |
 |---|---|---|---|
 | `numerical-relativity` | the core: every system, the mesh, initial data, measurements, run files, the CPU code | `prelude`, `run::simulation::Simulation`, `run::runfile::parse` and `run::runner::run`, `Error` | [docs.rs](https://docs.rs/numerical-relativity) |
-| `numerical-relativity-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, bit for bit the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `GpuMatter` for your own matter, `gpu_available()` | [docs.rs](https://docs.rs/numerical-relativity-gpu) |
+| `numerical-relativity-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, computationally equivalent (identical to the last bit) to the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `GpuMatter` for your own matter, `gpu_available()` | [docs.rs](https://docs.rs/numerical-relativity-gpu) |
 | `numerical-relativity-cluster` | `roemer cluster`: independent runs on several machines over SSH | `main_with` | [docs.rs](https://docs.rs/numerical-relativity-cluster) |
 | `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `numerical_relativity::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
 

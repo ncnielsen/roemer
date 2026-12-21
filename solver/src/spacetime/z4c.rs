@@ -468,7 +468,8 @@ pub struct Z4cParams {
     /// c_p ≠ 0 the dissipation along axis a has the strength σ_a = σ₀ + c_p |β^a| at each point and Runge–Kutta
     /// stage, σ₀ being the `eps_ko` of the right-hand side (Carroll et al. 2026, arXiv:2612.25040, Eq. 45 and
     /// Sec. V.5.3, which applies it per direction in three dimensions; c_p = 8/3 matches the sixth-order
-    /// dissipation of fourth-order operators). 0 (default): the plain dissipation σ₀, bit for bit as before.
+    /// dissipation of fourth-order operators). 0 (default): the plain dissipation σ₀, computationally equivalent
+    /// (identical to the last bit) to before.
     pub ko_shift_weight: f64,
 }
 
@@ -1058,8 +1059,8 @@ mod tests {
     }
 
     /// BSSN against Z4c, term by term (roadmap 2g-b). At a generic point with Θ ≠ 0, ∂Θ ≠ 0, Γ̂ ≠ Γ̃_d, κ ≠ 0,
-    /// advection and matter, BSSN equals Z4c evaluated with Θ = 0, ∂Θ = 0 and κ₁ = κ₂ = 0 bit for bit in every
-    /// field but two: Θ (BSSN: ∂_t Θ = 0; Z4c: ½α(R − Ã_ijÃ^ij + ⅔K² − 16πρ), the Hamiltonian constraint) and
+    /// advection and matter, BSSN equals Z4c evaluated with Θ = 0, ∂Θ = 0 and κ₁ = κ₂ = 0, computationally equivalent,
+    /// in every field but two: Θ (BSSN: ∂_t Θ = 0; Z4c: ½α(R − Ã_ijÃ^ij + ⅔K² − 16πρ), the Hamiltonian constraint) and
     /// Ã_ij, where the difference is χα[(Γ̃^k_d − Γ̃^k) Γ̃_(ij)k]^TF, the one Ricci term in which BSSN takes the
     /// Γ̃^k computed from γ̃ (Brügmann et al. 2008, Sec. II.B). Where moreover Γ̂ = Γ̃_d, the two agree (but Θ).
     #[test]

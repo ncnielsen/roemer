@@ -92,6 +92,13 @@ Work for 0.13 (decision D44).
   the even-l, m = 0 strain (h₆₀ −0.167 by u ≈ 245; −0.029 at l_max 20, +0.003 at 24) and a memory too small: Δh₂₀ over
   [−50, +35] M about the news peak 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28 (plan_memory.md, 0.13).
   Outputs change; the time per hypersurface grows about threefold. With l_filter 22 the whole record (l ≤ 16) is used.
+- **Documentation: the guide is about operating the software; the evidence is on the website.** The chapter "What the
+  tests guarantee" is now "Running the tests" (the test suite, the GPU tests, the golden runs, the testbeds, the release
+  integration test, and the known limitations a user must know before running); the chapters' comparisons with papers
+  and their test tables are reduced to a status line and a link to the matching page of
+  [Independent Verification](https://numericalsolution.com/verification.html). "Bit for bit" is called
+  "computationally equivalent" (identical to the last bit) in the guide, the crate documentation and the READMEs;
+  code identifiers, test names and file formats are unchanged.
 
 ### Known limitations
 - On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed case with ε 0.02:

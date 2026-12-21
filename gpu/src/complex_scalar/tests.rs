@@ -22,7 +22,7 @@ fn potentials() -> [(Potential, f64); 3] {
 
 /// GF26: the complex scalar field's CUDA equals its Rust: the full right-hand side (Z4c and CCZ4 with the field's
 /// sources, the field's own equations, the radiative boundary, Kreiss–Oliger) of a boosted boson star, for the mini,
-/// self-interacting and solitonic potentials; every value equal bit for bit.
+/// self-interacting and solitonic potentials; every value computationally equivalent (identical to the last bit).
 #[test]
 fn gpu_complex_scalar_rhs_matches_cpu() {
     if !gpu_available() {
@@ -39,7 +39,7 @@ fn gpu_complex_scalar_rhs_matches_cpu() {
     }
 }
 
-/// GF27: a boson star evolved with RK4 on the GPU (in-core) equals the processor's evolution bit for bit, every value
+/// GF27: a boson star evolved with RK4 on the GPU (in-core) is computationally equivalent to the processor's evolution, every value
 /// after every step's worth of stages, for each potential; the grid's kernels are chosen from its matter
 /// (`GpuZ4c::for_grid`).
 #[test]
@@ -67,8 +67,8 @@ fn gpu_complex_scalar_evolution_matches_cpu() {
     }
 }
 
-/// GR28: a boson-star run file on refined boxes (two levels, `device = "gpu"`) writes the same series as on the
-/// processor, bit for bit (the boson number, central amplitude, constraints and ADM mass), also when stopped and
+/// GR28: a boson-star run file on refined boxes (two levels, `device = "gpu"`) writes series computationally equivalent to the
+/// processor's (the boson number, central amplitude, constraints and ADM mass), also when stopped and
 /// resumed on the GPU.
 #[test]
 fn gpu_boson_star_run_file_matches_cpu() {

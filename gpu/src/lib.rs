@@ -2,8 +2,8 @@
 //!
 //! The GPU backend of Roemer (`numerical-relativity`), for NVIDIA cards through CUDA and for AMD cards through HIP
 //! (ROCm, `--features hip`): the Z4c (+ matter) and linear evolutions, mesh refinement and fluids on one GPU,
-//! in-core or **out-of-core** (state in pinned host memory, streamed through the card in slabs), every path bit for
-//! bit equal to the CPU code.
+//! in-core or **out-of-core** (state in pinned host memory, streamed through the card in slabs), every path
+//! computationally equivalent to the CPU code (identical to the last bit).
 //!
 //! - Run files with `[device] kind = "gpu"`: [`GpuBackend`], the `numerical_relativity::run::runner::Backend` that
 //!   `numerical_relativity::run::runner::RunOptions::backend` takes (it makes the steppers [`GpuFluid`], [`GpuFluidZ4c`],
@@ -69,7 +69,7 @@ pub use tiers::TierStats;
 /// The GPU backend of the run-file runner (`[device] kind = "gpu"`): pass it as
 /// `numerical_relativity::run::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
 /// [`GpuFluidZ4c`]; vacuum trees (one box per level or chains of boxes): [`GpuRefinedTree`]; stars on refined levels:
-/// [`GpuFluidTree`]. Each equals the processor bit for bit.
+/// [`GpuFluidTree`]. Each is computationally equivalent to the processor.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GpuBackend;
 
@@ -407,7 +407,7 @@ pub(crate) fn cpu_wave_rk4(n: usize, h: f64, phi: &mut [f64], pi: &mut [f64], dt
 }
 
 /// CUDA device functions of [`numerical_relativity::spacetime::matter::ScalarField`], operation for operation
-/// like its Rust implementation, so that CPU and GPU agree bit for bit.
+/// like its Rust implementation, so that CPU and GPU are computationally equivalent.
 pub(crate) const SCALAR_FIELD_CUDA: &str = r#"
 __device__ int ssym(int i, int j) { const int t[3][3] = {{0,1,2},{1,3,4},{2,4,5}}; return t[i][j]; }
 __device__ void sinv(const double* g, double* o, double* det) {
@@ -544,7 +544,7 @@ mod tests {
 pub(crate) const Z4C_SRC: &str = include_str!("z4c.cu");
 
 /// Maxwell's matter functions for the GPU kernels: the same operations as the CPU's
-/// `numerical_relativity::spacetime::matter::Maxwell`, so results agree bit for bit.
+/// `numerical_relativity::spacetime::matter::Maxwell`, so results are computationally equivalent.
 pub(crate) const MAXWELL_CUDA: &str = r#"
 __device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
     double e[3] = {p->f[0], p->f[1], p->f[2]}, b[3] = {p->f[3], p->f[4], p->f[5]};
@@ -569,7 +569,7 @@ __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0
 
 /// CUDA device functions of [`numerical_relativity::spacetime::matter::MaxwellCleaning`] (Maxwell with divergence
 /// cleaning, `solver::maxwell::cleaning_terms`), operation for operation like the Rust code, so that CPU and
-/// GPU agree bit for bit. `CLEAN_KAPPA` is replaced by κ, written so that it parses back to the same double.
+/// GPU are computationally equivalent. `CLEAN_KAPPA` is replaced by κ, written so that it parses back to the same double.
 pub(crate) const MAXWELL_CLEANING_CUDA: &str = r#"
 __device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
     double e[3] = {p->f[0], p->f[1], p->f[2]}, b[3] = {p->f[3], p->f[4], p->f[5]};
@@ -946,7 +946,7 @@ impl GpuZ4c {
 
     /// NewRad power for the band (None: plain Sommerfeld), as
     /// `Z4cGrid::set_radpower`. The weights (r_int/r)^power are computed here
-    /// on the CPU, with the CPU's `powf`, so the band agrees bit for bit.
+    /// on the CPU, with the CPU's `powf`, so the band is computationally equivalent.
     pub fn set_radpower(&mut self, power: Option<f64>) -> Result<(), String> {
         self.radpower = power;
         if let Some(pw) = power {
@@ -999,7 +999,7 @@ impl GpuZ4c {
         unsafe { b.launch(interior_blocks(self.n)) }.map(|_| ()).map_err(|e| format!("{e:?}"))
     }
 
-    /// One classical RK4 step with the values of `Z4cGrid::step_rk4`, bit for bit: four fused stages
+    /// One classical RK4 step with the values of `Z4cGrid::step_rk4`, computationally equivalent: four fused stages
     /// (`rk4_stage`), each computing the right-hand side k of its state and, at the same point,
     /// the next stage y + c·k and the sum acc = k₁ + 2k₂ + 2k₃ + k₄ (built left to right); the last
     /// stage writes the new state y + (dt/6)·acc.
@@ -1222,7 +1222,7 @@ pub(crate) const SLAB_HALO: usize = 3;
 /// stage du = a·du + dt·rhs(u) and the update u + b·du into a separate buffer,
 /// download both. A slab's new u is written back to the host only after the next
 /// slab has uploaded its halo, so every stencil sees the old u. The kernels are
-/// the in-core ones with an x-offset, so a step equals [`GpuZ4c::step_lsrk`] bit for bit.
+/// the in-core ones with an x-offset, so a step is computationally equivalent to [`GpuZ4c::step_lsrk`].
 /// Page-locked host memory (plain, not write-combined: the host also reads it),
 /// for fast and asynchronous copies to and from the GPU.
 struct Pinned(Option<device::PinnedHostSlice<f64>>);
@@ -2350,7 +2350,7 @@ mod z4c_tests {
     /// the round-off of the right-hand side. (b) Its distance to RK4 over a
     /// fixed time falls ≥ 12× per halving of dt (both 4th order). (c) In
     /// low-storage mode the Weyl fields and sphere samples, held in the work
-    /// array, equal those of RK4 mode for the same state bit for bit.
+    /// array, are computationally equivalent to those of RK4 mode for the same state.
     #[test]
     fn gpu_lsrk_matches_reference_and_rk4() {
         if !gpu_available() {
@@ -2426,9 +2426,9 @@ mod z4c_tests {
     }
 
     /// GP10: the out-of-core evolution (state in host RAM, slabs through the GPU)
-    /// equals the in-core low-storage RK bit for bit: Einstein–Maxwell, NewRad band,
+    /// is computationally equivalent to the in-core low-storage RK: Einstein–Maxwell, NewRad band,
     /// several steps, slabs of 4, 5, 7 planes and one slab holding the whole grid;
-    /// and its Weyl fields equal the in-core ones bit for bit.
+    /// and its Weyl fields are computationally equivalent to the in-core ones.
     #[test]
     fn gpu_out_of_core_equals_in_core() {
         if !gpu_available() {
@@ -2525,7 +2525,7 @@ mod z4c_tests {
     /// GP13: user-defined matter on the GPU. A scalar field written as user code (Rust +
     /// CUDA) on a curved, gauge-dynamic test state: (a) verify_matter shows CPU and GPU
     /// right-hand sides agree to round-off; (b) GPU in-core and out-of-core evolutions
-    /// agree bit for bit; (c) the GPU evolution follows the CPU one to round-off.
+    /// are computationally equivalent; (c) the GPU evolution follows the CPU one to round-off.
     #[test]
     fn gpu_user_matter_scalar_field() {
         if !gpu_available() {
@@ -2601,8 +2601,8 @@ mod z4c_tests {
         assert!(dd < 1e-11 * sc.max(1.0));
     }
 
-    /// GP-S4: Maxwell with divergence cleaning on the GPU equals the processor
-    /// bit for bit: (a) the whole right-hand side, interior and NewRad band, every value, on the curved,
+    /// GP-S4: Maxwell with divergence cleaning on the GPU is computationally equivalent to the
+    /// processor: (a) the whole right-hand side, interior and NewRad band, every value, on the curved,
     /// gauge-dynamic test state with a divergent field and Ψ, φ ≠ 0; (b) four RK4 steps; (c) the cleaning
     /// rate written into the CUDA parses back to the same double.
     #[test]
@@ -2690,8 +2690,8 @@ mod z4c_tests {
         unsafe { b.launch(cfg) }.unwrap();
     }
 
-    /// GP14 (roadmap 3v-d): the fused RK4 step (`GpuZ4c::step_rk4`) equals the unfused one of earlier
-    /// versions at every value, bit for bit, and the processor's `Z4cGrid::step_rk4`: vacuum with the plain
+    /// GP14 (roadmap 3v-d): the fused RK4 step (`GpuZ4c::step_rk4`) is computationally equivalent to the unfused one of
+    /// earlier versions at every value, and to the processor's `Z4cGrid::step_rk4`: vacuum with the plain
     /// Sommerfeld band, vacuum with NewRad, CCZ4 with NewRad, Einstein–Maxwell with NewRad.
     #[test]
     fn gpu_fused_rk4_matches_unfused_and_cpu() {
@@ -2733,7 +2733,7 @@ mod z4c_tests {
         }
     }
 
-    /// GP19 (roadmap 2g-b): BSSN (`Formulation::Bssn`) on the GPU equals the processor bit for bit: (a) the whole
+    /// GP19 (roadmap 2g-b): BSSN (`Formulation::Bssn`) on the GPU is computationally equivalent to the processor: (a) the whole
     /// right-hand side, interior and band, every value, for the moving-puncture gauge (Sommerfeld and NewRad),
     /// harmonic lapse and shift, the driver with coefficient 1, a frozen lapse, χ below the floor at some points,
     /// and Einstein–Maxwell; (b) four fused RK4 steps; (c) four LSRK steps in-core and out-of-core, against each
@@ -2829,7 +2829,7 @@ mod z4c_tests {
     }
 
     /// GP20: the shift-weighted dissipation σ_a = σ₀ + c_p |β^a| (`Z4cParams::ko_shift_weight`, arXiv:2612.25040)
-    /// on the GPU equals the processor bit for bit: (a) the whole right-hand side, interior and band, (b) four
+    /// on the GPU is computationally equivalent to the processor: (a) the whole right-hand side, interior and band, (b) four
     /// fused RK4 steps, (c) four LSRK steps in-core and out-of-core against the processor's 2N update; for Z4c
     /// (Sommerfeld and NewRad), CCZ4, BSSN, Einstein–Maxwell and σ₀ = 0. The weight changes the right-hand side
     /// (the test state has β ≠ 0), so the comparison is not of the plain dissipation.
@@ -3214,8 +3214,8 @@ mod linear_tests {
         (nd, d, s)
     }
 
-    /// GP8: the linear code on the GPU equals `linear_rhs` (plain and NewRad
-    /// band) and `linear_step_rk4` bit for bit; the Z4c image and its Weyl
+    /// GP8: the linear code on the GPU is computationally equivalent to `linear_rhs`
+    /// (plain and NewRad band) and `linear_step_rk4`; the Z4c image and its Weyl
     /// fields equal the CPU path (`to_adm` of `run_linear_until`, then
     /// `weyl_fields`) to round-off.
     #[test]
@@ -3262,12 +3262,12 @@ mod linear_tests {
         assert!(s > 0.0 && d <= 1e-10 * s);
     }
 
-    /// GP10: the linear code's low-storage RK on the GPU equals a CPU
-    /// reference of the same scheme on `linear_rhs` bit for bit (plain and
+    /// GP10: the linear code's low-storage RK on the GPU is computationally equivalent
+    /// to a CPU reference of the same scheme on `linear_rhs` (plain and
     /// NewRad band); in low-storage mode the Z4c image, Weyl fields and sphere
-    /// samples equal RK4 mode's bit for bit.
-    /// GP11: the out-of-core linear code equals the in-core GPU linear code
-    /// (low-storage RK) bit for bit: state after several steps (NewRad band),
+    /// samples are computationally equivalent to RK4 mode's.
+    /// GP11: the out-of-core linear code is computationally equivalent to the
+    /// in-core GPU linear code (low-storage RK): state after several steps (NewRad band),
     /// the Z4c image and its Weyl fields, for slabs of 4, 5, 7 planes and one slab.
     #[test]
     fn gpu_linear_out_of_core_equals_in_core() {

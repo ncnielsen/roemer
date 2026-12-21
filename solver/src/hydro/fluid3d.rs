@@ -1402,7 +1402,8 @@ mod tests {
     }
 
     /// The paths of the rest-mass budget (`crate::hydro::fluid_budget::Path`) that `Valencia::to_prim_path` reports, with
-    /// the benchmark's fallbacks, on flat space; the primitives are those of `to_prim` bit for bit.
+    /// the benchmark's fallbacks, on flat space; the primitives are computationally equivalent (identical to the last
+    /// bit) to those of `to_prim`.
     #[test]
     fn the_recovery_names_its_path() {
         use crate::hydro::fluid_budget::Path;

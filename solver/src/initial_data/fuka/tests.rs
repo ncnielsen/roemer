@@ -315,8 +315,8 @@ fn tip_numerics(text: &str) -> String {
 }
 
 /// Test rule 9: the runs of the branch's import with the piecewise polytrope (chains on two levels, tracked) and the
-/// Γ-law (chains, and one level on the point-star system), through the run loop, equal the branch tip's bit for bit
-/// ([`TIP_DIGESTS`]).
+/// Γ-law (chains, and one level on the point-star system), through the run loop, computationally equivalent (identical
+/// to the last bit) to the branch tip's ([`TIP_DIGESTS`]).
 #[test]
 fn branch_tip_digests() {
     let gl = gamma2();
@@ -348,8 +348,8 @@ fn branch_tip_digests() {
 /// boxes about each star from the run file's centres (the registry entry's positions), coupled to Z4c, tracked.
 /// `roemer fuka-points`' points are evaluated (synthetically, in FUKA's units), the data checked against the EOS and
 /// the run made; it equals `kind = "stars"` with the same EOS and stars (whose set-up is the same superposition,
-/// without the round trip through FUKA's units) to round-off. Stopped and resumed it is the same bit for bit, and a
-/// resume after the values file changed is refused, naming it (its SHA-256 in the checkpoint's identity).
+/// without the round trip through FUKA's units) to round-off. Stopped and resumed it is computationally equivalent, and
+/// a resume after the values file changed is refused, naming it (its SHA-256 in the checkpoint's identity).
 #[test]
 fn a_fuka_run_equals_superposed_stars() {
     let dir = scratch("run");
@@ -621,7 +621,7 @@ fn m1_fluid(table: &Path, atm_temperature: f64) -> String {
 /// accepted and described; the cells start in the table's cold β-equilibrium at FUKA's T_beta (Y_e and T of the
 /// data, as the TOV stars' cells do), the radiation at zero (M1's default, `initial = "zero"`); a binary with one
 /// chain of boxes per star following it, coupled to Z4c, M1 on, runs, and stopped with a checkpoint and resumed
-/// equals the run straight through bit for bit. Without a table (SLy) `[neutrinos]` is still refused.
+/// is computationally equivalent to the run straight through. Without a table (SLy) `[neutrinos]` is still refused.
 #[test]
 fn m1_with_fuka_data_and_a_table_stops_and_resumes_bit_for_bit() {
     let (dir, table) = m1_table_dir("m1");
@@ -682,7 +682,8 @@ fn m1_with_fuka_data_and_a_table_stops_and_resumes_bit_for_bit() {
 /// the power without a table, a floor below the table, a non-positive power, and with a table a fall-off that leaves
 /// the table within the grid without a floor are refused); they enter the identity only when given. The tree starts
 /// with the far cells at the table's lowest density and temperature, the cells inside r0 at ρ_atm and T_atm, and
-/// between them the profiles of eqs. 4 and 6, bit for bit as `Atmosphere::rho_at` and `lt_at` give them.
+/// between them the profiles of eqs. 4 and 6, computationally equivalent to what `Atmosphere::rho_at` and `lt_at` give
+/// them.
 #[test]
 fn the_atmosphere_bounded_by_the_table() {
     let (dir, table) = m1_table_dir("atm");

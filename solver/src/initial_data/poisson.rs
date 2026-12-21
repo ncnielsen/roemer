@@ -96,7 +96,7 @@ pub const DOT_PARTIALS: usize = 1 << 16;
 /// run). Partial sum k adds the products of the points k, k + K, k + 2K, … in that order, from
 /// +0.0, with K = [`DOT_PARTIALS`]; [`sum_partials`] adds the K partial sums in order. The GPU
 /// solve (crate `numerical-relativity-gpu`) computes the same partial sums, one thread each, and
-/// adds them on the host with [`sum_partials`], so both agree bit for bit.
+/// adds them on the host with [`sum_partials`], so both are computationally equivalent (identical to the last bit).
 pub fn dot(a: &[f64], b: &[f64]) -> f64 {
     assert_eq!(a.len(), b.len());
     const BLOCK: usize = 1024;
