@@ -18,6 +18,13 @@ fn main() {
     let h0 = hf * (1u64 << (levels - 1)) as f64;
     let mut tree = GhTree::nested_with(n, h0, levels, [0.0; 3], GhBoundary::Fixed, &flat()).unwrap();
     tree.fill_with(|x, u| blob(&ks, [2.0, 1.0, 0.7], 0.7, x, u));
+    // the finest box must hold the ergoregion (0.13); SR_ANY_LAYOUT=1 for the diagnostics of a layout that breaks the rule
+    if std::env::var("SR_ANY_LAYOUT").map_or(true, |v| v != "1") {
+        if let Err(e) = numerical_relativity::fields::superradiance_layout::check(&tree, &ks) {
+            eprintln!("{e} (SR_ANY_LAYOUT=1 runs it anyway)");
+            std::process::exit(1);
+        }
+    }
     tree.set_copy_reach(3).unwrap();
     tree.set_excision(Some(Excision::spheroid([0.0; 3], rex, spin))).unwrap();
     let field = ProcaField::new(0.4, 1.0);
