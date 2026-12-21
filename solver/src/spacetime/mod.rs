@@ -11,10 +11,11 @@
 //!   [`testbeds`]: the "Apples with Apples" testbeds.
 //! - [`gh`]: the generalized harmonic formulation and black-hole excision.
 //! - [`sgb`]: scalar–Gauss–Bonnet gravity in modified harmonic gauge.
+//! - [`cosmology`]: a radiation universe on a periodic box and the gravitational waves of its curvature
+//!   perturbations (the FLRW exterior, [`cosmology::FlrwShell`], is *experimental*).
+//! - [`hyperboloidal`]: the wave equation on slices that reach null infinity (*experimental*).
 
 pub mod boundary;
-/// Cosmology in full GR: radiation, the FLRW gauge, Gaussian curvature perturbations and their induced
-/// gravitational waves on a periodic box.
 pub mod cosmology;
 pub mod gh;
 pub mod hyperboloidal;

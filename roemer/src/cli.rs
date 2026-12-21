@@ -5,7 +5,8 @@
 //!                                    run each file (nonlinear and/or linear code); resumable:
 //!                                    a run whose output DIR/NAME.h5 says it completed, with
 //!                                    the same run file, is skipped (--rerun: computed again, its output
-//!                                    replaced; a branch, --from, is never skipped); interrupted ones continue
+//!                                    replaced, a checkpoint it kept removed; a branch, --from, is never
+//!                                    skipped); interrupted ones continue
 //!                                    from their checkpoint (DIR/checkpoints/); while an extension
 //!                                    run evolves on the GPU, the next file's initial data are
 //!                                    solved on the processor (auto; always: also beside CPU runs)
@@ -34,10 +35,16 @@
 //!                                    the same for `[initial_data] kind = "fuka"`: the points at
 //!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
 //! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
-//! roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--out FILE.h5]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
 //!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
 //!                                    and R h_lm at infinity
+//! roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T]
+//!            [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N]
+//!                                    Cauchy-characteristic extraction of a `cce_worldtube` record: the
+//!                                    strain, news and Ψ₄ at null infinity per (l, m)
+//! roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
+//!                                    the energy-flux memory and the balance-law report of a `roemer cce`
+//!                                    output (experimental)
 //! roemer testbed TEST [options]      a standard "Apples with Apples" testbed: TEST is
 //!                                    robust-stability, linear-wave, gauge-wave-A or
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
@@ -67,7 +74,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (experimental) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -197,6 +204,19 @@ fn already_completed(out: &Path, name: &str, text: &str, registry: &Registry) ->
         }
     };
     (result.starts_with("completed") && o.attr("run_file").is_some_and(same)).then(|| format!("{} {result} with this run file: skipped (roemer run --rerun computes it again)", path.display()))
+}
+
+/// `--rerun` of a run whose output says it completed: the checkpoint it kept (`[checkpoint] keep_last`) is removed,
+/// so that the run is computed again from the start instead of resuming at its last step.
+fn drop_kept_checkpoint(out: &Path, name: &str) {
+    if completed(out, name) {
+        numerical_relativity::run::checkpoint::remove(&out.join(format!("checkpoints/{name}.ckpt")));
+    }
+}
+
+/// Whether the output `out/<name>.h5` says the run completed.
+fn completed(out: &Path, name: &str) -> bool {
+    numerical_relativity::run::output::RunOutput::read(&out.join(format!("{name}.h5"))).ok().is_some_and(|o| o.attr("result").is_some_and(|r| r.starts_with("completed")))
 }
 
 /// `roemer upgrade`: each format-2 file's text in format 3 ([`numerical_relativity::run::runfile::upgrade`]), checked to read
@@ -517,6 +537,15 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     println!("== {name}: {why}");
                     continue;
                 }
+                if rerun && from.is_none() {
+                    drop_kept_checkpoint(&out, &name);
+                }
+                // a completed run that kept its checkpoint here: the branch would resume that one instead
+                if from.is_some() && completed(&out, &name) && out.join(format!("checkpoints/{name}.ckpt")).exists() {
+                    println!("== {name} failed: {} completed and kept its checkpoint; continue it into another --out folder or under another file name (the branch writes an output of its own)", out.join(format!("{name}.h5")).display());
+                    failed.push(name);
+                    continue;
+                }
                 if let Err(e) = run_format_2_with(rf, text, &name, &out, from.as_deref(), Some(registry.clone()), |l| println!("{l}")) {
                     println!("== {name} failed: {e}");
                     failed.push(name);
@@ -755,6 +784,26 @@ fn waves(args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `--rerun` removes the checkpoint a completed run kept (`[checkpoint] keep_last`), and no other.
+    #[test]
+    fn a_rerun_drops_only_a_completed_runs_kept_checkpoint() {
+        let dir = std::env::temp_dir().join(format!("roemer_kept_{}", std::process::id()));
+        let ck = dir.join("checkpoints/a.ckpt");
+        std::fs::create_dir_all(ck.parent().unwrap()).unwrap();
+        std::fs::write(&ck, b"x").unwrap();
+        let mut o = numerical_relativity::run::output::RunOutput::new();
+        o.set_attr("result", "stopped at step 3");
+        o.write(&dir.join("a.h5")).unwrap();
+        drop_kept_checkpoint(&dir, "a");
+        assert!(ck.exists(), "an interrupted run keeps its checkpoint");
+        o.set_attr("result", "completed to t = 1");
+        o.write(&dir.join("a.h5")).unwrap();
+        assert!(completed(&dir, "a"));
+        drop_kept_checkpoint(&dir, "a");
+        assert!(!ck.exists(), "a completed run's kept checkpoint is removed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// A finished run with the same run file is skipped; not with --rerun, not when branching (--from), not when the
     /// run file changed, not when the output says it failed.

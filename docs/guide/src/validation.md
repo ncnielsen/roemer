@@ -24,6 +24,19 @@ The longer benchmarks (1000 crossing times) are not part of the test suite; they
 
 This section says what does not work, what failed, and what has not been tested.
 
+- **The gravitational-wave memory from the news is experimental: its validation failed.** On the R1 binary, by marks fixed
+  before its code was written: the energy-flux balance law is off by **17.3 % at r = 30 (5 % allowed)**, and the energy-flux memory is
+  **0.9498 of the reference's at r = 50 (0.95–1.05 allowed)**; the other marks pass. No validated claim is made for the series `memory`,
+  the balance-law report or `roemer cce memory` ([Waveforms at null infinity](null-infinity.md);
+  `studies/orbiting-binary/results/memory/README.md`).
+- **CCE is compared with one published simulation**, SXS:BBH_ExtCCE:0001, on one binary; every test of that comparison passes
+  ([Waveforms at null infinity](null-infinity.md)). The strain's late constant level is set by the BMS frame, which this CCE does not
+  fix. The even-l, m = 0 modes drift slowly, about ten times more at a worldtube of r = 30 than at r = 50; the cause is not known.
+- **Superradiance is experimental and not validated.** For spin 0.99M, Mμ = 0.4 the growth rate is 7.3 % below Dolan 2018 (5 % allowed);
+  the frequency agrees to 0.002 %. On a finer grid the constraint grows near the excision surface. It runs from a program, not a run file
+  ([Proca stars](proca-stars.md)).
+- **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the processor, without a
+  run file, not coupled to Einstein's equations ([Hyperboloidal slices](hyperboloidal.md)).
 - **Black-hole excision works for holes at rest only.** Simple excision makes time derivatives wrong for a moving hole, and
   such runs blow up on fine grids: at v = 0.1 a run stops with non-finite values at t = 39M on a spacing of 0.2M and at
   15M on 0.1M; at v = 0.02 it stops at 49M on 0.1M. Only on the coarse grid of 0.4M did it complete 50M. `roemer run` and `roemer check`
@@ -48,23 +61,23 @@ This section says what does not work, what failed, and what has not been tested.
   RTX 4090, git 52fe2fb): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
   the N = 256 curves, the old criterion, these runs would have missed as well (11.0 % and 11.3 % lower). All four runs, of both
   seeds, lie below the finest curves.
-- **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Also missing: refined grids, dust, branching from a checkpoint.
-  The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
+- **Cosmology has no refined grids, no dust and no branching from a checkpoint.** The FLRW exterior is experimental, on the processor
+  only, and not yet shown to isolate anything.
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
   fall-back ([Fluids](fluids.md)). What falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card, and what did not.** On an RTX 4090 a development build (git 52fe2fb) passed the generalized harmonic and
-  cosmology tests (GH1–GH4, GF31–GF33). The release's whole GPU suite, with the new fall-back (GF34): passed, 111 of 111 tests, the golden
-  runs 19 of 19 (20 December 2026, git b9208f8; only texts and comments have changed since). None of the new kernels (`gh.cu`, `sgb.cu`,
-  `cosmology.cu`) has run on an AMD card. The fall-back's last step has no test on AMD either.
-- **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files.** Use the program `roemer`; `nr.load`
-  reads its output.
+- **What ran on a real card, and what did not.** On an RTX 4090, on git 62452c1, 21 December 2026: the GPU suite with the ignored tests, 113 of 113 passed (among them SR1 and GF36), the golden runs 19 of 19, and the release integration test, all 17 quantities within tolerance (log `benchmarks/regression/logs/release_0.12.0.log`). None of the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu`
+  has run on an AMD card. The fall-back's last step has no test on AMD either.
+- **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program
+  `roemer`; `nr.load` reads its output.
 - **The magnetised merger fails two of its five criteria** ([below](#known-limitations-of-release-010)). The coarse run of Wen et al. 2026's model 0000
   (arXiv:2605.30548) merges too late (G2: 18.85 ms, 17.6 ± 0.5 ms allowed), and its magnetic energy is too small (G4: it grows by ×2.8, at least ×4
-  asked; 1.2 × 10⁴⁹ erg at 4 ms, 0.7–6 × 10⁵⁰ asked). The cause is not established. A rerun with a cut-off of the initial field that
-  gives the paper's peak field started on 20 December 2026 and has no result yet. Do not rely on the magnetic energy of a merger.
-- **Collisions of boson stars are not validated**, and the coarse run file fails because its grid is too coarse
-  ([Boson stars](boson-stars.md)). No comparison at the published run's resolution has been made.
+  asked; 1.2 × 10⁴⁹ erg at 4 ms, 0.7–6 × 10⁵⁰ asked). A rerun with the initial field's cut-off that gives the paper's peak field fails both
+  again, G4 more narrowly. Do not rely on the magnetic energy or the merger time of a merger.
+- **Refinement boxes do not follow boson stars, and collisions of boson stars are not validated.** Moving boxes (`[grid] follow`,
+  `[grid.chains]`) follow punctures and the centres of rest mass of neutron stars (`tov`, `stars`, LORENE and FUKA data); boson-star
+  data has neither, so a moving boson star leaves its finest boxes. A head-on collision at a finest spacing of M/11.5 stopped at
+  t = 158 for this reason ([Boson stars](boson-stars.md)).
 
 <a id="known-limitations-of-release-010"></a>
 
@@ -102,8 +115,13 @@ that build used the `minmod` prolongation on refined grids, where the default is
   the start, which does converge. The rule had assumed there would be no such work.
 - **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
   stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
-  gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: that run was
-  started on 20 December 2026 and has no result yet.
+  gives 3.6 × 10¹⁶ G. The binary with this cut-off (`studies/frontier-bns/results/gate_pcut004_t4800/`)
+  **fails G2 and G4 again**: the merger at 18.89 ms (6.76 orbits), the same to 0.04 ms, so neither the field nor the
+  prolongation moves it; the magnetic energy grows ×3.3 within 3 ms (×4 asked) to 5.6 × 10⁴⁹ erg at 4 ms, 20 % below
+  the lower end of the accepted range.
+- **The grid matters for G2.** Two grids compared at t = 11.8 ms, before the merger: the stars' separation differs by
+  0.857 (0.15 allowed for "the grid does not matter"), the finer grid's stars closer. The finer runs that follow are in
+  progress.
 - **The single star with the cut-off 0.04** (the same two grids, 369 m and 221 m; peak field at t = 0: 3.6 × 10¹⁶ G on
   both) lost 6.5 % and 7.1 % of its magnetic energy by 2.5 ms, where 0.4 gave 24.2 % and 21.5 %. That meets the
   condition set before the runs for release 0.10 (at most 12 % and 11 %, and the paper's peak field within 5 %). The

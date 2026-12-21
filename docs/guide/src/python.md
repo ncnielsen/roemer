@@ -12,11 +12,15 @@ The Python module installs with pip (Linux, Python 3.9 or newer; one wheel for e
 version):
 
 ```text
-pip install numerical-relativity
+pip install roemer
 ```
 
-`pip install roemer` installs the same package under the software's name. Either way the module can be imported
-as `numerical_relativity` or as `roemer` (the same module).
+```python
+import roemer as nr
+```
+
+The package `numerical-relativity` is the same software under the library's name (`pip install numerical-relativity`,
+`import numerical_relativity`); `roemer` and `numerical_relativity` are the same module.
 
 To build it yourself from the repository, use [maturin](https://www.maturin.rs) (needs Rust, see
 [Installation](installation.md)):
@@ -35,7 +39,7 @@ the processor.
 ## The interface
 
 ```python
-import numerical_relativity as nr
+import roemer as nr
 ```
 
 | Function | What it does |
@@ -114,7 +118,7 @@ The star of [Your first run](first-run.md), run, loaded and plotted from a noteb
 ```python
 import logging
 import matplotlib.pyplot as plt
-import numerical_relativity as nr
+import roemer as nr
 
 logging.basicConfig(level=logging.INFO)   # show the progress lines
 

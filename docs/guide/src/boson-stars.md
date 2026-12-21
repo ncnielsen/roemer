@@ -5,13 +5,15 @@ equilibrium solutions, are a kind of initial data: single stars, boosted stars a
 and on the graphics card (bit for bit). The run-file kind `boson_star` and the observer `noether` are entries of the
 run-file registry, built in ([Extending the software](extensions.md#built-in-pieces-with-build-functions-boson-and-proca-stars)).
 
-> **Known limitation.** Collisions of boson stars are not validated, and the coarse run file fails. On 20 December 2026
-> `benchmarks/runs/boson_stars/head_on_soli_adjusted.toml` (finest spacing 0.35, about 11 times coarser than the
-> published run it follows) lost its boson number by t = 63 and stopped with a non-finite state at t = 100.8 of 400.
-> One such star alone, moving at v = 0.1 on the same spacing, does the same, so the collision is not the cause. The
-> grid is: at a spacing of 0.233 the lone star loses 0.12 % of its boson number by t = 42, against about 3 % at 0.35.
-> No comparison at the published run's own resolution has been made. These runs used a development build of 0.11.
-> What has been tested of boson stars is their equilibrium and the field equations.
+> **Known limitation.** Collisions of boson stars are not validated. Refinement boxes follow punctures and neutron stars but
+> not boson stars, so a moving boson star leaves its finest boxes: a head-on collision at half the published run's resolution
+> stopped at t = 158 of 400 for that reason. No comparison with the published run has been made. What has been tested of boson
+> stars is their equilibrium and the field equations.
+
+**Tracking (0.13).** With `[grid.chains]` each star is tracked, and its boxes follow it as boxes follow punctures,
+merging when the stars meet. The star's position is the centroid of |φ|² on the common region, the level below the
+chains, where every point counts for the nearest star. The `track` observer writes the positions (`x1 y1 z1` …).
+Before 0.13 the boxes stayed where they were built.
 
 ## Conventions
 

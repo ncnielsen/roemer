@@ -53,6 +53,9 @@
 //! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), bit for bit
 //! # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 //! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
+//! [checkpoint]             # optional; not part of the checkpoint identity
+//! keep_last = false        # true: a completed run keeps a checkpoint at t_end, which a run file with a later
+//!                          # t_end continues (`roemer run --from`); false (default): the checkpoints are removed
 //! [[observe]]
 //! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether", "cce_worldtube"
 //! every = 1.0
@@ -804,6 +807,11 @@ pub struct EvolutionSpec {
     /// part of the checkpoint identity (nor of this type's `Debug`): the results are the same bit for bit either way,
     /// so a run may resume with or without it.
     pub gpu_memory: crate::run::residency::GpuMemory,
+    /// `[checkpoint] keep_last`: a completed run keeps a checkpoint of its last step (at `t_end`), which a run file
+    /// with a later `t_end` continues (`roemer run --from`; [`crate::run::drive::CkSpec::keep_last`]). Default false:
+    /// the checkpoints are removed at the end. Not part of the checkpoint identity (nor of this type's `Debug`): the
+    /// results are the same bit for bit either way.
+    pub keep_last_checkpoint: bool,
 }
 
 impl EvolutionSpec {
@@ -1331,7 +1339,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // the extensions' tables: checked against their keys and built (checks only), kept unparsed
     let mut sections = BTreeMap::new();
     for (k, v) in root {
-        if ["format", "grid", "initial_data", "gauge", "evolution", "device", "fluid", "observe"].contains(&k.as_str()) {
+        if ["format", "grid", "initial_data", "gauge", "evolution", "device", "checkpoint", "fluid", "observe"].contains(&k.as_str()) {
             continue;
         }
         match reg.section_entry(k).and_then(|e| e.build.map(|b| (e, b))) {
@@ -1795,6 +1803,18 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         Some(_) => return Err("[device] must be a table (kind = \"cpu\" or \"gpu\")".into()),
     };
     let gpu_memory = gpu_memory(root.get("device").and_then(|d| d.as_table()), &device)?;
+    // [checkpoint]: what happens to the checkpoints, not what the run computes (outside the checkpoint identity)
+    let keep_last_checkpoint = match root.get("checkpoint") {
+        None => false,
+        Some(toml::Value::Table(c)) => {
+            check_keys(c, "checkpoint", &["keep_last"])?;
+            match c.get("keep_last") {
+                None => false,
+                Some(v) => v.as_bool().ok_or("[checkpoint] keep_last: true or false")?,
+            }
+        }
+        Some(_) => return Err("[checkpoint] must be a table (keep_last = true or false)".into()),
+    };
     let cowling = match ev.get("cowling") {
         None => false,
         Some(v) => v.as_bool().ok_or("[evolution] cowling: true or false")?,
@@ -1813,6 +1833,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         prolongation,
         prolongation_given,
         gpu_memory,
+        keep_last_checkpoint,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
     // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
@@ -2008,6 +2029,26 @@ radius = 10.0
         assert!(with("out_of_core = \"auto\"").unwrap_err().contains("needs kind = \"gpu\""));
         assert!(with("kind = \"gpu\"\nmemory_budget_gb = 2").unwrap_err().contains("needs out_of_core"));
         assert!(with("kind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = 0").unwrap_err().contains("positive"));
+    }
+
+    /// `[checkpoint] keep_last`: parsed (default false), checked, and left out of the checkpoint identities (v1 and
+    /// v2) and of `EvolutionSpec`'s `Debug`: a key at its default, or given at all, changes no identity.
+    #[test]
+    fn keep_last_checkpoint() {
+        let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
+        let with = |keys: &str| parse(&format!("{f3}\n[checkpoint]\n{keys}\n"));
+        let plain = parse(&f3).unwrap();
+        assert!(!plain.evolution.keep_last_checkpoint);
+        assert!(!with("").unwrap().evolution.keep_last_checkpoint);
+        assert!(!with("keep_last = false").unwrap().evolution.keep_last_checkpoint);
+        let kept = with("keep_last = true").unwrap();
+        assert!(kept.evolution.keep_last_checkpoint);
+        assert_eq!(format!("{kept:?}"), format!("{plain:?}"));
+        assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&kept), crate::run::checkpoint::identity::Identity::without_inputs(&plain));
+        assert_eq!(crate::run::checkpoint::identity_v1::forms(&kept), crate::run::checkpoint::identity_v1::forms(&plain));
+        assert!(with("keep_last = 1").unwrap_err().contains("keep_last: true or false"));
+        assert!(with("keep = true").unwrap_err().contains("unknown key 'keep'"));
+        assert!(parse(&format!("checkpoint = true\n{f3}")).unwrap_err().contains("[checkpoint] must be a table"));
     }
 
     #[test]
@@ -2556,9 +2597,22 @@ threshold = 10
             let text = std::fs::read_to_string(f).unwrap();
             if is_run_file(&text) {
                 n += 1;
+                // generalized harmonic and scalar–Gauss–Bonnet run files have parsers of their own
+                let own = if crate::spacetime::sgb::runfile::is_sgb(&text) {
+                    Some(crate::spacetime::sgb::runfile::parse(&text).map(|_| ()))
+                } else if crate::spacetime::gh::runfile::is_gh(&text) {
+                    Some(crate::spacetime::gh::runfile::parse(&text).map(|_| ()))
+                } else {
+                    None
+                };
+                if let Some(r) = own {
+                    if let Err(e) = r {
+                        bad.push(format!("{}: {e}", f.display()));
+                    }
+                }
                 // (a file whose external data, e.g. a table under the study's data/, are not in the repository is
                 // read only as far as them: as identity_v2_golden skips it)
-                if let Err(e) = parse(&text)
+                else if let Err(e) = parse(&text)
                     && !e.contains("No such file or directory")
                 {
                     bad.push(format!("{}: {e}", f.display()));

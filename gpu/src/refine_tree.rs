@@ -175,7 +175,7 @@ impl GpuRefinedTree {
     }
 
     /// Move the boxes of levels `from`.. toward `target` as `r.follow_to(from, target)` does, equal to it bit
-    /// for bit. When boxes only shift (the common case), the data moves on the GPU ([`Self::shift_box`]) and
+    /// for bit. When boxes only shift (the common case), the data moves on the GPU (`shift_box`) and
     /// `r` gets the new layout only (its fields are left stale; download before reading them). When boxes
     /// merge, everything goes through `r`: download, follow, upload. Returns whether anything moved.
     pub fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {

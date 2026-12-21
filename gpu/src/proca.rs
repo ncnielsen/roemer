@@ -6,7 +6,7 @@ use crate::GpuMatter;
 use numerical_relativity::fields::proca::ProcaField;
 
 /// The CUDA of the field's matter functions, operation for operation as `ProcaField`'s Rust.
-pub const PROCA_FIELD_CUDA: &str = r#"
+pub(crate) const PROCA_FIELD_CUDA: &str = r#"
 __device__ int psym(int i, int j) { const int t[3][3] = {{0,1,2},{1,3,4},{2,4,5}}; return t[i][j]; }
 __device__ void pinv(const double* g, double* o, double* det) {
     double xx = g[0], xy = g[1], xz = g[2], yy = g[3], yz = g[4], zz = g[5];
@@ -142,7 +142,7 @@ fn exact(x: f64) -> String {
     format!("__longlong_as_double({}LL)", x.to_bits() as i64)
 }
 
-/// The CUDA for a Proca field: μ and κ as constants, then [`PROCA_FIELD_CUDA`].
+/// The CUDA for a Proca field: μ and κ as constants, then the field's device functions.
 pub fn proca_cuda(field: &ProcaField) -> String {
     format!("#define PR_MU ({})\n#define PR_KAPPA ({})\n{PROCA_FIELD_CUDA}", exact(field.mu), exact(field.kappa))
 }

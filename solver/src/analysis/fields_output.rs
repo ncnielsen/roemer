@@ -25,7 +25,7 @@ use crate::spacetime::z4c_grid::{ExternalSource, Z4cGrid};
 use std::path::{Path, PathBuf};
 
 /// The fields the observer can write: name, components (1 or 3), and whether it needs the fluid.
-pub const FIELDS: [(&str, usize, bool); 33] = [
+pub const FIELDS: [(&str, usize, bool); 36] = [
     ("alpha", 1, false),
     ("chi", 1, false),
     ("psi", 1, false),
@@ -62,6 +62,11 @@ pub const FIELDS: [(&str, usize, bool); 33] = [
     ("B", 3, true),
     ("b2", 1, true),
     ("divB", 1, true),
+    // the first complex field of the matter the boxes carry (roadmap 0.13, films): the boson star's φ, the Proca
+    // star's scalar potential Φ; NaN on boxes without matter
+    ("phi_re", 1, false),
+    ("phi_im", 1, false),
+    ("abs_phi", 1, false),
 ];
 
 /// Fields only a registry table's physics provides ([`crate::run::registry::Physics::fields`]), with what provides them
@@ -321,6 +326,8 @@ impl FieldsObserver {
             let rel: [f64; 3] = std::array::from_fn(|a| b.origin[a] - self.centre[a]);
             pts.par_iter().map(|p| if p.iter().all(|i| ok.contains(i)) { psi4_at(g, *p, rel) } else { [f64::NAN; 2] }).collect()
         });
+        // the matter's fields follow the Z4c fields at every point (boson and Proca stars: the complex field first)
+        let stride = g.raw().len() / (nx * ny * nz);
         let mut data = Vec::new();
         for f in &self.spec.fields {
             let (nc, _) = field_info(f).unwrap();
@@ -332,6 +339,7 @@ impl FieldsObserver {
                 let fluid = |c: usize| b.fluid.map_or(f64::NAN, |fl| fl[p][c]);
                 let rad = |c: usize| b.rad.map_or(f64::NAN, |r| r[p][c]);
                 let mag = |c: usize| b.magnetic.map_or(f64::NAN, |m| m[p][c]);
+                let matter = |c: usize| if stride >= crate::spacetime::z4c::Z4C_FIELDS + 2 { get(crate::spacetime::z4c::Z4C_FIELDS + c) } else { f64::NAN };
                 match f.as_str() {
                     "alpha" => v.push(get(Z_ALPHA)),
                     "chi" => v.push(get(Z_CHI)),
@@ -357,6 +365,9 @@ impl FieldsObserver {
                     "B" => v.extend((0..3).map(mag)),
                     "b2" => v.push(mag(3)),
                     "divB" => v.push(mag(4)),
+                    "phi_re" => v.push(matter(0)),
+                    "phi_im" => v.push(matter(1)),
+                    "abs_phi" => v.push(matter(0).hypot(matter(1))),
                     other => {
                         let c = ["xx", "xy", "xz", "yy", "yz", "zz"].iter().position(|s| other.ends_with(s)).unwrap();
                         v.push(get(if other.starts_with("gt") { Z_GT } else { Z_AT } + c));
@@ -860,3 +871,7 @@ precision = "single"
         assert_eq!(bytes, 8.0 * 4.0 * (17f64.powi(2) * 2.0 + 9f64.powi(2)));
     }
 }
+
+#[cfg(test)]
+#[path = "fields_output_matter_tests.rs"]
+mod matter_tests;

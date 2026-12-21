@@ -21,7 +21,7 @@ use numerical_relativity::analysis::sphere::axis_stencil;
 use numerical_relativity::spacetime::z4c::Z4cParams;
 
 /// The kernel source.
-pub const REFINE_SRC: &str = include_str!("refine.cu");
+pub(crate) const REFINE_SRC: &str = include_str!("refine.cu");
 /// Width of a level's boundary band (the Z4c stencils' reach).
 const BAND: usize = 3;
 

@@ -137,6 +137,9 @@ kind = "cpu"             # or "gpu": the same results bit for bit, through roeme
 # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 
+[checkpoint]             # optional; not part of the run's identity either
+keep_last = false        # true: a completed run keeps a checkpoint at t_end, to continue it later (below)
+
 [[observe]]
 kind = "horizon"
 every = 1.0
@@ -158,7 +161,7 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
 | `magnetic` | (star runs with `[fluid] mhd = true`) none | series `magnetic`: t, E_mag (½∫ W b² √γ d³x), divB_max and divB_L2 (the discrete ∇·B̃ over the composite grid), B_max (largest √(B_i B^i)). [Magnetic fields](magnetic-fields.md) |
-| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid] mhd = true` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `roemer check` reports the disk space |
+| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid] mhd = true` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃); boson and Proca stars `phi_re`, `phi_im`, `abs_phi`; scalar–Gauss–Bonnet runs `phi` and `alpha` only), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `roemer check` reports the disk space |
 | `noether` | — (boson-star and Proca-star runs) | boson stars: t, N (the boson number, the Noether charge of the complex scalar field, summed over all boxes), max_abs_phi (the largest \|φ\| on the finest level); Proca stars: t, Q (the Noether charge of the Proca field), max_abs_Phi (the largest \|Φ\|, the scalar potential, on the finest level) |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
@@ -585,6 +588,23 @@ at the same path, say): the checkpoint records each input file's size and SHA-25
 started the run in `version` and `git_commit`; each program that resumed it adds its version, commit, the time and
 the run's time to `resumed_by`. Once a run has completed, running the same command again skips it (its output says
 `completed` and holds the same run file); `roemer run --rerun` computes it again.
+
+A completed run removes its checkpoints, unless the run file says `[checkpoint] keep_last = true`: then it keeps one
+checkpoint, of its last step (at `t_end`), as `checkpoints/<name>.ckpt`, and removes the earlier ones. Continue it to a
+later time with a run file whose `t_end` is later, as a branch (below):
+
+```sh
+roemer run --out results bns.toml                          # t_end = 1000, [checkpoint] keep_last = true
+roemer run --out results_2000 --from results/checkpoints/bns.ckpt bns.toml   # the same file with t_end = 2000
+```
+
+The continued run equals a run straight to the later `t_end` bit for bit (its state, and its rows from the first
+run's `t_end` on), on the processor and the GPU. Its output starts at the first run's `t_end`; the first output keeps
+the part before. Two things count from the continued run's own start, as in any branch: the rest-mass budget of
+fluids (`fluid_interventions`) and the numbering of a `fields` observer's files. Give it another `--out` folder or another file name: where the first run's output and kept checkpoint
+are, `roemer run --from` refuses, as it would resume that checkpoint instead. `roemer run --rerun` of a run that kept
+its checkpoint removes the checkpoint first, so the run is computed again from the start. The key is not part of the
+run's identity: a checkpoint resumes and branches with or without it.
 
 Every system writes the same checkpoint format: a binary container with a short text header (which
 system, the run file's identity, the time step and the step reached, the input files, and the run's lineage: which

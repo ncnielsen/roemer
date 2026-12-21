@@ -61,14 +61,19 @@
 //!
 //! | Module | What is in it |
 //! |---|---|
-//! | [`spacetime`] | the Z4c formulation and gauge ([`spacetime::z4c`]), the grid ([`spacetime::z4c_grid`]), matter coupling ([`spacetime::matter`]), boundaries, linear partner, testbeds; the generalized harmonic formulation with excised black holes ([`spacetime::gh`]), scalar–Gauss–Bonnet gravity ([`spacetime::sgb`]), cosmology ([`spacetime::cosmology`]) |
+//! | [`spacetime`] | the Z4c formulation and gauge ([`spacetime::z4c`]), the grid ([`spacetime::z4c_grid`]), matter coupling ([`spacetime::matter`]), boundaries, linear partner, testbeds; the generalized harmonic formulation with excised black holes ([`spacetime::gh`]), scalar–Gauss–Bonnet gravity ([`spacetime::sgb`]), cosmology ([`spacetime::cosmology`]; its FLRW exterior, [`spacetime::cosmology::FlrwShell`], *experimental*), hyperboloidal slices ([`spacetime::hyperboloidal`], *experimental*) |
 //! | [`mesh`] | refinement boxes ([`mesh::refinement_tree`], adaptive regridding), fixed nested boxes ([`mesh::refinement`]) |
 //! | [`hydro`] | fluids on one level and on boxes, equations of state, MHD, neutrinos (leakage, M1), tracers, the rest-mass budget, failure snapshots |
-//! | [`fields`] | Maxwell on a curved slice, the complex scalar field, the Proca field and Proca stars |
+//! | [`fields`] | Maxwell on a curved slice, the complex scalar field, the Proca field and Proca stars; a Proca field round a Kerr hole ([`fields::superradiance`], *experimental*) |
 //! | [`initial_data`] | punctures, TwoPunctures, XCTS, boson stars, LORENE and FUKA imports, Einstein–Maxwell data, the Poisson and multigrid solvers |
 //! | [`analysis`] | horizons, Ψ₄, spheres, waveforms, fluxes, wave-zone radiation, 3D output |
-//! | [`run`] | the run loop, run files, the runner and its GPU-facing traits ([`run::runner::Backend`] and the steppers), the registry and extensions, checkpoints, the output file, [`run::simulation`] |
-//! | [`error`] | the crate's [`Error`] |
+//! | [`cce`] | Cauchy-characteristic extraction to null infinity: the `cce_worldtube` observer ([`cce::observer`]), the characteristic evolution ([`cce::evolve`]), its test spacetimes ([`cce::analytic`]), `roemer cce` ([`cce::cli`]); the memory output ([`cce::memory`], *experimental*) |
+//! | [`convergence`] | problems with known answers for the convergence tests ([`convergence::EntropyWave`], [`convergence::Michel`], [`convergence::AlfvenWave`]), shared by the processor's and the GPU's tests |
+//! | [`run`] | the run loop ([`run::drive::drive`], [`run::System`], observers, controllers), run files, the runner and its GPU-facing traits ([`run::runner::Backend`] and the steppers), the registry and extensions, checkpoints and resuming, the output file, [`run::simulation`] |
+//! | [`error`] | the crate's [`Error`] and [`Result`] |
+//! | [`prelude`] | the common types in one import |
+//!
+//! Parts marked *experimental* run but are not yet validated against their published references.
 
 pub mod analysis;
 /// Cauchy-characteristic extraction: the worldtube observer and the characteristic evolution to null infinity.
@@ -76,8 +81,6 @@ pub mod cce;
 pub mod error;
 pub mod fields;
 pub mod hydro;
-/// Problems with known answers for the convergence tests: exact solutions shared by the processor's and
-/// the GPU's tests.
 pub mod convergence;
 pub mod initial_data;
 pub mod mesh;

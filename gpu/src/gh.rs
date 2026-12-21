@@ -21,7 +21,7 @@ use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
 use numerical_relativity::analysis::sphere::axis_stencil;
 
 /// The kernel source.
-pub const GH_SRC: &str = include_str!("gh.cu");
+pub(crate) const GH_SRC: &str = include_str!("gh.cu");
 const KERNELS: [&str; 8] = ["gh_rhs", "gh_radiative", "gh_stage", "gh_final", "gh_refill", "gh_band", "gh_restrict", "gh_copy"];
 
 fn err(e: device::DriverError) -> String {

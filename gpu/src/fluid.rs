@@ -16,7 +16,7 @@ use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT,
 use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
 
 /// The kernel source.
-pub const FLUID_SRC: &str = include_str!("fluid.cu");
+pub(crate) const FLUID_SRC: &str = include_str!("fluid.cu");
 /// Metric values per point in the kernels.
 const MSZ: usize = 53;
 /// The point (cell) of a failed recovery from its flag as fluid.cu's `fl_note_failure` set it (0: none): the lowest
@@ -25,7 +25,7 @@ pub(crate) fn failed_point(flag: i32) -> Option<usize> {
     (flag != 0).then(|| (i32::MAX - flag) as usize)
 }
 /// Number of stress-energy fields after the Z4c fields: ρ, S_i (3), S_ij (6), S.
-pub const SOURCE_FIELDS: usize = 11;
+pub(crate) const SOURCE_FIELDS: usize = 11;
 
 /// The stress-energy of an outside source (the fluid) stored as matter fields: ρ, S_i, S_ij, S.
 /// Their own time derivative is zero; they are overwritten before every right-hand side.
