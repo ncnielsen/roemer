@@ -89,7 +89,7 @@ Work for 0.13 (decision D44).
   [−50, +35] M about the news peak 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28 (plan_memory.md, 0.13).
   Outputs change; the time per hypersurface grows about threefold. With l_filter 22 the whole record (l ≤ 16) is used.
 
-### Known
+### Known limitations
 - On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed case with ε 0.02:
   news 4.5e-6 in l ≤ 8 by u = 110 at l_max 20).
 - The R1 record carries Cauchy noise at ω ≈ 1.1 in every recorded mode with l ≥ 4 (lapse (8,0) 4e-5); carried to
