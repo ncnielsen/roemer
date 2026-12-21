@@ -47,7 +47,8 @@ pub struct CceParams {
     pub radial_filter_half_power: u32,
     pub t_start: f64,
     pub t_end: f64,
-    /// Points per ring of the angular grid (default 2 l_max + 1).
+    /// Points per ring of the angular grid (default 2 l_max + 2: an even number keeps φ + π on the grid, so the aliasing
+    /// of nonlinear products, m → m ± n_φ, keeps the parity of m; with 2 l_max + 1 it seeded odd m from even-m data).
     pub n_phi: usize,
     /// Filter the whole evolved state, J, the angular coordinates x^A and the inertial time, to l ≤ `l_filter` (J
     /// also on the first hypersurface), not only H = ∂_u J (default on). Off reproduces the first version, in which J
@@ -55,13 +56,11 @@ pub struct CceParams {
     /// fields did have content there: on a binary's worldtube data the mismatch grew without bound (CCE gate,
     /// plan_cce_gate.md section 9).
     pub filter_state: bool,
-    /// Renormalise the evolved angular coordinates x^i to the unit sphere after every step.
-    pub normalise_x: bool,
 }
 
 impl CceParams {
     pub fn new(l_max: usize, n_radial: usize, dt: f64, t_start: f64, t_end: f64) -> Self {
-        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 1, filter_state: true, normalise_x: false }
+        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 2, filter_state: true }
     }
 }
 
@@ -489,13 +488,6 @@ impl<'a> Cce<'a> {
             grid.filter(0, &mut f, lf);
             for (v, w) in self.state.u_in.iter_mut().zip(&f) {
                 *v = w.re;
-            }
-        }
-        if self.params.normalise_x {
-            // the evolved Cartesian coordinates back onto the unit sphere (SpECTRE's GaugeUpdateAngularFromCartesian)
-            for v in self.state.x.iter_mut() {
-                let r = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-                v.iter_mut().for_each(|c| *c /= r);
             }
         }
         self.t += dt;

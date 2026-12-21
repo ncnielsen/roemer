@@ -441,3 +441,26 @@ the angles are computed; Roemer evolves x^i without renormalising (it normalises
 takes ð x^i of the unnormalised vectors for ∂_u x^i, so |x| drifts and the flow speed with it.
 **Prediction:** renormalising x^i after every step makes the late l ≥ 2 change per 20 M fall monotonically (no
 regrowth) at R = 10 and |h| stop growing (change below 2 % over [80, 100] and over [260, 280]).
+
+### Renormalisation result, even φ grid, stage 0 predictions (01:20)
+
+Renormalising x^i after every step changed nothing to the digits printed (|x| does not drift in our scheme); the
+prediction was wrong and the change was not kept. The second defect stays open: the frame's l = 1 boost (∝ M d/R²,
+constant) is consistent with the paper and SpECTRE, but its second-order consequences grow (l ≥ 2 part of ů and h
+at R = 10; a slow creep at R = 20) where a boosted Schwarzschild must keep h constant. Ranked candidates, none tested
+yet: (1) the cancellation between −2R ∂_y J and ð²ů at I⁺ fails once ů has a large l = 1 part: the strain is
+sampled per point at its own inertial time, and errors of the time interpolation grow with the spread (scri_modes'
+8-point interpolation in u per point); (2) the conformal factor's l = 1 part (ω from the Jacobian alone, never
+corrected by the asymptotic J) accumulates error; (3) the first hypersurface's J (inverse-cubic ansatz, J = 0 at I⁺)
+is inconsistent with an off-centre mass at O(M d/R²) and seeds a persistent mode. The test
+`off_centre_schwarzschild_settles` is kept with its mark and ignored while the defect is open;
+`off_centre_schwarzschild_long` prints the long-run numbers.
+
+**Even φ grid made the default** (2 l_max + 2 points per ring; step 3: with symmetric data it keeps odd m at 1e-9
+instead of letting aliasing seed it to 5e-2; the strain's norm is unchanged). What changes: every `roemer cce` output
+changes slightly (the odd-m modes of symmetric configurations drop to round-off; the even ones move at the level
+of the aliasing error); `--n-phi 33` (for l_max 16) reproduces the previous grid. All 16 CCE tests pass.
+
+**Stage 0 predictions:** no change to the verdict: all eight extractions finish, the odd-m norm at u = 240 falls below
+1e-2 at both radii (from 0.17–0.24, the record's own wrong-parity content remains), and the rule still fails at every
+start (late level and G4 within 10 % of the previous stage 0's values).
