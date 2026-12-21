@@ -316,3 +316,15 @@ l_max 20 (l_filter 18) and l_max 24 (l_filter 22), the record whole (l ≤ 16, `
 setting (l_max 16, record ≤ 14): if the binary's high-l news and even-l drift are this top-of-spectrum error, they
 fall with l_max: the rms of N(8,0) over [40, 120] from 1.9e-2 to below 5e-3 at l_max 24, and the change of h60 over
 [40, 120] (−3.5e-2) by more than five times, while (2,2) stays within 1e-3 relative.
+
+**Result: the drift is a resolution effect of the characteristic grid; the high-l news is not.** Stage 0 record,
+r = 30, u ≤ 120, means of h over 20 M windows ending at u = 120 (l_max 16 record ≤ 14 / l_max 20 record ≤ 16 /
+l_max 24 record ≤ 16): h40 +0.0162 / +0.0022 / +0.0013; h60 −0.0331 / −0.0015 / +0.0007; h20 −0.0878 / −0.0845 /
+−0.0844; (2,2) unchanged. So the slow growth of h40 and h60 at l_max 16 is gone at l_max 20 and 24, which agree with
+each other within 1e-3: the drift was the characteristic evolution under-resolving the binary's angular content at
+l_max 16 (it changes h20 by 3e-3 by u = 120 too). As predicted for the drift (more than five times). **The rms of the
+high-l news does not change at all** (N(8,0) 1.90e-2, (6,0) 1.09e-2, (8,8) 7.2e-3 at l_max 16, 20 and 24; also with 16
+radial points, du 0.1): that part of the prediction failed, and it is a separate question (step 2).
+
+Prediction before the run: l_max 20 with the record cut to l ≤ 14 gives the same h40, h60 as with the record ≤ 16
+within 2e-3 (the record's l = 15, 16 no longer matter once they lie below the filter, l_filter 18).
