@@ -210,3 +210,32 @@ r = 50: h40 −0.045, h60 −0.012 (stage A −0.048, −0.012).
   (as noted before), and M2 at r = 50 sits at the edge (0.950 on stage A). The plan judges with l ≤ 8 and reports l ≤ 4.
 - The (2,0) news ringdown fit (reported only) gives 0.404 for the reference (Pollney & Reisswig 0.3940, +2.5 %); on our
   stage A outputs the fit does not converge to the QNM (the drift and noise dominate N20 after +10 M).
+
+## 0.13: memory again (D44). The marks M0, M1, M2, G4 above stay as fixed in 568abf3
+
+Goal (the Author's D44): make memory pass honestly, or show why it cannot on this record. Stopping rule (D42): if after
+the hypothesis tests of step 1 the cause is not in sight, stop and report. Predictions are committed before each run.
+
+### Step 1: the slow drift of the even-l, m = 0 modes. What the first judgement's outputs already show (read-only)
+In `memory_judge_r30.h5` the late drift (u in [240, 300], after the ringdown) is not in m = 0 alone: the slopes of h are
+(4,0) +9.6e-4, (4,±4) +5.9e-4 per M, a ratio 0.61; at r = 50 (4,0) −3.7e-4 … −5.8e-4, (4,±4) −2.5e-4 … −4.2e-4, ratios
+0.66 and 0.73. The l = 4 cubic harmonic (x⁴ + y⁴ + z⁴, the symmetry of the Cartesian boxes) has exactly (4,±4)/(4,0) =
+√(5/14) = 0.598. After the ringdown the spacetime is axisymmetric about z (a Kerr remnant): any steady m = ±4 content is
+not physical, and the characteristic evolution, whose grid is axisymmetric, cannot make m = 4 from m = 0. So at least the
+l = 4 part of the drift has the symmetry of the Cauchy grid. The l = 6 ratio is −0.34 (cubic: −1.87), so l = 6 has a
+further, axisymmetric part. The grid: level 0 spacing 2 to 80 (the outer boundary), level 1 spacing 1 to 40; the
+r = 30 sphere lies 10 from the level-1 faces along the axes, the r = 50 sphere crosses the level-1 box.
+
+**Test G (known answer, the characteristic side). Prediction before the run.** Schwarzschild and Kerr (a = 0.7),
+M = 1, R = 20, l_max 12, 12 radial points, du 0.2, to u = 160, seen from coordinates deformed radially,
+X = x (1 + ε(t) F), F = K₄ + (z²/r² − 1/3) (the cubic l = 4 harmonic and an l = 2, m = 0 part), with ε rising slowly
+from 0 to 0.05 over the whole run (ε₀ (1 − cos(πt/160))/2): pure gauge, so no news and a constant h. Prediction: the
+characteristic evolution passes: max |N| (u ≥ 20) below 1e-5 for Schwarzschild, and for Kerr within 1e-5 of the
+undeformed Kerr run; h's change over [40, 160] in (2,0), (4,0), (4,4), (6,0) within 1e-4 of the undeformed run. If it
+fails at the scale of the binary's drift (1e-3 per M in h40), the cause is in the characteristic code.
+
+**Test R (the record's own content). Prediction before the run.** The stage 0 record (t = 0 … 250, the same set-up as
+stage A), Bondi-like boundary values of the worldtube averaged over 20 M windows: R/R₀₀ − 1, rJ, r∂_uJ, β in (2,0),
+(4,0), (4,4), (6,0), (6,4). Prediction: at r = 30 the (4,0) and (4,4) parts of rJ (or R) carry a steady, slowly changing
+non-orbital part in the cubic ratio ≈ 0.6, and r∂_uJ in (4,0), (6,0) a steady non-zero mean after the merger, larger in
+r ∂_u J at r = 30 than at r = 50 (by more than 3); at r = 50 the same signs as h's drift there.

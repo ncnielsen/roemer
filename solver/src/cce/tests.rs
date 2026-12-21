@@ -1027,3 +1027,128 @@ fn strain_and_news_are_consistent() {
     println!("off-centre Schwarzschild, rotating frame: max |N − ∂_ů h| over l ≤ 6 {worst:.3e} (max |N| {scale:.3e})");
     assert!(worst < 1e-6 * scale.max(1e-3), "N − ∂_ů h {worst:e} against |N| {scale:e}");
 }
+
+/// A metric seen from coordinates deformed radially by an angle pattern that changes slowly in time:
+/// X = x (1 + ε(t) F(x/|x|)), F = `c4` K₄ + `c2` (z²/r² − 1/3), with K₄ = (x⁴ + y⁴ + z⁴)/r⁴ − 3/5 the cubic harmonic of
+/// l = 4 (m = 0 and ±4 in the ratio √(5/14)); `eps(t)` = (ε, dε/dt). A pure coordinate effect: no news, h constant.
+fn deformed_radially(base: Box<super::worldtube::AdmFn>, c4: f64, c2: f64, eps: impl Fn(f64) -> (f64, f64) + Send + Sync + 'static) -> Box<super::worldtube::AdmFn> {
+    Box::new(move |t, x| {
+        let (e, de) = eps(t);
+        let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+        let q4 = x[0].powi(4) + x[1].powi(4) + x[2].powi(4);
+        let f = c4 * (q4 / (r2 * r2) - 0.6) + c2 * (x[2] * x[2] / r2 - 1.0 / 3.0);
+        let df: [f64; 3] = std::array::from_fn(|j| {
+            c4 * (4.0 * x[j].powi(3) / (r2 * r2) - 4.0 * q4 * x[j] / (r2 * r2 * r2)) + c2 * (if j == 2 { 2.0 * x[2] / r2 } else { 0.0 } - 2.0 * x[2] * x[2] * x[j] / (r2 * r2))
+        });
+        let xx: [f64; 3] = std::array::from_fn(|i| x[i] * (1.0 + e * f));
+        let (gam, alpha, beta) = base(t, xx);
+        let gm = |i: usize, j: usize| gam[crate::spacetime::z4c::sym6(i, j)];
+        let beta_low: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| gm(i, j) * beta[j]).sum());
+        let mut g = [[0.0; 4]; 4];
+        g[0][0] = -alpha * alpha + (0..3).map(|i| beta[i] * beta_low[i]).sum::<f64>();
+        for i in 0..3 {
+            g[0][i + 1] = beta_low[i];
+            g[i + 1][0] = beta_low[i];
+            for j in 0..3 {
+                g[i + 1][j + 1] = gm(i, j);
+            }
+        }
+        // Λ^α_μ = ∂X^α/∂x^μ
+        let mut lam = [[0.0; 4]; 4];
+        lam[0][0] = 1.0;
+        for i in 0..3 {
+            lam[i + 1][0] = x[i] * de * f;
+            for j in 0..3 {
+                lam[i + 1][j + 1] = if i == j { 1.0 + e * f } else { 0.0 } + x[i] * e * df[j];
+            }
+        }
+        let mut gp = [[0.0; 4]; 4];
+        for m in 0..4 {
+            for n in 0..4 {
+                gp[m][n] = (0..4).map(|a| (0..4).map(|b| lam[a][m] * lam[b][n] * g[a][b]).sum::<f64>()).sum();
+            }
+        }
+        adm_from_4metric(&gp)
+    })
+}
+
+/// Diagnostic (plan_memory.md, 0.13 step 1, test G): Schwarzschild or Kerr (DEFORM_A, default 0 and 0.7) at R = 20
+/// seen from radially deformed coordinates whose even-l, m = 0 and cubic content changes slowly over the whole run
+/// (ε = ε₀ (1 − cos(πt/T))/2, T = DEFORM_T): max |N| and the change of h in (2,0), (4,0), (4,4), (6,0) against the same
+/// spacetime undeformed. Prints only.
+#[test]
+#[ignore]
+fn deformed_gauge_diagnostic() {
+    let a_list: Vec<f64> = std::env::var("DEFORM_A").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.0, 0.7]);
+    let tend: f64 = std::env::var("DEFORM_T").ok().and_then(|v| v.parse().ok()).unwrap_or(160.0);
+    let e0: f64 = std::env::var("DEFORM_EPS").ok().and_then(|v| v.parse().ok()).unwrap_or(0.05);
+    let rad: f64 = std::env::var("DEFORM_R").ok().and_then(|v| v.parse().ok()).unwrap_or(20.0);
+    let (lmax, nr, dt) = (12usize, 12usize, 0.2);
+    for a in a_list {
+        for eps in [0.0, e0] {
+            let w = std::f64::consts::PI / tend;
+            let base: Box<super::worldtube::AdmFn> = if a == 0.0 { schwarzschild(1.0, 0.0) } else { kerr(1.0, a) };
+            let metric = deformed_radially(base, 1.0, 1.0, move |t| (eps * 0.5 * (1.0 - (w * t).cos()), eps * 0.5 * w * (w * t).sin()));
+            let src = AnalyticWorldtube { radius: rad, metric, t_range: (0.0, tend + 5.0), fd: 0.01 };
+            let mut cce = Cce::new(CceParams::new(lmax, nr, dt, 0.0, tend), &src).unwrap();
+            let samples = cce.run().unwrap();
+            let m = scri_modes(&cce.grid, &samples, dt, 6, 8);
+            let modes = super::evolve::mode_list(6);
+            let k = |l: usize, mm: i64| modes.iter().position(|&x| x == (l, mm)).unwrap();
+            let nmax = m.u.iter().zip(&m.news).filter(|(u, _)| **u >= 20.0).flat_map(|(_, v)| v.iter().map(|c| c.abs())).fold(0.0, f64::max);
+            let at = |u0: f64| m.u.iter().position(|u| *u >= u0 - 1e-9).unwrap_or(m.u.len() - 1);
+            let (i0, i1) = (at(40.0), m.u.len() - 1);
+            print!("a = {a}, ε₀ = {eps}, R = {rad}: max |N| (u ≥ 20) {nmax:.3e}; Δh over u {:.1} … {:.1}:", m.u[i0], m.u[i1]);
+            for (l, mm) in [(2usize, 0i64), (4, 0), (4, 4), (6, 0), (6, 4)] {
+                let dh = m.strain[i1][k(l, mm)] - m.strain[i0][k(l, mm)];
+                print!(" ({l},{mm}) {:+.2e}", dh.re);
+            }
+            println!();
+        }
+    }
+}
+
+/// Diagnostic (plan_memory.md, 0.13 step 1, test R): the binary record's own content on the worldtube against time:
+/// the Bondi-like boundary values R (as R/R₀₀ − 1), J and ∂_u J of the record (BINARY_RECORD, series BINARY_SERIES,
+/// truncated to l ≤ 14 as `roemer cce` does), modes (2,0), (4,0), (4,4), (6,0), (6,4), averaged over windows of
+/// 20 M (the orbital oscillation largely averaged out). Prints only.
+#[test]
+#[ignore]
+fn record_content_diagnostic() {
+    let path = std::env::var("BINARY_RECORD").unwrap_or("/home/ncn/fr_xfer/ccegate/binary_r1_cce.h5".into());
+    let o = crate::run::output::RunOutput::read(std::path::Path::new(&path)).unwrap();
+    for series in std::env::var("BINARY_SERIES").unwrap_or("cce_worldtube_6,cce_worldtube_7".into()).split(',') {
+        let radius: f64 = o.attr(&format!("{series}.radius")).unwrap().parse().unwrap();
+        let mut wt = super::worldtube::ModalWorldtube::from_series(o.series(series).unwrap(), radius).unwrap();
+        wt.truncate(14);
+        let grid = Grid::new(16);
+        let (t0, t1) = super::evolve::WorldtubeSource::time_range(&wt);
+        println!("{series} (r = {radius}), t = {t0} … {t1}");
+        let modes = [(2usize, 0i64), (4, 0), (4, 4), (6, 0), (6, 4)];
+        let mut w0 = t0;
+        while w0 + 20.0 <= t1 + 1e-9 {
+            let mut acc = [[C64::ZERO; 5]; 4];
+            let mut n = 0.0;
+            let mut t = w0 + 0.25;
+            while t < w0 + 20.0 {
+                let bb = super::boundary::bondi_boundary(&grid, &super::evolve::WorldtubeSource::slice(&wt, t, &grid));
+                let ar = grid.forward(0, &bb.r.iter().map(|&v| C64::real(v)).collect::<Vec<_>>());
+                let r00 = ar[mode_index(0, 0)].re;
+                let aj = grid.forward(2, &bb.j);
+                let adj = grid.forward(2, &bb.du_j);
+                let ab = grid.forward(0, &bb.beta.iter().map(|&v| C64::real(v)).collect::<Vec<_>>());
+                for (q, &(l, mm)) in modes.iter().enumerate() {
+                    acc[0][q] += ar[mode_index(l, mm)] / r00;
+                    acc[1][q] += aj[mode_index(l, mm)] * radius;
+                    acc[2][q] += adj[mode_index(l, mm)] * radius;
+                    acc[3][q] += ab[mode_index(l, mm)];
+                }
+                n += 1.0;
+                t += 0.5;
+            }
+            let f = |v: &[C64; 5]| v.iter().zip(&modes).map(|(c, (l, mm))| format!("{l}{mm} {:+.2e}", (*c / n).re)).collect::<Vec<_>>().join(" ");
+            println!("  [{w0:5.1}, +20): R/R00 {} | rJ {} | r∂uJ {} | β {}", f(&acc[0]), f(&acc[1]), f(&acc[2]), f(&acc[3]));
+            w0 += 20.0;
+        }
+    }
+}
