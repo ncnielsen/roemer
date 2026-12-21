@@ -140,3 +140,17 @@ r = 30 is half the reference's or less. A later start makes it worse, not better
 second defect found while testing the fix (plan section 9): a mass off the worldtube's centre gives the inertial
 time a direction-dependent rate ∝ M d/R², independent of resolution, which enters h through ð²ů; the binary's black
 holes sit about 3.3 from the centre, more so relative to r = 30 than to r = 50, which fits r = 30 being worse.
+
+## Stage 0 with the even φ grid (21 Dec 2026, 01:12–01:24, on the laptop; e283799)
+
+| t_start | r = 30: G4 / late level ÷ ref | r = 50: G4 / late level ÷ ref | rule |
+|---|---|---|---|
+| 0 | 0.50 / 4.6 | 0.92 / 2.1 | fail |
+| 40 | 0.39 / 15 | 0.75 / 4.2 | fail |
+| 60 | 0.76 / 5.5 | 0.85 / 7.0 | fail |
+| 80 | 0.003 / 13 | 0.81 / 2.9 | fail |
+
+Verdict unchanged: **every start fails the rule**; all eight finish. The odd-m norm at u = 240 roughly halves at
+r = 30 (0.10–0.13, from 0.17–0.24) and is unchanged at r = 50 (0.02–0.11): what remains comes with the record (its
+wrong-parity content), not from the grid. The open defect (plan section 10: an off-centre mass gives the CCE frame a
+boost ∝ M d/R² whose second-order effects grow) remains the leading candidate for the strain's slow part.

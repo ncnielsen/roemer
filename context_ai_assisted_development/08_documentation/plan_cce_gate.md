@@ -464,3 +464,22 @@ of the aliasing error); `--n-phi 33` (for l_max 16) reproduces the previous grid
 **Stage 0 predictions:** no change to the verdict: all eight extractions finish, the odd-m norm at u = 240 falls below
 1e-2 at both radii (from 0.17–0.24, the record's own wrong-parity content remains), and the rule still fails at every
 start (late level and G4 within 10 % of the previous stage 0's values).
+
+### Stage 0 with the even φ grid (01:25)
+
+Rule: **fails at every start** (results README, "Stage 0 with the even φ grid"), as predicted; late level and G4
+within 10 % of the previous stage 0 except G4 at T = 60, r = 30 (0.61 → 0.76). The odd-m prediction was wrong: at
+u = 240 it is 0.10–0.13 at r = 30 and 0.02–0.11 at r = 50, not below 1e-2: the record's own wrong-parity content
+(observer interpolation, about 1e-4 absolute in γ_ij and α) carries through.
+
+Time correction for this section: the clock times written in its headings ("01:00–01:15", "01:05", "01:20") were
+estimates written ahead; the commits bab98a7 (00:56), the next one (about 01:02) and e283799 (01:11) are the
+authority.
+
+**Proposal (not decided):** no stage A yet. The next step, on the processor at $0, is candidate (1) of the list above,
+the cheapest to test: evaluate h at a common inertial time without per-point interpolation errors (compare
+scri_modes' 8-point interpolation with a 4- and 12-point one, and with du 0.25) on `off_centre_schwarzschild_long`;
+then (2) and (3). If none of them is it, compare with SpECTRE's standalone CCE on the same analytic worldtube (its
+`AnalyticTestCharacteristicExtract` executable has a boosted and an off-centre-capable Schwarzschild, read only, to
+be run by the main session if the Author agrees). The gate verdict stands as failed until then; option (B)'s
+news-based measures are unaffected by this defect (the news agreed to 1e-4 in the first comparison).

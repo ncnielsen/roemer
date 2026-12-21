@@ -56,9 +56,12 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   hypersurface's modes above l_filter, frozen, while the other fields moved. Now the whole evolved state (J, the
   angular coordinates, the inertial time) is filtered (`CceParams::filter_state`, default on). Test
   `off_centre_schwarzschild_in_a_rotating_frame_stays_bounded` (the old scheme not finite at u = 60.5).
-- Known defect, open: a mass off the worldtube's centre by d gives the inertial time a direction-dependent rate ∝
-  M d/R², independent of resolution, which enters the strain through ð²ů (ignored diagnostic
-  `off_centre_inertial_time_rate`); the CCE gate's strain still fails its stage 0 rule after the fix above.
+- Known defect, open: a mass off the worldtube's centre by d gives the CCE frame a boost ∝ M d/R² (consistent with
+  the formulation and with SpECTRE's code), but its second-order effects on h grow with time where they must stay
+  constant (ignored tests `off_centre_schwarzschild_settles`, with its pass mark, and `off_centre_schwarzschild_long`);
+  the CCE gate's strain still fails its stage 0 rule.
+- The angular grid of the characteristic evolution has 2 l_max + 2 points per ring (was 2 l_max + 1): aliasing no
+  longer turns even m into odd m; outputs change slightly; `--n-phi` sets it.
 - `roemer cce` diagnostic options `--l-filter`, `--l-record`, `--n-phi` (an even number of points per ring keeps
   the parity of m exact; with 33 points aliasing seeds odd m from even-m data).
 - Paper check (D33) against SXS:BBH_ExtCCE:0001, criterion fixed beforehand (`plan_cce_gate.md`): the first gate
