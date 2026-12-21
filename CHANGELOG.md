@@ -64,6 +64,12 @@ Work for 0.13 (decision D44).
   run removes the checkpoint it kept, so it is computed again from the start; `roemer run --from` into the folder
   where the original run completed and kept its checkpoint is refused with a message (it would resume that checkpoint
   instead of branching).
+- **Boson stars are tracked, and their chains of boxes follow them.** Before, the boxes of `[grid.chains]` followed
+  punctures only, and a boson star moved out of its finest boxes. The head-on collision of 21 December 2026 left them
+  about 55M after the start and failed at t = 158 on the coarse common region. Each star is now at the centroid of
+  |φ|² on the level below the chains, with every point counted for the nearest star. The boxes move and merge as for
+  punctures, and the `track` observer writes the stars' positions. Initial data of an extension opt in with
+  `InitialData::tracking_density`. Test: `run::systems::star_tracking::tests::the_finest_box_follows_a_moving_boson_star`.
 
 ## [0.12.0] — 2026-12-21
 

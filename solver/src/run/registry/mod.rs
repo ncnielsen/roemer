@@ -164,6 +164,12 @@ pub trait InitialData: Send + Sync {
     fn positions(&self) -> Vec<[f64; 3]> {
         Vec::new()
     }
+    /// For objects without punctures (stars of a field): the density whose centroid tracks them, from a point's matter
+    /// fields (those after the Z4c fields), so that chains of boxes follow them
+    /// ([`crate::run::systems::star_tracking`]); `None`: not tracked (the boxes stay where they were built).
+    fn tracking_density(&self, _matter: &[f64]) -> Option<f64> {
+        None
+    }
     /// Set the spacetime (and the matter's fields) on every box of `r` (global coordinates: a box's point `x` is at
     /// `x + node.origin`).
     fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> Result<(), String>;
