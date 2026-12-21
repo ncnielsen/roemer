@@ -1,0 +1,34 @@
+# Film (D40): a solitonic boson star in equilibrium, its field rotating. The star of the head-on benchmark
+# (benchmarks/runs/boson_stars/head_on_soli_adjusted.toml): Helfer et al. 2021 (arXiv:2108.11995, Table 1), σ₀ = 0.2,
+# A_ctr = 0.17, M_BS = 0.7134, ω = 0.4392, r₉₉ = 3.97, alone and at rest. φ = A(r) e^{iωt}: the real part turns with
+# period 2π/ω = 14.3, the modulus stays. The film shows Re φ, |φ| and the lapse in the plane z = 0 over four periods.
+format = 3
+[grid]
+spacing = 2.8            # level 0; the finest of 5 levels has 0.175 (half-width 5.6)
+points = 65
+levels = 5
+[initial_data]
+kind = "boson_star"
+potential = "solitonic"
+sigma0 = 0.2
+[[initial_data.star]]
+central_amplitude = 0.17
+position = [0.0, 0.0, 0.0]
+[evolution]
+t_end = 60.0
+[evolution.damping]
+kappa1 = 0.1
+[device]
+kind = "gpu"
+[[observe]]
+kind = "noether"
+every = 1.0
+[[observe]]
+kind = "constraints"
+every = 2.0
+[[observe]]
+kind = "fields"
+every = 0.5
+fields = ["phi_re", "abs_phi", "alpha"]
+plane = "xy"
+precision = "single"

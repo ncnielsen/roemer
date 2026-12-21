@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased — 0.13]
+
+### Added
+- **Films of matter and of scalar–Gauss–Bonnet runs.** The `fields` observer writes the complex field of boson and
+  Proca stars (`phi_re`, `phi_im`, `abs_phi`), and scalar–Gauss–Bonnet run files accept `fields` observers (`phi`,
+  `alpha`; excised points NaN), with the same files and keys as every other `fields` observer. Run files and the
+  script for three films are in `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
+
 ## [Unreleased — 0.12]
 
 ### Added
