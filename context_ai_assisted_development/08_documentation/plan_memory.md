@@ -383,3 +383,36 @@ falls −2.0e-3 / −7.3e-4 / −3.3e-4. Not yet converged in Δh20 between 20 a
 
 **Prediction before the run:** l_max 28 at r = 30 to u = 250: Δh20 over [−50, +35] within 1 % of l_max 24's (0.0604),
 the residual on that window within ±3 %.
+
+**l_max 28 result:** Δh20 over [−50, +35] M 0.06028 against 0.06038 at l_max 24 (0.17 %), residual −3.4 % against
+−3.3 %; h40, h60, h80 within 5e-4 of l_max 24 to u = 250. As predicted: converged at 24. **The default becomes
+l_max 24** (l_filter 22, the whole record l ≤ 16 used).
+
+**r = 50 at l_max 24 (stage 0, to u = 250):** h60 within 0.0034, h80 −0.006; h40 −0.050 and h44 −0.029 by u ≈ 245,
+the same as at l_max 20 (−0.050, −0.029): the cubic drift at r = 50 does not depend on the characteristic grid; it is
+the record's.
+
+## The second judgement (written before it is run; the marks M0, M1, M2, G4 of 568abf3 unchanged)
+
+**This is the second judgement of the memory claim.** The first (21 Dec 2026, feat/memory bddae49, l_max 16) failed:
+M1 17.3 % at r = 30, M2 0.9498 at r = 50 (studies/orbiting-binary/results/memory/README.md). What changed since:
+1. `roemer cce` evolves at l_max 24 by default (was 16; l_filter 22, so the whole record l ≤ 16 is used). Reason:
+   steps 1 above. The even-l, m = 0 drift at r = 30 was the characteristic grid under-resolving the record (known
+   answer: `deformed_worldtube_radiates_no_news`, fails at 16); the strain converges at 24 (0.2 % from 28).
+2. Nothing else in the code that makes h, N or J_E. The record is the same (stage A, `binary_r1_cce_long.h5`), the
+   tool the same (`benchmarks/tools/memory_gate.py`), the window and the modes (l ≤ 8) the same.
+
+What did not change, and why: the high-l news (order 1e-2 in l ≥ 6, at ω ≈ 1.1) is in the record (step 2) and no
+characteristic setting removes it; the r = 50 h40 drift with the cubic symmetry is in the record too. Both stay.
+
+**Predictions** (from the stage 0 runs; stage A reaches +80 M, stage 0 only +35 M at r = 30): M0 below 1e-4 at both
+radii. r = 30: the balance-law residual on [−50, +35] went from −7.9 % (l_max 16) to −3.3 % (24); on the full window
+the first judgement had −17.3 %, with the post-merger fall of h20 at l_max 16 (N20 after the merger) as the main
+part; I expect M1 at r = 30 between −3 % and −8 %, so passing is likely but not sure; M2 at r = 30 near 0.99 (J_E
+hardly moves with l_max: 0.0624 at 16, 20, 24). r = 50: the change of l_max hardly moves h20 there (the 20 M window
+means of h20 at l_max 16 and 24 differ by a nearly constant 2e-3 from u = 160 to 250, so their changes agree within 5e-4), and J_E's l = 7, 8 noise is the record's: M1 near 4 %
+(pass) and M2 near 0.95, at the edge as before; I expect M2 at r = 50 to fail narrowly again (0.94–0.955). G4 passes
+at both. So the most likely outcome: r = 30 passes all marks, r = 50 fails M2 by the record's noise; as the first
+judgement read the plan (a claim needs one worldtube that passes every mark; "claims memory from r = 50 only and says
+why" above), 0.13 would then claim memory from r = 30 only, saying why r = 50 misses. Whether that reading stands is
+the Author's call.

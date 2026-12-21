@@ -7,17 +7,18 @@ All notable changes are recorded here. The format follows
 ## [Unreleased — 0.13]
 
 ### Changed
-- **Breaking: `roemer cce` evolves at l_max 20 by default (was 16)** (`cce::cli::DEFAULT_L_MAX`). At 16 the
+- **Breaking: `roemer cce` evolves at l_max 24 by default (was 16)** (`cce::cli::DEFAULT_L_MAX`). At 16 the
   characteristic evolution under-resolved a record of l_max 16: nonlinear products of the gauge fields reach beyond the
-  record's modes and grow at the filter's edge. On the R1 binary's record this was the slow drift of the even-l, m = 0
-  strain (h₆₀ −0.17 over 250 M at r = 30, h₄₀ +0.07), six to thirty times smaller at l_max 20 and converged with l_max 24
-  to u = 120 (plan_memory.md, 0.13). Outputs change; the time per hypersurface grows by about 1.3. With l_filter 18 the
-  whole record (l ≤ 16) is used.
+  record's modes and grow at the filter's edge. On the R1 binary's record (stage 0, r = 30) this was the slow drift of
+  the even-l, m = 0 strain (h₆₀ −0.167 by u ≈ 245; −0.029 at l_max 20, +0.003 at 24) and a memory too small: Δh₂₀ over
+  [−50, +35] M about the news peak 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28 (plan_memory.md, 0.13).
+  Outputs change; the time per hypersurface grows about threefold. With l_filter 22 the whole record (l ≤ 16) is used.
 
 ### Added
 - Test `deformed_worldtube_radiates_no_news`: Schwarzschild seen from radially deformed, slowly changing coordinates
   (the l = 4 cubic harmonic and an l = 2, m = 0 part, ε up to 0.02), pure gauge, at the default resolution: news in
-  l ≤ 8 below 1e-6 and h's (2,0), (4,0), (6,0) constant within 1e-6 to u = 70. Fails at l_max 16 (8.3e-6, h₆₀ 2.8e-5).
+  l ≤ 8 below 1e-6 and h's (2,0), (4,0), (6,0) constant within 1e-6 to u = 70. Fails at l_max 16 (8.3e-6, h₆₀ 2.8e-5);
+  3.9e-8 and 1.3e-7 at l_max 20.
 - `CceParams::bondi_radius_derivatives` (default on; off only for diagnostics) and the ignored diagnostics
   `deformed_gauge_diagnostic` and `record_content_diagnostic`.
 

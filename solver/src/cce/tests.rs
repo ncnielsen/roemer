@@ -1077,7 +1077,8 @@ fn deformed_radially(base: Box<super::worldtube::AdmFn>, c4: f64, c2: f64, eps: 
 /// to 0.02 over 120 M; no news and a constant h. At `roemer cce`'s default resolution, to u = 70, judged on the output's
 /// modes (l ≤ 8): the news below 1e-6 and h's (2,0), (4,0), (6,0) changes below 1e-6. Before 0.13 (l_max 16) the
 /// evolution grew spurious news from the filter's edge, l ≤ 8 news 8.3e-6 and h60 2.8e-5 by u = 70; at l_max 20,
-/// 3.9e-8 and 1.3e-7. (It still grows later, at the filter's edge: by u = 110 4.5e-6 at l_max 20.)
+/// 3.9e-8 and 1.3e-7 (the default since 0.13 is 24). It still grows later, at the filter's edge: by u = 110 4.5e-6 at
+/// l_max 20.
 #[test]
 fn deformed_worldtube_radiates_no_news() {
     let lmax = super::cli::DEFAULT_L_MAX;
