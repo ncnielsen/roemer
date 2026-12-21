@@ -120,3 +120,30 @@ something else.
 (−1.3e-5, +2.8e-5, −5.8e-5 within 20 %), and it comes from the per-step filter of the angular coordinates x^A, which
 changes ω̂ = ½√(|d̂|² − |ĉ|²) outside the formula for ∂_û ω̂ in ∂_û R̂/R̂: a run with that filter off (J and ů still
 filtered; a temporary patch, not committed) removes more than 80 % of the J⁽¹⁾ part.
+
+### The split and the x^A filter: cause found
+Averages over û in [80, 150], r = 30, stage 0 record:
+
+| run | N − ∂_ů h (2,0) / (4,0) / (6,0) | J⁽¹⁾ part | with e^{−2β} ð̄ð̄ e^{2β} |
+|---|---|---|---|
+| current code | −2.8e-5 / +8.3e-5 / −1.3e-4 | −9.6e-6 / +3.9e-5 / −5.8e-5 | −1.3e-5 / +2.8e-5 / −5.8e-5 |
+| x^A not filtered (temporary patch) | −3.9e-5 / +6.4e-5 / −7.3e-5 | +0.9e-6 / −1.9e-6 / −3.7e-6 | −2.0e-5 / +0.4e-5 / −2.1e-5 |
+
+The J⁽¹⁾ part equals the remainder within 40 % and the x^A filter is its cause: without it 90–95 % of the J⁽¹⁾ part
+is gone (predicted > 80 %). What is left with the alternative angular term is the part of ů: the inertial time is
+filtered every step too, so ∂_û ů is the filtered e^{2β}, while the news differentiates the unfiltered one (and with
+2ð̄ð̄β + 4(ð̄β)² also the aliasing of the product rule).
+
+**The cause of the M0 failure:** the whole-state filter (21 Dec, plan_cce_gate.md section 9) filters J, the angular
+coordinates x^A and the inertial time ů after every step, but the news formula assumes the unfiltered evolution of x^A
+(through ∂_û ω̂ in ∂_û R̂/R̂) and of ů (through ð̄ð̄ e^{2β}); with the binary's high-l content at r = 30 the filtered parts
+are not small, so h (which follows the filtered state) and N drift apart, in the m = 0 modes, where nothing
+oscillates to average it out. r = 50 has less high-l content (the M0 failure is 0.4 % there).
+
+**The fix (prediction before the runs):** filter only J, as the stability of section 9 needs (the frozen modes were
+J's); leave x^A and ů unfiltered (ů does not act back on the evolution at all; x^A's high modes follow U⁽⁰⁾, nothing
+freezes them); and take the news' angular term as e^{−2β} ð̄ð̄ e^{2β}, the exact ∂_ů of the strain's ð̄ð̄ů term on the
+grid (equal to 2ð̄ð̄β + 4(ð̄β)² in the continuum). Predictions: the per-point mismatch at r = 30 falls below 3e-6 in
+(2,0), (4,0), (6,0) (from −2.8e-5, +8.3e-5, −1.3e-4); a new known-answer test of the per-point consistency fails
+before and passes after; all CCE tests stay green (the stability test of section 9 included). Whether the binary's
+slow m = 0 drift in h and N itself goes away is not predicted: the judging extraction shows it.
