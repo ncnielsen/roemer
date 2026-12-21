@@ -33,3 +33,23 @@ still fails then, 0.12 claims memory from r = 50 only and says why.
    factor 1/sqrt((l-1)l(l+1)(l+2))), plus a balance-law report (Delta h, Delta of the integral of N, Delta J_E) over a window
    about the news peak. Tests: the reference's numbers reproduced (Delta J_E,20 = 0.06234, residual -1.1 %).
 3. The judging run (new extraction, both worldtubes), the marks above, a film if it makes sense (D40), a website note.
+
+## Step 1: the r = 30 inconsistency (working log; predictions are written and committed before each run)
+
+### What the stage A outputs show (read-only, 05:45)
+Per mode, h − ∫N du over the whole record: at r = 30 it drifts in the m = 0 modes only, nearly linearly from u ≈ 60:
+(2,0) +0.0098, (4,0) −0.053 by u = 300; (2,2), (2,1), (3,0) stay below 0.003. At r = 50: (2,0) +0.0006, (4,0) −0.0028.
+Behind it, both h and N carry a large slow drift in the even-l, m = 0 modes at r = 30: h40 grows to +0.12 and h60 to
+−0.27 by u = 320 (N40 ≈ +1e-3 and N60 ≈ −1.7e-3 long after the ringdown), against a total change of 0.0015 in the
+reference's h40. N falls 20–30 % short of dh/du in those modes. r = 50 has the same kind of drift, smaller (h40 −0.078,
+h60 −0.016), with N and dh/du agreeing within 2 %. So the M0 failure at r = 30 is one face of a spurious axisymmetric
+drift, not a defect of the (2,0) mode alone.
+
+### Candidate A: a spinning (Kerr) worldtube. Prediction before the run
+The binary's spacetime carries angular momentum about z (orbital, then the remnant's spin a ≈ 0.69); no known-answer
+test so far has any (Schwarzschild, off-centre, bouncing, Teukolsky, linearised Bondi–Sachs). SpECTRE's analytic
+`KerrSchild` worldtube (Kerr in Kerr–Schild coordinates) must give zero news and a constant h. New diagnostic: Kerr,
+M = 1, a = 0.7 along z, R = 20, l_max 12, 12 radial points, du 0.2, u = 0 … 100. **Prediction:** max |N| over u ≥ 20
+is above 1e-5 and h40 (or h20) changes linearly over [40, 100] by more than 1e-3, while a = 0 stays below both; if
+Kerr is clean (news < 1e-5, h constant within 1e-4) the spin is not the cause and the next candidates are the record at
+r = 30 (refinement level, Cauchy gauge) and the per-point time interpolation.
