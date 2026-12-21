@@ -1,4 +1,4 @@
-//! Neutrino leakage on the GPU (roadmap 0.10): the kernels of `numerical_relativity::hydro::neutrinos` (`leakage.cu`),
+//! Neutrino leakage on the GPU: the kernels of `numerical_relativity::hydro::neutrinos` (`leakage.cu`),
 //! compiled after `fluid.cu` and `fluid_cells.cu` and used by [`crate::fluid_tree::GpuFluidTree`]: the opacities,
 //! the optical-depth sweeps and the sources of every box, with the processor's operations in the processor's order,
 //! so that the evolution equals the processor's bit for bit. The rates' constants come from

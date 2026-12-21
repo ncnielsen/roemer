@@ -1,4 +1,4 @@
-//! 3D output for visualisation (roadmap 7h): the `fields` observer of format-2 run files, written as XDMF + HDF5,
+//! 3D output for visualisation: the `fields` observer of run files, written as XDMF + HDF5,
 //! which ParaView and VisIt open directly.
 //!
 //! For a run `<name>` and an observer series `<series>` (`fields`, or `fields_<k>` when there are several):

@@ -1,4 +1,4 @@
-//! The ultra-relativistic perfect fluid p = ρ/3 (radiation) on a periodic grid (roadmap 7g).
+//! The ultra-relativistic perfect fluid p = ρ/3 (radiation) on a periodic grid.
 //!
 //! As in Ning, Zeng, Cai & Wang 2026 (Letter arXiv:2612.13329, Supplemental Material Eqs. S4–S13; companion
 //! arXiv:2612.13345, Eqs. 7–12 and Appendix A): the fluid has no rest-mass density, its Eulerian projections are

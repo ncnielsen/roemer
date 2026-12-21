@@ -12,8 +12,13 @@ All notable changes are recorded here. The format follows
   in the volume, as XDMF and HDF5 files (`spacetime::cosmology::fields`). Processor and GPU write the same files byte
   for byte (GF36, emulated), and no other output changes. Film run file
   `studies/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml`.
+- **Superradiance round a spinning black hole, experimental** (`fields::superradiance`, program
+  `gpu/examples/superradiance.rs`): a Proca test field on a fixed Kerr background, with excision along the ingoing null
+  direction. Not validated: the growth rate at spin 0.99M, Mμ = 0.4 is 7.3 % below Dolan 2018 (Table I), missing the
+  5 % mark, while the frequency agrees to 0.002 %; on a finer grid the constraint grows near the excision surface
+  (the surface's closure). Data and commands in `benchmarks/superradiance/`; the guide's Proca chapter has the numbers.
 
-## [0.11.0] — 2026-12-21
+## [0.11.0] — 2026-12-20
 
 Einstein's equations in the generalized harmonic formulation with excised black holes, a theory beyond general
 relativity (scalar–Gauss–Bonnet gravity), and an expanding radiation-filled universe with its gravitational waves. Each
@@ -64,7 +69,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   | `fluid`, `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_scheme`, `fluid_options`, `fluid_budget`, `eos`, `mhd`, `m1`, `neutrinos`, `tracers`, `failure` | `hydro::…` |
   | `maxwell`, `complex_scalar`, `proca` | `fields::…` |
   | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `poisson`, `multigrid` | `initial_data::…` |
-  | `initial_data::{solve_with_momentum, solve_with_momentum_using, solve_time_symmetric, conformal_energy_density, MomentumData, TimeSymmetricData}` | `initial_data::einstein_maxwell::…` (the old paths still resolve) |
+  | `initial_data::{solve_with_momentum, solve_with_momentum_using, solve_time_symmetric, conformal_energy_density, MomentumData, TimeSymmetricData}` | `initial_data::einstein_maxwell::…` |
   | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` | `analysis::…` |
   | `runfile`, `runner`, `registry`, `checkpoint`, `simulation`, `output`, `extension` | `run::…` |
   | `refinement_tree::Criterion`, `refinement_tree::Shift` | `mesh::refinement_tree::{RefineCriterion, BoxMove}` |
@@ -72,6 +77,21 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   | `lorene::Sample`, `xcts::ScalarField` | `initial_data::lorene::ImportedPoint`, `initial_data::xcts::ScalarFn` |
 
 - **Python:** run your scripts under 0.10 with `python -W error::DeprecationWarning`; what passes there runs with 0.11.
+- **Run files of format 2**, if you edit them: `roemer upgrade FILE...` rewrites them. Every key that moves (the guide no longer lists them):
+
+  | Format 2 | Format 3 |
+  |---|---|
+  | `[gauge] scheme` | `[evolution] formulation` |
+  | `[gauge] kappa1`, `kappa2` | `[evolution.damping] kappa1`, `kappa2` |
+  | `[gauge] initial_lapse` (`"one"`, `"pre-collapsed"`) and `[initial_data] initial_gauge` (`"xcts"`, `"lorene"`, `"fuka"` or `"standard"`) | one key, `[gauge] initial`: `"one"`, `"pre-collapsed"` or `"from-data"` (the data's lapse and shift; the default of xcts, lorene and fuka) |
+  | `[initial_data] rho_atm` (tov, stars, lorene, fuka), `[initial_data.star] rho_atm` (the XCTS star) | `[fluid.atmosphere] rho_atm` |
+  | `[grid] adaptive = true`, `regrid_every`, `regrid_from`, `criterion`, `threshold`, `buffer`, `min_box`, `max_box`, `max_boxes`, `efficiency`, `puncture_points` | the table `[grid.adaptive]` (its presence turns adaptive refinement on) with `every`, `from` and the other keys under their names |
+  | `[grid] chains_from`, `chain_points`, `common_points` | `[grid.chains] from`, `points`, `common_points` |
+  | `[initial_data] velocity` (tov) | `[initial_data] radial_velocity` |
+  | `[[initial_data.black_hole]]` (xcts) | `[[initial_data.puncture]]`, as for `kind = "punctures"` |
+  | `[evolution] device` | `[device] kind` |
+  | `[evolution] fluid_excision_lapse` (the name of 0.7 and 0.8) | `[fluid] excision_lapse` |
+
 - **The numbers of 0.10 for a refined fluid run** in which the fall-back's last step acts cannot be had with 0.11. `[fluid]
   prolongation = "minmod"` is the same in both.
 
@@ -107,7 +127,8 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   fall-back (see Fixed). What falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
 - **What ran on a real card, and what did not.** On an RTX 4090 a development build (git 52fe2fb) passed the generalized harmonic and
-  cosmology tests (GH1–GH4, GF31–GF33). The release's whole GPU suite, with the new fall-back (GF34): **TODO-CARD11**. None of the new kernels (`gh.cu`, `sgb.cu`,
+  cosmology tests (GH1–GH4, GF31–GF33). The release's whole GPU suite, with the new fall-back (GF34): passed, 111 of 111 tests, the golden
+  runs 19 of 19 (20 December 2026, git b9208f8; only texts and comments have changed since); the release integration test 17 of 17, log `benchmarks/regression/logs/release_0.11.0.log`). None of the new kernels (`gh.cu`, `sgb.cu`,
   `cosmology.cu`) has run on an AMD card. The fall-back's last step has no test on AMD either.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files.** Use the program `roemer`; `nr.load`
   reads its output.

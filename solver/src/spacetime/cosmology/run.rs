@@ -1,4 +1,4 @@
-//! Cosmological run files (roadmap 7g, release 0.11): `[initial_data] kind = "curvature_perturbation"` (the papers'
+//! Cosmological run files: `[initial_data] kind = "curvature_perturbation"` (the papers'
 //! Gaussian ζ) or `"flrw"` (the homogeneous universe), evolved by the system `cosmology` of the one run loop
 //! ([`crate::run::drive`]).
 //!

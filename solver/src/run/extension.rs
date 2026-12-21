@@ -1,7 +1,7 @@
-//! Extensions: how a crate adds to `roemer` without changing it (roadmap 6x-g): a study's experiment, new
+//! Extensions: how a crate adds to `roemer` without changing it: a study's experiment, new
 //! physics, an importer of initial data, observers, private research code.
 //!
-//! The package reads format-2 run files itself. A study that needs more (its own run-file format, its own
+//! The software reads format-3 run files itself. A study that needs more (its own run-file format, its own
 //! runner and measurements) implements [`Extension`] in its crate; a program is then built with the extensions
 //! it wants, so the general tool installs without any study:
 //!
@@ -12,7 +12,7 @@
 //! }
 //! ```
 //!
-//! Since 0.10 an extension can also add pieces to the package's own format-2 run files through the registry
+//! An extension can also add pieces to the software's own format-3 run files through the registry
 //! ([`Extension::register`], [`crate::run::registry`]): an initial-data kind, a top-level table that sets up physics (the
 //! matter on the boxes), an observer. `roemer extensions` lists them.
 //!

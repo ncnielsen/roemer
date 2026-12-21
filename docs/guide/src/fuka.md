@@ -1,15 +1,15 @@
 # Binary neutron stars: importing FUKA data
 
-*Since release 0.10, on the processor and the GPU. The exporter, `tools/fuka-export`, builds against FUKA 3.0's
-exporter-only library (a release candidate when 0.10 was made) and against FUKA 2.4.5. The frontier study's coarse
+*On the processor and the GPU. The exporter, `tools/fuka-export`, builds against FUKA 3.0's
+exporter-only library and against FUKA 2.4.5. The frontier study's coarse
 run (`studies/frontier-bns`) starts from FUKA 3.0 data at resolution 11 with a nuclear table; that run missed two of
-its five criteria (see [Known limitations of release 0.10](validation.md#known-limitations-of-release-010)).*
+its five criteria (see [The magnetised merger](validation.md#known-limitations-of-release-010)).*
 
 [FUKA](https://github.com/FUKA-ID/fuka) (Frankfurt University/KADATH; Papenfort, Tootle, Grandclément, Most and
 Rezzolla 2021, [arXiv:2103.09911](https://arxiv.org/abs/2103.09911)) computes initial data for binaries of neutron
 stars and black holes. It solves the extended conformal thin-sandwich equations with the KADATH spectral library.
 Unlike LORENE's published binaries, FUKA makes the data you ask for: any masses, spins, separation, and an
-equation of state from a polytrope up to a stellarcollapse.org table. The 0.10 frontier study (Wen et al. 2026,
+equation of state from a polytrope up to a stellarcollapse.org table. The frontier study (Wen et al. 2026,
 model 0000: 1.35 + 1.35 M☉, 45 km, the APRLDP table at T = 0.01 MeV in β-equilibrium) starts from FUKA data.
 
 The import works exactly like [LORENE's](lorene.md), with FUKA's exporter in LORENE's place.
@@ -226,9 +226,9 @@ exporter (`fuka::tests::reads_a_synthetic_fuka_binary`). A binary off the x axis
 `comy` = 0.7, `com` = 0.4) is found at the run file's centres, its centres map onto Kadath's x axis and its origin
 onto Kadath's (−com, comy); the same header stated as 2.x is refused, and a 2.4.5-format file with 2.x's centres is
 read (`fuka::tests::fuka_origin_follows_the_exporter_version`). On the GPU (emulated without a card) the same binary with
-chains that follow the stars equals the processor bit for bit, straight and resumed (GR32). The import was first
-written with a synthetic stellarcollapse table: there the comparison found 10⁻¹⁴ in the pressure and nothing in ε
-and Y_e, a `T_beta` different from the cold slice was refused, and the run matched `kind = "stars"` with the table
+chains that follow the stars equals the processor bit for bit, straight and resumed (GR32). With a synthetic
+stellarcollapse table the comparison finds 10⁻¹⁴ in the pressure and nothing in ε
+and Y_e, a `T_beta` different from the cold slice is refused, and the run matches `kind = "stars"` with the table
 to 2 × 10⁻¹⁴.
 
 The first real FUKA data (16 December 2026): our own FUKA Γ = 2 binary (the benchmark's, resolution 9), exported to

@@ -1,4 +1,4 @@
-//! A Gaussian random curvature perturbation ζ(x) on the periodic lattice (roadmap 7g), and the 3D FFT.
+//! A Gaussian random curvature perturbation ζ(x) on the periodic lattice, and the 3D FFT.
 //!
 //! Spectrum (Letter arXiv:2612.13329, Eq. 1; companion Eq. 14): the lognormal 𝒫_ζ(k) = A_ζ/(√(2π) σ)
 //! exp[−ln²(k/k⋆)/(2σ²)], with A_ζ = ∫𝒫_ζ d ln k. Conventions (Letter SM Eq. S14, companion Eq. 13):
@@ -14,7 +14,7 @@
 //! of their common modes (a resolution study sees the same field), and the scan over A_ζ at fixed seed scales one
 //! realization by √A_ζ, as the papers do.
 //!
-//! FFT: `rustfft` (pure Rust, chosen for 0.11: no C library, any N), applied along z, y and x.
+//! FFT: `rustfft` (pure Rust: no C library, any N), applied along z, y and x.
 
 use rustfft::num_complex::Complex64;
 use std::f64::consts::PI;

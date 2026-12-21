@@ -1,10 +1,7 @@
-//! Readers of the checkpoint formats before 0.10 (0.10 step 1, C1.3; design `design_0.10_step1.md`, section 3,
-//! "Migration"): NRCKPT02–05 (vacuum runs), NRCKFL01 (stars on one level), NRCKFT01 (refined fluid runs) and the
+//! Readers of the checkpoint formats of 0.9 and before: NRCKPT02–05 (vacuum runs), NRCKFL01 (stars on one level), NRCKFT01 (refined fluid runs) and the
 //! version-3 checkpoint of [`crate::run::simulation::Simulation`], each turned into the in-memory
-//! [`Checkpoint`] of the 0.10 container.
-//!
-//! **Not yet used by any runner**: C2 resumes old checkpoints through these readers (and keeps a copy of the old
-//! file as `<name>.ckpt.v09`). The old formats carry no lengths for everything, so the runner formats need the run
+//! [`Checkpoint`] of the container ([`super`]). [`crate::run::resume::open`] resumes through these readers and keeps a
+//! copy of the file as `<name>.ckpt.v09`. These formats carry no lengths for everything, so the runner formats need the run
 //! file they belong to (its observers' kinds; for NRCKPT02/03 its levels' sizes; for NRCKFL01 its time step).
 //!
 //! ## What a converted checkpoint holds

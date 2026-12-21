@@ -12,6 +12,8 @@ Niels Christian Nielsen, the sole author; call him "the Author" in study texts.
   time goes to `cargo build` and tests.
 - **Every study has its own website page, and every study and benchmark at least one film where it makes sense** (D39,
   D40): give their run files a `fields` observer before the first run. The laptop session renders films and writes pages.
+- **Documentation describes the present** (D41): no old names or version history in the guide, READMEs or crate docs; changes go in
+  the changelog, with exact old-to-new lists.
 - **Questions to the Author go through the main session** (the Author, 20 Dec 2026). Do not ask the Author in your own
   session, and do not wait there for a yes. Post the question in `coordination.md` with "QUESTION FOR THE AUTHOR", the
   options, your recommendation, and what is blocked until the answer; go on with other work. The main session asks and

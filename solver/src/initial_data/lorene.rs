@@ -1,4 +1,4 @@
-//! Binary-neutron-star initial data imported from LORENE (roadmap 5g): `[initial_data] kind = "lorene"`.
+//! Binary-neutron-star initial data imported from LORENE: `[initial_data] kind = "lorene"`.
 //!
 //! LORENE (Gourgoulhon et al., <https://lorene.obspm.fr>) keeps its solutions as spectral coefficients on its
 //! own multi-domain grids; its `Bin_NS` export class evaluates them at any Cartesian points. The software does

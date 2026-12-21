@@ -1,11 +1,15 @@
-//! Black-hole excision (roadmap 2n): the points inside a sphere within the apparent horizon are not evolved.
+//! Black-hole excision: the points inside a sphere within the apparent horizon are not evolved.
 //!
 //! Every point carries an availability code ([`super::stencils`]): per axis how many evolved points lie on each
 //! side (up to 3). Two treatments of the evolved points next to the sphere (those without two evolved points on
 //! both sides along some axis):
 //!
 //! - **simple excision** (the default; Alcubierre & Brügmann 2001, PRD 63, 104006, gr-qc/0008067, Sec. III): their
-//!   time derivatives are copied from the first point with centred stencils along their outward diagonal;
+//!   time derivatives are copied from the first point with centred stencils along their outward diagonal. Next to a
+//!   spinning hole's spheroid they are copied along Kerr's ingoing null direction instead ([`Excision::upstream`]): the light cones
+//!   lean along it, and at spin 0.99M, r = 0.9M, signals travel both ways along the diagonal of 69 % of these points
+//!   (exponential growth at h = 0.03M, which the null direction removed; 16 % are left, within about 30° of the poles, where 2H is barely
+//!   above 1 and the rounding to a grid direction spoils it by up to 0.1);
 //! - **one-sided differences**: fourth-order biased or one-sided stencils that do not reach into the sphere.
 //!   Inside the horizon every characteristic leaves through the excision surface *along its normal* (Pretorius 2005,
 //!   East & Ripley 2021, Sec. III C), but a one-sided stencil along a grid axis also needs both characteristic speeds
@@ -23,11 +27,62 @@
 
 use super::stencils::{ACTIVE, FULL};
 
-/// The excised sphere, in global coordinates.
+/// The excised region, in global coordinates: a sphere, or for `spin` ≠ 0 the spheroid on which Kerr's radial coordinate
+/// is `radius`, (x² + y²)/(radius² + spin²) + z²/radius² < 1 about the centre (in Kerr–Schild coordinates the horizon is the
+/// spheroid of radius M + √(M² − spin²), the ring singularity the one of radius 0: near spin M no sphere fits between them).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Excision {
     pub centre: [f64; 3],
     pub radius: f64,
+    /// J/M of the spheroid, the axis along z; 0: a sphere.
+    pub spin: f64,
+}
+
+impl Excision {
+    pub fn sphere(centre: [f64; 3], radius: f64) -> Self {
+        Self { centre, radius, spin: 0.0 }
+    }
+    /// The surface on which Kerr's radial coordinate is `radius`.
+    pub fn spheroid(centre: [f64; 3], radius: f64, spin: f64) -> Self {
+        Self { centre, radius, spin }
+    }
+    /// The largest distance of the surface from the centre.
+    pub fn reach(&self) -> f64 {
+        if self.spin == 0.0 { self.radius } else { (self.radius * self.radius + self.spin * self.spin).sqrt() }
+    }
+    /// For a spinning hole: the grid direction (one of 26) nearest to minus the spatial part of Kerr's ingoing null vector at x in Kerr–Schild
+    /// coordinates, l = ((r x + a y)/(r² + a²), (r y − a x)/(r² + a²), z/r): where what reaches x comes from. Signals travel one way along a
+    /// direction s if 2H (l·s)² > 1; the angle to the nearest grid direction is at most 27.4°, so this holds wherever 2H > 1.27
+    /// (not near the poles of a hole close to spin M, where 2H is about 1 between the horizons). None for a sphere.
+    pub fn upstream(&self, x: [f64; 3]) -> Option<[i64; 3]> {
+        if self.spin == 0.0 {
+            return None;
+        }
+        let (a, d): (f64, [f64; 3]) = (self.spin, std::array::from_fn(|q| x[q] - self.centre[q]));
+        let b = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - a * a;
+        let r = (0.5 * b + (0.25 * b * b + a * a * d[2] * d[2]).sqrt()).sqrt();
+        let w = r * r + a * a;
+        let l = [(r * d[0] + a * d[1]) / w, (r * d[1] - a * d[0]) / w, d[2] / r];
+        let (mut best, mut s) = (f64::NEG_INFINITY, [0i64; 3]);
+        for j in (0..27i64).filter(|j| *j != 13) {
+            let t = [j / 9 - 1, (j / 3) % 3 - 1, j % 3 - 1];
+            let c = (0..3).map(|q| t[q] as f64 * l[q]).sum::<f64>() / ((t[0] * t[0] + t[1] * t[1] + t[2] * t[2]) as f64).sqrt();
+            if c > best {
+                (best, s) = (c, t);
+            }
+        }
+        Some(s)
+    }
+    /// Whether x is excised.
+    pub fn contains(&self, x: [f64; 3]) -> bool {
+        let d = [x[0] - self.centre[0], x[1] - self.centre[1], x[2] - self.centre[2]];
+        let r2 = self.radius * self.radius;
+        if self.spin == 0.0 {
+            d[0].powi(2) + d[1].powi(2) + d[2].powi(2) < r2
+        } else {
+            (d[0] * d[0] + d[1] * d[1]) / (r2 + self.spin * self.spin) + d[2] * d[2] / r2 < 1.0
+        }
+    }
 }
 
 /// What the mask of a grid needs to know about it.
@@ -56,9 +111,7 @@ pub fn mask(geo: &Geometry, ex: &Excision, band: usize) -> Result<Vec<u32>, Stri
     let active: Vec<bool> = (0..geo.npts())
         .map(|p| {
             let (ix, iy, iz) = (p / (ny * nz), (p / nz) % ny, p % nz);
-            let x = geo.point(ix, iy, iz);
-            let r2 = (x[0] - ex.centre[0]).powi(2) + (x[1] - ex.centre[1]).powi(2) + (x[2] - ex.centre[2]).powi(2);
-            r2 >= ex.radius * ex.radius
+            !ex.contains(geo.point(ix, iy, iz))
         })
         .collect();
     let mut codes = vec![FULL; geo.npts()];
@@ -144,7 +197,8 @@ pub fn refills(geo: &Geometry, ex: &Excision, codes: &[u32]) -> Vec<Refill> {
         let x = geo.point(idx[0], idx[1], idx[2]);
         let d = [x[0] - ex.centre[0], x[1] - ex.centre[1], x[2] - ex.centre[2]];
         let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-        if r <= ex.radius - depth {
+        // (a spheroid: every excised point with sources within reach)
+        if ex.spin == 0.0 && r <= ex.radius - depth {
             continue;
         }
         let mut a = 0;
@@ -181,3 +235,7 @@ pub fn apply_refills(data: &mut [f64], stride: usize, refills: &[Refill]) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "excision_tests.rs"]
+mod tests;

@@ -1,9 +1,9 @@
-//! Neutrino leakage (roadmap 0.10): the energy and lepton number neutrinos carry out of hot, dense matter, as
+//! Neutrino leakage: the energy and lepton number neutrinos carry out of hot, dense matter, as
 //! sources of the fluid's equations, for three species: electron neutrinos ν_e, electron antineutrinos ν̄_e and
 //! one heavy-lepton species ν_x standing for each of ν_μ, ν̄_μ, ν_τ, ν̄_τ (the matter loses four times its energy).
-//! It is the source layer the 0.10 frontier study needs and the M1 transport will build on.
+//! The M1 transport ([`crate::hydro::m1`]) takes its opacities and emission rates from this layer.
 //!
-//! **Which scheme, and why.** The 0.10 reference study (Wen et al. 2026, arXiv:2605.30548, sec. II) evolves
+//! **Which scheme, and why.** The frontier study's reference (Wen et al. 2026, arXiv:2605.30548, sec. II) evolves
 //! neutrinos with THC_M1 (Radice et al. 2022, arXiv:2111.14858) next to IllinoisGRMHD, its weak rates from THC's
 //! WeakRates library, which cites Galeazzi et al. 2013 (Phys. Rev. D 88, 064009, arXiv:1306.4953) and Radice et al.
 //! 2016 (MNRAS 460, 3255, arXiv:1601.02426). Both are gray leakage schemes that "follow very closely" Ruffert,

@@ -1,4 +1,4 @@
-//! The cell-centred relativistic fluid of refined runs (roadmap 5f): the Valencia equations of
+//! The cell-centred relativistic fluid of refined runs: the Valencia equations of
 //! [`crate::hydro::fluid3d`] on the *cells* of a refinement box, the spacetime staying on its points.
 //!
 //! Why cells. A fluid evolved by finite volumes stays conserved across refinement levels only when every coarse

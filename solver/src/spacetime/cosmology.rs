@@ -1,4 +1,4 @@
-//! Cosmology in full general relativity (roadmap 7g, release 0.11): a radiation-dominated universe on a periodic
+//! Cosmology in full general relativity: a radiation-dominated universe on a periodic
 //! box, the scalar-induced gravitational waves of a Gaussian curvature perturbation, as in Ning, Zeng, Cai & Wang
 //! 2026 (Letter arXiv:2612.13329 with its Supplemental Material; companion arXiv:2612.13345).
 //!

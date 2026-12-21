@@ -1,4 +1,4 @@
-//! Fluids with mesh refinement (roadmap 5f): the cell-centred fluid of [`crate::hydro::fluid_cells`] on every box of a
+//! Fluids with mesh refinement: the cell-centred fluid of [`crate::hydro::fluid_cells`] on every box of a
 //! [`RefinedTree`], coupled to the spacetime on that box as on one level, with Berger–Oliger sub-cycling.
 //!
 //! **Stepping.** Every box takes one step of the coupled system (Z4c on its points, the fluid on its cells) by

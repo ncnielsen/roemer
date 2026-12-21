@@ -1,9 +1,6 @@
-//! Checkpoint identity, version 2 (0.10 step 1, C1.2; design `design_0.10_step1.md`, section 3, "Header"):
+//! Checkpoint identity, version 2, the one written into checkpoints:
 //! explicit canonical text per part of the run file, written by functions of this module rather than by `Debug`
-//! (cleanup B2), so that a type's `Debug` can change without invalidating checkpoints.
-//!
-//! **Not yet used by any runner**: the 0.9 run loops write version 1 ([`super::identity_v1`]) until C2 moves them
-//! onto the one loop and the new container.
+//! so that a type's `Debug` can change without invalidating checkpoints.
 //!
 //! The parts, each a list of `key = value` lines in a fixed order under `[section]` headings:
 //! - **state**: what defines the evolved state and its layout: `[grid]`, `[initial_data]`, the formulation (`[gauge]
@@ -14,9 +11,9 @@
 //! - **observers**: one line per `[[observe]]` (kind, every, its keys sorted, typed). Resume needs them equal; a
 //!   branch carries observers over by their text.
 //! - **inputs**: every external file the run reads (LORENE's or FUKA's values) with its path, size and SHA-256, and for LORENE
-//!   the data set's Γ and K (finding 1.14): a changed file refuses resume and branch, naming it.
+//!   the data set's Γ and K: a changed file refuses resume and branch, naming it.
 //!
-//! The device is not part of the identity (interface review A3): a checkpoint resumes on either.
+//! The device is not part of the identity: a checkpoint resumes on either.
 //!
 //! Numbers are written with Rust's shortest exact form (`{:?}` of an f64, which reads back to the same bits), text
 //! values quoted with escapes, so the text is canonical: equal run files give equal text, and different values

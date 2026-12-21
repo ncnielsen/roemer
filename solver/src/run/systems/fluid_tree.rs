@@ -1,4 +1,4 @@
-//! `FluidTree`: stars on refinement boxes (the cell-centred fluid on every box, [`FluidTree`]; roadmap 5f), coupled to
+//! `FluidTree`: stars on refinement boxes (the cell-centred fluid on every box, [`FluidTree`]), coupled to
 //! Z4c or on the fixed spacetime, on the processor or through a GPU [`RefinedFluidStepper`].
 //!
 //! Observers: `constraints`, `adm`, `fluid` (the first one also writes the rest-mass budget's rows,
@@ -15,9 +15,9 @@
 //! `controller/excision` (version 2: the radius and the centre; version 1, from a 0.9 file: the radius);
 //! `controller/horizon_centres` (x y z per observer); `controller/budget` (bytes: the counters and rest mass of the
 //! budget's last row); `observer/<i>/<kind>`: `next, horizon radius`, then a tracer observer's state.
-//! The control state 0.9 kept in output attributes (`horizon_centres`, `excision_radius`, `branch_t0`,
-//! `fluid_budget_pending`) is read from those only for 0.9 checkpoints; the attributes `horizon_centres` and
-//! `excision_radius` are still written, for people.
+//! The control state that 0.9 checkpoints keep in output attributes (`horizon_centres`, `excision_radius`, `branch_t0`,
+//! `fluid_budget_pending`) is read from there; the attributes `horizon_centres` and
+//! `excision_radius` are written as well, for people.
 
 use super::point_star::Tracers;
 use super::tree;

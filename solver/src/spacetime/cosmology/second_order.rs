@@ -1,4 +1,4 @@
-//! The realization-matched second-order reference (roadmap 7g): the induced tensor on the FLRW background.
+//! The realization-matched second-order reference: the induced tensor on the FLRW background.
 //!
 //! Letter arXiv:2612.13329, SM Sec. II (companion arXiv:2612.13345, Eqs. 24–26): in Newtonian gauge,
 //! ds² = −a²(1 + 2Φ)dτ² + a²[(1 − 2Φ)δ_ij + h_ij]dx^i dx^j (S18), with ′ = d/dτ and ℋ = ℋ_ref = 1/τ,

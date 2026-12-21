@@ -288,7 +288,7 @@ pub(super) fn run_black_hole_full(ks: KerrSchild, half: f64, h: f64, r_ex: f64, 
         g.set_copy_reach(3).unwrap();
         g.set_shift_term(true);
     }
-    g.set_excision(Some(Excision { centre: ks.centre(0.0), radius: r_ex })).unwrap();
+    g.set_excision(Some(Excision::sphere(ks.centre(0.0), r_ex))).unwrap();
     let p = GhParams { gamma0, velocity: ks.velocity, ..GhParams::default() };
     let dt = 0.25 * h;
     let steps = (t_end / dt).round() as usize;
@@ -314,7 +314,7 @@ pub(super) fn run_black_hole_full(ks: KerrSchild, half: f64, h: f64, r_ex: f64, 
         let t0 = s as f64 * dt;
         g.step_rk4_with(dt, &p, eps_ko, |g, frac| if moving { band(g, t0 + frac * dt) });
         if moving {
-            g.set_excision(Some(Excision { centre: ks.centre(t0 + dt), radius: r_ex })).unwrap();
+            g.set_excision(Some(Excision::sphere(ks.centre(t0 + dt), r_ex))).unwrap();
         }
         if s % 20 == 19 {
             let c = g.constraint_rms(&p, outside(ks.centre(t0 + dt)));

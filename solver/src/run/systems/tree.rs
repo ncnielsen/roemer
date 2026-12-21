@@ -1,5 +1,5 @@
 //! The checkpoint sections of a refinement tree, shared by the vacuum and the fluid trees (the layout of
-//! [`crate::run::checkpoint::legacy`], so that a 0.9 checkpoint and a 0.10 one restore the same way).
+//! [`crate::run::checkpoint::legacy`], so that a checkpoint of 0.9 restores the same way).
 //!
 //! `tree.layout` (bytes: per level per box the points per side, origin and parent, [`legacy::layout`]),
 //! `tree.fields` (every box's values, level by level), `tree.older` (the boxes' earlier states that exist, same

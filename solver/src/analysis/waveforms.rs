@@ -1,4 +1,4 @@
-//! Waveforms (roadmap 2j): the (l, m) modes of Ψ₄ on extraction spheres, their extrapolation to infinity,
+//! Waveforms: the (l, m) modes of Ψ₄ on extraction spheres, their extrapolation to infinity,
 //! the strain, and the radiated energy and momentum from the modes.
 //!
 //! **Modes.** ψ_lm(t, r) = ∮ Ψ₄ conj(₋₂Y_lm) dΩ ([`crate::analysis::psi4::psi4_mode`]), recorded by the run-file

@@ -1,11 +1,11 @@
-//! The crate's error type (interface review B5): one [`Error`] for the public functions, with a variant per kind
+//! The crate's error type: one [`Error`] for the public functions, with a variant per kind
 //! of problem, so that a program (or the Python interface) can tell a bad run file from initial data that cannot
 //! be set up, a checkpoint that cannot be resumed, a GPU that cannot be used or a run that failed while evolving.
 //!
-//! - **The text is unchanged:** every variant holds its whole message, and `Display` prints exactly it; the
-//!   messages are those of the `String` errors before 0.10 (outputs' `result` attributes and logs depend on them).
+//! - **The text:** every variant holds its whole message, and `Display` prints exactly it (outputs' `result`
+//!   attributes and logs depend on that).
 //! - **Kinds by origin:** the run loop, the run-file reader, the registry, the checkpoint code, the initial-data
-//!   solvers and the GPU backend say what kind their errors are. Code that still returns `String` converts through
+//!   solvers and the GPU backend say what kind their errors are. Code that returns `String` converts through
 //!   [`Error::Other`] (`From<String>`), and an [`Error`] passed through such code becomes its text
 //!   (`From<Error> for String`), losing its kind; [`Error::or_kind`] gives a kind to errors that have none.
 //! - **Failures in a box:** [`Error::Numerics`] names the box `(level, index)` where a step failed, when known

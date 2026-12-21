@@ -1,4 +1,4 @@
-//! Higher-order numerics for the relativistic fluid (roadmap 5d): the reconstruction of the primitive variables to
+//! Higher-order numerics for the relativistic fluid: the reconstruction of the primitive variables to
 //! the cell faces, the Riemann solver at a face, and a positivity-preserving limiter of the face fluxes. Shared by
 //! the one-level fluid ([`crate::hydro::fluid3d::Fluid3d`]) and the cell-centred fluid of refined runs
 //! ([`crate::hydro::fluid_cells::CellFluid`]); the GPU kernels (`fluid.cu`) repeat every function here with the same

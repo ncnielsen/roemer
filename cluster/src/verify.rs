@@ -1,9 +1,9 @@
-//! Verification by duplicates (roadmap 3y-5): the outputs of one job run on two workers, compared value by
+//! Verification by duplicates: the outputs of one job run on two workers, compared value by
 //! value. Compared are the HDF5 output files (`*.h5`, run-file format 2: one group per series, one float64
 //! dataset per column) and the CSV files (`*.csv`, `*.csv.partial`) anywhere in the two result folders, except in
 //! `checkpoints/` folders. Columns that hold wall-clock times (`seconds`, `*wall*`, `*elapsed*`) are skipped.
 //!
-//! The rule: on one platform the package's results are identical bit for bit, so any difference there is an
+//! The rule: on one platform the software's results are identical bit for bit, so any difference there is an
 //! error. Between platforms (Linux and Windows) the maths library can differ in the last bits of the initial
 //! data; such differences are reported as "round-off" (not an error of the run) while every difference stays
 //! below `tolerance` times the largest magnitude in its column.

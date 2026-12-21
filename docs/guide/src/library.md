@@ -34,12 +34,12 @@ fn main() -> numerical_relativity::Result<()> {
 
 ## Where things are
 
-Since 0.10 the library is grouped into a few modules. The short paths on this page (`z4c::Z4cParams`,
+The library is grouped into a few modules. The short paths on this page (`z4c::Z4cParams`,
 `eos::Eos`, `runfile::parse`) are relative to their group:
 
 | Module | What is in it |
 |---|---|
-| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`; since 0.11 `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` |
+| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`, `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` |
 | `mesh` | `refinement_tree` (boxes, moving boxes, `adaptive` regridding), `refinement` |
 | `hydro` | `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_options`, `fluid_scheme`, `eos`, `mhd`, `neutrinos`, `m1`, `tracers`, `fluid_budget`, `failure`, `fluid` |
 | `fields` | `maxwell`, `complex_scalar`, `proca` |
@@ -56,13 +56,6 @@ let params = Z4cParams::default().with_gauge(Gauge { lapse: Lapse::Harmonic, shi
 let grid = Z4cGrid::new(17, 0.5, Z4cBoundary::Sommerfeld);
 # let _ = (params, grid);
 ```
-
-The paths of 0.9 (`numerical_relativity::z4c_grid::Z4cGrid`, `numerical_relativity::runfile::parse`) are gone since
-0.11: put the module's group in front. Six names that clashed were renamed in 0.10, and the old ones are gone too: the
-refinement criterion is `refinement_tree::RefineCriterion`, the tracers' `UnboundCriterion` and `TracerSample`,
-a point of imported LORENE or FUKA data `lorene::ImportedPoint`, a box's move `refinement_tree::BoxMove` (the
-gauge's `z4c::Shift` keeps its name), and a free-data function of XCTS `xcts::ScalarFn` (the matter
-`matter::ScalarField` keeps its name).
 
 ## Parameters of the Einstein evolution
 
@@ -83,9 +76,8 @@ let slow_driver = Z4cParams::default().with_shift(Shift::gamma_driver(0.5));
 # let _ = (moving_puncture, ccz4, gauge_wave, slow_driver);
 ```
 
-Until 0.9 the gauge was five booleans (`evolve_lapse`, `harmonic`, `evolve_shift`, `harmonic_shift`,
-`driver_unit`) beside `kappa1`, `kappa2`, `eta` and `scheme`; `z4c::Scheme` is still there as a deprecated
-name of `Formulation`. Run files keep their meaning (format 3: `[gauge] lapse`, `shift`, `eta`; `[evolution] formulation`; `[evolution.damping] kappa1`, `kappa2`).
+In a run file these are `[gauge] lapse`, `shift`, `eta`, `[evolution] formulation` and `[evolution.damping] kappa1`,
+`kappa2`. `z4c::Scheme` is deprecated: use `Formulation`.
 
 ## Fluids
 
@@ -94,8 +86,9 @@ Every fluid is set up from one `fluid_options::FluidOptions`: the **equation of 
 **atmosphere's density** ρ_atm and its **treatment** (`fluid3d::Atmosphere`: the reset threshold, the failed
 recovery's fallbacks and `FailedRecovery`, a radial profile, the pressure floor), and the **scheme** at the faces
 (`fluid_scheme::FluidScheme`: reconstruction, Riemann solver, positivity limiter). `FluidOptions::new(eos, rho_atm)`
-leaves the atmosphere and the scheme at their defaults (those of the releases before 0.9: MC, HLLE, a failed
-recovery reset to the atmosphere), and the `with_*` methods change one part. The same options set up the point
+leaves the rest at the library's defaults (MC, HLLE, a failed recovery reset to the atmosphere, the minmod
+prolongation on refined grids; a run file's defaults differ in the last two: `"keep_density"` and `"mc"`), and the
+`with_*` methods change one part. The same options set up the point
 fluid of one level (`fluid3d::Fluid3d`), the cell fluid of a box (`fluid_cells::CellFluid`) and the refined fluid
 (`fluid_tree::FluidTree`, which also takes the spacetime's parameters and whether it stays fixed):
 
@@ -136,12 +129,11 @@ assert_eq!(refined.options(), opts);
 
 The magnetic field, the neutrino leakage and M1 radiation are switched on afterwards (`FluidTree::enable_mhd`,
 `enable_leakage`, `enable_m1`): they need the fluid already set up. In a run file the options are `[fluid]`
-(`eos`, `reconstruction`, `riemann`, `positivity`) and `[fluid.atmosphere]`, with ρ_atm in `[initial_data]`;
+(`eos`, `reconstruction`, `riemann`, `positivity`, `prolongation`) and `[fluid.atmosphere]` (`rho_atm` and the treatment);
 `runfile::EvolutionSpec::fluid_options(eos, rho_atm)` gives a run file's.
 
-Until 0.9 the fluids had constructor ladders (`new`, `with_scheme`, `with_atmosphere`, up to nine positional
-arguments) and the Γ-law was `fluid::GammaLaw`; the `with_*` constructors and `fluid::GammaLaw` are still there
-as deprecated names.
+The constructors `with_scheme` and `with_atmosphere` of the fluids and `fluid::GammaLaw` are deprecated: use `new` with
+`FluidOptions`, and `eos::GammaLaw`.
 
 ## Evolvers
 
@@ -196,12 +188,12 @@ A checkpoint is written atomically, and the previous one is kept as `.prev`. A s
 has blown up (NaN or infinity) is never written. The one thing to get right is the order: remove the
 checkpoint only after your results are on disk. Then a kill at any moment loses nothing.
 
-Since 0.10, `Simulation` steps through the same run loop as the run-file runners (`numerical_relativity::run`: one
+`Simulation` steps through the same run loop as the run-file runners (`numerical_relativity::run`: one
 loop for every system, with observers and controllers), and its checkpoints are the same container: a short text
 header (your `config` text as the identity, the step reached, the lineage) and named sections (`grid.data`,
 `simulation.meta` with your `meta` numbers, one per observer), each with a checksum. A damaged checkpoint falls back
-to `.prev`. A checkpoint written by 0.9 still resumes; at that first resume it is copied to `<path>.v09`, because 0.9
-cannot read the new format.
+to `.prev`. Checkpoints written by 0.9 resume too; at the first resume such a file is copied to
+`<path>.v09`.
 
 ### Run files from Rust
 
@@ -220,7 +212,7 @@ and the runner's functions without one know the built-in pieces. See
 ## Errors
 
 The public functions return `numerical_relativity::Result<T>`, whose error is one type, `numerical_relativity::Error`,
-with a variant for each kind of problem (since 0.10; before, most returned `Result<_, String>`):
+with a variant for each kind of problem:
 
 | Variant | When |
 |---|---|
@@ -232,13 +224,13 @@ with a variant for each kind of problem (since 0.10; before, most returned `Resu
 | `Output`, `Waveform` | an output that cannot be read or written; a `waves` series that cannot be analysed |
 | `Numerics` | a run that failed while evolving (a failed recovery, a state that is not finite), with the box `(level, index)` where it failed when known (`offending_box()`) |
 | `Extension` | an extension that cannot be registered (a kind registered twice) |
-| `Io`, `Config`, `Unsupported`, `Other` | the operating system; a library `Simulation`'s configuration; a system a backend cannot run; code that still returns `String` |
+| `Io`, `Config`, `Unsupported`, `Other` | the operating system; a library `Simulation`'s configuration; a system a backend cannot run; code that returns `String` |
 
-The enum is `#[non_exhaustive]`: match it with a `_` arm. `Display` gives the message, the same text as before 0.10
+The enum is `#[non_exhaustive]`: match it with a `_` arm. `Display` gives the message
 (`e.to_string()`, also `e.message()`); `e.prefixed("name")` puts `name: ` before it and keeps the kind. `From`
-conversions go both ways with `String`, so code that still uses `Result<_, String>` can call the functions with `?`
+conversions go both ways with `String`, so code that uses `Result<_, String>` can call the functions with `?`
 (an `Error` that passes through a `String` loses its kind; a `String` becomes `Error::Other`). `roemer run` prints the
-message, and its exit codes are as before; the Python package maps each kind to an exception class.
+message; the Python package maps each kind to an exception class.
 
 ```rust,no_run
 use numerical_relativity::Error;

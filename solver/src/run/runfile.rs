@@ -85,22 +85,19 @@
 //! reconstruction = "mc"    # "mc" (default), "wenoz", "ppm" or "mp5" (crate::hydro::fluid_scheme)
 //! riemann = "hlle"         # "hlle" (default) or "hllc"
 //! positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
-//! prolongation = "mc"      # refined fluids: "mc" (default since 0.10) or "minmod" (before), crate::hydro::fluid_cells::Prolongation
+//! prolongation = "mc"      # refined fluids: "mc" (default) or "minmod", crate::hydro::fluid_cells::Prolongation
 //! excision_lapse = 0.2     # inside an apparent horizon, the fluid where α < this is held at the atmosphere
-//! [fluid.atmosphere]       # optional ([`crate::hydro::fluid3d::Atmosphere`]); left out: the treatment before 0.9
+//! [fluid.atmosphere]       # optional ([`crate::hydro::fluid3d::Atmosphere`])
 //! rho_atm = 1e-10          # the atmosphere's density, of every star (tov, stars, xcts, lorene, fuka)
 //! threshold = 100          # D at or below this × rho_atm(x) is reset to the atmosphere
 //! reset_below = 1e-6       # a failed recovery with D below this becomes atmosphere (default 1e4 rho_atm)
 //! cold_below = 1e-4        # ... below this takes the cold recovery (default 1e6 rho_atm)
 //! pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
-//! failed_recovery = "keep_density" # below reset_below: "keep_density" (D kept; default since 0.10) or "atmosphere"
+//! failed_recovery = "keep_density" # below reset_below: "keep_density" (D kept; default) or "atmosphere"
 //! profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
 //! ```
-//! `[fluid]` is laid out for what 0.10 adds: the tabulated nuclear equation of state as one more kind of
-//! `[fluid.eos]` (`kind = "tabulated"`, `table`, `cold_temperature`, …) and the magnetic field's keys in `[fluid]`
-//! itself (`mhd = true`, `b_max`, …). Only the reader changed with the move to `[fluid]`, and again with format 3:
-//! the parsed structures, and so a run's checkpoint identity, are those of the same physics written in the earlier
-//! keys.
+//! A tabulated nuclear equation of state is one more kind of `[fluid.eos]` (`kind = "tabulated"`, `table`,
+//! `cold_temperature`, …), and the magnetic field's keys are in `[fluid]` itself (`mhd = true`, `b_max`, …).
 //!
 //! Stars on refined levels (a `tov` star with `levels > 1`, or several moving stars; [`crate::hydro::fluid_tree`]):
 //! ```toml
@@ -135,7 +132,7 @@
 //! # k = 100.0, gamma = 2.0, rho_c = 1.28e-3   (the atmosphere: [fluid.atmosphere] rho_atm)
 //! ```
 //!
-//! A binary neutron star imported from LORENE (roadmap 5g; one level, or refined with fixed boxes or boxes that
+//! A binary neutron star imported from LORENE (one level, or refined with fixed boxes or boxes that
 //! follow the stars; see [`crate::initial_data::lorene`] for the three steps):
 //! ```toml
 //! [initial_data]
@@ -152,7 +149,7 @@
 //! shift are the data set's (`[gauge] initial = "from-data"`, the default; `"one"` or `"pre-collapsed"`: those, with zero
 //! shift), the atmosphere's density `[fluid.atmosphere] rho_atm`.
 //!
-//! A binary neutron star imported from FUKA (0.10; see [`crate::initial_data::fuka`]): the same keys with `kind = "fuka"`,
+//! A binary neutron star imported from FUKA (see [`crate::initial_data::fuka`]): the same keys with `kind = "fuka"`,
 //! the values of `fuka-export` at the points of `roemer fuka-points`, and the evolution's
 //! equation of state, which the data must match (`eos_tolerance`, default 0.01, on the pressure). The kind is a
 //! registry entry with a build function (kept as [`InitialDataSpec::Other`], read by [`InitialDataSpec::imported`]):
@@ -166,7 +163,7 @@
 //! gamma_th = 1.8
 //! ```
 //!
-//! Boson stars (roadmap 5i; [`crate::initial_data::boson_star`], the field [`crate::fields::complex_scalar`]) and Proca stars (5j;
+//! Boson stars ([`crate::initial_data::boson_star`], the field [`crate::fields::complex_scalar`]) and Proca stars (
 //! [`crate::fields::proca::star`], the field [`crate::fields::proca`]) are entries of the registry with build functions
 //! ([`crate::run::registry::builtin`]): their tables are kept as [`InitialDataSpec::Other`] and read by
 //! [`crate::initial_data::boson_star::BosonStarSpec::from_table`] and [`crate::fields::proca::star::ProcaStarSpec::from_table`]; every box

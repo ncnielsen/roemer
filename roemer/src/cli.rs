@@ -3,7 +3,7 @@
 //! ```text
 //! roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE...
 //!                                    run each file (nonlinear and/or linear code); resumable:
-//!                                    a format-2 run whose output DIR/NAME.h5 says it completed, with
+//!                                    a run whose output DIR/NAME.h5 says it completed, with
 //!                                    the same run file, is skipped (--rerun: computed again, its output
 //!                                    replaced; a branch, --from, is never skipped); interrupted ones continue
 //!                                    from their checkpoint (DIR/checkpoints/); while an extension
@@ -22,8 +22,8 @@
 //! roemer upgrade [--stdout] FILE...  rewrite each format-2 run file in format 3, its comments kept (--stdout:
 //!                                    print the format-3 text instead); the upgraded file is checked to read as
 //!                                    the same run (the same checkpoint identities) before it is written
-//! roemer convert FILE...             write FILE.toml next to each run file an extension converts (none built in
-//!                                    since 0.10)
+//! roemer convert FILE...             write FILE.toml next to each run file an extension converts (no built-in
+//!                                    extension does)
 //! roemer extensions                  list the extensions built in
 //! roemer lorene-points FILE.toml [--out POINTS]
 //!                                    for `[initial_data] kind = "lorene"`: write the grid points of the
@@ -31,7 +31,7 @@
 //!                                    the values file's name with .points), for
 //!                                    lorene-export to evaluate the LORENE data set at
 //! roemer fuka-points FILE.toml [--out POINTS]
-//!                                    the same for `[initial_data] kind = "fuka"` (0.10): the points at
+//!                                    the same for `[initial_data] kind = "fuka"`: the points at
 //!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
 //! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
@@ -43,13 +43,13 @@
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
 //!                                    --every 10 --ko 0 --kappa1 0
 //!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc|bssn] --out DIR
-//! roemer cluster COMMAND ...         runs on several machines (feature `cluster`, on by default; nr-farm until 0.9):
+//! roemer cluster COMMAND ...         runs on several machines (feature `cluster`, on by default):
 //!                                    add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME |
 //!                                    retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] |
 //!                                    compare NAME | compare DIR DIR (crate `numerical-relativity-cluster`)
 //! ```
 //!
-//! Run files: format 3 (any evolution the package can do, `numerical_relativity::run::runfile`; format 2 is read as its
+//! Run files: format 3 (any evolution the software can do, `numerical_relativity::run::runfile`; format 2 is read as its
 //! upgrade to format 3, with a note), one HDF5 output per run. Other run files are read by extensions (`numerical_relativity::run::extension::Extension`),
 //! compiled in: `roemer` has each of the repository's extensions behind a cargo feature, and any program can call
 //! [`main_with`] with its own list.

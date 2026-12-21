@@ -1,4 +1,4 @@
-//! Mesh refinement with several boxes per level on the GPU (roadmap 2i): [`GpuRefinedTree`] evolves a
+//! Mesh refinement with several boxes per level on the GPU: [`GpuRefinedTree`] evolves a
 //! `numerical_relativity::mesh::refinement_tree::RefinedTree` on the graphics card, equal to the processor bit for
 //! bit, with the kernels of [`crate::refine`].
 //!
@@ -6,13 +6,13 @@
 //! `RefinedTree::step` (Berger–Oliger RK4, each box's band filled from its parent at every stage, children
 //! restricted into their parent after its step), in the same order.
 //!
-//! Moving boxes ([`GpuRefinedTree::follow`], roadmap 3v-e): a box that shifts by whole parent cells is moved
+//! Moving boxes ([`GpuRefinedTree::follow`]): a box that shifts by whole parent cells is moved
 //! on the GPU (kernel `rf_shift`: kept points copied, the new layers interpolated from the parent as
 //! `RefinedTree::shift_box` does), and the processor tree gets only the new layout (`RefinedTree::move_layout`).
 //! A follow in which boxes merge (rare: once per level when the black holes approach) still goes through
 //! the processor objects: download, `RefinedTree::follow`, upload (the changed layout rebuilds the boxes).
 //!
-//! Adaptive refinement (roadmap 3d) regrids through the processor as well (`RefinedStepper::regrid`'s default:
+//! Adaptive refinement regrids through the processor as well (`RefinedStepper::regrid`'s default:
 //! download, `RefinedTree::regrid`, upload when the layout changed), so the GPU equals the processor bit for
 //! bit; stepping stays on the GPU.
 

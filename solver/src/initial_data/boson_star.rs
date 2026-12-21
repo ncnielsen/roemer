@@ -1,4 +1,4 @@
-//! Boson stars (roadmap 5i): spherically symmetric equilibrium solutions of the Einstein–Klein–Gordon system for the
+//! Boson stars: spherically symmetric equilibrium solutions of the Einstein–Klein–Gordon system for the
 //! complex scalar field of [`crate::fields::complex_scalar`], boosted and superposed as 3D initial data.
 //!
 //! **Equilibrium** (Helfer et al. 2021, "Malaise and remedy of binary boson-star initial data", sec. 2.3; the same

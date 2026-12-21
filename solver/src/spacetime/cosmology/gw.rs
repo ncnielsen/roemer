@@ -1,4 +1,4 @@
-//! The gravitational-wave spectrum of a cosmological run (roadmap 7g).
+//! The gravitational-wave spectrum of a cosmological run.
 //!
 //! As the Letter (arXiv:2612.13329, Eqs. 3–4; SM Eqs. S21–S30) defines it: the proper volume V = ∫√γ d³x gives the
 //! scale factor a_V = (V/L³)^{1/3} and the average ⟨X⟩_V = V⁻¹∫X√γ d³x; with zero shift (the only gauge here; the

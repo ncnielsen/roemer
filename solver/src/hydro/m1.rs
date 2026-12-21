@@ -1,6 +1,6 @@
-//! Two-moment (M1) gray neutrino transport (roadmap 0.10), after THC_M1 (Radice, Bernuzzi, Perego & Haas 2022,
-//! MNRAS 512, 1499, arXiv:2111.14858; "R22" below, equations by their number in that paper). The 0.10 reference
-//! study (Wen et al. 2026, arXiv:2605.30548) evolves its neutrinos with THC_M1.
+//! Two-moment (M1) gray neutrino transport, after THC_M1 (Radice, Bernuzzi, Perego & Haas 2022,
+//! MNRAS 512, 1499, arXiv:2111.14858; "R22" below, equations by their number in that paper). The frontier study's
+//! reference (Wen et al. 2026, arXiv:2605.30548) evolves its neutrinos with THC_M1.
 //!
 //! **Variables** (R22 eqs. 1, 22, 23). Three species, ν_e, ν̄_e and ν_x, the last standing for the four heavy-lepton
 //! neutrinos together (their emissivities and equilibrium densities are four times one species'; the opacities are
@@ -71,7 +71,7 @@
 //! [κ_a(κ_a + κ_s)]^{−½} is below Δt/2, B and 𝓑 at the temperature and Y_e of matter and trapped neutrinos in weak
 //! equilibrium with the cell's lepton number and energy conserved ([`weak_equilibrium`]), at the matter's own between
 //! Δt and above, linearly in between ([`coefficients`]). Without it T and Y_e are held at the matter's values during a
-//! step that can be far longer than the reaction time, and both can overshoot (review 4.4 of 16 Dec 2026).
+//! step that can be far longer than the reaction time, and both can overshoot.
 //! Not implemented (open): R22's explicit treatment of the sources in optically thin cells (a saving only: we solve
 //! implicitly everywhere).
 //!

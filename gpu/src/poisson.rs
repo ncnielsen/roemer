@@ -1,4 +1,4 @@
-//! The initial-data solve on the GPU (roadmap 3w-b): the conjugate-gradient iterations of the Poisson
+//! The initial-data solve on the GPU: the conjugate-gradient iterations of the Poisson
 //! problems in the conformal transverse-traceless (CTT) solve run on the graphics card, equal to the
 //! processor's bit for bit (kernels in `poisson.cu`).
 //!

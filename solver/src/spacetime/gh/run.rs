@@ -70,7 +70,7 @@ pub fn build(rf: &GhRunFile) -> Result<GhTree, String> {
         if rf.shift_term {
             tree.set_copy_reach(3)?;
         }
-        tree.set_excision(Some(Excision { centre: ks.centre(0.0), radius: e.radius }))?;
+        tree.set_excision(Some(Excision::sphere(ks.centre(0.0), e.radius)))?;
     }
     Ok(tree)
 }
@@ -121,7 +121,7 @@ pub(crate) fn tree_sections(tree: &GhTree) -> Vec<Section> {
             }
         }
     }
-    let ex = tree.excision().map_or(vec![0.0; 5], |e| vec![1.0, e.centre[0], e.centre[1], e.centre[2], e.radius]);
+    let ex = tree.excision().map_or(vec![0.0; 6], |e| vec![1.0, e.centre[0], e.centre[1], e.centre[2], e.radius, e.spin]);
     out.push(Section::f64("gh.layout", 1, layout));
     out.push(Section::f64("gh.excision", 1, ex));
     out
@@ -143,7 +143,7 @@ pub(crate) fn restore_tree(tree: &mut GhTree, ck: &Checkpoint) -> Result<(), Str
         node.set_older(if row[5] != 0.0 { Some(f(&format!("gh.older/{l}/{i}"))?.to_vec()) } else { None });
     }
     let ex = f("gh.excision")?;
-    tree.set_excision(if ex[0] != 0.0 { Some(Excision { centre: [ex[1], ex[2], ex[3]], radius: ex[4] }) } else { None })?;
+    tree.set_excision(if ex[0] != 0.0 { Some(Excision { centre: [ex[1], ex[2], ex[3]], radius: ex[4], spin: ex.get(5).copied().unwrap_or(0.0) }) } else { None })?;
     Ok(())
 }
 
@@ -326,7 +326,7 @@ impl Controller<GhSystem> for Follow {
                 if follow {
                     tree.follow_target(1, target)?;
                 }
-                tree.set_excision(Some(Excision { centre: target, radius }))
+                tree.set_excision(Some(Excision { centre: target, radius, spin: ex.spin }))
             })
             .map_err(StepFailure::raw)?;
         }

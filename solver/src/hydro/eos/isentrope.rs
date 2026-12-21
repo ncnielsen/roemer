@@ -1,4 +1,4 @@
-//! Isentropic slices of a tabulated equation of state (roadmap 0.10): the pressure p(ρ) and the energy density
+//! Isentropic slices of a tabulated equation of state: the pressure p(ρ) and the energy density
 //! e(ρ) = ρ(1 + ε) along a constant specific entropy s and a constant electron fraction Y_e, for hot stars in
 //! hydrostatic equilibrium ([`crate::hydro::fluid3d::Tov::solve_isentrope`]).
 //!

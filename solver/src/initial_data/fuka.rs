@@ -1,4 +1,4 @@
-//! Binary-neutron-star initial data imported from FUKA (roadmap 0.10): `[initial_data] kind = "fuka"`.
+//! Binary-neutron-star initial data imported from FUKA: `[initial_data] kind = "fuka"`.
 //!
 //! FUKA (Papenfort, Tootle, Grandclément, Most & Rezzolla 2021, PRD 104, 024057, arXiv:2103.09911;
 //! <https://github.com/FUKA-ID/fuka>, 3.0; 2.4.5 at <https://bitbucket.org/fukaws/fuka>) solves the XCTS equations

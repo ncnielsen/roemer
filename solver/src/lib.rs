@@ -56,12 +56,12 @@
 //!
 //! ## The modules
 //!
-//! The crate is grouped into a few modules (since 0.10, interface review B9); [`prelude`] brings the common types
+//! The crate is grouped into a few modules; [`prelude`] brings the common types
 //! into scope with one `use numerical_relativity::prelude::*;`.
 //!
 //! | Module | What is in it |
 //! |---|---|
-//! | [`spacetime`] | the Z4c formulation and gauge ([`spacetime::z4c`]), the grid ([`spacetime::z4c_grid`]), matter coupling ([`spacetime::matter`]), boundaries, linear partner, testbeds |
+//! | [`spacetime`] | the Z4c formulation and gauge ([`spacetime::z4c`]), the grid ([`spacetime::z4c_grid`]), matter coupling ([`spacetime::matter`]), boundaries, linear partner, testbeds; the generalized harmonic formulation with excised black holes ([`spacetime::gh`]), scalar–Gauss–Bonnet gravity ([`spacetime::sgb`]), cosmology ([`spacetime::cosmology`]) |
 //! | [`mesh`] | refinement boxes ([`mesh::refinement_tree`], adaptive regridding), fixed nested boxes ([`mesh::refinement`]) |
 //! | [`hydro`] | fluids on one level and on boxes, equations of state, MHD, neutrinos (leakage, M1), tracers, the rest-mass budget, failure snapshots |
 //! | [`fields`] | Maxwell on a curved slice, the complex scalar field, the Proca field and Proca stars |
@@ -69,31 +69,12 @@
 //! | [`analysis`] | horizons, Ψ₄, spheres, waveforms, fluxes, wave-zone radiation, 3D output |
 //! | [`run`] | the run loop, run files, the runner and its GPU-facing traits ([`run::runner::Backend`] and the steppers), the registry and extensions, checkpoints, the output file, [`run::simulation`] |
 //! | [`error`] | the crate's [`Error`] |
-//!
-//! **The paths of 0.9 are gone since 0.11** (0.10 kept them as deprecated aliases). The table gives each old top-level
-//! module's place. Six types whose names clashed were renamed: `refinement_tree::Criterion` →
-//! [`mesh::refinement_tree::RefineCriterion`], `tracers::Criterion` → [`hydro::tracers::UnboundCriterion`],
-//! `tracers::Sample` → [`hydro::tracers::TracerSample`], `lorene::Sample` → [`initial_data::lorene::ImportedPoint`],
-//! `refinement_tree::Shift` → [`mesh::refinement_tree::BoxMove`] (the gauge's [`spacetime::z4c::Shift`] keeps its name)
-//! and `xcts::ScalarField` → [`initial_data::xcts::ScalarFn`] (the matter [`spacetime::matter::ScalarField`] keeps its
-//! name).
-//!
-//! | 0.9 path | its place |
-//! |---|---|
-//! | `z4c`, `z4c_grid`, `matter`, `boundary`, `linear`, `testbeds` | `spacetime::…` |
-//! | `refinement_tree`, `refinement` | `mesh::…` |
-//! | `fluid`, `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_scheme`, `fluid_options`, `fluid_budget`, `eos`, `mhd`, `m1`, `neutrinos`, `tracers`, `failure` | `hydro::…` |
-//! | `maxwell`, `complex_scalar`, `proca` | `fields::…` |
-//! | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `poisson`, `multigrid` | `initial_data::…` |
-//! | `initial_data::solve_with_momentum` and the other items of 0.9's `initial_data` | `initial_data::einstein_maxwell::…` |
-//! | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` | `analysis::…` |
-//! | `runfile`, `runner`, `registry`, `checkpoint`, `simulation`, `output`, `extension` | `run::…` |
 
 pub mod analysis;
 pub mod error;
 pub mod fields;
 pub mod hydro;
-/// Problems with known answers for the convergence tests (D26, D30): exact solutions shared by the processor's and
+/// Problems with known answers for the convergence tests: exact solutions shared by the processor's and
 /// the GPU's tests.
 pub mod convergence;
 pub mod initial_data;
