@@ -74,6 +74,24 @@ Work for 0.13 (decision D44).
   Proca stars (`phi_re`, `phi_im`, `abs_phi`), and scalar–Gauss–Bonnet run files accept `fields` observers (`phi`,
   `alpha`; excised points NaN), with the same files and keys as every other `fields` observer. Run files and the
   script for three films are in `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
+- **Every passed comparison with a paper now has an automated test (D45).** Three cases of the release integration test
+  (`benchmarks/regression/reference.toml`, run on the GPU before each release) repeat a comparison with its pass mark
+  agreed before it, and pin the judged run's own numbers:
+  - `sgb`: scalar–Gauss–Bonnet hair against East & Ripley 2021, Fig. 2: the judged run (spin 0, λ = 0.07M², h = 0.1M,
+    to 100M; new run file `benchmarks/runs/sgb/er2021_fig2_a0_h010.toml`), ⟨φ⟩ on the horizon within 2 % of 0.1308;
+  - `sigw`: scalar-induced gravitational waves against Ning et al. 2026, Fig. S2: the judged run
+    `sigw_n256_a1e-3_seed2.toml`, the peak in the shell k/k⋆ = 1.15 and Ω_GW/A_ζ² within 7.5 % of 2.316;
+  - CCE against SXS:BBH_ExtCCE:0001, in the case `r1`, which now runs the CCE gate's run file
+    `binary_r1_cce_long.toml` (the R1 binary with two worldtubes, to t = 320; the R1 quantities count samples up to
+    t = 250 only, so their references stay): `roemer cce` at both worldtubes, the (2,2) news mismatch with the stored
+    excerpt of the reference at most 1e-2 and the growth of h₂₀ across the merger 0.8–1.2 times the reference's.
+  New measures of the test: `peak_value`, `max_value`, `attribute`, `spectrum_peak`, `spectrum_peak_k`,
+  `news_mismatch`, `memory_growth_ratio`; the keys `t_max` (count samples up to a time), `cce` and `cce_args` (measure
+  on the output of `roemer cce`); run files of scalar–Gauss–Bonnet gravity and the generalized harmonic formulation
+  run too. On the CCE gate's stage A outputs the two comparison measures give the gate tool's numbers to within 1 %
+  (8.905e-5 against 8.876e-5). Tests on the processor: `measures_on_series_attributes_and_spectra`,
+  `cce_comparison_measures_on_the_reference_itself`, `plumbing_of_the_other_run_kinds`. The new references are
+  recorded on the GPU before 0.13.
 - Test `deformed_worldtube_radiates_no_news`: Schwarzschild seen from radially deformed, slowly changing coordinates
   (the l = 4 cubic harmonic and an l = 2, m = 0 part, ε up to 0.02), pure gauge, at the default resolution: news in
   l ≤ 8 below 1e-6 and h's (2,0), (4,0), (6,0) constant within 1e-6 to u = 70. Fails at l_max 16 (8.3e-6, h₆₀ 2.8e-5);

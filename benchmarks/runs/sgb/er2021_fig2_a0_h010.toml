@@ -1,0 +1,36 @@
+# Scalar hair on a Schwarzschild black hole in scalar–Gauss–Bonnet gravity: East & Ripley 2021 (PRD 103, 044040,
+# arXiv:2011.03547), Fig. 2, spin 0, λ = 0.07M², (Ã, Â) = (0.2, 0.4), at the coarse spacing h = 0.1M on the hole.
+# The judged row of the comparison (plan_5k_sgb.md, 19 Dec 2026; guide chapter "Scalar–Gauss–Bonnet gravity"):
+# ⟨φ⟩ averaged over the apparent horizon at 100M 0.12985 against the paper's 0.1308 (−0.7 %; agreed tolerance 2 %).
+# The run file of the guide's example, which gives the validated driver's numbers. Also a case of the release
+# integration test (benchmarks/regression/reference.toml, case "sgb"). About 12 minutes on an RTX 4090.
+format = 3
+[grid]
+spacing = 3.2            # level 0; the finest of 6 levels has 0.1
+points = 65
+levels = 6
+[initial_data]
+kind = "kerr_schild"     # a hole at rest at the origin, the scalar zero
+mass = 1.0
+spin = 0.0
+[evolution]
+formulation = "sgb"
+t_end = 100.0
+dissipation = 0.5
+[evolution.sgb]
+lambda = 0.07
+a_tilde = 0.2
+a_hat = 0.4
+kappa = -1.0             # constraint damping; default −1/mass
+shift_term = true
+[excision]
+radius = 1.1
+switch_off = [1.5, 1.9]
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+every = 1.6
+[[observe]]
+kind = "constraint"
+every = 1.6
