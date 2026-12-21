@@ -650,3 +650,25 @@ fn bouncing_black_hole_radiates_no_news() {
     assert!(nmax < 1e-5, "news {nmax:e}");
     assert!((h120.1 - h40.1).abs() < 1e-4 && (h120.1 - h80.1).abs() < 1e-4, "h differs between period ends: {h40:?} {h80:?} {h120:?}");
 }
+
+#[test]
+#[ignore]
+fn scratch_bounce_variants() {
+    for (name, mass, amp, rad) in [("flat, A 2", 0.0, 2.0, 20.0), ("M 1, A 0.5", 1.0, 0.5, 20.0), ("M 1, A 2, R 40", 1.0, 2.0, 40.0), ("M 0.5, A 2", 0.5, 2.0, 20.0)] {
+        let w = 2.0 * std::f64::consts::PI / 40.0;
+        let base: Box<super::worldtube::AdmFn> = if mass > 0.0 { schwarzschild(mass, 0.0) } else { Box::new(|_t, _x| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], 1.0, [0.0; 3])) };
+        let metric = displaced_along_x(base, move |t| (amp * (w * t).sin().powi(4), 4.0 * amp * w * (w * t).cos() * (w * t).sin().powi(3)));
+        let src = AnalyticWorldtube { radius: rad, metric, t_range: (0.0, 45.0), fd: 0.005 };
+        let mut cce = Cce::new(CceParams::new(12, 12, 0.2, 0.0, 40.0), &src).unwrap();
+        let samples = cce.run().unwrap();
+        let m = scri_modes(&cce.grid, &samples, 0.2, 4, 8);
+        let modes = super::evolve::mode_list(4);
+        let (mut best, mut at, mut lm) = (0.0, 0.0, (0, 0));
+        for (u, v) in m.u.iter().zip(&m.news) {
+            for (k, c) in v.iter().enumerate() {
+                if c.abs() > best { best = c.abs(); at = *u; lm = modes[k]; }
+            }
+        }
+        println!("{name}: max |N| {best:.3e} at u = {at:.1} in {lm:?}");
+    }
+}

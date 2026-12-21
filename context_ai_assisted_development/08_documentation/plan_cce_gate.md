@@ -586,3 +586,21 @@ R = 20, M = 1, P = 40, l_max 12, 12 radial points, du 0.2, u = 0 … 120 (three 
 k = 1, 2 (the frame at each period's end, where the coordinates are back at rest, must be the same). The scale: the
 off-centre case's h is ~0.3 at d/R = 0.05, so a defect of that kind would show at the 1e-2 level here (d/R = 0.1 at
 the bounce's maximum). Prediction: the news passes (the news of the binary agreed to 1e-4), the h part fails.
+
+**(3) Result (01:42) and the cause found (02:00).** `bouncing_black_hole_radiates_no_news` **fails**: max |N| =
+4.5e-2 (mark 1e-5); |h| at the period ends 6.4e-3, 1.4e-2, 2.4e-2 (mark: equal within 1e-4). The news part of my
+prediction was wrong. Variants: flat space in the same oscillating coordinates gives |N| 3e-8 (passes); with mass the
+error scales as M (M = 0.5: 2.0e-2) and as A² (A = 0.5: 3.0e-3) and falls with R (R = 40: 9.6e-3), largest in
+(2, ±2): an error that needs both the mass and an angle-dependent Bondi radius of the worldtube.
+
+That pointed at the one place where Roemer differs from SpECTRE's code: **the angular derivatives in the volume.**
+The hypersurface integrands (Moxon et al., SpECTRE `Equations.cpp`) take ð at constant Bondi radius r; on the
+numerical grid ð is taken at constant y, and SpECTRE converts with `ApplySwshJacobianInplace`
+(`src/Evolution/Systems/Cce/SwshDerivatives.hpp` lines 248–600: ðF = ð′F − (1 − y)(ðR/R) ∂_y F for first
+derivatives, and for ðð, ðð̄, ð̄ð̄ the terms in (1 − y)² (ðR)²/R² ∂²_y F and (1 − y)(2 (ðR/R) ð′∂_y F + (ððR/R) ∂_y F)).
+Roemer applies this only in H's boundary value and never in the volume. Whenever R̂ depends on the angles (an
+off-centre mass, a moving worldtube, any binary) the integrands are evaluated with wrong derivatives; when R̂ is
+uniform (every test that passed: centred Schwarzschild, Teukolsky wave, linearised Bondi–Sachs, the observer) the
+corrections vanish. **Prediction:** with the corrections the bouncing black hole's news falls below 1e-5 and its h is
+equal at the period ends within 1e-4; `off_centre_schwarzschild_settles` passes; the Barkett et al. tests are
+unchanged.
