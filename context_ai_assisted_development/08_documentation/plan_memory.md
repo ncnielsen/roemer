@@ -299,3 +299,20 @@ l_max 16 (l_filter 14) the news falls by more than ten times at u = 40 (the ε�
 l = 12); (iv) the per-l spectra show which field carries it: J at null infinity in l ≤ l_filter stays small (J is
 filtered), while e^{2β} at null infinity and ů − û (not filtered: the inertial time was left unfiltered in 0.12,
 plan step 1) carry the growing content at l = 11–12, and the news' term e^{−2β} ð̄ð̄ e^{2β} brings it into N.
+
+**Results (iii), (iv).** (iii) l_max 16: the news at u = 40 falls 14 times (6.0e-4 against 8.3e-3), h40 and h60 at
+u = 60 by 140 and 130 times; the largest news stays in the top mode (16, 0); but it still grows and the evolution is not
+finite at u = 150. Prediction held in number, but the growth is only delayed. (iv) Spectra (l_max 12): the content
+above l_filter that grows is in e^{2β} at null infinity (l = 12: 1e-8 at u = 10 → 4e-3 at u = 90; l = 10: 1e-9 →
+9e-4) and so in ů − û (l = 12: 2e-8 → 6e-2); the news' ð̄ð̄ multiplies it by about l². Partly as predicted. The
+evolved J (filtered) carries none of it; e^{2β} is a pointwise nonlinear function (β integrated from β̂ = β − ½ ln ω̂,
+ω̂ a square root of Jacobian products) and is never filtered.
+
+On the scale: the binary's worldtube is far rounder than this test (R/R₀₀ in l = 4: 1e-6 … 8e-6, against about 1e-2
+here), so the test's runaway is a fragility of the evolution, not yet shown to be the binary's drift.
+
+**Prediction before the runs (binary, stage 0 record, r = 30, u ≤ 120): convergence with the characteristic grid.**
+l_max 20 (l_filter 18) and l_max 24 (l_filter 22), the record whole (l ≤ 16, `--l-record 16`), against the 0.12
+setting (l_max 16, record ≤ 14): if the binary's high-l news and even-l drift are this top-of-spectrum error, they
+fall with l_max: the rms of N(8,0) over [40, 120] from 1.9e-2 to below 5e-3 at l_max 24, and the change of h60 over
+[40, 120] (−3.5e-2) by more than five times, while (2,2) stays within 1e-3 relative.
