@@ -239,3 +239,20 @@ stage A), Bondi-like boundary values of the worldtube averaged over 20 M windows
 (4,0), (4,4), (6,0), (6,4). Prediction: at r = 30 the (4,0) and (4,4) parts of rJ (or R) carry a steady, slowly changing
 non-orbital part in the cubic ratio ≈ 0.6, and r∂_uJ in (4,0), (6,0) a steady non-zero mean after the merger, larger in
 r ∂_u J at r = 30 than at r = 50 (by more than 3); at r = 50 the same signs as h's drift there.
+
+### Step 2 (read-only first look): the high-l news is not noise at the 1e-4 level, it is 1e-2
+Over the whole first-judgement record, at both radii, the news in the modes the reference has near zero is large:
+rms of N over [−150, −60] M before the peak (r = 30 / r = 50 / reference): (8,0) 2.0e-2 / 1.5e-2 / 3e-9, (6,0) 1.0e-2 /
+7.1e-3 / 6e-9, (8,6) 1.0e-2 / 1.1e-2 / 4e-7, (6,6) 5.3e-3 / 2.8e-3 / 1.2e-4, (7,2) 8e-4 / 1e-3 / 3e-9; (4,4) 2.3e-3 / 2.2e-3
+/ 1.7e-3 (right within 30 %). It starts when the junk reaches the worldtube (u ≈ 10) and lasts to the end, mostly at
+frequencies below 1.5/M. So "l = 7, 8 noisy at r = 50" understated it: every mode with l ≥ 6 carries spurious news of
+order 1e-2 at both radii, and through |N|² it enters J_E (the 4 % change from l ≤ 6 to l ≤ 8 at r = 50).
+
+**Test N (where it comes from). Prediction before the runs.** `roemer cce` on the stage 0 record (same set-up as
+stage A), u = 0 … 120 (the inspiral), at r = 30 and r = 50; measured: rms of N in (4,4), (6,0), (6,6), (8,0), (8,8) over
+[40, 120]. Variants: base (l_max 16, 12 radial points, du 0.2, l_filter 14, record l ≤ 14); 16 radial points; du 0.1;
+record l ≤ 6 (`--l-record 6`). Prediction: the spurious news comes from the record: radial points and du change the rms
+of (6,0), (8,0), (8,8) by less than 20 %; with the record cut to l ≤ 6 the (8,0) and (8,8) news fall by more than ten
+times (the l = 8 news is the record's l = 8 content carried to null infinity, not made by the evolution), while (6,0)
+stays within 30 %. If instead the l = 8 news stays with the record cut to l ≤ 6, it is made inside the characteristic
+evolution (an instability or a coupling of the lower modes), and the evolution is the suspect.

@@ -1124,10 +1124,11 @@ fn record_content_diagnostic() {
         let grid = Grid::new(16);
         let (t0, t1) = super::evolve::WorldtubeSource::time_range(&wt);
         println!("{series} (r = {radius}), t = {t0} … {t1}");
-        let modes = [(2usize, 0i64), (4, 0), (4, 4), (6, 0), (6, 4)];
+        let modes = [(2usize, 0i64), (4, 0), (4, 4), (6, 0), (6, 4), (8, 0)];
         let mut w0 = t0;
         while w0 + 20.0 <= t1 + 1e-9 {
-            let mut acc = [[C64::ZERO; 5]; 4];
+            let mut acc = [[C64::ZERO; 6]; 4];
+            let mut sq = [0.0f64; 6];
             let mut n = 0.0;
             let mut t = w0 + 0.25;
             while t < w0 + 20.0 {
@@ -1141,13 +1142,15 @@ fn record_content_diagnostic() {
                     acc[0][q] += ar[mode_index(l, mm)] / r00;
                     acc[1][q] += aj[mode_index(l, mm)] * radius;
                     acc[2][q] += adj[mode_index(l, mm)] * radius;
+                    sq[q] += (adj[mode_index(l, mm)] * radius).norm_sqr();
                     acc[3][q] += ab[mode_index(l, mm)];
                 }
                 n += 1.0;
                 t += 0.5;
             }
-            let f = |v: &[C64; 5]| v.iter().zip(&modes).map(|(c, (l, mm))| format!("{l}{mm} {:+.2e}", (*c / n).re)).collect::<Vec<_>>().join(" ");
-            println!("  [{w0:5.1}, +20): R/R00 {} | rJ {} | r∂uJ {} | β {}", f(&acc[0]), f(&acc[1]), f(&acc[2]), f(&acc[3]));
+            let f = |v: &[C64; 6]| v.iter().zip(&modes).map(|(c, (l, mm))| format!("{l}{mm} {:+.2e}", (*c / n).re)).collect::<Vec<_>>().join(" ");
+            let rms = sq.iter().zip(&modes).map(|(v, (l, mm))| format!("{l}{mm} {:.1e}", (v / n).sqrt())).collect::<Vec<_>>().join(" ");
+            println!("  [{w0:5.1}, +20): R/R00 {} | rJ {} | r∂uJ {} | β {} | rms r∂uJ {}", f(&acc[0]), f(&acc[1]), f(&acc[2]), f(&acc[3]), rms);
             w0 += 20.0;
         }
     }
