@@ -96,17 +96,24 @@ boson stars is 0.13's work (coordinator, d1d0be1 on main).
 | # | What | Command | Machine | Result |
 |---|---|---|---|---|
 | 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.12` | iconia (32 threads, GPU hidden) | `TO FILL` (main at ffbe6b6: CPU 734, GPU emulated 136, 0 failed) |
-| 2 | Workspace build without warnings; `cargo test --workspace --release` (CPU, GPU hidden); doc tests | see the checklist, section 2 | laptop, 4 threads | **(today)** see below |
+| 2 | Workspace build without warnings; `cargo test --workspace --release` (CPU, GPU hidden); doc tests | see the checklist, section 2 | laptop, 4 threads | **(today)** passed: 745, 0 failed |
 | 3 | GPU suite on the card with the ignored tests (SR1, GF36, GH1–GH4, SG1–SG2, GF31–GF34 among them), on main 62452c1 | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090, nothing else on the card | `TO FILL` |
 | 4 | Golden runs on the card | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | `TO FILL` |
 | 5 | Release integration test (17 quantities: binary R1, star collapse, head-on) | `benchmarks/regression/run.sh` | RTX 4090 | `TO FILL` (0.11.0: 17/17) |
-| 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(today)** see below |
-| 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | `TO FILL` |
+| 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(today)** passed |
+| 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(today)** passed, 17 tests; again on the final commit |
 
 The kernels: since v0.11.0 only `gpu/src/superradiance.cu` is new (`git diff --stat v0.11.0 HEAD -- 'gpu/src/*.cu'`); the other
 kernels are byte for byte those of 0.11.0. No changed default touches the integration test's references: all 17 must pass without recording.
 
-**(today) on the laptop, release/0.12:** RESULTS: TO FILL BY THIS AUDIT'S COMMIT (see the commit message and the checklist).
+**(today) on the laptop, release/0.12 (4 threads, GPU hidden, cargo 1.92):**
+- `cargo build --release --workspace --all-targets -j4`: no errors, no warnings (16 min).
+- `cargo test --workspace --release -j4 -- --test-threads 4`: 745 passed, 0 failed, 61 ignored, over 44 test binaries, doc tests included
+  (the GPU tests skip without a device).
+- `cargo publish --dry-run` of the six crates together: all six packaged and verified, uploads aborted by the dry run (the only warnings:
+  golden and identity test files not in the packages, as intended).
+- Python (section 3 of the checklist): two wheels (`cp39-abi3-manylinux_2_34_x86_64`) and two sdists, `twine check` passed, both installed
+  in a new environment, 17 Python tests passed, `version()` 0.12.0. Build them again from the final release commit.
 
 ## Decisions for the Author
 
