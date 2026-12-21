@@ -813,9 +813,9 @@ fn kerr_scri_consistency() {
 
 /// Diagnostic (plan_memory.md step 1): the binary's stage 0 record at r = 30 (BINARY_RECORD, default
 /// /home/ncn/fr_xfer/ccegate/binary_r1_cce.h5) evolved to BINARY_T (default 150); at each point of null infinity the
-/// news against ∂_ů h from the samples (4th-order differences in û divided by ∂_û ů), and the same with the news'
-/// angular term taken as e^{−2β} ð̄ð̄ e^{2β} instead of 2 ð̄ð̄β + 4 (ð̄β)²; the mismatches' (2,0), (4,0), (6,0) modes
-/// averaged over windows. Prints only.
+/// news against ∂_ů h from the samples (4th-order differences in û divided by ∂_û ů), the same with the news' angular
+/// term swapped between e^{−2β} ð̄ð̄ e^{2β} (the code's since 21 Dec 2026) and 2 ð̄ð̄β + 4 (ð̄β)², and the part of
+/// J⁽¹⁾ = conj(h) − ð̄ð̄ů; the mismatches' (2,0), (4,0), (6,0), (2,2) modes averaged over windows. Prints only.
 #[test]
 #[ignore]
 fn binary_scri_consistency() {
@@ -857,10 +857,10 @@ fn binary_scri_consistency() {
         };
         let (jm2, jm1, jp1, jp2) = (j1(i - 2), j1(i - 1), j1(i + 1), j1(i + 2));
         let mj: Vec<C64> = (0..na)
-            .map(|q| s.news[q] - (eeb[q] * 2.0 + eb[q] * eb[q] * 4.0).conj() - ((jm2[q] - jm1[q] * 8.0 + jp1[q] * 8.0 - jp2[q]) / (12.0 * du)).conj() / s.du_inertial[q])
+            .map(|q| s.news[q] - (ee2b[q] / e2b[q]).conj() - ((jm2[q] - jm1[q] * 8.0 + jp1[q] * 8.0 - jp2[q]) / (12.0 * du)).conj() / s.du_inertial[q])
             .collect();
         let aj = g.forward(-2, &mj);
-        let m2: Vec<C64> = (0..na).map(|q| m1[q] - (eeb[q] * 2.0 + eb[q] * eb[q] * 4.0).conj() + (ee2b[q] / e2b[q]).conj()).collect();
+        let m2: Vec<C64> = (0..na).map(|q| m1[q] + (eeb[q] * 2.0 + eb[q] * eb[q] * 4.0).conj() - (ee2b[q] / e2b[q]).conj()).collect();
         let (a1, a2) = (g.forward(-2, &m1), g.forward(-2, &m2));
         for (w, &(lo, hi)) in windows.iter().enumerate() {
             if s.u >= lo && s.u < hi {
@@ -876,7 +876,7 @@ fn binary_scri_consistency() {
     for (w, &(lo, hi)) in windows.iter().enumerate() {
         let n = cnt[w].max(1) as f64;
         let f = |v: &[C64; 4]| v.iter().zip(&modes).map(|(c, (l, m))| format!("({l},{m}) {:+.2e}{:+.2e}i", c.re / n, c.im / n)).collect::<Vec<_>>().join(", ");
-        println!("û in [{lo}, {hi}): N − ∂_ů h: {}\n                  with e^-2β ðð e^2β: {}\n                  J⁽¹⁾ part: {}", f(&acc[w][0]), f(&acc[w][1]), f(&acc[w][2]));
+        println!("û in [{lo}, {hi}): N − ∂_ů h: {}\n                  with 2ððβ + 4(ðβ)²: {}\n                  J⁽¹⁾ part: {}", f(&acc[w][0]), f(&acc[w][1]), f(&acc[w][2]));
     }
 }
 
@@ -987,4 +987,43 @@ fn roemer_cce_writes_the_memory() {
     let k = mem.columns.iter().position(|c| c == "l2m0_re").unwrap();
     assert!(mem.rows.last().unwrap()[k] < 0.0 && mem.rows[0][k] == 0.0, "J_E,20 {} … {}", mem.rows[0][k], mem.rows.last().unwrap()[k]);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The largest mode (2 ≤ l ≤ 6) over the interior samples of N − ∂_ů h at the points of null infinity, from the raw
+/// samples (4th-order differences in û divided by ∂_û ů), and the largest mode of N, for scale.
+fn strain_news_mismatch(grid: &Grid, samples: &[super::evolve::ScriSample], du: f64, skip: usize) -> (f64, f64) {
+    let na = grid.size();
+    let (mut worst, mut scale) = (0.0f64, 0.0f64);
+    for i in (2 + skip)..samples.len().saturating_sub(3) {
+        let s = &samples[i];
+        let m: Vec<C64> = (0..na)
+            .map(|q| s.news[q] - (samples[i - 2].strain[q] - samples[i - 1].strain[q] * 8.0 + samples[i + 1].strain[q] * 8.0 - samples[i + 2].strain[q]) / (12.0 * du * s.du_inertial[q]))
+            .collect();
+        let (a, n) = (grid.forward(-2, &m), grid.forward(-2, &s.news));
+        for l in 2..=6usize {
+            for mm in -(l as i64)..=(l as i64) {
+                worst = worst.max(a[mode_index(l, mm)].abs());
+                scale = scale.max(n[mode_index(l, mm)].abs());
+            }
+        }
+    }
+    (worst, scale)
+}
+
+/// Strain and news consistent at null infinity: N = ∂_ů h at every point, sample by sample (plan_memory.md step 1), on
+/// the data that exercise every part of the evolution, a static black hole off the worldtube's centre seen from rotating
+/// coordinates (every l in the worldtube data, a moving angular frame, filtering active). Before 21 Dec 2026 the angular
+/// coordinates and the inertial time were filtered every step while the news assumed them unfiltered, and the news'
+/// angular term 2ð̄ð̄β + 4(ð̄β)² differed from the ∂_ů of the strain's ð̄ð̄ů by the aliasing of the product rule: the
+/// binary's h₂₀ and ∫N₂₀ du drifted apart by 10 % of the memory at r = 30.
+#[test]
+fn strain_and_news_are_consistent() {
+    let base = schwarzschild(1.0, 0.0);
+    let shifted: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - 2.0, x[1], x[2]]));
+    let src = AnalyticWorldtube { radius: 10.0, metric: rotating_about_origin(shifted, 0.05), t_range: (0.0, 45.0), fd: 0.01 };
+    let mut cce = Cce::new(CceParams::new(10, 8, 0.25, 0.0, 40.0), &src).unwrap();
+    let samples = cce.run().unwrap();
+    let (worst, scale) = strain_news_mismatch(&cce.grid, &samples, 0.25, 8);
+    println!("off-centre Schwarzschild, rotating frame: max |N − ∂_ů h| over l ≤ 6 {worst:.3e} (max |N| {scale:.3e})");
+    assert!(worst < 1e-6 * scale.max(1e-3), "N − ∂_ů h {worst:e} against |N| {scale:e}");
 }

@@ -163,3 +163,9 @@ interpolant at n. ů stays unfiltered (it does not act back) and the news keeps 
 the boundary values in U⁽⁰⁾ (W, H at the worldtube) are left as they are. **Prediction:** all CCE tests pass
 (the rotating off-centre case bounded again), `strain_and_news_are_consistent` passes (< 1e-6 of |N|), and the binary's
 per-point mismatch at r = 30 over [80, 150] is below 3e-6 in (2,0), (4,0), (6,0).
+
+**Result of the second form:** all 25 CCE tests pass in release (the rotating off-centre case bounded, |h| 4.1–4.3 as
+before; bouncing black hole news 2.7e-6, mark 1e-5); `strain_and_news_are_consistent` 1.7e-8 of |N| = 0.12 (4.6e-5
+before the fix); the binary's per-point mismatch at r = 30 over [80, 150]: −4.4e-9 (2,0), +1.1e-8 (4,0), −1.8e-9 (6,0),
+from −2.8e-5, +8.3e-5, −1.3e-4: four orders of magnitude, below the predicted 3e-6. With the old angular term
+(2ð̄ð̄β + 4(ð̄β)²) in the same run the mismatch would be −1.5e-5, +5.6e-5, −7.7e-5: the aliasing part alone.

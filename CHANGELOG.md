@@ -76,6 +76,41 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   `studies/orbiting-binary/results/cce/README.md`; tools `benchmarks/tools/cce_gate.py`,
   `cce_gate_diagnostics.py`, `sxs_to_npz.py`; stage run files `binary_r1_cce_long.toml`, `binary_r1m_cce.toml`,
   `binary_r1f_cce.toml`.
+- **Gravitational-wave memory from the news (plan `plan_memory.md`, D33 against Mitman et al. 2021,
+  arXiv:2011.01309).** `roemer cce` writes the energy-flux memory J_E,lm(u) = (1/√((l−1)l(l+1)(l+2))) ∫du ∮|N|²Ȳ_lm dΩ
+  for every mode (series `memory`) and a balance-law report over [−50, +80] M about the (2,2) news peak: Δh₂₀,
+  Δ∫N₂₀ du and ΔJ_E,₂₀ with the residuals of N = ∂_u h and of the energy-flux balance law (attributes `memory.*`,
+  printed; `--mass` sets the window's unit). `roemer cce memory CCE.h5` computes them for an existing output.
+  Library `numerical_relativity::cce::memory`. Tests: `energy_flux_memory_of_a_single_mode` (analytic, 1e-14) and
+  `balance_report_reproduces_the_reference` on an excerpt of SXS:BBH_ExtCCE:0001 (Lev5 R0292, even m, l ≤ 8,
+  `solver/tests/fixtures/sxs_extcce0001_memory_excerpt.csv`): ΔJ_E,₂₀ 0.062405 and residual −1.12 % about the (2,2)
+  strain peak (the full reference: 0.06234, −1.1 %), 0.062008 and −1.21 % about the news peak;
+  `roemer_cce_writes_the_memory`. Judging tool `benchmarks/tools/memory_gate.py` (marks M0, M1, M2 and G4 from two
+  outputs and the reference); `sxs_to_npz.py` takes the largest l (8 for the memory).
+- Fixed (memory, step 1): the strain and the news at null infinity drifted apart in the m = 0 modes on the binary's
+  data (at r = 30 h₂₀ and ∫N₂₀ du differed by 10 % of the memory across the merger; h₄₀, h₆₀ more). Causes: the
+  angular coordinates and the inertial time were filtered after every step while the news assumed their unfiltered
+  motion (∂_û R̂/R̂ from U⁽⁰⁾, and the rate of ů), and the news' angular term 2ð̄ð̄β + 4(ð̄β)² differs from the ∂_ů of
+  the strain's ð̄ð̄ů by the aliasing of the product rule. Now the coordinates' velocity is filtered inside the
+  right-hand side and ∂_û R̂/R̂ is taken along that actual motion (∂_û ω̂ from the Jacobian formula, ∇R from R's
+  spectral interpolant); the inertial time is not filtered (it does not act back); the news' angular term is
+  e^{−2β}ð̄ð̄e^{2β} from the same point values of e^{2β} that ů integrates. The binary's per-point mismatch N − ∂_ů h
+  at r = 30 falls from −2.8e-5, +8.3e-5, −1.3e-4 ((2,0), (4,0), (6,0) over û ∈ [80, 150]) to −4.4e-9, +1.1e-8,
+  −1.8e-9. Test
+  `strain_and_news_are_consistent` (off-centre black hole in rotating coordinates: 4.6e-5 before, 1.7e-8 now, of
+  |N| 0.12). All CCE tests pass (bouncing black hole news 2.7e-6, was 2.0e-6; mark 1e-5).
+- Fixed: the angular derivatives at constant Bondi radius had the wrong sign in the (1 − y)² term of the second
+  derivatives (SpECTRE writes them with ð∂_y F at constant r, Roemer used ð∂_y F at constant y). Test
+  `angular_derivatives_at_constant_bondi_radius` (known answer F = r⁻ⁿ g: errors 5e-3 … 1.4e-2 before, 1e-12 now);
+  the binary and the other tests change little ((ðR/R)² is small).
+- Fixed: the characteristic evolution's last step: time accumulated by repeated addition of du fell short of t_end by
+  a rounding error (du 0.2 to 250 or 320.2), and a last step of that size gave two samples at almost the same time,
+  spoiling the output's last few times. Now the last step ends at t_end exactly (`step_size`; test
+  `the_last_step_ends_at_t_end`).
+- `ScriSample::du_inertial` (∂_û ů = e^{2β} at each point); new analytic worldtube `kerr` (Kerr in Kerr–Schild
+  coordinates). Diagnostics (ignored tests): `kerr_diagnostic` (a = 0.7, R = 20: a first-hypersurface transient in
+  (2,0), max |N| 7.7e-4, scaling as a², decaying with an e-folding time ∝ R; h and N consistent),
+  `kerr_scri_consistency`, `binary_scri_consistency` (the stage 0 record at r = 30, per-point N − ∂_ů h).
 
 ## [Unreleased]
 

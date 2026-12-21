@@ -130,8 +130,11 @@ arXiv:2110.08635):
 - **Numerics**: spin-weighted spherical harmonics on a Gauss–Legendre × equiangular grid (l_max + 1 rings of 2l_max + 1
   points), angular derivatives spectrally (ð, ð̄ as multipliers on the modes), the compactified radius
   y = 1 − 2R/r on Legendre–Gauss–Lobatto points, the radial equations by collocation, the classical Runge–Kutta
-  scheme in time, and SpECTRE's filters (modes above l_max − 2 removed from H, an exponential filter on the top radial
-  mode).
+  scheme in time, and SpECTRE's filters (modes above l_max − 2 removed from H and from J, an exponential filter on the
+  top radial mode).
+- **Values at null infinity**: h = J̄⁽¹⁾ + ð̄ð̄ů with the inertial time ů integrated from ∂_û ů = e^{2β}, and
+  N = e^{−2β}(∂_û J̄⁽¹⁾ + ð̄ð̄ e^{2β}) from the same point values of e^{2β}, so that N = ∂_ů h holds on
+  the grid (not only in the continuum) and h₂₀ and ∫N₂₀ du agree.
 - **First hypersurface**: J = A(1 − y) + B(1 − y)³ matched to J and ∂_r J at the worldtube (SpECTRE's default).
   Like every CCE code, the result carries a transient from this choice over roughly the first light-crossing times;
   discard the beginning of the waveform as you would the junk radiation of the Cauchy run.
@@ -154,6 +157,7 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 | Puncture worldtube (M = 0.5, r = 6) | Bondi radius = areal radius r(1 + M/2r)² | 1.6e-5 → 1.4e-6 as the spacing halves |
 | Bouncing black hole (Moxon et al. 2023 Sec. V; A = 2, R = 20, P = 40, three periods) | no news | max \|N\| 2.0e-6 |
 | Schwarzschild 0.5M off the worldtube's centre (R = 10M) | h settles | \|h\| changes 0.09 % over [80, 100] M |
+| Strain against news at every point of null infinity, black hole off-centre in rotating coordinates | N = ∂_ů h | max mode of N − ∂_ů h (l ≤ 6) 1.7e-8 of \|N\| 0.12 |
 | Angular derivatives at constant Bondi radius, F = r⁻ⁿ g with an angle-dependent worldtube radius | ð…F = r⁻ⁿ ð…g | 1e-12 relative (spin 0 and 2, first and second derivatives) |
 | Energy-flux memory of a constant news N = c ₋₂Y₂₂ | J_E,₂₀ = \|c\|² (4/7)√(5/16π) u/√24, J_E,₄₀ = \|c\|² u/(84√π √360) | 1e-14 |
 | Balance law on an excerpt of SXS:BBH_ExtCCE:0001 (Lev5, R0292; l ≤ 8) | ΔJ_E,₂₀ = 0.06234, residual −1.1 % (from the full reference) | 0.062405, −1.12 % about the strain peak; 0.062008, −1.21 % about the news peak |
@@ -180,7 +184,8 @@ our own card): `studies/orbiting-binary/results/cce/README.md`.
 
 **Stage 0 (20–21 Dec 2026): two defects found and fixed.** Re-extracting with a later start (`--t-start` 40, 60, 80)
 first showed a runaway: the angular filter acted on ∂_u J only, so J kept modes above the filter's l that never
-changed again. Since 21 Dec the whole evolved state is filtered. A second defect was found with known-answer tests
+changed again. J itself is now filtered after every step (the angular coordinates and the inertial time are not:
+the news assumes their unfiltered evolution, and filtering them made h and N drift apart). A second defect was found with known-answer tests
 (a black hole off the worldtube's centre; SpECTRE's bouncing black hole, whose news must vanish): the angular
 derivatives in the volume were taken at constant compactified radius without the Jacobian to constant Bondi radius,
 which matters whenever the worldtube's Bondi radius depends on the angles, as it does for every binary. Both are
