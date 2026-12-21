@@ -52,9 +52,9 @@ use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Arc;
 
 /// The kernel source of the cells (compiled after `fluid.cu`).
-pub const FLUID_CELLS_SRC: &str = include_str!("fluid_cells.cu");
+pub(crate) const FLUID_CELLS_SRC: &str = include_str!("fluid_cells.cu");
 /// The kernel source of the magnetic field (compiled after `fluid_cells.cu`, only for magnetised runs).
-pub const MHD_SRC: &str = include_str!("mhd.cu");
+pub(crate) const MHD_SRC: &str = include_str!("mhd.cu");
 /// mhd.cu's VMSZ (the vertex metric per point) and FDSZ (the face data after the flux).
 const VMSZ: usize = 11;
 const FDSZ: usize = 8;

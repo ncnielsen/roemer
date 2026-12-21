@@ -4,6 +4,55 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased — 0.13]
+
+Work for 0.13 on the branch `feat/gpu-root-0.13` (decisions D43 and D44: merged into main after 0.12 is published).
+
+### Breaking
+- **numerical-relativity-gpu: the crate's root shows only what users need** (the evolvers, `Gpu`, `GpuBackend`,
+  `Storage`, `TierStats`, `GpuMatter` with `builtin_gpu_matter` and `verify_matter`, `gpu_available`, `gpu_options`,
+  the `evolvers` module and the subsystem modules). Nothing in the workspace, the studies, the tests, the benchmarks or
+  the Python bindings used the items below, so they are now private to the crate; no `raw` module was needed.
+  Results are unchanged. Old path → new:
+  - `numerical_relativity_gpu::SCALAR_FIELD_CUDA` → private; the CUDA of `ScalarField` is
+    `GpuMatter::cuda_source(&ScalarField)` (bring `numerical_relativity_gpu::GpuMatter` into scope).
+  - `numerical_relativity_gpu::MAXWELL_CUDA` → private; `GpuMatter::cuda_source(&Maxwell)`.
+  - `numerical_relativity_gpu::MAXWELL_CLEANING_CUDA` → private; `GpuMatter::cuda_source(&MaxwellCleaning { kappa })`.
+  - `numerical_relativity_gpu::Z4C_SRC`, `numerical_relativity_gpu::LINEAR_SRC` → private (kernel sources).
+  - `numerical_relativity_gpu::z4c_source`, `numerical_relativity_gpu::default_z4c_source` → private; build an
+    evolver with your matter instead (`GpuZ4c::with_matter`, `OutOfCoreZ4c::with_matter`).
+  - `numerical_relativity_gpu::LSRK_A`, `numerical_relativity_gpu::LSRK_B` → private; the same coefficients are
+    public as `numerical_relativity::run::simulation::LSRK_A` and `LSRK_B`.
+  - `numerical_relativity_gpu::BAND`, `numerical_relativity_gpu::SLAB_HALO`, `numerical_relativity_gpu::LIN_IMAGE_HALO`,
+    `numerical_relativity_gpu::LIN_NF` → private (layout constants; `LIN_NF` is
+    public as `numerical_relativity::spacetime::linear::LIN_FIELDS`).
+  - `numerical_relativity_gpu::to_field_major`, `numerical_relativity_gpu::to_point_major` → private; the evolvers
+    take and return point-major states (`upload_state`, `download_state`).
+  - `numerical_relativity_gpu::NamedKernels` and `Gpu::load_named` → private; `Gpu::load` stays public.
+  - `numerical_relativity_gpu::GpuWave`, `numerical_relativity_gpu::cpu_wave_rk4` → removed from the library (test code
+    of the crate's own check, compiled only in its tests).
+  - The subsystem modules keep their evolvers and entry points; their kernel sources and upload helpers are private:
+    - `numerical_relativity_gpu::complex_scalar::COMPLEX_SCALAR_FIELD_CUDA` → private;
+      `numerical_relativity_gpu::complex_scalar::complex_scalar_cuda(&potential)` (the full CUDA with the potential's
+      constants) or `GpuMatter::cuda_source(&ComplexScalarField { .. })`.
+    - `numerical_relativity_gpu::proca::PROCA_FIELD_CUDA` → private; `numerical_relativity_gpu::proca::proca_cuda(&field)`
+      or `GpuMatter::cuda_source(&field)`.
+    - `numerical_relativity_gpu::cosmology::COSMOLOGY_SRC`, `numerical_relativity_gpu::eos::EOS_SRC`,
+      `numerical_relativity_gpu::fluid::FLUID_SRC`, `numerical_relativity_gpu::fluid_tree::FLUID_CELLS_SRC`,
+      `numerical_relativity_gpu::fluid_tree::MHD_SRC`, `numerical_relativity_gpu::gh::GH_SRC`,
+      `numerical_relativity_gpu::leakage::LEAKAGE_SRC`, `numerical_relativity_gpu::m1::M1_SRC`,
+      `numerical_relativity_gpu::poisson::POISSON_SRC`, `numerical_relativity_gpu::refine::REFINE_SRC`,
+      `numerical_relativity_gpu::sgb::SGB_SRC` → private (kernel sources; the evolvers of each module compile them).
+    - `numerical_relativity_gpu::cosmology::GHOST`, `numerical_relativity_gpu::cosmology::pad`,
+      `numerical_relativity_gpu::cosmology::unpad` → private (the periodic grid's ghost layers; `cosmo_stepper` and
+      `GpuPeriodic` take and return unpadded states).
+    - `numerical_relativity_gpu::eos::set_eos`, `numerical_relativity_gpu::eos::set_table` → private (the fluid
+      evolvers write the equation of state into their kernels).
+    - `numerical_relativity_gpu::leakage::upload_params`, `numerical_relativity_gpu::m1::upload_params` → private.
+    - `numerical_relativity_gpu::fluid::SOURCE_FIELDS` → private (the number of matter-source fields of
+      `numerical_relativity_gpu::fluid::SourceFields`, 11).
+    The modules `eos`, `leakage` and `m1` now hold documentation only.
+
 ## [0.12.0] — 2026-12-21
 
 Gravitational waveforms at future null infinity by Cauchy-characteristic extraction (CCE), compared with a published

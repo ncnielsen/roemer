@@ -3,23 +3,23 @@
 //!
 //! **What stays on the card.** The plan (`numerical_relativity::run::residency::plan`) keeps the boxes that step most
 //! often on the card, the finest level first; the others live in host memory. Every buffer of a box belongs to a
-//! [`Slot`] that knows how long its values live: *persistent* (the state, the parent's earlier state, the fluid's
+//! `Slot` that knows how long its values live: *persistent* (the state, the parent's earlier state, the fluid's
 //! variables), *window* (the states before and after the box's step, which its children's bands read while they
 //! step, and the flux registers) or *scratch* (the Runge–Kutta work arrays of one step). Scratch is lent from a pool
 //! shared by every box, on the card or not, so the work arrays of a step exist once instead of once per box.
 //!
-//! **How a box on the host steps.** Each operation brings the slots it uses onto the card ([`Tiers::bring`], with the
+//! **How a box on the host steps.** Each operation brings the slots it uses onto the card (`Tiers::bring`, with the
 //! access it needs: a slot that is only written is not copied in), and afterwards the box gives them back
-//! ([`Tiers::park`]): written slots are copied to the host, read-only ones are simply dropped. The operations are
+//! (`Tiers::park`): written slots are copied to the host, read-only ones are simply dropped. The operations are
 //! those of the in-core code: the box's own step (its state, its time history, its parent's states for the band),
 //! each child's step (the box's states before and after its step), the restriction of each child into it (its state)
 //! and the refluxing. A box on the card keeps its slots there throughout.
 //!
-//! **The host tier** is [`Home`]: pinned host memory now. A third tier (files on an NVMe disk for the coarsest
+//! **The host tier** is `Home`: pinned host memory now. A third tier (files on an NVMe disk for the coarsest
 //! levels) would be another variant of it with the same three operations; [`TierStats`] counts the bytes written to
 //! the host tier so that its wear can be judged before one is built.
 //!
-//! The card's memory goes through one pool ([`Tiers::take`], [`Tiers::give`]) that keeps freed buffers for reuse
+//! The card's memory goes through one pool (`Tiers::take`, `Tiers::give`) that keeps freed buffers for reuse
 //! and frees them when a new buffer would pass the plan's limit; it records the peak, so tests can check that a run
 //! stayed within its budget.
 

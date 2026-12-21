@@ -18,8 +18,7 @@
 //! GPU tests skip.
 //!
 //! Layout: structure of arrays, field-major (`field * n³ + point`, point index `(ix·n + iy)·n + iz`), so
-//! neighbouring threads read neighbouring memory. [`cpu_wave_rk4`] (the scalar wave equation with the Z4c grid's
-//! stencils and RK4) is the CPU reference of the infrastructure's own check.
+//! neighbouring threads read neighbouring memory. States go in and out point-major, as `Z4cGrid::raw` holds them.
 //!
 //! ## Where things are
 //!
@@ -30,17 +29,13 @@
 //!   [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`] and [`GpuFluidTree`] (out-of-core trees:
 //!   [`tiers`], [`TierStats`]); the generalized harmonic grids and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]),
 //!   the Proca field round a Kerr hole ([`superradiance`], *experimental*), cosmology ([`cosmology`]); one grid on
-//!   the card, [`GpuZ4c`] (with its [`Storage`]), [`OutOfCoreZ4c`], [`GpuLinear`], [`OutOfCoreLinear`], and the
-//!   scalar wave of the infrastructure check, [`GpuWave`].
-//! - **Device and backend:** [`gpu_available`], [`Gpu`] (a device with its kernels compiled, [`NamedKernels`]),
+//!   the card, [`GpuZ4c`] (with its [`Storage`]), [`OutOfCoreZ4c`], [`GpuLinear`], [`OutOfCoreLinear`].
+//! - **Device and backend:** [`gpu_available`], [`Gpu`] (a device; [`Gpu::load`] compiles kernels for it),
 //!   [`device`] (the programming interface behind CUDA and HIP).
-//! - **Matter on the card:** [`GpuMatter`], [`verify_matter`], [`builtin_gpu_matter`]; the device functions of the
-//!   complex scalar field ([`complex_scalar`]), the Proca field ([`proca`]), the equation of state ([`eos`]) and
-//!   neutrinos ([`leakage`], [`m1`]).
-//! - **Low level:** kernel sources ([`Z4C_SRC`], [`LINEAR_SRC`], [`SCALAR_FIELD_CUDA`], [`MAXWELL_CUDA`],
-//!   [`MAXWELL_CLEANING_CUDA`], [`z4c_source`], [`default_z4c_source`]); constants ([`BAND`], [`SLAB_HALO`],
-//!   [`LIN_IMAGE_HALO`], [`LIN_NF`], [`LSRK_A`], [`LSRK_B`]); helpers ([`to_field_major`], [`to_point_major`],
-//!   [`cpu_wave_rk4`]).
+//! - **Matter on the card:** [`GpuMatter`] (the built-in models implement it; their CUDA through
+//!   [`GpuMatter::cuda_source`]), [`verify_matter`], [`builtin_gpu_matter`]; the complex scalar field
+//!   ([`complex_scalar`]), the Proca field ([`proca`]), and the modules that describe the device functions of the
+//!   equation of state ([`eos`]) and of neutrinos ([`leakage`], [`m1`]).
 
 pub mod complex_scalar;
 pub mod cosmology;
@@ -115,6 +110,7 @@ pub fn gpu_available() -> bool {
     ok
 }
 
+#[cfg(test)]
 const WAVE_SRC: &str = r#"
 __device__ __forceinline__ int wrap(int i, int n) { return i < 0 ? i + n : (i >= n ? i - n : i); }
 
@@ -194,14 +190,14 @@ impl Gpu {
 
     /// [`Gpu::load`] with the functions looked up by name ([`NamedKernels::get`]) instead of by their position in
     /// `names`: one list, no hand-numbered slots (a kernel added to the list cannot shift another's index).
-    pub fn load_named(&self, src: &str, names: &[&str]) -> Result<NamedKernels, String> {
+    pub(crate) fn load_named(&self, src: &str, names: &[&str]) -> Result<NamedKernels, String> {
         let f = self.load(src, names)?;
         Ok(NamedKernels { names: names.iter().map(|n| n.to_string()).collect(), f })
     }
 }
 
 /// Compiled kernels by name ([`Gpu::load_named`]).
-pub struct NamedKernels {
+pub(crate) struct NamedKernels {
     names: Vec<String>,
     f: Vec<CudaFunction>,
 }
@@ -259,7 +255,8 @@ fn blocks(len: usize) -> LaunchConfig {
 }
 
 /// The scalar wave on the GPU (module 1 of the port).
-pub struct GpuWave {
+#[cfg(test)]
+pub(crate) struct GpuWave {
     gpu: Gpu,
     rhs: CudaFunction,
     stage: CudaFunction,
@@ -271,6 +268,7 @@ pub struct GpuWave {
     acc: CudaSlice<f64>,
 }
 
+#[cfg(test)]
 impl GpuWave {
     /// `phi`, `pi`: n³ values each (index (ix·n + iy)·n + iz).
     pub fn new(n: usize, h: f64, phi: &[f64], pi: &[f64]) -> Result<Self, String> {
@@ -343,7 +341,8 @@ impl GpuWave {
 
 /// CPU reference: the same right-hand side, dissipation and RK4 (same
 /// order of operations as the kernels).
-pub fn cpu_wave_rk4(n: usize, h: f64, phi: &mut [f64], pi: &mut [f64], dt: f64, eps_ko: f64) {
+#[cfg(test)]
+pub(crate) fn cpu_wave_rk4(n: usize, h: f64, phi: &mut [f64], pi: &mut [f64], dt: f64, eps_ko: f64) {
     let npts = n * n * n;
     let wrap = |i: isize| i.rem_euclid(n as isize) as usize;
     let rhs = |u: &[f64], r: &mut [f64]| {
@@ -409,7 +408,7 @@ pub fn cpu_wave_rk4(n: usize, h: f64, phi: &mut [f64], pi: &mut [f64], dt: f64, 
 
 /// CUDA device functions of [`numerical_relativity::spacetime::matter::ScalarField`], operation for operation
 /// like its Rust implementation, so that CPU and GPU agree bit for bit.
-pub const SCALAR_FIELD_CUDA: &str = r#"
+pub(crate) const SCALAR_FIELD_CUDA: &str = r#"
 __device__ int ssym(int i, int j) { const int t[3][3] = {{0,1,2},{1,3,4},{2,4,5}}; return t[i][j]; }
 __device__ void sinv(const double* g, double* o, double* det) {
     double xx = g[0], xy = g[1], xz = g[2], yy = g[3], yz = g[4], zz = g[5];
@@ -542,11 +541,11 @@ mod tests {
 // ---------------------------------------------------------------------------
 
 /// CUDA source of the Z4c right-hand side.
-pub const Z4C_SRC: &str = include_str!("z4c.cu");
+pub(crate) const Z4C_SRC: &str = include_str!("z4c.cu");
 
 /// Maxwell's matter functions for the GPU kernels: the same operations as the CPU's
 /// `numerical_relativity::spacetime::matter::Maxwell`, so results agree bit for bit.
-pub const MAXWELL_CUDA: &str = r#"
+pub(crate) const MAXWELL_CUDA: &str = r#"
 __device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
     double e[3] = {p->f[0], p->f[1], p->f[2]}, b[3] = {p->f[3], p->f[4], p->f[5]};
     em_matter(e, b, p->gamma, *out);
@@ -571,7 +570,7 @@ __device__ void matter_radiative(int f, double* asym, double* speed) { *asym = 0
 /// CUDA device functions of [`numerical_relativity::spacetime::matter::MaxwellCleaning`] (Maxwell with divergence
 /// cleaning, `solver::maxwell::cleaning_terms`), operation for operation like the Rust code, so that CPU and
 /// GPU agree bit for bit. `CLEAN_KAPPA` is replaced by κ, written so that it parses back to the same double.
-pub const MAXWELL_CLEANING_CUDA: &str = r#"
+pub(crate) const MAXWELL_CLEANING_CUDA: &str = r#"
 __device__ void matter_stress_energy(const MatterPoint* p, Matter* out) {
     double e[3] = {p->f[0], p->f[1], p->f[2]}, b[3] = {p->f[3], p->f[4], p->f[5]};
     em_matter(e, b, p->gamma, *out);
@@ -638,12 +637,12 @@ impl GpuMatter for numerical_relativity::spacetime::matter::MaxwellCleaning {
 
 /// The Z4c kernel source for a matter model with `nm` fields and the given CUDA
 /// device functions (`matter_stress_energy`, `matter_rhs`, `matter_radiative`).
-pub fn z4c_source(matter_cuda: &str, nm: usize) -> String {
+pub(crate) fn z4c_source(matter_cuda: &str, nm: usize) -> String {
     format!("#define MATTER_NF {nm}\n{Z4C_SRC}\n{matter_cuda}\n")
 }
 
 /// The default kernel source: Maxwell matter (6 fields); also serves vacuum runs (nf = 22).
-pub fn default_z4c_source() -> String {
+pub(crate) fn default_z4c_source() -> String {
     z4c_source(MAXWELL_CUDA, 6)
 }
 
@@ -704,10 +703,10 @@ mod solver_fields {
 }
 
 /// Width of the Sommerfeld band (as in `numerical_relativity::spacetime::z4c_grid`).
-pub const BAND: usize = 3;
+pub(crate) const BAND: usize = 3;
 
 /// Point-major (`p * nf + f`, as in `Z4cGrid::raw`) → field-major (`f * npts + p`).
-pub fn to_field_major(data: &[f64], nf: usize) -> Vec<f64> {
+pub(crate) fn to_field_major(data: &[f64], nf: usize) -> Vec<f64> {
     let npts = data.len() / nf;
     let mut out = vec![0.0; data.len()];
     for p in 0..npts {
@@ -719,7 +718,7 @@ pub fn to_field_major(data: &[f64], nf: usize) -> Vec<f64> {
 }
 
 /// Field-major → point-major.
-pub fn to_point_major(data: &[f64], nf: usize) -> Vec<f64> {
+pub(crate) fn to_point_major(data: &[f64], nf: usize) -> Vec<f64> {
     let npts = data.len() / nf;
     let mut out = vec![0.0; data.len()];
     for p in 0..npts {
@@ -795,14 +794,14 @@ pub enum Storage {
 
 /// Carpenter & Kennedy (1994), 5-stage 4th-order 2N-storage RK:
 /// du = A_i du + dt f(u); u += B_i du.
-pub const LSRK_A: [f64; 5] = [
+pub(crate) const LSRK_A: [f64; 5] = [
     0.0,
     -567301805773.0 / 1357537059087.0,
     -2404267990393.0 / 2016746695238.0,
     -3550918686646.0 / 2091501179385.0,
     -1275806237668.0 / 842570457699.0,
 ];
-pub const LSRK_B: [f64; 5] = [
+pub(crate) const LSRK_B: [f64; 5] = [
     1432997174477.0 / 9575080441755.0,
     5161836677717.0 / 13612068292357.0,
     1720146321549.0 / 2090206949498.0,
@@ -1168,7 +1167,7 @@ impl GpuZ4c {
         sample_into(&self.gpu, &self.sample_fn, self.n, &buf.slice(6 * npts..18 * npts), &mut self.spheres[id])
     }
 
-    /// One step of the 5-stage 4th-order low-storage RK ([`LSRK_A`], [`LSRK_B`]);
+    /// One step of the 5-stage 4th-order low-storage RK (the coefficients of `numerical_relativity::run::simulation::LSRK_A` and `LSRK_B`);
     /// needs [`Storage::LowStorage`]. Overwrites the Weyl scratch.
     pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         if self.storage != Storage::LowStorage {
@@ -1213,7 +1212,7 @@ impl GpuZ4c {
 // ---------------------------------------------------------------------------
 
 /// Halo of a slab: the stencils (and KO dissipation) reach 3 planes in x.
-pub const SLAB_HALO: usize = 3;
+pub(crate) const SLAB_HALO: usize = 3;
 
 /// The Z4c(+Maxwell) evolution with the state in host memory, for grids larger
 /// than the GPU. State u and low-storage work array du are field-major on the
@@ -1449,7 +1448,7 @@ impl OutOfCoreZ4c {
     }
 
 
-    /// One step of the low-storage RK ([`LSRK_A`], [`LSRK_B`]), as [`GpuZ4c::step_lsrk`].
+    /// One step of the low-storage RK (the coefficients of `numerical_relativity::run::simulation::LSRK_A` and `LSRK_B`), as [`GpuZ4c::step_lsrk`].
     ///
     /// Pipelined on three streams: slab s+1 uploads while slab s computes and
     /// slab s−1 downloads (inputs double-buffered; the backend orders the GPU buffers
@@ -1585,7 +1584,7 @@ fn newrad_weights(n: usize, h: f64, pw: f64) -> Vec<f64> {
 
 /// Halo of the linear code's image pass: Weyl reads the image at ±2, whose Γ̃
 /// and K read the linear fields at ±2 more.
-pub const LIN_IMAGE_HALO: usize = 4;
+pub(crate) const LIN_IMAGE_HALO: usize = 4;
 
 /// The linear code (26 fields) out-of-core, as [`OutOfCoreZ4c`]: low-storage RK
 /// steps slab by slab, and an image pass that builds the Z4c image (22 fields),
@@ -2974,10 +2973,10 @@ mod z4c_tests {
 // ---------------------------------------------------------------------------
 
 /// CUDA source of the linear code (compiled together with [`Z4C_SRC`]).
-pub const LINEAR_SRC: &str = include_str!("linear.cu");
+pub(crate) const LINEAR_SRC: &str = include_str!("linear.cu");
 
 /// Fields per point of `numerical_relativity::spacetime::linear::LinearGrid`.
-pub const LIN_NF: usize = 26;
+pub(crate) const LIN_NF: usize = 26;
 
 /// The linear code on the GPU: `numerical_relativity::spacetime::linear::linear_step_rk4` (Sommerfeld
 /// or NewRad band, EM source, no current), and the map of its metric to Z4c
@@ -3120,7 +3119,7 @@ impl GpuLinear {
         unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
     }
 
-    /// One step of the low-storage RK ([`LSRK_A`], [`LSRK_B`]); needs low-storage mode.
+    /// One step of the low-storage RK (the coefficients of `numerical_relativity::run::simulation::LSRK_A` and `LSRK_B`); needs low-storage mode.
     /// Overwrites the Weyl scratch.
     pub fn step_lsrk(&mut self, dt: f64, eps_ko: f64) -> Result<(), String> {
         let e = |e: device::DriverError| format!("{e:?}");
