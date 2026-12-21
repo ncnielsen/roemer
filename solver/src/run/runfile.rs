@@ -54,7 +54,7 @@
 //! # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 //! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 //! [[observe]]
-//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether"
+//! kind = "constraints"     # "constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether", "cce_worldtube"
 //! every = 1.0
 //! [[observe]]
 //! kind = "fields"          # 3D output for ParaView/VisIt (XDMF + HDF5), crate::analysis::fields_output

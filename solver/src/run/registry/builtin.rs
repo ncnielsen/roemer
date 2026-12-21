@@ -205,6 +205,7 @@ pub(super) fn registry() -> Registry {
         .and_then(|_| imported(&mut r))
         .and_then(|_| crate::hydro::neutrinos::piece::register(&mut r))
         .and_then(|_| crate::spacetime::cosmology::piece::register(&mut r))
+        .and_then(|_| crate::cce::observer::register(&mut r))
         .expect("the built-in entries are distinct");
     r
 }

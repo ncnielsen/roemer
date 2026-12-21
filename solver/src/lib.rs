@@ -71,6 +71,8 @@
 //! | [`error`] | the crate's [`Error`] |
 
 pub mod analysis;
+/// Cauchy-characteristic extraction (roadmap 2m): the worldtube observer and the characteristic evolution to null infinity.
+pub mod cce;
 pub mod error;
 pub mod fields;
 pub mod hydro;

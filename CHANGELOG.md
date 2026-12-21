@@ -4,6 +4,79 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased — 0.12]
+
+Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.10 and 0.11 are published).
+
+### Added
+- **Cauchy-characteristic extraction (roadmap 2m): waveforms at future null infinity.** The observer
+  `cce_worldtube` (keys `radius`, `l_max`, `centre`; on refinement boxes of vacuum spacetime and of stars) records the
+  3+1 metric and its radial derivatives on a worldtube as spherical-harmonic coefficients; `roemer cce RUN.h5`
+  runs the characteristic (Bondi–Sachs) evolution from the worldtube to null infinity and writes the strain h, the
+  news N and Ψ₄ per (l, m) (series `strain`, `news`, `psi4`; SXS/SpECTRE conventions; the strain keeps the memory).
+  The formulation is the regularity-preserving one of Moxon, Scheel & Teukolsky 2020 (arXiv:2007.01339) as in the
+  SpECTRE characteristic code (Moxon et al., arXiv:2110.08635): Bondi-like worldtube data (Bishop et al. 1998;
+  Barkett et al. 2019), the partially flat gauge with evolved angular coordinates, spin-weighted harmonics in angle,
+  Gauss–Lobatto points in the compactified radius, classical Runge–Kutta in time. Post-processing on the processor
+  (no GPU needed). Library: `numerical_relativity::cce` (`Cce`, `CceParams`, `WorldtubeSource`, `ModalWorldtube`,
+  `scri_modes`). Guide chapter "Waveforms at null infinity".
+- Tests on known answers (`solver/src/cce/tests.rs`), reproducing the published tests of Barkett et al. 2019
+  Sec. VI:
+  - Teukolsky wave, exact worldtube (their VI B: r = 5, τ = 1): the difference from the linear solution is
+    1.64e-5, 1.64e-7 of the news (of 6.3e-2, 6.3e-3) at α = 1e-3, 1e-4, falling as α² as in their Fig. 4 (their
+    |ΔN₂₀| ~1e-5, 1e-7 in their normalisation, half ours); strain and Ψ₄ likewise; at α = 1e-6 the time step's error
+    falls at order 4.12 (du = 0.2 → 0.1).
+  - Linearized Bondi–Sachs, ℓ = 2 and 3 (their VI A, exact first hypersurface): |Δh| = 2.9e-9 (α = 1e-4) and
+    8.2e-13 (α = 1e-6), relative 2e-5 and 6e-7: ∝ α² down to the round-off and time-step floor (theirs ~1e-14 at
+    α = 1e-6 with adaptive steps to a tolerance of 1e-8).
+  - Rotating Schwarzschild (their VI C, M = 1, ω = 0.1, r = 3M, here in Kerr–Schild form and to u = 10M instead of
+    0.5M): max |h| = 2.1e-8 → 1.4e-9, |N| 1.1e-9 → 6.8e-11, |Ψ₄| 1.9e-10 → 2.6e-11 as du halves (order 3.99),
+    independent of l_max (8, 12, 16); they report news below 1e-12 over their 0.5M.
+  - The Teukolsky wave evolved by the Z4c code (frozen gauge) and extracted from the observer's sampling at
+    r = 4: strain within 2.2 % at h = 0.25 and 0.20 % at h = 0.125, orders 3.48 (strain) and 3.92 (Ψ₄) against the
+    analytic waveform (the Cauchy code's 4th order; the h = 0.125 case is the ignored long test
+    `teukolsky_pipeline_converges`, 81 min on the laptop). `waves`' Ψ₄ at r = 4 and
+    CCE's Ψ₄ correlate at +0.98: same sign convention (the strain of `roemer waves`, ∬Ψ₄, is −h here).
+  - The observer on a Schwarzschild puncture (M = 0.5, r = 6): Bondi radius minus the areal radius 1.6e-5 → 1.4e-6,
+    |J|, |U| 1.6e-6 → 9.4e-8 as the spacing halves (orders 3.5, 4.1).
+  - Spin-weighted harmonics against the Goldberg formula and orthonormal to 1e-12 at l = 40; ð, ð̄ against their
+    definition; radial integrals exact for polynomials; `roemer cce` end to end.
+- `roemer cce` finds the run's worldtube series without `--series`: a run with two `cce_worldtube` observers names
+  them `cce_worldtube_N` (N = the observer's place in the run file), which the old default `cce_worldtube` missed.
+  One series is taken; of several, the one recorded at `--radius`; otherwise the error lists them with their radii.
+  The default output is `RUN_cce_N.h5` for `cce_worldtube_N`, so two worldtubes no longer overwrite each other's
+  result (test `roemer_cce_finds_the_worldtube_series`).
+- `roemer cce --t-start T` starts the characteristic evolution at the first worldtube sample at or after T (before:
+  at T itself, interpolated in time), with the first hypersurface set there as at the record's start; the default (the
+  record's start) is unchanged, bit for bit (test `roemer_cce_t_start`). For the CCE gate's stage 0: a start after the
+  junk radiation has passed the worldtube.
+- Fixed (CCE gate stage 0): on a binary's worldtube data the characteristic evolution's error grew with u
+  (symmetry-forbidden odd-m modes from 1e-4 to 0.29 of the strain by u = 240 at r = 30; much faster with a later
+  start; one run not finite at u = 243). Cause: the angular filter acted on H = ∂_u J only, so J kept its first
+  hypersurface's modes above l_filter, frozen, while the other fields moved. Now the whole evolved state (J, the
+  angular coordinates, the inertial time) is filtered (`CceParams::filter_state`, default on). Test
+  `off_centre_schwarzschild_in_a_rotating_frame_stays_bounded` (the old scheme not finite at u = 60.5).
+- Fixed (CCE gate, second defect): the hypersurface integrands need angular derivatives at constant Bondi radius;
+  the volume took them at constant compactified radius y without the Jacobian ð = ð′ − (1 − y)(ðR/R)∂_y (and its
+  second-derivative terms; SpECTRE's `ApplySwshJacobianInplace`). Wrong whenever the worldtube's Bondi radius depends
+  on the angles (an off-centre mass, a moving worldtube, any binary); every earlier test had a uniform R. New tests
+  with known answers: `bouncing_black_hole_radiates_no_news` (SpECTRE's analytic worldtube; news 4.5e-2 before,
+  2.0e-6 now) and `off_centre_schwarzschild_settles` (|h| changed 3.5 % per 20 M before, 0.09 % now).
+- `roemer cce` uses the worldtube record up to l_filter by default (`--l-record` overrides): the recorded modes above
+  the filter, which the filtered evolution cannot follow, spoiled the memory at r = 30 in the CCE gate (growth of h₂₀
+  across the merger 0.35 of the reference's; 0.95 with the cut). Test `roemer_cce_uses_the_record_up_to_the_filter`.
+- The angular grid of the characteristic evolution has 2 l_max + 2 points per ring (was 2 l_max + 1): aliasing no
+  longer turns even m into odd m; outputs change slightly; `--n-phi` sets it.
+- `roemer cce` diagnostic options `--l-filter`, `--l-record`, `--n-phi` (an even number of points per ring keeps
+  the parity of m exact; with 33 points aliasing seeds odd m from even-m data).
+- Paper check (D33) against SXS:BBH_ExtCCE:0001, criterion fixed beforehand (`plan_cce_gate.md`): the first gate
+  run's result is provisional (its records end 41 M after the peak) and fails as written: the (2,2) strain
+  mismatch is 0.30 / 0.25 (r = 30 / 50) because of a slow offset in h₂₂ on both sides (the reference's BMS frame;
+  ours drifts, most at r = 30, and spoils the memory there), while the (2,2) news agrees to 1.1e-4 / 1.4e-4.
+  `studies/orbiting-binary/results/cce/README.md`; tools `benchmarks/tools/cce_gate.py`,
+  `cce_gate_diagnostics.py`, `sxs_to_npz.py`; stage run files `binary_r1_cce_long.toml`, `binary_r1m_cce.toml`,
+  `binary_r1f_cce.toml`.
+
 ## [Unreleased]
 
 ### Added
