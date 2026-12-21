@@ -568,3 +568,21 @@ late h growth measured as the change of max |h| over [160, 200]): the growth fal
 algebraically, not to zero: 12 points gave −25 % in the late ů rate, which is slower than the spectral convergence
 the radial collocation has on smooth data, so I expect a floor (a defect of the equations at I⁺ or of the boundary
 terms) at about half of the 8-point growth.
+
+**(2) Radial series result (01:38):** the output's common inertial-time range ends before u = 200 (the frame's
+dipole spreads the per-point inertial times), so the growth is read over [100, 160] instead: max |h| grows by
+0.0611 (8 radial points), 0.0512 (12), 0.0529 (16), 0.0568 (20). It does not converge with the radial points: a
+floor at about 0.05 per 60 M, as predicted in kind (a floor at ~85 % of the 8-point growth, not the predicted half).
+Not a resolution effect: more radial points would not help the gate. The settling test (judged on h) fails:
+|h| 0.2787 → 0.2874 over [80, 99] (3.1 %, mark 2 %).
+
+**(3) The bouncing black hole, pass mark fixed before the first run.** SpECTRE's analytic worldtube
+`BouncingBlackHole` (sxs-collaboration/spectre, develop, `src/Evolution/Systems/Cce/AnalyticSolutions/
+BouncingBlackHole.hpp` lines 27–35 and `.cpp` lines 42–47, read only): Schwarzschild in Kerr–Schild form in
+coordinates oscillating along x, x_KS = x + A sin⁴(2πt/P), defaults A = 2, R = 20, M = 1, P = 40; "the system evolved
+using this worldtube data should produce zero news". Roemer test `bouncing_black_hole_radiates_no_news`: A = 2,
+R = 20, M = 1, P = 40, l_max 12, 12 radial points, du 0.2, u = 0 … 120 (three periods). Pass: max |N| over all modes
+(2 ≤ l ≤ 4) and times below 1e-5, and max |h| at u = 120 within 1e-4 of max |h| at u = 0 + P·k for the period ends
+k = 1, 2 (the frame at each period's end, where the coordinates are back at rest, must be the same). The scale: the
+off-centre case's h is ~0.3 at d/R = 0.05, so a defect of that kind would show at the 1e-2 level here (d/R = 0.1 at
+the bounce's maximum). Prediction: the news passes (the news of the binary agreed to 1e-4), the h part fails.

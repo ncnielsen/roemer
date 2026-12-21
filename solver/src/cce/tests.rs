@@ -595,3 +595,58 @@ fn off_centre_schwarzschild_radial_series() {
         println!("radial points {nr}: |h| 100: {:.5e}, 160: {:.5e}, 200: {:.5e}; growth over [160, 200] {:.4e}", h(100.0), h(160.0), h(200.0), h(200.0) - h(160.0));
     }
 }
+
+/// A static metric seen from coordinates displaced along x by a(t): x_static = x + a(t) e_x.
+fn displaced_along_x(base: Box<super::worldtube::AdmFn>, a: impl Fn(f64) -> (f64, f64) + Send + Sync + 'static) -> Box<super::worldtube::AdmFn> {
+    Box::new(move |t, x| {
+        let (d, dd) = a(t);
+        let (gam, alpha, beta) = base(t, [x[0] + d, x[1], x[2]]);
+        let gm = |i: usize, j: usize| gam[crate::spacetime::z4c::sym6(i, j)];
+        let beta_low: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| gm(i, j) * beta[j]).sum());
+        let mut g = [[0.0; 4]; 4];
+        g[0][0] = -alpha * alpha + (0..3).map(|i| beta[i] * beta_low[i]).sum::<f64>();
+        for i in 0..3 {
+            g[0][i + 1] = beta_low[i];
+            g[i + 1][0] = beta_low[i];
+            for j in 0..3 {
+                g[i + 1][j + 1] = gm(i, j);
+            }
+        }
+        // Λ^α_μ = ∂X^α/∂x^μ: X^0 = t, X^1 = x + a(t)
+        let mut lam = [[0.0; 4]; 4];
+        for i in 0..4 {
+            lam[i][i] = 1.0;
+        }
+        lam[1][0] = dd;
+        let mut gp = [[0.0; 4]; 4];
+        for m in 0..4 {
+            for n in 0..4 {
+                gp[m][n] = (0..4).map(|a| (0..4).map(|b| lam[a][m] * lam[b][n] * g[a][b]).sum::<f64>()).sum();
+            }
+        }
+        adm_from_4metric(&gp)
+    })
+}
+
+/// SpECTRE's `BouncingBlackHole` analytic worldtube (Schwarzschild in Kerr–Schild coordinates oscillating along x,
+/// x_KS = x + A sin⁴(2πt/P); A = 2, R = 20, M = 1, P = 40): a pure coordinate effect, so no news; and at the end of every
+/// period, where the coordinates are back at rest, the frame and so h must be the same (plan_cce_gate.md section 12;
+/// pass mark fixed before the first run).
+#[test]
+fn bouncing_black_hole_radiates_no_news() {
+    let (amp, w) = (2.0, 2.0 * std::f64::consts::PI / 40.0);
+    let metric = displaced_along_x(schwarzschild(1.0, 0.0), move |t| (amp * (w * t).sin().powi(4), 4.0 * amp * w * (w * t).cos() * (w * t).sin().powi(3)));
+    let src = AnalyticWorldtube { radius: 20.0, metric, t_range: (0.0, 125.0), fd: 0.005 };
+    let mut cce = Cce::new(CceParams::new(12, 12, 0.2, 0.0, 120.0), &src).unwrap();
+    let samples = cce.run().unwrap();
+    let m = scri_modes(&cce.grid, &samples, 0.2, 4, 8);
+    let nmax = m.news.iter().flat_map(|v| v.iter().map(|c| c.abs())).fold(0.0, f64::max);
+    let h = |u0: f64| {
+        let i = m.u.iter().position(|u| *u >= u0 - 1e-9).unwrap_or(m.u.len() - 1);
+        (m.u[i], m.strain[i].iter().map(|c| c.norm_sqr()).sum::<f64>().sqrt())
+    };
+    let (h0, h40, h80, h120) = (h(0.0), h(40.0), h(80.0), h(*m.u.last().unwrap()));
+    println!("bouncing black hole: max |N| {nmax:.3e}; |h| at u = {:.1}: {:.4e}, {:.1}: {:.4e}, {:.1}: {:.4e}, {:.1}: {:.4e}", h0.0, h0.1, h40.0, h40.1, h80.0, h80.1, h120.0, h120.1);
+    assert!(nmax < 1e-5, "news {nmax:e}");
+    assert!((h120.1 - h40.1).abs() < 1e-4 && (h120.1 - h80.1).abs() < 1e-4, "h differs between period ends: {h40:?} {h80:?} {h120:?}");
+}
