@@ -236,6 +236,46 @@ impl<'a> Cce<'a> {
         let rv: Vec<C64> = (0..nr * na).map(|k| r_hat[k % na]).collect();
         let eth_r_b: Vec<C64> = grid.eth(0, &r_hat).iter().zip(&r_hat).map(|(e, r)| *e / *r).collect();
         let eth_r: Vec<C64> = (0..nr * na).map(|k| eth_r_b[k % na]).collect();
+        // ð at constant Bondi radius from ð′ at constant y (SpECTRE `ApplySwshJacobianInplace`, SwshDerivatives.hpp):
+        // ðF = ð′F − (1 − y)(ðR/R) ∂_y F, and for the second derivatives the (1 − y)² and (1 − y) terms below
+        let eth_eth_r_b: Vec<C64> = grid.eths(0, &[1, 1], &r_hat).iter().zip(&r_hat).map(|(e, r)| *e / *r).collect();
+        let eth_ethbar_r_b: Vec<C64> = grid.eths(0, &[-1, 1], &r_hat).iter().zip(&r_hat).map(|(e, r)| *e / *r).collect();
+        let omy_v = rad.one_minus_y();
+        let jeths = |s: i64, ops: &[i8], f: &[C64]| -> Vec<C64> {
+            let mut out = vol_eths(grid, s, ops, f, na);
+            let dy = rad.dy(f, na);
+            match ops {
+                [1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * eth_r_b[k % na] * omy_v[k / na]),
+                [-1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * eth_r_b[k % na].conj() * omy_v[k / na]),
+                [1, 1] => {
+                    let dydy = rad.dy(&dy, na);
+                    let eth_dy = vol_eths(grid, s, &[1], &dy, na);
+                    out.iter_mut().enumerate().for_each(|(k, o)| {
+                        let (e, w) = (eth_r_b[k % na], omy_v[k / na]);
+                        *o -= e * e * dydy[k] * (w * w) + (e * eth_dy[k] * 2.0 + eth_eth_r_b[k % na] * dy[k]) * w;
+                    })
+                }
+                [-1, -1] => {
+                    let dydy = rad.dy(&dy, na);
+                    let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
+                    out.iter_mut().enumerate().for_each(|(k, o)| {
+                        let (e, w) = (eth_r_b[k % na].conj(), omy_v[k / na]);
+                        *o -= e * e * dydy[k] * (w * w) + (e * ethbar_dy[k] * 2.0 + eth_eth_r_b[k % na].conj() * dy[k]) * w;
+                    })
+                }
+                [-1, 1] | [1, -1] => {
+                    let dydy = rad.dy(&dy, na);
+                    let eth_dy = vol_eths(grid, s, &[1], &dy, na);
+                    let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
+                    out.iter_mut().enumerate().for_each(|(k, o)| {
+                        let (e, w) = (eth_r_b[k % na], omy_v[k / na]);
+                        *o -= e * e.conj() * dydy[k] * (w * w) + (e * ethbar_dy[k] + e.conj() * eth_dy[k] + eth_ethbar_r_b[k % na] * dy[k]) * w;
+                    })
+                }
+                _ => unreachable!("derivative {ops:?}"),
+            }
+            out
+        };
         let j = &s.j;
         let kv: Vec<C64> = j.iter().map(|x| (1.0 + x.norm_sqr()).sqrt().into()).collect();
         let dy_j = rad.dy(j, na);
@@ -261,14 +301,14 @@ impl<'a> Cce<'a> {
                 rh * rh * (-bh * 2.0).exp() * (jb * drhat_u.conj() + kb * drhat_u)
             })
             .collect();
-        let eth_beta = vol_eths(grid, 0, &[1], &beta, na);
-        let eth_dy_beta = vol_eths(grid, 0, &[1], &dy_beta, na);
+        let eth_beta = jeths(0, &[1], &beta);
+        let eth_dy_beta = jeths(0, &[1], &dy_beta);
         let jjbar: Vec<C64> = j.iter().map(|x| C64::real(x.norm_sqr())).collect();
-        let eth_j_jbar = vol_eths(grid, 0, &[1], &jjbar, na);
+        let eth_j_jbar = jeths(0, &[1], &jjbar);
         let jbar_dyj: Vec<C64> = j.iter().zip(&dy_j).map(|(a, b)| a.conj() * *b).collect();
-        let eth_jbar_dy_j = vol_eths(grid, 0, &[1], &jbar_dyj, na);
-        let ethbar_dy_j = vol_eths(grid, 2, &[-1], &dy_j, na);
-        let ethbar_j = vol_eths(grid, 2, &[-1], j, na);
+        let eth_jbar_dy_j = jeths(0, &[1], &jbar_dyj);
+        let ethbar_dy_j = jeths(2, &[-1], &dy_j);
+        let ethbar_j = jeths(2, &[-1], j);
         let s_q: Vec<C64> = (0..nr * na)
             .map(|k| eq::q_pole(eth_beta[k]) + eq::q_regular(dy_beta[k], dy_j[k], j[k], eth_dy_beta[k], eth_j_jbar[k], eth_jbar_dy_j[k], ethbar_dy_j[k], ethbar_j[k], eth_r[k], kv[k]) * om_at(k))
             .collect();
@@ -309,13 +349,13 @@ impl<'a> Cce<'a> {
                     + (beta_hat[p] * 2.0).exp() * 0.5 / (r_hat[p] * w * w) * (e.conj() * e.conj() * j[p] + e * e * j[p].conj() - e * e.conj() * kv[p] * 2.0)
             })
             .collect();
-        let ethbar_u = vol_eths(grid, 1, &[-1], &u, na);
-        let eth_eth_beta = vol_eths(grid, 0, &[1, 1], &beta, na);
-        let eth_ethbar_beta = vol_eths(grid, 0, &[-1, 1], &beta, na);
-        let eth_ethbar_j = vol_eths(grid, 2, &[-1, 1], j, na);
-        let eth_ethbar_j_jbar = vol_eths(grid, 0, &[-1, 1], &jjbar, na);
-        let ethbar_dy_u = vol_eths(grid, 1, &[-1], &dy_u, na);
-        let ethbar_ethbar_j = vol_eths(grid, 2, &[-1, -1], j, na);
+        let ethbar_u = jeths(1, &[-1], &u);
+        let eth_eth_beta = jeths(0, &[1, 1], &beta);
+        let eth_ethbar_beta = jeths(0, &[-1, 1], &beta);
+        let eth_ethbar_j = jeths(2, &[-1, 1], j);
+        let eth_ethbar_j_jbar = jeths(0, &[-1, 1], &jjbar);
+        let ethbar_dy_u = jeths(1, &[-1], &dy_u);
+        let ethbar_ethbar_j = jeths(2, &[-1, -1], j);
         let s_w: Vec<C64> = (0..nr * na)
             .map(|k| {
                 eq::w_pole(ethbar_u[k])
@@ -351,15 +391,15 @@ impl<'a> Cce<'a> {
             })
             .collect();
         let dy_dy_j = rad.dy(&dy_j, na);
-        let eth_u = vol_eths(grid, 1, &[1], &u, na);
-        let ethbar_jbar_u = vol_eths(grid, -1, &[-1], &u.iter().zip(j).map(|(a, b)| b.conj() * *a).collect::<Vec<_>>(), na);
-        let eth_q = vol_eths(grid, 1, &[1], &q, na);
-        let ethbar_q = vol_eths(grid, 1, &[-1], &q, na);
+        let eth_u = jeths(1, &[1], &u);
+        let ethbar_jbar_u = jeths(-1, &[-1], &u.iter().zip(j).map(|(a, b)| b.conj() * *a).collect::<Vec<_>>());
+        let eth_q = jeths(1, &[1], &q);
+        let ethbar_q = jeths(1, &[-1], &q);
         let ubar_dyj: Vec<C64> = u.iter().zip(&dy_j).map(|(a, b)| a.conj() * *b).collect();
-        let eth_ubar_dy_j = vol_eths(grid, 1, &[1], &ubar_dyj, na);
-        let ethbar_jbar_dy_j = vol_eths(grid, 0, &[-1], &jbar_dyj, na);
+        let eth_ubar_dy_j = jeths(1, &[1], &ubar_dyj);
+        let ethbar_jbar_dy_j = jeths(0, &[-1], &jbar_dyj);
         let jq2b: Vec<C64> = (0..nr * na).map(|k| j[k].conj() * (q[k] - eth_beta[k] * 2.0)).collect();
-        let ethbar_jq2b = vol_eths(grid, -1, &[-1], &jq2b, na);
+        let ethbar_jq2b = jeths(-1, &[-1], &jq2b);
         let mut s_h = vec![C64::ZERO; nr * na];
         let mut lin = vec![C64::ZERO; nr * na];
         let mut linc = vec![C64::ZERO; nr * na];

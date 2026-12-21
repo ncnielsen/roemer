@@ -509,10 +509,9 @@ fn off_centre_schwarzschild_in_a_rotating_frame_stays_bounded() {
 /// aberrated and supertranslated by the off-centre mass (∝ M d/R²); the l = 1 part of ů − û may grow linearly (a
 /// constant boost, which ð² removes from h); h must settle to a constant as the gauge transient dies
 /// (plan_cce_gate.md sections 10 and 12).
-/// The l ≥ 2 part of ů is reported only (section 12: it must grow in the boosted frame); h is judged. Ignored while
-/// the defect is open: on 21 Dec 2026 |h| changes by 3.5 % over [80, 100] (mark 2 %).
+/// The l ≥ 2 part of ů is reported only; h is judged. Failed (3.5 % over [80, 100]) until the volume's angular
+/// derivatives got the Jacobian from constant y to constant Bondi radius (21 Dec 2026); passes since (0.09 %).
 #[test]
-#[ignore]
 fn off_centre_schwarzschild_settles() {
     let base = schwarzschild(1.0, 0.0);
     let metric: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - 0.5, x[1], x[2]]));

@@ -604,3 +604,16 @@ uniform (every test that passed: centred Schwarzschild, Teukolsky wave, linearis
 corrections vanish. **Prediction:** with the corrections the bouncing black hole's news falls below 1e-5 and its h is
 equal at the period ends within 1e-4; `off_centre_schwarzschild_settles` passes; the Barkett et al. tests are
 unchanged.
+
+**The fix and its tests (02:00).** `evolve.rs`: every volume angular derivative of the hypersurface integrands is
+converted from constant y to constant Bondi radius with SpECTRE's formulas (first derivatives, ðð, ð̄ð̄, ðð̄; the
+boundary-shell and I⁺ derivatives are unaffected, (1 − y) = 0 at I⁺). Results against the marks fixed before:
+`bouncing_black_hole_radiates_no_news` passes: max |N| 2.0e-6 (was 4.5e-2), |h| at the period ends 1.5e-8, 6.0e-8,
+1.8e-7 (were 6.4e-3 … 2.4e-2). `off_centre_schwarzschild_settles` passes and is no longer ignored: |h| 0.2685 → 0.2687
+over [80, 99] (0.09 %, was 3.5 %); the l ≥ 2 part of ů − û now settles too (5.4e-5 over [80, 100], was 2.8e-3), so my
+section 11 statement that it must grow in the boosted frame was also wrong: the growth came from the same defect.
+All 18 CCE tests pass in release. CPU only (CCE has no GPU path). (The clock times "01:42" and "02:00" above were
+written ahead; the commits c604821 (01:49) and the next one are the authority.)
+
+**Stage 0 predictions (written before the runs):** the late |h22| level falls towards the reference's and G4 at
+r = 30 rises: at least one start time passes the rule at both radii (most likely t = 0 or 40).
