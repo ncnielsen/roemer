@@ -62,3 +62,20 @@ N and dh/du agree (∫N = Δh to 4 digits), so the Kerr defect is the spurious d
 **Prediction for the variants (before the runs):** the spurious N20 is constant in time (a linear h20 drift, not a
 decaying transient: the same over [40, 100] and [100, 200]); it scales as a² (Kerr's quadrupole, the shape of the
 Kerr–Schild sphere) and falls with the worldtube radius at least as 1/R.
+
+### Variants result (06:20): a decaying first-hypersurface transient, plus h drifting without news in l = 6
+N20 decays exponentially (e-folding ≈ 23 M at R = 20, ≈ 50 M at R = 40): a transient of the first hypersurface, not a
+steady drift; my prediction of a constant N20 was wrong. Its size scales as a² (a = 0.35: max |N| 1.9e-4, Δh20 −2.8e-3;
+a = 0.7: 7.7e-4, −1.1e-2 over [40, 200]); the total h20 change −0.049 at a = 0.7, R = 20. **But h60 changes without
+news:** Δh60 −3.3e-3 (a = 0.7, R = 20), −6.2e-4 (a = 0.35), −6.1e-4 (a = 0.7, R = 40), with ∫N60 below 1e-6; Δh40
+−2.5e-5 against ∫N40 +1.7e-6. The same h/N inconsistency as the binary's m = 0 modes, now on a known answer.
+
+### A sign error found in reading (06:25), and its known-answer test
+Reading SpECTRE's `ApplySwshJacobianInplace` against the derivation: its second-derivative formula subtracts
+(1 − y)² (ðR/R)² ∂²_y F but takes ð∂_y F at constant r (the box's derivatives are already converted; its
+`Dy<JbarQMinus2EthBeta>` uses exactly that commutation). Roemer took ð′∂_y F at constant y, so its (1 − y)² term must
+be +, and was −. Known-answer test `angular_derivatives_at_constant_bondi_radius` (F = r⁻ⁿ g(x̂) with an
+angle-dependent R: at constant r every ð acts on g alone), written with this prediction while its first build ran:
+**fails before the fix** with a relative error about 4 (ðR/R)² ≈ 1e-2 in the second derivatives, passes after
+(< 1e-9). **Prediction for Kerr after the fix:** the transient and the h60 drift change by less than 1 % (ðR̂/R̂ is
+about a²/R² there, so (ðR̂/R̂)² is about 1e-6): the sign error is real but not the cause.

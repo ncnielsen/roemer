@@ -720,5 +720,53 @@ fn kerr_diagnostic() {
             print!("  Δh{l}0 {:+.3e}, ∫N {:+.3e};", dh.re, int_n.re);
         }
         println!();
+        let k20 = k(2, 0);
+        let prof: Vec<String> = m.u.iter().zip(&m.news).zip(&m.strain).enumerate().filter(|(i, _)| i % 100 == 0).map(|(_, ((u, n), h))| format!("{u:.0}: N {:+.2e} h {:+.3e}", n[k20].re, h[k20].re)).collect();
+        println!("  (2,0): {}", prof.join(" | "));
     }
+}
+
+/// The angular derivatives at constant Bondi radius ([`super::evolve::BondiEths`]) on a known answer: F = r⁻ⁿ g(x̂)
+/// with r = 2R/(1 − y) and an angle-dependent worldtube radius R(x̂), so that at constant r every ð acts on g alone:
+/// ð…F = r⁻ⁿ ð…g, for spin 0 and spin 2 and every first and second derivative the hypersurface equations use. Before
+/// 21 Dec 2026 the (1 − y)² term of the second derivatives had the wrong sign (plan_memory.md step 1): off by
+/// 2 (1 − y)² (ðR/R)² ∂²_y F, about 4 (ðR/R)² of F.
+#[test]
+fn angular_derivatives_at_constant_bondi_radius() {
+    use super::radial::Radial;
+    let grid = Grid::new(16);
+    let rad = Radial::new(10, 35.0, 64);
+    let na = grid.size();
+    // R(θ, φ) = 10 (1 + 0.05 cos θ + 0.03 sin²θ cos 2φ + 0.02 sin θ sin φ)
+    let r_b: Vec<C64> = grid.theta.iter().zip(&grid.phi).map(|(t, p)| C64::real(10.0 * (1.0 + 0.05 * t.cos() + 0.03 * t.sin().powi(2) * (2.0 * p).cos() + 0.02 * t.sin() * p.sin()))).collect();
+    let ratio = |v: Vec<C64>| -> Vec<C64> { v.iter().zip(&r_b).map(|(e, r)| *e / *r).collect() };
+    let (eth_r, eth_eth_r, eth_ethbar_r) = (ratio(grid.eth(0, &r_b)), ratio(grid.eths(0, &[1, 1], &r_b)), ratio(grid.eths(0, &[-1, 1], &r_b)));
+    let jac = super::evolve::BondiEths { grid: &grid, rad: &rad, eth_r: &eth_r, eth_eth_r: &eth_eth_r, eth_ethbar_r: &eth_ethbar_r };
+    let mut worst = 0.0f64;
+    for (s, power) in [(0i64, 2i32), (0, 3), (2, 2), (2, 3)] {
+        // g: a few modes of spin s
+        let mut a = vec![C64::ZERO; grid.n_modes()];
+        a[mode_index(2, 0)] = C64::real(1.0);
+        a[mode_index(3, 1)] = C64::new(0.3, -0.2);
+        a[mode_index(4, -2)] = C64::new(-0.1, 0.25);
+        if s == 0 {
+            a[mode_index(0, 0)] = C64::real(2.0);
+        }
+        let g = grid.inverse(s, &a);
+        let rinv = |i: usize, p: usize| ((1.0 - rad.y[i]) / (2.0 * r_b[p].re)).powi(power);
+        let f: Vec<C64> = (0..rad.n * na).map(|k| g[k % na] * rinv(k / na, k % na)).collect();
+        for ops in [&[1i8][..], &[-1], &[1, 1], &[-1, -1], &[-1, 1]] {
+            let got = jac.eths(s, ops, &f);
+            let dg = grid.eths(s, ops, &g);
+            let (mut err, mut scale) = (0.0f64, 0.0f64);
+            for k in 0..rad.n * na {
+                let exact = dg[k % na] * rinv(k / na, k % na);
+                err = err.max((got[k] - exact).abs());
+                scale = scale.max(exact.abs());
+            }
+            println!("spin {s}, r^-{power}, ops {ops:?}: max error {:.2e} of {:.2e}", err, scale);
+            worst = worst.max(err / scale);
+        }
+    }
+    assert!(worst < 1e-9, "derivatives at constant Bondi radius: relative error {worst:e}");
 }

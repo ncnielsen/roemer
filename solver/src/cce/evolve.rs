@@ -111,6 +111,68 @@ fn vol_eths(grid: &Grid, s: i64, ops: &[i8], f: &[C64], n_ang: usize) -> Vec<C64
 }
 
 
+/// ð-type derivatives of a volume quantity at constant Bondi radius r = 2R/(1 − y), from the numerical ones at
+/// constant y (SpECTRE's `ApplySwshJacobianInplace`, SwshDerivatives.hpp): with ð′ at constant y and the worldtube's
+/// R(x̂) (`eth_r` = ðR/R, `eth_eth_r` = ððR/R, `eth_ethbar_r` = ðð̄R/R),
+///
+/// ðF = ð′F − (1 − y)(ðR/R) ∂_y F,
+/// ððF = ð′ð′F − (1 − y)(2 (ðR/R) ð′∂_y F + (ððR/R) ∂_y F) + (1 − y)² (ðR/R)² ∂²_y F,
+/// ðð̄F = ð′ð̄′F − (1 − y)((ðR/R) ð̄′∂_y F + (ð̄R/R) ð′∂_y F + (ðð̄R/R) ∂_y F) + (1 − y)² |ðR/R|² ∂²_y F,
+///
+/// and ð̄ð̄ as the conjugate pattern of ðð. SpECTRE writes the second derivatives with −(1 − y)² and ð∂_y F at constant
+/// r (ð∂_y F = ð′∂_y F − (1 − y)(ðR/R) ∂²_y F), which is the same; with ð′∂_y F the (1 − y)² term is +.
+pub(crate) struct BondiEths<'a> {
+    pub grid: &'a Grid,
+    pub rad: &'a Radial,
+    pub eth_r: &'a [C64],
+    pub eth_eth_r: &'a [C64],
+    pub eth_ethbar_r: &'a [C64],
+}
+
+impl BondiEths<'_> {
+    /// The derivative `ops` ([1] = ð, [-1] = ð̄, [1, 1], [-1, -1], [-1, 1] or [1, -1]) of the spin-s volume field `f`
+    /// (n_radial shells of the grid's points) at constant Bondi radius.
+    pub fn eths(&self, s: i64, ops: &[i8], f: &[C64]) -> Vec<C64> {
+        let (grid, rad) = (self.grid, self.rad);
+        let na = grid.size();
+        let omy = rad.one_minus_y();
+        let mut out = vol_eths(grid, s, ops, f, na);
+        let dy = rad.dy(f, na);
+        let er = |k: usize| self.eth_r[k % na];
+        match ops {
+            [1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * er(k) * omy[k / na]),
+            [-1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * er(k).conj() * omy[k / na]),
+            [1, 1] => {
+                let dydy = rad.dy(&dy, na);
+                let eth_dy = vol_eths(grid, s, &[1], &dy, na);
+                out.iter_mut().enumerate().for_each(|(k, o)| {
+                    let (e, w) = (er(k), omy[k / na]);
+                    *o += e * e * dydy[k] * (w * w) - (e * eth_dy[k] * 2.0 + self.eth_eth_r[k % na] * dy[k]) * w;
+                })
+            }
+            [-1, -1] => {
+                let dydy = rad.dy(&dy, na);
+                let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
+                out.iter_mut().enumerate().for_each(|(k, o)| {
+                    let (e, w) = (er(k).conj(), omy[k / na]);
+                    *o += e * e * dydy[k] * (w * w) - (e * ethbar_dy[k] * 2.0 + self.eth_eth_r[k % na].conj() * dy[k]) * w;
+                })
+            }
+            [-1, 1] | [1, -1] => {
+                let dydy = rad.dy(&dy, na);
+                let eth_dy = vol_eths(grid, s, &[1], &dy, na);
+                let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
+                out.iter_mut().enumerate().for_each(|(k, o)| {
+                    let (e, w) = (er(k), omy[k / na]);
+                    *o += e * e.conj() * dydy[k] * (w * w) - (e * ethbar_dy[k] + e.conj() * eth_dy[k] + self.eth_ethbar_r[k % na] * dy[k]) * w;
+                })
+            }
+            _ => unreachable!("derivative {ops:?}"),
+        }
+        out
+    }
+}
+
 /// A boundary value of the Cauchy gauge interpolated to the Cauchy coordinates x^A(x̂) of the evolution points.
 struct GaugeMap {
     c: Vec<C64>,
@@ -240,42 +302,8 @@ impl<'a> Cce<'a> {
         // ðF = ð′F − (1 − y)(ðR/R) ∂_y F, and for the second derivatives the (1 − y)² and (1 − y) terms below
         let eth_eth_r_b: Vec<C64> = grid.eths(0, &[1, 1], &r_hat).iter().zip(&r_hat).map(|(e, r)| *e / *r).collect();
         let eth_ethbar_r_b: Vec<C64> = grid.eths(0, &[-1, 1], &r_hat).iter().zip(&r_hat).map(|(e, r)| *e / *r).collect();
-        let omy_v = rad.one_minus_y();
-        let jeths = |s: i64, ops: &[i8], f: &[C64]| -> Vec<C64> {
-            let mut out = vol_eths(grid, s, ops, f, na);
-            let dy = rad.dy(f, na);
-            match ops {
-                [1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * eth_r_b[k % na] * omy_v[k / na]),
-                [-1] => out.iter_mut().enumerate().for_each(|(k, o)| *o -= dy[k] * eth_r_b[k % na].conj() * omy_v[k / na]),
-                [1, 1] => {
-                    let dydy = rad.dy(&dy, na);
-                    let eth_dy = vol_eths(grid, s, &[1], &dy, na);
-                    out.iter_mut().enumerate().for_each(|(k, o)| {
-                        let (e, w) = (eth_r_b[k % na], omy_v[k / na]);
-                        *o -= e * e * dydy[k] * (w * w) + (e * eth_dy[k] * 2.0 + eth_eth_r_b[k % na] * dy[k]) * w;
-                    })
-                }
-                [-1, -1] => {
-                    let dydy = rad.dy(&dy, na);
-                    let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
-                    out.iter_mut().enumerate().for_each(|(k, o)| {
-                        let (e, w) = (eth_r_b[k % na].conj(), omy_v[k / na]);
-                        *o -= e * e * dydy[k] * (w * w) + (e * ethbar_dy[k] * 2.0 + eth_eth_r_b[k % na].conj() * dy[k]) * w;
-                    })
-                }
-                [-1, 1] | [1, -1] => {
-                    let dydy = rad.dy(&dy, na);
-                    let eth_dy = vol_eths(grid, s, &[1], &dy, na);
-                    let ethbar_dy = vol_eths(grid, s, &[-1], &dy, na);
-                    out.iter_mut().enumerate().for_each(|(k, o)| {
-                        let (e, w) = (eth_r_b[k % na], omy_v[k / na]);
-                        *o -= e * e.conj() * dydy[k] * (w * w) + (e * ethbar_dy[k] + e.conj() * eth_dy[k] + eth_ethbar_r_b[k % na] * dy[k]) * w;
-                    })
-                }
-                _ => unreachable!("derivative {ops:?}"),
-            }
-            out
-        };
+        let jac = BondiEths { grid, rad, eth_r: &eth_r_b, eth_eth_r: &eth_eth_r_b, eth_ethbar_r: &eth_ethbar_r_b };
+        let jeths = |s: i64, ops: &[i8], f: &[C64]| -> Vec<C64> { jac.eths(s, ops, f) };
         let j = &s.j;
         let kv: Vec<C64> = j.iter().map(|x| (1.0 + x.norm_sqr()).sqrt().into()).collect();
         let dy_j = rad.dy(j, na);
