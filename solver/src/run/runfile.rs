@@ -2597,9 +2597,22 @@ threshold = 10
             let text = std::fs::read_to_string(f).unwrap();
             if is_run_file(&text) {
                 n += 1;
+                // generalized harmonic and scalar–Gauss–Bonnet run files have parsers of their own
+                let own = if crate::spacetime::sgb::runfile::is_sgb(&text) {
+                    Some(crate::spacetime::sgb::runfile::parse(&text).map(|_| ()))
+                } else if crate::spacetime::gh::runfile::is_gh(&text) {
+                    Some(crate::spacetime::gh::runfile::parse(&text).map(|_| ()))
+                } else {
+                    None
+                };
+                if let Some(r) = own {
+                    if let Err(e) = r {
+                        bad.push(format!("{}: {e}", f.display()));
+                    }
+                }
                 // (a file whose external data, e.g. a table under the study's data/, are not in the repository is
                 // read only as far as them: as identity_v2_golden skips it)
-                if let Err(e) = parse(&text)
+                else if let Err(e) = parse(&text)
                     && !e.contains("No such file or directory")
                 {
                     bad.push(format!("{}: {e}", f.display()));

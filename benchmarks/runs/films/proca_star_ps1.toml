@@ -1,0 +1,30 @@
+# Film (D40): a Proca star in equilibrium, its field rotating. PS1 of Sanchis-Gual et al. 2017 (arXiv:1702.04532,
+# Table I): ω = 0.95, M = 0.849, on the stable branch. The real part of the scalar potential Φ turns with frequency ω
+# (period 2π/ω = 6.6), its modulus stays: the film shows Re Φ, Im Φ and |Φ| in the plane z = 0 over six periods.
+format = 3
+[grid]
+spacing = 3.2            # level 0; the finest of 4 levels has 0.4 (half-width 12.8)
+points = 65
+levels = 4
+[initial_data]
+kind = "proca_star"
+[[initial_data.star]]
+frequency = 0.95
+position = [0.0, 0.0, 0.0]
+[evolution]
+t_end = 40.0
+courant = 0.0625         # observers act between steps of level 0: Δt = 0.2, 33 frames a period
+[device]
+kind = "gpu"
+[[observe]]
+kind = "noether"
+every = 1.0
+[[observe]]
+kind = "constraints"
+every = 2.0
+[[observe]]
+kind = "fields"
+every = 0.2
+fields = ["phi_re", "phi_im", "abs_phi", "alpha"]
+plane = "xy"
+precision = "single"

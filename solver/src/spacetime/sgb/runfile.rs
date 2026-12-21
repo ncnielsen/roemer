@@ -56,6 +56,8 @@ pub struct SgbRunFile {
     pub switch_off: [f64; 2],
     pub device: String,
     pub observe: Vec<GhObserve>,
+    /// The `fields` observers (films): their keys, in the order of the file ([`super::fields`]).
+    pub fields: Vec<crate::run::runfile::ObserveSpec>,
 }
 
 /// Whether `text` is a scalar–Gauss–Bonnet run file.
@@ -127,14 +129,23 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
             }
         }
     };
-    let mut observe = Vec::new();
+    let (mut observe, mut fields) = (Vec::new(), Vec::new());
     if let Some(v) = root.get("observe") {
         for o in v.as_array().ok_or("[[observe]] must be an array of tables")? {
             let o = o.as_table().ok_or("[[observe]] must be an array of tables")?;
-            check_keys(o, "observe", &["kind", "every"])?;
             let kind = text(o, "observe", "kind", "")?.to_string();
+            if kind == "fields" {
+                // planes or volumes for films: the keys of every `fields` observer, checked by super::fields
+                let every = num(o, "observe", "every", None)?;
+                let keys = o.iter().filter(|(k, _)| !["kind", "every"].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+                let spec = crate::run::runfile::ObserveSpec { kind, every, keys };
+                super::fields::parse(&spec, levels)?;
+                fields.push(spec);
+                continue;
+            }
+            check_keys(o, "observe", &["kind", "every"])?;
             if !["horizon", "constraint"].contains(&kind.as_str()) {
-                return Err(format!("[[observe]] kind: '{kind}' (horizon, constraint for formulation = \"sgb\")"));
+                return Err(format!("[[observe]] kind: '{kind}' (horizon, constraint, fields for formulation = \"sgb\")"));
             }
             if observe.iter().any(|p: &GhObserve| p.kind == kind) {
                 return Err(format!("[[observe]] kind '{kind}' given twice"));
@@ -157,5 +168,6 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
         switch_off: [inner, outer],
         device,
         observe,
+        fields,
     })
 }

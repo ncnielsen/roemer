@@ -10,6 +10,7 @@
 //! - [`runfile`] and [`run`]: run files with `[evolution] formulation = "sgb"`.
 
 pub mod equations;
+pub mod fields;
 pub mod grid;
 pub mod horizon;
 pub mod linear;
