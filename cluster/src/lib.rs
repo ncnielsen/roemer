@@ -680,7 +680,7 @@ fn compare_pair(dir: &Path, workers: &[Worker], name: &str) -> Result<verify::Ve
         Verdict::Identical if opts.same_platform => "bit for bit, as on one platform they must be".to_string(),
         Verdict::Identical => "bit for bit, even between platforms".to_string(),
         Verdict::RoundOff => format!("the platforms differ ({pa}, {pb}) and every difference is within {tol:e} of its column's largest value: round-off from the maths library, not an error of the run"),
-        Verdict::Differs if opts.same_platform => "on one platform the results must be identical bit for bit".to_string(),
+        Verdict::Differs if opts.same_platform => "on one platform the results must be computationally equivalent (identical to the last bit)".to_string(),
         Verdict::Differs => format!("beyond the round-off allowed between platforms ({tol:e} of a column's largest value), or in structure"),
         Verdict::Inconclusive => "nothing compared (no output rows yet: a segment stopped before its first output?)".to_string(),
     };

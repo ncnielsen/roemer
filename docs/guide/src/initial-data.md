@@ -133,6 +133,6 @@ at given values (an excised region with known data).
 ## Checks
 
 The solver is checked against exact solutions (Schwarzschild in isotropic and Kerr–Schild coordinates, a TOV star) and
-against the Bowen–York solve, and through run files (`cargo test --release -p numerical-relativity xcts`). In your own
-data, check the Hamiltonian and momentum constraints at two resolutions: they should fall at about fourth order away
-from the punctures and a star's surface.
+against the Bowen–York solve, and through run files (`cargo test --release -p numerical-relativity xcts`). In these tests
+the Hamiltonian and momentum constraints fall at fourth order in shells away from the punctures; a star's surface,
+where the density has a kink, lowers the order (3.1 for the TOV star).

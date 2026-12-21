@@ -81,12 +81,9 @@ overlap). `[device] kind = "gpu"` runs them on the graphics card with computatio
 
 ## Verification
 
-Validated against Sanchis-Gual et al. 2017 (the masses of equilibrium Proca stars) and by convergence tests in 3D;
-results:
+Validated against Sanchis-Gual et al. 2017 (the masses of equilibrium Proca stars) and by convergence tests in 3D; results:
 [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html). The longer test of a stable
-star coupled to Z4c, `stable_star_converges`, is ignored by default (about 20 minutes on two threads). In your own run,
-watch the Noether charge (observer `noether`) and the Gauss constraint: on the stable branch neither should drift
-beyond the grid's accuracy.
+star coupled to Z4c, `stable_star_converges`, is ignored by default (about 20 minutes on two threads).
 
 ## In code
 

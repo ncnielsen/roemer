@@ -116,7 +116,7 @@ both have finished, `roemer cluster` compares them and writes the verdict into `
 `jobs/NAME/verify.txt` and into `verify-summary.txt` (one line per job):
 
 ```text
-verdict: differs (on one platform the results must be identical bit for bit)
+verdict: differs (on one platform the results must be computationally equivalent (identical to the last bit))
 job:       bbh-d10 on gpu-box (linux), exit 0
 duplicate: bbh-d10.verify on laptop (linux), exit 0
 out/bbh_d10.h5 constraints: 412 rows identical
