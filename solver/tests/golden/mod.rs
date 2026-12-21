@@ -621,7 +621,7 @@ every = 1.0
 count = 6
 "#;
 
-/// The repository's `solver/tests` (found upward from the crate that includes this file: solver, gpu or a study).
+/// The repository's `solver/tests` (found upward from the crate that includes this file: solver, gpu or a research project).
 fn solver_tests() -> PathBuf {
     let mut d = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
     loop {

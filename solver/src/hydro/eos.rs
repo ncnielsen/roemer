@@ -743,7 +743,7 @@ impl Eos {
 
     /// [`Eos::to_prim_with_floor`] with the cell's Y_e. A table recovers by the bracketed one-dimensional scheme of
     /// Palenzuela et al. (2015, Phys. Rev. D 92, 044045), the first of the recoveries IllinoisGRMHD uses with tables
-    /// (Werneck et al. 2023, arXiv:2208.14487, sec. III.1; the 0.10 reference study, Wen et al. 2026, sec. II.1):
+    /// (Werneck et al. 2023, arXiv:2208.14487, sec. III.1; the paper of the 0.10 frontier reproduction, Wen et al. 2026, sec. II.1):
     /// the unknown x = hW, from which W = 1/√(1 − (|S|/(D x))²), ρ = D/W and (with q = τ/D)
     /// ε = −1 + x(1 − W²)/W + W(1 + q) (these follow from τ + D = ρhW² − p and |S| = ρhW²|v|, B = 0); T from (ρ, ε,
     /// Y_e) by the table's inversion, p from the table, and the residual x − hW. Its root lies above x = 1 + q (p ≥ 0)

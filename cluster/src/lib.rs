@@ -1,5 +1,5 @@
 //! Roemer's cluster, run as `roemer cluster …` (this crate,
-//! `numerical-relativity-cluster`, is its library, [`main_with`]): runs of numerical-relativity studies (or any
+//! `numerical-relativity-cluster`, is its library, [`main_with`]): runs of numerical-relativity research (or any
 //! batch of independent runs built from a git repository) on the machines one has, joined over SSH. A coordinator (this program, on the development machine)
 //! hands independent jobs to workers and brings the results back. **Push model:** the coordinator does everything
 //! over SSH (keys only, inside the WireGuard network); workers hold no keys and never connect back.

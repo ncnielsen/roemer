@@ -377,7 +377,7 @@ mod tests {
 }
 
 /// A small refined star on which every path of the budget acts (the test `the_rest_mass_budget_closes`, and the GPU's
-/// emulated test against it): the unstable star of Study 2 (ρ_c = 7.993e-3, Γ = 2, K = 100) on three levels (h = 1,
+/// emulated test against it): the unstable star of the unstable-star reproduction (ρ_c = 7.993e-3, Γ = 2, K = 100) on three levels (h = 1,
 /// 0.5, 0.25, 25 points each), coupled to Z4c unless `cowling`, the atmosphere's fallbacks at the benchmark's
 /// densities (`reset_below` 10⁻⁶, `cold_below` 10⁻⁴); the lapse lowered to a tenth within 1 (back to its value at 2) of
 /// (0.25, −3.75, 4.25) (for the cold recovery where α < 0.2). [`scenario::force`] then sets the cells that make each

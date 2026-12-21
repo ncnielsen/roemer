@@ -134,7 +134,7 @@ steps and the memory. The observers write:
   is `["delta", "hTT_xy"]`. The plane passes through the box's centre unless `plane_at` is given. The wave's projection
   takes six Fourier transforms of the whole box per output, also for a plane. At second order the tensor part depends
   on the slicing, so the picture shows the waves in the run's gauge. The run
-  file `studies/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml` writes 200 planes.
+  file `verification/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml` writes 200 planes.
 
 **Cost.** One RK4 step updates 26 values per point. On the GPU the box is padded with three ghost layers (the
 periodic boundary) and needs 872 bytes per padded point: 256³ takes 15.7 GB (an RTX 4090 holds it), the papers'
@@ -210,7 +210,7 @@ over the run; that has not yet been shown at a useful size.
 
 A boundary that lets the perturbation leave (a radiative condition about the expanding background, as a Sommerfeld
 condition is about flat space) or a matched exterior (an FLRW region joined to a refined interior) needs an outgoing
-condition for the fluid and for the spacetime about a time-dependent background; that waits for a study that needs
+condition for the fluid and for the spacetime about a time-dependent background; that waits for a research project that needs
 long runs of an isolated perturbation.
 
 ## Convergence
@@ -251,7 +251,7 @@ over the run (128³ and more), not tested yet.
 ## Validation against the papers
 
 The spectra of Fig. S2 of the Letter's Supplemental Material, full general relativity at N = 256 and k⋆τ = 40π, are
-compared at both amplitudes shown there (run files `studies/scalar-induced-gw/runs/sigw_n256_a1e-6.toml` and
+compared at both amplitudes shown there (run files `verification/scalar-induced-gw/runs/sigw_n256_a1e-6.toml` and
 `sigw_n256_a1e-3.toml`, about an hour each on an RTX 4090). The criterion was fixed before the runs: the main peak in the
 paper's shell, its height within the paper's own spread between N = 256 and 1024.
 

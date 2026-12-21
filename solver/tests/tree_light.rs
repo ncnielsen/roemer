@@ -92,7 +92,7 @@ impl Packet {
     }
 }
 
-/// The study's weak pulse: A = 10⁻³ (energy density ~10⁻⁸, so gravity plays no part), ω = 1, σ = 2, r0 = 8, κ = 1.
+/// The research project's weak pulse: A = 10⁻³ (energy density ~10⁻⁸, so gravity plays no part), ω = 1, σ = 2, r0 = 8, κ = 1.
 const PULSE: Packet = Packet { amplitude: 1e-3, omega: 1.0, sigma: 2.0, r0: 8.0, kappa: 1.0 };
 
 /// One measurement: time, relative field error per level (points six or more from a box's edge), and U, J_z on

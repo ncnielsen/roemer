@@ -30,4 +30,3 @@
 - [Waveforms at null infinity: Cauchy-characteristic extraction](null-infinity.md)
 - [Hyperboloidal slices (experimental)](hyperboloidal.md)
 - [What the tests guarantee](validation.md)
-- [Reproducing the study](reproducing.md)

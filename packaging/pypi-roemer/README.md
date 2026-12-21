@@ -4,7 +4,7 @@
 
 **Roemer** is open-source numerical-relativity software. It solves Einstein's equations for black holes, neutron
 stars and gravitational waves, on the processor or on an NVIDIA graphics card, and every GPU result is checked
-against the processor to the last bit. Website, guide and studies: <https://numericalsolution.com>.
+against the processor to the last bit. Website, guide, research and verification: <https://numericalsolution.com>.
 
 From Python you describe a simulation in a short TOML file, run it, and get the results back as NumPy arrays. The
 simulation runs in the same compiled code as the program `roemer`.
@@ -71,8 +71,8 @@ interface: [Python](https://numericalsolution.com/docs/python.html).
 ## More
 
 - [Get started](https://numericalsolution.com/get-started.html) and the [user guide](https://numericalsolution.com/docs/)
-- [Verification](https://numericalsolution.com/verification.html): how the results are checked
-- [Studies](https://numericalsolution.com/studies.html): questions answered with Roemer
+- [Verification](https://numericalsolution.com/verification.html): how the results are checked, and the reproductions of published papers
+- [Research](https://numericalsolution.com/research.html): research projects done with Roemer
 - Source: <https://github.com/ncnielsen/roemer> · Licence: MIT OR Apache-2.0
 
 `roemer` installs the package [`numerical-relativity`](https://pypi.org/project/numerical-relativity/) with the same

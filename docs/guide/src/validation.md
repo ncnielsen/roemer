@@ -28,7 +28,7 @@ This section says what does not work, what failed, and what has not been tested.
   before its code was written: the energy-flux balance law is off by **17.3 % at r = 30 (5 % allowed)**, and the energy-flux memory is
   **0.9498 of the reference's at r = 50 (0.95–1.05 allowed)**; the other marks pass. No validated claim is made for the series `memory`,
   the balance-law report or `roemer cce memory` ([Waveforms at null infinity](null-infinity.md);
-  `studies/orbiting-binary/results/memory/README.md`).
+  `verification/orbiting-binary/results/memory/README.md`).
 - **CCE is compared with one published simulation**, SXS:BBH_ExtCCE:0001, on one binary; every test of that comparison passes
   ([Waveforms at null infinity](null-infinity.md)). The strain's late constant level is set by the BMS frame, which this CCE does not
   fix. The even-l, m = 0 modes drift slowly, about ten times more at a worldtube of r = 30 than at r = 50; the cause is not known.
@@ -110,12 +110,12 @@ that build used the `minmod` prolongation on refined grids, where the default is
 - **The follow-up test failed as well.** A single magnetised star at rest, on two grids, was to show that the loss
   shrinks with resolution at an order of at least 1.5. At 2.5 ms it lost 24.2 % (369 m) and 21.5 % (221 m): order 0.22.
   By the rule fixed before the runs this means "suspect the code". The diagnosis made since
-  ([its report](https://github.com/ncnielsen/roemer/blob/main/studies/frontier-bns/results/emag_diagnosis/README.md)) finds two causes for most of this loss: work, because the
+  ([its report](https://github.com/ncnielsen/roemer/blob/main/verification/frontier-bns/results/emag_diagnosis/README.md)) finds two causes for most of this loss: work, because the
   initial field is not in balance with the star and its force sets the matter in motion, and numerical diffusion at
   the start, which does converge. The rule had assumed there would be no such work.
 - **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
   stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
-  gives 3.6 × 10¹⁶ G. The binary with this cut-off (`studies/frontier-bns/results/gate_pcut004_t4800/`)
+  gives 3.6 × 10¹⁶ G. The binary with this cut-off (`verification/frontier-bns/results/gate_pcut004_t4800/`)
   **fails G2 and G4 again**: the merger at 18.89 ms (6.76 orbits), the same to 0.04 ms, so neither the field nor the
   prolongation moves it; the magnetic energy grows ×3.3 within 3 ms (×4 asked) to 5.6 × 10⁴⁹ erg at 4 ms, 20 % below
   the lower end of the accepted range.
@@ -126,11 +126,11 @@ that build used the `minmod` prolongation on refined grids, where the default is
   both) lost 6.5 % and 7.1 % of its magnetic energy by 2.5 ms, where 0.4 gave 24.2 % and 21.5 %. That meets the
   condition set before the runs for release 0.10 (at most 12 % and 11 %, and the paper's peak field within 5 %). The
   loss does **not** shrink with resolution here either: the finer grid loses slightly more. It is smaller, not gone,
-  and it says nothing yet about the binary (`studies/frontier-bns/results/emag_pcut004/`).
+  and it says nothing yet about the binary (`verification/frontier-bns/results/emag_pcut004/`).
 
 What this means for you: the magnetic-field module passes its tests against exact solutions, but its one full
 comparison with a published magnetised merger failed. Do not rely on the magnetic energy of a merger computed with
-the software. Details: [the study](https://github.com/ncnielsen/roemer/blob/main/studies/frontier-bns/README.md).
+the software. Details: [the reproduction](https://github.com/ncnielsen/roemer/blob/main/verification/frontier-bns/README.md) and its page under [Independent Verification](https://numericalsolution.com/verification/neutron-stars.html).
 
 ## Convergence on problems with known answers
 
@@ -250,12 +250,12 @@ The longer versions (Michel accretion to 20 M, the F-mode at finer grids and cou
 Unit tests check the parts; before every release a few real simulations are also run end to end — run file,
 initial data, evolution on the GPU, refinement boxes moving and merging, horizon finder, wave extraction,
 analysis — and their results are compared with stored reference values. This catches regressions that only
-show in a whole run. One case per study, at coarse resolution, about 3 hours on an RTX 4090 in total:
+show in a whole run. One case per reproduction, at coarse resolution, about 3 hours on an RTX 4090 in total:
 
 | case | run file | quantities |
 |---|---|---|
-| `r1` | `studies/orbiting-binary/runs/binary_r1.toml` (orbiting binary, ~2 h) | final χ, M_H and J_akv of the common horizon (mean over t ≥ 220), time of the peak of \|Ψ₄ (2,2)\| at r = 40, E_rad and J_z,rad extrapolated to infinity (as `roemer waves --mass 1.01 --order 1`), time the common horizon is first found |
-| `star` | `studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml` (collapsing neutron star, ~15 min) | horizon formation time, horizon mass and rest mass outside at t = 61, central density at t = 20, 40, 50, the time the run stops (inside the black hole, expected) |
+| `r1` | `verification/orbiting-binary/runs/binary_r1.toml` (orbiting binary, ~2 h) | final χ, M_H and J_akv of the common horizon (mean over t ≥ 220), time of the peak of \|Ψ₄ (2,2)\| at r = 40, E_rad and J_z,rad extrapolated to infinity (as `roemer waves --mass 1.01 --order 1`), time the common horizon is first found |
+| `star` | `verification/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml` (collapsing neutron star, ~15 min) | horizon formation time, horizon mass and rest mass outside at t = 61, central density at t = 20, 40, 50, the time the run stops (inside the black hole, expected) |
 | `headon` | `benchmarks/runs/black_holes/head_on_gpu.toml` (head-on collision, ~30–40 min) | time the common horizon is first found, final irreducible mass, radiated energy at r = 10 |
 
 The definitions, reference values and tolerances are in `benchmarks/regression/reference.toml`, each tolerance

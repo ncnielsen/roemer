@@ -294,6 +294,6 @@ radiated energy and angular momentum. The full API is on
 
 ## Extensions
 
-If your study needs its own initial data, matter or measurements in ordinary run files, or has grown run files of
+If your research needs its own initial data, matter or measurements in ordinary run files, or has grown run files of
 its own, you can add it to `roemer` as an extension rather than writing a separate program: see
 [Extending the software](extensions.md).

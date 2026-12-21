@@ -553,7 +553,7 @@ fn a_failure_snapshot_holds_the_box_its_parent_and_the_last_fine_steps() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A cell faster than light at a face (roadmap 0.9): the unstable star of Study 2 on three levels coupled to Z4c, a
+/// A cell faster than light at a face (roadmap 0.9): the unstable star of the unstable-star reproduction on three levels coupled to Z4c, a
 /// cell of the finest box given W = 10 toward the centre, superluminal in the metric averaged to the face with its
 /// inner neighbour. Before 0.9 that face's flux was NaN and the next recovery of the neighbour failed (the run
 /// stopped with D = NaN, as the medium benchmark did next to its black hole); now the face's flux is zero and the

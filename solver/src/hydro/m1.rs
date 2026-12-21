@@ -1,5 +1,5 @@
 //! Two-moment (M1) gray neutrino transport, after THC_M1 (Radice, Bernuzzi, Perego & Haas 2022,
-//! MNRAS 512, 1499, arXiv:2111.14858; "R22" below, equations by their number in that paper). The frontier study's
+//! MNRAS 512, 1499, arXiv:2111.14858; "R22" below, equations by their number in that paper). The frontier reproduction's
 //! reference (Wen et al. 2026, arXiv:2605.30548) evolves its neutrinos with THC_M1.
 //!
 //! **Variables** (R22 eqs. 1, 22, 23). Three species, ν_e, ν̄_e and ν_x, the last standing for the four heavy-lepton

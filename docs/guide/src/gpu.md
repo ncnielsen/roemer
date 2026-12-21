@@ -52,7 +52,7 @@ It does two things. The first needs no host memory at all. In-core, every box ke
 the states before and after its step that its children read for their ghost cells, its flux registers and the
 cells' metric of its spacetime, for the whole run, although a box needs them only while it and its children step.
 With the key they come from one pool shared by all boxes, so they exist once per level instead of once per box. For
-the frontier study's coarse run (`studies/frontier-bns`: the field, the table and M1 neutrinos, eight levels, chains
+the frontier reproduction's coarse run (`verification/frontier-bns`: the field, the table and M1 neutrinos, eight levels, chains
 from level 7) the layout after the merger needs about 23.7 GB in-core by `roemer check`'s count (24.2 GB while the
 merged box is made), close to an RTX 4090's 24 GiB (25.8 GB), and the run did stop there, out of the card's memory.
 Pooled it needs about 21.1 GB (20.35 GB of buffers, the table and the driver's context), with every box on the card

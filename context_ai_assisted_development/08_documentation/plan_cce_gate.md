@@ -54,7 +54,7 @@ mismatch number is given there.
 
 ## 2. Our run against it
 
-Our gate run `binary_r1_cce` (4090, 19 Dec, 3901 s) is `studies/orbiting-binary/runs/binary_r1.toml` with two
+Our gate run `binary_r1_cce` (4090, 19 Dec, 3901 s) is `verification/orbiting-binary/runs/binary_r1.toml` with two
 `cce_worldtube` observers (r = 30 and 50, every 0.5, l_max 16), t_end = 250: Brügmann et al. 2008's R1 Bowen–York
 binary (punctures m = 0.483 at ±3.257, momenta ±0.133; M₁ = M₂ = 0.505, E_ADM = 0.996), finest spacing M/32,
 outer boundary 80. CCE outputs: `cce_r30.h5`, `cce_r50.h5` (l_max 16, 12 radial points, du = 0.2; modes l = 2…8;
@@ -82,7 +82,7 @@ conventions are the same by construction (spin weight −2, h = h₊ − i h×, 
 
 ## 3. Numbers the marks are based on
 
-- Study 3 (`studies/orbiting-binary/results/README.md`): our finite-radius-extrapolated (2,2) strain of the same
+- Study 3 (`verification/orbiting-binary/results/README.md`): our finite-radius-extrapolated (2,2) strain of the same
   binary at M/32, M/38, M/48 against SXS:BBH:1132 had mismatch 2.3e-2, 2.4e-2, 2.5e-2 over [−150, 80] M (first
   table; later replaced in that README by 1.7e-2 over [−150, +30] M with a better peak estimate). That strain comes
   from double time integration of Ψ₄ and does not converge; it is the number CCE must not be worse than.
@@ -149,9 +149,9 @@ from the check; times scaled from the measured runs by points × steps):
 
 | Stage | Run file | Spacing | Memory (check) | Where | Time | Cost |
 |---|---|---|---|---|---|---|
-| A | `studies/orbiting-binary/runs/binary_r1_cce_long.toml` | M/32 | 4.2 GB, 2.67 M points | our RTX 4090 | about 1.4 h (3901 s for t = 250 → ×1.28) | $0 |
-| B1 | `studies/orbiting-binary/runs/binary_r1m_cce.toml` | M/38 | 7.5 GB, 4.76 M points | our 4090 (about 3 h) or a rented H100 | H100: about 1.9 h (Study 3: 5313 s for t = 250) | ≈ $5–6 (H100 SXM community $2.69/h, read 20 Dec) |
-| B2 | `studies/orbiting-binary/runs/binary_r1f_cce.toml` | M/48 | 14.4 GB, 9.06 M points | our 4090 (about 7 h) or a rented H100 | H100: about 3.6 h (10124 s → ×1.28) | ≈ $10–11 |
+| A | `verification/orbiting-binary/runs/binary_r1_cce_long.toml` | M/32 | 4.2 GB, 2.67 M points | our RTX 4090 | about 1.4 h (3901 s for t = 250 → ×1.28) | $0 |
+| B1 | `verification/orbiting-binary/runs/binary_r1m_cce.toml` | M/38 | 7.5 GB, 4.76 M points | our 4090 (about 3 h) or a rented H100 | H100: about 1.9 h (Study 3: 5313 s for t = 250) | ≈ $5–6 (H100 SXM community $2.69/h, read 20 Dec) |
+| B2 | `verification/orbiting-binary/runs/binary_r1f_cce.toml` | M/48 | 14.4 GB, 9.06 M points | our 4090 (about 7 h) or a rented H100 | H100: about 3.6 h (10124 s → ×1.28) | ≈ $10–11 |
 
 All three fit the 24 GB card, so D42's "own card first" applies to stage B too; renting B1 and B2 in parallel (D28)
 only saves the 10 h of card time, for about $16 plus setup, well inside the $70.
@@ -174,7 +174,7 @@ A correction of times only: the clock times written into sections 1 and 5 ("22:3
 estimates written ahead; the file was committed at 22:34:00 CET (f9f1deb), the `roemer check`s ran just before that,
 the reference-only numbers of section 1 at about 22:26. The commit time is the authority.
 
-The comparison (`studies/orbiting-binary/results/cce/README.md`, computed 22:37 with the criterion as committed in
+The comparison (`verification/orbiting-binary/results/cce/README.md`, computed 22:37 with the criterion as committed in
 f9f1deb at 22:34) was **provisional** (records end 62 M and 41 M after the peak; window [−50, +36] M) and **failed as
 written**: G1 0.30 / 0.25, G4 0.11 at r = 30. Diagnosis (reported, not judged): both strains carry a slow,
 non-oscillating part in h₂₂: the reference a constant of about 0.03 (its BMS frame), ours 0.1–0.2 with a drift
@@ -211,7 +211,7 @@ first, then stage A on our own RTX 4090 when the card is free, stage B only if s
 
 Stage 0 ran on the 32-thread machine (4c27b50; T = 40, 60, 80 at r = 30 and 50; T = 60 at r = 30 stopped at u =
 243.2, not finite). **By section 6's rule no start time passes** (table and numbers:
-`studies/orbiting-binary/results/cce/README.md`, "Stage 0"): **stop, look for the drift in the code, no run.**
+`verification/orbiting-binary/results/cce/README.md`, "Stage 0"): **stop, look for the drift in the code, no run.**
 
 Finding: on the binary's worldtube data the characteristic evolution has an error that grows with u for every start
 time, much faster for later starts (all-mode norm of h up to 10–58 by u = 245, against 0.3–0.7), witnessed by the
@@ -699,7 +699,7 @@ evolution can make two frames agree that are set by different first hypersurface
 level from the rule as a pass mark, report it.
 
 (c) **The cheapest step that would settle CCE for 0.12:** stage A on our own RTX 4090,
-`studies/orbiting-binary/runs/binary_r1_cce_long.toml` (t_end 320, worldtubes 30 and 50, 4.2 GB, about 1.4 h, $0),
+`verification/orbiting-binary/runs/binary_r1_cce_long.toml` (t_end 320, worldtubes 30 and 50, 4.2 GB, about 1.4 h, $0),
 then `roemer cce` from t = 0 with the new defaults (whole-state filter, volume Jacobian, even φ grid, record up to
 the filter) and the criterion under option (B) with G4 on the full window [−50, +80] M, G3 judged on [+10, +40], the
 late level reported. Prediction from the present data: G1, G2, G4 pass; G3 is the open question (the r = 30 fit
@@ -710,7 +710,7 @@ news at r = 50 was already worse at the late times).
 
 ## 14. Decision for stage A (2026-12-21 02:33 CET, before stage A runs; the Author pre-accepted the main session's recommendations)
 
-Stage A: `studies/orbiting-binary/runs/binary_r1_cce_long.toml` on our RTX 4090, then `roemer cce` from t = 0 with the
+Stage A: `verification/orbiting-binary/runs/binary_r1_cce_long.toml` on our RTX 4090, then `roemer cce` from t = 0 with the
 defaults of 33814b5 (record up to the filter's l, even phi grid), at both worldtubes. Judged by option (B) as in section 7,
 on the full window [-50, +80] M, G3 on [+10, +40] M. The late |h22| level is REPORTED ONLY, no longer a pass mark: it is a
 constant set by the BMS frame (a supertranslation), which our CCE does not fix (section 13 (b)). G4 stays a pass mark (a

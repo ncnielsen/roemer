@@ -152,7 +152,7 @@ pub fn in_core_bytes(boxes: &[Vec<BoxBytes>], shared: u64) -> u64 {
 }
 
 /// The driver's context and the compiled modules on the card, which no allocation of the program shows: about
-/// 0.4 GB for a refined fluid run on an RTX 4090 (the measured 16.4 GB of the frontier study's coarse run at its
+/// 0.4 GB for a refined fluid run on an RTX 4090 (the measured 16.4 GB of the frontier reproduction's coarse run at its
 /// start less the 16.0 GB its buffers and table take, `fluid_memory_is_the_allocations` and the guide).
 pub const CONTEXT_BYTES: u64 = 400_000_000;
 
@@ -326,7 +326,7 @@ mod tests {
 
     const FRONTIER: FluidPhysics = FluidPhysics { cowling: false, reflux: true, mhd: true, table: true, leakage: false, m1: true };
 
-    /// The frontier study's coarse layout (`studies/frontier-bns/runs/bns_apr_0000_coarse.toml`): six levels of 65³, the
+    /// The frontier reproduction's coarse layout (`verification/frontier-bns/runs/bns_apr_0000_coarse.toml`): six levels of 65³, the
     /// common region of 105³, and two chain boxes of 69³, or after the merger one of 137³.
     fn frontier(merged: bool) -> Layout {
         let mut l: Layout = vec![vec![(65, 0)]; 6];

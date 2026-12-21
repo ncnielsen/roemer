@@ -1,0 +1,56 @@
+# R1 (as binary_r1.toml) with spectral initial data (two_punctures, as Brügmann et al. 2008 used) instead of the
+# finite-difference solve (roadmap 2g-b, 14 Dec 2026): does the accuracy of the initial data explain part of the
+# ~7 M between our Ψ₄ peak at r = 40 (211.1 M) and theirs (203.9 M)? κ₁ = 0 did not (213.6 either way).
+# 17 Dec 2026: closed. The paper's 203.9 M was measured at r = 30, not 40; compared there, the merger times agree
+# to 0.4 M (verification/orbiting-binary/results/README.md, "The merger time against the paper: closed").
+format = 3
+[grid]
+spacing = 2.0
+points = 81
+levels = 7
+[grid.chains]
+from = 4
+points = 45
+[initial_data]
+kind = "punctures"
+solver = "spectral"
+[[initial_data.puncture]]
+mass = 0.483
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.133, 0.0]
+[[initial_data.puncture]]
+mass = 0.483
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.133, 0.0]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 250.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+puncture = 1
+level = 6
+r0 = 0.3
+[[observe]]
+kind = "horizon"
+every = 2.0
+level = 5
+r0 = 1.0
+l_max = 8
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [30.0, 40.0, 50.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 10.0
+level = 4
+r_in = 5.0
+r_out = 8.0

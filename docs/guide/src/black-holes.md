@@ -129,7 +129,7 @@ with Z4c, with M_irr = 1.0017 at t = 60 (Z4c: 0.9954). The constraints in a shel
 about ten times Z4c's (H_rms 7.6·10⁻³ at t = 60, against 7.7·10⁻⁴), and they creep up slowly, about linearly,
 rather than staying flat: without Θ there is nothing to carry constraint violations away or damp them. The
 puncture, placed half a cell off the grid's centre, drifts along the diagonal in both formulations, by 0.08 M over 75 M with
-BSSN and 0.04 M with Z4c (less than a cell of the finest grid). `studies/orbiting-binary/runs/binary_r1_bssn.toml`
+BSSN and 0.04 M with Z4c (less than a cell of the finest grid). `verification/orbiting-binary/runs/binary_r1_bssn.toml`
 runs the R1 binary of that paper this way.
 
 ## Mesh refinement

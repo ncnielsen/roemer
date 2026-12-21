@@ -1,4 +1,4 @@
-//! The radial F-mode of a stable TOV star on the refinement tree (decision D31: Study 2's resolution run replaced by
+//! The radial F-mode of a stable TOV star on the refinement tree (decision D31: the unstable-star reproduction's resolution run replaced by
 //! convergence tests of a stable TOV star with known oscillation frequencies). The star K = 100, Γ = 2, ρ_c = 1.28 ×
 //! 10⁻³ (M = 1.400, M/R = 0.15) on two fixed levels ([`convergence::tov_tree`]), its F-mode excited by a small radial
 //! velocity (v^i = −0.005 x^i/R), the central density sampled every coarse step for five F periods, F and the first overtone H1

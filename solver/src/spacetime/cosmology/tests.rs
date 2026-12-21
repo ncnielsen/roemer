@@ -556,14 +556,14 @@ fn cosmology_run_file_and_resume() {
     assert!(crate::run::runfile::parse(&format!("{flat}[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.5\n")).is_err());
 }
 
-/// The study's production run files (studies/scalar-induced-gw/runs) read and describe themselves.
+/// The reproduction's production run files (verification/scalar-induced-gw/runs) read and describe themselves.
 #[test]
 fn study_run_files_parse() {
     for text in [
-        include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n256_a1e-6.toml"),
-        include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n256_a1e-3.toml"),
-        include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n512_a1e-6.toml"),
-        include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml"),
+        include_str!("../../../../verification/scalar-induced-gw/runs/sigw_n256_a1e-6.toml"),
+        include_str!("../../../../verification/scalar-induced-gw/runs/sigw_n256_a1e-3.toml"),
+        include_str!("../../../../verification/scalar-induced-gw/runs/sigw_n512_a1e-6.toml"),
+        include_str!("../../../../verification/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml"),
     ] {
         let rf = crate::run::runfile::parse(text).unwrap();
         println!("C9 {}", crate::run::runner::describe(&rf));

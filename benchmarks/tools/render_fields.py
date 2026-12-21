@@ -8,7 +8,7 @@
         [--vmax 0.035] [--pixels 900] [--inner-extent 6] [--smooth 0.8] [--light]
 
 RUN_fields.xmf: the XDMF file of a `fields` observer written with `plane = "xy"` (or "xz", "yz"), as in
-studies/orbiting-binary/runs/binary_r1_movie.toml. Every output time from --start to --end (default: all) becomes
+verification/orbiting-binary/runs/binary_r1_movie.toml. Every output time from --start to --end (default: all) becomes
 a frame.
 
 Sampling. Each panel is a square of pixels. Every refinement box is interpolated to the pixels with a bicubic

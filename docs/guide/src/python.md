@@ -139,7 +139,7 @@ For a run with a `waves` observer, for example the binary in the repository's be
 infinity is
 
 ```python
-res = nr.load("studies/orbiting-binary/results/binary_r1m.h5")
+res = nr.load("verification/orbiting-binary/results/binary_r1m.h5")
 w = nr.waves(res, mass=1.01, order=1)     # or the path itself
 print(w.e_rad, w.e_rad_inf)               # per radius, and extrapolated
 h22 = w.strain[(2, 2)]

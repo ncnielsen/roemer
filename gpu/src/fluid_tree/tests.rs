@@ -809,7 +809,7 @@ r_out = 4.0
         text
     }
 
-    /// GR33: the frontier study's combination (0.10; Wen et al. 2026's binary, reduced): FUKA's import with a
+    /// GR33: the frontier reproduction's combination (0.10; Wen et al. 2026's binary, reduced): FUKA's import with a
     /// table (a synthetic one with the neutrino rates' composition), the M1 transport, the magnetic field set by its
     /// energy (`e_mag`), and the paper's atmosphere: ρ_atm (r0/r)^6 bounded below by the table's lowest density
     /// (`rho_floor = "table"`, eq. 4) and T_atm falling off (`temperature_power`, eq. 6) to the table's lowest
@@ -901,7 +901,7 @@ r_out = 4.0
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// GR17: the benchmark's combination on a small layout (Study 4's run files, reduced): a synthetic binary in
+    /// GR17: the benchmark's combination on a small layout (the binary neutron-star reproduction's run files, reduced): a synthetic binary in
     /// lorene-export's format, four levels with a common region of its own size (`common_points`) above one chain
     /// per star, WENO-Z, HLLC and the positivity limiter, the hydro-excision's threshold, and every observer of the
     /// benchmark (track, fluid, constraints on the common region, waves, horizon, tracers, the orbital plane): the
@@ -1259,7 +1259,7 @@ fn gpu_strong_field_reset_matches_cpu() {
 }
 
 /// GF18: the treatment of a young black hole's neighbourhood and the failure ring on the GPU (roadmap 0.9): the unstable
-/// star of Study 2 on three levels coupled to Z4c with the benchmark's gauge and dissipation, a cell of the finest
+/// unstable star of the unstable-star reproduction on three levels coupled to Z4c with the benchmark's gauge and dissipation, a cell of the finest
 /// box given W = 10 toward the centre, so that it is faster than light in the metric averaged to the face with its
 /// inner neighbour (the face's flux zero, `Valencia::face_flux` / `fl_face_flux`); the ring on. After every coarse
 /// step every value equals the processor's bit for bit, and so do the ring's states (the finest box after each of
@@ -2207,7 +2207,7 @@ fn gpu_magnetised_recovery_resets_match_cpu() {
         assert_eq!(c, g);
     }
 }
-/// The frontier study's physics on a small tree with chains (roadmap 0.10, out-of-core): a hot star with a tabulated
+/// The frontier reproduction's physics on a small tree with chains (roadmap 0.10, out-of-core): a hot star with a tabulated
 /// EOS (D Y_e, Y_e, T), the M1 radiation and a magnetic field, coupled to Z4c, on a coarse box, a common region and
 /// two chain boxes of 13³ (h = 0.175) at x = ±2.1, which `chains_meet` moves toward each other until they merge.
 fn frontier_tree() -> FluidTree {

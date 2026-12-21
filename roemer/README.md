@@ -7,7 +7,7 @@ neutron stars and gravitational waves, on the processor or on an NVIDIA or AMD g
 is checked against the processor to the last bit.
 
 This crate is the program `roemer`. You describe a simulation in a short TOML file; `roemer` checks it, runs it and
-writes one HDF5 file with the results. Website, guide and studies: <https://numericalsolution.com>.
+writes one HDF5 file with the results. Website, guide, research and verification: <https://numericalsolution.com>.
 
 ## What you need
 
@@ -99,8 +99,8 @@ print(res.series["fluid"]["rho_c"])
 ## More
 
 - [Get started](https://numericalsolution.com/get-started.html) and the [user guide](https://numericalsolution.com/docs/)
-- [Verification](https://numericalsolution.com/verification.html): how the results are checked
-- [Studies](https://numericalsolution.com/studies.html): questions answered with Roemer
+- [Verification](https://numericalsolution.com/verification.html): how the results are checked, and the reproductions of published papers
+- [Research](https://numericalsolution.com/research.html): research projects done with Roemer
 - Source: <https://github.com/ncnielsen/roemer> · Licence: MIT OR Apache-2.0
 
 The name honours Ole Rømer, who showed in 1676 that light takes time to travel.

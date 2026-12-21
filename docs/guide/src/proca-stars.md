@@ -154,5 +154,5 @@ It is **experimental**: it does not meet its pass mark. For spin 0.99M, Mμ = 0.
 A finer grid, which should bring the growth rate closer, cannot be used yet: at spacing 0.025M the Gauss-constraint
 field near the excision surface grows by itself (0.010 to 0.023 per M from 68M on, against 0.0033 per M at 0.05M).
 Growth that is faster on the finer grid comes from the surface's closure for spinning holes, not from physics; its
-cure belongs with the excision method for spinning and moving holes, a later study. The data of both runs and their
+cure belongs with the excision method for spinning and moving holes, a later research project. The data of both runs and their
 commands are in `benchmarks/superradiance/`.

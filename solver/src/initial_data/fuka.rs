@@ -437,7 +437,7 @@ fn grhayl_lookup(d: &LoreneData, eos: &Eos) -> bool {
 
 /// Closer than this to a density cell's middle (in cells) round-off in FUKA's density decides which of the two nodes
 /// GRHayL's lookup takes. At a kink of the slice the pressure jumps there, so FUKA's inversion to the density puts
-/// many points onto the middle: in the frontier study's data (APRLDP, 20 Dec 2026) 312 of 279 222 points, all within
+/// many points onto the middle: in the frontier reproduction's data (APRLDP, 20 Dec 2026) 312 of 279 222 points, all within
 /// 2.5e-11 cells, differed by 4.3e-2 in p from the one node's line and by 7e-9 from the other's.
 const NODE_TIE: f64 = 1e-9;
 

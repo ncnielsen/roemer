@@ -4,8 +4,8 @@
 
 **Roemer** is open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
 gravitational waves, on the processor or on NVIDIA and AMD graphics cards, every GPU result verified to the
-last bit. This repository holds its crates (named `numerical-relativity…`), its benchmarks, and the studies done
-with it. The name honours Ole Rømer, who first measured the speed of light (1676).
+last bit. This repository holds its crates (named `numerical-relativity…`), its benchmarks, its research projects and its
+reproductions of published papers. The name honours Ole Rømer, who first measured the speed of light (1676).
 
 Everything about Roemer is documented once, on the website, and this file links to it:
 
@@ -13,8 +13,8 @@ Everything about Roemer is documented once, on the website, and this file links 
 |---|---|
 | Features, status, comparison with other codes, the crates, how to cite, releases | [Software](https://numericalsolution.com/software.html) |
 | Installation, first run, run files, outputs, the library, your own matter, GPU, design | [Docs](https://numericalsolution.com/docs/index.html) (source: `docs/guide/`) |
-| Tests, CPU = GPU bit for bit, standard benchmarks, known failures | [Verification](https://numericalsolution.com/verification.html) |
-| Studies done with the software | [Studies](https://numericalsolution.com/studies.html) |
+| Tests, CPU = GPU bit for bit, standard benchmarks, reproductions of published papers, known failures | [Verification](https://numericalsolution.com/verification.html) |
+| Research done with the software | [Research](https://numericalsolution.com/research.html) |
 | What comes next | [Roadmap](https://numericalsolution.com/roadmap.html) |
 | Every change | [`CHANGELOG.md`](https://github.com/ncnielsen/roemer/blob/main/CHANGELOG.md) |
 
@@ -30,7 +30,8 @@ Licence: MIT OR Apache-2.0 (your choice of either).
 | `roemer/` | crate `roemer`: the program `roemer` (`cargo install roemer`) and a facade of the core |
 | `cluster/` | crate `numerical-relativity-cluster`, the library of `roemer cluster` (runs across machines) |
 | `python/` | the Python package `numerical-relativity` (`import roemer`) |
-| `studies/` | studies, one folder each ([`studies/README.md`](https://github.com/ncnielsen/roemer/blob/main/studies/README.md)) |
+| `research/` | research projects, one folder each ([`research/README.md`](https://github.com/ncnielsen/roemer/blob/main/research/README.md)) |
+| `verification/` | reproductions of published papers, one folder each ([`verification/README.md`](https://github.com/ncnielsen/roemer/blob/main/verification/README.md)) |
 | `benchmarks/` | standard benchmarks and black-hole runs ([`benchmarks/README.md`](https://github.com/ncnielsen/roemer/blob/main/benchmarks/README.md)) |
 | `docs/guide/` | the user guide (mdBook source, published on the website) |
 

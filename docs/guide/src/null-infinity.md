@@ -84,7 +84,7 @@ fixing).
 
 ## The memory and the balance law
 
-*Experimental, not validated:* on the R1 binary the balance-law report misses its marks (the energy-flux balance law by 17 % at r = 30; the energy-flux memory 0.950 of SXS:BBH_ExtCCE:0001 at r = 50, mark 0.95); that judgement used l_max 16, at which the even-l, m = 0 modes drift (an under-resolution of the characteristic grid, gone at r = 30 at the default l_max 24; at r = 50 a drift of h₄₀ with the symmetry of the Cartesian boxes remains, in the record). The R1 record also carries Cauchy noise at ω ≈ 1.1 in every mode with l ≥ 4, which arrives as spurious news of order 1e-2 in l ≥ 6 and enters J_E through |N|². Results: `studies/orbiting-binary/results/memory/`.
+*Experimental, not validated:* on the R1 binary the balance-law report misses its marks (the energy-flux balance law by 17 % at r = 30; the energy-flux memory 0.950 of SXS:BBH_ExtCCE:0001 at r = 50, mark 0.95); that judgement used l_max 16, at which the even-l, m = 0 modes drift (an under-resolution of the characteristic grid, gone at r = 30 at the default l_max 24; at r = 50 a drift of h₄₀ with the symmetry of the Cartesian boxes remains, in the record). The R1 record also carries Cauchy noise at ω ≈ 1.1 in every mode with l ≥ 4, which arrives as spurious news of order 1e-2 in l ≥ 6 and enters J_E through |N|². Results: `verification/orbiting-binary/results/memory/`.
 
 The displacement memory is in h itself, and the news gives an independent prediction of it: the energy-flux term of
 the BMS balance law for the strain (Mitman et al. 2021, arXiv:2011.01309, eqs. 13–15a),
@@ -171,7 +171,7 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 
 ## The comparison with the catalogue
 
-The R1 binary (`studies/orbiting-binary/runs/binary_r1.toml`) is compared with two worldtubes, r = 30 (level 1,
+The R1 binary (`verification/orbiting-binary/runs/binary_r1.toml`) is compared with two worldtubes, r = 30 (level 1,
 spacing 1) and r = 50 (level 0, spacing 2), `every = 0.5`, `l_max = 16`, against the SpECTRE CCE waveform of the
 equal-mass non-spinning SXS simulation SXS:BBH_ExtCCE:0001 (Lev5, worldtube R = 292). The two binaries start
 differently (Bowen–York at separation 6.5 against conformal-thin-sandwich data at 16 M with 20.8 orbits), so only
@@ -193,8 +193,8 @@ Results with the current code (extracted again from the same record after the st
 | ringdown ω, γ against the reference (pass within 2 %, 10 %) | −0.06 %, −5.0 % | −0.22 %, −3.8 % | pass |
 | memory: growth of h₂₀ across the merger, ratio to the reference's (pass 0.8–1.2) | 0.89 | 0.98 | pass |
 
-Details: `studies/orbiting-binary/results/cce/stageA/README.md` (the gate as first judged) and
-`studies/orbiting-binary/results/memory/cce_gate_recheck.json` (these numbers).
+Details: `verification/orbiting-binary/results/cce/stageA/README.md` (the gate as first judged) and
+`verification/orbiting-binary/results/memory/cce_gate_recheck.json` (these numbers).
 
 Diagnostic options of `roemer cce` (for checks, not routine use): `--l-filter L` (default l_max − 2), `--l-record L`
 (the recorded modes used, default l ≤ l_filter: modes the filtered evolution cannot follow spoil the memory), `--n-phi N`

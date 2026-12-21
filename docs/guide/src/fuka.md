@@ -1,15 +1,15 @@
 # Binary neutron stars: importing FUKA data
 
 *On the processor and the GPU. The exporter, `tools/fuka-export`, builds against FUKA 3.0's
-exporter-only library and against FUKA 2.4.5. The frontier study's coarse
-run (`studies/frontier-bns`) starts from FUKA 3.0 data at resolution 11 with a nuclear table; that run missed two of
+exporter-only library and against FUKA 2.4.5. The frontier reproduction's coarse
+run (`verification/frontier-bns`) starts from FUKA 3.0 data at resolution 11 with a nuclear table; that run missed two of
 its five criteria (see [The magnetised merger](validation.md#known-limitations-of-release-010)).*
 
 [FUKA](https://github.com/FUKA-ID/fuka) (Frankfurt University/KADATH; Papenfort, Tootle, Grandclément, Most and
 Rezzolla 2021, [arXiv:2103.09911](https://arxiv.org/abs/2103.09911)) computes initial data for binaries of neutron
 stars and black holes. It solves the extended conformal thin-sandwich equations with the KADATH spectral library.
 Unlike LORENE's published binaries, FUKA makes the data you ask for: any masses, spins, separation, and an
-equation of state from a polytrope up to a stellarcollapse.org table. The frontier study (Wen et al. 2026,
+equation of state from a polytrope up to a stellarcollapse.org table. The frontier reproduction (of Wen et al. 2026,
 model 0000: 1.35 + 1.35 M☉, 45 km, the APRLDP table at T = 0.01 MeV in β-equilibrium) starts from FUKA data.
 
 The import works exactly like [LORENE's](lorene.md), with FUKA's exporter in LORENE's place.
@@ -128,7 +128,7 @@ For tables, FUKA uses GRHayL from S. Tootle's fork, branch `additional_eos_tools
 (<https://github.com/samueltootle/GRHayL>), built first with HDF5 and installed where `GRHAYL_ROOT` points. The fork
 installs `include/grhayl/` and `libgrhayl.so`, while FUKA looks for `include/ghl.h`, includes `<ghl/ghl.h>` and links
 `libghl`: links `include/ghl -> grhayl`, `include/ghl.h -> ghl/ghl.h` and `lib/libghl.so -> libgrhayl.so`, and
-`-DGRHAYL_INCLUDE_DIR=$GRHAYL_ROOT/include`, satisfy all three (the frontier study's
+`-DGRHAYL_INCLUDE_DIR=$GRHAYL_ROOT/include`, satisfy all three (the frontier reproduction's
 `data_recipe/03_build_grhayl_fuka.sh` does this).
 
 Then build `fuka-export`:
@@ -179,7 +179,7 @@ rho_atm = 1e-11
 t_end = 5000.0
 ```
 
-With FUKA's `grhayl_eos_tabulated` data (the frontier study's), `[fluid]` names the table instead:
+With FUKA's `grhayl_eos_tabulated` data (the frontier reproduction's), `[fluid]` names the table instead:
 
 ```toml
 [fluid.eos]
@@ -241,6 +241,6 @@ still to be made.
 ## What is not there yet
 
 - The data set of Wen et al. 2026 (model 0000) and its APRLDP table (SROEOS with the Timmes electrons): we make
-  both (the frontier study's `data_recipe`).
+  both (the frontier reproduction's `data_recipe`).
 - FUKA's `Cold_Table` (one-dimensional tables in LORENE's format) and the hybrid `grhayl_eos_hybrid`.
 - Black-hole–neutron-star and binary-black-hole data from FUKA.

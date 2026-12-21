@@ -1968,7 +1968,7 @@ fn check_evolution_s(e: &EvolutionSpec) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch format 1 to a study's
+/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch format 1 to a research project's
 /// reader).
 pub fn is_run_file(text_in: &str) -> bool {
     matches!(format_of(text_in), Some(2 | 3))
@@ -2571,7 +2571,7 @@ threshold = 10
     #[test]
     fn every_repository_run_file_parses() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let dirs = ["benchmarks/runs", "studies"];
+        let dirs = ["benchmarks/runs", "research", "verification"];
         if !dirs.iter().all(|d| root.join(d).is_dir()) {
             return;
         }
@@ -2610,7 +2610,7 @@ threshold = 10
                         bad.push(format!("{}: {e}", f.display()));
                     }
                 }
-                // (a file whose external data, e.g. a table under the study's data/, are not in the repository is
+                // (a file whose external data, e.g. a table under the reproduction's data/, are not in the repository is
                 // read only as far as them: as identity_v2_golden skips it)
                 else if let Err(e) = parse(&text)
                     && !e.contains("No such file or directory")
@@ -2636,9 +2636,9 @@ threshold = 10
             s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
         }
         let files = [
-            ("n64", include_str!("../../../studies/neutron-star-merger/runs/bns_g2_45km_n64.toml"), EXPECTED_N64),
-            ("n96", include_str!("../../../studies/neutron-star-merger/runs/bns_g2_45km_n96.toml"), EXPECTED_N96),
-            ("n128", include_str!("../../../studies/neutron-star-merger/runs/bns_g2_45km_n128.toml"), EXPECTED_N128),
+            ("n64", include_str!("../../../verification/neutron-star-merger/runs/bns_g2_45km_n64.toml"), EXPECTED_N64),
+            ("n96", include_str!("../../../verification/neutron-star-merger/runs/bns_g2_45km_n96.toml"), EXPECTED_N96),
+            ("n128", include_str!("../../../verification/neutron-star-merger/runs/bns_g2_45km_n128.toml"), EXPECTED_N128),
         ];
         let mut changed = Vec::new();
         for (name, text, expected) in files {
