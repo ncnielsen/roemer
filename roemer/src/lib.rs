@@ -13,7 +13,7 @@
 //! the program, the cluster and the GPU crate:
 //!
 //! ```toml
-//! roemer = { version = "0.11", default-features = false }
+//! roemer = { version = "0.12", default-features = false }
 //! ```
 #![doc(html_logo_url = "https://numericalsolution.com/img/roemer/roemer-mark.svg", html_favicon_url = "https://numericalsolution.com/img/roemer/roemer-mark.ico")]
 
