@@ -20,6 +20,27 @@
 //! Layout: structure of arrays, field-major (`field * n³ + point`, point index `(ix·n + iy)·n + iz`), so
 //! neighbouring threads read neighbouring memory. [`cpu_wave_rk4`] (the scalar wave equation with the Z4c grid's
 //! stencils and RK4) is the CPU reference of the infrastructure's own check.
+//!
+//! ## Where things are
+//!
+//! - **Entry points:** run files through [`GpuBackend`] (or [`gpu_options`], the run options with it); a
+//!   `Simulation` through the [`evolvers`]; the initial-data solve through [`poisson`].
+//! - **Evolvers and steppers:** [`evolvers`] ([`evolvers::GpuZ4cEvolver`], [`evolvers::OutOfCoreZ4cEvolver`],
+//!   [`evolvers::GpuLinearEvolver`], [`evolvers::OutOfCoreLinearEvolver`]); the steppers of run files,
+//!   [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`] and [`GpuFluidTree`] (out-of-core trees:
+//!   [`tiers`], [`TierStats`]); the generalized harmonic grids and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]),
+//!   the Proca field round a Kerr hole ([`superradiance`], *experimental*), cosmology ([`cosmology`]); one grid on
+//!   the card, [`GpuZ4c`] (with its [`Storage`]), [`OutOfCoreZ4c`], [`GpuLinear`], [`OutOfCoreLinear`], and the
+//!   scalar wave of the infrastructure check, [`GpuWave`].
+//! - **Device and backend:** [`gpu_available`], [`Gpu`] (a device with its kernels compiled, [`NamedKernels`]),
+//!   [`device`] (the programming interface behind CUDA and HIP).
+//! - **Matter on the card:** [`GpuMatter`], [`verify_matter`], [`builtin_gpu_matter`]; the device functions of the
+//!   complex scalar field ([`complex_scalar`]), the Proca field ([`proca`]), the equation of state ([`eos`]) and
+//!   neutrinos ([`leakage`], [`m1`]).
+//! - **Low level:** kernel sources ([`Z4C_SRC`], [`LINEAR_SRC`], [`SCALAR_FIELD_CUDA`], [`MAXWELL_CUDA`],
+//!   [`MAXWELL_CLEANING_CUDA`], [`z4c_source`], [`default_z4c_source`]); constants ([`BAND`], [`SLAB_HALO`],
+//!   [`LIN_IMAGE_HALO`], [`LIN_NF`], [`LSRK_A`], [`LSRK_B`]); helpers ([`to_field_major`], [`to_point_major`],
+//!   [`cpu_wave_rk4`]).
 
 pub mod complex_scalar;
 pub mod cosmology;

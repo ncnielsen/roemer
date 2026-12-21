@@ -32,20 +32,54 @@ fn main() -> numerical_relativity::Result<()> {
 }
 ```
 
+## The crates
+
+The software is six crates. Most programs need only the core, or `roemer`, which re-exports it:
+
+| Crate | What it is | Main entry points | API |
+|---|---|---|---|
+| `numerical-relativity` | the core: every system, the mesh, initial data, measurements, run files, the CPU code | `prelude`, `run::simulation::Simulation`, `run::runfile::parse` and `run::runner::run`, `Error` | [docs.rs](https://docs.rs/numerical-relativity) |
+| `numerical-relativity-gpu` | the NVIDIA (CUDA) and AMD (HIP, `--features hip`) backends, bit for bit the processor's results | `GpuBackend` and `gpu_options()` for run files, `evolvers` for a `Simulation`, `GpuMatter` for your own matter, `gpu_available()` | [docs.rs](https://docs.rs/numerical-relativity-gpu) |
+| `numerical-relativity-cluster` | `roemer cluster`: independent runs on several machines over SSH | `main_with` | [docs.rs](https://docs.rs/numerical-relativity-cluster) |
+| `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `numerical_relativity::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
+
+The program's commands (their options are in the documentation of `roemer::cli`):
+
+| Command | What it does |
+|---|---|
+| `roemer run FILE...` | run each run file; resumable (finished runs are skipped, interrupted ones continue from their checkpoint); `--from CHECKPOINT` branches from another run |
+| `roemer check [--data] FILE...` | read each file and report the grid, the boxes and the memory, without running it |
+| `roemer testbed TEST` | a standard "Apples with Apples" testbed |
+| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum, extrapolation to infinity, the strain |
+| `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
+| `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output (experimental) |
+| `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a binary-neutron-star data set |
+| `roemer convert FILE...` | write a format-3 run file for each file an extension converts |
+| `roemer upgrade FILE...` | rewrite format-2 run files in format 3, comments kept |
+| `roemer extensions` | list the extensions built in and the run-file pieces they add |
+| `roemer cluster COMMAND` | runs on several machines ([Running on several machines](cluster.md)) |
+
+From Python, the same compiled code runs run files and reads their results: see [Python](python.md).
+
 ## Where things are
 
-The library is grouped into a few modules. The short paths on this page (`z4c::Z4cParams`,
-`eos::Eos`, `runfile::parse`) are relative to their group:
+The core crate is grouped into a few modules. The short paths on this page (`z4c::Z4cParams`,
+`eos::Eos`, `runfile::parse`) are relative to their group. Parts marked *experimental* run but are not yet
+validated against their published references:
 
 | Module | What is in it |
 |---|---|
-| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`, `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` |
+| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`, `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` (its FLRW exterior, `FlrwShell`, *experimental*), `hyperboloidal` (hyperboloidal slices, *experimental*) |
 | `mesh` | `refinement_tree` (boxes, moving boxes, `adaptive` regridding), `refinement` |
 | `hydro` | `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_options`, `fluid_scheme`, `eos`, `mhd`, `neutrinos`, `m1`, `tracers`, `fluid_budget`, `failure`, `fluid` |
-| `fields` | `maxwell`, `complex_scalar`, `proca` |
+| `fields` | `maxwell`, `complex_scalar`, `proca`, `superradiance` (a Proca field round a Kerr hole, *experimental*) |
 | `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `einstein_maxwell`, `poisson`, `multigrid` |
 | `analysis` | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` |
-| `run` | the run loop, `runfile`, `runner`, `registry`, `extension`, `checkpoint`, `output`, `simulation` |
+| `cce` | Cauchy-characteristic extraction to null infinity: `observer` (the `cce_worldtube` observer), `worldtube`, `boundary`, `equations`, `radial`, `swsh`, `evolve`, `analytic` (test spacetimes), `cli` (`roemer cce`), `memory` (the memory output, *experimental*), `complex` |
+| `convergence` | problems with known answers for the convergence tests (`EntropyWave`, `Michel`, `AlfvenWave`), shared by the processor's and the GPU's tests |
+| `run` | the run loop (`drive`, `system`, `systems`, `observer`, `controller`, `clock`), `runfile`, `runner`, `registry`, `extension`, `checkpoint`, `resume`, `residency`, `output`, `simulation` |
+| `error` | the crate's `Error` and `Result` (also at the crate's root) |
+| `prelude` | the common types in one import |
 
 The common types come in one import, the prelude:
 
