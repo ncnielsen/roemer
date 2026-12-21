@@ -27,5 +27,6 @@
 - [Boson stars: the complex scalar field](boson-stars.md)
 - [Proca stars: the complex massive vector field](proca-stars.md)
 - [Cosmology: curvature perturbations and their gravitational waves](cosmology.md)
+- [Hyperboloidal slices (experimental)](hyperboloidal.md)
 - [What the tests guarantee](validation.md)
 - [Reproducing the study](reproducing.md)

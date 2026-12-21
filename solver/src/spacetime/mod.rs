@@ -17,6 +17,7 @@ pub mod boundary;
 /// gravitational waves on a periodic box.
 pub mod cosmology;
 pub mod gh;
+pub mod hyperboloidal;
 pub mod linear;
 pub mod matter;
 pub mod sgb;
