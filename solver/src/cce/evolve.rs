@@ -410,25 +410,6 @@ impl<'a> Cce<'a> {
             return Err(format!("the characteristic evolution is not finite at u = {t}"));
         }
         let du_in: Vec<f64> = exp2b[last..].iter().map(|v| v.re).collect();
-        if scri && std::env::var_os("ROEMER_CCE_DEBUG").is_some() && ((t + 1e-9) % 5.0) < 1e-6 {
-            let spec = |f: &[C64], s: i64| {
-                let a = grid.forward(s, f);
-                let mut out = [0.0f64; 4];
-                for l in 0..=grid.l_max {
-                    for m in -(l as i64)..=l as i64 {
-                        out[l.min(3)] += a[super::swsh::mode_index(l, m)].norm_sqr();
-                    }
-                }
-                out.map(f64::sqrt)
-            };
-            let bw = spec(&beta_hat, 0);
-            let bs = spec(&beta[last..], 0);
-            let bc = spec(&real(&bb.beta), 0);
-            let om = spec(&real(&g.omega), 0);
-            let u0s = spec(&u0, 1);
-            let js = spec(&j[last..], 2);
-            eprintln!("dbg u={t:.1} beta_cauchy l0..2,3+ {:.3e} {:.3e} {:.3e} {:.3e} | beta_hat_wt {:.3e} {:.3e} {:.3e} {:.3e} | beta_scri {:.3e} {:.3e} {:.3e} {:.3e} | omega {:.3e} {:.3e} {:.3e} | U0 {:.3e} {:.3e} {:.3e} | J_scri {:.3e} {:.3e}", bc[0], bc[1], bc[2], bc[3], bw[0], bw[1], bw[2], bw[3], bs[0], bs[1], bs[2], bs[3], om[1], om[2], om[3], u0s[1], u0s[2], u0s[3], js[2], js[3]);
-        }
 
         let sample = if scri {
             // ∂_u J at fixed Bondi radius: H − (∂_u R/R)(1 − y) ∂_y J; its ∂_y at y = 1

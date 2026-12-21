@@ -502,3 +502,55 @@ monitored quantity is the l ≥ 2 change of ů − û per 20 M, which falls to 2
 3. **The first hypersurface.** Prediction: a different ansatz (J linear in 1 − y, matching J but not ∂_r J at the
    worldtube) changes the early transient but not the late regrowth rate by more than 20 %, if candidate 2's residual
    flow is driven by the worldtube data rather than by the initial J.
+
+### Results of candidates 1–3 (01:29): none is the cause
+
+Off-centre static Schwarzschild, d = 0.5M, R = 10M, to u = 200. Columns: the l ≥ 2 change of ů − û per 20 M at
+u = 80 and at u = 200, and |h| at u = 150:
+
+| run | 80 | 200 | \|h\|(150) |
+|---|---|---|---|
+| base (l_max 10, 8 radial, du 0.5) | 2.39e-3 | 4.62e-3 | 0.3363 |
+| du 0.25 | 2.39e-3 | 4.62e-3 | 0.3363 |
+| output interpolation 4 / 8 / 12 points | | | 0.3363 / 0.3363 / 0.3363 |
+| first hypersurface linear in 1 − y | 2.42e-3 | 4.64e-3 | 0.3150 |
+| 12 radial points | 2.12e-3 | 3.53e-3 | 0.3308 |
+| l_max 6 | 2.45e-3 | 4.68e-3 | 0.3422 |
+
+1. Time step and output interpolation: no effect. As predicted; not the cause.
+2. The conformal factor: the prediction was wrong. U⁽⁰⁾'s l = 1 part decays to 6e-9 by u = 200 and ω's l = 1 part
+   settles at 4.967e-3, with no growth after u ≈ 100. The angular flow stops, so the frame's boost is constant. Not
+   the cause.
+3. The first hypersurface: the late regrowth is unchanged within 1 %. As predicted; not the cause.
+
+What the instrumentation shows instead: after u ≈ 100, β̂ at I⁺ keeps a constant l = 2 part (1.7e-4), while its
+l ≥ 3 part and J at I⁺ (l ≥ 3) grow linearly (1.2e-4 and 1.4e-4 by u = 200).
+
+A constant l = 2 part is what a boosted frame should have: e^{2β̂} ∝ 1/(γ(1 − v·n)) has an l = 2 part ∝ v², with
+v ≈ 0.025 here. **So in a boosted frame the l ≥ 2 part of ů must grow linearly, and the first half of
+`off_centre_schwarzschild_settles`' mark (written in section 10) was wrong physics.** Only h has to settle, because
+there ð²ů and −2R ∂_y J must cancel.
+
+That half fails too: |h| goes from 0.279 at u = 80 to 0.289 at u = 100, a change of 3.5 % per 20 M against the 2 %
+mark, and reaches 0.63 by u = 280. The growth depends somewhat on the radial resolution (12 radial points: −25 % in
+the late rate) and hardly on l_max or du.
+
+**Proposal (not decided):**
+
+(a) Correct the test's mark to h alone, and keep the test ignored until it passes. The ů part was a mistake in
+section 10, named here.
+
+(b) The remaining candidate is the linear growth in l ≥ 3 of J and β̂ at I⁺, which is partly resolved radially. Next
+step: a radial convergence series (8, 12, 16, 20 points) of the late h growth.
+- If the growth converges to zero, the defect is a resolution effect and the gate runs need more radial points.
+- If it does not, compare with SpECTRE.
+
+**Estimate for the SpECTRE comparison**, if the Author wants it:
+- Setup: SpECTRE's published Docker development image, then build the `CharacteristicExtract` and
+  `AnalyticTestCharacteristicExtract` targets with 4 threads. About 3–5 h of agent time and 15–20 GB of disk, no
+  cost.
+- Comparison: about 1 h more to configure its `BouncingBlackHole` analytic worldtube (an off-centre, moving black
+  hole: the closest published case) and compare.
+
+**A cheaper first step:** implement that analytic worldtube in Roemer (about 1–2 h) and check its pass condition (no
+radiation) without running SpECTRE.
