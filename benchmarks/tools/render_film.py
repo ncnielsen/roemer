@@ -15,7 +15,8 @@ value. Points without a value (an excised black hole) are grey. The time label h
 
 --movie: MP4 through ffmpeg when it is installed, otherwise an animated GIF or WebP (by the file's extension).
 --still: one PNG at the time nearest --at (default: the last output). Without either option the script writes
-RUN_fields.mp4 (or .gif) and RUN_fields_still.png beside the XDMF file.
+RUN_fields.mp4 (or .gif) and RUN_fields_still.png beside the XDMF file. --symbol Φ labels a Proca star's scalar
+potential (the observer's phi_re, phi_im, abs_phi) as Re Φ, Im Φ, |Φ|.
 
 Needs numpy, h5py and matplotlib (ffmpeg for MP4).
 """
@@ -42,6 +43,7 @@ def main():
     p.add_argument("--start", type=float)
     p.add_argument("--end", type=float)
     p.add_argument("--title", default="")
+    p.add_argument("--symbol", default="φ", help="the symbol of the matter field in the labels (Φ for a Proca star)")
     p.add_argument("--pixels", type=int, default=480)
     p.add_argument("--fps", type=int, default=20)
     p.add_argument("--every", type=int, default=1)
@@ -91,7 +93,7 @@ def main():
         cmap.set_bad("#bbbbbb")
         im = ax.imshow(np.zeros((a.pixels, a.pixels)), origin="lower", extent=(-e, e, -e, e), cmap=cmap,
                        interpolation="nearest", **scale(f, e, sym))
-        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04).set_label(LABELS.get(f, f))
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04).set_label(LABELS.get(f, f).replace("φ", a.symbol))
         ax.set_xlabel(f"{hu} / M")
         ax.set_ylabel(f"{hv} / M")
         shown.append(im)

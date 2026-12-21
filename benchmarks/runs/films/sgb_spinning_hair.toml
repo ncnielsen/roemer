@@ -35,13 +35,13 @@ kind = "constraint"
 every = 1.6
 [[observe]]
 kind = "fields"          # through the spin axis
-every = 0.5
+every = 0.8           # the coarsest step (observers act between steps of level 0)
 fields = ["phi", "alpha"]
 plane = "xz"
 precision = "single"
 [[observe]]
 kind = "fields"          # the equatorial plane
-every = 0.5
+every = 0.8           # the coarsest step (observers act between steps of level 0)
 fields = ["phi", "alpha"]
 plane = "xy"
 precision = "single"
