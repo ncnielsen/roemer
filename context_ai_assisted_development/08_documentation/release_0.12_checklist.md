@@ -128,4 +128,5 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`):
 - [ ] `cargo search numerical-relativity` and each crate's page show 0.12.0; docs.rs has built all six.
 - [ ] In a fresh virtual environment: `pip install roemer==0.12.0`, then `python -c "import roemer; print(roemer.version())"`.
 - [ ] The CI run of the tag is green, Clippy too.
+- [ ] The live Independent Verification pages checked (D51): version, no 'on the main branch, for 0.12' markers, 0.12's results and limitations present, counts adding up, statuses right, links working.
 - [ ] `HANDOVER.md`: 0.12.0 published. The log in `roadmap_progress.md`.
