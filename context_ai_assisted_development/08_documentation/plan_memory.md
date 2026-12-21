@@ -374,3 +374,12 @@ r = 50 sphere crosses the level-1 box (faces at 40). r = 30, inside level 1, has
 `roemer cce` defaults to l_max 20 (`cce::cli::DEFAULT_L_MAX`; l_filter 18, so the whole record l ≤ 16 is used). Test
 `deformed_worldtube_radiates_no_news` (the deformed Schwarzschild, ε to 0.02 over 120 M, to u = 70, at the default):
 fails at l_max 16 (news in l ≤ 8 8.3e-6, h60 2.8e-5; marks 1e-6), passes at l_max 20 (3.9e-8, 1.3e-7).
+
+**l_max 24 result (stage 0, r = 30, to u = 250):** h60 +0.003 at u ≈ 245 (l_max 20 −0.029, 16 −0.167), h40 +0.005,
+h80 −0.001: the drift is gone, as predicted. But the memory itself moves with l_max: over [−50, +35] M about the news
+peak, Δh20 = 0.05745 / 0.05853 / 0.06038 at l_max 16 / 20 / 24 with ΔJ_E,20 0.0624 throughout, so the balance-law
+residual on this shortened window goes −7.9 % / −6.2 % / −3.3 %; h and ∫N agree to 5e-6 in all. The post-merger N60
+falls −2.0e-3 / −7.3e-4 / −3.3e-4. Not yet converged in Δh20 between 20 and 24 (3 %).
+
+**Prediction before the run:** l_max 28 at r = 30 to u = 250: Δh20 over [−50, +35] within 1 % of l_max 24's (0.0604),
+the residual on that window within ±3 %.

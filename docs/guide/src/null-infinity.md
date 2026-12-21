@@ -84,7 +84,7 @@ fixing).
 
 ## The memory and the balance law
 
-*Experimental, not validated:* on the R1 binary the balance-law report misses its marks (the energy-flux balance law by 17 % at r = 30; the energy-flux memory 0.950 of SXS:BBH_ExtCCE:0001 at r = 50, mark 0.95); the even-l, m = 0 modes drift slowly, most at small worldtube radii. Results: `studies/orbiting-binary/results/memory/`.
+*Experimental, not validated:* on the R1 binary the balance-law report misses its marks (the energy-flux balance law by 17 % at r = 30; the energy-flux memory 0.950 of SXS:BBH_ExtCCE:0001 at r = 50, mark 0.95); that judgement used l_max 16, at which the even-l, m = 0 modes drift (an under-resolution of the characteristic grid, six to thirty times smaller at the default l_max 20 at r = 30; at r = 50 a drift of h₄₀ with the symmetry of the Cartesian boxes remains, in the record). The R1 record also carries Cauchy noise at ω ≈ 1.1 in every mode with l ≥ 4, which arrives as spurious news of order 1e-2 in l ≥ 6 and enters J_E through |N|². Results: `studies/orbiting-binary/results/memory/`.
 
 The displacement memory is in h itself, and the news gives an independent prediction of it: the energy-flux term of
 the BMS balance law for the strain (Mitman et al. 2021, arXiv:2011.01309, eqs. 13–15a),
