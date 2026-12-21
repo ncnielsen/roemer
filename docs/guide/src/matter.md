@@ -6,7 +6,7 @@ the 3+1 split: ρ, S_i, S_ij and S. So a matter model provides that, plus its ow
 curved slice.
 
 A massless scalar field is built in: `numerical_relativity::spacetime::matter::ScalarField` (CPU) with
-its CUDA in `numerical_relativity_gpu::SCALAR_FIELD_CUDA` (GPU, bit for bit), and so is a complex scalar field with
+its CUDA through `numerical_relativity_gpu::GpuMatter::cuda_source` (GPU, bit for bit), and so is a complex scalar field with
 a potential, the matter of boson stars (`numerical_relativity::fields::complex_scalar`, see [Boson stars](boson-stars.md)),
 and a complex massive vector field, the matter of Proca stars (`numerical_relativity::fields::proca`, see
 [Proca stars](proca-stars.md)).

@@ -74,6 +74,30 @@ fixture!(
     fixture_nrckft01_branch => branch_courant,
 );
 
+/// `[checkpoint] keep_last` on the GPU: a run kept at t1 and continued equals the run straight through.
+fn keep_last(name: &str, t_end: &str, t1: &str) {
+    if !numerical_relativity_gpu::gpu_available() {
+        println!("{name} keep_last on the GPU skipped: no GPU device");
+        return;
+    }
+    keep_last_continues(name, t_end, t1, &gpu_options(), true);
+}
+
+#[test]
+fn keep_last_vacuum() {
+    keep_last("bl_single", "0.4", "0.2");
+}
+
+#[test]
+fn keep_last_star() {
+    keep_last("tov_tracers_fields", "1.0", "0.5");
+}
+
+#[test]
+fn keep_last_refined_star() {
+    keep_last("refined_tov", "1.5", "0.625");
+}
+
 /// Every GPU case of the corpus has a test above.
 #[test]
 fn every_gpu_case_has_a_test() {

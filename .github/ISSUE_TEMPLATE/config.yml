@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Discussions (questions, numerical methods, study ideas, papers)
-    url: https://github.com/ncnielsen/roemer/discussions
-    about: For questions, ideas and everything that is not a bug.
+  - name: Contact by email (questions, numerical methods, study ideas, papers)
+    url: https://numericalsolution.com/
+    about: For questions, ideas and everything that is not a bug, write by email; the address is at the bottom of every page of the website.

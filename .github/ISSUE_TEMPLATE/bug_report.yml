@@ -4,7 +4,7 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: Thank you for reporting. Questions about using the package and ideas are welcome in the Discussions instead.
+      value: Thank you for reporting. Questions about using the software and ideas are welcome by email instead (the address is at the bottom of every page of numericalsolution.com).
   - type: textarea
     id: what
     attributes:

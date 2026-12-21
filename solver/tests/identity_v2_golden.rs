@@ -38,7 +38,11 @@ fn run_files() -> Vec<PathBuf> {
     for s in std::fs::read_dir(root().join("studies")).unwrap().flatten() {
         walk(&s.path().join("runs"), &mut files);
     }
-    files.retain(|f| numerical_relativity::run::runfile::is_run_file(&std::fs::read_to_string(f).unwrap()));
+    // (generalized harmonic and scalar–Gauss–Bonnet run files have identities of their own, the run file's text)
+    files.retain(|f| {
+        let t = std::fs::read_to_string(f).unwrap();
+        numerical_relativity::run::runfile::is_run_file(&t) && !numerical_relativity::spacetime::gh::runfile::is_gh(&t) && !numerical_relativity::spacetime::sgb::runfile::is_sgb(&t)
+    });
     files.sort();
     files
 }

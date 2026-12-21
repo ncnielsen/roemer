@@ -17,7 +17,9 @@
 //! 11. [`Controller::after_step`] for the controllers in order.
 //!
 //! At the end (runners): `timing`, [`System::finish`], `result`, the output written, the checkpoints removed. A run
-//! an observer ended goes through the same end ([`Ending::EndedByObserver`]).
+//! an observer ended goes through the same end ([`Ending::EndedByObserver`]). With [`CkSpec::keep_last`] a run that
+//! completes writes a checkpoint at its last step (at the start of that step, as every checkpoint) and keeps it,
+//! so that a branch with a later `t_end` (`roemer run --from`) continues it.
 
 use super::controller::Controller;
 use super::observer::{ObserveCx, ObserverSlot};
@@ -34,6 +36,9 @@ pub struct CkSpec {
     pub minutes: f64,
     /// The header without `[clock]` (which the loop adds at each checkpoint).
     pub header: toml::Table,
+    /// Keep a checkpoint of the last step when the run completes (run files: `[checkpoint] keep_last = true`);
+    /// otherwise the checkpoints are removed at the end.
+    pub keep_last: bool,
 }
 
 /// The loop's settings besides the system.
@@ -113,13 +118,15 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
     let step_need = slots.iter().filter(|sl| sl.obs.has_every_step()).fold(Need::Nothing, |n, sl| n.or(sl.obs.needs()));
     let any_every_step = slots.iter().any(|sl| sl.obs.has_every_step());
     let (mut last_write, mut last_ck) = (Instant::now(), Instant::now());
+    let mut last_kept = false;
     for s in first..=steps {
         let t = sys.time_at(s).unwrap_or_else(|| clock.t(s));
         env.t = t;
         env.s = s;
         // checkpoint at the start of a step (before its observations), so a resume repeats nothing
         let stop_now = spec.stop_after.is_some_and(|k| s == k && s > first);
-        let ck_due = s > first && spec.checkpoint.as_ref().is_some_and(|c| stop_now || last_ck.elapsed().as_secs_f64() > 60.0 * c.minutes);
+        let keep_last = s == steps && spec.checkpoint.as_ref().is_some_and(|c| c.keep_last);
+        let ck_due = s > first && spec.checkpoint.as_ref().is_some_and(|c| stop_now || keep_last || last_ck.elapsed().as_secs_f64() > 60.0 * c.minutes);
         if stop_now && spec.checkpoint.is_none() {
             return Ok(Ending::Stopped);
         }
@@ -155,6 +162,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             save_checkpoint(sys, slots, ctrls, env, ck, spec.output.is_some(), s)?;
             write_output(env, spec)?;
             last_ck = Instant::now();
+            last_kept = keep_last;
             env.times.add("checkpoints", t0);
             if policy.closing_lines {
                 if stop_now {
@@ -195,7 +203,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         if let Some((kind, why)) = slots.iter_mut().find_map(|sl| sl.obs.stop_request().map(|w| (sl.kind.clone(), w))) {
             let result = format!("stopped at t = {t}: {why}");
             env.log(&format!("{}: t = {t}: observer {kind} ends the run: {why}", env.name));
-            finish(sys, env, spec, &result, Some(&result))?;
+            finish(sys, env, spec, &result, Some(&result), false)?;
             return Ok(Ending::EndedByObserver);
         }
         for c in ctrls.iter_mut() {
@@ -247,13 +255,16 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             }
         }
     }
-    finish(sys, env, spec, &format!("completed to t = {}", spec.t_end), None)?;
+    // a resume at the last step: the checkpoint it resumed from is that of the last step
+    let last_kept = last_kept || (first == steps && spec.checkpoint.as_ref().is_some_and(|c| c.keep_last && c.path.exists()));
+    finish(sys, env, spec, &format!("completed to t = {}", spec.t_end), None, last_kept)?;
     Ok(Ending::Completed)
 }
 
 /// The end of a run (the runners, [`Policy::finish`]): `timing`, [`System::finish`], `result`, the output written,
-/// the checkpoints removed and the closing line (`stopped`: the reason an observer gave).
-fn finish<S: System + ?Sized>(sys: &mut S, env: &mut Env, spec: &DriveSpec, result: &str, stopped: Option<&str>) -> crate::Result<()> {
+/// the checkpoints removed (`keep`: all but the checkpoint of the last step, [`CkSpec::keep_last`]) and the closing
+/// line (`stopped`: the reason an observer gave).
+fn finish<S: System + ?Sized>(sys: &mut S, env: &mut Env, spec: &DriveSpec, result: &str, stopped: Option<&str>, keep: bool) -> crate::Result<()> {
     let policy = sys.policy();
     if policy.finish {
         if policy.timing {
@@ -264,9 +275,15 @@ fn finish<S: System + ?Sized>(sys: &mut S, env: &mut Env, spec: &DriveSpec, resu
         sys.finish(env);
         env.out.set_attr("result", result);
         write_output(env, spec)?;
-        // the results are on disk: the checkpoint is no longer needed
+        // the results are on disk: the checkpoint is no longer needed, unless the last one is to be kept
         if let Some(ck) = &spec.checkpoint {
-            checkpoint::remove(&ck.path);
+            if keep {
+                let _ = std::fs::remove_file(checkpoint::prev_path(&ck.path));
+                let _ = std::fs::remove_file(checkpoint::tmp_path(&ck.path));
+                env.log(&format!("{}: the checkpoint at t = {} kept: {} (roemer run --from continues it)", env.name, env.t, ck.path.display()));
+            } else {
+                checkpoint::remove(&ck.path);
+            }
         }
         if policy.closing_lines {
             let p = spec.output.as_ref().map(|p| p.display().to_string()).unwrap_or_default();

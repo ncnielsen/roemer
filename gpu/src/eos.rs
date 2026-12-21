@@ -1,6 +1,6 @@
 //! The fluid's equation of state on the GPU: the device functions of `eos.cu`, the same operations as
 //! `numerical_relativity::hydro::eos` (written line by line from the Rust). The fluid kernels call them; a piecewise
-//! polytrope reaches them as a table ([`numerical_relativity::hydro::eos::Eos::table`]) that [`set_eos`] writes into the
+//! polytrope reaches them as a table ([`numerical_relativity::hydro::eos::Eos::table`]) that `set_eos` writes into the
 //! module once after loading. A module whose table was never written evaluates the Γ-law.
 
 use crate::device::{CudaFunction, CudaSlice, PushKernelArg};
@@ -8,10 +8,10 @@ use crate::Gpu;
 use numerical_relativity::hydro::eos::Eos;
 
 /// The device functions (prepended to the fluid kernels' source).
-pub const EOS_SRC: &str = include_str!("eos.cu");
+pub(crate) const EOS_SRC: &str = include_str!("eos.cu");
 
 /// Write the table of `eos` into the module of `f_set` (its `eos_set` kernel).
-pub fn set_eos(gpu: &Gpu, f_set: &CudaFunction, eos: &Eos) -> Result<(), String> {
+pub(crate) fn set_eos(gpu: &Gpu, f_set: &CudaFunction, eos: &Eos) -> Result<(), String> {
     let tab = gpu.stream.clone_htod(&eos.table()).map_err(|e| format!("{e:?}"))?;
     let mut b = gpu.stream.launch_builder(f_set);
     b.arg(&tab);
@@ -21,7 +21,7 @@ pub fn set_eos(gpu: &Gpu, f_set: &CudaFunction, eos: &Eos) -> Result<(), String>
 
 /// Upload a tabulated EOS's data (`Table::data`) and write its address into the module of `f_set_table` (its
 /// `eos_set_table` kernel); None for the other equations of state. The returned array must outlive the module's use.
-pub fn set_table(gpu: &Gpu, f_set_table: &CudaFunction, eos: &Eos) -> Result<Option<CudaSlice<f64>>, String> {
+pub(crate) fn set_table(gpu: &Gpu, f_set_table: &CudaFunction, eos: &Eos) -> Result<Option<CudaSlice<f64>>, String> {
     let Eos::Tabulated(t) = eos else { return Ok(None) };
     let d = gpu.stream.clone_htod(&t.table.data).map_err(|e| format!("{e:?}"))?;
     let mut b = gpu.stream.launch_builder(f_set_table);

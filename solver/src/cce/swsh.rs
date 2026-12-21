@@ -354,6 +354,7 @@ mod tests {
 
     /// The stable Wigner-d evaluation equals the Goldberg sum of `psi4::spin_weighted_ylm` (accurate at low l).
     #[test]
+    #[allow(clippy::approx_constant)] // 1.5707 is a sample angle near the equator, not pi/2
     fn harmonics_match_the_goldberg_formula() {
         let mut worst: f64 = 0.0;
         for s in -2..=2i64 {

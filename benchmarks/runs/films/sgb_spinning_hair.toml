@@ -1,0 +1,47 @@
+# Film (D40): scalar hair growing on a spinning black hole in scalar–Gauss–Bonnet gravity, East & Ripley 2021
+# (arXiv:2011.03547, Fig. 2) with a = 0.7M, λ = 0.07M², (Ã, Â) = (0.2, 0.4), at the coarse spacing h = 0.1M on the
+# hole. The hole is cut out of the grid (excision radius 1.0M); the coupling falls to zero inside the horizon
+# (Kerr–Schild radii 1.25–1.65M; the horizon is at 1.714M). The scalar starts at zero and grows to its static profile
+# in 25M to 50M. At this spacing the horizon average depends on the switch-off zone by a few per cent (see the
+# guide's chapter on scalar–Gauss–Bonnet gravity; the validated row is h = 0.05M): a picture, not a measurement.
+format = 3
+[grid]
+spacing = 3.2            # level 0; the finest of 6 levels has 0.1
+points = 65
+levels = 6
+[initial_data]
+kind = "kerr_schild"
+mass = 1.0
+spin = 0.7
+[evolution]
+formulation = "sgb"
+t_end = 100.0
+dissipation = 0.5
+[evolution.sgb]
+lambda = 0.07
+a_tilde = 0.2
+a_hat = 0.4
+shift_term = true
+[excision]
+radius = 1.0
+switch_off = [1.25, 1.65]
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+every = 1.6
+[[observe]]
+kind = "constraint"
+every = 1.6
+[[observe]]
+kind = "fields"          # through the spin axis
+every = 0.8           # the coarsest step (observers act between steps of level 0)
+fields = ["phi", "alpha"]
+plane = "xz"
+precision = "single"
+[[observe]]
+kind = "fields"          # the equatorial plane
+every = 0.8           # the coarsest step (observers act between steps of level 0)
+fields = ["phi", "alpha"]
+plane = "xy"
+precision = "single"

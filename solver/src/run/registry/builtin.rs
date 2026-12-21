@@ -55,6 +55,7 @@ const DEVICE: &[KeySpec] = &[
     k("out_of_core", Text, "\"auto\": stars on refinement trees on the GPU with the work arrays pooled and the coarse boxes in host memory when the tree does not fit the card"),
     k("memory_budget_gb", Number, "with out_of_core: the card's memory to plan the tree for instead of its free memory less 1 GB"),
 ];
+const CHECKPOINT: &[KeySpec] = &[k("keep_last", Bool, "true: a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (roemer run --from)")];
 const FLUID: &[KeySpec] = &[
     k("eos", Text, "\"polytrope\", a built-in name, or a [fluid.eos] table"),
     k("gamma_th", Number, ""),
@@ -90,6 +91,7 @@ fn sections(r: &mut Registry) -> Result<(), String> {
     r.section(s("gauge", GAUGE, ALL, "the gauge and the initial gauge"))?;
     r.section(s("evolution", EVOLUTION, ALL, "time, Courant factor, dissipation, the formulation and its damping"))?;
     r.section(s("device", DEVICE, ALL, "where the run is computed (not part of the checkpoint identity)"))?;
+    r.section(s("checkpoint", CHECKPOINT, ALL, "what a completed run keeps of its checkpoints (not part of the checkpoint identity)"))?;
     r.section(s("fluid", FLUID, FLUIDS, "the fluid's numerics and equation of state"))?;
     Ok(r.section(s("observe", OBSERVE, ALL, "the observers ([[observe]])"))?)
 }

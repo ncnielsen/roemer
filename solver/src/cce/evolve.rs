@@ -56,11 +56,14 @@ pub struct CceParams {
     /// grows without bound. The angular coordinates are filtered too, through their velocity (without it a rotating
     /// off-centre case runs away), with ∂_û R̂ taken along the filtered motion; the inertial time is not filtered.
     pub filter_state: bool,
+    /// Convert the volume's angular derivatives from constant y to constant Bondi radius ([`BondiEths`]; default on).
+    /// Off only for diagnostics: without it every worldtube with an angle-dependent Bondi radius is evolved wrongly.
+    pub bondi_radius_derivatives: bool,
 }
 
 impl CceParams {
     pub fn new(l_max: usize, n_radial: usize, dt: f64, t_start: f64, t_end: f64) -> Self {
-        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 2, filter_state: true }
+        Self { l_max, n_radial, dt, l_filter: l_max.saturating_sub(2), radial_filter_alpha: 35.0, radial_filter_half_power: 64, t_start, t_end, n_phi: 2 * l_max + 2, filter_state: true, bondi_radius_derivatives: true }
     }
 }
 
@@ -312,7 +315,12 @@ impl<'a> Cce<'a> {
         // ðF = ð′F − (1 − y)(ðR/R) ∂_y F, and for the second derivatives the (1 − y)² and (1 − y) terms below
         let eth_eth_r_b: Vec<C64> = grid.eths(0, &[1, 1], &r_hat).iter().zip(&r_hat).map(|(e, r)| *e / *r).collect();
         let eth_ethbar_r_b: Vec<C64> = grid.eths(0, &[-1, 1], &r_hat).iter().zip(&r_hat).map(|(e, r)| *e / *r).collect();
-        let jac = BondiEths { grid, rad, eth_r: &eth_r_b, eth_eth_r: &eth_eth_r_b, eth_ethbar_r: &eth_ethbar_r_b };
+        let zero = vec![C64::ZERO; na];
+        let jac = if self.params.bondi_radius_derivatives {
+            BondiEths { grid, rad, eth_r: &eth_r_b, eth_eth_r: &eth_eth_r_b, eth_ethbar_r: &eth_ethbar_r_b }
+        } else {
+            BondiEths { grid, rad, eth_r: &zero, eth_eth_r: &zero, eth_ethbar_r: &zero }
+        };
         let jeths = |s: i64, ops: &[i8], f: &[C64]| -> Vec<C64> { jac.eths(s, ops, f) };
         let j = &s.j;
         let kv: Vec<C64> = j.iter().map(|x| (1.0 + x.norm_sqr()).sqrt().into()).collect();

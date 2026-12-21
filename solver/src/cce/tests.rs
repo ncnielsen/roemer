@@ -1027,3 +1027,194 @@ fn strain_and_news_are_consistent() {
     println!("off-centre Schwarzschild, rotating frame: max |N − ∂_ů h| over l ≤ 6 {worst:.3e} (max |N| {scale:.3e})");
     assert!(worst < 1e-6 * scale.max(1e-3), "N − ∂_ů h {worst:e} against |N| {scale:e}");
 }
+
+/// A metric seen from coordinates deformed radially by an angle pattern that changes slowly in time:
+/// X = x (1 + ε(t) F(x/|x|)), F = `c4` K₄ + `c2` (z²/r² − 1/3), with K₄ = (x⁴ + y⁴ + z⁴)/r⁴ − 3/5 the cubic harmonic of
+/// l = 4 (m = 0 and ±4 in the ratio √(5/14)); `eps(t)` = (ε, dε/dt). A pure coordinate effect: no news, h constant.
+fn deformed_radially(base: Box<super::worldtube::AdmFn>, c4: f64, c2: f64, eps: impl Fn(f64) -> (f64, f64) + Send + Sync + 'static) -> Box<super::worldtube::AdmFn> {
+    Box::new(move |t, x| {
+        let (e, de) = eps(t);
+        let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+        let q4 = x[0].powi(4) + x[1].powi(4) + x[2].powi(4);
+        let f = c4 * (q4 / (r2 * r2) - 0.6) + c2 * (x[2] * x[2] / r2 - 1.0 / 3.0);
+        let df: [f64; 3] = std::array::from_fn(|j| {
+            c4 * (4.0 * x[j].powi(3) / (r2 * r2) - 4.0 * q4 * x[j] / (r2 * r2 * r2)) + c2 * (if j == 2 { 2.0 * x[2] / r2 } else { 0.0 } - 2.0 * x[2] * x[2] * x[j] / (r2 * r2))
+        });
+        let xx: [f64; 3] = std::array::from_fn(|i| x[i] * (1.0 + e * f));
+        let (gam, alpha, beta) = base(t, xx);
+        let gm = |i: usize, j: usize| gam[crate::spacetime::z4c::sym6(i, j)];
+        let beta_low: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| gm(i, j) * beta[j]).sum());
+        let mut g = [[0.0; 4]; 4];
+        g[0][0] = -alpha * alpha + (0..3).map(|i| beta[i] * beta_low[i]).sum::<f64>();
+        for i in 0..3 {
+            g[0][i + 1] = beta_low[i];
+            g[i + 1][0] = beta_low[i];
+            for j in 0..3 {
+                g[i + 1][j + 1] = gm(i, j);
+            }
+        }
+        // Λ^α_μ = ∂X^α/∂x^μ
+        let mut lam = [[0.0; 4]; 4];
+        lam[0][0] = 1.0;
+        for i in 0..3 {
+            lam[i + 1][0] = x[i] * de * f;
+            for j in 0..3 {
+                lam[i + 1][j + 1] = if i == j { 1.0 + e * f } else { 0.0 } + x[i] * e * df[j];
+            }
+        }
+        let mut gp = [[0.0; 4]; 4];
+        for m in 0..4 {
+            for n in 0..4 {
+                gp[m][n] = (0..4).map(|a| (0..4).map(|b| lam[a][m] * lam[b][n] * g[a][b]).sum::<f64>()).sum();
+            }
+        }
+        adm_from_4metric(&gp)
+    })
+}
+
+/// A pure coordinate effect with the shape of a non-round, slowly changing worldtube (plan_memory.md, 0.13, test G):
+/// Schwarzschild (M = 1, R = 20) seen from coordinates deformed radially by ε(t) (K₄ + z²/r² − 1/3), ε rising from 0
+/// to 0.02 over 120 M; no news and a constant h. At `roemer cce`'s default resolution, to u = 70, judged on the output's
+/// modes (l ≤ 8): the news below 1e-6 and h's (2,0), (4,0), (6,0) changes below 1e-6. Before 0.13 (l_max 16) the
+/// evolution grew spurious news from the filter's edge, l ≤ 8 news 8.3e-6 and h60 2.8e-5 by u = 70; at l_max 20,
+/// 3.9e-8 and 1.3e-7 (the default since 0.13 is 24). It still grows later, at the filter's edge: by u = 110 4.5e-6 at
+/// l_max 20.
+#[test]
+fn deformed_worldtube_radiates_no_news() {
+    let lmax = super::cli::DEFAULT_L_MAX;
+    let w = std::f64::consts::PI / 120.0;
+    let metric = deformed_radially(schwarzschild(1.0, 0.0), 1.0, 1.0, move |t| (0.01 * (1.0 - (w * t).cos()), 0.01 * w * (w * t).sin()));
+    let src = AnalyticWorldtube { radius: 20.0, metric, t_range: (0.0, 75.0), fd: 0.01 };
+    let mut cce = Cce::new(CceParams::new(lmax, 12, 0.2, 0.0, 70.0), &src).unwrap();
+    let samples = cce.run().unwrap();
+    let m = scri_modes(&cce.grid, &samples, 0.2, 8, 8);
+    let modes = super::evolve::mode_list(8);
+    let nmax = m.u.iter().zip(&m.news).filter(|(u, _)| **u >= 20.0).flat_map(|(_, v)| v.iter().map(|c| c.abs())).fold(0.0, f64::max);
+    let k = |l: usize| modes.iter().position(|&x| x == (l, 0)).unwrap();
+    let dh = [2usize, 4, 6].map(|l| (m.strain.last().unwrap()[k(l)] - m.strain[0][k(l)]).abs());
+    println!("deformed worldtube, l_max {lmax}: max |N| (l ≤ 8, u ≥ 20) {nmax:.3e}; |Δh| (2,0) {:.2e} (4,0) {:.2e} (6,0) {:.2e}", dh[0], dh[1], dh[2]);
+    assert!(nmax < 1e-6, "news {nmax:e}");
+    assert!(dh.iter().all(|d| *d < 1e-6), "h changes {dh:?}");
+}
+
+/// Diagnostic (plan_memory.md, 0.13 step 1, test G): Schwarzschild or Kerr (DEFORM_A, default 0 and 0.7) at R = 20
+/// seen from radially deformed coordinates whose even-l, m = 0 and cubic content changes slowly over the whole run
+/// (ε = ε₀ (1 − cos(πt/T))/2, T = DEFORM_T): max |N| and the change of h in (2,0), (4,0), (4,4), (6,0) against the same
+/// spacetime undeformed. Prints only.
+#[test]
+#[ignore]
+fn deformed_gauge_diagnostic() {
+    let env = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+    let a_list: Vec<f64> = std::env::var("DEFORM_A").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.0, 0.7]);
+    let eps_list: Vec<f64> = std::env::var("DEFORM_EPS").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.0, 0.05]);
+    let (tend, rad, c4, c2) = (env("DEFORM_T", 160.0), env("DEFORM_R", 20.0), env("DEFORM_C4", 1.0), env("DEFORM_C2", 1.0));
+    let (lmax, nr, dt) = (env("DEFORM_LMAX", 12.0) as usize, env("DEFORM_NR", 12.0) as usize, env("DEFORM_DT", 0.2));
+    let filter_state = std::env::var("DEFORM_NOFILTER").is_err();
+    for &a in &a_list {
+        for &eps in &eps_list {
+            let w = std::f64::consts::PI / tend;
+            let base: Box<super::worldtube::AdmFn> = if a == 0.0 { schwarzschild(1.0, 0.0) } else { kerr(1.0, a) };
+            let metric = deformed_radially(base, c4, c2, move |t| (eps * 0.5 * (1.0 - (w * t).cos()), eps * 0.5 * w * (w * t).sin()));
+            let src = AnalyticWorldtube { radius: rad, metric, t_range: (0.0, tend + 5.0), fd: 0.01 };
+            let mut p = CceParams::new(lmax, nr, dt, 0.0, tend);
+            p.filter_state = filter_state;
+            p.bondi_radius_derivatives = std::env::var("DEFORM_NO_JACOBIAN").is_err();
+            if let Ok(v) = std::env::var("DEFORM_LFILTER") {
+                p.l_filter = v.parse().unwrap();
+            }
+            let mut cce = Cce::new(p, &src).unwrap();
+            let mut samples = Vec::new();
+            let mut fail = None;
+            let spectra = std::env::var("DEFORM_SPECTRA").is_ok();
+            let mut k = 0usize;
+            while cce.time() < tend - 1e-6 {
+                if spectra && k % (10.0 / dt) as usize == 0 {
+                    let (g, na) = (&cce.grid, cce.grid.size());
+                    let nrad = cce.radial.n;
+                    let per_l = |a: &[C64]| -> String { (0..=lmax).map(|l| format!("{:.0e}", (-(l as i64)..=(l as i64)).map(|m| a[mode_index(l, m)].abs()).fold(0.0, f64::max))).collect::<Vec<_>>().join(" ") };
+                    let jw = g.forward(2, &cce.state.j[..na]);
+                    let js = g.forward(2, &cce.state.j[(nrad - 1) * na..]);
+                    println!("  u {:.0}: J worldtube by l: {}\n         J scri by l: {}", cce.time(), per_l(&jw), per_l(&js));
+                    if let Some(last) = samples.last() {
+                        let last: &super::evolve::ScriSample = last;
+                        let e = g.forward(0, &last.du_inertial.iter().map(|&v| C64::real(v)).collect::<Vec<_>>());
+                        let ui = g.forward(0, &last.u_inertial.iter().map(|&v| C64::real(v - last.u)).collect::<Vec<_>>());
+                        println!("         e^2β scri by l: {}\n         ů − û by l: {}", per_l(&e), per_l(&ui));
+                    }
+                }
+                k += 1;
+                match cce.step() {
+                    Ok(s) => samples.push(s),
+                    Err(e) => {
+                        fail = Some(e);
+                        break;
+                    }
+                }
+            }
+            let g = &cce.grid;
+            let prof: Vec<String> = samples
+                .iter()
+                .step_by((10.0 / dt) as usize)
+                .map(|s| {
+                    let n = g.forward(-2, &s.news);
+                    let h = g.forward(-2, &s.strain);
+                    let (nm, lm) = (2..=lmax).flat_map(|l| (-(l as i64)..=(l as i64)).map(move |m| (l, m))).map(|(l, m)| (n[mode_index(l, m)].abs(), (l, m))).fold((0.0, (0, 0)), |a, b| if b.0 > a.0 { b } else { a });
+                    let n8 = (2..=8usize.min(lmax)).flat_map(|l| (-(l as i64)..=(l as i64)).map(move |m| (l, m))).map(|(l, m)| n[mode_index(l, m)].abs()).fold(0.0, f64::max);
+                    format!("{:.0}: |N| {nm:.1e} in {lm:?}, l ≤ 8 {n8:.1e}; h20 {:+.1e} h40 {:+.1e} h44 {:+.1e} h60 {:+.1e}", s.u, h[mode_index(2, 0)].re, h[mode_index(4, 0)].re, h[mode_index(4, 4)].re, h[mode_index(6, 0)].re)
+                })
+                .collect();
+            println!("a = {a}, ε₀ = {eps}, c4 = {c4}, c2 = {c2}, R = {rad}, l_max {lmax}, l_filter {}, {nr} radial, du {dt}, filter_state {filter_state}, volume Jacobian {}: {}", cce.params.l_filter, cce.params.bondi_radius_derivatives, fail.unwrap_or("finite to the end".into()));
+            for l in prof {
+                println!("    {l}");
+            }
+        }
+    }
+}
+
+/// Diagnostic (plan_memory.md, 0.13 step 1, test R): the binary record's own content on the worldtube against time:
+/// the Bondi-like boundary values R (as R/R₀₀ − 1), J and ∂_u J of the record (BINARY_RECORD, series BINARY_SERIES,
+/// truncated to l ≤ 14 as `roemer cce` does), modes (2,0), (4,0), (4,4), (6,0), (6,4), averaged over windows of
+/// 20 M (the orbital oscillation largely averaged out). Prints only.
+#[test]
+#[ignore]
+fn record_content_diagnostic() {
+    let path = std::env::var("BINARY_RECORD").unwrap_or("/home/ncn/fr_xfer/ccegate/binary_r1_cce.h5".into());
+    let o = crate::run::output::RunOutput::read(std::path::Path::new(&path)).unwrap();
+    for series in std::env::var("BINARY_SERIES").unwrap_or("cce_worldtube_6,cce_worldtube_7".into()).split(',') {
+        let radius: f64 = o.attr(&format!("{series}.radius")).unwrap().parse().unwrap();
+        let mut wt = super::worldtube::ModalWorldtube::from_series(o.series(series).unwrap(), radius).unwrap();
+        wt.truncate(14);
+        let grid = Grid::new(16);
+        let (t0, t1) = super::evolve::WorldtubeSource::time_range(&wt);
+        println!("{series} (r = {radius}), t = {t0} … {t1}");
+        let modes = [(2usize, 0i64), (4, 0), (4, 4), (6, 0), (6, 4), (8, 0)];
+        let mut w0 = t0;
+        while w0 + 20.0 <= t1 + 1e-9 {
+            let mut acc = [[C64::ZERO; 6]; 4];
+            let mut sq = [0.0f64; 6];
+            let mut n = 0.0;
+            let mut t = w0 + 0.25;
+            while t < w0 + 20.0 {
+                let bb = super::boundary::bondi_boundary(&grid, &super::evolve::WorldtubeSource::slice(&wt, t, &grid));
+                let ar = grid.forward(0, &bb.r.iter().map(|&v| C64::real(v)).collect::<Vec<_>>());
+                let r00 = ar[mode_index(0, 0)].re;
+                let aj = grid.forward(2, &bb.j);
+                let adj = grid.forward(2, &bb.du_j);
+                let ab = grid.forward(0, &bb.beta.iter().map(|&v| C64::real(v)).collect::<Vec<_>>());
+                for (q, &(l, mm)) in modes.iter().enumerate() {
+                    acc[0][q] += ar[mode_index(l, mm)] / r00;
+                    acc[1][q] += aj[mode_index(l, mm)] * radius;
+                    acc[2][q] += adj[mode_index(l, mm)] * radius;
+                    sq[q] += (adj[mode_index(l, mm)] * radius).norm_sqr();
+                    acc[3][q] += ab[mode_index(l, mm)];
+                }
+                n += 1.0;
+                t += 0.5;
+            }
+            let f = |v: &[C64; 6]| v.iter().zip(&modes).map(|(c, (l, mm))| format!("{l}{mm} {:+.2e}", (*c / n).re)).collect::<Vec<_>>().join(" ");
+            let rms = sq.iter().zip(&modes).map(|(v, (l, mm))| format!("{l}{mm} {:.1e}", (v / n).sqrt())).collect::<Vec<_>>().join(" ");
+            println!("  [{w0:5.1}, +20): R/R00 {} | rJ {} | r∂uJ {} | β {} | rms r∂uJ {}", f(&acc[0]), f(&acc[1]), f(&acc[2]), f(&acc[3]), rms);
+            w0 += 20.0;
+        }
+    }
+}

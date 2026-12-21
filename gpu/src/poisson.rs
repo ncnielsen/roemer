@@ -27,7 +27,7 @@ use numerical_relativity::initial_data::einstein_maxwell::{solve_with_momentum_u
 use numerical_relativity::initial_data::poisson::{free_space_boundary, laplacian_scale, sum_partials, DirichletSystem, PoissonSolution, DOT_PARTIALS};
 
 /// The kernel source.
-pub const POISSON_SRC: &str = include_str!("poisson.cu");
+pub(crate) const POISSON_SRC: &str = include_str!("poisson.cu");
 
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")

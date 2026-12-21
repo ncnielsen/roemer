@@ -6,7 +6,7 @@ use crate::GpuMatter;
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 
 /// The CUDA of the field's matter functions, operation for operation as `ComplexScalarField`'s Rust.
-pub const COMPLEX_SCALAR_FIELD_CUDA: &str = r#"
+pub(crate) const COMPLEX_SCALAR_FIELD_CUDA: &str = r#"
 __device__ int csym(int i, int j) { const int t[3][3] = {{0,1,2},{1,3,4},{2,4,5}}; return t[i][j]; }
 __device__ void cinv(const double* g, double* o, double* det) {
     double xx = g[0], xy = g[1], xz = g[2], yy = g[3], yz = g[4], zz = g[5];
@@ -81,7 +81,7 @@ fn exact(x: f64) -> String {
     format!("__longlong_as_double({}LL)", x.to_bits() as i64)
 }
 
-/// The CUDA for `potential`: its parameters as constants, then [`COMPLEX_SCALAR_FIELD_CUDA`].
+/// The CUDA for `potential`: its parameters as constants, then the field's device functions.
 pub fn complex_scalar_cuda(potential: &Potential) -> String {
     let (kind, lambda, s2) = match *potential {
         Potential::Mini => (0, 0.0, 1.0),

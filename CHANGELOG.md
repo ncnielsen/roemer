@@ -4,12 +4,177 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
-## [Unreleased — 0.12]
+## [Unreleased — 0.13]
 
-Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.10 and 0.11 are published).
+Work for 0.13 (decision D44).
+
+### Breaking
+- **numerical-relativity-gpu: the crate's root shows only what users need** (the evolvers, `Gpu`, `GpuBackend`,
+  `Storage`, `TierStats`, `GpuMatter` with `builtin_gpu_matter` and `verify_matter`, `gpu_available`, `gpu_options`,
+  the `evolvers` module and the subsystem modules). Nothing in the workspace, the studies, the tests, the benchmarks or
+  the Python bindings used the items below, so they are now private to the crate; no `raw` module was needed.
+  Results are unchanged. Old path → new:
+  - `numerical_relativity_gpu::SCALAR_FIELD_CUDA` → private; the CUDA of `ScalarField` is
+    `GpuMatter::cuda_source(&ScalarField)` (bring `numerical_relativity_gpu::GpuMatter` into scope).
+  - `numerical_relativity_gpu::MAXWELL_CUDA` → private; `GpuMatter::cuda_source(&Maxwell)`.
+  - `numerical_relativity_gpu::MAXWELL_CLEANING_CUDA` → private; `GpuMatter::cuda_source(&MaxwellCleaning { kappa })`.
+  - `numerical_relativity_gpu::Z4C_SRC`, `numerical_relativity_gpu::LINEAR_SRC` → private (kernel sources).
+  - `numerical_relativity_gpu::z4c_source`, `numerical_relativity_gpu::default_z4c_source` → private; build an
+    evolver with your matter instead (`GpuZ4c::with_matter`, `OutOfCoreZ4c::with_matter`).
+  - `numerical_relativity_gpu::LSRK_A`, `numerical_relativity_gpu::LSRK_B` → private; the same coefficients are
+    public as `numerical_relativity::run::simulation::LSRK_A` and `LSRK_B`.
+  - `numerical_relativity_gpu::BAND`, `numerical_relativity_gpu::SLAB_HALO`, `numerical_relativity_gpu::LIN_IMAGE_HALO`,
+    `numerical_relativity_gpu::LIN_NF` → private (layout constants; `LIN_NF` is
+    public as `numerical_relativity::spacetime::linear::LIN_FIELDS`).
+  - `numerical_relativity_gpu::to_field_major`, `numerical_relativity_gpu::to_point_major` → private; the evolvers
+    take and return point-major states (`upload_state`, `download_state`).
+  - `numerical_relativity_gpu::NamedKernels` and `Gpu::load_named` → private; `Gpu::load` stays public.
+  - `numerical_relativity_gpu::GpuWave`, `numerical_relativity_gpu::cpu_wave_rk4` → removed from the library (test code
+    of the crate's own check, compiled only in its tests).
+  - The subsystem modules keep their evolvers and entry points; their kernel sources and upload helpers are private:
+    - `numerical_relativity_gpu::complex_scalar::COMPLEX_SCALAR_FIELD_CUDA` → private;
+      `numerical_relativity_gpu::complex_scalar::complex_scalar_cuda(&potential)` (the full CUDA with the potential's
+      constants) or `GpuMatter::cuda_source(&ComplexScalarField { .. })`.
+    - `numerical_relativity_gpu::proca::PROCA_FIELD_CUDA` → private; `numerical_relativity_gpu::proca::proca_cuda(&field)`
+      or `GpuMatter::cuda_source(&field)`.
+    - `numerical_relativity_gpu::cosmology::COSMOLOGY_SRC`, `numerical_relativity_gpu::eos::EOS_SRC`,
+      `numerical_relativity_gpu::fluid::FLUID_SRC`, `numerical_relativity_gpu::fluid_tree::FLUID_CELLS_SRC`,
+      `numerical_relativity_gpu::fluid_tree::MHD_SRC`, `numerical_relativity_gpu::gh::GH_SRC`,
+      `numerical_relativity_gpu::leakage::LEAKAGE_SRC`, `numerical_relativity_gpu::m1::M1_SRC`,
+      `numerical_relativity_gpu::poisson::POISSON_SRC`, `numerical_relativity_gpu::refine::REFINE_SRC`,
+      `numerical_relativity_gpu::sgb::SGB_SRC` → private (kernel sources; the evolvers of each module compile them).
+    - `numerical_relativity_gpu::cosmology::GHOST`, `numerical_relativity_gpu::cosmology::pad`,
+      `numerical_relativity_gpu::cosmology::unpad` → private (the periodic grid's ghost layers; `cosmo_stepper` and
+      `GpuPeriodic` take and return unpadded states).
+    - `numerical_relativity_gpu::eos::set_eos`, `numerical_relativity_gpu::eos::set_table` → private (the fluid
+      evolvers write the equation of state into their kernels).
+    - `numerical_relativity_gpu::leakage::upload_params`, `numerical_relativity_gpu::m1::upload_params` → private.
+    - `numerical_relativity_gpu::fluid::SOURCE_FIELDS` → private (the number of matter-source fields of
+      `numerical_relativity_gpu::fluid::SourceFields`, 11).
+    The modules `eos`, `leakage` and `m1` now hold documentation only.
 
 ### Added
-- **Cauchy-characteristic extraction (roadmap 2m): waveforms at future null infinity.** The observer
+- **A completed run can keep its last checkpoint and be continued later.** Run files take `[checkpoint] keep_last =
+  true`: a run that completes writes a checkpoint of its last step (at `t_end`) and keeps it as
+  `checkpoints/<name>.ckpt` (the earlier ones and `.prev` are removed). `roemer run --from` that checkpoint with a run
+  file whose `t_end` is later continues the run; the continued run equals a run straight to the later `t_end` bit for
+  bit (state and rows), on the processor and the GPU (tests for black holes, a star on one level and a star on
+  refined levels; emulated GPU too). The default, `false`, removes the checkpoints as before. The key is not part of
+  the checkpoint identity, so identities and existing checkpoints are unchanged. `roemer run --rerun` of a completed
+  run removes the checkpoint it kept, so it is computed again from the start; `roemer run --from` into the folder
+  where the original run completed and kept its checkpoint is refused with a message (it would resume that checkpoint
+  instead of branching).
+- **Boson stars are tracked, and their chains of boxes follow them.** Before, the boxes of `[grid.chains]` followed
+  punctures only, and a boson star moved out of its finest boxes. The head-on collision of 21 December 2026 left them
+  about 55M after the start and failed at t = 158 on the coarse common region. Each star is now at the centroid of
+  |φ|² on the level below the chains, with every point counted for the nearest star. The boxes move and merge as for
+  punctures, and the `track` observer writes the stars' positions. Initial data of an extension opt in with
+  `InitialData::tracking_density`. Test: `run::systems::star_tracking::tests::the_finest_box_follows_a_moving_boson_star`.
+- **Films of matter and of scalar–Gauss–Bonnet runs.** The `fields` observer writes the complex field of boson and
+  Proca stars (`phi_re`, `phi_im`, `abs_phi`), and scalar–Gauss–Bonnet run files accept `fields` observers (`phi`,
+  `alpha`; excised points NaN), with the same files and keys as every other `fields` observer. Run files and the
+  script for three films are in `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
+- Test `deformed_worldtube_radiates_no_news`: Schwarzschild seen from radially deformed, slowly changing coordinates
+  (the l = 4 cubic harmonic and an l = 2, m = 0 part, ε up to 0.02), pure gauge, at the default resolution: news in
+  l ≤ 8 below 1e-6 and h's (2,0), (4,0), (6,0) constant within 1e-6 to u = 70. Fails at l_max 16 (8.3e-6, h₆₀ 2.8e-5);
+  3.9e-8 and 1.3e-7 at l_max 20.
+- `CceParams::bondi_radius_derivatives` (default on; off only for diagnostics) and the ignored diagnostics
+  `deformed_gauge_diagnostic` and `record_content_diagnostic`.
+
+### Changed
+- **Breaking: `roemer cce` evolves at l_max 24 by default (was 16)** (`cce::cli::DEFAULT_L_MAX`). At 16 the
+  characteristic evolution under-resolved a record of l_max 16: nonlinear products of the gauge fields reach beyond the
+  record's modes and grow at the filter's edge. On the R1 binary's record (stage 0, r = 30) this was the slow drift of
+  the even-l, m = 0 strain (h₆₀ −0.167 by u ≈ 245; −0.029 at l_max 20, +0.003 at 24) and a memory too small: Δh₂₀ over
+  [−50, +35] M about the news peak 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28 (plan_memory.md, 0.13).
+  Outputs change; the time per hypersurface grows about threefold. With l_filter 22 the whole record (l ≤ 16) is used.
+
+### Known limitations
+- On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed case with ε 0.02:
+  news 4.5e-6 in l ≤ 8 by u = 110 at l_max 20).
+- The R1 record carries Cauchy noise at ω ≈ 1.1 in every recorded mode with l ≥ 4 (lapse (8,0) 4e-5); carried to
+  null infinity it is spurious news of order 1e-2 in l ≥ 6 at both worldtubes, independent of every characteristic
+  setting. It enters the energy-flux memory through |N|². At r = 50 the remaining h₄₀ drift has the l = 4 cubic
+  harmonic's ratio (h₄₄/h₄₀ = 0.58, the Cartesian boxes'): the r = 50 sphere crosses the level-1 box.
+
+## [0.12.0] — 2026-12-21
+
+Gravitational waveforms at future null infinity by Cauchy-characteristic extraction (CCE), compared with a published
+simulation and passing every test of a criterion fixed before the run; films of the expanding universe's density and
+waves; and three experimental parts that are shipped with their results but are not validated: the gravitational-wave
+memory from the news, superradiance round a spinning black hole, and hyperboloidal slices.
+
+**One validation failed.** The memory output misses two of the marks fixed before its code was written (17 % against
+5 % in the balance law at r = 30; 0.9498 against 0.95 at r = 50), so it ships as experimental, and so does superradiance
+(its growth rate is 7.3 % from the published value, 5 % allowed). Both are explained under **Known limitations**.
+The boson-star head-on collision is not in this release: refinement boxes do not follow boson stars.
+
+Run files and checkpoints of 0.11 need no change.
+
+### Breaking
+- **`spacetime::gh::excision::Excision` has a new public field `spin`** (the excised region may be the spheroid of
+  constant Kerr radius). A struct literal `Excision { centre, radius }` no longer compiles: write
+  `Excision::sphere(centre, radius)` (the same sphere as before) or add `spin: 0.0`. Run files are unchanged.
+- `spacetime::cosmology::run::OBSERVERS` is `[&str; 4]` (was `[&str; 3]`): it now includes `"fields"`. Code that names the array's
+  type needs the new length.
+
+`cce::ScriSample`'s field `du_inertial` is not a break: the `cce` module is new in this release.
+
+Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `runfile::is_format_2`, `Fluid3d::with_atmosphere`,
+`CellFluid::with_scheme`/`with_atmosphere`, `FluidTree::with_scheme`/`with_atmosphere`. Checkpoints of 0.9 still resume.
+
+### Known limitations
+- **CCE is compared with one published simulation.** The R1 binary (finest spacing M/32, worldtubes at r = 30 and 50) against
+  SXS:BBH_ExtCCE:0001 (Lev5, R = 292), over [−50, +80] M about the peak of |h₂₂|. Every test passes (see Added), but one binary is all
+  that has been compared. The strain's late constant level is set by the BMS frame, which this CCE does not fix: compare strains
+  rebuilt from the news, or fix the frame yourself. The comparison of strains rebuilt from the news was chosen after a first,
+  provisional comparison had been seen; the full window and the memory test were blind. The even-l, m = 0 modes drift slowly,
+  about ten times more at r = 30 than at r = 50; the cause is not known.
+- **The memory output is experimental: its validation FAILED.** Judged on the R1 binary by the marks fixed before the code
+  (`studies/orbiting-binary/results/memory/README.md`): the strain against the news 7.9e-6 and 1.8e-6 (1 % allowed: pass); the
+  energy-flux balance law **17.3 % at r = 30 (5 % allowed: FAILED)** and 4.1 % at r = 50 (pass); the energy-flux memory against
+  SXS 0.994 at r = 30 (pass) and **0.9498 at r = 50 (0.95–1.05 allowed: FAILED)**. Neither worldtube passes all marks, so no
+  validated claim is made for the series `memory`, the balance-law report or `roemer cce memory`.
+- **Superradiance is experimental and not validated.** For spin 0.99M, Mμ = 0.4 and m = 1 the growth rate is 7.3 % below Dolan
+  2018 (5 % allowed: missed); the frequency agrees to 0.002 %. On a finer grid the constraint grows near the excision surface. It is a
+  Proca test field on a fixed Kerr background, run by a program (`gpu/examples/superradiance.rs`), not from a run file.
+- **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the processor, without a
+  run file, not coupled to Einstein's equations.
+- **Refinement boxes do not follow boson stars.** Moving boxes (`[grid] follow`, `[grid.chains]`) follow punctures and, for
+  neutron stars (`tov`, `stars`, LORENE and FUKA data), the stars' centres of rest mass; boson-star data has neither, so its boxes stay
+  where they start and a moving boson star leaves its finest boxes. A head-on collision of boson stars at a finest spacing of M/11.5
+  (half the resolution of Helfer et al. 2021's coarsest) stopped at t = 158 for this reason; the collision is not validated, and no
+  run of it belongs to this release. The published run's resolution (M/22.9) would need about 64 GB of memory.
+- **Black-hole excision works for holes at rest only.** Simple excision makes time derivatives wrong for a moving hole, and
+  such runs blow up on fine grids: at v = 0.1 a run stops with non-finite values at t = 39M on a spacing of 0.2M and at
+  15M on 0.1M; at v = 0.02 it stops at 49M on 0.1M. `roemer run` and `roemer check` warn about a hole with a velocity. Binary
+  black holes cannot be excised; use punctures for them.
+- **Spinning holes are tested only as listed.** In the generalized harmonic formulation: spin a = 0.7M at h = 0.1M, to
+  300M; its constraint grows slowly and about linearly the whole time (1.8 × 10⁻⁵ at 20M, 2.6 × 10⁻⁵ at 300M), and the
+  cause is not known. In scalar–Gauss–Bonnet gravity: a = 0 and 0.7M, to 100M, at one coupling (λ = 0.07M²) against the paper.
+  Higher spins and longer runs are untested.
+- **Scalar–Gauss–Bonnet gravity agrees with the published run, but without an error bar.** The scalar on the horizon is within 0.7 %
+  of East & Ripley 2021 (2 % allowed). At a = 0.7M the values at three spacings do not approach a limit in order. The coupling must be
+  weak: a run stops where the equations have no solution. One hole at rest is all that is supported.
+- **Cosmology: the first comparison with the paper missed at A_ζ = 10⁻³** (10.1 % below Ning et al. 2026's curve on the same 256³
+  grid, 7.5 % allowed); the criterion that replaced it (the paper's N = 1024 curves, new runs with seed 2, fixed before they ran) passed
+  at both amplitudes (2.0 % and 4.6 % below). Refined grids, dust and branching from a checkpoint (`--from`) are not available for
+  cosmological runs. The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
+- **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
+  fall-back. What falls back is still not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
+  table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
+- **What ran on a real card, and what did not.** On an RTX 4090, on git 62452c1, 21 December 2026: the GPU suite with the ignored tests, 113 of 113 passed (among them SR1 and GF36), the golden runs 19 of 19, and the release integration test, all 17 quantities within tolerance (log `benchmarks/regression/logs/release_0.12.0.log`). None of
+  the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu` has run on an AMD card.
+- **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program
+  `roemer` (`roemer cce` for CCE); `nr.load` reads its output.
+- **The magnetised merger of 0.10 still fails two of its five criteria.** The rerun with the cut-off of the initial field that gives the
+  paper's peak field (0.04) fails G2 again (merger at 18.89 ms, 17.6 ± 0.5 ms allowed; the field and the prolongation do not move it)
+  and G4 more narrowly (×3.3 in 3 ms against ×4; 5.6 × 10⁴⁹ erg at 4 ms, 20 % below the lower end of 0.7–6 × 10⁵⁰).
+  A comparison of two grids at 11.8 ms shows that the grid matters for G2 (the stars' separation differs by 0.857, the finer
+  grid's stars closer); the finer runs are in progress. Do not rely on the magnetic energy or the merger time of a merger.
+
+### Added
+- **Cauchy-characteristic extraction: waveforms at future null infinity.** The observer
   `cce_worldtube` (keys `radius`, `l_max`, `centre`; on refinement boxes of vacuum spacetime and of stars) records the
   3+1 metric and its radial derivatives on a worldtube as spherical-harmonic coefficients; `roemer cce RUN.h5`
   runs the characteristic (Bondi–Sachs) evolution from the worldtube to null infinity and writes the strain h, the
@@ -20,6 +185,23 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   Gauss–Lobatto points in the compactified radius, classical Runge–Kutta in time. Post-processing on the processor
   (no GPU needed). Library: `numerical_relativity::cce` (`Cce`, `CceParams`, `WorldtubeSource`, `ModalWorldtube`,
   `scri_modes`). Guide chapter "Waveforms at null infinity".
+- **CCE against a published simulation (decision D33): PASSED.** The R1 binary (`studies/orbiting-binary/runs/binary_r1_cce_long.toml`,
+  finest spacing M/32, to t = 320, worldtubes r = 30 and 50; RTX 4090, 5278 s) against SXS:BBH_ExtCCE:0001 (Lev5, R = 292), over
+  the full window [−50, +80] M about the |h₂₂| peak, by the criterion committed before the run (`plan_cce_gate.md` section 14, 9df6c09):
+
+  | Test | r = 30 | r = 50 | Mark |
+  |---|---|---|---|
+  | (2,2) strain rebuilt from the news, mismatch | 6.5e-4 | 2.0e-4 | ≤ 1.0e-2 |
+  | (2,2) news, mismatch | 8.9e-5 | 1.4e-4 | ≤ 1.0e-2 |
+  | r = 30 against r = 50 | strain 2.1e-4, news 1.1e-4 | | ≤ 1.8e-3 or below the smaller mismatch |
+  | ringdown over [+10, +40] M: ω; γ | +0.01 %; −4.8 % | −0.22 %; −3.8 % | 2 %; 10 % |
+  | memory: growth of h₂₀ across the window, ours ÷ the reference's | 0.93 | 0.97 | 0.8–1.2 |
+
+  Every test passes (`studies/orbiting-binary/results/cce/stageA/README.md`). Judged again on the extraction with this release's
+  code (the strain–news consistency and Jacobian-sign fixes below): mismatches 6.6e-4 / 2.0e-4 (strain), 8.9e-5 / 1.4e-4 (news),
+  2.2e-4 and 1.1e-4 between the radii, ω −0.06 % / −0.22 %, γ −5.0 % / −3.8 %, memory growth 0.89 / 0.98: every test passes
+  (`studies/orbiting-binary/results/memory/cce_gate_recheck.json`). Tools `benchmarks/tools/cce_gate.py`, `cce_gate_b.py`,
+  `cce_gate_diagnostics.py`, `sxs_to_npz.py`; run files `binary_r1_cce_long.toml`, `binary_r1m_cce.toml`, `binary_r1f_cce.toml`.
 - Tests on known answers (`solver/src/cce/tests.rs`), reproducing the published tests of Barkett et al. 2019
   Sec. VI:
   - Teukolsky wave, exact worldtube (their VI B: r = 5, τ = 1): the difference from the linear solution is
@@ -39,45 +221,38 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
     CCE's Ψ₄ correlate at +0.98: same sign convention (the strain of `roemer waves`, ∬Ψ₄, is −h here).
   - The observer on a Schwarzschild puncture (M = 0.5, r = 6): Bondi radius minus the areal radius 1.6e-5 → 1.4e-6,
     |J|, |U| 1.6e-6 → 9.4e-8 as the spacing halves (orders 3.5, 4.1).
+  - A worldtube whose Bondi radius depends on the angles: `bouncing_black_hole_radiates_no_news` (SpECTRE's analytic
+    worldtube; news 2.7e-6, mark 1e-5) and `off_centre_schwarzschild_settles` (|h| changes 0.09 % per 20 M);
+    `off_centre_schwarzschild_in_a_rotating_frame_stays_bounded`; `strain_and_news_are_consistent` (an off-centre hole
+    in rotating coordinates: N − ∂_ů h is 1.7e-8 of |N| 0.12); `angular_derivatives_at_constant_bondi_radius` (F = r⁻ⁿ g:
+    1e-12); `the_last_step_ends_at_t_end`.
   - Spin-weighted harmonics against the Goldberg formula and orthonormal to 1e-12 at l = 40; ð, ð̄ against their
     definition; radial integrals exact for polynomials; `roemer cce` end to end.
+  - Diagnostics (ignored tests): `kerr_diagnostic` (the analytic worldtube `kerr`, Kerr in Kerr–Schild coordinates; a = 0.7,
+    R = 20: a first-hypersurface transient in (2,0), max |N| 7.7e-4, scaling as a², decaying with an e-folding time ∝ R),
+    `kerr_scri_consistency`, `binary_scri_consistency`.
+- How the characteristic evolution is computed, each point with a test that fails without it:
+  - the whole evolved state (J, the angular coordinates, the inertial time's rate) is filtered in angle
+    (`CceParams::filter_state`, default on); the coordinates' velocity is filtered inside the right-hand side and
+    ∂_û R̂/R̂ is taken along that motion, and the news' angular term is e^{−2β}ð̄ð̄e^{2β} from the same point values of
+    e^{2β} that ů integrates, so that strain and news agree at null infinity (N = ∂_ů h);
+  - angular derivatives in the hypersurface integrands are taken at constant Bondi radius, with the Jacobian from
+    constant compactified radius y, ð = ð′ − (1 − y)(ðR/R)∂_y and its second-derivative terms (SpECTRE's
+    `ApplySwshJacobianInplace`);
+  - the angular grid has 2 l_max + 2 points per ring (an even number keeps the parity of m exact; `--n-phi` sets it);
+  - `roemer cce` uses the worldtube record up to l_filter by default (`--l-record` overrides): modes above the filter,
+    which the filtered evolution cannot follow, spoil the memory;
+  - the last step ends at t_end exactly.
 - `roemer cce` finds the run's worldtube series without `--series`: a run with two `cce_worldtube` observers names
-  them `cce_worldtube_N` (N = the observer's place in the run file), which the old default `cce_worldtube` missed.
-  One series is taken; of several, the one recorded at `--radius`; otherwise the error lists them with their radii.
-  The default output is `RUN_cce_N.h5` for `cce_worldtube_N`, so two worldtubes no longer overwrite each other's
-  result (test `roemer_cce_finds_the_worldtube_series`).
-- `roemer cce --t-start T` starts the characteristic evolution at the first worldtube sample at or after T (before:
-  at T itself, interpolated in time), with the first hypersurface set there as at the record's start; the default (the
-  record's start) is unchanged, bit for bit (test `roemer_cce_t_start`). For the CCE gate's stage 0: a start after the
-  junk radiation has passed the worldtube.
-- Fixed (CCE gate stage 0): on a binary's worldtube data the characteristic evolution's error grew with u
-  (symmetry-forbidden odd-m modes from 1e-4 to 0.29 of the strain by u = 240 at r = 30; much faster with a later
-  start; one run not finite at u = 243). Cause: the angular filter acted on H = ∂_u J only, so J kept its first
-  hypersurface's modes above l_filter, frozen, while the other fields moved. Now the whole evolved state (J, the
-  angular coordinates, the inertial time) is filtered (`CceParams::filter_state`, default on). Test
-  `off_centre_schwarzschild_in_a_rotating_frame_stays_bounded` (the old scheme not finite at u = 60.5).
-- Fixed (CCE gate, second defect): the hypersurface integrands need angular derivatives at constant Bondi radius;
-  the volume took them at constant compactified radius y without the Jacobian ð = ð′ − (1 − y)(ðR/R)∂_y (and its
-  second-derivative terms; SpECTRE's `ApplySwshJacobianInplace`). Wrong whenever the worldtube's Bondi radius depends
-  on the angles (an off-centre mass, a moving worldtube, any binary); every earlier test had a uniform R. New tests
-  with known answers: `bouncing_black_hole_radiates_no_news` (SpECTRE's analytic worldtube; news 4.5e-2 before,
-  2.0e-6 now) and `off_centre_schwarzschild_settles` (|h| changed 3.5 % per 20 M before, 0.09 % now).
-- `roemer cce` uses the worldtube record up to l_filter by default (`--l-record` overrides): the recorded modes above
-  the filter, which the filtered evolution cannot follow, spoiled the memory at r = 30 in the CCE gate (growth of h₂₀
-  across the merger 0.35 of the reference's; 0.95 with the cut). Test `roemer_cce_uses_the_record_up_to_the_filter`.
-- The angular grid of the characteristic evolution has 2 l_max + 2 points per ring (was 2 l_max + 1): aliasing no
-  longer turns even m into odd m; outputs change slightly; `--n-phi` sets it.
-- `roemer cce` diagnostic options `--l-filter`, `--l-record`, `--n-phi` (an even number of points per ring keeps
-  the parity of m exact; with 33 points aliasing seeds odd m from even-m data).
-- Paper check (D33) against SXS:BBH_ExtCCE:0001, criterion fixed beforehand (`plan_cce_gate.md`): the first gate
-  run's result is provisional (its records end 41 M after the peak) and fails as written: the (2,2) strain
-  mismatch is 0.30 / 0.25 (r = 30 / 50) because of a slow offset in h₂₂ on both sides (the reference's BMS frame;
-  ours drifts, most at r = 30, and spoils the memory there), while the (2,2) news agrees to 1.1e-4 / 1.4e-4.
-  `studies/orbiting-binary/results/cce/README.md`; tools `benchmarks/tools/cce_gate.py`,
-  `cce_gate_diagnostics.py`, `sxs_to_npz.py`; stage run files `binary_r1_cce_long.toml`, `binary_r1m_cce.toml`,
-  `binary_r1f_cce.toml`.
-- **Gravitational-wave memory from the news, EXPERIMENTAL (validation failed: r = 30 balance law 17 % against 5 %, r = 50 memory 0.9498 against 0.95; studies/orbiting-binary/results/memory) (plan `plan_memory.md`, D33 against Mitman et al. 2021,
-  arXiv:2011.01309).** `roemer cce` writes the energy-flux memory J_E,lm(u) = (1/√((l−1)l(l+1)(l+2))) ∫du ∮|N|²Ȳ_lm dΩ
+  them `cce_worldtube_N` (N = the observer's place in the run file). One series is taken; of several, the one
+  recorded at `--radius`; otherwise the error lists them with their radii. The default output is `RUN_cce_N.h5` for
+  `cce_worldtube_N` (test `roemer_cce_finds_the_worldtube_series`).
+- `roemer cce --t-start T` starts the characteristic evolution at the first worldtube sample at or after T, with the
+  first hypersurface set there; the default is the record's start (test `roemer_cce_t_start`). Diagnostic options
+  `--l-filter`, `--l-record`, `--n-phi`.
+- **Gravitational-wave memory from the news, EXPERIMENTAL** (validation failed: see Known limitations;
+  `studies/orbiting-binary/results/memory/README.md`; plan `plan_memory.md`, D33 against Mitman et al. 2021,
+  arXiv:2011.01309). `roemer cce` writes the energy-flux memory J_E,lm(u) = (1/√((l−1)l(l+1)(l+2))) ∫du ∮|N|²Ȳ_lm dΩ
   for every mode (series `memory`) and a balance-law report over [−50, +80] M about the (2,2) news peak: Δh₂₀,
   Δ∫N₂₀ du and ΔJ_E,₂₀ with the residuals of N = ∂_u h and of the energy-flux balance law (attributes `memory.*`,
   printed; `--mass` sets the window's unit). `roemer cce memory CCE.h5` computes them for an existing output.
@@ -85,56 +260,40 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   `balance_report_reproduces_the_reference` on an excerpt of SXS:BBH_ExtCCE:0001 (Lev5 R0292, even m, l ≤ 8,
   `solver/tests/fixtures/sxs_extcce0001_memory_excerpt.csv`): ΔJ_E,₂₀ 0.062405 and residual −1.12 % about the (2,2)
   strain peak (the full reference: 0.06234, −1.1 %), 0.062008 and −1.21 % about the news peak;
-  `roemer_cce_writes_the_memory`. Judging tool `benchmarks/tools/memory_gate.py` (marks M0, M1, M2 and G4 from two
-  outputs and the reference); `sxs_to_npz.py` takes the largest l (8 for the memory).
-- Fixed (memory, step 1): the strain and the news at null infinity drifted apart in the m = 0 modes on the binary's
-  data (at r = 30 h₂₀ and ∫N₂₀ du differed by 10 % of the memory across the merger; h₄₀, h₆₀ more). Causes: the
-  angular coordinates and the inertial time were filtered after every step while the news assumed their unfiltered
-  motion (∂_û R̂/R̂ from U⁽⁰⁾, and the rate of ů), and the news' angular term 2ð̄ð̄β + 4(ð̄β)² differs from the ∂_ů of
-  the strain's ð̄ð̄ů by the aliasing of the product rule. Now the coordinates' velocity is filtered inside the
-  right-hand side and ∂_û R̂/R̂ is taken along that actual motion (∂_û ω̂ from the Jacobian formula, ∇R from R's
-  spectral interpolant); the inertial time is not filtered (it does not act back); the news' angular term is
-  e^{−2β}ð̄ð̄e^{2β} from the same point values of e^{2β} that ů integrates. The binary's per-point mismatch N − ∂_ů h
-  at r = 30 falls from −2.8e-5, +8.3e-5, −1.3e-4 ((2,0), (4,0), (6,0) over û ∈ [80, 150]) to −4.4e-9, +1.1e-8,
-  −1.8e-9. Test
-  `strain_and_news_are_consistent` (off-centre black hole in rotating coordinates: 4.6e-5 before, 1.7e-8 now, of
-  |N| 0.12). All CCE tests pass (bouncing black hole news 2.7e-6, was 2.0e-6; mark 1e-5).
-- Fixed: the angular derivatives at constant Bondi radius had the wrong sign in the (1 − y)² term of the second
-  derivatives (SpECTRE writes them with ð∂_y F at constant r, Roemer used ð∂_y F at constant y). Test
-  `angular_derivatives_at_constant_bondi_radius` (known answer F = r⁻ⁿ g: errors 5e-3 … 1.4e-2 before, 1e-12 now);
-  the binary and the other tests change little ((ðR/R)² is small).
-- Fixed: the characteristic evolution's last step: time accumulated by repeated addition of du fell short of t_end by
-  a rounding error (du 0.2 to 250 or 320.2), and a last step of that size gave two samples at almost the same time,
-  spoiling the output's last few times. Now the last step ends at t_end exactly (`step_size`; test
-  `the_last_step_ends_at_t_end`).
-- **Breaking:** `ScriSample` has a new public field `du_inertial` (∂_û ů = e^{2β} at each point); new analytic worldtube `kerr` (Kerr in Kerr–Schild
-  coordinates). Diagnostics (ignored tests): `kerr_diagnostic` (a = 0.7, R = 20: a first-hypersurface transient in
-  (2,0), max |N| 7.7e-4, scaling as a², decaying with an e-folding time ∝ R; h and N consistent),
-  `kerr_scri_consistency`, `binary_scri_consistency` (the stage 0 record at r = 30, per-point N − ∂_ů h).
-
-## [Unreleased]
-
-### Added
-- **Hyperboloidal slices, experimental** (roadmap 7j, `spacetime::hyperboloidal`): the spherically symmetric wave
+  `roemer_cce_writes_the_memory`. Judging tool `benchmarks/tools/memory_gate.py`; `sxs_to_npz.py` takes the largest l
+  (8 for the memory).
+- `cce::ScriSample` gives ∂_û ů = e^{2β} at each point (`du_inertial`); the analytic worldtube `kerr` (Kerr in Kerr–Schild
+  coordinates).
+- **Hyperboloidal slices, experimental** (`spacetime::hyperboloidal`): the spherically symmetric wave
   equation in flat spacetime on slices that reach future null infinity, where the wave is read off directly. Known
   answer: fourth-order convergence to the exact wave at null infinity. Processor only, no run file; not coupled to
   Einstein's equations. Guide chapter "Hyperboloidal slices (experimental)".
 - Cosmology: the observer `fields` for cosmological runs: the density contrast `delta`, the gravitational waves
   `hTT_xx` … `hTT_zz` (the transverse-traceless part of the metric perturbation), `rho`, `alpha`, `chi` and `K`, on a plane or
-  in the volume, as XDMF and HDF5 files (`spacetime::cosmology::fields`). Processor and GPU write the same files byte
-  for byte (GF36, emulated), and no other output changes. Film run file
+  in the volume, as XDMF and HDF5 files (`spacetime::cosmology::fields`); `roemer check` estimates their size. Processor and GPU
+  write the same files byte for byte (GF36, emulated), and no other output changes. Film run file
   `studies/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml`.
+- Study 6 (scalar-induced gravitational waves) has a film: `studies/scalar-induced-gw/tools/render_film.py` draws the density
+  contrast and h_xy^TT on the plane z = L/2 with the spectrum measured so far (the README's section "Film").
 - **Superradiance round a spinning black hole, experimental** (`fields::superradiance`, program
-  `gpu/examples/superradiance.rs`): a Proca test field on a fixed Kerr background, with excision along the ingoing null
-  direction. Not validated: the growth rate at spin 0.99M, Mμ = 0.4 is 7.3 % below Dolan 2018 (Table I), missing the
-  5 % mark, while the frequency agrees to 0.002 %; on a finer grid the constraint grows near the excision surface
-  (the surface's closure). Data and commands in `benchmarks/superradiance/`; the guide's Proca chapter has the numbers.
+  `gpu/examples/superradiance.rs`; GPU bit for bit the processor's, SR1, emulated): a Proca test field on a fixed Kerr
+  background, with excision along the ingoing null direction. Not validated: the growth rate at spin 0.99M, Mμ = 0.4 is
+  7.3 % below Dolan 2018 (Table I), missing the 5 % mark, while the frequency agrees to 0.002 %; on a finer grid the
+  constraint grows near the excision surface (the surface's closure). Data and commands in `benchmarks/superradiance/`; the
+  guide's Proca chapter has the numbers.
+- Excision of a spinning hole: `Excision::spheroid` excises the spheroid of constant Kerr radius (for spins near M no sphere fits
+  between the ring singularity and the horizon), and next to it simple excision copies time derivatives along Kerr's ingoing null
+  direction (`Excision::upstream`). `Excision::sphere` is the sphere as before.
+- The guide's chapter on the library lists the six crates with their entry points and `roemer`'s commands; the module tables
+  of the guide and of the crates' documentation agree and include `cce`, `cce::memory`, `fields::superradiance` and
+  `spacetime::hyperboloidal`.
 
 ### Changed
+- `roemer` without arguments lists `waves`, `cce` and `cce memory` (experimental) with their options.
 - The program's messages and the API documentation describe the software as it is, without release history or plan
   references. The meaning and the kinds of all errors are unchanged.
 - The documentation of `spacetime::testbeds` lists the shifted gauge wave and the Gowdy waves among the testbeds it
-  runs; it said they were not run.
+  runs.
 
 ## [0.11.0] — 2026-12-20
 
