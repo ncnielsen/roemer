@@ -169,3 +169,10 @@ before; bouncing black hole news 2.7e-6, mark 1e-5); `strain_and_news_are_consis
 before the fix); the binary's per-point mismatch at r = 30 over [80, 150]: −4.4e-9 (2,0), +1.1e-8 (4,0), −1.8e-9 (6,0),
 from −2.8e-5, +8.3e-5, −1.3e-4: four orders of magnitude, below the predicted 3e-6. With the old angular term
 (2ð̄ð̄β + 4(ð̄β)²) in the same run the mismatch would be −1.5e-5, +5.6e-5, −7.7e-5: the aliasing part alone.
+
+### Check on the stage 0 record with the fixed code (prediction before the runs)
+`roemer cce binary_r1_cce.h5 --series cce_worldtube_6` (and `_7`), defaults, from t = 0 to 250 (the stage 0 record;
+it ends before +80 M after the news peak, so no balance-law report and no marks; the marks need the stage A record).
+Compared with the stage 0 outputs of the old code (check_default_r30.h5): **prediction:** h20 − ∫N20 du by u = 250 falls
+from +0.021 to below 5e-4 at r = 30; the slow growth of h40 and h60 (and the constant N40, N60 after the merger) is
+reduced by at least half (part of it came from ∂_û R̂/R̂ in H's evolution, not only in the news), but not removed.
