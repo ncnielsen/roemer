@@ -2,7 +2,7 @@
 
 > **Experimental.** A first, minimal piece of roadmap item 7j: a test field in flat spacetime, in spherical symmetry,
 > on the processor only. It is not coupled to Einstein's equations, has no run file and no observer, and may change
-> without notice. The standard route to waves at null infinity is Cauchy-characteristic extraction.
+> without notice. The standard route to waves at null infinity is [Cauchy-characteristic extraction](null-infinity.md).
 
 Hyperboloidal slices are spacelike but reach future null infinity 𝓘⁺, so a wave can be read off there directly,
 with no extraction radius and no extrapolation. `numerical_relativity::spacetime::hyperboloidal` evolves the

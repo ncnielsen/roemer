@@ -20,7 +20,7 @@ t_end = 1.0
 #[test]
 fn builtin_observers_match_the_key_table() {
     let r = Registry::builtin();
-    assert_eq!(r.observer_kinds(), OBSERVER_KINDS.iter().copied().chain(["noether", "neutrinos", "flrw", "gw_spectrum"]).collect::<Vec<_>>());
+    assert_eq!(r.observer_kinds(), OBSERVER_KINDS.iter().copied().chain(["noether", "neutrinos", "flrw", "gw_spectrum", "cce_worldtube"]).collect::<Vec<_>>());
     for kind in ["boson_star", "proca_star"] {
         let e = r.initial_data_entry(kind).unwrap();
         assert!(e.build.is_some() && e.gpu, "{kind}");
