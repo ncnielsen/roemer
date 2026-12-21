@@ -9,9 +9,9 @@
 //! −0.5 + (i + ½)dx; on a periodic domain that is a translation, and the exact solutions are
 //! evaluated at the grid's own points.
 //!
-//! What this code cannot yet run as specified, and therefore does not run: the shifted gauge
-//! wave (it needs a harmonic shift condition) and the polarized Gowdy waves (the expanding
-//! direction needs a prescribed time-dependent lapse).
+//! The testbeds: robust stability, linear wave, gauge wave, shifted gauge wave (with a harmonic
+//! shift) and the polarized Gowdy waves (the expanding direction with its exact lapse prescribed),
+//! see [`Testbed`].
 
 use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cParams, DEFAULT_ETA, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
 use crate::spacetime::z4c_grid::Z4cGrid;
@@ -302,7 +302,7 @@ pub struct TestbedRun {
     /// Z4c constraint damping κ₁.
     pub kappa1: f64,
     pub gauge: TestbedGauge,
-    /// The formulation (Z4c by default; CCZ4 and Z4cc, roadmap 1g; BSSN, roadmap 2g-b). (Named `scheme` until 0.9.)
+    /// The formulation (Z4c by default; CCZ4, Z4cc and BSSN).
     pub formulation: Formulation,
 }
 

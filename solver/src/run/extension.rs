@@ -29,7 +29,7 @@ pub trait Extension: Sync {
     fn name(&self) -> &'static str;
     /// One line: what it adds (`roemer extensions`).
     fn about(&self) -> &'static str;
-    /// Add the extension's pieces of format-2 run files to the registry (0.10): initial-data kinds, top-level tables,
+    /// Add the extension's pieces of format-2 run files to the registry: initial-data kinds, top-level tables,
     /// observers ([`crate::run::registry`]). A name another extension (or the package) already registered is an error.
     /// Default: none.
     fn register(&self, _r: &mut crate::run::registry::Registry) -> crate::Result<()> {
@@ -54,7 +54,7 @@ pub trait Extension: Sync {
         None
     }
     /// Whether the run evolves on the GPU, so that `roemer` prepares the next file's initial data (with
-    /// [`prepare`](Self::prepare)) on the processor meanwhile (roadmap 3w-a). Default: no.
+    /// [`prepare`](Self::prepare)) on the processor meanwhile. Default: no.
     fn evolves_on_gpu(&self, _text: &str) -> bool {
         false
     }

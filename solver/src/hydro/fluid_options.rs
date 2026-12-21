@@ -46,14 +46,14 @@ pub struct FluidOptions {
     /// The numerics at the faces: reconstruction, Riemann solver, positivity limiter.
     pub scheme: FluidScheme,
     /// The prolongation of the refined fluid ([`Prolongation`]: the ghost cells of a refined box, the cells a box
-    /// gains when it moves). The default here is that of the releases before 0.10 (minmod); run files default to
-    /// MC since 0.10 (`[fluid] prolongation`).
+    /// gains when it moves). The default here is minmod; run files default to MC
+    /// (`[fluid] prolongation`).
     pub prolongation: Prolongation,
 }
 
 impl FluidOptions {
     /// The equation of state `eos` with the atmosphere's density `rho_atm`; the atmosphere's treatment and the scheme
-    /// at their defaults (those of the releases before 0.9).
+    /// at their defaults.
     pub fn new(eos: impl Into<Eos>, rho_atm: f64) -> Self {
         Self { eos: eos.into(), rho_atm, atmosphere: Atmosphere::default(), scheme: FluidScheme::default(), prolongation: Prolongation::default() }
     }

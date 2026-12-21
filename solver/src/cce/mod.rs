@@ -1,4 +1,4 @@
-//! Cauchy-characteristic extraction (roadmap 2m, release 0.12): gravitational waves at future null infinity from a
+//! Cauchy-characteristic extraction: gravitational waves at future null infinity from a
 //! characteristic evolution outward from a worldtube, fed by the Cauchy evolution.
 
 pub mod complex;

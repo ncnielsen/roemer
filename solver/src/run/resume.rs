@@ -1,4 +1,4 @@
-//! Opening a checkpoint to resume or branch from (the container of [`crate::run::checkpoint`], or a 0.9 format through
+//! Opening a checkpoint to resume or branch from (the container of [`crate::run::checkpoint`], or a format of roemer 0.9 through
 //! [`crate::run::checkpoint::legacy`]), and the header the loop writes.
 
 use super::clock::SavedClock;
@@ -106,7 +106,7 @@ fn open_s(path: &Path, rf: Option<&RunFile>, keep_v09: bool, log: &mut dyn FnMut
             let v09 = v09_path(path);
             if !v09.exists() {
                 std::fs::copy(&file, &v09).map_err(|e| format!("{}: {e}", v09.display()))?;
-                log(&format!("{}: a checkpoint of release 0.9 ({}); a copy is kept as {} (0.9 cannot read the new format)", file.display(), format.name(), v09.display()));
+                log(&format!("{}: a checkpoint in roemer 0.9's format ({}), converted as it is read; a copy is kept as {} for roemer 0.9, which cannot read the current format", file.display(), format.name(), v09.display()));
             }
         }
         let clock = SavedClock::of(&l.checkpoint.header).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -245,7 +245,7 @@ fn check_resume_s(opened: &Opened, rf: &RunFile, identity: &Identity) -> Result<
             if crate::run::checkpoint::identity_v1::matches(text.as_bytes(), rf) {
                 Ok(())
             } else {
-                Err(format!("{}: written by a different run file; remove it to start again (or resume with roemer 0.9.x)", opened.path.display()))
+                Err(format!("{}: written by a different run file; remove it to start again (or resume it with roemer 0.9.x, which wrote it)", opened.path.display()))
             }
         }
         SavedIdentity::Config(_) => Err(format!("{}: a checkpoint of a library Simulation, not of a run file", opened.path.display())),
@@ -285,14 +285,14 @@ pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
     }
 }
 
-/// Two defaults of fluid runs changed in 0.10 (Breaking): `[fluid.atmosphere] failed_recovery` became
-/// `"keep_density"` (it was `"atmosphere"`), and the refined fluid's `[fluid] prolongation` became `"mc"` (it was
-/// `"minmod"`). A run file that does not give such a key and resumes its own checkpoint written before the change
-/// continues with the treatment the run was started with: the old default, for a checkpoint of release 0.9
-/// (identity version 1: 0.9 had no other) or of a 0.10 development build whose identity is that of the run file with
-/// the old default (version 2). Returns the run file with the old defaults the checkpoint was started with and a
-/// note for the log, or None (the run file as it is: no checkpoint, the keys given, not a fluid, or a checkpoint of
-/// the new defaults).
+/// Two defaults of fluid runs have an alternative a checkpoint may have been started with: `[fluid.atmosphere]
+/// failed_recovery` defaults to `"keep_density"` (the alternative `"atmosphere"`), and the refined fluid's `[fluid]
+/// prolongation` to `"mc"` (the alternative `"minmod"`). A run file that does not give such a key and resumes its own
+/// checkpoint started with the alternative continues with the alternative: for a checkpoint in roemer 0.9's format
+/// (identity version 1, which always has the alternatives) or one whose identity (version 2) is that of the run file
+/// with the alternative. Returns the run file with the treatment the checkpoint was started with and a note for the
+/// log, or None (the run file as it is: no checkpoint, the keys given, not a fluid, or a checkpoint of the
+/// defaults).
 pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
     use crate::hydro::fluid3d::FailedRecovery;
     use crate::hydro::fluid_cells::Prolongation;
@@ -316,14 +316,14 @@ pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
         (old, f, p)
     };
     let ((old, f, p), from) = match peek_identity(ck_path)? {
-        SavedIdentity::V1(_) => (with_old(fr, pr), "release 0.9"),
+        SavedIdentity::V1(_) => (with_old(fr, pr), "in roemer 0.9's format"),
         SavedIdentity::V2(saved) => {
             let now = crate::run::checkpoint::identity::numerics(rf);
             let found = [(fr, pr), (fr, false), (false, pr)].into_iter().filter(|&(f, p)| f || p).map(|(f, p)| with_old(f, p)).find(|(o, _, _)| {
                 let n = crate::run::checkpoint::identity::numerics(o);
                 n == saved.numerics && n != now
             })?;
-            (found, "an earlier 0.10 build")
+            (found, "written under an earlier default")
         }
         SavedIdentity::Config(_) => return None,
     };
@@ -339,7 +339,7 @@ pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
     }
     let (it, keys, is) = if started.len() == 1 { ("it", "the key", "is") } else { ("them", "the keys", "are") };
     let note = format!(
-        "{}: a checkpoint of {from}, started with {} (the default before 0.10): the run continues with {it}; the run file does not give {keys}, whose default {is} now {} (set it to say which)",
+        "{}: a checkpoint {from}, started with {}: the run continues with {it}; the run file does not give {keys}, whose default {is} {} (set it to say which)",
         ck_path.display(),
         started.join(" and "),
         now.join(" and ")

@@ -72,7 +72,7 @@ class RoemerError(Exception):
 
 
 class RunFileError(RoemerError, ValueError):
-    """A run file that cannot be read or fails its checks (a :class:`ValueError`, as before 0.10)."""
+    """A run file that cannot be read or fails its checks (also a :class:`ValueError`)."""
 
 
 class DeviceError(RoemerError, ValueError):
@@ -89,7 +89,7 @@ class CheckpointError(RoemerError, RuntimeError):
 
 
 class RunError(RoemerError, RuntimeError):
-    """A run that failed while evolving (a :class:`RuntimeError`, as before 0.10)."""
+    """A run that failed while evolving (also a :class:`RuntimeError`)."""
 
 
 class OutputError(RoemerError, ValueError):
@@ -153,7 +153,7 @@ def _read_run_file(path, text: Optional[str], name: Optional[str], caller: str) 
     """``(text, name)`` of a run file given as a path or with ``text=``.
 
     A string as the path that holds the text itself (a newline, or an ``=`` and no such file) raises a
-    :class:`TypeError` that names ``text=`` (until 0.10 it was read as the text).
+    :class:`TypeError` that names ``text=``: give the text itself with ``text=``.
     """
     if text is not None:
         if path is not None:
@@ -209,7 +209,7 @@ class Check:
         file).
     description:
         The description ``roemer check`` prints: levels, points, memory, time step, observers. ``str(check)`` is
-        ``format + ": " + description`` (``"format 3: …"``), the string :func:`check` returned before 0.10.
+        ``format + ": " + description`` (``"format 3: …"``), as ``roemer check`` prints it after the file's name.
     grid:
         A :class:`Grid` (``None`` for an extension's file).
     memory_gb, available_gb:
@@ -318,7 +318,7 @@ def run(
 
     The run releases the GIL, so other Python threads keep running. Raises :class:`RunFileError` for a bad run
     file, :class:`DeviceError`, and when the run fails :class:`InitialDataError`, :class:`CheckpointError` or
-    :class:`RunError` (all three are :class:`RuntimeError`, as before 0.10).
+    :class:`RunError` (all three are also :class:`RuntimeError`).
     """
     t, n = _read_run_file(path, text, name, "run")
     if progress is None:

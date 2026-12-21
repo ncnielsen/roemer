@@ -116,7 +116,7 @@ pub struct CosmoEvolver {
     pub exterior: Option<FlrwShell>,
 }
 
-/// The FLRW exterior of a box (roadmap 7g, "beyond the periodic box"): the outer `layers` layers of points on every
+/// The FLRW exterior of a box (beyond the periodic box): the outer `layers` layers of points on every
 /// face are held at the exact radiation-dominated background (a = H₀τ: α = a, χ = a⁻², γ̃ = δ, K̂ = K_ref, Ã = Θ =
 /// Γ̃ = β = 0, Ẽ = a³ρ_ref, S̃ = 0) at every Runge–Kutta stage. With `layers` ≥ 3 (the reach of every stencil: the
 /// fourth-order differences, the upwind advection, Kreiss–Oliger and WENO-Z5 with its flux difference) no interior

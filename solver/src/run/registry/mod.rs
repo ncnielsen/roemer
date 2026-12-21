@@ -237,7 +237,7 @@ pub struct InitialDataEntry {
     /// The keys of `[initial_data]` besides `kind` (checked before [`Self::build`] is called; nested tables are
     /// [`KeyType::Table`] or [`KeyType::Tables`], their keys the builder's to check).
     pub keys: &'static [KeySpec],
-    /// The systems that evolve these data (an extension's: [`SystemKind::VacuumTree`] in 0.10).
+    /// The systems that evolve these data (an extension's: [`SystemKind::VacuumTree`] only).
     pub systems: &'static [SystemKind],
     /// The GPU backend can evolve them (`[device] kind = "gpu"` allowed): their matter is one the GPU crate
     /// knows (vacuum, `Maxwell`, `MaxwellCleaning`, `ComplexScalarField`, `ProcaField`).
@@ -374,7 +374,7 @@ impl Registry {
         }
         // (built-in kinds with a build function may be fluid data, run by the fluid systems themselves: `fuka`)
         if e.build.is_some() && e.systems != [SystemKind::VacuumTree] && self.owner != BUILTIN {
-            return Err(format!("initial data kind '{}': an extension's initial data run on vacuum_tree in 0.10 (systems = [SystemKind::VacuumTree])", e.kind));
+            return Err(format!("initial data kind '{}': an extension's initial data run on vacuum_tree only (set systems = [SystemKind::VacuumTree])", e.kind));
         }
         self.initial_data.push((self.owner, e));
         Ok(())
@@ -418,7 +418,7 @@ impl Registry {
         // (the built-in tables with build functions, `[neutrinos]`, apply to stars on refinement boxes: their physics
         // lives in the core crates, where the fluid tree and the GPU crate know it)
         if e.build.is_some() && e.systems != [SystemKind::VacuumTree] && self.owner != BUILTIN {
-            return Err(format!("run-file table '{}': an extension's tables apply to vacuum_tree in 0.10 (systems = [SystemKind::VacuumTree])", e.table));
+            return Err(format!("run-file table '{}': an extension's tables apply to vacuum_tree only (set systems = [SystemKind::VacuumTree])", e.table));
         }
         self.sections.push((self.owner, e));
         Ok(())

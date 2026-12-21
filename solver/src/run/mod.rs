@@ -80,7 +80,7 @@ impl<'a> Env<'a> {
     }
 }
 
-/// Wall-clock time per phase of a run (roadmap 3v-a): reported in the log at the end and stored in the output as
+/// Wall-clock time per phase of a run: reported in the log at the end and stored in the output as
 /// the attribute `timing` (vacuum runs, [`Policy::timing`]), so that where the time goes is known before anything is
 /// optimised. On the GPU the steps are asynchronous: their time is counted where the processor waits for them (a
 /// download or the next launch), mostly under "evolution" and "download".

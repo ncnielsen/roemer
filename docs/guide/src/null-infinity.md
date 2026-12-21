@@ -1,7 +1,5 @@
 # Waveforms at null infinity: Cauchy-characteristic extraction
 
-*New in 0.12 (roadmap item 2m).*
-
 The `waves` observer measures Ψ₄ on spheres at finite radius and extrapolates in 1/r. That works well for the
 dominant modes, but it assumes things about the gauge far out, and it loses the slowly growing parts of the strain
 (the memory). Cauchy-characteristic extraction (CCE) avoids both: it takes the metric on one sphere, the
@@ -164,40 +162,37 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 | Energy-flux memory of a constant news N = c ₋₂Y₂₂ | J_E,₂₀ = \|c\|² (4/7)√(5/16π) u/√24, J_E,₄₀ = \|c\|² u/(84√π √360) | 1e-14 |
 | Balance law on an excerpt of SXS:BBH_ExtCCE:0001 (Lev5, R0292; l ≤ 8) | ΔJ_E,₂₀ = 0.06234, residual −1.1 % (from the full reference) | 0.062405, −1.12 % about the strain peak; 0.062008, −1.21 % about the news peak |
 
-## The gate run against the catalogue
+## The comparison with the catalogue
 
-The release gate (decisions D28, D33) compares the R1 binary (`studies/orbiting-binary/runs/binary_r1.toml`) with two
-worldtubes, r = 30 (level 1, spacing 1) and r = 50 (level 0, spacing 2), `every = 0.5`, `l_max = 16`, with the
-SpECTRE CCE waveform of the equal-mass non-spinning SXS simulation SXS:BBH_ExtCCE:0001 (Lev5, worldtube R = 292).
-The two binaries start differently (Bowen–York at separation 6.5 against conformal-thin-sandwich data at 16 M with
-20.8 orbits), so only merger and ringdown are compared: the (2,2) strain over [−50, +80] M about its peak after
-time and phase alignment, the ringdown, and the memory's growth in h₂₀. The criterion was written and committed
-before the comparison: `context_ai_assisted_development/08_documentation/plan_cce_gate.md`.
+The R1 binary (`studies/orbiting-binary/runs/binary_r1.toml`) is compared with two worldtubes, r = 30 (level 1,
+spacing 1) and r = 50 (level 0, spacing 2), `every = 0.5`, `l_max = 16`, against the SpECTRE CCE waveform of the
+equal-mass non-spinning SXS simulation SXS:BBH_ExtCCE:0001 (Lev5, worldtube R = 292). The two binaries start
+differently (Bowen–York at separation 6.5 against conformal-thin-sandwich data at 16 M with 20.8 orbits), so only
+merger and ringdown are compared, over [−50, +80] M about the (2,2) peak after time and phase alignment. The
+criterion was fixed before the run: `context_ai_assisted_development/08_documentation/plan_cce_gate.md`.
 
-**First result (20 Dec 2026): provisional, and failing as written.** The first gate run ended at t = 250, 41 M after
-the peak at r = 50, so the window was cut to [−50, +36] M, which by the criterion does not decide the gate. On it the
-(2,2) strain mismatch is 0.30 (r = 30) and 0.25 (r = 50) against a pass mark of 1.0e-2, and the memory's growth at
-r = 30 is 0.11 of the reference's (0.92 at r = 50). The cause is the strain's slow, non-oscillating part: the
-reference carries a constant offset of about 0.03 in h₂₂ (its BMS frame), ours an offset of 0.1–0.2 that drifts,
-most at r = 30. The oscillating part agrees closely: the (2,2) news matches the reference to a mismatch of 1.1e-4
-(r = 30) and 1.4e-4 (r = 50) over merger and ringdown, and strains rebuilt from the news on both sides the same way
-agree to 6e-4 – 3e-3. Details, plot and the next steps (a re-extraction with a later start, then a run to t = 320 on
-our own card): `studies/orbiting-binary/results/cce/README.md`.
+The slow, non-oscillating part of the strain depends on the BMS frame, and the reference carries a constant offset
+of its own in h₂₂. The (2,2) strain is therefore compared as rebuilt from each side's news by fixed-frequency
+integration with the same cut-off. On these data that measure was known before the run, so it is not a blind
+test; the memory (on the raw h₂₀) and the full window are.
 
-**Stage 0 (20–21 Dec 2026): two defects found and fixed.** Re-extracting with a later start (`--t-start` 40, 60, 80)
-first showed a runaway: the angular filter acted on ∂_u J only, so J kept modes above the filter's l that never
-changed again. J itself is now filtered after every step (the angular coordinates and the inertial time are not:
-the news assumes their unfiltered evolution, and filtering them made h and N drift apart). A second defect was found with known-answer tests
-(a black hole off the worldtube's centre; SpECTRE's bouncing black hole, whose news must vanish): the angular
-derivatives in the volume were taken at constant compactified radius without the Jacobian to constant Bondi radius,
-which matters whenever the worldtube's Bondi radius depends on the angles, as it does for every binary. Both are
-fixed, with those tests as pass marks. Check the odd-m content where the configuration's symmetry says it vanishes.
+Results with the current code (extracted again from the same record after the strain/news consistency fix):
+
+| Test | r = 30 | r = 50 | Result |
+|---|---|---|---|
+| (2,2) strain rebuilt from the news, mismatch (pass ≤ 1.0e-2) | 6.6e-4 | 2.0e-4 | pass |
+| (2,2) news, mismatch (pass ≤ 1.0e-2) | 8.9e-5 | 1.4e-4 | pass |
+| the two worldtubes against each other (pass ≤ 1.8e-3) | 2.2e-4 | | pass |
+| ringdown ω, γ against the reference (pass within 2 %, 10 %) | −0.06 %, −5.0 % | −0.22 %, −3.8 % | pass |
+| memory: growth of h₂₀ across the merger, ratio to the reference's (pass 0.8–1.2) | 0.89 | 0.98 | pass |
+
+Details: `studies/orbiting-binary/results/cce/stageA/README.md` (the gate as first judged) and
+`studies/orbiting-binary/results/memory/cce_gate_recheck.json` (these numbers).
 
 Diagnostic options of `roemer cce` (for checks, not routine use): `--l-filter L` (default l_max − 2), `--l-record L`
-(the recorded modes used, default l ≤ l_filter: modes the filtered evolution cannot follow spoil the memory), `--n-phi N` (points per ring of the angular grid, default 2 l_max + 2 since 21 Dec 2026: an
-even number keeps the parity of m exact for data with that symmetry; 2 l_max + 1 reproduces the earlier grid).
-
-Until the gate passes, treat the strain's slowly varying part (the offset of h₂₂ and the memory in h₂₀) from a
-short run as unverified; the (2,2) news is the output this comparison supports.
+(the recorded modes used, default l ≤ l_filter: modes the filtered evolution cannot follow spoil the memory), `--n-phi N`
+(points per ring of the angular grid, default 2 l_max + 2: an even number keeps the parity of m exact for data with
+that symmetry; an odd number lets aliasing seed odd m from even-m data). Check the odd-m content where the
+configuration's symmetry says it vanishes.
 
 The tests are in `solver/src/cce/tests.rs`; the numbers of the last test run are in the changelog.

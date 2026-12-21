@@ -92,7 +92,7 @@ pub trait Observer {
     }
 }
 
-/// How a slot's checkpoint section is laid out (the 0.9 formats' fields, so that old files read the same way).
+/// How a slot's checkpoint section is laid out (the fields of roemer 0.9's formats, so that its checkpoints read the same way).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlotLayout {
     /// The observer's state only (Simulation).

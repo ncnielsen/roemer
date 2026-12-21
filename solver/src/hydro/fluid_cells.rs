@@ -102,7 +102,7 @@ pub struct CellFluid {
     pub(crate) metric: Vec<Metric>,
     pub u: Vec<Cons5>,
     pub q: Vec<Prim5>,
-    /// The magnetic field (roadmap 0.10, [`crate::hydro::mhd`]): None for hydrodynamics (the code paths before 0.10).
+    /// The magnetic field ([`crate::hydro::mhd`]): None for hydrodynamics.
     pub mhd: Option<MhdParams>,
     /// The magnetic state [A_x | A_y | A_z | Φ̃] on the vertex lattice of the box ([`crate::hydro::mhd::block`]); empty
     /// without a field.
@@ -111,7 +111,7 @@ pub struct CellFluid {
     pub bc: Vec<Field3>,
     /// The metric at the box's points (the staggered field's); empty without a field.
     vmetric: Vec<VMetric>,
-    /// With a tabulated EOS (roadmap 0.10): the conserved D Y_e (densitized as D) and the primitive Y_e of every
+    /// With a tabulated EOS: the conserved D Y_e (densitized as D) and the primitive Y_e of every
     /// cell; empty otherwise.
     pub dye: Vec<f64>,
     pub ye: Vec<f64>,
@@ -138,7 +138,7 @@ pub(crate) fn prolong_scalar(pu: &dyn Fn(usize) -> f64, pnc: usize, pc: [usize; 
 /// rebuilt (`[fluid] prolongation`; [`prolong`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Prolongation {
-    /// The parent value plus ±¼ of the minmod-limited slope along each axis (the releases before 0.10, and the
+    /// The parent value plus ±¼ of the minmod-limited slope along each axis (the
     /// library's default: [`crate::hydro::fluid_options::FluidOptions`]). Athena++'s prolongation (`mesh_refinement.cpp`,
     /// `ProlongateCellCenteredValues`: "calculate 3D gradients using the minmod limiter"). It takes the smaller of
     /// the two one-sided differences, so its slope is one-sided (first-order accurate) wherever they differ: with a
@@ -151,7 +151,7 @@ pub enum Prolongation {
     /// (`AMReX_MFInterp_3D_C.H`, `mf_cell_cons_lin_interp_mcslope`). Central slopes where the solution is smooth
     /// (α = 1 there), so the children are second-order accurate with a smooth error; conservative (the eight
     /// children average to the parent: one α for all of them); and positive where the parent and its neighbours
-    /// are (the range check). The run files' default since 0.10 (Breaking).
+    /// are (the range check). The run files' default.
     Mc,
 }
 
@@ -1099,7 +1099,7 @@ impl CellFluid {
         std::array::from_fn(|a| self.origin[a] + (c[a] as f64 + 0.5 * half[a] - 0.5 * self.nc as f64) * self.h)
     }
 
-    /// Turn the magnetic field on (roadmap 0.10): ξ and the metric at the points from `grid`, the vector potential
+    /// Turn the magnetic field on: ξ and the metric at the points from `grid`, the vector potential
     /// A_k = `pot(x, p)[k]` at the centres of the edges (x global, p the pressure there: the mean of the four cells
     /// about the edge, the nearest inside the box at its faces), Φ̃ = 0; the cells' conserved variables are
     /// recomputed from their primitives with the field.

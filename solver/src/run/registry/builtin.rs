@@ -224,7 +224,7 @@ const PROCA_STAR: &[KeySpec] = &[
     k("star", Tables, "frequency or central_potential, position, velocity, phase"),
 ];
 
-/// The fundamental fields (roadmap 5i, 5j; 0.11): `kind = "boson_star"` (the complex scalar field of
+/// The fundamental fields: `kind = "boson_star"` (the complex scalar field of
 /// [`crate::fields::complex_scalar`] on every box, [`crate::initial_data::boson_star::BosonStarSpec`]), `kind = "proca_star"` (the Proca
 /// field of [`crate::fields::proca`], [`crate::fields::proca::star::ProcaStarSpec`]) and the observer `noether` of either. On refinement
 /// boxes of vacuum spacetime, on the processor and the GPU (`numerical_relativity_gpu::builtin_gpu_matter` knows both
@@ -279,7 +279,7 @@ fn noether(a: &super::ObserverArgs) -> Result<super::BuiltObserver, String> {
     Ok(super::BuiltObserver { columns: columns.iter().map(|c| c.to_string()).collect(), observer: Box::new(Noether { proca }) })
 }
 
-/// Imported binary-neutron-star data from FUKA (roadmap 0.10, [`crate::initial_data::fuka`]): `kind = "fuka"`, an entry with a build
+/// Imported binary-neutron-star data from FUKA ([`crate::initial_data::fuka`]): `kind = "fuka"`, an entry with a build
 /// function ([`crate::initial_data::fuka::FukaImport`]: the stars' centres as its positions, so that chains of boxes are laid out
 /// about them and follow them), evolved by the fluid systems on LORENE's import path (one level, or refined with
 /// fixed boxes or boxes that follow the stars), on the processor and the GPU.

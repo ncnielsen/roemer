@@ -19,8 +19,8 @@ use crate::run::runfile::{AdaptiveSpec, EosSpec, EvolutionSpec, Follow, GaugeSpe
 use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cParams};
 
 /// A run's version-1 identities: the run file's form with `[evolution] device = "cpu"` (written, and accepted on
-/// either device: the processor and the GPU give the same results bit for bit) and the form with "gpu" that runs on
-/// the GPU wrote before 0.9 (accepted). What `runner::checkpoint_identities` returned at 0.9.
+/// either device: the processor and the GPU give the same results bit for bit) and the form with "gpu" that GPU runs
+/// of roemer 0.8 and earlier wrote (accepted). What roemer 0.9's `runner::checkpoint_identities` returns.
 pub fn forms(rf: &RunFile) -> [String; 2] {
     let mut r = rf.clone();
     r.evolution.device = "cpu".into();
@@ -190,8 +190,8 @@ fn scheme(s: Formulation) -> String {
     .into()
 }
 
-/// The gauge as the five booleans of the parameters until 0.9 (cleanup B6 made them [`Gauge`]): evolve_lapse,
-/// harmonic, evolve_shift, harmonic_shift, driver_unit. Identity v2 prints them too.
+/// The gauge ([`Gauge`]) as the five booleans of roemer 0.9's parameters: evolve_lapse, harmonic, evolve_shift,
+/// harmonic_shift, driver_unit. Identity v2 prints them too.
 pub(crate) fn gauge_flags(g: &Gauge) -> [bool; 5] {
     let shift_flags = match g.shift {
         Shift::GammaDriver { coefficient: DriverCoefficient::ThreeQuarters, .. } => [true, false, false],
@@ -202,7 +202,7 @@ pub(crate) fn gauge_flags(g: &Gauge) -> [bool; 5] {
     [g.lapse != Lapse::Frozen, g.lapse == Lapse::Harmonic, shift_flags[0], shift_flags[1], shift_flags[2]]
 }
 
-/// The parameters' `Debug` form until 0.9, with η printed as `eta` (for a run file [`GaugeSpec::identity_eta`]). The
+/// The parameters' `Debug` form of roemer 0.9, with η printed as `eta` (for a run file [`GaugeSpec::identity_eta`]). The
 /// older runner's checkpoint identity (the `Debug` form of its configuration) prints its parameters with it too.
 pub fn z4c_params_form(p: &Z4cParams, eta: f64) -> String {
     let [evolve_lapse, harmonic, evolve_shift, harmonic_shift, driver_unit] = gauge_flags(&p.gauge);

@@ -112,7 +112,7 @@ EOS_FN void eos_eval_one(double gamma, const double* in, double* out) {
     /// The electron fraction of the tabulated cases (the GPU's `gamma` argument for a table).
     const TAB_YE: f64 = 0.27;
 
-    /// A synthetic table (roadmap 0.10, GF16): the cold polytrope K = 100, Γ = 2 with an ideal-gas thermal part and a
+    /// A synthetic table (GF16): the cold polytrope K = 100, Γ = 2 with an ideal-gas thermal part and a
     /// β-equilibrium of its own ([`eos::tabulated::synthetic`]), the atmosphere at 0.01 MeV in β-equilibrium.
     pub(crate) fn table_eos() -> Eos {
         use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic};
@@ -319,6 +319,6 @@ int main() {
         assert_eq!((du, dq, dz), (0, 0, 0));
     }
 
-    /// The tabulated EOS at three table spacings (D30).
+    /// The tabulated EOS at three table spacings.
     mod convergence;
 }

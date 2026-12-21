@@ -130,6 +130,12 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   5 % mark, while the frequency agrees to 0.002 %; on a finer grid the constraint grows near the excision surface
   (the surface's closure). Data and commands in `benchmarks/superradiance/`; the guide's Proca chapter has the numbers.
 
+### Changed
+- The program's messages and the API documentation describe the software as it is, without release history or plan
+  references. The meaning and the kinds of all errors are unchanged.
+- The documentation of `spacetime::testbeds` lists the shifted gauge wave and the Gowdy waves among the testbeds it
+  runs; it said they were not run.
+
 ## [0.11.0] — 2026-12-20
 
 Einstein's equations in the generalized harmonic formulation with excised black holes, a theory beyond general

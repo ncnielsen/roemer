@@ -39,13 +39,13 @@ pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
     o.integer(k).unwrap_or(d)
 }
 
-/// A run's checkpoint identity, and the identities of earlier releases' checkpoints of the same run that are
-/// accepted when resuming: the run file's `Debug` form with `[device] kind` set to "cpu" (the processor and the
+/// A run's checkpoint identity in version 1 (that of roemer 0.9's checkpoints), in the two forms accepted when
+/// resuming: the run file's `Debug` form with `[device] kind` set to "cpu" (the processor and the
 /// GPU give the same results bit for bit, so a checkpoint written on one resumes on the other), and the form with
-/// "gpu" that runs on the GPU wrote before 0.9. The first is written.
+/// "gpu" that GPU runs of roemer 0.8 and earlier wrote. The first is the one written.
 ///
-/// Written by the frozen printers of [`crate::run::checkpoint::identity_v1`] (0.10 step 1): the same strings as the run
-/// file's `Debug` form at 0.9, whatever later becomes of the types' `Debug`.
+/// Written by the frozen printers of [`crate::run::checkpoint::identity_v1`]: the strings of roemer 0.9's run-file
+/// `Debug` form, independent of the types' `Debug` now.
 pub fn checkpoint_identities(rf: &RunFile) -> [String; 2] {
     crate::run::checkpoint::identity_v1::forms(rf)
 }
@@ -110,9 +110,9 @@ pub(crate) fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
     r.levels[l].iter().position(|n| n.contains(x)).unwrap_or(0)
 }
 
-/// Whether `rf` runs the fluid on refinement boxes (roadmap 5f): `kind = "stars"`, or a star with `[grid] levels > 1`,
-/// a magnetised star (`[fluid] mhd = true`, roadmap 0.10: the field lives on the cell-centred fluid's boxes, one
-/// level included), or a star with a tabulated EOS (roadmap 0.10: D Y_e is evolved by the cell-centred fluid only, so
+/// Whether `rf` runs the fluid on refinement boxes: `kind = "stars"`, or a star with `[grid] levels > 1`,
+/// a magnetised star (`[fluid] mhd = true`: the field lives on the cell-centred fluid's boxes, one
+/// level included), or a star with a tabulated EOS (D Y_e is evolved by the cell-centred fluid only, so
 /// a table runs there on one level too).
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
     // (FUKA data with a table too: their Y_e is evolved by the cell-centred fluid)
@@ -153,7 +153,7 @@ fn builtin() -> &'static Registry {
     Registry::builtin()
 }
 
-/// [`build`], with the tags of `tagger` (users, matter models: roadmap 7f) for an adaptive run: the boxes are
+/// [`build`], with the tags of `tagger` (users, matter models) for an adaptive run: the boxes are
 /// regridded on the initial data (up to four passes, until the layout settles) and the data are then set up
 /// again on the final boxes.
 pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> crate::Result<RefinedTree> {
@@ -371,8 +371,8 @@ pub(crate) fn fill_lorene(grid: &mut Z4cGrid, origin: [f64; 3], data: &crate::in
 
 /// With the initial lapse α = 1 ([`InitialLapse::One`]) a puncture closer than this many cells (of the finest box
 /// holding it) to a grid point is refused: the huge values of ψ at that point blow the gauge up within the first
-/// steps. Measured (16 Dec 2026, review 5.2) with a puncture of mass 1 on three levels of 33 points, finest h = 0.125,
-/// moved from the point at the origin along (3, 2, 1): at 0.30 cells (the review's (0.03, 0.02, 0.01)) and 0.45 cells
+/// steps. Measured (16 Dec 2026) with a puncture of mass 1 on three levels of 33 points, finest h = 0.125,
+/// moved from the point at the origin along (3, 2, 1): at 0.30 cells (an offset of (0.03, 0.02, 0.01)) and 0.45 cells
 /// the shift blew up by t = 0.375; at 0.5, 0.55, 0.6, 0.75 and 0.87 cells (half a cell along each axis) the run went
 /// to t = 10. So the limit is the smallest distance that ran. The pre-collapsed lapse α = ψ⁻² has no such limit.
 pub const NEAR_POINT_CELLS: f64 = 0.5;
@@ -931,8 +931,8 @@ pub struct RunOptions {
     /// The GPU backend for `[device] kind = "gpu"` ([`Backend`]), supplied by a program that links the GPU
     /// crate (`roemer`: `numerical_relativity_gpu::GpuBackend`).
     pub backend: Option<std::sync::Arc<dyn Backend>>,
-    /// Tags for adaptive refinement (`[grid.adaptive]`) set by a study or a matter model (roadmap
-    /// 7f), added to the criterion's and the punctures'.
+    /// Tags for adaptive refinement (`[grid.adaptive]`) set by a study or a matter model,
+    /// added to the criterion's and the punctures'.
     pub tagger: Option<SharedTagger>,
     /// Branch from this checkpoint of another run (`roemer run --from CHECKPOINT FILE`): the state at the
     /// checkpoint's time with this run file's numerics (the state's identity equal); a fresh output from that time
@@ -993,7 +993,7 @@ impl RunOptions {
     }
 }
 
-/// The GPU backend of the runner (interface review B3): makes the stepper of each system from the processor objects
+/// The GPU backend of the runner: makes the stepper of each system from the processor objects
 /// (the state to start from) and the run file. A program that links a GPU crate passes one in
 /// [`RunOptions::backend`]; the results equal the processor's bit for bit.
 pub trait Backend: Send + Sync + std::fmt::Debug {
@@ -1003,7 +1003,7 @@ pub trait Backend: Send + Sync + std::fmt::Debug {
     fn tree(&self, r: &RefinedTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedStepper>>;
     /// Stars on refined levels.
     fn fluid_tree(&self, ft: &crate::hydro::fluid_tree::FluidTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedFluidStepper>>;
-    /// A radiation universe on a periodic box (roadmap 7g, 0.11).
+    /// A radiation universe on a periodic box.
     fn cosmology(&self, _ev: &crate::spacetime::cosmology::CosmoEvolver) -> crate::Result<Box<dyn crate::spacetime::cosmology::CosmoStepper>> {
         Err(crate::Error::device("[device] kind = \"gpu\": this GPU backend has no cosmological stepper"))
     }
@@ -1071,7 +1071,7 @@ pub trait RefinedStepper {
 }
 
 
-/// Stars on refined levels (a [`crate::hydro::fluid_tree::FluidTree`], roadmap 5f) evolved elsewhere than in the processor
+/// Stars on refined levels (a [`crate::hydro::fluid_tree::FluidTree`]) evolved elsewhere than in the processor
 /// objects (on the GPU), equal to them bit for bit. The runner copies back what it needs: every cell's D and ρ
 /// after every step when the stars are tracked (their centres of rest mass are summed on the processor, in its
 /// order), everything for observers and checkpoints; box moves go through the processor objects.

@@ -1,4 +1,4 @@
-//! Problems with known answers for convergence tests (decisions D26 and D30): their exact solutions, shared by the
+//! Problems with known answers for convergence tests: their exact solutions, shared by the
 //! processor's tests and the GPU's, so that both measure the same thing.
 //!
 //! - [`EntropyWave`]: a density wave carried by a uniform flow at uniform pressure, an exact solution of the

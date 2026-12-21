@@ -83,7 +83,7 @@ impl RefineCriterion {
     }
 }
 
-/// Tags set by a user or a matter model (roadmap 7f).
+/// Tags set by a user or a matter model.
 pub trait RefinementTagger: Send + Sync {
     /// Whether the point `x` (global coordinates) of a box of level `level` (spacing `h`) needs the next finer
     /// level over it.

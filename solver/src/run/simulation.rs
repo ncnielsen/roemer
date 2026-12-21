@@ -21,9 +21,8 @@ use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cGrid, Z_B, Z_E};
 use std::path::{Path, PathBuf};
 
-/// Errors at the public boundary: the crate's [`crate::Error`] (since 0.10; before, an enum of this module with
-/// `Config`, `Unsupported`, `Backend`, `Checkpoint` and `Io`, whose texts the variants keep: `configuration: …`,
-/// `unsupported: …`, `backend: …` ([`crate::Error::Device`]), `checkpoint: …`).
+/// Errors at the public boundary: the crate's [`crate::Error`], whose texts start `configuration: …`,
+/// `unsupported: …`, `backend: …` ([`crate::Error::Device`]) or `checkpoint: …`.
 pub use crate::error::{Error, Result};
 
 /// A checkpoint error of a Simulation: `checkpoint: <m>`.
@@ -36,8 +35,7 @@ pub fn backend_error(m: impl std::fmt::Display) -> Error {
     Error::device(format!("backend: {m}"))
 }
 
-/// The gauge types live in [`crate::spacetime::z4c`] since 0.10 (with the damping in [`crate::spacetime::z4c::Damping`], no longer in
-/// `Gauge`); re-exported here.
+/// The gauge types of [`crate::spacetime::z4c`] (the damping is [`crate::spacetime::z4c::Damping`]), re-exported here.
 pub use crate::spacetime::z4c::{Gauge, Lapse, Shift};
 
 /// Time integrator.
@@ -341,8 +339,8 @@ impl Simulation {
         self
     }
 
-    /// Save checkpoints; if one exists for this configuration, resume from it. Checkpoints are the 0.10 container
-    /// ([`crate::run::checkpoint`], system `single_grid`); a version-3 checkpoint of 0.9 is read
+    /// Save checkpoints; if one exists for this configuration, resume from it. Checkpoints are the container of
+    /// [`crate::run::checkpoint`] (system `single_grid`); a version-3 checkpoint of roemer 0.9 is read
     /// ([`crate::run::checkpoint::legacy`]) and, at its first resume, kept as `<path>.v09`.
     pub fn checkpoint(&mut self, cfg: CheckpointConfig, log: &mut dyn FnMut(&str)) -> Result<&mut Self> {
         if let Some(op) = crate::run::resume::open(&cfg.path, None, true, log).map_err(checkpoint_error)? {

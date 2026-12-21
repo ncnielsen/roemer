@@ -53,7 +53,7 @@ use std::sync::Arc;
 
 /// The kernel source of the cells (compiled after `fluid.cu`).
 pub const FLUID_CELLS_SRC: &str = include_str!("fluid_cells.cu");
-/// The kernel source of the magnetic field (roadmap 0.10; compiled after `fluid_cells.cu`, only for magnetised runs).
+/// The kernel source of the magnetic field (compiled after `fluid_cells.cu`, only for magnetised runs).
 pub const MHD_SRC: &str = include_str!("mhd.cu");
 /// mhd.cu's VMSZ (the vertex metric per point) and FDSZ (the face data after the flux).
 const VMSZ: usize = 11;
@@ -163,7 +163,7 @@ struct FBox {
     up: Option<CudaSlice<f64>>,
     own_on: bool,
     up_on: bool,
-    /// With a tabulated EOS (roadmap 0.10): D Y_e and Y_e, its Runge–Kutta states, before and after the step, and
+    /// With a tabulated EOS: D Y_e and Y_e, its Runge–Kutta states, before and after the step, and
     /// its flux registers ([axis][cell]); one-value placeholders otherwise.
     dye: CudaSlice<f64>,
     ye: CudaSlice<f64>,
@@ -187,7 +187,7 @@ struct FBox {
     rad_new: Option<CudaSlice<f64>>,
     own_rad: Option<CudaSlice<f64>>,
     up_rad: Option<CudaSlice<f64>>,
-    /// The magnetic field (roadmap 0.10; magnetised runs only).
+    /// The magnetic field (magnetised runs only).
     mag: Option<MagBox>,
     /// Out of core: where the slots' buffers are (empty in-core), and whether the box stays on the card.
     slots: Vec<Slot>,
@@ -1614,7 +1614,7 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// `rates` with the magnetic field (roadmap 0.10), as `CellFluid::rhs_mhd`: unless Cowling the cells' and the
+    /// `rates` with the magnetic field, as `CellFluid::rhs_mhd`: unless Cowling the cells' and the
     /// points' metric from the current spacetime; the face and cell fields of the stage's magnetic state, the
     /// primitives, the faces with the field (fluxes into `faces`, the rest into the face data), the rates of the
     /// conserved variables (into `k`) and of the magnetic state (into `kmag`: the electric fields at the edges, then

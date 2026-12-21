@@ -1,4 +1,4 @@
-//! Convergence of the cosmology module on cheap problems with known answers (decision D26): measured orders against
+//! Convergence of the cosmology module on cheap problems with known answers: measured orders against
 //! the expected ones. Each test prints a line `K<n> …` with the errors and orders.
 //!
 //! - K1: the homogeneous radiation universe through a format-3 run file (registry, run loop): a = H₀τ, i.e.

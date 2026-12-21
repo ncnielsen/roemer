@@ -172,7 +172,7 @@ fn shape(coef: &[f64], l_max: usize, theta: f64, phi: f64) -> f64 {
 type AdmPoint = ([f64; 6], [f64; 6], [[f64; 6]; 3]);
 
 /// The grid values the horizon finder and diagnostics interpolate (γ_ij, K_ij, ∂_kγ_ij and, for the AKV, the
-/// 3-Ricci tensor R_ij), each computed once per grid point and kept for one search or diagnostic (roadmap 3v-f).
+/// 3-Ricci tensor R_ij), each computed once per grid point and kept for one search or diagnostic.
 /// A search evaluates the expansion at the same few thousand grid points near the surface hundreds of times;
 /// computing them again each time was most of the finder's cost. The cached values are those the grid gives,
 /// and they are interpolated in the same order as before, so every result is the same bit for bit.
@@ -444,7 +444,7 @@ fn area(sampler: &mut GridSampler, centre: [f64; 3], coef: &[f64], l_max: usize,
     Some((a, rsum / wsum))
 }
 
-/// Angular momentum and mass of a horizon (roadmap 2k).
+/// Angular momentum and mass of a horizon.
 #[derive(Clone, Copy, Debug)]
 pub struct HorizonSpin {
     /// Quasi-local angular momentum J_i = (1/8π) ∮ (K_ab − K γ_ab) φ_i^a s^b dA with the coordinate rotation
@@ -868,7 +868,7 @@ fn legendre_and_derivative(n: usize, x: f64) -> (f64, f64) {
 /// of order 1e-4 for χ = 0.19 (Bowen–York, S = 0.2).
 pub const AKV_DEGENERACY: f64 = 0.01;
 
-/// Spin and multipoles of a horizon from its approximate Killing vector (roadmap 2k).
+/// Spin and multipoles of a horizon from its approximate Killing vector.
 #[derive(Clone, Debug)]
 pub struct HorizonAkv {
     /// Eigenvalues scaled by R_areal² (dimensionless): the AKV's (its Rayleigh quotient c·Ac / c·Bc), then the

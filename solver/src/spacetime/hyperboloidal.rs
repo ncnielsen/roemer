@@ -1,7 +1,7 @@
-//! Hyperboloidal slices (roadmap 7j), **experimental**: the spherically symmetric wave equation on slices that reach
+//! Hyperboloidal slices, **experimental**: the spherically symmetric wave equation on slices that reach
 //! future null infinity, so that the wave is read off at 𝓘⁺ itself, with no extraction radius and no extrapolation.
 //!
-//! This is a first, minimal piece, not yet coupled to Einstein's equations. Flat spacetime, ψ = r φ for an l = 0 field
+//! A minimal piece, not coupled to Einstein's equations. Flat spacetime, ψ = r φ for an l = 0 field
 //! (φ solves □φ = 0, so −∂²_t ψ + ∂²_r ψ = 0), in hyperboloidal coordinates (τ, ρ) with a compactified radius:
 //!
 //! r = 2ρ / (1 − ρ²),  t = τ + (1 + ρ²) / (1 − ρ²),  0 ≤ ρ ≤ 1,

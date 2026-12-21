@@ -146,7 +146,7 @@ fn tree_of<'a>(cx: &ObserveCx<'a>) -> &'a VacuumTree {
     }
 }
 
-/// When a common-horizon observer searches (roadmap 3v-f). A search that finds nothing tries five starting
+/// When a common-horizon observer searches. A search that finds nothing tries five starting
 /// surfaces and costs as much as tens of successful ones, and before the common horizon forms every search
 /// fails. So after a failed search the next one waits until the punctures have come closer: their separation
 /// below `retry_shrink` times the separation at the failed search (observer key, off by default: every output

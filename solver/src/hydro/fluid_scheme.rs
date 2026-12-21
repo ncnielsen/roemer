@@ -126,8 +126,8 @@ impl Riemann {
     }
 }
 
-/// The fluid's numerical scheme at the faces. The default (MC, HLLE, no positivity limiter) is the scheme of the
-/// releases before 0.9, operation for operation.
+/// The fluid's numerical scheme at the faces. The default: MC reconstruction, the HLLE solver, no positivity
+/// limiter.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FluidScheme {
     pub reconstruction: Reconstruction,
@@ -419,7 +419,7 @@ impl Valencia<'_> {
 
     /// The flux through the face between cells s[2] and s[3] (the cells three on each side, `ub` and `uc` the
     /// conserved variables of s[2] and s[3], `m_b` and `m_c` their metric) along `axis`, by `scheme`; `lambda` = Δt/Δx
-    /// of the stage (the positivity limiter's). With the default scheme the operations of the releases before.
+    /// of the stage (the positivity limiter's). With the default scheme the MC–HLLE operations.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn face_flux(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> Cons5 {
         self.face_flux_ye(scheme, m_b, m_c, s, None, ub, uc, axis, lambda).0
@@ -438,7 +438,7 @@ impl Valencia<'_> {
     /// the flux of D times the upwind face value of Y_e, F_{DY_e} = F_D Y_e^{L or R} (by the sign of F_D): the
     /// consistent advection of a passive mass fraction (Plewa & Müller 1999, A&A 342, 179, sec. 2), which keeps a
     /// uniform Y_e uniform and the sum of D Y_e conserved (with refluxing, across levels too). Without `ys` the flux
-    /// of the releases before, and 0. The third value: whether the flux was set to zero (not finite; then the flux
+    /// without Y_e, and 0. The third value: whether the flux was set to zero (not finite; then the flux
     /// of D Y_e is zero too).
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn face_flux_ye(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ys: Option<(&[f64; 6], &[f64; 6])>, ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, f64, bool) {

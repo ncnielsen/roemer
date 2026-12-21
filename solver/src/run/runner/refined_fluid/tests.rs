@@ -503,7 +503,7 @@ every = 0.4
         assert!(e.contains(want), "{e}");
     }
     let lorene = text.replace("kind = \"tov\"\nrho_c = 1.28e-3", "kind = \"lorene\"\nfile = \"x.values\"");
-    assert!(crate::run::runfile::parse(&lorene).unwrap_err().contains("not yet"));
+    assert!(crate::run::runfile::parse(&lorene).unwrap_err().contains("not supported with a table"));
     let full = dir.join("full");
     run(&rf, "star", &full, &[], |_| {}).unwrap();
     let o = RunOutput::read(&full.join("star.h5")).unwrap();

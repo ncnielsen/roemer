@@ -103,7 +103,7 @@ pub fn read_file(path: &std::path::Path, rf: Option<&RunFile>) -> Result<Legacy>
 /// The identity is not compared here: the caller compares [`Legacy::identity_v1`] with
 /// [`super::identity_v1::forms`].
 pub fn read(bytes: &[u8], rf: Option<&RunFile>) -> Result<Legacy> {
-    let format = detect(bytes).ok_or_else(|| Error::Refused("not a checkpoint of a release before 0.10 (unknown magic)".into()))?;
+    let format = detect(bytes).ok_or_else(|| Error::Refused("not a checkpoint in a format of roemer 0.9 or earlier (unknown magic)".into()))?;
     if format == Format::SimulationV3 {
         return simulation_v3(bytes);
     }

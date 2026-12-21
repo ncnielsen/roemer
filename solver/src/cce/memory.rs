@@ -1,3 +1,5 @@
+//! *Experimental, not validated* (the R1 binary misses the marks of plan_memory.md: see the guide's null-infinity page).
+//!
 //! Displacement memory from the energy flux, and the balance law that checks it (Mitman et al. 2021,
 //! arXiv:2011.01309, eqs. 13–15a; the reference SXS:BBH_ExtCCE:0001 is their system q1_nospin).
 //!
