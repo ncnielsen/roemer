@@ -7,6 +7,7 @@ pub mod analytic;
 pub mod boundary;
 pub mod equations;
 pub mod evolve;
+pub mod memory;
 pub mod radial;
 pub mod worldtube;
 

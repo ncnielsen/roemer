@@ -108,3 +108,15 @@ interpolation), and with the news' angular term taken as e^{−2β} ð̄ð̄ e^{
 2 ð̄ð̄β + 4 (ð̄β)² (equal in the continuum, not under truncation of a β with high-l content). **Prediction:** the
 mismatch is in the raw samples, (2,0) ≈ −3e-5 and (4,0) ≈ +1e-4 averaged over û in [80, 150]; the alternative angular
 term removes more than half of it (the product rule broken by aliasing, the binary's β at I⁺ being noisy in l ≥ 5).
+
+### Candidate B result: the mismatch is in the raw samples; aliasing of e^{2β} explains about 60 %
+Averaged over û in [80, 150] at r = 30 (stage 0 record, current code): N − ∂_ů h = −2.8e-5 (2,0), +8.3e-5 (4,0),
+−1.3e-4 (6,0); (2,2) below 1e-6. As predicted (−3e-5, +1e-4). With the news' angular term as e^{−2β} ð̄ð̄ e^{2β}:
+−1.3e-5, +2.8e-5, −5.8e-5: 54 %, 67 %, 57 % removed, so "more than half" as predicted, but a remainder of 40 % is
+something else.
+
+**Next, prediction before the runs:** split the mismatch at the samples into the part of J⁽¹⁾ = conj(h) − ð̂ð̂ů
+(N − conj(2ððβ + 4(ðβ)²) − e^{−2β} ∂_û conj(J⁽¹⁾)) and the part of ů. Prediction: the J⁽¹⁾ part equals the remainder
+(−1.3e-5, +2.8e-5, −5.8e-5 within 20 %), and it comes from the per-step filter of the angular coordinates x^A, which
+changes ω̂ = ½√(|d̂|² − |ĉ|²) outside the formula for ∂_û ω̂ in ∂_û R̂/R̂: a run with that filter off (J and ů still
+filtered; a temporary patch, not committed) removes more than 80 % of the J⁽¹⁾ part.

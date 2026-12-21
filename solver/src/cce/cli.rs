@@ -3,13 +3,16 @@
 //! data per hypersurface (a few hundred angular points times a dozen radial ones), seconds to minutes for a binary, so
 //! it needs no GPU.
 
+use super::complex::C64;
 use super::evolve::{mode_list, scri_modes, Cce, CceParams, ScriModes};
+use super::memory::{balance_report, energy_flux_memory, BalanceReport, EARLY, LATE};
 use super::worldtube::ModalWorldtube;
 use crate::run::output::RunOutput;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "usage: roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] \
-[--t-start T] [--t-end T] [--l-out 8] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N]";
+[--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N]\n       \
+roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]";
 
 /// The modes as an output file: series `strain`, `news`, `psi4`, each with columns u, l{l}m{m}_re, l{l}m{m}_im.
 pub fn modes_output(m: &ScriModes) -> RunOutput {
@@ -33,6 +36,123 @@ pub fn modes_output(m: &ScriModes) -> RunOutput {
     }
     out.set_attr("conventions", "spin-weight -2 modes; h = r (h+ - i hx) at null infinity, N = dh/du, Psi4 = -d2h/du2 in the linear regime (the SXS and SpECTRE CCE conventions); u = the asymptotically inertial retarded time");
     out
+}
+
+/// The modes of an output of `roemer cce` (series `strain`, `news`, `psi4`).
+pub fn modes_from_output(o: &RunOutput) -> Result<ScriModes, String> {
+    let strain = o.series("strain").ok_or("no series 'strain' (not an output of roemer cce)")?;
+    let mut l_max = 2;
+    while strain.columns.iter().any(|c| c == &format!("l{}m0_re", l_max + 1)) {
+        l_max += 1;
+    }
+    let modes = mode_list(l_max);
+    let mut out = ScriModes { l_max, u: strain.rows.iter().map(|r| r[0]).collect(), ..Default::default() };
+    for (name, dest) in [("strain", &mut out.strain), ("news", &mut out.news), ("psi4", &mut out.psi4)] {
+        let s = o.series(name).ok_or(format!("no series '{name}'"))?;
+        let idx: Vec<(usize, usize)> = modes
+            .iter()
+            .map(|(l, m)| {
+                let at = |c: String| s.columns.iter().position(|x| *x == c).ok_or(format!("series '{name}': no column {c}"));
+                Ok((at(format!("l{l}m{m}_re"))?, at(format!("l{l}m{m}_im"))?))
+            })
+            .collect::<Result<_, String>>()?;
+        *dest = s.rows.iter().map(|r| idx.iter().map(|&(a, b)| C64::new(r[a], r[b])).collect()).collect();
+    }
+    Ok(out)
+}
+
+/// Add the energy-flux memory J_E(u) per (l, m) ([`energy_flux_memory`], from the news up to the output's l) to `out`
+/// as the series `memory` (columns as `strain`), and the balance-law report over [−50, +80] `mass` about the peak of
+/// |N₂₂| as attributes `memory.*`; returns the report (None if the output does not cover the window).
+pub fn add_memory(out: &mut RunOutput, m: &ScriModes, mass: f64) -> Option<BalanceReport> {
+    let je = energy_flux_memory(&m.u, &m.news, m.l_max, m.l_max);
+    let mut cols = vec!["u".to_string()];
+    for (l, mm) in mode_list(m.l_max) {
+        cols.push(format!("l{l}m{mm}_re"));
+        cols.push(format!("l{l}m{mm}_im"));
+    }
+    let refs: Vec<&str> = cols.iter().map(String::as_str).collect();
+    out.declare("memory", &refs);
+    for (t, v) in m.u.iter().zip(&je) {
+        let mut row = vec![*t];
+        for c in v {
+            row.push(c.re);
+            row.push(c.im);
+        }
+        out.push("memory", &row);
+    }
+    out.set_attr(
+        "memory.definition",
+        "the energy-flux memory J_E,lm(u) = (1/sqrt((l-1) l (l+1) (l+2))) int du oint |N|^2 conj(Y_lm) dOmega from the first output time (Mitman et al. 2021, arXiv:2011.01309, eqs. 13-15a)",
+    );
+    let modes = mode_list(m.l_max);
+    let (k20, k22) = (modes.iter().position(|&x| x == (2, 0))?, modes.iter().position(|&x| x == (2, 2))?);
+    let re = |f: &[Vec<C64>], k: usize| -> Vec<f64> { f.iter().map(|v| v[k].re).collect() };
+    let n22: Vec<C64> = m.news.iter().map(|v| v[k22]).collect();
+    let r = balance_report(&m.u, &re(&m.strain, k20), &re(&m.news, k20), &re(&je, k20), &n22, mass)?;
+    for (k, v) in [
+        ("mass", mass),
+        ("news_peak", r.peak),
+        ("dh20", r.dh20),
+        ("d_int_news20", r.d_int_news20),
+        ("d_je20", r.d_je20),
+        ("strain_against_news", r.strain_against_news()),
+        ("balance_residual", r.balance_residual()),
+    ] {
+        out.set_attr(&format!("memory.{k}"), &format!("{v}"));
+    }
+    Some(r)
+}
+
+/// The report as `roemer cce` prints it.
+fn print_report(r: Option<BalanceReport>, m: &ScriModes, mass: f64) {
+    match r {
+        Some(r) => println!(
+            "  memory over [{}, +{}] M about the (2,2) news peak at u = {:.2} (M = {mass}): Δh20 = {:.5e}, Δ∫N20 du = {:.5e}, ΔJ_E,20 = {:.5e}; h against N {:+.2} %, balance-law residual (Δh20 − ΔJ_E,20)/ΔJ_E,20 {:+.2} %",
+            EARLY.0,
+            LATE.1,
+            r.peak,
+            r.dh20,
+            r.d_int_news20,
+            r.d_je20,
+            100.0 * r.strain_against_news(),
+            100.0 * r.balance_residual()
+        ),
+        None => println!(
+            "  memory: J_E written; no balance-law report (the output, u = {:.1} … {:.1}, does not cover [{}, +{}] M = {mass} about the (2,2) news peak)",
+            m.u.first().copied().unwrap_or(0.0),
+            m.u.last().copied().unwrap_or(0.0),
+            EARLY.0,
+            LATE.1
+        ),
+    }
+}
+
+/// `roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]`: the energy-flux memory and the balance-law report of an
+/// existing output of `roemer cce`; with `--out`, the output with the series `memory` added is written there.
+pub fn run_memory(args: &[String]) -> Result<(), String> {
+    let (mut file, mut mass, mut out) = (None, 1.0f64, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
+        match a.as_str() {
+            "--mass" => mass = val()?.parse::<f64>().map_err(|e| format!("--mass: {e}"))?,
+            "--out" => out = Some(PathBuf::from(val()?)),
+            f if file.is_none() && !f.starts_with("--") => file = Some(f.to_string()),
+            f => return Err(format!("unexpected argument {f}\n{USAGE}")),
+        }
+    }
+    let file = file.ok_or(USAGE)?;
+    let mut o = RunOutput::read(Path::new(&file))?;
+    let m = modes_from_output(&o).map_err(|e| format!("{file}: {e}"))?;
+    println!("{file}: modes l ≤ {}, u = {:.1} … {:.1}", m.l_max, m.u.first().copied().unwrap_or(0.0), m.u.last().copied().unwrap_or(0.0));
+    let r = add_memory(&mut o, &m, mass);
+    print_report(r, &m, mass);
+    if let Some(path) = out {
+        o.write(&path)?;
+        println!("  wrote {}", path.display());
+    }
+    Ok(())
 }
 
 /// The worldtube series to evolve. A run names its observers' series `cce_worldtube`, or `cce_worldtube_N` when it
@@ -107,11 +227,15 @@ pub fn start_time(times: &[f64], requested: Option<f64>) -> Result<f64, String> 
 
 /// Run `roemer cce` with its arguments (without the command).
 pub fn run(args: &[String]) -> Result<(), String> {
+    if args.first().map(String::as_str) == Some("memory") {
+        return run_memory(&args[1..]);
+    }
     let mut file = None;
     let mut series: Option<String> = None;
     let (mut radius, mut t_start, mut t_end, mut out) = (None, None, None, None);
     let (mut l_max, mut n_radial, mut dt, mut l_out) = (16usize, 12usize, 0.2f64, 8usize);
     let (mut n_phi, mut l_record, mut l_filter) = (None, None, None);
+    let mut mass = 1.0f64;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
@@ -128,6 +252,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--n-phi" => n_phi = Some(num(val()?)? as usize),
             "--l-record" => l_record = Some(num(val()?)? as usize),
             "--l-filter" => l_filter = Some(num(val()?)? as usize),
+            "--mass" => mass = num(val()?)?,
             "--out" => out = Some(PathBuf::from(val()?)),
             f if file.is_none() && !f.starts_with("--") => file = Some(f.to_string()),
             f => return Err(format!("unexpected argument {f}\n{USAGE}")),
@@ -177,9 +302,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
     output.set_attr("source", &file);
     output.set_attr("worldtube_radius", &format!("{radius}"));
     output.set_attr("cce", &format!("l_max = {l_max}, radial points = {n_radial}, du = {dt}"));
+    let report = add_memory(&mut output, &modes, mass);
     output.write(&path)?;
     let k22 = mode_list(modes.l_max).iter().position(|&(l, m)| (l, m) == (2, 2)).unwrap();
     let peak = modes.strain.iter().map(|v| v[k22].abs()).fold(0.0, f64::max);
     println!("  {} hypersurfaces in {:.1} s; max |h22| = {peak:.4e}; wrote {}", samples.len(), clock.elapsed().as_secs_f64(), path.display());
+    print_report(report, &modes, mass);
     Ok(())
 }

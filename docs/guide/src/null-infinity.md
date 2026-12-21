@@ -40,7 +40,8 @@ to check that the result does not depend on the choice.
 
 ```
 roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2]
-                  [--t-start T] [--t-end T] [--l-out 8] [--out FILE.h5]
+                  [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5]
+roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 ```
 
 | Option | Meaning |
@@ -52,10 +53,13 @@ roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 
 | `--dt` | Time step (classical 4th-order Runge–Kutta), also the spacing of the output |
 | `--t-start`, `--t-end` | The retarded times evolved (default: the whole record). The evolution starts at the first recorded sample at or after `--t-start`, and the first hypersurface is set there as it is at the record's start; a later start lets the Cauchy run's junk radiation and the gauge's first adjustment pass the worldtube first (see the transient under "First hypersurface") |
 | `--l-out` | Modes written, 2 ≤ l ≤ l_out |
+| `--mass` | The mass that sets the unit of the memory report's window ([−50, +80] M about the news peak; default 1) |
 | `--out` | Output file (default `RUN_cce.h5`, or `RUN_cce_N.h5` for the series `cce_worldtube_N`) |
 
-The output has three series, `strain`, `news` and `psi4`, each with the column `u` (the asymptotically inertial
-retarded time) and `l{l}m{m}_re`, `l{l}m{m}_im` for every mode.
+The output has four series, `strain`, `news`, `psi4` and `memory` (the energy-flux memory J_E, below), each with the
+column `u` (the asymptotically inertial retarded time) and `l{l}m{m}_re`, `l{l}m{m}_im` for every mode, and the
+balance-law report as attributes `memory.*`. `roemer cce memory CCE.h5` computes the memory and the report from an
+existing output (with `--out`, it writes the output with the series `memory` added).
 
 CCE is post-processing on the processor: each null hypersurface holds a few hundred angular points times a dozen
 radial ones, so a binary's worth of data takes minutes. No GPU is needed or used.
@@ -79,6 +83,34 @@ The time coordinate u of the output starts at the Cauchy time of the first hyper
 of the first hypersurface (the angular coordinates are those of the Cauchy evolution there). Comparing with
 another code's waveform therefore needs the usual time and phase alignment (and, for precise work, a BMS frame
 fixing).
+
+## The memory and the balance law
+
+The displacement memory is in h itself, and the news gives an independent prediction of it: the energy-flux term of
+the BMS balance law for the strain (Mitman et al. 2021, arXiv:2011.01309, eqs. 13–15a),
+
+J_E,lm(u) = (1/√((l − 1) l (l + 1) (l + 2))) ∫ du ∮ |N|² Ȳ_lm dΩ,
+
+the spin-0 projection of |N|², integrated in u from the output's first time. `roemer cce` writes it for every mode up
+to `--l-out` (the series `memory`; |N|² is formed on a grid on which the projection is exact for the modes written).
+The balance law says h = J_E + the terms of the angular-momentum flux and of the frame, which are small for the
+growth of h₂₀ across a merger: for the reference SXS:BBH_ExtCCE:0001 the growths agree within 1.1 %.
+
+After the extraction `roemer cce` prints, and stores as attributes, three growths over the window [−50, +80] M about
+the peak of |N₂₂| (each the mean over [+70, +80] M minus the mean over [−50, −40] M of the linear interpolant):
+
+| Attribute | Meaning |
+|---|---|
+| `memory.dh20` | Δh₂₀, the memory in the strain |
+| `memory.d_int_news20` | Δ∫N₂₀ du: equal to Δh₂₀ if strain and news are consistent (N = ∂_u h mode by mode) |
+| `memory.d_je20` | ΔJ_E,₂₀, the balance law's prediction from the news of every mode |
+| `memory.strain_against_news` | (Δh₂₀ − Δ∫N₂₀ du)/Δh₂₀ |
+| `memory.balance_residual` | (Δh₂₀ − ΔJ_E,₂₀)/ΔJ_E,₂₀ |
+| `memory.news_peak`, `memory.mass` | the window's origin and unit |
+
+If the output does not cover the window, the series is written and the report is left out. The memory's absolute
+value is not given: a run that starts late misses the memory built up before (and the strain's constant is set by the
+BMS frame of the first hypersurface); its growth across the window is what the report measures.
 
 ## The method
 
@@ -122,6 +154,9 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 | Puncture worldtube (M = 0.5, r = 6) | Bondi radius = areal radius r(1 + M/2r)² | 1.6e-5 → 1.4e-6 as the spacing halves |
 | Bouncing black hole (Moxon et al. 2023 Sec. V; A = 2, R = 20, P = 40, three periods) | no news | max \|N\| 2.0e-6 |
 | Schwarzschild 0.5M off the worldtube's centre (R = 10M) | h settles | \|h\| changes 0.09 % over [80, 100] M |
+| Angular derivatives at constant Bondi radius, F = r⁻ⁿ g with an angle-dependent worldtube radius | ð…F = r⁻ⁿ ð…g | 1e-12 relative (spin 0 and 2, first and second derivatives) |
+| Energy-flux memory of a constant news N = c ₋₂Y₂₂ | J_E,₂₀ = \|c\|² (4/7)√(5/16π) u/√24, J_E,₄₀ = \|c\|² u/(84√π √360) | 1e-14 |
+| Balance law on an excerpt of SXS:BBH_ExtCCE:0001 (Lev5, R0292; l ≤ 8) | ΔJ_E,₂₀ = 0.06234, residual −1.1 % (from the full reference) | 0.062405, −1.12 % about the strain peak; 0.062008, −1.21 % about the news peak |
 
 ## The gate run against the catalogue
 

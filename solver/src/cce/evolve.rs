@@ -506,7 +506,7 @@ impl<'a> Cce<'a> {
 
     /// One classical Runge–Kutta step; returns the values at null infinity at the step's start.
     pub fn step(&mut self) -> Result<ScriSample, String> {
-        let dt = self.params.dt.min(self.params.t_end - self.t);
+        let dt = step_size(self.t, self.params.t_end, self.params.dt);
         let s0 = self.state.clone();
         let add = |s: &State, d: &Deriv, f: f64| State {
             j: s.j.iter().zip(&d.j).map(|(a, b)| *a + *b * f).collect(),
@@ -541,7 +541,8 @@ impl<'a> Cce<'a> {
                 *v = w.re;
             }
         }
-        self.t += dt;
+        // the last step ends at t_end exactly (no rounding sliver left for another step)
+        self.t = if dt == self.params.t_end - self.t { self.params.t_end } else { self.t + dt };
         Ok(sample.expect("asked for the values at null infinity"))
     }
 
@@ -553,12 +554,21 @@ impl<'a> Cce<'a> {
     /// Evolve to `t_end`, returning the values at null infinity at every step (and at the end).
     pub fn run(&mut self) -> Result<Vec<ScriSample>, String> {
         let mut out = Vec::new();
-        while self.t < self.params.t_end - 1e-12 {
+        while self.t < self.params.t_end - 1e-6 * self.params.dt {
             out.push(self.step()?);
         }
         out.push(self.sample()?);
         Ok(out)
     }
+}
+
+/// The step from `t` towards `t_end`: `dt`, or the rest when it is at most `dt` (1 + 1e-6). Without the tolerance the
+/// time accumulated by repeated addition of `dt` can fall short of `t_end` by a rounding error (1e-12 after 1000 steps
+/// of 0.2), and a last step of that size gave two samples at almost the same time, which spoiled the output's
+/// interpolation at its end.
+pub fn step_size(t: f64, t_end: f64, dt: f64) -> f64 {
+    let rest = t_end - t;
+    if rest <= dt * (1.0 + 1e-6) { rest } else { dt }
 }
 
 /// The (l, m) modes (2 ≤ l ≤ `l_out`) of h, N and Ψ₄ at null infinity on a uniform grid of the inertial retarded time.

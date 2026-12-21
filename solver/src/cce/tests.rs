@@ -838,8 +838,8 @@ fn binary_scri_consistency() {
     let na = g.size();
     let du = 0.2;
     let modes = [(2usize, 0i64), (4, 0), (6, 0), (2, 2)];
-    let windows = [(40.0, 80.0), (80.0, 120.0), (120.0, t_end - 2.0)];
-    let mut acc = vec![[[C64::ZERO; 4]; 2]; windows.len()];
+    let windows = [(40.0, 80.0), (80.0, 120.0), (120.0, t_end - 2.0), (80.0, 150.0)];
+    let mut acc = vec![[[C64::ZERO; 4]; 3]; windows.len()];
     let mut cnt = vec![0usize; windows.len()];
     for i in 2..samples.len().saturating_sub(3) {
         let s = &samples[i];
@@ -850,6 +850,16 @@ fn binary_scri_consistency() {
         let e2b: Vec<C64> = s.du_inertial.iter().map(|&e| C64::real(e)).collect();
         let ee2b = g.eths(0, &[1, 1], &e2b);
         let m1: Vec<C64> = (0..na).map(|q| s.news[q] - dh[q] / s.du_inertial[q]).collect();
+        // the split: J⁽¹⁾ = conj(h) − ððů at the samples; its part of the mismatch, N − conj(ðð-part) − e^{−2β} ∂_û conj(J⁽¹⁾)
+        let j1 = |k: usize| -> Vec<C64> {
+            let ee = g.eths(0, &[1, 1], &samples[k].u_inertial.iter().map(|&v| C64::real(v)).collect::<Vec<_>>());
+            (0..na).map(|q| samples[k].strain[q].conj() - ee[q]).collect()
+        };
+        let (jm2, jm1, jp1, jp2) = (j1(i - 2), j1(i - 1), j1(i + 1), j1(i + 2));
+        let mj: Vec<C64> = (0..na)
+            .map(|q| s.news[q] - (eeb[q] * 2.0 + eb[q] * eb[q] * 4.0).conj() - ((jm2[q] - jm1[q] * 8.0 + jp1[q] * 8.0 - jp2[q]) / (12.0 * du)).conj() / s.du_inertial[q])
+            .collect();
+        let aj = g.forward(-2, &mj);
         let m2: Vec<C64> = (0..na).map(|q| m1[q] - (eeb[q] * 2.0 + eb[q] * eb[q] * 4.0).conj() + (ee2b[q] / e2b[q]).conj()).collect();
         let (a1, a2) = (g.forward(-2, &m1), g.forward(-2, &m2));
         for (w, &(lo, hi)) in windows.iter().enumerate() {
@@ -857,6 +867,7 @@ fn binary_scri_consistency() {
                 for (k, &(l, m)) in modes.iter().enumerate() {
                     acc[w][0][k] += a1[mode_index(l, m)];
                     acc[w][1][k] += a2[mode_index(l, m)];
+                    acc[w][2][k] += aj[mode_index(l, m)];
                 }
                 cnt[w] += 1;
             }
@@ -865,6 +876,115 @@ fn binary_scri_consistency() {
     for (w, &(lo, hi)) in windows.iter().enumerate() {
         let n = cnt[w].max(1) as f64;
         let f = |v: &[C64; 4]| v.iter().zip(&modes).map(|(c, (l, m))| format!("({l},{m}) {:+.2e}{:+.2e}i", c.re / n, c.im / n)).collect::<Vec<_>>().join(", ");
-        println!("û in [{lo}, {hi}): N − ∂_ů h: {}\n                  with e^-2β ðð e^2β: {}", f(&acc[w][0]), f(&acc[w][1]));
+        println!("û in [{lo}, {hi}): N − ∂_ů h: {}\n                  with e^-2β ðð e^2β: {}\n                  J⁽¹⁾ part: {}", f(&acc[w][0]), f(&acc[w][1]), f(&acc[w][2]));
     }
+}
+
+/// The evolution ends at `t_end` exactly with no last step of rounding size (plan_memory.md step 1): accumulating
+/// du = 0.1 for 930 steps falls 1e-12 short of 93, which before 21 Dec 2026 gave a 931st step of that size and two
+/// samples at almost the same time, spoiling the output's interpolation at its end (as in the gate's extractions to
+/// u = 250 and 320.2 with du = 0.2).
+#[test]
+fn the_last_step_ends_at_t_end() {
+    for (dt, t_end) in [(0.1, 93.0), (0.2, 250.0), (0.2, 320.2), (0.2, 120.0)] {
+        let (mut t, mut n) = (0.0f64, 0usize);
+        while t < t_end - 1e-6 * dt {
+            let d = super::evolve::step_size(t, t_end, dt);
+            t = if d == t_end - t { t_end } else { t + d };
+            n += 1;
+        }
+        assert_eq!((n, t), ((t_end / dt).round() as usize, t_end), "du = {dt} to {t_end}");
+    }
+    let src = AnalyticWorldtube { radius: 10.0, metric: schwarzschild(1.0, 0.0), t_range: (0.0, 94.0), fd: 0.01 };
+    let mut cce = Cce::new(CceParams::new(4, 4, 0.1, 0.0, 93.0), &src).unwrap();
+    let samples = cce.run().unwrap();
+    let gap = samples.windows(2).map(|w| w[1].u - w[0].u).fold(f64::MAX, f64::min);
+    assert_eq!(samples.len(), 931, "930 steps and the final sample");
+    assert!(gap > 0.099 && cce.time() == 93.0, "smallest step {gap:e}, end {}", cce.time());
+}
+
+/// The energy-flux memory on a known answer: a constant news N = c ₋₂Y₂₂ has |N|² = |c|² (5/64π)(1 + cos θ)⁴, whose
+/// projections onto Y₂₀ and Y₄₀ are |c|² (4/7)√(5/16π) and |c|²/(84√π); so J_E,₂₀ = |c|² (4/7)√(5/16π) u/√24 and
+/// J_E,₄₀ = |c|² u/(84√π √360), and every m ≠ 0 mode vanishes.
+#[test]
+fn energy_flux_memory_of_a_single_mode() {
+    use super::memory::energy_flux_memory;
+    let c = C64::new(0.3, -0.4);
+    let modes = super::evolve::mode_list(4);
+    let u: Vec<f64> = (0..11).map(|i| i as f64 * 0.5).collect();
+    let news: Vec<Vec<C64>> = u.iter().map(|_| modes.iter().map(|&lm| if lm == (2, 2) { c } else { C64::ZERO }).collect()).collect();
+    let je = energy_flux_memory(&u, &news, 4, 4);
+    let pi = std::f64::consts::PI;
+    let (k20, k40) = (modes.iter().position(|&x| x == (2, 0)).unwrap(), modes.iter().position(|&x| x == (4, 0)).unwrap());
+    let last = je.last().unwrap();
+    let e20 = c.norm_sqr() * 4.0 / 7.0 * (5.0 / (16.0 * pi)).sqrt() * 5.0 / 24f64.sqrt();
+    let e40 = c.norm_sqr() / (84.0 * pi.sqrt()) * 5.0 / 360f64.sqrt();
+    assert!((last[k20] - C64::real(e20)).abs() < 1e-14 && (last[k40] - C64::real(e40)).abs() < 1e-14, "{:?} {e20} {:?} {e40}", last[k20], last[k40]);
+    for (k, &(_, m)) in modes.iter().enumerate() {
+        if m != 0 {
+            assert!(last[k].abs() < 1e-15, "mode {:?}: {:?}", modes[k], last[k]);
+        }
+    }
+}
+
+/// The balance-law report reproduces the reference's numbers (plan_memory.md step 2) on an excerpt of
+/// SXS:BBH_ExtCCE:0001 (Lev5, R0292; even m, l ≤ 8, every 0.5 M; `solver/tests/fixtures/
+/// sxs_extcce0001_memory_excerpt.csv`): about the (2,2) strain peak ΔJ_E,₂₀ = 0.06234 and the residual
+/// (Δh₂₀ − ΔJ_E,₂₀)/ΔJ_E,₂₀ = −1.1 % (the numbers computed from the full reference on its own 0.05 M grid with means of the
+/// samples); with this report's window means of the interpolant 0.062405 and −1.116 %. About the news peak, the window of
+/// the memory marks: 0.062008 and −1.21 %; there h and ∫N agree to 1e-4 (the reference's h and N are consistent).
+#[test]
+fn balance_report_reproduces_the_reference() {
+    use super::memory::*;
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/sxs_extcce0001_memory_excerpt.csv")).unwrap();
+    let mut lines = text.lines().filter(|l| !l.starts_with('#'));
+    let header: Vec<&str> = lines.next().unwrap().split(',').collect();
+    let rows: Vec<Vec<f64>> = lines.map(|l| l.split(',').map(|x| x.parse().unwrap()).collect()).collect();
+    let col = |name: &str| header.iter().position(|h| *h == name).unwrap_or_else(|| panic!("column {name}"));
+    let modes = super::evolve::mode_list(8);
+    let u: Vec<f64> = rows.iter().map(|r| r[0]).collect();
+    let news: Vec<Vec<C64>> = rows
+        .iter()
+        .map(|r| modes.iter().map(|&(l, m)| if m % 2 == 0 { C64::new(r[col(&format!("N_l{l}m{m}_re"))], r[col(&format!("N_l{l}m{m}_im"))]) } else { C64::ZERO }).collect())
+        .collect();
+    let je = energy_flux_memory(&u, &news, 8, 2);
+    let k20 = modes.iter().position(|&x| x == (2, 0)).unwrap();
+    let k22 = modes.iter().position(|&x| x == (2, 2)).unwrap();
+    let je20: Vec<f64> = je.iter().map(|v| v[k20].re).collect();
+    let h20: Vec<f64> = rows.iter().map(|r| r[col("h20_re")]).collect();
+    let n20: Vec<f64> = news.iter().map(|v| v[k20].re).collect();
+    let h22: Vec<C64> = rows.iter().map(|r| C64::new(r[col("h22_re")], r[col("h22_im")])).collect();
+    let n22: Vec<C64> = news.iter().map(|v| v[k22]).collect();
+    let at_strain = balance_report_at(&u, &h20, &n20, &je20, peak_time(&u, &h22, 4.0), 1.0).unwrap();
+    let at_news = balance_report(&u, &h20, &n20, &je20, &n22, 1.0).unwrap();
+    for (name, r) in [("strain peak", at_strain), ("news peak", at_news)] {
+        println!("about the {name} ({:+.3} M): Δh20 {:.6}, Δ∫N20 {:.6}, ΔJ_E,20 {:.6}; h against N {:+.3e}, balance residual {:+.4} %", r.peak, r.dh20, r.d_int_news20, r.d_je20, r.strain_against_news(), 100.0 * r.balance_residual());
+    }
+    assert!((at_strain.d_je20 / 0.06234 - 1.0).abs() < 2e-3 && (at_strain.d_je20 / 0.062405 - 1.0).abs() < 2e-4, "ΔJ_E,20 {}", at_strain.d_je20);
+    assert!((at_strain.balance_residual() + 0.0112).abs() < 5e-4, "residual {}", at_strain.balance_residual());
+    assert!((at_news.d_je20 / 0.062008 - 1.0).abs() < 2e-4 && (at_news.balance_residual() + 0.0121).abs() < 5e-4, "{at_news:?}");
+    assert!(at_news.strain_against_news().abs() < 1e-4, "{at_news:?}");
+}
+
+/// `roemer cce` writes the energy-flux memory (series `memory`, the columns of `strain`), and `roemer cce memory` on its
+/// output computes the same series again from the news.
+#[test]
+fn roemer_cce_writes_the_memory() {
+    let dir = std::env::temp_dir().join(format!("nr_cce_mem_{}", std::process::id()));
+    let input = teukolsky_record(1e-3, &dir);
+    let out = dir.join("out.h5");
+    let args: Vec<String> = [input.to_str().unwrap(), "--l-max", "8", "--radial", "8", "--dt", "0.1", "--l-out", "4", "--t-end", "2", "--out", out.to_str().unwrap()].iter().map(|s| s.to_string()).collect();
+    super::cli::run(&args).unwrap();
+    let a = crate::run::output::RunOutput::read(&out).unwrap();
+    let (mem, strain) = (a.series("memory").unwrap(), a.series("strain").unwrap());
+    assert_eq!((&mem.columns, mem.rows.len()), (&strain.columns, strain.rows.len()));
+    let again = dir.join("again.h5");
+    super::cli::run(&["memory".to_string(), out.to_str().unwrap().to_string(), "--out".to_string(), again.to_str().unwrap().to_string()]).unwrap();
+    let b = crate::run::output::RunOutput::read(&again).unwrap();
+    let m2 = b.series("memory").unwrap();
+    assert!(mem.rows.iter().zip(&m2.rows).all(|(x, y)| x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits())));
+    // the Teukolsky wave's (2,0) news gives J_E,20 < 0 (|₋₂Y₂₀|² ∝ sin⁴θ projects negatively onto Y₂₀)
+    let k = mem.columns.iter().position(|c| c == "l2m0_re").unwrap();
+    assert!(mem.rows.last().unwrap()[k] < 0.0 && mem.rows[0][k] == 0.0, "J_E,20 {} … {}", mem.rows[0][k], mem.rows.last().unwrap()[k]);
+    let _ = std::fs::remove_dir_all(&dir);
 }
