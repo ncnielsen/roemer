@@ -43,7 +43,7 @@ The software is six crates. Most programs need only the core, or `roemer`, which
 | `numerical-relativity-cluster` | `roemer cluster`: independent runs on several machines over SSH | `main_with` | [docs.rs](https://docs.rs/numerical-relativity-cluster) |
 | `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `numerical_relativity::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
 
-The program's commands (their options are in the documentation of `roemer::cli`):
+The program's commands (`roemer` with no arguments shows their options, as does the documentation of `roemer::cli`):
 
 | Command | What it does |
 |---|---|
