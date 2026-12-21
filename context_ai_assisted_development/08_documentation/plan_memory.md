@@ -176,3 +176,37 @@ it ends before +80 M after the news peak, so no balance-law report and no marks;
 Compared with the stage 0 outputs of the old code (check_default_r30.h5): **prediction:** h20 − ∫N20 du by u = 250 falls
 from +0.021 to below 5e-4 at r = 30; the slow growth of h40 and h60 (and the constant N40, N60 after the merger) is
 reduced by at least half (part of it came from ∂_û R̂/R̂ in H's evolution, not only in the news), but not removed.
+
+### Stage 0 re-extraction with the fixed code: results
+h20 − ∫N20 du stays below 5e-5 to u = 250 at both radii (was +0.021 at r = 30 with the stage 0 output; +0.0098 by
+u = 300 in stage A): **the M0 inconsistency is fixed** (prediction: below 5e-4). Averaged over 30 M windows, N and dh/du
+now agree to 1e-6 … 4e-6 in (2,0), (4,0), (6,0), against differences of 3e-5 … 3e-4 in stage A.
+
+**The slow m = 0 drift itself remains, and my prediction (reduced by at least half) was wrong.** Compared with stage A
+(the code before the fix, the longer record of the same set-up) at r = 30, u in [230, 260]: h40 0.076 (stage A 0.072),
+h60 −0.185 (−0.182), N60 −1.1e-3 (−1.5e-3), N40 +5e-4 (+1.1e-3); h20 −0.032 (−0.030). Against the older stage 0
+output (check_default_r30.h5, an earlier code) the drift was larger (h40 0.44), which misled the first comparison.
+r = 50: h40 −0.045, h60 −0.012 (stage A −0.048, −0.012).
+
+### Conclusion of step 1 (for the Author)
+1. **Cause of the M0 failure found and fixed** (a defect of the characteristic code, not of the record): the filter of
+   the angular coordinates and of the inertial time against a news formula that assumed them unfiltered, and the
+   aliasing of the product rule in the news' angular term. Known-answer test `strain_and_news_are_consistent` fails
+   before (4.6e-5 of |N| = 0.12) and passes after (1.7e-8); on the binary the per-point mismatch fell by four orders.
+   On the stage A outputs (old code) M0 was 9.9 % (r = 30) and 0.39 % (r = 50); the new extraction should give M0
+   well below 1 % at both radii.
+2. **Not fixed: a slow, worldtube-dependent drift in the even-l, m = 0 modes** (h and N alike; at r = 30 about ten
+   times r = 50 in h60), absent from every known-answer test (Kerr with a = 0.7 included: there h and N settle after
+   a first-hypersurface transient). Its dependence on the worldtube radius points at the Cauchy data on the r = 30
+   sphere rather than at the characteristic evolution, but that is not shown. It is the likely reason that at r = 30
+   the balance law fails (M1: stage A −12.3 %; h20 changes little with the fix, so M1 at r = 30 will probably still
+   fail) while r = 50 passes (−4.3 %). By the plan, 0.12 would then claim memory from r = 50 only and say why.
+3. Also found and fixed on the way: the sign of the (1 − y)² term of the second angular derivatives at constant Bondi
+   radius (test `angular_derivatives_at_constant_bondi_radius`, fails before at 5e-3 … 1.4e-2), and the last step's
+   rounding sliver (test `the_last_step_ends_at_t_end`; before, du 0.1 to 93 took 931 steps, the last of 1e-12).
+
+### Observations for the judging run (not marks)
+- J_E,20 at r = 50 (stage A) changes from 0.0615 (l ≤ 6) to 0.0589 (l ≤ 8): our l = 7, 8 news is noisy at r = 50
+  (as noted before), and M2 at r = 50 sits at the edge (0.950 on stage A). The plan judges with l ≤ 8 and reports l ≤ 4.
+- The (2,0) news ringdown fit (reported only) gives 0.404 for the reference (Pollney & Reisswig 0.3940, +2.5 %); on our
+  stage A outputs the fit does not converge to the QNM (the drift and noise dominate N20 after +10 M).
