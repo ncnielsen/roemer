@@ -97,6 +97,8 @@ mod guide_examples {
     mod boson_stars {}
     #[doc = include_str!("../../docs/guide/src/proca-stars.md")]
     mod proca_stars {}
+    #[doc = include_str!("../../docs/guide/src/hyperboloidal.md")]
+    mod hyperboloidal {}
     #[doc = include_str!("../../docs/guide/src/initial-data.md")]
     mod initial_data {}
     #[doc = include_str!("../../docs/guide/src/library.md")]

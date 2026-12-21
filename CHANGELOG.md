@@ -80,6 +80,10 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
 ## [Unreleased]
 
 ### Added
+- **Hyperboloidal slices, experimental** (roadmap 7j, `spacetime::hyperboloidal`): the spherically symmetric wave
+  equation in flat spacetime on slices that reach future null infinity, where the wave is read off directly. Known
+  answer: fourth-order convergence to the exact wave at null infinity. Processor only, no run file; not coupled to
+  Einstein's equations. Guide chapter "Hyperboloidal slices (experimental)".
 - Cosmology: the observer `fields` for cosmological runs: the density contrast `delta`, the gravitational waves
   `hTT_xx` … `hTT_zz` (the transverse-traceless part of the metric perturbation), `rho`, `alpha`, `chi` and `K`, on a plane or
   in the volume, as XDMF and HDF5 files (`spacetime::cosmology::fields`). Processor and GPU write the same files byte
