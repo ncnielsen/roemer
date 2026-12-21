@@ -423,3 +423,21 @@ than 2 % of its change over [0, 20], and max |h| changes over [80, 100] by less 
 round-off and not the scheme's order: the settling is set by the decay of the first hypersurface's gauge transient
 (an e-fold in about 10–12 M from the instrumentation), so by u = 80–100 its rate should be below 1 % of the initial
 one. Prediction: pass. If it fails, the off-centre case is a real defect and the search goes on in the boundary terms.
+
+### Test result (01:05) and the next candidate
+
+`off_centre_schwarzschild_settles` **fails** its mark: the l ≥ 2 part of ů − û changes by 5.75e-2 over [0, 20] and
+2.82e-3 over [80, 100] (4.9 %, mark 2 %); the |h| part of the check measured nothing at u = 99 (the output's
+inertial-time grid ends before 99: a slip in the test, not a result). A longer diagnostic run (300 M) shows why: the
+l ≥ 2 change per 20 M falls to 2.4e-3 at u ≈ 70 and then **grows again**, steadily (6.4e-3 per 20 M at u = 290), and
+|h| grows from 0.27 (u = 80) to 0.63 (u = 280); the l = 1 part grows linearly throughout (1.0 per 20 M: a frame boost
+∝ M d/R²). At R = 20 the same falls to a floor of 6e-5 per 20 M that creeps up slowly, |h| 0.054 → 0.055. So the
+frame's l = 1 boost is real and constant, but its second-order consequences grow, which for a boosted Schwarzschild
+(zero shear) must not happen: a real defect after all, strongest when the boost is large (small R, large d).
+
+Candidate found in SpECTRE's source, which differs from ours: `GaugeTransformBoundaryData.hpp` lines 688–697
+(`GaugeUpdateAngularFromCartesian`) renormalise the evolved Cartesian coordinates x^i to the unit sphere every time
+the angles are computed; Roemer evolves x^i without renormalising (it normalises only a copy for the Jacobian) and
+takes ð x^i of the unnormalised vectors for ∂_u x^i, so |x| drifts and the flow speed with it.
+**Prediction:** renormalising x^i after every step makes the late l ≥ 2 change per 20 M fall monotonically (no
+regrowth) at R = 10 and |h| stop growing (change below 2 % over [80, 100] and over [260, 280]).

@@ -504,37 +504,72 @@ fn off_centre_schwarzschild_in_a_rotating_frame_stays_bounded() {
     assert!(!(late0 < 10.0 * late), "the first version's runaway is not reproduced: {late0:e} against {late:e}");
 }
 
-/// Diagnosis of the open defect (plan_cce_gate.md, section 9): a static Schwarzschild black hole off the worldtube's
-/// centre by d gives the inertial time a direction-dependent rate (the spread of ů − û grows linearly), ∝ M d/R² and
-/// independent of l_max and of the radial points; in a stationary spacetime it must stay constant. Prints the spread,
-/// |h| and |ð²ů| at u = 20 and 40. Ignored: a diagnostic, not yet a test with a pass mark.
+/// A static Schwarzschild black hole off the worldtube's centre (d = 0.5M, R = 10M): a stationary spacetime, so the
+/// frame the characteristic evolution settles into must be stationary too. The first hypersurface's cut at I⁺ is
+/// aberrated and supertranslated by the off-centre mass (∝ M d/R²); the l = 1 part of ů − û may grow linearly (a
+/// constant boost, which ð² removes from h), but the l ≥ 2 part, and with it ð²ů and h, must settle to constants as
+/// the gauge transient dies (plan_cce_gate.md section 10; the pass mark was fixed before the test was first run).
 #[test]
-#[ignore]
-fn off_centre_inertial_time_rate() {
-    for (off, rad, lm, nr) in [(0.5, 10.0, 10usize, 8usize), (0.5, 10.0, 16, 12), (0.5, 20.0, 10, 8), (0.5, 40.0, 10, 8), (1.0, 20.0, 10, 8)] {
-        let base = schwarzschild(1.0, 0.0);
-        let metric: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - off, x[1], x[2]]));
-        let src = AnalyticWorldtube { radius: rad, metric, t_range: (0.0, 45.0), fd: 0.01 };
-        let mut cce = Cce::new(CceParams::new(lm, nr, 0.5, 0.0, 40.0), &src).unwrap();
-        let samples = cce.run().unwrap();
-        for k in [40usize, 80] {
-            let s = &samples[k];
-            let uin: Vec<C64> = s.u_inertial.iter().map(|&v| C64::real(v)).collect();
-            let e2 = cce.grid.eths(0, &[1, 1], &uin);
-            let (lo, hi) = s.u_inertial.iter().fold((f64::MAX, f64::MIN), |(l, h), &v| (l.min(v), h.max(v)));
-            let hmax = s.strain.iter().map(|c| c.abs()).fold(0.0, f64::max);
-            let emax = e2.iter().map(|c| c.abs()).fold(0.0, f64::max);
-            println!("off {off} R {rad} l {lm} N {nr} u = {:.1}: u_in − u {:.4} … {:.4}; max |h| at points {hmax:.3e}; max |ð²u_in| {emax:.3e}", s.u, lo - s.u, hi - s.u);
+fn off_centre_schwarzschild_settles() {
+    let base = schwarzschild(1.0, 0.0);
+    let metric: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - 0.5, x[1], x[2]]));
+    let src = AnalyticWorldtube { radius: 10.0, metric, t_range: (0.0, 105.0), fd: 0.01 };
+    let mut cce = Cce::new(CceParams::new(10, 8, 0.5, 0.0, 100.0), &src).unwrap();
+    let samples = cce.run().unwrap();
+    let g = &cce.grid;
+    let parts = |k: usize| {
+        let s = &samples[k];
+        let a = g.forward(0, &s.u_inertial.iter().map(|&v| C64::real(v - s.u)).collect::<Vec<_>>());
+        let mut v = vec![C64::ZERO; a.len()];
+        for l in 2..=g.l_max {
+            for m in -(l as i64)..=l as i64 {
+                v[mode_index(l, m)] = a[mode_index(l, m)];
+            }
         }
-    }
+        (s.u, v)
+    };
+    let at = |u: f64| samples.iter().position(|s| (s.u - u).abs() < 1e-9).unwrap();
+    let change = |u0: f64, u1: f64| {
+        let (a, b) = (parts(at(u0)).1, parts(at(u1)).1);
+        a.iter().zip(&b).map(|(x, y)| (*x - *y).norm_sqr()).sum::<f64>().sqrt()
+    };
+    let (early, late) = (change(0.0, 20.0), change(80.0, 100.0));
+    let m = scri_modes(g, &samples, 0.5, 4, 8);
+    let hmax = |u0: f64| m.u.iter().zip(&m.strain).filter(|(u, _)| (**u - u0).abs() < 0.26).map(|(_, v)| v.iter().map(|c| c.norm_sqr()).sum::<f64>().sqrt()).fold(0.0, f64::max);
+    let (h80, h99) = (hmax(80.0), hmax(99.0));
+    println!("off-centre Schwarzschild: l ≥ 2 part of ů − û changes by {early:.3e} over [0, 20], {late:.3e} over [80, 100]; |h| {h80:.4e} at u = 80, {h99:.4e} at u = 99");
+    assert!(late < 0.02 * early, "the l ≥ 2 part of the inertial time does not settle: {early:e} → {late:e}");
+    assert!((h99 - h80).abs() < 0.02 * h99, "h does not settle: {h80:e} → {h99:e}");
 }
 
 #[test]
 #[ignore]
-fn scratch_dbg_off_centre() {
+fn scratch_settle_long() {
+    for (off, rad, nx) in [(0.5, 10.0, false), (0.5, 10.0, true), (0.5, 20.0, true)] {
     let base = schwarzschild(1.0, 0.0);
-    let metric: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - 0.5, x[1], x[2]]));
-    let src = AnalyticWorldtube { radius: 10.0, metric, t_range: (0.0, 45.0), fd: 0.01 };
-    let mut cce = Cce::new(CceParams::new(10, 8, 0.5, 0.0, 30.0), &src).unwrap();
-    cce.run().unwrap();
+    let metric: Box<super::worldtube::AdmFn> = Box::new(move |t, x| base(t, [x[0] - off, x[1], x[2]]));
+    let src = AnalyticWorldtube { radius: rad, metric, t_range: (0.0, 305.0), fd: 0.01 };
+    let mut p = CceParams::new(10, 8, 0.5, 0.0, 300.0);
+    p.normalise_x = nx;
+    let mut cce = Cce::new(p, &src).unwrap();
+    let samples = cce.run().unwrap();
+    let g = &cce.grid;
+    let part = |k: usize, lo: usize, hi: usize| {
+        let s = &samples[k];
+        let a = g.forward(0, &s.u_inertial.iter().map(|&v| C64::real(v - s.u)).collect::<Vec<_>>());
+        let mut v = vec![C64::ZERO; a.len()];
+        for l in lo..=hi { for m in -(l as i64)..=l as i64 { v[mode_index(l, m)] = a[mode_index(l, m)]; } }
+        v
+    };
+    let m = scri_modes(g, &samples, 0.5, 4, 8);
+    let mut line = format!("off {off} R {rad} normalise {nx}:");
+    for w in 0..15 {
+        let (k0, k1) = (w * 40, (w + 1) * 40);
+        let d = |lo, hi| part(k0, lo, hi).iter().zip(&part(k1, lo, hi)).map(|(x, y)| (*x - *y).norm_sqr()).sum::<f64>().sqrt();
+        let u1 = samples[k1].u;
+        let h = m.u.iter().zip(&m.strain).filter(|(u, _)| (**u - u1).abs() < 0.26).map(|(_, v)| v.iter().map(|c| c.norm_sqr()).sum::<f64>().sqrt()).fold(0.0, f64::max);
+        line += &format!(" [{:.0},{u1:.0}] l1 {:.1e} l2+ {:.1e} h {h:.3e};", samples[k0].u, d(1, 1), d(2, g.l_max));
+    }
+    println!("{line}");
+    }
 }
