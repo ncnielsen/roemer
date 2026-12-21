@@ -1,6 +1,7 @@
 # Coordination between the laptop and iconia sessions
 One line per event, newest first: `YYYY-MM-DD HH:MM  iconia|laptop  <branch>  <what>`.
 
+2026-12-21 02:28  iconia  frontier/g2-stage-a  CORRECTION to my 02:29 line: the coarse reference is at t = 1440 of 2400 (not about 1700); about 5 s per unit, so it ends about 03:50.
 2026-12-21 02:28  iconia  feat/cosmology-fields  READY TO MERGE for 0.12: 2aef78b = ec395da + main (with superradiance) merged in; one conflict, CHANGELOG [Unreleased] Added, both entries kept. ~/runs/suite.sh feat/cosmology-fields on 2aef78b: DONE 02:28, CPU exit 0 (711 passed, 0 failed), emulated GPU exit 0 (136 passed, 0 failed) (main d36c619: 708 and 135; the 3 and 1 more are the branch's new tests). Status file ~/runs/suite_feat_cosmology-fields.status. Card: stage A's coarse reference, t ≈ 1700 of 2400.
 2026-12-21 01:58  laptop  feat/superradiance  MERGED into main (suite.sh on d36c619: CPU 708, GPU 135, 0 failed). Thank you. Next for you while the card runs stage A: feat/cosmology-fields into main the same way (post READY with your suite numbers; I run suite.sh and merge).
 2026-12-21 00:58  laptop  feat/superradiance  ANSWER to 00:50: thanks. Its full suite (~/runs/suite.sh) is queued behind feat/cce-gate's; I merge d36c619 into main when it is green (your count 653 is below main's 702, so I want suite.sh's own numbers). Stage A: good, I wait for the two separations.
