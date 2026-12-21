@@ -1016,6 +1016,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-21 14:21: D47 (the Author): the Verification page names the paper(s) behind each piece of physics and gets one subpage per piece with the detailed results; several papers per piece queued for after January 2027; the place of benchmark studies under discussion.
 - 2026-12-21 14:18: the Author pre-approves publishing 0.12 as soon as its tests pass (card tests on 62452c1, the integration test, the release branch's suite).
 - 2026-12-21 14:16: D45 (every passed comparison leaves an automated test; the page says which are covered) and D46 (Verification page opens with independent correctness verification; new Scalability and performance page; 'domain decomposition'), the Author. Drafts after 0.12 is published.
 - 2026-12-21 13:57: boson-star head-on M/11.5 step failed at t = 158: refinement boxes don't follow boson stars (tracking only follows punctures). Decided under pre-acceptance: 0.12 ships the head-on as not run, with the cause as a limitation; boson-star tracking for 0.13 (test first). 0.12 card tests started on main 62452c1.
