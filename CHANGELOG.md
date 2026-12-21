@@ -6,10 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased — 0.12]
 
-Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.10 and 0.11 are published).
-
 ### Added
-- **Cauchy-characteristic extraction (roadmap 2m): waveforms at future null infinity.** The observer
+- **Cauchy-characteristic extraction: waveforms at future null infinity.** The observer
   `cce_worldtube` (keys `radius`, `l_max`, `centre`; on refinement boxes of vacuum spacetime and of stars) records the
   3+1 metric and its radial derivatives on a worldtube as spherical-harmonic coefficients; `roemer cce RUN.h5`
   runs the characteristic (Bondi–Sachs) evolution from the worldtube to null infinity and writes the strain h, the
@@ -111,11 +109,7 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   coordinates). Diagnostics (ignored tests): `kerr_diagnostic` (a = 0.7, R = 20: a first-hypersurface transient in
   (2,0), max |N| 7.7e-4, scaling as a², decaying with an e-folding time ∝ R; h and N consistent),
   `kerr_scri_consistency`, `binary_scri_consistency` (the stage 0 record at r = 30, per-point N − ∂_ů h).
-
-## [Unreleased]
-
-### Added
-- **Hyperboloidal slices, experimental** (roadmap 7j, `spacetime::hyperboloidal`): the spherically symmetric wave
+- **Hyperboloidal slices, experimental** (`spacetime::hyperboloidal`): the spherically symmetric wave
   equation in flat spacetime on slices that reach future null infinity, where the wave is read off directly. Known
   answer: fourth-order convergence to the exact wave at null infinity. Processor only, no run file; not coupled to
   Einstein's equations. Guide chapter "Hyperboloidal slices (experimental)".
