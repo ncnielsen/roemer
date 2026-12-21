@@ -5,6 +5,7 @@
 //! - [`schwarzschild`]: Schwarzschild in Kerr–Schild coordinates, optionally seen from a frame rotating with angular
 //!   velocity Ω about z (SpECTRE's "rotating Schwarzschild" test): no radiation, but nontrivial U and the angular
 //!   gauge transformation at null infinity; strain, news and Ψ₄ must vanish.
+//! - [`kerr`]: Kerr in Kerr–Schild coordinates: stationary, so no news and a constant strain.
 //! - [`teukolsky_outgoing`]: the outgoing even-parity ℓ = 2, m = 0 Teukolsky wave (Teukolsky 1982, Phys. Rev. D 26,
 //!   745; Barkett et al. eqs. 142–144) with F(u) = A e^{−u²/τ²}; at null infinity h = r(h₊ − i h×) =
 //!   ¾ sin²θ F⁽⁴⁾(u).
@@ -73,6 +74,29 @@ pub fn schwarzschild(m: f64, omega: f64) -> Box<AdmFn> {
             }
         }
         adm_from_4metric(&gp)
+    })
+}
+
+/// Kerr of mass `m` and spin `a` (along z) in Kerr–Schild coordinates: g = η + 2H l l with H = m r³/(r⁴ + a²z²),
+/// l = (1, (rx + ay)/(r² + a²), (ry − ax)/(r² + a²), z/r) and r the Boyer–Lindquist radius
+/// (r² = ½(ρ² − a²) + √(¼(ρ² − a²)² + a²z²)). Stationary, so there is no news and h at null infinity is constant
+/// (SpECTRE's analytic `KerrSchild` worldtube).
+pub fn kerr(m: f64, a: f64) -> Box<AdmFn> {
+    Box::new(move |_t, x| {
+        let rho2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+        let b = 0.5 * (rho2 - a * a);
+        let r2 = b + (b * b + a * a * x[2] * x[2]).sqrt();
+        let r = r2.sqrt();
+        let hh = m * r * r2 / (r2 * r2 + a * a * x[2] * x[2]);
+        let l4 = [1.0, (r * x[0] + a * x[1]) / (r2 + a * a), (r * x[1] - a * x[0]) / (r2 + a * a), x[2] / r];
+        let mut g = [[0.0; 4]; 4];
+        for i in 0..4 {
+            for j in 0..4 {
+                let eta = if i == j { if i == 0 { -1.0 } else { 1.0 } } else { 0.0 };
+                g[i][j] = eta + 2.0 * hh * l4[i] * l4[j];
+            }
+        }
+        adm_from_4metric(&g)
     })
 }
 

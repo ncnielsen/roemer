@@ -693,3 +693,32 @@ fn roemer_cce_uses_the_record_up_to_the_filter() {
     assert!(sa.rows.iter().zip(&sb.rows).all(|(x, y)| x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits())));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Diagnostic (plan_memory.md step 1, candidate A): Kerr in Kerr–Schild coordinates, M = 1, R = 20, a = 0 and 0.7:
+/// max |N| over u ≥ 20, the change of h20, h40, h60 over [40, 100], and N against dh/du in those modes. Prints only.
+#[test]
+#[ignore]
+fn kerr_diagnostic() {
+    let a_list: Vec<f64> = std::env::var("KERR_A").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.0, 0.7]);
+    let rad: f64 = std::env::var("KERR_R").ok().and_then(|v| v.parse().ok()).unwrap_or(20.0);
+    let (lmax, nr, dt, tend): (usize, usize, f64, f64) = (12, 12, 0.2, std::env::var("KERR_T").ok().and_then(|v| v.parse().ok()).unwrap_or(100.0));
+    for a in a_list {
+        let src = AnalyticWorldtube { radius: rad, metric: kerr(1.0, a), t_range: (0.0, tend + 5.0), fd: 0.01 };
+        let mut cce = Cce::new(CceParams::new(lmax, nr, dt, 0.0, tend), &src).unwrap();
+        let samples = cce.run().unwrap();
+        let m = scri_modes(&cce.grid, &samples, dt, 6, 8);
+        let modes = super::evolve::mode_list(6);
+        let k = |l: usize, mm: i64| modes.iter().position(|&x| x == (l, mm)).unwrap();
+        let nmax = m.u.iter().zip(&m.news).filter(|(u, _)| **u >= 20.0).flat_map(|(_, v)| v.iter().map(|c| c.abs())).fold(0.0, f64::max);
+        let at = |u0: f64| m.u.iter().position(|u| *u >= u0 - 1e-9).unwrap_or(m.u.len() - 1);
+        let (i0, i1) = (at(40.0), m.u.len() - 1);
+        print!("Kerr a = {a}, R = {rad}: max |N| (u ≥ 20) {nmax:.3e}; u {:.1} … {:.1}:", m.u[i0], m.u[i1]);
+        for l in [2usize, 4, 6] {
+            let kk = k(l, 0);
+            let dh = m.strain[i1][kk] - m.strain[i0][kk];
+            let int_n: C64 = (i0..i1).map(|i| (m.news[i][kk] + m.news[i + 1][kk]) * (0.5 * (m.u[i + 1] - m.u[i]))).fold(C64::ZERO, |s, x| s + x);
+            print!("  Δh{l}0 {:+.3e}, ∫N {:+.3e};", dh.re, int_n.re);
+        }
+        println!();
+    }
+}

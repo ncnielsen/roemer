@@ -53,3 +53,12 @@ M = 1, a = 0.7 along z, R = 20, l_max 12, 12 radial points, du 0.2, u = 0 … 10
 is above 1e-5 and h40 (or h20) changes linearly over [40, 100] by more than 1e-3, while a = 0 stays below both; if
 Kerr is clean (news < 1e-5, h constant within 1e-4) the spin is not the cause and the next candidates are the record at
 r = 30 (refinement level, Cauchy gauge) and the per-point time interpolation.
+
+### Candidate A result (05:58): Kerr is NOT clean
+a = 0: max |N| 2.5e-11, h constant to 4e-10. **a = 0.7: max |N| (u ≥ 20) 7.7e-4, Δh20 over [40, 100] −1.02e-2**
+(Δh40 1.2e-6). As predicted in kind (a spinning worldtube radiates spurious m = 0 news), but in (2,0), not (4,0). Here
+N and dh/du agree (∫N = Δh to 4 digits), so the Kerr defect is the spurious drift, not the h/N inconsistency.
+
+**Prediction for the variants (before the runs):** the spurious N20 is constant in time (a linear h20 drift, not a
+decaying transient: the same over [40, 100] and [100, 200]); it scales as a² (Kerr's quadrupole, the shape of the
+Kerr–Schild sphere) and falls with the worldtube radius at least as 1/R.
