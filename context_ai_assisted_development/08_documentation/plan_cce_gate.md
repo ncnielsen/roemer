@@ -630,3 +630,21 @@ against r = 50 news over the merger (worldtube independence of the news), and th
 with the wrong-parity modes removed, to bound the data's share; (3) only then stage A on our card (t_end 320, a
 longer record with the outer boundary's influence visible in r = 30 against 50). The raw-strain parts of the stage 0
 rule (late level, G4) may need the Author's decision on whether they can be met without a BMS frame fixing.
+
+## 13. Option (B) on the new stage 0 outputs, and the record's share (decided 21 Dec 2026). Predictions first
+
+Data: stage 0 after d776d14, start t = 0 (the gate's extraction), r = 30 and 50. Option (B) as section 6 states it:
+G1 on strains rebuilt from each side's (2,2) news by fixed-frequency integration (ω₀ = 0.067), aligned at their
+peaks, and the (2,2) news aligned at its own peak, both with G1's marks (≤ 1.0e-2 pass, > 2.3e-2 fail); G2 on the
+rebuilt strains; G3 on the rebuilt strain's ringdown (judged only if both records reach +45 M); G4 on the raw h₂₀;
+window [−50, T], provisional as before. Tool: `benchmarks/tools/cce_gate_b.py`.
+
+**Predictions (02:13, before the runs):** G1 passes at both radii (rebuilt strain about 1e-3, news about 1e-4, as
+before the fixes); G2 passes; G3 is not judged (r = 50 ends 41 M after the peak); G4 fails at r = 30 (0.35) and passes at
+r = 50 (0.92). So on (B) the provisional verdict is a fail on G4 at r = 30 only.
+
+The record's share: (i) the (2,2) news at r = 30 against r = 50, aligned at the peaks, window [−50, T]: about 1e-4
+(the evolution is not the limit); (ii) the record truncated to l ≤ 12 (`--l-record 12`) and (iii) the copy without
+wrong-parity modes, both from t = 0 at r = 30: the late |h22| level and G4 change by less than 10 %, so neither the
+record's high-l content nor its symmetry-violating content explains the r = 30 strain; the remaining suspects are
+the record's low-l content at r = 30 (junk, gauge, outer boundary) and the frame.
