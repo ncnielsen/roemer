@@ -328,3 +328,18 @@ radial points, du 0.1): that part of the prediction failed, and it is a separate
 
 Prediction before the run: l_max 20 with the record cut to l ≤ 14 gives the same h40, h60 as with the record ≤ 16
 within 2e-3 (the record's l = 15, 16 no longer matter once they lie below the filter, l_filter 18).
+
+### Step 2 result: the high-l news is in the record (Cauchy noise at ω ≈ 1.1), and no characteristic setting removes it
+The spurious news (l_max 20 output, u in [30, 118], r = 30) has no power below ω = 0.6: (8,0) peaks at ω = ±1.14, 100 %
+of its power in 0.6 < |ω| < 3; (6,0), (4,0), (6,6), (8,8) the same (ω 0.9 … 1.7), while (2,2) sits at 0.07 and 0.14.
+Nothing in a q = 1 inspiral oscillates at ω ≈ 1.1 (a period of 5.5 M) in l = 8, m = 0. The record has it: in the
+recorded modes (stage 0 record, both radii, detrended over [30, 118]) the part in 0.8 < ω < 1.8 is nearly all of the
+variation for every l ≥ 4: lapse (8,0) 4.3e-5 of 4.5e-5, (12,0) 8.2e-5 of 8.2e-5; γ_zz (8,0) 7.7e-5 of 8.0e-5; and the
+same at r = 50. Carried to null infinity this is about ωR δg ≈ 2e-3, and the news' ð̄ð̄ on the spin-0 β (√((l−1)l(l+1)
+(l+2)) = 71 at l = 8) brings it to 1e-2, as seen. It does not change with l_max (16, 20, 24), radial points (16) or du
+(0.1), as test N showed, and halves when the record is cut to l ≤ 6 (the lower modes' own noise remains). So the
+answer to step 2 is the record, not the filter, the radial points or the time step; no setting of the characteristic
+evolution removes it, and a low-pass in time would also cut the physical ringdown of the high modes (ω of l = 8 near
+2), so it would not be principled. It has to be removed at its source (the Cauchy evolution: likely a gauge or
+refinement-boundary oscillation; not studied here). Its effect on the memory is through |N|² in J_E (the l ≤ 6 → l ≤ 8
+change at r = 50).
