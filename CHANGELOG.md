@@ -76,7 +76,7 @@ Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.1
   `studies/orbiting-binary/results/cce/README.md`; tools `benchmarks/tools/cce_gate.py`,
   `cce_gate_diagnostics.py`, `sxs_to_npz.py`; stage run files `binary_r1_cce_long.toml`, `binary_r1m_cce.toml`,
   `binary_r1f_cce.toml`.
-- **Gravitational-wave memory from the news (plan `plan_memory.md`, D33 against Mitman et al. 2021,
+- **Gravitational-wave memory from the news, EXPERIMENTAL (validation failed: r = 30 balance law 17 % against 5 %, r = 50 memory 0.9498 against 0.95; studies/orbiting-binary/results/memory) (plan `plan_memory.md`, D33 against Mitman et al. 2021,
   arXiv:2011.01309).** `roemer cce` writes the energy-flux memory J_E,lm(u) = (1/√((l−1)l(l+1)(l+2))) ∫du ∮|N|²Ȳ_lm dΩ
   for every mode (series `memory`) and a balance-law report over [−50, +80] M about the (2,2) news peak: Δh₂₀,
   Δ∫N₂₀ du and ΔJ_E,₂₀ with the residuals of N = ∂_u h and of the energy-flux balance law (attributes `memory.*`,

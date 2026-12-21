@@ -86,6 +86,8 @@ fixing).
 
 ## The memory and the balance law
 
+*Experimental, not validated:* on the R1 binary the balance-law report misses its marks (the energy-flux balance law by 17 % at r = 30; the energy-flux memory 0.950 of SXS:BBH_ExtCCE:0001 at r = 50, mark 0.95); the even-l, m = 0 modes drift slowly, most at small worldtube radii. Results: `studies/orbiting-binary/results/memory/`.
+
 The displacement memory is in h itself, and the news gives an independent prediction of it: the energy-flux term of
 the BMS balance law for the strain (Mitman et al. 2021, arXiv:2011.01309, eqs. 13–15a),
 
