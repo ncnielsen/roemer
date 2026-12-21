@@ -147,3 +147,19 @@ grid (equal to 2ð̄ð̄β + 4(ð̄β)² in the continuum). Predictions: the per
 (2,0), (4,0), (6,0) (from −2.8e-5, +8.3e-5, −1.3e-4); a new known-answer test of the per-point consistency fails
 before and passes after; all CCE tests stay green (the stability test of section 9 included). Whether the binary's
 slow m = 0 drift in h and N itself goes away is not predicted: the judging extraction shows it.
+
+### First form of the fix: consistent, but unstable
+x^A and ů unfiltered, news' angular term e^{−2β} ð̄ð̄ e^{2β}: at r = 30 the per-point mismatch over [80, 150] falls to
++0.9e-6 (2,0), −1.9e-6 (4,0), −3.8e-6 (6,0) (97–98 % removed; the prediction "below 3e-6" holds for (2,0) and (4,0),
+not quite for (6,0)). **But `off_centre_schwarzschild_in_a_rotating_frame_stays_bounded` fails: not finite at u = 65.**
+The filter of x^A is needed for stability (my statement above that nothing freezes x^A's high modes was wrong), and
+the new consistency test still fails (2.2e-5 against 4.6e-5 before).
+
+### Second form (prediction before the runs)
+Keep x^A filtered, by filtering its velocity dx inside the right-hand side (so the state's actual velocity is the
+filtered one), and compute ∂_û R̂/R̂ along that actual motion: ∂_û ω̂ as the derivative of ω̂(x) along dx (central
+differences of the same Jacobian formula), and the change of R(n) as ∇R · ṅ with ∇R the gradient of R's spectral
+interpolant at n. ů stays unfiltered (it does not act back) and the news keeps e^{−2β} ð̄ð̄ e^{2β}. The formulas of
+the boundary values in U⁽⁰⁾ (W, H at the worldtube) are left as they are. **Prediction:** all CCE tests pass
+(the rotating off-centre case bounded again), `strain_and_news_are_consistent` passes (< 1e-6 of |N|), and the binary's
+per-point mismatch at r = 30 over [80, 150] is below 3e-6 in (2,0), (4,0), (6,0).
