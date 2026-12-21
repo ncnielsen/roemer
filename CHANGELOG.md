@@ -4,6 +4,31 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased — 0.13]
+
+### Changed
+- **Breaking: `roemer cce` evolves at l_max 20 by default (was 16)** (`cce::cli::DEFAULT_L_MAX`). At 16 the
+  characteristic evolution under-resolved a record of l_max 16: nonlinear products of the gauge fields reach beyond the
+  record's modes and grow at the filter's edge. On the R1 binary's record this was the slow drift of the even-l, m = 0
+  strain (h₆₀ −0.17 over 250 M at r = 30, h₄₀ +0.07), six to thirty times smaller at l_max 20 and converged with l_max 24
+  to u = 120 (plan_memory.md, 0.13). Outputs change; the time per hypersurface grows by about 1.3. With l_filter 18 the
+  whole record (l ≤ 16) is used.
+
+### Added
+- Test `deformed_worldtube_radiates_no_news`: Schwarzschild seen from radially deformed, slowly changing coordinates
+  (the l = 4 cubic harmonic and an l = 2, m = 0 part, ε up to 0.02), pure gauge, at the default resolution: news in
+  l ≤ 8 below 1e-6 and h's (2,0), (4,0), (6,0) constant within 1e-6 to u = 70. Fails at l_max 16 (8.3e-6, h₆₀ 2.8e-5).
+- `CceParams::bondi_radius_derivatives` (default on; off only for diagnostics) and the ignored diagnostics
+  `deformed_gauge_diagnostic` and `record_content_diagnostic`.
+
+### Known
+- On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed case with ε 0.02:
+  news 4.5e-6 in l ≤ 8 by u = 110 at l_max 20).
+- The R1 record carries Cauchy noise at ω ≈ 1.1 in every recorded mode with l ≥ 4 (lapse (8,0) 4e-5); carried to
+  null infinity it is spurious news of order 1e-2 in l ≥ 6 at both worldtubes, independent of every characteristic
+  setting. It enters the energy-flux memory through |N|². At r = 50 the remaining h₄₀ drift has the l = 4 cubic
+  harmonic's ratio (h₄₄/h₄₀ = 0.58, the Cartesian boxes'): the r = 50 sphere crosses the level-1 box.
+
 ## [Unreleased — 0.12]
 
 Work for 0.12 on the branch `feat/cce` (decision D29: merged into main after 0.10 and 0.11 are published).

@@ -363,3 +363,14 @@ to −0.029 by u ≈ 245 (l_max 16: −0.167): six times less, not gone.
 
 **Prediction before the run:** l_max 24 on the stage 0 record at r = 30 to u = 250: h60 within ±0.01 at u ≈ 245
 (converging: the drift at l_max 24 is less than half of that at l_max 20).
+
+**r = 50 at l_max 20 (stage 0 record to u = 250):** h60 and h80 no longer drift (h60 within 0.002, h80 0.0035; at
+l_max 16 −0.010 and +0.032), but h40 still does (−0.050 by u ≈ 245; l_max 16 −0.039), with h44 −0.029: h44/h40 = 0.58,
+the l = 4 cubic harmonic's ratio (0.598). After the ringdown nothing physical has m = ±4 that does not rotate, and the
+characteristic grid cannot make it from m = 0: this part is in the record, the Cartesian boxes' symmetry, and the
+r = 50 sphere crosses the level-1 box (faces at 40). r = 30, inside level 1, has h44 within 0.005.
+
+### Fix and test
+`roemer cce` defaults to l_max 20 (`cce::cli::DEFAULT_L_MAX`; l_filter 18, so the whole record l ≤ 16 is used). Test
+`deformed_worldtube_radiates_no_news` (the deformed Schwarzschild, ε to 0.02 over 120 M, to u = 70, at the default):
+fails at l_max 16 (news in l ≤ 8 8.3e-6, h60 2.8e-5; marks 1e-6), passes at l_max 20 (3.9e-8, 1.3e-7).

@@ -37,7 +37,7 @@ to check that the result does not depend on the choice.
 ## Running the extraction
 
 ```
-roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2]
+roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 20] [--radial 12] [--dt 0.2]
                   [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5]
 roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 ```
@@ -46,7 +46,7 @@ roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 |---|---|
 | `--series` | The observer's series: `cce_worldtube`, or `cce_worldtube_N` when the run has several observers (N = the observer's place in the run file). Without it the file's single worldtube series is taken; of several, the one recorded at `--radius`; otherwise the command lists them with their radii |
 | `--radius` | The worldtube radius; read from the file's attribute `<series>.radius` when not given (and, without `--series`, it picks the series recorded at that radius) |
-| `--l-max` | Angular resolution of the characteristic evolution (spin-weighted harmonics up to l_max) |
+| `--l-max` | Angular resolution of the characteristic evolution (spin-weighted harmonics up to l_max; default 20). Keep it above the record's l_max: a record of l_max 16 evolved at l_max 16 drifts in the even-l, m = 0 strain (see "Resolution" below) |
 | `--radial` | Gauss–Lobatto points from the worldtube to null infinity |
 | `--dt` | Time step (classical 4th-order Runge–Kutta), also the spacing of the output |
 | `--t-start`, `--t-end` | The retarded times evolved (default: the whole record). The evolution starts at the first recorded sample at or after `--t-start`, and the first hypersurface is set there as it is at the record's start; a later start lets the Cauchy run's junk radiation and the gauge's first adjustment pass the worldtube first (see the transient under "First hypersurface") |
@@ -135,6 +135,13 @@ arXiv:2110.08635):
 - **Values at null infinity**: h = J̄⁽¹⁾ + ð̄ð̄ů with the inertial time ů integrated from ∂_û ů = e^{2β}, and
   N = e^{−2β}(∂_û J̄⁽¹⁾ + ð̄ð̄ e^{2β}) from the same point values of e^{2β}, so that N = ∂_ů h holds on
   the grid (not only in the continuum) and h₂₀ and ∫N₂₀ du agree.
+- **Resolution**: the evolution needs angular room above the record's modes. Nonlinear products of the gauge fields
+  (the angular coordinates, the conformal factor, e^{2β}) reach beyond the record's l, and where they meet the filter's
+  edge they grow. On an analytic worldtube with a slowly deformed, non-round shape (pure gauge: no news) this grows
+  spurious news at l = l_filter that spreads to the low modes; on the R1 binary's record (l ≤ 16) at l_max 16 it showed
+  as a slow drift of h₄₀ and h₆₀ (h₆₀ −0.17 over 250 M at r = 30). l_max 20 reduces both by fifty to seventy times on
+  the analytic case and the binary's drift by six times or more; on strongly non-round worldtubes the growth still
+  comes later. Check a result by repeating it at a higher l_max.
 - **First hypersurface**: J = A(1 − y) + B(1 − y)³ matched to J and ∂_r J at the worldtube (SpECTRE's default).
   Like every CCE code, the result carries a transient from this choice over roughly the first light-crossing times;
   discard the beginning of the waveform as you would the junk radiation of the Cauchy run.

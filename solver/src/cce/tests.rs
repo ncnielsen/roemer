@@ -1072,6 +1072,30 @@ fn deformed_radially(base: Box<super::worldtube::AdmFn>, c4: f64, c2: f64, eps: 
     })
 }
 
+/// A pure coordinate effect with the shape of a non-round, slowly changing worldtube (plan_memory.md, 0.13, test G):
+/// Schwarzschild (M = 1, R = 20) seen from coordinates deformed radially by ε(t) (K₄ + z²/r² − 1/3), ε rising from 0
+/// to 0.02 over 120 M; no news and a constant h. At `roemer cce`'s default resolution, to u = 70, judged on the output's
+/// modes (l ≤ 8): the news below 1e-6 and h's (2,0), (4,0), (6,0) changes below 1e-6. Before 0.13 (l_max 16) the
+/// evolution grew spurious news from the filter's edge, l ≤ 8 news 8.3e-6 and h60 2.8e-5 by u = 70; at l_max 20,
+/// 3.9e-8 and 1.3e-7. (It still grows later, at the filter's edge: by u = 110 4.5e-6 at l_max 20.)
+#[test]
+fn deformed_worldtube_radiates_no_news() {
+    let lmax = super::cli::DEFAULT_L_MAX;
+    let w = std::f64::consts::PI / 120.0;
+    let metric = deformed_radially(schwarzschild(1.0, 0.0), 1.0, 1.0, move |t| (0.01 * (1.0 - (w * t).cos()), 0.01 * w * (w * t).sin()));
+    let src = AnalyticWorldtube { radius: 20.0, metric, t_range: (0.0, 75.0), fd: 0.01 };
+    let mut cce = Cce::new(CceParams::new(lmax, 12, 0.2, 0.0, 70.0), &src).unwrap();
+    let samples = cce.run().unwrap();
+    let m = scri_modes(&cce.grid, &samples, 0.2, 8, 8);
+    let modes = super::evolve::mode_list(8);
+    let nmax = m.u.iter().zip(&m.news).filter(|(u, _)| **u >= 20.0).flat_map(|(_, v)| v.iter().map(|c| c.abs())).fold(0.0, f64::max);
+    let k = |l: usize| modes.iter().position(|&x| x == (l, 0)).unwrap();
+    let dh = [2usize, 4, 6].map(|l| (m.strain.last().unwrap()[k(l)] - m.strain[0][k(l)]).abs());
+    println!("deformed worldtube, l_max {lmax}: max |N| (l ≤ 8, u ≥ 20) {nmax:.3e}; |Δh| (2,0) {:.2e} (4,0) {:.2e} (6,0) {:.2e}", dh[0], dh[1], dh[2]);
+    assert!(nmax < 1e-6, "news {nmax:e}");
+    assert!(dh.iter().all(|d| *d < 1e-6), "h changes {dh:?}");
+}
+
 /// Diagnostic (plan_memory.md, 0.13 step 1, test G): Schwarzschild or Kerr (DEFORM_A, default 0 and 0.7) at R = 20
 /// seen from radially deformed coordinates whose even-l, m = 0 and cubic content changes slowly over the whole run
 /// (ε = ε₀ (1 − cos(πt/T))/2, T = DEFORM_T): max |N| and the change of h in (2,0), (4,0), (4,4), (6,0) against the same
