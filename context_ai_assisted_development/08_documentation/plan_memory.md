@@ -343,3 +343,13 @@ evolution removes it, and a low-pass in time would also cut the physical ringdow
 2), so it would not be principled. It has to be removed at its source (the Cauchy evolution: likely a gauge or
 refinement-boundary oscillation; not studied here). Its effect on the memory is through |N|² in J_E (the l ≤ 6 → l ≤ 8
 change at r = 50).
+
+**Result:** l_max 20 with the record ≤ 14 against ≤ 16: h40, h60 within 1.8e-3 by u = 120 (h40 +0.0012 / +0.0022, h60
++0.0003 / −0.0015), closer still to l_max 24. As predicted.
+
+**Predictions before the runs.** (a) Stage 0 record, l_max 20 (defaults otherwise), whole record to u = 250, both
+radii: the means of h40 and h60 stay within ±5e-3 through the merger at both radii (at l_max 16, stage 0: h40 0.076,
+h60 −0.185 at r = 30 by u ≈ 245), and over [−50, +40] M about the news peak Δh20 and Δ∫N20 du agree within 1e-3
+relative. (b) Known answer for the choice of l_max: the deformed Schwarzschild of test G with ε₀ = 0.02 (K₄ and the
+l = 2 part), T = 120, judged in l ≤ 8 (the output's modes): max |N| over u ≥ 20 and the change of h in (2,0), (4,0),
+(6,0) over [40, 120] are more than ten times smaller at l_max 20 than at l_max 16.

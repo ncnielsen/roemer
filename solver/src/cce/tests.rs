@@ -1134,7 +1134,8 @@ fn deformed_gauge_diagnostic() {
                     let n = g.forward(-2, &s.news);
                     let h = g.forward(-2, &s.strain);
                     let (nm, lm) = (2..=lmax).flat_map(|l| (-(l as i64)..=(l as i64)).map(move |m| (l, m))).map(|(l, m)| (n[mode_index(l, m)].abs(), (l, m))).fold((0.0, (0, 0)), |a, b| if b.0 > a.0 { b } else { a });
-                    format!("{:.0}: |N| {nm:.1e} in {lm:?} h20 {:+.1e} h40 {:+.1e} h44 {:+.1e} h60 {:+.1e}", s.u, h[mode_index(2, 0)].re, h[mode_index(4, 0)].re, h[mode_index(4, 4)].re, h[mode_index(6, 0)].re)
+                    let n8 = (2..=8usize.min(lmax)).flat_map(|l| (-(l as i64)..=(l as i64)).map(move |m| (l, m))).map(|(l, m)| n[mode_index(l, m)].abs()).fold(0.0, f64::max);
+                    format!("{:.0}: |N| {nm:.1e} in {lm:?}, l ≤ 8 {n8:.1e}; h20 {:+.1e} h40 {:+.1e} h44 {:+.1e} h60 {:+.1e}", s.u, h[mode_index(2, 0)].re, h[mode_index(4, 0)].re, h[mode_index(4, 4)].re, h[mode_index(6, 0)].re)
                 })
                 .collect();
             println!("a = {a}, ε₀ = {eps}, c4 = {c4}, c2 = {c2}, R = {rad}, l_max {lmax}, l_filter {}, {nr} radial, du {dt}, filter_state {filter_state}, volume Jacobian {}: {}", cce.params.l_filter, cce.params.bondi_radius_derivatives, fail.unwrap_or("finite to the end".into()));
