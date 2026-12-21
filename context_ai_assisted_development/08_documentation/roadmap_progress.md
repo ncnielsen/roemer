@@ -1016,6 +1016,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-21 14:16: D45 (every passed comparison leaves an automated test; the page says which are covered) and D46 (Verification page opens with independent correctness verification; new Scalability and performance page; 'domain decomposition'), the Author. Drafts after 0.12 is published.
 - 2026-12-21 13:57: boson-star head-on M/11.5 step failed at t = 158: refinement boxes don't follow boson stars (tracking only follows punctures). Decided under pre-acceptance: 0.12 ships the head-on as not run, with the cause as a limitation; boson-star tracking for 0.13 (test first). 0.12 card tests started on main 62452c1.
 - 2026-12-21 13:31: decided under the Author's pre-acceptance (0.12): counting the fluid fall-back in the log moves to 0.13 (it touches GPU code and would need new card tests; 0.11's limitation line stays in 0.12). 0.12 release preparation started (branch release/0.12).
 - 2026-12-21 09:37: D44 (the Author): after 0.12, a small 0.13 (D43, memory, superradiance, Study 5 page; about 1.5-2 days of agent time), then multi-GPU for the performance numbers due in January, then moving excision.
