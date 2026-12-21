@@ -1,6 +1,6 @@
 # Code of conduct
 
-This project's discussions, issues and pull requests are a place for careful work on numerical relativity
+This project's issues and pull requests are a place for careful work on numerical relativity
 and its methods. Everyone taking part is asked to:
 
 - **Be respectful.** Criticise arguments, methods and code, not people. No harassment, insults or
