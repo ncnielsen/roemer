@@ -123,7 +123,7 @@ fn a_periodic_box_in_blocks_matches_one_card() {
 
 /// GM10, the whole matrix.
 #[test]
-#[ignore = "about half an hour of three processor threads in emulation; run it before a merge"]
+#[ignore = "about 11 minutes of one processor thread in emulation; run it before a merge"]
 fn a_periodic_box_in_blocks_matches_one_card_whole_matrix() {
     use Formulation::{Bssn, Ccz4, Z4c};
     let cases = [universe(24, Bssn, 0.0, Lapse::Frozen, 4), universe(24, Z4c, 0.05, Lapse::Frozen, 4), vacuum(24, Z4c, 4), vacuum(24, Bssn, 4), vacuum(24, Ccz4, 4)];

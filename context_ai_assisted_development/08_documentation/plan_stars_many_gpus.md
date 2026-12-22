@@ -262,3 +262,24 @@ Shared work arrays per cell of the largest box: 644 B; table +32, field +280, M1
 **Doubt about C1-b (2), written down before the code.** In a cosmological run the Z4c equations leave the lapse alone and the shift is zero, so the rate before the dissipation is exactly 0. Then (0 + dissipation) + lapse term and (0 + lapse term) + dissipation are the same sum, and this control cannot change a value. The mark stays as the design set it and is tested as it stands. In addition the same mistake is tested where the order can matter: the same universe with the 1+log lapse switched on underneath, which is no physical run.
 
 **Left for real cards:** speed; 512³ for 20 steps within `check`'s memory; the events and copies between real streams; the fused kernel on an AMD card (its stack: a large kernel failed there once).
+
+### C1: results (23 December, in emulation on a laptop; no real card)
+
+One mark is missed as it was set: C1-b (2). The others are met.
+
+| Mark | Found |
+|---|---|
+| C1-a | GM10, the whole matrix: 630 runs of 4 steps, 0 values differ in each (11 minutes, one processor thread) |
+| C1-b (1), (3) to (8) | GM11, 2 cards, 2 steps, of 212 992 values: wrap-around copies left out 212 992 differ; primitives behind a border not computed again 188 416; a message left out 188 412; no wait for the packing 188 411; no wait for the mail 188 412; border with the inner points 212 992; no wait for the last copy 188 129 |
+| **C1-b (2)** | **missed:** with the lapse term before the dissipation **0 values differ** in a cosmological run, for the reason written down before the code. With the 1+log lapse underneath (no physical run) the same mistake changes 8 421 values, and without the mistake 0 differ. So the order is right, but no cosmological run can show it |
+| C1-c | the recorded digests on 2 cards |
+| C1-d | 2 cards, 3, 1, processor, five steps each and then to the end; and processor, 2 cards: the recorded digests |
+| C1-e | equal to the estimate (0.000 %) for 48³ on 1 to 4 cards, chosen cuts and blocks of about 16 |
+| C1-f | GF31, GF32, GF33, GF36 pass, 0 values differ. GM1 to GM9's short tests: 0 values differ. One other test of the vacuum blocks failed in that run beside other programs: the processor's part of a move took 0.235 s (mark S6-a: 0.2 s). Alone, twice, it passes with at most 0.099 s; S7-e had met the same |
+| C1-g | accepted and refused as set; `roemer check --gpus 4` prints blocks and memory |
+| C1-h | every point as set, boxes of 12 to 97 points |
+| Time | the new tests with GF31 to GF36: 33 s with 3 threads |
+
+**The papers' 512³** by `check`'s estimate: 120.2 GB on one card, 31.1 GB per card on four, 21.3 on six, 15.8 on eight. The processor's memory is the next limit: `check` asks for 251 GB, since the whole state, its observers and the start lie there. Spreading the cards does not change that.
+
+**Not tested:** everything under "Left for real cards"; cards of different speeds; the AMD build compiles in Rust, its kernels have not been compiled by hipRTC. The one-card kernel `cosmo_rhs` now calls shared functions: same values in emulation, its speed on a card not measured again.

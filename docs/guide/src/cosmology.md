@@ -146,7 +146,8 @@ cards, `"all"`, or a list such as `[0, 1]`. The box is cut into blocks, and each
 before every stage of a step, across the faces of the periodic box too. The results are computationally equivalent to one card's, and a
 checkpoint resumes on any number of cards or on the processor. `roemer check --gpus 8 FILE` prints the blocks and the memory on each card,
 also on a computer without those cards. For the papers' 512³ it gives 31.1 GB per card on four cards, 21.3 GB on six and 15.8 GB on eight.
-The spectra and averages are computed on the processor, which holds the whole box as well. So far this is tested with emulated cards only:
+The spectra and averages are computed on the processor, which holds the whole box as well (`roemer check` prints how much: about 195 GB
+for 512³). So far this is tested with emulated cards only:
 its speed on real ones has not been measured. The FLRW exterior does not run on the GPU.
 
 ## What to check in your own run
