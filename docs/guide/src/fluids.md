@@ -1,7 +1,8 @@
 # Neutron stars: the perfect fluid
 
-*On the processor and the GPU (NVIDIA and AMD), computationally equivalent (identical to the last bit), on one level and on refined grids with boxes that
-follow the stars.*
+*On the processor and the GPU, computationally equivalent (identical to the last bit), on one level and on refined grids with boxes that
+follow the stars. On AMD cards only the one-level Γ-law fluid has run; refined grids and the other equations of state are untested there
+([known limitations](validation.md#amd-cards)).*
 
 Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
 models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains

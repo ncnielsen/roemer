@@ -212,7 +212,12 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
 - **What ran on a real card, and what did not.** TO FILL (the card, the commit; the GPU suite with the ignored tests, the golden runs, the release
   integration test's 37 quantities; log `benchmarks/regression/logs/release_0.13.0.log`). No kernel source file (`gpu/src/*.cu`) has changed since
-  0.12.0. None of the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu` has run on an AMD card.
+  0.12.0.
+- **AMD cards:** the GPU tests last ran on AMD cards with the code of 13 December 2026 (shortly after 0.5.0), and nearly all kernels have
+  changed since. Stars on refined grids, piecewise-polytropic and tabulated equations of state, magnetic fields, neutrinos, BSSN, boson and
+  Proca stars, generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology have never run on one.
+- **A matter model of your own with exactly six fields runs on the GPU with Maxwell's physics, without a message:** the GPU recognises
+  Maxwell by its number of fields. Run such a model on the processor, or give the evolver its `GpuMatter`.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program `roemer`
   (`roemer cce` for CCE); `nr.load` reads its output.
 - **The magnetised merger fails two of its five criteria against Wen et al. 2026.** On the coarse grid (369 m) the merger comes at 18.89 ms
