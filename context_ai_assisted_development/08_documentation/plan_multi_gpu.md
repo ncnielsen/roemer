@@ -221,6 +221,7 @@ Agent time is the assistant's own (writing, builds and emulated tests at three t
 | S6 | Lean memory (work arrays once per card, patches instead of copies, `w` on level 0 only); leaner downloads | identical; bytes counted by the emulator within 2 % of `check`'s estimate; layout B at the merged stage ≤ 40 GB by that estimate | 1–1.5 h |
 | S7 | Overlap: border blocks first, second stream; static weights | identical, with copies delivered as late as the events allow, 20 random delivery orders | 1–1.5 h |
 | **S7b** | **Two computers over a cable** (D60), section 4k | N-a to N-i in emulation, then N-r1 to N-r4 on the real cards: identical; speed reported | 3–4 h + a night |
+| S7b-M | The planner measures its numbers on every computer, section 4o | P-a to P-h | 1.5–2 h, after N-a |
 | S7c | Aligned cuts, traffic between levels hidden, section 4l | C-a to C-d | 1.5–2 h |
 | S8a | **Real CUDA on one card, free:** two or three contexts on our own 4090 (`gpus = [0, 0]`, tests only) | S2–S5's tests identical, five times each; R1 to 20 M identical to one context | 0.5 h + 2–3 h card |
 | S8b | **Two real cards** (rented) | the same tests identical, five times; R1 at M/48, 5 M per layout: identical, and **≥ 1.6×** one card of the same machine after the merger (model 1.9×). Below 1.4×: stop, profile, no further rental | 1 h + 3–4 h rental |
@@ -654,6 +655,39 @@ The parts are measured in a step of their own because waiting for each part remo
 
 By the block constants a coarse step takes 13 to 56 s for A and 46 to 208 s for B on one RTX 4090 [model], so night 1 needs about 15 minutes of stepping for A and 10 for B's separate layouts, night 2 about 1 to 1½ hours. A night's window is 00:00 to 05:45. If the 10 % mark is missed, no whole-run time is published until the cause is known; rentals (S8b, the rest of S9) are asked for only after night 2, and only for what our two
 cards cannot show: equal cards, faster links, H100s.
+
+### 4o. S7b-M: the planner measures its numbers. Design and marks, fixed before the code (23 December)
+
+The Author's requirement: every number the planner uses is detected or measured at the start, on every computer; nothing known about the RTX 4090 is taken for another card. The choice still never changes a result, only its speed. Built after N-a (values first), before the marks on the real cards.
+
+**What is measured, where, and what it decides**
+
+| Number | How, at the start of a run | Decides |
+|---|---|---|
+| per card: seconds per launch, per inner point, per halo point, per band point | the block kernels themselves on small blocks: the stage at 16³, 32³ and 64³ (launch and point from a straight line), packing and unpacking a 64² × 3 layer, band filling of a 64³ block; each several times, the smallest time counts. Also when all cards have the same name: one of them may be shared, slowed or hot | cuts, shares |
+| per pair of cards: delay of a message and bytes per second each way | 8 bytes and 8 MB both ways at once, by the route a halo takes: card to card in one computer; card, page-locked memory, cable, card between two | cuts, pieces, a level whole on one card |
+| free memory of each card | the driver | shares; an error if nothing fits |
+| free processor memory of each computer | `MemAvailable`, against what that process will hold: the tree, histories and staging buffers (first), buffers (second) | an error before the run starts |
+| processor cores and threads | as today | reported only |
+
+- **One set of numbers.** The first computer asks the second for its measurements, plans, and sends the plan: the boxes, their cuts and each block's card. The second never plans, so two processors cannot decide differently. (This replaces "both work out the same cuts" in 4k; the second then needs no run file either, only the numbers of the equations with each step, so a different run file cannot happen.)
+- **When.** Once at the start of a run and at a resume, not again when boxes change: a later measurement would find the cards busy.
+- **Shown** by the log and by `roemer check`: each number, its source ("measured", "from the run file", "from FILE"), the cuts, and per level what limits it: computing, copies between cards, band filling; and for the run which memory is nearest its limit.
+- **Overriding.** `[device.machine]` in the run file sets any of them; `roemer check --measure FILE` writes the measured set, `machine = "FILE"` uses one, also for cards and computers one does not have (then `check` plans; `run` refuses if the cards are fewer). Outside the checkpoint identity like all of `[device]`.
+- **The constants in `model.rs`** remain only as a saved set, named after the RTX 4090, for the tests of the planner. A run never falls back to them: a measurement that fails is an error.
+
+| Mark | Test |
+|---|---|
+| P-a | **predicted time of a coarse step within 15 % of the measured one, on each card alone:** RTX 4090 and RX 9070 XT, R1's boxes at M/32 separate and merged, and one 193³ box (the prediction is written down by the program before it steps) |
+| P-b | the same for both computers together, within **25 %** (the cable is shared with nothing else) |
+| P-c | measuring takes at most **5 s** per computer in all, compiling not counted, and at most 200 MB of a card's memory, freed again |
+| P-d | repeated five times on an idle card: each constant within 10 % of its median, and the chosen cuts the same or predicted within 3 % of each other |
+| P-e | two very different saved sets (a card ten times slower, a cable a hundred times slower): other cuts, 0 values differ |
+| P-f | too little processor memory or card memory (limits set in emulation): the error names computer, what is needed and what is free, before the first step |
+| P-g | search of the sources: no constant of a card is read outside the saved set |
+| P-h | the chosen plan, on each card and on both, at most 5 % slower than the best of the plans tried by hand at 97³ and 193³ (whole, halves, quarters) |
+
+If P-a is missed, the cause is looked for before the planner is trusted; until then the log says that its prediction is unreliable.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
