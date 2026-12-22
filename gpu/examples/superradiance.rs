@@ -186,6 +186,8 @@ fn main() {
                 b.set_older(None); // the state before the last step is the filter run's, not the new data's
             }
         }
+        // the filter's boxes leave the card first: both sets together need twice the memory (121 points: 2 × 19 GB)
+        drop(gpu);
         gpu = numerical_relativity_gpu::superradiance::tree(&tree, &kernel, ko).unwrap();
         println!("start data filtered at {omega} over {w0} to {w1}, {:.0} s", t0.elapsed().as_secs_f64());
     }
