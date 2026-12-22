@@ -52,7 +52,7 @@ pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> V
 impl BlockedTree {
     /// The cards and the blocks on them, for the run's log.
     pub fn describe(&self) -> String {
-        let cards: Vec<String> = self.cards.iter().map(|c| format!("{}: {}", c.number, c.name)).collect();
+        let cards: Vec<String> = self.names.iter().enumerate().map(|(c, (number, name))| format!("{number}: {name}{}", if self.cards.has(c) { "" } else { " (the other computer)" })).collect();
         format!("{} card{} ({}); {}", cards.len(), if cards.len() == 1 { "" } else { "s" }, cards.join(", "), describe_blocks(self.levels.iter().map(|l| &l.plan), cards.len()))
     }
 }

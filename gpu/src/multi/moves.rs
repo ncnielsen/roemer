@@ -5,8 +5,10 @@
 
 use super::layout::Interpolation;
 use super::bricks::{kept, Bricks};
+use super::link::{Tag, What};
+use super::pair::Order;
 use super::route::{Copy, Post};
-use super::tree::{place, spoil, BlockedTree, FromParent, Level};
+use super::tree::{place, spoil, BlockedTree, FromParent};
 use super::{err, LeftOut};
 use crate::blocks;
 use crate::device::PushKernelArg;
@@ -31,9 +33,16 @@ impl BlockedTree {
             return Ok(changed);
         };
         r.move_layout(&shifts)?;
-        for (level, nodes) in self.levels.iter_mut().zip(&r.levels) {
-            for (b, node) in level.plan.boxes.iter_mut().zip(nodes) {
-                b.origin = node.origin;
+        let origins: Vec<Vec<[f64; 3]>> = r.levels.iter().map(|l| l.iter().map(|b| b.origin).collect()).collect();
+        self.both(|| Order::Move { shifts: shifts.clone(), origins: origins.clone() }, |me| me.move_boxes(&shifts, &origins))?;
+        Ok(!shifts.is_empty())
+    }
+
+    /// This computer's part of [`BlockedTree::follow`]: the boxes shift, and every box's centre is now at `origins`.
+    pub(super) fn move_boxes(&mut self, shifts: &[BoxMove], origins: &[Vec<[f64; 3]>]) -> Result<(), String> {
+        for (level, origins) in self.levels.iter_mut().zip(origins) {
+            for (b, origin) in level.plan.boxes.iter_mut().zip(origins) {
+                b.origin = *origin;
             }
         }
         // coarsest level first: a parent has moved before its children interpolate from it
@@ -53,15 +62,13 @@ impl BlockedTree {
             }
         }
         self.synchronize()?;
-        self.fit_mail()?;
-        Ok(!shifts.is_empty())
+        self.fit_mail()
     }
 
     /// `RefinedTree::shift_box` for these boxes of level l, whose centres have already moved.
     fn shift_boxes(&mut self, l: usize, shifts: &[BoxMove]) -> Result<(), String> {
         let (above, below) = self.levels.split_at_mut(l);
         let (up, (here, finer)) = (&above[l - 1], below.split_first_mut().expect("level l"));
-        let Level { plan, blocks: all, .. } = here;
         let what = format!("level {}, a box that moves", l + 1);
         let shift = |bx: usize| shifts.iter().find(|s| s.index == bx).map(|s| s.cells);
         // a point's old index, if the box held it
@@ -70,8 +77,9 @@ impl BlockedTree {
             old.iter().all(|&v| v >= 0 && (v as usize) < n).then(|| old.map(|v| v as usize))
         };
         let (mut stay, mut wanted, mut layers) = (Vec::new(), Vec::<Copy>::new(), Vec::new());
-        for (b, block) in all.iter().enumerate() {
-            let s = &block.spot;
+        // (`layers`: of this computer's blocks)
+        let plan = &here.plan;
+        for (b, s) in plan.spots.iter().enumerate() {
             let (n, parent) = (plan.boxes[s.bx].n, plan.boxes[s.bx].parent);
             let layer = match shift(s.bx) {
                 Some(cells) => {
@@ -80,36 +88,35 @@ impl BlockedTree {
                 }
                 None => None,
             };
-            let card = &self.cards[s.card];
-            layers.push(match layer {
-                Some(ip) => {
-                    wanted.extend(ip.copies(&up.plan, parent, b));
-                    Some((FromParent::new(card, &ip, &what)?, card.zeros(self.nf * ip.patch.points(), &what)?))
-                }
-                None => None,
-            });
+            if let Some(ip) = &layer {
+                wanted.extend(ip.copies(&up.plan, parent, b));
+            }
+            if self.cards.has(s.card) {
+                let card = &self.cards[s.card];
+                layers.push(layer.map(|ip| Ok::<_, String>((FromParent::new(card, &ip, &what)?, card.zeros(self.nf * ip.patch.points(), &what)?))).transpose()?);
+            }
         }
         let own = plan.cards();
-        let stay = Bricks::new(stay, &own, self.cards.len());
-        let parents = Post::new(&self.cards, &wanted, &up.plan.cards(), &own, self.nf, &what)?;
+        let stay = Bricks::new(stay, &own, self.names.len());
+        let parents = Post::new(&self.cards, self.names.len(), &wanted, &up.plan.cards(), &own, self.nf, &what)?;
         let slots: Vec<usize> = stay.mail.iter().zip(&parents.slots).map(|(a, b)| *a.max(b)).collect();
         // (every exchange since the last step has been waited for, or the mail is large enough)
-        if self.mail.buffers.iter().zip(&slots).any(|(m, s)| m.len() < s * self.nf) {
+        if self.mail.too_small(&slots, self.nf) {
             self.cards.iter().try_for_each(|c| c.synchronize())?;
             self.mail.fit(&self.cards, &slots)?;
         }
         // the moved state is built in the first stage array
-        for b in all.iter().filter(|b| shift(b.spot.bx).is_some()) {
+        for b in here.blocks.iter().filter(|b| shift(b.spot.bx).is_some()) {
             spoil(&self.cards[b.spot.card], &mut self.work[b.spot.card].stage_mut(0, b, self.nf));
         }
-        stay.carry(&self.cards, all, &mut self.work, &mut self.mail, self.nf, self.left_out)?;
-        parents.send(&self.cards, &mut self.mail, up.blocks.iter().map(|b| b.u.as_view()), self.left_out)?;
+        stay.carry(&self.cards, &plan.spots, |b| here.block(b), &mut self.work, &mut self.mail, self.nf, Tag::new(What::Kept, l, 0), self.left_out)?;
+        parents.send(&self.cards, &mut self.mail, up.blocks.iter().map(|b| b.u.as_view()), Tag::new(What::Layers, l, 0), self.left_out)?;
         for (b, layer) in layers.iter_mut().enumerate() {
             if let Some((_, patch)) = layer {
                 parents.deliver(&self.cards, &mut self.mail, b, &mut patch.as_view_mut(), self.left_out)?;
             }
         }
-        for (b, layer) in all.iter().zip(&layers) {
+        for (b, layer) in here.blocks.iter().zip(&layers) {
             let Some((from, patch)) = layer else { continue };
             if self.left_out == LeftOut::NewLayer {
                 continue;
@@ -124,7 +131,7 @@ impl BlockedTree {
             }
             unsafe { k.launch(blocks(from.points * self.nf)) }.map_err(err)?;
         }
-        for b in all.iter_mut().filter(|b| shift(b.spot.bx).is_some()) {
+        for b in here.blocks.iter_mut().filter(|b| shift(b.spot.bx).is_some()) {
             let c = b.spot.card;
             let moved = self.work[c].stage(0, b, self.nf);
             self.cards[c].gpu.stream.memcpy_dtod(&moved, &mut b.u).map_err(err)?;
@@ -163,14 +170,14 @@ impl RefinedStepper for BlockedTree {
     }
     fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
         for (i, node) in r.levels[l].iter_mut().enumerate() {
-            self.download_box(l, i, |b| &b.u, 0..self.nf, node.grid.raw_mut())?;
+            self.download_box(l, i, false, 0..self.nf, node.grid.raw_mut())?;
         }
         Ok(())
     }
     fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
         for (l, level) in r.levels.iter_mut().enumerate() {
             for (i, node) in level.iter_mut().enumerate() {
-                self.download_box(l, i, |b| &b.u, Z_BETA..Z_BETA + 3, node.grid.raw_mut())?;
+                self.download_box(l, i, false, Z_BETA..Z_BETA + 3, node.grid.raw_mut())?;
             }
         }
         Ok(())

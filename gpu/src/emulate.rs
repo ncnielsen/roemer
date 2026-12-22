@@ -417,6 +417,35 @@ pub struct CudaStream {
 /// A recorded point in a stream: its queue and the operations issued so far (none: nothing has to wait for it).
 pub struct CudaEvent(Option<(Arc<Queue>, u64)>);
 
+impl CudaEvent {
+    /// Run what the event stands for (from any thread).
+    pub fn synchronize(&self) -> Result<(), DriverError> {
+        if let Some((q, n)) = &self.0 {
+            q.finish(*n);
+        }
+        Ok(())
+    }
+
+    pub fn is_complete(&self) -> bool {
+        self.0.as_ref().is_none_or(|(q, n)| q.finished(*n))
+    }
+}
+
+/// `n` values of `from` to the front of page-locked memory, in the order of `stream`.
+pub fn download_part(stream: &Arc<CudaStream>, from: &CudaView<f64>, to: &mut PinnedHostSlice<f64>, n: usize) -> Result<(), DriverError> {
+    stream.memcpy_dtoh(from, &mut to.as_mut_slice()?[..n])
+}
+
+/// The reverse.
+pub fn upload_part(stream: &Arc<CudaStream>, from: &mut PinnedHostSlice<f64>, n: usize, to: &mut CudaViewMut<f64>) -> Result<(), DriverError> {
+    stream.memcpy_htod(&from.as_slice()?[..n], to)
+}
+
+/// Page-locked memory that no copy uses any more (the caller has waited for its event).
+pub fn settled(p: &mut PinnedHostSlice<f64>) -> Result<&mut [f64], DriverError> {
+    p.as_mut_slice()
+}
+
 /// "Device" memory of `len` values (host memory) on `card`, allocated on the stream of `queue`.
 pub struct CudaSlice<T> {
     ptr: *mut c_void,

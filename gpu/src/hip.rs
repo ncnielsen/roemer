@@ -246,6 +246,16 @@ unsafe impl Sync for CudaStream {}
 /// A recorded point in a stream; with one stream nothing has to wait for it.
 pub struct CudaEvent;
 
+impl CudaEvent {
+    /// Copies are done on return, so nothing is left to wait for.
+    pub fn synchronize(&self) -> Result<(), DriverError> {
+        Ok(())
+    }
+    pub fn is_complete(&self) -> bool {
+        true
+    }
+}
+
 /// Device memory of `len` values.
 pub struct CudaSlice<T> {
     ptr: *mut c_void,
@@ -392,6 +402,10 @@ impl<T> PinnedHostSlice<T> {
     pub fn as_mut_slice(&mut self) -> Result<&mut [T], DriverError> {
         self.stream.synchronize()?;
         Ok(unsafe { std::slice::from_raw_parts_mut(self.ptr, self.len) })
+    }
+    /// The same without waiting for the card, which must not use it: every copy of [`CudaStream`] is done on return.
+    pub(crate) fn settled(&mut self) -> &mut [T] {
+        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.len) }
     }
 }
 

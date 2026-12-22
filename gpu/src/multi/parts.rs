@@ -1,7 +1,7 @@
 //! Where the time of a coarse step goes: the parts of one card's tree and of the same tree in blocks, on the RTX 4090
 //! (`plan_multi_gpu.md`, 4g). A measurement, not a test: it prints. In emulation it only shows that it runs.
 
-use super::stage::{time_block, Numbers};
+use super::stage::{time_block, Equations, Numbers};
 use super::tree::Patch;
 use super::*;
 use crate::refine_tree::parts::one_card_step;
@@ -47,7 +47,7 @@ fn blocked_step(b: &mut BlockedTree, clock: &mut Clock, l: usize, dt: f64, p: &Z
         clock.time("parent patches", b, |b| b.gather(l + 1, Patch::Old), done)?;
     }
     for (k, (stage, c_out, c_acc, frac)) in [(RkStage::First, 0.5 * dt, 0.0, 0.5), (RkStage::Middle, 0.5 * dt, 2.0, 0.5), (RkStage::Middle, dt, 2.0, 1.0), (RkStage::Last, dt / 6.0, 1.0, 1.0)].into_iter().enumerate() {
-        let numbers = Numbers { p, eps_ko: 0.1, stage, c_out, c_acc };
+        let numbers = Numbers { equations: Equations::new(p, 0.1), stage, c_out, c_acc };
         clock.time("halos", b, |b| b.send_halos(l, k).and_then(|_| b.receive_halos(l, k)), done)?;
         clock.time("stages", b, |b| b.stage(l, k, false, &numbers).and_then(|_| b.stage(l, k, true, &numbers)), done)?;
         if l > 0 {

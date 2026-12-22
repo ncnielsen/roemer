@@ -89,13 +89,18 @@ impl LevelPlan {
 
     /// `boxes` with these cuts, blocks computed whole.
     pub fn cut(boxes: Vec<BoxAt>, cuts: Vec<Cuts>, assign: Assign, speeds: &[f64]) -> Self {
+        Self::on_cards(boxes, cuts, |own| assign(own, speeds))
+    }
+
+    /// The same, the card of each block given.
+    pub fn on_cards(boxes: Vec<BoxAt>, cuts: Vec<Cuts>, card: impl FnOnce(&[Brick]) -> Vec<usize>) -> Self {
         let (mut own, mut of, mut first) = (Vec::new(), Vec::new(), Vec::new());
         for (i, c) in cuts.iter().enumerate() {
             first.push(own.len());
             own.extend(c.blocks());
             of.resize(own.len(), i);
         }
-        let card = assign(&own, speeds);
+        let card = card(&own);
         let spots = own.iter().zip(&of).zip(&card).map(|((own, &bx), &card)| Spot { bx, card, own: *own, stored: cuts[bx].stored(own) }).collect();
         Self { boxes, spots, cuts, first, in_pieces: false }
     }
@@ -150,6 +155,11 @@ impl LevelPlan {
         Pieces { inner: Some(rest), border }
     }
 
+    pub fn cuts(&self) -> &[Cuts] {
+        &self.cuts
+    }
+
+    /// The card of every block.
     pub fn cards(&self) -> Vec<usize> {
         self.spots.iter().map(|s| s.card).collect()
     }

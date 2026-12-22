@@ -7,6 +7,7 @@
 //! - [`model`]: what a stage takes with given cuts, and the quickest cuts;
 //! - [`layout`]: which points travel: halos, parent patches, restriction; which are computed while they travel;
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
+//! - `link`, `pair`: the cable to a second computer, and what the two say to each other;
 //! - [`memory`]: what all of it takes on each card;
 //! - [`run`]: what a run file asks for, and what a run would take;
 //! - [`tree`]: [`BlockedTree`], which steps as [`crate::GpuRefinedTree`]; `moves`: its boxes follow the punctures, merge and
@@ -14,10 +15,13 @@
 
 pub mod bricks;
 pub mod cuts;
+mod here;
 pub mod layout;
+mod link;
 pub mod memory;
 pub mod model;
 mod moves;
+pub mod pair;
 #[cfg(test)]
 pub(crate) mod parts;
 pub mod route;
@@ -27,6 +31,7 @@ mod stage;
 mod tests;
 pub mod tree;
 pub use layout::Options;
+pub use link::Patience;
 pub use tree::BlockedTree;
 
 use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
@@ -36,6 +41,9 @@ use std::sync::Arc;
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
 }
+
+/// The block kernels, beside `z4c.cu` and `refine.cu`.
+const BLOCK_SRC: &str = include_str!("block.cu");
 
 /// One card and its kernels.
 struct Card {
@@ -57,7 +65,7 @@ struct Card {
 impl Card {
     /// `z4c`: the kernel source of the run's matter (`z4c_source`).
     fn new(gpu: Gpu, z4c: &str) -> Result<Self, String> {
-        let src = format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{}", crate::refine::REFINE_SRC, include_str!("block.cu"));
+        let src = format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{}", crate::refine::REFINE_SRC, BLOCK_SRC);
         let k = gpu.load_named(&src, &["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick"])?;
         let (number, name) = device::card_name(&gpu.ctx);
         Ok(Self {

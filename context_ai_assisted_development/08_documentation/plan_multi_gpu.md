@@ -555,6 +555,13 @@ run resumes from it on one or on two computers. No reconnecting within a run.
 **Speeds and memory.** Each process times its cards (S7) and reports free memory; the link is timed with 8 MB both ways at the start and logged. The planner gets the link's measured bandwidth for pairs of cards in different computers, may leave a level on one card, and counts the traffic between levels. If a card's share does not fit its memory, its weight is lowered until it does; if nothing fits, the error names card and bytes.
 `roemer check --computers` prints the shares, the bytes per coarse step on the cable and the memory per card.
 
+**As built, and where it differs from the design above (23 December).** All differences make the second computer simpler:
+- *The first sends the plan* (boxes, cut planes, each block's card), not only a hash of it. Two processors can then not decide differently.
+- *The second reads no run file.* Each step comes with the time step and the equations' numbers as the kernels take them. A different run file is therefore impossible instead of refused (N-e keeps version, kernel hash, addresses).
+- *Slices of 4 MB*, not 64: the first can be on the cable while the last still leaves the card. Long transfers (blocks of the initial data, downloads) wait for the other side every 64 MB, so buffers cannot pile up.
+- *Blocks travel with their halos* in downloads, since the card's memory is copied as it lies.
+- *Matter:* vacuum and Maxwell fields. The other built-in fields carry parameters in their kernel source; a run with them on two computers is refused by name until their parameters travel too.
+
 **Marks in emulation, two processes on 127.0.0.1** (the test program starts itself as the second):
 
 | Mark | Test |

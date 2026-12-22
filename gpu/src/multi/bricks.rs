@@ -4,6 +4,8 @@
 use super::cuts::Brick;
 use super::layout::{LevelPlan, Spot};
 use super::route::{Mail, Message};
+use super::here::Here;
+use super::link::Tag;
 use super::tree::{Block, Work};
 use super::{err, Card, LeftOut};
 use crate::blocks;
@@ -105,25 +107,27 @@ impl Bricks {
         Self { copies, slots, messages, mail }
     }
 
-    /// Copy every brick from its block's state to its block's part of the first stage array.
-    pub fn carry(&self, cards: &[Card], blocks: &[Block], work: &mut [Work], mail: &mut Mail, nf: usize, left_out: LeftOut) -> Result<(), String> {
+    /// Copy every brick from its block's state to its block's part of the first stage array. `spots`: of all blocks; `block`: those of
+    /// this computer, by their place among all.
+    #[allow(clippy::too_many_arguments)]
+    pub fn carry<'a>(&self, cards: &Here<Card>, spots: &[Spot], block: impl Fn(usize) -> Option<&'a Block>, work: &mut Here<Work>, mail: &mut Mail, nf: usize, tag: Tag, left_out: LeftOut) -> Result<(), String> {
         let all = || self.copies.iter().zip(&self.slots).skip((left_out == LeftOut::Brick) as usize);
-        let place = |b: usize, at| Place::stored(&blocks[b].spot.stored, at);
+        let place = |b: usize, at| Place::stored(&spots[b].stored, at);
         let mailed = |first: usize, c: &BrickCopy| first * nf..(first + c.points()) * nf;
         mail.open(cards, left_out)?;
         for (c, slot) in all() {
-            let (from, to) = (&blocks[c.from], &blocks[c.to]);
+            let Some(from) = block(c.from) else { continue };
             let on = from.spot.card;
             let (card, u, here) = (&cards[on], from.u.as_view(), place(c.from, c.at));
             match slot {
-                None => launch(card, &mut work[on].stage_mut(0, to, nf), place(c.to, c.to_at), &u, here, c.size, nf)?,
+                None => launch(card, &mut work[on].stage_mut(0, block(c.to).expect("a block of the same card"), nf), place(c.to, c.to_at), &u, here, c.size, nf)?,
                 Some((out, _)) => launch(card, &mut mail.buffers[on].slice_mut(mailed(*out, c)), Place::dense(c.size), &u, here, c.size, nf)?,
             }
         }
-        mail.send(cards, &self.messages, left_out)?;
-        (0..cards.len()).try_for_each(|c| mail.arrive(cards, c, left_out))?;
+        mail.send(cards, &self.messages, tag, left_out)?;
+        cards.numbers().try_for_each(|c| mail.arrive(cards, c, left_out))?;
         for (c, slot) in all() {
-            let (Some((_, in_)), to) = (slot, &blocks[c.to]) else { continue };
+            let (Some((_, in_)), Some(to)) = (slot, block(c.to)) else { continue };
             let on = to.spot.card;
             launch(&cards[on], &mut work[on].stage_mut(0, to, nf), place(c.to, c.to_at), &mail.buffers[on].slice(mailed(*in_, c)), Place::dense(c.size), c.size, nf)?;
         }

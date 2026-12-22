@@ -10,10 +10,23 @@ use numerical_relativity::spacetime::z4c::Z4cParams;
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::time::Instant;
 
-/// The numbers of a stage that are the same for every block.
-pub(super) struct Numbers<'a> {
-    pub p: &'a Z4cParams,
+/// The equations' parameters as the kernels take them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Equations {
+    pub flags: [i32; 3],
+    pub numbers: [f64; 4],
     pub eps_ko: f64,
+}
+
+impl Equations {
+    pub fn new(p: &Z4cParams, eps_ko: f64) -> Self {
+        Self { flags: gauge_flags(p), numbers: kernel_numbers(p), eps_ko }
+    }
+}
+
+/// The numbers of a stage that are the same for every block.
+pub(super) struct Numbers {
+    pub equations: Equations,
     pub stage: RkStage,
     pub c_out: f64,
     pub c_acc: f64,
@@ -34,7 +47,8 @@ impl Launch<'_> {
     #[allow(clippy::too_many_arguments)]
     pub fn run(&self, card: &Card, s: &Numbers, x: &CudaView<f64>, y: &CudaView<f64>, out: &mut CudaViewMut<f64>, acc: &mut CudaViewMut<f64>, w: &CudaView<f64>) -> Result<(), String> {
         let (n, band, nf) = (self.bx.n as i32, BAND as i32, self.nf as i32);
-        let (flags, kn, newrad, st) = (gauge_flags(s.p), kernel_numbers(s.p), self.newrad as i32, s.stage as i32);
+        let Equations { flags, numbers: kn, eps_ko } = &s.equations;
+        let (newrad, st) = (self.newrad as i32, s.stage as i32);
         let place = [place(self.stored), place(self.points)];
         let inner = *self.points == self.points.common(&self.bx.interior());
         let mut k = card.gpu.stream.launch_builder(if inner { &card.stage_inner } else { &card.stage });
@@ -42,7 +56,7 @@ impl Launch<'_> {
         for v in place.iter().flatten() {
             k.arg(v);
         }
-        k.arg(&n).arg(&band).arg(&nf).arg(&self.bx.h).arg(&s.eps_ko);
+        k.arg(&n).arg(&band).arg(&nf).arg(&self.bx.h).arg(eps_ko);
         k.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
         k.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&newrad);
         k.arg(&st).arg(&s.c_out).arg(&s.c_acc);
@@ -65,7 +79,7 @@ pub(super) fn time_block(card: &Card, nf: usize, side: usize, threads: u32, repe
     let what = "the timing of the cards";
     let (x, mut out) = (card.numbers(&state, what)?, card.zeros(nf * npts, what)?);
     let (mut acc, w) = (card.zeros(nf * points.points(), what)?, card.zeros(1, what)?);
-    let numbers = Numbers { p: &Z4cParams::default(), eps_ko: 0.1, stage: RkStage::Middle, c_out: 1e-9, c_acc: 0.0 };
+    let numbers = Numbers { equations: Equations::new(&Z4cParams::default(), 0.1), stage: RkStage::Middle, c_out: 1e-9, c_acc: 0.0 };
     let launch = Launch { stored: &stored, points: &points, bx: &bx, nf, newrad: false, threads };
     let mut start = Instant::now();
     for k in 0..=repeats {
@@ -79,9 +93,13 @@ pub(super) fn time_block(card: &Card, nf: usize, side: usize, threads: u32, repe
     Ok(start.elapsed().as_secs_f64() / repeats as f64)
 }
 
-/// The cards' speeds, the fastest 1, from a few stages of one block on each.
-pub(super) fn speeds(cards: &[Card], nf: usize) -> Result<Vec<f64>, String> {
-    let times = cards.iter().map(|c| time_block(c, nf, 64, 128, 20)).collect::<Result<Vec<_>, _>>()?;
+/// Seconds per stage of one block, by which the cards' speeds are compared.
+pub(super) fn timed(card: &Card, nf: usize) -> Result<f64, String> {
+    time_block(card, nf, 64, 128, 20)
+}
+
+/// The cards' speeds, the fastest 1, from their seconds.
+pub(super) fn speeds(times: &[f64]) -> Vec<f64> {
     let fastest = times.iter().copied().fold(f64::INFINITY, f64::min);
-    Ok(times.iter().map(|t| fastest / t).collect())
+    times.iter().map(|t| fastest / t).collect()
 }
