@@ -1,0 +1,28 @@
+# NEEDS THE CARD; not yet run. The migration of the unstable star (rho_c = 7.993e-3) on four nested levels, for marks 6a and 6b of
+# ../plan_marks.md, which the run of 12 Dec 2026 (one level, spacing 0.25, half-width 24, 11 % of the rest mass lost) misses.
+# Finest spacing 0.2 (Font et al. 2002: 0.20; Thierfelder et al. 2011: 0.15) to radius 12, outer boundary at 96
+# (Thierfelder et al.: 100). Its partner migration_refined_h025.toml has spacing 0.25 on the same boxes: the two tell whether
+# the difference is the grid's. t_end = 900 M (4.4 ms) holds the first four maxima.
+format = 3
+[grid]
+spacing = 1.6
+points = 121
+levels = 4
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+[evolution]
+t_end = 900.0
+[device]
+kind = "gpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 1.6
+[[observe]]
+kind = "constraints"
+every = 16.0
+r_out = 10.0

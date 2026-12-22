@@ -1,0 +1,370 @@
+{
+ "2a": {
+  "what": "M_H/M of the final hole",
+  "value": 0.9512799732870589,
+  "mark": [
+   0.9509099999999999,
+   0.95231
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "2b": {
+  "what": "spin chi",
+  "value": 0.6875106053025639,
+  "mark": [
+   0.6795656999999999,
+   0.6932943
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "3a": {
+  "what": "time of the maximum of |r psi4_22| at r = 30 (M)",
+  "value": 200.70940033436767,
+  "mark": [
+   200.64000000000001,
+   201.48
+  ],
+  "inside": true,
+  "note": "off by -0.35 M; the paper's error bar of its limit is 0.2 M"
+ },
+ "3a'": {
+  "what": "the same, M/32, M/38, BSSN 1.5x",
+  "reported": [
+   200.72,
+   200.33,
+   199.6
+  ]
+ },
+ "3b": {
+  "what": "J of the final hole",
+  "value": 0.6346565071023482,
+  "mark": [
+   0.62766,
+   0.64034
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "2c": {
+  "what": "mismatch of psi4_22 with SXS:BBH:1132",
+  "value": 0.000848,
+  "mark": [
+   0.0,
+   0.001
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "4a": {
+  "what": "shell velocity over the exact one",
+  "value": 0.999924799149173,
+  "mark": [
+   0.999,
+   1.001
+  ],
+  "inside": true,
+  "note": "0.71394 against 0.71399, 53 zones"
+ },
+ "4a'": {
+  "what": "pressure of the constant state over the exact one",
+  "value": 1.0004826634861173,
+  "mark": [
+   0.999,
+   1.001
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "4b": {
+  "what": "largest density of the shell over the exact one",
+  "value": 1.0067664401153844,
+  "mark": [
+   0.95,
+   1.05
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "4c": {
+  "what": "zones at the contact (10-90 % of the exact jump)",
+  "value": 7.0,
+  "mark": [
+   0.0,
+   14.0
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "4'": {
+  "what": "peak velocity over the exact one",
+  "reported": 1.00707
+ },
+ "5a": {
+  "what": "largest |rho_c/rho_c(0) - 1| to t = 20, h = 0.25",
+  "value": 0.01822,
+  "mark": [
+   0.0,
+   0.0041
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "5b": {
+  "what": "largest deviation to 4.9 ms, h = 0.375",
+  "value": 0.09528052381484386,
+  "mark": [
+   0.0,
+   0.03
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "5c": {
+  "what": "secular drift, 3.5-4.9 ms, h = 0.375",
+  "value": 0.021057570946875086,
+  "mark": [
+   0.0,
+   0.0077
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "5'": {
+  "what": "largest deviation and drift: h = 0.5 (Z4c), 0.5 (CCZ4)",
+  "reported": [
+   [
+    0.14599373207421884,
+    0.06713059584165941
+   ],
+   [
+    0.12202356411640636,
+    0.067536024055246
+   ]
+  ]
+ },
+ "5''": {
+  "what": "with the spacetime fixed, largest deviation to 0.0985 ms / to the end: h = 0.5, 0.375, 0.25",
+  "reported": [
+   [
+    0.00219,
+    0.04105
+   ],
+   [
+    0.0014,
+    0.03234
+   ],
+   [
+    0.00074,
+    0.01158
+   ]
+  ]
+ },
+ "6a1": {
+  "what": "interval between maxima 1 and 2 (ms)",
+  "value": 0.8217938090592718,
+  "mark": [
+   0.8044,
+   0.8744000000000001
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "6a2": {
+  "what": "interval between maxima 2 and 3 (ms)",
+  "value": 0.6594989875837534,
+  "mark": [
+   0.7258499999999999,
+   0.79585
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "6a3": {
+  "what": "interval between maxima 3 and 4 (ms)",
+  "value": 0.6623815685226564,
+  "mark": [
+   0.7132000000000002,
+   0.7832000000000002
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "6b1": {
+  "what": "height of maximum 1",
+  "value": 0.32482977000942515,
+  "mark": [
+   0.39064999999999994,
+   0.45065
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "6b2": {
+  "what": "height of maximum 2",
+  "value": 0.1969754711243794,
+  "mark": [
+   0.2824,
+   0.34240000000000004
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "6b3": {
+  "what": "height of maximum 3",
+  "value": 0.16932303795037626,
+  "mark": [
+   0.226,
+   0.28600000000000003
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "6b4": {
+  "what": "height of maximum 4",
+  "value": 0.1567641173835402,
+  "mark": [
+   0.2028,
+   0.26280000000000003
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "6c": {
+  "what": "M_irr over the star's mass, the output farthest from 1",
+  "value": 1.006152692364826,
+  "mark": [
+   0.983,
+   1.017
+  ],
+  "inside": true,
+  "note": "3 outputs"
+ },
+ "6d": {
+  "what": "rest-mass change until the horizon (t = 55)",
+  "value": 1.1333235065746905e-05,
+  "mark": [
+   0.0,
+   0.0005
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "7a": {
+  "what": "merger time at N = 128 (ms)",
+  "value": 7.922468697395284,
+  "mark": [
+   7.71,
+   7.89
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "7a'": {
+  "what": "N = 64, 96, 128 (ms)",
+  "reported": [
+   8.014,
+   8.077,
+   7.922
+  ]
+ },
+ "7b": {
+  "what": "frequency at the merger, N = 64 (Hz)",
+  "value": 1309.2869912742997,
+  "mark": [
+   1320.0,
+   1360.0
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "7b'": {
+  "what": "N = 64, 96, 128 (Hz)",
+  "reported": [
+   1309,
+   1311,
+   1338
+  ]
+ },
+ "7c n64": {
+  "what": "peak R|h22|/M",
+  "value": 0.23014861987265736,
+  "mark": [
+   0.221,
+   0.236
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "7c n96": {
+  "what": "peak R|h22|/M",
+  "value": 0.23055305997920317,
+  "mark": [
+   0.221,
+   0.236
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "7c n128": {
+  "what": "peak R|h22|/M",
+  "value": 0.23339571039985949,
+  "mark": [
+   0.221,
+   0.236
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "7d": {
+  "what": "change of the merger time, 96 to 128 over 64 to 96 (between 0 and 1: monotonic and shrinking)",
+  "value": -2.449485500467716,
+  "mark": [
+   0.0,
+   1.0
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "8a2": {
+  "what": "radiated energy at infinity, order 2 (code units)",
+  "value": 0.03706078,
+  "mark": [
+   0.0343588,
+   0.0357612
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "8b2": {
+  "what": "radiated angular momentum at infinity, order 2",
+  "value": 0.2366588,
+  "mark": [
+   0.2257,
+   0.2383
+  ],
+  "inside": true,
+  "note": ""
+ },
+ "8a1": {
+  "what": "radiated energy at infinity, order 1 (code units)",
+  "value": 0.0362459,
+  "mark": [
+   0.0343588,
+   0.0357612
+  ],
+  "inside": false,
+  "note": ""
+ },
+ "8b1": {
+  "what": "radiated angular momentum at infinity, order 1",
+  "value": 0.2554355,
+  "mark": [
+   0.2257,
+   0.2383
+  ],
+  "inside": false,
+  "note": ""
+ }
+}
