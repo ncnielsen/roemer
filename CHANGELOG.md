@@ -4,9 +4,6 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
-<<<<<<< HEAD
-## [0.13.0] — 2026-12-22
-=======
 ## [Unreleased]
 
 ### Breaking
@@ -43,8 +40,7 @@ All notable changes are recorded here. The format follows
 - **A matter model of your own with exactly six fields was evolved with Maxwell's equations on the GPU, without a message.** The GPU now asks the model
   what it is, and refuses one without device functions by its name.
 
-## [0.13.0] — 2026-12-XX
->>>>>>> origin/fix/silent-refusals-0.14
+## [0.13.0] — 2026-12-22
 
 The gravitational-wave memory passes its comparison with a published simulation at one worldtube, after the cause of the
 drift that failed it in 0.12 was found (`roemer cce` had too few angular modes); refinement boxes follow boson stars; a
