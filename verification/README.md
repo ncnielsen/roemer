@@ -2,7 +2,7 @@
 
 Reproductions of published papers with Roemer, the numerical-relativity software: each checks the software
 against what established codes found, with its own run files, results, analysis tools and documents, kept apart
-from the software. On the website: Independent Verification
+from the software. On the website: Verification
 ([black holes](https://numericalsolution.com/verification/black-holes.html),
 [neutron stars](https://numericalsolution.com/verification/neutron-stars.html),
 [cosmology](https://numericalsolution.com/verification/cosmology.html)).
@@ -31,7 +31,7 @@ verification/<name>/
 ## Adding a reproduction
 
 1. Create `verification/<name>/` with the layout above. Look up the paper's parameters in the paper itself.
-2. Put user-facing material on the website under Independent Verification, on the subpage of its area, from its
+2. Put user-facing material on the website under Verification, on the subpage of its area, from its
    start, whatever its status (D39).
 3. At least one visualisation where it makes sense (D40); if none does, say why in the README.
 4. A reproduction never changes the software's behaviour: software changes go through the software's tests

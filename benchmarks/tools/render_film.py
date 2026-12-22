@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render the plane output of a `fields` observer as a visualisation of one or more panels (D40: the visualisations of the
-Independent Verification pages: scalar hair on a spinning black hole, a Proca star, a boson star).
+Verification pages: scalar hair on a spinning black hole, a Proca star, a boson star).
 
     python3 benchmarks/tools/render_film.py RUN_fields.xmf --panel FIELD[:EXTENT[:sym]] [--panel ...]
         [--movie OUT.mp4] [--still OUT.png] [--at T] [--start T0] [--end T1] [--title TEXT] [--pixels 480]

@@ -5,7 +5,7 @@ standard testbeds, the release integration test and the golden runs. This chapte
 
 The evidence that the code is right (the comparisons with published papers, the pass marks fixed before each
 run, the results and the status of each area of physics, failures included) is on the website's
-[Independent Verification](https://numericalsolution.com/verification.html) pages, one page for each area of
+[Verification](https://numericalsolution.com/verification.html) pages, one page for each area of
 physics.
 
 ## The test suite
@@ -123,7 +123,7 @@ The quantities are computed with the code of the tools (`numerical_relativity::a
 ## Known limitations
 
 What you need to know before you run: what does not work, and what is experimental. How each area of physics
-fared against its papers is on the [Independent Verification](https://numericalsolution.com/verification.html)
+fared against its papers is on the [Verification](https://numericalsolution.com/verification.html)
 pages.
 
 - **The gravitational-wave memory is experimental and not validated:** the series `memory`, the balance-law report

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The three visualisations of the Independent Verification pages (D40) from the runs of this folder:
+# The three visualisations of the Verification pages (D40) from the runs of this folder:
 #   roemer run --out OUT sgb_spinning_hair.toml; roemer run --out OUT proca_star_ps1.toml;
 #   roemer run --out OUT boson_star_solitonic.toml
 # then: benchmarks/runs/films/render.sh OUT [PYTHON]   (needs numpy, h5py, matplotlib; ffmpeg for MP4, else GIF)

@@ -20,7 +20,7 @@ ones explain how it is built inside.
 
 **Elsewhere.** What the software can and can't do yet is on the
 [Software](https://numericalsolution.com/software.html) pages, the evidence that it is right on
-[Independent Verification](https://numericalsolution.com/verification.html), and what comes next on the
+[Verification](https://numericalsolution.com/verification.html), and what comes next on the
 [Roadmap](https://numericalsolution.com/roadmap.html). The API reference is on
 [docs.rs](https://docs.rs/numerical-relativity). Questions and ideas are welcome by email (the address is at the bottom of every page of
 [numericalsolution.com](https://numericalsolution.com/)); reports of anything that doesn't work go to the

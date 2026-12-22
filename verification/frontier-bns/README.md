@@ -445,7 +445,7 @@ Read it with care:
   density drops to the atmosphere's (6 × 10⁴ g/cm³), with less field inside it. Whether it is physical or made at that
   edge by the numerics has not been investigated. The colour scale starts at 10¹³ G, so little of it is seen.
 
-The video files are not in the repository; they are on the reproduction's page of the website (Independent Verification, neutron stars).
+The video files are not in the repository; they are on the reproduction's page of the website (Verification, neutron stars).
 
 ## Layout
 
