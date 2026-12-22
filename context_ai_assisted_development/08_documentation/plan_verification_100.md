@@ -18,7 +18,7 @@ Status on 22 Dec 2026 (0.12.0 released): 64 checks, 56 passed, 6 failed, 2 not t
 | Magnetised merger G4, field growth | failed | cause unknown; amplification needs fine grids (the paper's 185 m?). A plan of its own first (D42: question, stopping rules, cheapest physics) | likely large; several GPUs | after 1.0 |
 | A single magnetised star at rest | failed | the field's loss does not shrink with resolution as required (order 0.22 against 1.5): a diagnosis like CCE's and memory's | agent time, 1–2 days | 0.14 |
 | Moving excision | failed | the research project (comoving spherical shells), D44 order | days | after multi-GPU |
-| Two boson stars head-on (Helfer et al. 2021) | not tested | half-resolution step on our card (option A, 22 Dec); the paper's resolution needs 64 GB: a rented 80 GB card, or our own cards with domain decomposition | ~$20–40 rented, or free after 1.0 | step 0.13; comparison 0.14 or after 1.0 |
+| Two boson stars head-on (Helfer et al. 2021) | not tested | half-resolution step done 22 Dec (horizon found, E_rad not measured). CORRECTION 22 Dec: the paper's resolution needs about 150 GB once the boxes merge into cubes (64 GB counted only the separate boxes), so no 80 GB rental can do it: domain decomposition over several GPUs, or cuboid merged boxes | after 1.0 | after 1.0 |
 
 ## Making "passed" mean passed: the soft checks
 
@@ -32,8 +32,7 @@ replaced by a comparison that can, or stays labelled as plausibility and does no
 
 ## Order
 1. 0.13: memory, superradiance (if it passes), G2 from B2 → about 59–60 of 64.
-2. 0.14: the magnetised star's diagnosis; the eight soft checks re-judged with marks fixed beforehand; the boson-star
-   comparison if rented.
+2. 0.14: the magnetised star's diagnosis; the eight soft checks re-judged with marks fixed beforehand.
 3. After 1.0 (several GPUs): G4 at fine resolution, the boson-star collision at the paper's resolution on our own cards;
    then moving excision.
 Several papers per area of physics (D47) comes after this plan.
