@@ -222,6 +222,7 @@ Agent time is the assistant's own (writing, builds and emulated tests at three t
 | S7 | Overlap: border blocks first, second stream; static weights | identical, with copies delivered as late as the events allow, 20 random delivery orders | 1–1.5 h |
 | **S7b** | **Two computers over a cable** (D60), section 4k | N-a to N-i in emulation, then N-r1 to N-r4 on the real cards: identical; speed reported | 3–4 h + a night |
 | S7b-M | The planner measures its numbers on every computer, section 4o | P-a to P-h | 1.5–2 h, after N-a |
+| S7b-Z | Lossless compression of the borders, section 4p | Z-a to Z-d | 1–1.5 h |
 | S7c | Aligned cuts, traffic between levels hidden, section 4l | C-a to C-d | 1.5–2 h |
 | S8a | **Real CUDA on one card, free:** two or three contexts on our own 4090 (`gpus = [0, 0]`, tests only) | S2–S5's tests identical, five times each; R1 to 20 M identical to one context | 0.5 h + 2–3 h card |
 | S8b | **Two real cards** (rented) | the same tests identical, five times; R1 at M/48, 5 M per layout: identical, and **≥ 1.6×** one card of the same machine after the merger (model 1.9×). Below 1.4×: stop, profile, no further rental | 1 h + 3–4 h rental |
@@ -496,7 +497,7 @@ What it gains on real cards is S8b's question. If a mark is missed, the work sto
 | S7-b | without the wait for the mail 717 076 and with the border computed early all of 790 614 values differ |
 | S7-c | every inner point checked. Inner points: 93 % of 97³ on 2 cards, 87 % on 4; two boxes of 45³ on 4 cards 85 % |
 | S7-d | speeds 0.5 : 1 : 0.5: identical, shares within one block |
-| S7-e | memory equals the estimate (0.000 %). Moves 0.12 to 0.14 s for the merged boxes, as before S7 on the same day (0.13 to 0.19); beside another suite this timing passes 0.2 s and the test fails. The short tests take about 1 minute alone (190 s beside another suite). The five whole matrices pass (52 min beside another suite). SUITE |
+| S7-e | memory equals the estimate (0.000 %). Moves 0.12 to 0.14 s for the merged boxes, as before S7 on the same day (0.13 to 0.19); beside another suite this timing passes 0.2 s and the test fails. The short tests take about 1 minute alone (190 s beside another suite). The five whole matrices pass (52 min beside another suite). the whole suite and the golden runs: on the 32-thread machine, result to be entered here |
 
 **A race found by the emulator and mended.** With copies on a stream of their own, a copy could overwrite slots of the receiver's mail that its last exchange was still unpacking: 577 226 of 6.1 million values differed in the second step. A copy now waits for the receiver's packing as well as the sender's; GM4 leaves this wait out and must fail.
 On a card the streams' own tracking in `cudarc` is switched off for these cards: it would order the unpacking of near points after copies to other slots. The events in `route.rs` are all there is, which S8a has to confirm.
@@ -575,6 +576,9 @@ run resumes from it on one or on two computers. No reconnecting within a run.
 | N-g | memory on each card within 2 % of the estimate, cards limited to 24 and 16 GB (emulated): layout B merged gets shares that fit, or the error that names the card |
 | N-i | the second process's processor memory (its peak resident size, without the emulated card's share, which is counted): under **1 GB** for layout B merged, and no more than 10 % higher when the first's tree doubles; without a card, in emulation, on R1 at M/32 if B does not fit the laptop |
 | N-h | one process: values, golden runs and the short tests as before; the new short tests under 3 minutes with 4 threads |
+
+**Results so far (23 December, the laptop, emulation).** *N-a, short:* a grid with Maxwell fields, a tree with fields and time histories, two chains that move and merge (1 + 1 cards); the tree also with 2 + 1 and 1 + 2: **0 values differ**. The whole matrices (`two_computers_match_one_card_grids_and_trees`, `_moves`, `_orders`) have not run yet. *N-b:* a flipped bit in values or header, a message left out and one sent twice are errors on the receiving side; without the wait for
+the upload 63 954 of 790 614 values differ. *N-d, on bare messages only:* a relay that stops passing or closes ends both sides within the set silence. N-c to N-i otherwise open.
 
 If one of these is missed, the work stops there.
 
@@ -695,6 +699,47 @@ The Author's requirement: every number the planner uses is detected or measured 
 | P-h | the chosen plan, on each card and on both, at most 5 % slower than the best of the plans tried by hand at 97³ and 193³ (whole, halves, quarters) |
 
 If P-a is missed, the cause is looked for before the planner is trusted; until then the log says that its prediction is unreliable.
+
+### 4p. Must every border be sent at every stage? Three ways to send less (23 December)
+
+A border at 193³ is 20 MB each way and stage, 63 ms at 2.5 Gb/s. The first two ways keep every bit; the third does not.
+
+**1. Lossless compression: worth building, but not in the plain form.** Measured on borders of two evolving black holes (Brill–Lindquist data, 0.5 each at x = ±1; three nested boxes of 97³, h = 1/4 to 1/16; three layers beside the cut x = 0, every stage of the last three of 8 coarse steps, 22 fields; one thread of an i7-1185G7 that was also busy with other work; pieces of 128 kB; every value came back identical):
+
+| How | Smaller by, level 2 and 3 | One thread, packing and unpacking |
+|---|---|---|
+| values as they lie, bytes shuffled, zstd −3 (the quick test's way) | **1.07 and 1.09** | 0.3 to 0.6 and 1.1 to 2.1 GB/s |
+| difference to the neighbours along a line or in the plane | 1.07 to 1.11 | 0.3 to 0.6 and 1.3 to 2.3 GB/s |
+| difference to the value extrapolated from the last three steps (cubic), zstd −1 | 1.55 and 1.59 | 0.4 to 0.5 and 0.5 to 0.7 GB/s |
+| difference to the value **predicted from the Runge–Kutta stages both sides already have**, zstd −1 | 1.79 and 1.86 | 0.3 to 0.4 and 0.4 to 0.5 GB/s |
+| the same, corrected by the prediction's error one step earlier | **2.01 and 2.16** | 0.2 to 0.3 and 0.3 GB/s |
+| the same without zstd: only the bits that differ, in groups of 64 values | 1.50 and 1.62 | 0.4 to 0.6 and 0.4 to 0.5 GB/s |
+
+- The quick test's 1.56 to 1.65 on a stored checkpoint does not carry over to borders: evolved values fill their last bits with rounding noise, and neighbouring points do not predict it.
+- The prediction works because the receiver holds the border's earlier stages: with y₁, y₂, y₃ received, the next state is u + ((y₁−u) + 2(y₂−u) + (y₃−u))/3 plus a small term that the same three give nearly. Only + − × ÷ in a fixed order, so both processors predict the same bits; what is sent is the difference of the two bit patterns.
+- *Speed.* To halve the time on the cable, 312 MB/s of packed data, each side must pack and unpack 0.62 GB/s: two to four threads each on this laptop, the slices being independent. **Not measured on the two real processors**, which is the mark below.
+- *Memory.* The correction needs the last nine borders, the prediction alone five: at 193³ 180 or 100 MB per direction and level. For B merged with several levels of 193³ this is more than N-i's 1 GB on the second computer if kept there with the correction; the cards hold it more easily (under 1 GB of 16) and can also subtract and shuffle, which leaves only zstd to the processors.
+- *Gain* [model]: borders at 97³ 16 → 8 ms against 7.8 ms of computing, so a 97³ box becomes worth cutting (one RTX 4090 alone: 12.5 ms); at 193³ 63 → 31 ms, no gain where the computing (62 ms) hides it already. It mostly helps small and separate boxes.
+
+- *With a hole on the cut* (one hole of mass 1 at x = 0, 5 coarse steps): the same factors within 0.03. Not measured: later times, a real orbit, M/64; Z-c does that.
+
+**2. A border of 12 points once per step: not worth it.** The bytes are the same. It saves three messages' delays per step and costs 18 more layers per card and step: 247 ns × n² on an RTX 4090 [model, 13.7 ns per point], so 2.3 ms at 97³ and 9.2 ms at 193³, against 0.3 ms if a message's delay is 0.1 ms. It breaks even at n = 35 for 0.1 ms, 110 for 1 ms. It would also need outer bands and parent patches 12 points further out, so more traffic between levels. To be looked at again only if the measured delay (4o) is about 1 ms or more, as between two houses, not two desks.
+
+**3. Borders once per step, the stages between them interpolated in time: not exact, not built.** A quarter of the data. It is not the same as the edge of a refined box: there the parent has already finished its step, so its values are interpolated between two known states; a neighbour on the same level steps at the same time, so its values must be *extrapolated* from earlier steps. What it would need before anyone could judge it:
+- an order of extrapolation at least that of the scheme (four earlier borders for fourth order), and a proof or a test that it is stable at the Courant number used, with the dissipation used, over thousands of steps: extrapolation in time is where such schemes blow up;
+- convergence at three resolutions of a known solution with and without cuts; the error at the cut below the grid's own error in the constraints, the waves' phase and the horizons' masses, at every resolution used;
+- the result then depends on the number of cards and on the cuts, so the golden digests, resuming on another number of cards, and every "0 values differ" test in this plan would not apply; each needs a tolerance and a reason for it;
+- the name of the option in every output file, and results made with it marked as such.
+After S7c and compression little would be left to gain from it at 193³ and above.
+
+**Proposed step S7b-Z, compression of the halos, after N-r1 and N-r2** (values first), before S7c if the cable proves the limit there:
+
+| Mark | Test |
+|---|---|
+| Z-a | N-a's cases with compression: 0 values differ; a flipped bit in a compressed slice is an error |
+| Z-b | on both real processors, with the threads the run leaves free: packing and unpacking each at least as fast as the cable delivers, so that a stage is never slower than without |
+| Z-c | borders of R1 at M/32, separate and merged: at least **1.7** times smaller; if a border does not shrink by 1.2, it is sent as it is |
+| Z-d | the planner (4o) measures the factor and the speed, and counts with them |
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
