@@ -59,7 +59,7 @@ column `u` (the asymptotically inertial retarded time) and `l{l}m{m}_re`, `l{l}m
 balance-law report as attributes `memory.*`. `roemer cce memory CCE.h5` computes the memory and the report from an
 existing output (with `--out`, it writes the output with the series `memory` added).
 
-CCE is post-processing on the processor: each null hypersurface holds a few hundred angular points times a dozen
+CCE is post-processing on the processor: each null hypersurface holds 1250 angular points at the default `--l-max` times a dozen
 radial ones, so a binary's worth of data takes minutes. No GPU is needed or used.
 
 ## Conventions

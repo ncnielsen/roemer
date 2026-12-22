@@ -7,9 +7,11 @@ choose between them.
 
 ## In-core
 
-In-core is the simple case: the whole state lives in GPU memory. Only the sample steps copy it back, for the
-measurements that need the full field. The Weyl fields and their values on the extraction
-spheres are computed on the card every step.
+In-core is the simple case: the whole state lives in GPU memory, and it is copied back only for the
+measurements that need it. In format 3 run files the measurements, Ψ₄ included, are made on the processor from that copy.
+
+
+The figures below are for one uniform grid:
 
 - **Classical RK4:** about 1 kB per grid point.
 - **Low-storage RK** (`integrator = "lsrk"`): the 5-stage 4th-order scheme of Carpenter and
@@ -24,12 +26,13 @@ low-storage integrator.
 
 ## Out-of-core
 
-When the grid is too large for the card, out-of-core takes over. `out_of_core = "auto"` keeps the state in pinned host memory and streams it through the GPU
-in slabs of x-planes:
+When one uniform grid is too large for the card, out-of-core takes over, in the library (`OutOfCoreZ4cEvolver`) and in format 1 run files.
+Format 3 has it for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)) and refuses the key for other runs.
+The state stays in pinned host memory and streams through the GPU in slabs of x-planes:
 - each slab carries a halo of 3 planes for the stencils;
 - a slab's new state goes back only after the next slab has read its halo;
-- uploads, kernels and downloads run on separate CUDA streams, so copies overlap with
-  computation.
+- on NVIDIA cards uploads, kernels and downloads run on separate streams, so copies overlap with
+  computation; on AMD cards they run one after another.
 
 The results are computationally equivalent to the in-core results.
 

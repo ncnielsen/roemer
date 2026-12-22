@@ -190,7 +190,8 @@ An observer is how you measure something during a run. To write your own, implem
 
 - **`observe`** is called every step with a `View`: the grid, the electromagnetic field,
   t, dt, and whether the full state is current (`sample_step`). It also gets a function
-  that returns Ψ₄ on any sphere listed by `spheres()`. On the GPU, Ψ₄ is sampled on the card.
+  that returns Ψ₄ on any sphere listed by `spheres()`. The in-core GPU evolvers sample Ψ₄ on the card, the
+  out-of-core ones on the processor.
 - **`checkpoint_state`** and **`restore`** make your observer resumable.
 
 Two are built in:
