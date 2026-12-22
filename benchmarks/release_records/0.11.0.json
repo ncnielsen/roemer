@@ -9,7 +9,7 @@
    "commit": "b9208f826cb2a334b0761705a8dc27d5a8589642",
    "hardware": {
     "processor": "AMD Ryzen 9 7950X3D",
-    "threads": 32
+    "threads": 12
    },
    "passed": 702,
    "failed": 0,
@@ -23,7 +23,7 @@
    "commit": "b9208f826cb2a334b0761705a8dc27d5a8589642",
    "hardware": {
     "processor": "AMD Ryzen 9 7950X3D",
-    "threads": 32
+    "threads": 12
    },
    "passed": 134,
    "failed": 0,

@@ -5,11 +5,11 @@
  "suites": [
   {
    "name": "Processor suite",
-   "command": "cargo test --release --workspace --exclude numerical-relativity-python --no-fail-fast",
-   "commit": "9817f1166c4b89cd9969c8d34a3121bb197a0bdb",
+   "command": "cargo test --release --workspace --exclude numerical-relativity-python",
+   "commit": "9817f11",
    "hardware": {
     "processor": "AMD Ryzen 9 7950X3D",
-    "threads": 32
+    "threads": 12
    },
    "passed": 740,
    "failed": 0,
@@ -19,11 +19,11 @@
   },
   {
    "name": "GPU suite, emulated",
-   "command": "cargo test --release -p numerical-relativity-gpu --features emulate --no-fail-fast",
-   "commit": "9817f1166c4b89cd9969c8d34a3121bb197a0bdb",
+   "command": "cargo test --release -p numerical-relativity-gpu --features emulate",
+   "commit": "9817f11",
    "hardware": {
     "processor": "AMD Ryzen 9 7950X3D",
-    "threads": 32
+    "threads": 12
    },
    "passed": 136,
    "failed": 0,
