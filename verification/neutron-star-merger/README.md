@@ -289,12 +289,15 @@ From the repository's root, with LORENE and `lorene-export` built (guide, "Binar
 ```sh
 curl -O ftp://octane.obspm.fr/BinaryNS/GR/Polytrope/gamma2/Irrotation/EqualMass/equal_14vs14/G2_I14vs14_D4R33_45km.tar.gz
 tar xzf G2_I14vs14_D4R33_45km.tar.gz                     # resu.d
-mkdir -p verification/neutron-star-merger/data
+mkdir -p studies/neutron-star-merger/data              # the run files read their data there (see below)
 roemer lorene-points verification/neutron-star-merger/runs/bns_g2_45km_n64.toml
-lorene-export -j 6 resu.d verification/neutron-star-merger/data/bns_g2_45km_n64.points verification/neutron-star-merger/data/bns_g2_45km_n64.values
+lorene-export -j 6 resu.d studies/neutron-star-merger/data/bns_g2_45km_n64.points studies/neutron-star-merger/data/bns_g2_45km_n64.values
 roemer check verification/neutron-star-merger/runs/bns_g2_45km_n64.toml
 roemer run verification/neutron-star-merger/runs/bns_g2_45km_n64.toml
 ```
+
+The data go to `studies/neutron-star-merger/data/` (not in the repository): that path is part of the runs'
+checkpoint identity, so it stayed when the run files moved to `verification/`.
 
 The coarse file has 7.8 million points and cell centres to evaluate, about 8 minutes with six processes; the
 medium 7.2 million, the fine 17.2 million.

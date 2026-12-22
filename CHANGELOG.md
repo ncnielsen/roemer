@@ -98,7 +98,9 @@ Work for 0.13 (decision D44).
   - `studies/scalar-induced-gw/` → `verification/scalar-induced-gw/`
   - `studies/README.md` → `research/README.md` and `verification/README.md`
 
-  Scripts and run files outside the repository that name `studies/…` need the new paths. The checkpoint identity
+  Scripts and run files outside the repository that name `studies/…` need the new paths. The binary neutron-star
+  run files (`bns_g2_45km_*.toml`) still read their LORENE data from `studies/neutron-star-merger/data/` (not in the
+  repository): the path is part of their checkpoint identity. The checkpoint identity
   records (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`) are keyed by the new paths, with the same digests.
 - Documentation: "studies" are now "research projects" and
   "reproductions" (the papers reproduced, under Independent Verification), in the READMEs, the guide, the crate
