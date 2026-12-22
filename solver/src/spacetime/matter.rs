@@ -103,6 +103,9 @@ impl Matter for Maxwell {
         out[..3].copy_from_slice(&edot);
         out[3..6].copy_from_slice(&bdot);
     }
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
 }
 
 /// The electromagnetic field with divergence cleaning: Maxwell's equations

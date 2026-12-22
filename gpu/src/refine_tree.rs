@@ -17,8 +17,9 @@
 //! processor; stepping stays on the GPU.
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
+use crate::cosmology::GpuPeriodic;
 use crate::refine::REFINE_SRC;
-use crate::{blocks, to_field_major, to_point_major, GpuZ4c, Storage};
+use crate::{blocks, to_field_major, to_point_major, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
 use numerical_relativity::run::runner::RefinedStepper;
@@ -58,10 +59,20 @@ pub struct GpuRefinedTree {
 }
 
 impl GpuRefinedTree {
-    /// The tree `r` (fields, time, layout, time history) on the GPU.
+    /// The tree `r` (fields, time, layout, time history) on the GPU: vacuum, or a built-in matter model on its boxes
+    /// ([`GpuZ4c::for_grid`]; another is refused by its name).
     pub fn new(r: &RefinedTree) -> Result<Self, String> {
+        Self::with(r, None)
+    }
+
+    /// As [`Self::new`] for boxes with a matter model of your own, given with its device functions.
+    pub fn with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self, String> {
+        Self::with(r, Some(matter))
+    }
+
+    fn with(r: &RefinedTree, matter: Option<&dyn GpuMatter>) -> Result<Self, String> {
         let g0 = &r.levels[0][0].grid;
-        let mut z0 = GpuZ4c::for_grid(g0, Storage::Rk4)?;
+        let mut z0 = GpuZ4c::for_grid_with(g0, Storage::Rk4, matter)?;
         z0.set_radpower(g0.radpower())?;
         let k = z0.gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict", "rf_shift"])?;
         let b0 = Self::gbox(z0, None, [0.0; 3], 0)?;
@@ -427,9 +438,55 @@ impl RefinedStepper for GpuRefinedTree {
 }
 
 /// The GPU stepper of the run-file runner (`[device] kind = "gpu"` for punctures and flat runs, with
-/// one box per level or chains of boxes; [`crate::GpuBackend`]).
+/// one box per level or chains of boxes; [`crate::GpuBackend`]); one periodic grid through [`PeriodicTree`].
 pub(crate) fn tree_stepper(r: &RefinedTree) -> Result<Box<dyn RefinedStepper>, String> {
+    if r.levels[0][0].grid.boundary() == numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Periodic {
+        return Ok(Box::new(PeriodicTree::new(r)?));
+    }
     Ok(Box::new(GpuRefinedTree::new(r)?))
+}
+
+/// A tree that is one periodic grid ([`GpuPeriodic`]), as the runner's stepper.
+struct PeriodicTree {
+    g: GpuPeriodic,
+    t: f64,
+}
+
+impl PeriodicTree {
+    fn new(r: &RefinedTree) -> Result<Self, String> {
+        if r.levels.len() != 1 || r.levels[0].len() != 1 {
+            return Err("[grid] boundary = \"periodic\" is for one grid without refinement".into());
+        }
+        // (the runner gives the parameters with every step)
+        Ok(Self { g: GpuPeriodic::of_grid(&r.levels[0][0].grid, Z4cParams::default(), 0.0)?, t: r.t })
+    }
+}
+
+impl RefinedStepper for PeriodicTree {
+    fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        self.g.set_params(*params, eps_ko);
+        self.g.step(dt, self.t)?;
+        self.t += dt;
+        Ok(())
+    }
+    fn download_into(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+        self.download_level(0, r)?;
+        r.set_older(0, 0, None);
+        r.t = self.t;
+        Ok(())
+    }
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+        self.g.download(r.levels[l][0].grid.raw_mut()).map_err(Into::into)
+    }
+    fn download_shift(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+        // (the whole state: one small grid)
+        self.download_level(0, r)
+    }
+    fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
+        self.g.upload(r.levels[0][0].grid.raw())?;
+        self.t = r.t;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

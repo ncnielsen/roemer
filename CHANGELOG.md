@@ -4,7 +4,47 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+<<<<<<< HEAD
 ## [0.13.0] — 2026-12-22
+=======
+## [Unreleased]
+
+### Breaking
+- **A run file whose `[grid] boundary = "periodic"` was ignored is refused:** stars of fluid (`tov`, `stars`, `lorene`, `fuka`, `xcts` with a star) have
+  the radiative boundary only, on the processor and the GPU. Such runs used the radiative boundary without saying so: take the key out. Their
+  checkpoints do not resume.
+- **Keys that would change nothing are refused by name when a format-3 file is read.** Each was found by running small files of every kind with and
+  without the key and comparing the outputs bit for bit, or read from the code (marked †). Take the key out; the results are the same. A checkpoint
+  written with such a file resumes only with the release that wrote it. A format-2 file is read as before, and `roemer check` prints a note.
+  - `[grid] follow_from` without `follow`; `centre` other than the origin for a star on one level (its grid is centred on the star).
+  - `[gauge] eta` with the harmonic or frozen shift; `[gauge] initial` with `tov`, `stars`, `boson_star` and `proca_star` (†), which bring their own
+    lapse and shift.
+  - with `[evolution] cowling = true`: `[gauge] lapse`, `shift`, `eta`, and `[evolution] formulation`, `damping`, `dissipation`,
+    `dissipation_shift_weight`.
+  - `[fluid] prolongation` for a star on one level; `p_cut` and `n_s` without an initial magnetic field.
+  - `[grid.adaptive] threshold` with `criterion = "none"`.
+  - `[initial_data] lapse_at_puncture` (`xcts`) with a star, or with `[gauge] initial` other than `"from-data"`.
+  - `[[observe]]`: a `level` the grid does not have (the nearest was used, †); `horizon`'s `max_separation` and `retry_shrink` outside the search for
+    a common horizon, and its `centre`, `fast_below_lapse` and `fast_every` except in stars on refined levels; tracer keys of another placement; `track`
+    with `kind = "flat"` (†).
+  - generalized harmonic files (†): `[grid] follow` without a black hole on two or more levels, `[evolution.gh] exponent` without `mu_l`, `[excision]
+    buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer.
+- **The GPU evolvers refuse a grid they would treat wrongly:** `GpuZ4c::for_grid`, `GpuRefined::new`, `GpuRefinedTree::new` and the `evolvers` refuse
+  a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
+
+### Added
+- `GpuRefinedTree::with_matter` (a refinement tree with a matter model of your own, given as its `GpuMatter`), `GpuZ4c::for_grid_with`,
+  `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`.
+
+### Fixed
+- **A periodic grid outside cosmology on the GPU gave wrong results without a message** (`[grid] boundary = "periodic"`, for instance a black hole in a
+  periodic box): it was evolved with the radiative boundary. It is now periodic, computationally equivalent to the processor, for
+  vacuum and for the fields of boson and Proca stars. Runs on the processor and cosmological runs were right.
+- **A matter model of your own with exactly six fields was evolved with Maxwell's equations on the GPU, without a message.** The GPU now asks the model
+  what it is, and refuses one without device functions by its name.
+
+## [0.13.0] — 2026-12-XX
+>>>>>>> origin/fix/silent-refusals-0.14
 
 The gravitational-wave memory passes its comparison with a published simulation at one worldtube, after the cause of the
 drift that failed it in 0.12 was found (`roemer cce` had too few angular modes); refinement boxes follow boson stars; a

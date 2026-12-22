@@ -236,7 +236,10 @@ fn upgrade(files: &[PathBuf], stdout: bool, registry: &Registry) -> ExitCode {
             }
             let before = runfile::parse_with(&text, registry)?;
             let up = runfile::upgrade::upgrade_2_to_3(&text)?;
-            let after = runfile::parse_with(&up.text, registry).map_err(|e| format!("the upgraded text does not read: {e} (please report this)"))?;
+            let after = runfile::parse_with(&up.text, registry).map_err(|e| match e.to_string() {
+                e if e.contains("no effect") => format!("{e}. Format 2 read such a key without using it; take it out, then upgrade (the file is left as it was)"),
+                e => format!("the upgraded text does not read: {e} (please report this)"),
+            })?;
             for n in &up.notes {
                 eprintln!("{}: note: {n}", f.display());
             }
