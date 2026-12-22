@@ -5,21 +5,21 @@ use super::cuts::Brick;
 use crate::refine_tree::{restrict_offset, RESTRICT_FROM};
 
 /// Points that travel, from each card to each card.
-struct Traffic(Vec<Vec<usize>>);
+pub(super) struct Traffic(pub Vec<Vec<usize>>);
 
 impl Traffic {
-    fn new(cards: usize) -> Self {
+    pub fn new(cards: usize) -> Self {
         Self(vec![vec![0; cards]; cards])
     }
 
     /// Slots of card c's mail (`route::Route`): what it sends to others, then what it receives.
-    fn slots(&self, c: usize) -> usize {
+    pub fn slots(&self, c: usize) -> usize {
         let received: usize = self.0.iter().map(|from| from[c]).sum();
         received + self.0[c].iter().sum::<usize>() - self.0[c][c]
     }
 
     /// Bytes of card c's lists: two indices per point where it is packed and where it is unpacked.
-    fn lists(&self, c: usize) -> usize {
+    pub fn lists(&self, c: usize) -> usize {
         8 * (self.0[c].iter().sum::<usize>() + self.0.iter().map(|from| from[c]).sum::<usize>())
     }
 }

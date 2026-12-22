@@ -9,6 +9,7 @@
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
 //! - [`memory`]: what all of it takes on each card;
 //! - [`run`]: what a run file asks for, and what a run would take;
+//! - [`periodic`]: a cosmological run's periodic box in blocks ([`BlockedPeriodic`]);
 //! - [`tree`]: [`BlockedTree`], which steps as [`crate::GpuRefinedTree`]; `moves`: its boxes follow the punctures, merge and
 //!   are regridded.
 
@@ -18,6 +19,7 @@ pub mod layout;
 pub mod memory;
 pub mod model;
 mod moves;
+pub mod periodic;
 #[cfg(test)]
 pub(crate) mod parts;
 pub mod route;
@@ -27,10 +29,11 @@ mod stage;
 mod tests;
 pub mod tree;
 pub use layout::Options;
+pub use periodic::BlockedPeriodic;
 pub use tree::BlockedTree;
 
 use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
-use crate::Gpu;
+use crate::{Gpu, NamedKernels};
 use std::sync::Arc;
 
 fn err(e: device::DriverError) -> String {
@@ -57,10 +60,16 @@ struct Card {
 impl Card {
     /// `z4c`: the kernel source of the run's matter (`z4c_source`).
     fn new(gpu: Gpu, z4c: &str) -> Result<Self, String> {
+        Self::with(gpu, z4c, &[]).map(|c| c.0)
+    }
+
+    /// The same with `more` kernels, which `z4c` holds too.
+    fn with(gpu: Gpu, z4c: &str, more: &[&str]) -> Result<(Self, NamedKernels), String> {
         let src = format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{}", crate::refine::REFINE_SRC, include_str!("block.cu"));
-        let k = gpu.load_named(&src, &["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick"])?;
+        let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick"];
+        let k = gpu.load_named(&src, &[&own, more].concat())?;
         let (number, name) = device::card_name(&gpu.ctx);
-        Ok(Self {
+        let card = Self {
             copies: device::copy_stream(&gpu.ctx).map_err(err)?,
             number,
             name,
@@ -72,7 +81,8 @@ impl Card {
             brick: k.get("block_brick")?,
             unpack: k.get("block_unpack")?,
             gpu,
-        })
+        };
+        Ok((card, k))
     }
 
     /// Wait until everything given to the card is done.
@@ -132,4 +142,10 @@ enum LeftOut {
     Brick,
     /// The time history of a moved box's children is not dropped.
     KeptHistory,
+    /// The copies across the faces of a periodic box.
+    Wrapped,
+    /// The cosmological lapse term is added before the dissipation.
+    LapseFirst,
+    /// The primitives in the halos from other cards.
+    FarPrimitives,
 }

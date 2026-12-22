@@ -249,6 +249,10 @@ pub trait CosmoStepper {
     fn step(&mut self, dt: f64, tau: f64) -> Result<(), String>;
     /// Copy the state into `ev.grid` (time and step count are the caller's).
     fn download_into(&mut self, ev: &mut CosmoEvolver) -> Result<(), String>;
+    /// What it evolves on, for the run's log (several cards).
+    fn describe(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Makes a [`CosmoStepper`] for an evolver (`roemer`: `numerical_relativity_gpu::cosmology::cosmo_stepper`).

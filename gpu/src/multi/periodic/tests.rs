@@ -1,0 +1,260 @@
+//! `plan_stars_many_gpus.md`, section 9 (C1): a periodic box in blocks on several cards is identical, in every bit, to one card
+//! and to the processor, and each mistake named there is noticed. (In emulation, as `multi::tests`.)
+
+use super::super::tests::{assignments, differing, in_order, open, ASSIGNMENTS};
+use super::*;
+use crate::cosmology::GpuPeriodic;
+use crate::gpu_available;
+use numerical_relativity::spacetime::cosmology::random_field::Lognormal;
+use numerical_relativity::spacetime::cosmology::{cosmo_params, initial};
+use numerical_relativity::spacetime::z4c::{Damping, Formulation, Lapse};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+
+const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
+
+/// A run: its start on the processor, and the state after every step (with the step's size and start time).
+struct Case {
+    name: String,
+    start: Box<dyn Fn(Vec<Gpu>, Options, LeftOut) -> BlockedPeriodic>,
+    after: Vec<(f64, f64, Vec<f64>)>,
+}
+
+/// GF32's universe with `n` points per side; `lapse`: what the Z4c equations do with the lapse (frozen in a cosmological run).
+fn universe(n: usize, scheme: Formulation, ko: f64, lapse: Lapse, steps: usize) -> Case {
+    let spec = initial::CurvatureSpec { spectrum: Lognormal { amplitude: 0.05, width: 0.3, k_star: 2.0 }, seed: 11 };
+    let mut cpu = initial::build(n, 2.0 * std::f64::consts::PI, Some(&spec), cosmo_params(scheme, 0.02, 0.0), ko, CosmoGauge { h0: 10.0, mu_l: 4.0 });
+    cpu.params.gauge.lapse = lapse;
+    let start = cpu.clone();
+    let mut one = GpuPeriodic::cosmology(&cpu).unwrap();
+    let mut after = Vec::new();
+    for _ in 0..steps {
+        let (dt, tau) = (cpu.time_step(0.25, 0.01, 10.0), cpu.tau);
+        one.step(dt, tau).unwrap();
+        cpu.step(dt);
+        after.push((dt, tau, check_one(&one, cpu.grid.raw())));
+    }
+    assert!(differing(&after[steps - 1].2, start.grid.raw()) > cpu.grid.raw().len() / 2, "the state must change");
+    Case { name: format!("universe, {scheme:?}, dissipation {ko}, {n}³"), start: Box::new(move |cards, options, left_out| BlockedPeriodic::cosmology_on(&start, cards, options, left_out).unwrap()), after }
+}
+
+/// GF31's periodic vacuum grid with the moving-puncture gauge.
+fn vacuum(n: usize, scheme: Formulation, steps: usize) -> Case {
+    let h = 0.25;
+    let k = 2.0 * std::f64::consts::PI / (n as f64 * h);
+    let mut cpu = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
+    cpu.fill_from_adm(|x| {
+        let s = (k * x[0]).sin() * (k * x[1]).cos();
+        let c = (k * x[2]).cos();
+        let g = [1.0 + 0.05 * s, 0.02 * c, 0.01 * s * c, 1.0 - 0.03 * c, 0.015 * s, 1.0 + 0.02 * s * c];
+        let kk = [0.01 * c, -0.02 * s, 0.005, 0.03 * s * c, 0.01 * c, -0.02 * s];
+        (g, kk, 1.0 + 0.1 * s * c, [0.02 * c, -0.01 * s, 0.015 * s * c])
+    });
+    let params = Z4cParams { formulation: scheme, damping: if scheme == Formulation::Bssn { Damping::NONE } else { Damping::default() }, ..Z4cParams::default() };
+    let start = cpu.raw().to_vec();
+    let mut one = GpuPeriodic::vacuum(n, h, &start, params, 0.1).unwrap();
+    let mut after = Vec::new();
+    for _ in 0..steps {
+        cpu.step_rk4(0.25 * h, &params, 0.1);
+        one.step(0.25 * h, 0.0).unwrap();
+        after.push((0.25 * h, 0.0, check_one(&one, cpu.raw())));
+    }
+    let problem = Problem { n, h, nf: Z4C_FIELDS, params, eps_ko: 0.1, gauge: None };
+    Case { name: format!("vacuum, {scheme:?}, {n}³"), start: Box::new(move |cards, options, left_out| BlockedPeriodic::on(problem, &start, cards, options, left_out).unwrap()), after }
+}
+
+/// The one card's state, equal to the processor's.
+fn check_one(one: &GpuPeriodic, cpu: &[f64]) -> Vec<f64> {
+    let mut out = vec![0.0; cpu.len()];
+    one.download(&mut out).unwrap();
+    assert!(cpu.iter().all(|v| v.is_finite()), "the reference blew up");
+    // (the sign of a zero may differ between the processor and a card, as in GF31 and GF32)
+    assert_eq!(cpu.iter().zip(&out).filter(|(a, b)| a != b).count(), 0, "one card and the processor");
+    out
+}
+
+impl Case {
+    /// The values that differ from one card's, summed over the steps; None without `k` cards.
+    fn differing(&self, k: usize, options: Options, left_out: LeftOut) -> Option<usize> {
+        let mut b = (self.start)(open(k)?, options, left_out);
+        let mut out = vec![0.0; self.after[0].2.len()];
+        let mut d = 0;
+        for (dt, tau, expected) in &self.after {
+            b.step(*dt, *tau).unwrap();
+            b.download(&mut out).unwrap();
+            d += differing(&out, expected);
+        }
+        Some(d)
+    }
+
+    fn matches(&self, k: usize, options: Options, how: &str) {
+        if let Some(d) = self.differing(k, options, LeftOut::Nothing) {
+            println!("GM10 {}: {k} cards, {how}: {d} of {} values differ over {} steps", self.name, self.after.len() * self.after[0].2.len(), self.after.len());
+            assert_eq!(d, 0);
+        }
+    }
+}
+
+fn about(points: Option<usize>, assignment: usize, pieces: Option<bool>) -> Options {
+    Options { block_points: points, assign: ASSIGNMENTS[assignment].1, pieces }
+}
+
+/// GM10 (C1-a): a part of the matrix.
+#[test]
+fn a_periodic_box_in_blocks_matches_one_card() {
+    if !gpu_available() {
+        println!("GM10 skipped: no GPU device");
+        return;
+    }
+    // one block, its own neighbour on every side
+    let small = universe(12, Formulation::Bssn, 0.0, Lapse::Frozen, 2);
+    small.matches(1, about(None, 0, None), "whole");
+    small.matches(2, about(None, 0, None), "whole, a card without work");
+    let u = universe(24, Formulation::Z4c, 0.05, Lapse::Frozen, 2);
+    u.matches(2, about(Some(12), 0, Some(true)), "blocks of about 12, in pieces");
+    u.matches(3, about(Some(8), 2, Some(true)), "blocks of about 8, scattered, in pieces");
+    u.matches(4, about(Some(12), 1, Some(false)), "blocks of about 12, reversed, whole");
+    u.matches(2, about(None, 0, None), "the chosen cuts");
+    in_order(Some(5));
+    u.matches(3, about(Some(12), 2, Some(true)), "blocks of about 12, scattered, in pieces, a random order");
+    in_order(None);
+    let v = vacuum(16, Formulation::Ccz4, 2);
+    v.matches(3, about(Some(8), 2, Some(true)), "blocks of about 8, scattered, in pieces");
+}
+
+/// GM10, the whole matrix.
+#[test]
+#[ignore = "about half an hour of three processor threads in emulation; run it before a merge"]
+fn a_periodic_box_in_blocks_matches_one_card_whole_matrix() {
+    use Formulation::{Bssn, Ccz4, Z4c};
+    let cases = [universe(24, Bssn, 0.0, Lapse::Frozen, 4), universe(24, Z4c, 0.05, Lapse::Frozen, 4), vacuum(24, Z4c, 4), vacuum(24, Bssn, 4), vacuum(24, Ccz4, 4)];
+    for case in &cases {
+        for block_points in [Some(8), Some(12), Some(24), None] {
+            for k in 1..=4 {
+                for (a, (order, _)) in assignments(k).iter().enumerate() {
+                    for pieces in [Some(true), Some(false), None] {
+                        case.matches(k, about(block_points, a, pieces), &format!("blocks of about {block_points:?}, {order}, pieces {pieces:?}"));
+                    }
+                }
+            }
+        }
+    }
+    for seed in 1..=10 {
+        in_order(Some(seed));
+        let k = 2 + seed as usize % 3;
+        for (points, pieces) in [(Some(8), true), (Some(12), true), (Some(12), false)] {
+            cases[1].matches(k, about(points, seed as usize % 3, Some(pieces)), &format!("blocks of about {points:?}, pieces {pieces}, order {seed}"));
+        }
+    }
+    in_order(None);
+}
+
+/// GM11 (C1-b): each mistake changes values. (The events only in emulation.)
+#[test]
+fn what_is_wrong_in_a_periodic_box_is_noticed() {
+    if !gpu_available() {
+        println!("GM11 skipped: no GPU device");
+        return;
+    }
+    use LeftOut::*;
+    let u = universe(16, Formulation::Z4c, 0.05, Lapse::Frozen, 2);
+    let options = about(Some(8), 0, Some(true));
+    let of = 2 * u.after[0].2.len();
+    let events: &[LeftOut] = if EMULATED { &[PackEvent, CopyEvent, Arrival, BorderEarly, FarPrimitives] } else { &[] };
+    for &left_out in [Nothing, Wrapped, Message].iter().chain(events) {
+        let Some(d) = u.differing(2, options, left_out) else { return };
+        println!("GM11 {left_out:?}: {d} of {of} values differ");
+        assert_eq!(d > 0, left_out != Nothing, "{left_out:?}");
+    }
+    // the lapse term before the dissipation: where the Z4c equations leave the lapse alone (every cosmological run) their rate is 0
+    // before the dissipation, and the order of the two other terms changes nothing; where they do not, it does
+    let d = u.differing(2, options, LapseFirst).unwrap();
+    println!("GM11 LapseFirst in a cosmological run: {d} of {of} values differ");
+    assert_eq!(d, 0);
+    let moving = universe(16, Formulation::Z4c, 0.05, Lapse::OnePlusLog, 2);
+    for left_out in [Nothing, LapseFirst] {
+        let d = moving.differing(2, options, left_out).unwrap();
+        println!("GM11 {left_out:?} with the 1+log lapse underneath: {d} of {of} values differ");
+        assert_eq!(d > 0, left_out != Nothing, "{left_out:?}");
+    }
+}
+
+/// C1-h: every halo point comes from the owner of its periodic image, once; the pieces cover the own points once; the inner piece
+/// reads no point, and no primitive, that waits for another card.
+#[test]
+fn a_periodic_halo_and_its_pieces_are_right() {
+    let mut inner_points = 0;
+    for (n, points, cards, a) in [(12, None, 1, 0), (12, Some(8), 2, 0), (16, Some(8), 2, 0), (17, Some(8), 3, 2), (24, Some(8), 4, 2), (24, Some(12), 3, 1), (33, Some(11), 2, 2), (97, None, 2, 0), (97, None, 4, 0)] {
+        let plan = PeriodicPlan::new(n, &about(points, a, Some(true)), &vec![1.0; cards]).unwrap();
+        let image = |i: [usize; 3]| i.map(|v| (v + n - GHOST) % n + GHOST);
+        let owner = |i: [usize; 3]| {
+            let mut all = plan.spots.iter().enumerate().filter(|(_, s)| s.own.contains(image(i)));
+            let (b, _) = all.next().expect("an owner");
+            assert!(all.next().is_none(), "two owners");
+            b
+        };
+        let mut filled: Vec<Vec<Option<(usize, usize)>>> = plan.spots.iter().map(|s| vec![None; s.stored.points()]).collect();
+        for c in plan.halos(true) {
+            assert!(filled[c.to][c.to_at].replace((c.from, c.at)).is_none(), "a halo point twice");
+        }
+        for (b, s) in plan.spots.iter().enumerate() {
+            let step = if n > 40 { 5 } else { 1 };
+            for i in s.stored.iter().step_by(step) {
+                let expected = (!s.own.contains(i)).then(|| (owner(i), plan.spots[owner(i)].stored.index(image(i))));
+                assert_eq!(filled[b][s.stored.index(i)], expected, "{n} points, block {b}, point {i:?}");
+            }
+            let work = plan.work(b);
+            let times = |bricks: &mut dyn Iterator<Item = &Brick>, whole: &Brick| {
+                let mut seen = vec![0; whole.points()];
+                bricks.flat_map(|p| p.iter()).for_each(|i| seen[whole.index(i)] += 1);
+                seen.iter().all(|&v| v == 1)
+            };
+            assert!(times(&mut work.pieces.iter(), &s.own) && times(&mut work.near.iter().chain(&work.far), &s.stored));
+            for i in work.pieces.inner.iter().flat_map(|p| p.iter()).step_by(step) {
+                inner_points += 1;
+                for axis in 0..3 {
+                    let to = |d: [i64; 3]| moved(i, d);
+                    let own_card = |i: [usize; 3]| s.own.contains(i) || plan.spots[owner(i)].card == s.card;
+                    for v in [-3, -2, -1, 1, 2, 3] {
+                        let mut d = [0; 3];
+                        d[axis] = v;
+                        assert!(own_card(to(d)) && work.near[0].contains(to(d)), "{n} points, block {b}: {i:?} reads {:?}", to(d));
+                    }
+                    for (v, w) in [(2, 2), (2, -2), (-2, 2), (-2, -2)] {
+                        let mut d = [0; 3];
+                        (d[axis], d[(axis + 1) % 3]) = (v, w);
+                        assert!(own_card(to(d)), "{n} points, block {b}: {i:?} reads {:?}", to(d));
+                    }
+                }
+            }
+        }
+    }
+    assert!(inner_points > 10_000);
+}
+
+/// C1-e: the bytes on each card against the estimate of `roemer check`.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn a_periodic_boxs_memory_is_as_estimated() {
+    use crate::device::card_bytes;
+    let ev = initial::build(48, 2.0 * std::f64::consts::PI, None, cosmo_params(Formulation::Bssn, 0.02, 0.0), 0.0, CosmoGauge { h0: 10.0, mu_l: 4.0 });
+    for points in [None, Some(16)] {
+        for k in 1..=4 {
+            let options = about(points, 0, None);
+            let estimate = PeriodicPlan::new(48, &options, &vec![1.0; k]).unwrap().bytes(COSMO_FIELDS, k);
+            assert!((0..k).all(|c| card_bytes(c).0 == 0), "something is left on the cards");
+            let b = BlockedPeriodic::cosmology(&ev, open(k).unwrap(), options).unwrap();
+            for (c, e) in estimate.iter().enumerate() {
+                let off = card_bytes(c).0 as f64 / *e as f64 - 1.0;
+                println!("C1-e 48³, blocks of about {points:?}, card {} of {k}: {:.2} MB estimated ({:+.3} %)", c + 1, *e as f64 / 1e6, 100.0 * off);
+                assert!(off.abs() < 0.02);
+            }
+            drop(b);
+        }
+    }
+    for n in [256, 512] {
+        for k in [1, 2, 4, 6, 8] {
+            let bytes = PeriodicPlan::new(n, &Options::default(), &vec![1.0; k]).unwrap().bytes(COSMO_FIELDS, k);
+            println!("{n}³ on {k} cards: {:.1} GB on the fullest, {:.1} GB in all", *bytes.iter().max().unwrap() as f64 / 1e9, bytes.iter().sum::<u64>() as f64 / 1e9);
+        }
+    }
+}

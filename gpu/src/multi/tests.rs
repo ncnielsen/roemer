@@ -19,13 +19,13 @@ const H: f64 = 0.3;
 const DT: f64 = 0.25 * H;
 const EPS: f64 = 0.05;
 
-fn differing(a: &[f64], b: &[f64]) -> usize {
+pub(super) fn differing(a: &[f64], b: &[f64]) -> usize {
     assert_eq!(a.len(), b.len());
     a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count()
 }
 
 /// The cards 0..k, if the machine has them.
-fn open(k: usize) -> Option<Vec<Gpu>> {
+pub(super) fn open(k: usize) -> Option<Vec<Gpu>> {
     let cards = (0..k).map(Gpu::open).collect::<Result<Vec<_>, _>>();
     if let Err(e) = &cards {
         println!("skipped on {k} cards: {e}");
@@ -34,7 +34,7 @@ fn open(k: usize) -> Option<Vec<Gpu>> {
 }
 
 /// The blocks along the curve; the same with the cards in reverse; and scattered (a fixed pseudo-random sequence).
-const ASSIGNMENTS: [(&str, cuts::Assign); 3] = [("in order", cuts::along_curve), ("reversed", reversed), ("scattered", scattered)];
+pub(super) const ASSIGNMENTS: [(&str, cuts::Assign); 3] = [("in order", cuts::along_curve), ("reversed", reversed), ("scattered", scattered)];
 
 fn reversed(blocks: &[cuts::Brick], speeds: &[f64]) -> Vec<usize> {
     cuts::along_curve(blocks, speeds).into_iter().map(|c| speeds.len() - 1 - c).collect()
@@ -50,7 +50,7 @@ fn scattered(blocks: &[cuts::Brick], speeds: &[f64]) -> Vec<usize> {
 }
 
 /// The assignments that differ on `cards` cards.
-fn assignments(cards: usize) -> &'static [(&'static str, cuts::Assign)] {
+pub(super) fn assignments(cards: usize) -> &'static [(&'static str, cuts::Assign)] {
     &ASSIGNMENTS[..if cards == 1 { 1 } else { 3 }]
 }
 
@@ -325,7 +325,7 @@ const PIECES: [(usize, Option<bool>); 4] = [(2, Some(true)), (3, Some(true)), (3
 
 /// The emulated cards of this thread run as late as their events allow, or in the random order of `seed`. (On real cards:
 /// nothing.)
-fn in_order(seed: Option<u64>) {
+pub(super) fn in_order(seed: Option<u64>) {
     #[cfg(all(feature = "emulate", not(feature = "hip")))]
     crate::device::run_ahead(seed);
     let _ = seed;

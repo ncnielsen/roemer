@@ -85,8 +85,8 @@ impl numerical_relativity::run::runner::Backend for GpuBackend {
     fn fluid_tree(&self, ft: &numerical_relativity::hydro::fluid_tree::FluidTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedFluidStepper>> {
         fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory).map_err(numerical_relativity::Error::device)
     }
-    fn cosmology(&self, ev: &numerical_relativity::spacetime::cosmology::CosmoEvolver) -> numerical_relativity::Result<Box<dyn numerical_relativity::spacetime::cosmology::CosmoStepper>> {
-        cosmology::cosmo_stepper(ev).map_err(numerical_relativity::Error::device)
+    fn cosmology(&self, ev: &numerical_relativity::spacetime::cosmology::CosmoEvolver, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::spacetime::cosmology::CosmoStepper>> {
+        multi::run::cosmo_stepper(ev, &rf.evolution.cards).map_err(numerical_relativity::Error::device)
     }
 }
 

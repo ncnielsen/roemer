@@ -68,7 +68,56 @@ pub struct Pieces {
     pub border: Vec<Brick>,
 }
 
+/// Per axis, whether the border has a slab on the low and on the high side.
+pub(super) type Border = [[bool; 2]; 3];
+
+/// The slabs that keep the inner points away from the halos in these directions (-1, 0, 1 per axis). At a corner (all three
+/// axes) no stencil reads the halo.
+pub(super) fn border(directions: impl Iterator<Item = [i32; 3]>) -> Border {
+    let mut sides: Vec<[i32; 3]> = directions.filter(|d| d.contains(&0)).collect();
+    // faces first: they mostly cover the edges
+    sides.sort_by_key(|d| d.iter().filter(|v| **v != 0).count());
+    let mut cut = [[false; 2]; 3];
+    for d in sides {
+        let axes = || (0..3).filter(|&a| d[a] != 0);
+        if !axes().any(|a| cut[a][(d[a] > 0) as usize]) {
+            let a = axes().next().expect("another block");
+            cut[a][(d[a] > 0) as usize] = true;
+        }
+    }
+    cut
+}
+
 impl Pieces {
+    /// `region` of a block that owns `own`, divided by these slabs (as thick as the halo); whole if it is not to be divided or
+    /// nothing else would be left.
+    pub(super) fn new(own: &Brick, region: Brick, cut: Border, divided: bool) -> Self {
+        if cut == [[false; 2]; 3] {
+            return Self { inner: Some(region), border: Vec::new() };
+        }
+        let (mut rest, mut border) = (region, Vec::new());
+        for (a, [low, high]) in cut.into_iter().enumerate() {
+            if low {
+                let at = own.lo[a] + HALO;
+                let mut slab = rest;
+                (slab.hi[a], rest.lo[a]) = (at, at);
+                border.push(slab);
+            }
+            if high {
+                let at = own.hi[a] - HALO;
+                let mut slab = rest;
+                (slab.lo[a], rest.hi[a]) = (at, at);
+                border.push(slab);
+            }
+        }
+        // (a block is at least 8 points thick, so slabs on both sides leave something; a band may not)
+        if !divided || (0..3).any(|a| rest.lo[a] >= rest.hi[a]) {
+            return Self { inner: None, border: vec![region] };
+        }
+        border.retain(|b| b.points() > 0);
+        Self { inner: Some(rest), border }
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &Brick> {
         self.inner.iter().chain(&self.border)
     }
@@ -110,44 +159,10 @@ impl LevelPlan {
     pub fn pieces(&self, b: usize, refined: bool) -> Pieces {
         let s = &self.spots[b];
         let region = self.region(s, refined);
-        // on which side of `s` each other card's neighbour lies, per axis; at a corner (all three) no stencil reads it
+        // on which side of `s` each other card's neighbour lies, per axis
         let side = |o: &Spot| -> [i32; 3] { std::array::from_fn(|a| (o.own.lo[a] >= s.own.hi[a]) as i32 - (o.own.hi[a] <= s.own.lo[a]) as i32) };
         let others = self.spots.iter().filter(|o| o.card != s.card && o.bx == s.bx && s.stored.meets(&o.own));
-        let mut sides: Vec<[i32; 3]> = others.map(side).filter(|d| d.contains(&0)).collect();
-        // faces first: they mostly cover the edges
-        sides.sort_by_key(|d| d.iter().filter(|v| **v != 0).count());
-        let mut cut = [[false; 2]; 3];
-        for d in sides {
-            let axes = || (0..3).filter(|&a| d[a] != 0);
-            if !axes().any(|a| cut[a][(d[a] > 0) as usize]) {
-                let a = axes().next().expect("another block");
-                cut[a][(d[a] > 0) as usize] = true;
-            }
-        }
-        if cut == [[false; 2]; 3] {
-            return Pieces { inner: Some(region), border: Vec::new() };
-        }
-        let (mut rest, mut border) = (region, Vec::new());
-        for (a, [low, high]) in cut.into_iter().enumerate() {
-            if low {
-                let at = s.own.lo[a] + HALO;
-                let mut slab = rest;
-                (slab.hi[a], rest.lo[a]) = (at, at);
-                border.push(slab);
-            }
-            if high {
-                let at = s.own.hi[a] - HALO;
-                let mut slab = rest;
-                (slab.lo[a], rest.hi[a]) = (at, at);
-                border.push(slab);
-            }
-        }
-        // (a block is at least 8 points thick, so slabs on both sides leave something; a band may not)
-        if !self.in_pieces || (0..3).any(|a| rest.lo[a] >= rest.hi[a]) {
-            return Pieces { inner: None, border: vec![region] };
-        }
-        border.retain(|b| b.points() > 0);
-        Pieces { inner: Some(rest), border }
+        Pieces::new(&s.own, region, border(others.map(side)), self.in_pieces)
     }
 
     pub fn cards(&self) -> Vec<usize> {
