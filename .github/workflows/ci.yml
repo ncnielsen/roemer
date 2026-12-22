@@ -4,10 +4,10 @@
 #   built with maturin; packaging/ tests it at release). GPU tests skip themselves when no card can be opened,
 #   and nothing here needs the network beyond fetching crates. Tests marked #[ignore] (long runs, the release
 #   integration test on the RTX 4090) are not run. The suite takes about 55 minutes on four cores (the core
-#   crate's unit tests about 35), so it is split into four jobs that run side by side:
+#   crate's unit tests about 35), so it is split into seven jobs that run side by side:
 #   by test name with filters that pick each test by the first keyword its name
-#   contains (`fluid`; `runner`; `tree`, `horizon`, `xcts` or `z4c`; none of these), so every test runs exactly
-#   once (checked with `--list`: the four lists add up to the whole suite, no test twice). Doctests are filtered
+#   contains (`fluid`; `runner`; `tree`, `horizon`, `xcts` or `z4c`; none of these, in three jobs: unit, integration and doc tests), so every test runs exactly
+#   once (checked with `--list`: the lists add up to the whole suite, no test twice). Doctests are filtered
 #   the same way. A new test needs no change here.
 # - Clippy: report-only. The code has about 145 existing warnings (Rust 1.92; style lints, mostly in numerical
 #   kernels written to mirror the equations); making them errors would fail every run, and allowing each lint class
@@ -18,7 +18,7 @@
 name: CI
 
 on:
-  # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in five
+  # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in eight
   # jobs). It runs for version tags (a release), for pull requests, once a week, and by hand
   # (Actions tab → CI → Run workflow, or `gh workflow run CI`).
   push:
@@ -56,17 +56,24 @@ jobs:
             packages: --workspace --exclude numerical-relativity-python
             filter: tree horizon xcts z4c --skip fluid --skip runner
           - name: the rest
-            packages: --workspace --exclude numerical-relativity-python
+            packages: --workspace --exclude numerical-relativity-python --lib --bins
+            filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c
+          - name: the rest, integration tests
+            packages: --workspace --exclude numerical-relativity-python --test '*'
+            filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c
+          - name: the rest, doc tests
+            packages: --workspace --exclude numerical-relativity-python --doc
             filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          # the four filtered jobs build the same thing and share one cache (saved by one of them)
+          # the filtered jobs build the same thing and share one cache (saved by one of them)
           shared-key: release-core
-          save-if: ${{ matrix.shard.name == 'the rest' }}
+          save-if: ${{ matrix.shard.name == 'fluid' }}
       - name: Build
+        if: matrix.shard.name != 'the rest, doc tests'
         run: cargo test --release ${{ matrix.shard.packages }} --no-run
       - name: Test
         run: cargo test --release ${{ matrix.shard.packages }} -- ${{ matrix.shard.filter }}

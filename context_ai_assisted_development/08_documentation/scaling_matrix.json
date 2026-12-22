@@ -23,7 +23,7 @@
   },
   {
    "key": "out_of_core",
-   "name": "Larger than the card's memory"
+   "name": "Hardware acceleration with RAM expansion"
   },
   {
    "key": "cluster",
@@ -31,11 +31,11 @@
   },
   {
    "key": "multi_gpu",
-   "name": "One run on several GPUs"
+   "name": "Domain decomposition"
   },
   {
    "key": "multi_machine",
-   "name": "One run on several machines"
+   "name": "Domain decomposition over several machines"
   }
  ],
  "rows": [
@@ -63,7 +63,7 @@
     "status": "research",
     "version": "1.0",
     "item": "O1",
-    "note": "To be measured first: does streaming cost less than a second card?"
+    "note": "To be measured first: does RAM expansion cost less than a second card?"
    },
    "cluster": {
     "status": "works today",
@@ -668,7 +668,7 @@
   {
    "item": "V1",
    "version": "0.15",
-   "title": "Black holes on several GPUs",
+   "title": "Domain decomposition: black holes",
    "roadmap": "Cut one black-hole run into blocks spread over the cards of one machine, with the same results as on one card.",
    "agent_hours": [
     9,
@@ -678,7 +678,7 @@
   {
    "item": "V2",
    "version": "0.15",
-   "title": "Boson stars, Proca stars and light on several GPUs",
+   "title": "Domain decomposition: boson stars, Proca stars and light",
    "roadmap": "Use the same blocks for black-hole runs that carry extra fields.",
    "agent_hours": [
     0.5,
@@ -688,7 +688,7 @@
   {
    "item": "F1-F3",
    "version": "1.0",
-   "title": "Neutron stars on several GPUs",
+   "title": "Domain decomposition: neutron stars",
    "roadmap": "Spread stars on refined grids over several cards, with mass conserved exactly as on one card.",
    "agent_hours": [
     3.5,
@@ -698,7 +698,7 @@
   {
    "item": "F4",
    "version": "1.0",
-   "title": "Magnetic fields on several GPUs",
+   "title": "Domain decomposition: magnetic fields",
    "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge.",
    "agent_hours": [
     1,
@@ -708,7 +708,7 @@
   {
    "item": "F5",
    "version": "1.0",
-   "title": "Neutrinos on several GPUs",
+   "title": "Domain decomposition: neutrinos",
    "roadmap": "Carry neutrino cooling and transport across the blocks.",
    "agent_hours": [
     1,
@@ -728,7 +728,7 @@
   {
    "item": "C1",
    "version": "1.0",
-   "title": "Cosmology on several GPUs",
+   "title": "Domain decomposition: cosmology",
    "roadmap": "Spread a periodic universe over several cards, so that the papers' 512³ grid fits ordinary ones.",
    "agent_hours": [
     1,
@@ -738,8 +738,8 @@
   {
    "item": "O1",
    "version": "1.0",
-   "title": "Grids larger than the card, block by block",
-   "roadmap": "Measure whether streaming blocks through the card costs at most twice the time; if so, offer it for every refined grid.",
+   "title": "RAM expansion for every refined grid",
+   "roadmap": "Measure whether moving blocks between RAM and the card costs at most twice the time; if so, offer it for every refined grid.",
    "agent_hours": [
     0.5,
     3.5
@@ -748,7 +748,7 @@
   {
    "item": "G1",
    "version": "after 1.0",
-   "title": "Excised black holes on several GPUs",
+   "title": "Domain decomposition: excised black holes",
    "roadmap": "Bring generalized harmonic, scalar–Gauss–Bonnet and superradiance runs to several cards, once moving holes work.",
    "agent_hours": [
     1.5,
@@ -758,7 +758,7 @@
   {
    "item": "M1",
    "version": "after 1.0",
-   "title": "One run on several machines",
+   "title": "Domain decomposition over several machines",
    "roadmap": "Test on a slowed-down link whether a fast network can keep up; build it only if two machines are at least 1.6 times as fast as one.",
    "agent_hours": [
     0.5,

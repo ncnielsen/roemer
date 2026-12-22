@@ -2,7 +2,7 @@
 
 Audit of what the 0.13 release gate asks for and what exists, on branch `release/0.13` (from `origin/main` bd2c334). Read-only for the
 physics: no number below was measured for this audit unless marked **(laptop)**; every other number is cited from the file, commit or
-coordination line it comes from. Open places are marked `TO FILL`.
+coordination line it comes from. Nothing is open.
 
 ## The gate, from the decisions (distribution plan, decision log)
 
@@ -24,7 +24,7 @@ coordination line it comes from. Open places are marked `TO FILL`.
 | `[checkpoint] keep_last` | `keep_last_continues` on black holes, a star on one level, a star on refined levels: bit for bit | — | emulated GPU too | met |
 | Matter and sGB `fields` | `the_planes_hold_the_matter_field` (with stop and resume); sGB's own | output only | three visualisations ran on the card | met |
 | GPU crate's root (D43) | the whole suite | no change of results | — | met; the old → new list checked against the code |
-| D45: sGB, cosmology, CCE | in the release integration test | the papers' numbers and marks | on the card: TO FILL | 16 references to be recorded |
+| D45: sGB, cosmology, CCE | in the release integration test | the papers' numbers and marks | on the card: passed, 37 of 37 (22 Dec) | 13 new references recorded on 22 Dec from the first run (1079123); all quantities with a reference and the 7 papers' comparisons were ok in it |
 | Magnetised merger, G2 on a finer grid (B2, 295 m) | — | **G2 still fails, narrowly**: 18.03 ms, a fair range 17.8 to 18.05 ms (17.6 ± 0.5: inside), 6.65 orbits (below 6.5: missed); estimate at 177 m 16.9 to 17.3 ms (straddles the lower edge) | — | a known limitation; the late merger is mostly the coarse grid (`verification/frontier-bns/results/g2_stageB/README.md`) |
 | Test record (D54) | `benchmarks/tools/test_release_record.py` (5 tests, on 0.12.0's integration log) | — | — | tool ready; the record is complete when every suite has run |
 
@@ -57,14 +57,14 @@ The horizon search that was skipped for tracked boson stars existed on main only
 
 | # | What | Command | Machine | Result |
 |---|---|---|---|---|
-| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.13` | iconia (32 threads, GPU hidden) | TO FILL (branch fix/star-horizon-0.13 at dc7cee5: 754 and 139, 0 failed) |
+| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.13` | iconia (12 threads, GPU hidden) | passed at 1f36868 (22 Dec, 13:39): 758 and 139, 0 failed; later commits change text, comments and the test references only |
 | 2 | Workspace build without warnings; `cargo test --workspace --release`; doc tests | checklist, section 2 | laptop, 4 threads | **(laptop)** passed: no warnings; 762 passed, 0 failed, 63 ignored |
-| 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | TO FILL |
-| 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | TO FILL |
-| 5 | Release integration test (37 quantities), first run, then recorded, then once more | `benchmarks/regression/run.sh` | RTX 4090 | TO FILL |
+| 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | passed at 1f36868 (22 Dec, 18:42): 113, 0 failed, 0 ignored, 2 h 11 min |
+| 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | passed at 1f36868 (22 Dec, 13:27): 22, 0 failed |
+| 5 | Release integration test (37 quantities), first run, then recorded, then once more | `benchmarks/regression/run.sh` | RTX 4090 | passed (22 Dec, 21:42) at 1079123: 37 of 37 within tolerance, 2 h 58 min; log release_0.13.0.log |
 | 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed |
 | 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed, 17 tests, again after the `hypot` change; build again on the final commit |
-| 8 | The test record complete | `release_record.py check 0.13.0` | — | TO FILL (now: the laptop's processor suite and the Python packages) |
+| 8 | The test record complete | `release_record.py check 0.13.0` | — | passed: all six suites |
 
 The kernels: no `gpu/src/*.cu` file has changed since v0.12.0.
 

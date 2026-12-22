@@ -77,7 +77,7 @@ spacing = 0.5            # coarsest spacing
 points = 49              # per side; n ≡ 1 (mod 4) when levels > 1
 levels = 3               # nested boxes, spacing halved each
 centre = [0.0, 0.0, 0.0] # all levels are centred here
-boundary = "radiative"   # or "periodic" (one level only)
+boundary = "radiative"   # or "periodic": for cosmology, and for one vacuum grid on the processor
 follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
 follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
