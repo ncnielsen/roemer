@@ -30,6 +30,10 @@ All notable changes are recorded here. The format follows
   a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
 
 ### Added
+- **Boson stars: a head-on collision that runs through the merger** (`benchmarks/runs/boson_stars/head_on_soli_adjusted_m11.toml`, half the
+  resolution of the published run, dissipation 0.5; plan and result beside it). The horizon appears at t = 112 and holds 0.98 of the
+  total mass; the radiated energy is 5 to 10 % below the published value. A step, not a validation: one coarse resolution. With the default
+  dissipation (0.1) the run stopped after the merger.
 - `GpuRefinedTree::with_matter` (a refinement tree with a matter model of your own, given as its `GpuMatter`), `GpuZ4c::for_grid_with`,
   `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`.
 
