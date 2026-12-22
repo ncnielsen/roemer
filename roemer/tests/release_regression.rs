@@ -279,8 +279,11 @@ fn mismatch(g: &[f64], ta: &[f64], a: &[(f64, f64)], tb: &[f64], b: &[(f64, f64)
     Ok(best)
 }
 
+/// A sampled complex signal: the times and the (real, imaginary) values.
+type Signal = (Vec<f64>, Vec<(f64, f64)>);
+
 /// A complex mode `l{l}m{m}` of a `roemer cce` output's series as (u / mass, values).
-fn cce_mode(o: &RunOutput, series: &str, mode: &str, mass: f64) -> Result<(Vec<f64>, Vec<(f64, f64)>), String> {
+fn cce_mode(o: &RunOutput, series: &str, mode: &str, mass: f64) -> Result<Signal, String> {
     let re = column(o, series, &format!("{mode}_re"))?;
     let im = column(o, series, &format!("{mode}_im"))?;
     Ok((re.iter().map(|p| p.0 / mass).collect(), re.iter().zip(&im).map(|(r, i)| (r.1, i.1)).collect()))
@@ -288,7 +291,7 @@ fn cce_mode(o: &RunOutput, series: &str, mode: &str, mass: f64) -> Result<(Vec<f
 
 /// A stored reference waveform (CSV with a header row after `#` comments, first column u in units of its mass): the
 /// columns `{name}_re`, `{name}_im` as (u, values).
-fn reference_mode(path: &Path, name: &str) -> Result<(Vec<f64>, Vec<(f64, f64)>), String> {
+fn reference_mode(path: &Path, name: &str) -> Result<Signal, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut lines = text.lines().filter(|l| !l.starts_with('#'));
     let header: Vec<&str> = lines.next().ok_or(format!("{}: empty", path.display()))?.split(',').collect();
