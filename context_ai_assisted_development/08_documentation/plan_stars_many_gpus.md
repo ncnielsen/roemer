@@ -1,0 +1,230 @@
+<!-- 23 December 2026. Written from reading the code; nothing built or run. -->
+# Stars (F1-F6) and cosmology (C1) in blocks on several cards: design
+
+State read: main tree at 08c6480; worktree `multigpu` at 0c82539 plus the other helper's uncommitted work (`multi/link.rs`, `multi/here.rs`, `device.rs`, `emulate*`, `hip.rs`, `multi/mod.rs`). Nothing was built, run or changed. All fluid files are byte-identical in both trees; only `cosmology.rs` differs. Paths without a root are in the repository; `multi/…` means `gpu/src/multi/…`. **[NV]** = not verified.
+
+## 0. The main points
+
+1. A star step is **three stages** (TVD RK3, `gpu/src/fluid_tree.rs:1763-1880`), not four. Only the 22 Z4c fields travel. The 11 stress-energy fields are recomputed in every stage and used only at the point itself.
+2. A plain star with MC sends **less** per box step than vacuum: 1824 B per point of a cut plane, against 2112 B.
+3. The recovery is **repeated in the halo cells**, not sent. The old q is the pressure's first guess (`fluid_cells.cu:177-186`), so every recovery launch must also run on every halo cell, or the next one starts from another guess.
+4. **Cuts must lie at even cell indices.** The eight children of a parent cell, the four fine faces of a coarse face, the fall-back groups and the two child edges of A then each lie in one block.
+5. Sibling boxes are independent, leakage included (section 3). `BlockedTree`'s way of stepping all siblings at once can stay.
+6. Three sums do not survive an arbitrary cut: the rest-mass budget, the outflow through level 0, and M1's boundary budget. Proposed: **stars are cut along x and y only**, and the outer faces are gathered.
+7. The network code needs no change. Stars use `Mail::new(cards, 1)`, so that a "point" of a `Message` is one value.
+
+**Corrections to `plan_scaling_matrix.md`:** "halo of 4 cells" and "4-point spacetime halo" are too wide. Ghost layers are 2 (MC) or 4, but a face reads only cells p-2..p+1 (MC) or p-3..p+2 (`fluid_cells.cu:324-367`).
+
+## 1. What each block holds and exchanges
+
+**Ownership.** A block owns points [lo, hi). It owns the cells with the same indices, clipped to nc = n-1 (cell p has point p as its low corner). A and Φ̃ sit on the point lattice (`mhd.cu:12-14`) and are owned by lattice index, so no edge has two owners. A face between two blocks is computed by both, from equal inputs in equal order, so fluxes are never sent.
+
+**Halos per cut**
+
+| Quantity | Values | MC, below/above | WENO-Z, MP5, PPM, below/above | When |
+|---|---|---|---|---|
+| Z4c at points | 22 | 3 / 3 | 3 / 4 (4th layer: χ, γ̃, α only, 8 values) | after every stage |
+| u at cells | 5 | 2 / 2 | 3 / 3 | after every stage |
+| D Y_e | 1 | 2 / 2 | 3 / 3 | with u |
+| A, Φ̃ at the lattice | 4 | 3 / 3 | 3 / 4 | after every stage |
+| M1 radiation | 15 | 2 / 2 | 2 / 2 | start, half step, end of `m1_box` |
+| optical depths | 6 | 1 / 1 | 1 / 1 | before each sweep (default 1 per step) |
+| q, Y_e, ln T | 5+2 | as u | as u | only after upload or a move |
+
+All halos need the block's edges (two axes); vacuum's lists already contain edges and corners.
+
+**Why these widths**
+- `fc_vertex` takes fourth-order derivatives, reach 2 (`fluid_cells.cu:56-85`). `fc_metric` averages 8 corners (`:89-115`). Derivatives are used only in own cells, so own corners up to hi, plus 2, give 3 layers.
+- The recovery in halo cells needs only γ, √γ and α at their corners. The highest halo cell is hi+1 (MC) or hi+2, so its corner is hi+2 or hi+3. That is the reason for the 4th layer.
+- `mh_emf` reads face data at -3..+2 across (`mhd.cu:816-901`), and `mh_faces` covers ±w across (`:663-666`).
+- `m1_faces` reads radiation at p-2..p+1 (`m1.cu:724-756`). Closures and coefficients are recomputed in one halo layer; χ is never sent.
+- `lk_sweep` reads the neighbour's τ and κ (`leakage.cu:199-227`). κ is recomputed in one layer.
+- `fc_stress_points` averages cells i-1 and i (`fluid_cells.cu:433-449`): one lower halo layer, computed locally.
+
+**Order inside a stage (`rates`, `fluid_tree.rs:1567`)**
+1. Metric at corners lo..hi and in the halo cells.
+2. Recovery in own and halo cells.
+3. Faces lo..hi on each axis, then rates in own cells.
+4. Stress in own cells and one layer below, then at own points.
+5. Z4c rates and the RK combination.
+6. Exchange.
+
+**Exchanges per box step:** 3 without children. The last one also serves the closing recovery and stage 0 of the next step. A box with children needs a 4th, after restriction and refluxing. `fc_update_prim` changes u in atmosphere cells (`fluid_cells.cu:217`) and must run in the halo too.
+
+**Refined boxes**
+- Ghost cells come from parent cells pc-1..pc+1, pc = off + c/2 (`fluid_cells.cu:494-560`), at the parent's old and new states. The patch goes from the parent's owners to the child's block, as `Interpolation` does for points.
+- With MC prolongation, the fall-back (`fluid_tree.rs:1717-1757`) first needs the metric in the block's own ghost cells, and with a field also their B. So refined levels exchange **twice per stage**: points (22, and A, Φ̃) after the band is filled; then u and D Y_e after ghosts and fall-back.
+- **Metric kept across the children.** The last `update_primitives` of a box with children (`:2320`) uses `met` from the end of its own step, before the restriction changed the spacetime. A block keeps `met` or recomputes it from the kept `new` state, never from the restricted one.
+- **Ghost cells also need a fill at step start** (`rk3_box:1766`), without the band.
+
+**F4.** `mh_extrapolate` (`mhd.cu:1079-1105`) works along one axis at fixed transverse index, so each block does its part in the same order (layer m, side, axis), if it is at least 8 thick.
+
+**F5.** Leakage and M1 change u and D Y_e in own cells before stage 0, so each needs one more u, D Y_e exchange. `m1_outflow` reads and writes inside one block.
+
+**C1.** `rad_face` reads primitives at p-3..p+3 (`cosmology.cu:103-127`): **26 values, 3 layers, four stages**.
+- Primitives are recomputed in the halo.
+- Keep the padded index range n+6. The interior [3, n+3) is owned and cut, and halo sources wrap modulo n, so a block may be its own neighbour. This replaces `cosmo_periodic_fill`.
+- The lapse coefficients depend on τ only, so a step has no global sum.
+- Spectrum and averages stay on the processor, from the gathered state.
+- `exterior = "flrw"` stays refused, as on one card today (`cosmology/run.rs:237`).
+
+## 2. Kernels
+
+**Only the address changes:** all kernels of `fluid_cells.cu`, `mhd.cu`, `m1.cu` and `leakage.cu` that work on one box. Today p is both the storage place and the geometry: `fc_atm_rho`, excision radius, "within 2 points of the box's edge", ghost tests. They need the global index c and the box's nc for geometry, the brick for storage, and a launch over a brick. Use the device of `z4c.cu:641-654` (`Stored`, `STORED_*`, switched by `Z4C_BLOCKS`). The arithmetic text stays shared, and the one-card build must stay the same code.
+
+**New:**
+- a Z4c stage: rate, then `a*u0 + b*y + c*k` exactly as `fluid_lin` (`fluid.cu:875-880`); stage 0 keeps y = u0 with weight 0
+- `fc_reflux` split into "sum of the four fine faces" (child) and "apply" (parent)
+- `fc_restrict` split into "mean" (child) and "store" (parent)
+- gathering of the level-0 outer-face fluxes
+- for C1, the fused stage plus `rv[fluid] = src - div` and the lapse term added **after** the dissipation
+
+**Counters.** Failures, resets (`err[1..5]`) and M1 fall-backs must count own cells only. Zeroed faces count only where cell p is owned.
+
+## 3. Order of every sum
+
+| Sum | Today | In blocks |
+|---|---|---|
+| Restriction | children d = 0..7 from +0.0, times 0.125 (`fluid_cells.cu:565-579`) | whole in one block (even cuts); send the mean |
+| Refluxing | four fine faces (0,0),(0,1),(1,0),(1,1), then `u += sign*(coarse - 0.25*s)/H` (`:585-616`) | child's block sends s; the parent's block holds the coarse register at that face and applies |
+| Registers | `fc_acc`, stage by stage | local, unchanged |
+| Rest-mass budget | rows over k, planes over j, box over i (`:274-302`, `fluid_tree.rs:1908-1925`) | no cut along z: rows are whole. Collect rows (2 values x 9 paths) on one card, then today's `fc_budget_planes` and loop |
+| Outflow through level 0 | rows along a different axis per face (`:306-322`) | gather D flux of the 6 m² faces, 3 stages, level 0 only; today's kernel on one card |
+| `m1_left` | one thread: axis, cell, species (`m1.cu:855-878`) | gather 15 fluxes per outer face once per coarse step; same loop |
+| First failure | lowest cell of the first launch that failed (`:206-210`) | smallest (launch number, global cell) over the blocks |
+| First zeroed face | `max(3*ncells - t)` | same with global t, then maximum over the blocks |
+| Budgets of boxes; centre of mass | (level, index) order; on the processor | unchanged, on gathered data |
+
+**Siblings are independent.**
+- Boxes whose closed cubes touch are merged (`refinement_tree.rs:112, 543`), and edges lie on parent points, so two siblings are at least one parent cell apart.
+- Ghost layers lie inside the box, so active regions are at least 3 (MC) or 5 parent cells apart.
+- Patches reach 2 or 3 parent cells outward, refluxing reaches 1.
+- So neither the leakage's *live* parent τ (`leak_box`, `fluid_tree.rs:1931`) nor any correction meets a sibling's restriction.
+- F2 should assert this distance when a tree is built. Within one child the order stays restriction, then refluxing.
+
+**Cost of cutting only x and y.** 16 blocks are 4 x 4 columns, with more surface than cubes. If F6 shows this matters, z cuts are possible by passing partial row sums from block to block, or by sending only cells with a nonzero path code. A new definition of the sum would change recorded results and is a decision for the Author.
+
+## 4. Reuse of `multi/`
+
+**Unchanged:** `Brick`, `Cuts::{owner, blocks}`, `along_curve`, `LevelPlan::{place, copy}`, `Copy`, `Route`, `Interpolation` (points), `block_fill_band`, `block_new_layer`, `Bricks`, all of `Mail`, `LeftOut`, and the recursion of `BlockedTree` as a pattern.
+
+**Generalise:**
+
+| What | Smallest change |
+|---|---|
+| `HALO`, `Cuts::stored` (`cuts.rs:9,107`) | halo {below, above} as an argument; vacuum passes 3, 3 |
+| `Cuts::in_pieces` (`cuts.rs:74`, `i*n/k`) | rule "even start"; limit of pieces per axis (z: 1 for stars) |
+| `model::choose` | respects both rules; constants per physics (F6) |
+| `LevelPlan::halos` | takes the halo, and cells clipped to nc; wrap modulo n for C1 |
+| `LevelPlan::restriction` | stays for points; one new list for cells |
+| `block_pack`, `block_unpack` (`block.cu:49-66`) | the fluid is **cell-major** (`u[p*5+k]`), these assume field-major: pass two strides |
+| `Post::send` | split into "pack" and "send", so that several quantities share one opening of the mail |
+| `memory::bytes`, `Card::new` | terms and kernel list per physics |
+
+**Interface to the network copy.** Stars use only `Mail::{new, fit, open, send, arrive}` and `Message {from, to, from_slot, to_slot, points}`. With `Mail::new(cards, 1)`, slots and lengths count values. Each quantity gets its own contiguous range of the mail and its own messages in one `send`. No line of `Mail`, `link.rs` or `here.rs` changes. Two things to agree with the other helper: `block_pack`'s arguments, and that `Mail` keeps `nf` as a parameter. Their `Here<T>` may change `&[Card]` arguments; start F1 after that is committed.
+
+## 5. Steps
+
+Pass mark everywhere: **0 values differ**, against `GpuFluidTree` and the processor, by `differing`/`assert_equal` (`gpu/src/fluid_tree/tests.rs:22, 66`). Halos and unused derivatives are filled with NaN, emulated copies run as late as allowed, and GM1-GM9 stay identical. Hours are those of the scaling plan. They are not a new measurement; S1 and S2 took under one hour each.
+
+**F1a, the smallest slice that can fail.** One level, one TOV star coupled to Z4c, MC, two emulated cards, two blocks cut along x; one step, then 20.
+- First sub-step: strides in the pack kernels, "pack" separate from "send"; GM1-GM9 identical.
+- Compare: u, q, 22 fields, flags.
+- Controls that must change values: one u message left out; the 3rd point layer left out; recovery not repeated in the halo.
+- 0.75 h of F1's 1-1.5 h.
+
+**F1b.** WENO-Z/HLLC/positivity (3/4 layers); 1-3 cards, two block sizes, shuffled assignment; budget, outflow, failure cell, counters.
+- Controls: 4th upper layer left out (NaN must appear); halo cells counted too (counters must differ); a z cut allowed (budget compared in bits; choose a case where it does differ, otherwise it is no control).
+- 0.5-0.75 h.
+
+**F2, trees.** Cases of `gpu_refined_tov_…` (:81), `gpu_refluxing_…` (:258), fall-back (:999), schemes (:1123), resets (:1180, :1220), `gpu_rest_mass_budget_…` (:1320).
+- Controls: an odd cut (must be refused; forced, must differ); refluxing before restriction; the closing recovery with the restricted metric; fall-back without the point exchange.
+- 1.5-2 h.
+
+**F3, moving stars and run files.** Moves and merges as today through the processor (gather, `follow_to`, scatter; `runner.rs:1092`), excision, failure ring, tables, Y_e.
+- `refined_tov`, `refined_stars`, `refined_collapse`, `branch_courant`, `failure_snapshot` give the recorded digests on 2 cards; stop on 2, resume on 3, 1 and the processor.
+- Control: q not scattered after a move (the guess is wrong).
+- `cards.rs:134` then admits refined stars. Still refused by name: `out_of_core` with several cards, and **one-level star runs**, which use the vertex-centred `GpuFluidZ4c`, another code path the scaling plan does not mention.
+- 1-1.5 h.
+
+**F4, magnetic field.** Cases :1855, :1888, :1920, :1969, :2019.
+- ∇·B at round-off; halo copies of A compared bit by bit with their owners.
+- Controls: 4th layer of A left out (higher order); the halo's edges left out.
+- 1-1.5 h.
+
+**F5, neutrinos.** Cases :1580, :1617, :1700, :1736, magnetised M1 :2085, frontier :819.
+- Controls: half-step radiation not exchanged; u not exchanged after the leakage; `m1_left` summed per block.
+- 1-1.5 h.
+
+**F6, speed.** R2: time per block from the merger's checkpoints before and after merging; weights for `choose`; inner cells while borders travel.
+- Marks: identical; unevenness per stage at most 1.10 after weighting, 1.25 at worst; **at least 2.6x on four cards**.
+- 1 h, and 3-4 h rental.
+
+**C1, cosmology.** `gf31`, `gf32`, then the `gf33` run file on 1-4 cards; stop and resume on another number. Then 512³ for 20 steps within `check`'s memory (real cards).
+- Controls: wrap-around copies left out; lapse term added before the dissipation.
+- 1-1.5 h. It needs only the vacuum part, and is the easiest to do beside F1.
+
+Sum: 6.5-9.5 h plus rental. Order: F1a, F1b, F2, F3, then F4, F5 and F6; C1 at any time.
+
+## 6. Bytes
+
+**Sent per point of a cut plane, one way** (8 B per value, counted from section 1)
+
+| Case | Per stage | Per box step |
+|---|---|---|
+| Vacuum, 22 x 3, four stages | 528 B | 2112 B |
+| Star, MC | 66+10 values, 608 B | 1824 B |
+| Star, higher order, to lower / upper block | 824 / 648 B | 2472 / 1944 B |
+| Magnetised star, MC | 704 B | 2112 B |
+| Magnetised, higher order, lower / upper | 952 / 744 B | 2856 / 2232 B |
+| Star with table and leakage, MC | 624 B | 1872 + 144 = 2016 B |
+| Star with table and M1, MC | 624 B | 1872 + 816 = 2688 B |
+| Cosmology, 26 x 3, four stages | 624 B | 2496 B |
+
+- The higher-order rows send the full 8-value 4th layer and nothing more of it.
+- A box with children adds one exchange (one "per stage" entry).
+- A periodic box cut in two has two interfaces.
+- Not included: patches from the parent, restriction, refluxing.
+- Example: a plane of 200² points, MC star: 73 MB per box step each way, against 84 MB for vacuum.
+
+**Held per point on one card today** (from `residency.rs:98-140`)
+
+| Case | With children | Without |
+|---|---|---|
+| Vacuum tree | 1240 B | [NV] |
+| Star coupled to Z4c, refluxing | 2768 B | 2040 B |
+| + table | +104 B | +64 B |
+| + magnetic field | +248 B | +184 B |
+| + M1 | +1104 B | +504 B |
+| + leakage | +96 B | +96 B |
+| Cosmology (per padded point) | 872 B | |
+
+Shared work arrays per cell of the largest box: 644 B; table +32, field +280, M1 +1056, leakage +48. In blocks they are needed once per card, for its largest block. The 11 source fields can go from the kept states.
+
+## 7. Risks and open questions
+
+**Would break identity if overlooked**
+1. Halo q not following every recovery (section 0, point 3).
+2. The metric kept across the children (section 1).
+3. Budget rows, outflow rows, `m1_left` (section 3).
+4. Geometry computed from a block's own index instead of the box's.
+5. **Failures.** One card stops at the first failing box in depth-first order. With siblings at once, report the depth-first first one. The state in the snapshot after a failed step can then differ, because other boxes have gone further.
+6. Integer limits: `3*ncells` and p are 32-bit in the flags, so nc must stay below about 894 per **box**, not per block. Refuse larger boxes until widened.
+
+**Open, for the Author**
+- Are x and y cuts enough, or is a new definition of the budget's sum wanted?
+- Must a failure snapshot on several cards equal the one-card snapshot, or is naming the same cell enough?
+- Are one-level star runs wanted on several cards at all? A one-box `FluidTree` is a different discretisation.
+
+**Other risks**
+- `check_flag` reads the card after every box recovery (`fluid_tree.rs:1529`): one stall per block. Read once per level and stage.
+- Mixed cards: transcendental functions are the code's own (`eos.cu:52-81`), but `sqrt`, `fmin/fmax` and rounding on AMD are unproved for tree kernels. Stars on trees have no AMD log in the plan's list.
+
+**Not verified:** any speed; the contents of the golden star cases beyond their names; whether every magnetised or M1 test keeps its meaning at block sizes of 8; the bodies of `multi/tests.rs`; that `FluidTree` places every initial box on parent points (hence the assertion in F2).
+
+## 8. Choices made for the start (23 December; the Author can change them)
+
+- **Cuts along x and y only** for stars; the definition of the budget's sum stays, so recorded results stay.
+- **A failure** on several cards names the same first cell as one card; the snapshot itself may differ, and the guide says so.
+- **One-level star runs** are refused on several cards, with a message that names refined grids.
+- **Order:** C1 first (it needs only the vacuum part), F1 when the network code's change of the card lists is committed.
