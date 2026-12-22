@@ -1016,6 +1016,7 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-22 11:54: D55 (the Author): 0.14 is verification work on the iconia session, with several GPUs started in parallel on the laptop right after 0.13; several GPUs ship in a 0.x version.
 - 2026-12-22 11:42: the Author pre-approves publishing 0.13 as soon as its tests pass (card tests, both integration runs, the release branch's suite); superradiance ships as its second run decides.
 - 2026-12-22 10:27: frontier G2 stage B done: 18.03 ms (mark 17.6 ± 0.5) after 6.65 orbits (mark < 6.5): G2 still fails, narrowly; the coarse grid explains most of the late merger (verification/frontier-bns/results/g2_stageB). Rental $22.74, pod deleted, balance $748.37.
 - 2026-12-22 06:40: frontier B2 on a rented secure H100 (RunPod pod pzviq17bk1pmae, $4.39/h, started 05:14 local); 12.1 s per unit; the Author raised the limit from $20 to $25 (automatic stop moved to 10:44 local).
