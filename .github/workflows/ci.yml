@@ -6,7 +6,7 @@
 #   integration test on the RTX 4090) are not run. The suite takes about 55 minutes on four cores (the core
 #   crate's unit tests about 35), so it is split into seven jobs that run side by side:
 #   by test name with filters that pick each test by the first keyword its name
-#   contains (`fluid`; `runner`; `tree`, `horizon`, `xcts` or `z4c`; none of these, in three jobs: unit, integration and doc tests), so every test runs exactly
+#   contains (`fluid`; `runner`; `tree`, `horizon`, `xcts` or `z4c`; none of these: unit tests in two jobs, integration and doc tests in one each), so every test runs exactly
 #   once (checked with `--list`: the lists add up to the whole suite, no test twice). Doctests are filtered
 #   the same way. A new test needs no change here.
 # - Clippy: report-only. The code has about 145 existing warnings (Rust 1.92; style lints, mostly in numerical
@@ -18,7 +18,7 @@
 name: CI
 
 on:
-  # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in eight
+  # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in nine
   # jobs). It runs for version tags (a release), for pull requests, once a week, and by hand
   # (Actions tab → CI → Run workflow, or `gh workflow run CI`).
   push:
@@ -57,7 +57,10 @@ jobs:
             filter: tree horizon xcts z4c --skip fluid --skip runner
           - name: the rest
             packages: --workspace --exclude numerical-relativity-python --lib --bins
-            filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c
+            filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c --skip gh:: --skip sgb --skip testbeds
+          - name: generalized harmonic, sgb, testbeds
+            packages: --workspace --exclude numerical-relativity-python --lib --bins
+            filter: "gh:: sgb testbeds --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c"
           - name: the rest, integration tests
             packages: --workspace --exclude numerical-relativity-python --test '*'
             filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c
