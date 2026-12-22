@@ -157,8 +157,13 @@ pages.
   prolongation's fall-back. What falls back is not counted in the log or the diagnostics. Two cases have no test:
   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
-- **AMD cards:** the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu`, and the last step of the
-  prolongation's fall-back, have not run on an AMD card.
+- <a id="amd-cards"></a>**AMD cards:** the GPU tests last ran on AMD cards with the code of 13 December 2026 (shortly after 0.5.0), and nearly all
+  kernels have changed since; only the linear code's (`linear.cu`) are the same. Never run on an AMD card: stars on
+  refined grids, piecewise-polytropic and tabulated equations of state, magnetic fields, neutrinos, BSSN, boson and Proca stars,
+  generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology. Run `gpu/test_on_amd.sh` on your card first.
+- **Your own matter with exactly six fields runs on the GPU with Maxwell's physics, without a message.** The GPU recognises
+  Maxwell by its number of fields. Run such a model on the processor, or give the evolver its `GpuMatter`
+  ([Your own matter](matter.md#on-the-gpu-gpumatter)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
