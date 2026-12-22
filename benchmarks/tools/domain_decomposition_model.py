@@ -8,16 +8,24 @@ that spacing. For every level: points x steps x 4 stages x time per point, share
 sent while the inside is computed; the values passed between levels are not hidden. The website's page on domain
 decomposition is written from these functions.
 
-Measured: 22.5 ns per point and stage in a refined run on an RTX 4090 (fitted to R1, 3043 s), 5.2 on an H100 (from two
-runs); RX 9070 XT: the 4090's figure times the ratio of the plain-grid tests (22.2 / 13.3), so an assumption for
-refined grids. Assumed: PCIe 15 GB/s and NVLink 200 GB/s each way, 0.1 ms per exchange over a network and 0.04 ms in a
-computer, perfect overlap, merge times of the levels R1 does not have. Left out: starting blocks, observers and files.
+Measured on the RTX 4090 (blocks, 22 December 2026): 83 us per box and stage, 13.7 ns per inner point, 20.6 ns per point
+of the 3 outermost layers of a refined box, which are filled from the coarser level. The present one-card program needs
+22.5 ns per point (fitted to R1, 3043 s). Assumed: the RX 9070 XT is slower by the ratio of the plain-grid tests (22.2 / 13.3),
+the H100 quicker by the ratio of two refined runs (22.5 / 5.2); PCIe 15 GB/s and NVLink 200 GB/s each way, 0.1 ms per
+exchange over a network and 0.04 ms in a computer, perfect overlap, merge times of the levels R1 does not have. Parent and
+child are cut at the same places, so little passes between levels on different cards (2 % for equal cards, 12 % otherwise,
+an estimate); that is planned, not built. For every level the quickest is taken of: cut by speed, one whole box per card,
+everything on the fastest card. Left out: observers and files.
+
+Corrected on 23 December 2026: the first version used the one-card program's 22.5 ns throughout, counted the traffic
+between levels twice, took the cuts of the levels as independent, and always cut every level.
 """
 from math import ceil, log2
 
 BYTES = 22 * 8                 # one state at a point
 RAM_PER_POINT = 350            # the copy of the tree on the processor
-CARDS = {"RTX 4090": (22.5e-9, 24), "RX 9070 XT": (22.5e-9 * 22.2 / 13.3, 16), "H100": (5.2e-9, 80)}   # s per point and stage, GB
+CARDS = {"RTX 4090": (1.0, 24), "RX 9070 XT": (22.2 / 13.3, 16), "H100": (5.2 / 22.5, 80)}   # time relative to the RTX 4090, GB
+LAUNCH, INNER, EDGE = 83e-6, 13.7e-9, 20.6e-9
 PCIE, NVLINK = 120.0, 1600.0   # Gbit/s each way
 LENGTH = 250.0                 # M
 
@@ -80,41 +88,56 @@ def card_memory(run):
     return ((p * 1.42 + (p - fin) * 2) + big * 3 * 1.42) * BYTES / 1e9
 
 
-def seconds_per_m(run, merged, cards, gbit):
-    """(all, computing alone) for one M of a phase."""
-    speeds = [1 / CARDS[c][0] for c in cards]
-    g, rate, equal = len(cards), sum(speeds), len(set(cards)) == 1
+def box_time(n, refined):
+    """Seconds of one stage of a whole box on an RTX 4090."""
+    inner = max(n - 6, 0) ** 3 if refined else n ** 3
+    return LAUNCH + inner * INNER + (n ** 3 - inner) * EDGE
+
+
+def exchange(n, g):
+    """Bytes each card sends (and receives) per stage when a box of n³ points is shared by g cards."""
+    cuts = max(1, round(log2(g)))                                    # halves, quarters, eighths
+    dims = [n / 2 if a < cuts else n for a in range(3)]
+    return sum(3 * dims[(a + 1) % 3] * dims[(a + 2) % 3] for a in range(cuts)) * BYTES
+
+
+def level(n, m, refined, cards, gbit, one_holds_all):
+    """Seconds for one step of a level: the quickest way to share its m boxes."""
+    times, g = sorted(CARDS[c][0] for c in cards), len(cards)
+    rate, equal, one = sum(1 / t for t in times), times[0] == times[-1], box_time(n, refined)
+    alone = 4 * m * one * times[0]
+    if g == 1:
+        return alone
+    ways = [alone] if one_holds_all else []                          # everything on the fastest card
     bw, delay = gbit * 1e9 / 8, 0.04e-3 if gbit >= PCIE else 0.1e-3
-    total = compute = 0.0
-    for l, n, m in run.boxes(merged):
-        t = n ** 3 * m / rate
-        cuts = 0
-        if g > 1 and not (equal and g <= m):
-            cuts = max(1, round(log2(g / m)))      # halves, quarters, eighths of a box
-        dims, layer = [n / 2 if a < cuts else n for a in range(3)], 0.0
-        for a in range(cuts):
-            o = [dims[i] + 6 for i in range(3) if i != a]
-            layer += 3 * o[0] * o[1]
-        send = layer * BYTES / bw + (delay if cuts else 0)
-        between = 0.0
-        if g > 1 and l > 0:            # restriction every step, the parent's values for the edge every other step
-            between = (((n - 12) / 2) ** 3 * m * 0.5 + 6 * (n / 2) ** 2 * 6 * m) * (1 - 1 / g) * BYTES / bw / (g / 2)
-        s = run.steps_per_m(l)
-        total += s * (4 * max(t, send) + between)
-        compute += s * 4 * t
-    return total, compute
+    if m == 2 and g == 2:
+        ways.append(4 * one * times[-1])                             # one whole box per card
+    send = exchange(n, g / m if equal and g > m else g) / bw + delay
+    crossing = 0.02 if equal else 0.12
+    between = 0.0
+    if refined:       # per step: the restricted points every other step; the parent's values for the edge, three states in two steps
+        between = (((n - 12) / 2) ** 3 * m * 0.5 + 1.5 * 6 * (n / 2 + 2) ** 2 * 5 * m) * crossing * BYTES / bw / g
+    if not (equal and g <= m):
+        ways.append(4 * max(m * one / rate, send) + between)   # cut by speed
+    return min(ways)
+
+
+def seconds_per_m(run, merged, cards, gbit):
+    alone = card_memory(run) <= max((1 / CARDS[c][0], CARDS[c][1]) for c in cards)[1]
+    return sum(run.steps_per_m(l) * level(n, m, l > 0, cards, gbit, alone) for l, n, m in run.boxes(merged))
 
 
 def whole_run(run, cards, gbit):
-    """(hours, share of the time spent waiting for the connection)."""
-    ph = [(seconds_per_m(run, k, cards, gbit), p) for k, p in enumerate(run.phases())]
-    t, c = sum(x[0] * p for x, p in ph), sum(x[1] * p for x, p in ph)
-    return t / 3600, 1 - c / t
+    """(hours, the share of them that an infinitely fast connection would save)."""
+    def total(g):
+        return sum(seconds_per_m(run, k, cards, g) * p for k, p in enumerate(run.phases()))
+    t = total(gbit)
+    return t / 3600, 1 - total(1e9) / t
 
 
 def short_run(run, cards, gbit, steps=3):
     """Hours of the shortest measurement: `steps` coarse steps in every phase that lasts."""
-    return sum(seconds_per_m(run, k, cards, gbit)[0] * steps * 0.25 * run.h0 for k, p in enumerate(run.phases()) if p > 0) / 3600
+    return sum(seconds_per_m(run, k, cards, gbit) * steps * 0.25 * run.h0 for k, p in enumerate(run.phases()) if p > 0) / 3600
 
 
 def fits(run, cards):
@@ -134,4 +157,4 @@ if __name__ == "__main__":
         print(f"\n{name}: {lo:.1f} to {hi:.1f} million points, {card_memory(run):.0f} GB on the cards, {hi * RAM_PER_POINT / 1e3:.0f} GB of RAM; {k} phases {run.phases()}")
         for cards, g, how in SETUPS:
             h, w = whole_run(run, cards, g)
-            print(f"  {' + '.join(cards):45s} {g:6g} Gbit/s {how:13s} fits {fits(run, cards)!s:5s} {h:7.2f} h, waiting {100 * w:3.0f} %, short run {60 * short_run(run, cards, g):6.1f} min")
+            print(f"  {' + '.join(cards):45s} {g:6g} Gbit/s {how:13s} fits {fits(run, cards)!s:5s} {h:7.2f} h, network costs {100 * w:3.0f} %, short run {60 * short_run(run, cards, g):6.1f} min")
