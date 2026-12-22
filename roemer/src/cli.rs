@@ -160,7 +160,7 @@ pub fn run_sgb(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) ->
 
 /// The warning of a run made by a program that does not know its git commit (built from a copy without git and
 /// without `ROEMER_GIT_COMMIT`): its output would not say which program made it.
-pub const UNKNOWN_COMMIT: &str = "warning: this roemer does not know the git commit it was built from (git_commit = \"unknown\" in the output, so the results cannot say which program made them); for a study run, build it with ROEMER_GIT_COMMIT=<commit> set (e.g. ROEMER_GIT_COMMIT=$(git rev-parse --short=12 HEAD) where the repository is)";
+pub const UNKNOWN_COMMIT: &str = "warning: this roemer does not know the git commit it was built from (git_commit = \"unknown\" in the output, so the results cannot say which program made them); for a research or reproduction run, build it with ROEMER_GIT_COMMIT=<commit> set (e.g. ROEMER_GIT_COMMIT=$(git rev-parse --short=12 HEAD) where the repository is)";
 
 /// What `roemer` says when a run file asks for the GPU and none can be used.
 const NO_GPU: &str = "[device] kind = \"gpu\": no usable graphics card found on this machine (no CUDA driver, or no card it can open); set [device] kind = \"cpu\" to run on the processor";

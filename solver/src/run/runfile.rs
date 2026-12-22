@@ -2655,7 +2655,11 @@ threshold = 10
     // intended change of the identity; checkpoints written before it continue with `roemer run --from`, which accepts
     // a changed `[fluid.atmosphere]`. Before: n64 [0x8c89d2e72333e050, 0x81bcbf798547921c], n96 [0x48ae403aa45fda64,
     // 0xe701689ec525f088], n128 [0xf20e62ac753cc97f, 0xdaa15892d39be99b].
-    const EXPECTED_N64: [u64; 2] = [0xdfd809b00a1b0eea, 0x6b0f2c29369b2a66];
-    const EXPECTED_N96: [u64; 2] = [0xd59f6a1e1e35baaa, 0x3be74133ed64b44e];
-    const EXPECTED_N128: [u64; 2] = [0x16b5a0cb592c8079, 0x7215c94ca8b15595];
+    // 0.13 (D52): the data path moved from studies/ to verification/neutron-star-merger/data/, an intended change of
+    // the identity (only the path differs); checkpoints written before it do not resume. Before: n64
+    // [0xdfd809b00a1b0eea, 0x6b0f2c29369b2a66], n96 [0xd59f6a1e1e35baaa, 0x3be74133ed64b44e], n128 [0x16b5a0cb592c8079,
+    // 0x7215c94ca8b15595].
+    const EXPECTED_N64: [u64; 2] = [0xbde041160c207518, 0xb81b5162a75acf54];
+    const EXPECTED_N96: [u64; 2] = [0xd603b97fc66ee358, 0x2caef6bc0acf8db4];
+    const EXPECTED_N128: [u64; 2] = [0xaaa0142a903e2f19, 0x8837277373eca535];
 }

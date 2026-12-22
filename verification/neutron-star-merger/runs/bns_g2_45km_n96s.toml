@@ -10,11 +10,9 @@
 # merge; level 7: one box of 57³ (half-width 10.5) per star, following it.
 #
 # Before running (from the repository's root):
-#   (the data, not in the repository, go to studies/neutron-star-merger/data/: that path is part of the runs'
-#   checkpoint identity, so it stayed when the run files moved to verification/)
-#   mkdir -p studies/neutron-star-merger/data
+#   mkdir -p verification/neutron-star-merger/data
 #   roemer lorene-points verification/neutron-star-merger/runs/bns_g2_45km_n96s.toml
-#   lorene-export -j 6 resu.d studies/neutron-star-merger/data/bns_g2_45km_n96s.points studies/neutron-star-merger/data/bns_g2_45km_n96s.values
+#   lorene-export -j 6 resu.d verification/neutron-star-merger/data/bns_g2_45km_n96s.points verification/neutron-star-merger/data/bns_g2_45km_n96s.values
 #   roemer check verification/neutron-star-merger/runs/bns_g2_45km_n96s.toml
 #   roemer run verification/neutron-star-merger/runs/bns_g2_45km_n96s.toml
 format = 3
@@ -28,7 +26,7 @@ common_points = 121
 points = 85
 [initial_data]
 kind = "lorene"
-file = "studies/neutron-star-merger/data/bns_g2_45km_n96s.values"
+file = "verification/neutron-star-merger/data/bns_g2_45km_n96s.values"
 # lorene-export --centres resu.d (LORENE's star 1 and star 2: ∓22.5 km on the x axis)
 [[initial_data.star_centre]]
 position = [-15.236810, 0.0, 0.0]
