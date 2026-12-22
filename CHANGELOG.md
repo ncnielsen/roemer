@@ -4,7 +4,7 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
-## [0.13.0] — 2026-12-XX
+## [0.13.0] — 2026-12-22
 
 The gravitational-wave memory passes its comparison with a published simulation at one worldtube, after the cause of the
 drift that failed it in 0.12 was found (`roemer cce` had too few angular modes); refinement boxes follow boson stars; a
@@ -210,9 +210,10 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's fall-back. What
   falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a table, and with a magnetic field.
   If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card, and what did not.** TO FILL (the card, the commit; the GPU suite with the ignored tests, the golden runs, the release
-  integration test's 37 quantities; log `benchmarks/regression/logs/release_0.13.0.log`). No kernel source file (`gpu/src/*.cu`) has changed since
-  0.12.0.
+- **What ran on a real card, and what did not.** On an RTX 4090 (22 December): the GPU suite with its ignored tests (113 passed, 0 failed),
+  the golden runs (22 passed) and the release integration test (all 37 quantities within tolerance, seven of them comparisons with
+  papers; log `benchmarks/regression/logs/release_0.13.0.log`). The whole record: `benchmarks/release_records/0.13.0.json`. No
+  kernel source file (`gpu/src/*.cu`) has changed since 0.12.0.
 - **AMD cards:** the GPU tests last ran on AMD cards with the code of 13 December 2026 (shortly after 0.5.0), and nearly all kernels have
   changed since. Stars on refined grids, piecewise-polytropic and tabulated equations of state, magnetic fields, neutrinos, BSSN, boson and
   Proca stars, generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology have never run on one.
