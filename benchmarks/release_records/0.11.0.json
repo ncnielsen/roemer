@@ -1,0 +1,232 @@
+{
+ "format": 1,
+ "version": "0.11.0",
+ "released": "2026-12-20",
+ "suites": [
+  {
+   "name": "Processor suite",
+   "command": "cargo test --release --workspace --exclude numerical-relativity-python --no-fail-fast",
+   "commit": "b9208f826cb2a334b0761705a8dc27d5a8589642",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 32
+   },
+   "passed": 702,
+   "failed": 0,
+   "ignored": 53,
+   "wall_time_s": 1147.63,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite, emulated",
+   "command": "cargo test --release -p numerical-relativity-gpu --features emulate --no-fail-fast",
+   "commit": "b9208f826cb2a334b0761705a8dc27d5a8589642",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 32
+   },
+   "passed": 134,
+   "failed": 0,
+   "ignored": 3,
+   "wall_time_s": 400.13,
+   "verdict": "passed"
+  },
+  {
+   "name": "Release integration test",
+   "command": "benchmarks/regression/run.sh",
+   "commit": "b9208f826cb2a334b0761705a8dc27d5a8589642",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090",
+    "driver": "580.196.07"
+   },
+   "passed": 1,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 3714.96,
+   "verdict": "passed",
+   "cases": [
+    {
+     "name": "r1",
+     "wall_time_s": 3423.0
+    },
+    {
+     "name": "star",
+     "wall_time_s": 178.0
+    },
+    {
+     "name": "headon",
+     "wall_time_s": 114.0
+    }
+   ],
+   "quantities": [
+    {
+     "case": "r1",
+     "name": "chi",
+     "reference": 0.6874133340811318,
+     "value": 0.6874133342242379,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "M_H",
+     "reference": 0.9600769549741964,
+     "value": 0.960076954877245,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "J_akv",
+     "reference": 0.6336226303194444,
+     "value": 0.6336226303238665,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "psi4_22_peak_r40",
+     "reference": 213.606560435966,
+     "value": 213.60656043462117,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "E_rad",
+     "reference": 0.034142124654481264,
+     "value": 0.03414212465806323,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "J_z_rad",
+     "reference": 0.24592936249516212,
+     "value": 0.24592936251674385,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "common_horizon_from",
+     "reference": 162.0,
+     "value": 162.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "horizon_from",
+     "reference": 55.0,
+     "value": 55.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "M_irr_t61",
+     "reference": 1.4560538965574876,
+     "value": 1.4560538965574876,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rest_mass_outside_t61",
+     "reference": 0.001333944804500443,
+     "value": 0.001333944804500443,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t20",
+     "reference": 0.008638785961983465,
+     "value": 0.008638785961983465,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t40",
+     "reference": 0.011507236764566706,
+     "value": 0.011507236764566706,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t50",
+     "reference": 0.013923649247600124,
+     "value": 0.013923649247600124,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "run_ends_at",
+     "reference": 80.0,
+     "value": 80.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "common_horizon_from",
+     "reference": 6.0,
+     "value": 6.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "M_irr_final",
+     "reference": 0.9986623999035723,
+     "value": 0.9986623999035723,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "E_rad_r10",
+     "reference": 0.00015941247821533528,
+     "value": 0.00015941247821533528,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    }
+   ]
+  }
+ ],
+ "not_recorded": [
+  {
+   "name": "GPU suite on the card",
+   "why": "No log was kept; the changelog gives the result."
+  },
+  {
+   "name": "Golden runs on the card",
+   "why": "No log was kept; the changelog gives the result."
+  },
+  {
+   "name": "Python packages",
+   "why": "No log of this suite was kept."
+  }
+ ]
+}
