@@ -24,7 +24,7 @@ coordination line it comes from. Open places are marked `TO FILL`.
 | `[checkpoint] keep_last` | `keep_last_continues` on black holes, a star on one level, a star on refined levels: bit for bit | — | emulated GPU too | met |
 | Matter and sGB `fields` | `the_planes_hold_the_matter_field` (with stop and resume); sGB's own | output only | three visualisations ran on the card | met |
 | GPU crate's root (D43) | the whole suite | no change of results | — | met; the old → new list checked against the code |
-| D45: sGB, cosmology, CCE | in the release integration test | the papers' numbers and marks | on the card: TO FILL | 16 references to be recorded |
+| D45: sGB, cosmology, CCE | in the release integration test | the papers' numbers and marks | on the card: TO FILL | 13 new references recorded on 22 Dec from the first run (1079123); all quantities with a reference and the 7 papers' comparisons were ok in it |
 | Magnetised merger, G2 on a finer grid (B2, 295 m) | — | **G2 still fails, narrowly**: 18.03 ms, a fair range 17.8 to 18.05 ms (17.6 ± 0.5: inside), 6.65 orbits (below 6.5: missed); estimate at 177 m 16.9 to 17.3 ms (straddles the lower edge) | — | a known limitation; the late merger is mostly the coarse grid (`verification/frontier-bns/results/g2_stageB/README.md`) |
 | Test record (D54) | `benchmarks/tools/test_release_record.py` (5 tests, on 0.12.0's integration log) | — | — | tool ready; the record is complete when every suite has run |
 

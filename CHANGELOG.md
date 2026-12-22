@@ -230,7 +230,9 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 ## [0.12.0] — 2026-12-21
 
 Gravitational waveforms at future null infinity by Cauchy-characteristic extraction (CCE), compared with a published
-simulation and passing every test of a criterion fixed before the run; films of the expanding universe's density and
+simulation and passing every mark (corrected 22 December: the marks were fixed beforehand, but the first comparison failed; three
+defects in the code were then fixed, and the measure that passes was chosen after that comparison had been seen); visualisations of the
+expanding universe's density and
 waves; and three experimental parts that are shipped with their results but are not validated: the gravitational-wave
 memory from the news, superradiance round a spinning black hole, and hyperboloidal slices.
 
