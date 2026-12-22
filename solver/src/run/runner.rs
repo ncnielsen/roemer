@@ -1047,6 +1047,20 @@ pub trait RefinedStepper {
     fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> crate::Result<()>;
     /// Copy the shift β^i of every box into `r` (the other fields stay as they are).
     fn download_shift(&mut self, r: &mut RefinedTree) -> crate::Result<()>;
+    /// [`Self::download_into`] for observers, which do not read the time histories: they may be left stale until
+    /// [`Self::download_history`].
+    fn download_state(&mut self, r: &mut RefinedTree) -> crate::Result<()> {
+        self.download_into(r)
+    }
+    /// The time histories into `r`, if [`Self::download_state`] leaves them out.
+    fn download_history(&mut self, _r: &mut RefinedTree) -> crate::Result<()> {
+        Ok(())
+    }
+    /// Copy what [`RefinedTree::try_track`] reads of the shift for each of `points` into `r`; every other value of the shift in
+    /// `r` may be left without meaning.
+    fn download_shift_near(&mut self, r: &mut RefinedTree, _points: &[[f64; 3]]) -> crate::Result<()> {
+        self.download_shift(r)
+    }
     /// What the run's log says of the cards and the boxes on them; None: nothing beyond "on the GPU".
     fn describe(&self) -> Option<String> {
         None

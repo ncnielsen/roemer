@@ -101,10 +101,18 @@ impl System for VacuumTree {
             // `Need::All` on a step without observations: per-step observers that read several levels (two
             // observers on different levels combine to it)
             match (fresh, need) {
-                (true, _) | (false, Need::All) => g.download_into(&mut self.r)?,
+                (true, _) | (false, Need::All) => g.download_state(&mut self.r)?,
                 (false, Need::Level(l)) => g.download_level(l, &mut self.r)?,
                 _ => {}
             }
+        }
+        Ok(())
+    }
+    fn before_checkpoint(&mut self, s: usize) -> Result<(), String> {
+        if let Some(g) = self.gpu.as_mut()
+            && s > self.first
+        {
+            g.download_history(&mut self.r)?;
         }
         Ok(())
     }
@@ -142,7 +150,7 @@ impl System for VacuumTree {
             Some(g) => {
                 g.step(dt, &self.params, self.eps_ko)?;
                 if self.track_shift {
-                    g.download_shift(&mut self.r)?;
+                    g.download_shift_near(&mut self.r, &env.shared.tracked)?;
                 }
             }
             None => self.r.step(dt, &self.params, self.eps_ko),

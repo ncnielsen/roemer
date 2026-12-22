@@ -146,10 +146,13 @@ pub fn refusal(rf: &RunFile) -> Option<String> {
     rf.evolution.cards.refused_for(what)
 }
 
+/// What a layout is, and its boxes per level.
+pub type Layout = (&'static str, Vec<Vec<Cube>>);
+
 /// The boxes of a vacuum run as they are laid out at the start and, if it has a chain of boxes per puncture, once those
-/// have merged on every level: what each is, and its boxes per level. Sizes only: no grid is made, so a run for a larger
+/// have merged on every level, as large as they can get: what each is, and its boxes per level. Sizes only: no grid is made, so a run for a larger
 /// machine can be planned here.
-pub fn layouts(rf: &RunFile, reg: &Registry) -> Result<Vec<(&'static str, Vec<Vec<Cube>>)>, String> {
+pub fn layouts(rf: &RunFile, reg: &Registry) -> Result<Vec<Layout>, String> {
     let g = &rf.grid;
     let centres = crate::run::runner::follow_positions_in(rf, reg)?;
     let chains_from = g.chains_from.unwrap_or(g.levels);
@@ -161,18 +164,20 @@ pub fn layouts(rf: &RunFile, reg: &Registry) -> Result<Vec<(&'static str, Vec<Ve
     for l in chains_from..g.levels {
         let (above, here) = start.split_at_mut(l);
         merge(&mut here[0], &above[l - 1], |a, b| a.overlaps(b));
-        // each pair side by side about the middle of its parent, as when it meets
+        // each pair about the middle of its parent, touching on a diagonal of the orbit's plane: the merged box is largest there
         let (above, here) = merged.split_at_mut(l);
         let (up, half) = (above[l - 1][0], here[0][0].half_width());
         for (k, c) in here[0].iter_mut().enumerate() {
             c.origin = up.origin;
-            c.origin[0] += if k % 2 == 0 { -half } else { half };
+            for a in 0..2 {
+                c.origin[a] += if k % 2 == 0 { -half } else { half };
+            }
         }
         merge(&mut here[0], &above[l - 1], |_, _| true);
     }
     let mut out = vec![("at the start", start)];
     if out[0].1.iter().zip(&merged).any(|(a, b)| a.len() != b.len()) {
-        out.push(("once the boxes have merged", merged));
+        out.push(("once the boxes have merged, at most", merged));
     }
     Ok(out)
 }

@@ -175,6 +175,10 @@ pub trait System {
     fn quick_finite(&self) -> bool;
     /// Where the state a checkpoint holds is not finite: `Some(where)` (may be empty), else `None`.
     fn non_finite(&self) -> Option<String>;
+    /// Bring up to date what only a checkpoint before step `s` reads (after [`Self::sync`], before [`Self::non_finite`]).
+    fn before_checkpoint(&mut self, _s: usize) -> Result<(), String> {
+        Ok(())
+    }
     /// The error (its message also the output's `result`) when [`Self::quick_finite`] fails, after anything the system records
     /// for it (a failure snapshot).
     fn on_non_finite(&mut self, env: &mut Env) -> crate::Error {

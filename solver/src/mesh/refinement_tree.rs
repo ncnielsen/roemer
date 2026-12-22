@@ -376,6 +376,15 @@ impl RefinedTree {
         None
     }
 
+    /// The points [`RefinedTree::try_track`] reads for `x`: (level, box, first point of 4 on each axis).
+    pub fn stencil_at(&self, x: [f64; 3]) -> Option<(usize, usize, [usize; 3])> {
+        let boxes = self.levels.iter().enumerate().rev().flat_map(|(l, level)| level.iter().enumerate().map(move |(i, b)| (l, i, b)));
+        boxes.into_iter().find_map(|(l, i, b)| {
+            let axis = |a: usize| crate::analysis::sphere::axis_stencil(x[a] - b.origin[a], b.grid.n(), b.grid.h()).map(|s| s.0);
+            Some((l, i, [axis(0)?, axis(1)?, axis(2)?]))
+        })
+    }
+
     /// The finest box containing `x`: (level, index).
     pub fn finest_at(&self, x: [f64; 3]) -> (usize, usize) {
         for l in (0..self.levels.len()).rev() {
