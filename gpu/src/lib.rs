@@ -27,7 +27,7 @@
 //! - **Evolvers and steppers:** [`evolvers`] ([`evolvers::GpuZ4cEvolver`], [`evolvers::OutOfCoreZ4cEvolver`],
 //!   [`evolvers::GpuLinearEvolver`], [`evolvers::OutOfCoreLinearEvolver`]); the steppers of run files,
 //!   [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`] and [`GpuFluidTree`] (out-of-core trees:
-//!   [`tiers`], [`TierStats`]); the generalized harmonic grids and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]),
+//!   [`tiers`], [`TierStats`]); one grid on several cards, in development ([`multi`]); the generalized harmonic grids and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]),
 //!   the Proca field round a Kerr hole ([`superradiance`], *experimental*), cosmology ([`cosmology`]); one grid on
 //!   the card, [`GpuZ4c`] (with its [`Storage`]), [`OutOfCoreZ4c`], [`GpuLinear`], [`OutOfCoreLinear`].
 //! - **Device and backend:** [`gpu_available`], [`Gpu`] (a device; [`Gpu::load`] compiles kernels for it),
@@ -50,6 +50,7 @@ pub mod fluid_tree;
 pub mod gh;
 pub mod leakage;
 pub mod m1;
+pub mod multi;
 pub mod poisson;
 pub mod proca;
 pub mod refine;
@@ -178,6 +179,13 @@ impl Gpu {
     /// Open device 0.
     pub fn new() -> Result<Self, String> {
         let ctx = CudaContext::new(0).map_err(|e| format!("CUDA: {e:?}"))?;
+        let stream = ctx.default_stream();
+        Ok(Self { ctx, stream })
+    }
+
+    /// Open card `ordinal` for a run on several cards ([`multi`]).
+    pub fn open(ordinal: usize) -> Result<Self, String> {
+        let ctx = device::open_card(ordinal).map_err(|e| format!("card {ordinal}: {e:?}"))?;
         let stream = ctx.default_stream();
         Ok(Self { ctx, stream })
     }
@@ -2108,7 +2116,7 @@ mod z4c_tests {
     /// A curved, non-stationary vacuum-like state with lapse, shift and every
     /// field perturbed (constraints violated on purpose, so every term of
     /// the equations contributes).
-    fn test_grid(n: usize, h: f64) -> Z4cGrid {
+    pub(crate) fn test_grid(n: usize, h: f64) -> Z4cGrid {
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| {
             let f = (0.7 * x[0]).sin() * (0.4 * x[1]).cos() + 0.3 * (0.5 * x[2]).sin();
@@ -2322,7 +2330,7 @@ mod z4c_tests {
     }
 
     /// Einstein–Maxwell test state with the NewRad band (as GP6).
-    fn em_grid(n: usize, h: f64) -> Z4cGrid {
+    pub(crate) fn em_grid(n: usize, h: f64) -> Z4cGrid {
         let base = test_grid(n, h);
         let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
         let st = Z4C_FIELDS + 6;

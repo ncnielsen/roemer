@@ -638,15 +638,27 @@ __device__ void matter_rhs(const MatterPoint* p, const MatterDerivs* d, double* 
 __device__ void matter_radiative(int f, double* asym, double* speed);
 
 #define NF_MAX (NZ4C + MATTER_NF_ARR)
-// u holds the x-planes [x0, x0 + nxl) of every field (field stride nxl·n²); (ix, iy, iz)
-// are global indices. The whole grid is x0 = 0, nxl = n.
+// Where the values are: u holds the x-planes [x0, x0 + nxl) of every field (field stride nxl·n²); (ix, iy, iz)
+// are global indices. The whole grid is x0 = 0, nxl = n. With Z4C_BLOCKS (multi/block.cu) u holds a brick of the
+// grid instead, and x0 and nxl are both that brick.
+#ifndef Z4C_BLOCKS
+#define Stored int
+#define STORED_POINTS(nxl, n) ((long)nxl * n * n)
+#define STORED_INDEX(ix, iy, iz, x0, n) (((long)(ix - x0) * n + iy) * n + iz)
+#define STORED_STRIDES(x0, n) {(long)n * n, (long)n, 1}
+#else
+struct Stored { int x, y, z, nx, ny, nz; };  // its first point and its size
+#define STORED_POINTS(b, n) ((long)b.nx * b.ny * b.nz)
+#define STORED_INDEX(ix, iy, iz, b, n) (((long)((ix) - b.x) * b.ny + ((iy) - b.y)) * b.nz + ((iz) - b.z))
+#define STORED_STRIDES(b, n) {(long)b.ny * b.nz, (long)b.nz, 1}
+#endif
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
-                              int n, int x0, int nxl, int nf, double h, double eps_ko, double ko_shift,
+                              int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta,
                               int evolve_lapse, int harmonic, int evolve_shift, double* rv_out) {
-    long npts = (long)nxl * n * n;
-    long p = ((long)(ix - x0) * n + iy) * n + iz;
-    const long S[3] = {(long)n * n, (long)n, 1};
+    long npts = STORED_POINTS(nxl, n);
+    long p = STORED_INDEX(ix, iy, iz, x0, n);
+    const long S[3] = STORED_STRIDES(x0, n);
 #define Q(f) ((long)(f) * npts + p)
     double uu[NZ4C];
     for (int f = 0; f < NZ4C; f++) uu[f] = u[Q(f)];
@@ -752,6 +764,7 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
 #undef Q
 }
 
+#ifndef Z4C_BLOCKS  // kernels of a whole grid
 extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double* __restrict__ r,
                                             int n, int band, int nf, double h, double eps_ko, double ko_shift,
                                             double kappa1, double kappa2, double eta,
@@ -766,6 +779,8 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
     z4c_rhs_point(u, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
     for (int f = 0; f < nf; f++) r[(long)f * npts + p] = rv[f];
 }
+
+#endif  // Z4C_BLOCKS
 
 // ---- boundary band (solver::boundary::{sommerfeld_rhs, sommerfeld_rhs_newrad}) ----
 
@@ -793,23 +808,24 @@ __device__ __forceinline__ void radiative(int f, double* asym, double* speed) {
 
 // derivatives of field f at (ix, iy, iz) along the three axes
 // fo: offset of the field in u, which holds x-planes from x0 on
-__device__ __forceinline__ void grad_axis(const double* u, long fo, int ix, int iy, int iz, int n, int x0, double h, double* g) {
-    long nn = (long)n * n;
-    g[0] = d1_axis(u, fo + (long)iy * n + iz - (long)x0 * nn, nn, ix, n, h);
-    g[1] = d1_axis(u, fo + (long)(ix - x0) * nn + iz, n, iy, n, h);
-    g[2] = d1_axis(u, fo + (long)(ix - x0) * nn + (long)iy * n, 1, iz, n, h);
+__device__ __forceinline__ void grad_axis(const double* u, long fo, int ix, int iy, int iz, int n, Stored x0, double h, double* g) {
+    const long S[3] = STORED_STRIDES(x0, n);
+    g[0] = d1_axis(u, fo + STORED_INDEX(0, iy, iz, x0, n), S[0], ix, n, h);
+    g[1] = d1_axis(u, fo + STORED_INDEX(ix, 0, iz, x0, n), S[1], iy, n, h);
+    g[2] = d1_axis(u, fo + STORED_INDEX(ix, iy, 0, x0, n), S[2], iz, n, h);
 }
 
 // NewRad form: −v((x ∂_x u + y ∂_y u + z ∂_z u)/r + (u − u₀)/r)
-__device__ double somm_newrad(const double* u, long fo, int ix, int iy, int iz, int n, int x0, double h, double asym, double speed) {
+__device__ double somm_newrad(const double* u, long fo, int ix, int iy, int iz, int n, Stored x0, double h, double asym, double speed) {
     double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
     double r = sqrt(x * x + y * y + z * z);
     double g[3];
     grad_axis(u, fo, ix, iy, iz, n, x0, h, g);
-    double uv = u[fo + ((long)(ix - x0) * n + iy) * n + iz];
+    double uv = u[fo + STORED_INDEX(ix, iy, iz, x0, n)];
     return -speed * ((x * g[0] + y * g[1] + z * g[2]) / r + (uv - asym) / r);
 }
 
+#ifndef Z4C_BLOCKS  // kernels of a whole grid
 // band points; newrad != 0 adds w[p]·(interior rhs − Sommerfeld) from the
 // nearest interior point (needs the interior rhs in r already).
 extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __restrict__ r, const double* __restrict__ w,
@@ -848,6 +864,8 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
         r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, 0, h, asym, speed) + k * w[p];
     }
 }
+
+#endif  // Z4C_BLOCKS
 
 // ---- update helpers (the linear code's RK4 as linear_step_rk4, the low-storage update) ----
 // out = y + c·k
@@ -1049,11 +1067,11 @@ __device__ __forceinline__ int clamp_band(int i, int n, int band) {
 // The rhs at band point (ix, iy, iz): Sommerfeld, or NewRad with ri the interior rhs (nf values) at the
 // clamped neighbour, as z4c_rhs_band. u holds the x-planes [x0, x0 + nxl); w is the global NewRad weight
 // array (index gp).
-__device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
+__device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, Stored x0, Stored nxl, const double* __restrict__ w,
                                                int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
                                                int newrad, const double* ri, double* rv) {
-    long npl = (long)nxl * n * n;
-    long pl = ((long)(ix - x0) * n + iy) * n + iz;
+    long npl = STORED_POINTS(nxl, n);
+    long pl = STORED_INDEX(ix, iy, iz, x0, n);
     if (!newrad) {
         double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
         double rr = sqrt(x * x + y * y + z * z);
@@ -1083,7 +1101,7 @@ __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, int
 // x-planes [x0, x0 + nxl); w is the global NewRad weight array (index gp).
 // Inlined: on AMD (hipRTC) a separate call with the per-point arrays overflowed the default stack and
 // corrupted the stage without an error (found on an RX 9070 XT, 12 Dec 2026); NVRTC inlines it anyway.
-__device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, int x0, int nxl, const double* __restrict__ w,
+__device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, Stored x0, Stored nxl, const double* __restrict__ w,
                                int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
                                double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
                                int evolve_lapse, int harmonic, int evolve_shift, int newrad, double* rv) {
@@ -1100,6 +1118,7 @@ __device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, int
     band_rhs_point(u, x0, nxl, w, ix, iy, iz, gp, n, band, nf, h, newrad, ri, rv);
 }
 
+#ifndef Z4C_BLOCKS  // kernels of a whole grid
 extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* __restrict__ du,
                                           const double* __restrict__ w, int n, int band, int nf, double h,
                                           double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
@@ -1116,6 +1135,8 @@ extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* 
         du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
     }
 }
+
+#endif  // Z4C_BLOCKS
 
 // ---- classical RK4 with the stage update fused into the right-hand side (roadmap 3v-d) ----
 // Z4cGrid::step_rk4 is k1 = rhs(y); y2 = y + (dt/2)k1; k2 = rhs(y2); y3 = y + (dt/2)k2; k3 = rhs(y3);
@@ -1144,6 +1165,7 @@ __device__ __forceinline__ void rk4_update(int stage, long q, double k, const do
     }
 }
 
+#ifndef Z4C_BLOCKS  // kernels of a whole grid
 // The NewRad band needs the interior rhs at each band point's clamped neighbour, a point on a face of the
 // interior cube [band, n − band)³. The fused interior kernel keeps the rhs there (and only there) in `face`:
 // face 2a + s holds the points with index band (s = 0) or n − band − 1 (s = 1) along axis a, m² of them
@@ -1247,3 +1269,4 @@ extern "C" __global__ void lsrk_update_slab(const double* __restrict__ u, int ux
     long pu = (long)(dx0 - ux0) * nn + pd;
     out[t] = u[f * (long)unx * nn + pu] + c * du[t];
 }
+#endif  // Z4C_BLOCKS

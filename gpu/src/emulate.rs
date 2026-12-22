@@ -280,10 +280,11 @@ fn kernels(src: &str) -> Vec<(String, Vec<String>)> {
     out
 }
 
-/// The source with the prelude and a launcher `nr_launch_<kernel>(args, grid, block)` per kernel.
-fn translate(src: &str) -> String {
+/// The source with the prelude and a launcher `nr_launch_<kernel>(args, grid, block)` for each of the kernels
+/// `names` (others may be compiled out by the source's own `#ifdef`s).
+fn translate(src: &str, names: &[&str]) -> String {
     let mut s = format!("{PRELUDE}\n{src}\n");
-    for (name, params) in kernels(src) {
+    for (name, params) in kernels(src).into_iter().filter(|k| names.contains(&k.0.as_str())) {
         let args: Vec<String> = params.iter().enumerate().map(|(i, t)| format!("*({t}*)a[{i}]")).collect();
         s += &format!(
             r#"
@@ -313,7 +314,7 @@ type Launcher = unsafe extern "C" fn(*mut *mut c_void, u32, u32, u32, u32, u32, 
 /// temporary directory) and load the named kernels' launchers.
 pub fn compile(_ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec<CudaFunction>, String> {
     use std::hash::{Hash, Hasher};
-    let code = translate(src);
+    let code = translate(src, names);
     // extra compiler flags, for controls (e.g. `-march=native -ffp-contract=fast`, which fuses a·b + c and must
     // make the GPU tests fail)
     let extra: Vec<String> = std::env::var("NR_EMULATE_FLAGS").map(|v| v.split_whitespace().map(String::from).collect()).unwrap_or_default();
