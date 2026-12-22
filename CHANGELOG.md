@@ -79,6 +79,7 @@ follow them; the results of `roemer cce` change.
     - `numerical_relativity_gpu::fluid::SOURCE_FIELDS` → private (the number of matter-source fields of
       `numerical_relativity_gpu::fluid::SourceFields`, 11).
     The modules `eos`, `leakage` and `m1` now hold documentation only.
+- The Python wheel for Linux needs glibc 2.35 or later (was 2.34); on an older system `pip` builds from source, which needs Rust.
 - numerical-relativity, for programs that use the library:
   - new public fields, which a struct literal must name: `cce::evolve::CceParams::bondi_radius_derivatives` (`true`; not needed with
     `CceParams::new`), `run::CkSpec::keep_last`, `run::runfile::EvolutionSpec::keep_last_checkpoint`,

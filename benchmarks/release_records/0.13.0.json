@@ -1,0 +1,35 @@
+{
+ "format": 1,
+ "version": "0.13.0",
+ "released": null,
+ "suites": [
+  {
+   "name": "Processor suite",
+   "command": "cargo test --workspace --release",
+   "commit": "5adb8ff089bb25277dcce31cb8b02b1c840e01e7",
+   "hardware": {
+    "processor": "Intel Core i7-1185G7",
+    "threads": 4
+   },
+   "passed": 762,
+   "failed": 0,
+   "ignored": 63,
+   "wall_time_s": 4882.83,
+   "verdict": "passed"
+  },
+  {
+   "name": "Python packages",
+   "command": "python -m pytest python/tests",
+   "commit": "5adb8ff089bb25277dcce31cb8b02b1c840e01e7",
+   "hardware": {
+    "processor": "Intel Core i7-1185G7",
+    "threads": 4
+   },
+   "passed": 17,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 1.95,
+   "verdict": "passed"
+  }
+ ]
+}

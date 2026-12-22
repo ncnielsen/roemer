@@ -57,16 +57,25 @@ The horizon search that was skipped for tracked boson stars existed on main only
 | # | What | Command | Machine | Result |
 |---|---|---|---|---|
 | 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.13` | iconia (32 threads, GPU hidden) | TO FILL (branch fix/star-horizon-0.13 at dc7cee5: 754 and 139, 0 failed) |
-| 2 | Workspace build without warnings; `cargo test --workspace --release`; doc tests | checklist, section 2 | laptop, 4 threads | **(laptop)** not yet run |
+| 2 | Workspace build without warnings; `cargo test --workspace --release`; doc tests | checklist, section 2 | laptop, 4 threads | **(laptop)** passed: no warnings; 762 passed, 0 failed, 63 ignored |
 | 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | TO FILL |
 | 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | TO FILL |
 | 5 | Release integration test (37 quantities), first run, then recorded, then once more | `benchmarks/regression/run.sh` | RTX 4090 | TO FILL |
-| 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** not yet run |
-| 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** not yet run |
-| 8 | The test record complete | `release_record.py check 0.13.0` | — | TO FILL (now: the Python packages only) |
+| 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed |
+| 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed, 17 tests; again on the final commit |
+| 8 | The test record complete | `release_record.py check 0.13.0` | — | TO FILL (now: the laptop's processor suite and the Python packages) |
 
 The kernels: no `gpu/src/*.cu` file has changed since v0.12.0.
 
+
+**(laptop), commit 5adb8ff (4 threads, GPU hidden, cargo 1.92):**
+- `cargo build --release --workspace --all-targets -j4`: no errors, no warnings (11 min).
+- `cargo test --workspace --release`: 762 passed, 0 failed, 63 ignored, 44 test programs, doc tests included (the GPU tests skip without a device);
+  4883 s of tests.
+- `cargo publish --dry-run` of the six crates together: all six packaged and verified, uploads aborted by the dry run (the only other warnings: golden
+  and identity test files not in the packages, as intended).
+- Python: two wheels and two sdists, `twine check` passed, installed in a new environment, 17 tests passed, `version()` 0.13.0. **The wheel's tag is
+  `manylinux_2_35`** (0.12.0: `manylinux_2_34`); see Decisions.
 
 ## Decisions
 
@@ -74,4 +83,7 @@ The kernels: no `gpu/src/*.cu` file has changed since v0.12.0.
    positions, and `star_tracking::centroids` then has no star to give a point to (`solver/src/run/systems/star_tracking.rs`, read from the code, not
    run). The changelog says such checkpoints cannot be continued. A check of the number of positions in `TrackStars::restore` would give a plain
    error. Not changed here (code).
-2. CITATION.cff's `date-released`, the changelog's date and the record's `released`: the release date.
+2. **The Python wheel needs glibc 2.35 (0.12.0: 2.34)**, so distributions with glibc 2.34 (e.g. Enterprise Linux 9) get the source distribution instead, which
+   needs Rust. The only symbol that asks for 2.35 is `hypot`. Building on an older system, or not calling `hypot`, brings 2.34 back. The changelog states
+   the new requirement; take the line out if this is changed.
+3. CITATION.cff's `date-released`, the changelog's date and the record's `released`: the release date.
