@@ -254,6 +254,22 @@ Nothing runs to the end, so the initial-data, stability and horizon questions of
 - At the model's speeds the H100 part is about 40 minutes of stepping (B's six layouts on 1, 2 and 4 cards about 20, D 7, C 6, A 5) and half an hour of setting up. The layouts are made and tried on our own machine beforehand.
 - **Anyone can repeat it:** one program that times the segments and writes a table, one script that turns the table and a schedule into whole-run times, and a page with both, the raw tables and the commands.
 
+### 4b. Done: S1 and S2 (22 December), and what they change
+
+- **S1.** `gpu/src/emulate/queue.rs`: an emulated card's operations run only when something waits for them, so a missing event gives old values every time. A kernel given another card's buffer panics; so does freeing memory another card still copies from.
+- **S2.** `gpu/src/multi/`: cuts, owners and halo lists (`cuts.rs`), `BlockedZ4c` (`mod.rs`), three kernels (`block.cu`). z4c.cu's arithmetic is shared, not copied: only the place of a value in memory is a macro.
+- **Results.** GM1, the whole matrix of the pass mark (75 runs): 0 values differ from one card and from the processor. GM2: without one message, without the copies' event, or without the event that protects the mail from being overwritten, most values differ.
+- **Checks (emulated, no card):** the crate's suite 118 passed, 4 ignored (before: 112 and 3), golden runs 22 of 22. With fused multiply-adds GM1 fails, as it must.
+- **One card is untouched:** old and new z4c.cu compile to the same machine code (g++, as the emulator does) for every kernel and function but the two of the outer band, where an integer sum is written differently.
+
+For S3 and later:
+1. **A halo is a list of points, not one launch per neighbour.** 26 neighbours would mean 52 launches per block and stage. With index lists it is one pack and one unpack: three launches with the stage, as the model assumes. Parent patches, restriction and moves should use the same lists.
+2. **Two events per message, not one:** the copy waits for the packing, and the next packing waits for the copy. `cudarc` orders only the first by itself. S7's overlap needs both.
+3. **Halos between blocks of one card take three passes** (pack, copy, unpack) where the model has one: about 2 % instead of 1 % at 48 points. S3 lets a card pack straight into its own incoming mail.
+4. **Refined boxes need a stage without the outer band** (their band is filled from the parent). The block kernel now does both; with NewRad it computes a band point's interior neighbour again, which costs under 1 % of a binary (level 0 steps least) but more on a single grid.
+5. **Tests must be small.** The whole matrix takes 19 minutes of one processor thread, so it is an ignored test, run before a merge; the suite keeps nine short runs. S3's pass mark needs the same split.
+6. **Not yet known:** anything about a real card: speed, `cudarc`'s copies between contexts, launch cost. S0 and S8a.
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.
