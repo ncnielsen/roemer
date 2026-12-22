@@ -54,6 +54,9 @@ Work for 0.13 (decision D44).
     The modules `eos`, `leakage` and `m1` now hold documentation only.
 
 ### Added
+- **The `horizon` observer searches after two tracked boson stars have merged.** With star tracking (new in 0.13) such
+  a run had two tracked positions but no puncture mass, and the observer waited for a common horizon of punctures
+  that could never come: it never searched. It now searches from `r0` at the grid's centre, as before the tracking.
 - **Superradiance: the layout rule.** The superradiance programs refuse a layout whose finest box does not hold the
   ergoregion and four points beyond it (`numerical_relativity::fields::superradiance_layout`), and name the points
   per side that would. The field that grew by itself near the horizon at finest spacing 0.025M in 0.12 came from
