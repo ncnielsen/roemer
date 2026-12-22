@@ -1,6 +1,6 @@
 # Plan: one run on several GPUs in one machine (D50, D55)
 
-Written 22 December 2026, on `feat/multi-gpu` from `release/0.13` (1f36868). A design; nothing is implemented. The first use is
+Written 22 December 2026, on `feat/multi-gpu` from `release/0.13` (1f36868). The design was accepted by the Author the same day (D56). The first use is
 the performance numbers at 0.004 M due in January 2027.
 
 How numbers are marked: **[measured]** from the repository's records, **[published]** with a source, **[model]** from
@@ -85,7 +85,7 @@ How numbers are marked: **[measured]** from the repository's records, **[publish
 
 - A block is a brick of a box. Each axis is cut into `k = max(1, round(n / b))` nearly equal pieces, `b` = target size. Every block keeps 3 halo points on each side; no block is thinner than 8 points (this keeps the outer boundary's
   stencils and its clamped neighbour inside the block that owns the band point).
-- Cuts are fixed in the **box**, not in space. When a box moves, its blocks move with it; when boxes merge or a regrid changes them, the level's list of blocks is made again. See question 2.
+- Cuts are fixed in the **box**, not in space. When a box moves, its blocks move with it; when boxes merge or a regrid changes them, the level's list of blocks is made again (D56).
 - **Block size.** Cost per block and stage [model: 22.5 and 5.2 ns per point; three launches of 5 µs, assumed]:
 
 | b | RTX 4090: stage, launches | H100: stage, launches | halo copies on one card (4090, H100) | memory with halo |
@@ -230,14 +230,17 @@ Sum: about 11–15 h of agent time, most of it waiting for builds and tests; S2 
 **What needs two real cards:** S8b, 3–4 h. Two community RTX 4090s: about 4 h × $0.68 = $3, proposed limit $10. Then S9 on four H100s: about 2–3 h × $10.76 = $22–32, proposed limit $40 ($4.39 per secure card: $35–53, limit $60).
 Prices are the repository's December records; the live price is read and the Author asked before each (D27, D55). Community 4090s failed to start CUDA before (14 December), so the first minutes are a check, and the machine is given back if it fails.
 
-## 5. Questions for the Author
+## 5. Questions answered (D56, the Author, 22 December 2026)
 
-1. **Which run is "0.004 M"?** Recommended: A (complete binary, on our own 4090 over two or three nights, $0), C (isolated hole with the horizon covered, a few M, on four cards) and B at two layouts for the scaling numbers. The published numbers say what has that spacing. Not D or E.
-2. **Blocks that move with their box.** D50 pictures moving boxes as changing which blocks are busy, i.e. blocks fixed in space. That leaves slivers at the box's edges: about 4 pieces per axis instead of 3 for 97 points at 32 (64 blocks instead of 27, 1.9× memory instead of 1.7×) in every stage, to save one copy of the box per move, against 256 stages of R1's finest box in the same coarse step. Recommended: blocks move with the box; a merge or regrid
-   makes the list again. The results are the same either way.
-3. **Lean memory (S6) in the same release?** Recommended: yes. It nearly halves the memory on one card too, and lets B fit a 48 GB card.
-4. **Vacuum black holes (with the built-in fields) first, fluids refused with a clear message?** Recommended: yes. The fluid tree has refluxing, neutrinos and magnetic fields to order; it needs its own plan.
-5. **Rentals:** two community RTX 4090s, limit $10, after S8a passes; then four H100s, limit $40, after S8b passes. Recommended: decide each when it is due, with the live price.
+All recommendations were accepted.
+
+1. **Which runs are "0.004 M"?** A (complete binary, M/32 plus 3 levels, on our own 4090 over two or three nights), B (M/64 plus 2 levels, two layouts, on four cards, for the scaling) and C (isolated hole with the horizon covered, a few M, on four cards).
+   Not D or E. The published numbers say which part of the grid has that spacing.
+2. **Blocks move with their box.** This refines D50's picture of blocks fixed in space, which would leave slivers at the box's edges: about 4 pieces per axis instead of 3 for 97 points at 32 (64 blocks instead of 27, 1.9× memory instead of 1.7×) in every stage, to save one copy of the box per move,
+   against 256 stages of R1's finest box in the same coarse step. A merge or regrid makes the list again. The results are the same either way. Blocks have about 48 points per side.
+3. **Lean memory (S6) in the same release.** It nearly halves the memory on one card too, and lets B fit a 48 GB card.
+4. **Vacuum black holes (with the built-in fields) first; fluids on several cards are refused** with a clear message until they have their own plan (refluxing, neutrinos and magnetic fields to order).
+5. **Rentals are asked for one by one**, each with the live price: two community RTX 4090s (limit $10) after S8a passes, then four H100s (limit $40) after S8b passes.
 
 ## 6. Risks
 
