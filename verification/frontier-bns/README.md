@@ -33,9 +33,9 @@ that build still used the `minmod` prolongation on refined grids.
 | G4 | magnetic energy grows at least ×4 within 3 ms of the merger, to 0.7–6 × 10⁵⁰ erg at 4 ms | ×2.8; 1.2 × 10⁴⁹ erg | **FAILED** |
 | G5 | neutrino luminosity within a factor 2 of the paper's at 10 and 25 ms; the species in the paper's order at the end | 3.5 × 10⁵³ erg/s at 10 ms (paper 3–4 × 10⁵³), 2.25 × 10⁵³ at 25 ms (2.5 × 10⁵³); the paper's order | pass |
 
-- **G2, the merger is late. The cause is not established.** In the paper, too, the lower of its two resolutions merges
-  later, so the sign of our difference is what low resolution would give. Nothing more than the sign has been shown:
-  no finer run of ours has been made.
+- **G2, the merger is late, mostly because the grid is coarse.** A run at 295 m merges about 1 ms earlier: at 18.03 ms, inside
+  the mark, but after 6.65 orbits, where fewer than 6.5 are required, so G2 still fails, narrowly
+  (`results/g2_stageB/README.md`). In the paper, too, the lower of its two resolutions merges later.
 - **G4, the magnetic energy is wrong in growth and in size.** It falls 6.6 times during the inspiral, where the paper's
   stays nearly constant, and at 4 ms after the merger it is about 6 times below the lower end of the accepted range.
   No error has been found in the code; that is not proof that there is none.
