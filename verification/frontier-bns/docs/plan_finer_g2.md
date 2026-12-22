@@ -70,7 +70,7 @@ u_m = 3600 +- 20 M, 17.7 +- 0.1 ms.
 
 **Judgement:**
 1. the finer run's own merger time against G2's 17.6 +- 0.5 ms;
-2. the estimate at the paper's spacing (185 m, 0.125), for an ASSUMED order between 2 and 3, against the same mark. If 1 passes
+2. the estimate at the paper's finer spacing (177 m, 0.12; first written here as 185 m, which was wrong), for an ASSUMED order between 2 and 3, against the same mark. If 1 passes
    and 2 does not, the finer run's agreement is not evidence that G2 holds: said so, and G2 stays failed. (With the
    predicted time, 2 gives about 16.4 to 16.8 ms, BELOW the mark: the prediction is that G2 is not settled by B2.)
 The coarse runs had the magnetic field and M1, the finer one has neither (the plan's argument that they don't move the merger;

@@ -15,7 +15,7 @@ Status on 22 Dec 2026 (0.12.0 released): 64 checks, 56 passed, 6 failed, 2 not t
 | Superradiance (Dolan 2018) | failed | cause found (finest box cutting the ergoregion), layout rule merged; validation run on our card, marks unchanged | free, about 9 h of card | 0.13 if it passes |
 | Magnetised merger G2, merger time (Wen et al. 2026) | failed | B2 on a rented H100 (plan_finer_g2.md): the merger time at the finer grid; two grids → the estimate at the paper's resolution | ≤ $20 | 0.13 |
 | Magnetised merger, finer grid (stage A/B) | not tested (under way) | B2 | in B2 | 0.13 |
-| Magnetised merger G4, field growth | failed | cause unknown; amplification needs fine grids (the paper's 185 m?). A plan of its own first (D42: question, stopping rules, cheapest physics) | likely large; several GPUs | after 1.0 |
+| Magnetised merger G4, field growth | failed | cause unknown; amplification needs fine grids (the paper's 177 m?). A plan of its own first (D42: question, stopping rules, cheapest physics) | likely large; several GPUs | after 1.0 |
 | A single magnetised star at rest | failed | the field's loss does not shrink with resolution as required (order 0.22 against 1.5): a diagnosis like CCE's and memory's | agent time, 1–2 days | 0.14 |
 | Moving excision | failed | the research project (comoving spherical shells), D44 order | days | after multi-GPU |
 | Two boson stars head-on (Helfer et al. 2021) | not tested | half-resolution step done 22 Dec (horizon found, E_rad not measured). CORRECTION 22 Dec: the paper's resolution needs about 150 GB once the boxes merge into cubes (64 GB counted only the separate boxes), so no 80 GB rental can do it: domain decomposition over several GPUs, or cuboid merged boxes | after 1.0 | after 1.0 |
