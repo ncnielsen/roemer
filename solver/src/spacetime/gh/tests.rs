@@ -615,3 +615,17 @@ fn a_stopped_run_resumes_bit_for_bit() {
     assert!(e.contains("another run file"), "{e}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Keys that would change nothing in a GH run are refused by name.
+#[test]
+fn keys_without_effect_are_refused_by_name() {
+    let refused = |text: &str, name: &str| {
+        let e = super::runfile::parse(text).expect_err(name);
+        assert!(e.contains(name) && e.contains("no effect"), "{name}: {e}");
+    };
+    refused(&GH_RUN_FILE.replace("levels = 2", "levels = 1"), "[grid] follow");
+    refused(&GH_RUN_FILE.replace("gamma0 = 1.0", "gamma0 = 1.0\nexponent = 0.4"), "[evolution.gh] exponent");
+    refused(&GH_RUN_FILE.replace("from_horizon = true\n", ""), "[excision] buffer");
+    refused(&GH_RUN_FILE.replace("kind = \"horizon\"", "kind = \"constraints\""), "[excision] from_horizon");
+    super::runfile::parse(&GH_RUN_FILE.replace("gamma0 = 1.0", "gamma0 = 1.0\nmu_l = 0.3\nexponent = 0.4")).unwrap();
+}

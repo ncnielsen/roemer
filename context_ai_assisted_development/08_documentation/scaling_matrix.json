@@ -1,0 +1,809 @@
+{
+ "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: the last run on a card was on 13 December 2026. Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
+ "as_of": "2026-12-22",
+ "code": "release/0.13 (4cb666d)",
+ "statuses": [
+  "works today",
+  "planned",
+  "research",
+  "not useful"
+ ],
+ "strategies": [
+  {
+   "key": "threads",
+   "name": "Processor threads"
+  },
+  {
+   "key": "gpu_nvidia",
+   "name": "One NVIDIA GPU"
+  },
+  {
+   "key": "gpu_amd",
+   "name": "One AMD GPU"
+  },
+  {
+   "key": "out_of_core",
+   "name": "Hardware acceleration with RAM expansion"
+  },
+  {
+   "key": "cluster",
+   "name": "Many runs on many machines"
+  },
+  {
+   "key": "multi_gpu",
+   "name": "Domain decomposition"
+  },
+  {
+   "key": "multi_machine",
+   "name": "Domain decomposition over a network"
+  }
+ ],
+ "rows": [
+  {
+   "evolver": "Black holes on refined grids",
+   "group": "Black holes",
+   "threads": {
+    "status": "works today",
+    "test": "golden_runs: bl_single, chains_common, adaptive, bssn",
+    "note": "Z4c, CCZ4, Z4cc and BSSN."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gpu_puncture_run_file_matches_cpu",
+    "note": "Same results as the processor, moving and merging boxes included."
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "The code is there. An earlier version passed on 13 December 2026; today's has not been run on AMD.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "research",
+    "version": "1.0",
+    "item": "O1",
+    "note": "To be measured first: does RAM expansion cost less than a second card?"
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "duplicates_are_identical_and_a_perturbed_output_differs",
+    "note": "A run can also move to another machine from its checkpoint."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "V1",
+    "note": "One uniform grid already works in tests that emulate several cards."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "M1",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Vacuum on one uniform grid",
+   "group": "Black holes",
+   "threads": {
+    "status": "works today",
+    "test": "teukolsky_wave_converges",
+    "note": "Includes the linear code for weak waves."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gpu_rk4_matches_cpu, gpu_linear_matches_cpu",
+    "note": "Same results as the processor."
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "The linear code passed and is unchanged. The full equations have changed since the last AMD run.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "works today",
+    "test": "gpu_out_of_core_equals_in_core",
+    "note": "In the library, not in run files.",
+    "partly": true
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "checkpoint_resume_matches_straight_run, duplicates_are_identical_and_a_perturbed_output_differs",
+    "note": "Runs resume from a checkpoint."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "V1",
+    "note": "Works in tests that emulate several cards, on a development branch."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "M1",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Boson stars, Proca stars and light",
+   "group": "Fields",
+   "threads": {
+    "status": "works today",
+    "test": "boson_star_run_file, proca_star_run_file, light_crosses_the_tree_quick",
+    "note": "On refined grids."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gpu_boson_star_run_file_matches_cpu, gpu_proca_star_run_file_matches_cpu, gpu_equals_processor",
+    "note": "Same results as the processor."
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "The code is there, but has never run on an AMD card.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "research",
+    "version": "1.0",
+    "item": "O1",
+    "note": "Useful for boson-star collisions, which can need 150 GB."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "gpu_boson_star_run_file_matches_cpu, duplicates_are_identical_and_a_perturbed_output_differs",
+    "note": "Runs resume from a checkpoint."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "V2",
+    "note": "Follows black holes at once: the same method with more fields."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "M1",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Matter you write yourself",
+   "group": "Fields",
+   "threads": {
+    "status": "works today",
+    "test": "user_scalar_field_follows_the_flat_space_wave_equation",
+    "note": "Through the library."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gpu_user_matter_scalar_field",
+    "note": "On one uniform grid. Refined grids are planned for 0.14.",
+    "partly": true
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "An earlier version passed on 13 December 2026.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "works today",
+    "test": "gpu_user_matter_scalar_field",
+    "note": "On one uniform grid.",
+    "partly": true
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "jobs_run_on_a_local_worker_and_come_back",
+    "note": "Any program can be a job."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "V2",
+    "note": "Needs refined grids on one card first."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "M1",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Neutron stars",
+   "group": "Stars",
+   "threads": {
+    "status": "works today",
+    "test": "golden_runs: tov_collapse, refined_tov, refined_stars",
+    "note": "All equations of state, nuclear tables included."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gpu_refined_star_run_file_matches_cpu, gpu_refined_table_star_matches_cpu",
+    "note": "Same results as the processor."
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "Stars on one grid passed on 13 December 2026. Refined grids have never run on an AMD card.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "works today",
+    "test": "gpu_out_of_core_run_file_matches_cpu",
+    "note": "On refined grids: the coarse boxes wait in the computer's memory."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "a_refined_star_stops_and_resumes_bit_for_bit, duplicates_are_identical_and_a_perturbed_output_differs",
+    "note": "Runs resume from a checkpoint."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "1.0",
+    "item": "F1-F3",
+    "note": "The first step after black holes."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "1.0",
+    "item": "F1-F3",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Magnetic fields in stars",
+   "group": "Stars",
+   "threads": {
+    "status": "works today",
+    "test": "a_magnetised_star_from_a_run_file",
+    "note": "Ideal magnetohydrodynamics."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gpu_magnetised_run_file_matches_cpu",
+    "note": "Same results as the processor."
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "The code is there, but has never run on an AMD card.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "works today",
+    "test": "gpu_out_of_core_frontier_physics_matches_cpu",
+    "note": "As for neutron stars."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "gpu_magnetised_run_file_matches_cpu, duplicates_are_identical_and_a_perturbed_output_differs",
+    "note": "Runs resume from a checkpoint."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "1.0",
+    "item": "F4",
+    "note": "After neutron stars."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "1.0",
+    "item": "F4",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Neutrinos in stars",
+   "group": "Stars",
+   "threads": {
+    "status": "works today",
+    "test": "leakage_from_a_run_file_stops_and_resumes_bit_for_bit, m1_from_a_run_file_stops_and_resumes_bit_for_bit",
+    "note": "Cooling by leakage, or transport (M1)."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gpu_leakage_refined_matches_cpu, gpu_m1_refined_matches_cpu",
+    "note": "Same results as the processor."
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "The code is there, but has never run on an AMD card.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "works today",
+    "test": "gpu_out_of_core_frontier_physics_matches_cpu",
+    "note": "Tested with transport; leakage takes the same path."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "m1_from_a_run_file_stops_and_resumes_bit_for_bit, duplicates_are_identical_and_a_perturbed_output_differs",
+    "note": "Runs resume from a checkpoint."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "1.0",
+    "item": "F5",
+    "note": "The implicit step stays inside each cell, so nothing has to be solved across cards."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "1.0",
+    "item": "F5",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Generalized harmonic and scalar–Gauss–Bonnet",
+   "group": "Other formulations",
+   "threads": {
+    "status": "works today",
+    "test": "a_gh_run_file_runs, a_run_file_runs",
+    "note": "Black holes with their inside cut out."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gh3_tree_bit_for_bit, sg2_tree_bit_for_bit",
+    "note": "Same results as the processor, step by step."
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "The code is there, but has never run on an AMD card.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "not useful",
+    "note": "One black hole at rest fits on a card. To be looked at again when moving holes work."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "a_stopped_run_resumes_bit_for_bit, duplicates_are_identical_and_a_perturbed_output_differs",
+    "note": "Runs resume from a checkpoint."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "after 1.0",
+    "item": "G1",
+    "note": "Worth it once moving, excised holes work."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "after 1.0",
+    "item": "G1",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Fields round a spinning hole (superradiance)",
+   "group": "Other formulations",
+   "threads": {
+    "status": "works today",
+    "test": "amplitude_gives_the_frequency",
+    "note": "From a program, not from a run file."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "sr1_tree_bit_for_bit",
+    "note": "Same results as the processor."
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "The code is there, but has never run on an AMD card.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "not useful",
+    "note": "The runs fit on one card."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "jobs_run_on_a_local_worker_and_come_back",
+    "note": "As a program. Its own checkpoints have no test yet.",
+    "partly": true
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "after 1.0",
+    "item": "G1",
+    "note": "Shares its grids with the generalized harmonic code."
+   },
+   "multi_machine": {
+    "status": "not useful",
+    "note": "Too small to need it."
+   }
+  },
+  {
+   "evolver": "Cosmology",
+   "group": "Cosmology",
+   "threads": {
+    "status": "works today",
+    "test": "cosmology_run_file_and_resume",
+    "note": "A periodic universe filled with radiation."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gf33_cosmology_run_file_equals_processor",
+    "note": "Same results as the processor. The experimental expanding exterior runs on the processor only."
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "The code is there, but has never run on an AMD card.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "research",
+    "version": "1.0",
+    "item": "O1",
+    "note": "Would bring the papers' 512³ grid (121 GB) to one card."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "cosmology_run_file_and_resume, duplicates_are_identical_and_a_perturbed_output_differs",
+    "note": "Runs resume from a checkpoint."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "1.0",
+    "item": "C1",
+    "note": "A step needs no sum over the whole box, so the method carries over directly."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "1.0",
+    "item": "C1",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Waves at null infinity (CCE)",
+   "group": "Measurements",
+   "threads": {
+    "status": "works today",
+    "test": "roemer_cce_command_end_to_end",
+    "note": "Runs after the simulation, in minutes."
+   },
+   "gpu_nvidia": {
+    "status": "not useful",
+    "note": "Too few points to keep a card busy."
+   },
+   "gpu_amd": {
+    "status": "not useful",
+    "note": "Too few points to keep a card busy."
+   },
+   "out_of_core": {
+    "status": "not useful",
+    "note": "Needs little memory."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "jobs_run_on_a_local_worker_and_come_back",
+    "note": "As a job of its own."
+   },
+   "multi_gpu": {
+    "status": "not useful",
+    "note": "Minutes on a processor."
+   },
+   "multi_machine": {
+    "status": "not useful",
+    "note": "Minutes on a processor."
+   }
+  },
+  {
+   "evolver": "Hyperboloidal slices (experimental)",
+   "group": "Measurements",
+   "threads": {
+    "status": "works today",
+    "test": "the_wave_at_scri_converges_at_fourth_order",
+    "note": "One dimension, one thread, seconds."
+   },
+   "gpu_nvidia": {
+    "status": "not useful",
+    "note": "One dimension: a processor needs seconds."
+   },
+   "gpu_amd": {
+    "status": "not useful",
+    "note": "One dimension: a processor needs seconds."
+   },
+   "out_of_core": {
+    "status": "not useful",
+    "note": "One dimension: a processor needs seconds."
+   },
+   "cluster": {
+    "status": "not useful",
+    "note": "One dimension: a processor needs seconds."
+   },
+   "multi_gpu": {
+    "status": "not useful",
+    "note": "One dimension: a processor needs seconds."
+   },
+   "multi_machine": {
+    "status": "not useful",
+    "note": "One dimension: a processor needs seconds."
+   }
+  },
+  {
+   "evolver": "Horizons, waves, tracers, output and checkpoints",
+   "group": "Measurements",
+   "threads": {
+    "status": "works today",
+    "test": "golden_runs: bl_single, tov_tracers_fields",
+    "note": "Tracers use one thread."
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "golden_gpu: bl_single, tov_tracers_fields",
+    "note": "Mostly computed on the processor from a copy of the card's state, with the same results.",
+    "partly": true
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "Follow the evolution they measure.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "works today",
+    "test": "gpu_out_of_core_run_file_matches_cpu",
+    "note": "Read and written as in other runs."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "a_duplicate_from_the_checkpoint_checks_the_rest",
+    "note": "A checkpoint continues on another machine, with or without a card."
+   },
+   "multi_gpu": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "V1",
+    "note": "A checkpoint will continue on any number of cards. Only what a measurement needs is copied."
+   },
+   "multi_machine": {
+    "status": "planned",
+    "version": "0.15",
+    "item": "M1",
+    "note": "Same results; how much time a network costs is measured."
+   }
+  },
+  {
+   "evolver": "Initial data",
+   "group": "Before the run",
+   "threads": {
+    "status": "works today",
+    "test": "multigrid_matches_cg_on_gaussian, r1_converges_exponentially, xcts_black_holes_on_every_level",
+    "note": "The last digit of the general solver (XCTS) depends on the number of threads; 0.14 fixes that.",
+    "partly": true
+   },
+   "gpu_nvidia": {
+    "status": "works today",
+    "test": "gpu_ctt_matches_cpu",
+    "note": "For electromagnetic data. Other data are solved on the processor, once per run.",
+    "partly": true
+   },
+   "gpu_amd": {
+    "status": "planned",
+    "version": "0.14",
+    "item": "A1",
+    "note": "As on NVIDIA cards. It has never run on an AMD card.",
+    "implemented": true
+   },
+   "out_of_core": {
+    "status": "not useful",
+    "note": "The solve happens in the computer's memory."
+   },
+   "cluster": {
+    "status": "works today",
+    "test": "duplicates_are_identical_and_a_perturbed_output_differs",
+    "note": "Solved as part of each run."
+   },
+   "multi_gpu": {
+    "status": "not useful",
+    "note": "Solved once per run, in seconds to minutes."
+   },
+   "multi_machine": {
+    "status": "not useful",
+    "note": "Solved once per run, in seconds to minutes."
+   }
+  }
+ ],
+ "roadmap": [
+  {
+   "item": "A1",
+   "version": "0.14",
+   "title": "AMD cards checked again",
+   "roadmap": "Run every GPU test on an AMD card again, and list per card what passed and when.",
+   "agent_hours": [
+    0.5,
+    1
+   ]
+  },
+  {
+   "item": "A2",
+   "version": "0.14",
+   "title": "Initial data in a fixed order",
+   "roadmap": "Make the general black-hole and star solver give the same last digit on any number of threads.",
+   "agent_hours": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "item": "A3",
+   "version": "0.14",
+   "title": "Missing equality tests",
+   "roadmap": "Compare the remaining run files between processor and card, and between one and many threads.",
+   "agent_hours": [
+    1,
+    1.5
+   ]
+  },
+  {
+   "item": "A4",
+   "version": "0.14",
+   "title": "Your own matter on refined grids on the card",
+   "roadmap": "Let a matter model you wrote run on refined grids on the card, and refuse an unknown one by name.",
+   "agent_hours": [
+    0.5,
+    1
+   ]
+  },
+  {
+   "item": "V1",
+   "version": "0.15",
+   "title": "Domain decomposition: black holes",
+   "roadmap": "Cut one black-hole run into blocks spread over many GPUs, with the same results as on one card.",
+   "agent_hours": [
+    9,
+    13
+   ]
+  },
+  {
+   "item": "V2",
+   "version": "0.15",
+   "title": "Domain decomposition: boson stars, Proca stars and light",
+   "roadmap": "Use the same blocks for black-hole runs that carry extra fields.",
+   "agent_hours": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "item": "M1",
+   "version": "0.15",
+   "title": "Domain decomposition: over a network",
+   "roadmap": "Let one black-hole run use the GPUs of two computers over a network cable, NVIDIA and AMD together, with the same results as on one card; measure how much time the network costs.",
+   "agent_hours": [
+    3.5,
+    6
+   ]
+  },
+  {
+   "item": "F1-F3",
+   "version": "1.0",
+   "title": "Domain decomposition: neutron stars",
+   "roadmap": "Spread stars on refined grids over many GPUs, with mass conserved exactly as on one card.",
+   "agent_hours": [
+    3.5,
+    5
+   ]
+  },
+  {
+   "item": "F4",
+   "version": "1.0",
+   "title": "Domain decomposition: magnetic fields",
+   "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge.",
+   "agent_hours": [
+    1,
+    1.5
+   ]
+  },
+  {
+   "item": "F5",
+   "version": "1.0",
+   "title": "Domain decomposition: neutrinos",
+   "roadmap": "Carry neutrino cooling and transport across the blocks.",
+   "agent_hours": [
+    1,
+    1.5
+   ]
+  },
+  {
+   "item": "F6",
+   "version": "1.0",
+   "title": "Balanced work for stars",
+   "roadmap": "Measure how uneven the work inside stars is, and share it out evenly among the cards.",
+   "agent_hours": [
+    1,
+    1
+   ]
+  },
+  {
+   "item": "C1",
+   "version": "1.0",
+   "title": "Domain decomposition: cosmology",
+   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones.",
+   "agent_hours": [
+    1,
+    1.5
+   ]
+  },
+  {
+   "item": "O1",
+   "version": "1.0",
+   "title": "RAM expansion for every refined grid",
+   "roadmap": "Measure whether moving blocks between RAM and the card costs at most twice the time; if so, offer it for every refined grid.",
+   "agent_hours": [
+    0.5,
+    3.5
+   ]
+  },
+  {
+   "item": "G1",
+   "version": "after 1.0",
+   "title": "Domain decomposition: excised black holes",
+   "roadmap": "Bring generalized harmonic, scalar–Gauss–Bonnet and superradiance runs to many GPUs, once moving holes work.",
+   "agent_hours": [
+    1.5,
+    2
+   ]
+  },
+  {
+   "item": "D1",
+   "version": "open",
+   "title": "Disk as a third level of memory",
+   "roadmap": "Keep the coarsest grids on disk, only if a planned run outgrows the machine's memory.",
+   "agent_hours": [
+    1,
+    2
+   ]
+  },
+  {
+   "item": "H1",
+   "version": "open",
+   "title": "Horizon search and waves on the card",
+   "roadmap": "Move these measurements to the card if they take more than 15 % of a run on four cards.",
+   "agent_hours": [
+    2,
+    3
+   ]
+  },
+  {
+   "item": "I1",
+   "version": "open",
+   "title": "General initial data on the card",
+   "roadmap": "Solve black-hole and star data on the card if the solve takes more than 10 % of its run.",
+   "agent_hours": [
+    2,
+    3
+   ]
+  },
+  {
+   "item": "E1",
+   "version": "open",
+   "title": "Expanding exterior on the card",
+   "roadmap": "Port the experimental expanding-universe boundary once it is shown to be useful.",
+   "agent_hours": [
+    0.5,
+    0.5
+   ]
+  }
+ ]
+}

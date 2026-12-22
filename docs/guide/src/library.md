@@ -52,7 +52,7 @@ The program's commands (`roemer` with no arguments shows their options, as does 
 | `roemer testbed TEST` | a standard "Apples with Apples" testbed |
 | `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum, extrapolation to infinity, the strain |
 | `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
-| `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output (experimental) |
+| `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output |
 | `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a binary-neutron-star data set |
 | `roemer convert FILE...` | write a format-3 run file for each file an extension converts |
 | `roemer upgrade FILE...` | rewrite format-2 run files in format 3, comments kept |
@@ -72,10 +72,10 @@ validated against their published references:
 | `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`, `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` (its FLRW exterior, `FlrwShell`, *experimental*), `hyperboloidal` (hyperboloidal slices, *experimental*) |
 | `mesh` | `refinement_tree` (boxes, moving boxes, `adaptive` regridding), `refinement` |
 | `hydro` | `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_options`, `fluid_scheme`, `eos`, `mhd`, `neutrinos`, `m1`, `tracers`, `fluid_budget`, `failure`, `fluid` |
-| `fields` | `maxwell`, `complex_scalar`, `proca`, `superradiance` (a Proca field round a Kerr hole, *experimental*) |
+| `fields` | `maxwell`, `complex_scalar`, `proca`, `superradiance` (a Proca field round a Kerr hole, validated at one configuration) |
 | `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `einstein_maxwell`, `poisson`, `multigrid` |
 | `analysis` | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` |
-| `cce` | Cauchy-characteristic extraction to null infinity: `observer` (the `cce_worldtube` observer), `worldtube`, `boundary`, `equations`, `radial`, `swsh`, `evolve`, `analytic` (test spacetimes), `cli` (`roemer cce`), `memory` (the memory output, *experimental*), `complex` |
+| `cce` | Cauchy-characteristic extraction to null infinity: `observer` (the `cce_worldtube` observer), `worldtube`, `boundary`, `equations`, `radial`, `swsh`, `evolve`, `analytic` (test spacetimes), `cli` (`roemer cce`), `memory` (the memory output), `complex` |
 | `convergence` | problems with known answers for the convergence tests (`EntropyWave`, `Michel`, `AlfvenWave`), shared by the processor's and the GPU's tests |
 | `run` | the run loop (`drive`, `system`, `systems`, `observer`, `controller`, `clock`), `runfile`, `runner`, `registry`, `extension`, `checkpoint`, `resume`, `residency`, `output`, `simulation` |
 | `error` | the crate's `Error` and `Result` (also at the crate's root) |
@@ -190,7 +190,8 @@ An observer is how you measure something during a run. To write your own, implem
 
 - **`observe`** is called every step with a `View`: the grid, the electromagnetic field,
   t, dt, and whether the full state is current (`sample_step`). It also gets a function
-  that returns Ψ₄ on any sphere listed by `spheres()`. On the GPU, Ψ₄ is sampled on the card.
+  that returns Ψ₄ on any sphere listed by `spheres()`. The in-core GPU evolvers sample Ψ₄ on the card, the
+  out-of-core ones on the processor.
 - **`checkpoint_state`** and **`restore`** make your observer resumable.
 
 Two are built in:

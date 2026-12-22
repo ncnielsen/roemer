@@ -605,6 +605,10 @@ impl Registry {
         if system == SystemKind::Cosmology {
             crate::spacetime::cosmology::run::check(rf)?;
         }
+        // (a star's grids have the radiative boundary only; the key was ignored)
+        if rf.grid.periodic && rf.initial_data.is_star() {
+            return Err(format!("[grid] boundary = \"periodic\" is not available for stars (kind = \"{}\"): use \"radiative\", or leave it out", d_kind(rf)));
+        }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
             if rf.evolution.device == "gpu" && !e.gpu {

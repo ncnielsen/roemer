@@ -38,13 +38,13 @@
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
 //!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
 //!                                    and R h_lm at infinity
-//! roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T]
+//! roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T]
 //!            [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N]
 //!                                    Cauchy-characteristic extraction of a `cce_worldtube` record: the
 //!                                    strain, news and Ψ₄ at null infinity per (l, m)
 //! roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]
 //!                                    the energy-flux memory and the balance-law report of a `roemer cce`
-//!                                    output (experimental)
+//!                                    output
 //! roemer testbed TEST [options]      a standard "Apples with Apples" testbed: TEST is
 //!                                    robust-stability, linear-wave, gauge-wave-A or
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
@@ -74,7 +74,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 16] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (experimental) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (experimental) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -236,7 +236,10 @@ fn upgrade(files: &[PathBuf], stdout: bool, registry: &Registry) -> ExitCode {
             }
             let before = runfile::parse_with(&text, registry)?;
             let up = runfile::upgrade::upgrade_2_to_3(&text)?;
-            let after = runfile::parse_with(&up.text, registry).map_err(|e| format!("the upgraded text does not read: {e} (please report this)"))?;
+            let after = runfile::parse_with(&up.text, registry).map_err(|e| match e.to_string() {
+                e if e.contains("no effect") => format!("{e}. Format 2 read such a key without using it; take it out, then upgrade (the file is left as it was)"),
+                e => format!("the upgraded text does not read: {e} (please report this)"),
+            })?;
             for n in &up.notes {
                 eprintln!("{}: note: {n}", f.display());
             }

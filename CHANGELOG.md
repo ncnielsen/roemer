@@ -4,16 +4,80 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
-## [Unreleased — 0.13]
-
-Work for 0.13 (decision D44).
+## [Unreleased]
 
 ### Breaking
-- **numerical-relativity-gpu: the crate's root shows only what users need** (the evolvers, `Gpu`, `GpuBackend`,
-  `Storage`, `TierStats`, `GpuMatter` with `builtin_gpu_matter` and `verify_matter`, `gpu_available`, `gpu_options`,
-  the `evolvers` module and the subsystem modules). Nothing in the workspace, the research projects, the reproductions, the tests, the benchmarks or
-  the Python bindings used the items below, so they are now private to the crate; no `raw` module was needed.
-  Results are unchanged. Old path → new:
+- **A run file whose `[grid] boundary = "periodic"` was ignored is refused:** stars of fluid (`tov`, `stars`, `lorene`, `fuka`, `xcts` with a star) have
+  the radiative boundary only, on the processor and the GPU. Such runs used the radiative boundary without saying so: take the key out. Their
+  checkpoints do not resume.
+- **Keys that would change nothing are refused by name when a format-3 file is read.** Each was found by running small files of every kind with and
+  without the key and comparing the outputs bit for bit, or read from the code (marked †). Take the key out; the results are the same. A checkpoint
+  written with such a file resumes only with the release that wrote it. A format-2 file is read as before, and `roemer check` prints a note.
+  - `[grid] follow_from` without `follow`; `centre` other than the origin for a star on one level (its grid is centred on the star).
+  - `[gauge] eta` with the harmonic or frozen shift; `[gauge] initial` with `tov`, `stars`, `boson_star` and `proca_star` (†), which bring their own
+    lapse and shift.
+  - with `[evolution] cowling = true`: `[gauge] lapse`, `shift`, `eta`, and `[evolution] formulation`, `damping`, `dissipation`,
+    `dissipation_shift_weight`.
+  - `[fluid] prolongation` for a star on one level; `p_cut` and `n_s` without an initial magnetic field.
+  - `[grid.adaptive] threshold` with `criterion = "none"`.
+  - `[initial_data] lapse_at_puncture` (`xcts`) with a star, or with `[gauge] initial` other than `"from-data"`.
+  - `[[observe]]`: a `level` the grid does not have (the nearest was used, †); `horizon`'s `max_separation` and `retry_shrink` outside the search for
+    a common horizon, and its `centre`, `fast_below_lapse` and `fast_every` except in stars on refined levels; tracer keys of another placement; `track`
+    with `kind = "flat"` (†).
+  - generalized harmonic files (†): `[grid] follow` without a black hole on two or more levels, `[evolution.gh] exponent` without `mu_l`, `[excision]
+    buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer.
+- **The GPU evolvers refuse a grid they would treat wrongly:** `GpuZ4c::for_grid`, `GpuRefined::new`, `GpuRefinedTree::new` and the `evolvers` refuse
+  a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
+
+### Added
+- `GpuRefinedTree::with_matter` (a refinement tree with a matter model of your own, given as its `GpuMatter`), `GpuZ4c::for_grid_with`,
+  `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`.
+
+### Fixed
+- **A periodic grid outside cosmology on the GPU gave wrong results without a message** (`[grid] boundary = "periodic"`, for instance a black hole in a
+  periodic box): it was evolved with the radiative boundary. It is now periodic, computationally equivalent to the processor, for
+  vacuum and for the fields of boson and Proca stars. Runs on the processor and cosmological runs were right.
+- **A matter model of your own with exactly six fields was evolved with Maxwell's equations on the GPU, without a message.** The GPU now asks the model
+  what it is, and refuses one without device functions by its name.
+
+## [0.13.0] — 2026-12-22
+
+The gravitational-wave memory passes its comparison with a published simulation at one worldtube, after the cause of the
+drift that failed it in 0.12 was found (`roemer cce` had too few angular modes); refinement boxes follow boson stars; a
+completed run can keep its last checkpoint and be continued; three comparisons with published papers are repeated
+automatically before every release; and the GPU crate shows only what users need.
+
+**Superradiance** round a spinning black hole is validated, narrowly and at one configuration: the growth rate is 4.7 % below the published
+one, pass mark 5 % (0.12 missed it with 7.3 %).
+
+Run files of 0.12 need no change, except those that name `studies/…`. Checkpoints of 0.12 resume, except those of the runs
+named under **Breaking**. The results of `roemer run` are unchanged, except for boson stars with `[grid.chains]`, whose boxes now
+follow them; the results of `roemer cce` change.
+
+### Breaking
+- **`roemer cce` evolves at l_max 24 by default (was 16)** (`cce::cli::DEFAULT_L_MAX`), so its outputs change; the reason is under
+  Fixed. The angular grid has about twice as many points, and an extraction takes correspondingly longer. `--l-max 16` gives the
+  previous default. With the default filter (l ≤ 22) a record's modes up to l = 16 are all used.
+- **The repository's folder `studies/` is split into `research/` and `verification/`.** Research projects are in `research/`,
+  reproductions of published papers in `verification/`. Crate names and features are unchanged. Old → new:
+  - `studies/moving-excision/` → `research/moving-excision/`
+  - `studies/orbiting-binary/` → `verification/orbiting-binary/`
+  - `studies/unstable-star-collapse/` → `verification/unstable-star-collapse/`
+  - `studies/neutron-star-merger/` → `verification/neutron-star-merger/`
+  - `studies/frontier-bns/` → `verification/frontier-bns/`
+  - `studies/scalar-induced-gw/` → `verification/scalar-induced-gw/`
+  - `studies/README.md` → `research/README.md` and `verification/README.md`
+
+  Scripts and run files outside the repository that name `studies/…` need the new paths.
+- **Checkpoints of the five binary neutron-star run files do not resume**
+  (`verification/neutron-star-merger/runs/bns_g2_45km_{n64,n96,n128,n96s,n128s}.toml`). They read their LORENE data from
+  `verification/neutron-star-merger/data/` (was `studies/neutron-star-merger/data/`), and that path is part of their checkpoint
+  identity. Start these runs again from the run file, with the data moved to the new folder. All other identities are unchanged.
+- **Checkpoints of boson-star runs with `[grid.chains]` written by 0.12 cannot be continued:** they hold no positions of the
+  stars, which this release tracks, and are refused with a message. Start these runs again from the run file.
+- **numerical-relativity-gpu: the crate's root shows only what users need** (the evolvers, `Gpu`, `GpuBackend`, `Storage`,
+  `TierStats`, `GpuMatter` with `builtin_gpu_matter` and `verify_matter`, `gpu_available`, `gpu_options`, the `evolvers` module and
+  the subsystem modules). The items below are private to the crate. Results are unchanged. Old path → new:
   - `numerical_relativity_gpu::SCALAR_FIELD_CUDA` → private; the CUDA of `ScalarField` is
     `GpuMatter::cuda_source(&ScalarField)` (bring `numerical_relativity_gpu::GpuMatter` into scope).
   - `numerical_relativity_gpu::MAXWELL_CUDA` → private; `GpuMatter::cuda_source(&Maxwell)`.
@@ -52,108 +116,163 @@ Work for 0.13 (decision D44).
     - `numerical_relativity_gpu::fluid::SOURCE_FIELDS` → private (the number of matter-source fields of
       `numerical_relativity_gpu::fluid::SourceFields`, 11).
     The modules `eos`, `leakage` and `m1` now hold documentation only.
+- numerical-relativity, for programs that use the library:
+  - new public fields, which a struct literal must name: `cce::evolve::CceParams::bondi_radius_derivatives` (`true`; not needed with
+    `CceParams::new`), `run::CkSpec::keep_last`, `run::runfile::EvolutionSpec::keep_last_checkpoint`,
+    `spacetime::sgb::runfile::SgbRunFile::fields`;
+  - `run::systems::vacuum_tree::observers` takes the number of tracked positions as its last argument;
+  - `analysis::fields_output::FIELDS` has 36 entries (was 33);
+  - `[checkpoint]` is a table of the run file's built-in registry: an extension that registers a table of that name is refused.
+
+Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `runfile::is_format_2`, `Fluid3d::with_atmosphere`,
+`CellFluid::with_scheme`/`with_atmosphere`, `FluidTree::with_scheme`/`with_atmosphere`.
 
 ### Added
-- **The `horizon` observer searches after two tracked boson stars have merged.** With star tracking (new in 0.13) such
-  a run had two tracked positions but no puncture mass, and the observer waited for a common horizon of punctures
-  that could never come: it never searched. It now searches from `r0` at the grid's centre, as before the tracking.
-- **Superradiance: the layout rule.** The superradiance programs refuse a layout whose finest box does not hold the
-  ergoregion and four points beyond it (`numerical_relativity::fields::superradiance_layout`), and name the points
-  per side that would. The field that grew by itself near the horizon at finest spacing 0.025M in 0.12 came from
-  such a layout (finest half-width 1.7M), not from the spacing or the excision. Superradiance stays experimental.
-- **A completed run can keep its last checkpoint and be continued later.** Run files take `[checkpoint] keep_last =
-  true`: a run that completes writes a checkpoint of its last step (at `t_end`) and keeps it as
-  `checkpoints/<name>.ckpt` (the earlier ones and `.prev` are removed). `roemer run --from` that checkpoint with a run
-  file whose `t_end` is later continues the run; the continued run equals a run straight to the later `t_end` bit for
-  bit (state and rows), on the processor and the GPU (tests for black holes, a star on one level and a star on
-  refined levels; emulated GPU too). The default, `false`, removes the checkpoints as before. The key is not part of
-  the checkpoint identity, so identities and existing checkpoints are unchanged. `roemer run --rerun` of a completed
-  run removes the checkpoint it kept, so it is computed again from the start; `roemer run --from` into the folder
-  where the original run completed and kept its checkpoint is refused with a message (it would resume that checkpoint
-  instead of branching).
-- **Boson stars are tracked, and their chains of boxes follow them.** Before, the boxes of `[grid.chains]` followed
-  punctures only, and a boson star moved out of its finest boxes. The head-on collision of 21 December 2026 left them
-  about 55M after the start and failed at t = 158 on the coarse common region. Each star is now at the centroid of
-  |φ|² on the level below the chains, with every point counted for the nearest star. The boxes move and merge as for
-  punctures, and the `track` observer writes the stars' positions. Initial data of an extension opt in with
-  `InitialData::tracking_density`. Test: `run::systems::star_tracking::tests::the_finest_box_follows_a_moving_boson_star`.
-- **Visualisations of matter and of scalar–Gauss–Bonnet runs.** The `fields` observer writes the complex field of boson and
-  Proca stars (`phi_re`, `phi_im`, `abs_phi`), and scalar–Gauss–Bonnet run files accept `fields` observers (`phi`,
-  `alpha`; excised points NaN), with the same files and keys as every other `fields` observer. Run files and the
-  script for three visualisations are in `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
-- **Every passed comparison with a paper now has an automated test (D45).** Three cases of the release integration test
-  (`benchmarks/regression/reference.toml`, run on the GPU before each release) repeat a comparison with its pass mark
-  agreed before it, and pin the judged run's own numbers:
-  - `sgb`: scalar–Gauss–Bonnet hair against East & Ripley 2021, Fig. 2: the judged run (spin 0, λ = 0.07M², h = 0.1M,
-    to 100M; new run file `benchmarks/runs/sgb/er2021_fig2_a0_h010.toml`), ⟨φ⟩ on the horizon within 2 % of 0.1308;
-  - `sigw`: scalar-induced gravitational waves against Ning et al. 2026, Fig. S2: the judged run
-    `sigw_n256_a1e-3_seed2.toml`, the peak in the shell k/k⋆ = 1.15 and Ω_GW/A_ζ² within 7.5 % of 2.316;
-  - CCE against SXS:BBH_ExtCCE:0001, in the case `r1`, which now runs the CCE gate's run file
-    `binary_r1_cce_long.toml` (the R1 binary with two worldtubes, to t = 320; the R1 quantities count samples up to
-    t = 250 only, so their references stay): `roemer cce` at both worldtubes, the (2,2) news mismatch with the stored
-    excerpt of the reference at most 1e-2 and the growth of h₂₀ across the merger 0.8–1.2 times the reference's.
-  New measures of the test: `peak_value`, `max_value`, `attribute`, `spectrum_peak`, `spectrum_peak_k`,
-  `news_mismatch`, `memory_growth_ratio`; the keys `t_max` (count samples up to a time), `cce` and `cce_args` (measure
-  on the output of `roemer cce`); run files of scalar–Gauss–Bonnet gravity and the generalized harmonic formulation
-  run too. On the CCE gate's stage A outputs the two comparison measures give the gate tool's numbers to within 1 %
-  (8.905e-5 against 8.876e-5). Tests on the processor: `measures_on_series_attributes_and_spectra`,
-  `cce_comparison_measures_on_the_reference_itself`, `plumbing_of_the_other_run_kinds`. The new references are
-  recorded on the GPU before 0.13.
-- Test `deformed_worldtube_radiates_no_news`: Schwarzschild seen from radially deformed, slowly changing coordinates
-  (the l = 4 cubic harmonic and an l = 2, m = 0 part, ε up to 0.02), pure gauge, at the default resolution: news in
-  l ≤ 8 below 1e-6 and h's (2,0), (4,0), (6,0) constant within 1e-6 to u = 70. Fails at l_max 16 (8.3e-6, h₆₀ 2.8e-5);
-  3.9e-8 and 1.3e-7 at l_max 20.
-- `CceParams::bondi_radius_derivatives` (default on; off only for diagnostics) and the ignored diagnostics
+- **Boson stars are tracked, and their chains of boxes follow them** (`[grid.chains]`). Each star is at the centroid of |φ|² on the
+  level below the chains, every point counted for the nearest star. The boxes move and merge as for punctures, and the `track`
+  observer writes the stars' positions. Initial data of an extension opt in with `InitialData::tracking_density`. Test:
+  `run::systems::star_tracking::tests::the_finest_box_follows_a_moving_boson_star`. On the graphics card: a head-on collision of
+  two stars followed through both merges of their boxes (what it does not show is under Known limitations).
+- **A completed run can keep its last checkpoint and be continued later.** Run files take `[checkpoint] keep_last = true`: a run that
+  completes keeps a checkpoint of its last step (at `t_end`) as `checkpoints/<name>.ckpt`. `roemer run --from` that checkpoint with a
+  run file whose `t_end` is later continues the run; the continued run is computationally equivalent (identical to the last bit) to a
+  run straight to the later `t_end`, on the processor and the GPU. The default, `false`, removes the checkpoints of a completed run.
+  The key is not part of the checkpoint identity. `roemer run --rerun` of a completed run removes the checkpoint it kept and computes
+  the run again from the start; `roemer run --from` into the folder where the original run completed and kept its checkpoint is refused
+  with a message.
+- **Visualisations of matter and of scalar–Gauss–Bonnet runs.** The `fields` observer writes the complex field of boson and Proca
+  stars (`phi_re`, `phi_im`, `abs_phi`), and scalar–Gauss–Bonnet run files accept `fields` observers (`phi`, `alpha`; excised points
+  NaN), with the same files and keys as every other `fields` observer. Run files and the script for three visualisations are in
+  `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
+- **Three more comparisons with papers are repeated before every release**, by the release integration test
+  (`benchmarks/regression/reference.toml`, 37 quantities, was 17), each with the pass mark agreed before the comparison was made, and with the
+  judged run's own numbers pinned:
+  - `sgb`: scalar–Gauss–Bonnet hair against East & Ripley 2021, Fig. 2 (spin 0, λ = 0.07M², h = 0.1M, to 100M; run file
+    `benchmarks/runs/sgb/er2021_fig2_a0_h010.toml`): ⟨φ⟩ on the horizon within 2 % of 0.1308;
+  - `sigw`: scalar-induced gravitational waves against Ning et al. 2026, Fig. S2 (`sigw_n256_a1e-3_seed2.toml`): the peak in the shell
+    k/k⋆ = 1.15 and Ω_GW/A_ζ² within 7.5 % of 2.316;
+  - CCE against SXS:BBH_ExtCCE:0001, in the case `r1`, which runs `binary_r1_cce_long.toml` (the R1 binary with two worldtubes, to
+    t = 320): at both worldtubes the (2,2) news mismatch with an excerpt of the reference at most 1e-2, and the growth of h₂₀ across the
+    merger 0.8–1.2 times the reference's.
+
+  The test has new measures (`peak_value`, `max_value`, `attribute`, `spectrum_peak`, `spectrum_peak_k`, `news_mismatch`,
+  `memory_growth_ratio`) and keys (`t_max`: count samples up to a time; `cce` and `cce_args`: measure on the output of `roemer cce`), and
+  runs scalar–Gauss–Bonnet, generalized harmonic and cosmological run files.
+- **A test record for every release:** `benchmarks/release_records/<version>.json` holds each suite's command, counts, time and
+  hardware, and the integration test's quantities with their references, tolerances and verdicts;
+  `benchmarks/tools/release_record.py` builds it from the suites' logs.
+- Superradiance: `fields::superradiance_layout` checks that the finest box holds the ergoregion and four points beyond it.
+- `cce::evolve::CceParams::bondi_radius_derivatives` (default on; off only for diagnostics), and the ignored diagnostics
   `deformed_gauge_diagnostic` and `record_content_diagnostic`.
 
 ### Changed
-- **Breaking (repository layout): the folder `studies/` is split into `research/` and `verification/`.** Research
-  projects are in `research/`, reproductions of published papers in `verification/`; the website's Studies page is
-  now [Research](https://numericalsolution.com/research.html) (`studies.html` redirects there), and the reproductions
-  are under Verification. Crate names, features and run files are unchanged; only paths move. Old → new:
-  - `studies/moving-excision/` → `research/moving-excision/`
-  - `studies/orbiting-binary/` → `verification/orbiting-binary/`
-  - `studies/unstable-star-collapse/` → `verification/unstable-star-collapse/`
-  - `studies/neutron-star-merger/` → `verification/neutron-star-merger/`
-  - `studies/frontier-bns/` → `verification/frontier-bns/`
-  - `studies/scalar-induced-gw/` → `verification/scalar-induced-gw/`
-  - `studies/README.md` → `research/README.md` and `verification/README.md`
+- **The memory output is validated at the worldtube r = 30 of the R1 binary, and there only** (it was experimental). Judged a second
+  time by the marks fixed before the code, unchanged, after one change (the default l_max); the second judgement was announced
+  before it was made (`verification/orbiting-binary/results/memory/README.md`):
 
-  Scripts and run files outside the repository that name `studies/…` need the new paths. The five binary
-  neutron-star run files (`verification/neutron-star-merger/runs/bns_g2_45km_{n64,n96,n128,n96s,n128s}.toml`) read
-  their LORENE data from `verification/neutron-star-merger/data/`; that path is part of their checkpoint identity, so
-  **checkpoints of these five run files written before 0.13 do not resume** (their identity records are updated;
-  only the path differs). The checkpoint identity
-  records (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`) are keyed by the new paths, with the same digests.
-- Documentation: "studies" are now "research projects" and
-  "reproductions" (the papers reproduced, under Verification), in the READMEs, the guide, the crate
-  documentation and the crate descriptions.
-- **Breaking: `roemer cce` evolves at l_max 24 by default (was 16)** (`cce::cli::DEFAULT_L_MAX`). At 16 the
-  characteristic evolution under-resolved a record of l_max 16: nonlinear products of the gauge fields reach beyond the
-  record's modes and grow at the filter's edge. On the R1 binary's record (stage 0, r = 30) this was the slow drift of
-  the even-l, m = 0 strain (h₆₀ −0.167 by u ≈ 245; −0.029 at l_max 20, +0.003 at 24) and a memory too small: Δh₂₀ over
-  [−50, +35] M about the news peak 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28 (plan_memory.md, 0.13).
-  Outputs change; the time per hypersurface grows about threefold. With l_filter 22 the whole record (l ≤ 16) is used.
-- **Documentation: the guide is about operating the software; the evidence is on the website.** The chapter "What the
-  tests guarantee" is now "Running the tests" (the test suite, the GPU tests, the golden runs, the testbeds, the release
-  integration test, and the known limitations a user must know before running); the chapters' comparisons with papers
-  and their test tables are reduced to a status line and a link to the matching page of
-  [Verification](https://numericalsolution.com/verification.html). "Bit for bit" is called
-  "computationally equivalent" (identical to the last bit) in the guide, the crate documentation and the READMEs;
-  code identifiers, test names and file formats are unchanged.
+  | Test | r = 30 | r = 50 | Mark |
+  |---|---|---|---|
+  | the strain against the news | pass | pass | ≤ 1 % |
+  | energy-flux balance law | 4.7 % | 3.1 % | ≤ 5 % |
+  | energy-flux memory ÷ that of SXS:BBH_ExtCCE:0001 | 0.994 | **0.9497: missed** | 0.95–1.05 |
+  | growth of h₂₀ ÷ the reference's | 0.988 | 0.983 | 0.8–1.2 |
+
+  By the plan one worldtube that passes every mark carries the claim. What is claimed: the growth of h₂₀ across merger and
+  ringdown, the energy-flux balance law and the energy-flux memory. Not claimed: the memory's absolute value, the ordinary and
+  the spin memory, and a fixed BMS frame. The comparison of the waveform itself still passes every test on the same outputs.
+- **Superradiance is validated at one configuration** (it was experimental): spin 0.99M, Mμ = 0.4, the m = 1 mode, finest spacing 0.05M.
+  Against Dolan 2018 (Table I) the growth rate Mω_I is 4.73 % low with 101 points per box and 4.65 % low with 121 (pass mark 5 %, for both,
+  fixed before the second run); the frequency agrees to 0.002 %. In 0.12, with 81 points and so a finest box smaller than the ergoregion, the
+  rate was 7.3 % low. Data, plan and fit script: `benchmarks/superradiance/`.
+- The superradiance programs refuse a layout whose finest box is too small (see Fixed) and name the points per side that would do;
+  `SR_ANY_LAYOUT=1` runs it anyway, for diagnostics.
+- **Documentation: the guide is about operating the software; the evidence is on the website.** The chapter "What the tests guarantee"
+  is now "Running the tests" (the test suite, the GPU tests, the golden runs, the testbeds, the release integration test, and the known
+  limitations a user must know before running); comparisons with papers are a status line and a link to the matching page of
+  [Verification](https://numericalsolution.com/verification.html). "Bit for bit" is called "computationally equivalent" (identical to the
+  last bit).
+
+### Fixed
+- **The slow drift of the even-l, m = 0 strain of `roemer cce` at r = 30, and a memory too small.** At l_max 16 the characteristic evolution
+  under-resolved a record of l_max 16: nonlinear products of the gauge fields reach beyond the record's modes and grow at the filter's
+  edge. On the R1 binary h₆₀ drifted by −0.167 by u ≈ 245 (l_max 20: −0.029; 24: +0.003), and Δh₂₀ over [−50, +35] M about the news
+  peak is 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28: converged at 24, the default. Test
+  `deformed_worldtube_radiates_no_news` (a radially deformed, slowly changing worldtube round a Schwarzschild hole, pure gauge: news in
+  l ≤ 8 and the changes of h₂₀, h₄₀ and h₆₀ below 1e-6 to u = 70), which fails at l_max 16.
+- **Superradiance: a field that grew by itself near the horizon** in a 0.12 run at finest spacing 0.025M. 0.12 blamed the finer grid. That
+  run's finest box was too small to hold the ergoregion (half-width 1.7M), so its faces cut the strong-field region outside the horizon;
+  at 0.05M the same box grows as well (0.027 per M), one of 2.0M hardly (0.002 per M), and with 2.5M and 3.0M only the physical mode grows.
+  A run at 0.025M with a larger box has not been made. Test: `the_finest_box_must_hold_the_ergoregion`.
 
 ### Known limitations
-- On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed case with ε 0.02:
-  news 4.5e-6 in l ≤ 8 by u = 110 at l_max 20).
-- The R1 record carries Cauchy noise at ω ≈ 1.1 in every recorded mode with l ≥ 4 (lapse (8,0) 4e-5); carried to
-  null infinity it is spurious news of order 1e-2 in l ≥ 6 at both worldtubes, independent of every characteristic
-  setting. It enters the energy-flux memory through |N|². At r = 50 the remaining h₄₀ drift has the l = 4 cubic
-  harmonic's ratio (h₄₄/h₄₀ = 0.58, the Cartesian boxes'): the r = 50 sphere crosses the level-1 box.
+- **CCE is compared with one published simulation**, the R1 binary (finest spacing M/32, worldtubes at r = 30 and 50) against
+  SXS:BBH_ExtCCE:0001. The strain's late constant level is set by the BMS frame, which this CCE does not fix: compare strains rebuilt from
+  the news, or fix the frame yourself.
+- **The memory is validated at one worldtube (r = 30) of one binary.** At r = 50 the energy-flux memory misses its mark by 0.0003. The
+  record there carries noise of the Cauchy evolution at ω ≈ 1.1 in its modes with l ≥ 4; carried to null infinity it is spurious news of order
+  1e-2 in l ≥ 6 at both worldtubes, whatever the characteristic settings, and it enters the energy-flux memory through |N|². The
+  remaining drift of h₄₀ at r = 50 has the symmetry of the boxes (h₄₄/h₄₀ = 0.58): that sphere crosses the edge of the level-1 box.
+- On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed worldtube of the test: news 4.5e-6 in
+  l ≤ 8 by u = 110 at l_max 20).
+- **Superradiance is validated at one configuration only, and narrowly:** one spin, one mass, one mode, one grid spacing. The growth rate is
+  4.7 % low (mark 5 %) for a reason not known; over single stretches of 50M it is up to 6.2 % low; and no finer grid with a large enough
+  box has been run, so no order of convergence is known. It is a Proca test field on a fixed Kerr background, run by a program
+  (`gpu/examples/superradiance.rs`), not from a run file.
+- **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the processor, without a run
+  file, not coupled to Einstein's equations.
+- **Collisions of boson stars are not validated.** A head-on collision at a finest spacing of M/11.5, half the published resolution
+  of Helfer et al. 2021, collided and formed a horizon (irreducible mass 0.982 of the total mass at t = 136), but the run stopped with
+  non-finite values at t = 194. The cause is known in part: a grid-scale mode of the scalar field grows inside the horizon, and the default
+  dissipation (0.1) does not hold it. Continued from t = 136 with 0.5, the mode decays (largest |φ| from 0.0725 to 0.0099 by t = 156, against 0.1409
+  with 0.1) and the horizon's mass stays; that a run gets past t = 194 has not been shown. Give a boson-star run that forms a black hole more
+  dissipation than the default (`[evolution] dissipation`). The radiated energy was not
+  measured, and the run is not compared with the paper. **Correction:** the published resolution (M/22.9) needs about 150 GB of memory, not
+  the 64 GB that 0.12's changelog says, which counted only the separate boxes: when the stars' boxes merge, the merged box is a cube that covers
+  both.
+- **Refinement boxes do not follow Proca stars:** their boxes stay where they start. They follow punctures, neutron stars and boson stars.
+- **Black-hole excision works for holes at rest only.** Simple excision makes time derivatives wrong for a moving hole, and such runs blow
+  up on fine grids: at v = 0.1 a run stops with non-finite values at t = 39M on a spacing of 0.2M and at 15M on 0.1M; at v = 0.02 it stops at
+  49M on 0.1M. `roemer run` and `roemer check` warn about a hole with a velocity. Binary black holes cannot be excised; use punctures for them.
+- **Spinning holes are tested only as listed.** In the generalized harmonic formulation: spin a = 0.7M at h = 0.1M, to 300M; its constraint
+  grows slowly and about linearly the whole time (1.8 × 10⁻⁵ at 20M, 2.6 × 10⁻⁵ at 300M), and the cause is not known. In scalar–Gauss–Bonnet
+  gravity: a = 0 and 0.7M, to 100M, at one coupling (λ = 0.07M²) against the paper. Higher spins and longer runs are untested.
+- **Scalar–Gauss–Bonnet gravity agrees with the published run, but without an error bar.** The scalar on the horizon is within 0.7 % of
+  East & Ripley 2021 (2 % allowed). At a = 0.7M the values at three spacings do not approach a limit in order. The coupling must be weak: a run
+  stops where the equations have no solution. One hole at rest is all that is supported.
+- **Cosmology has no refined grids, no dust and no branching from a checkpoint** (`--from`, so a checkpoint kept with `keep_last` cannot be
+  continued). Its comparison with Ning et al. 2026 passes (2.0 % and 4.6 % below the paper's curves at A_ζ = 10⁻⁶ and 10⁻³; 10.1 % and
+  7.5 % allowed) by a criterion that replaced a first one it had missed. The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
+- **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
+- **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's fall-back. What
+  falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a table, and with a magnetic field.
+  If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
+- **What ran on a real card, and what did not.** On an RTX 4090 (22 December): the GPU suite with its ignored tests (113 passed, 0 failed),
+  the golden runs (22 passed) and the release integration test (all 37 quantities within tolerance, seven of them comparisons with
+  papers; log `benchmarks/regression/logs/release_0.13.0.log`). The whole record: `benchmarks/release_records/0.13.0.json`. No
+  kernel source file (`gpu/src/*.cu`) has changed since 0.12.0.
+- **AMD cards:** the GPU tests last ran on AMD cards with the code of 13 December 2026 (shortly after 0.5.0), and nearly all kernels have
+  changed since. Stars on refined grids, piecewise-polytropic and tabulated equations of state, magnetic fields, neutrinos, BSSN, boson and
+  Proca stars, generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology have never run on one.
+- **`[grid] boundary = "periodic"` works only for cosmology, and for a vacuum grid on the processor.** On the GPU a vacuum run with it
+  (for instance a black hole in a periodic box) gives wrong results without a message, and a star's run file ignores the key and uses the
+  radiative boundary, on the processor too. Cosmology runs are not affected. Use the radiative boundary for holes and stars.
+- **A matter model of your own with exactly six fields runs on the GPU with Maxwell's physics, without a message:** the GPU recognises
+  Maxwell by its number of fields. Run such a model on the processor, or give the evolver its `GpuMatter`.
+- **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program `roemer`
+  (`roemer cce` for CCE); `nr.load` reads its output.
+- **The magnetised merger fails two of its five criteria against Wen et al. 2026.** On the coarse grid (369 m) the merger comes at 18.89 ms
+  (G2: 17.6 ± 0.5 ms allowed), and the magnetic energy grows by ×3.3 in 3 ms (G4: ×4), to 5.6 × 10⁴⁹ erg at 4 ms, 20 % below the lower end of
+  0.7–6 × 10⁵⁰. On a finer grid (295 m, without the magnetic field and the neutrinos) the merger comes about 1 ms earlier, at 18.03 ms (a fair
+  range is 17.8 to 18.05 ms), inside the mark, but after 6.65 orbits, where fewer than 6.5 are required: G2 still fails, narrowly. The estimate at the paper's 177 m, 16.9 to
+  17.3 ms for an assumed order 2 to 3, straddles the mark's lower edge. The late merger is mostly the coarse grid
+  (`verification/frontier-bns/results/g2_stageB/README.md`). Do not rely on the magnetic energy or the merger time of a magnetised merger.
 
 ## [0.12.0] — 2026-12-21
 
 Gravitational waveforms at future null infinity by Cauchy-characteristic extraction (CCE), compared with a published
-simulation and passing every test of a criterion fixed before the run; films of the expanding universe's density and
+simulation and passing every mark (corrected 22 December: the marks were fixed beforehand, but the first comparison failed; three
+defects in the code were then fixed, and the measure that passes was chosen after that comparison had been seen); visualisations of the
+expanding universe's density and
 waves; and three experimental parts that are shipped with their results but are not validated: the gravitational-wave
 memory from the news, superradiance round a spinning black hole, and hyperboloidal slices.
 

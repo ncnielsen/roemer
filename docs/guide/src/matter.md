@@ -112,5 +112,6 @@ in the same order as your Rust, CPU and GPU are computationally equivalent, as t
 Maxwell and for the repository's scalar-field test (GPU test GP13). So write the physics in
 both languages, and let `verify_matter` keep them in step.
 
-The GPU part is optional: a model without `GpuMatter` runs on the CPU. A GPU evolver refuses it when the
-simulation is built, never mid-run, so you won't lose a run to it.
+The GPU part is optional: a model without `GpuMatter` runs on the CPU. A GPU evolver refuses it by its name when the
+simulation is built, never mid-run, so you won't lose a run to it. On refinement trees the built-in models are recognised;
+for your own, build the tree with its `GpuMatter`: `GpuRefinedTree::with_matter(&tree, &model)`.

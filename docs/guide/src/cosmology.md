@@ -127,7 +127,7 @@ steps and the memory. The observers write:
 - `flrw`: `t`, `a_V`, `H_V`, `alpha_V`, `rho_V` (the volume average of ρ), and the reference's `a_ref`, `H_ref`,
   `rho_ref`.
 - `constraints`: `t`, `H_l2`, `M_l2`, the norms of SM Eq. S32 (‖M‖ with δ^ij).
-- `fields` (*since 0.12*): 3D data or a plane for visualisations, with the keys and files of the
+- `fields`: 3D data or a plane for visualisations, with the keys and files of the
   [`fields` observer](outputs.md#3d-output-and-visualisations-the-fields-observer) and fields of its own: `delta`, the density
   contrast ρ/⟨ρ⟩_V − 1; `hTT_xx`, `hTT_xy`, `hTT_xz`, `hTT_yy`, `hTT_yz`, `hTT_zz`, the transverse-traceless part of
   γ_ij/a_V² − δ_ij, projected as the spectrum's rate is (SM Eqs. S27 and S28); `rho`, `alpha`, `chi` and `K`. The default
@@ -184,7 +184,7 @@ are `verification/scalar-induced-gw/runs/sigw_n256_*.toml` (about an hour each o
 
 ## Not yet
 
-Pictures: a cosmological run takes the observers `gw_spectrum`, `flrw` and `constraints` only, not `fields`. Refined grids for cosmology; dust and other equations of state (the fluid, its analytic recovery, the reference
+Refined grids for cosmology; dust and other equations of state (the fluid, its analytic recovery, the reference
 a_ref = H₀τ and the GPU kernels are those of p = ρ/3, so a ∝ t^{2/3} cannot be tested yet); branching from a
 checkpoint; the papers' other gauges (cosmic-time lapse, Gamma-driver shift) and the PBH
 abundance estimate. The peak structure at k/k⋆ = n/√3 and the suppression at A_ζ ≳ 10⁻² need the production

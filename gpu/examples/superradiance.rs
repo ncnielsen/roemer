@@ -1,4 +1,4 @@
-//! A Proca test field round a Kerr hole (release 0.12, in development): energy and angular momentum outside the horizon against time.
+//! A Proca test field round a Kerr hole: energy and angular momentum outside the horizon against time.
 //!
 //!     superradiance OUT.csv SPIN MU H_FINEST POINTS LEVELS T_END EXCISION_RADIUS DISSIPATION EVERY
 //!
@@ -186,6 +186,8 @@ fn main() {
                 b.set_older(None); // the state before the last step is the filter run's, not the new data's
             }
         }
+        // the filter's boxes leave the card first: both sets together need twice the memory (121 points: 2 × 19 GB)
+        drop(gpu);
         gpu = numerical_relativity_gpu::superradiance::tree(&tree, &kernel, ko).unwrap();
         println!("start data filtered at {omega} over {w0} to {w1}, {:.0} s", t0.elapsed().as_secs_f64());
     }

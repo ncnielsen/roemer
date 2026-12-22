@@ -1,5 +1,7 @@
 # Handover
 
+**0.13.0 published 22 Dec 2026, 21:47** (six crates, PyPI both, tag v0.13.0 = ebc8f5e, guide-release moved, website live with a test record for every release). Gate: processor 758, emulated GPU 139, card 113/113, golden 22/22, integration 37/37 (2 h 58 min), Python 17. Memory validated at r = 30 only; superradiance validated narrowly (−4.73 % against 5 %); the magnetised merger still fails G2 and G4; the boson-star head-on not compared. The card needs about 5.5 h for one round of tests plus 3 h if new references are recorded. Next: 0.14 (verification, AMD, silent refusals: fix/silent-refusals-0.14) and 0.15 (one run on several GPUs: feat/multi-gpu, S1 to S6 done in emulation).
+
 **0.12.0 published 21 Dec 2026, about 19:50** (six crates, PyPI both, tag v0.12.0 = 955035e, guide-release moved, website live: Verification by physics area, Scalability and performance, Studies by name). Gate: GPU suite 113/113, golden 19/19, integration 17/17, release suite 740+136. CCE validated; memory, superradiance, hyperboloidal experimental; boson-star collision not run. 0.13 in progress on branches (D44); merge them now (D29).
 
 **0.11.0 published 20 Dec 2026, 21:38** (six crates, PyPI both, tag v0.11.0 = 5384f1f, guide-release moved, website live with all 8 studies). Gate: GH, excision (holes at rest), sGB and cosmology D30/D33 met (cosmology by the new criterion, the old miss stated); processor 702 + 134, card 111/111 + golden 19/19 + GF34, integration 17/17. Next: 0.12 (CCE vs SXS, superradiance, hyperboloidal experimental, cosmology fields ec395da, boson-star head-on at M/23).
@@ -26,7 +28,8 @@ state in `~/.roemer-cluster`); the older names below refer to them.
 ## Start here
 
 **Performance numbers due January 2027 (check at every session start):** once several GPUs work, measure black holes at a finest
-spacing of about 0.004 M (D56). Remind the Author in the first week of January if it isn't done.
+spacing of about 0.004 M (D56). Background in the private notes (roemer-private/correspondence). Remind the Author in the first
+week of January if it isn't done.
 
 1. Read the memory index (`~/.claude/projects/-home-ncn-git-tensor/memory/MEMORY.md`, loaded automatically in this
    project directory): machines, the user's decisions, strategy, study ideas, website structure. Private machine

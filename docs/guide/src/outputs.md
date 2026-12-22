@@ -128,7 +128,7 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - in magnetised runs (`[fluid] mhd = true`), `B` (B^i, a vector, code units of 8.35 × 10¹⁹ G), `b2`
   (b² = b^μ b_μ of the comoving field, twice the magnetic pressure) and `divB` (the discrete ∇·B̃ of the cells, to
   check that it stays at round-off), each the mean of the eight cells about a point.
-- in boson-star and Proca-star runs (0.13), `phi_re`, `phi_im` and `abs_phi`: the complex field φ of a boson star,
+- in boson-star and Proca-star runs, `phi_re`, `phi_im` and `abs_phi`: the complex field φ of a boson star,
   or the scalar potential Φ of a Proca star (NaN on boxes that carry no matter).
 
 Scalar–Gauss–Bonnet runs (`formulation = "sgb"`) have a `fields` observer of their own, with the same keys and files:

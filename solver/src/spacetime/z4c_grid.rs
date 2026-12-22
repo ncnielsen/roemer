@@ -497,6 +497,11 @@ impl Z4cGrid {
         self.radpower
     }
 
+    /// How the outer faces are treated.
+    pub fn boundary(&self) -> Z4cBoundary {
+        self.boundary
+    }
+
     /// True for the Maxwell matter, plain or with divergence cleaning (E^i, B^i at [`Z_E`], [`Z_B`]).
     pub fn has_maxwell(&self) -> bool {
         self.matter.as_ref().is_some_and(|m| m.name() == "maxwell" || m.name() == "maxwell-cleaning")

@@ -1,4 +1,4 @@
-//! A Proca test field round a Kerr black hole: the superradiant instability (experimental, not validated).
+//! A Proca test field round a Kerr black hole: the superradiant instability (validated at one configuration: spin 0.99M, Mμ = 0.4).
 //!
 //! The field equations are those of [`super::proca`] (first derivatives only) on a fixed background in Cartesian Kerr–Schild
 //! coordinates, evolved on the grids, boxes and excision of [`crate::spacetime::gh`]. A [`PointKernel`] sees the fields at a point and

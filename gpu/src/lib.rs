@@ -28,7 +28,7 @@
 //!   [`evolvers::GpuLinearEvolver`], [`evolvers::OutOfCoreLinearEvolver`]); the steppers of run files,
 //!   [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`] and [`GpuFluidTree`] (out-of-core trees:
 //!   [`tiers`], [`TierStats`]); the generalized harmonic grids and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]),
-//!   the Proca field round a Kerr hole ([`superradiance`], *experimental*), cosmology ([`cosmology`]); one grid on
+//!   the Proca field round a Kerr hole ([`superradiance`]), cosmology ([`cosmology`]); one grid on
 //!   the card, [`GpuZ4c`] (with its [`Storage`]), [`OutOfCoreZ4c`], [`GpuLinear`], [`OutOfCoreLinear`].
 //! - **Device and backend:** [`gpu_available`], [`Gpu`] (a device; [`Gpu::load`] compiles kernels for it),
 //!   [`device`] (the programming interface behind CUDA and HIP).
@@ -58,6 +58,8 @@ pub mod sgb;
 /// Convergence on the GPU on problems with known answers.
 #[cfg(test)]
 mod convergence_tests;
+#[cfg(test)]
+mod refusal_tests;
 pub mod superradiance;
 pub mod tiers;
 pub use refine::GpuRefined;
@@ -691,6 +693,33 @@ pub fn builtin_gpu_matter(m: &dyn numerical_relativity::spacetime::matter::Matte
     any.downcast_ref::<numerical_relativity::fields::complex_scalar::ComplexScalarField>().map(|c| Box::new(*c) as Box<dyn GpuMatter>)
 }
 
+/// The kernel source for the matter of `g`: `given` (which must be the grid's model), or the built-in model it is. The
+/// model is asked what it is; the number of its fields says nothing about its equations.
+pub(crate) fn grid_source(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, given: Option<&dyn GpuMatter>) -> Result<String, String> {
+    let of = |m: &dyn GpuMatter| z4c_source(&m.cuda_source(), m.field_names().len());
+    match (g.matter(), given) {
+        (None, None) => Ok(default_z4c_source()),
+        (None, Some(d)) => Err(format!("the GpuMatter of '{}' was given for a grid without matter", d.name())),
+        (Some(m), Some(d)) if m.name() == d.name() && m.field_names() == d.field_names() => Ok(of(d)),
+        (Some(m), Some(d)) => Err(format!("the GpuMatter of '{}' was given for a grid with the matter '{}'", d.name(), m.name())),
+        (Some(m), None) => match builtin_gpu_matter(m) {
+            Some(d) => Ok(of(&*d)),
+            None if m.as_any().is_some_and(|a| a.is::<numerical_relativity::spacetime::matter::Maxwell>()) => Ok(default_z4c_source()),
+            None => Err(format!("the matter model '{}' has no device functions here: give its GpuMatter, or run on the processor", m.name())),
+        },
+    }
+}
+
+/// Refuse a periodic grid where the kernels would treat its faces as radiative.
+pub(crate) fn radiative_only(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid) -> Result<(), String> {
+    match g.boundary() {
+        numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Periodic => {
+            Err("this GPU evolver has the radiative boundary only, and the grid is periodic ([grid] boundary = \"periodic\"): use cosmology::GpuPeriodic::of_grid, or run on the processor".into())
+        }
+        _ => Ok(()),
+    }
+}
+
 impl GpuMatter for numerical_relativity::spacetime::matter::Maxwell {
     fn cuda_source(&self) -> String {
         MAXWELL_CUDA.to_string()
@@ -865,13 +894,17 @@ impl GpuZ4c {
         Self::with_source(n, h, nf, point_major, storage, default_z4c_source())
     }
 
-    /// The GPU grid of a processor grid, with the kernels of its matter: vacuum and Maxwell built in, and the
-    /// built-in matter models found by [`builtin_gpu_matter`] (the complex scalar field of boson stars, the Proca field of Proca stars).
+    /// The GPU grid of a processor grid with the radiative boundary, with the kernels of its matter: vacuum, Maxwell and
+    /// the other built-in models ([`builtin_gpu_matter`]: divergence cleaning, the complex scalar field of boson stars, the
+    /// Proca field of Proca stars). Another model is refused by its name: see [`Self::for_grid_with`].
     pub fn for_grid(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage) -> Result<Self, String> {
-        match g.matter().and_then(builtin_gpu_matter) {
-            Some(m) => Self::with_matter(g.n(), g.h(), g.raw(), storage, &*m),
-            None => Self::with_storage(g.n(), g.h(), g.raw().len() / g.n().pow(3), g.raw(), storage),
-        }
+        Self::for_grid_with(g, storage, None)
+    }
+
+    /// As [`Self::for_grid`], with the device functions of the grid's own matter model.
+    pub fn for_grid_with(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage, matter: Option<&dyn GpuMatter>) -> Result<Self, String> {
+        radiative_only(g)?;
+        Self::with_source(g.n(), g.h(), g.raw().len() / g.n().pow(3), g.raw(), storage, grid_source(g, matter)?)
     }
 
     /// Z4c coupled to a user matter model: its CUDA functions are compiled into the kernels.
@@ -1860,14 +1893,8 @@ pub mod evolvers {
         /// From the host grid (initial data, matter, NewRad power). Maxwell or vacuum use the
         /// built-in kernels; other matter needs `matter` with its CUDA source.
         pub fn new(host: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64, matter: Option<&dyn GpuMatter>) -> Result<Self> {
-            let (n, h) = (host.n(), host.h());
-            let nf = host.raw().len() / (n * n * n);
             let storage = if integrator == Integrator::LowStorageRk4 { Storage::LowStorage } else { Storage::Rk4 };
-            let mut z = match matter {
-                Some(m) => GpuZ4c::with_matter(n, h, host.raw(), storage, m),
-                None => GpuZ4c::with_storage(n, h, nf, host.raw(), storage),
-            }
-            .map_err(be)?;
+            let mut z = GpuZ4c::for_grid_with(&host, storage, matter).map_err(be)?;
             z.set_radpower(host.radpower()).map_err(be)?;
             Ok(Self { z, host, params, integrator, eps_ko, spheres: Vec::new() })
         }
@@ -1931,11 +1958,8 @@ pub mod evolvers {
             let (n, h) = (host.n(), host.h());
             let nf = host.raw().len() / (n * n * n);
             let slab = if slab > 0 { slab } else { (4..=n).take_while(|&s| OutOfCoreZ4c::gpu_bytes(n, nf, s) <= 18_000_000_000).last().unwrap_or(4) };
-            let mut z = match matter {
-                Some(m) => OutOfCoreZ4c::with_matter(n, h, host.raw(), slab, m),
-                None => OutOfCoreZ4c::new(n, h, nf, host.raw(), slab),
-            }
-            .map_err(be)?;
+            radiative_only(&host).map_err(be)?;
+            let mut z = OutOfCoreZ4c::with_source(n, h, nf, host.raw(), slab, Some(grid_source(&host, matter).map_err(be)?)).map_err(be)?;
             z.set_radpower(host.radpower()).map_err(be)?;
             Ok(Self { z, host, params, eps_ko })
         }
