@@ -228,3 +228,37 @@ Shared work arrays per cell of the largest box: 644 B; table +32, field +280, M1
 - **A failure** on several cards names the same first cell as one card; the snapshot itself may differ, and the guide says so.
 - **One-level star runs** are refused on several cards, with a message that names refined grids.
 - **Order:** C1 first (it needs only the vacuum part), F1 when the network code's change of the card lists is committed.
+
+## 9. C1: design followed and pass marks, fixed before the code (23 December)
+
+**Scope.** A cosmological run (radiation fluid, cosmological lapse, one periodic box) on several cards of one computer; in emulation only. The periodic vacuum grid of GF31 comes along in the library, not in run files. Not here: the FLRW exterior (refused on the GPU as before), two computers, speed on a real card.
+
+**Design.**
+- `multi/periodic.rs`: `BlockedPeriodic`, beside `BlockedTree` and not inside it: one level, no children, no outer band. It uses `Brick`, `Post`, `Mail`, `Card` and the planner as they are. Indices are those of the padded box (n + 6 points per side), of which [3, n + 3) is cut and owned; every block stores 3 more points on all sides.
+- **Halos wrap modulo n.** No block is thinner than 3 points, so in each of the 26 directions a block's halo lies in one block, which may be the block itself. Everything (halo lists, traffic, borders) follows from these 26 neighbours. The same block can be the neighbour on both sides.
+- **A stage:** send the halos (26 values); unpack those from the same card; primitives at the own points and in the halo that is there; the inner piece; wait for the mail; primitives in the halo layers behind the borders; the border pieces. The pieces are S7's (slabs 3 thick on every side where another card lies, now also across the faces of the box).
+- **One fused kernel per stage** (`multi/periodic.cu`): the Z4c rates with their dissipation, over them the fluid's flux form, then the lapse term, then the Runge-Kutta update. `cosmology.cu`'s arithmetic moves into functions that both paths call; the one-card kernels keep their text otherwise.
+- **Memory per block:** three states (26 values each, with halo), the sum of the rates (26, own points only) and the primitives (4, with halo). The last stage ends in the third state, which changes places with the first instead of being copied back. A separate right-hand side is not kept.
+- **Cuts and shares** come from the vacuum model for a box of n points. It does not count the copies across the box's faces, so it may cut a little too finely; this touches speed only, and there is no measurement yet to fit better numbers to.
+- The averages and the spectrum stay on the processor, from the gathered state. Checkpoints are the processor's, so any number of cards can go on from them.
+- `Backend::cosmology` gets the run file, as its other functions do (Breaking for programs with a GPU backend of their own).
+
+**There is no golden cosmological run yet.** The corpus (`solver/tests/golden`) has vacuum runs and stars only. A case `cosmology` is recorded on the processor first, with the code as it is before this work, and committed on its own.
+
+**Marks.** "Identical" = 0 values differ in any bit, from the processor and from `GpuPeriodic` on one card, after every step. The emulated cards run as late as their events allow unless a random order is named.
+
+| Mark | Test |
+|---|---|
+| C1-a | GF32's two universes (BSSN without, Z4c with dissipation) and GF31's vacuum grid (three schemes, moving-puncture gauge), 4 steps: identical on 1, 2, 3 and 4 cards; blocks of about 8 and 12 points, whole, and as chosen; in order, reversed and scattered; in pieces and whole; also in 10 random orders. A part of it in the suite, the whole matrix as an ignored test, run once here |
+| C1-b, must change values | each alone on 2 cards: (1) the copies across the box's faces left out; (2) the lapse term added before the dissipation; (3) the primitives behind a border not computed again; (4) a message left out; (5) a copy that does not wait for the packing; (6) the wait for the mail left out; (7) the border computed with the inner points; (8) the packing that does not wait for the last copy |
+| C1-c | the golden case `cosmology` on 2 emulated cards, blocks of about 8 points: the digests recorded on the processor; both cards have blocks |
+| C1-d | the same run stopped on 2 cards, resumed on 3, then 1, then the processor; and from the processor to 2 cards: the recorded digests |
+| C1-e | the bytes the emulator counts on each card within **2 %** of what `roemer check --gpus` prints, 1 to 4 cards |
+| C1-f | one card as before: GF31, GF32, GF33, GF36 pass; the short tests GM1 to GM9 of the vacuum blocks pass unchanged |
+| C1-g | a cosmological run file with `gpus = 2`, `"all"` or `[1]` is accepted; more cards than there are: an error that says how many; the FLRW exterior and a periodic grid of another kind still refused by name; `roemer check --gpus 4` prints the blocks and the bytes per card |
+| C1-h | halo lists and pieces checked point by point: every halo point has the periodic image's owner; pieces cover the own points once; no inner point reads a point, or a primitive, of another card |
+| Time | the new tests in the suite under 3 minutes with 3 threads |
+
+**Doubt about C1-b (2), written down before the code.** In a cosmological run the Z4c equations leave the lapse alone and the shift is zero, so the rate before the dissipation is exactly 0. Then (0 + dissipation) + lapse term and (0 + lapse term) + dissipation are the same sum, and this control cannot change a value. The mark stays as the design set it and is tested as it stands. In addition the same mistake is tested where the order can matter: the same universe with the 1+log lapse switched on underneath, which is no physical run.
+
+**Left for real cards:** speed; 512³ for 20 steps within `check`'s memory; the events and copies between real streams; the fused kernel on an AMD card (its stack: a large kernel failed there once).
