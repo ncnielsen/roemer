@@ -32,6 +32,11 @@ mod cuda {
         std::panic::catch_unwind(|| CudaContext::new(0).is_ok()).unwrap_or(false)
     }
 
+    /// Card `ordinal` for a run on several cards ([`crate::multi`]).
+    pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
+        CudaContext::new(ordinal)
+    }
+
     /// Architectures NVRTC versions know, newest first (the fallback for a card newer than NVRTC).
     const KNOWN_ARCHS: [i32; 12] = [120, 100, 90, 89, 87, 86, 80, 75, 70, 61, 60, 52];
 
@@ -81,6 +86,15 @@ mod cuda {
 mod hip {
     pub use crate::hip::*;
     use std::sync::Arc;
+
+    /// Card `ordinal` for a run on several cards ([`crate::multi`]): the first only, since this backend's copies and
+    /// events know one card.
+    pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
+        if ordinal > 0 {
+            return Err(DriverError(format!("card {ordinal}: runs on several cards are not available with HIP")));
+        }
+        CudaContext::new(ordinal)
+    }
 
     /// Compile kernel source with hipRTC for the device of `ctx`, without fused multiply-add
     /// (`-ffp-contract=off`, as NVRTC's fmad = false), and load the named functions. The target
