@@ -838,18 +838,18 @@ r_out = 4.0
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// GR36 (roadmap 0.10): `[device] out_of_core = "auto"` from a run file: GR33's frontier combination (FUKA data
+    /// GR36 (roadmap 0.10): `[device] ram_expansion = "auto"` from a run file: GR33's frontier combination (FUKA data
     /// with a table, M1, the field, chains following, coupled) on the GPU with every box on the card (the work arrays
     /// pooled) and every box in host memory (`memory_budget_gb`; stopped and resumed too), and a mixed plan when the
     /// layout has one: every series is computationally equivalent to the processor's, and the log names the plan.
     #[test]
-    fn gpu_out_of_core_run_file_matches_cpu() {
+    fn gpu_ram_expansion_run_file_matches_cpu() {
         use numerical_relativity::run::residency::{fluid_bytes, FluidPhysics};
         if !gpu_available() {
             println!("GR36 skipped: no GPU device");
             return;
         }
-        let base = std::env::temp_dir().join(format!("nr_gpu_out_of_core_{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("nr_gpu_ram_expansion_{}", std::process::id()));
         let text = frontier_run_file(&base);
         let f3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap().text;
         assert!(f3.contains("[device]\nkind = \"gpu\""), "{f3}");
@@ -871,21 +871,25 @@ r_out = 4.0
                 break;
             }
             let keys = match budget {
-                None => "out_of_core = \"auto\"".to_string(),
-                Some(b) => format!("out_of_core = \"auto\"\nmemory_budget_gb = {:?}", b as f64 / 1e9),
+                None => "ram_expansion = \"auto\"".to_string(),
+                Some(b) => format!("ram_expansion = \"auto\"\nmemory_budget_gb = {:?}", b as f64 / 1e9),
             };
             let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\n{keys}"))).unwrap();
-            assert!(rf.evolution.gpu_memory.out_of_core);
+            assert!(rf.evolution.gpu_memory.ram_expansion);
             let opts = crate::gpu_options();
             let (dg, dr) = (base.join(format!("gpu{k}")), base.join(format!("resumed{k}")));
             let mut lines = Vec::new();
             run_with(&rf, "star", &dg, &[], &opts, |l| lines.push(l.to_string())).unwrap();
-            let plan: Vec<&String> = lines.iter().filter(|l| l.contains("out-of-core:")).collect();
+            let plan: Vec<&String> = lines.iter().filter(|l| l.contains("RAM expansion:")).collect();
             println!("GR36 budget {budget:?}: {plan:?}");
             assert!(plan.len() >= 2, "the log names the plan at the start and what was streamed at the end: {lines:?}");
             let mut dirs = vec![dg];
             if k == 1 {
-                run_with(&rf, "star", &dr, &[], &opts.clone().stop_after_steps(Some(2)).checkpoint_minutes(1e9), |_| {}).unwrap();
+                // stopped as the format-2 file with the key's former name, resumed as the format-3 file
+                let old = format!("{}\n[device]\n{}\n", text.replace("[evolution]", "[evolution]\ndevice = \"gpu\""), keys.replace("ram_expansion", "out_of_core"));
+                let old = numerical_relativity::run::runfile::parse(&old).unwrap();
+                assert!(old == rf);
+                run_with(&old, "star", &dr, &[], &opts.clone().stop_after_steps(Some(2)).checkpoint_minutes(1e9), |_| {}).unwrap();
                 run_with(&rf, "star", &dr, &[], &opts, |_| {}).unwrap();
                 dirs.push(dr);
             }
@@ -897,7 +901,7 @@ r_out = 4.0
                 assert_eq!(c.attr("result"), g.attr("result"));
             }
         }
-        println!("GR36 the frontier combination out of core from a run file (every box on the card, every box in host memory and resumed{}): every series equals the processor's", if mixed.is_some() { ", a mixed plan" } else { "" });
+        println!("GR36 the frontier combination with RAM expansion from a run file (every box on the card, every box in host memory and resumed{}): every series equals the processor's", if mixed.is_some() { ", a mixed plan" } else { "" });
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -1055,17 +1059,17 @@ r_out = 4.0
             let (bytes, shared) = fluid_bytes(&vec![vec![(25, 0)]; 3], &ph);
             let gb = least_budget(&bytes, shared) as f64 / 1e9;
             let f3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap().text;
-            let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = {gb:?}"))).unwrap();
-            assert!(rf.evolution.gpu_memory.out_of_core);
+            let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = {gb:?}"))).unwrap();
+            assert!(rf.evolution.gpu_memory.ram_expansion);
             let mut streamed = false;
-            run_with(&rf, "star", &dir.join("host"), &[], &crate::gpu_options(), |l| streamed |= l.contains("out-of-core:")).unwrap();
+            run_with(&rf, "star", &dir.join("host"), &[], &crate::gpu_options(), |l| streamed |= l.contains("RAM expansion:")).unwrap();
             assert!(streamed, "{name}: nothing was streamed");
             let h = RunOutput::read(&dir.join("host/star.h5")).unwrap();
             for s in ["fluid", "constraints"] {
-                assert_eq!(bits(&o.series(s).unwrap().rows), bits(&h.series(s).unwrap().rows), "{name}: {s} out of core differs from the processor");
+                assert_eq!(bits(&o.series(s).unwrap().rows), bits(&h.series(s).unwrap().rows), "{name}: {s} with RAM expansion differs from the processor");
             }
             let rows = &o.series("fluid").unwrap().rows;
-            println!("GF34 a moving star across a box edge, default prolongation, {name}: GPU, resumed and out of core, equal to the processor over {} rows; rho_max {:.6e} -> {:.6e}", rows.len(), rows[0][2], rows.last().unwrap()[2]);
+            println!("GF34 a moving star across a box edge, default prolongation, {name}: GPU, resumed and with RAM expansion, equal to the processor over {} rows; rho_max {:.6e} -> {:.6e}", rows.len(), rows[0][2], rows.last().unwrap()[2]);
         }
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -2207,7 +2211,7 @@ fn gpu_magnetised_recovery_resets_match_cpu() {
         assert_eq!(c, g);
     }
 }
-/// The frontier reproduction's physics on a small tree with chains (roadmap 0.10, out-of-core): a hot star with a tabulated
+/// The frontier reproduction's physics on a small tree with chains (roadmap 0.10, RAM expansion): a hot star with a tabulated
 /// EOS (D Y_e, Y_e, T), the M1 radiation and a magnetic field, coupled to Z4c, on a coarse box, a common region and
 /// two chain boxes of 13³ (h = 0.175) at x = ±2.1, which `chains_meet` moves toward each other until they merge.
 fn frontier_tree() -> FluidTree {
@@ -2241,16 +2245,16 @@ fn chains_meet(step: usize) -> [[f64; 3]; 2] {
     [[-x, 0.0, 0.0], [x, 0.0, 0.0]]
 }
 
-/// GR34 (roadmap 0.10): out-of-core refinement trees are computationally equivalent to the in-core run. The frontier physics
+/// GR34 (roadmap 0.10): refinement trees with RAM expansion are computationally equivalent to the run without it. The frontier physics
 /// (`frontier_tree`: table, M1, the field, coupled to Z4c) on three levels whose chain boxes move and merge
 /// (through the processor: download, follow, upload, the plan made again for the new layout): the processor, the
-/// GPU in-core, and out of core with every box on the card (the work arrays pooled), a mixed plan (the coarse
+/// GPU without RAM expansion, and with it, with every box on the card (the work arrays pooled), a mixed plan (the coarse
 /// levels in pinned host memory) and every box in host memory: after every coarse step every value of every box
 /// (spacetime, time history, fluid, D Y_e, Y_e, T, radiation, χ, the vector potential, the boundary's budget)
 /// equals the processor's. The emulated card copies to and from pinned memory asynchronously and fills the pool's
 /// buffers with NaN, so a value read before it was written, or read from a stale copy, shows.
 #[test]
-fn gpu_out_of_core_frontier_physics_matches_cpu() {
+fn gpu_ram_expansion_frontier_physics_matches_cpu() {
     if !gpu_available() {
         println!("GR34 skipped: no GPU device");
         return;
@@ -2266,7 +2270,7 @@ fn gpu_out_of_core_frontier_physics_matches_cpu() {
             let mirror = frontier_tree();
             let mem = match b {
                 None => GpuMemory::default(),
-                Some(x) => GpuMemory { out_of_core: true, budget: Some(*x) },
+                Some(x) => GpuMemory { ram_expansion: true, budget: Some(*x) },
             };
             (GpuFluidTree::with_memory(&mirror, mem).unwrap(), mirror)
         })
@@ -2298,12 +2302,12 @@ fn gpu_out_of_core_frontier_physics_matches_cpu() {
             assert!(st.to_device > 0 && st.to_host > 0);
         }
     }
-    println!("GR34 frontier physics (table, M1, field, coupled) on 3 levels, the chain boxes merged ({}³): in-core and out of core (all on the card, mixed, all in host memory) 0 of {total} values differ over 5 coarse steps", cpu.tree.levels[2][0].grid.n());
+    println!("GR34 frontier physics (table, M1, field, coupled) on 3 levels, the chain boxes merged ({}³): without and with RAM expansion (all on the card, mixed, all in host memory) 0 of {total} values differ over 5 coarse steps", cpu.tree.levels[2][0].grid.n());
 }
 
 /// GR35 (roadmap 0.10): the memory estimate of `roemer check` (`residency::fluid_box`, `fluid_shared`) is what the GPU
-/// allocates: in emulation the bytes held by the frontier tree in-core, before and after its chain boxes merge,
-/// equal the estimate plus the table to within the one-value placeholders; out of core the peak stays within the
+/// allocates: in emulation the bytes held by the frontier tree without RAM expansion, before and after its chain boxes merge,
+/// equal the estimate plus the table to within the one-value placeholders; with RAM expansion the peak stays within the
 /// plan's estimate.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
@@ -2317,17 +2321,17 @@ fn fluid_memory_is_the_allocations() {
     };
     let estimate = |f: &FluidTree| {
         let (b, s) = residency::fluid_bytes(&GpuFluidTree::layout(f), &ph);
-        residency::in_core_bytes(&b, s)
+        residency::bytes_without_expansion(&b, s)
     };
     let held = |base: u64| device_bytes().0 - base;
-    // in-core: every buffer, the windows and registers once each box has stepped
+    // without RAM expansion: every buffer, the windows and registers once each box has stepped
     let base = device_bytes().0;
     let mut mirror = frontier_tree();
     let mut gpu = GpuFluidTree::new(&mirror).unwrap();
     gpu.step(0.175).unwrap();
     let (got, want) = (held(base), estimate(&mirror) + table);
-    println!("GR35 in-core at the start: {got} bytes held, estimate {want} ({:+} bytes)", got as i64 - want as i64);
-    assert!(got.abs_diff(want) < 20_000, "in-core at the start: {got} bytes held, estimate {want}");
+    println!("GR35 without RAM expansion, at the start: {got} bytes held, estimate {want} ({:+} bytes)", got as i64 - want as i64);
+    assert!(got.abs_diff(want) < 20_000, "without RAM expansion, at the start: {got} bytes held, estimate {want}");
     let mut step = 0;
     while mirror.tree.levels[2].len() > 1 {
         RefinedFluidStepper::follow(&mut gpu, &mut mirror, 2, FollowTarget::Punctures(&chains_meet(step))).unwrap();
@@ -2335,25 +2339,25 @@ fn fluid_memory_is_the_allocations() {
     }
     gpu.step(0.175).unwrap();
     let (got, want) = (held(base), estimate(&mirror) + table);
-    println!("GR35 in-core after the merger ({}³): {got} bytes held, estimate {want} ({:+} bytes)", mirror.tree.levels[2][0].grid.n(), got as i64 - want as i64);
-    assert!(got.abs_diff(want) < 20_000, "in-core after the merger: {got} bytes held, estimate {want}");
+    println!("GR35 without RAM expansion, after the merger ({}³): {got} bytes held, estimate {want} ({:+} bytes)", mirror.tree.levels[2][0].grid.n(), got as i64 - want as i64);
+    assert!(got.abs_diff(want) < 20_000, "without RAM expansion, after the merger: {got} bytes held, estimate {want}");
     drop(gpu);
-    // out of core with a mixed plan: the peak within the plan's estimate (and the table)
+    // with RAM expansion and a mixed plan: the peak within the plan's estimate (and the table)
     let mirror = frontier_tree();
     let (bytes, shared) = residency::fluid_bytes(&GpuFluidTree::layout(&mirror), &ph);
     let (_, mixed) = tiers::test_budgets(&bytes, shared);
     let base = device_bytes().0;
     reset_device_peak();
-    let mut gpu = GpuFluidTree::with_memory(&mirror, GpuMemory { out_of_core: true, budget: Some(mixed) }).unwrap();
+    let mut gpu = GpuFluidTree::with_memory(&mirror, GpuMemory { ram_expansion: true, budget: Some(mixed) }).unwrap();
     for _ in 0..2 {
         gpu.step(0.175).unwrap();
     }
     let peak = device_bytes().1 - base;
     let plan = gpu.plan().unwrap();
-    println!("GR35 out of core, mixed plan: peak {peak} bytes, the plan's estimate {} with the table {table}; {}", plan.device_bytes, plan.describe());
+    println!("GR35 with RAM expansion, mixed plan: peak {peak} bytes, the plan's estimate {} with the table {table}; {}", plan.device_bytes, plan.describe());
     // (a box is made with its state on the card before it goes to the pool or the host: one box's state more, for a
     // moment, when boxes are made)
     let state = GpuFluidTree::layout(&mirror).iter().flatten().map(|b| NF * b.0.pow(3)).max().unwrap() as u64 * 8;
-    assert!(peak <= plan.device_bytes + table + state, "out of core: peak {peak} bytes over the plan's {} (one box's state {state})", plan.device_bytes);
+    assert!(peak <= plan.device_bytes + table + state, "with RAM expansion: peak {peak} bytes over the plan's {} (one box's state {state})", plan.device_bytes);
     assert_eq!(gpu.tier_stats().unwrap().over, 0);
 }

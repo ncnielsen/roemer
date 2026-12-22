@@ -46,15 +46,15 @@ fn two_stars_with_chains_from_a_run_file() {
     let g = describe(&crate::run::runfile::parse(&TWO_STARS.replace("cowling = true", "cowling = true\ndevice = \"gpu\"")).unwrap());
     println!("{g}");
     assert!(!d.contains("on the GPU") && g.contains("on the GPU about 0.51 GB of its memory at the start (0.11 GB of buffers, 0.40 GB the driver's context), 0.54 GB after the stars' finest boxes merge into one of 41³"), "{g}");
-    // out of core (roadmap 0.10, format 3's [device]): `check` gives the plan at the start and after the merger, here
+    // with RAM expansion (roadmap 0.10, format 3's [device]): `check` gives the plan at the start and after the merger, here
     // for a budget too small even for streaming every box, and for the card `check` assumes
     let f3 = crate::run::runfile::upgrade::upgrade_2_to_3(&TWO_STARS.replace("cowling = true", "cowling = true\ndevice = \"gpu\"")).unwrap().text;
-    let ooc = |keys: &str| describe(&crate::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nout_of_core = \"auto\"{keys}"))).unwrap());
-    let o = ooc("\nmemory_budget_gb = 0.03");
+    let expanded = |keys: &str| describe(&crate::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nram_expansion = \"auto\"{keys}"))).unwrap());
+    let o = expanded("\nmemory_budget_gb = 0.03");
     println!("{o}");
-    assert!(o.contains("at the start out-of-core: levels 1–2 in host memory") && o.contains("more than the budget") && o.contains("after the merger out-of-core:") && o.contains("planned for the run file's memory_budget_gb"), "{o}");
-    let fits = ooc("");
-    assert!(fits.contains("at the start out-of-core: every box on the card, the work arrays pooled") && fits.contains("planned for a 24 GB card"), "{fits}");
+    assert!(o.contains("at the start with RAM expansion: levels 1–2 in host memory") && o.contains("more than the budget") && o.contains("after the merger with RAM expansion:") && o.contains("planned for the run file's memory_budget_gb"), "{o}");
+    let fits = expanded("");
+    assert!(fits.contains("at the start with RAM expansion: every box on the card, the work arrays pooled") && fits.contains("planned for a 24 GB card"), "{fits}");
     let ft = build_fluid_tree(&rf).unwrap();
     assert_eq!(ft.tree.levels.iter().map(|l| l.len()).collect::<Vec<_>>(), [1, 2]);
     assert_eq!(ft.tree.levels[1][0].origin, [-10.0, 0.0, 0.0]);

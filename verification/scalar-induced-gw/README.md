@@ -2,7 +2,7 @@
 
 Reproduction of Ning, Zeng, Cai & Wang 2026 (Letter arXiv:2612.13329, companion arXiv:2612.13345) with the
 `cosmology` module (guide chapter "Cosmology"). Run files in `runs/`: the papers' production parameters (SM Eq. S17)
-at N = 256 (in core on a 24 GB card, 15.7 GB) and N = 512 (121 GB on the GPU: an H200).
+at N = 256 (15.7 GB, on a 24 GB card) and N = 512 (121 GB on the GPU: an H200).
 
     roemer check runs/sigw_n256_a1e-6.toml
     roemer run --out results runs/sigw_n256_a1e-6.toml

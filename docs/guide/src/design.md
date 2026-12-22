@@ -59,14 +59,14 @@ The software is split into these crates:
 
 ```
 roemer                         the program (and its library, main_with): run files, testbeds, extensions
-numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), out-of-core
+numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), RAM expansion
 numerical-relativity-cluster   `roemer cluster`: many run files across machines (a coordinator and workers over SSH)
 numerical-relativity           grids, Z4c, matter, initial data, measurements, Simulation
 research/<name>                research projects, each its own crate on top of the software (an Extension if it has its own run files)
 verification/<name>            reproductions of published papers (run files, results, tools)
 ```
 
-Inside, the central idea is that a simulation is an **Evolver** (a system on a backend: CPU or GPU, in-core or out-of-core,
+Inside, the central idea is that a simulation is an **Evolver** (a system on a backend: CPU or GPU, without or with RAM expansion,
 Z4c or the linear code) advanced in time, with **Observers** measuring it and checkpoints that
 make it resumable. See [Using the library](library.md).
 

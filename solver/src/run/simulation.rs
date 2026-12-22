@@ -11,7 +11,7 @@
 //! sim.run(|line| println!("{line}")).unwrap();
 //! ```
 //!
-//! The GPU evolvers (in-core and out-of-core) live in `numerical-relativity-gpu` and
+//! The GPU evolvers (without and with RAM expansion) live in `numerical-relativity-gpu` and
 //! implement the same trait.
 
 use crate::spacetime::linear::{linear_step_rk4, z4c_image, GravitySource, LinearConfig, LinearGrid, OFF_B, OFF_E};
