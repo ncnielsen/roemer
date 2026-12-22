@@ -23,12 +23,12 @@ zero by a smooth step, a window, not data. The black holes are dark spheres at t
 with the mean coordinate radius of their apparent horizons (about 0.45 M: small dots at this scale); from the
 first common horizon on (t = 162 for R1), one sphere with its radius. The run finds the horizon of puncture 1
 only (the binary is equal-mass and symmetric), so both holes are drawn with that radius (see --closeup for which
-horizons are used). The camera turns slowly (--spin degrees over the film).
+horizons are used). The camera turns slowly (--spin degrees over the visualisation).
 
 The honest caveat: the height is the wave signal r Re Psi4 (one polarisation, in the simulation's coordinates),
 not a shape of space. Space is not a rubber sheet with this shape; the surface is a graph of a number.
 
-The junk radiation of the initial data has left r < 60 by t = 70-80; the film starts at t = 90 (late inspiral)
+The junk radiation of the initial data has left r < 60 by t = 70-80; the visualisation starts at t = 90 (late inspiral)
 and runs through the merger (t = 160) and the ringdown to the end of the run. It fades in and out over half a second, so
 that it loops.
 
@@ -262,7 +262,7 @@ def main():
     p.add_argument("--points", type=int, help="points across the sampled square (default 481; close-up 241)")
     p.add_argument("--width", type=int, default=960)
     p.add_argument("--fps", type=int, help="frames per second (default 18; close-up 20)")
-    p.add_argument("--spin", type=float, help="degrees the camera turns over the film (default 50; close-up 60)")
+    p.add_argument("--spin", type=float, help="degrees the camera turns over the visualisation (default 50; close-up 60)")
     p.add_argument("--cmap", help="colour map (default RdBu_r; close-up 'closeup', pale wells to dark slate)")
     p.add_argument("--elevation", type=float, help="camera angle above the plane (degrees; default 34; close-up 30)")
     p.add_argument("--poster-only", action="store_true")

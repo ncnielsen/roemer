@@ -165,7 +165,7 @@ code units, M☉c² = 1.787 × 10⁵⁴ erg (`mhd::ENERGY_UNIT_ERG`); Wen et al.
 as the star is resolved.
 
 The `fields` observer writes the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells'
-∇·B̃), averaged to the points as the fluid's fields ([Output reference](outputs.md#3d-output-and-films-the-fields-observer));
+∇·B̃), averaged to the points as the fluid's fields ([Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer));
 asking for them without `mhd = true` is refused. `mhd = true` needs stars (`tov`, `stars`, `lorene`, `fuka`) and the HLLE Riemann solver (HLLC
 remains for hydrodynamics); it runs on the processor and, with `[device] kind = "gpu"`, on the card. A one-level `tov` run with `mhd = true` runs on
 the cell-centred fluid (one box) instead of the vertex-centred one, so its hydrodynamics differs from the one-level

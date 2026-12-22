@@ -90,9 +90,9 @@ grid ourselves. The ratios at 10⁻³ contain the same kind of error and are not
     cargo run --release -p numerical-relativity --example sigw_second_order -- 256 1 > second_order_n256.csv
     cargo run --release -p numerical-relativity --example sigw_compare -- RUN.h5 1e-6 second_order_n256.csv reference/fig_s2.csv
 
-## Film
+## Visualisation
 
-`tools/render_film.py` draws the plane z = L/2 of the film run `runs/sigw_n256_a1e-3_film.toml` (on branch
+`tools/render_film.py` draws the plane z = L/2 of the visualisation run `runs/sigw_n256_a1e-3_film.toml` (on branch
 `feat/cosmology-fields`: the judged run `sigw_n256_a1e-3_seed2.toml` with a `fields` observer, its spectra equal bit
 for bit): the density contrast δ left on a fixed scale (±0.25), the wave component h_xy^TT right, and below them the
 spectrum Ω_GW(k)/A_ζ² measured so far. The waves' r.m.s. falls by about 14 from k⋆τ ≈ 6 to the end, so the scale

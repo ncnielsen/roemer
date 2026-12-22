@@ -1,5 +1,5 @@
 //! The `fields` observer of a cosmological run: the density contrast, the gravitational waves and the
-//! gauge quantities on the periodic box or on a plane of it, as XDMF + HDF5 files for films
+//! gauge quantities on the periodic box or on a plane of it, as XDMF + HDF5 files for visualisations
 //! ([`crate::analysis::fields_output`], whose files, keys and plane it shares).
 //!
 //! The density contrast is δ = ρ/⟨ρ⟩_V − 1, ρ the fluid's rest-frame energy density and ⟨ρ⟩_V its proper-volume

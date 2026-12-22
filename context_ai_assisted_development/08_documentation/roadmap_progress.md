@@ -1016,6 +1016,8 @@ plan (`data/versions.json` in the website repository is the source; keep both in
       4090, with values of the older outputs (12/13 Dec, 0.4.0 code) as `proposed`. Plumbing proven on a tiny CPU run
       (test `plumbing_on_a_tiny_cpu_run`).*
 ## Log
+- 2026-12-22 10:27: frontier G2 stage B done: 18.03 ms (mark 17.6 ± 0.5) after 6.65 orbits (mark < 6.5): G2 still fails, narrowly; the coarse grid explains most of the late merger (verification/frontier-bns/results/g2_stageB). Rental $22.74, pod deleted, balance $748.37.
+- 2026-12-22 06:40: frontier B2 on a rented secure H100 (RunPod pod pzviq17bk1pmae, $4.39/h, started 05:14 local); 12.1 s per unit; the Author raised the limit from $20 to $25 (automatic stop moved to 10:44 local).
 - 2026-12-21 19:45: 0.12.0 PUBLISHED (crates.io six, PyPI two, tag v0.12.0 955035e, website). Release checks: GPU suite 113/113, golden 19/19, integration 17/17, suite 740+136. The live verification pages checked (D51). Tag CI's Clippy job will report the approx_constant lint in a CCE test (fixed on main).
 - 2026-12-21 15:14: the Author pre-approves deploying the three verification films (scalar-Gauss-Bonnet hole, Proca star, boson star) to the website when they are ready, and the website's verdict fix.
 - 2026-12-21 14:28: D49 (the Author): the website's menu, nine items, 'Independent Verification' with one subpage per piece of physics, 'Scalability and performance' with the Supported GPUs table.

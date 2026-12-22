@@ -296,7 +296,9 @@ impl VacObserver {
         // 3 total masses) of each other: a common horizon forms well inside that, and a failing search is expensive
         let sep = tracked.iter().flat_map(|a| tracked.iter().map(move |b| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt())).fold(0.0f64, f64::max);
         let near = sep <= key_f64(o, "max_separation", 3.0 * v.total_mass);
-        let common = !o.keys.contains_key("puncture") && tracked.len() >= 2;
+        // (tracked stars without punctures, boson stars, have no total mass to size those ellipsoids: one search from
+        // `r0` at the grid's centre, or at a star with the key `puncture`)
+        let common = !o.keys.contains_key("puncture") && tracked.len() >= 2 && v.total_mass > 0.0;
         // ... and after a failed search only once they have come closer (CommonSearch)
         if common && !(near && self.st.search.due(sep)) {
             let mut row = vec![f64::NAN; 17];
@@ -700,3 +702,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "star_horizon_tests.rs"]
+mod star_horizon_tests;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Film: the same unstable star collapsing (left) and migrating (right), side by side on one clock (Study 2).
+"""Visualisation: the same unstable star collapsing (left) and migrating (right), side by side on one clock (Study 2).
 
     python3 verification/unstable-star-collapse/tools/render_pair_film.py COLLAPSE_fields.xmf MIGRATION_fields.xmf OUT
         [--extent 13] [--every 2] [--end 400] [--rho-min 1e-6] [--rho-max 2e-2] [--pixels 1000] [--fps 16]

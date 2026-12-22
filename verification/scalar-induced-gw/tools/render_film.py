@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Film of the scalar-induced gravitational waves: density contrast and one wave component in a slice (Study 6).
+"""Visualisation of the scalar-induced gravitational waves: density contrast and one wave component in a slice (Study 6).
 
     python3 verification/scalar-induced-gw/tools/render_film.py OUT RUN.h5 [--fields DIR] [--at 6.3] [--stills T ...]
 
@@ -7,7 +7,7 @@ RUN.h5: the output file of runs/sigw_n256_a1e-3_film.toml (the run of sigw_n256_
 observer and nothing else changed). DIR: its per-output planes NNNNNN.h5, by default RUN_fields/ beside RUN.h5.
 
 Layout, 960 × 1036 pixels:
-  left:   the density contrast δ in the plane z = L/2, one colour scale for the whole film (±0.25; berlin);
+  left:   the density contrast δ in the plane z = L/2, one colour scale for the whole visualisation (±0.25; berlin);
   right:  the transverse-traceless wave component h_xy^TT in the same plane (vanimo). Its colour scale follows the
           waves down: in this run the plane's r.m.s. peaks near k⋆τ ≈ 6 and then falls, while the box expands, by a
           factor of about 14 to the end. A fixed scale would leave the second half nearly blank, so the scale is the
@@ -21,7 +21,7 @@ wavelength at the peak of the density waves' spectrum. Clock: conformal time k�
 k⋆τ = 40π) and the scale factor a (volume average, `flrw` series, a = 1 at the start).
 
 No picture is interpolated in time: each output (every τ = 0.0314, k⋆τ = 0.63) is shown for --hold ticks of a
-24-a-second film, the first --slow outputs for --hold-start ticks. A wave at the spectrum's peak (k = 2k⋆/√3)
+24-a-second visualisation, the first --slow outputs for --hold-start ticks. A wave at the spectrum's peak (k = 2k⋆/√3)
 has a period of about nine outputs; much shorter waves are sampled too seldom to follow.
 
 Writes OUT.mp4 (H.264, yuv420p, faststart, no audio), OUT.webm (VP9), OUT_poster.png/.webp at time --at (τ).
@@ -113,7 +113,7 @@ def main():
     p.add_argument("--hold-start", type=int, default=8)
     p.add_argument("--slow", type=int, default=8, help="outputs at the start shown for --hold-start ticks")
     p.add_argument("--hold-end", type=float, default=2.5, help="seconds the last picture is held")
-    p.add_argument("--crf", type=int, nargs=2, default=[27, 41], help="quality of the H.264 and VP9 films")
+    p.add_argument("--crf", type=int, nargs=2, default=[27, 41], help="quality of the H.264 and VP9 videos")
     p.add_argument("--threads", type=int, default=4)
     a = p.parse_args()
 

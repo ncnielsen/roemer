@@ -238,7 +238,7 @@ pub(crate) fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs
         out.declare(&o.kind, cols);
         slots.push(ObserverSlot { kind: o.kind.clone(), series: o.kind.clone(), every: o.every, next: 0.0, layout: SlotLayout::Next, obs });
     }
-    // the films' planes: series `fields`, or `fields_1`, `fields_2`, … when there are several
+    // the visualisations' planes: series `fields`, or `fields_1`, `fields_2`, … when there are several
     for (i, o) in rf.fields.iter().enumerate() {
         let series = if rf.fields.len() == 1 { "fields".to_string() } else { format!("fields_{}", i + 1) };
         let f = super::fields::Fields::new(o, rf.levels, &series, name, out_dir)?;

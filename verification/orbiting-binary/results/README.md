@@ -5,7 +5,7 @@ al. 2008 (Phys. Rev. D 77, 024027, Sec. VI.A): Bowen–York punctures m = 0.483 
 0.505, E_ADM = 0.996). 7 levels, outer boundary 80, one chain of boxes per black hole from level 5; finest spacing
 M/32, M/38, M/48. Initial data solved level by level (the fix of 13 Dec, evening; the runs before it are kept on the GPU
 machine as `*_before_byfix`). Coarse on the RTX 4090 next to production (6728 s), the finer two on rented H100s (5313 s,
-10124 s). M = M₁ + M₂ = 1.01. The website's orbiting-binary page (Independent Verification, verification/orbiting-binary) presents these results.
+10124 s). M = M₁ + M₂ = 1.01. The website's orbiting-binary page (Verification, verification/orbiting-binary) presents these results.
 
 | | M/32 | M/38 | M/48 | converged | reference |
 |---|---|---|---|---|---|

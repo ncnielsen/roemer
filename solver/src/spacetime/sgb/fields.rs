@@ -1,5 +1,5 @@
 //! The `fields` observer of a scalar–Gauss–Bonnet run: the scalar φ and the lapse on the boxes, on a plane or the
-//! whole box, as XDMF + HDF5 files for films ([`crate::analysis::fields_output`], whose files and keys it shares:
+//! whole box, as XDMF + HDF5 files for visualisations ([`crate::analysis::fields_output`], whose files and keys it shares:
 //! `fields`, `levels`, `stride`, `precision`, `plane`, `plane_at`).
 //!
 //! `phi` is the evolved scalar, `alpha` the lapse of g_ab (α² = β_i β^i − g_tt). Excised points are written as NaN.
