@@ -363,6 +363,26 @@ The minutes are estimates (the 4090's speeds are known, the kernels' compile tim
 
 If a mark is missed, the work stops there.
 
+### 4f. S6: design and pass marks, fixed before the first run (22 December)
+
+**Kept points as bricks.** A box that moves by whole parent cells shifts by an even number of points, so the part of a block that was in the box before is at most 8 bricks of old blocks. Each is one launch, straight from the old block to the new one on the same card;
+between cards it is packed, sent and unpacked as a dense brick. No list of points, and no mail for what stays on its card.
+
+**Lean memory.** What lives longer than a level's own step, per block: the state, and for a box with children the state one step ago (it is also the step's start state, so no copy is made). The other Runge–Kutta arrays exist once per card, as large as the largest level needs: one stage array and
+the sum of the right-hand sides (own points only), and a second stage array for boxes without children. The mail exists once per card too, since every exchange empties it at once. The parent's three states stay as patches at the box's edge.
+
+**Leaner downloads.** The time histories come to the processor only for a checkpoint, a merge or a regrid. Tracking fetches the shift round each puncture, not of every box. (Fetching only the levels an observer reads needs the finiteness check on the card; page-locked memory needs a card to show a gain. Neither is done here.)
+
+| Mark | Test |
+|---|---|
+| S6-a, moves | GM5 to GM8 identical as before. R1's three merged boxes (97³) moved by one parent cell on 1, 2 and 4 cards: no kept point in a list; at most 8 bricks per block; bytes between cards exactly the points whose card changes. A brick left out must change values (GM8). **The processor's part of the move** (lists, uploads, launches issued; the emulated kernels not counted), on one laptop thread: at most 0.2 s, which is the 2 % of a coarse step on the 4090. The time on the card is left to S8a |
+| S6-b, memory | the bytes the emulator counts on each card against the estimate `roemer check` prints: within **2 %**, for layout W, R1 at M/32 at the start and merged, on 1, 2 and 3 cards. The peak while boxes move: at most 5 % above the estimate |
+| S6-c | layout B with every level merged: at most **40 GB** by that estimate, all cards together, on 1, 2 and 4 cards |
+| S6-d, downloads | the golden digests as in S5; the time histories fetched only at checkpoints, merges and regrids; per step and puncture at most 1000 points of the shift. The shift of all other points set to NaN on the processor: the run must not notice |
+| Everything again | GM1 to GM8 and their whole matrices identical; `multi`'s short tests under 3 minutes with 4 threads; at the end the whole emulated suite and all golden runs |
+
+If a mark is missed, the work stops there.
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.
