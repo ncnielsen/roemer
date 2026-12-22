@@ -1,0 +1,252 @@
+# Plan: one run on several GPUs in one machine (D50, D55)
+
+Written 22 December 2026, on `feat/multi-gpu` from `release/0.13` (1f36868). A design; nothing is implemented. The first use is
+the performance numbers at 0.004 M due in January 2027.
+
+How numbers are marked: **[measured]** from the repository's records, **[published]** with a source, **[model]** from
+`plan_multi_gpu_model.py` (next to this file), **[assumed]** to be measured in the step named.
+
+## In short
+
+- **Every level must be spread over all cards.** Levels run one after another (Berger–Oliger), so handing whole boxes to cards
+  gains at most 1.56× on the R1 binary before the boxes merge and nothing (1.0×) afterwards, on any number of cards. Boxes are therefore cut into blocks.
+- **Block size about 48 points per side** (32 at the least, 64 or more on large grids). At 16 the launches alone cost about 70 % on an H100.
+- **0.004 M does not need several cards** if it means the finest spacing: three more levels on R1 run on one RTX 4090 in about
+  6 h. If it means 0.004 M everywhere R1 has M/32 (R1 refined 8 times), it needs 1.6–3 TB of card memory and about $2,100–2,300: not reasonable.
+- Several cards pay from M/64 upwards: about 3.6–3.7× on four RTX 4090s, 7.3× on eight [model]. Small runs (R1 at M/32) do not scale.
+
+## 1. Facts found
+
+### What is on the card
+- A vacuum tree is `GpuRefinedTree` (`gpu/src/refine_tree.rs:50`), one `GBox` (`:35`) per box, all on one stream; each box is a cube in one `GpuZ4c` (`gpu/src/lib.rs:733`).
+- Buffers per box, in fields of its own size: state `u`, stage buffer `r`, `y0`, `acc` (`lib.rs:745-751`), `old`, `new` (`refine_tree.rs:38-39`); `older`
+  has the **parent's** size, once per child (`:41`); one more double per point for the NewRad weights `w`, allocated for every box though only level 0 uses it (`lib.rs:917`).
+  With 22 fields and parents about as large as their children: 7 × 22 + 1 = 155 doubles, **1240 bytes per point** (counted from the code, not measured on a card).
+- The guide's "about 1 kB per point" (`docs/guide/src/gpu.md`) is a uniform grid. `roemer check`'s figure for vacuum runs is the processor's memory (`runner.rs:615`), not the card's.
+- The out-of-core tiers (`gpu/src/tiers.rs`, `solver/src/run/residency.rs`) already know that work arrays live for one step and windows for one parent step, and pool
+  them. Only the fluid tree uses them; vacuum trees do not take the key (`gpu.md:118`).
+
+### Which kernels need which neighbours
+
+| Kernel | Reads | Reach |
+|---|---|---|
+| `z4c_rk4_interior` (`z4c.cu:1159`) | stage state; `y0`, `acc` at the point | 3: dissipation (`:733`), upwind advection (`:70`); mixed derivatives ±2, ±2 (`:53`), so edges of the halo are needed, corners are not |
+| `z4c_rk4_band`, level 0 only (`:1188`) | one-sided stencils up to 4 inwards (`d1_axis`, `:775`); with NewRad the interior right-hand side at the clamped neighbour (`face`, `:1147`) | within 4 points of the face |
+| `rf_fill_band` (`refine.cu:29`) | parent's `old`, `new`, `older`, 4³ points each | parent points round the child's 3-point band |
+| `rf_restrict` (`refine.cu:55`) | child's points at even indices, 6 from its faces (`mesh/refinement.rs:21`) | plain copy, one source per parent point |
+| `rf_shift` (`refine.cu:74`) | the box's old state shifted by 2·c points; new layers 4³ from the parent | whole box |
+
+- `z4c_rhs_point` (`z4c.cu:643`) already takes an x-offset and global indices (written for the slabs of `OutOfCoreZ4c`, `lib.rs:1319`, halo 3, `:1215`). y and z extents are still the box's `n`.
+- Coordinates come from the global index and `n` (matter and the outer boundary): they must stay global in a block.
+- `d2` recognises "same axis" by equal strides (`z4c.cu:55`). A block with its halo is at least 7 wide, so strides never coincide; an assertion belongs there.
+- The kernels of `z4c.cu` and `refine.cu` use only + − × ÷, square root and absolute value: the same bits on every card that passed the survey. (The table equation of state uses exp and log.)
+
+### Structure of a step
+- Recursive (`advance`, `refine_tree.rs:285`): copy `old`; four RK stages, the band filled from the parent after each (`:269-281`); copy `new`; each child takes two half steps, then is
+  restricted into its parent (`:303-312`). A child reads the parent's `old/new/older`, never its live `u`. So **siblings are independent** (they are run in turn today), and
+  **levels are strictly sequential**: a parent waits for its children, children for their parent's step.
+- The time step is fixed, `courant × spacing` (`vacuum_tree.rs:661`). There is **no global reduction on the card** in a vacuum run.
+- Boxes of a level never overlap; two that would become one cube (`refinement_tree.rs:561`): R1's pairs of 45³ become one 97³, 5 times the points [model of `merge`].
+- Moving boxes: on the card (`follow`, `refine_tree.rs:181`), except when boxes merge. Merging and regridding go through the processor (`:183`, `runner.rs:1063`); the new boxes are made while the old ones still exist.
+
+### On the processor
+- Horizon finder, constraints, ADM, waves, 3D output, checkpoints: all from the processor's tree. Every output downloads **the whole tree and every `older`** (`download_into`, `refine_tree.rs:233`).
+- After every coarse step the shift of every box is downloaded to move two punctures (`download_shift`, `:403`).
+- Checkpoint sections: `run/systems/tree.rs:17`, whole boxes; `[device]` is outside the identity (`identity.rs:16`), so a run may resume on another device.
+
+### Devices
+- Only device 0 is ever opened (`Gpu::new`, `lib.rs:179`; 8 call sites outside the tests).
+- CUDA: `cudarc` 0.19.10 copies between contexts with `cuMemcpyPeerAsync` and waits for the source stream (`driver/safe/core.rs:1750`). The driver goes through host memory when the cards have no direct path.
+- HIP (`gpu/src/hip.rs`): one stream, `new_stream` returns the same one (`:171`), events do nothing (`:458`), host copies block (`:428-444`), and `hipSetDevice` is called only when a
+  context is made (`:150`): with two contexts, allocations would land on the last one opened.
+- Emulator (`gpu/src/emulate.rs`): the ordinal is ignored (`:43`), any kernel can read any buffer, one global list of pending copies (`:93`).
+
+### Speeds
+- GP4 (right-hand side, 149³): RTX 4090 13.3, H100 SXM 4.6, A100 8.8 ns per point [measured, `gpu/devices.json`, `benchmarks/results/gpu_devices/`]. A whole fused RK4 step on the 4090: 185 ms, 14.0 ns per point and stage [measured, roadmap 3v-d].
+- **In a tree the 4090 needs 22.5 ns per point and stage**, 1.6 times GP4's figure. From R1 in the release test (`benchmarks/regression/logs/release_0.12.0.log`): 6.6, 8.6, 14.2, 21.2 s per M with 0, 1, 2, 3 merged levels; the model gives 6.2, 8.6, 13.0, 21.6, and 3021 s of evolution against
+  3043 s measured. A second check, the M/48 BSSN run on the 4090 (13 718 s): 18.2 ns. Band filling should explain 15–35 %; the rest is not explained. It is worth a profile before anything is rented (S0).
+- H100: 3149 s (M/48) and 1381 s (M/38) of evolution give about 4.4–5.5 ns per point and stage; 5.2 is used. (Those runs used an older, smaller merged box; the range covers it.)
+- 45³ boxes cost no more per point than 97³ boxes on the 4090 (the first row of the calibration): small kernels are not visibly slower at that size.
+- **Launch overhead has never been measured here.** What exists: R1's evolution keeps the card at a median of 100 % and a mean of 90 % busy (roadmap 3v-c, closed for that reason). Published for empty kernels: about 3–7 µs
+  ([forum](https://forums.developer.nvidia.com/t/cost-of-launching-a-kernel-function/18347/17)). 5 µs is assumed (S0).
+- Downloads for observers: 289 s for 250 outputs of R1, about 1.2 GB/s: ordinary memory and transposing on the processor, far below PCIe.
+
+## 2. The design
+
+### Blocks
+
+| | Whole boxes to cards | Boxes cut into blocks |
+|---|---|---|
+| R1, best speed-up on any number of cards [model] | 1.56, 1.28, 1.10, **1.00** (0–3 merged levels) | limited by overheads only |
+| Memory | the largest box must fit one card | spread |
+| New code | little | halo exchange, kernels with offsets |
+
+**Decision: boxes cut into blocks; a small box is one block.** Siblings run at the same time, which is the part of the first column worth keeping.
+
+- A block is a brick of a box. Each axis is cut into `k = max(1, round(n / b))` nearly equal pieces, `b` = target size. Every block keeps 3 halo points on each side; no block is thinner than 8 points (this keeps the outer boundary's
+  stencils and its clamped neighbour inside the block that owns the band point).
+- Cuts are fixed in the **box**, not in space. When a box moves, its blocks move with it; when boxes merge or a regrid changes them, the level's list of blocks is made again. See question 2.
+- **Block size.** Cost per block and stage [model: 22.5 and 5.2 ns per point; three launches of 5 µs, assumed]:
+
+| b | RTX 4090: stage, launches | H100: stage, launches | halo copies on one card (4090, H100) | memory with halo |
+|---|---|---|---|---|
+| 16 | 92 µs, 16 % | 21 µs, **70 %** | 3 %, 4 % | 2.60× |
+| 24 | 311 µs, 5 % | 72 µs, 21 % | 2 %, 3 % | 1.95× |
+| 32 | 737 µs, 2 % | 170 µs, 9 % | 1 %, 2 % | 1.67× |
+| **48** | 2.5 ms, 0.6 % | 575 µs, 2.6 % | 1 %, 1 % | 1.42× |
+| 64 | 5.9 ms, 0.3 % | 1.4 ms, 1 % | 1 %, 1 % | 1.31× |
+| 96 | 20 ms, 0.1 % | 4.6 ms, 0.3 % | < 1 % | 1.20× |
+
+- So D50's "many blocks, a queue for each card" has a price, and it sets a limit. In R1 the levels are 81³ to 97³: at 48 points that is **8 blocks per level**, not hundreds. "Far more blocks than cards" holds for the run as a whole,
+  and per level only on large grids (193³: 64 blocks). The default is `b` = 48, reduced to 32 only when a level would have fewer blocks than cards.
+- 27 blocks (3 per axis) on 8 cards means 4 on the fullest against 3.4 on average: 19 % lost. The choice of `k` therefore looks at the number of cards: the planner takes the `k` with the smallest predicted time (the table's formula).
+- If S0 shows launches cost more than 5 % at 48, equal blocks of a level go into **one launch** (the thread index gives block and point). The arithmetic does not change. It is not built in advance.
+
+### Halo: per stage, not per step
+A halo of 12 once per step saves messages but computes the halo again: 1.74× the work at b = 48, 1.52× at 64, 1.32× at 96. A halo of 3 before each stage costs no work, and the volume sent is the same. **Decision: 3 points, exchanged after each of the four stages.**
+(D50 says "every step"; this is every stage of it.)
+
+### Ownership, and why the bits are the same
+1. Every point has exactly one owner. Halo points are copies and are never computed.
+2. The owner runs the present arithmetic, statement for statement, with the global index and the box's `n`. Only the address of a value changes, so the inputs of every operation are the same bits.
+3. No operation sums over blocks: the update is local, restriction and moves copy one source, interpolation reads 4³ parent points in the present order from a copied patch.
+4. Order between launches is set by data only: stage → band filling → halo copies → next stage; events hold it across cards. Which card ran first cannot enter a value.
+
+Consequently the result does not depend on the number of cards, the block size or the assignment. What could break it: a stale or missing halo, a missing event, a wrong global index. The tests aim at these (section 4).
+Fluids will add one case: refluxing sums over faces, so its order must be fixed by index. That belongs to the later fluid step.
+
+### Copies
+- **One copy plan** per level: a list of (source block, box of points, target block, box), found by intersecting index boxes. Halos, parent patches, restriction and moving boxes are all such lists. Everything for one pair of cards goes in one message: pack kernel, copy, unpack kernel.
+- **Parent patches.** Each block that touches its box's band holds the parent points its interpolation reads. They are sent once per parent step (`old`, `new`) instead of keeping whole copies; `older` is the previous `old`, kept whole by the parent, because a box that moves within its parent reads other points of it.
+- **Between cards:** the interface is "copy from card a to card b"; the driver chooses the path. GeForce cards of the 40 series have no direct path ([published](https://www.tomshardware.com/uk/news/nvidia-confirms-geforce-cards-lack-p2p-support)): the driver stages through host memory. Measured on RTX 4090s, PCIe 4 x16:
+  22 GB/s one way, 31 GB/s both ways together ([published](https://forums.developer.nvidia.com/t/low-p2p-gpu-bandwidth-performance-between-geforce-gpus/308334)), so **15 GB/s each way** in the model. H100 SXM: NVLink 900 GB/s in all directions together ([published](https://www.nvidia.com/en-us/data-center/h100/)); 200 GB/s is assumed as usable.
+  Rented hosts may have x8 slots: the program measures the bandwidth at the start and logs it.
+
+| Merged box | Halo per card and stage, one way: 2, 4, 8 cards | Time at 15 GB/s | Stage per card, 4090: 2, 4, 8 | H100 |
+|---|---|---|---|---|
+| 97³ (M/32) | 5.6, 5.9, 4.7 MB | 0.3–0.4 ms | 10.3, 5.1, 2.6 ms | 2.4, 1.2, 0.6 ms |
+| 193³ (M/64) | 21, 22, 17 MB | 1.1–1.4 ms | 81, 40, 20 ms | 19, 9.4, 4.7 ms |
+| 289³ (M/96) | 46, 47, 36 MB | 2.4–3.1 ms | 272, 136, 68 ms | 63, 31, 16 ms |
+
+  Through host memory is good enough on 4090s. On H100s without NVLink at 97³ and 8 cards the copy takes over half the stage, so it must overlap.
+
+### Queues and assignment
+- **A card's queue is its CUDA stream:** one processor thread issues all launches in a fixed order, the streams run them. No scheduler, and the order can be read in one place. If issuing falls behind (possible with 8 H100s on small grids: about 80 launches per stage, 0.4 ms), one thread per card issues its own part.
+- **Overlap:** in each queue, blocks that border another card come first; their halos travel on a second stream while the inner blocks run. This is where cutting into blocks pays.
+- **Assignment, static first:** per level, blocks sorted along a space-filling curve and cut into one contiguous part per card, weighted by points (and by the card's measured speed if the cards differ). Balance is needed **per level**, since levels wait for each other; a balanced total is useless.
+- **Rebalancing later:** each card's time per level is measured with events; if a level is more than 10 % out of balance over 10 coarse steps, it is cut again at the start of a coarse step. No stealing of blocks within a step: a 48³ block with its halo is 27 MB, 1.8 ms to move against 2.5 ms to compute.
+- Vacuum blocks all cost the same per point, so static assignment should be enough for the numbers due in January. Rebalancing matters for unequal cards and for fluids.
+
+### Moving, merging, regridding
+Moves run on the cards from the copy plan (kept points from the old blocks, new layers from parent patches). Merges and regrids go through the processor as now, but the old blocks are freed first, since the processor holds the state: this removes today's memory peak.
+
+### Observers and checkpoints
+- `RefinedStepper` stays the interface: `download_*` gathers blocks into the processor's tree, `upload_from` scatters. Observers and the checkpoint format do not change; a checkpoint resumes on any number of cards or on the processor.
+- Two present habits become the bottleneck once the evolution is fast, and are changed (S6): whole-tree downloads for every output (fetch only the levels an observer reads, `older` only for checkpoints, through pinned memory), and the shift of every box after every step (fetch the 4³ points round each puncture).
+
+### Run file and command line
+```toml
+[device]
+kind = "gpu"
+gpus = "all"          # or a number, or a list [0, 1]; default 1
+# block_points = 48   # for tests and tuning; default: chosen by the planner
+```
+`roemer run --gpus N` overrides it. Both are outside the checkpoint identity. `CUDA_VISIBLE_DEVICES` works as usual. `roemer check` prints blocks, cards and the memory per card. The default stays one card, so nobody's second card is taken without asking.
+
+### Errors
+- Fewer cards than asked for: an error naming what was found, never a quiet run on fewer. A run kind without support (fluids, generalized harmonic, sGB, cosmology) with `gpus` above 1: refused, with the reason.
+- Out of memory: the message names card, level and bytes. A card that fails ends the run; the last checkpoint stays, and the run can resume on the others.
+- Different card models: allowed for vacuum (exact arithmetic only), logged.
+
+### HIP and the emulator
+- **Emulator, the key to testing here:** `NR_EMULATE_DEVICES=k`; each buffer carries its card; **a kernel that gets another card's buffer panics**; copies between cards arrive late (only when an event or synchronisation orders them, as pinned copies do now); halos are filled with NaN before each exchange. A forgotten copy, event or index then fails in a test on the laptop.
+  It cannot show races between real streams, driver errors, or speed.
+- **HIP:** set the device before every call, real streams and events, `hipMemcpyPeerAsync`. Results first, overlap later. No machine with two AMD cards is at hand: it ships as untested, or waits.
+
+## 3. Performance model
+
+Script: `plan_multi_gpu_model.py`. For each phase of the merger it adds up points × steps × 4 stages × the measured tree speed, plus launches, copies on the card, halos (overlapped) and traffic between levels. **Assumed:** 5 µs per launch, 15 GB/s each way, perfect overlap, merges at R1's times (13, 138, 158 M; deeper levels at 162 M),
+the per-point speed unchanged by blocks, community prices per card as recorded in December ($0.34/h RTX 4090, $2.69/h H100; a secure H100 is $4.39/h). Multi-card offers were not looked up.
+
+### The R1 binary to t = 250 M
+Hours (speed-up of the evolution; the total includes the leaner observers of S6).
+
+| Finest spacing | Points, start → merged | Memory now → lean (merged) | Card | 1 | 2 | 4 | 8 |
+|---|---|---|---|---|---|---|---|
+| M/32 | 2.7 → 4.9 M | 6 → 3 GB | 4090 | 0.87 | 0.48 (1.9×) | 0.29 (3.2×) | 0.19 (5.1×) |
+| | | | H100, PCIe | 0.22 | 0.14 (1.7×) | 0.10 (2.9×) | 0.07 (4.6×) |
+| M/48 | 9.1 → 17.6 M | 22 → 12 GB | 4090 | 4.75 | 2.5 (1.9×) | 1.4 (3.6×) | 0.70 (7.1×) |
+| | | | H100, PCIe | 1.1 | 0.64 (1.8×) | 0.39 (3.1×) | 0.22 (6.1×) |
+| M/64 | 20.9 → 38.3 M | 47 → 26 GB | 4090 | 13.2* | 6.9 (1.9×) | 3.6 (3.7×) | 1.9 (7.3×) |
+| | | | H100, PCIe | 3.1 | 1.7 (1.9×) | 0.96 (3.4×) | 0.52 (6.6×) |
+| M/96 | 70 → 128 M | 159 → 87 GB | 4090 | 66* | 34* (2.0×) | 17.7 (3.8×) | 9.0 (7.5×) |
+| | | | H100, PCIe | 15.5* | 8.3 (1.9×) | 4.5 (3.5×) | 2.4 (7.0×) |
+
+\* does not fit that many cards, even lean (24 or 80 GB each). M/96 on four 4090s is about 22 GB per card lean: too tight to promise; use eight, or two or more H100s. It costs about $24 on 4090s and $45–51 on H100s. "Lean" is S6's layout.
+
+- With today's observers R1 at M/32 would stop near 3× on eight 4090s: 0.10 h of processor work does not shrink.
+- Without overlap: four 4090s at M/64 3.57× instead of 3.70×; eight H100s at M/32 3.3× instead of 4.6×.
+- These are upper estimates. If the real run reaches 80 % of them, the design is sound.
+
+### The 0.004 M target
+"Finest spacing 0.004 M" can mean very different runs. R1's run file looks for the individual horizons on level 6 because they outgrow the finest box (half-width 0.69 M), so a finest box of 0.09–0.17 M
+resolves the puncture, not the horizon.
+
+| Run, finest spacing 0.0039 M | What has 0.0039 M | Points (merged) | Memory now → lean | One card | Several cards |
+|---|---|---|---|---|---|
+| **A. Deep R1:** R1 at M/32 with 3 more levels, 250 M | half-width 0.09 M round each puncture | 3.2 → 7.6 M | 9 → 5 GB | 4090: 5.8 h, $0 on our own; H100 1.4 h, $4 | 4 × 4090 1.9 h (3.0×) |
+| **B. Balanced:** R1 at M/64 with 2 more levels, 250 M | half-width 0.17 M; M/64 at the horizons | 24 → 53 M | 65 → 35 GB | H100: 10.8 h, about $29 | 4 × 4090 12.6 h, $17; 4 × H100 3.2 h, $35; 8 × H100 1.7 h, $36 |
+| **C. Isolated hole, horizon covered:** 6 × 225³ + 3 × 353³, 5 M only | half-width 0.69 M | 200 M | 248 → 138 GB | does not fit | 4 × H100: 470 s per M, 0.66 h, $7; 8: 237 s per M |
+| **D. Binary, horizons covered**, needs a box size per level | half-width 0.69 M round each | 129 → 590 M | 732 → 536 GB | does not fit | to the merger (158 M) 8 × H100 13 h, $280; after it 38 h more, $820 |
+| **E. R1 refined 8 times** | everything R1 has at M/32 | 1.3 → 2.4 G | 3.0 → 1.6 TB | does not fit | 8 × H100 109 h, $2,300, and does not fit 640 GB |
+
+**Plainly:**
+- E is not reachable for reasonable money or on eight cards. D to the end is about $1,100: not reasonable either; its cost is the merged **cube** of 769³.
+- A and B are reachable **without** several cards. Four to eight cards make B 3.4 to 7 times quicker and give the scaling numbers.
+- C is the honest use of several cards for the numbers due in January: a grid no single card holds, with the horizon at 0.004 M, measured over a few M.
+- A performance measurement needs a few M per layout (before and after a merger), not a whole binary: B at two layouts over 5 M each takes about half an hour on one H100 or on four 4090s.
+
+## 4. Steps
+
+Agent time is the assistant's own (writing, builds and emulated tests at three threads on the laptop), an estimate dominated by builds and tests, not by writing. Pass marks are fixed here, before any run. "Identical" means 0 values differ in every bit, in every box and time history.
+
+| Step | Work | Test and pass mark | Agent time |
+|---|---|---|---|
+| S0 | Measure on our 4090 (a Linux night): launch cost, Z4c speed at 24³–128³, one block per launch; profile R1's tree (22.5 against 14.0 ns) | numbers recorded. **Decision rule:** launches > 5 % at 48³ → batched launch in S3 | 0.5 h + 1 h card |
+| S1 | Devices by number; emulator with several cards | two emulated cards: a kernel given the other card's buffer panics; a copy read without its event gives old values; every present emulated test unchanged | 0.5–1 h |
+| **S2** | **Smallest slice:** Z4c kernels with block offsets; one uniform grid (level 0, both outer boundaries) in blocks on two emulated cards | n = 33, 20 RK4 steps, Sommerfeld and NewRad, vacuum and Maxwell; 1, 2, 3 cards; blocks 8, 11, 16, 33; assignment normal, reversed, random: **identical** to `GpuZ4c` and to the processor. Controls: one halo message left out → must fail; `NR_EMULATE_FLAGS` fused → must fail | 1–1.5 h |
+| S3 | Tree with fixed boxes: patches, band filling, restriction, siblings at once | GR4's two chains, 16 steps, 1–4 cards, two block sizes: identical to `GpuRefinedTree` and the processor. Control: a patch from the wrong time → fails | 1.5–2 h |
+| S4 | Moving, merging, regridding | GR5, GR6, GR7 on 2 and 3 emulated cards: identical; GR5 with no whole-state transfer | 1–1.5 h |
+| S5 | Run file, `--gpus`, `check`, errors; stop and resume | the golden vacuum cases with 2 emulated cards give the recorded digests; stop on 2 cards, resume on 3, 1 and the processor: same output file; each error message tested | 1–1.5 h |
+| S6 | Lean memory (work arrays once per card, patches instead of copies, `w` on level 0 only); leaner downloads | identical; bytes counted by the emulator within 2 % of `check`'s estimate; layout B at the merged stage ≤ 40 GB by that estimate | 1–1.5 h |
+| S7 | Overlap: border blocks first, second stream; static weights | identical, with copies delivered as late as the events allow, 20 random delivery orders | 1–1.5 h |
+| S8a | **Real CUDA on one card, free:** two or three contexts on our own 4090 (`gpus = [0, 0]`, tests only) | S2–S5's tests identical, five times each; R1 to 20 M identical to one context | 0.5 h + 2–3 h card |
+| S8b | **Two real cards** (rented) | the same tests identical, five times; R1 at M/48, 5 M per layout: identical, and **≥ 1.6×** one card of the same machine after the merger (model 1.9×). Below 1.4×: stop, profile, no further rental | 1 h + 3–4 h rental |
+| S9 | The promise: scaling on 1, 2, 4 cards; layouts A, B, C | identical where one card can run it; **≥ 2.8×** on four cards at M/64 (model 3.4–3.7×); numbers and films for the page | 1 h + 2–3 h rental |
+| S10 | Guide, changelog, website draft, HIP calls | guide says what it does; HIP builds and its emulated logic passes; HIP on two cards marked untested | 1 h |
+
+Sum: about 11–15 h of agent time, most of it waiting for builds and tests; S2 is the first point where the design can fail. S1–S7 need no card. Rebalancing (measured weights) and fluids come after S9.
+
+**What needs two real cards:** S8b, 3–4 h. Two community RTX 4090s: about 4 h × $0.68 = $3, proposed limit $10. Then S9 on four H100s: about 2–3 h × $10.76 = $22–32, proposed limit $40 ($4.39 per secure card: $35–53, limit $60).
+Prices are the repository's December records; the live price is read and the Author asked before each (D27, D55). Community 4090s failed to start CUDA before (14 December), so the first minutes are a check, and the machine is given back if it fails.
+
+## 5. Questions for the Author
+
+1. **Which run is "0.004 M"?** Recommended: A (complete binary, on our own 4090 over two or three nights, $0), C (isolated hole with the horizon covered, a few M, on four cards) and B at two layouts for the scaling numbers. The published numbers say what has that spacing. Not D or E.
+2. **Blocks that move with their box.** D50 pictures moving boxes as changing which blocks are busy, i.e. blocks fixed in space. That leaves slivers at the box's edges: about 4 pieces per axis instead of 3 for 97 points at 32 (64 blocks instead of 27, 1.9× memory instead of 1.7×) in every stage, to save one copy of the box per move, against 256 stages of R1's finest box in the same coarse step. Recommended: blocks move with the box; a merge or regrid
+   makes the list again. The results are the same either way.
+3. **Lean memory (S6) in the same release?** Recommended: yes. It nearly halves the memory on one card too, and lets B fit a 48 GB card.
+4. **Vacuum black holes (with the built-in fields) first, fluids refused with a clear message?** Recommended: yes. The fluid tree has refluxing, neutrinos and magnetic fields to order; it needs its own plan.
+5. **Rentals:** two community RTX 4090s, limit $10, after S8a passes; then four H100s, limit $40, after S8b passes. Recommended: decide each when it is due, with the live price.
+
+## 6. Risks
+
+- **The speed in a tree is not understood** (22.5 against 14.0 ns). If the difference is in band filling or in work per launch, blocks could make it worse. S0 comes first for this reason.
+- **Small grids do not scale.** R1 at M/32 has 45³ boxes before the merger: at 48 points that is one block per hole, two cards busy at most. Quote scaling at M/64 and above, and say so.
+- **Run A is untried.** Nobody has run ten levels with a finest box of 0.09 M here: initial data, stability and box moves at that depth need a short trial (5 M) first. The merge times of the deeper levels are assumed.
+- **Overlap may fall short** where the driver stages through host memory: eight cards share the processor's memory bandwidth. Measured in S8b and S9; without it the loss is 2–9 % on 4090s and 8–27 % on H100s without NVLink (four and eight cards) [model].
+- **Races the emulator cannot show.** S8a finds most for free; repeated runs in S8b. A single differing bit stops the work.
+- **Changing the kernels' index arithmetic** touches every GPU run. The one-card path must stay identical and within 2 % of its speed (GP4 before and after, on the 4090).
+- **Processor memory:** the tree is also held on the processor, today about 350 bytes per point with `older` (C: 70 GB, before copies). Rented machines need enough of it.
+- **The card is on Linux only at night** (00:00–06:00): run A needs resuming, S0 and S8a must fit those hours.
+- **January:** S1–S8a depend on nobody's decision; S8b and S9 depend on rentals. If S2 or S3 fails its mark, run A on one card still delivers "finest spacing 0.004 M with performance numbers" on time, without scaling.
