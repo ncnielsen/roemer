@@ -6,14 +6,14 @@
 // The RK4 stages of every level are the fused Z4c kernels (z4c_rk4_interior, z4c_rk4_band in z4c.cu).
 
 // The 4×4×4 Lagrange sum of sphere::interpolate: sum over a of wx[a]·(sum over b of wy[b]·(sum over c of
-// wz[c]·state)), each sum from +0.0.
-__device__ __forceinline__ double rf_interp(const double* __restrict__ s, long fo, int np, int bx, const double* wx,
+// wz[c]·state)), each sum from +0.0. s holds ny × nz points per plane.
+__device__ __forceinline__ double rf_interp(const double* __restrict__ s, long fo, int ny, int nz, int bx, const double* wx,
                                             int by, const double* wy, int bz, const double* wz) {
     double sum = 0.0;
     for (int a = 0; a < 4; a++) {
         double sy = 0.0;
         for (int b = 0; b < 4; b++) {
-            long row = ((long)(bx + a) * np + by + b) * np + bz;
+            long row = ((long)(bx + a) * ny + by + b) * nz + bz;
             double sz = 0.0;
             for (int c = 0; c < 4; c++) sz += wz[c] * s[fo + row + c];
             sy += wy[b] * sz;
@@ -21,6 +21,17 @@ __device__ __forceinline__ double rf_interp(const double* __restrict__ s, long f
         sum += wx[a] * sy;
     }
     return sum;
+}
+
+// The band's value: the parent before and after its step (old, nw) and at the step before (older, if has_older), with the
+// time weights.
+__device__ __forceinline__ double rf_band_value(const double* __restrict__ old, const double* __restrict__ nw,
+                                                const double* __restrict__ older, int has_older,
+                                                double w_older, double w_old, double w_new, long fo, int ny, int nz,
+                                                int bx, const double* wx, int by, const double* wy, int bz, const double* wz) {
+    double v = w_old * rf_interp(old, fo, ny, nz, bx, wx, by, wy, bz, wz) + w_new * rf_interp(nw, fo, ny, nz, bx, wx, by, wy, bz, wz);
+    if (has_older) v += w_older * rf_interp(older, fo, ny, nz, bx, wx, by, wy, bz, wz);
+    return v;
 }
 
 // Refined::fill_band: every band point of the child (within `band` of its faces), every field, from the
@@ -45,9 +56,7 @@ extern "C" __global__ void rf_fill_band(double* __restrict__ child, int nc, int 
     const double* wx = wt + (long)ix * 4;
     const double* wy = wt + (long)(nc + iy) * 4;
     const double* wz = wt + (long)(2 * nc + iz) * 4;
-    double v = w_old * rf_interp(old, fo, np, bx, wx, by, wy, bz, wz) + w_new * rf_interp(nw, fo, np, bx, wx, by, wy, bz, wz);
-    if (has_older) v += w_older * rf_interp(older, fo, np, bx, wx, by, wy, bz, wz);
-    child[(long)f * npc + p] = v;
+    child[(long)f * npc + p] = rf_band_value(old, nw, older, has_older, w_older, w_old, w_new, fo, np, np, bx, wx, by, wy, bz, wz);
 }
 
 // Refined::restrict: the child's values at even indices lo ≤ c < nc − lo copied to the coincident parent
@@ -86,6 +95,6 @@ extern "C" __global__ void rf_shift(double* __restrict__ out, const double* __re
         return;
     }
     long fo = (long)f * np * np * np;
-    out[(long)f * npc + p] = rf_interp(parent, fo, np, base[ix], wt + (long)ix * 4, base[nc + iy], wt + (long)(nc + iy) * 4,
+    out[(long)f * npc + p] = rf_interp(parent, fo, np, np, base[ix], wt + (long)ix * 4, base[nc + iy], wt + (long)(nc + iy) * 4,
                                        base[2 * nc + iz], wt + (long)(2 * nc + iz) * 4);
 }

@@ -31,6 +31,12 @@ impl Brick {
         (0..3).all(|a| (self.lo[a]..self.hi[a]).contains(&i[a]))
     }
 
+    /// The points in both (none: the size of an axis is 0).
+    pub fn common(&self, other: &Brick) -> Brick {
+        let lo = std::array::from_fn(|a| self.lo[a].max(other.lo[a]));
+        Brick { lo, hi: std::array::from_fn(|a| self.hi[a].min(other.hi[a]).max(lo[a])) }
+    }
+
     /// Place of the global point `i` in this brick's storage.
     pub fn index(&self, i: [usize; 3]) -> usize {
         let s = self.size();
@@ -80,70 +86,40 @@ impl Cuts {
     }
 }
 
-/// Points copied between a block's storage and its card's mail: storage index and slot, one pair per point.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Slots {
-    pub at: Vec<i32>,
-    pub slot: Vec<i32>,
-}
+/// Which card each block of a level lives on. A level is spread over every card, since levels wait for each other.
+pub type Assign = fn(&[Brick], usize) -> Vec<usize>;
 
-/// The slots `from_slot`.. of card `from`'s outgoing mail become `to_slot`.. of card `to`'s incoming mail.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Message {
-    pub from: usize,
-    pub to: usize,
-    pub from_slot: usize,
-    pub to_slot: usize,
-    pub points: usize,
-}
-
-/// One halo exchange of a box: every block packs, the messages travel (one per pair of cards), every block unpacks.
-#[derive(Clone, Debug)]
-pub struct Exchange {
-    /// Per block: the points others need from it, and its own halo.
-    pub pack: Vec<Slots>,
-    pub unpack: Vec<Slots>,
-    pub messages: Vec<Message>,
-    /// Slots of each card's outgoing and incoming mail.
-    pub outgoing: Vec<usize>,
-    pub incoming: Vec<usize>,
-}
-
-impl Exchange {
-    /// The exchange of `cuts`' blocks when block b lives on card `card_of[b]` of `cards`.
-    pub fn new(cuts: &Cuts, card_of: &[usize], cards: usize) -> Self {
-        let blocks = cuts.blocks();
-        let stored: Vec<Brick> = blocks.iter().map(|b| cuts.stored(b)).collect();
-        // per pair of cards (from · cards + to): (source block, index there, target block, index there)
-        let mut pairs = vec![Vec::new(); cards * cards];
-        for (b, own) in blocks.iter().enumerate() {
-            for i in stored[b].iter().filter(|&i| !own.contains(i)) {
-                let s = cuts.owner(i);
-                pairs[card_of[s] * cards + card_of[b]].push((s, stored[s].index(i), b, stored[b].index(i)));
-            }
-        }
-        let none = vec![Slots::default(); blocks.len()];
-        let mut x = Self { pack: none.clone(), unpack: none, messages: Vec::new(), outgoing: vec![0; cards], incoming: vec![0; cards] };
-        for (k, points) in pairs.iter().enumerate().filter(|(_, p)| !p.is_empty()) {
-            let (from, to) = (k / cards, k % cards);
-            let m = Message { from, to, from_slot: x.outgoing[from], to_slot: x.incoming[to], points: points.len() };
-            for (j, &(s, at_s, b, at_b)) in points.iter().enumerate() {
-                x.pack[s].at.push(at_s as i32);
-                x.pack[s].slot.push((m.from_slot + j) as i32);
-                x.unpack[b].at.push(at_b as i32);
-                x.unpack[b].slot.push((m.to_slot + j) as i32);
-            }
-            x.outgoing[from] += m.points;
-            x.incoming[to] += m.points;
-            x.messages.push(m);
-        }
-        x
+/// Neighbours together: the blocks along a space-filling curve (Morton order, box after box, as `blocks` lists the
+/// boxes), cut into one part per card so that the fullest card has as few points as possible.
+pub fn along_curve(blocks: &[Brick], cards: usize) -> Vec<usize> {
+    let key = |b: &Brick| (0..21).fold(0u64, |k, bit| (0..3).fold(k, |k, a| k | ((b.lo[a] / MIN_POINTS) as u64 >> bit & 1) << (3 * bit + 2 - a)));
+    // a box ends where the next block starts at the origin again
+    let mut order: Vec<(usize, u64, usize)> = Vec::new();
+    for (i, b) in blocks.iter().enumerate() {
+        let bx = order.last().map_or(0, |o| o.0) + (i > 0 && b.lo == [0; 3]) as usize;
+        order.push((bx, key(b), i));
     }
-}
-
-/// Blocks in order, in equal contiguous parts, one per card.
-pub fn contiguous(blocks: usize, cards: usize) -> Vec<usize> {
-    (0..blocks).map(|b| b * cards / blocks).collect()
+    order.sort();
+    // cards filled one after another up to `most` points each
+    let fill = |most: usize| {
+        let (mut card, mut points, mut card_of) = (0, 0, vec![0; blocks.len()]);
+        for &(_, _, i) in &order {
+            let p = blocks[i].points();
+            if points + p > most {
+                (card, points) = (card + 1, 0);
+            }
+            points += p;
+            card_of[i] = card;
+        }
+        (card < cards).then_some(card_of)
+    };
+    let largest = blocks.iter().map(Brick::points).max().unwrap_or(0);
+    let (mut low, mut high) = (largest, blocks.iter().map(Brick::points).sum::<usize>().max(largest));
+    while low < high {
+        let middle = (low + high) / 2;
+        if fill(middle).is_some() { high = middle } else { low = middle + 1 }
+    }
+    fill(high).expect("one card holds everything")
 }
 
 #[cfg(test)]
@@ -165,30 +141,20 @@ mod tests {
         }
     }
 
-    /// After an exchange every halo point holds its owner's value, whatever the assignment (the messages carried out
-    /// on global indices).
+    /// The fullest card has little more than the mean, and boxes stay whole where they can.
     #[test]
-    fn an_exchange_fills_every_halo() {
-        let c = Cuts::new(33, 11);
-        let blocks = c.blocks();
-        let global = |b: usize, at: i32| c.stored(&blocks[b]).iter().nth(at as usize).unwrap();
-        for card_of in [contiguous(27, 3), (0..27).map(|b| b % 2).collect()] {
-            let x = Exchange::new(&c, &card_of, 3);
-            let mut out: Vec<Vec<Option<[usize; 3]>>> = x.outgoing.iter().map(|&m| vec![None; m]).collect();
-            for b in 0..27 {
-                for (&at, &s) in x.pack[b].at.iter().zip(&x.pack[b].slot).step_by(13) {
-                    out[card_of[b]][s as usize] = Some(global(b, at));
-                }
-            }
-            for b in 0..27 {
-                assert_eq!(x.unpack[b].at.len(), c.stored(&blocks[b]).points() - blocks[b].points());
-                for (&at, &s) in x.unpack[b].at.iter().zip(&x.unpack[b].slot).step_by(5) {
-                    let m = x.messages.iter().find(|m| m.to == card_of[b] && (m.to_slot..m.to_slot + m.points).contains(&(s as usize))).unwrap();
-                    if let Some(i) = out[m.from][s as usize - m.to_slot + m.from_slot] {
-                        assert_eq!(i, global(b, at));
-                    }
-                }
+    fn the_curve_shares_the_points() {
+        let one = Cuts::new(97, 24).blocks();
+        let two: Vec<Brick> = one.iter().chain(&one).copied().collect();
+        for blocks in [&one, &two] {
+            for cards in [1, 2, 4, 8] {
+                let c = along_curve(blocks, cards);
+                let share = |k| blocks.iter().zip(&c).filter(|x| *x.1 == k).map(|x| x.0.points()).sum::<usize>() as f64;
+                let mean = blocks.iter().map(Brick::points).sum::<usize>() as f64 / cards as f64;
+                let fullest = (0..cards).map(share).fold(0.0, f64::max);
+                assert!(fullest < 1.07 * mean, "{cards} cards: the fullest has {:.2} of the mean", fullest / mean);
             }
         }
+        assert!(along_curve(&two, 2)[..64].iter().all(|&k| k == 0), "one box per card");
     }
 }

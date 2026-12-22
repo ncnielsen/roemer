@@ -24,6 +24,27 @@ extern "C" __global__ void z4c_rk4_block(const double* __restrict__ x, const dou
     for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
 }
 
+// The same for points away from the outer band only (o* and p* inside it): refined boxes, whose band
+// block_fill_band fills, and inner blocks. The parameters are z4c_rk4_block's; w and newrad are not used.
+extern "C" __global__ void z4c_rk4_block_inner(const double* __restrict__ x, const double* __restrict__ y,
+                                               double* __restrict__ out, double* __restrict__ acc,
+                                               const double* __restrict__ w,
+                                               int sx, int sy, int sz, int mx, int my, int mz,
+                                               int ox, int oy, int oz, int px, int py, int pz,
+                                               int n, int band, int nf, double h, double eps_ko, double ko_shift,
+                                               double kappa1, double kappa2, double eta,
+                                               int evolve_lapse, int harmonic, int evolve_shift, int newrad,
+                                               int stage, double c_out, double c_acc) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)px * py * pz) return;
+    int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long)py * pz);
+    const Stored b = {sx, sy, sz, mx, my, mz};
+    double rv[NF_MAX];
+    z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
+}
+
 // Point j of the list (m points): all fields of storage index at[j] to slot[j] of the card's outgoing mail.
 extern "C" __global__ void block_pack(double* __restrict__ mail, const double* __restrict__ u,
                                       const int* __restrict__ at, const int* __restrict__ slot,
@@ -42,4 +63,25 @@ extern "C" __global__ void block_unpack(double* __restrict__ u, const double* __
     if (t >= (long)m * nf) return;
     int j = t / nf, f = t % nf;
     u[(long)f * npts + at[j]] = mail[(long)slot[j] * nf + f];
+}
+
+// ---- from the parent (refine.cu's operations on a patch of it) ----
+// at: storage indices of m points of the block (stored brick s*, m*). The patch holds the parent's points from q* on,
+// r* of them. base, wt: the box's stencils in its parent, n per axis (as rf_fill_band).
+
+// rf_fill_band at the listed points.
+extern "C" __global__ void block_fill_band(double* __restrict__ u, const double* __restrict__ old,
+                                           const double* __restrict__ nw, const double* __restrict__ older,
+                                           const int* __restrict__ at, const int* __restrict__ base,
+                                           const double* __restrict__ wt, int has_older,
+                                           double w_older, double w_old, double w_new, int m, int nf, int n,
+                                           int sx, int sy, int sz, int mx, int my, int mz,
+                                           int qx, int qy, int qz, int rx, int ry, int rz) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)m * nf) return;
+    int f = t / m, p = at[t % m];
+    int iz = sz + p % mz, iy = sy + (p / mz) % my, ix = sx + p / (my * mz);
+    u[(long)f * mx * my * mz + p] = rf_band_value(old, nw, older, has_older, w_older, w_old, w_new, (long)f * rx * ry * rz, ry, rz,
+                                                  base[ix] - qx, wt + (long)ix * 4, base[n + iy] - qy, wt + (long)(n + iy) * 4,
+                                                  base[2 * n + iz] - qz, wt + (long)(2 * n + iz) * 4);
 }
