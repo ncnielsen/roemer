@@ -20,8 +20,33 @@ growing inside the hole to |φ| = 0.28. With 0.5 the largest |φ| after the coll
 - E_rad has no error bar from this one run. The three radii do not follow f0 + f1/r (the fit misses them by up to 0.13 · 10⁻⁴), so, as the
   plan says, no extrapolated value is given. The low value at r = 120 may come from the spacing there (2.0), which also holds at r = 90; this is not tested.
   The free constant of the time integration moves the values by 0.7 % at 60 and 1.2 % at 120.
-- The ADM mass at t = 0 less m_irr is 1.8 % of the mass, far more than the 0.06 % radiated in waves. Where the rest is (scalar field
-  leaving the hole's neighbourhood, or numerical loss) has not been measured.
+- The ADM mass at t = 0 less m_irr is 1.8 % of the mass, far more than the 0.06 % radiated in waves: see below.
 - The finest boxes end at the star's r₉₉ (4.0 against 3.97), as stated beforehand.
 - One resolution: nothing here shows convergence.
 - The published resolution needs about 150 GB with the present cubic merged boxes.
+
+## The 1.8 % between the measured total mass and the hole (looked at afterwards, in the output already written)
+
+**It is not scalar field outside the hole.** ∫ |φ|² √γ d³x outside r = 2, from the film's plane and the symmetry about the x axis
+(`field_outside.py RUN_fields.xmf`, field data not in the repository), is 2.46 for the two stars at t = 0, 3.0 · 10⁻³ at t = 112, 1.3 · 10⁻⁷
+at 140 and 0.5 · 10⁻⁷ at 400, on shells out to r = 250. Nothing of note left the hole's neighbourhood or crossed the outer spheres.
+
+**The total mass itself is not known to 1.8 %.** The adjusted superposition leaves the metric far away at a constant below δ
+([Boson stars](../../../../docs/guide/src/boson-stars.md)). In this run χ along the axes gives ψ = χ^(−1/4) → about 0.988, so
+γ → 0.955 δ, while the `adm` observer assumes δ. Four readings of the mass at t = 0:
+
+| | M | m_irr / M |
+|---|---|---|
+| `adm` observer, sphere at 200 | 1.441 | 0.982 |
+| the same in coordinates in which γ → δ (estimate from χ alone) | 1.458 | 0.970 |
+| the two stars' masses with their speed, 2γM_BS | 1.434 | 0.987 |
+| that with the Newtonian attraction at this distance, −m²/d | 1.418 | 0.998 |
+
+They differ by 2.8 %, more than the gap to be explained. Superposed data also do not satisfy the constraints, and what
+the evolution makes of that part has not been separated here. So the gap is no evidence of a loss, and none is excluded either
+below about 3 %. The comparison of m_irr/M with the paper's 0.99 is no sharper than this.
+
+**It touches E_rad as well, by little.** Radius and time in the formula are coordinates. Far away the areal radius is √0.955 of r, and proper time
+runs 1.023 times faster than t (the lapse at r = 200 is 1.0159 throughout the run, which extrapolates to 1.023). E goes with the square of the first and
+the cube of the second: together +2.3 %, and −1.2 % if the mass of the table's second row divides it. So about +1 %, an
+estimate, not applied to the numbers above. Whether the paper's value contains such a correction is not known to us.
