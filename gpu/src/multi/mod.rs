@@ -5,13 +5,16 @@
 //!
 //! - [`cuts`]: a box in blocks, and which card each block lives on;
 //! - [`layout`]: which points travel: halos, parent patches, restriction;
-//! - [`route`]: how they travel: mail between blocks and cards;
+//! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
+//! - [`memory`]: what all of it takes on each card;
 //! - [`run`]: what a run file asks for, and what a run would take;
 //! - [`tree`]: [`BlockedTree`], which steps as [`crate::GpuRefinedTree`]; `moves`: its boxes follow the punctures, merge and
 //!   are regridded.
 
+pub mod bricks;
 pub mod cuts;
 pub mod layout;
+pub mod memory;
 mod moves;
 pub mod route;
 pub mod run;
@@ -38,6 +41,7 @@ struct Card {
     fill_band: CudaFunction,
     new_layer: CudaFunction,
     pack: CudaFunction,
+    brick: CudaFunction,
     unpack: CudaFunction,
 }
 
@@ -45,7 +49,7 @@ impl Card {
     /// `z4c`: the kernel source of the run's matter (`z4c_source`).
     fn new(gpu: Gpu, z4c: &str) -> Result<Self, String> {
         let src = format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{}", crate::refine::REFINE_SRC, include_str!("block.cu"));
-        let k = gpu.load_named(&src, &["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack"])?;
+        let k = gpu.load_named(&src, &["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick"])?;
         let (number, name) = device::card_name(&gpu.ctx);
         Ok(Self {
             number,
@@ -55,6 +59,7 @@ impl Card {
             fill_band: k.get("block_fill_band")?,
             new_layer: k.get("block_new_layer")?,
             pack: k.get("block_pack")?,
+            brick: k.get("block_brick")?,
             unpack: k.get("block_unpack")?,
             gpu,
         })
@@ -102,6 +107,8 @@ enum LeftOut {
     EarlyRestriction,
     /// The new layers of a box that has moved.
     NewLayer,
+    /// One brick of kept points of a move.
+    Brick,
     /// The time history of a moved box's children is not dropped.
     KeptHistory,
 }

@@ -1,11 +1,11 @@
-//! Copies of points between blocks, wherever they live: halos, parent patches, restriction, moving boxes. A [`Route`]
+//! Copies of points between blocks, wherever they live: halos, parent patches, restriction, new layers. A [`Route`]
 //! is the list of points turned into slots of each card's mail; a [`Post`] is that route on the cards.
 //!
 //! Every source block packs once and every target block unpacks once, whatever the number of neighbours. Points that
 //! stay on their card are packed straight into its incoming mail; the others travel in one message per pair of cards.
 
 use super::{err, Card, LeftOut};
-use crate::device::{CudaEvent, CudaFunction, CudaSlice, PushKernelArg};
+use crate::device::{CudaEvent, CudaFunction, CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::{blocks, Gpu};
 
 /// One point: from storage index `at` of a source block to storage index `to_at` of a target block.
@@ -109,7 +109,7 @@ impl List {
     }
 
     /// Launch `f` (`block_pack` or `block_unpack`): these points of `from` into `to`; the block's buffer holds `len` values.
-    fn launch(&self, gpu: &Gpu, f: &CudaFunction, to: &mut CudaSlice<f64>, from: &CudaSlice<f64>, len: usize, nf: usize) -> Result<(), String> {
+    fn launch(&self, gpu: &Gpu, f: &CudaFunction, to: &mut CudaViewMut<f64>, from: &CudaView<f64>, len: usize, nf: usize) -> Result<(), String> {
         let (npts, m, nfi) = ((len / nf) as i64, self.points as i32, nf as i32);
         let mut k = gpu.stream.launch_builder(f);
         k.arg(to).arg(from).arg(&self.at).arg(&self.slot).arg(&npts).arg(&m).arg(&nfi);
@@ -117,8 +117,65 @@ impl List {
     }
 }
 
-/// A route on the cards. Buffers are field-major with `nf` fields. Nothing waits on the processor: events order the
-/// cards' streams.
+/// The mail of every card, in points of `nf` fields. Every exchange uses it at once and empties it, so it exists once, as large
+/// as the largest exchange. Nothing waits on the processor: events order the cards' streams.
+pub(super) struct Mail {
+    nf: usize,
+    pub buffers: Vec<CudaSlice<f64>>,
+    /// Per card, the other cards' copies out of its mail: done before it is packed again.
+    collected: Vec<Vec<CudaEvent>>,
+}
+
+impl Mail {
+    /// Without room yet ([`Mail::fit`]).
+    pub fn new(cards: &[Card], nf: usize) -> Result<Self, String> {
+        let buffers = cards.iter().map(|c| c.zeros(1, "the exchange between blocks")).collect::<Result<_, _>>()?;
+        Ok(Self { nf, buffers, collected: cards.iter().map(|_| Vec::new()).collect() })
+    }
+
+    /// Make room for `slots` points on each card. The cards must have finished with the mail (`BlockedTree::synchronize`).
+    pub fn fit(&mut self, cards: &[Card], slots: &[usize]) -> Result<(), String> {
+        for ((card, mail), &s) in cards.iter().zip(&mut self.buffers).zip(slots) {
+            if mail.len() < s * self.nf {
+                // the old one goes first
+                *mail = card.zeros(1, "the exchange between blocks")?;
+                *mail = card.zeros(s * self.nf, "the exchange between blocks")?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Before the mail is filled: the other cards have collected the last one.
+    pub fn open(&mut self, cards: &[Card], left_out: LeftOut) -> Result<(), String> {
+        for (card, collected) in cards.iter().zip(&mut self.collected) {
+            for copied in collected.drain(..).filter(|_| left_out != LeftOut::CopyEvent) {
+                card.gpu.stream.wait(&copied).map_err(err)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Send what has been packed.
+    pub fn send(&mut self, cards: &[Card], messages: &[Message], left_out: LeftOut) -> Result<(), String> {
+        if messages.is_empty() {
+            return Ok(());
+        }
+        let packed = cards.iter().map(|c| c.gpu.stream.record_event(None).map_err(err)).collect::<Result<Vec<_>, _>>()?;
+        for m in messages.iter().skip((left_out == LeftOut::Message) as usize) {
+            let to = &cards[m.to].gpu.stream;
+            if left_out != LeftOut::PackEvent {
+                to.wait(&packed[m.from]).map_err(err)?;
+            }
+            let slots = |first: usize| first * self.nf..(first + m.points) * self.nf;
+            let [from_mail, to_mail] = self.buffers.get_disjoint_mut([m.from, m.to]).expect("two different cards");
+            to.memcpy_dtod(&from_mail.slice(slots(m.from_slot)), &mut to_mail.slice_mut(slots(m.to_slot))).map_err(err)?;
+            self.collected[m.from].push(to.record_event(None).map_err(err)?);
+        }
+        Ok(())
+    }
+}
+
+/// A route on the cards. Buffers are field-major with `nf` fields.
 pub(super) struct Post {
     nf: usize,
     pack: Vec<Option<List>>,
@@ -126,9 +183,8 @@ pub(super) struct Post {
     source_card: Vec<usize>,
     target_card: Vec<usize>,
     messages: Vec<Message>,
-    mail: Vec<CudaSlice<f64>>,
-    /// Per card, the other cards' copies out of its mail: done before it is packed again.
-    collected: Vec<Vec<CudaEvent>>,
+    /// Slots it needs in each card's mail.
+    pub slots: Vec<usize>,
 }
 
 impl Post {
@@ -136,7 +192,6 @@ impl Post {
     pub fn new(cards: &[Card], copies: &[Copy], source_card: &[usize], target_card: &[usize], nf: usize, what: &str) -> Result<Self, String> {
         let r = Route::new(copies, source_card, target_card, cards.len());
         let lists = |s: &[Slots], card: &[usize]| s.iter().zip(card).map(|(s, &c)| List::new(&cards[c], s, what)).collect::<Result<Vec<_>, _>>();
-        let mail = |(c, &slots): (&Card, &usize)| c.zeros((slots * nf).max(1), what);
         Ok(Self {
             nf,
             pack: lists(&r.pack, source_card)?,
@@ -144,46 +199,26 @@ impl Post {
             source_card: source_card.to_vec(),
             target_card: target_card.to_vec(),
             messages: r.messages,
-            mail: cards.iter().zip(&r.slots).map(mail).collect::<Result<_, _>>()?,
-            collected: cards.iter().map(|_| Vec::new()).collect(),
+            slots: r.slots,
         })
     }
 
     /// Pack the points of every source block's buffer and send the messages.
-    pub fn send<'a>(&mut self, cards: &[Card], sources: impl Iterator<Item = &'a CudaSlice<f64>>, left_out: LeftOut) -> Result<(), String> {
-        for (card, collected) in cards.iter().zip(&mut self.collected) {
-            for copied in collected.drain(..).filter(|_| left_out != LeftOut::CopyEvent) {
-                card.gpu.stream.wait(&copied).map_err(err)?;
-            }
-        }
+    pub fn send<'a>(&self, cards: &[Card], mail: &mut Mail, sources: impl Iterator<Item = CudaView<'a, f64>>, left_out: LeftOut) -> Result<(), String> {
+        mail.open(cards, left_out)?;
         for ((list, &c), from) in self.pack.iter().zip(&self.source_card).zip(sources) {
             if let Some(list) = list {
-                list.launch(&cards[c].gpu, &cards[c].pack, &mut self.mail[c], from, from.len(), self.nf)?;
+                list.launch(&cards[c].gpu, &cards[c].pack, &mut mail.buffers[c].as_view_mut(), &from, from.len(), self.nf)?;
             }
         }
-        let packed = cards.iter().map(|c| c.gpu.stream.record_event(None).map_err(err)).collect::<Result<Vec<_>, _>>()?;
-        for m in self.messages.iter().skip((left_out == LeftOut::Message) as usize) {
-            let to = &cards[m.to].gpu.stream;
-            if left_out != LeftOut::PackEvent {
-                to.wait(&packed[m.from]).map_err(err)?;
-            }
-            let slots = |first: usize| first * self.nf..(first + m.points) * self.nf;
-            let [from_mail, to_mail] = self.mail.get_disjoint_mut([m.from, m.to]).expect("two different cards");
-            to.memcpy_dtod(&from_mail.slice(slots(m.from_slot)), &mut to_mail.slice_mut(slots(m.to_slot))).map_err(err)?;
-            self.collected[m.from].push(to.record_event(None).map_err(err)?);
-        }
-        Ok(())
+        mail.send(cards, &self.messages, left_out)
     }
 
-    /// Unpack every target block's points into its buffer (None: a block that receives nothing).
-    pub fn deliver<'a>(&self, cards: &[Card], targets: impl Iterator<Item = Option<&'a mut CudaSlice<f64>>>) -> Result<(), String> {
-        for ((list, &c), to) in self.unpack.iter().zip(&self.target_card).zip(targets) {
-            if let (Some(list), Some(to)) = (list, to) {
-                let len = to.len();
-                list.launch(&cards[c].gpu, &cards[c].unpack, to, &self.mail[c], len, self.nf)?;
-            }
-        }
-        Ok(())
+    /// Unpack block b's points into its buffer (for a block that receives something).
+    pub fn deliver(&self, cards: &[Card], mail: &Mail, b: usize, to: &mut CudaViewMut<f64>) -> Result<(), String> {
+        let (Some(list), c) = (&self.unpack[b], self.target_card[b]) else { return Ok(()) };
+        let len = to.len();
+        list.launch(&cards[c].gpu, &cards[c].unpack, to, &mail.buffers[c].as_view(), len, self.nf)
     }
 }
 

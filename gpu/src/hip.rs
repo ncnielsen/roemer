@@ -296,6 +296,9 @@ impl<T> CudaSlice<T> {
     pub fn slice_mut(&mut self, r: Range<usize>) -> CudaViewMut<'_, T> {
         CudaViewMut { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, _t: PhantomData }
     }
+    pub fn as_view_mut(&mut self) -> CudaViewMut<'_, T> {
+        CudaViewMut { ptr: self.ptr, len: self.len, _t: PhantomData }
+    }
     pub fn as_view(&self) -> CudaView<'_, T> {
         self.slice(0..self.len)
     }

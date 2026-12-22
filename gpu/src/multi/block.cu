@@ -4,7 +4,7 @@
 // One fused RK4 stage at every point the block owns, interior and outer band (as z4c_rk4_interior and
 // z4c_rk4_band; with NewRad the interior rhs at a band point's clamped neighbour is computed again, as
 // z4c_lsrk_stage does). s*, m*: first point and size of the stored brick; o*, p*: of the owned one. w: the
-// owned points' NewRad weights.
+// owned points' NewRad weights. acc holds the points o*, p* only.
 extern "C" __global__ void z4c_rk4_block(const double* __restrict__ x, const double* __restrict__ y,
                                          double* __restrict__ out, double* __restrict__ acc,
                                          const double* __restrict__ w,
@@ -21,7 +21,7 @@ extern "C" __global__ void z4c_rk4_block(const double* __restrict__ x, const dou
     double rv[NF_MAX];
     lsrk_rhs_point(x, b, b, w, ix, iy, iz, t, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
     long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
-    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, (long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }
 
 // The same for points away from the outer band only (o* and p* inside it): refined boxes, whose band
@@ -42,7 +42,7 @@ extern "C" __global__ void z4c_rk4_block_inner(const double* __restrict__ x, con
     double rv[NF_MAX];
     z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
     long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
-    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, (long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }
 
 // Point j of the list (m points): all fields of storage index at[j] to slot[j] of the card's outgoing mail.
@@ -63,6 +63,18 @@ extern "C" __global__ void block_unpack(double* __restrict__ u, const double* __
     if (t >= (long)m * nf) return;
     int j = t / nf, f = t % nf;
     u[(long)f * npts + at[j]] = mail[(long)slot[j] * nf + f];
+}
+
+// A brick of px × py × pz points, all nf fields, from one place to another. A place: the index of the brick's first point, the
+// size of the storage on the last two axes, and its points per field.
+extern "C" __global__ void block_brick(double* __restrict__ to, const double* __restrict__ from,
+                                       long t0, int ty, int tz, long tn, long s0, int sy, int sz, long sn,
+                                       int px, int py, int pz, int nf) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x, m = (long)px * py * pz;
+    if (t >= m * nf) return;
+    long f = t / m, j = t % m;
+    int z = j % pz, y = (j / pz) % py, x = j / ((long)py * pz);
+    to[f * tn + t0 + ((long)x * ty + y) * tz + z] = from[f * sn + s0 + ((long)x * sy + y) * sz + z];
 }
 
 // ---- from the parent (refine.cu's operations on a patch of it) ----

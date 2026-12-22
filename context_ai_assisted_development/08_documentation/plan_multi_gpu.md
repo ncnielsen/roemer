@@ -369,7 +369,7 @@ If a mark is missed, the work stops there.
 - S5-c, S5-d: each refusal and error is asserted. Too little memory reads: "card 0 (emulated): 0.4 MB for level 1 could not be allocated, 0.2 MB are free".
 - S5-e: tests on both checkpoint identities and on `--gpus`. That one-card runs are unchanged is checked by the whole golden suite at the end of S6.
 - `roemer check --gpus 4 FILE` prints the blocks per level and card, at the start and with every level merged, also on a machine without those cards.
-- Seen there, for S0's numbers to decide: a separate chain box of 45 points stays one block, so on 4 cards two of them wait while the two boxes of a level step, and beyond 8 cards also at R1's merged levels. `[device] block_points` changes it.
+- Seen there, for S0's numbers to decide: a separate chain box of 45 points stays one block, so on 4 cards two of them wait while the two boxes of a level step, and on 6 cards one waits at every level (8 blocks). `[device] block_points` changes it.
 
 ### 4f. S6: design and pass marks, fixed before the first run (22 December)
 
@@ -390,6 +390,18 @@ the sum of the right-hand sides (own points only), and a second stage array for 
 | Everything again | GM1 to GM8 and their whole matrices identical; `multi`'s short tests under 3 minutes with 4 threads; at the end the whole emulated suite and all golden runs |
 
 If a mark is missed, the work stops there.
+
+**Results (22 December, in emulation; no real card).** All marks met; no block size or way of launching was fixed for S0's sake.
+
+| Mark | Found |
+|---|---|
+| S6-a | R1's boxes moved by 0.25 along x (1, 2 and 4 parent cells on the three levels, more than the mark asks): the processor's part is 0.10 to 0.11 s with the boxes merged and 0.04 s apart, on 1 to 4 cards. This includes the new layers' stencils and the routes between levels. No list of kept points; at most 8 bricks per block; points between cards exactly those whose card changes (97³, one cell along x, 3 cards, blocks scattered: 14 114 of 893 855). A brick left out: 71 192 values differ |
+| S6-b | the estimate is worked out from the same blocks as the run's arrays, and equals the emulator's count (0.000 %) on 1 to 4 cards for layout W and R1. R1 at M/32 on one card: 1.34 GB, merged 2.40 GB. Peak in a move: at most 0.3 % above |
+| S6-c | layout B merged as planned (193 points): 24.8 GB on one card, 30.4 on 2, 30.5 on 4, all cards together. **The largest boxes two holes can merge into (217 points, meeting on a diagonal) take 32.4, 40.7 and 40.8 GB**, just over 40; `check` prints this worst case |
+| S6-d | golden digests as recorded, with every other value of the shift NaN on the processor. 64 points of the shift per puncture and step. Time histories fetched once per checkpoint |
+| Everything again | GM1 to GM8 and the four whole matrices: 0 values differ (19 min). Short `multi` tests 58 s. Whole emulated suite: 168 tests passed, 0 failed, 7 ignored (4 of them the matrices) |
+
+The estimate counts the run's arrays only, not what the driver and the kernels themselves take on a card. The time of a move on the card is left to S8a.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 

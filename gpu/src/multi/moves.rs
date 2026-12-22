@@ -4,8 +4,9 @@
 //! levels is worked out again.
 
 use super::layout::Interpolation;
+use super::bricks::{kept, Bricks};
 use super::route::{Copy, Post};
-use super::tree::{place, BlockedTree, FromParent, Level};
+use super::tree::{place, spoil, BlockedTree, FromParent, Level};
 use super::{err, LeftOut};
 use crate::blocks;
 use crate::device::PushKernelArg;
@@ -43,7 +44,7 @@ impl BlockedTree {
                 self.shift_boxes(l, &here)?;
             }
             if !here.is_empty() || above {
-                // buffers a copy may still read are replaced
+                // lists that a kernel may still read are replaced
                 self.synchronize()?;
                 let mut level = self.levels.remove(l);
                 let joined = self.join_parent(&mut level, &self.levels[l - 1].plan, &format!("level {}", l + 1));
@@ -51,6 +52,8 @@ impl BlockedTree {
                 joined?;
             }
         }
+        self.synchronize()?;
+        self.fit_mail()?;
         Ok(!shifts.is_empty())
     }
 
@@ -66,13 +69,13 @@ impl BlockedTree {
             let old: [i64; 3] = std::array::from_fn(|a| i[a] as i64 + 2 * cells[a]);
             old.iter().all(|&v| v >= 0 && (v as usize) < n).then(|| old.map(|v| v as usize))
         };
-        let (mut kept, mut wanted, mut layers) = (Vec::<Copy>::new(), Vec::<Copy>::new(), Vec::new());
+        let (mut stay, mut wanted, mut layers) = (Vec::new(), Vec::<Copy>::new(), Vec::new());
         for (b, block) in all.iter().enumerate() {
             let s = &block.spot;
             let (n, parent) = (plan.boxes[s.bx].n, plan.boxes[s.bx].parent);
             let layer = match shift(s.bx) {
                 Some(cells) => {
-                    kept.extend(s.own.iter().filter_map(|i| before(i, cells, n).map(|old| plan.copy(s.bx, old, b, s.stored.index(i)))));
+                    stay.extend(kept(plan, b, cells));
                     Interpolation::new(plan, &up.plan, s, true, |i| before(i, cells, n).is_none())?
                 }
                 None => None,
@@ -86,33 +89,45 @@ impl BlockedTree {
                 None => None,
             });
         }
-        // the moved state is built in r, which then becomes the state
-        for b in all.iter_mut() {
-            b.spoil_next(&self.cards[b.spot.card]);
-        }
         let own = plan.cards();
-        let mut post = Post::new(&self.cards, &kept, &own, &own, self.nf, &what)?;
-        post.send(&self.cards, all.iter().map(|b| &b.u), self.left_out)?;
-        post.deliver(&self.cards, all.iter_mut().map(|b| Some(&mut b.r)))?;
-        let mut parents = Post::new(&self.cards, &wanted, &up.plan.cards(), &own, self.nf, &what)?;
-        parents.send(&self.cards, up.blocks.iter().map(|b| &b.u), self.left_out)?;
-        parents.deliver(&self.cards, layers.iter_mut().map(|x| x.as_mut().map(|x| &mut x.1)))?;
-        for (b, layer) in all.iter_mut().zip(&layers) {
+        let stay = Bricks::new(stay, &own, self.cards.len());
+        let parents = Post::new(&self.cards, &wanted, &up.plan.cards(), &own, self.nf, &what)?;
+        let slots: Vec<usize> = stay.mail.iter().zip(&parents.slots).map(|(a, b)| *a.max(b)).collect();
+        // (every exchange since the last step has been waited for, or the mail is large enough)
+        if self.mail.buffers.iter().zip(&slots).any(|(m, s)| m.len() < s * self.nf) {
+            self.cards.iter().try_for_each(|c| c.gpu.stream.synchronize().map_err(err))?;
+            self.mail.fit(&self.cards, &slots)?;
+        }
+        // the moved state is built in the first stage array
+        for b in all.iter().filter(|b| shift(b.spot.bx).is_some()) {
+            spoil(&self.cards[b.spot.card], &mut self.work[b.spot.card].stage_mut(0, b, self.nf));
+        }
+        stay.carry(&self.cards, all, &mut self.work, &mut self.mail, self.nf, self.left_out)?;
+        parents.send(&self.cards, &mut self.mail, up.blocks.iter().map(|b| b.u.as_view()), self.left_out)?;
+        for (b, layer) in layers.iter_mut().enumerate() {
+            if let Some((_, patch)) = layer {
+                parents.deliver(&self.cards, &self.mail, b, &mut patch.as_view_mut())?;
+            }
+        }
+        for (b, layer) in all.iter().zip(&layers) {
             let Some((from, patch)) = layer else { continue };
             if self.left_out == LeftOut::NewLayer {
                 continue;
             }
             let (card, n) = (&self.cards[b.spot.card], plan.boxes[b.spot.bx].n as i32);
             let (m, nf, geometry) = (from.points as i32, self.nf as i32, [place(&b.spot.stored), place(&from.patch)]);
+            let mut moved = self.work[b.spot.card].stage_mut(0, b, self.nf);
             let mut k = card.gpu.stream.launch_builder(&card.new_layer);
-            k.arg(&mut b.r).arg(patch).arg(&from.at).arg(&from.base).arg(&from.weights).arg(&m).arg(&nf).arg(&n);
+            k.arg(&mut moved).arg(patch).arg(&from.at).arg(&from.base).arg(&from.weights).arg(&m).arg(&nf).arg(&n);
             for v in geometry.iter().flatten() {
                 k.arg(v);
             }
             unsafe { k.launch(blocks(from.points * self.nf)) }.map_err(err)?;
         }
         for b in all.iter_mut().filter(|b| shift(b.spot.bx).is_some()) {
-            std::mem::swap(&mut b.u, &mut b.r);
+            let c = b.spot.card;
+            let moved = self.work[c].stage(0, b, self.nf);
+            self.cards[c].gpu.stream.memcpy_dtod(&moved, &mut b.u).map_err(err)?;
         }
         // the children's time history was their parent's at its old place
         if let Some(finer) = finer.first_mut()
@@ -136,6 +151,15 @@ impl RefinedStepper for BlockedTree {
     }
     fn download_into(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
         BlockedTree::download_into(self, r).map_err(Into::into)
+    }
+    fn download_state(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+        BlockedTree::download_state(self, r).map_err(Into::into)
+    }
+    fn download_history(&mut self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+        BlockedTree::download_history(self, r).map_err(Into::into)
+    }
+    fn download_shift_near(&mut self, r: &mut RefinedTree, points: &[[f64; 3]]) -> numerical_relativity::Result<()> {
+        BlockedTree::download_shift_near(self, r, points).map_err(Into::into)
     }
     fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
         for (i, node) in r.levels[l].iter_mut().enumerate() {

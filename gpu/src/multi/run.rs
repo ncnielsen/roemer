@@ -3,13 +3,14 @@
 
 use super::cuts::along_curve;
 use super::layout::{BoxAt, LevelPlan};
-use super::{BlockedTree, Options};
+use super::{memory, BlockedTree, Options};
 use crate::{device, Gpu};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{Cards, Which};
 use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
 use numerical_relativity::run::runner::RefinedStepper;
+use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 
 /// The vacuum tree `r` on `cards`: [`crate::GpuRefinedTree`] on the first card alone, else [`BlockedTree`].
 pub fn stepper(r: &RefinedTree, cards: &Cards) -> Result<Box<dyn RefinedStepper>, String> {
@@ -67,8 +68,12 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
         Which::List(l) => l.len(),
     };
     let mut lines = Vec::new();
+    let nf = Z4C_FIELDS + registry.matter_of(rf).map_err(|e| e.to_string())?.map_or(0, |m| m.field_names().len());
     for (when, boxes) in registry.box_layouts(rf).map_err(|e| e.to_string())? {
-        lines.push(format!("on {asked} card{} {when}: {}", if asked == 1 { "" } else { "s" }, describe_blocks(plan(&boxes, cards.block_points, asked).iter(), asked)));
+        let plans = plan(&boxes, cards.block_points, asked);
+        let bytes = memory::bytes(&plans, nf, true, asked)?;
+        let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
+        lines.push(format!("on {asked} card{} {when}: {}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, describe_blocks(plans.iter(), asked), each.join(" + ")));
     }
     if let Err(e) = cards.numbers(present) {
         lines.push(format!("warning: {e}; roemer run stops on this file here"));

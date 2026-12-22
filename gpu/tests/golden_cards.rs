@@ -10,8 +10,12 @@ mod golden;
 
 use golden::*;
 use numerical_relativity::run::runfile::{parse, upgrade::upgrade_2_to_3};
-use numerical_relativity::run::runner::run_with;
+use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree};
+use numerical_relativity::run::runfile::RunFile;
+use numerical_relativity::run::runner::{run_with, Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
+use numerical_relativity::spacetime::z4c::Z4cParams;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 fn the_case(name: &str) -> Case {
     cases().into_iter().find(|c| c.name == name).unwrap_or_else(|| panic!("no case {name}"))
@@ -153,8 +157,8 @@ fn too_little_memory_is_an_error() {
     reset_device_peak();
     assert_eq!(run("fx_vacuum", &dir, &cards(2), None).0, "completed");
     let peak = card_bytes(0).1.max(card_bytes(1).1);
-    // too little for the coarsest level, and just too little for everything
-    for (most, level) in [(peak / 20, "level 1"), (peak - 1000, "level 2")] {
+    // too little for the coarsest level, for a finer one, and just too little for everything
+    for (most, level) in [(peak / 20, "level 1"), (peak / 2, "level 2"), (peak - 1000, "the exchange between blocks")] {
         set_card_limit(Some(most));
         let (result, _) = run("fx_vacuum", &dir, &cards(2), None);
         set_card_limit(None);
@@ -165,4 +169,108 @@ fn too_little_memory_is_an_error() {
     }
     // (nothing of the failed runs stays on the cards)
     assert_eq!((card_bytes(0).0, card_bytes(1).0), (0, 0));
+}
+
+type Res<T> = numerical_relativity::Result<T>;
+
+/// The steppers of `[device] gpus`, and what the run asks of them.
+#[derive(Clone, Debug, Default)]
+struct Watched(Arc<Mutex<Vec<&'static str>>>);
+
+struct WatchedTree(Box<dyn RefinedStepper>, Watched);
+
+impl Backend for Watched {
+    fn star(&self, _: &numerical_relativity::hydro::fluid3d::FluidZ4c, _: &RunFile) -> Res<Box<dyn StarStepper>> {
+        unreachable!()
+    }
+    fn fluid_tree(&self, _: &numerical_relativity::hydro::fluid_tree::FluidTree, _: &RunFile) -> Res<Box<dyn RefinedFluidStepper>> {
+        unreachable!()
+    }
+    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> Res<Box<dyn RefinedStepper>> {
+        Ok(Box::new(WatchedTree(numerical_relativity_gpu::multi::run::stepper(r, &rf.evolution.cards)?, self.clone())))
+    }
+}
+
+impl WatchedTree {
+    fn asked(&mut self, what: &'static str) -> &mut dyn RefinedStepper {
+        self.1.0.lock().unwrap().push(what);
+        &mut *self.0
+    }
+}
+
+impl RefinedStepper for WatchedTree {
+    fn step(&mut self, dt: f64, p: &Z4cParams, eps_ko: f64) -> Res<()> {
+        self.asked("step").step(dt, p, eps_ko)
+    }
+    fn download_into(&mut self, r: &mut RefinedTree) -> Res<()> {
+        self.asked("everything").download_into(r)
+    }
+    fn download_state(&mut self, r: &mut RefinedTree) -> Res<()> {
+        self.asked("state").download_state(r)
+    }
+    fn download_history(&mut self, r: &mut RefinedTree) -> Res<()> {
+        self.asked("history").download_history(r)
+    }
+    fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> Res<()> {
+        self.asked("level").download_level(l, r)
+    }
+    fn download_shift(&mut self, r: &mut RefinedTree) -> Res<()> {
+        self.asked("whole shift").download_shift(r)
+    }
+    fn download_shift_near(&mut self, r: &mut RefinedTree, points: &[[f64; 3]]) -> Res<()> {
+        self.asked("shift").download_shift_near(r, points)
+    }
+    fn upload_from(&mut self, r: &RefinedTree) -> Res<()> {
+        self.asked("upload").upload_from(r)
+    }
+    fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Res<bool> {
+        self.asked("follow").follow(r, from, target)
+    }
+}
+
+/// S6-d: a run on two cards fetches the time histories only for its checkpoint, and never the whole shift.
+#[test]
+fn time_histories_only_for_checkpoints() {
+    if !present(2) {
+        return;
+    }
+    let (name, dir, seen) = ("fx_vacuum", scratch("cards_watched"), Watched::default());
+    let text = format!("{}\n[device]\n{}\n", upgrade_2_to_3(&the_case(name).text).unwrap().text, cards(2));
+    for (stop, histories) in [(Some(2), 1), (None, 0)] {
+        let opts = numerical_relativity::run::runner::RunOptions::default().backend(Arc::new(seen.clone())).checkpoint_minutes(1e9).stop_after_steps(stop);
+        run_with(&parse(&text).unwrap(), name, &dir, &[], &opts, |_| ()).unwrap();
+        let asked = std::mem::take(&mut *seen.0.lock().unwrap());
+        println!("{asked:?}");
+        let count = |what| asked.iter().filter(|a| **a == what).count();
+        assert_eq!((count("history"), count("everything"), count("whole shift")), (histories, 0, 0));
+        assert_eq!(count("shift"), count("step"));
+        assert!(count("state") > 0);
+    }
+    is_the_recorded(name, &dir, "completed");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// S6-c: layout B of `plan_multi_gpu.md` (M/64 at the horizons and two more levels) with every level merged: at most 40 GB
+/// on all cards together.
+#[test]
+fn layout_b_fits_in_40_gb() {
+    use numerical_relativity::run::registry::Registry;
+    use numerical_relativity_gpu::multi::{memory, run::plan};
+    let hole = |x: f64| format!("[[initial_data.puncture]]\nmass = 0.5\nposition = [{x}, 0.0, 0.0]\n");
+    let rf = parse(&format!("format = 3\n[grid]\nspacing = 1.0\npoints = 161\nlevels = 9\n[grid.chains]\nfrom = 4\npoints = 89\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n", hole(-3.257), hole(3.257))).unwrap();
+    let mut layouts = Registry::builtin().box_layouts(&rf).unwrap();
+    // the plan's own merged boxes: 193 points
+    let mut planned = layouts[1].1.clone();
+    planned[4..].iter_mut().for_each(|l| l[0].n = 193);
+    layouts.push(("merged as in the plan", planned));
+    for (when, boxes) in layouts {
+        for k in [1, 2, 4, 8] {
+            let bytes = memory::bytes(&plan(&boxes, None, k), 22, true, k).unwrap();
+            let all = bytes.iter().sum::<u64>() as f64 / 1e9;
+            println!("layout B {when}, {k} cards: {all:.1} GB in all, {:.1} GB on the fullest", *bytes.iter().max().unwrap() as f64 / 1e9);
+            // (the largest boxes two holes can merge into, 217 points, take a little more)
+            assert!(k > 4 || when.contains("at most") || all <= 40.0);
+        }
+        println!("  boxes: {:?}", boxes.iter().map(|l| l.iter().map(|b| b.n).collect::<Vec<_>>()).collect::<Vec<_>>());
+    }
 }

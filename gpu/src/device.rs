@@ -20,7 +20,7 @@ pub use crate::emulate::*;
 
 #[cfg(not(any(feature = "hip", feature = "emulate")))]
 mod cuda {
-    pub use cudarc::driver::{CudaContext, CudaEvent, CudaFunction, CudaSlice, CudaStream, CudaView, DriverError, LaunchConfig, PinnedHostSlice, PushKernelArg};
+    pub use cudarc::driver::{CudaContext, CudaEvent, CudaFunction, CudaSlice, CudaStream, CudaView, CudaViewMut, DriverError, LaunchConfig, PinnedHostSlice, PushKernelArg};
     use cudarc::nvrtc::{compile_ptx_with_opts, CompileOptions};
     use std::sync::Arc;
 

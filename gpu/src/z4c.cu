@@ -1148,19 +1148,20 @@ extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* 
 //   RK_LAST:   a = acc + c_acc·k (c_acc = 1, exact); out = y + c_out·a   (acc not needed any more)
 // These are the operations of the separate axpy_to/axpy_inplace launches, in the same order, so the values
 // are the same bit for bit. out is never x or y (the host swaps buffers between stages).
+// q: the value's place in y and out; s: in acc.
 #define RK_FIRST 0
 #define RK_MIDDLE 1
 #define RK_LAST 2
-__device__ __forceinline__ void rk4_update(int stage, long q, double k, const double* __restrict__ y,
+__device__ __forceinline__ void rk4_update(int stage, long q, long s, double k, const double* __restrict__ y,
                                            double* __restrict__ out, double* __restrict__ acc, double c_out, double c_acc) {
     if (stage == RK_FIRST) {
-        acc[q] = k;
+        acc[s] = k;
         out[q] = y[q] + c_out * k;
     } else if (stage == RK_MIDDLE) {
-        acc[q] = acc[q] + c_acc * k;
+        acc[s] = acc[s] + c_acc * k;
         out[q] = y[q] + c_out * k;
     } else {
-        double a = acc[q] + c_acc * k;
+        double a = acc[s] + c_acc * k;
         out[q] = y[q] + c_out * a;
     }
 }
@@ -1193,7 +1194,7 @@ extern "C" __global__ void z4c_rk4_interior(const double* __restrict__ x, const 
     long p = ((long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
     z4c_rhs_point(x, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
-    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
     if (!keep_faces) return;
     const int j[3] = {ix, iy, iz};
     long fs = 6L * m * m;
@@ -1231,7 +1232,7 @@ extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const doub
     }
     double rv[NF_MAX];
     band_rhs_point(x, 0, n, w, ix, iy, iz, p, n, band, nf, h, newrad, ri, rv);
-    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
 }
 
 // ---- out-of-core (slab) versions ----

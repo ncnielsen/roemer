@@ -442,7 +442,7 @@ fn regridding_matches_one_card_whole_matrix() {
     }
 }
 
-/// GM8 (S4-c): after a move, a new layer left out and a time history kept change values.
+/// GM8 (S4-c, S6-a): after a move, a new layer or a brick of kept points left out and a time history kept change values.
 #[test]
 fn what_is_wrong_in_a_move_is_noticed() {
     if !gpu_available() {
@@ -456,7 +456,7 @@ fn what_is_wrong_in_a_move_is_noticed() {
     good.step(0.2, &p, 0.1);
     good.follow(1, &pts).unwrap();
     good.step(0.2, &p, 0.1);
-    for left_out in [LeftOut::Nothing, LeftOut::NewLayer, LeftOut::KeptHistory] {
+    for left_out in [LeftOut::Nothing, LeftOut::NewLayer, LeftOut::Brick, LeftOut::KeptHistory] {
         let Some(cards) = open(2) else { return };
         let mut out = small_chains(4.8);
         let mut b = BlockedTree::new(&out, cards, SMALL).unwrap();
@@ -468,5 +468,98 @@ fn what_is_wrong_in_a_move_is_noticed() {
         let (d, total) = trees_differ(&good, &out);
         println!("GM8 {left_out:?}: {d} of {total} values differ");
         assert_eq!(d > 0, left_out != LeftOut::Nothing, "{left_out:?}");
+    }
+}
+
+/// S6-a: the bricks of a moved box are its kept points, each once, from its old owner.
+#[test]
+fn kept_points_are_bricks() {
+    use super::{bricks::{kept, Bricks}, layout::*};
+    for (n, target, cells) in [(97, 48, [1, 0, 0]), (97, 32, [-1, 1, 1]), (45, 8, [3, -2, 0]), (17, 8, [9, 0, 0])] {
+        let plan = LevelPlan::new(vec![BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }], Some(target), scattered, 3);
+        let (mut points, mut crossing, mut all) = (0, 0, Vec::new());
+        for (b, s) in plan.spots.iter().enumerate() {
+            let bricks = kept(&plan, b, cells);
+            assert!(bricks.len() <= 8);
+            let mut from = vec![None; s.own.points()];
+            for k in &bricks {
+                for j in (cuts::Brick { lo: [0; 3], hi: k.size }).iter() {
+                    let (to, at): ([usize; 3], [usize; 3]) = (std::array::from_fn(|a| k.to_at[a] + j[a]), std::array::from_fn(|a| k.at[a] + j[a]));
+                    assert!(from[s.own.index(to)].replace((k.from, at)).is_none(), "a point twice");
+                }
+            }
+            for i in s.own.iter() {
+                let old: [i64; 3] = std::array::from_fn(|a| i[a] as i64 + 2 * cells[a]);
+                let held = old.iter().all(|&v| v >= 0 && v < n as i64).then(|| old.map(|v| v as usize));
+                assert_eq!(from[s.own.index(i)], held.map(|o| (plan.place(0, o).0, o)));
+                points += held.is_some() as usize;
+                crossing += held.is_some_and(|o| plan.spots[plan.place(0, o).0].card != s.card) as usize;
+            }
+            all.extend(bricks);
+        }
+        // between the cards: exactly the points whose card changes
+        let sent: usize = Bricks::new(all, &plan.cards(), 3).messages.iter().map(|m| m.points).sum();
+        assert_eq!(sent, crossing);
+        println!("{n} points, blocks of about {target}, moved by {cells:?}: {points} kept points in bricks, {crossing} to another card");
+    }
+}
+
+/// R1's grid at M/32 (`plan_multi_gpu.md`): 4 common boxes of 81 points, then 3 levels of 45 points per puncture, or of one
+/// merged box each.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+fn r1(merged: bool) -> RefinedTree {
+    let level = |l: usize| 2.0 / (1 << l) as f64;
+    let mut layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = (0..4).map(|l| vec![(Z4cGrid::new(81, level(l), Z4cBoundary::Sommerfeld), [0.0; 3])]).collect();
+    for l in 4..7 {
+        let centres: &[f64] = if merged { &[0.0] } else { &[-4.0, 4.0] };
+        layout.push(centres.iter().map(|&x| (Z4cGrid::new(if merged { 97 } else { 45 }, level(l), Z4cBoundary::Sommerfeld), [x, 0.0, 0.0])).collect());
+    }
+    let mut t = RefinedTree::new(layout).unwrap();
+    t.levels[0][0].grid.set_radpower(Some(1.0));
+    t
+}
+
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+fn plans(t: &RefinedTree, block_points: Option<usize>, cards: usize) -> Vec<layout::LevelPlan> {
+    let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+    t.levels.iter().map(|l| layout::LevelPlan::new(level(l), block_points, cuts::along_curve, cards)).collect()
+}
+
+/// S6-a and S6-b: moves of R1's boxes, and the bytes on each card against the estimate.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn memory_is_as_estimated_and_moves_are_quick() {
+    use crate::device::{card_bytes, reset_device_peak};
+    let within = |name: &str, k: usize, held: &[u64], estimate: &[u64]| {
+        for c in 0..k {
+            let off = held[c] as f64 / estimate[c] as f64 - 1.0;
+            println!("{name}, card {} of {k}: {:.4} GB held, {:.4} GB estimated ({:+.3} %)", c + 1, held[c] as f64 / 1e9, estimate[c] as f64 / 1e9, 100.0 * off);
+            assert!(off.abs() < 0.02);
+        }
+    };
+    for (name, start, block_points) in [("layout W", two_chains(None), Some(8)), ("R1 at the start", r1(false), None), ("R1 merged", r1(true), None)] {
+        for k in 1..=4 {
+            let estimate = memory::bytes(&plans(&start, block_points, k), 22, true, k).unwrap();
+            let before: Vec<u64> = (0..k).map(|c| card_bytes(c).0 as u64).collect();
+            assert!(before.iter().all(|&b| b == 0), "something is left on the cards: {before:?}");
+            let mut b = BlockedTree::new(&start, open(k).unwrap(), Options { block_points, ..Options::default() }).unwrap();
+            within(name, k, &(0..k).map(|c| card_bytes(c).0 as u64).collect::<Vec<_>>(), &estimate);
+            if name == "layout W" {
+                continue;
+            }
+            // every chain box moves by 0.25 along x: 1, 2 and 4 parent cells
+            let x = if name == "R1 merged" { 1.0 } else { 4.0 };
+            let mut r = r1(name == "R1 merged");
+            reset_device_peak();
+            b.waited.set(0.0);
+            let t = std::time::Instant::now();
+            assert!(b.follow(&mut r, 4, FollowTarget::Punctures(&[[-x + 0.25, 0.0, 0.0], [x + 0.25, 0.0, 0.0]])).unwrap());
+            let (all, waited) = (t.elapsed().as_secs_f64(), b.waited.get());
+            let peak: Vec<f64> = (0..k).map(|c| card_bytes(c).1 as f64 / estimate[c] as f64).collect();
+            println!("{name}, {k} cards: a move took the processor {:.3} s ({all:.3} s with the emulated cards), peaks {peak:.3?} of the estimate", all - waited);
+            assert!(peak.iter().all(|&p| p < 1.05));
+            // (2 % of a coarse step on the 4090; a debug build or a busy machine is no measure)
+            assert!(cfg!(debug_assertions) || all - waited < 0.2);
+        }
     }
 }

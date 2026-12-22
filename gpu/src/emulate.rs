@@ -471,6 +471,9 @@ impl<T> CudaSlice<T> {
     pub fn slice_mut(&mut self, r: Range<usize>) -> CudaViewMut<'_, T> {
         CudaViewMut { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, card: self.card, _t: PhantomData }
     }
+    pub fn as_view_mut(&mut self) -> CudaViewMut<'_, T> {
+        CudaViewMut { ptr: self.ptr, len: self.len, card: self.card, _t: PhantomData }
+    }
     pub fn as_view(&self) -> CudaView<'_, T> {
         self.slice(0..self.len)
     }
@@ -644,7 +647,7 @@ impl CudaStream {
     }
 
     /// [`poison`] in stream order.
-    pub fn poison(&self, dst: &mut CudaSlice<f64>) {
+    pub fn poison<D: DeviceMem<f64> + ?Sized>(&self, dst: &mut D) {
         self.fill(dst, 0xff);
     }
 
