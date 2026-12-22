@@ -77,7 +77,7 @@ fn uniform(sizes: &[usize], blocks: &[usize], seconds: f64) -> Res<()> {
         drop(one);
         let tree = RefinedTree::new(vec![vec![(g, [0.0; 3])]])?;
         for &block_points in blocks.iter().filter(|&&b| b <= n) {
-            let mut b = BlockedTree::new(&tree, vec![Gpu::open(0)?], Options { block_points, ..Options::default() })?;
+            let mut b = BlockedTree::new(&tree, vec![Gpu::open(0)?], Options { block_points: Some(block_points), ..Options::default() })?;
             let t = time(&mut b, seconds, |b| b.step(1e-4, &p, EPS), |b| b.synchronize())?;
             println!("uniform {n}³, blocks of about {block_points}: {:.2} ns per point and stage", ns(t, n * n * n));
         }
@@ -121,7 +121,7 @@ fn trees(points: usize, chain: usize, merged: usize, levels: usize, blocks: &[us
         println!("  one card's tree: {s:.3} s per coarse step, {:.2} ns per point and stage; {:.1} ms to move the boxes", ns(s, work), 1e3 * m);
         drop(one);
         for &block_points in blocks {
-            let mut b = BlockedTree::new(&t, vec![Gpu::open(0)?], Options { block_points, ..Options::default() })?;
+            let mut b = BlockedTree::new(&t, vec![Gpu::open(0)?], Options { block_points: Some(block_points), ..Options::default() })?;
             let s = time(&mut b, seconds, |b| b.step(1e-3, &p, EPS), |b| b.synchronize())?;
             let m = moves(&mut b, &t, &holes, |b| b.synchronize())?;
             println!("  blocks of about {block_points}: {s:.3} s per coarse step, {:.2} ns per point and stage; {:.1} ms to move the boxes", ns(s, work), 1e3 * m);

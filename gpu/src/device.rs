@@ -32,6 +32,16 @@ mod cuda {
         std::panic::catch_unwind(|| CudaContext::new(0).is_ok()).unwrap_or(false)
     }
 
+    /// How many cards the machine has (0 without a driver).
+    pub fn card_count() -> usize {
+        std::panic::catch_unwind(|| CudaContext::device_count().map_or(0, |n| n as usize)).unwrap_or(0)
+    }
+
+    /// A card's number and name.
+    pub fn card_name(ctx: &CudaContext) -> (usize, String) {
+        (ctx.ordinal(), ctx.name().unwrap_or_else(|_| "unknown card".into()))
+    }
+
     /// Card `ordinal` for a run on several cards ([`crate::multi`]).
     pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
         CudaContext::new(ordinal)
@@ -86,6 +96,16 @@ mod cuda {
 mod hip {
     pub use crate::hip::*;
     use std::sync::Arc;
+
+    /// The cards a run can use: this backend opens the first only.
+    pub fn card_count() -> usize {
+        available() as usize
+    }
+
+    /// A card's number and name.
+    pub fn card_name(_ctx: &CudaContext) -> (usize, String) {
+        (0, "AMD card".into())
+    }
 
     /// Card `ordinal` for a run on several cards ([`crate::multi`]): the first only, since this backend's copies and
     /// events know one card.

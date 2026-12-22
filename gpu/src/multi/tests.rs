@@ -93,7 +93,7 @@ fn matches_one_card(name: &str, g: &Z4cGrid, targets: &[usize], cards: &[usize],
         for &k in cards {
             for &(order, assign) in assignments(k) {
                 let Some(cards) = open(k) else { continue };
-                let out = blocked(g, cards, Options { block_points, assign }, steps, LeftOut::Nothing);
+                let out = blocked(g, cards, Options { block_points: Some(block_points), assign }, steps, LeftOut::Nothing);
                 let d = differing(&out, &reference);
                 println!("GM1 {name}, {steps} steps: {blocks} blocks (about {block_points}), {k} cards, {order}: {d} of {} values differ", out.len());
                 assert_eq!(d, 0);
@@ -134,7 +134,7 @@ fn what_is_left_out_of_an_exchange_is_noticed() {
         return;
     }
     let g = test_grid(N, H);
-    let options = Options { block_points: 16, ..Options::default() };
+    let options = Options { block_points: Some(16), ..Options::default() };
     let run = |left_out| Some(blocked(&g, open(2)?, options, 2, left_out));
     let Some(good) = run(LeftOut::Nothing) else { return };
     let emulated = cfg!(all(feature = "emulate", not(feature = "hip")));
@@ -220,7 +220,7 @@ fn reference(start: &dyn Fn() -> RefinedTree, steps: usize) -> Vec<RefinedTree> 
 fn tree_matches(name: &str, start: &dyn Fn() -> RefinedTree, after: &[RefinedTree], k: usize, (order, assign): (&str, cuts::Assign), block_points: usize) {
     let Some(cards) = open(k) else { return };
     let mut mirror = start();
-    let mut b = BlockedTree::new(&mirror, cards, Options { block_points, assign }).unwrap();
+    let mut b = BlockedTree::new(&mirror, cards, Options { block_points: Some(block_points), assign }).unwrap();
     let mut total = 0;
     for (step, expected) in after.iter().enumerate() {
         b.step(0.2, &Z4cParams::default(), 0.1).unwrap();
@@ -278,7 +278,7 @@ fn what_is_wrong_between_levels_is_noticed() {
     for left_out in [Nothing, Halos(0), Halos(1), Halos(2), PatchAfter, PatchesExchanged, EarlyRestriction] {
         let Some(cards) = open(2) else { return };
         let mut out = two_chains(None);
-        let mut b = BlockedTree::new(&out, cards, Options { block_points: 8, ..Options::default() }).unwrap();
+        let mut b = BlockedTree::new(&out, cards, Options { block_points: Some(8), ..Options::default() }).unwrap();
         b.left_out = left_out;
         for _ in 0..2 {
             b.step(0.2, &Z4cParams::default(), 0.1).unwrap();
@@ -310,7 +310,7 @@ fn small_chains(x: f64) -> RefinedTree {
     t
 }
 
-const SMALL: Options = Options { block_points: 8, assign: scattered };
+const SMALL: Options = Options { block_points: Some(8), assign: scattered };
 
 fn boxes(t: &RefinedTree) -> usize {
     t.levels.iter().map(|l| l.len()).sum()

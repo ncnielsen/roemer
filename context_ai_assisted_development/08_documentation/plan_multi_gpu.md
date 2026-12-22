@@ -363,6 +363,14 @@ The minutes are estimates (the 4090's speeds are known, the kernels' compile tim
 
 If a mark is missed, the work stops there.
 
+**Results (22 December, in emulation; `gpu/tests/golden_cards.rs`, `run::cards`, `cli`).** All marks met.
+
+- S5-a: the seven cases on 2 cards give the recorded digests. S5-b: both chains of devices, and the processor's fixture on 2 cards, too. The 12 tests take 30 s with 4 threads.
+- S5-c, S5-d: each refusal and error is asserted. Too little memory reads: "card 0 (emulated): 0.4 MB for level 1 could not be allocated, 0.2 MB are free".
+- S5-e: tests on both checkpoint identities and on `--gpus`. That one-card runs are unchanged is checked by the whole golden suite at the end of S6.
+- `roemer check --gpus 4 FILE` prints the blocks per level and card, at the start and with every level merged, also on a machine without those cards.
+- Seen there, for S0's numbers to decide: a separate chain box of 45 points stays one block, so on 4 cards two of them wait while the two boxes of a level step, and beyond 8 cards also at R1's merged levels. `[device] block_points` changes it.
+
 ### 4f. S6: design and pass marks, fixed before the first run (22 December)
 
 **Kept points as bricks.** A box that moves by whole parent cells shifts by an even number of points, so the part of a block that was in the box before is at most 8 bricks of old blocks. Each is one launch, straight from the old block to the new one on the same card;

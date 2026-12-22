@@ -70,8 +70,8 @@ pub use tiers::TierStats;
 
 /// The GPU backend of the run-file runner (`[device] kind = "gpu"`): pass it as
 /// `numerical_relativity::run::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
-/// [`GpuFluidZ4c`]; vacuum trees (one box per level or chains of boxes): [`GpuRefinedTree`]; stars on refined levels:
-/// [`GpuFluidTree`]. Each is computationally equivalent to the processor.
+/// [`GpuFluidZ4c`]; vacuum trees (one box per level or chains of boxes): [`GpuRefinedTree`], on
+/// several cards [`multi::BlockedTree`]; stars on refined levels: [`GpuFluidTree`]. Each is computationally equivalent to the processor.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GpuBackend;
 
@@ -79,8 +79,8 @@ impl numerical_relativity::run::runner::Backend for GpuBackend {
     fn star(&self, fz: &numerical_relativity::hydro::fluid3d::FluidZ4c, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::StarStepper>> {
         fluid::star_stepper(fz, rf.evolution.cowling).map_err(numerical_relativity::Error::device)
     }
-    fn tree(&self, r: &numerical_relativity::mesh::refinement_tree::RefinedTree, _rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedStepper>> {
-        refine_tree::tree_stepper(r).map_err(numerical_relativity::Error::device)
+    fn tree(&self, r: &numerical_relativity::mesh::refinement_tree::RefinedTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedStepper>> {
+        multi::run::stepper(r, &rf.evolution.cards).map_err(numerical_relativity::Error::device)
     }
     fn fluid_tree(&self, ft: &numerical_relativity::hydro::fluid_tree::FluidTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedFluidStepper>> {
         fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory).map_err(numerical_relativity::Error::device)

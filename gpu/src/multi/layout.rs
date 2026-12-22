@@ -42,8 +42,16 @@ pub struct LevelPlan {
 }
 
 impl LevelPlan {
-    /// `boxes` in blocks of about `target` points per side, spread over the cards.
-    pub fn new(boxes: Vec<BoxAt>, target: usize, assign: Assign, cards: usize) -> Self {
+    /// The points per side a block should have: `asked`, or about 48, or 32 when that gives fewer blocks than cards; on
+    /// one card the boxes stay whole.
+    pub fn block_points(asked: Option<usize>, boxes: &[BoxAt], cards: usize) -> usize {
+        let blocks = |target| boxes.iter().map(|b| Cuts::new(b.n, target).blocks().len()).sum::<usize>();
+        asked.unwrap_or(if cards == 1 { usize::MAX } else if blocks(48) >= cards { 48 } else { 32 })
+    }
+
+    /// `boxes` in blocks of about `asked` points per side ([`LevelPlan::block_points`]), spread over the cards.
+    pub fn new(boxes: Vec<BoxAt>, asked: Option<usize>, assign: Assign, cards: usize) -> Self {
+        let target = Self::block_points(asked, &boxes, cards);
         let cuts: Vec<Cuts> = boxes.iter().map(|b| Cuts::new(b.n, target)).collect();
         let (mut own, mut of, mut first) = (Vec::new(), Vec::new(), Vec::new());
         for (i, c) in cuts.iter().enumerate() {

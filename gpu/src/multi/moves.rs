@@ -46,7 +46,7 @@ impl BlockedTree {
                 // buffers a copy may still read are replaced
                 self.synchronize()?;
                 let mut level = self.levels.remove(l);
-                let joined = self.join_parent(&mut level, &self.levels[l - 1].plan);
+                let joined = self.join_parent(&mut level, &self.levels[l - 1].plan, &format!("level {}", l + 1));
                 self.levels.insert(l, level);
                 joined?;
             }
@@ -59,6 +59,7 @@ impl BlockedTree {
         let (above, below) = self.levels.split_at_mut(l);
         let (up, (here, finer)) = (&above[l - 1], below.split_first_mut().expect("level l"));
         let Level { plan, blocks: all, .. } = here;
+        let what = format!("level {}, a box that moves", l + 1);
         let shift = |bx: usize| shifts.iter().find(|s| s.index == bx).map(|s| s.cells);
         // a point's old index, if the box held it
         let before = |i: [usize; 3], cells: [i64; 3], n: usize| -> Option<[usize; 3]> {
@@ -76,11 +77,11 @@ impl BlockedTree {
                 }
                 None => None,
             };
-            let gpu = &self.cards[s.card].gpu;
+            let card = &self.cards[s.card];
             layers.push(match layer {
                 Some(ip) => {
                     wanted.extend(ip.copies(&up.plan, parent, b));
-                    Some((FromParent::new(gpu, &ip)?, gpu.stream.alloc_zeros::<f64>(self.nf * ip.patch.points()).map_err(err)?))
+                    Some((FromParent::new(card, &ip, &what)?, card.zeros(self.nf * ip.patch.points(), &what)?))
                 }
                 None => None,
             });
@@ -90,10 +91,10 @@ impl BlockedTree {
             b.spoil_next(&self.cards[b.spot.card]);
         }
         let own = plan.cards();
-        let mut post = Post::new(&self.cards, &kept, &own, &own, self.nf)?;
+        let mut post = Post::new(&self.cards, &kept, &own, &own, self.nf, &what)?;
         post.send(&self.cards, all.iter().map(|b| &b.u), self.left_out)?;
         post.deliver(&self.cards, all.iter_mut().map(|b| Some(&mut b.r)))?;
-        let mut parents = Post::new(&self.cards, &wanted, &up.plan.cards(), &own, self.nf)?;
+        let mut parents = Post::new(&self.cards, &wanted, &up.plan.cards(), &own, self.nf, &what)?;
         parents.send(&self.cards, up.blocks.iter().map(|b| &b.u), self.left_out)?;
         parents.deliver(&self.cards, layers.iter_mut().map(|x| x.as_mut().map(|x| &mut x.1)))?;
         for (b, layer) in all.iter_mut().zip(&layers) {
@@ -127,6 +128,9 @@ impl BlockedTree {
 }
 
 impl RefinedStepper for BlockedTree {
+    fn describe(&self) -> Option<String> {
+        Some(BlockedTree::describe(self))
+    }
     fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
         BlockedTree::step(self, dt, params, eps_ko).map_err(Into::into)
     }

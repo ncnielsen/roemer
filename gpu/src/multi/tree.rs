@@ -8,20 +8,21 @@ use crate::device::{CudaSlice, LaunchConfig, PushKernelArg};
 use crate::refine_tree::band_weights;
 use crate::{blocks, builtin_gpu_matter, default_z4c_source, gauge_flags, kernel_numbers, newrad_weights, z4c_source, Gpu, RkStage, BAND};
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::z4c::Z4cParams;
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
+use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
 use std::ops::Range;
 
 /// How boxes are cut and spread.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
-    /// About this many points per side of a block.
-    pub block_points: usize,
+    /// About this many points per side of a block; None: chosen ([`LevelPlan::block_points`]).
+    pub block_points: Option<usize>,
     pub assign: Assign,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { block_points: 48, assign: along_curve }
+        Self { block_points: None, assign: along_curve }
     }
 }
 
@@ -35,13 +36,12 @@ pub(super) struct FromParent {
 }
 
 impl FromParent {
-    pub fn new(gpu: &Gpu, ip: &Interpolation) -> Result<Self, String> {
-        let s = &gpu.stream;
+    pub fn new(card: &Card, ip: &Interpolation, what: &str) -> Result<Self, String> {
         Ok(Self {
-            at: s.clone_htod(&ip.at).map_err(err)?,
+            at: card.indices(&ip.at, what)?,
             points: ip.at.len(),
-            base: s.clone_htod(&ip.base).map_err(err)?,
-            weights: s.clone_htod(&ip.weights).map_err(err)?,
+            base: card.indices(&ip.base, what)?,
+            weights: card.numbers(&ip.weights, what)?,
             patch: ip.patch,
         })
     }
@@ -118,15 +118,19 @@ impl BlockedTree {
     /// The tree `r` (fields, time, layout, time history) on `cards`.
     pub fn new(r: &RefinedTree, cards: Vec<Gpu>, options: Options) -> Result<Self, String> {
         let g0 = &r.levels[0][0].grid;
+        let nf = g0.raw().len() / g0.n().pow(3);
         let z4c = match g0.matter().and_then(builtin_gpu_matter) {
             Some(m) => z4c_source(&m.cuda_source(), m.field_names().len()),
-            None => default_z4c_source(),
+            None if nf == Z4C_FIELDS || g0.has_maxwell() => default_z4c_source(),
+            None => return Err("several cards evolve vacuum and the built-in fields; this run's matter is another".into()),
         };
+        if g0.boundary() == Z4cBoundary::Periodic {
+            return Err("several cards evolve a radiative grid; this one is periodic".into());
+        }
         if cards.is_empty() {
             return Err("no card given".into());
         }
         let cards = cards.into_iter().map(|g| Card::new(g, &z4c)).collect::<Result<Vec<_>, _>>()?;
-        let nf = g0.raw().len() / g0.n().pow(3);
         let mut me = Self { t: 0.0, nf, newrad: g0.radpower().is_some(), options, cards, levels: Vec::new(), transfers: (0, 0), left_out: LeftOut::Nothing };
         me.upload_from(r)?;
         Ok(me)
@@ -138,7 +142,7 @@ impl BlockedTree {
         self.levels.clear();
         let mut plans: Vec<LevelPlan> = Vec::new();
         for level in &r.levels {
-            let boxes = level.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+            let boxes: Vec<BoxAt> = level.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
             plans.push(LevelPlan::new(boxes, self.options.block_points, self.options.assign, self.cards.len()));
         }
         for (l, plan) in plans.iter().enumerate() {
@@ -165,13 +169,14 @@ impl BlockedTree {
             }
             history.push(first);
         }
+        let what = format!("level {}", l + 1);
         let mut blocks = Vec::new();
         for s in &plan.spots {
-            let stream = &self.cards[s.card].gpu.stream;
+            let card = &self.cards[s.card];
             let n = plan.boxes[s.bx].n;
             let len = self.nf * s.stored.points();
-            let zeros = |len: usize| stream.alloc_zeros::<f64>(len).map_err(err);
-            let state = |raw: &[f64]| stream.clone_htod(&block_state(raw, n, self.nf, s)).map_err(err);
+            let zeros = |len: usize| card.zeros(len, &what);
+            let state = |raw: &[f64]| card.numbers(&block_state(raw, n, self.nf, s), &what);
             let weights: Vec<f64> = newrad.as_ref().map_or(vec![0.0], |w| s.own.iter().map(|i| w[(i[0] * n + i[1]) * n + i[2]]).collect());
             blocks.push(Block {
                 spot: *s,
@@ -183,13 +188,13 @@ impl BlockedTree {
                     Some(o) => state(o)?,
                     None => zeros(if has_children[s.bx] { len } else { 1 })?,
                 },
-                w: stream.clone_htod(&weights).map_err(err)?,
+                w: card.numbers(&weights, &what)?,
                 band: None,
             });
         }
         let card = plan.cards();
         let mut level = Level {
-            halos: Post::new(&self.cards, &plan.halos(), &card, &card, self.nf)?,
+            halos: Post::new(&self.cards, &plan.halos(), &card, &card, self.nf, &what)?,
             patches: None,
             restriction: None,
             has_children,
@@ -198,27 +203,28 @@ impl BlockedTree {
             blocks,
         };
         if let Some(up) = up {
-            self.join_parent(&mut level, up)?;
+            self.join_parent(&mut level, up, &what)?;
         }
         Ok(level)
     }
 
-    /// The band stencils and patches of `level`'s blocks in their parents, and the routes between the two levels.
-    pub(super) fn join_parent(&self, level: &mut Level, up: &LevelPlan) -> Result<(), String> {
+    /// The band stencils and patches of `level`'s blocks in their parents, and the routes between the two levels
+    /// (`what`: the level, for errors).
+    pub(super) fn join_parent(&self, level: &mut Level, up: &LevelPlan, what: &str) -> Result<(), String> {
         let mut copies: Vec<Copy> = Vec::new();
         for (b, block) in level.blocks.iter_mut().enumerate() {
-            let (bx, gpu) = (&level.plan.boxes[block.spot.bx], &self.cards[block.spot.card].gpu);
+            let (bx, card) = (&level.plan.boxes[block.spot.bx], &self.cards[block.spot.card]);
             let interior = bx.interior();
             let found = Interpolation::new(&level.plan, up, &block.spot, false, |i| !interior.contains(i)).map_err(|e| format!("box at {:?}: {e}", bx.origin))?;
             block.band = None;
             let Some(ip) = found else { continue };
             copies.extend(ip.copies(up, bx.parent, b));
-            let patch = || gpu.stream.alloc_zeros::<f64>(self.nf * ip.patch.points()).map_err(err);
-            block.band = Some(Band { from: FromParent::new(gpu, &ip)?, old: patch()?, new: patch()?, older: patch()? });
+            let patch = || card.zeros(self.nf * ip.patch.points(), what);
+            block.band = Some(Band { from: FromParent::new(card, &ip, what)?, old: patch()?, new: patch()?, older: patch()? });
         }
         let (own, above) = (level.plan.cards(), up.cards());
-        level.patches = Some(Post::new(&self.cards, &copies, &above, &own, self.nf)?);
-        level.restriction = Some(Post::new(&self.cards, &level.plan.restriction(up), &own, &above, self.nf)?);
+        level.patches = Some(Post::new(&self.cards, &copies, &above, &own, self.nf, what)?);
+        level.restriction = Some(Post::new(&self.cards, &level.plan.restriction(up), &own, &above, self.nf, what)?);
         Ok(())
     }
 

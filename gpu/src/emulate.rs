@@ -11,7 +11,7 @@
 //! arithmetic and the host code's sequence against the processor's Rust, requiring computationally equivalent results (identical to the last bit). What it cannot check: the
 //! device compilers themselves (NVRTC, hipRTC), and races that only real parallel threads expose.
 //!
-//! **Several cards.** [`open_card`] opens one of `NR_EMULATE_DEVICES` emulated cards (default 1). Every buffer
+//! **Several cards.** [`open_card`] opens one of `NR_EMULATE_DEVICES` emulated cards (default 4). Every buffer
 //! knows its card: a kernel or a copy to or from the host given another card's buffer panics; only
 //! `memcpy_dtod` crosses. The operations of such a card run as late as their stream allows (module `queue`), so a missing
 //! event shows as old values. Contexts made with [`CudaContext::new`] run every operation at once.
@@ -47,15 +47,19 @@ pub struct CudaContext {
     stream: Arc<CudaStream>,
 }
 
-/// How many cards the emulation has (`NR_EMULATE_DEVICES`, default 1; four in this crate's tests).
-pub fn device_count() -> usize {
-    let default = if cfg!(test) { 4 } else { 1 };
-    std::env::var("NR_EMULATE_DEVICES").ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+/// How many cards the emulation has (`NR_EMULATE_DEVICES`, default 4).
+pub fn card_count() -> usize {
+    std::env::var("NR_EMULATE_DEVICES").ok().and_then(|v| v.parse().ok()).unwrap_or(4)
+}
+
+/// A card's number and name.
+pub fn card_name(ctx: &CudaContext) -> (usize, String) {
+    (ctx.stream.card, "emulated".into())
 }
 
 /// Card `ordinal` for a run on several cards, with a stream that runs its operations late (module `queue`).
 pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
-    let count = device_count();
+    let count = card_count();
     if ordinal >= count {
         return Err(DriverError(format!("no card {ordinal} ({count} emulated, NR_EMULATE_DEVICES)")));
     }
@@ -78,8 +82,9 @@ impl CudaContext {
     /// The "card's" free and total memory: `NR_EMULATE_GPU_MEMORY_GB` (default 24, an RTX 4090's), all free.
     pub fn mem_get_info(&self) -> Result<(usize, usize), DriverError> {
         let gb = std::env::var("NR_EMULATE_GPU_MEMORY_GB").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(24.0);
-        let b = (gb * 1e9) as usize;
-        Ok((b, b))
+        let total = card_limit().unwrap_or((gb * 1e9) as u64);
+        let free = if self.stream.queue.is_some() { total.saturating_sub(card_bytes(self.stream.card).0) } else { total };
+        Ok((free as usize, total as usize))
     }
 
     /// Host memory (zeroed).
@@ -173,16 +178,38 @@ fn download(dst: *mut c_void, src: *const c_void, bytes: usize) {
 }
 
 thread_local! {
-    /// The "device" memory this thread holds and its peak, in bytes (for the tests of the memory estimate).
+    /// The "device" memory this thread holds and its peak, in bytes (for the tests of the memory estimate): on all
+    /// cards, and on each.
     static DEVICE_BYTES: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+    static CARD_BYTES: std::cell::RefCell<Vec<(u64, u64)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The memory of each of several cards for this thread's tests, in bytes ([`set_card_limit`]).
+    static CARD_LIMIT: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
-fn count_device(bytes: usize, alloc: bool) {
-    DEVICE_BYTES.with(|c| {
-        let (now, peak) = c.get();
+fn count_device(card: usize, bytes: usize, alloc: bool) {
+    let after = |(now, peak): (u64, u64)| {
         let now = if alloc { now + bytes as u64 } else { now.saturating_sub(bytes as u64) };
-        c.set((now, peak.max(now)));
+        (now, peak.max(now))
+    };
+    DEVICE_BYTES.with(|c| c.set(after(c.get())));
+    CARD_BYTES.with_borrow_mut(|c| {
+        c.resize(c.len().max(card + 1), (0, 0));
+        c[card] = after(c[card]);
     });
+}
+
+/// The memory this thread holds on `card` now and its peak since the last [`reset_device_peak`], in bytes.
+pub fn card_bytes(card: usize) -> (u64, u64) {
+    CARD_BYTES.with_borrow(|c| c.get(card).copied().unwrap_or((0, 0)))
+}
+
+/// Give each of several cards ([`open_card`]) this many bytes for what this thread allocates (None: no limit).
+pub fn set_card_limit(bytes: Option<u64>) {
+    CARD_LIMIT.set(bytes);
+}
+
+fn card_limit() -> Option<u64> {
+    CARD_LIMIT.get()
 }
 
 /// The "device" memory this thread holds now and its peak since the last [`reset_device_peak`], in bytes.
@@ -196,6 +223,7 @@ pub fn reset_device_peak() {
         let (now, _) = c.get();
         c.set((now, now));
     });
+    CARD_BYTES.with_borrow_mut(|c| c.iter_mut().for_each(|c| c.1 = c.0));
 }
 
 /// For the out-of-core pool: fill a buffer handed out with NaN, as a card would hold whatever its last user left
@@ -404,7 +432,7 @@ impl<T> Drop for CudaSlice<T> {
             q.finish(q.issued());
             assert!(!queue::in_flight(self.ptr as usize, self.len * std::mem::size_of::<T>()), "emulation: card {}'s memory freed while another card's operation on it is in flight (synchronize first)", self.card);
         }
-        count_device(self.len * std::mem::size_of::<T>(), false);
+        count_device(self.card, self.len * std::mem::size_of::<T>(), false);
         unsafe { libc_free(self.ptr) };
     }
 }
@@ -596,7 +624,11 @@ impl CudaStream {
 
     pub fn alloc_zeros<T: Copy>(&self, len: usize) -> Result<CudaSlice<T>, DriverError> {
         flush();
-        count_device(len * std::mem::size_of::<T>(), true);
+        let bytes = len * std::mem::size_of::<T>();
+        if self.queue.is_some() && card_limit().is_some_and(|most| card_bytes(self.card).0 + bytes as u64 > most) {
+            return Err(DriverError("out of memory".into()));
+        }
+        count_device(self.card, bytes, true);
         Ok(CudaSlice { ptr: zeroed(len * std::mem::size_of::<T>()), len, card: self.card, queue: self.queue.clone(), _t: PhantomData })
     }
 
@@ -854,6 +886,6 @@ mod tests {
 
     #[test]
     fn a_card_that_is_not_there_is_an_error() {
-        assert!(open_card(device_count()).is_err());
+        assert!(open_card(card_count()).is_err());
     }
 }

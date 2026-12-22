@@ -101,12 +101,11 @@ struct List {
 }
 
 impl List {
-    fn new(gpu: &Gpu, s: &Slots) -> Result<Option<Self>, String> {
+    fn new(card: &Card, s: &Slots, what: &str) -> Result<Option<Self>, String> {
         if s.at.is_empty() {
             return Ok(None);
         }
-        let up = |v: &Vec<i32>| gpu.stream.clone_htod(v).map_err(err);
-        Ok(Some(Self { at: up(&s.at)?, slot: up(&s.slot)?, points: s.at.len() }))
+        Ok(Some(Self { at: card.indices(&s.at, what)?, slot: card.indices(&s.slot, what)?, points: s.at.len() }))
     }
 
     /// Launch `f` (`block_pack` or `block_unpack`): these points of `from` into `to`; the block's buffer holds `len` values.
@@ -133,10 +132,11 @@ pub(super) struct Post {
 }
 
 impl Post {
-    pub fn new(cards: &[Card], copies: &[Copy], source_card: &[usize], target_card: &[usize], nf: usize) -> Result<Self, String> {
+    /// `what`: whose memory it is, for errors.
+    pub fn new(cards: &[Card], copies: &[Copy], source_card: &[usize], target_card: &[usize], nf: usize, what: &str) -> Result<Self, String> {
         let r = Route::new(copies, source_card, target_card, cards.len());
-        let lists = |s: &[Slots], card: &[usize]| s.iter().zip(card).map(|(s, &c)| List::new(&cards[c].gpu, s)).collect::<Result<Vec<_>, _>>();
-        let mail = |(c, &slots): (&Card, &usize)| c.gpu.stream.alloc_zeros::<f64>((slots * nf).max(1)).map_err(err);
+        let lists = |s: &[Slots], card: &[usize]| s.iter().zip(card).map(|(s, &c)| List::new(&cards[c], s, what)).collect::<Result<Vec<_>, _>>();
+        let mail = |(c, &slots): (&Card, &usize)| c.zeros((slots * nf).max(1), what);
         Ok(Self {
             nf,
             pack: lists(&r.pack, source_card)?,
