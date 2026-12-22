@@ -222,34 +222,59 @@ Agent time is the assistant's own (writing, builds and emulated tests at three t
 | S7 | Overlap: border blocks first, second stream; static weights | identical, with copies delivered as late as the events allow, 20 random delivery orders | 1–1.5 h |
 | S8a | **Real CUDA on one card, free:** two or three contexts on our own 4090 (`gpus = [0, 0]`, tests only) | S2–S5's tests identical, five times each; R1 to 20 M identical to one context | 0.5 h + 2–3 h card |
 | S8b | **Two real cards** (rented) | the same tests identical, five times; R1 at M/48, 5 M per layout: identical, and **≥ 1.6×** one card of the same machine after the merger (model 1.9×). Below 1.4×: stop, profile, no further rental | 1 h + 3–4 h rental |
-| S9 | The promise: scaling on 1, 2, 4 cards; layouts A, B, C | identical where one card can run it; **≥ 2.8×** on four cards at M/64 (model 3.4–3.7×); numbers and films for the page | 1 h + 2–3 h rental |
+| S9 | Performance at 0.004 M, extrapolated (section 4a) | **the extrapolation first:** R1 at M/32 predicted from short segments within **10 %** of its known 3043 s of evolution; then the segments on each set-up; identical where one card can run it; **≥ 2.8×** on four cards at M/64 (model 3.4–3.7×) | 1.5 h + 1–1.5 h rental |
 | S10 | Guide, changelog, website draft, HIP calls | guide says what it does; HIP builds and its emulated logic passes; HIP on two cards marked untested | 1 h |
 
 Sum: about 11–15 h of agent time, most of it waiting for builds and tests; S2 is the first point where the design can fail. S1–S7 need no card. Rebalancing (measured weights) and fluids come after S9.
 
-**What needs two real cards:** S8b, 3–4 h. Two community RTX 4090s: about 4 h × $0.68 = $3, proposed limit $10. Then S9 on four H100s: about 2–3 h × $10.76 = $22–32, proposed limit $40 ($4.39 per secure card: $35–53, limit $60).
-Prices are the repository's December records; the live price is read and the Author asked before each (D27, D55). Community 4090s failed to start CUDA before (14 December), so the first minutes are a check, and the machine is given back if it fails.
+**What needs rented cards.** S8b: two community RTX 4090s, 3–4 h × $0.68 = about $3, proposed limit $10; their part of S9 runs in the same rental. S9: one machine with four H100s, used as 1, 2 and 4 cards, 1–1.5 h × $10.76 = $11–16, proposed limit $20
+(secure at $4.39 per card: $18–26). Together about $14–19. Prices are the repository's December records; the live price is read and the Author asked before each (D27, D55). Community 4090s failed to start CUDA before (14 December), so the first minutes are a check, and the machine is given back if it fails.
+
+### 4a. S9: speed from short segments, not a run to the end
+
+The Author's goal for the numbers due in January (decided 22 December) is **performance, not physics**: domain decomposition tested, reproducible and released, and enough simulation at 0.004 M to extrapolate the measured speed to a whole run on different set-ups.
+Nothing runs to the end, so the initial-data, stability and horizon questions of run A fall away.
+
+- **A segment** is three coarse steps of one layout, the first not counted. One coarse step contains every level at its full number of steps, so it is the whole cost of that phase. The time step is fixed and the work per point hardly depends on the data (only a shift of exactly zero skips the advection: the data must have a shift).
+- **A phase** is a layout: 0, 1, 2 … merged levels. Merged layouts are built from the start, `RefinedTree::new` taking boxes of any size; the sizes are those `merge` gives. Puncture data without a solve (Brill–Lindquist) with a small shift are enough.
+- **Measured per segment and card:** time per level, per point and stage; number and time of launches; bytes and time of copies; waiting; then downloads for observers separately.
+- **Whole run** = sum over phases of (measured time per M) × (length of the phase). The lengths come from R1's log (13, 125, 20, 92 M). Levels finer than R1's have never been run: their merge times are an assumption, so the page gives the time per M of every phase, and the total for the stated schedule.
+- **The extrapolation is tested before it is used.** R1 at M/32 on our 4090, four layouts, 2 M each at most: predicted evolution within 10 % of 3043 s (release test 0.12.0). Second check, same mark: the M/48 BSSN run, 13 718 s. The mark was fixed on 22 December, before any segment was run. The model's 3021 s in section 1 is not such a test: its speed was fitted to that run.
+  If the mark is missed, the page says so and no whole-run time is published until the cause is known.
+
+| Layout at 0.0039 M | Our 4090 | 2 × 4090 | 1 × H100 | 2 × H100 | 4 × H100 |
+|---|---|---|---|---|---|
+| A (M/32 + 3 levels), every phase | yes | yes | yes | yes | yes |
+| B (M/64 + 2 levels), separate boxes; merged | lean, tight; no | yes; yes, lean | yes; yes | yes | yes |
+| C (isolated hole, horizon covered) | no | no | no | yes, lean | yes |
+| D (binary, horizons covered), separate boxes | no | no | no | lean, tight | yes |
+| D, merged (536 GB lean) | no | no | no | no | **no** |
+
+- D's merged phases fit none of these. Their time is scaled by points from D's separate boxes and marked as such: an estimate, not a measurement.
+- At the model's speeds the H100 part is about 40 minutes of stepping (B's six layouts on 1, 2 and 4 cards about 20, D 7, C 6, A 5) and half an hour of setting up. The layouts are made and tried on our own machine beforehand.
+- **Anyone can repeat it:** one program that times the segments and writes a table, one script that turns the table and a schedule into whole-run times, and a page with both, the raw tables and the commands.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.
 
 1. **Which runs are "0.004 M"?** A (complete binary, M/32 plus 3 levels, on our own 4090 over two or three nights), B (M/64 plus 2 levels, two layouts, on four cards, for the scaling) and C (isolated hole with the horizon covered, a few M, on four cards).
+   *Changed the same day: the goal is performance, so all three are short segments, D as far as it fits, and the whole times are extrapolated (section 4a).*
    Not D or E. The published numbers say which part of the grid has that spacing.
 2. **Blocks move with their box.** This refines D50's picture of blocks fixed in space, which would leave slivers at the box's edges: about 4 pieces per axis instead of 3 for 97 points at 32 (64 blocks instead of 27, 1.9× memory instead of 1.7×) in every stage, to save one copy of the box per move,
    against 256 stages of R1's finest box in the same coarse step. A merge or regrid makes the list again. The results are the same either way. Blocks have about 48 points per side.
 3. **Lean memory (S6) in the same release.** It nearly halves the memory on one card too, and lets B fit a 48 GB card.
 4. **Vacuum black holes (with the built-in fields) first; fluids on several cards are refused** with a clear message until they have their own plan (refluxing, neutrinos and magnetic fields to order).
-5. **Rentals are asked for one by one**, each with the live price: two community RTX 4090s (limit $10) after S8a passes, then four H100s (limit $40) after S8b passes.
+5. **Rentals are asked for one by one**, each with the live price: two community RTX 4090s (limit $10) after S8a passes, then four H100s (limit $20, section 4a) after S8b passes.
 
 ## 6. Risks
 
 - **The speed in a tree is not understood** (22.5 against 14.0 ns). If the difference is in band filling or in work per launch, blocks could make it worse. S0 comes first for this reason.
 - **Small grids do not scale.** R1 at M/32 has 45³ boxes before the merger: at 48 points that is one block per hole, two cards busy at most. Quote scaling at M/64 and above, and say so.
-- **Run A is untried.** Nobody has run ten levels with a finest box of 0.09 M here: initial data, stability and box moves at that depth need a short trial (5 M) first. The merge times of the deeper levels are assumed.
+- **The extrapolation's schedule.** Nobody has run ten levels here, so when the deeper levels merge is assumed; the total depends on it (deep merged levels dominate). The page states the schedule beside every total.
 - **Overlap may fall short** where the driver stages through host memory: eight cards share the processor's memory bandwidth. Measured in S8b and S9; without it the loss is 2–9 % on 4090s and 8–27 % on H100s without NVLink (four and eight cards) [model].
 - **Races the emulator cannot show.** S8a finds most for free; repeated runs in S8b. A single differing bit stops the work.
 - **Changing the kernels' index arithmetic** touches every GPU run. The one-card path must stay identical and within 2 % of its speed (GP4 before and after, on the 4090).
 - **Processor memory:** the tree is also held on the processor, today about 350 bytes per point with `older` (C: 70 GB, before copies). Rented machines need enough of it.
-- **The card is on Linux only at night** (00:00–06:00): run A needs resuming, S0 and S8a must fit those hours.
-- **January:** S1–S8a depend on nobody's decision; S8b and S9 depend on rentals. If S2 or S3 fails its mark, run A on one card still delivers "finest spacing 0.004 M with performance numbers" on time, without scaling.
+- **The card is on Linux only at night** (00:00–06:00): S0, S8a and S9's segments on it must fit those hours.
+- **January:** S1–S8a depend on nobody's decision; S8b and S9 depend on rentals. If S2 or S3 fails its mark, S9 on one card still delivers performance numbers at 0.004 M on time, without scaling.
