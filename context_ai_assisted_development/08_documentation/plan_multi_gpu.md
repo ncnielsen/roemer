@@ -348,6 +348,21 @@ kill $SMI
 
 The minutes are estimates (the 4090's speeds are known, the kernels' compile time per run is not).
 
+### 4e. S5: pass marks, fixed before the first run (22 December)
+
+"The golden digest" is the one recorded on the processor (`solver/tests/golden/digests`): every value of every series and every other file of the run.
+
+| Mark | Test |
+|---|---|
+| S5-a, in the golden suite | the seven golden vacuum cases (`bl_single`, `chains_common`, `adaptive`, `bssn`, `spectral`, `xcts_bh`, `fx_vacuum`) from a run file with `gpus = 2` and `block_points = 8`, on 2 emulated cards: the recorded digests. The run's log must name 2 cards, and both must own blocks of every level that has two blocks |
+| S5-b | `fx_vacuum` (4 steps): one step on the processor, then on 2 cards, on 3, on 1; and one step each on 3, on the processor, on 2 and on 1, stopped with a checkpoint between them: the recorded digest both times. The fixture written by the processor resumes on 2 cards to the same digest |
+| S5-c | refused, with a message that names the kind of run, for `gpus = 2`, `"all"` and `[1]`: a star on one level, stars on refinement trees, cosmology, generalized harmonic, scalar–Gauss–Bonnet, a periodic grid, an extension's run file with `--gpus`. Each is one assertion on the text. The same files with `gpus = 1` are accepted |
+| S5-d | errors, each asserted: `gpus` without `kind = "gpu"`; 0, a negative number, an empty list, a card named twice, another word; `block_points` below 8; more cards than the machine has (says how many it has, runs nothing); too little memory (names card, level and bytes) |
+| S5-e | `gpus` and `block_points` are not in the checkpoint identity; `--gpus` overrides the file; a file without the key takes the one-card path as before (`GpuRefinedTree`, the present golden suite unchanged) |
+| Time | the new golden runs under 5 minutes with 4 threads |
+
+If a mark is missed, the work stops there.
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.
