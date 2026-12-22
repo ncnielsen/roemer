@@ -109,7 +109,7 @@ On the GPU the field's kernels come with the grid (`numerical_relativity_gpu::Gp
 Rotating Proca stars (Brito et al.'s m ≥ 1 families) need an axisymmetric elliptic solver; boxes that follow the
 stars and binaries with an adjusted superposition are not done yet.
 
-## Superradiance round a spinning black hole (experimental, not validated)
+## Superradiance round a spinning black hole (validated at one configuration)
 
 `numerical_relativity::fields::superradiance` evolves the Proca field as a test field on a fixed Kerr background in
 Cartesian Kerr–Schild coordinates, on the boxes and the excision of the generalized harmonic module (a spheroid
@@ -117,8 +117,11 @@ inside the horizon, its surface points copying time derivatives along the ingoin
 `gpu/examples/superradiance.rs` runs it on the GPU and writes the field's energy and angular momentum outside the
 horizon against time; `SR_FILTER` makes cleaner start data by filtering an earlier run in time.
 
-It is **experimental and not validated**: against Dolan 2018 (arXiv:1806.01604) the frequency agrees but the growth
-rate misses its pass mark ([Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
+It is **validated at one configuration only** (0.13): spin 0.99M, Mμ = 0.4, the m = 1 mode, finest spacing 0.05M. Against
+Dolan 2018 (arXiv:1806.01604, Table I) the growth rate Mω_I is 4.73 % low with a finest box of half-width 2.5M and 4.65 % low
+with 3.0M (pass mark 5 %), and the frequency Mω_R agrees to 0.002 %. The pass is narrow: over single stretches of
+50M the rate is up to 6.2 % low, the remaining difference is not explained, and no finer grid with such a box has been run,
+so no order of convergence is known. For other spins, masses or spacings, check against a known rate first.
 The programs refuse a layout whose finest box does not hold the ergoregion, √(4M² + a²) from the hole, and four points
 beyond it (`fields::superradiance_layout::check`; the message names the points per side that would; `SR_ANY_LAYOUT=1`
 runs such a layout anyway, for diagnostics): with the box's faces inside the ergoregion, a field grows by itself near

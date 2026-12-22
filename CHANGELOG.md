@@ -59,8 +59,13 @@ Work for 0.13 (decision D44).
   that could never come: it never searched. It now searches from `r0` at the grid's centre, as before the tracking.
 - **Superradiance: the layout rule.** The superradiance programs refuse a layout whose finest box does not hold the
   ergoregion and four points beyond it (`numerical_relativity::fields::superradiance_layout`), and name the points
-  per side that would. The field that grew by itself near the horizon at finest spacing 0.025M in 0.12 came from
-  such a layout (finest half-width 1.7M), not from the spacing or the excision. Superradiance stays experimental.
+  per side that would. The 0.12 run at finest spacing 0.025M, whose field grew by itself near the horizon, had such a
+  layout (finest half-width 1.7M); the same layout grows at 0.05M too, a larger box does not. (0.025M with a larger box
+  has not been run.)
+- **Superradiance is validated at one configuration** (spin 0.99M, Mμ = 0.4, m = 1, finest spacing 0.05M), with the box the
+  rule asks for: the growth rate is 4.73 % (finest half-width 2.5M) and 4.65 % (3.0M) below Dolan 2018, pass mark 5 %; the
+  frequency agrees to 0.002 %. A narrow pass, at one spacing, so without an order of convergence. In 0.12, with a
+  smaller box, it was 7.3 % low. The program also frees the filter run's memory on the card before the run itself.
 - **A completed run can keep its last checkpoint and be continued later.** Run files take `[checkpoint] keep_last =
   true`: a run that completes writes a checkpoint of its last step (at `t_end`) and keeps it as
   `checkpoints/<name>.ckpt` (the earlier ones and `.prev` are removed). `roemer run --from` that checkpoint with a run
