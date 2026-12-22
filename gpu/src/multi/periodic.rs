@@ -262,9 +262,9 @@ impl BlockedPeriodic {
     /// One classical RK4 step from time τ, as `GpuPeriodic::step`.
     pub fn step(&mut self, dt: f64, tau: f64) -> Result<(), String> {
         use RkStage::{First, Last, Middle};
-        let half = tau + 0.5 * dt;
+        let (params, half) = (self.params, tau + 0.5 * dt);
         for (k, (stage, c_out, c_acc, tau)) in [(First, 0.5 * dt, 0.0, tau), (Middle, 0.5 * dt, 2.0, half), (Middle, dt, 2.0, half), (Last, dt / 6.0, 1.0, tau + dt)].into_iter().enumerate() {
-            let numbers = stage::Numbers { p: &self.params.clone(), eps_ko: self.eps_ko, stage, c_out, c_acc };
+            let numbers = stage::Numbers { p: &params, eps_ko: self.eps_ko, stage, c_out, c_acc };
             self.halos.send(&self.cards, &mut self.mail, self.blocks.iter().map(|b| b.states[READ[k]].as_view()), self.left_out)?;
             for (i, b) in self.blocks.iter_mut().enumerate() {
                 self.halos.deliver_near(&self.cards, &self.mail, i, &mut b.states[READ[k]].as_view_mut())?;
