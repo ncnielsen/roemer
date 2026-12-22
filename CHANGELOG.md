@@ -216,6 +216,9 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 - **AMD cards:** the GPU tests last ran on AMD cards with the code of 13 December 2026 (shortly after 0.5.0), and nearly all kernels have
   changed since. Stars on refined grids, piecewise-polytropic and tabulated equations of state, magnetic fields, neutrinos, BSSN, boson and
   Proca stars, generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology have never run on one.
+- **`[grid] boundary = "periodic"` works only for cosmology, and for a vacuum grid on the processor.** On the GPU a vacuum run with it
+  (for instance a black hole in a periodic box) gives wrong results without a message, and a star's run file ignores the key and uses the
+  radiative boundary, on the processor too. Cosmology runs are not affected. Use the radiative boundary for holes and stars.
 - **A matter model of your own with exactly six fields runs on the GPU with Maxwell's physics, without a message:** the GPU recognises
   Maxwell by its number of fields. Run such a model on the processor, or give the evolver its `GpuMatter`.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program `roemer`
