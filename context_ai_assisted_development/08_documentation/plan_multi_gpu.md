@@ -599,7 +599,19 @@ After S7b's values are right, before its speed is published. Over a cable the tr
 | C-a | all cases of N-a, latest and 20 random orders: identical. Each new wait left out: values change |
 | C-b | of the points passed between levels, those that cross: two equal cards at most **2 %**; cards of speed 1 : 0.6 at most **15 %** (R1 at M/32, A and B, merged; counted by the code) |
 | C-c | no wait for a parent's state before the child's first inner points have been issued, none for restricted points before the parent's (order of the calls, checked in emulation) |
+| C-e | the case "B, holes apart, 1 : 0.6, 2.5 Gb/s" below: the planner compares all three ways with the link's measured bandwidth, takes the quickest, and never the first; after the merger it cuts |
 | C-d | the model's speed for B merged at 2.5 Gb/s on 1 : 0.6: not worse than S7b's on any level, the choice "whole on the faster card" included |
+
+**Two boxes on two unequal cards.** The planner must also weigh whole boxes with unequal loads. B's levels with two boxes of 89³, RTX 4090 + RX 9070 XT at 2.5 Gb/s, per stage [model, block path]:
+
+| | Computing | Borders | Stage |
+|---|---|---|---|
+| both boxes cut by speed | 13.3 ms | 8.4 MB, 26.8 ms | 26.8 ms |
+| one whole box on each | 10.7 and 17.8 ms | none | 17.8 ms |
+| one box cut: the faster card has a whole box and a quarter of the other | 13.3 ms | 4.2 MB, 13.4 ms | about 13.4 ms, and a little traffic between levels |
+| merged, 193³, cut | 64.5 ms | 63 ms | 64.5 ms |
+
+(With 22.5 ns per point, the present one-card tree's, the first two come out as 26.8 and 26.5 ms.) The present planner already tries whole boxes, and since it fills the cards along the curve it cuts at most one of two boxes for two cards. It knows neither the link's speed nor the traffic between levels: both are new.
 
 **The whole-run calculation, checked** (`benchmarks/tools/domain_decomposition_model.py`, against section 3's model and the code). Its structure is right: shares, steps, borders hidden, phases. Seven points, the first two large:
 1. *Time per point.* 22.5 ns is the present one-card tree. Several cards use the block path, for which S0 gives 83 µs per box and stage + 13.7 ns per interior point + 20.6 ns per band point. With these one RTX 4090 needs about 4.0 h for A instead of 5.8, and 30 h for B instead of 46 (B does not fit it when merged). Computing gets shorter, so the cable's share grows.
