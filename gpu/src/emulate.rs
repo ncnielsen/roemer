@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 mod queue;
 use queue::Queue;
+pub use queue::run_ahead;
 
 /// The backend's name, for messages and the device table.
 pub const BACKEND: &str = "emulation (kernels as C++ on the processor)";
@@ -64,6 +65,12 @@ pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
         return Err(DriverError(format!("no card {ordinal} ({count} emulated, NR_EMULATE_DEVICES)")));
     }
     Ok(Arc::new(CudaContext { stream: Arc::new(CudaStream { card: ordinal, queue: Some(Queue::new()) }) }))
+}
+
+/// A second stream of a card, for the copies to it.
+pub fn copy_stream(ctx: &Arc<CudaContext>) -> Result<Arc<CudaStream>, DriverError> {
+    let queue = ctx.stream.queue.as_ref().map(|_| Queue::new());
+    Ok(Arc::new(CudaStream { card: ctx.stream.card, queue }))
 }
 
 impl CudaContext {

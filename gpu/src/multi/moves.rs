@@ -95,7 +95,7 @@ impl BlockedTree {
         let slots: Vec<usize> = stay.mail.iter().zip(&parents.slots).map(|(a, b)| *a.max(b)).collect();
         // (every exchange since the last step has been waited for, or the mail is large enough)
         if self.mail.buffers.iter().zip(&slots).any(|(m, s)| m.len() < s * self.nf) {
-            self.cards.iter().try_for_each(|c| c.gpu.stream.synchronize().map_err(err))?;
+            self.cards.iter().try_for_each(|c| c.synchronize())?;
             self.mail.fit(&self.cards, &slots)?;
         }
         // the moved state is built in the first stage array
@@ -106,7 +106,7 @@ impl BlockedTree {
         parents.send(&self.cards, &mut self.mail, up.blocks.iter().map(|b| b.u.as_view()), self.left_out)?;
         for (b, layer) in layers.iter_mut().enumerate() {
             if let Some((_, patch)) = layer {
-                parents.deliver(&self.cards, &self.mail, b, &mut patch.as_view_mut())?;
+                parents.deliver(&self.cards, &mut self.mail, b, &mut patch.as_view_mut(), self.left_out)?;
             }
         }
         for (b, layer) in all.iter().zip(&layers) {

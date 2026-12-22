@@ -1,8 +1,10 @@
 //! Streams of several emulated cards ([`super::open_card`]): each is a queue whose operations run as late as a card
 //! could run them, only when something waits for them (a synchronize, a copy to ordinary host memory, another
 //! stream's `wait` on a later event). A copy between cards without the event that orders it therefore sees the old values,
-//! every time, where a real card would do so now and then.
+//! every time, where a real card would do so now and then. After [`run_ahead`] the streams run ahead at random instead, as
+//! far as their events allow.
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, Weak};
 
@@ -26,6 +28,31 @@ struct State {
 #[derive(Default)]
 pub(super) struct Queue(Mutex<State>);
 
+thread_local! {
+    /// The queues made by this thread, and the state of the random sequence that lets them run ahead (none: as late as allowed).
+    static MINE: RefCell<(Vec<Weak<Queue>>, Option<u64>)> = const { RefCell::new((Vec::new(), None)) };
+}
+
+/// From now on, whenever this thread issues an operation, some of its queues run some of their operations, at random but
+/// the same for the same `seed`: one of the orders real cards could take. None: as late as allowed again.
+pub fn run_ahead(seed: Option<u64>) {
+    MINE.with_borrow_mut(|m| m.1 = seed.map(|s| s.wrapping_mul(2).wrapping_add(1)));
+}
+
+/// With [`run_ahead`]: which queue runs how many operations now.
+fn ahead() -> Option<(Arc<Queue>, u64)> {
+    MINE.with_borrow_mut(|(queues, state)| {
+        let x = state.as_mut()?;
+        // xorshift
+        *x ^= *x << 13;
+        *x ^= *x >> 7;
+        *x ^= *x << 17;
+        queues.retain(|q| q.strong_count() > 0);
+        let q = queues.get((*x >> 20) as usize % queues.len().max(1))?.upgrade()?;
+        Some((q, *x >> 40 & 7))
+    })
+}
+
 /// Every queue of the process, to find operations in flight on memory about to be freed.
 static ALL: Mutex<Vec<Weak<Queue>>> = Mutex::new(Vec::new());
 
@@ -35,13 +62,20 @@ impl Queue {
         let mut all = ALL.lock().unwrap();
         all.retain(|w| w.strong_count() > 0);
         all.push(Arc::downgrade(&q));
+        MINE.with_borrow_mut(|m| m.0.push(Arc::downgrade(&q)));
         q
     }
 
     fn push(&self, op: Op) {
-        let mut s = self.0.lock().unwrap();
-        s.issued += 1;
-        s.waiting.push_back(op);
+        {
+            let mut s = self.0.lock().unwrap();
+            s.issued += 1;
+            s.waiting.push_back(op);
+        }
+        if let Some((q, n)) = ahead() {
+            let done = q.0.lock().unwrap().started;
+            q.finish((done + n).min(q.issued()));
+        }
     }
 
     /// Issue an operation that touches `uses`.

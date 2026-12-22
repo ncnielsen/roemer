@@ -36,15 +36,15 @@ fn open(k: usize) -> Option<Vec<Gpu>> {
 /// The blocks along the curve; the same with the cards in reverse; and scattered (a fixed pseudo-random sequence).
 const ASSIGNMENTS: [(&str, cuts::Assign); 3] = [("in order", cuts::along_curve), ("reversed", reversed), ("scattered", scattered)];
 
-fn reversed(blocks: &[cuts::Brick], cards: usize) -> Vec<usize> {
-    cuts::along_curve(blocks, cards).into_iter().map(|c| cards - 1 - c).collect()
+fn reversed(blocks: &[cuts::Brick], speeds: &[f64]) -> Vec<usize> {
+    cuts::along_curve(blocks, speeds).into_iter().map(|c| speeds.len() - 1 - c).collect()
 }
 
-fn scattered(blocks: &[cuts::Brick], cards: usize) -> Vec<usize> {
+fn scattered(blocks: &[cuts::Brick], speeds: &[f64]) -> Vec<usize> {
     let mut x = 12345u32;
     let mut next = || {
         x = x.wrapping_mul(1103515245).wrapping_add(12345);
-        (x >> 16) as usize % cards
+        (x >> 16) as usize % speeds.len()
     };
     blocks.iter().map(|_| next()).collect()
 }
@@ -93,7 +93,7 @@ fn matches_one_card(name: &str, g: &Z4cGrid, targets: &[usize], cards: &[usize],
         for &k in cards {
             for &(order, assign) in assignments(k) {
                 let Some(cards) = open(k) else { continue };
-                let out = blocked(g, cards, Options { block_points: Some(block_points), assign }, steps, LeftOut::Nothing);
+                let out = blocked(g, cards, Options { block_points: Some(block_points), assign, ..Options::default() }, steps, LeftOut::Nothing);
                 let d = differing(&out, &reference);
                 println!("GM1 {name}, {steps} steps: {blocks} blocks (about {block_points}), {k} cards, {order}: {d} of {} values differ", out.len());
                 assert_eq!(d, 0);
@@ -125,7 +125,7 @@ fn blocks_on_several_cards_match_one_card_whole_matrix() {
 }
 
 /// GM2: the test can fail. A message left out of the exchange, a copy that does not wait for the kernels that fill the mail, and
-/// a filling that does not wait for the last copy each change the result. (The two events only in emulation, whose
+/// a filling that does not wait for the last copy each change the result. What needs the mail computed before it is there does so too. (The events only in emulation, whose
 /// cards run as late as the events allow; on a real card a race may go unnoticed.)
 #[test]
 fn what_is_left_out_of_an_exchange_is_noticed() {
@@ -138,7 +138,7 @@ fn what_is_left_out_of_an_exchange_is_noticed() {
     let run = |left_out| Some(blocked(&g, open(2)?, options, 2, left_out));
     let Some(good) = run(LeftOut::Nothing) else { return };
     let emulated = cfg!(all(feature = "emulate", not(feature = "hip")));
-    let left: &[LeftOut] = if emulated { &[LeftOut::Message, LeftOut::PackEvent, LeftOut::CopyEvent] } else { &[LeftOut::Message] };
+    let left: &[LeftOut] = if emulated { &[LeftOut::Message, LeftOut::PackEvent, LeftOut::CopyEvent, LeftOut::Arrival, LeftOut::BorderEarly] } else { &[LeftOut::Message] };
     for &l in left {
         let bad = run(l).unwrap();
         let (d, nan) = (differing(&good, &bad), bad.iter().filter(|v| v.is_nan()).count());
@@ -216,20 +216,25 @@ fn reference(start: &dyn Fn() -> RefinedTree, steps: usize) -> Vec<RefinedTree> 
     after
 }
 
+/// Blocks of about `points`, with assignment `a` of [`ASSIGNMENTS`].
+fn about(points: usize, a: usize) -> Options {
+    Options { block_points: Some(points), assign: ASSIGNMENTS[a].1, ..Options::default() }
+}
+
 /// `start` in blocks, compared with `after` at every step.
-fn tree_matches(name: &str, start: &dyn Fn() -> RefinedTree, after: &[RefinedTree], k: usize, (order, assign): (&str, cuts::Assign), block_points: usize) {
+fn tree_matches(name: &str, start: &dyn Fn() -> RefinedTree, after: &[RefinedTree], k: usize, options: Options, how: &str) {
     let Some(cards) = open(k) else { return };
     let mut mirror = start();
-    let mut b = BlockedTree::new(&mirror, cards, Options { block_points: Some(block_points), assign }).unwrap();
+    let mut b = BlockedTree::new(&mirror, cards, options).unwrap();
     let mut total = 0;
     for (step, expected) in after.iter().enumerate() {
         b.step(0.2, &Z4cParams::default(), 0.1).unwrap();
         b.download_into(&mut mirror).unwrap();
         let (d, n) = trees_differ(expected, &mirror);
-        assert_eq!(d, 0, "{name}, {k} cards, {order}, blocks of about {block_points}, step {step}: {d} of {n} values differ");
+        assert_eq!(d, 0, "{name}, {k} cards, {how}, step {step}: {d} of {n} values differ");
         total += n;
     }
-    println!("GM3 {name}: {k} cards, {order}, blocks of about {block_points}: 0 of {total} values differ over {} steps", after.len());
+    println!("GM3 {name}: {k} cards, {how}: 0 of {total} values differ over {} steps", after.len());
 }
 
 /// GM3 (S3-a): a refinement tree with fixed boxes, in blocks, is computationally equivalent to one card's and to the
@@ -242,10 +247,12 @@ fn a_tree_in_blocks_matches_one_card() {
     }
     let vacuum = || two_chains(None);
     let after = reference(&vacuum, 2);
-    tree_matches("vacuum", &vacuum, &after, 2, ASSIGNMENTS[0], 8);
-    tree_matches("vacuum", &vacuum, &after, 3, ASSIGNMENTS[2], 8);
+    tree_matches("vacuum", &vacuum, &after, 2, about(8, 0), "blocks of about 8, in order");
+    tree_matches("vacuum", &vacuum, &after, 3, about(8, 2), "blocks of about 8, scattered");
+    tree_matches("vacuum", &vacuum, &after, 2, Options::default(), "the chosen cuts");
+    tree_matches("vacuum", &vacuum, &after, 3, Options::default(), "the chosen cuts");
     let light = || two_chains(Some(Arc::new(Maxwell)));
-    tree_matches("Maxwell", &light, &reference(&light, 1), 2, ASSIGNMENTS[2], 8);
+    tree_matches("Maxwell", &light, &reference(&light, 1), 2, about(8, 2), "blocks of about 8, scattered");
 }
 
 /// GM3, the whole matrix (S3-b): 16 steps, 1 to 4 cards, two block sizes, every assignment.
@@ -256,8 +263,8 @@ fn a_tree_in_blocks_matches_one_card_whole_matrix() {
     let after = reference(&start, 16);
     for block_points in [8, 12] {
         for k in 1..=4 {
-            for &a in assignments(k) {
-                tree_matches("vacuum", &start, &after, k, a, block_points);
+            for (a, (order, _)) in assignments(k).iter().enumerate() {
+                tree_matches("vacuum", &start, &after, k, about(block_points, a), &format!("blocks of about {block_points}, {order}"));
             }
         }
     }
@@ -275,7 +282,8 @@ fn what_is_wrong_between_levels_is_noticed() {
         good.step(0.2, &Z4cParams::default(), 0.1);
     }
     use LeftOut::*;
-    for left_out in [Nothing, Halos(0), Halos(1), Halos(2), PatchAfter, PatchesExchanged, EarlyRestriction] {
+    let events: &[LeftOut] = if cfg!(all(feature = "emulate", not(feature = "hip"))) { &[MailInUse] } else { &[] };
+    for &left_out in [Nothing, Halos(0), Halos(1), Halos(2), PatchAfter, PatchesExchanged, EarlyRestriction].iter().chain(events) {
         let Some(cards) = open(2) else { return };
         let mut out = two_chains(None);
         let mut b = BlockedTree::new(&out, cards, Options { block_points: Some(8), ..Options::default() }).unwrap();
@@ -310,7 +318,18 @@ fn small_chains(x: f64) -> RefinedTree {
     t
 }
 
-const SMALL: Options = Options { block_points: Some(8), assign: scattered };
+const SMALL: Options = Options { block_points: Some(8), assign: scattered, pieces: None };
+
+/// Cards, and whether blocks are computed in pieces, for the whole matrices.
+const PIECES: [(usize, Option<bool>); 4] = [(2, Some(true)), (3, Some(true)), (3, Some(false)), (4, None)];
+
+/// The emulated cards of this thread run as late as their events allow, or in the random order of `seed`. (On real cards:
+/// nothing.)
+fn in_order(seed: Option<u64>) {
+    #[cfg(all(feature = "emulate", not(feature = "hip")))]
+    crate::device::run_ahead(seed);
+    let _ = seed;
+}
 
 fn boxes(t: &RefinedTree) -> usize {
     t.levels.iter().map(|l| l.len()).sum()
@@ -326,10 +345,10 @@ struct Followed {
 
 /// `steps` steps of two chains from ±x, their boxes following `points(step)`: blocks on k cards, one card and the
 /// processor, equal after every step.
-fn follows(name: &str, x: f64, k: usize, steps: usize, points: impl Fn(usize) -> [[f64; 3]; 2]) -> Option<Followed> {
+fn follows(name: &str, x: f64, k: usize, options: Options, steps: usize, points: impl Fn(usize) -> [[f64; 3]; 2]) -> Option<Followed> {
     let (cards, p) = (open(k)?, Z4cParams::default());
     let (mut cpu, mut mirror, mut mirror_one) = (small_chains(x), small_chains(x), small_chains(x));
-    let mut b = BlockedTree::new(&mirror, cards, SMALL).unwrap();
+    let mut b = BlockedTree::new(&mirror, cards, options).unwrap();
     let mut one = GpuRefinedTree::new(&mirror_one).unwrap();
     let mut seen = Followed::default();
     for step in 0..steps {
@@ -374,7 +393,7 @@ fn moving_and_merging_boxes_match_one_card() {
         println!("GM5 skipped: no GPU device");
         return;
     }
-    if let Some(f) = follows("GM5", 4.0, 2, 6, approach(4.0)) {
+    if let Some(f) = follows("GM5", 4.0, 2, SMALL, 6, approach(4.0)) {
         assert!(f.on_cards >= 1 && f.with_merges == 1 && f.transfers == (1, 1), "{f:?}");
     }
 }
@@ -388,11 +407,12 @@ fn moving_and_merging_boxes_match_one_card_whole_matrix() {
         let a = [-4.4 - 0.4 * (0.3 * t).sin(), 1.6 * (0.3 * t).sin(), 0.8 * (0.25 * t).sin()];
         [a, [-a[0], -a[1], -a[2]]]
     };
-    for k in [2, 3] {
-        if let Some(f) = follows("GM6 (GR5)", 4.8, k, 40, wander) {
+    for (k, pieces) in PIECES {
+        in_order((pieces == Some(true)).then_some(k as u64));
+        if let Some(f) = follows("GM6 (GR5)", 4.8, k, Options { pieces, ..SMALL }, 40, wander) {
             assert!(f.on_cards >= 10 && f.with_merges == 0 && f.transfers == (0, 0), "{f:?}");
         }
-        if let Some(f) = follows("GM6 (GR6)", 4.8, k, 48, approach(4.8)) {
+        if let Some(f) = follows("GM6 (GR6)", 4.8, k, Options { pieces, ..SMALL }, 48, approach(4.8)) {
             assert!(f.on_cards >= 10 && f.with_merges == 2 && f.transfers == (2, 2), "{f:?}");
         }
     }
@@ -411,10 +431,11 @@ fn regridding_matches_one_card_whole_matrix() {
         t
     };
     let s = RegridSettings { from: 1, criterion: RefineCriterion::LapseGradient, threshold: 0.004, buffer: 1, ..Default::default() };
-    for k in [2, 3] {
+    for (k, pieces) in PIECES {
+        in_order((pieces == Some(true)).then_some(k as u64));
         let Some(cards) = open(k) else { return };
         let (mut cpu, mut mirror, mut mirror_one) = (start(), start(), start());
-        let mut b = BlockedTree::new(&mirror, cards, SMALL).unwrap();
+        let mut b = BlockedTree::new(&mirror, cards, Options { pieces, ..SMALL }).unwrap();
         let mut one = GpuRefinedTree::new(&mirror_one).unwrap();
         let (mut regrids, mut changed) = (0, 0);
         for step in 0..32 {
@@ -438,7 +459,7 @@ fn regridding_matches_one_card_whole_matrix() {
             assert_eq!((d, trees_differ(&cpu, &mirror_one).0), (0, 0), "GM7, {k} cards, step {step}: of {n} values, blocks and one card");
         }
         assert!(regrids == 16 && changed >= 5, "{changed} of {regrids} regrids changed the boxes");
-        println!("GM7: {k} cards, {regrids} regrids ({changed} changed the boxes): 0 values differ over 32 steps");
+        println!("GM7: {k} cards, pieces {pieces:?}, {regrids} regrids ({changed} changed the boxes): 0 values differ over 32 steps");
     }
 }
 
@@ -471,12 +492,116 @@ fn what_is_wrong_in_a_move_is_noticed() {
     }
 }
 
+/// GM9 (S7-a): blocks computed in pieces while the mail travels, or whole, are computationally equivalent to one card's
+/// tree, in whatever order the cards' streams run.
+#[test]
+fn pieces_in_any_order_match_one_card() {
+    if !gpu_available() {
+        println!("GM9 skipped: no GPU device");
+        return;
+    }
+    let start = || two_chains(None);
+    let after = reference(&start, 1);
+    for (k, pieces, seed) in [(2, Some(true), None), (3, Some(true), Some(1)), (3, Some(false), Some(2)), (4, Some(true), Some(3))] {
+        in_order(seed);
+        tree_matches("vacuum", &start, &after, k, Options { pieces, ..about(12, 0) }, &format!("blocks of about 12, pieces {pieces:?}, order {seed:?}"));
+    }
+    in_order(None);
+}
+
+/// GM9, the whole matrix: 20 random orders and the latest one.
+#[test]
+#[ignore = "about 15 minutes of one processor thread in emulation; run it before a merge"]
+fn pieces_in_any_order_match_one_card_whole_matrix() {
+    let start = || two_chains(None);
+    let after = reference(&start, 2);
+    let [_, newrad, _] = grids();
+    let whole = blocked(&newrad.1, open(1).unwrap(), Options::default(), 2, LeftOut::Nothing);
+    for seed in 0..=20 {
+        in_order((seed > 0).then_some(seed));
+        let k = 2 + seed as usize % 3;
+        for (options, how) in [(Options { pieces: Some(true), ..about(8, seed as usize % 3) }, "about 8"), (Options { pieces: Some(true), ..Options::default() }, "chosen"), (Options { pieces: Some(false), ..about(12, 0) }, "about 12, whole")] {
+            tree_matches("vacuum", &start, &after, k, options, &format!("{how}, order {seed}"));
+            assert_eq!(differing(&blocked(&newrad.1, open(k).unwrap(), options, 2, LeftOut::Nothing), &whole), 0, "GM9 one grid, {k} cards, {how}, order {seed}");
+        }
+        let f = follows("GM9", 4.0, k, Options { pieces: Some(true), ..SMALL }, 6, approach(4.0)).unwrap();
+        assert!(f.on_cards >= 1 && f.with_merges == 1, "{f:?}");
+    }
+    in_order(None);
+}
+
+/// S7-d: cards of unequal speed get unequal shares, and the values do not change.
+#[test]
+fn unequal_cards_match_one_card() {
+    if !gpu_available() {
+        println!("S7-d skipped: no GPU device");
+        return;
+    }
+    let mut good = two_chains(None);
+    good.step(0.2, &Z4cParams::default(), 0.1);
+    let Some(cards) = open(3) else { return };
+    let mut out = two_chains(None);
+    let mut b = BlockedTree::on(&out, cards, about(8, 0), Some(vec![0.5, 1.0, 0.5])).unwrap();
+    println!("{}", b.describe());
+    let points = |c| b.levels[0].plan.spots.iter().filter(|s| s.card == c).map(|s| s.own.points()).sum::<usize>();
+    assert!(points(1) > 3 * points(0) / 2 && points(1) > 3 * points(2) / 2);
+    b.step(0.2, &Z4cParams::default(), 0.1).unwrap();
+    b.download_into(&mut out).unwrap();
+    assert_eq!(trees_differ(&good, &out).0, 0);
+}
+
+/// S7-c: pieces cover what a block computes once, and an inner piece reads nothing of another card.
+#[test]
+fn inner_pieces_need_no_other_card() {
+    use layout::{BoxAt, LevelPlan};
+    let boxes = |n: usize, count: usize| (0..count).map(|_| BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect::<Vec<_>>();
+    for (n, count, block_points, cards, a) in [(97, 1, None, 2, 0), (97, 1, None, 4, 0), (45, 2, None, 4, 0), (33, 1, Some(8), 3, 2), (41, 2, Some(12), 4, 2), (25, 1, Some(8), 2, 1)] {
+        for refined in [false, true] {
+            let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true) };
+            let plan = LevelPlan::new(boxes(n, count), refined, &options, &vec![1.0; cards]);
+            let (mut inner, mut all) = (0, 0);
+            for (b, s) in plan.spots.iter().enumerate() {
+                let pieces = plan.pieces(b, refined);
+                let region = plan.region(s, refined);
+                let mut seen = vec![false; s.own.points()];
+                for i in pieces.iter().flat_map(|p| p.iter()) {
+                    assert!(region.contains(i) && !std::mem::replace(&mut seen[s.own.index(i)], true), "a point twice or outside");
+                }
+                assert_eq!(seen.iter().filter(|v| **v).count(), region.points());
+                all += region.points();
+                let card = |i: [i64; 3]| (0..3).all(|a| (0..n as i64).contains(&i[a])).then(|| plan.spots[plan.place(s.bx, i.map(|v| v as usize)).0].card);
+                for i in pieces.inner.iter().flat_map(|p| p.iter()) {
+                    inner += 1;
+                    let own = |d: [i64; 3]| {
+                        let at = std::array::from_fn(|a| i[a] as i64 + d[a]);
+                        assert!(card(at).is_none_or(|c| c == s.card), "{n} points, block {b}: inner point {i:?} reads {at:?} of another card");
+                    };
+                    for a in 0..3 {
+                        for v in [-3, 3, -1, 1] {
+                            let mut d = [0; 3];
+                            d[a] = v;
+                            own(d);
+                        }
+                        for (v, w) in [(2, 2), (2, -2), (-2, 2), (-2, -2)] {
+                            let mut d = [0; 3];
+                            (d[a], d[(a + 1) % 3]) = (v, w);
+                            own(d);
+                        }
+                    }
+                }
+            }
+            println!("{count} × {n} points on {cards} cards, {} blocks, refined {refined}: {:.1} % of the points are inner", plan.spots.len(), 100.0 * inner as f64 / all as f64);
+            assert!((n, cards) != (97, 2) || inner as f64 > 0.9 * all as f64);
+        }
+    }
+}
+
 /// S6-a: the bricks of a moved box are its kept points, each once, from its old owner.
 #[test]
 fn kept_points_are_bricks() {
     use super::{bricks::{kept, Bricks}, layout::*};
     for (n, target, cells) in [(97, 48, [1, 0, 0]), (97, 32, [-1, 1, 1]), (45, 8, [3, -2, 0]), (17, 8, [9, 0, 0])] {
-        let plan = LevelPlan::new(vec![BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }], Some(target), scattered, 3);
+        let plan = LevelPlan::new(vec![BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }], false, &Options { block_points: Some(target), ..SMALL }, &[1.0; 3]);
         let (mut points, mut crossing, mut all) = (0, 0, Vec::new());
         for (b, s) in plan.spots.iter().enumerate() {
             let bricks = kept(&plan, b, cells);
@@ -522,7 +647,7 @@ fn r1(merged: bool) -> RefinedTree {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn plans(t: &RefinedTree, block_points: Option<usize>, cards: usize) -> Vec<layout::LevelPlan> {
     let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
-    t.levels.iter().map(|l| layout::LevelPlan::new(level(l), block_points, cuts::along_curve, cards)).collect()
+    t.levels.iter().enumerate().map(|(k, l)| layout::LevelPlan::new(level(l), k > 0, &Options { block_points, ..Options::default() }, &vec![1.0; cards])).collect()
 }
 
 /// S6-a and S6-b: moves of R1's boxes, and the bytes on each card against the estimate.

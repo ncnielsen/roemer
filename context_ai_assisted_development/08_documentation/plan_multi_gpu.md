@@ -429,7 +429,17 @@ So the default of 48 is wrong: it was chosen from the assumed launch cost, which
 2. *Whole-state copies:* `u` to `old` for every box, `u` to `new` for every box with children, the parent's `old` to `older` for every child. Blocks swap buffers instead and copy a childless box once.
 3. *Restriction,* the same points in both. The order of the boxes is the same.
 
-From memory bandwidth alone item 2 should be well under 1 ns, and item 1 is the first suspect, but nothing has been measured. **Proposed measurement** (`tree_parts` below): the time of each part on R1's boxes in both trees, with the sum checked against the whole step; and the stage kernel on single blocks of 20 to 36 points with thread blocks of 32, 64, 128 and 256.
+What S0 says about them: the time the one-card tree loses to whole boxes in blocks, 0.957 s per coarse step apart and 2.340 s merged, grows as the number of *band* points filled (28 and 30 ns for each) and not as the number of points (8.4 and 5.3 ns). Split between the two, 24 ns per band point and 1.1 ns per point fit both, so item 1 would be 80 to 87 % of the loss.
+That is two numbers fitted to two measurements: it points at the band kernel, it does not prove it.
+
+**Measurement that would decide it:** the ignored test `parts_of_a_step` (`gpu/src/multi/parts.rs`), about 3 minutes and a build. It times every part of a step of R1's boxes in both trees, with the sum beside the time of the whole step, and one block of 20 to 40, 48, 49, 64 and 96 points in groups of 32, 64, 128 and 256 threads. Nothing else may run on the card.
+
+```sh
+cd ~/git/tensor-mg && git pull -q && NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --ignored --nocapture --test-threads=1 parts_of_a_step > ~/runs/s0/parts.txt 2>&1
+```
+
+- *Confirms the band kernel:* it takes at least 1.8 times as long in the one-card tree as in blocks, and that difference is over 70 % of the whole difference. Then the one-card kernel gets the list of band points too.
+- *Confirms idle processors:* 25³ (123 groups of 128) is quicker per point than 26³ (138), and smaller groups lift the small blocks. Then the group size becomes a parameter of the stage kernel.
 
 ### 4h. Default cuts: a new rule, and its marks, fixed before its test (22 December)
 
@@ -447,6 +457,16 @@ From memory bandwidth alone item 2 should be well under 1 ns, and item 1 is the 
 | R-e | choosing for layout B, merged, 8 cards: under **50 ms** on one laptop thread |
 | left to S8b | two real cards: the chosen cuts at most 5 % slower than the best of 32, 48, 64 and whole boxes |
 
+**Results (22 December).** All marks of the rule that need no card are met.
+
+| Mark | Found |
+|---|---|
+| R-a | constants: 83 µs per launch, 13.7 ns per point, 2.2 ns per halo point, 20.6 ns per band point. The merged boxes: predicted 3.0, 2.3, 3.4 and 4.7 % too slow for blocks of 32, 48, 64 and whole |
+| R-b | whole boxes everywhere; apart 16.29 against the best 16.26 (0.2 %), merged and 97³ they are the best. For 149³ S0 has no whole box in the block kernel |
+| R-c | on no level slower than equal cuts of any size. Predicted speed-up of a step on 2, 4 and 8 cards: R1 at M/32 apart 1.97, 3.37, 5.34, merged 1.93, 3.60, 6.36; M/64 merged 1.98, 3.89, 7.57 (copies hidden, 15 GB/s assumed) |
+| R-d | identical |
+| R-e | **first missed: 51 ms,** beside other tests. The search now skips sizes that cannot win and tests neighbours faster: 42 to 48 ms on the laptop with every processor thread busy |
+
 ### 4i. S7: design and marks, fixed before the first run (22 December)
 
 **Inner points first, not border blocks first.** The plan had border blocks computed first, their halos sent for the *next* stage. With large blocks every block has a border, and the first stage of a step could not overlap, since the children's restriction comes in between. Instead, in each stage: pack and send; compute all points that need nothing from another card;
@@ -463,6 +483,34 @@ wait for the mail; compute the rest. The same time is hidden, in all four stages
 | S7-e | memory still within 2 % of the estimate; the short `multi` tests under 3 minutes with 4 threads; the four whole matrices, the whole emulated suite and the golden runs pass |
 
 What it gains on real cards is S8b's question. If a mark is missed, the work stops there.
+
+**Results (22 December, in emulation; no real card).**
+
+| Mark | Found |
+|---|---|
+| S7-a | 0 values differ: GM1, GM3 and GM6 to GM8 as before; GM6 and GM7 also with pieces, without, and as chosen, on 2, 3 and 4 cards; GM9: the latest order and 20 random ones, each with three ways of cutting layout W and one grid, and GM5's moves and merge |
+| S7-b | without the wait for the mail 717 076 and with the border computed early all of 790 614 values differ |
+| S7-c | every inner point checked. Inner points: 93 % of 97³ on 2 cards, 87 % on 4; two boxes of 45³ on 4 cards 85 % |
+| S7-d | speeds 0.5 : 1 : 0.5: identical, shares within one block |
+| S7-e | memory equals the estimate (0.000 %). Moves 0.12 to 0.14 s for the merged boxes, as before S7 on the same day (0.13 to 0.19); beside another suite this timing passes 0.2 s and the test fails. The short tests take about 1 minute alone (190 s beside another suite). The five whole matrices pass (52 min beside another suite). SUITE |
+
+**A race found by the emulator and mended.** With copies on a stream of their own, a copy could overwrite slots of the receiver's mail that its last exchange was still unpacking: 577 226 of 6.1 million values differed in the second step. A copy now waits for the receiver's packing as well as the sender's; GM4 leaves this wait out and must fail.
+On a card the streams' own tracking in `cudarc` is switched off for these cards: it would order the unpacking of near points after copies to other slots. The events in `route.rs` are all there is, which S8a has to confirm.
+
+### 4j. Should an ordinary run on one card use the blocks? A proposal, nothing switched (22 December)
+
+The results are the same bit for bit, and S0 finds whole boxes in the block kernels 27 to 34 % quicker than the present tree on R1.
+
+| | |
+|---|---|
+| Gain | evolution of R1 at M/32: 2.81 to 1.85 s per coarse step apart, 8.66 to 6.32 s merged. Memory for the same grid merged: 2.4 GB against about 6 GB (counted from the code), so grids about 2.5 times as large fit a card. Time histories are downloaded only when needed, and the shift only near the punctures |
+| Cost | a move takes 16 to 44 ms instead of about 1 ms (under 1 % of a step) |
+| Missing | matter defined by a user's own kernel, which blocks refuse; a run on an AMD card (compiles, never run); the rest of S0 (values on the real card, parts 3 and 4); the release tests' runs on the block path; the guide's memory figures. A periodic grid stays where it is |
+| Not affected | uniform grids: there the one-card kernel is 7 % quicker, and they do not use the tree |
+| Risk | every vacuum run would change path at once. The bits are checked in emulation on the golden vacuum cases, on the card so far not at all; checkpoints are the same either way |
+
+**Recommendation:** switch in three steps. (1) If `parts_of_a_step` confirms the band kernel, give the present tree the list of band points: a small change that may win most of the time (not the memory). (2) Once parts 3 and 4 of S0 show 0 differing values on the card, allow blocks on one card by a key, and run the release tests both ways. (3) Make it the default in the
+release after, keep the old tree for users' own matter, and remove it when blocks can do that too.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 

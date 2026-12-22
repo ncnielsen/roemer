@@ -121,6 +121,7 @@ impl Bricks {
             }
         }
         mail.send(cards, &self.messages, left_out)?;
+        (0..cards.len()).try_for_each(|c| mail.arrive(cards, c, left_out))?;
         for (c, slot) in all() {
             let (Some((_, in_)), to) = (slot, &blocks[c.to]) else { continue };
             let on = to.spot.card;

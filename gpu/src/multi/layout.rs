@@ -1,10 +1,27 @@
 //! A refinement level in blocks, and the points that travel within it and between levels. Index arithmetic only:
 //! it says which value goes where, as `RefinedTree` does on whole boxes.
 
-use super::cuts::{Assign, Brick, Cuts};
+use super::cuts::{along_curve, Assign, Brick, Cuts, HALO};
+use super::model;
 use super::route::Copy;
 use crate::refine_tree::{restrict_offset, stencil_values, RESTRICT_FROM};
 use crate::BAND;
+
+/// How boxes are cut and spread.
+#[derive(Clone, Copy, Debug)]
+pub struct Options {
+    /// About this many points per side of a block; None: the quickest cuts by the model ([`model::choose`]).
+    pub block_points: Option<usize>,
+    pub assign: Assign,
+    /// Blocks next to another card's are computed in pieces ([`LevelPlan::pieces`]); None: where the model finds it quicker.
+    pub pieces: Option<bool>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self { block_points: None, assign: along_curve, pieces: None }
+    }
+}
 
 /// One box: points per side, spacing, centre, and its parent on the level above.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,29 +56,98 @@ pub struct LevelPlan {
     cuts: Vec<Cuts>,
     /// The first block of each box.
     first: Vec<usize>,
+    /// Whether [`LevelPlan::pieces`] divides blocks.
+    pub in_pieces: bool,
+}
+
+/// The points a stage of one block computes: first those that need nothing from another card, while the mail travels, then
+/// the others.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pieces {
+    pub inner: Option<Brick>,
+    pub border: Vec<Brick>,
+}
+
+impl Pieces {
+    pub fn iter(&self) -> impl Iterator<Item = &Brick> {
+        self.inner.iter().chain(&self.border)
+    }
 }
 
 impl LevelPlan {
-    /// The points per side a block should have: `asked`, or about 48, or 32 when that gives fewer blocks than cards; on
-    /// one card the boxes stay whole.
-    pub fn block_points(asked: Option<usize>, boxes: &[BoxAt], cards: usize) -> usize {
-        let blocks = |target| boxes.iter().map(|b| Cuts::new(b.n, target).blocks().len()).sum::<usize>();
-        asked.unwrap_or(if cards == 1 { usize::MAX } else if blocks(48) >= cards { 48 } else { 32 })
+    /// `boxes` cut and spread over cards of these `speeds` (the fastest 1) as `options` say; `refined`: not the coarsest level.
+    pub fn new(boxes: Vec<BoxAt>, refined: bool, options: &Options, speeds: &[f64]) -> Self {
+        let Some(target) = options.block_points else { return model::choose(&boxes, refined, options, speeds) };
+        let cuts = boxes.iter().map(|b| Cuts::new(b.n, target)).collect();
+        let mut plan = Self::cut(boxes, cuts, options.assign, speeds);
+        plan.in_pieces = options.pieces.unwrap_or_else(|| {
+            let time = |in_pieces| model::stage_time(&Self { in_pieces, ..plan.clone() }, refined, speeds);
+            time(true) < time(false)
+        });
+        plan
     }
 
-    /// `boxes` in blocks of about `asked` points per side ([`LevelPlan::block_points`]), spread over the cards.
-    pub fn new(boxes: Vec<BoxAt>, asked: Option<usize>, assign: Assign, cards: usize) -> Self {
-        let target = Self::block_points(asked, &boxes, cards);
-        let cuts: Vec<Cuts> = boxes.iter().map(|b| Cuts::new(b.n, target)).collect();
+    /// `boxes` with these cuts, blocks computed whole.
+    pub fn cut(boxes: Vec<BoxAt>, cuts: Vec<Cuts>, assign: Assign, speeds: &[f64]) -> Self {
         let (mut own, mut of, mut first) = (Vec::new(), Vec::new(), Vec::new());
         for (i, c) in cuts.iter().enumerate() {
             first.push(own.len());
             own.extend(c.blocks());
             of.resize(own.len(), i);
         }
-        let card = assign(&own, cards);
+        let card = assign(&own, speeds);
         let spots = own.iter().zip(&of).zip(&card).map(|((own, &bx), &card)| Spot { bx, card, own: *own, stored: cuts[bx].stored(own) }).collect();
-        Self { boxes, spots, cuts, first }
+        Self { boxes, spots, cuts, first, in_pieces: false }
+    }
+
+    /// The points a stage computes in block `s`: its own, without the box's band on a refined level.
+    pub fn region(&self, s: &Spot, refined: bool) -> Brick {
+        if refined { s.own.common(&self.boxes[s.bx].interior()) } else { s.own }
+    }
+
+    /// [`LevelPlan::region`] of block `b` in pieces. The border: slabs as thick as the halo along the sides where another card's
+    /// block lies, the whole block if nothing else would be left or blocks are not divided.
+    pub fn pieces(&self, b: usize, refined: bool) -> Pieces {
+        let s = &self.spots[b];
+        let region = self.region(s, refined);
+        // on which side of `s` each other card's neighbour lies, per axis; at a corner (all three) no stencil reads it
+        let side = |o: &Spot| -> [i32; 3] { std::array::from_fn(|a| (o.own.lo[a] >= s.own.hi[a]) as i32 - (o.own.hi[a] <= s.own.lo[a]) as i32) };
+        let others = self.spots.iter().filter(|o| o.card != s.card && o.bx == s.bx && s.stored.meets(&o.own));
+        let mut sides: Vec<[i32; 3]> = others.map(side).filter(|d| d.contains(&0)).collect();
+        // faces first: they mostly cover the edges
+        sides.sort_by_key(|d| d.iter().filter(|v| **v != 0).count());
+        let mut cut = [[false; 2]; 3];
+        for d in sides {
+            let axes = || (0..3).filter(|&a| d[a] != 0);
+            if !axes().any(|a| cut[a][(d[a] > 0) as usize]) {
+                let a = axes().next().expect("another block");
+                cut[a][(d[a] > 0) as usize] = true;
+            }
+        }
+        if cut == [[false; 2]; 3] {
+            return Pieces { inner: Some(region), border: Vec::new() };
+        }
+        let (mut rest, mut border) = (region, Vec::new());
+        for (a, [low, high]) in cut.into_iter().enumerate() {
+            if low {
+                let at = s.own.lo[a] + HALO;
+                let mut slab = rest;
+                (slab.hi[a], rest.lo[a]) = (at, at);
+                border.push(slab);
+            }
+            if high {
+                let at = s.own.hi[a] - HALO;
+                let mut slab = rest;
+                (slab.lo[a], rest.hi[a]) = (at, at);
+                border.push(slab);
+            }
+        }
+        // (a block is at least 8 points thick, so slabs on both sides leave something; a band may not)
+        if !self.in_pieces || (0..3).any(|a| rest.lo[a] >= rest.hi[a]) {
+            return Pieces { inner: None, border: vec![region] };
+        }
+        border.retain(|b| b.points() > 0);
+        Pieces { inner: Some(rest), border }
     }
 
     pub fn cards(&self) -> Vec<usize> {

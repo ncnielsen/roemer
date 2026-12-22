@@ -47,6 +47,15 @@ mod cuda {
         CudaContext::new(ordinal)
     }
 
+    /// A second stream for the copies to this card. With it `cudarc` would order every use of a buffer against every other,
+    /// also of parts that have nothing to do with each other (the mail: a kernel would wait for copies into other slots), so its
+    /// tracking is switched off, for buffers made from now on: the callers' events order the streams.
+    pub fn copy_stream(ctx: &Arc<CudaContext>) -> Result<Arc<CudaStream>, DriverError> {
+        // sound: `multi` waits for both streams before it frees or resizes what a copy uses, and `route::Mail` holds the events
+        unsafe { ctx.disable_event_tracking() };
+        ctx.new_stream()
+    }
+
     /// Architectures NVRTC versions know, newest first (the fallback for a card newer than NVRTC).
     const KNOWN_ARCHS: [i32; 12] = [120, 100, 90, 89, 87, 86, 80, 75, 70, 61, 60, 52];
 
@@ -114,6 +123,11 @@ mod hip {
             return Err(DriverError(format!("card {ordinal}: runs on several cards are not available with HIP")));
         }
         CudaContext::new(ordinal)
+    }
+
+    /// The stream for copies from other cards: of one card there are none, so its only stream.
+    pub fn copy_stream(ctx: &Arc<CudaContext>) -> Result<Arc<CudaStream>, DriverError> {
+        ctx.new_stream()
     }
 
     /// Compile kernel source with hipRTC for the device of `ctx`, without fused multiply-add

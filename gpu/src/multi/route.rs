@@ -2,11 +2,13 @@
 //! is the list of points turned into slots of each card's mail; a [`Post`] is that route on the cards.
 //!
 //! Every source block packs once and every target block unpacks once, whatever the number of neighbours. Points that
-//! stay on their card are packed straight into its incoming mail; the others travel in one message per pair of cards.
+//! stay on their card are packed straight into its incoming mail; the others travel in one message per pair of cards, on a
+//! stream of their own, and are unpacked by themselves: what needs only the near points need not wait for the far ones.
 
 use super::{err, Card, LeftOut};
 use crate::device::{CudaEvent, CudaFunction, CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::{blocks, Gpu};
+use std::sync::Arc;
 
 /// One point: from storage index `at` of a source block to storage index `to_at` of a target block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,9 +39,11 @@ pub struct Message {
 /// Where every point waits in the mail. A card's mail holds what it sends, then what it receives.
 #[derive(Clone, Debug)]
 pub struct Route {
-    /// Per source block, per target block.
+    /// Per source block.
     pub pack: Vec<Slots>,
-    pub unpack: Vec<Slots>,
+    /// Per target block: from its own card, and from the others.
+    pub near: Vec<Slots>,
+    pub far: Vec<Slots>,
     /// Between two cards only.
     pub messages: Vec<Message>,
     /// Slots of each card's mail.
@@ -77,7 +81,7 @@ impl Route {
             }
             slots[b] = next;
         }
-        let mut route = Self { pack: vec![Slots::default(); source_card.len()], unpack: vec![Slots::default(); target_card.len()], messages, slots };
+        let mut route = Self { pack: vec![Slots::default(); source_card.len()], near: vec![Slots::default(); target_card.len()], far: vec![Slots::default(); target_card.len()], messages, slots };
         for c in copies {
             let (a, b) = pair(c);
             let at = |s: &mut Slots, at: usize, slot: usize| {
@@ -85,7 +89,7 @@ impl Route {
                 s.slot.push(slot as i32);
             };
             at(&mut route.pack[c.from], c.at, if a == b { in_[a][b] } else { out[a][b] });
-            at(&mut route.unpack[c.to], c.to_at, in_[a][b]);
+            at(&mut (if a == b { &mut route.near } else { &mut route.far })[c.to], c.to_at, in_[a][b]);
             out[a][b] += 1;
             in_[a][b] += 1;
         }
@@ -123,14 +127,17 @@ pub(super) struct Mail {
     nf: usize,
     pub buffers: Vec<CudaSlice<f64>>,
     /// Per card, the other cards' copies out of its mail: done before it is packed again.
-    collected: Vec<Vec<CudaEvent>>,
+    collected: Vec<Vec<Arc<CudaEvent>>>,
+    /// Per card, the copies into its mail: done before it is unpacked.
+    arriving: Vec<Vec<Arc<CudaEvent>>>,
 }
 
 impl Mail {
     /// Without room yet ([`Mail::fit`]).
     pub fn new(cards: &[Card], nf: usize) -> Result<Self, String> {
         let buffers = cards.iter().map(|c| c.zeros(1, "the exchange between blocks")).collect::<Result<_, _>>()?;
-        Ok(Self { nf, buffers, collected: cards.iter().map(|_| Vec::new()).collect() })
+        let none = || cards.iter().map(|_| Vec::new()).collect();
+        Ok(Self { nf, buffers, collected: none(), arriving: none() })
     }
 
     /// Make room for `slots` points on each card. The cards must have finished with the mail (`BlockedTree::synchronize`).
@@ -145,8 +152,9 @@ impl Mail {
         Ok(())
     }
 
-    /// Before the mail is filled: the other cards have collected the last one.
+    /// Before the mail is filled: the last one has arrived everywhere.
     pub fn open(&mut self, cards: &[Card], left_out: LeftOut) -> Result<(), String> {
+        (0..cards.len()).try_for_each(|c| self.arrive(cards, c, left_out))?;
         for (card, collected) in cards.iter().zip(&mut self.collected) {
             for copied in collected.drain(..).filter(|_| left_out != LeftOut::CopyEvent) {
                 card.gpu.stream.wait(&copied).map_err(err)?;
@@ -155,21 +163,32 @@ impl Mail {
         Ok(())
     }
 
-    /// Send what has been packed.
+    /// Before card c's mail from other cards is unpacked: it has arrived.
+    pub fn arrive(&mut self, cards: &[Card], c: usize, left_out: LeftOut) -> Result<(), String> {
+        self.arriving[c].drain(..).filter(|_| left_out != LeftOut::Arrival).try_for_each(|copied| cards[c].gpu.stream.wait(&copied).map_err(err))
+    }
+
+    /// Send what has been packed, beside whatever the cards are given next.
     pub fn send(&mut self, cards: &[Card], messages: &[Message], left_out: LeftOut) -> Result<(), String> {
         if messages.is_empty() {
             return Ok(());
         }
         let packed = cards.iter().map(|c| c.gpu.stream.record_event(None).map_err(err)).collect::<Result<Vec<_>, _>>()?;
         for m in messages.iter().skip((left_out == LeftOut::Message) as usize) {
-            let to = &cards[m.to].gpu.stream;
+            let to = &cards[m.to].copies;
             if left_out != LeftOut::PackEvent {
                 to.wait(&packed[m.from]).map_err(err)?;
+            }
+            // and the receiver has finished with what its mail held before
+            if left_out != LeftOut::MailInUse {
+                to.wait(&packed[m.to]).map_err(err)?;
             }
             let slots = |first: usize| first * self.nf..(first + m.points) * self.nf;
             let [from_mail, to_mail] = self.buffers.get_disjoint_mut([m.from, m.to]).expect("two different cards");
             to.memcpy_dtod(&from_mail.slice(slots(m.from_slot)), &mut to_mail.slice_mut(slots(m.to_slot))).map_err(err)?;
-            self.collected[m.from].push(to.record_event(None).map_err(err)?);
+            let copied = Arc::new(to.record_event(None).map_err(err)?);
+            self.collected[m.from].push(copied.clone());
+            self.arriving[m.to].push(copied);
         }
         Ok(())
     }
@@ -179,7 +198,8 @@ impl Mail {
 pub(super) struct Post {
     nf: usize,
     pack: Vec<Option<List>>,
-    unpack: Vec<Option<List>>,
+    near: Vec<Option<List>>,
+    far: Vec<Option<List>>,
     source_card: Vec<usize>,
     target_card: Vec<usize>,
     messages: Vec<Message>,
@@ -195,7 +215,8 @@ impl Post {
         Ok(Self {
             nf,
             pack: lists(&r.pack, source_card)?,
-            unpack: lists(&r.unpack, target_card)?,
+            near: lists(&r.near, target_card)?,
+            far: lists(&r.far, target_card)?,
             source_card: source_card.to_vec(),
             target_card: target_card.to_vec(),
             messages: r.messages,
@@ -215,9 +236,26 @@ impl Post {
     }
 
     /// Unpack block b's points into its buffer (for a block that receives something).
-    pub fn deliver(&self, cards: &[Card], mail: &Mail, b: usize, to: &mut CudaViewMut<f64>) -> Result<(), String> {
-        let (Some(list), c) = (&self.unpack[b], self.target_card[b]) else { return Ok(()) };
-        let len = to.len();
+    pub fn deliver(&self, cards: &[Card], mail: &mut Mail, b: usize, to: &mut CudaViewMut<f64>, left_out: LeftOut) -> Result<(), String> {
+        self.deliver_near(cards, mail, b, to)?;
+        self.deliver_far(cards, mail, b, to, left_out)
+    }
+
+    /// Those from its own card only.
+    pub fn deliver_near(&self, cards: &[Card], mail: &Mail, b: usize, to: &mut CudaViewMut<f64>) -> Result<(), String> {
+        self.unpack(&self.near[b], cards, mail, b, to)
+    }
+
+    /// Those from other cards, once they are there.
+    pub fn deliver_far(&self, cards: &[Card], mail: &mut Mail, b: usize, to: &mut CudaViewMut<f64>, left_out: LeftOut) -> Result<(), String> {
+        if self.far[b].is_some() {
+            mail.arrive(cards, self.target_card[b], left_out)?;
+        }
+        self.unpack(&self.far[b], cards, mail, b, to)
+    }
+
+    fn unpack(&self, list: &Option<List>, cards: &[Card], mail: &Mail, b: usize, to: &mut CudaViewMut<f64>) -> Result<(), String> {
+        let (Some(list), c, len) = (list, self.target_card[b], to.len()) else { return Ok(()) };
         list.launch(&cards[c].gpu, &cards[c].unpack, to, &mail.buffers[c].as_view(), len, self.nf)
     }
 }
@@ -246,7 +284,7 @@ mod tests {
                 assert!(std::mem::replace(&mut mail[m.to][m.to_slot + j], v).is_none(), "a slot used twice");
             }
         }
-        let arrived: usize = r.unpack.iter().zip(&target).map(|(s, &c)| s.at.iter().zip(&s.slot).filter(|x| mail[c][*x.1 as usize] == Some(x.0 - 100)).count()).sum();
+        let arrived: usize = r.near.iter().chain(&r.far).zip(target.iter().chain(&target)).map(|(s, &c)| s.at.iter().zip(&s.slot).filter(|x| mail[c][*x.1 as usize] == Some(x.0 - 100)).count()).sum();
         assert_eq!(arrived, copies.len());
     }
 }

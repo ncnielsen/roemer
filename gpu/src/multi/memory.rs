@@ -38,7 +38,7 @@ pub fn bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Res
             let old = if has_children[s.bx] { nf * stored } else { 1 };
             let weights = if l == 0 && newrad { s.own.points() } else { 1 };
             held[s.card] += 8 * (nf * stored + old + weights);
-            let region = if l == 0 { s.own } else { s.own.common(&bx.interior()) };
+            let region = plan.region(s, l > 0);
             here[s.card][0] += nf * stored;
             here[s.card][1] += if has_children[s.bx] { 0 } else { nf * stored };
             here[s.card][2] += nf * region.points();

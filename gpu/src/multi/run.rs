@@ -1,7 +1,6 @@
 //! What a run file asks for (`[device] gpus`, `block_points`): the stepper on those cards, and in words how the boxes
 //! are cut and spread.
 
-use super::cuts::along_curve;
 use super::layout::{BoxAt, LevelPlan};
 use super::{memory, BlockedTree, Options};
 use crate::{device, Gpu};
@@ -45,7 +44,7 @@ pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> V
             None => 0,
         };
         let here = level.iter().map(|c| BoxAt { n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
-        plans.push(LevelPlan::new(here, block_points, along_curve, cards));
+        plans.push(LevelPlan::new(here, !plans.is_empty(), &Options { block_points, ..Options::default() }, &vec![1.0; cards]));
     }
     plans
 }

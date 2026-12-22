@@ -37,6 +37,11 @@ impl Brick {
         Brick { lo, hi: std::array::from_fn(|a| self.hi[a].min(other.hi[a]).max(lo[a])) }
     }
 
+    /// Whether some points are in both.
+    pub fn meets(&self, other: &Brick) -> bool {
+        (0..3).all(|a| self.lo[a] < other.hi[a] && other.lo[a] < self.hi[a])
+    }
+
     /// Place of the global point `i` in this brick's storage.
     pub fn index(&self, i: [usize; 3]) -> usize {
         let s = self.size();
@@ -50,34 +55,52 @@ impl Brick {
     }
 }
 
-/// The cuts of a box of n points per side, the same on every axis.
+/// The cuts of a box of n points per side.
 #[derive(Clone, Debug)]
 pub struct Cuts {
     n: usize,
-    /// First point of every piece, then n.
-    starts: Vec<usize>,
+    /// On each axis the first point of every piece, then n.
+    starts: [Vec<usize>; 3],
 }
 
 impl Cuts {
     /// Nearly equal pieces of about `target` points per side.
     pub fn new(n: usize, target: usize) -> Self {
-        let most = (n / MIN_POINTS).max(1);
-        let k = ((n as f64 / target.max(1) as f64).round() as usize).clamp(1, most);
-        Self { n, starts: (0..=k).map(|i| i * n / k).collect() }
+        let k = ((n as f64 / target.max(1) as f64).round() as usize).clamp(1, Self::most(n));
+        Self::in_pieces(n, [k; 3])
+    }
+
+    /// `k` nearly equal pieces on each axis, at most [`Cuts::most`].
+    pub fn in_pieces(n: usize, k: [usize; 3]) -> Self {
+        Self { n, starts: k.map(|k| (0..=k).map(|i| i * n / k).collect()) }
+    }
+
+    /// The most pieces of an axis of n points.
+    pub fn most(n: usize) -> usize {
+        (n / MIN_POINTS).max(1)
+    }
+
+    /// Pieces on each axis.
+    fn pieces(&self) -> [usize; 3] {
+        std::array::from_fn(|a| self.starts[a].len() - 1)
+    }
+
+    /// How many blocks.
+    pub fn count(&self) -> usize {
+        self.pieces().iter().product()
     }
 
     /// The points each block owns; the last axis runs fastest.
     pub fn blocks(&self) -> Vec<Brick> {
-        let k = self.starts.len() - 1;
-        let piece = |c: [usize; 3]| Brick { lo: c.map(|i| self.starts[i]), hi: c.map(|i| self.starts[i + 1]) };
-        Brick { lo: [0; 3], hi: [k; 3] }.iter().map(piece).collect()
+        let at = |c: [usize; 3]| std::array::from_fn(|a| self.starts[a][c[a]]);
+        Brick { lo: [0; 3], hi: self.pieces() }.iter().map(|c| Brick { lo: at(c), hi: at(c.map(|i| i + 1)) }).collect()
     }
 
     /// The block (its place in [`Cuts::blocks`]) that owns the point `i`.
     pub fn owner(&self, i: [usize; 3]) -> usize {
-        let k = self.starts.len() - 1;
-        let c = i.map(|v| self.starts.partition_point(|&s| s <= v) - 1);
-        (c[0] * k + c[1]) * k + c[2]
+        let k = self.pieces();
+        let c: [usize; 3] = std::array::from_fn(|a| self.starts[a].partition_point(|&s| s <= i[a]) - 1);
+        (c[0] * k[1] + c[1]) * k[2] + c[2]
     }
 
     /// The points stored for a block: its own and the halo.
@@ -86,12 +109,13 @@ impl Cuts {
     }
 }
 
-/// Which card each block of a level lives on. A level is spread over every card, since levels wait for each other.
-pub type Assign = fn(&[Brick], usize) -> Vec<usize>;
+/// Which card each block of a level lives on, given the cards' speeds. A level is spread over every card, since levels wait
+/// for each other.
+pub type Assign = fn(&[Brick], &[f64]) -> Vec<usize>;
 
 /// Neighbours together: the blocks along a space-filling curve (Morton order, box after box, as `blocks` lists the
-/// boxes), cut into one part per card so that the fullest card has as few points as possible.
-pub fn along_curve(blocks: &[Brick], cards: usize) -> Vec<usize> {
+/// boxes), cut into one part per card so that the card with most points for its speed has as few as possible.
+pub fn along_curve(blocks: &[Brick], speeds: &[f64]) -> Vec<usize> {
     let key = |b: &Brick| (0..21).fold(0u64, |k, bit| (0..3).fold(k, |k, a| k | ((b.lo[a] / MIN_POINTS) as u64 >> bit & 1) << (3 * bit + 2 - a)));
     // a box ends where the next block starts at the origin again
     let mut order: Vec<(usize, u64, usize)> = Vec::new();
@@ -100,26 +124,34 @@ pub fn along_curve(blocks: &[Brick], cards: usize) -> Vec<usize> {
         order.push((bx, key(b), i));
     }
     order.sort();
-    // cards filled one after another up to `most` points each
-    let fill = |most: usize| {
+    // cards filled one after another, up to `most` points each for a speed of 1
+    let fill = |most: f64| {
         let (mut card, mut points, mut card_of) = (0, 0, vec![0; blocks.len()]);
         for &(_, _, i) in &order {
             let p = blocks[i].points();
-            if points + p > most {
+            while (points + p) as f64 > most * speeds[card] {
                 (card, points) = (card + 1, 0);
+                if card == speeds.len() {
+                    return None;
+                }
             }
             points += p;
             card_of[i] = card;
         }
-        (card < cards).then_some(card_of)
+        Some(card_of)
     };
-    let largest = blocks.iter().map(Brick::points).max().unwrap_or(0);
-    let (mut low, mut high) = (largest, blocks.iter().map(Brick::points).sum::<usize>().max(largest));
-    while low < high {
-        let middle = (low + high) / 2;
-        if fill(middle).is_some() { high = middle } else { low = middle + 1 }
+    let all = blocks.iter().map(Brick::points).sum::<usize>() as f64;
+    let slowest = speeds.iter().copied().fold(f64::INFINITY, f64::min);
+    let (mut low, mut high) = (0.0, 1.01 * all / slowest);
+    let mut best = fill(high).expect("one card holds everything");
+    for _ in 0..50 {
+        let middle = 0.5 * (low + high);
+        match fill(middle) {
+            Some(f) => (high, best) = (middle, f),
+            None => low = middle,
+        }
     }
-    fill(high).expect("one card holds everything")
+    best
 }
 
 #[cfg(test)]
@@ -148,13 +180,29 @@ mod tests {
         let two: Vec<Brick> = one.iter().chain(&one).copied().collect();
         for blocks in [&one, &two] {
             for cards in [1, 2, 4, 8] {
-                let c = along_curve(blocks, cards);
+                let c = along_curve(blocks, &vec![1.0; cards]);
                 let share = |k| blocks.iter().zip(&c).filter(|x| *x.1 == k).map(|x| x.0.points()).sum::<usize>() as f64;
                 let mean = blocks.iter().map(Brick::points).sum::<usize>() as f64 / cards as f64;
                 let fullest = (0..cards).map(share).fold(0.0, f64::max);
                 assert!(fullest < 1.07 * mean, "{cards} cards: the fullest has {:.2} of the mean", fullest / mean);
             }
         }
-        assert!(along_curve(&two, 2)[..64].iter().all(|&k| k == 0), "one box per card");
+        assert!(along_curve(&two, &[1.0; 2])[..64].iter().all(|&k| k == 0), "one box per card");
+    }
+
+    /// Unequal cards share by their speed, up to a block; a card too slow for one block gets none.
+    #[test]
+    fn unequal_cards_share_by_speed() {
+        let blocks = Cuts::new(97, 12).blocks();
+        let largest = blocks.iter().map(Brick::points).max().unwrap() as f64;
+        for speeds in [vec![0.5, 1.0, 0.5], vec![1.0, 0.25]] {
+            let c = along_curve(&blocks, &speeds);
+            for (k, w) in speeds.iter().enumerate() {
+                let points = blocks.iter().zip(&c).filter(|x| *x.1 == k).map(|x| x.0.points()).sum::<usize>() as f64;
+                let share = 97f64.powi(3) * w / speeds.iter().sum::<f64>();
+                assert!((points - share).abs() < largest, "{speeds:?}, card {k}: {points} points, share {share}");
+            }
+        }
+        assert_eq!(along_curve(&Cuts::new(16, 8).blocks()[..2], &[1.0, 0.01]), [0, 0]);
     }
 }

@@ -4,7 +4,8 @@
 //! once, by its owner, with the one-card arithmetic on the same inputs (`block.cu`); everything else is copies.
 //!
 //! - [`cuts`]: a box in blocks, and which card each block lives on;
-//! - [`layout`]: which points travel: halos, parent patches, restriction;
+//! - [`model`]: what a stage takes with given cuts, and the quickest cuts;
+//! - [`layout`]: which points travel: halos, parent patches, restriction; which are computed while they travel;
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
 //! - [`memory`]: what all of it takes on each card;
 //! - [`run`]: what a run file asks for, and what a run would take;
@@ -15,16 +16,22 @@ pub mod bricks;
 pub mod cuts;
 pub mod layout;
 pub mod memory;
+pub mod model;
 mod moves;
+#[cfg(test)]
+pub(crate) mod parts;
 pub mod route;
 pub mod run;
+mod stage;
 #[cfg(test)]
 mod tests;
 pub mod tree;
-pub use tree::{BlockedTree, Options};
+pub use layout::Options;
+pub use tree::BlockedTree;
 
-use crate::device::{self, CudaFunction, CudaSlice};
+use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
 use crate::Gpu;
+use std::sync::Arc;
 
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
@@ -33,6 +40,8 @@ fn err(e: device::DriverError) -> String {
 /// One card and its kernels.
 struct Card {
     gpu: Gpu,
+    /// Copies from other cards run here, beside the kernels on `gpu.stream`.
+    copies: Arc<CudaStream>,
     number: usize,
     name: String,
     /// A stage with the outer band, and without it.
@@ -52,6 +61,7 @@ impl Card {
         let k = gpu.load_named(&src, &["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick"])?;
         let (number, name) = device::card_name(&gpu.ctx);
         Ok(Self {
+            copies: device::copy_stream(&gpu.ctx).map_err(err)?,
             number,
             name,
             stage: k.get("z4c_rk4_block")?,
@@ -63,6 +73,11 @@ impl Card {
             unpack: k.get("block_unpack")?,
             gpu,
         })
+    }
+
+    /// Wait until everything given to the card is done.
+    fn synchronize(&self) -> Result<(), String> {
+        self.gpu.stream.synchronize().and_then(|_| self.copies.synchronize()).map_err(err)
     }
 
     /// `made`, `bytes` of memory for `what`, or the error that names all of it.
@@ -97,6 +112,12 @@ enum LeftOut {
     PackEvent,
     /// The next filling's wait for the copies.
     CopyEvent,
+    /// The copies' wait for the receiver to finish with its last mail.
+    MailInUse,
+    /// The wait for the copies before the mail is unpacked.
+    Arrival,
+    /// What needs the mail is computed with the inner points.
+    BorderEarly,
     /// The halos of one level.
     Halos(usize),
     /// The parent patches of the state after its step.
