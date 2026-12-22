@@ -8,3 +8,4 @@ Formal LaTeX documents, each with its compiled PDF next to it.
 - [api_design.md](api_design.md) — draft public API for release 0.1 (traits System/Matter/InitialData/Observer, Simulation builder with CPU/GPU/out-of-core backends, crate renames, TOML run files, tensor crate on stable); for review
 - [release_0.10_checklist.md](release_0.10_checklist.md) — release 0.10.0: what must hold before publishing, release tests, exact publish commands in order, website and guide steps, checks afterwards
 - [release_0.11_checklist.md](release_0.11_checklist.md) — release 0.11.0: the same for 0.11, with the two placeholders to fill (cosmology, card tests)
+- [plan_scaling_matrix.md](plan_scaling_matrix.md) — which evolver runs at which level of scaling, from the code; what is missing, the work items by version and the experiments that decide the uncertain ones (D57); [scaling_matrix.json](scaling_matrix.json) — the short table, the one source of the website's Scalability page
