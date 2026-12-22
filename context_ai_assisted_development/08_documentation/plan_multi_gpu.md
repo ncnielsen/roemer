@@ -645,6 +645,25 @@ With 1 to 4 changed [model, whole runs; "waiting" = share not hidden]:
 
 The parts are measured in a step of their own because waiting for each part removes the overlap; their sum is never published as a run time.
 
+**How to run** (the part for one process: one card, or several in one computer). Night 1 of section 4n, on the computer with the RTX 4090, nothing else on the card; it fetches nothing, and `END` is optional:
+
+```sh
+END="today 05:45" benchmarks/runs/multi_gpu/night1.sh ~/runs/multi_gpu_night1
+```
+
+One layout by hand, and the whole-run times from the lines (repeat `--out` with the same file to add to it):
+
+```sh
+cargo run --release -p numerical-relativity-gpu --example decomposition_speed -- --layout A --phases 0,6 --out times.jsonl
+python3 benchmarks/tools/decomposition_time.py times.jsonl
+```
+
+- `--estimate` prints boxes, memory and calculated times without a card. A layout that does not fit is refused before anything is allocated, with its size and what is free.
+- Both paths take the same steps from the same data, and the states are compared bit for bit by their digest (`"digest"`).
+- By the estimate B in blocks needs 11.5 GB with separate boxes and 24.8 GB with all levels merged, less than section 3's 35 GB: the RTX 4090's 24 GiB (25.8 GB) may just hold all its phases. The program asks the driver.
+- With several cards the seconds of a part are the slowest card's. *Not recorded yet:* seconds on the link, its bandwidth and delay, and the time the processor waits for messages; they belong to the part for two processes.
+- R1's 3043 s include reading the whole shift from the card after every coarse step (release 0.12.0). The program times that by itself and the script shows it beside the comparison, not in it.
+
 ### 4n. S9, first part: our own two machines, before any rental
 
 | Night | Runs | Decides |

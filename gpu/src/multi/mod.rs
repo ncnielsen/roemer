@@ -18,8 +18,8 @@ pub mod layout;
 pub mod memory;
 pub mod model;
 mod moves;
-#[cfg(test)]
-pub(crate) mod parts;
+#[doc(hidden)]
+pub mod parts;
 pub mod route;
 pub mod run;
 mod stage;
