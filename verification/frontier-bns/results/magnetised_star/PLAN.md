@@ -1,0 +1,67 @@
+# Plan: what takes the magnetised star's energy? (written and committed before the runs, 23 December 2026)
+
+**Question.** The check "a single magnetised star at rest" failed: at t = 507 (2.5 ms) E_mag had fallen by 24.2 % at
+h = 0.25 (369 m) and 21.5 % at h = 0.15 (221 m), order 0.22, where 1.5 was required. Why?
+The mark is not touched here, and the check stays failed whatever comes out.
+
+## What was measured and what was inferred before (results/emag_diagnosis, results/emag_pcut004)
+
+- Measured: the two runs' losses; on one level, fixed spacetime, h = 0.35 and 0.25, 4 B and B/10, **to t = 30–47 only**, the work on
+  the fluid and the rest ("numerical", order 3.5).
+- Inferred: that work is the cause **at t = 507**. This rests on scaling 4 B at t = 48 to 1 B at t = 192, and on an extrapolation with an
+  assumed order. No budget exists at the field and the time the check was judged at, and none beyond t ≈ 47.
+- Not tried: a star that is in equilibrium *with* its field, the only case in which the check's assumption (no continuum loss) holds.
+- The test of that diagnosis no longer starts on `main` (its run file holds keys that are refused since the merge of
+  fix/silent-refusals-0.14); repaired on this branch.
+
+## Hypotheses
+
+- **H1, work:** the field is laid on a star that is in equilibrium without it; its force moves the matter and the field pays. Independent of h, ∝ B².
+- **H2, diffusion that does not converge** (a fault or a limiter's floor): independent of B as a fraction; present in a star in equilibrium with its field.
+- **H3, a sink at the edge:** atmosphere, floors, resets, the box's boundary.
+- **H4, something only the full runs have** (refinement, live spacetime).
+
+## Runs (processor; test `magnetised_star::experiment`)
+
+The check's star, table, field energy (6.995 × 10⁻⁶) and scheme on one level of half-width 8.4–8.5, spacetime fixed, to t = 560 (at least 512).
+
+| | Star | h | Separates |
+|---|---|---|---|
+| A | the check's field (P_cut = 0.4), 1 B | 0.5, 0.35, 0.25 | budget at the check's own field and time: loss = work + rest |
+| B | field **in balance** with the star (twisted torus, α B_φ = λ A_φ; confined to R_c = 3.63, the radius of the check's field), same energy | 0.5, 0.35, 0.25 | H1 against H2: here the continuum loss is zero |
+| C | A's field, fluid held at rest (box half-width 5) | 0.5, 0.35, 0.25 | the scheme's diffusion alone; the known answer is a static field |
+| D | A's field, B/10 | 0.35 | work 100 times smaller, diffusion the same fraction |
+| E | A with four levels and Z4c, if time allows | 0.35 | H4 |
+
+R_c is set from the check's field, not from trial runs of B's loss. h = 0.15 is too expensive on the processor (over 30 h).
+
+## Predictions at t = 507 (fractions of the initial energy)
+
+| | H1 | H2 |
+|---|---|---|
+| A, h = 0.25: loss of E_mag | 0.24 ± 0.03, as the full run | the same |
+| A: work, h = 0.25 | 0.12–0.20 | < 0.05 |
+| A: work, h = 0.35 against 0.25 | equal within 20 % | — |
+| A: rest (loss of E_α − work), order from 0.35 to 0.25 | ≥ 1.5 (guess 2–3.5) | < 1.5 |
+| W + rest at h = 0.15 (rest continued with the measured order) | 0.215 ± 0.03 | — |
+| B: loss of E_mag, order from 0.35 to 0.25 | ≥ 1.5 | < 1.5 |
+| B: \|work\|, h = 0.25 | below a fifth of A's | — |
+| C: order | ≥ 1.5 | < 1.5 if the fault is in the diffusive terms |
+| D: loss | A's rest at h = 0.35 within 20 % of it | the same |
+
+H3: the field outside the star stays below 10⁻⁴ of E_α, and no reset or cold recovery inside the field.
+
+## Decision
+
+- **Cause shown (H1)** if all of: A's work at h = 0.25 is at least half its loss; A's rest converges at order ≥ 1.5; B's loss converges at order ≥ 1.5 and at
+  h = 0.25 is below half of A's.
+- **Suspect the code (H2)** if B's or C's order is below 1.5: isolate with C (which term), write a failing test, repair.
+- Anything else: not decided, and said so.
+- The pair 0.35/0.25 decides; h = 0.5 has 7 cells across the field's radius and only shows the trend.
+
+## Stopping rules
+
+- A run stops at t = 560, or at 512 if the time of day requires. All runs end by 12:15 on 23 December; what is not finished by then is reported as not finished.
+- A run with a failed recovery inside the field, or with NaN, is stopped and looked at.
+- A field in B that is unstable shows as growing kinetic energy with work of the sign of A's: reported as such, the order then judged before the growth and marked so.
+- If B at h = 0.5 and 0.35 loses more than A, B's set-up is examined before h = 0.25 is spent on it.
