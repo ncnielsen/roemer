@@ -252,6 +252,7 @@ Nothing runs to the end, so the initial-data, stability and horizon questions of
 
 - D's merged phases fit none of these. Their time is scaled by points from D's separate boxes and marked as such: an estimate, not a measurement.
 - At the model's speeds the H100 part is about 40 minutes of stepping (B's six layouts on 1, 2 and 4 cards about 20, D 7, C 6, A 5) and half an hour of setting up. The layouts are made and tried on our own machine beforehand.
+- **Published with the release** (D56): the measurements page, a news item and a worked example in the guide; measured and extrapolated numbers kept apart and labelled.
 - **Anyone can repeat it:** one program that times the segments and writes a table, one script that turns the table and a schedule into whole-run times, and a page with both, the raw tables and the commands.
 
 ### 4b. Done: S1 and S2 (22 December), and what they change
@@ -292,6 +293,60 @@ For S3 and later:
 | S4-c, must fail | after a move: the new layer left out; the children's old time history kept. Each must change values |
 
 If a mark is missed, the work stops there.
+
+**Results (22 December), all marks met.** The four matrices were run when the code was written and again after merging release/0.13:
+
+| Mark | Result |
+|---|---|
+| S3-a | identical; `multi` S1–S4 together takes 54 s with 4 threads (marks: 2 and 3 minutes) |
+| S3-b | GM3: 20 runs, 0 of 98 239 328 values differ in each |
+| S3-c | GM4: a halo exchange left out on level 0, 1 or 2, the later patch left out, the patches exchanged, the restriction too early: 1.9 to 6.1 of 6.1 million values differ; a missing halo gives NaN |
+| S2 again | GM1: 84 runs, 0 differ; GM2 as before |
+| S4-a | GM5: two moves and one merge, 0 differ |
+| S4-b | GM6: GR5's chains 35 moves, no whole-state transfer; GR6's 10 moves and 2 merges, 2 transfers each way; GM7: 16 regrids, 13 changed the boxes; on 2 and 3 cards, 0 differ |
+| S4-c | GM8: without the new layers 150 392, with the children's old history kept 1 188 of 2 074 094 values differ |
+| Suite, golden runs | the whole emulated suite 125 passed, 0 failed, 7 ignored (47 min); the 22 golden runs pass (2.5 min); both on the merge d2bb300 |
+
+What S3 and S4 change for the later steps:
+1. **`old` and `new` copies are gone already:** a parent keeps its state of one step ago (its children's time history); the rest are patches. Memory per point, without halos: 5 states for a box with children and 4 without, against 7. S6 has the work arrays (once per card) and the halos in `acc` and `old` left.
+2. **Moving boxes costs too much processor time.** The kept points are a list of single points, so three merged boxes of 97³ take about 1.4 s more than on one card per move (laptop, one thread, emulated: an upper limit), against 9.9 s for a coarse step on the 4090, and a box moves in most steps. It also needs mail as large as the boxes. The kept points must
+   be copied as bricks (a block's shifted brick meets at most 8 others). New item of S6, before S8b; mark: moving R1's merged boxes takes at most 2 % of a coarse step on the 4090.
+3. **The lists between levels are made again after every move** (stencils, patches, restriction). Smaller, but it belongs to the same measurement.
+4. **Observers still fetch every box one block after another** through ordinary memory; S6 as planned.
+5. **S8a needs contexts of its own** (`CudaContext::new_non_primary`): two of `new(0)` are the same context and stream, so nothing would run at the same time.
+
+### 4d. S0: what to measure on the RTX 4090
+
+The paths are examples: use the clone on that machine. One night window (00:00 to 05:45) is more than enough: about 1 h 15 min with builds. Nothing else may run on the card.
+
+```sh
+cd ~/git/tensor && git fetch -q && git worktree add ../tensor-mg origin/feat/multi-gpu && git worktree add ../tensor-013 origin/release/0.13
+mkdir -p ~/runs/s0
+nvidia-smi --query-gpu=timestamp,clocks.sm,power.draw,temperature.gpu,clocks_throttle_reasons.active --format=csv -l 5 > ~/runs/s0/card.csv &
+SMI=$!
+# 1. launch cost, blocks, R1's boxes, warm card: about 20 minutes and the build
+cd ~/git/tensor-mg && cargo run --release -p numerical-relativity-gpu --example block_speed > ~/runs/s0/block_speed.txt 2>&1
+# 2. one card's speed before and after (GP4), twice each: 5 minutes and a build
+for d in tensor-013 tensor-mg tensor-013 tensor-mg; do (cd ~/git/$d && cargo test --release -p numerical-relativity-gpu --lib gpu_z4c_rhs_throughput -- --nocapture); done > ~/runs/s0/gp4.txt 2>&1
+# 3. blocks on the real card, one card's cases (those for more cards skip themselves): 10 minutes
+cd ~/git/tensor-mg && NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --ignored --nocapture --test-threads=1 match_one_card_whole_matrix > ~/runs/s0/gm_one_card.txt 2>&1
+# 4. the one-card kernels touched by this branch, on the card: 15 minutes
+NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --test-threads=1 refine_tree:: refine:: z4c_tests > ~/runs/s0/one_card_tests.txt 2>&1
+kill $SMI
+```
+
+| Number | Where | Decides |
+|---|---|---|
+| time to issue and to finish a launch | `launch, …` | more than 5 % of a 48³ stage: batched launches (rule of S0) |
+| ns per point and stage for 24³ to 149³, one box | `uniform …, one box` | whether small kernels are slow on the card |
+| the same grid in blocks of 24 to 97 | `uniform …, blocks of about` | the real price of blocks: default size 48 or not. Mark: at 48 at most 5 % slower than one box at 97³ |
+| R1's boxes, apart and merged: one card's tree, and blocks of 32, 48, 64, 128 | `R1's boxes` | the 22.5 against 14.0 ns; whether a tree in blocks is as fast as now (at most 5 % slower) |
+| time to move R1's boxes | `… ms to move the boxes` | item 2 above |
+| ns per point over 3 minutes, with clock and power | `sustained`, `card.csv` | whether a warm card explains the tree's 1.6× |
+| GP4 before and after | `gp4.txt` | one card unchanged within 2 % |
+| values that differ | `gm_one_card.txt`, `one_card_tests.txt` | must be 0 |
+
+The minutes are estimates (the 4090's speeds are known, the kernels' compile time per run is not).
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
