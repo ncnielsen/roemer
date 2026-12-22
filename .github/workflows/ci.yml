@@ -57,7 +57,7 @@ jobs:
             filter: tree horizon xcts z4c --skip fluid --skip runner
           - name: the rest
             packages: --workspace --exclude numerical-relativity-python --lib --bins
-            filter: --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c --skip gh:: --skip sgb --skip testbeds
+            filter: "--skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c --skip gh:: --skip sgb --skip testbeds"
           - name: generalized harmonic, sgb, testbeds
             packages: --workspace --exclude numerical-relativity-python --lib --bins
             filter: "gh:: sgb testbeds --skip fluid --skip runner --skip tree --skip horizon --skip xcts --skip z4c"
