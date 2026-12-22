@@ -6,6 +6,11 @@
 # merger, E_rad reported against Fig. 6 (reference/helfer2021_fig6_soli.csv: 6.280e-4 M at d = 22.3 M).
 # Layout: 6 levels from spacing 4.0; levels 5 and 6 one box of 81 points per star (finest half-width 5); the common
 # region (level 4, spacing 0.5) holds both; the finest boxes follow the stars (star tracking, 0.13). roemer check: 10.0 M points, about 23.1 GB.
+# 0.13 (22 Dec 2026): the finest boxes follow the stars (star tracking). With 81 chain points the level-5 boxes merged at
+# separation 20 (t = 61) into a cube of 161^3 (merged boxes are cubes, made for orbits) and the 24 GB card ran out of
+# memory. With 65 points the merges come at separations 16 and 8, into cubes of 129^3; peak about 12.2 M points, about
+# 22 GB. KNOWN WEAKNESS, stated before the run: the finest boxes' half-width is 4.0, the star's r99 is 3.97, so the star's
+# outer edge lies at the box faces, where the spacing changes to 0.25 (the marks are those of the plan, unchanged).
 format = 3
 [grid]
 spacing = 4.0
@@ -13,7 +18,7 @@ points = 129
 levels = 6
 [grid.chains]
 from = 4
-points = 81
+points = 65               # 0.13: 65, not 81 (see the header)
 common_points = 113
 [initial_data]
 kind = "boson_star"
