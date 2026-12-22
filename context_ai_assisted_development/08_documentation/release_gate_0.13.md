@@ -57,10 +57,10 @@ The horizon search that was skipped for tracked boson stars existed on main only
 
 | # | What | Command | Machine | Result |
 |---|---|---|---|---|
-| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.13` | iconia (32 threads, GPU hidden) | TO FILL (branch fix/star-horizon-0.13 at dc7cee5: 754 and 139, 0 failed) |
+| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.13` | iconia (12 threads, GPU hidden) | passed at 1f36868 (22 Dec, 13:39): 758 and 139, 0 failed; later commits change text, comments and the test references only |
 | 2 | Workspace build without warnings; `cargo test --workspace --release`; doc tests | checklist, section 2 | laptop, 4 threads | **(laptop)** passed: no warnings; 762 passed, 0 failed, 63 ignored |
-| 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | TO FILL |
-| 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | TO FILL |
+| 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | passed at 1f36868 (22 Dec, 18:42): 113, 0 failed, 0 ignored, 2 h 11 min |
+| 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | passed at 1f36868 (22 Dec, 13:27): 22, 0 failed |
 | 5 | Release integration test (37 quantities), first run, then recorded, then once more | `benchmarks/regression/run.sh` | RTX 4090 | TO FILL |
 | 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed |
 | 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed, 17 tests, again after the `hypot` change; build again on the final commit |

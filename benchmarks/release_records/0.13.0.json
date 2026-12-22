@@ -32,6 +32,32 @@
    "verdict": "passed"
   },
   {
+   "name": "GPU suite on the card",
+   "command": "cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1",
+   "commit": "1f36868",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 113,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 7861.33,
+   "verdict": "passed"
+  },
+  {
+   "name": "Golden runs on the card",
+   "command": "cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1",
+   "commit": "1f36868",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 22,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 1157.35,
+   "verdict": "passed"
+  },
+  {
    "name": "Python packages",
    "command": "python -m pytest python/tests",
    "commit": "49d31f9adcceb59e66f1acf0b64ad236de21245f",
