@@ -60,7 +60,7 @@
   {
    "name": "Python packages",
    "command": "python -m pytest python/tests",
-   "commit": "49d31f9adcceb59e66f1acf0b64ad236de21245f",
+   "commit": "df1fb3b",
    "hardware": {
     "processor": "Intel Core i7-1185G7",
     "threads": 4
@@ -68,7 +68,7 @@
    "passed": 17,
    "failed": 0,
    "ignored": 0,
-   "wall_time_s": 1.97,
+   "wall_time_s": 3.64,
    "verdict": "passed"
   }
  ]
