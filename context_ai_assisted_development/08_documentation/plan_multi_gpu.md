@@ -10,7 +10,7 @@ How numbers are marked: **[measured]** from the repository's records, **[publish
 
 - **Every level must be spread over all cards.** Levels run one after another (Berger–Oliger), so handing whole boxes to cards
   gains at most 1.56× on the R1 binary before the boxes merge and nothing (1.0×) afterwards, on any number of cards. Boxes are therefore cut into blocks.
-- **Block size about 48 points per side** (32 at the least, 64 or more on large grids). At 16 the launches alone cost about 70 % on an H100.
+- **Blocks as large as possible.** S0 showed that small blocks are slow (48 points: 32 % slower than one box at 97³); the first choice of 48 was wrong. The planner minimises the predicted time (section 4h).
 - **0.004 M does not need several cards** if it means the finest spacing: three more levels on R1 run on one RTX 4090 in about
   6 h. If it means 0.004 M everywhere R1 has M/32 (R1 refined 8 times), it needs 1.6–3 TB of card memory and about $2,100–2,300: not reasonable.
 - Several cards pay from M/64 upwards: about 3.6–3.7× on four RTX 4090s, 7.3× on eight [model]. Small runs (R1 at M/32) do not scale.
@@ -86,7 +86,7 @@ How numbers are marked: **[measured]** from the repository's records, **[publish
 - A block is a brick of a box. Each axis is cut into `k = max(1, round(n / b))` nearly equal pieces, `b` = target size. Every block keeps 3 halo points on each side; no block is thinner than 8 points (this keeps the outer boundary's
   stencils and its clamped neighbour inside the block that owns the band point).
 - Cuts are fixed in the **box**, not in space. When a box moves, its blocks move with it; when boxes merge or a regrid changes them, the level's list of blocks is made again (D56).
-- **Block size.** Cost per block and stage [model: 22.5 and 5.2 ns per point; three launches of 5 µs, assumed]:
+- **Block size** (the choice of 48 is replaced by section 4h: S0 measured other costs than this table assumes). Cost per block and stage [model: 22.5 and 5.2 ns per point; three launches of 5 µs, assumed]:
 
 | b | RTX 4090: stage, launches | H100: stage, launches | halo copies on one card (4090, H100) | memory with halo |
 |---|---|---|---|---|
@@ -402,6 +402,67 @@ If a mark is missed, the work stops there.
 | Everything again | GM1 to GM8 and the four whole matrices: 0 values differ (19 min). Short `multi` tests 58 s. Whole emulated suite: 168 tests passed, 0 failed, 7 ignored (4 of them the matrices) |
 
 The estimate counts the run's arrays only, not what the driver and the kernels themselves take on a card. The time of a move on the card is left to S8a.
+
+### 4g. S0, first part: measured on the RTX 4090 (22 December)
+
+`block_speed` on `7c39588`; ns per point and stage unless said otherwise. Parts 2 to 4 of section 4d are not in yet.
+
+| Question | Found | Mark |
+|---|---|---|
+| A launch | 1.2 µs for one thread block, 1.6 µs for 48³ points (5 µs was assumed) | the launch itself is under 0.2 % of a 48³ stage: no batched launches on its account |
+| Uniform 97³, one box against blocks of 24, 32, 48, 64, 97 | 12.28 against 19.06, 17.01, 16.25, 16.31, 13.17 | **missed:** at 48 blocks are 32 % slower (mark: 5 %). One whole block is 7 % slower |
+| R1's boxes apart: one card's tree against blocks of 32, 48, 64, 128 | 24.71 against 18.15, 17.36, 16.26, 16.29 | met: blocks are take 27 to 34 % less time than the present tree |
+| R1's boxes merged, the same | 19.65 against 17.89, 15.76, 15.47, 14.34 | met: 9 to 27 % less time |
+| Moving R1's boxes | 16 ms apart, 44 to 50 ms merged (one card's tree: 0.6 and 1.3 ms) | met: 0.9 and 0.7 % of a coarse step (mark: 2 %) |
+| Sustained, 149³, 3 minutes | 12.80 throughout | a warm card does not explain the tree's slowness |
+
+So the default of 48 is wrong: it was chosen from the assumed launch cost, which is not what small blocks pay for. Section 4h has the new rule.
+
+**Why small blocks lose: what S0 shows, and what it does not.**
+- *Shown:* most of it is neither launch cost nor halo copies. A single 24³ block, which has no halo and one launch per stage, already needs 19.9, a 32³ block 16.3, a 48³ block 14.4, a 97³ block 13.2. Blocks of 24 in a 97³ grid (19.1) cost no more than one alone.
+- *Shown:* it does not only depend on size. Blocks of 25 and 26 points (129³) need 23.3, blocks of 24 and 25 (149³) 17.7.
+- *Not shown, a guess:* a stage of 24³ points is 108 thread blocks of 128 threads and the card has 128 processors, so a small launch leaves some idle, and one of 26³ (138 thread blocks) needs a second round. A constant of about 0.1 ms per block and stage fits S0 within 8 % (rms).
+  If this is right, smaller thread blocks, or several blocks at once, would mend it without changing a value.
+
+**Why one card's tree is slower than blocks: not shown.** The stages run the same arithmetic (a whole box: 12.3 in the one-card kernel, 13.2 in a block), so the difference of 5 to 8 ns lies in what the tree does besides them. Differences in the code:
+1. *Band filling.* The one-card kernel is launched over every value of the box (22 n³ threads) and those outside the band return at once; the block kernel gets a list of the band's points. On the z faces only about 6 of each row's n threads work, so most of a group of 32 idles.
+2. *Whole-state copies:* `u` to `old` for every box, `u` to `new` for every box with children, the parent's `old` to `older` for every child. Blocks swap buffers instead and copy a childless box once.
+3. *Restriction,* the same points in both. The order of the boxes is the same.
+
+From memory bandwidth alone item 2 should be well under 1 ns, and item 1 is the first suspect, but nothing has been measured. **Proposed measurement** (`tree_parts` below): the time of each part on R1's boxes in both trees, with the sum checked against the whole step; and the stage kernel on single blocks of 20 to 36 points with thread blocks of 32, 64, 128 and 256.
+
+### 4h. Default cuts: a new rule, and its marks, fixed before its test (22 December)
+
+**Rule.** For every level the planner takes the cuts with the smallest predicted time of a stage, `multi/model.rs`: the slowest card's sum over its blocks of (a constant per launch + a time per point), its halo points, its band points, and what it receives from other cards. The constants are the RTX 4090's from S0.
+- **A box may be cut differently along each axis** (2 cards: two halves, not eight blocks), so blocks are as large as they can be. At most 8 blocks per card and level are considered.
+- One card: boxes stay whole. `[device] block_points` still sets cuts of about that size on every axis.
+- The bandwidth between cards (15 GB/s each way) and the time per message stay assumed until S8b. On other cards the constants are wrong in size, not in kind; `block_points` overrides them.
+
+| Mark | Test |
+|---|---|
+| R-a | constants from the uniform grids and R1's boxes apart only: the four times of the merged boxes predicted within **10 %** |
+| R-b | on one card, for every grid of S0, the choice is at most **3 %** slower than the best measured |
+| R-c | R1 at M/32, M/48 and M/64, layouts A and B, apart and merged, 1 to 8 cards: on no level slower, by the model, than the old rule (48, or 32 when cards would idle), and no idle card where a finer cut is predicted to be quicker |
+| R-d | the short tests of `multi` with the chosen cuts, 2 and 3 cards: identical |
+| R-e | choosing for layout B, merged, 8 cards: under **50 ms** on one laptop thread |
+| left to S8b | two real cards: the chosen cuts at most 5 % slower than the best of 32, 48, 64 and whole boxes |
+
+### 4i. S7: design and marks, fixed before the first run (22 December)
+
+**Inner points first, not border blocks first.** The plan had border blocks computed first, their halos sent for the *next* stage. With large blocks every block has a border, and the first stage of a step could not overlap, since the children's restriction comes in between. Instead, in each stage: pack and send; compute all points that need nothing from another card;
+wait for the mail; compute the rest. The same time is hidden, in all four stages. A block that borders another card is computed in pieces: its inner brick, and slabs 3 points thick along those borders. The planner cuts blocks into pieces only on levels where the model says it pays.
+
+**Second stream.** Copies between cards run on a stream of their own on the receiving card; the main stream waits for them just before it unpacks. **Static weights.** The share of each card follows its speed. If the machine's cards differ in name, each is timed once at the start (a few stages of one block); otherwise all count the same.
+
+| Mark | Test |
+|---|---|
+| S7-a | layouts of GM1, GM3, GM5, GM6 and GM7 with blocks in pieces, whole, and as chosen, 2 to 4 cards: identical. The emulated cards run once as late as their events allow and in **20 random orders** (each stream may run ahead as far as its events allow) |
+| S7-b, must fail | each alone: the main stream's wait for the mail left out; border pieces computed with the inner ones. Each must change values |
+| S7-c | pieces cover a block's points once; no point of an inner piece reads a point of another card (stencils of 3 along the axes, 2 and 2 on the diagonals), checked point by point. Two cards, R1 merged: at least 90 % of the points of a cut level are inner |
+| S7-d | unequal weights (1 : 2 : 1): identical; shares of a finely cut level within one block of the weights |
+| S7-e | memory still within 2 % of the estimate; the short `multi` tests under 3 minutes with 4 threads; the four whole matrices, the whole emulated suite and the golden runs pass |
+
+What it gains on real cards is S8b's question. If a mark is missed, the work stops there.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
